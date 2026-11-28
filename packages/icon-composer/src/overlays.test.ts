@@ -101,6 +101,26 @@ describe("applyOverlays", () => {
     expect(build.calls[0][0]).toEqual({ x: 0, y: 0, width: 144, height: 144 });
   });
 
+  it("inserts before the root's real closing tag, not one written in a trailing comment or CDATA", () => {
+    const build = marker("<g/>");
+    const commented = '<svg viewBox="0 0 144 144"><rect/></svg><!-- </svg> -->';
+    const cdata = '<svg viewBox="0 0 144 144"><style><![CDATA[ </svg> ]]></style></svg>';
+
+    expect(applyOverlays(commented, [build])).toBe('<svg viewBox="0 0 144 144"><rect/><g/></svg><!-- </svg> -->');
+    expect(applyOverlays(cdata, [build])).toBe(
+      '<svg viewBox="0 0 144 144"><style><![CDATA[ </svg> ]]></style><g/></svg>',
+    );
+  });
+
+  it("reads the canvas from the real root tag, not one written in a leading comment", () => {
+    const build = marker("<g/>");
+    const svg = '<?xml version="1.0"?><!-- <svg viewBox="0 0 10 10"> --><svg viewBox="0 0 200 100"><rect/></svg>';
+
+    applyOverlays(svg, [build]);
+
+    expect(build.calls[0][0]).toEqual({ x: 0, y: 0, width: 200, height: 100 });
+  });
+
   it("reads width and height when there is no viewBox", () => {
     const build = marker("<g/>");
 

@@ -65,12 +65,16 @@ export function applyOverlays(svg: string, builders: readonly OverlayBuilder[]):
 
 /** Insert the overlays into a raw SVG, or `undefined` when nothing can or need be placed. */
 function overlayRawSvg(svg: string, builders: readonly OverlayBuilder[]): string | undefined {
-  const rootTag = svg.match(/<svg\b[^>]*>/i)?.[0];
+  // Find the root tags in markup only: a `<svg` or `</svg>` written inside a
+  // comment or a CDATA section is text, and an overlay inserted there would
+  // never be drawn.
+  const markup = maskCommentsAndCdata(svg);
+  const rootTag = markup.match(/<svg\b[^>]*>/i)?.[0];
 
   if (!rootTag) return undefined;
 
   const box = rootCanvas(rootTag);
-  const closeAt = svg.lastIndexOf("</svg>");
+  const closeAt = markup.lastIndexOf("</svg>");
 
   if (!box || closeAt === -1) return undefined;
 
@@ -83,6 +87,15 @@ function overlayRawSvg(svg: string, builders: readonly OverlayBuilder[]): string
   if (overlays === "") return undefined;
 
   return svg.slice(0, closeAt) + overlays + svg.slice(closeAt);
+}
+
+/**
+ * The SVG with every comment and CDATA section blanked to spaces of the same
+ * length, so an index found in it is the same index in the original, and a
+ * tag found in it is the original's text.
+ */
+function maskCommentsAndCdata(svg: string): string {
+  return svg.replace(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>/g, (section) => " ".repeat(section.length));
 }
 
 /** The root canvas: its viewBox, else its `width` and `height` in user units. */
