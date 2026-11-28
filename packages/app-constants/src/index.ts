@@ -8,6 +8,15 @@ export {
 // CPU profile capture status key (issue #1338)
 export { PROFILE_CAPTURE_STATUS_KEY } from "./cpu-profile-capture-constants.js";
 
+// The deprecation registry and its matcher, read by the key/dial funnel and the PI banner (issue #1813)
+export {
+  type DeprecatedSetting,
+  type Deprecation,
+  DEPRECATIONS,
+  type DeprecationReplacement,
+  matchDeprecations,
+} from "./deprecations.js";
+
 // Display units and the conversions between them and the internal metric units (issue #1662)
 export {
   celsiusToFahrenheit,
