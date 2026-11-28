@@ -584,7 +584,7 @@ Focus the camera on the latest incident reported by iRacing, live or in a replay
 
 ### Focus on Most Exciting
 
-Focus the camera on the car the iRacing director rates as most exciting in the moment. Replay only.
+Focus the camera on the car the iRacing director rates as most exciting in the moment, live or in a replay.
 
 #### Details
 
