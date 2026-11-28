@@ -99,6 +99,7 @@ export function fakeStepIo(): FakeStepIo {
     isJumpUnderWay: vi.fn(() => false),
     waitForJumpsToSettle: vi.fn((): Promise<ReplaySettledOutcome> => Promise.resolve("settled")),
     isStillOnScreen: vi.fn(() => true),
+    inReplay: vi.fn(() => true),
     isSavedReplay: vi.fn(() => false),
   } as FakeStepIo;
 }

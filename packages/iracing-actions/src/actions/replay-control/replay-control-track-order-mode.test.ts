@@ -4,18 +4,12 @@ import {
   claimReplayCursor,
   FASTEST_LAP_WALK_OWNER,
   isCameraSwitchWaiting,
-  RACE_START_WALK_OWNER,
   resetEngine,
 } from "@iracedeck/replay-engine/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ReplayControlDialSettings } from "./replay-control-dial-settings.js";
-import {
-  jumpToMyCarFromDial,
-  neighbourNumbers,
-  trackOrderMode,
-  trackOrderNeighbours,
-} from "./replay-control-track-order-mode.js";
+import { neighbourNumbers, trackOrderMode, trackOrderNeighbours } from "./replay-control-track-order-mode.js";
 import { fakeStepIo } from "./replay-dial-step-io.test-support.js";
 
 vi.mock("@iracedeck/settings", () => ({ getGlobalSettings: vi.fn(() => ({})) }));
@@ -102,44 +96,35 @@ describe("trackOrderMode", () => {
   });
 
   describe("the shared camera-switch waiter", () => {
-    it("routes a turn and the My Car gesture through the shared waiter", async () => {
+    it("routes a turn through the shared waiter", async () => {
       const io = fakeStepIo();
       const jumps = { underWay: false };
 
       io.isJumpUnderWay.mockImplementation(() => jumps.underWay);
       await trackOrderMode.rotate(-2, dial, io);
-      await jumpToMyCarFromDial(io);
 
       const calls = vi.mocked(requestCameraSwitch).mock.calls;
 
       expect(
         calls.map(([, options]) => [options.by, options.label, options.name, options.asked, options.surface]),
-      ).toEqual([
-        ["dial-track-order", "Dial track order", "previous car", "ticks=-2", "the dial"],
-        ["dial-jump-to-my-car", "Dial track order", "my car", "Jump to My Car", "the dial"],
-      ]);
+      ).toEqual([["dial-track-order", "Dial track order", "previous car", "ticks=-2", "the dial"]]);
 
-      // What each hands over: its send, the dial's own jump reads, its on-screen check, and its logger.
-      const [[sendTap, turn], [sendMyCar, myCar]] = calls;
+      // What it hands over: its send, the dial's own jump reads, its on-screen check, and its logger.
+      const [[sendTap, turn]] = calls;
 
       expect(io.tapBinding).toHaveBeenCalledExactlyOnceWith(PREVIOUS);
-      expect(io.jumpToMyCar).toHaveBeenCalledOnce();
       await sendTap();
       expect(io.tapBinding).toHaveBeenLastCalledWith(PREVIOUS);
-      await sendMyCar();
-      expect(io.jumpToMyCar).toHaveBeenCalledTimes(2);
 
-      for (const options of [turn, myCar]) {
-        expect(options.logger).toBe(io.logger);
-        jumps.underWay = true;
-        expect(options.jumps?.isUnderWay()).toBe(true);
-        jumps.underWay = false;
-        await options.jumps?.waitToSettle();
-        io.isStillOnScreen.mockReturnValueOnce(false);
-        expect(options.stillValid()).toBe(false);
-      }
+      expect(turn.logger).toBe(io.logger);
+      jumps.underWay = true;
+      expect(turn.jumps?.isUnderWay()).toBe(true);
+      jumps.underWay = false;
+      await turn.jumps?.waitToSettle();
+      io.isStillOnScreen.mockReturnValueOnce(false);
+      expect(turn.stillValid()).toBe(false);
 
-      expect(io.waitForJumpsToSettle).toHaveBeenCalledTimes(2);
+      expect(io.waitForJumpsToSettle).toHaveBeenCalledOnce();
     });
 
     it("waits behind a position jump as the one switch the waiter holds", async () => {
@@ -162,27 +147,21 @@ describe("trackOrderMode", () => {
     });
   });
 
-  describe("the dial's Jump to My Car (jumpToMyCarFromDial)", () => {
-    it("on a quiet replay interrupts only the walks, under its own name, then switches at once", async () => {
+  describe("live, outside a replay (#1806)", () => {
+    it("is a mode that works live", () => {
+      expect(trackOrderMode.live).toBe(true);
+    });
+
+    it("taps at once: no replay, so no jump to wait for", async () => {
+      resetEngine({ inReplay: () => false });
       const io = fakeStepIo();
-      const walk = claimReplayCursor(RACE_START_WALK_OWNER);
 
-      await jumpToMyCarFromDial(io);
+      io.inReplay.mockReturnValue(false);
+      io.position.mockReturnValue(null);
+      await trackOrderMode.rotate(1, dial, io);
 
-      expect(walk.interruptedBy).toBe("dial-jump-to-my-car");
-      expect(walk.cancelledBy).toBeNull();
-      expect(io.jumpToMyCar).toHaveBeenCalledOnce();
-      expect(io.tapBinding).not.toHaveBeenCalled();
-      expect(io.recordJump).not.toHaveBeenCalled();
-      expect(io.queueSearch).not.toHaveBeenCalled();
-
-      // Any other owner is left standing.
-      const record = claimReplayCursor("jump-to-fastest-lap record jump");
-
-      await jumpToMyCarFromDial(io);
-
-      expect(record.cancelledBy).toBeNull();
-      expect(record.interruptedBy).toBeNull();
+      expect(io.tapBinding).toHaveBeenCalledExactlyOnceWith(NEXT);
+      expect(io.waitForJumpsToSettle).not.toHaveBeenCalled();
     });
   });
 
@@ -319,6 +298,49 @@ describe("trackOrderMode", () => {
 
       io.position.mockReturnValue(null);
       expect(trackOrderMode.view(dial, io).value).toBeNull();
+    });
+
+    describe("live, outside a replay (#1806)", () => {
+      /** A spectated live session: car 2 (#5) at 0.10, car 4 (#12) at 0.50, car 7 (#042) at 0.95. */
+      const LIVE_INFO = {
+        DriverInfo: {
+          Drivers: [{ CarIdx: 2, CarNumber: "5", CarNumberRaw: 5 }, ...SESSION_INFO.DriverInfo.Drivers],
+        },
+      };
+
+      function live(): ReturnType<typeof fakeStepIo> {
+        const io = fakeStepIo();
+
+        io.inReplay.mockReturnValue(false);
+        // No replay position live: `readReplayPosition` reads none off a live tick.
+        io.position.mockReturnValue(null);
+        io.sessionInfo.mockReturnValue(LIVE_INFO);
+        io.telemetry.mockReturnValue({
+          IsReplayPlaying: false,
+          CamCarIdx: 4,
+          CarIdxLapDistPct: [-1, -1, 0.1, -1, 0.5, -1, -1, 0.95],
+          CarIdxTrackSurface: [-1, -1, 3, -1, 3, -1, -1, 3],
+          // What the tape's end reads live says nothing: the arrays are the field on screen.
+          ReplayFrameNumEnd: 50_000,
+        } as TelemetryData);
+
+        return io;
+      }
+
+      it("shows the camera car with its neighbours on track: no replay position is not a tick read mid-seek", () => {
+        expect(trackOrderMode.view(dial, live())).toMatchObject({
+          value: "#12",
+          neighbours: { left: "#5", right: "#042" },
+        });
+      });
+
+      it("still keeps its value while a move of the plugin's has not read back", () => {
+        const io = live();
+
+        io.position.mockReturnValue({ frame: 9_000, time: 150, endFrame: undefined, seeking: true });
+
+        expect(trackOrderMode.view(dial, io)).toMatchObject({ value: "#12", neighbours: null });
+      });
     });
 
     it("flags a missing binding, either one of the pair", () => {

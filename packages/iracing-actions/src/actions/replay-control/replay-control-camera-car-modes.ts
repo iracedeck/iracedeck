@@ -40,6 +40,15 @@
  * Neither sends a replay command, so neither passes an origin token nor draws
  * anything of #1437's.
  *
+ * **Both work live** (#1806, decision 3 of
+ * `docs/superpowers/specs/2026-11-28-issue-1806-replay-control-owns-car-picks.md`):
+ * a camera switch is iRacing's live as in a replay, so users moved here from
+ * Camera Controls' dial keep stepping cars while spectating. The surface lets
+ * a turn through with telemetry alone, the waiter sends at once with no jump
+ * to wait for, the per-car arrays are the field on screen
+ * (`carArraysTrusted`), and the views read the live camera car, since no live
+ * reading is a replay's mid-seek (`readingIsBlind`).
+ *
  * **The box** is Track Order's: the value in the stepping modes' place (no
  * caption needed, its line kept), the cars one detent either way dimmed
  * beside it, counter-clockwise on the left and clockwise on the right — so the
@@ -62,7 +71,7 @@ import {
   computeRacePositionTarget,
   resolveRaceOrder,
 } from "../../shared/race-position-cycling.js";
-import { carArraysTrusted } from "./replay-car-arrays.js";
+import { carArraysTrusted, readingIsBlind } from "./replay-car-arrays.js";
 import { allCarNumbersOf, cameraCarIdx, carNumberOf } from "./replay-car-numbers.js";
 import type { ReplayDialMode, ReplayDialModeView, ReplayDialStepIo } from "./replay-control-dial-mode.js";
 
@@ -134,6 +143,7 @@ const POSITION_OWNER = "dial-race-position";
 export const carNumberMode: ReplayDialMode<ReplayDialStepIo> = {
   label: "CAR #",
   rotateDescription: "Cycle Cars by Number",
+  live: true,
 
   rotate(ticks, _dial, io) {
     const direction = carStepDirection(ticks);
@@ -160,13 +170,14 @@ export const carNumberMode: ReplayDialMode<ReplayDialStepIo> = {
     const camCarIdx = cameraCarIdx(telemetry);
     const sessionInfo = io.sessionInfo();
     const number = camCarIdx === undefined ? null : carNumberOf(sessionInfo, camCarIdx);
+    // A tick read mid-seek is not the replay's: the box keeps what it showed.
+    const blind = readingIsBlind(io, position);
 
     return {
-      // A tick read mid-seek is not the replay's: the box keeps what it showed.
-      value: position === null ? null : number === null ? "" : `#${number}`,
+      value: blind ? null : number === null ? "" : `#${number}`,
       caption: "",
       reserveCaption: true,
-      neighbours: position === null ? null : carNumberNeighbours(camCarIdx, sessionInfo),
+      neighbours: blind ? null : carNumberNeighbours(camCarIdx, sessionInfo),
       sides: { left: true, right: true },
     };
   },
@@ -210,6 +221,7 @@ function raceOrder(io: ReplayDialStepIo, telemetry: TelemetryData | null): reado
 export const racePositionMode: ReplayDialMode<ReplayDialStepIo> = {
   label: "POS",
   rotateDescription: "Cycle Cars by Position",
+  live: true,
 
   rotate(ticks, _dial, io) {
     const direction = carStepDirection(ticks);
@@ -262,7 +274,7 @@ export const racePositionMode: ReplayDialMode<ReplayDialStepIo> = {
 
     // A tick read mid-seek, or a jump under way: the arrays are not the
     // replay's, and the box keeps the position, its car and its neighbours.
-    if (position === null || position.seeking) {
+    if (readingIsBlind(io, position) || position?.seeking === true) {
       return { value: null, caption: null, reserveCaption: true, sides: { left: false, right: false } };
     }
 

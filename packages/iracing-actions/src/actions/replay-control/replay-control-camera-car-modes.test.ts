@@ -550,6 +550,82 @@ describe("the camera-car modes (#1448)", () => {
       });
     });
   });
+
+  describe("live, outside a replay (#1806)", () => {
+    /**
+     * A spectated live session: the field above, no replay position (a live
+     * tick carries none), and an end of the tape that would read "scrubbed
+     * back" in an in-session replay, which says nothing live.
+     */
+    function liveIo(camCarIdx: number): FakeStepIo {
+      const io = fieldIo(camCarIdx, { saved: false, toEnd: REPLAY_LIVE_EDGE_MAX_FRAMES + 1 });
+
+      io.inReplay.mockReturnValue(false);
+      io.position.mockReturnValue(null);
+      io.telemetry.mockReturnValue(tick(camCarIdx, REPLAY_LIVE_EDGE_MAX_FRAMES + 1, { IsReplayPlaying: false }));
+
+      return io;
+    }
+
+    beforeEach(() => {
+      // No replay: the waiter has no jump to wait for, and sends at once.
+      resetEngine({ inReplay: () => false });
+    });
+
+    it("are modes that work live", () => {
+      expect(carNumberMode.live).toBe(true);
+      expect(racePositionMode.live).toBe(true);
+    });
+
+    it.each<[string, typeof carNumberMode, ReplayControlDialSettings, number]>([
+      // #042 clockwise: the lower number, #12.
+      ["Car #", carNumberMode, carNumberDial, 12],
+      // P2 clockwise: up to the leader, #12.
+      ["Position", racePositionMode, positionDial, 12],
+    ])("%s switches at once, through the waiter", async (_name, mode, dial, raw) => {
+      const io = liveIo(4);
+
+      await mode.rotate(1, dial, io);
+
+      expect(switched(io)).toEqual([raw]);
+      expect(requestCameraSwitch).toHaveBeenCalledOnce();
+      expect(io.waitForJumpsToSettle).not.toHaveBeenCalled();
+    });
+
+    it("Position walks the live race order, which is the field on screen", async () => {
+      const io = liveIo(2);
+
+      // The leader counter-clockwise: down to P2, #042.
+      await racePositionMode.rotate(-1, positionDial, io);
+
+      expect(switched(io)).toEqual([3042]);
+    });
+
+    it("Car # shows the live camera car with its neighbours: no replay position is not a tick read mid-seek", () => {
+      expect(carNumberMode.view(carNumberDial, liveIo(4))).toMatchObject({
+        value: "#042",
+        neighbours: { left: "#77", right: "#12" },
+      });
+    });
+
+    it("Position shows the live position and its neighbours, not P--", () => {
+      expect(racePositionMode.view(positionDial, liveIo(4))).toEqual({
+        value: "P2",
+        caption: "#042",
+        reserveCaption: true,
+        neighbours: { left: "P3", right: "P1" },
+        sides: { left: true, right: true },
+      });
+    });
+
+    it("Position still keeps what it showed while a move of the plugin's has not read back", () => {
+      const io = liveIo(4);
+
+      io.position.mockReturnValue({ frame: 9_000, time: 150, endFrame: undefined, seeking: true });
+
+      expect(racePositionMode.view(positionDial, io)).toMatchObject({ value: null, caption: null });
+    });
+  });
 });
 
 describe("carNumberNeighbours", () => {

@@ -41,7 +41,8 @@ export type { ReplaySpeed };
  * decides whether the command goes out now, waits for a jump or a search
  * under way to land, or is not sent at all — a mode never calls
  * `getCommands()` itself. The surface calls a mode only while a replay is on
- * screen.
+ * screen, or, for a mode that works live ({@link ReplayDialMode.live}), while
+ * the sim's telemetry is there (#1806).
  *
  * A mode that moves the replay by frames uses {@link position}, {@link step}
  * and {@link jumpTo}: the three share the plugin's one pending target
@@ -190,8 +191,23 @@ export interface ReplayDialStepIo extends ReplayDialModeIo {
    * too. Takes no cursor and sends nothing.
    */
   waitForJumpsToSettle(): Promise<ReplaySettledOutcome>;
-  /** Whether the dial this `io` was handed for is still on screen, with a replay to act on. */
+  /**
+   * Whether the dial this `io` was handed for is still on screen, with the
+   * sim to act on: what a camera switch of the dial's asks once it has waited
+   * behind a jump (the waiter's `stillValid`). Every switch that asks it is a
+   * camera switch, which works live as in a replay (#1806), so a replay left
+   * while it waited does not drop it; the jump it waited for has landed, or
+   * the waiter would not ask.
+   */
   isStillOnScreen(): boolean;
+  /**
+   * Whether a replay is on screen: the controller's debounced replay state
+   * (#1324), never raw `IsReplayPlaying`. Outside one a mode that works live
+   * (#1806) reads the live session, whose telemetry is what is on screen: no
+   * reading of it is a replay's mid-seek, and the per-car arrays are the
+   * field's own (`replay-car-arrays.ts`).
+   */
+  inReplay(): boolean;
   /**
    * Whether the loaded session is a saved replay (`WeekendInfo.SimMode`
    * "replay", the controller's sticky answer, #604): there the per-car
@@ -244,6 +260,16 @@ export interface ReplayDialMode<Io extends ReplayDialModeIo = ReplayDialModeIo> 
   readonly label: string;
   /** What a turn does, for the Stream Deck app's dial hint (the Rotate trigger description). */
   readonly rotateDescription: string;
+  /**
+   * Whether the mode works outside a replay too (#1806, decision 3 of
+   * `docs/superpowers/specs/2026-11-28-issue-1806-replay-control-owns-car-picks.md`):
+   * a camera-only mode (Track Order, Car #, Position), whose turns switch the
+   * camera's car, which iRacing takes live as in a replay. Such a mode is
+   * exempt from the surface's in-replay guard, needing only telemetry, and its
+   * box is drawn undimmed live. Absent is false: a mode that moves the replay
+   * refuses outside one, since iRacing ignores replay commands from the car.
+   */
+  readonly live?: boolean;
   /**
    * A turn of `ticks` detents (never 0; positive is clockwise). Scales by
    * `ticks` and sends at most one command per event unless the mode documents
