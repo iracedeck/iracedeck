@@ -39,8 +39,12 @@
  *   `Pick<Ctx, "setImage">`), or destructured in a parameter of a signature
  *   with no body (`type Draw = ({ setImage }: Ctx) => void`, an interface
  *   method, an overload), which reaches nothing at runtime;
- * - a computed key the parser cannot read (`action[name]`, `Reflect.get(…)`),
- *   which no syntax check can follow.
+ * - a computed key the parser cannot read (`action[name]`,
+ *   `Reflect.get(action, name)`), which no syntax check can follow. A key it
+ *   CAN read is a use whatever wraps it: `action["setImage" as const]`, a
+ *   computed destructuring key, and a literal second argument to `Reflect.get`,
+ *   `Reflect.getOwnPropertyDescriptor` or `Object.getOwnPropertyDescriptor`
+ *   (shape `reflection`).
  *
  * Which files are tests is decided by the same `<name>.<kind>.<ext>` shapes
  * `eslint.config.js`'s `tests()` builds; see {@link TEST_KINDS}.
@@ -85,12 +89,47 @@ export function isAllowedFile(file) {
   return file === FUNNEL_FILE || ADAPTER_SOURCE.test(file);
 }
 
-/** The text of a literal naming a property, or null when it is not one. */
+/**
+ * The text of a literal naming a property, or null when it is not one. The
+ * wrappers that leave the value unchanged are looked through — parentheses,
+ * `as`, `satisfies`, `!` and `<T>` — so `action["setImage" as const]` is read
+ * as the literal it is.
+ */
 function literalName(node) {
-  if (!node) return null;
-  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+  let current = node;
+  while (
+    current &&
+    (ts.isParenthesizedExpression(current) ||
+      ts.isAsExpression(current) ||
+      ts.isSatisfiesExpression(current) ||
+      ts.isNonNullExpression(current) ||
+      ts.isTypeAssertionExpression(current))
+  ) {
+    current = current.expression;
+  }
+  if (!current) return null;
+  if (ts.isStringLiteral(current) || ts.isNoSubstitutionTemplateLiteral(current)) return current.text;
 
   return null;
+}
+
+/**
+ * The reflective reads that take a property name as their second argument:
+ * `Reflect.get(action, "setImage")`, `Reflect.getOwnPropertyDescriptor(…)` and
+ * `Object.getOwnPropertyDescriptor(…)`.
+ */
+const REFLECTIVE_READS = new Set([
+  "Reflect.get",
+  "Reflect.getOwnPropertyDescriptor",
+  "Object.getOwnPropertyDescriptor",
+]);
+
+/** `Reflect.get` for a `Reflect.get(…)` call's callee, or null for any other shape. */
+function reflectiveReadName(callee) {
+  if (!ts.isPropertyAccessExpression(callee) || !ts.isIdentifier(callee.expression)) return null;
+  const name = `${callee.expression.text}.${callee.name.text}`;
+
+  return REFLECTIVE_READS.has(name) ? name : null;
 }
 
 /** The static name of a property name node (`a`, `"a"`, `["a"]`), or null. */
@@ -155,7 +194,7 @@ function scriptKind(fileName) {
  *
  * @param {string} fileName Used for the script kind (`.mjs` parses as JavaScript) and nothing else.
  * @param {string} text The source.
- * @returns {{ line: number, name: string, shape: "access" | "element-access" | "destructuring" }[]}
+ * @returns {{ line: number, name: string, shape: "access" | "element-access" | "destructuring" | "reflection" }[]}
  *   `line` is 1-based, at the name itself, so a chain split across lines reports the line that names the method.
  */
 export function scanSource(fileName, text) {
@@ -173,6 +212,10 @@ export function scanSource(fileName, text) {
     } else if (ts.isElementAccessExpression(node)) {
       const name = literalName(node.argumentExpression);
       if (name !== null) record(node.argumentExpression, name, "element-access");
+    } else if (ts.isCallExpression(node) && reflectiveReadName(node.expression) !== null) {
+      const key = node.arguments[1];
+      const name = literalName(key);
+      if (name !== null) record(key, name, "reflection");
     } else if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent) && !inBodilessSignature(node)) {
       // `{ setImage }` names it in `name`; `{ setImage: s }` and `{ "setImage": s }` in `propertyName`.
       const key = node.propertyName ?? node.name;

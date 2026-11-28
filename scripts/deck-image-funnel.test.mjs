@@ -66,6 +66,26 @@ const BYPASSES = {
     text: "// a template literal key\nexport const go = (action) => action[`setImage`]('');\n",
     use: { line: 2, name: "setImage", shape: "element-access" },
   },
+  "element-access-as-const.ts": {
+    text: '// a literal key behind `as const`\nexport const go = (action: any) => action[("setDialCanvas" as const)]("");\n',
+    use: { line: 2, name: "setDialCanvas", shape: "element-access" },
+  },
+  "element-access-satisfies.ts": {
+    text: '// a literal key behind `satisfies` and `!`\nexport const go = (action: any) => action[("setImage" satisfies string)!]("");\n',
+    use: { line: 2, name: "setImage", shape: "element-access" },
+  },
+  "destructuring-computed.ts": {
+    text: '// a computed destructuring key\nexport function go(action: any) {\n  const { ["setFeedback" as const]: f } = action;\n  return f;\n}\n',
+    use: { line: 3, name: "setFeedback", shape: "destructuring" },
+  },
+  "reflect-get.mjs": {
+    text: '// a reflective read\nexport const go = (action) =>\n  Reflect.get(action, "setDialCanvas").call(action, "");\n',
+    use: { line: 3, name: "setDialCanvas", shape: "reflection" },
+  },
+  "descriptor.ts": {
+    text: "// a property descriptor\nexport const go = (proto: object) => Object.getOwnPropertyDescriptor(proto, `setImage`);\n",
+    use: { line: 2, name: "setImage", shape: "reflection" },
+  },
   "destructuring.ts": {
     text: "// a destructuring\nexport function go(action: any) {\n  const { setDialCanvas } = action;\n  return setDialCanvas;\n}\n",
     use: { line: 3, name: "setDialCanvas", shape: "destructuring" },
@@ -138,6 +158,7 @@ declare const ctx: DeckContext;
 export type Of = typeof ctx.setImage;
 export const label = "setImage";
 export const other = (a: any, name: string) => a[name] ?? a.setImageLater ?? a["setimage"];
+export const dynamic = (a: any, name: string) => Reflect.get(a, name) ?? Reflect.get(a, "setImageLater");
 export type Draw = ({ setImage }: DeckContext) => void;
 export interface Painter {
   paint({ setDialCanvas }: DeckContext): void;
