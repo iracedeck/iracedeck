@@ -36,8 +36,10 @@ export type ReplayControlDialMode = (typeof REPLAY_DIAL_MODES)[number];
  * default since the maintainer's second test round) is the one value that
  * follows the Mode: Jump to My Car in Track Order, Car # and Position (#1448)
  * and Set 1x and Play in every other mode, resolved when the gesture runs
- * (`resolveDialGesture`). A
- * stored value: an unknown one reads as its slot's default.
+ * (`resolveDialGesture`). The three Focus gestures (#1806) are iRacing's
+ * director one-shots, under Camera Controls' stored values, which moved here
+ * with the car picks. A stored value: values are only ever added, and an
+ * unknown one reads as its slot's default.
  */
 export const REPLAY_DIAL_GESTURES = [
   "mode-default",
@@ -48,6 +50,9 @@ export const REPLAY_DIAL_GESTURES = [
   "jump-to-race-start",
   "jump-to-my-car",
   "none",
+  "focus-on-leader",
+  "focus-on-incident",
+  "focus-on-most-exciting",
 ] as const;
 
 export type ReplayControlDialGesture = (typeof REPLAY_DIAL_GESTURES)[number];

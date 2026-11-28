@@ -105,6 +105,10 @@ const mocks = vi.hoisted(() => ({
   prevFrame: vi.fn(() => true),
   setPlayPosition: vi.fn((_mode: number, _frame: number) => true),
   nextSession: vi.fn(() => true),
+  // iRacing's director one-shots, the Focus gestures' sends (#1806).
+  focusOnLeader: vi.fn((_group: number, _cam: number) => true),
+  focusOnIncident: vi.fn((_group: number, _cam: number) => true),
+  focusOnMostExciting: vi.fn((_group: number, _cam: number) => true),
   thresholdMs: { value: 500 },
 }));
 
@@ -121,6 +125,11 @@ vi.mock("@iracedeck/deck-iracing", () => ({
       setPlayPosition: mocks.setPlayPosition,
       nextLap: mocks.nextLap,
       nextSession: mocks.nextSession,
+    },
+    camera: {
+      focusOnLeader: mocks.focusOnLeader,
+      focusOnIncident: mocks.focusOnIncident,
+      focusOnMostExciting: mocks.focusOnMostExciting,
     },
   }),
 }));
@@ -2454,6 +2463,104 @@ describe("ReplayControlDialSurface", () => {
       await vi.advanceTimersByTimeAsync(1_000);
 
       expect(host.switchToCarNumber.mock.calls).toEqual([[103]]);
+    });
+  });
+
+  describe("the Focus gestures (#1806)", () => {
+    const FOCUS: ReadonlyArray<[string, string, () => ReturnType<typeof vi.fn>]> = [
+      ["focus-on-leader", "Focus on Leader", () => mocks.focusOnLeader],
+      ["focus-on-incident", "Focus on Incident", () => mocks.focusOnIncident],
+      ["focus-on-most-exciting", "Focus on Most Exciting", () => mocks.focusOnMostExciting],
+    ];
+
+    /** A tick with the camera in group 4 on camera 2. */
+    function angle(base: TelemetryData): TelemetryData {
+      return { ...base, CamGroupNumber: 4, CamCameraNumber: 2 } as TelemetryData;
+    }
+
+    beforeEach(() => {
+      _resetCameraSwitchWaiter();
+    });
+
+    it.each(FOCUS)("%s runs from any slot in a replay, at the angle on screen", async (gesture, _label, sent) => {
+      const d = dial({ pressAction: gesture, longPressAction: gesture, tapAction: gesture, longTouchAction: gesture });
+      const { surface, ctx } = await onScreen(speed(1), d);
+
+      env.telemetry = angle(replayAt(speed(1)));
+      await press(surface, ctx, d);
+      await press(surface, ctx, d, 500);
+      surface.touchTap(ctx as never, d, false);
+      surface.touchTap(ctx as never, d, true);
+      await settle(0);
+
+      expect(sent().mock.calls).toEqual([
+        [4, 2],
+        [4, 2],
+        [4, 2],
+        [4, 2],
+      ]);
+      expectNothingSent();
+    });
+
+    it.each(FOCUS)("%s runs live, outside a replay", async (gesture, _label, sent) => {
+      const d = dial({ mode: "speed", pressAction: gesture });
+      const { surface, ctx } = await onScreen(speed(1), d);
+
+      env.inReplay = false;
+      env.telemetry = angle({ IsReplayPlaying: false } as TelemetryData);
+      await press(surface, ctx, d);
+      await settle(0);
+
+      expect(sent()).toHaveBeenCalledExactlyOnceWith(4, 2);
+    });
+
+    it.each(FOCUS)("%s with no telemetry sends nothing", async (gesture, _label, sent) => {
+      const d = dial({ pressAction: gesture });
+      const { surface, ctx } = await onScreen(speed(1), d);
+
+      env.telemetry = null;
+      await press(surface, ctx, d);
+      env.inReplay = false;
+      await press(surface, ctx, d);
+      await settle(0);
+
+      expect(sent()).not.toHaveBeenCalled();
+    });
+
+    it.each(FOCUS)("%s previews nothing on the hold: the director's pick is not knowable", async (gesture) => {
+      const d = dial({ mode: "car-number", longPressAction: gesture });
+      const { surface, ctx } = await onScreen(speed(1), d);
+      ctx.setDialCanvas.mockClear();
+
+      surface.down(ctx as never, d);
+      await vi.advanceTimersByTimeAsync(800);
+
+      expect(ctx.setDialCanvas).not.toHaveBeenCalled();
+    });
+
+    it.each(FOCUS)("%s is labelled in the dial hint", (gesture, label) => {
+      expect(
+        buildTriggerDescription(dial({ pressAction: "none", longPressAction: "none", tapAction: gesture })),
+      ).toEqual(expect.objectContaining({ touch: label }));
+    });
+
+    it("a Focus gesture during a position jump waits for the landing, and replaces a waiting turn", async () => {
+      env.sessionInfo = { DriverInfo: { Drivers: [{ CarIdx: 4, CarNumber: "12", CarNumberRaw: 104 }] } };
+      const d = dial({ mode: "track-order", pressAction: "focus-on-leader" });
+      const { surface, ctx } = await onScreen(PAUSED, d);
+
+      surface["io"].jumpTo("dial-frame-jog", 9_000);
+      env.telemetry = { ...replayAt(PAUSED), IsReplayPlaying: false, ReplayFrameNum: 0 } as TelemetryData;
+      surface.rotate(ctx as never, d, 1, false);
+      await press(surface, ctx, d);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(mocks.focusOnLeader).not.toHaveBeenCalled();
+
+      env.telemetry = angle({ ...replayAt(PAUSED), ReplayFrameNum: 9_000 } as TelemetryData);
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(mocks.focusOnLeader).toHaveBeenCalledExactlyOnceWith(4, 2);
+      expect(host.tapBinding).not.toHaveBeenCalled();
     });
   });
 

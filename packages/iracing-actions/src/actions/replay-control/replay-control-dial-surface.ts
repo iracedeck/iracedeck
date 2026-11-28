@@ -10,7 +10,8 @@
  * Car binding, and Car # and Position (#1448) switch the camera along the
  * field by car number and by race order. The press gestures are shared by every mode — Play/Pause, Set
  * 1x and play, Reverse direction, Jump to Live, Jump to Race Start, Jump to My
- * Car — so changing the Mode never changes what a specific pick does; the one
+ * Car, and Focus on Leader, Incident and Most Exciting (#1806) — so changing
+ * the Mode never changes what a specific pick does; the one
  * exception is the Mode default, Long Press's default, which runs Jump to My
  * Car in Track Order, Car # and Position and Set 1x and play elsewhere (#801,
  * #1448). The dial's screen
@@ -25,7 +26,8 @@
  * **The car picks work live** (#1806, decision 3 of
  * `docs/superpowers/specs/2026-11-28-issue-1806-replay-control-owns-car-picks.md`):
  * the camera-only rotation modes (Track Order, Car #, Position) and the camera
- * gestures (Jump to My Car) switch the camera's car, which iRacing takes live
+ * gestures (Jump to My Car; Focus on Leader, Incident and Most Exciting)
+ * switch the camera's car, which iRacing takes live
  * as in a replay, so users moved here from Camera Controls' dial keep stepping
  * cars while spectating. Each mode and gesture says so (`live`), and
  * {@link ReplayControlDialSurface.canAct} lets such an input through with
@@ -79,6 +81,7 @@ import {
   waitForReplaySettled,
 } from "@iracedeck/replay-engine";
 
+import type { FocusOnTarget } from "../../shared/car-picks.js";
 import { type DialBoxArgs, type DialNeighbours, renderDialBox, resolveDialBoxColors } from "../../shared/dial-box.js";
 import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";
@@ -87,7 +90,7 @@ import { type DialGestures, ReleaseDialSurfaceBase } from "../../shared/dial-sur
 import { getReplayBusyLook, registerReplayBusySurface } from "../../shared/replay-busy-indicator.js";
 import { replayBusyDialMark } from "../../shared/replay-busy-mark.js";
 import { carNumberMode, racePositionMode } from "./replay-control-camera-car-modes.js";
-import { jumpToMyCarFromDial } from "./replay-control-camera-gestures.js";
+import { focusOnFromDial, jumpToMyCarFromDial } from "./replay-control-camera-gestures.js";
 import type {
   ReplayDialMode,
   ReplayDialModeIo,
@@ -308,6 +311,26 @@ function playCaption(speed: ReplaySpeed): string {
   return formatPlayCaption(speed.speed, speed.slowMotion);
 }
 
+/**
+ * A Focus gesture's row (#1806): the camera to the car iRacing's director
+ * picks, a camera switch made as Jump to My Car's is, live as in a replay.
+ * Nothing to preview: which car the director picks is not knowable before it
+ * does, so the hold shows no promise.
+ */
+function focusOnGesture(target: FocusOnTarget, label: string): DialGesture {
+  return {
+    label,
+    live: true,
+    run({ io, dialIo }) {
+      io.logger.info(`Dial pressed ${label}`);
+      focusOnFromDial(dialIo, target, label).catch((error: unknown) => {
+        io.logger.warn(`Dial ${label} failed: ${error instanceof Error ? error.message : String(error)}`);
+      });
+    },
+    preview: () => null,
+  };
+}
+
 /** The gesture slots whose run is a jump or a search: the dial's box shows working for them (#1437). */
 const JUMP_GESTURES: ReadonlySet<ReplayControlDialGesture> = new Set(["jump-to-live", "jump-to-race-start"]);
 
@@ -481,6 +504,11 @@ const GESTURES: Record<ActiveGesture, DialGesture> = {
     },
     preview: ({ host }) => (host.canJumpToMyCar() ? "MY CAR" : null),
   },
+  // iRacing's director picks the car (#1806): the one-shots Camera Controls'
+  // Focus keys and gestures send, which moved here with the car picks.
+  "focus-on-leader": focusOnGesture("focus-on-leader", "Focus on Leader"),
+  "focus-on-incident": focusOnGesture("focus-on-incident", "Focus on Incident"),
+  "focus-on-most-exciting": focusOnGesture("focus-on-most-exciting", "Focus on Most Exciting"),
 };
 
 /** Per-context runtime state. In memory only. */

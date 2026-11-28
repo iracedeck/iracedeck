@@ -1,7 +1,12 @@
 /**
  * Replay Control dial — the camera gestures (#801, #1806): the gesture slots
  * that move the camera to a car rather than the replay. Jump to My Car puts
- * the player's car on camera, the switch the keypad's Jump to My Car makes.
+ * the player's car on camera, the switch the keypad's Jump to My Car makes;
+ * Focus on Leader, Incident and Most Exciting hand the pick to iRacing's
+ * director, the one-shots Camera Controls' Focus keys and gestures send
+ * (`sendFocusOn`, `shared/car-picks.ts`), which moved here with the car picks.
+ * A Focus gesture counts for Auto Group's director rule (#1656) as a key's
+ * does: `CameraCommand` records the focus it sends, whichever action sends it.
  *
  * - **Through the engine's one camera-switch waiter** (`requestCameraSwitch`,
  *   #1467), as a Track Order, Car # or Position turn goes: only a Jump to
@@ -23,6 +28,7 @@
  */
 import { requestCameraSwitch } from "@iracedeck/replay-engine";
 
+import { canAskFocusOn, FOCUS_ON_SWITCH_NAMES, type FocusOnTarget, sendFocusOn } from "../../shared/car-picks.js";
 import type { ReplayDialStepIo } from "./replay-control-dial-mode.js";
 
 /** What a gesture tells the waiter about its switch. */
@@ -61,5 +67,22 @@ function requestGestureSwitch(io: ReplayDialStepIo, gesture: GestureSwitch, send
 export function jumpToMyCarFromDial(io: ReplayDialStepIo): Promise<void> {
   return requestGestureSwitch(io, { by: "dial-jump-to-my-car", name: "my car", asked: "Jump to My Car" }, () =>
     io.jumpToMyCar(),
+  );
+}
+
+/**
+ * A Focus gesture (#1806): Focus on Leader, Incident or Most Exciting, the
+ * camera to the car iRacing's director picks, at the angle on screen when the
+ * switch goes out (`sendFocusOn`, read through the dial's `io` then). It needs
+ * telemetry as the keys do, checked at the gesture (`canAskFocusOn`, which
+ * logs why): without it nothing is asked of the waiter, so no walk is
+ * interrupted for a switch that would send nothing. `asked` is the gesture's
+ * label, for the log.
+ */
+export function focusOnFromDial(io: ReplayDialStepIo, target: FocusOnTarget, asked: string): Promise<void> {
+  if (!canAskFocusOn(io)) return Promise.resolve();
+
+  return requestGestureSwitch(io, { by: `dial-${target}`, name: FOCUS_ON_SWITCH_NAMES[target], asked }, () =>
+    sendFocusOn(target, io),
   );
 }

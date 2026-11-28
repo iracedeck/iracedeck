@@ -1,3 +1,4 @@
+import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import { type ReplaySettledOutcome, requestCameraSwitch } from "@iracedeck/replay-engine";
 import {
   claimReplayCursor,
@@ -7,7 +8,8 @@ import {
 } from "@iracedeck/replay-engine/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { jumpToMyCarFromDial } from "./replay-control-camera-gestures.js";
+import { canAskFocusOn, sendFocusOn } from "../../shared/car-picks.js";
+import { focusOnFromDial, jumpToMyCarFromDial } from "./replay-control-camera-gestures.js";
 import { fakeStepIo } from "./replay-dial-step-io.test-support.js";
 
 vi.mock("@iracedeck/settings", () => ({ getGlobalSettings: vi.fn(() => ({})) }));
@@ -19,18 +21,32 @@ vi.mock("@iracedeck/replay-engine", async (importOriginal) => {
   return { ...actual, requestCameraSwitch: vi.fn(actual.requestCameraSwitch) };
 });
 
-vi.mock("@iracedeck/deck-iracing", () => ({
-  getCommands: vi.fn(() => {
-    throw new Error("Jump to My Car sends nothing but through its io");
-  }),
+// The director one-shots the Focus gestures send; Jump to My Car sends only through its io.
+const camera = vi.hoisted(() => ({
+  focusOnLeader: vi.fn((_group: number, _cam: number) => true),
+  focusOnIncident: vi.fn((_group: number, _cam: number) => true),
+  focusOnMostExciting: vi.fn((_group: number, _cam: number) => true),
 }));
+
+vi.mock("@iracedeck/deck-iracing", () => ({ getCommands: vi.fn(() => ({ camera })) }));
+
+// The shared car picks (#1806), real, with the Focus send and its press-time check recorded.
+vi.mock("../../shared/car-picks.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../shared/car-picks.js")>();
+
+  return {
+    ...actual,
+    canAskFocusOn: vi.fn(actual.canAskFocusOn),
+    sendFocusOn: vi.fn(actual.sendFocusOn),
+  };
+});
 
 describe("the dial's camera gestures", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     // A replay on screen: outside one the waiter sends every switch at once.
     resetEngine({ inReplay: () => true });
-    vi.mocked(requestCameraSwitch).mockClear();
+    vi.clearAllMocks();
   });
 
   afterEach(() => {
@@ -116,6 +132,110 @@ describe("the dial's camera gestures", () => {
       await jumpToMyCarFromDial(io);
 
       expect(io.jumpToMyCar).toHaveBeenCalledOnce();
+      expect(io.waitForJumpsToSettle).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("the Focus gestures (focusOnFromDial, #1806)", () => {
+    /** A replay tick, the camera in group 4 on camera 2. */
+    const ANGLE = {
+      IsReplayPlaying: true,
+      ReplayFrameNum: 5_000,
+      CamGroupNumber: 4,
+      CamCameraNumber: 2,
+    } as TelemetryData;
+
+    it.each<[string, "focus-on-leader" | "focus-on-incident" | "focus-on-most-exciting", string, () => unknown]>([
+      ["Focus on Leader", "focus-on-leader", "leader", () => camera.focusOnLeader],
+      ["Focus on Incident", "focus-on-incident", "incident", () => camera.focusOnIncident],
+      ["Focus on Most Exciting", "focus-on-most-exciting", "most exciting car", () => camera.focusOnMostExciting],
+    ])(
+      "%s routes the shared focus send through the waiter, at the angle on screen",
+      async (label, target, name, sent) => {
+        const io = fakeStepIo();
+
+        io.telemetry.mockReturnValue(ANGLE);
+        await focusOnFromDial(io, target, label);
+
+        const calls = vi.mocked(requestCameraSwitch).mock.calls;
+
+        expect(
+          calls.map(([, options]) => [options.by, options.label, options.name, options.asked, options.surface]),
+        ).toEqual([[`dial-${target}`, "Replay control dial", name, label, "the dial"]]);
+        expect(sendFocusOn).toHaveBeenCalledExactlyOnceWith(target, io);
+        expect(sent()).toHaveBeenCalledExactlyOnceWith(4, 2);
+
+        // The dial's own jump reads and on-screen check go with it.
+        const [[, options]] = calls;
+
+        expect(options.logger).toBe(io.logger);
+        io.isStillOnScreen.mockReturnValueOnce(false);
+        expect(options.stillValid()).toBe(false);
+      },
+    );
+
+    it("interrupts a lap walk under its own name, and leaves any other owner standing", async () => {
+      const io = fakeStepIo();
+      const walk = claimReplayCursor(RACE_START_WALK_OWNER);
+
+      await focusOnFromDial(io, "focus-on-leader", "Focus on Leader");
+
+      expect(walk.interruptedBy).toBe("dial-focus-on-leader");
+      expect(walk.cancelledBy).toBeNull();
+      walk.release();
+
+      const record = claimReplayCursor("jump-to-fastest-lap record jump");
+
+      await focusOnFromDial(io, "focus-on-leader", "Focus on Leader");
+
+      expect(record.interruptedBy).toBeNull();
+      expect(record.cancelledBy).toBeNull();
+    });
+
+    it("waits behind a position jump, then sends at the angle on screen once it has landed", async () => {
+      const io = fakeStepIo();
+      let land!: (outcome: ReplaySettledOutcome) => void;
+
+      io.isJumpUnderWay.mockReturnValue(true);
+      io.waitForJumpsToSettle.mockReturnValue(new Promise<ReplaySettledOutcome>((resolve) => (land = resolve)));
+
+      const gesture = focusOnFromDial(io, "focus-on-incident", "Focus on Incident");
+
+      expect(isCameraSwitchWaiting()).toBe(true);
+      expect(camera.focusOnIncident).not.toHaveBeenCalled();
+
+      // The jump's landing put another angle on screen: the send reads it then.
+      io.telemetry.mockReturnValue(ANGLE);
+      land("settled");
+      await gesture;
+
+      expect(camera.focusOnIncident).toHaveBeenCalledExactlyOnceWith(4, 2);
+    });
+
+    it("without telemetry asks nothing of the waiter, interrupts no walk, sends nothing, and says why", async () => {
+      const io = fakeStepIo();
+      const walk = claimReplayCursor(RACE_START_WALK_OWNER);
+
+      io.telemetry.mockReturnValue(null);
+      await focusOnFromDial(io, "focus-on-most-exciting", "Focus on Most Exciting");
+
+      expect(canAskFocusOn).toHaveBeenCalledExactlyOnceWith(io);
+      expect(requestCameraSwitch).not.toHaveBeenCalled();
+      expect(walk.interruptedBy).toBeNull();
+      expect(camera.focusOnMostExciting).not.toHaveBeenCalled();
+      expect(io.logger.warn).toHaveBeenCalledWith("No telemetry available for camera focus");
+    });
+
+    it("sends at once live, outside a replay", async () => {
+      resetEngine({ inReplay: () => false });
+      const io = fakeStepIo();
+
+      io.inReplay.mockReturnValue(false);
+      io.position.mockReturnValue(null);
+      io.telemetry.mockReturnValue({ IsReplayPlaying: false, CamGroupNumber: 3, CamCameraNumber: 1 } as TelemetryData);
+      await focusOnFromDial(io, "focus-on-leader", "Focus on Leader");
+
+      expect(camera.focusOnLeader).toHaveBeenCalledExactlyOnceWith(3, 1);
       expect(io.waitForJumpsToSettle).not.toHaveBeenCalled();
     });
   });
