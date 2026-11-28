@@ -5,6 +5,7 @@ import {
   defaultDialMode,
   dialModeUpdate,
   isDialModeUnset,
+  resolvedDialMode,
   withDialMode,
 } from "./camera-dial-default.js";
 
@@ -38,6 +39,31 @@ describe("defaultDialMode (#1806, spec decision 5)", () => {
     ["a stamp that is not a string", { addedWithVersion: 310 }],
   ])("reads an old dial from %s, which keeps Cycle by Car #", (_case, settings) => {
     expect(defaultDialMode(settings)).toBe("car-number");
+  });
+});
+
+describe("resolvedDialMode (#1806)", () => {
+  it.each([
+    ["Track Order on an old dial", { dial: { mode: "track-order" } }, "track-order"],
+    ["Position on a new dial", { addedWithVersion: "3.10.0", dial: { mode: "race-position" } }, "race-position"],
+    ["Cycle by Car # on a new dial", { addedWithVersion: "3.10.0", dial: { mode: "car-number" } }, "car-number"],
+    ["the legacy car spelling, as Cycle by Car #", { dial: { mode: "car" } }, "car-number"],
+    ["a value this build does not know, as the schema's default", { dial: { mode: "future-mode" } }, "car-number"],
+    [
+      "a dial that is not an object, as the schema's default",
+      { addedWithVersion: "3.10.0", dial: "junk" },
+      "car-number",
+    ],
+  ])("reads a stored Mode as the schema does: %s", (_case, settings, mode) => {
+    expect(resolvedDialMode(settings)).toBe(mode);
+  });
+
+  it.each([
+    ["a new dial", { addedWithVersion: "3.10.0" }, "camera"],
+    ["a dial placed just now", {}, "camera"],
+    ["an old dial", { dial: { reverseRotation: true } }, "car-number"],
+  ])("falls back to the default when the settings store no Mode: %s", (_case, settings, mode) => {
+    expect(resolvedDialMode(settings)).toBe(mode);
   });
 });
 
@@ -105,6 +131,12 @@ describe("dialModeUpdate", () => {
 
   it("writes nothing over a junk dial", () => {
     expect(dialModeUpdate("camera")({ dial: "junk" })).toBeUndefined();
+  });
+
+  it("writes back a Mode the dial stored, into settings that dropped it", () => {
+    expect(dialModeUpdate("track-order")({ dial: { reverseRotation: true } })).toEqual({
+      dial: { reverseRotation: true, mode: "track-order" },
+    });
   });
 
   it("writes the Mode it was given, whatever the settings it re-runs on are stamped with", () => {
