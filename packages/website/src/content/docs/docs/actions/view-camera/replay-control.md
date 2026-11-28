@@ -12,7 +12,7 @@ Complete command over iRacing's replay system. Playback transport, progressive s
 Replay Control is also the one action for choosing which car the camera watches: your own, the next or previous car on track or by car number, the leader, the latest incident, the most exciting car, a race position or a car number, or a car picked from a grid. These camera modes — [Jump to My Car](#jump-to-my-car), Next Car and Previous Car, the two Number Order modes, the three Focus modes, the two Switch by modes and Focus Car (pick from grid) — work live as well as in a replay, and so do the dial's car modes and camera gestures ([On a dial](#on-a-dial)). They used to be in [Camera Controls](/docs/actions/view-camera/camera-focus/#moved-to-replay-control), where keys and dials already set to one keep working.
 
 :::note
-Replay Control replaces the legacy Replay Transport, Replay Speed, and Replay Navigation actions. Existing button configurations using those actions continue to work, marked with a small badge; [Deprecated Actions and Modes](/docs/features/deprecated-actions/) lists the Replay Control Mode to pick for each.
+Replay Control replaces the legacy Replay Transport, Replay Speed, and Replay Navigation actions. Existing button configurations using those actions continue to work; those whose Mode Replay Control covers are marked with a small badge, and [Deprecated Actions and Modes](/docs/features/deprecated-actions/) lists the Replay Control Mode to pick for each.
 :::
 
 Fast Forward, Rewind, Slow Motion, Slow Motion Rewind, Frame Forward, Frame Backward, Increase Speed, and Decrease Speed support long-press: hold the button to repeat the command automatically after an initial 500 ms delay, then every 250 ms.
