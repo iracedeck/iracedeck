@@ -31,6 +31,7 @@ import {
   eslintTestShapes,
   findFunnelBypasses,
   findFunnelUses,
+  formatUse,
   FUNNEL_FILE,
   isTestFile,
   scanSource,
@@ -313,6 +314,16 @@ describe("deck image funnel guard — positive controls (planted sources)", () =
 });
 
 describe("deck image funnel guard — the real tree", () => {
+  /**
+   * The tree is parsed once for both checks below: a whole-tree parse takes
+   * about a second at idle, and inside the full parallel suite it ran past
+   * Vitest's 5 s test timeout, so it runs here with a timeout of its own.
+   */
+  let tree;
+  beforeAll(() => {
+    tree = findFunnelUses(ROOT);
+  }, 60_000);
+
   it("mirrors the test-file kinds and extensions of eslint.config.js's tests()", () => {
     const shapes = eslintTestShapes(readFileSync(path.join(ROOT, "eslint.config.js"), "utf-8"));
     expect(shapes.extensions, "eslint.config.js's SCRIPT_EXTENSIONS").toEqual([...SCRIPT_EXTENSIONS]);
@@ -320,13 +331,13 @@ describe("deck image funnel guard — the real tree", () => {
   });
 
   it("finds the funnel's own uses in base-action.ts, so a scanner that reads nothing fails", () => {
-    const { scanned, allowed } = findFunnelUses(ROOT);
+    const { scanned, allowed } = tree;
     expect(scanned).toBeGreaterThan(100);
     expect(allowed.filter((use) => use.file === FUNNEL_FILE).length).toBeGreaterThan(0);
   });
 
   it("has no use of setDialCanvas, setImage or setFeedback outside the funnel and the deck adapters", () => {
     // Draw a dial frame through the host's setDialImage / setDialNameCard, a key image through its key funnel.
-    expect(findFunnelBypasses(ROOT)).toEqual([]);
+    expect(tree.bypasses.map(formatUse)).toEqual([]);
   });
 });
