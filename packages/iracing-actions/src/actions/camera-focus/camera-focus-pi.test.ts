@@ -286,6 +286,99 @@ describe("camera-focus PI Car Number field (#1353)", () => {
   });
 });
 
+describe("camera-focus PI modes moved to Replay Control (#1806)", () => {
+  const MOVED_TEXT = " (moved to Replay Control)";
+  const GESTURE_MOVED = ["focus-my-car", "focus-on-leader", "focus-on-incident", "focus-on-most-exciting"];
+
+  /** Each option of the select bound to `setting`: its value, whether it is marked moved, and its text. */
+  function optionsOf(setting: string): { value: string; moved: boolean; text: string }[] {
+    const select = template.match(
+      new RegExp(`<sdpi-select\\b[^>]*\\bsetting="${setting.replace(".", "\\.")}"[^>]*>([\\s\\S]*?)</sdpi-select>`),
+    );
+
+    if (!select) throw new Error(`no sdpi-select on ${setting}`);
+
+    return [...select[1].matchAll(/<option\b([^>]*)>([^<]*)<\/option>/g)].map((m) => ({
+      value: m[1].match(/\bvalue="([^"]+)"/)?.[1] ?? "",
+      moved: /\sdata-moved-to="replay-control"/.test(m[1]),
+      text: m[2],
+    }));
+  }
+
+  it.each([
+    [
+      "target",
+      [
+        "cycle-car",
+        "cycle-track-order",
+        "focus-your-car",
+        "focus-on-leader",
+        "focus-on-incident",
+        "focus-on-most-exciting",
+        "focus-select-car",
+        "switch-by-position",
+        "switch-by-car-number",
+      ],
+    ],
+    ["dial.mode", ["car-number", "race-position", "track-order"]],
+    ["dial.pressAction", GESTURE_MOVED],
+    ["dial.longPressAction", GESTURE_MOVED],
+    ["dial.tapAction", GESTURE_MOVED],
+    ["dial.longTouchAction", GESTURE_MOVED],
+  ])("marks exactly the car picks of %s, each saying where it went", (setting, moved) => {
+    const options = optionsOf(setting);
+
+    expect(options.filter((o) => o.moved).map((o) => o.value)).toEqual(moved);
+
+    for (const option of options) {
+      if (option.moved) {
+        expect(option.text, option.value).toMatch(/\S \(moved to Replay Control\)$/);
+      } else {
+        expect(option.text, option.value).not.toContain(MOVED_TEXT);
+      }
+    }
+  });
+
+  it("keeps the camera modes a new key or dial is offered", () => {
+    expect(
+      optionsOf("target")
+        .filter((o) => !o.moved)
+        .map((o) => o.value),
+    ).toEqual([
+      "change-camera",
+      "cycle-camera",
+      "cycle-sub-camera",
+      "cycle-driving",
+      "set-camera-state",
+      "auto-group",
+    ]);
+    expect(
+      optionsOf("dial.mode")
+        .filter((o) => !o.moved)
+        .map((o) => o.value),
+    ).toEqual([
+      "camera",
+      "sub-camera",
+      "driving",
+    ]);
+    expect(
+      optionsOf("dial.pressAction")
+        .filter((o) => !o.moved)
+        .map((o) => o.value),
+    ).toEqual([
+      "none",
+      "change-camera",
+      "auto-group",
+    ]);
+  });
+
+  it("keeps Focus Car (pick from grid) behind its platform gate, marked", () => {
+    expect(template).toMatch(
+      /<% if \(showFocusSelectCar\) \{ %>\s*<option value="focus-select-car" data-moved-to="replay-control">/,
+    );
+  });
+});
+
 /** The one shape of a jsdom element these tests touch. */
 interface DomElement {
   id: string;
@@ -324,7 +417,8 @@ const script = template.match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? "";
 /**
  * What the grid script needs on the page: the four grids and their buttons,
  * the keypad Mode select, and the dial's gesture selects and the two Auto
- * Group sections whose visibility they drive (#1656).
+ * Group sections whose visibility they drive (#1656), and the dial Mode
+ * select the moved-options helper is handed (#1806).
  */
 const SKELETON = `
   <div id="camera-groups-grid"></div>
@@ -341,6 +435,7 @@ const SKELETON = `
   <sdpi-select setting="dial.longPressAction"></sdpi-select>
   <sdpi-select setting="dial.tapAction"></sdpi-select>
   <sdpi-select setting="dial.longTouchAction"></sdpi-select>
+  <sdpi-select id="dial-mode-select" setting="dial.mode"></sdpi-select>
   <div id="dial-auto-group-section" class="hidden">
     <div id="dial-auto-group-grid"></div>
     <button id="dial-auto-group-btn-select-all"></button><button id="dial-auto-group-btn-clear"></button>
@@ -381,6 +476,8 @@ describe("camera-focus PI Cycle Camera grids: the Remembered groups section (#16
    */
   let storedGlobals: Map<string, unknown>;
   let storedPerKey: Map<string, unknown>;
+  /** Each select the script handed `irdHideMovedOptions` (#1806), by its setting, with the options. */
+  let movedHelperCalls: { setting: string | null; options: unknown }[];
 
   /** Builds the page and runs the template's script, letting initializePI run to its end. */
   async function load(): Promise<void> {
@@ -413,6 +510,7 @@ describe("camera-focus PI Cycle Camera grids: the Remembered groups section (#16
     polls = [];
     storedGlobals = new Map();
     storedPerKey = new Map();
+    movedHelperCalls = [];
 
     Object.assign(dom.window, {
       SDPIComponents: {
@@ -433,6 +531,8 @@ describe("camera-focus PI Cycle Camera grids: the Remembered groups section (#16
       irdCameraGroups: CAMERA_GROUP_HELPERS,
       irdPoll: (fn: () => void) => polls.push(fn),
       irdDigitsOnly: () => {},
+      irdHideMovedOptions: (select: { getAttribute(name: string): string | null }, options?: unknown) =>
+        movedHelperCalls.push({ setting: select.getAttribute("setting"), options }),
       irdResolveController: async () => "Keypad",
       irdApplyDialView: () => {},
     });
@@ -509,6 +609,19 @@ describe("camera-focus PI Cycle Camera grids: the Remembered groups section (#16
   function lastSaved(save: ReturnType<typeof vi.fn>): Record<string, boolean> {
     return (JSON.parse(save.mock.calls.at(-1)?.[0] as string) as { groups: Record<string, boolean> }).groups;
   }
+
+  it("hands the key Mode, the dial Mode and every gesture select to the moved-options helper (#1806)", () => {
+    expect(movedHelperCalls.map((call) => call.setting)).toEqual([
+      "target",
+      "dial.mode",
+      "dial.pressAction",
+      "dial.longPressAction",
+      "dial.tapAction",
+      "dial.longTouchAction",
+    ]);
+    // The legacy value the plugin rewrites on appear keeps Most Exciting shown until it does.
+    expect(movedHelperCalls[0].options).toEqual({ aliases: { "focus-on-exiting": "focus-on-most-exciting" } });
+  });
 
   it("draws no Remembered section while the catalog holds no custom group", () => {
     pushKeypadSubset({});

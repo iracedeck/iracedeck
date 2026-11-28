@@ -95,18 +95,18 @@
 				<option value="change-camera">Change Camera</option>
 				<option value="cycle-camera">Cycle Camera</option>
 				<option value="cycle-sub-camera">Cycle Sub-Camera</option>
-				<option value="cycle-car">Cycle Car</option>
-				<option value="cycle-track-order">Cycle by Track Order</option>
+				<option value="cycle-car" data-moved-to="replay-control">Cycle Car (moved to Replay Control)</option>
+				<option value="cycle-track-order" data-moved-to="replay-control">Cycle by Track Order (moved to Replay Control)</option>
 				<option value="cycle-driving">Cycle Driving Camera</option>
-				<option value="focus-your-car">Focus Your Car</option>
-				<option value="focus-on-leader">Focus on Leader</option>
-				<option value="focus-on-incident">Focus on Incident</option>
-				<option value="focus-on-most-exciting">Focus on Most Exciting</option>
+				<option value="focus-your-car" data-moved-to="replay-control">Focus Your Car (moved to Replay Control)</option>
+				<option value="focus-on-leader" data-moved-to="replay-control">Focus on Leader (moved to Replay Control)</option>
+				<option value="focus-on-incident" data-moved-to="replay-control">Focus on Incident (moved to Replay Control)</option>
+				<option value="focus-on-most-exciting" data-moved-to="replay-control">Focus on Most Exciting (moved to Replay Control)</option>
 				<% if (showFocusSelectCar) { %>
-				<option value="focus-select-car">Focus Car (pick from grid)</option>
+				<option value="focus-select-car" data-moved-to="replay-control">Focus Car (pick from grid) (moved to Replay Control)</option>
 				<% } %>
-				<option value="switch-by-position">Switch by Position</option>
-				<option value="switch-by-car-number">Switch by Car Number</option>
+				<option value="switch-by-position" data-moved-to="replay-control">Switch by Position (moved to Replay Control)</option>
+				<option value="switch-by-car-number" data-moved-to="replay-control">Switch by Car Number (moved to Replay Control)</option>
 				<option value="set-camera-state">Set Camera State</option>
 				<option value="auto-group">Auto Group on Car Change</option>
 			</sdpi-select>
@@ -207,9 +207,9 @@
 				<sdpi-select id="dial-mode-select" setting="dial.mode" default="car-number">
 					<option value="camera">Cycle Camera</option>
 					<option value="sub-camera">Cycle Sub-Camera</option>
-					<option value="car-number">Cycle by Car #</option>
-					<option value="race-position">Cycle by Race Position</option>
-					<option value="track-order">Cycle by Track Order</option>
+					<option value="car-number" data-moved-to="replay-control">Cycle by Car # (moved to Replay Control)</option>
+					<option value="race-position" data-moved-to="replay-control">Cycle by Race Position (moved to Replay Control)</option>
+					<option value="track-order" data-moved-to="replay-control">Cycle by Track Order (moved to Replay Control)</option>
 					<option value="driving">Cycle Driving Camera</option>
 				</sdpi-select>
 			</sdpi-item>
@@ -241,11 +241,11 @@
 			<sdpi-item label="Press Action">
 				<sdpi-select setting="dial.pressAction" default="none">
 					<option value="none">None</option>
-					<option value="focus-my-car">Focus My Car</option>
+					<option value="focus-my-car" data-moved-to="replay-control">Focus My Car (moved to Replay Control)</option>
 					<option value="change-camera">Change Camera</option>
-					<option value="focus-on-leader">Focus on Leader</option>
-					<option value="focus-on-incident">Focus on Incident</option>
-					<option value="focus-on-most-exciting">Focus on Most Exciting</option>
+					<option value="focus-on-leader" data-moved-to="replay-control">Focus on Leader (moved to Replay Control)</option>
+					<option value="focus-on-incident" data-moved-to="replay-control">Focus on Incident (moved to Replay Control)</option>
+					<option value="focus-on-most-exciting" data-moved-to="replay-control">Focus on Most Exciting (moved to Replay Control)</option>
 					<option value="auto-group">Auto Group on/off</option>
 				</sdpi-select>
 			</sdpi-item>
@@ -254,11 +254,11 @@
 			<sdpi-item label="Long Press">
 				<sdpi-select setting="dial.longPressAction" default="none">
 					<option value="none">None</option>
-					<option value="focus-my-car">Focus My Car</option>
+					<option value="focus-my-car" data-moved-to="replay-control">Focus My Car (moved to Replay Control)</option>
 					<option value="change-camera">Change Camera</option>
-					<option value="focus-on-leader">Focus on Leader</option>
-					<option value="focus-on-incident">Focus on Incident</option>
-					<option value="focus-on-most-exciting">Focus on Most Exciting</option>
+					<option value="focus-on-leader" data-moved-to="replay-control">Focus on Leader (moved to Replay Control)</option>
+					<option value="focus-on-incident" data-moved-to="replay-control">Focus on Incident (moved to Replay Control)</option>
+					<option value="focus-on-most-exciting" data-moved-to="replay-control">Focus on Most Exciting (moved to Replay Control)</option>
 					<option value="auto-group">Auto Group on/off</option>
 				</sdpi-select>
 			</sdpi-item>
@@ -266,11 +266,11 @@
 			<sdpi-item label="Tap Display">
 				<sdpi-select setting="dial.tapAction" default="none">
 					<option value="none">None</option>
-					<option value="focus-my-car">Focus My Car</option>
+					<option value="focus-my-car" data-moved-to="replay-control">Focus My Car (moved to Replay Control)</option>
 					<option value="change-camera">Change Camera</option>
-					<option value="focus-on-leader">Focus on Leader</option>
-					<option value="focus-on-incident">Focus on Incident</option>
-					<option value="focus-on-most-exciting">Focus on Most Exciting</option>
+					<option value="focus-on-leader" data-moved-to="replay-control">Focus on Leader (moved to Replay Control)</option>
+					<option value="focus-on-incident" data-moved-to="replay-control">Focus on Incident (moved to Replay Control)</option>
+					<option value="focus-on-most-exciting" data-moved-to="replay-control">Focus on Most Exciting (moved to Replay Control)</option>
 					<option value="auto-group">Auto Group on/off</option>
 				</sdpi-select>
 			</sdpi-item>
@@ -278,11 +278,11 @@
 			<sdpi-item label="Long Touch">
 				<sdpi-select setting="dial.longTouchAction" default="none">
 					<option value="none">None</option>
-					<option value="focus-my-car">Focus My Car</option>
+					<option value="focus-my-car" data-moved-to="replay-control">Focus My Car (moved to Replay Control)</option>
 					<option value="change-camera">Change Camera</option>
-					<option value="focus-on-leader">Focus on Leader</option>
-					<option value="focus-on-incident">Focus on Incident</option>
-					<option value="focus-on-most-exciting">Focus on Most Exciting</option>
+					<option value="focus-on-leader" data-moved-to="replay-control">Focus on Leader (moved to Replay Control)</option>
+					<option value="focus-on-incident" data-moved-to="replay-control">Focus on Incident (moved to Replay Control)</option>
+					<option value="focus-on-most-exciting" data-moved-to="replay-control">Focus on Most Exciting (moved to Replay Control)</option>
 					<option value="auto-group">Auto Group on/off</option>
 				</sdpi-select>
 			</sdpi-item>
@@ -954,6 +954,23 @@
 					// Restrict car number input to digits only (preserve leading zeros)
 					var carNumberField = document.getElementById("car-number-field");
 					if (carNumberField) window.irdDigitsOnly(carNumberField);
+
+					// Car picks moved to Replay Control (#1806): an option marked
+					// data-moved-to is offered only to the key or dial that stores it,
+					// so that one keeps showing its mode. The helper decides once the
+					// settings arrive and saves nothing. The legacy focus-on-exiting
+					// value, which the plugin rewrites on appear, stands for Focus on
+					// Most Exciting.
+					var movedTargetSelect = document.getElementById("target-select");
+					if (movedTargetSelect) {
+						window.irdHideMovedOptions(movedTargetSelect, { aliases: { "focus-on-exiting": "focus-on-most-exciting" } });
+					}
+					var movedDialModeSelect = document.getElementById("dial-mode-select");
+					if (movedDialModeSelect) window.irdHideMovedOptions(movedDialModeSelect);
+					var movedGestureSelects = dialGestureSelects();
+					for (var mg = 0; mg < movedGestureSelects.length; mg++) {
+						window.irdHideMovedOptions(movedGestureSelects[mg]);
+					}
 
 					// Keypad target visibility
 					var targetSelect = document.getElementById("target-select");
