@@ -5992,13 +5992,11 @@ describe("Camera Controls calls the shared car picks (#1806)", () => {
       it("a Position turn sends the car at the target position through the shared send", async () => {
         const action = newAction();
 
+        // The camera is on #7, P1 (CarIdxPosition [2, 1, 3]); clockwise wraps from P1 to the last position, #42 in P3.
         await turn(action, "race-position", 1);
 
-        expect(sendCarNumber).toHaveBeenCalledOnce();
-        const [carNumberRaw] = vi.mocked(sendCarNumber).mock.calls[0];
-
-        expect(carNumberRaw).not.toBe(7); // a neighbour of the car on camera, not that car
-        expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(carNumberRaw, 0, 0);
+        expect(sendCarNumber).toHaveBeenCalledExactlyOnceWith(42);
+        expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(42, 0, 0);
         expect(mockCamera.switchPos).not.toHaveBeenCalled();
       });
 
