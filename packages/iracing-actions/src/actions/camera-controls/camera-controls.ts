@@ -81,9 +81,7 @@ import tvMixedSvg from "@iracedeck/icons/camera-select/tv-mixed.svg";
 import tvStaticSvg from "@iracedeck/icons/camera-select/tv-static.svg";
 import {
   type CameraGroup,
-  getAllCarNumbers,
   getCameraGroupsFromSessionInfo,
-  getCarNumberRawByCarNumber,
   getCarNumberRawFromSessionInfo,
 } from "@iracedeck/iracing-sdk";
 import { requestCameraSwitch } from "@iracedeck/replay-engine";
@@ -101,7 +99,21 @@ import {
 } from "../../icons/status-bar.js";
 import { carCycleBindingKey } from "../../shared/car-cycle-bindings.js";
 import { noteCameraKeyTap } from "../../shared/car-cycle-focus.js";
-import { computeCarNumberTarget } from "../../shared/car-cycling.js";
+import { carPickFields } from "../../shared/car-pick-settings.js";
+import {
+  canAskFocusOn,
+  type CarPickReads,
+  FOCUS_ON_SWITCH_NAMES,
+  type FocusOnTarget,
+  resolveMyCar,
+  resolveSwitchCarNumberRaw,
+  sendCarNumber,
+  sendCarNumberStep,
+  sendFocusOn,
+  sendMyCar,
+  sendSwitchByCarNumber,
+  sendSwitchByPosition,
+} from "../../shared/car-picks.js";
 import { setSelectIntent } from "../../shared/car-select-intent.js";
 import { availableProfilesForDevice, deviceProfilesUpdate } from "../../shared/profile-entries.js";
 import { unavailableLook } from "../../shared/unavailable-look.js";
@@ -189,7 +201,6 @@ const TARGET_VALUES = [
 type CycleTarget = (typeof CYCLE_TARGET_VALUES)[number];
 type Target = (typeof TARGET_VALUES)[number];
 type Direction = "next" | "previous";
-type FocusOnTarget = "focus-on-leader" | "focus-on-incident" | "focus-on-most-exciting";
 
 /** Who asked for a camera switch (#1428 / #1435): the key or dial context, and how the waiter's log names it. */
 interface CameraSwitchAsk {
@@ -212,13 +223,6 @@ const CYCLE_SWITCH_NAMES: Record<Exclude<CycleTarget, "cycle-sub-camera" | "cycl
   "cycle-camera": "camera group",
   "cycle-car": "car number",
   "cycle-driving": "driving camera",
-};
-
-/** What a focus one-shot's switch is called in the waiter's log. */
-const FOCUS_ON_SWITCH_NAMES: Record<FocusOnTarget, string> = {
-  "focus-on-leader": "leader",
-  "focus-on-incident": "incident",
-  "focus-on-most-exciting": "most exciting car",
 };
 
 /**
@@ -579,58 +583,11 @@ export function isCycleCameraUnavailable(enabledGroupNames: string[], sessionGro
  */
 export const CycleIconModeField = z.enum(["next", "current"]).default("next").catch("next");
 
-/**
- * @internal Exported for testing
- *
- * Reads a stored Switch by Car Number value as the digits the user typed,
- * leading zeros kept (#1353). The field has always stored its text; until
- * #1353 the schema coerced that text to an integer, which is where the zeros
- * went. Digits are therefore kept exactly as stored. Any other stored value is
- * read the way that schema read it — as a number, so `"7.0"` is still car 7
- * rather than the car 70 its digits would spell — and what it refused, an
- * empty field included, reads as `"0"`, the old default.
- */
-export function normalizeCarNumber(value: unknown): string {
-  const stored = typeof value === "string" ? value.trim() : value;
-
-  if (typeof stored === "string" && /^[0-9]+$/.test(stored)) return stored;
-
-  const legacy = typeof stored === "string" || typeof stored === "number" ? Number(stored) : Number.NaN;
-
-  return Number.isSafeInteger(legacy) && legacy >= 0 ? String(legacy) : "0";
-}
-
-/**
- * @internal Exported for testing
- *
- * Switch by Car Number's target, a digit string so `07` and `7` stay different
- * cars (#1353). It cannot fail a parse, so an odd stored value never resets
- * the key's mode. The PI stores digits only (`irdDigitsOnly`), which a build
- * from before #1353 coerces back to an integer: a downgrade returns to the old
- * behaviour rather than to a failed parse.
- */
-export const CarNumberField = z.preprocess(normalizeCarNumber, z.string()).default("0");
-
-/**
- * @internal Exported for testing
- *
- * The number a Switch by Car Number press sends for the parsed `carNumber`
- * setting, or `null` to send nothing (#1353). iRacing's camera broadcast takes
- * `CarNumberRaw`, which the session's roster states for every car, so the
- * roster is asked first. A number without a leading zero that the roster does
- * not list is sent as the integer it is — the raw number of such a car, and
- * what the key sent before — which covers a roster that has not caught up. It
- * is sent only up to four digits, the longest a raw number gets: the broadcast
- * carries it in 16 bits, and a longer one would arrive as some other number.
- * A number with a leading zero that the roster does not list is not sent.
- */
-export function resolveSwitchCarNumberRaw(sessionInfo: unknown, carNumber: string): number | null {
-  const fromRoster = getCarNumberRawByCarNumber(sessionInfo, carNumber);
-
-  if (fromRoster !== null) return fromRoster;
-
-  return /^(0|[1-9][0-9]{0,3})$/.test(carNumber) ? Number(carNumber) : null;
-}
+// Moved to the shared car picks (#1806), where Replay Control reads the same
+// fields; re-exported so existing importers (and tests) keep their
+// `camera-controls.js` import path.
+export { CarNumberField, normalizeCarNumber } from "../../shared/car-pick-settings.js";
+export { resolveSwitchCarNumberRaw } from "../../shared/car-picks.js";
 
 /**
  * @internal Exported for testing
@@ -643,9 +600,11 @@ export const CameraControlsSettingsFields = {
   // Cycle-specific
   direction: z.enum(["next", "previous"]).default("next"),
   cameraGroupSubset: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
-  // Focus-specific
-  position: z.coerce.number().int().min(1).default(1),
-  carNumber: CarNumberField,
+  // Focus-specific. The car picks' fields — Switch by Position's `position`,
+  // Switch by Car Number's `carNumber`, Focus Select Car's
+  // `focusSelectorProfile` and its runtime `_deviceProfiles` — are one
+  // definition with Replay Control's (#1806).
+  ...carPickFields,
   cameraState: z.coerce.number().int().min(0).default(0),
   // Cycle-camera-specific (#959): what a Cycle Camera key's icon shows.
   cycleIconMode: CycleIconModeField,
@@ -658,16 +617,6 @@ export const CameraControlsSettingsFields = {
   // key's mode through the full-defaults fallback in parseSettings.
   autoGroupSubset: AutoGroupSubsetField,
   autoGroupPick: AutoGroupPickField,
-  // focus-select-car (#790): the profile the press switches to. May hold a
-  // device-suffixed manifest name, a legacy name, or a name suffixed for
-  // another device — resolved at press time.
-  focusSelectorProfile: z.string().default(CAR_SELECTOR_PROFILE),
-  /**
-   * Runtime-populated list of profiles available for this button's device,
-   * pushed for the PI dropdown as `{ name, label }` entries (#753 shape).
-   * Not user-editable.
-   */
-  _deviceProfiles: z.array(z.union([z.string(), z.object({ name: z.string(), label: z.string() })])).optional(),
   // Dial-surface settings (#803), under the `dial` root so the two surfaces'
   // keys can't collide. catch: garbage inside the dial subtree (e.g. a value
   // written by a newer plugin version after a downgrade) degrades to dial
@@ -1244,6 +1193,13 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     focusCarNumber: (carNumberRaw, contextId) =>
       this.focusCarNumber(carNumberRaw, this.dialAsk(contextId, `car number ${carNumberRaw}`)),
     focusMyCar: (contextId) => this.focusMyCar(this.dialAsk(contextId, "focus my car")),
+    // The hold preview names the car Focus My Car switches to: the same shared
+    // resolver (#1806).
+    myCarNumber: () => {
+      const myCar = resolveMyCar(this.sdkController.getSessionInfo());
+
+      return "miss" in myCar ? null : myCar.carNumber;
+    },
     changeCamera: (contextId) => this.executeCycle("cycle-camera", "next", this.dialAsk(contextId, "change camera")),
     focusOnLeader: (contextId) => this.focusOn("focus-on-leader", this.dialAsk(contextId, "focus on leader")),
     focusOnIncident: (contextId) => this.focusOn("focus-on-incident", this.dialAsk(contextId, "focus on incident")),
@@ -1587,16 +1543,23 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     // nothing to send, and never replaces a switch waiting behind a jump.
     if (target === "cycle-camera" && !this.cycleCameraHasTarget(cameraGroupSubset)) return;
 
+    // Cycle by Car # is the shared car-number step (#1806), the one Replay
+    // Control's Car # Next / Previous keys make: worked out when the switch
+    // goes out, and with no car to step to nothing is sent — there is no
+    // fallback to iRacing's own car cycle.
     this.requestSwitch(
       ask,
       { by: target, name: `${direction} ${CYCLE_SWITCH_NAMES[target]}`, changesCar: target === "cycle-car" },
-      () => this.sendCycle(target, direction, cameraGroupSubset),
+      () =>
+        target === "cycle-car"
+          ? sendCarNumberStep(direction, this.carPickReads())
+          : this.sendCycle(target, direction, cameraGroupSubset),
     );
   }
 
-  /** A Cycle Camera, Cycle by Car # or Cycle Driving Cam step, from the camera as it is when the switch goes out. */
+  /** A Cycle Camera or Cycle Driving Cam step, from the camera as it is when the switch goes out. */
   private sendCycle(
-    target: Exclude<CycleTarget, "cycle-sub-camera" | "cycle-track-order">,
+    target: Exclude<CycleTarget, "cycle-sub-camera" | "cycle-track-order" | "cycle-car">,
     direction: Direction,
     cameraGroupSubset?: string | Record<string, unknown>,
   ): void {
@@ -1611,7 +1574,6 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     const camera = getCommands().camera;
     const carIdx = telemetry.CamCarIdx ?? 0;
     const groupNum = telemetry.CamGroupNumber ?? 1;
-    const cameraNum = telemetry.CamCameraNumber ?? 1;
     const dir = direction === "next" ? 1 : -1;
 
     switch (target) {
@@ -1650,40 +1612,6 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
           // number, switches as usual.
           this.logger.info("Camera group switch skipped: the focused car has no car number");
           this.logger.debug(`carIdx: ${carIdx}, targetGroup: ${nextEntry.groupNum}`);
-        }
-
-        break;
-      }
-      case "cycle-car": {
-        // Cycle to the neighbouring car by ascending car number and focus it BY
-        // NUMBER — the same switchNum-not-switchPos correction the other cycle
-        // branches use (issue #803). cycleCar's switchPos(carIdx ± 1) treats the
-        // car INDEX as a race POSITION, so it lands on whatever car sits at that
-        // position and stalls when the focused (pace) car has no valid position.
-        // Reuses the dial car-number mode's walk (computeCarNumberTarget) over
-        // the same competitor list so both surfaces agree — every car the
-        // session has had, departed ones included, since a switch to one
-        // works (#1281); falls back to the raw cycle helper only out of
-        // session (no car list). The walk takes CamCarIdx as read, as the
-        // dial does, rather than `carIdx`, whose `?? 0` gives the raw SDK
-        // calls the number they need: car index 0 is a listed competitor in
-        // a session with no pace car, so an unknown camera car read as 0
-        // would step from that car instead of entering at an end (#1072).
-        const sessionInfo = this.sdkController.getSessionInfo();
-        const cars = getAllCarNumbers(sessionInfo, true, true);
-        const targetCar = computeCarNumberTarget(telemetry.CamCarIdx, cars, direction);
-
-        if (targetCar) {
-          const success = camera.switchNum(targetCar.carNumberRaw, groupNum, cameraNum);
-          this.logger.info("Car switched");
-          this.logger.debug(`Result: ${success}, direction: ${direction}, carNumberRaw: ${targetCar.carNumberRaw}`);
-        } else if (cars.length === 0) {
-          // Only fall back to the raw SDK cycle out of session (no car list).
-          // When the focused car is the only one listed there is nowhere to
-          // go, so do nothing — matching the dial's no-fallback contract.
-          const success = camera.cycleCar(carIdx, dir);
-          this.logger.info("Car cycled (fallback)");
-          this.logger.debug(`Result: ${success}, direction: ${direction}`);
         }
 
         break;
@@ -1802,41 +1730,28 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   }
 
   /**
-   * Center the camera on the player's own car — the Focus Your Car mode. Shared
-   * by the keypad `focus-your-car` mode and the dial's Focus My Car press
-   * gesture (#803) so both go through one SDK dispatch. Reads its own telemetry
-   * so the dial can call it without a settings object.
+   * What the shared car picks read when their send goes out (#1806): this
+   * action's logger and SDK reads.
    */
-  private focusMyCar(ask: CameraSwitchAsk): void {
-    this.requestSwitch(ask, { by: "focus-your-car", name: "my car", changesCar: true }, () => this.sendFocusMyCar());
+  private carPickReads(): CarPickReads {
+    return {
+      logger: this.logger,
+      telemetry: () => this.sdkController.getCurrentTelemetry(),
+      sessionInfo: () => this.sdkController.getSessionInfo(),
+    };
   }
 
-  /** Focus Your Car's switch, worked out when it goes out. */
-  private sendFocusMyCar(): void {
-    const telemetry = this.sdkController.getCurrentTelemetry();
-
-    if (!telemetry) {
-      this.logger.warn("No telemetry available for focus on your car");
-
-      return;
-    }
-
-    const playerCarIdx = telemetry.PlayerCarIdx ?? 0;
-    const sessionInfo = this.sdkController.getSessionInfo();
-    const carNumberRaw = sessionInfo ? getCarNumberRawFromSessionInfo(sessionInfo, playerCarIdx) : null;
-
-    if (carNumberRaw === null) {
-      this.logger.warn("Cannot focus on your car: car number not found in session info");
-
-      return;
-    }
-
-    const camera = getCommands().camera;
-    const groupNum = telemetry.CamGroupNumber ?? 1;
-    const cameraNum = telemetry.CamCameraNumber ?? 1;
-    const success = camera.switchNum(carNumberRaw, groupNum, cameraNum);
-    this.logger.info("Focus on your car executed");
-    this.logger.debug(`Result: ${success}, carNumberRaw: ${carNumberRaw}`);
+  /**
+   * Center the camera on the player's own car — the Focus Your Car mode. Shared
+   * by the keypad `focus-your-car` mode and the dial's Focus My Car press
+   * gesture (#803). The car is the shared pick Replay Control's Jump to My Car
+   * makes too (#1806): `DriverCarIdx` from the session info, so no telemetry
+   * is needed, sent with the group and camera kept.
+   */
+  private focusMyCar(ask: CameraSwitchAsk): void {
+    this.requestSwitch(ask, { by: "focus-your-car", name: "my car", changesCar: true }, () =>
+      sendMyCar(this.carPickReads()),
+    );
   }
 
   /**
@@ -1846,96 +1761,40 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
    * preview uses, rather than dispatching a bare position through `switchPos`
    * (which iRacing resolves against its own OFFICIAL position order — a
    * mismatch in tow/finish/freeze cases would otherwise focus a different car
-   * than the one previewed). Reuses the keypad Switch by Car Number command
-   * surface, reading the active camera group / sub-camera from telemetry so
-   * the angle is preserved.
+   * than the one previewed).
    *
    * The car is the one the dial resolved at the detent, from the order its
-   * strip previewed; the angle is read when the switch goes out.
+   * strip previewed. The send is the shared one Replay Control's dials make
+   * (#1806), `switchNum(raw, 0, 0)`: the group and camera on screen are kept
+   * by iRacing itself, so it needs no telemetry.
    */
   private focusCarNumber(carNumberRaw: number, ask: CameraSwitchAsk): void {
-    this.requestSwitch(ask, { by: "focus-car-number", name: `car number ${carNumberRaw}`, changesCar: true }, () =>
-      this.sendFocusCarNumber(carNumberRaw),
-    );
-  }
-
-  /** The dial's focus-by-car-number switch, its angle read when it goes out. */
-  private sendFocusCarNumber(carNumberRaw: number): void {
-    const telemetry = this.sdkController.getCurrentTelemetry();
-
-    if (!telemetry) {
-      this.logger.warn("No telemetry available for camera focus by car number");
-
-      return;
-    }
-
-    const camera = getCommands().camera;
-    const groupNum = telemetry.CamGroupNumber ?? 1;
-    const cameraNum = telemetry.CamCameraNumber ?? 1;
-    const success = camera.switchNum(carNumberRaw, groupNum, cameraNum);
-    this.logger.info("Camera dial focus by car number");
-    this.logger.debug(`Result: ${success}, carNumberRaw: ${carNumberRaw}`);
+    this.requestSwitch(ask, { by: "focus-car-number", name: `car number ${carNumberRaw}`, changesCar: true }, () => {
+      const success = sendCarNumber(carNumberRaw);
+      this.logger.info("Camera dial focus by car number");
+      this.logger.debug(`Result: ${success}, carNumberRaw: ${carNumberRaw}`);
+    });
   }
 
   /**
    * The parameterless focus one-shots (leader / incident / most-exciting) —
-   * shared by the keypad focus modes and the dial's focus gestures (#803), each
-   * reusing the same SDK camera command.
+   * shared by the keypad focus modes and the dial's focus gestures (#803), and
+   * with Replay Control (#1806): the send is the shared `sendFocusOn`, its
+   * angle read when it goes out.
    */
   private focusOn(target: FocusOnTarget, ask: CameraSwitchAsk): void {
     this.requestSwitch(ask, { by: target, name: FOCUS_ON_SWITCH_NAMES[target], changesCar: true }, () =>
-      this.sendFocusOn(target),
+      sendFocusOn(target, this.carPickReads()),
     );
   }
 
-  /** A focus one-shot's switch, its angle read when it goes out. */
-  private sendFocusOn(target: FocusOnTarget): void {
-    const telemetry = this.sdkController.getCurrentTelemetry();
-
-    if (!telemetry) {
-      this.logger.warn("No telemetry available for camera focus");
-
-      return;
-    }
-
-    const camera = getCommands().camera;
-    const groupNum = telemetry.CamGroupNumber ?? 1;
-    const cameraNum = telemetry.CamCameraNumber ?? 1;
-
-    switch (target) {
-      case "focus-on-leader": {
-        const success = camera.focusOnLeader(groupNum, cameraNum);
-        this.logger.info("Focus on leader executed");
-        this.logger.debug(`Result: ${success}`);
-
-        return;
-      }
-      case "focus-on-incident": {
-        const success = camera.focusOnIncident(groupNum, cameraNum);
-        this.logger.info("Focus on incident executed");
-        this.logger.debug(`Result: ${success}`);
-
-        return;
-      }
-      case "focus-on-most-exciting": {
-        const success = camera.focusOnMostExciting(groupNum, cameraNum);
-        this.logger.info("Focus on most exciting executed");
-        this.logger.debug(`Result: ${success}`);
-
-        return;
-      }
-    }
-  }
-
+  /**
+   * The focus modes' press. Only the focus one-shots need telemetry at the
+   * press (iRacing's director focus is sent with the angle on screen); Focus
+   * Your Car reads the session info, and the Switch by modes and Set Camera
+   * State send without it (#1806).
+   */
   private executeFocus(settings: CameraControlsSettings, ask: CameraSwitchAsk): void {
-    const telemetry = this.sdkController.getCurrentTelemetry();
-
-    if (!telemetry) {
-      this.logger.warn("No telemetry available for camera focus");
-
-      return;
-    }
-
     switch (settings.target) {
       case "focus-your-car": {
         this.focusMyCar(ask);
@@ -1945,6 +1804,8 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
       case "focus-on-leader":
       case "focus-on-incident":
       case "focus-on-most-exciting": {
+        if (!canAskFocusOn(this.carPickReads())) break;
+
         // Shared with the dial's focus gestures (#803) so both surfaces use one dispatch.
         this.focusOn(settings.target, ask);
         break;
@@ -1952,12 +1813,9 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
       case "switch-by-position": {
         const { position } = settings;
 
-        this.requestSwitch(ask, { by: "switch-by-position", name: `position ${position}`, changesCar: true }, () => {
-          const { groupNum, cameraNum } = this.currentAngle();
-          const success = getCommands().camera.switchPos(position, groupNum, cameraNum);
-          this.logger.info("Switch by position executed");
-          this.logger.debug(`Result: ${success}, position: ${position}`);
-        });
+        this.requestSwitch(ask, { by: "switch-by-position", name: `position ${position}`, changesCar: true }, () =>
+          sendSwitchByPosition(position, this.carPickReads()),
+        );
         break;
       }
       case "switch-by-car-number": {
@@ -1973,12 +1831,9 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
           break;
         }
 
-        this.requestSwitch(ask, { by: "switch-by-car-number", name: `car #${carNumber}`, changesCar: true }, () => {
-          const { groupNum, cameraNum } = this.currentAngle();
-          const success = getCommands().camera.switchNum(carNumberRaw, groupNum, cameraNum);
-          this.logger.info("Switch by car number executed");
-          this.logger.debug(`Result: ${success}, carNumber: ${carNumber}, carNumberRaw: ${carNumberRaw}`);
-        });
+        this.requestSwitch(ask, { by: "switch-by-car-number", name: `car #${carNumber}`, changesCar: true }, () =>
+          sendSwitchByCarNumber(carNumberRaw, carNumber, this.carPickReads()),
+        );
         break;
       }
       case "set-camera-state": {
@@ -2044,17 +1899,6 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
         (current) => this.parseSettings(current).target === "focus-select-car",
       ),
     );
-  }
-
-  /**
-   * The camera group and sub-camera on screen, read when a switch goes out:
-   * the angle a car switch keeps. The fallbacks are the ones each mode read
-   * at the press before #1428 / #1435.
-   */
-  private currentAngle(): { groupNum: number; cameraNum: number } {
-    const telemetry = this.sdkController.getCurrentTelemetry();
-
-    return { groupNum: telemetry?.CamGroupNumber ?? 1, cameraNum: telemetry?.CamCameraNumber ?? 1 };
   }
 
   /**

@@ -86,9 +86,9 @@
  * previews stay exactly where the rotation mapping put them — the preview is a
  * variation of the centre only, so `orientSides` / `MODE_NUMBER_PRIMARY` are
  * untouched by it. It is drawn ONLY where the outcome is knowable before the
- * gesture fires (see `pendingPreviewFor`): Focus My Car resolves the player's
- * own car number from `PlayerCarIdx` + session info, the same lookup the
- * keypad's dispatch makes. Focus on Leader is deliberately NOT previewed: its
+ * gesture fires (see `pendingPreviewFor`): Focus My Car names the player's
+ * own car through the host's `myCarNumber`, the shared resolver the dispatch
+ * itself uses (#1806). Focus on Leader is deliberately NOT previewed: its
  * dispatch is iRacing's own `FocusAtLeader` sentinel (`switchPos(-2)`), so the
  * sim resolves the leader from its official scoring — a plugin-side guess from
  * the canonical order can name a different car for a whole lap after a
@@ -111,7 +111,6 @@ import {
   getCameraGroupsFromSessionInfo,
   getCamerasInGroup,
   getCarNumberFromSessionInfo,
-  getCarNumberRawFromSessionInfo,
   type TelemetryData,
 } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
@@ -543,6 +542,13 @@ export interface CameraDialHost {
   focusCarNumber(carNumberRaw: number, contextId: string): void;
   /** Center the camera on the player's car (the keypad Focus Your Car mode). */
   focusMyCar(contextId: string): void;
+  /**
+   * The display number (no `#`) of the car {@link focusMyCar} switches to, or
+   * null when it would switch to none or the roster spells it no number:
+   * the shared player's-car resolver (#1806), so the hold preview names the
+   * car the release lands on.
+   */
+  myCarNumber(): string | null;
   /** Switch to the next camera angle (the keypad Cycle Camera dispatch). */
   changeCamera(contextId: string): void;
   /** Focus the race leader (the keypad Focus on Leader mode). */
@@ -891,10 +897,10 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
    * null. The ruling this encodes: a preview is shown ONLY where the resulting
    * state is knowable before the gesture fires.
    *
-   *  - `focus-my-car` — knowable: the keypad's dispatch resolves the player's
-   *    car number from `PlayerCarIdx` and session info and focuses it by
-   *    number, so the same lookup here names the car the release will land on.
-   *    Deliberately NOT `focusedCarNumber()`, which reads `CamCarIdx` — the car
+   *  - `focus-my-car` — knowable: the dispatch resolves the player's car from
+   *    `DriverCarIdx` in the session info and focuses it by number, and the
+   *    host's `myCarNumber` is that same resolver (#1806), so the preview
+   *    names the car the release will land on. Deliberately NOT `focusedCarNumber()`, which reads `CamCarIdx` — the car
    *    the camera is ON, not the player's.
    *  - `focus-on-leader` — NOT knowable: its dispatch is iRacing's own
    *    `FocusAtLeader` sentinel (`CameraCommand.focusOnLeader` →
@@ -926,18 +932,11 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
 
     if (dial.longPressAction !== "focus-my-car") return null;
 
-    const telemetry = this.host.getTelemetry();
-    const sessionInfo = this.host.getSessionInfo();
-    const playerCarIdx = telemetry?.PlayerCarIdx;
-
-    if (!telemetry || !sessionInfo || typeof playerCarIdx !== "number" || playerCarIdx < 0) return null;
-
-    // Execution dispatches the RAW number and gives up without one; the strip
-    // shows the display number. Both come from the same driver entry — require
-    // both, so the preview never names a car the release would fail to focus.
-    if (getCarNumberRawFromSessionInfo(sessionInfo, playerCarIdx) === null) return null;
-
-    const carNumber = getCarNumberFromSessionInfo(sessionInfo, playerCarIdx);
+    // The release dispatches the RAW number and gives up without one; the
+    // strip shows the display number. The host's resolver yields the display
+    // number only for a car with both, so the preview never names a car the
+    // release would fail to focus.
+    const carNumber = this.host.myCarNumber();
 
     if (carNumber === null) return null;
 

@@ -30,8 +30,8 @@ import {
 } from "./camera-dial-surface.js";
 import { SUB_CAMERA_BINDING_KEY_LIST, SUB_CAMERA_BINDING_KEYS } from "./sub-camera-bindings.js";
 
-const { mockGroups, mockCameras, mockCarNumber, mockCarNumberByIdx, mockCarNumberRawByIdx, mockAllCars } = vi.hoisted(
-  () => ({
+const { mockGroups, mockCameras, mockCarNumber, mockCarNumberByIdx, mockCarNumberRawByIdx, mockAllCars, mockMyCar } =
+  vi.hoisted(() => ({
     // Mutable session lookups the SDK helper mocks read, so tests can flip
     // in-session / out-of-session and change the focused car per case.
     mockGroups: {
@@ -56,8 +56,10 @@ const { mockGroups, mockCameras, mockCarNumber, mockCarNumberByIdx, mockCarNumbe
         { carIdx: 5, carNumber: "99", carNumberRaw: 99, userName: "c" },
       ] as Array<{ carIdx: number; carNumber: string; carNumberRaw: number; userName: string }>,
     },
-  }),
-);
+    // What the host's my-car reader (`myCarNumber`, the shared resolver in the
+    // action, #1806) names: the car Focus My Car switches to, or none.
+    mockMyCar: { value: null as string | null },
+  }));
 
 vi.mock("@iracedeck/deck-core", async () => {
   // The REAL hold-preview helper (#1120): the timer/threshold/revert behaviour
@@ -191,6 +193,7 @@ function makeHost(over: Partial<Record<string, unknown>> = {}) {
     isBindingMissing: vi.fn(() => false),
     focusCarNumber: vi.fn(),
     focusMyCar: vi.fn(),
+    myCarNumber: vi.fn((): string | null => mockMyCar.value),
     changeCamera: vi.fn(),
     focusOnLeader: vi.fn(),
     focusOnIncident: vi.fn(),
@@ -216,6 +219,7 @@ beforeEach(() => {
   mockCarNumber.value = "42";
   mockCarNumberByIdx.value = null;
   mockCarNumberRawByIdx.value = null;
+  mockMyCar.value = null;
   mockAllCars.value = [
     { carIdx: 1, carNumber: "3", carNumberRaw: 3, userName: "a" },
     { carIdx: 3, carNumber: "42", carNumberRaw: 42, userName: "b" },
@@ -2028,7 +2032,8 @@ describe("CameraDialSurface", () => {
   });
 
   describe("hold preview (#1120)", () => {
-    // The player drives #99 (carIdx 5); the camera is on #42 (carIdx 3).
+    // The player drives #99 (carIdx 5, what the host's my-car reader names);
+    // the camera is on #42 (carIdx 3).
     const PLAYER_TELEMETRY = { CamGroupNumber: 9, CamCarIdx: 3, PlayerCarIdx: 5 };
 
     function decodeLast(ctx: ReturnType<typeof dialContext>): string {
@@ -2050,6 +2055,7 @@ describe("CameraDialSurface", () => {
       vi.useFakeTimers();
       mockCarNumberByIdx.value = { 1: "3", 3: "42", 5: "99" };
       mockCarNumberRawByIdx.value = { 1: 3, 3: 42, 5: 99 };
+      mockMyCar.value = "99";
     });
 
     afterEach(() => {
@@ -2148,9 +2154,9 @@ describe("CameraDialSurface", () => {
       expect(host.focusMyCar).not.toHaveBeenCalled(); // pressAction defaults to none
     });
 
-    it("previews focus-my-car from PlayerCarIdx, never from the car the camera is on", async () => {
+    it("previews focus-my-car from the host's my-car reader, never from the car the camera is on", async () => {
       // Camera on #42 (carIdx 3) — a CamCarIdx read would preview #42.
-      const { surface, ctx, settings } = await heldDial(
+      const { surface, ctx, settings, host } = await heldDial(
         "hp5",
         { mode: "camera" },
         makeHost({ getTelemetry: vi.fn(() => PLAYER_TELEMETRY as never) }),
@@ -2161,42 +2167,44 @@ describe("CameraDialSurface", () => {
 
       const preview = decodeLast(ctx);
 
+      expect(host.myCarNumber).toHaveBeenCalled();
       expect(preview).toContain(">#99<");
       expect(preview).not.toContain(">#42<");
       expect(preview).toContain(">CAMERA<"); // the mode title stays
       expect(preview).not.toContain(">COCKPIT<"); // the centre group name gives way to the preview
     });
 
-    it("previews nothing for focus-my-car when PlayerCarIdx, the raw number or the session info is missing", async () => {
-      const cases = [
-        { name: "no PlayerCarIdx", host: makeHost() }, // TELEMETRY carries none
-        {
-          name: "no raw number",
-          host: makeHost({ getTelemetry: vi.fn(() => PLAYER_TELEMETRY as never) }),
-          before: () => {
-            mockCarNumberRawByIdx.value = { 3: 42 };
-          },
-        },
-        {
-          name: "no session info",
-          host: makeHost({ getTelemetry: vi.fn(() => PLAYER_TELEMETRY as never), getSessionInfo: vi.fn(() => null) }),
-        },
-        { name: "no telemetry", host: makeHost({ getTelemetry: vi.fn(() => null) }) },
-      ];
+    it("previews focus-my-car without telemetry: the player's car is read from the session info (#1806)", async () => {
+      const { surface, ctx, settings } = await heldDial(
+        "hp5b",
+        { mode: "camera" },
+        makeHost({ getTelemetry: vi.fn(() => null) }),
+      );
 
-      for (const [i, c] of cases.entries()) {
-        c.before?.();
-        const { surface, ctx, settings } = await heldDial(`hp6-${i}`, {}, c.host);
+      surface.down(ctx as never, settings);
+      vi.advanceTimersByTime(500);
 
-        surface.down(ctx as never, settings);
-        vi.advanceTimersByTime(600);
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(1);
+      expect(decodeLast(ctx)).toContain(">#99<");
+    });
 
-        expect(ctx.setDialCanvas, c.name).not.toHaveBeenCalled();
+    it("previews nothing for focus-my-car when the host's my-car reader names no car", async () => {
+      mockMyCar.value = null;
+      const { surface, ctx, settings, host } = await heldDial(
+        "hp6",
+        {},
+        makeHost({ getTelemetry: vi.fn(() => PLAYER_TELEMETRY as never) }),
+      );
 
-        await surface.up(`hp6-${i}`);
+      surface.down(ctx as never, settings);
+      vi.advanceTimersByTime(600);
 
-        expect(ctx.setDialCanvas, c.name).not.toHaveBeenCalled(); // nothing shown → nothing to revert
-      }
+      expect(ctx.setDialCanvas).not.toHaveBeenCalled();
+
+      await surface.up("hp6");
+
+      expect(host.focusMyCar).toHaveBeenCalledTimes(1); // the release still fires it, and logs the miss
+      expect(ctx.setDialCanvas).not.toHaveBeenCalled(); // nothing shown → nothing to revert
     });
 
     it("previews nothing for focus-on-leader: iRacing resolves the leader, the plugin does not", async () => {

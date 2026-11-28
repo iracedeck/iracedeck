@@ -5,6 +5,7 @@ import { getCommands } from "@iracedeck/deck-iracing";
 import {
   getAllCarNumbers,
   getCameraGroupsFromSessionInfo,
+  getCarNumberFromSessionInfo,
   getCarNumberRawFromSessionInfo,
   type SessionInfo,
   type TelemetryData,
@@ -23,6 +24,14 @@ import z from "zod";
 
 import { borderColorForState, statusBarNA, statusBarOff, statusBarOn } from "../../icons/status-bar.js";
 import { CAR_CYCLE_BINDING_KEYS } from "../../shared/car-cycle-bindings.js";
+import {
+  sendCarNumber,
+  sendCarNumberStep,
+  sendFocusOn,
+  sendMyCar,
+  sendSwitchByCarNumber,
+  sendSwitchByPosition,
+} from "../../shared/car-picks.js";
 import { _resetSelectIntents, getSelectIntent } from "../../shared/car-select-intent.js";
 import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
@@ -33,6 +42,7 @@ import { _resetAutoGroup, autoGroupOwner } from "./auto-group.js";
 import {
   AUTO_GROUP_TITLE,
   autoGroupKeyState,
+  CAMERA_CONTROLS_UUID,
   CAMERA_GROUP_MAP,
   CAMERA_GROUPS_SETTING_KEY,
   CameraControls,
@@ -62,6 +72,7 @@ import {
   SUB_CAMERA_BINDING_KEYS,
 } from "./camera-controls.js";
 import { DialSettings } from "./camera-dial-surface.js";
+import { migrateFocusOnExitingToMostExciting } from "./migrate-focus-on-exiting.js";
 
 // Every CameraControls registers an Auto Group listener in auto-group.ts's
 // module-level set; dispose each after its test so no later toggle redraws
@@ -186,6 +197,22 @@ vi.mock("../../shared/profile-entries.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../shared/profile-entries.js")>()),
   availableProfilesForDevice: vi.fn(() => ["iRaceDeck Car Selector XL"]),
 }));
+
+// The shared car picks (#1806), each a spy over the real function: the action
+// must reach the camera through them, and the sends still run for real.
+vi.mock("../../shared/car-picks.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../shared/car-picks.js")>();
+
+  return {
+    ...actual,
+    sendCarNumber: vi.fn(actual.sendCarNumber),
+    sendCarNumberStep: vi.fn(actual.sendCarNumberStep),
+    sendFocusOn: vi.fn(actual.sendFocusOn),
+    sendMyCar: vi.fn(actual.sendMyCar),
+    sendSwitchByCarNumber: vi.fn(actual.sendSwitchByCarNumber),
+    sendSwitchByPosition: vi.fn(actual.sendSwitchByPosition),
+  };
+});
 
 vi.mock("@iracedeck/iracing-sdk", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@iracedeck/iracing-sdk")>();
@@ -1917,8 +1944,9 @@ describe("cycle-car focuses the neighbour by car number (pace-car recovery #803)
     } as never);
 
     // Pace car (carIdx 0) isn't in the number list → re-enter at the first car
-    // (#7), keeping the current camera group 9 / sub-camera 2. NOT switchPos-by-carIdx.
-    expect(mockCamera.switchNum).toHaveBeenCalledWith(7, 9, 2);
+    // (#7). NOT switchPos-by-carIdx. The step is the shared one Replay Control
+    // makes (#1806): `switchNum(raw, 0, 0)`, iRacing keeping the group and camera.
+    expect(mockCamera.switchNum).toHaveBeenCalledWith(7, 0, 0);
     expect(mockCamera.cycleCar).not.toHaveBeenCalled();
   });
 
@@ -1933,7 +1961,7 @@ describe("cycle-car focuses the neighbour by car number (pace-car recovery #803)
       payload: { settings: { target: "cycle-car", direction: "previous" } },
     } as never);
 
-    expect(mockCamera.switchNum).toHaveBeenCalledWith(12, 9, 2);
+    expect(mockCamera.switchNum).toHaveBeenCalledWith(12, 0, 0);
   });
 
   it("steps to the adjacent car by number for a normally-classified focused car", async () => {
@@ -1948,7 +1976,7 @@ describe("cycle-car focuses the neighbour by car number (pace-car recovery #803)
     } as never);
 
     // Focused car #7 (carIdx 5) → next by number → #12.
-    expect(mockCamera.switchNum).toHaveBeenCalledWith(12, 9, 2);
+    expect(mockCamera.switchNum).toHaveBeenCalledWith(12, 0, 0);
   });
 
   it("focuses a car that left the world rather than skipping it (#1281)", async () => {
@@ -1976,7 +2004,7 @@ describe("cycle-car focuses the neighbour by car number (pace-car recovery #803)
       payload: { settings: { target: "cycle-car", direction: "next" } },
     } as never);
 
-    expect(mockCamera.switchNum).toHaveBeenCalledWith(12, 9, 2);
+    expect(mockCamera.switchNum).toHaveBeenCalledWith(12, 0, 0);
   });
 
   it("walks the whole field in the post-race snapshot shape, every car not in the world (#1281)", async () => {
@@ -2013,17 +2041,15 @@ describe("cycle-car focuses the neighbour by car number (pace-car recovery #803)
       payload: { settings: { target: "cycle-car", direction: "previous" } },
     } as never);
 
-    expect(mockCamera.switchNum).toHaveBeenNthCalledWith(1, 12, 9, 2);
-    expect(mockCamera.switchNum).toHaveBeenNthCalledWith(2, 30, 9, 2); // wraps below #7 to #30
+    expect(mockCamera.switchNum).toHaveBeenNthCalledWith(1, 12, 0, 0);
+    expect(mockCamera.switchNum).toHaveBeenNthCalledWith(2, 30, 0, 0); // wraps below #7 to #30
     // The competitor list: (sessionInfo, excludePaceCar, excludeSpectators).
     expect(vi.mocked(getAllCarNumbers)).toHaveBeenLastCalledWith(expect.anything(), true, true);
   });
 
   it("does nothing when the focused car is the only one listed — no raw-cycle fallback", async () => {
     // Cars exist in session info but the focused one is the whole list, so
-    // there is nowhere to go. The raw cycleCar fallback is reserved for the
-    // true out-of-session case (empty car list), matching the dial's
-    // no-fallback contract.
+    // there is nowhere to go, matching the dial's no-fallback contract.
     const action = track(new CameraControls());
     sdk(action).getCurrentTelemetry.mockReturnValue({ CamCarIdx: 5, CamGroupNumber: 9, CamCameraNumber: 2 });
     sdk(action).getSessionInfo.mockReturnValue({});
@@ -2038,7 +2064,9 @@ describe("cycle-car focuses the neighbour by car number (pace-car recovery #803)
     expect(mockCamera.cycleCar).not.toHaveBeenCalled();
   });
 
-  it("falls back to cycleCar when the field is empty (out of session)", async () => {
+  it("sends nothing when the field is empty (out of session): no cycleCar fallback (#1806)", async () => {
+    // iRacing's own car cycle takes a car index for a race position, so the
+    // shared step has no fallback to it, as Replay Control's Car # keys never had.
     const action = track(new CameraControls());
     sdk(action).getCurrentTelemetry.mockReturnValue({ CamCarIdx: 3, CamGroupNumber: 9, CamCameraNumber: 2 });
     sdk(action).getSessionInfo.mockReturnValue({});
@@ -2049,7 +2077,7 @@ describe("cycle-car focuses the neighbour by car number (pace-car recovery #803)
       payload: { settings: { target: "cycle-car", direction: "next" } },
     } as never);
 
-    expect(mockCamera.cycleCar).toHaveBeenCalledWith(3, 1);
+    expect(mockCamera.cycleCar).not.toHaveBeenCalled();
     expect(mockCamera.switchNum).not.toHaveBeenCalled();
   });
 });
@@ -2113,13 +2141,13 @@ describe("Cycle Car and the dial's car-number mode agree on a missing CamCarIdx 
     await pressNext({ CamGroupNumber: 9, CamCameraNumber: 2 });
 
     // Coerced to 0 this was #7, the neighbour of car index 0 (#3).
-    expect(mockCamera.switchNum).toHaveBeenCalledWith(3, 9, 2);
+    expect(mockCamera.switchNum).toHaveBeenCalledWith(3, 0, 0);
   });
 
   it("the keypad still steps from car index 0 when the camera is on it", async () => {
     await pressNext({ CamCarIdx: 0, CamGroupNumber: 9, CamCameraNumber: 2 });
 
-    expect(mockCamera.switchNum).toHaveBeenCalledWith(7, 9, 2);
+    expect(mockCamera.switchNum).toHaveBeenCalledWith(7, 0, 0);
   });
 
   it("the dial's car-number mode lands on the same car as the keypad for a missing CamCarIdx", async () => {
@@ -3515,13 +3543,15 @@ describe("Switch by Car Number press (#1353)", () => {
     expect(mockCamera.switchNum).not.toHaveBeenCalledWith(7, 9, 2);
   });
 
-  it("does nothing without telemetry", async () => {
+  it("sends without telemetry, at group 1 camera 1, as the shared send reads no angle then (#1806)", async () => {
+    // Only the focus one-shots need telemetry at the press; a Switch by key's
+    // car is its own setting, and its angle falls back as it always has.
     const action = setup(LEADING_ZERO_ROSTER);
     vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue(null);
 
     await press(action, "07");
 
-    expect(mockCamera.switchNum).not.toHaveBeenCalled();
+    expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(2007, 1, 1);
   });
 });
 
@@ -3586,7 +3616,8 @@ describe("camera switches wait for a replay jump to land (#1428 / #1435)", () =>
     const sdk = action["sdkController"];
 
     sdk.getCurrentTelemetry = vi.fn(telemetry);
-    sdk.getSessionInfo = vi.fn(() => ({}) as never);
+    // The player's car, which Focus Your Car reads from the session info (#1806).
+    sdk.getSessionInfo = vi.fn(() => ({ DriverInfo: { DriverCarIdx: 5 } }) as never);
     // The controller's debounced replay state, stepped from the telemetry above at every read.
     Object.assign(
       sdk,
@@ -3815,10 +3846,11 @@ describe("camera switches wait for a replay jump to land (#1428 / #1435)", () =>
     await pressKey("k1", { target: "cycle-car", direction: "next" });
 
     // The camera is on #42 by the landing, not on #7 as at the press: the next car by number wraps to #4.
+    // The shared step keeps the group and camera through iRacing (#1806): `0, 0`.
     camCarIdx = 2;
     await vi.advanceTimersByTimeAsync(5_000);
 
-    expect(sent).toEqual([{ call: "switchNum(4, 9, 2)", moving: false }]);
+    expect(sent).toEqual([{ call: "switchNum(4, 0, 0)", moving: false }]);
   });
 
   it("the newest camera press during a jump is the one that acts, across kinds", async () => {
@@ -5664,6 +5696,370 @@ describe("Auto Group on Car Change key (#1656)", () => {
       await flush();
 
       expect(keyState(action, "ag-1")).toBe("na");
+    });
+  });
+});
+
+// Camera Controls' car picks are the shared ones Replay Control makes too
+// (#1806, spec decision 2): every key mode and dial input that picks a car
+// reaches the camera through `shared/car-picks.ts`, under the Camera Controls
+// UUID and the legacy Camera Cycle UUID alike (the plugin registers one
+// instance per UUID), with the stored settings read as they always were.
+describe("Camera Controls calls the shared car picks (#1806)", () => {
+  const LEGACY_CAMERA_CYCLE_UUID = "com.iracedeck.sd.core.camera-cycle";
+  const UUIDS = [CAMERA_CONTROLS_UUID, LEGACY_CAMERA_CYCLE_UUID] as const;
+
+  /** Cars by number: #4 (carIdx 0), #7 (carIdx 1), #42 (carIdx 2). */
+  const CARS = [
+    { carIdx: 0, carNumber: "4", carNumberRaw: 4, userName: "a" },
+    { carIdx: 1, carNumber: "7", carNumberRaw: 7, userName: "b" },
+    { carIdx: 2, carNumber: "42", carNumberRaw: 42, userName: "c" },
+  ];
+  const NUMBERS = ["4", "7", "42"];
+
+  /**
+   * The camera on #7 (carIdx 1), group 9 camera 2; the player's car is #42 by
+   * the session info's `DriverCarIdx`, while `PlayerCarIdx` names #4, so a
+   * press that read the telemetry's index would land on the wrong car.
+   */
+  const TELEMETRY = { CamCarIdx: 1, CamGroupNumber: 9, CamCameraNumber: 2, PlayerCarIdx: 0, CarIdxPosition: [2, 1, 3] };
+  const SESSION = { DriverInfo: { DriverCarIdx: 2 } };
+
+  /** What every shared send gets from the action: its logger and SDK reads. */
+  const READS = expect.objectContaining({ telemetry: expect.any(Function), sessionInfo: expect.any(Function) });
+
+  const RealFields = z.object(CameraControlsSettingsFields);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getAllCarNumbers).mockReturnValue(CARS);
+    vi.mocked(getCarNumberRawFromSessionInfo).mockImplementation(
+      (_sessionInfo: unknown, carIdx: number) => CARS[carIdx]?.carNumberRaw ?? null,
+    );
+    vi.mocked(getCarNumberFromSessionInfo).mockImplementation(
+      (_sessionInfo: unknown, carIdx: number) => NUMBERS[carIdx] ?? null,
+    );
+  });
+
+  afterEach(() => {
+    vi.mocked(getAllCarNumbers).mockReturnValue([]);
+    vi.mocked(getCarNumberRawFromSessionInfo).mockReturnValue(null);
+    vi.mocked(getCarNumberFromSessionInfo).mockReturnValue(null);
+    vi.useRealTimers();
+  });
+
+  function newAction(telemetry: Record<string, unknown> | null = TELEMETRY): CameraControls {
+    const action = track(new CameraControls());
+
+    vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue(telemetry as never);
+    vi.mocked(action["sdkController"].getSessionInfo).mockReturnValue(SESSION as never);
+
+    return action;
+  }
+
+  function keyEvent(uuid: string, settings: Record<string, unknown>) {
+    return {
+      action: {
+        id: `${uuid}#key`,
+        isKey: () => true,
+        isDial: () => false,
+        setTitle: vi.fn(async () => {}),
+        setSettings: vi.fn(async () => {}),
+      },
+      payload: { settings },
+    } as never;
+  }
+
+  type DialCanvasSpy = Mock<(dataUri: string) => Promise<void>>;
+
+  function dialEvent(uuid: string, dial: Record<string, unknown>, extra: Record<string, unknown> = {}) {
+    const setDialCanvas: DialCanvasSpy = vi.fn(async () => {});
+
+    return {
+      setDialCanvas,
+      event: {
+        action: {
+          id: `${uuid}#dial`,
+          deviceId: "dev-1",
+          deviceType: 7,
+          isKey: () => false,
+          isDial: () => true,
+          dialCanvas: () => ({ id: "sd-plus-strip", width: 200, height: 100 }) as const,
+          setDialCanvas,
+          setImage: vi.fn(async () => {}),
+          setTitle: vi.fn(async () => {}),
+          setSettings: vi.fn(async () => {}),
+          setFeedback: vi.fn(async () => {}),
+          setTriggerDescription: vi.fn(async () => {}),
+        },
+        payload: { settings: { dial }, ...extra },
+      } as never,
+    };
+  }
+
+  /** The key image the action last drew, decoded. */
+  function lastKeyImage(action: CameraControls): string {
+    return decodeURIComponent(String(vi.mocked(action["setKeyImage"]).mock.calls.at(-1)?.[1]));
+  }
+
+  /**
+   * Every key mode the shared picks serve, as a key stores it: what it parses
+   * to, what its icon draws, the shared send it makes and what reaches the
+   * camera. `focus-on-exiting` is the name Focus on Most Exciting was once
+   * stored under.
+   */
+  const KEY_MODES: {
+    label: string;
+    stored: Record<string, unknown>;
+    target: string;
+    drawn: string[];
+    shared: () => void;
+    camera: () => void;
+  }[] = [
+    {
+      label: "Cycle by Car #",
+      stored: { target: "cycle-car", direction: "next" },
+      target: "cycle-car",
+      drawn: ["car-next"],
+      shared: () => expect(sendCarNumberStep).toHaveBeenCalledExactlyOnceWith("next", READS),
+      // From #7 to #42, the group and camera kept by iRacing.
+      camera: () => expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(42, 0, 0),
+    },
+    {
+      label: "Focus Your Car",
+      stored: { target: "focus-your-car" },
+      target: "focus-your-car",
+      drawn: ["focus-your-car"],
+      shared: () => expect(sendMyCar).toHaveBeenCalledExactlyOnceWith(READS),
+      camera: () => expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(42, 0, 0),
+    },
+    {
+      label: "Focus on Leader",
+      stored: { target: "focus-on-leader" },
+      target: "focus-on-leader",
+      drawn: ["focus-on-leader"],
+      shared: () => expect(sendFocusOn).toHaveBeenCalledExactlyOnceWith("focus-on-leader", READS),
+      camera: () => expect(mockCamera.focusOnLeader).toHaveBeenCalledExactlyOnceWith(9, 2),
+    },
+    {
+      label: "Focus on Incident",
+      stored: { target: "focus-on-incident" },
+      target: "focus-on-incident",
+      drawn: ["focus-on-incident"],
+      shared: () => expect(sendFocusOn).toHaveBeenCalledExactlyOnceWith("focus-on-incident", READS),
+      camera: () => expect(mockCamera.focusOnIncident).toHaveBeenCalledExactlyOnceWith(9, 2),
+    },
+    {
+      label: "Focus on Most Exciting",
+      stored: { target: "focus-on-most-exciting" },
+      target: "focus-on-most-exciting",
+      drawn: ["focus-on-most-exciting"],
+      shared: () => expect(sendFocusOn).toHaveBeenCalledExactlyOnceWith("focus-on-most-exciting", READS),
+      camera: () => expect(mockCamera.focusOnMostExciting).toHaveBeenCalledExactlyOnceWith(9, 2),
+    },
+    {
+      label: "Focus on Most Exciting stored as focus-on-exiting",
+      stored: { target: "focus-on-exiting" },
+      target: "focus-on-most-exciting",
+      drawn: ["focus-on-most-exciting"],
+      shared: () => expect(sendFocusOn).toHaveBeenCalledExactlyOnceWith("focus-on-most-exciting", READS),
+      camera: () => expect(mockCamera.focusOnMostExciting).toHaveBeenCalledExactlyOnceWith(9, 2),
+    },
+    {
+      label: "Switch by Position",
+      stored: { target: "switch-by-position", position: 3 },
+      target: "switch-by-position",
+      drawn: ["switch-by-position", ">P3<"],
+      shared: () => expect(sendSwitchByPosition).toHaveBeenCalledExactlyOnceWith(3, READS),
+      camera: () => expect(mockCamera.switchPos).toHaveBeenCalledExactlyOnceWith(3, 9, 2),
+    },
+    {
+      label: "Switch by Car Number",
+      stored: { target: "switch-by-car-number", carNumber: "7" },
+      target: "switch-by-car-number",
+      drawn: ["switch-by-car-number", ">7<"],
+      shared: () => expect(sendSwitchByCarNumber).toHaveBeenCalledExactlyOnceWith(7, "7", READS),
+      camera: () => expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(7, 9, 2),
+    },
+  ];
+
+  describe.each(UUIDS)("under %s", (uuid) => {
+    describe.each(KEY_MODES)("a $label key", ({ stored, target, drawn, shared, camera }) => {
+      it("parses to its mode, its car-pick fields read through the shared fragment", () => {
+        const parsed = RealFields.parse(migrateFocusOnExitingToMostExciting(stored).migrated);
+
+        expect(parsed.target).toBe(target);
+        expect(parsed.position).toBe(stored.position ?? 1);
+        expect(parsed.carNumber).toBe(stored.carNumber ?? "0");
+      });
+
+      it("renders its mode's icon", async () => {
+        const action = newAction();
+
+        await action.onWillAppear(keyEvent(uuid, stored));
+
+        const image = lastKeyImage(action);
+
+        for (const part of drawn) expect(image).toContain(part);
+      });
+
+      it("dispatches through the shared car pick", async () => {
+        const action = newAction();
+
+        await action.onWillAppear(keyEvent(uuid, stored));
+        await action.onKeyDown(keyEvent(uuid, stored));
+
+        shared();
+        camera();
+      });
+    });
+
+    it("a Focus Your Car key works without telemetry: the player's car comes from the session info", async () => {
+      const action = newAction(null);
+
+      await action.onKeyDown(keyEvent(uuid, { target: "focus-your-car" }));
+
+      expect(sendMyCar).toHaveBeenCalledOnce();
+      expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(42, 0, 0);
+    });
+
+    it("a focus one-shot key still needs telemetry at the press, and sends nothing without it", async () => {
+      const action = newAction(null);
+
+      await action.onKeyDown(keyEvent(uuid, { target: "focus-on-leader" }));
+
+      expect(sendFocusOn).not.toHaveBeenCalled();
+      expect(mockCamera.focusOnLeader).not.toHaveBeenCalled();
+      expect(action["logger"].warn).toHaveBeenCalledWith("No telemetry available for camera focus");
+    });
+
+    it("a Cycle by Car # key sends nothing without telemetry: the camera's car is unknown", async () => {
+      const action = newAction(null);
+
+      await action.onKeyDown(keyEvent(uuid, { target: "cycle-car", direction: "next" }));
+
+      expect(sendCarNumberStep).toHaveBeenCalledOnce();
+      expect(mockCamera.switchNum).not.toHaveBeenCalled();
+      expect(mockCamera.cycleCar).not.toHaveBeenCalled();
+    });
+
+    it("a Cycle by Car # key with the camera on no car enters the field at an end (#1072)", async () => {
+      const action = newAction({ ...TELEMETRY, CamCarIdx: -1 });
+
+      await action.onKeyDown(keyEvent(uuid, { target: "cycle-car", direction: "next" }));
+
+      expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(4, 0, 0);
+    });
+
+    describe("the dial", () => {
+      async function turn(action: CameraControls, mode: string, ticks: number): Promise<void> {
+        const dial = DialSettings.parse({ mode });
+
+        await action.onWillAppear(dialEvent(uuid, dial).event);
+        await action.onDialRotate(dialEvent(uuid, dial, { ticks }).event);
+      }
+
+      async function pressGesture(action: CameraControls, gesture: string): Promise<void> {
+        const { event } = dialEvent(uuid, DialSettings.parse({ pressAction: gesture }));
+
+        await action.onWillAppear(event);
+        await action.onDialDown(event);
+        await action.onDialUp(event);
+      }
+
+      /** A dial with Focus My Car on its long press, on screen, its pushes cleared, then pressed and held. */
+      async function holdForMyCar(action: CameraControls): Promise<{ event: never; setDialCanvas: DialCanvasSpy }> {
+        // The camera mode: its strip names no car, so a car number on it is the preview's.
+        const held = dialEvent(uuid, DialSettings.parse({ mode: "camera", longPressAction: "focus-my-car" }));
+
+        await action.onWillAppear(held.event);
+        held.setDialCanvas.mockClear();
+        await action.onDialDown(held.event);
+
+        return held;
+      }
+
+      it("a Car # turn sends the car through the shared send, group and camera kept by iRacing", async () => {
+        const action = newAction();
+
+        // Car # is number-primary (#973): clockwise steps down the numbers, #7 to #4.
+        await turn(action, "car-number", 1);
+
+        expect(sendCarNumber).toHaveBeenCalledExactlyOnceWith(4);
+        expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(4, 0, 0);
+      });
+
+      it("a Position turn sends the car at the target position through the shared send", async () => {
+        const action = newAction();
+
+        await turn(action, "race-position", 1);
+
+        expect(sendCarNumber).toHaveBeenCalledOnce();
+        const [carNumberRaw] = vi.mocked(sendCarNumber).mock.calls[0];
+
+        expect(carNumberRaw).not.toBe(7); // a neighbour of the car on camera, not that car
+        expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(carNumberRaw, 0, 0);
+        expect(mockCamera.switchPos).not.toHaveBeenCalled();
+      });
+
+      it("the Focus My Car gesture switches to the session info's player car", async () => {
+        const action = newAction();
+
+        await pressGesture(action, "focus-my-car");
+
+        expect(sendMyCar).toHaveBeenCalledExactlyOnceWith(READS);
+        expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(42, 0, 0);
+      });
+
+      it.each([
+        ["focus-on-leader", "focusOnLeader"],
+        ["focus-on-incident", "focusOnIncident"],
+        ["focus-on-most-exciting", "focusOnMostExciting"],
+      ] as const)("the %s gesture sends through the shared focus one-shot", async (gesture, command) => {
+        const action = newAction();
+
+        await pressGesture(action, gesture);
+
+        expect(sendFocusOn).toHaveBeenCalledExactlyOnceWith(gesture, READS);
+        expect(mockCamera[command]).toHaveBeenCalledExactlyOnceWith(9, 2);
+      });
+
+      it("the Focus My Car hold preview names the car the release switches to: DriverCarIdx's", async () => {
+        vi.useFakeTimers();
+        const action = newAction();
+        const { event, setDialCanvas } = await holdForMyCar(action);
+
+        await vi.advanceTimersByTimeAsync(500);
+
+        const preview = decodeURIComponent(String(setDialCanvas.mock.calls.at(-1)?.[0]));
+
+        // #42 is the player's by DriverCarIdx; PlayerCarIdx names #4 and the camera is on #7.
+        expect(preview).toContain(">#42<");
+        expect(preview).toContain('data-pending-bar="true"');
+        expect(preview).not.toContain(">#4<");
+        expect(preview).not.toContain(">#7<");
+
+        await action.onDialUp(event);
+
+        expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(42, 0, 0);
+      });
+
+      it("previews nothing for Focus My Car when the session info names no player's car", async () => {
+        vi.useFakeTimers();
+        const action = newAction();
+        vi.mocked(action["sdkController"].getSessionInfo).mockReturnValue({ DriverInfo: { DriverCarIdx: -1 } });
+        const { event, setDialCanvas } = await holdForMyCar(action);
+
+        await vi.advanceTimersByTimeAsync(600);
+
+        expect(setDialCanvas).not.toHaveBeenCalled();
+
+        await action.onDialUp(event);
+
+        expect(sendMyCar).toHaveBeenCalledOnce();
+        expect(mockCamera.switchNum).not.toHaveBeenCalled();
+        expect(action["logger"].warn).toHaveBeenCalledWith("No player's car in the session info");
+      });
     });
   });
 });
