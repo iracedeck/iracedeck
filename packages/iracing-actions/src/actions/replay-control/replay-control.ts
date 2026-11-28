@@ -32,6 +32,9 @@ import {
 } from "@iracedeck/deck-core";
 import { SimIRacingAction } from "@iracedeck/deck-iracing";
 import fastForwardIconSvg from "@iracedeck/icons/replay-control/fast-forward.svg";
+import focusOnIncidentIconSvg from "@iracedeck/icons/replay-control/focus-on-incident.svg";
+import focusOnLeaderIconSvg from "@iracedeck/icons/replay-control/focus-on-leader.svg";
+import focusOnMostExcitingIconSvg from "@iracedeck/icons/replay-control/focus-on-most-exciting.svg";
 import frameBackwardIconSvg from "@iracedeck/icons/replay-control/frame-backward.svg";
 import frameForwardIconSvg from "@iracedeck/icons/replay-control/frame-forward.svg";
 import jumpToBeginningIconSvg from "@iracedeck/icons/replay-control/jump-to-beginning.svg";
@@ -60,6 +63,8 @@ import speedDecreaseIconSvg from "@iracedeck/icons/replay-control/speed-decrease
 import speedDisplayIconSvg from "@iracedeck/icons/replay-control/speed-display.svg";
 import speedIncreaseIconSvg from "@iracedeck/icons/replay-control/speed-increase.svg";
 import stopIconSvg from "@iracedeck/icons/replay-control/stop.svg";
+import switchByCarNumberIconSvg from "@iracedeck/icons/replay-control/switch-by-car-number.svg";
+import switchByPositionIconSvg from "@iracedeck/icons/replay-control/switch-by-position.svg";
 import {
   getCarNumberRawFromSessionInfo,
   readSubSessionId,
@@ -100,12 +105,19 @@ import z from "zod";
 
 import { CAR_CYCLE_BINDING_KEYS } from "../../shared/car-cycle-bindings.js";
 import { noteCameraKeyTap } from "../../shared/car-cycle-focus.js";
+import { carPickFields } from "../../shared/car-pick-settings.js";
 import {
+  canAskFocusOn,
   type CarPickReads,
+  FOCUS_ON_SWITCH_NAMES,
   resolveMyCar,
+  resolveSwitchCarNumberRaw,
   sendCarNumber,
   sendCarNumberStep,
+  sendFocusOn,
   sendMyCar,
+  sendSwitchByCarNumber,
+  sendSwitchByPosition,
 } from "../../shared/car-picks.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
 import {
@@ -115,9 +127,11 @@ import {
   reportReplayPressIgnored,
 } from "../../shared/replay-busy-indicator.js";
 import { replayBusyKeyMark, replayBusyMarkKey } from "../../shared/replay-busy-mark.js";
+import type { SwitchTargetSettings } from "../../shared/switch-target-value.js";
 import { unavailableLook } from "../../shared/unavailable-look.js";
 import { replayControlDialField } from "./replay-control-dial-settings.js";
 import { ReplayControlDialSurface } from "./replay-control-dial-surface.js";
+import { replaySwitchTargetTemplateValues } from "./replay-switch-target-value.js";
 
 // The speed text helpers moved to their own module so the dial surface shares
 // them (#1316); re-exported so this module's API is unchanged.
@@ -152,6 +166,13 @@ const REPLAY_CONTROL_MODES = [
   "prev-car",
   "next-car-number",
   "prev-car-number",
+  // The car picks moved here from Camera Controls (#1806), under the values
+  // Camera Controls stores for them.
+  "focus-on-leader",
+  "focus-on-incident",
+  "focus-on-most-exciting",
+  "switch-by-position",
+  "switch-by-car-number",
 ] as const;
 
 type ReplayControlMode = (typeof REPLAY_CONTROL_MODES)[number];
@@ -185,6 +206,11 @@ const REPLAY_CONTROL_ICONS: Record<ReplayControlMode, string> = {
   "prev-car": prevCarIconSvg,
   "next-car-number": nextCarNumberIconSvg,
   "prev-car-number": prevCarNumberIconSvg,
+  "focus-on-leader": focusOnLeaderIconSvg,
+  "focus-on-incident": focusOnIncidentIconSvg,
+  "focus-on-most-exciting": focusOnMostExcitingIconSvg,
+  "switch-by-position": switchByPositionIconSvg,
+  "switch-by-car-number": switchByCarNumberIconSvg,
 };
 
 const REPLAY_CONTROL_TITLES: Record<ReplayControlMode, string> = {
@@ -216,6 +242,11 @@ const REPLAY_CONTROL_TITLES: Record<ReplayControlMode, string> = {
   "prev-car": "CAR\nPREVIOUS",
   "next-car-number": "CAR #\nNEXT",
   "prev-car-number": "CAR #\nPREVIOUS",
+  "focus-on-leader": "FOCUS\nLEADER",
+  "focus-on-incident": "FOCUS\nINCIDENT",
+  "focus-on-most-exciting": "MOST\nEXCITING",
+  "switch-by-position": "SWITCH\nTO POS",
+  "switch-by-car-number": "SWITCH\nTO CAR",
 };
 
 /**
@@ -299,6 +330,9 @@ export function formatSetSpeedLabel(speedSetting: string): string {
  * When mode is "play-pause", the label toggles based on isPlaying state.
  * When mode is "speed-display", the label shows the current speed.
  * When mode is "set-speed", the label shows the configured speed.
+ * Switch by Position and Switch by Car Number draw their stored target in the
+ * artwork (`replay-switch-target-value.ts`, #1806), so `position` and
+ * `carNumber` are part of what the icon is drawn from.
  * With `unavailable`, a static mode draws the greyed, faded look Replay
  * Markers gives a key whose press would do nothing (Jump to Race Start in a
  * replay with no race session, #1354).
@@ -309,7 +343,7 @@ export function formatSetSpeedLabel(speedSetting: string): string {
  * command and never registers with the indicator, so it draws no mark.
  */
 export function generateReplayControlSvg(
-  settings: { mode: ReplayControlMode; speed?: string } & Partial<CommonSettings>,
+  settings: { mode: ReplayControlMode; speed?: string } & SwitchTargetSettings & Partial<CommonSettings>,
   isPlaying?: boolean,
   replaySpeed?: number,
   replaySlowMotion?: boolean,
@@ -432,16 +466,19 @@ export function generateReplayControlSvg(
     return assembleIcon({ graphicSvg: iconSvg, colors: pauseColors, title, border, graphic, busy });
   }
 
-  // All other modes: static title via assembleIcon
+  // All other modes: static title via assembleIcon. Switch by Position and
+  // Switch by Car Number draw their stored target in the artwork (#1806).
   const title = resolveTitleSettings(iconSvg, getGlobalTitleSettings(), settings.titleOverrides, defaultTitle);
   const border = resolveBorderSettings(iconSvg, getGlobalBorderSettings(), settings.borderOverrides);
 
   const graphic = resolveGraphicSettings(getGlobalGraphicSettings(), settings.graphicOverrides);
+  const templateValues = replaySwitchTargetTemplateValues(mode, settings);
 
   return assembleIcon({
     graphicSvg: iconSvg,
     title,
     graphic,
+    templateValues,
     bindingMissing,
     busy,
     // A busy key keeps its own colours: the mark takes `graphic1Color`, which
@@ -468,6 +505,11 @@ const ReplayControlSettings = CommonSettings.extend({
   speed: z.string().default("1"),
   stepRate: z.coerce.number().int().min(1).max(15).default(1),
   fastestLapTarget: z.enum(["viewed-car", "always-my-car"]).default("viewed-car"),
+  // The car picks' fields — Switch by Position's `position`, Switch by Car
+  // Number's `carNumber`, Focus Select Car's profile and its runtime list —
+  // are one definition with Camera Controls' (#1806), so a key's stored names
+  // and their coercion cannot drift between the two actions.
+  ...carPickFields,
   dial: replayControlDialField,
 });
 
@@ -496,6 +538,11 @@ const CAMERA_ONLY_MODES: ReadonlySet<ReplayControlMode> = new Set<ReplayControlM
   "prev-car",
   "next-car-number",
   "prev-car-number",
+  "focus-on-leader",
+  "focus-on-incident",
+  "focus-on-most-exciting",
+  "switch-by-position",
+  "switch-by-car-number",
 ]);
 
 /**
@@ -1438,6 +1485,53 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
         // field at an end; with no telemetry nothing is sent.
         this.requestKeyCameraSwitch(contextId, mode, `${direction} car number`, () =>
           sendCarNumberStep(direction, this.carPickReads),
+        );
+        break;
+      }
+      case "focus-on-leader":
+      case "focus-on-incident":
+      case "focus-on-most-exciting": {
+        // iRacing's director picks the car, through the shared focus send
+        // (#1806), the one Camera Controls' keys and dial gestures send: it
+        // keeps the angle on screen when it goes out, so without telemetry at
+        // the press there is nothing to ask for, as on Camera Controls.
+        if (!canAskFocusOn(this.carPickReads)) break;
+
+        this.requestKeyCameraSwitch(contextId, mode, FOCUS_ON_SWITCH_NAMES[mode], () =>
+          sendFocusOn(mode, this.carPickReads),
+        );
+        break;
+      }
+      case "switch-by-position": {
+        // iRacing's own order (`switchPos`), through the shared send (#1806),
+        // with Camera Controls' telemetry check at the press.
+        if (!canAskFocusOn(this.carPickReads)) break;
+
+        const { position } = settings;
+
+        this.requestKeyCameraSwitch(contextId, mode, `position ${position}`, () =>
+          sendSwitchByPosition(position, this.carPickReads),
+        );
+        break;
+      }
+      case "switch-by-car-number": {
+        // The car is the key's setting, resolved through the roster at the
+        // press, as on Camera Controls (#1806): one that resolves to nothing
+        // has nothing to send, and never replaces a switch waiting behind a
+        // jump.
+        if (!canAskFocusOn(this.carPickReads)) break;
+
+        const { carNumber } = settings;
+        const carNumberRaw = resolveSwitchCarNumberRaw(this.sdkController.getSessionInfo(), carNumber);
+
+        if (carNumberRaw === null) {
+          this.logger.info("Switch by car number skipped: car number not found in session info");
+          this.logger.debug(`carNumber: ${carNumber}`);
+          break;
+        }
+
+        this.requestKeyCameraSwitch(contextId, mode, `car #${carNumber}`, () =>
+          sendSwitchByCarNumber(carNumberRaw, carNumber, this.carPickReads),
         );
         break;
       }

@@ -7,8 +7,12 @@
  * base fields are absent.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import z from "zod";
 
+import { carPickFields } from "../../shared/car-pick-settings.js";
+import { FOCUS_ON_TARGETS } from "../../shared/car-picks.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
+import { SWITCH_TARGET_KINDS } from "../../shared/switch-target-value.js";
 import { ReplayControlDialSettings } from "./replay-control-dial-settings.js";
 import { ReplayControl } from "./replay-control.js";
 
@@ -44,6 +48,8 @@ vi.mock("@iracedeck/deck-core", async () => {
   const { z } = await import("zod");
 
   return {
+    // Focus Select Car's default profile, in the car picks' fields (#1806): deck-core's own value.
+    CAR_SELECTOR_PROFILE: "iRaceDeck Car Selector",
     CommonSettings: { extend: (shape: never) => z.object(shape).passthrough() },
     ConnectionStateAwareAction: class MockConnectionStateAwareAction {
       setDialImage = passThroughDialFunnel().setDialImage;
@@ -82,6 +88,9 @@ vi.mock("@iracedeck/settings", () => ({
 /** The dial a keypad instance, or a dial that never opened its settings, parses to. */
 const DEFAULT_DIAL = ReplayControlDialSettings.parse(undefined);
 
+/** What the car picks' shared fields (#1806) fill on a key that stored none of them. */
+const CAR_PICK_DEFAULTS = z.object(carPickFields).parse({});
+
 function parse(action: ReplayControl, stored: unknown): Record<string, unknown> {
   return action["parseSettings"](stored) as Record<string, unknown>;
 }
@@ -110,17 +119,23 @@ describe("ReplayControl settings (#1316)", () => {
         "a fastest-lap key",
         { mode: "jump-to-fastest-lap", speed: "1", stepRate: 1, fastestLapTarget: "always-my-car" },
       ],
-    ])("parses %s exactly as before, with the dial defaults beside it", (_name, stored) => {
+    ])("parses %s exactly as before, with the dial and car-pick defaults beside it", (_name, stored) => {
       const { dial, ...keypad } = parse(action, stored);
 
-      expect(keypad).toEqual(stored);
+      expect(keypad).toEqual({ ...stored, ...CAR_PICK_DEFAULTS });
       expect(dial).toEqual(DEFAULT_DIAL);
     });
 
     it("keeps filling the keypad defaults of a key that stored nothing", () => {
       const { dial, ...keypad } = parse(action, {});
 
-      expect(keypad).toEqual({ mode: "play-pause", speed: "1", stepRate: 1, fastestLapTarget: "viewed-car" });
+      expect(keypad).toEqual({
+        mode: "play-pause",
+        speed: "1",
+        stepRate: 1,
+        fastestLapTarget: "viewed-car",
+        ...CAR_PICK_DEFAULTS,
+      });
       expect(dial).toEqual(DEFAULT_DIAL);
     });
 
@@ -139,6 +154,46 @@ describe("ReplayControl settings (#1316)", () => {
 
       expect(parsed.mode).toBe("play-pause");
       expect(parsed.speed).toBe("1");
+    });
+  });
+
+  describe("the car picks moved from Camera Controls (#1806)", () => {
+    // The values Camera Controls stores and dispatches by: its focus one-shots
+    // and its switch targets are the shared modules' lists.
+    it.each([...FOCUS_ON_TARGETS, ...SWITCH_TARGET_KINDS])("accepts %s, Camera Controls' own value", (mode) => {
+      expect(parse(action, { mode }).mode).toBe(mode);
+    });
+
+    it("reads a Switch by Position key's position as Camera Controls does, coercing the PI's text", () => {
+      expect(parse(action, { mode: "switch-by-position", position: "7" })).toMatchObject({
+        mode: "switch-by-position",
+        position: 7,
+      });
+    });
+
+    it("reads a junk position as 1 without resetting the key's mode", () => {
+      expect(parse(action, { mode: "switch-by-position", position: "zero" })).toMatchObject({
+        mode: "switch-by-position",
+        position: 1,
+      });
+    });
+
+    it("keeps a Switch by Car Number key's leading zeros (#1353)", () => {
+      expect(parse(action, { mode: "switch-by-car-number", carNumber: "007" })).toMatchObject({
+        mode: "switch-by-car-number",
+        carNumber: "007",
+      });
+    });
+
+    it("reads a stored car-pick field through the one shared definition", () => {
+      const stored = { mode: "switch-by-car-number", position: "3", carNumber: 42 };
+      const parsed = parse(action, stored);
+      const shared = z.object(carPickFields).parse(stored);
+
+      expect({ position: parsed.position, carNumber: parsed.carNumber }).toEqual({
+        position: shared.position,
+        carNumber: shared.carNumber,
+      });
     });
   });
 

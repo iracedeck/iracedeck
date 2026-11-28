@@ -94,6 +94,8 @@ vi.mock("@iracedeck/icon-composer", async (importOriginal) => ({
 
 vi.mock("@iracedeck/deck-core", () => ({
   BUSY_MARK_FRAMES: 8,
+  // Focus Select Car's default profile, in the car picks' fields (#1806): deck-core's own value.
+  CAR_SELECTOR_PROFILE: "iRaceDeck Car Selector",
   busyMarkSvg: vi.fn(() => "<busy-mark/>"),
   CommonSettings: {
     extend: (_fields: unknown) => ({
