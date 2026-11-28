@@ -3,7 +3,7 @@ title: Replay Control
 description: Full replay transport, speed and navigation, and the choice of which car the camera watches, in a single configurable action.
 sidebar:
   badge:
-    text: "33 modes"
+    text: "34 modes"
     variant: tip
 ---
 
