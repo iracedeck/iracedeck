@@ -102,7 +102,7 @@ Show `--` once the checkered flag is out instead of the last time remaining (see
 
 Available prefixes: `self`, `track_ahead`, `track_behind`, `race_ahead`, `race_behind`, `focused`
 
-The `focused` prefix resolves to whichever car the **current camera is focused on** — pair it with a [Camera Focus](/docs/actions/view-camera/camera-focus/) button to make an adjacent display follow your camera selection (great for spotting, broadcasting, or race control). When the camera is on a scenic/track cam rather than a specific car, every `focused.*` field renders blank. It also works in replays.
+The `focused` prefix resolves to whichever car the **current camera is focused on** — pair it with a [Replay Control](/docs/actions/view-camera/replay-control/) car pick to make an adjacent display follow your camera selection (great for spotting, broadcasting, or race control). When the camera is on a scenic/track cam rather than a specific car, every `focused.*` field renders blank. It also works in replays.
 
 Examples shown with `self` prefix. Replace with any prefix above. (`incidents` is `self`-only.)
 
