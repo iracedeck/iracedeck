@@ -1,0 +1,24 @@
+<%#
+  Global Deprecated Keys setting (#1813): one card on the settings window's
+  Appearance tab, after Disconnected Keys. Turns the deprecation badge on keys
+  and dials (top-right corner) on or off. The Property Inspector banner that
+  names the replacement ignores it, so a user who hides the badges still
+  learns what replaces a key when they open its PI.
+
+  The setting defaults to on, so the checkbox carries `default="true"`: an
+  absent value then renders checked, matching what the plugin reads.
+%>
+<%- include('accordion', {
+  title: 'Deprecated Keys',
+  accordionId: 'Global Deprecated Keys',
+  open: false,
+  content: `
+    <sdpi-item label="Badges">
+      <sdpi-checkbox setting="showDeprecationBadges" label="Show deprecation badges" default="true" global></sdpi-checkbox>
+    </sdpi-item>
+    <div class="ird-supporting-text">
+      Keys and dials that are being replaced show a small badge in the top-right corner.
+      They still work as before. Their Property Inspector says what replaces them.
+    </div>
+  `
+}) %>
