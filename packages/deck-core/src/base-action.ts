@@ -4,10 +4,19 @@
  * Platform-agnostic abstract base class for deck device actions with:
  * - SVG image management, through one funnel every key image passes
  * - The dial-screen funnel every dial frame and name card passes (#1670)
- * - The disconnected look, decided per key by {@link BaseAction.showsDisconnected} (#1599)
+ * - The two looks the key funnel draws, each decided per key: the disconnected
+ *   look by {@link BaseAction.showsDisconnected} (#1599), then the deprecation
+ *   badge by {@link BaseAction.showsDeprecation} (#1813)
  * - Flag overlay support (flashes flag colors when race flags are active)
  */
-import { applyDisconnectedLook, svgToDataUri } from "@iracedeck/icon-composer";
+import { type Deprecation, matchDeprecations } from "@iracedeck/app-constants";
+import {
+  applyOverlays,
+  deprecationOverlay,
+  disconnectedOverlay,
+  type OverlayBuilder,
+  svgToDataUri,
+} from "@iracedeck/icon-composer";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { getGlobalSettings, onGlobalSettingsChange } from "@iracedeck/settings";
 
@@ -56,14 +65,19 @@ interface ContextEntry {
  *   setting images. Every key image this class sends — those two, the
  *   regenerate reconcile, the global-settings refresh, the flag-overlay restore
  *   and the title-template watcher — goes through `decorateKeyImage`, which
- *   draws the disconnected look over the image when
- *   {@link BaseAction.showsDisconnected} is true for that context (#1599). The
- *   stored original is always the undecorated image.
+ *   draws over the image, in this order and in one pass, the disconnected look
+ *   when {@link BaseAction.showsDisconnected} is true for that context (#1599)
+ *   and the deprecation badge when {@link BaseAction.showsDeprecation} is
+ *   (#1813). Each decision is asked on its own, so one that throws costs only
+ *   its own look. The stored original is always the undecorated image.
  * - Provides the dial-screen funnel, `setDialImage(action, image)` for every
  *   frame of a dial's own screen and `setDialNameCard(action, image)` for its
  *   static name card. Every dial-screen draw goes through one of the two
  *   (#1670), so a decision about dial screens — #1671's disconnected look,
  *   #1813's badge — is made once, in `setDialImage`.
+ * - Holds the deprecation rules of the action UUID it was registered under,
+ *   handed to it once by {@link BaseAction.setDeprecations} before the adapter
+ *   registers it, so deck-core knows the mechanism and not the registry.
  * - Keeps each live context's newest raw settings
  *   ({@link BaseAction.getContextSettings}): what the host last delivered or
  *   what the plugin last wrote. A per-key decision such as "does this key's
@@ -93,6 +107,9 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    * writes parked behind a newer settings event.
    */
   private readonly contextSettings = new ContextSettings(() => this.logger);
+
+  /** The deprecation rules of this instance's action UUID (#1813); empty until {@link setDeprecations}. */
+  private deprecations: readonly Deprecation[] = [];
 
   /** Contexts with flag overlay enabled (settings.flagsOverlay === true) */
   protected flagOverlayContexts = new Set<string>();
@@ -263,6 +280,39 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
   }
 
   /**
+   * Registration-time: hand this instance the deprecation rules of the action
+   * UUID it is registered under (#1813). Called once by the plugin's
+   * registration, before the adapter registers the instance, so the first
+   * image is already decided against them; a frozen copy is kept. deck-core
+   * holds only the mechanism: the registry lives in `@iracedeck/app-constants`
+   * and the caller filters it by UUID.
+   *
+   * @param rules - The rules whose `actionUuids` name this instance's UUID
+   */
+  setDeprecations(rules: readonly Deprecation[]): void {
+    this.deprecations = Object.freeze([...rules]);
+  }
+
+  /**
+   * Whether this context shows the deprecation badge on a surface (#1813):
+   * the "Show deprecation badges" setting is on and a rule matches the
+   * context's OWN raw settings, so two keys of one action on different modes
+   * decide independently. With no rules it answers `false` before reading
+   * any setting. Asked on every image the funnel sends, so it stays cheap and
+   * sends nothing itself.
+   *
+   * @param contextId - The context whose image is being sent
+   * @param surface - The surface the image is for
+   */
+  protected showsDeprecation(contextId: string, surface: "key" | "dial"): boolean {
+    if (this.deprecations.length === 0) return false;
+
+    if (!getGlobalSettings().showDeprecationBadges) return false;
+
+    return matchDeprecations(this.deprecations, surface, this.getContextSettings(contextId)).length > 0;
+  }
+
+  /**
    * The newest settings the plugin holds for the context: what the host last
    * delivered in `onWillAppear` or `onDidReceiveSettings`, or what the plugin
    * last wrote through {@link updateSettings}, whichever came last;
@@ -311,29 +361,62 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
   }
 
   /**
-   * The one decoration every key image passes on its way to the device: the
-   * image with the disconnected look drawn over it when
-   * {@link showsDisconnected} is true for the context, else the image
-   * unchanged. Never stored: callers keep the original. A throw from
-   * {@link showsDisconnected} sends the image undecorated rather than none.
+   * The one decoration every key image passes on its way to the device. It
+   * collects the looks that apply to the context, in drawing order: the
+   * disconnected look when {@link showsDisconnected} is true (#1599), then
+   * the deprecation badge when {@link showsDeprecation} is true for the key
+   * surface (#1813), drawn last so it sits over the disconnected dim at full
+   * strength, in the opposite corner. They are drawn in one pass
+   * (`applyOverlays`); with none, the image is returned as it came, never
+   * re-encoded. Never stored: callers keep the original. Each decision is
+   * asked on its own, and one that throws counts as `false` for its own look
+   * only, so neither can strip the other or cost the key its image.
    */
   private decorateKeyImage(contextId: string, svg: string): string {
-    let disconnected: boolean;
+    const overlays: OverlayBuilder[] = [];
 
-    try {
-      disconnected = this.showsDisconnected(contextId);
-    } catch (err) {
-      this.logger.debug(`Disconnected look: deciding for context ${contextId} failed: ${err}`);
-
-      return svg;
+    if (this.decideLook("Disconnected look", contextId, () => this.showsDisconnected(contextId))) {
+      overlays.push(disconnectedOverlay());
     }
 
-    return disconnected ? applyDisconnectedLook(svg) : svg;
+    if (this.decideLook("Deprecation badge", contextId, () => this.showsDeprecation(contextId, "key"))) {
+      overlays.push(deprecationOverlay());
+    }
+
+    return overlays.length === 0 ? svg : applyOverlays(svg, overlays);
+  }
+
+  /** One of {@link decorateKeyImage}'s decisions; `false`, logged at debug, when it throws. */
+  private decideLook(look: string, contextId: string, decide: () => boolean): boolean {
+    try {
+      return decide();
+    } catch (err) {
+      this.logger.debug(`${look}: deciding for context ${contextId} failed: ${err}`);
+
+      return false;
+    }
+  }
+
+  /**
+   * Debug-log the deprecation rules a key context's settings match as it
+   * appears (#1813), so a log says which keys are on a deprecated action or
+   * Mode. Whether the badge is drawn also depends on the setting; this names
+   * the matches only.
+   */
+  private logDeprecationMatches(action: IDeckActionContext, settings: unknown): void {
+    if (this.deprecations.length === 0 || !action.isKey()) return;
+
+    const matched = matchDeprecations(this.deprecations, "key", settings);
+
+    if (matched.length === 0) return;
+
+    this.logger.debug(`Deprecated key ${action.id}: ${matched.map((rule) => rule.id).join(", ")}`);
   }
 
   /**
    * Set the key image for an action. The image is stored for later reference,
-   * and sent decorated with the disconnected look when the context shows it.
+   * and sent decorated with the looks the context shows (the disconnected
+   * look, the deprecation badge).
    *
    * @param ev - The event containing the action reference
    * @param svg - Raw SVG string or base64 data URI
@@ -371,7 +454,7 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
   /**
    * Update the key image for a context using a new SVG.
    * Uses the stored action reference from a previous setKeyImage call, and
-   * sends the image decorated with the disconnected look when the context shows it.
+   * sends the image decorated with the looks the context shows.
    *
    * @param contextId - The context ID to update
    * @param svg - Raw SVG string or base64 data URI
@@ -457,6 +540,7 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     const settings = ev.payload.settings as Record<string, unknown>;
 
     this.contextSettings.appear(ev);
+    this.logDeprecationMatches(ev.action, settings);
 
     // Persist addedWithVersion on first appearance (missing = pre-existing
     // instance), through the record (#1761): a later write in a subclass's
