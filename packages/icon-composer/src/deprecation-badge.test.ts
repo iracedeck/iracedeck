@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { AUTO_BADGE_ATTRIBUTE, AUTO_BADGE_MARKUP } from "./auto-badge.js";
-import {
-  DEPRECATION_BADGE,
-  DEPRECATION_BADGE_LOOKS,
-  deprecationOverlay,
-  deprecationOverlaySvg,
-} from "./deprecation-badge.js";
+import { DEPRECATION_BADGE, deprecationOverlay, deprecationOverlaySvg } from "./deprecation-badge.js";
 import { DISCONNECTED_BADGE, disconnectedOverlay } from "./disconnected-look.js";
 import { applyOverlays } from "./overlays.js";
 import { dataUriToSvg, isDataUri, svgToDataUri } from "./svg-utils.js";
@@ -102,22 +97,6 @@ describe("deprecationOverlaySvg", () => {
       `<g transform="translate(${round(176 - 144 * scale)}, 0) scale(${round(scale)})">${DEPRECATION_BADGE}</g>`,
     );
   });
-
-  it("draws a chosen candidate look", () => {
-    for (const look of DEPRECATION_BADGE_LOOKS) {
-      const svg = deprecationOverlaySvg({ x: 0, y: 0, width: 144, height: 144 }, { look });
-
-      expect(svg).toContain(`fill="${look.plate}"`);
-      expect(svg).toContain(look.glyph);
-    }
-  });
-
-  it("defaults to the first candidate, the swap arrows", () => {
-    expect(DEPRECATION_BADGE_LOOKS[0].id).toBe("swap");
-    expect(deprecationOverlaySvg({ x: 0, y: 0, width: 144, height: 144 }, { look: DEPRECATION_BADGE_LOOKS[0] })).toBe(
-      DEPRECATION_BADGE,
-    );
-  });
 });
 
 describe("deprecationOverlay with applyOverlays", () => {
@@ -191,71 +170,54 @@ describe("deprecationOverlay with applyOverlays", () => {
   });
 });
 
-describe("the candidate looks", () => {
+describe("the badge's look (the hourglass Niklas picked, #1813)", () => {
   const allowed = new Set(["g", "rect", "circle", "polygon", "path"]);
   const reserved = ["#c0392b", "#f39c12", "#f7d94c", "#d9980f", "#f6d34c"];
-  const badges = DEPRECATION_BADGE_LOOKS.map((look) => ({
-    look,
-    badge: deprecationOverlaySvg({ x: 0, y: 0, width: 144, height: 144 }, { look }),
-  }));
+  const plateFill = "#5b4b8a";
+  const plateRect = `<rect x="96" y="8" width="40" height="40" rx="9" fill="${plateFill}" stroke="#8a8a8a" stroke-width="1.5"/>`;
+  const glyph = DEPRECATION_BADGE.slice(DEPRECATION_BADGE.indexOf(plateRect) + plateRect.length);
 
-  it("are the three the review page shows: swap, hourglass, exit", () => {
-    expect(DEPRECATION_BADGE_LOOKS.map((look) => look.id)).toEqual(["swap", "hourglass", "exit"]);
+  it("uses only the SVG Tiny shape set", () => {
+    for (const name of elementNames(DEPRECATION_BADGE)) {
+      expect(allowed).toContain(name);
+    }
+
+    expect(DEPRECATION_BADGE).not.toMatch(/filter|mask|clip-?path|<style|class=|gradient|<text|url\(|<image|<use/i);
   });
 
-  for (const { look, badge } of badges) {
-    describe(look.id, () => {
-      it("uses only the SVG Tiny shape set", () => {
-        for (const name of elementNames(badge)) {
-          expect(allowed).toContain(name);
-        }
+  it("stays on its plate, in the top-right 48×48 of the 144 canvas", () => {
+    const { xs, ys } = coordinates(DEPRECATION_BADGE);
 
-        expect(badge).not.toMatch(/filter|mask|clip-?path|<style|class=|gradient|<text|url\(|<image|<use/i);
-      });
+    expect(xs.length).toBeGreaterThan(4);
+    expect(ys.length).toBeGreaterThan(4);
 
-      it("stays on its plate, in the top-right 48×48 of the 144 canvas", () => {
-        const { xs, ys } = coordinates(badge);
+    for (const x of xs) {
+      expect(x).toBeGreaterThanOrEqual(96);
+      expect(x).toBeLessThanOrEqual(136);
+    }
 
-        expect(xs.length).toBeGreaterThan(4);
-        expect(ys.length).toBeGreaterThan(4);
-
-        for (const x of xs) {
-          expect(x).toBeGreaterThanOrEqual(96);
-          expect(x).toBeLessThanOrEqual(136);
-        }
-
-        for (const y of ys) {
-          expect(y).toBeGreaterThanOrEqual(8);
-          expect(y).toBeLessThanOrEqual(48);
-        }
-      });
-
-      it("sits on a 40×40 plate inset 8 from the top and the right", () => {
-        expect(badge).toContain(
-          `<rect x="96" y="8" width="40" height="40" rx="9" fill="${look.plate}" stroke="#8a8a8a" stroke-width="1.5"/>`,
-        );
-      });
-
-      it("has a white glyph on a plate apart from the disconnected red, the ⚠ yellow and the A amber", () => {
-        expect(reserved).not.toContain(look.plate.toLowerCase());
-        expect(look.glyph).toContain('fill="#f2f2f2"');
-
-        const glyphFills = new Set([...look.glyph.matchAll(/fill="([^"]+)"/g)].map((m) => m[1]));
-
-        for (const fill of glyphFills) {
-          expect(["#f2f2f2", look.plate]).toContain(fill);
-        }
-      });
-    });
-  }
-
-  it("have distinct plate colours", () => {
-    const plates = DEPRECATION_BADGE_LOOKS.map((look) => look.plate.toLowerCase());
-
-    expect(new Set(plates).size).toBe(plates.length);
+    for (const y of ys) {
+      expect(y).toBeGreaterThanOrEqual(8);
+      expect(y).toBeLessThanOrEqual(48);
+    }
   });
 
-  it("are positive-controlled: the bounds check fails a glyph that leaves the plate", () => {
+  it("sits on a slate-purple 40×40 plate inset 8 from the top and the right", () => {
+    expect(DEPRECATION_BADGE.startsWith(`<g>${plateRect}`)).toBe(true);
+  });
+
+  it("has a white glyph, cut out in the plate colour, on a plate apart from the disconnected red, the ⚠ yellow and the A amber", () => {
+    expect(reserved).not.toContain(plateFill);
+    expect(glyph).toContain('fill="#f2f2f2"');
+
+    const glyphFills = new Set([...glyph.matchAll(/fill="([^"]+)"/g)].map((m) => m[1]));
+
+    for (const fill of glyphFills) {
+      expect(["#f2f2f2", plateFill]).toContain(fill);
+    }
+  });
+
+  it("is positive-controlled: the bounds check fails a glyph that leaves the plate", () => {
     const stray = '<g><rect x="96" y="8" width="40" height="40"/><rect x="60" y="20" width="4" height="4"/></g>';
     const { xs } = coordinates(stray);
 

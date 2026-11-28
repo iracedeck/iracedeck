@@ -27,11 +27,8 @@ export {
 export { AUTO_BADGE_ATTRIBUTE, AUTO_BADGE_MARKUP } from "./auto-badge.js";
 export {
   DEPRECATION_BADGE,
-  DEPRECATION_BADGE_LOOKS,
   deprecationOverlay,
   deprecationOverlaySvg,
-  type DeprecationBadgeLook,
-  type DeprecationBadgeLookId,
   type DeprecationBadgeOptions,
 } from "./deprecation-badge.js";
 
