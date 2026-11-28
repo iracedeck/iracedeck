@@ -144,8 +144,13 @@ export function deprecationOverlaySvg(box: SvgViewBox, options?: DeprecationBadg
 /**
  * The deprecation badge as an {@link OverlayBuilder} for `applyOverlays`. It
  * draws nothing over an image that carries {@link AUTO_BADGE_ATTRIBUTE}, since
- * the "A" automatic-mode badge owns that corner.
+ * the "A" automatic-mode badge owns that corner. Only the attribute on an
+ * element's tag counts: the same words in text content (a user's title) sit
+ * after a tag's `>`, so they never match and never hide the badge.
  */
 export function deprecationOverlay(options?: DeprecationBadgeOptions): OverlayBuilder {
-  return (box, raw) => (raw.includes(AUTO_BADGE_ATTRIBUTE) ? undefined : deprecationOverlaySvg(box, options));
+  return (box, raw) => (AUTO_BADGE_ON_A_TAG.test(raw) ? undefined : deprecationOverlaySvg(box, options));
 }
+
+/** {@link AUTO_BADGE_ATTRIBUTE} written as an attribute inside an element's start tag. */
+const AUTO_BADGE_ON_A_TAG = new RegExp(`<[^>]*\\s${AUTO_BADGE_ATTRIBUTE}\\s*=`);

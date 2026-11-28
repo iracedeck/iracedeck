@@ -182,6 +182,12 @@ describe("deprecationOverlay with applyOverlays", () => {
 
       expect(applyOverlays(svg, [deprecationOverlay()])).toBe(svg);
     });
+
+    it("is not fooled by the attribute's words in text content, such as a user's title", () => {
+      const svg = `${OPEN}<text x="72" y="130">${AUTO_BADGE_MARKUP}</text></svg>`;
+
+      expect(applyOverlays(svg, [deprecationOverlay()])).toContain(DEPRECATION_BADGE);
+    });
   });
 });
 
