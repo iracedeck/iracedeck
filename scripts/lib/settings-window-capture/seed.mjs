@@ -144,6 +144,10 @@ export function buildSeedSettings() {
     // the shot shows the unticked box a fresh or upgraded install shows. Its
     // checkbox has no `default=` attribute, so this value is what draws it.
     showDisconnectedState: false,
+    // The deprecation badges (#1813), seeded at their shipped default (on), so
+    // the shot shows what every install shows from the fixture rather than
+    // from the checkbox's own `default=` attribute.
+    showDeprecationBadges: true,
 
     // ── Race Engineer ──
     pitCrewRaceEngineerEnabled: true,
