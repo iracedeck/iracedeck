@@ -820,6 +820,9 @@ export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
     ]),
     "next-car": keybind(CAR_CYCLE_BINDING_KEYS.next),
     "prev-car": keybind(CAR_CYCLE_BINDING_KEYS.previous),
+    // `focus-select-car` (moved from Camera Controls, #1806) opens a Stream
+    // Deck profile rather than talking to iRacing, so it is deliberately
+    // absent here as it is from `camera-focus` (nothing to report).
   }),
 
   // The dial surface of Replay Control (#1316). Rotation is keyed by `dial.mode`:

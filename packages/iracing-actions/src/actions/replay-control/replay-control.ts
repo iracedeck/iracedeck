@@ -35,6 +35,7 @@ import fastForwardIconSvg from "@iracedeck/icons/replay-control/fast-forward.svg
 import focusOnIncidentIconSvg from "@iracedeck/icons/replay-control/focus-on-incident.svg";
 import focusOnLeaderIconSvg from "@iracedeck/icons/replay-control/focus-on-leader.svg";
 import focusOnMostExcitingIconSvg from "@iracedeck/icons/replay-control/focus-on-most-exciting.svg";
+import focusSelectCarIconSvg from "@iracedeck/icons/replay-control/focus-select-car.svg";
 import frameBackwardIconSvg from "@iracedeck/icons/replay-control/frame-backward.svg";
 import frameForwardIconSvg from "@iracedeck/icons/replay-control/frame-forward.svg";
 import jumpToBeginningIconSvg from "@iracedeck/icons/replay-control/jump-to-beginning.svg";
@@ -110,6 +111,7 @@ import {
   canAskFocusOn,
   type CarPickReads,
   FOCUS_ON_SWITCH_NAMES,
+  pressFocusSelectCar,
   resolveMyCar,
   resolveSwitchCarNumberRaw,
   sendCarNumber,
@@ -119,6 +121,7 @@ import {
   sendSwitchByCarNumber,
   sendSwitchByPosition,
 } from "../../shared/car-picks.js";
+import { deviceProfilesUpdate } from "../../shared/profile-entries.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
 import {
   getReplayBusyLook,
@@ -173,6 +176,9 @@ const REPLAY_CONTROL_MODES = [
   "focus-on-most-exciting",
   "switch-by-position",
   "switch-by-car-number",
+  // Opens the Car Selector profile (#790); its option is offered only where
+  // the host has Stream Deck profiles (the `profiles` platform flag).
+  "focus-select-car",
 ] as const;
 
 type ReplayControlMode = (typeof REPLAY_CONTROL_MODES)[number];
@@ -211,6 +217,7 @@ const REPLAY_CONTROL_ICONS: Record<ReplayControlMode, string> = {
   "focus-on-most-exciting": focusOnMostExcitingIconSvg,
   "switch-by-position": switchByPositionIconSvg,
   "switch-by-car-number": switchByCarNumberIconSvg,
+  "focus-select-car": focusSelectCarIconSvg,
 };
 
 const REPLAY_CONTROL_TITLES: Record<ReplayControlMode, string> = {
@@ -247,6 +254,7 @@ const REPLAY_CONTROL_TITLES: Record<ReplayControlMode, string> = {
   "focus-on-most-exciting": "MOST\nEXCITING",
   "switch-by-position": "SWITCH\nTO POS",
   "switch-by-car-number": "SWITCH\nTO CAR",
+  "focus-select-car": "FOCUS\nPICK CAR",
 };
 
 /**
@@ -568,10 +576,11 @@ const BUSY_DRAWS_WORKING_MODES: ReadonlySet<ReplayControlMode> = new Set<ReplayC
 /**
  * Whether a key in `mode` registers with the replay busy indicator: every mode
  * whose press sends a replay command with the key's context as its origin.
- * The camera and car modes send none, and Speed Display sends nothing at all.
+ * The camera and car modes send none, Focus Select Car only switches the
+ * device's profile, and Speed Display sends nothing at all.
  */
 function registersReplayBusy(mode: ReplayControlMode): boolean {
-  return !CAMERA_ONLY_MODES.has(mode) && mode !== "speed-display";
+  return !CAMERA_ONLY_MODES.has(mode) && mode !== "focus-select-car" && mode !== "speed-display";
 }
 
 /** What a press through the gate came to, for the `Result:` debug line: the SDK's answer when it went out. */
@@ -717,6 +726,7 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
     // Before the first draw: an unregistered key reads rest, and a key coming
     // back while its press still stands shows the look at once.
     this.syncBusyRegistration(ev.action.id, settings.mode);
+    await this.pushDeviceProfiles(ev);
 
     await this.updateDisplay(ev, settings);
 
@@ -763,7 +773,26 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
     // The mode may have changed, and with it whether the key registers and
     // whether it draws working.
     this.syncBusyRegistration(ev.action.id, settings.mode);
+    await this.pushDeviceProfiles(ev);
     await this.updateDisplay(ev, settings);
+  }
+
+  /**
+   * Push the device-filtered profile list for Focus Select Car's Selector
+   * Profile dropdown (#790), as Camera Controls does (#1806), through
+   * `updateSettings` (#1761): merged onto the context's newest settings and
+   * written only while those are still in Focus Select Car, so a Mode change
+   * that arrived after this event is never reverted. Nothing is written when
+   * the list is already stored; a failed write is warned there and never
+   * thrown.
+   */
+  private async pushDeviceProfiles(
+    ev: IDeckWillAppearEvent<ReplayControlSettings> | IDeckDidReceiveSettingsEvent<ReplayControlSettings>,
+  ): Promise<void> {
+    await this.updateSettings(
+      ev,
+      deviceProfilesUpdate(ev.action.deviceType, (current) => this.parseSettings(current).mode === "focus-select-car"),
+    );
   }
 
   /**
@@ -794,6 +823,16 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
   override async onKeyDown(ev: IDeckKeyDownEvent<ReplayControlSettings>): Promise<void> {
     this.logger.info("Key down received");
     const settings = this.parseSettings(ev.payload.settings);
+
+    if (settings.mode === "focus-select-car") {
+      // The shared press (#1806), the one Camera Controls' key makes: it
+      // switches the device's profile, so it needs the device, which
+      // executeMode is not given, and it sends nothing to iRacing.
+      await pressFocusSelectCar(ev.action, settings.focusSelectorProfile, this.logger);
+
+      return;
+    }
+
     this.executeMode(ev.action.id, settings);
 
     if (LONG_PRESS_REPEAT_MODES.has(settings.mode)) {
@@ -1535,6 +1574,9 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
         );
         break;
       }
+      case "focus-select-car":
+        // Pressed in onKeyDown, which has the device the profile switch needs.
+        break;
     }
 
     // Re-render all telemetry-driven buttons (play-pause, play-backward, speed-display)

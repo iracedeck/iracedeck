@@ -62,7 +62,7 @@ vi.mock("../../shared/replay-busy-indicator.js", () => ({
   setReplayBusyIndicatorLogger: vi.fn(),
 }));
 
-vi.mock("@iracedeck/deck-core", () => ({
+vi.mock("@iracedeck/deck-core", async () => ({
   BUSY_MARK_FRAMES: 8,
   // Focus Select Car's default profile, in the car picks' fields (#1806): deck-core's own value.
   CAR_SELECTOR_PROFILE: "iRaceDeck Car Selector",
@@ -73,7 +73,11 @@ vi.mock("@iracedeck/deck-core", () => ({
       safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
     }),
   },
-  ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+  // The base's settings half is the REAL per-context record (#1761): Focus
+  // Select Car's profile list is written through it (#1806).
+  ConnectionStateAwareAction: class MockConnectionStateAwareAction
+    extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+  {
     setDialImage = passThroughDialFunnel().setDialImage;
     setDialNameCard = passThroughDialFunnel().setDialNameCard;
     logger = {
@@ -96,9 +100,6 @@ vi.mock("@iracedeck/deck-core", () => ({
     updateKeyImage = vi.fn();
     isBindingMissing = vi.fn(() => false);
     tapBinding = vi.fn().mockResolvedValue(true);
-    async onWillAppear() {}
-    async onDidReceiveSettings() {}
-    async onWillDisappear() {}
   },
   applyGraphicTransform: vi.fn((content: string) => content),
   assembleIcon: vi.fn(() => "data:image/svg+xml,"),

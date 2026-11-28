@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-import { readFileSync } from "node:fs";
+import { partialsDir, piTemplatePlugin } from "@iracedeck/pi-components/build";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -436,7 +438,13 @@ describe("replay-control PI car picks (#1806)", () => {
   const SLOTS = ["pressAction", "longPressAction", "tapAction", "longTouchAction"] as const;
 
   const cameraControls = readFileSync(join(import.meta.dirname, "..", "camera-focus", "camera-focus.ejs"), "utf-8");
-  const keypadView = section("keypad-settings");
+  // Up to the end marker rather than `section`'s first `</div>` at the block's
+  // indent: the keypad block keeps its old indent, so its children's closing
+  // tags (Focus Select Car's section among them) sit at the same one.
+  const keypadView = template.slice(
+    template.indexOf('<div id="keypad-settings">'),
+    template.indexOf("<%# end #keypad-settings %>"),
+  );
   const cameraGroup = keypadView.match(/<optgroup label="Camera">([\s\S]*?)<\/optgroup>/)?.[1] ?? "";
 
   /** An option's `[value, label]` pairs in a stretch of markup. */
@@ -460,8 +468,40 @@ describe("replay-control PI car picks (#1806)", () => {
     return match[0];
   }
 
+  /** The Camera group without its one platform-gated option, Focus Select Car. */
+  const ungatedCameraGroup = cameraGroup.replace(/<% if \(showFocusSelectCar\) \{ %>[\s\S]*?<% \} %>/, "");
+
   it("offers the five key modes last in the Camera group, named as Camera Controls named them", () => {
-    expect(options(cameraGroup).slice(-CAR_PICK_MODES.length)).toEqual(CAR_PICK_MODES.map(([v, l]) => [v, l]));
+    expect(options(ungatedCameraGroup).slice(-CAR_PICK_MODES.length)).toEqual(CAR_PICK_MODES.map(([v, l]) => [v, l]));
+  });
+
+  describe("Focus Select Car (#1806)", () => {
+    it("ends the Camera group, behind the profiles gate Camera Controls uses", () => {
+      expect(cameraGroup).toMatch(
+        /<% if \(showFocusSelectCar\) \{ %>\s*<option value="focus-select-car">Focus Car \(pick from grid\)<\/option>\s*<% \} %>\s*$/,
+      );
+      // The gate is exactly Camera Controls' one, set from the `profiles` platform flag.
+      const gate = "<% var showFocusSelectCar = locals.platform?.features?.profiles !== false; %>";
+
+      expect(template).toContain(gate);
+      expect(cameraControls).toContain(gate);
+    });
+
+    it("stores under the value Camera Controls' key stores", () => {
+      expect(cameraControls).toContain(
+        '<option value="focus-select-car" data-moved-to="replay-control">Focus Car (pick from grid) (moved to Replay Control)</option>',
+      );
+    });
+
+    it("has Camera Controls' Selector Profile section, gated the same way", () => {
+      const sectionOf = (markup: string) =>
+        markup.match(
+          /<% if \(showFocusSelectCar\) \{ %>\s*(<div id="focus-select-car-section"[\s\S]*?<\/div>\s*<\/div>)/,
+        )?.[1];
+
+      expect(sectionOf(keypadView)).toBeDefined();
+      expect(sectionOf(keypadView)).toBe(sectionOf(cameraControls));
+    });
   });
 
   it.each(CAR_PICK_MODES)("stores %s under the value Camera Controls' key stores", (value, label) => {
@@ -569,6 +609,18 @@ describe("replay-control PI car picks (#1806)", () => {
       expect(shown("car-number-item")).toBe(carNumber);
     });
 
+    it.each([
+      ["focus-select-car", true],
+      ["switch-by-car-number", false],
+      ["play-pause", false],
+    ])("in %s shows the Selector Profile section %s (#1806)", async (mode, section) => {
+      const api = await mount();
+
+      api.updateVisibility(mode);
+
+      expect(shown("focus-select-car-section")).toBe(section);
+    });
+
     it("hides a field again when the mode moves off it", async () => {
       const api = await mount();
 
@@ -578,5 +630,66 @@ describe("replay-control PI car picks (#1806)", () => {
       expect(shown("car-number-item")).toBe(false);
       expect(shown("position-item")).toBe(true);
     });
+  });
+});
+
+describe("the compiled Replay Control PI per host (#1806)", () => {
+  const pluginsDir = join(import.meta.dirname, "..", "..", "..", "..");
+  const HOSTS = ["iracing-plugin-stream-deck", "iracing-plugin-mirabox", "iracing-plugin-ulanzi"] as const;
+  const outputs = new Map<string, string>();
+
+  /** A plugin's own build-time flags, as its build reads them. */
+  function platformFeatures(host: string): { features: Record<string, boolean> } {
+    return JSON.parse(readFileSync(join(pluginsDir, host, "platform-features.json"), "utf-8"));
+  }
+
+  /** Compiles every action template the way the host's plugin build does, and keeps replay-control's page. */
+  async function compile(host: string): Promise<string> {
+    const dir = mkdtempSync(join(tmpdir(), "replay-control-pi-"));
+
+    try {
+      const plugin = piTemplatePlugin({
+        templatesDir: join(import.meta.dirname, ".."),
+        outputDir: dir,
+        partialsDir,
+        version: "0.0.0-test",
+        platformFeatures: platformFeatures(host),
+      });
+      const context = {
+        addWatchFile: vi.fn(),
+        warn: vi.fn(),
+        info: vi.fn(),
+        error: (message: string) => {
+          throw new Error(message);
+        },
+      };
+
+      await (plugin.generateBundle as (this: unknown) => unknown).call(context);
+
+      return readFileSync(join(dir, "replay-control.html"), "utf-8");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  beforeAll(async () => {
+    for (const host of HOSTS) outputs.set(host, await compile(host));
+  }, 60_000);
+
+  it.each(HOSTS)(
+    "offers Focus Select Car and its Selector Profile on %s only where it has Stream Deck profiles",
+    (host) => {
+      const html = outputs.get(host) ?? "";
+      const offered = platformFeatures(host).features.profiles !== false;
+
+      expect(html.includes('<option value="focus-select-car">Focus Car (pick from grid)</option>')).toBe(offered);
+      expect(html.includes('id="focus-select-car-section"')).toBe(offered);
+    },
+  );
+
+  it("offers it on the Stream Deck, the one host whose plugin declares profiles", () => {
+    expect(HOSTS.filter((host) => platformFeatures(host).features.profiles !== false)).toEqual([
+      "iracing-plugin-stream-deck",
+    ]);
   });
 });

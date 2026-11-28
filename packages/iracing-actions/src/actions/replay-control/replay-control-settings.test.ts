@@ -51,7 +51,11 @@ vi.mock("@iracedeck/deck-core", async () => {
     // Focus Select Car's default profile, in the car picks' fields (#1806): deck-core's own value.
     CAR_SELECTOR_PROFILE: "iRaceDeck Car Selector",
     CommonSettings: { extend: (shape: never) => z.object(shape).passthrough() },
-    ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+    // The base's settings half is the REAL per-context record (#1761): Focus
+    // Select Car's profile list is written through it (#1806).
+    ConnectionStateAwareAction: class MockConnectionStateAwareAction
+      extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+    {
       setDialImage = passThroughDialFunnel().setDialImage;
       setDialNameCard = passThroughDialFunnel().setDialNameCard;
       logger = {
@@ -68,9 +72,6 @@ vi.mock("@iracedeck/deck-core", async () => {
         getCurrentTelemetry: vi.fn(() => null),
         getSessionInfo: vi.fn(() => null),
       };
-      async onWillAppear() {}
-      async onDidReceiveSettings() {}
-      async onWillDisappear() {}
     },
   };
 });

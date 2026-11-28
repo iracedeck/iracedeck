@@ -39,6 +39,9 @@
 	<body>
 		<%- include('section-header', { title: 'Action Settings' }) %>
 
+		<%# Focus Select Car rides on Stream Deck profiles, so it is gated to Elgato, as on Camera Controls (see platform-feature-flags.md). %>
+		<% var showFocusSelectCar = locals.platform?.features?.profiles !== false; %>
+
 		<!-- Keypad settings — hidden when this instance is a dial (#1316). The block
 		     is left at its old indent so the keypad's lines stay untouched. -->
 		<div id="keypad-settings">
@@ -84,6 +87,9 @@
 					<option value="focus-on-most-exciting">Focus on Most Exciting</option>
 					<option value="switch-by-position">Switch by Position</option>
 					<option value="switch-by-car-number">Switch by Car Number</option>
+					<% if (showFocusSelectCar) { %>
+					<option value="focus-select-car">Focus Car (pick from grid)</option>
+					<% } %>
 				</optgroup>
 			</sdpi-select>
 		</sdpi-item>
@@ -114,6 +120,18 @@
 		<sdpi-item label="Car Number" id="car-number-item" class="hidden">
 			<sdpi-textfield id="car-number-field" setting="carNumber" placeholder="e.g. 07" maxlength="4"></sdpi-textfield>
 		</sdpi-item>
+
+		<%# Focus Select Car (#1806): Camera Controls' section, under the same settings. %>
+		<% if (showFocusSelectCar) { %>
+		<div id="focus-select-car-section" class="hidden">
+			<sdpi-item label="Selector Profile">
+				<ird-profile-select setting="focusSelectorProfile" profiles="_deviceProfiles" placeholder="Default (iRaceDeck Car Selector)"></ird-profile-select>
+			</sdpi-item>
+			<div class="ird-supporting-text">
+				Opens the Car Selector profile with one key per car in the session. Press a car to focus the camera on it — the selector stays up so you can hop car to car; its Back key returns here.
+			</div>
+		</div>
+		<% } %>
 
 		<sdpi-item id="speed-setting" label="Speed" class="hidden">
 			<sdpi-select setting="speed" default="1">
@@ -502,6 +520,7 @@
 
 				document.getElementById("position-item")?.classList.toggle("hidden", mode !== "switch-by-position");
 				document.getElementById("car-number-item")?.classList.toggle("hidden", mode !== "switch-by-car-number");
+				document.getElementById("focus-select-car-section")?.classList.toggle("hidden", mode !== "focus-select-car");
 			}
 
 			if (document.readyState === "loading") {

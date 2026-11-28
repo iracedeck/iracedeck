@@ -1,5 +1,12 @@
 import type { ReplayJumpPlayback } from "@iracedeck/app-constants";
-import { assembleIcon, busyMarkSvg, resolveIconColors, resolveTitleSettings } from "@iracedeck/deck-core";
+import {
+  assembleIcon,
+  busyMarkSvg,
+  requestProfileSwitch,
+  resolveIconColors,
+  resolveProfileNameForDevice,
+  resolveTitleSettings,
+} from "@iracedeck/deck-core";
 import type { PressShape } from "@iracedeck/deck-core";
 import {
   getAllCarNumbers,
@@ -57,6 +64,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 
 import {
   canAskFocusOn,
+  pressFocusSelectCar,
   resolveMyCar,
   resolveSwitchCarNumberRaw,
   sendCarNumber,
@@ -66,8 +74,11 @@ import {
   sendSwitchByCarNumber,
   sendSwitchByPosition,
 } from "../../shared/car-picks.js";
+import { _resetSelectIntents, getSelectIntent } from "../../shared/car-select-intent.js";
+import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { describePressShapeRouting } from "../../shared/press-shape.test-support.js";
+import { deviceProfileEntries } from "../../shared/profile-entries.js";
 import { engineOverDeck, replayControlScopeOn } from "../../shared/replay-engine-deck.test-support.js";
 import { ReplayControlDialSettings } from "./replay-control-dial-settings.js";
 import type { ReplayControlDialHost } from "./replay-control-dial-surface.js";
@@ -181,6 +192,9 @@ vi.mock("@iracedeck/icons/replay-control/switch-by-position.svg", () => ({
 vi.mock("@iracedeck/icons/replay-control/switch-by-car-number.svg", () => ({
   default: '<svg xmlns="http://www.w3.org/2000/svg">switch-by-car-number {{value}}</svg>',
 }));
+vi.mock("@iracedeck/icons/replay-control/focus-select-car.svg", () => ({
+  default: '<svg xmlns="http://www.w3.org/2000/svg">focus-select-car</svg>',
+}));
 
 vi.mock("@iracedeck/iracing-sdk", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@iracedeck/iracing-sdk")>();
@@ -209,6 +223,7 @@ vi.mock("../../shared/car-picks.js", async (importOriginal) => {
     sendSwitchByPosition: vi.fn(actual.sendSwitchByPosition),
     resolveSwitchCarNumberRaw: vi.fn(actual.resolveSwitchCarNumberRaw),
     sendSwitchByCarNumber: vi.fn(actual.sendSwitchByCarNumber),
+    pressFocusSelectCar: vi.fn(actual.pressFocusSelectCar),
   };
 });
 
@@ -321,9 +336,12 @@ vi.mock("@iracedeck/deck-iracing", async (importOriginal) => ({
   })),
 }));
 
-vi.mock("@iracedeck/deck-core", () => ({
+vi.mock("@iracedeck/deck-core", async () => ({
   // Focus Select Car's default profile, in the car picks' fields (#1806): deck-core's own value.
   CAR_SELECTOR_PROFILE: "iRaceDeck Car Selector",
+  // Focus Select Car's profile switch (#1806), as Camera Controls' test mocks it.
+  requestProfileSwitch: vi.fn(),
+  resolveProfileNameForDevice: vi.fn((name: string) => `${name} XL`),
   // The Switch by keys' value text (#1806) escapes what it draws.
   escapeXml: (str: string) => str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"),
   CommonSettings: {
@@ -338,7 +356,11 @@ vi.mock("@iracedeck/deck-core", () => ({
     parse: (data: Record<string, unknown>) => ({ ...data }),
     safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
   },
-  ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+  // The base's settings half is the REAL per-context record (#1761): Focus
+  // Select Car's profile list is written through it (#1806).
+  ConnectionStateAwareAction: class MockConnectionStateAwareAction
+    extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+  {
     setDialImage = passThroughDialFunnel().setDialImage;
     setDialNameCard = passThroughDialFunnel().setDialNameCard;
     logger = {
@@ -363,9 +385,6 @@ vi.mock("@iracedeck/deck-core", () => ({
     updateKeyImage = vi.fn();
     isBindingMissing = vi.fn(() => false);
     tapBinding = vi.fn().mockResolvedValue(undefined);
-    async onWillAppear() {}
-    async onDidReceiveSettings() {}
-    async onWillDisappear() {}
   },
   applyGraphicTransform: vi.fn((_content: string) => _content),
   computeGraphicArea: vi.fn(() => ({ x: 8, y: 8, width: 128, height: 128 })),
@@ -1879,6 +1898,144 @@ describe("ReplayControl", () => {
       expect(vi.mocked(assembleIcon).mock.calls.at(-1)?.[0].templateValues).toEqual(
         replaySwitchTargetTemplateValues("switch-by-car-number", { carNumber: "42" }),
       );
+    });
+
+    describe("Focus Select Car (#1806)", () => {
+      /** The XL's bundled profiles (device type 2), as `profiles.json` lists them; the Car Selector among them. */
+      const CAR_SELECTOR_ENTRIES = deviceProfileEntries(2);
+
+      it("lists the XL's Car Selector among the profiles it pushes", () => {
+        expect(CAR_SELECTOR_ENTRIES).toContainEqual({
+          name: "iRaceDeck Car Selector XL",
+          label: "iRaceDeck Car Selector",
+        });
+      });
+      const FOCUS_SELECT = { mode: "focus-select-car", focusSelectorProfile: "" };
+
+      /** One key context on an XL (device type 2), all its events writing to the same `setSettings`. */
+      function keyContext(id = "ctx-fsc") {
+        const setSettings = vi.fn<(settings: Record<string, unknown>) => Promise<void>>(async () => {});
+        const keyAction = {
+          id,
+          deviceId: "dev-1",
+          deviceType: 2,
+          isKey: () => true,
+          isDial: () => false,
+          setSettings,
+          setTitle: vi.fn(async () => {}),
+          setImage: vi.fn(async () => {}),
+        };
+        const event = (settings: Record<string, unknown>, superseded = false) =>
+          ({ action: keyAction, payload: { settings }, isSuperseded: () => superseded }) as never;
+
+        return { setSettings, event };
+      }
+
+      beforeEach(() => {
+        _resetSelectIntents();
+      });
+
+      afterEach(() => {
+        _resetSelectIntents();
+        vi.mocked(resolveProfileNameForDevice).mockImplementation((name: string) => `${name} XL`);
+        ContextSettingsActionBase.stampVersion = undefined;
+      });
+
+      it("presses through the shared Focus Select Car, the one Camera Controls' key makes", async () => {
+        const { event } = keyContext();
+
+        await action.onKeyDown(event({ ...FOCUS_SELECT, focusSelectorProfile: "My Grid" }));
+
+        expect(pressFocusSelectCar).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ deviceId: "dev-1", deviceType: 2 }),
+          "My Grid",
+          expect.anything(),
+        );
+      });
+
+      it("arms the device's focus intent and opens the Car Selector on its first page", async () => {
+        const { event } = keyContext();
+
+        await action.onKeyDown(event(FOCUS_SELECT));
+
+        expect(getSelectIntent("dev-1")).toEqual({ action: "focus-camera" });
+        expect(requestProfileSwitch).toHaveBeenCalledExactlyOnceWith("dev-1", "iRaceDeck Car Selector XL", 0);
+      });
+
+      it("arms nothing when no selector profile resolves for the device", async () => {
+        vi.mocked(resolveProfileNameForDevice).mockReturnValue(undefined);
+        const { event } = keyContext();
+
+        await action.onKeyDown(event(FOCUS_SELECT));
+
+        expect(getSelectIntent("dev-1")).toBeUndefined();
+        expect(requestProfileSwitch).not.toHaveBeenCalled();
+      });
+
+      it("sends nothing to iRacing: no camera command and no replay command", async () => {
+        const { event } = keyContext();
+
+        await action.onKeyDown(event(FOCUS_SELECT));
+
+        expect(sent()).toEqual([]);
+        expect(getReplayGateRecord().search).toBeNull();
+      });
+
+      it("writes the device's profile list on appear, through the newest settings (#1761)", async () => {
+        // The base stamps the record first; the list write must carry the stamp.
+        ContextSettingsActionBase.stampVersion = "3.10.0";
+        const { setSettings, event } = keyContext();
+
+        await action.onWillAppear(event(FOCUS_SELECT));
+
+        expect(setSettings.mock.calls.map(([written]) => written)).toEqual([
+          { ...FOCUS_SELECT, addedWithVersion: "3.10.0" },
+          { ...FOCUS_SELECT, addedWithVersion: "3.10.0", _deviceProfiles: CAR_SELECTOR_ENTRIES },
+        ]);
+      });
+
+      it("writes it when a key is moved to Focus Select Car, and not again once it is stored", async () => {
+        const { setSettings, event } = keyContext();
+
+        await action.onWillAppear(event({ mode: "play-pause" }));
+        expect(setSettings).not.toHaveBeenCalled();
+
+        await action.onDidReceiveSettings(event(FOCUS_SELECT));
+        expect(setSettings).toHaveBeenCalledExactlyOnceWith({ ...FOCUS_SELECT, _deviceProfiles: CAR_SELECTOR_ENTRIES });
+
+        await action.onDidReceiveSettings(event({ ...FOCUS_SELECT, _deviceProfiles: CAR_SELECTOR_ENTRIES }));
+        expect(setSettings).toHaveBeenCalledTimes(1);
+      });
+
+      it("never writes the list in any other mode", async () => {
+        const { setSettings, event } = keyContext();
+
+        await action.onWillAppear(event({ mode: "switch-by-car-number", carNumber: "7" }));
+        await action.onDidReceiveSettings(event({ mode: "jump-to-my-car" }));
+
+        expect(setSettings).not.toHaveBeenCalled();
+      });
+
+      it("never writes the list from settings newer ones in another Mode have replaced (#1761)", async () => {
+        const { setSettings, event } = keyContext();
+
+        await action.onWillAppear(event(FOCUS_SELECT, true));
+        await action.onDidReceiveSettings(event({ mode: "jump-to-my-car" }));
+
+        expect(setSettings).not.toHaveBeenCalled();
+      });
+
+      it("draws its own icon", async () => {
+        vi.mocked(assembleIcon).mockClear();
+        const { event } = keyContext();
+
+        await action.onWillAppear(event(FOCUS_SELECT));
+
+        const drawn = vi.mocked(assembleIcon).mock.calls.at(-1)?.[0];
+
+        expect(drawn?.graphicSvg).toContain("focus-select-car");
+        expect(drawn?.title.titleText).toBe("FOCUS\nPICK CAR");
+      });
     });
   });
 
@@ -4114,6 +4271,8 @@ describe("ReplayControl", () => {
         "next-car-number",
         "prev-car-number",
         "speed-display",
+        // Switches the device's profile, sending nothing to iRacing (#1806).
+        "focus-select-car",
       ];
 
       it.each(DRAWS_WORKING)("%s registers its context, drawing working", async (mode) => {
