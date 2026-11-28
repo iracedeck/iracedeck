@@ -23,6 +23,7 @@
  * - **the focus one-shots and Switch by Position / Car Number**: the group and
  *   camera on screen when the send goes out, `1` where telemetry has none.
  */
+import { CAR_SELECTOR_PROFILE, requestProfileSwitch, resolveProfileNameForDevice } from "@iracedeck/deck-core";
 import { getCommands } from "@iracedeck/deck-iracing";
 import {
   getAllCarNumbers,
@@ -35,6 +36,8 @@ import type { ILogger } from "@iracedeck/logger";
 import { NO_CAR_IDX } from "@iracedeck/replay-engine";
 
 import { type CarCycleDirection, computeCarNumberTarget } from "./car-cycling.js";
+import { setSelectIntent } from "./car-select-intent.js";
+import { availableProfilesForDevice } from "./profile-entries.js";
 
 /** What a car pick reads, at the moment its send goes out: the calling action's logger and SDK reads. */
 export interface CarPickReads {
@@ -280,4 +283,49 @@ export function sendSwitchByCarNumber(carNumberRaw: number, carNumber: string, r
   const success = getCommands().camera.switchNum(carNumberRaw, groupNum, cameraNum);
   reads.logger.info("Switch by car number executed");
   reads.logger.debug(`Result: ${success}, carNumber: ${carNumber}, carNumberRaw: ${carNumberRaw}`);
+}
+
+/** The device a Focus Select Car press came from: whose focus intent to arm, and whose profiles to open. */
+export interface FocusSelectCarDevice {
+  readonly deviceId?: string;
+  readonly deviceType?: number;
+}
+
+/**
+ * A Focus Select Car press (#790), from Camera Controls' and Replay Control's
+ * keys alike (#1806): arm the device's focus intent and open the Car Selector
+ * profile, where each car press focuses the camera on that car and the grid
+ * stays up; its Back key returns to the profile the press came from. The
+ * profile is the key's stored `focusSelectorProfile`, or the bundled Car
+ * Selector when that is blank or this device has no such profile. The intent
+ * is set only once a profile resolves for the device, so a device without
+ * bundled profiles never carries a dangling one. It switches profiles rather
+ * than the camera, so it is no send: it needs no camera-switch waiter.
+ *
+ * @param device - The pressed key's device
+ * @param focusSelectorProfile - The key's stored profile name, possibly blank
+ * @param logger - The calling action's logger
+ */
+export async function pressFocusSelectCar(
+  device: FocusSelectCarDevice,
+  focusSelectorProfile: string,
+  logger: ILogger,
+): Promise<void> {
+  const stored = focusSelectorProfile.trim() || CAR_SELECTOR_PROFILE;
+  const available = availableProfilesForDevice(device.deviceType);
+  const profile =
+    resolveProfileNameForDevice(stored, device.deviceType, available) ??
+    resolveProfileNameForDevice(CAR_SELECTOR_PROFILE, device.deviceType, available);
+
+  if (!profile) {
+    logger.warn(`No car-selector profile available for device ${device.deviceId ?? "(unknown)"}; ignoring press`);
+
+    return;
+  }
+
+  setSelectIntent(device.deviceId, { action: "focus-camera" });
+  logger.info("Focus car selector opened");
+  logger.debug(`Switching device ${device.deviceId ?? "(unknown)"} to profile "${profile}"`);
+  // Page 0: named switches always open a profile on its first page (#754).
+  await requestProfileSwitch(device.deviceId, profile, 0);
 }

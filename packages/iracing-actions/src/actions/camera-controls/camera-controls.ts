@@ -1,7 +1,6 @@
 import {
   applyGraphicTransform,
   assembleIcon,
-  CAR_SELECTOR_PROFILE,
   CommonSettings,
   computeGraphicArea,
   DIMMED_OPACITY,
@@ -22,11 +21,9 @@ import {
   parseSvgViewBox,
   type PressShape,
   renderIconTemplate,
-  requestProfileSwitch,
   resolveBorderSettings,
   resolveGraphicSettings,
   resolveIconColors,
-  resolveProfileNameForDevice,
   resolveTitleSettings,
   svgToDataUri,
 } from "@iracedeck/deck-core";
@@ -105,6 +102,7 @@ import {
   type CarPickReads,
   FOCUS_ON_SWITCH_NAMES,
   type FocusOnTarget,
+  pressFocusSelectCar,
   resolveMyCar,
   resolveSwitchCarNumberRaw,
   sendCarNumber,
@@ -114,8 +112,7 @@ import {
   sendSwitchByCarNumber,
   sendSwitchByPosition,
 } from "../../shared/car-picks.js";
-import { setSelectIntent } from "../../shared/car-select-intent.js";
-import { availableProfilesForDevice, deviceProfilesUpdate } from "../../shared/profile-entries.js";
+import { deviceProfilesUpdate } from "../../shared/profile-entries.js";
 import { unavailableLook } from "../../shared/unavailable-look.js";
 import {
   autoGroupNames,
@@ -1336,7 +1333,8 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     const settings = this.parseSettings(ev.payload.settings);
 
     if (settings.target === "focus-select-car") {
-      await this.executeFocusSelectCar(ev, settings);
+      // The shared press (#1806), the one Replay Control's key makes.
+      await pressFocusSelectCar(ev.action, settings.focusSelectorProfile, this.logger);
 
       return;
     }
@@ -1846,38 +1844,6 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
         break;
       }
     }
-  }
-
-  /**
-   * focus-select-car press (#790): arm the per-device focus intent and open
-   * the Car Selector profile — each car press there focuses the camera and
-   * stays on the grid; the grid's Back key returns here. The intent is only
-   * set when a selector profile actually resolves for this device, so a
-   * device without bundled profiles never carries a dangling intent.
-   */
-  private async executeFocusSelectCar(
-    ev: IDeckKeyDownEvent<CameraControlsSettings>,
-    settings: CameraControlsSettings,
-  ): Promise<void> {
-    const stored = settings.focusSelectorProfile.trim() || CAR_SELECTOR_PROFILE;
-    const available = availableProfilesForDevice(ev.action.deviceType);
-    const profile =
-      resolveProfileNameForDevice(stored, ev.action.deviceType, available) ??
-      resolveProfileNameForDevice(CAR_SELECTOR_PROFILE, ev.action.deviceType, available);
-
-    if (!profile) {
-      this.logger.warn(
-        `No car-selector profile available for device ${ev.action.deviceId ?? "(unknown)"}; ignoring press`,
-      );
-
-      return;
-    }
-
-    setSelectIntent(ev.action.deviceId, { action: "focus-camera" });
-    this.logger.info("Focus car selector opened");
-    this.logger.debug(`Switching device ${ev.action.deviceId ?? "(unknown)"} to profile "${profile}"`);
-    // Page 0: named switches always open a profile on its first page (#754).
-    await requestProfileSwitch(ev.action.deviceId, profile, 0);
   }
 
   /**

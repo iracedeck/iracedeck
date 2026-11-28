@@ -1,3 +1,4 @@
+import { requestProfileSwitch } from "@iracedeck/deck-core";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { NO_CAR_IDX } from "@iracedeck/replay-engine";
@@ -10,6 +11,7 @@ import {
   FOCUS_ON_SWITCH_NAMES,
   FOCUS_ON_TARGETS,
   isFocusOnTarget,
+  pressFocusSelectCar,
   resolveMyCar,
   resolveSwitchCarNumberRaw,
   sendCarNumber,
@@ -19,6 +21,7 @@ import {
   sendSwitchByCarNumber,
   sendSwitchByPosition,
 } from "./car-picks.js";
+import { _resetSelectIntents, getSelectIntent } from "./car-select-intent.js";
 
 const { camera } = vi.hoisted(() => ({
   camera: {
@@ -33,6 +36,14 @@ const { camera } = vi.hoisted(() => ({
 
 vi.mock("@iracedeck/deck-iracing", () => ({
   getCommands: () => ({ camera }),
+}));
+
+// deck-core as it is, the profile switch a spy: Focus Select Car's press
+// (#1806) resolves its profile through the real device-profile rules and the
+// generated `profiles.json`, and stops at the switch.
+vi.mock("@iracedeck/deck-core", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@iracedeck/deck-core")>()),
+  requestProfileSwitch: vi.fn(async () => {}),
 }));
 
 /**
@@ -354,5 +365,62 @@ describe("car-picks (#1806)", () => {
     sendMyCar(readsOf(null, {}));
 
     expect(camera.cycleCar).not.toHaveBeenCalled();
+  });
+});
+
+describe("pressFocusSelectCar (#790, #1806)", () => {
+  /** An XL, whose bundled profiles include the Car Selector XL. */
+  const XL = { deviceId: "dev-1", deviceType: 2 };
+
+  beforeEach(() => {
+    vi.mocked(requestProfileSwitch).mockClear();
+    _resetSelectIntents();
+  });
+
+  it("opens the bundled Car Selector for the device on its first page when the key names none", async () => {
+    await pressFocusSelectCar(XL, "  ", makeLogger());
+
+    expect(getSelectIntent("dev-1")).toEqual({ action: "focus-camera" });
+    expect(requestProfileSwitch).toHaveBeenCalledExactlyOnceWith("dev-1", "iRaceDeck Car Selector XL", 0);
+  });
+
+  it("opens the key's own profile, resolved for this device", async () => {
+    await pressFocusSelectCar(XL, "iRaceDeck Replay", makeLogger());
+
+    expect(requestProfileSwitch).toHaveBeenCalledExactlyOnceWith("dev-1", "iRaceDeck Replay XL", 0);
+  });
+
+  it("falls back to the Car Selector when the key's profile has no variant on this device", async () => {
+    await pressFocusSelectCar(XL, "Someone's Own Grid", makeLogger());
+
+    expect(requestProfileSwitch).toHaveBeenCalledExactlyOnceWith("dev-1", "iRaceDeck Car Selector XL", 0);
+  });
+
+  it("arms no intent and switches nothing on a device with no bundled profiles, and warns", async () => {
+    const logger = makeLogger();
+
+    await pressFocusSelectCar({ deviceId: "dev-2", deviceType: 999 }, "", logger);
+
+    expect(getSelectIntent("dev-2")).toBeUndefined();
+    expect(requestProfileSwitch).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledOnce();
+  });
+
+  it("arms the intent before it asks for the switch, so the grid's first press finds it", async () => {
+    let armedAtSwitch: unknown;
+
+    vi.mocked(requestProfileSwitch).mockImplementationOnce(async () => {
+      armedAtSwitch = getSelectIntent("dev-1");
+    });
+
+    await pressFocusSelectCar(XL, "", makeLogger());
+
+    expect(armedAtSwitch).toEqual({ action: "focus-camera" });
+  });
+
+  it("sends nothing to iRacing's camera", async () => {
+    await pressFocusSelectCar(XL, "", makeLogger());
+
+    for (const send of Object.values(camera)) expect(send).not.toHaveBeenCalled();
   });
 });

@@ -25,6 +25,7 @@ import z from "zod";
 import { borderColorForState, statusBarNA, statusBarOff, statusBarOn } from "../../icons/status-bar.js";
 import { CAR_CYCLE_BINDING_KEYS } from "../../shared/car-cycle-bindings.js";
 import {
+  pressFocusSelectCar,
   sendCarNumber,
   sendCarNumberStep,
   sendFocusOn,
@@ -211,6 +212,7 @@ vi.mock("../../shared/car-picks.js", async (importOriginal) => {
     sendMyCar: vi.fn(actual.sendMyCar),
     sendSwitchByCarNumber: vi.fn(actual.sendSwitchByCarNumber),
     sendSwitchByPosition: vi.fn(actual.sendSwitchByPosition),
+    pressFocusSelectCar: vi.fn(actual.pressFocusSelectCar),
   };
 });
 
@@ -6059,5 +6061,38 @@ describe("Camera Controls calls the shared car picks (#1806)", () => {
         expect(action["logger"].warn).toHaveBeenCalledWith("No player's car in the session info");
       });
     });
+  });
+});
+
+// Focus Select Car moved to Replay Control (#1806, spec decision 2): a Camera
+// Controls key already set to it keeps pressing, through the one shared press
+// both actions make, under both Camera Controls UUIDs.
+describe("Camera Controls' Focus Select Car keeps working through the shared press (#1806)", () => {
+  const UUIDS = [CAMERA_CONTROLS_UUID, "com.iracedeck.sd.core.camera-cycle"] as const;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    _resetSelectIntents();
+  });
+
+  afterEach(() => {
+    _resetSelectIntents();
+  });
+
+  it.each(UUIDS)("a %s key presses through pressFocusSelectCar and opens the Car Selector", async (uuid) => {
+    const action = track(new CameraControls());
+
+    await action.onKeyDown({
+      action: { id: `${uuid}#key`, deviceId: "dev-1", deviceType: 2, isKey: () => true, isDial: () => false },
+      payload: { settings: { target: "focus-select-car", focusSelectorProfile: "" } },
+    } as never);
+
+    expect(pressFocusSelectCar).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ deviceId: "dev-1", deviceType: 2 }),
+      "",
+      expect.anything(),
+    );
+    expect(getSelectIntent("dev-1")).toEqual({ action: "focus-camera" });
+    expect(requestProfileSwitch).toHaveBeenCalledExactlyOnceWith("dev-1", "iRaceDeck Car Selector XL", 0);
   });
 });
