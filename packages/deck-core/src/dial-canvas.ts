@@ -35,6 +35,26 @@ export const STREAM_DOCK_KNOB_CANVAS: DialCanvasProfile = Object.freeze({
 });
 
 /**
+ * Whether a dial on this hardware has a name card: a static image separate
+ * from its live screen, sent with `setImage` (#1670).
+ *
+ * - `sd-plus-strip`: `true`. On a Stream Deck+ dial, `setImage` sets the
+ *   Stream Deck app's dial tile, a separate image from the strip canvas that
+ *   `setDialCanvas` draws, so the action's name card belongs there.
+ * - `stream-dock-knob`: `false`. On a Stream Dock knob, `setImage` IS the live
+ *   screen: a card sent there would flash before, or land after, the first
+ *   live frame.
+ *
+ * The record is exhaustive over {@link DialCanvasId}, so a new profile does not
+ * compile until it says whether it has a name card. `BaseAction.setDialNameCard`
+ * is its reader; nothing compares a profile id to a literal for this.
+ */
+export const DIAL_NAME_CARD: Readonly<Record<DialCanvasId, boolean>> = Object.freeze({
+  "sd-plus-strip": true,
+  "stream-dock-knob": false,
+});
+
+/**
  * The layout item key every Elgato dial layout under `layouts/` uses for its
  * single full-canvas pixmap; the Elgato adapter's `setDialCanvas` pushes under it.
  */

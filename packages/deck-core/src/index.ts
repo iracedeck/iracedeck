@@ -356,9 +356,10 @@ export {
 } from "./device-profiles.js";
 
 // The dial's own screen: hardware profiles the adapters hand out and the
-// renderers branch on (issue #1013)
+// renderers branch on (issue #1013), and which of them has a name card (#1670)
 export {
   DIAL_CANVAS_KEY,
+  DIAL_NAME_CARD,
   SD_PLUS_STRIP_CANVAS,
   STREAM_DOCK_KNOB_CANVAS,
   type DialCanvasId,
