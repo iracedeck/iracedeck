@@ -3,7 +3,7 @@ title: Replay Control
 description: Full replay transport, speed, and navigation in a single configurable action.
 sidebar:
   badge:
-    text: "28 modes"
+    text: "33 modes"
     variant: tip
 ---
 
