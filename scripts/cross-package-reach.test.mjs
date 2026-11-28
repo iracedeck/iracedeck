@@ -160,6 +160,18 @@ const ALLOWED = {
       "reads the Elgato manifest for the actions that declare the Encoder controller, each of which must declare " +
       "dialPressShape",
   },
+  "packages/iracing-actions/src/actions/deprecations.test.ts": {
+    reaches: ["iracing-plugin-stream-deck"],
+    reason:
+      "reads the Elgato manifest for each deprecation's replacement action, to find the Property Inspector template " +
+      "whose Mode or Gesture option the banner names and the controllers a rule's surface needs (#1813)",
+  },
+  "packages/icon-composer/src/auto-badge.test.ts": {
+    reaches: ["icons"],
+    reason:
+      'reads every icon SVG on disk, so each automatic-mode "A" badge carries the marker the deprecation badge ' +
+      "yields to; icons does not depend on icon-composer, and making it would add a build edge for one test (#1813)",
+  },
   "packages/replay-engine/src/camera-switch-waiter.single-policy.test.ts": {
     reaches: ["iracing-actions", "iracing-sdk"],
     reason:
