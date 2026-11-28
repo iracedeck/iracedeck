@@ -1,10 +1,12 @@
 /**
  * Phase 10 (#1349; 8 until #1467, 9 until #1112): window focus and the mouse
  * pointer, the replay busy indicator's logger, the press sound player, then
- * every action — the shared list, then the host's extras — each wrapped for
- * its press sounds and, around that, its per-key window focus (#1654), so the
- * focus comes before the press sounds stamp the press.
+ * every action — the shared list, then the host's extras — each handed the
+ * deprecation rules of its UUID (#1813), then wrapped for its press sounds
+ * and, around that, its per-key window focus (#1654), so the focus comes
+ * before the press sounds stamp the press.
  */
+import { DEPRECATIONS } from "@iracedeck/app-constants";
 import {
   initMousePointer,
   initPressSounds,
@@ -64,10 +66,16 @@ export function registerActions(core: Core, input: Input): void {
   // here the focus comes first, the press sounds start once it has returned,
   // and the down sound still plays after the focus. Both wrappers expose only
   // `IDeckActionHandler`'s members, which are all an adapter calls.
+  //
+  // Before it is wrapped, each instance gets the deprecation rules of the UUID
+  // it is registered under (#1813), so its first image is already decided
+  // against them. Per instance, not per class: Camera Controls and its legacy
+  // Camera Cycle registration are two instances of one class with different
+  // rules. deck-core draws the badge; the registry stays out of it.
   for (const action of [...SHARED_ACTIONS, ...(core.host.extension?.extraActions ?? [])]) {
-    adapter.registerAction(
-      action.uuid,
-      withWindowFocus(withPressSounds(action.create(adapter.createLogger(action.scope)))),
-    );
+    const instance = action.create(adapter.createLogger(action.scope));
+
+    instance.setDeprecations(DEPRECATIONS.filter((rule) => rule.actionUuids.includes(action.uuid)));
+    adapter.registerAction(action.uuid, withWindowFocus(withPressSounds(instance)));
   }
 }
