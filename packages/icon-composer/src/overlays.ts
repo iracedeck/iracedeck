@@ -1,0 +1,151 @@
+/**
+ * One-pass overlays over a finished key or dial image (issue #1813).
+ *
+ * `BaseAction`'s image funnel may draw more than one decoration over the same
+ * image: the disconnected look (#1599) and the deprecation badge (#1813). Each
+ * is an {@link OverlayBuilder}; {@link applyOverlays} decodes the image once,
+ * reads the root canvas once, inserts every overlay a builder returns, in the
+ * order given, just before the root's closing tag, and encodes once. Keeping the
+ * decode, the canvas read and the insert here, and only here, is what stops the
+ * decorations drifting apart on data URIs, nested `<svg>`s or canvases.
+ *
+ * Badges placed in a corner of the canvas share {@link placeCornerBadge}: each
+ * is authored for the 144×144 key and scaled by the canvas's shorter side.
+ */
+import { parseSvgViewBox, type SvgViewBox } from "./icon-template.js";
+import { dataUriToSvg, isDataUri, isRawSvg, svgToDataUri } from "./svg-utils.js";
+
+/**
+ * Builds one overlay for a canvas: SVG markup in the canvas's user units, to be
+ * drawn over the image, or `undefined` (or `""`) to draw nothing. `raw` is the
+ * whole decoded image, so a builder can decline from what the image already
+ * shows (the deprecation badge yields to an "A" badge).
+ */
+export type OverlayBuilder = (box: SvgViewBox, raw: string) => string | undefined;
+
+/** The reference canvas side the corner badges are authored for. */
+export const BADGE_CANVAS = 144;
+
+/**
+ * Draw every overlay the builders return over an image, in one pass.
+ *
+ * Accepts a raw SVG or an SVG data URI and returns the same form (a data URI
+ * comes back base64-encoded). The overlays are inserted, in the builders'
+ * order, just before the root's closing tag, the last `</svg>`, so nested
+ * `<svg>` elements are left alone. The canvas is the root `viewBox`, or its
+ * `width` / `height` when it has none. Anything that cannot be placed — a PNG
+ * data URI, a malformed data URI, a non-SVG string, an SVG with neither a
+ * viewBox nor a usable size — is returned unchanged, as is an image no builder
+ * draws anything over. A builder that throws is not caught: builders are pure,
+ * and the caller decides which decorations apply before it builds the list.
+ */
+export function applyOverlays(svg: string, builders: readonly OverlayBuilder[]): string {
+  if (builders.length === 0) return svg;
+
+  if (isDataUri(svg)) {
+    if (!/^data:image\/svg\+xml[;,]/i.test(svg)) return svg;
+
+    let raw: string;
+
+    try {
+      raw = dataUriToSvg(svg);
+    } catch {
+      return svg;
+    }
+
+    const decorated = overlayRawSvg(raw, builders);
+
+    return decorated === undefined ? svg : svgToDataUri(decorated);
+  }
+
+  if (!isRawSvg(svg)) return svg;
+
+  return overlayRawSvg(svg, builders) ?? svg;
+}
+
+/** Insert the overlays into a raw SVG, or `undefined` when nothing can or need be placed. */
+function overlayRawSvg(svg: string, builders: readonly OverlayBuilder[]): string | undefined {
+  const rootTag = svg.match(/<svg\b[^>]*>/i)?.[0];
+
+  if (!rootTag) return undefined;
+
+  const box = rootCanvas(rootTag);
+  const closeAt = svg.lastIndexOf("</svg>");
+
+  if (!box || closeAt === -1) return undefined;
+
+  let overlays = "";
+
+  for (const build of builders) {
+    overlays += build(box, svg) ?? "";
+  }
+
+  if (overlays === "") return undefined;
+
+  return svg.slice(0, closeAt) + overlays + svg.slice(closeAt);
+}
+
+/** The root canvas: its viewBox, else its `width` and `height` in user units. */
+function rootCanvas(rootTag: string): SvgViewBox | undefined {
+  const viewBox = parseSvgViewBox(rootTag);
+
+  if (viewBox) return viewBox;
+
+  const width = lengthAttribute(rootTag, "width");
+  const height = lengthAttribute(rootTag, "height");
+
+  if (width === undefined || height === undefined) return undefined;
+
+  return { x: 0, y: 0, width, height };
+}
+
+/** A positive length attribute in user units (bare or `px`); a percentage or other unit is not usable. */
+function lengthAttribute(tag: string, name: string): number | undefined {
+  const match = tag.match(new RegExp(`\\s${name}\\s*=\\s*(["'])\\s*([0-9]*\\.?[0-9]+)\\s*(?:px)?\\s*\\1`, "i"));
+
+  if (!match) return undefined;
+
+  const value = Number(match[2]);
+
+  return Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+/** Options every corner badge takes. */
+export interface CornerBadgeOptions {
+  /**
+   * Multiplies the badge's size after it is scaled to the canvas, for a canvas
+   * whose own furniture needs a smaller (or larger) badge, such as a dial
+   * screen. Absent, the badge takes the canvas's shorter side / 144.
+   */
+  readonly badgeScale?: number;
+}
+
+/**
+ * Place a badge authored for the 144×144 canvas in one top corner of a canvas:
+ * scaled by the canvas's shorter side / 144 (times `badgeScale` when given) and
+ * anchored at the canvas's top-left or top-right corner, so the badge keeps its
+ * authored inset from that corner. A non-zero viewBox origin is respected. On
+ * the 144 canvas at origin 0, 0 with no extra scale the badge is returned bare.
+ */
+export function placeCornerBadge(
+  box: SvgViewBox,
+  badge: string,
+  corner: "top-left" | "top-right",
+  options?: CornerBadgeOptions,
+): string {
+  const fit = Math.min(box.width, box.height) / BADGE_CANVAS;
+  const scale = options?.badgeScale === undefined ? fit : fit * options.badgeScale;
+  const x = corner === "top-left" ? box.x : box.x + box.width - BADGE_CANVAS * scale;
+  const y = box.y;
+
+  if (x === 0 && y === 0 && scale === 1) {
+    return badge;
+  }
+
+  return `<g transform="translate(${round(x)}, ${round(y)}) scale(${round(scale)})">${badge}</g>`;
+}
+
+/** Trim transform and coordinate values to a stable, compact precision. */
+export function round(value: number): number {
+  return Math.round(value * 10000) / 10000;
+}
