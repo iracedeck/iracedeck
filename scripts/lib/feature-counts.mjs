@@ -19,8 +19,10 @@ import path from "node:path";
  *    `docs/actions/<category>/<action>.md`, by name.
  * 2. Each page's mode badge (`"7 modes"`, `"13 modes + dial"`) states the
  *    options its action's keypad Mode select offers on the Stream Deck in the
- *    action's `.ejs`: an option marked `hidden` or in a hidden optgroup, inside
- *    a comment, or named in `RUNTIME_REMOVED_OPTIONS` is not one, and one
+ *    action's `.ejs`: an option marked `hidden`, marked `data-moved-to` (a
+ *    mode moved to another action, offered only to the keys that store it,
+ *    #1806) or in a hidden optgroup, inside a comment, or named in
+ *    `RUNTIME_REMOVED_OPTIONS` is not one, and one
  *    inside an EJS `if` counts when its condition, evaluated against the Stream
  *    Deck's `platform-features.json` by `evaluateGate`, renders it. A
  *    template with no keypad Mode select is a single-mode action, whose badge
@@ -208,13 +210,15 @@ const HIDDEN_OPTGROUP = /<optgroup\b[^>]*\shidden\b[^>]*>[\s\S]*?<\/optgroup>/g;
 
 /**
  * The `value` of every option in some template text a user can be offered:
- * not marked `hidden`, and not inside an `<optgroup hidden>`.
+ * not marked `hidden`, not marked `data-moved-to` (`irdHideMovedOptions`
+ * removes it for every key that does not store it, #1806), and not inside an
+ * `<optgroup hidden>`.
  */
 function visibleOptionValues(text) {
   const shown = text.replace(HIDDEN_OPTGROUP, "");
   return [...shown.matchAll(/<option\b[^>]*>/g)]
     .map((m) => m[0])
-    .filter((tag) => !/\shidden\b/.test(tag))
+    .filter((tag) => !/\shidden\b/.test(tag) && !/\sdata-moved-to\b/.test(tag))
     .map((tag) => tag.match(/\svalue="([^"]*)"/)?.[1] ?? "");
 }
 

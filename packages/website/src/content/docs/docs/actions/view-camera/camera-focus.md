@@ -3,7 +3,7 @@ title: Camera Controls
 description: Cycle cameras, change camera groups, and focus on specific targets with a single button.
 sidebar:
   badge:
-    text: "15 modes"
+    text: "6 modes"
     variant: tip
 ---
 
