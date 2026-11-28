@@ -20,7 +20,7 @@ All three are replaced by [Replay Control](/docs/actions/view-camera/replay-cont
 
 | Old action | Old Mode | Replay Control Mode |
 |------------|----------|---------------------|
-| Replay Transport | Play | [Play / Pause](/docs/actions/view-camera/replay-control/#play--pause) |
+| Replay Transport | Play | [Play / Pause](/docs/actions/view-camera/replay-control/#play--pause) (toggles: it also pauses a moving replay) |
 | Replay Transport | Pause | [Stop](/docs/actions/view-camera/replay-control/#stop) |
 | Replay Transport | Stop | [Stop](/docs/actions/view-camera/replay-control/#stop) |
 | Replay Transport | Fast Forward | [Fast Forward](/docs/actions/view-camera/replay-control/#fast-forward) |
