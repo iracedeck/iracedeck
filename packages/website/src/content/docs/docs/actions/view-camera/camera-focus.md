@@ -15,10 +15,10 @@ In a replay, a camera switch made while the replay is jumping — a Replay Marke
 
 Choosing which car the camera watches now lives in one action, [Replay Control](/docs/actions/view-camera/replay-control/), on its keys and on its dial, live and in a replay. Camera Controls no longer offers these modes for a new key or dial:
 
-- **Cycle Car** — Replay Control's [Next Car (Number Order)](/docs/actions/view-camera/replay-control/#next-car-number-order) and [Previous Car (Number Order)](/docs/actions/view-camera/replay-control/#previous-car-number-order)
-- **Cycle by Track Order** — [Next Car](/docs/actions/view-camera/replay-control/#next-car) and [Previous Car](/docs/actions/view-camera/replay-control/#previous-car)
+- <span id="cycle-car"></span>**Cycle Car** — Replay Control's [Next Car (Number Order)](/docs/actions/view-camera/replay-control/#next-car-number-order) and [Previous Car (Number Order)](/docs/actions/view-camera/replay-control/#previous-car-number-order)
+- <span id="cycle-by-track-order"></span>**Cycle by Track Order** — [Next Car](/docs/actions/view-camera/replay-control/#next-car) and [Previous Car](/docs/actions/view-camera/replay-control/#previous-car)
 - **Focus Your Car** — [Jump to My Car](/docs/actions/view-camera/replay-control/#jump-to-my-car)
-- **Focus on Leader**, **Focus on Incident**, **Focus on Most Exciting**, **Switch by Position**, **Switch by Car Number** and **Focus Car (pick from grid)** — the [Replay Control modes](/docs/actions/view-camera/replay-control/#focus-on-leader) of the same names
+- **Focus on Leader**, **Focus on Incident**, **Focus on Most Exciting**, **Switch by Position**, <span id="switch-by-car-number"></span>**Switch by Car Number** and **Focus Car (pick from grid)** — the [Replay Control modes](/docs/actions/view-camera/replay-control/#focus-on-leader) of the same names
 - On a dial, the **Cycle by Car #**, **Cycle by Race Position** and **Cycle by Track Order** modes — the Replay Control dial's [Cars by Number, Cars by Position](/docs/actions/view-camera/replay-control/#cars-by-number-and-cars-by-position) and [Track Order](/docs/actions/view-camera/replay-control/#track-order)
 - On a dial, the **Focus My Car**, **Focus on Leader**, **Focus on Incident** and **Focus on Most Exciting** gestures — the Replay Control dial's [gestures](/docs/actions/view-camera/replay-control/#setting-press-action--long-press) Jump to My Car, Focus on Leader, Focus on Incident and Focus on Most Exciting
 

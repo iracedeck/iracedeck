@@ -489,7 +489,7 @@ describe("replay-control PI car picks (#1806)", () => {
 
     it("stores under the value Camera Controls' key stores", () => {
       expect(cameraControls).toContain(
-        '<option value="focus-select-car" data-moved-to="replay-control">Focus Car (pick from grid) (moved to Replay Control)</option>',
+        '<option value="focus-select-car" data-moved-to="replay-control">Focus Car, pick from grid (moved to Replay Control)</option>',
       );
     });
 
