@@ -1,3 +1,4 @@
+import { AUTO_BADGE_ATTRIBUTE } from "@iracedeck/icon-composer";
 import { describe, expect, it } from "vitest";
 
 import type { DialBoxColors } from "../../shared/dial-box.js";
@@ -19,7 +20,7 @@ interface Badge {
 
 function parse(fragment: string): Badge {
   const match = fragment.match(
-    /^<g data-auto-group-marker="on" transform="translate\(([\d.]+) ([\d.]+)\)">(.*)<\/g>$/s,
+    /^<g data-auto-group-marker="on" data-ird-auto-badge="1" transform="translate\(([\d.]+) ([\d.]+)\)">(.*)<\/g>$/s,
   );
 
   if (!match) throw new Error(`not a marker fragment: ${fragment}`);
@@ -85,6 +86,15 @@ describe("renderAutoGroupMarker", () => {
     expect(fragment.startsWith('<g data-auto-group-marker="on"')).toBe(true);
     expect(badge.size).toBe(AUTO_GROUP_MARKER_SIZE);
     expect(badge.inner).toMatch(/<text [^>]*>A<\/text>/);
+  });
+
+  it.each([
+    ["strip", STRIP],
+    ["knob", KNOB],
+  ])("marks the badge as an A badge on the %s, so the deprecation badge yields to it (#1813)", (_name, canvas) => {
+    const fragment = renderAutoGroupMarker(canvas, COLORS);
+
+    expect(fragment.match(/^<g [^>]*>/)?.[0]).toContain(AUTO_BADGE_ATTRIBUTE);
   });
 
   it.each([

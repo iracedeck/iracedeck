@@ -4,12 +4,17 @@
  * the screen's top-right corner, in the dial's own colours. It is the keypad's
  * "A" badge for automatic modes (`icons.md`) in the strip's Camera Controls
  * style, so a dial that turns the automation on reads like the key that does.
+ * Like every "A" badge it carries icon-composer's `AUTO_BADGE_ATTRIBUTE`, so
+ * the deprecation badge, which wants the same corner, yields to it (#1813).
  *
  * The badge is drawn identically on the Stream Deck+ strip (200×100) and the
  * Mirabox knob screen (176×112); only where it sits differs, because the two
- * screens lay their title out differently. A leaf: it imports nothing at
- * runtime, so the dial surface and its tests can draw it without the deck.
+ * screens lay their title out differently. A leaf: at runtime it imports only
+ * icon-composer's marker constant (a pure, dependency-free package), so the
+ * dial surface and its tests can draw it without the deck.
  */
+import { AUTO_BADGE_MARKUP } from "@iracedeck/icon-composer";
+
 import type { DialBoxColors } from "../../shared/dial-box.js";
 
 /** The badge's side, in canvas pixels — the same on every canvas. */
@@ -60,9 +65,9 @@ function markerOrigin(canvas: { width: number; height: number }): { x: number; y
 /**
  * The Auto Group on marker for a dial screen: an SVG fragment to append to the
  * screen's drawing while the dial is the automation's active owner, wrapped in
- * `<g data-auto-group-marker="on">`. The badge is filled with the screen's
- * value colour, its "A" cut out in the panel background, so a recoloured dial
- * recolours the badge with it.
+ * `<g data-auto-group-marker="on" data-ird-auto-badge="1">`. The badge is
+ * filled with the screen's value colour, its "A" cut out in the panel
+ * background, so a recoloured dial recolours the badge with it.
  */
 export function renderAutoGroupMarker(canvas: { width: number; height: number }, colors: DialBoxColors): string {
   const { x, y } = markerOrigin(canvas);
@@ -72,5 +77,5 @@ export function renderAutoGroupMarker(canvas: { width: number; height: number },
     `<rect x="0" y="0" width="${AUTO_GROUP_MARKER_SIZE}" height="${AUTO_GROUP_MARKER_SIZE}" rx="${MARKER_RADIUS}" fill="${colors.value}"/>` +
     `<text x="${half}" y="${baseline}" text-anchor="middle" fill="${colors.background}" font-family="Arial, sans-serif" font-size="${MARKER_FONT_SIZE}" font-weight="bold">A</text>`;
 
-  return `<g data-auto-group-marker="on" transform="translate(${x} ${y})">${badge}</g>`;
+  return `<g data-auto-group-marker="on" ${AUTO_BADGE_MARKUP} transform="translate(${x} ${y})">${badge}</g>`;
 }
