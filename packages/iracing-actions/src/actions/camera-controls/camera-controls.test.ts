@@ -1,3 +1,4 @@
+import { DEPRECATIONS, matchDeprecations } from "@iracedeck/app-constants";
 import { requestProfileSwitch, resolveProfileNameForDevice } from "@iracedeck/deck-core";
 import * as deckCore from "@iracedeck/deck-core";
 import { ContextEventOrder } from "@iracedeck/deck-core/testing";
@@ -298,6 +299,7 @@ vi.mock("@iracedeck/deck-core", async () => ({
     isBindingMissing = vi.fn(() => false);
     setKeyImage = vi.fn();
     setRegenerateCallback = vi.fn();
+    setDeprecations = vi.fn();
     updateKeyImage = vi.fn();
   },
   // The dial surface arms the REAL hold-preview helper (#1120) on every dial
@@ -1688,6 +1690,24 @@ describe("cycle-sub-camera taps the iRacing sub-camera binding (#852)", () => {
       payload: { settings: { target: "cycle-sub-camera", direction: "next" } },
     } as never);
 
+    expect(bindings(action).tapBinding).toHaveBeenCalledWith(SUB_CAMERA_BINDING_KEYS.next);
+    expect(mockCamera.switchNum).not.toHaveBeenCalled();
+  });
+
+  // The plugin registers this one class a second time under Camera Cycle (Legacy)'s UUID,
+  // with that UUID's whole-action rule (#1813); a key there presses as on the first registration.
+  it("a key registered as Camera Cycle (Legacy) presses exactly as before once its deprecation rules are installed (#1813)", async () => {
+    const rules = DEPRECATIONS.filter((rule) => rule.actionUuids.includes("com.iracedeck.sd.core.camera-cycle"));
+    const settings = { target: "cycle-sub-camera", direction: "next" };
+    const action = track(new CameraControls());
+    action.setDeprecations(rules);
+    sdk(action).getCurrentTelemetry.mockReturnValue({ CamCarIdx: 0, CamGroupNumber: 9, CamCameraNumber: 2 });
+    sdk(action).getSessionInfo.mockReturnValue({});
+
+    expect(matchDeprecations(rules, "key", settings)).not.toEqual([]);
+    await action.onKeyDown({ action: { id: "k1" }, payload: { settings } } as never);
+
+    expect(bindings(action).tapBinding).toHaveBeenCalledTimes(1);
     expect(bindings(action).tapBinding).toHaveBeenCalledWith(SUB_CAMERA_BINDING_KEYS.next);
     expect(mockCamera.switchNum).not.toHaveBeenCalled();
   });
