@@ -1467,11 +1467,35 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
   }
 
   /**
+   * The hold preview to draw, revalidated on every render (#1806): the
+   * preview showing while its own long-press gesture can still act
+   * ({@link canAct} with the GESTURE's `live`, never the rotation mode's,
+   * since a live camera gesture can sit on a replay-only mode and a
+   * replay-only gesture on a live one). One whose gesture can no longer act —
+   * a replay left mid-hold under Set 1x and Play — is cleared, not only
+   * hidden: its release will do nothing, so the box must not claim an
+   * outcome, and a replay coming back before the release does not bring a
+   * stale text back. The release reverts as usual.
+   */
+  private shownPreview(ctx: ReplayControlDialContext): DialPendingPreview | null {
+    if (ctx.preview === null) return null;
+
+    const gesture = resolveDialGesture(ctx.dial.longPressAction, ctx.dial.mode);
+
+    if (gesture !== null && this.canAct(GESTURES[gesture].live)) return ctx.preview;
+
+    ctx.preview = null;
+
+    return null;
+  }
+
+  /**
    * The dash-box arguments for the current state. Where the selected mode can
    * act ({@link canAct}: in a replay, and live too for a camera-only mode,
-   * #1806) the mode says what the box reads, and `pending` rides every
-   * render. Elsewhere (outside a replay for a mode that moves it, with no
-   * telemetry for any) the box is the mode's label alone, dimmed.
+   * #1806) the mode says what the box reads. Elsewhere (outside a replay for
+   * a mode that moves it, with no telemetry for any) the box is the mode's
+   * label alone, dimmed. Either way `pending` is the hold preview while its
+   * gesture can act ({@link shownPreview}), whatever the mode can do.
    */
   private boxArgs(ctx: ReplayControlDialContext): DialBoxArgs {
     const colors = resolveDialBoxColors(ctx.dial.colors, DIAL_ACCENT);
@@ -1479,19 +1503,22 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
     // The busy look (#1437), part of the signature as kind and position.
     const look = ctx.busy === null ? undefined : replayBusyDialMark(getReplayBusyLook(ctx.action.id));
     const mark: Pick<DialBoxArgs, "captionMark"> = look ? { captionMark: look } : {};
+    const pending = this.shownPreview(ctx);
 
     if (!this.canAct(mode.live === true)) {
       // A dimmed box with an empty value slot enlarges its label into that
-      // space, where the side marks would overlap it: draw none there. And no
-      // pending preview: a replay that ended mid-hold leaves a release that
-      // will do nothing, so the box must not keep claiming an outcome.
+      // space, where the side marks would overlap it: draw none there. The
+      // rotation can do nothing, so the box stays dimmed; but a long press
+      // that can act (Jump to My Car live on a Speed dial) still previews,
+      // its text and bar in the value slot as on a lit box, faded with the
+      // rest. Undimming it for the hold would claim the turn works too.
       return {
         abbr: mode.label,
         value: "",
         colors,
         caption: "",
         dimmed: true,
-        pending: null,
+        pending,
         // A fact the gate still holds when the replay is left ends there, on its own wait.
         ...mark,
       };
@@ -1523,7 +1550,7 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
       ...(view.reserveCaption === true || givesWay ? { reserveCaptionLine: true } : {}),
       ...(neighbours === null ? {} : { neighbours }),
       dimmed: false,
-      pending: ctx.preview,
+      pending,
       ...(view.bindingMissing === true ? { bindingMissing: true } : {}),
       ...mark,
     };

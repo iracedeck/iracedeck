@@ -2442,6 +2442,76 @@ describe("ReplayControlDialSurface", () => {
       expect(ctx.setDialCanvas).not.toHaveBeenCalled();
     });
 
+    it("a replay-only long press previewed on a live mode goes when the replay is left mid-hold", async () => {
+      const { surface, ctx, d } = await liveDial({ mode: "car-number", longPressAction: "set-1x-play" });
+
+      // Into a replay: Set 1x and Play can act, so the hold previews it.
+      env.inReplay = true;
+      surface.onTick(ctx.id, tickOf());
+      await settle();
+      surface.down(ctx as never, d);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(shownValue(lastBox(ctx))).toBe("► 1x");
+      expect(lastBox(ctx)).toContain("data-pending-bar");
+
+      // Still held, the replay left: Car # still works live, so the box stays lit,
+      // but the release would now do nothing, so the preview goes.
+      env.inReplay = false;
+      surface.onTick(ctx.id, tickOf());
+      await settle();
+      expect(lastBox(ctx)).not.toContain("data-dimmed");
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+      expect(shownValue(lastBox(ctx))).toBe("#12");
+      expect(surface["contextsState"].get(ctx.id)?.preview).toBeNull();
+
+      // A replay coming back before the release does not bring the stale preview back.
+      env.inReplay = true;
+      surface.onTick(ctx.id, tickOf());
+      await settle();
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+
+      env.inReplay = false;
+      await surface.up(ctx.id);
+      await settle();
+      expectNothingSent();
+    });
+
+    it("a live long press on a replay-only mode previews in the dimmed box, and its release runs", async () => {
+      host.canJumpToMyCar.mockReturnValue(true);
+      const { surface, ctx, d } = await liveDial({ mode: "speed", longPressAction: "jump-to-my-car" });
+      expect(lastBox(ctx)).toContain('data-dimmed="true"');
+      expect(shownValue(lastBox(ctx))).toBe("");
+
+      surface.down(ctx as never, d);
+      await vi.advanceTimersByTimeAsync(500);
+
+      // The turn still cannot act, so the box stays dimmed; the release can, so it previews.
+      expect(lastBox(ctx)).toContain('data-dimmed="true"');
+      expect(shownValue(lastBox(ctx))).toBe("MY CAR");
+      expect(lastBox(ctx)).toContain("data-pending-bar");
+
+      await surface.up(ctx.id);
+      await settle();
+      expect(host.jumpToMyCar).toHaveBeenCalledOnce();
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+      expect(shownValue(lastBox(ctx))).toBe("");
+    });
+
+    it("a live long press previewed on a replay-only mode goes when the telemetry does", async () => {
+      host.canJumpToMyCar.mockReturnValue(true);
+      const { surface, ctx, d } = await liveDial({ mode: "speed", longPressAction: "jump-to-my-car" });
+
+      surface.down(ctx as never, d);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(shownValue(lastBox(ctx))).toBe("MY CAR");
+
+      env.telemetry = null;
+      surface.onTick(ctx.id, tickOf());
+      await settle();
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+      expect(shownValue(lastBox(ctx))).toBe("");
+    });
+
     it("a waiting camera switch still goes out when the replay is left while it waits", async () => {
       // In a replay, a jump of the plugin's under way: the turn waits behind it.
       env.telemetry = { ...replayAt(PAUSED), ReplayFrameNum: 600, CamCarIdx: 2 } as TelemetryData;
