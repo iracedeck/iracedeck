@@ -3,6 +3,7 @@ import switchByCarNumberSvg from "@iracedeck/icons/camera-focus/switch-by-car-nu
 import switchByPositionSvg from "@iracedeck/icons/camera-focus/switch-by-position.svg";
 import { describe, expect, it } from "vitest";
 
+import * as shared from "../../shared/switch-target-value.js";
 import { isSwitchTarget, switchTargetTemplateValues, switchTargetText } from "./switch-target-value.js";
 
 // The real icons, not mocks: the frame constants in switch-target-value.ts
@@ -49,6 +50,20 @@ function estimatedWidth(values: Record<string, string>): number {
 }
 
 describe("switch-target-value (#1352)", () => {
+  it("draws the value text Replay Control draws: the shared definition, not a copy (#1806)", () => {
+    expect(isSwitchTarget).toBe(shared.isSwitchTarget);
+    expect(switchTargetText).toBe(shared.switchTargetText);
+  });
+
+  it("fits the value through the shared fit, in Camera Controls' own frames (#1806)", () => {
+    expect(switchTargetTemplateValues("switch-by-car-number", { carNumber: "1234" })).toEqual(
+      shared.switchValueTemplateValues({ maxWidth: 52, cap: 28, centerY: 23 }, "1234"),
+    );
+    expect(switchTargetTemplateValues("switch-by-position", { position: 12 })).toEqual(
+      shared.switchValueTemplateValues({ maxWidth: 120, cap: 40, centerY: 15.5 }, "P12"),
+    );
+  });
+
   describe("isSwitchTarget", () => {
     it("is true for the two modes that draw their target, and for nothing else", () => {
       expect(isSwitchTarget("switch-by-car-number")).toBe(true);
