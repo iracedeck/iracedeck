@@ -109,8 +109,16 @@ const DIAL_CONTROLLER_INCLUDE = "<%- include('dial-controller') %>";
 /** A template-local copy of what the partial owns, by name — a declaration, a call or a comment pointing at one. */
 const LOCAL_CONTROLLER_SCRIPT = /\b(resolveController|applyDialView)\b/;
 
-/** Where the partial defines the resolver, in the compiled page. */
-const RESOLVER_DEFINITION = "window.irdResolveController = async function";
+/**
+ * A definition of the resolver, anywhere in a page. Since #1813 only the
+ * pi-components bundle defines it (`installResolveController` in
+ * `sdpi-client.ts`, held by `sdpi-client.test.ts`), so neither a template nor
+ * the compiled page may carry one: a copy would shadow the bundle's rule.
+ */
+const RESOLVER_DEFINITION = /irdResolveController\s*=(?!=)/;
+
+/** The bundle that installs `window.irdResolveController`, loaded by head-common in every PI. */
+const BUNDLE_SCRIPT = '<script src="pi-components.js"></script>';
 
 /** Count non-overlapping occurrences of `needle` in `haystack`. */
 function occurrences(haystack: string, needle: string): number {
@@ -154,7 +162,7 @@ describe("dial Property Inspectors on a knob (#1013)", () => {
     expect(withDialView).toEqual([...DIAL_TEMPLATES].sort());
   });
 
-  describe("controller resolution comes from the shared partial (#1329)", () => {
+  describe("the view switch comes from the shared partial, the resolver from the bundle (#1329, #1813)", () => {
     it.each(dialNames)("%s: includes dial-controller exactly once", (name) => {
       const source = templates.find((t) => path.basename(t.name, ".ejs") === name)?.source ?? "";
 
@@ -167,6 +175,12 @@ describe("dial Property Inspectors on a knob (#1013)", () => {
       expect(source).not.toMatch(LOCAL_CONTROLLER_SCRIPT);
     });
 
+    it("no template defines its own irdResolveController", () => {
+      const offenders = allPIs.filter((t) => RESOLVER_DEFINITION.test(t.source)).map((t) => t.name);
+
+      expect(offenders).toEqual([]);
+    });
+
     it("is included by no template without a dial view", () => {
       const others = allPIs
         .filter((t) => !DIAL_TEMPLATES.has(path.basename(t.name, ".ejs")))
@@ -176,17 +190,22 @@ describe("dial Property Inspectors on a knob (#1013)", () => {
       expect(others).toEqual([]);
     });
 
-    it.each(dialNames)("%s: compiles the resolver once, ahead of the page's own call", (name) => {
-      for (const html of [knob.get(name) ?? "", strip.get(name) ?? ""]) {
-        expect(occurrences(html, RESOLVER_DEFINITION)).toBe(1);
-        expect(occurrences(html, "window.irdApplyDialView = function")).toBe(1);
+    it.each(dialNames)(
+      "%s: loads the bundle and defines the view switch once, both ahead of the page's own call",
+      (name) => {
+        for (const html of [knob.get(name) ?? "", strip.get(name) ?? ""]) {
+          expect(html).not.toMatch(RESOLVER_DEFINITION);
+          expect(occurrences(html, BUNDLE_SCRIPT)).toBe(1);
+          expect(occurrences(html, "window.irdApplyDialView = function")).toBe(1);
 
-        const call = html.indexOf("await window.irdResolveController()");
+          const call = html.indexOf("await window.irdResolveController()");
 
-        expect(call).toBeGreaterThan(-1);
-        expect(html.indexOf(RESOLVER_DEFINITION)).toBeLessThan(call);
-      }
-    });
+          expect(call).toBeGreaterThan(-1);
+          expect(html.indexOf(BUNDLE_SCRIPT)).toBeLessThan(call);
+          expect(html.indexOf("window.irdApplyDialView = function")).toBeLessThan(call);
+        }
+      },
+    );
   });
 
   describe("with dialExtendedGestures off (a Mirabox knob)", () => {

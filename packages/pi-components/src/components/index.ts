@@ -10,6 +10,8 @@ import { installHideMovedOptions } from "./hide-moved-options.js";
 import { installKeepOneChecked } from "./keep-one-checked.js";
 // Shared page poller - single per-page interval behind window.irdPoll (issue #903)
 import { installSharedPoller } from "./poller.js";
+// Controller resolution - window.irdResolveController for the dial PIs (#1329, from the bundle since #1813)
+import { installResolveController } from "./sdpi-client.js";
 
 /**
  * Property Inspector Components for iRaceDeck Stream Deck plugins
@@ -129,6 +131,15 @@ export { installDigitsOnlyField, restrictToDigits } from "./digits-only-field.js
 // Side effect on bundle load: expose window.irdPoll — the shared per-page poller
 // that inline PI scripts register their sdpi polling fallbacks on (issue #903).
 installSharedPoller();
+
+// Controller resolution - getConnectionInfo and the Encoder/Knob/Keypad rule (#1329, #1813)
+export { classifyController, getConnectionInfo, installResolveController, resolveController } from "./sdpi-client.js";
+
+// Side effect on bundle load: expose window.irdResolveController — the surface
+// lookup every dial PI's inline script calls before switching views. It lived
+// in dial-controller.ejs until #1813, which moved it here so the deprecation
+// banner on every PI shares the one rule (#1329).
+installResolveController();
 
 // Side effect on bundle load: expose window.irdDigitsOnly — the digits-only
 // filter inline PI scripts put on a car-number text field (issue #1353).
