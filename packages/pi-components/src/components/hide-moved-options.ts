@@ -1,0 +1,206 @@
+/**
+ * Options a select keeps only for the keys already set to them (issue #1806).
+ *
+ * When a mode moves to another action, keys already set to it keep working,
+ * so its value stays in the action's schema and its `<option>` stays in the
+ * template, marked `data-moved-to="<action>"`. A new key must not be offered
+ * it, but a key that stores it must still show it: the vendored `sdpi-select`
+ * draws its `default` when the stored value has no option, so a key whose
+ * option was simply dropped would read as the default mode, and picking that
+ * would save nothing.
+ *
+ * Three facts of the vendored `sdpi-select` (`browser/sdpi-components.js`,
+ * v4.0.1) decide the shape:
+ *
+ * - It offers every light-DOM `<option>`, `hidden` or not, so hiding takes
+ *   removing the node.
+ * - It reads its options through a `childList` observer on the element alone,
+ *   and lists its direct children in the order the observer saw them ADDED,
+ *   not in document order; the options of an `<optgroup>` it reads in document
+ *   order, but a change inside one reaches no observer. So a restored option
+ *   is put back next to a placeholder comment left in its place, and then the
+ *   element's children are re-inserted as they stand: one batch the observer
+ *   reads as the document order, which also makes it re-read an optgroup.
+ * - Its stored value comes from `SDPIComponents.useSettings`, whose getter
+ *   resolves once the first settings have arrived and reads the value sdpi
+ *   holds, a user's own pick included; a dotted key (`dial.mode`) reads the
+ *   nested value. That is the one source read here, so nothing is decided
+ *   before the settings are known.
+ *
+ * The helper never saves: it calls only the hook's getter, and moving option
+ * nodes changes no `value`, which is the only thing the component saves on.
+ * It re-decides on every settings push, on the select's `input`, `change` and
+ * `valuechange` (the component's own event when its value changes), and when
+ * its `default` attribute changes, since a script may resolve that late.
+ *
+ * Inline PI scripts call `window.irdHideMovedOptions(select, { aliases })`.
+ */
+import type { SettingsHook } from "./key-binding-utils.js";
+
+/** The attribute that marks an option as moved to another action. */
+export const MOVED_ATTRIBUTE = "data-moved-to";
+
+export interface HideMovedOptionsOptions {
+  /**
+   * Stored values that mean a marked option's value, `{ stored: option }`:
+   * a legacy spelling the plugin rewrites on appear keeps its option offered
+   * until the rewrite arrives.
+   */
+  aliases?: Record<string, string>;
+}
+
+/** The part of `window.SDPIComponents` the helper reads. */
+export interface SettingsSource {
+  useSettings: (key: string, callback: (value: string) => void, debounceMs?: number | null) => SettingsHook;
+}
+
+/** One marked option and the comment that holds its place while it is out. */
+interface MovedOption {
+  option: HTMLOptionElement;
+  placeholder: Comment;
+}
+
+/** The selects already handled: a second call on one is a no-op. */
+const installed = new WeakSet<HTMLElement>();
+
+/** Whether a stored value is no value: the component then shows its `default`. */
+function isUnset(value: unknown): boolean {
+  return value === undefined || value === null || value === "";
+}
+
+/**
+ * The value the select shows for `stored`: an alias mapped to its option, and
+ * nothing stored read as the `default` attribute at this moment.
+ */
+export function effectiveValue(
+  stored: unknown,
+  defaultValue: string | null,
+  aliases: Record<string, string> = {},
+): string | null {
+  if (isUnset(stored)) return defaultValue;
+
+  const value = String(stored);
+
+  return Object.prototype.hasOwnProperty.call(aliases, value) ? aliases[value] : value;
+}
+
+/**
+ * Remove the select's options marked `data-moved-to` unless one is the value
+ * it stores, once the settings are known, and keep deciding as they change.
+ */
+export function hideMovedOptions(
+  select: HTMLElement,
+  options: HideMovedOptionsOptions = {},
+  sdpi: SettingsSource | null | undefined = window.SDPIComponents,
+): void {
+  if (installed.has(select)) return;
+
+  const key = select.getAttribute("setting");
+
+  // No setting to read, or no settings at all: nothing is known, so every
+  // option stays offered rather than hiding one a key may store.
+  if (!key || !sdpi) return;
+
+  installed.add(select);
+
+  const aliases = options.aliases ?? {};
+  const moved: MovedOption[] = Array.from(select.querySelectorAll<HTMLOptionElement>(`option[${MOVED_ATTRIBUTE}]`)).map(
+    (option) => {
+      const placeholder = select.ownerDocument.createComment(` ${option.value}: ${MOVED_ATTRIBUTE} `);
+
+      // A comment is not an option: the component's observer ignores it.
+      option.before(placeholder);
+
+      return { option, placeholder };
+    },
+  );
+
+  if (moved.length === 0) return;
+
+  let known = false;
+  let scheduled = false;
+
+  const [read] = sdpi.useSettings(key, () => {
+    known = true;
+    schedule();
+  });
+
+  function apply(stored: unknown): void {
+    const shown = effectiveValue(stored, select.getAttribute("default"), aliases);
+    let restored = false;
+    let changed = false;
+
+    for (const { option, placeholder } of moved) {
+      const keep = option.value === shown;
+      const present = option.parentNode !== null;
+
+      if (keep === present) continue;
+
+      changed = true;
+
+      if (keep) {
+        placeholder.after(option);
+        restored = true;
+      } else {
+        option.remove();
+      }
+    }
+
+    // A restored option reached the observer as an ADD, which it lists last,
+    // and one inside an optgroup reached no observer at all: re-insert the
+    // children as they stand, which the observer reads in document order.
+    // A removal at the top level needs nothing more, but one in an optgroup
+    // does, so any change takes the same path.
+    if (restored || (changed && moved.some(({ placeholder }) => placeholder.parentNode !== select))) {
+      select.replaceChildren(...Array.from(select.childNodes));
+    }
+  }
+
+  // One decision per turn, after whatever triggered it has settled: a user's
+  // pick is stored by the component only after its `change` and a render.
+  function schedule(): void {
+    if (scheduled) return;
+
+    scheduled = true;
+    setTimeout(() => {
+      scheduled = false;
+      void read().then((stored) => {
+        known = true;
+        apply(stored);
+      });
+    }, 0);
+  }
+
+  for (const type of ["input", "change", "valuechange"]) {
+    select.addEventListener(type, () => {
+      if (known) schedule();
+    });
+  }
+
+  new MutationObserver(() => {
+    if (known) schedule();
+  }).observe(select, { attributes: true, attributeFilter: ["default"] });
+
+  // The getter resolves once the first settings have arrived.
+  void read().then((stored) => {
+    known = true;
+    apply(stored);
+  });
+}
+
+/** The window surface `installHideMovedOptions` needs; injectable for testing. */
+type InstallTarget = { irdHideMovedOptions?: (select: HTMLElement, options?: HideMovedOptionsOptions) => void };
+
+declare global {
+  interface Window {
+    /** Remove a select's options marked `data-moved-to` unless one is its stored value (issue #1806). */
+    irdHideMovedOptions?: (select: HTMLElement, options?: HideMovedOptionsOptions) => void;
+  }
+}
+
+/** Expose the helper as `window.irdHideMovedOptions`. Idempotent. */
+export function installHideMovedOptions(win: InstallTarget = window): void {
+  if (win.irdHideMovedOptions) return;
+
+  win.irdHideMovedOptions = (select, options) => hideMovedOptions(select, options);
+}
