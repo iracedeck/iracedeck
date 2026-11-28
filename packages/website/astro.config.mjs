@@ -171,6 +171,7 @@ export default defineConfig({
             { slug: "docs/features/title-customization" },
             { slug: "docs/features/graphic-scaling" },
             { slug: "docs/features/border-indicator" },
+            { slug: "docs/features/deprecated-actions" },
             { slug: "docs/features/template-variables" },
             { slug: "docs/features/whats-new-page" },
           ],
