@@ -75,13 +75,26 @@ export function deprecationOverlaySvg(box: SvgViewBox, options?: DeprecationBadg
 /**
  * The deprecation badge as an {@link OverlayBuilder} for `applyOverlays`. It
  * draws nothing over an image that carries {@link AUTO_BADGE_ATTRIBUTE}, since
- * the "A" automatic-mode badge owns that corner. Only the attribute on an
- * element's tag counts: the same words in text content (a user's title) sit
- * after a tag's `>`, so they never match and never hide the badge.
+ * the "A" automatic-mode badge owns that corner. Only a real attribute of an
+ * element counts ({@link hasAutoBadge}): the same words in text content (a
+ * user's title), in a comment or inside another attribute's quoted value
+ * never hide the badge.
  */
 export function deprecationOverlay(options?: DeprecationBadgeOptions): OverlayBuilder {
-  return (box, raw) => (AUTO_BADGE_ON_A_TAG.test(raw) ? undefined : deprecationOverlaySvg(box, options));
+  return (box, raw) => (hasAutoBadge(raw) ? undefined : deprecationOverlaySvg(box, options));
 }
 
-/** {@link AUTO_BADGE_ATTRIBUTE} written as an attribute inside an element's start tag. */
-const AUTO_BADGE_ON_A_TAG = new RegExp(`<[^>]*\\s${AUTO_BADGE_ATTRIBUTE}\\s*=`);
+/** One attribute of a start tag: a name, optionally `=` and a quoted or bare value. */
+const ATTRIBUTE = `\\s+[^\\s=/>"']+(?:\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s"'>]+))?`;
+
+/**
+ * A start tag whose attributes, read one whole attribute at a time from the
+ * element name, include {@link AUTO_BADGE_ATTRIBUTE}. Reading whole attributes
+ * keeps the name from matching inside an earlier attribute's quoted value.
+ */
+const AUTO_BADGE_ON_A_TAG = new RegExp(`<[A-Za-z][^\\s/>]*(?:${ATTRIBUTE})*?\\s+${AUTO_BADGE_ATTRIBUTE}\\s*=`);
+
+/** Whether an SVG's markup, comments left out, gives an element the "A"-badge marker. */
+function hasAutoBadge(raw: string): boolean {
+  return AUTO_BADGE_ON_A_TAG.test(raw.replace(/<!--[\s\S]*?-->/g, ""));
+}

@@ -167,6 +167,28 @@ describe("deprecationOverlay with applyOverlays", () => {
 
       expect(applyOverlays(svg, [deprecationOverlay()])).toContain(DEPRECATION_BADGE);
     });
+
+    it("ignores the marker in a comment", () => {
+      const svg = `${OPEN}<!-- <g ${AUTO_BADGE_MARKUP}/> --></svg>`;
+
+      expect(applyOverlays(svg, [deprecationOverlay()])).toContain(DEPRECATION_BADGE);
+    });
+
+    it("ignores the marker inside another attribute's quoted value", () => {
+      const double = `${OPEN}<g data-note="see ${AUTO_BADGE_ATTRIBUTE}=1"/></svg>`;
+      const single = `${OPEN}<g data-note='x ${AUTO_BADGE_MARKUP}'/></svg>`;
+
+      expect(applyOverlays(double, [deprecationOverlay()])).toContain(DEPRECATION_BADGE);
+      expect(applyOverlays(single, [deprecationOverlay()])).toContain(DEPRECATION_BADGE);
+    });
+
+    it("still yields to the marker after other attributes, quoted or bare, and on a later element", () => {
+      const afterAttributes = `${OPEN}<g id="a" class='b' data-x=c ${AUTO_BADGE_MARKUP} transform="translate(1 2)"/></svg>`;
+      const later = `${OPEN}<!-- note --><rect x="1"/><g ${AUTO_BADGE_MARKUP}><text>A</text></g></svg>`;
+
+      expect(applyOverlays(afterAttributes, [deprecationOverlay()])).toBe(afterAttributes);
+      expect(applyOverlays(later, [deprecationOverlay()])).toBe(later);
+    });
   });
 });
 
