@@ -60,6 +60,36 @@ describe("car-pick-settings (#1806)", () => {
     });
   });
 
+  describe("Focus Select Car's fields", () => {
+    it.each([42, null, {}, ["x"]])(
+      "reads a focusSelectorProfile of %j as the default, never failing the parse",
+      (stored) => {
+        expect(Old.safeParse({ focusSelectorProfile: stored }).success).toBe(false);
+        expect(Shared.parse({ focusSelectorProfile: stored, carNumber: "7" })).toMatchObject({
+          focusSelectorProfile: CAR_SELECTOR_PROFILE,
+          carNumber: "7",
+        });
+      },
+    );
+
+    it.each(["list", 3, [1, 2], [{ name: "a" }]])(
+      "reads a _deviceProfiles of %j as none, never failing the parse",
+      (stored) => {
+        expect(Old.safeParse({ _deviceProfiles: stored }).success).toBe(false);
+        expect(Shared.parse({ _deviceProfiles: stored, position: 3 })).toMatchObject({
+          _deviceProfiles: undefined,
+          position: 3,
+        });
+      },
+    );
+
+    it("keeps a stored list and profile of the right shape", () => {
+      const stored = { focusSelectorProfile: "Mine", _deviceProfiles: ["A", { name: "B", label: "Bee" }] };
+
+      expect(Shared.parse(stored)).toMatchObject(stored);
+    });
+  });
+
   describe("carNumber (#1353)", () => {
     it("keeps the leading zeros of a typed number", () => {
       expect(CarNumberField.parse("007")).toBe("007");

@@ -51,10 +51,15 @@ export const CarNumberField = z.preprocess(normalizeCarNumber, z.string()).defau
  */
 export const PositionField = z.coerce.number().int().min(1).default(1).catch(1);
 
-/** Focus Select Car's device profile list, one `{ name, label }` per profile (#753 shape) or a bare name. */
+/**
+ * Focus Select Car's device profile list, one `{ name, label }` per profile
+ * (#753 shape) or a bare name. The plugin rewrites it on appear, so a stored
+ * list of another shape reads as none rather than failing the parse.
+ */
 export const DeviceProfilesField = z
   .array(z.union([z.string(), z.object({ name: z.string(), label: z.string() })]))
-  .optional();
+  .optional()
+  .catch(undefined);
 
 /** The car picks' fields, spread into each action's settings schema. */
 export const carPickFields = {
@@ -65,7 +70,9 @@ export const carPickFields = {
   // Focus Select Car (#790): the profile the press switches to. May hold a
   // device-suffixed manifest name, a legacy name, or a name suffixed for
   // another device — resolved at press time.
-  focusSelectorProfile: z.string().default(CAR_SELECTOR_PROFILE),
+  // A stored value of another type reads as the default, never failing the
+  // parse that would reset the whole key (#1806).
+  focusSelectorProfile: z.string().default(CAR_SELECTOR_PROFILE).catch(CAR_SELECTOR_PROFILE),
   /**
    * Runtime-populated list of profiles available for this button's device,
    * pushed for the PI dropdown as `{ name, label }` entries (#753 shape).
