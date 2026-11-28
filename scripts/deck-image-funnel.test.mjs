@@ -159,6 +159,12 @@ export type Of = typeof ctx.setImage;
 export const label = "setImage";
 export const other = (a: any, name: string) => a[name] ?? a.setImageLater ?? a["setimage"];
 export const dynamic = (a: any, name: string) => Reflect.get(a, name) ?? Reflect.get(a, "setImageLater");
+export function rest(source: object) {
+  const { ...setImage } = source;
+  let setFeedback: object;
+  ({ ...setFeedback } = source);
+  return [setImage, setFeedback];
+}
 export type Draw = ({ setImage }: DeckContext) => void;
 export interface Painter {
   paint({ setDialCanvas }: DeckContext): void;

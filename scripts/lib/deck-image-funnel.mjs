@@ -216,8 +216,14 @@ export function scanSource(fileName, text) {
       const key = node.arguments[1];
       const name = literalName(key);
       if (name !== null) record(key, name, "reflection");
-    } else if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent) && !inBodilessSignature(node)) {
+    } else if (
+      ts.isBindingElement(node) &&
+      ts.isObjectBindingPattern(node.parent) &&
+      !node.dotDotDotToken &&
+      !inBodilessSignature(node)
+    ) {
       // `{ setImage }` names it in `name`; `{ setImage: s }` and `{ "setImage": s }` in `propertyName`.
+      // A rest element (`{ ...setImage }`) selects no property; its name is only the variable's.
       const key = node.propertyName ?? node.name;
       const name = propertyNameText(key);
       if (name !== null) record(key, name, "destructuring");
