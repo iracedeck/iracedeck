@@ -622,6 +622,8 @@ describe("camera-focus PI Cycle Camera grids: the Remembered groups section (#16
     ]);
     // The legacy value the plugin rewrites on appear keeps Most Exciting shown until it does.
     expect(movedHelperCalls[0].options).toEqual({ aliases: { "focus-on-exiting": "focus-on-most-exciting" } });
+    // A dial storing the legacy "car" runs Cycle by Car #, so that option stays shown for it.
+    expect(movedHelperCalls[1].options).toEqual({ aliases: { car: "car-number" } });
   });
 
   it("draws no Remembered section while the catalog holds no custom group", () => {

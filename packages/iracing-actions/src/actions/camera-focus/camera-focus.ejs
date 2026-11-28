@@ -1029,7 +1029,9 @@
 						window.irdHideMovedOptions(movedTargetSelect, { aliases: { "focus-on-exiting": "focus-on-most-exciting" } });
 					}
 					var movedDialModeSelect = document.getElementById("dial-mode-select");
-					if (movedDialModeSelect) window.irdHideMovedOptions(movedDialModeSelect);
+					// A dial storing the legacy "car", which the plugin reads as Cycle by Car #
+					// (camera-dial-surface.ts), keeps that option shown.
+					if (movedDialModeSelect) window.irdHideMovedOptions(movedDialModeSelect, { aliases: { car: "car-number" } });
 					var movedGestureSelects = dialGestureSelects();
 					for (var mg = 0; mg < movedGestureSelects.length; mg++) {
 						window.irdHideMovedOptions(movedGestureSelects[mg]);
