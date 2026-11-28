@@ -188,7 +188,10 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
 
     it("scans the whole of iracing-actions, not an empty or narrowed glob", () => {
       // 137 production sources, 5 waiter calls, 3 wrappers, 23 camera sends
-      // (19 commands, 4 keystrokes) and 3 state calls, on 2026-10-31.
+      // (19 commands, 4 keystrokes) and 3 state calls, on 2026-10-31; 150
+      // sources, 6 waiter calls, 3 wrappers, 17 sends (14 commands, 3
+      // keystrokes) and 6 state calls on 2026-11-28, once every car pick's
+      // send had moved into `shared/car-picks.ts` (#1806).
       expect(scan.files.length).toBeGreaterThan(100);
       expect(scan.files).toEqual(
         expect.arrayContaining([
@@ -197,6 +200,7 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
           "actions/replay-control/replay-control.ts",
           "actions/replay-control/replay-control-camera-car-modes.ts",
           "actions/replay-control/replay-control-track-order-mode.ts",
+          "shared/car-picks.ts",
         ]),
       );
       expect(scan.waiterCalls).toBeGreaterThanOrEqual(5);
@@ -211,8 +215,9 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
       const commands = inside.filter((send) => send.kind === "command");
       const keystrokes = inside.filter((send) => send.kind === "keystroke");
 
-      expect(inside.length).toBeGreaterThanOrEqual(20);
-      expect(commands.length).toBeGreaterThanOrEqual(16);
+      // 17 and 14 since 2026-11-28 (#1806): each car pick both actions made is one shared send.
+      expect(inside.length).toBeGreaterThanOrEqual(17);
+      expect(commands.length).toBeGreaterThanOrEqual(14);
       // 3 since 2026-11-28: Replay Control's Next and Previous Car keys share one tap, `tapCarCycleBinding`.
       expect(keystrokes.length).toBeGreaterThanOrEqual(3);
       expect(keystrokes.map(sendKey)).toContain("actions/replay-control/replay-control.ts:tapCarCycleBinding");
@@ -221,11 +226,21 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
           "actions/camera-controls/auto-group.ts",
           "actions/camera-controls/camera-controls.ts",
           "actions/race-admin/race-admin.ts",
-          "actions/replay-control/replay-control.ts",
+          "shared/car-picks.ts",
         ]),
       );
-      // The dial's Car # / Position switch, reached only through the dial io's `switchToCarNumber`.
-      expect(commands.map(sendKey)).toContain("actions/replay-control/replay-control.ts:switchToCarNumber");
+      // Every car pick's send is a named send in `shared/car-picks.ts` (#1806),
+      // inside the waiter through its every use: each action calls it within
+      // its own waiter callback. `sendCarNumber` is also the dials' Car # /
+      // Position switch, reached through the dial io's `switchToCarNumber`.
+      expect(commands.map(sendKey)).toEqual(
+        expect.arrayContaining([
+          "shared/car-picks.ts:sendCarNumber",
+          "shared/car-picks.ts:sendFocusOn",
+          "shared/car-picks.ts:sendSwitchByPosition",
+          "shared/car-picks.ts:sendSwitchByCarNumber",
+        ]),
+      );
       // Camera Controls' Cycle Sub-Camera and Track Order taps, their key reaching `tapBinding` as a parameter.
       expect(keystrokes.map(sendKey)).toContain("actions/camera-controls/camera-controls.ts:tapCycleBinding");
     });
