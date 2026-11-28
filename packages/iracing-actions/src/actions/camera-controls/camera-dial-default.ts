@@ -1,0 +1,108 @@
+/**
+ * The Mode a Camera Controls dial that never stored one starts on (#1806, spec
+ * decision 5).
+ *
+ * The car picks moved to Replay Control, so a newly placed Camera Controls dial
+ * starts on Cycle Camera. A dial placed before that keeps Cycle by Car #, the
+ * schema's default it has always read: the persisted-settings contract forbids
+ * turning a working dial into something else. The two are told apart the way
+ * Tire Service tells its keys apart (`isPreExisting`): every key and dial is
+ * stamped with `addedWithVersion` at its first appearance (#315), so
+ *
+ * - a stamp older than {@link CAMERA_DIAL_DEFAULT_SINCE}, or no stamp beside
+ *   other stored keys, is an old dial and reads `car-number`;
+ * - settings with nothing in them (a dial at its first appearance, before the
+ *   base stamps it), or a stamp at or after the threshold, is a new dial and
+ *   reads `camera`.
+ *
+ * The judgement is made from the settings as the host delivers them at the
+ * dial's appearance, before `BaseAction.onWillAppear` stamps them, and the
+ * action persists its answer once, only while `dial.mode` is unset
+ * ({@link dialModeUpdate}), so a stored Mode is never rewritten and a key's
+ * settings are never touched. A development build stamps `3.10.0-dev.N`,
+ * which semver orders before `3.10.0`: such a dial reads old when its
+ * first-appearance write failed, which is intended — the threshold decides
+ * only then, since a dial that appeared has its Mode stored.
+ *
+ * The Property Inspector holds a copy of {@link defaultDialMode} to draw the
+ * same default (`camera-focus.ejs`), held to this one by its test.
+ */
+import type { ContextSettingsUpdater } from "@iracedeck/deck-core";
+import { lt, valid } from "semver";
+
+import type { DialMode } from "./camera-dial-surface.js";
+
+/** The first release whose new Camera Controls dials start on Cycle Camera. */
+export const CAMERA_DIAL_DEFAULT_SINCE = "3.10.0";
+
+/** The two Modes an unset dial can resolve to. */
+export type CameraDialDefaultMode = Extract<DialMode, "camera" | "car-number">;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+ * Whether the settings store no dial Mode: `dial` absent, or a `dial` object
+ * whose `mode` is absent, `null` or empty. A `dial` that is not an object is
+ * junk the schema's catch handles; it counts as storing something, so nothing
+ * here writes over it.
+ */
+export function isDialModeUnset(settings: unknown): boolean {
+  if (!isRecord(settings)) return true;
+
+  const dial = settings.dial;
+
+  if (dial === undefined) return true;
+
+  if (!isRecord(dial)) return false;
+
+  return dial.mode === undefined || dial.mode === null || dial.mode === "";
+}
+
+/**
+ * The Mode a dial with no stored Mode reads, judged from its settings as the
+ * host delivered them (see the module doc). A stamp that is not a version reads
+ * old, the answer that changes nothing for a dial already placed.
+ */
+export function defaultDialMode(settings: unknown): CameraDialDefaultMode {
+  const raw = isRecord(settings) ? settings : {};
+  const stamp = raw.addedWithVersion;
+
+  if (stamp === undefined || stamp === null || stamp === "") {
+    return Object.keys(raw).length > 0 ? "car-number" : "camera";
+  }
+
+  if (typeof stamp !== "string" || valid(stamp) === null) return "car-number";
+
+  return lt(stamp, CAMERA_DIAL_DEFAULT_SINCE) ? "car-number" : "camera";
+}
+
+/**
+ * The settings with `mode` in `dial` when they store none, for reading: the
+ * schema then parses the resolved Mode rather than its own default. Settings
+ * that store a Mode, or a junk `dial`, come back as they are.
+ */
+export function withDialMode(settings: unknown, mode: CameraDialDefaultMode): unknown {
+  if (!isDialModeUnset(settings)) return settings;
+
+  const raw = isRecord(settings) ? settings : {};
+  const dial = isRecord(raw.dial) ? raw.dial : {};
+
+  return { ...raw, dial: { ...dial, mode } };
+}
+
+/**
+ * The write that stores a dial's resolved Mode, for `BaseAction.updateSettings`:
+ * `mode` into `dial` while the settings it runs on still store none, else
+ * nothing. Pure, since `updateSettings` may re-run it on newer settings; the
+ * Mode is decided by the caller from the appearance's settings, never from
+ * the ones it runs on, whose stamp the base has written since.
+ */
+export function dialModeUpdate(mode: CameraDialDefaultMode): ContextSettingsUpdater {
+  return (current) => {
+    if (!isDialModeUnset(current)) return undefined;
+
+    return withDialMode(current, mode) as Record<string, unknown>;
+  };
+}

@@ -6096,3 +6096,235 @@ describe("Camera Controls' Focus Select Car keeps working through the shared pre
     expect(requestProfileSwitch).toHaveBeenCalledExactlyOnceWith("dev-1", "iRaceDeck Car Selector XL", 0);
   });
 });
+
+// A new Camera Controls dial starts on Cycle Camera, an old one keeps Cycle by
+// Car # (#1806, spec decision 5): judged from the settings the appearance
+// delivers, before the base stamps them, persisted once while the dial stores
+// no Mode, and read the same way by every input until that write lands.
+describe("a Camera Controls dial that stores no Mode (#1806)", () => {
+  /** One dial context, all its events writing to the same `setSettings`. */
+  function dialContext(id = "dial-new") {
+    const setSettings = vi.fn<(settings: Record<string, unknown>) => Promise<void>>(async () => {});
+    const dialAction = {
+      id,
+      deviceId: "dev-1",
+      deviceType: 7,
+      isKey: () => false,
+      isDial: () => true,
+      dialCanvas: () => ({ id: "sd-plus-strip", width: 200, height: 100 }) as const,
+      setDialCanvas: vi.fn(async () => {}),
+      setImage: vi.fn(async () => {}),
+      setTitle: vi.fn(async () => {}),
+      setSettings,
+      setFeedback: vi.fn(async () => {}),
+      setTriggerDescription: vi.fn(async () => {}),
+    };
+    const event = (settings: Record<string, unknown>, extra: Record<string, unknown> = {}, superseded = false) =>
+      ({ action: dialAction, payload: { settings, ...extra }, isSuperseded: () => superseded }) as never;
+
+    return { setSettings, event };
+  }
+
+  /** The dial Mode each surface entry point was handed, in order. */
+  function surfaceModes(action: CameraControls) {
+    const surface = action["dialSurface"];
+
+    return {
+      willAppear: vi.spyOn(surface, "willAppear"),
+      rotate: vi.spyOn(surface, "rotate"),
+      didReceiveSettings: vi.spyOn(surface, "didReceiveSettings"),
+    };
+  }
+
+  const modeOf = (spy: { mock: { calls: unknown[][] } }): unknown =>
+    (spy.mock.calls.at(-1)?.[1] as { mode?: unknown } | undefined)?.mode;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    ContextSettingsActionBase.stampVersion = undefined;
+  });
+
+  it.each([
+    ["nothing stored: a dial placed just now", {}],
+    ["a stamp of the release", { addedWithVersion: "3.10.0" }],
+    ["a later stamp beside other keys", { addedWithVersion: "3.11.2", dial: { reverseRotation: true } }],
+  ])("a new dial (%s) starts on Cycle Camera, stored once", async (_case, stored) => {
+    const action = track(new CameraControls());
+    const spies = surfaceModes(action);
+    const { setSettings, event } = dialContext();
+
+    await action.onWillAppear(event(stored));
+
+    const dial = (stored as { dial?: Record<string, unknown> }).dial ?? {};
+
+    expect(setSettings).toHaveBeenCalledExactlyOnceWith({ ...stored, dial: { ...dial, mode: "camera" } });
+    expect(modeOf(spies.willAppear)).toBe("camera");
+  });
+
+  it.each([
+    ["a stamp before the release", { addedWithVersion: "3.9.2" }],
+    ["a development build's stamp of the release", { addedWithVersion: "3.10.0-dev.1" }],
+    ["no stamp beside other stored keys", { dial: { reverseRotation: true } }],
+    ["no stamp beside a key's own fields", { target: "change-camera" }],
+  ])("an old dial (%s) keeps Cycle by Car #, stored once", async (_case, stored) => {
+    const action = track(new CameraControls());
+    const spies = surfaceModes(action);
+    const { setSettings, event } = dialContext();
+
+    await action.onWillAppear(event(stored));
+
+    const dial = (stored as { dial?: Record<string, unknown> }).dial ?? {};
+
+    expect(setSettings).toHaveBeenCalledExactlyOnceWith({ ...stored, dial: { ...dial, mode: "car-number" } });
+    expect(modeOf(spies.willAppear)).toBe("car-number");
+  });
+
+  it("judges a dial placed just now as new, though the base stamps it with a development build first", async () => {
+    // Judged after the stamp, `3.10.0-dev.1` would read old: the judgement is
+    // made from the settings the appearance delivered, and the write merges
+    // onto the stamp rather than dropping it.
+    ContextSettingsActionBase.stampVersion = "3.10.0-dev.1";
+    const action = track(new CameraControls());
+    const { setSettings, event } = dialContext();
+
+    await action.onWillAppear(event({}));
+
+    expect(setSettings.mock.calls.map(([written]) => written)).toEqual([
+      { addedWithVersion: "3.10.0-dev.1" },
+      { addedWithVersion: "3.10.0-dev.1", dial: { mode: "camera" } },
+    ]);
+  });
+
+  it.each(["car-number", "track-order", "camera"])(
+    "never rewrites a stored Mode (%s), on a new dial or an old one",
+    async (mode) => {
+      const action = track(new CameraControls());
+      const spies = surfaceModes(action);
+
+      for (const stamp of ["3.10.0", "3.9.0"]) {
+        const { setSettings, event } = dialContext(`dial-${stamp}`);
+
+        await action.onWillAppear(event({ addedWithVersion: stamp, dial: { mode } }));
+        await action.onDidReceiveSettings(event({ addedWithVersion: stamp, dial: { mode, reverseRotation: true } }));
+
+        expect(setSettings).not.toHaveBeenCalled();
+        expect(modeOf(spies.willAppear)).toBe(mode);
+        expect(modeOf(spies.didReceiveSettings)).toBe(mode);
+      }
+    },
+  );
+
+  it("writes once: its own write echoed back as settings writes nothing more", async () => {
+    const action = track(new CameraControls());
+    const { setSettings, event } = dialContext();
+
+    await action.onWillAppear(event({}));
+    await action.onDidReceiveSettings(event({ dial: { mode: "camera" } }));
+
+    expect(setSettings).toHaveBeenCalledExactlyOnceWith({ dial: { mode: "camera" } });
+  });
+
+  it("re-runs on newer settings that arrived first, with the Mode judged at the appearance (#1761)", async () => {
+    const action = track(new CameraControls());
+    const spies = surfaceModes(action);
+    const { setSettings, event } = dialContext();
+
+    // A Property Inspector change arrived while the appearance ran: nothing is
+    // written from the appearance's settings. The newer ones carry another
+    // key and no stamp, which judged on their own would read old; the dial
+    // was judged new at its appearance, and that holds.
+    await action.onWillAppear(event({}, {}, true));
+    expect(setSettings).not.toHaveBeenCalled();
+
+    await action.onDidReceiveSettings(event({ dial: { reverseRotation: true } }));
+
+    expect(setSettings).toHaveBeenCalledExactlyOnceWith({ dial: { reverseRotation: true, mode: "camera" } });
+    expect(modeOf(spies.didReceiveSettings)).toBe("camera");
+  });
+
+  it("writes nothing when the newer settings that arrived first store a Mode", async () => {
+    const action = track(new CameraControls());
+    const { setSettings, event } = dialContext();
+
+    await action.onWillAppear(event({}, {}, true));
+    await action.onDidReceiveSettings(event({ dial: { mode: "driving" } }));
+
+    expect(setSettings).not.toHaveBeenCalled();
+  });
+
+  it("reads the resolved Mode on every input while the write has not landed", async () => {
+    const action = track(new CameraControls());
+    const spies = surfaceModes(action);
+    const { setSettings, event } = dialContext();
+
+    // The write is refused: the host keeps settings without a Mode, stamped
+    // by a development build, which judged on their own would read old.
+    setSettings.mockRejectedValue(new Error("host refused"));
+    await action.onWillAppear(event({}));
+    await action.onDialRotate(event({ addedWithVersion: "3.10.0-dev.1" }, { ticks: 1 }));
+
+    expect(modeOf(spies.willAppear)).toBe("camera");
+    expect(modeOf(spies.rotate)).toBe("camera");
+  });
+
+  it("stores the Mode again when newer settings dropped it, and reads it meanwhile", async () => {
+    const action = track(new CameraControls());
+    const spies = surfaceModes(action);
+    const { setSettings, event } = dialContext();
+
+    await action.onWillAppear(event({}));
+    setSettings.mockClear();
+
+    // A Property Inspector that wrote its whole form from a view older than
+    // the stored Mode.
+    await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0-dev.1", dial: { reverseRotation: true } }));
+
+    expect(setSettings).toHaveBeenCalledExactlyOnceWith({
+      addedWithVersion: "3.10.0-dev.1",
+      dial: { reverseRotation: true, mode: "camera" },
+    });
+    expect(modeOf(spies.didReceiveSettings)).toBe("camera");
+  });
+
+  it("judges a dial afresh at its next appearance", async () => {
+    const action = track(new CameraControls());
+    const spies = surfaceModes(action);
+    const { setSettings, event } = dialContext();
+
+    await action.onWillAppear(event({}));
+    await action.onWillDisappear(event({ dial: { mode: "camera" } }));
+    setSettings.mockClear();
+
+    // Settings that lost the Mode and carry an older stamp, at a new appearance.
+    await action.onWillAppear(event({ addedWithVersion: "3.9.0" }));
+
+    expect(setSettings).toHaveBeenCalledExactlyOnceWith({ addedWithVersion: "3.9.0", dial: { mode: "car-number" } });
+    expect(modeOf(spies.willAppear)).toBe("car-number");
+  });
+
+  it("never writes a dial Mode into a key's settings", async () => {
+    const action = track(new CameraControls());
+    const setSettings = vi.fn(async () => {});
+    const keyEvent = (settings: Record<string, unknown>) =>
+      ({
+        action: {
+          id: "key-1",
+          deviceId: "dev-1",
+          deviceType: 2,
+          isKey: () => true,
+          isDial: () => false,
+          setSettings,
+          setTitle: vi.fn(async () => {}),
+        },
+        payload: { settings },
+      }) as never;
+
+    await action.onWillAppear(keyEvent({}));
+    await action.onDidReceiveSettings(keyEvent({ target: "cycle-camera" }));
+
+    expect(setSettings).not.toHaveBeenCalled();
+  });
+});

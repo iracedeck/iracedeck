@@ -128,6 +128,7 @@ import {
   toggleAutoGroup,
   updateAutoGroupSettings,
 } from "./auto-group.js";
+import { type CameraDialDefaultMode, defaultDialMode, dialModeUpdate, withDialMode } from "./camera-dial-default.js";
 import type { CarouselGlyph } from "./camera-dial-render.js";
 import { CameraDialSurface, dialOffersAutoGroup, DialSettings } from "./camera-dial-surface.js";
 import {
@@ -1142,6 +1143,14 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   /** Settings per action context for telemetry-driven icon updates */
   private activeContexts = new Map<string, CameraControlsSettings>();
 
+  /**
+   * Per dial, the Mode it reads while it stores none (#1806, spec decision 5),
+   * judged once from the settings its appearance delivered, before the base
+   * stamped them: a later read of the same dial must agree with that
+   * judgement, which the stamp would otherwise change.
+   */
+  private dialDefaults = new Map<string, CameraDialDefaultMode>();
+
   /** Per key, its image writer (#1653 review): every write to a key goes through it. */
   private keyRenders = new Map<string, KeyRender>();
 
@@ -1240,10 +1249,24 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   }
 
   override async onWillAppear(ev: IDeckWillAppearEvent<CameraControlsSettings>): Promise<void> {
+    // A new dial starts on Cycle Camera, an old one keeps Cycle by Car #
+    // (#1806). Judged BEFORE super, from the settings as the host delivered
+    // them: the base stamps a missing `addedWithVersion` into the record, after
+    // which a dial placed just now would no longer read as empty.
+    const dialDefault = ev.action.isDial() ? defaultDialMode(ev.payload.settings) : undefined;
+
     await super.onWillAppear(ev);
 
     if (ev.action.isDial()) {
-      const settings = this.parseSettings(ev.payload.settings);
+      // AFTER super: the record `updateSettings` writes through exists only
+      // once the base has taken the appearance's settings, and this write then
+      // merges onto the stamp rather than racing it.
+      if (dialDefault !== undefined) {
+        this.dialDefaults.set(ev.action.id, dialDefault);
+        await this.persistDialDefault(ev);
+      }
+
+      const settings = this.parseSettings(ev.payload.settings, ev.action.id);
       await this.dialSurface.willAppear(ev.action, settings.dial);
       this.sdkController.subscribe(ev.action.id, (telemetry) => {
         this.dialSurface.onTelemetry(ev.action.id, telemetry);
@@ -1282,6 +1305,7 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     await super.onWillDisappear(ev);
     this.sdkController.unsubscribe(ev.action.id);
     this.dialSurface.willDisappear(ev.action.id);
+    this.dialDefaults.delete(ev.action.id);
     this.activeContexts.delete(ev.action.id);
     this.dropKeyRender(ev.action.id);
   }
@@ -1290,7 +1314,11 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     await super.onDidReceiveSettings(ev);
 
     if (ev.action.isDial()) {
-      const settings = this.parseSettings(ev.payload.settings);
+      // Settings that dropped the dial's Mode — a Property Inspector writing
+      // its whole form from a view older than the Mode this dial stored at
+      // its appearance — get it back; ones that store a Mode write nothing.
+      await this.persistDialDefault(ev);
+      const settings = this.parseSettings(ev.payload.settings, ev.action.id);
 
       // The running automation's own dial: its edited list and pick order
       // apply at once (spec decision 2); any other dial's edit is ignored. An
@@ -1357,7 +1385,7 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   }
 
   override async onDialRotate(ev: IDeckDialRotateEvent<CameraControlsSettings>): Promise<void> {
-    const settings = this.parseSettings(ev.payload.settings);
+    const settings = this.parseSettings(ev.payload.settings, ev.action.id);
     this.dialSurface.rotate(ev.action, settings.dial, ev.payload.ticks, ev.payload.pressed === true);
   }
 
@@ -1366,20 +1394,20 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
    * classifies the release.
    */
   dialPressShape(ev: IDeckDialDownEvent<CameraControlsSettings>): PressShape {
-    return this.dialSurface.pressShape(ev.action, this.parseSettings(ev.payload.settings).dial);
+    return this.dialSurface.pressShape(ev.action, this.parseSettings(ev.payload.settings, ev.action.id).dial);
   }
 
   /** The press shape of a touch on the strip (#269), from the dial surface. */
   touchPressShape(ev: IDeckTouchTapEvent<CameraControlsSettings>): PressShape {
     return this.dialSurface.touchShape(
       ev.action,
-      this.parseSettings(ev.payload.settings).dial,
+      this.parseSettings(ev.payload.settings, ev.action.id).dial,
       ev.payload.hold === true,
     );
   }
 
   override async onDialDown(ev: IDeckDialDownEvent<CameraControlsSettings>): Promise<void> {
-    const settings = this.parseSettings(ev.payload.settings);
+    const settings = this.parseSettings(ev.payload.settings, ev.action.id);
     this.dialSurface.down(ev.action, settings.dial);
   }
 
@@ -1388,15 +1416,50 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   }
 
   override async onTouchTap(ev: IDeckTouchTapEvent<CameraControlsSettings>): Promise<void> {
-    const settings = this.parseSettings(ev.payload.settings);
+    const settings = this.parseSettings(ev.payload.settings, ev.action.id);
     await this.dialSurface.touchTap(ev.action, settings.dial, ev.payload.hold === true);
   }
 
-  private parseSettings(settings: unknown): CameraControlsSettings {
+  /**
+   * The action's settings, parsed. Read for a dial, settings that store no
+   * Mode read the Mode the dial resolved to ({@link dialDefaults}; #1806), so
+   * every read agrees with the one its appearance persists, before that write
+   * lands or should it fail; a dial with no judgement of its own (read before
+   * it appeared) is judged from the settings in hand. A key's read is
+   * untouched.
+   *
+   * @param settings - The context's settings as delivered
+   * @param dialContextId - The dial's context, when read for a dial
+   */
+  private parseSettings(settings: unknown, dialContextId?: string): CameraControlsSettings {
     const { migrated } = migrateFocusOnExitingToMostExciting(settings);
-    const parsed = CameraControlsSettings.safeParse(migrated);
+    const resolved =
+      dialContextId === undefined
+        ? migrated
+        : withDialMode(migrated, this.dialDefaults.get(dialContextId) ?? defaultDialMode(settings));
+    const parsed = CameraControlsSettings.safeParse(resolved);
 
     return parsed.success ? parsed.data : CameraControlsSettings.parse({});
+  }
+
+  /**
+   * Store the Mode a dial resolved to at its appearance (#1806, spec decision
+   * 5), through `updateSettings` (#1761): written only while the dial's newest
+   * settings still store no Mode, so a stored Mode — the user's or this
+   * write's own — is never rewritten, and an echo of it writes nothing. A
+   * write behind newer settings is re-run on them. A failed write is warned
+   * there and never thrown: every read resolves the same Mode meanwhile.
+   */
+  private async persistDialDefault(
+    ev: IDeckWillAppearEvent<CameraControlsSettings> | IDeckDidReceiveSettingsEvent<CameraControlsSettings>,
+  ): Promise<void> {
+    const mode = this.dialDefaults.get(ev.action.id);
+
+    if (mode === undefined) return;
+
+    if (await this.updateSettings(ev, dialModeUpdate(mode))) {
+      this.logger.debug(`Dial ${ev.action.id} stores no Mode; persisted the default "${mode}"`);
+    }
   }
 
   /**

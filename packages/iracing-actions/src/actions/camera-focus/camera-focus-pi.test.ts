@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AUTO_GROUP_DEFAULT_GROUPS } from "../camera-controls/auto-group-pick.js";
+import { CAMERA_DIAL_DEFAULT_SINCE, defaultDialMode } from "../camera-controls/camera-dial-default.js";
 import {
   CHANGE_CAMERA_GROUPS,
   DEFAULT_CAMERA_GROUPS,
@@ -1361,5 +1362,128 @@ describe("the compiled Camera Controls PI per host (#1656)", () => {
     for (const html of outputs.values()) {
       expect(html).toContain('<option value="auto-group">Auto Group on Car Change</option>');
     }
+  });
+});
+
+// A new Camera Controls dial starts on Cycle Camera (#1806, spec decision 5):
+// a dial that stores no Mode shows the one the plugin resolves, as the dial
+// Mode select's default, which the script sets from the settings it receives.
+describe("camera-focus PI dial Mode default (#1806)", () => {
+  /** The PI's copy of the action's judgement, read out of the template and run. */
+  const block = script.match(/\/\/ --- the dial default: [\s\S]*?\/\/ --- end of the dial default ---/)?.[0] ?? "";
+  const piCopy = new Function(`${block}\nreturn { CAMERA_DIAL_DEFAULT_SINCE, defaultDialMode };`)() as {
+    CAMERA_DIAL_DEFAULT_SINCE: string;
+    defaultDialMode(settings: unknown): string;
+  };
+
+  it("keeps the action's threshold", () => {
+    expect(piCopy.CAMERA_DIAL_DEFAULT_SINCE).toBe(CAMERA_DIAL_DEFAULT_SINCE);
+  });
+
+  it.each([
+    ["nothing stored", {}],
+    ["no settings", undefined],
+    ["the release's stamp", { addedWithVersion: "3.10.0" }],
+    ["a later stamp", { addedWithVersion: "3.10.1", dial: { reverseRotation: true } }],
+    ["a later minor", { addedWithVersion: "3.11.0" }],
+    ["a later major", { addedWithVersion: "4.0.0" }],
+    ["a later release's pre-release", { addedWithVersion: "3.11.0-dev.1" }],
+    ["build metadata", { addedWithVersion: "3.10.0+build.7" }],
+    ["an earlier patch", { addedWithVersion: "3.9.9" }],
+    ["an earlier major with a larger minor", { addedWithVersion: "2.40.0" }],
+    ["the release's own pre-release", { addedWithVersion: "3.10.0-dev.1" }],
+    ["its release candidate", { addedWithVersion: "3.10.0-rc.2" }],
+    ["no stamp beside other keys", { dial: { reverseRotation: true } }],
+    ["an empty stamp beside other keys", { addedWithVersion: "", title: "x" }],
+    ["a stamp that is not a version", { addedWithVersion: "soon" }],
+    ["a partial version", { addedWithVersion: "3.10" }],
+    ["a stamp that is not a string", { addedWithVersion: 310 }],
+  ])("judges %s as the action does", (_case, settings) => {
+    expect(piCopy.defaultDialMode(settings)).toBe(defaultDialMode(settings));
+  });
+
+  describe("on the page", () => {
+    /** The page the script runs over: the shared skeleton, the dial Mode select with its template default. */
+    const PAGE = SKELETON.replace(
+      '<sdpi-select id="dial-mode-select" setting="dial.mode"></sdpi-select>',
+      '<sdpi-select id="dial-mode-select" setting="dial.mode" default="car-number"></sdpi-select>' +
+        '<div id="dial-camera-groups-section" class="hidden"></div>',
+    );
+
+    let pushSettings: ((ev: unknown) => void)[];
+
+    /** Runs the script with the settings the PI connected with, and a client that pushes later ones. */
+    async function open(connected: unknown, withClient = true): Promise<void> {
+      pushSettings = [];
+      const client = {
+        getConnectionInfo: async () => ({ actionInfo: { payload: { settings: connected } } }),
+        didReceiveSettings: { subscribe: (fn: (ev: unknown) => void) => pushSettings.push(fn) },
+      };
+
+      Object.assign(dom.window, {
+        SDPIComponents: {
+          useSettings: () => [async () => "", vi.fn()],
+          useGlobalSettings: () => [async () => "", vi.fn()],
+          ...(withClient ? { streamDeckClient: client } : {}),
+        },
+        irdCameraGroups: CAMERA_GROUP_HELPERS,
+        irdPoll: () => {},
+        irdDigitsOnly: () => {},
+        irdHideMovedOptions: () => {},
+        irdResolveController: async () => "Encoder",
+        irdApplyDialView: () => {},
+      });
+
+      dom.document.body.innerHTML = PAGE;
+      new Function(script)();
+      await vi.waitFor(() =>
+        expect(dom.document.getElementById("dial-camera-groups-grid")?.children.length).toBeGreaterThan(0),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+
+    const modeSelect = () =>
+      dom.document.getElementById("dial-mode-select") as unknown as {
+        getAttribute(name: string): string | null;
+      };
+    const groupsShown = () => !dom.document.getElementById("dial-camera-groups-section")?.classList.contains("hidden");
+
+    beforeAll(() => {
+      if (!dom.customElements.get("sdpi-select")) {
+        dom.customElements.define("sdpi-select", class extends dom.HTMLElement {});
+      }
+    });
+
+    it("shows Cycle Camera for a dial placed just now, with its camera groups", async () => {
+      await open({});
+
+      expect(modeSelect().getAttribute("default")).toBe("camera");
+      expect(groupsShown()).toBe(true);
+    });
+
+    it("keeps Cycle by Car # for a dial stamped before the release", async () => {
+      await open({ addedWithVersion: "3.9.0" });
+
+      expect(modeSelect().getAttribute("default")).toBe("car-number");
+      expect(groupsShown()).toBe(false);
+    });
+
+    it("follows the settings as they arrive", async () => {
+      await open({ addedWithVersion: "3.9.0" });
+
+      for (const push of pushSettings) push({ payload: { settings: { addedWithVersion: "3.10.0" } } });
+
+      expect(modeSelect().getAttribute("default")).toBe("camera");
+
+      for (const push of pushSettings) push({ payload: { settings: { addedWithVersion: "3.10.0-dev.1" } } });
+
+      expect(modeSelect().getAttribute("default")).toBe("car-number");
+    });
+
+    it("leaves the template's default where the PI has no settings client", async () => {
+      await open({}, false);
+
+      expect(modeSelect().getAttribute("default")).toBe("car-number");
+    });
   });
 });
