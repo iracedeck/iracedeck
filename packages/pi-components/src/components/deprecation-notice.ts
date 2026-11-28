@@ -127,7 +127,7 @@ export function buildSettings(values: ReadonlyArray<readonly [string, unknown]>)
  * The banner's text for one rule, as runs of plain and bold text.
  *
  * - A Mode rule (one with a `setting`): "**This Mode is being replaced.** It
- *   still works, but may be removed in a future release. Use **Replay
+ *   still works, but will be removed in a future release. Use **Replay
  *   Control** with Mode **Next Lap** instead: add a Replay Control key in
  *   place of this one, set its Mode to Next Lap, then remove this key."
  * - A whole-action rule opens with {@link WHOLE_ACTION_HEADING} instead.
@@ -146,7 +146,7 @@ export function noticeParts(rule: Deprecation, surface: DeprecationSurface): Not
     rule.setting === undefined ? WHOLE_ACTION_HEADING : `This ${choice?.field ?? "Mode"} is being replaced.`;
   const parts: NoticePart[] = [
     { text: heading, strong: true },
-    { text: " It still works, but may be removed in a future release. Use ", strong: false },
+    { text: " It still works, but will be removed in a future release. Use ", strong: false },
     { text: actionName, strong: true },
   ];
 

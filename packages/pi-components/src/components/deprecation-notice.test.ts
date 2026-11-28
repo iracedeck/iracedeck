@@ -146,7 +146,7 @@ describe("ird-deprecation-notice", () => {
     const el = await mount();
 
     expect(banner(el)?.textContent).toBe(
-      "This Mode is being replaced. It still works, but may be removed in a future release. Use Replay Control with Mode Stop instead: add a Replay Control key in place of this one, set its Mode to Stop, then remove this key.",
+      "This Mode is being replaced. It still works, but will be removed in a future release. Use Replay Control with Mode Stop instead: add a Replay Control key in place of this one, set its Mode to Stop, then remove this key.",
     );
     expect(boldRuns(el)).toEqual(["This Mode is being replaced.", "Replay Control", "Stop"]);
     expect(banner(el)?.getAttribute("role")).toBe("note");
@@ -279,7 +279,7 @@ describe("ird-deprecation-notice", () => {
     const el = await mount();
 
     expect(banner(el)?.textContent).toBe(
-      `${WHOLE_ACTION_HEADING} It still works, but may be removed in a future release. Use Camera Controls instead: add a Camera Controls key in place of this one, set it up the same way, then remove this key.`,
+      `${WHOLE_ACTION_HEADING} It still works, but will be removed in a future release. Use Camera Controls instead: add a Camera Controls key in place of this one, set it up the same way, then remove this key.`,
     );
     expect(host.subscriptions).toEqual([]);
     expect(host.polls).toEqual([]);
@@ -293,7 +293,7 @@ describe("ird-deprecation-notice", () => {
 
     expect(host.subscriptions.map((s) => s.path)).toEqual(["dial.mode"]);
     expect(banner(el)?.textContent).toBe(
-      "This Mode is being replaced. It still works, but may be removed in a future release. Use Replay Control with Mode Cars by Number instead: add a Replay Control dial in place of this one, set its Mode to Cars by Number, then remove this dial.",
+      "This Mode is being replaced. It still works, but will be removed in a future release. Use Replay Control with Mode Cars by Number instead: add a Replay Control dial in place of this one, set its Mode to Cars by Number, then remove this dial.",
     );
   });
 
@@ -379,7 +379,7 @@ describe("noticeParts", () => {
         .map((p) => p.text)
         .join(""),
     ).toBe(
-      "This Gesture is being replaced. It still works, but may be removed in a future release. Use Replay Control with Gesture Jump to My Car instead: add a Replay Control dial in place of this one, set its Gesture to Jump to My Car, then remove this dial.",
+      "This Gesture is being replaced. It still works, but will be removed in a future release. Use Replay Control with Gesture Jump to My Car instead: add a Replay Control dial in place of this one, set its Gesture to Jump to My Car, then remove this dial.",
     );
   });
 
@@ -391,7 +391,7 @@ describe("noticeParts", () => {
         .map((p) => p.text)
         .join(""),
     ).toBe(
-      `${WHOLE_ACTION_HEADING} It still works, but may be removed in a future release. Use Replay Control with Mode Cars by Number instead: add a Replay Control key in place of this one, set its Mode to Cars by Number, then remove this key.`,
+      `${WHOLE_ACTION_HEADING} It still works, but will be removed in a future release. Use Replay Control with Mode Cars by Number instead: add a Replay Control key in place of this one, set its Mode to Cars by Number, then remove this key.`,
     );
   });
 });
