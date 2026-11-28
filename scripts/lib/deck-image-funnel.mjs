@@ -16,7 +16,9 @@
  *
  * - a property access by one of the names, called or passed along
  *   (`ctx.action.setDialCanvas(…)`, `register(action.setImage)`,
- *   `super.setImage(…)`, `a?.setFeedback`);
+ *   `super.setImage(…)`, `a?.setFeedback`), and also one assigned to
+ *   (`fake.setImage = …`): an assignment can as well wrap or replace the
+ *   context's method as implement it, and the guard errs to report;
  * - an element access with one of the names as a string literal
  *   (`action["setImage"]`, ``action[`setImage`]``);
  * - a destructuring binding of one of the names, at any depth and renamed or
@@ -34,7 +36,9 @@
  *   draws nothing itself; whatever its value READS is still scanned, so
  *   `{ setImage: ctx.setImage }` is reported for the access on the right;
  * - a name in a type position (`Ctx["setImage"]`, `typeof ctx.setImage`,
- *   `Pick<Ctx, "setImage">`), which reaches nothing at runtime;
+ *   `Pick<Ctx, "setImage">`), or destructured in a parameter of a signature
+ *   with no body (`type Draw = ({ setImage }: Ctx) => void`, an interface
+ *   method, an overload), which reaches nothing at runtime;
  * - a computed key the parser cannot read (`action[name]`, `Reflect.get(…)`),
  *   which no syntax check can follow.
  *
@@ -120,6 +124,28 @@ function isAssignmentTarget(node) {
   return false;
 }
 
+/**
+ * Whether a binding element sits in a parameter of a signature with no body —
+ * a function type, an interface or type-literal method, a call or construct
+ * signature, an overload, an abstract or `declare`d function — where the
+ * pattern only describes a shape and reaches nothing at runtime.
+ */
+function inBodilessSignature(node) {
+  let current = node.parent;
+  while (
+    current &&
+    (ts.isObjectBindingPattern(current) || ts.isArrayBindingPattern(current) || ts.isBindingElement(current))
+  ) {
+    current = current.parent;
+  }
+  if (!current || !ts.isParameter(current)) return false;
+  const signature = current.parent;
+  if (!signature) return false;
+  if (ts.isFunctionLike(signature) && "body" in signature) return signature.body === undefined;
+
+  return ts.isFunctionLike(signature);
+}
+
 function scriptKind(fileName) {
   return fileName.endsWith(".mjs") || fileName.endsWith(".js") ? ts.ScriptKind.JS : ts.ScriptKind.TS;
 }
@@ -147,7 +173,7 @@ export function scanSource(fileName, text) {
     } else if (ts.isElementAccessExpression(node)) {
       const name = literalName(node.argumentExpression);
       if (name !== null) record(node.argumentExpression, name, "element-access");
-    } else if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent)) {
+    } else if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent) && !inBodilessSignature(node)) {
       // `{ setImage }` names it in `name`; `{ setImage: s }` and `{ "setImage": s }` in `propertyName`.
       const key = node.propertyName ?? node.name;
       const name = propertyNameText(key);

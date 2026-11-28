@@ -138,6 +138,15 @@ declare const ctx: DeckContext;
 export type Of = typeof ctx.setImage;
 export const label = "setImage";
 export const other = (a: any, name: string) => a[name] ?? a.setImageLater ?? a["setimage"];
+export type Draw = ({ setImage }: DeckContext) => void;
+export interface Painter {
+  paint({ setDialCanvas }: DeckContext): void;
+  new ({ setFeedback: f }: DeckContext): Painter;
+}
+export declare function overload({ setImage }: DeckContext): void;
+export abstract class AbstractPainter {
+  abstract paint({ setImage }: DeckContext): void;
+}
 `;
 
 /** A test file of each kind, one per extension: exempt. */
@@ -248,6 +257,20 @@ describe("deck image funnel guard — positive controls (planted sources)", () =
     // ...yet reports an access in a declaration's value.
     expect(scanSource("x.ts", "export const host = (ctx: any) => ({ setImage: ctx.setImage });\n")).toEqual([
       { line: 1, name: "setImage", shape: "access" },
+    ]);
+  });
+
+  it("reports a destructured parameter of a function with a body, and an assignment to the method", () => {
+    const text = [
+      "export const draw = ({ setImage }: any) => setImage;",
+      "export function paint({ setDialCanvas }: any) { return setDialCanvas; }",
+      "export const wrap = (fake: any) => { fake.setFeedback = () => {}; };",
+      "",
+    ].join("\n");
+    expect(scanSource("x.ts", text)).toEqual([
+      { line: 1, name: "setImage", shape: "destructuring" },
+      { line: 2, name: "setDialCanvas", shape: "destructuring" },
+      { line: 3, name: "setFeedback", shape: "access" },
     ]);
   });
 
