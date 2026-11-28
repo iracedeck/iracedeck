@@ -106,4 +106,4 @@ None. This package has zero runtime dependencies. All functions are pure and sel
 
 ## Relationship to deck-core
 
-The `@iracedeck/deck-core` package re-exports the `icon-composer` assembly and template symbols for backward compatibility (not `hexToGrayscale` or the disconnected look, which are imported from here) and adds global settings readers (`getGlobalTitleSettings()`, `getGlobalBorderSettings()`, `getGlobalGraphicSettings()`) that depend on the global settings store.
+The `@iracedeck/deck-core` package re-exports the `icon-composer` assembly and template symbols for backward compatibility (not `hexToGrayscale`, `applyOverlays`, the disconnected look or the deprecation badge and its "A"-badge marker, which are imported from here) and adds global settings readers (`getGlobalTitleSettings()`, `getGlobalBorderSettings()`, `getGlobalGraphicSettings()`) that depend on the global settings store.
