@@ -21,7 +21,7 @@ All three are replaced by [Replay Control](/docs/actions/view-camera/replay-cont
 | Old action | Old Mode | Replay Control Mode |
 |------------|----------|---------------------|
 | Replay Transport | Play | [Play / Pause](/docs/actions/view-camera/replay-control/#play--pause) |
-| Replay Transport | Pause | [Play / Pause](/docs/actions/view-camera/replay-control/#play--pause) |
+| Replay Transport | Pause | [Stop](/docs/actions/view-camera/replay-control/#stop) |
 | Replay Transport | Stop | [Stop](/docs/actions/view-camera/replay-control/#stop) |
 | Replay Transport | Fast Forward | [Fast Forward](/docs/actions/view-camera/replay-control/#fast-forward) |
 | Replay Transport | Rewind | [Rewind](/docs/actions/view-camera/replay-control/#rewind) |
@@ -39,7 +39,7 @@ All three are replaced by [Replay Control](/docs/actions/view-camera/replay-cont
 | Replay Navigation | Jump to Start | [Jump to Beginning](/docs/actions/view-camera/replay-control/#jump-to-beginning) |
 | Replay Navigation | Jump to End | [Jump to Live](/docs/actions/view-camera/replay-control/#jump-to-live) |
 
-Replay Control has one Play / Pause key that toggles, in place of separate Play and Pause keys.
+Replay Control has no key that only plays: its Play / Pause key toggles, pausing a replay that is moving and playing one that is paused. Replay Control's Stop pauses, exactly as the old Pause key did.
 
 Replay Navigation's **Set Play Position**, **Search Session Time** and **Erase Tape** have no Replay Control Mode, so keys set to them show no badge and keep working as they are.
 
