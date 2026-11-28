@@ -27,12 +27,15 @@ import {
   queueReplaySearch,
   rememberedSpeed,
   type ReplayGateNotice,
+  type ReplaySettledOutcome,
+  requestCameraSwitch,
   runReplayJump,
   subscribeReplayGate,
 } from "@iracedeck/replay-engine";
 import {
   _activeLapPress,
   _getFastestLapSessionCache,
+  _resetCameraSwitchWaiter,
   _resetReplayCursor,
   _resetReplaySpeedState,
   cancelLapWalks,
@@ -1700,7 +1703,8 @@ describe("ReplayControl", () => {
     }
 
     it("hands its switch to the shared my-car send: DriverCarIdx's car, group and camera kept", async () => {
-      vi.mocked(getCarNumberRawFromSessionInfo).mockReturnValueOnce(42);
+      // Read twice: the press's check that there is a car, then the send's own resolve.
+      vi.mocked(getCarNumberRawFromSessionInfo).mockReturnValueOnce(42).mockReturnValueOnce(42);
       await press();
 
       expect(sendMyCar).toHaveBeenCalledOnce();
@@ -1711,19 +1715,47 @@ describe("ReplayControl", () => {
 
     it("needs no telemetry", async () => {
       action["sdkController"].getCurrentTelemetry = vi.fn(() => null);
-      vi.mocked(getCarNumberRawFromSessionInfo).mockReturnValueOnce(42);
+      vi.mocked(getCarNumberRawFromSessionInfo).mockReturnValueOnce(42).mockReturnValueOnce(42);
       await press();
 
       expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(42, 0, 0);
     });
 
-    it("sends nothing with no player's car, and warns", async () => {
+    it("sends nothing with no player's car, and warns once", async () => {
       action["sdkController"].getSessionInfo = vi.fn(() => ({ DriverInfo: { DriverCarIdx: -1 } }) as never);
       await press();
 
-      expect(sendMyCar).toHaveBeenCalledOnce();
+      expect(sendMyCar).not.toHaveBeenCalled();
       expect(mockCamera.switchNum).not.toHaveBeenCalled();
-      expect(action["logger"].warn).toHaveBeenCalledWith(expect.stringContaining("No player's car"));
+      expect(action["logger"].warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("No player's car"));
+    });
+
+    it("with no player's car never replaces a switch waiting behind a replay jump", async () => {
+      action["sdkController"].getSessionInfo = vi.fn(() => ({ DriverInfo: { DriverCarIdx: -1 } }) as never);
+      // Another surface's switch, waiting in the engine's one waiter for a jump to land.
+      let settle!: (outcome: ReplaySettledOutcome) => void;
+      const landed = new Promise<ReplaySettledOutcome>((resolve) => (settle = resolve));
+      const waitingSend = vi.fn();
+
+      _resetCameraSwitchWaiter();
+      const done = requestCameraSwitch(waitingSend, {
+        by: "stand-in",
+        label: "Stand-in",
+        name: "stand-in car",
+        asked: "a stand-in press",
+        surface: "the stand-in",
+        stillValid: () => true,
+        jumps: { isUnderWay: () => true, waitToSettle: () => landed },
+        logger: action["logger"],
+      });
+
+      await press();
+      settle("settled");
+      await done;
+
+      expect(waitingSend).toHaveBeenCalledOnce();
+      expect(sendMyCar).not.toHaveBeenCalled();
+      expect(mockCamera.switchNum).not.toHaveBeenCalled();
     });
   });
 

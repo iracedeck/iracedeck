@@ -94,6 +94,7 @@ export function fakeStepIo(): FakeStepIo {
     tapBinding: vi.fn((_key: string) => Promise.resolve(true)),
     isBindingMissing: vi.fn((_keys: string | readonly string[]) => false),
     jumpToMyCar: vi.fn(),
+    canJumpToMyCar: vi.fn(() => true),
     switchToCarNumber: vi.fn((_carNumberRaw: number) => true),
     racePositions: vi.fn((): number[] | null => null),
     isJumpUnderWay: vi.fn(() => false),

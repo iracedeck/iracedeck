@@ -109,6 +109,7 @@ import { noteCameraKeyTap } from "../../shared/car-cycle-focus.js";
 import { carPickFields } from "../../shared/car-pick-settings.js";
 import {
   canAskFocusOn,
+  canAskMyCar,
   type CarPickReads,
   FOCUS_ON_SWITCH_NAMES,
   pressFocusSelectCar,
@@ -1477,8 +1478,11 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
         // The shared my-car send (#1806), which takes no cursor of its own: the
         // engine's camera-switch waiter has interrupted only the two walks, and
         // waited for one to put the replay back, before it runs (#1467, #1428 /
-        // #1435). With no player's car, or no number for it, it warns and sends
-        // nothing.
+        // #1435). With no player's car, or no number for it, the press warns
+        // and asks nothing of the waiter, so it never replaces a switch
+        // waiting behind a jump; the send resolves the car again.
+        if (!canAskMyCar(this.carPickReads)) break;
+
         this.requestKeyCameraSwitch(contextId, mode, "my car", () => sendMyCar(this.carPickReads));
         break;
       }

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 
 import {
   canAskFocusOn,
+  canAskMyCar,
   carNumberStepTarget,
   type CarPickReads,
   FOCUS_ON_SWITCH_NAMES,
@@ -191,6 +192,19 @@ describe("car-picks (#1806)", () => {
       sendMyCar(readsOf(null));
 
       expect(cameraCalls()).toEqual({ switchNum: [[2007, 0, 0]] });
+    });
+
+    it("may be asked for with a player's car and no telemetry, and is refused with one warning without one", () => {
+      const asked = readsOf(null);
+
+      expect(canAskMyCar(asked)).toBe(true);
+      expect(asked.logger.warn).not.toHaveBeenCalled();
+
+      const reads = readsOf(telemetry({}), { DriverInfo: { ...SESSION.DriverInfo, DriverCarIdx: -1 } });
+
+      expect(canAskMyCar(reads)).toBe(false);
+      expect(reads.logger.warn).toHaveBeenCalledExactlyOnceWith("No player's car in the session info");
+      expect(cameraCalls()).toEqual({});
     });
 
     it("sends nothing on a miss, and warns", () => {

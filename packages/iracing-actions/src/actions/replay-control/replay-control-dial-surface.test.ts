@@ -425,6 +425,8 @@ describe("ReplayControlDialSurface", () => {
     sentSpeeds.length = 0;
     onReplaySpeedChanged((sent) => sentSpeeds.push(sent));
     host.isBindingMissing.mockReturnValue(false);
+    // A player's car by default: a case that takes it away says so (clearAllMocks keeps a set return).
+    host.canJumpToMyCar.mockReturnValue(true);
     host.tapBinding.mockResolvedValue(true);
     mocks.thresholdMs.value = 500;
     mocks.setPlaySpeed.mockReturnValue(true);

@@ -11,8 +11,15 @@ import {
   type TelemetryData,
 } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
-import { beginReplayJump, pressReplayCommand, runReplayJump } from "@iracedeck/replay-engine";
 import {
+  beginReplayJump,
+  pressReplayCommand,
+  type ReplaySettledOutcome,
+  requestCameraSwitch,
+  runReplayJump,
+} from "@iracedeck/replay-engine";
+import {
+  _resetCameraSwitchWaiter,
   claimReplayCursor,
   type FakeReplay,
   fakeReplay,
@@ -5757,6 +5764,31 @@ describe("Camera Controls calls the shared car picks (#1806)", () => {
     return action;
   }
 
+  /**
+   * Another switch waiting behind a replay jump in the engine's one waiter,
+   * asked for by a stand-in surface: `land` ends the jump, and `done`
+   * resolves once the waiting switch has gone out or been dropped.
+   */
+  function switchWaitingBehindAJump() {
+    let settle!: (outcome: ReplaySettledOutcome) => void;
+    const landed = new Promise<ReplaySettledOutcome>((resolve) => (settle = resolve));
+    const waitingSend = vi.fn();
+
+    _resetCameraSwitchWaiter();
+    const done = requestCameraSwitch(waitingSend, {
+      by: "stand-in",
+      label: "Stand-in",
+      name: "stand-in car",
+      asked: "a stand-in press",
+      surface: "the stand-in",
+      stillValid: () => true,
+      jumps: { isUnderWay: () => true, waitToSettle: () => landed },
+      logger: silentLogger,
+    });
+
+    return { waitingSend, land: () => settle("settled"), done };
+  }
+
   function keyEvent(uuid: string, settings: Record<string, unknown>) {
     return {
       action: {
@@ -5923,6 +5955,21 @@ describe("Camera Controls calls the shared car picks (#1806)", () => {
       expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(42, 0, 0);
     });
 
+    it("a Focus Your Car key with no player's car warns once and never replaces a switch waiting behind a jump", async () => {
+      const action = newAction();
+      vi.mocked(action["sdkController"].getSessionInfo).mockReturnValue({ DriverInfo: { DriverCarIdx: -1 } } as never);
+      const waiting = switchWaitingBehindAJump();
+
+      await action.onKeyDown(keyEvent(uuid, { target: "focus-your-car" }));
+      waiting.land();
+      await waiting.done;
+
+      expect(waiting.waitingSend).toHaveBeenCalledOnce();
+      expect(sendMyCar).not.toHaveBeenCalled();
+      expect(mockCamera.switchNum).not.toHaveBeenCalled();
+      expect(action["logger"].warn).toHaveBeenCalledExactlyOnceWith("No player's car in the session info");
+    });
+
     it("a focus one-shot key still needs telemetry at the press, and sends nothing without it", async () => {
       const action = newAction(null);
 
@@ -6054,9 +6101,24 @@ describe("Camera Controls calls the shared car picks (#1806)", () => {
 
         await action.onDialUp(event);
 
-        expect(sendMyCar).toHaveBeenCalledOnce();
+        expect(sendMyCar).not.toHaveBeenCalled();
         expect(mockCamera.switchNum).not.toHaveBeenCalled();
-        expect(action["logger"].warn).toHaveBeenCalledWith("No player's car in the session info");
+        expect(action["logger"].warn).toHaveBeenCalledExactlyOnceWith("No player's car in the session info");
+      });
+
+      it("the Focus My Car gesture with no player's car warns once and never replaces a switch waiting behind a jump", async () => {
+        const action = newAction();
+        vi.mocked(action["sdkController"].getSessionInfo).mockReturnValue({ DriverInfo: { DriverCarIdx: -1 } });
+        const waiting = switchWaitingBehindAJump();
+
+        await pressGesture(action, "focus-my-car");
+        waiting.land();
+        await waiting.done;
+
+        expect(waiting.waitingSend).toHaveBeenCalledOnce();
+        expect(sendMyCar).not.toHaveBeenCalled();
+        expect(mockCamera.switchNum).not.toHaveBeenCalled();
+        expect(action["logger"].warn).toHaveBeenCalledExactlyOnceWith("No player's car in the session info");
       });
     });
   });

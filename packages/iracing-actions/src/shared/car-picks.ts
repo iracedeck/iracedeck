@@ -162,6 +162,24 @@ export function resolveMyCar(sessionInfo: unknown): MyCarTarget | CarPickMiss {
 }
 
 /**
+ * Whether Focus Your Car or Jump to My Car may be asked for at the press or
+ * gesture: with no player's car ({@link resolveMyCar}'s miss) there is
+ * nothing to send, so nothing is asked of the camera-switch waiter, and a
+ * press that would send nothing never replaces the one switch waiting behind
+ * a replay jump nor interrupts a walk. Logs the refusal. The send still
+ * resolves the car again when it goes out ({@link sendMyCar}).
+ */
+export function canAskMyCar(reads: CarPickReads): boolean {
+  const myCar = resolveMyCar(reads.sessionInfo());
+
+  if (!("miss" in myCar)) return true;
+
+  reads.logger.warn(myCar.miss);
+
+  return false;
+}
+
+/**
  * The camera to the player's car, its group and camera kept: Focus Your Car
  * and Jump to My Car, keys and dials. With no player's car it warns and sends
  * nothing.

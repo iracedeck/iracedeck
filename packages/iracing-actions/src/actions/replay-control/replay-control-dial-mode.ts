@@ -168,6 +168,12 @@ export interface ReplayDialStepIo extends ReplayDialModeIo {
    */
   jumpToMyCar(): void;
   /**
+   * Whether the session info names a car of the player's with a number, the
+   * car {@link jumpToMyCar} switches to: checked at the gesture, so one with
+   * nothing to send asks nothing of the camera-switch waiter (#1806).
+   */
+  canJumpToMyCar(): boolean;
+  /**
    * Switches the camera to the car with raw number `carNumberRaw`
    * (`camera.switchNum`), the bare send of the Car # and Position modes
    * (#1448): the engine's camera-switch waiter they go through has

@@ -134,6 +134,32 @@ describe("the dial's camera gestures", () => {
       expect(io.jumpToMyCar).toHaveBeenCalledOnce();
       expect(io.waitForJumpsToSettle).not.toHaveBeenCalled();
     });
+
+    it("with no player's car warns once, asks nothing of the waiter and leaves a waiting switch standing (#1806)", async () => {
+      const io = fakeStepIo();
+      let land!: (outcome: ReplaySettledOutcome) => void;
+
+      // A Focus gesture waits behind a position jump.
+      io.telemetry.mockReturnValue({ IsReplayPlaying: true, CamGroupNumber: 4, CamCameraNumber: 2 } as TelemetryData);
+      io.isJumpUnderWay.mockReturnValue(true);
+      io.waitForJumpsToSettle.mockReturnValue(new Promise<ReplaySettledOutcome>((resolve) => (land = resolve)));
+      const focus = focusOnFromDial(io, "focus-on-leader", "Focus on Leader");
+
+      expect(isCameraSwitchWaiting()).toBe(true);
+      vi.mocked(requestCameraSwitch).mockClear();
+
+      io.canJumpToMyCar.mockReturnValue(false);
+      await jumpToMyCarFromDial(io);
+
+      expect(requestCameraSwitch).not.toHaveBeenCalled();
+      expect(io.logger.warn).toHaveBeenCalledExactlyOnceWith("Jump to My Car: no player's car in the session info");
+
+      land("settled");
+      await focus;
+
+      expect(camera.focusOnLeader).toHaveBeenCalledExactlyOnceWith(4, 2);
+      expect(io.jumpToMyCar).not.toHaveBeenCalled();
+    });
   });
 
   describe("the Focus gestures (focusOnFromDial, #1806)", () => {

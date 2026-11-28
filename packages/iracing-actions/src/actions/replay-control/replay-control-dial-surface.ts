@@ -1038,6 +1038,7 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
       tapBinding: (settingKey) => host.tapBinding(settingKey),
       isBindingMissing: (keys) => host.isBindingMissing(keys),
       jumpToMyCar: () => host.jumpToMyCar(),
+      canJumpToMyCar: () => host.canJumpToMyCar(),
       switchToCarNumber: (carNumberRaw) => host.switchToCarNumber(carNumberRaw),
       racePositions: () => host.racePositions(),
       isJumpUnderWay: () => {

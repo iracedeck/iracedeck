@@ -99,6 +99,7 @@ import { noteCameraKeyTap } from "../../shared/car-cycle-focus.js";
 import { carPickFields } from "../../shared/car-pick-settings.js";
 import {
   canAskFocusOn,
+  canAskMyCar,
   type CarPickReads,
   FOCUS_ON_SWITCH_NAMES,
   type FocusOnTarget,
@@ -1807,9 +1808,14 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
    * by the keypad `focus-your-car` mode and the dial's Focus My Car press
    * gesture (#803). The car is the shared pick Replay Control's Jump to My Car
    * makes too (#1806): `DriverCarIdx` from the session info, so no telemetry
-   * is needed, sent with the group and camera kept.
+   * is needed, sent with the group and camera kept. With no player's car the
+   * press warns and asks nothing of the waiter (`canAskMyCar`), so it never
+   * replaces a switch waiting behind a replay jump; the send resolves the car
+   * again when it goes out.
    */
   private focusMyCar(ask: CameraSwitchAsk): void {
+    if (!canAskMyCar(this.carPickReads())) return;
+
     this.requestSwitch(ask, { by: "focus-your-car", name: "my car", changesCar: true }, () =>
       sendMyCar(this.carPickReads()),
     );
@@ -1852,7 +1858,8 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   /**
    * The focus modes' press. Every mode but Focus Your Car keeps its
    * telemetry check at the press, as before; Focus Your Car reads the session
-   * info, so it needs none (#1806, the my-car pick shared with Replay Control).
+   * info, so it needs none (#1806, the my-car pick shared with Replay Control),
+   * and checks there is a player's car instead ({@link focusMyCar}).
    */
   private executeFocus(settings: CameraControlsSettings, ask: CameraSwitchAsk): void {
     if (settings.target !== "focus-your-car" && !canAskFocusOn(this.carPickReads())) return;

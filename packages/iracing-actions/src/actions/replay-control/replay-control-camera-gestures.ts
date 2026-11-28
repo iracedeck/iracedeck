@@ -62,9 +62,19 @@ function requestGestureSwitch(io: ReplayDialStepIo, gesture: GestureSwitch, send
 /**
  * The dial's Jump to My Car gesture (#801): the camera to the player's car,
  * the keypad's switch (`io.jumpToMyCar`, the shared my-car send). With no car
- * of the player's it logs why and sends nothing.
+ * of the player's at the gesture (`io.canJumpToMyCar`, the check its hold
+ * preview makes) it warns and asks nothing of the waiter, so the gesture never
+ * replaces a switch waiting behind a jump nor interrupts a walk, as a Camera
+ * Controls Focus Your Car press or a Replay Control Jump to My Car key does;
+ * the send resolves the car again when it goes out.
  */
 export function jumpToMyCarFromDial(io: ReplayDialStepIo): Promise<void> {
+  if (!io.canJumpToMyCar()) {
+    io.logger.warn("Jump to My Car: no player's car in the session info");
+
+    return Promise.resolve();
+  }
+
   return requestGestureSwitch(io, { by: "dial-jump-to-my-car", name: "my car", asked: "Jump to My Car" }, () =>
     io.jumpToMyCar(),
   );
