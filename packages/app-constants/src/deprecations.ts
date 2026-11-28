@@ -2,8 +2,9 @@
  * The deprecation registry (issue #1813): which actions and modes are being
  * replaced, and what replaces each.
  *
- * Two readers, which is why it lives in this leaf: deck-core's key and dial
- * funnel in the plugin draws a corner badge on a context a rule matches, and
+ * Two readers, which is why it lives in this leaf: deck-core's key-image
+ * funnel in the plugin draws a corner badge on a key a rule matches (dial
+ * screens follow with #1670's dial funnel), and
  * the Property Inspector's `ird-deprecation-notice` (bundled into
  * `pi-components.js`) names the replacement in a banner. Both run the one
  * matcher below over the context's RAW stored settings, so they cannot decide
