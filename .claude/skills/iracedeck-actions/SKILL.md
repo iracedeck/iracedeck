@@ -64,7 +64,7 @@ When asked about actions or controls:
 | Stream Deck | 1 | 1 | Switch Profile — switch to a bundled iRaceDeck profile or back to the previous one (Elgato-only, no iRacing command) |
 | **Total** | **33** | **316** | |
 
-Mode counts reflect the PI Mode dropdown choices documented in each action page. Directional variants (Increase/Decrease) are treated as a single mode with a Direction sub-setting, matching the per-mode website format. Legacy replay actions (Replay Transport, Replay Speed, Replay Navigation) and Camera Cycle (Legacy) still exist in the plugin manifest for backward compatibility but are not counted as documented actions.
+Mode counts reflect the PI Mode dropdown choices documented in each action page. Directional variants (Increase/Decrease) are treated as a single mode with a Direction sub-setting, matching the per-mode website format. Legacy replay actions (Replay Transport, Replay Speed, Replay Navigation) and Camera Cycle (Legacy) still exist in the plugin manifest for backward compatibility but are not counted as documented actions. Since #1813 their keys carry the deprecation badge (every mode Replay Control covers, and all of Camera Cycle (Legacy)); the website's `docs/features/deprecated-actions.md` maps each one to its replacement, from `DEPRECATIONS` in `@iracedeck/app-constants`.
 
 ## Actions by Category
 

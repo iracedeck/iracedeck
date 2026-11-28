@@ -3,6 +3,7 @@ paths:
   - "packages/iracing-actions/**"
   - "packages/pi-components/**"
   - "packages/deck-core/src/**"
+  - "packages/app-constants/src/deprecations*"
   - "packages/settings/src/**"
   - "packages/voice-packs/src/voice-labels*"
   - "packages/diagnostics/src/cpu-profile-capture*"
@@ -147,7 +148,7 @@ override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<MySettings>
 }
 ```
 
-This is required for BaseAction features (flag overlay, future common features) to work.
+This is required for BaseAction features (flag overlay, the disconnected look, the deprecation badge, future common features) to work: the key funnel decides each look against the settings `super` stored, so an image drawn before the `super` call is decided against the old ones.
 
 ### Settings Update Handler Pattern
 
@@ -177,6 +178,17 @@ Directional Actions (increase/decrease, cycle)
 ### Press sounds (#269)
 
 An action never plays a press sound itself: deck-core's `withPressSounds`, which `plugin-runtime`'s `registerActions` wraps around every handler, owns both press sounds (a single bleep for a tap, a double bleep at the long-press threshold) and their timing. An action with a long press (a `DualPressTracker`, a hold control) or a dial instead declares the synchronous members for the surfaces it needs, each typed to its own event like `onKeyDown` / `onDialDown` / `onTouchTap` and returning deck-core's `PressShape` (`tap`, `hold`, `release` with `short` / `long`, `long`, `none`): `keyPressShape(ev)`, `dialPressShape(ev)`, `touchPressShape(ev)`. A missing one takes that surface's default (a tap on a key and on touch, a release on a dial that never plays the long sound), and none ever asks `isDial()`, since the wrapper already called the member of the surface the press came from. A dial action still delegates its dial and touch members to its dial surface, whose `pressShape` / `touchShape` come from `ReleaseDialSurfaceBase` (`shared/dial-surface-base.ts`, #1589), built with `dialGestureShape` / `touchGestureShape` from `shared/dial-release.ts` over the surface's `dialGestures` (rule 12 in `encoders-and-touchscreen.md`; Audio Controls keeps its shape in the action); `none` goes where a sound would mislead (Push to Talk, a volume step that plays the #1455 tick). `actions/press-shape-coverage.test.ts` fails for an action whose Elgato manifest entry declares `Encoder` and has no `dialPressShape`, or whose source constructs a `DualPressTracker` and has no `keyPressShape`.
+
+### Deprecating an action or mode (#1813)
+
+A deprecated action or Mode keeps working exactly as before; the user sees a small top-right badge on its key and a banner in its PI naming the replacement. In code, deprecating one is one entry in `DEPRECATIONS` (`packages/app-constants/src/deprecations.ts`) and nothing else:
+
+- **A whole action** — `actionUuids` and no `setting`.
+- **A Mode** — a `setting` with the `surface` (`key` or `dial`), the `paths` the value is stored at, the `unsetValue` the schema reads when nothing is stored, and the `values`: the canonical value first, then every legacy alias stored for the same mode, since the matcher reads the raw stored settings and never runs the schema. Several values share one entry only when they share one replacement.
+- **The replacement** — `actionUuid`, `actionName` exactly as the manifests' `Name`, and the `choice` to make there (`field` `Mode` or `Gesture`, the option `value` and its exact dropdown `label`); no `choice` when the key keeps its own Mode (Camera Cycle (Legacy) → Camera Controls).
+- **Only where there is something to move to.** A mode with no equivalent in the replacement gets no entry (Replay Navigation's Set Play Position, Search Session Time and Erase Tape): a badge that cannot say "use this instead" only worries the user.
+
+Two tests hold the entries to the code and pick a new one up with no edit: `iracing-actions`' `src/actions/deprecations.test.ts` (each value parses through the owning action's schema to the canonical value, `unsetValue` is the schema default, each `choice` is an option of the replacement's PI with its exact label, ids unique and kebab-case, `deprecatedIn` semver) and `plugin-runtime`'s `src/actions.test.ts` (every UUID is registered and every `actionName` is the manifests' `Name`). The badge (`BaseAction`'s key funnel, handed its rules by `registerActions`), the PI banner (`ird-deprecation-notice`, below) and the `showDeprecationBadges` setting all follow from the entry; no action, template or manifest changes. Dial screens do not draw the badge until #1670's funnel. The website's `docs/features/deprecated-actions.md` lists every entry, so a new one gets its row there, and a changelog fragment.
 
 ## Property Inspector Components
 
