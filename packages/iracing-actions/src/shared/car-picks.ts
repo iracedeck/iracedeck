@@ -1,0 +1,283 @@
+/**
+ * Every car pick, one implementation each (#1806, spec decision 2): which car
+ * the camera watches, chosen by Camera Controls' and Replay Control's keys and
+ * dials alike. Two picks used to exist twice with different send paths — Focus
+ * Your Car / Jump to My Car, and Cycle by Car # / Car # Next-Previous — and
+ * each pair is one function here, with one player-car source and one argument
+ * form, so the two actions cannot drift apart again.
+ *
+ * Every function here that sends is a **named send**: the calling action
+ * invokes it lexically inside the callback it hands its own camera-switch
+ * requester (`requestCameraSwitch`, through the action's wrapper), so each
+ * action keeps its waiter label and `stillValid`. None takes a requester and
+ * calls it: `replay-engine`'s `camera-switch-waiter.single-policy.test.ts`
+ * holds a send to running only inside a waiter callback, or inside a named
+ * function every use of which is. Each send reads the telemetry and session
+ * info it needs when it goes out, through the caller's {@link CarPickReads},
+ * since a switch can wait behind a replay jump.
+ *
+ * The argument forms (group and camera numbers after the car):
+ * - **a car by number, the step and my car**: `switchNum(raw, 0, 0)` — `0, 0`
+ *   is "keep the current group and camera" (`CameraCommand`), so the send
+ *   needs no telemetry at all;
+ * - **the focus one-shots and Switch by Position / Car Number**: the group and
+ *   camera on screen when the send goes out, `1` where telemetry has none.
+ */
+import { getCommands } from "@iracedeck/deck-iracing";
+import {
+  getAllCarNumbers,
+  getCarNumberFromSessionInfo,
+  getCarNumberRawByCarNumber,
+  getCarNumberRawFromSessionInfo,
+  type TelemetryData,
+} from "@iracedeck/iracing-sdk";
+import type { ILogger } from "@iracedeck/logger";
+import { NO_CAR_IDX } from "@iracedeck/replay-engine";
+
+import { type CarCycleDirection, computeCarNumberTarget } from "./car-cycling.js";
+
+/** What a car pick reads, at the moment its send goes out: the calling action's logger and SDK reads. */
+export interface CarPickReads {
+  readonly logger: ILogger;
+  telemetry(): TelemetryData | null;
+  sessionInfo(): unknown;
+}
+
+/** A car a pick resolved: the raw number the camera broadcast takes, and the display number. */
+export interface CarPickTarget {
+  readonly carNumberRaw: number;
+  readonly carNumber: string;
+}
+
+/** The player's car: its raw number, and its display number where the roster spells one. */
+export interface MyCarTarget {
+  readonly carNumberRaw: number;
+  readonly carNumber: string | null;
+}
+
+/** Why a pick has no car: logged, and nothing is sent. */
+export interface CarPickMiss {
+  readonly miss: string;
+}
+
+/** iRacing's director one-shots: the camera to a car iRacing chooses. */
+export const FOCUS_ON_TARGETS = ["focus-on-leader", "focus-on-incident", "focus-on-most-exciting"] as const;
+
+export type FocusOnTarget = (typeof FOCUS_ON_TARGETS)[number];
+
+/** What a focus one-shot's switch is called in the waiter's log. */
+export const FOCUS_ON_SWITCH_NAMES: Readonly<Record<FocusOnTarget, string>> = {
+  "focus-on-leader": "leader",
+  "focus-on-incident": "incident",
+  "focus-on-most-exciting": "most exciting car",
+};
+
+export function isFocusOnTarget(value: string): value is FocusOnTarget {
+  return (FOCUS_ON_TARGETS as readonly string[]).includes(value);
+}
+
+/** The group and camera on screen, the angle a one-shot or a Switch by keeps; `1` for what telemetry lacks. */
+function angleOf(telemetry: TelemetryData | null): { groupNum: number; cameraNum: number } {
+  return { groupNum: telemetry?.CamGroupNumber ?? 1, cameraNum: telemetry?.CamCameraNumber ?? 1 };
+}
+
+/**
+ * Whether a focus one-shot may be asked for at the press: iRacing's director
+ * focus is sent with the angle on screen, so without telemetry there is
+ * nothing to send. Logs the refusal.
+ */
+export function canAskFocusOn(reads: CarPickReads): boolean {
+  if (reads.telemetry()) return true;
+
+  reads.logger.warn("No telemetry available for camera focus");
+
+  return false;
+}
+
+/**
+ * A focus one-shot's switch (Focus on Leader, Incident or Most Exciting):
+ * iRacing's director picks the car, at the angle on screen when it goes out.
+ * Without telemetry it warns and sends nothing.
+ */
+export function sendFocusOn(target: FocusOnTarget, reads: CarPickReads): void {
+  const telemetry = reads.telemetry();
+
+  if (!telemetry) {
+    reads.logger.warn("No telemetry available for camera focus");
+
+    return;
+  }
+
+  const { groupNum, cameraNum } = angleOf(telemetry);
+  const camera = getCommands().camera;
+
+  switch (target) {
+    case "focus-on-leader": {
+      const success = camera.focusOnLeader(groupNum, cameraNum);
+      reads.logger.info("Focus on leader executed");
+      reads.logger.debug(`Result: ${success}`);
+
+      return;
+    }
+    case "focus-on-incident": {
+      const success = camera.focusOnIncident(groupNum, cameraNum);
+      reads.logger.info("Focus on incident executed");
+      reads.logger.debug(`Result: ${success}`);
+
+      return;
+    }
+    case "focus-on-most-exciting": {
+      const success = camera.focusOnMostExciting(groupNum, cameraNum);
+      reads.logger.info("Focus on most exciting executed");
+      reads.logger.debug(`Result: ${success}`);
+
+      return;
+    }
+  }
+}
+
+/**
+ * The player's car (Focus Your Car, Jump to My Car, and the hold preview of
+ * each): `DriverInfo.DriverCarIdx` from the session info, which a spectator's
+ * or a replay's session states as well as a driver's, so no telemetry is
+ * needed. A missing or negative index, or a car the roster gives no raw
+ * number, is a miss.
+ */
+export function resolveMyCar(sessionInfo: unknown): MyCarTarget | CarPickMiss {
+  const driverInfo = (sessionInfo as { DriverInfo?: { DriverCarIdx?: unknown } } | null | undefined)?.DriverInfo;
+  const driverCarIdx = driverInfo?.DriverCarIdx;
+
+  if (typeof driverCarIdx !== "number" || driverCarIdx < 0) {
+    return { miss: "No player's car in the session info" };
+  }
+
+  const carNumberRaw = getCarNumberRawFromSessionInfo(sessionInfo, driverCarIdx);
+
+  if (carNumberRaw === null) return { miss: "Could not find the car number of the player's car" };
+
+  return { carNumberRaw, carNumber: getCarNumberFromSessionInfo(sessionInfo, driverCarIdx) };
+}
+
+/**
+ * The camera to the player's car, its group and camera kept: Focus Your Car
+ * and Jump to My Car, keys and dials. With no player's car it warns and sends
+ * nothing.
+ */
+export function sendMyCar(reads: CarPickReads): void {
+  const myCar = resolveMyCar(reads.sessionInfo());
+
+  if ("miss" in myCar) {
+    reads.logger.warn(myCar.miss);
+
+    return;
+  }
+
+  const success = sendCarNumber(myCar.carNumberRaw);
+  reads.logger.info("Focus on my car executed");
+  reads.logger.debug(`Result: ${success}, carNumberRaw: ${myCar.carNumberRaw}`);
+}
+
+/**
+ * The camera's car as the car-number step starts from it: `CamCarIdx` when it
+ * names a car, else undefined — absent, negative, or iRacing's no-car index —
+ * so the step enters the field at an end rather than reading an unknown car
+ * as car index 0, a listed competitor in a session with no pace car (#1072).
+ */
+function stepFromCarIdx(telemetry: TelemetryData): number | undefined {
+  const carIdx = telemetry.CamCarIdx;
+
+  return typeof carIdx === "number" && carIdx >= 0 && carIdx !== NO_CAR_IDX ? carIdx : undefined;
+}
+
+/**
+ * The car beside the camera's car by ascending car number (Cycle by Car #,
+ * Car # Next / Previous, keys): every car the session has had, departed ones
+ * included (#1281), through the walk the dials share
+ * (`computeCarNumberTarget`). Without telemetry the camera's car is unknown,
+ * so it is a miss; with a camera on no car it enters the field at an end. A
+ * session with no car, or only the camera's, is a miss — there is no fallback
+ * to iRacing's own car cycle, which takes a car index for a race position.
+ */
+export function carNumberStepTarget(
+  telemetry: TelemetryData | null,
+  sessionInfo: unknown,
+  direction: CarCycleDirection,
+): CarPickTarget | CarPickMiss {
+  if (!telemetry) return { miss: "No telemetry available for the car number step" };
+
+  const cars = getAllCarNumbers(sessionInfo, true, true);
+  const target = computeCarNumberTarget(stepFromCarIdx(telemetry), cars, direction);
+
+  if (target !== null) return target;
+
+  return { miss: cars.length === 0 ? "No cars in the session to step through" : "No other car to step to" };
+}
+
+/**
+ * The car-number step's switch, worked out when it goes out: the camera to
+ * the car beside the one on camera then, group and camera kept. With no such
+ * car it warns and sends nothing.
+ */
+export function sendCarNumberStep(direction: CarCycleDirection, reads: CarPickReads): void {
+  const target = carNumberStepTarget(reads.telemetry(), reads.sessionInfo(), direction);
+
+  if ("miss" in target) {
+    reads.logger.warn(target.miss);
+
+    return;
+  }
+
+  const success = sendCarNumber(target.carNumberRaw);
+  reads.logger.info("Car number step executed");
+  reads.logger.debug(`Result: ${success}, direction: ${direction}, carNumberRaw: ${target.carNumberRaw}`);
+}
+
+/**
+ * The camera to a car by its raw number, group and camera kept
+ * (`switchNum(raw, 0, 0)`): the dials' Car # and Position modes, and the
+ * shared form of my car and the step. Returns what the SDK returned.
+ */
+export function sendCarNumber(carNumberRaw: number): boolean {
+  return getCommands().camera.switchNum(carNumberRaw, 0, 0);
+}
+
+/**
+ * Switch by Position's switch: iRacing's `switchPos`, its official order, at
+ * the angle on screen when it goes out.
+ */
+export function sendSwitchByPosition(position: number, reads: CarPickReads): void {
+  const { groupNum, cameraNum } = angleOf(reads.telemetry());
+  const success = getCommands().camera.switchPos(position, groupNum, cameraNum);
+  reads.logger.info("Switch by position executed");
+  reads.logger.debug(`Result: ${success}, position: ${position}`);
+}
+
+/**
+ * The number a Switch by Car Number press sends for the parsed `carNumber`
+ * setting, or `null` to send nothing (#1353). iRacing's camera broadcast takes
+ * `CarNumberRaw`, which the session's roster states for every car, so the
+ * roster is asked first. A number without a leading zero that the roster does
+ * not list is sent as the integer it is — the raw number of such a car, and
+ * what the key sent before — which covers a roster that has not caught up. It
+ * is sent only up to four digits, the longest a raw number gets: the broadcast
+ * carries it in 16 bits, and a longer one would arrive as some other number.
+ * A number with a leading zero that the roster does not list is not sent.
+ */
+export function resolveSwitchCarNumberRaw(sessionInfo: unknown, carNumber: string): number | null {
+  const fromRoster = getCarNumberRawByCarNumber(sessionInfo, carNumber);
+
+  if (fromRoster !== null) return fromRoster;
+
+  return /^(0|[1-9][0-9]{0,3})$/.test(carNumber) ? Number(carNumber) : null;
+}
+
+/**
+ * Switch by Car Number's switch: the car the press resolved
+ * ({@link resolveSwitchCarNumberRaw}), at the angle on screen when it goes out.
+ */
+export function sendSwitchByCarNumber(carNumberRaw: number, carNumber: string, reads: CarPickReads): void {
+  const { groupNum, cameraNum } = angleOf(reads.telemetry());
+  const success = getCommands().camera.switchNum(carNumberRaw, groupNum, cameraNum);
+  reads.logger.info("Switch by car number executed");
+  reads.logger.debug(`Result: ${success}, carNumber: ${carNumber}, carNumberRaw: ${carNumberRaw}`);
+}
