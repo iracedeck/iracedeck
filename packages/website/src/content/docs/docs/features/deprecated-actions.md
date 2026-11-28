@@ -10,7 +10,7 @@ Some older iRaceDeck actions and modes are being replaced by newer ones that do 
 - **On the key** — a small badge in the top-right corner. The top-left corner is the [disconnected badge](/docs/getting-started/settings/#disconnected-keys), so a key can show both at once.
 - **In the Property Inspector** — a banner at the top naming the action and the Mode that replace it, and the steps to swap the key. The banner always shows, even when you hide the badges.
 
-A deprecated key works exactly as it did before: no popup, no confirmation and no extra press. It may be removed in a future release, which is why the badge is there. The old actions are no longer offered in your deck software's actions list, so the keys you already have are the only place you will meet them.
+A deprecated key works exactly as it did before: no popup, no confirmation and no extra press. It will be removed in a future release, which is why the badge is there. The old actions are no longer offered in your deck software's actions list, so the keys you already have are the only place you will meet them.
 
 ## What Is Being Replaced
 
