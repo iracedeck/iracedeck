@@ -118,9 +118,11 @@ export const DEPRECATIONS: readonly Deprecation[] = [
   replaySpeed("increase", replayControlMode("speed-increase", "Increase Speed (Slow-Mo)")),
   replaySpeed("decrease", replayControlMode("speed-decrease", "Decrease Speed (Slow-Mo)")),
 
-  // Replay Transport: separate Play and Pause both become the one Play / Pause toggle.
+  // Replay Transport (Niklas, 2026-11-28): Pause sends the same plain pause as
+  // Replay Control's Stop, so it points there; Play has no one-press
+  // equivalent and points at the Play / Pause toggle, which the website says.
   replayTransport("play", replayControlMode("play-pause", "Play / Pause")),
-  replayTransport("pause", replayControlMode("play-pause", "Play / Pause")),
+  replayTransport("pause", replayControlMode("stop", "Stop")),
   replayTransport("stop", replayControlMode("stop", "Stop")),
   replayTransport("fast-forward", replayControlMode("fast-forward", "Fast Forward")),
   replayTransport("rewind", replayControlMode("rewind", "Rewind")),
