@@ -3543,15 +3543,13 @@ describe("Switch by Car Number press (#1353)", () => {
     expect(mockCamera.switchNum).not.toHaveBeenCalledWith(7, 9, 2);
   });
 
-  it("sends without telemetry, at group 1 camera 1, as the shared send reads no angle then (#1806)", async () => {
-    // Only the focus one-shots need telemetry at the press; a Switch by key's
-    // car is its own setting, and its angle falls back as it always has.
+  it("does nothing without telemetry", async () => {
     const action = setup(LEADING_ZERO_ROSTER);
     vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue(null);
 
     await press(action, "07");
 
-    expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(2007, 1, 1);
+    expect(mockCamera.switchNum).not.toHaveBeenCalled();
   });
 });
 

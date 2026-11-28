@@ -1789,12 +1789,13 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   }
 
   /**
-   * The focus modes' press. Only the focus one-shots need telemetry at the
-   * press (iRacing's director focus is sent with the angle on screen); Focus
-   * Your Car reads the session info, and the Switch by modes and Set Camera
-   * State send without it (#1806).
+   * The focus modes' press. Every mode but Focus Your Car keeps its
+   * telemetry check at the press, as before; Focus Your Car reads the session
+   * info, so it needs none (#1806, the my-car pick shared with Replay Control).
    */
   private executeFocus(settings: CameraControlsSettings, ask: CameraSwitchAsk): void {
+    if (settings.target !== "focus-your-car" && !canAskFocusOn(this.carPickReads())) return;
+
     switch (settings.target) {
       case "focus-your-car": {
         this.focusMyCar(ask);
@@ -1804,8 +1805,6 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
       case "focus-on-leader":
       case "focus-on-incident":
       case "focus-on-most-exciting": {
-        if (!canAskFocusOn(this.carPickReads())) break;
-
         // Shared with the dial's focus gestures (#803) so both surfaces use one dispatch.
         this.focusOn(settings.target, ask);
         break;
