@@ -8,6 +8,7 @@ import {
 } from "@iracedeck/replay-engine/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { carNumberStepTarget } from "../../shared/car-picks.js";
 import {
   carNumberMode,
   carNumberNeighbours,
@@ -25,6 +26,13 @@ vi.mock("@iracedeck/replay-engine", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@iracedeck/replay-engine")>();
 
   return { ...actual, requestCameraSwitch: vi.fn(actual.requestCameraSwitch) };
+});
+
+// The shared car-number step (#1806), real, with its calls recorded: Car # takes the keys' step.
+vi.mock("../../shared/car-picks.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../shared/car-picks.js")>();
+
+  return { ...actual, carNumberStepTarget: vi.fn(actual.carNumberStepTarget) };
 });
 
 vi.mock("@iracedeck/deck-iracing", () => ({
@@ -96,6 +104,7 @@ describe("the camera-car modes (#1448)", () => {
     // A replay on screen: outside one the waiter sends every switch at once.
     resetEngine({ inReplay: () => true });
     vi.mocked(requestCameraSwitch).mockClear();
+    vi.mocked(carNumberStepTarget).mockClear();
   });
 
   afterEach(() => {
@@ -154,7 +163,41 @@ describe("the camera-car modes (#1448)", () => {
       await carNumberMode.rotate(1, carNumberDial, io);
 
       expect(io.switchToCarNumber).not.toHaveBeenCalled();
-      expect(io.logger.debug).toHaveBeenCalledWith(expect.stringContaining("no other car to switch to"));
+      expect(io.logger.debug).toHaveBeenCalledWith(
+        "Dial car number: No other car to step to, nothing sent (camera car 2)",
+      );
+    });
+
+    it("takes the keys' shared car-number step (#1806), read when the switch goes out", async () => {
+      const io = fieldIo(2);
+
+      await carNumberMode.rotate(-1, carNumberDial, io);
+
+      expect(carNumberStepTarget).toHaveBeenCalledExactlyOnceWith(tick(2), SESSION_INFO, "next");
+      expect(switched(io)).toEqual([3042]);
+    });
+
+    it.each<[string, number]>([
+      ["a negative CamCarIdx", -1],
+      ["iRacing's no-car index", 255],
+    ])("with %s on camera enters the field at an end, as the keys do (#1072)", async (_name, camCarIdx) => {
+      const io = fieldIo(camCarIdx);
+
+      await carNumberMode.rotate(1, carNumberDial, io);
+      await carNumberMode.rotate(-1, carNumberDial, io);
+
+      // Clockwise is the walk's previous: the highest number; counter-clockwise the lowest.
+      expect(switched(io)).toEqual([94, 3]);
+    });
+
+    it("sends nothing without telemetry, since the camera's car is unknown, and says so at debug (#1806)", async () => {
+      const io = fieldIo(2);
+
+      io.telemetry.mockReturnValue(null);
+      await carNumberMode.rotate(1, carNumberDial, io);
+
+      expect(io.switchToCarNumber).not.toHaveBeenCalled();
+      expect(io.logger.debug).toHaveBeenCalledWith(expect.stringContaining("No telemetry available"));
     });
 
     it("needs no trust in the per-car arrays: scrubbed back in an in-session replay it still switches", async () => {

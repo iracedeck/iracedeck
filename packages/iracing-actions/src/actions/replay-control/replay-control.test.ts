@@ -3,7 +3,6 @@ import { assembleIcon, busyMarkSvg, resolveIconColors, resolveTitleSettings } fr
 import type { PressShape } from "@iracedeck/deck-core";
 import {
   getAllCarNumbers,
-  getCarNumberFromSessionInfo,
   getCarNumberRawFromSessionInfo,
   REPLAY_EXIT_GRACE_MS,
   type ReplayPosMode,
@@ -56,6 +55,7 @@ import {
 import { getGlobalSettings } from "@iracedeck/settings";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { resolveMyCar, sendCarNumber, sendCarNumberStep, sendMyCar } from "../../shared/car-picks.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { describePressShapeRouting } from "../../shared/press-shape.test-support.js";
 import { engineOverDeck, replayControlScopeOn } from "../../shared/replay-engine-deck.test-support.js";
@@ -63,7 +63,6 @@ import { ReplayControlDialSettings } from "./replay-control-dial-settings.js";
 import type { ReplayControlDialHost } from "./replay-control-dial-surface.js";
 import {
   calculateNeedleAngle,
-  findAdjacentCarByNumber,
   formatSetSpeedLabel,
   formatSpeedDisplay,
   generateReplayControlSvg,
@@ -165,6 +164,20 @@ vi.mock("@iracedeck/iracing-sdk", async (importOriginal) => {
     getCarNumberFromSessionInfo: vi.fn(),
     getCarNumberRawFromSessionInfo: vi.fn(),
     getAllCarNumbers: vi.fn(() => []),
+  };
+});
+
+// The shared car picks (#1806) as they are, each a spy over the real one: a
+// case sees the key and the dial host hand their switch to them.
+vi.mock("../../shared/car-picks.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../shared/car-picks.js")>();
+
+  return {
+    ...actual,
+    resolveMyCar: vi.fn(actual.resolveMyCar),
+    sendMyCar: vi.fn(actual.sendMyCar),
+    sendCarNumberStep: vi.fn(actual.sendCarNumberStep),
+    sendCarNumber: vi.fn(actual.sendCarNumber),
   };
 });
 
@@ -865,127 +878,6 @@ describe("ReplayControl", () => {
     });
   });
 
-  describe("findAdjacentCarByNumber", () => {
-    beforeEach(() => {
-      vi.mocked(getCarNumberFromSessionInfo).mockReturnValue(null);
-      vi.mocked(getAllCarNumbers).mockReturnValue([]);
-    });
-
-    it("should return null when no cars available", () => {
-      expect(findAdjacentCarByNumber(null, 0, "next")).toBeNull();
-    });
-
-    it("should return next car by number order", () => {
-      vi.mocked(getAllCarNumbers).mockReturnValue([
-        { carIdx: 0, carNumber: "4", carNumberRaw: 4, userName: "" },
-        { carIdx: 1, carNumber: "7", carNumberRaw: 7, userName: "" },
-        { carIdx: 2, carNumber: "42", carNumberRaw: 42, userName: "" },
-      ]);
-      vi.mocked(getCarNumberFromSessionInfo).mockReturnValue("7");
-
-      expect(findAdjacentCarByNumber({}, 1, "next")).toBe(42);
-    });
-
-    it("should return previous car by number order", () => {
-      vi.mocked(getAllCarNumbers).mockReturnValue([
-        { carIdx: 0, carNumber: "4", carNumberRaw: 4, userName: "" },
-        { carIdx: 1, carNumber: "7", carNumberRaw: 7, userName: "" },
-        { carIdx: 2, carNumber: "42", carNumberRaw: 42, userName: "" },
-      ]);
-      vi.mocked(getCarNumberFromSessionInfo).mockReturnValue("7");
-
-      expect(findAdjacentCarByNumber({}, 1, "prev")).toBe(4);
-    });
-
-    it("should wrap around from last to first", () => {
-      vi.mocked(getAllCarNumbers).mockReturnValue([
-        { carIdx: 0, carNumber: "4", carNumberRaw: 4, userName: "" },
-        { carIdx: 1, carNumber: "7", carNumberRaw: 7, userName: "" },
-        { carIdx: 2, carNumber: "42", carNumberRaw: 42, userName: "" },
-      ]);
-      vi.mocked(getCarNumberFromSessionInfo).mockReturnValue("42");
-
-      expect(findAdjacentCarByNumber({}, 2, "next")).toBe(4);
-    });
-
-    it("should wrap around from first to last", () => {
-      vi.mocked(getAllCarNumbers).mockReturnValue([
-        { carIdx: 0, carNumber: "4", carNumberRaw: 4, userName: "" },
-        { carIdx: 1, carNumber: "7", carNumberRaw: 7, userName: "" },
-        { carIdx: 2, carNumber: "42", carNumberRaw: 42, userName: "" },
-      ]);
-      vi.mocked(getCarNumberFromSessionInfo).mockReturnValue("4");
-
-      expect(findAdjacentCarByNumber({}, 0, "prev")).toBe(42);
-    });
-
-    it("should return first car when current car not found and direction is next", () => {
-      vi.mocked(getAllCarNumbers).mockReturnValue([
-        { carIdx: 0, carNumber: "4", carNumberRaw: 4, userName: "" },
-        { carIdx: 1, carNumber: "7", carNumberRaw: 7, userName: "" },
-      ]);
-      vi.mocked(getCarNumberFromSessionInfo).mockReturnValue(null);
-
-      expect(findAdjacentCarByNumber({}, 99, "next")).toBe(4);
-    });
-
-    it("should return last car when current car not found and direction is prev", () => {
-      vi.mocked(getAllCarNumbers).mockReturnValue([
-        { carIdx: 0, carNumber: "4", carNumberRaw: 4, userName: "" },
-        { carIdx: 1, carNumber: "7", carNumberRaw: 7, userName: "" },
-      ]);
-      vi.mocked(getCarNumberFromSessionInfo).mockReturnValue(null);
-
-      expect(findAdjacentCarByNumber({}, 99, "prev")).toBe(7);
-    });
-
-    it("should return carNumberRaw for cars with leading zeros", () => {
-      vi.mocked(getAllCarNumbers).mockReturnValue([
-        { carIdx: 0, carNumber: "7", carNumberRaw: 7, userName: "" },
-        { carIdx: 1, carNumber: "042", carNumberRaw: 3042, userName: "" },
-        { carIdx: 2, carNumber: "99", carNumberRaw: 99, userName: "" },
-      ]);
-      vi.mocked(getCarNumberFromSessionInfo).mockReturnValue("7");
-
-      expect(findAdjacentCarByNumber({}, 0, "next")).toBe(3042);
-    });
-
-    it("walks every competitor in session info — departed ones included, no pace car, no spectators (#1281)", async () => {
-      // The REAL list helper over a post-race session: every driver stays in
-      // DriverInfo after leaving, the pace car (carIdx 64) is listed with
-      // CarIsPaceCar, and a spectator entry carries a number of its own.
-      const actual = await vi.importActual<typeof import("@iracedeck/iracing-sdk")>("@iracedeck/iracing-sdk");
-      vi.mocked(getAllCarNumbers).mockImplementation(actual.getAllCarNumbers);
-      const sessionInfo = {
-        DriverInfo: {
-          Drivers: [
-            { CarIdx: 0, CarNumber: "42", CarNumberRaw: 42, UserName: "Driver A" },
-            { CarIdx: 1, CarNumber: "6", CarNumberRaw: 6, UserName: "Driver B" },
-            { CarIdx: 2, CarNumber: "66", CarNumberRaw: 66, UserName: "Driver C" },
-            { CarIdx: 30, CarNumber: "50", CarNumberRaw: 50, UserName: "Spectator", IsSpectator: 1 },
-            { CarIdx: 64, CarNumber: "0", CarNumberRaw: 0, UserName: "Pace Car", CarIsPaceCar: 1 },
-          ],
-        },
-      };
-
-      // Ascending number order: #6 → #42 → #66 → (wrap) #6. Neither #0 nor #50.
-      expect(findAdjacentCarByNumber(sessionInfo, 1, "next")).toBe(42);
-      expect(findAdjacentCarByNumber(sessionInfo, 0, "next")).toBe(66);
-      expect(findAdjacentCarByNumber(sessionInfo, 2, "next")).toBe(6);
-      expect(findAdjacentCarByNumber(sessionInfo, 1, "prev")).toBe(66);
-      // From the pace car (not listed), next re-enters at the lowest number.
-      expect(findAdjacentCarByNumber(sessionInfo, 64, "next")).toBe(6);
-    });
-
-    it("returns null when the focused car is the only car listed", () => {
-      vi.mocked(getAllCarNumbers).mockReturnValue([{ carIdx: 0, carNumber: "4", carNumberRaw: 4, userName: "" }]);
-      vi.mocked(getCarNumberFromSessionInfo).mockReturnValue("4");
-
-      expect(findAdjacentCarByNumber({}, 0, "next")).toBeNull();
-      expect(findAdjacentCarByNumber({}, 0, "prev")).toBeNull();
-    });
-  });
-
   describe("play/pause behavior", () => {
     function fakeEvent(actionId: string, settings: Record<string, unknown> = {}) {
       return {
@@ -1624,6 +1516,126 @@ describe("ReplayControl", () => {
       // A key dispatches `settings.mode` directly: "next" from focused #7 lands on #42.
       expect(mockCamera.switchNum).toHaveBeenCalledWith(42, 0, 0);
     });
+
+    it.each([
+      ["next-car-number", "next"],
+      ["prev-car-number", "previous"],
+    ] as const)(
+      "%s hands its switch to the shared car-number step (#1806), reading as it goes out",
+      async (mode, direction) => {
+        await action.onKeyDown({
+          action: { id: "ctx-1", setTitle: vi.fn(), setImage: vi.fn() },
+          payload: { settings: { mode } },
+        } as never);
+
+        expect(sendCarNumberStep).toHaveBeenCalledExactlyOnceWith(direction, expect.anything());
+
+        const reads = vi.mocked(sendCarNumberStep).mock.calls[0][1];
+
+        expect(reads.logger).toBe(action["logger"]);
+        expect(reads.telemetry()).toBe(TELEMETRY);
+        expect(reads.sessionInfo()).toEqual({});
+        expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(direction === "next" ? 42 : 4, 0, 0);
+      },
+    );
+
+    it.each([
+      ["a negative CamCarIdx", -1],
+      ["iRacing's no-car index", 255],
+      ["no CamCarIdx at all", undefined],
+    ])(
+      "with %s on camera enters the field at an end: Next the lowest number, Previous the highest (#1806, #1072)",
+      async (_name, camCarIdx) => {
+        // Once refused ("No camera target"); the shared step enters the field instead.
+        action["sdkController"].getCurrentTelemetry = vi.fn(() => ({ ...TELEMETRY, CamCarIdx: camCarIdx }) as never);
+
+        for (const mode of ["next-car-number", "prev-car-number"]) {
+          await action.onKeyDown({
+            action: { id: "ctx-1", setTitle: vi.fn(), setImage: vi.fn() },
+            payload: { settings: { mode } },
+          } as never);
+        }
+
+        expect(mockCamera.switchNum.mock.calls).toEqual([
+          [4, 0, 0],
+          [42, 0, 0],
+        ]);
+      },
+    );
+
+    it("sends nothing without telemetry, since the camera's car is unknown, and warns", async () => {
+      action["sdkController"].getCurrentTelemetry = vi.fn(() => null);
+
+      await action.onKeyDown({
+        action: { id: "ctx-1", setTitle: vi.fn(), setImage: vi.fn() },
+        payload: { settings: { mode: "next-car-number" } },
+      } as never);
+
+      expect(sendCarNumberStep).toHaveBeenCalledOnce();
+      expect(mockCamera.switchNum).not.toHaveBeenCalled();
+      expect(action["logger"].warn).toHaveBeenCalledWith(expect.stringContaining("No telemetry"));
+    });
+  });
+
+  describe("Jump to My Car key (#1806)", () => {
+    let action: ReplayControl;
+    let mockCamera: { switchNum: ReturnType<typeof vi.fn> };
+
+    beforeEach(async () => {
+      vi.clearAllMocks();
+      mockCamera = { switchNum: vi.fn(() => true) };
+
+      const { getCommands } = await import("@iracedeck/deck-iracing");
+
+      vi.mocked(getCommands).mockReturnValue({ replay: { play: vi.fn(() => true) }, camera: mockCamera } as never);
+      action = new ReplayControl();
+      action["sdkController"].getSessionInfo = vi.fn(() => ({ DriverInfo: { DriverCarIdx: 3 } }) as never);
+      await action.onWillAppear({
+        action: { id: "ctx-1", isDial: () => false, setTitle: vi.fn(), setImage: vi.fn() },
+        payload: { settings: { mode: "jump-to-my-car" } },
+      } as never);
+    });
+
+    afterEach(async () => {
+      // The pinned command surface would otherwise leak into every later describe.
+      const { getCommands } = await import("@iracedeck/deck-iracing");
+
+      vi.mocked(getCommands).mockReset();
+    });
+
+    async function press(): Promise<void> {
+      await action.onKeyDown({
+        action: { id: "ctx-1", setTitle: vi.fn(), setImage: vi.fn() },
+        payload: { settings: { mode: "jump-to-my-car" } },
+      } as never);
+    }
+
+    it("hands its switch to the shared my-car send: DriverCarIdx's car, group and camera kept", async () => {
+      vi.mocked(getCarNumberRawFromSessionInfo).mockReturnValueOnce(42);
+      await press();
+
+      expect(sendMyCar).toHaveBeenCalledOnce();
+      expect(vi.mocked(sendMyCar).mock.calls[0][0].logger).toBe(action["logger"]);
+      expect(getCarNumberRawFromSessionInfo).toHaveBeenCalledWith({ DriverInfo: { DriverCarIdx: 3 } }, 3);
+      expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(42, 0, 0);
+    });
+
+    it("needs no telemetry", async () => {
+      action["sdkController"].getCurrentTelemetry = vi.fn(() => null);
+      vi.mocked(getCarNumberRawFromSessionInfo).mockReturnValueOnce(42);
+      await press();
+
+      expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(42, 0, 0);
+    });
+
+    it("sends nothing with no player's car, and warns", async () => {
+      action["sdkController"].getSessionInfo = vi.fn(() => ({ DriverInfo: { DriverCarIdx: -1 } }) as never);
+      await press();
+
+      expect(sendMyCar).toHaveBeenCalledOnce();
+      expect(mockCamera.switchNum).not.toHaveBeenCalled();
+      expect(action["logger"].warn).toHaveBeenCalledWith(expect.stringContaining("No player's car"));
+    });
   });
 
   describe("dial surface routing (#1316)", () => {
@@ -1738,6 +1750,9 @@ describe("ReplayControl", () => {
           expect(host().canJumpToMyCar()).toBe(true);
           host().jumpToMyCar();
 
+          // The shared my-car pick (#1806): its check and its send, as the key's.
+          expect(resolveMyCar).toHaveBeenCalledWith({ DriverInfo: { DriverCarIdx: 3 } });
+          expect(sendMyCar).toHaveBeenCalledOnce();
           expect(camera.switchNum).toHaveBeenCalledExactlyOnceWith(42, 0, 0);
           expect(claim.cancelledBy).toBeNull();
         },
@@ -1753,6 +1768,17 @@ describe("ReplayControl", () => {
 
         action["sdkController"].getSessionInfo = vi.fn(() => null as never);
         expect(host().canJumpToMyCar()).toBe(false);
+      });
+
+      it("the Car # and Position switch is the shared car-number send (#1806): group and camera kept, the SDK's answer returned", async () => {
+        const { getCommands } = await import("@iracedeck/deck-iracing");
+        const camera = { switchNum: vi.fn(() => false) };
+
+        vi.mocked(getCommands).mockReturnValue({ replay: mockReplay, camera } as never);
+
+        expect(host().switchToCarNumber(3042)).toBe(false);
+        expect(sendCarNumber).toHaveBeenCalledExactlyOnceWith(3042);
+        expect(camera.switchNum).toHaveBeenCalledExactlyOnceWith(3042, 0, 0);
       });
 
       it("reads the record through the keypad's own source: a lap step lands a second before the line", async () => {

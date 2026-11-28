@@ -2,7 +2,8 @@
  * The Replay Control dial's Car # and Position modes (#1448) against the real
  * replay engine: the dial surface over the engine configured on the deck
  * mocks and `fakeReplay`, with the camera switch going out as the action
- * sends it (`camera.switchNum`). The *Testing* section of
+ * sends it: the shared car-number send (`sendCarNumber`, #1806), whose
+ * `camera.switchNum` the case records. The *Testing* section of
  * `docs/superpowers/specs/2026-10-18-issue-1448-replay-dial-camera-car-modes.md`:
  * on a quiet replay a turn switches at once; behind a Replay Markers jump it
  * switches once the jump has landed on its frame and ended, from the car on
@@ -26,6 +27,7 @@ import {
 } from "@iracedeck/replay-engine/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { carNumberStepTarget, sendCarNumber } from "../../shared/car-picks.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { engineOverDeck } from "../../shared/replay-engine-deck.test-support.js";
 import { jumpToMarkerFrame } from "../replay-markers/replay-markers-ops.js";
@@ -33,6 +35,17 @@ import { ReplayControlDialSettings } from "./replay-control-dial-settings.js";
 import { ReplayControlDialSurface } from "./replay-control-dial-surface.js";
 
 vi.mock("@iracedeck/deck-iracing", () => ({ getCommands: vi.fn() }));
+
+// The shared car picks (#1806), real, with the step and the send recorded.
+vi.mock("../../shared/car-picks.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../shared/car-picks.js")>();
+
+  return {
+    ...actual,
+    carNumberStepTarget: vi.fn(actual.carNumberStepTarget),
+    sendCarNumber: vi.fn(actual.sendCarNumber),
+  };
+});
 
 vi.mock("@iracedeck/deck-core", async () => {
   // The REAL hold preview, release classifier and throttle, as in the dial surface's own test.
@@ -182,8 +195,8 @@ describe("the Replay Control dial's Car # and Position against a real replay (#1
       recordSource,
       tapBinding: vi.fn(() => Promise.resolve(true)),
       isBindingMissing: () => false,
-      // As the action sends it.
-      switchToCarNumber: (carNumberRaw) => camera.switchNum(carNumberRaw, 0, 0),
+      // As the action sends it: the shared car-number send.
+      switchToCarNumber: (carNumberRaw) => sendCarNumber(carNumberRaw),
       racePositions: () => ORDER,
     });
   }
@@ -281,6 +294,10 @@ describe("the Replay Control dial's Car # and Position against a real replay (#1
 
       expect(seen.map((entry) => entry.what)).toEqual([switchFrom(mode, CAMERA_AT_TURN, 1)]);
       expect(sim.calls).toEqual([]);
+      // Both modes send through the shared car-number send; Car # also takes the keys' shared step (#1806).
+      expect(sendCarNumber).toHaveBeenCalledExactlyOnceWith(Number(switchFrom(mode, CAMERA_AT_TURN, 1).split(" ")[1]));
+      expect(camera.switchNum).toHaveBeenCalledWith(expect.any(Number), 0, 0);
+      expect(carNumberStepTarget).toHaveBeenCalledTimes(mode === "car-number" ? 1 : 0);
     });
 
     it("behind a Replay Markers jump switches once it has landed on its frame and ended, leaving its run standing", async () => {

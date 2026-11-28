@@ -6,13 +6,16 @@
  * `docs/superpowers/specs/2026-10-18-issue-1448-replay-dial-camera-car-modes.md`.
  *
  * - **The same targets as Camera Controls'**, shared rather than copied: Car #
- *   walks every car the session has had by car number (`computeCarNumberTarget`
- *   over `getAllCarNumbers(sessionInfo, true, true)`, no pace car, #1281), and
+ *   is the car-number step the Car # keys of both actions take
+ *   (`carNumberStepTarget`, `shared/car-picks.ts`, #1806) — every car the
+ *   session has had by car number, no pace car (#1281), a camera on no car
+ *   entering the field at an end, nothing with no telemetry — and
  *   Position walks the race order (`computeRacePositionTarget` over the
  *   canonical live order, the official `CarIdxPosition` as the fallback,
  *   `resolveRaceOrder`, `.claude/rules/race-positions.md`), a car with no
- *   position re-entering at the end. Either way the switch is
- *   `camera.switchNum` to a car NUMBER, never `switchPos`.
+ *   position re-entering at the end. Either way the switch is the shared
+ *   car-number send, `switchNum(raw, 0, 0)` to a car NUMBER through the io's
+ *   `switchToCarNumber`, never `switchPos`.
  * - **Clockwise lowers the number**, as on Camera Controls' dial (#884, #973):
  *   `#94 → #77`, `P4 → P3`, so a clockwise detent is the walk's `previous`.
  *   There is no `reverseRotation` here.
@@ -52,6 +55,7 @@ import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import { requestCameraSwitch } from "@iracedeck/replay-engine";
 
 import { type CarCycleDirection, computeCarNumberTarget } from "../../shared/car-cycling.js";
+import { carNumberStepTarget } from "../../shared/car-picks.js";
 import type { DialNeighbours } from "../../shared/dial-box.js";
 import {
   carNumberRawAtPosition,
@@ -136,12 +140,12 @@ export const carNumberMode: ReplayDialMode<ReplayDialStepIo> = {
     const name = `${direction} car by number`;
 
     return requestCarStep(io, { by: CAR_NUMBER_OWNER, label: CAR_NUMBER_LABEL, name, asked: `ticks=${ticks}` }, () => {
-      // From the camera car when the switch goes out, not at the turn.
-      const camCarIdx = cameraCarIdx(io.telemetry());
-      const target = computeCarNumberTarget(camCarIdx, allCarNumbersOf(io.sessionInfo()), direction);
+      // The keys' step (#1806), from the camera car when the switch goes out, not at the turn.
+      const telemetry = io.telemetry();
+      const target = carNumberStepTarget(telemetry, io.sessionInfo(), direction);
 
-      if (target === null) {
-        io.logger.debug(`${CAR_NUMBER_LABEL}: no other car to switch to, nothing sent (camera car ${camCarIdx})`);
+      if ("miss" in target) {
+        io.logger.debug(`${CAR_NUMBER_LABEL}: ${target.miss}, nothing sent (camera car ${cameraCarIdx(telemetry)})`);
 
         return;
       }
