@@ -160,6 +160,22 @@ export const GlobalSettingsSchema = z
       .default(false)
       .catch(false),
     /**
+     * When true, a key whose action or Mode is being replaced shows a small
+     * badge in its top-right corner (#1813). The key still works exactly as
+     * before, and its Property Inspector banner names the replacement whatever
+     * this says.
+     *
+     * Default: true, for every install, new and existing; a new field needs no
+     * migration. Uses the standard string/boolean coercion (#896), and a value
+     * of the wrong type falls back to the default rather than aborting the
+     * whole settings parse.
+     */
+    showDeprecationBadges: z
+      .union([z.boolean(), z.string()])
+      .transform((val) => val === true || val === "true")
+      .default(true)
+      .catch(true),
+    /**
      * When true, the plugin writes verbose `DEBUG`-level logs; when false it
      * logs at `INFO` (issue #609). Production default is `false` so a fresh
      * install doesn't flood its `.log` with debug detail — debug logging is

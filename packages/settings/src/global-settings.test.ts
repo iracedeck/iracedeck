@@ -1353,6 +1353,51 @@ describe("showDisconnectedState (issue #1599)", () => {
   });
 });
 
+describe("showDeprecationBadges (issue #1813)", () => {
+  const parse = (input: Record<string, unknown>): Record<string, unknown> =>
+    GlobalSettingsSchema.parse(input) as Record<string, unknown>;
+
+  it("defaults to true when the key is absent, for new and existing installs alike", () => {
+    expect(parse({}).showDeprecationBadges).toBe(true);
+    expect(parse({ showDisconnectedState: true, debugLogging: false }).showDeprecationBadges).toBe(true);
+  });
+
+  it("defaults to true when the key is explicitly undefined", () => {
+    expect(parse({ showDeprecationBadges: undefined }).showDeprecationBadges).toBe(true);
+  });
+
+  it("accepts real booleans as themselves", () => {
+    expect(parse({ showDeprecationBadges: true }).showDeprecationBadges).toBe(true);
+    expect(parse({ showDeprecationBadges: false }).showDeprecationBadges).toBe(false);
+  });
+
+  it("coerces the checkbox's string values", () => {
+    expect(parse({ showDeprecationBadges: "true" }).showDeprecationBadges).toBe(true);
+    expect(parse({ showDeprecationBadges: "false" }).showDeprecationBadges).toBe(false);
+  });
+
+  it("reads any other string as false, as every coerced boolean does", () => {
+    expect(parse({ showDeprecationBadges: "yes" }).showDeprecationBadges).toBe(false);
+    expect(parse({ showDeprecationBadges: "" }).showDeprecationBadges).toBe(false);
+  });
+
+  it("falls back to true on a value of the wrong type, without failing the whole parse", () => {
+    for (const value of [1, null, { on: false }, ["false"]]) {
+      const parsed = parse({ showDeprecationBadges: value, debugLogging: true });
+
+      expect(parsed.showDeprecationBadges).toBe(true);
+      // The `.catch` keeps the rest of the object: a neighbour still parses.
+      expect(parsed.debugLogging).toBe(true);
+    }
+  });
+
+  it("is typed as a boolean on the parsed settings", () => {
+    const value: boolean = GlobalSettingsSchema.parse({}).showDeprecationBadges;
+
+    expect(value).toBe(true);
+  });
+});
+
 describe("stored-settings salvage (issue #896 protection, now over the file)", () => {
   it("keeps the good keys when one stored value is unparseable", async () => {
     // debugLogging: 42 fails its union (no per-field catch) — the salvage
