@@ -231,6 +231,8 @@ export class ReplayMarkers extends SimIRacingAction<ReplayMarkersSettings> {
   /** The dial half of the action (#1230); every dial event routes here. */
   private readonly dialSurface = new ReplayMarkersDialSurface({
     logger: this.logger,
+    setDialImage: (action, image) => this.setDialImage(action, image),
+    setDialNameCard: (action, image) => this.setDialNameCard(action, image),
     readReplayContext: () => this.readReplayContext(),
     readTelemetry: () => this.sdkController.getCurrentTelemetry(),
   });

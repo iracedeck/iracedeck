@@ -100,6 +100,8 @@ interface AudioDialContext {
  */
 export interface AudioDialHost {
   readonly logger: ILogger;
+  setDialImage(action: IDeckActionContext, image: string): Promise<void>;
+  setDialNameCard(action: IDeckActionContext, image: string): void;
   tapBinding(settingKey: string): Promise<boolean>;
   holdBinding(actionId: string, settingKey: string): Promise<void>;
   releaseBinding(actionId: string): Promise<void>;
@@ -455,6 +457,6 @@ export class AudioDialSurface extends DialSurfaceBase<AudioDialContext, AudioCon
     if (!canvas) return;
 
     const state = this.stripState(ctx);
-    await ctx.action.setDialCanvas(svgToDataUri(renderAudioCanvasFor(canvas, state)));
+    await this.host.setDialImage(ctx.action, svgToDataUri(renderAudioCanvasFor(canvas, state)));
   }
 }

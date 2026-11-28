@@ -24,7 +24,7 @@ import type { ILogger } from "@iracedeck/logger";
 
 import { toggleStateFromLevel } from "../../icons/status-bar.js";
 import { renderDialBox, resolveDialBoxColors } from "../../shared/dial-box.js";
-import { pushDialNameIcon } from "../../shared/dial-name-icon.js";
+import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";
 import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
 import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
@@ -221,6 +221,8 @@ interface SetupBrakesDialContext {
  */
 export interface SetupBrakesDialHost {
   readonly logger: ILogger;
+  setDialImage(action: IDeckActionContext, image: string): Promise<void>;
+  setDialNameCard(action: IDeckActionContext, image: string): void;
   getTelemetry(): TelemetryData | null;
   tapBinding(settingKey: string): Promise<boolean>;
   isBindingMissing(keys: string | string[] | null | undefined): boolean;
@@ -242,7 +244,10 @@ export class SetupBrakesDialSurface extends ReleaseDialSurfaceBase<SetupBrakesDi
 
     // The deck-app image for the dial: just the action name (#775). Without
     // this the app falls back to keypad iconography for the dial slot.
-    pushDialNameIcon(action, { line1: "SETUP", line2: "BRAKES", backgroundColor: "#3a2a1a" }, this.host.logger);
+    this.host.setDialNameCard(
+      action,
+      renderDialNameIcon({ line1: "SETUP", line2: "BRAKES", backgroundColor: "#3a2a1a" }),
+    );
 
     await this.applyTriggerDescription(ctx);
     await this.renderFeedback(ctx);
@@ -563,7 +568,7 @@ export class SetupBrakesDialSurface extends ReleaseDialSurfaceBase<SetupBrakesDi
       // global-settings refresh mid-hold redraws it instead of wiping it.
       pending: ctx.preview,
     });
-    await ctx.action.setDialCanvas(svgToDataUri(boxSvg));
+    await this.host.setDialImage(ctx.action, svgToDataUri(boxSvg));
 
     // Reset the change-detector baseline so this pushed feedback doesn't
     // immediately re-fire the render-on-change path on the next telemetry tick.

@@ -263,6 +263,8 @@ export class SetupBrakes extends SimIRacingAction<SetupBrakesSettings> {
    */
   private readonly dialSurface = new SetupBrakesDialSurface({
     logger: this.logger,
+    setDialImage: (action, image) => this.setDialImage(action, image),
+    setDialNameCard: (action, image) => this.setDialNameCard(action, image),
     getTelemetry: () => this.sdkController.getCurrentTelemetry(),
     tapBinding: (settingKey) => this.tapBinding(settingKey),
     isBindingMissing: (keys) => this.isBindingMissing(keys),

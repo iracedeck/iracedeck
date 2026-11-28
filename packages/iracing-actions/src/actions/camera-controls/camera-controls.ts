@@ -1223,6 +1223,8 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
    */
   private readonly dialSurface = new CameraDialSurface({
     logger: this.logger,
+    setDialImage: (action, image) => this.setDialImage(action, image),
+    setDialNameCard: (action, image) => this.setDialNameCard(action, image),
     getTelemetry: () => this.sdkController.getCurrentTelemetry(),
     getSessionInfo: () => this.sdkController.getSessionInfo(),
     // Canonical live race order (race-positions.md) — the dial's race-position

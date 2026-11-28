@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resolveDialBoxColors } from "../../shared/dial-box.js";
+import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { describeLateInput } from "../../shared/dial-late-input.test-support.js";
 import { actionPressShapes, describePressShapes } from "../../shared/press-shape.test-support.js";
 import {
@@ -48,6 +49,8 @@ vi.mock("@iracedeck/deck-core", async () => {
       extend: (shape: never) => z.object(shape).passthrough(),
     },
     ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+      setDialImage = passThroughDialFunnel().setDialImage;
+      setDialNameCard = passThroughDialFunnel().setDialNameCard;
       logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
       sdkController = { subscribe: vi.fn(), unsubscribe: vi.fn(), getCurrentTelemetry: vi.fn(() => null) };
       setKeyImage = vi.fn().mockResolvedValue(undefined);

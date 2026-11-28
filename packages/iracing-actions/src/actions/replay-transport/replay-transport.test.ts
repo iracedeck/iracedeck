@@ -3,6 +3,7 @@ import { pressReplayCommand } from "@iracedeck/replay-engine";
 import { cursorTestEvent, type ReplayCursorProbe, stageReplayCursorProbe } from "@iracedeck/replay-engine/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { engineOverDeck } from "../../shared/replay-engine-deck.test-support.js";
 import { generateReplayTransportSvg, ReplayTransport, ReplayTransportSettings } from "./replay-transport.js";
 
@@ -61,6 +62,8 @@ vi.mock("@iracedeck/deck-core", () => ({
     safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
   },
   ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+    setDialImage = passThroughDialFunnel().setDialImage;
+    setDialNameCard = passThroughDialFunnel().setDialNameCard;
     logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     sdkController = { subscribe: vi.fn(), unsubscribe: vi.fn() };
     setKeyImage = vi.fn();

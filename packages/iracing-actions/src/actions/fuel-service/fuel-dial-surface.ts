@@ -38,7 +38,7 @@ import type { SessionInfo, TelemetryData } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
 
 import { borderColorForState } from "../../icons/status-bar.js";
-import { pushDialNameIcon } from "../../shared/dial-name-icon.js";
+import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import { persistDialPatch } from "../../shared/dial-persist.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";
 import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
@@ -240,6 +240,8 @@ interface FuelDialContext {
  */
 export interface FuelDialHost {
   readonly logger: ILogger;
+  setDialImage(action: IDeckActionContext, image: string): Promise<void>;
+  setDialNameCard(action: IDeckActionContext, image: string): void;
   getTelemetry(): TelemetryData | null;
   getSessionInfo(): SessionInfo | null;
   tapBinding(settingKey: string): Promise<boolean>;
@@ -605,7 +607,10 @@ export class FuelDialSurface extends ReleaseDialSurfaceBase<FuelDialContext, Fue
 
     // The deck-app image for the dial: just the action name (#775). Without
     // this the app falls back to keypad iconography for the dial slot.
-    pushDialNameIcon(action, { line1: "FUEL", line2: "SERVICE", backgroundColor: "#3a2a2a" }, this.host.logger);
+    this.host.setDialNameCard(
+      action,
+      renderDialNameIcon({ line1: "FUEL", line2: "SERVICE", backgroundColor: "#3a2a2a" }),
+    );
 
     // Start the periodic display refresh so the bar + value track live burn.
     this.startDisplayTimer(ctx);
@@ -1882,7 +1887,7 @@ export class FuelDialSurface extends ReleaseDialSurfaceBase<FuelDialContext, Fue
       ctx.preview,
     ] as const;
 
-    await ctx.action.setDialCanvas(svgToDataUri(renderFuelCanvasFor(canvas, renderArgs)));
+    await this.host.setDialImage(ctx.action, svgToDataUri(renderFuelCanvasFor(canvas, renderArgs)));
 
     // Reset the change-detector baseline so a pushed feedback (rotate/press/
     // heartbeat) doesn't immediately re-fire the render-on-change path next tick.

@@ -175,6 +175,8 @@ export class CockpitMisc extends SimIRacingAction<CockpitMiscSettings> {
    */
   private readonly dialSurface = new CockpitMiscDialSurface({
     logger: this.logger,
+    setDialImage: (action, image) => this.setDialImage(action, image),
+    setDialNameCard: (action, image) => this.setDialNameCard(action, image),
     getTelemetry: () => this.sdkController.getCurrentTelemetry(),
     tapBinding: (settingKey) => this.tapBinding(settingKey),
     isBindingMissing: (keys) => this.isBindingMissing(keys),

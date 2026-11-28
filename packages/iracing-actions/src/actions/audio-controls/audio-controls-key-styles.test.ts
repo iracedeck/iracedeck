@@ -8,6 +8,7 @@
 import { dataUriToSvg } from "@iracedeck/deck-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { parseAudioControlsSettings } from "./audio-controls-settings.js";
 import {
   AudioControls,
@@ -72,6 +73,8 @@ vi.mock("@iracedeck/deck-core", async (importOriginal) => {
     // REAL zod semantics for the action's own fields; the CommonSettings base fields are absent.
     CommonSettings: { extend: (shape: never) => z.object(shape).passthrough() },
     ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+      setDialImage = passThroughDialFunnel().setDialImage;
+      setDialNameCard = passThroughDialFunnel().setDialNameCard;
       logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
       setKeyImage = vi.fn().mockResolvedValue(undefined);
       setRegenerateCallback = vi.fn();

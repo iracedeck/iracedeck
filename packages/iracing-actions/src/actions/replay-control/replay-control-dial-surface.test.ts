@@ -37,6 +37,7 @@ import {
 import type { ReplaySessionStore } from "@iracedeck/replay-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { labelClearsSideMarks } from "../../shared/dial-label-fit.js";
 import { describeLateInput } from "../../shared/dial-late-input.test-support.js";
 import { describePressShapes } from "../../shared/press-shape.test-support.js";
@@ -275,6 +276,7 @@ const host = {
 function makeSurface(): ReplayControlDialSurface {
   return new ReplayControlDialSurface({
     logger: logger as never,
+    ...passThroughDialFunnel(),
     inReplay: () => env.state?.getReplayState().inReplay ?? env.inReplay,
     telemetry: host.telemetry,
     jumpToLive: host.jumpToLive,

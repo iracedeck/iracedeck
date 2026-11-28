@@ -19,7 +19,7 @@
  * In a host built by hand:
  *
  * ```typescript
- * import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
+ * import { passThroughDialFunnel } from "<path to shared>/dial-funnel.test-support.js";
  *
  * const host = { ...passThroughDialFunnel(), tapBinding: vi.fn(), … };
  * ```
@@ -31,7 +31,7 @@
  *
  * ```typescript
  * vi.mock("@iracedeck/deck-core", async () => {
- *   const { passThroughDialFunnel } = await import("../../shared/dial-funnel.test-support.js");
+ *   const { passThroughDialFunnel } = await import("<path to shared>/dial-funnel.test-support.js");
  *   const funnel = passThroughDialFunnel();
  *
  *   return {

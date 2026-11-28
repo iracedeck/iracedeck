@@ -1,52 +1,37 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { pushDialNameIcon } from "./dial-name-icon.js";
+import { renderDialNameIcon } from "./dial-name-icon.js";
 
 vi.mock("@iracedeck/deck-core", () => ({
-  escapeXml: (s: string) => s,
+  escapeXml: (s: string) =>
+    s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"),
   svgToDataUri: (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`,
 }));
 
-const logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), createScope: vi.fn() };
 const ARGS = { line1: "SETUP", line2: "FUEL", backgroundColor: "#1a2a3a" };
 
-function context(canvas: { id: string; width: number; height: number } | null) {
-  return { id: "c", dialCanvas: () => canvas, setImage: vi.fn().mockResolvedValue(undefined) };
+function decode(uri: string): string {
+  return decodeURIComponent(uri.slice("data:image/svg+xml,".length));
 }
 
-describe("pushDialNameIcon (#1013)", () => {
-  it("pushes the two-line name card on the Stream Deck+ strip profile (the app's dial slot image)", async () => {
-    const ctx = context({ id: "sd-plus-strip", width: 200, height: 100 });
-
-    pushDialNameIcon(ctx as never, ARGS, logger as never);
-    await Promise.resolve();
-
-    expect(decodeURIComponent(ctx.setImage.mock.calls[0][0])).toContain(">FUEL<");
+describe("renderDialNameIcon (#1013, #1670)", () => {
+  it("renders a data URI", () => {
+    expect(renderDialNameIcon(ARGS)).toMatch(/^data:image\/svg\+xml,/);
   });
 
-  it("pushes nothing on the knob profile, where setImage IS the live screen", () => {
-    const ctx = context({ id: "stream-dock-knob", width: 176, height: 112 });
+  it("draws the two lines on the action's background colour", () => {
+    const svg = decode(renderDialNameIcon(ARGS));
 
-    pushDialNameIcon(ctx as never, ARGS, logger as never);
-
-    expect(ctx.setImage).not.toHaveBeenCalled();
+    expect(svg).toContain(">SETUP<");
+    expect(svg).toContain(">FUEL<");
+    expect(svg).toContain('fill="#1a2a3a"');
   });
 
-  it("pushes nothing where there is no dial canvas at all", () => {
-    const ctx = context(null);
+  it("escapes the strings so a caller cannot break the markup", () => {
+    const svg = decode(renderDialNameIcon({ line1: "A<B", line2: "C&D", backgroundColor: '"x' }));
 
-    pushDialNameIcon(ctx as never, ARGS, logger as never);
-
-    expect(ctx.setImage).not.toHaveBeenCalled();
-  });
-
-  it("logs a failed push at debug instead of rejecting", async () => {
-    const ctx = context({ id: "sd-plus-strip", width: 200, height: 100 });
-    ctx.setImage.mockRejectedValueOnce(new Error("gone"));
-
-    pushDialNameIcon(ctx as never, ARGS, logger as never);
-    await new Promise((r) => setTimeout(r, 0));
-
-    expect(logger.debug).toHaveBeenCalledWith(expect.stringContaining("gone"));
+    expect(svg).toContain(">A&lt;B<");
+    expect(svg).toContain(">C&amp;D<");
+    expect(svg).toContain('fill="&quot;x"');
   });
 });

@@ -25,6 +25,7 @@ import { borderColorForState, statusBarNA, statusBarOff, statusBarOn } from "../
 import { CAR_CYCLE_BINDING_KEYS } from "../../shared/car-cycle-bindings.js";
 import { _resetSelectIntents, getSelectIntent } from "../../shared/car-select-intent.js";
 import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
+import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { describePressShapeRouting } from "../../shared/press-shape.test-support.js";
 import { engineOverDeck } from "../../shared/replay-engine-deck.test-support.js";
 import keyBindings from "../data/key-bindings.json" with { type: "json" };
@@ -248,6 +249,8 @@ vi.mock("@iracedeck/deck-core", async () => ({
   ConnectionStateAwareAction: class MockConnectionStateAwareAction
     extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
   {
+    setDialImage = passThroughDialFunnel().setDialImage;
+    setDialNameCard = passThroughDialFunnel().setDialNameCard;
     logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     sdkController = { subscribe: vi.fn(), unsubscribe: vi.fn(), getCurrentTelemetry: vi.fn(), getSessionInfo: vi.fn() };
     tapBinding = vi.fn().mockResolvedValue(undefined);

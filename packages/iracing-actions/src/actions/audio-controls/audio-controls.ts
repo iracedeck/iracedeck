@@ -275,6 +275,8 @@ export class AudioControls extends ConnectionStateAwareAction<AudioControlsSetti
   /** The dial half of the action; all IDeck dial events route here (#782). */
   private readonly dialSurface = new AudioDialSurface({
     logger: this.logger,
+    setDialImage: (action, image) => this.setDialImage(action, image),
+    setDialNameCard: (action, image) => this.setDialNameCard(action, image),
     tapBinding: (settingKey) => this.tapBinding(settingKey),
     holdBinding: (actionId, settingKey) => this.holdBinding(actionId, settingKey),
     releaseBinding: (actionId) => this.releaseBinding(actionId),

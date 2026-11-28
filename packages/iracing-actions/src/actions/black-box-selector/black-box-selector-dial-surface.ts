@@ -76,7 +76,7 @@ import z from "zod";
 
 import { BLACK_BOX_CONTROL_KEYS, BLACK_BOX_GLOBAL_KEYS, type BlackBoxId } from "../../shared/black-box.js";
 import { dialAppearanceFields, resolveDialBoxColors } from "../../shared/dial-box.js";
-import { pushDialNameIcon } from "../../shared/dial-name-icon.js";
+import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import { persistDialPatch } from "../../shared/dial-persist.js";
 import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
 import { type DialGestures, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
@@ -388,6 +388,8 @@ interface BlackBoxDialContext {
 
 export interface BlackBoxSelectorDialHost {
   readonly logger: ILogger;
+  setDialImage(action: IDeckActionContext, image: string): Promise<void>;
+  setDialNameCard(action: IDeckActionContext, image: string): void;
   tapBinding(settingKey: string): Promise<boolean>;
   isBindingMissing(keys: string | string[] | null | undefined): boolean;
 }
@@ -401,7 +403,7 @@ export class BlackBoxSelectorDialSurface extends ReleaseDialSurfaceBase<BlackBox
     const ctx = this.ensureContext(action, dial);
     ctx.dial = dial;
 
-    pushDialNameIcon(action, { line1: "BLACK", line2: "BOX", backgroundColor: "#2a2a2a" }, this.host.logger);
+    this.host.setDialNameCard(action, renderDialNameIcon({ line1: "BLACK", line2: "BOX", backgroundColor: "#2a2a2a" }));
 
     await this.applyTriggerDescription(ctx);
     this.scheduleRender(ctx, true);
@@ -864,7 +866,7 @@ export class BlackBoxSelectorDialSurface extends ReleaseDialSurfaceBase<BlackBox
     ctx.lastRenderSig = signature;
 
     try {
-      await ctx.action.setDialCanvas(svgToDataUri(svg));
+      await this.host.setDialImage(ctx.action, svgToDataUri(svg));
     } catch (err) {
       // The frame never reached the strip: forget it, unless a later frame has
       // started since, so the next refresh draws it rather than skipping.

@@ -32,7 +32,7 @@ import type { ILogger } from "@iracedeck/logger";
 import z from "zod";
 
 import { dialAppearanceFields, renderDialBox, resolveDialBoxColors } from "../../shared/dial-box.js";
-import { pushDialNameIcon } from "../../shared/dial-name-icon.js";
+import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
 import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
 
@@ -192,6 +192,8 @@ interface SplitsDeltaCycleDialContext {
  */
 export interface SplitsDeltaCycleDialHost {
   readonly logger: ILogger;
+  setDialImage(action: IDeckActionContext, image: string): Promise<void>;
+  setDialNameCard(action: IDeckActionContext, image: string): void;
   tapBinding(settingKey: string): Promise<boolean>;
   isBindingMissing(keys: string | string[] | null | undefined): boolean;
 }
@@ -212,7 +214,10 @@ export class SplitsDeltaCycleDialSurface extends ReleaseDialSurfaceBase<SplitsDe
     // The deck-app image for the dial: just the action name, on the Stream
     // Deck+ strip profile only (#1013). Without this the app falls back to
     // keypad iconography for the dial slot.
-    pushDialNameIcon(action, { line1: "SPLITS", line2: "DELTA", backgroundColor: "#412244" }, this.host.logger);
+    this.host.setDialNameCard(
+      action,
+      renderDialNameIcon({ line1: "SPLITS", line2: "DELTA", backgroundColor: "#412244" }),
+    );
 
     await this.applyTriggerDescription(ctx);
     await this.renderFeedback(ctx);
@@ -390,6 +395,6 @@ export class SplitsDeltaCycleDialSurface extends ReleaseDialSurfaceBase<SplitsDe
       colors: resolveDialBoxColors(ctx.dial.colors, ACCENT_COLOR),
       bindingMissing: this.computeBindingMissing(),
     });
-    await ctx.action.setDialCanvas(svgToDataUri(boxSvg));
+    await this.host.setDialImage(ctx.action, svgToDataUri(boxSvg));
   }
 }

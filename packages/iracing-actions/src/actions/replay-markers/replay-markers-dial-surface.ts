@@ -29,7 +29,7 @@ import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
 
 import { type DialBoxArgs, type DialSideMarks, renderDialBox, resolveDialBoxColors } from "../../shared/dial-box.js";
-import { pushDialNameIcon } from "../../shared/dial-name-icon.js";
+import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";
 import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
 import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
@@ -109,6 +109,8 @@ interface BuiltFrame {
 /** What the dial surface needs from the owning action. */
 export interface ReplayMarkersDialHost {
   readonly logger: ILogger;
+  setDialImage(action: IDeckActionContext, image: string): Promise<void>;
+  setDialNameCard(action: IDeckActionContext, image: string): void;
   /** The replay context, read fresh: connection, store, telemetry and frame, and the SubSessionID scope. */
   readReplayContext(): ReplayContextResult;
   /** The latest telemetry, read live: a jump polls it while it waits for the pause and for the landing. */
@@ -219,10 +221,9 @@ export class ReplayMarkersDialSurface extends ReleaseDialSurfaceBase<
     const ctx = this.ensureContext(action, dial);
 
     // The deck-app image for the dial slot: the action name (#775); strip only.
-    pushDialNameIcon(
+    this.host.setDialNameCard(
       action,
-      { line1: "REPLAY", line2: "MARKERS", backgroundColor: NAME_CARD_BACKGROUND },
-      this.host.logger,
+      renderDialNameIcon({ line1: "REPLAY", line2: "MARKERS", backgroundColor: NAME_CARD_BACKGROUND }),
     );
     this.registerBusy(ctx);
     await this.applyTriggerDescription(ctx);
@@ -688,7 +689,7 @@ export class ReplayMarkersDialSurface extends ReleaseDialSurfaceBase<
     ctx.lastRenderSig = sig;
 
     try {
-      await ctx.action.setDialCanvas(svgToDataUri(renderDialBox(canvas, args)));
+      await this.host.setDialImage(ctx.action, svgToDataUri(renderDialBox(canvas, args)));
     } catch (err) {
       // Pushes run from timers with no caller left to catch a rejection; the
       // next tick retries, since this frame never reached the screen.

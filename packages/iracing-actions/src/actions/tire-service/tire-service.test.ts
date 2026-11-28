@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import {
   areAllTiresOn,
   areLeftTiresOn,
@@ -93,6 +94,8 @@ vi.mock("@iracedeck/deck-core", () => ({
     safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
   },
   ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+    setDialImage = passThroughDialFunnel().setDialImage;
+    setDialNameCard = passThroughDialFunnel().setDialNameCard;
     logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     sdkController = {
       subscribe: vi.fn(),
