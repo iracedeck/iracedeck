@@ -75,10 +75,10 @@ describe("migrateUseViewedCarToDriverTarget", () => {
     expect(result.migrated).toEqual({});
   });
 
-  it("backfills viewed-car for a key added before 1.15.0 that never wrote useViewedCar", () => {
+  it("backfills viewed-car for a key added before #491 that never wrote useViewedCar", () => {
     // Pre-#491 button: the user never toggled the "Use Viewed Car" checkbox, so
     // useViewedCar was never persisted to Stream Deck storage. A stamp below
-    // 1.15.0 proves the key was added under the old viewed-car default —
+    // 1.15.0-rc.1 proves the key was added under the old viewed-car default —
     // preserve that intent rather than flipping to the "type-in-chat" default.
     const result = migrateUseViewedCarToDriverTarget({
       mode: "dq-driver",
@@ -93,8 +93,8 @@ describe("migrateUseViewedCarToDriverTarget", () => {
     });
   });
 
-  it.each(["0.0.0", "1.13.1", "1.14.9", "1.15.0-rc.0", "1.15.0-rc.1"])(
-    "treats a key stamped %s (below 1.15.0) as implicit legacy",
+  it.each(["0.0.0", "1.13.1", "1.14.9", "1.15.0-dev.3", "1.15.0-rc.0"])(
+    "treats a key stamped %s (before #491 shipped) as implicit legacy",
     (addedWithVersion) => {
       const result = migrateUseViewedCarToDriverTarget({ mode: "dq-driver", addedWithVersion });
 
@@ -103,11 +103,11 @@ describe("migrateUseViewedCarToDriverTarget", () => {
     },
   );
 
-  it.each(["1.15.0", "1.15.1", "1.16.0", "3.10.0", "3.10.0-dev.1"])(
+  it.each(["1.15.0-rc.1", "1.15.0-rc.2", "1.15.0", "1.15.1", "1.16.0", "3.10.0", "3.10.0-dev.1"])(
     "keeps the type-in-chat default for a key stamped %s (#1817)",
     (addedWithVersion) => {
       // The PI never stores the driverTarget default, so a key added at or
-      // after 1.15.0 reaches every later settings event with its stamp and no
+      // after 1.15.0-rc.1 reaches every later settings event with its stamp and no
       // driverTarget. That must not read as a pre-#491 key.
       const result = migrateUseViewedCarToDriverTarget({ mode: "dq-driver", addedWithVersion });
 
@@ -116,7 +116,7 @@ describe("migrateUseViewedCarToDriverTarget", () => {
     },
   );
 
-  it("never backfills a post-1.15.0 key, however many settings events it sees (#1817)", () => {
+  it("never backfills a post-#491 key, however many settings events it sees (#1817)", () => {
     let settings: Record<string, unknown> = { mode: "dq-driver", addedWithVersion: "3.10.0" };
 
     for (let event = 0; event < 3; event++) {

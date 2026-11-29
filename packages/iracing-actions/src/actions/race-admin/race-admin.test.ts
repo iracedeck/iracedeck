@@ -1815,7 +1815,7 @@ describe("RaceAdmin", () => {
     });
 
     it("backfills driverTarget=viewed-car for pre-existing buttons that never wrote useViewedCar", async () => {
-      // Regression for CodeRabbit catch on PR #495: pre-1.15.0 buttons whose
+      // Regression for CodeRabbit catch on PR #495: pre-#491 buttons whose
       // users never toggled the "Use Viewed Car" checkbox have neither
       // useViewedCar nor driverTarget in saved settings. Without backfill
       // they'd silently flip to the new "type-in-chat" default.
@@ -1831,9 +1831,9 @@ describe("RaceAdmin", () => {
       expect(persisted.useViewedCar).toBeUndefined();
     });
 
-    it("does not backfill a button added at or after 1.15.0 (#1817)", async () => {
+    it("does not backfill a button added at or after 1.15.0-rc.1 (#1817)", async () => {
       const action = new RaceAdmin();
-      const ev = makeWillAppearEvent({ mode: "dq-driver", addedWithVersion: "1.15.0" });
+      const ev = makeWillAppearEvent({ mode: "dq-driver", addedWithVersion: "1.15.0-rc.1" });
 
       await action.onWillAppear(ev as never);
 

@@ -3,11 +3,15 @@ import { lt, valid } from "semver";
 import { RACE_ADMIN_MODE_META } from "./race-admin-modes.js";
 
 /**
- * The version from which Race Admin has `driverTarget` and defaults to Type in
- * Chat (#491). No plain 1.15.0 was tagged: #491 first shipped in 1.15.0-rc.1
- * and first went stable in 1.15.1, so every stamp at or above this is post-#491.
+ * The first published build whose Race Admin has `driverTarget` and defaults
+ * to Type in Chat (#491): 1.15.0-rc.0 shipped without it, 1.15.0-rc.1 with it,
+ * no plain 1.15.0 was tagged and 1.15.1 was the first stable. Under semver a
+ * pre-release sorts below its release, so the cutoff is rc.1 itself, not
+ * 1.15.0, which would read rc.1 keys as legacy. Development builds made
+ * between #491 and the rc.1 bump also stamped 1.15.0-rc.0 and stay legacy:
+ * no version can tell them apart.
  */
-const DRIVER_TARGET_INTRODUCED = "1.15.0";
+const DRIVER_TARGET_INTRODUCED = "1.15.0-rc.1";
 
 /**
  * Whether a key's `addedWithVersion` stamp proves it was added before
@@ -40,13 +44,12 @@ function predatesDriverTarget(addedWithVersion: unknown): boolean {
  *
  * Every other key without `driverTarget` falls through unchanged so Zod's
  * `"type-in-chat"` default applies: a fresh button (no `addedWithVersion` yet),
- * and a button added at or after 1.15.0 (#1817). The PI never stores the
+ * and a button added at or after 1.15.0-rc.1 (#1817). The PI never stores the
  * `driverTarget` default, so a new key's own stamp must not make it read as
  * legacy, or it would flip to viewed-car on its next settings event. A stamp
  * that is not a valid semver version is not treated as legacy either: the base
  * only ever writes the plugin version, so nothing proves such a key predates
- * #491. Pre-release stamps of 1.15.0 (`1.15.0-rc.x`) sort below it and stay
- * legacy, as they were before #1817.
+ * #491.
  *
  * A key made before the stamp existed (1.3.0–1.12.x) is stamped with the
  * current version on its first appearance under a newer build, so this
@@ -113,7 +116,7 @@ export function migrateUseViewedCarToDriverTarget(raw: unknown): {
     };
   }
 
-  // Case 3: implicit legacy — a button added before 1.15.0 that never wrote
+  // Case 3: implicit legacy — a button added before #491 that never wrote
   // useViewedCar. Backfill viewed-car to preserve prior intent.
   if (predatesDriverTarget(record.addedWithVersion)) {
     return {

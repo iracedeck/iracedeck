@@ -291,7 +291,7 @@ export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
    * Whether the key needs migrating is judged first on the settings the host
    * delivered, then applied to the record, which by now also holds this
    * appearance's `addedWithVersion` stamp from `BaseAction`. A stamp alone
-   * does not make a key implicit legacy; only one below 1.15.0 does (#1817).
+   * does not make a key implicit legacy; only one from before #491 does (#1817).
    * So a new key keeps the `type-in-chat` default on every later event too —
    * the host's echo of the stamp, a PI change, its next appearance — although
    * the PI never stores a `driverTarget`.
