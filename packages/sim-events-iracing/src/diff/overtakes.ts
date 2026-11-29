@@ -303,6 +303,7 @@ export function diffOvertakes(
       values.positionJustReleased,
       carClasses,
       classSpace,
+      values.paceCarIdx,
     );
 
   // Retirement classification (issues #603, #1758): latch the flag while a
@@ -522,7 +523,11 @@ export function diffOvertakes(
  * every race: a car whose readable class differs from the player's never
  * counts, and in a multi-class race neither does one with an unreadable
  * class. Within one class the overall order and the class order agree, so
- * comparing overall ranks of same-class cars compares class positions.
+ * comparing overall ranks of same-class cars compares class positions. The
+ * pace car never counts either, excluded by its index rather than left to its
+ * class id: the canonical order carries no pace-car filter, and a class-id
+ * convention is not a guarantee (#933), while it leaving the world is never a
+ * retirement.
  */
 function isRetirementGain(
   prevOrder: readonly number[],
@@ -532,6 +537,7 @@ function isRetirementGain(
   justReleased: ReadonlySet<number>,
   carClasses: readonly number[] | undefined,
   isMultiClass: boolean,
+  paceCarIdx: number | null,
 ): boolean {
   const prevPlayerRank = prevOrder[playerCarIdx];
   const currentPlayerRank = currentPositions[playerCarIdx];
@@ -546,7 +552,7 @@ function isRetirementGain(
   }
 
   for (let i = 0; i < prevOrder.length; i++) {
-    if (i === playerCarIdx) continue;
+    if (i === playerCarIdx || i === paceCarIdx) continue;
 
     const prevRank = prevOrder[i];
 

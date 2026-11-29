@@ -1550,11 +1550,12 @@ describe("diffOvertakes — finished / retired cars (#603)", () => {
     now: number,
     emit: (event: PendingEvent) => void,
     isMultiClass: boolean | null = null,
+    values: Partial<OvertakeTickValues> = {},
   ): void {
     updatePositionTracking(state, tel);
     const frozen = calculateFrozenRacePositions(state, tel);
 
-    diffOvertakes(state, tel, PLAYER_IDX, true, isMultiClass, TRACK_LENGTH_M, now, emit, frozen);
+    diffOvertakes(state, tel, PLAYER_IDX, true, isMultiClass, TRACK_LENGTH_M, now, emit, frozen, values);
   }
 
   /**
@@ -1884,6 +1885,45 @@ describe("diffOvertakes — finished / retired cars (#603)", () => {
         emit,
         isMultiClass,
       );
+
+      const fires = overtakeEvents(events);
+      expect(fires).toHaveLength(1);
+      expect((fires[0]!.data as { fromRetirement?: boolean }).fromRetirement).toBe(flagged ? true : undefined);
+    },
+  );
+
+  it.each([
+    { name: "the pace car's index is known", paceCarIdx: 1, flagged: false },
+    { name: "no pace car is known (control)", paceCarIdx: null, flagged: true },
+  ])(
+    "never counts a frozen pace car ahead by its index, without CarIdxClass to screen it: $name",
+    ({ paceCarIdx, flagged }) => {
+      const state = createInitialState();
+      const { events, emit } = collect();
+      // Single-class, no CarIdxClass: the class screen passes every car, so
+      // only the index can leave the pace car (car 1, held ahead) out (#933).
+      const values = { paceCarIdx };
+
+      tickAt(state, mkTel([0.5, 0.6, 0.505]), 0, emit, false, values);
+
+      const lc1 = [5, 5, 5];
+      const dp1 = [0.502, 0.6, 0.506];
+      const ts1 = [TrkLoc.OnTrack, TrkLoc.OnTrack, TrkLoc.OnTrack];
+
+      vanishCar(lc1, dp1, ts1, 1);
+      tickAt(state, mkTel(dp1, { lapCompleted: lc1, trackSurface: ts1 }), 100, emit, false, values);
+      expect(state.positionFrozen.has(1)).toBe(true);
+
+      const lc2 = [5, 5, 5];
+      const dp2 = [0.515, 0.6, 0.504];
+      const ts2 = [TrkLoc.OnTrack, TrkLoc.OnTrack, TrkLoc.OnTrack];
+
+      vanishCar(lc2, dp2, ts2, 1);
+      tickAt(state, mkTel(dp2, { lapCompleted: lc2, trackSurface: ts2 }), 200, emit, false, values);
+      expect(state.overtakes.pendingGainPos).toBeGreaterThan(0);
+      expect(state.overtakes.pendingGainFromRetirement).toBe(flagged);
+
+      tickAt(state, mkTel(dp2, { lapCompleted: lc2, trackSurface: ts2 }), 200 + OVERTAKE_HOLD_MS, emit, false, values);
 
       const fires = overtakeEvents(events);
       expect(fires).toHaveLength(1);
