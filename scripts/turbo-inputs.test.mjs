@@ -1611,7 +1611,10 @@ describe("turbo hashes every file a cached task reads (#1491)", () => {
     }, WHOLE_MODEL_TIMEOUT_MS);
     return (compute) => {
       let read = () => {
-        throw new Error("read a precomputed result before its block's beforeAll ran");
+        throw new Error(
+          "this precomputed result was never computed: its block's beforeAll did not reach it " +
+            `(it timed out after ${WHOLE_MODEL_TIMEOUT_MS} ms), or has not run yet`,
+        );
       };
       pending.push(() => {
         try {
