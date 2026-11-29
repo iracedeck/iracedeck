@@ -198,6 +198,20 @@ describe("updateGitConfig", () => {
     expect(read("remote.origin.fetch")).toBe("+refs/heads/*:refs/remotes/origin/*");
     expect(read("remote.origin.push")).toBe("refs/heads/master");
   });
+
+  it("keeps a quote open across a continuation, where a # is text, not a comment", () => {
+    const quoted = ['[remote "origin"]', '\turl = "a\\', "#b\\", 'c"', "\tfetch = kept", ""].join("\n");
+    const file = path.join(work, "quoted-continued.gitconfig");
+    const read = (key) => fx.git(work, "config", "--file", file, "--get", key);
+
+    writeFileSync(file, quoted);
+    // The control: git reads one url over three lines, the # inside its quote.
+    expect(read("remote.origin.url")).toBe("a#bc");
+
+    writeFileSync(file, updateGitConfig(quoted, { "remote.origin.url": "D:/new.git" }));
+    expect(read("remote.origin.url")).toBe("D:/new.git");
+    expect(read("remote.origin.fetch")).toBe("kept");
+  });
 });
 
 describe("createGitFixture", { timeout: 30_000 }, () => {
