@@ -3649,7 +3649,8 @@ describe("the program-word rewrite's review round (#1606)", () => {
       "env FOO=1 $R gh pr merge 5 --squash",
     ])("the merge gate fires on %s", (c) =>
       expect(deny(c, ctx({ prView: green }))).toMatch(
-        /cannot read whole|Could not read the repository|targets other\/repo|env may take for an assignment/,
+        // #1819: an expanding word where env reads its options may be `-S`, refused first.
+        /cannot read whole|Could not read the repository|targets other\/repo|env may take for an assignment|env splitting a string/,
       ),
     );
     it("judges a plain env assignment, quoted, as it judges the bare one", () => {
@@ -3658,11 +3659,16 @@ describe("the program-word rewrite's review round (#1606)", () => {
     });
     it("refuses a commit behind an env that names its repository", () => {
       expect(deny(`env 'GIT_DIR=x' git commit -m x`)).toMatch(/git -C <dir> commit/);
-      expect(deny("env $G git commit -m x")).toMatch(/judged as `GIT_DIR=\$G`/);
+      expect(deny("env FOO=1 $G git commit -m x")).toMatch(/judged as `GIT_DIR=\$G`/);
     });
-    it("passes an expanding env argument ahead of a command no rule names", () => {
-      passes("env $R pnpm build");
-      passes(`env "$R" ls`);
+    // #1819: where env still reads its options, an expanding word may be its
+    // `-S`, so a command no rule names is refused there too; past an
+    // assignment env reads none, and the word is judged as before.
+    it("refuses an expanding env argument where env reads options, and passes one past an assignment", () => {
+      expect(stopped("env $R pnpm build")).toContain("env splitting a string into a command");
+      expect(stopped(`env "$R" ls`)).toContain("env splitting a string into a command");
+      expect(stopped("env $G git commit -m x")).toContain("env splitting a string into a command");
+      passes("env FOO=1 $R pnpm build");
     });
   });
 
@@ -6087,6 +6093,12 @@ describe("a package runner's program word reaches every guard (#1819)", () => {
     expect(asks("pnpm exec git push origin v1.2.3")).toMatch(/tag/i);
     expect(asks("npx git push origin v1.2.3")).toMatch(/tag/i);
   });
+  // An expanding option word ahead of env's program may be its `-S`.
+  it.each([`env "$O" 'gh pr merge 7'`, `env -"$X" 'gh pr merge 7'`, `env "$(printf -- -S)" 'gh pr merge 7'`])(
+    "refuses %s as env splitting a string",
+    (c) => expect(refused(c)).toContain("(env splitting a string into a command)"),
+  );
+  it.each([`env FOO="$X" gh pr view 7`, `env -u "$X" gh pr view 7`])("passes %s", (c) => passes(c));
   it("denies an integration push under a runner", () =>
     expect(deny("npx git push origin integration")).toMatch(/never pushed/));
   // npm runs its exec where it was typed, so its git is judged there.

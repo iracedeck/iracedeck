@@ -3285,6 +3285,34 @@ describe("a package runner's program word is a program word (#1819)", () => {
     expect(lexer.refusedForms(c)).toEqual([]),
   );
 
+  // An option word ahead of env's program that expands may be `-S`; so may
+  // the program word itself, with a word after it.
+  it.each([
+    `env "$O" 'gh pr merge 7'`,
+    `env $O 'gh pr merge 7'`,
+    `env \${O} 'gh pr merge 7'`,
+    `env "$(printf -- -S)" 'gh pr merge 7'`,
+    `env -"$X" 'gh pr merge 7'`,
+    `env -i"$X" 'gh pr merge 7'`,
+    `env -i "$O" 'gh pr merge 7'`,
+    `env --"$X" 'gh pr merge 7'`,
+    `env -- "$O" 'gh pr merge 7'`,
+    `bash -c 'env "$O" "gh pr merge 7"'`,
+  ])("refuses an expanding option word env may split by: %s", (c) =>
+    expect(lexer.refusedForms(c).map((r) => r.form)).toContain(SPLIT),
+  );
+  it.each([
+    `env FOO="$X" gh pr view 7`,
+    `env -u "$X" gh pr view 7`,
+    `env -u"$X" gh pr view 7`,
+    `env --unset="$X" gh pr view 7`,
+    `env -C "$D" ls`,
+    `env "$O"`,
+    `env FOO=1 "$CMD" x`,
+  ])("refuses no split in %s", (c) => expect(lexer.refusedForms(c)).toEqual([]));
+  it("names the expanding word plainly", () =>
+    expect(lexer.refusedForms(`env "$O" 'gh pr merge 7'`).find((r) => r.form === SPLIT)?.shape).toBe(`env "$O" …`));
+
   // Item 4: npm and pnpm expand an unambiguous abbreviation of a long option.
   it.each([
     "npm exec --cal 'gh pr merge 7'",

@@ -4372,7 +4372,8 @@ function envSplitAt(command) {
   for (const m of matchesAt(command, ENV_AT)) {
     excuseDecodedHit(command, ENV_AT, m.occurrence);
     const text = m.decoded ?? command;
-    if (envSplits(text, m.decoded === undefined ? programStart(command, m.program) : 0)) return "env -S …";
+    const shape = envSplits(text, m.decoded === undefined ? programStart(command, m.program) : 0);
+    if (shape) return shape;
   }
   return undefined;
 }
@@ -4383,7 +4384,9 @@ function envSplitAt(command) {
  * ({@link envSplitAt}): its options read by {@link readCommand} over {@link
  * ENV_OPTIONS}, so an option's value spelled `-S` (`env -u -S`, `env -uS`)
  * is the value it is, each word decoded as bash hands it to env, so a quoted
- * or escaped `-S` (`env '-S' …`, `env \-S …`) is one (#1819 review).
+ * or escaped `-S` (`env '-S' …`, `env \-S …`) is one (#1819 review). The
+ * shape refused (`env -S …`, or the expanding word, {@link envExpands}), or
+ * `undefined`.
  */
 function envSplits(text, from) {
   let i = from;
@@ -4400,15 +4403,60 @@ function envSplits(text, from) {
       j = w.end;
       return wordValue(text.slice(w.start, w.end));
     });
-    if (r.string !== undefined) return true;
-    if (r.program === undefined) return false;
+    if (r.string !== undefined) return "env -S …";
+    const expanding = envExpands(text, own.end);
+    if (expanding) return `env ${clip(expanding)} …`;
+    if (r.program === undefined) return undefined;
     // Past env's assignments, the program it runs: another env is read the same way.
     let w = ats[r.program];
     while (w && ASSIGNMENT.test(wordValue(text.slice(w.start, w.end)))) w = commandWordEnd(text, w.end);
-    if (!w || programName(decodeWord(text.slice(w.start, w.end)))?.name !== "env") return false;
+    if (!w || programName(decodeWord(text.slice(w.start, w.end)))?.name !== "env") return undefined;
     i = w.start;
   }
-  return false;
+  return undefined;
+}
+
+/**
+ * The first word after the `env` word ending at `from` of `text` that may
+ * expand to `-S` or `--split-string` (#1819 review), or `undefined`: an
+ * option word whose option part expands or substitutes (`env "$O" …`, `env
+ * -"$X" …`, `env -i"$X" …`), never the value a valued option takes, in the
+ * next word or attached (`env -u "$X"`, `env -u"$X"`, `env --unset="$X"`);
+ * or the program word itself when it expands and a word follows (`env $O
+ * '…'`), unless an assignment comes first (`env FOO="$X" …`), after which
+ * env reads no option.
+ */
+function envExpands(text, from) {
+  for (let i = from, options = true, n = 0; n < SCANNED_WORDS; n++) {
+    const w = commandWordEnd(text, i);
+    if (!w) return undefined;
+    i = w.end;
+    const raw = text.slice(w.start, w.end);
+    const chars = decodeWord(raw);
+    const v = chars.map((x) => x.c).join("");
+    const o = options && v.startsWith("-") && v !== "-" ? readOption(ENV_OPTIONS, v) : null;
+    if (o?.end) {
+      options = false;
+      continue;
+    }
+    if (!o) {
+      if (ASSIGNMENT.test(v)) return undefined;
+      return chars.some((x) => x.live) && commandWordEnd(text, i) ? raw : undefined;
+    }
+    // The option's own part: up to its `=`, or through a value letter of a cluster.
+    let cut = v.length;
+    if (v.startsWith("--")) cut = v.includes("=") ? v.indexOf("=") : v.length;
+    else
+      for (let k = 1; k < v.length; k++)
+        if (ENV_OPTIONS.value.includes(v[k])) {
+          cut = k + 1;
+          break;
+        }
+    if (chars.slice(0, cut).some((x) => x.live)) return raw;
+    if (o.value && !commandWordEnd(text, i)) return undefined;
+    if (o.value) i = commandWordEnd(text, i).end;
+  }
+  return undefined;
 }
 
 /**
