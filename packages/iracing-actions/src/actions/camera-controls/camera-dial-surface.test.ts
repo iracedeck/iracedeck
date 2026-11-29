@@ -2210,7 +2210,7 @@ describe("CameraDialSurface", () => {
       expect(decodeLast(ctx)).toContain('data-pending-bar="true"');
     });
 
-    it("drops the preview mid-hold when the player's car is no longer known, and brings no stale one back (#1806)", async () => {
+    it("drops the preview while the player's car is unknown mid-hold, and resumes it when the car is known again (#1806)", async () => {
       const { surface, ctx, settings } = await heldDial(
         "hp5d",
         { mode: "camera" },
@@ -2230,13 +2230,76 @@ describe("CameraDialSurface", () => {
       expect(decodeLast(ctx)).not.toContain("data-pending-bar");
       expect(surface["contextsState"].get("hp5d")?.preview).toBeNull();
 
-      // The car back before the release: the preview stays gone.
+      // The car back before the release: the release would focus it again, so the preview resumes.
       mockMyCar.value = "99";
       await vi.advanceTimersByTimeAsync(200);
       surface.onTelemetry("hp5d", PLAYER_TELEMETRY as never);
       await vi.advanceTimersByTimeAsync(0);
 
-      expect(decodeLast(ctx)).not.toContain(">#99<");
+      expect(decodeLast(ctx)).toContain(">#99<");
+      expect(decodeLast(ctx)).toContain('data-pending-bar="true"');
+
+      // The release ends it: the strip goes back to its own look.
+      await surface.up("hp5d");
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(decodeLast(ctx)).not.toContain("data-pending-bar");
+      expect(surface["contextsState"].get("hp5d")?.preview).toBeNull();
+      expect(surface["contextsState"].get("hp5d")?.holdPassed).toBe(false);
+
+      // After the hold, a tick brings no preview back.
+      await vi.advanceTimersByTimeAsync(200);
+      surface.onTelemetry("hp5d", { ...PLAYER_TELEMETRY, CamCarIdx: 1 } as never);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(decodeLast(ctx)).not.toContain("data-pending-bar");
+    });
+
+    it("shows the preview once the player's car is known, when it was not at the threshold (#1806)", async () => {
+      mockMyCar.value = null;
+      const { surface, ctx, settings, host } = await heldDial(
+        "hp5e",
+        { mode: "camera" },
+        makeHost({ getTelemetry: vi.fn(() => PLAYER_TELEMETRY as never) }),
+      );
+
+      surface.down(ctx as never, settings);
+      vi.advanceTimersByTime(500);
+      expect(ctx.setDialCanvas).not.toHaveBeenCalled();
+
+      mockMyCar.value = "99";
+      await vi.advanceTimersByTimeAsync(200);
+      surface.onTelemetry("hp5e", PLAYER_TELEMETRY as never);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(decodeLast(ctx)).toContain(">#99<");
+      expect(decodeLast(ctx)).toContain('data-pending-bar="true"');
+
+      await surface.up("hp5e");
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(host.focusMyCar).toHaveBeenCalledTimes(1);
+      expect(decodeLast(ctx)).not.toContain("data-pending-bar");
+    });
+
+    it("ends a followed hold with a settings change: a later tick shows no preview (#1806)", async () => {
+      mockMyCar.value = null;
+      const { surface, ctx, settings } = await heldDial(
+        "hp5f",
+        { mode: "camera" },
+        makeHost({ getTelemetry: vi.fn(() => PLAYER_TELEMETRY as never) }),
+      );
+
+      surface.down(ctx as never, settings);
+      vi.advanceTimersByTime(500);
+      await surface.didReceiveSettings(ctx as never, settings);
+
+      mockMyCar.value = "99";
+      await vi.advanceTimersByTimeAsync(200);
+      surface.onTelemetry("hp5f", PLAYER_TELEMETRY as never);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(decodeLast(ctx)).not.toContain("data-pending-bar");
     });
 
     it("previews nothing for focus-my-car when the host's my-car reader names no car", async () => {

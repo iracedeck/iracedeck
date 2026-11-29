@@ -2466,16 +2466,18 @@ describe("ReplayControlDialSurface", () => {
       expect(shownValue(lastBox(ctx))).toBe("#12");
       expect(surface["contextsState"].get(ctx.id)?.preview).toBeNull();
 
-      // A replay coming back before the release does not bring the stale preview back.
+      // A replay coming back before the release: the release would run it again, so the preview resumes.
       env.inReplay = true;
       surface.onTick(ctx.id, tickOf());
       await settle();
-      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+      expect(shownValue(lastBox(ctx))).toBe("► 1x");
+      expect(lastBox(ctx)).toContain("data-pending-bar");
 
       env.inReplay = false;
       await surface.up(ctx.id);
       await settle();
       expectNothingSent();
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
     });
 
     it("a live long press on a replay-only mode previews in the dimmed box, and its release runs", async () => {
@@ -2531,16 +2533,47 @@ describe("ReplayControlDialSurface", () => {
       expect(shownValue(lastBox(ctx))).not.toBe("MY CAR");
       expect(surface["contextsState"].get(ctx.id)?.preview).toBeNull();
 
-      // The car back before the release brings no stale text back.
+      // The car back before the release: the release would jump to it, so MY CAR resumes.
       host.canJumpToMyCar.mockReturnValue(true);
       surface.onTick(ctx.id, tickOf());
       await settle();
-      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+      expect(shownValue(lastBox(ctx))).toBe("MY CAR");
+      expect(lastBox(ctx)).toContain("data-pending-bar");
 
+      // Gone again at the release: it sends nothing, and the release ends the preview.
       host.canJumpToMyCar.mockReturnValue(false);
       await surface.up(ctx.id);
       await settle();
       expect(host.jumpToMyCar).not.toHaveBeenCalled();
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+      expect(surface["contextsState"].get(ctx.id)?.holdPassed).toBe(false);
+
+      // After the hold, the car back brings no preview.
+      host.canJumpToMyCar.mockReturnValue(true);
+      surface.onTick(ctx.id, tickOf());
+      await settle();
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+    });
+
+    it("a MY CAR preview shows once the player's car is known, when it was not at the threshold", async () => {
+      host.canJumpToMyCar.mockReturnValue(false);
+      const { surface, ctx, d } = await liveDial({ mode: "car-number", longPressAction: "jump-to-my-car" });
+      ctx.setDialCanvas.mockClear();
+
+      surface.down(ctx as never, d);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(ctx.setDialCanvas).not.toHaveBeenCalled();
+
+      host.canJumpToMyCar.mockReturnValue(true);
+      surface.onTick(ctx.id, tickOf());
+      await settle();
+      expect(shownValue(lastBox(ctx))).toBe("MY CAR");
+      expect(lastBox(ctx)).toContain("data-pending-bar");
+
+      await surface.up(ctx.id);
+      await settle();
+      expect(host.jumpToMyCar).toHaveBeenCalledOnce();
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
     });
 
     it("a waiting camera switch still goes out when the replay is left while it waits", async () => {

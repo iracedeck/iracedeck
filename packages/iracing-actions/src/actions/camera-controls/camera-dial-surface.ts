@@ -410,6 +410,12 @@ export const AUTO_GROUP_GESTURE_LABEL = "Auto Group on/off";
 export const AUTO_GROUP_PREVIEW_TEXT = { on: "AUTO ON", off: "AUTO OFF" } as const;
 
 /**
+ * The Long Press gestures the hold can preview (`pendingPreviewFor`): the
+ * only ones a hold past its threshold follows until the release.
+ */
+const PREVIEWED_LONG_PRESS: ReadonlySet<GestureSlot> = new Set<GestureSlot>(["focus-my-car", "auto-group"]);
+
+/**
  * Whether a dial's settings offer Auto Group on/off on a slot this host can
  * fire (#1656): any of the four on a Stream Deck+, Press alone where the
  * extended gestures are compiled out (a Mirabox knob has Push only, which is
@@ -486,6 +492,16 @@ interface CameraDialContext {
    * the revert is an ordinary render with this back at null.
    */
   preview: DialPendingPreview | null;
+  /**
+   * Whether the current hold has passed the long-press threshold with a
+   * long-press gesture set (#1806), apart from whether a preview shows: while
+   * it is true every render works the preview out again, so one that went
+   * because the player's car was briefly unknown comes back with the car. It
+   * ends with the hold (release, push+turn, a settings change).
+   */
+  holdPassed: boolean;
+  /** Whether the current hold has drawn a preview at all, so its end pushes a revert only then. */
+  holdPreviewDrawn: boolean;
   /** The display-only hold timer for this context; a no-op where there is no touch strip. */
   holdPreview: HoldPreview;
   /** The pending retry of a refused Auto Group redraw (#1656), or null. */
@@ -615,7 +631,7 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
     // A hold in progress is abandoned: the re-render below IS the revert, and
     // the new settings may name a different long-press gesture anyway.
     ctx.holdPreview.dispose();
-    ctx.preview = null;
+    this.endHold(ctx);
     // Bust the memo so the next render reflects the new mode even if it happens
     // to format to the same readout string as the previous one.
     ctx.lastRenderSig = null;
@@ -759,7 +775,8 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
    */
   refreshAutoGroup(): void {
     for (const ctx of this.contextsState.values()) {
-      if (ctx.preview && ctx.dial.longPressAction === "auto-group") ctx.preview = this.pendingPreviewFor(ctx);
+      if (ctx.holdPassed && ctx.dial.longPressAction === "auto-group")
+        this.setPreview(ctx, this.pendingPreviewFor(ctx));
 
       // A new change starts its own retries.
       this.cancelAutoGroupRetry(ctx);
@@ -843,6 +860,8 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
       lastRenderSig: null,
       lastChangeRenderAt: 0,
       preview: null,
+      holdPassed: false,
+      holdPreviewDrawn: false,
       holdPreview: NOOP_HOLD_PREVIEW,
       autoGroupRetry: null,
     };
@@ -870,37 +889,65 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
 
   /**
    * The hold passed the threshold: draw the long-press gesture's outcome in the
-   * centre slot, if it is knowable. Returns whether a preview frame was pushed
-   * — `false` keeps the release from pushing a pointless revert.
+   * centre slot, if it is knowable now. A gesture that never previews
+   * ({@link pendingPreviewFor}: all but Focus My Car and Auto Group) has
+   * nothing to follow, and `false` keeps the release from pushing a pointless
+   * revert. One that does is followed until the hold ends (`holdPassed`), so
+   * an outcome not knowable at the threshold — Focus My Car before the session
+   * info names the player's car — still shows once it is.
    */
   private showHoldPreview(ctx: CameraDialContext): boolean {
-    const preview = this.pendingPreviewFor(ctx);
+    if (!PREVIEWED_LONG_PRESS.has(ctx.dial.longPressAction)) return false;
 
-    if (!preview) return false;
+    ctx.holdPassed = true;
+    this.setPreview(ctx, this.pendingPreviewFor(ctx));
 
-    ctx.preview = preview;
-    this.renderFeedback(ctx).catch((err) => {
-      this.host.logger.debug(`Dial hold preview render failed: ${String(err)}`);
-    });
+    if (ctx.preview !== null) {
+      this.renderFeedback(ctx).catch((err) => {
+        this.host.logger.debug(`Dial hold preview render failed: ${String(err)}`);
+      });
+    }
 
     return true;
   }
 
   /**
-   * A preview showing is worked out again from the state now (#1806), so the
-   * strip keeps naming what the release would do: Focus My Car's number
-   * follows the player's car, and goes when the session info no longer names
-   * one, since the release then sends nothing. A preview that goes is not
-   * brought back by a car coming back before the release; the release reverts
-   * the strip as usual.
+   * While a hold is past its threshold, the preview is worked out again from
+   * the state now (#1806), so the strip keeps naming what the release would
+   * do: Focus My Car's number follows the player's car, goes while the session
+   * info names none (the release would then send nothing), and comes back
+   * when it names one again, since the release would then focus it. The hold
+   * ending clears it ({@link endHold}).
    */
   private revalidatePreview(ctx: CameraDialContext): void {
-    if (ctx.preview !== null) ctx.preview = this.pendingPreviewFor(ctx);
+    if (ctx.holdPassed) this.setPreview(ctx, this.pendingPreviewFor(ctx));
   }
 
-  /** The hold ended (release or push+turn) with the preview up: an ordinary render restores the strip. */
-  private hideHoldPreview(ctx: CameraDialContext): void {
+  /** Sets the preview, noting that the hold has drawn one so its end reverts the strip. */
+  private setPreview(ctx: CameraDialContext, preview: DialPendingPreview | null): void {
+    ctx.preview = preview;
+
+    if (preview !== null) ctx.holdPreviewDrawn = true;
+  }
+
+  /** Forgets the hold: no preview, nothing followed. Returns whether it had drawn one. */
+  private endHold(ctx: CameraDialContext): boolean {
+    const drawn = ctx.holdPreviewDrawn;
+
+    ctx.holdPassed = false;
+    ctx.holdPreviewDrawn = false;
     ctx.preview = null;
+
+    return drawn;
+  }
+
+  /**
+   * The hold ended (release or push+turn) past its threshold: an ordinary
+   * render restores the strip, when the hold drew a preview at all.
+   */
+  private hideHoldPreview(ctx: CameraDialContext): void {
+    if (!this.endHold(ctx)) return;
+
     this.renderFeedback(ctx).catch((err) => {
       this.host.logger.debug(`Dial hold preview revert failed: ${String(err)}`);
     });

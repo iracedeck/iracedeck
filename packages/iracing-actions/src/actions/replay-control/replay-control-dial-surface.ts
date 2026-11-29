@@ -312,6 +312,12 @@ function playCaption(speed: ReplaySpeed): string {
 }
 
 /**
+ * The preview of a gesture whose outcome is never knowable before it fires:
+ * the hold threshold sees it and follows nothing (`showHoldPreview`).
+ */
+const NO_PREVIEW = (): null => null;
+
+/**
  * A Focus gesture's row (#1806): the camera to the car iRacing's director
  * picks, a camera switch made as Jump to My Car's is, live as in a replay.
  * Nothing to preview: which car the director picks is not knowable before it
@@ -327,7 +333,7 @@ function focusOnGesture(target: FocusOnTarget, label: string): DialGesture {
         io.logger.warn(`Dial ${label} failed: ${error instanceof Error ? error.message : String(error)}`);
       });
     },
-    preview: () => null,
+    preview: NO_PREVIEW,
   };
 }
 
@@ -531,6 +537,16 @@ interface ReplayControlDialContext {
    * redraws it instead of wiping it, and the revert is an ordinary render.
    */
   preview: DialPendingPreview | null;
+  /**
+   * Whether the current hold has passed the long-press threshold with a
+   * long-press gesture set (#1806), apart from whether a preview shows: while
+   * it is true every render works the preview out again ({@link shownPreview}),
+   * so one that went while its gesture could not act comes back once it can.
+   * It ends with the hold (release, push+turn, a settings change).
+   */
+  holdPassed: boolean;
+  /** Whether the current hold has drawn a preview at all, so its end pushes a revert only then. */
+  holdPreviewDrawn: boolean;
   holdPreview: HoldPreview;
   /** Signature of the last frame pushed; a render whose signature matches pushes nothing. */
   lastRenderSig: string | null;
@@ -824,7 +840,7 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
     // The long-press gesture may have changed mid-hold: drop a preview computed
     // for the old one without a frame of its own — the render below is the revert.
     ctx.holdPreview.dispose();
-    ctx.preview = null;
+    this.endHold(ctx);
     // Before any gesture or turn, the mode or the push slot may have changed what it draws.
     this.syncBusyRegistration(ctx);
     await this.applyTriggerDescription(ctx);
@@ -1391,25 +1407,49 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
     return { text, color: resolveDialBoxColors(ctx.dial.colors, DIAL_ACCENT).value };
   }
 
-  /** The hold-preview threshold callback: draws the outcome and says whether it did. Fires nothing. */
+  /**
+   * The hold-preview threshold callback: draws the outcome when it resolves
+   * now, and follows the hold until it ends (`holdPassed`), so an outcome
+   * that cannot show yet still shows once it can. Says whether there is a
+   * hold to follow: with no long-press gesture, or one whose outcome is never
+   * knowable ({@link NO_PREVIEW}), there is not, and the release pushes no
+   * revert. Fires nothing.
+   */
   private showHoldPreview(ctx: ReplayControlDialContext): boolean {
+    const gesture = resolveDialGesture(ctx.dial.longPressAction, ctx.dial.mode);
+
+    if (gesture === null || GESTURES[gesture].preview === NO_PREVIEW) return false;
+
     return this.withReading(() => {
-      const preview = this.resolvePreview(ctx);
+      ctx.holdPassed = true;
+      const preview = this.shownPreview(ctx);
 
-      if (!preview) return false;
-
-      ctx.preview = preview;
-      this.host.logger.debug(`Replay control dial hold preview: ${preview.text}`);
-      this.scheduleRender(ctx);
+      if (preview !== null) {
+        this.host.logger.debug(`Replay control dial hold preview: ${preview.text}`);
+        this.scheduleRender(ctx);
+      }
 
       return true;
     });
   }
 
-  /** The hold-preview cancel callback: back to the normal screen. */
+  /**
+   * The hold-preview cancel callback: back to the normal screen, with a
+   * redraw only when the hold drew a preview at all.
+   */
   private revertHoldPreview(ctx: ReplayControlDialContext): void {
+    if (this.endHold(ctx)) this.scheduleRender(ctx);
+  }
+
+  /** Forgets the hold: no preview, nothing followed. Returns whether it had drawn one. */
+  private endHold(ctx: ReplayControlDialContext): boolean {
+    const drawn = ctx.holdPreviewDrawn;
+
+    ctx.holdPassed = false;
+    ctx.holdPreviewDrawn = false;
     ctx.preview = null;
-    this.scheduleRender(ctx);
+
+    return drawn;
   }
 
   /**
@@ -1429,6 +1469,8 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
       pressStart: 0,
       rotatedWhilePressed: false,
       preview: null,
+      holdPassed: false,
+      holdPreviewDrawn: false,
       holdPreview: NOOP_HOLD_PREVIEW,
       lastRenderSig: null,
       shownView: null,
@@ -1468,23 +1510,25 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
   }
 
   /**
-   * The hold preview to draw, revalidated on every render (#1806): a preview
-   * showing is worked out again ({@link resolvePreview}), so it reads what
-   * the release would do now — while its own long-press gesture can still
-   * act ({@link canAct} with the GESTURE's `live`, never the rotation mode's,
-   * since a live camera gesture can sit on a replay-only mode and a
-   * replay-only gesture on a live one) and its own preview still resolves
-   * (Jump to My Car's MY CAR only while the session info names the player's
-   * car). One that no longer does — a replay left mid-hold under Set 1x and
-   * Play, the player's car gone — is cleared, not only hidden: its release
-   * will do nothing, so the box must not claim an outcome, and a replay or
-   * car coming back before the release does not bring a stale text back. The
-   * release reverts as usual.
+   * The hold preview to draw, revalidated on every render (#1806): while a
+   * hold is past its threshold (`holdPassed`) the preview is worked out again
+   * ({@link resolvePreview}), so it reads what the release would do now —
+   * while its own long-press gesture can act ({@link canAct} with the
+   * GESTURE's `live`, never the rotation mode's, since a live camera gesture
+   * can sit on a replay-only mode and a replay-only gesture on a live one)
+   * and its own preview resolves (Jump to My Car's MY CAR only while the
+   * session info names the player's car). While it does not — a replay left
+   * mid-hold under Set 1x and Play, the player's car gone — there is none:
+   * its release would do nothing, so the box must not claim an outcome. When
+   * it can again before the release, the preview comes back, since the
+   * release would then do it. The hold ending clears it ({@link endHold}).
    */
   private shownPreview(ctx: ReplayControlDialContext): DialPendingPreview | null {
-    if (ctx.preview === null) return null;
+    if (!ctx.holdPassed) return null;
 
     ctx.preview = this.resolvePreview(ctx);
+
+    if (ctx.preview !== null) ctx.holdPreviewDrawn = true;
 
     return ctx.preview;
   }
