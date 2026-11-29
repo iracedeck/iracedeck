@@ -5086,7 +5086,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Overtakes",
     label: "Gained in class — retirement (readout only)",
     description:
-      'Multi-class: a same-class car ahead left the world or was towed, promoting the player class P6 → P5 (overall P15 → P14). `fromRetirement: true` suppresses the "Nice pass" reaction — only the class position readout fires. Reachable in a multi-class race since #1758.',
+      'Multi-class: a same-class car ahead left the world or was towed, promoting the player class P6 → P5 (overall P15 → P14). Check the event log for the class fields and `fromRetirement: true`, and that no "Nice pass" plays. The position readout that follows in a race stays silent here, as for the single-class retirement button: it speaks the live position, which the harness has none of. Reachable in a multi-class race since #1758.',
     event: "overtake.completed",
     data: {
       carIdx: 0,
