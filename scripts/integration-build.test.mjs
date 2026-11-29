@@ -1275,8 +1275,14 @@ describe("defaultExec — a host start that leaves its app running", { timeout: 
     const pid = Number(/App pid (\d+)/.exec(result.out)?.[1]);
     const running = pid > 0 && isRunning(pid);
     // Ended at once when it was seen running, and never otherwise: once the app has exited, its pid
-    // may already belong to an unrelated process.
-    if (running) process.kill(pid);
+    // may already belong to an unrelated process. An app that exits between the two calls is gone already.
+    if (running) {
+      try {
+        process.kill(pid);
+      } catch (error) {
+        if (error.code !== "ESRCH") throw error;
+      }
+    }
 
     expect(result).toMatchObject({ ok: true, code: 0 });
     expect(result.out).toContain("Started node");
