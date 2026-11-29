@@ -40,7 +40,7 @@ A **deny** refuses the call and tells the model why. An **ask** forces the permi
 | `updateProjectV2Field` | deny | rewriting the Status options wipes every card's lane |
 | `gh project item-edit`, or a raw write to a Projects v2 item's field or position it can read (the gaps: `hook-internals.md`) | deny, naming the `lib.mjs` helpers | lanes move only through the helpers (`roadmap-board.md`, #1574) |
 | `--fix` on a code-review invocation | deny | report only |
-| `pnpm build --force`, a piped `pnpm build/test/…` without `pipefail`, vitest under any package runner (`pnpm exec vitest`, `npx vitest`), `pnpm --filter <pkg> <script>` the package lacks, `--body @-`, a short sha on `gh run list --commit`, `jq`, a heredoc carrying a doubled-backslash Windows path, `IRACEDECK_MOCK=0`, `git show <ref/with/slash>:<.dot-path>` without `MSYS_NO_PATHCONV`, `git diff master..X` | deny with the correction | the command-shape traps recorded in memory |
+| `pnpm build --force`, a piped `pnpm build/test/…` without `pipefail`, vitest under any package runner (`pnpm exec vitest`, `npx vitest@latest`, `vitest>log`), `pnpm --filter <pkg> <script>` the package lacks, `--body @-`, a short sha on `gh run list --commit`, `jq`, a heredoc carrying a doubled-backslash Windows path, `IRACEDECK_MOCK=0`, `git show <ref/with/slash>:<.dot-path>` without `MSYS_NO_PATHCONV`, `git diff master..X` | deny with the correction | the command-shape traps recorded in memory |
 
 ## Rules
 
