@@ -51,6 +51,25 @@ describe("the General tab's Press Sounds card (#269)", () => {
   });
 });
 
+describe("the Appearance tab's Deprecated Keys card (#1813)", () => {
+  const appearance = source.slice(
+    source.indexOf('id="pane-appearance"'),
+    source.indexOf("</section>", source.indexOf('id="pane-appearance"')),
+  );
+
+  it("includes the card exactly once on the whole page", () => {
+    expect(source.split("include('global-deprecation-badges'").length - 1).toBe(1);
+  });
+
+  it("places it directly after Disconnected Keys, in the window's card mode", () => {
+    const disconnected = "<%- include('global-disconnected-look', __sw) %>";
+    const deprecated = "<%- include('global-deprecation-badges', __sw) %>";
+
+    expect(appearance).toContain(disconnected);
+    expect(appearance).toMatch(new RegExp(`${escapeRegExp(disconnected)}\\s*${escapeRegExp(deprecated)}`));
+  });
+});
+
 describe("the Profiles pane (#1111)", () => {
   const pane =
     /<% if \(locals\.platform\?\.features\?\.profiles !== false\) \{ %>\s*<section class="sw-pane" id="pane-profiles"[\s\S]*?<\/section>\s*<% \} %>/.exec(

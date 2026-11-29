@@ -100,7 +100,8 @@ const VIEW_ID: Record<SetupHybridDialSetting, ViewSettingId | undefined> = {
   "mguk-fixed-deploy": "view-mguk-deploy-fixed",
 };
 
-const MODE_ABBR: Record<SetupHybridDialSetting, string> = {
+/** @internal Exported for testing */
+export const MODE_ABBR: Record<SetupHybridDialSetting, string> = {
   "mguk-deploy-mode": "DEPLOY",
   "mguk-regen-gain": "REGEN",
   "mguk-fixed-deploy": "FIXED",

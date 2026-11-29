@@ -625,7 +625,14 @@ export const CameraControlsSettingsFields = {
   dial: DialSettings.catch(() => DialSettings.parse({})),
 };
 
-const CameraControlsSettings = CommonSettings.extend(CameraControlsSettingsFields);
+/**
+ * @internal Exported for testing
+ *
+ * The whole schema a context's stored settings parse through, after the
+ * legacy-target migration (`parseSettings`); the deprecation registry's test
+ * holds its Camera Controls rows to it (#1813).
+ */
+export const CameraControlsSettings = CommonSettings.extend(CameraControlsSettingsFields);
 
 type CameraControlsSettings = z.infer<typeof CameraControlsSettings>;
 

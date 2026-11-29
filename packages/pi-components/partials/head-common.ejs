@@ -272,7 +272,7 @@
   })();
 
   // Inject the global warnings banner (issue #610) at the very top of every
-  // PI body. head-common is included by every PI and loads pi-components.js,
+  // PI body, and the deprecation banner (#1813) right after it. head-common is included by every PI and loads pi-components.js,
   // so this covers all current and future Property Inspectors with no
   // per-template markup. The <ird-warnings> element subscribes to the
   // `_warnings` global setting and renders itself; it collapses to nothing
@@ -294,10 +294,37 @@
       el.setAttribute('except', 'settings-window-open');
       document.body.insertBefore(el, document.body.firstChild);
     }
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', injectWarnings);
-    } else {
+
+    // The deprecation banner (#1813), directly after the warnings strip: it
+    // names what replaces a deprecated action or Mode, and renders nothing
+    // where no rule matches. Not on the settings window, which has no action:
+    // its bridge sets window.__irdSettingsWindow in a DOMContentLoaded listener
+    // registered before this one (the bridge script precedes
+    // sdpi-components.js). The component checks the flag again before it
+    // reads anything, so it renders nothing there either way.
+    function injectDeprecationNotice() {
+      if (!document.body) return;
+      if (window.__irdSettingsWindow === true) return;
+      if (document.querySelector('ird-deprecation-notice[data-auto]')) return;
+      var el = document.createElement('ird-deprecation-notice');
+      el.setAttribute('data-auto', '');
+      var strip = document.querySelector('ird-warnings[data-auto]');
+      if (strip && strip.parentNode) {
+        strip.parentNode.insertBefore(el, strip.nextSibling);
+      } else {
+        document.body.insertBefore(el, document.body.firstChild);
+      }
+    }
+
+    function injectBanners() {
       injectWarnings();
+      injectDeprecationNotice();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', injectBanners);
+    } else {
+      injectBanners();
     }
   })();
 

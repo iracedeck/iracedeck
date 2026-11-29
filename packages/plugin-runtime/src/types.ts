@@ -7,7 +7,7 @@
 import type { LogLocation, ProfileSwitchSessionKind } from "@iracedeck/app-constants";
 import type { AudioAssetsManifest } from "@iracedeck/audio-scenarios";
 import type { CalloutScript } from "@iracedeck/callout-script";
-import type { IDeckActionHandler, IDeckPlatformAdapter, PlatformFeatureFlags } from "@iracedeck/deck-core";
+import type { BaseAction, IDeckPlatformAdapter, PlatformFeatureFlags } from "@iracedeck/deck-core";
 import type { CameraCatalogService, getController } from "@iracedeck/deck-iracing";
 import type { IEventBus } from "@iracedeck/event-bus";
 import type { IRacingNative } from "@iracedeck/iracing-native";
@@ -25,11 +25,18 @@ import type { VoicePackInstaller, VoicePackLaunchStep, VoicePackService } from "
 
 import type { NativeAddonStatuses } from "./native-addons.js";
 
-/** One `adapter.registerAction` call: the UUID, the logger scope it always used, and the handler factory. */
+/**
+ * One `adapter.registerAction` call: the UUID, the logger scope it always
+ * used, and the handler factory. `create` returns a deck-core `BaseAction`,
+ * which every registered class extends, so `registerActions` can hand each
+ * instance its deprecation rules (#1813) unconditionally and typed: a
+ * registration of anything else fails to compile rather than silently getting
+ * no rules.
+ */
 export interface ActionRegistration {
   readonly uuid: string;
   readonly scope: string;
-  readonly create: (logger: ILogger) => IDeckActionHandler;
+  readonly create: (logger: ILogger) => BaseAction;
 }
 
 /**

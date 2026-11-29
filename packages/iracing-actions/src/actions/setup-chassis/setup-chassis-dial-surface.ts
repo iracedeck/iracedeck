@@ -163,7 +163,8 @@ const VIEW_ID: Record<SetupChassisDialSetting, ViewSettingId | undefined> = {
   "power-steering": "view-power-steering",
 };
 
-const MODE_ABBR: Record<SetupChassisDialSetting, string> = {
+/** @internal Exported for testing */
+export const MODE_ABBR: Record<SetupChassisDialSetting, string> = {
   "differential-preload": "PRELD",
   "differential-entry": "D-IN",
   "differential-middle": "D-MID",

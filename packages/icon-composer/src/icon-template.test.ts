@@ -5,6 +5,7 @@ import {
   generateIconText,
   parseIconDefaults,
   parseIconLocked,
+  parseSvgViewBox,
   renderIconTemplate,
   resolveIconColors,
   validateIconTemplate,
@@ -511,5 +512,36 @@ describe("icon-template", () => {
       expect(colors.graphic1Color).toBe("#ffffff");
       expect(colors.graphic2Color).toBe("#ffd318");
     });
+  });
+});
+
+describe("parseSvgViewBox", () => {
+  it("reads the root's viewBox", () => {
+    expect(parseSvgViewBox('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144"><rect/></svg>')).toEqual({
+      x: 0,
+      y: 0,
+      width: 144,
+      height: 144,
+    });
+  });
+
+  it("reads past a > inside another attribute's quoted value (#1813)", () => {
+    expect(parseSvgViewBox('<svg aria-label="Speed > target" viewBox="0 0 200 100"><rect/></svg>')).toEqual({
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 100,
+    });
+    expect(parseSvgViewBox("<svg data-note='a > b' viewBox='1 2 176 112'/>")).toEqual({
+      x: 1,
+      y: 2,
+      width: 176,
+      height: 112,
+    });
+  });
+
+  it("never takes a viewBox written inside another attribute's value, nor a data- attribute ending in viewBox", () => {
+    expect(parseSvgViewBox(`<svg aria-label="x viewBox='0 0 10 10'"><rect/></svg>`)).toBeUndefined();
+    expect(parseSvgViewBox('<svg data-viewBox="0 0 10 10"><rect/></svg>')).toBeUndefined();
   });
 });

@@ -1,3 +1,4 @@
+import { DEPRECATIONS, matchDeprecations } from "@iracedeck/app-constants";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import { pressReplayCommand } from "@iracedeck/replay-engine";
 import {
@@ -10,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { engineOverDeck } from "../../shared/replay-engine-deck.test-support.js";
-import { generateReplayNavigationSvg, ReplayNavigation } from "./replay-navigation.js";
+import { generateReplayNavigationSvg, REPLAY_NAVIGATION_UUID, ReplayNavigation } from "./replay-navigation.js";
 
 vi.mock("@iracedeck/icons/replay-navigation/next-session.svg", () => ({
   default: '<svg xmlns="http://www.w3.org/2000/svg">{{mainLabel}} {{subLabel}}</svg>',
@@ -91,6 +92,7 @@ vi.mock("@iracedeck/deck-core", () => ({
     };
     setKeyImage = vi.fn();
     setRegenerateCallback = vi.fn();
+    setDeprecations = vi.fn();
   },
   generateBorderParts: vi.fn(() => ({ defs: "", rects: "" })),
   getGlobalBorderSettings: vi.fn(() => ({})),
@@ -379,6 +381,17 @@ describe("ReplayNavigation", () => {
       await action.onKeyDown(cursorTestEvent({ navigation: mode }) as any);
 
       probe.expectTakenBefore(`replay-navigation-${mode}`, sentCommand);
+    });
+
+    it("a key on a deprecated mode presses exactly as before once its deprecation rules are installed (#1813)", async () => {
+      const rules = DEPRECATIONS.filter((rule) => rule.actionUuids.includes(REPLAY_NAVIGATION_UUID));
+      const settings = { navigation: "next-lap" };
+      action.setDeprecations(rules);
+
+      expect(matchDeprecations(rules, "key", settings)).not.toEqual([]);
+      await action.onKeyDown(cursorTestEvent(settings) as any);
+
+      probe.expectTakenBefore("replay-navigation-next-lap", "nextLap");
     });
 
     it("a dial press takes the cursor as its mode", async () => {

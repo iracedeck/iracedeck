@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { Core, PluginExtension, PluginHost } from "../types.js";
+import { fakeActionInstance } from "./module-mocks.js";
 import { callLog, stub } from "./recorder.js";
 
 const tempBinDirs: string[] = [];
@@ -124,7 +125,7 @@ export function createFakeAdapter(
 /** An extension whose every member lands in `callLog` as `extension.<member>`. */
 export function createFakeExtension(extraUuids: readonly string[] = ["sd.only"]): PluginExtension {
   return {
-    extraActions: extraUuids.map((uuid) => ({ uuid, scope: uuid, create: () => ({}) })),
+    extraActions: extraUuids.map((uuid) => ({ uuid, scope: uuid, create: fakeActionInstance })),
     getConnectedDeviceType: () => {
       callLog.push("extension.getConnectedDeviceType");
 

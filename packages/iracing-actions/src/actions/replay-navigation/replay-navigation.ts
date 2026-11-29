@@ -106,14 +106,17 @@ const NAVIGATION_VALUES = [
   "erase-tape",
 ] as const;
 
-const ReplayNavigationSettings = CommonSettings.extend({
+/**
+ * @internal Exported for testing
+ */
+export const ReplayNavigationSettings = CommonSettings.extend({
   navigation: z.enum(NAVIGATION_VALUES).default("next-session"),
   frameNumber: z.coerce.number().int().min(0).default(0),
   sessionNum: z.coerce.number().int().min(0).default(0),
   sessionTimeMs: z.coerce.number().int().min(0).default(0),
 });
 
-type ReplayNavigationSettings = z.infer<typeof ReplayNavigationSettings>;
+export type ReplayNavigationSettings = z.infer<typeof ReplayNavigationSettings>;
 
 /**
  * @internal Exported for testing

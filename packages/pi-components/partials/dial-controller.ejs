@@ -1,7 +1,6 @@
 <%#
-  Controller resolution for a dial-capable action's Property Inspector (#759, #1329).
-  One copy for all 18 dial PIs: a host that changes how it reports the controller
-  is patched here, not in every template.
+  The keypad/dial view switch for a dial-capable action's Property Inspector
+  (#759, #1329). One copy for all 18 dial PIs.
 
   Include it ONCE per dial PI, before the template's own <script>, which calls:
 
@@ -11,6 +10,14 @@
                                       shared partial draws only on a key, such as
                                       Common Settings' Flags Overlay, #1654),
                                       shows #dial-settings
+
+  irdApplyDialView is defined here. irdResolveController is NOT: since #1813
+  pi-components.js installs it on load (resolveController in
+  src/components/sdpi-client.ts), because the deprecation banner on every PI
+  needs the same controller rule and only the dial PIs include this partial.
+  The rule is unchanged: "Encoder" for "Encoder" or the Mirabox host's "Knob",
+  "Keypad" otherwise or with no controller, null when the lookup throws. A host
+  that changes how it reports the controller is patched there, once.
 
   The view switch stays in the template, because the order is the template's:
   most resolve last in their initialize(), after wiring the keypad view, so a
@@ -22,23 +29,6 @@
 %>
 <script>
 	(function () {
-		// Which surface this instance sits on: the PI registration's
-		// actionInfo.payload.controller ("Keypad" | "Encoder"; the Mirabox host
-		// reports a knob as "Knob"). A missing controller means a keypad (a host
-		// that declares no dials sends none). A failed lookup returns null: the
-		// surface is then unknown. A caller that only asks `=== "Encoder"` keeps
-		// the keypad view on it; Audio Controls also wires neither surface (#1196).
-		window.irdResolveController = async function () {
-			try {
-				const client = window.SDPIComponents && window.SDPIComponents.streamDeckClient;
-				const info = client && (await client.getConnectionInfo());
-				const controller = info && info.actionInfo && info.actionInfo.payload && info.actionInfo.payload.controller;
-				return controller === "Encoder" || controller === "Knob" ? "Encoder" : "Keypad";
-			} catch (err) {
-				return null;
-			}
-		};
-
 		// The dial view: the keypad's own settings and its key-icon appearance go,
 		// the dial's settings come. Every dial PI uses these three ids.
 		window.irdApplyDialView = function () {

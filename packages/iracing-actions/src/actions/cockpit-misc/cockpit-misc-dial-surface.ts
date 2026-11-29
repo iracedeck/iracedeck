@@ -139,8 +139,12 @@ const TELEMETRY_FIELD: Record<CockpitMiscDialSetting, keyof TelemetryData> = {
   "dash-page-2": "dcDashPage2",
 };
 
-/** Short label drawn on the dash box. */
-const MODE_ABBR: Record<CockpitMiscDialSetting, string> = {
+/**
+ * @internal Exported for testing
+ *
+ * Short label drawn on the dash box.
+ */
+export const MODE_ABBR: Record<CockpitMiscDialSetting, string> = {
   "dash-page-1": "DASH 1",
   "dash-page-2": "DASH 2",
 };

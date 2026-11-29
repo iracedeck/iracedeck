@@ -1,3 +1,4 @@
+import { DEPRECATIONS, matchDeprecations } from "@iracedeck/app-constants";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import { pressReplayCommand } from "@iracedeck/replay-engine";
 import { cursorTestEvent, type ReplayCursorProbe, stageReplayCursorProbe } from "@iracedeck/replay-engine/testing";
@@ -5,7 +6,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { engineOverDeck } from "../../shared/replay-engine-deck.test-support.js";
-import { generateReplayTransportSvg, ReplayTransport, ReplayTransportSettings } from "./replay-transport.js";
+import {
+  generateReplayTransportSvg,
+  REPLAY_TRANSPORT_UUID,
+  ReplayTransport,
+  ReplayTransportSettings,
+} from "./replay-transport.js";
 
 vi.mock("@iracedeck/icons/replay-transport/play.svg", () => ({
   default: '<svg xmlns="http://www.w3.org/2000/svg">{{mainLabel}} {{subLabel}}</svg>',
@@ -68,6 +74,7 @@ vi.mock("@iracedeck/deck-core", () => ({
     sdkController = { subscribe: vi.fn(), unsubscribe: vi.fn() };
     setKeyImage = vi.fn();
     setRegenerateCallback = vi.fn();
+    setDeprecations = vi.fn();
   },
   generateBorderParts: vi.fn(() => ({ defs: "", rects: "" })),
   getGlobalBorderSettings: vi.fn(() => ({})),
@@ -238,6 +245,17 @@ describe("ReplayTransport", () => {
       await action.onKeyDown(cursorTestEvent({ transport: mode }) as any);
 
       probe.expectTakenBefore(`replay-transport-${mode}`, sentCommand);
+    });
+
+    it("a key on a deprecated mode presses exactly as before once its deprecation rules are installed (#1813)", async () => {
+      const rules = DEPRECATIONS.filter((rule) => rule.actionUuids.includes(REPLAY_TRANSPORT_UUID));
+      const settings = { transport: "play" };
+      action.setDeprecations(rules);
+
+      expect(matchDeprecations(rules, "key", settings)).not.toEqual([]);
+      await action.onKeyDown(cursorTestEvent(settings) as any);
+
+      probe.expectTakenBefore("replay-transport-play", "play");
     });
 
     it("a dial press plays, taking the cursor first", async () => {

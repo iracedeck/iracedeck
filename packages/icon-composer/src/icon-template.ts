@@ -178,9 +178,14 @@ export interface SvgViewBox {
  * Parses the viewBox from the root <svg> element. Returns undefined when the
  * attribute is absent or unparseable. Trimmed icons store their artwork extent
  * directly here, so this replaces the older artworkBounds metadata.
+ *
+ * The root tag's other attributes are read one quoted value at a time, so a
+ * `>` inside one (`aria-label="a > b"`, legal SVG) neither ends the tag early
+ * nor hides the viewBox after it, and a `viewBox=` written inside another
+ * attribute's value is never taken for the real one.
  */
 export function parseSvgViewBox(svgTemplate: string): SvgViewBox | undefined {
-  const match = svgTemplate.match(/<svg\b[^>]*\bviewBox\s*=\s*(["'])(.*?)\1/i);
+  const match = svgTemplate.match(/<svg\b(?:[^>"']|"[^"]*"|'[^']*')*?\sviewBox\s*=\s*(["'])(.*?)\1/i);
 
   if (!match) return undefined;
 

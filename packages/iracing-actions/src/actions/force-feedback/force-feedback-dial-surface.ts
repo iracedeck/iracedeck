@@ -142,8 +142,12 @@ export function seedDialFromLegacySetting(raw: unknown): Record<string, unknown>
   return { ...obj, dial: { setting: legacy } };
 }
 
-/** Short label drawn on the dash box. */
-const MODE_ABBR: Record<ForceFeedbackDialSetting, string> = {
+/**
+ * @internal Exported for testing
+ *
+ * Short label drawn on the dash box.
+ */
+export const MODE_ABBR: Record<ForceFeedbackDialSetting, string> = {
   "ffb-force": "FFB",
   "wheel-lfe": "WHEEL",
   "bass-shaker-lfe": "SHAKER",

@@ -4,9 +4,10 @@ import url from "node:url";
 import { describe, expect, it } from "vitest";
 
 /**
- * `dial-controller.ejs`, the controller resolution and view switch every dial
- * Property Inspector shares (#1329), run as a PI loads it; and the partials
- * themselves, none of which may carry a dial view (#1013). How the action
+ * `dial-controller.ejs`, the view switch every dial Property Inspector shares
+ * (#1329), run as a PI loads it — the controller resolution it once carried is
+ * installed by the bundle since #1813 and tested in `components/sdpi-client.test.ts`;
+ * and the partials themselves, none of which may carry a dial view (#1013). How the action
  * templates use them — which include the partial, and what a knob-shaped PI
  * compiles to — is held by `iracing-actions`' `src/pi-templates/dial-pi-knob-gating.test.ts`,
  * beside the templates (#1375).
@@ -22,9 +23,8 @@ describe("dial partials (#1013)", () => {
     expect(withDialView).toEqual([]);
   });
 
-  describe("the shared resolver and view switch behave as each local copy did (#1329)", () => {
+  describe("the shared view switch behaves as each local copy did (#1329)", () => {
     type ControllerWindow = {
-      SDPIComponents?: { streamDeckClient?: { getConnectionInfo: () => Promise<unknown> } };
       irdResolveController?: () => Promise<"Encoder" | "Keypad" | null>;
       irdApplyDialView?: () => void;
     };
@@ -62,11 +62,14 @@ describe("dial partials (#1013)", () => {
       };
     }
 
+    /** The partial without its EJS comment, whose prose names `<script>` and the resolver itself. */
+    function partialMarkup(): string {
+      return readFileSync(path.join(partialsDir, "dial-controller.ejs"), "utf-8").replace(/<%#[\s\S]*?%>/g, "");
+    }
+
     /** Runs the partial's own `<script>` against a stub page, the way a PI loads it. */
     function loadPartial(win: ControllerWindow, doc: StubDocument = stubDocument()): ControllerWindow {
-      // Without the EJS comment, whose prose names `<script>` itself.
-      const source = readFileSync(path.join(partialsDir, "dial-controller.ejs"), "utf-8").replace(/<%#[\s\S]*?%>/g, "");
-      const script = /<script>([\s\S]*?)<\/script>/.exec(source)?.[1];
+      const script = /<script>([\s\S]*?)<\/script>/.exec(partialMarkup())?.[1];
 
       expect(script).toBeDefined();
       new Function("window", "document", script ?? "")(win, doc);
@@ -74,40 +77,16 @@ describe("dial partials (#1013)", () => {
       return win;
     }
 
-    function withController(controller: unknown): ControllerWindow {
-      return {
-        SDPIComponents: {
-          streamDeckClient: { getConnectionInfo: async () => ({ actionInfo: { payload: { controller } } }) },
-        },
-      };
-    }
-
-    it.each([
-      ["Encoder", "Encoder"],
-      ["Knob", "Encoder"],
-      ["Keypad", "Keypad"],
-      ["Information", "Keypad"],
-      [undefined, "Keypad"],
-    ])("resolves a reported controller of %s to %s", async (controller, expected) => {
-      expect(await loadPartial(withController(controller)).irdResolveController?.()).toBe(expected);
+    it("no longer defines irdResolveController, which pi-components.js installs on load since #1813", () => {
+      // The resolver's behaviour is held beside it, in `components/sdpi-client.test.ts`.
+      expect(partialMarkup()).not.toMatch(/irdResolveController/);
+      expect(loadPartial({}).irdResolveController).toBeUndefined();
     });
 
-    it("resolves a keypad when there is no sdpi client", async () => {
-      expect(await loadPartial({}).irdResolveController?.()).toBe("Keypad");
-    });
+    it("leaves a resolver the bundle installed in place", () => {
+      const installed = async (): Promise<"Encoder"> => "Encoder";
 
-    it('resolves null when the lookup throws, which every `=== "Encoder"` caller keeps as the keypad view', async () => {
-      const win = loadPartial({
-        SDPIComponents: {
-          streamDeckClient: {
-            getConnectionInfo: async () => {
-              throw new Error("host gone");
-            },
-          },
-        },
-      });
-
-      expect(await win.irdResolveController?.()).toBeNull();
+      expect(loadPartial({ irdResolveController: installed }).irdResolveController).toBe(installed);
     });
 
     it("applies the dial view: hides both keypad sections and every keypad-only item, and shows the dial's", () => {

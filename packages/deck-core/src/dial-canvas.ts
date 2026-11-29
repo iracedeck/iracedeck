@@ -55,6 +55,33 @@ export const DIAL_NAME_CARD: Readonly<Record<DialCanvasId, boolean>> = Object.fr
 });
 
 /**
+ * The size of a corner badge on a dial screen (#1813, #1671): the badge's
+ * TOTAL scale relative to the 144×144 key it is authored for, passed to
+ * icon-composer as `{ scale }`, never multiplied by the canvas's own fit. At a
+ * total `s` the 40 px plate is `40·s` px, inset `8·s` from the top and the side.
+ *
+ * Each value must keep the plate clear of the dial furniture (`renderDialBox`'s
+ * label, value, side marks and centred ⚠, and Camera Controls' title and
+ * neighbours); the iracing-actions geometry test
+ * `shared/dial-corner-badge-geometry.test.ts` holds it to that:
+ *
+ * - `sd-plus-strip` (200×100): 0.694, the plate at x 166.7–194.4, y 5.6–33.3.
+ * - `stream-dock-knob` (176×112): 0.58, the plate at x 148.2–171.4, y 4.6–27.8;
+ *   the knob's side mark sits nearer its corner, so its badge is smaller.
+ *
+ * Both are the largest that fits, approved by Niklas on the #1813 dial review
+ * page (2026-11-29). #1813's deprecation badge (top-right) reads them today;
+ * #1671's disconnected badge (top-left, mirrored) will.
+ *
+ * The record is exhaustive over {@link DialCanvasId}, so a new profile does not
+ * compile until it has a badge size. `BaseAction.setDialImage` is its reader.
+ */
+export const CORNER_BADGE_SCALE: Readonly<Record<DialCanvasId, number>> = Object.freeze({
+  "sd-plus-strip": 0.694,
+  "stream-dock-knob": 0.58,
+});
+
+/**
  * The layout item key every Elgato dial layout under `layouts/` uses for its
  * single full-canvas pixmap; the Elgato adapter's `setDialCanvas` pushes under it.
  */

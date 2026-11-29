@@ -22,7 +22,7 @@ Choosing which car the camera watches now lives in one action, [Replay Control](
 - On a dial, the **Cycle by Car #**, **Cycle by Race Position** and **Cycle by Track Order** modes — the Replay Control dial's [Cars by Number, Cars by Position](/docs/actions/view-camera/replay-control/#cars-by-number-and-cars-by-position) and [Track Order](/docs/actions/view-camera/replay-control/#track-order)
 - On a dial, the **Focus My Car**, **Focus on Leader**, **Focus on Incident** and **Focus on Most Exciting** gestures — the Replay Control dial's [gestures](/docs/actions/view-camera/replay-control/#setting-press-action--long-press) Jump to My Car, Focus on Leader, Focus on Incident and Focus on Most Exciting
 
-A key or dial you already set to one of them keeps working as before, and its Property Inspector shows the mode with **(moved to Replay Control)** after its name. Once you pick something else for it, the moved mode is no longer offered there.
+A key or dial you already set to one of them keeps working as before, and its Property Inspector shows the mode with **(moved to Replay Control)** after its name. Once you pick something else for it, the moved mode is no longer offered there. Such a key or dial also shows a small badge in its top-right corner, and its Property Inspector names the Replay Control Mode to use; see [Deprecated Actions and Modes](/docs/features/deprecated-actions/).
 
 ## Modes
 

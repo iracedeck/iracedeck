@@ -11,8 +11,26 @@ export { dataUriToSvg, isDataUri, isRawSvg, svgToDataUri } from "./svg-utils.js"
 // Colour helpers
 export { hexToGrayscale } from "./color-utils.js";
 
+// One-pass overlays over a finished image (issue #1813)
+export { applyOverlays, type CornerBadgeOptions, type OverlayBuilder } from "./overlays.js";
+
 // Disconnected look (issue #1599)
-export { applyDisconnectedLook, DISCONNECTED_BADGE, DISCONNECTED_DIM_OPACITY } from "./disconnected-look.js";
+export {
+  applyDisconnectedLook,
+  DISCONNECTED_BADGE,
+  DISCONNECTED_DIM_OPACITY,
+  disconnectedOverlay,
+  disconnectedOverlaySvg,
+} from "./disconnected-look.js";
+
+// Deprecation badge (issue #1813) and the "A"-badge marker it yields to
+export { AUTO_BADGE_ATTRIBUTE, AUTO_BADGE_MARKUP } from "./auto-badge.js";
+export {
+  DEPRECATION_BADGE,
+  deprecationOverlay,
+  deprecationOverlaySvg,
+  type DeprecationBadgeOptions,
+} from "./deprecation-badge.js";
 
 // Binding-missing warning overlay (issue #612)
 export {

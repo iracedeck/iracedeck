@@ -28,10 +28,13 @@
  * ```
  *
  * (`./test-support/…` and `./actions.js` from `src/`.) This module imports
- * nothing but the recorder: importing a module it mocks from here would load
- * the mock from inside its own factory. `@iracedeck/audio-scenarios/pit-crew`,
+ * nothing but the recorder, and types: importing a module it mocks from here
+ * would load the mock from inside its own factory. `@iracedeck/audio-scenarios/pit-crew`,
  * `@iracedeck/logger` and `node:*` stay real.
  */
+import type { Deprecation } from "@iracedeck/app-constants";
+import type { BaseAction } from "@iracedeck/deck-core";
+
 import { recordingModule, stub } from "./recorder.js";
 
 /**
@@ -81,15 +84,35 @@ export const MOCK_SHARED_ACTION_UUIDS = ["shared.a", "shared.b"] as const;
 /** The UUIDs of `actionsMock()`'s `STREAM_DECK_ACTIONS`, in order. */
 export const MOCK_STREAM_DECK_ACTION_UUIDS = ["sd.switch-profile"] as const;
 
+/** What {@link fakeActionInstance} returns: a `BaseAction` that keeps the rules it was handed. */
+export type FakeActionInstance = BaseAction & { handedRules?: readonly Deprecation[] };
+
+/**
+ * A registered action's stand-in: the one `BaseAction` member `registerActions`
+ * calls itself, `setDeprecations` (#1813), which keeps the rules on the
+ * instance rather than in `callLog`, so the order lists stay about calls. Every
+ * other member is absent; the wrappers and the adapter are fakes in these tests.
+ */
+export function fakeActionInstance(): FakeActionInstance {
+  const instance = {
+    handedRules: undefined as readonly Deprecation[] | undefined,
+    setDeprecations(rules: readonly Deprecation[]): void {
+      instance.handedRules = rules;
+    },
+  };
+
+  return instance as unknown as FakeActionInstance;
+}
+
 /**
  * `src/actions.ts`, so no test loads `@iracedeck/iracing-actions`: the hooks
  * recorded, the binding-default maps empty, and two short action lists whose
- * entries create an empty handler. Keep it in step with `actions.ts`'s
+ * entries create a {@link fakeActionInstance}. Keep it in step with `actions.ts`'s
  * exports — when a phase reads a name missing here, Vitest throws
  * `No "X" export is defined on the "…" mock` at the first access.
  */
 export function actionsMock(): Record<string, unknown> {
-  const entry = (uuid: string) => ({ uuid, scope: uuid, create: () => ({}) });
+  const entry = (uuid: string) => ({ uuid, scope: uuid, create: fakeActionInstance });
 
   return {
     ...Object.fromEntries(ACTION_HOOKS.map((name) => [name, stub(name)])),

@@ -4,6 +4,7 @@ import {
   applyDisconnectedLook,
   DISCONNECTED_BADGE,
   DISCONNECTED_DIM_OPACITY,
+  disconnectedOverlay,
   disconnectedOverlaySvg,
 } from "./disconnected-look.js";
 import { dataUriToSvg, isDataUri, svgToDataUri } from "./svg-utils.js";
@@ -173,6 +174,42 @@ describe("disconnectedOverlaySvg", () => {
     expect(disconnectedOverlaySvg({ x: 0, y: 0, width: 144, height: 144 })).toBe(
       dimRect(0, 0, 144, 144) + DISCONNECTED_BADGE,
     );
+  });
+
+  it("multiplies in badgeScale, still anchored top-left, and leaves the dim layer whole", () => {
+    const scale = Math.round((100 / 144) * 0.694 * 10000) / 10000;
+
+    expect(disconnectedOverlaySvg({ x: 0, y: 0, width: 200, height: 100 }, { badgeScale: 0.694 })).toBe(
+      `${dimRect(0, 0, 200, 100)}<g transform="translate(0, 0) scale(${scale})">${DISCONNECTED_BADGE}</g>`,
+    );
+  });
+});
+
+describe("disconnectedOverlay", () => {
+  const boxes = [
+    { x: 0, y: 0, width: 144, height: 144 },
+    { x: 0, y: 0, width: 200, height: 100 },
+    { x: -10, y: 20, width: 72, height: 72 },
+  ];
+
+  it("without options builds exactly disconnectedOverlaySvg", () => {
+    for (const box of boxes) {
+      expect(disconnectedOverlay()(box, KEY_144)).toBe(disconnectedOverlaySvg(box));
+    }
+  });
+
+  it("passes badgeScale through", () => {
+    for (const box of boxes) {
+      expect(disconnectedOverlay({ badgeScale: 0.55 })(box, KEY_144)).toBe(
+        disconnectedOverlaySvg(box, { badgeScale: 0.55 }),
+      );
+    }
+  });
+
+  it("draws over an image carrying the A-badge marker (only the deprecation badge yields)", () => {
+    const box = { x: 0, y: 0, width: 144, height: 144 };
+
+    expect(disconnectedOverlay()(box, '<svg><g data-ird-auto-badge="1"/></svg>')).toBe(disconnectedOverlaySvg(box));
   });
 });
 
