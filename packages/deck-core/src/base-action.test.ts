@@ -4,7 +4,7 @@
  * regenerate-callback reconciliation, title template updates, and the one
  * image funnel that draws the disconnected look (#1599) and the deprecation
  * badge (#1813), and the dial-screen funnel every dial frame and name card
- * passes (#1670).
+ * passes (#1670), with the dial record and redraw of the badge (#1813).
  *
  * The harness serves a fake sim connection so the flag-overlay and title
  * subscriptions register callbacks the test can drive directly via fake timers.
@@ -18,7 +18,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BaseAction } from "./base-action.js";
 import { ContextEventOrder } from "./context-event-order.js";
 import type { ContextSettingsUpdater } from "./context-settings.js";
-import { type DialCanvasProfile, SD_PLUS_STRIP_CANVAS, STREAM_DOCK_KNOB_CANVAS } from "./dial-canvas.js";
+import {
+  CORNER_BADGE_SCALE,
+  type DialCanvasProfile,
+  SD_PLUS_STRIP_CANVAS,
+  STREAM_DOCK_KNOB_CANVAS,
+} from "./dial-canvas.js";
 import { createFakeSimConnection, type FakeSimConnection } from "./fake-sim-connection.test-support.js";
 import { _resetPluginConfig, initPluginConfig } from "./plugin-config.js";
 import { _resetSimConnection, initializeSimConnection, type OverlayFlag } from "./sim-connection.js";
@@ -76,7 +81,8 @@ vi.mock("@iracedeck/icon-composer", async (importOriginal) => {
         : builders.reduce((image, builder) => `${builder.look}(${image})`, svg),
     ),
     disconnectedOverlay: () => tag(actual.disconnectedOverlay(), "DISCONNECTED"),
-    deprecationOverlay: () => tag(actual.deprecationOverlay(), "DEPRECATED"),
+    deprecationOverlay: (options?: Parameters<typeof actual.deprecationOverlay>[0]) =>
+      tag(actual.deprecationOverlay(options), "DEPRECATED"),
   };
 });
 
@@ -175,6 +181,11 @@ class TestAction extends BaseAction {
 
   sendDialNameCard(action: IDeckActionContext, image: string): void {
     this.setDialNameCard(action, image);
+  }
+
+  // Expose protected updateSettings: a plugin-side write (#1761), which re-decides a dial (#1813).
+  writeSettings(ev: IDeckEvent<Record<string, unknown>>, update: ContextSettingsUpdater): Promise<boolean> {
+    return this.updateSettings(ev, update);
   }
 }
 
@@ -2246,7 +2257,7 @@ describe("BaseAction deprecation badge: decided in the one image funnel (#1813)"
     }
 
     const deprecationLines = (debug: ReturnType<typeof vi.fn>): unknown[] =>
-      debug.mock.calls.map((call) => call[0]).filter((line) => String(line).startsWith("Deprecated key"));
+      debug.mock.calls.map((call) => call[0]).filter((line) => String(line).startsWith("Deprecated "));
 
     it("names the matched rule ids at debug when a key on a deprecated Mode appears, and logs no info line", async () => {
       const { action, debug, info } = loggedAction([MODE_RULE, WHOLE_RULE]);
@@ -2257,13 +2268,442 @@ describe("BaseAction deprecation badge: decided in the one image funnel (#1813)"
       expect(info).not.toHaveBeenCalled();
     });
 
-    it("logs nothing for a key that matches no rule, nor for a dial", async () => {
+    it("logs nothing for a key that matches no rule, nor for a dial that matches no dial rule", async () => {
       const { action, debug } = loggedAction([MODE_RULE]);
 
       await action.onWillAppear(appearEvent(fakeKey("ctx-key"), { mode: "new" }));
       await action.onWillAppear(appearEvent(fakeKey("ctx-dial", false), { mode: "old" }));
 
       expect(deprecationLines(debug)).toEqual([]);
+    });
+
+    it("names the matched dial rules of a dial, read on the dial surface", async () => {
+      const { action, debug } = loggedAction([MODE_RULE, DIAL_RULE, WHOLE_RULE]);
+
+      await action.onWillAppear(appearEvent(fakeKey("ctx-dial", false), { mode: "old", dial: { mode: "old" } }));
+
+      // MODE_RULE is a key rule: the key setting on a dial context is not read.
+      expect(deprecationLines(debug)).toEqual(["Deprecated dial ctx-dial: test-action-dial-mode, test-action-whole"]);
+    });
+  });
+});
+
+describe("BaseAction dial deprecation badge: the dial record and redraw (#1813)", () => {
+  const ACTION_UUID = "com.example.test-action";
+  const FRAME = "<svg>frame</svg>";
+  const NAME_CARD = "data:image/svg+xml;base64,bmFtZQ==";
+
+  /** A dial rule: `dial.mode` set to `old`, unset reading as `new`. */
+  const DIAL_RULE: Deprecation = {
+    id: "test-action-dial-mode",
+    actionUuids: [ACTION_UUID],
+    deprecatedIn: "3.10.0",
+    setting: { surface: "dial", paths: ["dial.mode"], unsetValue: "new", values: ["old"] },
+    replacement: { actionUuid: "com.example.other-action", actionName: "Other Action" },
+  };
+
+  /** A key rule on `mode`, which a dial never matches, even with the same setting. */
+  const KEY_RULE: Deprecation = {
+    id: "test-action-key-mode",
+    actionUuids: [ACTION_UUID],
+    deprecatedIn: "3.10.0",
+    setting: { surface: "key", paths: ["mode"], unsetValue: "new", values: ["old"] },
+    replacement: { actionUuid: "com.example.other-action", actionName: "Other Action" },
+  };
+
+  /** The whole action, on every surface. */
+  const WHOLE_RULE: Deprecation = {
+    id: "test-action-whole",
+    actionUuids: [ACTION_UUID],
+    deprecatedIn: "3.10.0",
+    replacement: { actionUuid: "com.example.other-action", actionName: "Other Action" },
+  };
+
+  const ON_OLD = { dial: { mode: "old" } };
+  const ON_NEW = { dial: { mode: "new" } };
+
+  /** A context on `canvas`: a dial, or with `null` a Ulanzi-like dial with no screen; `isKey` for a key. */
+  function fakeContext(contextId: string, canvas: DialCanvasProfile | null, isKey = false): IDeckActionContext {
+    return {
+      id: contextId,
+      isKey: () => isKey,
+      isDial: () => !isKey,
+      setImage: vi.fn().mockResolvedValue(undefined),
+      setTitle: vi.fn().mockResolvedValue(undefined),
+      setSettings: vi.fn().mockResolvedValue(undefined),
+      setFeedback: vi.fn().mockResolvedValue(undefined),
+      setFeedbackLayout: vi.fn().mockResolvedValue(undefined),
+      setTriggerDescription: vi.fn().mockResolvedValue(undefined),
+      dialCanvas: () => canvas,
+      setDialCanvas: vi.fn().mockResolvedValue(undefined),
+    };
+  }
+
+  function event<E>(context: IDeckActionContext, settings: Record<string, unknown>, isSuperseded?: () => boolean): E {
+    return { action: context, payload: { settings }, isSuperseded } as unknown as E;
+  }
+
+  /** A dial of `action` that has appeared with `settings` (live), no frame drawn yet. */
+  async function dialAppeared(
+    action: TestAction,
+    contextId: string,
+    settings: Record<string, unknown>,
+    canvas: DialCanvasProfile | null = SD_PLUS_STRIP_CANVAS,
+  ): Promise<IDeckActionContext> {
+    const dial = fakeContext(contextId, canvas);
+    await action.onWillAppear(event(dial, settings));
+
+    return dial;
+  }
+
+  /** A live dial showing `frame`, its sends so far cleared. */
+  async function dialOnScreen(
+    action: TestAction,
+    contextId: string,
+    settings: Record<string, unknown>,
+    frame = FRAME,
+    canvas: DialCanvasProfile = SD_PLUS_STRIP_CANVAS,
+  ): Promise<IDeckActionContext> {
+    const dial = await dialAppeared(action, contextId, settings, canvas);
+    await action.drawDial(dial, frame);
+    vi.mocked(dial.setDialCanvas).mockClear();
+
+    return dial;
+  }
+
+  function sends(context: IDeckActionContext): unknown[] {
+    return vi.mocked(context.setDialCanvas).mock.calls.map((call) => call[0]);
+  }
+
+  function withRules(rules: Deprecation[], logger?: ILogger): TestAction {
+    const action = new TestAction(logger);
+    action.setDeprecations(rules);
+
+    return action;
+  }
+
+  /** The global-settings listener the newest action's constructor registered. */
+  function globalSettingsListener(): () => void {
+    const onChange = vi.mocked(onGlobalSettingsChange).mock.lastCall?.[0] as (() => void) | undefined;
+
+    if (!onChange) throw new Error("the action registered no global-settings listener");
+
+    return onChange;
+  }
+
+  /** Flip the "Show deprecation badges" setting, as the settings store would, and notify. */
+  function toggleSetting(onChange: () => void, on: boolean): void {
+    mockGetGlobalSettings.mockReturnValue({ showDeprecationBadges: on });
+    onChange();
+  }
+
+  /** Let every pending microtask (a re-send's rejection handler) run. */
+  const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    composer.real = false;
+    mockGetGlobalSettings.mockReturnValue({ showDeprecationBadges: true });
+  });
+
+  afterEach(() => {
+    composer.real = false;
+  });
+
+  describe("the decision in setDialImage", () => {
+    it("draws the badge when the setting is on and a dial rule matches that dial's own settings", async () => {
+      const action = withRules([DIAL_RULE]);
+      const onOld = await dialAppeared(action, "ctx-old", ON_OLD);
+      const onNew = await dialAppeared(action, "ctx-new", ON_NEW);
+
+      await action.drawDial(onOld, FRAME);
+      await action.drawDial(onNew, FRAME);
+
+      expect(sends(onOld)).toEqual([deprecated(FRAME)]);
+      expect(sends(onNew)).toEqual([FRAME]);
+    });
+
+    it("draws nothing when the setting is off, though a rule matches", async () => {
+      mockGetGlobalSettings.mockReturnValue({ showDeprecationBadges: false });
+      const action = withRules([DIAL_RULE]);
+      const dial = await dialAppeared(action, "ctx-a", ON_OLD);
+
+      await action.drawDial(dial, FRAME);
+
+      expect(sends(dial)).toEqual([FRAME]);
+    });
+
+    it("never badges a dial on a key rule, nor a key on a dial rule", async () => {
+      const action = withRules([KEY_RULE, DIAL_RULE]);
+      const settings = { mode: "old", dial: { mode: "new" } };
+      const dial = await dialAppeared(action, "ctx-dial", settings);
+      const key = fakeContext("ctx-key", null, true);
+      await action.onWillAppear(event(key, { mode: "new", dial: { mode: "old" } }));
+
+      await action.drawDial(dial, FRAME);
+      await action.registerKey(event(key, {}), "<svg>key</svg>");
+
+      expect(sends(dial)).toEqual([FRAME]);
+      expect(vi.mocked(key.setImage).mock.lastCall?.[0]).toBe("<svg>key</svg>");
+    });
+
+    it("badges both surfaces on a whole-action rule", async () => {
+      const action = withRules([WHOLE_RULE]);
+      const dial = await dialAppeared(action, "ctx-dial", {});
+      const key = fakeContext("ctx-key", null, true);
+      await action.onWillAppear(event(key, {}));
+
+      await action.drawDial(dial, FRAME);
+      await action.registerKey(event(key, {}), "<svg>key</svg>");
+
+      expect(sends(dial)).toEqual([deprecated(FRAME)]);
+      expect(vi.mocked(key.setImage).mock.lastCall?.[0]).toBe(deprecated("<svg>key</svg>"));
+    });
+
+    it.each([
+      { name: "Stream Deck+ strip", canvas: SD_PLUS_STRIP_CANVAS },
+      { name: "Stream Dock knob", canvas: STREAM_DOCK_KNOB_CANVAS },
+    ])("draws icon-composer's badge at the $name's CORNER_BADGE_SCALE total", async ({ canvas }) => {
+      composer.real = true;
+      const actual = await vi.importActual<typeof import("@iracedeck/icon-composer")>("@iracedeck/icon-composer");
+      const frame = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${canvas.width} ${canvas.height}"><g/></svg>`;
+      const action = withRules([DIAL_RULE]);
+      const dial = await dialAppeared(action, "ctx-a", ON_OLD, canvas);
+
+      await action.drawDial(dial, frame);
+      await action.drawDial(dial, actual.svgToDataUri(frame));
+
+      const expected = [actual.deprecationOverlay({ scale: CORNER_BADGE_SCALE[canvas.id] })];
+      expect(sends(dial)).toEqual([
+        actual.applyOverlays(frame, expected),
+        actual.applyOverlays(actual.svgToDataUri(frame), expected),
+      ]);
+      expect(sends(dial)[0]).toContain(`scale(${CORNER_BADGE_SCALE[canvas.id]})`);
+    });
+
+    it("sends the frame undecorated and still records it when the decision throws", async () => {
+      const debug = vi.fn();
+      const action = withRules([DIAL_RULE], { ...silentLogger, debug });
+      const dial = await dialAppeared(action, "ctx-a", ON_OLD);
+      action.deprecationDecideError = new Error("bad rule");
+
+      await expect(action.drawDial(dial, FRAME)).resolves.toBeUndefined();
+
+      expect(sends(dial)).toEqual([FRAME]);
+      expect(debug).toHaveBeenCalledWith(
+        expect.stringContaining("Dial deprecation badge: deciding for context ctx-a failed"),
+      );
+
+      // It was recorded: once the decision recovers, a redraw finds the change and re-sends the frame.
+      action.deprecationDecideError = null;
+      globalSettingsListener()();
+      expect(sends(dial)).toEqual([FRAME, deprecated(FRAME)]);
+    });
+
+    it("sends nothing, and records nothing, where the dial has no canvas (Ulanzi)", async () => {
+      const action = withRules([WHOLE_RULE]);
+      const dial = await dialAppeared(action, "ctx-ulanzi", {}, null);
+      const onChange = globalSettingsListener();
+
+      await action.drawDial(dial, FRAME);
+      toggleSetting(onChange, false);
+      toggleSetting(onChange, true);
+
+      expect(dial.setDialCanvas).not.toHaveBeenCalled();
+      expect(dial.setImage).not.toHaveBeenCalled();
+    });
+
+    it("keeps #1670's contract: a rejection from the host reaches the caller", async () => {
+      const action = withRules([DIAL_RULE]);
+      const dial = await dialAppeared(action, "ctx-a", ON_OLD);
+      vi.mocked(dial.setDialCanvas).mockRejectedValueOnce(new Error("host gone"));
+
+      await expect(action.drawDial(dial, FRAME)).rejects.toThrow("host gone");
+    });
+
+    it("never decorates the name card", () => {
+      const action = withRules([WHOLE_RULE]);
+      const dial = fakeContext("ctx-a", SD_PLUS_STRIP_CANVAS);
+      void action.onWillAppear(event(dial, {}));
+
+      action.sendDialNameCard(dial, NAME_CARD);
+
+      expect(vi.mocked(dial.setImage).mock.calls).toEqual([[NAME_CARD]]);
+    });
+  });
+
+  describe("the record", () => {
+    it("is made before the send's await, so a redraw during a pending send re-sends that frame", async () => {
+      mockGetGlobalSettings.mockReturnValue({ showDeprecationBadges: false });
+      const action = withRules([DIAL_RULE]);
+      const dial = await dialAppeared(action, "ctx-a", ON_OLD);
+      const onChange = globalSettingsListener();
+      let release!: () => void;
+      vi.mocked(dial.setDialCanvas).mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            release = resolve;
+          }),
+      );
+
+      const pending = action.drawDial(dial, FRAME);
+      toggleSetting(onChange, true);
+      release();
+      await pending;
+
+      expect(sends(dial)).toEqual([FRAME, deprecated(FRAME)]);
+    });
+
+    it("holds the newest frame, which a redraw re-sends", async () => {
+      mockGetGlobalSettings.mockReturnValue({ showDeprecationBadges: false });
+      const action = withRules([DIAL_RULE]);
+      const dial = await dialOnScreen(action, "ctx-a", ON_OLD, "<svg>first</svg>");
+      await action.drawDial(dial, "<svg>second</svg>");
+
+      toggleSetting(globalSettingsListener(), true);
+
+      expect(sends(dial)).toEqual(["<svg>second</svg>", deprecated("<svg>second</svg>")]);
+    });
+
+    it("is not made for a context that never appeared: its frame is sent and never redrawn", async () => {
+      mockGetGlobalSettings.mockReturnValue({ showDeprecationBadges: false });
+      const action = withRules([WHOLE_RULE]);
+      const dial = fakeContext("ctx-ghost", SD_PLUS_STRIP_CANVAS);
+
+      await action.drawDial(dial, FRAME);
+      toggleSetting(globalSettingsListener(), true);
+
+      expect(sends(dial)).toEqual([FRAME]);
+    });
+
+    it("is dropped on disappear, and a late frame after it leaves none behind", async () => {
+      const action = withRules([DIAL_RULE]);
+      const dial = await dialOnScreen(action, "ctx-a", ON_OLD);
+      const onChange = globalSettingsListener();
+
+      await action.onWillDisappear(event<IDeckWillDisappearEvent<Record<string, unknown>>>(dial, ON_OLD));
+      await action.drawDial(dial, "<svg>late</svg>");
+      toggleSetting(onChange, false);
+      toggleSetting(onChange, true);
+
+      // The late frame is sent (as #1670 does), decided with no settings, and never redrawn.
+      expect(sends(dial)).toEqual(["<svg>late</svg>"]);
+    });
+
+    it("starts afresh on a re-appear: the old record is not re-sent", async () => {
+      const action = withRules([DIAL_RULE]);
+      const dial = await dialOnScreen(action, "ctx-a", ON_OLD, "<svg>before</svg>");
+      const onChange = globalSettingsListener();
+      await action.onWillDisappear(event<IDeckWillDisappearEvent<Record<string, unknown>>>(dial, ON_OLD));
+      await action.onWillAppear(event(dial, ON_OLD));
+
+      toggleSetting(onChange, false);
+
+      expect(sends(dial)).toEqual([]);
+    });
+  });
+
+  describe("refreshDialDecorations", () => {
+    it("re-sends, on a toggle of the setting, only the dials whose decorations changed", async () => {
+      const action = withRules([DIAL_RULE]);
+      const onOld = await dialOnScreen(action, "ctx-old", ON_OLD, "<svg>old</svg>");
+      const onNew = await dialOnScreen(action, "ctx-new", ON_NEW, "<svg>new</svg>");
+      const onChange = globalSettingsListener();
+
+      toggleSetting(onChange, false);
+      expect(sends(onOld)).toEqual(["<svg>old</svg>"]);
+
+      toggleSetting(onChange, true);
+      expect(sends(onOld)).toEqual(["<svg>old</svg>", deprecated("<svg>old</svg>")]);
+
+      // A global-settings change that moves no dial's look re-sends nothing.
+      onChange();
+      expect(sends(onOld)).toHaveLength(2);
+      expect(onNew.setDialCanvas).not.toHaveBeenCalled();
+    });
+
+    it("re-decides one dial on its settings change, before the subclass redraws, and no other", async () => {
+      const action = withRules([DIAL_RULE]);
+      const moved = await dialOnScreen(action, "ctx-moved", ON_OLD);
+      const other = await dialOnScreen(action, "ctx-other", ON_OLD);
+
+      const received = action.onDidReceiveSettings(
+        event<IDeckDidReceiveSettingsEvent<Record<string, unknown>>>(moved, ON_NEW),
+      );
+
+      // Synchronously, before the handler's own await.
+      expect(sends(moved)).toEqual([FRAME]);
+      await received;
+      expect(sends(moved)).toEqual([FRAME]);
+      expect(other.setDialCanvas).not.toHaveBeenCalled();
+    });
+
+    it("re-sends nothing when a settings change leaves the dial's look as it was", async () => {
+      const action = withRules([DIAL_RULE]);
+      const dial = await dialOnScreen(action, "ctx-a", ON_OLD);
+
+      await action.onDidReceiveSettings(
+        event<IDeckDidReceiveSettingsEvent<Record<string, unknown>>>(dial, { dial: { mode: "old", other: 1 } }),
+      );
+
+      expect(dial.setDialCanvas).not.toHaveBeenCalled();
+    });
+
+    it("re-decides the dial after a plugin-side updateSettings write", async () => {
+      const action = withRules([DIAL_RULE]);
+      const dial = await dialOnScreen(action, "ctx-a", ON_NEW);
+
+      const written = action.writeSettings(event(dial, ON_NEW), (current) => ({ ...current, dial: { mode: "old" } }));
+
+      // The record took the write synchronously, and the dial was re-sent with it.
+      expect(sends(dial)).toEqual([deprecated(FRAME)]);
+      await expect(written).resolves.toBe(true);
+    });
+
+    it("re-sends nothing for a write parked behind newer settings, and decides once they arrive", async () => {
+      const action = withRules([DIAL_RULE]);
+      const dial = await dialOnScreen(action, "ctx-a", ON_NEW);
+
+      await action.writeSettings(
+        event(dial, ON_NEW, () => true),
+        (current) => ({ ...current, dial: { mode: "old" } }),
+      );
+      expect(dial.setDialCanvas).not.toHaveBeenCalled();
+
+      // The newer settings arrive; the parked write re-runs on them and moves the dial to `old`.
+      await action.onDidReceiveSettings(
+        event<IDeckDidReceiveSettingsEvent<Record<string, unknown>>>(dial, { dial: { mode: "new" }, other: 1 }),
+      );
+      expect(sends(dial)).toEqual([deprecated(FRAME)]);
+    });
+
+    it("logs a failed re-send at debug and never throws it", async () => {
+      const debug = vi.fn();
+      mockGetGlobalSettings.mockReturnValue({ showDeprecationBadges: false });
+      const action = withRules([DIAL_RULE], { ...silentLogger, debug });
+      const dial = await dialOnScreen(action, "ctx-a", ON_OLD);
+      vi.mocked(dial.setDialCanvas).mockRejectedValueOnce(new Error("host gone"));
+
+      expect(() => toggleSetting(globalSettingsListener(), true)).not.toThrow();
+      await settle();
+
+      expect(debug).toHaveBeenCalledWith("Dial redraw for context ctx-a failed: Error: host gone");
+    });
+
+    it("logs a re-send that throws synchronously at debug and still re-checks the other dials", async () => {
+      const debug = vi.fn();
+      mockGetGlobalSettings.mockReturnValue({ showDeprecationBadges: false });
+      const action = withRules([DIAL_RULE], { ...silentLogger, debug });
+      const broken = await dialOnScreen(action, "ctx-broken", ON_OLD);
+      const fine = await dialOnScreen(action, "ctx-fine", ON_OLD);
+      vi.mocked(broken.setDialCanvas).mockImplementationOnce(() => {
+        throw new Error("sync failure");
+      });
+
+      expect(() => toggleSetting(globalSettingsListener(), true)).not.toThrow();
+
+      expect(debug).toHaveBeenCalledWith("Dial redraw for context ctx-broken failed: Error: sync failure");
+      expect(sends(fine)).toEqual([deprecated(FRAME)]);
     });
   });
 });

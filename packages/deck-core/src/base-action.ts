@@ -21,7 +21,7 @@ import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { getGlobalSettings, onGlobalSettingsChange } from "@iracedeck/settings";
 
 import { ContextSettings, type ContextSettingsUpdater } from "./context-settings.js";
-import { DIAL_NAME_CARD } from "./dial-canvas.js";
+import { CORNER_BADGE_SCALE, DIAL_NAME_CARD, type DialCanvasProfile } from "./dial-canvas.js";
 import { IconUpdateThrottle } from "./icon-update-throttle.js";
 import { getPluginVersion, isPluginConfigInitialized } from "./plugin-config.js";
 import { getSimConnection, type OverlayFlag, type SimConnection } from "./sim-connection.js";
@@ -46,6 +46,34 @@ import type {
  * Note: WillDisappearEvent is excluded as its action may not support isKey()
  */
 type KeyCompatibleEvent<T> = IDeckWillAppearEvent<T> | IDeckDidReceiveSettingsEvent<T> | IDeckEvent<T>;
+
+/**
+ * The decorations a dial frame was sent with (#1813), one flag per look the
+ * dial funnel draws. A record rather than a boolean so #1671 adds
+ * `disconnected` beside `deprecated`; the comparison reads every key.
+ */
+interface DialDecorations {
+  /** The deprecation badge, top-right (#1813). */
+  readonly deprecated: boolean;
+}
+
+/**
+ * A live dial context's newest frame, as its surface asked for it (#1813): the
+ * context, the UNDECORATED image and the decorations it was sent with, so a
+ * change of look can re-send the frame on screen decorated afresh.
+ */
+interface DialFrameRecord {
+  readonly action: IDeckActionContext;
+  readonly image: string;
+  readonly decorations: DialDecorations;
+}
+
+/** Whether two decoration records draw the same looks, over every key either holds. */
+function sameDecorations(a: DialDecorations, b: DialDecorations): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof DialDecorations>;
+
+  return [...keys].every((key) => a[key] === b[key]);
+}
 
 /**
  * Stored context info for refreshing images
@@ -74,7 +102,11 @@ interface ContextEntry {
  *   frame of a dial's own screen and `setDialNameCard(action, image)` for its
  *   static name card. Every dial-screen draw goes through one of the two
  *   (#1670), so a decision about dial screens — #1671's disconnected look,
- *   #1813's badge — is made once, in `setDialImage`.
+ *   #1813's badge — is made once, in `setDialImage`. It draws the deprecation
+ *   badge top-right at the canvas's {@link CORNER_BADGE_SCALE}, and records
+ *   each live dial's newest undecorated frame with the decorations it was sent
+ *   with, so {@link BaseAction.refreshDialDecorations} can re-send it when the
+ *   look changes (a global or per-dial settings change), and only then.
  * - Holds the deprecation rules of the action UUID it was registered under,
  *   handed to it once by {@link BaseAction.setDeprecations} before the adapter
  *   registers it, so deck-core knows the mechanism and not the registry.
@@ -110,6 +142,12 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
 
   /** The deprecation rules of this instance's action UUID (#1813); empty until {@link setDeprecations}. */
   private deprecations: readonly Deprecation[] = [];
+
+  /**
+   * Each live dial context's newest frame (#1813): set by {@link setDialImage}
+   * for a context {@link contextSettings} holds, dropped on `onWillDisappear`.
+   */
+  private readonly dialFrames = new Map<string, DialFrameRecord>();
 
   /** Contexts with flag overlay enabled (settings.flagsOverlay === true) */
   protected flagOverlayContexts = new Set<string>();
@@ -165,9 +203,11 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     // Constructor side-effect: needed because action instances are created once
     // at plugin startup and must react to settings changes throughout their lifetime.
     // Order matters: regenerate SVGs first, then push updated images to device.
+    // Dials last: each is re-sent only where its decorations changed (#1813).
     onGlobalSettingsChange(() => {
       this.onGlobalSettingsUpdated();
       this.refreshAllImages();
+      this.refreshDialDecorations();
     });
   }
 
@@ -357,7 +397,14 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    * @param update - Computes the new settings from the newest ones
    */
   protected updateSettings(ev: IDeckEvent<T>, update: ContextSettingsUpdater): Promise<boolean> {
-    return this.contextSettings.update(ev, update);
+    const written = this.contextSettings.update(ev, update);
+
+    // The record took the new object synchronously, or nothing changed. A
+    // plugin-side write, such as a dial persisting its Mode, can change what
+    // the dial on screen should show (#1813); it is re-sent only if it does.
+    this.refreshDialDecorations(ev.action.id);
+
+    return written;
   }
 
   /**
@@ -398,19 +445,26 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
   }
 
   /**
-   * Debug-log the deprecation rules a key context's settings match as it
-   * appears (#1813), so a log says which keys are on a deprecated action or
-   * Mode. Whether the badge is drawn also depends on the setting; this names
-   * the matches only.
+   * Debug-log the deprecation rules a context's settings match as it appears
+   * (#1813), so a log says which keys and dials are on a deprecated action or
+   * Mode: a key against the key surface's rules, a dial against the dial
+   * surface's. Whether the badge is drawn also depends on the setting (and,
+   * on a dial, on the host drawing a dial screen at all); this names the
+   * matches only. A Ulanzi dial, known as one only from its first dial input,
+   * logs nothing here.
    */
   private logDeprecationMatches(action: IDeckActionContext, settings: unknown): void {
-    if (this.deprecations.length === 0 || !action.isKey()) return;
+    if (this.deprecations.length === 0) return;
 
-    const matched = matchDeprecations(this.deprecations, "key", settings);
+    const surface = action.isKey() ? "key" : action.isDial() ? "dial" : undefined;
+
+    if (surface === undefined) return;
+
+    const matched = matchDeprecations(this.deprecations, surface, settings);
 
     if (matched.length === 0) return;
 
-    this.logger.debug(`Deprecated key ${action.id}: ${matched.map((rule) => rule.id).join(", ")}`);
+    this.logger.debug(`Deprecated ${surface} ${action.id}: ${matched.map((rule) => rule.id).join(", ")}`);
   }
 
   /**
@@ -494,17 +548,113 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    * disconnected look and #1813 its badge in this method.
    *
    * Sends nothing where the context has no dial canvas — a key, an Information
-   * area, a dial on Ulanzi — and otherwise sends the image unchanged. Nothing
-   * is stored or throttled here; the caller throttles. A rejection from the
-   * host reaches the caller.
+   * area, a dial on Ulanzi. Otherwise it decides each dial decoration on its
+   * own, against the dial's own settings (one that throws counts as `false`
+   * for itself alone), and sends the image with the looks that apply drawn
+   * over it in one pass — today the deprecation badge, top-right, at the
+   * canvas's {@link CORNER_BADGE_SCALE} — or unchanged when none does.
+   *
+   * For a LIVE context (one that has appeared and not disappeared, whose
+   * settings this class holds) the undecorated image and its decorations are
+   * recorded before the send is awaited, so the record always holds the
+   * newest frame the surface asked for, which {@link refreshDialDecorations}
+   * re-sends when the look changes. A frame for a context that is not live is
+   * still sent but not recorded, so a late frame cannot leave a record behind.
+   *
+   * Nothing is throttled here; the caller throttles. A rejection from the host
+   * reaches the caller.
    *
    * @param action - The dial context whose screen to draw
    * @param image - Raw SVG string or data URI, drawn at `action.dialCanvas()`'s size
    */
   protected async setDialImage(action: IDeckActionContext, image: string): Promise<void> {
-    if (!action.dialCanvas()) return;
+    const canvas = action.dialCanvas();
 
-    await action.setDialCanvas(image);
+    if (!canvas) return;
+
+    const decorations = this.decideDialDecorations(action.id);
+
+    if (this.contextSettings.get(action.id) !== undefined) {
+      this.dialFrames.set(action.id, { action, image, decorations });
+    }
+
+    await action.setDialCanvas(this.decorateDialImage(canvas, image, decorations));
+  }
+
+  /**
+   * Re-send a recorded dial frame, decorated afresh, where its decorations
+   * changed (#1813): for every recorded dial, or only `only`. Each dial is
+   * re-decided against its own settings; one whose decorations are unchanged
+   * is NOT re-sent, so a settings change costs a dial nothing it did not cost
+   * before (no extra Elgato feedback, no extra knob rasterisation). Called
+   * after {@link refreshAllImages} on every global-settings change, for the
+   * one context from `onDidReceiveSettings` once its new settings are
+   * recorded, and after an {@link updateSettings} write. Never throws: a
+   * failed re-send is logged at debug.
+   *
+   * The surfaces dedupe their own frames on render signatures that do not
+   * hold the look, so the funnel re-sends the recorded frame rather than
+   * asking a surface to redraw; the recorded frame is the one on screen.
+   *
+   * @param only - The one context to re-check; every recorded dial when absent
+   */
+  protected refreshDialDecorations(only?: string): void {
+    const contextIds = only === undefined ? [...this.dialFrames.keys()] : [only];
+
+    for (const contextId of contextIds) {
+      try {
+        this.refreshDialFrame(contextId);
+      } catch (err) {
+        this.logger.debug(`Dial redraw for context ${contextId} failed: ${err}`);
+      }
+    }
+  }
+
+  /** {@link refreshDialDecorations} for one context. */
+  private refreshDialFrame(contextId: string): void {
+    const frame = this.dialFrames.get(contextId);
+
+    if (!frame) return;
+
+    const decorations = this.decideDialDecorations(contextId);
+
+    if (sameDecorations(frame.decorations, decorations)) return;
+
+    const canvas = frame.action.dialCanvas();
+
+    if (!canvas) {
+      this.dialFrames.delete(contextId);
+
+      return;
+    }
+
+    this.dialFrames.set(contextId, { ...frame, decorations });
+    this.logger.debug(`Dial ${contextId}: its decorations changed, re-sending its frame`);
+    frame.action.setDialCanvas(this.decorateDialImage(canvas, frame.image, decorations)).catch((err: unknown) => {
+      this.logger.debug(`Dial redraw for context ${contextId} failed: ${String(err)}`);
+    });
+  }
+
+  /**
+   * The decorations a dial frame takes now, each decided on its own: one that
+   * throws counts as `false` for itself alone, logged at debug, so it can
+   * never strip another look or cost the dial its frame.
+   */
+  private decideDialDecorations(contextId: string): DialDecorations {
+    return {
+      deprecated: this.decideLook("Dial deprecation badge", contextId, () => this.showsDeprecation(contextId, "dial")),
+    };
+  }
+
+  /** A dial frame with its decorations drawn over it in one pass; the image as it came when none applies. */
+  private decorateDialImage(canvas: DialCanvasProfile, image: string, decorations: DialDecorations): string {
+    const overlays: OverlayBuilder[] = [];
+
+    if (decorations.deprecated) {
+      overlays.push(deprecationOverlay({ scale: CORNER_BADGE_SCALE[canvas.id] }));
+    }
+
+    return overlays.length === 0 ? image : applyOverlays(image, overlays);
   }
 
   /**
@@ -513,6 +663,8 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    * Stream Deck app's dial tile ({@link DIAL_NAME_CARD}). Nothing is sent on a
    * Stream Dock knob, where `setImage` is the live screen, or on a context with
    * no dial canvas (#1670). Every dial name card goes through here.
+   *
+   * Never decorated: the card names the action, not the dial's state.
    *
    * Fire-and-forget: a rejection is logged at debug and never thrown.
    *
@@ -587,6 +739,10 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     // before its write is awaited, and the writes are awaited last.
     const parkedWrites = this.contextSettings.receive(ev);
 
+    // The dial on screen may have moved on or off a deprecated Mode: re-send
+    // its frame if its look changed, before a subclass redraws (#1813).
+    this.refreshDialDecorations(ev.action.id);
+
     if (settings.flagsOverlay === true || settings.flagsOverlay === "true") {
       this.flagOverlayContexts.add(ev.action.id);
       this.ensureFlagTelemetrySubscription();
@@ -603,6 +759,10 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
 
     this.syncTitleTemplateTracking(ev.action.id, settings);
     await parkedWrites;
+
+    // A second parked write re-runs only once the first one's write settles,
+    // so its change to the record is seen here, not above.
+    this.refreshDialDecorations(ev.action.id);
   }
 
   /**
@@ -617,6 +777,7 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     this.cleanupFlagSubscriptionIfUnneeded();
     this.untrackTitleTemplateContext(ev.action.id);
     this.contexts.delete(ev.action.id);
+    this.dialFrames.delete(ev.action.id);
     this.contextSettings.disappear(ev.action.id);
     this.logger.debug(`onWillDisappear: removed context ${ev.action.id}, remaining=${this.contexts.size}`);
   }

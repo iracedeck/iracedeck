@@ -356,8 +356,10 @@ export {
 } from "./device-profiles.js";
 
 // The dial's own screen: hardware profiles the adapters hand out and the
-// renderers branch on (issue #1013), and which of them has a name card (#1670)
+// renderers branch on (issue #1013), which of them has a name card (#1670),
+// and the corner badge's total scale on each (#1813)
 export {
+  CORNER_BADGE_SCALE,
   DIAL_CANVAS_KEY,
   DIAL_NAME_CARD,
   SD_PLUS_STRIP_CANVAS,
