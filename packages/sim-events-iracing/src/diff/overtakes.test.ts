@@ -1308,7 +1308,7 @@ describe("diffOvertakes — the race-start seed from the start grid (#599, #1758
     });
     Object.freeze(gridOrder);
 
-    const preGreen = (now: number): void => {
+    const preGreen = (now: number, source: "grid" | "live" = opts.source ?? "grid"): void => {
       const n = gridOrder.length;
       const t = {
         OnPitRoad: opts.playerOnPitRoad ?? false,
@@ -1321,7 +1321,6 @@ describe("diffOvertakes — the race-start seed from the start grid (#599, #1758
         ),
         ...(classes !== null ? { CarIdxClass: [...classes] } : {}),
       } as unknown as TelemetryData;
-      const source = opts.source ?? "grid";
       const view = stepStartGrid(startGrid, t, gridOrder, source, null);
 
       diffOvertakes(state, t, PLAYER_IDX, true, isMultiClass, TRACK_LENGTH_M, now, emit, gridOrder, {
@@ -1615,6 +1614,32 @@ describe("diffOvertakes — the race-start seed from the start grid (#599, #1758
     racing(p3, 400);
     racing(p3, 400 + OVERTAKE_HOLD_MS);
     expect(overtakeEvents(events)).toHaveLength(0);
+  });
+
+  it("disarms when a later pre-green tick's order is no longer the grid, and re-arms on a grid tick after it", () => {
+    const { state, events, preGreen, racing } = gridRace(GRID);
+    const off = [1, 2, 3, 0, 4, 5, 6, 7, 8, 9];
+
+    preGreen(0);
+    expect(state.overtakes.gridSeedArmed).toBe(true);
+
+    // The grid stops resolving before the green: the last grid tick's record
+    // is no longer the one the field leaves from, so the seed is live.
+    preGreen(100, "live");
+    expect(state.overtakes.gridSeedArmed).toBe(false);
+
+    racing(off, 200);
+    expect(state.overtakes).toMatchObject({ lastPosition: 4, lastCalledPosition: 4 });
+    racing(off, 300);
+    racing(off, 300 + OVERTAKE_HOLD_MS);
+    expect(overtakeEvents(events)).toHaveLength(0);
+
+    // A grid tick after a live one re-arms.
+    const again = gridRace(GRID);
+
+    again.preGreen(0, "live");
+    again.preGreen(100);
+    expect(again.state.overtakes.gridSeedArmed).toBe(true);
   });
 
   it("seeds live for a player who starts from the pit lane", () => {

@@ -280,8 +280,13 @@ export function diffOvertakes(
     // A normal start consumes the latch on its first Racing tick, which
     // carries no caution or yellow bit in any recorded start (the rolling and
     // standing start fixtures in `__fixtures__/`).
-    if (preGreen && values.orderSource === "grid") slice.gridSeedArmed = true;
-    else if (!preGreen) slice.gridSeedArmed = false;
+    //
+    // Every pre-green tick decides afresh: a later pre-green tick whose order
+    // is no longer the grid (`QualifyResultsInfo` stopped resolving) disarms
+    // it, since the start-grid record it would read was taken on a grid tick
+    // that is no longer the last one before the green; a grid tick after it
+    // re-arms.
+    slice.gridSeedArmed = preGreen && values.orderSource === "grid";
 
     slice.lastPosition = overallPos;
     slice.lastClassPosition = classPos;
@@ -626,9 +631,10 @@ function isRetirementGain(
  *   the race-start seed go, and the next tick that places the player on a
  *   green flag seeds live, silently. A baseline kept from before the caution
  *   would otherwise measure the field's shuffle under it as a pass or a loss.
- * - **Before the green** it drops the pending changes, and a grid tick still
- *   arms the race-start seed when the order ranks the player (`ranked`),
- *   since the seed reads the starting slot, not this tick's class.
+ * - **Before the green** it drops the pending changes, and decides the
+ *   race-start seed afresh as every pre-green tick does: a grid tick still
+ *   arms it when the order ranks the player (`ranked`), since the seed reads
+ *   the starting slot, not this tick's class; any other tick disarms it.
  */
 function standDownUnplaced(
   slice: OvertakesState,
@@ -642,7 +648,7 @@ function standDownUnplaced(
     slice.pendingLossPos = -1;
     slice.pendingGainFromRetirement = false;
 
-    if (ranked && orderSource === "grid") slice.gridSeedArmed = true;
+    slice.gridSeedArmed = ranked && orderSource === "grid";
   } else if (underCaution) {
     resetOvertakeState(slice);
   }
