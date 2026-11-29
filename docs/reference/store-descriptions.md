@@ -2,7 +2,7 @@
 
 Canonical copies of the iRaceDeck product descriptions published on the **Elgato Marketplace** and **Mirabox Space** store listings. The live texts exist only in the store dashboards — nothing in the repo or CI forces an update when the product changes, so these descriptions rot silently unless checked deliberately (the pre-2026-08 text predated the Race Engineer entirely).
 
-**Last synced: Elgato Marketplace 2026-10-28 (v3.7.0); Mirabox Space 2026-08-23 (v3.0.0).** Update this file whenever a new text is published, and keep the "Last synced" line current.
+**Last synced: Elgato Marketplace 2026-11-29 (v3.10.0); Mirabox Space 2026-08-23 (v3.0.0).** Update this file whenever a new text is published, and keep the "Last synced" line current.
 
 ## When to update
 
@@ -14,7 +14,7 @@ Check these descriptions for drift as part of **every release's** release-notes 
 | Action count (Mirabox) | 32 (no Switch Profile); the published Mirabox text still says 31 | Mirabox manifest `Actions` |
 | Dial-capable actions | 18 — Stream Deck+ dials (Elgato) and Mirabox knobs; on Mirabox turn and push only | `iracedeck-actions` skill / actions with `encoder: true`; Mirabox manifest `Knob` |
 | Headline features | Settings window, Race Engineer, live data on keys, template variables, dials, profiles and the automatic profile switch by session type (Elgato only) | changelog / website |
-| Key bindings in the Settings window (Elgato text) | 237 | the `ird-key-binding` rows in a built plugin's `ui/settings-window.html` |
+| Key bindings in the Settings window (Elgato text) | 244 | the `ird-key-binding` rows in a built plugin's `ui/settings-window.html` |
 | Supported Elgato devices | every device DEVICE_SUPPORT marks supported (#983) | `packages/website/src/data/brands.ts` (`ECOSYSTEMS.elgato.devices`) |
 | Supported Mirabox brands | Mirabox, Stream Dock, SOOMFON, VAPOURD, KILOGOGRAPH, HALCONTORNO, VSDinside, Nouvolo (list is open-ended) | `packages/website/src/data/brands.ts` (`BRANDS` for the names; `ECOSYSTEMS.mirabox.listIsComplete` for the open-ended marker) |
 | Elgato requirements | Stream Deck software 7.1+, Windows 10+ | Elgato manifest `Software`/`OS` |
@@ -69,7 +69,7 @@ Send predefined chat messages with a single press — 15 configurable macros wit
 
 **Everything in One Settings Window**
 
-Every plugin-wide setting lives in one full-size window: all 237 key bindings in one searchable table, appearance defaults, the Race Engineer, profiles, SimHub, and diagnostics. Your settings live in a file iRaceDeck owns, so they survive updates and reinstalls, and each release's notes ship inside the plugin.
+Every plugin-wide setting lives in one full-size window: all 244 key bindings in one searchable table, appearance defaults, the Race Engineer, profiles, SimHub, and diagnostics. Your settings live in a file iRaceDeck owns, so they survive updates and reinstalls, and each release's notes ship inside the plugin.
 
 **Made for Stream Deck +**
 
