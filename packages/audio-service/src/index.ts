@@ -2,7 +2,7 @@
  * @iracedeck/audio-service
  *
  * Multi-channel audio mixer singleton layered over `@iracedeck/audio-native`.
- * Provides bus routing, a voice-sequence engine, and device selection on top
+ * Provides bus routing, volumes and device selection on top
  * of the raw miniaudio bindings.
  */
 export {

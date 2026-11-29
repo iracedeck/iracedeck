@@ -1,6 +1,6 @@
 # @iracedeck/audio-service
 
-The TypeScript mixer singleton over `@iracedeck/audio-native` (`AudioChannel`, `AudioBus`, `initializeAudio`, `getAudio`): bus routing, volumes, the voice-sequence engine and device selection.
+The TypeScript mixer singleton over `@iracedeck/audio-native` (`AudioChannel`, `AudioBus`, `initializeAudio`, `getAudio`): bus routing, volumes and device selection. It has no voice-sequence engine: every Voice line goes through the Race Engineer scheduler's `playVoiceLine` (#1698, #1743).
 
 ## Channels and buses
 
