@@ -132,8 +132,8 @@ import {
 import {
   defaultDialMode,
   dialModeUpdate,
-  isDialModeUnset,
   resolvedDialMode,
+  storedDialMode,
   withDialMode,
 } from "./camera-dial-default.js";
 import type { CarouselGlyph } from "./camera-dial-render.js";
@@ -1153,10 +1153,10 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   /**
    * Per dial on screen, the Mode it reads while its settings store none
    * (#1806, spec decision 5): the Mode it resolved to at its appearance — the
-   * one it stored, as the schema reads it (a legacy `car` is `car-number`),
-   * else the default judged from the settings that appearance delivered,
-   * before the base stamped them — and since then the Mode of the newest
-   * settings that stored one. A later write that drops the Mode (a Property
+   * one it stored, read on its own (a legacy `car` is `car-number`), else the
+   * default judged from the settings that appearance delivered, before the
+   * base stamped them — and since then the Mode of the newest settings that
+   * stored one this build knows. A later write that drops the Mode (a Property
    * Inspector writing its whole form from an older view) then reads, and gets
    * back, the Mode the dial had, never the default over a stored Track Order.
    */
@@ -1330,8 +1330,13 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
       // Settings that store a Mode are the dial's newest: recorded, and never
       // written over. Settings that dropped it — a Property Inspector writing
       // its whole form from an older view — get back the Mode the dial had.
-      if (this.dialModes.has(ev.action.id) && !isDialModeUnset(ev.payload.settings)) {
-        this.dialModes.set(ev.action.id, resolvedDialMode(ev.payload.settings));
+      // The Mode is read on its own, so a sibling field this build refuses
+      // never records the schema's default over it; one this build does not
+      // know keeps the Mode recorded before.
+      const stored = storedDialMode(ev.payload.settings);
+
+      if (this.dialModes.has(ev.action.id) && stored !== undefined) {
+        this.dialModes.set(ev.action.id, stored);
       }
 
       await this.persistDialDefault(ev);

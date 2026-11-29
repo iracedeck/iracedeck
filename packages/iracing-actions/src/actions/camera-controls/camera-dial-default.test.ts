@@ -6,6 +6,7 @@ import {
   dialModeUpdate,
   isDialModeUnset,
   resolvedDialMode,
+  storedDialMode,
   withDialMode,
 } from "./camera-dial-default.js";
 
@@ -54,6 +55,11 @@ describe("resolvedDialMode (#1806)", () => {
       { addedWithVersion: "3.10.0", dial: "junk" },
       "car-number",
     ],
+    [
+      "a Mode beside a gesture this build refuses, as the Mode it stores",
+      { addedWithVersion: "3.10.0", dial: { mode: "track-order", longPressAction: "future-gesture" } },
+      "track-order",
+    ],
   ])("reads a stored Mode as the schema does: %s", (_case, settings, mode) => {
     expect(resolvedDialMode(settings)).toBe(mode);
   });
@@ -64,6 +70,23 @@ describe("resolvedDialMode (#1806)", () => {
     ["an old dial", { dial: { reverseRotation: true } }, "car-number"],
   ])("falls back to the default when the settings store no Mode: %s", (_case, settings, mode) => {
     expect(resolvedDialMode(settings)).toBe(mode);
+  });
+});
+
+describe("storedDialMode (#1806)", () => {
+  it.each([
+    ["a Mode this build knows", { dial: { mode: "driving" } }, "driving"],
+    ["the legacy car, as Cycle by Car #", { dial: { mode: "car" } }, "car-number"],
+    ["a Mode beside a sibling the schema refuses", { dial: { mode: "sub-camera", tapAction: 42 } }, "sub-camera"],
+    ["a Mode this build does not know", { dial: { mode: "future-mode" } }, undefined],
+    ["no Mode", { dial: { reverseRotation: true } }, undefined],
+    ["an empty Mode", { dial: { mode: "" } }, undefined],
+    ["a dial that is not an object", { dial: "junk" }, undefined],
+    ["no dial", {}, undefined],
+    ["no settings", undefined, undefined],
+    ["a Mode named like an Object member", { dial: { mode: "constructor" } }, undefined],
+  ])("reads %s", (_case, settings, mode) => {
+    expect(storedDialMode(settings)).toBe(mode);
   });
 });
 

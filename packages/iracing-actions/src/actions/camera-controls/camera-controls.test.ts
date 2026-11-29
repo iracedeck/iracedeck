@@ -6392,6 +6392,44 @@ describe("a Camera Controls dial that stores no Mode (#1806)", () => {
     });
   });
 
+  it("keeps a stored Mode beside a gesture this build refuses, and gives it back when a later write drops it", async () => {
+    const action = track(new CameraControls());
+    const { setSettings, event } = dialContext();
+    // A gesture a newer build added: DialSettings refuses the whole object.
+    const newer = { mode: "track-order", longPressAction: "future-gesture" };
+
+    await action.onWillAppear(event({ addedWithVersion: "3.10.0", dial: newer }));
+    expect(action["dialModes"].get("dial-new")).toBe("track-order");
+
+    await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0", dial: { ...newer, mode: "driving" } }));
+    expect(action["dialModes"].get("dial-new")).toBe("driving");
+    expect(setSettings).not.toHaveBeenCalled();
+
+    await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0", dial: { reverseRotation: true } }));
+
+    expect(setSettings).toHaveBeenCalledExactlyOnceWith({
+      addedWithVersion: "3.10.0",
+      dial: { reverseRotation: true, mode: "driving" },
+    });
+  });
+
+  it("keeps the Mode it recorded when newer settings store one this build does not know", async () => {
+    const action = track(new CameraControls());
+    const { setSettings, event } = dialContext();
+
+    await action.onWillAppear(event({ addedWithVersion: "3.10.0", dial: { mode: "track-order" } }));
+    await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0", dial: { mode: "future-mode" } }));
+
+    expect(action["dialModes"].get("dial-new")).toBe("track-order");
+
+    await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0", dial: { reverseRotation: true } }));
+
+    expect(setSettings).toHaveBeenCalledExactlyOnceWith({
+      addedWithVersion: "3.10.0",
+      dial: { reverseRotation: true, mode: "track-order" },
+    });
+  });
+
   it("follows the newest Mode the dial stored: a later drop gets that one back, never the appearance's", async () => {
     const action = track(new CameraControls());
     const spies = surfaceModes(action);

@@ -33,7 +33,7 @@
 import type { ContextSettingsUpdater } from "@iracedeck/deck-core";
 import { lt, valid } from "semver";
 
-import { type DialMode, DialSettings } from "./camera-dial-surface.js";
+import { DIAL_MODES, type DialMode, DialSettings } from "./camera-dial-surface.js";
 
 /** The first release whose new Camera Controls dials start on Cycle Camera. */
 export const CAMERA_DIAL_DEFAULT_SINCE = "3.10.0";
@@ -82,19 +82,33 @@ export function defaultDialMode(settings: unknown): CameraDialDefaultMode {
 }
 
 /**
- * The Mode a dial reads from settings as the host delivered them: the Mode
- * they store, as the action's schema reads the `dial` object (a legacy `car`
- * is `car-number`; a `dial` the schema refuses reads its defaults, as the
- * action's own `catch` does), else {@link defaultDialMode}. What the action
- * records per dial, at its appearance and from each newer write storing a
- * Mode, so a later write that drops the Mode gets this one back.
+ * The Mode the settings store, read on its own: `dial.mode` when it is one of
+ * this build's Modes (the legacy `car` is `car-number`, as the schema's
+ * preprocess reads it), else `undefined` — no Mode, one this build does not
+ * know, or a `dial` that is not an object. Read apart from the rest of the
+ * `dial` object, so a sibling field this build refuses (a gesture a newer
+ * build added) never hides a Mode the dial does store.
+ */
+export function storedDialMode(settings: unknown): DialMode | undefined {
+  if (!isRecord(settings) || !isRecord(settings.dial)) return undefined;
+
+  const mode = settings.dial.mode === "car" ? "car-number" : settings.dial.mode;
+
+  return DIAL_MODES.find((known) => known === mode);
+}
+
+/**
+ * The Mode a dial reads from settings as the host delivered them at its
+ * appearance: the Mode they store ({@link storedDialMode}), else
+ * {@link defaultDialMode} when they store none, else — a Mode this build does
+ * not know, or a `dial` that is not an object — the schema's default, as the
+ * action's own `catch` reads it. What the action records per dial at its
+ * appearance, so a later write that drops the Mode gets this one back.
  */
 export function resolvedDialMode(settings: unknown): DialMode {
   if (isDialModeUnset(settings)) return defaultDialMode(settings);
 
-  const parsed = DialSettings.safeParse((settings as Record<string, unknown>).dial);
-
-  return parsed.success ? parsed.data.mode : DialSettings.parse({}).mode;
+  return storedDialMode(settings) ?? DialSettings.parse({}).mode;
 }
 
 /**
