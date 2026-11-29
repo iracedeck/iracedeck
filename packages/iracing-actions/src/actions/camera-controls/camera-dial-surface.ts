@@ -500,7 +500,13 @@ interface CameraDialContext {
    * ends with the hold (release, push+turn, a settings change).
    */
   holdPassed: boolean;
-  /** Whether the current hold has drawn a preview at all, so its end pushes a revert only then. */
+  /**
+   * Whether the last frame the render path pushed carried the hold preview, so
+   * the hold's end pushes a revert only then (#1806 review). Set where a frame
+   * is pushed ({@link CameraDialSurface.renderFeedback}), never where the
+   * preview is worked out: a preview a throttled tick never drew needs no
+   * revert, and pushing one would bypass the change throttle.
+   */
   holdPreviewDrawn: boolean;
   /** The display-only hold timer for this context; a no-op where there is no touch strip. */
   holdPreview: HoldPreview;
@@ -923,14 +929,12 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
     if (ctx.holdPassed) this.setPreview(ctx, this.pendingPreviewFor(ctx));
   }
 
-  /** Sets the preview, noting that the hold has drawn one so its end reverts the strip. */
+  /** Sets the preview every render path draws; whether one reached the strip is the render's to note. */
   private setPreview(ctx: CameraDialContext, preview: DialPendingPreview | null): void {
     ctx.preview = preview;
-
-    if (preview !== null) ctx.holdPreviewDrawn = true;
   }
 
-  /** Forgets the hold: no preview, nothing followed. Returns whether it had drawn one. */
+  /** Forgets the hold: no preview, nothing followed. Returns whether the strip shows a preview frame. */
   private endHold(ctx: CameraDialContext): boolean {
     const drawn = ctx.holdPreviewDrawn;
 
@@ -1503,6 +1507,10 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
     if (!canvas) return;
 
     this.revalidatePreview(ctx);
+
+    // The frame pushed now is what the strip shows: a preview on it needs a
+    // revert at the hold's end, and a frame without one needs none.
+    ctx.holdPreviewDrawn = ctx.preview !== null;
 
     // Snapshot the signature of the state being RENDERED before the push:
     // recomputing it after the await would record whatever telemetry arrived

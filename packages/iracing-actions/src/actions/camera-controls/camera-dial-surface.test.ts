@@ -2282,6 +2282,69 @@ describe("CameraDialSurface", () => {
       expect(decodeLast(ctx)).not.toContain("data-pending-bar");
     });
 
+    it("pushes no revert at release for a preview a throttled tick never drew (#1806 review)", async () => {
+      mockMyCar.value = null;
+      const telemetry = { value: PLAYER_TELEMETRY };
+      const { surface, ctx, settings, host } = await heldDial(
+        "hp5g",
+        {},
+        makeHost({ getTelemetry: vi.fn(() => telemetry.value as never) }),
+      );
+
+      surface.down(ctx as never, settings);
+      vi.advanceTimersByTime(500);
+      expect(ctx.setDialCanvas).not.toHaveBeenCalled();
+
+      // A tick draws the normal strip and opens the change throttle's window.
+      telemetry.value = { ...PLAYER_TELEMETRY, CamCarIdx: 1 };
+      surface.onTelemetry("hp5g", telemetry.value as never);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(1);
+
+      // The car is known inside that window: the preview is worked out, but
+      // the throttled tick pushes nothing.
+      mockMyCar.value = "99";
+      await vi.advanceTimersByTimeAsync(50);
+      surface.onTelemetry("hp5g", telemetry.value as never);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(1);
+
+      // The strip never showed the preview, so the release pushes no revert.
+      await surface.up("hp5g");
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(host.focusMyCar).toHaveBeenCalledTimes(1);
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(1);
+      expect(decodeLast(ctx)).not.toContain("data-pending-bar");
+      expect(surface["contextsState"].get("hp5g")?.holdPassed).toBe(false);
+      expect(surface["contextsState"].get("hp5g")?.preview).toBeNull();
+    });
+
+    it("pushes no revert once a frame without the preview replaced it mid-hold (#1806 review)", async () => {
+      const { surface, ctx, settings } = await heldDial(
+        "hp5h",
+        { mode: "camera" },
+        makeHost({ getTelemetry: vi.fn(() => PLAYER_TELEMETRY as never) }),
+      );
+
+      surface.down(ctx as never, settings);
+      vi.advanceTimersByTime(500);
+      expect(decodeLast(ctx)).toContain('data-pending-bar="true"');
+
+      // The player's car goes unknown: the next frame drops the preview.
+      mockMyCar.value = null;
+      await vi.advanceTimersByTimeAsync(200);
+      surface.onTelemetry("hp5h", PLAYER_TELEMETRY as never);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
+      expect(decodeLast(ctx)).not.toContain("data-pending-bar");
+
+      await surface.up("hp5h");
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
+    });
+
     it("ends a followed hold with a settings change: a later tick shows no preview (#1806)", async () => {
       mockMyCar.value = null;
       const { surface, ctx, settings } = await heldDial(
