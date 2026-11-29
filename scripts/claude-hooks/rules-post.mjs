@@ -98,8 +98,11 @@ export const REMINDERS = [
     text: "Catalog or bundled script touched: `pnpm generate:pack-reference` needs the BUILT audio-scenarios dist, so run it after `pnpm build` — the freshness test on pack-reference.json fails otherwise.",
   },
   {
-    match: (rel) => /^\.claude\/rules\/.+\.md$/.test(rel) || /(^|\/)CLAUDE\.md$/.test(rel),
-    text: "Rules/CLAUDE.md edited: this prose is written for Claude and needs no draft approval, but the always-loaded set has a hard budget — when a file without `paths` frontmatter grew, check the headroom `scripts/claude-rules-frontmatter.test.mjs` logs (`--reporter=verbose`).",
+    match: (rel) =>
+      /^\.claude\/rules\/.+\.md$/.test(rel) ||
+      /(^|\/)CLAUDE\.md$/.test(rel) ||
+      /^docs\/race-engineer-callout-examples\/.+\.md$/.test(rel),
+    text: "Rules/CLAUDE.md edited: this prose is written for Claude and needs no draft approval, but the always-loaded set has a hard budget — when a file without `paths` frontmatter grew, check the headroom `scripts/claude-rules-frontmatter.test.mjs` logs (`--reporter=verbose`). What a task loads on demand is bounded too: a path-scoped rule, a package `CLAUDE.md` and the Race Engineer example entries and their index are held by `scripts/claude-on-demand-load.test.mjs` (#1745), so run both.",
   },
 ];
 

@@ -140,6 +140,11 @@ describe("post rules", () => {
     expect(remindersFor("packages/settings/src/global-settings.ts")[0]).toMatch(/build:force/);
     expect(remindersFor("packages/deck-core/src/global-settings.ts")).toEqual([]);
     expect(remindersFor(".claude/rules/testing.md")[0]).toMatch(/needs no draft approval.*claude-rules-frontmatter/);
+    expect(remindersFor("packages/audio-scenarios/CLAUDE.md")[0]).toMatch(/claude-on-demand-load/);
+    expect(remindersFor("docs/race-engineer-callout-examples/526-track-conditions-wetness-change.md")[0]).toMatch(
+      /claude-on-demand-load/,
+    );
+    expect(remindersFor("docs/superpowers/specs/2026-11-01-issue-1572-sector-comparison.md")).toEqual([]);
     expect(remindersFor("packages/deck-core/src/types.ts")).toEqual([]);
   });
   it("names the CI workflows a run list is missing", () => {

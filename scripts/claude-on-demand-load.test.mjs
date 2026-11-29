@@ -53,9 +53,12 @@ function pathsOf(name, text) {
     throw new Error(`${name}: write \`paths:\` as a block list, one "- glob" per line`);
   const globs = [];
   for (const line of lines.slice(at + 1)) {
-    const item = /^\s+-\s+["']?([^"'\n]+?)["']?\s*$/.exec(line);
-    if (!item) break;
-    globs.push(item[1]);
+    if (line.trim() === "" || /^\s*#/.test(line)) continue;
+    const item = /^\s*-\s+(?:"([^"]+)"|'([^']+)'|([^\s#"'][^#]*?))\s*(?:#.*)?$/.exec(line);
+    if (item) globs.push(item[1] ?? item[2] ?? item[3]);
+    else if (/^\S/.test(line))
+      break; // the next key
+    else throw new Error(`${name}: cannot read the \`paths:\` line ${JSON.stringify(line)}`);
   }
   if (globs.length === 0) throw new Error(`${name}: \`paths:\` lists no glob`);
   return globs;
@@ -69,13 +72,46 @@ const rules = readdirSync(rulesDir)
   });
 const scopedRules = rules.filter((r) => r.paths !== null);
 
-// Tracked files only, read once: walking the tree took seconds under a full-suite load (#1818).
-const trackedFiles = execFileSync("git", ["ls-files", "-z", "packages"], { cwd: repoRoot, encoding: "utf8" })
+// The packages' files as git sees them, read once (walking the tree took seconds under a
+// full-suite load, #1818): tracked ones, and untracked ones git does not ignore, so a new
+// CLAUDE.md counts before it is committed. A tracked file deleted in the tree is skipped.
+const packageFiles = execFileSync(
+  "git",
+  ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate", "packages"],
+  { cwd: repoRoot, encoding: "utf8" },
+)
   .split("\0")
   .filter((f) => f !== "" && existsSync(join(repoRoot, f)));
 
-/** The literal head of a glob, up to its first wildcard: a cheap filter before the real match. */
-const literalHead = (glob) => glob.slice(0, glob.search(/[*?[{]/) === -1 ? glob.length : glob.search(/[*?[{]/));
+/** The literal head of a glob, up to its first special character: a cheap filter before the real match. */
+const literalHead = (glob) => {
+  const at = glob.search(/[*?[\]{}()!+@|]/);
+  return at === -1 ? glob : glob.slice(0, at);
+};
+
+const textOf = (rel) => readFileSync(join(repoRoot, rel), "utf-8").replace(/\r\n/g, "\n");
+
+/**
+ * The files `rel` pulls in through `@path` imports, which Claude Code expands wherever the
+ * importing file loads (outside code spans and fences, relative to the importing file),
+ * transitively. A path is tried from the repo root too, so a doubtful one is counted, not missed.
+ */
+function importsOf(rel, seen = new Set([rel])) {
+  const prose = textOf(rel)
+    .replace(/^(```|~~~)[\s\S]*?^\1/gm, "")
+    .replace(/`[^`\n]*`/g, "");
+  const found = [];
+  for (const [, target] of prose.matchAll(/(?:^|[\s(])@([^\s`)\]]+)/g)) {
+    const clean = target.replace(/[.,;:]+$/, "");
+    const candidates = [posix.join(posix.dirname(rel), clean), posix.normalize(clean)];
+    const hit = candidates.find((c) => !c.startsWith("..") && existsSync(join(repoRoot, c)) && c.endsWith(".md"));
+    if (hit && !seen.has(hit)) {
+      seen.add(hit);
+      found.push(hit, ...importsOf(hit, seen));
+    }
+  }
+  return found;
+}
 
 /** Whether `glob` matches any of `files`. */
 function matchesAny(files, glob) {
@@ -85,20 +121,18 @@ function matchesAny(files, glob) {
 
 /** What a task touching every file of `packages/<pkg>` loads on demand. */
 function onDemandLoad(pkg) {
-  const files = trackedFiles.filter((f) => f.startsWith(`packages/${pkg}/`));
+  const files = packageFiles.filter((f) => f.startsWith(`packages/${pkg}/`));
   const matched = scopedRules.filter((r) => r.paths.some((g) => matchesAny(files, g)));
-  const claudeMds = files.filter((f) => posix.basename(f) === "CLAUDE.md");
-  const parts = [
-    ...matched.map((r) => ({ name: r.name, size: r.size })),
-    ...claudeMds.map((f) => ({
-      name: f,
-      size: readFileSync(join(repoRoot, f), "utf-8").replace(/\r\n/g, "\n").length,
-    })),
+  const loaded = [
+    ...matched.map((r) => `.claude/rules/${r.name}`),
+    ...files.filter((f) => posix.basename(f) === "CLAUDE.md"),
   ];
+  const all = [...new Set(loaded.flatMap((rel) => [rel, ...importsOf(rel)]))];
+  const parts = all.map((rel) => ({ name: rel.replace(/^\.claude\/rules\//, ""), size: textOf(rel).length }));
   return { total: parts.reduce((sum, p) => sum + p.size, 0), parts };
 }
 
-const packages = [...new Set(trackedFiles.map((f) => f.split("/")[1]))];
+const packages = [...new Set(packageFiles.map((f) => f.split("/")[1]))];
 
 describe("on-demand instruction load", () => {
   it("can see its inputs", () => {
@@ -134,11 +168,13 @@ describe("on-demand instruction load", () => {
   });
 
   it(`holds every package CLAUDE.md to the ${PACKAGE_CLAUDE_MD_CEILING}-char soft ceiling, except the named debts`, () => {
-    const sizes = packages
-      .filter((pkg) => existsSync(join(repoRoot, "packages", pkg, "CLAUDE.md")))
-      .map((pkg) => ({
-        pkg,
-        size: readFileSync(join(repoRoot, "packages", pkg, "CLAUDE.md"), "utf-8").replace(/\r\n/g, "\n").length,
+    // Every CLAUDE.md under a package, a nested one too (it loads for its subtree). A debt is
+    // named by its package; a nested file is named by its path and has no debt to draw on.
+    const sizes = packageFiles
+      .filter((f) => posix.basename(f) === "CLAUDE.md")
+      .map((f) => ({
+        pkg: /^packages\/[^/]+\/CLAUDE\.md$/.test(f) ? f.split("/")[1] : f,
+        size: textOf(f).length,
       }));
     const over = sizes.filter((s) => s.size > PACKAGE_CLAUDE_MD_CEILING);
     const unlisted = over.filter((s) => !OVER_CEILING.has(s.pkg)).map((s) => `${s.pkg} (${s.size})`);
@@ -154,14 +190,14 @@ describe("on-demand instruction load", () => {
     expect(stale, "back under the ceiling (or gone): remove from OVER_CEILING").toEqual([]);
   });
 
-  it("finds no rule file in a subfolder of .claude/rules", () => {
-    // Claude Code loads `.claude/rules/` recursively, while both budget tests read its top
-    // level only, so a rule in a subfolder would load unmeasured. Entry files read on demand
-    // belong outside it, as `docs/race-engineer-callout-examples/` does.
-    const nested = readdirSync(rulesDir, { recursive: true, withFileTypes: true })
-      .filter((e) => e.isFile() && e.name.endsWith(".md") && e.parentPath !== rulesDir)
+  it("finds nothing in .claude/rules but top-level rule files", () => {
+    // Claude Code loads `.claude/rules/` recursively and follows links, while both budget tests
+    // read its top-level regular files only, so a subfolder or a link would load unmeasured.
+    // Entry files read on demand belong outside it, as `docs/race-engineer-callout-examples/` does.
+    const strays = readdirSync(rulesDir, { recursive: true, withFileTypes: true })
+      .filter((e) => !(e.isFile() && e.name.endsWith(".md") && e.parentPath === rulesDir))
       .map((e) => join(e.parentPath, e.name));
-    expect(nested).toEqual([]);
+    expect(strays).toEqual([]);
   });
 });
 
