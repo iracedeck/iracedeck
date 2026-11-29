@@ -900,10 +900,10 @@ function deckReach(c, cwd, ctx, shell, trail, lostDir = false) {
     // wrapperRuns}): judging it here too would name the same restart twice —
     // and at the session cwd, since a `cd` inside the string moves no lexer
     // base, which is the wrong tree (CodeRabbit CLI round 5). The lexer says
-    // which string a program word at command position feeds; the string a
-    // runner hands a shell (`pnpm exec sh -c '…'`) it does not know, so a match
-    // inside any string whose decoded text this reader has already judged as
-    // a line is left to it. What `sudo`, `trap`, `watch` or `su` run no
+    // which string a program word at command position feeds, a shell a
+    // runner runs (`pnpm exec sh -c '…'`) included since #1819; a match inside
+    // any other string whose decoded text this reader has already judged as a
+    // line is left to it too. What `sudo`, `trap`, `watch` or `su` run no
     // wrapper reads, so those are judged here (a string a shell reads on stdin
     // is refused before any rule, #1659).
     if (how === "shell" && isWrapper(via)) {

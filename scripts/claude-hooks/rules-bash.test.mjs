@@ -1581,8 +1581,9 @@ describe("nothing relinks a deck host without Niklas's go", () => {
   });
   // The shapes with no relink spelling: a stop, a start, an integration-build
   // restart and a base64 line are found, and pass; a base64 relink asks. A
-  // base64 line typed is refused by the stopping rule (#1659); one a runner
-  // hands PowerShell, which the lexer does not read, is still decoded here.
+  // base64 line typed is refused by the stopping rule (#1659), under a runner
+  // too since #1819; one a runner hands PowerShell in a script's body is still
+  // decoded here.
   it.each([
     `git status; bash -c "node scripts/integration-build.mjs --restart fix/1-a"`,
     `C:/Windows/System32/cmd.exe /c "taskkill /IM StreamDeck.exe /F"`,
