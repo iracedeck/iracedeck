@@ -474,7 +474,16 @@ export function updateGitConfig(text, entries) {
     let firstHeader = -1;
     let written = false;
     const kept = [];
+    // A value ending in an odd run of backslashes goes on to the next physical line, which belongs
+    // to that entry whatever it looks like: kept or dropped with it, never read as a key or header.
+    let continues = false;
+    let dropping = false;
     for (const line of lines) {
+      if (continues) {
+        continues = continuesOnNextLine(line);
+        if (!dropping) kept.push(line);
+        continue;
+      }
       const parsed = parseHeader(line);
       if (parsed !== undefined) {
         header = parsed;
@@ -488,9 +497,13 @@ export function updateGitConfig(text, entries) {
           kept.push(`\t${name} = ${quoteValue(value)}`);
           written = true;
         }
+        continues = continuesOnNextLine(line);
+        dropping = true;
         continue;
       }
       kept.push(line);
+      continues = match !== null && continuesOnNextLine(line);
+      dropping = false;
     }
     if (value !== null && !written) {
       if (firstHeader === -1) kept.push(formatHeader(section, subsection), `\t${name} = ${quoteValue(value)}`);
@@ -499,6 +512,11 @@ export function updateGitConfig(text, entries) {
     lines.splice(0, lines.length, ...kept);
   }
   return lines.length === 0 ? "" : `${lines.join("\n")}\n`;
+}
+
+/** Whether a config line's value goes on to the next line: it ends in an odd run of backslashes. */
+function continuesOnNextLine(line) {
+  return (/\\+$/.exec(line)?.[0].length ?? 0) % 2 === 1;
 }
 
 /** A git config file holding `entries`, grouped by section. Pure. */

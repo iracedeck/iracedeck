@@ -146,6 +146,34 @@ describe("updateGitConfig", () => {
     expect(read("user.email")).toBe(FIXTURE_CONFIG["user.email"]);
     expect(read("remote.a b.url")).toBe('C:\\dir "x"');
   });
+
+  it("replaces or removes a value continued over lines whole, and never reads a continuation as a key", () => {
+    const continued = [
+      '[remote "origin"]',
+      "\turl = C:/old\\",
+      "/origin.git",
+      "\tpushurl = keep\\",
+      "\turl = this-is-pushurl-still",
+      "\tfetch = +refs/heads/*:refs/remotes/origin/*",
+      "",
+    ].join("\n");
+    const file = path.join(work, "continued.gitconfig");
+    const read = (key) => fx.git(work, "config", "--file", file, "--get", key);
+
+    writeFileSync(file, continued);
+    // The control: git reads both values over their two lines.
+    expect(read("remote.origin.url")).toBe("C:/old/origin.git");
+    expect(read("remote.origin.pushurl")).toBe("keep\turl = this-is-pushurl-still");
+
+    writeFileSync(file, updateGitConfig(continued, { "remote.origin.url": "D:/new.git" }));
+    expect(read("remote.origin.url")).toBe("D:/new.git");
+    expect(read("remote.origin.pushurl")).toBe("keep\turl = this-is-pushurl-still");
+    expect(read("remote.origin.fetch")).toBe("+refs/heads/*:refs/remotes/origin/*");
+
+    writeFileSync(file, updateGitConfig(continued, { "remote.origin.url": null }));
+    expect(() => read("remote.origin.url")).toThrow();
+    expect(read("remote.origin.pushurl")).toBe("keep\turl = this-is-pushurl-still");
+  });
 });
 
 describe("createGitFixture", { timeout: 30_000 }, () => {
