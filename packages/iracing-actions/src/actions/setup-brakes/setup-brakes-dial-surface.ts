@@ -60,8 +60,12 @@ const VIEW_ID: Record<SetupBrakesDialSetting, ViewSettingId> = {
   "abs-adjust": "view-abs-adjust",
 };
 
-/** Short label drawn on the dash box (e.g. the dashboard "BB" / "ABS" codes). */
-const MODE_ABBR: Record<SetupBrakesDialSetting, string> = {
+/**
+ * @internal Exported for testing
+ *
+ * Short label drawn on the dash box (e.g. the dashboard "BB" / "ABS" codes).
+ */
+export const MODE_ABBR: Record<SetupBrakesDialSetting, string> = {
   "brake-bias": "BB",
   "brake-bias-fine": "BBF",
   "peak-brake-bias": "PEAK",

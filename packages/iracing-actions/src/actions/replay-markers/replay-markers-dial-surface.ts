@@ -53,8 +53,12 @@ import {
 } from "./replay-markers-ops.js";
 import type { ReplayMarkersDialGesture, ReplayMarkersDialSettings } from "./replay-markers-settings.js";
 
-/** The dash box's label. */
-const DIAL_LABEL = "MARKERS";
+/**
+ * @internal Exported for testing
+ *
+ * The dash box's label.
+ */
+export const DIAL_LABEL = "MARKERS";
 
 /** The dash box's default accent — border, label and value, each overridable. */
 const DIAL_ACCENT = "#3498db";

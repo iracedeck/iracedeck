@@ -88,7 +88,8 @@ const VIEW_ID: Record<SetupAeroDialSetting, ViewSettingId | undefined> = {
   "qualifying-tape": undefined,
 };
 
-const MODE_ABBR: Record<SetupAeroDialSetting, string> = {
+/** @internal Exported for testing */
+export const MODE_ABBR: Record<SetupAeroDialSetting, string> = {
   "front-wing": "FRONT",
   "rear-wing": "REAR",
   "qualifying-tape": "TAPE",

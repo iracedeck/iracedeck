@@ -5,8 +5,11 @@
  * `BaseAction.setDialImage` draws the deprecation badge (and, with #1671, the
  * disconnected badge in the mirrored corner) over a finished dial frame at the
  * canvas's `CORNER_BADGE_SCALE`, a TOTAL scale on the 144 key badge. This test
- * renders real frames — `renderDialBox` on both canvases, and Camera Controls'
- * own carousels — measures every element they draw, and holds the top-right
+ * renders real frames — `renderDialBox` on both canvases, under the worst-case
+ * shapes and under every label each `renderDialBox` surface draws (read from
+ * the surfaces, which a drift check ties to the folders that call it), and
+ * Camera Controls' own carousels under its real titles — measures every
+ * element they draw, and holds the top-right
  * plate, measured from icon-composer's own overlay, clear of all of them: the
  * label, the value and its neighbours, the side marks (`sideMarkGeometry`),
  * the centred #612 ⚠, the caption line, and Camera Controls' title and
@@ -36,6 +39,8 @@ import {
   deprecationOverlay,
   deprecationOverlaySvg,
 } from "@iracedeck/icon-composer";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -47,6 +52,20 @@ import {
   renderSubCameraCarousel,
 } from "../actions/camera-controls/camera-dial-render.js";
 import { MODE_TITLE } from "../actions/camera-controls/camera-dial-surface.js";
+import { MODE_LABEL as CAMERA_EDITOR_LABELS } from "../actions/camera-editor-adjustments/camera-editor-adjustments-dial-surface.js";
+import { MODE_ABBR as COCKPIT_MISC_LABELS } from "../actions/cockpit-misc/cockpit-misc-dial-surface.js";
+import { MODE_ABBR as FORCE_FEEDBACK_LABELS } from "../actions/force-feedback/force-feedback-dial-surface.js";
+import { REPLAY_DIAL_MODE_LABELS } from "../actions/replay-control/replay-control-dial-surface.js";
+import { DIAL_LABEL as REPLAY_MARKERS_LABEL } from "../actions/replay-markers/replay-markers-dial-surface.js";
+import { MODE_ABBR as SETUP_AERO_LABELS } from "../actions/setup-aero/setup-aero-dial-surface.js";
+import { MODE_ABBR as SETUP_BRAKES_LABELS } from "../actions/setup-brakes/setup-brakes-dial-surface.js";
+import { MODE_ABBR as SETUP_CHASSIS_LABELS } from "../actions/setup-chassis/setup-chassis-dial-surface.js";
+import { MODE_ABBR as SETUP_ENGINE_LABELS } from "../actions/setup-engine/setup-engine-dial-surface.js";
+import { MODE_ABBR as SETUP_FUEL_LABELS } from "../actions/setup-fuel/setup-fuel-dial-surface.js";
+import { MODE_ABBR as SETUP_HYBRID_LABELS } from "../actions/setup-hybrid/setup-hybrid-dial-surface.js";
+import { MODE_ABBR as SETUP_TRACTION_LABELS } from "../actions/setup-traction/setup-traction-dial-surface.js";
+import { IDENTITY_ABBR as SPLITS_LABEL } from "../actions/splits-delta-cycle/splits-delta-cycle-dial-surface.js";
+import { MODE_ABBR as VIEW_ADJUSTMENT_LABELS } from "../actions/view-adjustment/view-adjustment-dial-surface.js";
 import { type DialBoxArgs, type DialBoxColors, renderDialBox } from "./dial-box.js";
 import { labelClearsSideMarks } from "./dial-label-fit.js";
 import { sideMarkGeometry } from "./dial-side-markers.js";
@@ -401,6 +420,56 @@ function framesFor(canvas: DialCanvasProfile, kind: "strip" | "knob"): { name: s
   return [...dialBoxFrames(canvas, kind), ...(kind === "strip" ? cameraStripFrames() : cameraKnobFrames())];
 }
 
+/**
+ * Every label a `renderDialBox` surface draws, read from the surface itself,
+ * keyed by its action folder: the shapes above stand in for a label with the
+ * widest one the side marks admit, which a real label need not respect (Camera
+ * Editor Adjustments' are full names, fitted down instead).
+ */
+const SURFACE_LABELS: Readonly<Record<string, readonly string[]>> = {
+  "camera-editor-adjustments": Object.values(CAMERA_EDITOR_LABELS),
+  "cockpit-misc": Object.values(COCKPIT_MISC_LABELS),
+  "force-feedback": Object.values(FORCE_FEEDBACK_LABELS),
+  "replay-control": REPLAY_DIAL_MODE_LABELS,
+  "replay-markers": [REPLAY_MARKERS_LABEL],
+  "setup-aero": Object.values(SETUP_AERO_LABELS),
+  "setup-brakes": Object.values(SETUP_BRAKES_LABELS),
+  "setup-chassis": Object.values(SETUP_CHASSIS_LABELS),
+  "setup-engine": Object.values(SETUP_ENGINE_LABELS),
+  "setup-fuel": Object.values(SETUP_FUEL_LABELS),
+  "setup-hybrid": Object.values(SETUP_HYBRID_LABELS),
+  "setup-traction": Object.values(SETUP_TRACTION_LABELS),
+  "splits-delta-cycle": [SPLITS_LABEL],
+  "view-adjustment": Object.values(VIEW_ADJUSTMENT_LABELS),
+};
+
+const ACTIONS_DIR = join(import.meta.dirname, "../actions");
+
+/** The action folders whose dial surface draws through `renderDialBox`, found in the source. */
+function renderDialBoxSurfaceFolders(): string[] {
+  return readdirSync(ACTIONS_DIR, { withFileTypes: true })
+    .filter((dir) => dir.isDirectory())
+    .map((dir) => dir.name)
+    .filter((folder) =>
+      readdirSync(join(ACTIONS_DIR, folder))
+        .filter((file) => file.endsWith("-dial-surface.ts"))
+        .some((file) => /\brenderDialBox\s*\(/.test(readFileSync(join(ACTIONS_DIR, folder, file), "utf8"))),
+    )
+    .sort();
+}
+
+/** Each real label in a box, with a value and with none (the identity-only layout), both side marks lit. */
+function surfaceLabelFrames(canvas: DialCanvasProfile): { name: string; svg: string }[] {
+  return Object.entries(SURFACE_LABELS).flatMap(([folder, labels]) =>
+    labels.flatMap((label) =>
+      ["8888.888 mm", ""].map((value) => ({
+        name: `${folder} "${label}"${value === "" ? ", identity only" : ""}`,
+        svg: renderDialBox(canvas, { abbr: label, value, colors: COLORS, sideMarker: { left: true, right: true } }),
+      })),
+    ),
+  );
+}
+
 // ---------------------------------------------------------------------------
 // The checks
 // ---------------------------------------------------------------------------
@@ -426,6 +495,14 @@ describe("the dial corner badge keeps clear of the dial's furniture (#1813)", ()
       expect(collisions(svg, canvas, plate)).toEqual([]);
     });
 
+    it.each(surfaceLabelFrames(canvas))("clears the real label $name", ({ name, svg }) => {
+      const label = /"(.*)"/.exec(name)?.[1] ?? "";
+
+      // Non-vacuous: the label is drawn as a text element of its own.
+      expect(drawnElements(svg).some((element) => element.tag === "text" && element.text === label)).toBe(true);
+      expect(collisions(svg, canvas, plate)).toEqual([]);
+    });
+
     it("clears the right side mark, read from sideMarkGeometry", () => {
       const labelFontSize = kind === "strip" ? stripLabelFontSize(canvas.width, canvas.height) : 16;
       const { offset, markerW } = sideMarkGeometry(canvas.width, labelFontSize);
@@ -447,6 +524,16 @@ describe("the dial corner badge keeps clear of the dial's furniture (#1813)", ()
 
       expect(intersects(warning, plate)).toBe(false);
     });
+  });
+
+  it("measures the labels of every surface that draws through renderDialBox", () => {
+    // A floor, so a moved folder cannot read as "no surfaces, no labels".
+    expect(renderDialBoxSurfaceFolders().length).toBeGreaterThanOrEqual(14);
+    expect(Object.keys(SURFACE_LABELS).sort()).toEqual(renderDialBoxSurfaceFolders());
+
+    for (const [folder, labels] of Object.entries(SURFACE_LABELS)) {
+      expect(labels.length, `${folder}'s labels`).toBeGreaterThan(0);
+    }
   });
 
   it("is never drawn over the Auto Group marker, which owns the same corner", () => {

@@ -127,8 +127,12 @@ const VIEW_ID: Record<SetupTractionDialSetting, ViewSettingId | undefined> = {
   "tc-slot-4": "view-tc-slot-4",
 };
 
-/** Short label drawn on the dash box. */
-const MODE_ABBR: Record<SetupTractionDialSetting, string> = {
+/**
+ * @internal Exported for testing
+ *
+ * Short label drawn on the dash box.
+ */
+export const MODE_ABBR: Record<SetupTractionDialSetting, string> = {
   "tc-slot-1": "TC1",
   "tc-slot-2": "TC2",
   "tc-slot-3": "TC3",

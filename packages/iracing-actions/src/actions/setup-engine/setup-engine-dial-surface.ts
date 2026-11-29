@@ -92,7 +92,8 @@ const VIEW_ID: Record<SetupEngineDialSetting, ViewSettingId | undefined> = {
   "launch-rpm": "view-launch-rpm",
 };
 
-const MODE_ABBR: Record<SetupEngineDialSetting, string> = {
+/** @internal Exported for testing */
+export const MODE_ABBR: Record<SetupEngineDialSetting, string> = {
   "engine-power": "POWER",
   "throttle-shaping": "THR",
   "boost-level": "BOOST",

@@ -59,8 +59,12 @@ export const SPLITS_DIAL_KEYS = {
  */
 const MAX_TAPS_PER_EVENT = 5;
 
-/** The dash box's short identity label — no readback exists (iRacing gives no splits mode). */
-const IDENTITY_ABBR = "DELTA";
+/**
+ * @internal Exported for testing
+ *
+ * The dash box's short identity label — no readback exists (iRacing gives no splits mode).
+ */
+export const IDENTITY_ABBR = "DELTA";
 
 /** The dash box accent (border / label default) — the action's identity purple. */
 const ACCENT_COLOR = "#9b59b6";

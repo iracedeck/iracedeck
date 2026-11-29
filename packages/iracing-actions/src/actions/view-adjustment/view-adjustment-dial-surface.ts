@@ -134,8 +134,12 @@ export function seedDialFromLegacySetting(raw: unknown): Record<string, unknown>
   return { ...obj, dial: { setting: legacy } };
 }
 
-/** Short label drawn on the identity-only dash box. */
-const MODE_ABBR: Record<ViewAdjustmentDialSetting, string> = {
+/**
+ * @internal Exported for testing
+ *
+ * Short label drawn on the identity-only dash box.
+ */
+export const MODE_ABBR: Record<ViewAdjustmentDialSetting, string> = {
   fov: "FOV",
   horizon: "HORIZON",
   "driver-height": "HEIGHT",

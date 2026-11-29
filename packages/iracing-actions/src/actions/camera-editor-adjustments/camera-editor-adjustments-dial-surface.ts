@@ -286,11 +286,13 @@ const MODE_COLOR: Record<CameraEditorDialSetting, string> = {
 };
 
 /**
+ * @internal Exported for testing
+ *
  * Full mixed-case parameter name — used both for "Adjust <label>" trigger
  * descriptions and as the touch-strip dash-box label (#804). Mixed case, never
  * uppercased, for readability of the longer names.
  */
-const MODE_LABEL: Record<CameraEditorDialSetting, string> = {
+export const MODE_LABEL: Record<CameraEditorDialSetting, string> = {
   latitude: "Latitude",
   longitude: "Longitude",
   altitude: "Altitude",

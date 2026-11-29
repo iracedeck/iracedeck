@@ -84,7 +84,8 @@ const VIEW_ID: Record<SetupFuelDialSetting, ViewSettingId | undefined> = {
   "fuel-cut-position": "view-fuel-cut-position",
 };
 
-const MODE_ABBR: Record<SetupFuelDialSetting, string> = {
+/** @internal Exported for testing */
+export const MODE_ABBR: Record<SetupFuelDialSetting, string> = {
   "fuel-mixture": "MIX",
   "fuel-cut-position": "CUT",
 };
