@@ -69,7 +69,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `599-class-focus-in-multi-class-starting.md` — **Class focus: grid + leader** (#599): one grid-slot resolver (class slot in multi-class) feeds the race-start brief and the overtake seed; the spoken leader is the class leader.
 - `603-self-managed-running-order.md` — **Self-managed running order** (#603): own the order instead of re-deriving it — freeze blipped, towed or retired cars, quiet retirement gains, tune reactions by cause.
 - `697-release-a-frozen-car-on-resumed.md` — **Unfreeze on resumed motion** (#697): refines #603 — release a frozen car when it moves again, not near a stale anchor, fixing the stuck position after a tow.
-- `647-pre-green-sessionstate-gate-on-the.md` — **Pre-green position gate** (#647): one pre-green `SessionState` predicate silences overtakes before the green and drives the grid display from the right source (no P0).
+- `647-pre-green-sessionstate-gate-on-the.md` — **Pre-green position gate** (#647): one pre-green `SessionState` predicate silences overtakes before the green (no P0); its separate grid read is superseded — since #974 the pre-green grid is part of the canonical order (`race-positions.md`).
 - `1722-no-position-calls-on-pit-road.md` — **No position calls on pit road** (#1722): a family-wide speak-time silence on a live state (pit road, out of the car) through one shared predicate.
 
 ## Opponents, gaps and traffic
@@ -97,7 +97,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `479-pit-service-status.md` — **Pit-service status** (#479): a per-target opt-in across eight subjects and sentinel suppression (`*` → None).
 - `951-repeat-an-uncorrected-state-until-the.md` — **Pit-box positioning nags** (#951): extends #479 — repeat a latched, uncorrected state until fixed, on its own event and NOT in its transition sibling's family.
 - `474-autofuel-announced-when-it-is-switched.md` — **Autofuel switched** (#474): announce at a moment where the cause is knowable instead of guessing who flipped a shared bit; a sibling subject gets its own event.
-- `655-pit-window-open-closed.md` — **Pit window open/closed** (#655): a telemetry boolean as a `{ from, to }` event, two directional scenarios under one opt-in and family, race- and replay-gated in the diff.
+- `655-pit-window-open-closed.md` — **Pit window open/closed** (#655): a telemetry boolean as a `{ from, to }` event, two directional scenarios under one opt-in and family, race-gated in the diff (its replay term went in #1324).
 - `600-pit-box-count-in.md` — **Pit-box count-in** (#600): a callout driven by a derived continuous distance, banded thresholds, and entry seeding so joining mid-band never speaks a passed mark.
 - `634-track-type-conditional-emission.md` — **Track-type-conditional pit entry** (#634): reuse an event but branch the edge the diff emits it on by track type (dirt-oval drive-in vs approach zone).
 - `650-re-entry-cooldown-on-the-approaching.md` — **Approaching-pits re-entry cooldown** (#650): extends #634 — a time window keeps one physical approach that bounces its edge from re-announcing.
@@ -127,7 +127,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 
 ## Scheduling and delivery: weights, interrupts, the queue and speak-time gates
 
-- `651-interpreter-scheduled-imperative-engine-exclusive-focus.md` — **Spotter engine + focus floor** (#651): an imperative engine scheduled by the interpreter, a focus floor held while a car is alongside.
+- `651-interpreter-scheduled-imperative-engine-exclusive-focus.md` — **Spotter engine + focus floor** (#651): an imperative engine scheduled by the interpreter, a focus floor held while a car is alongside; its clips are `pool:` references since #1718, never hard-coded paths.
 - `652-weighted-interpreter-scheduling.md` — **Weighted scheduling** (#652): a tunable `weight` with named bands, `interrupt` / `queueable` instead of priority/preempt, a focus weight floor; pending slot replaced by #1185.
 - `867-proximity-weight-band.md` — **PROXIMITY weight band** (#867): refines #651/#652 — a band above CRITICAL for a call that must always be heard, urgency split across two scenarios of one engine.
 - `646-terse-time-sensitive-callout-that-must.md` — **SUPERSEDED: count-in vs readback** (#646): superseded by #758, which reversed the pairing; only `queueable: false` on the count-in survives — do not copy its weights.
