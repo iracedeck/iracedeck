@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { migrateUseViewedCarToDriverTarget } from "./migrate-use-viewed-car.js";
+import { isUnstampedLegacyKey, migrateUseViewedCarToDriverTarget } from "./migrate-use-viewed-car.js";
 
 describe("migrateUseViewedCarToDriverTarget", () => {
   it("maps useViewedCar=true to driverTarget=viewed-car and drops the legacy key", () => {
@@ -75,23 +75,81 @@ describe("migrateUseViewedCarToDriverTarget", () => {
     expect(result.migrated).toEqual({});
   });
 
-  it("backfills viewed-car when addedWithVersion is present but useViewedCar is absent", () => {
-    // Pre-existing v1.15 button: user never toggled the "Use Viewed Car" checkbox,
-    // so useViewedCar was never persisted to Stream Deck storage. addedWithVersion
-    // tells us the button has been loaded before — preserve the prior viewed-car
-    // intent rather than silently flipping to the new "type-in-chat" default.
+  it("backfills viewed-car for a key added before #491 that never wrote useViewedCar", () => {
+    // Pre-#491 button: the user never toggled the "Use Viewed Car" checkbox, so
+    // useViewedCar was never persisted to Stream Deck storage. A stamp below
+    // 1.15.0-rc.1 proves the key was added under the old viewed-car default —
+    // preserve that intent rather than flipping to the "type-in-chat" default.
     const result = migrateUseViewedCarToDriverTarget({
       mode: "dq-driver",
-      addedWithVersion: "1.15.0",
+      addedWithVersion: "1.14.0",
     });
 
     expect(result.changed).toBe(true);
     expect(result.migrated).toEqual({
       mode: "dq-driver",
-      addedWithVersion: "1.15.0",
+      addedWithVersion: "1.14.0",
       driverTarget: "viewed-car",
     });
   });
+
+  it.each(["0.0.0", "1.13.1", "1.14.9", "1.15.0-dev.3", "1.15.0-rc.0"])(
+    "treats a key stamped %s (before #491 shipped) as implicit legacy",
+    (addedWithVersion) => {
+      const result = migrateUseViewedCarToDriverTarget({ mode: "dq-driver", addedWithVersion });
+
+      expect(result.changed).toBe(true);
+      expect(result.migrated.driverTarget).toBe("viewed-car");
+    },
+  );
+
+  it.each(["1.15.0-rc.1", "1.15.0-rc.2", "1.15.0", "1.15.1", "1.16.0", "3.10.0", "3.10.0-dev.1"])(
+    "keeps the type-in-chat default for a key stamped %s (#1817)",
+    (addedWithVersion) => {
+      // The PI never stores the driverTarget default, so a key added at or
+      // after 1.15.0-rc.1 reaches every later settings event with its stamp and no
+      // driverTarget. That must not read as a pre-#491 key.
+      const result = migrateUseViewedCarToDriverTarget({ mode: "dq-driver", addedWithVersion });
+
+      expect(result.changed).toBe(false);
+      expect(result.migrated).toEqual({ mode: "dq-driver", addedWithVersion });
+    },
+  );
+
+  it("never backfills a post-#491 key, however many settings events it sees (#1817)", () => {
+    let settings: Record<string, unknown> = { mode: "dq-driver", addedWithVersion: "3.10.0" };
+
+    for (let event = 0; event < 3; event++) {
+      const { migrated, changed } = migrateUseViewedCarToDriverTarget(settings);
+
+      expect(changed).toBe(false);
+      settings = { ...migrated, mode: event % 2 === 0 ? "black-flag" : "dq-driver" };
+    }
+
+    expect(settings).not.toHaveProperty("driverTarget");
+  });
+
+  it.each([["not-a-version"], [""], [115], [null], [true]])(
+    "does not treat an unparsable stamp (%j) as implicit legacy",
+    (addedWithVersion) => {
+      const result = migrateUseViewedCarToDriverTarget({ mode: "dq-driver", addedWithVersion });
+
+      expect(result.changed).toBe(false);
+      expect(result.migrated).toEqual({ mode: "dq-driver", addedWithVersion });
+    },
+  );
+
+  it.each([["viewed-car"], ["specific"], ["type-in-chat"]])(
+    "never touches an explicit driverTarget (%s), whatever the stamp",
+    (driverTarget) => {
+      for (const addedWithVersion of ["1.14.0", "3.10.0"]) {
+        const result = migrateUseViewedCarToDriverTarget({ driverTarget, addedWithVersion });
+
+        expect(result.changed).toBe(false);
+        expect(result.migrated).toEqual({ driverTarget, addedWithVersion });
+      }
+    },
+  );
 
   it("does not backfill for a fresh button (no addedWithVersion, no useViewedCar)", () => {
     // Brand-new button placed under the new build — let the schema default
@@ -107,7 +165,7 @@ describe("migrateUseViewedCarToDriverTarget", () => {
     // useViewedCar=false, that explicit choice must be preserved as "specific"
     // — not overwritten with the implicit-legacy "viewed-car" backfill.
     const result = migrateUseViewedCarToDriverTarget({
-      addedWithVersion: "1.15.0",
+      addedWithVersion: "1.14.0",
       useViewedCar: false,
       carNumber: "42",
     });
@@ -115,6 +173,48 @@ describe("migrateUseViewedCarToDriverTarget", () => {
     expect(result.changed).toBe(true);
     expect(result.migrated.driverTarget).toBe("specific");
     expect(result.migrated.useViewedCar).toBeUndefined();
+  });
+
+  describe("isUnstampedLegacyKey (#1817)", () => {
+    it.each(["black-flag", "dq-driver", "eol", "remove-driver"])(
+      "matches a key made before the stamp existed, in the driver Mode %s",
+      (mode) => {
+        // 1.3.0–1.12.x stored the Mode but no stamp, and defaulted to Use Viewed Car.
+        expect(isUnstampedLegacyKey({ mode, carNumber: "", penaltyValue: "30" })).toBe(true);
+      },
+    );
+
+    it("does not match a fresh key's first payload, which holds no stored Mode", () => {
+      expect(isUnstampedLegacyKey({})).toBe(false);
+    });
+
+    it.each(["yellow", "pit-close", "select-car"])(
+      "does not match an unstamped key in the non-driver Mode %s",
+      (mode) => {
+        expect(isUnstampedLegacyKey({ mode })).toBe(false);
+      },
+    );
+
+    it.each([
+      [{ mode: "dq-driver", addedWithVersion: "1.12.0" }],
+      [{ mode: "dq-driver", addedWithVersion: "3.10.0" }],
+      [{ mode: "dq-driver", driverTarget: "type-in-chat" }],
+      [{ mode: "dq-driver", useViewedCar: false }],
+    ])("does not match settings that already decide the target: %j", (settings) => {
+      expect(isUnstampedLegacyKey(settings)).toBe(false);
+    });
+
+    it("treats an empty stamp as no stamp, as the base does", () => {
+      expect(isUnstampedLegacyKey({ mode: "dq-driver", addedWithVersion: "" })).toBe(true);
+    });
+
+    it.each([["not-a-mode"], ["toString"], [42], [undefined]])("does not match an unknown Mode (%j)", (mode) => {
+      expect(isUnstampedLegacyKey({ mode })).toBe(false);
+    });
+
+    it.each([[null], [undefined], ["dq-driver"], [42]])("is false for non-object settings (%j)", (raw) => {
+      expect(isUnstampedLegacyKey(raw)).toBe(false);
+    });
   });
 
   it("handles null and undefined raw settings", () => {

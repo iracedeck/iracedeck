@@ -69,7 +69,7 @@ import z from "zod";
 
 import { getSelectIntent } from "../../shared/car-select-intent.js";
 import { availableProfilesForDevice, deviceProfilesUpdate } from "../../shared/profile-entries.js";
-import { migrateUseViewedCarToDriverTarget } from "./migrate-use-viewed-car.js";
+import { isUnstampedLegacyKey, migrateUseViewedCarToDriverTarget } from "./migrate-use-viewed-car.js";
 import { buildAdminCommand, buildAdminCommandPrefix, resolveDriverTarget } from "./race-admin-commands.js";
 import { RACE_ADMIN_MODE_META, RACE_ADMIN_MODES, type RaceAdminMode } from "./race-admin-modes.js";
 import {
@@ -289,35 +289,49 @@ export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
    * `parseSettings`, so it doesn't block functionality.
    *
    * Whether the key needs migrating is judged first on the settings the host
-   * delivered, not on the record. That reproduces the decision made before
-   * #1761; it does not fix it. By the time this runs, `BaseAction` has put
-   * this appearance's `addedWithVersion` stamp into the record, so judged on
-   * the record a fresh key's first event would read as an implicit-legacy key
-   * and be backfilled to `viewed-car`; judged on the payload, that first event
-   * keeps the `type-in-chat` default. Only the first event: any later event
-   * whose payload carries the stamp but no `driverTarget` still passes the
-   * implicit-legacy case and is backfilled to `viewed-car`, exactly as before
-   * #1761 — the host's echo of the stamp write, on a host that echoes, or the
-   * key's next appearance when the PI never stored a `driverTarget`.
+   * delivered, then applied to the record, which by now also holds this
+   * appearance's `addedWithVersion` stamp from `BaseAction`. A stamp alone
+   * does not make a key implicit legacy; only one from before #491 does (#1817).
+   * So a new key keeps the `type-in-chat` default on every later event too —
+   * the host's echo of the stamp, a PI change, its next appearance — although
+   * the PI never stores a `driverTarget`.
+   *
+   * `unstampedLegacy` carries the one case the stamp cannot decide: a key made
+   * before the stamp existed, judged by {@link isUnstampedLegacyKey} on the
+   * appearance's payload. The record already holds the new stamp, so the
+   * backfill is applied to it directly, unless a newer change has set
+   * `driverTarget` or `useViewedCar` meanwhile.
    */
   private async persistMigratedSettings(
     ev: IDeckWillAppearEvent<RaceAdminSettings> | IDeckDidReceiveSettingsEvent<RaceAdminSettings>,
+    unstampedLegacy = false,
   ): Promise<void> {
-    if (!migrateUseViewedCarToDriverTarget(ev.payload.settings).changed) return;
+    if (!unstampedLegacy && !migrateUseViewedCarToDriverTarget(ev.payload.settings).changed) return;
 
     await this.updateSettings(ev, (current) => {
       const { migrated, changed } = migrateUseViewedCarToDriverTarget(current);
 
-      return changed ? migrated : undefined;
+      if (changed) return migrated;
+
+      if (unstampedLegacy && current.driverTarget === undefined && current.useViewedCar === undefined) {
+        return { ...current, driverTarget: "viewed-car" };
+      }
+
+      return undefined;
     });
   }
 
   // ── Lifecycle ───────────────────────────────────────────────
 
   override async onWillAppear(ev: IDeckWillAppearEvent<RaceAdminSettings>): Promise<void> {
+    // Judged on the payload before the base stamps the key (#1817).
+    const unstampedLegacy = isUnstampedLegacyKey(ev.payload.settings);
+
     await super.onWillAppear(ev);
-    await this.persistMigratedSettings(ev);
-    const settings = this.parseSettings(ev.payload.settings);
+    await this.persistMigratedSettings(ev, unstampedLegacy);
+    const settings = this.parseSettings(
+      unstampedLegacy ? { ...ev.payload.settings, driverTarget: "viewed-car" } : ev.payload.settings,
+    );
     this.activeContexts.set(ev.action.id, settings);
     this.rememberContext(ev, settings);
     await this.pushDeviceProfiles(ev);

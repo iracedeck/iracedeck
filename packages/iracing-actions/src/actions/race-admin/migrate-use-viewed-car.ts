@@ -1,3 +1,30 @@
+import { lt, valid } from "semver";
+
+import { RACE_ADMIN_MODE_META } from "./race-admin-modes.js";
+
+/**
+ * The first published build whose Race Admin has `driverTarget` and defaults
+ * to Type in Chat (#491): 1.15.0-rc.0 shipped without it, 1.15.0-rc.1 with it,
+ * no plain 1.15.0 was tagged and 1.15.1 was the first stable. Under semver a
+ * pre-release sorts below its release, so the cutoff is rc.1 itself, not
+ * 1.15.0, which would read rc.1 keys as legacy. Development builds made
+ * between #491 and the rc.1 bump also stamped 1.15.0-rc.0 and stay legacy:
+ * no version can tell them apart.
+ */
+const DRIVER_TARGET_INTRODUCED = "1.15.0-rc.1";
+
+/**
+ * Whether a key's `addedWithVersion` stamp proves it was added before
+ * {@link DRIVER_TARGET_INTRODUCED}, under the old "Use Viewed Car" default.
+ */
+function predatesDriverTarget(addedWithVersion: unknown): boolean {
+  return (
+    typeof addedWithVersion === "string" &&
+    valid(addedWithVersion) !== null &&
+    lt(addedWithVersion, DRIVER_TARGET_INTRODUCED)
+  );
+}
+
 /**
  * One-shot in-place migration helper for the race-admin action's
  * `useViewedCar` boolean → `driverTarget` enum rename (issue #491).
@@ -7,22 +34,62 @@
  * 1. **Already migrated** (`driverTarget` present): no-op.
  * 2. **Explicit legacy** (`useViewedCar` present): map `true` → `"viewed-car"`,
  *    `false` → `"specific"`, then drop the legacy key.
- * 3. **Implicit legacy** (`useViewedCar` absent but `addedWithVersion` present):
- *    the button was previously loaded under a build whose default was
- *    "Use Viewed Car". Stream Deck only persists settings the user has touched
- *    or that the action has explicitly written, so an unchanged v1.15 button's
- *    saved bytes contain no `useViewedCar` even though the user's intent was
- *    viewed-car. Backfill `driverTarget: "viewed-car"` so the new
+ * 3. **Implicit legacy** (`useViewedCar` absent, `addedWithVersion` below
+ *    {@link DRIVER_TARGET_INTRODUCED}): the button was added under a build whose
+ *    default was "Use Viewed Car". Stream Deck only persists settings the user
+ *    has touched or that the action has explicitly written, so an unchanged
+ *    pre-#491 button's saved bytes contain no `useViewedCar` even though the
+ *    user's intent was viewed-car. Backfill `driverTarget: "viewed-car"` so the
  *    `"type-in-chat"` default doesn't silently override their prior behavior.
  *
- * Truly fresh buttons (no `addedWithVersion`, no `useViewedCar`) fall through
- * unchanged so Zod's `"type-in-chat"` default applies.
+ * Every other key without `driverTarget` falls through unchanged so Zod's
+ * `"type-in-chat"` default applies: a fresh button (no `addedWithVersion` yet),
+ * and a button added at or after 1.15.0-rc.1 (#1817). The PI never stores the
+ * `driverTarget` default, so a new key's own stamp must not make it read as
+ * legacy, or it would flip to viewed-car on its next settings event. A stamp
+ * that is not a valid semver version is not treated as legacy either: the base
+ * only ever writes the plugin version, so nothing proves such a key predates
+ * #491.
+ *
+ * A key made before the stamp existed (1.3.0–1.12.x) is stamped with the
+ * current version on its first appearance under a newer build, so this
+ * function cannot tell it from a new key. {@link isUnstampedLegacyKey} judges
+ * that case on the appearance's own payload, before the stamp.
  *
  * Returns `{ migrated, changed }` so callers can decide whether to persist via
  * `ev.action.setSettings(migrated)`. Safe on non-object inputs.
  *
  * Mirrors the pattern of `migrateLegacyActionToMode` in `@iracedeck/deck-core`.
  */
+/**
+ * Whether the settings a key appeared with belong to a key made before the
+ * `addedWithVersion` stamp existed (1.3.0–1.12.x), under the old "Use Viewed
+ * Car" default (#1817): no stamp, no `driverTarget`, no `useViewedCar`, and a
+ * stored Mode that targets a driver.
+ *
+ * Only an appearance's payload is judged, before `BaseAction` stamps the key:
+ * afterwards the stamp is the current version and the key reads as new. A
+ * fresh key's first payload holds no stored Mode (the PI has not written yet),
+ * so it never matches; the Mode test is also what makes the backfill matter,
+ * since only a driver Mode reads `driverTarget`. The same rule as Tire
+ * Service's `isPreExisting` (settings present, no stamp).
+ */
+export function isUnstampedLegacyKey(raw: unknown): boolean {
+  if (!raw || typeof raw !== "object") return false;
+
+  const record = raw as Record<string, unknown>;
+
+  if (record.addedWithVersion || record.driverTarget !== undefined || record.useViewedCar !== undefined) return false;
+
+  const mode = record.mode;
+
+  return (
+    typeof mode === "string" &&
+    Object.hasOwn(RACE_ADMIN_MODE_META, mode) &&
+    RACE_ADMIN_MODE_META[mode as keyof typeof RACE_ADMIN_MODE_META].needsDriver
+  );
+}
+
 export function migrateUseViewedCarToDriverTarget(raw: unknown): {
   migrated: Record<string, unknown>;
   changed: boolean;
@@ -49,15 +116,15 @@ export function migrateUseViewedCarToDriverTarget(raw: unknown): {
     };
   }
 
-  // Case 3: implicit legacy — pre-existing button (addedWithVersion present)
-  // that never wrote useViewedCar. Backfill viewed-car to preserve prior intent.
-  if (record.addedWithVersion !== undefined) {
+  // Case 3: implicit legacy — a button added before #491 that never wrote
+  // useViewedCar. Backfill viewed-car to preserve prior intent.
+  if (predatesDriverTarget(record.addedWithVersion)) {
     return {
       migrated: { ...record, driverTarget: "viewed-car" },
       changed: true,
     };
   }
 
-  // Fresh button — let Zod's default apply.
+  // Fresh or post-#491 button — let Zod's default apply.
   return { migrated: { ...record }, changed: false };
 }
