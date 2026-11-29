@@ -1240,29 +1240,57 @@ describe("defaultExec — a host start that leaves its app running", { timeout: 
     [
       `import { spawn } from "node:child_process";`,
       `const { launchApp } = await import(${JSON.stringify(HOST_CONTROL)});`,
-      // launchApp spawns the app with no arguments; this keeps its options and only adds the linger.
-      `const linger = (app, _args, options) => spawn(app, ${lingering}, { ...options${stdio ? `, stdio: "${stdio}"` : ""} });`,
+      // launchApp spawns the app with no arguments; this keeps its options, adds the linger, and
+      // prints the app's pid so the test can ask the app itself whether it is still running.
+      `const linger = (app, _args, options) => {`,
+      `  const child = spawn(app, ${lingering}, { ...options${stdio ? `, stdio: "${stdio}"` : ""} });`,
+      `  child.on("spawn", () => console.log("App pid " + child.pid));`,
+      `  return child;`,
+      `};`,
       `process.exitCode = await launchApp(process.execPath, { spawn: linger, log: console });`,
     ].join("\n"),
   ];
 
+  /** Whether the process `pid` is still running; signal 0 only asks, on Windows as well. */
+  function isRunning(pid) {
+    try {
+      process.kill(pid, 0);
+
+      return true;
+    } catch (error) {
+      if (error.code === "ESRCH") return false;
+      throw error;
+    }
+  }
+
   it("returns once host-app's start exits, without waiting on the app it launched", async () => {
-    const started = Date.now();
-
     const result = await defaultExec("node", startsAnApp(), { stream: true });
+    const pid = Number(/App pid (\d+)/.exec(result.out)?.[1]);
 
-    expect(result).toMatchObject({ ok: true, code: 0 });
-    expect(result.out).toContain("Started node");
-    expect(Date.now() - started).toBeLessThan(LINGER_MS - 1000);
+    try {
+      expect(result).toMatchObject({ ok: true, code: 0 });
+      expect(result.out).toContain("Started node");
+      // Not a clock (#1818): the app is still running when the run returns, so the run did not wait
+      // for it to exit. That holds however slow the machine is, unless more than LINGER_MS passes
+      // between the app starting and this line; a timed bound had to fit node's whole start in 3 s.
+      expect(pid).toBeGreaterThan(0);
+      expect(isRunning(pid)).toBe(true);
+    } finally {
+      if (pid > 0 && isRunning(pid)) process.kill(pid);
+    }
   });
 
   it("is what the wait is about: an app handed the command's output keeps a streamed run waiting", async () => {
     // The positive control for the test above: the same launch with the output inherited.
     const started = Date.now();
 
-    await defaultExec("node", startsAnApp("inherit"), { stream: true });
+    const result = await defaultExec("node", startsAnApp("inherit"), { stream: true });
 
     expect(Date.now() - started).toBeGreaterThanOrEqual(LINGER_MS - 1000);
+    // And the check the test above makes tells the two apart: this run returned only once the app had gone.
+    const pid = Number(/App pid (\d+)/.exec(result.out)?.[1]);
+    expect(pid).toBeGreaterThan(0);
+    expect(isRunning(pid)).toBe(false);
   });
 });
 
