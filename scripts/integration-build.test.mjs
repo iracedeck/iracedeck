@@ -69,12 +69,12 @@ let template;
 const fixture = () => template.fx;
 
 /** The `writeHistory` commits for `{ name: [file, text] }`: one commit per branch off `base`, as the tests made them. */
-function branchCommits(spec) {
+function branchCommits(spec, base = template.base) {
   return Object.entries(spec).map(([name, [file, text]]) => ({
     name,
     message: `${name}: ${file}`,
     branch: name,
-    parent: template.base,
+    parent: base,
     files: { [file]: text },
   }));
 }
@@ -83,13 +83,20 @@ function branchCommits(spec) {
 function buildTemplate() {
   if (template) return;
   const root = mkdtempSync(join(tmpdir(), "ird-integration-template-"));
-  const fx = createGitFixture(join(root, "fixture"));
-  const originDir = fx.init(join(root, "origin.git"), { bare: true });
-  const { base } = fx.writeHistory(originDir, { commits: [{ name: "base", files: { "shared.txt": "base\n" } }] });
-  // A clone, not an init: master tracks origin/master, as the push -u of the checkout it stands in for left it.
-  const repoDir = fx.clone(originDir, join(root, "master"));
-  template = { root, fx, origin: originDir, repo: repoDir, base, shas: {} };
-  template.shas = fx.writeHistory(repoDir, { commits: branchCommits(TEMPLATE_BRANCHES) }, { checkout: false });
+  // Published only once whole: a build that failed half-way leaves no template a later describe would
+  // reuse, and no directory behind; the next describe builds it again.
+  try {
+    const fx = createGitFixture(join(root, "fixture"));
+    const originDir = fx.init(join(root, "origin.git"), { bare: true });
+    const { base } = fx.writeHistory(originDir, { commits: [{ name: "base", files: { "shared.txt": "base\n" } }] });
+    // A clone, not an init: master tracks origin/master, as the push -u of the checkout it stands in for left it.
+    const repoDir = fx.clone(originDir, join(root, "master"));
+    const shas = fx.writeHistory(repoDir, { commits: branchCommits(TEMPLATE_BRANCHES, base) }, { checkout: false });
+    template = { root, fx, origin: originDir, repo: repoDir, base, shas };
+  } catch (error) {
+    rmSync(root, { recursive: true, force: true });
+    throw error;
+  }
 }
 
 /**
@@ -1233,7 +1240,7 @@ describe("defaultExec — a host start that leaves its app running", { timeout: 
   // options untouched, the control with only `stdio` swapped for the output it inherits.
   const LINGER_MS = 4000;
   const HOST_CONTROL = pathToFileURL(join(import.meta.dirname, "lib", "host-control.mjs")).href;
-  const lingering = `["-e", "setTimeout(() => {}, ${LINGER_MS})"]`;
+  const lingering = `["-e", "setTimeout(() => console.log('App done'), ${LINGER_MS})"]`;
   const startsAnApp = (stdio) => [
     "--input-type=module",
     "-e",
@@ -1287,10 +1294,10 @@ describe("defaultExec — a host start that leaves its app running", { timeout: 
     const result = await defaultExec("node", startsAnApp("inherit"), { stream: true });
 
     expect(Date.now() - started).toBeGreaterThanOrEqual(LINGER_MS - 1000);
-    // And the check the test above makes tells the two apart: this run returned only once the app had gone.
-    const pid = Number(/App pid (\d+)/.exec(result.out)?.[1]);
-    expect(pid).toBeGreaterThan(0);
-    expect(isRunning(pid)).toBe(false);
+    // And the run returned only once the app had finished: its last words are in the output it held.
+    // Not asked of the pid, which a finished app can still answer for until it is reaped.
+    expect(result.out).toContain("App pid");
+    expect(result.out).toContain("App done");
   });
 });
 
