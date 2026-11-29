@@ -1,0 +1,303 @@
+/**
+ * The git fixture builder (#1818), against real git in temporary directories:
+ * the module exists to cut the number of git processes a fixture costs, and
+ * only real git can say how many it started, what shas it wrote and what a
+ * copy of its config keeps.
+ */
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import {
+  copyRepo,
+  createGitFixture,
+  fastImportStream,
+  FIXTURE_CONFIG,
+  formatGitConfig,
+  setGitConfig,
+  updateGitConfig,
+} from "./git-fixture.mjs";
+
+let work;
+let fx;
+let cases = 0;
+/** A fresh directory under the suite's temporary root. */
+const fresh = (label) => path.join(work, `${label}-${++cases}`);
+
+/** M0 → reviewed on `feature` (a.txt changed, c.txt added); M0 → M1 on master; tag v1 on M0. */
+const THREE_COMMITS = {
+  commits: [
+    { name: "m0", files: { "a.txt": "one\ntwo\n", "gone.txt": "soon deleted\n" } },
+    { name: "reviewed", branch: "feature", parent: "m0", files: { "a.txt": "one\nfeature\n", "c.txt": "new\n" } },
+    { name: "m1", parent: "m0", files: { "a.txt": "one\ntwo\nthree\n", "gone.txt": null } },
+  ],
+  tags: { v1: "m0" },
+};
+
+/**
+ * The git processes `fn` started, from the trace2 event files git writes into
+ * a directory, one per process: each one's command name and the arguments of
+ * every child it started.
+ */
+function gitProcesses(fn) {
+  const traceDir = fresh("trace2");
+  mkdirSync(traceDir);
+  fx.env.GIT_TRACE2_EVENT = traceDir;
+  try {
+    fn();
+  } finally {
+    delete fx.env.GIT_TRACE2_EVENT;
+  }
+  return readdirSync(traceDir).map((file) => {
+    const events = readFileSync(path.join(traceDir, file), "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
+    return {
+      name: events.find((event) => event.event === "cmd_name")?.name,
+      children: events.filter((event) => event.event === "child_start").map((event) => event.argv),
+    };
+  });
+}
+
+beforeAll(() => {
+  work = mkdtempSync(path.join(tmpdir(), "ird-git-fixture-"));
+  fx = createGitFixture(path.join(work, "fixture"));
+});
+
+afterAll(() => {
+  rmSync(work, { recursive: true, force: true });
+});
+
+describe("fastImportStream", () => {
+  it("writes one commit per entry with its mark, parents, deletions and the ref resets", () => {
+    const { stream, names } = fastImportStream({
+      commits: [
+        { name: "a", files: { "x.txt": "x\n" } },
+        { name: "b", message: "the b commit", branch: "side", parent: "a", replaceTree: true, files: { "y.txt": "y" } },
+        { name: "c", parents: ["a", "b"], files: { "x.txt": null } },
+      ],
+      branches: { pinned: "a" },
+      tags: { v1: "b" },
+    });
+    const text = stream.toString("utf8");
+    expect(names).toEqual(["a", "b", "c"]);
+    expect(text).toContain("commit refs/heads/side\nmark :2\n");
+    expect(text).toContain("data 13\nthe b commit\n\nfrom :1\ndeleteall\nM 100644 inline y.txt\ndata 1\ny\n");
+    expect(text).toContain("commit refs/heads/master\nmark :3\n");
+    expect(text).toContain("from :1\nmerge :2\nD x.txt\n");
+    expect(text).toContain("reset refs/heads/pinned\nfrom :1\n");
+    expect(text).toContain("reset refs/tags/v1\nfrom :2\n");
+    expect(text.endsWith("done\n")).toBe(true);
+  });
+
+  it("refuses a parent it cannot name, and two commits under one name", () => {
+    expect(() => fastImportStream({ commits: [{ name: "a", parent: "nowhere" }] })).toThrow(/neither a commit/);
+    expect(() => fastImportStream({ commits: [{ message: "c" }, { message: "c" }] })).toThrow(/two fixture commits/);
+  });
+
+  it("quotes a path fast-import would otherwise misread", () => {
+    const { stream } = fastImportStream({ commits: [{ name: "a", files: { '"odd.txt': "q" } }] });
+    expect(stream.toString("utf8")).toContain('M 100644 inline "\\"odd.txt"\n');
+  });
+});
+
+describe("updateGitConfig", () => {
+  const TEXT =
+    '[core]\n\tbare = false\n[remote "origin"]\n\turl = C:/old/origin.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n';
+
+  it("replaces a value in place and keeps the rest of the section", () => {
+    expect(updateGitConfig(TEXT, { "remote.origin.url": "D:/new/origin.git" })).toBe(
+      '[core]\n\tbare = false\n[remote "origin"]\n\turl = "D:/new/origin.git"\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n',
+    );
+  });
+
+  it("adds a key to its existing section, a new section at the end, and removes a key set to null", () => {
+    const out = updateGitConfig(TEXT, { "core.autocrlf": "false", "gc.auto": "0", "core.bare": null });
+    expect(out).toBe(
+      '[core]\n\tautocrlf = "false"\n[remote "origin"]\n\turl = C:/old/origin.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n[gc]\n\tauto = "0"\n',
+    );
+  });
+
+  it("matches a subsection by case, and escapes a Windows path", () => {
+    const out = updateGitConfig(TEXT, { "remote.Origin.url": "C:\\x" });
+    expect(out).toContain('[remote "Origin"]\n\turl = "C:\\\\x"\n');
+    expect(out).toContain("\turl = C:/old/origin.git\n");
+  });
+
+  it("formats a whole file that git reads back value for value", () => {
+    const file = path.join(work, "formatted.gitconfig");
+    writeFileSync(file, formatGitConfig({ ...FIXTURE_CONFIG, "remote.a b.url": 'C:\\dir "x"' }));
+    const read = (key) => fx.git(work, "config", "--file", file, "--get", key);
+    expect(read("maintenance.auto")).toBe("false");
+    expect(read("user.email")).toBe(FIXTURE_CONFIG["user.email"]);
+    expect(read("remote.a b.url")).toBe('C:\\dir "x"');
+  });
+});
+
+describe("createGitFixture", { timeout: 30_000 }, () => {
+  it("writes the same shas for the same history, and they are what git reports", () => {
+    const first = fx.init(fresh("same-a"));
+    const second = fx.init(fresh("same-b"));
+    const shasA = fx.writeHistory(first, THREE_COMMITS);
+    const shasB = fx.writeHistory(second, THREE_COMMITS);
+    expect(shasA).toEqual(shasB);
+    expect(Object.keys(shasA)).toEqual(["m0", "reviewed", "m1"]);
+    expect(fx.git(first, "rev-parse", "master")).toBe(shasA.m1);
+    expect(fx.git(first, "rev-parse", "feature")).toBe(shasA.reviewed);
+    expect(fx.git(first, "rev-parse", "feature^")).toBe(shasA.m0);
+    expect(fx.git(first, "rev-parse", "master^")).toBe(shasA.m0);
+    expect(fx.git(first, "log", "-1", "--format=%an <%ae> %at %s", "feature")).toBe(
+      "Fixture <fixture@example.invalid> 1700000000 reviewed",
+    );
+  });
+
+  it("creates the branches and tags asked for, and points HEAD where asked", () => {
+    const repo = fx.init(fresh("refs"));
+    const shas = fx.writeHistory(repo, {
+      ...THREE_COMMITS,
+      branches: { "release/1.0": "reviewed" },
+      head: "feature",
+    });
+    expect(fx.git(repo, "for-each-ref", "--format=%(refname) %(objectname) %(objecttype)").split("\n")).toEqual([
+      `refs/heads/feature ${shas.reviewed} commit`,
+      `refs/heads/master ${shas.m1} commit`,
+      `refs/heads/release/1.0 ${shas.reviewed} commit`,
+      `refs/tags/v1 ${shas.m0} commit`,
+    ]);
+    expect(fx.git(repo, "symbolic-ref", "HEAD")).toBe("refs/heads/feature");
+  });
+
+  it("checks HEAD out into the work tree by default, and leaves it alone when told to", () => {
+    const repo = fx.init(fresh("checkout"));
+    fx.writeHistory(repo, THREE_COMMITS);
+    expect(readFileSync(path.join(repo, "a.txt"), "utf8")).toBe("one\ntwo\nthree\n");
+    expect(existsSync(path.join(repo, "gone.txt"))).toBe(false);
+    expect(existsSync(path.join(repo, "c.txt"))).toBe(false);
+    expect(fx.git(repo, "status", "--porcelain")).toBe("");
+
+    const bareTree = fx.init(fresh("no-checkout"));
+    fx.writeHistory(bareTree, THREE_COMMITS, { checkout: false });
+    expect(existsSync(path.join(bareTree, "a.txt"))).toBe(false);
+  });
+
+  it("builds a merge, and continues a history from a sha already in the repository", () => {
+    const repo = fx.init(fresh("merge"));
+    const shas = fx.writeHistory(repo, THREE_COMMITS);
+    const more = fx.writeHistory(repo, {
+      commits: [
+        { name: "merged", parents: [shas.m1, shas.reviewed], files: { "c.txt": "new\n" } },
+        { name: "after", files: { "d.txt": "d\n" } },
+      ],
+    });
+    expect(fx.git(repo, "rev-parse", "master")).toBe(more.after);
+    expect(fx.git(repo, "rev-parse", `${more.merged}^1`, `${more.merged}^2`)).toBe(`${shas.m1}\n${shas.reviewed}`);
+    expect(fx.git(repo, "ls-tree", "--name-only", "HEAD").split("\n")).toEqual(["a.txt", "c.txt", "d.txt"]);
+    expect(readFileSync(path.join(repo, "d.txt"), "utf8")).toBe("d\n");
+  });
+
+  it("leaves the objects loose when asked, so one can be deleted", () => {
+    const packed = fx.init(fresh("packed"));
+    const packedShas = fx.writeHistory(packed, THREE_COMMITS, { checkout: false });
+    const objectFile = (repo, sha) => path.join(repo, ".git", "objects", sha.slice(0, 2), sha.slice(2));
+    // The control: by default every object is in the pack fast-import wrote.
+    expect(existsSync(objectFile(packed, packedShas.m0))).toBe(false);
+    expect(readdirSync(path.join(packed, ".git", "objects", "pack")).some((f) => f.endsWith(".pack"))).toBe(true);
+
+    const loose = fx.init(fresh("loose"));
+    const shas = fx.writeHistory(loose, THREE_COMMITS, { loose: true });
+    for (const sha of Object.values(shas)) expect(existsSync(objectFile(loose, sha))).toBe(true);
+    const packDir = path.join(loose, ".git", "objects", "pack");
+    expect(existsSync(packDir) ? readdirSync(packDir) : []).toEqual([]);
+    expect(fx.git(loose, "status", "--porcelain")).toBe("");
+
+    rmSync(objectFile(loose, shas.m0), { force: true });
+    expect(() => fx.git(loose, "rev-list", "master")).toThrow();
+  });
+
+  it("copies a repository with its fixture config, and rewrites a remote URL in the copy alone", () => {
+    const template = fx.init(fresh("template"));
+    fx.writeHistory(template, THREE_COMMITS);
+    setGitConfig(template, { "remote.origin.url": "C:/template/origin.git" });
+    const copy = copyRepo(template, fresh("copy"), { "remote.origin.url": "D:/copy/origin.git" });
+
+    // Read under a global config that is empty: what is asserted is the copy's own config.
+    const emptyGlobal = path.join(work, "empty.gitconfig");
+    writeFileSync(emptyGlobal, "");
+    const plain = (cwd, ...args) => {
+      const env = { ...fx.env, GIT_CONFIG_GLOBAL: emptyGlobal };
+      const r = spawnSync("git", args, { cwd, env, encoding: "utf8" });
+      if (r.status !== 0) throw new Error(r.stderr);
+      return r.stdout.trim();
+    };
+    expect(plain(copy, "config", "--get", "maintenance.auto")).toBe("false");
+    expect(plain(copy, "config", "--get", "gc.auto")).toBe("0");
+    expect(plain(copy, "config", "--get", "remote.origin.url")).toBe("D:/copy/origin.git");
+    expect(plain(template, "config", "--get", "remote.origin.url")).toBe("C:/template/origin.git");
+    expect(plain(copy, "rev-parse", "HEAD")).toBe(plain(template, "rev-parse", "HEAD"));
+    expect(plain(copy, "status", "--porcelain")).toBe("");
+    expect(() => copyRepo(template, copy)).toThrow(/already exists/);
+  });
+
+  it("makes a bare clone that serves as a remote to fetch from", () => {
+    const repo = fx.init(fresh("local"));
+    const shas = fx.writeHistory(repo, THREE_COMMITS);
+    const remote = fx.clone(repo, fresh("remote.git"), { bare: true });
+    expect(fx.git(remote, "rev-parse", "--is-bare-repository")).toBe("true");
+    expect(fx.git(remote, "config", "--file", path.join(remote, "config"), "--get", "maintenance.auto")).toBe("false");
+
+    // A commit only the remote has, on a branch off M0.
+    const pushed = fx.writeHistory(remote, {
+      commits: [{ name: "elsewhere", branch: "pushed", parent: shas.m0, files: { "e.txt": "from elsewhere\n" } }],
+    });
+    setGitConfig(repo, { "remote.origin.url": remote, "remote.origin.fetch": "+refs/heads/*:refs/remotes/origin/*" });
+    expect(() => fx.git(repo, "cat-file", "-e", `${pushed.elsewhere}^{commit}`)).toThrow();
+    fx.git(repo, "fetch", "-q", "origin");
+    expect(fx.git(repo, "rev-parse", "origin/pushed")).toBe(pushed.elsewhere);
+    expect(fx.git(repo, "rev-parse", "origin/master")).toBe(shas.m1);
+  });
+
+  it("makes a non-bare clone with its work tree checked out and its origin set", () => {
+    const origin = fx.init(fresh("origin.git"), { bare: true });
+    const shas = fx.writeHistory(origin, { commits: [{ name: "base", files: { "shared.txt": "base\n" } }] });
+    const repo = fx.clone(origin, fresh("main"));
+    expect(readFileSync(path.join(repo, "shared.txt"), "utf8")).toBe("base\n");
+    expect(fx.git(repo, "rev-parse", "origin/master")).toBe(shas.base);
+    expect(fx.git(repo, "rev-parse", "--abbrev-ref", "master@{upstream}")).toBe("origin/master");
+  });
+
+  it("starts no maintenance process on a commit — and the check does see one when maintenance is on", () => {
+    const repo = fx.init(fresh("maintenance"));
+    fx.writeHistory(repo, THREE_COMMITS);
+    const commit = (...config) => {
+      writeFileSync(path.join(repo, "a.txt"), `changed ${++cases}\n`);
+      return gitProcesses(() => fx.git(repo, ...config, "commit", "-qam", "a change"));
+    };
+    /** Every maintenance process started, seen from its own trace or from its parent's. */
+    const maintenance = (processes) => [
+      ...processes.filter((p) => p.name === "maintenance"),
+      ...processes.flatMap((p) => p.children).filter((argv) => argv.includes("maintenance")),
+    ];
+
+    expect(fx.git(repo, "config", "--get", "maintenance.auto")).toBe("false");
+    const off = commit();
+    expect(off).toEqual([{ name: "commit", children: [] }]);
+    expect(maintenance(off)).toEqual([]);
+
+    // Positive control: the same commit with maintenance on does start one.
+    const on = commit("-c", "maintenance.auto=true");
+    expect(maintenance(on)).not.toEqual([]);
+  });
+
+  it("builds a three-commit fixture with a checked-out work tree in three git processes", () => {
+    const processes = gitProcesses(() => {
+      const repo = fx.init(fresh("count"));
+      fx.writeHistory(repo, THREE_COMMITS);
+    });
+    // Sorted: one trace file per process, and their names do not promise start order.
+    expect(processes.map((p) => p.name).sort()).toEqual(["fast-import", "init", "read-tree"]);
+    expect(processes.flatMap((p) => p.children)).toEqual([]);
+  });
+});
