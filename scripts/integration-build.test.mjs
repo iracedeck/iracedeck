@@ -1247,25 +1247,34 @@ describe("defaultExec — a host start that leaves its app running", { timeout: 
    * `done` behind and say so — the proof it ran to its end. It never finishes on a timer the test
    * would race, so whether it has finished says only whether it was released.
    */
-  const lingering = ({ release, done }) =>
+  const lingering = ({ started, release, done }) =>
     JSON.stringify([
       "-e",
-      `const fs = require("node:fs"); const t0 = Date.now(); const tick = () => { ` +
+      `const fs = require("node:fs"); fs.writeFileSync(${JSON.stringify(started)}, "started"); ` +
+        `const t0 = Date.now(); const tick = () => { ` +
         `if (fs.existsSync(${JSON.stringify(release)}) || Date.now() - t0 > ${UNRELEASED_CAP_MS}) { ` +
         `fs.writeFileSync(${JSON.stringify(done)}, "done"); console.log("App done"); } ` +
         `else setTimeout(tick, 25); }; tick();`,
     ]);
+  /** The launcher: `launchApp` on the lingering app, leaving `launcherExited` behind as it exits. */
   const startsAnApp = (files, stdio) => [
     "--input-type=module",
     "-e",
     [
       `import { spawn } from "node:child_process";`,
+      `import { writeFileSync } from "node:fs";`,
+      `process.on("exit", () => writeFileSync(${JSON.stringify(files.launcherExited)}, "exited"));`,
       `const { launchApp } = await import(${JSON.stringify(HOST_CONTROL)});`,
       // launchApp spawns the app with no arguments; this keeps its options and only adds the linger.
       `const linger = (app, _args, options) => spawn(app, ${lingering(files)}, { ...options${stdio ? `, stdio: "${stdio}"` : ""} });`,
       `process.exitCode = await launchApp(process.execPath, { spawn: linger, log: console });`,
     ].join("\n"),
   ];
+  /** Waits until `path` exists, up to `limitMs`; whether it does. */
+  const waitForFile = async (path, limitMs) => {
+    for (let waited = 0; !existsSync(path) && waited < limitMs; waited += 25) await sleep(25);
+    return existsSync(path);
+  };
 
   // Asked of files, never of the app's pid or the clock (#1818): an exited app can still answer
   // for its pid until it is reaped, and a wall-clock bound fails a correct run on a paused worker.
@@ -1273,11 +1282,18 @@ describe("defaultExec — a host start that leaves its app running", { timeout: 
   /** Lets the held app finish and waits until it has, so no app outlives its test. */
   const releaseApp = async () => {
     writeFileSync(files.release, "go");
-    for (let waited = 0; !existsSync(files.done) && waited < 10_000; waited += 25) await sleep(25);
+    // Only an app that started will finish; one that never did leaves nothing to wait for.
+    if (existsSync(files.started)) await waitForFile(files.done, 10_000);
   };
   beforeEach(() => {
     const dir = mkdtempSync(join(tmpdir(), "ird-linger-"));
-    files = { dir, release: join(dir, "release"), done: join(dir, "done") };
+    files = {
+      dir,
+      started: join(dir, "started"),
+      launcherExited: join(dir, "launcher-exited"),
+      release: join(dir, "release"),
+      done: join(dir, "done"),
+    };
   });
   afterEach(async () => {
     await releaseApp();
@@ -1298,10 +1314,22 @@ describe("defaultExec — a host start that leaves its app running", { timeout: 
   it("is what the wait is about: an app handed the command's output keeps a streamed run waiting", async () => {
     // The positive control for the test above: the same launch with the output inherited.
     const run = defaultExec("node", startsAnApp(files, "inherit"), { stream: true });
-    const whileHeld = await Promise.race([run.then(() => "returned"), sleep(1000).then(() => "pending")]);
+    let returned = false;
+    run.then(
+      () => (returned = true),
+      () => (returned = true),
+    );
+    // Judged only once the app is held and the launcher, the run's only process, has exited: a run
+    // that did not wait for the app returns on that exit, so a second later it has returned.
+    const appStarted = await waitForFile(files.started, 20_000);
+    const launcherExited = await waitForFile(files.launcherExited, 20_000);
+    await sleep(1000);
+    const whileHeld = returned ? "returned" : "pending";
     await releaseApp();
     const result = await run;
 
+    expect(appStarted).toBe(true);
+    expect(launcherExited).toBe(true);
     // Still running while the app was held, and returned only once the app had finished.
     expect(whileHeld).toBe("pending");
     expect(existsSync(files.done)).toBe(true);
