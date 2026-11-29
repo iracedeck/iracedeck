@@ -895,8 +895,9 @@ const runnerName = (name) => {
 };
 /**
  * The spec of the package runner `name` ({@link RUNNER_SPECS}), by its plain
- * name — a path and a Windows extension (`.exe`, `.cmd`, `.ps1`, `.bat`)
- * stripped, any case — or `undefined` for a word that is none. What the
+ * name — a path, a Windows extension (`.exe`, `.cmd`, `.ps1`, `.bat`) and a
+ * trailing `@<version>` or `@<tag>` stripped (`runnerName`), any case — or
+ * `undefined` for a word that is none. What the
  * deck-host ask's `pnpmRuns`, `npmRuns` and `binRuns` read a runner's words
  * with (#1819).
  */
@@ -2633,9 +2634,11 @@ const runsIn = (inner, outer) => outer === "" || inner === outer || inner.starts
  *   options with their values, the program a package runner runs, past its
  *   options and verbs ({@link RUNNER_SPECS}, #1819: `pnpm exec`, `pnpm dlx`,
  *   pnpm's fallback word, `pnpx`, `npm exec` / `x`, `npx`, `yarn exec` /
- *   `dlx`, `bun x`, `bunx`), and the word after each `-exec` / `-execdir`
- *   of a `find` that is a program ({@link WRAPPER_NAMES}, {@link FIND_EXEC};
- *   `how` is `"wrapper"`, `via` the wrapper, the runner or `"find -exec"`),
+ *   `dlx`, `bun x`, `bunx`, and the package manager `corepack` runs), and the
+ *   word after each `-exec` / `-execdir` of a `find` that is a program
+ *   ({@link WRAPPER_NAMES}, {@link FIND_EXEC}; `how` is `"wrapper"`, `via`
+ *   the wrapper, the runner's base name with any `@<version>` stripped, or
+ *   `"find -exec"`),
  *   at the typed level or in a string. A runner's shell-mode string (`npm
  *   explore` and `bun exec` included) is refused ({@link REFUSED}`.runner`),
  *   never read; a runner whose options run its program in another directory

@@ -1291,8 +1291,10 @@ function manifestSources(command, commit, ctx, dir) {
  * tell what the shell will run, and a deny costs one re-spelling. A word no
  * rule would say anything about as either (`$EDITOR notes.md`) passes.
  *
- * An argument of env that expands (`env $R gh pr merge 5`) may be the program
- * or a NAME=VALUE env makes (#1606 review), so it is judged as each program
+ * An argument of env that expands past its assignments (`env FOO=1 $R gh pr
+ * merge 5`; where env still reads its options one is refused, #1819) may be
+ * the program or a NAME=VALUE env makes (#1606 review), so it is judged as
+ * each program
  * and as `GH_REPO=<word>` and `GIT_DIR=<word>`, the two assignments a rule
  * reads: the merge gate then cannot read the repository, and a commit cannot
  * tell which one it records into.
