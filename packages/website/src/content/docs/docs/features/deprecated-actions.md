@@ -80,6 +80,8 @@ On a dial, use a [Replay Control dial](/docs/actions/view-camera/replay-control/
 
 A gesture is any of Push, Long Press, Tap Display and Long Touch: the badge shows when any of them is set to a moved gesture, and the new dial takes the Replay Control gesture in the same place.
 
+A Camera Controls dial on Cycle Camera, Cycle Sub-Camera or Cycle Driving Camera keeps that Mode: only a moved gesture on it is being replaced. Keep the dial, put the gesture on a Replay Control dial, and set the old slot to None.
+
 ### Camera Cycle (Legacy)
 
 The whole action is replaced by [Camera Controls](/docs/actions/view-camera/camera-focus/), which has the same Modes and settings. Set the new key up the same way as the old one. If the key is set to one of the car Modes that moved to Replay Control, its banner names Replay Control instead; see the table above.
@@ -88,8 +90,10 @@ The whole action is replaced by [Camera Controls](/docs/actions/view-camera/came
 
 1. Add the replacement action, named in the banner and the tables above, to your deck in place of the old key or dial.
 2. Set what the banner names, the **Mode** or on a dial a gesture slot (Press Action, Long Press, Tap Display or Long Touch), to the value it names; a moved gesture goes in the same slot it held. For Camera Cycle (Legacy) on a Mode that stays in Camera Controls, give it the same Mode and settings the old key had; on a car Mode that moved to Replay Control, use the Mode the banner names.
-3. Copy over anything else you changed on the old key or dial, such as its title or colours.
+3. Copy over anything else you changed on the old key or dial, such as its title or colours, and on a dial every gesture it uses, not only the one the banner names.
 4. Remove the old key or dial.
+
+If only a dial's gesture moved, keep the dial: put the gesture on a Replay Control dial and set the old slot to None, rather than removing the dial.
 
 Once no key or dial on your deck uses a deprecated action, Mode or gesture, no badge shows. Moving an existing key or dial off every deprecated Mode and gesture it uses clears its badge and banner too; a Camera Cycle (Legacy) key keeps them whatever its Mode, until you replace it.
 
