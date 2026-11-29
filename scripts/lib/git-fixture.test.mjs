@@ -466,13 +466,33 @@ describe("createGitFixture — what a commit and the environment carry", { timeo
     expect(path.resolve(r.stdout.trim())).toBe(path.resolve(decoy, ".git"));
   });
 
+  it("strips a GIT_* variable in any spelling — which git on Windows reads as the same one", () => {
+    const decoy = fx.init(fresh("decoy-case"));
+    const clean = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^git_/i.test(key)));
+    const base = { ...clean, git_dir: path.join(decoy, ".git") };
+    const own = createGitFixture(fresh("stripped-case"), { base });
+    expect(Object.keys(own.env).filter((key) => /^git_dir$/i.test(key))).toEqual([]);
+
+    const repo = own.init(fresh("stripped-case-repo"));
+    const shas = own.writeHistory(repo, { commits: [{ name: "a", files: { "a.txt": "a\n" } }] });
+    expect(own.git(repo, "rev-parse", "HEAD")).toBe(shas.a);
+
+    // The control, where names are case-insensitive: under the base itself, git reads the decoy.
+    if (process.platform === "win32") {
+      const r = spawnSync("git", ["rev-parse", "--absolute-git-dir"], { cwd: repo, env: base, encoding: "utf8" });
+      expect(path.resolve(r.stdout.trim())).toBe(path.resolve(decoy, ".git"));
+    }
+  });
+
   it("keeps the host's XDG attributes and ignore files out — and the plant does reach a plain git", () => {
     const host = fresh("host");
     mkdirSync(path.join(host, "xdg", "git"), { recursive: true });
     writeFileSync(path.join(host, "xdg", "git", "attributes"), "*.txt text eol=crlf\n");
     writeFileSync(path.join(host, "xdg", "git", "ignore"), "*.log\n");
     // No inherited GIT_* (a git hook running the suite sets GIT_DIR), so `hostGit` below reads `repo`, not the hook's.
-    const hostEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
+    const hostEnv = Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith("GIT_")),
+    );
     const base = { ...hostEnv, HOME: host, USERPROFILE: host, XDG_CONFIG_HOME: path.join(host, "xdg") };
     const own = createGitFixture(fresh("host-fixture"), { base });
     const repo = own.init(fresh("host-repo"));

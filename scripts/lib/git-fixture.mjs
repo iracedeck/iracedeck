@@ -108,7 +108,8 @@ export function createGitFixture(dir, { config = {}, base = process.env } = {}) 
 
   /** @type {NodeJS.ProcessEnv} */
   const env = {};
-  for (const [key, value] of Object.entries(base)) if (!key.startsWith("GIT_")) env[key] = value;
+  // In any case: Windows environment names are case-insensitive, so git there reads `git_dir` as GIT_DIR.
+  for (const [key, value] of Object.entries(base)) if (!key.toUpperCase().startsWith("GIT_")) env[key] = value;
   Object.assign(env, {
     GIT_CONFIG_GLOBAL: configFile,
     GIT_CONFIG_NOSYSTEM: "1",
