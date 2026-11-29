@@ -13,7 +13,7 @@ Niklas decided on 2026-11-22 (issue comment): no overtake reaction and no ordina
 ### Dependencies
 
 - **#1722** (milestone 3.10.0, on `fix/1722-no-position-calls-pit-road`, not merged when this was written). Its predicate `playerOnPitRoadOrOutOfCar`, its gate builder `buildPositionReadoutSpeakGate` and its end `POSITION_READOUT_ENDS_ON` (`pitLane.entered`) are used below.
-- **#1758**, which lands before this issue. It moves multi-class overtake detection off `PlayerCarClassPosition` and onto the canonical order's class projection (`standingPosition` / `classPositionFromOrder`, `race-positions.md`). After it, the effective position the diff detects on comes from the same order the crossings below are read from, so a class gain and the crossing that caused it fall on the same tick. Retirement classification then works in multi-class too, and the `overtake.completed` catalog doc that names `PlayerCarClassPosition` is corrected there.
+- **#1758**, which lands before this issue. It moves multi-class overtake detection off `PlayerCarClassPosition` and onto the canonical order's class projection (`standingPosition` / `classPositionFromOrder`, `race-positions.md`). After it, the effective position the diff detects on comes from the same order the crossings below are read from, so a class gain and the crossing that caused it fall on the same tick. Retirement classification then works in multi-class too, and the `overtake.completed` catalog doc that names `PlayerCarClassPosition` is corrected there. The overtake state's move into slices already happened there (#1758 decision 9).
 
 This spec is also the owner of the shared position window's redesign (decision 7), which #1756 uses and points at.
 
@@ -21,7 +21,7 @@ This spec is also the owner of the shared position window's redesign (decision 7
 
 ### 1. Every crossing of the player in the canonical order gets a cause
 
-On every tick the overtake diff runs past its gates (a race, past the green, no caution, not held for the player's own stop, initialized), it compares the previous tick's canonical order (`lastFrozenPositions`, already kept) with this tick's. A car `c` is a **gained crossing** when it ranked ahead of the player on the previous tick and ranks behind on this one. It is a **lost crossing** the other way round. None of these is a crossing:
+On every tick the overtake diff runs past its gates (a race, past the green, no caution, not held for the player's own stop, initialized), it compares the canonical order on the last tick the overtake diff completed (`overtakes.previousOrder`, not always the previous tick; #1758 decision 9) with this tick's. A car `c` is a **gained crossing** when it ranked ahead of the player on the previous tick and ranks behind on this one. It is a **lost crossing** the other way round. None of these is a crossing:
 
 - the player;
 - the pace car (`resolvePaceCarIdx`);
@@ -196,9 +196,7 @@ The window and its reader are reported by `readPositionReadoutDebugState()` with
 
 ### 8. Translator state
 
-- **The `overtakes` slice.** The overtake fields are still a flat cluster (`LEGACY_FLAT_MEMBERS`' `Overtakes` entry in `state-slices.test.ts`). This issue changes the family in substance, so by the #1588 rule the cluster becomes an `overtakes` slice in the same change, its fields without the prefix (`pendingGainPos`, `lastCalledPosition`, …).
-- **The `trackLength` slice.** The two track-length fields in the same pin entry are the track-length cache, which every length consumer reads. They become a slice of their own, `trackLength: TrackLengthState { meters, key }`, so the `Overtakes` pin entry is deleted whole and no flat field is re-homed. The diff keeps taking the length as a value.
-- **The freeze sets.** `positionFrozen` and `positionJustReleased` arrive as values from `handleOrderSteps`.
+- The `overtakes` slice, the `trackLength` slice and the freeze-set values (`positionFrozen`, `positionJustReleased`) landed in #1758 decision 9, so this issue builds on them.
 - **The `pitCycle` slice.** The new concern is a slice of its own, `pitCycle: PitCycleState`, with `createPitCycleState()` in `state.ts`. It holds:
   - the pending gain's and pending loss's crossing lists;
   - the recent pit-cycle members (car index and time, for the re-cross rule);
@@ -213,7 +211,6 @@ The window and its reader are reported by `readPositionReadoutDebugState()` with
 - **`isPitLaneSurface(surface)`** joins `isRacingSurface` in `diff/track-surface.ts`: `InPitStall` or `AproachingPits`. The five existing copies of that test move onto it under #1742, not here.
 - **What `diffOvertakes` is handed.** It gains these values from `handleOrderSteps`:
   - the pit-lane landmark pair (`null` when unknown);
-  - the pace car index;
   - the surface view;
   - `heldForPitStop` from #1756 (`false` until #1756 lands).
 
@@ -271,7 +268,7 @@ The capture that confirms all three is a `pnpm telemetry-watch` recording of an 
   - `diff/crossing-cause.ts` (new) and `diff/overtakes.ts`;
   - `diff/track-surface.ts` (`isPitLaneSurface`);
   - the surface tracker step and `diff/opponent-pit.ts` (reads the view; its pending-edge list);
-  - `state.ts` (the `overtakes`, `trackLength`, `pitCycle` and `carSurface` slices) and `state-slices.test.ts` (the `Overtakes` pin entry removed);
+  - `state.ts` (the `pitCycle` and `carSurface` slices);
   - `translator.ts` (`handleOrderSteps` hands the new values and runs the tracker), `tick-order.test.ts`, `TRANSLATOR_REPORTER_MAX_KEYS` for the tracker's step id;
   - its `CLAUDE.md` (the tracker, the returned crossings).
 - `@iracedeck/audio-scenarios`:
@@ -323,7 +320,6 @@ The capture that confirms all three is a `pnpm telemetry-watch` recording of an 
   - `lastCalledPosition` moves only on publish;
   - the returned crossings carry the passed car and its cause on the confirmation tick and are empty otherwise.
 - **Unit, state and order:**
-  - the slice guard passes with the `Overtakes` pin removed and the `trackLength` slice in place;
   - `tick-order.test.ts` sees the new event on the `diffOvertakes` row;
   - the overtake step publishes nothing on the tick `OnPitRoad` turns true (the exemption's proof).
 - **Unit, the window:**
