@@ -581,7 +581,10 @@ describe("createGitFixture — what a commit and the environment carry", { timeo
     writeFileSync(emptyGlobal, "");
     const hostGit = (cwd, ...args) => {
       const env = { ...base, GIT_CONFIG_GLOBAL: emptyGlobal, GIT_CONFIG_NOSYSTEM: "1" };
-      return spawnSync("git", args, { cwd, env, encoding: "utf8" }).stdout.trim();
+      const r = spawnSync("git", args, { cwd, env, encoding: "utf8" });
+      // A failed git prints nothing on stdout, which an assertion expecting "" would take for a pass.
+      if (r.error || r.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${r.error ?? r.stderr}`);
+      return r.stdout.trim();
     };
     expect(hostGit(repo, "check-attr", "eol", "--", "a.txt")).toBe("a.txt: eol: unspecified");
     expect(hostGit(repo, "status", "--porcelain")).toBe("?? debug.log");
