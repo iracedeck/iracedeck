@@ -42,20 +42,27 @@ function runGenerator() {
 const GENERATOR_SETUP_TIMEOUT_MS = 60_000;
 
 describe("website voice-catalog.json", () => {
+  let setupError;
   let outputExists;
   let generated;
   let expected;
 
   // A generator spawn and an in-process build, done once here with their own timeout because inside a test they ran past Vitest's 5 s under the full suite (#1818).
+  // A failure is kept for the test that reads the output, so it does not fail the describe's other tests too.
   beforeAll(() => {
-    rmSync(output, { force: true });
-    runGenerator();
-    outputExists = existsSync(output);
-    generated = readFileSync(output, "utf-8");
-    expected = serializeVoiceCatalogData(buildVoiceCatalogData(path.join(repoRoot, VOICE_CATALOG_ENTRIES_DIR)));
+    try {
+      rmSync(output, { force: true });
+      runGenerator();
+      outputExists = existsSync(output);
+      if (outputExists) generated = readFileSync(output, "utf-8");
+      expected = serializeVoiceCatalogData(buildVoiceCatalogData(path.join(repoRoot, VOICE_CATALOG_ENTRIES_DIR)));
+    } catch (error) {
+      setupError = error;
+    }
   }, GENERATOR_SETUP_TIMEOUT_MS);
 
   it("generates the same bytes the shared builder produces in-process", () => {
+    if (setupError) throw setupError;
     expect(outputExists).toBe(true);
     expect(generated).toBe(expected);
   });
