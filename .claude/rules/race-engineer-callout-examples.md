@@ -36,7 +36,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 ## Start procedures and formation laps
 
 - `480-start-light-family-window-gated-countdown.md` — **Start lights and countdown** (#480): a window-gated `SessionTimeRemain` countdown, green suppressed at the start, the caution-waving split; refined by #666, #671, #673, #829.
-- `666-standing-start-countdown-window-widened-ai.md` — **Standing-start countdown widened** (#666): refines #480 — drop an over-tight trust-proxy gate and a redundant guard; its family trim was partly reversed by #673.
+- `666-standing-start-countdown-window-widened-ai.md` — **Standing-start countdown widened** (#666): refines #480 — drop an over-tight trust-proxy gate and a redundant guard; its family trim was partly reversed by #673, and #829 corrected its account of why the AI capture stays silent.
 - `673-start-gantry-heads-up-moved-to.md` — **Start gantry heads-up on Ready** (#673): refines #666 — check which phase of a multi-bit light sequence a line belongs on before trimming bits; terse countdown marks.
 - `829-out-of-car-countdown.md` — **Out-of-car countdown** (#829): refines #480/#666/#673 — a pre-start diff run BEFORE the replay guard, and one family's gating split between translator and scenario.
 - `660-rolling-start-field-rolling.md` — **Rolling start: field rolling** (#660): a single-subject family fired off a `SessionState` ENTRY edge (into ParadeLaps) to fill the start-of-formation gap.
@@ -65,7 +65,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `572-invalid-lap-prefix-on-the-position.md` — **Invalid-lap prefix** (#572): extend a callout with a prefix from a new payload field, no new opt-in; `lap.completed` later became a union on the sim's own lap verdict (#1582).
 - `574-overtake-gained-lost.md` — **Overtake gained / lost** (#574): extend a bus event instead of adding a shape, a physical-gap gate that postpones rather than drops, per-name driver clips with a fallback.
 - `588-multi-class-overtake-detection.md` — **Multi-class overtakes** (#588): key change detection on the position actually spoken (class in multi-class); skip a neighbour gate that does not translate.
-- `597-overtake-round-trip-suppression.md` — **Overtake round-trip suppression** (#597): gate an emission on the last ANNOUNCED value, not the per-tick baseline; seed the baseline from the starting grid slot.
+- `597-overtake-round-trip-suppression.md` — **Overtake round-trip suppression** (#597): gate an emission on the last EMITTED value (not on what was spoken), not the per-tick baseline; seed the baseline from the starting grid slot.
 - `599-class-focus-in-multi-class-starting.md` — **Class focus: grid + leader** (#599): one grid-slot resolver (class slot in multi-class) feeds the race-start brief and the overtake seed; the spoken leader is the class leader.
 - `603-self-managed-running-order.md` — **Self-managed running order** (#603): own the order instead of re-deriving it — freeze blipped, towed or retired cars, quiet retirement gains, tune reactions by cause.
 - `697-release-a-frozen-car-on-resumed.md` — **Unfreeze on resumed motion** (#697): refines #603 — release a frozen car when it moves again, not near a stale anchor, fixing the stuck position after a tow.
