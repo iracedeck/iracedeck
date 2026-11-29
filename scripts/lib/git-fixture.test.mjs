@@ -15,6 +15,7 @@ import {
   createGitFixture,
   fastImportStream,
   FIXTURE_CONFIG,
+  FIXTURE_DATE,
   formatGitConfig,
   setGitConfig,
   updateGitConfig,
@@ -299,5 +300,181 @@ describe("createGitFixture", { timeout: 30_000 }, () => {
     // Sorted: one trace file per process, and their names do not promise start order.
     expect(processes.map((p) => p.name).sort()).toEqual(["fast-import", "init", "read-tree"]);
     expect(processes.flatMap((p) => p.children)).toEqual([]);
+  });
+});
+
+describe("createGitFixture — what a commit and the environment carry", { timeout: 30_000 }, () => {
+  it("writes a commit's own author and committer, and leaves the caller's -c user to decide its own commits", () => {
+    const repo = fx.init(fresh("people"));
+    const bot = { name: "renovate[bot]", email: "29139614+renovate[bot]@users.noreply.github.com" };
+    const web = { name: "GitHub", email: "noreply@github.com" };
+    const shas = fx.writeHistory(repo, {
+      commits: [
+        { name: "a", files: { "a.txt": "a\n" } },
+        { name: "b", author: bot, committer: web, files: { "b.txt": "b\n" } },
+      ],
+    });
+    const raw = (sha) => fx.git(repo, "cat-file", "commit", sha).split("\n");
+    expect(raw(shas.a)).toContain(`author Fixture <fixture@example.invalid> ${FIXTURE_DATE}`);
+    expect(raw(shas.b)).toContain(`author ${bot.name} <${bot.email}> ${FIXTURE_DATE}`);
+    expect(raw(shas.b)).toContain(`committer ${web.name} <${web.email}> ${FIXTURE_DATE}`);
+
+    writeFileSync(path.join(repo, "a.txt"), "changed\n");
+    fx.git(repo, "-c", "user.name=Someone Else", "-c", "user.email=else@example.invalid", "commit", "-qam", "own");
+    expect(fx.git(repo, "log", "-1", "--format=%an <%ae> / %cn <%ce> / %at")).toBe(
+      "Someone Else <else@example.invalid> / Someone Else <else@example.invalid> / 1700000000",
+    );
+  });
+
+  it("keeps the leading space of git's output", () => {
+    const repo = fx.init(fresh("porcelain"));
+    fx.writeHistory(repo, { commits: [{ name: "a", files: { "a.txt": "a\n", " lead.txt": "x\n" } }] });
+    writeFileSync(path.join(repo, "a.txt"), "changed\n");
+    expect(fx.git(repo, "status", "--porcelain")).toBe(" M a.txt");
+    expect(fx.git(repo, "ls-tree", "--name-only", "HEAD").split("\n")).toEqual([" lead.txt", "a.txt"]);
+  });
+
+  it("round-trips a non-ASCII path and message, a CRLF payload and a binary Buffer", () => {
+    const repo = fx.init(fresh("bytes"));
+    const binary = Buffer.from([0, 1, 2, 0xff, 0x0a, 0x0d]);
+    fx.writeHistory(repo, {
+      commits: [
+        {
+          name: "ääkköset ✓",
+          files: { "kansio/ö ü.txt": "ö\n", "crlf.txt": "one\r\ntwo\r\n", "blob.bin": binary },
+        },
+      ],
+    });
+    expect(fx.git(repo, "log", "-1", "--format=%s")).toBe("ääkköset ✓");
+    expect(fx.git(repo, "ls-files", "-z").split("\0").filter(Boolean).sort()).toEqual([
+      "blob.bin",
+      "crlf.txt",
+      "kansio/ö ü.txt",
+    ]);
+    expect(readFileSync(path.join(repo, "kansio", "ö ü.txt"), "utf8")).toBe("ö\n");
+    expect(readFileSync(path.join(repo, "crlf.txt"), "utf8")).toBe("one\r\ntwo\r\n");
+    expect(readFileSync(path.join(repo, "blob.bin")).equals(binary)).toBe(true);
+    expect(fx.git(repo, "status", "--porcelain")).toBe("");
+  });
+
+  it("parents the first commit on an existing branch on its tip, and replaces the branch only when asked for a root", () => {
+    const repo = fx.init(fresh("continue"));
+    const first = fx.writeHistory(repo, THREE_COMMITS);
+    const next = fx.writeHistory(repo, {
+      commits: [
+        { name: "on master", files: { "m.txt": "m\n" } },
+        { name: "on feature", branch: "feature", files: { "f.txt": "f\n" } },
+      ],
+    });
+    expect(fx.git(repo, "rev-parse", `${next["on master"]}^`)).toBe(first.m1);
+    expect(fx.git(repo, "rev-parse", `${next["on feature"]}^`)).toBe(first.reviewed);
+    expect(fx.git(repo, "rev-list", "--count", "master")).toBe("3");
+    expect(readFileSync(path.join(repo, "a.txt"), "utf8")).toBe("one\ntwo\nthree\n");
+
+    // The same through packed-refs, where a clone or `pack-refs` keeps a branch.
+    const clone = fx.clone(repo, fresh("packed-refs"));
+    const looseRef = path.join(clone, ".git", "refs", "heads", "master");
+    if (existsSync(looseRef)) rmSync(looseRef);
+    writeFileSync(path.join(clone, ".git", "packed-refs"), `${next["on master"]} refs/heads/master\n`);
+    const onClone = fx.writeHistory(clone, { commits: [{ name: "after clone", files: { "x.txt": "x\n" } }] });
+    expect(fx.git(clone, "rev-parse", `${onClone["after clone"]}^`)).toBe(next["on master"]);
+
+    const root = fx.writeHistory(repo, { commits: [{ name: "fresh start", root: true, files: { "r.txt": "r\n" } }] });
+    expect(fx.git(repo, "rev-list", "master")).toBe(root["fresh start"]);
+    expect(fx.git(repo, "rev-parse", "feature")).toBe(next["on feature"]);
+    expect(() => fastImportStream({ commits: [{ name: "x", root: true, parent: "y" }] })).toThrow(/root/);
+  });
+
+  it("refuses two names that came out as one commit", () => {
+    const repo = fx.init(fresh("collide"));
+    expect(() =>
+      fx.writeHistory(repo, {
+        commits: [
+          { name: "reviewed", message: "same", branch: "a", files: { "a.txt": "a\n" } },
+          { name: "head", message: "same", branch: "b", files: { "a.txt": "a\n" } },
+        ],
+      }),
+    ).toThrow(/"reviewed" and "head" are one commit/);
+  });
+
+  it("puts commits on the branch HEAD names when the history names none", () => {
+    const repo = fx.init(fresh("main"), { branch: "main" });
+    const shas = fx.writeHistory(repo, { commits: [{ name: "a", files: { "a.txt": "a\n" } }] });
+    expect(fx.git(repo, "rev-parse", "main")).toBe(shas.a);
+    expect(fx.git(repo, "for-each-ref", "--format=%(refname)")).toBe("refs/heads/main");
+    expect(readFileSync(path.join(repo, "a.txt"), "utf8")).toBe("a\n");
+  });
+
+  it("resolves relative paths rather than nesting them under the repository", () => {
+    const rel = (label) => path.relative(process.cwd(), fresh(label));
+    const repo = fx.init(rel("rel-repo"));
+    expect(path.isAbsolute(repo)).toBe(true);
+    fx.writeHistory(path.relative(process.cwd(), repo), { commits: [{ name: "a", files: { "a.txt": "a\n" } }] });
+    expect(readFileSync(path.join(repo, "a.txt"), "utf8")).toBe("a\n");
+    const cloned = fx.clone(path.relative(process.cwd(), repo), rel("rel-clone"));
+    expect(readFileSync(path.join(cloned, "a.txt"), "utf8")).toBe("a\n");
+    const copied = copyRepo(path.relative(process.cwd(), repo), rel("rel-copy"));
+    expect(readFileSync(path.join(copied, "a.txt"), "utf8")).toBe("a\n");
+  });
+
+  it("strips the GIT_* variables of its base — which would otherwise redirect git", () => {
+    const decoy = fx.init(fresh("decoy"));
+    const base = {
+      ...process.env,
+      GIT_DIR: path.join(decoy, ".git"),
+      GIT_INDEX_FILE: path.join(decoy, "no-such-index"),
+    };
+    const own = createGitFixture(fresh("stripped"), { base });
+    expect(own.env.GIT_DIR).toBeUndefined();
+    expect(own.env.GIT_INDEX_FILE).toBeUndefined();
+
+    const repo = own.init(fresh("stripped-repo"));
+    const shas = own.writeHistory(repo, { commits: [{ name: "a", files: { "a.txt": "a\n" } }] });
+    expect(own.git(repo, "rev-parse", "HEAD")).toBe(shas.a);
+    expect(own.git(decoy, "for-each-ref")).toBe("");
+
+    // The control: under the base itself, git in the repository reads the decoy instead.
+    const r = spawnSync("git", ["rev-parse", "--absolute-git-dir"], { cwd: repo, env: base, encoding: "utf8" });
+    expect(path.resolve(r.stdout.trim())).toBe(path.resolve(decoy, ".git"));
+  });
+
+  it("keeps the host's XDG attributes and ignore files out — and the plant does reach a plain git", () => {
+    const host = fresh("host");
+    mkdirSync(path.join(host, "xdg", "git"), { recursive: true });
+    writeFileSync(path.join(host, "xdg", "git", "attributes"), "*.txt text eol=crlf\n");
+    writeFileSync(path.join(host, "xdg", "git", "ignore"), "*.log\n");
+    const base = { ...process.env, HOME: host, USERPROFILE: host, XDG_CONFIG_HOME: path.join(host, "xdg") };
+    const own = createGitFixture(fresh("host-fixture"), { base });
+    const repo = own.init(fresh("host-repo"));
+    own.writeHistory(repo, { commits: [{ name: "a", files: { "a.txt": "a\nb\n", "x.pdf": "%PDF\n" } }] });
+    writeFileSync(path.join(repo, "debug.log"), "noise\n");
+
+    expect(readFileSync(path.join(repo, "a.txt"), "utf8")).toBe("a\nb\n");
+    expect(own.git(repo, "check-attr", "eol", "diff", "--", "a.txt", "x.pdf").split("\n")).toEqual([
+      "a.txt: eol: unspecified",
+      "a.txt: diff: unspecified",
+      "x.pdf: eol: unspecified",
+      "x.pdf: diff: unspecified",
+    ]);
+    expect(own.git(repo, "status", "--porcelain")).toBe("?? debug.log");
+
+    // The repository's own config keeps them out for the code under test too, which runs
+    // with the host's environment and no fixture global config.
+    const emptyGlobal = path.join(host, "empty.gitconfig");
+    writeFileSync(emptyGlobal, "");
+    const hostGit = (cwd, ...args) => {
+      const env = { ...base, GIT_CONFIG_GLOBAL: emptyGlobal, GIT_CONFIG_NOSYSTEM: "1" };
+      return spawnSync("git", args, { cwd, env, encoding: "utf8" }).stdout.trim();
+    };
+    expect(hostGit(repo, "check-attr", "eol", "--", "a.txt")).toBe("a.txt: eol: unspecified");
+    expect(hostGit(repo, "status", "--porcelain")).toBe("?? debug.log");
+
+    // The control: in a repository without the fixture config, the planted files do apply.
+    const plainRepo = fresh("host-plain");
+    mkdirSync(plainRepo);
+    hostGit(plainRepo, "init", "-q");
+    writeFileSync(path.join(plainRepo, "debug.log"), "noise\n");
+    expect(hostGit(plainRepo, "check-attr", "eol", "--", "a.txt")).toBe("a.txt: eol: crlf");
+    expect(hostGit(plainRepo, "status", "--porcelain")).toBe("");
   });
 });

@@ -36,7 +36,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-/** The author, committer and tagger of every fixture commit. */
+/** The author and committer of a fixture commit that names none, and the config's `user`. */
 export const FIXTURE_IDENTITY = Object.freeze({ name: "Fixture", email: "fixture@example.invalid" });
 
 /** The one date of every fixture commit, in git's internal format. */
@@ -72,18 +72,37 @@ export const FIXTURE_CONFIG = Object.freeze({
  * `env` is `base` without any `GIT_*` variable (a hook running the suite must
  * not leak its repository in), plus a global config file written to
  * `<dir>/fixture.gitconfig` holding `FIXTURE_CONFIG` and `config`, no system
- * config, and the fixture identity and date. It is the object every spawn
- * here reads, so a key set on it later applies to them too. `config` is also
- * written into the config of every repository `init` and `clone` make, so a
- * repository keeps it when copied, and under an environment that is not this
- * one — the code under test's own.
+ * config or system attributes, `HOME` and `XDG_CONFIG_HOME` inside `dir` (so
+ * the host's `~/.gitconfig`, `~/.config/git/attributes` and `ignore` stay
+ * out), and the fixture date. The identity comes from `user.name` and
+ * `user.email` in the config, not from `GIT_AUTHOR_*` variables, so a caller's
+ * `-c user.name=…` still decides a commit's author. `env` is the object every
+ * spawn here reads, so a key set on it later applies to them too.
+ *
+ * The same config is written into every repository `init` and `clone` make,
+ * so a repository keeps it when copied, and under an environment that is not
+ * this one — the code under test's own. There it also names an empty
+ * `core.attributesFile` and `core.excludesFile` inside `dir`, which replace
+ * the host's XDG ones; the system attributes of the code under test's
+ * environment are the one thing a repository's config cannot turn off.
  *
  * @param {string} dir
  * @param {{ config?: Record<string, string>, base?: NodeJS.ProcessEnv }} [options]
  */
 export function createGitFixture(dir, { config = {}, base = process.env } = {}) {
+  dir = path.resolve(dir);
   mkdirSync(dir, { recursive: true });
-  const repoConfig = { ...FIXTURE_CONFIG, ...config };
+  const home = path.join(dir, "home");
+  const xdg = path.join(home, ".config");
+  mkdirSync(xdg, { recursive: true });
+  const emptyFile = path.join(dir, "empty");
+  writeFileSync(emptyFile, "");
+  const repoConfig = {
+    ...FIXTURE_CONFIG,
+    "core.attributesFile": emptyFile.replaceAll("\\", "/"),
+    "core.excludesFile": emptyFile.replaceAll("\\", "/"),
+    ...config,
+  };
   const configFile = path.join(dir, "fixture.gitconfig");
   writeFileSync(configFile, formatGitConfig(repoConfig));
 
@@ -93,20 +112,21 @@ export function createGitFixture(dir, { config = {}, base = process.env } = {}) 
   Object.assign(env, {
     GIT_CONFIG_GLOBAL: configFile,
     GIT_CONFIG_NOSYSTEM: "1",
+    GIT_ATTR_NOSYSTEM: "1",
     GIT_TERMINAL_PROMPT: "0",
-    GIT_AUTHOR_NAME: FIXTURE_IDENTITY.name,
-    GIT_AUTHOR_EMAIL: FIXTURE_IDENTITY.email,
     GIT_AUTHOR_DATE: FIXTURE_DATE,
-    GIT_COMMITTER_NAME: FIXTURE_IDENTITY.name,
-    GIT_COMMITTER_EMAIL: FIXTURE_IDENTITY.email,
     GIT_COMMITTER_DATE: FIXTURE_DATE,
+    HOME: home,
+    XDG_CONFIG_HOME: xdg,
   });
 
   let scratch = 0;
 
-  /** Runs git in `cwd` under `env`; returns its trimmed stdout, or throws with its stderr. */
+  /** Runs git in `cwd` under `env`; returns its stdout without its final line break, or throws with its stderr. */
   function git(cwd, ...args) {
-    return run(cwd, args).toString("utf8").trim();
+    return run(cwd, args)
+      .toString("utf8")
+      .replace(/\r?\n$/, "");
   }
 
   /** @param {string} cwd @param {string[]} args @param {Buffer} [input] */
@@ -133,6 +153,7 @@ export function createGitFixture(dir, { config = {}, base = process.env } = {}) 
      * @param {{ bare?: boolean, branch?: string, config?: Record<string, string> }} [options]
      */
     init(repoDir, { bare = false, branch = "master", config: extra = {} } = {}) {
+      repoDir = path.resolve(repoDir);
       mkdirSync(repoDir, { recursive: true });
       run(repoDir, ["init", "-q", ...(bare ? ["--bare"] : []), "-b", branch, repoDir]);
       setGitConfig(repoDir, { ...repoConfig, ...extra });
@@ -144,11 +165,15 @@ export function createGitFixture(dir, { config = {}, base = process.env } = {}) 
      * fast-import` and returns each commit's sha by its name.
      *
      * Commits are written in order. Each lands on `commit.branch` (default
-     * `history.branch`, default `master`); its parent is `commit.parent`, or
-     * the previous commit on the same branch in this history, or none (a root
-     * commit). `commit.parents` lists a merge's parents, first parent first;
-     * the merge's tree starts from the first parent's. A parent is a commit
-     * name from this history or a full sha already in the repository.
+     * `history.branch`, default the branch `HEAD` names); its parent is
+     * `commit.parent`, or the previous commit on the same branch in this
+     * history, or the branch's tip already in the repository, or none (a root
+     * commit). `commit.root` makes a root commit even on a branch that has
+     * commits, which it then replaces. `commit.parents` lists a merge's
+     * parents, first parent first; the merge's tree starts from the first
+     * parent's. A parent is a commit name from this history or a full sha
+     * already in the repository. `commit.author` and `commit.committer`
+     * (`{ name, email }`) default to `FIXTURE_IDENTITY`.
      * `commit.files` maps a path to its content, or to `null` to delete it;
      * `commit.replaceTree` empties the parent's tree first. `commit.name`
      * defaults to `commit.message` and `commit.message` to `commit.name`.
@@ -164,18 +189,25 @@ export function createGitFixture(dir, { config = {}, base = process.env } = {}) 
      * instead of in a pack — fast-import then starts one `git unpack-objects`
      * — so a test can delete one object.
      *
+     * Two names that come out as one sha (same tree, parents and message)
+     * throw: a test comparing them would compare a commit with itself.
+     *
      * @param {string} repoDir
      * @param {History} history
      * @param {{ checkout?: boolean, loose?: boolean }} [options]
      * @returns {Record<string, string>}
      */
     writeHistory(repoDir, history, { checkout, loose = false } = {}) {
+      repoDir = path.resolve(repoDir);
       const gitDir = gitDirOf(repoDir);
-      const bare = gitDir === path.resolve(repoDir);
+      const bare = gitDir === repoDir;
       const doCheckout = checkout ?? !bare;
       if (doCheckout && bare) throw new Error(`cannot check out into the bare repository ${repoDir}`);
 
-      const { stream, names } = fastImportStream(history);
+      const { stream, names } = fastImportStream(history, {
+        defaultBranch: headBranch(gitDir),
+        branchExists: (branch) => branchExists(gitDir, branch),
+      });
       const marksFile = path.join(dir, `marks-${process.pid}-${++scratch}.txt`);
       // fast-import unpacks an import of fewer objects than its unpackLimit (default 100) by
       // starting `git unpack-objects`: 0 keeps every import in its pack, the largest int unpacks all.
@@ -215,6 +247,8 @@ export function createGitFixture(dir, { config = {}, base = process.env } = {}) 
      * @param {{ bare?: boolean, config?: Record<string, string> }} [options]
      */
     clone(src, dest, { bare = false, config: extra = {} } = {}) {
+      src = path.resolve(src);
+      dest = path.resolve(dest);
       mkdirSync(path.dirname(dest), { recursive: true });
       run(path.dirname(dest), ["clone", "-q", "--local", ...(bare ? ["--bare"] : []), "--", src, dest]);
       setGitConfig(dest, { ...repoConfig, ...extra });
@@ -230,12 +264,15 @@ export function createGitFixture(dir, { config = {}, base = process.env } = {}) 
  * @property {string} [branch] Defaults to the history's `branch`.
  * @property {string} [parent] A commit name from this history or a full sha.
  * @property {string[]} [parents] A merge's parents, first parent first.
+ * @property {boolean} [root] A root commit, even on a branch that has commits.
  * @property {boolean} [replaceTree] Start from an empty tree instead of the parent's.
  * @property {Record<string, string | Buffer | null>} [files] Path to content; `null` deletes.
+ * @property {{ name: string, email: string }} [author] Defaults to `FIXTURE_IDENTITY`.
+ * @property {{ name: string, email: string }} [committer] Defaults to `FIXTURE_IDENTITY`.
  *
  * @typedef {object} History
  * @property {Commit[]} commits
- * @property {string} [branch] The branch of a commit that names none; default `master`.
+ * @property {string} [branch] The branch of a commit that names none; default the branch `HEAD` names.
  * @property {Record<string, string>} [branches] Branch name to commit name or sha.
  * @property {Record<string, string>} [tags] Lightweight tag name to commit name or sha.
  * @property {string} [head] The branch `HEAD` points at afterwards.
@@ -246,12 +283,16 @@ const SHA = /^[0-9a-f]{40}$/;
 /**
  * The `git fast-import` stream for `history`, and the commit names in mark
  * order (mark `:n` is `names[n - 1]`). Pure: exported so the stream's shape is
- * testable without git.
+ * testable without git. `defaultBranch` is the branch of a commit when
+ * neither it nor the history names one; `branchExists` says whether the
+ * repository already has a branch, whose tip then parents the first commit
+ * the stream puts on it.
  *
  * @param {History} history
+ * @param {{ defaultBranch?: string, branchExists?: (branch: string) => boolean }} [repo]
  * @returns {{ stream: Buffer, names: string[] }}
  */
-export function fastImportStream(history) {
+export function fastImportStream(history, { defaultBranch = "master", branchExists: exists = () => false } = {}) {
   const chunks = [];
   const text = (line) => chunks.push(Buffer.from(line, "utf8"));
   const data = (content) => {
@@ -260,11 +301,13 @@ export function fastImportStream(history) {
     chunks.push(bytes);
     text("\n");
   };
-  const person = `${FIXTURE_IDENTITY.name} <${FIXTURE_IDENTITY.email}> ${FIXTURE_DATE}`;
+  const person = ({ name, email } = FIXTURE_IDENTITY) => `${name} <${email}> ${FIXTURE_DATE}`;
 
   /** @type {Map<string, number>} */
   const marks = new Map();
   const names = [];
+  /** Branches a commit or reset in this stream has already put in fast-import's memory. */
+  const streamed = new Set();
   const ref = (target) => {
     if (marks.has(target)) return `:${marks.get(target)}`;
     if (SHA.test(target)) return target;
@@ -280,13 +323,22 @@ export function fastImportStream(history) {
       throw new Error(`commit "${name}" gives both parent and parents`);
     }
     const parents = commit.parents ?? (commit.parent === undefined ? [] : [commit.parent]);
+    if (commit.root && parents.length > 0) throw new Error(`commit "${name}" is a root and names a parent`);
     const parentRefs = parents.map(ref);
     marks.set(name, names.push(name));
 
-    text(`commit refs/heads/${commit.branch ?? history.branch ?? "master"}\n`);
+    const branch = commit.branch ?? history.branch ?? defaultBranch;
+    const onExisting = !streamed.has(branch) && exists(branch);
+    // Without a `from`, fast-import parents a commit on the branch's tip in its own memory only,
+    // never on the repository's: name that tip, or empty the branch for a root commit.
+    if (commit.root && (streamed.has(branch) || onExisting)) text(`reset refs/heads/${branch}\n\n`);
+    if (parentRefs.length === 0 && !commit.root && onExisting) parentRefs.push(`refs/heads/${branch}^0`);
+    streamed.add(branch);
+
+    text(`commit refs/heads/${branch}\n`);
     text(`mark :${marks.get(name)}\n`);
-    text(`author ${person}\n`);
-    text(`committer ${person}\n`);
+    text(`author ${person(commit.author)}\n`);
+    text(`committer ${person(commit.committer)}\n`);
     data(message.endsWith("\n") ? message : `${message}\n`);
     if (parentRefs.length > 0) text(`from ${parentRefs[0]}\n`);
     for (const merge of parentRefs.slice(1)) text(`merge ${merge}\n`);
@@ -324,8 +376,37 @@ function readMarks(file, names) {
     const match = /^:(\d+) ([0-9a-f]{40})$/.exec(line.trim());
     if (match) shas[names[Number(match[1]) - 1]] = match[2];
   }
-  for (const name of names) if (shas[name] === undefined) throw new Error(`fast-import exported no mark for "${name}"`);
+  /** @type {Map<string, string>} */
+  const bySha = new Map();
+  for (const name of names) {
+    const sha = shas[name];
+    if (sha === undefined) throw new Error(`fast-import exported no mark for "${name}"`);
+    if (bySha.has(sha)) {
+      throw new Error(
+        `fixture commits "${bySha.get(sha)}" and "${name}" are one commit, ${sha}: ` +
+          "same tree, parents and message; change one's message or content",
+      );
+    }
+    bySha.set(sha, name);
+  }
   return shas;
+}
+
+/** The branch `HEAD` names in `gitDir`, read from the file; `master` when `HEAD` is detached. */
+function headBranch(gitDir) {
+  const match = /^ref: refs\/heads\/(.+?)\s*$/.exec(readFileSync(path.join(gitDir, "HEAD"), "utf8"));
+  return match ? match[1] : "master";
+}
+
+/** Whether `gitDir` has the branch, as a loose ref or in `packed-refs`, read from the files. */
+function branchExists(gitDir, branch) {
+  const loose = path.join(gitDir, "refs", "heads", ...branch.split("/"));
+  if (existsSync(loose) && statSync(loose).isFile()) return true;
+  const packed = path.join(gitDir, "packed-refs");
+  if (!existsSync(packed)) return false;
+  return readFileSync(packed, "utf8")
+    .split(/\r?\n/)
+    .some((line) => line.endsWith(` refs/heads/${branch}`) && !line.startsWith("#") && !line.startsWith("^"));
 }
 
 /**
@@ -355,6 +436,8 @@ export function gitDirOf(repoDir) {
  * @param {Record<string, string | null>} [config]
  */
 export function copyRepo(src, dest, config = {}) {
+  src = path.resolve(src);
+  dest = path.resolve(dest);
   if (existsSync(dest)) throw new Error(`${dest} already exists; copy a template into a fresh directory`);
   cpSync(src, dest, { recursive: true });
   if (Object.keys(config).length > 0) setGitConfig(dest, config);
