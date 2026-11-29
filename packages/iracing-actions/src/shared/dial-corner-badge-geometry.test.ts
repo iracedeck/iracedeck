@@ -46,6 +46,7 @@ import {
   renderRacePositionCarousel,
   renderSubCameraCarousel,
 } from "../actions/camera-controls/camera-dial-render.js";
+import { MODE_TITLE } from "../actions/camera-controls/camera-dial-surface.js";
 import { type DialBoxArgs, type DialBoxColors, renderDialBox } from "./dial-box.js";
 import { labelClearsSideMarks } from "./dial-label-fit.js";
 import { sideMarkGeometry } from "./dial-side-markers.js";
@@ -310,8 +311,8 @@ function dialBoxFrames(canvas: DialCanvasProfile, kind: "strip" | "knob"): { nam
 /** A square test glyph: the worst case for a slot, since the longer side fills it in both directions. */
 const SQUARE_GLYPH: CarouselGlyph = { width: 10, height: 10, artwork: '<rect x="0" y="0" width="10" height="10"/>' };
 
-/** Camera Controls' titles, as `camera-dial-surface.ts`'s `MODE_TITLE` holds them. */
-const CAMERA_TITLES = ["CAMERA", "SUB-CAMERA", "CAR #", "POSITION", "TRACK ORDER", "DRIVING CAM"];
+/** Camera Controls' titles, read from its surface, so a renamed or longer title is measured. */
+const CAMERA_TITLES = Object.values(MODE_TITLE);
 
 /** Camera Controls' own strip carousels, under every title, with the widest neighbours they draw. */
 function cameraStripFrames(): { name: string; svg: string }[] {

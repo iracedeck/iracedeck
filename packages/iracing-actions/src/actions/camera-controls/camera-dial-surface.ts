@@ -313,11 +313,14 @@ const MODE_LABEL: Record<DialMode, string> = {
 };
 
 /**
+ * @internal Exported for testing
+ *
  * The strip's small top-line title — the ACTION/mode name, on every mode (issue
  * #803 strip redesign). Short forms kept consistent with the strip typography;
- * NO mode ever shows a camera or car name as the title.
+ * NO mode ever shows a camera or car name as the title. The corner-badge
+ * geometry test measures each one (`shared/dial-corner-badge-geometry.test.ts`).
  */
-const MODE_TITLE: Record<DialMode, string> = {
+export const MODE_TITLE: Readonly<Record<DialMode, string>> = {
   camera: "CAMERA",
   "sub-camera": "SUB-CAMERA",
   "car-number": "CAR #",
