@@ -474,8 +474,9 @@ export function updateGitConfig(text, entries) {
     let firstHeader = -1;
     let written = false;
     const kept = [];
-    // A value ending in an odd run of backslashes goes on to the next physical line, which belongs
-    // to that entry whatever it looks like: kept or dropped with it, never read as a key or header.
+    // A value whose line ends in a backslash that escapes nothing — not in a comment — goes on to the
+    // next physical line, which belongs to that entry whatever it looks like: kept or dropped with it,
+    // never read as a key or header.
     let continues = false;
     let dropping = false;
     for (const line of lines) {
@@ -514,9 +515,25 @@ export function updateGitConfig(text, entries) {
   return lines.length === 0 ? "" : `${lines.join("\n")}\n`;
 }
 
-/** Whether a config line's value goes on to the next line: it ends in an odd run of backslashes. */
+/**
+ * Whether a config line's value goes on to the next line, read as git reads it: a backslash escapes
+ * the character after it, so only one with nothing after it continues the value, and a `;` or `#`
+ * outside quotes starts a comment, in which a final backslash is just text.
+ */
 function continuesOnNextLine(line) {
-  return (/\\+$/.exec(line)?.[0].length ?? 0) % 2 === 1;
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i];
+    if (char === "\\") {
+      if (i === line.length - 1) return true;
+      i++;
+    } else if (char === '"') {
+      quoted = !quoted;
+    } else if (!quoted && (char === ";" || char === "#")) {
+      return false;
+    }
+  }
+  return false;
 }
 
 /** A git config file holding `entries`, grouped by section. Pure. */

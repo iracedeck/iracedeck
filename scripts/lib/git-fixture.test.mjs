@@ -174,6 +174,30 @@ describe("updateGitConfig", () => {
     expect(() => read("remote.origin.url")).toThrow();
     expect(read("remote.origin.pushurl")).toBe("keep\turl = this-is-pushurl-still");
   });
+
+  it("reads a final backslash in a comment, or one a backslash escapes, as ending the value", () => {
+    const notContinued = [
+      '[remote "origin"]',
+      "\turl = old ; a note\\",
+      "\tfetch = +refs/heads/*:refs/remotes/origin/*",
+      "\tpushurl = C:\\\\",
+      "\tpush = refs/heads/master",
+      "",
+    ].join("\n");
+    const file = path.join(work, "not-continued.gitconfig");
+    const read = (key) => fx.git(work, "config", "--file", file, "--get", key);
+
+    writeFileSync(file, notContinued);
+    // The control: git reads four separate settings.
+    expect(read("remote.origin.fetch")).toBe("+refs/heads/*:refs/remotes/origin/*");
+    expect(read("remote.origin.push")).toBe("refs/heads/master");
+
+    writeFileSync(file, updateGitConfig(notContinued, { "remote.origin.url": null, "remote.origin.pushurl": null }));
+    expect(() => read("remote.origin.url")).toThrow();
+    expect(() => read("remote.origin.pushurl")).toThrow();
+    expect(read("remote.origin.fetch")).toBe("+refs/heads/*:refs/remotes/origin/*");
+    expect(read("remote.origin.push")).toBe("refs/heads/master");
+  });
 });
 
 describe("createGitFixture", { timeout: 30_000 }, () => {
