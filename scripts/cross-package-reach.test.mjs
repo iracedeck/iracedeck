@@ -88,7 +88,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { SIM_NEUTRAL_PACKAGES } from "../eslint.config.js";
 import {
@@ -1743,6 +1743,13 @@ function readRepoFile(file) {
 }
 
 /**
+ * The timeout of a `beforeAll` that walks the real tree (#1818). A walk from every sim-neutral root takes
+ * about 0.7 s at idle, and the tests that made two or three of them ran past Vitest's 5 s test timeout inside
+ * the full parallel suite, so each such walk runs once in a hook with this budget of its own.
+ */
+const TREE_WALK_TIMEOUT = 60_000;
+
+/**
  * The roots of the closure check (#1662): every source of a sim-neutral
  * package that runs, in any extension — `.ts`, `.mts`, `.mjs`, `.js`, an
  * `.astro` component, an `.mdx` page — inside its `src/` or out of it (a
@@ -1828,17 +1835,22 @@ describe("a sim-neutral package loads no sim package at runtime (#1662)", () => 
     expect(all.visited).toEqual(expect.arrayContaining(roots));
   });
 
-  it("walks out of a sim-neutral package by its relative reaches, the icon gallery deep into iracing-actions", () => {
-    const gallery = closure([GALLERY]).visited;
+  // The gallery's two walks read the real tree from disk, and this file's tests that walked it in their own body
+  // ran past Vitest's 5 s test timeout under the full suite (#1818), so they run once here.
+  let gallery;
+  let galleryPage;
+  beforeAll(() => {
+    gallery = closure([GALLERY]).visited;
+    galleryPage = closure(["packages/website/src/content/docs/docs/development/icon-gallery.mdx"]).visited;
+  }, TREE_WALK_TIMEOUT);
 
+  it("walks out of a sim-neutral package by its relative reaches, the icon gallery deep into iracing-actions", () => {
     expect(gallery.length).toBeGreaterThan(10);
     expect(gallery.filter((file) => file.startsWith("packages/iracing-actions/")).length).toBeGreaterThan(5);
     expect(all.visited.filter((file) => !NEUTRAL.has(file.split("/")[1]) && file.startsWith("packages/"))).toEqual(
       expect.arrayContaining(gallery.filter((file) => file.startsWith("packages/iracing-actions/"))),
     );
-    expect(closure(["packages/website/src/content/docs/docs/development/icon-gallery.mdx"]).visited).toEqual(
-      expect.arrayContaining(["packages/website/src/components/IconGallery.astro"]),
-    );
+    expect(galleryPage).toEqual(expect.arrayContaining(["packages/website/src/components/IconGallery.astro"]));
   });
 
   it("loads only sim-neutral workspace packages from any of them, and reads every load it does not excuse", () => {
@@ -1847,58 +1859,90 @@ describe("a sim-neutral package loads no sim package at runtime (#1662)", () => 
 
   // The gap #1662's second read found: lint reads no dynamic import or require, and a
   // file was a root only when it reached out of its package by a relative path.
-  it.each([
+  const plants = [
     ["packages/deck-core/src/index.ts", 'const actions = await import("@iracedeck/iracing-actions");\n'],
     ["packages/settings/src/index.ts", 'const sdk = require("@iracedeck/iracing-sdk");\n'],
     // Into the page's own frontmatter, after its opening fence.
     ["packages/website/src/pages/404.astro", '---\nconst actions = await import("@iracedeck/iracing-actions");\n'],
-  ])("finds a runtime load of a non-neutral package planted in %s, a file no reach made a root", (file, plant) => {
-    const real = readRepoFile(file);
-    const planted = plant.startsWith("---\n") ? plant + real.slice(real.indexOf("\n") + 1) : plant + real;
-    const loadsIn = (source) =>
-      runtimeClosure({
-        roots,
-        read: (at) => (at === file ? source : readRepoFile(at)),
-        packageDirs: PACKAGE_DIRS,
-        neutral: NEUTRAL,
-      }).problems.filter((problem) => new RegExp(`^${file} (imports|names) @iracedeck/`).test(problem));
+  ];
+  /** The problems of a walk from every root, without the companions, over the tree `read` gives. */
+  const problemsOver = (read) => runtimeClosure({ roots, read, packageDirs: PACKAGE_DIRS, neutral: NEUTRAL }).problems;
+  /** Of `problems`, the loads of a workspace package `file` makes itself. */
+  const loadsOf = (file, problems) =>
+    problems.filter((problem) => new RegExp(`^${file} (imports|names) @iracedeck/`).test(problem));
+  // Each walk here is from every root at once, about 0.7 s at idle and past Vitest's 5 s test timeout under the
+  // full suite when a test made two (#1818), so each runs once in this hook: one over the real tree, which every
+  // case reads unchanged, and one per case with its plant in.
+  let realProblems;
+  const plantedProblems = new Map();
+  beforeAll(() => {
+    realProblems = problemsOver(readRepoFile);
+    for (const [file, plant] of plants) {
+      const real = readRepoFile(file);
 
-    expect(roots).toContain(file);
-    expect(loadsIn(real)).toEqual([]);
-    expect(loadsIn(planted)).toEqual([
-      expect.stringMatching(new RegExp(`^${file} (imports|names) @iracedeck/iracing-(actions|sdk): packages/iracing-`)),
-    ]);
-  });
+      // A file that is gone is no root either, which its test's first assertion says.
+      if (real === undefined) continue;
+      const planted = plant.startsWith("---\n") ? plant + real.slice(real.indexOf("\n") + 1) : plant + real;
+
+      plantedProblems.set(
+        file,
+        problemsOver((at) => (at === file ? planted : readRepoFile(at))),
+      );
+    }
+  }, TREE_WALK_TIMEOUT);
+
+  it.each(plants)(
+    "finds a runtime load of a non-neutral package planted in %s, a file no reach made a root",
+    (file) => {
+      expect(roots).toContain(file);
+      expect(loadsOf(file, realProblems)).toEqual([]);
+      expect(loadsOf(file, plantedProblems.get(file))).toEqual([
+        expect.stringMatching(
+          new RegExp(`^${file} (imports|names) @iracedeck/iracing-(actions|sdk): packages/iracing-`),
+        ),
+      ]);
+    },
+  );
 
   // A new fragment naming a sim package fails on its own PR, against the real page and its real fragments.
+  const plantedFragment = "changelog.d/1999-planted.md";
+  const fragments = COMPANIONS.get(CHANGELOG);
+  const quietFragment = "---\ncategory: Maintenance\nweight: 50\n---\n\nNothing here.\n";
+  const namingFragment = "---\ncategory: Maintenance\nweight: 50\n---\n\n**X** now uses @iracedeck/iracing-sdk.\n";
+  /** The problems of a walk from the changelog page with every real fragment and one planted holding `extra`. */
+  const walkWith = (extra) =>
+    runtimeClosure({
+      roots: [CHANGELOG],
+      read: (file) => (file === plantedFragment ? extra : readRepoFile(file)),
+      packageDirs: PACKAGE_DIRS,
+      neutral: NEUTRAL,
+      companions: new Map([[CHANGELOG, [...fragments, plantedFragment]]]),
+    }).problems;
+  // Each walk reads the real page and every real fragment; the test made three and ran past Vitest's 5 s test
+  // timeout under the full suite (#1818), so each planted fragment is walked once here.
+  const walkedWith = new Map();
+  beforeAll(() => {
+    for (const extra of [quietFragment, namingFragment]) walkedWith.set(extra, walkWith(extra));
+  }, TREE_WALK_TIMEOUT);
+
   it("fails a fragment planted beside the real ones that names a sim package, naming the fragment", () => {
-    const planted = "changelog.d/1999-planted.md";
-    const fragments = COMPANIONS.get(CHANGELOG);
     const problemsWith = (extra) =>
       unexcusedProblems(
-        runtimeClosure({
-          roots: [CHANGELOG],
-          read: (file) => (file === planted ? extra : readRepoFile(file)),
-          packageDirs: PACKAGE_DIRS,
-          neutral: NEUTRAL,
-          companions: new Map([[CHANGELOG, [...fragments, planted]]]),
-        }).problems,
+        walkedWith.get(extra),
         // The changelog's own entry: a walk from this one root meets no other file's UNREAD_LOADS.
         {},
         { [CHANGELOG]: NAMED_NOT_LOADED[CHANGELOG] },
       );
 
     expect(fragments.every((file) => file.startsWith("changelog.d/") && file !== "changelog.d/README.md")).toBe(true);
-    expect(problemsWith("---\ncategory: Maintenance\nweight: 50\n---\n\nNothing here.\n")).toEqual([]);
-    expect(
-      problemsWith("---\ncategory: Maintenance\nweight: 50\n---\n\n**X** now uses @iracedeck/iracing-sdk.\n"),
-    ).toEqual([
+    expect(problemsWith(quietFragment)).toEqual([]);
+    expect(problemsWith(namingFragment)).toEqual([
       expect.stringContaining(`${CHANGELOG} names @iracedeck/iracing-sdk: packages/iracing-sdk/ is not sim-neutral`),
     ]);
     expect(
-      problemsWith(
-        "---\ncategory: Maintenance\nweight: 50\n---\n\n**X** now uses @iracedeck/iracing-sdk.\n",
-      )[0].endsWith(` (written in ${planted}, which the release folds into ${CHANGELOG})`),
+      problemsWith(namingFragment)[0].endsWith(
+        ` (written in ${plantedFragment}, which the release folds into ${CHANGELOG})`,
+      ),
     ).toBe(true);
   });
 
@@ -3401,23 +3445,31 @@ new ${access}(source, { eval: true });`).problems,
     expect(walk({})).toEqual({ visited: [], problems: [`${ROOT_FILE} does not exist`] });
   });
 
-  it("finds the import #1662 cut when it is put back into a real iracing-actions file the gallery loads", () => {
+  // The gallery's real walk and its planted one read the real tree and ran past Vitest's 5 s test timeout under the
+  // full suite (#1818), so both run once here; the real walk also picks the file to plant into.
+  let cutFile;
+  let cutReal;
+  let cutPlanted;
+  beforeAll(() => {
     const closure = (read) => runtimeClosure({ roots: [GALLERY], read, packageDirs: PACKAGE_DIRS, neutral: NEUTRAL });
+
+    cutReal = closure(readRepoFile);
     // The last iracing-actions file the real walk reaches: the deepest, so the planted chain has hops.
-    const file = closure(readRepoFile)
-      .visited.filter((at) => at.startsWith("packages/iracing-actions/"))
-      .at(-1);
-    const real = readRepoFile(file);
+    cutFile = cutReal.visited.filter((at) => at.startsWith("packages/iracing-actions/")).at(-1);
     // iracing-native: no file the gallery loads imports it directly, before or after #1662.
-    const planted = `import { loadAddon } from "@iracedeck/iracing-native";\n${real}`;
-    const run = (source) =>
-      closure((at) => (at === file ? source : readRepoFile(at))).problems.filter((problem) =>
-        problem.includes(`${file} imports @iracedeck/iracing-native:`),
-      );
+    const planted = `import { loadAddon } from "@iracedeck/iracing-native";\n${readRepoFile(cutFile)}`;
+
+    cutPlanted = closure((at) => (at === cutFile ? planted : readRepoFile(at)));
+  }, TREE_WALK_TIMEOUT);
+
+  it("finds the import #1662 cut when it is put back into a real iracing-actions file the gallery loads", () => {
+    const file = cutFile;
+    const run = (walked) =>
+      walked.problems.filter((problem) => problem.includes(`${file} imports @iracedeck/iracing-native:`));
 
     expect(file).toBeDefined();
-    expect(run(real)).toEqual([]);
-    expect(run(planted)).toEqual([
+    expect(run(cutReal)).toEqual([]);
+    expect(run(cutPlanted)).toEqual([
       expect.stringMatching(
         new RegExp(`^${GALLERY} → .*${file} imports @iracedeck/iracing-native: packages/iracing-native/`),
       ),

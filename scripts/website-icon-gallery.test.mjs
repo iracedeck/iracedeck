@@ -47,7 +47,9 @@ describe("website icon gallery", () => {
   let assetsDir;
   let assets;
   let entries;
+  let leaking;
 
+  // A generator spawn and the asset scan, done once here with their own timeout because inside a test they ran past Vitest's 5 s under the full suite (#1818).
   beforeAll(() => {
     scratch = mkdtempSync(path.join(os.tmpdir(), "website-icon-gallery-"));
 
@@ -80,6 +82,9 @@ describe("website icon gallery", () => {
     assetsDir = path.join(scratch, "public", "icon-gallery");
     assets = listFiles(assetsDir);
     entries = JSON.parse(readFileSync(path.join(scratch, "src", "data", "icon-gallery.json"), "utf-8"));
+    // Scanned with a plain substring, not with the generator's own check, so a
+    // hole in that check is not also a hole in this one.
+    leaking = assets.filter((asset) => readFileSync(path.join(assetsDir, asset), "utf-8").includes("{{"));
   }, GENERATOR_TIMEOUT_MS + 10_000);
 
   afterAll(() => {
@@ -101,10 +106,6 @@ describe("website icon gallery", () => {
   });
 
   it("leaves no {{placeholder}} in any generated asset", () => {
-    // Scanned here with a plain substring, not with the generator's own
-    // check, so a hole in that check is not also a hole in this one.
-    const leaking = assets.filter((asset) => readFileSync(path.join(assetsDir, asset), "utf-8").includes("{{"));
-
     expect(leaking).toEqual([]);
   });
 
@@ -163,5 +164,7 @@ describe("website icon gallery", () => {
       expect(run.stderr).toContain("--out needs a directory");
       expect(run.stdout).not.toContain("Generated");
     },
+    // The spawn is the subject and cannot be shared; its own timeout bounds it, so the test's must exceed that (#1818).
+    GENERATOR_TIMEOUT_MS + 10_000,
   );
 });

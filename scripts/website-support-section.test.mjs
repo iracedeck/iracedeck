@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import url from "node:url";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import {
   MEMBERSHIP_URL,
@@ -52,8 +52,7 @@ let sources;
  * its text: the sources, `astro.config.mjs` (where the site's third-party
  * script tags are declared), `public/` and the package's own scripts. Asking
  * git keeps `node_modules`, `dist` and the generated gallery out without a list
- * of them here. Read once, on first use, so a filtered run that skips these
- * tests reads nothing.
+ * of them here. Read once, in the `beforeAll` of the describe that uses it.
  */
 function websiteSources() {
   sources ??= execFileSync(
@@ -110,6 +109,9 @@ function mentionsInSources() {
 
   return sourceMentions;
 }
+
+// Whole-tree work, done once here with its own timeout because inside a test it ran past Vitest's 5 s under the full suite (#1818).
+const WHOLE_TREE_SCAN_TIMEOUT_MS = 60_000;
 
 const readDocsPage = (name) => readFileSync(path.join(docsDir, name), "utf8");
 const readComponent = () => readFileSync(path.join(websiteSrc, "components", "SupportSection.astro"), "utf8");
@@ -192,6 +194,12 @@ describe("website support section", () => {
   });
 
   describe("the website package's files", () => {
+    beforeAll(() => {
+      // Fills the memoised file list and mention list, so no test pays for the scan.
+      websiteSources();
+      mentionsInSources();
+    }, WHOLE_TREE_SCAN_TIMEOUT_MS);
+
     it("are found, astro.config.mjs and the data module's three links included", () => {
       // The two checks below pass on an empty list, so prove the list is not empty.
       const files = websiteSources().map(({ file }) => file);

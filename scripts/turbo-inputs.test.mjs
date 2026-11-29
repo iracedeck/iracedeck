@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { SHIPPED_FOLDERS } from "../packages/audio-assets/src/build/index.mjs";
 import { SOURCES } from "../packages/plugin-build/src/plugin-rollup.mjs";
@@ -1591,6 +1591,45 @@ describe("turbo hashes every file a cached task reads (#1491)", () => {
     });
   });
 
+  /**
+   * The timeout of a `beforeAll` that runs a check over the whole model, every task or every walk at once: such a
+   * check takes 0.5–1.5 s at idle, and its shape in cross-package-reach ran past Vitest's 5 s test timeout inside
+   * the full parallel suite (#1818), so it runs once in a hook with this budget of its own.
+   */
+  const WHOLE_MODEL_TIMEOUT_MS = 60_000;
+
+  /**
+   * Registers a `beforeAll` on the calling describe and returns `precompute`, which defers a computation to that
+   * hook and hands back a getter for its result. A computation that throws makes the getter rethrow the same error,
+   * so the failure lands on the test that reads it, with its message, rather than on the hook and every test of the
+   * block; the getter of a computation the hook has not run yet throws too.
+   */
+  const precomputeInBeforeAll = () => {
+    const pending = [];
+    beforeAll(() => {
+      for (const run of pending) run();
+    }, WHOLE_MODEL_TIMEOUT_MS);
+    return (compute) => {
+      let read = () => {
+        throw new Error(
+          "this precomputed result was never computed: its block's beforeAll did not reach it " +
+            `(it timed out after ${WHOLE_MODEL_TIMEOUT_MS} ms), or has not run yet`,
+        );
+      };
+      pending.push(() => {
+        try {
+          const value = compute();
+          read = () => value;
+        } catch (error) {
+          read = () => {
+            throw error;
+          };
+        }
+      });
+      return () => read();
+    };
+  };
+
   describe("the model against turbo's own dry run (#1503)", () => {
     // Every test here needs the dry run. One that could not run fails each of
     // them with turbo's own words, while checks A–E, which never needed turbo,
@@ -1715,8 +1754,14 @@ describe("turbo hashes every file a cached task reads (#1491)", () => {
       expect(dry.tasks.some(({ command }) => command === "<NONEXISTENT>")).toBe(true);
     });
 
+    // The comparison over every task, the graph and the global hash takes about a second at idle and twice that in
+    // the full suite (#1818), so it runs once in this block's beforeAll; a failed dry run still fails this test
+    // with requireDryRun's message, since the getter rethrows it.
+    const precompute = precomputeInBeforeAll();
+    const agreement = precompute(() => compare(requireDryRun()));
+
     it("agrees with turbo on every task's files, definition and edges, and on the global hash", () => {
-      const violations = compare(requireDryRun());
+      const violations = agreement();
       expect(violations, violations.join("\n")).toEqual([]);
     });
 
@@ -1976,13 +2021,20 @@ describe("turbo hashes every file a cached task reads (#1491)", () => {
       },
     );
 
+    // A check over every compiled program takes 0.5–1.5 s at idle (#1818), so the clean checks, and each positive
+    // control below that checks every program against a doctored config or repo, run once in this block's
+    // beforeAll. Each control's doctoring stays beside the test that asserts on it.
+    const precompute = precomputeInBeforeAll();
+    const runsViolations = precompute(() => checkBuildReachableImports(turbo, repo, walked));
+    const compilesViolations = precompute(() => checkBuildReachableImports(turbo, repo, compiled));
+
     it("every file reached from what a task runs is hashed by it", () => {
-      const violations = checkBuildReachableImports(turbo, repo, walked);
+      const violations = runsViolations();
       expect(violations, violations.join("\n")).toEqual([]);
     });
 
     it("every file reached from what a task compiles is hashed by it", () => {
-      const violations = checkBuildReachableImports(turbo, repo, compiled);
+      const violations = compilesViolations();
       expect(violations, violations.join("\n")).toEqual([]);
     });
 
@@ -2009,26 +2061,35 @@ describe("turbo hashes every file a cached task reads (#1491)", () => {
       expect(reported.some((v) => v.includes("reads scripts/lib/changelog-fragments.mjs"))).toBe(true);
     });
 
-    it("positive control: reports a scripts/lib helper a typecheck compiles", () => {
-      const key = "@iracedeck/plugin-build#typecheck";
-      const violations = checkBuildReachableImports(
-        brokenConfig(withoutInput(key, "$TURBO_ROOT$/scripts/lib/rollup-logs.mjs")),
+    const typecheckHelperKey = "@iracedeck/plugin-build#typecheck";
+    const typecheckHelperViolations = precompute(() =>
+      checkBuildReachableImports(
+        brokenConfig(withoutInput(typecheckHelperKey, "$TURBO_ROOT$/scripts/lib/rollup-logs.mjs")),
         repo,
         compiled,
-      );
+      ),
+    );
+
+    it("positive control: reports a scripts/lib helper a typecheck compiles", () => {
+      const key = typecheckHelperKey;
+      const violations = typecheckHelperViolations();
       const reported = violations.filter((v) => v.startsWith(`${key} compiles`));
       expect(reported.length).toBeGreaterThan(0);
       expect(reported.every((v) => v.includes("reads scripts/lib/rollup-logs.mjs"))).toBe(true);
     });
 
-    it("positive control: reports a dependency's dist/ once no task outputs it", () => {
-      const violations = checkBuildReachableImports(
+    const noDistOutputViolations = precompute(() =>
+      checkBuildReachableImports(
         brokenConfig((c) => {
           c.tasks.build.outputs = c.tasks.build.outputs.filter((glob) => glob !== "dist/**");
         }),
         repo,
         compiled,
-      );
+      ),
+    );
+
+    it("positive control: reports a dependency's dist/ once no task outputs it", () => {
+      const violations = noDistOutputViolations();
       const reported = violations.filter(
         (v) =>
           v.startsWith("@iracedeck/iracing-plugin-mirabox#build compiles") && /reads packages\/[\w-]+\/dist\//.test(v),
@@ -2037,8 +2098,12 @@ describe("turbo hashes every file a cached task reads (#1491)", () => {
       expect(reported[0]).toContain("it is gitignored, so default inputs skip it");
     });
 
+    const nothingGeneratedViolations = precompute(() =>
+      checkBuildReachableImports(turbo, { ...repo, generatedInScript: new Map() }, compiled),
+    );
+
     it("positive control: reports the icon gallery once it is not known to be generated in-script", () => {
-      const violations = checkBuildReachableImports(turbo, { ...repo, generatedInScript: new Map() }, compiled);
+      const violations = nothingGeneratedViolations();
       const reported = violations.filter((v) => v.includes("reads packages/website/src/data/icon-gallery.json"));
       expect(new Set(reported.map((v) => v.split(" ")[0]))).toEqual(
         new Set(["@iracedeck/website#build", "@iracedeck/website#typecheck"]),

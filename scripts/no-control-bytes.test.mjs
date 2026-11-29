@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { findControlBytes, hex } from "./lib/control-bytes.mjs";
 
@@ -61,8 +61,20 @@ function listTextFiles() {
   return tracked.filter((file) => !binary.has(file) && existsSync(join(repoRoot, file)));
 }
 
+// Whole-tree work, done once here with its own timeout because inside a test it ran past Vitest's 5 s under the full suite (#1818).
+const WHOLE_TREE_SCAN_TIMEOUT_MS = 60_000;
+
 describe("no raw control bytes in the repo's text files (#1103)", () => {
   const textFiles = listTextFiles();
+  const offenders = [];
+
+  beforeAll(() => {
+    for (const file of textFiles) {
+      for (const { line, column, byte } of findControlBytes(readFileSync(join(repoRoot, file)))) {
+        offenders.push(`${file}:${line}:${column} ${hex(byte)}`);
+      }
+    }
+  }, WHOLE_TREE_SCAN_TIMEOUT_MS);
 
   it("scans the files it exists for", () => {
     // Positive control: an empty or mis-rooted listing, or a binary attribute
@@ -73,14 +85,6 @@ describe("no raw control bytes in the repo's text files (#1103)", () => {
   });
 
   it("finds none", () => {
-    const offenders = [];
-
-    for (const file of textFiles) {
-      for (const { line, column, byte } of findControlBytes(readFileSync(join(repoRoot, file)))) {
-        offenders.push(`${file}:${line}:${column} ${hex(byte)}`);
-      }
-    }
-
     // A binary file listed here needs a `binary` line in .gitattributes (by
     // extension, or by path for a one-off); a text file needs the byte written
     // as an escape sequence.
