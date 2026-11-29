@@ -95,4 +95,4 @@ Once no key or dial on your deck uses a deprecated action, Mode or gesture, no b
 
 ## Hiding the Badges
 
-The badges are on by default. To hide them on every key, open the [Settings window](/docs/getting-started/settings/), go to the **Appearance** tab, open **Deprecated Keys** and turn off **Show deprecation badges**. The keys still work, and their Property Inspector still shows the banner.
+The badges are on by default. To hide them on every key and dial, open the [Settings window](/docs/getting-started/settings/), go to the **Appearance** tab, open **Deprecated Keys** and turn off **Show deprecation badges**. The keys and dials still work, and their Property Inspector still shows the banner.
