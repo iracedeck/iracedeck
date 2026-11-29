@@ -609,6 +609,9 @@ describe('the "Autofuel takeover (replay)" shortcut (issue #474)', () => {
 
   const shortcut = SCENARIO_SHORTCUTS.find((s) => s.id === "auto-fuel-takeover");
   const steps = shortcut?.telemetrySequence ?? [];
+  const teardown = shortcut?.teardownSequence ?? [];
+  /** One press as the UI makes it: the sequence, then the teardown (#1768). */
+  const press = [...steps, ...teardown];
 
   /**
    * `startTranslator`'s setup (race session, hot-lap telemetry, one seeding
@@ -637,8 +640,8 @@ describe('the "Autofuel takeover (replay)" shortcut (issue #474)', () => {
   const pressAt = steps.findIndex((s) => s.patch.PitSvFlags === PitSvFlags.FuelFill);
   const approachAt = steps.findIndex((s) => s.patch.PlayerTrackSurface === TrkLoc.AproachingPits);
   const takeoverAt = steps.findIndex((s) => s.patch.dpFuelAutoFillActive === 1);
-  /** The two replay-mode bookkeeping steps that bracket the run. */
-  const seedSteps = steps.filter((s) => s.patch.IsReplayPlaying === true);
+  /** The two replay-mode bookkeeping steps that bracket the run: the sequence's first and the teardown's. */
+  const seedSteps = press.filter((s) => s.patch.IsReplayPlaying === true);
 
   it("drives the translator rather than publishing an event, in the Pit Service category", () => {
     expect(shortcut?.event).toBeUndefined();
@@ -689,10 +692,16 @@ describe('the "Autofuel takeover (replay)" shortcut (issue #474)', () => {
 
     for (const step of seedSteps) expect(step.patch.dpFuelAutoFillActive).toBe(0);
 
-    // The run is live for everything between them, and leaves replay mode last.
+    // The run is live for everything between them. The sequence opens the
+    // first; the teardown is the second, so a run that failed part-way is
+    // closed by it too (#1768), and it leaves replay mode, then seeds.
     expect(steps.indexOf(seedSteps[0])).toBe(0);
-    expect(steps.indexOf(seedSteps[1])).toBe(steps.length - 2);
-    expect(steps.at(-1)?.patch).toEqual({ IsReplayPlaying: false });
+    expect(steps.slice(2).some((s) => "IsReplayPlaying" in s.patch)).toBe(false);
+    expect(teardown.indexOf(seedSteps[1])).toBe(0);
+    expect(teardown.slice(1)).toEqual([
+      { patch: { IsReplayPlaying: false }, holdMs: expect.any(Number), tick: true },
+      { patch: {}, tick: true },
+    ]);
   });
 
   it("holds the takeover past the translator's 300 ms fuel debounce, and the approach alone for less than one debounce", () => {
@@ -704,7 +713,7 @@ describe('the "Autofuel takeover (replay)" shortcut (issue #474)', () => {
   it("reports the press as the driver's, then the approach readback, then ONE autofuel switch — never a second fuel toggle", () => {
     const { controller, events } = startRecording();
 
-    runSequence(controller, steps);
+    runSequence(controller, press);
 
     expect(events).toEqual([
       { event: "pitService.toggled", data: { service: "fuel", on: true } },
@@ -744,7 +753,7 @@ describe('the "Autofuel takeover (replay)" shortcut (issue #474)', () => {
     // description promises: no exit, no recap, the press confirmed.
     const { controller, events } = startRecording(preset);
 
-    runSequence(controller, steps);
+    runSequence(controller, press);
 
     expect(events).toEqual([...extra, ...BUTTON_EVENTS]);
     expect(events.filter((e) => e.event === "pitLane.exited")).toEqual([]);
@@ -755,7 +764,7 @@ describe('the "Autofuel takeover (replay)" shortcut (issue #474)', () => {
     // Without this the assertion above would be satisfied by a rig in which
     // every fuel flip came out as autofuel's.
     const { controller, events } = startRecording();
-    const disarmed = steps.map((s, i) =>
+    const disarmed = press.map((s, i) =>
       i === takeoverAt ? { ...s, patch: { ...s.patch, dpFuelAutoFillActive: 0 } } : s,
     );
 
@@ -778,16 +787,17 @@ describe('the "Autofuel takeover (replay)" shortcut (issue #474)', () => {
       PitSvFlags: 0,
     });
     // From one run's approach to the next run's is the rest of this run plus
-    // the start of the next — the whole sequence. The approach readback is
-    // cooled down for this long, and a quicker re-press would lose it.
-    expect(holdOf(steps)).toBeGreaterThan(PIT_APPROACH_COOLDOWN_MS);
+    // the start of the next — the whole press, teardown included. The
+    // approach readback is cooled down for this long, and a quicker re-press
+    // would lose it.
+    expect(holdOf(press)).toBeGreaterThan(PIT_APPROACH_COOLDOWN_MS);
 
     const { controller, events } = startRecording();
 
-    runSequence(controller, steps);
+    runSequence(controller, press);
     const firstPress = events.splice(0);
 
-    runSequence(controller, steps);
+    runSequence(controller, press);
 
     expect(events).toEqual(firstPress);
     expect(firstPress).toHaveLength(4);
@@ -997,6 +1007,8 @@ describe('the "Nothing To Do (empty stop)" shortcut (issue #1180)', () => {
 
   const shortcut = SCENARIO_SHORTCUTS.find((s) => s.id === "pit-status-empty-stop");
   const steps = shortcut?.telemetrySequence ?? [];
+  /** One press as the UI makes it: the sequence, then the teardown that closes the run (#1768). */
+  const press = [...steps, ...(shortcut?.teardownSequence ?? [])];
   const pulseAt = steps.findIndex((s) => s.patch.PitstopActive === true);
 
   /**
@@ -1070,7 +1082,7 @@ describe('the "Nothing To Do (empty stop)" shortcut (issue #1180)', () => {
   it("the translator publishes the empty-stop release, and nothing else", () => {
     const { controller, events } = startRecording("hot-lap");
 
-    runSequence(controller, steps);
+    runSequence(controller, press);
 
     expect(events).toEqual([{ event: "pitService.stopEmpty", data: {} }]);
   });
@@ -1083,7 +1095,7 @@ describe('the "Nothing To Do (empty stop)" shortcut (issue #1180)', () => {
     controller.tickOnce();
     events.length = 0;
 
-    runSequence(controller, steps);
+    runSequence(controller, press);
 
     expect(controller.getState().telemetry.PitSvFlags).toBe(0);
     expect(events).toEqual([{ event: "pitService.stopEmpty", data: {} }]);
@@ -1096,7 +1108,7 @@ describe('the "Nothing To Do (empty stop)" shortcut (issue #1180)', () => {
     // subscribes to it.
     const { controller, events } = startRecording("boot");
 
-    runSequence(controller, steps);
+    runSequence(controller, press);
 
     expect(events).toEqual([
       { event: "driver.firstOnTrack", data: {} },
@@ -1107,8 +1119,8 @@ describe('the "Nothing To Do (empty stop)" shortcut (issue #1180)', () => {
   it("plays the same on a second press, and ends on the circuit with no service status", () => {
     const { controller, events } = startRecording("hot-lap");
 
-    runSequence(controller, steps);
-    runSequence(controller, steps);
+    runSequence(controller, press);
+    runSequence(controller, press);
 
     expect(events.map((e) => e.event)).toEqual(["pitService.stopEmpty", "pitService.stopEmpty"]);
     expect(getLatestTelemetry()).toMatchObject({
@@ -1123,7 +1135,7 @@ describe('the "Nothing To Do (empty stop)" shortcut (issue #1180)', () => {
 
   it("positive control: the same stop with the pulse held past the bound is not an empty stop, so no release", () => {
     const { controller, events } = startRecording("hot-lap");
-    const longStop = steps.map((s, i) => (i === pulseAt ? { ...s, holdMs: 1000 } : s));
+    const longStop = press.map((s, i) => (i === pulseAt ? { ...s, holdMs: 1000 } : s));
 
     runSequence(controller, longStop);
 
@@ -1148,6 +1160,13 @@ describe("the two limiter-cut shortcuts (issue #1407)", () => {
 
   function stepsOf(id: string): readonly TelemetryStep[] {
     return SCENARIO_SHORTCUTS.find((s) => s.id === id)?.telemetrySequence ?? [];
+  }
+
+  /** One press as the UI makes it: the sequence, then the teardown that closes the run (#1768). */
+  function pressOf(id: string): readonly TelemetryStep[] {
+    const shortcut = SCENARIO_SHORTCUTS.find((s) => s.id === id);
+
+    return [...(shortcut?.telemetrySequence ?? []), ...(shortcut?.teardownSequence ?? [])];
   }
 
   type Timed = Published & { at: number };
@@ -1245,7 +1264,7 @@ describe("the two limiter-cut shortcuts (issue #1407)", () => {
     ({ id, apart }) => {
       const { controller, events } = startRecording("hot-lap");
 
-      runSequence(controller, stepsOf(id));
+      runSequence(controller, pressOf(id));
 
       expect(names(events)).toEqual(PRESS);
       expect(events[2].at - events[0].at).toBe(apart);
@@ -1265,7 +1284,7 @@ describe("the two limiter-cut shortcuts (issue #1407)", () => {
   it("needs no preset: from boot, in the garage, the only addition is the first-time-on-track marker no callout speaks", () => {
     const { controller, events } = startRecording("boot");
 
-    runSequence(controller, stepsOf(MID_LINE));
+    runSequence(controller, pressOf(MID_LINE));
 
     expect(names(events)).toEqual(["driver.firstOnTrack", ...PRESS]);
   });
@@ -1273,8 +1292,8 @@ describe("the two limiter-cut shortcuts (issue #1407)", () => {
   it("plays the same on a second press, and hands back a car on the circuit with the limiter off", () => {
     const { controller, events } = startRecording("hot-lap");
 
-    runSequence(controller, stepsOf(MID_LINE));
-    runSequence(controller, stepsOf(EARLY));
+    runSequence(controller, pressOf(MID_LINE));
+    runSequence(controller, pressOf(EARLY));
 
     expect(names(events)).toEqual([...PRESS, ...PRESS]);
     expect(getLatestTelemetry()).toMatchObject({
@@ -1287,7 +1306,7 @@ describe("the two limiter-cut shortcuts (issue #1407)", () => {
     });
   });
 
-  it("positive control: without the closing bracket the exit readback follows, so the recorder would have seen it", () => {
+  it("positive control: without the teardown's bracket the exit readback follows, so the recorder would have seen it", () => {
     const { controller, events } = startRecording("hot-lap");
     const steps = stepsOf(MID_LINE);
     const exit = steps.findIndex((s) => s.patch.OnPitRoad === false);
@@ -1691,9 +1710,24 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
   });
 
   it("covers the buttons that carry a teardown", () => {
+    // Every shortcut whose setup opens a replay-mode bracket (#1768; the guard
+    // is in `replay-teardown.test.ts`), and no other.
     expect(withTeardown.map((s) => s.id).sort()).toEqual([
+      "auto-fuel-takeover",
+      "damage-repair-needed",
+      "flag-caution-catch-up",
       "flag-one-lap-to-green",
       "fuel-countdown-run",
+      "incident-collision-during-spotter-call",
+      "incident-collision-during-spotter-call-qualifying",
+      "incident-crash-into-full-course-caution",
+      "incident-escalation-while-another-line-plays",
+      "limiter-dropped-exit",
+      "limiter-dropped-exit-early",
+      "pit-status-empty-stop",
+      "rolling-start-formation",
+      "rolling-start-lineup-changed",
+      "rolling-start-pace-car-moving",
       "traffic-pit-exit-clear",
       "traffic-pit-exit-merge",
       "traffic-pit-exit-traffic",

@@ -240,6 +240,12 @@ export type BusEventShortcut = ScenarioShortcutBase & {
    * off, which waits out the translator's replay-exit grace so the next
    * button's first live edge is not swallowed. So a teardown has to put the
    * harness right from ANY prefix of its setup, a bracket left open included.
+   *
+   * Every shortcut whose setup opens a replay-mode bracket carries one, ending
+   * with replay mode closed and {@link SEEDED_TICK} (issue #1768): a setup cut
+   * off inside its bracket otherwise leaves the mock in replay, where the
+   * translator publishes nothing for any button. "Damage Detected", whose
+   * setup closes its own bracket, carries {@link CLOSE_REPLAY_TEARDOWN}.
    */
   teardownSequence?: readonly TelemetryStep[];
 };
@@ -278,6 +284,14 @@ export type TelemetrySequenceShortcut = ScenarioShortcutBase & {
    * puts the harness right here rather than in its own last steps, which a
    * POST failing part-way never reaches: the rejoin train, whose first step
    * opens replay mode and whose run leaves the player stopped among a field.
+   *
+   * Every sequence that opens a replay-mode bracket carries one, ending with
+   * replay mode closed and {@link SEEDED_TICK} (issue #1768), since a POST
+   * failing inside the bracket otherwise leaves the mock in replay. A run
+   * whose closing bracket hands the car back carries that bracket as its
+   * teardown (the autofuel takeover, the empty stop, the limiter cuts, the
+   * fuel countdown); one that closes its bracket at the start and hands
+   * nothing back carries {@link CLOSE_REPLAY_TEARDOWN}.
    */
   teardownSequence?: readonly TelemetryStep[];
   /**
@@ -1107,6 +1121,31 @@ const REPLAY_EXIT_SETTLE_MS = REPLAY_EXIT_GRACE_MS + 200;
 const SEEDED_TICK: TelemetryStep = { patch: {}, tick: true };
 
 /**
+ * The teardown of a run that opens a replay-mode bracket and closes it again
+ * in its own steps (issue #1768): replay mode off, held for the exit grace
+ * ({@link REPLAY_EXIT_SETTLE_MS}), then {@link SEEDED_TICK}.
+ *
+ * The UI applies a teardown after a FAILED run too, and a POST failing inside
+ * the run's opening bracket otherwise leaves the mock in replay, where the
+ * translator publishes nothing, so every translator-driven button pressed
+ * after it is silent with nothing on the page saying why. The close keeps its
+ * hold in the failed-run copy ({@link failedRunTeardown}), so the next button
+ * is not pressed inside the exit grace, and the seeding tick re-seeds the
+ * translator on what the run left rather than on the next button's first
+ * patch, with the tick loop paused or slowed. After a run that went through
+ * replay mode is already off, so the patch changes nothing.
+ *
+ * It closes replay mode and nothing else: what the run arranged stays, as it
+ * would had the run gone through. A run whose closing bracket also hands back
+ * a car (the autofuel takeover, the empty stop, the two limiter cuts) carries
+ * that bracket as its teardown instead.
+ */
+const CLOSE_REPLAY_TEARDOWN: readonly TelemetryStep[] = [
+  { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
+  SEEDED_TICK,
+];
+
+/**
  * Step holds for `AUTO_FUEL_TAKEOVER_SHORTCUT` (issue #474). The opening
  * bracket's close is held for the exit grace, so the press that follows is
  * live. The capture spent 9 s between the driver's fuel press and the pit
@@ -1227,6 +1266,38 @@ const AUTO_FUEL_APPROACH_MS = 50;
 const AUTO_FUEL_TAKEOVER_LISTEN_MS = 9000;
 
 /**
+ * The autofuel takeover's teardown (`TelemetrySequenceShortcut.teardownSequence`):
+ * the run's closing bracket, which disarms autofuel and clears the fuel
+ * request inside replay mode, so putting them back is seeded rather than
+ * spoken, and hands back a car on track with nothing queued, then
+ * {@link SEEDED_TICK}. A teardown rather than the run's own last steps (issue
+ * #1768), so the UI applies it (its failed-run copy, the exit hold kept) after
+ * a POST that failed part-way too: the run's first step opens replay mode, so
+ * a failure before its second would otherwise leave the mock in replay, where
+ * the translator publishes nothing for any button, and one later in the run
+ * would leave autofuel armed or the fuel request queued. Each bracket step
+ * asks for a tick, so the translator sees the bracket open and close whatever
+ * the mock's tick rate.
+ */
+const AUTO_FUEL_TAKEOVER_TEARDOWN: readonly TelemetryStep[] = [
+  {
+    patch: {
+      IsReplayPlaying: true,
+      PlayerTrackSurface: TrkLoc.OnTrack,
+      dpFuelAutoFillActive: 0,
+      PitSvFlags: 0,
+      dpFuelFill: 0,
+      dpFuelAddKg: 0,
+      PitSvFuel: 0,
+    },
+    holdMs: AUTO_FUEL_SEED_MS,
+    tick: true,
+  },
+  { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
+  SEEDED_TICK,
+];
+
+/**
  * The autofuel takeover, driven through the TRANSLATOR (issue #474) and
  * modelled on `local/telemetry-watch-20260919-193233-855.jsonl`, in a car with
  * autofuel that had been armed once earlier in the session:
@@ -1251,13 +1322,13 @@ const AUTO_FUEL_TAKEOVER_LISTEN_MS = 9000;
  * the press as the driver's (acknowledged confirmation) and the arming as
  * autofuel's (the bare line, and no "We're skipping fuel").
  *
- * The run is bracketed by two replay-mode steps that set up and tear down the
- * world it needs without announcing any of it (see the first step's comment),
- * so the button plays the same from every preset rather than assuming the
- * tester applied the on-track one. It hands back a car on track with nothing
- * queued, and the holds between one run's approach and the next run's add up
- * past the translator's 10 s approach cooldown, so a second press replays it
- * whole.
+ * The run opens with a replay-mode bracket that sets up the world it needs
+ * without announcing any of it (see the first step's comment), so the button
+ * plays the same from every preset rather than assuming the tester applied
+ * the on-track one, and its teardown ({@link AUTO_FUEL_TAKEOVER_TEARDOWN}) is
+ * a second bracket that hands back a car on track with nothing queued. The
+ * holds between one run's approach and the next run's add up past the
+ * translator's 10 s approach cooldown, so a second press replays it whole.
  */
 const AUTO_FUEL_TAKEOVER_SHORTCUT: TelemetrySequenceShortcut = {
   id: "auto-fuel-takeover",
@@ -1278,8 +1349,9 @@ const AUTO_FUEL_TAKEOVER_SHORTCUT: TelemetrySequenceShortcut = {
     // read false for the exit grace (#1324), so the whole setup is seeded
     // rather than spoken — from ANY preset, the stall and pit road included
     // — and the state wipe clears a pit-action cooldown the tester's last
-    // button left running. The same bracket closes the sequence, held for
-    // the grace so the car it hands back is live when the button releases.
+    // button left running. The teardown closes the run with a second
+    // bracket, held for the grace so the car it hands back is live when the
+    // button releases.
     {
       patch: {
         IsReplayPlaying: true,
@@ -1305,22 +1377,8 @@ const AUTO_FUEL_TAKEOVER_SHORTCUT: TelemetrySequenceShortcut = {
       patch: { PitSvFlags: 0, dpFuelAutoFillActive: 1, dpFuelFill: 0, dpFuelAddKg: 0, PitSvFuel: 0 },
       holdMs: AUTO_FUEL_TAKEOVER_LISTEN_MS,
     },
-    // Close the bracket: disarm inside replay mode, so the teardown is seeded
-    // rather than spoken, then hand back a car on track with nothing queued.
-    {
-      patch: {
-        IsReplayPlaying: true,
-        PlayerTrackSurface: TrkLoc.OnTrack,
-        dpFuelAutoFillActive: 0,
-        PitSvFlags: 0,
-        dpFuelFill: 0,
-        dpFuelAddKg: 0,
-        PitSvFuel: 0,
-      },
-      holdMs: AUTO_FUEL_SEED_MS,
-    },
-    { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS },
   ],
+  teardownSequence: AUTO_FUEL_TAKEOVER_TEARDOWN,
 };
 
 /**
@@ -1486,6 +1544,36 @@ const EMPTY_STOP_PULSE_MS = 60;
 const EMPTY_STOP_LISTEN_MS = 3000;
 
 /**
+ * The empty stop's teardown (`TelemetrySequenceShortcut.teardownSequence`):
+ * the run's closing bracket, back on the circuit off pit road with the stop
+ * over, seeded rather than spoken, then {@link SEEDED_TICK}. A teardown
+ * rather than the run's own last steps (issue #1768), so the UI applies it
+ * (its failed-run copy, the exit hold kept) after a POST that failed part-way
+ * too: the run's first step opens replay mode, so a failure before its second
+ * would otherwise leave the mock in replay, where the translator publishes
+ * nothing for any button. `PitstopActive` is put down here as well, which a
+ * run that went through has done already: one cut off inside its pulse would
+ * otherwise hand the next button a stop still under way. Each bracket step
+ * asks for a tick, so the translator sees the bracket open and close whatever
+ * the mock's tick rate.
+ */
+const PIT_STATUS_EMPTY_STOP_TEARDOWN: readonly TelemetryStep[] = [
+  {
+    patch: {
+      IsReplayPlaying: true,
+      OnPitRoad: false,
+      PlayerTrackSurface: TrkLoc.OnTrack,
+      Speed: 60,
+      PitstopActive: false,
+    },
+    holdMs: AUTO_FUEL_SEED_MS,
+    tick: true,
+  },
+  { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
+  SEEDED_TICK,
+];
+
+/**
  * A pit stop with nothing queued, replayed through the TRANSLATOR (issue
  * #1180), modelled on the clean stop at sessionTime 414.90 → 414.97 of
  * `local/telemetry-watch-20261003-144425-354.jsonl`: the car sits in its box
@@ -1506,12 +1594,12 @@ const EMPTY_STOP_LISTEN_MS = 3000;
  *
  * Putting the car in its box from wherever the tester left it would announce
  * the approach, pit road and the entry readback first, so the setup and the
- * teardown are done inside a replay-mode bracket — the
- * {@link AUTO_FUEL_TAKEOVER_SHORTCUT} idiom: the translator suppresses every
- * event while `IsReplayPlaying` is true and re-seeds each diff from the
- * current snapshot once it has read false for the exit grace (#1324). It
- * hands back a car on the circuit, off pit road, with no service status, so
- * a second press replays it whole.
+ * teardown ({@link PIT_STATUS_EMPTY_STOP_TEARDOWN}) are each done inside a
+ * replay-mode bracket — the {@link AUTO_FUEL_TAKEOVER_SHORTCUT} idiom: the
+ * translator suppresses every event while `IsReplayPlaying` is true and
+ * re-seeds each diff from the current snapshot once it has read false for
+ * the exit grace (#1324). It hands back a car on the circuit, off pit road,
+ * with no service status, so a second press replays it whole.
  */
 const PIT_STATUS_EMPTY_STOP_SHORTCUT: TelemetrySequenceShortcut = {
   id: "pit-status-empty-stop",
@@ -1539,18 +1627,8 @@ const PIT_STATUS_EMPTY_STOP_SHORTCUT: TelemetrySequenceShortcut = {
     { patch: { IsReplayPlaying: false }, holdMs: EMPTY_STOP_SETTLE_MS },
     { patch: { PitstopActive: true }, holdMs: EMPTY_STOP_PULSE_MS },
     { patch: { PitstopActive: false }, holdMs: EMPTY_STOP_LISTEN_MS },
-    // Close the bracket: back on the circuit, seeded rather than spoken.
-    {
-      patch: {
-        IsReplayPlaying: true,
-        OnPitRoad: false,
-        PlayerTrackSurface: TrkLoc.OnTrack,
-        Speed: 60,
-      },
-      holdMs: AUTO_FUEL_SEED_MS,
-    },
-    { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS },
   ],
+  teardownSequence: PIT_STATUS_EMPTY_STOP_TEARDOWN,
 };
 
 /**
@@ -1574,9 +1652,45 @@ const LIMITER_CUT_MID_LINE_MS = 1000;
  * How long the run listens after the exit: the cut tail (a never-mind take of
  * at most 0.91 s and the close click) with room to spare, and short of the
  * translator's exit readback, which is due {@link PIT_READBACK_EXIT_DELAY_MS}
- * after the exit — the closing replay bracket wipes it before it is published.
+ * after the exit — the teardown's replay bracket ({@link LIMITER_CUT_TEARDOWN})
+ * wipes it before it is published.
  */
 const LIMITER_CUT_LISTEN_MS = 3000;
+
+/**
+ * The two limiter-cut runs' teardown (`TelemetrySequenceShortcut.teardownSequence`):
+ * the runs' closing bracket, up to speed on the circuit with the limiter off,
+ * seeded rather than spoken, then {@link SEEDED_TICK}. Entering replay mode
+ * also wipes the exit readback the translator has pending, so each press is
+ * the warning and the exit and nothing else.
+ *
+ * A teardown rather than the runs' own last steps (issue #1768), so the UI
+ * applies it (its failed-run copy, the exit hold kept) after a POST that
+ * failed part-way too: a run's first step opens replay mode, so a failure
+ * before its second would otherwise leave the mock in replay, where the
+ * translator publishes nothing for any button. Off pit road and the limiter
+ * off are put down here as well, which a run that went through has done
+ * already: one cut off before the exit would otherwise hand the next button a
+ * car still on pit road with the limiter on. Each bracket step asks for a
+ * tick, so the translator sees the bracket open and close whatever the mock's
+ * tick rate.
+ */
+const LIMITER_CUT_TEARDOWN: readonly TelemetryStep[] = [
+  {
+    patch: {
+      IsReplayPlaying: true,
+      OnPitRoad: false,
+      PlayerTrackSurface: TrkLoc.OnTrack,
+      EngineWarnings: 0,
+      dcPitSpeedLimiterToggle: false,
+      Speed: 60,
+    },
+    holdMs: AUTO_FUEL_SEED_MS,
+    tick: true,
+  },
+  { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
+  SEEDED_TICK,
+];
 
 /**
  * The car leaving pit road while the limiter-dropped warning is still waiting
@@ -1594,9 +1708,10 @@ const LIMITER_CUT_LISTEN_MS = 3000;
  * the Voice bus when the warning fires. Live, the limiter comes off (so
  * `limiter.dropped`) and the car crosses the exit line with it OFF (so
  * `pitLane.exited`, and `limiter-on-track`, which that same event triggers,
- * stays silent at its re-check). A second bracket closes the run on the
- * circuit and takes the pending exit readback with it, so each press is the
- * two events and nothing else.
+ * stays silent at its re-check). Its teardown ({@link LIMITER_CUT_TEARDOWN})
+ * is a second bracket that closes the run on the circuit and takes the
+ * pending exit readback with it, so each press is the two events and nothing
+ * else.
  */
 function limiterDroppedExitShortcut(
   id: string,
@@ -1634,10 +1749,8 @@ function limiterDroppedExitShortcut(
       { patch: { EngineWarnings: 0, dcPitSpeedLimiterToggle: false }, holdMs: dropHoldMs, tick: true },
       // Over the exit line: `pitLane.exited`, which ends the warning.
       { patch: { OnPitRoad: false, PlayerTrackSurface: TrkLoc.OnTrack }, holdMs: LIMITER_CUT_LISTEN_MS, tick: true },
-      // Close the bracket: up to speed on the circuit, seeded rather than spoken.
-      { patch: { IsReplayPlaying: true, Speed: 60 }, holdMs: AUTO_FUEL_SEED_MS },
-      { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS },
     ],
+    teardownSequence: LIMITER_CUT_TEARDOWN,
   };
 }
 
@@ -1720,6 +1833,10 @@ const INCIDENT_LISTEN_MS = 10_000;
  * first press's count and repair bits: a damage baseline already raised
  * swallows the next rising edge, and resetting the bits live is a falling
  * edge that has to settle for 3 s first.
+ *
+ * Every sequence that opens with it carries {@link CLOSE_REPLAY_TEARDOWN}
+ * (issue #1768): a POST failing between the two steps would otherwise leave
+ * the mock in replay, where the translator publishes nothing for any button.
  */
 const INCIDENT_SEQUENCE_OPEN: readonly TelemetryStep[] = [
   {
@@ -1791,6 +1908,7 @@ const COLLISION_DURING_SPOTTER_CALL_SHORTCUT: TelemetrySequenceShortcut = {
   description:
     'Drives the TRANSLATOR through a car collision with a car alongside, about 20 s end to end (issue #1211): a car on the left, a 4x car collision a moment later with the repair indicator lit, and the car clearing after about six seconds. Expect "Car left" (and the still-there reminder while it stays), then "Clear.", then the collision-car line with four points, then the damage line — both waited under the spotter\'s focus floor and play once it is released, the incident line first. Hearing nothing after "Clear." is issue #1211 back. No preset needed: the run opens inside a replay-mode bracket that puts the car on track with no incidents and no damage; any session preset but Lone Qualify works (the spotter is silent there). It leaves the car damaged with 4x, as iRacing would. Needs the mock SDK CONNECTED; with it disconnected the translator sees no ticks and the button is silent for the wrong reason.',
   telemetrySequence: collisionDuringSpotterCall(),
+  teardownSequence: CLOSE_REPLAY_TEARDOWN,
 };
 
 /**
@@ -1821,6 +1939,7 @@ const COLLISION_DURING_SPOTTER_CALL_QUALIFYING_SHORTCUT: TelemetrySequenceShortc
   description:
     'The "Collision during a spotter call" run on a flying qualifying lap with two laps left (issue #1211): a qualifying snapshot is posted first, then the same telemetry. Expect "Car left", "Clear.", then "This lap will be invalidated" with its two-laps-left tail, then the damage line — and NO collision-car line: the incident yields to the lap-invalidation line for the same crash. A second press is latched (the lap was already announced), so it plays the collision-car line instead; press any Qualifying Invalidation button between presses to reset it. Any session preset but Lone Qualify works. Needs the mock SDK CONNECTED.',
   telemetrySequence: collisionDuringSpotterCall(),
+  teardownSequence: CLOSE_REPLAY_TEARDOWN,
 };
 
 /**
@@ -1855,6 +1974,7 @@ const ESCALATION_WHILE_ANOTHER_LINE_PLAYS_SHORTCUT: TelemetrySequenceShortcut = 
     { patch: { PlayerIncidents: IncidentFlags.RepCollisionWithWorld }, holdMs: INCIDENT_BYTE_LEAD_MS },
     { patch: { PlayerCarMyIncidentCount: 2, PlayerIncidents: 0 }, holdMs: INCIDENT_LISTEN_MS },
   ],
+  teardownSequence: CLOSE_REPLAY_TEARDOWN,
 };
 
 /**
@@ -1901,7 +2021,8 @@ const CAUTION_CRASH_LISTEN_MS = 20_000;
  *
  * Opens inside the replay-mode bracket, which also puts the pace car in the
  * pits, clears the caution flags and seeds the pace arrays out of the way, so a
- * second press starts clean. The pace car's first reading is a baseline: the
+ * second press starts clean; its teardown, {@link CLOSE_REPLAY_TEARDOWN}, takes
+ * the mock out of replay after a run that failed inside the bracket. The pace car's first reading is a baseline: the
  * session preset's roster must name it (index 0), which is why the run needs a
  * session preset.
  */
@@ -1952,6 +2073,7 @@ const CRASH_INTO_FULL_COURSE_CAUTION_SHORTCUT: TelemetrySequenceShortcut = {
     },
     { patch: { SessionFlags: RACING_NO_FLAG } },
   ],
+  teardownSequence: CLOSE_REPLAY_TEARDOWN,
 };
 
 /**
@@ -2157,6 +2279,11 @@ const NOBODY_LINED_UP = FORMATION_PACE_ROW.map(() => -1);
  * grid. `rolling-start-shortcuts.test.ts` pins that every button publishes
  * the same from every telemetry preset, and that without this step it does
  * not.
+ *
+ * A run cut off inside the bracket leaves the mock in replay, so every
+ * formation button carries a teardown that closes it (issue #1768): the
+ * sequence buttons {@link CLOSE_REPLAY_TEARDOWN}, "One Lap to Green" its
+ * stand-down ({@link ONE_LAP_TO_GREEN_STAND_DOWN}).
  */
 function formationBracket(phase: { SessionState: SessionState; SessionFlags: number; Speed: number }): TelemetryStep[] {
   return [
@@ -2316,6 +2443,7 @@ const ROLLING_START_FORMATION_SHORTCUT: TelemetrySequenceShortcut = {
     },
     { patch: { SessionFlags: RACING_NO_FLAG, CarIdxLapDistPct: null, CarIdxTrackSurface: null } },
   ],
+  teardownSequence: CLOSE_REPLAY_TEARDOWN,
 };
 
 /**
@@ -2344,6 +2472,7 @@ const ROLLING_START_PACE_CAR_SHORTCUT: TelemetrySequenceShortcut = {
     },
     FORMATION_STAND_DOWN,
   ],
+  teardownSequence: CLOSE_REPLAY_TEARDOWN,
 };
 
 /**
@@ -2381,6 +2510,7 @@ const ROLLING_START_LINEUP_CHANGED_SHORTCUT: TelemetrySequenceShortcut = {
     },
     FORMATION_STAND_DOWN,
   ],
+  teardownSequence: CLOSE_REPLAY_TEARDOWN,
 };
 
 /**
@@ -2546,7 +2676,9 @@ const CATCH_UP_RESTART_MS = 3000;
  * under caution, which is a different episode — one call and no reminders —
  * and a pace-car surface left over from a rolling start would add "Pace car's
  * out". Seeded under green with nobody lined up, the pack already spaced out
- * on the track, and the session racing, so it needs no telemetry preset.
+ * on the track, and the session racing, so it needs no telemetry preset. Its
+ * teardown, {@link CLOSE_REPLAY_TEARDOWN}, takes the mock out of replay after
+ * a run that failed inside the bracket (issue #1768).
  *
  * Single file ({@link CAUTION_SINGLE_FILE_LINE} / {@link CAUTION_SINGLE_FILE_ROW}),
  * so the player's follow car is car "11" and no lane is involved. Ends with
@@ -2623,6 +2755,7 @@ const CAUTION_CATCH_UP_SHORTCUT: TelemetrySequenceShortcut = {
       },
     },
   ],
+  teardownSequence: CLOSE_REPLAY_TEARDOWN,
 };
 
 /** The lap time every Fastest Lap shortcut sets: 1:23.456. */
@@ -3612,7 +3745,9 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // the mock disconnected the translator knows no damage state, and the gate
   // admits the line on that alone. The bracket's close is held for the exit
   // grace (#1324): the bits are seeded on the re-seed tick after it, and a
-  // publish before that would find the translator still in the replay.
+  // publish before that would find the translator still in the replay. The
+  // teardown closes the bracket again after a run that failed inside it
+  // (#1768); after one that went through it changes nothing.
   // The patch replaces the whole `EngineWarnings` value, so any other
   // warning bit set in the panel is cleared.
   {
@@ -3627,6 +3762,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     ],
     event: "damage.repairNeeded.raised",
     data: {},
+    teardownSequence: CLOSE_REPLAY_TEARDOWN,
   },
 
   // ── Incidents ──
