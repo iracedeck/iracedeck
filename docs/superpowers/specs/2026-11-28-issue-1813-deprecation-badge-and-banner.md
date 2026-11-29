@@ -30,6 +30,15 @@ export interface DeprecatedSetting {
   readonly unsetValue: string;
   /** Every stored spelling that means the deprecated mode, legacy aliases included. */
   readonly values: readonly string[];
+  /** Further settings that must ALSO hold, each read like the main one (e.g. a key's Direction). */
+  readonly also?: readonly DeprecatedCondition[];
+}
+
+/** One more stored setting a rule needs, for a mode whose replacement depends on it. */
+export interface DeprecatedCondition {
+  readonly path: string;
+  readonly unsetValue: string;
+  readonly values: readonly string[];
 }
 
 /** What to use instead: an action, and the value and PI label of the choice to make in it. */
@@ -62,12 +71,13 @@ export function matchDeprecations(
 - **A rule exists only where there is something to move to.** A mode with no equivalent in the replacement action is not marked: a badge that cannot say "use this instead" only worries the user. So "deprecate Replay Navigation" in 3.10.0 means a rule per Replay Navigation mode that Replay Control covers. Which modes those are is a product call (Open questions, 2).
 - **Most specific first.** `matchDeprecations` returns the setting rules before the whole-action rule. The banner names the first one's replacement. This is what makes Camera Cycle (Legacy) read right: the whole action points at Camera Controls, but a legacy key set to Cycle Car points at Replay Control, since that mode has left Camera Controls too.
 - **Matching reads the raw stored settings.** `settings` is the context's raw object (`BaseAction.getContextSettings`, or the PI's settings). A path that holds nothing reads as `unsetValue`. A non-object, a throwing getter or a non-string value matches no setting rule. Raw reading is why `values` lists aliases explicitly: Camera Controls' dial reads a stored `"car"` as `car-number`, and the key's legacy `focus-on-exiting` is rewritten only at appear.
+- **A second condition where one setting cannot decide (amended 2026-11-29).** Camera Controls' key Modes Cycle Car and Cycle by Track Order keep Next / Previous in a separate `direction` setting, and their replacements differ by it (Next Car (Number Order) / Previous Car (Number Order); Next Car / Previous Car). So a setting rule may carry `also`: it matches only when its main paths match AND every `also` condition holds, each read exactly like the main setting (raw stored value, `unsetValue` when absent, no match for a non-string). The PI banner reads the condition paths too. It is optional, and the legacy rows carry none. The rejected alternative, one rule per Mode naming no direction, would tell a Previous key "Next Car (Number Order)" or need a vaguer banner.
 - **Adding a deprecation later is one entry**, plus the tests below picking it up. #1806's entries are about a dozen lines (§6).
 
 **Held to the code by tests in `iracing-actions`** (`deprecations.test.ts`), because only that package can see both the registry and the actions:
 
 - every `actionUuids` entry and every `replacement.actionUuid` is registered in `SHARED_ACTIONS`, and `replacement.actionName` equals that UUID's manifest `Name` in all three plugin manifests (these checks live in `plugin-runtime`'s `actions.test.ts`, since `iracing-actions` cannot import the package above it);
-- every `values` member, written at each of its `paths` into `{}`, parses through the owning action's settings schema to the rule's canonical value (the first of `values`), so a value the schema would silently `.catch` to its default fails;
+- every `values` member, written at each of its `paths` into `{}`, parses through the owning action's settings schema to the rule's canonical value (the first of `values`), so a value the schema would silently `.catch` to its default fails; each `also` condition's values and `unsetValue` are held to the schema the same way;
 - `unsetValue` equals what the schema reads for `{}`;
 - every `choice.value` is an option value in the PI template of `replacement.actionUuid` (found through the manifest's `PropertyInspectorPath`), and `choice.label` is that option's exact text, so the banner names what the user will see in the dropdown;
 - `id`s are unique, `deprecatedIn` is a semver string.
@@ -158,11 +168,13 @@ Draft entries, to be confirmed by Niklas where a mapping is a judgement (Open qu
 | Camera Controls, dial, `dial.mode` | `car-number` (+ `car`), `race-position`, `track-order` | Replay Control · its dial Mode |
 | Camera Controls, dial, the four gesture slots | `focus-my-car`, `focus-on-leader`, `focus-on-incident`, `focus-on-most-exciting` | Replay Control · Gesture |
 
+The key's `cycle-car` and `cycle-track-order` are two rules each, split by an `also` on `direction` (`next` is its unset value): Cycle Car → Next Car (Number Order) / Previous Car (Number Order), Cycle by Track Order → Next Car / Previous Car. Every other Camera Controls row needs one condition only.
+
 Replay Navigation's `set-play-position`, `search-session-time` and `erase-tape` have no Replay Control mode and get no rule (§1).
 
 **A visible consequence of `unsetValue`:** the Camera Controls dial's schema default is `car-number`, so a dial that never stored a mode matches the `dial.mode` rule and shows the badge. That is right (it does run Cycle by Car #), and #1806's decision 5 persists the resolved mode at first appearance, so after #1806 only an old dial reads `car-number` that way.
 
-**Order:** #1670 → #1813 → #1806's Camera Controls rows. #1813 then lands the mechanism and the four legacy actions; #1806 adds its rows (about a dozen lines in `deprecations.ts`, plus the Replay Control option labels its own PI already gains), and its PR carries the website note for the moved modes. If #1806 merges first instead, #1813 adds those rows itself. Both edit `BaseAction`'s neighbourhood only through #1761 (`updateSettings`); #1813's change is to the image funnel, not the settings write, so the two meet in one file but not in one function, and whichever lands second rebases.
+**Order:** #1670 → #1813 → #1806's Camera Controls rows. #1813 then lands the mechanism and the four legacy actions; #1806 adds its rows (about a dozen lines in `deprecations.ts`, plus the Replay Control option labels its own PI already gains), and its PR carries the website note for the moved modes. If #1806 merges first instead, #1813 adds those rows itself. **That is what happened (2026-11-29):** #1806 passed its manual test first and merges before #1813, so #1813 rebases onto it and adds the Camera Controls rows, with the `also` conditions above, and its test card checks the badge and banner on keys and dials Niklas placed on those modes before #1806. Both edit `BaseAction`'s neighbourhood only through #1761 (`updateSettings`); #1813's change is to the image funnel, not the settings write, so the two meet in one file but not in one function, and whichever lands second rebases.
 
 ### 8. Where the parts live, and the second sim
 
@@ -215,7 +227,7 @@ The `docs(specs)` commit that adds this spec also amends `2026-11-09-issue-1671-
 
 ## Testing
 
-- **app-constants:** `matchDeprecations` on whole-action and setting rules; an unset path reads `unsetValue`; aliases match; any of several paths matches; a non-object, a getter that throws, a number at the path match nothing; setting rules come before the whole-action rule.
+- **app-constants:** `matchDeprecations` on whole-action and setting rules; an unset path reads `unsetValue`; aliases match; any of several paths matches; a non-object, a getter that throws, a number at the path match nothing; setting rules come before the whole-action rule; a rule with `also` matches only when every condition holds, an absent condition path reads its `unsetValue`, and a non-string at a condition path matches nothing.
 - **iracing-actions `deprecations.test.ts`:** the registry checks in §1, run over every entry, with a planted bad entry per check proving each one fails.
 - **icon-composer:** `applyOverlays` with the deprecation builder on raw SVG and data URIs, a nested `<svg>`, a viewBox with a non-zero origin, `badgeScale`; the input returned unchanged for a PNG, a malformed URI, and (for the deprecation builder) an image carrying `AUTO_BADGE_ATTRIBUTE`; two builders inserted in order with one decode; the shape-set guard over the badge's markup; `applyDisconnectedLook`'s output byte-identical to before, over the existing fixtures.
 - **icons:** every icon drawing an "A" badge carries `AUTO_BADGE_ATTRIBUTE`, with a planted unmarked one reported.
