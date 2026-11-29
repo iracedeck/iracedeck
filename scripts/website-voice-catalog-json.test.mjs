@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import url from "node:url";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import {
   buildVoiceCatalogData,
@@ -39,16 +39,25 @@ function runGenerator() {
   execFileSync(process.execPath, [tsxCli, generator], { cwd: repoRoot });
 }
 
+const GENERATOR_SETUP_TIMEOUT_MS = 60_000;
+
 describe("website voice-catalog.json", () => {
-  it("generates the same bytes the shared builder produces in-process", () => {
+  let outputExists;
+  let generated;
+  let expected;
+
+  // A generator spawn and an in-process build, done once here with their own timeout because inside a test they ran past Vitest's 5 s under the full suite (#1818).
+  beforeAll(() => {
     rmSync(output, { force: true });
     runGenerator();
+    outputExists = existsSync(output);
+    generated = readFileSync(output, "utf-8");
+    expected = serializeVoiceCatalogData(buildVoiceCatalogData(path.join(repoRoot, VOICE_CATALOG_ENTRIES_DIR)));
+  }, GENERATOR_SETUP_TIMEOUT_MS);
 
-    expect(existsSync(output)).toBe(true);
-
-    const expected = serializeVoiceCatalogData(buildVoiceCatalogData(path.join(repoRoot, VOICE_CATALOG_ENTRIES_DIR)));
-
-    expect(readFileSync(output, "utf-8")).toBe(expected);
+  it("generates the same bytes the shared builder produces in-process", () => {
+    expect(outputExists).toBe(true);
+    expect(generated).toBe(expected);
   });
 
   it("is wired into the website's build and dev scripts", () => {
