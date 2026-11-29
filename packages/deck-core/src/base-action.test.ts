@@ -2705,5 +2705,70 @@ describe("BaseAction dial deprecation badge: the dial record and redraw (#1813)"
       expect(debug).toHaveBeenCalledWith("Dial redraw for context ctx-broken failed: Error: sync failure");
       expect(sends(fine)).toEqual([deprecated(FRAME)]);
     });
+
+    it("keeps the old decorations when a re-send is rejected, so the next refresh sends it again", async () => {
+      mockGetGlobalSettings.mockReturnValue({ showDeprecationBadges: false });
+      const action = withRules([DIAL_RULE]);
+      const dial = await dialOnScreen(action, "ctx-a", ON_OLD);
+      const onChange = globalSettingsListener();
+      vi.mocked(dial.setDialCanvas).mockRejectedValueOnce(new Error("host gone"));
+
+      toggleSetting(onChange, true);
+      await settle();
+
+      // The badge never reached the screen, so the record must not claim it did.
+      onChange();
+      expect(sends(dial)).toEqual([deprecated(FRAME), deprecated(FRAME)]);
+
+      // Once it has, nothing more is sent.
+      onChange();
+      expect(sends(dial)).toHaveLength(2);
+    });
+
+    it("keeps a newer frame recorded while a failed re-send was out", async () => {
+      mockGetGlobalSettings.mockReturnValue({ showDeprecationBadges: false });
+      const action = withRules([DIAL_RULE]);
+      const dial = await dialOnScreen(action, "ctx-a", ON_OLD);
+      const onChange = globalSettingsListener();
+      let fail!: (err: Error) => void;
+      vi.mocked(dial.setDialCanvas).mockImplementationOnce(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            fail = reject;
+          }),
+      );
+
+      toggleSetting(onChange, true);
+      await action.drawDial(dial, "<svg>newer</svg>");
+      fail(new Error("host gone"));
+      await settle();
+
+      // The newer frame, sent with the badge, is the one on screen: nothing to re-send.
+      onChange();
+      expect(sends(dial)).toEqual([deprecated(FRAME), deprecated("<svg>newer</svg>")]);
+
+      // And it is the frame the record holds: a toggle off re-sends it bare.
+      toggleSetting(onChange, false);
+      expect(sends(dial)).toEqual([deprecated(FRAME), deprecated("<svg>newer</svg>"), "<svg>newer</svg>"]);
+    });
+
+    it("keeps the old decorations when drawing them throws, so the next refresh tries again", async () => {
+      const debug = vi.fn();
+      mockGetGlobalSettings.mockReturnValue({ showDeprecationBadges: false });
+      const action = withRules([DIAL_RULE], { ...silentLogger, debug });
+      const dial = await dialOnScreen(action, "ctx-a", ON_OLD);
+      const onChange = globalSettingsListener();
+      const { applyOverlays } = await import("@iracedeck/icon-composer");
+      vi.mocked(applyOverlays).mockImplementationOnce(() => {
+        throw new Error("bad overlay");
+      });
+
+      expect(() => toggleSetting(onChange, true)).not.toThrow();
+      expect(dial.setDialCanvas).not.toHaveBeenCalled();
+      expect(debug).toHaveBeenCalledWith("Dial redraw for context ctx-a failed: Error: bad overlay");
+
+      onChange();
+      expect(sends(dial)).toEqual([deprecated(FRAME)]);
+    });
   });
 });

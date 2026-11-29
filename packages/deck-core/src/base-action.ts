@@ -590,7 +590,9 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    * after {@link refreshAllImages} on every global-settings change, for the
    * one context from `onDidReceiveSettings` once its new settings are
    * recorded, and after an {@link updateSettings} write. Never throws: a
-   * failed re-send is logged at debug.
+   * failed re-send (the host rejects it, or drawing the decorations throws)
+   * is logged at debug and leaves the record's decorations as they were, so
+   * the next refresh tries again.
    *
    * The surfaces dedupe their own frames on render signatures that do not
    * hold the look, so the funnel re-sends the recorded frame rather than
@@ -628,11 +630,32 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
       return;
     }
 
-    this.dialFrames.set(contextId, { ...frame, decorations });
-    this.logger.debug(`Dial ${contextId}: its decorations changed, re-sending its frame`);
-    frame.action.setDialCanvas(this.decorateDialImage(canvas, frame.image, decorations)).catch((err: unknown) => {
+    // The record takes the new decorations before the send, so a refresh
+    // during the send does not re-send the same look. A send that fails puts
+    // the old ones back, so the record still says what is on screen and the
+    // next refresh retries; it does so only while the record is still this
+    // one, since a newer frame recorded meanwhile is the one on screen now.
+    const resent: DialFrameRecord = { ...frame, decorations };
+    const restore = (err: unknown): void => {
+      if (this.dialFrames.get(contextId) === resent) this.dialFrames.set(contextId, frame);
+
       this.logger.debug(`Dial redraw for context ${contextId} failed: ${String(err)}`);
-    });
+    };
+
+    this.dialFrames.set(contextId, resent);
+    this.logger.debug(`Dial ${contextId}: its decorations changed, re-sending its frame`);
+
+    let sent: Promise<void>;
+
+    try {
+      sent = frame.action.setDialCanvas(this.decorateDialImage(canvas, frame.image, decorations));
+    } catch (err) {
+      restore(err);
+
+      return;
+    }
+
+    sent.catch(restore);
   }
 
   /**
