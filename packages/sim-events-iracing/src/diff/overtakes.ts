@@ -64,9 +64,12 @@
  * otherwise — `standingPosition` (`diff/standings.ts`), the projection the
  * opponent and fastest-lap readers share. The class projection counts only
  * cars of the player's class, so an other-class car moving past never changes
- * it. A multi-class tick on which the projection reads `0` (`CarIdxClass`
- * missing or without the player) is skipped like a tick the order does not
- * rank the player on: nothing moves, a pending change is kept. The space is
+ * it. A multi-class tick on which the projection cannot place the player
+ * (`CarIdxClass` missing, without the player, or reading no class id such as
+ * the sim's `-1`) is skipped like a tick the order does not rank the player
+ * on: nothing moves, a pending change is kept — except under caution or
+ * before the green, where the pending changes are stood down and a caution
+ * after the green disarms the race-start seed, as on any such tick. The space is
  * recorded at the seed; a tick in the other space (`isMultiClass` going from
  * `null` to `true` once session info parses) resets the state and seeds live,
  * silently. The payload carries overall `position` / `previousPosition` and
@@ -227,16 +230,38 @@ export function diffOvertakes(
 
   const carClasses = telemetry.CarIdxClass as number[] | undefined;
   const classSpace = isMultiClass === true;
+  // The player's class must be a class id to place them in their class: the
+  // sim reads -1 for a car with no class (the pace car, `traffic-arrival.ts`),
+  // and projected on -1 the player would rank among the cars that share it —
+  // none, so class P1 — with no pass made.
+  const playerClass = carClasses?.[playerCarIdx];
+  const playerClassKnown = typeof playerClass === "number" && Number.isInteger(playerClass) && playerClass >= 0;
   // The detection position (issue #1758): the class projection in a
   // multi-class race, the overall rank otherwise. A class projection that
   // cannot place the player is a tick the order does not rank them on.
-  const currentPos = standingPosition(positions, carClasses, playerCarIdx, classSpace);
+  const currentPos =
+    classSpace && !playerClassKnown ? 0 : standingPosition(positions, carClasses, playerCarIdx, classSpace);
 
-  if (currentPos <= 0) return;
+  if (currentPos <= 0) {
+    // That tick moves no baseline and keeps a pending change (decision 2).
+    // Under caution or before the green it still stands the pending changes
+    // down, as the caution branch below would, and a caution after the green
+    // still disarms the race-start seed: neither survives into the green on
+    // the strength of ticks the gates silence.
+    if (underCaution || preGreen) {
+      slice.pendingGainPos = -1;
+      slice.pendingLossPos = -1;
+      slice.pendingGainFromRetirement = false;
+
+      if (!preGreen) slice.gridSeedArmed = false;
+    }
+
+    return;
+  }
 
   // The payload's class fields, in every race: the same projection of the
-  // same order (`0` when `CarIdxClass` cannot place the player; omitted then).
-  const classPos = classPositionFromOrder(positions, carClasses, playerCarIdx);
+  // same order (`0` when the player's class cannot place them; omitted then).
+  const classPos = playerClassKnown ? classPositionFromOrder(positions, carClasses, playerCarIdx) : 0;
 
   // A change of detection space re-initialises silently (issue #1758): a
   // pending change or a called position from one space must never be compared

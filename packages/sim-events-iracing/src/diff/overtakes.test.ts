@@ -1114,12 +1114,17 @@ describe("diffOvertakes — the detection space (#1758)", () => {
 
     const held = { ...state.overtakes };
     const noPlayerClass = TWO_CLASSES.map((c, i) => (i === PLAYER_IDX ? undefined : c)) as unknown as number[];
+    // The sim's no-class sentinel, which no other car shares: projected on it
+    // the player would read class P1 with no pass made.
+    const sentinelClass = TWO_CLASSES.map((c, i) => (i === PLAYER_IDX ? -1 : c));
 
-    // The hold elapses on ticks the class projection reads 0 — once without
-    // CarIdxClass, once without the player's entry, the overall order moving
-    // meanwhile: nothing publishes and nothing moves.
+    // The hold elapses on ticks the class projection cannot place the player —
+    // without CarIdxClass, without the player's entry, with the player's class
+    // reading -1, the overall order moving meanwhile: nothing publishes and
+    // nothing moves.
     at([2, 0, 1, 4, 3, 5, 7, 6, 9, 8], 100 + OVERTAKE_HOLD_MS, { classes: null });
     at([2, 0, 1, 4, 3, 5, 7, 6, 9, 8], 100 + OVERTAKE_HOLD_MS + 10, { classes: noPlayerClass });
+    at(AFTER, 100 + OVERTAKE_HOLD_MS + 15, { classes: sentinelClass });
     expect(overtakeEvents(events)).toHaveLength(0);
     expect(state.overtakes).toEqual(held);
 
@@ -1134,6 +1139,23 @@ describe("diffOvertakes — the detection space (#1758)", () => {
       classPosition: 2,
       previousClassPosition: 3,
     });
+  });
+
+  it("stands a pending change down on a caution tick whose CarIdxClass cannot place the player", () => {
+    const { state, events, at } = multiClassRace(BEFORE);
+
+    at(AFTER, 100);
+    expect(state.overtakes.pendingGainPos).toBe(2);
+
+    // A caution comes out with the class data unreadable: the pending gain is
+    // dropped, as the caution branch drops it, while no baseline moves.
+    at(AFTER, 200, { classes: null, sessionFlags: Flags.Caution });
+    expect(state.overtakes).toMatchObject({ pendingGainPos: -1, lastClassPosition: 2 });
+
+    // Green, classes back, long past the old hold: nothing publishes.
+    at(AFTER, 100 + 2 * OVERTAKE_HOLD_MS);
+    at(AFTER, 100 + 3 * OVERTAKE_HOLD_MS);
+    expect(overtakeEvents(events)).toHaveLength(0);
   });
 
   it("re-seeds silently when isMultiClass turns from null to true mid-race, dropping a pending change", () => {
@@ -1516,6 +1538,24 @@ describe("diffOvertakes — the race-start seed from the start grid (#599, #1758
 
     racing(p3, 300);
     expect(state.overtakes).toMatchObject({ initialized: true, lastPosition: 3, lastCalledPosition: 3 });
+
+    racing(p3, 400);
+    racing(p3, 400 + OVERTAKE_HOLD_MS);
+    expect(overtakeEvents(events)).toHaveLength(0);
+  });
+
+  it("disarms on a caution after the green whose CarIdxClass cannot place the player, in class space", () => {
+    const { state, events, preGreen, racing } = gridRace(GRID, { isMultiClass: true });
+    const p3 = [1, 2, 0, 3, 4, 5, 6, 7, 8, 9];
+
+    preGreen(0);
+    expect(state.overtakes.gridSeedArmed).toBe(true);
+
+    racing(GRID, 100, { classes: null, sessionFlags: Flags.Caution });
+    expect(state.overtakes.gridSeedArmed).toBe(false);
+
+    racing(p3, 300);
+    expect(state.overtakes).toMatchObject({ initialized: true, lastClassPosition: 2, lastCalledPosition: 2 });
 
     racing(p3, 400);
     racing(p3, 400 + OVERTAKE_HOLD_MS);
