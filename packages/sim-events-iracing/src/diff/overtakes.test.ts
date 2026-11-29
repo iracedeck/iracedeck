@@ -1741,7 +1741,7 @@ describe("diffOvertakes — finished / retired cars (#603)", () => {
     expect((fires[0]!.data as { fromRetirement?: boolean }).fromRetirement).toBeUndefined();
   });
 
-  it("latches fromRetirement for a blended on-track pass then a retirement ahead within the hold window", () => {
+  it("latches fromRetirement when a pass is deepened within the hold window by crossing a retired car's anchor", () => {
     const state = createInitialState();
     const { events, emit } = collect();
 
@@ -1755,25 +1755,34 @@ describe("diffOvertakes — finished / retired cars (#603)", () => {
     expect(state.overtakes.pendingGainPos).toBe(3);
     expect(state.overtakes.pendingGainFromRetirement).toBe(false);
 
-    // t2 (within hold): idx2 (still ranked ahead at frozen 5.515) vanishes.
-    // The player's rank doesn't move, but the latch re-evaluates each held
-    // tick: idx2 ranked ahead in the PREVIOUS tick's frozen positions and is
-    // now in `positionFrozen` → fromRetirement latches true.
+    // t2 (within hold): idx2 (ranked ahead) vanishes and is held at its
+    // anchor 5.515. The player has not crossed it, so it gave them nothing
+    // yet: the latch stays false (#1758, #698's rule on the held branch).
     const lc2 = [5, 5, 5, 5];
     const dp2 = [0.511, 0.499, 0.515, 0.526];
     const ts2 = [TrkLoc.OnTrack, TrkLoc.OnTrack, TrkLoc.OnTrack, TrkLoc.OnTrack];
 
     vanishCar(lc2, dp2, ts2, 2);
     tickAt(state, mkTel(dp2, { lapCompleted: lc2, trackSurface: ts2 }), 200, emit);
+    expect(state.overtakes.pendingGainFromRetirement).toBe(false);
+
+    // t3 (still within hold): the player drives past idx2's anchor to P2, which
+    // deepens the gain; the latch re-evaluates on this held tick, finds idx2
+    // ahead last tick and behind now, and latches true.
+    const dp3 = [0.52, 0.499, 0.515, 0.527];
+
+    vanishCar(lc2, dp3, ts2, 2);
+    tickAt(state, mkTel(dp3, { lapCompleted: lc2, trackSurface: ts2 }), 300, emit);
+    expect(state.overtakes.pendingGainPos).toBe(2);
     expect(state.overtakes.pendingGainFromRetirement).toBe(true);
 
-    // t3: hold elapsed → confirm with the latched flag. Gap behind to idx1 is
-    // (0.511 - 0.499) × 1000 = 12 m → passes the physical-gap gate.
-    tickAt(state, mkTel(dp2, { lapCompleted: lc2, trackSurface: ts2 }), 100 + OVERTAKE_HOLD_MS, emit);
+    // t4: hold elapsed → confirm with the latched flag. The car now behind is
+    // idx2, held out of the world, so the gap is unknown and the gate passes.
+    tickAt(state, mkTel(dp3, { lapCompleted: lc2, trackSurface: ts2 }), 100 + OVERTAKE_HOLD_MS, emit);
 
     const fires = overtakeEvents(events);
     expect(fires).toHaveLength(1);
-    expect((fires[0]!.data as { fromRetirement?: boolean }).fromRetirement).toBe(true);
+    expect(fires[0]!.data).toMatchObject({ position: 2, previousPosition: 4, fromRetirement: true });
   });
 
   it("emits nothing when a car leaves the world behind the player", () => {
@@ -1834,6 +1843,58 @@ describe("diffOvertakes — finished / retired cars (#603)", () => {
     });
   });
 
+  /**
+   * Player P3 between two cars ahead: car 1 just ahead at 0.51 (held at its
+   * anchor once it vanishes), car 2 at 0.505. The player then drives past
+   * both: car 2 on track and car 1's anchor, so the place from car 1 is one
+   * the player has CROSSED, and the class screen alone decides whether it
+   * counts. Fires the one confirmed gain and returns it.
+   */
+  function crossHeldCarAhead(
+    classes: number[] | undefined,
+    isMultiClass: boolean,
+    values: Partial<OvertakeTickValues> = {},
+  ): { fromRetirement: boolean | undefined; latched: boolean } {
+    const state = createInitialState();
+    const { events, emit } = collect();
+    const opts = classes ? { classes } : {};
+
+    tickAt(state, mkTel([0.5, 0.51, 0.505], opts), 0, emit, isMultiClass, values);
+
+    const lc1 = [5, 5, 5];
+    const dp1 = [0.502, 0.51, 0.506];
+    const ts1 = [TrkLoc.OnTrack, TrkLoc.OnTrack, TrkLoc.OnTrack];
+
+    vanishCar(lc1, dp1, ts1, 1);
+    tickAt(state, mkTel(dp1, { lapCompleted: lc1, trackSurface: ts1, ...opts }), 100, emit, isMultiClass, values);
+    expect(state.positionFrozen.has(1)).toBe(true);
+    expect(state.overtakes.pendingGainPos).toBe(-1);
+
+    const lc2 = [5, 5, 5];
+    const dp2 = [0.525, 0.51, 0.504];
+    const ts2 = [TrkLoc.OnTrack, TrkLoc.OnTrack, TrkLoc.OnTrack];
+
+    vanishCar(lc2, dp2, ts2, 1);
+    tickAt(state, mkTel(dp2, { lapCompleted: lc2, trackSurface: ts2, ...opts }), 200, emit, isMultiClass, values);
+    expect(state.overtakes.pendingGainPos).toBe(1);
+
+    const latched = state.overtakes.pendingGainFromRetirement;
+
+    tickAt(
+      state,
+      mkTel(dp2, { lapCompleted: lc2, trackSurface: ts2, ...opts }),
+      200 + OVERTAKE_HOLD_MS,
+      emit,
+      isMultiClass,
+      values,
+    );
+
+    const fires = overtakeEvents(events);
+    expect(fires).toHaveLength(1);
+
+    return { fromRetirement: (fires[0]!.data as { fromRetirement?: boolean }).fromRetirement, latched };
+  }
+
   it.each([
     { name: "an other-class car, in multi-class", isMultiClass: true, frozenClass: CLASS_B, flagged: false },
     { name: "the pace car, in single-class", isMultiClass: false, frozenClass: PACE_CLASS, flagged: false },
@@ -1850,13 +1911,27 @@ describe("diffOvertakes — finished / retired cars (#603)", () => {
       flagged: true,
     },
   ])(
-    "counts a frozen car ahead only when it passes the class screen: $name",
+    "counts a frozen car the player crossed only when it passes the class screen: $name",
     ({ isMultiClass, frozenClass, flagged }) => {
+      const result = crossHeldCarAhead([CLASS_A, frozenClass, CLASS_A], isMultiClass);
+
+      expect(result.latched).toBe(flagged);
+      expect(result.fromRetirement).toBe(flagged ? true : undefined);
+    },
+  );
+
+  it.each([
+    { name: "in multi-class", isMultiClass: true },
+    { name: "in single-class", isMultiClass: false },
+  ])(
+    "never counts a frozen car of the player's class still held ahead, so a real pass of a live car keeps its reaction (#1758): $name",
+    ({ isMultiClass }) => {
       const state = createInitialState();
       const { events, emit } = collect();
-      // Car 1 leads and freezes; car 2 (class A) is just ahead of the player,
-      // who passes it on track while car 1 is held ahead.
-      const classes = [CLASS_A, frozenClass, CLASS_A];
+      // Car 1 (the player's class) leads and freezes far ahead; car 2 is just
+      // ahead of the player, who passes it on track while car 1 is still held
+      // ahead: the place came from car 2, not from the retirement.
+      const classes = [CLASS_A, CLASS_A, CLASS_A];
 
       tickAt(state, mkTel([0.5, 0.6, 0.505], { classes }), 0, emit, isMultiClass);
 
@@ -1867,7 +1942,6 @@ describe("diffOvertakes — finished / retired cars (#603)", () => {
       vanishCar(lc1, dp1, ts1, 1);
       tickAt(state, mkTel(dp1, { lapCompleted: lc1, trackSurface: ts1, classes }), 100, emit, isMultiClass);
       expect(state.positionFrozen.has(1)).toBe(true);
-      expect(state.overtakes.pendingGainPos).toBe(-1);
 
       const lc2 = [5, 5, 5];
       const dp2 = [0.515, 0.6, 0.504];
@@ -1875,8 +1949,8 @@ describe("diffOvertakes — finished / retired cars (#603)", () => {
 
       vanishCar(lc2, dp2, ts2, 1);
       tickAt(state, mkTel(dp2, { lapCompleted: lc2, trackSurface: ts2, classes }), 200, emit, isMultiClass);
-      expect(state.overtakes.pendingGainPos).toBeGreaterThan(0);
-      expect(state.overtakes.pendingGainFromRetirement).toBe(flagged);
+      expect(state.overtakes.pendingGainPos).toBe(2);
+      expect(state.overtakes.pendingGainFromRetirement).toBe(false);
 
       tickAt(
         state,
@@ -1888,7 +1962,7 @@ describe("diffOvertakes — finished / retired cars (#603)", () => {
 
       const fires = overtakeEvents(events);
       expect(fires).toHaveLength(1);
-      expect((fires[0]!.data as { fromRetirement?: boolean }).fromRetirement).toBe(flagged ? true : undefined);
+      expect((fires[0]!.data as { fromRetirement?: boolean }).fromRetirement).toBeUndefined();
     },
   );
 
@@ -1896,38 +1970,14 @@ describe("diffOvertakes — finished / retired cars (#603)", () => {
     { name: "the pace car's index is known", paceCarIdx: 1, flagged: false },
     { name: "no pace car is known (control)", paceCarIdx: null, flagged: true },
   ])(
-    "never counts a frozen pace car ahead by its index, without CarIdxClass to screen it: $name",
+    "never counts a frozen pace car the player crossed, by its index, without CarIdxClass to screen it: $name",
     ({ paceCarIdx, flagged }) => {
-      const state = createInitialState();
-      const { events, emit } = collect();
       // Single-class, no CarIdxClass: the class screen passes every car, so
-      // only the index can leave the pace car (car 1, held ahead) out (#933).
-      const values = { paceCarIdx };
+      // only the index can leave the pace car (car 1) out (#933).
+      const result = crossHeldCarAhead(undefined, false, { paceCarIdx });
 
-      tickAt(state, mkTel([0.5, 0.6, 0.505]), 0, emit, false, values);
-
-      const lc1 = [5, 5, 5];
-      const dp1 = [0.502, 0.6, 0.506];
-      const ts1 = [TrkLoc.OnTrack, TrkLoc.OnTrack, TrkLoc.OnTrack];
-
-      vanishCar(lc1, dp1, ts1, 1);
-      tickAt(state, mkTel(dp1, { lapCompleted: lc1, trackSurface: ts1 }), 100, emit, false, values);
-      expect(state.positionFrozen.has(1)).toBe(true);
-
-      const lc2 = [5, 5, 5];
-      const dp2 = [0.515, 0.6, 0.504];
-      const ts2 = [TrkLoc.OnTrack, TrkLoc.OnTrack, TrkLoc.OnTrack];
-
-      vanishCar(lc2, dp2, ts2, 1);
-      tickAt(state, mkTel(dp2, { lapCompleted: lc2, trackSurface: ts2 }), 200, emit, false, values);
-      expect(state.overtakes.pendingGainPos).toBeGreaterThan(0);
-      expect(state.overtakes.pendingGainFromRetirement).toBe(flagged);
-
-      tickAt(state, mkTel(dp2, { lapCompleted: lc2, trackSurface: ts2 }), 200 + OVERTAKE_HOLD_MS, emit, false, values);
-
-      const fires = overtakeEvents(events);
-      expect(fires).toHaveLength(1);
-      expect((fires[0]!.data as { fromRetirement?: boolean }).fromRetirement).toBe(flagged ? true : undefined);
+      expect(result.latched).toBe(flagged);
+      expect(result.fromRetirement).toBe(flagged ? true : undefined);
     },
   );
 });

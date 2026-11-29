@@ -104,10 +104,12 @@
  * a tow, and a replay glance all seed from the live position, silently.
  *
  * **Retirements (issues #603, #697, #1758).** A gain is `fromRetirement` when
- * a car of the player's class ranked ahead last tick is now held at its last
- * place on track (`positionFrozen`), or was released this tick
- * (`positionJustReleased`) and dropped behind the player; #950's class screen
- * (`classScreenMiss`) leaves other-class cars out, in every race.
+ * a car of the player's class ranked ahead last tick is now behind the player
+ * (or unranked) and is held at its last place on track (`positionFrozen`) or
+ * was released this tick (`positionJustReleased`): a place the player has
+ * crossed, never one held car still ahead. #950's class screen
+ * (`classScreenMiss`) leaves other-class cars out, in every race, and the pace
+ * car is left out by its index.
  */
 import type { SimEventName } from "@iracedeck/event-bus";
 import {
@@ -308,11 +310,11 @@ export function diffOvertakes(
 
   // Retirement classification (issues #603, #1758): latch the flag while a
   // gain pending is open if some car of the player's class ranked ahead of the
-  // player last tick is currently FROZEN (blinked NotInWorld / teleported /
-  // disconnected / finished into the garage) or was just released from the
-  // freeze this tick and dropped behind (a tow-released rival, #697).
-  // Re-evaluated each held tick so a real pass that's then deepened by a
-  // retirement ahead is also flagged.
+  // player last tick is now behind them and FROZEN (blinked NotInWorld /
+  // teleported / disconnected / finished into the garage) or just released
+  // from the freeze this tick (a tow-released rival, #697). Re-evaluated each
+  // held tick so a real pass that's then deepened by crossing a retired car's
+  // anchor is also flagged.
   if (slice.pendingGainPos > 0 && fromRetirement()) slice.pendingGainFromRetirement = true;
 
   // ── Confirm pending GAIN ──────────────────────────────────────────────
@@ -477,9 +479,9 @@ export function diffOvertakes(
       slice.pendingGainTime = now;
       slice.pendingGainPrevPos = slice.lastPosition;
       slice.pendingGainPrevClassPos = slice.lastClassPosition;
-      // Classify at open (issue #603): did a car of the player's class ahead
-      // just leave the world — or get released from a tow this tick (#697)?
-      // Latched true on later held ticks too.
+      // Classify at open (issue #603): did the player just cross a car of
+      // their class held at its anchor, or one released from a tow this tick
+      // (#697)? Latched true on later held ticks too.
       slice.pendingGainFromRetirement = fromRetirement();
     }
   }
@@ -507,17 +509,25 @@ export function diffOvertakes(
  * Whether a position gain was caused by a frozen car ahead being passed
  * (retirement / blink / tow / disconnect / finished into the garage) rather
  * than a genuine on-track pass (issues #603, #1758). True when at least one
- * car of the player's class ranked ahead of the player in the previous tick's
- * order is currently held (`positionFrozen`), OR was released from it on THIS
- * tick (`positionJustReleased`, issue #697) AND has now dropped behind the
- * player in `currentPositions` — a towed rival that resumes motion falls back
- * the instant it's released, handing the player a place that isn't a real
- * pass. A car released while still AHEAD is racing again, not a retirement,
- * so it's not counted — that keeps a genuine pass of a DIFFERENT car the same
- * tick from being mis-suppressed (CodeRabbit #698). Using the previous frozen
- * ordering — not the raw active one — is what lets the classifier fire on the
- * tick the player CROSSES a frozen car's anchor (which is when the rank
- * actually changes), not just on the tick the car vanished.
+ * car of the player's class that was ranked ahead of the player in the
+ * previous tick's order is now behind the player in `currentPositions` (or
+ * unranked), AND is held at its last place on track (`positionFrozen`) or was
+ * released from that hold on THIS tick (`positionJustReleased`, issue #697: a
+ * towed rival that resumes motion falls back the instant it's released,
+ * handing the player a place that isn't a real pass).
+ *
+ * The crossing test applies to both, by #698's rule (CodeRabbit #698 put it on
+ * the released branch; #1758 decision 8 on the held one). A held or released
+ * car still AHEAD of the player did not give them this place, so a genuine
+ * pass of a DIFFERENT, live car the same tick is not mis-suppressed — before
+ * #1758 any held car ranked ahead counted, and a real pass lost its "Nice pass"
+ * while a retired car sat ahead. A gain opens on the tick the player's rank
+ * crosses the held car's anchor, so the gain is caught when it opens, and the
+ * caller's per-held-tick latch catches a retirement that deepens a pass inside
+ * the hold. Using the previous frozen ordering — not the raw active one — is
+ * what lets the classifier fire on the tick the player CROSSES a frozen car's
+ * anchor (which is when the rank actually changes), not just on the tick the
+ * car vanished.
  *
  * The class screen (`classScreenMiss`, #950) applies to every car ahead, in
  * every race: a car whose readable class differs from the player's never
@@ -560,16 +570,13 @@ function isRetirementGain(
 
     if (classScreenMiss(carClasses, playerCarIdx, i, isMultiClass) !== null) continue;
 
-    if (positionFrozen.has(i)) return true;
+    if (!positionFrozen.has(i) && !justReleased.has(i)) continue;
 
     const currentRank = currentPositions[i];
 
-    if (
-      justReleased.has(i) &&
-      (typeof currentRank !== "number" || currentRank <= 0 || currentRank > currentPlayerRank)
-    ) {
-      return true;
-    }
+    // Crossed (#698's rule, both branches since #1758): now behind the player,
+    // or no longer ranked at all.
+    if (typeof currentRank !== "number" || currentRank <= 0 || currentRank > currentPlayerRank) return true;
   }
 
   return false;

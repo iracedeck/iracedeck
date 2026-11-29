@@ -465,9 +465,9 @@ export type OvertakesState = {
   pendingGainPrevPos: number;
   pendingGainPrevClassPos: number;
   /**
-   * Whether the pending gain was caused (at least in part) by a car of the
-   * player's class ahead being held at its last place on track or released
-   * from that hold behind the player (issues #603, #697, #1758). Captured when
+   * Whether the pending gain was caused (at least in part) by the player
+   * crossing a car of their class held at its last place on track, or one
+   * released from that hold behind them (issues #603, #697, #1758). Captured when
    * the gain opens and LATCHED to `true` on any held tick where the
    * retirement condition holds, so a blended retire-plus-pass within one hold
    * window is flagged conservatively. Emitted as
