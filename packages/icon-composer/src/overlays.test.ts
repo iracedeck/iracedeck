@@ -135,6 +135,16 @@ describe("applyOverlays", () => {
     }
   });
 
+  it("inserts before a root closing tag written with whitespace, outside a nested svg", () => {
+    const build = marker("<g/>");
+    const svg = '<svg viewBox="0 0 144 144"><svg viewBox="0 0 10 10"></svg></svg >';
+
+    expect(applyOverlays(svg, [build])).toBe('<svg viewBox="0 0 144 144"><svg viewBox="0 0 10 10"></svg><g/></svg >');
+    expect(applyOverlays(svg.replace("</svg >", "</svg\n>"), [build])).toBe(
+      '<svg viewBox="0 0 144 144"><svg viewBox="0 0 10 10"></svg><g/></svg\n>',
+    );
+  });
+
   it("reads width and height when there is no viewBox", () => {
     const build = marker("<g/>");
 

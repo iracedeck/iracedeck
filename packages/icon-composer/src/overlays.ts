@@ -31,8 +31,9 @@ export const BADGE_CANVAS = 144;
  *
  * Accepts a raw SVG or an SVG data URI and returns the same form (a data URI
  * comes back base64-encoded). The overlays are inserted, in the builders'
- * order, just before the root's closing tag, the last `</svg>`, so nested
- * `<svg>` elements are left alone. The canvas is the root `viewBox`, or its
+ * order, just before the root's closing tag — the last `</svg>`, written with
+ * or without whitespace before its `>` — so nested `<svg>` elements are left
+ * alone. The canvas is the root `viewBox`, or its
  * `width` / `height` when it has none. Anything that cannot be placed — a PNG
  * data URI, a malformed data URI, a non-SVG string, an SVG with neither a
  * viewBox nor a usable size — is returned unchanged, as is an image no builder
@@ -75,7 +76,7 @@ function overlayRawSvg(svg: string, builders: readonly OverlayBuilder[]): string
   if (!rootTag) return undefined;
 
   const box = rootCanvas(rootTag);
-  const closeAt = markup.lastIndexOf("</svg>");
+  const closeAt = rootCloseIndex(markup);
 
   if (!box || closeAt === -1) return undefined;
 
@@ -97,6 +98,21 @@ function overlayRawSvg(svg: string, builders: readonly OverlayBuilder[]): string
  */
 function maskCommentsAndCdata(svg: string): string {
   return svg.replace(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>/g, (section) => " ".repeat(section.length));
+}
+
+/**
+ * Where the root's closing tag starts in masked markup: the last `</svg>`,
+ * whitespace before its `>` allowed (`</svg >`, `</svg\n>`), or -1. Taking the
+ * last one keeps a nested `<svg>`'s close from being mistaken for the root's.
+ */
+function rootCloseIndex(markup: string): number {
+  let closeAt = -1;
+
+  for (const match of markup.matchAll(/<\/svg\s*>/gi)) {
+    closeAt = match.index;
+  }
+
+  return closeAt;
 }
 
 /** The root canvas: its viewBox, else its `width` and `height` in user units. */
