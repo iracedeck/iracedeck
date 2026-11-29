@@ -2345,6 +2345,55 @@ describe("CameraDialSurface", () => {
       expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
     });
 
+    it.each<[string, (s: CameraDialSurface, ctx: ReturnType<typeof dialContext>, d: DialSettings) => Promise<void>]>([
+      [
+        "a release",
+        async (s) => {
+          await s.up("hp5i");
+        },
+      ],
+      [
+        "a push + turn, then the release",
+        async (s, ctx, d) => {
+          s.rotate(ctx as never, d, 1, true);
+          await s.up("hp5i");
+        },
+      ],
+    ])(
+      "ends a hold whose threshold read threw on %s: a later tick draws no preview (#1806 review)",
+      async (_name, finish) => {
+        const telemetry = { value: PLAYER_TELEMETRY };
+        const { surface, ctx, settings, host } = await heldDial(
+          "hp5i",
+          {},
+          makeHost({ getTelemetry: vi.fn(() => telemetry.value as never) }),
+        );
+
+        // The threshold's read throws: the helper swallows it and believes
+        // nothing is showing, so it calls no cancel at the release.
+        host.myCarNumber.mockImplementationOnce(() => {
+          throw new Error("session info unreadable");
+        });
+        surface.down(ctx as never, settings);
+        vi.advanceTimersByTime(500);
+        expect(ctx.setDialCanvas).not.toHaveBeenCalled();
+
+        await finish(surface, ctx, settings);
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(surface["contextsState"].get("hp5i")?.holdPassed).toBe(false);
+
+        // The player's car readable again: a tick after the hold names no outcome.
+        await vi.advanceTimersByTimeAsync(200);
+        telemetry.value = { ...PLAYER_TELEMETRY, CamCarIdx: 1 };
+        surface.onTelemetry("hp5i", telemetry.value as never);
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(ctx.setDialCanvas).toHaveBeenCalled();
+        expect(decodeLast(ctx)).not.toContain("data-pending-bar");
+      },
+    );
+
     it("ends a followed hold with a settings change: a later tick shows no preview (#1806)", async () => {
       mockMyCar.value = null;
       const { surface, ctx, settings } = await heldDial(

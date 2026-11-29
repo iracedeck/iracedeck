@@ -3126,6 +3126,69 @@ describe("ReplayControlDialSurface", () => {
       expect(lastBox(ctx)).not.toContain("data-pending-bar");
     });
 
+    it.each<[string, (s: ReplayControlDialSurface, ctx: DialContext, d: ReturnType<typeof dial>) => Promise<void>]>([
+      [
+        "a release",
+        async (s, ctx) => {
+          await s.up(ctx.id);
+        },
+      ],
+      [
+        "a push + turn, then the release",
+        async (s, ctx, d) => {
+          s.rotate(ctx as never, d, 1, true);
+          await s.up(ctx.id);
+        },
+      ],
+    ])(
+      "ends a hold whose threshold read threw on %s: a later render draws no preview (#1806 review)",
+      async (_name, finish) => {
+        const d = dial({ longPressAction: "jump-to-my-car" });
+        const { surface, ctx } = await onScreen(speed(4), d);
+
+        // The threshold's read throws: the helper swallows it and believes
+        // nothing is showing, so it calls no cancel at the release.
+        host.canJumpToMyCar.mockImplementationOnce(() => {
+          throw new Error("session info unreadable");
+        });
+        surface.down(ctx as never, d);
+        await vi.advanceTimersByTimeAsync(500);
+        expect(lastBox(ctx)).not.toContain("data-pending-bar");
+
+        host.canJumpToMyCar.mockReturnValue(true);
+        await finish(surface, ctx, d);
+        await settle();
+
+        expect(surface["contextsState"].get(ctx.id)?.holdPassed).toBe(false);
+
+        // The player's car readable again: a render after the hold names no outcome.
+        await vi.advanceTimersByTimeAsync(200);
+        nowPlaying(speed(2));
+        surface.onTick(ctx.id, tickOf());
+        await settle();
+
+        expect(lastBox(ctx)).not.toContain("data-pending-bar");
+      },
+    );
+
+    it("schedules one revert, not two, when the release cancels a showing preview (#1806 review)", async () => {
+      const { surface, ctx, d } = await onScreen(speed(4));
+
+      surface.down(ctx as never, d);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(lastBox(ctx)).toContain("data-pending-bar");
+
+      const endHold = vi.spyOn(surface as never as { endHold(c: unknown): boolean }, "endHold");
+
+      await surface.up(ctx.id);
+      await settle();
+
+      // The helper's cancel ends the hold and reverts; the release's own end
+      // then finds nothing drawn, so it schedules nothing more.
+      expect(endHold.mock.results.map((r) => r.value)).toEqual([true, false]);
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+    });
+
     it("survives a tick mid-hold", async () => {
       const { surface, ctx, d } = await onScreen(speed(4));
 

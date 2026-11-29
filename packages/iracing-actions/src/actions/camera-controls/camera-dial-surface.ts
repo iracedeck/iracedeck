@@ -662,6 +662,9 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
     if (pressed) {
       ctx.rotatedWhilePressed = true;
       ctx.holdPreview.rotated();
+      // And the hold ends here, also when the threshold's read threw: the
+      // helper then believes nothing shows and cancels nothing (#1806 review).
+      this.hideHoldPreview(ctx);
     }
 
     // One step per rotate event (direction from the tick sign through the
@@ -698,6 +701,12 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
     // Revert a showing preview before anything can return early below: the
     // strip must never stay on the pending frame after the button is up.
     ctx.holdPreview.up();
+    // The hold ends with the release even when the threshold's read threw: the
+    // helper swallows the throw as "nothing showing" and calls no cancel, which
+    // would leave the hold followed and a later tick drawing its preview
+    // (#1806 review). After a cancel this finds nothing on the strip and
+    // pushes nothing more.
+    this.hideHoldPreview(ctx);
 
     // Consume the press start immediately so a stray dialUp without a preceding
     // dialDown can't reclassify. A 0 sentinel means "no press in progress".

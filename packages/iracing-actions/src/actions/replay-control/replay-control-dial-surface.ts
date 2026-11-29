@@ -900,6 +900,9 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
         ctx.rotatedWhilePressed = true;
         // The release will fire nothing, so a showing preview goes at once (#1120).
         ctx.holdPreview.rotated();
+        // And the hold ends here, also when the threshold's read threw: the
+        // helper then believes nothing shows and cancels nothing (#1806 review).
+        this.revertHoldPreview(ctx);
       }
 
       if (ticks === 0) return;
@@ -1112,6 +1115,12 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
     // Disarm and revert FIRST — every early return below still needs the
     // screen put back (#1120, trap 4).
     ctx.holdPreview.up();
+    // The hold ends with the release even when the threshold's read threw: the
+    // helper swallows the throw as "nothing showing" and calls no cancel, which
+    // would leave the hold followed and a later render drawing its preview
+    // (#1806 review). After a cancel this finds nothing drawn and schedules
+    // nothing more.
+    this.revertHoldPreview(ctx);
 
     // Consume the press start so a stray dialUp cannot reclassify; 0 = no press.
     const pressStartMs = ctx.pressStart;
