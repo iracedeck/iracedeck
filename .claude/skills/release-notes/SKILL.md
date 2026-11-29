@@ -94,7 +94,7 @@ Vary the title vs section emoji so the same glyph isn't repeated.
 ## Discord version — the 4000-character cap
 
 - Discord refuses a post over **4000 characters** from the account that posts the release (a Nitro account; without Nitro the cap is 2000), and everything counts: every `:shortcode:`, `#`, `**` and backtick, the download link and `@everyone`. A full release outgrows it easily: the first 3.10.0 draft came out at 4717 (#1855).
-- Write the post to a file and measure the whole thing before handing it over: `node -e "console.log([...require('fs').readFileSync('discord.md','utf8').trimEnd()].length)"`. That counts characters; `wc -m` does not here, because the agent shell runs in the C locale, where it counts bytes and an em dash is three.
+- Write the post to a file and measure the whole thing before handing it over: `node -e "console.log([...require('fs').readFileSync('discord.md','utf8')].length)"`. That counts every character in the file, a final newline included, so it never reads under what gets pasted. Don't use `wc -m` instead: it counts bytes here, because the agent shell runs in the C locale, where it counts bytes and an em dash is three.
 - Fit it by tightening bullets and merging small fixes, never by dropping a user-facing change. Leave a few hundred characters of room for Niklas's edits.
 
 ## Marketplace version — the 1500-character discipline
