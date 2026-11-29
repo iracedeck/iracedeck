@@ -141,12 +141,15 @@ export const trackOrderMode: ReplayDialMode<ReplayDialStepIo> = {
       typeof carIdx === "number" && carIdx >= 0 && carIdx !== NO_CAR_IDX ? carNumberOf(sessionInfo, carIdx) : null;
 
     // A tick read mid-seek is not the replay's: the value is null, and the box
-    // keeps the car and the neighbours it showed. While a jump is under way
-    // the arrays are not the replay's either, so the number shows alone.
-    // Live there is no replay position, and the reading is what is on screen.
+    // keeps the car and the neighbours it showed. While a jump is under way in
+    // a replay the arrays are not the replay's either, so the number shows
+    // alone. Live there is no replay to seek, and the reading is what is on
+    // screen: a `seeking` left from a replay jump hides nothing there, as in
+    // the Position view.
     const blind = readingIsBlind(io, position);
+    const seeking = io.inReplay() && position?.seeking === true;
     const neighbours =
-      !blind && number !== null && position?.seeking !== true && carArraysTrusted(io, telemetry)
+      !blind && number !== null && !seeking && carArraysTrusted(io, telemetry)
         ? neighbourNumbers(telemetry, carIdx as number, sessionInfo)
         : null;
 

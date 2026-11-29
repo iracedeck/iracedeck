@@ -334,12 +334,16 @@ describe("trackOrderMode", () => {
         });
       });
 
-      it("still keeps its value while a move of the plugin's has not read back", () => {
+      it("keeps its value and its neighbours under a seeking left from a replay jump", () => {
         const io = live();
 
+        // A stale `seeking`: there is no replay live, so the arrays are the field on screen.
         io.position.mockReturnValue({ frame: 9_000, time: 150, endFrame: undefined, seeking: true });
 
-        expect(trackOrderMode.view(dial, io)).toMatchObject({ value: "#12", neighbours: null });
+        expect(trackOrderMode.view(dial, io)).toMatchObject({
+          value: "#12",
+          neighbours: { left: "#5", right: "#042" },
+        });
       });
     });
 
