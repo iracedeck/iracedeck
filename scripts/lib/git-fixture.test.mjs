@@ -5,7 +5,17 @@
  * copy of its config keeps.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -242,6 +252,24 @@ describe("createGitFixture", { timeout: 30_000 }, () => {
     expect(() => copyRepo(template, copy)).toThrow(/already exists/);
   });
 
+  it("keeps a relative symlink relative in the copy, so it names the copy's own file", (context) => {
+    const template = fresh("links");
+    mkdirSync(path.join(template, ".git"), { recursive: true });
+    writeFileSync(path.join(template, "target.txt"), "template\n");
+    try {
+      symlinkSync("target.txt", path.join(template, "link"), "file");
+    } catch (error) {
+      // Windows without Developer Mode or the privilege cannot create a symlink at all.
+      if (error.code === "EPERM") context.skip();
+      throw error;
+    }
+
+    const copy = copyRepo(template, fresh("links-copy"));
+    expect(readlinkSync(path.join(copy, "link"))).toBe("target.txt");
+    writeFileSync(path.join(copy, "link"), "copy\n");
+    expect(readFileSync(path.join(template, "target.txt"), "utf-8")).toBe("template\n");
+  });
+
   it("makes a bare clone that serves as a remote to fetch from", () => {
     const repo = fx.init(fresh("local"));
     const shas = fx.writeHistory(repo, THREE_COMMITS);
@@ -443,7 +471,9 @@ describe("createGitFixture — what a commit and the environment carry", { timeo
     mkdirSync(path.join(host, "xdg", "git"), { recursive: true });
     writeFileSync(path.join(host, "xdg", "git", "attributes"), "*.txt text eol=crlf\n");
     writeFileSync(path.join(host, "xdg", "git", "ignore"), "*.log\n");
-    const base = { ...process.env, HOME: host, USERPROFILE: host, XDG_CONFIG_HOME: path.join(host, "xdg") };
+    // No inherited GIT_* (a git hook running the suite sets GIT_DIR), so `hostGit` below reads `repo`, not the hook's.
+    const hostEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
+    const base = { ...hostEnv, HOME: host, USERPROFILE: host, XDG_CONFIG_HOME: path.join(host, "xdg") };
     const own = createGitFixture(fresh("host-fixture"), { base });
     const repo = own.init(fresh("host-repo"));
     own.writeHistory(repo, { commits: [{ name: "a", files: { "a.txt": "a\nb\n", "x.pdf": "%PDF\n" } }] });

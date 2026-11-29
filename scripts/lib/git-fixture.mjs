@@ -439,7 +439,8 @@ export function copyRepo(src, dest, config = {}) {
   src = path.resolve(src);
   dest = path.resolve(dest);
   if (existsSync(dest)) throw new Error(`${dest} already exists; copy a template into a fresh directory`);
-  cpSync(src, dest, { recursive: true });
+  // verbatimSymlinks: a relative link stays relative, so it names the copy's own file, not the template's.
+  cpSync(src, dest, { recursive: true, verbatimSymlinks: true });
   if (Object.keys(config).length > 0) setGitConfig(dest, config);
   return dest;
 }
