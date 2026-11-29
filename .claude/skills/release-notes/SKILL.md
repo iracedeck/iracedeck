@@ -94,12 +94,12 @@ Vary the title vs section emoji so the same glyph isn't repeated.
 ## Discord version — the 4000-character cap
 
 - Discord refuses a post over **4000 characters**, and everything counts: every `:shortcode:`, `#`, `**` and backtick, the download link and `@everyone`. A full release outgrows it easily: the first 3.10.0 draft came out at 4717 (#1855).
-- Write the post to a file and measure the whole thing before handing it over: `printf '%s' "$(cat discord.md)" | wc -m`. Count characters (`-m`), not bytes, since a non-ASCII character such as an em dash is several bytes but one character.
+- Write the post to a file and measure the whole thing before handing it over: `node -e "console.log([...require('fs').readFileSync('discord.md','utf8').trimEnd()].length)"`. That counts characters; `wc -m` does not here, because the agent shell runs in the C locale, where it counts bytes and an em dash is three.
 - Fit it by tightening bullets and merging small fixes, never by dropping a user-facing change. Leave a few hundred characters of room for Niklas's edits.
 
 ## Marketplace version — the 1500-character discipline
 
-- Hard cap **1500 characters**. Verify before handing it over: `printf '%s' "$TEXT" | wc -c`.
+- Hard cap **1500 characters**. Write it to a file and measure it the same way as the Discord post before handing it over.
 - No `#` headers, no `` ` `` code backticks, no emoji — Marketplace renders a limited subset. Use **bold** labels (`**New**`, `**Improved**`, `**Fixed**`), *italic* for emphasis/variable names, and `-` bullets.
 - Lead with the version name in bold, then the bold-labeled groups. Keep it scannable; drop the lead-in prose and the footer links.
 
