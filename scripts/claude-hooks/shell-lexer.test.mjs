@@ -3296,7 +3296,6 @@ describe("a package runner's program word is a program word (#1819)", () => {
     `env -i"$X" 'gh pr merge 7'`,
     `env -i "$O" 'gh pr merge 7'`,
     `env --"$X" 'gh pr merge 7'`,
-    `env -- "$O" 'gh pr merge 7'`,
     `bash -c 'env "$O" "gh pr merge 7"'`,
   ])("refuses an expanding option word env may split by: %s", (c) =>
     expect(lexer.refusedForms(c).map((r) => r.form)).toContain(SPLIT),
@@ -3309,6 +3308,9 @@ describe("a package runner's program word is a program word (#1819)", () => {
     `env -C "$D" ls`,
     `env "$O"`,
     `env FOO=1 "$CMD" x`,
+    // After `--` env reads no option: the expanding word is its program (CodeRabbit CLI on #1819).
+    `env -- "$TOOL" --version`,
+    `env -- "$O" 'gh pr merge 7'`,
   ])("refuses no split in %s", (c) => expect(lexer.refusedForms(c)).toEqual([]));
   it("names the expanding word plainly", () =>
     expect(lexer.refusedForms(`env "$O" 'gh pr merge 7'`).find((r) => r.form === SPLIT)?.shape).toBe(`env "$O" …`));
@@ -3360,6 +3362,18 @@ describe("a package runner's program word is a program word (#1819)", () => {
   ])("reads the program of an abbreviated npm exec: %s", (c, via) =>
     expect(kindOf(c, "gh")).toMatchObject({ how: "wrapper", via }),
   );
+  // A quoted runner word is read as bash hands it over, not as the mask blanks
+  // it (CodeRabbit CLI on #1819).
+  it.each([
+    [`npm "exec" -- gh pr merge 7`, "npm"],
+    [`npm 'x' gh pr merge 7`, "npm"],
+    [`pnpm "exec" "gh" pr merge 7`, "pnpm"],
+  ])("reads the program behind a quoted verb: %s", (c, via) => {
+    const m = lexer.matchAt(c, lexer.cmd(/gh\s+pr\s+merge\b/));
+    expect([m?.how, m?.via]).toEqual(["wrapper", via]);
+  });
+  it("names a quoted runner flag as written", () =>
+    expect(lexer.refusedForms(`npx "-c" "gh pr merge 7"`)[0]?.shape).toBe(`npx … "-c" …`));
   it.each(["npm run-s gh", "npm ex gh pr merge 7"])("reads no program in %s", (c) =>
     expect(lexer.programKind(c, c.lastIndexOf("gh"))).toBeUndefined(),
   );
@@ -3380,12 +3394,25 @@ describe("a package runner's program word is a program word (#1819)", () => {
     "export npm_config_call='gh pr merge 7'; npx",
     "env Npm_Config_Call='gh pr merge 7' npm exec",
     "npm_config_call='gh pr merge 7' npx tsc",
+    // Every live write that reaches npm (CodeRabbit CLI on #1819).
+    "declare -x npm_config_call='gh pr merge 7'; npx",
+    "typeset -x npm_config_call='gh pr merge 7'; npx",
+    "set -a; npm_config_call='gh pr merge 7'; npx",
+    `export "npm_config_call=gh pr merge 7"; npx`,
+    `env 'npm_config_call=gh pr merge 7' npx`,
+    "$env:npm_config_call = 'gh pr merge 7'; npx",
+    "${env:NPM_CONFIG_CALL} = 'gh pr merge 7'; npx",
+    "Set-Item Env:npm_config_call 'gh pr merge 7'; npx",
+    "[Environment]::SetEnvironmentVariable('npm_config_call', 'gh pr merge 7'); npx",
   ])("refuses a call npm reads from the environment: %s", (c) =>
     expect(lexer.refusedForms(c).map((r) => r.form)).toContain(RUNNER),
   );
-  it.each(["npm_config_call=x npm run build", "npm_config_cache=x npx tsc"])("refuses nothing in %s", (c) =>
-    expect(lexer.refusedForms(c)).toEqual([]),
-  );
+  it.each([
+    "npm_config_call=x npm run build",
+    "npm_config_cache=x npx tsc",
+    "npx prettier --check npm_config_call",
+    "rg npm_config_call . && npx tsc",
+  ])("refuses nothing in %s", (c) => expect(lexer.refusedForms(c)).toEqual([]));
 
   // Item 4: xargs under a runner, in any reading of its options.
   it("refuses a string xargs fills in under a runner's second reading", () =>

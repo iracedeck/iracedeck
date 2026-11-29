@@ -48,6 +48,7 @@ import {
   refusedForms,
   resolveDir,
   respelledPrograms,
+  runnerSpec,
   segmentTokens,
   stringBounds,
   stringEnd,
@@ -139,6 +140,8 @@ function liveText(s) {
 }
 
 /** The pnpm commands whose exit code a pipe hides ({@link pipedPnpm}). */
+/** vitest at a program position (the vitest trap reads which runs it, #1819). */
+const VITEST = cmd(/vitest\b/);
 const PIPED_PNPM_RE = cmd(/pnpm\s+(?:run\s+)?(?:build|test|typecheck|lint|format)\b/);
 
 /**
@@ -718,9 +721,19 @@ export const rules = [
     // tests runs them through `scripts/test-package.mjs`, which keeps the root
     // config and its native loader. A package without a `test` script is the
     // next rule's case.
-    test: (c) =>
-      has(c, cmd(/(pnpm\s+exec\s+|npx\s+)vitest\b/)) &&
-      "Run tests as `pnpm test <path>` (or `pnpm --filter <pkg> test`): `pnpm exec vitest` and `npx vitest` drop the native config loader (.claude/rules/testing.md).",
+    // A vitest any package runner runs drops it the same (`npx -y vitest`,
+    // `npm exec vitest`, #1819): the program a runner runs is a wrapper's.
+    test: (c) => {
+      if (!/vitest/i.test(c)) return null;
+      const deny =
+        "Run tests as `pnpm test <path>` (or `pnpm --filter <pkg> test`): `pnpm exec vitest`, `npx vitest`, `npm exec vitest` and vitest under any other package runner drop the native config loader (.claude/rules/testing.md).";
+      if (has(c, cmd(/(pnpm\s+exec\s+|npx\s+)vitest\b/))) return deny;
+      for (const m of matchesAt(c, VITEST)) {
+        if (m.decoded !== undefined) excuseDecodedHit(c, VITEST, m.occurrence);
+        if (m.how === "wrapper" && runnerSpec(m.via)) return deny;
+      }
+      return null;
+    },
   },
   {
     name: "pnpm --filter on a script the package does not have",

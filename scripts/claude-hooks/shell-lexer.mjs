@@ -721,6 +721,7 @@ const PNPM_VALUES = {
     ...prefixes("--recursive", 5),
     ...prefixes("--workspace-root", 4),
   ],
+  canonical: ["--dir", "--filter", "--filter-prod", "--recursive", "--workspace-root", "--shell-mode"],
   switches: "srwhvPDg",
   longSwitches: PNPM_SWITCHES,
   alwaysMoves: true,
@@ -797,6 +798,7 @@ const NPM_VALUES = {
   attachedString: true,
   moves: "Cw",
   longMoves: [...prefixes("--prefix", 5), ...prefixes("--workspace", 4), "--workspaces"],
+  canonical: ["--prefix", "--workspace", "--workspaces", "--call"],
   switches: "afglSBDEOPHhvyqsdnp",
   longSwitches: NPM_SWITCHES,
 };
@@ -835,6 +837,7 @@ const CWD = {
   long: ["--cwd"],
   moves: "",
   longMoves: prefixes("--cwd", 4),
+  canonical: ["--cwd"],
   switches: "",
   longSwitches: new Set(["silent", "bun", "quiet", "verbose", "help", "version"]),
   alwaysMoves: true,
@@ -944,6 +947,17 @@ const FIND_EXEC = /^-exec(?:dir)?$/;
 const SCANNED_WORDS = 64;
 
 /**
+ * The full name of the runner option `name` abbreviates (#1819): itself where
+ * it is one of `spec.canonical`, else the shortest that starts with it
+ * (`--prefi` → `--prefix`, `--wor` → `--workspace`), or `undefined`.
+ */
+function canonicalOf(spec, name) {
+  const all = spec.canonical ?? [];
+  if (all.includes(name)) return name;
+  return all.filter((f) => f.startsWith(name)).sort((x, y) => x.length - y.length)[0];
+}
+
+/**
  * What `w` is as an option of a command with `spec` ({@link commandOf}):
  * `null` for a word that is none; `{ end }` for `--`; `{ stop }` for one after
  * which nothing can be read; `{ value }` when it takes the next word; `{
@@ -961,12 +975,16 @@ function readOption(spec, w) {
   if (/^--[^\s=]/.test(w)) {
     const eq = w.indexOf("=");
     const name = eq < 0 ? w : w.slice(0, eq);
-    // A package runner's option that runs the program elsewhere (#1819).
+    // A package runner's option that runs the program elsewhere (#1819), and
+    // the option an abbreviation names (`canonical`), for the readers that act on it.
     const moves = spec.longMoves?.includes(name) ? { moves: true } : {};
-    if (spec.longString?.includes(name)) return eq < 0 ? { string: true } : { string: true, attached: eq + 1 };
+    const full = (spec.longMoves?.includes(name) || spec.longString?.includes(name)) && canonicalOf(spec, name);
+    const canonical = full ? { canonical: full } : {};
+    if (spec.longString?.includes(name))
+      return eq < 0 ? { string: true, ...canonical } : { string: true, attached: eq + 1, ...canonical };
     if (spec.longExtra?.includes(name)) return { extra: true, extraAt: eq < 0 ? undefined : eq + 1 };
     const startup = spec.startup?.includes(name) ? { startup: name, startupAt: eq < 0 ? undefined : eq + 1 } : {};
-    return { value: eq < 0 && spec.long.includes(name), ...startup, ...moves };
+    return { value: eq < 0 && spec.long.includes(name), ...startup, ...moves, ...canonical };
   }
   if (/^-[A-Za-z]/.test(w) || (spec.plus && /^\+[A-Za-z]/.test(w))) {
     let string = false;
@@ -1177,9 +1195,12 @@ function stdinFrom(op, target, previous) {
  *
  * A package runner's spec (`runner`, {@link RUNNER_SPECS}, #1819) is read
  * through its verbs: its options, then a verb that switches to the verb's
- * own spec, then the program, where the reading ends. It adds `options`,
- * each option read as `{ index, value }` (the word index of its value, if it
- * takes one in the next word); `verb` and `verbs`, the last verb and all of
+ * own spec, then the program, where the reading ends. Each word is read as
+ * bash hands it over (decoded), its redirections only as written, so a quoted
+ * `"-c"` is the option and a quoted `">x"` no redirect. It adds `options`,
+ * each option read as `{ index, value, name }` (the word index of its value,
+ * if it takes one in the next word; the full name an abbreviated long option
+ * stands for, `--prefi` → `--prefix`); `verb` and `verbs`, the last verb and all of
  * them (`recursive exec`); `execs`, set once it runs a program or a
  * shell-mode string at all (an exec verb, npx, pnpm's fallback); `moves`,
  * set by an option or verb that runs the program elsewhere, or by a runner
@@ -1276,7 +1297,11 @@ export function readCommand(spec, next, forced = undefined) {
       if (++scanned > SCANNED_WORDS) break;
       continue;
     }
-    const o = options ? readOption(spec, w) : null;
+    // A runner's word as bash hands it over, so a quoted `"-c"` is its option
+    // (#1819): its redirections are read off the raw word above, so a quoted
+    // `">report"` is the script it names.
+    const ow = spec.runner ? wordValue(w) : w;
+    const o = options ? readOption(spec, ow) : null;
     // PowerShell's bare `-`, alone or as `-Command`'s string: the command is read from stdin.
     if (o?.stdinScript) {
       Object.assign(out, { script: "stdin", dash: k });
@@ -1306,7 +1331,7 @@ export function readCommand(spec, next, forced = undefined) {
       if (o.string && o.attached !== undefined) {
         Object.assign(out, { string: k, offset: o.attached, attached: true, switch: k });
         // A runner reads on to its verb: whether it runs the string at all.
-        if (spec.runner) out.options.push({ index: k });
+        if (spec.runner) out.options.push({ index: k, ...(o.canonical ? { name: o.canonical } : {}) });
         else tail = true;
         continue;
       }
@@ -1317,11 +1342,16 @@ export function readCommand(spec, next, forced = undefined) {
       // A runner's option the table does not classify: a switch here, and
       // valued in the reading that forces it (#1819 review).
       const valued = o.value || Boolean(forced?.has(at));
-      if (spec.runner && !valued && unclassified(spec, w, o)) out.unclassified.push(at);
+      if (spec.runner && !valued && unclassified(spec, ow, o)) out.unclassified.push(at);
       // A startup file's value, in the next word or attached: the first stream one names.
       const value = valued ? take() : o.startupAt === undefined ? undefined : w.slice(o.startupAt);
       if (valued && value === undefined) break;
-      if (spec.runner) out.options.push(valued ? { index: at, value: k } : { index: at });
+      if (spec.runner)
+        out.options.push({
+          index: at,
+          ...(valued ? { value: k } : {}),
+          ...(o.canonical ? { name: o.canonical } : {}),
+        });
       // Before the script word only: one after it is the script's argument
       // (`bash x.sh --rcfile /dev/stdin`, CLI check of be3d79a4b).
       if (o.startup && value !== undefined && !out.startup && out.program === undefined) {
@@ -1332,7 +1362,7 @@ export function readCommand(spec, next, forced = undefined) {
       continue;
     }
     if (stringNext && !spec.stringIsProgram) {
-      Object.assign(out, { string: k, switch: stringSwitch });
+      Object.assign(out, { string: k, switch: stringSwitch, offset: 0, attached: false });
       // A runner's string is its option's value: it reads on to its verb.
       if (spec.runner) {
         stringNext = false;
@@ -1373,7 +1403,7 @@ export function readCommand(spec, next, forced = undefined) {
       }
       Object.assign(out, { program: k, execs: true });
       // pnpm's shell mode runs the words its program word starts.
-      if (stringNext) Object.assign(out, { string: k, switch: stringSwitch });
+      if (stringNext) Object.assign(out, { string: k, switch: stringSwitch, offset: 0, attached: false });
       break;
     }
     if (!positional && out.program === undefined)
@@ -3241,20 +3271,24 @@ function fedStarts(command, text, fed, programs) {
       // Every reading of its options (#1819 review): a shell string any of
       // them finds is refused, and each program past the main one is a
       // second reading's (`alt`), which the deck-host readers do not follow.
-      const readings = runnerOf(runner, L.text, d, L.text.length);
+      // At the typed level its words are read from the command itself, at the
+      // same indices, so a quoted word (`npm "exec" …`) is read as bash hands it
+      // over rather than as the mask blanks it (CodeRabbit CLI on #1819).
+      const words = L === base ? command : L.text;
+      const readings = runnerOf(runner, words, d, L.text.length);
       const [main, ...others] = readings;
       const string = readings.find((r) => r.string !== undefined && r.execs);
       // The deck-host ask reads the shell string of pnpm, pnpx, npm and npx itself (`read`).
       const read = { read: ["pnpm", "pnpx", "npm", "npx"].includes(via) };
       if (string) {
-        const w = commandWordEnd(L.text, string.switchAt);
-        const flag = w ? (L === base ? command : L.text).slice(w.start, w.end) : "-c";
+        const w = commandWordEnd(words, string.switchAt);
+        const flag = w ? words.slice(w.start, w.end) : "-c";
         refuse(REFUSED.runner, `${name} … ${clip(flag)} …`, undefined, read);
         continue;
       }
-      // npm's `call` set in the environment, in any case or spelling the
-      // command could make it (#1819 second read): refused on any mention.
-      if (runner.envCall && readings.some((r) => r.execs) && /npm_config_call/i.test(command)) {
+      // npm's `call` set in the environment by a write the command makes, in
+      // any case (#1819 second read, {@link writesNpmCall}).
+      if (runner.envCall && readings.some((r) => r.execs) && writesNpmCall(command, text)) {
         refuse(REFUSED.runner, `npm_config_call=… ${name} …`);
         continue;
       }
@@ -3277,6 +3311,28 @@ function fedStarts(command, text, fed, programs) {
   }
   for (const [L, d, kind] of jobs) leads(L, d, kind);
   return { starts, words, decoded, quotes, quoteKinds, unclosed, refused };
+}
+
+/** An assignment to `npm_config_call` where the text is live ({@link writesNpmCall}). */
+const NPM_CALL_ASSIGNED = /(?<![\w-])npm_config_call\}?\s*\+?=/i;
+/** The same written as a quoted word (`export "npm_config_call=…"`, `env 'npm_config_call=…'`). */
+const NPM_CALL_QUOTED = /["']npm_config_call\s*\+?=/i;
+/** A PowerShell write to an environment variable whose name it may take quoted ({@link envMoves}' kin). */
+const PS_ENV_WRITER = /(?<![\w-])(?:set-item|si|new-item|ni|setenvironmentvariable)(?![\w-])/i;
+
+/**
+ * Whether `command`, whose view text is `text` (masked where the lexer is
+ * sure), writes `npm_config_call`, which npm reads as its `call` (#1819): an
+ * assignment in live text, in any case — a prefix, `export`, `declare -x`,
+ * `typeset -x`, `env NAME=…`, `set -a` then an assignment, PowerShell's
+ * `$env:` and `${env:…}` — or as a quoted word, or a PowerShell `Set-Item`,
+ * `New-Item` or `SetEnvironmentVariable` in a command naming it. A mere
+ * mention (`prettier --check npm_config_call`) is none; a quoted one shaped as
+ * an assignment counts, erring to deny.
+ */
+function writesNpmCall(command, text) {
+  if (!/npm_config_call/i.test(command)) return false;
+  return NPM_CALL_ASSIGNED.test(text) || NPM_CALL_QUOTED.test(command) || PS_ENV_WRITER.test(text);
 }
 
 /** A program word's name from where it starts ({@link fedStarts}): the rewritten text has it plain, right-aligned in its word. */
@@ -4430,18 +4486,17 @@ function envSplits(text, from) {
  * env reads no option.
  */
 function envExpands(text, from) {
-  for (let i = from, options = true, n = 0; n < SCANNED_WORDS; n++) {
+  for (let i = from, n = 0; n < SCANNED_WORDS; n++) {
     const w = commandWordEnd(text, i);
     if (!w) return undefined;
     i = w.end;
     const raw = text.slice(w.start, w.end);
     const chars = decodeWord(raw);
     const v = chars.map((x) => x.c).join("");
-    const o = options && v.startsWith("-") && v !== "-" ? readOption(ENV_OPTIONS, v) : null;
-    if (o?.end) {
-      options = false;
-      continue;
-    }
+    const o = v.startsWith("-") && v !== "-" ? readOption(ENV_OPTIONS, v) : null;
+    // Past `--` env reads no option: an expanding word there is its program,
+    // judged as one that cannot be read (CodeRabbit CLI on #1819).
+    if (o?.end) return undefined;
     if (!o) {
       if (ASSIGNMENT.test(v)) return undefined;
       return chars.some((x) => x.live) && commandWordEnd(text, i) ? raw : undefined;

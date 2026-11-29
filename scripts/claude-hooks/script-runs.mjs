@@ -206,7 +206,9 @@ const PNPM_BUILTIN =
 /** pnpm's `recursive` command and its aliases, which run what follows in every workspace package. */
 const PNPM_RECURSIVE = /^(?:recursive|multi|m)$/;
 
-const binName = (tool) => new RegExp(String.raw`^(?:\S*[\\/])?${tool}(?:@\S*)?(?:\.(?:cmd|exe|ps1))?$`);
+// Any case and any extension the lexer strips (`StreamDeck.cmd`): Windows finds a
+// program so, and the lexer hands such a program to the runner reading it (#1819).
+const binName = (tool) => new RegExp(String.raw`^(?:\S*[\\/])?${tool}(?:@\S*)?(?:\.(?:cmd|exe|ps1|bat|com))?$`, "i");
 /** Whether a word names the turbo binary: `turbo`, `turbo@2.5.0`, `node_modules/.bin/turbo.cmd`. */
 const isTurbo = (t) => binName("turbo").test(t);
 const isStreamdeck = (t) => binName("streamdeck").test(t) || /^@elgato\/cli(?:@\S*)?$/.test(t);
@@ -240,8 +242,35 @@ function forwarded(tokens) {
  * program or where a shell-mode string is. The tokens arrive decoded.
  */
 function readRunner(name, tokens) {
+  // Raw where the command gave them, so a quoted `">report"` is no redirect;
+  // otherwise each decoded word quoted back, so none is read as one either.
+  const words = tokens.raw ?? tokens.map(shellQuote);
   let i = 0;
-  return readCommand(runnerSpec(name), () => tokens[i++]);
+  return readCommand(runnerSpec(name), () => words[i++]);
+}
+
+/** `tokens.slice(a, b)`, its raw words ({@link readRunner}) sliced alongside. */
+function sliced(tokens, a, b) {
+  const out = tokens.slice(a, b);
+  if (tokens.raw) out.raw = tokens.raw.slice(a, b);
+  return out;
+}
+
+/**
+ * An option the runners' table read (`r.options` of {@link readRunner}) as
+ * `{ name, value }`: a long one by the full name an abbreviation stands for
+ * (`--prefi=x` is `--prefix`), its value attached or the next word; a short
+ * one or a cluster as written, its next word as `value`.
+ */
+function optionOf(tokens, { index, value, name }) {
+  const t = tokens[index];
+  const next = value === undefined ? undefined : tokens[value];
+  if (!t.startsWith("--")) return { name: t, value: next };
+  const eq = t.indexOf("=");
+  return {
+    name: name ?? (eq < 0 ? t : t.slice(0, eq)),
+    value: eq < 0 ? next : t.slice(eq + 1),
+  };
 }
 
 /**
@@ -269,11 +298,10 @@ function pnpmRuns(tokens, base, shell) {
   let recursive = r.verbs.some((k) => PNPM_RECURSIVE.test(tokens[k]));
   let workspaceRoot = false;
   const filters = [];
-  for (const { index, value } of r.options) {
-    const t = tokens[index];
-    const v = value === undefined ? undefined : tokens[value];
-    const attached = t.match(/^(?:--dir=|-C)(.+)$/);
-    const filter = t.match(/^(?:--filter=|--filter-prod=|-F)(.+)$/);
+  for (const opt of r.options) {
+    const { name: t, value: v } = optionOf(tokens, opt);
+    const attached = t.match(/^-C(.+)$/);
+    const filter = t.match(/^-F(.+)$/);
     if (attached) dir = resolveDir(base, attached[1], { shell });
     else if (t === "-C" || t === "--dir") dir = v ? resolveDir(base, v, { shell }) : dir;
     else if (filter) filters.push(filter[1]);
@@ -368,17 +396,13 @@ function npmRuns(tokens, base, shell) {
   let dir = base;
   const picks = [];
   let withRoot = false;
-  for (const { index, value } of r.options) {
-    const t = tokens[index];
-    const v = value === undefined ? undefined : tokens[value];
-    const attached = t.match(/^--prefix=(.+)$/);
-    const workspace = t.match(/^--workspace=(.+)$/);
-    if (attached) dir = resolveDir(base, attached[1], { shell });
-    else if (t === "--prefix" || t === "-C") dir = v ? resolveDir(base, v, { shell }) : dir;
-    else if (workspace) picks.push({ workspace: workspace[1], shell });
+  for (const opt of r.options) {
+    const { name: t, value: v } = optionOf(tokens, opt);
+    const raw = tokens[opt.index];
+    if (t === "--prefix" || t === "-C") dir = v ? resolveDir(base, v, { shell }) : dir;
     else if (t === "-w" || t === "--workspace") {
       if (v) picks.push({ workspace: v, shell });
-    } else if (/^(?:--workspaces(?:=(?!false$).*)?|-ws)$/.test(t)) picks.push({ every: true });
+    } else if (t === "-ws" || (t === "--workspaces" && !/=false$/.test(raw))) picks.push({ every: true });
     else if (t === "--include-workspace-root") withRoot = true;
   }
   if (withRoot && picks.length) picks.push({ root: true });
@@ -395,7 +419,11 @@ function npmRuns(tokens, base, shell) {
       },
     ];
   }
-  return r.execs ? execRuns("npm", tokens, r, dir, shell) : [];
+  if (!r.execs) return [];
+  // npm runs an exec in each workspace it picks (`runPath`), so what it runs
+  // is judged there ({@link placedRuns}).
+  const runs = execRuns("npm", tokens, r, dir, shell);
+  return picks.length ? runs.map((run) => ({ ...run, inWorkspaces: picks })) : runs;
 }
 
 /**
@@ -422,7 +450,7 @@ function execRuns(name, tokens, r, dir, shell) {
   const lines = r.string === undefined ? [] : shellLines(name, tokens, r, dir);
   if (r.program === undefined || r.string === r.program) return lines;
   const t = tokens[r.program];
-  const rest = tokens.slice(r.program + 1);
+  const rest = sliced(tokens, r.program + 1);
   if (isTurbo(t)) return [...lines, ...turboRuns(rest, dir, shell)];
   if (isStreamdeck(t)) return [...lines, ...streamdeckRuns(rest, dir)];
   if (isRollup(t)) return [...lines, ...rollupRuns(rest, dir)];
@@ -959,6 +987,9 @@ function deckReach(c, cwd, ctx, shell, trail, lostDir = false) {
     if (!shape && !whole && (cut === "(" || cut === "\x60"))
       if (tokens.length && !/\s$/.test(args)) tokens.push(tokens.pop().replace(/\$$/, "") + UNREAD);
       else tokens.push(UNREAD);
+    // The raw words, so the runners' table reads a quoted word as written (#1819).
+    if (!whole)
+      tokens.raw = tokens.map((t, k) => (k < words.length && wordText(words[k]) === t ? words[k] : shellQuote(t)));
     const own = read(tokens, base, shell);
     if (shape) leave();
     // What a command run over and over runs, it runs over and over: a rollup
@@ -975,7 +1006,9 @@ function deckReach(c, cwd, ctx, shell, trail, lostDir = false) {
     runs.set(m, own);
   }
   for (const m of matches)
-    for (const run of (runs.get(m) ?? []).flatMap((r) => selectedRuns(r, ctx, found))) {
+    for (const run of (runs.get(m) ?? [])
+      .flatMap((r) => placedRuns(r, ctx))
+      .flatMap((r) => selectedRuns(r, ctx, found))) {
       // A name is judged with its leftover escapes gone ({@link unescaped}):
       // `pnpm "re\`start:stream-deck"` in PowerShell runs the script.
       const name = unescaped(run.script ?? "");
@@ -1183,6 +1216,23 @@ function closeOf(text, open, live) {
 
 /** A pnpm script selector, `/<regex>/`: pnpm runs every script whose name the pattern matches. */
 const SCRIPT_SELECTOR = /^\/(.+)\/$/;
+
+/**
+ * The places an npm exec run under `-w` / `--workspace` / `--workspaces`
+ * (`inWorkspaces`, #1819) is judged in: each workspace its picks select, read
+ * as `npm run`'s are ({@link runManifests}), or every package and the root
+ * where none resolves; any other run where it is.
+ */
+function placedRuns(run, ctx) {
+  if (!run.inWorkspaces || !ctx.scriptsAt) return [run];
+  const dirs = (picks) =>
+    runManifests({ dir: run.dir, picks }, ctx)
+      .filter(Boolean)
+      .map((m) => m.dir);
+  const at = dirs(run.inWorkspaces);
+  const all = at.length ? at : dirs([{ every: true }]);
+  return (all.length ? all : [run.dir]).map((dir) => ({ ...run, dir, inWorkspaces: undefined }));
+}
 
 /**
  * The runs a pnpm script selector stands for (#1526 PR review): `pnpm run

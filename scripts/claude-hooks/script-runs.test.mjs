@@ -369,3 +369,52 @@ describe("a shell wrapper's string is judged whole, with its own cds (#1634)", (
     expect(deckFindings("echo 'pnpm dev:voices' | bash", ROOT, trees, BASH)).toEqual([]);
   });
 });
+
+// #1819 CodeRabbit CLI round: the runners' table as the deck-host readers walk it.
+describe("the runners' table under the deck-host readers (#1819)", () => {
+  const DEMO = path.join(ROOT, "packages", "demo");
+  const manifests = {
+    [ROOT]: { name: "root", scripts: { x: "echo root", ">report": "pnpm relink:stream-deck" } },
+    [DEMO]: { name: "@fixture/demo", scripts: { x: "pnpm relink:stream-deck", build: "pnpm relink:stream-deck" } },
+  };
+  const scriptsAt = (dir) => {
+    for (let d = dir; ; d = path.dirname(d)) {
+      if (manifests[d]) return { dir: d, ...manifests[d] };
+      if (path.dirname(d) === d) return undefined;
+    }
+  };
+  const c = ctx({}, { scriptsAt, workspaceDirs: () => [DEMO] });
+  const kinds = (command) => deckFindings(command, ROOT, c, BASH).map((f) => f.kind);
+
+  it("reads a quoted operand as the script, and a bare redirect as none", () => {
+    expect(kinds(`npm run ">report"`)).toContain("relink");
+    expect(kinds(`npm run ">report" > out.log`)).toContain("relink");
+    expect(kinds(`npm run x >report`)).toEqual([]);
+  });
+
+  it("hands a mixed-case Windows name over to the runner's reader", () => {
+    expect(kinds("npx StreamDeck.cmd link x")).toContain("relink");
+    expect(kinds("npx STREAMDECK.CMD link x")).toContain("relink");
+    expect(kinds("pnpm exec StreamDeck.ps1 link x")).toContain("relink");
+  });
+
+  it("judges npm exec in each workspace it picks", () => {
+    expect(kinds("npm exec -w packages/demo -- node --run x")).toContain("relink");
+    expect(kinds("npm exec --workspace=@fixture/demo -- node --run x")).toContain("relink");
+    expect(kinds("npm exec -w nowhere -- node --run x")).toContain("relink");
+    expect(kinds("npm exec -- node --run x")).toEqual([]);
+  });
+
+  it("reads an abbreviated option as the option it names", () => {
+    expect(kinds("npm --prefi=packages/demo run build")).toEqual(kinds("npm --prefix=packages/demo run build"));
+    expect(kinds("npm --prefi=packages/demo run build")).toContain("relink");
+    expect(kinds("pnpm --di=packages/demo build")).toEqual(kinds("pnpm --dir=packages/demo build"));
+    expect(kinds("pnpm --di=packages/demo build")).toContain("relink");
+    expect(kinds("pnpm --fil=@fixture/demo build")).toEqual(kinds("pnpm --filter=@fixture/demo build"));
+    expect(kinds("pnpm --fil=@fixture/demo build")).toContain("relink");
+  });
+
+  it("reads a later --call in place of an attached earlier one", () => {
+    expect(kinds(`npx --call='echo first' --call 'pnpm relink:stream-deck'`)).toContain("relink");
+  });
+});

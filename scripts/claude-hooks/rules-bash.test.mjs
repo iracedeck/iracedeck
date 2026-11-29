@@ -6145,7 +6145,7 @@ describe("a package runner's program word reaches every guard (#1819)", () => {
     // second reading that finds nothing a rule names.
     "pnpm --silent exec tsc",
     "pnpm --stream -r build",
-    "npx -y vitest",
+    "npx -y prettier --check .",
     "npx --tag x tsc --noEmit",
     "npm explore vitest",
   ])("passes %s", (c) => passes(c));
@@ -6202,6 +6202,21 @@ describe("a package runner's program word reaches every guard (#1819)", () => {
   // Their own rules, judged as before #1819.
   it("keeps the vitest trap and the filter rule's verdicts", () => {
     expect(deny("npx vitest run x")).toMatch(/drop the native config loader/);
+    // Any runner's vitest drops the native config loader (CodeRabbit CLI on #1819).
+    for (const c of [
+      "npx -y vitest",
+      "pnpm --silent exec vitest run x",
+      "npm exec vitest",
+      "npm exec -- vitest -t x",
+      "pnpm dlx vitest",
+      "yarn exec vitest",
+      "bunx vitest",
+      "npx --tag x vitest",
+      "bash -c 'npx -y vitest'",
+    ])
+      expect(deny(c), c).toMatch(/drop the native config loader/);
+    passes("npx prettier --check vitest");
+    passes("pnpm exec tsc -p vitest");
     expect(deny("pnpm exec vitest run x")).toMatch(/drop the native config loader/);
     passes(
       "pnpm --filter @iracedeck/logger test",
