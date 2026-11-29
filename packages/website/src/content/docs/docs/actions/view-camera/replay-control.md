@@ -7,7 +7,7 @@ sidebar:
     variant: tip
 ---
 
-Complete command over iRacing's replay system. Playback transport, progressive speed control, and session / lap / incident / car navigation are all available as selectable modes on a single action. Every mode uses the iRacing SDK replay and camera commands and needs no key binding, except Next Car and Previous Car, which press iRacing's own Next Car / Previous Car keys (see [Next Car](#next-car)).
+Complete command over iRacing's replay system. Playback transport, progressive speed control, and session / lap / incident / car navigation are all available as selectable modes on a single action. Every mode uses the iRacing SDK replay and camera commands and needs no key binding, except Next Car and Previous Car, which press iRacing's own Next Car / Previous Car keys (see [Next Car](#next-car)), and Focus Car (pick from grid), which opens a Stream Deck profile.
 
 Replay Control is also the one action for choosing which car the camera watches: your own, the next or previous car on track or by car number, the leader, the latest incident, the most exciting car, a race position or a car number, or a car picked from a grid. These camera modes — [Jump to My Car](#jump-to-my-car), Next Car and Previous Car, the two Number Order modes, the three Focus modes, the two Switch by modes and Focus Car (pick from grid) — work live as well as in a replay, and so do the dial's car modes and camera gestures ([On a dial](#on-a-dial)). They used to be in [Camera Controls](/docs/actions/view-camera/camera-focus/#moved-to-replay-control), where keys and dials already set to one keep working.
 
@@ -645,7 +645,7 @@ Leading zeros are part of the number: `07` and `7` are different cars, so type t
 
 #### Details
 
-- **Method:** iRacing API — the camera switch
+- **Method:** Opens the Car Selector profile — no iRacing command
 - **Dial:** No rotation support
 - **Default binding:** No keyboard binding
 - **Telemetry-aware icon:** No
