@@ -2188,6 +2188,57 @@ describe("CameraDialSurface", () => {
       expect(decodeLast(ctx)).toContain(">#99<");
     });
 
+    it("follows the player's car mid-hold: the strip names the car the release would focus (#1806)", async () => {
+      const { surface, ctx, settings } = await heldDial(
+        "hp5c",
+        { mode: "camera" },
+        makeHost({ getTelemetry: vi.fn(() => PLAYER_TELEMETRY as never) }),
+      );
+
+      surface.down(ctx as never, settings);
+      vi.advanceTimersByTime(500);
+      expect(decodeLast(ctx)).toContain(">#99<");
+
+      // Still held: the session info now names #3 as the player's car.
+      mockMyCar.value = "3";
+      await vi.advanceTimersByTimeAsync(200);
+      surface.onTelemetry("hp5c", PLAYER_TELEMETRY as never);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(decodeLast(ctx)).toContain(">#3<");
+      expect(decodeLast(ctx)).not.toContain(">#99<");
+      expect(decodeLast(ctx)).toContain('data-pending-bar="true"');
+    });
+
+    it("drops the preview mid-hold when the player's car is no longer known, and brings no stale one back (#1806)", async () => {
+      const { surface, ctx, settings } = await heldDial(
+        "hp5d",
+        { mode: "camera" },
+        makeHost({ getTelemetry: vi.fn(() => PLAYER_TELEMETRY as never) }),
+      );
+
+      surface.down(ctx as never, settings);
+      vi.advanceTimersByTime(500);
+      expect(decodeLast(ctx)).toContain(">#99<");
+
+      mockMyCar.value = null;
+      await vi.advanceTimersByTimeAsync(200);
+      surface.onTelemetry("hp5d", PLAYER_TELEMETRY as never);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(decodeLast(ctx)).not.toContain(">#99<");
+      expect(decodeLast(ctx)).not.toContain("data-pending-bar");
+      expect(surface["contextsState"].get("hp5d")?.preview).toBeNull();
+
+      // The car back before the release: the preview stays gone.
+      mockMyCar.value = "99";
+      await vi.advanceTimersByTimeAsync(200);
+      surface.onTelemetry("hp5d", PLAYER_TELEMETRY as never);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(decodeLast(ctx)).not.toContain(">#99<");
+    });
+
     it("previews nothing for focus-my-car when the host's my-car reader names no car", async () => {
       mockMyCar.value = null;
       const { surface, ctx, settings, host } = await heldDial(

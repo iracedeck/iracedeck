@@ -724,6 +724,8 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
 
     if (!ctx) return;
 
+    this.revalidatePreview(ctx);
+
     const sig = this.displayedSignature(ctx);
 
     if (sig === ctx.lastRenderSig) return;
@@ -882,6 +884,18 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
     });
 
     return true;
+  }
+
+  /**
+   * A preview showing is worked out again from the state now (#1806), so the
+   * strip keeps naming what the release would do: Focus My Car's number
+   * follows the player's car, and goes when the session info no longer names
+   * one, since the release then sends nothing. A preview that goes is not
+   * brought back by a car coming back before the release; the release reverts
+   * the strip as usual.
+   */
+  private revalidatePreview(ctx: CameraDialContext): void {
+    if (ctx.preview !== null) ctx.preview = this.pendingPreviewFor(ctx);
   }
 
   /** The hold ended (release or push+turn) with the preview up: an ordinary render restores the strip. */
@@ -1440,6 +1454,8 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
     const canvas = ctx.action.dialCanvas();
 
     if (!canvas) return;
+
+    this.revalidatePreview(ctx);
 
     // Snapshot the signature of the state being RENDERED before the push:
     // recomputing it after the await would record whatever telemetry arrived
