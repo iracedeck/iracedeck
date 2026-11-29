@@ -13,8 +13,8 @@
  *
  * Placement mirrors the disconnected badge (#1599): a 40×40 rounded plate,
  * inset 8 from the top and the right of the 144×144 key (x 96–136, y 8–48),
- * scaled by the canvas's shorter side, with an optional `badgeScale` for a dial
- * screen. It keeps clear of the centre (the #612 ⚠), the top-left (the
+ * scaled by the canvas's shorter side, or at a total `scale` for a dial screen
+ * (deck-core's `CORNER_BADGE_SCALE`). It keeps clear of the centre (the #612 ⚠), the top-left (the
  * disconnected badge) and the bottom title band.
  *
  * It yields to the "A" automatic-mode badge, which owns the same corner: the
@@ -64,7 +64,8 @@ export type DeprecationBadgeOptions = CornerBadgeOptions;
 
 /**
  * The overlay for a canvas: the badge, scaled by the canvas's shorter side
- * (times `badgeScale` when given) and anchored at its top-right corner
+ * (times `badgeScale` when given), or at the total `scale` when that is given,
+ * and anchored at its top-right corner
  * (respecting a non-zero viewBox origin). Draws whatever the image shows; the
  * "A"-badge yield is the builder's ({@link deprecationOverlay}).
  */

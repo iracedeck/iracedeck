@@ -90,6 +90,36 @@ describe("deprecationOverlaySvg", () => {
     );
   });
 
+  it("places the plate where a total scale says, on the strip and on the knob", () => {
+    // The plate is x 96–136, y 8–48 on the 144 canvas, so at a total s on a canvas
+    // of width W it spans x W − 48s … W − 8s and y 8s … 48s.
+    const plate = (svg: string): { x0: number; x1: number; y0: number; y1: number } => {
+      const [, tx, ty, s] = svg
+        .match(/^<g transform="translate\(([-\d.]+), ([-\d.]+)\) scale\(([-\d.]+)\)">/)!
+        .map(Number);
+
+      return { x0: tx + 96 * s, x1: tx + 136 * s, y0: ty + 8 * s, y1: ty + 48 * s };
+    };
+    const strip = plate(deprecationOverlaySvg({ x: 0, y: 0, width: 200, height: 100 }, { scale: 0.694 }));
+    const knob = plate(deprecationOverlaySvg({ x: 0, y: 0, width: 176, height: 112 }, { scale: 0.58 }));
+
+    expect(strip.x0).toBeCloseTo(200 - 48 * 0.694, 6);
+    expect(strip.x1).toBeCloseTo(200 - 8 * 0.694, 6);
+    expect(strip.y0).toBeCloseTo(8 * 0.694, 6);
+    expect(strip.y1).toBeCloseTo(48 * 0.694, 6);
+    expect(knob.x0).toBeCloseTo(176 - 48 * 0.58, 6);
+    expect(knob.x1).toBeCloseTo(176 - 8 * 0.58, 6);
+    expect(knob.y1).toBeCloseTo(48 * 0.58, 6);
+  });
+
+  it("passes a total scale through the builder", () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 112"><g/></svg>';
+
+    expect(applyOverlays(svg, [deprecationOverlay({ scale: 0.58 })])).toContain(
+      `<g transform="translate(${round(176 - 144 * 0.58)}, 0) scale(0.58)">${DEPRECATION_BADGE}</g>`,
+    );
+  });
+
   it("multiplies in badgeScale, keeping the plate's right inset in proportion", () => {
     const scale = (112 / 144) * 0.55;
 

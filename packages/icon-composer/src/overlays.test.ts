@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { DEPRECATION_BADGE, deprecationOverlay } from "./deprecation-badge.js";
 import { DISCONNECTED_BADGE, disconnectedOverlay, disconnectedOverlaySvg } from "./disconnected-look.js";
 import type { SvgViewBox } from "./icon-template.js";
-import { applyOverlays, type OverlayBuilder, placeCornerBadge } from "./overlays.js";
+import { applyOverlays, type CornerBadgeOptions, type OverlayBuilder, placeCornerBadge } from "./overlays.js";
 import { dataUriToSvg, isDataUri, svgToDataUri } from "./svg-utils.js";
 
 // The real conversions, wrapped so a test can count the decodes and encodes.
@@ -213,6 +213,42 @@ describe("placeCornerBadge", () => {
     expect(placeCornerBadge({ x: -10, y: 20, width: 144, height: 144 }, BADGE, "top-right")).toBe(
       `<g transform="translate(-10, 20) scale(1)">${BADGE}</g>`,
     );
+  });
+
+  it("takes scale as the total, instead of the canvas fit, keeping the corner", () => {
+    // The strip at a total 0.694: the authored 144 canvas is 99.936 wide, its right edge on x 200.
+    expect(placeCornerBadge({ x: 0, y: 0, width: 200, height: 100 }, BADGE, "top-right", { scale: 0.694 })).toBe(
+      `<g transform="translate(100.064, 0) scale(0.694)">${BADGE}</g>`,
+    );
+    // The knob at a total 0.58, top-left: the fit (112/144) plays no part.
+    expect(placeCornerBadge({ x: 0, y: 0, width: 176, height: 112 }, BADGE, "top-left", { scale: 0.58 })).toBe(
+      `<g transform="translate(0, 0) scale(0.58)">${BADGE}</g>`,
+    );
+  });
+
+  it("anchors a total scale against a non-zero viewBox origin", () => {
+    expect(placeCornerBadge({ x: 10, y: -5, width: 200, height: 100 }, BADGE, "top-right", { scale: 0.5 })).toBe(
+      `<g transform="translate(138, -5) scale(0.5)">${BADGE}</g>`,
+    );
+  });
+
+  it("returns the badge bare at a total scale of 1 on the 144 canvas", () => {
+    expect(placeCornerBadge({ x: 0, y: 0, width: 144, height: 144 }, BADGE, "top-right", { scale: 1 })).toBe(BADGE);
+  });
+
+  it("lets scale win when a caller passes both past the type", () => {
+    const both = { scale: 0.694, badgeScale: 0.5 } as unknown as CornerBadgeOptions;
+
+    expect(placeCornerBadge({ x: 0, y: 0, width: 200, height: 100 }, BADGE, "top-right", both)).toBe(
+      placeCornerBadge({ x: 0, y: 0, width: 200, height: 100 }, BADGE, "top-right", { scale: 0.694 }),
+    );
+  });
+
+  it("refuses both options at the type level", () => {
+    // @ts-expect-error -- a total scale and a fit multiplier together are a caller's error.
+    const both: CornerBadgeOptions = { scale: 0.694, badgeScale: 0.5 };
+
+    expect(both).toBeDefined();
   });
 
   it("treats a badgeScale of 1 as no extra scale", () => {

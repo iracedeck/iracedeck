@@ -123,22 +123,40 @@ function lengthAttribute(tag: string, name: string): number | undefined {
   return Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
-/** Options every corner badge takes. */
-export interface CornerBadgeOptions {
-  /**
-   * Multiplies the badge's size after it is scaled to the canvas, for a canvas
-   * whose own furniture needs a smaller (or larger) badge, such as a dial
-   * screen. Absent, the badge takes the canvas's shorter side / 144.
-   */
-  readonly badgeScale?: number;
-}
+/**
+ * Options every corner badge takes: at most one of two ways to size it.
+ *
+ * - `badgeScale` multiplies the badge's size AFTER it is fitted to the canvas
+ *   (the canvas's shorter side / 144), for a canvas whose own furniture needs a
+ *   smaller or larger badge than the fit.
+ * - `scale` is the badge's TOTAL scale relative to the 144 canvas it is
+ *   authored for, used INSTEAD of the fit: `0.694` draws the 40 px plate
+ *   27.76 px wide on any canvas. A dial screen passes this, from deck-core's
+ *   per-canvas `CORNER_BADGE_SCALE`, so a measured size lands exactly.
+ *
+ * The type refuses both at once. Should a caller get both past it (through an
+ * `any`), `scale` wins and `badgeScale` is ignored, since a total states the
+ * final size. Absent both, the badge takes the canvas's shorter side / 144.
+ */
+export type CornerBadgeOptions =
+  | {
+      /** Multiplies the canvas fit (shorter side / 144). */
+      readonly badgeScale?: number;
+      readonly scale?: never;
+    }
+  | {
+      /** The total scale relative to the 144 authoring canvas, used instead of the fit. */
+      readonly scale?: number;
+      readonly badgeScale?: never;
+    };
 
 /**
  * Place a badge authored for the 144×144 canvas in one top corner of a canvas:
- * scaled by the canvas's shorter side / 144 (times `badgeScale` when given) and
- * anchored at the canvas's top-left or top-right corner, so the badge keeps its
- * authored inset from that corner. A non-zero viewBox origin is respected. On
- * the 144 canvas at origin 0, 0 with no extra scale the badge is returned bare.
+ * scaled by the canvas's shorter side / 144 (times `badgeScale` when given), or
+ * by `scale` alone when that is given, and anchored at the canvas's top-left or
+ * top-right corner, so the badge keeps its authored inset from that corner, in
+ * proportion. A non-zero viewBox origin is respected. On the 144 canvas at
+ * origin 0, 0 at a total scale of 1 the badge is returned bare.
  */
 export function placeCornerBadge(
   box: SvgViewBox,
@@ -146,8 +164,7 @@ export function placeCornerBadge(
   corner: "top-left" | "top-right",
   options?: CornerBadgeOptions,
 ): string {
-  const fit = Math.min(box.width, box.height) / BADGE_CANVAS;
-  const scale = options?.badgeScale === undefined ? fit : fit * options.badgeScale;
+  const scale = badgeTotalScale(box, options);
   const x = corner === "top-left" ? box.x : box.x + box.width - BADGE_CANVAS * scale;
   const y = box.y;
 
@@ -156,6 +173,15 @@ export function placeCornerBadge(
   }
 
   return `<g transform="translate(${round(x)}, ${round(y)}) scale(${round(scale)})">${badge}</g>`;
+}
+
+/** A badge's total scale on a canvas: `scale` when given, else the canvas fit times `badgeScale`. */
+function badgeTotalScale(box: SvgViewBox, options: CornerBadgeOptions | undefined): number {
+  if (options?.scale !== undefined) return options.scale;
+
+  const fit = Math.min(box.width, box.height) / BADGE_CANVAS;
+
+  return options?.badgeScale === undefined ? fit : fit * options.badgeScale;
 }
 
 /** Trim transform and coordinate values to a stable, compact precision. */

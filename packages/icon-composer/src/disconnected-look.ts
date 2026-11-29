@@ -91,8 +91,8 @@ export const DISCONNECTED_BADGE: string = `<g>${plate(PLATE_RED)}${plug(GLYPH_LI
 
 /**
  * The overlay for a canvas: the full-canvas dim rectangle, then the badge,
- * scaled by the canvas's shorter side (times `badgeScale` when given) and
- * anchored at its top-left corner (respecting a non-zero viewBox origin).
+ * scaled by the canvas's shorter side (times `badgeScale` when given), or at
+ * the total `scale` when that is given, and anchored at its top-left corner (respecting a non-zero viewBox origin).
  */
 export function disconnectedOverlaySvg(box: SvgViewBox, options?: CornerBadgeOptions): string {
   const dim = `<rect x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" fill="#000000" fill-opacity="${DISCONNECTED_DIM_OPACITY}"/>`;
@@ -104,7 +104,7 @@ export function disconnectedOverlaySvg(box: SvgViewBox, options?: CornerBadgeOpt
  * The disconnected look as an {@link OverlayBuilder} for `applyOverlays`, so a
  * caller drawing more than one decoration decodes the image once. Without
  * options it draws exactly what {@link applyDisconnectedLook} draws; a dial
- * passes its canvas's `badgeScale`.
+ * passes its canvas's total `scale`.
  */
 export function disconnectedOverlay(options?: CornerBadgeOptions): OverlayBuilder {
   return (box) => disconnectedOverlaySvg(box, options);
