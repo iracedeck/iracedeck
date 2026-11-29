@@ -1,5 +1,6 @@
 /**
- * Unit tests for the canonical race order's source selection (issue #974).
+ * Unit tests for the canonical race order's source selection (issue #974) and
+ * the source it reports beside the order (issue #1758).
  *
  * Fixtures are lifted from real pre-green captures in `local/` (gitignored, so
  * the numbers are inlined here):
@@ -64,9 +65,15 @@ function paradeLapTelemetry(): TelemetryData {
 }
 
 describe("calculateCanonicalRacePositions", () => {
-  it("holds the qualifying grid order through the parade lap", () => {
-    const order = calculateCanonicalRacePositions(createInitialState(), paradeLapTelemetry(), PARADE_GRID, true);
+  it("holds the qualifying grid order through the parade lap, as the grid source", () => {
+    const { positions: order, source } = calculateCanonicalRacePositions(
+      createInitialState(),
+      paradeLapTelemetry(),
+      PARADE_GRID,
+      true,
+    );
 
+    expect(source).toBe("grid");
     expect(order[6]).toBe(1);
     expect(order[5]).toBe(2);
     expect(order[14]).toBe(3);
@@ -76,12 +83,17 @@ describe("calculateCanonicalRacePositions", () => {
   it("does not let the two cars already past start/finish invert the front row", () => {
     // The lap-progress order would rank carIdx 5 P1 and carIdx 6 P2 — the grid
     // says the opposite, and the grid is right until the green flies.
-    const live = calculateCanonicalRacePositions(createInitialState(), paradeLapTelemetry(), null, true);
+    const live = calculateCanonicalRacePositions(createInitialState(), paradeLapTelemetry(), null, true).positions;
 
     expect(live[5]).toBe(1);
     expect(live[6]).toBe(2);
 
-    const gridOrder = calculateCanonicalRacePositions(createInitialState(), paradeLapTelemetry(), PARADE_GRID, true);
+    const gridOrder = calculateCanonicalRacePositions(
+      createInitialState(),
+      paradeLapTelemetry(),
+      PARADE_GRID,
+      true,
+    ).positions;
 
     expect(gridOrder[5]).toBe(2);
     expect(gridOrder[6]).toBe(1);
@@ -94,7 +106,7 @@ describe("calculateCanonicalRacePositions", () => {
     (tel.CarIdxLapDistPct as number[])[0] = -1;
     (tel.CarIdxTrackSurface as number[])[0] = TrkLoc.NotInWorld;
 
-    const order = calculateCanonicalRacePositions(createInitialState(), tel, PARADE_GRID, true);
+    const order = calculateCanonicalRacePositions(createInitialState(), tel, PARADE_GRID, true).positions;
 
     expect(order[0]).toBe(9);
   });
@@ -102,7 +114,12 @@ describe("calculateCanonicalRacePositions", () => {
   it("leaves a car with no grid entry unranked", () => {
     // The pace car never appears in QualifyResultsInfo, so it cannot occupy a
     // slot in the pre-green order the way it does in the live one.
-    const order = calculateCanonicalRacePositions(createInitialState(), paradeLapTelemetry(), PARADE_GRID, true);
+    const order = calculateCanonicalRacePositions(
+      createInitialState(),
+      paradeLapTelemetry(),
+      PARADE_GRID,
+      true,
+    ).positions;
 
     expect(order[11]).toBe(0);
     expect(order[12]).toBe(0);
@@ -113,26 +130,33 @@ describe("calculateCanonicalRacePositions", () => {
     const lc = new Array<number>(30).fill(-1);
     const dp = new Array<number>(30).fill(-1);
     const standingGrid = grid([23, 21, 11, 18, 2, 25, 6, 7, 16, 26]);
-    const order = calculateCanonicalRacePositions(
+    const { positions: order, source } = calculateCanonicalRacePositions(
       createInitialState(),
       mkTel(SessionState.GetInCar, lc, dp),
       standingGrid,
       true,
     );
 
+    expect(source).toBe("grid");
     expect(order[23]).toBe(1);
     expect(order[21]).toBe(2);
     expect(order[26]).toBe(10);
   });
 
-  it("switches to the live running order once the green flies", () => {
+  it("switches to the live running order, as the live source, once the green flies", () => {
     const racing = mkTel(
       SessionState.Racing,
       [1, 1, 1, 1, 1, 1, 1, 1, 1],
       [0.5, 0.1, 0.2, 0.3, 0.4, 0.6, 0.7, 0.8, 0.9],
     );
-    const order = calculateCanonicalRacePositions(createInitialState(), racing, PARADE_GRID, true);
+    const { positions: order, source } = calculateCanonicalRacePositions(
+      createInitialState(),
+      racing,
+      PARADE_GRID,
+      true,
+    );
 
+    expect(source).toBe("live");
     expect(order[8]).toBe(1); // furthest round the lap
     expect(order[1]).toBe(9); // least far
   });
@@ -140,23 +164,43 @@ describe("calculateCanonicalRacePositions", () => {
   it("keeps the live order in non-race sessions even before the green", () => {
     // A stale grid from an earlier qualifying session must not leak into a
     // practice / qualifying display.
-    const order = calculateCanonicalRacePositions(createInitialState(), paradeLapTelemetry(), PARADE_GRID, false);
+    const { positions: order, source } = calculateCanonicalRacePositions(
+      createInitialState(),
+      paradeLapTelemetry(),
+      PARADE_GRID,
+      false,
+    );
 
+    expect(source).toBe("live");
     expect(order[5]).toBe(1);
     expect(order[6]).toBe(2);
   });
 
-  it("falls back to the live order when the grid cannot be resolved", () => {
+  it("falls back to the live order, as the live source, when the grid cannot be resolved", () => {
+    // Pre-green does not settle the source (#1758): only a grid the grid
+    // branch actually returned is "grid".
     const noGrid = { QualifyResultsInfo: { Results: [] } };
-    const order = calculateCanonicalRacePositions(createInitialState(), paradeLapTelemetry(), noGrid, true);
+    const { positions: order, source } = calculateCanonicalRacePositions(
+      createInitialState(),
+      paradeLapTelemetry(),
+      noGrid,
+      true,
+    );
 
+    expect(source).toBe("live");
     expect(order[5]).toBe(1);
     expect(order[6]).toBe(2);
   });
 
-  it("falls back to the live order when there is no session info at all", () => {
-    const order = calculateCanonicalRacePositions(createInitialState(), paradeLapTelemetry(), null, true);
+  it("falls back to the live order, as the live source, when there is no session info at all", () => {
+    const { positions: order, source } = calculateCanonicalRacePositions(
+      createInitialState(),
+      paradeLapTelemetry(),
+      null,
+      true,
+    );
 
+    expect(source).toBe("live");
     expect(order[5]).toBe(1);
   });
 });
@@ -194,9 +238,9 @@ describe("isQualifyingGridPhase", () => {
     const telemetry = paradeLapTelemetry();
 
     expect(isQualifyingGridPhase(telemetry, true)).toBe(true);
-    expect(calculateCanonicalRacePositions(createInitialState(), telemetry, PARADE_GRID, true)[6]).toBe(1);
+    expect(calculateCanonicalRacePositions(createInitialState(), telemetry, PARADE_GRID, true).positions[6]).toBe(1);
     expect(isQualifyingGridPhase(telemetry, false)).toBe(false);
-    expect(calculateCanonicalRacePositions(createInitialState(), telemetry, PARADE_GRID, false)[5]).toBe(1);
+    expect(calculateCanonicalRacePositions(createInitialState(), telemetry, PARADE_GRID, false).positions[5]).toBe(1);
   });
 });
 
@@ -211,29 +255,32 @@ describe("calculateCanonicalRacePositions — a replay frame's progress (#1682)"
     } as unknown as TelemetryData;
   }
 
-  it("ranks by the replay readings when it is handed them", () => {
-    expect(calculateCanonicalRacePositions(createInitialState(), racing(), null, true, [7.0, 7.5, 7.2])).toEqual([
-      3,
-      1,
-      2,
-    ]);
+  it("ranks by the replay readings, as the replay source, when it is handed them", () => {
+    expect(calculateCanonicalRacePositions(createInitialState(), racing(), null, true, [7.0, 7.5, 7.2])).toEqual({
+      positions: [3, 1, 2],
+      source: "replay",
+    });
   });
 
-  it("ranks raw, through the frozen order, without them", () => {
-    expect(calculateCanonicalRacePositions(createInitialState(), racing(), null, true, null)).toEqual([1, 2, 3]);
-    expect(calculateCanonicalRacePositions(createInitialState(), racing(), null, true)).toEqual([1, 2, 3]);
+  it("ranks raw, through the frozen order and as the live source, without them", () => {
+    expect(calculateCanonicalRacePositions(createInitialState(), racing(), null, true, null)).toEqual({
+      positions: [1, 2, 3],
+      source: "live",
+    });
+    expect(calculateCanonicalRacePositions(createInitialState(), racing(), null, true)).toEqual({
+      positions: [1, 2, 3],
+      source: "live",
+    });
   });
 
   it("leaves a car with no reading out of the order", () => {
-    expect(calculateCanonicalRacePositions(createInitialState(), racing(), null, true, [null, 7.5, 7.2])).toEqual([
-      0,
-      1,
-      2,
-    ]);
+    expect(
+      calculateCanonicalRacePositions(createInitialState(), racing(), null, true, [null, 7.5, 7.2]).positions,
+    ).toEqual([0, 1, 2]);
   });
 
-  it("serves the qualifying grid before the green all the same", () => {
-    const order = calculateCanonicalRacePositions(
+  it("serves the qualifying grid, as the grid source, before the green all the same", () => {
+    const { positions: order, source } = calculateCanonicalRacePositions(
       createInitialState(),
       paradeLapTelemetry(),
       PARADE_GRID,
@@ -241,6 +288,7 @@ describe("calculateCanonicalRacePositions — a replay frame's progress (#1682)"
       new Array<number>(21).fill(1),
     );
 
+    expect(source).toBe("grid");
     expect(order[6]).toBe(1);
   });
 });

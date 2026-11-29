@@ -46,7 +46,7 @@ import { YELLOW_CLEARED_HOLD_MS } from "./diff/flags.js";
 import { INCIDENT_BURST_QUIET_MS } from "./diff/incidents.js";
 import { updatePositionTracking } from "./diff/race-finish.js";
 import { stepReplayProgress } from "./diff/replay-progress.js";
-import { calculateCanonicalRacePositions } from "./race-order.js";
+import { calculateCanonicalRacePositions, type CanonicalRaceOrder } from "./race-order.js";
 import type { TranslatorState } from "./state.js";
 import {
   _resetSimEventsIracing,
@@ -1192,8 +1192,8 @@ describe("sim-events-iracing translator", () => {
       // The leader check runs before the tracking update (#1278), so the order
       // step's is the second computation of the tick.
       expect(calculateSpy).toHaveBeenCalledTimes(2);
-      const leaderCheck = calculateSpy.mock.results[0]?.value as number[];
-      const orderStep = calculateSpy.mock.results[1]?.value as number[];
+      const leaderCheck = (calculateSpy.mock.results[0]?.value as CanonicalRaceOrder).positions;
+      const orderStep = (calculateSpy.mock.results[1]?.value as CanonicalRaceOrder).positions;
 
       expect(leaderCheck).not.toBe(orderStep);
       expect(getLiveRacePositions()).toBe(orderStep);
@@ -1216,7 +1216,7 @@ describe("sim-events-iracing translator", () => {
       // Car 0 passes car 2 and car 1, every car advancing less than a
       // teleport's jump in the tick, so nobody freezes.
       controller.__tick(raceTick([0.34, 0.33, 0.32, 0.51]));
-      const orderStep = calculateSpy.mock.results.at(-1)?.value as number[];
+      const orderStep = (calculateSpy.mock.results.at(-1)?.value as CanonicalRaceOrder).positions;
 
       expect(getLiveRacePositions()).toBe(orderStep);
       expect(getLiveRacePositions()).toEqual([1, 2, 3, 4]);
@@ -1326,7 +1326,7 @@ describe("sim-events-iracing translator", () => {
       expect(trackingSpy).toHaveBeenCalledTimes(2);
       expect(readsInSessionChanged).toEqual([[3, 1, 2, 4]]);
 
-      const fresh = realCalculate(translatorState(), sessionChange, RACE_INFO, true);
+      const fresh = realCalculate(translatorState(), sessionChange, RACE_INFO, true).positions;
 
       expect(fresh).toEqual([2, 4, 1, 3]);
       expect(getLiveRacePositions()).toEqual(fresh);
@@ -1442,7 +1442,7 @@ describe("sim-events-iracing translator", () => {
               if (!wasFrozen && state.positionFrozen.has(TOWED_CAR)) towedFrozenAt.push(tickIndex);
 
               expect(getLiveRacePositions(), `tick ${tickIndex}`).toEqual(
-                realCalculate(state, tick, sessionInfo, true),
+                realCalculate(state, tick, sessionInfo, true).positions,
               );
             }
           }

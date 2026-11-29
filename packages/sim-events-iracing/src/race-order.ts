@@ -29,6 +29,13 @@
  * Ordering the formation by `CarIdxLapDistPct` swaps every single grid pair —
  * measured on a real capture, all ten rows of a 20-car field. The grid order
  * has to come from `QualifyResultsInfo`, never from telemetry geometry.
+ *
+ * **The order says which source it is (issue #1758).** The choice between the
+ * three sources is made here and nowhere else, so the order is returned
+ * together with the source it came from ({@link CanonicalOrderSource}) and no
+ * consumer infers it. The pre-green phase does not settle it: with
+ * `QualifyResultsInfo` unresolvable, the pre-green order is the lap-progress
+ * one, so `"grid"` means the grid branch actually returned the grid.
  */
 import {
   calculateGridPositions,
@@ -56,8 +63,31 @@ export function isQualifyingGridPhase(telemetry: TelemetryData, isRaceSession: b
 }
 
 /**
+ * Which of the canonical order's three sources a tick's order came from
+ * (issue #1758):
+ *
+ * - `"grid"` — the qualifying grid, served before the green of a race
+ *   ({@link isQualifyingGridPhase}) when `QualifyResultsInfo` resolves to a
+ *   grid. A pre-green tick whose grid does not resolve is `"live"`.
+ * - `"replay"` — a replay frame ranked by the replay step's readings for that
+ *   very telemetry (issue #1682).
+ * - `"live"` — the lap-progress order with its tow/finish freeze
+ *   (`calculateFrozenRacePositions`): every other tick.
+ */
+export type CanonicalOrderSource = "grid" | "replay" | "live";
+
+/** The canonical order for one tick and the source it came from (issue #1758). */
+export type CanonicalRaceOrder = {
+  /** 1-based rank indexed by `carIdx`, `0` for cars the order omits. */
+  positions: number[];
+  /** Which source `positions` came from; see {@link CanonicalOrderSource}. */
+  source: CanonicalOrderSource;
+};
+
+/**
  * The canonical per-car race order for this tick: 1-based rank indexed by
- * `carIdx`, `0` for cars the order omits.
+ * `carIdx`, `0` for cars the order omits, returned with the source it came
+ * from ({@link CanonicalRaceOrder}).
  *
  * The qualifying grid holds the order for the whole pre-green phase of a race —
  * grid, warmup and parade laps (`isPreGreen`, the same predicate that suppresses
@@ -103,15 +133,15 @@ export function calculateCanonicalRacePositions(
    * it with its telemetry; this function trusts the pairing.
    */
   replayProgress: readonly (number | null)[] | null = null,
-): number[] {
+): CanonicalRaceOrder {
   if (isQualifyingGridPhase(telemetry, isRaceSession)) {
     const results = extractQualifyResults(sessionInfo);
     const gridOrder = results ? calculateGridPositions(results) : null;
 
-    if (gridOrder) return gridOrder;
+    if (gridOrder) return { positions: gridOrder, source: "grid" };
   }
 
-  if (replayProgress !== null) return rankRaceScores(replayProgress);
+  if (replayProgress !== null) return { positions: rankRaceScores(replayProgress), source: "replay" };
 
-  return calculateFrozenRacePositions(state, telemetry);
+  return { positions: calculateFrozenRacePositions(state, telemetry), source: "live" };
 }

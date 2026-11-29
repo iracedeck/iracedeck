@@ -131,6 +131,7 @@ import { diffRollingStart } from "./diff/rolling-start.js";
 import { diffSectorStart } from "./diff/sector-start.js";
 import { diffSectorTimes } from "./diff/sector-times.js";
 import { updateStallVisit } from "./diff/stall-visit.js";
+import { stepStartGrid } from "./diff/start-grid.js";
 import { diffStartCountdown, diffStartLights } from "./diff/start-lights.js";
 import { diffTireTemps, readTireTempsLeavingCar } from "./diff/tire-temps.js";
 import { diffTireWear } from "./diff/tire-wear.js";
@@ -162,7 +163,7 @@ import {
   staysWithinLapAtChequered,
   UNKNOWN_LEADER_FINISH,
 } from "./leader-finish.js";
-import { calculateCanonicalRacePositions } from "./race-order.js";
+import { calculateCanonicalRacePositions, type CanonicalOrderSource } from "./race-order.js";
 import { type ReplayRecorder, startReplayRecorder } from "./replay-recorder.js";
 import {
   advanceSessionIdentity,
@@ -216,7 +217,7 @@ const SUBSCRIPTION_ID = "__sim-events-iracing__";
  * one step's first error. `tick-steps.source.test.ts` counts the ids in both
  * `handleTick`s and fails until this number matches; a new step changes it.
  */
-export const TRANSLATOR_REPORTER_MAX_KEYS = 69 * TICK_STEP_KEYS_PER_ID;
+export const TRANSLATOR_REPORTER_MAX_KEYS = 70 * TICK_STEP_KEYS_PER_ID;
 
 /** The step name every {@link onTranslatorTick} listener is called under: one id, `translator:onTranslatorTick`. */
 const TICK_LISTENER_STEP = "onTranslatorTick";
@@ -269,12 +270,17 @@ type TranslatorInstance = {
    * `stepReplayProgress` step (issue #1682), which sets the memo to `null`
    * right after it. Any other writer of the order's inputs must set the memo
    * to `null` too.
+   *
+   * The source the order came from is stored beside it (issue #1758), so the
+   * memo holds what {@link resolveCanonicalOrder} returned; the public
+   * readers return the positions alone.
    */
   canonicalOrderMemo: {
     telemetry: TelemetryData;
     sessionInfo: Record<string, unknown> | null;
     state: TranslatorState;
     positions: readonly number[];
+    source: CanonicalOrderSource;
   } | null;
   /**
    * The replay step's per-car progress (issue #1682,
@@ -1623,8 +1629,10 @@ export function getLiveRacePositions(): readonly number[] | null {
  * The canonical order for the latest telemetry and session info, through
  * {@link TranslatorInstance.canonicalOrderMemo} (#711): the memo on a match of
  * the telemetry, session-info and state objects, else a fresh
- * {@link resolveCanonicalOrder}, stored. The memo's one reader, behind every
- * public order accessor, which each check for telemetry first.
+ * {@link resolveCanonicalOrder}, stored with its source. The memo's one
+ * reader, behind every public order accessor, which each check for telemetry
+ * first; it returns the positions alone, since no reader between ticks asks
+ * for the source.
  */
 function readCanonicalOrder(
   self: TranslatorInstance,
@@ -1637,12 +1645,18 @@ function readCanonicalOrder(
     return memo.positions;
   }
 
-  const positions = resolveCanonicalOrder(self, telemetry, sessionInfo);
+  const { positions, source } = resolveCanonicalOrder(self, telemetry, sessionInfo);
 
-  self.canonicalOrderMemo = { telemetry, sessionInfo, state: self.state, positions };
+  self.canonicalOrderMemo = { telemetry, sessionInfo, state: self.state, positions, source };
 
   return positions;
 }
+
+/** The canonical order {@link resolveCanonicalOrder} returns: the frozen positions and the source they came from. */
+type ResolvedCanonicalOrder = {
+  readonly positions: readonly number[];
+  readonly source: CanonicalOrderSource;
+};
 
 /**
  * The canonical race order for this telemetry — the ONE place the translator
@@ -1655,25 +1669,26 @@ function readCanonicalOrder(
  * already derived it for the rest of the tick — deriving it twice would mean
  * re-reading and re-classifying the session YAML on every tick for no gain.
  *
- * The array is frozen (#711): the tick's order consumers, `diffOvertakes`'
- * next-tick baseline and every reader between ticks share it, so a write must
- * throw rather than corrupt the others.
+ * The positions are frozen (#711): the tick's order consumers, `diffOvertakes`'
+ * next-tick baseline and every reader between ticks share them, so a write
+ * must throw rather than corrupt the others. The source (issue #1758) is
+ * carried through as `race-order.ts` chose it.
  */
 function resolveCanonicalOrder(
   self: TranslatorInstance,
   telemetry: TelemetryData,
   sessionInfo: Record<string, unknown> | null,
   isRaceSession?: boolean,
-): readonly number[] {
-  return Object.freeze(
-    calculateCanonicalRacePositions(
-      self.state,
-      telemetry,
-      sessionInfo,
-      isRaceSession ?? resolveSessionType(sessionInfo, telemetry) === "Race",
-      replayProgressFor(self, telemetry),
-    ),
+): ResolvedCanonicalOrder {
+  const { positions, source } = calculateCanonicalRacePositions(
+    self.state,
+    telemetry,
+    sessionInfo,
+    isRaceSession ?? resolveSessionType(sessionInfo, telemetry) === "Race",
+    replayProgressFor(self, telemetry),
   );
+
+  return { positions: Object.freeze(positions), source };
 }
 
 /**
@@ -2278,7 +2293,7 @@ function resolvePlayerIsLeader(
   isRaceSession: boolean,
 ): boolean {
   if (playerCarIdx >= 0) {
-    const positions = resolveCanonicalOrder(self, telemetry, sessionInfo, isRaceSession);
+    const { positions } = resolveCanonicalOrder(self, telemetry, sessionInfo, isRaceSession);
     const position = positions[playerCarIdx] ?? 0;
 
     if (position > 0) return position === 1;
@@ -3922,7 +3937,9 @@ function handleLiveSteps(
   // replaced `self.state`, so it is the state the order was computed from.
   // When the order or its tracking threw, no order is kept and a reader
   // recomputes, as it would without the memo.
-  self.canonicalOrderMemo = order.ok ? { telemetry, sessionInfo, state: self.state, positions: order.value } : null;
+  self.canonicalOrderMemo = order.ok
+    ? { telemetry, sessionInfo, state: self.state, positions: order.value.positions, source: order.value.source }
+    : null;
   // The track's sectors (issue #1573), resolved in every session type — not
   // gated on practice like the corner names — because this value is the one
   // place any feature reads them: the race sector timer in the order steps
@@ -3939,7 +3956,8 @@ function handleLiveSteps(
 
   if (order.ok) {
     handleOrderSteps(self, telemetry, sessionInfo, now, pending, emit, {
-      canonicalPositions: order.value,
+      canonicalPositions: order.value.positions,
+      orderSource: order.value.source,
       isRaceSession,
       playerCarIdx,
       paceCarIdx,
@@ -4138,7 +4156,7 @@ function handleLiveSteps(
   // marker, and after diffLeaderWhite so the leader's chequered prediction
   // (#1405) reads a current post-expiry crossing marker. Without a canonical
   // order this tick the leader is unknown (#1559).
-  const leaderPositions = order.ok ? order.value : null;
+  const leaderPositions = order.ok ? order.value.positions : null;
   steps.live("diffFuelLapsLeft", pending, () =>
     diffFuelLapsLeft(
       self.state.fuelCallout,
@@ -4192,6 +4210,8 @@ function handleLiveSteps(
 /** What {@link handleOrderSteps} reads besides the tick: the values `handleLiveSteps` resolved. */
 type OrderStepValues = {
   canonicalPositions: readonly number[];
+  /** Which source `canonicalPositions` came from (`race-order.ts`, issue #1758). */
+  orderSource: CanonicalOrderSource;
   isRaceSession: boolean;
   playerCarIdx: number;
   paceCarIdx: number | null;
@@ -4219,6 +4239,7 @@ function handleOrderSteps(
   const steps = self.steps;
   const {
     canonicalPositions,
+    orderSource,
     isRaceSession,
     playerCarIdx,
     paceCarIdx,
@@ -4378,6 +4399,15 @@ function handleOrderSteps(
       canonicalPositions,
       emit,
     ),
+  );
+
+  // The start grid (issue #1758): on a tick whose order is the qualifying
+  // grid, it records that order and the cars that take the start, and it
+  // returns a read-only view of the last grid tick's record on every tick,
+  // valid for this tick only. It runs ahead of `diffOvertakes`. A throw
+  // hands on `null`, never a stale view.
+  steps.fallbackValue("stepStartGrid", null, () =>
+    stepStartGrid(self.state.startGrid, telemetry, canonicalPositions, orderSource, paceCarIdx),
   );
 
   steps.live("diffOvertakes", pending, () =>

@@ -357,6 +357,40 @@ export function createCarProgressState(): CarProgressState {
 }
 
 /**
+ * The grid the field leaves from (issue #1758, `diff/start-grid.ts`): the
+ * canonical order on the last tick whose order source was the qualifying grid
+ * (`race-order.ts`'s `"grid"`), and which of its cars were starters on that
+ * tick. Written by `stepStartGrid` alone, once per live tick in
+ * `handleOrderSteps`, and only on a grid tick, so the last grid tick's record
+ * is the one kept and every tick after the green keeps it. Read through the
+ * view that step returns, never directly.
+ *
+ * Recreated with the state at a session change and a disconnect, and wiped
+ * whole at the replay wipe (not in `preservedAcrossReplay`), so a grid seen
+ * before a replay glance is not the one a later re-initialisation reads.
+ */
+export type StartGridState = {
+  /**
+   * The canonical order (1-based rank indexed by carIdx, `0` = not on the
+   * grid) on the last grid tick, the frozen array the order step resolved;
+   * `null` before any grid tick.
+   */
+  grid: readonly number[] | null;
+  /**
+   * Per car, by carIdx, on that same tick: whether it took the start — ranked
+   * on the grid, in the world (`carInWorld`), on the circuit
+   * (`isRacingSurface`) and not the pace car. Frozen, sized to `grid`; empty
+   * before any grid tick.
+   */
+  starters: readonly boolean[];
+};
+
+/** No grid recorded (issue #1758): the initial state. */
+export function createStartGridState(): StartGridState {
+  return { grid: null, starters: [] };
+}
+
+/**
  * Every car's line-progress memory on replay frames (issue #1682,
  * `diff/replay-progress.ts`): what lets the canonical order rank a replay
  * frame by each car's progress read through `readCarProgress` instead of the
@@ -2197,6 +2231,10 @@ export type TranslatorState = {
   /** See {@link CarProgressState}. Wiped with the rest of the state on a replay glance. */
   carProgress: CarProgressState;
 
+  // ── Start grid (issue #1758) ────────────────────────────────────────────
+  /** See {@link StartGridState}. Wiped with the rest of the state on a replay glance. */
+  startGrid: StartGridState;
+
   // ── Replay progress (issue #1682) ───────────────────────────────────────
   /**
    * See {@link ReplayProgressState}. Written on replay frames only, and wiped
@@ -2972,6 +3010,8 @@ export function createInitialState(): TranslatorState {
     trackLengthKey: "",
 
     carProgress: createCarProgressState(),
+
+    startGrid: createStartGridState(),
 
     replayProgress: createReplayProgressState(),
 

@@ -1250,7 +1250,7 @@ function fieldPositions(telemetry: TelemetryData, sessionInfo: Record<string, un
 
 /** The canonical order's grid for the 20 cars — `QualifyResultsInfo`, through the one reader of it (#974). */
 function qualifyingGrid(telemetry: TelemetryData, sessionInfo: Record<string, unknown>): number[] {
-  return calculateCanonicalRacePositions(createInitialState(), telemetry, sessionInfo, true).slice(0, 20);
+  return calculateCanonicalRacePositions(createInitialState(), telemetry, sessionInfo, true).positions.slice(0, 20);
 }
 
 /**

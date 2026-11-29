@@ -5,8 +5,9 @@
  *
  * It owns the class screen ({@link classScreenMiss}, exported on its own since
  * issue #1758 so a reader that needs only the screen applies this one), the
- * class-space-or-overall projection, the player's standing and the same-lap
- * test. Each caller keeps its own relation
+ * class-space-or-overall projection, the player's standing, the same-lap test,
+ * and the player's starting slot over the start-grid step's view
+ * ({@link startingSlot}, issue #1758). Each caller keeps its own relation
  * policy on top — opponent-pit's leader exemption and ±2 window, opponent-
  * flags' 1–3 ahead / 1 behind window and race-gap range — because those
  * genuinely differ. A change to the class screen, the projection or the
@@ -21,6 +22,8 @@
  * `docs/superpowers/specs/2026-11-08-issue-950-shared-standings-classifier.md`.
  */
 import { classPositionFromOrder, type TelemetryData } from "@iracedeck/iracing-sdk";
+
+import type { StartGridView } from "./start-grid.js";
 
 /**
  * Lap-progress scores at least this far apart are on different laps.
@@ -199,4 +202,41 @@ export function resolveStanding(
   if (Math.abs(carProgress - player.progress) >= SAME_LAP_SPAN) return { reason: "different-lap", carPos, playerPos };
 
   return { reason: null, carPos, playerPos, placesAhead: playerPos - carPos };
+}
+
+/**
+ * The player's starting slot (issue #1758): where they start among the cars
+ * that take the start, overall and in their class.
+ *
+ * - `overall` is one plus the starters ranked ahead of the player on the grid.
+ * - `class` is `classPositionFromOrder` over the grid restricted to the
+ *   starters: one plus the starters of the player's class ranked ahead.
+ *
+ * Only starters count, so a no-show or a pit-lane starter listed ahead of the
+ * player is never counted, while a car that stalls on the grid is. Nothing is
+ * sorted: both are counts over the grid's ranks, which may have holes.
+ *
+ * `class` is `0`, exactly as `classPositionFromOrder` reads, when it cannot be
+ * derived: `CarIdxClass` missing or without an entry for the player. The slot
+ * still answers then, because `overall` is known; what a `0` class means for a
+ * reader in class space is the reader's decision.
+ *
+ * @param view - The start-grid step's view this tick (`diff/start-grid.ts`); `null` before any grid tick
+ * @param carClasses - `CarIdxClass`
+ * @returns The slot, or `null` when there is no view or the player is not a starter
+ */
+export function startingSlot(
+  view: StartGridView | null,
+  carClasses: number[] | undefined,
+  playerCarIdx: number,
+): { overall: number; class: number } | null {
+  if (view === null || view.starters[playerCarIdx] !== true) return null;
+
+  const playerRank = view.grid[playerCarIdx] ?? 0;
+  const starterGrid = view.grid.map((rank, carIdx) => (view.starters[carIdx] === true ? rank : 0));
+  let ahead = 0;
+
+  for (const rank of starterGrid) if (rank > 0 && rank < playerRank) ahead++;
+
+  return { overall: ahead + 1, class: classPositionFromOrder(starterGrid, carClasses, playerCarIdx) };
 }

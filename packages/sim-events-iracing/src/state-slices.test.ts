@@ -40,6 +40,7 @@ import {
  * Not here: "Track-order gaps outside a race (issue #1515)" (`trackGaps`),
  * "Pit-lane landmarks (issue #1112)" (`pitLaneLandmarks`),
  * "Car progress (issue #1572)" (`carProgress`),
+ * "Start grid (issue #1758)" (`startGrid`),
  * "Replay progress (issue #1682)" (`replayProgress`),
  * "Sector times (issue #1572)" (`sectorTimes`),
  * "Approaching traffic (issue #1113)" (`trafficArrival`),
@@ -398,6 +399,7 @@ const SLICE_KEYS = [
   "sectorStart",
   "limiterToggle",
   "carProgress",
+  "startGrid",
   "replayProgress",
   "sectorTimes",
 ];

@@ -10,7 +10,9 @@ import {
   SAME_LAP_SPAN,
   type Standing,
   standingPosition,
+  startingSlot,
 } from "./standings.js";
+import type { StartGridView } from "./start-grid.js";
 
 const PLAYER = 0;
 
@@ -373,5 +375,67 @@ describe("classScreenMiss", () => {
         else expect(["class-unreadable", "different-class"], `car ${carIdx}`).not.toContain(reason);
       }
     }
+  });
+});
+
+describe("startingSlot", () => {
+  /**
+   * An eight-car grid, the player (carIdx 0) fifth: grid ranks by carIdx
+   * `[5, 1, 2, 3, 4, 6, 7, 8]`. Class 100 holds the player and carIdx 2, 4, 6;
+   * class 200 holds carIdx 1, 3, 5, 7.
+   */
+  const GRID = [5, 1, 2, 3, 4, 6, 7, 8];
+  const CLASSES = [100, 200, 100, 200, 100, 200, 100, 200];
+
+  function view(nonStarters: number[] = [], grid: number[] = GRID): StartGridView {
+    return { grid, starters: grid.map((rank, carIdx) => rank > 0 && !nonStarters.includes(carIdx)) };
+  }
+
+  it("counts every car ahead when every car starts", () => {
+    expect(startingSlot(view(), CLASSES, PLAYER)).toEqual({ overall: 5, class: 3 });
+  });
+
+  it("does not count a same-class non-starter ahead, overall or in class", () => {
+    expect(startingSlot(view([2]), CLASSES, PLAYER)).toEqual({ overall: 4, class: 2 });
+  });
+
+  it("does not count an other-class non-starter ahead overall, and leaves the class slot alone", () => {
+    expect(startingSlot(view([3]), CLASSES, PLAYER)).toEqual({ overall: 4, class: 3 });
+  });
+
+  it("is unmoved by non-starters behind, of either class", () => {
+    expect(startingSlot(view([5, 6]), CLASSES, PLAYER)).toEqual({ overall: 5, class: 3 });
+  });
+
+  it("counts non-starters ahead and behind together", () => {
+    expect(startingSlot(view([1, 2, 6, 7]), CLASSES, PLAYER)).toEqual({ overall: 3, class: 2 });
+  });
+
+  it("counts starters, not ranks, across a hole in the grid", () => {
+    // carIdx 3's slot is empty (an unusable grid entry): the player is fourth.
+    const grid = [5, 1, 2, 0, 4, 6, 7, 8];
+
+    expect(startingSlot(view([], grid), CLASSES, PLAYER)).toEqual({ overall: 4, class: 3 });
+  });
+
+  it("is null for a player who does not start", () => {
+    expect(startingSlot(view([PLAYER]), CLASSES, PLAYER)).toBeNull();
+  });
+
+  it("is null for a player off the grid", () => {
+    expect(startingSlot(view(), CLASSES, 12)).toBeNull();
+    expect(startingSlot(view(), CLASSES, -1)).toBeNull();
+  });
+
+  it("is null without a view", () => {
+    expect(startingSlot(null, CLASSES, PLAYER)).toBeNull();
+  });
+
+  it("answers class 0, as classPositionFromOrder does, when classes are unreadable", () => {
+    expect(startingSlot(view([2]), undefined, PLAYER)).toEqual({ overall: 4, class: 0 });
+
+    const noPlayerClass = [undefined, ...CLASSES.slice(1)] as unknown as number[];
+
+    expect(startingSlot(view([2]), noPlayerClass, PLAYER)).toEqual({ overall: 4, class: 0 });
   });
 });
