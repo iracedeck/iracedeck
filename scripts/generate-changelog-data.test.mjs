@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import url from "node:url";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { buildComposedChangelogData } from "./lib/changelog-composed.mjs";
 import { CHANGELOG_DATA_PATH, CHANGELOG_SOURCE_PATH, serializeChangelogData } from "./lib/changelog-data.mjs";
@@ -84,18 +84,28 @@ describe("turbo wiring", () => {
   });
 });
 
+const GENERATOR_SETUP_TIMEOUT_MS = 60_000;
+
 describe("generate-changelog-data.mjs", () => {
-  it("writes the composed changelog data", () => {
+  let generated;
+  let expected;
+
+  // A generator spawn and an in-process build, done once here with their own timeout because inside a test they ran past Vitest's 5 s under the full suite (#1818).
+  beforeAll(() => {
     const scratch = mkdtempSync(path.join(os.tmpdir(), "generate-changelog-data-"));
     try {
       const out = path.join(scratch, "changelog.json");
       execFileSync(process.execPath, [path.join(repoRoot, "scripts", "generate-changelog-data.mjs"), "--out", out], {
         cwd: repoRoot,
       });
-
-      expect(readFileSync(out, "utf-8")).toBe(serializeChangelogData(buildComposedChangelogData(repoRoot)));
+      generated = readFileSync(out, "utf-8");
+      expected = serializeChangelogData(buildComposedChangelogData(repoRoot));
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
+  }, GENERATOR_SETUP_TIMEOUT_MS);
+
+  it("writes the composed changelog data", () => {
+    expect(generated).toBe(expected);
   });
 });
