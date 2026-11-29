@@ -2,7 +2,7 @@
 
 Canonical copies of the iRaceDeck product descriptions published on the **Elgato Marketplace** and **Mirabox Space** store listings. The live texts exist only in the store dashboards — nothing in the repo or CI forces an update when the product changes, so these descriptions rot silently unless checked deliberately (the pre-2026-08 text predated the Race Engineer entirely).
 
-**Last synced: Elgato Marketplace 2026-10-28 (v3.7.0); Mirabox Space 2026-08-23 (v3.0.0).** Update this file whenever a new text is published, and keep the "Last synced" line current.
+**Last synced: Elgato Marketplace 2026-11-29 (v3.10.0); Mirabox Space 2026-08-23 (v3.0.0).** Update this file whenever a new text is published, and keep the "Last synced" line current.
 
 ## When to update
 
