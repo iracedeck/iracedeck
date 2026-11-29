@@ -191,6 +191,7 @@ import {
   resetTrafficArrivalMotion,
   type RollingStartFormation,
   type SectorLap,
+  type TrackLengthState,
   type TrackSectorsState,
   type TranslatorState,
 } from "./state.js";
@@ -217,7 +218,7 @@ const SUBSCRIPTION_ID = "__sim-events-iracing__";
  * one step's first error. `tick-steps.source.test.ts` counts the ids in both
  * `handleTick`s and fails until this number matches; a new step changes it.
  */
-export const TRANSLATOR_REPORTER_MAX_KEYS = 70 * TICK_STEP_KEYS_PER_ID;
+export const TRANSLATOR_REPORTER_MAX_KEYS = 69 * TICK_STEP_KEYS_PER_ID;
 
 /** The step name every {@link onTranslatorTick} listener is called under: one id, `translator:onTranslatorTick`. */
 const TICK_LISTENER_STEP = "onTranslatorTick";
@@ -1028,9 +1029,9 @@ export function getNearestCarGapMeters(): number | null {
   if (playerCarIdx < 0) return null;
 
   // Reuse the cached track-length parser (#574) — it memoizes per (TrackID,
-  // SessionNum) on TranslatorState, so the per-poll clear-buffer path doesn't
-  // re-parse the YAML string each tick.
-  const trackLengthMeters = resolveTrackLengthMeters(instance.state, sessionInfo, telemetry);
+  // SessionNum) on the `trackLength` slice, so the per-poll clear-buffer path
+  // doesn't re-parse the YAML string each tick.
+  const trackLengthMeters = resolveTrackLengthMeters(instance.state.trackLength, sessionInfo, telemetry);
 
   if (trackLengthMeters === null) return null;
 
@@ -1287,10 +1288,11 @@ export function getRaceStartConditions(): RaceStartConditions | null {
  * multi-class race, the overall qualifying slot otherwise. In multi-class a
  * driver cares about their position within their own class, not their overall
  * rank among faster/slower classes — consistent with the class-aware overtake
- * detection (#588) and the "we're currently P[n]" readout. Both consumers (the
- * race-start callout and the overtake baseline seed in `diffOvertakes`) read
- * this one function so they stay aligned by construction. See
- * {@link resolveStartingClassPosition} for how the class slot is computed.
+ * detection (#588) and the "we're currently P[n]" readout. The race-start
+ * callout reads it. The overtake baseline seed does not since issue #1758: it
+ * reads the player's slot among the cars that take the start, from the
+ * start-grid step (`startingSlot`), so a no-show listed ahead is not counted.
+ * See {@link resolveStartingClassPosition} for how the class slot is computed.
  *
  * The raw `Position` value is **0-indexed** (pole sitter reads `0`), matching
  * the `ResultsPositions.ClassPosition` convention elsewhere in iRacing's
@@ -1318,7 +1320,7 @@ function resolveStartingGridPosition(sessionInfo: Record<string, unknown>): numb
 /**
  * Compute BOTH the overall and class starting-grid slots (1-indexed) from the
  * qualifying results, in one lookup. {@link resolveStartingGridPosition} picks
- * the effective one for the race-start callout / overtake baseline; the Session
+ * the effective one for the race-start callout; the Session
  * Info position display ({@link getStartingGridPosition}) needs both because
  * the user can show either overall or class. The class slot falls back to the
  * overall slot when the player's class can't be resolved (issue #599).
@@ -2034,7 +2036,7 @@ export function getCautionGap(): CautionGap | null {
       telemetry,
       sessionInfo,
       lineup,
-      resolveTrackLengthMeters(instance.state, sessionInfo, telemetry),
+      resolveTrackLengthMeters(instance.state.trackLength, sessionInfo, telemetry),
     );
     instance.cautionGapMemo = { telemetry, sessionInfo, measurement };
   }
@@ -2119,7 +2121,7 @@ function liveGapBetween(self: TranslatorInstance, aheadCarIdx: number, behindCar
     behindCarIdx,
     readCarProgress(baseline(behindCarIdx), behindLc!, behindPct!),
     sessionTime,
-    resolveTrackLengthMeters(self.state, sessionInfo, telemetry),
+    resolveTrackLengthMeters(self.state.trackLength, sessionInfo, telemetry),
   ).gapSeconds;
 }
 
@@ -3890,19 +3892,8 @@ function handleLiveSteps(
   // and lets emissions through without gating on gap. `isMultiClass` is the
   // same value passed to `diffLaps`; the overtake payload mirrors `lap.completed`
   // so multi-class consumers can branch on class vs overall.
-  const trackLengthMeters = steps.value("resolveTrackLengthMeters", values, self.state.trackLengthMeters, () =>
-    resolveTrackLengthMeters(self.state, sessionInfo, telemetry),
-  );
-  // Effective starting grid position (1-indexed) — the same value the
-  // race-start callout announces (`resolveStartingGridPosition`, #568). CLASS
-  // grid slot in a multi-class race, overall otherwise (#599). The overtake
-  // diff seeds its baseline to it at race start so early-race gain/loss is
-  // measured from the grid and a round-trip back to it is suppressed (#597
-  // follow-up); the diff applies the seed in the matching detection space
-  // (class in multi-class, overall otherwise). `null` until session info /
-  // qualifying results are parsed.
-  const startingGridPosition = steps.value<number | null>("resolveStartingGridPosition", values, null, () =>
-    sessionInfo ? (resolveStartingGridPosition(sessionInfo) ?? null) : null,
+  const trackLengthMeters = steps.value("resolveTrackLengthMeters", values, self.state.trackLength.meters, () =>
+    resolveTrackLengthMeters(self.state.trackLength, sessionInfo, telemetry),
   );
   // Self-managed running order (issue #603). iRacing zeroes a car's
   // lc/dp/ts to -1 the instant it's NotInWorld and teleports dp on a tow, so
@@ -3963,7 +3954,6 @@ function handleLiveSteps(
       paceCarIdx,
       isMultiClass,
       trackLengthMeters,
-      startingGridPosition,
       trackSectors,
     });
   }
@@ -4217,7 +4207,6 @@ type OrderStepValues = {
   paceCarIdx: number | null;
   isMultiClass: boolean | null;
   trackLengthMeters: number | null;
-  startingGridPosition: number | null;
   /** The track's sector starts this tick (`resolveTrackSectorsCached`); `null` = none. */
   trackSectors: readonly number[] | null;
 };
@@ -4245,7 +4234,6 @@ function handleOrderSteps(
     paceCarIdx,
     isMultiClass,
     trackLengthMeters,
-    startingGridPosition,
     trackSectors,
   } = values;
 
@@ -4404,15 +4392,23 @@ function handleOrderSteps(
   // The start grid (issue #1758): on a tick whose order is the qualifying
   // grid, it records that order and the cars that take the start, and it
   // returns a read-only view of the last grid tick's record on every tick,
-  // valid for this tick only. It runs ahead of `diffOvertakes`. A throw
-  // hands on `null`, never a stale view.
-  steps.fallbackValue("stepStartGrid", null, () =>
+  // valid for this tick only. It runs ahead of `diffOvertakes`, whose
+  // race-start seed reads the player's starting slot from it. A throw hands
+  // on `null`, never a stale view; the seed then seeds live.
+  const startGrid = steps.fallbackValue("stepStartGrid", null, () =>
     stepStartGrid(self.state.startGrid, telemetry, canonicalPositions, orderSource, paceCarIdx),
   );
 
+  // Overtake gain / loss (issues #574, #1758): detected in the canonical
+  // order's class projection in a multi-class race and its overall rank
+  // otherwise, with the class neighbour (pace car excluded) for the gap gate
+  // in class space. The other families' facts arrive as values: the freeze
+  // sets `updatePositionTracking` wrote this tick (the retirement
+  // classifier), the order's source (a grid tick arms the race-start seed)
+  // and the start-grid view (the slot that seed reads).
   steps.live("diffOvertakes", pending, () =>
     diffOvertakes(
-      self.state,
+      self.state.overtakes,
       telemetry,
       playerCarIdx,
       isRaceSession,
@@ -4420,8 +4416,14 @@ function handleOrderSteps(
       trackLengthMeters,
       now,
       emit,
-      startingGridPosition,
       canonicalPositions,
+      {
+        positionFrozen: self.state.positionFrozen,
+        positionJustReleased: self.state.positionJustReleased,
+        paceCarIdx,
+        orderSource,
+        startGrid,
+      },
     ),
   );
   // Gap tracking (issue #933): crossing-time traces + class-neighbor live
@@ -4701,33 +4703,34 @@ export function trackSessionKey(sessionInfo: Record<string, unknown>, telemetry:
 
 /**
  * Read `SessionInfo.WeekendInfo.TrackLength` ("X.XXX km" or "X.XXX miles") in
- * meters and cache the result on `TranslatorState` keyed by {@link trackSessionKey}
- * (issue #574). Returns `null` when the YAML hasn't been seen yet, the field is
- * absent, or the format doesn't parse — the overtake diff treats null as "no
- * gap data" and lets emissions through without the physical-gap gate. Re-parses
- * automatically on track or session change since the cache key invalidates.
+ * meters and cache the result on the `trackLength` slice keyed by
+ * {@link trackSessionKey} (issue #574). Returns `null` when the YAML hasn't been
+ * seen yet, the field is absent, or the format doesn't parse — the overtake
+ * diff treats null as "no gap data" and lets emissions through without the
+ * physical-gap gate. Re-parses automatically on track or session change since
+ * the cache key invalidates.
  */
 function resolveTrackLengthMeters(
-  state: TranslatorState,
+  slice: TrackLengthState,
   sessionInfo: Record<string, unknown> | null,
   telemetry: TelemetryData,
 ): number | null {
-  if (!sessionInfo) return state.trackLengthMeters;
+  if (!sessionInfo) return slice.meters;
 
   const trackId = trackSessionKey(sessionInfo, telemetry);
 
-  if (trackId !== state.trackLengthKey) {
-    state.trackLengthKey = trackId;
-    state.trackLengthMeters = null;
-  } else if (state.trackLengthMeters !== null) {
-    return state.trackLengthMeters;
+  if (trackId !== slice.key) {
+    slice.key = trackId;
+    slice.meters = null;
+  } else if (slice.meters !== null) {
+    return slice.meters;
   }
 
   // The parse itself is `parseTrackLengthMeters` (`track-type.ts`), a pure
   // function of the session info; only the cache lives here.
-  state.trackLengthMeters = parseTrackLengthMeters(sessionInfo);
+  slice.meters = parseTrackLengthMeters(sessionInfo);
 
-  return state.trackLengthMeters;
+  return slice.meters;
 }
 
 /**

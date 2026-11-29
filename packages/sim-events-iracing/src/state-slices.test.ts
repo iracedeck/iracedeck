@@ -41,6 +41,8 @@ import {
  * "Pit-lane landmarks (issue #1112)" (`pitLaneLandmarks`),
  * "Car progress (issue #1572)" (`carProgress`),
  * "Start grid (issue #1758)" (`startGrid`),
+ * "Overtakes (issue #574)" (`overtakes`),
+ * "Track length (issue #574)" (`trackLength`),
  * "Replay progress (issue #1682)" (`replayProgress`),
  * "Sector times (issue #1572)" (`sectorTimes`),
  * "Approaching traffic (issue #1113)" (`trafficArrival`),
@@ -217,24 +219,6 @@ const LEGACY_FLAT_MEMBERS: FlatMemberPin = {
     "damageHeldAt",
     "damageHeldSawBurst",
   ],
-  Overtakes: [
-    "overtakeInitialized",
-    "lastPosition",
-    "pendingOvertakePos",
-    "pendingOvertakeTime",
-    "lastConfirmedOvertakeCarIdx",
-    "pendingOvertakeFromRetirement",
-    "lastCalledPosition",
-    "pendingOvertakePrevPos",
-    "pendingOvertakePrevClassPos",
-    "lastClassPosition",
-    "pendingLossPos",
-    "pendingLossTime",
-    "pendingLossPrevPos",
-    "pendingLossPrevClassPos",
-    "trackLengthMeters",
-    "trackLengthKey",
-  ],
   // Partial replay keep (`gapRestartMark`). The traces are no longer here:
   // they are the `carProgress` slice (#1572), which the translator's pair
   // reading for `diffOpponentFlags` reads. About 22 signature lines in
@@ -276,7 +260,6 @@ const LEGACY_FLAT_MEMBERS: FlatMemberPin = {
   "Self-managed running order (issue #603)": [
     "positionLastKnownScores",
     "positionFrozen",
-    "lastFrozenPositions",
     "positionPrevScore",
     "positionJustReleased",
   ],
@@ -359,7 +342,6 @@ const WHOLE_STATE_DIFF_MODULES: readonly string[] = [
   "limiter.ts",
   "opponent-flags.ts",
   "opponent-pit.ts",
-  "overtakes.ts",
   "pace-laps.ts",
   "pit-box-countdown.ts",
   "pit-lane.ts",
@@ -400,6 +382,8 @@ const SLICE_KEYS = [
   "limiterToggle",
   "carProgress",
   "startGrid",
+  "overtakes",
+  "trackLength",
   "replayProgress",
   "sectorTimes",
 ];
