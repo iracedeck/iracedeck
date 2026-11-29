@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type Deprecation, DEPRECATIONS, matchDeprecations } from "./deprecations.js";
+import { type DeprecatedSetting, type Deprecation, DEPRECATIONS, matchDeprecations } from "./deprecations.js";
 
 const REPLACEMENT = { actionUuid: "com.example.replacement", actionName: "Replacement" } as const;
 
@@ -43,6 +43,47 @@ const DIAL_GAMMA: Deprecation = {
   },
   replacement: { ...REPLACEMENT, choice: { field: "Gesture", value: "gamma", label: "Gamma" } },
 };
+
+/**
+ * A key rule at `target` (default `focus`) matching `cycle`, only while the
+ * key's `direction` (default `next`) is `previous` or its legacy alias `prev`,
+ * and its `options.scope` (default `all`) is `all`: the shape of Camera
+ * Controls' Cycle Car rules, with a second condition so "every condition" is
+ * tested.
+ */
+const CYCLE_PREVIOUS: Deprecation = {
+  id: "cycle-previous",
+  actionUuids: ["com.example.old"],
+  deprecatedIn: "3.10.0",
+  setting: {
+    surface: "key",
+    paths: ["target"],
+    unsetValue: "focus",
+    values: ["cycle"],
+    also: [
+      { path: "direction", unsetValue: "next", values: ["previous", "prev"] },
+      { path: "options.scope", unsetValue: "all", values: ["all"] },
+    ],
+  },
+  replacement: { ...REPLACEMENT, choice: { field: "Mode", value: "prev", label: "Previous" } },
+};
+
+/** The `next` twin's setting, which an unset `direction` matches. */
+const CYCLE_NEXT_SETTING: DeprecatedSetting = {
+  surface: "key",
+  paths: ["target"],
+  unsetValue: "focus",
+  values: ["cycle"],
+  also: [{ path: "direction", unsetValue: "next", values: ["next"] }],
+};
+
+const CYCLE_NEXT: Deprecation = { ...CYCLE_PREVIOUS, id: "cycle-next", setting: CYCLE_NEXT_SETTING };
+
+/** {@link CYCLE_NEXT} with its setting changed. */
+const cycleNextWith = (change: Partial<DeprecatedSetting>): Deprecation => ({
+  ...CYCLE_NEXT,
+  setting: { ...CYCLE_NEXT_SETTING, ...change },
+});
 
 const ids = (matches: readonly Deprecation[]): string[] => matches.map((rule) => rule.id);
 
@@ -185,6 +226,88 @@ describe("matchDeprecations (#1813)", () => {
 
       expect(() => matchDeprecations([KEY_ALPHA, KEY_BETA, WHOLE], "key", hostile)).not.toThrow();
       expect(ids(matchDeprecations([KEY_ALPHA, KEY_BETA, WHOLE], "key", hostile))).toEqual(["whole"]);
+    });
+  });
+
+  describe("also conditions", () => {
+    const rules = [CYCLE_NEXT, CYCLE_PREVIOUS];
+
+    it("match only when the main setting and every condition hold", () => {
+      expect(ids(matchDeprecations(rules, "key", { target: "cycle", direction: "previous" }))).toEqual([
+        "cycle-previous",
+      ]);
+      expect(ids(matchDeprecations(rules, "key", { target: "cycle", direction: "next" }))).toEqual(["cycle-next"]);
+      // The main setting fails: no condition can make the rule match.
+      expect(matchDeprecations(rules, "key", { target: "focus", direction: "previous" })).toEqual([]);
+      // The second condition fails: the first holding is not enough.
+      expect(
+        matchDeprecations([CYCLE_PREVIOUS], "key", {
+          target: "cycle",
+          direction: "previous",
+          options: { scope: "own" },
+        }),
+      ).toEqual([]);
+    });
+
+    it("read an absent condition path as its unsetValue", () => {
+      expect(ids(matchDeprecations(rules, "key", { target: "cycle" }))).toEqual(["cycle-next"]);
+      expect(ids(matchDeprecations(rules, "key", { target: "cycle", direction: undefined }))).toEqual(["cycle-next"]);
+      // The main path's unset value and a condition's together.
+      expect(ids(matchDeprecations([cycleNextWith({ unsetValue: "cycle" })], "key", {}))).toEqual(["cycle-next"]);
+    });
+
+    it("match a legacy alias a condition lists", () => {
+      expect(ids(matchDeprecations(rules, "key", { target: "cycle", direction: "prev" }))).toEqual(["cycle-previous"]);
+    });
+
+    it("read a dotted condition path", () => {
+      expect(
+        ids(
+          matchDeprecations([CYCLE_PREVIOUS], "key", {
+            target: "cycle",
+            direction: "previous",
+            options: { scope: "all" },
+          }),
+        ),
+      ).toEqual(["cycle-previous"]);
+      expect(
+        matchDeprecations([CYCLE_PREVIOUS], "key", { target: "cycle", direction: "previous", options: "all" }),
+      ).toEqual([]);
+    });
+
+    it.each([
+      ["a number", 1],
+      ["a boolean", false],
+      ["null", null],
+      ["an object", { value: "next" }],
+      ["an array", ["next"]],
+    ])("never match %s at a condition path, and do not read it as unset", (_name, direction) => {
+      expect(matchDeprecations(rules, "key", { target: "cycle", direction })).toEqual([]);
+    });
+
+    it("treat a condition whose getter throws as no match, and keep the other rules", () => {
+      const throwing = {
+        target: "cycle",
+        get direction(): string {
+          throw new Error("getter throws");
+        },
+      };
+
+      expect(ids(matchDeprecations([CYCLE_NEXT, CYCLE_PREVIOUS, WHOLE], "key", throwing))).toEqual(["whole"]);
+    });
+
+    it("never reach Object.prototype through a condition path", () => {
+      const protoCondition = cycleNextWith({
+        also: [{ path: "constructor.name", unsetValue: "x", values: ["Object"] }],
+      });
+
+      expect(matchDeprecations([protoCondition], "key", { target: "cycle" })).toEqual([]);
+    });
+
+    it("add nothing with an empty list", () => {
+      expect(
+        ids(matchDeprecations([cycleNextWith({ also: [] })], "key", { target: "cycle", direction: "previous" })),
+      ).toEqual(["cycle-next"]);
     });
   });
 

@@ -10,6 +10,7 @@ export { PROFILE_CAPTURE_STATUS_KEY } from "./cpu-profile-capture-constants.js";
 
 // The deprecation registry and its matcher, read by the key/dial funnel and the PI banner (issue #1813)
 export {
+  type DeprecatedCondition,
   type DeprecatedSetting,
   type Deprecation,
   DEPRECATIONS,

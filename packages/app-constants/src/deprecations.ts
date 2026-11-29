@@ -33,6 +33,22 @@ export interface DeprecatedSetting {
   readonly unsetValue: string;
   /** Every stored spelling that means the deprecated mode, legacy aliases included. */
   readonly values: readonly string[];
+  /**
+   * Further settings that must ALSO hold, each read exactly like the main one
+   * (e.g. a key's Direction, when a Mode's replacement depends on it). The
+   * rule matches only when its main paths match AND every condition holds.
+   */
+  readonly also?: readonly DeprecatedCondition[];
+}
+
+/** One more stored setting a rule needs, for a mode whose replacement depends on it. */
+export interface DeprecatedCondition {
+  /** A dotted path into the context's own settings, read like a {@link DeprecatedSetting} path. */
+  readonly path: string;
+  /** The value the action reads when the path holds nothing (its schema default). */
+  readonly unsetValue: string;
+  /** Every stored spelling the condition accepts, legacy aliases included. */
+  readonly values: readonly string[];
 }
 
 /** What to use instead: an action, and the value and PI label of the choice to make in it. */
@@ -173,24 +189,40 @@ function readPath(settings: Record<string, unknown>, path: string): PathRead {
   return typeof current === "string" ? { kind: "string", value: current } : { kind: "invalid" };
 }
 
-/** Whether one setting rule holds for these settings: ANY path holds one of its values. */
+/**
+ * Whether the stored value at one path is one of `values`: an absent path
+ * reads as `unsetValue`, a non-string or a throwing read matches nothing.
+ */
+function pathHolds(
+  settings: Record<string, unknown>,
+  path: string,
+  unsetValue: string,
+  values: readonly string[],
+): boolean {
+  try {
+    const read = readPath(settings, path);
+
+    if (read.kind === "invalid") return false;
+
+    return values.includes(read.kind === "absent" ? unsetValue : read.value);
+  } catch {
+    // A throwing getter (or a proxy trap) on the stored object: no match.
+    return false;
+  }
+}
+
+/**
+ * Whether one setting rule holds for these settings: ANY of its paths holds
+ * one of its values, and every `also` condition holds, each read the same way.
+ */
 function settingMatches(setting: DeprecatedSetting, settings: unknown): boolean {
   if (!isRecord(settings)) return false;
 
-  return setting.paths.some((path) => {
-    try {
-      const read = readPath(settings, path);
+  if (!setting.paths.some((path) => pathHolds(settings, path, setting.unsetValue, setting.values))) return false;
 
-      if (read.kind === "invalid") return false;
-
-      const value = read.kind === "absent" ? setting.unsetValue : read.value;
-
-      return setting.values.includes(value);
-    } catch {
-      // A throwing getter (or a proxy trap) on the stored object: no match.
-      return false;
-    }
-  });
+  return (setting.also ?? []).every((condition) =>
+    pathHolds(settings, condition.path, condition.unsetValue, condition.values),
+  );
 }
 
 /**
@@ -202,7 +234,8 @@ function settingMatches(setting: DeprecatedSetting, settings: unknown): boolean 
  * `settings` is the context's raw stored object. A path that holds nothing
  * reads as the rule's `unsetValue`. A non-object `settings` (an `undefined`
  * before the first appear), a getter that throws or a non-string value at a
- * path matches no setting rule. Pure; never throws.
+ * path matches no setting rule. A rule with `also` conditions matches only
+ * when each of them holds too, read the same way. Pure; never throws.
  */
 export function matchDeprecations(
   rules: readonly Deprecation[],
