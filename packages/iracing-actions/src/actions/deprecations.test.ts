@@ -1,9 +1,16 @@
-import { type DeprecatedSetting, type Deprecation, DEPRECATIONS } from "@iracedeck/app-constants";
+import {
+  type DeprecatedCondition,
+  type DeprecatedSetting,
+  type Deprecation,
+  DEPRECATIONS,
+} from "@iracedeck/app-constants";
 import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { actionPropertyInspectors, wrapperRange } from "../pi-templates/action-templates.test-support.js";
+import { CAMERA_FOCUS_UUID, CameraControlsSettings } from "./camera-controls/camera-controls.js";
+import { migrateFocusOnExitingToMostExciting } from "./camera-controls/migrate-focus-on-exiting.js";
 import { REPLAY_NAVIGATION_UUID, ReplayNavigationSettings } from "./replay-navigation/replay-navigation.js";
 import { REPLAY_SPEED_UUID, ReplaySpeedSettings } from "./replay-speed/replay-speed.js";
 import { REPLAY_TRANSPORT_UUID, ReplayTransportSettings } from "./replay-transport/replay-transport.js";
@@ -29,16 +36,38 @@ interface SettingsSchema {
 
 type Surface = "key" | "dial";
 
+/** Camera Cycle (Legacy): the Camera Controls class registered under a second UUID, keypad only. */
+const CAMERA_CYCLE_LEGACY_UUID = "com.iracedeck.sd.core.camera-cycle";
+
+const REPLAY_CONTROL_UUID = "com.iracedeck.sd.core.replay-control";
+
+/**
+ * How Camera Controls reads a context's stored settings (`parseSettings`): the
+ * legacy-target migration first, so a stored `focus-on-exiting` (renamed in
+ * #510, rewritten in place only at appear) runs Focus on Most Exciting, then
+ * the schema. Its rows are held to that pair, which is why the Most Exciting
+ * rule can list `focus-on-exiting` as an alias.
+ *
+ * On a dial the action also resolves an unset `dial.mode` by the dial's age
+ * (#1806: a new dial starts on Cycle Camera) and stores the answer at its
+ * first appearance; the registry's `unsetValue` is the schema's own default,
+ * `car-number`, which is what a dial placed before #1806 reads.
+ */
+const CAMERA_CONTROLS_READ: SettingsSchema = {
+  safeParse: (input) => CameraControlsSettings.safeParse(migrateFocusOnExitingToMostExciting(input).migrated),
+};
+
 /**
  * The schema that parses a context's whole stored settings, per action UUID
  * and surface. A setting rule on an action or surface missing here is
- * reported, so a new entry has to name its schema. #1806 adds Camera Controls'
- * key and dial schemas with its car-mode rules.
+ * reported, so a new entry has to name its schema.
  */
 const SCHEMAS: Readonly<Record<string, Partial<Record<Surface, SettingsSchema>>>> = {
   [REPLAY_NAVIGATION_UUID]: { key: ReplayNavigationSettings },
   [REPLAY_SPEED_UUID]: { key: ReplaySpeedSettings },
   [REPLAY_TRANSPORT_UUID]: { key: ReplayTransportSettings },
+  [CAMERA_FOCUS_UUID]: { key: CAMERA_CONTROLS_READ, dial: CAMERA_CONTROLS_READ },
+  [CAMERA_CYCLE_LEGACY_UUID]: { key: CAMERA_CONTROLS_READ },
 };
 
 const PACKAGES_DIR = join(import.meta.dirname, "..", "..", "..");
@@ -60,20 +89,25 @@ const templates = actionPropertyInspectors();
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-/** `{}` with `value` written at the dotted `path`. */
-function settingsWith(path: string, value: unknown): Record<string, unknown> {
+/** `{}` with each value written at its dotted path, in order. */
+function settingsWith(...entries: ReadonlyArray<readonly [string, unknown]>): Record<string, unknown> {
   const root: Record<string, unknown> = {};
-  const segments = path.split(".");
-  let node = root;
 
-  for (const segment of segments.slice(0, -1)) {
-    const child: Record<string, unknown> = {};
+  for (const [path, value] of entries) {
+    const segments = path.split(".");
+    let node = root;
 
-    node[segment] = child;
-    node = child;
+    for (const segment of segments.slice(0, -1)) {
+      const existing = node[segment];
+      const child: Record<string, unknown> =
+        typeof existing === "object" && existing !== null ? (existing as Record<string, unknown>) : {};
+
+      node[segment] = child;
+      node = child;
+    }
+
+    node[segments[segments.length - 1]] = value;
   }
-
-  node[segments[segments.length - 1]] = value;
 
   return root;
 }
@@ -112,9 +146,47 @@ function schemasFor(rule: Deprecation): { schemas: [string, SettingsSchema][]; p
 }
 
 /**
+ * Every `also` condition's values, each written at the condition's path beside
+ * the rule's canonical value at its first path (the settings the rule matches),
+ * parse through the schema to the condition's canonical value.
+ */
+function conditionValueProblems(
+  rule: Deprecation,
+  setting: DeprecatedSetting,
+  uuid: string,
+  schema: SettingsSchema,
+): string[] {
+  const problems: string[] = [];
+
+  for (const condition of setting.also ?? []) {
+    const canonical = condition.values[0];
+
+    for (const value of condition.values) {
+      const parsed = schema.safeParse(settingsWith([setting.paths[0], setting.values[0]], [condition.path, value]));
+
+      if (!parsed.success) {
+        problems.push(`${rule.id}: ${uuid} rejects also ${condition.path}=${JSON.stringify(value)}`);
+        continue;
+      }
+
+      const read = readPath(parsed.data, condition.path);
+
+      if (read !== canonical) {
+        problems.push(
+          `${rule.id}: ${uuid} reads also ${condition.path}=${JSON.stringify(value)} as ${JSON.stringify(read)}, not ${JSON.stringify(canonical)}`,
+        );
+      }
+    }
+  }
+
+  return problems;
+}
+
+/**
  * Every `values` member, written at each path into `{}`, parses through the
  * owning action's schema to the canonical value (`values[0]`): a value the
- * schema rejects, or `.catch`es to its default, is reported.
+ * schema rejects, or `.catch`es to its default, is reported. Each `also`
+ * condition's values are held the same way.
  */
 function valueProblems(rule: Deprecation): string[] {
   const setting = rule.setting;
@@ -127,12 +199,16 @@ function valueProblems(rule: Deprecation): string[] {
 
   if (setting.values.length === 0) problems.push(`${rule.id}: no values`);
 
+  for (const condition of setting.also ?? []) {
+    if (condition.values.length === 0) problems.push(`${rule.id}: also ${condition.path} has no values`);
+  }
+
   const canonical = setting.values[0];
 
   for (const [uuid, schema] of schemas) {
     for (const path of setting.paths) {
       for (const value of setting.values) {
-        const parsed = schema.safeParse(settingsWith(path, value));
+        const parsed = schema.safeParse(settingsWith([path, value]));
 
         if (!parsed.success) {
           problems.push(`${rule.id}: ${uuid} rejects ${path}=${JSON.stringify(value)}`);
@@ -148,12 +224,14 @@ function valueProblems(rule: Deprecation): string[] {
         }
       }
     }
+
+    problems.push(...conditionValueProblems(rule, setting, uuid, schema));
   }
 
   return problems;
 }
 
-/** `unsetValue` is what the owning schema reads at each path for `{}`. */
+/** `unsetValue` is what the owning schema reads at each path for `{}`, and each `also` condition's at its path. */
 function unsetProblems(rule: Deprecation): string[] {
   const setting = rule.setting;
 
@@ -169,12 +247,17 @@ function unsetProblems(rule: Deprecation): string[] {
       continue;
     }
 
-    for (const path of setting.paths) {
+    const unsets: ReadonlyArray<readonly [string, string]> = [
+      ...setting.paths.map((path) => [path, setting.unsetValue] as const),
+      ...(setting.also ?? []).map((condition) => [condition.path, condition.unsetValue] as const),
+    ];
+
+    for (const [path, unsetValue] of unsets) {
       const read = readPath(parsed.data, path);
 
-      if (read !== setting.unsetValue) {
+      if (read !== unsetValue) {
         problems.push(
-          `${rule.id}: ${uuid} reads an unset ${path} as ${JSON.stringify(read)}, not ${JSON.stringify(setting.unsetValue)}`,
+          `${rule.id}: ${uuid} reads an unset ${path} as ${JSON.stringify(read)}, not ${JSON.stringify(unsetValue)}`,
         );
       }
     }
@@ -329,16 +412,50 @@ function planted(change: (rule: Deprecation) => Deprecation): Deprecation {
   return change(GOOD);
 }
 
+/** A known-good `also` condition: a Camera Controls key's Direction, Previous. */
+const GOOD_CONDITION: DeprecatedCondition = { path: "direction", unsetValue: "next", values: ["previous"] };
+
+/**
+ * A known-good Camera Controls key rule with a condition, the planted `also`
+ * entries' base. It names no choice, so it is held to the schema alone.
+ */
+const GOOD_CONDITIONED: Deprecation = {
+  id: "planted",
+  actionUuids: [CAMERA_FOCUS_UUID],
+  deprecatedIn: "3.10.0",
+  setting: {
+    surface: "key",
+    paths: ["target"],
+    unsetValue: "change-camera",
+    values: ["cycle-car"],
+    also: [GOOD_CONDITION],
+  },
+  replacement: { actionUuid: REPLAY_CONTROL_UUID, actionName: "Replay Control" },
+};
+
+/** {@link GOOD_CONDITIONED} with its one condition changed. */
+function plantedCondition(change: Partial<DeprecatedCondition>): Deprecation {
+  const setting = GOOD_CONDITIONED.setting as DeprecatedSetting;
+
+  return { ...GOOD_CONDITIONED, setting: { ...setting, also: [{ ...GOOD_CONDITION, ...change }] } };
+}
+
 describe("the deprecation registry against the actions (#1813)", () => {
   it("has entries, and the template list the choice check reads", () => {
     expect(DEPRECATIONS.length).toBeGreaterThan(0);
     expect(templates.map((t) => t.name)).toContain("replay-control.ejs");
   });
 
-  it("the known-good planted base passes every check, so each planted failure is its own change", () => {
+  it("the known-good planted bases pass every check, so each planted failure is its own change", () => {
     expect([...valueProblems(GOOD), ...unsetProblems(GOOD), ...choiceProblems(GOOD), ...shapeProblems(GOOD)]).toEqual(
       [],
     );
+    expect([
+      ...valueProblems(GOOD_CONDITIONED),
+      ...unsetProblems(GOOD_CONDITIONED),
+      ...choiceProblems(GOOD_CONDITIONED),
+      ...shapeProblems(GOOD_CONDITIONED),
+    ]).toEqual([]);
   });
 
   describe("every value parses through the owning schema to the canonical value", () => {
@@ -367,11 +484,59 @@ describe("the deprecation registry against the actions (#1813)", () => {
     });
 
     it("reports a setting rule on an action with no schema", () => {
-      const rule = planted((r) => ({ ...r, actionUuids: ["com.iracedeck.sd.core.camera-cycle"] }));
+      const rule = planted((r) => ({ ...r, actionUuids: [REPLAY_CONTROL_UUID] }));
 
-      expect(valueProblems(rule)).toEqual([
-        "planted: no key schema for com.iracedeck.sd.core.camera-cycle in SCHEMAS",
+      expect(valueProblems(rule)).toEqual([`planted: no key schema for ${REPLAY_CONTROL_UUID} in SCHEMAS`]);
+    });
+
+    it("reports a dial rule on an action with a key schema only", () => {
+      const rule = planted((r) => ({
+        ...r,
+        actionUuids: [CAMERA_CYCLE_LEGACY_UUID],
+        setting: { surface: "dial", paths: ["dial.mode"], unsetValue: "car-number", values: ["car-number"] },
+      }));
+
+      expect(valueProblems(rule)).toEqual([`planted: no dial schema for ${CAMERA_CYCLE_LEGACY_UUID} in SCHEMAS`]);
+    });
+
+    it("reads a legacy focus-on-exiting the way Camera Controls does: through its migration", () => {
+      const mostExciting = planted((r) => ({
+        ...r,
+        actionUuids: [CAMERA_FOCUS_UUID, CAMERA_CYCLE_LEGACY_UUID],
+        setting: {
+          surface: "key",
+          paths: ["target"],
+          unsetValue: "change-camera",
+          values: ["focus-on-most-exciting", "focus-on-exiting"],
+        },
+      }));
+
+      expect(valueProblems(mostExciting)).toEqual([]);
+      // Positive control: the bare schema refuses the legacy value, so the
+      // alias passes only because the read migrates it, as the action does.
+      expect(CameraControlsSettings.safeParse({ target: "focus-on-exiting" }).success).toBe(false);
+    });
+
+    it("reports an also value the schema rejects", () => {
+      expect(valueProblems(plantedCondition({ values: ["sideways"] }))).toEqual([
+        `planted: ${CAMERA_FOCUS_UUID} rejects also direction="sideways"`,
       ]);
+    });
+
+    it("reports an also alias the schema reads as another value", () => {
+      expect(valueProblems(plantedCondition({ values: ["previous", "next"] }))).toEqual([
+        `planted: ${CAMERA_FOCUS_UUID} reads also direction="next" as "next", not "previous"`,
+      ]);
+    });
+
+    it("reports an also path the schema does not keep", () => {
+      expect(valueProblems(plantedCondition({ path: "dial.direction" }))).toEqual([
+        `planted: ${CAMERA_FOCUS_UUID} reads also dial.direction="previous" as undefined, not "previous"`,
+      ]);
+    });
+
+    it("reports an also condition with no values", () => {
+      expect(valueProblems(plantedCondition({ values: [] }))).toEqual(["planted: also direction has no values"]);
     });
   });
 
@@ -385,6 +550,12 @@ describe("the deprecation registry against the actions (#1813)", () => {
 
       expect(unsetProblems(rule)).toEqual([
         `planted: ${REPLAY_SPEED_UUID} reads an unset direction as "increase", not "decrease"`,
+      ]);
+    });
+
+    it("reports an also unsetValue that is not the schema default", () => {
+      expect(unsetProblems(plantedCondition({ unsetValue: "previous" }))).toEqual([
+        `planted: ${CAMERA_FOCUS_UUID} reads an unset direction as "next", not "previous"`,
       ]);
     });
   });
