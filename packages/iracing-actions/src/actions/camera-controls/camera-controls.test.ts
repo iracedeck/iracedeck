@@ -6186,8 +6186,11 @@ describe("Camera Controls' Focus Select Car keeps working through the shared pre
 
 // A new Camera Controls dial starts on Cycle Camera, an old one keeps Cycle by
 // Car # (#1806, spec decision 5): judged from the settings the appearance
-// delivers, before the base stamps them, persisted once while the dial stores
-// no Mode, and read the same way by every input until that write lands.
+// delivers, before the base stamps them, persisted once at the appearance while
+// the dial stores no Mode, and read the same way by every input until that
+// write lands. A later settings event that drops the Mode reads the one the
+// dial had and writes nothing: a write there could be parked behind newer
+// settings and land an older Mode after a newer one.
 describe("a Camera Controls dial that stores no Mode (#1806)", () => {
   /** One dial context, all its events writing to the same `setSettings`. */
   function dialContext(id = "dial-new") {
@@ -6357,7 +6360,7 @@ describe("a Camera Controls dial that stores no Mode (#1806)", () => {
     expect(modeOf(spies.rotate)).toBe("camera");
   });
 
-  it("stores the Mode again when newer settings dropped it, and reads it meanwhile", async () => {
+  it("writes nothing when newer settings drop the Mode, and reads the remembered one", async () => {
     const action = track(new CameraControls());
     const spies = surfaceModes(action);
     const { setSettings, event } = dialContext();
@@ -6366,14 +6369,33 @@ describe("a Camera Controls dial that stores no Mode (#1806)", () => {
     setSettings.mockClear();
 
     // A Property Inspector that wrote its whole form from a view older than
-    // the stored Mode.
-    await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0-dev.1", dial: { reverseRotation: true } }));
+    // the stored Mode, stamped by a development build: judged on its own it
+    // would read old, Cycle by Car #.
+    const dropped = { addedWithVersion: "3.10.0-dev.1", dial: { reverseRotation: true } };
+    await action.onDidReceiveSettings(event(dropped));
+    await action.onDialRotate(event(dropped, { ticks: 1 }));
 
-    expect(setSettings).toHaveBeenCalledExactlyOnceWith({
-      addedWithVersion: "3.10.0-dev.1",
-      dial: { reverseRotation: true, mode: "camera" },
-    });
+    expect(setSettings).not.toHaveBeenCalled();
     expect(modeOf(spies.didReceiveSettings)).toBe("camera");
+    expect(modeOf(spies.rotate)).toBe("camera");
+  });
+
+  it("parks no Mode write behind a superseded settings event for a later one to land", async () => {
+    const action = track(new CameraControls());
+    const spies = surfaceModes(action);
+    const { setSettings, event } = dialContext();
+
+    await action.onWillAppear(event({ addedWithVersion: "3.10.0", dial: { mode: "track-order" } }));
+
+    // A settings event that dropped the Mode and was superseded before it ran:
+    // a write it parked would re-run on whatever settings come next and could
+    // land the Mode it remembered then over one stored since.
+    const dropped = { addedWithVersion: "3.10.0", dial: { reverseRotation: true } };
+    await action.onDidReceiveSettings(event(dropped, {}, true));
+    await action.onDidReceiveSettings(event(dropped));
+
+    expect(setSettings).not.toHaveBeenCalled();
+    expect(modeOf(spies.didReceiveSettings)).toBe("track-order");
   });
 
   it.each([
@@ -6381,7 +6403,7 @@ describe("a Camera Controls dial that stores no Mode (#1806)", () => {
     ["Position", "race-position", "race-position"],
     ["the legacy car value, as Cycle by Car #", "car", "car-number"],
   ])(
-    "an old dial storing %s gets that Mode back, never the default, when newer settings drop it",
+    "an old dial storing %s reads that Mode, never the default, when newer settings drop it, and writes nothing",
     async (_case, stored, resolved) => {
       const action = track(new CameraControls());
       const spies = surfaceModes(action);
@@ -6398,11 +6420,11 @@ describe("a Camera Controls dial that stores no Mode (#1806)", () => {
       await action.onDidReceiveSettings(event({ dial: { reverseRotation: true } }));
 
       expect(modeOf(spies.didReceiveSettings)).toBe(resolved);
-      expect(setSettings).toHaveBeenCalledExactlyOnceWith({ dial: { reverseRotation: true, mode: resolved } });
+      expect(setSettings).not.toHaveBeenCalled();
     },
   );
 
-  it("a new dial storing Track Order gets it back, not Cycle Camera, when newer settings drop it", async () => {
+  it("a new dial storing Track Order reads it, not Cycle Camera, when newer settings drop it", async () => {
     const action = track(new CameraControls());
     const spies = surfaceModes(action);
     const { setSettings, event } = dialContext();
@@ -6413,14 +6435,12 @@ describe("a Camera Controls dial that stores no Mode (#1806)", () => {
 
     expect(modeOf(spies.didReceiveSettings)).toBe("track-order");
     expect(modeOf(spies.rotate)).toBe("track-order");
-    expect(setSettings).toHaveBeenCalledExactlyOnceWith({
-      addedWithVersion: "3.10.0",
-      dial: { reverseRotation: true, mode: "track-order" },
-    });
+    expect(setSettings).not.toHaveBeenCalled();
   });
 
-  it("keeps a stored Mode beside a gesture this build refuses, and gives it back when a later write drops it", async () => {
+  it("keeps a stored Mode beside a gesture this build refuses, and reads it when a later write drops it", async () => {
     const action = track(new CameraControls());
+    const spies = surfaceModes(action);
     const { setSettings, event } = dialContext();
     // A gesture a newer build added: DialSettings refuses the whole object.
     const newer = { mode: "track-order", longPressAction: "future-gesture" };
@@ -6434,14 +6454,13 @@ describe("a Camera Controls dial that stores no Mode (#1806)", () => {
 
     await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0", dial: { reverseRotation: true } }));
 
-    expect(setSettings).toHaveBeenCalledExactlyOnceWith({
-      addedWithVersion: "3.10.0",
-      dial: { reverseRotation: true, mode: "driving" },
-    });
+    expect(modeOf(spies.didReceiveSettings)).toBe("driving");
+    expect(setSettings).not.toHaveBeenCalled();
   });
 
   it("keeps the Mode it recorded when newer settings store one this build does not know", async () => {
     const action = track(new CameraControls());
+    const spies = surfaceModes(action);
     const { setSettings, event } = dialContext();
 
     await action.onWillAppear(event({ addedWithVersion: "3.10.0", dial: { mode: "track-order" } }));
@@ -6451,13 +6470,11 @@ describe("a Camera Controls dial that stores no Mode (#1806)", () => {
 
     await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0", dial: { reverseRotation: true } }));
 
-    expect(setSettings).toHaveBeenCalledExactlyOnceWith({
-      addedWithVersion: "3.10.0",
-      dial: { reverseRotation: true, mode: "track-order" },
-    });
+    expect(modeOf(spies.didReceiveSettings)).toBe("track-order");
+    expect(setSettings).not.toHaveBeenCalled();
   });
 
-  it("follows the newest Mode the dial stored: a later drop gets that one back, never the appearance's", async () => {
+  it("follows the newest Mode the dial stored: a later drop reads that one, never the appearance's", async () => {
     const action = track(new CameraControls());
     const spies = surfaceModes(action);
     const { setSettings, event } = dialContext();
@@ -6470,7 +6487,7 @@ describe("a Camera Controls dial that stores no Mode (#1806)", () => {
     await action.onDidReceiveSettings(event({ dial: { reverseRotation: true } }));
 
     expect(modeOf(spies.didReceiveSettings)).toBe("driving");
-    expect(setSettings).toHaveBeenCalledExactlyOnceWith({ dial: { reverseRotation: true, mode: "driving" } });
+    expect(setSettings).not.toHaveBeenCalled();
   });
 
   it("judges a dial afresh at its next appearance", async () => {

@@ -1158,8 +1158,12 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
    * default judged from the settings that appearance delivered, before the
    * base stamped them — and since then the Mode of the newest settings that
    * stored one this build knows. A later write that drops the Mode (a Property
-   * Inspector writing its whole form from an older view) then reads, and gets
-   * back, the Mode the dial had, never the default over a stored Track Order.
+   * Inspector writing its whole form from an older view) then reads the Mode
+   * the dial had, never the default over a stored Track Order. It is read
+   * only: the Mode is written once, at the dial's appearance, while the
+   * settings store none (spec decision 5), so a settings event never writes
+   * it back — overlapping events could otherwise land an older Mode after a
+   * newer one.
    */
   private dialModes = new Map<string, DialMode>();
 
@@ -1330,17 +1334,19 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     if (ev.action.isDial()) {
       // Settings that store a Mode are the dial's newest: recorded, and never
       // written over. Settings that dropped it — a Property Inspector writing
-      // its whole form from an older view — get back the Mode the dial had.
-      // The Mode is read on its own, so a sibling field this build refuses
-      // never records the schema's default over it; one this build does not
-      // know keeps the Mode recorded before.
+      // its whole form from an older view — read the Mode the dial had, and
+      // nothing is written: the Mode is persisted only at the dial's
+      // appearance (spec decision 5), since a write here could be parked
+      // behind newer settings and land an older Mode after a newer one. The
+      // Mode is read on its own, so a sibling field this build refuses never
+      // records the schema's default over it; one this build does not know
+      // keeps the Mode recorded before.
       const stored = storedDialMode(ev.payload.settings);
 
       if (this.dialModes.has(ev.action.id) && stored !== undefined) {
         this.dialModes.set(ev.action.id, stored);
       }
 
-      await this.persistDialDefault(ev);
       const settings = this.parseSettings(ev.payload.settings, ev.action.id);
 
       // The running automation's own dial: its edited list and pick order
@@ -1466,17 +1472,17 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   }
 
   /**
-   * Store the Mode the dial resolved to ({@link dialModes}: the default at
-   * its appearance, or the Mode it last stored; #1806, spec decision 5),
-   * through `updateSettings` (#1761): written only while the dial's newest
-   * settings still store no Mode, so a stored Mode — the user's or this
-   * write's own — is never rewritten, and an echo of it writes nothing. A
-   * write behind newer settings is re-run on them. A failed write is warned
-   * there and never thrown: every read resolves the same Mode meanwhile.
+   * Store the Mode the dial resolved to at its appearance ({@link dialModes}:
+   * the Mode it stored, else the default; #1806, spec decision 5), through
+   * `updateSettings` (#1761): written only while the dial's newest settings
+   * still store no Mode, so a stored Mode — the user's or this write's own —
+   * is never rewritten, and an echo of it writes nothing. A write behind newer
+   * settings is re-run on them. Called from the appearance alone: a settings
+   * event that drops the Mode reads the remembered one and writes nothing. A
+   * failed write is warned there and never thrown: every read resolves the
+   * same Mode meanwhile.
    */
-  private async persistDialDefault(
-    ev: IDeckWillAppearEvent<CameraControlsSettings> | IDeckDidReceiveSettingsEvent<CameraControlsSettings>,
-  ): Promise<void> {
+  private async persistDialDefault(ev: IDeckWillAppearEvent<CameraControlsSettings>): Promise<void> {
     const mode = this.dialModes.get(ev.action.id);
 
     if (mode === undefined) return;

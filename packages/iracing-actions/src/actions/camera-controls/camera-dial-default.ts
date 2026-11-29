@@ -21,8 +21,10 @@
  * ({@link dialModeUpdate}), so a stored Mode is never rewritten and a key's
  * settings are never touched. A dial that does store a Mode keeps it: the
  * action records the Mode each dial resolved to (its stored one, else this
- * default) and gives a later write that drops the Mode back that one, never
- * this default over a Mode the dial had. A development build stamps `3.10.0-dev.N`,
+ * default) and reads that one for later settings that drop the Mode, never
+ * this default over a Mode the dial had. Those settings are only read: nothing
+ * writes the Mode back after the appearance, so overlapping settings events can
+ * never land an older Mode after a newer one. A development build stamps `3.10.0-dev.N`,
  * which semver orders before `3.10.0`: such a dial reads old when its
  * first-appearance write failed, which is intended — the threshold decides
  * only then, since a dial that appeared has its Mode stored.
@@ -103,7 +105,7 @@ export function storedDialMode(settings: unknown): DialMode | undefined {
  * {@link defaultDialMode} when they store none, else — a Mode this build does
  * not know, or a `dial` that is not an object — the schema's default, as the
  * action's own `catch` reads it. What the action records per dial at its
- * appearance, so a later write that drops the Mode gets this one back.
+ * appearance, so later settings that drop the Mode read this one.
  */
 export function resolvedDialMode(settings: unknown): DialMode {
   if (isDialModeUnset(settings)) return defaultDialMode(settings);
