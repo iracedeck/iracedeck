@@ -178,10 +178,9 @@ function overtakeEvents(events: PendingEvent[]): PendingEvent[] {
   return events.filter((e) => e.event === "overtake.completed" || e.event === "overtake.lost");
 }
 
-/** The player's class, the other class on track, and the pace car's (issue #1758). */
+/** The player's class and the other class on track (issue #1758). */
 const CLASS_A = 100;
 const CLASS_B = 200;
-const PACE_CLASS = 11;
 /** Ten cars by carIdx: the player (0) and the even cars in class A, the odd cars in class B. */
 const TWO_CLASSES: readonly number[] = [
   CLASS_A,
@@ -1921,7 +1920,12 @@ describe("diffOvertakes — finished / retired cars (#603)", () => {
 
   it.each([
     { name: "an other-class car, in multi-class", isMultiClass: true, frozenClass: CLASS_B, flagged: false },
-    { name: "the pace car, in single-class", isMultiClass: false, frozenClass: PACE_CLASS, flagged: false },
+    {
+      name: "a car of the player's class reading CarIdxClass -1 once it left, in single-class (no screen)",
+      isMultiClass: false,
+      frozenClass: -1,
+      flagged: true,
+    },
     {
       name: "a car of the player's class, in multi-class (control)",
       isMultiClass: true,
@@ -1935,7 +1939,7 @@ describe("diffOvertakes — finished / retired cars (#603)", () => {
       flagged: true,
     },
   ])(
-    "counts a frozen car the player crossed only when it passes the class screen: $name",
+    "counts a frozen car the player crossed only when it passes the multi-class class screen: $name",
     ({ isMultiClass, frozenClass, flagged }) => {
       const result = crossHeldCarAhead([CLASS_A, frozenClass, CLASS_A], isMultiClass);
 

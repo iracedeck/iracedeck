@@ -110,9 +110,9 @@
  * a car of the player's class ranked ahead last tick is now behind the player
  * (or unranked) and is held at its last place on track (`positionFrozen`) or
  * was released this tick (`positionJustReleased`): a place the player has
- * crossed, never one held car still ahead. #950's class screen
- * (`classScreenMiss`) leaves other-class cars out, in every race, and the pace
- * car is left out by its index.
+ * crossed, never one held car still ahead. In a multi-class race #950's class
+ * screen (`classScreenMiss`) leaves other-class cars out; the pace car is left
+ * out by its index in every race.
  */
 import type { SimEventName } from "@iracedeck/event-bus";
 import {
@@ -538,15 +538,18 @@ export function diffOvertakes(
  * anchor (which is when the rank actually changes), not just on the tick the
  * car vanished.
  *
- * The class screen (`classScreenMiss`, #950) applies to every car ahead, in
- * every race: a car whose readable class differs from the player's never
- * counts, and in a multi-class race neither does one with an unreadable
- * class. Within one class the overall order and the class order agree, so
- * comparing overall ranks of same-class cars compares class positions. The
- * pace car never counts either, excluded by its index rather than left to its
- * class id: the canonical order carries no pace-car filter, and a class-id
- * convention is not a guarantee (#933), while it leaving the world is never a
- * retirement.
+ * In a multi-class race the class screen (`classScreenMiss`, #950) applies to
+ * every car ahead: a car whose readable class differs from the player's never
+ * counts, and neither does one with an unreadable class. Within one class the
+ * overall order and the class order agree, so comparing overall ranks of
+ * same-class cars compares class positions. A single-class race has one class
+ * and takes no screen (#1758 decision 8, amended): a departed car whose
+ * `CarIdxClass` reads anything but the player's class (the sim reads −1 for a
+ * car with no class, as for the pace car) must still count, or crossing its
+ * held place would be "Nice pass". The pace car never counts, in any race,
+ * excluded by its index rather than left to its class id: the canonical order
+ * carries no pace-car filter, and a class-id convention is not a guarantee
+ * (#933), while it leaving the world is never a retirement.
  */
 function isRetirementGain(
   prevOrder: readonly number[],
@@ -577,7 +580,7 @@ function isRetirementGain(
 
     if (typeof prevRank !== "number" || prevRank <= 0 || prevRank >= prevPlayerRank) continue;
 
-    if (classScreenMiss(carClasses, playerCarIdx, i, isMultiClass) !== null) continue;
+    if (isMultiClass && classScreenMiss(carClasses, playerCarIdx, i, true) !== null) continue;
 
     if (!positionFrozen.has(i) && !justReleased.has(i)) continue;
 

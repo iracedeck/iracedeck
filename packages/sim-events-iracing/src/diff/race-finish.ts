@@ -43,11 +43,11 @@
  *
  * **Celebration rule** (applied by `diffOvertakes`): when the player's rank
  * improves, the gain is `fromRetirement` (no "Nice pass") iff at least one car
- * of the player's class that was ahead of the player last tick is now behind
- * them and in {@link TranslatorState.positionFrozen}, or was released from it
- * this tick (#697). The class screen and the crossing test on held cars are
- * #1758's. Celebrations are reserved for genuine on-track passes of active
- * cars.
+ * that was ahead of the player last tick (of the player's class, in a
+ * multi-class race; never the pace car) is now behind them and in
+ * {@link TranslatorState.positionFrozen}, or was released from it this tick
+ * (#697). The class screen and the crossing test on held cars are #1758's.
+ * Celebrations are reserved for genuine on-track passes of active cars.
  */
 import { calculateRacePositions, rankRaceScores, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 
