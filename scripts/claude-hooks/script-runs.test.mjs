@@ -465,4 +465,44 @@ describe("where a runner runs what it runs (#1819)", () => {
     expect(kinds("npm --prefix packages/demo exec -- node --run x")).toEqual([]);
     expect(kinds("npm --prefix packages/demo run x")).toContain("relink");
   });
+
+  // CodeRabbit CLI round 3 on #1819.
+  it("judges npx in each workspace it picks, and where it was typed without one", () => {
+    expect(kinds("npx --workspace=packages/demo -- npm run x")).toContain("relink");
+    expect(kinds("npx -w packages/demo -- node --run x")).toContain("relink");
+    expect(kinds("npx -- npm run x")).toEqual([]);
+  });
+
+  it("reads a bare pnpm word that names a binary as a script of that name too", () => {
+    const withNode = ctx(
+      {},
+      {
+        scriptsAt: (d) =>
+          d === ROOT || d.startsWith(ROOT + path.sep)
+            ? { dir: ROOT, name: "root", scripts: { node: "pnpm relink:stream-deck" } }
+            : undefined,
+        workspaceDirs: () => [],
+      },
+    );
+    expect(kinds("pnpm node --version", withNode)).toContain("relink");
+    expect(kinds("pnpm exec node --version", withNode)).toEqual([]);
+  });
+
+  it("leaves the root out where --include-workspace-root is false", () => {
+    const rootRelinks = ctx(
+      {},
+      {
+        scriptsAt: (d) =>
+          d.startsWith(DEMO)
+            ? { dir: DEMO, name: "@fixture/demo", scripts: { y: "echo demo" } }
+            : { dir: ROOT, name: "root", scripts: { y: "pnpm relink:stream-deck" } },
+        workspaceDirs: () => [DEMO],
+      },
+    );
+    expect(kinds("npm run y -w packages/demo --include-workspace-root", rootRelinks)).toContain("relink");
+    expect(kinds("npm run y -w packages/demo --include-workspace-root=true", rootRelinks)).toContain("relink");
+    expect(kinds("npm run y -w packages/demo --include-workspace-root=false", rootRelinks)).toEqual([]);
+    expect(kinds("npm run y -w packages/demo --include-workspace-root=0", rootRelinks)).toEqual([]);
+    expect(kinds("npm run y -w packages/demo --no-include-workspace-root", rootRelinks)).toEqual([]);
+  });
 });

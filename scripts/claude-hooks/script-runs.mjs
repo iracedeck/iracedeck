@@ -340,7 +340,9 @@ function pnpmRuns(tokens, base, shell) {
   };
   if (r.verb !== undefined && !PNPM_RECURSIVE.test(tokens[r.verb])) return exec();
   const t = tokens[r.program];
-  if (isBinTool(t) || isRunner(t)) return exec();
+  // pnpm runs a script of that name first, else the binary: the hook may not
+  // know which exists, so both are judged (CodeRabbit CLI round 3 on #1819).
+  if (isBinTool(t) || isRunner(t)) return [script(r.program, true), ...exec()];
   return [script(r.program, true), ...(r.string === undefined ? [] : shellLines("pnpm", tokens, r, dir))];
 }
 
@@ -400,19 +402,7 @@ function pnpmFilter(f, dir, shell) {
  */
 function npmRuns(tokens, base, shell) {
   const r = readRunner("npm", tokens);
-  let dir = base;
-  const picks = [];
-  let withRoot = false;
-  for (const opt of r.options) {
-    const { name: t, value: v } = optionOf(tokens, opt);
-    const raw = tokens[opt.index];
-    if (t === "--prefix" || t === "-C") dir = v ? resolveDir(base, v, { shell }) : dir;
-    else if (t === "-w" || t === "--workspace") {
-      if (v) picks.push({ workspace: v, shell });
-    } else if (t === "-ws" || (t === "--workspaces" && !/=false$/.test(raw))) picks.push({ every: true });
-    else if (t === "--include-workspace-root") withRoot = true;
-  }
-  if (withRoot && picks.length) picks.push({ root: true });
+  const { dir, picks } = npmPlaces(tokens, r, base, shell);
   if (r.scriptName !== undefined) {
     const script = tokens[r.scriptName];
     return [
@@ -435,6 +425,39 @@ function npmRuns(tokens, base, shell) {
 }
 
 /**
+ * Whether npm reads a Boolean option's attached value as true: npm's parser
+ * (nopt) takes `false`, `null` and a number equal to 0 as false, any other
+ * value as true (`validateBoolean`).
+ */
+const npmTrue = (value) =>
+  value === undefined || !(value === "false" || value === "null" || (value.trim() !== "" && Number(value) === 0));
+
+/**
+ * Where npm or npx, read as `r` over `tokens` from `base`, runs (#1526, #1819):
+ * `dir`, `base` moved by `--prefix` / `-C`, and `picks`, the workspaces a
+ * `-w` / `--workspace` names, every one for `--workspaces` / `-ws`, the root
+ * among them where `--include-workspace-root` is on (`--no-…` or `=false`
+ * turns it off).
+ */
+function npmPlaces(tokens, r, base, shell) {
+  let dir = base;
+  const picks = [];
+  let withRoot = false;
+  for (const opt of r.options) {
+    const { name: t, value: v } = optionOf(tokens, opt);
+    const attached = tokens[opt.index].includes("=") ? v : undefined;
+    if (t === "--prefix" || t === "-C") dir = v ? resolveDir(base, v, { shell }) : dir;
+    else if (t === "-w" || t === "--workspace") {
+      if (v) picks.push({ workspace: v, shell });
+    } else if (t === "-ws" || (t === "--workspaces" && npmTrue(attached))) picks.push({ every: true });
+    else if (t === "--include-workspace-root") withRoot = npmTrue(attached);
+    else if (t === "--no-include-workspace-root") withRoot = false;
+  }
+  if (withRoot && picks.length) picks.push({ root: true });
+  return { dir, picks };
+}
+
+/**
  * A run that stands for what `run(d)` gives in each package the picks select
  * from `dir` ({@link placedRuns}): an exec under npm's `-w` or pnpm's
  * `--filter` or `-r`, which runs in each package it picks. Each is read from
@@ -451,7 +474,14 @@ function inPackages(picks, dir, run) {
  * whose words `tokens` are, `npx` unless a reader says otherwise.
  */
 function binRuns(tokens, dir, shell, name = "npx") {
-  return execRuns(name, tokens, readRunner(name, tokens), dir, shell);
+  const r = readRunner(name, tokens);
+  // npx is npm's exec: in each workspace it picks, else where it was typed
+  // (CodeRabbit CLI round 3 on #1819).
+  if (name === "npx") {
+    const { dir: prefix, picks } = npmPlaces(tokens, r, dir, shell);
+    if (picks.length) return [inPackages(picks, prefix, (d) => execRuns(name, tokens, r, d, shell))];
+  }
+  return execRuns(name, tokens, r, dir, shell);
 }
 
 /**

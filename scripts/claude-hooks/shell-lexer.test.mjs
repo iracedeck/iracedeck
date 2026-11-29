@@ -3137,7 +3137,11 @@ describe("a package runner's program word is a program word (#1819)", () => {
   // the nearest package root (#1819 review), so what they run is moved.
   it.each(["npx git status", "npm exec -- git status", "npm x git status", "nice git status"])(
     "marks nothing moved in %s",
-    (c) => expect(kindOf(c, "git")?.moves).toBeUndefined(),
+    (c) => {
+      // The program must be read at all, or no `moves` proves nothing.
+      expect(kindOf(c, "git")).toBeDefined();
+      expect(kindOf(c, "git").moves).toBeUndefined();
+    },
   );
   it.each([
     "pnpm exec git status",
