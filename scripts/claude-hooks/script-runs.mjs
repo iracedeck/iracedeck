@@ -413,7 +413,7 @@ function binRuns(tokens, dir, shell, name = "npx") {
  * program it runs — turbo's tasks when it is turbo, the Stream Deck CLI's
  * verb, rollup's watch hooks, what `node` runs ({@link nodeRuns}, #1526
  * review), a shell's command string ({@link wrapperRuns}), what a nested
- * `pnpm`, `npm` or `npx` runs, read by its own reader (#1526 PR review),
+ * `pnpm`, `pnpx`, `npm` or `npx` runs, read by its own reader (#1526 PR review),
  * nothing otherwise — a command is judged by the tool that runs it, and a
  * `tsc` or `prettier` restarts nothing. A pnpm shell-mode string starts at its
  * program word, which is then no binary.
@@ -1028,8 +1028,10 @@ function deckReach(c, cwd, ctx, shell, trail, lostDir = false) {
         // The stopping rule judges the typed command only: a form it refuses in
         // a text read here — a shell's string, a script's body, a rollup hook —
         // runs what the hook cannot read, so it asks, naming the form (#1659).
-        // A runner's shell string is read here, through the runners' table (#1819).
-        const [unread] = refusedForms(text, lineShell).filter((f) => f.form !== RUNNER_STRING_FORM);
+        // A runner's shell string this reader reads itself (`read`: pnpm's,
+        // pnpx's, npm's and npx's) is no unread text here; `bun exec`'s, or
+        // npm's `call` set in the environment, is (#1819).
+        const [unread] = refusedForms(text, lineShell).filter((f) => f.form !== RUNNER_STRING_FORM || !f.read);
         if (unread)
           finding(
             `${via} ${FINDING_KINDS.unread} (${unread.form}: \`${unread.shape}\`), so what it runs is unknown`,

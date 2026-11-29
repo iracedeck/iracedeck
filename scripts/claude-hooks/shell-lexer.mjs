@@ -800,20 +800,35 @@ const NPM_VALUES = {
   switches: "afglSBDEOPHhvyqsdnp",
   longSwitches: NPM_SWITCHES,
 };
-const NPM_EXEC = { ...NPM_VALUES, runner: true, program: true };
-/** npx: npm's exec, except that it makes `-p` `--package` (`npm/bin/npx-cli.js`). */
-const NPX = { ...NPM_EXEC, value: "pwCLm", switches: "afglSBDEOPHhvyqsdn" };
+const NPM_EXEC = { ...NPM_VALUES, runner: true, program: true, envCall: true };
+/**
+ * npx: npm's exec, as `npm/bin/npx-cli.js` reads its words first. It makes
+ * `-p` `--package`, takes a value for its removed options `-n`, `--npm` and
+ * `--node-arg` (its `opts`), and knows its removed switches.
+ */
+const NPX = {
+  ...NPM_EXEC,
+  value: "pwCLmn",
+  long: [...NPM_VALUES.long, "--npm", "--node-arg"],
+  switches: "afglSBDEOPHhvyqsd",
+  longSwitches: new Set([...NPM_SWITCHES, "always-spawn", "ignore-existing", "shell-auto-fallback"]),
+};
 const NPM_RUN = { ...NPM_VALUES, runner: true, script: true, readsOn: true };
 /** `npm explore <pkg> [--] <command>`: the words after the package are a script npm's shell runs, in its folder. */
 const NPM_EXPLORE = { ...NPM_VALUES, runner: true };
 const NPM = {
   ...NPM_VALUES,
   runner: true,
+  // npm takes a unique prefix of a command (`deref` in `lib/utils/cmd-list.js`):
+  // `exe` is exec, `explo` explore, `run-s` run-script; `expl`, which
+  // `explain` shares, is read as explore too, erring to deny.
   verbs: new Map([
-    ...["exec", "x"].map((w) => [w, { spec: NPM_EXEC, exec: true }]),
-    ...["run", "run-script", "rum", "urn"].map((w) => [w, { spec: NPM_RUN }]),
-    ["explore", { spec: NPM_EXPLORE, shell: 1, moves: true }],
+    ...["x", ...prefixes("exec", 3)].map((w) => [w, { spec: NPM_EXEC, exec: true }]),
+    ...["run", "rum", "urn", ...prefixes("run-script", 4)].map((w) => [w, { spec: NPM_RUN }]),
+    ...prefixes("explore", 4).map((w) => [w, { spec: NPM_EXPLORE, shell: 1, moves: true }]),
   ]),
+  // npm reads `call` from `npm_config_call` in the environment (#1819 second read).
+  envCall: true,
 };
 const CWD = {
   value: "",
@@ -845,6 +860,20 @@ const BUN = {
     ["exec", { spec: BUN_EXEC, shell: 0 }],
   ]),
 };
+/**
+ * corepack: its first word that is no option is the package manager it runs
+ * (`corepack pnpm exec …`, `corepack pnpm@9.1.0 …`), read as that runner in
+ * turn; its own commands run none (#1819 second read).
+ */
+const COREPACK = {
+  value: "",
+  long: [],
+  switches: "hv",
+  longSwitches: new Set(["help", "version"]),
+  runner: true,
+  fallback: true,
+  own: new Set("enable disable install use up pack prepare hydrate cache help".split(" ")),
+};
 /** Each runner's spec by its plain name ({@link runnerSpec}): `pnpx` is `pnpm dlx`, `npx` is `npm exec` with npx's `-p`. */
 const RUNNER_SPECS = new Map([
   ["pnpm", PNPM],
@@ -854,7 +883,16 @@ const RUNNER_SPECS = new Map([
   ["yarn", YARN],
   ["bun", BUN],
   ["bunx", BUNX],
+  ["corepack", COREPACK],
 ]);
+/**
+ * The runner a program word's plain name names, a version or tag after a `@`
+ * stripped (`pnpm@9`, `npm@latest`, #1819 second read), or `undefined`.
+ */
+const runnerName = (name) => {
+  const base = String(name).replace(/(?<=.)@[^@/]*$/, "");
+  return RUNNER_SPECS.has(base) ? base : undefined;
+};
 /**
  * The spec of the package runner `name` ({@link RUNNER_SPECS}), by its plain
  * name — a path and a Windows extension (`.exe`, `.cmd`, `.ps1`, `.bat`)
@@ -864,10 +902,12 @@ const RUNNER_SPECS = new Map([
  */
 export const runnerSpec = (name) =>
   RUNNER_SPECS.get(
-    String(name)
-      .toLowerCase()
-      .replace(/^.*[\\/]/, "")
-      .replace(/\.(?:exe|cmd|ps1|bat)$/, ""),
+    runnerName(
+      String(name)
+        .toLowerCase()
+        .replace(/^.*[\\/]/, "")
+        .replace(/\.(?:exe|cmd|ps1|bat)$/, ""),
+    ),
   );
 /**
  * The option spec of the shell word or wrapper `name` ({@link OPTION_SPECS}),
@@ -1380,7 +1420,9 @@ const RUNNER_READINGS = 4;
  * such option that a word which is no option follows to take that word as its
  * value, on top of those forced before. Placing the program wrongly either way
  * would hide the real one (`npx --tag x gh …` runs `gh` where `--tag` takes
- * `x`, and `x` where it is a switch), so the lexer reads them all.
+ * `x`, and `x` where it is a switch), so the lexer reads them all. Where one
+ * more such option is left once the readings run out, its word index is the
+ * array's `unread`, and the command is refused ({@link REFUSED}`.runnerOptions`).
  */
 export function runnerReadings(spec, words) {
   const read = (forced) => {
@@ -1389,16 +1431,20 @@ export function runnerReadings(spec, words) {
   };
   const readings = [read()];
   const forced = new Set();
-  for (let n = 0; n < RUNNER_READINGS; n++) {
-    const takes = readings
+  const next = () =>
+    readings
       .at(-1)
       .unclassified.find(
         (k) => !forced.has(k) && words[k + 1] !== undefined && !wordValue(words[k + 1]).startsWith("-"),
       );
-    if (takes === undefined) break;
+  for (let n = 0; n < RUNNER_READINGS; n++) {
+    const takes = next();
+    if (takes === undefined) return readings;
     forced.add(takes);
     readings.push(read(new Set(forced)));
   }
+  // One more option may take a value: the readings ran out (#1819 second read).
+  readings.unread = next();
   return readings;
 }
 
@@ -1406,7 +1452,7 @@ export function runnerReadings(spec, words) {
  * {@link runnerReadings} over the text of a command whose runner word ends at
  * `from`, its words read up to `limit` as {@link commandOf} reads them, each
  * reading with text positions: `program`, `string`, `switchAt`, `execs` and
- * `moves`.
+ * `moves`; `unread`, the option word left when the readings ran out.
  */
 function runnerOf(spec, text, from, limit) {
   const ats = [];
@@ -1416,13 +1462,16 @@ function runnerOf(spec, text, from, limit) {
     words.push(text.slice(w.start, w.end));
   }
   const at = (k, offset = 0) => (k === undefined ? undefined : ats[k] + offset);
-  return runnerReadings(spec, words).map((r) => ({
+  const readings = runnerReadings(spec, words);
+  const out = readings.map((r) => ({
     program: at(r.program),
     string: at(r.string, r.offset),
     switchAt: at(r.switch),
     execs: Boolean(r.execs),
     moves: Boolean(r.moves),
   }));
+  out.unread = readings.unread === undefined ? undefined : words[readings.unread];
+  return out;
 }
 
 /**
@@ -2014,6 +2063,9 @@ const REFUSED = Object.freeze({
   // #1819: which shell runs it is npm's `script-shell` setting or pnpm's own
   // choice, which the hook cannot see, so no quote rules are known to read it by.
   runner: "a package runner's shell string",
+  // #1819 second read: past the bound of readings an option may still take the
+  // word the program would be, so where the program is is not known.
+  runnerOptions: "a package runner whose options the hook cannot read",
   envSplit: "env splitting a string into a command",
 });
 /** Every form the stopping rule refuses, by its name ({@link REFUSED}): the replay labels a deny only with one of these. */
@@ -2021,7 +2073,8 @@ export const REFUSED_FORMS = Object.freeze(new Set(Object.values(REFUSED)));
 /**
  * The form of a package runner's shell string (#1819): refused typed, while
  * the deck-host ask reads one in a package script's body through the runners'
- * table, so a body holding one is no unread text there.
+ * table, so a body holding one it reads — a refusal marked `read`: pnpm's,
+ * pnpx's, npm's and npx's — is no unread text there.
  */
 export const RUNNER_STRING_FORM = REFUSED.runner;
 
@@ -2632,9 +2685,10 @@ function fedStarts(command, text, fed, programs) {
   let unclosed = false;
   const refused = [];
   // `advice`, where the deny names a safe spelling of its own.
-  const refuse = (form, shape, advice) => {
+  // `extra`, facts a reader needs (`read`: a runner string the deck-host ask reads).
+  const refuse = (form, shape, advice, extra) => {
     if (!refused.some((r) => r.form === form && r.shape === shape))
-      refused.push(advice ? { form, shape, advice } : { form, shape });
+      refused.push({ form, shape, ...(advice ? { advice } : {}), ...extra });
   };
   // A startup file `BASH_ENV` or `ENV` names a stream with, wherever either is
   // assigned — a command's prefix, through `env` or `export` (#1659): found in
@@ -2698,7 +2752,7 @@ function fedStarts(command, text, fed, programs) {
   const named = (p) => {
     PROGRAM_WORD.lastIndex = p;
     const name = PROGRAM_WORD.exec(text)?.[0];
-    return WRAPPER_NAMES.has(name) || RUNNER_SPECS.has(name) || name === "find" || name === ".";
+    return WRAPPER_NAMES.has(name) || runnerName(name) !== undefined || name === "find" || name === ".";
   };
   if (!fed.length && ![...byName.keys()].some(named))
     return { starts, words, decoded, quotes, quoteKinds, unclosed, refused };
@@ -2753,12 +2807,15 @@ function fedStarts(command, text, fed, programs) {
   // runs, until `p`. So an `xargs` that is an option's operand (`env -u xargs
   // …`) runs nothing, and a wrapper after a real one hides nothing (CodeRabbit
   // CLI round 2).
+  // A runner's program is read in every reading of its options (#1819 second
+  // read), so the walk follows each: a stack of `[k, found]`, bounded overall.
   const xargsBefore = (p) => {
-    let k = base.commands.findLast((c) => c <= p) ?? 0;
-    let found;
-    for (let steps = 0; steps < SCANNED_WORDS; steps++) {
+    const todo = [[base.commands.findLast((c) => c <= p) ?? 0, undefined]];
+    for (let steps = 0; todo.length && steps < SCANNED_WORDS; steps++) {
+      let [k, found] = todo.pop();
       k = blanksFrom(text, k);
-      if (k >= p) break;
+      if (k === p) return found;
+      if (k > p) continue;
       const step = leadStep(text, k);
       if (step) {
         if (step.wrapper === "xargs") {
@@ -2767,19 +2824,23 @@ function fedStarts(command, text, fed, programs) {
             options.push(text.slice(w.start, w.end));
           found = { replace: replaceString(options), by: "xargs" };
         }
-        k = step.end;
+        todo.push([step.end, found]);
         continue;
       }
       const e = wordEnd(text, k);
-      if (e <= k) break;
+      if (e <= k) continue;
       const name = programName(decodeWord(text.slice(k, e)))?.name;
-      const runner = RUNNER_SPECS.get(name);
-      if (!runner && !WRAPPER_NAMES.has(name) && (name !== "sudo" || sudoRunsShell(text, e))) break;
-      const { program } = commandOf(runner ?? OPTION_SPECS.get(name) ?? NO_OPTIONS, text, e, text.length);
-      if (program === undefined) break;
-      k = program;
+      const runner = runnerSpec(name ?? "");
+      if (runner) {
+        for (const r of runnerOf(runner, text, e, text.length))
+          if (r.program !== undefined) todo.push([r.program, found]);
+        continue;
+      }
+      if (!WRAPPER_NAMES.has(name) && (name !== "sudo" || sudoRunsShell(text, e))) continue;
+      const { program } = commandOf(OPTION_SPECS.get(name) ?? NO_OPTIONS, text, e, text.length);
+      if (program !== undefined) todo.push([program, found]);
     }
-    return k === p ? found : undefined;
+    return undefined;
   };
   // Where a stdin shell at `p` of the typed text, in the fed span ending at
   // `b`, takes its stdin from around it (#1659 second read): the input
@@ -3166,7 +3227,9 @@ function fedStarts(command, text, fed, programs) {
   for (const p of byName.keys()) {
     PROGRAM_WORD.lastIndex = p;
     const name = PROGRAM_WORD.exec(text)?.[0];
-    const runner = RUNNER_SPECS.get(name);
+    // A runner by its name less a version (`pnpm@9`), which its kind's `via` names.
+    const via = runnerName(name);
+    const runner = via && RUNNER_SPECS.get(via);
     if (!WRAPPER_NAMES.has(name) && !runner && name !== "find") continue;
     const L = levelAt(p);
     const d = levelIndex(L, p + name.length);
@@ -3175,18 +3238,31 @@ function fedStarts(command, text, fed, programs) {
       // Every reading of its options (#1819 review): a shell string any of
       // them finds is refused, and each program past the main one is a
       // second reading's (`alt`), which the deck-host readers do not follow.
-      const [main, ...others] = runnerOf(runner, L.text, d, L.text.length);
-      const string = [main, ...others].find((r) => r.string !== undefined && r.execs);
+      const readings = runnerOf(runner, L.text, d, L.text.length);
+      const [main, ...others] = readings;
+      const string = readings.find((r) => r.string !== undefined && r.execs);
+      // The deck-host ask reads the shell string of pnpm, pnpx, npm and npx itself (`read`).
+      const read = { read: ["pnpm", "pnpx", "npm", "npx"].includes(via) };
       if (string) {
         const w = commandWordEnd(L.text, string.switchAt);
         const flag = w ? (L === base ? command : L.text).slice(w.start, w.end) : "-c";
-        refuse(REFUSED.runner, `${name} … ${clip(flag)} …`);
+        refuse(REFUSED.runner, `${name} … ${clip(flag)} …`, undefined, read);
         continue;
       }
-      if (main.program !== undefined) leads(L, main.program, wrapperKind(name, moved || main.moves));
+      // npm's `call` set in the environment, in any case or spelling the
+      // command could make it (#1819 second read): refused on any mention.
+      if (runner.envCall && readings.some((r) => r.execs) && /npm_config_call/i.test(command)) {
+        refuse(REFUSED.runner, `npm_config_call=… ${name} …`);
+        continue;
+      }
+      if (readings.unread !== undefined) {
+        refuse(REFUSED.runnerOptions, `${name} … ${clip(readings.unread)} …`);
+        continue;
+      }
+      if (main.program !== undefined) leads(L, main.program, wrapperKind(via, moved || main.moves));
       for (const r of others)
         if (r.program !== undefined && r.program !== main.program)
-          leads(L, r.program, wrapperKind(name, moved || r.moves, true));
+          leads(L, r.program, wrapperKind(via, moved || r.moves, true));
     } else if (WRAPPER_NAMES.has(name)) {
       const { program } = commandOf(OPTION_SPECS.get(name) ?? NO_OPTIONS, L.text, d, L.text.length);
       if (program !== undefined) leads(L, program, wrapperKind(name, moved));

@@ -6151,6 +6151,42 @@ describe("a package runner's program word reaches every guard (#1819)", () => {
   it("asks for a relink a second reading of a runner's options finds", () =>
     expect(asks("npx --tag x streamdeck link")).toMatch(/links, unlinks or relinks a deck host/));
 
+  // #1819 second read: each merge passed the gate.
+  it.each([
+    "npm exe -c 'gh pr merge 7'",
+    "npm explo pkg -- gh pr merge 7",
+    "npx -n foo -c 'gh pr merge 7'",
+    "npm_config_call='gh pr merge 7' npm exec",
+    "NPM_CONFIG_CALL='gh pr merge 7' npx",
+    "corepack pnpm exec gh pr merge 7",
+    "npx pnpm@9 exec gh pr merge 7",
+    "pnpm dlx pnpm@9 exec gh pr merge 7",
+    "npx npm@10 exec gh pr merge 7",
+    "npx --tag a --tag b --tag c --tag d --tag e gh pr merge 7",
+  ])("refuses %s before reading the PR", (c) => refused(c));
+  it("refuses a tag push xargs fills in under a runner's second reading", () =>
+    expect(stopped("echo v9.9.9 | npx --tag x -p cowsay xargs -I{} sh -c 'git push origin {}'")).toContain(
+      "fills in from its input",
+    ));
+  it("names the options it cannot read", () =>
+    expect(stopped("npx --tag a --tag b --tag c --tag d --tag e gh pr merge 7")).toContain(
+      "a package runner whose options the hook cannot read",
+    ));
+  it("passes corepack's own commands and an abbreviated npm run", () => {
+    passes("corepack enable pnpm");
+    passes("corepack pnpm install");
+    passes("npm run-s build");
+  });
+
+  // Aside a: a script body's runner string is read only where a reader reads it.
+  it("asks for a bun exec string in a script's body as text it cannot read", () =>
+    expect(
+      asks(
+        "pnpm x",
+        ctx({ scriptsAt: () => ({ dir: MASTER, scripts: { x: "bun exec 'pnpm restart:stream-deck'" } }) }),
+      ),
+    ).toMatch(/hands text to a shell in a form the hook cannot read \(a package runner's shell string/));
+
   // Their own rules, judged as before #1819.
   it("keeps the vitest trap and the filter rule's verdicts", () => {
     expect(deny("npx vitest run x")).toMatch(/drop the native config loader/);

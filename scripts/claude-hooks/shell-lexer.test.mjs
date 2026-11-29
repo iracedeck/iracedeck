@@ -3316,4 +3316,82 @@ describe("a package runner's program word is a program word (#1819)", () => {
   it.each(["npm explore vitest", "bun run build", "bun install"])("refuses nothing in %s", (c) =>
     expect(lexer.refusedForms(c)).toEqual([]),
   );
+
+  // #1819 second read, item 1: npm resolves a unique prefix of its commands.
+  it.each([
+    "npm exe -c 'gh pr merge 7'",
+    "npm explo pkg -- gh pr merge 7",
+    "npm explor pkg -- gh pr merge 7",
+    "npm expl pkg -- gh pr merge 7",
+  ])("refuses the shell string behind an abbreviated npm verb: %s", (c) =>
+    expect(lexer.refusedForms(c).map((r) => r.form)).toContain(RUNNER),
+  );
+  it.each([
+    ["npm exe gh pr merge 7", "npm"],
+    ["npm exe -- gh pr merge 7", "npm"],
+  ])("reads the program of an abbreviated npm exec: %s", (c, via) =>
+    expect(kindOf(c, "gh")).toMatchObject({ how: "wrapper", via }),
+  );
+  it.each(["npm run-s gh", "npm ex gh pr merge 7"])("reads no program in %s", (c) =>
+    expect(lexer.programKind(c, c.lastIndexOf("gh"))).toBeUndefined(),
+  );
+
+  // Item 2: npx's removed options take their value.
+  it.each([
+    "npx -n foo -c 'gh pr merge 7'",
+    "npx --npm foo -c 'gh pr merge 7'",
+    "npx --node-arg foo -c 'gh pr merge 7'",
+  ])("refuses the shell string past npx's removed option: %s", (c) =>
+    expect(lexer.refusedForms(c).map((r) => r.form)).toContain(RUNNER),
+  );
+
+  // Item 3: npm reads its `call` from the environment.
+  it.each([
+    "npm_config_call='gh pr merge 7' npm exec",
+    "NPM_CONFIG_CALL='gh pr merge 7' npx",
+    "export npm_config_call='gh pr merge 7'; npx",
+    "env Npm_Config_Call='gh pr merge 7' npm exec",
+    "npm_config_call='gh pr merge 7' npx tsc",
+  ])("refuses a call npm reads from the environment: %s", (c) =>
+    expect(lexer.refusedForms(c).map((r) => r.form)).toContain(RUNNER),
+  );
+  it.each(["npm_config_call=x npm run build", "npm_config_cache=x npx tsc"])("refuses nothing in %s", (c) =>
+    expect(lexer.refusedForms(c)).toEqual([]),
+  );
+
+  // Item 4: xargs under a runner, in any reading of its options.
+  it("refuses a string xargs fills in under a runner's second reading", () =>
+    expect(
+      lexer
+        .refusedForms("echo v9.9.9 | npx --tag x -p cowsay xargs -I{} sh -c 'git push origin {}'")
+        .map((r) => r.form),
+    ).toContain(FILLED));
+
+  // Item 5: corepack runs the package manager its first word names.
+  it.each([
+    ["corepack pnpm exec gh pr merge 7", "pnpm"],
+    ["corepack pnpm@9.1.0 exec gh pr merge 7", "pnpm"],
+    ["corepack npx gh pr merge 7", "npx"],
+    ["corepack yarn dlx gh pr merge 7", "yarn"],
+  ])("reads the program of %s", (c, via) => expect(kindOf(c, "gh")).toMatchObject({ how: "wrapper", via }));
+  it.each(["corepack enable pnpm", "corepack use pnpm@9", "corepack install"])("reads no program in %s", (c) =>
+    expect(lexer.programKind(c, c.lastIndexOf("pnpm"))).toBeUndefined(),
+  );
+
+  // Item 6: a runner named with its version.
+  it.each([
+    ["npx pnpm@9 exec gh pr merge 7", "pnpm"],
+    ["pnpm dlx pnpm@9 exec gh pr merge 7", "pnpm"],
+    ["npx npm@10 exec gh pr merge 7", "npm"],
+    ["npx pnpm@latest exec gh pr merge 7", "pnpm"],
+  ])("reads the program of a versioned runner: %s", (c, via) =>
+    expect(kindOf(c, "gh")).toMatchObject({ how: "wrapper", via }),
+  );
+
+  // Item 7: options past the bound of readings are refused, never read as switches.
+  it("refuses a runner with more ambiguous options than it reads", () => {
+    const c = "npx --tag a --tag b --tag c --tag d --tag e gh pr merge 7";
+    expect(lexer.refusedForms(c).map((r) => r.form)).toContain("a package runner whose options the hook cannot read");
+    expect(lexer.refusedForms("npx --tag a --tag b --tag c --tag d gh pr merge 7")).toEqual([]);
+  });
 });
