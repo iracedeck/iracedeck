@@ -131,6 +131,9 @@ export function buildSettings(values: ReadonlyArray<readonly [string, unknown]>)
   return settings;
 }
 
+/** The dial gesture slots' Property Inspector labels, as a banner names them. */
+const GESTURE_SLOT_LABELS = "Press Action, Long Press, Tap Display or Long Touch";
+
 /**
  * The banner's text for one rule, as runs of plain and bold text.
  *
@@ -145,8 +148,14 @@ export function buildSettings(values: ReadonlyArray<readonly [string, unknown]>)
  *
  * On a dial the steps say "dial" where they say "key". A rule whose
  * replacement choice is a Gesture opens "This Gesture is being replaced.",
- * since the stored value it matched is a gesture slot, not the Mode.
+ * since the stored value it matched is a gesture slot, not the Mode, and
+ * names the slots, since the replacement PI has no control called "Gesture":
+ * "Use **Replay Control** with the gesture **Jump to My Car** instead: add a
+ * Replay Control dial in place of this one, set the same gesture slot (Press
+ * Action, Long Press, Tap Display or Long Touch) to Jump to My Car, then
+ * remove this dial."
  */
+
 export function noticeParts(rule: Deprecation, surface: DeprecationSurface): NoticePart[] {
   const { actionName, choice } = rule.replacement;
   const control = surface === "dial" ? "dial" : "key";
@@ -158,7 +167,18 @@ export function noticeParts(rule: Deprecation, surface: DeprecationSurface): Not
     { text: actionName, strong: true },
   ];
 
-  if (choice) {
+  if (choice?.field === "Gesture") {
+    // The replacement PI has no control labelled "Gesture": the gesture goes in
+    // the same slot it held (Press Action, Long Press, Tap Display or Long Touch).
+    parts.push(
+      { text: " with the gesture ", strong: false },
+      { text: choice.label, strong: true },
+      {
+        text: ` instead: add a ${actionName} ${control} in place of this one, set the same gesture slot (${GESTURE_SLOT_LABELS}) to ${choice.label}, then remove this ${control}.`,
+        strong: false,
+      },
+    );
+  } else if (choice) {
     parts.push(
       { text: ` with ${choice.field} `, strong: false },
       { text: choice.label, strong: true },

@@ -484,7 +484,7 @@ describe("noticeParts", () => {
         .map((p) => p.text)
         .join(""),
     ).toBe(
-      "This Gesture is being replaced. It still works, but will be removed in a future release. Use Replay Control with Gesture Jump to My Car instead: add a Replay Control dial in place of this one, set its Gesture to Jump to My Car, then remove this dial.",
+      "This Gesture is being replaced. It still works, but will be removed in a future release. Use Replay Control with the gesture Jump to My Car instead: add a Replay Control dial in place of this one, set the same gesture slot (Press Action, Long Press, Tap Display or Long Touch) to Jump to My Car, then remove this dial.",
     );
   });
 
