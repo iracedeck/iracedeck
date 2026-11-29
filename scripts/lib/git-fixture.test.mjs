@@ -153,7 +153,8 @@ describe("updateGitConfig", () => {
       "\turl = C:/old\\",
       "/origin.git",
       "\tpushurl = keep\\",
-      "\turl = this-is-pushurl-still",
+      // No whitespace inside it: git versions differ on whitespace within an unquoted value.
+      "url=this-is-pushurl-still",
       "\tfetch = +refs/heads/*:refs/remotes/origin/*",
       "",
     ].join("\n");
@@ -163,16 +164,16 @@ describe("updateGitConfig", () => {
     writeFileSync(file, continued);
     // The control: git reads both values over their two lines.
     expect(read("remote.origin.url")).toBe("C:/old/origin.git");
-    expect(read("remote.origin.pushurl")).toBe("keep\turl = this-is-pushurl-still");
+    expect(read("remote.origin.pushurl")).toBe("keepurl=this-is-pushurl-still");
 
     writeFileSync(file, updateGitConfig(continued, { "remote.origin.url": "D:/new.git" }));
     expect(read("remote.origin.url")).toBe("D:/new.git");
-    expect(read("remote.origin.pushurl")).toBe("keep\turl = this-is-pushurl-still");
+    expect(read("remote.origin.pushurl")).toBe("keepurl=this-is-pushurl-still");
     expect(read("remote.origin.fetch")).toBe("+refs/heads/*:refs/remotes/origin/*");
 
     writeFileSync(file, updateGitConfig(continued, { "remote.origin.url": null }));
     expect(() => read("remote.origin.url")).toThrow();
-    expect(read("remote.origin.pushurl")).toBe("keep\turl = this-is-pushurl-still");
+    expect(read("remote.origin.pushurl")).toBe("keepurl=this-is-pushurl-still");
   });
 
   it("reads a final backslash in a comment, or one a backslash escapes, as ending the value", () => {
