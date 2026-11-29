@@ -24,7 +24,7 @@
     "@iracedeck/callout-script": "workspace:*",
     "@iracedeck/logger": "workspace:*",
     "@iracedeck/settings": "workspace:*",
-    "ws": "8.23.0",
+    "ws": "8.23.1",
     "zod": "4.6.7"
   },
   "devDependencies": {

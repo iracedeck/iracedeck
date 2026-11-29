@@ -28,7 +28,7 @@
   "devDependencies": {
     "@tsconfig/node22": "22.0.7",
     "@types/node": "26.6.11",
-    "rollup": "4.68.8",
+    "rollup": "4.68.9",
     "vitest": "5.1.2"
   },
   "license": "SEE LICENSE IN LICENSE"

@@ -22,7 +22,7 @@
     "@iracedeck/app-constants": "workspace:*",
     "@iracedeck/deck-core": "workspace:*",
     "@iracedeck/logger": "workspace:*",
-    "ws": "8.23.0"
+    "ws": "8.23.1"
   },
   "devDependencies": {
     "@tsconfig/node22": "22.0.7",
