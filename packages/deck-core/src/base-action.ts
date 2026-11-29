@@ -61,15 +61,23 @@ interface DialDecorations {
  * A live dial context's newest frame, as its surface asked for it (#1813): the
  * context, the UNDECORATED image and the decorations it was sent with, so a
  * change of look can re-send the frame on screen decorated afresh.
+ * `decorations` is `null` when a send of this frame failed, so what is on
+ * screen is not known; the next refresh then re-sends it whatever it decides.
  */
 interface DialFrameRecord {
   readonly action: IDeckActionContext;
   readonly image: string;
-  readonly decorations: DialDecorations;
+  readonly decorations: DialDecorations | null;
 }
 
-/** Whether two decoration records draw the same looks, over every key either holds. */
-function sameDecorations(a: DialDecorations, b: DialDecorations): boolean {
+/**
+ * Whether two decoration records draw the same looks, over every key either
+ * holds. An unknown look (`null`) is the same as nothing, so it is always
+ * re-sent.
+ */
+function sameDecorations(a: DialDecorations | null, b: DialDecorations | null): boolean {
+  if (a === null || b === null) return false;
+
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof DialDecorations>;
 
   return [...keys].every((key) => a[key] === b[key]);
@@ -567,7 +575,9 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    * still sent but not recorded, so a late frame cannot leave a record behind.
    *
    * Nothing is throttled here; the caller throttles. A rejection from the host
-   * reaches the caller.
+   * reaches the caller; before it does, the record's decorations become
+   * unknown (`null`) if the record still holds this frame, so the next
+   * refresh re-sends it rather than trusting a look that never arrived.
    *
    * @param action - The dial context whose screen to draw
    * @param image - Raw SVG string or data URI, drawn at `action.dialCanvas()`'s size
@@ -583,7 +593,13 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
       this.dialFrames.set(action.id, { action, image, decorations });
     }
 
-    await action.setDialCanvas(this.decorateDialImage(canvas, image, decorations));
+    try {
+      await action.setDialCanvas(this.decorateDialImage(canvas, image, decorations));
+    } catch (err) {
+      this.forgetDialLook(action, image);
+
+      throw err;
+    }
   }
 
   /**
@@ -596,8 +612,8 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    * one context from `onDidReceiveSettings` once its new settings are
    * recorded, and after an {@link updateSettings} write. Never throws: a
    * failed re-send (the host rejects it, or drawing the decorations throws)
-   * is logged at debug and leaves the record's decorations as they were, so
-   * the next refresh tries again.
+   * is logged at debug and marks the record's decorations unknown (`null`)
+   * while it still holds that frame, so the next refresh sends it again.
    *
    * The surfaces dedupe their own frames on render signatures that do not
    * hold the look, so the funnel re-sends the recorded frame rather than
@@ -636,18 +652,16 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     }
 
     // The record takes the new decorations before the send, so a refresh
-    // during the send does not re-send the same look. A send that fails puts
-    // the old ones back, so the record still says what is on screen and the
-    // next refresh retries; it does so only while the record is still this
-    // one, since a newer frame recorded meanwhile is the one on screen now.
-    const resent: DialFrameRecord = { ...frame, decorations };
-    const restore = (err: unknown): void => {
-      if (this.dialFrames.get(contextId) === resent) this.dialFrames.set(contextId, frame);
-
+    // during the send does not re-send the same look. A send that fails cannot
+    // say what is on screen — another send of this frame may be out, and
+    // either may land — so it marks the look unknown rather than guessing an
+    // older one back; the next refresh then re-sends whatever it decides.
+    const failed = (err: unknown): void => {
+      this.forgetDialLook(frame.action, frame.image);
       this.logger.debug(`Dial redraw for context ${contextId} failed: ${String(err)}`);
     };
 
-    this.dialFrames.set(contextId, resent);
+    this.dialFrames.set(contextId, { ...frame, decorations });
     this.logger.debug(`Dial ${contextId}: its decorations changed, re-sending its frame`);
 
     let sent: Promise<void>;
@@ -655,12 +669,27 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     try {
       sent = frame.action.setDialCanvas(this.decorateDialImage(canvas, frame.image, decorations));
     } catch (err) {
-      restore(err);
+      failed(err);
 
       return;
     }
 
-    sent.catch(restore);
+    sent.catch(failed);
+  }
+
+  /**
+   * After a failed send of `image` on `action`'s dial, mark the record's
+   * decorations unknown (`null`) — but only while it still holds that frame.
+   * The image and context are compared, not the record object, since every
+   * refresh replaces the object; a newer frame recorded meanwhile is the one
+   * on screen now and keeps its decorations.
+   */
+  private forgetDialLook(action: IDeckActionContext, image: string): void {
+    const current = this.dialFrames.get(action.id);
+
+    if (current && current.action === action && current.image === image) {
+      this.dialFrames.set(action.id, { ...current, decorations: null });
+    }
   }
 
   /**

@@ -2706,7 +2706,7 @@ describe("BaseAction dial deprecation badge: the dial record and redraw (#1813)"
       expect(sends(fine)).toEqual([deprecated(FRAME)]);
     });
 
-    it("keeps the old decorations when a re-send is rejected, so the next refresh sends it again", async () => {
+    it("a single rejected re-send marks the look unknown, so the next refresh sends it again", async () => {
       mockGetGlobalSettings.mockReturnValue({ showDeprecationBadges: false });
       const action = withRules([DIAL_RULE]);
       const dial = await dialOnScreen(action, "ctx-a", ON_OLD);
@@ -2752,7 +2752,7 @@ describe("BaseAction dial deprecation badge: the dial record and redraw (#1813)"
       expect(sends(dial)).toEqual([deprecated(FRAME), deprecated("<svg>newer</svg>"), "<svg>newer</svg>"]);
     });
 
-    it("keeps the old decorations when drawing them throws, so the next refresh tries again", async () => {
+    it("marks the look unknown when drawing the decorations throws, so the next refresh tries again", async () => {
       const debug = vi.fn();
       mockGetGlobalSettings.mockReturnValue({ showDeprecationBadges: false });
       const action = withRules([DIAL_RULE], { ...silentLogger, debug });
@@ -2769,6 +2769,76 @@ describe("BaseAction dial deprecation badge: the dial record and redraw (#1813)"
 
       onChange();
       expect(sends(dial)).toEqual([deprecated(FRAME)]);
+    });
+
+    it("re-sends after two overlapping re-sends both fail, whatever the screen was left showing", async () => {
+      mockGetGlobalSettings.mockReturnValue({ showDeprecationBadges: false });
+      const action = withRules([DIAL_RULE]);
+      // F0 on screen, undecorated.
+      const dial = await dialOnScreen(action, "ctx-a", ON_OLD);
+      const onChange = globalSettingsListener();
+      const fails: ((err: Error) => void)[] = [];
+      vi.mocked(dial.setDialCanvas).mockImplementation(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            fails.push(reject);
+          }),
+      );
+
+      toggleSetting(onChange, true); // send 1: badged
+      toggleSetting(onChange, false); // send 2: bare
+      expect(sends(dial)).toEqual([deprecated(FRAME), FRAME]);
+
+      fails[0](new Error("host gone"));
+      await settle();
+      fails[1](new Error("host gone"));
+      await settle();
+
+      // Neither send is known to have landed, so the record claims no look: a toggle on re-sends.
+      vi.mocked(dial.setDialCanvas).mockResolvedValue(undefined);
+      toggleSetting(onChange, true);
+      expect(sends(dial)).toEqual([deprecated(FRAME), FRAME, deprecated(FRAME)]);
+    });
+
+    it("leaves a newer frame's look alone when an older frame's re-send fails", async () => {
+      mockGetGlobalSettings.mockReturnValue({ showDeprecationBadges: false });
+      const action = withRules([DIAL_RULE]);
+      const dial = await dialOnScreen(action, "ctx-a", ON_OLD);
+      const onChange = globalSettingsListener();
+      let fail!: (err: Error) => void;
+      vi.mocked(dial.setDialCanvas).mockImplementationOnce(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            fail = reject;
+          }),
+      );
+
+      toggleSetting(onChange, true);
+      await action.drawDial(dial, "<svg>newer</svg>");
+      fail(new Error("host gone"));
+      await settle();
+
+      // The newer frame's badge is known to be on screen: a refresh with nothing changed sends nothing.
+      onChange();
+      onChange();
+      expect(sends(dial)).toEqual([deprecated(FRAME), deprecated("<svg>newer</svg>")]);
+    });
+
+    it("marks the look unknown when setDialImage's own send fails, and still rejects to the caller", async () => {
+      const action = withRules([DIAL_RULE]);
+      const dial = await dialAppeared(action, "ctx-a", ON_OLD);
+      const onChange = globalSettingsListener();
+      vi.mocked(dial.setDialCanvas).mockRejectedValueOnce(new Error("host gone"));
+
+      await expect(action.drawDial(dial, FRAME)).rejects.toThrow("host gone");
+
+      // Nothing about the look changed, but the badged frame never arrived: the next refresh re-sends it.
+      onChange();
+      expect(sends(dial)).toEqual([deprecated(FRAME), deprecated(FRAME)]);
+
+      // Once it has, nothing more is sent.
+      onChange();
+      expect(sends(dial)).toHaveLength(2);
     });
   });
 });
