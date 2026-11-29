@@ -1,16 +1,16 @@
 {
-  "version": "3.9.0",
+  "version": "3.10.0",
   "files": {
-    "appearance.png": "5ae7619a39a265b0031b12c2f0658409e8c7766e63bdc7bf1e230a81ed5e4b50",
-    "delays.png": "36f3db676a40f498c76a4d522d5726a0355c4f43f2659b0e13a740ec9030c05a",
-    "diagnostics.png": "ed86c9823abf09caff6e72cabaa88ee6b3ca10fba1b3aeec44a6ac981da5e12d",
-    "general.png": "bb4576296bfa0ee5145605a4adb0d7eb4ab2518247bcc671d1e8295d90a8e9d1",
-    "getting-started.png": "ff0eb188581be88f88b97bb0b7df773d96e63b617ab5ea6f350b4f89a06ffadb",
-    "key-bindings.png": "b68038ee55186df5acd4884f73bbdd8673d1a6cd33e21165223bf5bd7360f56d",
-    "profiles.png": "1e2e61aacb5a33ff18cdf1dd7215929e6e9ac47cf0b1832cf49702dbb57a1c52",
-    "race-engineer.png": "4308929a28bac4fd99fed9bde55947197b478681dcec34560326c7e8f2f3b22a",
-    "simhub.png": "696f083cddf92af198e9325f79adf1b56dd104e3102e37508c2ebb92b8383739",
-    "support.png": "7fcd8f3506c124f6d3f0b0cce0660571b233a2a91291ce25647a36230ae2bf75",
-    "whats-new.png": "dadbaad83dee7d3565ecc36e4157fe4bb8795e1c98e5a9bca44f6a10dad775a0"
+    "appearance.png": "ed86e66e2d5028148cabc139a51baf24a801e8c59ff2cf7cc8bb2b8fc99e6017",
+    "delays.png": "00604c91deeaba32aef2332c9e9c841d5e5826d6e3f17c7cae2f332fb1d5bf75",
+    "diagnostics.png": "832a6264cd86e21e33a660e8181c7492fb175b7039f5db20107f756be0082d4b",
+    "general.png": "430196afa341f5634adf9944aa5fa0290c2698f3e5b10cfb9af3d6002299cfc5",
+    "getting-started.png": "7388ed0e83c387d49218f9fd2ef5dbc36879db0d240deabd79647eb2553cf78f",
+    "key-bindings.png": "d6fa9137ebe8517431f1dad4bc511dada202959164f80d795536057201aa9362",
+    "profiles.png": "d0a08ca5eaeb5384d995681aae93dd02e359ad94b8d0a5e6886d8c881e393962",
+    "race-engineer.png": "f32aa44ad52a0fabb68736a511bd9cdfb4b8f520931f6f001015b1e502a67f3f",
+    "simhub.png": "128b168df39828ec04cb297b833c9833ddee43305538c4e0a71f91cd1e5bb21c",
+    "support.png": "1a3715661214db25f29bcaab0754a0d2266bd42d32f4e512bfbc1cdcd40fd5df",
+    "whats-new.png": "2dfeb1650d119be0db2e7ed014f7d18eaecb54fe1ffbc8a2635afb562486191d"
   }
 }

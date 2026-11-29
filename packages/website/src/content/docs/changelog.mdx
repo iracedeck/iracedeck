@@ -9,6 +9,39 @@ import ChangelogLeadIn from "../../components/ChangelogLeadIn.astro";
 
 Release notes for each version of iRaceDeck. The newest release is listed first. For installation help, see the [installation guide](/docs/getting-started/installation/); to grab the latest build, head to the [downloads page](/downloads/).
 
+## 3.10.0
+
+_2026-11-29_
+
+**Features**
+
+- **Camera Controls** can now switch to any camera group your track's camera file defines, such as a broadcast package's `DynamicTV` or `SpeedCam`, on Change Camera keys and in the Cycle Camera grids, and iRaceDeck remembers every group it has seen, so you can set up keys with iRacing closed or at another track. See [Camera Controls](/docs/actions/view-camera/camera-focus/#custom-camera-files).
+- **Camera Controls** has a new **Auto Group on Car Change** mode that lets the cameras run by themselves: turn it on with a press of a button or a Camera Controls dial, and every time the camera moves to another car, whether you, iRacing's director or a replay moved it, it switches to the next camera group from that button's or dial's own list, in order or at random. See [Auto Group on Car Change](/docs/actions/view-camera/camera-focus/#auto-group-on-car-change).
+- **Replay Control** is now the one action for choosing which car the camera watches, live and in a replay: it gains Focus on Leader, Focus on Incident, Focus on Most Exciting, Switch by Position, Switch by Car Number and, on Stream Deck, Focus Car (pick from grid) keys, its dial gains the three Focus gestures, and its dial's Track Order, Cars by Number and Cars by Position modes and Jump to My Car now work live as well as in a replay. **Camera Controls** keeps the camera choices and no longer offers its car modes, so a new Camera Controls dial starts on Cycle Camera; keys and dials you already set to a car mode keep working and show it as "(moved to Replay Control)". See [Replay Control](/docs/actions/view-camera/replay-control/).
+- Every key and dial now has its own **Focus iRacing window** choice in its Common Settings, so one key can bring iRacing to the front, or leave whatever window is in front alone, whatever the global Focus iRacing setting says — for example, camera keys that switch the shot while OBS stays in front. See [Focus iRacing Window](/docs/features/focus-iracing-window/#per-key-override).
+- The Race Engineer's laps-of-fuel-left countdown, down to *"Box this lap for fuel."*, now speaks in practice, qualifying and test sessions as well as races, with a **Speak in** choice of Race, Practice, Qualifying and Test above the Fuel callouts, all on by default; outside a race it stays quiet on your own final lap and after the checkered, and a lap-limited session such as Lone Qualify gets no warning when the tank covers its laps. See [Laps of fuel left](/docs/actions/audio-voice/pit-crew/#laps-of-fuel-left).
+- Keys and dials for actions and modes that are being replaced, such as the old Replay Transport, Replay Speed and Replay Navigation keys and the Camera Controls car modes that moved to Replay Control, now show a small badge in the top-right corner, and their Property Inspector says what to use instead. They keep working as before. See [Deprecated Actions and Modes](/docs/features/deprecated-actions/).
+
+**Improvements**
+
+- The Race Engineer **Callouts** card in the Settings window is now seven collapsible sections, each showing how many of its callouts are on and which headings it holds, and every heading, plus any checkbox whose name alone is unclear, now says in a sentence when the engineer speaks and what you will hear. See [Settings window](/docs/getting-started/settings/#race-engineer).
+- The **Pit Speed Limiter** key's number circle shows the limiter state on its ring again: blue when the limiter is on, red when it is off and grey on a car without one. See [Pit Speed Limiter](/docs/actions/driving/car-control/#pit-speed-limiter).
+- The Race Engineer no longer reads out your position while you're on pit road or out of the car, and a position call still waiting when you reach pit road is dropped instead of playing after the stop; the next call once you're back on track gives your position as it then is. See [Pit Crew](/docs/actions/audio-voice/pit-crew/#overtakes-gained--lost-during-a-race).
+
+**Bug Fixes**
+
+- A **Replay Control** Lap or Session step or a **Replay Markers** jump pressed while a Lap, Session or Incident search is still running now waits for the search to land and steps on from there, instead of ending the search and stepping from where the replay was. See [Replay Markers](/docs/actions/view-camera/replay-markers/).
+- In a replay, the race order no longer jumps for a moment each time a car crosses the start/finish line. Before, the **Cars by Position** dial and **Cycle by Race Position** could show the car on screen one place off for a single frame. See [Cars by Number and Cars by Position](/docs/actions/view-camera/replay-control/#cars-by-number-and-cars-by-position).
+- A voice pack that records its spotter lines as numbered takes, such as `car-left-01.mp3`, now plays its spotter calls, where before it played none at all; a pack may ship the plain `car-left.mp3`, numbered takes, or both, as for every other line. `pnpm lint:pack` now also names each spotter line missing from a pack whose script uses the spotter, and each spotter clip the spotter never plays, such as a one-digit take. See [Lint the pack](/docs/voice-packs/first-pack/#lint-the-pack).
+- When iRaceDeck brings iRacing to the front, the window that was in front no longer receives a stray Alt key, which could leave that program's menu activated. See [Focus iRacing Window](/docs/features/focus-iracing-window/).
+- A key's settings no longer snap back when you change them quickly: choosing **Focus Car (pick from grid)** on a **Camera Controls** key, or **Select Car (Admin Target)** on a **Race Admin** key, and then another Mode at once now keeps the Mode you picked, and a **Race Admin** key from an older version no longer loses its driver target. See [Camera Controls](/docs/actions/view-camera/camera-focus/#focus-car-pick-from-grid).
+- A new **Race Admin** key now keeps its **Driver Target** on **Type in Chat** instead of switching to **Use Viewed Car** by itself. A key that has already switched keeps **Use Viewed Car**; choose **Type in Chat** in its settings to change it back. See [Race Admin](/docs/actions/communication/race-admin/#driver-target).
+- A held key bound to a SimHub role (a setup **+** or **−** key, a volume key, or **Black Box Selector**'s Increment and Decrement Selected Control) no longer merges its first repeat into the first press when SimHub is slow to answer, two quick presses of the same SimHub role no longer merge into one long press, and a held SimHub key such as **Look Direction** released while SimHub is slow no longer stays held.
+
+**Maintenance**
+
+- iRaceDeck's source moved to the [iracedeck organization on GitHub](https://github.com/iracedeck/iracedeck). The website's and the settings window's GitHub links now point there, and the old addresses still redirect.
+
 ## 3.9.0
 
 _2026-11-21_
