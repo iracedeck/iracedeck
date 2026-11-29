@@ -2,6 +2,7 @@ import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import { describe, expect, it } from "vitest";
 
 import {
+  classScreenMiss,
   lapProgress,
   type PlayerStanding,
   resolvePlayerStanding,
@@ -325,5 +326,52 @@ describe("resolveStanding", () => {
       playerPos: 5,
       placesAhead: 1,
     });
+  });
+});
+
+describe("classScreenMiss", () => {
+  it.each([
+    {
+      name: "multi-class: the car's class unreadable",
+      classes: [100, undefined],
+      multi: true,
+      want: "class-unreadable",
+    },
+    {
+      name: "multi-class: the player's class unreadable",
+      classes: [undefined, 100],
+      multi: true,
+      want: "class-unreadable",
+    },
+    { name: "multi-class: no CarIdxClass at all", classes: undefined, multi: true, want: "class-unreadable" },
+    { name: "multi-class: a different class", classes: [100, 200], multi: true, want: "different-class" },
+    { name: "single-class: a readable different class", classes: [100, 200], multi: false, want: "different-class" },
+    { name: "multi-class: the same class passes", classes: [100, 100], multi: true, want: null },
+    { name: "single-class: the same class passes", classes: [100, 100], multi: false, want: null },
+    { name: "single-class: no CarIdxClass passes", classes: undefined, multi: false, want: null },
+    { name: "single-class: an unreadable class passes", classes: [100, undefined], multi: false, want: null },
+  ])("$name", ({ classes, multi, want }) => {
+    expect(classScreenMiss(classes as number[] | undefined, 0, 1, multi)).toBe(want);
+  });
+
+  it("is the screen resolveStanding applies, miss for miss", () => {
+    // Every class case resolveStanding names, read back through the screen alone.
+    for (const [classes, multi] of [
+      [MULTI_CLASSES, true],
+      [MULTI_CLASSES, false],
+      [[100, 200, undefined, 100, 200], true],
+      [null, true],
+      [null, false],
+    ] as const) {
+      const field = makeField(classes === null ? null : [...classes]);
+
+      for (let carIdx = 1; carIdx < POSITIONS.length; carIdx++) {
+        const miss = classScreenMiss(field.CarIdxClass as number[] | undefined, PLAYER, carIdx, multi);
+        const { reason } = standing(field, carIdx, multi);
+
+        if (miss !== null) expect(reason, `car ${carIdx}`).toBe(miss);
+        else expect(["class-unreadable", "different-class"], `car ${carIdx}`).not.toContain(reason);
+      }
+    }
   });
 });

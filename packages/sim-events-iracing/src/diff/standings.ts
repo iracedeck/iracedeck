@@ -3,8 +3,10 @@
  * opponent-pit (#622) and opponent-flag (#936, #1274) classifiers share, and
  * the class-space projection fastest-lap (#1571) reads too.
  *
- * It owns the class screen, the class-space-or-overall projection, the
- * player's standing and the same-lap test. Each caller keeps its own relation
+ * It owns the class screen ({@link classScreenMiss}, exported on its own since
+ * issue #1758 so a reader that needs only the screen applies this one), the
+ * class-space-or-overall projection, the player's standing and the same-lap
+ * test. Each caller keeps its own relation
  * policy on top — opponent-pit's leader exemption and ±2 window, opponent-
  * flags' 1–3 ahead / 1 behind window and race-gap range — because those
  * genuinely differ. A change to the class screen, the projection or the
@@ -109,6 +111,41 @@ export type StandingMiss =
   | "different-lap";
 
 /**
+ * The class screen (issues #950, #1274, #1758): whether a car's class keeps it
+ * from counting against the player, and why.
+ *
+ * - In a multi-class session an unreadable class — the car's or the player's
+ *   — is `class-unreadable`, since the class decides the class positions too.
+ * - In ANY session two readable classes that differ are `different-class`:
+ *   `isMultiClass` reads false while session info is missing, and a
+ *   single-class session's classes are all equal anyway, so a single-class
+ *   session without `CarIdxClass` still passes (#1274's rule).
+ *
+ * Readable means a number. The one statement of the screen:
+ * {@link resolveStanding} applies it first, and a reader that needs only the
+ * screen calls it directly, so a change to it is made here.
+ *
+ * @param carClasses - `CarIdxClass`
+ * @returns The miss, or `null` when the car passes the screen
+ */
+export function classScreenMiss(
+  carClasses: readonly number[] | undefined,
+  playerCarIdx: number,
+  carIdx: number,
+  isMultiClass: boolean,
+): Extract<StandingMiss, "class-unreadable" | "different-class"> | null {
+  const playerClass = carClasses?.[playerCarIdx];
+  const carClass = carClasses?.[carIdx];
+  const classesReadable = typeof playerClass === "number" && typeof carClass === "number";
+
+  if (isMultiClass && !classesReadable) return "class-unreadable";
+
+  if (classesReadable && playerClass !== carClass) return "different-class";
+
+  return null;
+}
+
+/**
  * A car's standing against the player. Placed (`reason: null`) with
  * `placesAhead = playerPos − carPos`, positive for a car ahead; or a miss with
  * the first check that failed. A miss carries both positions from the position
@@ -122,13 +159,8 @@ export type Standing =
  * Place a car against the player. The checks run in this order, and the
  * first that fails names the miss:
  *
- * 1. **Class.** In a multi-class session an unreadable class — the car's or
- *    the player's — is `class-unreadable`, since the class decides the class
- *    positions too. In ANY session two readable classes that differ are
- *    `different-class`: `isMultiClass` reads false while session info is
- *    missing, and a single-class session's classes are all equal anyway, so a
- *    single-class session without `CarIdxClass` still places (#1274's rule).
- *    Readable means a number.
+ * 1. **Class.** The class screen, {@link classScreenMiss}: `class-unreadable`
+ *    or `different-class`.
  * 2. **Positions.** A car or player position `≤ 0` is `position-unresolved`.
  * 3. **Player progress.** An unreadable player lap progress is
  *    `player-progress-unreadable` — nothing is known about the lap then.
@@ -149,13 +181,9 @@ export function resolveStanding(
   isMultiClass: boolean,
 ): Standing {
   const carClasses = telemetry.CarIdxClass;
-  const playerClass = carClasses?.[playerCarIdx];
-  const carClass = carClasses?.[carIdx];
-  const classesReadable = typeof playerClass === "number" && typeof carClass === "number";
+  const classMiss = classScreenMiss(carClasses, playerCarIdx, carIdx, isMultiClass);
 
-  if (isMultiClass && !classesReadable) return { reason: "class-unreadable", carPos: 0, playerPos: 0 };
-
-  if (classesReadable && playerClass !== carClass) return { reason: "different-class", carPos: 0, playerPos: 0 };
+  if (classMiss !== null) return { reason: classMiss, carPos: 0, playerPos: 0 };
 
   const carPos = standingPosition(positions, carClasses, carIdx, isMultiClass);
   const playerPos = player.pos;
