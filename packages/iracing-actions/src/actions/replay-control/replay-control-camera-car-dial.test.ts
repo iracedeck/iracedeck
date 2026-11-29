@@ -294,10 +294,11 @@ describe("the Replay Control dial's Car # and Position against a real replay (#1
 
       expect(seen.map((entry) => entry.what)).toEqual([switchFrom(mode, CAMERA_AT_TURN, 1)]);
       expect(sim.calls).toEqual([]);
-      // Both modes send through the shared car-number send; Car # also takes the keys' shared step (#1806).
+      // Both modes send through the shared car-number send; Car # also takes the keys' shared step (#1806),
+      // asked at the turn whether a car exists to step to and again for the step as the switch goes out.
       expect(sendCarNumber).toHaveBeenCalledExactlyOnceWith(Number(switchFrom(mode, CAMERA_AT_TURN, 1).split(" ")[1]));
       expect(camera.switchNum).toHaveBeenCalledWith(expect.any(Number), 0, 0);
-      expect(carNumberStepTarget).toHaveBeenCalledTimes(mode === "car-number" ? 1 : 0);
+      expect(carNumberStepTarget).toHaveBeenCalledTimes(mode === "car-number" ? 2 : 0);
     });
 
     it("behind a Replay Markers jump switches once it has landed on its frame and ended, leaving its run standing", async () => {
