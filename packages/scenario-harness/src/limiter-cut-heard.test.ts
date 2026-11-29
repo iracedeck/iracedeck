@@ -60,6 +60,9 @@ describe("what the two limiter-cut buttons are heard to do (issue #1407)", () =>
 
     boot("race");
     apply(steps.map((s, i) => (i === drop ? { ...s, holdMs: 4000 } : s)));
+    // The teardown, as a press runs it: its bracket wipes the exit readback
+    // the translator would otherwise speak inside the listen below (#1768).
+    apply(shortcutOf(MID_LINE).teardownSequence);
     apply([{ patch: {}, holdMs: 10_000 }]);
 
     expect(heard()).toEqual(["pit-limiter/dropped"]);
