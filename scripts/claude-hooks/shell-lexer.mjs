@@ -1282,16 +1282,9 @@ export function readCommand(spec, next, forced = undefined) {
     return w;
   };
   for (let w = take(); w !== undefined; w = take()) {
-    const input = INPUT_REDIRECT.exec(w);
-    if (input || (REDIRECTION.test(w) && !PROCESS_SUBSTITUTION.test(w))) {
-      const bare = input ? input[0].length === w.length : BARE_REDIRECTION.test(w);
-      let target = bare ? take() : w.slice((input ?? REDIRECT_OPERATOR.exec(w))?.[0].length ?? 0);
-      // The target ends at the next unquoted operator: the last redirection wins.
-      const end = target === undefined ? -1 : targetEnd(target);
-      if (end >= 0) {
-        rest.unshift(target.slice(end));
-        target = target.slice(0, end);
-      }
+    const redirect = readRedirection(w, take, rest);
+    if (redirect) {
+      const { input, target } = redirect;
       if (input) Object.assign(out, { stdin: stdinFrom(input[1], target, out.stdin), stdinTarget: target });
       if (target === undefined) break;
       continue;
@@ -1551,6 +1544,29 @@ function runnerOf(spec, text, from, limit) {
     (r.string === undefined || !r.execs);
   if (beyond !== undefined && readings.some(open)) out.unread ??= beyond;
   return out;
+}
+
+/**
+ * The redirection the word `w` is, read with its target (#1659, PR #1853),
+ * or `undefined` for a word that is none: `{ input, target }`, `input` the
+ * match of an input redirection's operator and `target` its word — the next
+ * one `take()` hands over for a bare operator, else the rest of `w`, cut at
+ * the next unquoted operator, which goes back on `rest` to be read as a
+ * redirection of its own (`>a>b`, `':'</dev/null`). The one reader of
+ * redirections: {@link readCommand} and {@link envWords} both walk through it.
+ */
+function readRedirection(w, take, rest) {
+  const input = INPUT_REDIRECT.exec(w);
+  if (!input && !(REDIRECTION.test(w) && !PROCESS_SUBSTITUTION.test(w))) return undefined;
+  const bare = input ? input[0].length === w.length : BARE_REDIRECTION.test(w);
+  let target = bare ? take() : w.slice((input ?? REDIRECT_OPERATOR.exec(w))?.[0].length ?? 0);
+  // The target ends at the next unquoted operator: the last redirection wins.
+  const end = target === undefined ? -1 : targetEnd(target);
+  if (end >= 0) {
+    rest.unshift(target.slice(end));
+    target = target.slice(0, end);
+  }
+  return { input, target };
 }
 
 /**
@@ -4512,31 +4528,16 @@ function envSplits(text, from) {
   for (let hops = 0; hops < SCANNED_WORDS; hops++) {
     const own = commandWordEnd(text, i);
     if (!own) return false;
-    const ats = [];
-    let j = own.end;
-    // A redirection glued to env's word (`env>out.log`, `env> out.log`): its
-    // target, when it is the next word, is no option (PR #1853).
-    const word = text.slice(own.start, own.end);
-    const glued = /&>>?|[<>]/.exec(word);
-    if (glued) {
-      const op = /^(?:<<<|<<-?|[<>]&|&>>?|>>|>\||<>|<|>)/.exec(word.slice(glued.index))[0];
-      if (glued.index + op.length === word.length) j = commandWordEnd(text, j)?.end ?? j;
-    }
-    const options = j;
+    const words = envWords(text, own);
     // Each word as bash hands it to env, so a quoted or escaped `-S` is one (#1819 review).
-    const r = readCommand(ENV_OPTIONS, () => {
-      const w = commandWordEnd(text, j);
-      if (!w) return undefined;
-      ats.push(w);
-      j = w.end;
-      return wordValue(text.slice(w.start, w.end));
-    });
+    let k = 0;
+    const r = readCommand(ENV_OPTIONS, () => (k < words.length ? wordValue(words[k++].raw) : undefined));
     if (r.string !== undefined) return "env -S …";
-    const expanding = envExpands(text, options);
+    const expanding = envExpands(words);
     if (expanding) return `env ${clip(expanding)} …`;
     if (r.program === undefined) return undefined;
     // Past env's assignments, the program it runs: another env is read the same way.
-    let w = ats[r.program];
+    let w = words[r.program];
     while (w && ASSIGNMENT.test(wordValue(text.slice(w.start, w.end)))) w = commandWordEnd(text, w.end);
     if (!w || programName(decodeWord(text.slice(w.start, w.end)))?.name !== "env") return undefined;
     i = w.start;
@@ -4545,8 +4546,8 @@ function envSplits(text, from) {
 }
 
 /**
- * The first word after the `env` word ending at `from` of `text` that may
- * expand to `-S` or `--split-string` (#1819 review), or `undefined`: an
+ * The first of an `env`'s `words` ({@link envWords}) that may expand to
+ * `-S` or `--split-string` (#1819 review), or `undefined`: an
  * option word whose option part expands or substitutes (`env "$O" …`, `env
  * -"$X" …`, `env -i"$X" …`), never the value a valued option takes, in the
  * next word or attached (`env -u "$X"`, `env -u"$X"`, `env --unset="$X"`);
@@ -4556,19 +4557,9 @@ function envSplits(text, from) {
  * cap: a cap would pass an option past it unread (CodeRabbit CLI round 4 on
  * #1819), and the walk is linear.
  */
-function envExpands(text, from) {
-  for (let i = from; ;) {
-    const w = commandWordEnd(text, i);
-    if (!w) return undefined;
-    i = w.end;
-    const raw = text.slice(w.start, w.end);
-    // A redirection and its target are no option, wherever they sit (`env
-    // >out.log "$O" …`, CodeRabbit CLI round 2 on #1819).
-    if (INPUT_REDIRECT.test(raw) || (REDIRECTION.test(raw) && !PROCESS_SUBSTITUTION.test(raw))) {
-      const bare = BARE_REDIRECTION.test(raw) || /^0?(?:<<<|<<-?|<&|<>|<)$/.test(raw);
-      if (bare) i = commandWordEnd(text, i)?.end ?? i;
-      continue;
-    }
+function envExpands(words) {
+  for (let n = 0; n < words.length; n++) {
+    const { raw } = words[n];
     const chars = decodeWord(raw);
     const v = chars.map((x) => x.c).join("");
     const o = v.startsWith("-") && v !== "-" ? readOption(ENV_OPTIONS, v) : null;
@@ -4577,7 +4568,7 @@ function envExpands(text, from) {
     if (o?.end) return undefined;
     if (!o) {
       if (ASSIGNMENT.test(v)) return undefined;
-      return chars.some((x) => x.live) && commandWordEnd(text, i) ? raw : undefined;
+      return chars.some((x) => x.live) && n + 1 < words.length ? raw : undefined;
     }
     // The option's own part: up to its `=`, or through a value letter of a cluster.
     let cut = v.length;
@@ -4589,9 +4580,43 @@ function envExpands(text, from) {
           break;
         }
     if (chars.slice(0, cut).some((x) => x.live)) return raw;
-    if (o.value && !commandWordEnd(text, i)) return undefined;
-    if (o.value) i = commandWordEnd(text, i).end;
+    if (o.value) n++;
   }
+  return undefined;
+}
+
+/**
+ * The words the `env` whose word is `own` (a {@link commandWordEnd} span of
+ * `text`) is handed, as `{ raw, start, end }`, to the end of its command: its
+ * redirections and their targets taken out, glued to env's word, standalone
+ * or chained (`env>a> -u -S …` hands env `-S …`, PR #1853), through the one
+ * reader of redirections, {@link readRedirection}. A word is handed over
+ * whole, so its span is the word's own.
+ */
+function envWords(text, own) {
+  const word = text.slice(own.start, own.end);
+  // A redirection glued to env's name starts at its first operator character.
+  const glued = word.search(/&>|[<>]/);
+  const rest = glued > 0 ? [word.slice(glued)] : [];
+  let i = own.end;
+  let last;
+  const take = () => {
+    if (rest.length) {
+      last = undefined;
+      return rest.shift();
+    }
+    const w = commandWordEnd(text, i);
+    if (!w) return undefined;
+    i = w.end;
+    last = w;
+    return text.slice(w.start, w.end);
+  };
+  const words = [];
+  for (let w = take(); w !== undefined; w = take()) {
+    if (readRedirection(w, take, rest)) continue;
+    if (last) words.push({ raw: w, start: last.start, end: last.end });
+  }
+  return words;
 }
 
 /**

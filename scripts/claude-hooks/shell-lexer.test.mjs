@@ -3421,6 +3421,27 @@ describe("a package runner's program word is a program word (#1819)", () => {
   ])("refuses env's split behind a glued redirection: %s", (c) =>
     expect(lexer.refusedForms(c).map((r) => r.form)).toContain(SPLIT),
   );
+  // PR #1853 re-review: a chain of redirections glued to env is read as bash
+  // reads it, each target consumed, before any option.
+  it.each([
+    "env>a> -u -S 'gh pr merge 7'",
+    "env>a>b -S 'gh pr merge 7'",
+    "env>a>>b> -u -S 'gh pr merge 7'",
+    "env>a>>b>c -S 'gh pr merge 7'",
+    "env<in> -u -S 'gh pr merge 7'",
+    `env>a> -u "$O" 'gh pr merge 7'`,
+    `env>a>b "$O" 'gh pr merge 7'`,
+    `env>a>>b> -u "$O" 'gh pr merge 7'`,
+    `env<in> -u "$O" 'gh pr merge 7'`,
+    "env >a> -u -S 'gh pr merge 7'",
+  ])("refuses env's split behind a chain of redirections: %s", (c) =>
+    expect(lexer.refusedForms(c).map((r) => r.form)).toContain(SPLIT),
+  );
+  // `>c` takes its target glued, so `-u` is env's and `-S` the name it unsets.
+  it.each(["env>a>b -u X gh pr view 7", "env >a> b -u X gh pr view 7", "env>a>>b>c -u -S gh pr view 7"])(
+    "refuses nothing in %s",
+    (c) => expect(lexer.refusedForms(c)).toEqual([]),
+  );
   it.each(["echo env>out.log -S x", "env>out.log -u X gh pr view 7", "printenv>out.log"])(
     "refuses nothing in %s",
     (c) => expect(lexer.refusedForms(c)).toEqual([]),
