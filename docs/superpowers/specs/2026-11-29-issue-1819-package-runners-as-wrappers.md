@@ -56,7 +56,7 @@ pnpm's `-C` / `--dir`, `--filter`, `-r` and `-w`, and npm's `--prefix`, `-C` and
 
 - Every probe in the issue fails first and passes after: the six runner forms, `env -S 'gh pr merge 7'` and `env -S 'bash -c "gh pr merge 7"'`, plus `pnpm gh pr merge 7`, `npm x gh pr merge 7`, `pnpx`, `yarn dlx` and `bunx` forms, and the shell-string forms of decision 2, each denied with the form or the wrapped-merge message.
 - Read-form controls pass: `pnpm exec tsc --noEmit`, `npx vitest run x`, `pnpm exec prettier --check .`, `pnpm dlx some-tool --version`, `pnpm build`, `pnpm --filter @iracedeck/logger test`, `pnpm exec git status`; and `pnpm exec git push origin v1.2.3` asks as the tag-push rule does typed.
-- The other guards under a runner: `pnpm exec git commit` of a spec on a branch denies, `npx gh project item-edit …` denies, `pnpm -C ../x exec git commit -m x` refuses as lost.
+- The other guards under a runner: `npx git commit` of a spec on a branch denies by the spec rule, `npx gh project item-edit …` denies, and any git under a pnpm runner (`pnpm exec git commit`, `pnpm -C ../x exec git commit -m x`) refuses as lost (decision 4 as amended).
 - The deck-host ask's existing tests stay green on the shared table.
 - `replay-corpus.mjs` against `origin/master`: 0 real verdict changes expected; any listed by count in the PR.
 - Live: the issue's `qa` agent pipes payloads through `pre-bash.mjs` and triggers the hook in a session with `IRACEDECK_HOOKS_DRY_RUN=1`, never a real merge.
