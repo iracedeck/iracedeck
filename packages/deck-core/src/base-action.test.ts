@@ -2794,10 +2794,15 @@ describe("BaseAction dial deprecation badge: the dial record and redraw (#1813)"
       fails[1](new Error("host gone"));
       await settle();
 
-      // Neither send is known to have landed, so the record claims no look: a toggle on re-sends.
+      // Neither send is known to have landed, so the record claims no look: with the setting
+      // still off and nothing about the look changed, the next refresh re-sends the bare frame.
       vi.mocked(dial.setDialCanvas).mockResolvedValue(undefined);
-      toggleSetting(onChange, true);
-      expect(sends(dial)).toEqual([deprecated(FRAME), FRAME, deprecated(FRAME)]);
+      onChange();
+      expect(sends(dial)).toEqual([deprecated(FRAME), FRAME, FRAME]);
+
+      // Once it has landed, nothing more is sent.
+      onChange();
+      expect(sends(dial)).toHaveLength(3);
     });
 
     it("leaves a newer frame's look alone when an older frame's re-send fails", async () => {
