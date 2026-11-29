@@ -23,6 +23,7 @@ He has also ruled that a stop made while a full-course caution is out gets no li
 
 - **#1722** (milestone 3.10.0, on `fix/1722-no-position-calls-pit-road`, not merged when this was written). This spec uses its predicate `playerOnPitRoadOrOutOfCar`, its gate builder `buildPositionReadoutSpeakGate`, its end `POSITION_READOUT_ENDS_ON` (`pitLane.entered`) and its in-lap refusal of the lap readouts (`lapEnteredPitRoad`).
 - **The shared position window's redesign**, owned by the #943 spec (`2026-11-22-issue-943-pitted-car-gains.md`, decision 7). The window records the number it covers. The gate builder takes `window: (ctx) => "claim" | "stamp" | "none"`. The per-fire stash carries the number the expansion resolved. Whichever of #943 and this issue lands first builds it.
+- **#1758 decision 7** (`2026-11-29-issue-1758-overtakes-canonical-class-position.md`), the start-grid seed armed only at the race start. This spec's hold-then-silent-seed behaviour (decision 6 and the overtakes unit test) depends on it.
 
 ### What this changes in the #1722 spec
 
@@ -143,7 +144,7 @@ The step's inputs:
 The hold:
 
 - It is true from the window's opening tick until its closing tick, the pit lane and the ten seconds after rejoining included, for every window whether or not it stopped.
-- While it is true, the overtake diff behaves exactly as on pit road today. It resets and returns, so it seeds silently on the tick the hold lifts.
+- While it is true, the overtake diff behaves exactly as on pit road today. It resets and returns, so it seeds silently on the tick the hold lifts once #1758 lands, because the grid seed then applies at the race start alone. On the code before #1758 that is false: the diff re-seeds to the grid slot and can announce a change 3 s after the hold lifts.
 
 No line can describe a place that changed hands in the window: no `overtake.completed`, no `overtake.lost`, no overtake readout and no #943 pitted-cars burst. Nothing is counted twice. A car that passes the player in the merge, and a car the player passes while driving down the pit lane past other boxes, are both in the net this event carries.
 
