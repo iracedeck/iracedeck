@@ -1658,7 +1658,7 @@ describe("camera-focus PI dial Mode default (#1806)", () => {
         await open({ addedWithVersion: "3.9.0" });
 
         modeSelect().value = "driving";
-        dom.document.getElementById("dial-mode-select")?.dispatchEvent(new dom.window.Event("change"));
+        dom.document.getElementById("dial-mode-select")?.dispatchEvent(new dom.Event("change"));
         modeSelect().value = "";
 
         for (const push of pushSettings) push({ payload: { settings: { addedWithVersion: "3.9.0" } } });
