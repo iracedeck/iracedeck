@@ -1818,6 +1818,8 @@ describe("ReplayControl", () => {
 
     let action: ReplayControl;
     let mockCamera: Record<string, ReturnType<typeof vi.fn>>;
+    /** Every replay command the SDK offers, a spy each: a car pick sends none of them. */
+    let mockReplay: Record<string, ReturnType<typeof vi.fn>>;
 
     beforeEach(async () => {
       vi.clearAllMocks();
@@ -1828,10 +1830,32 @@ describe("ReplayControl", () => {
         focusOnIncident: vi.fn(() => true),
         focusOnMostExciting: vi.fn(() => true),
       };
+      mockReplay = Object.fromEntries(
+        [
+          "play",
+          "pause",
+          "setPlaySpeed",
+          "fastForward",
+          "rewind",
+          "slowMotion",
+          "nextFrame",
+          "prevFrame",
+          "nextSession",
+          "prevSession",
+          "nextLap",
+          "prevLap",
+          "nextIncident",
+          "prevIncident",
+          "goToStart",
+          "goToEnd",
+          "setPlayPosition",
+          "searchSessionTime",
+        ].map((name) => [name, vi.fn(() => true)]),
+      );
 
       const { getCommands } = await import("@iracedeck/deck-iracing");
 
-      vi.mocked(getCommands).mockReturnValue({ replay: { play: vi.fn(() => true) }, camera: mockCamera } as never);
+      vi.mocked(getCommands).mockReturnValue({ replay: mockReplay, camera: mockCamera } as never);
       action = new ReplayControl();
       action["sdkController"].getCurrentTelemetry = vi.fn(() => TELEMETRY);
       action["sdkController"].getSessionInfo = vi.fn(() => SESSION as never);
@@ -1854,6 +1878,13 @@ describe("ReplayControl", () => {
     /** Every camera command sent, by name, in order. */
     function sent(): Array<[string, ...unknown[]]> {
       return Object.entries(mockCamera).flatMap(([name, fn]) =>
+        fn.mock.calls.map((args): [string, ...unknown[]] => [name, ...args]),
+      );
+    }
+
+    /** Every replay command sent, by name, in order. */
+    function replaySent(): Array<[string, ...unknown[]]> {
+      return Object.entries(mockReplay).flatMap(([name, fn]) =>
         fn.mock.calls.map((args): [string, ...unknown[]] => [name, ...args]),
       );
     }
@@ -1960,6 +1991,7 @@ describe("ReplayControl", () => {
 
       expect(busy.register).not.toHaveBeenCalled();
       expect(getReplayGateRecord().search).toBeNull();
+      expect(replaySent()).toEqual([]);
       expect(sent()).toHaveLength(1);
     });
 
@@ -2053,6 +2085,7 @@ describe("ReplayControl", () => {
         await action.onKeyDown(event(FOCUS_SELECT));
 
         expect(sent()).toEqual([]);
+        expect(replaySent()).toEqual([]);
         expect(getReplayGateRecord().search).toBeNull();
       });
 
