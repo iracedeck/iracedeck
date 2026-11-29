@@ -14,7 +14,7 @@ Check these descriptions for drift as part of **every release's** release-notes 
 | Action count (Mirabox) | 32 (no Switch Profile); the published Mirabox text still says 31 | Mirabox manifest `Actions` |
 | Dial-capable actions | 18 — Stream Deck+ dials (Elgato) and Mirabox knobs; on Mirabox turn and push only | `iracedeck-actions` skill / actions with `encoder: true`; Mirabox manifest `Knob` |
 | Headline features | Settings window, Race Engineer, live data on keys, template variables, dials, profiles and the automatic profile switch by session type (Elgato only) | changelog / website |
-| Key bindings in the Settings window (Elgato text) | 237 | the `ird-key-binding` rows in a built plugin's `ui/settings-window.html` |
+| Key bindings in the Settings window (Elgato text) | 244 | the `ird-key-binding` rows in a built plugin's `ui/settings-window.html` |
 | Supported Elgato devices | every device DEVICE_SUPPORT marks supported (#983) | `packages/website/src/data/brands.ts` (`ECOSYSTEMS.elgato.devices`) |
 | Supported Mirabox brands | Mirabox, Stream Dock, SOOMFON, VAPOURD, KILOGOGRAPH, HALCONTORNO, VSDinside, Nouvolo (list is open-ended) | `packages/website/src/data/brands.ts` (`BRANDS` for the names; `ECOSYSTEMS.mirabox.listIsComplete` for the open-ended marker) |
 | Elgato requirements | Stream Deck software 7.1+, Windows 10+ | Elgato manifest `Software`/`OS` |
@@ -69,7 +69,7 @@ Send predefined chat messages with a single press — 15 configurable macros wit
 
 **Everything in One Settings Window**
 
-Every plugin-wide setting lives in one full-size window: all 237 key bindings in one searchable table, appearance defaults, the Race Engineer, profiles, SimHub, and diagnostics. Your settings live in a file iRaceDeck owns, so they survive updates and reinstalls, and each release's notes ship inside the plugin.
+Every plugin-wide setting lives in one full-size window: all 244 key bindings in one searchable table, appearance defaults, the Race Engineer, profiles, SimHub, and diagnostics. Your settings live in a file iRaceDeck owns, so they survive updates and reinstalls, and each release's notes ship inside the plugin.
 
 **Made for Stream Deck +**
 
