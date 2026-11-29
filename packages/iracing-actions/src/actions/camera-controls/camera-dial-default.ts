@@ -29,8 +29,10 @@
  * first-appearance write failed, which is intended — the threshold decides
  * only then, since a dial that appeared has its Mode stored.
  *
- * The Property Inspector holds a copy of {@link defaultDialMode} to draw the
- * same default (`camera-focus.ejs`), held to this one by its test.
+ * The Property Inspector holds copies of {@link defaultDialMode} and
+ * {@link storedDialMode} to draw the same Mode (`camera-focus.ejs`), held to
+ * these by its test: for settings that drop the Mode it draws the last one it
+ * saw the dial store, as the action reads, and this default only before that.
  */
 import type { ContextSettingsUpdater } from "@iracedeck/deck-core";
 import { lt, valid } from "semver";

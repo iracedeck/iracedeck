@@ -436,15 +436,43 @@
 					return before === false ? "camera" : "car-number";
 				}
 
+				// The dial Modes this build knows, as camera-dial-surface.ts lists them.
+				var DIAL_MODES = ["camera", "sub-camera", "car-number", "race-position", "track-order", "driving"];
+
+				// The Mode the settings store, read on its own as the plugin reads it
+				// (storedDialMode in camera-dial-default.ts): the legacy "car" is Cycle by
+				// Car #; no Mode, or one this build does not know, is none (undefined).
+				function storedDialMode(settings) {
+					var raw = settings !== null && typeof settings === "object" && !Array.isArray(settings) ? settings : {};
+					var dial = raw.dial;
+					if (dial === null || typeof dial !== "object" || Array.isArray(dial)) return undefined;
+					var mode = dial.mode === "car" ? "car-number" : dial.mode;
+					return DIAL_MODES.indexOf(mode) >= 0 ? mode : undefined;
+				}
+
+				// Whether the settings store no dial Mode, as isDialModeUnset reads it.
+				function dialModeUnset(settings) {
+					var raw = settings !== null && typeof settings === "object" && !Array.isArray(settings) ? settings : {};
+					var dial = raw.dial;
+					if (dial === undefined) return true;
+					if (dial === null || typeof dial !== "object" || Array.isArray(dial)) return false;
+					return dial.mode === undefined || dial.mode === null || dial.mode === "";
+				}
+
 				// The default the dial Mode select draws. The select has no option for the
 				// legacy "car", which the plugin reads as Cycle by Car # (camera-dial-surface.ts),
 				// so a dial storing it would show the default; that default is Cycle by Car #.
-				function drawnDialDefault(settings) {
+				// Settings that store no Mode draw `remembered`, the last Mode this PI has
+				// seen the dial store, when there is one: the plugin keeps reading that Mode
+				// for settings that drop it, never the default (camera-controls.ts). The
+				// version stamp's default applies only to a dial the PI has seen store none.
+				function drawnDialDefault(settings, remembered) {
 					var raw = settings !== null && typeof settings === "object" && !Array.isArray(settings) ? settings : {};
 					var dial = raw.dial;
 					if (dial !== null && typeof dial === "object" && !Array.isArray(dial) && dial.mode === "car") {
 						return "car-number";
 					}
+					if (remembered !== undefined && dialModeUnset(settings)) return remembered;
 					return defaultDialMode(settings);
 				}
 				// --- end of the dial default ---
@@ -1027,12 +1055,29 @@
 					// (drawnDialDefault); only the attribute is set, never the select's value.
 					// A key storing the legacy "focus-on-exiting" draws Focus on Most Exciting
 					// the same way (drawnTargetDefault), and Change Camera otherwise.
+					// Settings that drop dial.mode after the PI has seen the dial store one
+					// draw that Mode (lastDialMode): the plugin keeps running the Mode it last
+					// stored, and the version stamp's default could name another. Render-only:
+					// nothing here saves.
 					var defaultModeSelect = document.getElementById("dial-mode-select");
 					var defaultTargetSelect = document.getElementById("target-select");
 					var settingsClient = window.SDPIComponents && window.SDPIComponents.streamDeckClient;
 					if ((defaultModeSelect || defaultTargetSelect) && settingsClient) {
+						var lastDialMode;
+						var settingsPushed = false;
+						if (defaultModeSelect) {
+							// The user's own pick is stored by sdpi with no push back to the PI.
+							var rememberPicked = function (ev) {
+								var picked = storedDialMode({ dial: { mode: ev.target.value } });
+								if (picked !== undefined) lastDialMode = picked;
+							};
+							defaultModeSelect.addEventListener("change", rememberPicked);
+							defaultModeSelect.addEventListener("input", rememberPicked);
+						}
 						var applyDialDefault = function (payload) {
 							if (!payload || typeof payload !== "object") return;
+							var stored = storedDialMode(payload.settings);
+							if (stored !== undefined) lastDialMode = stored;
 							if (defaultTargetSelect) {
 								var target = drawnTargetDefault(payload.settings);
 								if (defaultTargetSelect.getAttribute("default") !== target) {
@@ -1041,19 +1086,23 @@
 								}
 							}
 							if (!defaultModeSelect) return;
-							var mode = drawnDialDefault(payload.settings);
+							var mode = drawnDialDefault(payload.settings, lastDialMode);
 							if (defaultModeSelect.getAttribute("default") === mode) return;
 							defaultModeSelect.setAttribute("default", mode);
 							updateDialVisibility(defaultModeSelect.value || mode);
 						};
 						if (settingsClient.didReceiveSettings && settingsClient.didReceiveSettings.subscribe) {
 							settingsClient.didReceiveSettings.subscribe(function (ev) {
+								settingsPushed = true;
 								applyDialDefault(ev && ev.payload);
 							});
 						}
 						if (settingsClient.getConnectionInfo) {
 							Promise.resolve(settingsClient.getConnectionInfo())
 								.then(function (info) {
+									// The settings the PI opened with are older than any push: one
+									// resolving after a push would draw over the newer settings.
+									if (settingsPushed) return;
 									applyDialDefault(info && info.actionInfo && info.actionInfo.payload);
 								})
 								.catch(function () {});

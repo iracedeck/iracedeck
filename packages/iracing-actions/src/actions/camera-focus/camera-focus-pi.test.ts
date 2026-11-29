@@ -13,7 +13,8 @@ import { join } from "node:path";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AUTO_GROUP_DEFAULT_GROUPS } from "../camera-controls/auto-group-pick.js";
-import { CAMERA_DIAL_DEFAULT_SINCE, defaultDialMode } from "../camera-controls/camera-dial-default.js";
+import { CAMERA_DIAL_DEFAULT_SINCE, defaultDialMode, storedDialMode } from "../camera-controls/camera-dial-default.js";
+import { DIAL_MODES } from "../camera-controls/camera-dial-surface.js";
 import {
   CHANGE_CAMERA_GROUPS,
   DEFAULT_CAMERA_GROUPS,
@@ -1373,13 +1374,35 @@ describe("the compiled Camera Controls PI per host (#1656)", () => {
 describe("camera-focus PI dial Mode default (#1806)", () => {
   /** The PI's copy of the action's judgement, read out of the template and run. */
   const block = script.match(/\/\/ --- the dial default: [\s\S]*?\/\/ --- end of the dial default ---/)?.[0] ?? "";
-  const piCopy = new Function(`${block}\nreturn { CAMERA_DIAL_DEFAULT_SINCE, defaultDialMode };`)() as {
+  const piCopy = new Function(
+    `${block}\nreturn { CAMERA_DIAL_DEFAULT_SINCE, DIAL_MODES, defaultDialMode, storedDialMode };`,
+  )() as {
     CAMERA_DIAL_DEFAULT_SINCE: string;
+    DIAL_MODES: string[];
     defaultDialMode(settings: unknown): string;
+    storedDialMode(settings: unknown): string | undefined;
   };
 
   it("keeps the action's threshold", () => {
     expect(piCopy.CAMERA_DIAL_DEFAULT_SINCE).toBe(CAMERA_DIAL_DEFAULT_SINCE);
+  });
+
+  it("keeps the action's dial Modes", () => {
+    expect(piCopy.DIAL_MODES).toEqual([...DIAL_MODES]);
+  });
+
+  it.each([
+    ["no settings", undefined],
+    ["no dial", { addedWithVersion: "3.10.0" }],
+    ["no Mode", { dial: { reverseRotation: true } }],
+    ["an empty Mode", { dial: { mode: "" } }],
+    ["a known Mode", { dial: { mode: "track-order" } }],
+    ["the legacy car", { dial: { mode: "car" } }],
+    ["a Mode this build does not know", { dial: { mode: "future-mode" } }],
+    ["a dial that is not an object", { dial: "camera" }],
+    ["a Mode that is not a string", { dial: { mode: 3 } }],
+  ])("reads the stored Mode of %s as the action does", (_case, settings) => {
+    expect(piCopy.storedDialMode(settings)).toBe(storedDialMode(settings));
   });
 
   it.each([
@@ -1440,6 +1463,7 @@ describe("camera-focus PI dial Mode default (#1806)", () => {
 
     /** Runs the script with the settings the PI connected with, and a client that pushes later ones. */
     async function open(connected: unknown, withClient = true): Promise<void> {
+      // A promise stands for settings the connection hands over only once it resolves.
       pushSettings = [];
       polls = [];
       writes = [];
@@ -1451,7 +1475,7 @@ describe("camera-focus PI dial Mode default (#1806)", () => {
         return write;
       };
       const client = {
-        getConnectionInfo: async () => ({ actionInfo: { payload: { settings: connected } } }),
+        getConnectionInfo: async () => ({ actionInfo: { payload: { settings: await connected } } }),
         didReceiveSettings: { subscribe: (fn: (ev: unknown) => void) => pushSettings.push(fn) },
         setSettings: writer(),
         setGlobalSettings: writer(),
@@ -1575,25 +1599,101 @@ describe("camera-focus PI dial Mode default (#1806)", () => {
       expect(targetSelect().getAttribute("default")).toBe("change-camera");
     });
 
-    it("follows a push that drops dial.mode on the poll: the Mode shown is the default (#1806)", async () => {
-      await open({ addedWithVersion: "3.9.0", dial: { mode: "camera" } });
+    describe("a push that drops dial.mode (#1806 review)", () => {
+      it("shows the Mode the dial last stored, not an old stamp's Cycle by Car #, on the poll", async () => {
+        await open({ addedWithVersion: "3.9.0", dial: { mode: "camera" } });
 
-      // As sdpi holds the stored value once loaded: Cycle Camera, its groups shown.
-      modeSelect().value = "camera";
-      poll();
-      expect(groupsShown()).toBe(true);
+        // As sdpi holds the stored value once loaded: Cycle Camera, its groups shown.
+        modeSelect().value = "camera";
+        poll();
+        expect(groupsShown()).toBe(true);
 
-      // A push that drops the Mode: sdpi empties the value; the default (Cycle by Car #) shows.
-      modeSelect().value = "";
+        // A push that drops the Mode: sdpi empties the value. The plugin keeps
+        // running Cycle Camera, so the default drawn is Cycle Camera.
+        modeSelect().value = "";
 
-      for (const push of pushSettings) push({ payload: { settings: { addedWithVersion: "3.9.0" } } });
+        for (const push of pushSettings) push({ payload: { settings: { addedWithVersion: "3.9.0" } } });
 
-      poll();
+        poll();
 
-      expect(modeSelect().getAttribute("default")).toBe("car-number");
-      expect(groupsShown()).toBe(false);
+        expect(modeSelect().getAttribute("default")).toBe("camera");
+        expect(groupsShown()).toBe(true);
 
-      for (const write of writes) expect(write).not.toHaveBeenCalled();
+        for (const write of writes) expect(write).not.toHaveBeenCalled();
+      });
+
+      it("shows Track Order, not a new stamp's Cycle Camera, for a dial that stored it", async () => {
+        await open({ addedWithVersion: "3.10.0", dial: { mode: "track-order" } });
+
+        modeSelect().value = "track-order";
+        poll();
+        expect(groupsShown()).toBe(false);
+
+        modeSelect().value = "";
+
+        for (const push of pushSettings) push({ payload: { settings: { addedWithVersion: "3.10.0" } } });
+
+        poll();
+
+        expect(modeSelect().getAttribute("default")).toBe("track-order");
+        expect(groupsShown()).toBe(false);
+
+        for (const write of writes) expect(write).not.toHaveBeenCalled();
+      });
+
+      it("remembers a Mode a push stored after the PI opened", async () => {
+        await open({ addedWithVersion: "3.10.0" });
+
+        expect(modeSelect().getAttribute("default")).toBe("camera");
+
+        for (const push of pushSettings)
+          push({ payload: { settings: { addedWithVersion: "3.10.0", dial: { mode: "driving" } } } });
+
+        for (const push of pushSettings) push({ payload: { settings: { addedWithVersion: "3.10.0" } } });
+
+        expect(modeSelect().getAttribute("default")).toBe("driving");
+      });
+
+      it("remembers the Mode the user picked in this PI, which sdpi saves with no push back", async () => {
+        await open({ addedWithVersion: "3.9.0" });
+
+        modeSelect().value = "driving";
+        dom.document.getElementById("dial-mode-select")?.dispatchEvent(new dom.window.Event("change"));
+        modeSelect().value = "";
+
+        for (const push of pushSettings) push({ payload: { settings: { addedWithVersion: "3.9.0" } } });
+
+        expect(modeSelect().getAttribute("default")).toBe("driving");
+
+        for (const write of writes) expect(write).not.toHaveBeenCalled();
+      });
+
+      it("keeps the stamp's default for a dial the PI has never seen store a Mode it knows", async () => {
+        await open({ addedWithVersion: "3.9.0", dial: { mode: "future-mode" } });
+
+        for (const push of pushSettings) push({ payload: { settings: { addedWithVersion: "3.9.0" } } });
+
+        expect(modeSelect().getAttribute("default")).toBe("car-number");
+      });
+
+      it("ignores the settings the PI opened with when they resolve after a push", async () => {
+        let resolveConnected: (settings: unknown) => void = () => {};
+        const connected = new Promise((resolve) => {
+          resolveConnected = resolve;
+        });
+
+        await open(connected);
+
+        for (const push of pushSettings)
+          push({ payload: { settings: { addedWithVersion: "3.10.0", dial: { mode: "track-order" } } } });
+
+        resolveConnected({ addedWithVersion: "3.9.0", dial: { mode: "camera" } });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        for (const push of pushSettings) push({ payload: { settings: { addedWithVersion: "3.10.0" } } });
+
+        expect(modeSelect().getAttribute("default")).toBe("track-order");
+      });
     });
 
     it("follows a push that drops the key's target on the poll: Change Camera shows (#1806)", async () => {
