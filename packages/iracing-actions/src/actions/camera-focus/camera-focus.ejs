@@ -405,12 +405,19 @@
 				// Whether `version` orders before `release` (a version with no pre-release
 				// part) as semver orders them: a pre-release of the release itself, such as
 				// a development build's 3.10.0-dev.1, comes before it. null when `version`
-				// is not a version.
+				// is not a version semver's valid() accepts: its grammar, so a numeric
+				// pre-release identifier with a leading zero (3.11.0-01) or an empty one is
+				// refused; surrounding whitespace trimmed; at most 256 characters; each
+				// number a safe integer.
 				function versionBefore(version, release) {
-					var pattern = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/;
-					var a = pattern.exec(version);
+					var pattern = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+					if (version.length > 256) return null;
+					var a = pattern.exec(version.trim());
 					var b = pattern.exec(release);
 					if (!a || !b) return null;
+					for (var n = 1; n <= 3; n++) {
+						if (Number(a[n]) > Number.MAX_SAFE_INTEGER) return null;
+					}
 					for (var i = 1; i <= 3; i++) {
 						var diff = Number(a[i]) - Number(b[i]);
 						if (diff !== 0) return diff < 0;
@@ -427,6 +434,18 @@
 					if (typeof stamp !== "string") return "car-number";
 					var before = versionBefore(stamp, CAMERA_DIAL_DEFAULT_SINCE);
 					return before === false ? "camera" : "car-number";
+				}
+
+				// The default the dial Mode select draws. The select has no option for the
+				// legacy "car", which the plugin reads as Cycle by Car # (camera-dial-surface.ts),
+				// so a dial storing it would show the default; that default is Cycle by Car #.
+				function drawnDialDefault(settings) {
+					var raw = settings !== null && typeof settings === "object" && !Array.isArray(settings) ? settings : {};
+					var dial = raw.dial;
+					if (dial !== null && typeof dial === "object" && !Array.isArray(dial) && dial.mode === "car") {
+						return "car-number";
+					}
+					return defaultDialMode(settings);
 				}
 				// --- end of the dial default ---
 
@@ -993,13 +1012,15 @@
 					// A dial that stores no Mode shows the one it resolves to (#1806): set as
 					// the select's default, from the whole settings as they arrive, since the
 					// judgement reads the stamp and whether anything else is stored. The
-					// moved-options helper re-decides on the attribute change by itself.
+					// moved-options helper re-decides on the attribute change by itself. A dial
+					// storing the legacy "car" gets Cycle by Car # as that default
+					// (drawnDialDefault); only the attribute is set, never the select's value.
 					var defaultModeSelect = document.getElementById("dial-mode-select");
 					var settingsClient = window.SDPIComponents && window.SDPIComponents.streamDeckClient;
 					if (defaultModeSelect && settingsClient) {
 						var applyDialDefault = function (payload) {
 							if (!payload || typeof payload !== "object") return;
-							var mode = defaultDialMode(payload.settings);
+							var mode = drawnDialDefault(payload.settings);
 							if (defaultModeSelect.getAttribute("default") === mode) return;
 							defaultModeSelect.setAttribute("default", mode);
 							updateDialVisibility(defaultModeSelect.value || mode);

@@ -1400,6 +1400,17 @@ describe("camera-focus PI dial Mode default (#1806)", () => {
     ["a stamp that is not a version", { addedWithVersion: "soon" }],
     ["a partial version", { addedWithVersion: "3.10" }],
     ["a stamp that is not a string", { addedWithVersion: 310 }],
+    ["a numeric pre-release identifier with a leading zero", { addedWithVersion: "3.11.0-01" }],
+    ["a numeric pre-release identifier", { addedWithVersion: "3.11.0-1" }],
+    ["an alphanumeric pre-release identifier led by zeros", { addedWithVersion: "3.11.0-00a" }],
+    ["an empty pre-release identifier", { addedWithVersion: "3.11.0-a..b" }],
+    ["an empty pre-release", { addedWithVersion: "3.11.0-" }],
+    ["empty build metadata", { addedWithVersion: "3.11.0+" }],
+    ["build metadata led by a zero", { addedWithVersion: "3.11.0+01" }],
+    ["a v prefix", { addedWithVersion: "v3.11.0" }],
+    ["an = prefix", { addedWithVersion: "=3.11.0" }],
+    ["surrounding whitespace", { addedWithVersion: " 3.11.0 " }],
+    ["a number past the safe integers", { addedWithVersion: "99999999999999999999.0.0" }],
   ])("judges %s as the action does", (_case, settings) => {
     expect(piCopy.defaultDialMode(settings)).toBe(defaultDialMode(settings));
   });
@@ -1414,18 +1425,31 @@ describe("camera-focus PI dial Mode default (#1806)", () => {
 
     let pushSettings: ((ev: unknown) => void)[];
 
+    /** Every way the page could write settings: the hooks' setters and the client's own. */
+    let writes: ReturnType<typeof vi.fn>[];
+
     /** Runs the script with the settings the PI connected with, and a client that pushes later ones. */
     async function open(connected: unknown, withClient = true): Promise<void> {
       pushSettings = [];
+      writes = [];
+      const writer = () => {
+        const write = vi.fn();
+
+        writes.push(write);
+
+        return write;
+      };
       const client = {
         getConnectionInfo: async () => ({ actionInfo: { payload: { settings: connected } } }),
         didReceiveSettings: { subscribe: (fn: (ev: unknown) => void) => pushSettings.push(fn) },
+        setSettings: writer(),
+        setGlobalSettings: writer(),
       };
 
       Object.assign(dom.window, {
         SDPIComponents: {
-          useSettings: () => [async () => "", vi.fn()],
-          useGlobalSettings: () => [async () => "", vi.fn()],
+          useSettings: () => [async () => "", writer()],
+          useGlobalSettings: () => [async () => "", writer()],
           ...(withClient ? { streamDeckClient: client } : {}),
         },
         irdCameraGroups: CAMERA_GROUP_HELPERS,
@@ -1446,6 +1470,7 @@ describe("camera-focus PI dial Mode default (#1806)", () => {
 
     const modeSelect = () =>
       dom.document.getElementById("dial-mode-select") as unknown as {
+        value?: string;
         getAttribute(name: string): string | null;
       };
     const groupsShown = () => !dom.document.getElementById("dial-camera-groups-section")?.classList.contains("hidden");
@@ -1480,6 +1505,49 @@ describe("camera-focus PI dial Mode default (#1806)", () => {
       for (const push of pushSettings) push({ payload: { settings: { addedWithVersion: "3.10.0-dev.1" } } });
 
       expect(modeSelect().getAttribute("default")).toBe("car-number");
+    });
+
+    it("draws Cycle by Car # for a dial storing the legacy car, even with a stamp from the release on", async () => {
+      await open({ addedWithVersion: "3.10.0", dial: { mode: "car" } });
+
+      expect(modeSelect().getAttribute("default")).toBe("car-number");
+      expect(groupsShown()).toBe(false);
+      // Only the default is drawn: the select's value and the settings stay as they are.
+      expect(modeSelect().value).toBeUndefined();
+
+      for (const write of writes) expect(write).not.toHaveBeenCalled();
+    });
+
+    it("draws Cycle by Car # for a legacy car pushed after the PI opened", async () => {
+      await open({ addedWithVersion: "3.10.0" });
+
+      expect(modeSelect().getAttribute("default")).toBe("camera");
+
+      for (const push of pushSettings)
+        push({ payload: { settings: { addedWithVersion: "3.10.0", dial: { mode: "car" } } } });
+
+      expect(modeSelect().getAttribute("default")).toBe("car-number");
+
+      for (const write of writes) expect(write).not.toHaveBeenCalled();
+    });
+
+    it("leaves a dial storing car-number to its option, and writes nothing", async () => {
+      await open({ addedWithVersion: "3.10.0", dial: { mode: "car-number" } });
+
+      // The stored value has its own option, so the stamp's default is never what shows.
+      expect(modeSelect().getAttribute("default")).toBe("camera");
+
+      // As sdpi holds it once the stored value is loaded: a push leaves it alone.
+      modeSelect().value = "car-number";
+
+      for (const push of pushSettings) {
+        push({ payload: { settings: { addedWithVersion: "3.10.0", dial: { mode: "car-number" } } } });
+      }
+
+      expect(modeSelect().value).toBe("car-number");
+      expect(modeSelect().getAttribute("default")).toBe("camera");
+
+      for (const write of writes) expect(write).not.toHaveBeenCalled();
     });
 
     it("leaves the template's default where the PI has no settings client", async () => {
