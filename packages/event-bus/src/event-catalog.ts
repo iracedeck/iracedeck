@@ -1383,9 +1383,14 @@ export type SimEventMap = {
       carIdx: number;
       /** Hold duration in milliseconds (≥ OVERTAKE_HOLD_MS). */
       sustained: number;
-      /** Overall race position after the loss settled (1-based, > previousPosition). */
+      /**
+       * Overall race position after the loss settled (1-based). Worse than
+       * `previousPosition` when the loss is detected overall; in a multi-class
+       * race it is detected in class position, so the overall rank may not have
+       * moved.
+       */
       position: number;
-      /** Overall race position before the loss started (1-based, < position). */
+      /** Overall race position before the loss started (1-based). */
       previousPosition: number;
       /** Distance in meters to the car now one place ahead, at the emission tick, when computable. */
       gapAheadMeters?: number;
