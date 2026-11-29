@@ -243,6 +243,25 @@ describe("feature counts (#1271)", () => {
       ]);
     });
 
+    it("a new keypad Mode option marked moved to another action counts nowhere (#1806)", () => {
+      const [broken, p] = withPage(page.slug);
+      p.ejs = replaceMatch(
+        p.ejs,
+        /(<sdpi-item label="Mode">\s*<sdpi-select\b[^>]*>)/,
+        '$1\n<option value="new-mode" data-moved-to="replay-control">New Mode (moved to Replay Control)</option>',
+      );
+      expect(checkFeatureCounts(broken)).toEqual([]);
+    });
+
+    it("a moved option that loses its marker counts again (#1806)", () => {
+      const [broken, p] = withPage("camera-focus");
+      const badge = badgeModes(p.text);
+      p.ejs = replaceMatch(p.ejs, /(<option value="cycle-car") data-moved-to="replay-control"/, "$1");
+      expect(checkFeatureCounts(broken).join("\n")).toContain(
+        `${p.file}: its badge states ${badge} modes; ${ACTIONS}/camera-focus/camera-focus.ejs offers ${badge + 1}`,
+      );
+    });
+
     it("a platform-gated option whose flag the Stream Deck turns off", () => {
       const broken = structuredClone(real);
       broken.platformFeatures = Object.fromEntries(Object.keys(real.platformFeatures).map((k) => [k, false]));
@@ -375,6 +394,7 @@ describe("feature counts (#1271)", () => {
     const ejs =
       '<sdpi-item label="Mode"><sdpi-select><option value="a">A</option><!-- <option value="b">B</option> -->' +
       '<option value="c" hidden>C</option><optgroup label="Old" hidden><option value="e">E</option></optgroup>' +
+      '<option value="m" data-moved-to="replay-control">M (moved)</option>' +
       '<option value="d">D</option></sdpi-select></sdpi-item>';
     expect(keypadModeOptions(ejs)).toBe(2);
     expect(keypadModeOptions(ejs, ["d"])).toBe(1);

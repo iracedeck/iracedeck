@@ -14,6 +14,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CAR_CYCLE_BINDING_KEYS } from "../../shared/car-cycle-bindings.js";
 import { noteCameraKeyTap } from "../../shared/car-cycle-focus.js";
+import { sendFocusOn } from "../../shared/car-picks.js";
+import { focusOnFromDial } from "../replay-control/replay-control-camera-gestures.js";
+import type { ReplayDialStepIo } from "../replay-control/replay-control-dial-mode.js";
+import { ReplayControl } from "../replay-control/replay-control.js";
 import {
   _resetAutoGroup,
   AUTO_GROUP_FOCUS_ECHO_MS,
@@ -1219,6 +1223,102 @@ describe("auto group under iRacing's director focus (#1656)", () => {
       landOn(4);
 
       expect(sends()).toEqual([["switchNum", 104, G.TV1, 0]]);
+    });
+
+    // The car picks moved to Replay Control (#1806, spec decision 6): the
+    // director record is the SDK's, whichever action sends the focus, so a
+    // Focus on * from Replay Control's key counts exactly as one from Camera
+    // Controls' does, with no change to Auto Group.
+    describe("a focus sent from Replay Control (#1806)", () => {
+      const FOCUS_MODES = [
+        ["focus-on-leader", FocusAtLeader],
+        ["focus-on-incident", FocusAtIncident],
+        ["focus-on-most-exciting", FocusAtExiting],
+      ] as const;
+
+      /**
+       * A press of a Replay Control key, as the deck delivers it, reading the
+       * stand-in controller: `SimIRacingAction` reaches the SDK singleton by
+       * deck-iracing's own relative import, which this file's mock of the
+       * barrel cannot replace, so the instance's controller is set directly.
+       */
+      async function pressReplayControlKey(settings: Record<string, unknown>): Promise<void> {
+        const action = new ReplayControl();
+
+        Object.defineProperty(action, "sdkController", { value: fake.controller });
+        await action.onKeyDown({
+          action: { id: "rc-key", setTitle: vi.fn(), setImage: vi.fn() },
+          payload: { settings },
+        } as never);
+      }
+
+      it.each(FOCUS_MODES)("a Replay Control %s key press keeps the director", async (mode, focus) => {
+        await pressReplayControlKey({ mode });
+
+        // Through the engine's camera-switch waiter, as every camera key goes.
+        expect(engine.requestCameraSwitch).toHaveBeenCalledOnce();
+        expect(camera.focusModeInEffect()).toBe(focus);
+
+        clearSends();
+        start();
+        landOn(4);
+
+        expect(sends()).toEqual([["switchPos", focus, G.TV1, 0]]);
+        expect(camera.focusModeInEffect()).toBe(focus);
+      });
+
+      it.each(FOCUS_MODES)("a Replay Control dial's %s gesture keeps the director", async (mode, focus) => {
+        // The gesture's whole send path (replay-control-camera-gestures.ts),
+        // over a dial io reading the stand-in controller, quiet and on screen.
+        const io = {
+          logger,
+          telemetry: () => fake.controller.getCurrentTelemetry(),
+          sessionInfo: () => fake.controller.getSessionInfo(),
+          isStillOnScreen: () => true,
+          isJumpUnderWay: () => false,
+          waitForJumpsToSettle: () => Promise.resolve(),
+        } as unknown as ReplayDialStepIo;
+
+        await focusOnFromDial(io, mode, "Focus");
+
+        expect(engine.requestCameraSwitch).toHaveBeenCalledOnce();
+        expect(camera.focusModeInEffect()).toBe(focus);
+
+        clearSends();
+        start();
+        landOn(4);
+
+        expect(sends()).toEqual([["switchPos", focus, G.TV1, 0]]);
+      });
+
+      it.each(FOCUS_MODES)("the shared sendFocusOn both actions call keeps it for %s", (mode, focus) => {
+        sendFocusOn(mode, {
+          logger,
+          telemetry: () => fake.controller.getCurrentTelemetry(),
+          sessionInfo: () => fake.controller.getSessionInfo(),
+        });
+
+        expect(camera.focusModeInEffect()).toBe(focus);
+
+        clearSends();
+        start();
+        landOn(4);
+
+        expect(sends()).toEqual([["switchPos", focus, G.TV1, 0]]);
+      });
+
+      it("a Replay Control Switch by Car Number key in between ends it: the group switch keeps the car", async () => {
+        camera.focusOnLeader(G.Nose, 0);
+        await pressReplayControlKey({ mode: "switch-by-car-number", carNumber: "106" });
+
+        expect(camera.focusModeInEffect()).toBeNull();
+
+        clearSends();
+        start();
+        landOn(6);
+
+        expect(sends()).toEqual([["switchNum", 106, G.TV1, 0]]);
+      });
     });
   });
 });

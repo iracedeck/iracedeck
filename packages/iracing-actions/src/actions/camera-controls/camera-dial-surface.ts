@@ -86,9 +86,9 @@
  * previews stay exactly where the rotation mapping put them — the preview is a
  * variation of the centre only, so `orientSides` / `MODE_NUMBER_PRIMARY` are
  * untouched by it. It is drawn ONLY where the outcome is knowable before the
- * gesture fires (see `pendingPreviewFor`): Focus My Car resolves the player's
- * own car number from `PlayerCarIdx` + session info, the same lookup the
- * keypad's dispatch makes. Focus on Leader is deliberately NOT previewed: its
+ * gesture fires (see `pendingPreviewFor`): Focus My Car names the player's
+ * own car through the host's `myCarNumber`, the shared resolver the dispatch
+ * itself uses (#1806). Focus on Leader is deliberately NOT previewed: its
  * dispatch is iRacing's own `FocusAtLeader` sentinel (`switchPos(-2)`), so the
  * sim resolves the leader from its official scoring — a plugin-side guess from
  * the canonical order can name a different car for a whole lap after a
@@ -111,7 +111,6 @@ import {
   getCameraGroupsFromSessionInfo,
   getCamerasInGroup,
   getCarNumberFromSessionInfo,
-  getCarNumberRawFromSessionInfo,
   type TelemetryData,
 } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
@@ -411,6 +410,12 @@ export const AUTO_GROUP_GESTURE_LABEL = "Auto Group on/off";
 export const AUTO_GROUP_PREVIEW_TEXT = { on: "AUTO ON", off: "AUTO OFF" } as const;
 
 /**
+ * The Long Press gestures the hold can preview (`pendingPreviewFor`): the
+ * only ones a hold past its threshold follows until the release.
+ */
+const PREVIEWED_LONG_PRESS: ReadonlySet<GestureSlot> = new Set<GestureSlot>(["focus-my-car", "auto-group"]);
+
+/**
  * Whether a dial's settings offer Auto Group on/off on a slot this host can
  * fire (#1656): any of the four on a Stream Deck+, Press alone where the
  * extended gestures are compiled out (a Mirabox knob has Push only, which is
@@ -487,6 +492,22 @@ interface CameraDialContext {
    * the revert is an ordinary render with this back at null.
    */
   preview: DialPendingPreview | null;
+  /**
+   * Whether the current hold has passed the long-press threshold with a
+   * long-press gesture set (#1806), apart from whether a preview shows: while
+   * it is true every render works the preview out again, so one that went
+   * because the player's car was briefly unknown comes back with the car. It
+   * ends with the hold (release, push+turn, a settings change).
+   */
+  holdPassed: boolean;
+  /**
+   * Whether the last frame the render path pushed carried the hold preview, so
+   * the hold's end pushes a revert only then (#1806 review). Set where a frame
+   * is pushed ({@link CameraDialSurface.renderFeedback}), never where the
+   * preview is worked out: a preview a throttled tick never drew needs no
+   * revert, and pushing one would bypass the change throttle.
+   */
+  holdPreviewDrawn: boolean;
   /** The display-only hold timer for this context; a no-op where there is no touch strip. */
   holdPreview: HoldPreview;
   /** The pending retry of a refused Auto Group redraw (#1656), or null. */
@@ -543,6 +564,13 @@ export interface CameraDialHost {
   focusCarNumber(carNumberRaw: number, contextId: string): void;
   /** Center the camera on the player's car (the keypad Focus Your Car mode). */
   focusMyCar(contextId: string): void;
+  /**
+   * The display number (no `#`) of the car {@link focusMyCar} switches to, or
+   * null when it would switch to none or the roster spells it no number:
+   * the shared player's-car resolver (#1806), so the hold preview names the
+   * car the release lands on.
+   */
+  myCarNumber(): string | null;
   /** Switch to the next camera angle (the keypad Cycle Camera dispatch). */
   changeCamera(contextId: string): void;
   /** Focus the race leader (the keypad Focus on Leader mode). */
@@ -609,7 +637,7 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
     // A hold in progress is abandoned: the re-render below IS the revert, and
     // the new settings may name a different long-press gesture anyway.
     ctx.holdPreview.dispose();
-    ctx.preview = null;
+    this.endHold(ctx);
     // Bust the memo so the next render reflects the new mode even if it happens
     // to format to the same readout string as the previous one.
     ctx.lastRenderSig = null;
@@ -634,6 +662,9 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
     if (pressed) {
       ctx.rotatedWhilePressed = true;
       ctx.holdPreview.rotated();
+      // And the hold ends here, also when the threshold's read threw: the
+      // helper then believes nothing shows and cancels nothing (#1806 review).
+      this.hideHoldPreview(ctx);
     }
 
     // One step per rotate event (direction from the tick sign through the
@@ -670,6 +701,12 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
     // Revert a showing preview before anything can return early below: the
     // strip must never stay on the pending frame after the button is up.
     ctx.holdPreview.up();
+    // The hold ends with the release even when the threshold's read threw: the
+    // helper swallows the throw as "nothing showing" and calls no cancel, which
+    // would leave the hold followed and a later tick drawing its preview
+    // (#1806 review). After a cancel this finds nothing on the strip and
+    // pushes nothing more.
+    this.hideHoldPreview(ctx);
 
     // Consume the press start immediately so a stray dialUp without a preceding
     // dialDown can't reclassify. A 0 sentinel means "no press in progress".
@@ -718,6 +755,8 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
 
     if (!ctx) return;
 
+    this.revalidatePreview(ctx);
+
     const sig = this.displayedSignature(ctx);
 
     if (sig === ctx.lastRenderSig) return;
@@ -751,7 +790,8 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
    */
   refreshAutoGroup(): void {
     for (const ctx of this.contextsState.values()) {
-      if (ctx.preview && ctx.dial.longPressAction === "auto-group") ctx.preview = this.pendingPreviewFor(ctx);
+      if (ctx.holdPassed && ctx.dial.longPressAction === "auto-group")
+        this.setPreview(ctx, this.pendingPreviewFor(ctx));
 
       // A new change starts its own retries.
       this.cancelAutoGroupRetry(ctx);
@@ -835,6 +875,8 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
       lastRenderSig: null,
       lastChangeRenderAt: 0,
       preview: null,
+      holdPassed: false,
+      holdPreviewDrawn: false,
       holdPreview: NOOP_HOLD_PREVIEW,
       autoGroupRetry: null,
     };
@@ -862,25 +904,63 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
 
   /**
    * The hold passed the threshold: draw the long-press gesture's outcome in the
-   * centre slot, if it is knowable. Returns whether a preview frame was pushed
-   * — `false` keeps the release from pushing a pointless revert.
+   * centre slot, if it is knowable now. A gesture that never previews
+   * ({@link pendingPreviewFor}: all but Focus My Car and Auto Group) has
+   * nothing to follow, and `false` keeps the release from pushing a pointless
+   * revert. One that does is followed until the hold ends (`holdPassed`), so
+   * an outcome not knowable at the threshold — Focus My Car before the session
+   * info names the player's car — still shows once it is.
    */
   private showHoldPreview(ctx: CameraDialContext): boolean {
-    const preview = this.pendingPreviewFor(ctx);
+    if (!PREVIEWED_LONG_PRESS.has(ctx.dial.longPressAction)) return false;
 
-    if (!preview) return false;
+    ctx.holdPassed = true;
+    this.setPreview(ctx, this.pendingPreviewFor(ctx));
 
-    ctx.preview = preview;
-    this.renderFeedback(ctx).catch((err) => {
-      this.host.logger.debug(`Dial hold preview render failed: ${String(err)}`);
-    });
+    if (ctx.preview !== null) {
+      this.renderFeedback(ctx).catch((err) => {
+        this.host.logger.debug(`Dial hold preview render failed: ${String(err)}`);
+      });
+    }
 
     return true;
   }
 
-  /** The hold ended (release or push+turn) with the preview up: an ordinary render restores the strip. */
-  private hideHoldPreview(ctx: CameraDialContext): void {
+  /**
+   * While a hold is past its threshold, the preview is worked out again from
+   * the state now (#1806), so the strip keeps naming what the release would
+   * do: Focus My Car's number follows the player's car, goes while the session
+   * info names none (the release would then send nothing), and comes back
+   * when it names one again, since the release would then focus it. The hold
+   * ending clears it ({@link endHold}).
+   */
+  private revalidatePreview(ctx: CameraDialContext): void {
+    if (ctx.holdPassed) this.setPreview(ctx, this.pendingPreviewFor(ctx));
+  }
+
+  /** Sets the preview every render path draws; whether one reached the strip is the render's to note. */
+  private setPreview(ctx: CameraDialContext, preview: DialPendingPreview | null): void {
+    ctx.preview = preview;
+  }
+
+  /** Forgets the hold: no preview, nothing followed. Returns whether the strip shows a preview frame. */
+  private endHold(ctx: CameraDialContext): boolean {
+    const drawn = ctx.holdPreviewDrawn;
+
+    ctx.holdPassed = false;
+    ctx.holdPreviewDrawn = false;
     ctx.preview = null;
+
+    return drawn;
+  }
+
+  /**
+   * The hold ended (release or push+turn) past its threshold: an ordinary
+   * render restores the strip, when the hold drew a preview at all.
+   */
+  private hideHoldPreview(ctx: CameraDialContext): void {
+    if (!this.endHold(ctx)) return;
+
     this.renderFeedback(ctx).catch((err) => {
       this.host.logger.debug(`Dial hold preview revert failed: ${String(err)}`);
     });
@@ -891,10 +971,10 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
    * null. The ruling this encodes: a preview is shown ONLY where the resulting
    * state is knowable before the gesture fires.
    *
-   *  - `focus-my-car` — knowable: the keypad's dispatch resolves the player's
-   *    car number from `PlayerCarIdx` and session info and focuses it by
-   *    number, so the same lookup here names the car the release will land on.
-   *    Deliberately NOT `focusedCarNumber()`, which reads `CamCarIdx` — the car
+   *  - `focus-my-car` — knowable: the dispatch resolves the player's car from
+   *    `DriverCarIdx` in the session info and focuses it by number, and the
+   *    host's `myCarNumber` is that same resolver (#1806), so the preview
+   *    names the car the release will land on. Deliberately NOT `focusedCarNumber()`, which reads `CamCarIdx` — the car
    *    the camera is ON, not the player's.
    *  - `focus-on-leader` — NOT knowable: its dispatch is iRacing's own
    *    `FocusAtLeader` sentinel (`CameraCommand.focusOnLeader` →
@@ -926,18 +1006,11 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
 
     if (dial.longPressAction !== "focus-my-car") return null;
 
-    const telemetry = this.host.getTelemetry();
-    const sessionInfo = this.host.getSessionInfo();
-    const playerCarIdx = telemetry?.PlayerCarIdx;
-
-    if (!telemetry || !sessionInfo || typeof playerCarIdx !== "number" || playerCarIdx < 0) return null;
-
-    // Execution dispatches the RAW number and gives up without one; the strip
-    // shows the display number. Both come from the same driver entry — require
-    // both, so the preview never names a car the release would fail to focus.
-    if (getCarNumberRawFromSessionInfo(sessionInfo, playerCarIdx) === null) return null;
-
-    const carNumber = getCarNumberFromSessionInfo(sessionInfo, playerCarIdx);
+    // The release dispatches the RAW number and gives up without one; the
+    // strip shows the display number. The host's resolver yields the display
+    // number only for a car with both, so the preview never names a car the
+    // release would fail to focus.
+    const carNumber = this.host.myCarNumber();
 
     if (carNumber === null) return null;
 
@@ -1441,6 +1514,12 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
     const canvas = ctx.action.dialCanvas();
 
     if (!canvas) return;
+
+    this.revalidatePreview(ctx);
+
+    // The frame pushed now is what the strip shows: a preview on it needs a
+    // revert at the hold's end, and a frame without one needs none.
+    ctx.holdPreviewDrawn = ctx.preview !== null;
 
     // Snapshot the signature of the state being RENDERED before the push:
     // recomputing it after the await would record whatever telemetry arrived

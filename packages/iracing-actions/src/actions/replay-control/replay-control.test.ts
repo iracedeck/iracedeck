@@ -1,9 +1,15 @@
 import type { ReplayJumpPlayback } from "@iracedeck/app-constants";
-import { assembleIcon, busyMarkSvg, resolveIconColors, resolveTitleSettings } from "@iracedeck/deck-core";
+import {
+  assembleIcon,
+  busyMarkSvg,
+  requestProfileSwitch,
+  resolveIconColors,
+  resolveProfileNameForDevice,
+  resolveTitleSettings,
+} from "@iracedeck/deck-core";
 import type { PressShape } from "@iracedeck/deck-core";
 import {
   getAllCarNumbers,
-  getCarNumberFromSessionInfo,
   getCarNumberRawFromSessionInfo,
   REPLAY_EXIT_GRACE_MS,
   type ReplayPosMode,
@@ -21,12 +27,15 @@ import {
   queueReplaySearch,
   rememberedSpeed,
   type ReplayGateNotice,
+  type ReplaySettledOutcome,
+  requestCameraSwitch,
   runReplayJump,
   subscribeReplayGate,
 } from "@iracedeck/replay-engine";
 import {
   _activeLapPress,
   _getFastestLapSessionCache,
+  _resetCameraSwitchWaiter,
   _resetReplayCursor,
   _resetReplaySpeedState,
   cancelLapWalks,
@@ -56,20 +65,35 @@ import {
 import { getGlobalSettings } from "@iracedeck/settings";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import {
+  canAskFocusOn,
+  pressFocusSelectCar,
+  resolveMyCar,
+  resolveSwitchCarNumberRaw,
+  sendCarNumber,
+  sendCarNumberStep,
+  sendFocusOn,
+  sendMyCar,
+  sendSwitchByCarNumber,
+  sendSwitchByPosition,
+} from "../../shared/car-picks.js";
+import { _resetSelectIntents, getSelectIntent } from "../../shared/car-select-intent.js";
+import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { describePressShapeRouting } from "../../shared/press-shape.test-support.js";
+import { deviceProfileEntries } from "../../shared/profile-entries.js";
 import { engineOverDeck, replayControlScopeOn } from "../../shared/replay-engine-deck.test-support.js";
 import { ReplayControlDialSettings } from "./replay-control-dial-settings.js";
 import type { ReplayControlDialHost } from "./replay-control-dial-surface.js";
 import {
   calculateNeedleAngle,
-  findAdjacentCarByNumber,
   formatSetSpeedLabel,
   formatSpeedDisplay,
   generateReplayControlSvg,
   parseSpeedSetting,
   ReplayControl,
 } from "./replay-control.js";
+import { replaySwitchTargetTemplateValues } from "./replay-switch-target-value.js";
 
 // Mock all replay-control icon SVGs
 vi.mock("@iracedeck/icons/replay-control/play-pause.svg", () => ({
@@ -156,6 +180,24 @@ vi.mock("@iracedeck/icons/replay-control/next-car-number.svg", () => ({
 vi.mock("@iracedeck/icons/replay-control/prev-car-number.svg", () => ({
   default: '<svg xmlns="http://www.w3.org/2000/svg">prev-car-number {{mainLabel}} {{subLabel}}</svg>',
 }));
+vi.mock("@iracedeck/icons/replay-control/focus-on-leader.svg", () => ({
+  default: '<svg xmlns="http://www.w3.org/2000/svg">focus-on-leader {{mainLabel}} {{subLabel}}</svg>',
+}));
+vi.mock("@iracedeck/icons/replay-control/focus-on-incident.svg", () => ({
+  default: '<svg xmlns="http://www.w3.org/2000/svg">focus-on-incident {{mainLabel}} {{subLabel}}</svg>',
+}));
+vi.mock("@iracedeck/icons/replay-control/focus-on-most-exciting.svg", () => ({
+  default: '<svg xmlns="http://www.w3.org/2000/svg">focus-on-most-exciting {{mainLabel}} {{subLabel}}</svg>',
+}));
+vi.mock("@iracedeck/icons/replay-control/switch-by-position.svg", () => ({
+  default: '<svg xmlns="http://www.w3.org/2000/svg">switch-by-position {{value}}</svg>',
+}));
+vi.mock("@iracedeck/icons/replay-control/switch-by-car-number.svg", () => ({
+  default: '<svg xmlns="http://www.w3.org/2000/svg">switch-by-car-number {{value}}</svg>',
+}));
+vi.mock("@iracedeck/icons/replay-control/focus-select-car.svg", () => ({
+  default: '<svg xmlns="http://www.w3.org/2000/svg">focus-select-car</svg>',
+}));
 
 vi.mock("@iracedeck/iracing-sdk", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@iracedeck/iracing-sdk")>();
@@ -165,6 +207,26 @@ vi.mock("@iracedeck/iracing-sdk", async (importOriginal) => {
     getCarNumberFromSessionInfo: vi.fn(),
     getCarNumberRawFromSessionInfo: vi.fn(),
     getAllCarNumbers: vi.fn(() => []),
+  };
+});
+
+// The shared car picks (#1806) as they are, each a spy over the real one: a
+// case sees the key and the dial host hand their switch to them.
+vi.mock("../../shared/car-picks.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../shared/car-picks.js")>();
+
+  return {
+    ...actual,
+    resolveMyCar: vi.fn(actual.resolveMyCar),
+    sendMyCar: vi.fn(actual.sendMyCar),
+    sendCarNumberStep: vi.fn(actual.sendCarNumberStep),
+    sendCarNumber: vi.fn(actual.sendCarNumber),
+    canAskFocusOn: vi.fn(actual.canAskFocusOn),
+    sendFocusOn: vi.fn(actual.sendFocusOn),
+    sendSwitchByPosition: vi.fn(actual.sendSwitchByPosition),
+    resolveSwitchCarNumberRaw: vi.fn(actual.resolveSwitchCarNumberRaw),
+    sendSwitchByCarNumber: vi.fn(actual.sendSwitchByCarNumber),
+    pressFocusSelectCar: vi.fn(actual.pressFocusSelectCar),
   };
 });
 
@@ -277,7 +339,14 @@ vi.mock("@iracedeck/deck-iracing", async (importOriginal) => ({
   })),
 }));
 
-vi.mock("@iracedeck/deck-core", () => ({
+vi.mock("@iracedeck/deck-core", async () => ({
+  // Focus Select Car's default profile, in the car picks' fields (#1806): deck-core's own value.
+  CAR_SELECTOR_PROFILE: "iRaceDeck Car Selector",
+  // Focus Select Car's profile switch (#1806), as Camera Controls' test mocks it.
+  requestProfileSwitch: vi.fn(),
+  resolveProfileNameForDevice: vi.fn((name: string) => `${name} XL`),
+  // The Switch by keys' value text (#1806) escapes what it draws.
+  escapeXml: (str: string) => str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"),
   CommonSettings: {
     extend: (_fields: unknown) => {
       const schema = {
@@ -290,7 +359,11 @@ vi.mock("@iracedeck/deck-core", () => ({
     parse: (data: Record<string, unknown>) => ({ ...data }),
     safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
   },
-  ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+  // The base's settings half is the REAL per-context record (#1761): Focus
+  // Select Car's profile list is written through it (#1806).
+  ConnectionStateAwareAction: class MockConnectionStateAwareAction
+    extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+  {
     setDialImage = passThroughDialFunnel().setDialImage;
     setDialNameCard = passThroughDialFunnel().setDialNameCard;
     logger = {
@@ -315,9 +388,6 @@ vi.mock("@iracedeck/deck-core", () => ({
     updateKeyImage = vi.fn();
     isBindingMissing = vi.fn(() => false);
     tapBinding = vi.fn().mockResolvedValue(undefined);
-    async onWillAppear() {}
-    async onDidReceiveSettings() {}
-    async onWillDisappear() {}
   },
   applyGraphicTransform: vi.fn((_content: string) => _content),
   computeGraphicArea: vi.fn(() => ({ x: 8, y: 8, width: 128, height: 128 })),
@@ -608,6 +678,11 @@ describe("ReplayControl", () => {
       "prev-car",
       "next-car-number",
       "prev-car-number",
+      "focus-on-leader",
+      "focus-on-incident",
+      "focus-on-most-exciting",
+      "switch-by-position",
+      "switch-by-car-number",
     ] as const;
 
     it.each(ALL_MODES)("should generate a valid data URI for %s", (mode) => {
@@ -621,6 +696,36 @@ describe("ReplayControl", () => {
 
       const uniqueResults = new Set(results);
       expect(uniqueResults.size).toBe(ALL_MODES.length);
+    });
+
+    it.each([
+      ["focus-on-leader", "FOCUS\nLEADER"],
+      ["focus-on-incident", "FOCUS\nINCIDENT"],
+      ["focus-on-most-exciting", "MOST\nEXCITING"],
+      ["switch-by-position", "SWITCH\nTO POS"],
+      ["switch-by-car-number", "SWITCH\nTO CAR"],
+    ] as const)("titles the car pick %s as its icon's <desc> does (#1806)", (mode, titleText) => {
+      expect(decodeURIComponent(generateReplayControlSvg({ mode }))).toContain(titleText);
+    });
+
+    it.each([
+      ["switch-by-position", { position: 3 }],
+      ["switch-by-car-number", { carNumber: "007" }],
+    ] as const)("draws %s's stored target in its artwork (#1806)", (mode, target) => {
+      vi.mocked(assembleIcon).mockClear();
+      generateReplayControlSvg({ mode, ...target });
+
+      const values = replaySwitchTargetTemplateValues(mode, target);
+
+      expect(values).toBeDefined();
+      expect(vi.mocked(assembleIcon).mock.calls[0][0].templateValues).toEqual(values);
+    });
+
+    it("passes no template values for a mode that draws no setting", () => {
+      vi.mocked(assembleIcon).mockClear();
+      generateReplayControlSvg({ mode: "focus-on-leader", position: 3, carNumber: "42" });
+
+      expect(vi.mocked(assembleIcon).mock.calls[0][0].templateValues).toBeUndefined();
     });
 
     // Transport labels
@@ -862,127 +967,6 @@ describe("ReplayControl", () => {
 
       expect(decoded).toContain("STOP");
       expect(decoded).not.toContain("PAUSE");
-    });
-  });
-
-  describe("findAdjacentCarByNumber", () => {
-    beforeEach(() => {
-      vi.mocked(getCarNumberFromSessionInfo).mockReturnValue(null);
-      vi.mocked(getAllCarNumbers).mockReturnValue([]);
-    });
-
-    it("should return null when no cars available", () => {
-      expect(findAdjacentCarByNumber(null, 0, "next")).toBeNull();
-    });
-
-    it("should return next car by number order", () => {
-      vi.mocked(getAllCarNumbers).mockReturnValue([
-        { carIdx: 0, carNumber: "4", carNumberRaw: 4, userName: "" },
-        { carIdx: 1, carNumber: "7", carNumberRaw: 7, userName: "" },
-        { carIdx: 2, carNumber: "42", carNumberRaw: 42, userName: "" },
-      ]);
-      vi.mocked(getCarNumberFromSessionInfo).mockReturnValue("7");
-
-      expect(findAdjacentCarByNumber({}, 1, "next")).toBe(42);
-    });
-
-    it("should return previous car by number order", () => {
-      vi.mocked(getAllCarNumbers).mockReturnValue([
-        { carIdx: 0, carNumber: "4", carNumberRaw: 4, userName: "" },
-        { carIdx: 1, carNumber: "7", carNumberRaw: 7, userName: "" },
-        { carIdx: 2, carNumber: "42", carNumberRaw: 42, userName: "" },
-      ]);
-      vi.mocked(getCarNumberFromSessionInfo).mockReturnValue("7");
-
-      expect(findAdjacentCarByNumber({}, 1, "prev")).toBe(4);
-    });
-
-    it("should wrap around from last to first", () => {
-      vi.mocked(getAllCarNumbers).mockReturnValue([
-        { carIdx: 0, carNumber: "4", carNumberRaw: 4, userName: "" },
-        { carIdx: 1, carNumber: "7", carNumberRaw: 7, userName: "" },
-        { carIdx: 2, carNumber: "42", carNumberRaw: 42, userName: "" },
-      ]);
-      vi.mocked(getCarNumberFromSessionInfo).mockReturnValue("42");
-
-      expect(findAdjacentCarByNumber({}, 2, "next")).toBe(4);
-    });
-
-    it("should wrap around from first to last", () => {
-      vi.mocked(getAllCarNumbers).mockReturnValue([
-        { carIdx: 0, carNumber: "4", carNumberRaw: 4, userName: "" },
-        { carIdx: 1, carNumber: "7", carNumberRaw: 7, userName: "" },
-        { carIdx: 2, carNumber: "42", carNumberRaw: 42, userName: "" },
-      ]);
-      vi.mocked(getCarNumberFromSessionInfo).mockReturnValue("4");
-
-      expect(findAdjacentCarByNumber({}, 0, "prev")).toBe(42);
-    });
-
-    it("should return first car when current car not found and direction is next", () => {
-      vi.mocked(getAllCarNumbers).mockReturnValue([
-        { carIdx: 0, carNumber: "4", carNumberRaw: 4, userName: "" },
-        { carIdx: 1, carNumber: "7", carNumberRaw: 7, userName: "" },
-      ]);
-      vi.mocked(getCarNumberFromSessionInfo).mockReturnValue(null);
-
-      expect(findAdjacentCarByNumber({}, 99, "next")).toBe(4);
-    });
-
-    it("should return last car when current car not found and direction is prev", () => {
-      vi.mocked(getAllCarNumbers).mockReturnValue([
-        { carIdx: 0, carNumber: "4", carNumberRaw: 4, userName: "" },
-        { carIdx: 1, carNumber: "7", carNumberRaw: 7, userName: "" },
-      ]);
-      vi.mocked(getCarNumberFromSessionInfo).mockReturnValue(null);
-
-      expect(findAdjacentCarByNumber({}, 99, "prev")).toBe(7);
-    });
-
-    it("should return carNumberRaw for cars with leading zeros", () => {
-      vi.mocked(getAllCarNumbers).mockReturnValue([
-        { carIdx: 0, carNumber: "7", carNumberRaw: 7, userName: "" },
-        { carIdx: 1, carNumber: "042", carNumberRaw: 3042, userName: "" },
-        { carIdx: 2, carNumber: "99", carNumberRaw: 99, userName: "" },
-      ]);
-      vi.mocked(getCarNumberFromSessionInfo).mockReturnValue("7");
-
-      expect(findAdjacentCarByNumber({}, 0, "next")).toBe(3042);
-    });
-
-    it("walks every competitor in session info — departed ones included, no pace car, no spectators (#1281)", async () => {
-      // The REAL list helper over a post-race session: every driver stays in
-      // DriverInfo after leaving, the pace car (carIdx 64) is listed with
-      // CarIsPaceCar, and a spectator entry carries a number of its own.
-      const actual = await vi.importActual<typeof import("@iracedeck/iracing-sdk")>("@iracedeck/iracing-sdk");
-      vi.mocked(getAllCarNumbers).mockImplementation(actual.getAllCarNumbers);
-      const sessionInfo = {
-        DriverInfo: {
-          Drivers: [
-            { CarIdx: 0, CarNumber: "42", CarNumberRaw: 42, UserName: "Driver A" },
-            { CarIdx: 1, CarNumber: "6", CarNumberRaw: 6, UserName: "Driver B" },
-            { CarIdx: 2, CarNumber: "66", CarNumberRaw: 66, UserName: "Driver C" },
-            { CarIdx: 30, CarNumber: "50", CarNumberRaw: 50, UserName: "Spectator", IsSpectator: 1 },
-            { CarIdx: 64, CarNumber: "0", CarNumberRaw: 0, UserName: "Pace Car", CarIsPaceCar: 1 },
-          ],
-        },
-      };
-
-      // Ascending number order: #6 → #42 → #66 → (wrap) #6. Neither #0 nor #50.
-      expect(findAdjacentCarByNumber(sessionInfo, 1, "next")).toBe(42);
-      expect(findAdjacentCarByNumber(sessionInfo, 0, "next")).toBe(66);
-      expect(findAdjacentCarByNumber(sessionInfo, 2, "next")).toBe(6);
-      expect(findAdjacentCarByNumber(sessionInfo, 1, "prev")).toBe(66);
-      // From the pace car (not listed), next re-enters at the lowest number.
-      expect(findAdjacentCarByNumber(sessionInfo, 64, "next")).toBe(6);
-    });
-
-    it("returns null when the focused car is the only car listed", () => {
-      vi.mocked(getAllCarNumbers).mockReturnValue([{ carIdx: 0, carNumber: "4", carNumberRaw: 4, userName: "" }]);
-      vi.mocked(getCarNumberFromSessionInfo).mockReturnValue("4");
-
-      expect(findAdjacentCarByNumber({}, 0, "next")).toBeNull();
-      expect(findAdjacentCarByNumber({}, 0, "prev")).toBeNull();
     });
   });
 
@@ -1624,6 +1608,543 @@ describe("ReplayControl", () => {
       // A key dispatches `settings.mode` directly: "next" from focused #7 lands on #42.
       expect(mockCamera.switchNum).toHaveBeenCalledWith(42, 0, 0);
     });
+
+    it.each([
+      ["next-car-number", "next"],
+      ["prev-car-number", "previous"],
+    ] as const)(
+      "%s hands its switch to the shared car-number step (#1806), reading as it goes out",
+      async (mode, direction) => {
+        await action.onKeyDown({
+          action: { id: "ctx-1", setTitle: vi.fn(), setImage: vi.fn() },
+          payload: { settings: { mode } },
+        } as never);
+
+        expect(sendCarNumberStep).toHaveBeenCalledExactlyOnceWith(direction, expect.anything());
+
+        const reads = vi.mocked(sendCarNumberStep).mock.calls[0][1];
+
+        expect(reads.logger).toBe(action["logger"]);
+        expect(reads.telemetry()).toBe(TELEMETRY);
+        expect(reads.sessionInfo()).toEqual({});
+        expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(direction === "next" ? 42 : 4, 0, 0);
+      },
+    );
+
+    it.each([
+      ["a negative CamCarIdx", -1],
+      ["iRacing's no-car index", 255],
+      ["no CamCarIdx at all", undefined],
+    ])(
+      "with %s on camera enters the field at an end: Next the lowest number, Previous the highest (#1806, #1072)",
+      async (_name, camCarIdx) => {
+        // Once refused ("No camera target"); the shared step enters the field instead.
+        action["sdkController"].getCurrentTelemetry = vi.fn(() => ({ ...TELEMETRY, CamCarIdx: camCarIdx }) as never);
+
+        for (const mode of ["next-car-number", "prev-car-number"]) {
+          await action.onKeyDown({
+            action: { id: "ctx-1", setTitle: vi.fn(), setImage: vi.fn() },
+            payload: { settings: { mode } },
+          } as never);
+        }
+
+        expect(mockCamera.switchNum.mock.calls).toEqual([
+          [4, 0, 0],
+          [42, 0, 0],
+        ]);
+      },
+    );
+
+    it("sends nothing without telemetry, since the camera's car is unknown, and warns", async () => {
+      action["sdkController"].getCurrentTelemetry = vi.fn(() => null);
+
+      await action.onKeyDown({
+        action: { id: "ctx-1", setTitle: vi.fn(), setImage: vi.fn() },
+        payload: { settings: { mode: "next-car-number" } },
+      } as never);
+
+      // Refused at the press: nothing asked of the waiter.
+      expect(sendCarNumberStep).not.toHaveBeenCalled();
+      expect(mockCamera.switchNum).not.toHaveBeenCalled();
+      expect(action["logger"].warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("No telemetry"));
+    });
+
+    it.each([
+      ["no telemetry", null, undefined],
+      // Only the camera's own car, #7.
+      ["no other car in the session", TELEMETRY, [{ carIdx: 1, carNumber: "7", carNumberRaw: 7, userName: "b" }]],
+    ])(
+      "with %s warns once and never replaces a switch waiting behind a replay jump",
+      async (_name, telemetry, cars) => {
+        action["sdkController"].getCurrentTelemetry = vi.fn(() => telemetry as never);
+
+        if (cars) vi.mocked(getAllCarNumbers).mockReturnValue(cars);
+
+        // Another surface's switch, waiting in the engine's one waiter for a jump to land.
+        let settle!: (outcome: ReplaySettledOutcome) => void;
+        const landed = new Promise<ReplaySettledOutcome>((resolve) => (settle = resolve));
+        const waitingSend = vi.fn();
+
+        _resetCameraSwitchWaiter();
+        const done = requestCameraSwitch(waitingSend, {
+          by: "stand-in",
+          label: "Stand-in",
+          name: "stand-in car",
+          asked: "a stand-in press",
+          surface: "the stand-in",
+          stillValid: () => true,
+          jumps: { isUnderWay: () => true, waitToSettle: () => landed },
+          logger: action["logger"],
+        });
+
+        await action.onKeyDown({
+          action: { id: "ctx-1", setTitle: vi.fn(), setImage: vi.fn() },
+          payload: { settings: { mode: "prev-car-number" } },
+        } as never);
+        settle("settled");
+        await done;
+
+        expect(waitingSend).toHaveBeenCalledOnce();
+        expect(sendCarNumberStep).not.toHaveBeenCalled();
+        expect(mockCamera.switchNum).not.toHaveBeenCalled();
+        expect(action["logger"].warn).toHaveBeenCalledOnce();
+      },
+    );
+  });
+
+  describe("Jump to My Car key (#1806)", () => {
+    let action: ReplayControl;
+    let mockCamera: { switchNum: ReturnType<typeof vi.fn> };
+
+    beforeEach(async () => {
+      vi.clearAllMocks();
+      mockCamera = { switchNum: vi.fn(() => true) };
+
+      const { getCommands } = await import("@iracedeck/deck-iracing");
+
+      vi.mocked(getCommands).mockReturnValue({ replay: { play: vi.fn(() => true) }, camera: mockCamera } as never);
+      action = new ReplayControl();
+      action["sdkController"].getSessionInfo = vi.fn(() => ({ DriverInfo: { DriverCarIdx: 3 } }) as never);
+      await action.onWillAppear({
+        action: { id: "ctx-1", isDial: () => false, setTitle: vi.fn(), setImage: vi.fn() },
+        payload: { settings: { mode: "jump-to-my-car" } },
+      } as never);
+    });
+
+    afterEach(async () => {
+      // The pinned command surface would otherwise leak into every later describe.
+      const { getCommands } = await import("@iracedeck/deck-iracing");
+
+      vi.mocked(getCommands).mockReset();
+    });
+
+    async function press(): Promise<void> {
+      await action.onKeyDown({
+        action: { id: "ctx-1", setTitle: vi.fn(), setImage: vi.fn() },
+        payload: { settings: { mode: "jump-to-my-car" } },
+      } as never);
+    }
+
+    it("hands its switch to the shared my-car send: DriverCarIdx's car, group and camera kept", async () => {
+      // Read twice: the press's check that there is a car, then the send's own resolve.
+      vi.mocked(getCarNumberRawFromSessionInfo).mockReturnValueOnce(42).mockReturnValueOnce(42);
+      await press();
+
+      expect(sendMyCar).toHaveBeenCalledOnce();
+      expect(vi.mocked(sendMyCar).mock.calls[0][0].logger).toBe(action["logger"]);
+      expect(getCarNumberRawFromSessionInfo).toHaveBeenCalledWith({ DriverInfo: { DriverCarIdx: 3 } }, 3);
+      expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(42, 0, 0);
+    });
+
+    it("needs no telemetry", async () => {
+      action["sdkController"].getCurrentTelemetry = vi.fn(() => null);
+      vi.mocked(getCarNumberRawFromSessionInfo).mockReturnValueOnce(42).mockReturnValueOnce(42);
+      await press();
+
+      expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(42, 0, 0);
+    });
+
+    it("sends nothing with no player's car, and warns once", async () => {
+      action["sdkController"].getSessionInfo = vi.fn(() => ({ DriverInfo: { DriverCarIdx: -1 } }) as never);
+      await press();
+
+      expect(sendMyCar).not.toHaveBeenCalled();
+      expect(mockCamera.switchNum).not.toHaveBeenCalled();
+      expect(action["logger"].warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("No player's car"));
+    });
+
+    it("with no player's car never replaces a switch waiting behind a replay jump", async () => {
+      action["sdkController"].getSessionInfo = vi.fn(() => ({ DriverInfo: { DriverCarIdx: -1 } }) as never);
+      // Another surface's switch, waiting in the engine's one waiter for a jump to land.
+      let settle!: (outcome: ReplaySettledOutcome) => void;
+      const landed = new Promise<ReplaySettledOutcome>((resolve) => (settle = resolve));
+      const waitingSend = vi.fn();
+
+      _resetCameraSwitchWaiter();
+      const done = requestCameraSwitch(waitingSend, {
+        by: "stand-in",
+        label: "Stand-in",
+        name: "stand-in car",
+        asked: "a stand-in press",
+        surface: "the stand-in",
+        stillValid: () => true,
+        jumps: { isUnderWay: () => true, waitToSettle: () => landed },
+        logger: action["logger"],
+      });
+
+      await press();
+      settle("settled");
+      await done;
+
+      expect(waitingSend).toHaveBeenCalledOnce();
+      expect(sendMyCar).not.toHaveBeenCalled();
+      expect(mockCamera.switchNum).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("the car picks moved from Camera Controls (#1806)", () => {
+    // Camera group 4, camera 2 on screen: the angle the director one-shots and
+    // the Switch by modes keep, as Camera Controls' keys do.
+    const TELEMETRY = { CamCarIdx: 1, CamGroupNumber: 4, CamCameraNumber: 2 } as unknown as TelemetryData;
+    // The roster: car #7 has raw number 7, #07 raw 2007.
+    const SESSION = {
+      DriverInfo: {
+        Drivers: [
+          { CarIdx: 0, CarNumber: "7", CarNumberRaw: 7 },
+          { CarIdx: 1, CarNumber: "07", CarNumberRaw: 2007 },
+        ],
+      },
+    };
+
+    let action: ReplayControl;
+    let mockCamera: Record<string, ReturnType<typeof vi.fn>>;
+    /** Every replay command the SDK offers, a spy each: a car pick sends none of them. */
+    let mockReplay: Record<string, ReturnType<typeof vi.fn>>;
+
+    beforeEach(async () => {
+      vi.clearAllMocks();
+      mockCamera = {
+        switchNum: vi.fn(() => true),
+        switchPos: vi.fn(() => true),
+        focusOnLeader: vi.fn(() => true),
+        focusOnIncident: vi.fn(() => true),
+        focusOnMostExciting: vi.fn(() => true),
+      };
+      mockReplay = Object.fromEntries(
+        [
+          "play",
+          "pause",
+          "setPlaySpeed",
+          "fastForward",
+          "rewind",
+          "slowMotion",
+          "nextFrame",
+          "prevFrame",
+          "nextSession",
+          "prevSession",
+          "nextLap",
+          "prevLap",
+          "nextIncident",
+          "prevIncident",
+          "goToStart",
+          "goToEnd",
+          "setPlayPosition",
+          "searchSessionTime",
+        ].map((name) => [name, vi.fn(() => true)]),
+      );
+
+      const { getCommands } = await import("@iracedeck/deck-iracing");
+
+      vi.mocked(getCommands).mockReturnValue({ replay: mockReplay, camera: mockCamera } as never);
+      action = new ReplayControl();
+      action["sdkController"].getCurrentTelemetry = vi.fn(() => TELEMETRY);
+      action["sdkController"].getSessionInfo = vi.fn(() => SESSION as never);
+    });
+
+    afterEach(async () => {
+      // The pinned command surface would otherwise leak into every later describe.
+      const { getCommands } = await import("@iracedeck/deck-iracing");
+
+      vi.mocked(getCommands).mockReset();
+    });
+
+    async function press(settings: Record<string, unknown>): Promise<void> {
+      await action.onKeyDown({
+        action: { id: "ctx-1", setTitle: vi.fn(), setImage: vi.fn() },
+        payload: { settings },
+      } as never);
+    }
+
+    /** Every camera command sent, by name, in order. */
+    function sent(): Array<[string, ...unknown[]]> {
+      return Object.entries(mockCamera).flatMap(([name, fn]) =>
+        fn.mock.calls.map((args): [string, ...unknown[]] => [name, ...args]),
+      );
+    }
+
+    /** Every replay command sent, by name, in order. */
+    function replaySent(): Array<[string, ...unknown[]]> {
+      return Object.entries(mockReplay).flatMap(([name, fn]) =>
+        fn.mock.calls.map((args): [string, ...unknown[]] => [name, ...args]),
+      );
+    }
+
+    describe("Focus on Leader, Incident and Most Exciting", () => {
+      it.each([
+        ["focus-on-leader", "focusOnLeader"],
+        ["focus-on-incident", "focusOnIncident"],
+        ["focus-on-most-exciting", "focusOnMostExciting"],
+      ] as const)(
+        "%s hands its switch to the shared focus send, as Camera Controls does: %s at the angle on screen",
+        async (mode, command) => {
+          await press({ mode });
+
+          expect(canAskFocusOn).toHaveBeenCalledOnce();
+          expect(sendFocusOn).toHaveBeenCalledExactlyOnceWith(mode, expect.anything());
+
+          const reads = vi.mocked(sendFocusOn).mock.calls[0][1];
+
+          expect(reads.logger).toBe(action["logger"]);
+          expect(reads.telemetry()).toBe(TELEMETRY);
+          expect(sent()).toEqual([[command, 4, 2]]);
+        },
+      );
+
+      it.each(["focus-on-leader", "focus-on-incident", "focus-on-most-exciting"])(
+        "%s sends nothing without telemetry at the press, and warns",
+        async (mode) => {
+          action["sdkController"].getCurrentTelemetry = vi.fn(() => null);
+          await press({ mode });
+
+          expect(sendFocusOn).not.toHaveBeenCalled();
+          expect(sent()).toEqual([]);
+          expect(action["logger"].warn).toHaveBeenCalledWith("No telemetry available for camera focus");
+        },
+      );
+    });
+
+    describe("Switch by Position", () => {
+      it("hands its switch to the shared send: iRacing's own order, at the angle on screen", async () => {
+        await press({ mode: "switch-by-position", position: 3 });
+
+        expect(sendSwitchByPosition).toHaveBeenCalledExactlyOnceWith(3, expect.anything());
+        expect(vi.mocked(sendSwitchByPosition).mock.calls[0][1].logger).toBe(action["logger"]);
+        expect(sent()).toEqual([["switchPos", 3, 4, 2]]);
+      });
+
+      it("sends nothing without telemetry at the press, as Camera Controls does, and warns", async () => {
+        action["sdkController"].getCurrentTelemetry = vi.fn(() => null);
+        await press({ mode: "switch-by-position", position: 3 });
+
+        expect(sendSwitchByPosition).not.toHaveBeenCalled();
+        expect(sent()).toEqual([]);
+        expect(action["logger"].warn).toHaveBeenCalledWith("No telemetry available for camera focus");
+      });
+    });
+
+    describe("Switch by Car Number", () => {
+      it("resolves the stored number through the roster at the press and hands the shared send its raw number", async () => {
+        await press({ mode: "switch-by-car-number", carNumber: "07" });
+
+        expect(resolveSwitchCarNumberRaw).toHaveBeenCalledExactlyOnceWith(SESSION, "07");
+        expect(sendSwitchByCarNumber).toHaveBeenCalledExactlyOnceWith(2007, "07", expect.anything());
+        expect(sent()).toEqual([["switchNum", 2007, 4, 2]]);
+      });
+
+      it("keeps #7 and #07 different cars (#1353)", async () => {
+        await press({ mode: "switch-by-car-number", carNumber: "7" });
+
+        expect(sent()).toEqual([["switchNum", 7, 4, 2]]);
+      });
+
+      it("skips a number that resolves to no car, with Camera Controls' log line, and sends nothing", async () => {
+        // A leading-zero number the roster does not list is never sent (#1353).
+        await press({ mode: "switch-by-car-number", carNumber: "099" });
+
+        expect(sendSwitchByCarNumber).not.toHaveBeenCalled();
+        expect(sent()).toEqual([]);
+        expect(action["logger"].info).toHaveBeenCalledWith(
+          "Switch by car number skipped: car number not found in session info",
+        );
+      });
+
+      it("sends nothing without telemetry at the press, and warns", async () => {
+        action["sdkController"].getCurrentTelemetry = vi.fn(() => null);
+        await press({ mode: "switch-by-car-number", carNumber: "7" });
+
+        expect(resolveSwitchCarNumberRaw).not.toHaveBeenCalled();
+        expect(sent()).toEqual([]);
+        expect(action["logger"].warn).toHaveBeenCalledWith("No telemetry available for camera focus");
+      });
+    });
+
+    it.each([
+      ["focus-on-leader", {}],
+      ["switch-by-position", { position: 2 }],
+      ["switch-by-car-number", { carNumber: "7" }],
+    ] as const)("%s sends no replay command and registers no replay busy look", async (mode, extra) => {
+      await action.onWillAppear({
+        action: { id: "ctx-1", isDial: () => false, setTitle: vi.fn(), setImage: vi.fn() },
+        payload: { settings: { mode, ...extra } },
+      } as never);
+      await press({ mode, ...extra });
+
+      expect(busy.register).not.toHaveBeenCalled();
+      expect(getReplayGateRecord().search).toBeNull();
+      expect(replaySent()).toEqual([]);
+      expect(sent()).toHaveLength(1);
+    });
+
+    it("a Switch by key draws its stored target when it appears", async () => {
+      vi.mocked(assembleIcon).mockClear();
+      await action.onWillAppear({
+        action: { id: "ctx-1", isDial: () => false, setTitle: vi.fn(), setImage: vi.fn() },
+        payload: { settings: { mode: "switch-by-car-number", carNumber: "42" } },
+      } as never);
+
+      expect(vi.mocked(assembleIcon).mock.calls.at(-1)?.[0].templateValues).toEqual(
+        replaySwitchTargetTemplateValues("switch-by-car-number", { carNumber: "42" }),
+      );
+    });
+
+    describe("Focus Select Car (#1806)", () => {
+      /** The XL's bundled profiles (device type 2), as `profiles.json` lists them; the Car Selector among them. */
+      const CAR_SELECTOR_ENTRIES = deviceProfileEntries(2);
+
+      it("lists the XL's Car Selector among the profiles it pushes", () => {
+        expect(CAR_SELECTOR_ENTRIES).toContainEqual({
+          name: "iRaceDeck Car Selector XL",
+          label: "iRaceDeck Car Selector",
+        });
+      });
+      const FOCUS_SELECT = { mode: "focus-select-car", focusSelectorProfile: "" };
+
+      /** One key context on an XL (device type 2), all its events writing to the same `setSettings`. */
+      function keyContext(id = "ctx-fsc") {
+        const setSettings = vi.fn<(settings: Record<string, unknown>) => Promise<void>>(async () => {});
+        const keyAction = {
+          id,
+          deviceId: "dev-1",
+          deviceType: 2,
+          isKey: () => true,
+          isDial: () => false,
+          setSettings,
+          setTitle: vi.fn(async () => {}),
+          setImage: vi.fn(async () => {}),
+        };
+        const event = (settings: Record<string, unknown>, superseded = false) =>
+          ({ action: keyAction, payload: { settings }, isSuperseded: () => superseded }) as never;
+
+        return { setSettings, event };
+      }
+
+      beforeEach(() => {
+        _resetSelectIntents();
+      });
+
+      afterEach(() => {
+        _resetSelectIntents();
+        vi.mocked(resolveProfileNameForDevice).mockImplementation((name: string) => `${name} XL`);
+        ContextSettingsActionBase.stampVersion = undefined;
+      });
+
+      it("presses through the shared Focus Select Car, the one Camera Controls' key makes", async () => {
+        const { event } = keyContext();
+
+        await action.onKeyDown(event({ ...FOCUS_SELECT, focusSelectorProfile: "My Grid" }));
+
+        expect(pressFocusSelectCar).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ deviceId: "dev-1", deviceType: 2 }),
+          "My Grid",
+          expect.anything(),
+        );
+      });
+
+      it("arms the device's focus intent and opens the Car Selector on its first page", async () => {
+        const { event } = keyContext();
+
+        await action.onKeyDown(event(FOCUS_SELECT));
+
+        expect(getSelectIntent("dev-1")).toEqual({ action: "focus-camera" });
+        expect(requestProfileSwitch).toHaveBeenCalledExactlyOnceWith("dev-1", "iRaceDeck Car Selector XL", 0);
+      });
+
+      it("arms nothing when no selector profile resolves for the device", async () => {
+        vi.mocked(resolveProfileNameForDevice).mockReturnValue(undefined);
+        const { event } = keyContext();
+
+        await action.onKeyDown(event(FOCUS_SELECT));
+
+        expect(getSelectIntent("dev-1")).toBeUndefined();
+        expect(requestProfileSwitch).not.toHaveBeenCalled();
+      });
+
+      it("sends nothing to iRacing: no camera command and no replay command", async () => {
+        const { event } = keyContext();
+
+        await action.onKeyDown(event(FOCUS_SELECT));
+
+        expect(sent()).toEqual([]);
+        expect(replaySent()).toEqual([]);
+        expect(getReplayGateRecord().search).toBeNull();
+      });
+
+      it("writes the device's profile list on appear, through the newest settings (#1761)", async () => {
+        // The base stamps the record first; the list write must carry the stamp.
+        ContextSettingsActionBase.stampVersion = "3.10.0";
+        const { setSettings, event } = keyContext();
+
+        await action.onWillAppear(event(FOCUS_SELECT));
+
+        expect(setSettings.mock.calls.map(([written]) => written)).toEqual([
+          { ...FOCUS_SELECT, addedWithVersion: "3.10.0" },
+          { ...FOCUS_SELECT, addedWithVersion: "3.10.0", _deviceProfiles: CAR_SELECTOR_ENTRIES },
+        ]);
+      });
+
+      it("writes it when a key is moved to Focus Select Car, and not again once it is stored", async () => {
+        const { setSettings, event } = keyContext();
+
+        await action.onWillAppear(event({ mode: "play-pause" }));
+        expect(setSettings).not.toHaveBeenCalled();
+
+        await action.onDidReceiveSettings(event(FOCUS_SELECT));
+        expect(setSettings).toHaveBeenCalledExactlyOnceWith({ ...FOCUS_SELECT, _deviceProfiles: CAR_SELECTOR_ENTRIES });
+
+        await action.onDidReceiveSettings(event({ ...FOCUS_SELECT, _deviceProfiles: CAR_SELECTOR_ENTRIES }));
+        expect(setSettings).toHaveBeenCalledTimes(1);
+      });
+
+      it("never writes the list in any other mode", async () => {
+        const { setSettings, event } = keyContext();
+
+        await action.onWillAppear(event({ mode: "switch-by-car-number", carNumber: "7" }));
+        await action.onDidReceiveSettings(event({ mode: "jump-to-my-car" }));
+
+        expect(setSettings).not.toHaveBeenCalled();
+      });
+
+      it("never writes the list from settings newer ones in another Mode have replaced (#1761)", async () => {
+        const { setSettings, event } = keyContext();
+
+        await action.onWillAppear(event(FOCUS_SELECT, true));
+        await action.onDidReceiveSettings(event({ mode: "jump-to-my-car" }));
+
+        expect(setSettings).not.toHaveBeenCalled();
+      });
+
+      it("draws its own icon", async () => {
+        vi.mocked(assembleIcon).mockClear();
+        const { event } = keyContext();
+
+        await action.onWillAppear(event(FOCUS_SELECT));
+
+        const drawn = vi.mocked(assembleIcon).mock.calls.at(-1)?.[0];
+
+        expect(drawn?.graphicSvg).toContain("focus-select-car");
+        expect(drawn?.title.titleText).toBe("FOCUS\nPICK CAR");
+      });
+    });
   });
 
   describe("dial surface routing (#1316)", () => {
@@ -1738,6 +2259,9 @@ describe("ReplayControl", () => {
           expect(host().canJumpToMyCar()).toBe(true);
           host().jumpToMyCar();
 
+          // The shared my-car pick (#1806): its check and its send, as the key's.
+          expect(resolveMyCar).toHaveBeenCalledWith({ DriverInfo: { DriverCarIdx: 3 } });
+          expect(sendMyCar).toHaveBeenCalledOnce();
           expect(camera.switchNum).toHaveBeenCalledExactlyOnceWith(42, 0, 0);
           expect(claim.cancelledBy).toBeNull();
         },
@@ -1753,6 +2277,17 @@ describe("ReplayControl", () => {
 
         action["sdkController"].getSessionInfo = vi.fn(() => null as never);
         expect(host().canJumpToMyCar()).toBe(false);
+      });
+
+      it("the Car # and Position switch is the shared car-number send (#1806): group and camera kept, the SDK's answer returned", async () => {
+        const { getCommands } = await import("@iracedeck/deck-iracing");
+        const camera = { switchNum: vi.fn(() => false) };
+
+        vi.mocked(getCommands).mockReturnValue({ replay: mockReplay, camera } as never);
+
+        expect(host().switchToCarNumber(3042)).toBe(false);
+        expect(sendCarNumber).toHaveBeenCalledExactlyOnceWith(3042);
+        expect(camera.switchNum).toHaveBeenCalledExactlyOnceWith(3042, 0, 0);
       });
 
       it("reads the record through the keypad's own source: a lap step lands a second before the line", async () => {
@@ -3124,6 +3659,8 @@ describe("ReplayControl", () => {
       it.each(["jump-to-my-car", "next-car", "prev-car", "next-car-number", "prev-car-number"])(
         "a camera key interrupts a running lap walk without taking its cursor (#1428 / #1435): %s",
         async (mode) => {
+          // The car-number keys need a field to step through, or the press asks nothing.
+          carsByNumber();
           const walk = claimReplayCursor(FASTEST_LAP_WALK_OWNER);
 
           await pressKey("ctx-cam", mode);
@@ -3844,6 +4381,8 @@ describe("ReplayControl", () => {
         "next-car-number",
         "prev-car-number",
         "speed-display",
+        // Switches the device's profile, sending nothing to iRacing (#1806).
+        "focus-select-car",
       ];
 
       it.each(DRAWS_WORKING)("%s registers its context, drawing working", async (mode) => {

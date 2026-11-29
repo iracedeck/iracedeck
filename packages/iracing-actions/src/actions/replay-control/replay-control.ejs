@@ -39,6 +39,9 @@
 	<body>
 		<%- include('section-header', { title: 'Action Settings' }) %>
 
+		<%# Focus Select Car rides on Stream Deck profiles, so it is gated to Elgato, as on Camera Controls (see platform-feature-flags.md). %>
+		<% var showFocusSelectCar = locals.platform?.features?.profiles !== false; %>
+
 		<!-- Keypad settings — hidden when this instance is a dial (#1316). The block
 		     is left at its old indent so the keypad's lines stay untouched. -->
 		<div id="keypad-settings">
@@ -79,6 +82,14 @@
 					<option value="prev-car">Previous Car</option>
 					<option value="next-car-number">Next Car (Number Order)</option>
 					<option value="prev-car-number">Previous Car (Number Order)</option>
+					<option value="focus-on-leader">Focus on Leader</option>
+					<option value="focus-on-incident">Focus on Incident</option>
+					<option value="focus-on-most-exciting">Focus on Most Exciting</option>
+					<option value="switch-by-position">Switch by Position</option>
+					<option value="switch-by-car-number">Switch by Car Number</option>
+					<% if (showFocusSelectCar) { %>
+					<option value="focus-select-car">Focus Car (pick from grid)</option>
+					<% } %>
 				</optgroup>
 			</sdpi-select>
 		</sdpi-item>
@@ -96,6 +107,31 @@
 				<option value="always-my-car">Always my car</option>
 			</sdpi-radio>
 		</sdpi-item>
+
+		<%# Switch by Position and Switch by Car Number (#1806): the fields Camera %>
+		<%# Controls' keys store, under the same names. %>
+		<sdpi-item label="Position" id="position-item" class="hidden">
+			<sdpi-textfield setting="position" placeholder="1" type="number"></sdpi-textfield>
+		</sdpi-item>
+
+		<%# Digits as typed: 07 and 7 are different cars (#1353). sdpi-textfield is always a %>
+		<%# text input, so irdDigitsOnly (below) is what keeps it to digits. Four characters %>
+		<%# hold any car number (three digits) and a raw number set by hand. %>
+		<sdpi-item label="Car Number" id="car-number-item" class="hidden">
+			<sdpi-textfield id="car-number-field" setting="carNumber" placeholder="e.g. 07" maxlength="4"></sdpi-textfield>
+		</sdpi-item>
+
+		<%# Focus Select Car (#1806): Camera Controls' section, under the same settings. %>
+		<% if (showFocusSelectCar) { %>
+		<div id="focus-select-car-section" class="hidden">
+			<sdpi-item label="Selector Profile">
+				<ird-profile-select setting="focusSelectorProfile" profiles="_deviceProfiles" placeholder="Default (iRaceDeck Car Selector)"></ird-profile-select>
+			</sdpi-item>
+			<div class="ird-supporting-text">
+				Opens the Car Selector profile with one key per car in the session. Press a car to focus the camera on it — the selector stays up so you can hop car to car; its Back key returns here.
+			</div>
+		</div>
+		<% } %>
 
 		<sdpi-item id="speed-setting" label="Speed" class="hidden">
 			<sdpi-select setting="speed" default="1">
@@ -236,6 +272,9 @@
 					<option value="jump-to-live">Jump to Live</option>
 					<option value="jump-to-race-start">Jump to Race Start</option>
 					<option value="jump-to-my-car">Jump to My Car</option>
+					<option value="focus-on-leader">Focus on Leader</option>
+					<option value="focus-on-incident">Focus on Incident</option>
+					<option value="focus-on-most-exciting">Focus on Most Exciting</option>
 				</sdpi-select>
 			</sdpi-item>
 			<%# What "Mode default" runs in the dial's current Mode, under each
@@ -253,6 +292,9 @@
 					<option value="jump-to-live">Jump to Live</option>
 					<option value="jump-to-race-start">Jump to Race Start</option>
 					<option value="jump-to-my-car">Jump to My Car</option>
+					<option value="focus-on-leader">Focus on Leader</option>
+					<option value="focus-on-incident">Focus on Incident</option>
+					<option value="focus-on-most-exciting">Focus on Most Exciting</option>
 				</sdpi-select>
 			</sdpi-item>
 			<div id="dial-long-press-action-mode-default" class="ird-supporting-text hidden" data-mode-default-for="dial.longPressAction">Mode default: Set 1x and Play</div>
@@ -267,6 +309,9 @@
 					<option value="jump-to-live">Jump to Live</option>
 					<option value="jump-to-race-start">Jump to Race Start</option>
 					<option value="jump-to-my-car">Jump to My Car</option>
+					<option value="focus-on-leader">Focus on Leader</option>
+					<option value="focus-on-incident">Focus on Incident</option>
+					<option value="focus-on-most-exciting">Focus on Most Exciting</option>
 				</sdpi-select>
 			</sdpi-item>
 			<div id="dial-tap-action-mode-default" class="ird-supporting-text hidden" data-mode-default-for="dial.tapAction">Mode default: Set 1x and Play</div>
@@ -281,6 +326,9 @@
 					<option value="jump-to-live">Jump to Live</option>
 					<option value="jump-to-race-start">Jump to Race Start</option>
 					<option value="jump-to-my-car">Jump to My Car</option>
+					<option value="focus-on-leader">Focus on Leader</option>
+					<option value="focus-on-incident">Focus on Incident</option>
+					<option value="focus-on-most-exciting">Focus on Most Exciting</option>
 				</sdpi-select>
 			</sdpi-item>
 			<div id="dial-long-touch-action-mode-default" class="ird-supporting-text hidden" data-mode-default-for="dial.longTouchAction">Mode default: Set 1x and Play</div>
@@ -322,8 +370,9 @@
 
 					let lastMode = modeSelect.value || "play-pause";
 					window.irdPoll(() => {
-						const currentMode = modeSelect.value;
-						if (currentMode && currentMode !== lastMode) {
+						// An empty value is the default the select shows, so it counts as a change too.
+						const currentMode = modeSelect.value || "play-pause";
+						if (currentMode !== lastMode) {
 							lastMode = currentMode;
 							updateVisibility(currentMode);
 						}
@@ -371,6 +420,10 @@
 						updateModeDefaultHints();
 					}
 				});
+
+				// Switch by Car Number keeps the digits as typed, leading zeros included (#1353).
+				const carNumberField = document.getElementById("car-number-field");
+				if (carNumberField) window.irdDigitsOnly(carNumberField);
 
 				// A ladder with no speed on it would be a dial that does nothing, so
 				// the last ticked box of the Speeds grid refuses to clear.
@@ -465,6 +518,10 @@
 				} else {
 					fastestLapTargetSetting?.classList.add("hidden");
 				}
+
+				document.getElementById("position-item")?.classList.toggle("hidden", mode !== "switch-by-position");
+				document.getElementById("car-number-item")?.classList.toggle("hidden", mode !== "switch-by-car-number");
+				document.getElementById("focus-select-car-section")?.classList.toggle("hidden", mode !== "focus-select-car");
 			}
 
 			if (document.readyState === "loading") {

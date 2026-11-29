@@ -30,8 +30,12 @@ import {
   resolveTitleSettings,
   svgToDataUri,
 } from "@iracedeck/deck-core";
-import { getCommands, SimIRacingAction } from "@iracedeck/deck-iracing";
+import { SimIRacingAction } from "@iracedeck/deck-iracing";
 import fastForwardIconSvg from "@iracedeck/icons/replay-control/fast-forward.svg";
+import focusOnIncidentIconSvg from "@iracedeck/icons/replay-control/focus-on-incident.svg";
+import focusOnLeaderIconSvg from "@iracedeck/icons/replay-control/focus-on-leader.svg";
+import focusOnMostExcitingIconSvg from "@iracedeck/icons/replay-control/focus-on-most-exciting.svg";
+import focusSelectCarIconSvg from "@iracedeck/icons/replay-control/focus-select-car.svg";
 import frameBackwardIconSvg from "@iracedeck/icons/replay-control/frame-backward.svg";
 import frameForwardIconSvg from "@iracedeck/icons/replay-control/frame-forward.svg";
 import jumpToBeginningIconSvg from "@iracedeck/icons/replay-control/jump-to-beginning.svg";
@@ -60,8 +64,9 @@ import speedDecreaseIconSvg from "@iracedeck/icons/replay-control/speed-decrease
 import speedDisplayIconSvg from "@iracedeck/icons/replay-control/speed-display.svg";
 import speedIncreaseIconSvg from "@iracedeck/icons/replay-control/speed-increase.svg";
 import stopIconSvg from "@iracedeck/icons/replay-control/stop.svg";
+import switchByCarNumberIconSvg from "@iracedeck/icons/replay-control/switch-by-car-number.svg";
+import switchByPositionIconSvg from "@iracedeck/icons/replay-control/switch-by-position.svg";
 import {
-  getAllCarNumbers,
   getCarNumberRawFromSessionInfo,
   readSubSessionId,
   replaySpeedFromTelemetry,
@@ -101,7 +106,24 @@ import z from "zod";
 
 import { CAR_CYCLE_BINDING_KEYS } from "../../shared/car-cycle-bindings.js";
 import { noteCameraKeyTap } from "../../shared/car-cycle-focus.js";
-import { computeCarNumberTarget } from "../../shared/car-cycling.js";
+import { carPickFields } from "../../shared/car-pick-settings.js";
+import {
+  canAskFocusOn,
+  canAskMyCar,
+  canStepCarNumber,
+  type CarPickReads,
+  FOCUS_ON_SWITCH_NAMES,
+  pressFocusSelectCar,
+  resolveMyCar,
+  resolveSwitchCarNumberRaw,
+  sendCarNumber,
+  sendCarNumberStep,
+  sendFocusOn,
+  sendMyCar,
+  sendSwitchByCarNumber,
+  sendSwitchByPosition,
+} from "../../shared/car-picks.js";
+import { deviceProfilesUpdate } from "../../shared/profile-entries.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
 import {
   getReplayBusyLook,
@@ -110,9 +132,11 @@ import {
   reportReplayPressIgnored,
 } from "../../shared/replay-busy-indicator.js";
 import { replayBusyKeyMark, replayBusyMarkKey } from "../../shared/replay-busy-mark.js";
+import type { SwitchTargetSettings } from "../../shared/switch-target-value.js";
 import { unavailableLook } from "../../shared/unavailable-look.js";
 import { replayControlDialField } from "./replay-control-dial-settings.js";
 import { ReplayControlDialSurface } from "./replay-control-dial-surface.js";
+import { replaySwitchTargetTemplateValues } from "./replay-switch-target-value.js";
 
 // The speed text helpers moved to their own module so the dial surface shares
 // them (#1316); re-exported so this module's API is unchanged.
@@ -147,6 +171,16 @@ const REPLAY_CONTROL_MODES = [
   "prev-car",
   "next-car-number",
   "prev-car-number",
+  // The car picks moved here from Camera Controls (#1806), under the values
+  // Camera Controls stores for them.
+  "focus-on-leader",
+  "focus-on-incident",
+  "focus-on-most-exciting",
+  "switch-by-position",
+  "switch-by-car-number",
+  // Opens the Car Selector profile (#790); its option is offered only where
+  // the host has Stream Deck profiles (the `profiles` platform flag).
+  "focus-select-car",
 ] as const;
 
 type ReplayControlMode = (typeof REPLAY_CONTROL_MODES)[number];
@@ -180,6 +214,12 @@ const REPLAY_CONTROL_ICONS: Record<ReplayControlMode, string> = {
   "prev-car": prevCarIconSvg,
   "next-car-number": nextCarNumberIconSvg,
   "prev-car-number": prevCarNumberIconSvg,
+  "focus-on-leader": focusOnLeaderIconSvg,
+  "focus-on-incident": focusOnIncidentIconSvg,
+  "focus-on-most-exciting": focusOnMostExcitingIconSvg,
+  "switch-by-position": switchByPositionIconSvg,
+  "switch-by-car-number": switchByCarNumberIconSvg,
+  "focus-select-car": focusSelectCarIconSvg,
 };
 
 const REPLAY_CONTROL_TITLES: Record<ReplayControlMode, string> = {
@@ -211,6 +251,12 @@ const REPLAY_CONTROL_TITLES: Record<ReplayControlMode, string> = {
   "prev-car": "CAR\nPREVIOUS",
   "next-car-number": "CAR #\nNEXT",
   "prev-car-number": "CAR #\nPREVIOUS",
+  "focus-on-leader": "FOCUS\nLEADER",
+  "focus-on-incident": "FOCUS\nINCIDENT",
+  "focus-on-most-exciting": "MOST\nEXCITING",
+  "switch-by-position": "SWITCH\nTO POS",
+  "switch-by-car-number": "SWITCH\nTO CAR",
+  "focus-select-car": "FOCUS\nPICK CAR",
 };
 
 /**
@@ -294,6 +340,9 @@ export function formatSetSpeedLabel(speedSetting: string): string {
  * When mode is "play-pause", the label toggles based on isPlaying state.
  * When mode is "speed-display", the label shows the current speed.
  * When mode is "set-speed", the label shows the configured speed.
+ * Switch by Position and Switch by Car Number draw their stored target in the
+ * artwork (`replay-switch-target-value.ts`, #1806), so `position` and
+ * `carNumber` are part of what the icon is drawn from.
  * With `unavailable`, a static mode draws the greyed, faded look Replay
  * Markers gives a key whose press would do nothing (Jump to Race Start in a
  * replay with no race session, #1354).
@@ -304,7 +353,7 @@ export function formatSetSpeedLabel(speedSetting: string): string {
  * command and never registers with the indicator, so it draws no mark.
  */
 export function generateReplayControlSvg(
-  settings: { mode: ReplayControlMode; speed?: string } & Partial<CommonSettings>,
+  settings: { mode: ReplayControlMode; speed?: string } & SwitchTargetSettings & Partial<CommonSettings>,
   isPlaying?: boolean,
   replaySpeed?: number,
   replaySlowMotion?: boolean,
@@ -427,16 +476,19 @@ export function generateReplayControlSvg(
     return assembleIcon({ graphicSvg: iconSvg, colors: pauseColors, title, border, graphic, busy });
   }
 
-  // All other modes: static title via assembleIcon
+  // All other modes: static title via assembleIcon. Switch by Position and
+  // Switch by Car Number draw their stored target in the artwork (#1806).
   const title = resolveTitleSettings(iconSvg, getGlobalTitleSettings(), settings.titleOverrides, defaultTitle);
   const border = resolveBorderSettings(iconSvg, getGlobalBorderSettings(), settings.borderOverrides);
 
   const graphic = resolveGraphicSettings(getGlobalGraphicSettings(), settings.graphicOverrides);
+  const templateValues = replaySwitchTargetTemplateValues(mode, settings);
 
   return assembleIcon({
     graphicSvg: iconSvg,
     title,
     graphic,
+    templateValues,
     bindingMissing,
     busy,
     // A busy key keeps its own colours: the mark takes `graphic1Color`, which
@@ -458,37 +510,16 @@ function handBuiltBusyMark(
   return busyMarkSvg(busy, computeGraphicArea(title), colors.graphic1Color ?? colors.textColor ?? "#ffffff");
 }
 
-/**
- * @internal Exported for testing
- *
- * Find the next or previous car by car number order.
- * Returns the CarNumberRaw value for camera API use, or null if not found.
- *
- * Walks every car the session has had (issue #1281) — in the pits, towed or
- * departed alike — over the same competitor list as Camera Controls' car-number
- * walk (no pace car, no spectators), through the shared
- * `computeCarNumberTarget`. There is no world-presence filter: a camera switch
- * to a car that has left the world works, live and in a replay scrubbed back to
- * when it raced, and the per-car telemetry arrays read the live field during an
- * in-session replay, so they could not say whether the car is racing at the
- * replay moment anyway.
- */
-export function findAdjacentCarByNumber(
-  sessionInfo: unknown,
-  currentCarIdx: number,
-  direction: "next" | "prev",
-): number | null {
-  const allCars = getAllCarNumbers(sessionInfo, true, true);
-  const target = computeCarNumberTarget(currentCarIdx, allCars, direction === "next" ? "next" : "previous");
-
-  return target?.carNumberRaw ?? null;
-}
-
 const ReplayControlSettings = CommonSettings.extend({
   mode: z.enum(REPLAY_CONTROL_MODES).default("play-pause"),
   speed: z.string().default("1"),
   stepRate: z.coerce.number().int().min(1).max(15).default(1),
   fastestLapTarget: z.enum(["viewed-car", "always-my-car"]).default("viewed-car"),
+  // The car picks' fields — Switch by Position's `position`, Switch by Car
+  // Number's `carNumber`, Focus Select Car's profile and its runtime list —
+  // are one definition with Camera Controls' (#1806), so a key's stored names
+  // and their coercion cannot drift between the two actions.
+  ...carPickFields,
   dial: replayControlDialField,
 });
 
@@ -517,6 +548,11 @@ const CAMERA_ONLY_MODES: ReadonlySet<ReplayControlMode> = new Set<ReplayControlM
   "prev-car",
   "next-car-number",
   "prev-car-number",
+  "focus-on-leader",
+  "focus-on-incident",
+  "focus-on-most-exciting",
+  "switch-by-position",
+  "switch-by-car-number",
 ]);
 
 /**
@@ -542,10 +578,11 @@ const BUSY_DRAWS_WORKING_MODES: ReadonlySet<ReplayControlMode> = new Set<ReplayC
 /**
  * Whether a key in `mode` registers with the replay busy indicator: every mode
  * whose press sends a replay command with the key's context as its origin.
- * The camera and car modes send none, and Speed Display sends nothing at all.
+ * The camera and car modes send none, Focus Select Car only switches the
+ * device's profile, and Speed Display sends nothing at all.
  */
 function registersReplayBusy(mode: ReplayControlMode): boolean {
-  return !CAMERA_ONLY_MODES.has(mode) && mode !== "speed-display";
+  return !CAMERA_ONLY_MODES.has(mode) && mode !== "focus-select-car" && mode !== "speed-display";
 }
 
 /** What a press through the gate came to, for the `Result:` debug line: the SDK's answer when it went out. */
@@ -579,6 +616,17 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
    */
   private readonly busyRegistrations = new Map<string, () => void>();
 
+  /**
+   * What the shared car picks (`shared/car-picks.ts`, #1806) read when their
+   * send goes out: a fresh telemetry read and the session info the SDK holds,
+   * never the last tick delivered, since a switch can wait behind a jump.
+   */
+  private readonly carPickReads: CarPickReads = {
+    logger: this.logger,
+    telemetry: () => this.sdkController.getCurrentTelemetry(),
+    sessionInfo: () => this.sdkController.getSessionInfo(),
+  };
+
   /** The dial half of the action (#1316); every dial event routes here. */
   private readonly dialSurface = new ReplayControlDialSurface({
     logger: this.logger,
@@ -597,13 +645,15 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
     // The keypad's own Jump to Race Start press (#1354), guards and fallback included.
     jumpToRaceStart: (origin) => this.executeMode(origin, this.parseSettings({ mode: "jump-to-race-start" })),
     canJumpToRaceStart: () => canJumpToRaceStart(),
-    // The keypad's Jump to My Car switch (#801), the bare send: the dial's gesture
-    // hands it to the engine's camera-switch waiter, as the key does (#1467).
-    jumpToMyCar: () => this.switchToMyCar(),
-    canJumpToMyCar: () => "carNum" in this.resolveMyCarNumberRaw(),
-    // The Car # and Position modes' switch (#1448), the bare send: the dial hands it to the
-    // engine's camera-switch waiter, as the car-number keys do.
-    switchToCarNumber: (carNumberRaw) => getCommands().camera.switchNum(carNumberRaw, 0, 0),
+    // The keypad's Jump to My Car switch (#801), the shared my-car send (#1806):
+    // the dial's gesture hands it to the engine's camera-switch waiter, as the
+    // key does (#1467), and its hold preview promises only what that send finds.
+    jumpToMyCar: () => sendMyCar(this.carPickReads),
+    canJumpToMyCar: () => !("miss" in resolveMyCar(this.sdkController.getSessionInfo())),
+    // The Car # and Position modes' switch (#1448), the shared car-number send
+    // (#1806): the dial hands it to the engine's camera-switch waiter, as the
+    // car-number keys do.
+    switchToCarNumber: (carNumberRaw) => sendCarNumber(carNumberRaw),
     // The Position mode's race order: the canonical live order (race-positions.md).
     racePositions: () => getLiveRacePositions(),
     refreshKeys: () => this.updateAllTelemetryDisplays(),
@@ -678,6 +728,7 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
     // Before the first draw: an unregistered key reads rest, and a key coming
     // back while its press still stands shows the look at once.
     this.syncBusyRegistration(ev.action.id, settings.mode);
+    await this.pushDeviceProfiles(ev);
 
     await this.updateDisplay(ev, settings);
 
@@ -724,7 +775,26 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
     // The mode may have changed, and with it whether the key registers and
     // whether it draws working.
     this.syncBusyRegistration(ev.action.id, settings.mode);
+    await this.pushDeviceProfiles(ev);
     await this.updateDisplay(ev, settings);
+  }
+
+  /**
+   * Push the device-filtered profile list for Focus Select Car's Selector
+   * Profile dropdown (#790), as Camera Controls does (#1806), through
+   * `updateSettings` (#1761): merged onto the context's newest settings and
+   * written only while those are still in Focus Select Car, so a Mode change
+   * that arrived after this event is never reverted. Nothing is written when
+   * the list is already stored; a failed write is warned there and never
+   * thrown.
+   */
+  private async pushDeviceProfiles(
+    ev: IDeckWillAppearEvent<ReplayControlSettings> | IDeckDidReceiveSettingsEvent<ReplayControlSettings>,
+  ): Promise<void> {
+    await this.updateSettings(
+      ev,
+      deviceProfilesUpdate(ev.action.deviceType, (current) => this.parseSettings(current).mode === "focus-select-car"),
+    );
   }
 
   /**
@@ -755,6 +825,16 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
   override async onKeyDown(ev: IDeckKeyDownEvent<ReplayControlSettings>): Promise<void> {
     this.logger.info("Key down received");
     const settings = this.parseSettings(ev.payload.settings);
+
+    if (settings.mode === "focus-select-car") {
+      // The shared press (#1806), the one Camera Controls' key makes: it
+      // switches the device's profile, so it needs the device, which
+      // executeMode is not given, and it sends nothing to iRacing.
+      await pressFocusSelectCar(ev.action, settings.focusSelectorProfile, this.logger);
+
+      return;
+    }
+
     this.executeMode(ev.action.id, settings);
 
     if (LONG_PRESS_REPEAT_MODES.has(settings.mode)) {
@@ -923,47 +1003,6 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
   }
 
   /**
-   * The player's car for Jump to My Car: its raw number for the camera
-   * switch, or why there is none. Shared by the press and the dial's hold
-   * preview of it (#801), so the preview promises only what the press does.
-   */
-  private resolveMyCarNumberRaw(): { carNum: number } | { miss: string } {
-    const sessionInfo = this.sdkController.getSessionInfo();
-    const driverInfo = (sessionInfo as Record<string, unknown>)?.DriverInfo as Record<string, unknown> | undefined;
-    const driverCarIdx = (driverInfo?.DriverCarIdx as number) ?? -1;
-
-    if (driverCarIdx < 0) return { miss: "No session info available for jump to my car" };
-
-    const carNum = this.getCarNumberRawByIdx(driverCarIdx);
-
-    return carNum === null ? { miss: "Could not find car number for player" } : { carNum };
-  }
-
-  /**
-   * The camera to the player's car: Jump to My Car's switch, which takes no
-   * cursor of its own. The key and the dial's gesture (#801) both hand it to
-   * the engine's camera-switch waiter, which has interrupted only the two
-   * walks, and waited for one to put the replay back, before it runs (#1467,
-   * #1428 / #1435). With no player's car, or no number for it, it
-   * warns and sends nothing.
-   */
-  private switchToMyCar(): void {
-    const myCar = this.resolveMyCarNumberRaw();
-
-    if ("miss" in myCar) {
-      this.logger.warn(myCar.miss);
-
-      return;
-    }
-
-    const { carNum } = myCar;
-    const camera = getCommands().camera;
-    const success = camera.switchNum(carNum, 0, 0);
-    this.logger.info("Jump to my car executed");
-    this.logger.debug(`Result: ${success}, carNum: ${carNum}`);
-  }
-
-  /**
    * A camera or car key's switch (#1467, Decision 3 of the replay engine
    * spec): through the engine's one camera-switch waiter, as the dial's Track
    * Order turn and Jump to My Car gesture go. It interrupts a lap walk
@@ -1030,37 +1069,6 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
     this.logger.info(`${label} executed (keystroke)`);
 
     return tapped;
-  }
-
-  /**
-   * Next / Previous Car (Number Order)'s switch: the car beside the one on
-   * camera when it goes out, by car number. With no camera car, or none
-   * beside it, it warns and sends nothing.
-   */
-  private switchToAdjacentCarNumber(navDirection: "next" | "prev"): void {
-    const telemetry = this.sdkController.getCurrentTelemetry();
-    const camCarIdx = (telemetry?.CamCarIdx as number) ?? -1;
-
-    if (camCarIdx < 0) {
-      this.logger.warn("No camera target available for car number navigation");
-
-      return;
-    }
-
-    const sessionInfo = this.sdkController.getSessionInfo();
-    // Every car the session has had, departed ones included (#1281).
-    const carNum = findAdjacentCarByNumber(sessionInfo, camCarIdx, navDirection);
-
-    if (carNum === null) {
-      this.logger.warn("Could not find adjacent car by number");
-
-      return;
-    }
-
-    const camera = getCommands().camera;
-    const success = camera.switchNum(carNum, 0, 0);
-    this.logger.info("Car number navigation executed");
-    this.logger.debug(`Direction: ${navDirection}, carNum: ${carNum}, result: ${success}`);
   }
 
   /**
@@ -1468,7 +1476,15 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
         break;
       }
       case "jump-to-my-car": {
-        this.requestKeyCameraSwitch(contextId, mode, "my car", () => this.switchToMyCar());
+        // The shared my-car send (#1806), which takes no cursor of its own: the
+        // engine's camera-switch waiter has interrupted only the two walks, and
+        // waited for one to put the replay back, before it runs (#1467, #1428 /
+        // #1435). With no player's car, or no number for it, the press warns
+        // and asks nothing of the waiter, so it never replaces a switch
+        // waiting behind a jump; the send resolves the car again.
+        if (!canAskMyCar(this.carPickReads)) break;
+
+        this.requestKeyCameraSwitch(contextId, mode, "my car", () => sendMyCar(this.carPickReads));
         break;
       }
       case "jump-to-fastest-lap": {
@@ -1505,18 +1521,71 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
       }
       case "next-car-number":
       case "prev-car-number": {
-        const navDirection = mode === "next-car-number" ? "next" : "prev";
+        const direction = mode === "next-car-number" ? "next" : "previous";
 
-        // The target is read from the camera when the switch goes out, not at
-        // the press: behind a jump the camera may be on another car by then.
-        this.requestKeyCameraSwitch(
-          contextId,
-          mode,
-          navDirection === "next" ? "next car number" : "previous car number",
-          () => this.switchToAdjacentCarNumber(navDirection),
+        // The shared car-number step (#1806): the car beside the one on camera
+        // when the switch goes out, not at the press, since behind a jump the
+        // camera may be on another car by then. A camera on no car enters the
+        // field at an end. With no telemetry, or no car to step to, the press
+        // warns and asks nothing of the waiter, so it never replaces a switch
+        // waiting behind a jump; the send works the step out again.
+        if (!canStepCarNumber(this.carPickReads)) break;
+
+        this.requestKeyCameraSwitch(contextId, mode, `${direction} car number`, () =>
+          sendCarNumberStep(direction, this.carPickReads),
         );
         break;
       }
+      case "focus-on-leader":
+      case "focus-on-incident":
+      case "focus-on-most-exciting": {
+        // iRacing's director picks the car, through the shared focus send
+        // (#1806), the one Camera Controls' keys and dial gestures send: it
+        // keeps the angle on screen when it goes out, so without telemetry at
+        // the press there is nothing to ask for, as on Camera Controls.
+        if (!canAskFocusOn(this.carPickReads)) break;
+
+        this.requestKeyCameraSwitch(contextId, mode, FOCUS_ON_SWITCH_NAMES[mode], () =>
+          sendFocusOn(mode, this.carPickReads),
+        );
+        break;
+      }
+      case "switch-by-position": {
+        // iRacing's own order (`switchPos`), through the shared send (#1806),
+        // with Camera Controls' telemetry check at the press.
+        if (!canAskFocusOn(this.carPickReads)) break;
+
+        const { position } = settings;
+
+        this.requestKeyCameraSwitch(contextId, mode, `position ${position}`, () =>
+          sendSwitchByPosition(position, this.carPickReads),
+        );
+        break;
+      }
+      case "switch-by-car-number": {
+        // The car is the key's setting, resolved through the roster at the
+        // press, as on Camera Controls (#1806): one that resolves to nothing
+        // has nothing to send, and never replaces a switch waiting behind a
+        // jump.
+        if (!canAskFocusOn(this.carPickReads)) break;
+
+        const { carNumber } = settings;
+        const carNumberRaw = resolveSwitchCarNumberRaw(this.sdkController.getSessionInfo(), carNumber);
+
+        if (carNumberRaw === null) {
+          this.logger.info("Switch by car number skipped: car number not found in session info");
+          this.logger.debug(`carNumber: ${carNumber}`);
+          break;
+        }
+
+        this.requestKeyCameraSwitch(contextId, mode, `car #${carNumber}`, () =>
+          sendSwitchByCarNumber(carNumberRaw, carNumber, this.carPickReads),
+        );
+        break;
+      }
+      case "focus-select-car":
+        // Pressed in onKeyDown, which has the device the profile switch needs.
+        break;
     }
 
     // Re-render all telemetry-driven buttons (play-pause, play-backward, speed-display)

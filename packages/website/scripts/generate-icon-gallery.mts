@@ -39,6 +39,7 @@ import { renderBlackBoxStrip } from "../../iracing-actions/src/actions/black-box
 import { renderCarCarousel } from "../../iracing-actions/src/actions/camera-controls/camera-dial-render.ts";
 import { switchTargetTemplateValues } from "../../iracing-actions/src/actions/camera-controls/switch-target-value.ts";
 import { renderStripCanvasSvg } from "../../iracing-actions/src/actions/fuel-service/fuel-dial-render.ts";
+import { replaySwitchTargetTemplateValues } from "../../iracing-actions/src/actions/replay-control/replay-switch-target-value.ts";
 import { statusBarOn } from "../../iracing-actions/src/icons/status-bar.ts";
 import { type DialSideMarker, resolveDialBoxColors } from "../../iracing-actions/src/shared/dial-box.ts";
 import { renderStripBox } from "../../iracing-actions/src/shared/dial-strip-box.ts";
@@ -257,8 +258,12 @@ const DIAL_BOX_SAMPLES: DialBoxSampleSpec[] = [
  *     `switchTargetTemplateValues` the device calls (camera-controls.ts). A
  *     target that function does not know returns `undefined`, which
  *     `resolveTemplateSample` reports as a missing sample.
+ *   - replay-control/switch-by-car-number, switch-by-position: the same
+ *     targets in Replay Control's own frames, from the
+ *     `replaySwitchTargetTemplateValues` its keys call
+ *     (replay-switch-target-value.ts, #1806).
  *
- * Replay Control fills its two itself (replay-control.ts
+ * Replay Control fills its two speed icons itself (replay-control.ts
  * `generateReplayControlSvg`) with functions that live beside the action
  * class and cannot be imported here, so these are read off the source, as
  * `SETUP_DIAL_SAMPLES` are. Both show a replay at normal speed. Source lines
@@ -276,6 +281,8 @@ const DIAL_BOX_SAMPLES: DialBoxSampleSpec[] = [
 const TEMPLATE_SAMPLES: Record<string, Record<string, string> | undefined> = {
   "camera-focus/switch-by-car-number": switchTargetTemplateValues("switch-by-car-number", { carNumber: 42 }),
   "camera-focus/switch-by-position": switchTargetTemplateValues("switch-by-position", { position: 3 }),
+  "replay-control/switch-by-car-number": replaySwitchTargetTemplateValues("switch-by-car-number", { carNumber: 42 }),
+  "replay-control/switch-by-position": replaySwitchTargetTemplateValues("switch-by-position", { position: 3 }),
   "replay-control/speed-display": { speedText: "1x" },
   "replay-control/set-speed": { needleAngle: "0" },
 };

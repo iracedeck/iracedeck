@@ -123,7 +123,11 @@ export interface CameraSwitchOptions {
   readonly asked: string;
   /** What asked for it, as the drop line names it when it is no longer valid (`the dial`, `the key`). */
   readonly surface: string;
-  /** Whether the switch may still go out once a wait ends: its key or dial on screen, with a replay to act on. */
+  /**
+   * Whether the switch may still go out once a wait ends: its key or dial on
+   * screen, with the sim to act on — a replay for every surface but Replay
+   * Control's dial, whose car picks work live too (#1806).
+   */
   readonly stillValid: () => boolean;
   /**
    * Whether the switch is an automation's rather than a user's, and so gives

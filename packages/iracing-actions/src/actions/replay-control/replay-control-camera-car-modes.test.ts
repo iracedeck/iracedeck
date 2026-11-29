@@ -8,6 +8,7 @@ import {
 } from "@iracedeck/replay-engine/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { carNumberStepTarget } from "../../shared/car-picks.js";
 import {
   carNumberMode,
   carNumberNeighbours,
@@ -25,6 +26,13 @@ vi.mock("@iracedeck/replay-engine", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@iracedeck/replay-engine")>();
 
   return { ...actual, requestCameraSwitch: vi.fn(actual.requestCameraSwitch) };
+});
+
+// The shared car-number step (#1806), real, with its calls recorded: Car # takes the keys' step.
+vi.mock("../../shared/car-picks.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../shared/car-picks.js")>();
+
+  return { ...actual, carNumberStepTarget: vi.fn(actual.carNumberStepTarget) };
 });
 
 vi.mock("@iracedeck/deck-iracing", () => ({
@@ -96,6 +104,7 @@ describe("the camera-car modes (#1448)", () => {
     // A replay on screen: outside one the waiter sends every switch at once.
     resetEngine({ inReplay: () => true });
     vi.mocked(requestCameraSwitch).mockClear();
+    vi.mocked(carNumberStepTarget).mockClear();
   });
 
   afterEach(() => {
@@ -154,7 +163,43 @@ describe("the camera-car modes (#1448)", () => {
       await carNumberMode.rotate(1, carNumberDial, io);
 
       expect(io.switchToCarNumber).not.toHaveBeenCalled();
-      expect(io.logger.debug).toHaveBeenCalledWith(expect.stringContaining("no other car to switch to"));
+      expect(io.logger.debug).toHaveBeenCalledWith(
+        "Dial car number: No other car to step to, nothing sent (camera car 2)",
+      );
+    });
+
+    it("takes the keys' shared car-number step (#1806), read when the switch goes out", async () => {
+      const io = fieldIo(2);
+
+      await carNumberMode.rotate(-1, carNumberDial, io);
+
+      // Asked at the turn whether there is a car to step to, then for the step itself as the switch goes out.
+      expect(carNumberStepTarget).toHaveBeenCalledTimes(2);
+      expect(carNumberStepTarget).toHaveBeenLastCalledWith(tick(2), SESSION_INFO, "next");
+      expect(switched(io)).toEqual([3042]);
+    });
+
+    it.each<[string, number]>([
+      ["a negative CamCarIdx", -1],
+      ["iRacing's no-car index", 255],
+    ])("with %s on camera enters the field at an end, as the keys do (#1072)", async (_name, camCarIdx) => {
+      const io = fieldIo(camCarIdx);
+
+      await carNumberMode.rotate(1, carNumberDial, io);
+      await carNumberMode.rotate(-1, carNumberDial, io);
+
+      // Clockwise is the walk's previous: the highest number; counter-clockwise the lowest.
+      expect(switched(io)).toEqual([94, 3]);
+    });
+
+    it("sends nothing without telemetry, since the camera's car is unknown, and says so at debug (#1806)", async () => {
+      const io = fieldIo(2);
+
+      io.telemetry.mockReturnValue(null);
+      await carNumberMode.rotate(1, carNumberDial, io);
+
+      expect(io.switchToCarNumber).not.toHaveBeenCalled();
+      expect(io.logger.debug).toHaveBeenCalledWith(expect.stringContaining("No telemetry available"));
     });
 
     it("needs no trust in the per-car arrays: scrubbed back in an in-session replay it still switches", async () => {
@@ -364,6 +409,43 @@ describe("the camera-car modes (#1448)", () => {
       expect(switched(io)).toEqual([77]);
     });
 
+    it.each([
+      ["no telemetry", (io: FakeStepIo) => io.telemetry.mockReturnValue(null)],
+      [
+        "no other car in the session",
+        (io: FakeStepIo) =>
+          // Only #042, the camera's own car.
+          io.sessionInfo.mockReturnValue({ DriverInfo: { Drivers: [SESSION_INFO.DriverInfo.Drivers[3]] } }),
+      ],
+    ])("a Car # turn with %s never replaces a switch waiting behind a jump", async (_name, starve) => {
+      const io = fieldIo(4);
+      let land!: (outcome: ReplaySettledOutcome) => void;
+
+      io.isJumpUnderWay.mockReturnValue(true);
+      io.waitForJumpsToSettle.mockReturnValue(new Promise<ReplaySettledOutcome>((resolve) => (land = resolve)));
+
+      const waiting = racePositionMode.rotate(-1, positionDial, io);
+
+      expect(isCameraSwitchWaiting()).toBe(true);
+      vi.mocked(requestCameraSwitch).mockClear();
+
+      // The Car # turn reads a field it cannot step through.
+      starve(io);
+      await carNumberMode.rotate(1, carNumberDial, io);
+
+      expect(requestCameraSwitch).not.toHaveBeenCalled();
+
+      // The field back for the waiting switch, which goes out once the jump lands.
+      io.telemetry.mockReturnValue(tick(4));
+      io.sessionInfo.mockReturnValue(SESSION_INFO);
+      io.isJumpUnderWay.mockReturnValue(false);
+      land("settled");
+      await waiting;
+
+      // P2 counter-clockwise is P3, #3.
+      expect(switched(io)).toEqual([3]);
+    });
+
     it("a second turn while one waits replaces it: one switch, the newer one's", async () => {
       const io = fieldIo(4);
       let land!: (outcome: ReplaySettledOutcome) => void;
@@ -504,6 +586,88 @@ describe("the camera-car modes (#1448)", () => {
         // POSITION leaves less room than INCIDENT beside the side marks on the knob: the surface's test measures every label.
         expect(racePositionMode.label).toBe("POS");
         expect(racePositionMode.rotateDescription).toBe("Cycle Cars by Position");
+      });
+    });
+  });
+
+  describe("live, outside a replay (#1806)", () => {
+    /**
+     * A spectated live session: the field above, no replay position (a live
+     * tick carries none), and an end of the tape that would read "scrubbed
+     * back" in an in-session replay, which says nothing live.
+     */
+    function liveIo(camCarIdx: number): FakeStepIo {
+      const io = fieldIo(camCarIdx, { saved: false, toEnd: REPLAY_LIVE_EDGE_MAX_FRAMES + 1 });
+
+      io.inReplay.mockReturnValue(false);
+      io.position.mockReturnValue(null);
+      io.telemetry.mockReturnValue(tick(camCarIdx, REPLAY_LIVE_EDGE_MAX_FRAMES + 1, { IsReplayPlaying: false }));
+
+      return io;
+    }
+
+    beforeEach(() => {
+      // No replay: the waiter has no jump to wait for, and sends at once.
+      resetEngine({ inReplay: () => false });
+    });
+
+    it("are modes that work live", () => {
+      expect(carNumberMode.live).toBe(true);
+      expect(racePositionMode.live).toBe(true);
+    });
+
+    it.each<[string, typeof carNumberMode, ReplayControlDialSettings, number]>([
+      // #042 clockwise: the lower number, #12.
+      ["Car #", carNumberMode, carNumberDial, 12],
+      // P2 clockwise: up to the leader, #12.
+      ["Position", racePositionMode, positionDial, 12],
+    ])("%s switches at once, through the waiter", async (_name, mode, dial, raw) => {
+      const io = liveIo(4);
+
+      await mode.rotate(1, dial, io);
+
+      expect(switched(io)).toEqual([raw]);
+      expect(requestCameraSwitch).toHaveBeenCalledOnce();
+      expect(io.waitForJumpsToSettle).not.toHaveBeenCalled();
+    });
+
+    it("Position walks the live race order, which is the field on screen", async () => {
+      const io = liveIo(2);
+
+      // The leader counter-clockwise: down to P2, #042.
+      await racePositionMode.rotate(-1, positionDial, io);
+
+      expect(switched(io)).toEqual([3042]);
+    });
+
+    it("Car # shows the live camera car with its neighbours: no replay position is not a tick read mid-seek", () => {
+      expect(carNumberMode.view(carNumberDial, liveIo(4))).toMatchObject({
+        value: "#042",
+        neighbours: { left: "#77", right: "#12" },
+      });
+    });
+
+    it("Position shows the live position and its neighbours, not P--", () => {
+      expect(racePositionMode.view(positionDial, liveIo(4))).toEqual({
+        value: "P2",
+        caption: "#042",
+        reserveCaption: true,
+        neighbours: { left: "P3", right: "P1" },
+        sides: { left: true, right: true },
+      });
+    });
+
+    it("Position draws the live field though a replay target still stands from a replay since ended", () => {
+      const io = liveIo(4);
+
+      io.position.mockReturnValue({ frame: 9_000, time: 150, endFrame: undefined, seeking: true });
+
+      expect(racePositionMode.view(positionDial, io)).toEqual({
+        value: "P2",
+        caption: "#042",
+        reserveCaption: true,
+        neighbours: { left: "P3", right: "P1" },
+        sides: { left: true, right: true },
       });
     });
   });

@@ -1,13 +1,15 @@
 ---
 title: Replay Control
-description: Full replay transport, speed, and navigation in a single configurable action.
+description: Full replay transport, speed and navigation, and the choice of which car the camera watches, in a single configurable action.
 sidebar:
   badge:
-    text: "28 modes"
+    text: "34 modes"
     variant: tip
 ---
 
-Complete command over iRacing's replay system. Playback transport, progressive speed control, and session / lap / incident / car navigation are all available as selectable modes on a single action. Every mode uses the iRacing SDK replay and camera commands — no keyboard bindings.
+Complete command over iRacing's replay system. Playback transport, progressive speed control, and session / lap / incident / car navigation are all available as selectable modes on a single action. Every mode uses the iRacing SDK replay and camera commands and needs no key binding, except Next Car and Previous Car, which press iRacing's own Next Car / Previous Car keys (see [Next Car](#next-car)), and Focus Car (pick from grid), which opens a Stream Deck profile.
+
+Replay Control is also the one action for choosing which car the camera watches: your own, the next or previous car on track or by car number, the leader, the latest incident, the most exciting car, a race position or a car number, or a car picked from a grid. These camera modes — [Jump to My Car](#jump-to-my-car), Next Car and Previous Car, the two Number Order modes, the three Focus modes, the two Switch by modes and Focus Car (pick from grid) — work live as well as in a replay, and so do the dial's car modes and camera gestures ([On a dial](#on-a-dial)). They used to be in [Camera Controls](/docs/actions/view-camera/camera-focus/#moved-to-replay-control), where keys and dials already set to one keep working.
 
 :::note
 Replay Control replaces the legacy Replay Transport, Replay Speed, and Replay Navigation actions. Existing button configurations using those actions continue to work.
@@ -15,7 +17,7 @@ Replay Control replaces the legacy Replay Transport, Replay Speed, and Replay Na
 
 Fast Forward, Rewind, Slow Motion, Slow Motion Rewind, Frame Forward, Frame Backward, Increase Speed, and Decrease Speed support long-press: hold the button to repeat the command automatically after an initial 500 ms delay, then every 250 ms.
 
-A press or a dial input made while the replay is still jumping, such as a marker jump, a Jump to Fastest Lap or a fast Frame Jog spin, acts when the jump lands, from the frame the jump was going to: Frame Forward and Frame Backward move one frame from it, and Pause leaves the replay paused there. Jump to Beginning and Jump to Live do not wait; they go at once and win. A press made while a Next / Previous Lap, Session or Incident search is still running waits for the search to land, and pressing again acts at once, from where the replay stands, ending a search that is still running. On a paused replay, a search that finds nothing holds a single press until it could no longer be running, so pressing again is the quick way out there too. If a jump does not land on its frame, the press that waited for it does nothing. A speed press that waits shows on the keys as the speed it is waiting to set, and one that is not done never shows. A camera key — Jump to My Car, Next Car, Previous Car and the two Number Order modes — pressed while a jump is landing switches the camera once the jump has landed, because iRacing ignores a camera change during a jump, and it does not stop the jump; a further camera press meanwhile, on any key or dial, Camera Controls' included, replaces it, so the camera moves once, and a Jump to Fastest Lap or Jump to Race Start pressed meanwhile drops it. While Jump to Fastest Lap or Jump to Race Start is searching the replay, a camera key stops the search instead, and the replay goes back to where it was before the camera switches. Quick inputs ride on iRacing's own replay seeking, so they take longer on a slower PC or in a long replay.
+A press or a dial input made while the replay is still jumping, such as a marker jump, a Jump to Fastest Lap or a fast Frame Jog spin, acts when the jump lands, from the frame the jump was going to: Frame Forward and Frame Backward move one frame from it, and Pause leaves the replay paused there. Jump to Beginning and Jump to Live do not wait; they go at once and win. A press made while a Next / Previous Lap, Session or Incident search is still running waits for the search to land, and pressing again acts at once, from where the replay stands, ending a search that is still running. On a paused replay, a search that finds nothing holds a single press until it could no longer be running, so pressing again is the quick way out there too. If a jump does not land on its frame, the press that waited for it does nothing. A speed press that waits shows on the keys as the speed it is waiting to set, and one that is not done never shows. A camera key — Jump to My Car, Next Car, Previous Car, the two Number Order modes, the three Focus modes and the two Switch by modes — pressed while a jump is landing switches the camera once the jump has landed, because iRacing ignores a camera change during a jump, and it does not stop the jump; a further camera press meanwhile, on any key or dial, Camera Controls' included, replaces it, so the camera moves once, and a Jump to Fastest Lap or Jump to Race Start pressed meanwhile drops it. While Jump to Fastest Lap or Jump to Race Start is searching the replay, a camera key stops the search instead, and the replay goes back to where it was before the camera switches. Quick inputs ride on iRacing's own replay seeking, so they take longer on a slower PC or in a long replay.
 
 On a Stream Deck+ dial or a Mirabox knob, Replay Control becomes a replay dial: turn it to change the replay speed or to step through the replay frame by frame, and press it to play or pause — see [On a dial](#on-a-dial).
 
@@ -398,7 +400,7 @@ Jump to the live point in the session (end of the replay buffer).
 
 ### Jump to My Car
 
-Jump the replay camera to your own car.
+Switch the camera to your own car, live or in a replay. The camera keeps its camera group.
 
 #### Details
 
@@ -476,9 +478,9 @@ A second press while a jump or a search is still running is ignored. Pressing an
 
 ### Next Car
 
-Switch the replay camera to the next car. Defers to iRacing's own car-ordering by sending the configured keystroke, so cycling stays correct in live and replay (including replay-while-towed, where telemetry-driven selection picks the wrong driver).
+Switch the camera to the car ahead on track. Defers to iRacing's own car-ordering by sending the configured keystroke, so cycling stays correct in live and replay (including replay-while-towed, where telemetry-driven selection picks the wrong driver).
 
-The key binding is shared with Camera Controls' [Cycle by Track Order](/docs/actions/view-camera/camera-focus/#cycle-by-track-order): iRaceDeck keeps one setting for iRacing's Next Car control, so rebinding it for either action changes it for both.
+iRaceDeck keeps one setting for iRacing's Next Car control, shared with the dial's [Track Order](#track-order) mode and with a Camera Controls key or dial still set to Cycle by Track Order, so rebinding it in one place changes it for all of them.
 
 #### Details
 
@@ -495,9 +497,9 @@ The key binding is shared with Camera Controls' [Cycle by Track Order](/docs/act
 
 ### Previous Car
 
-Switch the replay camera to the previous car. Defers to iRacing's own car-ordering by sending the configured keystroke, so cycling stays correct in live and replay (including replay-while-towed).
+Switch the camera to the car behind on track. Defers to iRacing's own car-ordering by sending the configured keystroke, so cycling stays correct in live and replay (including replay-while-towed).
 
-The key binding is shared with Camera Controls' [Cycle by Track Order](/docs/actions/view-camera/camera-focus/#cycle-by-track-order): iRaceDeck keeps one setting for iRacing's Previous Car control, so rebinding it for either action changes it for both.
+iRaceDeck keeps one setting for iRacing's Previous Car control, shared with the dial's [Track Order](#track-order) mode and with a Camera Controls key or dial still set to Cycle by Track Order, so rebinding it in one place changes it for all of them.
 
 #### Details
 
@@ -514,7 +516,7 @@ The key binding is shared with Camera Controls' [Cycle by Track Order](/docs/act
 
 ### Next Car (Number Order)
 
-Switch the replay camera to the next car by car number order. Every car in the session is included — cars in the pits, and cars that have already finished and left, so a replay after the race can still focus them. The pace car and spectators are skipped.
+Switch the camera to the next car by car number order, live or in a replay. Every car in the session is included — cars in the pits, and cars that have already finished and left, so a replay after the race can still focus them. The pace car and spectators are skipped. When the camera is on no car, such as a scenic view, the press goes to the lowest car number.
 
 #### Details
 
@@ -531,7 +533,7 @@ Switch the replay camera to the next car by car number order. Every car in the s
 
 ### Previous Car (Number Order)
 
-Switch the replay camera to the previous car by car number order. Every car in the session is included — cars in the pits, and cars that have already finished and left, so a replay after the race can still focus them. The pace car and spectators are skipped.
+Switch the camera to the previous car by car number order, live or in a replay. Every car in the session is included — cars in the pits, and cars that have already finished and left, so a replay after the race can still focus them. The pace car and spectators are skipped. When the camera is on no car, such as a scenic view, the press goes to the highest car number.
 
 #### Details
 
@@ -544,16 +546,124 @@ Switch the replay camera to the previous car by car number order. Every car in t
 
 - No additional settings
 
+---
+
+### Focus on Leader
+
+Focus the camera on the current race leader, live or in a replay.
+
+#### Details
+
+- **Method:** iRacing API
+- **Dial:** No rotation support — on a dial it is the Focus on Leader gesture ([Press Action / Long Press](#setting-press-action--long-press))
+- **Default binding:** No keyboard binding
+- **Telemetry-aware icon:** No
+
+#### Settings
+
+- No additional settings
+
+---
+
+### Focus on Incident
+
+Focus the camera on the latest incident reported by iRacing, live or in a replay.
+
+#### Details
+
+- **Method:** iRacing API
+- **Dial:** No rotation support — on a dial it is the Focus on Incident gesture ([Press Action / Long Press](#setting-press-action--long-press))
+- **Default binding:** No keyboard binding
+- **Telemetry-aware icon:** No
+
+#### Settings
+
+- No additional settings
+
+---
+
+### Focus on Most Exciting
+
+Focus the camera on the car the iRacing director rates as most exciting in the moment, live or in a replay.
+
+#### Details
+
+- **Method:** iRacing API
+- **Dial:** No rotation support — on a dial it is the Focus on Most Exciting gesture ([Press Action / Long Press](#setting-press-action--long-press))
+- **Default binding:** No keyboard binding
+- **Telemetry-aware icon:** No
+
+#### Settings
+
+- No additional settings
+
+---
+
+### Switch by Position
+
+Switch camera focus to the car currently running in a specific race position, live or in a replay.
+
+The key shows the position it switches to, as `P1` or `P12`, so a row of these keys can be told apart at a glance. The number comes from the **Position** setting rather than from the race: it is there while iRacing isn't running, and it changes as soon as you change the setting. It is part of the key's artwork, so it stays when you set your own Title Text, and it goes away with the artwork if you turn **Show Graphics** off.
+
+#### Details
+
+- **Method:** iRacing API
+- **Dial:** No rotation support — on a dial, [Cars by Position](#cars-by-number-and-cars-by-position) steps through the race order
+- **Default binding:** No keyboard binding
+- **Telemetry-aware icon:** No
+
+#### Setting: Position
+
+The race position to focus. Integer from `1` up. Defaults to `1` (race leader).
+
+---
+
+### Switch by Car Number
+
+Switch camera focus to a car by its car number, live or in a replay.
+
+The key shows the car number it switches to inside its box, such as `7`, `42` or `199`, so a row of these keys can be told apart at a glance. The number comes from the **Car Number** setting rather than from the session: it is there while iRacing isn't running, and it changes as soon as you change the setting. A number longer than three digits is drawn smaller so it stays inside the box. It is part of the key's artwork, so it stays when you set your own Title Text, and it goes away with the artwork if you turn **Show Graphics** off.
+
+#### Details
+
+- **Method:** iRacing API
+- **Dial:** No rotation support — on a dial, [Cars by Number](#cars-by-number-and-cars-by-position) steps through the car numbers
+- **Default binding:** No keyboard binding
+- **Telemetry-aware icon:** No
+
+#### Setting: Car Number
+
+The car number to focus, typed as it appears on the car. Digits only. Defaults to `0`.
+
+Leading zeros are part of the number: `07` and `7` are different cars, so type the zeros when the car has them, and the key shows them as typed (`07`, `007`). A key set to a number with a leading zero does nothing when no car in the session carries that number.
+
+---
+
+### Focus Car (pick from grid)
+
+**Elgato Stream Deck only.** Opens the [iRaceDeck Car Selector](/docs/features/stream-deck-profiles/) profile with one key per car in the session, then focuses the camera on whichever car you press. You stay on the grid so you can hop from car to car — the key of the car you're currently watching shows a highlight ring — and the grid's Back key returns you to the profile you came from. Pairs well with the Replay profile for directing camera focus during a replay or broadcast.
+
+#### Details
+
+- **Method:** Opens the Car Selector profile — no iRacing command
+- **Dial:** No rotation support
+- **Default binding:** No keyboard binding
+- **Telemetry-aware icon:** No
+
+#### Setting: Selector Profile
+
+Which bundled profile to open when the key is pressed. Defaults to **iRaceDeck Car Selector**. The dropdown lists the profiles available for this device.
+
 ## On a dial
 
-Placed on a Stream Deck+ dial or a Mirabox knob, Replay Control becomes a replay dial. The dial's own **Mode** setting picks what turning does — **Speed Control** steps the replay speed along a ladder of speeds you choose, from fast rewind through pause to fast forward; **Frame Jog** steps the replay one frame at a time; **Lap**, **Session** and **Incident** step through the replay's laps, sessions and incidents; **Track Order** moves the camera from car to car along the track; and **Cars by Number** and **Cars by Position** move it from car to car by car number or by race position — and the press and touch gestures are chosen from Play / Pause, Set 1x and Play, Reverse Direction, Jump to Live, Jump to Race Start and Jump to My Car, each the same whatever the Mode, or the **Mode default**, which follows the Mode. Everything the dial sends is an iRacing replay or camera command, so it needs no key binding, except in **Track Order**, which uses iRacing's Next Car / Previous Car binding. The Property Inspector automatically shows the dial settings below (instead of the keypad Mode and its settings) when the instance sits on a dial. See [Dials](/docs/features/dials/) for how the shared dial gestures work.
+Placed on a Stream Deck+ dial or a Mirabox knob, Replay Control becomes a replay dial. The dial's own **Mode** setting picks what turning does — **Speed Control** steps the replay speed along a ladder of speeds you choose, from fast rewind through pause to fast forward; **Frame Jog** steps the replay one frame at a time; **Lap**, **Session** and **Incident** step through the replay's laps, sessions and incidents; **Track Order** moves the camera from car to car along the track; and **Cars by Number** and **Cars by Position** move it from car to car by car number or by race position — and the press and touch gestures are chosen from Play / Pause, Set 1x and Play, Reverse Direction, Jump to Live, Jump to Race Start, Jump to My Car, Focus on Leader, Focus on Incident and Focus on Most Exciting, each the same whatever the Mode, or the **Mode default**, which follows the Mode. Everything the dial sends is an iRacing replay or camera command, so it needs no key binding, except in **Track Order**, which uses iRacing's Next Car / Previous Car binding. The Property Inspector automatically shows the dial settings below (instead of the keypad Mode and its settings) when the instance sits on a dial. See [Dials](/docs/features/dials/) for how the shared dial gestures work.
 
-The dial works in the replay only. iRacing accepts replay commands only when you are out of the car, so from the car a turn or a press sends nothing and the display is dimmed — open the replay first. Every command the dial sends — a new speed, a pause, a frame step, a jump to live — also stops a running [Jump to Fastest Lap](#jump-to-fastest-lap) search, so your command stands. A turn or press that sends nothing leaves the search running: a turn past an end of the speed ladder, and Reverse Direction while the replay is paused.
+Speed Control, Frame Jog, Lap, Session and Incident, and the gestures that move the replay, work in the replay only. iRacing accepts replay commands only when you are out of the car, so from the car they send nothing and the display is dimmed — open the replay first. The modes that move the camera from car to car — Track Order, Cars by Number and Cars by Position — and the camera gestures — Jump to My Car, Focus on Leader, Focus on Incident and Focus on Most Exciting, and **Mode default** where it means Jump to My Car — only switch the camera, so they work live too, for example while you spectate a session, as well as in a replay. Every command the dial sends — a new speed, a pause, a frame step, a jump to live — also stops a running [Jump to Fastest Lap](#jump-to-fastest-lap) search, so your command stands. A turn or press that sends nothing leaves the search running: a turn past an end of the speed ladder, and Reverse Direction while the replay is paused.
 
 #### Details
 
 - **Method:** iRacing API for the rotation in every mode but Track Order, and for every press and touch action; Track Order uses the Next Car / Previous Car key binding
-- **Dial:** In Speed Control, rotating steps the replay speed along the chosen ladder, one stop per detent — clockwise toward fast forward, counter-clockwise toward fast rewind — with no cap on a fast spin, stopping at the ends of the ladder. In Frame Jog, rotating steps the replay one frame per detent — clockwise to the next frame, counter-clockwise to the previous one. In Lap, Session and Incident, each detent is one lap of the car the camera is on, one session or one incident, clockwise forward. In Track Order, each turn moves the camera one car, clockwise to the car ahead. In Cars by Number and Cars by Position, each detent moves the camera one car by car number or by race position, clockwise to the lower number. All of them work in the replay only
+- **Dial:** In Speed Control, rotating steps the replay speed along the chosen ladder, one stop per detent — clockwise toward fast forward, counter-clockwise toward fast rewind — with no cap on a fast spin, stopping at the ends of the ladder. In Frame Jog, rotating steps the replay one frame per detent — clockwise to the next frame, counter-clockwise to the previous one. In Lap, Session and Incident, each detent is one lap of the car the camera is on, one session or one incident, clockwise forward. In Track Order, each turn moves the camera one car, clockwise to the car ahead. In Cars by Number and Cars by Position, each detent moves the camera one car by car number or by race position, clockwise to the lower number. Speed Control, Frame Jog, Lap, Session and Incident work in the replay only; Track Order, Cars by Number and Cars by Position work live too
 - **Default binding:** No keyboard binding, except Track Order, which uses iRacing's Next Car / Previous Car binding (V / Shift+V by default)
 - **Telemetry-aware icon:** Yes — in Speed Control the display shows the live replay speed, the speed a press will resume while paused, and which way a turn can still change the speed; in Frame Jog it shows the session time of the frame on screen and whether the replay is paused; in Lap, Session, Incident, Track Order, Cars by Number and Cars by Position it shows the lap, session, replay time, car or race position on screen, and the steps a paced search still has to go — see [Touch strip](#touch-strip)
 
@@ -631,16 +741,16 @@ Each detent is one step of iRacing's own incident search, paced the same way as 
 
 #### Track Order
 
-Each turn moves the camera one car: clockwise to the car ahead on track, counter-clockwise to the car behind. It presses iRacing's **Next Car** / **Previous Car** key binding (V / Shift+V by default, set on the **Key Bindings** tab of the [Settings window](/docs/getting-started/settings/)), the same binding [Camera Controls](/docs/actions/view-camera/camera-focus/)' dial uses, so one turn is one car however fast you spin. Turned while a replay jump is still landing, the camera moves once the jump has landed, because iRacing ignores a camera change during a jump; a further turn in that time replaces the first, so the camera still moves by one car. Track Order is the one mode that needs a key binding: the Property Inspector shows the binding while the Mode is Track Order, and the touch strip shows a warning while it is unset.
+Each turn moves the camera one car: clockwise to the car ahead on track, counter-clockwise to the car behind. It presses iRacing's **Next Car** / **Previous Car** key binding (V / Shift+V by default, set on the **Key Bindings** tab of the [Settings window](/docs/getting-started/settings/)), the same binding the [Next Car](#next-car) and [Previous Car](#previous-car) keys use, so one turn is one car however fast you spin. Turned while a replay jump is still landing, the camera moves once the jump has landed, because iRacing ignores a camera change during a jump; a further turn in that time replaces the first, so the camera still moves by one car. Track Order is the one mode that needs a key binding: the Property Inspector shows the binding while the Mode is Track Order, and the touch strip shows a warning while it is unset.
 
-The touch strip shows the number of the car the camera is on, with the numbers of the cars on track behind it (left) and ahead of it (right) smaller and dimmed on either side. The neighbours show only where iRacing reports the cars' positions for the moment on screen: in a saved replay, and at the live point of the replay of the session you are in. Scrubbed back in that replay, iRacing reports where the cars are live rather than where they were, so there the car number shows alone. The neighbours are a preview: iRacing's binding picks the car a turn goes to, and it can stop where the strip does not point, such as on the pace car. By default a **Long Press** in Track Order jumps the camera back to your own car — see [Press Action / Long Press](#setting-press-action--long-press).
+The touch strip shows the number of the car the camera is on, with the numbers of the cars on track behind it (left) and ahead of it (right) smaller and dimmed on either side. The neighbours show only where iRacing reports the cars' positions for the moment on screen: live, in a saved replay, and at the live point of the replay of the session you are in. Scrubbed back in that replay, iRacing reports where the cars are live rather than where they were, so there the car number shows alone. The neighbours are a preview: iRacing's binding picks the car a turn goes to, and it can stop where the strip does not point, such as on the pace car. By default a **Long Press** in Track Order jumps the camera back to your own car — see [Press Action / Long Press](#setting-press-action--long-press).
 
 #### Cars by Number and Cars by Position
 
-Each detent moves the camera one car, as the **Cycle by Car #** and **Cycle by Race Position** modes of the [Camera Controls](/docs/actions/view-camera/camera-focus/#on-a-dial) dial do. **Cars by Number** steps through the cars by car number: every car the session has had, the pace car and spectators aside, including cars that have finished and left. **Cars by Position** steps through the race order; from a car with no position, such as the pace car, a turn goes to one end of the order. Both wrap around at each end, and both switch the camera with an iRacing camera command, so they need no key binding.
+Each detent moves the camera one car, live or in a replay. **Cars by Number** steps through the cars by car number: every car the session has had, the pace car and spectators aside, including cars that have finished and left. **Cars by Position** steps through the race order; from a car with no position, such as the pace car, a turn goes to one end of the order. Both wrap around at each end, and both switch the camera with an iRacing camera command, so they need no key binding.
 
-- **Clockwise makes the number go down**, as on the Camera Controls dial: from `#94` to `#77` in Cars by Number, and from `P4` to `P3`, the car ahead, in Cars by Position. Counter-clockwise goes the other way.
-- **Cars by Position follows the replay's own race order** where iRacing reports it for the moment on screen: in a saved replay, and at the live point of the replay of the session you are in. Scrubbed back in that replay, iRacing reports the live order rather than the order at that moment, so the touch strip shows `P--` and a turn does nothing, rather than put the camera on a car the replay does not show in that place. Cars by Number works anywhere in the replay.
+- **Clockwise makes the number go down**: from `#94` to `#77` in Cars by Number, and from `P4` to `P3`, the car ahead, in Cars by Position. Counter-clockwise goes the other way.
+- **Cars by Position follows the race order on screen** where iRacing reports it for that moment: live, in a saved replay, and at the live point of the replay of the session you are in. Scrubbed back in that replay, iRacing reports the live order rather than the order at that moment, so the touch strip shows `P--` and a turn does nothing, rather than put the camera on a car the replay does not show in that place. Cars by Number works anywhere, live and in the replay.
 - **Turned while a replay jump is still landing**, such as a marker jump, the camera switches once the jump has landed, because iRacing ignores a camera change during a jump. A further turn in that time replaces the first, so the camera moves once, to the car next to the one on screen when it switches.
 - **Turned while [Jump to Fastest Lap](#jump-to-fastest-lap) or [Jump to Race Start](#jump-to-race-start) is searching the replay**, a turn stops the search, the replay goes back to where it was before the search, and then the camera switches. A Lap, Session or Incident search still running carries on, and the camera switches at once.
 
@@ -664,11 +774,11 @@ The touch strip (and the screen above a Mirabox knob) shows a "dash box" for the
 | Lap | `LAP` | The lap of the car the camera is on, from iRaceDeck's record, over the laps in the session — `12/25`. Where the record has no lap for that car the lap comes from iRacing's own lap count in a saved replay and at the live point of the session's replay, and reads `--` (`--/25`) only when scrubbed back in a replay watched during a live session; with no lap count there is no second number (`12`, or `--`) | The replay time, `m:ss`; while the dial steps through iRacing's search, the steps still to go — `+3`, `-2` | A side is dimmed only when the record has laps and none lies that way |
 | Session | `SESSION` | The session on screen — `RACE`, `QUALIFY` | The lap of the car the camera is on over the laps in that session, as Lap's value — `12/25`; while the dial steps through iRacing's search, the steps still to go | As for Lap, with sessions |
 | Incident | `INCIDENT` | The replay time, `m:ss` | None; while the dial steps through iRacing's search, the steps still to go | Both sides are lit |
-| Track Order | `TRK ORD` | The car the camera is on — `#12` — with the cars on track behind (left) and ahead (right) dimmed on either side — `#7` and `#31` — in a saved replay or at the live point of the session's replay; elsewhere the number alone | None | Both sides are lit; a warning shows while the Next Car / Previous Car binding is unset |
+| Track Order | `TRK ORD` | The car the camera is on — `#12` — with the cars on track behind (left) and ahead (right) dimmed on either side — `#7` and `#31` — live, in a saved replay or at the live point of the session's replay; elsewhere the number alone | None | Both sides are lit; a warning shows while the Next Car / Previous Car binding is unset |
 | Cars by Number | `CAR #` | The car the camera is on — `#12` — with the car numbers a turn each way goes to dimmed on either side | None | Both sides are lit |
-| Cars by Position | `POS` | The race position of the car the camera is on — `P4` — with the positions a turn each way goes to dimmed on either side — `P3` and `P5` — in a saved replay or at the live point of the session's replay; elsewhere `P--`, with no neighbours | The car number of the car the camera is on — `#12` | Each side is lit while a turn that way has a car to go to; both are dark at `P--` |
+| Cars by Position | `POS` | The race position of the car the camera is on — `P4` — with the positions a turn each way goes to dimmed on either side — `P3` and `P5` — live, in a saved replay or at the live point of the session's replay; elsewhere `P--`, with no neighbours | The car number of the car the camera is on — `#12` | Each side is lit while a turn that way has a car to go to; both are dark at `P--` |
 
-From the car, or while iRacing is not running, the box is dimmed and shows only its label. You can override the border, label, value, and background colors in the **Dash Box Appearance** section of the dial settings.
+Outside a replay, Speed Control, Frame Jog, Lap, Session and Incident show a dimmed box with only the label, while Track Order, Cars by Number and Cars by Position show the car on camera live. While iRacing is not running, every box is dimmed and shows only its label. You can override the border, label, value, and background colors in the **Dash Box Appearance** section of the dial settings.
 
 #### Setting: Press Action / Long Press
 
@@ -680,13 +790,14 @@ What a short or long press of the dial button does, chosen from the list below. 
 - **Reverse Direction** — flips the direction and keeps the speed: 4x becomes −4x, and 1/2x becomes −1/2x. While paused it flips the speed that **Play / Pause** will resume instead, and the replay stays paused — in Speed Control the caption changes direction at once.
 - **Jump to Live** — jumps to the live point in the session, exactly like the [Jump to Live](#jump-to-live) key.
 - **Jump to Race Start** — jumps to five seconds before the race start, exactly like the [Jump to Race Start](#jump-to-race-start) key, record, fallback and all. On a Mirabox knob, set **Press Action** to it to have the jump a race review starts from on the knob itself.
-- **Jump to My Car** — switches the camera to your own car, as the [Jump to My Car](#jump-to-my-car) key does. Like a turn in Track Order, Cars by Number or Cars by Position, it leaves a dial's Lap, Session or Incident steps running, and while a replay jump is landing it switches once the jump has landed.
+- **Jump to My Car** — switches the camera to your own car, live or in a replay, as the [Jump to My Car](#jump-to-my-car) key does. Like a turn in Track Order, Cars by Number or Cars by Position, it leaves a dial's Lap, Session or Incident steps running, and while a replay jump is landing it switches once the jump has landed.
+- **Focus on Leader**, **Focus on Incident**, **Focus on Most Exciting** — focus the camera as the [Focus on Leader](#focus-on-leader), [Focus on Incident](#focus-on-incident) and [Focus on Most Exciting](#focus-on-most-exciting) keys do, live or in a replay, and wait for a replay jump to land the way Jump to My Car does.
 - **None** — does nothing.
 
-A press is classified when you release the dial — a hold past the [Long-press threshold](/docs/features/dials/#the-long-press-threshold) fires the Long Press action. Hold past the threshold and the strip previews what letting go will do: `► 1x` for Set 1x and Play; `PAUSE`, or the speed it will resume (such as `► 4x`), for Play / Pause; the reversed speed (such as `◄ 4x`) for Reverse Direction; `LIVE` for Jump to Live; `START` for Jump to Race Start; and `MY CAR` for Jump to My Car. Mode default previews what it runs in the current Mode. From the car, where the release would do nothing, the strip stays as it is, and so it does for Jump to Race Start in a replay with no race session and for Jump to My Car when there is no car of yours to switch to. See [Seeing the outcome before you let go](/docs/features/dials/#seeing-the-outcome-before-you-let-go). Long Press is Stream Deck+ only.
+A press is classified when you release the dial — a hold past the [Long-press threshold](/docs/features/dials/#the-long-press-threshold) fires the Long Press action. Hold past the threshold and the strip previews what letting go will do: `► 1x` for Set 1x and Play; `PAUSE`, or the speed it will resume (such as `► 4x`), for Play / Pause; the reversed speed (such as `◄ 4x`) for Reverse Direction; `LIVE` for Jump to Live; `START` for Jump to Race Start; and `MY CAR` for Jump to My Car. Mode default previews what it runs in the current Mode. The Focus gestures preview nothing, since iRacing picks the car itself. Outside a replay the replay gestures would do nothing, so the strip stays as it is, while Jump to My Car still previews; the strip also stays as it is for Jump to Race Start in a replay with no race session and for Jump to My Car when there is no car of yours to switch to. See [Seeing the outcome before you let go](/docs/features/dials/#seeing-the-outcome-before-you-let-go). Long Press is Stream Deck+ only.
 
 The remembered speed belongs to the dial: the Replay Control keys behave as before.
 
 #### Setting: Tap Display / Long Touch
 
-Optional touch-strip gestures (Stream Deck+ only), each over the same set { Mode default, Play / Pause, Set 1x and Play, Reverse Direction, Jump to Live, Jump to Race Start, Jump to My Car, None }. Both default to **None** for VR safety.
+Optional touch-strip gestures (Stream Deck+ only), each over the same set { Mode default, Play / Pause, Set 1x and Play, Reverse Direction, Jump to Live, Jump to Race Start, Jump to My Car, Focus on Leader, Focus on Incident, Focus on Most Exciting, None }. Both default to **None** for VR safety.

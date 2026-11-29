@@ -95,18 +95,18 @@
 				<option value="change-camera">Change Camera</option>
 				<option value="cycle-camera">Cycle Camera</option>
 				<option value="cycle-sub-camera">Cycle Sub-Camera</option>
-				<option value="cycle-car">Cycle Car</option>
-				<option value="cycle-track-order">Cycle by Track Order</option>
+				<option value="cycle-car" data-moved-to="replay-control">Cycle Car (moved to Replay Control)</option>
+				<option value="cycle-track-order" data-moved-to="replay-control">Cycle by Track Order (moved to Replay Control)</option>
 				<option value="cycle-driving">Cycle Driving Camera</option>
-				<option value="focus-your-car">Focus Your Car</option>
-				<option value="focus-on-leader">Focus on Leader</option>
-				<option value="focus-on-incident">Focus on Incident</option>
-				<option value="focus-on-most-exciting">Focus on Most Exciting</option>
+				<option value="focus-your-car" data-moved-to="replay-control">Focus Your Car (moved to Replay Control)</option>
+				<option value="focus-on-leader" data-moved-to="replay-control">Focus on Leader (moved to Replay Control)</option>
+				<option value="focus-on-incident" data-moved-to="replay-control">Focus on Incident (moved to Replay Control)</option>
+				<option value="focus-on-most-exciting" data-moved-to="replay-control">Focus on Most Exciting (moved to Replay Control)</option>
 				<% if (showFocusSelectCar) { %>
-				<option value="focus-select-car">Focus Car (pick from grid)</option>
+				<option value="focus-select-car" data-moved-to="replay-control">Focus Car, pick from grid (moved to Replay Control)</option>
 				<% } %>
-				<option value="switch-by-position">Switch by Position</option>
-				<option value="switch-by-car-number">Switch by Car Number</option>
+				<option value="switch-by-position" data-moved-to="replay-control">Switch by Position (moved to Replay Control)</option>
+				<option value="switch-by-car-number" data-moved-to="replay-control">Switch by Car Number (moved to Replay Control)</option>
 				<option value="set-camera-state">Set Camera State</option>
 				<option value="auto-group">Auto Group on Car Change</option>
 			</sdpi-select>
@@ -207,9 +207,9 @@
 				<sdpi-select id="dial-mode-select" setting="dial.mode" default="car-number">
 					<option value="camera">Cycle Camera</option>
 					<option value="sub-camera">Cycle Sub-Camera</option>
-					<option value="car-number">Cycle by Car #</option>
-					<option value="race-position">Cycle by Race Position</option>
-					<option value="track-order">Cycle by Track Order</option>
+					<option value="car-number" data-moved-to="replay-control">Cycle by Car # (moved to Replay Control)</option>
+					<option value="race-position" data-moved-to="replay-control">Cycle by Race Position (moved to Replay Control)</option>
+					<option value="track-order" data-moved-to="replay-control">Cycle by Track Order (moved to Replay Control)</option>
 					<option value="driving">Cycle Driving Camera</option>
 				</sdpi-select>
 			</sdpi-item>
@@ -241,11 +241,11 @@
 			<sdpi-item label="Press Action">
 				<sdpi-select setting="dial.pressAction" default="none">
 					<option value="none">None</option>
-					<option value="focus-my-car">Focus My Car</option>
+					<option value="focus-my-car" data-moved-to="replay-control">Focus My Car (moved to Replay Control)</option>
 					<option value="change-camera">Change Camera</option>
-					<option value="focus-on-leader">Focus on Leader</option>
-					<option value="focus-on-incident">Focus on Incident</option>
-					<option value="focus-on-most-exciting">Focus on Most Exciting</option>
+					<option value="focus-on-leader" data-moved-to="replay-control">Focus on Leader (moved to Replay Control)</option>
+					<option value="focus-on-incident" data-moved-to="replay-control">Focus on Incident (moved to Replay Control)</option>
+					<option value="focus-on-most-exciting" data-moved-to="replay-control">Focus on Most Exciting (moved to Replay Control)</option>
 					<option value="auto-group">Auto Group on/off</option>
 				</sdpi-select>
 			</sdpi-item>
@@ -254,11 +254,11 @@
 			<sdpi-item label="Long Press">
 				<sdpi-select setting="dial.longPressAction" default="none">
 					<option value="none">None</option>
-					<option value="focus-my-car">Focus My Car</option>
+					<option value="focus-my-car" data-moved-to="replay-control">Focus My Car (moved to Replay Control)</option>
 					<option value="change-camera">Change Camera</option>
-					<option value="focus-on-leader">Focus on Leader</option>
-					<option value="focus-on-incident">Focus on Incident</option>
-					<option value="focus-on-most-exciting">Focus on Most Exciting</option>
+					<option value="focus-on-leader" data-moved-to="replay-control">Focus on Leader (moved to Replay Control)</option>
+					<option value="focus-on-incident" data-moved-to="replay-control">Focus on Incident (moved to Replay Control)</option>
+					<option value="focus-on-most-exciting" data-moved-to="replay-control">Focus on Most Exciting (moved to Replay Control)</option>
 					<option value="auto-group">Auto Group on/off</option>
 				</sdpi-select>
 			</sdpi-item>
@@ -266,11 +266,11 @@
 			<sdpi-item label="Tap Display">
 				<sdpi-select setting="dial.tapAction" default="none">
 					<option value="none">None</option>
-					<option value="focus-my-car">Focus My Car</option>
+					<option value="focus-my-car" data-moved-to="replay-control">Focus My Car (moved to Replay Control)</option>
 					<option value="change-camera">Change Camera</option>
-					<option value="focus-on-leader">Focus on Leader</option>
-					<option value="focus-on-incident">Focus on Incident</option>
-					<option value="focus-on-most-exciting">Focus on Most Exciting</option>
+					<option value="focus-on-leader" data-moved-to="replay-control">Focus on Leader (moved to Replay Control)</option>
+					<option value="focus-on-incident" data-moved-to="replay-control">Focus on Incident (moved to Replay Control)</option>
+					<option value="focus-on-most-exciting" data-moved-to="replay-control">Focus on Most Exciting (moved to Replay Control)</option>
 					<option value="auto-group">Auto Group on/off</option>
 				</sdpi-select>
 			</sdpi-item>
@@ -278,11 +278,11 @@
 			<sdpi-item label="Long Touch">
 				<sdpi-select setting="dial.longTouchAction" default="none">
 					<option value="none">None</option>
-					<option value="focus-my-car">Focus My Car</option>
+					<option value="focus-my-car" data-moved-to="replay-control">Focus My Car (moved to Replay Control)</option>
 					<option value="change-camera">Change Camera</option>
-					<option value="focus-on-leader">Focus on Leader</option>
-					<option value="focus-on-incident">Focus on Incident</option>
-					<option value="focus-on-most-exciting">Focus on Most Exciting</option>
+					<option value="focus-on-leader" data-moved-to="replay-control">Focus on Leader (moved to Replay Control)</option>
+					<option value="focus-on-incident" data-moved-to="replay-control">Focus on Incident (moved to Replay Control)</option>
+					<option value="focus-on-most-exciting" data-moved-to="replay-control">Focus on Most Exciting (moved to Replay Control)</option>
 					<option value="auto-group">Auto Group on/off</option>
 				</sdpi-select>
 			</sdpi-item>
@@ -394,6 +394,98 @@
 					{ heading: "Track", start: 12, end: 23 },
 					{ heading: "Aerial", start: 23, end: 25 }
 				];
+
+				// --- the dial default: a copy of camera-dial-default.ts (#1806) ---
+				// The Mode a dial that stores none reads: Cycle Camera for a new dial, Cycle
+				// by Car # for one placed before CAMERA_DIAL_DEFAULT_SINCE. The plugin persists
+				// it at the dial's first appearance; this draws the same default until it
+				// lands. camera-focus-pi.test.ts holds this copy to the action's.
+				var CAMERA_DIAL_DEFAULT_SINCE = "3.10.0";
+
+				// Whether `version` orders before `release` (a version with no pre-release
+				// part) as semver orders them: a pre-release of the release itself, such as
+				// a development build's 3.10.0-dev.1, comes before it. null when `version`
+				// is not a version semver's valid() accepts: its grammar, so a numeric
+				// pre-release identifier with a leading zero (3.11.0-01) or an empty one is
+				// refused; surrounding whitespace trimmed; at most 256 characters; each
+				// number a safe integer.
+				function versionBefore(version, release) {
+					var pattern = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+					if (version.length > 256) return null;
+					var a = pattern.exec(version.trim());
+					var b = pattern.exec(release);
+					if (!a || !b) return null;
+					for (var n = 1; n <= 3; n++) {
+						if (Number(a[n]) > Number.MAX_SAFE_INTEGER) return null;
+					}
+					for (var i = 1; i <= 3; i++) {
+						var diff = Number(a[i]) - Number(b[i]);
+						if (diff !== 0) return diff < 0;
+					}
+					return a[4] !== undefined;
+				}
+
+				function defaultDialMode(settings) {
+					var raw = settings !== null && typeof settings === "object" && !Array.isArray(settings) ? settings : {};
+					var stamp = raw.addedWithVersion;
+					if (stamp === undefined || stamp === null || stamp === "") {
+						return Object.keys(raw).length > 0 ? "car-number" : "camera";
+					}
+					if (typeof stamp !== "string") return "car-number";
+					var before = versionBefore(stamp, CAMERA_DIAL_DEFAULT_SINCE);
+					return before === false ? "camera" : "car-number";
+				}
+
+				// The dial Modes this build knows, as camera-dial-surface.ts lists them.
+				var DIAL_MODES = ["camera", "sub-camera", "car-number", "race-position", "track-order", "driving"];
+
+				// The Mode the settings store, read on its own as the plugin reads it
+				// (storedDialMode in camera-dial-default.ts): the legacy "car" is Cycle by
+				// Car #; no Mode, or one this build does not know, is none (undefined).
+				function storedDialMode(settings) {
+					var raw = settings !== null && typeof settings === "object" && !Array.isArray(settings) ? settings : {};
+					var dial = raw.dial;
+					if (dial === null || typeof dial !== "object" || Array.isArray(dial)) return undefined;
+					var mode = dial.mode === "car" ? "car-number" : dial.mode;
+					return DIAL_MODES.indexOf(mode) >= 0 ? mode : undefined;
+				}
+
+				// Whether the settings store no dial Mode, as isDialModeUnset reads it.
+				function dialModeUnset(settings) {
+					var raw = settings !== null && typeof settings === "object" && !Array.isArray(settings) ? settings : {};
+					var dial = raw.dial;
+					if (dial === undefined) return true;
+					if (dial === null || typeof dial !== "object" || Array.isArray(dial)) return false;
+					return dial.mode === undefined || dial.mode === null || dial.mode === "";
+				}
+
+				// The default the dial Mode select draws. The select has no option for the
+				// legacy "car", which the plugin reads as Cycle by Car # (camera-dial-surface.ts),
+				// so a dial storing it would show the default; that default is Cycle by Car #.
+				// Settings that store no Mode draw `remembered`, the last Mode this PI has
+				// seen the dial store, when there is one: the plugin keeps reading that Mode
+				// for settings that drop it, never the default (camera-controls.ts). The
+				// version stamp's default applies only to a dial the PI has seen store none.
+				function drawnDialDefault(settings, remembered) {
+					var raw = settings !== null && typeof settings === "object" && !Array.isArray(settings) ? settings : {};
+					var dial = raw.dial;
+					if (dial !== null && typeof dial === "object" && !Array.isArray(dial) && dial.mode === "car") {
+						return "car-number";
+					}
+					if (remembered !== undefined && dialModeUnset(settings)) return remembered;
+					return defaultDialMode(settings);
+				}
+				// --- end of the dial default ---
+
+				// The default the key Mode select draws. The select has no option for the
+				// legacy "focus-on-exiting", which the plugin reads as Focus on Most Exciting
+				// (migrate-focus-on-exiting.ts) and rewrites on appear, so a key storing it
+				// would show the template's Change Camera until that write lands; its
+				// default is Focus on Most Exciting meanwhile.
+				function drawnTargetDefault(settings) {
+					var raw = settings !== null && typeof settings === "object" && !Array.isArray(settings) ? settings : {};
+					return raw.target === "focus-on-exiting" ? "focus-on-most-exciting" : "change-camera";
+				}
 
 				var initialized = false;
 
@@ -955,45 +1047,136 @@
 					var carNumberField = document.getElementById("car-number-field");
 					if (carNumberField) window.irdDigitsOnly(carNumberField);
 
-					// Keypad target visibility
+					// A dial that stores no Mode shows the one it resolves to (#1806): set as
+					// the select's default, from the whole settings as they arrive, since the
+					// judgement reads the stamp and whether anything else is stored. The
+					// moved-options helper re-decides on the attribute change by itself. A dial
+					// storing the legacy "car" gets Cycle by Car # as that default
+					// (drawnDialDefault); only the attribute is set, never the select's value.
+					// A key storing the legacy "focus-on-exiting" draws Focus on Most Exciting
+					// the same way (drawnTargetDefault), and Change Camera otherwise.
+					// Settings that drop dial.mode after the PI has seen the dial store one
+					// draw that Mode (lastDialMode): the plugin keeps running the Mode it last
+					// stored, and the version stamp's default could name another. Render-only:
+					// nothing here saves.
+					var defaultModeSelect = document.getElementById("dial-mode-select");
+					var defaultTargetSelect = document.getElementById("target-select");
+					var settingsClient = window.SDPIComponents && window.SDPIComponents.streamDeckClient;
+					if ((defaultModeSelect || defaultTargetSelect) && settingsClient) {
+						var lastDialMode;
+						var settingsPushed = false;
+						if (defaultModeSelect) {
+							// The user's own pick is stored by sdpi with no push back to the PI.
+							var rememberPicked = function (ev) {
+								var picked = storedDialMode({ dial: { mode: ev.target.value } });
+								if (picked !== undefined) lastDialMode = picked;
+							};
+							defaultModeSelect.addEventListener("change", rememberPicked);
+							defaultModeSelect.addEventListener("input", rememberPicked);
+						}
+						var applyDialDefault = function (payload) {
+							if (!payload || typeof payload !== "object") return;
+							var stored = storedDialMode(payload.settings);
+							if (stored !== undefined) lastDialMode = stored;
+							if (defaultTargetSelect) {
+								var target = drawnTargetDefault(payload.settings);
+								if (defaultTargetSelect.getAttribute("default") !== target) {
+									defaultTargetSelect.setAttribute("default", target);
+									updateVisibility(defaultTargetSelect.value || target);
+								}
+							}
+							if (!defaultModeSelect) return;
+							var mode = drawnDialDefault(payload.settings, lastDialMode);
+							if (defaultModeSelect.getAttribute("default") === mode) return;
+							defaultModeSelect.setAttribute("default", mode);
+							updateDialVisibility(defaultModeSelect.value || mode);
+						};
+						if (settingsClient.didReceiveSettings && settingsClient.didReceiveSettings.subscribe) {
+							settingsClient.didReceiveSettings.subscribe(function (ev) {
+								settingsPushed = true;
+								applyDialDefault(ev && ev.payload);
+							});
+						}
+						if (settingsClient.getConnectionInfo) {
+							Promise.resolve(settingsClient.getConnectionInfo())
+								.then(function (info) {
+									// The settings the PI opened with are older than any push: one
+									// resolving after a push would draw over the newer settings.
+									if (settingsPushed) return;
+									applyDialDefault(info && info.actionInfo && info.actionInfo.payload);
+								})
+								.catch(function () {});
+						}
+					}
+
+					// Car picks moved to Replay Control (#1806): an option marked
+					// data-moved-to is offered only to the key or dial that stores it,
+					// so that one keeps showing its mode. The helper decides once the
+					// settings arrive and saves nothing. The legacy focus-on-exiting
+					// value, which the plugin rewrites on appear, stands for Focus on
+					// Most Exciting.
+					var movedTargetSelect = document.getElementById("target-select");
+					if (movedTargetSelect) {
+						window.irdHideMovedOptions(movedTargetSelect, { aliases: { "focus-on-exiting": "focus-on-most-exciting" } });
+					}
+					var movedDialModeSelect = document.getElementById("dial-mode-select");
+					// A dial storing the legacy "car", which the plugin reads as Cycle by Car #
+					// (camera-dial-surface.ts), keeps that option shown.
+					if (movedDialModeSelect) window.irdHideMovedOptions(movedDialModeSelect, { aliases: { car: "car-number" } });
+					var movedGestureSelects = dialGestureSelects();
+					for (var mg = 0; mg < movedGestureSelects.length; mg++) {
+						window.irdHideMovedOptions(movedGestureSelects[mg]);
+					}
+
+					// Keypad target visibility. A key that stores no Mode shows the select's
+					// default, which the script above resolves; the poll compares what is
+					// shown, so a push that drops the Mode is caught too.
 					var targetSelect = document.getElementById("target-select");
 					if (targetSelect) {
-						var initialValue = targetSelect.value || "change-camera";
-						updateVisibility(initialValue);
+						var shownTarget = function (value) {
+							return value || targetSelect.getAttribute("default") || "change-camera";
+						};
+						updateVisibility(shownTarget(targetSelect.value));
 
 						targetSelect.addEventListener("change", function (ev) {
-							updateVisibility(ev.target.value || "change-camera");
+							updateVisibility(shownTarget(ev.target.value));
 						});
 						targetSelect.addEventListener("input", function (ev) {
-							updateVisibility(ev.target.value || "change-camera");
+							updateVisibility(shownTarget(ev.target.value));
 						});
 
-						var lastTarget = targetSelect.value || "change-camera";
+						var lastTarget = shownTarget(targetSelect.value);
 						window.irdPoll(function () {
-							var currentTarget = targetSelect.value;
-							if (currentTarget && currentTarget !== lastTarget) {
+							var currentTarget = shownTarget(targetSelect.value);
+							if (currentTarget !== lastTarget) {
 								lastTarget = currentTarget;
 								updateVisibility(currentTarget);
 							}
 						});
 					}
 
-					// Dial mode visibility
+					// Dial mode visibility. A dial that stores no Mode shows the select's
+					// default, which the script above resolves (#1806).
 					var dialModeSelect = document.getElementById("dial-mode-select");
 					if (dialModeSelect) {
-						updateDialVisibility(dialModeSelect.value || "car-number");
+						var shownDialMode = function (value) {
+							return value || dialModeSelect.getAttribute("default") || "car-number";
+						};
+						updateDialVisibility(shownDialMode(dialModeSelect.value));
 
 						dialModeSelect.addEventListener("change", function (ev) {
-							updateDialVisibility(ev.target.value || "car-number");
+							updateDialVisibility(shownDialMode(ev.target.value));
 						});
 						dialModeSelect.addEventListener("input", function (ev) {
-							updateDialVisibility(ev.target.value || "car-number");
+							updateDialVisibility(shownDialMode(ev.target.value));
 						});
 
-						var lastMode = dialModeSelect.value || "car-number";
+						// The poll compares the Mode shown, not the raw value: a push that
+						// drops dial.mode empties the value, and the default then shows.
+						var lastMode = shownDialMode(dialModeSelect.value);
 						window.irdPoll(function () {
-							var currentMode = dialModeSelect.value;
-							if (currentMode && currentMode !== lastMode) {
+							var currentMode = shownDialMode(dialModeSelect.value);
+							if (currentMode !== lastMode) {
 								lastMode = currentMode;
 								updateDialVisibility(currentMode);
 							}

@@ -28,15 +28,21 @@
  *   long as the jump takes; it is dropped only at the ceiling #1276 puts on
  *   any jump's wait, when the dial that turned it has left the screen, or when
  *   the replay has been left.
- * - **The dial's Jump to My Car gesture is the same kind of switch**
- *   ({@link jumpToMyCarFromDial}): it cancels only the two walks, waits behind
- *   a position jump as the one waiting switch, and replaces a waiting tap or
- *   is replaced by a later turn.
+ * - **The dial's camera gestures are the same kind of switch**
+ *   (`replay-control-camera-gestures.ts`): Jump to My Car and the Focus
+ *   gestures cancel only the two walks, wait behind a position jump as the
+ *   one waiting switch, and replace a waiting tap or are replaced by a later
+ *   turn.
+ * - **It works live** (#1806, decision 3 of
+ *   `docs/superpowers/specs/2026-11-28-issue-1806-replay-control-owns-car-picks.md`):
+ *   iRacing's Next / Previous Car binding moves the camera while spectating
+ *   as in a replay, so the surface lets a turn through with telemetry alone,
+ *   and with no jump to wait for the tap goes out at once.
  *
  * The waiting is the engine's one camera-switch waiter since #1467
  * (`@iracedeck/replay-engine`'s `camera-switch-waiter.ts`), which every camera
- * switch of the key and the dial goes through; this mode hands it the tap or
- * the switch, the dial's own jump reads, and the dial's on-screen check.
+ * switch of the key and the dial goes through; this mode hands it the tap,
+ * the dial's own jump reads, and the dial's on-screen check.
  *
  * It sends no replay command, so it passes no origin token and draws nothing
  * of #1437's.
@@ -44,8 +50,8 @@
  * **The box** (the maintainer's second test round, 2026-10-18) shows the
  * viewed car's number, `#12`, and the numbers of the cars on track behind and
  * ahead of it, as Camera Controls' Car # mode flanks its car — only where the
- * per-car track positions are the replay's own: in a saved replay, and at the
- * live edge of an in-session replay. Scrubbed back in an in-session replay
+ * per-car track positions are what is on screen: live, in a saved replay, and
+ * at the live edge of an in-session replay. Scrubbed back in an in-session replay
  * those arrays read the live field (#1281's capture), so there the number
  * shows alone (`replay-car-arrays.ts`, the rule the lap on screen's fallback
  * reads too). The neighbours are a preview: iRacing's binding picks the car,
@@ -61,65 +67,42 @@ import { NO_CAR_IDX, requestCameraSwitch } from "@iracedeck/replay-engine";
 
 import { CAR_CYCLE_BINDING_KEY_LIST, CAR_CYCLE_BINDING_KEYS } from "../../shared/car-cycle-bindings.js";
 import type { DialNeighbours } from "../../shared/dial-box.js";
-import { carArraysTrusted } from "./replay-car-arrays.js";
+import { carArraysTrusted, readingIsBlind } from "./replay-car-arrays.js";
 import { carNumberOf } from "./replay-car-numbers.js";
 import type { ReplayDialMode, ReplayDialStepIo } from "./replay-control-dial-mode.js";
 
 /** The name a Track Order turn cancels a walk under. */
 const CURSOR_OWNER = "dial-track-order";
 
-/** The name the dial's Jump to My Car gesture cancels a walk under. */
-const MY_CAR_OWNER = "dial-jump-to-my-car";
-
 type CarDirection = keyof typeof CAR_CYCLE_BINDING_KEYS;
 
-/**
- * A camera switch of the dial's: a Track Order turn's tap to the next or the
- * previous car, or the Jump to My Car gesture's switch to the player's car
- * (#801). Both are camera changes a jump swallows, so they share the one
- * switch that waits behind a jump.
- */
-type CameraSwitch = { readonly kind: "car"; readonly direction: CarDirection } | { readonly kind: "my-car" };
-
-/** What a switch is called in the log. */
-function describe(change: CameraSwitch): string {
-  if (change.kind === "my-car") return "my car";
-
-  return change.direction === "next" ? "next car" : "previous car";
+/** What a turn's switch is called in the log. */
+function describe(direction: CarDirection): string {
+  return direction === "next" ? "next car" : "previous car";
 }
 
-/** The name a switch cancels a walk under. */
-function ownerOf(change: CameraSwitch): string {
-  return change.kind === "my-car" ? MY_CAR_OWNER : CURSOR_OWNER;
-}
-
-/** Makes the switch: the car binding's tap, or the switch to the player's car. The waiter has cancelled a walk first. */
-async function send(io: ReplayDialStepIo, change: CameraSwitch): Promise<void> {
-  if (change.kind === "my-car") {
-    io.jumpToMyCar();
-
-    return;
-  }
-
-  const key = CAR_CYCLE_BINDING_KEYS[change.direction];
+/** Makes the switch: the car binding's tap. The waiter has interrupted a walk first. */
+async function tapCar(io: ReplayDialStepIo, direction: CarDirection): Promise<void> {
+  const key = CAR_CYCLE_BINDING_KEYS[direction];
   const sent = await io.tapBinding(key);
 
-  io.logger.info(`Dial track order: ${describe(change)}`);
+  io.logger.info(`Dial track order: ${describe(direction)}`);
   io.logger.debug(`Dial track order: tapped ${key}, result: ${sent}`);
 }
 
 /**
  * Asks the engine's one camera-switch waiter (`requestCameraSwitch`, #1467)
- * for a switch: made at once on a quiet replay, or behind a position jump
- * under way as the one switch that waits for the whole plugin, key and dial
- * alike. The dial's own jump reads and the check that it is still on screen
- * go with it. Resolves when the switch has gone out or been dropped.
+ * for a turn's tap: made at once on a quiet replay or live, or behind a
+ * position jump under way as the one switch that waits for the whole plugin,
+ * key and dial alike. The dial's own jump reads and the check that it is
+ * still on screen go with it. Resolves when the switch has gone out or been
+ * dropped.
  */
-function requestDialCameraSwitch(io: ReplayDialStepIo, change: CameraSwitch, asked: string): Promise<void> {
-  return requestCameraSwitch(() => send(io, change), {
-    by: ownerOf(change),
+function requestCarTap(io: ReplayDialStepIo, direction: CarDirection, asked: string): Promise<void> {
+  return requestCameraSwitch(() => tapCar(io, direction), {
+    by: CURSOR_OWNER,
     label: "Dial track order",
-    name: describe(change),
+    name: describe(direction),
     asked,
     surface: "the dial",
     stillValid: () => io.isStillOnScreen(),
@@ -128,23 +111,11 @@ function requestDialCameraSwitch(io: ReplayDialStepIo, change: CameraSwitch, ask
   });
 }
 
-/**
- * The dial's Jump to My Car gesture (#801): the camera to the player's car,
- * as a Track Order turn moves it. Only a Jump to Fastest Lap or Jump to Race
- * Start walk is cancelled, never a record jump's run, a marker jump's or the
- * paced search's, and during a position jump the switch waits for it to land
- * — the same one waiting switch a Track Order turn and the camera keys use,
- * so whichever was asked for last goes out. Resolves when the switch has gone
- * out or been dropped.
- */
-export function jumpToMyCarFromDial(io: ReplayDialStepIo): Promise<void> {
-  return requestDialCameraSwitch(io, { kind: "my-car" }, "Jump to My Car");
-}
-
 /** The Track Order mode. Clockwise is iRacing's Next Car, the car ahead on track; counter-clockwise Previous Car. */
 export const trackOrderMode: ReplayDialMode<ReplayDialStepIo> = {
   label: "TRK ORD",
   rotateDescription: "Cycle Cars by Track Order",
+  live: true,
 
   rotate(ticks, _dial, io) {
     const direction: CarDirection = ticks > 0 ? "next" : "previous";
@@ -158,7 +129,7 @@ export const trackOrderMode: ReplayDialMode<ReplayDialStepIo> = {
       return;
     }
 
-    return requestDialCameraSwitch(io, { kind: "car", direction }, `ticks=${ticks}`);
+    return requestCarTap(io, direction, `ticks=${ticks}`);
   },
 
   view(_dial, io) {
@@ -170,15 +141,20 @@ export const trackOrderMode: ReplayDialMode<ReplayDialStepIo> = {
       typeof carIdx === "number" && carIdx >= 0 && carIdx !== NO_CAR_IDX ? carNumberOf(sessionInfo, carIdx) : null;
 
     // A tick read mid-seek is not the replay's: the value is null, and the box
-    // keeps the car and the neighbours it showed. While a jump is under way
-    // the arrays are not the replay's either, so the number shows alone.
+    // keeps the car and the neighbours it showed. While a jump is under way in
+    // a replay the arrays are not the replay's either, so the number shows
+    // alone. Live there is no replay to seek, and the reading is what is on
+    // screen: a `seeking` left from a replay jump hides nothing there, as in
+    // the Position view.
+    const blind = readingIsBlind(io, position);
+    const seeking = io.inReplay() && position?.seeking === true;
     const neighbours =
-      position !== null && number !== null && !position.seeking && carArraysTrusted(io, telemetry)
+      !blind && number !== null && !seeking && carArraysTrusted(io, telemetry)
         ? neighbourNumbers(telemetry, carIdx as number, sessionInfo)
         : null;
 
     return {
-      value: position === null ? null : number === null ? "" : `#${number}`,
+      value: blind ? null : number === null ? "" : `#${number}`,
       caption: "",
       reserveCaption: true,
       neighbours,

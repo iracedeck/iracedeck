@@ -105,6 +105,10 @@ const mocks = vi.hoisted(() => ({
   prevFrame: vi.fn(() => true),
   setPlayPosition: vi.fn((_mode: number, _frame: number) => true),
   nextSession: vi.fn(() => true),
+  // iRacing's director one-shots, the Focus gestures' sends (#1806).
+  focusOnLeader: vi.fn((_group: number, _cam: number) => true),
+  focusOnIncident: vi.fn((_group: number, _cam: number) => true),
+  focusOnMostExciting: vi.fn((_group: number, _cam: number) => true),
   thresholdMs: { value: 500 },
 }));
 
@@ -121,6 +125,11 @@ vi.mock("@iracedeck/deck-iracing", () => ({
       setPlayPosition: mocks.setPlayPosition,
       nextLap: mocks.nextLap,
       nextSession: mocks.nextSession,
+    },
+    camera: {
+      focusOnLeader: mocks.focusOnLeader,
+      focusOnIncident: mocks.focusOnIncident,
+      focusOnMostExciting: mocks.focusOnMostExciting,
     },
   }),
 }));
@@ -317,6 +326,12 @@ function lastBox(ctx: DialContext): string {
   return ctx.setDialCanvas.mock.calls.at(-1)?.[0] ?? "";
 }
 
+/** The camera-only rotation modes, which work live as well (#1806). */
+const LIVE_MODES = ["track-order", "car-number", "race-position"] as const;
+
+/** The rotation modes that move the replay, and refuse outside one. */
+const REPLAY_ONLY_MODES = REPLAY_DIAL_MODES.filter((mode) => !(LIVE_MODES as readonly string[]).includes(mode));
+
 /** Every mode's label, which `shownValue` skips. */
 const MODE_LABELS = new Set(REPLAY_DIAL_MODE_LABELS);
 
@@ -410,6 +425,8 @@ describe("ReplayControlDialSurface", () => {
     sentSpeeds.length = 0;
     onReplaySpeedChanged((sent) => sentSpeeds.push(sent));
     host.isBindingMissing.mockReturnValue(false);
+    // A player's car by default: a case that takes it away says so (clearAllMocks keeps a set return).
+    host.canJumpToMyCar.mockReturnValue(true);
     host.tapBinding.mockResolvedValue(true);
     mocks.thresholdMs.value = 500;
     mocks.setPlaySpeed.mockReturnValue(true);
@@ -1906,13 +1923,15 @@ describe("ReplayControlDialSurface", () => {
       expect(mocks.pause).not.toHaveBeenCalled();
     });
 
-    it("Jump to My Car sends nothing from the car, like every other gesture (#801)", async () => {
+    it("Jump to My Car switches from the car too: a camera switch works live (#1806)", async () => {
       const { surface, ctx } = await onScreen(speed(1));
 
       env.inReplay = false;
       await press(surface, ctx, dial({ pressAction: "jump-to-my-car" }));
+      await settle(0);
 
-      expect(host.jumpToMyCar).not.toHaveBeenCalled();
+      expect(host.jumpToMyCar).toHaveBeenCalledOnce();
+      expectNothingSent();
     });
 
     describe("the Mode default (#801)", () => {
@@ -2164,7 +2183,7 @@ describe("ReplayControlDialSurface", () => {
       expect(shownValue(lastBox(ctx))).toBe("2x");
     });
 
-    it.each(REPLAY_DIAL_MODES)("the dimmed %s box shows the mode's own label, as in a replay", async (mode) => {
+    it.each(REPLAY_ONLY_MODES)("the dimmed %s box shows the mode's own label, as in a replay", async (mode) => {
       const { surface, ctx } = await onScreen(speed(1), dial({ mode }));
       const label = `>${DIAL_MODES[mode].label}</text>`;
       expect(lastBox(ctx)).toContain(label);
@@ -2179,6 +2198,17 @@ describe("ReplayControlDialSurface", () => {
       expect(shownValue(lastBox(ctx))).toBe("");
     });
 
+    it.each(LIVE_MODES)("the %s box dims with no telemetry, live as in a replay (#1806)", async (mode) => {
+      env.inReplay = false;
+      env.telemetry = null;
+      const surface = makeSurface();
+      const ctx = dialContext();
+      await appear(surface, ctx, dial({ mode }));
+
+      expect(lastBox(ctx)).toContain('data-dimmed="true"');
+      expect(lastBox(ctx)).toContain(`>${DIAL_MODES[mode].label}</text>`);
+    });
+
     it("a dimmed box never asks the mode what it shows", async () => {
       env.inReplay = false;
       const view = vi.spyOn(DIAL_MODES.speed, "view");
@@ -2190,6 +2220,484 @@ describe("ReplayControlDialSurface", () => {
 
       expect(view).not.toHaveBeenCalled();
       view.mockRestore();
+    });
+  });
+
+  describe("live, outside a replay (#1806)", () => {
+    /** A spectated live session: #3 (carIdx 1), #12 (2, raw 112) and #42 (4, raw 142) on track, #12 leading. */
+    const LIVE_INFO = {
+      DriverInfo: {
+        Drivers: [
+          { CarIdx: 1, CarNumber: "3", CarNumberRaw: 103 },
+          { CarIdx: 2, CarNumber: "12", CarNumberRaw: 112 },
+          { CarIdx: 4, CarNumber: "42", CarNumberRaw: 142 },
+        ],
+      },
+    };
+
+    /** A live tick, the camera on car 2: no replay position, and no replay speed. */
+    function liveTick(extra: Partial<TelemetryData> = {}): TelemetryData {
+      return {
+        IsReplayPlaying: false,
+        CamCarIdx: 2,
+        CarIdxLapDistPct: [-1, 0.3, 0.5, -1, 0.7],
+        CarIdxTrackSurface: [-1, 3, 3, -1, 3],
+        ...extra,
+      } as TelemetryData;
+    }
+
+    /** A dial in `mode` on screen while spectating live. */
+    async function liveDial(overrides: Record<string, unknown>, ctx = dialContext()) {
+      env.inReplay = false;
+      env.telemetry = liveTick();
+      env.sessionInfo = LIVE_INFO;
+      host.racePositions.mockReturnValue([0, 3, 1, 0, 2]);
+      const d = dial(overrides);
+      const surface = makeSurface();
+      await appear(surface, ctx, d);
+
+      return { surface, ctx, d };
+    }
+
+    beforeEach(() => {
+      _resetCameraSwitchWaiter();
+    });
+
+    it("the camera-only modes are the modes that work live, and no other", () => {
+      expect(REPLAY_DIAL_MODES.filter((mode) => DIAL_MODES[mode].live === true)).toEqual([...LIVE_MODES]);
+    });
+
+    it.each<[string, () => unknown[][]]>([
+      // Clockwise is iRacing's Next Car.
+      ["track-order", () => host.tapBinding.mock.calls],
+      // #12 clockwise: the lower number, #3.
+      ["car-number", () => host.switchToCarNumber.mock.calls],
+    ])("a %s turn switches the camera at once", async (mode, calls) => {
+      const { surface, ctx, d } = await liveDial({ mode });
+
+      surface.rotate(ctx as never, d, 1, false);
+      await settle(0);
+
+      expect(calls()).toEqual([mode === "track-order" ? ["replayControlNextCar"] : [103]]);
+      expectNothingSent();
+    });
+
+    it("a Position turn walks the live race order: the leader counter-clockwise goes down to P2", async () => {
+      const { surface, ctx, d } = await liveDial({ mode: "race-position" });
+
+      surface.rotate(ctx as never, d, -1, false);
+      await settle(0);
+
+      expect(host.switchToCarNumber.mock.calls).toEqual([[142]]);
+    });
+
+    it.each(REPLAY_ONLY_MODES)(
+      "a %s turn still sends nothing: iRacing ignores replay commands from the car",
+      async (mode) => {
+        const { surface, ctx, d } = await liveDial({ mode });
+
+        surface.rotate(ctx as never, d, 1, false);
+        surface.rotate(ctx as never, d, -3, false);
+        await settle();
+
+        expectNothingSent();
+        expect(mocks.nextFrame).not.toHaveBeenCalled();
+        expect(mocks.prevFrame).not.toHaveBeenCalled();
+        expect(mocks.setPlayPosition).not.toHaveBeenCalled();
+        expect(mocks.nextLap).not.toHaveBeenCalled();
+        expect(mocks.nextSession).not.toHaveBeenCalled();
+        expect(queue.turns).toEqual([]);
+        expect(host.tapBinding).not.toHaveBeenCalled();
+        expect(host.switchToCarNumber).not.toHaveBeenCalled();
+        expect(logger.debug).toHaveBeenCalledWith(
+          "Dial rotate: no replay on screen, and iRacing ignores replay commands from the car",
+        );
+      },
+    );
+
+    it.each(LIVE_MODES)("a %s turn with no telemetry sends nothing: there is no sim to switch in", async (mode) => {
+      const { surface, ctx, d } = await liveDial({ mode });
+
+      env.telemetry = null;
+      surface.rotate(ctx as never, d, 1, false);
+      await settle();
+
+      expect(host.tapBinding).not.toHaveBeenCalled();
+      expect(host.switchToCarNumber).not.toHaveBeenCalled();
+      expect(logger.debug).toHaveBeenCalledWith("Dial rotate: no telemetry, so no sim to switch the camera in");
+    });
+
+    it("Jump to My Car runs from any slot, in any mode", async () => {
+      const slots = {
+        mode: "speed",
+        pressAction: "jump-to-my-car",
+        longPressAction: "jump-to-my-car",
+        tapAction: "jump-to-my-car",
+        longTouchAction: "jump-to-my-car",
+      };
+      const { surface, ctx, d } = await liveDial(slots);
+
+      await press(surface, ctx, d);
+      await press(surface, ctx, d, 500);
+      surface.touchTap(ctx as never, d, false);
+      surface.touchTap(ctx as never, d, true);
+      await settle(0);
+
+      expect(host.jumpToMyCar).toHaveBeenCalledTimes(4);
+      expectNothingSent();
+    });
+
+    it.each(LIVE_MODES)("the Mode default in %s is Jump to My Car, and runs", async (mode) => {
+      const { surface, ctx, d } = await liveDial({ mode });
+
+      await press(surface, ctx, d, 500);
+      await settle(0);
+
+      expect(host.jumpToMyCar).toHaveBeenCalledOnce();
+    });
+
+    it("every gesture that moves the replay still sends nothing, the Mode default outside a camera mode included", async () => {
+      const { surface, ctx } = await liveDial({ mode: "speed" });
+
+      for (const gesture of [
+        "play-pause",
+        "set-1x-play",
+        "reverse",
+        "jump-to-live",
+        "jump-to-race-start",
+        "mode-default",
+      ]) {
+        const d = dial({ pressAction: gesture });
+
+        await press(surface, ctx, d);
+      }
+
+      await settle();
+
+      expectNothingSent();
+      expect(host.jumpToRaceStart).not.toHaveBeenCalled();
+      expect(sentSpeeds).toEqual([]);
+    });
+
+    it("Jump to My Car with no telemetry sends nothing", async () => {
+      const { surface, ctx } = await liveDial({ mode: "track-order" });
+
+      env.telemetry = null;
+      await press(surface, ctx, dial({ mode: "track-order", pressAction: "jump-to-my-car" }));
+      await settle(0);
+
+      expect(host.jumpToMyCar).not.toHaveBeenCalled();
+      expect(logger.debug).toHaveBeenCalledWith("Dial jump-to-my-car: no telemetry, so no sim to switch the camera in");
+    });
+
+    it.each<[string, string, string, { left: string; right: string }]>([
+      // The higher number counter-clockwise on the left, the lower clockwise on the right.
+      ["Car #", "car-number", "#12", { left: "#42", right: "#3" }],
+      // The leader: P2 counter-clockwise, round to last place, P3, clockwise.
+      ["Position", "race-position", "P1", { left: "P2", right: "P3" }],
+      // The car behind on track on the left, the car ahead on the right.
+      ["Track Order", "track-order", "#12", { left: "#3", right: "#42" }],
+    ])("the %s box is drawn undimmed, from the live camera car", async (_name, mode, value, neighbours) => {
+      const { ctx } = await liveDial({ mode });
+
+      expect(lastBox(ctx)).not.toContain("data-dimmed");
+      expect(shownValue(lastBox(ctx))).toBe(value);
+      expect(shownNeighbours(lastBox(ctx))).toEqual(neighbours);
+    });
+
+    it("a camera box dims once the telemetry goes, and comes back with it", async () => {
+      const { surface, ctx } = await liveDial({ mode: "car-number" });
+
+      env.telemetry = null;
+      surface.onTick(ctx.id, tickOf());
+      await settle();
+      expect(lastBox(ctx)).toContain('data-dimmed="true"');
+
+      env.telemetry = liveTick();
+      surface.onTick(ctx.id, tickOf());
+      await settle();
+      expect(lastBox(ctx)).not.toContain("data-dimmed");
+      expect(shownValue(lastBox(ctx))).toBe("#12");
+    });
+
+    it("previews Jump to My Car on the hold, as in a replay", async () => {
+      host.canJumpToMyCar.mockReturnValue(true);
+      const { surface, ctx, d } = await liveDial({ mode: "car-number" });
+
+      surface.down(ctx as never, d);
+      await vi.advanceTimersByTimeAsync(500);
+
+      expect(shownValue(lastBox(ctx))).toBe("MY CAR");
+      expect(lastBox(ctx)).toContain("data-pending-bar");
+    });
+
+    it.each<[string, Record<string, unknown>]>([
+      ["a gesture that moves the replay", { mode: "car-number", longPressAction: "set-1x-play" }],
+      ["the Mode default outside a camera mode", { mode: "speed" }],
+    ])("previews nothing for %s", async (_name, overrides) => {
+      const { surface, ctx, d } = await liveDial(overrides);
+      ctx.setDialCanvas.mockClear();
+
+      surface.down(ctx as never, d);
+      await vi.advanceTimersByTimeAsync(800);
+
+      expect(ctx.setDialCanvas).not.toHaveBeenCalled();
+    });
+
+    it("a replay-only long press previewed on a live mode goes when the replay is left mid-hold", async () => {
+      const { surface, ctx, d } = await liveDial({ mode: "car-number", longPressAction: "set-1x-play" });
+
+      // Into a replay: Set 1x and Play can act, so the hold previews it.
+      env.inReplay = true;
+      surface.onTick(ctx.id, tickOf());
+      await settle();
+      surface.down(ctx as never, d);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(shownValue(lastBox(ctx))).toBe("► 1x");
+      expect(lastBox(ctx)).toContain("data-pending-bar");
+
+      // Still held, the replay left: Car # still works live, so the box stays lit,
+      // but the release would now do nothing, so the preview goes.
+      env.inReplay = false;
+      surface.onTick(ctx.id, tickOf());
+      await settle();
+      expect(lastBox(ctx)).not.toContain("data-dimmed");
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+      expect(shownValue(lastBox(ctx))).toBe("#12");
+      expect(surface["contextsState"].get(ctx.id)?.preview).toBeNull();
+
+      // A replay coming back before the release: the release would run it again, so the preview resumes.
+      env.inReplay = true;
+      surface.onTick(ctx.id, tickOf());
+      await settle();
+      expect(shownValue(lastBox(ctx))).toBe("► 1x");
+      expect(lastBox(ctx)).toContain("data-pending-bar");
+
+      env.inReplay = false;
+      await surface.up(ctx.id);
+      await settle();
+      expectNothingSent();
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+    });
+
+    it("a live long press on a replay-only mode previews in the dimmed box, and its release runs", async () => {
+      host.canJumpToMyCar.mockReturnValue(true);
+      const { surface, ctx, d } = await liveDial({ mode: "speed", longPressAction: "jump-to-my-car" });
+      expect(lastBox(ctx)).toContain('data-dimmed="true"');
+      expect(shownValue(lastBox(ctx))).toBe("");
+
+      surface.down(ctx as never, d);
+      await vi.advanceTimersByTimeAsync(500);
+
+      // The turn still cannot act, so the box stays dimmed; the release can, so it previews.
+      expect(lastBox(ctx)).toContain('data-dimmed="true"');
+      expect(shownValue(lastBox(ctx))).toBe("MY CAR");
+      expect(lastBox(ctx)).toContain("data-pending-bar");
+
+      await surface.up(ctx.id);
+      await settle();
+      expect(host.jumpToMyCar).toHaveBeenCalledOnce();
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+      expect(shownValue(lastBox(ctx))).toBe("");
+    });
+
+    it("a live long press previewed on a replay-only mode goes when the telemetry does", async () => {
+      host.canJumpToMyCar.mockReturnValue(true);
+      const { surface, ctx, d } = await liveDial({ mode: "speed", longPressAction: "jump-to-my-car" });
+
+      surface.down(ctx as never, d);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(shownValue(lastBox(ctx))).toBe("MY CAR");
+
+      env.telemetry = null;
+      surface.onTick(ctx.id, tickOf());
+      await settle();
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+      expect(shownValue(lastBox(ctx))).toBe("");
+    });
+
+    it("a MY CAR preview goes when the session info stops naming the player's car, with the telemetry still there", async () => {
+      host.canJumpToMyCar.mockReturnValue(true);
+      const { surface, ctx, d } = await liveDial({ mode: "car-number", longPressAction: "jump-to-my-car" });
+
+      surface.down(ctx as never, d);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(shownValue(lastBox(ctx))).toBe("MY CAR");
+
+      // Still held, telemetry still flowing: the release would now send nothing.
+      host.canJumpToMyCar.mockReturnValue(false);
+      surface.onTick(ctx.id, tickOf());
+      await settle();
+
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+      expect(shownValue(lastBox(ctx))).not.toBe("MY CAR");
+      expect(surface["contextsState"].get(ctx.id)?.preview).toBeNull();
+
+      // The car back before the release: the release would jump to it, so MY CAR resumes.
+      host.canJumpToMyCar.mockReturnValue(true);
+      surface.onTick(ctx.id, tickOf());
+      await settle();
+      expect(shownValue(lastBox(ctx))).toBe("MY CAR");
+      expect(lastBox(ctx)).toContain("data-pending-bar");
+
+      // Gone again at the release: it sends nothing, and the release ends the preview.
+      host.canJumpToMyCar.mockReturnValue(false);
+      await surface.up(ctx.id);
+      await settle();
+      expect(host.jumpToMyCar).not.toHaveBeenCalled();
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+      expect(surface["contextsState"].get(ctx.id)?.holdPassed).toBe(false);
+
+      // After the hold, the car back brings no preview.
+      host.canJumpToMyCar.mockReturnValue(true);
+      surface.onTick(ctx.id, tickOf());
+      await settle();
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+    });
+
+    it("a MY CAR preview shows once the player's car is known, when it was not at the threshold", async () => {
+      host.canJumpToMyCar.mockReturnValue(false);
+      const { surface, ctx, d } = await liveDial({ mode: "car-number", longPressAction: "jump-to-my-car" });
+      ctx.setDialCanvas.mockClear();
+
+      surface.down(ctx as never, d);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(ctx.setDialCanvas).not.toHaveBeenCalled();
+
+      host.canJumpToMyCar.mockReturnValue(true);
+      surface.onTick(ctx.id, tickOf());
+      await settle();
+      expect(shownValue(lastBox(ctx))).toBe("MY CAR");
+      expect(lastBox(ctx)).toContain("data-pending-bar");
+
+      await surface.up(ctx.id);
+      await settle();
+      expect(host.jumpToMyCar).toHaveBeenCalledOnce();
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+    });
+
+    it("a waiting camera switch still goes out when the replay is left while it waits", async () => {
+      // In a replay, a jump of the plugin's under way: the turn waits behind it.
+      env.telemetry = { ...replayAt(PAUSED), ReplayFrameNum: 600, CamCarIdx: 2 } as TelemetryData;
+      env.sessionInfo = LIVE_INFO;
+      const d = dial({ mode: "car-number" });
+      const surface = makeSurface();
+      const ctx = dialContext();
+      await appear(surface, ctx, d);
+
+      surface["io"].jumpTo("dial-frame-jog", 9_000);
+      env.telemetry = { ...replayAt(PAUSED), IsReplayPlaying: false, ReplayFrameNum: 0, CamCarIdx: 2 } as TelemetryData;
+      surface.rotate(ctx as never, d, 1, false);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(host.switchToCarNumber).not.toHaveBeenCalled();
+
+      // The jump lands on another camera car (#42, carIdx 4), and the replay is
+      // left: the switch is a camera pick, which works live too, and steps from
+      // the car the camera shows when it goes out — #12 at the turn would have
+      // stepped to #3 (103).
+      env.telemetry = { ...replayAt(PAUSED), ReplayFrameNum: 9_000, CamCarIdx: 4 } as TelemetryData;
+      env.inReplay = false;
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(host.switchToCarNumber.mock.calls).toEqual([[112]]);
+    });
+  });
+
+  describe("the Focus gestures (#1806)", () => {
+    const FOCUS: ReadonlyArray<[string, string, () => ReturnType<typeof vi.fn>]> = [
+      ["focus-on-leader", "Focus on Leader", () => mocks.focusOnLeader],
+      ["focus-on-incident", "Focus on Incident", () => mocks.focusOnIncident],
+      ["focus-on-most-exciting", "Focus on Most Exciting", () => mocks.focusOnMostExciting],
+    ];
+
+    /** A tick with the camera in group 4 on camera 2. */
+    function angle(base: TelemetryData): TelemetryData {
+      return { ...base, CamGroupNumber: 4, CamCameraNumber: 2 } as TelemetryData;
+    }
+
+    beforeEach(() => {
+      _resetCameraSwitchWaiter();
+    });
+
+    it.each(FOCUS)("%s runs from any slot in a replay, at the angle on screen", async (gesture, _label, sent) => {
+      const d = dial({ pressAction: gesture, longPressAction: gesture, tapAction: gesture, longTouchAction: gesture });
+      const { surface, ctx } = await onScreen(speed(1), d);
+
+      env.telemetry = angle(replayAt(speed(1)));
+      await press(surface, ctx, d);
+      await press(surface, ctx, d, 500);
+      surface.touchTap(ctx as never, d, false);
+      surface.touchTap(ctx as never, d, true);
+      await settle(0);
+
+      expect(sent().mock.calls).toEqual([
+        [4, 2],
+        [4, 2],
+        [4, 2],
+        [4, 2],
+      ]);
+      expectNothingSent();
+    });
+
+    it.each(FOCUS)("%s runs live, outside a replay", async (gesture, _label, sent) => {
+      const d = dial({ mode: "speed", pressAction: gesture });
+      const { surface, ctx } = await onScreen(speed(1), d);
+
+      env.inReplay = false;
+      env.telemetry = angle({ IsReplayPlaying: false } as TelemetryData);
+      await press(surface, ctx, d);
+      await settle(0);
+
+      expect(sent()).toHaveBeenCalledExactlyOnceWith(4, 2);
+    });
+
+    it.each(FOCUS)("%s with no telemetry sends nothing", async (gesture, _label, sent) => {
+      const d = dial({ pressAction: gesture });
+      const { surface, ctx } = await onScreen(speed(1), d);
+
+      env.telemetry = null;
+      await press(surface, ctx, d);
+      env.inReplay = false;
+      await press(surface, ctx, d);
+      await settle(0);
+
+      expect(sent()).not.toHaveBeenCalled();
+    });
+
+    it.each(FOCUS)("%s previews nothing on the hold: the director's pick is not knowable", async (gesture) => {
+      const d = dial({ mode: "car-number", longPressAction: gesture });
+      const { surface, ctx } = await onScreen(speed(1), d);
+      ctx.setDialCanvas.mockClear();
+
+      surface.down(ctx as never, d);
+      await vi.advanceTimersByTimeAsync(800);
+
+      expect(ctx.setDialCanvas).not.toHaveBeenCalled();
+    });
+
+    it.each(FOCUS)("%s is labelled in the dial hint", (gesture, label) => {
+      expect(
+        buildTriggerDescription(dial({ pressAction: "none", longPressAction: "none", tapAction: gesture })),
+      ).toEqual(expect.objectContaining({ touch: label }));
+    });
+
+    it("a Focus gesture during a position jump waits for the landing, and replaces a waiting turn", async () => {
+      env.sessionInfo = { DriverInfo: { Drivers: [{ CarIdx: 4, CarNumber: "12", CarNumberRaw: 104 }] } };
+      const d = dial({ mode: "track-order", pressAction: "focus-on-leader" });
+      const { surface, ctx } = await onScreen(PAUSED, d);
+
+      surface["io"].jumpTo("dial-frame-jog", 9_000);
+      env.telemetry = { ...replayAt(PAUSED), IsReplayPlaying: false, ReplayFrameNum: 0 } as TelemetryData;
+      surface.rotate(ctx as never, d, 1, false);
+      await press(surface, ctx, d);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(mocks.focusOnLeader).not.toHaveBeenCalled();
+
+      env.telemetry = angle({ ...replayAt(PAUSED), ReplayFrameNum: 9_000 } as TelemetryData);
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(mocks.focusOnLeader).toHaveBeenCalledExactlyOnceWith(4, 2);
+      expect(host.tapBinding).not.toHaveBeenCalled();
     });
   });
 
@@ -2618,6 +3126,69 @@ describe("ReplayControlDialSurface", () => {
       await finish(surface, ctx);
       await settle();
 
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+    });
+
+    it.each<[string, (s: ReplayControlDialSurface, ctx: DialContext, d: ReturnType<typeof dial>) => Promise<void>]>([
+      [
+        "a release",
+        async (s, ctx) => {
+          await s.up(ctx.id);
+        },
+      ],
+      [
+        "a push + turn, then the release",
+        async (s, ctx, d) => {
+          s.rotate(ctx as never, d, 1, true);
+          await s.up(ctx.id);
+        },
+      ],
+    ])(
+      "ends a hold whose threshold read threw on %s: a later render draws no preview (#1806 review)",
+      async (_name, finish) => {
+        const d = dial({ longPressAction: "jump-to-my-car" });
+        const { surface, ctx } = await onScreen(speed(4), d);
+
+        // The threshold's read throws: the helper swallows it and believes
+        // nothing is showing, so it calls no cancel at the release.
+        host.canJumpToMyCar.mockImplementationOnce(() => {
+          throw new Error("session info unreadable");
+        });
+        surface.down(ctx as never, d);
+        await vi.advanceTimersByTimeAsync(500);
+        expect(lastBox(ctx)).not.toContain("data-pending-bar");
+
+        host.canJumpToMyCar.mockReturnValue(true);
+        await finish(surface, ctx, d);
+        await settle();
+
+        expect(surface["contextsState"].get(ctx.id)?.holdPassed).toBe(false);
+
+        // The player's car readable again: a render after the hold names no outcome.
+        await vi.advanceTimersByTimeAsync(200);
+        nowPlaying(speed(2));
+        surface.onTick(ctx.id, tickOf());
+        await settle();
+
+        expect(lastBox(ctx)).not.toContain("data-pending-bar");
+      },
+    );
+
+    it("schedules one revert, not two, when the release cancels a showing preview (#1806 review)", async () => {
+      const { surface, ctx, d } = await onScreen(speed(4));
+
+      surface.down(ctx as never, d);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(lastBox(ctx)).toContain("data-pending-bar");
+
+      const endHold = vi.spyOn(surface as never as { endHold(c: unknown): boolean }, "endHold");
+
+      await surface.up(ctx.id);
+      await settle();
+
+      // The helper's cancel ends the hold and reverts; the release's own end
+      // then finds nothing drawn, so it schedules nothing more.
+      expect(endHold.mock.results.map((r) => r.value)).toEqual([true, false]);
       expect(lastBox(ctx)).not.toContain("data-pending-bar");
     });
 
@@ -3318,7 +3889,7 @@ describe("ReplayControlDialSurface", () => {
         });
       });
 
-      it.each(["lap", "session", "incident", "track-order"])("a %s turn from the car sends nothing", async (mode) => {
+      it.each(["lap", "session", "incident"])("a %s turn from the car sends nothing", async (mode) => {
         withRecord();
         const { surface, ctx, d } = await dialIn(mode, pausedOn(54_000));
         env.inReplay = false;
@@ -3329,6 +3900,19 @@ describe("ReplayControlDialSurface", () => {
         expect(seeks()).toEqual([]);
         expect(queue.turns).toEqual([]);
         expect(host.tapBinding).not.toHaveBeenCalled();
+      });
+
+      it("a track-order turn from the car taps the binding: a camera switch works live (#1806)", async () => {
+        withRecord();
+        const { surface, ctx, d } = await dialIn("track-order", pausedOn(54_000));
+        env.inReplay = false;
+
+        surface.rotate(ctx as never, d, 1, false);
+        await settle();
+
+        expect(seeks()).toEqual([]);
+        expect(queue.turns).toEqual([]);
+        expect(host.tapBinding).toHaveBeenCalledExactlyOnceWith("replayControlNextCar");
       });
 
       it("a record jump from a paused replay sends no speed, reads paused, and the box is redrawn when the turn settles", async () => {

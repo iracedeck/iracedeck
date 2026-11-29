@@ -81,7 +81,7 @@ describe("ReplayControlDialSettings", () => {
     expect(dial.speedStops["16"]).toBe(true);
   });
 
-  it("should offer the Mode default and Jump to My Car as gestures (#801)", () => {
+  it("should offer the Mode default and Jump to My Car (#801), then the Focus gestures (#1806), appended", () => {
     expect(REPLAY_DIAL_GESTURES).toEqual([
       "mode-default",
       "play-pause",
@@ -91,7 +91,46 @@ describe("ReplayControlDialSettings", () => {
       "jump-to-race-start",
       "jump-to-my-car",
       "none",
+      "focus-on-leader",
+      "focus-on-incident",
+      "focus-on-most-exciting",
     ]);
+  });
+
+  it.each(["focus-on-leader", "focus-on-incident", "focus-on-most-exciting"])(
+    "should keep the Focus gesture %s in every slot (#1806)",
+    (gesture) => {
+      const dial = ReplayControlDialSettings.parse({
+        pressAction: gesture,
+        longPressAction: gesture,
+        tapAction: gesture,
+        longTouchAction: gesture,
+      });
+
+      expect([dial.pressAction, dial.longPressAction, dial.tapAction, dial.longTouchAction]).toEqual([
+        gesture,
+        gesture,
+        gesture,
+        gesture,
+      ]);
+    },
+  );
+
+  it.each([
+    "mode-default",
+    "play-pause",
+    "set-1x-play",
+    "reverse",
+    "jump-to-live",
+    "jump-to-race-start",
+    "jump-to-my-car",
+    "none",
+  ])("should still read every value stored before the Focus gestures, %s, as itself", (gesture) => {
+    expect(ReplayControlDialSettings.parse({ tapAction: gesture }).tapAction).toBe(gesture);
+  });
+
+  it("should read Camera Controls' legacy focus-on-exiting as the slot's default: it was never a Replay Control value", () => {
+    expect(ReplayControlDialSettings.parse({ pressAction: "focus-on-exiting" }).pressAction).toBe("play-pause");
   });
 
   it("should keep the two new gesture values in every slot", () => {

@@ -1,7 +1,6 @@
 import {
   applyGraphicTransform,
   assembleIcon,
-  CAR_SELECTOR_PROFILE,
   CommonSettings,
   computeGraphicArea,
   DIMMED_OPACITY,
@@ -22,11 +21,9 @@ import {
   parseSvgViewBox,
   type PressShape,
   renderIconTemplate,
-  requestProfileSwitch,
   resolveBorderSettings,
   resolveGraphicSettings,
   resolveIconColors,
-  resolveProfileNameForDevice,
   resolveTitleSettings,
   svgToDataUri,
 } from "@iracedeck/deck-core";
@@ -81,9 +78,7 @@ import tvMixedSvg from "@iracedeck/icons/camera-select/tv-mixed.svg";
 import tvStaticSvg from "@iracedeck/icons/camera-select/tv-static.svg";
 import {
   type CameraGroup,
-  getAllCarNumbers,
   getCameraGroupsFromSessionInfo,
-  getCarNumberRawByCarNumber,
   getCarNumberRawFromSessionInfo,
 } from "@iracedeck/iracing-sdk";
 import { requestCameraSwitch } from "@iracedeck/replay-engine";
@@ -101,9 +96,25 @@ import {
 } from "../../icons/status-bar.js";
 import { carCycleBindingKey } from "../../shared/car-cycle-bindings.js";
 import { noteCameraKeyTap } from "../../shared/car-cycle-focus.js";
-import { computeCarNumberTarget } from "../../shared/car-cycling.js";
-import { setSelectIntent } from "../../shared/car-select-intent.js";
-import { availableProfilesForDevice, deviceProfilesUpdate } from "../../shared/profile-entries.js";
+import { carPickFields } from "../../shared/car-pick-settings.js";
+import {
+  canAskFocusOn,
+  canAskMyCar,
+  canStepCarNumber,
+  type CarPickReads,
+  FOCUS_ON_SWITCH_NAMES,
+  type FocusOnTarget,
+  pressFocusSelectCar,
+  resolveMyCar,
+  resolveSwitchCarNumberRaw,
+  sendCarNumber,
+  sendCarNumberStep,
+  sendFocusOn,
+  sendMyCar,
+  sendSwitchByCarNumber,
+  sendSwitchByPosition,
+} from "../../shared/car-picks.js";
+import { deviceProfilesUpdate } from "../../shared/profile-entries.js";
 import { unavailableLook } from "../../shared/unavailable-look.js";
 import {
   autoGroupNames,
@@ -119,8 +130,9 @@ import {
   toggleAutoGroup,
   updateAutoGroupSettings,
 } from "./auto-group.js";
+import { dialModeUpdate, readDialMode, resolvedDialMode, storedDialMode } from "./camera-dial-default.js";
 import type { CarouselGlyph } from "./camera-dial-render.js";
-import { CameraDialSurface, dialOffersAutoGroup, DialSettings } from "./camera-dial-surface.js";
+import { CameraDialSurface, type DialMode, dialOffersAutoGroup, DialSettings } from "./camera-dial-surface.js";
 import {
   CAMERA_GROUPS_SETTING_KEY,
   CHANGE_CAMERA_GROUPS,
@@ -189,7 +201,6 @@ const TARGET_VALUES = [
 type CycleTarget = (typeof CYCLE_TARGET_VALUES)[number];
 type Target = (typeof TARGET_VALUES)[number];
 type Direction = "next" | "previous";
-type FocusOnTarget = "focus-on-leader" | "focus-on-incident" | "focus-on-most-exciting";
 
 /** Who asked for a camera switch (#1428 / #1435): the key or dial context, and how the waiter's log names it. */
 interface CameraSwitchAsk {
@@ -212,13 +223,6 @@ const CYCLE_SWITCH_NAMES: Record<Exclude<CycleTarget, "cycle-sub-camera" | "cycl
   "cycle-camera": "camera group",
   "cycle-car": "car number",
   "cycle-driving": "driving camera",
-};
-
-/** What a focus one-shot's switch is called in the waiter's log. */
-const FOCUS_ON_SWITCH_NAMES: Record<FocusOnTarget, string> = {
-  "focus-on-leader": "leader",
-  "focus-on-incident": "incident",
-  "focus-on-most-exciting": "most exciting car",
 };
 
 /**
@@ -579,58 +583,11 @@ export function isCycleCameraUnavailable(enabledGroupNames: string[], sessionGro
  */
 export const CycleIconModeField = z.enum(["next", "current"]).default("next").catch("next");
 
-/**
- * @internal Exported for testing
- *
- * Reads a stored Switch by Car Number value as the digits the user typed,
- * leading zeros kept (#1353). The field has always stored its text; until
- * #1353 the schema coerced that text to an integer, which is where the zeros
- * went. Digits are therefore kept exactly as stored. Any other stored value is
- * read the way that schema read it — as a number, so `"7.0"` is still car 7
- * rather than the car 70 its digits would spell — and what it refused, an
- * empty field included, reads as `"0"`, the old default.
- */
-export function normalizeCarNumber(value: unknown): string {
-  const stored = typeof value === "string" ? value.trim() : value;
-
-  if (typeof stored === "string" && /^[0-9]+$/.test(stored)) return stored;
-
-  const legacy = typeof stored === "string" || typeof stored === "number" ? Number(stored) : Number.NaN;
-
-  return Number.isSafeInteger(legacy) && legacy >= 0 ? String(legacy) : "0";
-}
-
-/**
- * @internal Exported for testing
- *
- * Switch by Car Number's target, a digit string so `07` and `7` stay different
- * cars (#1353). It cannot fail a parse, so an odd stored value never resets
- * the key's mode. The PI stores digits only (`irdDigitsOnly`), which a build
- * from before #1353 coerces back to an integer: a downgrade returns to the old
- * behaviour rather than to a failed parse.
- */
-export const CarNumberField = z.preprocess(normalizeCarNumber, z.string()).default("0");
-
-/**
- * @internal Exported for testing
- *
- * The number a Switch by Car Number press sends for the parsed `carNumber`
- * setting, or `null` to send nothing (#1353). iRacing's camera broadcast takes
- * `CarNumberRaw`, which the session's roster states for every car, so the
- * roster is asked first. A number without a leading zero that the roster does
- * not list is sent as the integer it is — the raw number of such a car, and
- * what the key sent before — which covers a roster that has not caught up. It
- * is sent only up to four digits, the longest a raw number gets: the broadcast
- * carries it in 16 bits, and a longer one would arrive as some other number.
- * A number with a leading zero that the roster does not list is not sent.
- */
-export function resolveSwitchCarNumberRaw(sessionInfo: unknown, carNumber: string): number | null {
-  const fromRoster = getCarNumberRawByCarNumber(sessionInfo, carNumber);
-
-  if (fromRoster !== null) return fromRoster;
-
-  return /^(0|[1-9][0-9]{0,3})$/.test(carNumber) ? Number(carNumber) : null;
-}
+// Moved to the shared car picks (#1806), where Replay Control reads the same
+// fields; re-exported so existing importers (and tests) keep their
+// `camera-controls.js` import path.
+export { CarNumberField, normalizeCarNumber } from "../../shared/car-pick-settings.js";
+export { resolveSwitchCarNumberRaw } from "../../shared/car-picks.js";
 
 /**
  * @internal Exported for testing
@@ -643,9 +600,11 @@ export const CameraControlsSettingsFields = {
   // Cycle-specific
   direction: z.enum(["next", "previous"]).default("next"),
   cameraGroupSubset: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
-  // Focus-specific
-  position: z.coerce.number().int().min(1).default(1),
-  carNumber: CarNumberField,
+  // Focus-specific. The car picks' fields — Switch by Position's `position`,
+  // Switch by Car Number's `carNumber`, Focus Select Car's
+  // `focusSelectorProfile` and its runtime `_deviceProfiles` — are one
+  // definition with Replay Control's (#1806).
+  ...carPickFields,
   cameraState: z.coerce.number().int().min(0).default(0),
   // Cycle-camera-specific (#959): what a Cycle Camera key's icon shows.
   cycleIconMode: CycleIconModeField,
@@ -658,16 +617,6 @@ export const CameraControlsSettingsFields = {
   // key's mode through the full-defaults fallback in parseSettings.
   autoGroupSubset: AutoGroupSubsetField,
   autoGroupPick: AutoGroupPickField,
-  // focus-select-car (#790): the profile the press switches to. May hold a
-  // device-suffixed manifest name, a legacy name, or a name suffixed for
-  // another device — resolved at press time.
-  focusSelectorProfile: z.string().default(CAR_SELECTOR_PROFILE),
-  /**
-   * Runtime-populated list of profiles available for this button's device,
-   * pushed for the PI dropdown as `{ name, label }` entries (#753 shape).
-   * Not user-editable.
-   */
-  _deviceProfiles: z.array(z.union([z.string(), z.object({ name: z.string(), label: z.string() })])).optional(),
   // Dial-surface settings (#803), under the `dial` root so the two surfaces'
   // keys can't collide. catch: garbage inside the dial subtree (e.g. a value
   // written by a newer plugin version after a downgrade) degrades to dial
@@ -1196,6 +1145,35 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   /** Settings per action context for telemetry-driven icon updates */
   private activeContexts = new Map<string, CameraControlsSettings>();
 
+  /**
+   * Per dial on screen, the Mode it reads while its settings store none
+   * (#1806, spec decision 5): the Mode it resolved to at its appearance — the
+   * one it stored, read on its own (a legacy `car` is `car-number`), else the
+   * default judged from the settings that appearance delivered, before the
+   * base stamped them — and since then the Mode of the newest settings that
+   * stored one this build knows. A later write that drops the Mode (a Property
+   * Inspector writing its whole form from an older view) then reads the Mode
+   * the dial had, never the default over a stored Track Order. It is read
+   * only: the Mode is written once, at the dial's appearance, while the
+   * settings store none (spec decision 5), so a settings event never writes
+   * it back — overlapping events could otherwise land an older Mode after a
+   * newer one.
+   */
+  private dialModes = new Map<string, DialMode>();
+
+  /**
+   * The dials on screen that have been delivered settings storing a Mode this
+   * build knows since their appearance — the appearance's own, or any settings
+   * event's, a superseded one included (#1806 review). The default the
+   * appearance persists ({@link persistDialDefault}) expires for such a dial:
+   * its write may be parked behind newer settings and re-run on a later
+   * delivery, and a delivery that dropped the Mode after one that stored it
+   * would otherwise get the appearance's default written over the Mode the
+   * dial remembers. Set before the base re-runs parked writes, cleared at each
+   * appearance and at disappearance.
+   */
+  private dialModeDelivered = new Set<string>();
+
   /** Per key, its image writer (#1653 review): every write to a key goes through it. */
   private keyRenders = new Map<string, KeyRender>();
 
@@ -1244,6 +1222,13 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     focusCarNumber: (carNumberRaw, contextId) =>
       this.focusCarNumber(carNumberRaw, this.dialAsk(contextId, `car number ${carNumberRaw}`)),
     focusMyCar: (contextId) => this.focusMyCar(this.dialAsk(contextId, "focus my car")),
+    // The hold preview names the car Focus My Car switches to: the same shared
+    // resolver (#1806).
+    myCarNumber: () => {
+      const myCar = resolveMyCar(this.sdkController.getSessionInfo());
+
+      return "miss" in myCar ? null : myCar.carNumber;
+    },
     changeCamera: (contextId) => this.executeCycle("cycle-camera", "next", this.dialAsk(contextId, "change camera")),
     focusOnLeader: (contextId) => this.focusOn("focus-on-leader", this.dialAsk(contextId, "focus on leader")),
     focusOnIncident: (contextId) => this.focusOn("focus-on-incident", this.dialAsk(contextId, "focus on incident")),
@@ -1287,10 +1272,33 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   }
 
   override async onWillAppear(ev: IDeckWillAppearEvent<CameraControlsSettings>): Promise<void> {
+    // The Mode the dial resolves to (#1806): the one it stores, else Cycle
+    // Camera on a new dial and Cycle by Car # on an old one. Judged BEFORE
+    // super, from the settings as the host delivered them: the base stamps a
+    // missing `addedWithVersion` into the record, after which a dial placed
+    // just now would no longer read as empty.
+    const dialMode = ev.action.isDial() ? resolvedDialMode(ev.payload.settings) : undefined;
+
+    // A new appearance starts the dial's record afresh: a Mode delivered before
+    // it says nothing about this one, and the appearance's own stored Mode is
+    // delivered with it.
+    this.dialModeDelivered.delete(ev.action.id);
+
+    if (ev.action.isDial()) this.noteDeliveredDialMode(ev.action.id, ev.payload.settings);
+
     await super.onWillAppear(ev);
 
     if (ev.action.isDial()) {
-      const settings = this.parseSettings(ev.payload.settings);
+      // AFTER super: the record `updateSettings` writes through exists only
+      // once the base has taken the appearance's settings, and this write then
+      // merges onto the stamp rather than racing it.
+      if (dialMode !== undefined) {
+        // The default for a dial storing no Mode; the stored Mode otherwise.
+        this.dialModes.set(ev.action.id, dialMode);
+        await this.persistDialDefault(ev);
+      }
+
+      const settings = this.parseSettings(ev.payload.settings, ev.action.id);
       await this.dialSurface.willAppear(ev.action, settings.dial);
       this.sdkController.subscribe(ev.action.id, (telemetry) => {
         this.dialSurface.onTelemetry(ev.action.id, telemetry);
@@ -1329,15 +1337,37 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     await super.onWillDisappear(ev);
     this.sdkController.unsubscribe(ev.action.id);
     this.dialSurface.willDisappear(ev.action.id);
+    this.dialModes.delete(ev.action.id);
+    this.dialModeDelivered.delete(ev.action.id);
     this.activeContexts.delete(ev.action.id);
     this.dropKeyRender(ev.action.id);
   }
 
   override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<CameraControlsSettings>): Promise<void> {
+    // Before super, which re-runs the writes parked behind these settings: a
+    // Mode they store expires the appearance's default for every later run,
+    // even when this event is itself superseded and the write parks again.
+    if (ev.action.isDial()) this.noteDeliveredDialMode(ev.action.id, ev.payload.settings);
+
     await super.onDidReceiveSettings(ev);
 
     if (ev.action.isDial()) {
-      const settings = this.parseSettings(ev.payload.settings);
+      // Settings that store a Mode are the dial's newest: recorded, and never
+      // written over. Settings that dropped it — a Property Inspector writing
+      // its whole form from an older view — read the Mode the dial had, and
+      // nothing is written: the Mode is persisted only at the dial's
+      // appearance (spec decision 5), since a write here could be parked
+      // behind newer settings and land an older Mode after a newer one. The
+      // Mode is read on its own, so a sibling field this build refuses never
+      // records the schema's default over it; one this build does not know
+      // keeps the Mode recorded before.
+      const stored = storedDialMode(ev.payload.settings);
+
+      if (this.dialModes.has(ev.action.id) && stored !== undefined) {
+        this.dialModes.set(ev.action.id, stored);
+      }
+
+      const settings = this.parseSettings(ev.payload.settings, ev.action.id);
 
       // The running automation's own dial: its edited list and pick order
       // apply at once (spec decision 2); any other dial's edit is ignored. An
@@ -1380,7 +1410,8 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     const settings = this.parseSettings(ev.payload.settings);
 
     if (settings.target === "focus-select-car") {
-      await this.executeFocusSelectCar(ev, settings);
+      // The shared press (#1806), the one Replay Control's key makes.
+      await pressFocusSelectCar(ev.action, settings.focusSelectorProfile, this.logger);
 
       return;
     }
@@ -1403,7 +1434,7 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   }
 
   override async onDialRotate(ev: IDeckDialRotateEvent<CameraControlsSettings>): Promise<void> {
-    const settings = this.parseSettings(ev.payload.settings);
+    const settings = this.parseSettings(ev.payload.settings, ev.action.id);
     this.dialSurface.rotate(ev.action, settings.dial, ev.payload.ticks, ev.payload.pressed === true);
   }
 
@@ -1412,20 +1443,20 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
    * classifies the release.
    */
   dialPressShape(ev: IDeckDialDownEvent<CameraControlsSettings>): PressShape {
-    return this.dialSurface.pressShape(ev.action, this.parseSettings(ev.payload.settings).dial);
+    return this.dialSurface.pressShape(ev.action, this.parseSettings(ev.payload.settings, ev.action.id).dial);
   }
 
   /** The press shape of a touch on the strip (#269), from the dial surface. */
   touchPressShape(ev: IDeckTouchTapEvent<CameraControlsSettings>): PressShape {
     return this.dialSurface.touchShape(
       ev.action,
-      this.parseSettings(ev.payload.settings).dial,
+      this.parseSettings(ev.payload.settings, ev.action.id).dial,
       ev.payload.hold === true,
     );
   }
 
   override async onDialDown(ev: IDeckDialDownEvent<CameraControlsSettings>): Promise<void> {
-    const settings = this.parseSettings(ev.payload.settings);
+    const settings = this.parseSettings(ev.payload.settings, ev.action.id);
     this.dialSurface.down(ev.action, settings.dial);
   }
 
@@ -1434,15 +1465,73 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   }
 
   override async onTouchTap(ev: IDeckTouchTapEvent<CameraControlsSettings>): Promise<void> {
-    const settings = this.parseSettings(ev.payload.settings);
+    const settings = this.parseSettings(ev.payload.settings, ev.action.id);
     await this.dialSurface.touchTap(ev.action, settings.dial, ev.payload.hold === true);
   }
 
-  private parseSettings(settings: unknown): CameraControlsSettings {
+  /**
+   * The action's settings, parsed. Read for a dial, `dial.mode` is
+   * {@link readDialMode}, put over the parse: the Mode the settings store,
+   * else the Mode the dial resolved to ({@link dialModes}; #1806), so every
+   * read agrees with the one its appearance persists, before that write lands
+   * or should it fail; a dial with no record of its own (read before it
+   * appeared) is judged from the settings in hand. Put over the parse, so the
+   * `dial` schema's whole-subtree `catch` — fired by a gesture this build does
+   * not know — never turns the dial to Cycle by Car #. The raw settings are
+   * never written. A key's read is untouched.
+   *
+   * @param settings - The context's settings as delivered
+   * @param dialContextId - The dial's context, when read for a dial
+   */
+  private parseSettings(settings: unknown, dialContextId?: string): CameraControlsSettings {
     const { migrated } = migrateFocusOnExitingToMostExciting(settings);
     const parsed = CameraControlsSettings.safeParse(migrated);
+    const data = parsed.success ? parsed.data : CameraControlsSettings.parse({});
 
-    return parsed.success ? parsed.data : CameraControlsSettings.parse({});
+    if (dialContextId === undefined) return data;
+
+    // Assigned rather than returned as a literal: the single-policy scan carries
+    // camera-key taint by function name, and a returned literal built from this
+    // read would taint every action's parseSettings (#1806).
+    data.dial = { ...data.dial, mode: readDialMode(settings, this.dialModes.get(dialContextId)) };
+
+    return data;
+  }
+
+  /**
+   * Store the Mode the dial resolved to at its appearance ({@link dialModes}:
+   * the Mode it stored, else the default; #1806, spec decision 5), through
+   * `updateSettings` (#1761): written only while the dial's newest settings
+   * still store no Mode, so a stored Mode — the user's or this write's own —
+   * is never rewritten, and an echo of it writes nothing. A write behind newer
+   * settings is re-run on them, and expires once any settings delivered to the
+   * dial have stored a Mode ({@link dialModeDelivered}): re-run on a later
+   * delivery that dropped it, it would otherwise write the appearance's Mode
+   * over the newer one the dial remembers. Called from the appearance alone: a
+   * settings event that drops the Mode reads the remembered one and writes
+   * nothing. A failed write is warned there and never thrown: every read
+   * resolves the same Mode meanwhile.
+   */
+  private async persistDialDefault(ev: IDeckWillAppearEvent<CameraControlsSettings>): Promise<void> {
+    const contextId = ev.action.id;
+    const mode = this.dialModes.get(contextId);
+
+    if (mode === undefined) return;
+
+    const write = dialModeUpdate(mode);
+
+    // Reads state only, so it stays pure for the re-runs `updateSettings` may make.
+    const update = (current: Readonly<Record<string, unknown>>) =>
+      this.dialModeDelivered.has(contextId) ? undefined : write(current);
+
+    if (await this.updateSettings(ev, update)) {
+      this.logger.debug(`Dial ${contextId} stores no Mode; persisted its Mode "${mode}"`);
+    }
+  }
+
+  /** Records that settings storing a Mode this build knows reached the dial ({@link dialModeDelivered}). */
+  private noteDeliveredDialMode(contextId: string, settings: unknown): void {
+    if (storedDialMode(settings) !== undefined) this.dialModeDelivered.add(contextId);
   }
 
   /**
@@ -1587,16 +1676,28 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     // nothing to send, and never replaces a switch waiting behind a jump.
     if (target === "cycle-camera" && !this.cycleCameraHasTarget(cameraGroupSubset)) return;
 
+    // Nor does a Cycle by Car # press with no telemetry or no car to step to
+    // (`canStepCarNumber`, which warns): the step itself is worked out again
+    // when the switch goes out.
+    if (target === "cycle-car" && !canStepCarNumber(this.carPickReads())) return;
+
+    // Cycle by Car # is the shared car-number step (#1806), the one Replay
+    // Control's Car # Next / Previous keys make: worked out when the switch
+    // goes out, and with no car to step to nothing is sent — there is no
+    // fallback to iRacing's own car cycle.
     this.requestSwitch(
       ask,
       { by: target, name: `${direction} ${CYCLE_SWITCH_NAMES[target]}`, changesCar: target === "cycle-car" },
-      () => this.sendCycle(target, direction, cameraGroupSubset),
+      () =>
+        target === "cycle-car"
+          ? sendCarNumberStep(direction, this.carPickReads())
+          : this.sendCycle(target, direction, cameraGroupSubset),
     );
   }
 
-  /** A Cycle Camera, Cycle by Car # or Cycle Driving Cam step, from the camera as it is when the switch goes out. */
+  /** A Cycle Camera or Cycle Driving Cam step, from the camera as it is when the switch goes out. */
   private sendCycle(
-    target: Exclude<CycleTarget, "cycle-sub-camera" | "cycle-track-order">,
+    target: Exclude<CycleTarget, "cycle-sub-camera" | "cycle-track-order" | "cycle-car">,
     direction: Direction,
     cameraGroupSubset?: string | Record<string, unknown>,
   ): void {
@@ -1611,7 +1712,6 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     const camera = getCommands().camera;
     const carIdx = telemetry.CamCarIdx ?? 0;
     const groupNum = telemetry.CamGroupNumber ?? 1;
-    const cameraNum = telemetry.CamCameraNumber ?? 1;
     const dir = direction === "next" ? 1 : -1;
 
     switch (target) {
@@ -1650,40 +1750,6 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
           // number, switches as usual.
           this.logger.info("Camera group switch skipped: the focused car has no car number");
           this.logger.debug(`carIdx: ${carIdx}, targetGroup: ${nextEntry.groupNum}`);
-        }
-
-        break;
-      }
-      case "cycle-car": {
-        // Cycle to the neighbouring car by ascending car number and focus it BY
-        // NUMBER — the same switchNum-not-switchPos correction the other cycle
-        // branches use (issue #803). cycleCar's switchPos(carIdx ± 1) treats the
-        // car INDEX as a race POSITION, so it lands on whatever car sits at that
-        // position and stalls when the focused (pace) car has no valid position.
-        // Reuses the dial car-number mode's walk (computeCarNumberTarget) over
-        // the same competitor list so both surfaces agree — every car the
-        // session has had, departed ones included, since a switch to one
-        // works (#1281); falls back to the raw cycle helper only out of
-        // session (no car list). The walk takes CamCarIdx as read, as the
-        // dial does, rather than `carIdx`, whose `?? 0` gives the raw SDK
-        // calls the number they need: car index 0 is a listed competitor in
-        // a session with no pace car, so an unknown camera car read as 0
-        // would step from that car instead of entering at an end (#1072).
-        const sessionInfo = this.sdkController.getSessionInfo();
-        const cars = getAllCarNumbers(sessionInfo, true, true);
-        const targetCar = computeCarNumberTarget(telemetry.CamCarIdx, cars, direction);
-
-        if (targetCar) {
-          const success = camera.switchNum(targetCar.carNumberRaw, groupNum, cameraNum);
-          this.logger.info("Car switched");
-          this.logger.debug(`Result: ${success}, direction: ${direction}, carNumberRaw: ${targetCar.carNumberRaw}`);
-        } else if (cars.length === 0) {
-          // Only fall back to the raw SDK cycle out of session (no car list).
-          // When the focused car is the only one listed there is nowhere to
-          // go, so do nothing — matching the dial's no-fallback contract.
-          const success = camera.cycleCar(carIdx, dir);
-          this.logger.info("Car cycled (fallback)");
-          this.logger.debug(`Result: ${success}, direction: ${direction}`);
         }
 
         break;
@@ -1802,41 +1868,33 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   }
 
   /**
-   * Center the camera on the player's own car — the Focus Your Car mode. Shared
-   * by the keypad `focus-your-car` mode and the dial's Focus My Car press
-   * gesture (#803) so both go through one SDK dispatch. Reads its own telemetry
-   * so the dial can call it without a settings object.
+   * What the shared car picks read when their send goes out (#1806): this
+   * action's logger and SDK reads.
    */
-  private focusMyCar(ask: CameraSwitchAsk): void {
-    this.requestSwitch(ask, { by: "focus-your-car", name: "my car", changesCar: true }, () => this.sendFocusMyCar());
+  private carPickReads(): CarPickReads {
+    return {
+      logger: this.logger,
+      telemetry: () => this.sdkController.getCurrentTelemetry(),
+      sessionInfo: () => this.sdkController.getSessionInfo(),
+    };
   }
 
-  /** Focus Your Car's switch, worked out when it goes out. */
-  private sendFocusMyCar(): void {
-    const telemetry = this.sdkController.getCurrentTelemetry();
+  /**
+   * Center the camera on the player's own car — the Focus Your Car mode. Shared
+   * by the keypad `focus-your-car` mode and the dial's Focus My Car press
+   * gesture (#803). The car is the shared pick Replay Control's Jump to My Car
+   * makes too (#1806): `DriverCarIdx` from the session info, so no telemetry
+   * is needed, sent with the group and camera kept. With no player's car the
+   * press warns and asks nothing of the waiter (`canAskMyCar`), so it never
+   * replaces a switch waiting behind a replay jump; the send resolves the car
+   * again when it goes out.
+   */
+  private focusMyCar(ask: CameraSwitchAsk): void {
+    if (!canAskMyCar(this.carPickReads())) return;
 
-    if (!telemetry) {
-      this.logger.warn("No telemetry available for focus on your car");
-
-      return;
-    }
-
-    const playerCarIdx = telemetry.PlayerCarIdx ?? 0;
-    const sessionInfo = this.sdkController.getSessionInfo();
-    const carNumberRaw = sessionInfo ? getCarNumberRawFromSessionInfo(sessionInfo, playerCarIdx) : null;
-
-    if (carNumberRaw === null) {
-      this.logger.warn("Cannot focus on your car: car number not found in session info");
-
-      return;
-    }
-
-    const camera = getCommands().camera;
-    const groupNum = telemetry.CamGroupNumber ?? 1;
-    const cameraNum = telemetry.CamCameraNumber ?? 1;
-    const success = camera.switchNum(carNumberRaw, groupNum, cameraNum);
-    this.logger.info("Focus on your car executed");
-    this.logger.debug(`Result: ${success}, carNumberRaw: ${carNumberRaw}`);
+    this.requestSwitch(ask, { by: "focus-your-car", name: "my car", changesCar: true }, () =>
+      sendMyCar(this.carPickReads()),
+    );
   }
 
   /**
@@ -1846,95 +1904,41 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
    * preview uses, rather than dispatching a bare position through `switchPos`
    * (which iRacing resolves against its own OFFICIAL position order — a
    * mismatch in tow/finish/freeze cases would otherwise focus a different car
-   * than the one previewed). Reuses the keypad Switch by Car Number command
-   * surface, reading the active camera group / sub-camera from telemetry so
-   * the angle is preserved.
+   * than the one previewed).
    *
    * The car is the one the dial resolved at the detent, from the order its
-   * strip previewed; the angle is read when the switch goes out.
+   * strip previewed. The send is the shared one Replay Control's dials make
+   * (#1806), `switchNum(raw, 0, 0)`: the group and camera on screen are kept
+   * by iRacing itself, so it needs no telemetry.
    */
   private focusCarNumber(carNumberRaw: number, ask: CameraSwitchAsk): void {
-    this.requestSwitch(ask, { by: "focus-car-number", name: `car number ${carNumberRaw}`, changesCar: true }, () =>
-      this.sendFocusCarNumber(carNumberRaw),
-    );
-  }
-
-  /** The dial's focus-by-car-number switch, its angle read when it goes out. */
-  private sendFocusCarNumber(carNumberRaw: number): void {
-    const telemetry = this.sdkController.getCurrentTelemetry();
-
-    if (!telemetry) {
-      this.logger.warn("No telemetry available for camera focus by car number");
-
-      return;
-    }
-
-    const camera = getCommands().camera;
-    const groupNum = telemetry.CamGroupNumber ?? 1;
-    const cameraNum = telemetry.CamCameraNumber ?? 1;
-    const success = camera.switchNum(carNumberRaw, groupNum, cameraNum);
-    this.logger.info("Camera dial focus by car number");
-    this.logger.debug(`Result: ${success}, carNumberRaw: ${carNumberRaw}`);
+    this.requestSwitch(ask, { by: "focus-car-number", name: `car number ${carNumberRaw}`, changesCar: true }, () => {
+      const success = sendCarNumber(carNumberRaw);
+      this.logger.info("Camera dial focus by car number");
+      this.logger.debug(`Result: ${success}, carNumberRaw: ${carNumberRaw}`);
+    });
   }
 
   /**
    * The parameterless focus one-shots (leader / incident / most-exciting) —
-   * shared by the keypad focus modes and the dial's focus gestures (#803), each
-   * reusing the same SDK camera command.
+   * shared by the keypad focus modes and the dial's focus gestures (#803), and
+   * with Replay Control (#1806): the send is the shared `sendFocusOn`, its
+   * angle read when it goes out.
    */
   private focusOn(target: FocusOnTarget, ask: CameraSwitchAsk): void {
     this.requestSwitch(ask, { by: target, name: FOCUS_ON_SWITCH_NAMES[target], changesCar: true }, () =>
-      this.sendFocusOn(target),
+      sendFocusOn(target, this.carPickReads()),
     );
   }
 
-  /** A focus one-shot's switch, its angle read when it goes out. */
-  private sendFocusOn(target: FocusOnTarget): void {
-    const telemetry = this.sdkController.getCurrentTelemetry();
-
-    if (!telemetry) {
-      this.logger.warn("No telemetry available for camera focus");
-
-      return;
-    }
-
-    const camera = getCommands().camera;
-    const groupNum = telemetry.CamGroupNumber ?? 1;
-    const cameraNum = telemetry.CamCameraNumber ?? 1;
-
-    switch (target) {
-      case "focus-on-leader": {
-        const success = camera.focusOnLeader(groupNum, cameraNum);
-        this.logger.info("Focus on leader executed");
-        this.logger.debug(`Result: ${success}`);
-
-        return;
-      }
-      case "focus-on-incident": {
-        const success = camera.focusOnIncident(groupNum, cameraNum);
-        this.logger.info("Focus on incident executed");
-        this.logger.debug(`Result: ${success}`);
-
-        return;
-      }
-      case "focus-on-most-exciting": {
-        const success = camera.focusOnMostExciting(groupNum, cameraNum);
-        this.logger.info("Focus on most exciting executed");
-        this.logger.debug(`Result: ${success}`);
-
-        return;
-      }
-    }
-  }
-
+  /**
+   * The focus modes' press. Every mode but Focus Your Car keeps its
+   * telemetry check at the press, as before; Focus Your Car reads the session
+   * info, so it needs none (#1806, the my-car pick shared with Replay Control),
+   * and checks there is a player's car instead ({@link focusMyCar}).
+   */
   private executeFocus(settings: CameraControlsSettings, ask: CameraSwitchAsk): void {
-    const telemetry = this.sdkController.getCurrentTelemetry();
-
-    if (!telemetry) {
-      this.logger.warn("No telemetry available for camera focus");
-
-      return;
-    }
+    if (settings.target !== "focus-your-car" && !canAskFocusOn(this.carPickReads())) return;
 
     switch (settings.target) {
       case "focus-your-car": {
@@ -1952,12 +1956,9 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
       case "switch-by-position": {
         const { position } = settings;
 
-        this.requestSwitch(ask, { by: "switch-by-position", name: `position ${position}`, changesCar: true }, () => {
-          const { groupNum, cameraNum } = this.currentAngle();
-          const success = getCommands().camera.switchPos(position, groupNum, cameraNum);
-          this.logger.info("Switch by position executed");
-          this.logger.debug(`Result: ${success}, position: ${position}`);
-        });
+        this.requestSwitch(ask, { by: "switch-by-position", name: `position ${position}`, changesCar: true }, () =>
+          sendSwitchByPosition(position, this.carPickReads()),
+        );
         break;
       }
       case "switch-by-car-number": {
@@ -1973,12 +1974,9 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
           break;
         }
 
-        this.requestSwitch(ask, { by: "switch-by-car-number", name: `car #${carNumber}`, changesCar: true }, () => {
-          const { groupNum, cameraNum } = this.currentAngle();
-          const success = getCommands().camera.switchNum(carNumberRaw, groupNum, cameraNum);
-          this.logger.info("Switch by car number executed");
-          this.logger.debug(`Result: ${success}, carNumber: ${carNumber}, carNumberRaw: ${carNumberRaw}`);
-        });
+        this.requestSwitch(ask, { by: "switch-by-car-number", name: `car #${carNumber}`, changesCar: true }, () =>
+          sendSwitchByCarNumber(carNumberRaw, carNumber, this.carPickReads()),
+        );
         break;
       }
       case "set-camera-state": {
@@ -1992,38 +1990,6 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
         break;
       }
     }
-  }
-
-  /**
-   * focus-select-car press (#790): arm the per-device focus intent and open
-   * the Car Selector profile — each car press there focuses the camera and
-   * stays on the grid; the grid's Back key returns here. The intent is only
-   * set when a selector profile actually resolves for this device, so a
-   * device without bundled profiles never carries a dangling intent.
-   */
-  private async executeFocusSelectCar(
-    ev: IDeckKeyDownEvent<CameraControlsSettings>,
-    settings: CameraControlsSettings,
-  ): Promise<void> {
-    const stored = settings.focusSelectorProfile.trim() || CAR_SELECTOR_PROFILE;
-    const available = availableProfilesForDevice(ev.action.deviceType);
-    const profile =
-      resolveProfileNameForDevice(stored, ev.action.deviceType, available) ??
-      resolveProfileNameForDevice(CAR_SELECTOR_PROFILE, ev.action.deviceType, available);
-
-    if (!profile) {
-      this.logger.warn(
-        `No car-selector profile available for device ${ev.action.deviceId ?? "(unknown)"}; ignoring press`,
-      );
-
-      return;
-    }
-
-    setSelectIntent(ev.action.deviceId, { action: "focus-camera" });
-    this.logger.info("Focus car selector opened");
-    this.logger.debug(`Switching device ${ev.action.deviceId ?? "(unknown)"} to profile "${profile}"`);
-    // Page 0: named switches always open a profile on its first page (#754).
-    await requestProfileSwitch(ev.action.deviceId, profile, 0);
   }
 
   /**
@@ -2044,17 +2010,6 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
         (current) => this.parseSettings(current).target === "focus-select-car",
       ),
     );
-  }
-
-  /**
-   * The camera group and sub-camera on screen, read when a switch goes out:
-   * the angle a car switch keeps. The fallbacks are the ones each mode read
-   * at the press before #1428 / #1435.
-   */
-  private currentAngle(): { groupNum: number; cameraNum: number } {
-    const telemetry = this.sdkController.getCurrentTelemetry();
-
-    return { groupNum: telemetry?.CamGroupNumber ?? 1, cameraNum: telemetry?.CamCameraNumber ?? 1 };
   }
 
   /**

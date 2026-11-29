@@ -5,13 +5,21 @@ import { getCommands } from "@iracedeck/deck-iracing";
 import {
   getAllCarNumbers,
   getCameraGroupsFromSessionInfo,
+  getCarNumberFromSessionInfo,
   getCarNumberRawFromSessionInfo,
   type SessionInfo,
   type TelemetryData,
 } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
-import { beginReplayJump, pressReplayCommand, runReplayJump } from "@iracedeck/replay-engine";
 import {
+  beginReplayJump,
+  pressReplayCommand,
+  type ReplaySettledOutcome,
+  requestCameraSwitch,
+  runReplayJump,
+} from "@iracedeck/replay-engine";
+import {
+  _resetCameraSwitchWaiter,
   claimReplayCursor,
   type FakeReplay,
   fakeReplay,
@@ -23,6 +31,15 @@ import z from "zod";
 
 import { borderColorForState, statusBarNA, statusBarOff, statusBarOn } from "../../icons/status-bar.js";
 import { CAR_CYCLE_BINDING_KEYS } from "../../shared/car-cycle-bindings.js";
+import {
+  pressFocusSelectCar,
+  sendCarNumber,
+  sendCarNumberStep,
+  sendFocusOn,
+  sendMyCar,
+  sendSwitchByCarNumber,
+  sendSwitchByPosition,
+} from "../../shared/car-picks.js";
 import { _resetSelectIntents, getSelectIntent } from "../../shared/car-select-intent.js";
 import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
@@ -33,6 +50,7 @@ import { _resetAutoGroup, autoGroupOwner } from "./auto-group.js";
 import {
   AUTO_GROUP_TITLE,
   autoGroupKeyState,
+  CAMERA_CONTROLS_UUID,
   CAMERA_GROUP_MAP,
   CAMERA_GROUPS_SETTING_KEY,
   CameraControls,
@@ -61,7 +79,9 @@ import {
   resolveSwitchCarNumberRaw,
   SUB_CAMERA_BINDING_KEYS,
 } from "./camera-controls.js";
+import { readDialMode } from "./camera-dial-default.js";
 import { DialSettings } from "./camera-dial-surface.js";
+import { migrateFocusOnExitingToMostExciting } from "./migrate-focus-on-exiting.js";
 
 // Every CameraControls registers an Auto Group listener in auto-group.ts's
 // module-level set; dispose each after its test so no later toggle redraws
@@ -187,6 +207,23 @@ vi.mock("../../shared/profile-entries.js", async (importOriginal) => ({
   availableProfilesForDevice: vi.fn(() => ["iRaceDeck Car Selector XL"]),
 }));
 
+// The shared car picks (#1806), each a spy over the real function: the action
+// must reach the camera through them, and the sends still run for real.
+vi.mock("../../shared/car-picks.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../shared/car-picks.js")>();
+
+  return {
+    ...actual,
+    sendCarNumber: vi.fn(actual.sendCarNumber),
+    sendCarNumberStep: vi.fn(actual.sendCarNumberStep),
+    sendFocusOn: vi.fn(actual.sendFocusOn),
+    sendMyCar: vi.fn(actual.sendMyCar),
+    sendSwitchByCarNumber: vi.fn(actual.sendSwitchByCarNumber),
+    sendSwitchByPosition: vi.fn(actual.sendSwitchByPosition),
+    pressFocusSelectCar: vi.fn(actual.pressFocusSelectCar),
+  };
+});
+
 vi.mock("@iracedeck/iracing-sdk", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@iracedeck/iracing-sdk")>();
 
@@ -210,8 +247,12 @@ vi.mock("@iracedeck/sim-events-iracing", () => ({
   getLiveRacePositions: vi.fn(() => null),
 }));
 
-const { mockGetGlobalSettings, mockCamera, autoGroupSdk } = vi.hoisted(() => ({
+const { mockGetGlobalSettings, mockCamera, autoGroupSdk, realSettingsParse } = vi.hoisted(() => ({
   mockGetGlobalSettings: vi.fn(() => ({})),
+  // While `on`, a schema the CommonSettings mock extends parses through the
+  // REAL fields it was extended with, instead of by identity, so an action's
+  // own read meets their `.catch`es (#1806).
+  realSettingsParse: { on: false },
   // The SDK controller the Auto Group automation subscribes to (#1656); while
   // null, `getController` is the real one.
   autoGroupSdk: { controller: null as unknown },
@@ -264,10 +305,12 @@ vi.mock("@iracedeck/deck-core", async () => ({
   createHoldPreview: (await import("@iracedeck/deck-core/testing")).createHoldPreview,
   NOOP_HOLD_PREVIEW: (await import("@iracedeck/deck-core/testing")).NOOP_HOLD_PREVIEW,
   CommonSettings: {
-    extend: (_fields: unknown) => {
+    extend: (fields: z.ZodRawShape) => {
+      const real = z.object(fields);
       const schema = {
-        parse: (data: Record<string, unknown>) => ({ ...data }),
-        safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
+        parse: (data: Record<string, unknown>) => (realSettingsParse.on ? real.parse(data) : { ...data }),
+        safeParse: (data: Record<string, unknown>) =>
+          realSettingsParse.on ? real.safeParse(data) : { success: true, data: { ...data } },
       };
 
       return schema;
@@ -1917,8 +1960,9 @@ describe("cycle-car focuses the neighbour by car number (pace-car recovery #803)
     } as never);
 
     // Pace car (carIdx 0) isn't in the number list → re-enter at the first car
-    // (#7), keeping the current camera group 9 / sub-camera 2. NOT switchPos-by-carIdx.
-    expect(mockCamera.switchNum).toHaveBeenCalledWith(7, 9, 2);
+    // (#7). NOT switchPos-by-carIdx. The step is the shared one Replay Control
+    // makes (#1806): `switchNum(raw, 0, 0)`, iRacing keeping the group and camera.
+    expect(mockCamera.switchNum).toHaveBeenCalledWith(7, 0, 0);
     expect(mockCamera.cycleCar).not.toHaveBeenCalled();
   });
 
@@ -1933,7 +1977,7 @@ describe("cycle-car focuses the neighbour by car number (pace-car recovery #803)
       payload: { settings: { target: "cycle-car", direction: "previous" } },
     } as never);
 
-    expect(mockCamera.switchNum).toHaveBeenCalledWith(12, 9, 2);
+    expect(mockCamera.switchNum).toHaveBeenCalledWith(12, 0, 0);
   });
 
   it("steps to the adjacent car by number for a normally-classified focused car", async () => {
@@ -1948,7 +1992,7 @@ describe("cycle-car focuses the neighbour by car number (pace-car recovery #803)
     } as never);
 
     // Focused car #7 (carIdx 5) → next by number → #12.
-    expect(mockCamera.switchNum).toHaveBeenCalledWith(12, 9, 2);
+    expect(mockCamera.switchNum).toHaveBeenCalledWith(12, 0, 0);
   });
 
   it("focuses a car that left the world rather than skipping it (#1281)", async () => {
@@ -1976,7 +2020,7 @@ describe("cycle-car focuses the neighbour by car number (pace-car recovery #803)
       payload: { settings: { target: "cycle-car", direction: "next" } },
     } as never);
 
-    expect(mockCamera.switchNum).toHaveBeenCalledWith(12, 9, 2);
+    expect(mockCamera.switchNum).toHaveBeenCalledWith(12, 0, 0);
   });
 
   it("walks the whole field in the post-race snapshot shape, every car not in the world (#1281)", async () => {
@@ -2013,17 +2057,15 @@ describe("cycle-car focuses the neighbour by car number (pace-car recovery #803)
       payload: { settings: { target: "cycle-car", direction: "previous" } },
     } as never);
 
-    expect(mockCamera.switchNum).toHaveBeenNthCalledWith(1, 12, 9, 2);
-    expect(mockCamera.switchNum).toHaveBeenNthCalledWith(2, 30, 9, 2); // wraps below #7 to #30
+    expect(mockCamera.switchNum).toHaveBeenNthCalledWith(1, 12, 0, 0);
+    expect(mockCamera.switchNum).toHaveBeenNthCalledWith(2, 30, 0, 0); // wraps below #7 to #30
     // The competitor list: (sessionInfo, excludePaceCar, excludeSpectators).
     expect(vi.mocked(getAllCarNumbers)).toHaveBeenLastCalledWith(expect.anything(), true, true);
   });
 
   it("does nothing when the focused car is the only one listed — no raw-cycle fallback", async () => {
     // Cars exist in session info but the focused one is the whole list, so
-    // there is nowhere to go. The raw cycleCar fallback is reserved for the
-    // true out-of-session case (empty car list), matching the dial's
-    // no-fallback contract.
+    // there is nowhere to go, matching the dial's no-fallback contract.
     const action = track(new CameraControls());
     sdk(action).getCurrentTelemetry.mockReturnValue({ CamCarIdx: 5, CamGroupNumber: 9, CamCameraNumber: 2 });
     sdk(action).getSessionInfo.mockReturnValue({});
@@ -2038,7 +2080,9 @@ describe("cycle-car focuses the neighbour by car number (pace-car recovery #803)
     expect(mockCamera.cycleCar).not.toHaveBeenCalled();
   });
 
-  it("falls back to cycleCar when the field is empty (out of session)", async () => {
+  it("sends nothing when the field is empty (out of session): no cycleCar fallback (#1806)", async () => {
+    // iRacing's own car cycle takes a car index for a race position, so the
+    // shared step has no fallback to it, as Replay Control's Car # keys never had.
     const action = track(new CameraControls());
     sdk(action).getCurrentTelemetry.mockReturnValue({ CamCarIdx: 3, CamGroupNumber: 9, CamCameraNumber: 2 });
     sdk(action).getSessionInfo.mockReturnValue({});
@@ -2049,7 +2093,7 @@ describe("cycle-car focuses the neighbour by car number (pace-car recovery #803)
       payload: { settings: { target: "cycle-car", direction: "next" } },
     } as never);
 
-    expect(mockCamera.cycleCar).toHaveBeenCalledWith(3, 1);
+    expect(mockCamera.cycleCar).not.toHaveBeenCalled();
     expect(mockCamera.switchNum).not.toHaveBeenCalled();
   });
 });
@@ -2113,13 +2157,13 @@ describe("Cycle Car and the dial's car-number mode agree on a missing CamCarIdx 
     await pressNext({ CamGroupNumber: 9, CamCameraNumber: 2 });
 
     // Coerced to 0 this was #7, the neighbour of car index 0 (#3).
-    expect(mockCamera.switchNum).toHaveBeenCalledWith(3, 9, 2);
+    expect(mockCamera.switchNum).toHaveBeenCalledWith(3, 0, 0);
   });
 
   it("the keypad still steps from car index 0 when the camera is on it", async () => {
     await pressNext({ CamCarIdx: 0, CamGroupNumber: 9, CamCameraNumber: 2 });
 
-    expect(mockCamera.switchNum).toHaveBeenCalledWith(7, 9, 2);
+    expect(mockCamera.switchNum).toHaveBeenCalledWith(7, 0, 0);
   });
 
   it("the dial's car-number mode lands on the same car as the keypad for a missing CamCarIdx", async () => {
@@ -3586,7 +3630,8 @@ describe("camera switches wait for a replay jump to land (#1428 / #1435)", () =>
     const sdk = action["sdkController"];
 
     sdk.getCurrentTelemetry = vi.fn(telemetry);
-    sdk.getSessionInfo = vi.fn(() => ({}) as never);
+    // The player's car, which Focus Your Car reads from the session info (#1806).
+    sdk.getSessionInfo = vi.fn(() => ({ DriverInfo: { DriverCarIdx: 5 } }) as never);
     // The controller's debounced replay state, stepped from the telemetry above at every read.
     Object.assign(
       sdk,
@@ -3815,10 +3860,11 @@ describe("camera switches wait for a replay jump to land (#1428 / #1435)", () =>
     await pressKey("k1", { target: "cycle-car", direction: "next" });
 
     // The camera is on #42 by the landing, not on #7 as at the press: the next car by number wraps to #4.
+    // The shared step keeps the group and camera through iRacing (#1806): `0, 0`.
     camCarIdx = 2;
     await vi.advanceTimersByTimeAsync(5_000);
 
-    expect(sent).toEqual([{ call: "switchNum(4, 9, 2)", moving: false }]);
+    expect(sent).toEqual([{ call: "switchNum(4, 0, 0)", moving: false }]);
   });
 
   it("the newest camera press during a jump is the one that acts, across kinds", async () => {
@@ -5665,5 +5711,970 @@ describe("Auto Group on Car Change key (#1656)", () => {
 
       expect(keyState(action, "ag-1")).toBe("na");
     });
+  });
+});
+
+// Camera Controls' car picks are the shared ones Replay Control makes too
+// (#1806, spec decision 2): every key mode and dial input that picks a car
+// reaches the camera through `shared/car-picks.ts`, with the stored settings
+// read as they always were. The legacy Camera Cycle UUID builds this same
+// class, which the registration test holds (`plugin-runtime`'s
+// `actions.test.ts`), so these run once, on the one implementation.
+describe("Camera Controls calls the shared car picks (#1806)", () => {
+  const UUIDS = [CAMERA_CONTROLS_UUID] as const;
+
+  /** Cars by number: #4 (carIdx 0), #7 (carIdx 1), #42 (carIdx 2). */
+  const CARS = [
+    { carIdx: 0, carNumber: "4", carNumberRaw: 4, userName: "a" },
+    { carIdx: 1, carNumber: "7", carNumberRaw: 7, userName: "b" },
+    { carIdx: 2, carNumber: "42", carNumberRaw: 42, userName: "c" },
+  ];
+  const NUMBERS = ["4", "7", "42"];
+
+  /**
+   * The camera on #7 (carIdx 1), group 9 camera 2; the player's car is #42 by
+   * the session info's `DriverCarIdx`, while `PlayerCarIdx` names #4, so a
+   * press that read the telemetry's index would land on the wrong car.
+   */
+  const TELEMETRY = { CamCarIdx: 1, CamGroupNumber: 9, CamCameraNumber: 2, PlayerCarIdx: 0, CarIdxPosition: [2, 1, 3] };
+  const SESSION = { DriverInfo: { DriverCarIdx: 2 } };
+
+  /** What every shared send gets from the action: its logger and SDK reads. */
+  const READS = expect.objectContaining({ telemetry: expect.any(Function), sessionInfo: expect.any(Function) });
+
+  const RealFields = z.object(CameraControlsSettingsFields);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getAllCarNumbers).mockReturnValue(CARS);
+    vi.mocked(getCarNumberRawFromSessionInfo).mockImplementation(
+      (_sessionInfo: unknown, carIdx: number) => CARS[carIdx]?.carNumberRaw ?? null,
+    );
+    vi.mocked(getCarNumberFromSessionInfo).mockImplementation(
+      (_sessionInfo: unknown, carIdx: number) => NUMBERS[carIdx] ?? null,
+    );
+  });
+
+  afterEach(() => {
+    vi.mocked(getAllCarNumbers).mockReturnValue([]);
+    vi.mocked(getCarNumberRawFromSessionInfo).mockReturnValue(null);
+    vi.mocked(getCarNumberFromSessionInfo).mockReturnValue(null);
+    vi.useRealTimers();
+  });
+
+  function newAction(telemetry: Record<string, unknown> | null = TELEMETRY): CameraControls {
+    const action = track(new CameraControls());
+
+    vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue(telemetry as never);
+    vi.mocked(action["sdkController"].getSessionInfo).mockReturnValue(SESSION as never);
+
+    return action;
+  }
+
+  /**
+   * Another switch waiting behind a replay jump in the engine's one waiter,
+   * asked for by a stand-in surface: `land` ends the jump, and `done`
+   * resolves once the waiting switch has gone out or been dropped.
+   */
+  function switchWaitingBehindAJump() {
+    let settle!: (outcome: ReplaySettledOutcome) => void;
+    const landed = new Promise<ReplaySettledOutcome>((resolve) => (settle = resolve));
+    const waitingSend = vi.fn();
+
+    _resetCameraSwitchWaiter();
+    const done = requestCameraSwitch(waitingSend, {
+      by: "stand-in",
+      label: "Stand-in",
+      name: "stand-in car",
+      asked: "a stand-in press",
+      surface: "the stand-in",
+      stillValid: () => true,
+      jumps: { isUnderWay: () => true, waitToSettle: () => landed },
+      logger: silentLogger,
+    });
+
+    return { waitingSend, land: () => settle("settled"), done };
+  }
+
+  function keyEvent(uuid: string, settings: Record<string, unknown>) {
+    return {
+      action: {
+        id: `${uuid}#key`,
+        isKey: () => true,
+        isDial: () => false,
+        setTitle: vi.fn(async () => {}),
+        setSettings: vi.fn(async () => {}),
+      },
+      payload: { settings },
+    } as never;
+  }
+
+  type DialCanvasSpy = Mock<(dataUri: string) => Promise<void>>;
+
+  function dialEvent(uuid: string, dial: Record<string, unknown>, extra: Record<string, unknown> = {}) {
+    const setDialCanvas: DialCanvasSpy = vi.fn(async () => {});
+
+    return {
+      setDialCanvas,
+      event: {
+        action: {
+          id: `${uuid}#dial`,
+          deviceId: "dev-1",
+          deviceType: 7,
+          isKey: () => false,
+          isDial: () => true,
+          dialCanvas: () => ({ id: "sd-plus-strip", width: 200, height: 100 }) as const,
+          setDialCanvas,
+          setImage: vi.fn(async () => {}),
+          setTitle: vi.fn(async () => {}),
+          setSettings: vi.fn(async () => {}),
+          setFeedback: vi.fn(async () => {}),
+          setTriggerDescription: vi.fn(async () => {}),
+        },
+        payload: { settings: { dial }, ...extra },
+      } as never,
+    };
+  }
+
+  /** The key image the action last drew, decoded. */
+  function lastKeyImage(action: CameraControls): string {
+    return decodeURIComponent(String(vi.mocked(action["setKeyImage"]).mock.calls.at(-1)?.[1]));
+  }
+
+  /**
+   * Every key mode the shared picks serve, as a key stores it: what it parses
+   * to, what its icon draws, the shared send it makes and what reaches the
+   * camera. `focus-on-exiting` is the name Focus on Most Exciting was once
+   * stored under.
+   */
+  const KEY_MODES: {
+    label: string;
+    stored: Record<string, unknown>;
+    target: string;
+    drawn: string[];
+    shared: () => void;
+    camera: () => void;
+  }[] = [
+    {
+      label: "Cycle by Car #",
+      stored: { target: "cycle-car", direction: "next" },
+      target: "cycle-car",
+      drawn: ["car-next"],
+      shared: () => expect(sendCarNumberStep).toHaveBeenCalledExactlyOnceWith("next", READS),
+      // From #7 to #42, the group and camera kept by iRacing.
+      camera: () => expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(42, 0, 0),
+    },
+    {
+      label: "Focus Your Car",
+      stored: { target: "focus-your-car" },
+      target: "focus-your-car",
+      drawn: ["focus-your-car"],
+      shared: () => expect(sendMyCar).toHaveBeenCalledExactlyOnceWith(READS),
+      camera: () => expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(42, 0, 0),
+    },
+    {
+      label: "Focus on Leader",
+      stored: { target: "focus-on-leader" },
+      target: "focus-on-leader",
+      drawn: ["focus-on-leader"],
+      shared: () => expect(sendFocusOn).toHaveBeenCalledExactlyOnceWith("focus-on-leader", READS),
+      camera: () => expect(mockCamera.focusOnLeader).toHaveBeenCalledExactlyOnceWith(9, 2),
+    },
+    {
+      label: "Focus on Incident",
+      stored: { target: "focus-on-incident" },
+      target: "focus-on-incident",
+      drawn: ["focus-on-incident"],
+      shared: () => expect(sendFocusOn).toHaveBeenCalledExactlyOnceWith("focus-on-incident", READS),
+      camera: () => expect(mockCamera.focusOnIncident).toHaveBeenCalledExactlyOnceWith(9, 2),
+    },
+    {
+      label: "Focus on Most Exciting",
+      stored: { target: "focus-on-most-exciting" },
+      target: "focus-on-most-exciting",
+      drawn: ["focus-on-most-exciting"],
+      shared: () => expect(sendFocusOn).toHaveBeenCalledExactlyOnceWith("focus-on-most-exciting", READS),
+      camera: () => expect(mockCamera.focusOnMostExciting).toHaveBeenCalledExactlyOnceWith(9, 2),
+    },
+    {
+      label: "Focus on Most Exciting stored as focus-on-exiting",
+      stored: { target: "focus-on-exiting" },
+      target: "focus-on-most-exciting",
+      drawn: ["focus-on-most-exciting"],
+      shared: () => expect(sendFocusOn).toHaveBeenCalledExactlyOnceWith("focus-on-most-exciting", READS),
+      camera: () => expect(mockCamera.focusOnMostExciting).toHaveBeenCalledExactlyOnceWith(9, 2),
+    },
+    {
+      label: "Switch by Position",
+      stored: { target: "switch-by-position", position: 3 },
+      target: "switch-by-position",
+      drawn: ["switch-by-position", ">P3<"],
+      shared: () => expect(sendSwitchByPosition).toHaveBeenCalledExactlyOnceWith(3, READS),
+      camera: () => expect(mockCamera.switchPos).toHaveBeenCalledExactlyOnceWith(3, 9, 2),
+    },
+    {
+      label: "Switch by Car Number",
+      stored: { target: "switch-by-car-number", carNumber: "7" },
+      target: "switch-by-car-number",
+      drawn: ["switch-by-car-number", ">7<"],
+      shared: () => expect(sendSwitchByCarNumber).toHaveBeenCalledExactlyOnceWith(7, "7", READS),
+      camera: () => expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(7, 9, 2),
+    },
+  ];
+
+  describe.each(UUIDS)("under %s", (uuid) => {
+    describe.each(KEY_MODES)("a $label key", ({ stored, target, drawn, shared, camera }) => {
+      it("parses to its mode, its car-pick fields read through the shared fragment", () => {
+        const parsed = RealFields.parse(migrateFocusOnExitingToMostExciting(stored).migrated);
+
+        expect(parsed.target).toBe(target);
+        expect(parsed.position).toBe(stored.position ?? 1);
+        expect(parsed.carNumber).toBe(stored.carNumber ?? "0");
+      });
+
+      it("renders its mode's icon", async () => {
+        const action = newAction();
+
+        await action.onWillAppear(keyEvent(uuid, stored));
+
+        const image = lastKeyImage(action);
+
+        for (const part of drawn) expect(image).toContain(part);
+      });
+
+      it("dispatches through the shared car pick", async () => {
+        const action = newAction();
+
+        await action.onWillAppear(keyEvent(uuid, stored));
+        await action.onKeyDown(keyEvent(uuid, stored));
+
+        shared();
+        camera();
+      });
+    });
+
+    it("a Focus Your Car key works without telemetry: the player's car comes from the session info", async () => {
+      const action = newAction(null);
+
+      await action.onKeyDown(keyEvent(uuid, { target: "focus-your-car" }));
+
+      expect(sendMyCar).toHaveBeenCalledOnce();
+      expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(42, 0, 0);
+    });
+
+    it("a Focus Your Car key with no player's car warns once and never replaces a switch waiting behind a jump", async () => {
+      const action = newAction();
+      vi.mocked(action["sdkController"].getSessionInfo).mockReturnValue({ DriverInfo: { DriverCarIdx: -1 } } as never);
+      const waiting = switchWaitingBehindAJump();
+
+      await action.onKeyDown(keyEvent(uuid, { target: "focus-your-car" }));
+      waiting.land();
+      await waiting.done;
+
+      expect(waiting.waitingSend).toHaveBeenCalledOnce();
+      expect(sendMyCar).not.toHaveBeenCalled();
+      expect(mockCamera.switchNum).not.toHaveBeenCalled();
+      expect(action["logger"].warn).toHaveBeenCalledExactlyOnceWith("No player's car in the session info");
+    });
+
+    it("a focus one-shot key still needs telemetry at the press, and sends nothing without it", async () => {
+      const action = newAction(null);
+
+      await action.onKeyDown(keyEvent(uuid, { target: "focus-on-leader" }));
+
+      expect(sendFocusOn).not.toHaveBeenCalled();
+      expect(mockCamera.focusOnLeader).not.toHaveBeenCalled();
+      expect(action["logger"].warn).toHaveBeenCalledWith("No telemetry available for camera focus");
+    });
+
+    it("a Cycle by Car # key sends nothing without telemetry: the camera's car is unknown", async () => {
+      const action = newAction(null);
+
+      await action.onKeyDown(keyEvent(uuid, { target: "cycle-car", direction: "next" }));
+
+      // Refused at the press, warned once: nothing asked of the waiter.
+      expect(sendCarNumberStep).not.toHaveBeenCalled();
+      expect(action["logger"].warn).toHaveBeenCalledOnce();
+      expect(mockCamera.switchNum).not.toHaveBeenCalled();
+      expect(mockCamera.cycleCar).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["no telemetry", null, CARS],
+      // Only the camera's own car, #7.
+      ["no other car in the session", TELEMETRY, [CARS[1]]],
+    ])(
+      "a Cycle by Car # key with %s warns once and never replaces a switch waiting behind a jump",
+      async (_name, telemetry, cars) => {
+        const action = newAction(telemetry);
+
+        vi.mocked(getAllCarNumbers).mockReturnValue(cars);
+
+        const waiting = switchWaitingBehindAJump();
+
+        await action.onKeyDown(keyEvent(uuid, { target: "cycle-car", direction: "next" }));
+        waiting.land();
+        await waiting.done;
+
+        expect(waiting.waitingSend).toHaveBeenCalledOnce();
+        expect(sendCarNumberStep).not.toHaveBeenCalled();
+        expect(mockCamera.switchNum).not.toHaveBeenCalled();
+        expect(mockCamera.cycleCar).not.toHaveBeenCalled();
+        expect(action["logger"].warn).toHaveBeenCalledOnce();
+      },
+    );
+
+    it("a Cycle by Car # key with the camera on no car enters the field at an end (#1072)", async () => {
+      const action = newAction({ ...TELEMETRY, CamCarIdx: -1 });
+
+      await action.onKeyDown(keyEvent(uuid, { target: "cycle-car", direction: "next" }));
+
+      expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(4, 0, 0);
+    });
+
+    describe("the dial", () => {
+      async function turn(action: CameraControls, mode: string, ticks: number): Promise<void> {
+        const dial = DialSettings.parse({ mode });
+
+        await action.onWillAppear(dialEvent(uuid, dial).event);
+        await action.onDialRotate(dialEvent(uuid, dial, { ticks }).event);
+      }
+
+      async function pressGesture(action: CameraControls, gesture: string): Promise<void> {
+        const { event } = dialEvent(uuid, DialSettings.parse({ pressAction: gesture }));
+
+        await action.onWillAppear(event);
+        await action.onDialDown(event);
+        await action.onDialUp(event);
+      }
+
+      /** A dial with Focus My Car on its long press, on screen, its pushes cleared, then pressed and held. */
+      async function holdForMyCar(action: CameraControls): Promise<{ event: never; setDialCanvas: DialCanvasSpy }> {
+        // The camera mode: its strip names no car, so a car number on it is the preview's.
+        const held = dialEvent(uuid, DialSettings.parse({ mode: "camera", longPressAction: "focus-my-car" }));
+
+        await action.onWillAppear(held.event);
+        held.setDialCanvas.mockClear();
+        await action.onDialDown(held.event);
+
+        return held;
+      }
+
+      it("a Car # turn sends the car through the shared send, group and camera kept by iRacing", async () => {
+        const action = newAction();
+
+        // Car # is number-primary (#973): clockwise steps down the numbers, #7 to #4.
+        await turn(action, "car-number", 1);
+
+        expect(sendCarNumber).toHaveBeenCalledExactlyOnceWith(4);
+        expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(4, 0, 0);
+      });
+
+      it("a Position turn sends the car at the target position through the shared send", async () => {
+        const action = newAction();
+
+        // The camera is on #7, P1 (CarIdxPosition [2, 1, 3]); clockwise wraps from P1 to the last position, #42 in P3.
+        await turn(action, "race-position", 1);
+
+        expect(sendCarNumber).toHaveBeenCalledExactlyOnceWith(42);
+        expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(42, 0, 0);
+        expect(mockCamera.switchPos).not.toHaveBeenCalled();
+      });
+
+      it("the Focus My Car gesture switches to the session info's player car", async () => {
+        const action = newAction();
+
+        await pressGesture(action, "focus-my-car");
+
+        expect(sendMyCar).toHaveBeenCalledExactlyOnceWith(READS);
+        expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(42, 0, 0);
+      });
+
+      it.each([
+        ["focus-on-leader", "focusOnLeader"],
+        ["focus-on-incident", "focusOnIncident"],
+        ["focus-on-most-exciting", "focusOnMostExciting"],
+      ] as const)("the %s gesture sends through the shared focus one-shot", async (gesture, command) => {
+        const action = newAction();
+
+        await pressGesture(action, gesture);
+
+        expect(sendFocusOn).toHaveBeenCalledExactlyOnceWith(gesture, READS);
+        expect(mockCamera[command]).toHaveBeenCalledExactlyOnceWith(9, 2);
+      });
+
+      it("the Focus My Car hold preview names the car the release switches to: DriverCarIdx's", async () => {
+        vi.useFakeTimers();
+        const action = newAction();
+        const { event, setDialCanvas } = await holdForMyCar(action);
+
+        await vi.advanceTimersByTimeAsync(500);
+
+        const preview = decodeURIComponent(String(setDialCanvas.mock.calls.at(-1)?.[0]));
+
+        // #42 is the player's by DriverCarIdx; PlayerCarIdx names #4 and the camera is on #7.
+        expect(preview).toContain(">#42<");
+        expect(preview).toContain('data-pending-bar="true"');
+        expect(preview).not.toContain(">#4<");
+        expect(preview).not.toContain(">#7<");
+
+        await action.onDialUp(event);
+
+        expect(mockCamera.switchNum).toHaveBeenCalledExactlyOnceWith(42, 0, 0);
+      });
+
+      it("previews nothing for Focus My Car when the session info names no player's car", async () => {
+        vi.useFakeTimers();
+        const action = newAction();
+        vi.mocked(action["sdkController"].getSessionInfo).mockReturnValue({ DriverInfo: { DriverCarIdx: -1 } });
+        const { event, setDialCanvas } = await holdForMyCar(action);
+
+        await vi.advanceTimersByTimeAsync(600);
+
+        expect(setDialCanvas).not.toHaveBeenCalled();
+
+        await action.onDialUp(event);
+
+        expect(sendMyCar).not.toHaveBeenCalled();
+        expect(mockCamera.switchNum).not.toHaveBeenCalled();
+        expect(action["logger"].warn).toHaveBeenCalledExactlyOnceWith("No player's car in the session info");
+      });
+
+      it("the Focus My Car gesture with no player's car warns once and never replaces a switch waiting behind a jump", async () => {
+        const action = newAction();
+        vi.mocked(action["sdkController"].getSessionInfo).mockReturnValue({ DriverInfo: { DriverCarIdx: -1 } });
+        const waiting = switchWaitingBehindAJump();
+
+        await pressGesture(action, "focus-my-car");
+        waiting.land();
+        await waiting.done;
+
+        expect(waiting.waitingSend).toHaveBeenCalledOnce();
+        expect(sendMyCar).not.toHaveBeenCalled();
+        expect(mockCamera.switchNum).not.toHaveBeenCalled();
+        expect(action["logger"].warn).toHaveBeenCalledExactlyOnceWith("No player's car in the session info");
+      });
+    });
+  });
+});
+
+// Focus Select Car moved to Replay Control (#1806, spec decision 2): a Camera
+// Controls key already set to it keeps pressing, through the one shared press
+// both actions make. Run once: the legacy Camera Cycle UUID builds this same
+// class (held by `plugin-runtime`'s `actions.test.ts`).
+describe("Camera Controls' Focus Select Car keeps working through the shared press (#1806)", () => {
+  const UUIDS = [CAMERA_CONTROLS_UUID] as const;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    _resetSelectIntents();
+  });
+
+  afterEach(() => {
+    _resetSelectIntents();
+  });
+
+  it.each(UUIDS)("a %s key presses through pressFocusSelectCar and opens the Car Selector", async (uuid) => {
+    const action = track(new CameraControls());
+
+    await action.onKeyDown({
+      action: { id: `${uuid}#key`, deviceId: "dev-1", deviceType: 2, isKey: () => true, isDial: () => false },
+      payload: { settings: { target: "focus-select-car", focusSelectorProfile: "" } },
+    } as never);
+
+    expect(pressFocusSelectCar).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ deviceId: "dev-1", deviceType: 2 }),
+      "",
+      expect.anything(),
+    );
+    expect(getSelectIntent("dev-1")).toEqual({ action: "focus-camera" });
+    expect(requestProfileSwitch).toHaveBeenCalledExactlyOnceWith("dev-1", "iRaceDeck Car Selector XL", 0);
+  });
+});
+
+// A new Camera Controls dial starts on Cycle Camera, an old one keeps Cycle by
+// Car # (#1806, spec decision 5): judged from the settings the appearance
+// delivers, before the base stamps them, persisted once at the appearance while
+// the dial stores no Mode, and read the same way by every input until that
+// write lands. A later settings event that drops the Mode reads the one the
+// dial had and writes nothing: a write there could be parked behind newer
+// settings and land an older Mode after a newer one.
+describe("a Camera Controls dial that stores no Mode (#1806)", () => {
+  /** One dial context, all its events writing to the same `setSettings`. */
+  function dialContext(id = "dial-new") {
+    const setSettings = vi.fn<(settings: Record<string, unknown>) => Promise<void>>(async () => {});
+    const dialAction = {
+      id,
+      deviceId: "dev-1",
+      deviceType: 7,
+      isKey: () => false,
+      isDial: () => true,
+      dialCanvas: () => ({ id: "sd-plus-strip", width: 200, height: 100 }) as const,
+      setDialCanvas: vi.fn(async () => {}),
+      setImage: vi.fn(async () => {}),
+      setTitle: vi.fn(async () => {}),
+      setSettings,
+      setFeedback: vi.fn(async () => {}),
+      setTriggerDescription: vi.fn(async () => {}),
+    };
+    const event = (settings: Record<string, unknown>, extra: Record<string, unknown> = {}, superseded = false) =>
+      ({ action: dialAction, payload: { settings, ...extra }, isSuperseded: () => superseded }) as never;
+
+    return { setSettings, event };
+  }
+
+  /** The dial Mode each surface entry point was handed, in order. */
+  function surfaceModes(action: CameraControls) {
+    const surface = action["dialSurface"];
+
+    return {
+      willAppear: vi.spyOn(surface, "willAppear"),
+      rotate: vi.spyOn(surface, "rotate"),
+      didReceiveSettings: vi.spyOn(surface, "didReceiveSettings"),
+    };
+  }
+
+  const modeOf = (spy: { mock: { calls: unknown[][] } }): unknown =>
+    (spy.mock.calls.at(-1)?.[1] as { mode?: unknown } | undefined)?.mode;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    ContextSettingsActionBase.stampVersion = undefined;
+  });
+
+  it.each([
+    ["nothing stored: a dial placed just now", {}],
+    ["a stamp of the release", { addedWithVersion: "3.10.0" }],
+    ["a later stamp beside other keys", { addedWithVersion: "3.11.2", dial: { reverseRotation: true } }],
+  ])("a new dial (%s) starts on Cycle Camera, stored once", async (_case, stored) => {
+    const action = track(new CameraControls());
+    const spies = surfaceModes(action);
+    const { setSettings, event } = dialContext();
+
+    await action.onWillAppear(event(stored));
+
+    const dial = (stored as { dial?: Record<string, unknown> }).dial ?? {};
+
+    expect(setSettings).toHaveBeenCalledExactlyOnceWith({ ...stored, dial: { ...dial, mode: "camera" } });
+    expect(modeOf(spies.willAppear)).toBe("camera");
+  });
+
+  it.each([
+    ["a stamp before the release", { addedWithVersion: "3.9.2" }],
+    ["a development build's stamp of the release", { addedWithVersion: "3.10.0-dev.1" }],
+    ["no stamp beside other stored keys", { dial: { reverseRotation: true } }],
+    ["no stamp beside a key's own fields", { target: "change-camera" }],
+  ])("an old dial (%s) keeps Cycle by Car #, stored once", async (_case, stored) => {
+    const action = track(new CameraControls());
+    const spies = surfaceModes(action);
+    const { setSettings, event } = dialContext();
+
+    await action.onWillAppear(event(stored));
+
+    const dial = (stored as { dial?: Record<string, unknown> }).dial ?? {};
+
+    expect(setSettings).toHaveBeenCalledExactlyOnceWith({ ...stored, dial: { ...dial, mode: "car-number" } });
+    expect(modeOf(spies.willAppear)).toBe("car-number");
+  });
+
+  it("judges a dial placed just now as new, though the base stamps it with a development build first", async () => {
+    // Judged after the stamp, `3.10.0-dev.1` would read old: the judgement is
+    // made from the settings the appearance delivered, and the write merges
+    // onto the stamp rather than dropping it.
+    ContextSettingsActionBase.stampVersion = "3.10.0-dev.1";
+    const action = track(new CameraControls());
+    const { setSettings, event } = dialContext();
+
+    await action.onWillAppear(event({}));
+
+    expect(setSettings.mock.calls.map(([written]) => written)).toEqual([
+      { addedWithVersion: "3.10.0-dev.1" },
+      { addedWithVersion: "3.10.0-dev.1", dial: { mode: "camera" } },
+    ]);
+  });
+
+  it.each(["car-number", "track-order", "camera"])(
+    "never rewrites a stored Mode (%s), on a new dial or an old one",
+    async (mode) => {
+      const action = track(new CameraControls());
+      const spies = surfaceModes(action);
+
+      for (const stamp of ["3.10.0", "3.9.0"]) {
+        const { setSettings, event } = dialContext(`dial-${stamp}`);
+
+        await action.onWillAppear(event({ addedWithVersion: stamp, dial: { mode } }));
+        await action.onDidReceiveSettings(event({ addedWithVersion: stamp, dial: { mode, reverseRotation: true } }));
+
+        expect(setSettings).not.toHaveBeenCalled();
+        expect(modeOf(spies.willAppear)).toBe(mode);
+        expect(modeOf(spies.didReceiveSettings)).toBe(mode);
+      }
+    },
+  );
+
+  it("writes once: its own write echoed back as settings writes nothing more", async () => {
+    const action = track(new CameraControls());
+    const { setSettings, event } = dialContext();
+
+    await action.onWillAppear(event({}));
+    await action.onDidReceiveSettings(event({ dial: { mode: "camera" } }));
+
+    expect(setSettings).toHaveBeenCalledExactlyOnceWith({ dial: { mode: "camera" } });
+  });
+
+  it("re-runs on newer settings that arrived first, with the Mode judged at the appearance (#1761)", async () => {
+    const action = track(new CameraControls());
+    const spies = surfaceModes(action);
+    const { setSettings, event } = dialContext();
+
+    // A Property Inspector change arrived while the appearance ran: nothing is
+    // written from the appearance's settings. The newer ones carry another
+    // key and no stamp, which judged on their own would read old; the dial
+    // was judged new at its appearance, and that holds.
+    await action.onWillAppear(event({}, {}, true));
+    expect(setSettings).not.toHaveBeenCalled();
+
+    await action.onDidReceiveSettings(event({ dial: { reverseRotation: true } }));
+
+    expect(setSettings).toHaveBeenCalledExactlyOnceWith({ dial: { reverseRotation: true, mode: "camera" } });
+    expect(modeOf(spies.didReceiveSettings)).toBe("camera");
+  });
+
+  it("writes nothing when the newer settings that arrived first store a Mode", async () => {
+    const action = track(new CameraControls());
+    const { setSettings, event } = dialContext();
+
+    await action.onWillAppear(event({}, {}, true));
+    await action.onDidReceiveSettings(event({ dial: { mode: "driving" } }));
+
+    expect(setSettings).not.toHaveBeenCalled();
+  });
+
+  describe("a default write parked behind newer settings (#1806 review)", () => {
+    it("expires once a delivery stores a Mode: a later one that drops it gets no default", async () => {
+      const action = track(new CameraControls());
+      const spies = surfaceModes(action);
+      const { setSettings, event } = dialContext();
+
+      // The appearance is superseded: its default write parks.
+      await action.onWillAppear(event({}, {}, true));
+      // The user's Driving arrives, superseded in turn: the write parks again.
+      await action.onDidReceiveSettings(event({ dial: { mode: "driving" } }, {}, true));
+      // A delivery that dropped the Mode re-runs it: the appearance's Cycle
+      // Camera must not land over the Driving the dial remembers.
+      await action.onDidReceiveSettings(event({ dial: { reverseRotation: true } }));
+
+      expect(setSettings).not.toHaveBeenCalled();
+      expect(modeOf(spies.didReceiveSettings)).toBe("driving");
+    });
+
+    it("expires on a Mode delivered after the stamp's echo, and the echo alone does not expire it", async () => {
+      ContextSettingsActionBase.stampVersion = "3.10.0";
+      const action = track(new CameraControls());
+      const spies = surfaceModes(action);
+      const { setSettings, event } = dialContext();
+
+      // The stamp's echo arrived while the appearance ran: both writes park.
+      await action.onWillAppear(event({}, {}, true));
+      // The echo stores no Mode, and is superseded by the user's Driving.
+      await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0" }, {}, true));
+      await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0", dial: { mode: "driving" } }, {}, true));
+      await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0", dial: { reverseRotation: true } }));
+
+      expect(setSettings).not.toHaveBeenCalled();
+      expect(modeOf(spies.didReceiveSettings)).toBe("driving");
+    });
+
+    it("still writes the default for a dial that never had a Mode when the stamp's echo arrives first", async () => {
+      ContextSettingsActionBase.stampVersion = "3.10.0";
+      const action = track(new CameraControls());
+      const spies = surfaceModes(action);
+      const { setSettings, event } = dialContext();
+
+      await action.onWillAppear(event({}, {}, true));
+      expect(setSettings).not.toHaveBeenCalled();
+
+      await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0" }));
+
+      expect(setSettings).toHaveBeenCalledExactlyOnceWith({ addedWithVersion: "3.10.0", dial: { mode: "camera" } });
+      expect(modeOf(spies.didReceiveSettings)).toBe("camera");
+    });
+
+    it("expires for a dial whose appearance stored a Mode, so a later drop never gets it written back", async () => {
+      const action = track(new CameraControls());
+      const spies = surfaceModes(action);
+      const { setSettings, event } = dialContext();
+
+      await action.onWillAppear(event({ addedWithVersion: "3.10.0", dial: { mode: "track-order" } }, {}, true));
+      await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0", dial: { mode: "driving" } }, {}, true));
+      await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0", dial: { reverseRotation: true } }));
+
+      expect(setSettings).not.toHaveBeenCalled();
+      expect(modeOf(spies.didReceiveSettings)).toBe("driving");
+    });
+
+    it("starts afresh at the next appearance: a Mode delivered before it does not expire its default", async () => {
+      const action = track(new CameraControls());
+      const { setSettings, event } = dialContext();
+
+      await action.onWillAppear(event({ dial: { mode: "driving" } }));
+      await action.onWillDisappear(event({ dial: { mode: "driving" } }));
+      await action.onWillAppear(event({}));
+
+      expect(setSettings).toHaveBeenCalledExactlyOnceWith({ dial: { mode: "camera" } });
+    });
+  });
+
+  it("reads the resolved Mode on every input while the write has not landed", async () => {
+    const action = track(new CameraControls());
+    const spies = surfaceModes(action);
+    const { setSettings, event } = dialContext();
+
+    // The write is refused: the host keeps settings without a Mode, stamped
+    // by a development build, which judged on their own would read old.
+    setSettings.mockRejectedValue(new Error("host refused"));
+    await action.onWillAppear(event({}));
+    await action.onDialRotate(event({ addedWithVersion: "3.10.0-dev.1" }, { ticks: 1 }));
+
+    expect(modeOf(spies.willAppear)).toBe("camera");
+    expect(modeOf(spies.rotate)).toBe("camera");
+  });
+
+  it("writes nothing when newer settings drop the Mode, and reads the remembered one", async () => {
+    const action = track(new CameraControls());
+    const spies = surfaceModes(action);
+    const { setSettings, event } = dialContext();
+
+    await action.onWillAppear(event({}));
+    setSettings.mockClear();
+
+    // A Property Inspector that wrote its whole form from a view older than
+    // the stored Mode, stamped by a development build: judged on its own it
+    // would read old, Cycle by Car #.
+    const dropped = { addedWithVersion: "3.10.0-dev.1", dial: { reverseRotation: true } };
+    await action.onDidReceiveSettings(event(dropped));
+    await action.onDialRotate(event(dropped, { ticks: 1 }));
+
+    expect(setSettings).not.toHaveBeenCalled();
+    expect(modeOf(spies.didReceiveSettings)).toBe("camera");
+    expect(modeOf(spies.rotate)).toBe("camera");
+  });
+
+  it("parks no Mode write behind a superseded settings event for a later one to land", async () => {
+    const action = track(new CameraControls());
+    const spies = surfaceModes(action);
+    const { setSettings, event } = dialContext();
+
+    await action.onWillAppear(event({ addedWithVersion: "3.10.0", dial: { mode: "track-order" } }));
+
+    // A settings event that dropped the Mode and was superseded before it ran:
+    // a write it parked would re-run on whatever settings come next and could
+    // land the Mode it remembered then over one stored since.
+    const dropped = { addedWithVersion: "3.10.0", dial: { reverseRotation: true } };
+    await action.onDidReceiveSettings(event(dropped, {}, true));
+    await action.onDidReceiveSettings(event(dropped));
+
+    expect(setSettings).not.toHaveBeenCalled();
+    expect(modeOf(spies.didReceiveSettings)).toBe("track-order");
+  });
+
+  it.each([
+    ["Track Order", "track-order", "track-order"],
+    ["Position", "race-position", "race-position"],
+    ["the legacy car value, as Cycle by Car #", "car", "car-number"],
+  ])(
+    "an old dial storing %s reads that Mode, never the default, when newer settings drop it, and writes nothing",
+    async (_case, stored, resolved) => {
+      const action = track(new CameraControls());
+      const spies = surfaceModes(action);
+      const { setSettings, event } = dialContext();
+
+      // No stamp beside a stored Mode: an old dial, whose default would be Cycle by Car #.
+      await action.onWillAppear(event({ dial: { mode: stored } }));
+      expect(setSettings).not.toHaveBeenCalled();
+      // The Mode is read on its own and put over the parse, so the surface sees the schema's
+      // reading of it even through this file's identity CommonSettings mock.
+      expect(modeOf(spies.willAppear)).toBe(resolved);
+      expect(action["dialModes"].get("dial-new")).toBe(resolved);
+
+      await action.onDidReceiveSettings(event({ dial: { reverseRotation: true } }));
+
+      expect(modeOf(spies.didReceiveSettings)).toBe(resolved);
+      expect(setSettings).not.toHaveBeenCalled();
+    },
+  );
+
+  it("a new dial storing Track Order reads it, not Cycle Camera, when newer settings drop it", async () => {
+    const action = track(new CameraControls());
+    const spies = surfaceModes(action);
+    const { setSettings, event } = dialContext();
+
+    await action.onWillAppear(event({ addedWithVersion: "3.10.0", dial: { mode: "track-order" } }));
+    await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0", dial: { reverseRotation: true } }));
+    await action.onDialRotate(event({ addedWithVersion: "3.10.0", dial: { reverseRotation: true } }, { ticks: 1 }));
+
+    expect(modeOf(spies.didReceiveSettings)).toBe("track-order");
+    expect(modeOf(spies.rotate)).toBe("track-order");
+    expect(setSettings).not.toHaveBeenCalled();
+  });
+
+  it("keeps a stored Mode beside a gesture this build refuses, and reads it when a later write drops it", async () => {
+    const action = track(new CameraControls());
+    const spies = surfaceModes(action);
+    const { setSettings, event } = dialContext();
+    // A gesture a newer build added: DialSettings refuses the whole object.
+    const newer = { mode: "track-order", longPressAction: "future-gesture" };
+
+    await action.onWillAppear(event({ addedWithVersion: "3.10.0", dial: newer }));
+    expect(action["dialModes"].get("dial-new")).toBe("track-order");
+
+    await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0", dial: { ...newer, mode: "driving" } }));
+    expect(action["dialModes"].get("dial-new")).toBe("driving");
+    expect(setSettings).not.toHaveBeenCalled();
+
+    await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0", dial: { reverseRotation: true } }));
+
+    expect(modeOf(spies.didReceiveSettings)).toBe("driving");
+    expect(setSettings).not.toHaveBeenCalled();
+  });
+
+  it("keeps the Mode it recorded when newer settings store one this build does not know", async () => {
+    const action = track(new CameraControls());
+    const spies = surfaceModes(action);
+    const { setSettings, event } = dialContext();
+
+    await action.onWillAppear(event({ addedWithVersion: "3.10.0", dial: { mode: "track-order" } }));
+    await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0", dial: { mode: "future-mode" } }));
+
+    expect(action["dialModes"].get("dial-new")).toBe("track-order");
+    // Read as the Mode the dial had, never the value it cannot run nor the schema's default.
+    expect(modeOf(spies.didReceiveSettings)).toBe("track-order");
+
+    await action.onDialRotate(event({ addedWithVersion: "3.10.0", dial: { mode: "future-mode" } }, { ticks: 1 }));
+    expect(modeOf(spies.rotate)).toBe("track-order");
+
+    await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0", dial: { reverseRotation: true } }));
+
+    expect(modeOf(spies.didReceiveSettings)).toBe("track-order");
+    expect(setSettings).not.toHaveBeenCalled();
+  });
+
+  // The `dial` schema's whole-subtree catch answers a gesture this build does
+  // not know with every dial default, Cycle by Car # among them; the action
+  // puts the Mode it reads on its own over that parse. The action's reads here
+  // go through its REAL fields (`realSettingsParse`), so they meet that catch.
+  describe("beside a gesture this build does not know", () => {
+    const RealFields = z.object(CameraControlsSettingsFields);
+    const UNKNOWN_GESTURE = { longPressAction: "future-gesture" };
+
+    beforeEach(() => {
+      realSettingsParse.on = true;
+    });
+
+    afterEach(() => {
+      realSettingsParse.on = false;
+    });
+
+    it.each([
+      [
+        "a stored Mode reads that Mode",
+        { addedWithVersion: "3.10.0", dial: { mode: "track-order", ...UNKNOWN_GESTURE } },
+        "track-order",
+      ],
+      [
+        "an unset Mode on a new dial reads Cycle Camera",
+        { addedWithVersion: "3.10.0", dial: UNKNOWN_GESTURE },
+        "camera",
+      ],
+      [
+        "an unset Mode on an old dial reads Cycle by Car #",
+        { addedWithVersion: "3.9.2", dial: UNKNOWN_GESTURE },
+        "car-number",
+      ],
+    ])("%s, where the real fields' catch reads Cycle by Car #", async (_case, stored, mode) => {
+      // The hazard: the real fields replace the whole dial with its defaults.
+      expect(RealFields.parse(stored).dial).toEqual(DialSettings.parse({}));
+      expect(readDialMode(stored, undefined)).toBe(mode);
+
+      const action = track(new CameraControls());
+      const spies = surfaceModes(action);
+      const { event } = dialContext();
+
+      await action.onWillAppear(event(stored));
+      await action.onDialRotate(event(stored, { ticks: 1 }));
+
+      expect(modeOf(spies.willAppear)).toBe(mode);
+      expect(modeOf(spies.rotate)).toBe(mode);
+    });
+
+    it("reads the Mode the dial resolved to, not the catch's, when later settings store none", async () => {
+      const action = track(new CameraControls());
+      const spies = surfaceModes(action);
+      const { event } = dialContext();
+
+      await action.onWillAppear(event({ addedWithVersion: "3.10.0", dial: { mode: "driving" } }));
+      await action.onDidReceiveSettings(event({ addedWithVersion: "3.9.2", dial: UNKNOWN_GESTURE }));
+
+      expect(readDialMode({ addedWithVersion: "3.9.2", dial: UNKNOWN_GESTURE }, "driving")).toBe("driving");
+      expect(modeOf(spies.didReceiveSettings)).toBe("driving");
+    });
+  });
+
+  it("follows the newest Mode the dial stored: a later drop reads that one, never the appearance's", async () => {
+    const action = track(new CameraControls());
+    const spies = surfaceModes(action);
+    const { setSettings, event } = dialContext();
+
+    await action.onWillAppear(event({ dial: { mode: "track-order" } }));
+    // The user picks Driving in the Property Inspector: stored, so written over by nothing.
+    await action.onDidReceiveSettings(event({ dial: { mode: "driving" } }));
+    expect(setSettings).not.toHaveBeenCalled();
+
+    await action.onDidReceiveSettings(event({ dial: { reverseRotation: true } }));
+
+    expect(modeOf(spies.didReceiveSettings)).toBe("driving");
+    expect(setSettings).not.toHaveBeenCalled();
+  });
+
+  it("judges a dial afresh at its next appearance", async () => {
+    const action = track(new CameraControls());
+    const spies = surfaceModes(action);
+    const { setSettings, event } = dialContext();
+
+    await action.onWillAppear(event({}));
+    await action.onWillDisappear(event({ dial: { mode: "camera" } }));
+    setSettings.mockClear();
+
+    // Settings that lost the Mode and carry an older stamp, at a new appearance.
+    await action.onWillAppear(event({ addedWithVersion: "3.9.0" }));
+
+    expect(setSettings).toHaveBeenCalledExactlyOnceWith({ addedWithVersion: "3.9.0", dial: { mode: "car-number" } });
+    expect(modeOf(spies.willAppear)).toBe("car-number");
+  });
+
+  it("never writes a dial Mode into a key's settings", async () => {
+    const action = track(new CameraControls());
+    const setSettings = vi.fn(async () => {});
+    const keyEvent = (settings: Record<string, unknown>) =>
+      ({
+        action: {
+          id: "key-1",
+          deviceId: "dev-1",
+          deviceType: 2,
+          isKey: () => true,
+          isDial: () => false,
+          setSettings,
+          setTitle: vi.fn(async () => {}),
+        },
+        payload: { settings },
+      }) as never;
+
+    await action.onWillAppear(keyEvent({}));
+    await action.onDidReceiveSettings(keyEvent({ target: "cycle-camera" }));
+
+    expect(setSettings).not.toHaveBeenCalled();
   });
 });

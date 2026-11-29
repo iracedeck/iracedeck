@@ -810,9 +810,19 @@ export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
       "jump-to-race-start",
       "next-car-number",
       "prev-car-number",
+      // The car picks moved from Camera Controls (#1806): SDK camera
+      // broadcasts (`focusOn*`, `switchPos`, `switchNum`), as there.
+      "focus-on-leader",
+      "focus-on-incident",
+      "focus-on-most-exciting",
+      "switch-by-position",
+      "switch-by-car-number",
     ]),
     "next-car": keybind(CAR_CYCLE_BINDING_KEYS.next),
     "prev-car": keybind(CAR_CYCLE_BINDING_KEYS.previous),
+    // `focus-select-car` (moved from Camera Controls, #1806) opens a Stream
+    // Deck profile rather than talking to iRacing, so it is deliberately
+    // absent here as it is from `camera-focus` (nothing to report).
   }),
 
   // The dial surface of Replay Control (#1316). Rotation is keyed by `dial.mode`:
@@ -845,6 +855,11 @@ export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
     "jump-to-live": api,
     "jump-to-race-start": api,
     "jump-to-my-car": api,
+    // iRacing's director one-shots (#1806), the camera broadcasts Camera
+    // Controls' dial gestures of the same names send.
+    "focus-on-leader": api,
+    "focus-on-incident": api,
+    "focus-on-most-exciting": api,
     "mode-default": api,
   }),
 

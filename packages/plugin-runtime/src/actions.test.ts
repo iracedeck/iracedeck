@@ -1,4 +1,5 @@
-import { SWITCH_PROFILE_UUID } from "@iracedeck/iracing-actions";
+import { CAMERA_CONTROLS_UUID, CameraControls, SWITCH_PROFILE_UUID } from "@iracedeck/iracing-actions";
+import { silentLogger } from "@iracedeck/logger";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -101,6 +102,20 @@ describe("the registered actions match every manifest (#1349)", () => {
   it("keeps Switch Profile Stream Deck-only (#736)", () => {
     expect(SHARED_ACTIONS.map((a) => a.uuid)).not.toContain(SWITCH_PROFILE_UUID);
     expect(STREAM_DECK_ACTIONS.map((a) => a.uuid)).toEqual([SWITCH_PROFILE_UUID]);
+  });
+
+  // The scope above is only a name: this holds what each UUID builds (#1806).
+  // Camera Controls' behaviour tests then run once, on the one class both
+  // UUIDs construct, rather than once per UUID.
+  it.each([CAMERA_CONTROLS_UUID, "com.iracedeck.sd.core.camera-cycle"])("registers %s to Camera Controls", (uuid) => {
+    const registration = SHARED_ACTIONS.find((action) => action.uuid === uuid);
+    const instance = registration?.create(silentLogger);
+
+    try {
+      expect(instance).toBeInstanceOf(CameraControls);
+    } finally {
+      if (instance instanceof CameraControls) instance._dispose();
+    }
   });
 
   it("keeps the logger scope every action always used", () => {

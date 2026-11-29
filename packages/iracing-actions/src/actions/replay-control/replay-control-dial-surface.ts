@@ -10,7 +10,8 @@
  * Car binding, and Car # and Position (#1448) switch the camera along the
  * field by car number and by race order. The press gestures are shared by every mode — Play/Pause, Set
  * 1x and play, Reverse direction, Jump to Live, Jump to Race Start, Jump to My
- * Car — so changing the Mode never changes what a specific pick does; the one
+ * Car, and Focus on Leader, Incident and Most Exciting (#1806) — so changing
+ * the Mode never changes what a specific pick does; the one
  * exception is the Mode default, Long Press's default, which runs Jump to My
  * Car in Track Order, Car # and Position and Set 1x and play elsewhere (#801,
  * #1448). The dial's screen
@@ -21,6 +22,17 @@
  * an in-flight replay jump and sends the command, holds it until a jump or a
  * search under way has landed, or drops it; outside a replay nothing is sent:
  * iRacing ignores replay commands from the car.
+ *
+ * **The car picks work live** (#1806, decision 3 of
+ * `docs/superpowers/specs/2026-11-28-issue-1806-replay-control-owns-car-picks.md`):
+ * the camera-only rotation modes (Track Order, Car #, Position) and the camera
+ * gestures (Jump to My Car; Focus on Leader, Incident and Most Exciting)
+ * switch the camera's car, which iRacing takes live
+ * as in a replay, so users moved here from Camera Controls' dial keep stepping
+ * cars while spectating. Each mode and gesture says so (`live`), and
+ * {@link ReplayControlDialSurface.canAct} lets such an input through with
+ * telemetry alone; the hold preview and the box follow the same rule. Every
+ * other mode and gesture moves the replay and still refuses outside one.
  *
  * The surface holds the per-dial-context state; the owning ReplayControl
  * action routes `IDeck*` dial events here and is read through
@@ -69,6 +81,7 @@ import {
   waitForReplaySettled,
 } from "@iracedeck/replay-engine";
 
+import type { FocusOnTarget } from "../../shared/car-picks.js";
 import { type DialBoxArgs, type DialNeighbours, renderDialBox, resolveDialBoxColors } from "../../shared/dial-box.js";
 import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";
@@ -77,6 +90,7 @@ import { type DialGestures, ReleaseDialSurfaceBase } from "../../shared/dial-sur
 import { getReplayBusyLook, registerReplayBusySurface } from "../../shared/replay-busy-indicator.js";
 import { replayBusyDialMark } from "../../shared/replay-busy-mark.js";
 import { carNumberMode, racePositionMode } from "./replay-control-camera-car-modes.js";
+import { focusOnFromDial, jumpToMyCarFromDial } from "./replay-control-camera-gestures.js";
 import type {
   ReplayDialMode,
   ReplayDialModeIo,
@@ -95,7 +109,7 @@ import { incidentMode } from "./replay-control-incident-mode.js";
 import { lapMode } from "./replay-control-lap-mode.js";
 import { sessionMode } from "./replay-control-session-mode.js";
 import { speedMode } from "./replay-control-speed-mode.js";
-import { jumpToMyCarFromDial, trackOrderMode } from "./replay-control-track-order-mode.js";
+import { trackOrderMode } from "./replay-control-track-order-mode.js";
 
 /** The dash box's default accent — border, label and value, each overridable. */
 const DIAL_ACCENT = "#3498db";
@@ -238,13 +252,19 @@ interface GestureRunEnv extends GestureEnv {
 interface DialGesture {
   /** The slot's name in the Stream Deck app's dial hint (the trigger description). */
   readonly label: string;
-  /** Runs it. Called only while a replay is on screen. */
+  /**
+   * Whether it works outside a replay too (#1806): a camera gesture, whose
+   * switch iRacing takes live as in a replay. Such a gesture runs, and
+   * previews, with telemetry alone; every other one only in a replay.
+   */
+  readonly live: boolean;
+  /** Runs it. Called only while it can act ({@link ReplayControlDialSurface.canAct}). */
   run(env: GestureRunEnv): void;
   /**
    * What a release would do right now, for the hold preview (#1120), or null
    * when it would do nothing, which previews nothing rather than a promise.
    * The speed gestures are computable from the live and the remembered speed
-   * and always preview; called only while a replay is on screen.
+   * and always preview; called only while the gesture can act.
    */
   preview(env: GestureEnv): string | null;
 }
@@ -289,6 +309,32 @@ function describeSpeed(speed: ReplaySpeed): string {
 
 function playCaption(speed: ReplaySpeed): string {
   return formatPlayCaption(speed.speed, speed.slowMotion);
+}
+
+/**
+ * The preview of a gesture whose outcome is never knowable before it fires:
+ * the hold threshold sees it and follows nothing (`showHoldPreview`).
+ */
+const NO_PREVIEW = (): null => null;
+
+/**
+ * A Focus gesture's row (#1806): the camera to the car iRacing's director
+ * picks, a camera switch made as Jump to My Car's is, live as in a replay.
+ * Nothing to preview: which car the director picks is not knowable before it
+ * does, so the hold shows no promise.
+ */
+function focusOnGesture(target: FocusOnTarget, label: string): DialGesture {
+  return {
+    label,
+    live: true,
+    run({ io, dialIo }) {
+      io.logger.info(`Dial pressed ${label}`);
+      focusOnFromDial(dialIo, target, label).catch((error: unknown) => {
+        io.logger.warn(`Dial ${label} failed: ${error instanceof Error ? error.message : String(error)}`);
+      });
+    },
+    preview: NO_PREVIEW,
+  };
 }
 
 /** The gesture slots whose run is a jump or a search: the dial's box shows working for them (#1437). */
@@ -371,6 +417,7 @@ const GESTURES: Record<ActiveGesture, DialGesture> = {
   // A playing replay pauses; a paused one resumes the remembered speed.
   "play-pause": {
     label: "Play/Pause",
+    live: false,
     run({ io }) {
       const live = io.liveSpeed();
 
@@ -392,6 +439,7 @@ const GESTURES: Record<ActiveGesture, DialGesture> = {
   // 1x forward whatever the state: the way back from any speed or direction.
   "set-1x-play": {
     label: "Set 1x and play",
+    live: false,
     run({ io }) {
       const success = io.setSpeed("dial-set-1x", { speed: 1, slowMotion: false });
       io.logger.info("Dial set the replay to 1x");
@@ -403,6 +451,7 @@ const GESTURES: Record<ActiveGesture, DialGesture> = {
   // and the replay stays paused, so the next Play/Pause resumes the other way.
   reverse: {
     label: "Reverse direction",
+    live: false,
     run({ io }) {
       const live = io.liveSpeed();
 
@@ -426,6 +475,7 @@ const GESTURES: Record<ActiveGesture, DialGesture> = {
   },
   "jump-to-live": {
     label: "Jump to Live",
+    live: false,
     run({ io, host, origin }) {
       host.jumpToLive(origin);
       io.logger.info("Dial jumped to live");
@@ -437,6 +487,7 @@ const GESTURES: Record<ActiveGesture, DialGesture> = {
   // nothing, so the hold previews nothing either.
   "jump-to-race-start": {
     label: "Jump to Race Start",
+    live: false,
     run({ io, host, origin }) {
       host.jumpToRaceStart(origin);
       io.logger.info("Dial pressed Jump to Race Start");
@@ -446,10 +497,11 @@ const GESTURES: Record<ActiveGesture, DialGesture> = {
   // The player's car on camera (#801): a camera switch, not a replay command,
   // made as a Track Order turn makes one: only the two walks cancelled, and
   // behind a position jump it waits for the landing, as the one switch that
-  // waits. With no car of the player's to switch to it sends nothing, so the
-  // hold previews nothing either.
+  // waits. Live as well (#1806). With no car of the player's to switch to it
+  // sends nothing, so the hold previews nothing either.
   "jump-to-my-car": {
     label: "Jump to My Car",
+    live: true,
     run({ io, dialIo }) {
       io.logger.info("Dial pressed Jump to My Car");
       jumpToMyCarFromDial(dialIo).catch((error: unknown) => {
@@ -458,6 +510,11 @@ const GESTURES: Record<ActiveGesture, DialGesture> = {
     },
     preview: ({ host }) => (host.canJumpToMyCar() ? "MY CAR" : null),
   },
+  // iRacing's director picks the car (#1806): the one-shots Camera Controls'
+  // Focus keys and gestures send, which moved here with the car picks.
+  "focus-on-leader": focusOnGesture("focus-on-leader", "Focus on Leader"),
+  "focus-on-incident": focusOnGesture("focus-on-incident", "Focus on Incident"),
+  "focus-on-most-exciting": focusOnGesture("focus-on-most-exciting", "Focus on Most Exciting"),
 };
 
 /** Per-context runtime state. In memory only. */
@@ -480,6 +537,16 @@ interface ReplayControlDialContext {
    * redraws it instead of wiping it, and the revert is an ordinary render.
    */
   preview: DialPendingPreview | null;
+  /**
+   * Whether the current hold has passed the long-press threshold with a
+   * long-press gesture set (#1806), apart from whether a preview shows: while
+   * it is true every render works the preview out again ({@link shownPreview}),
+   * so one that went while its gesture could not act comes back once it can.
+   * It ends with the hold (release, push+turn, a settings change).
+   */
+  holdPassed: boolean;
+  /** Whether the current hold has drawn a preview at all, so its end pushes a revert only then. */
+  holdPreviewDrawn: boolean;
   holdPreview: HoldPreview;
   /** Signature of the last frame pushed; a render whose signature matches pushes nothing. */
   lastRenderSig: string | null;
@@ -773,7 +840,7 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
     // The long-press gesture may have changed mid-hold: drop a preview computed
     // for the old one without a frame of its own — the render below is the revert.
     ctx.holdPreview.dispose();
-    ctx.preview = null;
+    this.endHold(ctx);
     // Before any gesture or turn, the mode or the push slot may have changed what it draws.
     this.syncBusyRegistration(ctx);
     await this.applyTriggerDescription(ctx);
@@ -833,12 +900,21 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
         ctx.rotatedWhilePressed = true;
         // The release will fire nothing, so a showing preview goes at once (#1120).
         ctx.holdPreview.rotated();
+        // And the hold ends here, also when the threshold's read threw: the
+        // helper then believes nothing shows and cancels nothing (#1806 review).
+        this.revertHoldPreview(ctx);
       }
 
       if (ticks === 0) return;
 
-      if (!this.isReplayOnScreen()) {
-        this.host.logger.debug("Dial rotate: no replay on screen, and iRacing ignores replay commands from the car");
+      const mode = DIAL_MODES[ctx.dial.mode];
+
+      if (!this.canAct(mode.live === true)) {
+        this.host.logger.debug(
+          mode.live === true
+            ? "Dial rotate: no telemetry, so no sim to switch the camera in"
+            : "Dial rotate: no replay on screen, and iRacing ignores replay commands from the car",
+        );
 
         return;
       }
@@ -851,7 +927,7 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
         this.syncBusyRegistration(ctx);
       }
 
-      const turn = DIAL_MODES[ctx.dial.mode].rotate(ticks, ctx.dial, ctx.io);
+      const turn = mode.rotate(ticks, ctx.dial, ctx.io);
 
       if (turn !== undefined) this.followTurn(turn);
 
@@ -958,8 +1034,8 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
    * A dial's own `io` (#801): the shared one and what the stepping modes need
    * beside it. The members that carry an origin token — the record jump and
    * the paced search — have this dial's context id `origin` bound, and the
-   * check a waiting camera switch (a Track Order tap, or the Jump to My Car
-   * gesture's switch) makes before it goes out asks `isCurrent` whether
+   * check a waiting camera switch (a Track Order, Car # or Position turn's, or
+   * a camera gesture's) makes before it goes out asks `isCurrent` whether
    * the context it was built for is still the one on screen.
    */
   private dialIo(origin: string, isCurrent: () => boolean): ReplayDialStepIo {
@@ -981,6 +1057,7 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
       tapBinding: (settingKey) => host.tapBinding(settingKey),
       isBindingMissing: (keys) => host.isBindingMissing(keys),
       jumpToMyCar: () => host.jumpToMyCar(),
+      canJumpToMyCar: () => host.canJumpToMyCar(),
       switchToCarNumber: (carNumberRaw) => host.switchToCarNumber(carNumberRaw),
       racePositions: () => host.racePositions(),
       isJumpUnderWay: () => {
@@ -993,7 +1070,10 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
       // settled or at the bound, whatever jump starts meanwhile.
       waitForJumpsToSettle: () =>
         waitForReplaySettled({ jumpsOnly: true, reads: 3, timeoutMs: REPLAY_JUMP_MAX_WAIT_MS }),
-      isStillOnScreen: () => isCurrent() && this.isReplayOnScreen(),
+      // Asked only by a camera switch, which works live (#1806): the dial on
+      // screen with the sim to act on, in a replay or not.
+      isStillOnScreen: () => isCurrent() && this.canAct(true),
+      inReplay: () => host.inReplay(),
       isSavedReplay: () => host.replayState(Date.now()).replayOnlySession,
     };
   }
@@ -1035,6 +1115,12 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
     // Disarm and revert FIRST — every early return below still needs the
     // screen put back (#1120, trap 4).
     ctx.holdPreview.up();
+    // The hold ends with the release even when the threshold's read threw: the
+    // helper swallows the throw as "nothing showing" and calls no cancel, which
+    // would leave the hold followed and a later render drawing its preview
+    // (#1806 review). After a cancel this finds nothing drawn and schedules
+    // nothing more.
+    this.revertHoldPreview(ctx);
 
     // Consume the press start so a stray dialUp cannot reclassify; 0 = no press.
     const pressStartMs = ctx.pressStart;
@@ -1190,10 +1276,28 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
     return this.host.inReplay() && this.reading().telemetry !== null;
   }
 
-  /** Runs a gesture slot's assignment for the dial `ctx`; outside a replay it sends nothing. */
+  /**
+   * Whether an input would do anything now (#1806): a replay on screen
+   * ({@link isReplayOnScreen}), or, for a mode or gesture that works live
+   * (`live`, a camera switch), telemetry alone, since iRacing takes a camera
+   * switch live as in a replay. Without telemetry there is no sim to act in.
+   * The one rule the turn, the gesture, the hold preview, the box and a
+   * waiting camera switch's last check go by.
+   */
+  private canAct(live: boolean): boolean {
+    return this.isReplayOnScreen() || (live && this.reading().telemetry !== null);
+  }
+
+  /** Runs a gesture slot's assignment for the dial `ctx`; one that cannot act now sends nothing. */
   private runGesture(gesture: ActiveGesture, ctx: ReplayControlDialContext): void {
-    if (!this.isReplayOnScreen()) {
-      this.host.logger.debug(`Dial ${gesture}: no replay on screen, and iRacing ignores replay commands from the car`);
+    const { live } = GESTURES[gesture];
+
+    if (!this.canAct(live)) {
+      this.host.logger.debug(
+        live
+          ? `Dial ${gesture}: no telemetry, so no sim to switch the camera in`
+          : `Dial ${gesture}: no replay on screen, and iRacing ignores replay commands from the car`,
+      );
 
       return;
     }
@@ -1296,13 +1400,14 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
 
   /**
    * The long-press outcome, when a release would do something: null for None
-   * and outside a replay or without telemetry, which previews nothing rather
-   * than a default (#1120, trap 2).
+   * and where the gesture cannot act ({@link canAct}: outside a replay for
+   * one that moves the replay, without telemetry for any), which previews
+   * nothing rather than a default (#1120, trap 2).
    */
   private resolvePreview(ctx: ReplayControlDialContext): DialPendingPreview | null {
     const gesture = resolveDialGesture(ctx.dial.longPressAction, ctx.dial.mode);
 
-    if (gesture === null || !this.isReplayOnScreen()) return null;
+    if (gesture === null || !this.canAct(GESTURES[gesture].live)) return null;
 
     const text = GESTURES[gesture].preview({ io: this.io, host: this.host, origin: ctx.action.id });
 
@@ -1311,25 +1416,49 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
     return { text, color: resolveDialBoxColors(ctx.dial.colors, DIAL_ACCENT).value };
   }
 
-  /** The hold-preview threshold callback: draws the outcome and says whether it did. Fires nothing. */
+  /**
+   * The hold-preview threshold callback: draws the outcome when it resolves
+   * now, and follows the hold until it ends (`holdPassed`), so an outcome
+   * that cannot show yet still shows once it can. Says whether there is a
+   * hold to follow: with no long-press gesture, or one whose outcome is never
+   * knowable ({@link NO_PREVIEW}), there is not, and the release pushes no
+   * revert. Fires nothing.
+   */
   private showHoldPreview(ctx: ReplayControlDialContext): boolean {
+    const gesture = resolveDialGesture(ctx.dial.longPressAction, ctx.dial.mode);
+
+    if (gesture === null || GESTURES[gesture].preview === NO_PREVIEW) return false;
+
     return this.withReading(() => {
-      const preview = this.resolvePreview(ctx);
+      ctx.holdPassed = true;
+      const preview = this.shownPreview(ctx);
 
-      if (!preview) return false;
-
-      ctx.preview = preview;
-      this.host.logger.debug(`Replay control dial hold preview: ${preview.text}`);
-      this.scheduleRender(ctx);
+      if (preview !== null) {
+        this.host.logger.debug(`Replay control dial hold preview: ${preview.text}`);
+        this.scheduleRender(ctx);
+      }
 
       return true;
     });
   }
 
-  /** The hold-preview cancel callback: back to the normal screen. */
+  /**
+   * The hold-preview cancel callback: back to the normal screen, with a
+   * redraw only when the hold drew a preview at all.
+   */
   private revertHoldPreview(ctx: ReplayControlDialContext): void {
+    if (this.endHold(ctx)) this.scheduleRender(ctx);
+  }
+
+  /** Forgets the hold: no preview, nothing followed. Returns whether it had drawn one. */
+  private endHold(ctx: ReplayControlDialContext): boolean {
+    const drawn = ctx.holdPreviewDrawn;
+
+    ctx.holdPassed = false;
+    ctx.holdPreviewDrawn = false;
     ctx.preview = null;
-    this.scheduleRender(ctx);
+
+    return drawn;
   }
 
   /**
@@ -1349,6 +1478,8 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
       pressStart: 0,
       rotatedWhilePressed: false,
       preview: null,
+      holdPassed: false,
+      holdPreviewDrawn: false,
       holdPreview: NOOP_HOLD_PREVIEW,
       lastRenderSig: null,
       shownView: null,
@@ -1388,9 +1519,36 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
   }
 
   /**
-   * The dash-box arguments for the current state. In a replay the selected
-   * mode says what the box reads, and `pending` rides every render. Outside
-   * one (or with no telemetry) the box is the mode's label alone, dimmed.
+   * The hold preview to draw, revalidated on every render (#1806): while a
+   * hold is past its threshold (`holdPassed`) the preview is worked out again
+   * ({@link resolvePreview}), so it reads what the release would do now —
+   * while its own long-press gesture can act ({@link canAct} with the
+   * GESTURE's `live`, never the rotation mode's, since a live camera gesture
+   * can sit on a replay-only mode and a replay-only gesture on a live one)
+   * and its own preview resolves (Jump to My Car's MY CAR only while the
+   * session info names the player's car). While it does not — a replay left
+   * mid-hold under Set 1x and Play, the player's car gone — there is none:
+   * its release would do nothing, so the box must not claim an outcome. When
+   * it can again before the release, the preview comes back, since the
+   * release would then do it. The hold ending clears it ({@link endHold}).
+   */
+  private shownPreview(ctx: ReplayControlDialContext): DialPendingPreview | null {
+    if (!ctx.holdPassed) return null;
+
+    ctx.preview = this.resolvePreview(ctx);
+
+    if (ctx.preview !== null) ctx.holdPreviewDrawn = true;
+
+    return ctx.preview;
+  }
+
+  /**
+   * The dash-box arguments for the current state. Where the selected mode can
+   * act ({@link canAct}: in a replay, and live too for a camera-only mode,
+   * #1806) the mode says what the box reads. Elsewhere (outside a replay for
+   * a mode that moves it, with no telemetry for any) the box is the mode's
+   * label alone, dimmed. Either way `pending` is the hold preview while its
+   * gesture can act ({@link shownPreview}), whatever the mode can do.
    */
   private boxArgs(ctx: ReplayControlDialContext): DialBoxArgs {
     const colors = resolveDialBoxColors(ctx.dial.colors, DIAL_ACCENT);
@@ -1398,19 +1556,22 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
     // The busy look (#1437), part of the signature as kind and position.
     const look = ctx.busy === null ? undefined : replayBusyDialMark(getReplayBusyLook(ctx.action.id));
     const mark: Pick<DialBoxArgs, "captionMark"> = look ? { captionMark: look } : {};
+    const pending = this.shownPreview(ctx);
 
-    if (!this.isReplayOnScreen()) {
+    if (!this.canAct(mode.live === true)) {
       // A dimmed box with an empty value slot enlarges its label into that
-      // space, where the side marks would overlap it: draw none there. And no
-      // pending preview: a replay that ended mid-hold leaves a release that
-      // will do nothing, so the box must not keep claiming an outcome.
+      // space, where the side marks would overlap it: draw none there. The
+      // rotation can do nothing, so the box stays dimmed; but a long press
+      // that can act (Jump to My Car live on a Speed dial) still previews,
+      // its text and bar in the value slot as on a lit box, faded with the
+      // rest. Undimming it for the hold would claim the turn works too.
       return {
         abbr: mode.label,
         value: "",
         colors,
         caption: "",
         dimmed: true,
-        pending: null,
+        pending,
         // A fact the gate still holds when the replay is left ends there, on its own wait.
         ...mark,
       };
@@ -1442,7 +1603,7 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
       ...(view.reserveCaption === true || givesWay ? { reserveCaptionLine: true } : {}),
       ...(neighbours === null ? {} : { neighbours }),
       dimmed: false,
-      pending: ctx.preview,
+      pending,
       ...(view.bindingMissing === true ? { bindingMissing: true } : {}),
       ...mark,
     };

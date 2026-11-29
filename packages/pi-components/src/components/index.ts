@@ -4,6 +4,8 @@ import { installCameraGroupHelpers } from "./camera-groups-install.js";
 import { installDigitsOnlyField } from "./digits-only-field.js";
 // External links - reroute external http(s) PI link clicks to the OS default browser
 import { installExternalLinkHandler } from "./external-links.js";
+// Hide moved options - the helper behind window.irdHideMovedOptions (issue #1806)
+import { installHideMovedOptions } from "./hide-moved-options.js";
 // Keep one checked - the guard behind window.irdKeepOneChecked (issue #1316)
 import { installKeepOneChecked } from "./keep-one-checked.js";
 // Shared page poller - single per-page interval behind window.irdPoll (issue #903)
@@ -139,6 +141,14 @@ export { installKeepOneChecked, isTicked, keepOneChecked } from "./keep-one-chec
 // inline PI scripts put on a checkbox grid that must keep one box ticked
 // (Replay Control's dial Speeds, issue #1316).
 installKeepOneChecked();
+
+// Hide moved options - a select's options marked data-moved-to stay only for the key that stores one (issue #1806)
+export { effectiveValue, hideMovedOptions, installHideMovedOptions, MOVED_ATTRIBUTE } from "./hide-moved-options.js";
+
+// Side effect on bundle load: expose window.irdHideMovedOptions — the helper
+// inline PI scripts put on a select whose modes moved to another action
+// (Camera Controls' car picks, moved to Replay Control, issue #1806).
+installHideMovedOptions();
 
 // Camera group helpers - the view rules behind camera-focus.ejs' Cycle Camera grids (issue #1653)
 export { installCameraGroupHelpers } from "./camera-groups-install.js";

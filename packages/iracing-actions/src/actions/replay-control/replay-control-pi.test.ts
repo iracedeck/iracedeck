@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-import { readFileSync } from "node:fs";
+import { partialsDir, piTemplatePlugin } from "@iracedeck/pi-components/build";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -412,5 +414,307 @@ describe("replay-control PI Mode default lines (#801)", () => {
 
     expect(hint("longTouchAction")).toEqual({ text: "Mode default: Jump to My Car", shown: true });
     expect(hint("longPressAction").text).toBe("Mode default: Jump to My Car");
+  });
+});
+
+/**
+ * The car picks moved from Camera Controls (#1806): five key modes under the
+ * values Camera Controls stores, the two fields its Switch by keys store, and
+ * three director focus gestures on the dial.
+ */
+describe("replay-control PI car picks (#1806)", () => {
+  const CAR_PICK_MODES = [
+    ["focus-on-leader", "Focus on Leader"],
+    ["focus-on-incident", "Focus on Incident"],
+    ["focus-on-most-exciting", "Focus on Most Exciting"],
+    ["switch-by-position", "Switch by Position"],
+    ["switch-by-car-number", "Switch by Car Number"],
+  ] as const;
+  const FOCUS_GESTURES = [
+    ["focus-on-leader", "Focus on Leader"],
+    ["focus-on-incident", "Focus on Incident"],
+    ["focus-on-most-exciting", "Focus on Most Exciting"],
+  ] as const;
+  const SLOTS = ["pressAction", "longPressAction", "tapAction", "longTouchAction"] as const;
+
+  const cameraControls = readFileSync(join(import.meta.dirname, "..", "camera-focus", "camera-focus.ejs"), "utf-8");
+  // Up to the end marker rather than `section`'s first `</div>` at the block's
+  // indent: the keypad block keeps its old indent, so its children's closing
+  // tags (Focus Select Car's section among them) sit at the same one.
+  const keypadView = template.slice(
+    template.indexOf('<div id="keypad-settings">'),
+    template.indexOf("<%# end #keypad-settings %>"),
+  );
+  const cameraGroup = keypadView.match(/<optgroup label="Camera">([\s\S]*?)<\/optgroup>/)?.[1] ?? "";
+
+  /** An option's `[value, label]` pairs in a stretch of markup. */
+  function options(markup: string): string[][] {
+    return [...markup.matchAll(/<option value="([^"]+)"[^>]*>([^<]+)<\/option>/g)].map((m) => [m[1], m[2]]);
+  }
+
+  /** A gesture slot's options, `[value, label]`, in order. */
+  function gestureOptions(slot: string): string[][] {
+    const escaped = `dial.${slot}`.replace(".", "\\.");
+
+    return options(dialView.match(new RegExp(`setting="${escaped}"[^>]*>([\\s\\S]*?)</sdpi-select>`))?.[1] ?? "");
+  }
+
+  /** An `sdpi-item` by id, as written in a template. */
+  function item(markup: string, id: string): string {
+    const match = markup.match(new RegExp(`<sdpi-item [^>]*id="${id}"[^>]*>[\\s\\S]*?</sdpi-item>`));
+
+    if (!match) throw new Error(`#${id} not found`);
+
+    return match[0];
+  }
+
+  /** The Camera group without its one platform-gated option, Focus Select Car. */
+  const ungatedCameraGroup = cameraGroup.replace(/<% if \(showFocusSelectCar\) \{ %>[\s\S]*?<% \} %>/, "");
+
+  it("offers the five key modes last in the Camera group, named as Camera Controls named them", () => {
+    expect(options(ungatedCameraGroup).slice(-CAR_PICK_MODES.length)).toEqual(CAR_PICK_MODES.map(([v, l]) => [v, l]));
+  });
+
+  describe("Focus Select Car (#1806)", () => {
+    it("ends the Camera group, behind the profiles gate Camera Controls uses", () => {
+      expect(cameraGroup).toMatch(
+        /<% if \(showFocusSelectCar\) \{ %>\s*<option value="focus-select-car">Focus Car \(pick from grid\)<\/option>\s*<% \} %>\s*$/,
+      );
+      // The gate is exactly Camera Controls' one, set from the `profiles` platform flag.
+      const gate = "<% var showFocusSelectCar = locals.platform?.features?.profiles !== false; %>";
+
+      expect(template).toContain(gate);
+      expect(cameraControls).toContain(gate);
+    });
+
+    it("stores under the value Camera Controls' key stores", () => {
+      expect(cameraControls).toContain(
+        '<option value="focus-select-car" data-moved-to="replay-control">Focus Car, pick from grid (moved to Replay Control)</option>',
+      );
+    });
+
+    it("has Camera Controls' Selector Profile section, gated the same way", () => {
+      const sectionOf = (markup: string) =>
+        markup.match(
+          /<% if \(showFocusSelectCar\) \{ %>\s*(<div id="focus-select-car-section"[\s\S]*?<\/div>\s*<\/div>)/,
+        )?.[1];
+
+      expect(sectionOf(keypadView)).toBeDefined();
+      expect(sectionOf(keypadView)).toBe(sectionOf(cameraControls));
+    });
+  });
+
+  it.each(CAR_PICK_MODES)("stores %s under the value Camera Controls' key stores", (value, label) => {
+    // Camera Controls still offers it to a key that stores it, marked moved.
+    expect(cameraControls).toContain(
+      `<option value="${value}" data-moved-to="replay-control">${label} (moved to Replay Control)</option>`,
+    );
+  });
+
+  it.each(["position-item", "car-number-item"])(
+    "has %s exactly as Camera Controls' PI has it, bound to the same setting",
+    (id) => {
+      expect(item(keypadView, id)).toBe(item(cameraControls, id));
+    },
+  );
+
+  it("keeps the car number to digits, leading zeros included, through the shared filter (#1353)", () => {
+    expect(item(keypadView, "car-number-item")).toContain('id="car-number-field" setting="carNumber"');
+    expect(template).toMatch(
+      /const carNumberField = document\.getElementById\("car-number-field"\);\s*if \(carNumberField\) window\.irdDigitsOnly\(carNumberField\);/,
+    );
+  });
+
+  it.each(SLOTS)("%s ends with the three director focus gestures, named as Camera Controls' gestures", (slot) => {
+    expect(gestureOptions(slot).slice(-FOCUS_GESTURES.length)).toEqual(FOCUS_GESTURES.map(([v, l]) => [v, l]));
+  });
+
+  it.each(FOCUS_GESTURES)("offers %s as a gesture under Camera Controls' own value", (value, label) => {
+    expect(cameraControls).toContain(
+      `<option value="${value}" data-moved-to="replay-control">${label} (moved to Replay Control)</option>`,
+    );
+  });
+
+  describe("which field shows for which mode", () => {
+    /** The template's one inline script. */
+    const script = template.match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? "";
+
+    interface DomElement {
+      value?: string;
+      classList: { contains(token: string): boolean };
+    }
+
+    /** The jsdom globals used here, typed: the package compiles without the DOM lib. */
+    const dom = globalThis as unknown as {
+      window: object;
+      document: { body: { innerHTML: string }; getElementById(id: string): DomElement | null };
+      customElements: { get(name: string): unknown; define(name: string, constructor: unknown): void };
+      HTMLElement: new () => object;
+    };
+
+    const digitsOnly = vi.fn();
+    let polls: (() => void)[] = [];
+
+    /** Renders the keypad view and runs the script over it, as a key's PI opens. */
+    async function mount(): Promise<{ updateVisibility(mode: string): void }> {
+      if (!dom.customElements.get("sdpi-select")) {
+        dom.customElements.define("sdpi-select", class extends dom.HTMLElement {});
+      }
+
+      dom.document.body.innerHTML = `${keypadView}</div>`;
+      digitsOnly.mockClear();
+      polls = [];
+
+      const resolved = vi.fn(async () => "Keypad");
+
+      Object.assign(dom.window, {
+        irdPoll: (callback: () => void) => polls.push(callback),
+        irdKeepOneChecked: vi.fn(),
+        irdDigitsOnly: digitsOnly,
+        irdResolveController: resolved,
+        irdApplyDialView: vi.fn(),
+      });
+
+      const api = new Function(`${script}\nreturn { updateVisibility };`)() as { updateVisibility(mode: string): void };
+
+      // initialize() wires the field before it resolves the controller.
+      await vi.waitFor(() => expect(resolved).toHaveBeenCalled());
+
+      return api;
+    }
+
+    function shown(id: string): boolean {
+      const element = dom.document.getElementById(id);
+
+      if (!element) throw new Error(`#${id} not rendered`);
+
+      return !element.classList.contains("hidden");
+    }
+
+    it("hands the car number field to the digits-only filter when the PI opens", async () => {
+      await mount();
+
+      expect(digitsOnly).toHaveBeenCalledExactlyOnceWith(dom.document.getElementById("car-number-field"));
+    });
+
+    it.each([
+      ["switch-by-position", true, false],
+      ["switch-by-car-number", false, true],
+      ["focus-on-leader", false, false],
+      ["jump-to-my-car", false, false],
+      ["play-pause", false, false],
+    ])("in %s shows Position %s and Car Number %s", async (mode, position, carNumber) => {
+      const api = await mount();
+
+      api.updateVisibility(mode);
+
+      expect(shown("position-item")).toBe(position);
+      expect(shown("car-number-item")).toBe(carNumber);
+    });
+
+    it.each([
+      ["focus-select-car", true],
+      ["switch-by-car-number", false],
+      ["play-pause", false],
+    ])("in %s shows the Selector Profile section %s (#1806)", async (mode, section) => {
+      const api = await mount();
+
+      api.updateVisibility(mode);
+
+      expect(shown("focus-select-car-section")).toBe(section);
+    });
+
+    it("hides the Switch-by field on the poll when the select falls back to its Play/Pause default", async () => {
+      await mount();
+
+      const modeSelect = dom.document.getElementById("mode-select");
+
+      if (!modeSelect) throw new Error("#mode-select not rendered");
+
+      modeSelect.value = "switch-by-car-number";
+
+      for (const poll of polls) poll();
+
+      expect(shown("car-number-item")).toBe(true);
+
+      // sdpi-select holds "" until something is picked, and shows its default then.
+      modeSelect.value = "";
+
+      for (const poll of polls) poll();
+
+      expect(shown("car-number-item")).toBe(false);
+      expect(shown("position-item")).toBe(false);
+    });
+
+    it("hides a field again when the mode moves off it", async () => {
+      const api = await mount();
+
+      api.updateVisibility("switch-by-car-number");
+      api.updateVisibility("switch-by-position");
+
+      expect(shown("car-number-item")).toBe(false);
+      expect(shown("position-item")).toBe(true);
+    });
+  });
+});
+
+describe("the compiled Replay Control PI per host (#1806)", () => {
+  const pluginsDir = join(import.meta.dirname, "..", "..", "..", "..");
+  const HOSTS = ["iracing-plugin-stream-deck", "iracing-plugin-mirabox", "iracing-plugin-ulanzi"] as const;
+  const outputs = new Map<string, string>();
+
+  /** A plugin's own build-time flags, as its build reads them. */
+  function platformFeatures(host: string): { features: Record<string, boolean> } {
+    return JSON.parse(readFileSync(join(pluginsDir, host, "platform-features.json"), "utf-8"));
+  }
+
+  /** Compiles every action template the way the host's plugin build does, and keeps replay-control's page. */
+  async function compile(host: string): Promise<string> {
+    const dir = mkdtempSync(join(tmpdir(), "replay-control-pi-"));
+
+    try {
+      const plugin = piTemplatePlugin({
+        templatesDir: join(import.meta.dirname, ".."),
+        outputDir: dir,
+        partialsDir,
+        version: "0.0.0-test",
+        platformFeatures: platformFeatures(host),
+      });
+      const context = {
+        addWatchFile: vi.fn(),
+        warn: vi.fn(),
+        info: vi.fn(),
+        error: (message: string) => {
+          throw new Error(message);
+        },
+      };
+
+      await (plugin.generateBundle as (this: unknown) => unknown).call(context);
+
+      return readFileSync(join(dir, "replay-control.html"), "utf-8");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  beforeAll(async () => {
+    for (const host of HOSTS) outputs.set(host, await compile(host));
+  }, 60_000);
+
+  it.each(HOSTS)(
+    "offers Focus Select Car and its Selector Profile on %s only where it has Stream Deck profiles",
+    (host) => {
+      const html = outputs.get(host) ?? "";
+      const offered = platformFeatures(host).features.profiles !== false;
+
+      expect(html.includes('<option value="focus-select-car">Focus Car (pick from grid)</option>')).toBe(offered);
+      expect(html.includes('id="focus-select-car-section"')).toBe(offered);
+    },
+  );
+
+  it("offers it on the Stream Deck, the one host whose plugin declares profiles", () => {
+    expect(HOSTS.filter((host) => platformFeatures(host).features.profiles !== false)).toEqual([
+      "iracing-plugin-stream-deck",
+    ]);
   });
 });
