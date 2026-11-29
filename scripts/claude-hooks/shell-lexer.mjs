@@ -984,7 +984,12 @@ function readOption(spec, w) {
       return eq < 0 ? { string: true, ...canonical } : { string: true, attached: eq + 1, ...canonical };
     if (spec.longExtra?.includes(name)) return { extra: true, extraAt: eq < 0 ? undefined : eq + 1 };
     const startup = spec.startup?.includes(name) ? { startup: name, startupAt: eq < 0 ? undefined : eq + 1 } : {};
-    return { value: eq < 0 && spec.long.includes(name), ...startup, ...moves, ...canonical };
+    // An abbreviation of a valued option takes its value as the option does
+    // (`--prefi packages/demo`), marked `abbreviated`: a second reading takes
+    // it as a switch, in case the runner reads the prefix as another option.
+    const valued = eq < 0 && spec.long.includes(full || name);
+    const abbreviated = valued && !spec.long.includes(name) ? { abbreviated: true } : {};
+    return { value: valued, ...startup, ...moves, ...canonical, ...abbreviated };
   }
   if (/^-[A-Za-z]/.test(w) || (spec.plus && /^\+[A-Za-z]/.test(w))) {
     let string = false;
@@ -1211,8 +1216,10 @@ function stdinFrom(op, target, previous) {
  * wherever it stands, pnpm's `-c` / `--shell-mode` at the program word, a
  * `shell` verb's (`npm explore`, `bun exec`) after its words, `switch`
  * then the verb; and `unclassified`, the index of each option the spec
- * does not classify, read as a switch. `forced`, a set of such indices, makes
- * each take the next word as its value instead ({@link runnerReadings}).
+ * does not classify, read as a switch; `abbreviated`, each abbreviation of a
+ * valued option, read as taking its value. `forced`, a map from such an index
+ * to whether it takes the next word as its value, reads it the other way
+ * ({@link runnerReadings}).
  *
  * The one reader of a shell's, a wrapper's and a package runner's options
  * (#1634, CodeRabbit CLI round 4, #1819): the lexer's {@link commandOf} and
@@ -1245,6 +1252,7 @@ export function readCommand(spec, next, forced = undefined) {
       verb: undefined,
       verbs: [],
       unclassified: [],
+      abbreviated: [],
     });
   // A `shell` verb's words before its string (`npm explore <pkg> -- …`), once one is read.
   let shellAfter;
@@ -1341,7 +1349,8 @@ export function readCommand(spec, next, forced = undefined) {
       }
       // A runner's option the table does not classify: a switch here, and
       // valued in the reading that forces it (#1819 review).
-      const valued = o.value || Boolean(forced?.has(at));
+      const valued = forced?.has(at) ? forced.get(at) : Boolean(o.value);
+      if (spec.runner && o.abbreviated) out.abbreviated.push(at);
       if (spec.runner && !valued && unclassified(spec, ow, o)) out.unclassified.push(at);
       // A startup file's value, in the next word or attached: the first stream one names.
       const value = valued ? take() : o.startupAt === undefined ? undefined : w.slice(o.startupAt);
@@ -1447,7 +1456,9 @@ const RUNNER_READINGS = 4;
  * Every reading of a package runner's `words` that `spec` gives (#1819
  * review): the main one, where each option the table does not classify is a
  * switch ({@link unclassified}) — the one the deck-host readers and the verbs
- * follow — then, up to {@link RUNNER_READINGS}, one more each forcing the next
+ * follow, where an abbreviation of a valued option takes its value — then one
+ * reading those abbreviations as switches, if any, and up to {@link
+ * RUNNER_READINGS} more, each forcing the next
  * such option that a word which is no option follows to take that word as its
  * value, on top of those forced before. Placing the program wrongly either way
  * would hide the real one (`npx --tag x gh …` runs `gh` where `--tag` takes
@@ -1460,19 +1471,22 @@ export function runnerReadings(spec, words) {
     let i = 0;
     return readCommand(spec, () => words[i++], forced);
   };
-  const readings = [read()];
-  const forced = new Set();
+  const main = read();
+  const readings = [main];
+  // An abbreviation the main reading gave a value, read as a switch once.
+  if (main.abbreviated.length) readings.push(read(new Map(main.abbreviated.map((k) => [k, false]))));
+  const forced = new Map();
+  let last = main;
   const next = () =>
-    readings
-      .at(-1)
-      .unclassified.find(
-        (k) => !forced.has(k) && words[k + 1] !== undefined && !wordValue(words[k + 1]).startsWith("-"),
-      );
+    last.unclassified.find(
+      (k) => !forced.has(k) && words[k + 1] !== undefined && !wordValue(words[k + 1]).startsWith("-"),
+    );
   for (let n = 0; n < RUNNER_READINGS; n++) {
     const takes = next();
     if (takes === undefined) return readings;
-    forced.add(takes);
-    readings.push(read(new Set(forced)));
+    forced.set(takes, true);
+    last = read(new Map(forced));
+    readings.push(last);
   }
   // One more option may take a value: the readings ran out (#1819 second read).
   readings.unread = next();
@@ -3279,7 +3293,8 @@ function fedStarts(command, text, fed, programs) {
       const [main, ...others] = readings;
       const string = readings.find((r) => r.string !== undefined && r.execs);
       // The deck-host ask reads the shell string of pnpm, pnpx, npm and npx itself (`read`).
-      const read = { read: ["pnpm", "pnpx", "npm", "npx"].includes(via) };
+      // Only the main reading's string: the readers follow no other (CodeRabbit CLI round 2).
+      const read = { read: ["pnpm", "pnpx", "npm", "npx"].includes(via) && string === main };
       if (string) {
         const w = commandWordEnd(words, string.switchAt);
         const flag = w ? words.slice(w.start, w.end) : "-c";
@@ -4491,6 +4506,13 @@ function envExpands(text, from) {
     if (!w) return undefined;
     i = w.end;
     const raw = text.slice(w.start, w.end);
+    // A redirection and its target are no option, wherever they sit (`env
+    // >out.log "$O" …`, CodeRabbit CLI round 2 on #1819).
+    if (INPUT_REDIRECT.test(raw) || (REDIRECTION.test(raw) && !PROCESS_SUBSTITUTION.test(raw))) {
+      const bare = BARE_REDIRECTION.test(raw) || /^0?(?:<<<|<<-?|<&|<>|<)$/.test(raw);
+      if (bare) i = commandWordEnd(text, i)?.end ?? i;
+      continue;
+    }
     const chars = decodeWord(raw);
     const v = chars.map((x) => x.c).join("");
     const o = v.startsWith("-") && v !== "-" ? readOption(ENV_OPTIONS, v) : null;

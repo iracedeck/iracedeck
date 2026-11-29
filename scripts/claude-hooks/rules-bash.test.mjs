@@ -6216,6 +6216,10 @@ describe("a package runner's program word reaches every guard (#1819)", () => {
     ])
       expect(deny(c), c).toMatch(/drop the native config loader/);
     passes("npx prettier --check vitest");
+    // The whole program name: `vitest-helper` is another program.
+    passes("npx vitest-helper run");
+    passes("pnpm exec vitest-helper");
+    passes("npm exec vitest-helper");
     passes("pnpm exec tsc -p vitest");
     expect(deny("pnpm exec vitest run x")).toMatch(/drop the native config loader/);
     passes(

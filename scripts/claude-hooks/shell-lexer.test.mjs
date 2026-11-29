@@ -3372,6 +3372,24 @@ describe("a package runner's program word is a program word (#1819)", () => {
     const m = lexer.matchAt(c, lexer.cmd(/gh\s+pr\s+merge\b/));
     expect([m?.how, m?.via]).toEqual(["wrapper", via]);
   });
+  // CodeRabbit CLI round 2 on #1819: a string only a second reading finds is
+  // no string the deck-host readers read.
+  it("marks a runner string read only where the main reading finds it", () => {
+    expect(lexer.refusedForms("npx -c 'gh pr merge 7'")[0]).toMatchObject({ form: RUNNER, read: true });
+    expect(lexer.refusedForms("npx --tag x -c 'gh pr merge 7'")[0]?.form).toBe(RUNNER);
+    expect(lexer.refusedForms("npx --tag x -c 'gh pr merge 7'")[0]?.read).toBeFalsy();
+  });
+  // env's options read past a redirection.
+  it.each([
+    `env >out.log "$O" 'gh pr merge 7'`,
+    `env > out.log "$O" 'gh pr merge 7'`,
+    `env 2>/dev/null "$O" 'gh pr merge 7'`,
+    `env -i </dev/null "$O" 'gh pr merge 7'`,
+  ])("refuses an expanding option word past a redirection: %s", (c) =>
+    expect(lexer.refusedForms(c).map((r) => r.form)).toContain(SPLIT),
+  );
+  it("refuses no split past a redirection and an assignment", () =>
+    expect(lexer.refusedForms(`env >out.log FOO="$X" gh pr view 7`)).toEqual([]));
   it("names a quoted runner flag as written", () =>
     expect(lexer.refusedForms(`npx "-c" "gh pr merge 7"`)[0]?.shape).toBe(`npx … "-c" …`));
   it.each(["npm run-s gh", "npm ex gh pr merge 7"])("reads no program in %s", (c) =>

@@ -139,8 +139,14 @@ function liveText(s) {
   return maskInert(s).masked.replace(/(^|[\s;&|()])#[^\n]*/g, "$1");
 }
 
-/** vitest at a program position (the vitest trap reads which runs it, #1819). */
-const VITEST = cmd(/vitest\b/);
+/**
+ * vitest at a program position, its whole name (`vitest-helper` is another
+ * program; the trap reads which runs it, #1819).
+ */
+// A string's close ends the name too (`sh -c "npx vitest"`).
+const VITEST_NAME = String.raw`vitest(?=[\s;&|()\x60"']|$)`;
+const VITEST = cmd(new RegExp(VITEST_NAME));
+const RUNNER_VITEST = cmd(new RegExp(String.raw`(?:pnpm\s+exec\s+|npx\s+)${VITEST_NAME}`));
 /** The pnpm commands whose exit code a pipe hides ({@link pipedPnpm}). */
 const PIPED_PNPM_RE = cmd(/pnpm\s+(?:run\s+)?(?:build|test|typecheck|lint|format)\b/);
 
@@ -727,7 +733,7 @@ export const rules = [
       if (!/vitest/i.test(c)) return null;
       const deny =
         "Run tests as `pnpm test <path>` (or `pnpm --filter <pkg> test`): `pnpm exec vitest`, `npx vitest`, `npm exec vitest` and vitest under any other package runner drop the native config loader (.claude/rules/testing.md).";
-      if (has(c, cmd(/(pnpm\s+exec\s+|npx\s+)vitest\b/))) return deny;
+      if (has(c, RUNNER_VITEST)) return deny;
       for (const m of matchesAt(c, VITEST)) {
         if (m.decoded !== undefined) excuseDecodedHit(c, VITEST, m.occurrence);
         if (m.how === "wrapper" && runnerSpec(m.via)) return deny;

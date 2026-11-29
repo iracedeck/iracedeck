@@ -418,3 +418,51 @@ describe("the runners' table under the deck-host readers (#1819)", () => {
     expect(kinds(`npx --call='echo first' --call 'pnpm relink:stream-deck'`)).toContain("relink");
   });
 });
+
+// #1819 CodeRabbit CLI round 2: where a runner's exec runs, and abbreviated values.
+describe("where a runner runs what it runs (#1819)", () => {
+  const DEMO = path.join(ROOT, "packages", "demo");
+  const OTHER = path.resolve("/repo/ir-9");
+  const manifests = {
+    [ROOT]: { name: "root", scripts: { x: "echo root" } },
+    [DEMO]: { name: "@fixture/demo", scripts: { x: "pnpm relink:stream-deck", build: "pnpm relink:stream-deck" } },
+  };
+  const scriptsAt = (dir) => {
+    for (let d = dir; ; d = path.dirname(d)) {
+      if (manifests[d]) return { dir: d, ...manifests[d] };
+      if (path.dirname(d) === d) return undefined;
+    }
+  };
+  const c = ctx({}, { scriptsAt, workspaceDirs: () => [DEMO] });
+  const kinds = (command, o = c) => deckFindings(command, ROOT, o, BASH).map((f) => f.kind);
+
+  it("takes a detached value after an abbreviated option", () => {
+    expect(kinds("npm --prefi packages/demo run build")).toContain("relink");
+    expect(kinds("npm --prefi packages/demo run build")).toEqual(kinds("npm --prefix packages/demo run build"));
+    expect(kinds("pnpm --di packages/demo build")).toContain("relink");
+    expect(kinds("pnpm --fil @fixture/demo build")).toContain("relink");
+  });
+
+  it("keeps an absolute script's own directory under npm exec -w", () => {
+    const linkedOther = {
+      ...c,
+      linkTargets: () => [{ host: "Stream Deck", target: path.join(OTHER, "plugin") }],
+      toplevel: (d) => (d.startsWith(OTHER) ? OTHER : ROOT),
+    };
+    const script = path.join(OTHER, "scripts", "dev-voices.mjs").split(path.sep).join("/");
+    expect(kinds(`npm exec -w packages/demo -- node ${script} on`, linkedOther)).toContain("relink");
+    expect(kinds("npm exec -w packages/demo -- node --run x")).toContain("relink");
+  });
+
+  it("judges a filtered or recursive pnpm exec in each package it picks", () => {
+    expect(kinds("pnpm --filter @fixture/demo exec node --run x")).toContain("relink");
+    expect(kinds("pnpm -r exec node --run x")).toContain("relink");
+    expect(kinds("pnpm --filter nowhere-at-all exec node --run x")).toContain("relink");
+    expect(kinds("pnpm exec node --run x")).toEqual([]);
+  });
+
+  it("judges npm exec where it was typed, whatever --prefix says", () => {
+    expect(kinds("npm --prefix packages/demo exec -- node --run x")).toEqual([]);
+    expect(kinds("npm --prefix packages/demo run x")).toContain("relink");
+  });
+});

@@ -331,9 +331,16 @@ function pnpmRuns(tokens, base, shell) {
   if (r.program === undefined) return r.string === undefined ? [] : shellLines("pnpm", tokens, r, dir);
   // An `exec` / `dlx` runs its program; a word pnpm finds no command for runs
   // its script, or the binary of that name when there is no such script.
-  if (r.verb !== undefined && !PNPM_RECURSIVE.test(tokens[r.verb])) return execRuns("pnpm", tokens, r, dir, shell);
+  // A filtered or recursive exec runs in each package it picks (CodeRabbit CLI round 2 on #1819).
+  const exec = () => {
+    const picks = pnpmPicks({ filters, recursive, workspaceRoot }, dir, shell);
+    return picks
+      ? [inPackages(picks, dir, (d) => execRuns("pnpm", tokens, r, d, shell))]
+      : execRuns("pnpm", tokens, r, dir, shell);
+  };
+  if (r.verb !== undefined && !PNPM_RECURSIVE.test(tokens[r.verb])) return exec();
   const t = tokens[r.program];
-  if (isBinTool(t) || isRunner(t)) return execRuns("pnpm", tokens, r, dir, shell);
+  if (isBinTool(t) || isRunner(t)) return exec();
   return [script(r.program, true), ...(r.string === undefined ? [] : shellLines("pnpm", tokens, r, dir))];
 }
 
@@ -420,10 +427,22 @@ function npmRuns(tokens, base, shell) {
     ];
   }
   if (!r.execs) return [];
-  // npm runs an exec in each workspace it picks (`runPath`), so what it runs
-  // is judged there ({@link placedRuns}).
-  const runs = execRuns("npm", tokens, r, dir, shell);
-  return picks.length ? runs.map((run) => ({ ...run, inWorkspaces: picks })) : runs;
+  // npm runs an exec where it was typed (`process.cwd()`), whatever `--prefix`
+  // says, or in each workspace it picks (`runPath`), found from the prefix
+  // (CodeRabbit CLI round 2 on #1819).
+  if (!picks.length) return execRuns("npm", tokens, r, base, shell);
+  return [inPackages(picks, dir, (d) => execRuns("npm", tokens, r, d, shell))];
+}
+
+/**
+ * A run that stands for what `run(d)` gives in each package the picks select
+ * from `dir` ({@link placedRuns}): an exec under npm's `-w` or pnpm's
+ * `--filter` or `-r`, which runs in each package it picks. Each is read from
+ * that package's directory, so a script it names by an absolute path keeps
+ * its own. Its `lines`, read from `dir`, mark the strings it runs as judged.
+ */
+function inPackages(picks, dir, run) {
+  return { label: "exec", dir, packages: { picks, run }, lines: run(dir).flatMap((r) => r.lines ?? []) };
 }
 
 /**
@@ -1218,20 +1237,31 @@ function closeOf(text, open, live) {
 const SCRIPT_SELECTOR = /^\/(.+)\/$/;
 
 /**
- * The places an npm exec run under `-w` / `--workspace` / `--workspaces`
- * (`inWorkspaces`, #1819) is judged in: each workspace its picks select, read
- * as `npm run`'s are ({@link runManifests}), or every package and the root
- * where none resolves; any other run where it is.
+ * The runs a run stands for once placed ({@link inPackages}, #1819): for an
+ * exec that runs in the packages it picks, what it runs read from each
+ * package they select, found as `npm run`'s and pnpm's picks are ({@link
+ * runManifests}), or from every package and the root where none resolves, or
+ * from its own directory where no manifest can be read; each keeps the
+ * repeat reason and the lost directory of the run. Any other run is itself.
  */
 function placedRuns(run, ctx) {
-  if (!run.inWorkspaces || !ctx.scriptsAt) return [run];
+  if (!run.packages) return [run];
   const dirs = (picks) =>
-    runManifests({ dir: run.dir, picks }, ctx)
-      .filter(Boolean)
-      .map((m) => m.dir);
-  const at = dirs(run.inWorkspaces);
+    ctx.scriptsAt
+      ? runManifests({ dir: run.dir, picks }, ctx)
+          .filter(Boolean)
+          .map((m) => m.dir)
+      : [];
+  const at = dirs(run.packages.picks);
   const all = at.length ? at : dirs([{ every: true }]);
-  return (all.length ? all : [run.dir]).map((dir) => ({ ...run, dir, inWorkspaces: undefined }));
+  return [...new Set(all.length ? all : [run.dir])]
+    .flatMap((d) => run.packages.run(d))
+    .map((r) => ({
+      ...r,
+      ...(run.repeats ? { repeats: r.repeats ?? run.repeats } : {}),
+      ...(run.lost ? { lost: true } : {}),
+    }))
+    .flatMap((r) => placedRuns(r, ctx));
 }
 
 /**
