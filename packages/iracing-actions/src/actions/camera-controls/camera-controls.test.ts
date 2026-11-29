@@ -5716,12 +5716,12 @@ describe("Auto Group on Car Change key (#1656)", () => {
 
 // Camera Controls' car picks are the shared ones Replay Control makes too
 // (#1806, spec decision 2): every key mode and dial input that picks a car
-// reaches the camera through `shared/car-picks.ts`, under the Camera Controls
-// UUID and the legacy Camera Cycle UUID alike (the plugin registers one
-// instance per UUID), with the stored settings read as they always were.
+// reaches the camera through `shared/car-picks.ts`, with the stored settings
+// read as they always were. The legacy Camera Cycle UUID builds this same
+// class, which the registration test holds (`plugin-runtime`'s
+// `actions.test.ts`), so these run once, on the one implementation.
 describe("Camera Controls calls the shared car picks (#1806)", () => {
-  const LEGACY_CAMERA_CYCLE_UUID = "com.iracedeck.sd.core.camera-cycle";
-  const UUIDS = [CAMERA_CONTROLS_UUID, LEGACY_CAMERA_CYCLE_UUID] as const;
+  const UUIDS = [CAMERA_CONTROLS_UUID] as const;
 
   /** Cars by number: #4 (carIdx 0), #7 (carIdx 1), #42 (carIdx 2). */
   const CARS = [
@@ -6160,9 +6160,10 @@ describe("Camera Controls calls the shared car picks (#1806)", () => {
 
 // Focus Select Car moved to Replay Control (#1806, spec decision 2): a Camera
 // Controls key already set to it keeps pressing, through the one shared press
-// both actions make, under both Camera Controls UUIDs.
+// both actions make. Run once: the legacy Camera Cycle UUID builds this same
+// class (held by `plugin-runtime`'s `actions.test.ts`).
 describe("Camera Controls' Focus Select Car keeps working through the shared press (#1806)", () => {
-  const UUIDS = [CAMERA_CONTROLS_UUID, "com.iracedeck.sd.core.camera-cycle"] as const;
+  const UUIDS = [CAMERA_CONTROLS_UUID] as const;
 
   beforeEach(() => {
     vi.clearAllMocks();
