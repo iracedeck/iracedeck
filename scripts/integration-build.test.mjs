@@ -21,6 +21,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -1238,61 +1239,72 @@ describe("defaultExec — a host start that leaves its app running", { timeout: 
   // the command's output to the end, so the app must not hold that output open: `launchApp` gives
   // it no stdio. Both run `launchApp` itself on a node that lingers: the first with its spawn
   // options untouched, the control with only `stdio` swapped for the output it inherits.
-  const LINGER_MS = 4000;
+  /** How long an app nobody releases lingers before it finishes on its own: past the test timeout. */
+  const UNRELEASED_CAP_MS = 60_000;
   const HOST_CONTROL = pathToFileURL(join(import.meta.dirname, "lib", "host-control.mjs")).href;
-  /** The app's arguments: linger, then leave `marker` behind and say so — the proof it ran to its end. */
-  const lingering = (marker) =>
+  /**
+   * The app's arguments: hold until the test writes `release` (or the cap passes), then leave
+   * `done` behind and say so — the proof it ran to its end. It never finishes on a timer the test
+   * would race, so whether it has finished says only whether it was released.
+   */
+  const lingering = ({ release, done }) =>
     JSON.stringify([
       "-e",
-      `setTimeout(() => { require("node:fs").writeFileSync(${JSON.stringify(marker)}, "done"); ` +
-        `console.log("App done"); }, ${LINGER_MS})`,
+      `const fs = require("node:fs"); const t0 = Date.now(); const tick = () => { ` +
+        `if (fs.existsSync(${JSON.stringify(release)}) || Date.now() - t0 > ${UNRELEASED_CAP_MS}) { ` +
+        `fs.writeFileSync(${JSON.stringify(done)}, "done"); console.log("App done"); } ` +
+        `else setTimeout(tick, 25); }; tick();`,
     ]);
-  const startsAnApp = (marker, stdio) => [
+  const startsAnApp = (files, stdio) => [
     "--input-type=module",
     "-e",
     [
       `import { spawn } from "node:child_process";`,
       `const { launchApp } = await import(${JSON.stringify(HOST_CONTROL)});`,
       // launchApp spawns the app with no arguments; this keeps its options and only adds the linger.
-      `const linger = (app, _args, options) => spawn(app, ${lingering(marker)}, { ...options${stdio ? `, stdio: "${stdio}"` : ""} });`,
+      `const linger = (app, _args, options) => spawn(app, ${lingering(files)}, { ...options${stdio ? `, stdio: "${stdio}"` : ""} });`,
       `process.exitCode = await launchApp(process.execPath, { spawn: linger, log: console });`,
     ].join("\n"),
   ];
 
-  // Asked of a file the app writes as it finishes, never of its pid (#1818): an exited app can
-  // still answer for its pid until it is reaped, and the pid can then belong to another process.
-  let markers;
+  // Asked of files, never of the app's pid or the clock (#1818): an exited app can still answer
+  // for its pid until it is reaped, and a wall-clock bound fails a correct run on a paused worker.
+  let files;
+  /** Lets the held app finish and waits until it has, so no app outlives its test. */
+  const releaseApp = async () => {
+    writeFileSync(files.release, "go");
+    for (let waited = 0; !existsSync(files.done) && waited < 10_000; waited += 25) await sleep(25);
+  };
   beforeEach(() => {
-    markers = mkdtempSync(join(tmpdir(), "ird-linger-"));
+    const dir = mkdtempSync(join(tmpdir(), "ird-linger-"));
+    files = { dir, release: join(dir, "release"), done: join(dir, "done") };
   });
-  afterEach(() => {
-    rmSync(markers, { recursive: true, force: true });
+  afterEach(async () => {
+    await releaseApp();
+    rmSync(files.dir, { recursive: true, force: true });
   });
 
   it("returns once host-app's start exits, without waiting on the app it launched", async () => {
-    const marker = join(markers, "done");
-    const result = await defaultExec("node", startsAnApp(marker), { stream: true });
-    const finished = existsSync(marker);
+    const result = await defaultExec("node", startsAnApp(files), { stream: true });
+    const finished = existsSync(files.done);
 
     expect(result).toMatchObject({ ok: true, code: 0 });
     expect(result.out).toContain("Started node");
-    // Not a clock: the app had not finished when the run returned, so the run did not wait for it.
-    // That holds however slow the machine is, unless more than LINGER_MS passes between the app
-    // starting and this check; a timed bound had to fit node's whole start in 3 s.
+    // The app is held until released, so it cannot have finished: the run returned without it.
+    // A run that waited for the app would not return at all, and time out.
     expect(finished).toBe(false);
   });
 
   it("is what the wait is about: an app handed the command's output keeps a streamed run waiting", async () => {
     // The positive control for the test above: the same launch with the output inherited.
-    const marker = join(markers, "done");
-    const started = Date.now();
+    const run = defaultExec("node", startsAnApp(files, "inherit"), { stream: true });
+    const whileHeld = await Promise.race([run.then(() => "returned"), sleep(1000).then(() => "pending")]);
+    await releaseApp();
+    const result = await run;
 
-    const result = await defaultExec("node", startsAnApp(marker, "inherit"), { stream: true });
-    const finished = existsSync(marker);
-
-    expect(Date.now() - started).toBeGreaterThanOrEqual(LINGER_MS - 1000);
-    // And the check the test above makes tells the two apart: this run returned only once the app had finished.
-    expect(finished).toBe(true);
+    // Still running while the app was held, and returned only once the app had finished.
+    expect(whileHeld).toBe("pending");
+    expect(existsSync(files.done)).toBe(true);
     expect(result.out).toContain("App done");
   });
 });
