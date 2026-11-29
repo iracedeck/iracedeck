@@ -17,9 +17,9 @@
  *   (Legacy), which share one PI page.
  * - **Which surface**: the registration's controller, through the same
  *   `classifyController` rule `window.irdResolveController` uses.
- * - **Which settings**: every path the action's rules name, each read through
- *   sdpi's `useSettings` GETTER. The setter is never touched, so the banner
- *   never saves. The getters read the shared settings object every sdpi
+ * - **Which settings**: every path the action's rules name, their `also`
+ *   conditions' paths included, each read through sdpi's `useSettings`
+ *   GETTER. The setter is never touched, so the banner never saves. The getters read the shared settings object every sdpi
  *   control writes, so the component re-reads them on the shared page poller
  *   (`window.irdPoll`, the cadence the PI templates watch their selects at,
  *   #903), which is what follows a Mode changed in this PI, and on every
@@ -64,12 +64,20 @@ type SettingsGetter = () => Promise<unknown>;
  */
 export const WHOLE_ACTION_HEADING = "This action is being replaced.";
 
-/** Every path the rules read, each once, in rule order. */
+/**
+ * Every path the rules read, each once, in rule order: a rule's own paths,
+ * then its `also` conditions' (a Camera Controls key's `direction`), so a
+ * condition changed in this PI raises or clears the banner like the Mode does.
+ */
 export function settingPaths(rules: readonly Deprecation[]): string[] {
   const paths: string[] = [];
 
   for (const rule of rules) {
-    for (const path of rule.setting?.paths ?? []) {
+    const setting = rule.setting;
+
+    if (setting === undefined) continue;
+
+    for (const path of [...setting.paths, ...(setting.also ?? []).map((condition) => condition.path)]) {
       if (!paths.includes(path)) paths.push(path);
     }
   }

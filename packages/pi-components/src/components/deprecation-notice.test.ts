@@ -40,6 +40,26 @@ const DIAL_RULE: Deprecation = {
   },
 };
 
+/** A key rule of the shape Camera Controls' Cycle Car rules take: the Mode, and an `also` on its Direction. */
+function cycleRule(direction: string, unsetDirection: string, value: string, label: string): Deprecation {
+  return {
+    id: `test-cycle-car-${direction}`,
+    actionUuids: [CAMERA_CONTROLS],
+    deprecatedIn: "3.10.0",
+    setting: {
+      surface: "key",
+      paths: ["target"],
+      unsetValue: "change-camera",
+      values: ["cycle-car"],
+      also: [{ path: "direction", unsetValue: unsetDirection, values: [direction] }],
+    },
+    replacement: { actionUuid: REPLAY_CONTROL, actionName: "Replay Control", choice: { field: "Mode", value, label } },
+  };
+}
+
+const CYCLE_NEXT_RULE = cycleRule("next", "next", "next-car-number", "Next Car (Number Order)");
+const CYCLE_PREVIOUS_RULE = cycleRule("previous", "next", "prev-car-number", "Previous Car (Number Order)");
+
 interface Host {
   /** The PI's raw stored settings, which the getters read. */
   stored: Record<string, unknown>;
@@ -297,6 +317,34 @@ describe("ird-deprecation-notice", () => {
     );
   });
 
+  it("reads an also condition's path, and follows a change to it through the poller", async () => {
+    registry.rules.splice(0, registry.rules.length, CYCLE_NEXT_RULE, CYCLE_PREVIOUS_RULE);
+
+    const host = installHost(CAMERA_CONTROLS, "Keypad", { target: "cycle-car" });
+    const el = await mount();
+
+    expect(host.subscriptions.map((s) => s.path)).toEqual(["target", "direction"]);
+    // An unset Direction reads as its unsetValue, Next.
+    expect(boldRuns(el)[2]).toBe("Next Car (Number Order)");
+
+    host.stored.direction = "previous";
+    tick(host);
+    await settle();
+    expect(boldRuns(el)[2]).toBe("Previous Car (Number Order)");
+
+    // A Direction neither rule accepts: no banner, though the Mode still matches.
+    host.stored.direction = "sideways";
+    tick(host);
+    await settle();
+    expect(banner(el)).toBeNull();
+
+    host.stored.target = "change-camera";
+    host.stored.direction = "previous";
+    tick(host);
+    await settle();
+    expect(banner(el)).toBeNull();
+  });
+
   it("does not match a dial rule on a key", async () => {
     registry.rules.push(DIAL_RULE);
     installHost(CAMERA_CONTROLS, "Keypad", { dial: { mode: "car-number" } });
@@ -327,6 +375,14 @@ describe("ird-deprecation-notice", () => {
 });
 
 describe("settingPaths", () => {
+  it("adds each also condition's path after the rule's own, once", () => {
+    expect(settingPaths([CYCLE_NEXT_RULE, CYCLE_PREVIOUS_RULE, DIAL_RULE])).toEqual([
+      "target",
+      "direction",
+      "dial.mode",
+    ]);
+  });
+
   it("lists each path once, in rule order, and none for a whole-action rule", () => {
     const rules = [
       ...registry.real.filter((r) => r.actionUuids.includes(REPLAY_TRANSPORT)),
