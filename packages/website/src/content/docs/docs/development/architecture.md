@@ -305,7 +305,7 @@ flowchart TB
   launch["voice-packs<br/>voice-pack launch step<br/>ensure default · update packs"]:::audio
   launch -->|"at every start, and on Rescan"| inst
   inst -->|"install / update / remove"| packs
-  scen -->|"play voice sequence<br/>(frame + script, compiled per voice)"| svc
+  scen -->|"play a line clip by clip<br/>(frame + script, compiled per voice)"| svc
   assets -.->|"root 1"| svc
   packs -.->|"root 2..n"| svc
   svc --> nat
