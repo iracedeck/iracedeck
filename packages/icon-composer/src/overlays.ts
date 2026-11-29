@@ -130,15 +130,48 @@ function rootCanvas(rootTag: string): SvgViewBox | undefined {
   return { x: 0, y: 0, width, height };
 }
 
-/** A positive length attribute in user units (bare or `px`); a percentage or other unit is not usable. */
+/**
+ * A positive length attribute of the root tag in user units (bare or `px`); a
+ * percentage or other unit is not usable. Only a real attribute counts: the
+ * same words inside another attribute's quoted value are not one.
+ */
 function lengthAttribute(tag: string, name: string): number | undefined {
-  const match = tag.match(new RegExp(`\\s${name}\\s*=\\s*(["'])\\s*([0-9]*\\.?[0-9]+)\\s*(?:px)?\\s*\\1`, "i"));
+  const raw = quotedAttributes(tag).get(name.toLowerCase());
+
+  if (raw === undefined) return undefined;
+
+  const match = raw.match(/^\s*([0-9]*\.?[0-9]+)\s*(?:px)?\s*$/i);
 
   if (!match) return undefined;
 
-  const value = Number(match[2]);
+  const value = Number(match[1]);
 
   return Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+/**
+ * The root tag's quoted attributes, name (lower-cased) to value, the first of
+ * a repeated name winning. Each attribute is read whole — its name, `=` and
+ * its value — and a stray quoted string is skipped whole, so nothing inside a
+ * quoted value is ever read as an attribute. An unquoted value is consumed but
+ * not recorded, as a length was only ever read from a quoted one.
+ */
+function quotedAttributes(rootTag: string): Map<string, string> {
+  const attributes = new Map<string, string>();
+  const body = rootTag.replace(/^<svg\b/i, "");
+  const token = /([^\s=/>"'<]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|[^\s"'>]+)|"[^"]*"|'[^']*'/g;
+
+  for (const [, name, double, single] of body.matchAll(token)) {
+    const value = double ?? single;
+
+    if (name === undefined || value === undefined) continue;
+
+    const key = name.toLowerCase();
+
+    if (!attributes.has(key)) attributes.set(key, value);
+  }
+
+  return attributes;
 }
 
 /**

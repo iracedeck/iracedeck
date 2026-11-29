@@ -153,6 +153,30 @@ describe("applyOverlays", () => {
     expect(build.calls[0][0]).toEqual({ x: 0, y: 0, width: 200, height: 100 });
   });
 
+  it("reads width and height only from real attributes, not from inside another attribute's quoted value", () => {
+    const build = marker("<g/>");
+
+    applyOverlays(`<svg aria-label="set height='10'" width="200" height="100"><g/></svg>`, [build]);
+    applyOverlays(`<svg data-note='width="5"' width='200' height="100"><g/></svg>`, [build]);
+
+    expect(build.calls.map(([box]) => box)).toEqual([
+      { x: 0, y: 0, width: 200, height: 100 },
+      { x: 0, y: 0, width: 200, height: 100 },
+    ]);
+  });
+
+  it("finds no canvas where a real width or height has a percentage or another unit", () => {
+    for (const svg of [
+      `<svg aria-label="height='10'" width="200" height="50%"><g/></svg>`,
+      '<svg width="200" height="10em"><g/></svg>',
+    ]) {
+      const build = marker("<g/>");
+
+      expect(applyOverlays(svg, [build]), svg).toBe(svg);
+      expect(build.calls, svg).toHaveLength(0);
+    }
+  });
+
   describe("returns the input unchanged", () => {
     const unplaceable: Array<[string, string]> = [
       ["a PNG data URI", PNG_DATA_URI],
