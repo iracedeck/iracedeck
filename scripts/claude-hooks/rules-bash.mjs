@@ -143,8 +143,9 @@ function liveText(s) {
  * vitest at a program position, its whole name (`vitest-helper` is another
  * program; the trap reads which runs it, #1819).
  */
-// A string's close ends the name too (`sh -c "npx vitest"`).
-const VITEST_NAME = String.raw`vitest(?=[\s;&|()\x60"']|$)`;
+// A string's close ends the name too (`sh -c "npx vitest"`), and so do a
+// version or tag (`vitest@latest`) and a redirection glued to it (`vitest>log`).
+const VITEST_NAME = String.raw`vitest(?=[\s;&|()\x60"'@<>]|$)`;
 const VITEST = cmd(new RegExp(VITEST_NAME));
 const RUNNER_VITEST = cmd(new RegExp(String.raw`(?:pnpm\s+exec\s+|npx\s+)${VITEST_NAME}`));
 /** The pnpm commands whose exit code a pipe hides ({@link pipedPnpm}). */

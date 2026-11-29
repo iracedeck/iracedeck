@@ -6184,6 +6184,43 @@ describe("a package runner's program word reaches every guard (#1819)", () => {
     expect(stopped("echo v9.9.9 | npx --tag x -p cowsay xargs -I{} sh -c 'git push origin {}'")).toContain(
       "fills in from its input",
     ));
+  // A scan cap never lets a merge through (CodeRabbit CLI round 4 on #1819).
+  it("refuses a runner whose switches run past the words it reads", () => {
+    expect(refused(`npm ${"--yes ".repeat(70)}exec gh pr merge 7`)).toContain(
+      "a package runner whose options the hook cannot read",
+    );
+    expect(refused(`npx ${"-y ".repeat(70)}gh pr merge 7`)).toContain(
+      "a package runner whose options the hook cannot read",
+    );
+    expect(refused(`npm ${"--yes ".repeat(60)}exec gh pr merge 7`)).toContain("it runs under `npm`");
+    passes(`npm ${"--yes ".repeat(60)}exec tsc`);
+    passes(`npm install ${Array.from({ length: 80 }, (_, k) => `pkg${k}`).join(" ")}`);
+  });
+  // The judge's reach (CodeRabbit CLI round 4 on #1819): the program or verb
+  // just past the cap, under each runner, and the tag push the cap skipped.
+  it.each([
+    `npm ${"--yes ".repeat(63)}exec gh pr merge 7`,
+    `npm exec ${"-y ".repeat(63)}gh pr merge 7`,
+    `pnpm ${"--silent ".repeat(63)}exec gh pr merge 7`,
+    `npx ${"-y ".repeat(64)}gh pr merge 7`,
+    `npx ${"--zz ".repeat(64)}gh pr merge 7`,
+  ])("refuses a program past the words a runner's reading reads: %s", (c) =>
+    expect(refused(c)).toContain("a package runner whose options the hook cannot read"),
+  );
+  it("refuses a tag push past the cap", () =>
+    expect(stopped(`npm ${"--yes ".repeat(64)}exec git push origin v1.0.0`)).toContain(
+      "a package runner whose options the hook cannot read",
+    ));
+  it("reads a program at the cap's edge as run under its runner", () => {
+    expect(refused(`npm ${"--yes ".repeat(62)}exec gh pr merge 7`)).toContain("it runs under `npm`");
+    expect(refused(`npx ${"-y ".repeat(63)}gh pr merge 7`)).toContain("it runs under `npx`");
+  });
+  it("refuses an env whose options run past the words it reads", () =>
+    expect(refused(`env ${"-i ".repeat(70)}"$O" 'gh pr merge 7'`)).toContain(
+      "(env splitting a string into a command)",
+    ));
+  it("refuses a shell xargs may fill past the lead tokens it reads", () =>
+    expect(stopped(`echo x | xargs -I{} ${"A=1 ".repeat(70)}sh -c 'cat {}'`)).toContain("fills in from its input"));
   it("names the options it cannot read", () =>
     expect(stopped("npx --tag a --tag b --tag c --tag d --tag e gh pr merge 7")).toContain(
       "a package runner whose options the hook cannot read",
@@ -6224,6 +6261,15 @@ describe("a package runner's program word reaches every guard (#1819)", () => {
     passes("npx vitest-helper run");
     passes("pnpm exec vitest-helper");
     passes("npm exec vitest-helper");
+    // A version, a tag or a redirection glued to the name is still vitest.
+    for (const c of [
+      "npx vitest@latest run",
+      "npm exec vitest@1.0.0 run",
+      "pnpm dlx vitest@latest",
+      "pnpm exec vitest>test.log",
+      "npx vitest<in",
+    ])
+      expect(deny(c), c).toMatch(/drop the native config loader/);
     passes("pnpm exec tsc -p vitest");
     expect(deny("pnpm exec vitest run x")).toMatch(/drop the native config loader/);
     passes(

@@ -1513,15 +1513,23 @@ export function runnerReadings(spec, words) {
  * {@link runnerReadings} over the text of a command whose runner word ends at
  * `from`, its words read up to `limit` as {@link commandOf} reads them, each
  * reading with text positions: `program`, `string`, `switchAt`, `execs` and
- * `moves`; `unread`, the option word left when the readings ran out.
+ * `moves`; `unread`, the option word left when the readings ran out, or the
+ * first word past {@link SCANNED_WORDS} when a reading reached it with no
+ * program found, which the caller refuses as it refuses the former: a scan
+ * cap never lets a program through unread.
  */
 function runnerOf(spec, text, from, limit) {
   const ats = [];
   const words = [];
-  for (let i = from, w; words.length < SCANNED_WORDS && (w = commandWordEnd(text, i)) && w.end <= limit; i = w.end) {
+  let i = from;
+  for (let w; words.length < SCANNED_WORDS && (w = commandWordEnd(text, i)) && w.end <= limit; i = w.end) {
     ats.push(w.start);
     words.push(text.slice(w.start, w.end));
   }
+  // A word past the cap, which no reading reads (CodeRabbit CLI round 4 on #1819).
+  const past = commandWordEnd(text, i);
+  const beyond =
+    words.length === SCANNED_WORDS && past && past.end <= limit ? text.slice(past.start, past.end) : undefined;
   const at = (k, offset = 0) => (k === undefined ? undefined : ats[k] + offset);
   const readings = runnerReadings(spec, words);
   const out = readings.map((r) => ({
@@ -1532,6 +1540,11 @@ function runnerOf(spec, text, from, limit) {
     moves: Boolean(r.moves),
   }));
   out.unread = readings.unread === undefined ? undefined : words[readings.unread];
+  // Words left past the cap where a reading found no program, script, own
+  // command or string: the program may be among them, so it is unread.
+  const open = (r) =>
+    r.program === undefined && r.own === undefined && r.scriptName === undefined && r.string === undefined;
+  if (beyond !== undefined && readings.some(open)) out.unread ??= beyond;
   return out;
 }
 
@@ -2749,8 +2762,10 @@ function fedStarts(command, text, fed, programs) {
   const refused = [];
   // `advice`, where the deny names a safe spelling of its own.
   // `extra`, facts a reader needs (`read`: a runner string the deck-host ask reads).
+  // `read` is part of a record's identity: a runner string the readers read
+  // never stands in for an unread one of the same shape (CodeRabbit CLI round 4 on #1819).
   const refuse = (form, shape, advice, extra) => {
-    if (!refused.some((r) => r.form === form && r.shape === shape))
+    if (!refused.some((r) => r.form === form && r.shape === shape && Boolean(r.read) === Boolean(extra?.read)))
       refused.push({ form, shape, ...(advice ? { advice } : {}), ...extra });
   };
   // A startup file `BASH_ENV` or `ENV` names a stream with, wherever either is
@@ -2903,6 +2918,11 @@ function fedStarts(command, text, fed, programs) {
       const { program } = commandOf(OPTION_SPECS.get(name) ?? NO_OPTIONS, text, e, text.length);
       if (program !== undefined) todo.push([program, found]);
     }
+    // Past the cap with a path still open, an xargs met on it or ahead of `p`
+    // may fill the shell: its string is not known (CodeRabbit CLI round 4).
+    const start = base.commands.findLast((c) => c <= p) ?? 0;
+    if (todo.length && (todo.some(([, f]) => f) || /(?:^|[\s;&|(])xargs(?=\s)/.test(text.slice(start, p))))
+      return { by: "xargs", unknown: true };
     return undefined;
   };
   // Where a stdin shell at `p` of the typed text, in the fed span ending at
@@ -3254,7 +3274,10 @@ function fedStarts(command, text, fed, programs) {
           const runs = r.string ?? (join ? r.program : undefined);
           if (fill && runs !== undefined) {
             const filled =
-              fill.replace === undefined ? join !== undefined : readLevel(base, runs, join).text.includes(fill.replace);
+              fill.unknown ||
+              (fill.replace === undefined
+                ? join !== undefined
+                : readLevel(base, runs, join).text.includes(fill.replace));
             if (filled) return refuse(REFUSED.filled, `${fill.by} … ${via} …`, FILLED_ADVICE);
           }
           // Each level the shell runs hears what the shell was given on stdin,
@@ -3767,7 +3790,7 @@ export function view(command) {
     // read only once a wrapper's round has made it a program, so no one round
     // sees them all.
     const refused = new Map();
-    const keep = (f) => f.refused.forEach((r) => refused.set(`${r.form}: ${r.shape}`, r));
+    const keep = (f) => f.refused.forEach((r) => refused.set(`${r.form}: ${r.shape}${r.read ? " (read)" : ""}`, r));
     keep(found);
     for (let round = 0; round < 8 && !(settled = same(found.starts, starts)); round++) {
       starts = found.starts;
@@ -4514,10 +4537,12 @@ function envSplits(text, from) {
  * next word or attached (`env -u "$X"`, `env -u"$X"`, `env --unset="$X"`);
  * or the program word itself when it expands and a word follows (`env $O
  * '…'`), unless an assignment comes first (`env FOO="$X" …`), after which
- * env reads no option.
+ * env reads no option. It reads every option word, one step each, with no
+ * cap: a cap would pass an option past it unread (CodeRabbit CLI round 4 on
+ * #1819), and the walk is linear.
  */
 function envExpands(text, from) {
-  for (let i = from, n = 0; n < SCANNED_WORDS; n++) {
+  for (let i = from; ;) {
     const w = commandWordEnd(text, i);
     if (!w) return undefined;
     i = w.end;
@@ -4552,7 +4577,6 @@ function envExpands(text, from) {
     if (o.value && !commandWordEnd(text, i)) return undefined;
     if (o.value) i = commandWordEnd(text, i).end;
   }
-  return undefined;
 }
 
 /**

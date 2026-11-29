@@ -414,6 +414,16 @@ describe("the runners' table under the deck-host readers (#1819)", () => {
     expect(kinds("pnpm --fil=@fixture/demo build")).toContain("relink");
   });
 
+  // A runner string the readers do not read is unread, whatever a read one
+  // of the same shape beside it (CodeRabbit CLI round 4 on #1819).
+  it.each([
+    "npx -c 'echo ok'; npx --zz y -c 'pnpm link:stream-deck'",
+    "npx --zz y -c 'pnpm link:stream-deck'; npx -c 'echo ok'",
+  ])("asks for an unread runner string beside a read one: %s", (body) => {
+    const inBody = ctx({ x: body });
+    expect(deckFindings("pnpm x", ROOT, inBody, BASH).map((f) => f.kind)).toContain("unread");
+  });
+
   it("reads a later --call in place of an attached earlier one", () => {
     expect(kinds(`npx --call='echo first' --call 'pnpm relink:stream-deck'`)).toContain("relink");
   });
