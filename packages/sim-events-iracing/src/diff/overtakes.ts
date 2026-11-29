@@ -101,7 +101,10 @@
  * round-trip back to it is suppressed. With no slot (no view, the player not
  * a starter, or a `0` class slot in class space) it seeds live. Nothing else
  * arms: a mid-race connect, a pit-lane start, the first tick after a stop or
- * a tow, and a replay glance all seed from the live position, silently.
+ * a tow, and a replay glance all seed from the live position, silently. A
+ * caution at the green disarms it, so a race that goes green under caution
+ * seeds live at the first green-flag racing tick, not from a grid slot the
+ * caution laps have overtaken.
  *
  * **Retirements (issues #603, #697, #1758).** A gain is `fromRetirement` when
  * a car of the player's class ranked ahead last tick is now behind the player
@@ -251,8 +254,14 @@ export function diffOvertakes(
     // A pre-green tick whose order is the qualifying grid arms the race-start
     // seed (issue #1758): this branch runs only in a race, off pit road, with
     // the player ranked, so only a start the player takes from the grid arms
-    // it.
+    // it. A caution tick after the green disarms it: the field reshuffles
+    // under the caution (cars pit, are towed), so by the green the grid slot
+    // is no longer where the player starts racing from, and the seed is live.
+    // A normal start consumes the latch on its first Racing tick, which
+    // carries no caution or yellow bit in any recorded start (the rolling and
+    // standing start fixtures in `__fixtures__/`).
     if (preGreen && values.orderSource === "grid") slice.gridSeedArmed = true;
+    else if (!preGreen) slice.gridSeedArmed = false;
 
     slice.lastPosition = overallPos;
     slice.lastClassPosition = classPos;

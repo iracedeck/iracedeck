@@ -419,7 +419,9 @@ export type OvertakesState = {
    * cars that take the start (`startingSlot` over the start-grid view)
    * instead of the live position. Only a race start sets it: a mid-race
    * connect, a pit-lane start, the first tick after a stop or a tow and a
-   * replay glance all seed live. Cleared by the seed and by every reset.
+   * replay glance all seed live. Cleared by the seed, by every reset and by a
+   * caution tick after the green, so a race that goes green under caution
+   * seeds live.
    */
   gridSeedArmed: boolean;
   /**

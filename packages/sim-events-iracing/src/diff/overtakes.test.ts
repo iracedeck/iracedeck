@@ -204,6 +204,8 @@ type OrderTickOptions = {
   /** iRacing's own class counter, which the diff must never read. */
   playerClassPosition?: number;
   sessionState?: number;
+  /** `SessionFlags`; default `0`. */
+  sessionFlags?: number;
   onPitRoad?: boolean;
 };
 
@@ -231,7 +233,7 @@ function orderTick(order: readonly number[], opts: OrderTickOptions = {}): Telem
 
   const t = {
     OnPitRoad: opts.onPitRoad ?? false,
-    SessionFlags: 0,
+    SessionFlags: opts.sessionFlags ?? 0,
     CarIdxLapCompleted: lapCompleted,
     CarIdxLapDistPct: lapDistPct,
     CarIdxTrackSurface: trackSurface,
@@ -1498,6 +1500,28 @@ describe("diffOvertakes — the race-start seed from the start grid (#599, #1758
       expect(overtakeEvents(events)).toHaveLength(0);
     },
   );
+
+  it("disarms on a caution after the green and seeds live at the green-flag tick, publishing nothing", () => {
+    // The race goes Racing under caution; two cars ahead pit during the
+    // caution laps and the player is P3, two better than the slot, when the
+    // green flies. Seeded from the slot, that would be a phantom gain.
+    const { state, events, preGreen, racing } = gridRace(GRID);
+    const p3 = [1, 2, 0, 3, 4, 5, 6, 7, 8, 9];
+
+    preGreen(0);
+    expect(state.overtakes.gridSeedArmed).toBe(true);
+
+    racing(GRID, 100, { sessionFlags: Flags.Caution });
+    expect(state.overtakes).toMatchObject({ gridSeedArmed: false, initialized: false });
+    racing(p3, 200, { sessionFlags: Flags.CautionWaving });
+
+    racing(p3, 300);
+    expect(state.overtakes).toMatchObject({ initialized: true, lastPosition: 3, lastCalledPosition: 3 });
+
+    racing(p3, 400);
+    racing(p3, 400 + OVERTAKE_HOLD_MS);
+    expect(overtakeEvents(events)).toHaveLength(0);
+  });
 
   it("seeds live for a player who starts from the pit lane", () => {
     const { state, events, preGreen, racing } = gridRace(GRID, { inPits: [0], playerOnPitRoad: true });
