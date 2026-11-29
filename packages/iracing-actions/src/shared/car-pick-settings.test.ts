@@ -6,10 +6,26 @@ import z from "zod";
 
 import { CarNumberField, carPickFields, normalizeCarNumber, PositionField } from "./car-pick-settings.js";
 
+/**
+ * Camera Controls' `normalizeCarNumber` before #1806, copied from the merge
+ * base (`camera-controls.ts` at origin/master) rather than imported, so the
+ * parity checks below compare the shared field with the old one, not with
+ * itself.
+ */
+function oldNormalizeCarNumber(value: unknown): string {
+  const stored = typeof value === "string" ? value.trim() : value;
+
+  if (typeof stored === "string" && /^[0-9]+$/.test(stored)) return stored;
+
+  const legacy = typeof stored === "string" || typeof stored === "number" ? Number(stored) : Number.NaN;
+
+  return Number.isSafeInteger(legacy) && legacy >= 0 ? String(legacy) : "0";
+}
+
 /** The fields as Camera Controls declared them before #1806, the persisted contract the shared ones must read alike. */
 const OLD_FIELDS = {
   position: z.coerce.number().int().min(1).default(1),
-  carNumber: CarNumberField,
+  carNumber: z.preprocess(oldNormalizeCarNumber, z.string()).default("0"),
   focusSelectorProfile: z.string().default(CAR_SELECTOR_PROFILE),
   _deviceProfiles: z.array(z.union([z.string(), z.object({ name: z.string(), label: z.string() })])).optional(),
 };
@@ -37,6 +53,11 @@ describe("car-pick-settings (#1806)", () => {
     ["a position stored as text", { position: "12" }],
     ["a car number with leading zeros", { carNumber: "007" }],
     ["a car number stored as a number by a build before #1353", { carNumber: 7 }],
+    ["a car number with spaces around it", { carNumber: " 42 " }],
+    ["a car number text the pre-#1353 schema read as a number", { carNumber: "7.0" }],
+    ["a car number text the pre-#1353 schema refused", { carNumber: "#007" }],
+    ["an empty car number", { carNumber: "" }],
+    ["a car number that is not text or a number", { carNumber: null }],
     ["a device-suffixed selector profile", { focusSelectorProfile: "iRaceDeck Car Selector XL" }],
     [
       "the pushed device profiles, both shapes",
