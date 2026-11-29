@@ -104,7 +104,11 @@ describe("replayRebase", { timeout: 20_000 }, () => {
         { name: "reviewed elsewhere", branch: "pushed", parent: shas.m0, files: { "e.txt": "from elsewhere\n" } },
       ],
     });
-    tpl = { arranged, shas, origin, elsewhere };
+    // The tree git itself writes for reviewed and M1 put together, which a clean rebase of reviewed onto
+    // M1 and an Update-branch merge of M1 both have: the hand-written heads below are held to it, so they
+    // stay what git produces rather than what the fixture believes it produces.
+    const gitsTree = fx.git(arranged, "merge-tree", "--write-tree", shas.reviewed, shas.m1);
+    tpl = { arranged, shas, origin, elsewhere, gitsTree };
   }, TEMPLATE_TIMEOUT_MS);
   beforeEach(newCase);
 
@@ -113,12 +117,14 @@ describe("replayRebase", { timeout: 20_000 }, () => {
     useRepo(tpl.arranged, config);
     return tpl.shas;
   };
+  const treeOf = (commit) => fx.git(root, "rev-parse", `${commit}^{tree}`);
 
   it("passes a clean rebase onto a moved base", () => {
     const { reviewed, m1 } = arrange();
     const { rebased } = write([
       { name: "rebased", message: "reviewed", branch: "rebased", parent: m1, files: REBASED_FILES },
     ]);
+    expect(treeOf(rebased)).toBe(tpl.gitsTree);
     expect(replay(reviewed, rebased, m1)).toEqual({
       ok: true,
       differing: [],
@@ -193,6 +199,7 @@ describe("replayRebase", { timeout: 20_000 }, () => {
     const { merge } = write([
       { name: "merge", branch: "feature", parents: [reviewed, m1], files: { "a.txt": REBASED_FILES["a.txt"] } },
     ]);
+    expect(treeOf(merge)).toBe(tpl.gitsTree);
     // toEqual: a `followUp` the base's own commit put there must not hide behind a partial match.
     expect(replay(reviewed, merge, m1)).toEqual({
       ok: true,
@@ -441,6 +448,12 @@ describe("prChangedFiles", { timeout: 20_000 }, () => {
       { name: "prose", files: { ".claude/rules/a.md": "a edited\n" } },
       { name: "merge", parents: ["prose", m1], files: { "README.md": "r moved\n" } },
     ]);
+    // Held to the tree git itself writes for the two, so the hand-written merge stays a real one.
+    const [mergeTree, gitsTree] = [
+      fx.git(root, "rev-parse", `${head}^{tree}`),
+      fx.git(root, "merge-tree", "--write-tree", `${head}^1`, m1),
+    ];
+    expect(mergeTree).toBe(gitsTree);
     // The merge commit is the PR's own, so it is listed; the base's m1 is not.
     expect(read(head, m1)).toEqual({ ok: true, files: [".claude/rules/a.md"], commits: [T, T], blobs: {} });
   });
