@@ -444,14 +444,14 @@ function npmPlaces(tokens, r, base, shell) {
   const picks = [];
   let withRoot = false;
   for (const opt of r.options) {
+    // A Boolean's value is attached (`=false`) or the bare `true` / `false` after it.
     const { name: t, value: v } = optionOf(tokens, opt);
-    const attached = tokens[opt.index].includes("=") ? v : undefined;
     if (t === "--prefix" || t === "-C") dir = v ? resolveDir(base, v, { shell }) : dir;
     else if (t === "-w" || t === "--workspace") {
       if (v) picks.push({ workspace: v, shell });
-    } else if (t === "-ws" || (t === "--workspaces" && npmTrue(attached))) picks.push({ every: true });
-    else if (t === "--include-workspace-root") withRoot = npmTrue(attached);
-    else if (t === "--no-include-workspace-root") withRoot = false;
+    } else if (t === "-ws" || (t === "--workspaces" && npmTrue(v))) picks.push({ every: true });
+    else if (t === "--include-workspace-root") withRoot = npmTrue(v);
+    else if (t === "--no-include-workspace-root") withRoot = !npmTrue(v);
   }
   if (withRoot && picks.length) picks.push({ root: true });
   return { dir, picks };

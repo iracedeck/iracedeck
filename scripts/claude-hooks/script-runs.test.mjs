@@ -504,5 +504,8 @@ describe("where a runner runs what it runs (#1819)", () => {
     expect(kinds("npm run y -w packages/demo --include-workspace-root=false", rootRelinks)).toEqual([]);
     expect(kinds("npm run y -w packages/demo --include-workspace-root=0", rootRelinks)).toEqual([]);
     expect(kinds("npm run y -w packages/demo --no-include-workspace-root", rootRelinks)).toEqual([]);
+    // npm takes a bare `true` / `false` after a Boolean option as its value.
+    expect(kinds("npm run y -w packages/demo --include-workspace-root false", rootRelinks)).toEqual([]);
+    expect(kinds("npm run y -w packages/demo --include-workspace-root true", rootRelinks)).toContain("relink");
   });
 });

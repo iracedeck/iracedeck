@@ -3378,6 +3378,25 @@ describe("a package runner's program word is a program word (#1819)", () => {
   });
   // CodeRabbit CLI round 2 on #1819: a string only a second reading finds is
   // no string the deck-host readers read.
+  // npm's option parser takes a bare `true` / `false` after a switch as its
+  // value; npx's own first pass does not (CodeRabbit CLI round 3 on #1819).
+  it.each([
+    "npm --include-workspace-root false exec gh pr merge 7",
+    "npm --yes false exec gh pr merge 7",
+    "npm exec --yes false gh pr merge 7",
+    "npm exec --no-yes true gh pr merge 7",
+    "npm -y false exec gh pr merge 7",
+    "npm --unknown-flag true exec gh pr merge 7",
+    "npm x --json true gh pr merge 7",
+  ])("reads the program past npm's Boolean value: %s", (c) =>
+    expect(kindOf(c, "gh")).toMatchObject({ how: "wrapper", via: "npm" }),
+  );
+  it("leaves npx's bare true the program it runs", () => {
+    expect(
+      lexer.programKind("npx --yes true gh pr merge 7", "npx --yes true gh pr merge 7".indexOf("gh")),
+    ).toBeUndefined();
+    expect(kindOf("npx --yes true gh pr merge 7", "true")).toMatchObject({ how: "wrapper", via: "npx" });
+  });
   it("marks a runner string read only where the main reading finds it", () => {
     expect(lexer.refusedForms("npx -c 'gh pr merge 7'")[0]).toMatchObject({ form: RUNNER, read: true });
     expect(lexer.refusedForms("npx --tag x -c 'gh pr merge 7'")[0]?.form).toBe(RUNNER);

@@ -6032,6 +6032,10 @@ describe("a package runner's program word reaches every guard (#1819)", () => {
     ["pnpm dlx --allow-build x gh pr merge 7", "pnpm"],
     ["npm exec -p gh pr merge 7", "npm"],
     ["npm x -p gh pr merge 7", "npm"],
+    // npm takes a bare true / false after a Boolean option as its value.
+    ["npm --include-workspace-root false exec gh pr merge 7", "npm"],
+    ["npm --yes false exec gh pr merge 7", "npm"],
+    ["npm exec --yes false gh pr merge 7", "npm"],
   ];
   it.each(wrapped)("refuses %s as a merge run under its runner", (c, via) =>
     expect(refused(c)).toContain(`it runs under \`${via}\``),

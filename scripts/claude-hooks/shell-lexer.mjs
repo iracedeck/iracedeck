@@ -800,6 +800,8 @@ const NPM_VALUES = {
   longMoves: [...prefixes("--prefix", 5), ...prefixes("--workspace", 4), "--workspaces"],
   canonical: ["--prefix", "--workspace", "--workspaces", "--call"],
   switches: "afglSBDEOPHhvyqsdnp",
+  // npm's parser takes a bare `true` / `false` after a switch as its value.
+  boolValues: true,
   longSwitches: NPM_SWITCHES,
 };
 const NPM_EXEC = { ...NPM_VALUES, runner: true, program: true, envCall: true };
@@ -814,6 +816,8 @@ const NPX = {
   long: [...NPM_VALUES.long, "--npm", "--node-arg"],
   switches: "afglSBDEOPHhvyqsd",
   longSwitches: new Set([...NPM_SWITCHES, "always-spawn", "ignore-existing", "shell-auto-fallback"]),
+  // npx's own first pass puts `--` before a bare `true`: it runs `true`.
+  boolValues: false,
 };
 const NPM_RUN = { ...NPM_VALUES, runner: true, script: true, readsOn: true };
 /** `npm explore <pkg> [--] <command>`: the words after the package are a script npm's shell runs, in its folder. */
@@ -1202,7 +1206,9 @@ function stdinFrom(op, target, previous) {
  * through its verbs: its options, then a verb that switches to the verb's
  * own spec, then the program, where the reading ends. Each word is read as
  * bash hands it over (decoded), its redirections only as written, so a quoted
- * `"-c"` is the option and a quoted `">x"` no redirect. It adds `options`,
+ * `"-c"` is the option and a quoted `">x"` no redirect. A spec with
+ * `boolValues` (npm's; not npx's first pass) takes a bare `true` or `false`
+ * after a switch as that switch's value, as npm's parser does. It adds `options`,
  * each option read as `{ index, value, name }` (the word index of its value,
  * if it takes one in the next word; the full name an abbreviated long option
  * stands for, `--prefi` → `--prefix`); `verb` and `verbs`, the last verb and all of
@@ -1351,7 +1357,16 @@ export function readCommand(spec, next, forced = undefined) {
       // valued in the reading that forces it (#1819 review).
       const valued = forced?.has(at) ? forced.get(at) : Boolean(o.value);
       if (spec.runner && o.abbreviated) out.abbreviated.push(at);
-      if (spec.runner && !valued && unclassified(spec, ow, o)) out.unclassified.push(at);
+      // npm's parser (nopt) takes a bare `true` or `false` after a switch, a
+      // `--no-` one or one it does not know as its value (`boolValues`):
+      // `npm --yes false exec gh …` runs gh (CodeRabbit CLI round 3 on #1819).
+      let boolValue;
+      if (spec.boolValues && !valued && !o.string && o.attached === undefined && !ow.includes("=")) {
+        const after = take();
+        if (after !== undefined && /^(?:true|false)$/.test(wordValue(after))) boolValue = k;
+        else if (after !== undefined) rest.unshift(after);
+      }
+      if (spec.runner && !valued && boolValue === undefined && unclassified(spec, ow, o)) out.unclassified.push(at);
       // A startup file's value, in the next word or attached: the first stream one names.
       const value = valued ? take() : o.startupAt === undefined ? undefined : w.slice(o.startupAt);
       if (valued && value === undefined) break;
@@ -1359,6 +1374,7 @@ export function readCommand(spec, next, forced = undefined) {
         out.options.push({
           index: at,
           ...(valued ? { value: k } : {}),
+          ...(boolValue !== undefined ? { value: boolValue } : {}),
           ...(o.canonical ? { name: o.canonical } : {}),
         });
       // Before the script word only: one after it is the script's argument
