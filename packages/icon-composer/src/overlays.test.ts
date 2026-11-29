@@ -121,6 +121,20 @@ describe("applyOverlays", () => {
     expect(build.calls[0][0]).toEqual({ x: 0, y: 0, width: 200, height: 100 });
   });
 
+  it("reads the root tag past a > inside a quoted attribute, as it does an ordinary one", () => {
+    for (const root of [
+      '<svg aria-label="Speed > target" viewBox="0 0 144 144">',
+      "<svg aria-label='Speed > target' viewBox='0 0 144 144'>",
+      '<svg viewBox="0 0 144 144">',
+    ]) {
+      const build = marker("<g/>");
+      const out = applyOverlays(`${root}<rect/></svg>`, [build]);
+
+      expect(build.calls[0][0], root).toEqual({ x: 0, y: 0, width: 144, height: 144 });
+      expect(out, root).toBe(`${root}<rect/><g/></svg>`);
+    }
+  });
+
   it("reads width and height when there is no viewBox", () => {
     const build = marker("<g/>");
 

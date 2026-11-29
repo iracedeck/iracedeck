@@ -69,11 +69,13 @@ function overlayRawSvg(svg: string, builders: readonly OverlayBuilder[]): string
   // comment or a CDATA section is text, and an overlay inserted there would
   // never be drawn.
   const markup = maskCommentsAndCdata(svg);
-  const rootTag = markup.match(/<svg\b[^>]*>/i)?.[0];
+  // The tag ends at the first `>` outside a quoted value: `aria-label="a > b"` is legal.
+  const rootTag = markup.match(/<svg\b(?:[^>"']|"[^"]*"|'[^']*')*>/i)?.[0];
 
   if (!rootTag) return undefined;
 
-  const box = rootCanvas(rootTag);
+  // `parseSvgViewBox` reads up to the first `>`, so blank those inside a quoted value first.
+  const box = rootCanvas(rootTag.replace(/"[^"]*"|'[^']*'/g, (value) => value.replaceAll(">", "_")));
   const closeAt = markup.lastIndexOf("</svg>");
 
   if (!box || closeAt === -1) return undefined;
