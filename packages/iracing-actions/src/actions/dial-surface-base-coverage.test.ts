@@ -696,9 +696,9 @@ function depthAt(maskedBody: string, index: number): number {
 /**
  * Whether the call at `index` of a masked body is a statement of its own at
  * the body's top level: at depth 0, and preceded since the last `;`, `{` or
- * `}` by nothing but an optional `await` or `void`. A super call inside an
- * `if`, a `try`, an arrow function or an expression may not run first, or
- * at all.
+ * `}` by nothing but `await`. A bare or `void`-ed call does not wait for the
+ * base handler, and a super call inside an `if`, a `try`, an arrow function
+ * or an expression may not run first, or at all.
  */
 function isTopLevelStatement(maskedBody: string, index: number): boolean {
   if (depthAt(maskedBody, index) !== 0) return false;
@@ -706,7 +706,7 @@ function isTopLevelStatement(maskedBody: string, index: number): boolean {
   const before = maskedBody.slice(0, index);
   const lastBoundary = Math.max(before.lastIndexOf(";"), before.lastIndexOf("{"), before.lastIndexOf("}"));
 
-  return /^\s*(?:(?:await|void)\s+)?$/.test(before.slice(lastBoundary + 1));
+  return /^\s*await\s+$/.test(before.slice(lastBoundary + 1));
 }
 
 /**
@@ -739,7 +739,10 @@ function superOrderProblems(text: string): string[] {
     const codeBody = code.slice(start, bodyClose);
     const uses = [
       ...[...maskedBody.matchAll(new RegExp(`\\bthis\\s*\\.\\s*(?:${names})\\b`, "g"))].map((m) => m.index),
-      ...[...codeBody.matchAll(new RegExp(`\\bthis\\s*\\[\\s*(["'\`])(?:${names})\\1`, "g"))].map((m) => m.index),
+      // A match inside a string literal is text: its `this` is blanked in the masked body.
+      ...[...codeBody.matchAll(new RegExp(`\\bthis\\s*\\[\\s*(["'\`])(?:${names})\\1`, "g"))]
+        .filter((m) => maskedBody.startsWith("this", m.index))
+        .map((m) => m.index),
     ];
     const firstUse = uses.length === 0 ? undefined : Math.min(...uses);
     const superCall = [...maskedBody.matchAll(new RegExp(`\\bsuper\\s*\\.\\s*${member}\\s*\\(`, "g"))].find((m) =>
@@ -1500,6 +1503,23 @@ ${APPEAR_OK}`;
         "onWillAppear has no super.onWillAppear(…) statement at the top level of its body",
       ]);
     }
+  });
+
+  it("reports a super call that is not awaited: bare, or behind void", () => {
+    for (const unawaited of ["    super.onWillAppear(ev);", "    void super.onWillAppear(ev);"]) {
+      const body = `${unawaited}\n    await this.dialSurface.willAppear(ev.action, this.parseSettings(ev.payload.settings));`;
+
+      expect(superOrderProblems(plantAction(body, RECEIVE_OK)), unawaited).toEqual([
+        "onWillAppear has no super.onWillAppear(…) statement at the top level of its body",
+      ]);
+    }
+  });
+
+  it("ignores a computed surface access written inside a string before the super call", () => {
+    const logged = `    this.logger.debug('this["dialSurface"] waits');
+${APPEAR_OK}`;
+
+    expect(superOrderProblems(plantAction(logged, RECEIVE_OK))).toEqual([]);
   });
 
   it("finds a surface field by its type as well as by its constructor, whatever its name", () => {
