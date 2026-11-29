@@ -26,7 +26,8 @@ import { describe, expect, it } from "vitest";
  * frame drawn before the super call — through the surface field, a helper, a
  * direct `setDialImage` or an alias of `this` — would be decided against no
  * settings, or the previous ones. The one exception is `PRE_SUPER_WORK`, a
- * named allow-list (Audio Controls' migration and seed writes), whose
+ * named allow-list (Audio Controls' migration and seed writes, Camera Controls'
+ * delivered-Mode bookkeeping), whose
  * pre-super statements are checked to reach no surface field and draw nothing.
  *
  * It reads source text. `scanSource` blanks comments, and the contents of
@@ -671,6 +672,11 @@ const PRE_SUPER_WORK: Readonly<Record<string, { members: readonly OrderedLifecyc
     members: ["onWillAppear"],
     reason:
       "its legacy-settings migration and fresh-key seed are setSettings writes that draw nothing, made before super so the base's addedWithVersion stamp lands last and carries them (#1453, #1761); #1794 moves them onto updateSettings",
+  },
+  "camera-controls/camera-controls.ts": {
+    members: ["onWillAppear", "onDidReceiveSettings"],
+    reason:
+      "it notes the dial Mode the host delivered and resolves an unset one, bookkeeping that draws nothing, before super: the base stamps addedWithVersion into the record and re-runs parked writes, after which a new dial would no longer read as empty and a delivered Mode would arrive too late to expire the default (#1806); the Mode itself is written after super, through updateSettings",
   },
 };
 
