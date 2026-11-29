@@ -136,15 +136,16 @@ The `fromRetirement` field doc:
 
 ```typescript
 /**
- * True iff a car ahead of the player was held at its last place on track (it
- * left the world or was towed), or was released from that hold and dropped
- * behind the player, rather than the place being won by a pass (issues #603,
- * #697). Only cars of the player's class count. Omitted (treated as `false`)
- * for a normal pass.
+ * True iff at least one of the places gained came from a car of the player's
+ * class ahead that stopped racing — it left the session, retired, or was towed
+ * or otherwise removed from the track — rather than from a pass (issues #603,
+ * #697). Omitted (treated as `false`) for a normal pass.
  */
 ```
 
-`overtake.lost` gets the same position, class and detection sentences, with `gapAheadMeters` measured to the car now one place ahead in the same words. The 10 m gate in its doc already reads without a multi-class exception, which is now true.
+The doc defines the field by the fact, not by iRacing's mechanism. iRacing's translator detects it by holding a car at its last place on track and releasing it, and that mechanism stays documented in `overtakes.ts` and `race-finish.ts`. A second sim whose order drops a retired car at once can honour this text; it could not honour one written in terms of the hold. (Amended during implementation, from the #1758 branch's architect review.)
+
+`overtake.lost` gets the same position, class and detection sentences, with `gapAheadMeters` measured to the car now one place ahead in the same words. The 10 m gate in its doc already reads without a multi-class exception, which is now true. Its teleport sentence names no iRacing-package constant: "not a jump of more than three places in one tick, which is read as a teleport". `OVERTAKE_MAX_JUMP`'s own doc says the catalog states its value in words.
 
 ### 11. What a second sim's translator needs
 
@@ -154,7 +155,8 @@ The contract above names no sim field. To publish these events, a second sim's t
 - a class id per car;
 - the class projection of that order (`classPositionFromOrder`'s count);
 - each car's place on the lap and the track length, for the gap;
-- each car's presence and surface on the last grid tick, for the starting slot.
+- each car's presence and surface on the last grid tick, for the starting slot;
+- which cars have stopped racing this tick (iRacing's held and just-released sets), which `isRetirementGain` takes beside the order because they cannot be derived from the order alone.
 
 It never needs an official class counter. The projection, the class screen, the start-grid rule and the overtake state machine are pure logic over those inputs, but they live in iRacing packages today. Moving them to a sim-neutral home is the second-sim spike's work (#714), not this issue's.
 
