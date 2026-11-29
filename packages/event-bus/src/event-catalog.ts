@@ -1313,18 +1313,19 @@ export type SimEventMap = {
 
   /**
    * Player gained a race position and held the new spot for the sustainment
-   * window (issue #574). The original gain-only event (`{ carIdx, sustained }`)
-   * has been extended with position context so the Race Engineer scenario can
-   * speak the resulting position without a separate snapshot pull.
-   *
-   * `position` / `previousPosition` are the overall (1-indexed) race positions
-   * before and after the pass settled; `gapBehindMeters` is the physical gap
-   * to the just-passed car at the emission tick (derived from
-   * `CarIdxLapDistPct` × track length, omitted when track length isn't yet
-   * parsed). `isLeader` is `position === 1` and surfaces the "we're now
-   * leading race" branch without re-checking. The class-position fields
-   * mirror `lap.completed` (#566) so multi-class consumers can pick the
-   * class rank via `isMultiClass`.
+   * window (issue #574). All positions come from the sim's one live running
+   * order, the order its position readers serve. `position` / `previousPosition`
+   * are the overall ranks after and before the pass; `classPosition` /
+   * `previousClassPosition` are the player's rank among cars of their own class
+   * in that same order, never a separately kept class counter. The gain is
+   * detected in class position when `isMultiClass` is true, overall otherwise
+   * (including when it is omitted), so in a multi-class race a car of another
+   * class moving past never produces it (#588, #1758). `gapBehindMeters` is the
+   * shorter distance round the lap between the player and the car now one place
+   * behind in that position, whatever lap each is on, at the emission tick;
+   * omitted when the track length or either car's lap position is unknown, or
+   * no car holds that place. `isLeader` is `position === 1`: the overall lead,
+   * in a multi-class race too.
    */
   "overtake.completed": SimEvent<
     "overtake.completed",
@@ -1337,25 +1338,22 @@ export type SimEventMap = {
       position: number;
       /** Overall race position before the pass started (1-based). */
       previousPosition: number;
-      /** Physical gap in meters to the just-passed car at emission tick, when computable. */
+      /** Distance in meters to the car now one place behind, at the emission tick, when computable. */
       gapBehindMeters?: number;
       /** True iff `position === 1` after the pass. */
       isLeader: boolean;
-      /** Class position (1-indexed) after the pass, when class info is available. */
+      /** Class position (1-indexed) after the pass, in the same order; omitted when it cannot be resolved. */
       classPosition?: number;
-      /** Class position (1-indexed) before the pass, when class info is available. */
+      /** Class position (1-indexed) before the pass, in the same order; omitted when it cannot be resolved. */
       previousClassPosition?: number;
       /** True iff the current session has more than one car class on track. */
       isMultiClass?: boolean;
       /**
-       * True iff at least one of the positions gained was vacated by a car that
-       * left the world WITHOUT finishing the race — a retirement / DNF /
-       * disconnect — rather than by a genuine on-track pass (issue #603). The
-       * Race Engineer plays only the position readout ("We're currently P[n]")
-       * and suppresses the "Nice pass" reaction. Omitted (treated as `false`)
-       * for a normal pass. Single-class only — in multi-class the diff detects
-       * on `PlayerCarClassPosition`, which iRacing recomputes correctly when a
-       * car leaves, so no retirement attribution is needed there.
+       * True iff a car ahead of the player was held at its last place on track (it
+       * left the world or was towed), or was released from that hold and dropped
+       * behind the player, rather than the place being won by a pass (issues #603,
+       * #697). Only cars of the player's class count. Omitted (treated as `false`)
+       * for a normal pass.
        */
       fromRetirement?: boolean;
     }
@@ -1364,9 +1362,19 @@ export type SimEventMap = {
    * Player lost a race position and the new (worse) spot has held for the
    * sustainment window (issue #574). Counterpart to `overtake.completed`;
    * shares the gating rules (race-only, on-track, not under caution, not a
-   * sim-glitch jump > OVERTAKE_MAX_JUMP, plus a 10 m physical-gap gate).
-   * `gapAheadMeters` is the distance to the overtaker (now ahead of the
-   * player) at the emission tick.
+   * sim-glitch jump > OVERTAKE_MAX_JUMP, plus a 10 m physical-gap gate). All
+   * positions come from the sim's one live running order, the order its
+   * position readers serve. `position` / `previousPosition` are the overall
+   * ranks after and before the loss; `classPosition` / `previousClassPosition`
+   * are the player's rank among cars of their own class in that same order,
+   * never a separately kept class counter. The loss is detected in class
+   * position when `isMultiClass` is true, overall otherwise (including when it
+   * is omitted), so in a multi-class race a car of another class moving past
+   * never produces it (#588, #1758). `gapAheadMeters` is the shorter distance
+   * round the lap between the player and the car now one place ahead in that
+   * position, whatever lap each is on, at the emission tick; omitted when the
+   * track length or either car's lap position is unknown, or no car holds that
+   * place.
    */
   "overtake.lost": SimEvent<
     "overtake.lost",
@@ -1379,11 +1387,11 @@ export type SimEventMap = {
       position: number;
       /** Overall race position before the loss started (1-based, < position). */
       previousPosition: number;
-      /** Physical gap in meters to the overtaker (now ahead) at emission tick, when computable. */
+      /** Distance in meters to the car now one place ahead, at the emission tick, when computable. */
       gapAheadMeters?: number;
-      /** Class position (1-indexed) after the loss, when class info is available. */
+      /** Class position (1-indexed) after the loss, in the same order; omitted when it cannot be resolved. */
       classPosition?: number;
-      /** Class position (1-indexed) before the loss, when class info is available. */
+      /** Class position (1-indexed) before the loss, in the same order; omitted when it cannot be resolved. */
       previousClassPosition?: number;
       /** True iff the current session has more than one car class on track. */
       isMultiClass?: boolean;
