@@ -149,13 +149,13 @@ const GESTURE_SLOT_LABELS = "Press Action, Long Press, Tap Display or Long Touch
  * On a dial the steps say "dial" where they say "key". A rule whose
  * replacement choice is a Gesture opens "This Gesture is being replaced.",
  * since the stored value it matched is a gesture slot, not the Mode, and
- * names the slots, since the replacement PI has no control called "Gesture":
- * "Use **Replay Control** with the gesture **Jump to My Car** instead: add a
- * Replay Control dial in place of this one, set the same gesture slot (Press
- * Action, Long Press, Tap Display or Long Touch) to Jump to My Car, then
- * remove this dial."
+ * names the slots, since the replacement PI has no control called "Gesture".
+ * It never tells the user to remove the dial, whose Mode may be one that stays
+ * (Cycle Camera and its siblings): "Use **Replay Control** with the gesture
+ * **Jump to My Car** instead: set it on the same gesture slot (Press Action,
+ * Long Press, Tap Display or Long Touch) of a Replay Control dial, then set
+ * this slot to None. Keep this dial if you use its Mode."
  */
-
 export function noticeParts(rule: Deprecation, surface: DeprecationSurface): NoticePart[] {
   const { actionName, choice } = rule.replacement;
   const control = surface === "dial" ? "dial" : "key";
@@ -170,11 +170,13 @@ export function noticeParts(rule: Deprecation, surface: DeprecationSurface): Not
   if (choice?.field === "Gesture") {
     // The replacement PI has no control labelled "Gesture": the gesture goes in
     // the same slot it held (Press Action, Long Press, Tap Display or Long Touch).
+    // The dial itself stays when its Mode does (Cycle Camera and its siblings),
+    // so the steps clear the old slot rather than remove the dial.
     parts.push(
       { text: " with the gesture ", strong: false },
       { text: choice.label, strong: true },
       {
-        text: ` instead: add a ${actionName} ${control} in place of this one, set the same gesture slot (${GESTURE_SLOT_LABELS}) to ${choice.label}, then remove this ${control}.`,
+        text: ` instead: set it on the same gesture slot (${GESTURE_SLOT_LABELS}) of a ${actionName} dial, then set this slot to None. Keep this dial if you use its Mode.`,
         strong: false,
       },
     );
