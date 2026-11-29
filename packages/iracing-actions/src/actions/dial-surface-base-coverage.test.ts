@@ -19,15 +19,15 @@ import { describe, expect, it } from "vitest";
  * ties the late-input suite to the same count.
  *
  * It also holds the owning ACTION to an order (#1813, from #1671's spec §2):
- * in each Encoder action's `onWillAppear` and `onDidReceiveSettings`, the
- * `super.<member>(…)` call comes, as a statement of its own at the top of the
- * body's nesting, before the first use of the field that holds its dial
- * surface. `BaseAction` records the context's settings in those calls, and
- * its dial funnel decides the deprecation badge (and #1671's disconnected
- * look) against them, so a surface frame drawn before the super call would be
- * decided against no settings, or the previous ones. Work before the super
- * call that is not a surface use (Audio Controls' migration and seed writes)
- * is allowed.
+ * in each Encoder action's `onWillAppear` and `onDidReceiveSettings`,
+ * `await super.<member>(…)` is the first statement of the body. `BaseAction`
+ * records the context's settings in those calls, and its dial funnel decides
+ * the deprecation badge (and #1671's disconnected look) against them, so a
+ * frame drawn before the super call — through the surface field, a helper, a
+ * direct `setDialImage` or an alias of `this` — would be decided against no
+ * settings, or the previous ones. The one exception is `PRE_SUPER_WORK`, a
+ * named allow-list (Audio Controls' migration and seed writes), whose
+ * pre-super statements are checked to reach no surface field and draw nothing.
  *
  * It reads source text. `scanSource` blanks comments, and the contents of
  * strings, template literals and regex literals, so brackets inside them do
@@ -656,8 +656,36 @@ function optOutProblems(testText: string, allowed: readonly LateInputOptOut[]): 
 // The owning action's super-call order (#1813, #1671 §2)
 // ---------------------------------------------------------------------------
 
-/** The action lifecycle members whose `super` call must come before any use of the dial surface. */
+/** The action lifecycle members whose `super` call must be the first statement of the body. */
 const ORDERED_LIFECYCLE = ["onWillAppear", "onDidReceiveSettings"] as const;
+type OrderedLifecycleMember = (typeof ORDERED_LIFECYCLE)[number];
+
+/**
+ * The owning actions allowed statements ahead of `super` in a lifecycle
+ * member, each with the members and the reason. Those statements are still
+ * checked ({@link preSuperProblems}): none may reach the dial surface or draw.
+ * An entry whose member calls `super` first after all is stale and fails.
+ */
+const PRE_SUPER_WORK: Readonly<Record<string, { members: readonly OrderedLifecycleMember[]; reason: string }>> = {
+  "audio-controls/audio-controls.ts": {
+    members: ["onWillAppear"],
+    reason:
+      "its legacy-settings migration and fresh-key seed are setSettings writes that draw nothing, made before super so the base's addedWithVersion stamp lands last and carries them (#1453, #1761); #1794 moves them onto updateSettings",
+  },
+};
+
+/**
+ * What a statement allowed ahead of `super` must never do, in masked text: use
+ * a dial-surface field (added per action), draw a dial or key frame, or alias
+ * `this` (a destructuring, an assignment or an argument), which would hide a
+ * later use from the scan. A computed `this[…]` access is refused outright.
+ */
+const PRE_SUPER_DRAWS = [
+  { pattern: /\bthis\s*\.\s*(?:setDialImage|setDialNameCard|setKeyImage|updateKeyImage)\b/g, what: "a frame send" },
+  { pattern: /\bthis\s*\.\s*(?:updateDisplay|render\w*|draw\w*|refresh\w*)\b/g, what: "a redraw" },
+  { pattern: /\bthis\s*\[/g, what: "a computed member of this" },
+  { pattern: /\bthis\b(?!\s*[.[])/g, what: "an alias of this" },
+] as const;
 
 /** Modifiers a class field may carry before its name. */
 const FIELD_MODIFIERS = "(?:(?:public|protected|private|readonly|override|static|declare)[ \\t]+)*";
@@ -711,18 +739,22 @@ function isTopLevelStatement(maskedBody: string, index: number): boolean {
 
 /**
  * In each of {@link ORDERED_LIFECYCLE}, the action's one body calls
- * `super.<member>(…)` as a top-level statement, and calls it before the first
- * use of a dial-surface field (`this.<field>`, or `this["<field>"]`). The body
- * must use the surface itself: a surface reached only through a helper would
- * make the order unreadable here, so it is reported rather than passed.
+ * `await super.<member>(…)` as its FIRST statement (comments aside), whatever
+ * the body does after it. Strict on purpose: a dial can be drawn ahead of the
+ * base handler through a helper (`await this.updateDisplay(ev)`), a direct
+ * `this.setDialImage(…)` or a `const { dialSurface } = this` alias as well as
+ * through the surface field, and no scan of the pre-super text can follow a
+ * helper. A member {@link PRE_SUPER_WORK} allow-lists for this action may run
+ * statements first; those are held to {@link preSuperProblems}.
+ *
+ * @param allowPreSuper - The members this action's allow-list entry names
  */
-function superOrderProblems(text: string): string[] {
+function superOrderProblems(text: string, allowPreSuper: readonly OrderedLifecycleMember[] = []): string[] {
   const fields = dialSurfaceFields(text);
 
   if (fields.length === 0) return ["declares no field holding a *DialSurface"];
 
   const { code, masked } = scanSource(text);
-  const names = fields.map(escapeRegExp).join("|");
   const problems: string[] = [];
 
   for (const member of ORDERED_LIFECYCLE) {
@@ -736,39 +768,73 @@ function superOrderProblems(text: string): string[] {
     const [{ bodyOpen, bodyClose }] = bodies;
     const start = bodyOpen + 1;
     const maskedBody = masked.slice(start, bodyClose);
-    const codeBody = code.slice(start, bodyClose);
-    const uses = [
-      ...[...maskedBody.matchAll(new RegExp(`\\bthis\\s*\\.\\s*(?:${names})\\b`, "g"))].map((m) => m.index),
-      // A match inside a string literal is text: its `this` is blanked in the masked body.
-      ...[...codeBody.matchAll(new RegExp(`\\bthis\\s*\\[\\s*(["'\`])(?:${names})\\1`, "g"))]
-        .filter((m) => maskedBody.startsWith("this", m.index))
-        .map((m) => m.index),
-    ];
-    const firstUse = uses.length === 0 ? undefined : Math.min(...uses);
     const superCall = [...maskedBody.matchAll(new RegExp(`\\bsuper\\s*\\.\\s*${member}\\s*\\(`, "g"))].find((m) =>
       isTopLevelStatement(maskedBody, m.index),
     );
-
-    if (firstUse === undefined) {
-      problems.push(
-        `${member} never uses its dial surface (${fields.join(", ")}) itself, so the order of its super call cannot be read`,
-      );
-      continue;
-    }
 
     if (superCall === undefined) {
       problems.push(`${member} has no super.${member}(…) statement at the top level of its body`);
       continue;
     }
 
-    if (superCall.index > firstUse) {
-      problems.push(
-        `${member} uses its dial surface at line ${lineOf(text, start + firstUse)}, before super.${member}(…) at line ${lineOf(text, start + superCall.index)}`,
-      );
+    // Everything ahead of the call but its own `await`: comments are blanked in the masked body.
+    const preSuperMasked = maskedBody.slice(0, superCall.index).replace(/\bawait\s*$/, "");
+    const superFirst = preSuperMasked.trim() === "";
+    const allowed = allowPreSuper.includes(member);
+
+    if (superFirst) {
+      if (allowed) {
+        problems.push(`${member} calls super first, but is allow-listed for pre-super work: drop the stale entry`);
+      }
+
+      continue;
     }
+
+    if (!allowed) {
+      const firstCode = start + preSuperMasked.search(/\S/);
+      problems.push(
+        `${member} runs code at line ${lineOf(text, firstCode)}, before super.${member}(…) at line ${lineOf(text, start + superCall.index)}: super must be its first statement`,
+      );
+      continue;
+    }
+
+    problems.push(
+      ...preSuperProblems(preSuperMasked, code.slice(start, start + preSuperMasked.length), fields).map(
+        ({ what, index }) =>
+          `${member} reaches ${what} at line ${lineOf(text, start + index)}, before super.${member}(…): allow-listed pre-super work must not draw`,
+      ),
+    );
   }
 
   return problems;
+}
+
+/**
+ * What an allow-listed pre-super stretch reaches that it must not: a use of a
+ * dial-surface field (`this.<field>`, or `this["<field>"]` outside a string),
+ * or any of {@link PRE_SUPER_DRAWS}. Offsets are into the stretch.
+ */
+function preSuperProblems(
+  maskedStretch: string,
+  codeStretch: string,
+  fields: readonly string[],
+): { what: string; index: number }[] {
+  const names = fields.map(escapeRegExp).join("|");
+  const found: { what: string; index: number }[] = [
+    ...[...maskedStretch.matchAll(new RegExp(`\\bthis\\s*\\.\\s*(?:${names})\\b`, "g"))].map((m) => ({
+      what: "its dial surface",
+      index: m.index,
+    })),
+    // A match inside a string literal is text: its `this` is blanked in the masked stretch.
+    ...[...codeStretch.matchAll(new RegExp(`\\bthis\\s*\\[\\s*(["'\`])(?:${names})\\1`, "g"))]
+      .filter((m) => maskedStretch.startsWith("this", m.index))
+      .map((m) => ({ what: "its dial surface", index: m.index })),
+    ...PRE_SUPER_DRAWS.flatMap(({ pattern, what }) =>
+      [...maskedStretch.matchAll(pattern)].map((m) => ({ what, index: m.index })),
+    ),
+  ];
+
+  return found.sort((a, b) => a.index - b.index);
 }
 
 // ---------------------------------------------------------------------------
@@ -952,6 +1018,14 @@ describe("the owning action calls super before its dial surface (#1813)", () => 
     expect(owningActions).toHaveLength(encoderFolders.size);
   });
 
+  it("names only owning actions that exist in its pre-super allow-list", () => {
+    const files = owningActions.flatMap(([, sources]) => sources.map((s) => s.file));
+
+    for (const file of Object.keys(PRE_SUPER_WORK)) {
+      expect(files, `PRE_SUPER_WORK entry ${file} names no dial-owning action`).toContain(file);
+    }
+  });
+
   describe.each(owningActions)("%s/", (folder, sources) => {
     it("holds exactly one source declaring a dial-surface field", () => {
       expect(
@@ -960,9 +1034,9 @@ describe("the owning action calls super before its dial surface (#1813)", () => 
       ).toHaveLength(1);
     });
 
-    it("calls super.onWillAppear and super.onDidReceiveSettings before its dial surface", () => {
+    it("calls super.onWillAppear and super.onDidReceiveSettings first", () => {
       for (const source of sources) {
-        expect(superOrderProblems(source.text), source.file).toEqual([]);
+        expect(superOrderProblems(source.text, PRE_SUPER_WORK[source.file]?.members), source.file).toEqual([]);
       }
     });
   });
@@ -1449,18 +1523,40 @@ const APPEAR_PRE_SUPER_WRITES = `    // BEFORE super: this.dialSurface is not to
     await this.dialSurface.willAppear(ev.action, this.parseSettings(ev.payload.settings));`;
 
 describe("the owning action's super-call order: positive control", () => {
-  it("passes the ordinary order, and pre-super work that is not a surface use", () => {
+  /** The one message for a statement ahead of super in a member that is not allow-listed. */
+  const RUNS_FIRST =
+    /^onWillAppear runs code at line \d+, before super\.onWillAppear\(…\) at line \d+: super must be its first statement$/;
+
+  it("passes super first, whatever follows it, and comments ahead of it", () => {
     expect(dialSurfaceFields(plantAction(APPEAR_OK, RECEIVE_OK))).toEqual(["dialSurface"]);
     expect(superOrderProblems(plantAction(APPEAR_OK, RECEIVE_OK))).toEqual([]);
-    expect(superOrderProblems(plantAction(APPEAR_PRE_SUPER_WRITES, RECEIVE_OK))).toEqual([]);
+
+    const commented = `    // this.dialSurface.willAppear(ev.action) runs after super.
+    /* this.updateDisplay(ev) too */
+${APPEAR_OK}`;
+    expect(superOrderProblems(plantAction(commented, RECEIVE_OK))).toEqual([]);
+
+    // A helper after super is fine: the base has recorded the settings by then.
+    const helperAfter = `    await super.onWillAppear(ev);
+    await this.updateDisplay(ev);`;
+    expect(superOrderProblems(plantAction(helperAfter, RECEIVE_OK))).toEqual([]);
   });
 
-  it("ignores the surface named in a comment or a string before the super call", () => {
-    const mentioned = `    // this.dialSurface.willAppear(ev.action) runs after super.
-    this.logger.debug("this.dialSurface waits");
-${APPEAR_OK}`;
+  it("reports any statement ahead of super where the member is not allow-listed, a surface use or not", () => {
+    const appear = superOrderProblems(plantAction(APPEAR_PRE_SUPER_WRITES, RECEIVE_OK));
 
-    expect(superOrderProblems(plantAction(mentioned, RECEIVE_OK))).toEqual([]);
+    expect(appear).toHaveLength(1);
+    expect(appear[0]).toMatch(RUNS_FIRST);
+
+    // The allow-list is per member: onWillAppear's entry does not cover onDidReceiveSettings.
+    const receivePreSuper = `    await this.persistMigratedSettings(ev);
+${RECEIVE_OK}`;
+    const receive = superOrderProblems(plantAction(APPEAR_OK, receivePreSuper), ["onWillAppear"]);
+
+    expect(receive).toEqual([
+      "onWillAppear calls super first, but is allow-listed for pre-super work: drop the stale entry",
+      expect.stringMatching(/^onDidReceiveSettings runs code at line \d+, before super\.onDidReceiveSettings/),
+    ]);
   });
 
   it("reports a swapped order in onWillAppear and in onDidReceiveSettings", () => {
@@ -1477,9 +1573,66 @@ ${APPEAR_OK}`;
     const receive = superOrderProblems(plantAction(APPEAR_OK, receiveSwapped));
 
     expect(appear).toHaveLength(1);
-    expect(appear[0]).toMatch(/^onWillAppear uses its dial surface at line \d+, before super\.onWillAppear/);
+    expect(appear[0]).toMatch(RUNS_FIRST);
     expect(receive).toHaveLength(1);
-    expect(receive[0]).toMatch(/^onDidReceiveSettings uses its dial surface at line \d+, before super/);
+    expect(receive[0]).toMatch(/^onDidReceiveSettings runs code at line \d+, before super\.onDidReceiveSettings/);
+  });
+
+  /** The three ways to draw a dial ahead of super that a scan for the surface field alone missed. */
+  const DRAWN_BEFORE_SUPER = [
+    { name: "a helper", body: "    await this.updateDisplay(ev);", what: "a redraw" },
+    {
+      name: "a direct setDialImage",
+      body: "    await this.setDialImage(ev.action, renderFrame());",
+      what: "a frame send",
+    },
+    {
+      name: "a destructured alias",
+      body: "    const { dialSurface } = this;\n    await dialSurface.willAppear(ev.action, this.parseSettings(ev.payload.settings));",
+      what: "an alias of this",
+    },
+  ] as const;
+
+  /** The super call, then the surface used directly after it: what made the field-only scan read these as fine. */
+  const SUPER_THEN_SURFACE = `    await super.onWillAppear(ev);
+    await this.dialSurface.willAppear(ev.action, this.parseSettings(ev.payload.settings));`;
+
+  it.each(DRAWN_BEFORE_SUPER)("reports a dial drawn ahead of super through $name", ({ body }) => {
+    const problems = superOrderProblems(plantAction(`${body}\n${SUPER_THEN_SURFACE}`, RECEIVE_OK));
+
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(RUNS_FIRST);
+  });
+
+  it.each(DRAWN_BEFORE_SUPER)(
+    "reports $name ahead of super even where pre-super work is allow-listed",
+    ({ body, what }) => {
+      const planted = `    await this.persistMigratedSettings(ev);\n${body}\n${SUPER_THEN_SURFACE}`;
+
+      expect(superOrderProblems(plantAction(planted, RECEIVE_OK), ["onWillAppear"])).toEqual([
+        expect.stringMatching(
+          new RegExp(`^onWillAppear reaches ${what} at line \\d+, before super\\.onWillAppear\\(…\\): allow-listed`),
+        ),
+      ]);
+    },
+  );
+
+  it("passes allow-listed pre-super writes that draw nothing, and reports a stale allow-list entry", () => {
+    expect(superOrderProblems(plantAction(APPEAR_PRE_SUPER_WRITES, RECEIVE_OK), ["onWillAppear"])).toEqual([]);
+    expect(superOrderProblems(plantAction(APPEAR_OK, RECEIVE_OK), ["onWillAppear"])).toEqual([
+      "onWillAppear calls super first, but is allow-listed for pre-super work: drop the stale entry",
+    ]);
+  });
+
+  it("ignores the surface named in a comment or a string in allow-listed pre-super work", () => {
+    for (const mention of [
+      `    // this.dialSurface.willAppear(ev.action) runs after super.\n    this.logger.debug("this.dialSurface waits");`,
+      `    this.logger.debug('this["dialSurface"] waits');`,
+    ]) {
+      const body = `${mention}\n${APPEAR_OK}`;
+
+      expect(superOrderProblems(plantAction(body, RECEIVE_OK), ["onWillAppear"]), mention).toEqual([]);
+    }
   });
 
   it("reports a lifecycle member with no super call", () => {
@@ -1515,13 +1668,6 @@ ${APPEAR_OK}`;
     }
   });
 
-  it("ignores a computed surface access written inside a string before the super call", () => {
-    const logged = `    this.logger.debug('this["dialSurface"] waits');
-${APPEAR_OK}`;
-
-    expect(superOrderProblems(plantAction(logged, RECEIVE_OK))).toEqual([]);
-  });
-
   it("finds a surface field by its type as well as by its constructor, whatever its name", () => {
     const typedField = "  private dial!: CameraDialSurface;";
     const swapped = `    await this.dial.willAppear(ev.action, this.parseSettings(ev.payload.settings));
@@ -1531,23 +1677,22 @@ ${APPEAR_OK}`;
     const receive = RECEIVE_OK.replace("this.dialSurface", "this.dial");
 
     expect(dialSurfaceFields(plantAction(swapped, receive, typedField))).toEqual(["dial"]);
-    expect(superOrderProblems(plantAction(swapped, receive, typedField))).toHaveLength(1);
-    expect(superOrderProblems(plantAction(computed, receive, typedField))).toHaveLength(1);
+    // Read through the allow-list's own check, which names the surface use it found.
+    expect(superOrderProblems(plantAction(swapped, receive, typedField), ["onWillAppear"])).toEqual([
+      expect.stringMatching(/^onWillAppear reaches its dial surface at line \d+/),
+    ]);
+    expect(superOrderProblems(plantAction(computed, receive, typedField), ["onWillAppear"])).toEqual([
+      expect.stringMatching(/^onWillAppear reaches its dial surface at line \d+/),
+      expect.stringMatching(/^onWillAppear reaches a computed member of this at line \d+/),
+    ]);
   });
 
-  it("reports an action with no surface field, a missing lifecycle member, and a surface reached only through a helper", () => {
+  it("reports an action with no surface field and a missing lifecycle member", () => {
     expect(superOrderProblems(plantAction(APPEAR_OK, RECEIVE_OK, "  private readonly other = new Map();"))).toEqual([
       "declares no field holding a *DialSurface",
     ]);
     expect(superOrderProblems(plantAction(APPEAR_OK, undefined))).toEqual([
       "declares 0 onDidReceiveSettings bodies at member indentation, not one",
-    ]);
-
-    const throughHelper = `    await this.appearDial(ev);
-    await super.onWillAppear(ev);`;
-
-    expect(superOrderProblems(plantAction(throughHelper, RECEIVE_OK))).toEqual([
-      "onWillAppear never uses its dial surface (dialSurface) itself, so the order of its super call cannot be read",
     ]);
   });
 });
