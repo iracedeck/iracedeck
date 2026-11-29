@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -104,10 +104,13 @@ function importsOf(rel, seen = new Set([rel])) {
   for (const [, target] of prose.matchAll(/(?:^|[\s(])@([^\s`)\]]+)/g)) {
     const clean = target.replace(/[.,;:]+$/, "");
     const candidates = [posix.join(posix.dirname(rel), clean), posix.normalize(clean)];
-    const hit = candidates.find((c) => !c.startsWith("..") && existsSync(join(repoRoot, c)) && c.endsWith(".md"));
+    // Any file can be imported (`@package.json` too); only a Markdown one is read for imports of its own.
+    const hit = candidates.find(
+      (c) => !c.startsWith("..") && statSync(join(repoRoot, c), { throwIfNoEntry: false })?.isFile(),
+    );
     if (hit && !seen.has(hit)) {
       seen.add(hit);
-      found.push(hit, ...importsOf(hit, seen));
+      found.push(hit, ...(hit.endsWith(".md") ? importsOf(hit, seen) : []));
     }
   }
   return found;
