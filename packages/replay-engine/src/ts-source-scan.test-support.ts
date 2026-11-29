@@ -67,12 +67,28 @@ export interface VirtualProgramOptions {
 
 /**
  * Parsed files by name, for {@link VirtualProgramOptions.sourceFiles}: the
- * latest text of each name, so it holds one tree's worth of files. A cache
- * serves programs of one `resolveImports` setting only; the other is a miss.
+ * latest text of each name, so it holds one tree's worth of files. An entry
+ * serves only a program asking for the same parse: the same `resolveImports`
+ * setting, language version and module format; anything else is a miss.
  */
 export interface SourceFileCache {
-  /** The latest parse of each file name, with the `resolveImports` setting it was parsed for. */
-  readonly files: Map<string, { readonly resolveImports: boolean; readonly file: ts.SourceFile }>;
+  /** The latest parse of each file name, with the settings it was parsed under (see {@link parseSettingsOf}). */
+  readonly files: Map<string, { readonly settings: string; readonly file: ts.SourceFile }>;
+}
+
+/**
+ * What a parse depends on beyond the text, as one comparable string. The
+ * compiler hands `getSourceFile` a fresh options object per call, so its
+ * fields are compared, never the object.
+ */
+function parseSettingsOf(
+  resolveImports: boolean,
+  languageVersion: ts.ScriptTarget | ts.CreateSourceFileOptions,
+): string {
+  const { languageVersion: target, impliedNodeFormat } =
+    typeof languageVersion === "object" ? languageVersion : { languageVersion, impliedNodeFormat: undefined };
+
+  return `${resolveImports}:${target}:${impliedNodeFormat}`;
 }
 
 /** An empty {@link SourceFileCache}. */
@@ -108,15 +124,14 @@ export function createVirtualProgram(
 
       if (text === undefined) return undefined;
 
+      const settings = parseSettingsOf(resolveImports, languageVersion);
       const cached = sourceFiles?.files.get(fileName);
 
-      if (cached !== undefined && cached.resolveImports === resolveImports && cached.file.text === text) {
-        return cached.file;
-      }
+      if (cached !== undefined && cached.settings === settings && cached.file.text === text) return cached.file;
 
       const file = ts.createSourceFile(fileName, text, languageVersion, true);
 
-      sourceFiles?.files.set(fileName, { resolveImports, file });
+      sourceFiles?.files.set(fileName, { settings, file });
 
       return file;
     },
