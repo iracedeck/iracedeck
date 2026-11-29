@@ -25,31 +25,40 @@ const generator = path.join(websiteDir, "scripts", "generate-changelog-json.mjs"
 const pluginGenerator = path.join(repoRoot, "scripts", "generate-changelog-data.mjs");
 const output = path.join(websiteDir, "public", "changelog.json");
 
+const GENERATOR_SETUP_TIMEOUT_MS = 60_000;
+
 describe("website changelog.json", () => {
   let scratch;
+  let outputExists;
+  let websiteBytes;
+  let pluginBytes;
+  let composedBytes;
 
+  // Two generator spawns and an in-process build, done once here with their own timeout because inside a test they ran past Vitest's 5 s under the full suite (#1818).
   beforeAll(() => {
     scratch = mkdtempSync(path.join(os.tmpdir(), "website-changelog-json-"));
-  });
+
+    const pluginOutput = path.join(scratch, "changelog.json");
+    rmSync(output, { force: true });
+    execFileSync(process.execPath, [generator], { cwd: repoRoot });
+    execFileSync(process.execPath, [pluginGenerator, "--out", pluginOutput], { cwd: repoRoot });
+    outputExists = existsSync(output);
+    websiteBytes = readFileSync(output, "utf-8");
+    pluginBytes = readFileSync(pluginOutput, "utf-8");
+    composedBytes = serializeChangelogData(buildComposedChangelogData(repoRoot));
+  }, GENERATOR_SETUP_TIMEOUT_MS);
 
   afterAll(() => {
     rmSync(scratch, { recursive: true, force: true });
   });
 
   it("generates the same bytes the plugin ships", () => {
-    const pluginOutput = path.join(scratch, "changelog.json");
-    rmSync(output, { force: true });
-    execFileSync(process.execPath, [generator], { cwd: repoRoot });
-    execFileSync(process.execPath, [pluginGenerator, "--out", pluginOutput], { cwd: repoRoot });
-
-    expect(existsSync(output)).toBe(true);
-    expect(readFileSync(output, "utf-8")).toBe(readFileSync(pluginOutput, "utf-8"));
+    expect(outputExists).toBe(true);
+    expect(websiteBytes).toBe(pluginBytes);
   });
 
   it("publishes the changelog with the in-development fragments composed in", () => {
-    execFileSync(process.execPath, [generator], { cwd: repoRoot });
-
-    expect(readFileSync(output, "utf-8")).toBe(serializeChangelogData(buildComposedChangelogData(repoRoot)));
+    expect(websiteBytes).toBe(composedBytes);
   });
 
   it("is wired into the website's build and dev scripts", () => {
