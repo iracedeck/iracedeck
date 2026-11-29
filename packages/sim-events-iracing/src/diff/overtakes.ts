@@ -68,8 +68,10 @@
  * (`CarIdxClass` missing, without the player, or reading no class id such as
  * the sim's `-1`) is skipped like a tick the order does not rank the player
  * on: nothing moves, a pending change is kept — except under caution or
- * before the green, where the pending changes are stood down and a caution
- * after the green disarms the race-start seed, as on any such tick. The space is
+ * before the green (`standDownUnplaced`): a caution after the green resets
+ * the state so the player is seeded live once placed again, and before the
+ * green the pending changes are dropped while a grid tick still arms the
+ * race-start seed. The space is
  * recorded at the seed; a tick in the other space (`isMultiClass` going from
  * `null` to `true` once session info parses) resets the state and seeds live,
  * silently. The payload carries overall `position` / `previousPosition` and
@@ -226,7 +228,11 @@ export function diffOvertakes(
   // the car vanished.
   const overallPos = playerCarIdx >= 0 ? positions[playerCarIdx] : -1;
 
-  if (overallPos === undefined || overallPos <= 0) return;
+  if (overallPos === undefined || overallPos <= 0) {
+    standDownUnplaced(slice, underCaution, preGreen, false, values.orderSource);
+
+    return;
+  }
 
   const carClasses = telemetry.CarIdxClass as number[] | undefined;
   const classSpace = isMultiClass === true;
@@ -243,18 +249,7 @@ export function diffOvertakes(
     classSpace && !playerClassKnown ? 0 : standingPosition(positions, carClasses, playerCarIdx, classSpace);
 
   if (currentPos <= 0) {
-    // That tick moves no baseline and keeps a pending change (decision 2).
-    // Under caution or before the green it still stands the pending changes
-    // down, as the caution branch below would, and a caution after the green
-    // still disarms the race-start seed: neither survives into the green on
-    // the strength of ticks the gates silence.
-    if (underCaution || preGreen) {
-      slice.pendingGainPos = -1;
-      slice.pendingLossPos = -1;
-      slice.pendingGainFromRetirement = false;
-
-      if (!preGreen) slice.gridSeedArmed = false;
-    }
+    standDownUnplaced(slice, underCaution, preGreen, true, values.orderSource);
 
     return;
   }
@@ -617,6 +612,40 @@ function isRetirementGain(
   }
 
   return false;
+}
+
+/**
+ * A tick the diff cannot place the player on (issue #1758): the order does not
+ * rank them, or in class space their class cannot be read. On a green-flag
+ * tick it moves nothing and keeps a pending change (decision 2), so the
+ * change can still confirm once the player is placed again. On the ticks the
+ * gates silence it does what the caution branch would have done, as far as
+ * the tick allows:
+ *
+ * - **A caution after the green** resets the slice: the pending changes and
+ *   the race-start seed go, and the next tick that places the player on a
+ *   green flag seeds live, silently. A baseline kept from before the caution
+ *   would otherwise measure the field's shuffle under it as a pass or a loss.
+ * - **Before the green** it drops the pending changes, and a grid tick still
+ *   arms the race-start seed when the order ranks the player (`ranked`),
+ *   since the seed reads the starting slot, not this tick's class.
+ */
+function standDownUnplaced(
+  slice: OvertakesState,
+  underCaution: boolean,
+  preGreen: boolean,
+  ranked: boolean,
+  orderSource: CanonicalOrderSource,
+): void {
+  if (preGreen) {
+    slice.pendingGainPos = -1;
+    slice.pendingLossPos = -1;
+    slice.pendingGainFromRetirement = false;
+
+    if (ranked && orderSource === "grid") slice.gridSeedArmed = true;
+  } else if (underCaution) {
+    resetOvertakeState(slice);
+  }
 }
 
 /**

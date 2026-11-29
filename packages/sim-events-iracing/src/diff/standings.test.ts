@@ -411,6 +411,12 @@ describe("startingSlot", () => {
     expect(startingSlot(view([1, 2, 6, 7]), CLASSES, PLAYER)).toEqual({ overall: 3, class: 2 });
   });
 
+  it("reads class 0, keeping the overall slot, when the player's class is the sim's no-class -1", () => {
+    const classes = CLASSES.map((c, i) => (i === PLAYER ? -1 : c));
+
+    expect(startingSlot(view(), classes, PLAYER)).toEqual({ overall: 5, class: 0 });
+  });
+
   it("counts starters, not ranks, across a hole in the grid", () => {
     // carIdx 3's slot is empty (an unusable grid entry): the player is fourth.
     const grid = [5, 1, 2, 0, 4, 6, 7, 8];

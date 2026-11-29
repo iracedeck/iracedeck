@@ -216,8 +216,10 @@ export function resolveStanding(
  * player is never counted, while a car that stalls on the grid is. Nothing is
  * sorted: both are counts over the grid's ranks, which may have holes.
  *
- * `class` is `0`, exactly as `classPositionFromOrder` reads, when it cannot be
- * derived: `CarIdxClass` missing or without an entry for the player. The slot
+ * `class` is `0` when it cannot be derived: `CarIdxClass` missing, without an
+ * entry for the player, or reading no class id for them (the sim's `-1` for a
+ * car with no class, which projected would rank the player first among the
+ * cars sharing it). The slot
  * still answers then, because `overall` is known; what a `0` class means for a
  * reader in class space is the reader's decision.
  *
@@ -238,5 +240,8 @@ export function startingSlot(
 
   for (const rank of starterGrid) if (rank > 0 && rank < playerRank) ahead++;
 
-  return { overall: ahead + 1, class: classPositionFromOrder(starterGrid, carClasses, playerCarIdx) };
+  const playerClass = carClasses?.[playerCarIdx];
+  const classKnown = typeof playerClass === "number" && Number.isInteger(playerClass) && playerClass >= 0;
+
+  return { overall: ahead + 1, class: classKnown ? classPositionFromOrder(starterGrid, carClasses, playerCarIdx) : 0 };
 }

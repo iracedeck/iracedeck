@@ -1147,14 +1147,31 @@ describe("diffOvertakes — the detection space (#1758)", () => {
     at(AFTER, 100);
     expect(state.overtakes.pendingGainPos).toBe(2);
 
-    // A caution comes out with the class data unreadable: the pending gain is
-    // dropped, as the caution branch drops it, while no baseline moves.
+    // A caution comes out with the class data unreadable: the state resets,
+    // so the pending gain is dropped and the player is seeded live once placed.
     at(AFTER, 200, { classes: null, sessionFlags: Flags.Caution });
-    expect(state.overtakes).toMatchObject({ pendingGainPos: -1, lastClassPosition: 2 });
+    expect(state.overtakes).toMatchObject({ initialized: false, pendingGainPos: -1 });
 
     // Green, classes back, long past the old hold: nothing publishes.
     at(AFTER, 100 + 2 * OVERTAKE_HOLD_MS);
     at(AFTER, 100 + 3 * OVERTAKE_HOLD_MS);
+    expect(overtakeEvents(events)).toHaveLength(0);
+  });
+
+  it("re-seeds live after a caution whose CarIdxClass could not place the player, so its shuffle is silent", () => {
+    // Class P3 before the caution; under it, with the class data unreadable,
+    // the field shuffles the player to class P2. A baseline kept from before
+    // the caution would call that a pass at the green.
+    const { state, events, at } = multiClassRace(BEFORE);
+
+    at(AFTER, 100, { classes: null, sessionFlags: Flags.Caution });
+    at(AFTER, 200, { classes: null, sessionFlags: Flags.CautionWaving });
+
+    at(AFTER, 300);
+    expect(state.overtakes).toMatchObject({ initialized: true, lastClassPosition: 2, lastCalledPosition: 2 });
+
+    at(AFTER, 400);
+    at(AFTER, 400 + OVERTAKE_HOLD_MS);
     expect(overtakeEvents(events)).toHaveLength(0);
   });
 
@@ -1556,6 +1573,44 @@ describe("diffOvertakes — the race-start seed from the start grid (#599, #1758
 
     racing(p3, 300);
     expect(state.overtakes).toMatchObject({ initialized: true, lastClassPosition: 2, lastCalledPosition: 2 });
+
+    racing(p3, 400);
+    racing(p3, 400 + OVERTAKE_HOLD_MS);
+    expect(overtakeEvents(events)).toHaveLength(0);
+  });
+
+  it("arms on a grid tick whose CarIdxClass cannot place the player yet, and seeds the class slot at the green", () => {
+    // Class data unreadable on the grid; readable from the green. The seed
+    // reads the starting slot, so the first move off the grid is still heard.
+    const { state, events, preGreen, racing } = gridRace(GRID, { isMultiClass: true, classes: null });
+    const off = [1, 2, 3, 0, 4, 5, 6, 7, 8, 9];
+
+    preGreen(0);
+    expect(state.overtakes.gridSeedArmed).toBe(true);
+
+    racing(off, 200, { classes: TWO_CLASSES });
+    expect(state.overtakes).toMatchObject({ classSpace: true, lastClassPosition: 3, lastCalledPosition: 3 });
+
+    racing(off, 300, { classes: TWO_CLASSES });
+    racing(off, 300 + OVERTAKE_HOLD_MS, { classes: TWO_CLASSES });
+
+    const fires = overtakeEvents(events);
+    expect(fires).toHaveLength(1);
+    expect(fires[0]!.data).toMatchObject({ classPosition: 2, previousClassPosition: 3 });
+  });
+
+  it("disarms on a caution after the green on which the order does not rank the player yet", () => {
+    // A standing start under caution: before the player crosses the line the
+    // order ranks only the cars that have; the caution still disarms.
+    const { state, events, preGreen, racing } = gridRace(GRID);
+    const p3 = [1, 2, 0, 3, 4, 5, 6, 7, 8, 9];
+
+    preGreen(0);
+    racing([1, 2, 3, 4, 5, 6, 7, 8, 9], 100, { sessionFlags: Flags.Caution });
+    expect(state.overtakes.gridSeedArmed).toBe(false);
+
+    racing(p3, 300);
+    expect(state.overtakes).toMatchObject({ initialized: true, lastPosition: 3, lastCalledPosition: 3 });
 
     racing(p3, 400);
     racing(p3, 400 + OVERTAKE_HOLD_MS);
