@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import { SHIPPED_FOLDERS } from "../packages/audio-assets/src/build/index.mjs";
 import { SOURCES } from "../packages/plugin-build/src/plugin-rollup.mjs";
+import { isTypecheckProbe, PROBE_BASENAME } from "./lib/typecheck-probe.mjs";
 
 // Guards one invariant (#1491): every file a cached turbo task reads is hashed
 // by that task, so a change to the file is a cache miss.
@@ -1203,12 +1204,25 @@ function loadTsconfigs() {
     });
 }
 
-/** The files a tsconfig's program compiles, as TypeScript itself computes them. */
-function tsconfigProgram(absTsconfig) {
-  const { config, error } = ts.readConfigFile(absTsconfig, ts.sys.readFile);
+/**
+ * The files a tsconfig's program compiles, as TypeScript itself computes them,
+ * less the typecheck guard's probe. TypeScript globs the disk as it is at that
+ * moment, and `typecheck-script-coverage.test.mjs` writes its probe beside a
+ * package's tests while it measures, in a worker running beside this one, or
+ * leaves it behind when killed; the probe is never a source, so it is dropped by
+ * its exact name, as `vitest.config.ts` drops it from the tests (#1394, #1655).
+ * `sys` is the test seam the probe's positive control reads a program through.
+ */
+function tsconfigProgram(absTsconfig, sys = ts.sys) {
+  return rawTsconfigProgram(absTsconfig, sys).filter((file) => !isTypecheckProbe(file));
+}
+
+/** The files a tsconfig's program compiles, probe included: what `tsconfigProgram` filters. */
+function rawTsconfigProgram(absTsconfig, sys) {
+  const { config, error } = ts.readConfigFile(absTsconfig, sys.readFile);
   if (error) throw new Error(`${absTsconfig}: ${ts.flattenDiagnosticMessageText(error.messageText, " ")}`);
   return ts
-    .parseJsonConfigFileContent(config, ts.sys, path.dirname(absTsconfig), undefined, absTsconfig)
+    .parseJsonConfigFileContent(config, sys, path.dirname(absTsconfig), undefined, absTsconfig)
     .fileNames.map(repoRelative);
 }
 
@@ -2029,6 +2043,61 @@ describe("turbo hashes every file a cached task reads (#1491)", () => {
       expect(new Set(reported.map((v) => v.split(" ")[0]))).toEqual(
         new Set(["@iracedeck/website#build", "@iracedeck/website#typecheck"]),
       );
+    });
+
+    // The typecheck guard's probe (#1655). It is injected through TypeScript's
+    // `sys` rather than written to disk: a probe this test planted in the live
+    // tree would be the same race the other way round, turning the guard's clean
+    // run red in the worker beside this one. QA plants a real one by hand.
+    describe("the typecheck guard's probe is never a compiled source (#1655)", () => {
+      const pkg = "@iracedeck/fetch-utils";
+      const pkgDir = "packages/fetch-utils";
+      const absTsconfig = path.join(repoRoot, pkgDir, "tsconfig.json");
+      const probe = `${pkgDir}/src/${PROBE_BASENAME}`;
+      const decoy = `${pkgDir}/src/__not_the_probe__.test.ts`;
+      // `ts.sys`, with `files` added to what its `readDirectory` finds under the
+      // package, as if they were on disk while TypeScript globbed it.
+      const sysWith = (files) => ({
+        ...ts.sys,
+        readDirectory: (rootDir, ...rest) => {
+          const found = ts.sys.readDirectory(rootDir, ...rest);
+          const inPackage = path.resolve(rootDir) === path.resolve(repoRoot, pkgDir);
+          return inPackage ? [...found, ...files.map((f) => path.join(repoRoot, f).replaceAll("\\", "/"))] : found;
+        },
+      });
+      const compiles = (programs) => ({ pkg, task: "build", verb: "compiles", ...walkImports(programs, readImports) });
+
+      it("finds the package's build among the tasks it checks", () => {
+        expect(compiled.some((c) => c.pkg === pkg && c.task === "build")).toBe(true);
+      });
+
+      it("positive control: TypeScript lists a probe on disk in the package's program", () => {
+        const raw = rawTsconfigProgram(absTsconfig, sysWith([probe, decoy]));
+        expect(raw).toContain(probe);
+        expect(raw).toContain(decoy);
+        expect(raw).toContain(`${pkgDir}/src/index.ts`);
+      });
+
+      it("drops the probe from the program by its exact name, and nothing else", () => {
+        const raw = rawTsconfigProgram(absTsconfig, sysWith([probe, decoy]));
+        expect(tsconfigProgram(absTsconfig, sysWith([probe, decoy]))).toEqual(raw.filter((f) => f !== probe));
+      });
+
+      it("positive control: check B reports the probe when the program keeps it", () => {
+        const violations = checkBuildReachableImports(turbo, repo, [
+          compiles(rawTsconfigProgram(absTsconfig, sysWith([probe]))),
+        ]);
+        expect(violations).toHaveLength(1);
+        expect(violations[0]).toContain(`${pkg}#build compiles ${probe}, which reads ${probe}`);
+        expect(violations[0]).toContain("it is gitignored, so default inputs skip it");
+      });
+
+      it("check B passes with a probe on disk", () => {
+        const violations = checkBuildReachableImports(turbo, repo, [
+          compiles(tsconfigProgram(absTsconfig, sysWith([probe]))),
+        ]);
+        expect(violations, violations.join("\n")).toEqual([]);
+      });
     });
   });
 

@@ -6,6 +6,8 @@ import { resolve } from "node:path";
 // export that does not exist. Vite's compatibility warning does not cover this.
 import { defaultExclude, defineConfig, type Plugin } from "vitest/config";
 
+import { PROBE_BASENAME } from "./scripts/lib/typecheck-probe.mjs";
+
 /**
  * Vitest plugin to load SVG files as raw strings.
  * Matches the behavior of our Rollup svgPlugin.
@@ -106,7 +108,8 @@ export default defineConfig({
     // being fixed. `defaultExclude` is spread rather than replaced, because
     // assigning `exclude` overrides vitest's defaults (node_modules, dist, …)
     // instead of adding to them.
-    exclude: [...defaultExclude, "**/__typecheck_coverage_probe__.test.ts"],
+    // The name is shared with the guard and `turbo-inputs.test.mjs` (#1655).
+    exclude: [...defaultExclude, `**/${PROBE_BASENAME}`],
     // Run the suite's WORKERS against the native mocks, never a compiled addon.
     //
     // `@iracedeck/iracing-native` `require()`s its `.node` in MODULE SCOPE, and
