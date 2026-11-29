@@ -74,8 +74,7 @@ function overlayRawSvg(svg: string, builders: readonly OverlayBuilder[]): string
 
   if (!rootTag) return undefined;
 
-  // `parseSvgViewBox` reads up to the first `>`, so blank those inside a quoted value first.
-  const box = rootCanvas(rootTag.replace(/"[^"]*"|'[^']*'/g, (value) => value.replaceAll(">", "_")));
+  const box = rootCanvas(rootTag);
   const closeAt = markup.lastIndexOf("</svg>");
 
   if (!box || closeAt === -1) return undefined;
