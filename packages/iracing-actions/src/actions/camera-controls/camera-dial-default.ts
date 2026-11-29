@@ -116,10 +116,30 @@ export function resolvedDialMode(settings: unknown): DialMode {
 }
 
 /**
- * The settings with `mode` in `dial` when they store none, for reading: the
- * schema then parses the resolved Mode rather than its own default. Settings
- * that store a Mode, or a junk `dial`, come back as they are. `mode` is the
- * Mode the dial resolved to: this default, or the Mode it stored before.
+ * The Mode a dial's settings read as, put over the parsed `dial.mode` on every
+ * read for a dial: the Mode they store ({@link storedDialMode}), else the Mode
+ * the dial resolved to (`remembered`: its appearance's default, or the Mode it
+ * stored before), else — a dial read before its appearance recorded one —
+ * {@link resolvedDialMode}.
+ *
+ * Put over the parse rather than read from it, because the `dial` schema's
+ * whole-subtree `catch` replaces the dial with its defaults when any field in
+ * it is one this build refuses (a gesture a newer build added): the parse then
+ * says Cycle by Car # whatever Mode the dial stores or resolved to, and the
+ * dial would rotate by Car #. The Mode is read on its own here, so such a
+ * sibling never moves it; the other dial fields keep the catch's defaults. A
+ * Mode this build does not know reads the one the dial had, as the action
+ * records it.
+ */
+export function readDialMode(settings: unknown, remembered: DialMode | undefined): DialMode {
+  return storedDialMode(settings) ?? remembered ?? resolvedDialMode(settings);
+}
+
+/**
+ * The settings with `mode` in `dial` when they store none — the shape
+ * {@link dialModeUpdate} writes. Settings that store a Mode, or a junk `dial`,
+ * come back as they are. `mode` is the Mode the dial resolved to: the default,
+ * or the Mode it stored before.
  */
 export function withDialMode(settings: unknown, mode: DialMode): unknown {
   if (!isDialModeUnset(settings)) return settings;

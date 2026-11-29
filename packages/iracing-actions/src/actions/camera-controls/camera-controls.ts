@@ -130,13 +130,7 @@ import {
   toggleAutoGroup,
   updateAutoGroupSettings,
 } from "./auto-group.js";
-import {
-  defaultDialMode,
-  dialModeUpdate,
-  resolvedDialMode,
-  storedDialMode,
-  withDialMode,
-} from "./camera-dial-default.js";
+import { dialModeUpdate, readDialMode, resolvedDialMode, storedDialMode } from "./camera-dial-default.js";
 import type { CarouselGlyph } from "./camera-dial-render.js";
 import { CameraDialSurface, type DialMode, dialOffersAutoGroup, DialSettings } from "./camera-dial-surface.js";
 import {
@@ -1476,25 +1470,27 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   }
 
   /**
-   * The action's settings, parsed. Read for a dial, settings that store no
-   * Mode read the Mode the dial resolved to ({@link dialModes}; #1806), so
-   * every read agrees with the one its appearance persists, before that write
-   * lands or should it fail; a dial with no record of its own (read before
-   * it appeared) is judged from the settings in hand. A key's read is
-   * untouched.
+   * The action's settings, parsed. Read for a dial, `dial.mode` is
+   * {@link readDialMode}, put over the parse: the Mode the settings store,
+   * else the Mode the dial resolved to ({@link dialModes}; #1806), so every
+   * read agrees with the one its appearance persists, before that write lands
+   * or should it fail; a dial with no record of its own (read before it
+   * appeared) is judged from the settings in hand. Put over the parse, so the
+   * `dial` schema's whole-subtree `catch` — fired by a gesture this build does
+   * not know — never turns the dial to Cycle by Car #. The raw settings are
+   * never written. A key's read is untouched.
    *
    * @param settings - The context's settings as delivered
    * @param dialContextId - The dial's context, when read for a dial
    */
   private parseSettings(settings: unknown, dialContextId?: string): CameraControlsSettings {
     const { migrated } = migrateFocusOnExitingToMostExciting(settings);
-    const resolved =
-      dialContextId === undefined
-        ? migrated
-        : withDialMode(migrated, this.dialModes.get(dialContextId) ?? defaultDialMode(settings));
-    const parsed = CameraControlsSettings.safeParse(resolved);
+    const parsed = CameraControlsSettings.safeParse(migrated);
+    const data = parsed.success ? parsed.data : CameraControlsSettings.parse({});
 
-    return parsed.success ? parsed.data : CameraControlsSettings.parse({});
+    if (dialContextId === undefined) return data;
+
+    return { ...data, dial: { ...data.dial, mode: readDialMode(settings, this.dialModes.get(dialContextId)) } };
   }
 
   /**

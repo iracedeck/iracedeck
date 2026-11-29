@@ -79,6 +79,7 @@ import {
   resolveSwitchCarNumberRaw,
   SUB_CAMERA_BINDING_KEYS,
 } from "./camera-controls.js";
+import { readDialMode } from "./camera-dial-default.js";
 import { DialSettings } from "./camera-dial-surface.js";
 import { migrateFocusOnExitingToMostExciting } from "./migrate-focus-on-exiting.js";
 
@@ -246,8 +247,12 @@ vi.mock("@iracedeck/sim-events-iracing", () => ({
   getLiveRacePositions: vi.fn(() => null),
 }));
 
-const { mockGetGlobalSettings, mockCamera, autoGroupSdk } = vi.hoisted(() => ({
+const { mockGetGlobalSettings, mockCamera, autoGroupSdk, realSettingsParse } = vi.hoisted(() => ({
   mockGetGlobalSettings: vi.fn(() => ({})),
+  // While `on`, a schema the CommonSettings mock extends parses through the
+  // REAL fields it was extended with, instead of by identity, so an action's
+  // own read meets their `.catch`es (#1806).
+  realSettingsParse: { on: false },
   // The SDK controller the Auto Group automation subscribes to (#1656); while
   // null, `getController` is the real one.
   autoGroupSdk: { controller: null as unknown },
@@ -300,10 +305,12 @@ vi.mock("@iracedeck/deck-core", async () => ({
   createHoldPreview: (await import("@iracedeck/deck-core/testing")).createHoldPreview,
   NOOP_HOLD_PREVIEW: (await import("@iracedeck/deck-core/testing")).NOOP_HOLD_PREVIEW,
   CommonSettings: {
-    extend: (_fields: unknown) => {
+    extend: (fields: z.ZodRawShape) => {
+      const real = z.object(fields);
       const schema = {
-        parse: (data: Record<string, unknown>) => ({ ...data }),
-        safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
+        parse: (data: Record<string, unknown>) => (realSettingsParse.on ? real.parse(data) : { ...data }),
+        safeParse: (data: Record<string, unknown>) =>
+          realSettingsParse.on ? real.safeParse(data) : { success: true, data: { ...data } },
       };
 
       return schema;
@@ -6487,9 +6494,9 @@ describe("a Camera Controls dial that stores no Mode (#1806)", () => {
       // No stamp beside a stored Mode: an old dial, whose default would be Cycle by Car #.
       await action.onWillAppear(event({ dial: { mode: stored } }));
       expect(setSettings).not.toHaveBeenCalled();
-      // This file's CommonSettings mock parses by identity, so the surface sees the stored value;
-      // the Mode the action records is the schema's reading of it.
-      expect(modeOf(spies.willAppear)).toBe(stored);
+      // The Mode is read on its own and put over the parse, so the surface sees the schema's
+      // reading of it even through this file's identity CommonSettings mock.
+      expect(modeOf(spies.willAppear)).toBe(resolved);
       expect(action["dialModes"].get("dial-new")).toBe(resolved);
 
       await action.onDidReceiveSettings(event({ dial: { reverseRotation: true } }));
@@ -6542,11 +6549,77 @@ describe("a Camera Controls dial that stores no Mode (#1806)", () => {
     await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0", dial: { mode: "future-mode" } }));
 
     expect(action["dialModes"].get("dial-new")).toBe("track-order");
+    // Read as the Mode the dial had, never the value it cannot run nor the schema's default.
+    expect(modeOf(spies.didReceiveSettings)).toBe("track-order");
+
+    await action.onDialRotate(event({ addedWithVersion: "3.10.0", dial: { mode: "future-mode" } }, { ticks: 1 }));
+    expect(modeOf(spies.rotate)).toBe("track-order");
 
     await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0", dial: { reverseRotation: true } }));
 
     expect(modeOf(spies.didReceiveSettings)).toBe("track-order");
     expect(setSettings).not.toHaveBeenCalled();
+  });
+
+  // The `dial` schema's whole-subtree catch answers a gesture this build does
+  // not know with every dial default, Cycle by Car # among them; the action
+  // puts the Mode it reads on its own over that parse. The action's reads here
+  // go through its REAL fields (`realSettingsParse`), so they meet that catch.
+  describe("beside a gesture this build does not know", () => {
+    const RealFields = z.object(CameraControlsSettingsFields);
+    const UNKNOWN_GESTURE = { longPressAction: "future-gesture" };
+
+    beforeEach(() => {
+      realSettingsParse.on = true;
+    });
+
+    afterEach(() => {
+      realSettingsParse.on = false;
+    });
+
+    it.each([
+      [
+        "a stored Mode reads that Mode",
+        { addedWithVersion: "3.10.0", dial: { mode: "track-order", ...UNKNOWN_GESTURE } },
+        "track-order",
+      ],
+      [
+        "an unset Mode on a new dial reads Cycle Camera",
+        { addedWithVersion: "3.10.0", dial: UNKNOWN_GESTURE },
+        "camera",
+      ],
+      [
+        "an unset Mode on an old dial reads Cycle by Car #",
+        { addedWithVersion: "3.9.2", dial: UNKNOWN_GESTURE },
+        "car-number",
+      ],
+    ])("%s, where the real fields' catch reads Cycle by Car #", async (_case, stored, mode) => {
+      // The hazard: the real fields replace the whole dial with its defaults.
+      expect(RealFields.parse(stored).dial).toEqual(DialSettings.parse({}));
+      expect(readDialMode(stored, undefined)).toBe(mode);
+
+      const action = track(new CameraControls());
+      const spies = surfaceModes(action);
+      const { event } = dialContext();
+
+      await action.onWillAppear(event(stored));
+      await action.onDialRotate(event(stored, { ticks: 1 }));
+
+      expect(modeOf(spies.willAppear)).toBe(mode);
+      expect(modeOf(spies.rotate)).toBe(mode);
+    });
+
+    it("reads the Mode the dial resolved to, not the catch's, when later settings store none", async () => {
+      const action = track(new CameraControls());
+      const spies = surfaceModes(action);
+      const { event } = dialContext();
+
+      await action.onWillAppear(event({ addedWithVersion: "3.10.0", dial: { mode: "driving" } }));
+      await action.onDidReceiveSettings(event({ addedWithVersion: "3.9.2", dial: UNKNOWN_GESTURE }));
+
+      expect(readDialMode({ addedWithVersion: "3.9.2", dial: UNKNOWN_GESTURE }, "driving")).toBe("driving");
+      expect(modeOf(spies.didReceiveSettings)).toBe("driving");
+    });
   });
 
   it("follows the newest Mode the dial stored: a later drop reads that one, never the appearance's", async () => {

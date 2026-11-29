@@ -5,6 +5,7 @@ import {
   defaultDialMode,
   dialModeUpdate,
   isDialModeUnset,
+  readDialMode,
   resolvedDialMode,
   storedDialMode,
   withDialMode,
@@ -87,6 +88,38 @@ describe("storedDialMode (#1806)", () => {
     ["a Mode named like an Object member", { dial: { mode: "constructor" } }, undefined],
   ])("reads %s", (_case, settings, mode) => {
     expect(storedDialMode(settings)).toBe(mode);
+  });
+});
+
+describe("readDialMode (#1806)", () => {
+  // A gesture a newer build added: the `dial` schema refuses the whole object
+  // and its catch answers with every default, Cycle by Car # among them.
+  const UNKNOWN_GESTURE = { longPressAction: "future-gesture" };
+
+  it.each([
+    ["a stored Mode", { addedWithVersion: "3.10.0", dial: { mode: "track-order", ...UNKNOWN_GESTURE } }, "track-order"],
+    ["the legacy car spelling", { dial: { mode: "car", ...UNKNOWN_GESTURE } }, "car-number"],
+  ])("reads %s beside a gesture this build refuses, over what the dial resolved to before", (_case, settings, mode) => {
+    expect(readDialMode(settings, "driving")).toBe(mode);
+  });
+
+  it.each([
+    ["a new dial (a 3.10.0 stamp)", { addedWithVersion: "3.10.0", dial: UNKNOWN_GESTURE }, "camera"],
+    ["an old dial (a 3.9.2 stamp)", { addedWithVersion: "3.9.2", dial: UNKNOWN_GESTURE }, "car-number"],
+  ])("reads %s storing no Mode beside a gesture this build refuses as its default", (_case, settings, mode) => {
+    expect(readDialMode(settings, undefined)).toBe(mode);
+  });
+
+  it("reads the Mode the dial resolved to for settings that store none, over the default", () => {
+    expect(readDialMode({ addedWithVersion: "3.9.2", dial: UNKNOWN_GESTURE }, "camera")).toBe("camera");
+    expect(readDialMode({ addedWithVersion: "3.10.0" }, "track-order")).toBe("track-order");
+  });
+
+  it("reads a Mode this build does not know as the one the dial had, else as the schema's default", () => {
+    expect(readDialMode({ addedWithVersion: "3.10.0", dial: { mode: "future-mode" } }, "track-order")).toBe(
+      "track-order",
+    );
+    expect(readDialMode({ addedWithVersion: "3.10.0", dial: { mode: "future-mode" } }, undefined)).toBe("car-number");
   });
 });
 
