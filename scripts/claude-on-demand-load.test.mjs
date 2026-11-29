@@ -116,10 +116,17 @@ function importsOf(rel, seen = new Set([rel])) {
   return found;
 }
 
-/** Whether `glob` matches any of `files`. */
+/**
+ * Whether `glob` matches any of `files`. A wildcard glob with no slash (`tsconfig*.json`) may
+ * match at any depth, as Claude Code documents for `*.md`, so it is tried as `**\/<glob>` too:
+ * a budget over-counts rather than misses a rule.
+ */
 function matchesAny(files, glob) {
-  const head = literalHead(glob);
-  return files.some((f) => f.startsWith(head) && posix.matchesGlob(f, glob));
+  const globs = !glob.includes("/") && literalHead(glob) !== glob ? [glob, `**/${glob}`] : [glob];
+  return globs.some((g) => {
+    const head = literalHead(g);
+    return files.some((f) => f.startsWith(head) && posix.matchesGlob(f, g));
+  });
 }
 
 /** What a task touching every file of `packages/<pkg>` loads on demand. */
