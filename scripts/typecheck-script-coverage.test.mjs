@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { acquireProbeLock } from "./lib/probe-lock.mjs";
 import { spawnSyncShim } from "./lib/spawn-shim.mjs";
+import { PROBE_BASENAME } from "./lib/typecheck-probe.mjs";
 
 // scripts/typecheck-script-coverage.test.mjs lives in scripts/, so the repo root is one up.
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -307,9 +308,10 @@ function runTypecheck(cwd) {
 // gitignored by this exact basename (#1394), so `git status --porcelain`, which
 // `release-hooks.test.mjs` compares in a parallel worker, never sees it come and
 // go, and `git add -A` never stages an orphan. An orphan heals itself: the next
-// run removes it under the lock below before its clean check. `vitest.config.ts`
-// excludes the same exact basename so a probe is never collected as a test.
-const PROBE_BASENAME = "__typecheck_coverage_probe__.test.ts";
+// run removes it under the lock below before its clean check. The name lives in
+// `scripts/lib/typecheck-probe.mjs`, which `vitest.config.ts` (so a probe is
+// never collected as a test) and `turbo-inputs.test.mjs` (so it is never a
+// compiled source, #1655) read too.
 
 // One lock per checkout, held across the clean run AND the probed run (#1394).
 // Two runs in one checkout would otherwise break each other: the clean check
