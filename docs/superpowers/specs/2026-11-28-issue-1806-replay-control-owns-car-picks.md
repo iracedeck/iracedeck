@@ -53,9 +53,9 @@ It is used for the key Mode select, the dial Mode select and all four gesture se
 The dial's default is `car-number`, and a dial that never saved a mode resolves to it. Every key and dial is stamped with `addedWithVersion` at first appearance (#315, since 2026-04-11), so an old dial can be told from a new one, as Tire Service already does (`isPreExisting`):
 
 - An unset `dial.mode` resolves at read time: an old dial (a stamp older than this release, or no stamp but other stored keys) keeps `car-number`; a new one (raw `{}` at first appearance, or a stamp at or after this release) gets `camera`.
-- The resolved mode is persisted with `persistDialPatch` at first appearance, before `super.onWillAppear`, as Audio Controls does, so the base's stamp write cannot race it.
+- The resolved mode is judged at first appearance, before `super.onWillAppear`, from the payload the host sent, and written after it through `BaseAction.updateSettings` (#1761), because the per-context settings record exists only then. A parked write expires once any explicit Mode has been delivered, so it cannot overwrite a newer choice. (Amended 2026-11-29 from PR #1839's reviews; the first draft wrote with `persistDialPatch` before the base, which raced overlapping settings events.)
 - The PI mirrors the resolution by setting the select's `default` from script (#1585's pattern).
-- **The one remaining miss:** a dial with otherwise empty settings that has not appeared since 2026-04-11 reads as new and becomes a camera dial.
+- **The remaining misses:** a dial with otherwise empty settings that has not appeared since 2026-04-11 reads as new and becomes a camera dial; and an unstamped dial whose host accepts the base's stamp write but refuses the Mode write reads as new on its next appearance (#1840).
 
 ### 6. The director rule (#1656)
 
