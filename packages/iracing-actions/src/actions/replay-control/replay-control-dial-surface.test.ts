@@ -2591,12 +2591,15 @@ describe("ReplayControlDialSurface", () => {
       await vi.advanceTimersByTimeAsync(1_000);
       expect(host.switchToCarNumber).not.toHaveBeenCalled();
 
-      // The jump lands, and the replay is left: the switch is a camera pick, which works live too.
-      env.telemetry = { ...replayAt(PAUSED), ReplayFrameNum: 9_000, CamCarIdx: 2 } as TelemetryData;
+      // The jump lands on another camera car (#42, carIdx 4), and the replay is
+      // left: the switch is a camera pick, which works live too, and steps from
+      // the car the camera shows when it goes out — #12 at the turn would have
+      // stepped to #3 (103).
+      env.telemetry = { ...replayAt(PAUSED), ReplayFrameNum: 9_000, CamCarIdx: 4 } as TelemetryData;
       env.inReplay = false;
       await vi.advanceTimersByTimeAsync(1_000);
 
-      expect(host.switchToCarNumber.mock.calls).toEqual([[103]]);
+      expect(host.switchToCarNumber.mock.calls).toEqual([[112]]);
     });
   });
 
