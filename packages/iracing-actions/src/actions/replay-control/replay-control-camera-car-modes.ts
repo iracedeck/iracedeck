@@ -272,9 +272,12 @@ export const racePositionMode: ReplayDialMode<ReplayDialStepIo> = {
     const position = io.position();
     const telemetry = io.telemetry();
 
-    // A tick read mid-seek, or a jump under way: the arrays are not the
-    // replay's, and the box keeps the position, its car and its neighbours.
-    if (readingIsBlind(io, position) || position?.seeking === true) {
+    // A tick read mid-seek, or a jump under way in a replay: the arrays are
+    // not the replay's, and the box keeps the position, its car and its
+    // neighbours. Outside a replay the arrays are the live field whatever
+    // replay target still stands (one left from a replay since ended), so
+    // the live box is drawn.
+    if (readingIsBlind(io, position) || (io.inReplay() && position?.seeking === true)) {
       return { value: null, caption: null, reserveCaption: true, sides: { left: false, right: false } };
     }
 

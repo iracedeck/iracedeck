@@ -618,12 +618,18 @@ describe("the camera-car modes (#1448)", () => {
       });
     });
 
-    it("Position still keeps what it showed while a move of the plugin's has not read back", () => {
+    it("Position draws the live field though a replay target still stands from a replay since ended", () => {
       const io = liveIo(4);
 
       io.position.mockReturnValue({ frame: 9_000, time: 150, endFrame: undefined, seeking: true });
 
-      expect(racePositionMode.view(positionDial, io)).toMatchObject({ value: null, caption: null });
+      expect(racePositionMode.view(positionDial, io)).toEqual({
+        value: "P2",
+        caption: "#042",
+        reserveCaption: true,
+        neighbours: { left: "P3", right: "P1" },
+        sides: { left: true, right: true },
+      });
     });
   });
 });
