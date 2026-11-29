@@ -2824,6 +2824,75 @@ describe("BaseAction dial deprecation badge: the dial record and redraw (#1813)"
       expect(sends(dial)).toEqual([deprecated(FRAME), deprecated("<svg>newer</svg>")]);
     });
 
+    it("leaves the look known when an older send of the same frame fails after a newer one landed", async () => {
+      const action = withRules([DIAL_RULE]);
+      const dial = await dialAppeared(action, "ctx-a", ON_OLD);
+      const onChange = globalSettingsListener();
+      let fail!: (err: Error) => void;
+      vi.mocked(dial.setDialCanvas).mockImplementationOnce(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            fail = reject;
+          }),
+      );
+
+      // The same frame and look, sent twice: the newer send lands, then the older one fails.
+      const older = action.drawDial(dial, FRAME);
+      await action.drawDial(dial, FRAME);
+      fail(new Error("host gone"));
+      await expect(older).rejects.toThrow("host gone");
+
+      // The newer send's badge is on screen: a refresh with nothing changed sends nothing.
+      onChange();
+      expect(sends(dial)).toEqual([deprecated(FRAME), deprecated(FRAME)]);
+    });
+
+    it("leaves the look known when an older re-send fails after a newer send of the same frame landed", async () => {
+      mockGetGlobalSettings.mockReturnValue({ showDeprecationBadges: false });
+      const action = withRules([DIAL_RULE]);
+      const dial = await dialOnScreen(action, "ctx-a", ON_OLD);
+      const onChange = globalSettingsListener();
+      let fail!: (err: Error) => void;
+      vi.mocked(dial.setDialCanvas).mockImplementationOnce(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            fail = reject;
+          }),
+      );
+
+      toggleSetting(onChange, true); // the re-send, badged, held
+      await action.drawDial(dial, FRAME); // the same frame and look again, landed
+      fail(new Error("host gone"));
+      await settle();
+
+      onChange();
+      expect(sends(dial)).toEqual([deprecated(FRAME), deprecated(FRAME)]);
+    });
+
+    it("marks the look unknown when the newest send fails, though an older send of the same frame lands later", async () => {
+      const action = withRules([DIAL_RULE]);
+      const dial = await dialAppeared(action, "ctx-a", ON_OLD);
+      const onChange = globalSettingsListener();
+      let land!: () => void;
+      vi.mocked(dial.setDialCanvas)
+        .mockImplementationOnce(
+          () =>
+            new Promise<void>((resolve) => {
+              land = resolve;
+            }),
+        )
+        .mockRejectedValueOnce(new Error("host gone"));
+
+      const older = action.drawDial(dial, FRAME);
+      await expect(action.drawDial(dial, FRAME)).rejects.toThrow("host gone");
+      land();
+      await older;
+
+      // The newest attempt failed, so the record claims no look: the next refresh re-sends.
+      onChange();
+      expect(sends(dial)).toEqual([deprecated(FRAME), deprecated(FRAME), deprecated(FRAME)]);
+    });
+
     it("marks the look unknown when setDialImage's own send fails, and still rejects to the caller", async () => {
       const action = withRules([DIAL_RULE]);
       const dial = await dialAppeared(action, "ctx-a", ON_OLD);
