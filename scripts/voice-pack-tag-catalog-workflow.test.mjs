@@ -33,6 +33,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { copyRepo, createGitFixture, setGitConfig } from "./lib/git-fixture.mjs";
 import {
   buildVoiceCatalogData,
   serializeVoiceCatalogData,
@@ -50,6 +51,8 @@ const CATALOG = "packages/audio-assets/catalog";
 const RELEASE_TAG = "v1.0.0";
 /** The commit a between-releases publish deploys the catalog of, as publish-voice-packs.yml passes it. */
 const PUBLISH_REF = "0123456789abcdef0123456789abcdef01234567";
+/** `git clone` options writing into the clone a config that starts no `git maintenance run --auto` after a fetch. */
+const NO_MAINTENANCE = ["-c", "maintenance.auto=false"];
 
 it("finds a bash to run the workflow step with", () => {
   expect(BASH, "no bash found (on Windows: Git for Windows' bin/bash.exe beside git)").toBeDefined();
@@ -246,12 +249,13 @@ describe.skipIf(BASH === undefined)("the catalog check step, run against a live 
     const id = ++cases;
     const root = cwd ?? path.join(box.work, `case-${id}`);
     if (origin !== undefined) {
-      box.git(box.work, "clone", "-q", "--depth=1", "--branch", RELEASE_TAG, origin.url, root);
+      // No automatic maintenance in the checkout: the step's fetch would otherwise start one more git (#1818).
+      box.git(box.work, "clone", "-q", ...NO_MAINTENANCE, "--depth=1", "--branch", RELEASE_TAG, origin.url, root);
       // Shallow only from a URL (a plain path clones whole), and with no FETCH_HEAD, which `fetched` reads.
       expect(box.git(root, "rev-parse", "--is-shallow-repository")).toBe("true");
       expect(existsSync(path.join(root, ".git", "FETCH_HEAD"))).toBe(false);
       rmSync(path.join(root, CATALOG), { recursive: true, force: true });
-      if (origin.remoteUrl !== undefined) box.git(root, "remote", "set-url", "origin", origin.remoteUrl);
+      if (origin.remoteUrl !== undefined) setGitConfig(root, { "remote.origin.url": origin.remoteUrl });
     }
     mkdirSync(root, { recursive: true });
     if (deploy) writeCatalog(root, deploy);
@@ -358,29 +362,46 @@ describe.skipIf(BASH === undefined)("the catalog check step, run against a live 
    * then pointed at `remoteUrl`, where no repository is.
    */
   const origins = {};
+  /** The fixture the origins and the master-bump case's origin are built with. */
+  let fx;
   const entries = (catalog) =>
     Object.fromEntries(Object.entries(catalog).map(([id, value]) => [`${CATALOG}/${id}.json`, entryText(value)]));
 
+  // #1818: each origin is one `git fast-import` into a fixture repository, which starts no
+  // maintenance, rather than an init/rm/add/commit/rev-parse/tag chain: 162 git processes, which
+  // ran out this hook's minute in a loaded full-suite run.
   beforeAll(() => {
-    /** Replaces the whole tree of `dir` with `files`, commits it as `message` and returns the commit. */
-    const commit = (dir, message, files) => {
-      box.git(dir, "rm", "-r", "-q", "--ignore-unmatch", ".");
-      for (const [rel, text] of Object.entries(files)) writeFile(dir, rel, text);
-      box.git(dir, "add", "-A");
-      box.git(dir, "commit", "-q", "-m", message);
-      return box.git(dir, "rev-parse", "HEAD");
+    fx = createGitFixture(path.join(box.work, "fixture"));
+    /**
+     * Builds origin `name` from `commits`, `[message, files, options]` each: a commit on the
+     * origin's branch (or `options.branch`) replacing the whole tree with `files`. The origin is
+     * only cloned and read, never checked out, so its work tree is left empty. `loose` leaves its
+     * objects loose, one file each.
+     */
+    const makeOrigin = (name, commits, { branch = "master", allowFilter = true, loose = false } = {}) => {
+      const dir = fx.init(path.join(box.work, "origins", name), {
+        branch,
+        config: allowFilter ? { "uploadpack.allowFilter": "true" } : {},
+      });
+      const history = commits.map(([message, files, options = {}]) => ({
+        name: message,
+        replaceTree: true,
+        files,
+        ...options,
+      }));
+      const shas = fx.writeHistory(
+        dir,
+        { commits: history, tags: { [RELEASE_TAG]: "the release" } },
+        { checkout: false, loose },
+      );
+      const tip = history.filter((commit) => (commit.branch ?? branch) === branch).at(-1).name;
+      origins[name] = { url: pathToFileURL(dir).href, sha: shas[tip], shas, dir };
+      return origins[name];
     };
-    const makeOrigin = (name, history, { branch = "master", allowFilter = true } = {}) => {
-      const dir = path.join(box.work, "origins", name);
-      mkdirSync(dir, { recursive: true });
-      box.git(dir, "init", "-q", "-b", branch);
-      if (allowFilter) box.git(dir, "config", "uploadpack.allowFilter", "true");
-      const shas = {};
-      for (const [message, files] of history) {
-        shas[message] = commit(dir, message, files);
-        if (message === "the release") box.git(dir, "tag", RELEASE_TAG);
-      }
-      origins[name] = { url: pathToFileURL(dir).href, sha: box.git(dir, "rev-parse", "HEAD"), shas, dir };
+    /** Origin `name` as a copy of origin `from`, with `config` set in the copy. */
+    const copyOrigin = (name, from, config = {}) => {
+      const dir = copyRepo(origins[from].dir, path.join(box.work, "origins", name), config);
+      origins[name] = { ...origins[from], url: pathToFileURL(dir).href, dir };
       return origins[name];
     };
     const site = (text) => ({ "site.txt": `${text}\n` });
@@ -392,30 +413,34 @@ describe.skipIf(BASH === undefined)("the catalog check step, run against a live 
     // carries a file the tag lacks, whose contents a blobless fetch leaves behind.
     makeOrigin("withdrew", [release, ["withdrew", { ...site("only on master"), ...entries({ default: "1.0.0" }) }]]);
     // Master withdrew `legacy` BEFORE the release commit, which master's history runs through:
-    // below the shallow checkout's boundary.
-    const beforeTag = [
-      ["legacy added", entries({ default: "1.0.0", legacy: "1.2.0" })],
-      ["legacy withdrawn", entries({ default: "1.0.0" })],
-      ["the release", { ...site("released site"), ...entries({ default: "1.0.0" }) }],
-      ["master moves on", { ...site("master moved on"), ...entries({ default: "1.0.0" }) }],
-    ];
-    makeOrigin("withdrew-before-tag", beforeTag);
+    // below the shallow checkout's boundary. Loose, so the corrupt copy below can lose one object.
+    makeOrigin(
+      "withdrew-before-tag",
+      [
+        ["legacy added", entries({ default: "1.0.0", legacy: "1.2.0" })],
+        ["legacy withdrawn", entries({ default: "1.0.0" })],
+        ["the release", { ...site("released site"), ...entries({ default: "1.0.0" }) }],
+        ["master moves on", { ...site("master moved on"), ...entries({ default: "1.0.0" }) }],
+      ],
+      { loose: true },
+    );
     // The same history from an origin that does not serve partial clones: git fetches the contents too.
-    makeOrigin("no-filter", beforeTag, { allowFilter: false });
+    copyOrigin("no-filter", "withdrew-before-tag", { "uploadpack.allowFilter": null });
     // The same history with the commit that added `legacy` gone: master's history cannot be read.
-    const corrupt = makeOrigin("corrupt-history", beforeTag);
+    const corrupt = copyOrigin("corrupt-history", "withdrew-before-tag");
     const added = corrupt.shas["legacy added"];
     rmSync(path.join(corrupt.dir, ".git", "objects", added.slice(0, 2), added.slice(2)));
     // Master never carried `shipped`: a release branch cut from it shipped the pack, tagged, and
     // was never merged back. The tag's own history has the pack; master's does not.
-    const never = makeOrigin("never", [
+    makeOrigin("never", [
       ["master starts", entries({ default: "1.0.0" })],
       ["master moves on", { ...site("master moved on"), ...entries({ default: "1.0.0" }) }],
+      [
+        "the release",
+        { ...site("released site"), ...entries({ default: "1.0.0", shipped: "1.0.0" }) },
+        { branch: "release/1.0", parent: "master starts" },
+      ],
     ]);
-    box.git(never.dir, "checkout", "-q", "-b", "release/1.0", never.shas["master starts"]);
-    commit(never.dir, "the release", { ...site("released site"), ...entries({ default: "1.0.0", shipped: "1.0.0" }) });
-    box.git(never.dir, "tag", RELEASE_TAG);
-    box.git(never.dir, "checkout", "-q", "master");
     makeOrigin("no-master", [release, ["main", entries({ default: "1.0.0" })]], { branch: "main" });
     makeOrigin("no-catalog", [release, ["no catalog", site("a master without a catalog directory")]]);
     makeOrigin("catalog-file", [release, ["catalog file", { [CATALOG]: "a file where the directory should be\n" }]]);
@@ -940,17 +965,21 @@ describe.skipIf(BASH === undefined)("the catalog check step, run against a live 
   it("does not look at master: a pack bump on master that is not live yet passes", async () => {
     // origin: the tag carries default 1.4.0, live too; master has moved on to 1.5.0, not published.
     const root = path.join(box.work, "case-master");
-    const origin = path.join(root, "origin");
-    mkdirSync(origin, { recursive: true });
-    box.git(origin, "init", "-q", "-b", "master");
-    writeCatalog(origin, { default: "1.4.0" });
-    box.git(origin, "add", "-A");
-    box.git(origin, "commit", "-q", "-m", "the release");
-    box.git(origin, "tag", "v1.0.0");
-    writeCatalog(origin, { default: "1.5.0" });
-    box.git(origin, "commit", "-q", "-am", "bump default on master, not published yet");
+    const origin = fx.init(path.join(root, "origin"));
+    // One fast-import rather than an add/commit/tag chain (#1818); the origin is only cloned.
+    fx.writeHistory(
+      origin,
+      {
+        commits: [
+          { name: "the release", files: entries({ default: "1.4.0" }) },
+          { name: "bump default on master, not published yet", files: entries({ default: "1.5.0" }) },
+        ],
+        tags: { [RELEASE_TAG]: "the release" },
+      },
+      { checkout: false },
+    );
     const checkout = path.join(root, "checkout");
-    box.git(root, "clone", "-q", "--depth=1", "--branch", "v1.0.0", pathToFileURL(origin).href, checkout);
+    box.git(root, "clone", "-q", "--depth=1", "--branch", RELEASE_TAG, pathToFileURL(origin).href, checkout);
 
     const run = await check({ cwd: checkout, live: { packs: { default: "1.4.0" } } });
     expect(okLine(run, "default")).toBe("ok  default  1.4.0 >= 1.4.0");
