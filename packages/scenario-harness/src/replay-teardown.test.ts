@@ -20,7 +20,13 @@ import {
   type TelemetryData,
 } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
-import { _resetSimEventsIracing, initializeSimEventsIracing } from "@iracedeck/sim-events-iracing";
+import {
+  _resetSimEventsIracing,
+  DAMAGE_DEBOUNCE_MS,
+  DAMAGE_INCIDENT_GRACE_MS,
+  initializeSimEventsIracing,
+  PIT_READBACK_EXIT_DELAY_MS,
+} from "@iracedeck/sim-events-iracing";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -97,6 +103,22 @@ describe("every shortcut that opens a replay-mode bracket carries a teardown tha
     },
   );
 
+  it.each(
+    SCENARIO_SHORTCUTS.filter((s) => opensBracket([...(s.telemetrySequence ?? []), ...(s.teardownSequence ?? [])])).map(
+      (s) => s.id,
+    ),
+  )("%s asks for a tick on every step that opens replay mode, in its sequence and its teardown", (id) => {
+    // A bracket the translator never saw open is no bracket: with the tick
+    // loop paused, the next tick is the teardown's close, which then reads
+    // what the bracket arranged as live edges and announces them.
+    const shortcut = served(id);
+    const opening = [...(shortcut.telemetrySequence ?? []), ...(shortcut.teardownSequence ?? [])].filter(
+      (step) => step.patch.IsReplayPlaying === true,
+    );
+
+    for (const step of opening) expect(step.tick, `"${id}" opens replay mode without a tick`).toBe(true);
+  });
+
   it.each(BRACKETED.filter((s) => !opensBracket(s.teardownSequence ?? [])).map((s) => s.id))(
     "%s closes its own bracket, so its teardown's close changes nothing after a run that went through",
     (id) => {
@@ -125,14 +147,14 @@ describe("a run that failed part-way leaves the next button a live translator (i
 
   /**
    * The harness as a tester sets it up: the race session preset (a roster the
-   * formation grid and the crash's pace car read, and a track length) and the
-   * hot-lap telemetry preset, then one seeding tick, recording EVERY event in
-   * the catalog from there on.
+   * formation grid and the crash's pace car read, and a track length) and a
+   * telemetry preset, hot-lap unless named, then one seeding tick, recording
+   * EVERY event in the catalog from there on.
    */
-  function startTranslator(): { controller: MockSDKController; events: Published[] } {
+  function startTranslator(telemetryPreset = "hot-lap"): { controller: MockSDKController; events: Published[] } {
     const controller = new MockSDKController({ onSubscriberError: "rethrow" });
     controller.setSessionInfo(readPreset("session", "race") as SessionInfo);
-    controller.mutateTelemetry(readPreset("telemetry", "hot-lap") as Partial<TelemetryData>);
+    controller.mutateTelemetry(readPreset("telemetry", telemetryPreset) as Partial<TelemetryData>);
     controller.setConnected(true);
     initializeSimEventsIracing(getEventBus(), controller as unknown as SDKController, silentLogger, {
       onStepError: "rethrow",
@@ -213,6 +235,77 @@ describe("a run that failed part-way leaves the next button a live translator (i
 
     expect(controller.getState().telemetry.IsReplayPlaying).toBe(false);
     expect(events.map((e) => e.event)).toContain("flag.caution-waving.raised");
+  });
+
+  /**
+   * Long enough for anything a live edge of a bracket's arrangement schedules
+   * to be published: a damage edge settles after its debounce and grace, an
+   * exit readback after its delay. The tick loop runs through it.
+   */
+  const LISTEN: TelemetryStep = {
+    patch: {},
+    holdMs: Math.max(DAMAGE_DEBOUNCE_MS + DAMAGE_INCIDENT_GRACE_MS, PIT_READBACK_EXIT_DELAY_MS) + 1000,
+  };
+
+  /**
+   * Where the silence is tested from: hot-lap, and the car in its pit stall,
+   * which a bracket that puts the car on track would announce as a pit exit
+   * and its readback if the translator read it live. The other presets add
+   * nothing it would not: the garage's first time on track and pit road's
+   * speeding cue ending are published by design, bracket or none.
+   */
+  const SILENCE_PRESETS = ["hot-lap", "in-pit-stall"] as const;
+
+  it.each(IN_REPLAY.flatMap((c) => SILENCE_PRESETS.map((preset) => ({ ...c, preset }))))(
+    "$id: a run that failed after step $prefix from the $preset preset, tick loop paused, announces nothing its bracket arranged",
+    ({ id, prefix, preset }) => {
+      // With the loop paused only a step that asks for a tick is seen. The
+      // opening step's tick puts the translator in the replay, so the failed
+      // run's teardown closes a replay it entered, and its seeding tick takes
+      // the arrangement for the baseline.
+      const shortcut = served(id);
+      const { controller, events } = startTranslator(preset);
+
+      post(controller, (shortcut.telemetrySequence ?? []).slice(0, prefix));
+      post(controller, shortcut.failedRunTeardownSequence ?? []);
+      postLive(controller, [LISTEN]);
+
+      expect(events).toEqual([]);
+    },
+  );
+
+  it("control: the same failed run with its opening step's tick taken away announces the damage the bracket set", () => {
+    // "Damage Detected" sets the repair bits inside its bracket. Without the
+    // opening tick the paused translator first sees them on the teardown's
+    // close, live, as a rising edge, and announces it once it has settled.
+    const shortcut = served("damage-repair-needed");
+    const [open] = shortcut.telemetrySequence ?? [];
+    const { controller, events } = startTranslator();
+
+    expect(open.tick).toBe(true);
+
+    post(controller, [{ ...open, tick: undefined }]);
+    post(controller, shortcut.failedRunTeardownSequence ?? []);
+    postLive(controller, [LISTEN]);
+
+    expect(events.map((e) => e.event)).toContain("damage.repairNeeded.raised");
+  });
+
+  it("control: an incident sequence's failed run with its opening tick taken away announces the pit exit its bracket made", () => {
+    // From the pit stall, the incident bracket puts the car on track off pit
+    // road. Read live on the teardown's close, that is a pit exit, and its
+    // readback follows.
+    const shortcut = served("incident-collision-during-spotter-call");
+    const [open] = shortcut.telemetrySequence ?? [];
+    const { controller, events } = startTranslator("in-pit-stall");
+
+    expect(open.tick).toBe(true);
+
+    post(controller, [{ ...open, tick: undefined }]);
+    post(controller, shortcut.failedRunTeardownSequence ?? []);
+    postLive(controller, [LISTEN]);
+
+    expect(events.map((e) => e.event)).toEqual(["pitLane.exited", "pitService.readbackRequested"]);
   });
 
   it("control: with no teardown, a run that failed inside its bracket leaves the next button silent", () => {

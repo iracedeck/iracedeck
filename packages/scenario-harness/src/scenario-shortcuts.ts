@@ -118,6 +118,13 @@ const LIMITER_BIT_OFF: BitsPatch = { clearBits: EngineWarnings.PitSpeedLimiter }
  * 5 s) or pause, so a step whose ONLY job is to put state in front of the
  * publish that follows cannot rely on a hold. A step that sets up for the
  * translator to announce something over time still holds instead.
+ *
+ * Every step that turns `IsReplayPlaying` on asks for a tick (issue #1768),
+ * so the translator is in the replay before anything after it lands. A
+ * bracket whose opening step the translator never saw is no bracket: with the
+ * tick loop paused, a run that failed right after it has its teardown close a
+ * replay the translator never entered, and the tick there reads what the
+ * bracket arranged as live edges and announces them.
  */
 export type TelemetryStep = {
   patch: Record<string, unknown>;
@@ -1136,7 +1143,10 @@ const SEEDED_TICK: TelemetryStep = { patch: {}, tick: true };
  * replay mode is already off, so the patch changes nothing.
  *
  * It closes replay mode and nothing else: what the run arranged stays, as it
- * would had the run gone through. A run whose closing bracket also hands back
+ * would had the run gone through. That it stays SILENT rests on the run's
+ * opening step asking for a tick (see {@link TelemetryStep}): the translator
+ * has then entered the replay, so the seeding tick takes the arrangement for
+ * its baseline instead of the close announcing it. A run whose closing bracket also hands back
  * a car (the autofuel takeover, the empty stop, the two limiter cuts) carries
  * that bracket as its teardown instead.
  */
@@ -1349,9 +1359,10 @@ const AUTO_FUEL_TAKEOVER_SHORTCUT: TelemetrySequenceShortcut = {
     // read false for the exit grace (#1324), so the whole setup is seeded
     // rather than spoken — from ANY preset, the stall and pit road included
     // — and the state wipe clears a pit-action cooldown the tester's last
-    // button left running. The teardown closes the run with a second
-    // bracket, held for the grace so the car it hands back is live when the
-    // button releases.
+    // button left running. It asks for a tick, so the translator is in the
+    // replay before anything else lands, whatever the mock's tick rate
+    // (#1768). The teardown closes the run with a second bracket, held for
+    // the grace so the car it hands back is live when the button releases.
     {
       patch: {
         IsReplayPlaying: true,
@@ -1367,6 +1378,7 @@ const AUTO_FUEL_TAKEOVER_SHORTCUT: TelemetrySequenceShortcut = {
         PitSvFuel: 0,
       },
       holdMs: AUTO_FUEL_SEED_MS,
+      tick: true,
     },
     { patch: { IsReplayPlaying: false }, holdMs: AUTO_FUEL_SETUP_MS },
     { patch: { PitSvFlags: PitSvFlags.FuelFill, dpFuelFill: 1 }, holdMs: 30 },
@@ -1623,6 +1635,7 @@ const PIT_STATUS_EMPTY_STOP_SHORTCUT: TelemetrySequenceShortcut = {
         PitstopActive: false,
       },
       holdMs: AUTO_FUEL_SEED_MS,
+      tick: true,
     },
     { patch: { IsReplayPlaying: false }, holdMs: EMPTY_STOP_SETTLE_MS },
     { patch: { PitstopActive: true }, holdMs: EMPTY_STOP_PULSE_MS },
@@ -1742,6 +1755,7 @@ function limiterDroppedExitShortcut(
           Speed: LIMITER_CUT_SPEED_MPS,
         },
         holdMs: AUTO_FUEL_SEED_MS,
+        tick: true,
       },
       { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS },
       SEEDED_TICK,
@@ -1837,6 +1851,9 @@ const INCIDENT_LISTEN_MS = 10_000;
  * Every sequence that opens with it carries {@link CLOSE_REPLAY_TEARDOWN}
  * (issue #1768): a POST failing between the two steps would otherwise leave
  * the mock in replay, where the translator publishes nothing for any button.
+ * The opening step asks for a tick, so the translator has entered the replay
+ * even with the tick loop paused, and the reset is seeded by that teardown
+ * rather than announced.
  */
 const INCIDENT_SEQUENCE_OPEN: readonly TelemetryStep[] = [
   {
@@ -1852,6 +1869,7 @@ const INCIDENT_SEQUENCE_OPEN: readonly TelemetryStep[] = [
       CarLeftRight: CarLeftRight.Clear,
     },
     holdMs: INCIDENT_SEED_MS,
+    tick: true,
   },
   { patch: { IsReplayPlaying: false }, holdMs: INCIDENT_SETTLE_MS },
 ];
@@ -2022,7 +2040,9 @@ const CAUTION_CRASH_LISTEN_MS = 20_000;
  * Opens inside the replay-mode bracket, which also puts the pace car in the
  * pits, clears the caution flags and seeds the pace arrays out of the way, so a
  * second press starts clean; its teardown, {@link CLOSE_REPLAY_TEARDOWN}, takes
- * the mock out of replay after a run that failed inside the bracket. The pace car's first reading is a baseline: the
+ * the mock out of replay after a run that failed inside the bracket. The
+ * opening step asks for a tick, so that is seeded rather than announced even
+ * with the tick loop paused. The pace car's first reading is a baseline: the
  * session preset's roster must name it (index 0), which is why the run needs a
  * session preset.
  */
@@ -2052,6 +2072,7 @@ const CRASH_INTO_FULL_COURSE_CAUTION_SHORTCUT: TelemetrySequenceShortcut = {
         CarIdxTrackSurface: CAUTION_CRASH_SURFACES_PACE_IN_PITS,
       },
       holdMs: INCIDENT_SEED_MS,
+      tick: true,
     },
     { patch: { IsReplayPlaying: false }, holdMs: INCIDENT_SETTLE_MS },
     { patch: { PlayerIncidents: IncidentFlags.RepCollisionWithCar }, holdMs: INCIDENT_BYTE_LEAD_MS },
@@ -3747,7 +3768,10 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // grace (#1324): the bits are seeded on the re-seed tick after it, and a
   // publish before that would find the translator still in the replay. The
   // teardown closes the bracket again after a run that failed inside it
-  // (#1768); after one that went through it changes nothing.
+  // (#1768); after one that went through it changes nothing. The opening
+  // step asks for a tick, so even with the tick loop paused the translator
+  // has entered the replay, and the bits are seeded there rather than
+  // announced as damage when the teardown closes it.
   // The patch replaces the whole `EngineWarnings` value, so any other
   // warning bit set in the panel is cleared.
   {
@@ -3757,7 +3781,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     description:
       "Fire `damage.repairNeeded.raised` directly (skips the diff debounce). Lights the repair indicator first, which the line checks before it speaks, and leaves it lit.",
     telemetrySequence: [
-      { patch: { IsReplayPlaying: true, EngineWarnings: DAMAGE_REPAIR_MASK }, holdMs: INCIDENT_SEED_MS },
+      { patch: { IsReplayPlaying: true, EngineWarnings: DAMAGE_REPAIR_MASK }, holdMs: INCIDENT_SEED_MS, tick: true },
       { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS },
     ],
     event: "damage.repairNeeded.raised",
