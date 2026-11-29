@@ -7,8 +7,7 @@ import { SETTINGS_WINDOW_FLAG } from "./settings-window-context.js";
 
 /**
  * The registry the component reads. It starts as the real `DEPRECATIONS` in
- * every test; a test that needs a rule the registry does not carry yet (a dial
- * rule, before #1806) pushes one.
+ * every test; a test that needs rules of its own replaces or extends it.
  */
 const registry = vi.hoisted(() => ({ rules: [] as Deprecation[], real: [] as readonly Deprecation[] }));
 
@@ -27,7 +26,7 @@ const REPLAY_CONTROL = "com.iracedeck.sd.core.replay-control";
 const CAMERA_CYCLE_LEGACY = "com.iracedeck.sd.core.camera-cycle";
 const CAMERA_CONTROLS = "com.iracedeck.sd.core.camera-focus";
 
-/** A dial rule of the shape #1806 adds, on a test-only path. */
+/** A dial rule of the shape Camera Controls' dial Mode rules take. */
 const DIAL_RULE: Deprecation = {
   id: "test-dial-car-number",
   actionUuids: [CAMERA_CONTROLS],
@@ -295,6 +294,8 @@ describe("ird-deprecation-notice", () => {
   });
 
   it("opens a whole-action rule with the action heading, and needs no settings for it", async () => {
+    registry.rules.splice(0, registry.rules.length, ...registry.real.filter((rule) => rule.setting === undefined));
+
     const host = installHost(CAMERA_CYCLE_LEGACY, "Keypad", { target: "cycle-camera" });
     const el = await mount();
 
@@ -305,8 +306,56 @@ describe("ird-deprecation-notice", () => {
     expect(host.polls).toEqual([]);
   });
 
+  it("names Replay Control for a Camera Cycle (Legacy) key on a moved car Mode, and the action otherwise", async () => {
+    const host = installHost(CAMERA_CYCLE_LEGACY, "Keypad", { target: "cycle-car", direction: "previous" });
+    const el = await mount();
+
+    expect(host.subscriptions.map((s) => s.path)).toEqual(["target", "direction"]);
+    expect(boldRuns(el)).toEqual(["This Mode is being replaced.", "Replay Control", "Previous Car (Number Order)"]);
+
+    host.stored.target = "cycle-camera";
+    tick(host);
+    await settle();
+    expect(boldRuns(el)).toEqual([WHOLE_ACTION_HEADING, "Camera Controls"]);
+  });
+
+  it("follows a Camera Controls key's Direction through the poller", async () => {
+    const host = installHost(CAMERA_CONTROLS, "Keypad", { target: "cycle-track-order" });
+    const el = await mount();
+
+    expect(boldRuns(el)[2]).toBe("Next Car");
+
+    host.stored.direction = "previous";
+    tick(host);
+    await settle();
+    expect(boldRuns(el)[2]).toBe("Previous Car");
+
+    host.stored.target = "cycle-camera";
+    tick(host);
+    await settle();
+    expect(banner(el)).toBeNull();
+  });
+
+  it("names the Replay Control gesture for a Camera Controls dial gesture", async () => {
+    const host = installHost(CAMERA_CONTROLS, "Encoder", { dial: { mode: "camera", tapAction: "focus-my-car" } });
+    const el = await mount();
+
+    // Every path the action's rules read, the key's among them: the surface
+    // decides which rules match, not which paths are read.
+    expect(host.subscriptions.map((s) => s.path)).toEqual([
+      "target",
+      "direction",
+      "dial.mode",
+      "dial.pressAction",
+      "dial.longPressAction",
+      "dial.tapAction",
+      "dial.longTouchAction",
+    ]);
+    expect(boldRuns(el)).toEqual(["This Gesture is being replaced.", "Replay Control", "Jump to My Car"]);
+  });
+
   it.each(["Encoder", "Knob"])("reads the dial's paths on an %s controller, and says dial", async (controller) => {
-    registry.rules.push(DIAL_RULE);
+    registry.rules.splice(0, registry.rules.length, DIAL_RULE);
 
     const host = installHost(CAMERA_CONTROLS, controller, { dial: { mode: "car" } });
     const el = await mount();
@@ -386,7 +435,7 @@ describe("settingPaths", () => {
   it("lists each path once, in rule order, and none for a whole-action rule", () => {
     const rules = [
       ...registry.real.filter((r) => r.actionUuids.includes(REPLAY_TRANSPORT)),
-      ...registry.real.filter((r) => r.actionUuids.includes(CAMERA_CYCLE_LEGACY)),
+      ...registry.real.filter((r) => r.actionUuids.includes(CAMERA_CYCLE_LEGACY) && r.setting === undefined),
       DIAL_RULE,
     ];
 

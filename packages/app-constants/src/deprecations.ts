@@ -84,6 +84,11 @@ function replayControlMode(value: string, label: string): DeprecationReplacement
   return { actionUuid: REPLAY_CONTROL, actionName: "Replay Control", choice: { field: "Mode", value, label } };
 }
 
+/** Replay Control on its dial, with this value and dropdown label chosen for one of its gestures. */
+function replayControlGesture(value: string, label: string): DeprecationReplacement {
+  return { actionUuid: REPLAY_CONTROL, actionName: "Replay Control", choice: { field: "Gesture", value, label } };
+}
+
 /** A key mode of one legacy action, stored at one root-level setting. */
 function keyMode(
   id: string,
@@ -117,6 +122,70 @@ function replayTransport(value: string, replacement: DeprecationReplacement): De
   return keyMode(`replay-transport-${value}`, REPLAY_TRANSPORT, "transport", "play", [value], replacement);
 }
 
+/**
+ * A Camera Controls key Mode that moved to Replay Control (#1806), stored at
+ * `target` (default `change-camera`), on Camera Controls and on Camera Cycle
+ * (Legacy), the same class under a second UUID. `direction` (default `next`)
+ * splits Cycle Car and Cycle by Track Order, whose replacements differ by it.
+ */
+function cameraKeyMode(
+  id: string,
+  values: readonly string[],
+  replacement: DeprecationReplacement,
+  direction?: "next" | "previous",
+): Deprecation {
+  return {
+    id: `camera-controls-${id}`,
+    actionUuids: [CAMERA_CONTROLS, CAMERA_CYCLE_LEGACY],
+    deprecatedIn: "3.10.0",
+    setting: {
+      surface: "key",
+      paths: ["target"],
+      unsetValue: "change-camera",
+      values,
+      ...(direction === undefined ? {} : { also: [{ path: "direction", unsetValue: "next", values: [direction] }] }),
+    },
+    replacement,
+  };
+}
+
+/**
+ * A Camera Controls dial Mode that moved to Replay Control's dial (#1806),
+ * stored at `dial.mode`. Camera Controls only: Camera Cycle (Legacy) has no
+ * dial. `unsetValue` is the schema's default, `car-number`, which is what a
+ * dial placed before #1806 reads; #1806 stores a dial's resolved Mode at its
+ * first appearance, so a newer dial never reads unset.
+ */
+function cameraDialMode(value: string, aliases: readonly string[], replacement: DeprecationReplacement): Deprecation {
+  return {
+    id: `camera-controls-dial-${value}`,
+    actionUuids: [CAMERA_CONTROLS],
+    deprecatedIn: "3.10.0",
+    setting: { surface: "dial", paths: ["dial.mode"], unsetValue: "car-number", values: [value, ...aliases] },
+    replacement,
+  };
+}
+
+/**
+ * A Camera Controls dial gesture that moved to Replay Control's dial (#1806),
+ * in any of the four gesture slots (each defaults to `none`). Camera Controls
+ * only, as for the dial Modes.
+ */
+function cameraGesture(value: string, replacement: DeprecationReplacement): Deprecation {
+  return {
+    id: `camera-controls-gesture-${value}`,
+    actionUuids: [CAMERA_CONTROLS],
+    deprecatedIn: "3.10.0",
+    setting: {
+      surface: "dial",
+      paths: ["dial.pressAction", "dial.longPressAction", "dial.tapAction", "dial.longTouchAction"],
+      unsetValue: "none",
+      values: [value],
+    },
+    replacement,
+  };
+}
+
 /** Every deprecation, in registry order (the order `matchDeprecations` keeps within each kind). */
 export const DEPRECATIONS: readonly Deprecation[] = [
   // Replay Navigation: every mode Replay Control covers. Set Play Position,
@@ -146,11 +215,71 @@ export const DEPRECATIONS: readonly Deprecation[] = [
   replayTransport("frame-forward", replayControlMode("frame-forward", "Frame Forward")),
   replayTransport("frame-backward", replayControlMode("frame-backward", "Frame Backward")),
 
+  // Camera Controls' car picks, moved to Replay Control by #1806. A key keeps
+  // Next / Previous in `direction`, so the two cycle Modes are a rule per
+  // direction. `focus-on-exiting` is the pre-#510 spelling Camera Controls
+  // still reads as Most Exciting until its appear rewrites it.
+  cameraKeyMode(
+    "cycle-car-next",
+    ["cycle-car"],
+    replayControlMode("next-car-number", "Next Car (Number Order)"),
+    "next",
+  ),
+  cameraKeyMode(
+    "cycle-car-previous",
+    ["cycle-car"],
+    replayControlMode("prev-car-number", "Previous Car (Number Order)"),
+    "previous",
+  ),
+  cameraKeyMode("cycle-track-order-next", ["cycle-track-order"], replayControlMode("next-car", "Next Car"), "next"),
+  cameraKeyMode(
+    "cycle-track-order-previous",
+    ["cycle-track-order"],
+    replayControlMode("prev-car", "Previous Car"),
+    "previous",
+  ),
+  cameraKeyMode("focus-your-car", ["focus-your-car"], replayControlMode("jump-to-my-car", "Jump to My Car")),
+  cameraKeyMode("focus-on-leader", ["focus-on-leader"], replayControlMode("focus-on-leader", "Focus on Leader")),
+  cameraKeyMode(
+    "focus-on-incident",
+    ["focus-on-incident"],
+    replayControlMode("focus-on-incident", "Focus on Incident"),
+  ),
+  cameraKeyMode(
+    "focus-on-most-exciting",
+    ["focus-on-most-exciting", "focus-on-exiting"],
+    replayControlMode("focus-on-most-exciting", "Focus on Most Exciting"),
+  ),
+  cameraKeyMode(
+    "switch-by-position",
+    ["switch-by-position"],
+    replayControlMode("switch-by-position", "Switch by Position"),
+  ),
+  cameraKeyMode(
+    "switch-by-car-number",
+    ["switch-by-car-number"],
+    replayControlMode("switch-by-car-number", "Switch by Car Number"),
+  ),
+  cameraKeyMode(
+    "focus-select-car",
+    ["focus-select-car"],
+    replayControlMode("focus-select-car", "Focus Car (pick from grid)"),
+  ),
+
+  // Camera Controls' dial: the car Modes (`car` is the pre-rework spelling the
+  // schema reads as `car-number`) and the car gestures.
+  cameraDialMode("car-number", ["car"], replayControlMode("car-number", "Cars by Number")),
+  cameraDialMode("race-position", [], replayControlMode("race-position", "Cars by Position")),
+  cameraDialMode("track-order", [], replayControlMode("track-order", "Track Order")),
+  cameraGesture("focus-my-car", replayControlGesture("jump-to-my-car", "Jump to My Car")),
+  cameraGesture("focus-on-leader", replayControlGesture("focus-on-leader", "Focus on Leader")),
+  cameraGesture("focus-on-incident", replayControlGesture("focus-on-incident", "Focus on Incident")),
+  cameraGesture("focus-on-most-exciting", replayControlGesture("focus-on-most-exciting", "Focus on Most Exciting")),
+
   // Camera Cycle (Legacy): the whole action. The key keeps its own Mode in
-  // Camera Controls, so the replacement names no choice. #1806 adds the
-  // Camera Controls car-mode rules (key `target`, dial `dial.mode` and the
-  // gesture slots) for both Camera Controls UUIDs; a setting rule is returned
-  // before this one, so a legacy key on a moved mode points at Replay Control.
+  // Camera Controls, so the replacement names no choice. A setting rule is
+  // returned before this one, so a legacy key on a moved car Mode points at
+  // Replay Control instead.
   {
     id: "camera-cycle-legacy",
     actionUuids: [CAMERA_CYCLE_LEGACY],

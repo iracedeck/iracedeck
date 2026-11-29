@@ -368,5 +368,44 @@ describe("DEPRECATIONS (#1813)", () => {
     const cameraCycle = DEPRECATIONS.filter((rule) => rule.actionUuids.includes("com.iracedeck.sd.core.camera-cycle"));
 
     expect(ids(matchDeprecations(cameraCycle, "key", { target: "cycle-camera" }))).toEqual(["camera-cycle-legacy"]);
+    // A legacy key on a moved car Mode names Replay Control first.
+    expect(ids(matchDeprecations(cameraCycle, "key", { target: "cycle-car", direction: "previous" }))).toEqual([
+      "camera-controls-cycle-car-previous",
+      "camera-cycle-legacy",
+    ]);
+    // Camera Cycle (Legacy) has no dial, so it carries no dial rule.
+    expect(ids(matchDeprecations(cameraCycle, "dial", {}))).toEqual(["camera-cycle-legacy"]);
+  });
+
+  it("splits Camera Controls' cycle Modes by Direction, and reads its legacy spellings", () => {
+    const cameraControls = DEPRECATIONS.filter((rule) =>
+      rule.actionUuids.includes("com.iracedeck.sd.core.camera-focus"),
+    );
+    const key = (settings: unknown): string[] => ids(matchDeprecations(cameraControls, "key", settings));
+    const dial = (settings: unknown): string[] => ids(matchDeprecations(cameraControls, "dial", settings));
+
+    // An unset Direction is Next.
+    expect(key({ target: "cycle-car" })).toEqual(["camera-controls-cycle-car-next"]);
+    expect(key({ target: "cycle-car", direction: "previous" })).toEqual(["camera-controls-cycle-car-previous"]);
+    expect(key({ target: "cycle-track-order", direction: "next" })).toEqual(["camera-controls-cycle-track-order-next"]);
+    expect(key({ target: "cycle-track-order", direction: "previous" })).toEqual([
+      "camera-controls-cycle-track-order-previous",
+    ]);
+    expect(key({ target: "focus-on-exiting" })).toEqual(["camera-controls-focus-on-most-exciting"]);
+    // Modes that stay on Camera Controls, the unset Mode (Change Camera) among them.
+    expect(key({})).toEqual([]);
+    expect(key({ target: "cycle-camera", direction: "previous" })).toEqual([]);
+
+    // A dial that stores no Mode reads the schema's Cycle by Car #.
+    expect(dial({})).toEqual(["camera-controls-dial-car-number"]);
+    expect(dial({ dial: { mode: "car" } })).toEqual(["camera-controls-dial-car-number"]);
+    expect(dial({ dial: { mode: "camera", longTouchAction: "focus-my-car" } })).toEqual([
+      "camera-controls-gesture-focus-my-car",
+    ]);
+    expect(dial({ dial: { mode: "track-order", pressAction: "focus-on-leader" } })).toEqual([
+      "camera-controls-dial-track-order",
+      "camera-controls-gesture-focus-on-leader",
+    ]);
+    expect(dial({ dial: { mode: "camera", pressAction: "change-camera" } })).toEqual([]);
   });
 });
