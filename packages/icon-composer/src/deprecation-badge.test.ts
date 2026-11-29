@@ -204,6 +204,14 @@ describe("deprecationOverlay with applyOverlays", () => {
       expect(applyOverlays(svg, [deprecationOverlay()])).toContain(DEPRECATION_BADGE);
     });
 
+    it("ignores the marker in a CDATA section, and still yields to a real one beside it", () => {
+      const cdata = `${OPEN}<desc><![CDATA[<g ${AUTO_BADGE_ATTRIBUTE}="1"/>]]></desc></svg>`;
+      const real = `${OPEN}<desc><![CDATA[<g ${AUTO_BADGE_ATTRIBUTE}="1"/>]]></desc><g ${AUTO_BADGE_MARKUP}/></svg>`;
+
+      expect(applyOverlays(cdata, [deprecationOverlay()])).toContain(DEPRECATION_BADGE);
+      expect(applyOverlays(real, [deprecationOverlay()])).toBe(real);
+    });
+
     it("ignores the marker inside another attribute's quoted value", () => {
       const double = `${OPEN}<g data-note="see ${AUTO_BADGE_ATTRIBUTE}=1"/></svg>`;
       const single = `${OPEN}<g data-note='x ${AUTO_BADGE_MARKUP}'/></svg>`;

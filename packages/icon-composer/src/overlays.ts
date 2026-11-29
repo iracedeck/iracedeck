@@ -94,9 +94,10 @@ function overlayRawSvg(svg: string, builders: readonly OverlayBuilder[]): string
 /**
  * The SVG with every comment and CDATA section blanked to spaces of the same
  * length, so an index found in it is the same index in the original, and a
- * tag found in it is the original's text.
+ * tag found in it is the original's text. Exported for the package's own
+ * modules (the deprecation badge's "A"-badge check), not from its index.
  */
-function maskCommentsAndCdata(svg: string): string {
+export function maskCommentsAndCdata(svg: string): string {
   return svg.replace(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>/g, (section) => " ".repeat(section.length));
 }
 

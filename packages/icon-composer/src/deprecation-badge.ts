@@ -29,7 +29,7 @@
  */
 import { AUTO_BADGE_ATTRIBUTE } from "./auto-badge.js";
 import type { SvgViewBox } from "./icon-template.js";
-import { type CornerBadgeOptions, type OverlayBuilder, placeCornerBadge } from "./overlays.js";
+import { type CornerBadgeOptions, maskCommentsAndCdata, type OverlayBuilder, placeCornerBadge } from "./overlays.js";
 
 /** Badge plate: a 40×40 rounded square inset 8 from the top-right corner of the 144 canvas. */
 const PLATE = { x: 96, y: 8, size: 40, rx: 9 } as const;
@@ -78,8 +78,8 @@ export function deprecationOverlaySvg(box: SvgViewBox, options?: DeprecationBadg
  * draws nothing over an image that carries {@link AUTO_BADGE_ATTRIBUTE}, since
  * the "A" automatic-mode badge owns that corner. Only a real attribute of an
  * element counts ({@link hasAutoBadge}): the same words in text content (a
- * user's title), in a comment or inside another attribute's quoted value
- * never hide the badge.
+ * user's title), in a comment, in a CDATA section or inside another
+ * attribute's quoted value never hide the badge.
  */
 export function deprecationOverlay(options?: DeprecationBadgeOptions): OverlayBuilder {
   return (box, raw) => (hasAutoBadge(raw) ? undefined : deprecationOverlaySvg(box, options));
@@ -95,7 +95,7 @@ const ATTRIBUTE = `\\s+[^\\s=/>"']+(?:\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s"'>]+))?`
  */
 const AUTO_BADGE_ON_A_TAG = new RegExp(`<[A-Za-z][^\\s/>]*(?:${ATTRIBUTE})*?\\s+${AUTO_BADGE_ATTRIBUTE}\\s*=`);
 
-/** Whether an SVG's markup, comments left out, gives an element the "A"-badge marker. */
+/** Whether an SVG's markup, comments and CDATA sections masked out, gives an element the "A"-badge marker. */
 function hasAutoBadge(raw: string): boolean {
-  return AUTO_BADGE_ON_A_TAG.test(raw.replace(/<!--[\s\S]*?-->/g, ""));
+  return AUTO_BADGE_ON_A_TAG.test(maskCommentsAndCdata(raw));
 }
