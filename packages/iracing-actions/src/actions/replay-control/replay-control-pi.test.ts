@@ -540,6 +540,7 @@ describe("replay-control PI car picks (#1806)", () => {
     const script = template.match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? "";
 
     interface DomElement {
+      value?: string;
       classList: { contains(token: string): boolean };
     }
 
@@ -552,6 +553,7 @@ describe("replay-control PI car picks (#1806)", () => {
     };
 
     const digitsOnly = vi.fn();
+    let polls: (() => void)[] = [];
 
     /** Renders the keypad view and runs the script over it, as a key's PI opens. */
     async function mount(): Promise<{ updateVisibility(mode: string): void }> {
@@ -561,11 +563,12 @@ describe("replay-control PI car picks (#1806)", () => {
 
       dom.document.body.innerHTML = `${keypadView}</div>`;
       digitsOnly.mockClear();
+      polls = [];
 
       const resolved = vi.fn(async () => "Keypad");
 
       Object.assign(dom.window, {
-        irdPoll: vi.fn(),
+        irdPoll: (callback: () => void) => polls.push(callback),
         irdKeepOneChecked: vi.fn(),
         irdDigitsOnly: digitsOnly,
         irdResolveController: resolved,
@@ -619,6 +622,28 @@ describe("replay-control PI car picks (#1806)", () => {
       api.updateVisibility(mode);
 
       expect(shown("focus-select-car-section")).toBe(section);
+    });
+
+    it("hides the Switch-by field on the poll when the select falls back to its Play/Pause default", async () => {
+      await mount();
+
+      const modeSelect = dom.document.getElementById("mode-select");
+
+      if (!modeSelect) throw new Error("#mode-select not rendered");
+
+      modeSelect.value = "switch-by-car-number";
+
+      for (const poll of polls) poll();
+
+      expect(shown("car-number-item")).toBe(true);
+
+      // sdpi-select holds "" until something is picked, and shows its default then.
+      modeSelect.value = "";
+
+      for (const poll of polls) poll();
+
+      expect(shown("car-number-item")).toBe(false);
+      expect(shown("position-item")).toBe(false);
     });
 
     it("hides a field again when the mode moves off it", async () => {

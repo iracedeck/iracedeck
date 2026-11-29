@@ -370,8 +370,9 @@
 
 					let lastMode = modeSelect.value || "play-pause";
 					window.irdPoll(() => {
-						const currentMode = modeSelect.value;
-						if (currentMode && currentMode !== lastMode) {
+						// An empty value is the default the select shows, so it counts as a change too.
+						const currentMode = modeSelect.value || "play-pause";
+						if (currentMode !== lastMode) {
 							lastMode = currentMode;
 							updateVisibility(currentMode);
 						}
