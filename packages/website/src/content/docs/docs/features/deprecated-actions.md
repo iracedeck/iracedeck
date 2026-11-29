@@ -40,7 +40,7 @@ All three are replaced by [Replay Control](/docs/actions/view-camera/replay-cont
 | Replay Navigation | Jump to Start | [Jump to Beginning](/docs/actions/view-camera/replay-control/#jump-to-beginning) |
 | Replay Navigation | Jump to End | [Jump to Live](/docs/actions/view-camera/replay-control/#jump-to-live) |
 
-Replay Control has no key that only plays: its Play / Pause key toggles, pausing a replay that is moving and playing one that is paused. Replay Control's Stop pauses, exactly as the old Pause key did.
+Replay Control's Play / Pause key toggles, pausing a replay that is moving and playing one that is paused; for a key that only plays, use Set Speed at 1x. Replay Control's Stop pauses, exactly as the old Pause key did.
 
 Replay Navigation's **Set Play Position**, **Search Session Time** and **Erase Tape** have no Replay Control Mode, so keys set to them show no badge and keep working as they are.
 
@@ -87,11 +87,11 @@ The whole action is replaced by [Camera Controls](/docs/actions/view-camera/came
 ## Swapping a Key
 
 1. Add the replacement action, named in the banner and the tables above, to your deck in place of the old key or dial.
-2. Set its **Mode**, or on a dial the **Gesture**, to the one the banner names. For Camera Cycle (Legacy) on a Mode that stays in Camera Controls, give it the same Mode and settings the old key had; on a car Mode that moved to Replay Control, use the Mode the banner names.
+2. Set what the banner names, the **Mode** or on a dial a gesture slot (Press Action, Long Press, Tap Display or Long Touch), to the value it names; a moved gesture goes in the same slot it held. For Camera Cycle (Legacy) on a Mode that stays in Camera Controls, give it the same Mode and settings the old key had; on a car Mode that moved to Replay Control, use the Mode the banner names.
 3. Copy over anything else you changed on the old key or dial, such as its title or colours.
 4. Remove the old key or dial.
 
-Once no key or dial on your deck uses a deprecated action, Mode or gesture, no badge shows. Moving an existing key or dial to a Mode or gesture that is not being replaced clears its badge and banner too.
+Once no key or dial on your deck uses a deprecated action, Mode or gesture, no badge shows. Moving an existing key or dial off every deprecated Mode and gesture it uses clears its badge and banner too; a Camera Cycle (Legacy) key keeps them whatever its Mode, until you replace it.
 
 ## Hiding the Badges
 
