@@ -553,8 +553,9 @@ function escapeRegExp(s: string): string {
  * voice it names when its path is `voice/<voice>/<group>/<base>-NN.mp3` with
  * exactly two digits, or the bare `voice/<voice>/<group>/<base>.mp3` (issue
  * #836). The first capture group is the voice. The digit count is pinned on
- * purpose: the #1051 entry in the callout-examples rule records what a
- * three-digit suffix did to a whole family.
+ * purpose: the #1051 entry,
+ * `docs/race-engineer-callout-examples/1051-pit-limiter-pit-speed-two-families.md`,
+ * records what a three-digit suffix did to a whole family.
  */
 export function poolMemberPattern(group: string, base: string): RegExp {
   return new RegExp(`^voice/([^/]+)/${escapeRegExp(group)}/${escapeRegExp(base)}(?:-\\d{2})?\\.mp3$`);

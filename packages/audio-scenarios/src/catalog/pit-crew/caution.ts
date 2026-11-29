@@ -20,7 +20,9 @@
  * under a second.
  *
  * **Session and replay gating lives here, not in the diff** (the #480
- * precedent in `race-engineer-callout-examples.md`): every contract carries
+ * precedent,
+ * `docs/race-engineer-callout-examples/480-start-light-family-window-gated-countdown.md`):
+ * every contract carries
  * the flag family's `liveRaceCar` predicate — a race session, live in the
  * car, not past the checkered — so the events stay publishable and
  * harness-firable while only a driver in a race hears them.

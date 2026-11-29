@@ -4249,9 +4249,9 @@ function handleOrderSteps(
   // diff alone writes it, and `diffGaps` is handed it after this diff has run.
   //
   // It takes no `isRaceSession`, unlike most of its neighbours, and that is
-  // deliberate rather than an omission. The #480
-  // precedent recorded in `.claude/rules/race-engineer-callout-examples.md` puts
-  // this gate on the SCENARIO instead: the event still emits — so the scenario
+  // deliberate rather than an omission. The #480 precedent, recorded in
+  // `docs/race-engineer-callout-examples/480-start-light-family-window-gated-countdown.md`,
+  // puts this gate on the SCENARIO instead: the event still emits — so the scenario
   // harness can fire the whole caution sequence without pretending to be in a
   // race — while the callout family's own `liveRaceCar` predicate is what keeps
   // the engineer quiet outside one. Adding the parameter here would move a
