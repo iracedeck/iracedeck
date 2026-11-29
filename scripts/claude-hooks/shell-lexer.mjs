@@ -568,6 +568,8 @@ const OPTION_SPECS = new Map([
       string: "c",
       longString: ["--command", "--session-command"],
       attachedString: true,
+      // util-linux su's `-c` is getopt's required argument: the next word, whatever it starts with.
+      stringTakesNext: true,
     },
   ],
   ["sudo", { value: SUDO_VALUE_SHORT, long: [...SUDO_VALUE_LONG] }],
@@ -652,6 +654,8 @@ const ENV_OPTIONS = {
   string: "S",
   longString: prefixes("--split-string", 3),
   attachedString: true,
+  // getopt's required argument: `-S '-i …'` splits `-i …`.
+  stringTakesNext: true,
   stopsAtProgram: true,
 };
 
@@ -796,6 +800,8 @@ const NPM_VALUES = {
   string: "c",
   longString: prefixes("--call", 4),
   attachedString: true,
+  // No `stringTakesNext`: npm's parser (nopt) leaves a word that looks like an
+  // option, or `--`, unread after `--call`, which is then empty.
   moves: "Cw",
   longMoves: [...prefixes("--prefix", 5), ...prefixes("--workspace", 4), "--workspaces"],
   canonical: ["--prefix", "--workspace", "--workspaces", "--call"],
@@ -1282,6 +1288,7 @@ export function readCommand(spec, next, forced = undefined) {
     return w;
   };
   for (let w = take(); w !== undefined; w = take()) {
+    w = unglued(w, rest);
     const redirect = readRedirection(w, take, rest);
     if (redirect) {
       const { input, target } = redirect;
@@ -1339,6 +1346,21 @@ export function readCommand(spec, next, forced = undefined) {
         Object.assign(out, { string: k, offset: o.attached, attached: true, switch: k });
         // A runner reads on to its verb: whether it runs the string at all.
         if (spec.runner) out.options.push({ index: k, ...(o.canonical ? { name: o.canonical } : {}) });
+        else tail = true;
+        continue;
+      }
+      // A string option with a required argument (`stringTakesNext`: env's
+      // `-S`, npm's `--call`, su's `-c`) takes the next word whatever it
+      // starts with (`env -S '-i …'`, CodeRabbit CLI on e1eca7fed); a shell's
+      // `-c` string is its first word that is no option.
+      if (o.string && spec.stringTakesNext) {
+        const string = take();
+        if (string === undefined) {
+          out.dangling = true;
+          break;
+        }
+        Object.assign(out, { string: k, switch: at, offset: 0, attached: false });
+        if (spec.runner) out.options.push({ index: at, ...(o.canonical ? { name: o.canonical } : {}) });
         else tail = true;
         continue;
       }
@@ -1544,6 +1566,23 @@ function runnerOf(spec, text, from, limit) {
     (r.string === undefined || !r.execs);
   if (beyond !== undefined && readings.some(open)) out.unread ??= beyond;
   return out;
+}
+
+/**
+ * The word `w` less a redirection glued after its start, which goes back on
+ * `rest` to be read as a redirection of its own (`exec>log` is `exec` and
+ * `>log`, as bash reads it; CodeRabbit CLI on e1eca7fed): cut at its first
+ * unquoted operator, `&>` included, the boundary {@link targetEnd} keeps. A
+ * word that is itself a redirection, and a quoted operator, are left whole.
+ */
+function unglued(w, rest) {
+  if (INPUT_REDIRECT.test(w) || REDIRECTION.test(w)) return w;
+  let end = targetEnd(w);
+  if (end <= 0) return w;
+  if (w[end - 1] === "&" && !escapedAt(w, end - 1)) end--;
+  if (end <= 0) return w;
+  rest.unshift(w.slice(end));
+  return w.slice(0, end);
 }
 
 /**
@@ -4613,8 +4652,10 @@ function envWords(text, own) {
   };
   const words = [];
   for (let w = take(); w !== undefined; w = take()) {
+    const whole = last;
+    w = unglued(w, rest);
     if (readRedirection(w, take, rest)) continue;
-    if (last) words.push({ raw: w, start: last.start, end: last.end });
+    if (whole) words.push({ raw: w, start: whole.start, end: whole.start + w.length });
   }
   return words;
 }

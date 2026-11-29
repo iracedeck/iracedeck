@@ -3438,6 +3438,14 @@ describe("a package runner's program word is a program word (#1819)", () => {
     expect(lexer.refusedForms(c).map((r) => r.form)).toContain(SPLIT),
   );
   // `>c` takes its target glued, so `-u` is env's and `-S` the name it unsets.
+  // A quoted `>` is argument text, never a redirection to cut at.
+  it("reads a quoted operator as part of its word", () => {
+    expect(lexer.refusedForms(`npm exec ">log" gh pr merge 7`)).toEqual([]);
+    expect(lexer.matchAt(`npm exec ">log" gh pr merge 7`, lexer.cmd(/gh\s+pr\s+merge\b/))).toBeNull();
+  });
+  it.each(["env -u -S gh pr view 7", "su -c '-x' me"])("keeps a valued option's operand: %s", (c) =>
+    expect(lexer.refusedForms(c).filter((r) => r.form === SPLIT)).toEqual([]),
+  );
   it.each(["env>a>b -u X gh pr view 7", "env >a> b -u X gh pr view 7", "env>a>>b>c -u -S gh pr view 7"])(
     "refuses nothing in %s",
     (c) => expect(lexer.refusedForms(c)).toEqual([]),

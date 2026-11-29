@@ -6002,8 +6002,37 @@ describe("a package runner's program word reaches every guard (#1819)", () => {
   /** `c` as the string `bash -c` runs, its double quotes escaped. */
   const inString = (c) => `bash -c "${c.replace(/[\\"]/g, "\\$&")}"`;
 
-  it("passes a direct merge, so the gate is live", () =>
-    passes(`gh pr merge 7 --squash --match-head-commit ${head}`, ctx({ prView: green })));
+  it("passes a direct merge, so the gate is live", () => {
+    reads.length = 0;
+    passes(`gh pr merge 7 --squash --match-head-commit ${head}`, ctx({ prView: green }));
+    // The gate read PR 7: a pass that never reached it proves nothing.
+    expect(reads.map(([ref]) => ref)).toContain("7");
+  });
+
+  // CodeRabbit CLI on e1eca7fed: a string option's operand that starts with
+  // `-`, and a runner verb glued to a redirection.
+  it.each([
+    "env -S '-i gh pr merge 5'",
+    "env --split-string '-i gh pr merge 5'",
+  ])("refuses a string option whose operand starts with a dash: %s", (c) => expect(refused(c)).toMatch(STOPPED));
+  it.each([
+    ["npm exec>log -- gh pr merge 7", "npm"],
+    ["npm x>log gh pr merge 7", "npm"],
+    ["pnpm exec>log gh pr merge 7", "pnpm"],
+    ["pnpm dlx>log gh pr merge 7", "pnpm"],
+    ["yarn exec>log gh pr merge 7", "yarn"],
+    ["yarn dlx>log gh pr merge 7", "yarn"],
+    ["bun x>log gh pr merge 7", "bun"],
+    ["npm --yes>log exec gh pr merge 7", "npm"],
+    ["npm exec 2>log -- gh pr merge 7", "npm"],
+    ["pnpm exec<in gh pr merge 7", "pnpm"],
+  ])("reads a runner verb or option glued to a redirection: %s", (c, via) =>
+    expect(refused(c)).toContain(`it runs under \`${via}\``),
+  );
+  it("refuses npm explore and bun exec glued to a redirection", () => {
+    expect(refused("npm explore>log pkg -- gh pr merge 7")).toMatch(STOPPED);
+    expect(refused("bun exec>log 'gh pr merge 7'")).toMatch(STOPPED);
+  });
 
   // The program a runner runs: the merge gate's wrapped-merge deny, naming the runner.
   const wrapped = [
@@ -6249,6 +6278,8 @@ describe("a package runner's program word reaches every guard (#1819)", () => {
     ).toMatch(/hands text to a shell in a form the hook cannot read \(a package runner's shell string/));
 
   // Their own rules, judged as before #1819.
+  it("hits the vitest trap behind a verb glued to a redirection", () =>
+    expect(deny("npm exec>log -- vitest run")).toMatch(/drop the native config loader/));
   it("keeps the vitest trap and the filter rule's verdicts", () => {
     expect(deny("npx vitest run x")).toMatch(/drop the native config loader/);
     // Any runner's vitest drops the native config loader (CodeRabbit CLI on #1819).
