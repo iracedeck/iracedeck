@@ -9,7 +9,7 @@ Public-facing release announcements for a new iRaceDeck version. The same releas
 
 | Target | Format | Emoji | Length | Ends with |
 |--------|--------|-------|--------|-----------|
-| **Discord** | Markdown `#`/`##` headers, **bold**, bullets | Discord shortcodes (`:checkered_flag:`) | No hard limit (keep tight) | Download link + `@everyone` |
+| **Discord** | Markdown `#`/`##` headers, **bold**, bullets | Discord shortcodes (`:checkered_flag:`) | **≤ 4000 characters**, everything counted | Download link + `@everyone` |
 | **Reddit** | Markdown `#`/`##` headers, **bold**, *italic*, bullets, `[text](url)` links | **Unicode emoji** (🏁 🎥 🎙️) — Reddit does **not** render `:shortcode:` | No hard limit | Download link |
 | **Elgato Marketplace** | **bold** labels, *italic*, bullets only — **no headers, no code backticks, no emoji** | none | **≤ 1500 characters** | nothing extra |
 | **Mirabox Space** | **plain text only** — no markdown, no headers, no `*`/`**`, no backticks, no links | none | keep tight | nothing extra |
@@ -91,6 +91,12 @@ The download page is the canonical link: `https://iracedeck.com/downloads/`.
 
 Vary the title vs section emoji so the same glyph isn't repeated.
 
+## Discord version — the 4000-character cap
+
+- Discord refuses a post over **4000 characters**, and everything counts: every `:shortcode:`, `#`, `**` and backtick, the download link and `@everyone`. A full release outgrows it easily: the first 3.10.0 draft came out at 4717 (#1855).
+- Write the post to a file and measure the whole thing before handing it over: `printf '%s' "$(cat discord.md)" | wc -m`. Count characters (`-m`), not bytes, since a non-ASCII character such as an em dash is several bytes but one character.
+- Fit it by tightening bullets and merging small fixes, never by dropping a user-facing change. Leave a few hundred characters of room for Niklas's edits.
+
 ## Marketplace version — the 1500-character discipline
 
 - Hard cap **1500 characters**. Verify before handing it over: `printf '%s' "$TEXT" | wc -c`.
@@ -120,7 +126,7 @@ The v1.21.0 Discord post is the canonical style reference. Match its tone (conci
 - Don't list internal churn (CI, deps, release tooling, internal docs).
 - Don't repeat a change across "Features" and "Fixes" — collapse a feature and its follow-up fixes into one bullet.
 - Don't paste Discord `:shortcode:` emoji into the Reddit version.
-- Don't exceed 1500 characters on Marketplace.
+- Don't exceed 4000 characters on Discord or 1500 on Marketplace.
 - Don't put any markdown (`*`, `**`, `` ` ``, `#`, links) or emoji in the Mirabox Space version — plain text only.
 
 ## After posting
