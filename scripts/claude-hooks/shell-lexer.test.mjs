@@ -609,6 +609,9 @@ describe("the program-word rewrite's second read (#1606)", () => {
   // one must never hide a command that raw text exposed.
   const UNTRUSTED = [
     `sudo true; echo "step; make"; git push origin integration; echo "origin/integration"`,
+    // #1819: a shell a package runner runs is a program word, its string fed.
+    `pnpm exec bash -c "cd x && make"; gh.exe pr merge 5 --squash; echo "a/b"`,
+    `npx -y sh -c 'a; b' && /usr/bin/git push --tags; echo "c/d's"`,
     `bash -c "cd x && make"; gh pr merge 5 --squash; echo "a/b"`,
     `bash -c "cd ../ir-5 && make"; git -C ../ir-5 commit -m "docs/x"`,
     `sudo echo 'a | b'; /usr/bin/git push --tags; echo 'c/d'`,
@@ -3032,4 +3035,513 @@ describe("the stopping rule: an exec in a function substitution (#1659 PR review
     `x=\${ exec <<< ':'; } | cat; bash`,
     `x=\${ exec <<< ':'; exec </dev/null; }; bash`,
   ])("reads and refuses nothing in %s", (c) => expect(lexer.refusedForms(c)).toEqual([]));
+});
+
+// #1819: a package runner's program word reached no guard, since the lexer
+// knew no runner; and env's split string was skipped as an option's value.
+describe("a package runner's program word is a program word (#1819)", () => {
+  /** The kind of the word `word` at its last occurrence in `c`. */
+  const kindOf = (c, word) => lexer.programKind(c, c.lastIndexOf(`${word} `));
+  const RUNNER = "a package runner's shell string";
+  const SPLIT = "env splitting a string into a command";
+  const FILLED = "a shell string xargs, parallel or find fills in from its input";
+
+  it.each([
+    ["pnpm exec gh pr merge 7", "pnpm"],
+    ["pnpm dlx gh pr merge 7", "pnpm"],
+    ["pnpm gh pr merge 7", "pnpm"],
+    ["pnpx gh pr merge 7", "pnpx"],
+    ["npm exec gh pr merge 7", "npm"],
+    ["npm x gh pr merge 7", "npm"],
+    ["npx gh pr merge 7", "npx"],
+    ["yarn exec gh pr merge 7", "yarn"],
+    ["yarn dlx gh pr merge 7", "yarn"],
+    ["bun x gh pr merge 7", "bun"],
+    ["bunx gh pr merge 7", "bunx"],
+    ["npx -y -p gh gh pr merge 7", "npx"],
+    ["npm --registry x exec -- gh pr merge 7", "npm"],
+    ["npm exec --package=gh -- gh pr merge 7", "npm"],
+    ["pnpm --reporter silent exec gh pr merge 7", "pnpm"],
+    ["pnpm.cmd exec gh pr merge 7", "pnpm"],
+    ["/usr/local/bin/npx gh pr merge 7", "npx"],
+    ["npx pnpm exec gh pr merge 7", "pnpm"],
+    ["nice npx gh pr merge 7", "npx"],
+    ["bash -c 'npx gh pr merge 7'", "npx"],
+    ["true && pnpm exec gh pr merge 7", "pnpm"],
+  ])("reads %s as a program its runner runs", (c, via) =>
+    expect(kindOf(c, "gh")).toMatchObject({ how: "wrapper", via }),
+  );
+
+  it("reads the runner's program word in any spelling, and a shell under a runner as the shell it is", () => {
+    const quoted = lexer.matchAt(`npx "gh" pr merge 7`, lexer.cmd(/gh\s+pr\s+merge\b/));
+    expect([quoted?.how, quoted?.via]).toEqual(["wrapper", "npx"]);
+    expect(lexer.view("pnpm exec gh.exe pr merge 7").text).toMatch(/\bgh pr merge 7$/);
+    expect(kindOf("pnpm exec sh -c 'gh pr merge 7'", "gh")).toMatchObject({ how: "shell", via: "sh" });
+    expect(kindOf("npm exec -- bash -c 'gh pr merge 7'", "gh")).toMatchObject({ how: "shell", via: "bash" });
+  });
+
+  it.each([
+    "pnpm build",
+    "pnpm test scripts/claude-hooks",
+    "pnpm run gh",
+    "pnpm run-script gh",
+    "pnpm install gh",
+    "pnpm add gh",
+    "npm run gh",
+    "npm install gh",
+    "npm --call x run gh",
+    "yarn gh",
+    "bun gh",
+    "pnpm --filter gh build",
+    "pnpm -C gh build",
+    "npx -p gh tsc",
+    "echo npx gh pr merge 7",
+    "rg 'pnpm exec gh pr merge 7' .",
+  ])("reads no gh program in %s", (c) => {
+    const at = c.lastIndexOf("gh");
+    expect(lexer.programKind(c, at)).toBeUndefined();
+  });
+
+  it("records the program its runner runs, script names included", () => {
+    expect(kindOf("pnpm build x", "build")).toMatchObject({ how: "wrapper", via: "pnpm" });
+    expect(kindOf("pnpm exec tsc --noEmit", "tsc")).toMatchObject({ how: "wrapper", via: "pnpm" });
+    expect(kindOf("npx vitest run x", "vitest")).toMatchObject({ how: "wrapper", via: "npx" });
+  });
+
+  // Decision 4: a runner that moves the directory leaves it unknown for what it runs.
+  it.each([
+    "pnpm -C ../x exec git status",
+    "pnpm --dir ../x exec git status",
+    "pnpm --dir=../x exec git status",
+    "pnpm -C../x exec git status",
+    "pnpm --filter foo exec git status",
+    "pnpm -F foo exec git status",
+    "pnpm -r exec git status",
+    "pnpm -w exec git status",
+    "pnpm recursive exec git status",
+    "pnpm exec -r git status",
+    "npm --prefix ../x exec git status",
+    "npm -C ../x exec git status",
+    "npm -w foo exec git status",
+    "npm --workspaces exec git status",
+    "npx --prefix ../x git status",
+    "npx pnpm -C ../x exec git status",
+    "pnpm -C ../x exec nice git status",
+    "pnpm -C ../x exec bash -c 'git status'",
+    "pnpm -C ../x exec bash -c 'true; git status'",
+  ])("marks the program of %s as run in a moved directory", (c) =>
+    expect(kindOf(c, "git")).toMatchObject({ moves: true }),
+  );
+
+  // npm runs its exec at the command's own directory; pnpm, yarn and bun at
+  // the nearest package root (#1819 review), so what they run is moved.
+  it.each(["npx git status", "npm exec -- git status", "npm x git status", "nice git status"])(
+    "marks nothing moved in %s",
+    (c) => {
+      // The program must be read at all, or no `moves` proves nothing.
+      expect(kindOf(c, "git")).toBeDefined();
+      expect(kindOf(c, "git").moves).toBeUndefined();
+    },
+  );
+  it.each([
+    "pnpm exec git status",
+    "pnpm dlx git status",
+    "pnpm git status",
+    "pnpx git status",
+    "yarn exec git status",
+    "yarn dlx git status",
+    "bun x git status",
+    "bunx git status",
+    "npx pnpm exec git status",
+  ])("marks the program of %s as run at a package root", (c) =>
+    expect(kindOf(c, "git")).toMatchObject({ how: "wrapper", moves: true }),
+  );
+
+  it.each([
+    "npx -c 'gh pr merge 7'",
+    "npx -yc 'gh pr merge 7'",
+    "npx --call 'gh pr merge 7'",
+    "npm exec -c 'gh pr merge 7'",
+    "npm exec --call 'gh pr merge 7'",
+    "npm exec --call='gh pr merge 7'",
+    "npm --call 'gh pr merge 7' exec",
+    "npm -c 'gh pr merge 7' x",
+    "pnpm exec -c 'gh pr merge 7'",
+    "pnpm exec --shell-mode 'gh pr merge 7'",
+    "pnpm -c exec 'gh pr merge 7'",
+    "pnpm -rc exec 'gh pr merge 7'",
+    "pnpm -c dlx 'gh pr merge 7'",
+    "pnpm -c 'gh pr merge 7'",
+    "pnpm dlx -c 'gh pr merge 7'",
+    "pnpx -c 'gh pr merge 7'",
+    "bash -c \"npx -c 'gh pr merge 7'\"",
+    "nice npx -c 'gh pr merge 7'",
+  ])("refuses a runner's shell string: %s", (c) => expect(lexer.refusedForms(c).map((r) => r.form)).toContain(RUNNER));
+
+  it.each([
+    "npm --call 'gh pr merge 7' run build",
+    "pnpm -c install",
+    "npx tsc -c tsconfig.json",
+    "pnpm exec prettier -c .",
+    "npx rollup -c -w",
+  ])("refuses no runner string in %s", (c) => expect(lexer.refusedForms(c)).toEqual([]));
+
+  it.each([
+    "env -S 'gh pr merge 7'",
+    `env -S 'bash -c "gh pr merge 7"'`,
+    "env -iS'gh pr merge 7'",
+    "env -vS 'gh pr merge 7'",
+    "env -S'gh pr merge 7'",
+    "env --split-string='gh pr merge 7'",
+    "env --split-string 'gh pr merge 7'",
+    "env --spl 'gh pr merge 7'",
+    "env --s 'gh pr merge 7'",
+    "env -i -S 'gh pr merge 7'",
+    "env -u X -S 'gh pr merge 7'",
+    "env -i env -S 'gh pr merge 7'",
+    "/usr/bin/env -S 'gh pr merge 7'",
+    "time env -S 'gh pr merge 7'",
+    "nice env -S 'gh pr merge 7'",
+    "pnpm exec env -S 'gh pr merge 7'",
+    "true; env -S 'gh pr merge 7'",
+    "x=$(env -S 'gh pr merge 7')",
+    "bash -c \"env -S 'gh pr merge 7'\"",
+    String.raw`bash -c "env -S \"gh pr merge 7\""`,
+  ])("refuses env's split string: %s", (c) => expect(lexer.refusedForms(c).map((r) => r.form)).toContain(SPLIT));
+
+  it.each([
+    "env -u FOO gh pr view 7",
+    "env -uS gh pr view 7",
+    "env --unset=S gh pr view 7",
+    "env --unset S gh pr view 7",
+    "env -C /tmp ls",
+    "env FOO=1 pnpm exec tsc",
+    "env -i PATH=/bin ls -S",
+    "echo env -S x",
+    "grep 'env -S' x",
+  ])("refuses no split in %s", (c) => expect(lexer.refusedForms(c)).toEqual([]));
+
+  it("reads a runner's program with -S as env's switch no more, and keeps env's valued options", () => {
+    expect(kindOf("env -u gh git status", "git")).toMatchObject({ how: "command" });
+    expect(lexer.programKind("env -u gh git status", 7)).toBeUndefined();
+  });
+
+  it("settles the program positions of a runner inside a runner inside a shell", () => {
+    const c = "bash -c 'npx pnpm exec nice gh pr merge 7'";
+    expect(lexer.unsettled(c)).toBe(false);
+    expect(kindOf(c, "gh")).toMatchObject({ how: "wrapper", via: "nice" });
+  });
+
+  // A shell under a runner under xargs is filled in from xargs' input as one
+  // under `nice` is: its string is no plain level the hook can read.
+  it.each(["xargs -I{} npx sh -c 'cat {}'", "xargs npx bash -c", "xargs -I{} pnpm exec nice sh -c 'cat {}'"])(
+    "refuses a string xargs fills in through a runner: %s",
+    (c) => expect(lexer.refusedForms(c).map((r) => r.form)).toContain(FILLED),
+  );
+  it("reads the string xargs hands a runner's shell as data", () =>
+    expect(lexer.refusedForms("xargs -I{} npx sh -c 'cat \"$1\"' _ {}")).toEqual([]));
+
+  // #1819 review, item 1: an option the table does not classify may take the
+  // next word (npx's pre-pass takes one for every option that is no known
+  // switch; npm's and pnpm's parsers for every non-Boolean key), so the
+  // program is read both ways.
+  it.each([
+    ["npx --tag x gh pr merge 7", "npx"],
+    ["npx -z x gh pr merge 7", "npx"],
+    ["npx --tag x --otp y gh pr merge 7", "npx"],
+    ["npm exec --tag x gh pr merge 7", "npm"],
+    ["npm --scope x exec gh pr merge 7", "npm"],
+    ["pnpm --test-pattern x exec gh pr merge 7", "pnpm"],
+    ["pnpm --changed-files-ignore-pattern x exec gh pr merge 7", "pnpm"],
+    ["pnpm dlx --allow-build x gh pr merge 7", "pnpm"],
+    ["pnpm --unknown-option x exec gh pr merge 7", "pnpm"],
+    ["bash -c 'npx --tag x gh pr merge 7'", "npx"],
+  ])("reads the program past an option that may take a value: %s", (c, via) =>
+    expect(kindOf(c, "gh")).toMatchObject({ how: "wrapper", via }),
+  );
+  it("keeps the switch reading too, and bounds the readings", () => {
+    expect(kindOf("npx --tag gh pr merge 7", "gh")).toMatchObject({ how: "wrapper", via: "npx" });
+    const many = `npx ${Array.from({ length: 30 }, (_, k) => `--o${k} v${k}`).join(" ")} gh pr merge 7`;
+    expect(lexer.unsettled(many)).toBe(false);
+  });
+  it.each(["pnpm --silent exec tsc", "pnpm --stream -r build", "npx -y vitest", "pnpm exec prettier --check ."])(
+    "reads no second program where a known switch leads: %s",
+    (c) => expect([...lexer.view(c).byName.values()].filter((k) => k.alt)).toEqual([]),
+  );
+
+  // Item 2: npm's `-p` is `--parseable`, a switch; only npx makes it `--package`.
+  it.each(["npm exec -p gh pr merge 7", "npm x -p gh pr merge 7", "npm -p exec gh pr merge 7"])(
+    "reads npm's -p as a switch: %s",
+    (c) => expect(kindOf(c, "gh")).toMatchObject({ how: "wrapper", via: "npm" }),
+  );
+  it("reads npx's -p as --package", () => expect(lexer.programKind("npx -p gh tsc", 7)).toBeUndefined());
+
+  // Item 3: env's options are read as bash decodes them.
+  it.each([
+    "env '-S' 'gh pr merge 7'",
+    `env "-S" "gh pr merge 7"`,
+    `env -"S" 'gh pr merge 7'`,
+    String.raw`env \-S 'gh pr merge 7'`,
+    "env '--split-string=gh pr merge 7'",
+    `bash -c "env '-S' 'gh pr merge 7'"`,
+  ])("refuses env's quoted split string: %s", (c) => expect(lexer.refusedForms(c).map((r) => r.form)).toContain(SPLIT));
+  it.each([`env '-u' S gh pr view 7`, `env "FOO=-S" gh pr view 7`])("refuses no split in %s", (c) =>
+    expect(lexer.refusedForms(c)).toEqual([]),
+  );
+
+  // An option word ahead of env's program that expands may be `-S`; so may
+  // the program word itself, with a word after it.
+  it.each([
+    `env "$O" 'gh pr merge 7'`,
+    `env $O 'gh pr merge 7'`,
+    `env \${O} 'gh pr merge 7'`,
+    `env "$(printf -- -S)" 'gh pr merge 7'`,
+    `env -"$X" 'gh pr merge 7'`,
+    `env -i"$X" 'gh pr merge 7'`,
+    `env -i "$O" 'gh pr merge 7'`,
+    `env --"$X" 'gh pr merge 7'`,
+    `bash -c 'env "$O" "gh pr merge 7"'`,
+  ])("refuses an expanding option word env may split by: %s", (c) =>
+    expect(lexer.refusedForms(c).map((r) => r.form)).toContain(SPLIT),
+  );
+  it.each([
+    `env FOO="$X" gh pr view 7`,
+    `env -u "$X" gh pr view 7`,
+    `env -u"$X" gh pr view 7`,
+    `env --unset="$X" gh pr view 7`,
+    `env -C "$D" ls`,
+    `env "$O"`,
+    `env FOO=1 "$CMD" x`,
+    // After `--` env reads no option: the expanding word is its program (CodeRabbit CLI on #1819).
+    `env -- "$TOOL" --version`,
+    `env -- "$O" 'gh pr merge 7'`,
+  ])("refuses no split in %s", (c) => expect(lexer.refusedForms(c)).toEqual([]));
+  it("names the expanding word plainly", () =>
+    expect(lexer.refusedForms(`env "$O" 'gh pr merge 7'`).find((r) => r.form === SPLIT)?.shape).toBe(`env "$O" …`));
+
+  // Item 4: npm and pnpm expand an unambiguous abbreviation of a long option.
+  it.each([
+    "npm exec --cal 'gh pr merge 7'",
+    "npm exec --ca 'gh pr merge 7'",
+    "npx --cal 'gh pr merge 7'",
+    "npm --cal 'gh pr merge 7' exec",
+    "pnpm exec --shell 'gh pr merge 7'",
+    "pnpm --shell-m exec 'gh pr merge 7'",
+  ])("refuses a runner's abbreviated shell-string option: %s", (c) =>
+    expect(lexer.refusedForms(c).map((r) => r.form)).toContain(RUNNER),
+  );
+  it.each([
+    "npm --prefi ../x exec git status",
+    "npm --pref=../x exec git status",
+    "npm --worksp foo exec git status",
+    "npx --prefi ../x git status",
+  ])("marks the program of an abbreviated moving option as moved: %s", (c) =>
+    expect(kindOf(c, "git")).toMatchObject({ moves: true }),
+  );
+
+  // Items 7 and 8: `npm explore` and `bun exec` run a string in a shell.
+  it.each([
+    "npm explore vitest -- gh pr merge 7",
+    "npm explore vitest gh pr merge 7",
+    "npm --prefix x explore vitest -- 'gh pr merge 7'",
+    "bun exec 'gh pr merge 7'",
+    "bun exec -- 'gh pr merge 7'",
+  ])("refuses the shell string of %s", (c) => expect(lexer.refusedForms(c).map((r) => r.form)).toContain(RUNNER));
+  it.each(["npm explore vitest", "bun run build", "bun install"])("refuses nothing in %s", (c) =>
+    expect(lexer.refusedForms(c)).toEqual([]),
+  );
+
+  // #1819 second read, item 1: npm resolves a unique prefix of its commands.
+  it.each([
+    "npm exe -c 'gh pr merge 7'",
+    "npm explo pkg -- gh pr merge 7",
+    "npm explor pkg -- gh pr merge 7",
+    "npm expl pkg -- gh pr merge 7",
+  ])("refuses the shell string behind an abbreviated npm verb: %s", (c) =>
+    expect(lexer.refusedForms(c).map((r) => r.form)).toContain(RUNNER),
+  );
+  it.each([
+    ["npm exe gh pr merge 7", "npm"],
+    ["npm exe -- gh pr merge 7", "npm"],
+  ])("reads the program of an abbreviated npm exec: %s", (c, via) =>
+    expect(kindOf(c, "gh")).toMatchObject({ how: "wrapper", via }),
+  );
+  // A quoted runner word is read as bash hands it over, not as the mask blanks
+  // it (CodeRabbit CLI on #1819).
+  it.each([
+    [`npm "exec" -- gh pr merge 7`, "npm"],
+    [`npm 'x' gh pr merge 7`, "npm"],
+    [`pnpm "exec" "gh" pr merge 7`, "pnpm"],
+  ])("reads the program behind a quoted verb: %s", (c, via) => {
+    const m = lexer.matchAt(c, lexer.cmd(/gh\s+pr\s+merge\b/));
+    expect([m?.how, m?.via]).toEqual(["wrapper", via]);
+  });
+  // CodeRabbit CLI round 2 on #1819: a string only a second reading finds is
+  // no string the deck-host readers read.
+  // npm's option parser takes a bare `true` / `false` after a switch as its
+  // value; npx's own first pass does not (CodeRabbit CLI round 3 on #1819).
+  it.each([
+    "npm --include-workspace-root false exec gh pr merge 7",
+    "npm --yes false exec gh pr merge 7",
+    "npm exec --yes false gh pr merge 7",
+    "npm exec --no-yes true gh pr merge 7",
+    "npm -y false exec gh pr merge 7",
+    "npm --unknown-flag true exec gh pr merge 7",
+    "npm x --json true gh pr merge 7",
+  ])("reads the program past npm's Boolean value: %s", (c) =>
+    expect(kindOf(c, "gh")).toMatchObject({ how: "wrapper", via: "npm" }),
+  );
+  it("leaves npx's bare true the program it runs", () => {
+    expect(
+      lexer.programKind("npx --yes true gh pr merge 7", "npx --yes true gh pr merge 7".indexOf("gh")),
+    ).toBeUndefined();
+    expect(kindOf("npx --yes true gh pr merge 7", "true")).toMatchObject({ how: "wrapper", via: "npx" });
+  });
+  it("marks a runner string read only where the main reading finds it", () => {
+    expect(lexer.refusedForms("npx -c 'gh pr merge 7'")[0]).toMatchObject({ form: RUNNER, read: true });
+    expect(lexer.refusedForms("npx --tag x -c 'gh pr merge 7'")[0]?.form).toBe(RUNNER);
+    expect(lexer.refusedForms("npx --tag x -c 'gh pr merge 7'")[0]?.read).toBeFalsy();
+  });
+  // env's options read past a redirection.
+  it.each([
+    `env >out.log "$O" 'gh pr merge 7'`,
+    `env > out.log "$O" 'gh pr merge 7'`,
+    `env 2>/dev/null "$O" 'gh pr merge 7'`,
+    `env -i </dev/null "$O" 'gh pr merge 7'`,
+  ])("refuses an expanding option word past a redirection: %s", (c) =>
+    expect(lexer.refusedForms(c).map((r) => r.form)).toContain(SPLIT),
+  );
+  // PR #1853: env glued to its redirection is env at a program position.
+  it.each([
+    "env>out.log -S 'gh pr merge 7'",
+    "env<in -S 'gh pr merge 7'",
+    "env> out.log -S 'gh pr merge 7'",
+    "env&>log -S 'gh pr merge 7'",
+    `env>out.log "$O" 'gh pr merge 7'`,
+  ])("refuses env's split behind a glued redirection: %s", (c) =>
+    expect(lexer.refusedForms(c).map((r) => r.form)).toContain(SPLIT),
+  );
+  // PR #1853 re-review: a chain of redirections glued to env is read as bash
+  // reads it, each target consumed, before any option.
+  it.each([
+    "env>a> -u -S 'gh pr merge 7'",
+    "env>a>b -S 'gh pr merge 7'",
+    "env>a>>b> -u -S 'gh pr merge 7'",
+    "env>a>>b>c -S 'gh pr merge 7'",
+    "env<in> -u -S 'gh pr merge 7'",
+    `env>a> -u "$O" 'gh pr merge 7'`,
+    `env>a>b "$O" 'gh pr merge 7'`,
+    `env>a>>b> -u "$O" 'gh pr merge 7'`,
+    `env<in> -u "$O" 'gh pr merge 7'`,
+    "env >a> -u -S 'gh pr merge 7'",
+  ])("refuses env's split behind a chain of redirections: %s", (c) =>
+    expect(lexer.refusedForms(c).map((r) => r.form)).toContain(SPLIT),
+  );
+  // `>c` takes its target glued, so `-u` is env's and `-S` the name it unsets.
+  // A quoted `>` is argument text, never a redirection to cut at.
+  it("reads a quoted operator as part of its word", () => {
+    expect(lexer.refusedForms(`npm exec ">log" gh pr merge 7`)).toEqual([]);
+    expect(lexer.matchAt(`npm exec ">log" gh pr merge 7`, lexer.cmd(/gh\s+pr\s+merge\b/))).toBeNull();
+  });
+  it.each(["env -u -S gh pr view 7", "su -c '-x' me"])("keeps a valued option's operand: %s", (c) =>
+    expect(lexer.refusedForms(c).filter((r) => r.form === SPLIT)).toEqual([]),
+  );
+  it.each(["env>a>b -u X gh pr view 7", "env >a> b -u X gh pr view 7", "env>a>>b>c -u -S gh pr view 7"])(
+    "refuses nothing in %s",
+    (c) => expect(lexer.refusedForms(c)).toEqual([]),
+  );
+  it.each(["echo env>out.log -S x", "env>out.log -u X gh pr view 7", "printenv>out.log"])(
+    "refuses nothing in %s",
+    (c) => expect(lexer.refusedForms(c)).toEqual([]),
+  );
+  // PR #1853: a later command of a string a moving runner's shell runs keeps `moves`.
+  it("keeps a moved runner's lost directory for every command of its shell's string", () => {
+    const commit = cmd(/git\s+commit\b/);
+    for (const c of ["pnpm exec bash -c 'git commit -m x'", "pnpm exec bash -c 'true; git commit -m x'"]) {
+      expect(
+        [...lexer.chainCommands(c, MASTER, commit)].map((x) => x.lost),
+        c,
+      ).toEqual([true]);
+      expect(lexer.gitPlace(c, MASTER, commit).lost, c).toBe(true);
+    }
+  });
+  it("refuses no split past a redirection and an assignment", () =>
+    expect(lexer.refusedForms(`env >out.log FOO="$X" gh pr view 7`)).toEqual([]));
+  it("names a quoted runner flag as written", () =>
+    expect(lexer.refusedForms(`npx "-c" "gh pr merge 7"`)[0]?.shape).toBe(`npx … "-c" …`));
+  it.each(["npm run-s gh", "npm ex gh pr merge 7"])("reads no program in %s", (c) =>
+    expect(lexer.programKind(c, c.lastIndexOf("gh"))).toBeUndefined(),
+  );
+
+  // Item 2: npx's removed options take their value.
+  it.each([
+    "npx -n foo -c 'gh pr merge 7'",
+    "npx --npm foo -c 'gh pr merge 7'",
+    "npx --node-arg foo -c 'gh pr merge 7'",
+  ])("refuses the shell string past npx's removed option: %s", (c) =>
+    expect(lexer.refusedForms(c).map((r) => r.form)).toContain(RUNNER),
+  );
+
+  // Item 3: npm reads its `call` from the environment.
+  it.each([
+    "npm_config_call='gh pr merge 7' npm exec",
+    "NPM_CONFIG_CALL='gh pr merge 7' npx",
+    "export npm_config_call='gh pr merge 7'; npx",
+    "env Npm_Config_Call='gh pr merge 7' npm exec",
+    "npm_config_call='gh pr merge 7' npx tsc",
+    // Every live write that reaches npm (CodeRabbit CLI on #1819).
+    "declare -x npm_config_call='gh pr merge 7'; npx",
+    "typeset -x npm_config_call='gh pr merge 7'; npx",
+    "set -a; npm_config_call='gh pr merge 7'; npx",
+    `export "npm_config_call=gh pr merge 7"; npx`,
+    `env 'npm_config_call=gh pr merge 7' npx`,
+    "$env:npm_config_call = 'gh pr merge 7'; npx",
+    "${env:NPM_CONFIG_CALL} = 'gh pr merge 7'; npx",
+    "Set-Item Env:npm_config_call 'gh pr merge 7'; npx",
+    "[Environment]::SetEnvironmentVariable('npm_config_call', 'gh pr merge 7'); npx",
+  ])("refuses a call npm reads from the environment: %s", (c) =>
+    expect(lexer.refusedForms(c).map((r) => r.form)).toContain(RUNNER),
+  );
+  it.each([
+    "npm_config_call=x npm run build",
+    "npm_config_cache=x npx tsc",
+    "npx prettier --check npm_config_call",
+    "rg npm_config_call . && npx tsc",
+  ])("refuses nothing in %s", (c) => expect(lexer.refusedForms(c)).toEqual([]));
+
+  // Item 4: xargs under a runner, in any reading of its options.
+  it("refuses a string xargs fills in under a runner's second reading", () =>
+    expect(
+      lexer
+        .refusedForms("echo v9.9.9 | npx --tag x -p cowsay xargs -I{} sh -c 'git push origin {}'")
+        .map((r) => r.form),
+    ).toContain(FILLED));
+
+  // Item 5: corepack runs the package manager its first word names.
+  it.each([
+    ["corepack pnpm exec gh pr merge 7", "pnpm"],
+    ["corepack pnpm@9.1.0 exec gh pr merge 7", "pnpm"],
+    ["corepack npx gh pr merge 7", "npx"],
+    ["corepack yarn dlx gh pr merge 7", "yarn"],
+  ])("reads the program of %s", (c, via) => expect(kindOf(c, "gh")).toMatchObject({ how: "wrapper", via }));
+  it.each(["corepack enable pnpm", "corepack use pnpm@9", "corepack install"])("reads no program in %s", (c) =>
+    expect(lexer.programKind(c, c.lastIndexOf("pnpm"))).toBeUndefined(),
+  );
+
+  // Item 6: a runner named with its version.
+  it.each([
+    ["npx pnpm@9 exec gh pr merge 7", "pnpm"],
+    ["pnpm dlx pnpm@9 exec gh pr merge 7", "pnpm"],
+    ["npx npm@10 exec gh pr merge 7", "npm"],
+    ["npx pnpm@latest exec gh pr merge 7", "pnpm"],
+  ])("reads the program of a versioned runner: %s", (c, via) =>
+    expect(kindOf(c, "gh")).toMatchObject({ how: "wrapper", via }),
+  );
+
+  // Item 7: options past the bound of readings are refused, never read as switches.
+  it("refuses a runner with more ambiguous options than it reads", () => {
+    const c = "npx --tag a --tag b --tag c --tag d --tag e gh pr merge 7";
+    expect(lexer.refusedForms(c).map((r) => r.form)).toContain("a package runner whose options the hook cannot read");
+    expect(lexer.refusedForms("npx --tag a --tag b --tag c --tag d gh pr merge 7")).toEqual([]);
+  });
 });

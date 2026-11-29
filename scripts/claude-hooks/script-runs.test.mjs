@@ -369,3 +369,153 @@ describe("a shell wrapper's string is judged whole, with its own cds (#1634)", (
     expect(deckFindings("echo 'pnpm dev:voices' | bash", ROOT, trees, BASH)).toEqual([]);
   });
 });
+
+// #1819 CodeRabbit CLI round: the runners' table as the deck-host readers walk it.
+describe("the runners' table under the deck-host readers (#1819)", () => {
+  const DEMO = path.join(ROOT, "packages", "demo");
+  const manifests = {
+    [ROOT]: { name: "root", scripts: { x: "echo root", ">report": "pnpm relink:stream-deck" } },
+    [DEMO]: { name: "@fixture/demo", scripts: { x: "pnpm relink:stream-deck", build: "pnpm relink:stream-deck" } },
+  };
+  const scriptsAt = (dir) => {
+    for (let d = dir; ; d = path.dirname(d)) {
+      if (manifests[d]) return { dir: d, ...manifests[d] };
+      if (path.dirname(d) === d) return undefined;
+    }
+  };
+  const c = ctx({}, { scriptsAt, workspaceDirs: () => [DEMO] });
+  const kinds = (command) => deckFindings(command, ROOT, c, BASH).map((f) => f.kind);
+
+  it("reads a quoted operand as the script, and a bare redirect as none", () => {
+    expect(kinds(`npm run ">report"`)).toContain("relink");
+    expect(kinds(`npm run ">report" > out.log`)).toContain("relink");
+    expect(kinds(`npm run x >report`)).toEqual([]);
+  });
+
+  it("hands a mixed-case Windows name over to the runner's reader", () => {
+    expect(kinds("npx StreamDeck.cmd link x")).toContain("relink");
+    expect(kinds("npx STREAMDECK.CMD link x")).toContain("relink");
+    expect(kinds("pnpm exec StreamDeck.ps1 link x")).toContain("relink");
+  });
+
+  it("judges npm exec in each workspace it picks", () => {
+    expect(kinds("npm exec -w packages/demo -- node --run x")).toContain("relink");
+    expect(kinds("npm exec --workspace=@fixture/demo -- node --run x")).toContain("relink");
+    expect(kinds("npm exec -w nowhere -- node --run x")).toContain("relink");
+    expect(kinds("npm exec -- node --run x")).toEqual([]);
+  });
+
+  it("reads an abbreviated option as the option it names", () => {
+    expect(kinds("npm --prefi=packages/demo run build")).toEqual(kinds("npm --prefix=packages/demo run build"));
+    expect(kinds("npm --prefi=packages/demo run build")).toContain("relink");
+    expect(kinds("pnpm --di=packages/demo build")).toEqual(kinds("pnpm --dir=packages/demo build"));
+    expect(kinds("pnpm --di=packages/demo build")).toContain("relink");
+    expect(kinds("pnpm --fil=@fixture/demo build")).toEqual(kinds("pnpm --filter=@fixture/demo build"));
+    expect(kinds("pnpm --fil=@fixture/demo build")).toContain("relink");
+  });
+
+  // A runner string the readers do not read is unread, whatever a read one
+  // of the same shape beside it (CodeRabbit CLI round 4 on #1819).
+  it.each([
+    "npx -c 'echo ok'; npx --zz y -c 'pnpm link:stream-deck'",
+    "npx --zz y -c 'pnpm link:stream-deck'; npx -c 'echo ok'",
+  ])("asks for an unread runner string beside a read one: %s", (body) => {
+    const inBody = ctx({ x: body });
+    expect(deckFindings("pnpm x", ROOT, inBody, BASH).map((f) => f.kind)).toContain("unread");
+  });
+
+  it("reads a later --call in place of an attached earlier one", () => {
+    expect(kinds(`npx --call='echo first' --call 'pnpm relink:stream-deck'`)).toContain("relink");
+  });
+});
+
+// #1819 CodeRabbit CLI round 2: where a runner's exec runs, and abbreviated values.
+describe("where a runner runs what it runs (#1819)", () => {
+  const DEMO = path.join(ROOT, "packages", "demo");
+  const OTHER = path.resolve("/repo/ir-9");
+  const manifests = {
+    [ROOT]: { name: "root", scripts: { x: "echo root" } },
+    [DEMO]: { name: "@fixture/demo", scripts: { x: "pnpm relink:stream-deck", build: "pnpm relink:stream-deck" } },
+  };
+  const scriptsAt = (dir) => {
+    for (let d = dir; ; d = path.dirname(d)) {
+      if (manifests[d]) return { dir: d, ...manifests[d] };
+      if (path.dirname(d) === d) return undefined;
+    }
+  };
+  const c = ctx({}, { scriptsAt, workspaceDirs: () => [DEMO] });
+  const kinds = (command, o = c) => deckFindings(command, ROOT, o, BASH).map((f) => f.kind);
+
+  it("takes a detached value after an abbreviated option", () => {
+    expect(kinds("npm --prefi packages/demo run build")).toContain("relink");
+    expect(kinds("npm --prefi packages/demo run build")).toEqual(kinds("npm --prefix packages/demo run build"));
+    expect(kinds("pnpm --di packages/demo build")).toContain("relink");
+    expect(kinds("pnpm --fil @fixture/demo build")).toContain("relink");
+  });
+
+  it("keeps an absolute script's own directory under npm exec -w", () => {
+    const linkedOther = {
+      ...c,
+      linkTargets: () => [{ host: "Stream Deck", target: path.join(OTHER, "plugin") }],
+      toplevel: (d) => (d.startsWith(OTHER) ? OTHER : ROOT),
+    };
+    const script = path.join(OTHER, "scripts", "dev-voices.mjs").split(path.sep).join("/");
+    expect(kinds(`npm exec -w packages/demo -- node ${script} on`, linkedOther)).toContain("relink");
+    expect(kinds("npm exec -w packages/demo -- node --run x")).toContain("relink");
+  });
+
+  it("judges a filtered or recursive pnpm exec in each package it picks", () => {
+    expect(kinds("pnpm --filter @fixture/demo exec node --run x")).toContain("relink");
+    expect(kinds("pnpm -r exec node --run x")).toContain("relink");
+    expect(kinds("pnpm --filter nowhere-at-all exec node --run x")).toContain("relink");
+    expect(kinds("pnpm exec node --run x")).toEqual([]);
+  });
+
+  it("judges npm exec where it was typed, whatever --prefix says", () => {
+    expect(kinds("npm --prefix packages/demo exec -- node --run x")).toEqual([]);
+    expect(kinds("npm --prefix packages/demo run x")).toContain("relink");
+  });
+
+  // CodeRabbit CLI round 3 on #1819.
+  it("judges npx in each workspace it picks, and where it was typed without one", () => {
+    expect(kinds("npx --workspace=packages/demo -- npm run x")).toContain("relink");
+    expect(kinds("npx -w packages/demo -- node --run x")).toContain("relink");
+    expect(kinds("npx -- npm run x")).toEqual([]);
+  });
+
+  it("reads a bare pnpm word that names a binary as a script of that name too", () => {
+    const withNode = ctx(
+      {},
+      {
+        scriptsAt: (d) =>
+          d === ROOT || d.startsWith(ROOT + path.sep)
+            ? { dir: ROOT, name: "root", scripts: { node: "pnpm relink:stream-deck" } }
+            : undefined,
+        workspaceDirs: () => [],
+      },
+    );
+    expect(kinds("pnpm node --version", withNode)).toContain("relink");
+    expect(kinds("pnpm exec node --version", withNode)).toEqual([]);
+  });
+
+  it("leaves the root out where --include-workspace-root is false", () => {
+    const rootRelinks = ctx(
+      {},
+      {
+        scriptsAt: (d) =>
+          d.startsWith(DEMO)
+            ? { dir: DEMO, name: "@fixture/demo", scripts: { y: "echo demo" } }
+            : { dir: ROOT, name: "root", scripts: { y: "pnpm relink:stream-deck" } },
+        workspaceDirs: () => [DEMO],
+      },
+    );
+    expect(kinds("npm run y -w packages/demo --include-workspace-root", rootRelinks)).toContain("relink");
+    expect(kinds("npm run y -w packages/demo --include-workspace-root=true", rootRelinks)).toContain("relink");
+    expect(kinds("npm run y -w packages/demo --include-workspace-root=false", rootRelinks)).toEqual([]);
+    expect(kinds("npm run y -w packages/demo --include-workspace-root=0", rootRelinks)).toEqual([]);
+    expect(kinds("npm run y -w packages/demo --no-include-workspace-root", rootRelinks)).toEqual([]);
+    // npm takes a bare `true` / `false` after a Boolean option as its value.
+    expect(kinds("npm run y -w packages/demo --include-workspace-root false", rootRelinks)).toEqual([]);
+    expect(kinds("npm run y -w packages/demo --include-workspace-root true", rootRelinks)).toContain("relink");
+  });
+});

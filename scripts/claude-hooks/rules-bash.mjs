@@ -48,6 +48,7 @@ import {
   refusedForms,
   resolveDir,
   respelledPrograms,
+  runnerSpec,
   segmentTokens,
   stringBounds,
   stringEnd,
@@ -88,11 +89,12 @@ const movedRepo = (verb) =>
 
 /**
  * The refusal of a git command whose directory a `cd` ahead of it leaves
- * unknown (#1646, CodeRabbit on PR #1788): its branch, index and files are
+ * unknown (#1646, CodeRabbit on PR #1788), or a package runner runs in another
+ * directory or in several packages (#1819): its branch, index and files are
  * those of a checkout the hook cannot name.
  */
 const lostDir = (verb) =>
-  `A \`cd\` ahead of this \`git ${verb}\` may not run, runs in a pipeline's last stage, expands or runs under \`eval\`, so the hook cannot tell which checkout it acts on. Write the directory out: a plain \`cd <dir> &&\` ahead of it, or \`git -C <dir> ${verb} …\` (#1646).`;
+  `A \`cd\` ahead of this \`git ${verb}\` may not run, runs in a pipeline's last stage, expands or runs under \`eval\`, or a package runner runs it in another directory or in several packages (\`pnpm -C\`, \`--filter\`, \`-r\`, \`npm --prefix\`, \`-w\`), so the hook cannot tell which checkout it acts on. Write the directory out and type git directly: a plain \`cd <dir> &&\` ahead of it, or \`git -C <dir> ${verb} …\` (#1646, #1819).`;
 
 /** The git shapes whose rules read a `-C`; exported so the post-hook scopes the same way. */
 export const GIT_PUSH = gitVerb(String.raw`push\b`);
@@ -137,6 +139,15 @@ function liveText(s) {
   return maskInert(s).masked.replace(/(^|[\s;&|()])#[^\n]*/g, "$1");
 }
 
+/**
+ * vitest at a program position, its whole name (`vitest-helper` is another
+ * program; the trap reads which runs it, #1819).
+ */
+// A string's close ends the name too (`sh -c "npx vitest"`), and so do a
+// version or tag (`vitest@latest`) and a redirection glued to it (`vitest>log`).
+const VITEST_NAME = String.raw`vitest(?=[\s;&|()\x60"'@<>]|$)`;
+const VITEST = cmd(new RegExp(VITEST_NAME));
+const RUNNER_VITEST = cmd(new RegExp(String.raw`(?:pnpm\s+exec\s+|npx\s+)${VITEST_NAME}`));
 /** The pnpm commands whose exit code a pipe hides ({@link pipedPnpm}). */
 const PIPED_PNPM_RE = cmd(/pnpm\s+(?:run\s+)?(?:build|test|typecheck|lint|format)\b/);
 
@@ -717,9 +728,19 @@ export const rules = [
     // tests runs them through `scripts/test-package.mjs`, which keeps the root
     // config and its native loader. A package without a `test` script is the
     // next rule's case.
-    test: (c) =>
-      has(c, cmd(/(pnpm\s+exec\s+|npx\s+)vitest\b/)) &&
-      "Run tests as `pnpm test <path>` (or `pnpm --filter <pkg> test`): `pnpm exec vitest` and `npx vitest` drop the native config loader (.claude/rules/testing.md).",
+    // A vitest any package runner runs drops it the same (`npx -y vitest`,
+    // `npm exec vitest`, #1819): the program a runner runs is a wrapper's.
+    test: (c) => {
+      if (!/vitest/i.test(c)) return null;
+      const deny =
+        "Run tests as `pnpm test <path>` (or `pnpm --filter <pkg> test`): `pnpm exec vitest`, `npx vitest`, `npm exec vitest` and vitest under any other package runner drop the native config loader (.claude/rules/testing.md).";
+      if (has(c, RUNNER_VITEST)) return deny;
+      for (const m of matchesAt(c, VITEST)) {
+        if (m.decoded !== undefined) excuseDecodedHit(c, VITEST, m.occurrence);
+        if (m.how === "wrapper" && runnerSpec(m.via)) return deny;
+      }
+      return null;
+    },
   },
   {
     name: "pnpm --filter on a script the package does not have",
@@ -1290,8 +1311,10 @@ function manifestSources(command, commit, ctx, dir) {
  * tell what the shell will run, and a deny costs one re-spelling. A word no
  * rule would say anything about as either (`$EDITOR notes.md`) passes.
  *
- * An argument of env that expands (`env $R gh pr merge 5`) may be the program
- * or a NAME=VALUE env makes (#1606 review), so it is judged as each program
+ * An argument of env that expands past its assignments (`env FOO=1 $R gh pr
+ * merge 5`; where env still reads its options one is refused, #1819) may be
+ * the program or a NAME=VALUE env makes (#1606 review), so it is judged as
+ * each program
  * and as `GH_REPO=<word>` and `GIT_DIR=<word>`, the two assignments a rule
  * reads: the merge gate then cannot read the repository, and a commit cannot
  * tell which one it records into.

@@ -568,6 +568,8 @@ const OPTION_SPECS = new Map([
       string: "c",
       longString: ["--command", "--session-command"],
       attachedString: true,
+      // util-linux su's `-c` is getopt's required argument: the next word, whatever it starts with.
+      stringTakesNext: true,
     },
   ],
   ["sudo", { value: SUDO_VALUE_SHORT, long: [...SUDO_VALUE_LONG] }],
@@ -634,6 +636,293 @@ const OPTION_SPECS = new Map([
   ["powershell", PS_OPTIONS],
   ["cmd", CMD_OPTIONS],
 ]);
+
+/** Every prefix of the long option `full` from `min` characters on (`--s` … `--split-string`): the ones its program takes. */
+const prefixes = (full, min) => Array.from({ length: full.length - min + 1 }, (_, k) => full.slice(0, min + k));
+
+/**
+ * env's options, read by {@link envSplits} (#1819): `-u` / `--unset`, `-C` /
+ * `--chdir` and `-a` / `--argv0` take a value, each long one in any prefix
+ * env takes; `-S` / `--split-string` (any prefix from `--s`, alone, in a
+ * cluster, attached or with `=`) hands env a string it splits into a command,
+ * which the stopping rule refuses ({@link REFUSED}`.envSplit`). The program
+ * ends the options, as getopt's `+` mode does: `env ls -S` sorts by size.
+ */
+const ENV_OPTIONS = {
+  value: "uCa",
+  long: [...prefixes("--unset", 3), ...prefixes("--chdir", 3), ...prefixes("--argv0", 3)],
+  string: "S",
+  longString: prefixes("--split-string", 3),
+  attachedString: true,
+  // getopt's required argument: `-S '-i …'` splits `-i …`.
+  stringTakesNext: true,
+  stopsAtProgram: true,
+};
+
+/**
+ * The package runners' exec forms (#1819), each a spec {@link readCommand}
+ * walks as it walks a shell's or a wrapper's, so the lexer and the deck-host
+ * ask's readers in `script-runs.mjs` cannot disagree on which word is the
+ * program or where a shell-mode string is (#1634's rule: one reader of
+ * options). On top of {@link OPTION_SPECS}' fields a runner spec has
+ * `runner`; `verbs`, its subcommands by name, each `{ spec, exec, more,
+ * moves, shell }` — an `exec` verb's next word that is no option is the
+ * program, a `script` spec's is a script name, a `more` verb (pnpm's
+ * `recursive`) reads on under the same spec, and a `shell` verb's string is
+ * the word after that many words that are no option (`npm explore <pkg> --
+ * <command>`, `bun exec '<script>'`), run in a shell; `program`, set where
+ * the first word that is no option is the program (npx, an exec verb's own
+ * spec); `fallback`, set where any word that is not one of the runner's `own`
+ * commands is run as a program (pnpm runs an unknown word as `pnpm exec`
+ * would, when no script has that name: the lexer cannot read the manifest, so
+ * a script name is a program word no rule matches); `moves` and `longMoves`,
+ * the options that run the program in another directory or in several
+ * packages, and `alwaysMoves`, a runner that runs it at the nearest package
+ * root whatever its options (pnpm, yarn, bun; npm runs its exec where it was
+ * typed): {@link fedStarts} marks what it runs `moves`, and a git command
+ * there is `lost`; `stringIsProgram`, pnpm's `-c` / `--shell-mode`, a switch
+ * whose string is the words its program word starts, where npm's `-c` /
+ * `--call` takes the next word; and `switches` and `longSwitches`, the
+ * options it knows take no value.
+ *
+ * npm and pnpm take an unambiguous abbreviation of a long option (nopt), so a
+ * shell-string or moving option is matched by its prefixes from a few
+ * characters on, over-approximating (`--ca` counts as `--call`). Which option
+ * takes a value the table cannot know for every one: npx takes the next word
+ * as the value of any option that is no known switch, npm and pnpm of any
+ * non-Boolean key. So an option the table does not classify, followed by a
+ * word that is no option, is read both ways ({@link runnerReadings}): as a
+ * switch, the main reading every reader shares, and as taking that word.
+ */
+const PNPM_SWITCHES = new Set(
+  (
+    "silent stream parallel recursive workspace-root aggregate-output color reverse sort bail report-summary " +
+    "include-workspace-root fail-if-no-match prod production dev offline prefer-offline ignore-scripts " +
+    "frozen-lockfile use-stderr reporter-hide-prefix help version global if-present shell-emulator"
+  ).split(" "),
+);
+const PNPM_VALUES = {
+  value: "CF",
+  long: [
+    "--dir",
+    "--filter",
+    "--filter-prod",
+    "--reporter",
+    "--loglevel",
+    "--workspace-concurrency",
+    "--resume-from",
+    "--test-pattern",
+    "--changed-files-ignore-pattern",
+  ],
+  string: "c",
+  longString: prefixes("--shell-mode", 5),
+  stringIsProgram: true,
+  moves: "CFrw",
+  longMoves: [
+    ...prefixes("--dir", 4),
+    ...prefixes("--filter", 5),
+    "--filter-prod",
+    ...prefixes("--recursive", 5),
+    ...prefixes("--workspace-root", 4),
+  ],
+  canonical: ["--dir", "--filter", "--filter-prod", "--recursive", "--workspace-root", "--shell-mode"],
+  switches: "srwhvPDg",
+  longSwitches: PNPM_SWITCHES,
+  alwaysMoves: true,
+};
+const PNPM_EXEC = { ...PNPM_VALUES, runner: true, program: true };
+const PNPM_DLX = { ...PNPM_EXEC, value: "CFp", long: [...PNPM_VALUES.long, "--package", "--allow-build"] };
+const PNPM_RUN = { ...PNPM_VALUES, runner: true, script: true, string: undefined, longString: undefined };
+/**
+ * pnpm's own commands (`pnpm install gh` installs a package called gh): a
+ * word among them is never the program a fallback runs. A word missing here
+ * is read as a program no rule matches, unless it is `gh` or `git`.
+ */
+const PNPM_OWN = new Set(
+  (
+    "install i add remove rm uninstall un update up upgrade link ln unlink import rebuild rb prune fetch dedupe " +
+    "patch patch-commit patch-remove outdated list ls ll la why audit licenses store root bin config c get set " +
+    "setup env init publish pack deploy create self-update server doctor approve-builds ignored-builds test t tst " +
+    "start stop restart help completion cat-file cat-index find-hash install-test it"
+  ).split(" "),
+);
+const PNPM = {
+  ...PNPM_VALUES,
+  runner: true,
+  fallback: true,
+  own: PNPM_OWN,
+  verbs: new Map([
+    ["exec", { spec: PNPM_EXEC, exec: true }],
+    ["dlx", { spec: PNPM_DLX, exec: true }],
+    ["run", { spec: PNPM_RUN }],
+    ["run-script", { spec: PNPM_RUN }],
+    // `pnpm recursive <command>` is `pnpm -r <command>`: read on, in every package.
+    ...["recursive", "multi", "m"].map((w) => [w, { more: true, moves: true }]),
+  ]),
+};
+/**
+ * npm's Boolean config keys (`@npmcli/config`'s definitions, npm 11.19.0),
+ * the shorthands that expand to no value, and npx's own switches: the options
+ * npm and npx take no value for.
+ */
+const NPM_SWITCHES = new Set(
+  (
+    "all allow-same-version audit bin-links browser bypass-2fa color commit-hooks dangerously-allow-all-scripts " +
+    "description dev diff-ignore-all-space diff-name-only diff-no-prefix diff-text dry-run engine-strict " +
+    "expect-results force foreground-scripts format-package-lock fund git-tag-version global global-style " +
+    "if-present ignore-scripts include-staged include-workspace-root include-attestations init-private " +
+    "install-links json legacy-bundling legacy-peer-deps link long offline omit-lockfile-registry-resolved " +
+    "optional package-lock package-lock-only parseable allow-scripts-pending allow-scripts-pin prefer-dedupe " +
+    "prefer-offline prefer-online production progress provenance read-only rebuild-bundle save save-bundle " +
+    "save-dev save-exact save-optional save-peer save-prod packages-all shrinkwrap sign-git-commit sign-git-tag " +
+    "strict-peer-deps strict-allow-scripts strict-ssl timing unicode update-notifier usage version versions " +
+    "workspaces workspaces-update yes silent quiet verbose local no porcelain readonly iwr ws help desc " +
+    "no-install"
+  ).split(" "),
+);
+const NPM_VALUES = {
+  // `-p` is npm's `--parseable`, a switch; npx alone makes it `--package` ({@link NPX}).
+  value: "wCLm",
+  long: [
+    "--package",
+    "--workspace",
+    "--prefix",
+    "--loglevel",
+    "--cache",
+    "--userconfig",
+    "--registry",
+    "--reg",
+    "--location",
+    "--message",
+    "--shell",
+    "--script-shell",
+  ],
+  string: "c",
+  longString: prefixes("--call", 4),
+  attachedString: true,
+  // No `stringTakesNext`: npm's parser (nopt) leaves a word that looks like an
+  // option, or `--`, unread after `--call`, which is then empty.
+  moves: "Cw",
+  longMoves: [...prefixes("--prefix", 5), ...prefixes("--workspace", 4), "--workspaces"],
+  canonical: ["--prefix", "--workspace", "--workspaces", "--call"],
+  switches: "afglSBDEOPHhvyqsdnp",
+  // npm's parser takes a bare `true` / `false` after a switch as its value.
+  boolValues: true,
+  longSwitches: NPM_SWITCHES,
+};
+const NPM_EXEC = { ...NPM_VALUES, runner: true, program: true, envCall: true };
+/**
+ * npx: npm's exec, as `npm/bin/npx-cli.js` reads its words first. It makes
+ * `-p` `--package`, takes a value for its removed options `-n`, `--npm` and
+ * `--node-arg` (its `opts`), and knows its removed switches.
+ */
+const NPX = {
+  ...NPM_EXEC,
+  value: "pwCLmn",
+  long: [...NPM_VALUES.long, "--npm", "--node-arg"],
+  switches: "afglSBDEOPHhvyqsd",
+  longSwitches: new Set([...NPM_SWITCHES, "always-spawn", "ignore-existing", "shell-auto-fallback"]),
+  // npx's own first pass puts `--` before a bare `true`: it runs `true`.
+  boolValues: false,
+};
+const NPM_RUN = { ...NPM_VALUES, runner: true, script: true, readsOn: true };
+/** `npm explore <pkg> [--] <command>`: the words after the package are a script npm's shell runs, in its folder. */
+const NPM_EXPLORE = { ...NPM_VALUES, runner: true };
+const NPM = {
+  ...NPM_VALUES,
+  runner: true,
+  // npm takes a unique prefix of a command (`deref` in `lib/utils/cmd-list.js`):
+  // `exe` is exec, `explo` explore, `run-s` run-script; `expl`, which
+  // `explain` shares, is read as explore too, erring to deny.
+  verbs: new Map([
+    ...["x", ...prefixes("exec", 3)].map((w) => [w, { spec: NPM_EXEC, exec: true }]),
+    ...["run", "rum", "urn", ...prefixes("run-script", 4)].map((w) => [w, { spec: NPM_RUN }]),
+    ...prefixes("explore", 4).map((w) => [w, { spec: NPM_EXPLORE, shell: 1, moves: true }]),
+  ]),
+  // npm reads `call` from `npm_config_call` in the environment (#1819 second read).
+  envCall: true,
+};
+const CWD = {
+  value: "",
+  long: ["--cwd"],
+  moves: "",
+  longMoves: prefixes("--cwd", 4),
+  canonical: ["--cwd"],
+  switches: "",
+  longSwitches: new Set(["silent", "bun", "quiet", "verbose", "help", "version"]),
+  alwaysMoves: true,
+};
+const YARN_EXEC = { ...CWD, runner: true, program: true };
+const YARN_DLX = { ...YARN_EXEC, value: "p", long: ["--cwd", "--package"] };
+const YARN = {
+  ...CWD,
+  runner: true,
+  verbs: new Map([
+    ["exec", { spec: YARN_EXEC, exec: true }],
+    ["dlx", { spec: YARN_DLX, exec: true }],
+  ]),
+};
+const BUNX = { ...CWD, runner: true, program: true, value: "p", long: ["--cwd", "--package"] };
+/** `bun exec '<script>'` runs its string in Bun Shell. */
+const BUN_EXEC = { ...CWD, runner: true };
+const BUN = {
+  ...CWD,
+  runner: true,
+  verbs: new Map([
+    ["x", { spec: BUNX, exec: true }],
+    ["exec", { spec: BUN_EXEC, shell: 0 }],
+  ]),
+};
+/**
+ * corepack: its first word that is no option is the package manager it runs
+ * (`corepack pnpm exec …`, `corepack pnpm@9.1.0 …`), read as that runner in
+ * turn; its own commands run none (#1819 second read).
+ */
+const COREPACK = {
+  value: "",
+  long: [],
+  switches: "hv",
+  longSwitches: new Set(["help", "version"]),
+  runner: true,
+  fallback: true,
+  own: new Set("enable disable install use up pack prepare hydrate cache help".split(" ")),
+};
+/** Each runner's spec by its plain name ({@link runnerSpec}): `pnpx` is `pnpm dlx`, `npx` is `npm exec` with npx's `-p`. */
+const RUNNER_SPECS = new Map([
+  ["pnpm", PNPM],
+  ["pnpx", PNPM_DLX],
+  ["npm", NPM],
+  ["npx", NPX],
+  ["yarn", YARN],
+  ["bun", BUN],
+  ["bunx", BUNX],
+  ["corepack", COREPACK],
+]);
+/**
+ * The runner a program word's plain name names, a version or tag after a `@`
+ * stripped (`pnpm@9`, `npm@latest`, #1819 second read), or `undefined`.
+ */
+const runnerName = (name) => {
+  const base = String(name).replace(/(?<=.)@[^@/]*$/, "");
+  return RUNNER_SPECS.has(base) ? base : undefined;
+};
+/**
+ * The spec of the package runner `name` ({@link RUNNER_SPECS}), by its plain
+ * name — a path, a Windows extension (`.exe`, `.cmd`, `.ps1`, `.bat`) and a
+ * trailing `@<version>` or `@<tag>` stripped (`runnerName`), any case — or
+ * `undefined` for a word that is none. What the
+ * deck-host ask's `pnpmRuns`, `npmRuns` and `binRuns` read a runner's words
+ * with (#1819).
+ */
+export const runnerSpec = (name) =>
+  RUNNER_SPECS.get(
+    runnerName(
+      String(name)
+        .toLowerCase()
+        .replace(/^.*[\\/]/, "")
+        .replace(/\.(?:exe|cmd|ps1|bat)$/, ""),
+    ),
+  );
 /**
  * The option spec of the shell word or wrapper `name` ({@link OPTION_SPECS}),
  * by its plain name — a path and a Windows extension stripped, any case — or
@@ -652,7 +941,8 @@ export const shellSpec = (name) =>
  * The wrappers whose own argument is the program they run and that are not
  * {@link SHELL_WORDS} words ({@link fedStarts}'s wrapper pass): `nice`,
  * `stdbuf` and `winpty` (Git Bash's console wrapper, with no valued option).
- * `sudo` is a shell word, read with them.
+ * `sudo` is a shell word, read with them, and so are the package runners
+ * ({@link RUNNER_SPECS}, #1819), read past their verbs.
  */
 const WRAPPER_NAMES = new Set(["nice", "stdbuf", "winpty"]);
 /** `find`'s `-exec` / `-execdir`: the word after either is the program it runs ({@link fedStarts}). */
@@ -667,13 +957,26 @@ const FIND_EXEC = /^-exec(?:dir)?$/;
 const SCANNED_WORDS = 64;
 
 /**
+ * The full name of the runner option `name` abbreviates (#1819): itself where
+ * it is one of `spec.canonical`, else the shortest that starts with it
+ * (`--prefi` → `--prefix`, `--wor` → `--workspace`), or `undefined`.
+ */
+function canonicalOf(spec, name) {
+  const all = spec.canonical ?? [];
+  if (all.includes(name)) return name;
+  return all.filter((f) => f.startsWith(name)).sort((x, y) => x.length - y.length)[0];
+}
+
+/**
  * What `w` is as an option of a command with `spec` ({@link commandOf}):
  * `null` for a word that is none; `{ end }` for `--`; `{ stop }` for one after
  * which nothing can be read; `{ value }` when it takes the next word; `{
  * string, attached }` when the string it runs follows (attached at that offset
  * of `w`, or as the first later word that is no option); `{}` for a plain
  * switch; `startup` with a startup-file option, its name (#1659), and the
- * offset of its value in `w` when attached (`--rcfile=…`). A short cluster is read letter by letter: a value letter not last
+ * offset of its value in `w` when attached (`--rcfile=…`); `moves` with a
+ * package runner's option that runs its program elsewhere (`moves`,
+ * `longMoves`, #1819). A short cluster is read letter by letter: a value letter not last
  * takes the rest of the word (`-ume`), last it takes the next word (`-Eu me`).
  */
 function readOption(spec, w) {
@@ -682,26 +985,40 @@ function readOption(spec, w) {
   if (/^--[^\s=]/.test(w)) {
     const eq = w.indexOf("=");
     const name = eq < 0 ? w : w.slice(0, eq);
-    if (spec.longString?.includes(name)) return eq < 0 ? { string: true } : { string: true, attached: eq + 1 };
+    // A package runner's option that runs the program elsewhere (#1819), and
+    // the option an abbreviation names (`canonical`), for the readers that act on it.
+    const moves = spec.longMoves?.includes(name) ? { moves: true } : {};
+    const full = (spec.longMoves?.includes(name) || spec.longString?.includes(name)) && canonicalOf(spec, name);
+    const canonical = full ? { canonical: full } : {};
+    if (spec.longString?.includes(name))
+      return eq < 0 ? { string: true, ...canonical } : { string: true, attached: eq + 1, ...canonical };
     if (spec.longExtra?.includes(name)) return { extra: true, extraAt: eq < 0 ? undefined : eq + 1 };
     const startup = spec.startup?.includes(name) ? { startup: name, startupAt: eq < 0 ? undefined : eq + 1 } : {};
-    return { value: eq < 0 && spec.long.includes(name), ...startup };
+    // An abbreviation of a valued option takes its value as the option does
+    // (`--prefi packages/demo`), marked `abbreviated`: a second reading takes
+    // it as a switch, in case the runner reads the prefix as another option.
+    const valued = eq < 0 && spec.long.includes(full || name);
+    const abbreviated = valued && !spec.long.includes(name) ? { abbreviated: true } : {};
+    return { value: valued, ...startup, ...moves, ...canonical, ...abbreviated };
   }
   if (/^-[A-Za-z]/.test(w) || (spec.plus && /^\+[A-Za-z]/.test(w))) {
     let string = false;
     let positional = false;
+    let moves = false;
+    const marked = (o) => (moves ? { ...o, moves } : o);
     for (let k = 1; k < w.length; k++) {
+      if (spec.moves?.includes(w[k])) moves = true;
       // getopt takes the rest of the word as the option's argument (`su -c'…'`,
       // `fish -c'…'`); bash reads `-cx` as the flags `c` and `x`.
       if (spec.string && w[k] === spec.string && spec.attachedString && k < w.length - 1)
-        return { string: true, attached: k + 1 };
+        return marked({ string: true, attached: k + 1 });
       if (spec.extra && w[k] === spec.extra)
         return { string, positional, extra: true, extraAt: k < w.length - 1 ? k + 1 : undefined };
       if (spec.string && w[k] === spec.string) string = true;
       else if (spec.positional && w[k] === spec.positional) positional = true;
-      else if (spec.value.includes(w[k])) return { string, positional, value: k === w.length - 1 };
+      else if (spec.value.includes(w[k])) return marked({ string, positional, value: k === w.length - 1 });
     }
-    return { string, positional };
+    return marked({ string, positional });
   }
   return w.startsWith("-") ? {} : null;
 }
@@ -888,12 +1205,41 @@ function stdinFrom(op, target, previous) {
  * still read for a string option, {@link SCANNED_WORDS} at most, so an option
  * the spec does not know costs at worst a false program, never a missed string.
  *
- * The one reader of a shell's options (#1634, CodeRabbit CLI round 4): the
- * lexer's {@link commandOf} and the deck-host ask's
- * `wrapperRuns` in `script-runs.mjs` all walk through it, so they cannot
- * disagree on which word is the string.
+ * A spec with `stopsAtProgram` (env's, {@link ENV_OPTIONS}) ends the reading
+ * at its program: what follows is the program's.
+ *
+ * A package runner's spec (`runner`, {@link RUNNER_SPECS}, #1819) is read
+ * through its verbs: its options, then a verb that switches to the verb's
+ * own spec, then the program, where the reading ends. Each word is read as
+ * bash hands it over (decoded), its redirections only as written, so a quoted
+ * `"-c"` is the option and a quoted `">x"` no redirect. A spec with
+ * `boolValues` (npm's; not npx's first pass) takes a bare `true` or `false`
+ * after a switch as that switch's value, as npm's parser does. It adds `options`,
+ * each option read as `{ index, value, name }` (the word index of its value,
+ * if it takes one in the next word; the full name an abbreviated long option
+ * stands for, `--prefi` → `--prefix`); `verb` and `verbs`, the last verb and all of
+ * them (`recursive exec`); `execs`, set once it runs a program or a
+ * shell-mode string at all (an exec verb, npx, pnpm's fallback); `moves`,
+ * set by an option or verb that runs the program elsewhere, or by a runner
+ * that runs it at a package root (`alwaysMoves`); `program`;
+ * `scriptName`, a script verb's script; `own`, a word the runner runs as
+ * its own command (`pnpm install`, `npm test`); `string` with `switch`
+ * and `offset`, its shell-mode string — npm's `-c` / `--call` value
+ * wherever it stands, pnpm's `-c` / `--shell-mode` at the program word, a
+ * `shell` verb's (`npm explore`, `bun exec`) after its words, `switch`
+ * then the verb; and `unclassified`, the index of each option the spec
+ * does not classify, read as a switch; `abbreviated`, each abbreviation of a
+ * valued option, read as taking its value. `forced`, a map from such an index
+ * to whether it takes the next word as its value, reads it the other way
+ * ({@link runnerReadings}).
+ *
+ * The one reader of a shell's, a wrapper's and a package runner's options
+ * (#1634, CodeRabbit CLI round 4, #1819): the lexer's {@link commandOf} and
+ * the deck-host ask's `wrapperRuns`, `pnpmRuns`, `npmRuns` and `binRuns`
+ * in `script-runs.mjs` all walk through it, so they cannot disagree on which
+ * word is the string or the program.
  */
-export function readCommand(spec, next) {
+export function readCommand(spec, next, forced = undefined) {
   const out = {
     program: undefined,
     string: undefined,
@@ -907,6 +1253,21 @@ export function readCommand(spec, next) {
     extras: [],
     stop: undefined,
   };
+  // A package runner's own reading (#1819): its options (`options`, each `{
+  // index, value }`), whether one moves where it runs, its verb and what the
+  // runner runs (`execs`).
+  if (spec.runner)
+    Object.assign(out, {
+      options: [],
+      moves: Boolean(spec.alwaysMoves),
+      execs: Boolean(spec.program),
+      verb: undefined,
+      verbs: [],
+      unclassified: [],
+      abbreviated: [],
+    });
+  // A `shell` verb's words before its string (`npm explore <pkg> -- …`), once one is read.
+  let shellAfter;
   const scansOn = Boolean(spec.string || spec.longString || spec.read);
   let options = true;
   let stringNext = false;
@@ -926,17 +1287,25 @@ export function readCommand(spec, next) {
     if (w !== undefined) k++;
     return w;
   };
+  // An option's operand or a required string, past every redirection between:
+  // bash removes those first, so `-p >log x` hands over `x` (PR #1853). Each
+  // redirection keeps its effect on stdin.
+  const takeOperand = () => {
+    for (let w = take(); w !== undefined; w = take()) {
+      w = unglued(w, rest);
+      const redirect = readRedirection(w, take, rest);
+      if (!redirect) return w;
+      const { input, target } = redirect;
+      if (input) Object.assign(out, { stdin: stdinFrom(input[1], target, out.stdin), stdinTarget: target });
+      if (target === undefined) return undefined;
+    }
+    return undefined;
+  };
   for (let w = take(); w !== undefined; w = take()) {
-    const input = INPUT_REDIRECT.exec(w);
-    if (input || (REDIRECTION.test(w) && !PROCESS_SUBSTITUTION.test(w))) {
-      const bare = input ? input[0].length === w.length : BARE_REDIRECTION.test(w);
-      let target = bare ? take() : w.slice((input ?? REDIRECT_OPERATOR.exec(w))?.[0].length ?? 0);
-      // The target ends at the next unquoted operator: the last redirection wins.
-      const end = target === undefined ? -1 : targetEnd(target);
-      if (end >= 0) {
-        rest.unshift(target.slice(end));
-        target = target.slice(0, end);
-      }
+    w = unglued(w, rest);
+    const redirect = readRedirection(w, take, rest);
+    if (redirect) {
+      const { input, target } = redirect;
       if (input) Object.assign(out, { stdin: stdinFrom(input[1], target, out.stdin), stdinTarget: target });
       if (target === undefined) break;
       continue;
@@ -947,7 +1316,7 @@ export function readCommand(spec, next) {
       const x = readOption(spec, w);
       if (x?.extra) {
         if (x.extraAt !== undefined) out.extras.push({ index: k, offset: x.extraAt });
-        else if (take() !== undefined) out.extras.push({ index: k, offset: 0 });
+        else if (takeOperand() !== undefined) out.extras.push({ index: k, offset: 0 });
         else break;
         continue;
       }
@@ -956,7 +1325,11 @@ export function readCommand(spec, next) {
       if (++scanned > SCANNED_WORDS) break;
       continue;
     }
-    const o = options ? readOption(spec, w) : null;
+    // A runner's word as bash hands it over, so a quoted `"-c"` is its option
+    // (#1819): its redirections are read off the raw word above, so a quoted
+    // `">report"` is the script it names.
+    const ow = spec.runner ? wordValue(w) : w;
+    const o = options ? readOption(spec, ow) : null;
     // PowerShell's bare `-`, alone or as `-Command`'s string: the command is read from stdin.
     if (o?.stdinScript) {
       Object.assign(out, { script: "stdin", dash: k });
@@ -967,7 +1340,7 @@ export function readCommand(spec, next) {
       out.stop = { index: k, ...o };
       // `-File -` reads the command from stdin too.
       if (!o.file) break;
-      const file = take();
+      const file = takeOperand();
       if (file === undefined || wordValue(file) !== "-") break;
       Object.assign(out, { script: "stdin", dash: k });
       tail = true;
@@ -979,20 +1352,60 @@ export function readCommand(spec, next) {
     }
     if (o) {
       if (o.positional) positional = true;
+      if (o.moves) out.moves = true;
+      const at = k;
       if (o.dir)
         out.dirs.push(o.attached === undefined ? { index: k + 1, offset: 0 } : { index: k, offset: o.attached });
       if (o.string && o.attached !== undefined) {
         Object.assign(out, { string: k, offset: o.attached, attached: true, switch: k });
-        tail = true;
+        // A runner reads on to its verb: whether it runs the string at all.
+        if (spec.runner) out.options.push({ index: k, ...(o.canonical ? { name: o.canonical } : {}) });
+        else tail = true;
+        continue;
+      }
+      // A string option with a required argument (`stringTakesNext`: env's
+      // `-S`, npm's `--call`, su's `-c`) takes the next word whatever it
+      // starts with (`env -S '-i …'`, CodeRabbit CLI on e1eca7fed); a shell's
+      // `-c` string is its first word that is no option.
+      if (o.string && spec.stringTakesNext) {
+        const string = takeOperand();
+        if (string === undefined) {
+          out.dangling = true;
+          break;
+        }
+        Object.assign(out, { string: k, switch: at, offset: 0, attached: false });
+        if (spec.runner) out.options.push({ index: at, ...(o.canonical ? { name: o.canonical } : {}) });
+        else tail = true;
         continue;
       }
       if (o.string) {
         stringNext = true;
         stringSwitch = k;
       }
+      // A runner's option the table does not classify: a switch here, and
+      // valued in the reading that forces it (#1819 review).
+      const valued = forced?.has(at) ? forced.get(at) : Boolean(o.value);
+      if (spec.runner && o.abbreviated) out.abbreviated.push(at);
+      // npm's parser (nopt) takes a bare `true` or `false` after a switch, a
+      // `--no-` one or one it does not know as its value (`boolValues`):
+      // `npm --yes false exec gh …` runs gh (CodeRabbit CLI round 3 on #1819).
+      let boolValue;
+      if (spec.boolValues && !valued && !o.string && o.attached === undefined && !ow.includes("=")) {
+        const after = takeOperand();
+        if (after !== undefined && /^(?:true|false)$/.test(wordValue(after))) boolValue = k;
+        else if (after !== undefined) rest.unshift(after);
+      }
+      if (spec.runner && !valued && boolValue === undefined && unclassified(spec, ow, o)) out.unclassified.push(at);
       // A startup file's value, in the next word or attached: the first stream one names.
-      const value = o.value ? take() : o.startupAt === undefined ? undefined : w.slice(o.startupAt);
-      if (o.value && value === undefined) break;
+      const value = valued ? takeOperand() : o.startupAt === undefined ? undefined : w.slice(o.startupAt);
+      if (valued && value === undefined) break;
+      if (spec.runner)
+        out.options.push({
+          index: at,
+          ...(valued ? { value: k } : {}),
+          ...(boolValue !== undefined ? { value: boolValue } : {}),
+          ...(o.canonical ? { name: o.canonical } : {}),
+        });
       // Before the script word only: one after it is the script's argument
       // (`bash x.sh --rcfile /dev/stdin`, CLI check of be3d79a4b).
       if (o.startup && value !== undefined && !out.startup && out.program === undefined) {
@@ -1002,20 +1415,211 @@ export function readCommand(spec, next) {
       }
       continue;
     }
-    if (stringNext) {
-      Object.assign(out, { string: k, switch: stringSwitch });
+    if (stringNext && !spec.stringIsProgram) {
+      Object.assign(out, { string: k, switch: stringSwitch, offset: 0, attached: false });
+      // A runner's string is its option's value: it reads on to its verb.
+      if (spec.runner) {
+        stringNext = false;
+        continue;
+      }
       // Past the string, its stdin still matters to a script word in it (#1659 second read).
       tail = true;
       continue;
     }
+    if (spec.runner) {
+      const verb = spec.verbs?.get(wordValue(w));
+      if (verb && out.scriptName === undefined && shellAfter === undefined) {
+        out.verb = k;
+        out.verbs.push(k);
+        if (verb.moves || verb.spec?.alwaysMoves) out.moves = true;
+        if (verb.more) continue;
+        spec = verb.spec;
+        if (verb.exec) out.execs = true;
+        if (verb.shell !== undefined) shellAfter = verb.shell;
+        continue;
+      }
+      // A `shell` verb's string, past the words ahead of it, run in a shell.
+      if (shellAfter !== undefined) {
+        if (shellAfter-- > 0) continue;
+        Object.assign(out, { string: k, switch: out.verb, execs: true });
+        break;
+      }
+      // A script verb's script, or one of the runner's own commands: no program.
+      // npm reads its options past the script's name too, up to `--`.
+      if (spec.script) {
+        if (out.scriptName === undefined) out.scriptName = k;
+        if (spec.readsOn && options) continue;
+        break;
+      }
+      if (!spec.program && (!spec.fallback || spec.own?.has(wordValue(w)))) {
+        out.own = k;
+        break;
+      }
+      Object.assign(out, { program: k, execs: true });
+      // pnpm's shell mode runs the words its program word starts.
+      if (stringNext) Object.assign(out, { string: k, switch: stringSwitch, offset: 0, attached: false });
+      break;
+    }
     if (!positional && out.program === undefined)
       Object.assign(out, { program: k, script: streamOf(w), scriptExpands: expands(w) });
+    if (spec.stopsAtProgram && out.program !== undefined) break;
     if (!scansOn) tail = true;
     else if (++scanned > SCANNED_WORDS) break;
   }
   // A string switch with no string after it: what runs it supplies one (`xargs bash -c`, #1659).
   if (stringNext && out.string === undefined) out.dangling = true;
   return out;
+}
+
+/**
+ * Whether the option word `w`, read by `spec` (a package runner's) as `o`, is
+ * one the spec does not classify (#1819 review): no value, string or attached
+ * value, and not among its known switches (`switches`, `longSwitches`, a long
+ * one also as `--no-<name>`). npx takes the next word as the value of every
+ * option that is no known switch, npm and pnpm of every non-Boolean key, so
+ * such an option is read both ways ({@link runnerReadings}).
+ */
+function unclassified(spec, w, o) {
+  if (o.value || o.string || o.attached !== undefined) return false;
+  if (w.startsWith("--")) {
+    if (w.includes("=")) return false;
+    const name = w.slice(2);
+    return !spec.long.includes(w) && !spec.longSwitches?.has(name) && !spec.longSwitches?.has(name.replace(/^no-/, ""));
+  }
+  if (!/^-[A-Za-z]/.test(w)) return false;
+  for (const c of w.slice(1)) {
+    if (spec.value.includes(c) || c === spec.string) return false;
+    if (!spec.switches?.includes(c)) return true;
+  }
+  return false;
+}
+
+/** How many readings past the main one {@link runnerReadings} makes, each forcing one more option's value. */
+const RUNNER_READINGS = 4;
+
+/**
+ * Every reading of a package runner's `words` that `spec` gives (#1819
+ * review): the main one, where each option the table does not classify is a
+ * switch ({@link unclassified}) — the one the deck-host readers and the verbs
+ * follow, where an abbreviation of a valued option takes its value — then one
+ * reading those abbreviations as switches, if any, and up to {@link
+ * RUNNER_READINGS} more, each forcing the next
+ * such option that a word which is no option follows to take that word as its
+ * value, on top of those forced before. Placing the program wrongly either way
+ * would hide the real one (`npx --tag x gh …` runs `gh` where `--tag` takes
+ * `x`, and `x` where it is a switch), so the lexer reads them all. Where one
+ * more such option is left once the readings run out, its word index is the
+ * array's `unread`, and the command is refused ({@link REFUSED}`.runnerOptions`).
+ */
+export function runnerReadings(spec, words) {
+  const read = (forced) => {
+    let i = 0;
+    return readCommand(spec, () => words[i++], forced);
+  };
+  const main = read();
+  const readings = [main];
+  // An abbreviation the main reading gave a value, read as a switch once.
+  if (main.abbreviated.length) readings.push(read(new Map(main.abbreviated.map((k) => [k, false]))));
+  const forced = new Map();
+  let last = main;
+  const next = () =>
+    last.unclassified.find(
+      (k) => !forced.has(k) && words[k + 1] !== undefined && !wordValue(words[k + 1]).startsWith("-"),
+    );
+  for (let n = 0; n < RUNNER_READINGS; n++) {
+    const takes = next();
+    if (takes === undefined) return readings;
+    forced.set(takes, true);
+    last = read(new Map(forced));
+    readings.push(last);
+  }
+  // One more option may take a value: the readings ran out (#1819 second read).
+  readings.unread = next();
+  return readings;
+}
+
+/**
+ * {@link runnerReadings} over the text of a command whose runner word ends at
+ * `from`, its words read up to `limit` as {@link commandOf} reads them, each
+ * reading with text positions: `program`, `string`, `switchAt`, `execs` and
+ * `moves`; `unread`, the option word left when the readings ran out, or the
+ * first word past {@link SCANNED_WORDS} when a reading reached it with no
+ * program found, which the caller refuses as it refuses the former: a scan
+ * cap never lets a program through unread.
+ */
+function runnerOf(spec, text, from, limit) {
+  const ats = [];
+  const words = [];
+  let i = from;
+  for (let w; words.length < SCANNED_WORDS && (w = commandWordEnd(text, i)) && w.end <= limit; i = w.end) {
+    ats.push(w.start);
+    words.push(text.slice(w.start, w.end));
+  }
+  // A word past the cap, which no reading reads (CodeRabbit CLI round 4 on #1819).
+  const past = commandWordEnd(text, i);
+  const beyond =
+    words.length === SCANNED_WORDS && past && past.end <= limit ? text.slice(past.start, past.end) : undefined;
+  const at = (k, offset = 0) => (k === undefined ? undefined : ats[k] + offset);
+  const readings = runnerReadings(spec, words);
+  const out = readings.map((r) => ({
+    program: at(r.program),
+    string: at(r.string, r.offset),
+    switchAt: at(r.switch),
+    execs: Boolean(r.execs),
+    moves: Boolean(r.moves),
+  }));
+  out.unread = readings.unread === undefined ? undefined : words[readings.unread];
+  // Words left past the cap where a reading found no program, script, own
+  // command or string it runs: the program may be among them, so it is unread.
+  // A string recorded before the verb that would run it (`npm --call '…' …`)
+  // finishes nothing (PR #1853).
+  const open = (r) =>
+    r.program === undefined &&
+    r.own === undefined &&
+    r.scriptName === undefined &&
+    (r.string === undefined || !r.execs);
+  if (beyond !== undefined && readings.some(open)) out.unread ??= beyond;
+  return out;
+}
+
+/**
+ * The word `w` less a redirection glued after its start, which goes back on
+ * `rest` to be read as a redirection of its own (`exec>log` is `exec` and
+ * `>log`, as bash reads it; CodeRabbit CLI on e1eca7fed): cut at its first
+ * unquoted operator, `&>` included, the boundary {@link targetEnd} keeps. A
+ * word that is itself a redirection, and a quoted operator, are left whole.
+ */
+function unglued(w, rest) {
+  if (INPUT_REDIRECT.test(w) || REDIRECTION.test(w)) return w;
+  let end = targetEnd(w);
+  if (end <= 0) return w;
+  if (w[end - 1] === "&" && !escapedAt(w, end - 1)) end--;
+  if (end <= 0) return w;
+  rest.unshift(w.slice(end));
+  return w.slice(0, end);
+}
+
+/**
+ * The redirection the word `w` is, read with its target (#1659, PR #1853),
+ * or `undefined` for a word that is none: `{ input, target }`, `input` the
+ * match of an input redirection's operator and `target` its word — the next
+ * one `take()` hands over for a bare operator, else the rest of `w`, cut at
+ * the next unquoted operator, which goes back on `rest` to be read as a
+ * redirection of its own (`>a>b`, `':'</dev/null`). The one reader of
+ * redirections: {@link readCommand} and {@link envWords} both walk through it.
+ */
+function readRedirection(w, take, rest) {
+  const input = INPUT_REDIRECT.exec(w);
+  if (!input && !(REDIRECTION.test(w) && !PROCESS_SUBSTITUTION.test(w))) return undefined;
+  const bare = input ? input[0].length === w.length : BARE_REDIRECTION.test(w);
+  let target = bare ? take() : w.slice((input ?? REDIRECT_OPERATOR.exec(w))?.[0].length ?? 0);
+  // The target ends at the next unquoted operator: the last redirection wins.
+  const end = target === undefined ? -1 : targetEnd(target);
+  if (end >= 0) {
+    rest.unshift(target.slice(end));
+    target = target.slice(0, end);
+  }
+  return { input, target };
 }
 
 /**
@@ -1055,6 +1659,11 @@ function commandOf(spec, text, from, limit) {
     stop: r.stop !== undefined,
     file: Boolean(r.stop?.file),
     extras: r.extras.map((x) => ats[x.index] + x.offset),
+    // A package runner's (#1819): where its string switch starts, whether it
+    // runs a program or a string at all, and whether it runs it elsewhere.
+    switchAt: at(r.switch),
+    execs: Boolean(r.execs),
+    moves: Boolean(r.moves),
   };
 }
 
@@ -1270,7 +1879,9 @@ function coprocProgram(t, k) {
   return next > k + name.length && (t[next] === "(" || (t[next] === "{" && /\s/.test(t[next + 1] ?? ""))) ? next : k;
 }
 // A Map, as it is keyed by a command word: an object would answer `constructor` (#1646).
-const WRAPPER_VALUES = ["-u", "-C", "-S", "-a", "--unset", "--chdir", "--split-string"];
+// env's `-S` / `--split-string` is no value option here: its string is a
+// command env splits, refused by the stopping rule (`envSplits`, #1819).
+const WRAPPER_VALUES = ["-u", "-C", "-a", "--unset", "--chdir"];
 const LEAD_VALUE_OPTIONS = new Map([
   ...["time", "command", "exec", "env", "nohup"].map((w) => [w, WRAPPER_VALUES]),
   ["timeout", ["-k", "-s", "--kill-after", "--signal"]],
@@ -1597,9 +2208,23 @@ const REFUSED = Object.freeze({
   nested: "a string inside a string",
   substitution: "a substitution at command position in a string",
   program: "a program word that is not its plain name",
+  // #1819: which shell runs it is npm's `script-shell` setting or pnpm's own
+  // choice, which the hook cannot see, so no quote rules are known to read it by.
+  runner: "a package runner's shell string",
+  // #1819 second read: past the bound of readings an option may still take the
+  // word the program would be, so where the program is is not known.
+  runnerOptions: "a package runner whose options the hook cannot read",
+  envSplit: "env splitting a string into a command",
 });
 /** Every form the stopping rule refuses, by its name ({@link REFUSED}): the replay labels a deny only with one of these. */
 export const REFUSED_FORMS = Object.freeze(new Set(Object.values(REFUSED)));
+/**
+ * The form of a package runner's shell string (#1819): refused typed, while
+ * the deck-host ask reads one in a package script's body through the runners'
+ * table, so a body holding one it reads — a refusal marked `read`: pnpm's,
+ * pnpx's, npm's and npx's — is no unread text there.
+ */
+export const RUNNER_STRING_FORM = REFUSED.runner;
 
 /**
  * What to type instead of a shell string xargs or `find -exec` fills in ({@link
@@ -2153,10 +2778,22 @@ const runsIn = (inner, outer) => outer === "" || inner === outer || inner.starts
  *   `"shell"` for the first, `"command"` for one after a separator). `via`
  *   is the shell word.
  * - The word a `nice`, `stdbuf` or `winpty` that is a program runs, past its
- *   options with their values, and the word after each `-exec` / `-execdir`
- *   of a `find` that is a program ({@link WRAPPER_NAMES}, {@link FIND_EXEC};
- *   `how` is `"wrapper"`, `via` the wrapper or `"find -exec"`), at the typed
- *   level or in a string.
+ *   options with their values, the program a package runner runs, past its
+ *   options and verbs ({@link RUNNER_SPECS}, #1819: `pnpm exec`, `pnpm dlx`,
+ *   pnpm's fallback word, `pnpx`, `npm exec` / `x`, `npx`, `yarn exec` /
+ *   `dlx`, `bun x`, `bunx`, and the package manager `corepack` runs), and the
+ *   word after each `-exec` / `-execdir` of a `find` that is a program
+ *   ({@link WRAPPER_NAMES}, {@link FIND_EXEC}; `how` is `"wrapper"`, `via`
+ *   the wrapper, the runner's base name with any `@<version>` stripped, or
+ *   `"find -exec"`),
+ *   at the typed level or in a string. A runner's shell-mode string (`npm
+ *   explore` and `bun exec` included) is refused ({@link REFUSED}`.runner`),
+ *   never read; a runner whose options run its program in another directory
+ *   or in several packages, or that runs it at the nearest package root
+ *   (pnpm, yarn, bun), marks it `moves`, and so is everything that program
+ *   runs in turn (`wrapperKind`, {@link MOVED_COMMAND}). Each program a
+ *   second reading of a runner's options finds ({@link runnerReadings}) is
+ *   recorded too, marked `alt`.
  *
  * Each string a shell runs is read one level deep, in the text that shell
  * reads ({@link readLevel}, #1646): its quoting undone, past a {@link
@@ -2198,9 +2835,12 @@ function fedStarts(command, text, fed, programs) {
   let unclosed = false;
   const refused = [];
   // `advice`, where the deny names a safe spelling of its own.
-  const refuse = (form, shape, advice) => {
-    if (!refused.some((r) => r.form === form && r.shape === shape))
-      refused.push(advice ? { form, shape, advice } : { form, shape });
+  // `extra`, facts a reader needs (`read`: a runner string the deck-host ask reads).
+  // `read` is part of a record's identity: a runner string the readers read
+  // never stands in for an unread one of the same shape (CodeRabbit CLI round 4 on #1819).
+  const refuse = (form, shape, advice, extra) => {
+    if (!refused.some((r) => r.form === form && r.shape === shape && Boolean(r.read) === Boolean(extra?.read)))
+      refused.push({ form, shape, ...(advice ? { advice } : {}), ...extra });
   };
   // A startup file `BASH_ENV` or `ENV` names a stream with, wherever either is
   // assigned — a command's prefix, through `env` or `export` (#1659): found in
@@ -2264,7 +2904,7 @@ function fedStarts(command, text, fed, programs) {
   const named = (p) => {
     PROGRAM_WORD.lastIndex = p;
     const name = PROGRAM_WORD.exec(text)?.[0];
-    return WRAPPER_NAMES.has(name) || name === "find" || name === ".";
+    return WRAPPER_NAMES.has(name) || runnerName(name) !== undefined || name === "find" || name === ".";
   };
   if (!fed.length && ![...byName.keys()].some(named))
     return { starts, words, decoded, quotes, quoteKinds, unclosed, refused };
@@ -2314,16 +2954,20 @@ function fedStarts(command, text, fed, programs) {
   // replace, by }` ({@link replaceString}; `undefined` for none), or
   // `undefined` where none does (#1659). Read as the lead is parsed, from the
   // start of `p`'s command: each lead token ({@link leadStep}), an xargs among
-  // them with its own options, and past it a `nice`, `stdbuf`, `winpty` or a
-  // sudo that runs a program to the word each runs, until `p`. So an `xargs`
-  // that is an option's operand (`env -u xargs …`) runs nothing, and a wrapper
-  // after a real one hides nothing (CodeRabbit CLI round 2).
+  // them with its own options, and past it a `nice`, `stdbuf`, `winpty`, a
+  // sudo that runs a program or a package runner (#1819) to the word each
+  // runs, until `p`. So an `xargs` that is an option's operand (`env -u xargs
+  // …`) runs nothing, and a wrapper after a real one hides nothing (CodeRabbit
+  // CLI round 2).
+  // A runner's program is read in every reading of its options (#1819 second
+  // read), so the walk follows each: a stack of `[k, found]`, bounded overall.
   const xargsBefore = (p) => {
-    let k = base.commands.findLast((c) => c <= p) ?? 0;
-    let found;
-    for (let steps = 0; steps < SCANNED_WORDS; steps++) {
+    const todo = [[base.commands.findLast((c) => c <= p) ?? 0, undefined]];
+    for (let steps = 0; todo.length && steps < SCANNED_WORDS; steps++) {
+      let [k, found] = todo.pop();
       k = blanksFrom(text, k);
-      if (k >= p) break;
+      if (k === p) return found;
+      if (k > p) continue;
       const step = leadStep(text, k);
       if (step) {
         if (step.wrapper === "xargs") {
@@ -2332,18 +2976,28 @@ function fedStarts(command, text, fed, programs) {
             options.push(text.slice(w.start, w.end));
           found = { replace: replaceString(options), by: "xargs" };
         }
-        k = step.end;
+        todo.push([step.end, found]);
         continue;
       }
       const e = wordEnd(text, k);
-      if (e <= k) break;
+      if (e <= k) continue;
       const name = programName(decodeWord(text.slice(k, e)))?.name;
-      if (!WRAPPER_NAMES.has(name) && (name !== "sudo" || sudoRunsShell(text, e))) break;
+      const runner = runnerSpec(name ?? "");
+      if (runner) {
+        for (const r of runnerOf(runner, text, e, text.length))
+          if (r.program !== undefined) todo.push([r.program, found]);
+        continue;
+      }
+      if (!WRAPPER_NAMES.has(name) && (name !== "sudo" || sudoRunsShell(text, e))) continue;
       const { program } = commandOf(OPTION_SPECS.get(name) ?? NO_OPTIONS, text, e, text.length);
-      if (program === undefined) break;
-      k = program;
+      if (program !== undefined) todo.push([program, found]);
     }
-    return k === p ? found : undefined;
+    // Past the cap with a path still open, an xargs met on it or ahead of `p`
+    // may fill the shell: its string is not known (CodeRabbit CLI round 4).
+    const start = base.commands.findLast((c) => c <= p) ?? 0;
+    if (todo.length && (todo.some(([, f]) => f) || /(?:^|[\s;&|(])xargs(?=\s)/.test(text.slice(start, p))))
+      return { by: "xargs", unknown: true };
+    return undefined;
   };
   // Where a stdin shell at `p` of the typed text, in the fed span ending at
   // `b`, takes its stdin from around it (#1659 second read): the input
@@ -2543,10 +3197,12 @@ function fedStarts(command, text, fed, programs) {
     N.id = levels.length;
     levels.push(N);
     owner.fill(levels.length - 1, N.from, N.to);
+    // Each later command of the string runs where its first does (#1819).
+    const later = kind.moves ? MOVED_COMMAND : COMMAND;
     N.commands.forEach((s, k) => {
       let e = s;
       while (N.text[e] === " " || N.text[e] === "\t") e++;
-      jobs.push([N, e, k ? COMMAND : kind]);
+      jobs.push([N, e, k ? later : kind]);
     });
     // The commands of each command substitution a POSIX shell's string holds,
     // however deep and inside its double quotes too, are its commands as well
@@ -2566,7 +3222,7 @@ function fedStarts(command, text, fed, programs) {
         for (let k = 0; k < body.length; k++) N.ends[at + from + k] = at + from + B.ends[k];
         for (const c of B.commands) {
           const k = blanksFrom(body, c);
-          if (k < body.length) jobs.push([N, at + from + k, COMMAND]);
+          if (k < body.length) jobs.push([N, at + from + k, later]);
         }
         subs(body, at + from);
       }
@@ -2643,7 +3299,7 @@ function fedStarts(command, text, fed, programs) {
             // wrapper, its word the program whole, quoted or not.
             if (sudoShell(L.text, d, limit)) return refuse(REFUSED.sudo, "sudo …");
             const { program } = commandOf(OPTION_SPECS.get(via), L.text, d, limit);
-            if (program !== undefined) jobs.push([L, program, { how: "wrapper", via }]);
+            if (program !== undefined) jobs.push([L, program, wrapperKind(via, byName.get(p)?.moves)]);
             return;
           }
           // A shell word inside a string is judged with that string's program
@@ -2675,7 +3331,8 @@ function fedStarts(command, text, fed, programs) {
             if (stream.named) return refuse(REFUSED.stdin, stream.shape);
             // Unrefused, it may still run a string of its own (fish's `-C`).
           }
-          const kind = { how: "shell", via };
+          // A shell a runner runs elsewhere runs its string there too (#1819).
+          const kind = byName.get(p)?.moves ? { how: "shell", via, moves: true } : { how: "shell", via };
           // `watch -x` (`--exec`) runs its words as they are, no shell joining
           // them: each is kept one word (#1646).
           const exec = via === "watch" && watchExecs(text, d, r.program);
@@ -2691,7 +3348,10 @@ function fedStarts(command, text, fed, programs) {
           const runs = r.string ?? (join ? r.program : undefined);
           if (fill && runs !== undefined) {
             const filled =
-              fill.replace === undefined ? join !== undefined : readLevel(base, runs, join).text.includes(fill.replace);
+              fill.unknown ||
+              (fill.replace === undefined
+                ? join !== undefined
+                : readLevel(base, runs, join).text.includes(fill.replace));
             if (filled) return refuse(REFUSED.filled, `${fill.by} … ${via} …`, FILLED_ADVICE);
           }
           // Each level the shell runs hears what the shell was given on stdin,
@@ -2719,25 +3379,88 @@ function fedStarts(command, text, fed, programs) {
     if (stream && (!stream.piped || stream.named || pipeFeeds(p)))
       refuse(stream.piped ? REFUSED.stdin : stream.form, stream.shape);
   }
-  // The wrappers and the `find`s among the program words: what each runs, read
-  // in the level that holds it.
+  // The wrappers, the package runners and the `find`s among the program words:
+  // what each runs, read in the level that holds it. A runner's program is a
+  // wrapper's (#1819), marked `moves` when an option runs it in another
+  // directory or in several packages, as is all it runs in turn; its shell
+  // string is refused, never read.
   for (const p of byName.keys()) {
     PROGRAM_WORD.lastIndex = p;
     const name = PROGRAM_WORD.exec(text)?.[0];
-    if (!WRAPPER_NAMES.has(name) && name !== "find") continue;
+    // A runner by its name less a version (`pnpm@9`), which its kind's `via` names.
+    const via = runnerName(name);
+    const runner = via && RUNNER_SPECS.get(via);
+    if (!WRAPPER_NAMES.has(name) && !runner && name !== "find") continue;
     const L = levelAt(p);
     const d = levelIndex(L, p + name.length);
-    if (WRAPPER_NAMES.has(name)) {
+    const moved = byName.get(p)?.moves;
+    if (runner) {
+      // Every reading of its options (#1819 review): a shell string any of
+      // them finds is refused, and each program past the main one is a
+      // second reading's (`alt`), which the deck-host readers do not follow.
+      // At the typed level its words are read from the command itself, at the
+      // same indices, so a quoted word (`npm "exec" …`) is read as bash hands it
+      // over rather than as the mask blanks it (CodeRabbit CLI on #1819).
+      const words = L === base ? command : L.text;
+      const readings = runnerOf(runner, words, d, L.text.length);
+      const [main, ...others] = readings;
+      const string = readings.find((r) => r.string !== undefined && r.execs);
+      // The deck-host ask reads the shell string of pnpm, pnpx, npm and npx itself (`read`).
+      // Only the main reading's string: the readers follow no other (CodeRabbit CLI round 2).
+      const read = { read: ["pnpm", "pnpx", "npm", "npx"].includes(via) && string === main };
+      if (string) {
+        const w = commandWordEnd(words, string.switchAt);
+        const flag = w ? words.slice(w.start, w.end) : "-c";
+        refuse(REFUSED.runner, `${name} … ${clip(flag)} …`, undefined, read);
+        continue;
+      }
+      // npm's `call` set in the environment by a write the command makes, in
+      // any case (#1819 second read, {@link writesNpmCall}).
+      if (runner.envCall && readings.some((r) => r.execs) && writesNpmCall(command, text)) {
+        refuse(REFUSED.runner, `npm_config_call=… ${name} …`);
+        continue;
+      }
+      if (readings.unread !== undefined) {
+        refuse(REFUSED.runnerOptions, `${name} … ${clip(readings.unread)} …`);
+        continue;
+      }
+      if (main.program !== undefined) leads(L, main.program, wrapperKind(via, moved || main.moves));
+      for (const r of others)
+        if (r.program !== undefined && r.program !== main.program)
+          leads(L, r.program, wrapperKind(via, moved || r.moves, true));
+    } else if (WRAPPER_NAMES.has(name)) {
       const { program } = commandOf(OPTION_SPECS.get(name) ?? NO_OPTIONS, L.text, d, L.text.length);
-      if (program !== undefined) leads(L, program, { how: "wrapper", via: name });
+      if (program !== undefined) leads(L, program, wrapperKind(name, moved));
     } else {
       COMMAND_WORD.lastIndex = d;
       for (let exec = false, m; (m = COMMAND_WORD.exec(L.text)); exec = FIND_EXEC.test(m[1]))
-        if (exec) leads(L, COMMAND_WORD.lastIndex - m[1].length, { how: "wrapper", via: "find -exec" });
+        if (exec) leads(L, COMMAND_WORD.lastIndex - m[1].length, wrapperKind("find -exec", moved));
     }
   }
   for (const [L, d, kind] of jobs) leads(L, d, kind);
   return { starts, words, decoded, quotes, quoteKinds, unclosed, refused };
+}
+
+/** An assignment to `npm_config_call` where the text is live ({@link writesNpmCall}). */
+const NPM_CALL_ASSIGNED = /(?<![\w-])npm_config_call\}?\s*\+?=/i;
+/** The same written as a quoted word (`export "npm_config_call=…"`, `env 'npm_config_call=…'`). */
+const NPM_CALL_QUOTED = /["']npm_config_call\s*\+?=/i;
+/** A PowerShell write to an environment variable whose name it may take quoted ({@link envMoves}' kin). */
+const PS_ENV_WRITER = /(?<![\w-])(?:set-item|si|new-item|ni|setenvironmentvariable)(?![\w-])/i;
+
+/**
+ * Whether `command`, whose view text is `text` (masked where the lexer is
+ * sure), writes `npm_config_call`, which npm reads as its `call` (#1819): an
+ * assignment in live text, in any case — a prefix, `export`, `declare -x`,
+ * `typeset -x`, `env NAME=…`, `set -a` then an assignment, PowerShell's
+ * `$env:` and `${env:…}` — or as a quoted word, or a PowerShell `Set-Item`,
+ * `New-Item` or `SetEnvironmentVariable` in a command naming it. A mere
+ * mention (`prettier --check npm_config_call`) is none; a quoted one shaped as
+ * an assignment counts, erring to deny.
+ */
+function writesNpmCall(command, text) {
+  if (!/npm_config_call/i.test(command)) return false;
+  return NPM_CALL_ASSIGNED.test(text) || NPM_CALL_QUOTED.test(command) || PS_ENV_WRITER.test(text);
 }
 
 /** A program word's name from where it starts ({@link fedStarts}): the rewritten text has it plain, right-aligned in its word. */
@@ -2746,6 +3469,19 @@ const PROGRAM_WORD = /[^\s;&|()\x60'"<>]+/y;
 
 /** How a word at command position is the program: after a boundary and a {@link COMMAND_LEAD}. */
 const COMMAND = Object.freeze({ how: "command" });
+/** A command of a string a shell runs in a directory a package runner moved it to (#1819). */
+const MOVED_COMMAND = Object.freeze({ how: "command", moves: true });
+/**
+ * How the word the wrapper `via` runs is the program (#1819): `moves` when a
+ * runner ahead of it runs it elsewhere, `alt` when a runner runs it only in a
+ * second reading of its options ({@link runnerReadings}).
+ */
+const wrapperKind = (via, moves, alt) => ({
+  how: "wrapper",
+  via,
+  ...(moves ? { moves: true } : {}),
+  ...(alt ? { alt: true } : {}),
+});
 
 /**
  * {@link view}'s program words keyed by where each one's rewritten name
@@ -2767,7 +3503,11 @@ function programsByName(text, programs) {
  * — `env A=1 bash`, `timeout 5 sh`, `xargs gh`, assignments, keywords); `{
  * how: "shell", via }` for the first word of a string a shell runs; `{
  * how: "wrapper", via }` for the word a `sudo`, `nice`, `stdbuf` or `winpty`
- * runs or the word after `find -exec` ({@link fedStarts}). A word anywhere else
+ * runs, the program a package runner runs (`pnpm exec`, `npx`, #1819) or the
+ * word after `find -exec` ({@link fedStarts}). Any of them carries `moves:
+ * true` when a runner ahead of it runs it in another directory or in several
+ * packages (`pnpm -C x exec …`), as does every command a string it runs
+ * holds; a git command there is `lost` ({@link gitPlace}). A word anywhere else
  * is an argument (`rg -t sh`, `ls /bin/sh`, `echo gh pr merge 5`, `sudo
  * ./build-jq`, the user of `sudo -u gh`). A position {@link fedStarts}
  * recorded counts even where its word is no program word — an assignment, as
@@ -3124,7 +3864,7 @@ export function view(command) {
     // read only once a wrapper's round has made it a program, so no one round
     // sees them all.
     const refused = new Map();
-    const keep = (f) => f.refused.forEach((r) => refused.set(`${r.form}: ${r.shape}`, r));
+    const keep = (f) => f.refused.forEach((r) => refused.set(`${r.form}: ${r.shape}${r.read ? " (read)" : ""}`, r));
     keep(found);
     for (let round = 0; round < 8 && !(settled = same(found.starts, starts)); round++) {
       starts = found.starts;
@@ -3616,7 +4356,12 @@ function normalisePrograms(command, text, flat, words, raw, extra = new Map(), f
     const edits = [];
     // The first word of each fed string after the anchored positions, so a
     // whole quoted word (`sudo "gh" …`) is read before the word inside its quotes.
-    const positions = [...programPositions(t), ...[...extra].map(([start, kind]) => ({ start, env: false, kind }))];
+    // An anchored position keeps the kind `extra` gives it only where that says a
+    // package runner moved it (`pnpm -C x exec bash -c 'a; git …'`, #1819).
+    const positions = [
+      ...programPositions(t).map((p) => (extra.get(p.start)?.moves ? { ...p, kind: extra.get(p.start) } : p)),
+      ...[...extra].map(([start, kind]) => ({ start, env: false, kind })),
+    ];
     for (const { start, env, kind } of positions) {
       if (seen.has(start) || covered(start)) continue;
       // Where the mask is set aside, a word a fed string holds is read as its
@@ -3793,6 +4538,142 @@ export const unsettled = (command) => view(command).unsettled;
  */
 export const unclosedLead = (command) => view(command).unclosedLead;
 
+/** An `env` at a program position: the typed level, a wrapper's or runner's program, a string's command ({@link envSplitAt}). */
+// Built on first use: `cmd` reads `COMMAND_LEAD`, which is declared further down.
+let ENV_AT;
+
+/**
+ * The shape of the first `env` in `command` that splits a string into a
+ * command (#1819, {@link REFUSED}`.envSplit`), or `undefined`: an `env` at
+ * any program position — typed, run by a wrapper or a package runner, or a
+ * command of a string a shell runs, read in that shell's text where it reads
+ * it differently ({@link matchesAt}) — given `-S` or `--split-string` in any
+ * spelling env takes ({@link ENV_OPTIONS}), itself or an `env` it runs. env
+ * splits the string with its own rules (quotes, `\_`, `\c`, `${VAR}`), a
+ * second reader the stopping rule grants no form nobody types. The match is
+ * judged here whole, so its decoded hit is excused.
+ */
+function envSplitAt(command) {
+  if (!/env/i.test(command)) return undefined;
+  // env glued to a redirection is env too (`env>out.log -S …`, PR #1853).
+  ENV_AT ??= cmd(/env(?=\s|[<>]|&>)/);
+  for (const m of matchesAt(command, ENV_AT)) {
+    excuseDecodedHit(command, ENV_AT, m.occurrence);
+    const text = m.decoded ?? command;
+    const shape = envSplits(text, m.decoded === undefined ? programStart(command, m.program) : 0);
+    if (shape) return shape;
+  }
+  return undefined;
+}
+
+/**
+ * Whether the `env` whose word starts at `from` of `text`, or an `env` it
+ * runs past its assignments (`env -i env -S …`), is given a split string
+ * ({@link envSplitAt}): its options read by {@link readCommand} over {@link
+ * ENV_OPTIONS}, so an option's value spelled `-S` (`env -u -S`, `env -uS`)
+ * is the value it is, each word decoded as bash hands it to env, so a quoted
+ * or escaped `-S` (`env '-S' …`, `env \-S …`) is one (#1819 review). The
+ * shape refused (`env -S …`, or the expanding word, {@link envExpands}), or
+ * `undefined`.
+ */
+function envSplits(text, from) {
+  let i = from;
+  for (let hops = 0; hops < SCANNED_WORDS; hops++) {
+    const own = commandWordEnd(text, i);
+    if (!own) return false;
+    const words = envWords(text, own);
+    // Each word as bash hands it to env, so a quoted or escaped `-S` is one (#1819 review).
+    let k = 0;
+    const r = readCommand(ENV_OPTIONS, () => (k < words.length ? wordValue(words[k++].raw) : undefined));
+    if (r.string !== undefined) return "env -S …";
+    const expanding = envExpands(words);
+    if (expanding) return `env ${clip(expanding)} …`;
+    if (r.program === undefined) return undefined;
+    // Past env's assignments, the program it runs: another env is read the same way.
+    let w = words[r.program];
+    while (w && ASSIGNMENT.test(wordValue(text.slice(w.start, w.end)))) w = commandWordEnd(text, w.end);
+    if (!w || programName(decodeWord(text.slice(w.start, w.end)))?.name !== "env") return undefined;
+    i = w.start;
+  }
+  return undefined;
+}
+
+/**
+ * The first of an `env`'s `words` ({@link envWords}) that may expand to
+ * `-S` or `--split-string` (#1819 review), or `undefined`: an
+ * option word whose option part expands or substitutes (`env "$O" …`, `env
+ * -"$X" …`, `env -i"$X" …`), never the value a valued option takes, in the
+ * next word or attached (`env -u "$X"`, `env -u"$X"`, `env --unset="$X"`);
+ * or the program word itself when it expands and a word follows (`env $O
+ * '…'`), unless an assignment comes first (`env FOO="$X" …`), after which
+ * env reads no option. It reads every option word, one step each, with no
+ * cap: a cap would pass an option past it unread (CodeRabbit CLI round 4 on
+ * #1819), and the walk is linear.
+ */
+function envExpands(words) {
+  for (let n = 0; n < words.length; n++) {
+    const { raw } = words[n];
+    const chars = decodeWord(raw);
+    const v = chars.map((x) => x.c).join("");
+    const o = v.startsWith("-") && v !== "-" ? readOption(ENV_OPTIONS, v) : null;
+    // Past `--` env reads no option: an expanding word there is its program,
+    // judged as one that cannot be read (CodeRabbit CLI on #1819).
+    if (o?.end) return undefined;
+    if (!o) {
+      if (ASSIGNMENT.test(v)) return undefined;
+      return chars.some((x) => x.live) && n + 1 < words.length ? raw : undefined;
+    }
+    // The option's own part: up to its `=`, or through a value letter of a cluster.
+    let cut = v.length;
+    if (v.startsWith("--")) cut = v.includes("=") ? v.indexOf("=") : v.length;
+    else
+      for (let k = 1; k < v.length; k++)
+        if (ENV_OPTIONS.value.includes(v[k])) {
+          cut = k + 1;
+          break;
+        }
+    if (chars.slice(0, cut).some((x) => x.live)) return raw;
+    if (o.value) n++;
+  }
+  return undefined;
+}
+
+/**
+ * The words the `env` whose word is `own` (a {@link commandWordEnd} span of
+ * `text`) is handed, as `{ raw, start, end }`, to the end of its command: its
+ * redirections and their targets taken out, glued to env's word, standalone
+ * or chained (`env>a> -u -S …` hands env `-S …`, PR #1853), through the one
+ * reader of redirections, {@link readRedirection}. A word is handed over
+ * whole, so its span is the word's own.
+ */
+function envWords(text, own) {
+  const word = text.slice(own.start, own.end);
+  // A redirection glued to env's name starts at its first operator character.
+  const glued = word.search(/&>|[<>]/);
+  const rest = glued > 0 ? [word.slice(glued)] : [];
+  let i = own.end;
+  let last;
+  const take = () => {
+    if (rest.length) {
+      last = undefined;
+      return rest.shift();
+    }
+    const w = commandWordEnd(text, i);
+    if (!w) return undefined;
+    i = w.end;
+    last = w;
+    return text.slice(w.start, w.end);
+  };
+  const words = [];
+  for (let w = take(); w !== undefined; w = take()) {
+    const whole = last;
+    w = unglued(w, rest);
+    if (readRedirection(w, take, rest)) continue;
+    if (whole) words.push({ raw: w, start: whole.start, end: whole.start + w.length });
+  }
+  return words;
+}
+
 /**
  * The forms in `command` that hand text to a shell in a way the hook refuses
  * rather than reads (#1659, {@link REFUSED}), each `{ form, shape }`, in the
@@ -3804,11 +4685,14 @@ export const unclosedLead = (command) => view(command).unclosedLead;
  * Elixir's), whose level its own shell judges ({@link view}); and a statement
  * of a script block or subexpression, which bash's reading holds no position
  * for (`ls | % { iex $_ }`), in that typed text and in each PowerShell string
- * ({@link powershellStatementEvals}).
+ * ({@link powershellStatementEvals}). An `env` splitting a string into a
+ * command (`env -S`, {@link envSplitAt}, #1819) is listed last.
  */
 export function refusedForms(command, shell = BASH) {
   const v = view(command);
   const out = [...v.refused];
+  const split = envSplitAt(command);
+  if (split) out.push({ form: REFUSED.envSplit, shape: split });
   const evals = [];
   if (shell === POWERSHELL) {
     const inString = new Set(v.decoded.map(([p]) => p));
@@ -4143,7 +5027,9 @@ function* found(command, re, a, b) {
     if (close !== undefined && m.index + m[0].length > close && !(m = matchWithin(anchored, slice, m.index, close)))
       continue;
     taken.add(program);
-    yield record(m, COMMAND, program);
+    // A program a moving runner's shell runs keeps `moves` (PR #1853).
+    const known = v.byName.get(a + program);
+    yield record(m, known?.moves ? known : COMMAND, program);
   }
   if (!re.inner) return;
   const inner = compiled(re.inner, re, "yd");
@@ -4374,6 +5260,8 @@ function rawMatch(command, { at, indices, kind, program, occurrence, decoded, se
   raw.how = kind.how;
   if (kind.via) raw.via = kind.via;
   if (kind.attached) raw.attached = true;
+  if (kind.moves) raw.moves = true;
+  if (kind.alt) raw.alt = true;
   return raw;
 }
 
@@ -4617,10 +5505,11 @@ export const gitCwd = (command, cwd, re, shell = BASH) => gitPlace(command, cwd,
  * whether its global options or its environment move what it acts on
  * ({@link gitPlaceAt}): `{ dir, movesRepo, movesTree }`. Without `re`, the
  * first git command of the whole command is read. Where a `cd` ahead of it
- * leaves its directory unknown ({@link cwdAt}), `lost` is set, and so are
- * `movesRepo` and `movesTree`, as for anything that hides which repository it
- * acts on; `dir` is then the fallback with every `cd` that names a directory
- * followed (#1646).
+ * leaves its directory unknown ({@link cwdAt}), or a package runner runs it in
+ * another directory or in several packages (the match's `moves`, #1819),
+ * `lost` is set, and so are `movesRepo` and `movesTree`, as for anything that
+ * hides which repository it acts on; `dir` is then the fallback with every
+ * `cd` that names a directory followed (#1646).
  */
 export function gitPlace(command, cwd, re, shell = BASH) {
   const text = trustedMask(command);
@@ -4630,7 +5519,8 @@ export function gitPlace(command, cwd, re, shell = BASH) {
   const m = re ? matchAt(command, re) : null;
   const at = m ? segs.findIndex(([a, b]) => a <= m.program && m.program < b) : -1;
   const index = at >= 0 ? segs[at][0] : command.length;
-  const base = cwdAt(command, cwd, index, shell);
+  // A package runner that runs it in another directory leaves it unknown as a `cd` may (#1819).
+  const base = m?.moves ? undefined : cwdAt(command, cwd, index, shell);
   const [a, b] = at >= 0 ? segs[at] : [0, command.length];
   if (base !== undefined) return gitPlaceAt(command, m ? m.program : a, base, shell, b);
   const fallback = typedDirAt(command, cwd, shell, true)(index);
@@ -4919,10 +5809,12 @@ export function* chainCommands(command, cwd, re, shell = BASH) {
         how: f.kind.how,
         program: f.program,
         occurrence: f.occurrence,
-        ...(lead === undefined ? { lost: true } : {}),
+        // A package runner that runs it elsewhere leaves its directory unknown (#1819).
+        ...(lead === undefined || f.kind.moves ? { lost: true } : {}),
         ...(f.decoded !== undefined ? { decoded: f.decoded } : {}),
         ...(f.kind.via ? { via: f.kind.via } : {}),
         ...(f.kind.attached ? { attached: true } : {}),
+        ...(f.kind.alt ? { alt: true } : {}),
       };
     }
   }
@@ -4985,7 +5877,7 @@ function leadToken(open) {
   // value pattern, repeated for three wrappers, stays short (#1646).
   const value = String.raw`(?!-)(?:[^\s"'\\;&|<>]|"(?:[^"\\]|\\[\s\S])*"|'[^']*'|\\[\s\S])+`;
   // `coproc`, and the name a `coproc NAME { … }` or `coproc NAME ( … )` gives (#1659).
-  return String.raw`(?:(?:if|then|do|else|elif|while|until|!|\{)\s+|coproc\s+(?:[A-Za-z_]\w*\s+(?=[{(]))?|${open}time|command|exec|env|nohup)(?:\s+(?:-[uCSa]|--unset|--chdir|--split-string)\s+${value}|\s+-\S+)*\s+|${open}timeout)(?:\s+(?:-[ks]|--kill-after|--signal)\s+${value}|\s+-\S+)*\s+\d[\d.]*[smhd]?\s+|${open}xargs)(?:\s+-[IdEeLnPs]\s+${value}|\s+-\S+)*\s+|[A-Za-z_]\w*(?:\[[^\]\s]*\])?\+?=${ANGLED_PIECE}*\s+|\d*(?:<<<|[<>]&|&>>?|>>|>\||<>|<|>)\s*${WORD_PIECE}+\s+)`;
+  return String.raw`(?:(?:if|then|do|else|elif|while|until|!|\{)\s+|coproc\s+(?:[A-Za-z_]\w*\s+(?=[{(]))?|${open}time|command|exec|env|nohup)(?:\s+(?:-[uCa]|--unset|--chdir)\s+${value}|\s+-\S+)*\s+|${open}timeout)(?:\s+(?:-[ks]|--kill-after|--signal)\s+${value}|\s+-\S+)*\s+\d[\d.]*[smhd]?\s+|${open}xargs)(?:\s+-[IdEeLnPs]\s+${value}|\s+-\S+)*\s+|[A-Za-z_]\w*(?:\[[^\]\s]*\])?\+?=${ANGLED_PIECE}*\s+|\d*(?:<<<|[<>]&|&>>?|>>|>\||<>|<|>)\s*${WORD_PIECE}+\s+)`;
 }
 
 /**
@@ -4994,7 +5886,7 @@ function leadToken(open) {
  * that open a command list (`if …; then gh pr merge …` would otherwise pass
  * every trap unchecked, #1307 review), and the wrappers that run the next
  * word as a command, with their own options — the ones that take a value
- * (`env -u NAME`, `env -C DIR`, `env -S STRING`, `exec -a NAME`,
+ * (`env -u NAME`, `env -C DIR`, `exec -a NAME`,
  * `timeout -k 5`, `xargs -I {}`) with it, and `timeout`'s duration, and the
  * redirections bash takes ahead of the command name (`2>/dev/null gh …`, #1606
  * review): an optional fd, one operator (`<`, `>`, `>>`, `>|`, `<>`, `&>`,

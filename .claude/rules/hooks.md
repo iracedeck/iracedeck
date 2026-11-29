@@ -30,7 +30,7 @@ A **deny** refuses the call and tells the model why. An **ask** forces the permi
 | `git worktree add ../ir-<n>` where `origin/master` carries no `docs/superpowers/specs/*-issue-<n>-*.md` | ask, unless the issue's labels are readable and carry no `enhancement` | a feature gets its spec before its worktree |
 | `git commit` with a `package.json` while `pnpm-lock.yaml` is dirty and not included | deny | CI's frozen lockfile |
 | a program word that expands or globs (`$GH pr merge`, `$(which git) push`) | deny when any guard would act on it as `gh` or `git` | the hook cannot tell what runs (#1606) |
-| text handed to a shell in a form the lexer does not read: piped in, a script or startup file from a stream (here-string, heredoc, `<(…)`, `/dev/stdin`, `<&3`, PowerShell's `-`), `-EncodedCommand`, `eval`, `sudo -s`, `$'…'`, a string in a string, one `xargs` / `parallel` / `find -exec` fills | deny, before any rule | the lexer reads only the forms agents type (#1659) |
+| text handed to a shell in a form the lexer does not read: piped in, a script or startup file from a stream (here-string, heredoc, `<(…)`, `/dev/stdin`, `<&3`, PowerShell's `-`), `-EncodedCommand`, `eval`, `sudo -s`, `$'…'`, a string in a string, one `xargs` / `parallel` / `find -exec` fills, a package runner's shell string (`npx -c`), `env -S` | deny, before any rule | the lexer reads only the forms agents type (#1659, #1819) |
 | `git commit`, `git worktree add` or a push of the current branch under `--git-dir` / `GIT_DIR` (a commit also under a moved work tree or index) | deny, asking for `git -C <dir>` | the repository is not the tree the hook reads (#1606) |
 | `git commit` recording the Elgato `manifest.json` with a `Debug` key in its `Nodejs` block | deny, naming `pnpm debug:plugin off` | the local inspector switch never ships (#1338) |
 | `git worktree add` anywhere but a sibling of the main checkout, not named `ir-<issue>` or `ir-integration`, or from a stale `origin/master` | deny | sibling worktrees; verify the base commit |
@@ -40,7 +40,7 @@ A **deny** refuses the call and tells the model why. An **ask** forces the permi
 | `updateProjectV2Field` | deny | rewriting the Status options wipes every card's lane |
 | `gh project item-edit`, or a raw write to a Projects v2 item's field or position it can read (the gaps: `hook-internals.md`) | deny, naming the `lib.mjs` helpers | lanes move only through the helpers (`roadmap-board.md`, #1574) |
 | `--fix` on a code-review invocation | deny | report only |
-| `pnpm build --force`, a piped `pnpm build/test/…` without `pipefail`, `pnpm exec vitest`, `pnpm --filter <pkg> <script>` the package lacks, `--body @-`, a short sha on `gh run list --commit`, `jq`, a heredoc carrying a doubled-backslash Windows path, `IRACEDECK_MOCK=0`, `git show <ref/with/slash>:<.dot-path>` without `MSYS_NO_PATHCONV`, `git diff master..X` | deny with the correction | the command-shape traps recorded in memory |
+| `pnpm build --force`, a piped `pnpm build/test/…` without `pipefail`, vitest under any package runner (`pnpm exec vitest`, `npx vitest@latest`, `vitest>log`), `pnpm --filter <pkg> <script>` the package lacks, `--body @-`, a short sha on `gh run list --commit`, `jq`, a heredoc carrying a doubled-backslash Windows path, `IRACEDECK_MOCK=0`, `git show <ref/with/slash>:<.dot-path>` without `MSYS_NO_PATHCONV`, `git diff master..X` | deny with the correction | the command-shape traps recorded in memory |
 
 ## Rules
 
