@@ -6018,6 +6018,14 @@ describe("a package runner's program word reaches every guard (#1819)", () => {
     ["pnpm.cmd exec gh.exe pr merge 7 --squash", "pnpm"],
     [`npx "gh" pr merge 7 --squash`, "npx"],
     ["npx pnpm exec gh pr merge 7 --squash", "pnpm"],
+    // #1819 review, items 1 and 2: an option that may take a value, and npm's `-p`.
+    ["npx --tag x gh pr merge 7", "npx"],
+    ["npx -z x gh pr merge 7", "npx"],
+    ["npm exec --tag x gh pr merge 7", "npm"],
+    ["pnpm --test-pattern x exec gh pr merge 7", "pnpm"],
+    ["pnpm dlx --allow-build x gh pr merge 7", "pnpm"],
+    ["npm exec -p gh pr merge 7", "npm"],
+    ["npm x -p gh pr merge 7", "npm"],
   ];
   it.each(wrapped)("refuses %s as a merge run under its runner", (c, via) =>
     expect(refused(c)).toContain(`it runs under \`${via}\``),
@@ -6047,6 +6055,12 @@ describe("a package runner's program word reaches every guard (#1819)", () => {
     "npm --call 'gh pr merge 7' exec",
     "pnpm exec -c 'gh pr merge 7'",
     "pnpm -c exec 'gh pr merge 7'",
+    // #1819 review, items 4, 7 and 8: an abbreviation, `npm explore`, `bun exec`.
+    "npm exec --cal 'gh pr merge 7'",
+    "npx --cal 'gh pr merge 7'",
+    "pnpm exec --shell 'gh pr merge 7'",
+    "npm explore vitest -- gh pr merge 7",
+    "bun exec 'gh pr merge 7'",
   ])("refuses the runner's shell string %s, typed or in a string", (c) => {
     expect(refused(c)).toContain("(a package runner's shell string)");
     expect(refused(inString(c))).toMatch(STOPPED);
@@ -6059,6 +6073,11 @@ describe("a package runner's program word reaches every guard (#1819)", () => {
     "env -iS'gh pr merge 7'",
     "env --split-string='gh pr merge 7'",
     "env --spl 'gh pr merge 7'",
+    // #1819 review, item 3: the option quoted or escaped.
+    "env '-S' 'gh pr merge 7'",
+    `env "-S" "gh pr merge 7"`,
+    `env -"S" 'gh pr merge 7'`,
+    String.raw`env \-S 'gh pr merge 7'`,
   ])("refuses env's split string %s, typed or in a string", (c) => {
     expect(refused(c)).toContain("(env splitting a string into a command)");
     expect(refused(inString(c))).toMatch(STOPPED);
@@ -6070,9 +6089,10 @@ describe("a package runner's program word reaches every guard (#1819)", () => {
   });
   it("denies an integration push under a runner", () =>
     expect(deny("npx git push origin integration")).toMatch(/never pushed/));
-  it("denies a spec committed under a runner on a feature branch", () =>
+  // npm runs its exec where it was typed, so its git is judged there.
+  it("denies a spec committed under npm's runner on a feature branch", () =>
     expect(
-      deny("pnpm exec git commit -m x", ctx({ branch: () => "ir-1", staged: () => ["docs/superpowers/specs/a.md"] })),
+      deny("npx git commit -m x", ctx({ branch: () => "ir-1", staged: () => ["docs/superpowers/specs/a.md"] })),
     ).toMatch(/never on a feature branch/));
   it("denies a board edit under a runner", () =>
     expect(deny("npx gh project item-edit --id I --field-id F")).toMatch(/lib\.mjs|helper/));
@@ -6084,6 +6104,13 @@ describe("a package runner's program word reaches every guard (#1819)", () => {
     "pnpm -r exec git commit -m x",
     "npm --prefix ../x exec git commit -m x",
     "npx pnpm -C ../x exec git commit -m x",
+    // #1819 review, item 4: an abbreviated moving option.
+    "npm --prefi ../x exec git commit -m x",
+    // Item 6: pnpm, yarn and bun run their program at the nearest package root.
+    "pnpm exec git commit -m x",
+    "pnpx git commit -m x",
+    "yarn exec git commit -m x",
+    "bunx git commit -m x",
   ])("refuses %s as a commit in a directory it cannot name", (c) =>
     expect(deny(c, ctx({ staged: () => ["docs/superpowers/specs/a.md"] }))).toMatch(/package runner/),
   );
@@ -6099,10 +6126,30 @@ describe("a package runner's program word reaches every guard (#1819)", () => {
     "npx git log -1",
     "env -u FOO gh pr view 7",
     "env FOO=1 pnpm exec tsc",
-    "pnpm exec git commit -m x",
+    "npx git commit -m x",
     "pnpm -C ../x exec tsc",
     "npm --call 'gh pr merge 7' run build",
+    // #1819 review: a known switch, an option followed by an option, and a
+    // second reading that finds nothing a rule names.
+    "pnpm --silent exec tsc",
+    "pnpm --stream -r build",
+    "npx -y vitest",
+    "npx --tag x tsc --noEmit",
+    "npm explore vitest",
   ])("passes %s", (c) => passes(c));
+
+  // #1819 review, item 5: what a runner runs is left to its reader only where
+  // that reader reads it.
+  it.each(["npx pnpx streamdeck link", "pnpm exec pnpx streamdeck link", "pnpx streamdeck link"])(
+    "asks for a relink a runner's pnpx runs: %s",
+    (c) => expect(asks(c)).toMatch(/links, unlinks or relinks a deck host/),
+  );
+  it("asks for a runner's host stop in a loop as a watch", () =>
+    expect(asks("while true; do npx taskkill /IM StreamDeck.exe /F; sleep 5; done")).toMatch(
+      /stops or starts a deck host app, again on every pass of its loop/,
+    ));
+  it("asks for a relink a second reading of a runner's options finds", () =>
+    expect(asks("npx --tag x streamdeck link")).toMatch(/links, unlinks or relinks a deck host/));
 
   // Their own rules, judged as before #1819.
   it("keeps the vitest trap and the filter rule's verdicts", () => {

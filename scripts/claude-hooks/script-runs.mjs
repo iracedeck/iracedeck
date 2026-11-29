@@ -216,6 +216,9 @@ const isNode = (t) => binName("node").test(t);
 const isPnpm = (t) => binName("pnpm").test(t);
 const isNpm = (t) => binName("npm").test(t);
 const isNpx = (t) => binName("npx").test(t);
+const isPnpx = (t) => binName("pnpx").test(t);
+/** A runner {@link execRuns} reads in turn, which pnpm's fallback runs too when no script has its name. */
+const isRunner = (t) => isPnpm(t) || isPnpx(t) || isNpm(t) || isNpx(t);
 /**
  * The binaries a `pnpm <bin>`, `pnpm exec` / `dlx`, `npx` or `npm exec` may
  * run that this rule reads; a bare `pnpm <bin>` with no script of that name
@@ -302,7 +305,7 @@ function pnpmRuns(tokens, base, shell) {
   // its script, or the binary of that name when there is no such script.
   if (r.verb !== undefined && !PNPM_RECURSIVE.test(tokens[r.verb])) return execRuns("pnpm", tokens, r, dir, shell);
   const t = tokens[r.program];
-  if (isBinTool(t)) return execRuns("pnpm", tokens, r, dir, shell);
+  if (isBinTool(t) || isRunner(t)) return execRuns("pnpm", tokens, r, dir, shell);
   return [script(r.program, true), ...(r.string === undefined ? [] : shellLines("pnpm", tokens, r, dir))];
 }
 
@@ -428,6 +431,7 @@ function execRuns(name, tokens, r, dir, shell) {
   if (isPnpm(t)) return [...lines, ...pnpmRuns(rest, dir, shell)];
   if (isNpm(t)) return [...lines, ...npmRuns(rest, dir, shell)];
   if (isNpx(t)) return [...lines, ...binRuns(rest, dir, shell)];
+  if (isPnpx(t)) return [...lines, ...binRuns(rest, dir, shell, "pnpx")];
   return lines;
 }
 
@@ -841,17 +845,20 @@ function deckReach(c, cwd, ctx, shell, trail, lostDir = false) {
   // The program a runner this reader reads runs (#1819: the lexer reads it as a
   // wrapper's) is judged through that runner's reader, which knows the
   // directory and the packages it runs in: a match of it here would name the
-  // same run twice. One a runner this reader does not read (`yarn`, `bunx`)
-  // is judged here.
+  // same run twice. Every program these matches name — the Stream Deck CLI and
+  // each of {@link RUNNERS} — is one {@link execRuns} reads; what stops or
+  // starts a host app is not, so those matches are all judged here, and so is
+  // one a runner this reader does not read runs (`yarn`, `bunx`), or a runner
+  // runs only in a second reading of its options (`alt`, #1819 review).
   const mine = (m, re) => {
-    if (m.how !== "wrapper" || !READ_RUNNERS.has(m.via)) return true;
+    if (m.how !== "wrapper" || !READ_RUNNERS.has(m.via) || m.alt) return true;
     excuseDecodedHit(c, re, m.occurrence);
     return false;
   };
   const cli = [...matchesAt(c, STREAMDECK_CLI)]
     .filter((m) => mine(m, STREAMDECK_CLI))
     .map((m) => ({ m, at: m.index + m[0].length, via: m.via }));
-  const hosts = [...chainCommands(c, cwd, HOST_CONTROL, shell)].filter((m) => mine(m, HOST_CONTROL));
+  const hosts = [...chainCommands(c, cwd, HOST_CONTROL, shell)];
   const matches = RUNNERS.flatMap(({ re, read, whole }) =>
     [...chainCommands(c, cwd, re, shell)].filter((m) => mine(m, re)).map((m) => ({ ...m, read, whole, re })),
   );

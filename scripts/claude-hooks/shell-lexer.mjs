@@ -661,36 +661,72 @@ const ENV_OPTIONS = {
  * ask's readers in `script-runs.mjs` cannot disagree on which word is the
  * program or where a shell-mode string is (#1634's rule: one reader of
  * options). On top of {@link OPTION_SPECS}' fields a runner spec has
- * `runner`; `verbs`, its subcommands by name, each `{ spec, exec, script,
- * more, moves }` — an `exec` verb's next word that is no option is the program,
- * a `script` verb's is a script name, a `more` verb (pnpm's `recursive`) reads
- * on under the same spec; `program`, set where the first word that is no
- * option is the program (npx, an exec verb's own spec); `fallback`, set where
- * any word that is not one of the runner's `own` commands is run as a program
- * (pnpm runs an unknown word as `pnpm exec` would, when no script has that
- * name: the lexer cannot read the manifest, so a script name is a program word
- * no rule matches); `moves` and `longMoves`, the options that run the program
- * in another directory or in several packages ({@link fedStarts} marks what it
- * runs `moves`, and a git command there is `lost`); and `stringIsProgram`,
- * pnpm's `-c` / `--shell-mode`, a switch whose string is the words its
- * program word starts, where npm's `-c` / `--call` takes the next word.
+ * `runner`; `verbs`, its subcommands by name, each `{ spec, exec, more,
+ * moves, shell }` — an `exec` verb's next word that is no option is the
+ * program, a `script` spec's is a script name, a `more` verb (pnpm's
+ * `recursive`) reads on under the same spec, and a `shell` verb's string is
+ * the word after that many words that are no option (`npm explore <pkg> --
+ * <command>`, `bun exec '<script>'`), run in a shell; `program`, set where
+ * the first word that is no option is the program (npx, an exec verb's own
+ * spec); `fallback`, set where any word that is not one of the runner's `own`
+ * commands is run as a program (pnpm runs an unknown word as `pnpm exec`
+ * would, when no script has that name: the lexer cannot read the manifest, so
+ * a script name is a program word no rule matches); `moves` and `longMoves`,
+ * the options that run the program in another directory or in several
+ * packages, and `alwaysMoves`, a runner that runs it at the nearest package
+ * root whatever its options (pnpm, yarn, bun; npm runs its exec where it was
+ * typed): {@link fedStarts} marks what it runs `moves`, and a git command
+ * there is `lost`; `stringIsProgram`, pnpm's `-c` / `--shell-mode`, a switch
+ * whose string is the words its program word starts, where npm's `-c` /
+ * `--call` takes the next word; and `switches` and `longSwitches`, the
+ * options it knows take no value.
  *
- * Only an option that truly takes a value is listed as valued: one the table
- * lacks costs a false program word, a false deny at worst, while a switch
- * listed as valued would hide the real program. An option npm takes by an
- * abbreviation (`--pref`) is one the table lacks.
+ * npm and pnpm take an unambiguous abbreviation of a long option (nopt), so a
+ * shell-string or moving option is matched by its prefixes from a few
+ * characters on, over-approximating (`--ca` counts as `--call`). Which option
+ * takes a value the table cannot know for every one: npx takes the next word
+ * as the value of any option that is no known switch, npm and pnpm of any
+ * non-Boolean key. So an option the table does not classify, followed by a
+ * word that is no option, is read both ways ({@link runnerReadings}): as a
+ * switch, the main reading every reader shares, and as taking that word.
  */
+const PNPM_SWITCHES = new Set(
+  (
+    "silent stream parallel recursive workspace-root aggregate-output color reverse sort bail report-summary " +
+    "include-workspace-root fail-if-no-match prod production dev offline prefer-offline ignore-scripts " +
+    "frozen-lockfile use-stderr reporter-hide-prefix help version global if-present shell-emulator"
+  ).split(" "),
+);
 const PNPM_VALUES = {
   value: "CF",
-  long: ["--dir", "--filter", "--filter-prod", "--reporter", "--loglevel", "--workspace-concurrency", "--resume-from"],
+  long: [
+    "--dir",
+    "--filter",
+    "--filter-prod",
+    "--reporter",
+    "--loglevel",
+    "--workspace-concurrency",
+    "--resume-from",
+    "--test-pattern",
+    "--changed-files-ignore-pattern",
+  ],
   string: "c",
-  longString: ["--shell-mode"],
+  longString: prefixes("--shell-mode", 5),
   stringIsProgram: true,
   moves: "CFrw",
-  longMoves: ["--dir", "--filter", "--filter-prod", "--recursive", "--workspace-root"],
+  longMoves: [
+    ...prefixes("--dir", 4),
+    ...prefixes("--filter", 5),
+    "--filter-prod",
+    ...prefixes("--recursive", 5),
+    ...prefixes("--workspace-root", 4),
+  ],
+  switches: "srwhvPDg",
+  longSwitches: PNPM_SWITCHES,
+  alwaysMoves: true,
 };
 const PNPM_EXEC = { ...PNPM_VALUES, runner: true, program: true };
-const PNPM_DLX = { ...PNPM_EXEC, value: "CFp", long: [...PNPM_VALUES.long, "--package"] };
+const PNPM_DLX = { ...PNPM_EXEC, value: "CFp", long: [...PNPM_VALUES.long, "--package", "--allow-build"] };
 const PNPM_RUN = { ...PNPM_VALUES, runner: true, script: true, string: undefined, longString: undefined };
 /**
  * pnpm's own commands (`pnpm install gh` installs a package called gh): a
@@ -719,26 +755,75 @@ const PNPM = {
     ...["recursive", "multi", "m"].map((w) => [w, { more: true, moves: true }]),
   ]),
 };
+/**
+ * npm's Boolean config keys (`@npmcli/config`'s definitions, npm 11.19.0),
+ * the shorthands that expand to no value, and npx's own switches: the options
+ * npm and npx take no value for.
+ */
+const NPM_SWITCHES = new Set(
+  (
+    "all allow-same-version audit bin-links browser bypass-2fa color commit-hooks dangerously-allow-all-scripts " +
+    "description dev diff-ignore-all-space diff-name-only diff-no-prefix diff-text dry-run engine-strict " +
+    "expect-results force foreground-scripts format-package-lock fund git-tag-version global global-style " +
+    "if-present ignore-scripts include-staged include-workspace-root include-attestations init-private " +
+    "install-links json legacy-bundling legacy-peer-deps link long offline omit-lockfile-registry-resolved " +
+    "optional package-lock package-lock-only parseable allow-scripts-pending allow-scripts-pin prefer-dedupe " +
+    "prefer-offline prefer-online production progress provenance read-only rebuild-bundle save save-bundle " +
+    "save-dev save-exact save-optional save-peer save-prod packages-all shrinkwrap sign-git-commit sign-git-tag " +
+    "strict-peer-deps strict-allow-scripts strict-ssl timing unicode update-notifier usage version versions " +
+    "workspaces workspaces-update yes silent quiet verbose local no porcelain readonly iwr ws help desc " +
+    "no-install"
+  ).split(" "),
+);
 const NPM_VALUES = {
-  value: "pwC",
-  long: ["--package", "--workspace", "--prefix", "--loglevel", "--cache", "--userconfig", "--registry"],
+  // `-p` is npm's `--parseable`, a switch; npx alone makes it `--package` ({@link NPX}).
+  value: "wCLm",
+  long: [
+    "--package",
+    "--workspace",
+    "--prefix",
+    "--loglevel",
+    "--cache",
+    "--userconfig",
+    "--registry",
+    "--reg",
+    "--location",
+    "--message",
+    "--shell",
+    "--script-shell",
+  ],
   string: "c",
-  longString: ["--call"],
+  longString: prefixes("--call", 4),
   attachedString: true,
   moves: "Cw",
-  longMoves: ["--prefix", "--workspace", "--workspaces"],
+  longMoves: [...prefixes("--prefix", 5), ...prefixes("--workspace", 4), "--workspaces"],
+  switches: "afglSBDEOPHhvyqsdnp",
+  longSwitches: NPM_SWITCHES,
 };
 const NPM_EXEC = { ...NPM_VALUES, runner: true, program: true };
+/** npx: npm's exec, except that it makes `-p` `--package` (`npm/bin/npx-cli.js`). */
+const NPX = { ...NPM_EXEC, value: "pwCLm", switches: "afglSBDEOPHhvyqsdn" };
 const NPM_RUN = { ...NPM_VALUES, runner: true, script: true, readsOn: true };
+/** `npm explore <pkg> [--] <command>`: the words after the package are a script npm's shell runs, in its folder. */
+const NPM_EXPLORE = { ...NPM_VALUES, runner: true };
 const NPM = {
   ...NPM_VALUES,
   runner: true,
   verbs: new Map([
     ...["exec", "x"].map((w) => [w, { spec: NPM_EXEC, exec: true }]),
     ...["run", "run-script", "rum", "urn"].map((w) => [w, { spec: NPM_RUN }]),
+    ["explore", { spec: NPM_EXPLORE, shell: 1, moves: true }],
   ]),
 };
-const CWD = { value: "", long: ["--cwd"], moves: "", longMoves: ["--cwd"] };
+const CWD = {
+  value: "",
+  long: ["--cwd"],
+  moves: "",
+  longMoves: prefixes("--cwd", 4),
+  switches: "",
+  longSwitches: new Set(["silent", "bun", "quiet", "verbose", "help", "version"]),
+  alwaysMoves: true,
+};
 const YARN_EXEC = { ...CWD, runner: true, program: true };
 const YARN_DLX = { ...YARN_EXEC, value: "p", long: ["--cwd", "--package"] };
 const YARN = {
@@ -750,13 +835,22 @@ const YARN = {
   ]),
 };
 const BUNX = { ...CWD, runner: true, program: true, value: "p", long: ["--cwd", "--package"] };
-const BUN = { ...CWD, runner: true, verbs: new Map([["x", { spec: BUNX, exec: true }]]) };
-/** Each runner's spec by its plain name ({@link runnerSpec}): `pnpx` is `pnpm dlx`, `npx` is `npm exec`. */
+/** `bun exec '<script>'` runs its string in Bun Shell. */
+const BUN_EXEC = { ...CWD, runner: true };
+const BUN = {
+  ...CWD,
+  runner: true,
+  verbs: new Map([
+    ["x", { spec: BUNX, exec: true }],
+    ["exec", { spec: BUN_EXEC, shell: 0 }],
+  ]),
+};
+/** Each runner's spec by its plain name ({@link runnerSpec}): `pnpx` is `pnpm dlx`, `npx` is `npm exec` with npx's `-p`. */
 const RUNNER_SPECS = new Map([
   ["pnpm", PNPM],
   ["pnpx", PNPM_DLX],
   ["npm", NPM],
-  ["npx", NPM_EXEC],
+  ["npx", NPX],
   ["yarn", YARN],
   ["bun", BUN],
   ["bunx", BUNX],
@@ -1047,11 +1141,16 @@ function stdinFrom(op, target, previous) {
  * takes one in the next word); `verb` and `verbs`, the last verb and all of
  * them (`recursive exec`); `execs`, set once it runs a program or a
  * shell-mode string at all (an exec verb, npx, pnpm's fallback); `moves`,
- * set by an option or verb that runs the program elsewhere; `program`;
+ * set by an option or verb that runs the program elsewhere, or by a runner
+ * that runs it at a package root (`alwaysMoves`); `program`;
  * `scriptName`, a script verb's script; `own`, a word the runner runs as
- * its own command (`pnpm install`, `npm test`); and `string` with
- * `switch` and `offset`, its shell-mode string — npm's `-c` / `--call`
- * value wherever it stands, pnpm's `-c` / `--shell-mode` at the program word.
+ * its own command (`pnpm install`, `npm test`); `string` with `switch`
+ * and `offset`, its shell-mode string — npm's `-c` / `--call` value
+ * wherever it stands, pnpm's `-c` / `--shell-mode` at the program word, a
+ * `shell` verb's (`npm explore`, `bun exec`) after its words, `switch`
+ * then the verb; and `unclassified`, the index of each option the spec
+ * does not classify, read as a switch. `forced`, a set of such indices, makes
+ * each take the next word as its value instead ({@link runnerReadings}).
  *
  * The one reader of a shell's, a wrapper's and a package runner's options
  * (#1634, CodeRabbit CLI round 4, #1819): the lexer's {@link commandOf} and
@@ -1059,7 +1158,7 @@ function stdinFrom(op, target, previous) {
  * in `script-runs.mjs` all walk through it, so they cannot disagree on which
  * word is the string or the program.
  */
-export function readCommand(spec, next) {
+export function readCommand(spec, next, forced = undefined) {
   const out = {
     program: undefined,
     string: undefined,
@@ -1077,7 +1176,16 @@ export function readCommand(spec, next) {
   // index, value }`), whether one moves where it runs, its verb and what the
   // runner runs (`execs`).
   if (spec.runner)
-    Object.assign(out, { options: [], moves: false, execs: Boolean(spec.program), verb: undefined, verbs: [] });
+    Object.assign(out, {
+      options: [],
+      moves: Boolean(spec.alwaysMoves),
+      execs: Boolean(spec.program),
+      verb: undefined,
+      verbs: [],
+      unclassified: [],
+    });
+  // A `shell` verb's words before its string (`npm explore <pkg> -- …`), once one is read.
+  let shellAfter;
   const scansOn = Boolean(spec.string || spec.longString || spec.read);
   let options = true;
   let stringNext = false;
@@ -1165,10 +1273,14 @@ export function readCommand(spec, next) {
         stringNext = true;
         stringSwitch = k;
       }
+      // A runner's option the table does not classify: a switch here, and
+      // valued in the reading that forces it (#1819 review).
+      const valued = o.value || Boolean(forced?.has(at));
+      if (spec.runner && !valued && unclassified(spec, w, o)) out.unclassified.push(at);
       // A startup file's value, in the next word or attached: the first stream one names.
-      const value = o.value ? take() : o.startupAt === undefined ? undefined : w.slice(o.startupAt);
-      if (o.value && value === undefined) break;
-      if (spec.runner) out.options.push(o.value ? { index: at, value: k } : { index: at });
+      const value = valued ? take() : o.startupAt === undefined ? undefined : w.slice(o.startupAt);
+      if (valued && value === undefined) break;
+      if (spec.runner) out.options.push(valued ? { index: at, value: k } : { index: at });
       // Before the script word only: one after it is the script's argument
       // (`bash x.sh --rcfile /dev/stdin`, CLI check of be3d79a4b).
       if (o.startup && value !== undefined && !out.startup && out.program === undefined) {
@@ -1191,14 +1303,21 @@ export function readCommand(spec, next) {
     }
     if (spec.runner) {
       const verb = spec.verbs?.get(wordValue(w));
-      if (verb && out.scriptName === undefined) {
+      if (verb && out.scriptName === undefined && shellAfter === undefined) {
         out.verb = k;
         out.verbs.push(k);
-        if (verb.moves) out.moves = true;
+        if (verb.moves || verb.spec?.alwaysMoves) out.moves = true;
         if (verb.more) continue;
         spec = verb.spec;
         if (verb.exec) out.execs = true;
+        if (verb.shell !== undefined) shellAfter = verb.shell;
         continue;
+      }
+      // A `shell` verb's string, past the words ahead of it, run in a shell.
+      if (shellAfter !== undefined) {
+        if (shellAfter-- > 0) continue;
+        Object.assign(out, { string: k, switch: out.verb, execs: true });
+        break;
       }
       // A script verb's script, or one of the runner's own commands: no program.
       // npm reads its options past the script's name too, up to `--`.
@@ -1225,6 +1344,85 @@ export function readCommand(spec, next) {
   // A string switch with no string after it: what runs it supplies one (`xargs bash -c`, #1659).
   if (stringNext && out.string === undefined) out.dangling = true;
   return out;
+}
+
+/**
+ * Whether the option word `w`, read by `spec` (a package runner's) as `o`, is
+ * one the spec does not classify (#1819 review): no value, string or attached
+ * value, and not among its known switches (`switches`, `longSwitches`, a long
+ * one also as `--no-<name>`). npx takes the next word as the value of every
+ * option that is no known switch, npm and pnpm of every non-Boolean key, so
+ * such an option is read both ways ({@link runnerReadings}).
+ */
+function unclassified(spec, w, o) {
+  if (o.value || o.string || o.attached !== undefined) return false;
+  if (w.startsWith("--")) {
+    if (w.includes("=")) return false;
+    const name = w.slice(2);
+    return !spec.long.includes(w) && !spec.longSwitches?.has(name) && !spec.longSwitches?.has(name.replace(/^no-/, ""));
+  }
+  if (!/^-[A-Za-z]/.test(w)) return false;
+  for (const c of w.slice(1)) {
+    if (spec.value.includes(c) || c === spec.string) return false;
+    if (!spec.switches?.includes(c)) return true;
+  }
+  return false;
+}
+
+/** How many readings past the main one {@link runnerReadings} makes, each forcing one more option's value. */
+const RUNNER_READINGS = 4;
+
+/**
+ * Every reading of a package runner's `words` that `spec` gives (#1819
+ * review): the main one, where each option the table does not classify is a
+ * switch ({@link unclassified}) — the one the deck-host readers and the verbs
+ * follow — then, up to {@link RUNNER_READINGS}, one more each forcing the next
+ * such option that a word which is no option follows to take that word as its
+ * value, on top of those forced before. Placing the program wrongly either way
+ * would hide the real one (`npx --tag x gh …` runs `gh` where `--tag` takes
+ * `x`, and `x` where it is a switch), so the lexer reads them all.
+ */
+export function runnerReadings(spec, words) {
+  const read = (forced) => {
+    let i = 0;
+    return readCommand(spec, () => words[i++], forced);
+  };
+  const readings = [read()];
+  const forced = new Set();
+  for (let n = 0; n < RUNNER_READINGS; n++) {
+    const takes = readings
+      .at(-1)
+      .unclassified.find(
+        (k) => !forced.has(k) && words[k + 1] !== undefined && !wordValue(words[k + 1]).startsWith("-"),
+      );
+    if (takes === undefined) break;
+    forced.add(takes);
+    readings.push(read(new Set(forced)));
+  }
+  return readings;
+}
+
+/**
+ * {@link runnerReadings} over the text of a command whose runner word ends at
+ * `from`, its words read up to `limit` as {@link commandOf} reads them, each
+ * reading with text positions: `program`, `string`, `switchAt`, `execs` and
+ * `moves`.
+ */
+function runnerOf(spec, text, from, limit) {
+  const ats = [];
+  const words = [];
+  for (let i = from, w; words.length < SCANNED_WORDS && (w = commandWordEnd(text, i)) && w.end <= limit; i = w.end) {
+    ats.push(w.start);
+    words.push(text.slice(w.start, w.end));
+  }
+  const at = (k, offset = 0) => (k === undefined ? undefined : ats[k] + offset);
+  return runnerReadings(spec, words).map((r) => ({
+    program: at(r.program),
+    string: at(r.string, r.offset),
+    switchAt: at(r.switch),
+    execs: Boolean(r.execs),
+    moves: Boolean(r.moves),
+  }));
 }
 
 /**
@@ -2385,10 +2583,14 @@ const runsIn = (inner, outer) => outer === "" || inner === outer || inner.starts
  *   `dlx`, `bun x`, `bunx`), and the word after each `-exec` / `-execdir`
  *   of a `find` that is a program ({@link WRAPPER_NAMES}, {@link FIND_EXEC};
  *   `how` is `"wrapper"`, `via` the wrapper, the runner or `"find -exec"`),
- *   at the typed level or in a string. A runner's shell-mode string is refused
- *   ({@link REFUSED}`.runner`), never read; one whose options run its program
- *   in another directory or in several packages marks it `moves`, and so is
- *   everything that program runs in turn (`wrapperKind`, {@link MOVED_COMMAND}).
+ *   at the typed level or in a string. A runner's shell-mode string (`npm
+ *   explore` and `bun exec` included) is refused ({@link REFUSED}`.runner`),
+ *   never read; a runner whose options run its program in another directory
+ *   or in several packages, or that runs it at the nearest package root
+ *   (pnpm, yarn, bun), marks it `moves`, and so is everything that program
+ *   runs in turn (`wrapperKind`, {@link MOVED_COMMAND}). Each program a
+ *   second reading of a runner's options finds ({@link runnerReadings}) is
+ *   recorded too, marked `alt`.
  *
  * Each string a shell runs is read one level deep, in the text that shell
  * reads ({@link readLevel}, #1646): its quoting undone, past a {@link
@@ -2970,12 +3172,21 @@ function fedStarts(command, text, fed, programs) {
     const d = levelIndex(L, p + name.length);
     const moved = byName.get(p)?.moves;
     if (runner) {
-      const r = commandOf(runner, L.text, d, L.text.length);
-      if (r.string !== undefined && r.execs) {
-        const w = commandWordEnd(L.text, r.switchAt);
+      // Every reading of its options (#1819 review): a shell string any of
+      // them finds is refused, and each program past the main one is a
+      // second reading's (`alt`), which the deck-host readers do not follow.
+      const [main, ...others] = runnerOf(runner, L.text, d, L.text.length);
+      const string = [main, ...others].find((r) => r.string !== undefined && r.execs);
+      if (string) {
+        const w = commandWordEnd(L.text, string.switchAt);
         const flag = w ? (L === base ? command : L.text).slice(w.start, w.end) : "-c";
         refuse(REFUSED.runner, `${name} … ${clip(flag)} …`);
-      } else if (r.program !== undefined) leads(L, r.program, wrapperKind(name, moved || r.moves));
+        continue;
+      }
+      if (main.program !== undefined) leads(L, main.program, wrapperKind(name, moved || main.moves));
+      for (const r of others)
+        if (r.program !== undefined && r.program !== main.program)
+          leads(L, r.program, wrapperKind(name, moved || r.moves, true));
     } else if (WRAPPER_NAMES.has(name)) {
       const { program } = commandOf(OPTION_SPECS.get(name) ?? NO_OPTIONS, L.text, d, L.text.length);
       if (program !== undefined) leads(L, program, wrapperKind(name, moved));
@@ -2997,8 +3208,17 @@ const PROGRAM_WORD = /[^\s;&|()\x60'"<>]+/y;
 const COMMAND = Object.freeze({ how: "command" });
 /** A command of a string a shell runs in a directory a package runner moved it to (#1819). */
 const MOVED_COMMAND = Object.freeze({ how: "command", moves: true });
-/** How the word the wrapper `via` runs is the program, `moves` when a runner ahead of it runs it elsewhere (#1819). */
-const wrapperKind = (via, moves) => (moves ? { how: "wrapper", via, moves: true } : { how: "wrapper", via });
+/**
+ * How the word the wrapper `via` runs is the program (#1819): `moves` when a
+ * runner ahead of it runs it elsewhere, `alt` when a runner runs it only in a
+ * second reading of its options ({@link runnerReadings}).
+ */
+const wrapperKind = (via, moves, alt) => ({
+  how: "wrapper",
+  via,
+  ...(moves ? { moves: true } : {}),
+  ...(alt ? { alt: true } : {}),
+});
 
 /**
  * {@link view}'s program words keyed by where each one's rewritten name
@@ -4086,7 +4306,8 @@ function envSplitAt(command) {
  * runs past its assignments (`env -i env -S …`), is given a split string
  * ({@link envSplitAt}): its options read by {@link readCommand} over {@link
  * ENV_OPTIONS}, so an option's value spelled `-S` (`env -u -S`, `env -uS`)
- * is the value it is.
+ * is the value it is, each word decoded as bash hands it to env, so a quoted
+ * or escaped `-S` (`env '-S' …`, `env \-S …`) is one (#1819 review).
  */
 function envSplits(text, from) {
   let i = from;
@@ -4095,12 +4316,13 @@ function envSplits(text, from) {
     if (!own) return false;
     const ats = [];
     let j = own.end;
+    // Each word as bash hands it to env, so a quoted or escaped `-S` is one (#1819 review).
     const r = readCommand(ENV_OPTIONS, () => {
       const w = commandWordEnd(text, j);
       if (!w) return undefined;
       ats.push(w);
       j = w.end;
-      return text.slice(w.start, w.end);
+      return wordValue(text.slice(w.start, w.end));
     });
     if (r.string !== undefined) return true;
     if (r.program === undefined) return false;
@@ -4698,6 +4920,7 @@ function rawMatch(command, { at, indices, kind, program, occurrence, decoded, se
   if (kind.via) raw.via = kind.via;
   if (kind.attached) raw.attached = true;
   if (kind.moves) raw.moves = true;
+  if (kind.alt) raw.alt = true;
   return raw;
 }
 
@@ -5250,6 +5473,7 @@ export function* chainCommands(command, cwd, re, shell = BASH) {
         ...(f.decoded !== undefined ? { decoded: f.decoded } : {}),
         ...(f.kind.via ? { via: f.kind.via } : {}),
         ...(f.kind.attached ? { attached: true } : {}),
+        ...(f.kind.alt ? { alt: true } : {}),
       };
     }
   }
