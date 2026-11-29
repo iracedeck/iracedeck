@@ -1167,6 +1167,19 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
    */
   private dialModes = new Map<string, DialMode>();
 
+  /**
+   * The dials on screen that have been delivered settings storing a Mode this
+   * build knows since their appearance — the appearance's own, or any settings
+   * event's, a superseded one included (#1806 review). The default the
+   * appearance persists ({@link persistDialDefault}) expires for such a dial:
+   * its write may be parked behind newer settings and re-run on a later
+   * delivery, and a delivery that dropped the Mode after one that stored it
+   * would otherwise get the appearance's default written over the Mode the
+   * dial remembers. Set before the base re-runs parked writes, cleared at each
+   * appearance and at disappearance.
+   */
+  private dialModeDelivered = new Set<string>();
+
   /** Per key, its image writer (#1653 review): every write to a key goes through it. */
   private keyRenders = new Map<string, KeyRender>();
 
@@ -1272,6 +1285,13 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     // just now would no longer read as empty.
     const dialMode = ev.action.isDial() ? resolvedDialMode(ev.payload.settings) : undefined;
 
+    // A new appearance starts the dial's record afresh: a Mode delivered before
+    // it says nothing about this one, and the appearance's own stored Mode is
+    // delivered with it.
+    this.dialModeDelivered.delete(ev.action.id);
+
+    if (ev.action.isDial()) this.noteDeliveredDialMode(ev.action.id, ev.payload.settings);
+
     await super.onWillAppear(ev);
 
     if (ev.action.isDial()) {
@@ -1324,11 +1344,17 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     this.sdkController.unsubscribe(ev.action.id);
     this.dialSurface.willDisappear(ev.action.id);
     this.dialModes.delete(ev.action.id);
+    this.dialModeDelivered.delete(ev.action.id);
     this.activeContexts.delete(ev.action.id);
     this.dropKeyRender(ev.action.id);
   }
 
   override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<CameraControlsSettings>): Promise<void> {
+    // Before super, which re-runs the writes parked behind these settings: a
+    // Mode they store expires the appearance's default for every later run,
+    // even when this event is itself superseded and the write parks again.
+    if (ev.action.isDial()) this.noteDeliveredDialMode(ev.action.id, ev.payload.settings);
+
     await super.onDidReceiveSettings(ev);
 
     if (ev.action.isDial()) {
@@ -1477,19 +1503,34 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
    * `updateSettings` (#1761): written only while the dial's newest settings
    * still store no Mode, so a stored Mode — the user's or this write's own —
    * is never rewritten, and an echo of it writes nothing. A write behind newer
-   * settings is re-run on them. Called from the appearance alone: a settings
-   * event that drops the Mode reads the remembered one and writes nothing. A
-   * failed write is warned there and never thrown: every read resolves the
-   * same Mode meanwhile.
+   * settings is re-run on them, and expires once any settings delivered to the
+   * dial have stored a Mode ({@link dialModeDelivered}): re-run on a later
+   * delivery that dropped it, it would otherwise write the appearance's Mode
+   * over the newer one the dial remembers. Called from the appearance alone: a
+   * settings event that drops the Mode reads the remembered one and writes
+   * nothing. A failed write is warned there and never thrown: every read
+   * resolves the same Mode meanwhile.
    */
   private async persistDialDefault(ev: IDeckWillAppearEvent<CameraControlsSettings>): Promise<void> {
-    const mode = this.dialModes.get(ev.action.id);
+    const contextId = ev.action.id;
+    const mode = this.dialModes.get(contextId);
 
     if (mode === undefined) return;
 
-    if (await this.updateSettings(ev, dialModeUpdate(mode))) {
-      this.logger.debug(`Dial ${ev.action.id} stores no Mode; persisted its Mode "${mode}"`);
+    const write = dialModeUpdate(mode);
+
+    // Reads state only, so it stays pure for the re-runs `updateSettings` may make.
+    const update = (current: Readonly<Record<string, unknown>>) =>
+      this.dialModeDelivered.has(contextId) ? undefined : write(current);
+
+    if (await this.updateSettings(ev, update)) {
+      this.logger.debug(`Dial ${contextId} stores no Mode; persisted its Mode "${mode}"`);
     }
+  }
+
+  /** Records that settings storing a Mode this build knows reached the dial ({@link dialModeDelivered}). */
+  private noteDeliveredDialMode(contextId: string, settings: unknown): void {
+    if (storedDialMode(settings) !== undefined) this.dialModeDelivered.add(contextId);
   }
 
   /**

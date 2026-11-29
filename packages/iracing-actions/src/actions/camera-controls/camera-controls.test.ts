@@ -6345,6 +6345,81 @@ describe("a Camera Controls dial that stores no Mode (#1806)", () => {
     expect(setSettings).not.toHaveBeenCalled();
   });
 
+  describe("a default write parked behind newer settings (#1806 review)", () => {
+    it("expires once a delivery stores a Mode: a later one that drops it gets no default", async () => {
+      const action = track(new CameraControls());
+      const spies = surfaceModes(action);
+      const { setSettings, event } = dialContext();
+
+      // The appearance is superseded: its default write parks.
+      await action.onWillAppear(event({}, {}, true));
+      // The user's Driving arrives, superseded in turn: the write parks again.
+      await action.onDidReceiveSettings(event({ dial: { mode: "driving" } }, {}, true));
+      // A delivery that dropped the Mode re-runs it: the appearance's Cycle
+      // Camera must not land over the Driving the dial remembers.
+      await action.onDidReceiveSettings(event({ dial: { reverseRotation: true } }));
+
+      expect(setSettings).not.toHaveBeenCalled();
+      expect(modeOf(spies.didReceiveSettings)).toBe("driving");
+    });
+
+    it("expires on a Mode delivered after the stamp's echo, and the echo alone does not expire it", async () => {
+      ContextSettingsActionBase.stampVersion = "3.10.0";
+      const action = track(new CameraControls());
+      const spies = surfaceModes(action);
+      const { setSettings, event } = dialContext();
+
+      // The stamp's echo arrived while the appearance ran: both writes park.
+      await action.onWillAppear(event({}, {}, true));
+      // The echo stores no Mode, and is superseded by the user's Driving.
+      await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0" }, {}, true));
+      await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0", dial: { mode: "driving" } }, {}, true));
+      await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0", dial: { reverseRotation: true } }));
+
+      expect(setSettings).not.toHaveBeenCalled();
+      expect(modeOf(spies.didReceiveSettings)).toBe("driving");
+    });
+
+    it("still writes the default for a dial that never had a Mode when the stamp's echo arrives first", async () => {
+      ContextSettingsActionBase.stampVersion = "3.10.0";
+      const action = track(new CameraControls());
+      const spies = surfaceModes(action);
+      const { setSettings, event } = dialContext();
+
+      await action.onWillAppear(event({}, {}, true));
+      expect(setSettings).not.toHaveBeenCalled();
+
+      await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0" }));
+
+      expect(setSettings).toHaveBeenCalledExactlyOnceWith({ addedWithVersion: "3.10.0", dial: { mode: "camera" } });
+      expect(modeOf(spies.didReceiveSettings)).toBe("camera");
+    });
+
+    it("expires for a dial whose appearance stored a Mode, so a later drop never gets it written back", async () => {
+      const action = track(new CameraControls());
+      const spies = surfaceModes(action);
+      const { setSettings, event } = dialContext();
+
+      await action.onWillAppear(event({ addedWithVersion: "3.10.0", dial: { mode: "track-order" } }, {}, true));
+      await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0", dial: { mode: "driving" } }, {}, true));
+      await action.onDidReceiveSettings(event({ addedWithVersion: "3.10.0", dial: { reverseRotation: true } }));
+
+      expect(setSettings).not.toHaveBeenCalled();
+      expect(modeOf(spies.didReceiveSettings)).toBe("driving");
+    });
+
+    it("starts afresh at the next appearance: a Mode delivered before it does not expire its default", async () => {
+      const action = track(new CameraControls());
+      const { setSettings, event } = dialContext();
+
+      await action.onWillAppear(event({ dial: { mode: "driving" } }));
+      await action.onWillDisappear(event({ dial: { mode: "driving" } }));
+      await action.onWillAppear(event({}));
+
+      expect(setSettings).toHaveBeenCalledExactlyOnceWith({ dial: { mode: "camera" } });
+    });
+  });
+
   it("reads the resolved Mode on every input while the write has not landed", async () => {
     const action = track(new CameraControls());
     const spies = surfaceModes(action);
