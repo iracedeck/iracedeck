@@ -1146,9 +1146,9 @@ const SEEDED_TICK: TelemetryStep = { patch: {}, tick: true };
  * would had the run gone through. That it stays SILENT rests on the run's
  * opening step asking for a tick (see {@link TelemetryStep}): the translator
  * has then entered the replay, so the seeding tick takes the arrangement for
- * its baseline instead of the close announcing it. A run whose closing bracket also hands back
- * a car (the autofuel takeover, the empty stop, the two limiter cuts) carries
- * that bracket as its teardown instead.
+ * its baseline instead of the close announcing it. A run whose closing
+ * bracket also hands back a car (the autofuel takeover, the empty stop, the
+ * two limiter cuts) carries that bracket as its teardown instead.
  */
 const CLOSE_REPLAY_TEARDOWN: readonly TelemetryStep[] = [
   { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
