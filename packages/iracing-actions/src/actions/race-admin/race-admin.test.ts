@@ -1211,14 +1211,14 @@ describe("RaceAdmin", () => {
         const action = new RaceAdmin();
         const { event, written } = selectorContext();
 
-        await action.onWillAppear(event({ ...legacySelector, addedWithVersion: "1.15.0" }));
+        await action.onWillAppear(event({ ...legacySelector, addedWithVersion: "1.14.0" }));
 
         const final = written().at(-1);
 
         expect(written()).toHaveLength(2);
         expect(final).toEqual({
           ...legacySelector,
-          addedWithVersion: "1.15.0",
+          addedWithVersion: "1.14.0",
           driverTarget: "viewed-car",
           _deviceProfiles: raceAdminEntries,
         });
@@ -1253,6 +1253,27 @@ describe("RaceAdmin", () => {
           { ...legacySelector, addedWithVersion: "3.10.0" },
           { ...legacySelector, addedWithVersion: "3.10.0", _deviceProfiles: raceAdminEntries },
         ]);
+      });
+
+      it("keeps the type-in-chat default on a new key across its later settings events (#1817)", async () => {
+        // The PI never stores the driverTarget default, so every event after the
+        // first carries this appearance's stamp and no driverTarget: the host's
+        // echo of the stamp, a PI change, and the key's next appearance.
+        ContextSettingsActionBase.stampVersion = "3.10.0";
+        const action = new RaceAdmin();
+        const { event, written } = selectorContext();
+        const stamped = { ...legacySelector, addedWithVersion: "3.10.0" };
+
+        await action.onWillAppear(event(legacySelector));
+        await action.onDidReceiveSettings(event(stamped));
+        await action.onDidReceiveSettings(event({ ...stamped, selectorPage: "1" }));
+        await action.onWillAppear(event({ ...stamped, _deviceProfiles: raceAdminEntries }));
+
+        expect(written().length).toBeGreaterThan(0);
+
+        for (const settings of written()) expect(settings).not.toHaveProperty("driverTarget");
+
+        expect(action["getContextSettings"]("ctx-sel")).not.toHaveProperty("driverTarget");
       });
 
       it("never writes the list when newer settings in another Mode have arrived", async () => {
@@ -1726,12 +1747,12 @@ describe("RaceAdmin", () => {
     });
 
     it("backfills driverTarget=viewed-car for pre-existing buttons that never wrote useViewedCar", async () => {
-      // Regression for CodeRabbit catch on PR #495: v1.15 buttons whose users
-      // never toggled the "Use Viewed Car" checkbox have neither useViewedCar
-      // nor driverTarget in saved settings. Without backfill they'd silently
-      // flip to the new "type-in-chat" default.
+      // Regression for CodeRabbit catch on PR #495: pre-1.15.0 buttons whose
+      // users never toggled the "Use Viewed Car" checkbox have neither
+      // useViewedCar nor driverTarget in saved settings. Without backfill
+      // they'd silently flip to the new "type-in-chat" default.
       const action = new RaceAdmin();
-      const ev = makeWillAppearEvent({ mode: "dq-driver", addedWithVersion: "1.15.0" });
+      const ev = makeWillAppearEvent({ mode: "dq-driver", addedWithVersion: "1.14.0" });
 
       await action.onWillAppear(ev as never);
 
@@ -1740,6 +1761,15 @@ describe("RaceAdmin", () => {
       const persisted = setSettings.mock.calls[0]![0];
       expect(persisted.driverTarget).toBe("viewed-car");
       expect(persisted.useViewedCar).toBeUndefined();
+    });
+
+    it("does not backfill a button added at or after 1.15.0 (#1817)", async () => {
+      const action = new RaceAdmin();
+      const ev = makeWillAppearEvent({ mode: "dq-driver", addedWithVersion: "1.15.0" });
+
+      await action.onWillAppear(ev as never);
+
+      expect(ev.action.setSettings).not.toHaveBeenCalled();
     });
 
     it("does not persist for a fresh button with no addedWithVersion and no useViewedCar", async () => {

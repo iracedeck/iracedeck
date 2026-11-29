@@ -289,16 +289,12 @@ export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
    * `parseSettings`, so it doesn't block functionality.
    *
    * Whether the key needs migrating is judged first on the settings the host
-   * delivered, not on the record. That reproduces the decision made before
-   * #1761; it does not fix it. By the time this runs, `BaseAction` has put
-   * this appearance's `addedWithVersion` stamp into the record, so judged on
-   * the record a fresh key's first event would read as an implicit-legacy key
-   * and be backfilled to `viewed-car`; judged on the payload, that first event
-   * keeps the `type-in-chat` default. Only the first event: any later event
-   * whose payload carries the stamp but no `driverTarget` still passes the
-   * implicit-legacy case and is backfilled to `viewed-car`, exactly as before
-   * #1761 — the host's echo of the stamp write, on a host that echoes, or the
-   * key's next appearance when the PI never stored a `driverTarget`.
+   * delivered, then applied to the record, which by now also holds this
+   * appearance's `addedWithVersion` stamp from `BaseAction`. A stamp alone
+   * does not make a key implicit legacy; only one below 1.15.0 does (#1817).
+   * So a new key keeps the `type-in-chat` default on every later event too —
+   * the host's echo of the stamp, a PI change, its next appearance — although
+   * the PI never stores a `driverTarget`.
    */
   private async persistMigratedSettings(
     ev: IDeckWillAppearEvent<RaceAdminSettings> | IDeckDidReceiveSettingsEvent<RaceAdminSettings>,

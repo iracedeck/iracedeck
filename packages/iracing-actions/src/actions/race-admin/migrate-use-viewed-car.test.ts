@@ -75,23 +75,81 @@ describe("migrateUseViewedCarToDriverTarget", () => {
     expect(result.migrated).toEqual({});
   });
 
-  it("backfills viewed-car when addedWithVersion is present but useViewedCar is absent", () => {
-    // Pre-existing v1.15 button: user never toggled the "Use Viewed Car" checkbox,
-    // so useViewedCar was never persisted to Stream Deck storage. addedWithVersion
-    // tells us the button has been loaded before — preserve the prior viewed-car
-    // intent rather than silently flipping to the new "type-in-chat" default.
+  it("backfills viewed-car for a key added before 1.15.0 that never wrote useViewedCar", () => {
+    // Pre-#491 button: the user never toggled the "Use Viewed Car" checkbox, so
+    // useViewedCar was never persisted to Stream Deck storage. A stamp below
+    // 1.15.0 proves the key was added under the old viewed-car default —
+    // preserve that intent rather than flipping to the "type-in-chat" default.
     const result = migrateUseViewedCarToDriverTarget({
       mode: "dq-driver",
-      addedWithVersion: "1.15.0",
+      addedWithVersion: "1.14.0",
     });
 
     expect(result.changed).toBe(true);
     expect(result.migrated).toEqual({
       mode: "dq-driver",
-      addedWithVersion: "1.15.0",
+      addedWithVersion: "1.14.0",
       driverTarget: "viewed-car",
     });
   });
+
+  it.each(["0.0.0", "1.13.1", "1.14.9", "1.15.0-rc.0", "1.15.0-rc.1"])(
+    "treats a key stamped %s (below 1.15.0) as implicit legacy",
+    (addedWithVersion) => {
+      const result = migrateUseViewedCarToDriverTarget({ mode: "dq-driver", addedWithVersion });
+
+      expect(result.changed).toBe(true);
+      expect(result.migrated.driverTarget).toBe("viewed-car");
+    },
+  );
+
+  it.each(["1.15.0", "1.15.1", "1.16.0", "3.10.0", "3.10.0-dev.1"])(
+    "keeps the type-in-chat default for a key stamped %s (#1817)",
+    (addedWithVersion) => {
+      // The PI never stores the driverTarget default, so a key added at or
+      // after 1.15.0 reaches every later settings event with its stamp and no
+      // driverTarget. That must not read as a pre-#491 key.
+      const result = migrateUseViewedCarToDriverTarget({ mode: "dq-driver", addedWithVersion });
+
+      expect(result.changed).toBe(false);
+      expect(result.migrated).toEqual({ mode: "dq-driver", addedWithVersion });
+    },
+  );
+
+  it("never backfills a post-1.15.0 key, however many settings events it sees (#1817)", () => {
+    let settings: Record<string, unknown> = { mode: "dq-driver", addedWithVersion: "3.10.0" };
+
+    for (let event = 0; event < 3; event++) {
+      const { migrated, changed } = migrateUseViewedCarToDriverTarget(settings);
+
+      expect(changed).toBe(false);
+      settings = { ...migrated, mode: event % 2 === 0 ? "black-flag" : "dq-driver" };
+    }
+
+    expect(settings).not.toHaveProperty("driverTarget");
+  });
+
+  it.each([["not-a-version"], [""], [115], [null], [true]])(
+    "does not treat an unparsable stamp (%j) as implicit legacy",
+    (addedWithVersion) => {
+      const result = migrateUseViewedCarToDriverTarget({ mode: "dq-driver", addedWithVersion });
+
+      expect(result.changed).toBe(false);
+      expect(result.migrated).toEqual({ mode: "dq-driver", addedWithVersion });
+    },
+  );
+
+  it.each([["viewed-car"], ["specific"], ["type-in-chat"]])(
+    "never touches an explicit driverTarget (%s), whatever the stamp",
+    (driverTarget) => {
+      for (const addedWithVersion of ["1.14.0", "3.10.0"]) {
+        const result = migrateUseViewedCarToDriverTarget({ driverTarget, addedWithVersion });
+
+        expect(result.changed).toBe(false);
+        expect(result.migrated).toEqual({ driverTarget, addedWithVersion });
+      }
+    },
+  );
 
   it("does not backfill for a fresh button (no addedWithVersion, no useViewedCar)", () => {
     // Brand-new button placed under the new build — let the schema default
@@ -107,7 +165,7 @@ describe("migrateUseViewedCarToDriverTarget", () => {
     // useViewedCar=false, that explicit choice must be preserved as "specific"
     // — not overwritten with the implicit-legacy "viewed-car" backfill.
     const result = migrateUseViewedCarToDriverTarget({
-      addedWithVersion: "1.15.0",
+      addedWithVersion: "1.14.0",
       useViewedCar: false,
       carNumber: "42",
     });
