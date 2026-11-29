@@ -8,7 +8,7 @@ This file is the overview: what the package owns, where, and the conventions a c
 
 - It is the bus's only source of sim events. A future sim adapter is a parallel sibling emitting the same catalog. The one exception is `telemetryReadout.requested`, which the deck layer publishes, not a translator.
 - It is not the only reader of `@iracedeck/iracing-sdk` telemetry: actions read the SDK controller directly through `deck-iracing`'s `SimIRacingAction`, and part of the `audio-scenarios` catalog reads raw telemetry through the `getLatestTelemetry` dependency `race-engineer-wiring` fills by way of `SimRuntime`, never by importing this package (#1378). `TelemetryData` is re-exported as a type so those consumers name the tick's shape without importing `iracing-sdk`. The measured leaks are on the Architecture page's "Seams & where the abstraction leaks" (#1351).
-- A reader outside the translator gets a sim-neutral `SimRuntime` member, never a getter that exposes iRacing's shapes; the catalog holds no iRacing session strings.
+- A reader outside the translator gets a sim-neutral `SimRuntime` member, never a getter that exposes iRacing's shapes, the one exception being the raw telemetry `getLatestTelemetry` hands the catalog through `SimRuntime` (above, #1378); the catalog holds no iRacing session strings.
 
 ## What it owns besides the events
 
