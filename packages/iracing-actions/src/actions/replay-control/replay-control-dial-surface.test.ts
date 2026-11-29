@@ -2514,6 +2514,35 @@ describe("ReplayControlDialSurface", () => {
       expect(shownValue(lastBox(ctx))).toBe("");
     });
 
+    it("a MY CAR preview goes when the session info stops naming the player's car, with the telemetry still there", async () => {
+      host.canJumpToMyCar.mockReturnValue(true);
+      const { surface, ctx, d } = await liveDial({ mode: "car-number", longPressAction: "jump-to-my-car" });
+
+      surface.down(ctx as never, d);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(shownValue(lastBox(ctx))).toBe("MY CAR");
+
+      // Still held, telemetry still flowing: the release would now send nothing.
+      host.canJumpToMyCar.mockReturnValue(false);
+      surface.onTick(ctx.id, tickOf());
+      await settle();
+
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+      expect(shownValue(lastBox(ctx))).not.toBe("MY CAR");
+      expect(surface["contextsState"].get(ctx.id)?.preview).toBeNull();
+
+      // The car back before the release brings no stale text back.
+      host.canJumpToMyCar.mockReturnValue(true);
+      surface.onTick(ctx.id, tickOf());
+      await settle();
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+
+      host.canJumpToMyCar.mockReturnValue(false);
+      await surface.up(ctx.id);
+      await settle();
+      expect(host.jumpToMyCar).not.toHaveBeenCalled();
+    });
+
     it("a waiting camera switch still goes out when the replay is left while it waits", async () => {
       // In a replay, a jump of the plugin's under way: the turn waits behind it.
       env.telemetry = { ...replayAt(PAUSED), ReplayFrameNum: 600, CamCarIdx: 2 } as TelemetryData;

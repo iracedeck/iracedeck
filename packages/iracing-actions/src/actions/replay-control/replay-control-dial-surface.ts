@@ -1468,26 +1468,25 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
   }
 
   /**
-   * The hold preview to draw, revalidated on every render (#1806): the
-   * preview showing while its own long-press gesture can still act
-   * ({@link canAct} with the GESTURE's `live`, never the rotation mode's,
+   * The hold preview to draw, revalidated on every render (#1806): a preview
+   * showing is worked out again ({@link resolvePreview}), so it reads what
+   * the release would do now — while its own long-press gesture can still
+   * act ({@link canAct} with the GESTURE's `live`, never the rotation mode's,
    * since a live camera gesture can sit on a replay-only mode and a
-   * replay-only gesture on a live one). One whose gesture can no longer act —
-   * a replay left mid-hold under Set 1x and Play — is cleared, not only
-   * hidden: its release will do nothing, so the box must not claim an
-   * outcome, and a replay coming back before the release does not bring a
-   * stale text back. The release reverts as usual.
+   * replay-only gesture on a live one) and its own preview still resolves
+   * (Jump to My Car's MY CAR only while the session info names the player's
+   * car). One that no longer does — a replay left mid-hold under Set 1x and
+   * Play, the player's car gone — is cleared, not only hidden: its release
+   * will do nothing, so the box must not claim an outcome, and a replay or
+   * car coming back before the release does not bring a stale text back. The
+   * release reverts as usual.
    */
   private shownPreview(ctx: ReplayControlDialContext): DialPendingPreview | null {
     if (ctx.preview === null) return null;
 
-    const gesture = resolveDialGesture(ctx.dial.longPressAction, ctx.dial.mode);
+    ctx.preview = this.resolvePreview(ctx);
 
-    if (gesture !== null && this.canAct(GESTURES[gesture].live)) return ctx.preview;
-
-    ctx.preview = null;
-
-    return null;
+    return ctx.preview;
   }
 
   /**
