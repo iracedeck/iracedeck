@@ -26,31 +26,53 @@ const RACE_ENGINEER_FLOOR = 15_000;
 
 // The soft ceiling `.claude/CLAUDE.md` states for a package CLAUDE.md: an overview, not a
 // record of every decision. Files already above it when the ceiling was set are named here,
-// each one a debt to trim; a new file above it fails, and so does a name here whose file has
-// come back under the ceiling (take it off the list).
+// each one a debt to trim, with a cap it may not grow past: its size then plus the branches
+// in flight, rounded up. A debt only ever shrinks: lower its cap when you trim it, never raise
+// it. A new file above the ceiling fails, and so does a name here whose file has come back
+// under the ceiling (take it off the list).
 const PACKAGE_CLAUDE_MD_CEILING = 40_000;
-const OVER_CEILING = new Set(["audio-assets", "deck-core", "iracing-actions", "replay-engine", "scenario-harness"]);
+const OVER_CEILING = new Map([
+  ["audio-assets", 72_000],
+  ["deck-core", 64_000],
+  ["iracing-actions", 48_000],
+  ["replay-engine", 55_000],
+  ["scenario-harness", 75_000],
+]);
 
-/** The `paths` globs of a rule, or null when it has none (it loads in every session). */
-function pathsOf(text) {
+/**
+ * The `paths` globs of a rule, or null when it has none (it loads in every session). Only the
+ * block-list form the repo writes is read; any other spelling of `paths:` throws, because a
+ * rule whose globs went unread would drop out of every load silently.
+ */
+function pathsOf(name, text) {
   if (!text.startsWith("---\n")) return null;
-  const fm = text.slice(4, text.indexOf("---", 4));
-  if (!fm.includes("paths:")) return null;
-  return [...fm.matchAll(/^\s*-\s*["']?([^"'\n]+?)["']?\s*$/gm)].map((m) => m[1]);
+  const lines = text.slice(4, text.indexOf("---", 4)).split("\n");
+  const at = lines.findIndex((l) => /^paths:/.test(l));
+  if (at === -1) return null;
+  if (lines[at].trim() !== "paths:")
+    throw new Error(`${name}: write \`paths:\` as a block list, one "- glob" per line`);
+  const globs = [];
+  for (const line of lines.slice(at + 1)) {
+    const item = /^\s+-\s+["']?([^"'\n]+?)["']?\s*$/.exec(line);
+    if (!item) break;
+    globs.push(item[1]);
+  }
+  if (globs.length === 0) throw new Error(`${name}: \`paths:\` lists no glob`);
+  return globs;
 }
 
 const rules = readdirSync(rulesDir)
   .filter((name) => name.endsWith(".md"))
   .map((name) => {
     const text = readFileSync(join(rulesDir, name), "utf-8").replace(/\r\n/g, "\n");
-    return { name, size: text.length, paths: pathsOf(text) };
+    return { name, size: text.length, paths: pathsOf(name, text) };
   });
 const scopedRules = rules.filter((r) => r.paths !== null);
 
 // Tracked files only, read once: walking the tree took seconds under a full-suite load (#1818).
 const trackedFiles = execFileSync("git", ["ls-files", "-z", "packages"], { cwd: repoRoot, encoding: "utf8" })
   .split("\0")
-  .filter(Boolean);
+  .filter((f) => f !== "" && existsSync(join(repoRoot, f)));
 
 /** The literal head of a glob, up to its first wildcard: a cheap filter before the real match. */
 const literalHead = (glob) => glob.slice(0, glob.search(/[*?[{]/) === -1 ? glob.length : glob.search(/[*?[{]/));
@@ -124,8 +146,22 @@ describe("on-demand instruction load", () => {
       unlisted,
       `over the ${PACKAGE_CLAUDE_MD_CEILING}-char ceiling: trim what restates a spec or the code`,
     ).toEqual([]);
-    const stale = [...OVER_CEILING].filter((pkg) => !over.some((s) => s.pkg === pkg));
+    const grown = over
+      .filter((s) => OVER_CEILING.has(s.pkg) && s.size > OVER_CEILING.get(s.pkg))
+      .map((s) => `${s.pkg} (${s.size} > ${OVER_CEILING.get(s.pkg)})`);
+    expect(grown, "a listed debt grew past its cap: trim what restates a spec or the code").toEqual([]);
+    const stale = [...OVER_CEILING.keys()].filter((pkg) => !over.some((s) => s.pkg === pkg));
     expect(stale, "back under the ceiling (or gone): remove from OVER_CEILING").toEqual([]);
+  });
+
+  it("finds no rule file in a subfolder of .claude/rules", () => {
+    // Claude Code loads `.claude/rules/` recursively, while both budget tests read its top
+    // level only, so a rule in a subfolder would load unmeasured. Entry files read on demand
+    // belong outside it, as `docs/race-engineer-callout-examples/` does.
+    const nested = readdirSync(rulesDir, { recursive: true, withFileTypes: true })
+      .filter((e) => e.isFile() && e.name.endsWith(".md") && e.parentPath !== rulesDir)
+      .map((e) => join(e.parentPath, e.name));
+    expect(nested).toEqual([]);
   });
 });
 
