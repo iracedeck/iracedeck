@@ -214,6 +214,10 @@ describe("ContextEventOrder", () => {
     });
 
     it("an input behind an appear does not wait for the input ahead of it", async () => {
+      // A fake clock: both presses wait behind the appear, so press-2 keeps the gap it arrived after press-1 with
+      // (`keepsSpacing`). On a real clock a 1 ms deschedule between the two enqueues put press-2 on a timer that
+      // fired after the flush (#1818); here the gap is exactly 0. The spacing has its own tests below.
+      useFakeClock();
       const { calls, enqueue } = createRecorder();
       const appear = gate();
       const press = gate();
@@ -223,13 +227,14 @@ describe("ContextEventOrder", () => {
       enqueue("ctx", "keyDown", { label: "press-2" });
 
       appear.open();
-      await flush();
+      await vi.advanceTimersByTimeAsync(0);
 
-      // Both ran after the appear; the second did not wait for the first's gate.
+      // Both ran after the appear; the second did not wait for the first's gate, nor for a spacing timer.
       expect(calls).toEqual(["willAppear", "willAppear:done", "press-1", "press-2", "press-2:done"]);
+      expect(vi.getTimerCount()).toBe(0);
 
       press.open();
-      await flush();
+      await vi.advanceTimersByTimeAsync(0);
 
       expect(calls.at(-1)).toBe("press-1:done");
     });
