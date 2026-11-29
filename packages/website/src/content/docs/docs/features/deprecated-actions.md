@@ -90,7 +90,7 @@ The whole action is replaced by [Camera Controls](/docs/actions/view-camera/came
 
 1. Add the replacement action, named in the banner and the tables above, to your deck in place of the old key or dial.
 2. Set what the banner names, the **Mode** or on a dial a gesture slot (Press Action, Long Press, Tap Display or Long Touch), to the value it names; a moved gesture goes in the same slot it held. For Camera Cycle (Legacy) on a Mode that stays in Camera Controls, give it the same Mode and settings the old key had; on a car Mode that moved to Replay Control, use the Mode the banner names.
-3. Copy over anything else you changed on the old key or dial, such as its title or colours, and on a dial every gesture it uses, not only the one the banner names.
+3. Copy over anything else you changed on the old key or dial, such as its title or colours, and on a dial every gesture it uses, not only the one the banner names. Auto Group on/off and Change Camera have no Replay Control gesture: keep them on a Camera Controls dial set to Cycle Camera, Cycle Sub-Camera or Cycle Driving Camera.
 4. Remove the old key or dial.
 
 If only a dial's gesture moved, keep the dial: put the gesture on a Replay Control dial and set the old slot to None, rather than removing the dial.
