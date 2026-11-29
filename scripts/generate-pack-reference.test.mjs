@@ -68,7 +68,17 @@ describe("pack-reference.json", () => {
     await distExists.compute(() => existsSync(path.join(repoRoot, "packages/audio-scenarios/dist/index.js")));
     await builderType.compute(async () => typeof (await importAudioScenarios()).buildPackReference);
     await expected.compute(async () => serializePackReferenceData(await buildPackReferenceData()));
-    await withheld.compute(() => packReferenceWithheld());
+    // The withheld features come from the built pit-crew catalog: when it is missing, name the fix rather than
+    // failing with a bare module-not-found.
+    await withheld.compute(() => {
+      if (!existsSync(path.join(repoRoot, "packages/audio-scenarios/dist/catalog/pit-crew/index.js"))) {
+        throw new Error(
+          "packages/audio-scenarios/dist is missing its pit-crew catalog — this test reads the BUILT package. Run `pnpm build` first.",
+        );
+      }
+
+      return packReferenceWithheld();
+    });
   }, PACK_REFERENCE_SETUP_TIMEOUT_MS);
 
   it("matches what the catalog, the bundled script and the bundled voice build", () => {
