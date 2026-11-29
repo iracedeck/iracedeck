@@ -1349,11 +1349,10 @@ export type SimEventMap = {
       /** True iff the current session has more than one car class on track. */
       isMultiClass?: boolean;
       /**
-       * True iff a car ahead of the player was held at its last place on track (it
-       * left the world or was towed), or was released from that hold and dropped
-       * behind the player, rather than the place being won by a pass (issues #603,
-       * #697). Only cars of the player's class count. Omitted (treated as `false`)
-       * for a normal pass.
+       * True iff at least one of the places gained came from a car of the
+       * player's class ahead that stopped racing — it left the session, retired,
+       * or was towed or otherwise removed from the track — rather than from a
+       * pass (issues #603, #697). Omitted (treated as `false`) for a normal pass.
        */
       fromRetirement?: boolean;
     }
@@ -1362,7 +1361,8 @@ export type SimEventMap = {
    * Player lost a race position and the new (worse) spot has held for the
    * sustainment window (issue #574). Counterpart to `overtake.completed`;
    * shares the gating rules (race-only, on-track, not under caution, not a
-   * sim-glitch jump > OVERTAKE_MAX_JUMP, plus a 10 m physical-gap gate). All
+   * jump of more than three places in one tick, which is read as a teleport,
+   * plus a 10 m physical-gap gate). All
    * positions come from the sim's one live running order, the order its
    * position readers serve. `position` / `previousPosition` are the overall
    * ranks after and before the loss; `classPosition` / `previousClassPosition`

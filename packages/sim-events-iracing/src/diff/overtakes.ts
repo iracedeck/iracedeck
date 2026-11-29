@@ -126,6 +126,12 @@ import type { StartGridView } from "./start-grid.js";
 import type { EmitFn } from "./types.js";
 
 export const OVERTAKE_HOLD_MS = 3000;
+/**
+ * The largest change in one tick read as a real gain or loss; a bigger jump is
+ * a teleport (rule 6 above). The `overtake.lost` catalog doc states this value
+ * in words ("more than three places"), since a sim-neutral contract cannot
+ * name an iRacing constant: change both together.
+ */
 export const OVERTAKE_MAX_JUMP = 3;
 /**
  * Minimum physical gap (meters) between the player and the relevant
