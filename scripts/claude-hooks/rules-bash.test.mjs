@@ -6029,6 +6029,30 @@ describe("a package runner's program word reaches every guard (#1819)", () => {
   ])("reads a runner verb or option glued to a redirection: %s", (c, via) =>
     expect(refused(c)).toContain(`it runs under \`${via}\``),
   );
+  // PR #1853: a redirection between an option and its operand is removed by
+  // bash first, so the operand is the word after it.
+  it.each([
+    ["npm --prefix>log ../x exec -- gh pr merge 7", "npm"],
+    ["npx -p >log x gh pr merge 7", "npx"],
+    ["pnpm --filter >log foo exec gh pr merge 7", "pnpm"],
+    // npm's own `-p` is `--parseable`, a switch: `npm exec -p x -- gh` runs x, so npx's is the valued one.
+    ["npx -p>log x gh pr merge 7", "npx"],
+  ])("reads an option's operand past a redirection: %s", (c, via) => {
+    expect(refused(c)).toContain(`it runs under \`${via}\``);
+    expect(refused(inString(c))).toMatch(/is not its own command/);
+  });
+  it.each(["su -c >log 'gh pr merge 7'", "env -C >log /tmp -S 'gh pr merge 7'"])(
+    "reads a required string past a redirection: %s",
+    (c) => {
+      expect(refused(c)).toBeTruthy();
+      expect(refused(inString(c))).toBeTruthy();
+    },
+  );
+  it("keeps the controls a redirection-free operand had", () => {
+    passes("su -c 'echo hi'");
+    expect(deny("npx -p x vitest")).toMatch(/drop the native config loader/);
+    passes("npx -p x tsc --noEmit");
+  });
   it("refuses npm explore and bun exec glued to a redirection", () => {
     expect(refused("npm explore>log pkg -- gh pr merge 7")).toMatch(STOPPED);
     expect(refused("bun exec>log 'gh pr merge 7'")).toMatch(STOPPED);

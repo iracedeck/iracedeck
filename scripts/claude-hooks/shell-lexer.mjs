@@ -1287,6 +1287,20 @@ export function readCommand(spec, next, forced = undefined) {
     if (w !== undefined) k++;
     return w;
   };
+  // An option's operand or a required string, past every redirection between:
+  // bash removes those first, so `-p >log x` hands over `x` (PR #1853). Each
+  // redirection keeps its effect on stdin.
+  const takeOperand = () => {
+    for (let w = take(); w !== undefined; w = take()) {
+      w = unglued(w, rest);
+      const redirect = readRedirection(w, take, rest);
+      if (!redirect) return w;
+      const { input, target } = redirect;
+      if (input) Object.assign(out, { stdin: stdinFrom(input[1], target, out.stdin), stdinTarget: target });
+      if (target === undefined) return undefined;
+    }
+    return undefined;
+  };
   for (let w = take(); w !== undefined; w = take()) {
     w = unglued(w, rest);
     const redirect = readRedirection(w, take, rest);
@@ -1302,7 +1316,7 @@ export function readCommand(spec, next, forced = undefined) {
       const x = readOption(spec, w);
       if (x?.extra) {
         if (x.extraAt !== undefined) out.extras.push({ index: k, offset: x.extraAt });
-        else if (take() !== undefined) out.extras.push({ index: k, offset: 0 });
+        else if (takeOperand() !== undefined) out.extras.push({ index: k, offset: 0 });
         else break;
         continue;
       }
@@ -1326,7 +1340,7 @@ export function readCommand(spec, next, forced = undefined) {
       out.stop = { index: k, ...o };
       // `-File -` reads the command from stdin too.
       if (!o.file) break;
-      const file = take();
+      const file = takeOperand();
       if (file === undefined || wordValue(file) !== "-") break;
       Object.assign(out, { script: "stdin", dash: k });
       tail = true;
@@ -1354,7 +1368,7 @@ export function readCommand(spec, next, forced = undefined) {
       // starts with (`env -S '-i …'`, CodeRabbit CLI on e1eca7fed); a shell's
       // `-c` string is its first word that is no option.
       if (o.string && spec.stringTakesNext) {
-        const string = take();
+        const string = takeOperand();
         if (string === undefined) {
           out.dangling = true;
           break;
@@ -1377,13 +1391,13 @@ export function readCommand(spec, next, forced = undefined) {
       // `npm --yes false exec gh …` runs gh (CodeRabbit CLI round 3 on #1819).
       let boolValue;
       if (spec.boolValues && !valued && !o.string && o.attached === undefined && !ow.includes("=")) {
-        const after = take();
+        const after = takeOperand();
         if (after !== undefined && /^(?:true|false)$/.test(wordValue(after))) boolValue = k;
         else if (after !== undefined) rest.unshift(after);
       }
       if (spec.runner && !valued && boolValue === undefined && unclassified(spec, ow, o)) out.unclassified.push(at);
       // A startup file's value, in the next word or attached: the first stream one names.
-      const value = valued ? take() : o.startupAt === undefined ? undefined : w.slice(o.startupAt);
+      const value = valued ? takeOperand() : o.startupAt === undefined ? undefined : w.slice(o.startupAt);
       if (valued && value === undefined) break;
       if (spec.runner)
         out.options.push({
