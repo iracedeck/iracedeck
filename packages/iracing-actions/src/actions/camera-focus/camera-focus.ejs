@@ -449,6 +449,16 @@
 				}
 				// --- end of the dial default ---
 
+				// The default the key Mode select draws. The select has no option for the
+				// legacy "focus-on-exiting", which the plugin reads as Focus on Most Exciting
+				// (migrate-focus-on-exiting.ts) and rewrites on appear, so a key storing it
+				// would show the template's Change Camera until that write lands; its
+				// default is Focus on Most Exciting meanwhile.
+				function drawnTargetDefault(settings) {
+					var raw = settings !== null && typeof settings === "object" && !Array.isArray(settings) ? settings : {};
+					return raw.target === "focus-on-exiting" ? "focus-on-most-exciting" : "change-camera";
+				}
+
 				var initialized = false;
 
 				function isCycleTarget(target) {
@@ -1015,11 +1025,22 @@
 					// moved-options helper re-decides on the attribute change by itself. A dial
 					// storing the legacy "car" gets Cycle by Car # as that default
 					// (drawnDialDefault); only the attribute is set, never the select's value.
+					// A key storing the legacy "focus-on-exiting" draws Focus on Most Exciting
+					// the same way (drawnTargetDefault), and Change Camera otherwise.
 					var defaultModeSelect = document.getElementById("dial-mode-select");
+					var defaultTargetSelect = document.getElementById("target-select");
 					var settingsClient = window.SDPIComponents && window.SDPIComponents.streamDeckClient;
-					if (defaultModeSelect && settingsClient) {
+					if ((defaultModeSelect || defaultTargetSelect) && settingsClient) {
 						var applyDialDefault = function (payload) {
 							if (!payload || typeof payload !== "object") return;
+							if (defaultTargetSelect) {
+								var target = drawnTargetDefault(payload.settings);
+								if (defaultTargetSelect.getAttribute("default") !== target) {
+									defaultTargetSelect.setAttribute("default", target);
+									updateVisibility(defaultTargetSelect.value || target);
+								}
+							}
+							if (!defaultModeSelect) return;
 							var mode = drawnDialDefault(payload.settings);
 							if (defaultModeSelect.getAttribute("default") === mode) return;
 							defaultModeSelect.setAttribute("default", mode);
@@ -1058,23 +1079,27 @@
 						window.irdHideMovedOptions(movedGestureSelects[mg]);
 					}
 
-					// Keypad target visibility
+					// Keypad target visibility. A key that stores no Mode shows the select's
+					// default, which the script above resolves; the poll compares what is
+					// shown, so a push that drops the Mode is caught too.
 					var targetSelect = document.getElementById("target-select");
 					if (targetSelect) {
-						var initialValue = targetSelect.value || "change-camera";
-						updateVisibility(initialValue);
+						var shownTarget = function (value) {
+							return value || targetSelect.getAttribute("default") || "change-camera";
+						};
+						updateVisibility(shownTarget(targetSelect.value));
 
 						targetSelect.addEventListener("change", function (ev) {
-							updateVisibility(ev.target.value || "change-camera");
+							updateVisibility(shownTarget(ev.target.value));
 						});
 						targetSelect.addEventListener("input", function (ev) {
-							updateVisibility(ev.target.value || "change-camera");
+							updateVisibility(shownTarget(ev.target.value));
 						});
 
-						var lastTarget = targetSelect.value || "change-camera";
+						var lastTarget = shownTarget(targetSelect.value);
 						window.irdPoll(function () {
-							var currentTarget = targetSelect.value;
-							if (currentTarget && currentTarget !== lastTarget) {
+							var currentTarget = shownTarget(targetSelect.value);
+							if (currentTarget !== lastTarget) {
 								lastTarget = currentTarget;
 								updateVisibility(currentTarget);
 							}
@@ -1097,10 +1122,12 @@
 							updateDialVisibility(shownDialMode(ev.target.value));
 						});
 
+						// The poll compares the Mode shown, not the raw value: a push that
+						// drops dial.mode empties the value, and the default then shows.
 						var lastMode = shownDialMode(dialModeSelect.value);
 						window.irdPoll(function () {
-							var currentMode = dialModeSelect.value;
-							if (currentMode && currentMode !== lastMode) {
+							var currentMode = shownDialMode(dialModeSelect.value);
+							if (currentMode !== lastMode) {
 								lastMode = currentMode;
 								updateDialVisibility(currentMode);
 							}

@@ -1416,14 +1416,24 @@ describe("camera-focus PI dial Mode default (#1806)", () => {
   });
 
   describe("on the page", () => {
-    /** The page the script runs over: the shared skeleton, the dial Mode select with its template default. */
+    /** The page the script runs over: the shared skeleton, both Mode selects with their template defaults. */
     const PAGE = SKELETON.replace(
       '<sdpi-select id="dial-mode-select" setting="dial.mode"></sdpi-select>',
       '<sdpi-select id="dial-mode-select" setting="dial.mode" default="car-number"></sdpi-select>' +
         '<div id="dial-camera-groups-section" class="hidden"></div>',
+    ).replace(
+      '<sdpi-select id="target-select" setting="target"></sdpi-select>',
+      '<sdpi-select id="target-select" setting="target" default="change-camera"></sdpi-select>' +
+        '<div id="camera-group-item" class="hidden"></div>',
     );
 
     let pushSettings: ((ev: unknown) => void)[];
+
+    /** What the script handed `irdPoll`, run by `poll()`. */
+    let polls: (() => void)[];
+    const poll = () => {
+      for (const fn of polls) fn();
+    };
 
     /** Every way the page could write settings: the hooks' setters and the client's own. */
     let writes: ReturnType<typeof vi.fn>[];
@@ -1431,6 +1441,7 @@ describe("camera-focus PI dial Mode default (#1806)", () => {
     /** Runs the script with the settings the PI connected with, and a client that pushes later ones. */
     async function open(connected: unknown, withClient = true): Promise<void> {
       pushSettings = [];
+      polls = [];
       writes = [];
       const writer = () => {
         const write = vi.fn();
@@ -1453,7 +1464,7 @@ describe("camera-focus PI dial Mode default (#1806)", () => {
           ...(withClient ? { streamDeckClient: client } : {}),
         },
         irdCameraGroups: CAMERA_GROUP_HELPERS,
-        irdPoll: () => {},
+        irdPoll: (fn: () => void) => polls.push(fn),
         irdDigitsOnly: () => {},
         irdHideMovedOptions: () => {},
         irdResolveController: async () => "Encoder",
@@ -1474,6 +1485,13 @@ describe("camera-focus PI dial Mode default (#1806)", () => {
         getAttribute(name: string): string | null;
       };
     const groupsShown = () => !dom.document.getElementById("dial-camera-groups-section")?.classList.contains("hidden");
+    const targetSelect = () =>
+      dom.document.getElementById("target-select") as unknown as {
+        value?: string;
+        getAttribute(name: string): string | null;
+      };
+    /** Change Camera's group picker: shown only while the key's Mode shows Change Camera. */
+    const changeCameraShown = () => !dom.document.getElementById("camera-group-item")?.classList.contains("hidden");
 
     beforeAll(() => {
       if (!dom.customElements.get("sdpi-select")) {
@@ -1554,6 +1572,79 @@ describe("camera-focus PI dial Mode default (#1806)", () => {
       await open({}, false);
 
       expect(modeSelect().getAttribute("default")).toBe("car-number");
+      expect(targetSelect().getAttribute("default")).toBe("change-camera");
+    });
+
+    it("follows a push that drops dial.mode on the poll: the Mode shown is the default (#1806)", async () => {
+      await open({ addedWithVersion: "3.9.0", dial: { mode: "camera" } });
+
+      // As sdpi holds the stored value once loaded: Cycle Camera, its groups shown.
+      modeSelect().value = "camera";
+      poll();
+      expect(groupsShown()).toBe(true);
+
+      // A push that drops the Mode: sdpi empties the value; the default (Cycle by Car #) shows.
+      modeSelect().value = "";
+
+      for (const push of pushSettings) push({ payload: { settings: { addedWithVersion: "3.9.0" } } });
+
+      poll();
+
+      expect(modeSelect().getAttribute("default")).toBe("car-number");
+      expect(groupsShown()).toBe(false);
+
+      for (const write of writes) expect(write).not.toHaveBeenCalled();
+    });
+
+    it("follows a push that drops the key's target on the poll: Change Camera shows (#1806)", async () => {
+      await open({ target: "cycle-camera" });
+
+      targetSelect().value = "cycle-camera";
+      poll();
+      expect(changeCameraShown()).toBe(false);
+
+      targetSelect().value = "";
+
+      for (const push of pushSettings) push({ payload: { settings: {} } });
+
+      poll();
+
+      expect(changeCameraShown()).toBe(true);
+    });
+
+    describe("a key storing the legacy focus-on-exiting (#1806)", () => {
+      it("draws Focus on Most Exciting as the key's default, and writes nothing", async () => {
+        await open({ target: "focus-on-exiting" });
+
+        expect(targetSelect().getAttribute("default")).toBe("focus-on-most-exciting");
+        // Only the default is drawn: the select's value and the settings stay as they are.
+        expect(targetSelect().value).toBeUndefined();
+        expect(changeCameraShown()).toBe(false);
+
+        for (const write of writes) expect(write).not.toHaveBeenCalled();
+      });
+
+      it("goes back to Change Camera once the plugin's rewrite arrives", async () => {
+        await open({ target: "focus-on-exiting" });
+
+        for (const push of pushSettings) push({ payload: { settings: { target: "focus-on-most-exciting" } } });
+
+        expect(targetSelect().getAttribute("default")).toBe("change-camera");
+
+        for (const write of writes) expect(write).not.toHaveBeenCalled();
+      });
+
+      it("draws it for a legacy value pushed after the PI opened", async () => {
+        await open({ target: "change-camera" });
+
+        expect(targetSelect().getAttribute("default")).toBe("change-camera");
+
+        for (const push of pushSettings) push({ payload: { settings: { target: "focus-on-exiting" } } });
+
+        expect(targetSelect().getAttribute("default")).toBe("focus-on-most-exciting");
+
+        for (const write of writes) expect(write).not.toHaveBeenCalled();
+      });
     });
   });
 });
