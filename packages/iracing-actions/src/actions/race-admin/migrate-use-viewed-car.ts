@@ -1,6 +1,12 @@
 import { lt, valid } from "semver";
 
-/** The first release whose Race Admin has `driverTarget` and defaults to Type in Chat (#491). */
+import { RACE_ADMIN_MODE_META } from "./race-admin-modes.js";
+
+/**
+ * The version from which Race Admin has `driverTarget` and defaults to Type in
+ * Chat (#491). No plain 1.15.0 was tagged: #491 first shipped in 1.15.0-rc.1
+ * and first went stable in 1.15.1, so every stamp at or above this is post-#491.
+ */
 const DRIVER_TARGET_INTRODUCED = "1.15.0";
 
 /**
@@ -42,11 +48,45 @@ function predatesDriverTarget(addedWithVersion: unknown): boolean {
  * #491. Pre-release stamps of 1.15.0 (`1.15.0-rc.x`) sort below it and stay
  * legacy, as they were before #1817.
  *
+ * A key made before the stamp existed (1.3.0–1.12.x) is stamped with the
+ * current version on its first appearance under a newer build, so this
+ * function cannot tell it from a new key. {@link isUnstampedLegacyKey} judges
+ * that case on the appearance's own payload, before the stamp.
+ *
  * Returns `{ migrated, changed }` so callers can decide whether to persist via
  * `ev.action.setSettings(migrated)`. Safe on non-object inputs.
  *
  * Mirrors the pattern of `migrateLegacyActionToMode` in `@iracedeck/deck-core`.
  */
+/**
+ * Whether the settings a key appeared with belong to a key made before the
+ * `addedWithVersion` stamp existed (1.3.0–1.12.x), under the old "Use Viewed
+ * Car" default (#1817): no stamp, no `driverTarget`, no `useViewedCar`, and a
+ * stored Mode that targets a driver.
+ *
+ * Only an appearance's payload is judged, before `BaseAction` stamps the key:
+ * afterwards the stamp is the current version and the key reads as new. A
+ * fresh key's first payload holds no stored Mode (the PI has not written yet),
+ * so it never matches; the Mode test is also what makes the backfill matter,
+ * since only a driver Mode reads `driverTarget`. The same rule as Tire
+ * Service's `isPreExisting` (settings present, no stamp).
+ */
+export function isUnstampedLegacyKey(raw: unknown): boolean {
+  if (!raw || typeof raw !== "object") return false;
+
+  const record = raw as Record<string, unknown>;
+
+  if (record.addedWithVersion || record.driverTarget !== undefined || record.useViewedCar !== undefined) return false;
+
+  const mode = record.mode;
+
+  return (
+    typeof mode === "string" &&
+    Object.hasOwn(RACE_ADMIN_MODE_META, mode) &&
+    RACE_ADMIN_MODE_META[mode as keyof typeof RACE_ADMIN_MODE_META].needsDriver
+  );
+}
+
 export function migrateUseViewedCarToDriverTarget(raw: unknown): {
   migrated: Record<string, unknown>;
   changed: boolean;

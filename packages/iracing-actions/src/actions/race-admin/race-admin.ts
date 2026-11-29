@@ -69,7 +69,7 @@ import z from "zod";
 
 import { getSelectIntent } from "../../shared/car-select-intent.js";
 import { availableProfilesForDevice, deviceProfilesUpdate } from "../../shared/profile-entries.js";
-import { migrateUseViewedCarToDriverTarget } from "./migrate-use-viewed-car.js";
+import { isUnstampedLegacyKey, migrateUseViewedCarToDriverTarget } from "./migrate-use-viewed-car.js";
 import { buildAdminCommand, buildAdminCommandPrefix, resolveDriverTarget } from "./race-admin-commands.js";
 import { RACE_ADMIN_MODE_META, RACE_ADMIN_MODES, type RaceAdminMode } from "./race-admin-modes.js";
 import {
@@ -295,25 +295,43 @@ export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
    * So a new key keeps the `type-in-chat` default on every later event too —
    * the host's echo of the stamp, a PI change, its next appearance — although
    * the PI never stores a `driverTarget`.
+   *
+   * `unstampedLegacy` carries the one case the stamp cannot decide: a key made
+   * before the stamp existed, judged by {@link isUnstampedLegacyKey} on the
+   * appearance's payload. The record already holds the new stamp, so the
+   * backfill is applied to it directly, unless a newer change has set
+   * `driverTarget` or `useViewedCar` meanwhile.
    */
   private async persistMigratedSettings(
     ev: IDeckWillAppearEvent<RaceAdminSettings> | IDeckDidReceiveSettingsEvent<RaceAdminSettings>,
+    unstampedLegacy = false,
   ): Promise<void> {
-    if (!migrateUseViewedCarToDriverTarget(ev.payload.settings).changed) return;
+    if (!unstampedLegacy && !migrateUseViewedCarToDriverTarget(ev.payload.settings).changed) return;
 
     await this.updateSettings(ev, (current) => {
       const { migrated, changed } = migrateUseViewedCarToDriverTarget(current);
 
-      return changed ? migrated : undefined;
+      if (changed) return migrated;
+
+      if (unstampedLegacy && current.driverTarget === undefined && current.useViewedCar === undefined) {
+        return { ...current, driverTarget: "viewed-car" };
+      }
+
+      return undefined;
     });
   }
 
   // ── Lifecycle ───────────────────────────────────────────────
 
   override async onWillAppear(ev: IDeckWillAppearEvent<RaceAdminSettings>): Promise<void> {
+    // Judged on the payload before the base stamps the key (#1817).
+    const unstampedLegacy = isUnstampedLegacyKey(ev.payload.settings);
+
     await super.onWillAppear(ev);
-    await this.persistMigratedSettings(ev);
-    const settings = this.parseSettings(ev.payload.settings);
+    await this.persistMigratedSettings(ev, unstampedLegacy);
+    const settings = this.parseSettings(
+      unstampedLegacy ? { ...ev.payload.settings, driverTarget: "viewed-car" } : ev.payload.settings,
+    );
     this.activeContexts.set(ev.action.id, settings);
     this.rememberContext(ev, settings);
     await this.pushDeviceProfiles(ev);

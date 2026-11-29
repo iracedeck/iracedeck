@@ -1276,6 +1276,74 @@ describe("RaceAdmin", () => {
         expect(action["getContextSettings"]("ctx-sel")).not.toHaveProperty("driverTarget");
       });
 
+      it("backfills viewed-car on a key made before the stamp existed, in a driver Mode (#1817)", async () => {
+        // A 1.3.0–1.12.x key stored its Mode but no stamp; the base stamps it
+        // with this version first, so only the payload shows it is legacy.
+        ContextSettingsActionBase.stampVersion = "3.10.0";
+        const action = new RaceAdmin();
+        const { event, written } = selectorContext();
+        const legacy = { mode: "dq-driver", carNumber: "", penaltyValue: "30" };
+
+        await action.onWillAppear(event(legacy));
+
+        expect(written().at(-1)).toEqual({ ...legacy, addedWithVersion: "3.10.0", driverTarget: "viewed-car" });
+        expect(action["activeContexts"].get("ctx-sel")?.driverTarget).toBe("viewed-car");
+
+        // Its next appearance carries the stored target and writes nothing more.
+        const count = written().length;
+
+        await action.onWillAppear(event({ ...legacy, addedWithVersion: "3.10.0", driverTarget: "viewed-car" }));
+
+        expect(written()).toHaveLength(count);
+        expect(action["activeContexts"].get("ctx-sel")?.driverTarget).toBe("viewed-car");
+      });
+
+      it("keeps a newer driverTarget over the unstamped-legacy backfill (#1817)", async () => {
+        ContextSettingsActionBase.stampVersion = "3.10.0";
+        const action = new RaceAdmin();
+        const { event, written } = selectorContext();
+        const legacy = { mode: "dq-driver" };
+
+        await action.onWillAppear(event(legacy, true));
+        await action.onDidReceiveSettings(event({ ...legacy, addedWithVersion: "3.10.0", driverTarget: "specific" }));
+
+        expect(written()).not.toContainEqual(expect.objectContaining({ driverTarget: "viewed-car" }));
+        expect(action["activeContexts"].get("ctx-sel")?.driverTarget).toBe("specific");
+      });
+
+      // This file mocks the settings schema, so Zod's defaults do not apply: a
+      // key on the Type in Chat default reads here as no `driverTarget` at all,
+      // and a payload needs a Mode for the icon to render.
+
+      it("keeps the type-in-chat default on a fresh key across its later events (#1817)", async () => {
+        // `yellow` stands in for a fresh key's empty first payload (the schema's
+        // default Mode); `isUnstampedLegacyKey({})` is covered on its own.
+        ContextSettingsActionBase.stampVersion = "3.10.0";
+        const action = new RaceAdmin();
+        const { event, written } = selectorContext();
+        const picked = { mode: "dq-driver", addedWithVersion: "3.10.0" };
+
+        await action.onWillAppear(event({ mode: "yellow" }));
+        await action.onDidReceiveSettings(event(picked));
+        await action.onWillAppear(event(picked));
+
+        expect(written()).toEqual([{ mode: "yellow", addedWithVersion: "3.10.0" }]);
+        expect(action["activeContexts"].get("ctx-sel")).not.toHaveProperty("driverTarget");
+      });
+
+      it("does not backfill an unstamped key that reaches a driver Mode after its appearance (#1817)", async () => {
+        // No stamp is written (plugin config not initialised), so the PI's
+        // change arrives unstamped; only an appearance is judged.
+        const action = new RaceAdmin();
+        const { event, written } = selectorContext();
+
+        await action.onWillAppear(event({ mode: "yellow" }));
+        await action.onDidReceiveSettings(event({ mode: "dq-driver" }));
+
+        expect(written()).toEqual([]);
+        expect(action["activeContexts"].get("ctx-sel")).not.toHaveProperty("driverTarget");
+      });
+
       it("never writes the list when newer settings in another Mode have arrived", async () => {
         const action = new RaceAdmin();
         const { setSettings, event } = selectorContext();

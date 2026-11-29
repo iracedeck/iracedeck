@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { migrateUseViewedCarToDriverTarget } from "./migrate-use-viewed-car.js";
+import { isUnstampedLegacyKey, migrateUseViewedCarToDriverTarget } from "./migrate-use-viewed-car.js";
 
 describe("migrateUseViewedCarToDriverTarget", () => {
   it("maps useViewedCar=true to driverTarget=viewed-car and drops the legacy key", () => {
@@ -173,6 +173,48 @@ describe("migrateUseViewedCarToDriverTarget", () => {
     expect(result.changed).toBe(true);
     expect(result.migrated.driverTarget).toBe("specific");
     expect(result.migrated.useViewedCar).toBeUndefined();
+  });
+
+  describe("isUnstampedLegacyKey (#1817)", () => {
+    it.each(["black-flag", "dq-driver", "eol", "remove-driver"])(
+      "matches a key made before the stamp existed, in the driver Mode %s",
+      (mode) => {
+        // 1.3.0–1.12.x stored the Mode but no stamp, and defaulted to Use Viewed Car.
+        expect(isUnstampedLegacyKey({ mode, carNumber: "", penaltyValue: "30" })).toBe(true);
+      },
+    );
+
+    it("does not match a fresh key's first payload, which holds no stored Mode", () => {
+      expect(isUnstampedLegacyKey({})).toBe(false);
+    });
+
+    it.each(["yellow", "pit-close", "select-car"])(
+      "does not match an unstamped key in the non-driver Mode %s",
+      (mode) => {
+        expect(isUnstampedLegacyKey({ mode })).toBe(false);
+      },
+    );
+
+    it.each([
+      [{ mode: "dq-driver", addedWithVersion: "1.12.0" }],
+      [{ mode: "dq-driver", addedWithVersion: "3.10.0" }],
+      [{ mode: "dq-driver", driverTarget: "type-in-chat" }],
+      [{ mode: "dq-driver", useViewedCar: false }],
+    ])("does not match settings that already decide the target: %j", (settings) => {
+      expect(isUnstampedLegacyKey(settings)).toBe(false);
+    });
+
+    it("treats an empty stamp as no stamp, as the base does", () => {
+      expect(isUnstampedLegacyKey({ mode: "dq-driver", addedWithVersion: "" })).toBe(true);
+    });
+
+    it.each([["not-a-mode"], ["toString"], [42], [undefined]])("does not match an unknown Mode (%j)", (mode) => {
+      expect(isUnstampedLegacyKey({ mode })).toBe(false);
+    });
+
+    it.each([[null], [undefined], ["dq-driver"], [42]])("is false for non-object settings (%j)", (raw) => {
+      expect(isUnstampedLegacyKey(raw)).toBe(false);
+    });
   });
 
   it("handles null and undefined raw settings", () => {
