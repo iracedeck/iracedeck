@@ -1,5 +1,20 @@
 import { lt, valid } from "semver";
 
+/** The first release whose Race Admin has `driverTarget` and defaults to Type in Chat (#491). */
+const DRIVER_TARGET_INTRODUCED = "1.15.0";
+
+/**
+ * Whether a key's `addedWithVersion` stamp proves it was added before
+ * {@link DRIVER_TARGET_INTRODUCED}, under the old "Use Viewed Car" default.
+ */
+function predatesDriverTarget(addedWithVersion: unknown): boolean {
+  return (
+    typeof addedWithVersion === "string" &&
+    valid(addedWithVersion) !== null &&
+    lt(addedWithVersion, DRIVER_TARGET_INTRODUCED)
+  );
+}
+
 /**
  * One-shot in-place migration helper for the race-admin action's
  * `useViewedCar` boolean → `driverTarget` enum rename (issue #491).
@@ -32,21 +47,6 @@ import { lt, valid } from "semver";
  *
  * Mirrors the pattern of `migrateLegacyActionToMode` in `@iracedeck/deck-core`.
  */
-/** The first release whose Race Admin has `driverTarget` and defaults to Type in Chat (#491). */
-const DRIVER_TARGET_INTRODUCED = "1.15.0";
-
-/**
- * Whether a key's `addedWithVersion` stamp proves it was added before
- * {@link DRIVER_TARGET_INTRODUCED}, under the old "Use Viewed Car" default.
- */
-function predatesDriverTarget(addedWithVersion: unknown): boolean {
-  return (
-    typeof addedWithVersion === "string" &&
-    valid(addedWithVersion) !== null &&
-    lt(addedWithVersion, DRIVER_TARGET_INTRODUCED)
-  );
-}
-
 export function migrateUseViewedCarToDriverTarget(raw: unknown): {
   migrated: Record<string, unknown>;
   changed: boolean;
