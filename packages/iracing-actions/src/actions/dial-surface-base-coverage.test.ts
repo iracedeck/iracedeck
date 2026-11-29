@@ -18,9 +18,23 @@ import { describe, expect, it } from "vitest";
  * actions, so a 19th dial whose surface is named otherwise is not missed, and
  * ties the late-input suite to the same count.
  *
+ * It also holds the owning ACTION to an order (#1813, from #1671's spec §2):
+ * in each Encoder action's `onWillAppear` and `onDidReceiveSettings`, the
+ * `super.<member>(…)` call comes, as a statement of its own at the top of the
+ * body's nesting, before the first use of the field that holds its dial
+ * surface. `BaseAction` records the context's settings in those calls, and
+ * its dial funnel decides the deprecation badge (and #1671's disconnected
+ * look) against them, so a surface frame drawn before the super call would be
+ * decided against no settings, or the previous ones. Work before the super
+ * call that is not a surface use (Audio Controls' migration and seed writes)
+ * is allowed.
+ *
  * It reads source text. `scanSource` blanks comments, and the contents of
  * strings, template literals and regex literals, so brackets inside them do
- * not count; what it does not handle is listed there.
+ * not count; what it does not handle is listed there. (It is this file's own
+ * masker, not `scripts/lib/deck-image-funnel.mjs`'s `scanSource` of the same
+ * name, which parses a source with TypeScript and lists only its uses of the
+ * three image methods, so it cannot see a `super` call or a field's order.)
  */
 
 const ACTIONS_DIR = import.meta.dirname;
@@ -639,6 +653,122 @@ function optOutProblems(testText: string, allowed: readonly LateInputOptOut[]): 
 }
 
 // ---------------------------------------------------------------------------
+// The owning action's super-call order (#1813, #1671 §2)
+// ---------------------------------------------------------------------------
+
+/** The action lifecycle members whose `super` call must come before any use of the dial surface. */
+const ORDERED_LIFECYCLE = ["onWillAppear", "onDidReceiveSettings"] as const;
+
+/** Modifiers a class field may carry before its name. */
+const FIELD_MODIFIERS = "(?:(?:public|protected|private|readonly|override|static|declare)[ \\t]+)*";
+
+/**
+ * The names of the fields, at member indentation, that hold a dial surface:
+ * initialised with `new <Name>DialSurface` or declared with a type whose name
+ * ends in `DialSurface`.
+ */
+function dialSurfaceFields(text: string): string[] {
+  const { masked } = scanSource(text);
+  const constructed = new RegExp(
+    `^ {2}${FIELD_MODIFIERS}([A-Za-z_$][\\w$]*)[ \\t]*(?:[!?]?[ \\t]*:[^=;]*)?=\\s*new\\s+[A-Za-z_$][\\w$]*DialSurface\\b`,
+    "gm",
+  );
+  const typed = new RegExp(
+    `^ {2}${FIELD_MODIFIERS}([A-Za-z_$][\\w$]*)[ \\t]*[!?]?[ \\t]*:[ \\t]*[A-Za-z_$][\\w$]*DialSurface\\b`,
+    "gm",
+  );
+
+  return [...new Set([...masked.matchAll(constructed), ...masked.matchAll(typed)].map((match) => match[1]))];
+}
+
+/** The bracket depth at `index` of a masked body, its own top level being 0. */
+function depthAt(maskedBody: string, index: number): number {
+  let depth = 0;
+
+  for (let i = 0; i < index; i++) {
+    if (OPENERS.includes(maskedBody[i])) depth++;
+    else if (CLOSERS.includes(maskedBody[i])) depth--;
+  }
+
+  return depth;
+}
+
+/**
+ * Whether the call at `index` of a masked body is a statement of its own at
+ * the body's top level: at depth 0, and preceded since the last `;`, `{` or
+ * `}` by nothing but an optional `await` or `void`. A super call inside an
+ * `if`, a `try`, an arrow function or an expression may not run first, or
+ * at all.
+ */
+function isTopLevelStatement(maskedBody: string, index: number): boolean {
+  if (depthAt(maskedBody, index) !== 0) return false;
+
+  const before = maskedBody.slice(0, index);
+  const lastBoundary = Math.max(before.lastIndexOf(";"), before.lastIndexOf("{"), before.lastIndexOf("}"));
+
+  return /^\s*(?:(?:await|void)\s+)?$/.test(before.slice(lastBoundary + 1));
+}
+
+/**
+ * In each of {@link ORDERED_LIFECYCLE}, the action's one body calls
+ * `super.<member>(…)` as a top-level statement, and calls it before the first
+ * use of a dial-surface field (`this.<field>`, or `this["<field>"]`). The body
+ * must use the surface itself: a surface reached only through a helper would
+ * make the order unreadable here, so it is reported rather than passed.
+ */
+function superOrderProblems(text: string): string[] {
+  const fields = dialSurfaceFields(text);
+
+  if (fields.length === 0) return ["declares no field holding a *DialSurface"];
+
+  const { code, masked } = scanSource(text);
+  const names = fields.map(escapeRegExp).join("|");
+  const problems: string[] = [];
+
+  for (const member of ORDERED_LIFECYCLE) {
+    const bodies = classMembers(text, member).filter((m) => m.bodyOpen !== -1);
+
+    if (bodies.length !== 1) {
+      problems.push(`declares ${bodies.length} ${member} bodies at member indentation, not one`);
+      continue;
+    }
+
+    const [{ bodyOpen, bodyClose }] = bodies;
+    const start = bodyOpen + 1;
+    const maskedBody = masked.slice(start, bodyClose);
+    const codeBody = code.slice(start, bodyClose);
+    const uses = [
+      ...[...maskedBody.matchAll(new RegExp(`\\bthis\\s*\\.\\s*(?:${names})\\b`, "g"))].map((m) => m.index),
+      ...[...codeBody.matchAll(new RegExp(`\\bthis\\s*\\[\\s*(["'\`])(?:${names})\\1`, "g"))].map((m) => m.index),
+    ];
+    const firstUse = uses.length === 0 ? undefined : Math.min(...uses);
+    const superCall = [...maskedBody.matchAll(new RegExp(`\\bsuper\\s*\\.\\s*${member}\\s*\\(`, "g"))].find((m) =>
+      isTopLevelStatement(maskedBody, m.index),
+    );
+
+    if (firstUse === undefined) {
+      problems.push(
+        `${member} never uses its dial surface (${fields.join(", ")}) itself, so the order of its super call cannot be read`,
+      );
+      continue;
+    }
+
+    if (superCall === undefined) {
+      problems.push(`${member} has no super.${member}(…) statement at the top level of its body`);
+      continue;
+    }
+
+    if (superCall.index > firstUse) {
+      problems.push(
+        `${member} uses its dial surface at line ${lineOf(text, start + firstUse)}, before super.${member}(…) at line ${lineOf(text, start + superCall.index)}`,
+      );
+    }
+  }
+
+  return problems;
+}
+
+// ---------------------------------------------------------------------------
 // The real tree
 // ---------------------------------------------------------------------------
 
@@ -722,11 +852,24 @@ function encoderFolderProblem(
   return undefined;
 }
 
+/**
+ * The non-test sources of an action folder, other than its dial surface, that
+ * declare a field holding a `*DialSurface`: the action class owning the dial.
+ */
+function dialOwningSources(folder: string): { file: string; text: string }[] {
+  return readdirSync(join(ACTIONS_DIR, folder))
+    .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts") && !file.includes(".test-"))
+    .filter((file) => !file.endsWith("-dial-surface.ts"))
+    .map((file) => ({ file: `${folder}/${file}`, text: readFileSync(join(ACTIONS_DIR, folder, file), "utf8") }))
+    .filter(({ text }) => dialSurfaceFields(text).length > 0);
+}
+
 const surfaces = dialSurfaces();
 const encoders = encoderUuids();
 const encoderFolderMatches = encoders.map((uuid) => [uuid, foldersDeclaringUuid(uuid)] as const);
 const encoderFolders = new Set(encoderFolderMatches.flatMap(([, folders]) => folders));
 const surfaceFolders = new Set(surfaces.map((s) => s.file.split("/")[0]));
+const owningActions = [...encoderFolders].sort().map((folder) => [folder, dialOwningSources(folder)] as const);
 
 describe("dial surface base coverage (#1589)", () => {
   it("finds one dial surface per Encoder action in the Elgato manifest", () => {
@@ -795,6 +938,29 @@ describe("dial surface base coverage (#1589)", () => {
 
     it("skips only the late-input drivers its surface is allow-listed to skip", () => {
       expect(optOutProblems(surface.testText ?? "", LATE_INPUT_OPT_OUTS[surface.file]?.skips ?? [])).toEqual([]);
+    });
+  });
+});
+
+describe("the owning action calls super before its dial surface (#1813)", () => {
+  it("finds the owning action of every Encoder action folder", () => {
+    // A floor, so the rule cannot pass over an empty list.
+    expect(owningActions.length).toBeGreaterThanOrEqual(18);
+    expect(owningActions).toHaveLength(encoderFolders.size);
+  });
+
+  describe.each(owningActions)("%s/", (folder, sources) => {
+    it("holds exactly one source declaring a dial-surface field", () => {
+      expect(
+        sources.map((s) => s.file),
+        `the sources in ${folder}/ declaring a *DialSurface field`,
+      ).toHaveLength(1);
+    });
+
+    it("calls super.onWillAppear and super.onDidReceiveSettings before its dial surface", () => {
+      for (const source of sources) {
+        expect(superOrderProblems(source.text), source.file).toEqual([]);
+      }
     });
   });
 });
@@ -1221,5 +1387,147 @@ describe("dial surface base coverage: positive control", () => {
     expect(encoderFolderProblem("setup-aero", encoderSet, surfaceSet)).toBeUndefined();
     expect(encoderFolderProblem("new-dial", encoderSet, surfaceSet)).toContain("new-dial/");
     expect(encoderFolderProblem("stray", encoderSet, surfaceSet)).toContain("stray/");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The positive control for the super-call order (#1813)
+// ---------------------------------------------------------------------------
+
+const SURFACE_FIELD = "  private readonly dialSurface = new PlantDialSurface({ host: this, logger: this.logger });";
+
+/** A planted Encoder action with these lifecycle bodies (and `field` as its surface field). */
+function plantAction(willAppearBody: string, didReceiveBody: string | undefined, field = SURFACE_FIELD): string {
+  const didReceive =
+    didReceiveBody === undefined
+      ? ""
+      : `
+  override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<PlantSettings>): Promise<void> {
+${didReceiveBody}
+  }
+`;
+
+  return `import { ConnectionStateAwareAction } from "@iracedeck/deck-core";
+
+export class PlantAction extends ConnectionStateAwareAction<PlantSettings> {
+${field}
+
+  override async onWillAppear(ev: IDeckWillAppearEvent<PlantSettings>): Promise<void> {
+${willAppearBody}
+  }
+${didReceive}}
+`;
+}
+
+const APPEAR_OK = `    await super.onWillAppear(ev);
+    const settings = this.parseSettings(ev.payload.settings);
+
+    if (ev.action.isDial()) {
+      await this.dialSurface.willAppear(ev.action, settings);
+
+      return;
+    }
+
+    await this.updateDisplay(ev, settings);`;
+
+const RECEIVE_OK = `    await super.onDidReceiveSettings(ev);
+
+    if (ev.action.isDial()) {
+      await this.dialSurface.didReceiveSettings(ev.action, this.parseSettings(ev.payload.settings));
+    }`;
+
+/** Audio Controls' shape: migration and seed writes before super, none of them a surface use. */
+const APPEAR_PRE_SUPER_WRITES = `    // BEFORE super: this.dialSurface is not touched here.
+    await this.persistMigratedSettings(ev);
+
+    if (!ev.action.isDial()) await persistFreshKeyStyleSeed(ev, this.logger);
+
+    await super.onWillAppear(ev);
+    await this.dialSurface.willAppear(ev.action, this.parseSettings(ev.payload.settings));`;
+
+describe("the owning action's super-call order: positive control", () => {
+  it("passes the ordinary order, and pre-super work that is not a surface use", () => {
+    expect(dialSurfaceFields(plantAction(APPEAR_OK, RECEIVE_OK))).toEqual(["dialSurface"]);
+    expect(superOrderProblems(plantAction(APPEAR_OK, RECEIVE_OK))).toEqual([]);
+    expect(superOrderProblems(plantAction(APPEAR_PRE_SUPER_WRITES, RECEIVE_OK))).toEqual([]);
+  });
+
+  it("ignores the surface named in a comment or a string before the super call", () => {
+    const mentioned = `    // this.dialSurface.willAppear(ev.action) runs after super.
+    this.logger.debug("this.dialSurface waits");
+${APPEAR_OK}`;
+
+    expect(superOrderProblems(plantAction(mentioned, RECEIVE_OK))).toEqual([]);
+  });
+
+  it("reports a swapped order in onWillAppear and in onDidReceiveSettings", () => {
+    const appearSwapped = `    const settings = this.parseSettings(ev.payload.settings);
+    await this.dialSurface.willAppear(ev.action, settings);
+    await super.onWillAppear(ev);`;
+    const receiveSwapped = `    if (ev.action.isDial()) {
+      await this.dialSurface.didReceiveSettings(ev.action, this.parseSettings(ev.payload.settings));
+    }
+
+    await super.onDidReceiveSettings(ev);`;
+
+    const appear = superOrderProblems(plantAction(appearSwapped, RECEIVE_OK));
+    const receive = superOrderProblems(plantAction(APPEAR_OK, receiveSwapped));
+
+    expect(appear).toHaveLength(1);
+    expect(appear[0]).toMatch(/^onWillAppear uses its dial surface at line \d+, before super\.onWillAppear/);
+    expect(receive).toHaveLength(1);
+    expect(receive[0]).toMatch(/^onDidReceiveSettings uses its dial surface at line \d+, before super/);
+  });
+
+  it("reports a lifecycle member with no super call", () => {
+    const noSuper = `    await this.dialSurface.willAppear(ev.action, this.parseSettings(ev.payload.settings));`;
+
+    expect(superOrderProblems(plantAction(noSuper, RECEIVE_OK))).toEqual([
+      "onWillAppear has no super.onWillAppear(…) statement at the top level of its body",
+    ]);
+  });
+
+  it("reports a super call that may not run first: inside an if, a try or an arrow function", () => {
+    for (const wrapped of [
+      "    if (ev.action.isKey()) await super.onWillAppear(ev);",
+      "    try {\n      await super.onWillAppear(ev);\n    } catch {}",
+      "    const appear = () => super.onWillAppear(ev);\n    await appear();",
+      "    await Promise.all([super.onWillAppear(ev)]);",
+    ]) {
+      const body = `${wrapped}\n    await this.dialSurface.willAppear(ev.action, this.parseSettings(ev.payload.settings));`;
+
+      expect(superOrderProblems(plantAction(body, RECEIVE_OK)), wrapped).toEqual([
+        "onWillAppear has no super.onWillAppear(…) statement at the top level of its body",
+      ]);
+    }
+  });
+
+  it("finds a surface field by its type as well as by its constructor, whatever its name", () => {
+    const typedField = "  private dial!: CameraDialSurface;";
+    const swapped = `    await this.dial.willAppear(ev.action, this.parseSettings(ev.payload.settings));
+    await super.onWillAppear(ev);`;
+    const computed = `    await this["dial"].willAppear(ev.action, this.parseSettings(ev.payload.settings));
+    await super.onWillAppear(ev);`;
+    const receive = RECEIVE_OK.replace("this.dialSurface", "this.dial");
+
+    expect(dialSurfaceFields(plantAction(swapped, receive, typedField))).toEqual(["dial"]);
+    expect(superOrderProblems(plantAction(swapped, receive, typedField))).toHaveLength(1);
+    expect(superOrderProblems(plantAction(computed, receive, typedField))).toHaveLength(1);
+  });
+
+  it("reports an action with no surface field, a missing lifecycle member, and a surface reached only through a helper", () => {
+    expect(superOrderProblems(plantAction(APPEAR_OK, RECEIVE_OK, "  private readonly other = new Map();"))).toEqual([
+      "declares no field holding a *DialSurface",
+    ]);
+    expect(superOrderProblems(plantAction(APPEAR_OK, undefined))).toEqual([
+      "declares 0 onDidReceiveSettings bodies at member indentation, not one",
+    ]);
+
+    const throughHelper = `    await this.appearDial(ev);
+    await super.onWillAppear(ev);`;
+
+    expect(superOrderProblems(plantAction(throughHelper, RECEIVE_OK))).toEqual([
+      "onWillAppear never uses its dial surface (dialSurface) itself, so the order of its super call cannot be read",
+    ]);
   });
 });
