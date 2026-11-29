@@ -29,7 +29,7 @@ import z from "zod";
 
 import { showBlackBox } from "../../shared/black-box.js";
 import { dialAppearanceFields, renderDialBox, resolveDialBoxColors } from "../../shared/dial-box.js";
-import { pushDialNameIcon } from "../../shared/dial-name-icon.js";
+import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import { persistDialPatch } from "../../shared/dial-persist.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";
 import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
@@ -353,6 +353,8 @@ interface SetupChassisDialContext {
 
 export interface SetupChassisDialHost {
   readonly logger: ILogger;
+  setDialImage(action: IDeckActionContext, image: string): Promise<void>;
+  setDialNameCard(action: IDeckActionContext, image: string): void;
   getTelemetry(): TelemetryData | null;
   /** Resolves true when the press went out — the serialized show-black-box path reads it (#962). */
   tapBinding(settingKey: string): Promise<boolean>;
@@ -372,7 +374,10 @@ export class SetupChassisDialSurface extends ReleaseDialSurfaceBase<SetupChassis
     const ctx = this.ensureContext(action, dial);
     ctx.dial = dial;
 
-    pushDialNameIcon(action, { line1: "SETUP", line2: "CHASSIS", backgroundColor: "#3a1a2a" }, this.host.logger);
+    this.host.setDialNameCard(
+      action,
+      renderDialNameIcon({ line1: "SETUP", line2: "CHASSIS", backgroundColor: "#3a1a2a" }),
+    );
 
     await this.applyTriggerDescription(ctx);
     await this.renderFeedback(ctx);
@@ -698,7 +703,7 @@ export class SetupChassisDialSurface extends ReleaseDialSurfaceBase<SetupChassis
       // `refreshAll()` mid-hold redraws it instead of wiping it.
       pending: ctx.preview,
     });
-    await ctx.action.setDialCanvas(svgToDataUri(boxSvg));
+    await this.host.setDialImage(ctx.action, svgToDataUri(boxSvg));
 
     ctx.lastRenderSig = this.displayedSignature(ctx);
     ctx.lastChangeRenderAt = Date.now();

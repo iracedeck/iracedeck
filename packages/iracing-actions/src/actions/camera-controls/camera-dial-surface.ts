@@ -120,7 +120,7 @@ import { z } from "zod";
 import { CAR_CYCLE_BINDING_KEY_LIST } from "../../shared/car-cycle-bindings.js";
 import { computeCarNumberTarget } from "../../shared/car-cycling.js";
 import { dialAppearanceFields, resolveDialBoxColors } from "../../shared/dial-box.js";
-import { pushDialNameIcon } from "../../shared/dial-name-icon.js";
+import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";
 import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
 import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
@@ -509,6 +509,8 @@ interface CameraDialContext {
  */
 export interface CameraDialHost {
   readonly logger: ILogger;
+  setDialImage(action: IDeckActionContext, image: string): Promise<void>;
+  setDialNameCard(action: IDeckActionContext, image: string): void;
   getTelemetry(): TelemetryData | null;
   getSessionInfo(): unknown;
   /**
@@ -575,7 +577,10 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
 
     // The deck-app image for the dial: just the action name. Without this the
     // app falls back to keypad iconography for the dial slot.
-    pushDialNameIcon(action, { line1: "CAMERA", line2: "CONTROLS", backgroundColor: "#2a3a4a" }, this.host.logger);
+    this.host.setDialNameCard(
+      action,
+      renderDialNameIcon({ line1: "CAMERA", line2: "CONTROLS", backgroundColor: "#2a3a4a" }),
+    );
 
     await this.applyTriggerDescription(ctx);
     await this.renderFeedback(ctx);
@@ -1444,7 +1449,10 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
     // yet another change.
     const renderedSignature = this.displayedSignature(ctx);
     const autoGroupOwner = this.host.isAutoGroupOwner(ctx.action.id);
-    await ctx.action.setDialCanvas(svgToDataUri(this.renderCanvas(canvas, ctx.dial, ctx.preview, autoGroupOwner)));
+    await this.host.setDialImage(
+      ctx.action,
+      svgToDataUri(this.renderCanvas(canvas, ctx.dial, ctx.preview, autoGroupOwner)),
+    );
 
     // Reset the change-detector baseline so this pushed feedback doesn't
     // immediately re-fire the render-on-change path on the next telemetry tick.

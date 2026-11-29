@@ -70,7 +70,7 @@ import {
 } from "@iracedeck/replay-engine";
 
 import { type DialBoxArgs, type DialNeighbours, renderDialBox, resolveDialBoxColors } from "../../shared/dial-box.js";
-import { pushDialNameIcon } from "../../shared/dial-name-icon.js";
+import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";
 import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
 import { type DialGestures, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
@@ -143,6 +143,8 @@ export const REPLAY_DIAL_MODE_LABELS: readonly string[] = REPLAY_DIAL_MODES.map(
 /** What the dial surface needs from the owning action. */
 export interface ReplayControlDialHost {
   readonly logger: ILogger;
+  setDialImage(action: IDeckActionContext, image: string): Promise<void>;
+  setDialNameCard(action: IDeckActionContext, image: string): void;
   /**
    * Whether a replay is on screen: the controller's debounced replay state
    * (#1324), never raw `IsReplayPlaying`, which reads false for ~300 ms after
@@ -733,10 +735,9 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
     const ctx = this.ensureContext(action, dial);
 
     // The deck-app image for the dial slot: the action name (#775); strip only.
-    pushDialNameIcon(
+    this.host.setDialNameCard(
       action,
-      { line1: "REPLAY", line2: "CONTROL", backgroundColor: NAME_CARD_BACKGROUND },
-      this.host.logger,
+      renderDialNameIcon({ line1: "REPLAY", line2: "CONTROL", backgroundColor: NAME_CARD_BACKGROUND }),
     );
     this.syncBusyRegistration(ctx);
     await this.applyTriggerDescription(ctx);
@@ -1517,7 +1518,7 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
     ctx.lastRenderSig = sig;
 
     try {
-      await ctx.action.setDialCanvas(svgToDataUri(renderDialBox(canvas, args)));
+      await this.host.setDialImage(ctx.action, svgToDataUri(renderDialBox(canvas, args)));
     } catch (err) {
       // Pushes run from timers with no caller left to catch a rejection; the
       // next tick retries, since this frame never reached the screen.

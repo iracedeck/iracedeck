@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DIAL_CANVAS_KEY, SD_PLUS_STRIP_CANVAS, STREAM_DOCK_KNOB_CANVAS } from "./dial-canvas.js";
+import { DIAL_CANVAS_KEY, DIAL_NAME_CARD, SD_PLUS_STRIP_CANVAS, STREAM_DOCK_KNOB_CANVAS } from "./dial-canvas.js";
 
 describe("dial canvas profiles (#1013)", () => {
   it("describes the Stream Deck+ strip slot at 200×100", () => {
@@ -18,5 +18,22 @@ describe("dial canvas profiles (#1013)", () => {
   it("is frozen, so a renderer cannot mutate the hardware description", () => {
     expect(Object.isFrozen(SD_PLUS_STRIP_CANVAS)).toBe(true);
     expect(Object.isFrozen(STREAM_DOCK_KNOB_CANVAS)).toBe(true);
+  });
+});
+
+describe("DIAL_NAME_CARD (#1670)", () => {
+  it("gives the Stream Deck+ strip a name card and the Stream Dock knob none", () => {
+    // Exact equality also pins that no other profile is listed; the
+    // `Record<DialCanvasId, boolean>` type makes a new profile name itself.
+    expect(DIAL_NAME_CARD).toEqual({ "sd-plus-strip": true, "stream-dock-knob": false });
+  });
+
+  it("answers for every profile the adapters hand out", () => {
+    expect(DIAL_NAME_CARD[SD_PLUS_STRIP_CANVAS.id]).toBe(true);
+    expect(DIAL_NAME_CARD[STREAM_DOCK_KNOB_CANVAS.id]).toBe(false);
+  });
+
+  it("is frozen, so no caller can switch a name card on or off", () => {
+    expect(Object.isFrozen(DIAL_NAME_CARD)).toBe(true);
   });
 });

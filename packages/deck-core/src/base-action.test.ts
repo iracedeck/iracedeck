@@ -2,18 +2,20 @@
  * Tests for BaseAction: the image store, the flag overlay (its gating,
  * lifecycle, duration auto-stop of issue #490 and sim connection),
  * regenerate-callback reconciliation, title template updates, and the one
- * image funnel that draws the disconnected look (#1599).
+ * image funnel that draws the disconnected look (#1599), and the dial-screen
+ * funnel every dial frame and name card passes (#1670).
  *
  * The harness serves a fake sim connection so the flag-overlay and title
  * subscriptions register callbacks the test can drive directly via fake timers.
  */
-import { silentLogger } from "@iracedeck/logger";
+import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { onGlobalSettingsChange } from "@iracedeck/settings";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BaseAction } from "./base-action.js";
 import { ContextEventOrder } from "./context-event-order.js";
 import type { ContextSettingsUpdater } from "./context-settings.js";
+import { type DialCanvasProfile, SD_PLUS_STRIP_CANVAS, STREAM_DOCK_KNOB_CANVAS } from "./dial-canvas.js";
 import { createFakeSimConnection, type FakeSimConnection } from "./fake-sim-connection.test-support.js";
 import { _resetPluginConfig, initPluginConfig } from "./plugin-config.js";
 import { _resetSimConnection, initializeSimConnection, type OverlayFlag } from "./sim-connection.js";
@@ -125,6 +127,15 @@ class TestAction extends BaseAction {
   // Expose protected generateFlagOverlaySvg.
   flagOverlaySvg(flag: OverlayFlag): string {
     return (this as unknown as { generateFlagOverlaySvg: (f: OverlayFlag) => string }).generateFlagOverlaySvg(flag);
+  }
+
+  // Expose the protected dial-screen funnel (#1670).
+  drawDial(action: IDeckActionContext, image: string): Promise<void> {
+    return this.setDialImage(action, image);
+  }
+
+  sendDialNameCard(action: IDeckActionContext, image: string): void {
+    this.setDialNameCard(action, image);
   }
 }
 
@@ -1713,5 +1724,107 @@ describe("BaseAction settings writes against the newest settings (#1761)", () =>
     expect(host.delivered).toEqual(["willAppear", "didReceiveSettings", "didReceiveSettings"]);
     expect(host.stored.get("ctx")).toEqual({ mode: "focus", addedWithVersion: VERSION, _deviceProfiles: PROFILES });
     expect(action.settingsOf("ctx")).toEqual(host.stored.get("ctx"));
+  });
+});
+
+describe("BaseAction dial-screen funnel (#1670)", () => {
+  const DATA_URI_FRAME = "data:image/svg+xml;base64,ZnJhbWU=";
+  const RAW_FRAME = "<svg>knob</svg>";
+  const NAME_CARD = "data:image/svg+xml;base64,bmFtZQ==";
+
+  /** A dial context on `canvas`; `null` stands for a key, an Information area or a Ulanzi dial. */
+  function fakeDial(canvas: DialCanvasProfile | null, contextId = "ctx-dial"): IDeckActionContext {
+    return {
+      id: contextId,
+      isKey: () => canvas === null,
+      isDial: () => canvas !== null,
+      setImage: vi.fn().mockResolvedValue(undefined),
+      setTitle: vi.fn().mockResolvedValue(undefined),
+      setSettings: vi.fn().mockResolvedValue(undefined),
+      setFeedback: vi.fn().mockResolvedValue(undefined),
+      setFeedbackLayout: vi.fn().mockResolvedValue(undefined),
+      setTriggerDescription: vi.fn().mockResolvedValue(undefined),
+      dialCanvas: () => canvas,
+      setDialCanvas: vi.fn().mockResolvedValue(undefined),
+    };
+  }
+
+  /** A logger whose debug lines the test can read. */
+  function recordingLogger(): ILogger & { debug: ReturnType<typeof vi.fn<(message: string) => void>> } {
+    return { ...silentLogger, debug: vi.fn<(message: string) => void>() };
+  }
+
+  const profiles = [
+    { name: "Stream Deck+ strip", canvas: SD_PLUS_STRIP_CANVAS },
+    { name: "Stream Dock knob", canvas: STREAM_DOCK_KNOB_CANVAS },
+  ];
+
+  describe("setDialImage", () => {
+    it.each(profiles)("sends the image unchanged on the $name", async ({ canvas }) => {
+      const action = new TestAction();
+      const dial = fakeDial(canvas);
+
+      await action.drawDial(dial, DATA_URI_FRAME);
+      await action.drawDial(dial, RAW_FRAME);
+
+      expect(vi.mocked(dial.setDialCanvas).mock.calls).toEqual([[DATA_URI_FRAME], [RAW_FRAME]]);
+      expect(dial.setImage).not.toHaveBeenCalled();
+    });
+
+    it("sends nothing where the context has no dial canvas", async () => {
+      const action = new TestAction();
+      const context = fakeDial(null);
+
+      await action.drawDial(context, DATA_URI_FRAME);
+
+      expect(context.setDialCanvas).not.toHaveBeenCalled();
+      expect(context.setImage).not.toHaveBeenCalled();
+    });
+
+    it("lets a rejection from the host reach the caller", async () => {
+      const action = new TestAction();
+      const dial = fakeDial(SD_PLUS_STRIP_CANVAS);
+      vi.mocked(dial.setDialCanvas).mockRejectedValueOnce(new Error("host gone"));
+
+      await expect(action.drawDial(dial, DATA_URI_FRAME)).rejects.toThrow("host gone");
+    });
+  });
+
+  describe("setDialNameCard", () => {
+    it("sends the card on the Stream Deck+ strip, where setImage is the app's dial tile", () => {
+      const action = new TestAction();
+      const dial = fakeDial(SD_PLUS_STRIP_CANVAS);
+
+      action.sendDialNameCard(dial, NAME_CARD);
+
+      expect(vi.mocked(dial.setImage).mock.calls).toEqual([[NAME_CARD]]);
+      expect(dial.setDialCanvas).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { name: "a Stream Dock knob, where setImage is the live screen", canvas: STREAM_DOCK_KNOB_CANVAS },
+      { name: "a context with no dial canvas", canvas: null },
+    ])("sends nothing on $name", ({ canvas }) => {
+      const action = new TestAction();
+      const context = fakeDial(canvas);
+
+      action.sendDialNameCard(context, NAME_CARD);
+
+      expect(context.setImage).not.toHaveBeenCalled();
+      expect(context.setDialCanvas).not.toHaveBeenCalled();
+    });
+
+    it("logs a rejection at debug and never throws it", async () => {
+      const logger = recordingLogger();
+      const action = new TestAction(logger);
+      const dial = fakeDial(SD_PLUS_STRIP_CANVAS);
+      vi.mocked(dial.setImage).mockRejectedValueOnce(new Error("host gone"));
+
+      expect(() => action.sendDialNameCard(dial, NAME_CARD)).not.toThrow();
+
+      await vi.waitFor(() => {
+        expect(logger.debug).toHaveBeenCalledWith("Dial name card push failed: Error: host gone");
+      });
+    });
   });
 });

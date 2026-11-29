@@ -32,7 +32,7 @@ import type { ILogger } from "@iracedeck/logger";
 import z from "zod";
 
 import { dialAppearanceFields, renderDialBox, resolveDialBoxColors } from "../../shared/dial-box.js";
-import { pushDialNameIcon } from "../../shared/dial-name-icon.js";
+import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
 import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
 import { FFB_READOUTS, type FfbReadout, formatFfbReadout } from "../../shared/ffb-readout.js";
@@ -262,6 +262,8 @@ interface ForceFeedbackDialContext {
  */
 export interface ForceFeedbackDialHost {
   readonly logger: ILogger;
+  setDialImage(action: IDeckActionContext, image: string): Promise<void>;
+  setDialNameCard(action: IDeckActionContext, image: string): void;
   getTelemetry(): TelemetryData | null;
   tapBinding(settingKey: string): Promise<boolean>;
   isBindingMissing(keys: string | string[] | null | undefined): boolean;
@@ -284,7 +286,10 @@ export class ForceFeedbackDialSurface extends ReleaseDialSurfaceBase<ForceFeedba
     // The deck-app image for the dial: just the action name (#775 convention),
     // on the Stream Deck+ strip profile only (#1013). Without this the app falls
     // back to keypad iconography for the dial slot.
-    pushDialNameIcon(action, { line1: "FORCE", line2: "FEEDBACK", backgroundColor: "#2a2a4a" }, this.host.logger);
+    this.host.setDialNameCard(
+      action,
+      renderDialNameIcon({ line1: "FORCE", line2: "FEEDBACK", backgroundColor: "#2a2a4a" }),
+    );
 
     await this.applyTriggerDescription(ctx);
     await this.renderFeedback(ctx);
@@ -519,7 +524,7 @@ export class ForceFeedbackDialSurface extends ReleaseDialSurfaceBase<ForceFeedba
       identityLabelScale: 0.24,
       bindingMissing,
     });
-    await ctx.action.setDialCanvas(svgToDataUri(boxSvg));
+    await this.host.setDialImage(ctx.action, svgToDataUri(boxSvg));
 
     // Reset the change-detector baseline to the state that was actually
     // RENDERED (not re-read after the await) so this pushed feedback doesn't

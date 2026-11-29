@@ -26,6 +26,7 @@ import {
 } from "@iracedeck/replay-engine/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { engineOverDeck } from "../../shared/replay-engine-deck.test-support.js";
 import { jumpToMarkerFrame } from "../replay-markers/replay-markers-ops.js";
 import { ReplayControlDialSettings } from "./replay-control-dial-settings.js";
@@ -167,6 +168,7 @@ describe("the Replay Control dial's Car # and Position against a real replay (#1
   function makeSurface(): ReplayControlDialSurface {
     return new ReplayControlDialSurface({
       logger: logger as never,
+      ...passThroughDialFunnel(),
       inReplay: () => controller.getReplayState().inReplay,
       telemetry: () => read(),
       jumpToLive: vi.fn(),
@@ -235,6 +237,7 @@ describe("the Replay Control dial's Car # and Position against a real replay (#1
     resetEngine({
       controller,
       logger: logger as never,
+      ...passThroughDialFunnel(),
       replay: () => sim.replay,
       readTelemetry: () => read(),
       inReplay: () => true,

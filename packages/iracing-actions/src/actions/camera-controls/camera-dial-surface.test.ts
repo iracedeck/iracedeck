@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CAR_CYCLE_BINDING_KEY_LIST } from "../../shared/car-cycle-bindings.js";
 import { computeCarNumberTarget } from "../../shared/car-cycling.js";
 import { resolveDialBoxColors } from "../../shared/dial-box.js";
+import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { describeLateInput } from "../../shared/dial-late-input.test-support.js";
 import { describePressShapes } from "../../shared/press-shape.test-support.js";
 import { renderAutoGroupMarker } from "./auto-group-marker.js";
@@ -180,6 +181,7 @@ function sideText(xFactor: number, content: string): RegExp {
 function makeHost(over: Partial<Record<string, unknown>> = {}) {
   return {
     logger: { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+    ...passThroughDialFunnel(),
     getTelemetry: vi.fn(() => TELEMETRY as never),
     getSessionInfo: vi.fn(() => ({}) as unknown),
     getRacePositions: vi.fn(() => null as number[] | null),

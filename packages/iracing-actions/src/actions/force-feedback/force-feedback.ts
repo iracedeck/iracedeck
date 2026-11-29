@@ -150,6 +150,8 @@ export class ForceFeedback extends SimIRacingAction<ForceFeedbackSettings> {
    */
   private readonly dialSurface = new ForceFeedbackDialSurface({
     logger: this.logger,
+    setDialImage: (action, image) => this.setDialImage(action, image),
+    setDialNameCard: (action, image) => this.setDialNameCard(action, image),
     getTelemetry: () => this.sdkController.getCurrentTelemetry(),
     tapBinding: (settingKey) => this.tapBinding(settingKey),
     isBindingMissing: (keys) => this.isBindingMissing(keys),

@@ -3,6 +3,7 @@
  *
  * Platform-agnostic abstract base class for deck device actions with:
  * - SVG image management, through one funnel every key image passes
+ * - The dial-screen funnel every dial frame and name card passes (#1670)
  * - The disconnected look, decided per key by {@link BaseAction.showsDisconnected} (#1599)
  * - Flag overlay support (flashes flag colors when race flags are active)
  */
@@ -11,6 +12,7 @@ import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { getGlobalSettings, onGlobalSettingsChange } from "@iracedeck/settings";
 
 import { ContextSettings, type ContextSettingsUpdater } from "./context-settings.js";
+import { DIAL_NAME_CARD } from "./dial-canvas.js";
 import { IconUpdateThrottle } from "./icon-update-throttle.js";
 import { getPluginVersion, isPluginConfigInitialized } from "./plugin-config.js";
 import { getSimConnection, type OverlayFlag, type SimConnection } from "./sim-connection.js";
@@ -57,6 +59,11 @@ interface ContextEntry {
  *   draws the disconnected look over the image when
  *   {@link BaseAction.showsDisconnected} is true for that context (#1599). The
  *   stored original is always the undecorated image.
+ * - Provides the dial-screen funnel, `setDialImage(action, image)` for every
+ *   frame of a dial's own screen and `setDialNameCard(action, image)` for its
+ *   static name card. Every dial-screen draw goes through one of the two
+ *   (#1670), so a decision about dial screens — #1671's disconnected look,
+ *   #1813's badge — is made once, in `setDialImage`.
  * - Keeps each live context's newest raw settings
  *   ({@link BaseAction.getContextSettings}): what the host last delivered or
  *   what the plugin last wrote. A per-key decision such as "does this key's
@@ -394,6 +401,49 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     this.logger.trace(`updateKeyImage: updated ${contextId}`);
 
     return true;
+  }
+
+  /**
+   * Every frame of a dial's own screen: the Stream Deck+ strip slot or the
+   * Stream Dock knob's LCD (#1670). Every dial-screen draw on every host goes
+   * through here (a guard test refuses `setDialCanvas` anywhere else), so a
+   * decision about what a dial screen shows is made once: #1671 draws the
+   * disconnected look and #1813 its badge in this method.
+   *
+   * Sends nothing where the context has no dial canvas — a key, an Information
+   * area, a dial on Ulanzi — and otherwise sends the image unchanged. Nothing
+   * is stored or throttled here; the caller throttles. A rejection from the
+   * host reaches the caller.
+   *
+   * @param action - The dial context whose screen to draw
+   * @param image - Raw SVG string or data URI, drawn at `action.dialCanvas()`'s size
+   */
+  protected async setDialImage(action: IDeckActionContext, image: string): Promise<void> {
+    if (!action.dialCanvas()) return;
+
+    await action.setDialCanvas(image);
+  }
+
+  /**
+   * The dial's name card: a static tile, not a frame, sent only where it is
+   * not the live screen — today the Stream Deck+ strip, whose `setImage` is the
+   * Stream Deck app's dial tile ({@link DIAL_NAME_CARD}). Nothing is sent on a
+   * Stream Dock knob, where `setImage` is the live screen, or on a context with
+   * no dial canvas (#1670). Every dial name card goes through here.
+   *
+   * Fire-and-forget: a rejection is logged at debug and never thrown.
+   *
+   * @param action - The dial context whose name card to send
+   * @param image - Raw SVG string or data URI of the card
+   */
+  protected setDialNameCard(action: IDeckActionContext, image: string): void {
+    const canvas = action.dialCanvas();
+
+    if (!canvas || !DIAL_NAME_CARD[canvas.id]) return;
+
+    action.setImage(image).catch((err: unknown) => {
+      this.logger.debug(`Dial name card push failed: ${String(err)}`);
+    });
   }
 
   /**

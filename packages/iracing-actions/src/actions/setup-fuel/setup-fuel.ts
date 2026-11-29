@@ -221,6 +221,8 @@ export class SetupFuel extends SimIRacingAction<SetupFuelSettings> {
    */
   private readonly dialSurface = new SetupFuelDialSurface({
     logger: this.logger,
+    setDialImage: (action, image) => this.setDialImage(action, image),
+    setDialNameCard: (action, image) => this.setDialNameCard(action, image),
     getTelemetry: () => this.sdkController.getCurrentTelemetry(),
     tapBinding: (settingKey) => this.tapBinding(settingKey),
     isBindingMissing: (keys) => this.isBindingMissing(keys),

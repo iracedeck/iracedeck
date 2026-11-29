@@ -2,6 +2,7 @@ import type { IDeckActionContext } from "@iracedeck/deck-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DialInputEvent } from "./dial-context.js";
+import { passThroughDialFunnel } from "./dial-funnel.test-support.js";
 import { type DialGestures, type DialSurfaceHost, gestureSlots, ReleaseDialSurfaceBase } from "./dial-surface-base.js";
 
 const { threshold } = vi.hoisted(() => ({ threshold: { value: 500 } }));
@@ -95,7 +96,7 @@ describe("DialSurfaceBase (#1589)", () => {
   beforeEach(() => {
     threshold.value = 500;
     logger = { debug: vi.fn<(message: string) => void>() };
-    surface = new TestSurface({ logger });
+    surface = new TestSurface({ logger, ...passThroughDialFunnel() });
   });
 
   afterEach(() => {

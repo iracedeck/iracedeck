@@ -582,6 +582,8 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
   /** The dial half of the action (#1316); every dial event routes here. */
   private readonly dialSurface = new ReplayControlDialSurface({
     logger: this.logger,
+    setDialImage: (action, image) => this.setDialImage(action, image),
+    setDialNameCard: (action, image) => this.setDialNameCard(action, image),
     // The controller's debounced state (#1324): raw `IsReplayPlaying` reads
     // false for ~300 ms after every seek, which would drop detents after one.
     inReplay: () => this.sdkController.getReplayState().inReplay,

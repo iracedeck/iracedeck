@@ -10,6 +10,7 @@ import type { ZodRawShape } from "zod";
 
 import ignitionTemplate from "../../../icons/car-control-ignition.svg";
 import starterTemplate from "../../../icons/car-control-starter.svg";
+import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import {
   CAR_CONTROL_GLOBAL_KEYS,
   CarControl,
@@ -161,6 +162,8 @@ vi.mock("@iracedeck/deck-core", async (importOriginal) => ({
     safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
   },
   ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+    setDialImage = passThroughDialFunnel().setDialImage;
+    setDialNameCard = passThroughDialFunnel().setDialNameCard;
     logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     sdkController = {
       subscribe: vi.fn(),

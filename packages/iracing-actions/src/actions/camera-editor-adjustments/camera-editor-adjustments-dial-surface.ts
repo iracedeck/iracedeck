@@ -26,7 +26,7 @@ import type { ILogger } from "@iracedeck/logger";
 import z from "zod";
 
 import { dialAppearanceFields, renderDialBox, resolveDialBoxColors } from "../../shared/dial-box.js";
-import { pushDialNameIcon } from "../../shared/dial-name-icon.js";
+import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
 import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
 
@@ -380,6 +380,8 @@ interface CameraEditorDialContext {
 
 export interface CameraEditorDialHost {
   readonly logger: ILogger;
+  setDialImage(action: IDeckActionContext, image: string): Promise<void>;
+  setDialNameCard(action: IDeckActionContext, image: string): void;
   getTelemetry(): TelemetryData | null;
   tapBinding(settingKey: string): Promise<boolean>;
   isBindingMissing(keys: string | string[] | null | undefined): boolean;
@@ -393,7 +395,10 @@ export class CameraEditorDialSurface extends ReleaseDialSurfaceBase<CameraEditor
   async willAppear(action: IDeckActionContext, dial: DialSettings): Promise<void> {
     const ctx = this.ensureContext(action, dial);
 
-    pushDialNameIcon(action, { line1: "CAM EDIT", line2: "ADJUST", backgroundColor: "#1a2a3a" }, this.host.logger);
+    this.host.setDialNameCard(
+      action,
+      renderDialNameIcon({ line1: "CAM EDIT", line2: "ADJUST", backgroundColor: "#1a2a3a" }),
+    );
 
     await this.applyTriggerDescription(ctx);
     await this.renderFeedback(ctx);
@@ -596,7 +601,7 @@ export class CameraEditorDialSurface extends ReleaseDialSurfaceBase<CameraEditor
       identityLabelScale: identityLabelScaleFor(label),
       bindingMissing: this.computeBindingMissing(ctx.dial),
     });
-    await ctx.action.setDialCanvas(svgToDataUri(boxSvg));
+    await this.host.setDialImage(ctx.action, svgToDataUri(boxSvg));
 
     ctx.lastRenderSig = this.displayedSignature(ctx);
     ctx.lastChangeRenderAt = Date.now();

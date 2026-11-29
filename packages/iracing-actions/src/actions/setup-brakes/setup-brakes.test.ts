@@ -8,6 +8,7 @@ import { renderIconTemplate, resolveBorderSettings } from "@iracedeck/deck-core"
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { parseSetupBrakesSettings } from "./setup-brakes-settings.js";
 import { generateSetupBrakesSvg, SETUP_BRAKES_GLOBAL_KEYS } from "./setup-brakes.js";
 import { SetupBrakes } from "./setup-brakes.js";
@@ -84,6 +85,8 @@ vi.mock("@iracedeck/deck-core", async () => {
       extend: (shape: never) => z.object(shape).passthrough(),
     },
     ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+      setDialImage = passThroughDialFunnel().setDialImage;
+      setDialNameCard = passThroughDialFunnel().setDialNameCard;
       logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
       sdkController = { subscribe: vi.fn(), unsubscribe: vi.fn(), getCurrentTelemetry: vi.fn() };
       setKeyImage = vi.fn();

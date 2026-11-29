@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { describeLateInput } from "../../shared/dial-late-input.test-support.js";
 import { actionPressShapes, describePressShapes } from "../../shared/press-shape.test-support.js";
 import { buildTriggerDescription, DialSettings, GESTURE_ACTIONS } from "./splits-delta-cycle-dial-surface.js";
@@ -20,6 +21,8 @@ vi.mock("@iracedeck/deck-core", async () => {
       extend: (shape: never) => z.object(shape).passthrough(),
     },
     ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+      setDialImage = passThroughDialFunnel().setDialImage;
+      setDialNameCard = passThroughDialFunnel().setDialNameCard;
       logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
       sdkController = {
         subscribe: vi.fn(),

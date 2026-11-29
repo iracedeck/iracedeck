@@ -30,6 +30,10 @@ import { dialGestureShape, type ResolvedDialGesture, touchGestureShape } from ".
 /** What the base reads from a surface's host: the logger the gate's one drop line goes to. */
 export interface DialSurfaceHost {
   readonly logger: { debug(message: string): void };
+  /** Draws a frame on the dial's own screen; the owning action wires it to `BaseAction.setDialImage` (#1670). */
+  setDialImage(action: IDeckActionContext, image: string): Promise<void>;
+  /** Sends the dial's name card; the owning action wires it to `BaseAction.setDialNameCard` (#1670). */
+  setDialNameCard(action: IDeckActionContext, image: string): void;
 }
 
 /**

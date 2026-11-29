@@ -226,6 +226,8 @@ export class CameraEditorAdjustments extends SimIRacingAction<CameraEditorAdjust
    */
   private readonly dialSurface = new CameraEditorDialSurface({
     logger: this.logger,
+    setDialImage: (action, image) => this.setDialImage(action, image),
+    setDialNameCard: (action, image) => this.setDialNameCard(action, image),
     getTelemetry: () => this.sdkController.getCurrentTelemetry(),
     tapBinding: (settingKey) => this.tapBinding(settingKey),
     isBindingMissing: (keys) => this.isBindingMissing(keys),

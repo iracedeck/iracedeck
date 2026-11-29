@@ -12,6 +12,7 @@ import {
 import type { ReplayMarker, ReplaySessionStore } from "@iracedeck/replay-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { describeLateInput } from "../../shared/dial-late-input.test-support.js";
 import { describePressShapes } from "../../shared/press-shape.test-support.js";
 import { registerReplayBusySurface, type ReplayBusyLook } from "../../shared/replay-busy-indicator.js";
@@ -249,6 +250,7 @@ function makeSurface(): ReplayMarkersDialSurface {
 
   return new ReplayMarkersDialSurface({
     logger: logger as never,
+    ...passThroughDialFunnel(),
     readTelemetry: () => env.telemetry,
     readReplayContext: () =>
       readReplayContext({
@@ -945,6 +947,7 @@ describe("ReplayMarkersDialSurface", () => {
 
       return new ReplayMarkersDialSurface({
         logger: logger as never,
+        ...passThroughDialFunnel(),
         readTelemetry: () => sim.telemetry(),
         readReplayContext: () =>
           readReplayContext({
@@ -1752,6 +1755,7 @@ describe("ReplayMarkersDialSurface", () => {
       const readReplayContext = vi.fn(() => inner.readReplayContext());
       const surface = new ReplayMarkersDialSurface({
         logger: logger as never,
+        ...passThroughDialFunnel(),
         readReplayContext,
         readTelemetry: () => inner.readTelemetry(),
       });

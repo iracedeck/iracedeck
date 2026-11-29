@@ -8,6 +8,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { ReplayControlDialSettings } from "./replay-control-dial-settings.js";
 import { ReplayControl } from "./replay-control.js";
 
@@ -45,6 +46,8 @@ vi.mock("@iracedeck/deck-core", async () => {
   return {
     CommonSettings: { extend: (shape: never) => z.object(shape).passthrough() },
     ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+      setDialImage = passThroughDialFunnel().setDialImage;
+      setDialNameCard = passThroughDialFunnel().setDialNameCard;
       logger = {
         trace: vi.fn(),
         debug: vi.fn(),

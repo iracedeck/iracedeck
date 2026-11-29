@@ -38,7 +38,7 @@ import type { ILogger } from "@iracedeck/logger";
 import z from "zod";
 
 import { dialAppearanceFields, renderDialBox, resolveDialBoxColors } from "../../shared/dial-box.js";
-import { pushDialNameIcon } from "../../shared/dial-name-icon.js";
+import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
 import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
 import { formatInteger } from "../../shared/setup-view.js";
@@ -253,6 +253,8 @@ interface CockpitMiscDialContext {
  */
 export interface CockpitMiscDialHost {
   readonly logger: ILogger;
+  setDialImage(action: IDeckActionContext, image: string): Promise<void>;
+  setDialNameCard(action: IDeckActionContext, image: string): void;
   getTelemetry(): TelemetryData | null;
   tapBinding(settingKey: string): Promise<boolean>;
   isBindingMissing(keys: string | string[] | null | undefined): boolean;
@@ -275,7 +277,10 @@ export class CockpitMiscDialSurface extends ReleaseDialSurfaceBase<CockpitMiscDi
     // The deck-app image for the dial: just the action name, on the Stream
     // Deck+ strip profile only (#1013). Without this the app falls back to
     // keypad iconography for the dial slot.
-    pushDialNameIcon(action, { line1: "COCKPIT", line2: "MISC", backgroundColor: "#2a2a3a" }, this.host.logger);
+    this.host.setDialNameCard(
+      action,
+      renderDialNameIcon({ line1: "COCKPIT", line2: "MISC", backgroundColor: "#2a2a3a" }),
+    );
 
     await this.applyTriggerDescription(ctx);
     await this.renderFeedback(ctx);
@@ -504,7 +509,7 @@ export class CockpitMiscDialSurface extends ReleaseDialSurfaceBase<CockpitMiscDi
       colors: resolveDialBoxColors(ctx.dial.colors, MODE_COLOR[setting]),
       bindingMissing: this.computeBindingMissing(ctx.dial),
     });
-    await ctx.action.setDialCanvas(svgToDataUri(boxSvg));
+    await this.host.setDialImage(ctx.action, svgToDataUri(boxSvg));
 
     // Reset the change-detector baseline so this pushed feedback doesn't
     // immediately re-fire the render-on-change path on the next telemetry tick.
