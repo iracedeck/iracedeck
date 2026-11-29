@@ -87,7 +87,7 @@ The whole action is replaced by [Camera Controls](/docs/actions/view-camera/came
 ## Swapping a Key
 
 1. Add the replacement action, named in the banner and the tables above, to your deck in place of the old key or dial.
-2. Set its **Mode**, or on a dial the **Gesture**, to the one the banner names. For Camera Cycle (Legacy), give it the same Mode and settings the old key had.
+2. Set its **Mode**, or on a dial the **Gesture**, to the one the banner names. For Camera Cycle (Legacy) on a Mode that stays in Camera Controls, give it the same Mode and settings the old key had; on a car Mode that moved to Replay Control, use the Mode the banner names.
 3. Copy over anything else you changed on the old key or dial, such as its title or colours.
 4. Remove the old key or dial.
 
