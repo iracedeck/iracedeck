@@ -3411,6 +3411,31 @@ describe("a package runner's program word is a program word (#1819)", () => {
   ])("refuses an expanding option word past a redirection: %s", (c) =>
     expect(lexer.refusedForms(c).map((r) => r.form)).toContain(SPLIT),
   );
+  // PR #1853: env glued to its redirection is env at a program position.
+  it.each([
+    "env>out.log -S 'gh pr merge 7'",
+    "env<in -S 'gh pr merge 7'",
+    "env> out.log -S 'gh pr merge 7'",
+    "env&>log -S 'gh pr merge 7'",
+    `env>out.log "$O" 'gh pr merge 7'`,
+  ])("refuses env's split behind a glued redirection: %s", (c) =>
+    expect(lexer.refusedForms(c).map((r) => r.form)).toContain(SPLIT),
+  );
+  it.each(["echo env>out.log -S x", "env>out.log -u X gh pr view 7", "printenv>out.log"])(
+    "refuses nothing in %s",
+    (c) => expect(lexer.refusedForms(c)).toEqual([]),
+  );
+  // PR #1853: a later command of a string a moving runner's shell runs keeps `moves`.
+  it("keeps a moved runner's lost directory for every command of its shell's string", () => {
+    const commit = cmd(/git\s+commit\b/);
+    for (const c of ["pnpm exec bash -c 'git commit -m x'", "pnpm exec bash -c 'true; git commit -m x'"]) {
+      expect(
+        [...lexer.chainCommands(c, MASTER, commit)].map((x) => x.lost),
+        c,
+      ).toEqual([true]);
+      expect(lexer.gitPlace(c, MASTER, commit).lost, c).toBe(true);
+    }
+  });
   it("refuses no split past a redirection and an assignment", () =>
     expect(lexer.refusedForms(`env >out.log FOO="$X" gh pr view 7`)).toEqual([]));
   it("names a quoted runner flag as written", () =>

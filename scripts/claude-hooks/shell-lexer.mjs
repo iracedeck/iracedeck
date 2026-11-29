@@ -1541,9 +1541,14 @@ function runnerOf(spec, text, from, limit) {
   }));
   out.unread = readings.unread === undefined ? undefined : words[readings.unread];
   // Words left past the cap where a reading found no program, script, own
-  // command or string: the program may be among them, so it is unread.
+  // command or string it runs: the program may be among them, so it is unread.
+  // A string recorded before the verb that would run it (`npm --call '…' …`)
+  // finishes nothing (PR #1853).
   const open = (r) =>
-    r.program === undefined && r.own === undefined && r.scriptName === undefined && r.string === undefined;
+    r.program === undefined &&
+    r.own === undefined &&
+    r.scriptName === undefined &&
+    (r.string === undefined || !r.execs);
   if (beyond !== undefined && readings.some(open)) out.unread ??= beyond;
   return out;
 }
@@ -4481,7 +4486,8 @@ let ENV_AT;
  */
 function envSplitAt(command) {
   if (!/env/i.test(command)) return undefined;
-  ENV_AT ??= cmd(/env(?=\s)/);
+  // env glued to a redirection is env too (`env>out.log -S …`, PR #1853).
+  ENV_AT ??= cmd(/env(?=\s|[<>]|&>)/);
   for (const m of matchesAt(command, ENV_AT)) {
     excuseDecodedHit(command, ENV_AT, m.occurrence);
     const text = m.decoded ?? command;
@@ -4508,6 +4514,15 @@ function envSplits(text, from) {
     if (!own) return false;
     const ats = [];
     let j = own.end;
+    // A redirection glued to env's word (`env>out.log`, `env> out.log`): its
+    // target, when it is the next word, is no option (PR #1853).
+    const word = text.slice(own.start, own.end);
+    const glued = /&>>?|[<>]/.exec(word);
+    if (glued) {
+      const op = /^(?:<<<|<<-?|[<>]&|&>>?|>>|>\||<>|<|>)/.exec(word.slice(glued.index))[0];
+      if (glued.index + op.length === word.length) j = commandWordEnd(text, j)?.end ?? j;
+    }
+    const options = j;
     // Each word as bash hands it to env, so a quoted or escaped `-S` is one (#1819 review).
     const r = readCommand(ENV_OPTIONS, () => {
       const w = commandWordEnd(text, j);
@@ -4517,7 +4532,7 @@ function envSplits(text, from) {
       return wordValue(text.slice(w.start, w.end));
     });
     if (r.string !== undefined) return "env -S …";
-    const expanding = envExpands(text, own.end);
+    const expanding = envExpands(text, options);
     if (expanding) return `env ${clip(expanding)} …`;
     if (r.program === undefined) return undefined;
     // Past env's assignments, the program it runs: another env is read the same way.
@@ -4932,7 +4947,9 @@ function* found(command, re, a, b) {
     if (close !== undefined && m.index + m[0].length > close && !(m = matchWithin(anchored, slice, m.index, close)))
       continue;
     taken.add(program);
-    yield record(m, COMMAND, program);
+    // A program a moving runner's shell runs keeps `moves` (PR #1853).
+    const known = v.byName.get(a + program);
+    yield record(m, known?.moves ? known : COMMAND, program);
   }
   if (!re.inner) return;
   const inner = compiled(re.inner, re, "yd");

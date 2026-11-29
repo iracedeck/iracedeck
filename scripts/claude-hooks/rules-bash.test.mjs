@@ -6185,6 +6185,14 @@ describe("a package runner's program word reaches every guard (#1819)", () => {
       "fills in from its input",
     ));
   // A scan cap never lets a merge through (CodeRabbit CLI round 4 on #1819).
+  // PR #1853: a string a capped reading recorded before its verb is no finished reading.
+  it("refuses a recorded string whose verb lies past the cap", () =>
+    expect(refused(`npm --call 'gh pr merge 7' ${"--yes ".repeat(64)}exec`)).toMatch(STOPPED));
+  it("refuses a later commit in a moved runner's shell string as lost", () => {
+    const spec = ctx({ staged: () => ["docs/superpowers/specs/a.md"] });
+    expect(deny("pnpm exec bash -c 'git commit -m x'", spec)).toMatch(/package runner/);
+    expect(deny("pnpm exec bash -c 'true; git commit -m x'", spec)).toMatch(/package runner/);
+  });
   it("refuses a runner whose switches run past the words it reads", () => {
     expect(refused(`npm ${"--yes ".repeat(70)}exec gh pr merge 7`)).toContain(
       "a package runner whose options the hook cannot read",
