@@ -139,9 +139,9 @@ function liveText(s) {
   return maskInert(s).masked.replace(/(^|[\s;&|()])#[^\n]*/g, "$1");
 }
 
-/** The pnpm commands whose exit code a pipe hides ({@link pipedPnpm}). */
 /** vitest at a program position (the vitest trap reads which runs it, #1819). */
 const VITEST = cmd(/vitest\b/);
+/** The pnpm commands whose exit code a pipe hides ({@link pipedPnpm}). */
 const PIPED_PNPM_RE = cmd(/pnpm\s+(?:run\s+)?(?:build|test|typecheck|lint|format)\b/);
 
 /**
