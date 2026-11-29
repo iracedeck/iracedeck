@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import {
   type CameraScan,
@@ -155,9 +155,13 @@ function exportedDeclarations(source: string): string[] {
 const WAITER_IMPORT = `import { requestCameraSwitch } from "@iracedeck/replay-engine";\nimport { getCommands } from "@iracedeck/deck-iracing";\n`;
 
 /**
- * The time a case that re-scans the whole of `iracing-actions` gets: one scan
- * builds a TypeScript program over every production source, under two seconds
- * alone (2026-11-28) and past Vitest's 5 s default under a full parallel `pnpm test`.
+ * The budget of the beforeAll that runs the positive controls' scans of the
+ * whole of `iracing-actions`, six of them: one scan builds a TypeScript
+ * program over every production source and walks it, 0.3–0.6 s alone once
+ * the scans share the files the plant leaves unchanged (#1190; 2.1–2.9 s
+ * each before, 2026-11-29), and several times that under a full parallel
+ * `pnpm test`. Whole-tree work runs once in a hook with this bound and the
+ * tests read its results (#1818, `testing.md`).
  */
 const FULL_SCAN_TIMEOUT_MS = 60_000;
 const OPTS = `{ by: "x", label: "X", name: "x", asked: "x", surface: "the key", stillValid: () => true }`;
@@ -547,6 +551,39 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
     });
 
     describe("positive controls on the real sources: each note removed or made conditional fails, naming its site", () => {
+      /**
+       * Each control's scan, run in this block's beforeAll, read by its test.
+       * A scan that threw (the exactly-once guard below included) rethrows
+       * from the getter, so the failure lands on that control's test with its
+       * message; a scan the hook never reached throws saying so.
+       */
+      const pending: (() => void)[] = [];
+      const precompute = (compute: () => string[]): (() => string[]) => {
+        let read = (): string[] => {
+          throw new Error(
+            `this control's scan was never run: the beforeAll did not reach it (it timed out after ${FULL_SCAN_TIMEOUT_MS} ms), or has not run yet`,
+          );
+        };
+
+        pending.push(() => {
+          try {
+            const value = compute();
+
+            read = () => value;
+          } catch (error) {
+            read = () => {
+              throw error;
+            };
+          }
+        });
+
+        return () => read();
+      };
+
+      beforeAll(() => {
+        for (const run of pending) run();
+      }, FULL_SCAN_TIMEOUT_MS);
+
       /** The taps not noted once `call`, which must occur exactly once in `file`, is replaced with `by`. */
       const mutated = (file: string, call: string, by: string): string[] => {
         const text = sources.get(file);
@@ -584,23 +621,36 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
         ],
       ] as const;
 
-      it.each(SITES)(
-        "%s: removed",
-        (_name, file, call, context) => {
-          expect(mutated(file, call, "")).toEqual([expect.stringMatching(new RegExp(`^${file}:\\d+ ${context}: `))]);
-        },
-        FULL_SCAN_TIMEOUT_MS,
-      );
+      /** A site's two scans: its note removed, and its note under a condition. */
+      type PlantedScans = { readonly removed: () => string[]; readonly conditional: () => string[] };
 
-      it.each(SITES)(
-        "%s: under a condition",
-        (_name, file, call, context) => {
-          expect(mutated(file, call, `if (Date.now() > 0) ${call}`)).toEqual([
-            expect.stringMatching(new RegExp(`^${file}:\\d+ ${context}: .*does not run on every path`)),
-          ]);
-        },
-        FULL_SCAN_TIMEOUT_MS,
+      /** Each site's two scans by the site's name. */
+      const planted = new Map<string, PlantedScans>(
+        SITES.map(([name, file, call]) => [
+          name,
+          {
+            removed: precompute(() => mutated(file, call, "")),
+            conditional: precompute(() => mutated(file, call, `if (Date.now() > 0) ${call}`)),
+          },
+        ]),
       );
+      const plantedOf = (name: string): PlantedScans => {
+        const scans = planted.get(name);
+
+        if (scans === undefined) throw new Error(`no planted scans for ${name}`);
+
+        return scans;
+      };
+
+      it.each(SITES)("%s: removed", (name, file, _call, context) => {
+        expect(plantedOf(name).removed()).toEqual([expect.stringMatching(new RegExp(`^${file}:\\d+ ${context}: `))]);
+      });
+
+      it.each(SITES)("%s: under a condition", (name, file, _call, context) => {
+        expect(plantedOf(name).conditional()).toEqual([
+          expect.stringMatching(new RegExp(`^${file}:\\d+ ${context}: .*does not run on every path`)),
+        ]);
+      });
     });
 
     describe("positive controls: planted sources", () => {

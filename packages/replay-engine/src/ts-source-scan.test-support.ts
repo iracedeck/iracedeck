@@ -52,6 +52,32 @@ export interface VirtualProgramOptions {
    * declaration. Off by default: the binder then sees each file alone.
    */
   readonly resolveImports?: boolean;
+  /**
+   * Parsed files to reuse, from {@link createSourceFileCache}: a file whose
+   * name and text match one parsed for an earlier program is handed to this
+   * one as the same `SourceFile`, which TypeScript then neither parses nor
+   * binds again (the binder skips a file that already has its locals), as
+   * its language service does between edits. A scan that runs over the same
+   * tree again with one file changed parses and binds that one file. The
+   * checker keeps its own links per program, so a shared file answers each
+   * program's lookups as a fresh parse would.
+   */
+  readonly sourceFiles?: SourceFileCache;
+}
+
+/**
+ * Parsed files by name, for {@link VirtualProgramOptions.sourceFiles}: the
+ * latest text of each name, so it holds one tree's worth of files. A cache
+ * serves programs of one `resolveImports` setting only; the other is a miss.
+ */
+export interface SourceFileCache {
+  /** The latest parse of each file name, with the `resolveImports` setting it was parsed for. */
+  readonly files: Map<string, { readonly resolveImports: boolean; readonly file: ts.SourceFile }>;
+}
+
+/** An empty {@link SourceFileCache}. */
+export function createSourceFileCache(): SourceFileCache {
+  return { files: new Map() };
 }
 
 /**
@@ -63,7 +89,7 @@ export interface VirtualProgramOptions {
 export function createVirtualProgram(
   sources: ReadonlyMap<string, string>,
   virtualRoot: string,
-  { resolveImports = false }: VirtualProgramOptions = {},
+  { resolveImports = false, sourceFiles }: VirtualProgramOptions = {},
 ): ts.Program {
   const byPath = new Map<string, string>();
 
@@ -80,7 +106,19 @@ export function createVirtualProgram(
     getSourceFile: (fileName, languageVersion) => {
       const text = byPath.get(fileName);
 
-      return text === undefined ? undefined : ts.createSourceFile(fileName, text, languageVersion, true);
+      if (text === undefined) return undefined;
+
+      const cached = sourceFiles?.files.get(fileName);
+
+      if (cached !== undefined && cached.resolveImports === resolveImports && cached.file.text === text) {
+        return cached.file;
+      }
+
+      const file = ts.createSourceFile(fileName, text, languageVersion, true);
+
+      sourceFiles?.files.set(fileName, { resolveImports, file });
+
+      return file;
     },
     getDefaultLibFileName: () => `${virtualRoot}lib.d.ts`,
     writeFile: () => undefined,
