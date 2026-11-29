@@ -63,6 +63,8 @@ import {
   readCommand,
   refusedForms,
   resolveDir,
+  RUNNER_STRING_FORM,
+  runnerSpec,
   shellSpec,
   stringBounds,
   stringEnd,
@@ -75,7 +77,7 @@ import {
  * The deck-host ask (#1520, narrowed to restarts and relinks by #1526, and
  * to relinks and watches by #1737). A
  * restart, a relink, a stop or a start is reached through a runner — pnpm,
- * npm, npx, a bare turbo, `node` on a root script or `node --run`, the
+ * npm, npx, pnpx, a bare turbo, `node` on a root script or `node --run`, the
  * `rollup` whose watch hooks run a command, and a shell handed a command
  * string (`bash -c`, `cmd /c`, `pwsh -Command`, `eval`) — each found at
  * command position and read by its own `read(tokens, base, shell)` into the
@@ -109,6 +111,7 @@ const BIN = String.raw`(?:\.(?:cmd|exe|ps1))?(?=\s|$)`;
 const PNPM = cmd(new RegExp(`pnpm${BIN}`));
 const NPM = cmd(new RegExp(`npm${BIN}`));
 const NPX = cmd(new RegExp(`npx${BIN}`));
+const PNPX = cmd(new RegExp(`pnpx${BIN}`));
 const TURBO = cmd(new RegExp(String.raw`(?:\S*[\\/])?turbo${BIN}`));
 const NODE = cmd(new RegExp(`node${BIN}`));
 const ROLLUP = cmd(new RegExp(String.raw`(?:\S*[\\/])?rollup${BIN}`));
@@ -195,8 +198,7 @@ const HOST_APP = /\b(?:StreamDeck|StreamDock|UlanziDeck|Ulanzi ?Studio|VSD ?Craf
  */
 const MAX_SCRIPT_DEPTH = 8;
 
-/** pnpm options whose value is the next word; `-C` / `--dir` move the directory and `--filter` picks packages, read on their own. */
-const PNPM_VALUE = new Set(["--reporter", "--loglevel", "--workspace-concurrency"]);
+/** The pnpm options that pick packages by a filter, read for what they pick; which options take a value is the lexer's table's (`runnerSpec`). */
 const PNPM_FILTER = new Set(["--filter", "-F", "--filter-prod"]);
 /** pnpm's own commands, which never run a package.json script of that name. */
 const PNPM_BUILTIN =
@@ -228,6 +230,18 @@ function forwarded(tokens) {
 }
 
 /**
+ * The runner `name`'s words, read as the lexer reads them (#1819):
+ * `readCommand` over `runnerSpec(name)` in `shell-lexer.mjs`, the one table
+ * of each runner's valued options, verbs, shell-mode switch and program word,
+ * so the deck-host ask and the lexer cannot disagree on which word is the
+ * program or where a shell-mode string is. The tokens arrive decoded.
+ */
+function readRunner(name, tokens) {
+  let i = 0;
+  return readCommand(runnerSpec(name), () => tokens[i++]);
+}
+
+/**
  * The scripts or tasks a pnpm invocation runs — past its global options, an
  * optional `recursive` and an optional `run` — in `base` moved by `-C` /
  * `--dir` (attached or not). A `pnpm turbo …`, `pnpm exec turbo …` or
@@ -237,59 +251,59 @@ function forwarded(tokens) {
  * own commands, read from the packages its selectors pick ({@link pnpmPicks}),
  * and what follows its name is appended to its command line, as pnpm does.
  *
- * pnpm reads its options anywhere ahead of the command, a cluster of short
- * ones (`-rc`) among them, and its `recursive` word after a `-r` too (#1526
- * second read: `pnpm -r recursive watch` read `recursive` as the script). A
- * `-c` / `--shell-mode` there puts `exec` in shell mode, as it does after
- * `exec` ({@link binRuns}), and so does a script name pnpm finds no script
- * for, which it runs as `exec` would: such a run is also judged as the command
- * line its words make.
+ * Which word is the script, the verb or the program, and which options take
+ * a value, is the lexer's table's ({@link readRunner}): pnpm reads its options
+ * anywhere ahead of the command, a cluster of short ones (`-rc`) among them,
+ * and its `recursive` word after a `-r` too (#1526 second read: `pnpm -r
+ * recursive watch` read `recursive` as the script). A `-c` / `--shell-mode`
+ * puts `exec` in shell mode wherever it stands, and so does a script name pnpm
+ * finds no script for, which it runs as `exec` would: such a run is also
+ * judged as the command line its words make ({@link shellLines}).
  */
 function pnpmRuns(tokens, base, shell) {
+  const r = readRunner("pnpm", tokens);
   let dir = base;
-  let runSeen = false;
-  let recursive = false;
-  let recursiveWord = false;
+  let recursive = r.verbs.some((k) => PNPM_RECURSIVE.test(tokens[k]));
   let workspaceRoot = false;
-  let shellMode = false;
   const filters = [];
-  for (let i = 0; i < tokens.length; i++) {
-    const t = tokens[i];
+  for (const { index, value } of r.options) {
+    const t = tokens[index];
+    const v = value === undefined ? undefined : tokens[value];
     const attached = t.match(/^(?:--dir=|-C)(.+)$/);
     const filter = t.match(/^(?:--filter=|--filter-prod=|-F)(.+)$/);
     if (attached) dir = resolveDir(base, attached[1], { shell });
-    else if (t === "-C" || t === "--dir") dir = tokens[i + 1] ? resolveDir(base, tokens[++i], { shell }) : dir;
+    else if (t === "-C" || t === "--dir") dir = v ? resolveDir(base, v, { shell }) : dir;
     else if (filter) filters.push(filter[1]);
     else if (PNPM_FILTER.has(t)) {
-      if (tokens[i + 1]) filters.push(tokens[++i]);
-    } else if (PNPM_VALUE.has(t)) i++;
-    else if (t === "-r" || t === "--recursive") recursive = true;
+      if (v) filters.push(v);
+    } else if (t === "-r" || t === "--recursive") recursive = true;
     else if (t === "-w" || t === "--workspace-root") workspaceRoot = true;
-    else if (t === "-c" || t === "--shell-mode") shellMode = true;
     else if (/^-[a-z]{2,}$/.test(t)) {
       recursive ||= t.includes("r");
       workspaceRoot ||= t.includes("w");
-      shellMode ||= t.includes("c");
-    } else if (t.startsWith("-")) continue;
-    else if (PNPM_RECURSIVE.test(t) && !runSeen && !recursiveWord) recursive = recursiveWord = true;
-    else if ((t === "run" || t === "run-script") && !runSeen) runSeen = true;
-    else if (isBinTool(t) && !runSeen) return binRuns(tokens.slice(i), dir, shell, shellMode);
-    else if ((t === "exec" || t === "dlx") && !runSeen) return binRuns(tokens.slice(i + 1), dir, shell, shellMode);
-    else {
-      const run = {
-        label: `pnpm ${t}`,
-        script: t,
-        dir,
-        expand: runSeen || !PNPM_BUILTIN.test(t),
-        picks: pnpmPicks({ filters, recursive, workspaceRoot }, dir, shell),
-        args: forwarded(tokens.slice(i + 1)),
-        selector: SCRIPT_SELECTOR.test(t),
-      };
-      const fallback = shellMode && !runSeen && !PNPM_BUILTIN.test(t);
-      return fallback ? [run, ...binRuns(tokens.slice(i), dir, shell, true)] : [run];
     }
   }
-  return [];
+  const script = (at, expand) => {
+    const t = tokens[at];
+    return {
+      label: `pnpm ${t}`,
+      script: t,
+      dir,
+      expand,
+      picks: pnpmPicks({ filters, recursive, workspaceRoot }, dir, shell),
+      args: forwarded(tokens.slice(at + 1)),
+      selector: SCRIPT_SELECTOR.test(t),
+    };
+  };
+  if (r.scriptName !== undefined) return [script(r.scriptName, true)];
+  if (r.own !== undefined) return [script(r.own, !PNPM_BUILTIN.test(tokens[r.own]))];
+  if (r.program === undefined) return r.string === undefined ? [] : shellLines("pnpm", tokens, r, dir);
+  // An `exec` / `dlx` runs its program; a word pnpm finds no command for runs
+  // its script, or the binary of that name when there is no such script.
+  if (r.verb !== undefined && !PNPM_RECURSIVE.test(tokens[r.verb])) return execRuns("pnpm", tokens, r, dir, shell);
+  const t = tokens[r.program];
+  if (isBinTool(t)) return execRuns("pnpm", tokens, r, dir, shell);
+  return [script(r.program, true), ...(r.string === undefined ? [] : shellLines("pnpm", tokens, r, dir))];
 }
 
 /**
@@ -329,11 +343,6 @@ function pnpmFilter(f, dir, shell) {
   return /^(?:@[\w.*-]+\/)?[\w.*-]+$/.test(f) ? { name: f } : { every: true };
 }
 
-/** npm options whose value is the next word; `--prefix` / `-C` move the directory and `-w` / `--workspace` picks packages, read on their own. */
-const NPM_VALUE = new Set(["--loglevel", "--cache", "--userconfig", "--registry"]);
-/** `npm exec`, `npx`, `pnpm exec` and `pnpm dlx` options whose value is the next word. */
-const BIN_VALUE = new Set(["-p", "--package", "-w", "--workspace"]);
-
 /**
  * What an npm invocation runs: a script (`npm run <s>`, `run-script`) or a
  * binary through `npm exec`; an install builds nothing a host has loaded
@@ -348,113 +357,103 @@ const BIN_VALUE = new Set(["-p", "--package", "-w", "--workspace"]);
  * `--call` / `-c` is a config flag like the rest, read anywhere before `--`,
  * and takes a value — the next word or `--call=…` (#1526 second read: `npm
  * --call "pnpm restart:stream-deck" exec` read the line as the verb). An
- * `exec` it comes ahead of runs that line in a shell; one after `exec` is the
- * exec's own option, read there ({@link binRuns}).
+ * `exec` it comes ahead of or after runs that line in a shell; a `run` runs
+ * none. The words are read by the lexer's table ({@link readRunner}).
  */
 function npmRuns(tokens, base, shell) {
-  const end = tokens.indexOf("--") < 0 ? tokens.length : tokens.indexOf("--");
+  const r = readRunner("npm", tokens);
   let dir = base;
   const picks = [];
   let withRoot = false;
-  const positional = [];
-  const calls = [];
-  for (let i = 0; i < end; i++) {
-    const t = tokens[i];
+  for (const { index, value } of r.options) {
+    const t = tokens[index];
+    const v = value === undefined ? undefined : tokens[value];
     const attached = t.match(/^--prefix=(.+)$/);
     const workspace = t.match(/^--workspace=(.+)$/);
-    const callValue = t.match(/^--call=([\s\S]*)$/);
-    if (callValue) calls.push({ at: i, line: callValue[1] });
-    else if (t === "--call" || t === "-c") {
-      if (i + 1 < end) calls.push({ at: i, line: tokens[++i] });
-    } else if (attached) dir = resolveDir(base, attached[1], { shell });
-    else if (t === "--prefix" || t === "-C") dir = tokens[i + 1] ? resolveDir(base, tokens[++i], { shell }) : dir;
+    if (attached) dir = resolveDir(base, attached[1], { shell });
+    else if (t === "--prefix" || t === "-C") dir = v ? resolveDir(base, v, { shell }) : dir;
     else if (workspace) picks.push({ workspace: workspace[1], shell });
     else if (t === "-w" || t === "--workspace") {
-      if (tokens[i + 1]) picks.push({ workspace: tokens[++i], shell });
-    } else if (NPM_VALUE.has(t)) i++;
-    else if (/^(?:--workspaces(?:=(?!false$).*)?|-ws)$/.test(t)) picks.push({ every: true });
+      if (v) picks.push({ workspace: v, shell });
+    } else if (/^(?:--workspaces(?:=(?!false$).*)?|-ws)$/.test(t)) picks.push({ every: true });
     else if (t === "--include-workspace-root") withRoot = true;
-    else if (!t.startsWith("-")) positional.push(i);
   }
   if (withRoot && picks.length) picks.push({ root: true });
-  if (!positional.length) return [];
-  const verb = tokens[positional[0]];
-  if (/^(?:run|run-script|rum|urn)$/.test(verb)) {
-    const script = tokens[positional[1]];
-    const args = forwarded(tokens.slice(positional[1] + 1));
-    const run = {
-      label: `npm run ${script}`,
-      script,
-      dir,
-      expand: true,
-      picks: picks.length ? picks : undefined,
-      args,
-    };
-    return script ? [run] : [];
+  if (r.scriptName !== undefined) {
+    const script = tokens[r.scriptName];
+    return [
+      {
+        label: `npm run ${script}`,
+        script,
+        dir,
+        expand: true,
+        picks: picks.length ? picks : undefined,
+        args: forwarded(tokens.slice(r.scriptName + 1)),
+      },
+    ];
   }
-  if (!/^(?:exec|x)$/.test(verb)) return [];
-  const ahead = calls.filter((c) => c.at < positional[0]);
-  return [
-    ...ahead.flatMap((c) => shellModeLine("npm --call", [c.line], dir)),
-    ...binRuns(tokens.slice(positional[0] + 1), dir, shell),
-  ];
+  return r.execs ? execRuns("npm", tokens, r, dir, shell) : [];
 }
 
 /**
- * The binary an `exec` / `dlx` / `npx` runs, past its own options and a `--`:
- * turbo's tasks when it is turbo, the Stream Deck CLI's verb, rollup's watch
- * hooks, what `node` runs ({@link nodeRuns}, #1526 review), a shell's command
- * string ({@link wrapperRuns}), what a nested `pnpm`, `npm` or `npx` runs, read
- * by its own reader (#1526 PR review), nothing otherwise — a command is judged by the
- * tool that runs it, and a `tsc` or `prettier` restarts nothing. `-c` /
- * `--call` (npm, npx) and `--shell-mode` (pnpm, whose `-c` is the same), alone
- * or in a cluster of short options, run a command line in a shell instead of a
- * binary: npm takes it as the next word, pnpm as every word after the flag, so
- * the line is all of them, which over-reaches for npm rather than misses for
- * pnpm. `shellMode` is that flag met earlier — pnpm's ahead of `exec`
- * ({@link pnpmRuns}) — and makes the line of every word here. Either way the
- * line starts past a `--` and the exec options ahead of the command
- * ({@link shellModeLine}), which pnpm does not hand the shell.
+ * The binary an `exec` / `dlx` / `npx` runs, past its own options and a `--`
+ * as the lexer's table reads them ({@link readRunner}): `name` is the runner
+ * whose words `tokens` are, `npx` unless a reader says otherwise.
  */
-function binRuns(tokens, dir, shell, shellMode = false) {
-  if (shellMode) return shellModeLine("exec --shell-mode", tokens, dir);
-  for (let i = 0; i < tokens.length; i++) {
-    const t = tokens[i];
-    const call = t.match(/^(?:-c|--call|--shell-mode)(?:=([\s\S]*))?$/);
-    if (call) return shellModeLine(`exec ${t.replace(/=[\s\S]*$/, "")}`, [call[1] ?? "", ...tokens.slice(i + 1)], dir);
-    if (/^-[a-z]{2,}$/.test(t) && t.includes("c")) return shellModeLine(`exec ${t}`, tokens.slice(i + 1), dir);
-    if (BIN_VALUE.has(t)) i++;
-    else if (t === "--" || t.startsWith("-")) continue;
-    else if (isTurbo(t)) return turboRuns(tokens.slice(i + 1), dir, shell);
-    else if (isStreamdeck(t)) return streamdeckRuns(tokens.slice(i + 1), dir);
-    else if (isRollup(t)) return rollupRuns(tokens.slice(i + 1), dir);
-    else if (isNode(t)) return nodeRuns(tokens.slice(i + 1), dir, shell);
-    else if (isWrapper(t)) return wrapperRuns(tokens.slice(i), dir, shell);
-    else if (isPnpm(t)) return pnpmRuns(tokens.slice(i + 1), dir, shell);
-    else if (isNpm(t)) return npmRuns(tokens.slice(i + 1), dir, shell);
-    else if (isNpx(t)) return binRuns(tokens.slice(i + 1), dir, shell);
-    else return [];
-  }
-  return [];
+function binRuns(tokens, dir, shell, name = "npx") {
+  return execRuns(name, tokens, readRunner(name, tokens), dir, shell);
 }
 
-/** The exec options whose value is the next word, skipped with it ahead of a shell-mode line ({@link shellModeLine}). */
-const SHELL_MODE_VALUE = new Set([...BIN_VALUE, ...PNPM_VALUE, ...PNPM_FILTER, "--resume-from"]);
+/**
+ * What a runner read as `r` ({@link readRunner}) over `tokens` runs in `dir`:
+ * the command line its shell-mode string makes ({@link shellLines}), and the
+ * program it runs — turbo's tasks when it is turbo, the Stream Deck CLI's
+ * verb, rollup's watch hooks, what `node` runs ({@link nodeRuns}, #1526
+ * review), a shell's command string ({@link wrapperRuns}), what a nested
+ * `pnpm`, `npm` or `npx` runs, read by its own reader (#1526 PR review),
+ * nothing otherwise — a command is judged by the tool that runs it, and a
+ * `tsc` or `prettier` restarts nothing. A pnpm shell-mode string starts at its
+ * program word, which is then no binary.
+ */
+function execRuns(name, tokens, r, dir, shell) {
+  const lines = r.string === undefined ? [] : shellLines(name, tokens, r, dir);
+  if (r.program === undefined || r.string === r.program) return lines;
+  const t = tokens[r.program];
+  const rest = tokens.slice(r.program + 1);
+  if (isTurbo(t)) return [...lines, ...turboRuns(rest, dir, shell)];
+  if (isStreamdeck(t)) return [...lines, ...streamdeckRuns(rest, dir)];
+  if (isRollup(t)) return [...lines, ...rollupRuns(rest, dir)];
+  if (isNode(t)) return [...lines, ...nodeRuns(rest, dir, shell)];
+  if (isWrapper(t)) return [...lines, ...wrapperRuns(tokens.slice(r.program), dir, shell)];
+  if (isPnpm(t)) return [...lines, ...pnpmRuns(rest, dir, shell)];
+  if (isNpm(t)) return [...lines, ...npmRuns(rest, dir, shell)];
+  if (isNpx(t)) return [...lines, ...binRuns(rest, dir, shell)];
+  return lines;
+}
 
 /**
- * The command line a shell-mode exec runs: its words joined, past a leading
- * `--`. When options lead — pnpm's `exec --parallel -c …`, which pnpm reads as
- * its own — the line past them, values and a `--` included, is judged too:
- * both are, so a word mistaken for an option over-reaches rather than hides
- * the command (#1526 second read).
+ * The command line a runner's shell-mode string runs (#1526), from where the
+ * lexer's table placed it (`r`, {@link readRunner}): npm's and npx's `-c` /
+ * `--call` value, with the words after it, and pnpm's `-c` / `--shell-mode`
+ * line, every word after the flag or the verb, whichever comes later. pnpm
+ * reads options there as its own, so the line from its first word that is no
+ * option is judged too: both are, so a word mistaken for an option
+ * over-reaches rather than hides the command (#1526 second read). The typed
+ * form is refused by the stopping rule (#1819); this reads one in a package
+ * script's body, which the stopping rule does not judge.
  */
-function shellModeLine(label, words, dir) {
-  const all = words.filter((w) => w !== "");
-  const rest = all[0] === "--" ? all.slice(1) : all;
-  let at = 0;
-  while (at < rest.length && /^-\S*$/.test(rest[at])) at += SHELL_MODE_VALUE.has(rest[at]) ? 2 : 1;
-  const lines = [...new Set([rest, rest.slice(at)].map((w) => w.join(" ")))].filter((l) => l.trim());
-  return lines.length ? [{ label, dir, lines }] : [];
+function shellLines(name, tokens, r, dir) {
+  const flag = (r.attached ? tokens[r.switch].slice(0, r.offset) : tokens[r.switch]).replace(/=$/, "");
+  let words;
+  if (r.string !== r.program || r.program === undefined) {
+    words = [[tokens[r.string].slice(r.offset), ...tokens.slice(r.string + 1)], [tokens[r.string].slice(r.offset)]];
+  } else {
+    const from = Math.max(r.switch, ...r.verbs) + 1;
+    const all = tokens.slice(from).filter((w) => w !== "");
+    words = [all[0] === "--" ? all.slice(1) : all, tokens.slice(r.string)];
+  }
+  const lines = [...new Set(words.map((w) => w.join(" ")))].filter((l) => l.trim());
+  return lines.length ? [{ label: `${name} ${flag}`, dir, lines }] : [];
 }
 
 /** The Stream Deck CLI's `restart`, `stop`, `link` and `unlink`, reached through a runner rather than at command position. */
@@ -746,17 +745,22 @@ function powershellRuns(name, raw, read, dir, shell, decode, from) {
   return runs;
 }
 
+/** The package runners {@link RUNNERS} reads, by the name the lexer gives them as a wrapper's `via` (#1819). */
+const READ_RUNNERS = new Set(["pnpm", "pnpx", "npm", "npx"]);
+
 /**
  * Where the deck rule's words come from: `commandWordsRaw` in `shell-lexer.mjs`
  * from where the command's arguments start, each word whole — a quoted string
  * with its `&&` inside included — and decoded for a runner, or kept with its
  * quotes (`whole`) and preceded by the command's own name for a shell wrapper,
- * whose reader needs them.
+ * whose reader needs them. A runner's own words are read through the lexer's
+ * table of runners (`runnerSpec`, {@link readRunner}, #1819).
  */
 const RUNNERS = [
   { re: PNPM, read: pnpmRuns },
   { re: NPM, read: npmRuns },
   { re: NPX, read: binRuns },
+  { re: PNPX, read: (tokens, dir, shell) => binRuns(tokens, dir, shell, "pnpx") },
   { re: TURBO, read: turboRuns },
   { re: NODE, read: nodeRuns },
   { re: ROLLUP, read: rollupRuns },
@@ -834,10 +838,22 @@ function deckReach(c, cwd, ctx, shell, trail, lostDir = false) {
   // Every command this reader judges, each with `at`, where its program word
   // ends, and the lexer's `via`: the Stream Deck CLI, what stops or starts a
   // host app, and every runner's, in {@link RUNNERS} order for the findings.
-  const cli = [...matchesAt(c, STREAMDECK_CLI)].map((m) => ({ m, at: m.index + m[0].length, via: m.via }));
-  const hosts = [...chainCommands(c, cwd, HOST_CONTROL, shell)];
+  // The program a runner this reader reads runs (#1819: the lexer reads it as a
+  // wrapper's) is judged through that runner's reader, which knows the
+  // directory and the packages it runs in: a match of it here would name the
+  // same run twice. One a runner this reader does not read (`yarn`, `bunx`)
+  // is judged here.
+  const mine = (m, re) => {
+    if (m.how !== "wrapper" || !READ_RUNNERS.has(m.via)) return true;
+    excuseDecodedHit(c, re, m.occurrence);
+    return false;
+  };
+  const cli = [...matchesAt(c, STREAMDECK_CLI)]
+    .filter((m) => mine(m, STREAMDECK_CLI))
+    .map((m) => ({ m, at: m.index + m[0].length, via: m.via }));
+  const hosts = [...chainCommands(c, cwd, HOST_CONTROL, shell)].filter((m) => mine(m, HOST_CONTROL));
   const matches = RUNNERS.flatMap(({ re, read, whole }) =>
-    [...chainCommands(c, cwd, re, shell)].map((m) => ({ ...m, read, whole, re })),
+    [...chainCommands(c, cwd, re, shell)].filter((m) => mine(m, re)).map((m) => ({ ...m, read, whole, re })),
   );
   const again = repeatsAt(c, shell);
   // A command its shell reads differently from the text here (#1646: a quote
@@ -1005,7 +1021,8 @@ function deckReach(c, cwd, ctx, shell, trail, lostDir = false) {
         // The stopping rule judges the typed command only: a form it refuses in
         // a text read here — a shell's string, a script's body, a rollup hook —
         // runs what the hook cannot read, so it asks, naming the form (#1659).
-        const [unread] = refusedForms(text, lineShell);
+        // A runner's shell string is read here, through the runners' table (#1819).
+        const [unread] = refusedForms(text, lineShell).filter((f) => f.form !== RUNNER_STRING_FORM);
         if (unread)
           finding(
             `${via} ${FINDING_KINDS.unread} (${unread.form}: \`${unread.shape}\`), so what it runs is unknown`,

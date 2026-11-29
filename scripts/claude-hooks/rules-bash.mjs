@@ -88,11 +88,12 @@ const movedRepo = (verb) =>
 
 /**
  * The refusal of a git command whose directory a `cd` ahead of it leaves
- * unknown (#1646, CodeRabbit on PR #1788): its branch, index and files are
+ * unknown (#1646, CodeRabbit on PR #1788), or a package runner runs in another
+ * directory or in several packages (#1819): its branch, index and files are
  * those of a checkout the hook cannot name.
  */
 const lostDir = (verb) =>
-  `A \`cd\` ahead of this \`git ${verb}\` may not run, runs in a pipeline's last stage, expands or runs under \`eval\`, so the hook cannot tell which checkout it acts on. Write the directory out: a plain \`cd <dir> &&\` ahead of it, or \`git -C <dir> ${verb} …\` (#1646).`;
+  `A \`cd\` ahead of this \`git ${verb}\` may not run, runs in a pipeline's last stage, expands or runs under \`eval\`, or a package runner runs it in another directory or in several packages (\`pnpm -C\`, \`--filter\`, \`-r\`, \`npm --prefix\`, \`-w\`), so the hook cannot tell which checkout it acts on. Write the directory out and type git directly: a plain \`cd <dir> &&\` ahead of it, or \`git -C <dir> ${verb} …\` (#1646, #1819).`;
 
 /** The git shapes whose rules read a `-C`; exported so the post-hook scopes the same way. */
 export const GIT_PUSH = gitVerb(String.raw`push\b`);

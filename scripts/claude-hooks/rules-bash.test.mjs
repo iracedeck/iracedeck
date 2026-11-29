@@ -1544,16 +1544,29 @@ describe("nothing relinks a deck host without Niklas's go", () => {
     `pwsh -c "pnpm restart:stream-deck"`,
     `pwsh -NoProfile -Command pnpm restart:stream-deck`,
     `powershell "pnpm restart:stream-deck"`,
-    `npx -c "pnpm restart:stream-deck"`,
-    `npm exec --call "pnpm restart:stream-deck"`,
-    `npm exec --call="streamdeck restart com.iracedeck.sd.core"`,
-    `pnpm exec -c pnpm restart:stream-deck`,
-    `pnpm exec --shell-mode "pnpm restart:stream-deck"`,
     `pnpm exec sh -c "pnpm restart:stream-deck"`,
     `npx bash -c "pnpm restart:stream-deck"`,
   ])("reaches what a shell wrapper's command string runs: %s", (c) => {
     expect(restarts(c, ctx())).toMatch(/`[^`]+` → .*restarts, stops or starts a deck host/);
     expect(reaches(c, linked)).toMatch(/`[^`]+` → .*relinks a deck host/);
+  });
+  /** A context whose package.json has the script `x` run `body`, in `base` (a context). */
+  const bodyOf = (body, base = ctx()) => ({ ...base, scriptsAt: () => ({ dir: MASTER, scripts: { x: body } }) });
+  // #1819: a runner's own shell string typed is refused by the stopping rule;
+  // the same text in a package script's body, which it does not judge, is
+  // still read through the runners' table.
+  it.each([
+    `npx -c "pnpm restart:stream-deck"`,
+    `npm exec --call "pnpm restart:stream-deck"`,
+    `npm exec --call="streamdeck restart com.iracedeck.sd.core"`,
+    `pnpm exec -c pnpm restart:stream-deck`,
+    `pnpm exec --shell-mode "pnpm restart:stream-deck"`,
+    `pnpx -c "pnpm restart:stream-deck"`,
+  ])("refuses a runner's shell string typed, and reaches it in a script's body: %s", (c) => {
+    stopped(c);
+    stopped(relinked(c), linked);
+    expect(restarts("pnpm x", bodyOf(c))).toMatch(/`pnpm x` → .*restarts, stops or starts a deck host/);
+    expect(asks("pnpm x", bodyOf(relinked(c), linked))).toMatch(/`pnpm x` → .*relinks a deck host/);
   });
   // #1659: a string inside a string, an ANSI-C string and eval were read here;
   // they are refused outright now, a restart and a relink alike.
@@ -1575,19 +1588,24 @@ describe("nothing relinks a deck host without Niklas's go", () => {
     `C:/Windows/System32/cmd.exe /c "taskkill /IM StreamDeck.exe /F"`,
     `powershell.exe -command "Stop-Process -Name StreamDeck"`,
     `pwsh.exe -NoLogo -c "Stop-Process -Name StreamDeck"`,
-    `pnpm exec pwsh -EncodedCommand ${encoded("pnpm restart:stream-deck")}`,
-    `npx pwsh -ec ${encoded("Stop-Process -Name StreamDeck")}`,
   ])("finds what a shell wrapper's command string stops or starts: %s", (c) => {
     expect(restarts(c, ctx())).toMatch(/`[^`]+` → .*deck host/);
     restarts(c, linked);
   });
-  it("asks for a relink in a base64 PowerShell line a runner hands over", () =>
-    expect(asks(`pnpm exec pwsh -EncodedCommand ${encoded("pnpm relink:stream-deck")}`)).toMatch(
+  // A base64 line a runner hands PowerShell in a script's body is still decoded,
+  // beside the ask the unread form makes there (#1659).
+  it("asks for a relink in a base64 PowerShell line a runner hands over in a script's body", () =>
+    expect(asks("pnpm x", bodyOf(`pnpm exec pwsh -EncodedCommand ${encoded("pnpm relink:stream-deck")}`))).toMatch(
       /`pwsh -EncodedCommand` → `pnpm relink:stream-deck` links, unlinks or relinks a deck host/,
     ));
+  // #1819: pwsh under a runner is read as the program it runs, so its encoded
+  // line is refused typed, as one typed with no runner is.
   it.each([
     `pwsh -EncodedCommand ${encoded("pnpm restart:stream-deck")}`,
     `pwsh -ec ${encoded("pnpm relink:stream-deck")}`,
+    `pnpm exec pwsh -EncodedCommand ${encoded("pnpm restart:stream-deck")}`,
+    `npx pwsh -ec ${encoded("Stop-Process -Name StreamDeck")}`,
+    `pnpm exec pwsh -EncodedCommand ${encoded("pnpm build")}`,
   ])("refuses a base64 PowerShell line typed, from either tool (#1659): %s", (c) => {
     stopped(c);
     stopped(c, linked);
@@ -1619,8 +1637,6 @@ describe("nothing relinks a deck host without Niklas's go", () => {
       `cmd /c dir`,
       `pwsh -c "pnpm build"`,
       `pwsh -File scripts/restart.ps1`,
-      `pnpm exec pwsh -EncodedCommand ${encoded("pnpm build")}`,
-      `npx -c "pnpm build"`,
       `echo "bash -c 'pnpm restart:stream-deck'"`,
       `echo "pnpm build:with-restart"`,
       `git commit -q -m "run pnpm restart:stream-deck later" -- x.md`,
@@ -1628,6 +1644,8 @@ describe("nothing relinks a deck host without Niklas's go", () => {
     ])
       findsNothing(c, linked);
     stopped(`eval "pnpm build"`, linked);
+    stopped(`npx -c "pnpm build"`, linked);
+    findsNothing("pnpm x", bodyOf(`npx -c "pnpm build"`, linked));
   });
 
   // #1526 second read: the shell-mode flag was read only right after `exec`,
@@ -1654,8 +1672,10 @@ describe("nothing relinks a deck host without Niklas's go", () => {
     `npm --call "streamdeck restart com.iracedeck.sd.core" exec`,
     `npx -c -- "pnpm restart:stream-deck"`,
   ])("reaches a shell-mode exec wherever its flag stands: %s", (c) => {
-    expect(restarts(c, ctx())).toMatch(/`[^`]+` → .*restarts, stops or starts a deck host/);
-    expect(reaches(c, linked)).toMatch(/`[^`]+` → .*relinks a deck host/);
+    // Typed, refused by the stopping rule (#1819); in a script's body, read.
+    stopped(c);
+    expect(restarts("pnpm x", bodyOf(c))).toMatch(/`pnpm x` → .*restarts, stops or starts a deck host/);
+    expect(asks("pnpm x", bodyOf(relinked(c), linked))).toMatch(/`pnpm x` → .*relinks a deck host/);
   });
   // Positive control: the same flags over a line that restarts nothing, and a
   // `--call` npm does not run, ahead of a verb other than exec.
@@ -1667,6 +1687,11 @@ describe("nothing relinks a deck host without Niklas's go", () => {
       `pnpm exec -c -- "pnpm build"`,
       `npm --call "pnpm build" exec`,
       `npm -c "pnpm build" x`,
+    ]) {
+      stopped(c, linked);
+      findsNothing("pnpm x", bodyOf(c, linked));
+    }
+    for (const c of [
       `npm --call "pnpm restart:stream-deck" run build`,
       `npm --call "pnpm relink:stream-deck" run build`,
       `git commit -q -m "pnpm -c exec pnpm restart:stream-deck" -- x.md`,
@@ -2335,13 +2360,16 @@ describe("a script is judged by what it runs", () => {
     "pnpm -r m watch",
     "pnpm --recursive multi run watch",
     "pnpm -r recursive --parallel watch",
-    "pnpm -rc recursive watch",
   ])("reads pnpm's recursive word after a -r too: %s", (c) => {
     expect(asks(c, elsewhere)).toMatch(
       /`rollup --watch\.onEnd` → `streamdeck restart` restarts, stops or starts a deck host/,
     );
     asks(c, linked);
   });
+  // #1819: a shell-mode `-c` ahead of the word pnpm may run as a binary makes
+  // a runner's shell string, refused typed.
+  it("refuses a recursive word under a shell-mode -c: pnpm -rc recursive watch", () =>
+    expect(stopped("pnpm -rc recursive watch", elsewhere)).toContain("a package runner's shell string"));
   it("passes a recursive word after -r over a script that restarts nothing", () => {
     passes("pnpm -r recursive build", elsewhere);
     passes("pnpm -r m test", elsewhere);
@@ -2605,9 +2633,10 @@ describe("PowerShell commands", () => {
     `pnpm exec -c -- "pnpm restart:stream-deck"`,
     `npm --call "pnpm restart:stream-deck" exec`,
     `npm -c 'pnpm restart:stream-deck' exec`,
-  ])("reaches a shell-mode exec PowerShell hands on: %s", (c) =>
-    expect(reaches(c, elsewhere)).toMatch(/relinks a deck host/),
-  );
+  ])("refuses a shell-mode exec PowerShell hands on, typed (#1819): %s", (c) => {
+    stopped(c, elsewhere);
+    stopped(relinked(c), elsewhere);
+  });
   it.each(["pnpm re`link:stream-deck", 'pnpm "re`link:stream-deck"'])(
     "asks for a relink PowerShell spells around the reading: %s",
     (c) => expect(asks(c, elsewhere)).toMatch(/link:stream-deck` links, unlinks or relinks a deck host/),
@@ -2632,8 +2661,6 @@ describe("PowerShell commands", () => {
       "node scripts/integration-build.mjs fix/1-a",
       // `t is a tab, so this is no --restart.
       "node scripts/integration-build.mjs --res`tart fix/1-a",
-      `pnpm -c exec "pnpm build"`,
-      `npm --call "pnpm build" exec`,
       "pnpm -r recursive build",
       "pnpm b`uild",
     ])
@@ -3909,10 +3936,12 @@ describe("the program-word rewrite's second read (#1606)", () => {
     `env -u time "GH_HOST=evil" gh pr merge 5 --squash`,
     `env -C exec 'GH_REPO=other/repo' gh pr merge 5 --squash`,
     `env -u nohup FOO=1 "GH_HOST=evil" gh pr merge 5 --squash`,
-    "env -S xargs $R gh pr merge 5 --squash",
   ])("reads env's arguments past an option value spelled as a wrapper: %s", (c) =>
     expect(deny(c)).toMatch(/cannot read whole|Could not read the repository|env may take for an assignment/),
   );
+  // #1819: `-S` is env's split string, which the stopping rule refuses.
+  it("refuses env's split string, whatever it splits: env -S xargs $R gh pr merge 5 --squash", () =>
+    expect(stopped("env -S xargs $R gh pr merge 5 --squash")).toContain("env splitting a string into a command"));
 
   // A `git add` ahead of a commit stages into the index of the repository and
   // tree it acts on, which the hook reads in its own directory only.
@@ -5237,10 +5266,15 @@ describe("a carried merge or tag push behind a quoted lead value (#1646)", () =>
 describe("the deck-host ask over a nested text in a form the hook does not read (#1659)", () => {
   const withScripts = (scripts) => ctx({ scriptsAt: () => ({ dir: MASTER, scripts }) });
   const UNREAD = /hands text to a shell in a form the hook cannot read/;
+  // #1819: the shell a runner runs is read as the program it runs, so a form
+  // its string holds is refused typed, as under `nice`.
   it.each([
-    [`pnpm exec bash -c "echo pnpm link:stream-deck | bash"`, ctx(), "a printer piped into a shell"],
-    [`pnpm exec bash -c "bash <<< 'pnpm link:stream-deck'"`, ctx(), "a shell reading its script from a here-string"],
-    [`npx sh -c "cat steps | sh"`, ctx(), "a shell reading its script from stdin"],
+    [`pnpm exec bash -c "echo pnpm link:stream-deck | bash"`, "a string inside a string"],
+    [`pnpm exec bash -c "bash <<< 'pnpm link:stream-deck'"`, "a shell reading its script from a here-string"],
+    [`npx sh -c "cat steps | sh"`, "a string inside a string"],
+  ])("refuses %s typed, naming the form", (c, form) => expect(stopped(c)).toContain(form));
+  it.each([
+    [`pnpm x`, withScripts({ x: `pnpm exec bash -c "echo pnpm link:stream-deck | bash"` }), "a string inside a string"],
     [`pnpm x`, withScripts({ x: "echo 'pnpm link:stream-deck' | bash" }), "a printer piped into a shell"],
     [`pnpm x`, withScripts({ x: "bash <<< 'pnpm link:stream-deck'" }), "a shell reading its script from a here-string"],
     [`pnpm x`, withScripts({ x: "eval pnpm link:stream-deck" }), "eval"],
@@ -5926,5 +5960,156 @@ describe("the two curly-quote readings (#1659)", () => {
     expect(deny(`pwsh -c "Write-Host a\u2019; gh pr merge 7; echo \u2018b"`)).toBeTruthy();
     expect(deny(`echo 'x\u2019y'; pwsh -c "Write-Host 'a\u2019; gh pr merge 7 --squash; echo \u2018x'"`)).toBeTruthy();
     expect(stopped(`echo ok; pwsh -c "Write-Host 'a\u2019; iex x; echo \u2018x'"`)).toContain("(eval)");
+  });
+});
+
+// #1819: the word a package runner runs reached no guard, and env's split
+// string was skipped as an option's value: every merge below passed the gate.
+describe("a package runner's program word reaches every guard (#1819)", () => {
+  const head = "1111111111111111111111111111111111111111";
+  const reads = [];
+  const green = (...args) => {
+    reads.push(args);
+    return {
+      number: 7,
+      url: "https://github.com/iracedeck/iracedeck/pull/7",
+      state: "OPEN",
+      headRefOid: head,
+      headRefName: "ir-7",
+      reviewDecision: "APPROVED",
+      mergeStateStatus: "CLEAN",
+      statusCheckRollup: [
+        { __typename: "CheckRun", name: "Tests", status: "COMPLETED", conclusion: "SUCCESS" },
+        { __typename: "StatusContext", context: "CodeRabbit", state: "SUCCESS" },
+      ],
+      reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", commit: { oid: head } }],
+    };
+  };
+  /** The deny of `c`, which must come before any PR read; returns it. */
+  const refused = (c) => {
+    reads.length = 0;
+    const v = deny(c, ctx({ prView: green }));
+    expect(reads, c).toEqual([]);
+    return v;
+  };
+  /** `c` as the string `bash -c` runs, its double quotes escaped. */
+  const inString = (c) => `bash -c "${c.replace(/[\\"]/g, "\\$&")}"`;
+
+  it("passes a direct merge, so the gate is live", () =>
+    passes(`gh pr merge 7 --squash --match-head-commit ${head}`, ctx({ prView: green })));
+
+  // The program a runner runs: the merge gate's wrapped-merge deny, naming the runner.
+  const wrapped = [
+    ["pnpm exec gh pr merge 7 --squash", "pnpm"],
+    ["npx gh pr merge 7 --squash", "npx"],
+    ["pnpm gh pr merge 7 --squash", "pnpm"],
+    ["pnpm dlx gh pr merge 7 --squash", "pnpm"],
+    ["npm exec gh pr merge 7", "npm"],
+    ["npm x gh pr merge 7", "npm"],
+    ["pnpx gh pr merge 7", "pnpx"],
+    ["yarn exec gh pr merge 7", "yarn"],
+    ["yarn dlx gh pr merge 7", "yarn"],
+    ["bun x gh pr merge 7", "bun"],
+    ["bunx gh pr merge 7", "bunx"],
+    ["pnpm -C ../x --filter foo exec gh pr merge 7", "pnpm"],
+    ["npx -y -p gh gh pr merge 7", "npx"],
+    ["npm --registry x exec -- gh pr merge 7", "npm"],
+    ["pnpm.cmd exec gh.exe pr merge 7 --squash", "pnpm"],
+    [`npx "gh" pr merge 7 --squash`, "npx"],
+    ["npx pnpm exec gh pr merge 7 --squash", "pnpm"],
+  ];
+  it.each(wrapped)("refuses %s as a merge run under its runner", (c, via) =>
+    expect(refused(c)).toContain(`it runs under \`${via}\``),
+  );
+  it.each(wrapped)("refuses %s inside a string a shell runs", (c) =>
+    expect(refused(inString(c))).toMatch(/is not its own command/),
+  );
+
+  // A shell a runner runs: its string is a level-1 string, as `nice sh -c` is.
+  const shells = [
+    "pnpm exec sh -c 'gh pr merge 7 --squash'",
+    "npx bash -c 'gh pr merge 7 --squash'",
+    "pnpm dlx bash -c 'gh pr merge 7 --squash'",
+    "npm exec -- sh -c 'gh pr merge 7 --squash'",
+  ];
+  it.each(shells)("refuses %s as the first word of a string the shell runs", (c) =>
+    expect(refused(c)).toMatch(/is the first word of a string `(?:ba)?sh` runs/),
+  );
+  it.each(shells)("refuses %s inside a string, as a string inside a string", (c) => {
+    expect(refused(inString(c))).toMatch(STOPPED);
+  });
+
+  // Decision 2: a runner's own shell string is refused, never read.
+  it.each([
+    "npx -c 'gh pr merge 7'",
+    "npm exec -c 'gh pr merge 7'",
+    "npm --call 'gh pr merge 7' exec",
+    "pnpm exec -c 'gh pr merge 7'",
+    "pnpm -c exec 'gh pr merge 7'",
+  ])("refuses the runner's shell string %s, typed or in a string", (c) => {
+    expect(refused(c)).toContain("(a package runner's shell string)");
+    expect(refused(inString(c))).toMatch(STOPPED);
+  });
+
+  // Decision 3: env's split string is refused, never read.
+  it.each([
+    "env -S 'gh pr merge 7'",
+    `env -S 'bash -c "gh pr merge 7"'`,
+    "env -iS'gh pr merge 7'",
+    "env --split-string='gh pr merge 7'",
+    "env --spl 'gh pr merge 7'",
+  ])("refuses env's split string %s, typed or in a string", (c) => {
+    expect(refused(c)).toContain("(env splitting a string into a command)");
+    expect(refused(inString(c))).toMatch(STOPPED);
+  });
+
+  it("asks for a tag push under a runner, as typed", () => {
+    expect(asks("pnpm exec git push origin v1.2.3")).toMatch(/tag/i);
+    expect(asks("npx git push origin v1.2.3")).toMatch(/tag/i);
+  });
+  it("denies an integration push under a runner", () =>
+    expect(deny("npx git push origin integration")).toMatch(/never pushed/));
+  it("denies a spec committed under a runner on a feature branch", () =>
+    expect(
+      deny("pnpm exec git commit -m x", ctx({ branch: () => "ir-1", staged: () => ["docs/superpowers/specs/a.md"] })),
+    ).toMatch(/never on a feature branch/));
+  it("denies a board edit under a runner", () =>
+    expect(deny("npx gh project item-edit --id I --field-id F")).toMatch(/lib\.mjs|helper/));
+
+  // Decision 4: a runner that moves the directory leaves it unknown for git.
+  it.each([
+    "pnpm -C ../x exec git commit -m x",
+    "pnpm --filter foo exec git commit -m x",
+    "pnpm -r exec git commit -m x",
+    "npm --prefix ../x exec git commit -m x",
+    "npx pnpm -C ../x exec git commit -m x",
+  ])("refuses %s as a commit in a directory it cannot name", (c) =>
+    expect(deny(c, ctx({ staged: () => ["docs/superpowers/specs/a.md"] }))).toMatch(/package runner/),
+  );
+
+  it.each([
+    "pnpm exec tsc --noEmit",
+    "pnpm exec prettier --check .",
+    "pnpm dlx some-tool --version",
+    "pnpm build",
+    "pnpm test scripts/claude-hooks",
+    "pnpm --filter @iracedeck/logger build",
+    "pnpm exec git status",
+    "npx git log -1",
+    "env -u FOO gh pr view 7",
+    "env FOO=1 pnpm exec tsc",
+    "pnpm exec git commit -m x",
+    "pnpm -C ../x exec tsc",
+    "npm --call 'gh pr merge 7' run build",
+  ])("passes %s", (c) => passes(c));
+
+  // Their own rules, judged as before #1819.
+  it("keeps the vitest trap and the filter rule's verdicts", () => {
+    expect(deny("npx vitest run x")).toMatch(/drop the native config loader/);
+    expect(deny("pnpm exec vitest run x")).toMatch(/drop the native config loader/);
+    passes(
+      "pnpm --filter @iracedeck/logger test",
+      ctx({ packages: () => ({ "@iracedeck/logger": { dir: "x", scripts: ["test"] } }) }),
+    );
   });
 });
