@@ -16,9 +16,10 @@
  * level of whichever setting was stepped, and a bus volume written over it
  * mid-play would be the wrong one.
  *
- * There is no voice-sequence engine here: every Voice line the plugin plays
- * goes through the Race Engineer's scheduler (`playVoiceLine`, #1698), so a
- * second, unarbitrated Voice route on this interface was removed (#1743).
+ * There is no voice-sequence engine here (removed in #1743, unused): every
+ * Voice line the plugin plays goes through `iracing-actions`' `playVoiceLine`
+ * (#1698), which hands it to the Race Engineer's scheduler while the engine is
+ * up and otherwise chains its clips itself through {@link IAudioService.onChannelComplete}.
  *
  * Usage:
  * 1. Call initializeAudio() once at plugin startup with an AudioNative instance
