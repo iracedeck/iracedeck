@@ -148,6 +148,17 @@ export const carNumberMode: ReplayDialMode<ReplayDialStepIo> = {
   rotate(ticks, _dial, io) {
     const direction = carStepDirection(ticks);
     const name = `${direction} car by number`;
+    const asked = carNumberStepTarget(io.telemetry(), io.sessionInfo(), direction);
+
+    // With no telemetry, or no car to step to, the turn would send nothing:
+    // nothing is asked of the waiter, so it never replaces a switch waiting
+    // behind a jump nor interrupts a walk. The step itself is worked out
+    // again when the switch goes out, from the camera car then.
+    if ("miss" in asked) {
+      io.logger.debug(`${CAR_NUMBER_LABEL}: ${asked.miss}, nothing sent (camera car ${cameraCarIdx(io.telemetry())})`);
+
+      return;
+    }
 
     return requestCarStep(io, { by: CAR_NUMBER_OWNER, label: CAR_NUMBER_LABEL, name, asked: `ticks=${ticks}` }, () => {
       // The keys' step (#1806), from the camera car when the switch goes out, not at the turn.

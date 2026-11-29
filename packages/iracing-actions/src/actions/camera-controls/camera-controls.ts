@@ -100,6 +100,7 @@ import { carPickFields } from "../../shared/car-pick-settings.js";
 import {
   canAskFocusOn,
   canAskMyCar,
+  canStepCarNumber,
   type CarPickReads,
   FOCUS_ON_SWITCH_NAMES,
   type FocusOnTarget,
@@ -1626,6 +1627,11 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     // A Cycle Camera press whose subset names no group of this session has
     // nothing to send, and never replaces a switch waiting behind a jump.
     if (target === "cycle-camera" && !this.cycleCameraHasTarget(cameraGroupSubset)) return;
+
+    // Nor does a Cycle by Car # press with no telemetry or no car to step to
+    // (`canStepCarNumber`, which warns): the step itself is worked out again
+    // when the switch goes out.
+    if (target === "cycle-car" && !canStepCarNumber(this.carPickReads())) return;
 
     // Cycle by Car # is the shared car-number step (#1806), the one Replay
     // Control's Car # Next / Previous keys make: worked out when the switch

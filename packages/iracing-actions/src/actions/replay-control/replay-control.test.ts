@@ -1663,10 +1663,53 @@ describe("ReplayControl", () => {
         payload: { settings: { mode: "next-car-number" } },
       } as never);
 
-      expect(sendCarNumberStep).toHaveBeenCalledOnce();
+      // Refused at the press: nothing asked of the waiter.
+      expect(sendCarNumberStep).not.toHaveBeenCalled();
       expect(mockCamera.switchNum).not.toHaveBeenCalled();
-      expect(action["logger"].warn).toHaveBeenCalledWith(expect.stringContaining("No telemetry"));
+      expect(action["logger"].warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("No telemetry"));
     });
+
+    it.each([
+      ["no telemetry", null, undefined],
+      // Only the camera's own car, #7.
+      ["no other car in the session", TELEMETRY, [{ carIdx: 1, carNumber: "7", carNumberRaw: 7, userName: "b" }]],
+    ])(
+      "with %s warns once and never replaces a switch waiting behind a replay jump",
+      async (_name, telemetry, cars) => {
+        action["sdkController"].getCurrentTelemetry = vi.fn(() => telemetry as never);
+
+        if (cars) vi.mocked(getAllCarNumbers).mockReturnValue(cars);
+
+        // Another surface's switch, waiting in the engine's one waiter for a jump to land.
+        let settle!: (outcome: ReplaySettledOutcome) => void;
+        const landed = new Promise<ReplaySettledOutcome>((resolve) => (settle = resolve));
+        const waitingSend = vi.fn();
+
+        _resetCameraSwitchWaiter();
+        const done = requestCameraSwitch(waitingSend, {
+          by: "stand-in",
+          label: "Stand-in",
+          name: "stand-in car",
+          asked: "a stand-in press",
+          surface: "the stand-in",
+          stillValid: () => true,
+          jumps: { isUnderWay: () => true, waitToSettle: () => landed },
+          logger: action["logger"],
+        });
+
+        await action.onKeyDown({
+          action: { id: "ctx-1", setTitle: vi.fn(), setImage: vi.fn() },
+          payload: { settings: { mode: "prev-car-number" } },
+        } as never);
+        settle("settled");
+        await done;
+
+        expect(waitingSend).toHaveBeenCalledOnce();
+        expect(sendCarNumberStep).not.toHaveBeenCalled();
+        expect(mockCamera.switchNum).not.toHaveBeenCalled();
+        expect(action["logger"].warn).toHaveBeenCalledOnce();
+      },
+    );
   });
 
   describe("Jump to My Car key (#1806)", () => {
@@ -3583,6 +3626,8 @@ describe("ReplayControl", () => {
       it.each(["jump-to-my-car", "next-car", "prev-car", "next-car-number", "prev-car-number"])(
         "a camera key interrupts a running lap walk without taking its cursor (#1428 / #1435): %s",
         async (mode) => {
+          // The car-number keys need a field to step through, or the press asks nothing.
+          carsByNumber();
           const walk = claimReplayCursor(FASTEST_LAP_WALK_OWNER);
 
           await pressKey("ctx-cam", mode);

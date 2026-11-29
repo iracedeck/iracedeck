@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import {
   canAskFocusOn,
   canAskMyCar,
+  canStepCarNumber,
   carNumberStepTarget,
   type CarPickReads,
   FOCUS_ON_SWITCH_NAMES,
@@ -300,6 +301,39 @@ describe("car-picks (#1806)", () => {
       expect(reads.logger.warn).toHaveBeenCalledTimes(1);
     });
 
+    describe("canStepCarNumber", () => {
+      it.each([
+        ["a camera car in the field", telemetry({ CamCarIdx: 3 }), SESSION],
+        ["a camera on no car", telemetry({ CamCarIdx: NO_CAR_IDX }), SESSION],
+        [
+          "the one listed car while the camera is on another",
+          telemetry({ CamCarIdx: 4 }),
+          { DriverInfo: { Drivers: [{ CarIdx: 1, CarNumber: "7", CarNumberRaw: 7 }] } },
+        ],
+      ])("lets a press through with %s, and warns nothing", (_name, t, sessionInfo) => {
+        const reads = readsOf(t, sessionInfo);
+
+        expect(canStepCarNumber(reads)).toBe(true);
+        expect(reads.logger.warn).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ["without telemetry", null, SESSION],
+        ["out of session", telemetry({ CamCarIdx: 1 }), {}],
+        [
+          "with no other car",
+          telemetry({ CamCarIdx: 1 }),
+          { DriverInfo: { Drivers: [{ CarIdx: 1, CarNumber: "7", CarNumberRaw: 7 }] } },
+        ],
+      ])("refuses a press %s, warning once and sending nothing", (_name, t, sessionInfo) => {
+        const reads = readsOf(t, sessionInfo);
+
+        expect(canStepCarNumber(reads)).toBe(false);
+        expect(reads.logger.warn).toHaveBeenCalledTimes(1);
+        expect(cameraCalls()).toEqual({});
+      });
+    });
+
     it("reads the camera's car when the send goes out, not before", () => {
       let camCarIdx = 3;
       const reads: CarPickReads = {
@@ -331,10 +365,19 @@ describe("car-picks (#1806)", () => {
       expect(cameraCalls()).toEqual({ switchPos: [[3, 4, 2]] });
     });
 
-    it("sends group and camera 1 without telemetry", () => {
-      sendSwitchByPosition(1, readsOf(null));
+    it("keeps group and camera 1 for numbers telemetry lacks", () => {
+      sendSwitchByPosition(2, readsOf(telemetry({})));
 
-      expect(cameraCalls()).toEqual({ switchPos: [[1, 1, 1]] });
+      expect(cameraCalls()).toEqual({ switchPos: [[2, 1, 1]] });
+    });
+
+    it("sends nothing without telemetry when it goes out, and warns", () => {
+      const reads = readsOf(null);
+
+      sendSwitchByPosition(1, reads);
+
+      expect(cameraCalls()).toEqual({});
+      expect(reads.logger.warn).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -345,10 +388,19 @@ describe("car-picks (#1806)", () => {
       expect(cameraCalls()).toEqual({ switchNum: [[2007, 4, 2]] });
     });
 
-    it("sends group and camera 1 without telemetry", () => {
-      sendSwitchByCarNumber(7, "7", readsOf(null));
+    it("keeps group and camera 1 for numbers telemetry lacks", () => {
+      sendSwitchByCarNumber(7, "7", readsOf(telemetry({})));
 
       expect(cameraCalls()).toEqual({ switchNum: [[7, 1, 1]] });
+    });
+
+    it("sends nothing without telemetry when it goes out, and warns", () => {
+      const reads = readsOf(null);
+
+      sendSwitchByCarNumber(7, "7", reads);
+
+      expect(cameraCalls()).toEqual({});
+      expect(reads.logger.warn).toHaveBeenCalledTimes(1);
     });
 
     describe("resolveSwitchCarNumberRaw (#1353)", () => {

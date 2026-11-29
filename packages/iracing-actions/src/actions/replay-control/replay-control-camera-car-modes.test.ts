@@ -173,7 +173,9 @@ describe("the camera-car modes (#1448)", () => {
 
       await carNumberMode.rotate(-1, carNumberDial, io);
 
-      expect(carNumberStepTarget).toHaveBeenCalledExactlyOnceWith(tick(2), SESSION_INFO, "next");
+      // Asked at the turn whether there is a car to step to, then for the step itself as the switch goes out.
+      expect(carNumberStepTarget).toHaveBeenCalledTimes(2);
+      expect(carNumberStepTarget).toHaveBeenLastCalledWith(tick(2), SESSION_INFO, "next");
       expect(switched(io)).toEqual([3042]);
     });
 
@@ -405,6 +407,43 @@ describe("the camera-car modes (#1448)", () => {
       await turn;
 
       expect(switched(io)).toEqual([77]);
+    });
+
+    it.each([
+      ["no telemetry", (io: FakeStepIo) => io.telemetry.mockReturnValue(null)],
+      [
+        "no other car in the session",
+        (io: FakeStepIo) =>
+          // Only #042, the camera's own car.
+          io.sessionInfo.mockReturnValue({ DriverInfo: { Drivers: [SESSION_INFO.DriverInfo.Drivers[3]] } }),
+      ],
+    ])("a Car # turn with %s never replaces a switch waiting behind a jump", async (_name, starve) => {
+      const io = fieldIo(4);
+      let land!: (outcome: ReplaySettledOutcome) => void;
+
+      io.isJumpUnderWay.mockReturnValue(true);
+      io.waitForJumpsToSettle.mockReturnValue(new Promise<ReplaySettledOutcome>((resolve) => (land = resolve)));
+
+      const waiting = racePositionMode.rotate(-1, positionDial, io);
+
+      expect(isCameraSwitchWaiting()).toBe(true);
+      vi.mocked(requestCameraSwitch).mockClear();
+
+      // The Car # turn reads a field it cannot step through.
+      starve(io);
+      await carNumberMode.rotate(1, carNumberDial, io);
+
+      expect(requestCameraSwitch).not.toHaveBeenCalled();
+
+      // The field back for the waiting switch, which goes out once the jump lands.
+      io.telemetry.mockReturnValue(tick(4));
+      io.sessionInfo.mockReturnValue(SESSION_INFO);
+      io.isJumpUnderWay.mockReturnValue(false);
+      land("settled");
+      await waiting;
+
+      // P2 counter-clockwise is P3, #3.
+      expect(switched(io)).toEqual([3]);
     });
 
     it("a second turn while one waits replaces it: one switch, the newer one's", async () => {

@@ -5985,10 +5985,37 @@ describe("Camera Controls calls the shared car picks (#1806)", () => {
 
       await action.onKeyDown(keyEvent(uuid, { target: "cycle-car", direction: "next" }));
 
-      expect(sendCarNumberStep).toHaveBeenCalledOnce();
+      // Refused at the press, warned once: nothing asked of the waiter.
+      expect(sendCarNumberStep).not.toHaveBeenCalled();
+      expect(action["logger"].warn).toHaveBeenCalledOnce();
       expect(mockCamera.switchNum).not.toHaveBeenCalled();
       expect(mockCamera.cycleCar).not.toHaveBeenCalled();
     });
+
+    it.each([
+      ["no telemetry", null, CARS],
+      // Only the camera's own car, #7.
+      ["no other car in the session", TELEMETRY, [CARS[1]]],
+    ])(
+      "a Cycle by Car # key with %s warns once and never replaces a switch waiting behind a jump",
+      async (_name, telemetry, cars) => {
+        const action = newAction(telemetry);
+
+        vi.mocked(getAllCarNumbers).mockReturnValue(cars);
+
+        const waiting = switchWaitingBehindAJump();
+
+        await action.onKeyDown(keyEvent(uuid, { target: "cycle-car", direction: "next" }));
+        waiting.land();
+        await waiting.done;
+
+        expect(waiting.waitingSend).toHaveBeenCalledOnce();
+        expect(sendCarNumberStep).not.toHaveBeenCalled();
+        expect(mockCamera.switchNum).not.toHaveBeenCalled();
+        expect(mockCamera.cycleCar).not.toHaveBeenCalled();
+        expect(action["logger"].warn).toHaveBeenCalledOnce();
+      },
+    );
 
     it("a Cycle by Car # key with the camera on no car enters the field at an end (#1072)", async () => {
       const action = newAction({ ...TELEMETRY, CamCarIdx: -1 });

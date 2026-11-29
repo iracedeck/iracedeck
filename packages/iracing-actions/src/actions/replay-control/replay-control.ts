@@ -110,6 +110,7 @@ import { carPickFields } from "../../shared/car-pick-settings.js";
 import {
   canAskFocusOn,
   canAskMyCar,
+  canStepCarNumber,
   type CarPickReads,
   FOCUS_ON_SWITCH_NAMES,
   pressFocusSelectCar,
@@ -1525,7 +1526,11 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
         // The shared car-number step (#1806): the car beside the one on camera
         // when the switch goes out, not at the press, since behind a jump the
         // camera may be on another car by then. A camera on no car enters the
-        // field at an end; with no telemetry nothing is sent.
+        // field at an end. With no telemetry, or no car to step to, the press
+        // warns and asks nothing of the waiter, so it never replaces a switch
+        // waiting behind a jump; the send works the step out again.
+        if (!canStepCarNumber(this.carPickReads)) break;
+
         this.requestKeyCameraSwitch(contextId, mode, `${direction} car number`, () =>
           sendCarNumberStep(direction, this.carPickReads),
         );

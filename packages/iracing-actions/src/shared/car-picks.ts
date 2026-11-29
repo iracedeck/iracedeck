@@ -21,7 +21,8 @@
  *   is "keep the current group and camera" (`CameraCommand`), so the send
  *   needs no telemetry at all;
  * - **the focus one-shots and Switch by Position / Car Number**: the group and
- *   camera on screen when the send goes out, `1` where telemetry has none.
+ *   camera on screen when the send goes out, `1` for a number telemetry lacks;
+ *   with no telemetry at all when it goes out, nothing is sent.
  */
 import { CAR_SELECTOR_PROFILE, requestProfileSwitch, resolveProfileNameForDevice } from "@iracedeck/deck-core";
 import { getCommands } from "@iracedeck/deck-iracing";
@@ -235,6 +236,26 @@ export function carNumberStepTarget(
 }
 
 /**
+ * Whether a car-number step (Cycle by Car #, Car # Next / Previous) may be
+ * asked for at the press: with no telemetry, or a session that lists no car
+ * to step to from the camera's car, it would send nothing, so nothing is
+ * asked of the camera-switch waiter and a press that would send nothing never
+ * replaces the one switch waiting behind a replay jump nor interrupts a walk.
+ * Warns the refusal. Only whether a step exists is judged here: the car
+ * stepped to is still worked out when the switch goes out
+ * ({@link sendCarNumberStep}), from the camera's car then.
+ */
+export function canStepCarNumber(reads: CarPickReads): boolean {
+  const target = carNumberStepTarget(reads.telemetry(), reads.sessionInfo(), "next");
+
+  if (!("miss" in target)) return true;
+
+  reads.logger.warn(target.miss);
+
+  return false;
+}
+
+/**
  * The car-number step's switch, worked out when it goes out: the camera to
  * the car beside the one on camera then, group and camera kept. With no such
  * car it warns and sends nothing.
@@ -264,10 +285,20 @@ export function sendCarNumber(carNumberRaw: number): boolean {
 
 /**
  * Switch by Position's switch: iRacing's `switchPos`, its official order, at
- * the angle on screen when it goes out.
+ * the angle on screen when it goes out. Without telemetry then (lost while it
+ * waited behind a replay jump) it warns and sends nothing, as
+ * {@link sendFocusOn} does.
  */
 export function sendSwitchByPosition(position: number, reads: CarPickReads): void {
-  const { groupNum, cameraNum } = angleOf(reads.telemetry());
+  const telemetry = reads.telemetry();
+
+  if (!telemetry) {
+    reads.logger.warn("No telemetry available for switch by position");
+
+    return;
+  }
+
+  const { groupNum, cameraNum } = angleOf(telemetry);
   const success = getCommands().camera.switchPos(position, groupNum, cameraNum);
   reads.logger.info("Switch by position executed");
   reads.logger.debug(`Result: ${success}, position: ${position}`);
@@ -295,9 +326,19 @@ export function resolveSwitchCarNumberRaw(sessionInfo: unknown, carNumber: strin
 /**
  * Switch by Car Number's switch: the car the press resolved
  * ({@link resolveSwitchCarNumberRaw}), at the angle on screen when it goes out.
+ * Without telemetry then it warns and sends nothing, as {@link sendFocusOn}
+ * does.
  */
 export function sendSwitchByCarNumber(carNumberRaw: number, carNumber: string, reads: CarPickReads): void {
-  const { groupNum, cameraNum } = angleOf(reads.telemetry());
+  const telemetry = reads.telemetry();
+
+  if (!telemetry) {
+    reads.logger.warn("No telemetry available for switch by car number");
+
+    return;
+  }
+
+  const { groupNum, cameraNum } = angleOf(telemetry);
   const success = getCommands().camera.switchNum(carNumberRaw, groupNum, cameraNum);
   reads.logger.info("Switch by car number executed");
   reads.logger.debug(`Result: ${success}, carNumber: ${carNumber}, carNumberRaw: ${carNumberRaw}`);
