@@ -1240,62 +1240,59 @@ describe("defaultExec — a host start that leaves its app running", { timeout: 
   // options untouched, the control with only `stdio` swapped for the output it inherits.
   const LINGER_MS = 4000;
   const HOST_CONTROL = pathToFileURL(join(import.meta.dirname, "lib", "host-control.mjs")).href;
-  const lingering = `["-e", "setTimeout(() => console.log('App done'), ${LINGER_MS})"]`;
-  const startsAnApp = (stdio) => [
+  /** The app's arguments: linger, then leave `marker` behind and say so — the proof it ran to its end. */
+  const lingering = (marker) =>
+    JSON.stringify([
+      "-e",
+      `setTimeout(() => { require("node:fs").writeFileSync(${JSON.stringify(marker)}, "done"); ` +
+        `console.log("App done"); }, ${LINGER_MS})`,
+    ]);
+  const startsAnApp = (marker, stdio) => [
     "--input-type=module",
     "-e",
     [
       `import { spawn } from "node:child_process";`,
       `const { launchApp } = await import(${JSON.stringify(HOST_CONTROL)});`,
-      // launchApp spawns the app with no arguments; this keeps its options, adds the linger, and
-      // prints the app's pid so the test can ask the app itself whether it is still running.
-      `const linger = (app, _args, options) => {`,
-      `  const child = spawn(app, ${lingering}, { ...options${stdio ? `, stdio: "${stdio}"` : ""} });`,
-      `  child.on("spawn", () => console.log("App pid " + child.pid));`,
-      `  return child;`,
-      `};`,
+      // launchApp spawns the app with no arguments; this keeps its options and only adds the linger.
+      `const linger = (app, _args, options) => spawn(app, ${lingering(marker)}, { ...options${stdio ? `, stdio: "${stdio}"` : ""} });`,
       `process.exitCode = await launchApp(process.execPath, { spawn: linger, log: console });`,
     ].join("\n"),
   ];
 
-  /** Whether the process `pid` is still running; signal 0 only asks, on Windows as well. */
-  function isRunning(pid) {
-    try {
-      process.kill(pid, 0);
-
-      return true;
-    } catch (error) {
-      if (error.code === "ESRCH") return false;
-      throw error;
-    }
-  }
+  // Asked of a file the app writes as it finishes, never of its pid (#1818): an exited app can
+  // still answer for its pid until it is reaped, and the pid can then belong to another process.
+  let markers;
+  beforeEach(() => {
+    markers = mkdtempSync(join(tmpdir(), "ird-linger-"));
+  });
+  afterEach(() => {
+    rmSync(markers, { recursive: true, force: true });
+  });
 
   it("returns once host-app's start exits, without waiting on the app it launched", async () => {
-    const result = await defaultExec("node", startsAnApp(), { stream: true });
-    const pid = Number(/App pid (\d+)/.exec(result.out)?.[1]);
-    // Asked once and never killed: the app ends itself after LINGER_MS, and a pid is no proof of
-    // which process holds it by the time a kill would land.
-    const running = pid > 0 && isRunning(pid);
+    const marker = join(markers, "done");
+    const result = await defaultExec("node", startsAnApp(marker), { stream: true });
+    const finished = existsSync(marker);
 
     expect(result).toMatchObject({ ok: true, code: 0 });
     expect(result.out).toContain("Started node");
-    // Not a clock (#1818): the app is still running when the run returns, so the run did not wait
-    // for it to exit. That holds however slow the machine is, unless more than LINGER_MS passes
-    // between the app starting and this line; a timed bound had to fit node's whole start in 3 s.
-    expect(pid).toBeGreaterThan(0);
-    expect(running).toBe(true);
+    // Not a clock: the app had not finished when the run returned, so the run did not wait for it.
+    // That holds however slow the machine is, unless more than LINGER_MS passes between the app
+    // starting and this check; a timed bound had to fit node's whole start in 3 s.
+    expect(finished).toBe(false);
   });
 
   it("is what the wait is about: an app handed the command's output keeps a streamed run waiting", async () => {
     // The positive control for the test above: the same launch with the output inherited.
+    const marker = join(markers, "done");
     const started = Date.now();
 
-    const result = await defaultExec("node", startsAnApp("inherit"), { stream: true });
+    const result = await defaultExec("node", startsAnApp(marker, "inherit"), { stream: true });
+    const finished = existsSync(marker);
 
     expect(Date.now() - started).toBeGreaterThanOrEqual(LINGER_MS - 1000);
-    // And the run returned only once the app had finished: its last words are in the output it held.
-    // Not asked of the pid, which a finished app can still answer for until it is reaped.
-    expect(result.out).toContain("App pid");
+    // And the check the test above makes tells the two apart: this run returned only once the app had finished.
+    expect(finished).toBe(true);
     expect(result.out).toContain("App done");
   });
 });
