@@ -18,9 +18,11 @@
  * while the engine is up. A line played straight onto the Voice channel
  * beside the engine cut a callout and took the channel's one completion
  * callback from it, so the callout's fire never ended and the engineer went
- * quiet until the master was switched off. {@link playVoiceSequence}, the
+ * quiet until the master was switched off. {@link playVoiceLineDirect}, the
  * direct play, is left as the fallback for an engine that is not initialised;
- * Pit Crew re-exports it for test back-compat.
+ * Pit Crew re-exports it for test back-compat. It was `playVoiceSequence`
+ * until issue #1743, which removed `audio-service`'s unused method of that
+ * name and renamed this one so the two could not be confused in older text.
  */
 import {
   getScenarioEngine,
@@ -87,7 +89,7 @@ export function readJsonStringArray(key: string): string[] {
  * earlier clips.
  */
 /** @internal Exported for testing the chain-completion + failure paths. */
-export function playVoiceSequence(paths: readonly string[], onComplete?: () => void): boolean {
+export function playVoiceLineDirect(paths: readonly string[], onComplete?: () => void): boolean {
   if (paths.length === 0) return false;
 
   let idx = 0;
@@ -159,7 +161,7 @@ export type VoiceLineOptions = { whenBusy: PlayClipsWhenBusy; onComplete?: () =>
  * contract — use a namespace no contract uses (`toggle.<clip>`).
  *
  * With the engine not initialised there is nothing to arbitrate with, so the
- * line plays straight onto the Voice channel ({@link playVoiceSequence}),
+ * line plays straight onto the Voice channel ({@link playVoiceLineDirect}),
  * cutting whatever was there, and the answer is always `"playing"`; a clip
  * that fails to start ends the line at once there too.
  *
@@ -175,7 +177,7 @@ export function playVoiceLine(id: string, paths: readonly string[], options: Voi
   if (paths.length === 0) throw new Error(`playVoiceLine: "${id}" has no clips to play`);
 
   if (!isAudioScenariosInitialized()) {
-    playVoiceSequence(paths, options.onComplete);
+    playVoiceLineDirect(paths, options.onComplete);
 
     return "playing";
   }

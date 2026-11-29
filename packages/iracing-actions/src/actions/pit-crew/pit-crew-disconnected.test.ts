@@ -60,7 +60,7 @@ vi.mock("../../audio/audio-volume.js", () => ({
 vi.mock("../../audio/audio-toggles.js", () => ({
   isCornerNamesEnabled: () => true,
   isSectorStartsEnabled: () => true,
-  playVoiceSequence: vi.fn(),
+  playVoiceLineDirect: vi.fn(),
   readJsonStringArray: () => [],
   toggleTrackCallouts: vi.fn(() => ({})),
 }));

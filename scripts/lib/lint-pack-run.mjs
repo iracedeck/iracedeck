@@ -60,7 +60,7 @@ export const ANY_BASE = "*";
  * exact entry to a clip in the bundled manifest.
  *
  * Two of these are the second step of a chain that stops at the first clip
- * it cannot start (`playVoiceSequence` in audio-toggles.ts, `if (!ok)
+ * it cannot start (`playVoiceLineDirect` in audio-toggles.ts, `if (!ok)
  * finish()`): the connect radio check and the Test button both play
  * `names/<driver>` FIRST. The name is CHOSEN from `selectableDriverNames` —
  * every installed voice's names plus the aliases whose canonical one of them
