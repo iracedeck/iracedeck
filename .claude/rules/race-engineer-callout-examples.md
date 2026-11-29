@@ -63,14 +63,15 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 
 - `569-race-status-race-end.md` — **Race status + race end** (#569): a payload field as cadence anchor (`lapsSincePositionChange`), a latch-once `race.finished` event, a state-field resolver coordinating two scenarios.
 - `572-invalid-lap-prefix-on-the-position.md` — **Invalid-lap prefix** (#572): extend a callout with a prefix from a new payload field, no new opt-in; `lap.completed` later became a union on the sim's own lap verdict (#1582).
-- `574-overtake-gained-lost.md` — **Overtake gained / lost** (#574): extend a bus event instead of adding a shape, a physical-gap gate that postpones rather than drops, per-name driver clips with a fallback.
-- `588-multi-class-overtake-detection.md` — **Multi-class overtakes** (#588): key change detection on the position actually spoken (class in multi-class); skip a neighbour gate that does not translate; extended by #936.
-- `597-overtake-round-trip-suppression.md` — **Overtake round-trip suppression** (#597): gate an emission on the last EMITTED value (not on what was spoken), not the per-tick baseline; seed the baseline from the starting grid slot.
-- `599-class-focus-in-multi-class-starting.md` — **Class focus: grid + leader** (#599): one grid-slot resolver (class slot in multi-class) feeds the race-start brief and the overtake seed; the spoken leader is the class leader.
-- `603-self-managed-running-order.md` — **Self-managed running order** (#603): own the order instead of re-deriving it — freeze blipped, towed or retired cars, quiet retirement gains, tune reactions by cause; refined by #697.
+- `574-overtake-gained-lost.md` — **Overtake gained / lost** (#574): extend a bus event instead of adding a shape, a physical-gap gate that postpones rather than drops, per-name driver clips with a fallback; refined by #1758.
+- `588-multi-class-overtake-detection.md` — **Multi-class overtakes** (#588): key change detection on the position actually spoken (class in multi-class); skip a neighbour gate that does not translate; extended by #936, corrected by #1758.
+- `597-overtake-round-trip-suppression.md` — **Overtake round-trip suppression** (#597): gate an emission on the last EMITTED value (not on what was spoken), not the per-tick baseline; seed the baseline from the starting grid slot; refined by #1758.
+- `599-class-focus-in-multi-class-starting.md` — **Class focus: grid + leader** (#599): one grid-slot resolver (class slot in multi-class) feeds the race-start brief and the overtake seed; the spoken leader is the class leader; refined by #1758.
+- `603-self-managed-running-order.md` — **Self-managed running order** (#603): own the order instead of re-deriving it — freeze blipped, towed or retired cars, quiet retirement gains, tune reactions by cause; refined by #697, #1758.
 - `697-release-a-frozen-car-on-resumed.md` — **Unfreeze on resumed motion** (#697): refines #603 — release a frozen car when it moves again, not near a stale anchor, fixing the stuck position after a tow.
-- `647-pre-green-sessionstate-gate-on-the.md` — **Pre-green position gate** (#647): one pre-green `SessionState` predicate silences pre-green overtakes (no P0); its own grid read is superseded by the canonical order since #974 (`race-positions.md`).
+- `647-pre-green-sessionstate-gate-on-the.md` — **Pre-green position gate** (#647): one pre-green `SessionState` predicate silences pre-green overtakes (no P0); its own grid read is superseded by the canonical order since #974 (`race-positions.md`); refined by #1758.
 - `1722-no-position-calls-on-pit-road.md` — **No position calls on pit road** (#1722): a family-wide speak-time silence on a live state (pit road, out of the car) through one shared predicate.
+- `1758-overtakes-detect-on-the-class-projection.md` — **Overtakes on the class projection** (#1758): corrects #588 — never detect on an official counter with its own refresh; one reader for the start grid; refines #574/#597/#599/#603/#647.
 
 ## Opponents, gaps and traffic
 
@@ -98,7 +99,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `951-repeat-an-uncorrected-state-until-the.md` — **Pit-box positioning nags** (#951): extends #479 — repeat a latched, uncorrected state until fixed, on its own event and NOT in its transition sibling's family.
 - `474-autofuel-announced-when-it-is-switched.md` — **Autofuel switched** (#474): announce at a moment where the cause is knowable instead of guessing who flipped a shared bit; a sibling subject gets its own event.
 - `655-pit-window-open-closed.md` — **Pit window open/closed** (#655): a telemetry boolean as a `{ from, to }` event, two directional scenarios under one opt-in and family, race-gated in the diff (its replay term went in #1324).
-- `600-pit-box-count-in.md` — **Pit-box count-in** (#600): a callout driven by a derived continuous distance, banded thresholds, and entry seeding so joining mid-band never speaks a passed mark.
+- `600-pit-box-count-in.md` — **Pit-box count-in** (#600): a callout driven by a derived continuous distance, banded thresholds, and entry seeding so joining mid-band never speaks a passed mark; its track-length cache moved by #1758.
 - `634-track-type-conditional-emission.md` — **Track-type-conditional pit entry** (#634): reuse an event but branch the edge the diff emits it on by track type (dirt-oval drive-in vs approach zone); extended by #650.
 - `650-re-entry-cooldown-on-the-approaching.md` — **Approaching-pits re-entry cooldown** (#650): extends #634 — a time window keeps one physical approach that bounces its edge from re-announcing.
 - `639-capability-gated-callout.md` — **Capability-gated limiter callouts** (#639): gate on a car capability read from the PRESENCE of a `dc*` field; the wording problem was later solved by #1051's second family.
