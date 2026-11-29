@@ -1266,18 +1266,18 @@ describe("defaultExec — a host start that leaves its app running", { timeout: 
   it("returns once host-app's start exits, without waiting on the app it launched", async () => {
     const result = await defaultExec("node", startsAnApp(), { stream: true });
     const pid = Number(/App pid (\d+)/.exec(result.out)?.[1]);
+    const running = pid > 0 && isRunning(pid);
+    // Ended at once when it was seen running, and never otherwise: once the app has exited, its pid
+    // may already belong to an unrelated process.
+    if (running) process.kill(pid);
 
-    try {
-      expect(result).toMatchObject({ ok: true, code: 0 });
-      expect(result.out).toContain("Started node");
-      // Not a clock (#1818): the app is still running when the run returns, so the run did not wait
-      // for it to exit. That holds however slow the machine is, unless more than LINGER_MS passes
-      // between the app starting and this line; a timed bound had to fit node's whole start in 3 s.
-      expect(pid).toBeGreaterThan(0);
-      expect(isRunning(pid)).toBe(true);
-    } finally {
-      if (pid > 0 && isRunning(pid)) process.kill(pid);
-    }
+    expect(result).toMatchObject({ ok: true, code: 0 });
+    expect(result.out).toContain("Started node");
+    // Not a clock (#1818): the app is still running when the run returns, so the run did not wait
+    // for it to exit. That holds however slow the machine is, unless more than LINGER_MS passes
+    // between the app starting and this line; a timed bound had to fit node's whole start in 3 s.
+    expect(pid).toBeGreaterThan(0);
+    expect(running).toBe(true);
   });
 
   it("is what the wait is about: an app handed the command's output keeps a streamed run waiting", async () => {
