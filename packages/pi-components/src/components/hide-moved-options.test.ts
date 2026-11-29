@@ -265,6 +265,41 @@ describe("hideMovedOptions against the vendored sdpi-select (#1806)", () => {
     expect(saves()).toHaveLength(0);
   });
 
+  it("shows a legacy key's aliased moved option as selected in the Camera Controls Mode select, with the PI script's default switch", async () => {
+    const el = await mount(
+      makeSelect(
+        "target",
+        "change-camera",
+        `<option value="change-camera">Change Camera</option>
+         <option value="focus-on-your-car">Focus on Your Car</option>
+         <option value="focus-on-leader" ${MOVED}>Focus on Leader (moved to Replay Control)</option>
+         <option value="focus-on-most-exciting" ${MOVED}>Focus on Most Exciting (moved to Replay Control)</option>
+         <option value="focus-on-incident">Focus on Incident</option>`,
+      ),
+    );
+
+    hideMovedOptions(el, { aliases: { "focus-on-exiting": "focus-on-most-exciting" } });
+    await pushSettings({ target: "focus-on-exiting" });
+
+    // What the PI script does while the stored value is the legacy spelling.
+    el.setAttribute("default", "focus-on-most-exciting");
+    await settle();
+
+    expect(offered(el)).toEqual(["change-camera", "focus-on-your-car", "focus-on-most-exciting", "focus-on-incident"]);
+    expect(inner(el).value).toBe("focus-on-most-exciting");
+    expect(inner(el).selectedOptions[0]?.value).toBe("focus-on-most-exciting");
+    expect(saves()).toHaveLength(0);
+
+    // The plugin's migration arrives, and the script switches the default back.
+    await pushSettings({ target: "focus-on-most-exciting" });
+    el.setAttribute("default", "change-camera");
+    await settle();
+
+    expect(offered(el)).toEqual(["change-camera", "focus-on-your-car", "focus-on-most-exciting", "focus-on-incident"]);
+    expect(inner(el).value).toBe("focus-on-most-exciting");
+    expect(saves()).toHaveLength(0);
+  });
+
   describe("a dial with a dotted key", () => {
     const DIAL_OPTIONS = `
       <option value="camera">Cycle Camera</option>
