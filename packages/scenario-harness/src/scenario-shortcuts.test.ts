@@ -1741,7 +1741,9 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
 
   it("covers the buttons that carry a teardown", () => {
     // Every shortcut whose setup opens a replay-mode bracket (#1768; the guard
-    // is in `replay-teardown.test.ts`), and no other.
+    // is in `replay-teardown.test.ts`), the two Live View buttons, whose
+    // teardown is the live-view exit under audition and closes it again
+    // (#1759), and no other.
     expect(withTeardown.map((s) => s.id).sort()).toEqual([
       "auto-fuel-takeover",
       "damage-repair-needed",
@@ -1754,6 +1756,8 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
       "incident-escalation-while-another-line-plays",
       "limiter-dropped-exit",
       "limiter-dropped-exit-early",
+      "live-view-exit-drops-queued",
+      "live-view-exit-keeps-race-result",
       "pit-status-empty-stop",
       "rolling-start-formation",
       "rolling-start-lineup-changed",

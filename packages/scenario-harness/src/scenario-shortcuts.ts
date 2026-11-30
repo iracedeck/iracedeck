@@ -1156,6 +1156,61 @@ const CLOSE_REPLAY_TEARDOWN: readonly TelemetryStep[] = [
 ];
 
 /**
+ * How long the two "Live View" buttons (issue #1759) listen after leaving the
+ * live view: past the engine's default queue wait, so by the time the live
+ * view comes back every line the publish fired has played, been dropped or
+ * expired. A queued line that the exit failed to drop plays inside it, right
+ * after the line ahead of it, which is what the heard test's control hears.
+ *
+ * @internal Exported for testing
+ */
+export const LIVE_VIEW_LISTEN_MS = DEFAULT_MAX_QUEUE_WAIT_MS + 2000;
+
+/**
+ * The line that is playing when the live view is left (issue #1759): a new
+ * best lap, `pit-crew.lap-time-best`, the heavier line a same-tick chatter
+ * line waits behind. Published first in the button's batch, so it takes the
+ * Voice bus and the button's own event queues behind it.
+ */
+const LIVE_VIEW_LAP_TIME: PublishedEvent = {
+  event: "lap.completed",
+  data: {
+    lap: 5,
+    lapTime: 83.456,
+    isBest: true,
+    isFirstValid: false,
+    bestLapTime: 83.456,
+    previousBestLapTime: 85.012,
+    sessionType: "race",
+  },
+};
+
+/**
+ * The "Live View" buttons' setup (issue #1759): the live view on screen before
+ * the publish, whatever the tester left (#1349, a shortcut sets every field it
+ * depends on). With the mock in a replay already, the exit the button makes
+ * would be no edge, and the line it exists to drop would play. Replay mode
+ * off, held past the exit grace, then a seeding tick; on a live mock it
+ * publishes nothing.
+ */
+const LIVE_VIEW_ON: readonly TelemetryStep[] = CLOSE_REPLAY_TEARDOWN;
+
+/**
+ * The "Live View" buttons' teardown, which is also the moment under audition
+ * (issue #1759): the live view left right after the publish, while the first
+ * line plays and the second waits (`IsReplayPlaying`, as opening a replay or
+ * climbing out of the car reads to the translator, which publishes
+ * `sim.liveViewChanged` on that tick), held for {@link LIVE_VIEW_LISTEN_MS},
+ * then back to the live view as {@link CLOSE_REPLAY_TEARDOWN} closes any
+ * bracket. It is a teardown because the exit has to come after the publish,
+ * and a teardown is the only place a bus-event shortcut's steps run then.
+ */
+const LEAVE_LIVE_VIEW_TEARDOWN: readonly TelemetryStep[] = [
+  { patch: { IsReplayPlaying: true }, holdMs: LIVE_VIEW_LISTEN_MS, tick: true },
+  ...CLOSE_REPLAY_TEARDOWN,
+];
+
+/**
  * Step holds for `AUTO_FUEL_TAKEOVER_SHORTCUT` (issue #474). The opening
  * bracket's close is held for the exit grace, so the press that follows is
  * live. The capture spent 9 s between the driver's fuel press and the pit
@@ -4888,6 +4943,38 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       'Multi-class race finish — overall P15 but class winner. Engineer says "<Name>, we won!" (class wins narrate as a win, same rule as #566).',
     event: "race.finished",
     data: { position: 15, classPosition: 1, isMultiClass: true },
+  },
+
+  // Leaving the live view (issue #1759): a replay opened or the driver out of
+  // the car empties the Voice bus of what was waiting, except a finished
+  // result. Each button plays a best lap with a second line queued behind it,
+  // then leaves the live view while the lap time plays; `live-view-heard.test.ts`
+  // pins what is heard.
+  {
+    id: "live-view-exit-drops-queued",
+    category: "Live View",
+    label: "Queued line dropped on leaving the car",
+    description:
+      'A best lap plays — "That was your best lap yet. One twenty three point four five six." — with "The car ahead is pitting." queued behind it, then the live view is left while the lap time plays (replay mode on, as opening a replay or climbing out of the car reads). Expect the lap time to finish and the pit call never to play. Needs the mock SDK CONNECTED: a disconnected translator never sees the exit, and the queued line then plays.',
+    requires: ["sdk-connected"],
+    telemetrySequence: LIVE_VIEW_ON,
+    precedingEvents: [LIVE_VIEW_LAP_TIME],
+    event: "opponentPit.entered",
+    data: { relation: "ahead", carIdx: 11, position: 4 },
+    teardownSequence: LEAVE_LIVE_VIEW_TEARDOWN,
+  },
+  {
+    id: "live-view-exit-keeps-race-result",
+    category: "Live View",
+    label: "Race result kept on leaving the car",
+    description:
+      "The last lap's best time plays with the race result queued behind it, then the live view is left while the lap time plays. Expect the lap time, then \"<Name>, that's second place. Very well done.\" — a finished result survives the exit. Needs the mock SDK CONNECTED.",
+    requires: ["sdk-connected"],
+    telemetrySequence: LIVE_VIEW_ON,
+    precedingEvents: [LIVE_VIEW_LAP_TIME],
+    event: "race.finished",
+    data: { position: 2, classPosition: 2, isMultiClass: false },
+    teardownSequence: LEAVE_LIVE_VIEW_TEARDOWN,
   },
 
   // Race start (issue #568). Each shortcut publishes `session.changed` AND
