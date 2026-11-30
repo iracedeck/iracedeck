@@ -340,7 +340,7 @@ describe("requestCameraSwitch", () => {
 
     expect(send).not.toHaveBeenCalled();
     expect(debug).toHaveBeenCalledWith(
-      "Dial track order: tap dropped (next car), the dial left the screen or the replay was left while it waited",
+      "Dial track order: tap dropped (next car), the dial left the screen or the sim went away while it waited",
     );
   });
 

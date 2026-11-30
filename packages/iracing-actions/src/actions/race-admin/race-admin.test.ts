@@ -1738,7 +1738,7 @@ describe("RaceAdmin", () => {
           expect(sim.frame()).toBe(TARGET);
           expect(sent).toEqual([]);
           expect(action["logger"].debug).toHaveBeenCalledWith(
-            "Race admin: tap dropped (car #24), the key left the screen or the replay was left while it waited",
+            "Race admin: tap dropped (car #24), the key left the screen or the sim went away while it waited",
           );
         });
 
@@ -1770,7 +1770,7 @@ describe("RaceAdmin", () => {
 
           expect(sent).toEqual([]);
           expect(action["logger"].debug).toHaveBeenCalledWith(
-            "Race admin: tap dropped (car #24), the key left the screen or the replay was left while it waited",
+            "Race admin: tap dropped (car #24), the key left the screen or the sim went away while it waited",
           );
         });
       });

@@ -3655,7 +3655,7 @@ describe("ReplayControl", () => {
         expect(sim.frame()).toBe(TARGET);
         expect(camera.switchNum).not.toHaveBeenCalled();
         expect(action["logger"].debug).toHaveBeenCalledWith(
-          "Replay control: tap dropped (my car), the key left the screen or the replay was left while it waited",
+          "Replay control: tap dropped (my car), the key left the screen or the sim went away while it waited",
         );
       });
 
@@ -3700,7 +3700,7 @@ describe("ReplayControl", () => {
 
         expect(camera.switchNum).not.toHaveBeenCalled();
         expect(action["logger"].debug).toHaveBeenCalledWith(
-          "Replay control: tap dropped (my car), the key left the screen or the replay was left while it waited",
+          "Replay control: tap dropped (my car), the key left the screen or the sim went away while it waited",
         );
       });
 

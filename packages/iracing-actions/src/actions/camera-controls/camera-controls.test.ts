@@ -3942,7 +3942,7 @@ describe("camera switches wait for a replay jump to land (#1428 / #1435)", () =>
       expect(sim.frame()).toBe(TARGET);
       expect(sent).toEqual([]);
       expect(action["logger"].debug).toHaveBeenCalledWith(
-        expect.stringMatching(/^Camera controls: tap dropped \(.+\), the key left the screen or the replay was left/),
+        expect.stringMatching(/^Camera controls: tap dropped \(.+\), the key left the screen or the sim went away/),
       );
     });
   });
@@ -3985,7 +3985,7 @@ describe("camera switches wait for a replay jump to land (#1428 / #1435)", () =>
 
     expect(sent).toEqual([]);
     expect(action["logger"].debug).toHaveBeenCalledWith(
-      "Camera controls: tap dropped (leader), the key left the screen or the replay was left while it waited",
+      "Camera controls: tap dropped (leader), the key left the screen or the sim went away while it waited",
     );
   });
 
@@ -4096,7 +4096,7 @@ describe("camera switches wait for a replay jump to land (#1428 / #1435)", () =>
     expect(sim.frame()).toBe(TARGET);
     expect(sent).toEqual([]);
     expect(action["logger"].debug).toHaveBeenCalledWith(
-      "Camera controls: tap dropped (next car), the dial left the screen or the replay was left while it waited",
+      "Camera controls: tap dropped (next car), the dial left the screen or the sim went away while it waited",
     );
   });
 });

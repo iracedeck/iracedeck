@@ -130,8 +130,7 @@ export interface CameraSwitchOptions {
    * camera switch live as in a replay, so it goes out as a live press would.
    * Replay Control's dial has judged it so since #1806; the keys of Camera
    * Controls, Replay Control and Race Admin, and Camera Controls' dial, once
-   * asked for a replay too. The drop line's "or the replay was left" now
-   * stands for the sim going away, which leaves the replay as well.
+   * asked for a replay too.
    */
   readonly stillValid: () => boolean;
   /**
@@ -528,7 +527,7 @@ async function switchWhenJumpsSettle(starter: CameraSwitchOptions, generation: n
     loggerOf(options).debug(
       yieldsOf(options)
         ? `${options.label}: automatic switch dropped (${options.name}), ${options.surface} no longer asks for it`
-        : `${options.label}: tap dropped (${options.name}), ${options.surface} left the screen or the replay was left while it waited`,
+        : `${options.label}: tap dropped (${options.name}), ${options.surface} left the screen or the sim went away while it waited`,
     );
 
     return;
