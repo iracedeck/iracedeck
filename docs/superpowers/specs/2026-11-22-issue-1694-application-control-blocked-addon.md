@@ -75,6 +75,20 @@ The step is written against whichever service he picks; the requirements above h
 
 EV is not listed: it no longer buys SmartScreen reputation over OV, and it adds cost and validation burden.
 
+**Amended 2026-11-30.** Niklas chose SSL.com eSigner (an IV certificate, since OV needs a registered business) and has not bought it yet. Decision 4 therefore moves to a follow-up issue that waits for the certificate; #1694 ships decisions 1, 2, 3 and 5.
+
+## Decision 5: resvg is loaded lazily, so its block degrades rasterization instead of the plugin
+
+Added 2026-11-30, found by #1694's lead on master `a39b1c61d`. All three plugins enable `pngRasterization`, and each built `bin/plugin.js` imports `@resvg/resvg-js` statically at the top of its ESM graph (it is a `BASE_EXTERNALS` entry, loaded from `bin/node_modules`). resvg's `js-binding.js` catches its own `.node` require and then rethrows at module scope (`if (!nativeBinding) throw loadError`), so a blocked `resvgjs.win32-x64-msvc.node` throws while the import graph evaluates, before `startPlugin` runs. `initInput`'s try/catch ("PNG rasterization disabled") never runs, no status or `_warnings` banner exists yet, and the deck host shows a dead plugin. The research of 2026-11-30 confirmed that file is unsigned like ours, so Smart App Control can block it the same way.
+
+- **`@iracedeck/rasterizer` loads resvg lazily**, from inside `createSvgRasterizer`, through `createRequire`, so a failed load throws there and nothing imports resvg at module scope.
+- **`initInput` catches it as today:** rasterization stays off and the adapters send SVG, so keys still draw.
+- **The warn line carries decision 1's cause**, e.g. `PNG rasterization disabled (blocked by Windows application control): <error>`, from the same classifier.
+- **The Telemetry Snapshot's environment section** records the rasterizer's status and cause, beside the two addons.
+- **Whether a banner shows** for a blocked rasterizer is Niklas's call (a user-visible message); the lead's recommendation is none, because keys still render through the SVG fallback. If he wants one, it is a third `_warnings` id, `native-addon-rasterizer`, with decision 2's application-control wording.
+
+This also turns any resvg load failure, not only a policy block, from a dead plugin into a logged fallback.
+
 ## Out of scope
 
 - **Reading the Code Integrity event log** (events 3077/3033) to name the policy that blocked a file. The error text and the registry value classify the case that matters; the event log needs elevated or event-log access and adds a parser for a better log line only.
