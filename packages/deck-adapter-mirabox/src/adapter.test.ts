@@ -2,6 +2,7 @@ import {
   _resetRasterizer,
   DEFAULT_KEY_IMAGE_SIZE,
   type IDeckActionHandler,
+  type IDeckEvent,
   initializeRasterizer,
   svgToDataUri,
 } from "@iracedeck/deck-core";
@@ -703,6 +704,60 @@ describe("VSDPlatformAdapter", () => {
       await Promise.all([press, teardown]);
 
       expect(calls).toEqual(["down:ctx-knob", "down-done:ctx-knob", "up:ctx-knob", "disappear:ctx-knob"]);
+    });
+
+    // Both halves are one host event, so both carry the press task's one
+    // arrival (#1761, #1824). The contract suite only checks that a dialUp
+    // carries the fields at all; this pins that they are the press's own.
+    it("puts the press's arrival fields on both onDialDown and onDialUp", async () => {
+      const events: Array<IDeckEvent<unknown>> = [];
+      adapter.registerAction("com.test.action", {
+        onDialDown: (ev) => {
+          events.push(ev);
+        },
+        onDialUp: (ev) => {
+          events.push(ev);
+        },
+      });
+      await appear("ctx-knob", "Knob");
+
+      await actionEventHandler("dialDown")(dialFrame("dialDown", "ctx-knob"));
+
+      expect(events).toHaveLength(2);
+
+      const [down, up] = events;
+      const answers = (): Array<boolean | undefined> => [
+        down.isSuperseded?.(),
+        up.isSuperseded?.(),
+        down.hasAppearanceEnded?.(),
+        up.hasAppearanceEnded?.(),
+      ];
+
+      expect(typeof down.isSuperseded).toBe("function");
+      expect(typeof down.hasAppearanceEnded).toBe("function");
+      expect(up.isSuperseded).toBe(down.isSuperseded);
+      expect(up.hasAppearanceEnded).toBe(down.hasAppearanceEnded);
+      expect(answers()).toEqual([false, false, false, false]);
+
+      // A settings change supersedes the press but does not end its appearance.
+      await actionEventHandler("didReceiveSettings")({
+        event: "didReceiveSettings",
+        action: "com.test.action",
+        context: "ctx-knob",
+        payload: { settings: { marker: 2 } },
+      });
+
+      expect(answers()).toEqual([true, true, false, false]);
+
+      // A disappear ends it, for both halves.
+      await actionEventHandler("willDisappear")({
+        event: "willDisappear",
+        action: "com.test.action",
+        context: "ctx-knob",
+        payload: { settings: {} },
+      });
+
+      expect(answers()).toEqual([true, true, true, true]);
     });
 
     it("drops the host dialUp of a down+up pair (a screen tap), so it is the same single press", async () => {
