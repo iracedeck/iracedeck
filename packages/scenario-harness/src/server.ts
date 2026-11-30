@@ -296,6 +296,25 @@ export async function createServer(ctx: HarnessContext): Promise<FastifyInstance
     return ctx.controller.getState();
   });
 
+  // Pause sim / Resume sim (#1759): holds the mock's session clock while it
+  // keeps ticking, so the real pause rule decides the pause on the tick that
+  // finds `SessionTick` still for 500 ms, and lets it advance again. Not the
+  // tick loop's own pause above, which stops the ticks and so stops the rule
+  // from deciding anything.
+  app.post("/api/sim/pause", async (req, reply) => {
+    const body = req.body as { paused?: unknown };
+
+    if (typeof body.paused !== "boolean") return reply.code(400).send({ error: "paused must be a boolean" });
+
+    if (!ctx.controller.getState().sessionClock) {
+      return reply.code(409).send({ error: "the mock SDK has no session clock to pause (built without sessionClock)" });
+    }
+
+    ctx.controller.setSimClockPaused(body.paused);
+
+    return ctx.controller.getState();
+  });
+
   // `tick: true` ticks the translator once, synchronously, after the write
   // (#1349) — the `/api/readback/snapshot` pattern, offered to any caller. A
   // shortcut step sets it when the publish that follows must find the patch

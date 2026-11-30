@@ -28,6 +28,16 @@
  * off, so the harness reads paused only once something sets a `SessionTick`
  * and then holds it still for 500 ms of ticks.
  *
+ * The harness gives it one: with `sessionClock` (what `main.ts` and the heard
+ * rig pass) the mock is the sim's clock, writing a `SessionTick` that advances
+ * by one on every connected tick, as iRacing's does on every frame it writes.
+ * `setSimClockPaused(true)`, the UI's **Pause sim**, holds it while the mock
+ * keeps ticking, so the real 500 ms rule decides the pause on the poll that
+ * crosses it, and `false`, **Resume sim**, lets the next tick advance it,
+ * which the rule reads as the resume. Without `sessionClock` the mock writes
+ * none and the rule stays off, which the translator-level tests that build
+ * their own mock rely on.
+ *
  * Delivery goes through the same error boundary as the real controller's
  * (#1558), `createErrorBoundary` from `@iracedeck/logger`: every subscriber
  * call, the subscribe-time one included, runs inside it, a throw goes to its
@@ -62,6 +72,12 @@ export type MockState = {
   isConnected: boolean;
   tickIntervalMs: number;
   running: boolean;
+  /** Whether the mock carries a session clock at all (`sessionClock`, #1759); the Pause sim control needs one. */
+  sessionClock: boolean;
+  /** Whether Pause sim holds the clock (#1759): the mock still ticks, `SessionTick` stands still. */
+  simClockPaused: boolean;
+  /** Whether the pause rule reads the sim as paused (#1759), as the translator last heard it. */
+  simPaused: boolean;
 };
 
 export type MockSDKControllerOptions = {
@@ -91,6 +107,13 @@ export type MockSDKControllerOptions = {
   onSubscriberError?: ErrorPolicy;
   /** The reporter's clock, in milliseconds. Defaults to `Date.now()`. */
   now?: () => number;
+  /**
+   * Whether the mock is the sim's clock (#1759): every connected tick writes a
+   * `SessionTick` one past the last, unless {@link MockSDKController.setSimClockPaused}
+   * holds it. Off by default, when the mock writes none and the pause rule is
+   * off; `main.ts` and the heard rig turn it on.
+   */
+  sessionClock?: boolean;
 };
 
 const DEFAULT_TICK_INTERVAL_MS = 14;
@@ -218,11 +241,16 @@ export class MockSDKController implements TranslatorController {
   private readonly pauseListeners = new Map<string, (paused: boolean, atMs: number) => void>();
   private nextPauseListenerId = 0;
   private readonly boundary: ErrorBoundary;
+  private readonly sessionClock: boolean;
+  /** The clock's last `SessionTick`, written on every connected tick while {@link sessionClock}. */
+  private sessionTick = 0;
+  private simClockPaused = false;
 
   constructor(options: MockSDKControllerOptions = {}) {
     this.telemetry = options.initialTelemetry ?? defaultTelemetry();
     this.tickIntervalMs = options.tickIntervalMs ?? DEFAULT_TICK_INTERVAL_MS;
     this.logger = options.logger ?? silentLogger;
+    this.sessionClock = options.sessionClock ?? false;
     // As on the real controller: a subscriber or pause listener that
     // removes itself and then throws leaves no error keys behind.
     this.boundary = createErrorBoundary({
@@ -322,6 +350,27 @@ export class MockSDKController implements TranslatorController {
     this.broadcastState();
   }
 
+  /**
+   * Holds the session clock (#1759, the UI's **Pause sim**) or lets it run
+   * again (**Resume sim**). The mock keeps ticking either way; held, every
+   * tick writes the same `SessionTick`, and the real pause rule reads paused
+   * on the tick that finds it still for `SIM_PAUSE_THRESHOLD_MS`. Running, the
+   * next tick advances it, which the rule reads as the resume. Nothing ticks
+   * here: with the tick loop paused, neither edge comes until a tick does.
+   *
+   * @throws Error when the mock was built without `sessionClock`, where there
+   *   is no clock to hold and the pause rule is off
+   */
+  setSimClockPaused(paused: boolean): void {
+    if (!this.sessionClock) throw new Error("this mock has no session clock (built without sessionClock)");
+
+    if (this.simClockPaused === paused) return;
+
+    this.simClockPaused = paused;
+    this.logger.info(paused ? "Mock SDK: sim clock held" : "Mock SDK: sim clock running");
+    this.broadcastState();
+  }
+
   /** Replace the telemetry snapshot wholesale. */
   setTelemetry(snapshot: TelemetryData): void {
     this.telemetry = snapshot;
@@ -398,6 +447,7 @@ export class MockSDKController implements TranslatorController {
    * a listener's error is thrown.
    */
   private deliverToAll(): void {
+    this.stepSessionClock();
     this.stepReplayState();
 
     const pauseHeld = this.stepPauseState();
@@ -419,6 +469,23 @@ export class MockSDKController implements TranslatorController {
     }
   }
 
+  /**
+   * The sim's clock on a connected tick (#1759): `SessionTick` one past the
+   * last, or the same one while Pause sim holds it, written into the
+   * snapshot before anything reads the tick. The clock owns the field: a
+   * `SessionTick` a write left there (the UI's telemetry box posts back the
+   * value it last showed) is overwritten before the pause rule reads it, so
+   * no write can fake an advance or a stop. A new object rather than a write
+   * in place, since a snapshot handed to `setTelemetry` is the caller's.
+   */
+  private stepSessionClock(): void {
+    if (!this.sessionClock || !this.isConnected) return;
+
+    if (!this.simClockPaused) this.sessionTick++;
+
+    this.telemetry = { ...this.telemetry, SessionTick: this.sessionTick } as TelemetryData;
+  }
+
   /** Steps the pause state with this tick's snapshot, or resets it while disconnected, and tells the listeners of a change. */
   private stepPauseState(): HeldError {
     const nowMs = Date.now();
@@ -430,7 +497,12 @@ export class MockSDKController implements TranslatorController {
 
     this.logger.info(edge.paused ? "Mock SDK: sim paused" : "Mock SDK: sim running again");
 
-    return this.boundary.callEach(this.pauseListeners, (listener) => listener(edge.paused, edge.atMs));
+    const held = this.boundary.callEach(this.pauseListeners, (listener) => listener(edge.paused, edge.atMs));
+
+    // The UI shows the rule's verdict beside the Pause sim button.
+    this.broadcastState();
+
+    return held;
   }
 
   /**
@@ -490,6 +562,9 @@ export class MockSDKController implements TranslatorController {
       isConnected: this.isConnected,
       tickIntervalMs: this.tickIntervalMs,
       running: this.timer !== null,
+      sessionClock: this.sessionClock,
+      simClockPaused: this.simClockPaused,
+      simPaused: this.pauseState.read().paused,
     };
   }
 

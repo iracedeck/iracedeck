@@ -276,3 +276,60 @@ describe("GET /api/state", () => {
     }
   });
 });
+
+describe("POST /api/sim/pause (issue #1759)", () => {
+  let app: FastifyInstance;
+  let controller: MockSDKController;
+
+  async function start(sessionClock: boolean): Promise<void> {
+    initializeEventBus(silentLogger);
+    controller = new MockSDKController({ sessionClock });
+    app = await createServer({
+      controller,
+      adapter: {} as unknown as MockPlatformAdapter,
+      bus: getEventBus(),
+      audio: createFakeAudio(),
+      packageRoot: PACKAGE_ROOT,
+      logger: silentLogger,
+      refreshAudioAssets: async () => {},
+      wipeAudioCache: async () => {},
+    });
+  }
+
+  afterEach(async () => {
+    await app.close();
+    _resetEventBus();
+  });
+
+  it("holds the session clock and lets it run again, answering the mock's state", async () => {
+    await start(true);
+
+    const paused = await app.inject({ method: "POST", url: "/api/sim/pause", payload: { paused: true } });
+
+    expect(paused.statusCode).toBe(200);
+    expect(paused.json()).toMatchObject({ sessionClock: true, simClockPaused: true, simPaused: false });
+    expect(controller.getState().simClockPaused).toBe(true);
+
+    const resumed = await app.inject({ method: "POST", url: "/api/sim/pause", payload: { paused: false } });
+
+    expect(resumed.json()).toMatchObject({ simClockPaused: false });
+  });
+
+  it("refuses a body without a boolean", async () => {
+    await start(true);
+
+    const res = await app.inject({ method: "POST", url: "/api/sim/pause", payload: { paused: "yes" } });
+
+    expect(res.statusCode).toBe(400);
+    expect(controller.getState().simClockPaused).toBe(false);
+  });
+
+  it("refuses with 409 on a mock without a session clock, which has nothing to hold", async () => {
+    await start(false);
+
+    const res = await app.inject({ method: "POST", url: "/api/sim/pause", payload: { paused: true } });
+
+    expect(res.statusCode).toBe(409);
+    expect((res.json() as { error: string }).error).toMatch(/no session clock/);
+  });
+});

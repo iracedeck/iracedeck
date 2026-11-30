@@ -138,8 +138,25 @@ export type HeardRig = {
   apply: (steps: readonly TelemetryStep[] | undefined) => void;
   /** One event as `/api/bus/publish` publishes it: the mock's current telemetry as the envelope. */
   publish: (event: SimEventName, data?: Record<string, unknown>) => void;
-  /** A press, in the UI's order: the setup sequence, the publish, the teardown — then a listen past the end. */
+  /**
+   * A press, in the UI's order: the setup sequence, the publish (any
+   * `precedingEvents` first, back to back with the event, as
+   * `/api/bus/publish` publishes a batch), the teardown — then a listen past
+   * the end.
+   */
   press: (id: string) => void;
+  /**
+   * The header's **Pause sim** / **Resume sim** (issue #1759): the mock's
+   * session clock held or let run, as `/api/sim/pause` does. The mock keeps
+   * ticking, so the real pause rule decides, on the tick loop's ticks.
+   */
+  pauseSim: (paused: boolean) => void;
+  /** Every clip handed to `channel`, in order, named as {@link HeardRig.heard} names them. */
+  playedOn: (channel: AudioChannel) => string[];
+  /** Whether the stand-in device has a clip playing on `channel` right now. */
+  playingOn: (channel: AudioChannel) => boolean;
+  /** Every `stopChannel` call's channel since the last clear, in order. */
+  stopped: () => AudioChannel[];
   /** The Voice channel's clips in order, as paths under the voice's folder without the take number. */
   heard: () => string[];
   /**
@@ -240,7 +257,9 @@ export function useHeardRig(clipMs: ClipDurations): HeardRig {
 
   return {
     boot: (sessionPreset, { ticking = true } = {}) => {
-      controller = new MockSDKController({ onSubscriberError: "rethrow" });
+      // The session clock `main.ts` runs (#1759): `SessionTick` advances on
+      // every tick, so the pause rule is on, and Pause sim can hold it.
+      controller = new MockSDKController({ onSubscriberError: "rethrow", sessionClock: true });
       controller.setSessionInfo(
         JSON.parse(readFileSync(join(PRESETS_DIR, "session", `${sessionPreset}.json`), "utf8")) as SessionInfo,
       );
@@ -263,7 +282,11 @@ export function useHeardRig(clipMs: ClipDurations): HeardRig {
 
       apply(shortcut.telemetrySequence);
 
-      if (shortcut.event !== undefined) publish(shortcut.event, shortcut.data);
+      if (shortcut.event !== undefined) {
+        for (const preceding of shortcut.precedingEvents ?? []) publish(preceding.event, preceding.data);
+
+        publish(shortcut.event, shortcut.data);
+      }
 
       apply(shortcut.teardownSequence);
       // Past the end, so a line that only started late is still counted.
@@ -271,6 +294,10 @@ export function useHeardRig(clipMs: ClipDurations): HeardRig {
     },
     heard,
     radio: () => clipsOn(AudioChannel.SFX),
+    pauseSim: (paused) => running().setSimClockPaused(paused),
+    playedOn: clipsOn,
+    playingOn: (channel) => audio.isChannelPlaying(channel),
+    stopped: () => [...audio._stopped],
     heardAndCleared: () => {
       const clips = heard();
 

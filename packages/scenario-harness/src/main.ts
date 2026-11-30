@@ -63,7 +63,9 @@ async function main(): Promise<void> {
 
   // ── Event bus + sim-events translator ────────────────────────────────────
   const eventBus = initializeEventBus(logger.createScope("EventBus"));
-  const controller = new MockSDKController({ logger: logger.createScope("MockSDK") });
+  // The mock is the sim's clock (#1759): every tick advances `SessionTick`, so
+  // the UI's Pause sim can hold it and the real pause rule decides.
+  const controller = new MockSDKController({ logger: logger.createScope("MockSDK"), sessionClock: true });
   // The same settings-backed options the plugins hand the translator
   // (#1378), so the harness's seeded settings apply as they do in the plugin,
   // and the harness's development flags: the rejoin detector runs here (#1113).

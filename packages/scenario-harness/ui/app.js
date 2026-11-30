@@ -83,6 +83,12 @@ function renderTopbar() {
   $("tick-rate").value = state.controller.tickIntervalMs;
   $("tick-rate-value").textContent = `${state.controller.tickIntervalMs} ms`;
   $("tick-pause").textContent = state.controller.running ? "Pause" : "Resume";
+  // Pause sim (#1759): the button is the control's state, the status beside it
+  // the pause rule's verdict, which follows the control 500 ms of ticks later.
+  $("sim-pause").textContent = state.controller.simClockPaused ? "Resume sim" : "Pause sim";
+  $("sim-pause").disabled = state.controller.sessionClock !== true;
+  $("sim-paused-status").textContent = state.controller.simPaused ? "sim paused" : "sim running";
+  $("sim-paused-status").classList.toggle("paused", state.controller.simPaused === true);
 }
 
 function renderTelemetry() {
@@ -1055,6 +1061,10 @@ function wire() {
 
   $("tick-once").addEventListener("click", () => {
     post("/api/tick/once", {}).catch((err) => alert(err.message));
+  });
+
+  $("sim-pause").addEventListener("click", () => {
+    post("/api/sim/pause", { paused: state.controller?.simClockPaused !== true }).catch((err) => alert(err.message));
   });
 
   $("clear-log").addEventListener("click", () => {

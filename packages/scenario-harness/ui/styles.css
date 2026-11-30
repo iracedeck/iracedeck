@@ -73,6 +73,16 @@ body {
   font-family: var(--mono);
 }
 
+/* The pause rule's verdict beside Pause sim (#1759). */
+.sim-paused-status {
+  color: var(--text-dim);
+  font-family: var(--mono);
+}
+
+.sim-paused-status.paused {
+  color: var(--warn);
+}
+
 button {
   background: var(--bg-elev-2);
   color: var(--text);
