@@ -307,18 +307,22 @@ function withoutInertBlocks(text) {
       // one, and nor is an empty list item. Past four columns a line continues
       // the paragraph whatever it holds, since nothing indented that far starts
       // a block (CodeRabbit on #1820: `      # text` was read as a heading).
+      // A block quote line is judged by what follows its `>` markers (CodeRabbit
+      // on #1820: `> # Title` holds a heading, not a paragraph to continue),
+      // and an empty one (`>`, `> >`) holds none (#1820 second read).
+      const quotedBody = relative <= 3 && rest.startsWith(">") ? stripQuotes(rest).inner : null;
+      const body = quotedBody ?? rest;
+      const bodyDeep = quotedBody !== null && /^ {4}/.test(quotedBody);
       paragraph =
-        /\S/.test(rest) &&
+        /\S/.test(body) &&
         !opener &&
         !comment &&
         !quoted &&
-        (relative > 3
+        (relative > 3 || bodyDeep
           ? paragraph
-          : !ATX_HEADING.test(rest) &&
-            !THEMATIC_BREAK.test(rest) &&
-            !HTML_BLOCK_START.test(rest) &&
-            // An empty block quote line (`>`, `> >`) holds no paragraph to continue (#1820 second read).
-            !/^(?:> *)+$/.test(rest) &&
+          : !ATX_HEADING.test(body.trimStart()) &&
+            !THEMATIC_BREAK.test(body.trimStart()) &&
+            !HTML_BLOCK_START.test(body.trimStart()) &&
             // A setext underline under paragraph text makes it a heading, which leaves no
             // paragraph either, but only where it is not lazy: indented to the innermost
             // item, since an underline cannot be a lazy line, and below that it is the
@@ -327,8 +331,7 @@ function withoutInertBlocks(text) {
               paragraph &&
               !markers &&
               indent.length >= (items.at(-1) ?? 0) &&
-              relative <= 3 &&
-              SETEXT_UNDERLINE.test(rest)
+              SETEXT_UNDERLINE.test(body.trimStart())
             ));
     }
   }

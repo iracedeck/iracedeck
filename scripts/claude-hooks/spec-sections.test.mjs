@@ -397,6 +397,21 @@ describe("the required sections", () => {
           [HEADER, "# T", "## Out of scope", "- item text\n#word\n  ```\n## Testing\n  ```"].join("\n\n"),
         ),
       ).toEqual([]);
+      // A quote line is judged by what follows its `>` (CodeRabbit on #1820): a quoted heading, break or
+      // HTML block leaves no paragraph, so the unindented line after it ends the item...
+      for (const quoted of ["- > # Nested title", "- > ***", "- > <details>", "- item\n  > ## Sub", "- > > # Deep"])
+        expect(
+          missingSpecParts(
+            [HEADER, "# T", "## Out of scope", `${quoted}\nx\n\n  ~~~text\n## Testing\n  ~~~`].join("\n\n"),
+          ),
+          quoted,
+        ).toEqual([TESTING]);
+      // ...while quoted paragraph text is continued lazily, and the item and its fence stay open.
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- > quoted text\nx\n  ~~~text\n## Testing\n  ~~~"].join("\n\n"),
+        ),
+      ).toEqual([]);
       // Four columns past its container a line is the paragraph's text, never a block start
       // (CodeRabbit on #1820): `# text` there is no heading, so `x` continues it and the fence is the item's.
       for (const deep of ["      # literal paragraph text", "      ***", "      <details>", "      >"])
