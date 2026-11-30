@@ -300,35 +300,40 @@ function droppedOf(options: CameraSwitchOptions): string {
   return yieldsOf(options) ? "automatic switch dropped" : "tap dropped";
 }
 
-/** Where on the engine clock a yielding switch's trigger was, from its `triggeredMsAgo`; null when it gave none. */
-function triggeredAtOf(options: CameraSwitchOptions): number | null {
+/** Where on the engine clock a yielding switch's trigger was, `triggeredMsAgo` before `at`; null when it gave none. */
+function triggeredAtOf(options: CameraSwitchOptions, at: number): number | null {
   const ago = options.triggeredMsAgo;
 
   if (!yieldsOf(options) || typeof ago !== "number" || !Number.isFinite(ago)) return null;
 
-  return now() - Math.max(0, ago);
+  return at - Math.max(0, ago);
 }
 
 /**
- * The earliest a yielding switch's trigger can have been, from its
- * `earliestTriggerMsAgo`: never after the trigger itself, and the trigger
- * when it gave no usable bound; null when it gave no trigger.
+ * The earliest a yielding switch's trigger can have been, `earliestTriggerMsAgo`
+ * before `at`: never after the trigger itself, and the trigger when it gave no
+ * usable bound; null when it gave no trigger.
  */
-function earliestTriggerAtOf(options: CameraSwitchOptions, triggeredAt: number | null): number | null {
+function earliestTriggerAtOf(options: CameraSwitchOptions, triggeredAt: number | null, at: number): number | null {
   if (triggeredAt === null) return null;
 
   const ago = options.earliestTriggerMsAgo;
 
   if (typeof ago !== "number" || !Number.isFinite(ago)) return triggeredAt;
 
-  return Math.min(triggeredAt, now() - Math.max(0, ago));
+  return Math.min(triggeredAt, at - Math.max(0, ago));
 }
 
-/** One switch asked for, its trigger and earliest trigger read on the engine clock now. */
+/**
+ * One switch asked for, its trigger and earliest trigger placed on the engine
+ * clock from one read of it (#1805): two ages measured from two reads would
+ * move the earliest moment by however far the clock moved between them.
+ */
 function requestOf(send: () => unknown, options: CameraSwitchOptions): CameraSwitchRequest {
-  const triggeredAt = triggeredAtOf(options);
+  const at = now();
+  const triggeredAt = triggeredAtOf(options, at);
 
-  return { send, options, triggeredAt, earliestTriggerAt: earliestTriggerAtOf(options, triggeredAt) };
+  return { send, options, triggeredAt, earliestTriggerAt: earliestTriggerAtOf(options, triggeredAt, at) };
 }
 
 /**

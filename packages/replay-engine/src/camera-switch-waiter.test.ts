@@ -1251,6 +1251,43 @@ describe("requestCameraSwitch", () => {
 
         expect(auto).toHaveBeenCalledOnce();
       });
+
+      it("reads the engine clock once for both moments, so a clock that moves between reads keeps the window (#1805)", async () => {
+        // A clock that moves on by `step` ms at every read.
+        let clock = 1_000_000;
+        let step = 0;
+
+        _configureReplayEngine({
+          logger: engineRootLogger,
+          now: () => {
+            const at = clock;
+
+            clock += step;
+
+            return at;
+          },
+          inReplay: () => true,
+        });
+
+        // The angle pick at +0, inside the window [-50, +150] a request at +400 opens.
+        await angleSwitch();
+
+        clock = 1_000_400;
+        step = 100;
+
+        const auto = vi.fn();
+
+        await requestCameraSwitch(
+          auto,
+          automatic({ jumps: quiet(), triggeredMsAgo: TRIGGERED_MS_AGO, earliestTriggerMsAgo: EARLIEST_MS_AGO }),
+        );
+
+        // Two reads 100 ms apart would move the earliest moment to +50, past the pick, and send it.
+        expect(auto).not.toHaveBeenCalled();
+        expect(debug).toHaveBeenCalledWith(
+          "Camera controls: automatic switch dropped (auto group), the cycle camera switch, of the angle only, went out when what asked for it may already have happened",
+        );
+      });
     });
 
     it("goes out at once on a quiet replay", async () => {
