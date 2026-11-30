@@ -12,10 +12,11 @@
  *    the run: nothing counted, sent or written, the file left as it is.
  * 2. Lifts the server's off switch when this build is semver-newer than the
  *    one it stopped.
- * 3. Reconciles consent: a stored scope below {@link USAGE_DATA_SCOPE}, or
- *    none while on, turns the toggle off and clears the asked marker (§6.1);
- *    on without an install id mints one; off with collected state applies the
- *    opt-out (§5.7).
+ * 3. Reconciles consent: a stored scope below {@link USAGE_DATA_SCOPE}
+ *    while on turns the toggle off and clears the asked marker (§6.1); on
+ *    with no scope at all is a yes given now and gets the scope stamped (see
+ *    `reconcileConsent`); on without an install id mints one; off with
+ *    collected state applies the opt-out (§5.7).
  * 4. While collecting, restores today's aggregate (sealing it when it is an
  *    older day), the trait tallies and an open session left by a crash.
  * 5. Subscribes the recorder's observers, the capture and the toggle, arms
@@ -196,6 +197,11 @@ const UNREADABLE = Symbol("unreadable");
 
 function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/** Whether an asked marker is there: anything empty means never asked, as the page reads it. */
+function isVersionMarker(value: unknown): boolean {
+  return value !== undefined && value !== null && value !== "";
 }
 
 class Service implements UsageDataService {
@@ -394,16 +400,34 @@ class Service implements UsageDataService {
     }
   }
 
-  /** The consent scope check, then the toggle read against the state (§6.1, §5.7). */
+  /**
+   * The consent scope check, then the toggle read against the state (§6.1, §5.7).
+   *
+   * On with no scope stored at all is a yes given now: the scope (and the
+   * asked marker, when there is none) is stamped. Scope 1 is the first scope,
+   * so no build ever recorded a yes without one on purpose; the only way to
+   * that state is a toggle change the listener did not see (made while the
+   * start was still loading, before it subscribed), and then the user has
+   * just said yes under this build's description. Asking again would undo
+   * that yes in silence. A scope that is there but lower than
+   * {@link USAGE_DATA_SCOPE}, or not a number, is consent to less than this
+   * build collects: the toggle goes off and the marker is cleared, so the
+   * user is asked again.
+   */
   private reconcileConsent(): void {
     const settings = this.settings.read();
 
     if (settings[USAGE_DATA_ENABLED_KEY] === true) {
       const scope = settings[USAGE_DATA_CONSENT_SCOPE_KEY];
 
-      if (typeof scope !== "number" || !Number.isFinite(scope) || scope < USAGE_DATA_SCOPE) {
+      if (scope === undefined) {
+        this.logger.debug(`Usage data: on with no consent scope stored; recorded as given under ${USAGE_DATA_SCOPE}`);
+        this.stampConsentScope();
+
+        if (!isVersionMarker(settings[USAGE_DATA_ASKED_VERSION_KEY])) this.stampAsked();
+      } else if (typeof scope !== "number" || !Number.isFinite(scope) || scope < USAGE_DATA_SCOPE) {
         this.logger.debug(
-          `Usage data: consent was given under scope ${typeof scope === "number" ? scope : "none"}, this build's is ${USAGE_DATA_SCOPE}; asking again`,
+          `Usage data: consent was given under scope ${typeof scope === "number" ? scope : "unreadable"}, this build's is ${USAGE_DATA_SCOPE}; asking again`,
         );
         // Seen as off before the write, so the toggle's listener does not stamp
         // the marker this clears.
@@ -549,6 +573,11 @@ class Service implements UsageDataService {
       this.enabledSetting = enabled;
       this.stampAsked();
 
+      // The scope records the yes itself, so it is written whatever the
+      // phase: an opt-in during an inactive run must not read, at the next
+      // start, as consent under an older scope.
+      if (enabled) this.stampConsentScope();
+
       if (this.phase !== "running") return;
 
       if (enabled) this.optIn();
@@ -576,14 +605,17 @@ class Service implements UsageDataService {
     this.askShown();
   }
 
-  private optIn(): void {
-    if (this.state.installId === null) this.state.installId = this.mintId();
-
+  /** Record the yes as given under this build's scope; a higher one (a newer build's) is kept. */
+  private stampConsentScope(): void {
     const scope = this.settings.read()[USAGE_DATA_CONSENT_SCOPE_KEY];
 
-    if (typeof scope !== "number" || scope < USAGE_DATA_SCOPE) {
+    if (typeof scope !== "number" || !Number.isFinite(scope) || scope < USAGE_DATA_SCOPE) {
       this.settings.update({ [USAGE_DATA_CONSENT_SCOPE_KEY]: USAGE_DATA_SCOPE });
     }
+  }
+
+  private optIn(): void {
+    if (this.state.installId === null) this.state.installId = this.mintId();
 
     // A fresh day: nothing was counted while off.
     this.recorder.discardDay();

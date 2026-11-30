@@ -236,8 +236,8 @@ describe("consent and the install id (§5.1, §6.1)", () => {
   });
 
   it.each([
-    ["absent", undefined],
     ["lower", USAGE_DATA_SCOPE - 1],
+    ["not a number", String(USAGE_DATA_SCOPE)],
   ])("a stored scope %s while on turns the toggle off and clears the asked marker", async (_name, scope) => {
     const h = harness({
       settings: {
@@ -270,6 +270,83 @@ describe("consent and the install id (§5.1, §6.1)", () => {
     expect(h.settings.values[USAGE_DATA_ASKED_VERSION_KEY]).toBe("3.10.0");
     expect(h.file().installId).toBe(ID_A);
   });
+
+  it("on with no scope stored at all is a yes given now: the scope and marker are stamped and collection starts", async () => {
+    const h = harness({ settings: { [USAGE_DATA_ENABLED_KEY]: true }, file: { installId: ID_A } });
+
+    await h.start();
+
+    expect(h.settings.values[USAGE_DATA_ENABLED_KEY]).toBe(true);
+    expect(h.settings.values[USAGE_DATA_CONSENT_SCOPE_KEY]).toBe(USAGE_DATA_SCOPE);
+    expect(h.settings.values[USAGE_DATA_ASKED_VERSION_KEY]).toBe(VERSION);
+    expect(h.file().installId).toBe(ID_A);
+    expect(h.file().retiredIds).toEqual([]);
+    expect(h.usage.recorder.enabled).toBe(true);
+  });
+
+  it("an asked marker already there is kept when a missing scope is stamped", async () => {
+    const h = harness({ settings: { [USAGE_DATA_ENABLED_KEY]: true, [USAGE_DATA_ASKED_VERSION_KEY]: "3.10.0" } });
+
+    await h.start();
+
+    expect(h.settings.values[USAGE_DATA_CONSENT_SCOPE_KEY]).toBe(USAGE_DATA_SCOPE);
+    expect(h.settings.values[USAGE_DATA_ASKED_VERSION_KEY]).toBe("3.10.0");
+  });
+
+  it("a yes given while the start is still loading is kept, never read as consent under an older scope", async () => {
+    let finishLoad: (value: Record<string, unknown> | undefined) => void = () => {};
+    const store = {
+      ...createMemorySettingsStore(),
+      load: () =>
+        new Promise<Record<string, unknown> | undefined>((resolve) => {
+          finishLoad = resolve;
+        }),
+    };
+    const h = harness({ settings: OFF, store });
+    const started = h.start();
+
+    // The page's toggle lands before the service has subscribed its listener.
+    h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: true });
+    finishLoad(undefined);
+    await started;
+
+    expect(h.settings.values[USAGE_DATA_ENABLED_KEY]).toBe(true);
+    expect(h.settings.values[USAGE_DATA_CONSENT_SCOPE_KEY]).toBe(USAGE_DATA_SCOPE);
+    expect(h.file().installId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(h.usage.recorder.enabled).toBe(true);
+  });
+
+  it.each([
+    [
+      "unreadable",
+      {
+        store: { ...createMemorySettingsStore(), load: () => Promise.reject(new Error("EBUSY")) },
+        loadAttempts: 1,
+      } as HarnessOptions,
+    ],
+    ["a newer build's", { rawFile: { version: 2, installId: ID_A } } as HarnessOptions],
+  ])(
+    "opting in while the usage file is %s stamps the scope, so the next start keeps the yes",
+    async (_name, options) => {
+      const h = harness({ ...options, settings: OFF });
+
+      await h.start();
+      h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: true });
+
+      expect(h.settings.values[USAGE_DATA_CONSENT_SCOPE_KEY]).toBe(USAGE_DATA_SCOPE);
+      expect(h.settings.values[USAGE_DATA_ASKED_VERSION_KEY]).toBe(VERSION);
+
+      // The next run, with the file readable again: the yes stands.
+      const next = harness({ settings: h.settings.values, file: {} });
+
+      await next.start();
+
+      expect(next.settings.values[USAGE_DATA_ENABLED_KEY]).toBe(true);
+      expect(next.settings.values[USAGE_DATA_ASKED_VERSION_KEY]).toBe(VERSION);
+      expect(next.file().installId).toMatch(/^[0-9a-f-]{36}$/);
+      expect(next.usage.recorder.enabled).toBe(true);
+    },
+  );
 
   describe("the asked marker", () => {
     it("is stamped when the toggle changes, either way", async () => {
