@@ -1,0 +1,31 @@
+{
+  "name": "@iracedeck/usage-report",
+  "version": "3.11.0-dev.0",
+  "description": "The wire contract of opt-in usage data: the envelope, install and session report schemas, the erase request and response, the closed vocabularies and length buckets, and the type rule that decides which settings may be reported.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "clean": "rimraf dist",
+    "test": "node ../../scripts/test-package.mjs",
+    "test:watch": "node ../../scripts/test-package.mjs --watch"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tsconfig/node22": "22.0.7",
+    "@types/node": "26.6.11",
+    "rimraf": "6.1.4",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

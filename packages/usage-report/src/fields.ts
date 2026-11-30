@@ -1,0 +1,109 @@
+/**
+ * The field schemas the report schemas are built from: one per grammar, so
+ * every report spells a slug, a count or a date the same way.
+ */
+import { z } from "zod";
+
+import {
+  BINDING_KEY_PATTERN,
+  CONTROL_CHARACTER_PATTERN,
+  DEVICE_MODEL_PATTERN,
+  ERROR_KIND_PATTERN,
+  INSTALL_ID_PATTERN,
+  MAX_SETTING_PATH_LENGTH,
+  MAX_UNCONTROLLED_STRING_LENGTH,
+  NO_MODE,
+  SETTING_PATH_PATTERN,
+  SETTING_VALUE_PATTERN,
+  SIM_ID_PATTERN,
+  SIM_OBJECT_ID_PATTERN,
+  SLUG_PATTERN,
+} from "./vocabulary.js";
+
+/** A slug ({@link SLUG_PATTERN}). */
+export const SlugSchema = z.string().regex(SLUG_PATTERN);
+
+/** A sim id ({@link SIM_ID_PATTERN}). */
+export const SimIdSchema = z.string().regex(SIM_ID_PATTERN);
+
+/** A sim's own id of a track or car, as a string ({@link SIM_OBJECT_ID_PATTERN}). */
+export const SimObjectIdSchema = z.string().regex(SIM_OBJECT_ID_PATTERN);
+
+/** `<host>:<model>` ({@link DEVICE_MODEL_PATTERN}). */
+export const DeviceModelSchema = z.string().regex(DEVICE_MODEL_PATTERN);
+
+/** An action's mode: a slug, or {@link NO_MODE} for an action without one. */
+export const ModeSchema = z.union([SlugSchema, z.literal(NO_MODE)]);
+
+/** A setting path ({@link SETTING_PATH_PATTERN}). */
+export const SettingPathSchema = z.string().max(MAX_SETTING_PATH_LENGTH).regex(SETTING_PATH_PATTERN);
+
+/** A reported setting value: a boolean, a finite number or an enum member's spelling. */
+export const SettingValueSchema = z.union([z.boolean(), z.number(), z.string().regex(SETTING_VALUE_PATTERN)]);
+
+/** A key binding's settings key. */
+export const BindingKeySchema = z.string().regex(BINDING_KEY_PATTERN);
+
+/** An error kind ({@link ERROR_KIND_PATTERN}). */
+export const ErrorKindSchema = z.string().regex(ERROR_KIND_PATTERN);
+
+/** An install id ({@link INSTALL_ID_PATTERN}). */
+export const InstallIdSchema = z.string().regex(INSTALL_ID_PATTERN);
+
+/** A count: a non-negative safe integer. */
+export const CountSchema = z.int().min(0);
+
+/**
+ * A string the client cannot control the content of (a track's name, a car
+ * class, the deck host's name): at most {@link MAX_UNCONTROLLED_STRING_LENGTH}
+ * characters and no control character. May be empty: a sim that names nothing
+ * is still a valid report.
+ */
+export const UncontrolledStringSchema = z
+  .string()
+  .max(MAX_UNCONTROLLED_STRING_LENGTH)
+  .refine((value) => !CONTROL_CHARACTER_PATTERN.test(value), { message: "contains a control character" });
+
+/** Whether `value` is a real `YYYY-MM-DD` calendar date. */
+function isCalendarDate(value: string): boolean {
+  const date = new Date(`${value}T00:00:00Z`);
+
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+/** A UTC calendar day, `YYYY-MM-DD`. */
+export const DateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine(isCalendarDate, { message: "not a calendar date" });
+
+/** The Monday of an ISO week, `YYYY-MM-DD`. */
+export const WeekSchema = DateSchema.refine((value) => new Date(`${value}T00:00:00Z`).getUTCDay() === 1, {
+  message: "not a Monday",
+});
+
+/**
+ * Refuses an array in which two entries share a key: a count split by
+ * (action, mode, surface, length) holds each combination once, so the table
+ * never has to guess whether two rows add up or repeat.
+ */
+export function uniqueBy<T>(keyOf: (entry: T) => string): (entries: readonly T[], ctx: z.RefinementCtx) => void {
+  return (entries, ctx) => {
+    const seen = new Set<string>();
+
+    entries.forEach((entry, index) => {
+      const key = keyOf(entry);
+
+      if (seen.has(key)) {
+        ctx.addIssue({ code: "custom", message: `duplicate entry ${key}`, path: [index] });
+      }
+
+      seen.add(key);
+    });
+  };
+}
+
+/** A capped array of `entry` whose entries are unique by `keyOf`. */
+export function uniqueArray<S extends z.ZodType>(entry: S, max: number, keyOf: (value: z.output<S>) => string) {
+  return z.array(entry).max(max).superRefine(uniqueBy(keyOf));
+}
