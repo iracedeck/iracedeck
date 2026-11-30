@@ -3,13 +3,16 @@
  * driven through a real #1558 boundary with a fake logger and a fake clock, so what a
  * throw costs is read from the log lines the reporter writes.
  */
-import { createErrorBoundary, type ErrorPolicy, type ILogger } from "@iracedeck/logger";
-import { describe, expect, it } from "vitest";
+import { _resetBoundaryObservers, type ErrorPolicy, type ILogger, observeBoundaryReports } from "@iracedeck/logger";
+import { afterEach, describe, expect, it } from "vitest";
 
 import type { EmitFn, PendingEvent } from "./diff/types.js";
 import {
+  classifyTickStepId,
+  createTickStepBoundary,
   type RequiredValue,
   runUnitsDirectly,
+  TICK_STEP_BOUNDARY_NAME,
   TICK_STEP_KEYS_PER_ID,
   TickSteps,
   type UnitRunner,
@@ -59,7 +62,7 @@ const throwingLogger: ILogger = {
 function setup(options: { policy?: ErrorPolicy; logger?: ILogger; prefix?: string } = {}) {
   const fake = fakeLogger();
   let clock = 1_000;
-  const boundary = createErrorBoundary({
+  const boundary = createTickStepBoundary({
     logger: options.logger ?? fake.logger,
     policy: options.policy,
     now: () => clock,
@@ -83,6 +86,65 @@ const boom = (message = "boom"): never => {
 describe("TICK_STEP_KEYS_PER_ID", () => {
   it("is #1558's per-id default, which the translator multiplies by its ids for its global cap", () => {
     expect(TICK_STEP_KEYS_PER_ID).toBe(4);
+  });
+});
+
+/**
+ * #1814: the step boundary is named and classifies each throw by its step, so an
+ * observer of caught throws (usage data) hears which step threw and nothing else of
+ * the id.
+ */
+describe("the named step boundary (#1814)", () => {
+  afterEach(() => {
+    _resetBoundaryObservers();
+  });
+
+  it("is named translator-step", () => {
+    expect(TICK_STEP_BOUNDARY_NAME).toBe("translator-step");
+  });
+
+  it.each<[string, string | undefined]>([
+    ["translator:diffPitLane", "diffPitLane"],
+    ["replay-recorder:diffReplayLaps", "diffReplayLaps"],
+    ["translator:onTranslatorTick", "onTranslatorTick"],
+    ["translator:", undefined],
+    ["diffPitLane", undefined],
+    ["", undefined],
+  ])("classifies %j as %j", (id, step) => {
+    expect(classifyTickStepId(id)).toBe(step);
+  });
+
+  it("tells an observer the boundary's name and the step that threw, under either subscriber and either policy", () => {
+    const heard: Array<[string, string | undefined]> = [];
+    observeBoundaryReports((name, subKey) => {
+      heard.push([name, subKey]);
+    });
+
+    const translator = setup();
+    translator.steps.run("diffRadar", () => boom());
+    translator.steps.finish();
+
+    const recorder = setup({ prefix: "replay-recorder:", policy: "rethrow" });
+    recorder.steps.run("diffReplayLaps", () => boom());
+    expect(() => recorder.steps.finish()).toThrow("boom");
+
+    expect(heard).toEqual([
+      ["translator-step", "diffRadar"],
+      ["translator-step", "diffReplayLaps"],
+    ]);
+  });
+
+  it("tells an observer nothing for a step that completes", () => {
+    const heard: string[] = [];
+    observeBoundaryReports((name) => {
+      heard.push(name);
+    });
+
+    const { steps } = setup();
+    steps.run("diffRadar", () => {});
+    steps.finish();
+
+    expect(heard).toEqual([]);
   });
 });
 

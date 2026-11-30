@@ -18,7 +18,7 @@ import {
   type TelemetryData,
   TrkLoc,
 } from "@iracedeck/iracing-sdk";
-import type { ILogger } from "@iracedeck/logger";
+import { _resetBoundaryObservers, type ILogger, observeBoundaryReports } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -150,6 +150,23 @@ describe("onTranslatorTick (#1500)", () => {
   afterEach(() => {
     _resetSimEventsIracing();
     _resetEventBus();
+    _resetBoundaryObservers();
+  });
+
+  it("reports a throwing listener to boundary observers as translator-step, classified by its step (#1814)", () => {
+    const controller = createMockController();
+    initializeSimEventsIracing(getEventBus(), controller, createMockLogger(), { errorClock: () => 0 });
+    const heard: Array<[string, string | undefined]> = [];
+    observeBoundaryReports((name, subKey) => {
+      heard.push([name, subKey]);
+    });
+    onTranslatorTick(() => {
+      throw new Error("listener broke");
+    });
+
+    controller.__tick(telemetry({ SessionNum: 2 }));
+
+    expect(heard).toEqual([["translator-step", "onTranslatorTick"]]);
   });
 
   it("calls the listener after the translator has handled the tick, so it reads this tick's state", () => {

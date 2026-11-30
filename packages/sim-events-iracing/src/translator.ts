@@ -62,7 +62,7 @@ import {
   type TelemetryData,
   TrkLoc,
 } from "@iracedeck/iracing-sdk";
-import { createErrorBoundary, type ErrorPolicy, type ILogger, silentLogger } from "@iracedeck/logger";
+import { type ErrorPolicy, type ILogger, silentLogger } from "@iracedeck/logger";
 import {
   type CornerMarker,
   createPitLaneLandmarkLearner,
@@ -199,7 +199,7 @@ import {
   type TrackSectorsState,
   type TranslatorState,
 } from "./state.js";
-import { TICK_STEP_KEYS_PER_ID, TickSteps, VALUE_UNAVAILABLE } from "./tick-steps.js";
+import { createTickStepBoundary, TICK_STEP_KEYS_PER_ID, TickSteps, VALUE_UNAVAILABLE } from "./tick-steps.js";
 import {
   isOvalTrack,
   parseTrackLengthMeters,
@@ -731,8 +731,9 @@ export function initializeSimEventsIracing(
   // The step boundary (#1559, decision 7): per instance, never at module scope,
   // so two inits after `_resetSimEventsIracing` share no counts. It is the
   // translator's own reporter table, apart from the controller's, shared with
-  // the replay recorder below.
-  const boundary = createErrorBoundary({
+  // the replay recorder below. Named `translator-step`, each throw classified by
+  // its step (#1814).
+  const boundary = createTickStepBoundary({
     logger,
     policy: options.onStepError,
     now: options.errorClock,

@@ -28,13 +28,25 @@
  * {@link TickSteps.finish}, called once per tick after the flush, throws it. Under
  * `"report"` nothing ever throws out of the runner.
  *
+ * The boundary itself is built by {@link createTickStepBoundary}, under the code-owned
+ * name {@link TICK_STEP_BOUNDARY_NAME} with {@link classifyTickStepId} as its classify
+ * (#1814), so an observer of caught throws hears `("translator-step", "diffPitLane")`:
+ * which step threw, never the subscriber's prefix or anything else of the id.
+ *
  * It imports nothing from iRacing and is generic over the event and the emit, so it
  * can move to a shared home unchanged once a second translator exists (decision 10).
  * It runs about fifty steps a tick at 60 Hz, so a guarded call allocates nothing of
  * its own: the work is parked in a field and run by a pre-bound invoker, ids are
  * cached per name, and the scratch lists are reused across calls.
  */
-import { DEFAULT_MAX_ERROR_KEYS_PER_ID, type ErrorBoundary, type HeldError, throwHeld } from "@iracedeck/logger";
+import {
+  createErrorBoundary,
+  DEFAULT_MAX_ERROR_KEYS_PER_ID,
+  type ErrorBoundary,
+  type ErrorBoundaryOptions,
+  type HeldError,
+  throwHeld,
+} from "@iracedeck/logger";
 
 /**
  * Distinct throw sites the reporter tracks per step id: #1558's per-id default. The
@@ -42,6 +54,36 @@ import { DEFAULT_MAX_ERROR_KEYS_PER_ID, type ErrorBoundary, type HeldError, thro
  * so the global cap is never what hides one step's first error.
  */
 export const TICK_STEP_KEYS_PER_ID = DEFAULT_MAX_ERROR_KEYS_PER_ID;
+
+/**
+ * The step boundary's code-owned name (#1814), which every observer of a caught throw
+ * receives (`observeBoundaryReports` in `@iracedeck/logger`): one name for the
+ * translator's steps and the replay recorder's, since they share one boundary.
+ */
+export const TICK_STEP_BOUNDARY_NAME = "translator-step";
+
+/**
+ * The step a reporter id stands for (#1814): the name after the subscriber's prefix,
+ * `translator:diffPitLane` → `diffPitLane`, `replay-recorder:diffReplayLaps` →
+ * `diffReplayLaps`. Every step name is a string literal at its call site
+ * (`tick-steps.source.test.ts`), so the answer is code-owned. `undefined` for an id
+ * with no prefix or nothing after it, which no {@link TickSteps} builds.
+ */
+export function classifyTickStepId(id: string): string | undefined {
+  const colon = id.indexOf(":");
+  const step = colon < 0 ? "" : id.slice(colon + 1);
+
+  return step === "" ? undefined : step;
+}
+
+/**
+ * The #1558 boundary a {@link TickSteps} runs through, named
+ * {@link TICK_STEP_BOUNDARY_NAME} and classified by {@link classifyTickStepId}: the
+ * one way the translator builds it, so the name and the classify cannot drift apart.
+ */
+export function createTickStepBoundary(options: Omit<ErrorBoundaryOptions, "name" | "classify">): ErrorBoundary {
+  return createErrorBoundary({ ...options, name: TICK_STEP_BOUNDARY_NAME, classify: classifyTickStepId });
+}
 
 /**
  * Runs one unit of a step (one car of a per-car loop): the events the unit hands its
