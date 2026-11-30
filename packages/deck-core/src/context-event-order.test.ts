@@ -2,6 +2,7 @@ import type { ILogger } from "@iracedeck/logger";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  arrivalEventFields,
   CONTEXT_EVENT_WAIT_LIMIT_MS,
   type ContextEventArrival,
   type ContextEventKind,
@@ -1244,6 +1245,285 @@ describe("ContextEventOrder", () => {
       void order.enqueue("ctx", "willAppear", task);
 
       expect(ran).toBe(true);
+    });
+  });
+
+  describe("the appearance token (#1824)", () => {
+    /**
+     * Enqueue a task that keeps the arrival it is handed and, when given a
+     * gate, stays running until it opens. Returns a reader of that arrival,
+     * which throws when the task never ran.
+     */
+    function capture(
+      order: ContextEventOrder,
+      context: string,
+      kind: ContextEventKind,
+      hold?: Promise<void>,
+    ): () => ContextEventArrival {
+      let seen: ContextEventArrival | undefined;
+
+      void order.enqueue(context, kind, async (arrival) => {
+        seen = arrival;
+
+        if (hold) await hold;
+      });
+
+      return () => {
+        if (seen === undefined) throw new Error(`the ${kind} task for ${context} never ran`);
+
+        return seen;
+      };
+    }
+
+    /** Let every ready continuation run on the fake clock, without moving it. */
+    const tick = async (): Promise<void> => {
+      await vi.advanceTimersByTimeAsync(0);
+    };
+
+    it("is false for a task that runs alone", async () => {
+      useFakeClock();
+      const { order } = createRecorder();
+      const appear = capture(order, "ctx", "willAppear");
+
+      await tick();
+
+      expect(appear().hasAppearanceEnded()).toBe(false);
+    });
+
+    it("stays false when a didReceiveSettings arrives behind the task, while isSuperseded turns true", async () => {
+      useFakeClock();
+      const { order } = createRecorder();
+      const appear = gate();
+      const token = capture(order, "ctx", "willAppear", appear.promise);
+
+      void order.enqueue("ctx", "didReceiveSettings", () => undefined);
+
+      expect(token().isSuperseded()).toBe(true);
+      expect(token().hasAppearanceEnded()).toBe(false);
+
+      appear.open();
+      await tick();
+
+      expect(token().isSuperseded()).toBe(true);
+      expect(token().hasAppearanceEnded()).toBe(false);
+    });
+
+    it("turns true when a willDisappear of the context arrives while the task runs", async () => {
+      useFakeClock();
+      const { order } = createRecorder();
+      const appear = gate();
+      const token = capture(order, "ctx", "willAppear", appear.promise);
+
+      expect(token().hasAppearanceEnded()).toBe(false);
+
+      void order.enqueue("ctx", "willDisappear", () => undefined);
+
+      // Still running: the disappear is queued behind it, yet it has arrived.
+      expect(token().hasAppearanceEnded()).toBe(true);
+      expect(token().isSuperseded()).toBe(true);
+
+      appear.open();
+      await tick();
+
+      expect(token().hasAppearanceEnded()).toBe(true);
+    });
+
+    it("an input and a settings change both end with their appearance", async () => {
+      useFakeClock();
+      const { order } = createRecorder();
+      const press = gate();
+
+      void order.enqueue("ctx", "willAppear", () => undefined);
+
+      const input = capture(order, "ctx", "keyDown", press.promise);
+      const settings = capture(order, "ctx", "didReceiveSettings");
+
+      expect(input().hasAppearanceEnded()).toBe(false);
+
+      void order.enqueue("ctx", "willDisappear", () => undefined);
+
+      expect(input().hasAppearanceEnded()).toBe(true);
+
+      press.open();
+      await tick();
+
+      expect(settings().hasAppearanceEnded()).toBe(true);
+    });
+
+    it("a token from before a disappear and a re-appear reads true, and the re-appear's own reads false", async () => {
+      useFakeClock();
+      const { order } = createRecorder();
+      const appear = capture(order, "ctx", "willAppear");
+      const teardown = capture(order, "ctx", "willDisappear");
+
+      await tick();
+
+      // The disappear's own arrival does not end it: nothing has re-appeared yet.
+      expect(appear().hasAppearanceEnded()).toBe(true);
+      expect(teardown().hasAppearanceEnded()).toBe(false);
+
+      const reappear = capture(order, "ctx", "willAppear");
+
+      await tick();
+
+      expect(appear().hasAppearanceEnded()).toBe(true);
+      expect(teardown().hasAppearanceEnded()).toBe(true);
+      expect(reappear().hasAppearanceEnded()).toBe(false);
+    });
+
+    it.each(["keyDown", "keyUp", "dialDown", "dialUp", "dialRotate", "touchTap", "step:promoteToEncoder"] as const)(
+      "stays false when a %s arrives",
+      async (later) => {
+        useFakeClock();
+        const { order } = createRecorder();
+        const appear = gate();
+        const token = capture(order, "ctx", "willAppear", appear.promise);
+
+        void order.enqueue("ctx", later, () => undefined);
+
+        expect(token().hasAppearanceEnded()).toBe(false);
+
+        appear.open();
+        await tick();
+
+        expect(token().hasAppearanceEnded()).toBe(false);
+      },
+    );
+
+    it("a willAppear dropped for a live context ends nothing", async () => {
+      useFakeClock();
+      const { order } = createRecorder();
+      const appear = gate();
+      const token = capture(order, "ctx", "willAppear", appear.promise);
+
+      // Dropped as a second appear of a live context: the order's safety net.
+      expect(order.enqueue("ctx", "willAppear", () => undefined)).toBeUndefined();
+      expect(token().hasAppearanceEnded()).toBe(false);
+
+      appear.open();
+      await tick();
+
+      expect(token().hasAppearanceEnded()).toBe(false);
+    });
+
+    it("a willDisappear dropped for a context that is not live ends nothing", async () => {
+      useFakeClock();
+      const { order } = createRecorder();
+      const teardown = gate();
+
+      void order.enqueue("ctx", "willAppear", () => undefined);
+
+      const token = capture(order, "ctx", "willDisappear", teardown.promise);
+
+      // Dropped: the context is no longer live.
+      expect(order.enqueue("ctx", "willDisappear", () => undefined)).toBeUndefined();
+      expect(token().hasAppearanceEnded()).toBe(false);
+
+      teardown.open();
+      await tick();
+
+      expect(token().hasAppearanceEnded()).toBe(false);
+    });
+
+    it("a boundary of another context ends nothing", async () => {
+      useFakeClock();
+      const { order } = createRecorder();
+      const token = capture(order, "ctx-1", "willAppear");
+
+      void order.enqueue("ctx-2", "willAppear", () => undefined);
+      void order.enqueue("ctx-2", "willDisappear", () => undefined);
+      await tick();
+
+      expect(token().hasAppearanceEnded()).toBe(false);
+    });
+
+    it("still answers after the record is pruned: an abandoned appear, then a disappear and a re-appear", async () => {
+      useFakeClock();
+      const { order, logger } = createRecorder();
+      const never = gate();
+      const abandoned = capture(order, "ctx", "willAppear", never.promise);
+      const teardown = capture(order, "ctx", "willDisappear");
+
+      expect(abandoned().hasAppearanceEnded()).toBe(true);
+
+      // The disappear waits the limit behind the hung appear, abandons it and runs.
+      await vi.advanceTimersByTimeAsync(CONTEXT_EVENT_WAIT_LIMIT_MS);
+
+      expect(logger.warn).toHaveBeenCalledWith(
+        "willAppear for ctx has not settled after 10000 ms; later events no longer wait for it",
+      );
+      expect(teardown().hasAppearanceEnded()).toBe(false);
+      // Pruned: the context disappeared, and the hung appear no longer counts as pending.
+      expect(order.size).toBe(0);
+      expect(abandoned().hasAppearanceEnded()).toBe(true);
+
+      const reappear = capture(order, "ctx", "willAppear");
+
+      await tick();
+
+      expect(order.size).toBe(1);
+      expect(reappear().hasAppearanceEnded()).toBe(false);
+      expect(abandoned().hasAppearanceEnded()).toBe(true);
+      expect(teardown().hasAppearanceEnded()).toBe(true);
+
+      // The abandoned handler finishes late; its token still reads true.
+      never.open();
+      await tick();
+
+      expect(abandoned().hasAppearanceEnded()).toBe(true);
+      expect(reappear().hasAppearanceEnded()).toBe(false);
+    });
+  });
+
+  describe("arrivalEventFields (#1824)", () => {
+    it("picks exactly the event fields from the arrival, by name", async () => {
+      useFakeClock();
+      const { order } = createRecorder();
+      let seen: ContextEventArrival | undefined;
+
+      void order.enqueue("ctx", "willAppear", (arrival) => {
+        seen = arrival;
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      if (seen === undefined) throw new Error("the willAppear task never ran");
+
+      const fields = arrivalEventFields(seen);
+
+      expect(Object.keys(fields).sort()).toEqual(["hasAppearanceEnded", "isSuperseded"]);
+      expect(fields.isSuperseded).toBe(seen.isSuperseded);
+      expect(fields.hasAppearanceEnded).toBe(seen.hasAppearanceEnded);
+    });
+
+    it("never carries a member the arrival has beyond the event fields", () => {
+      const arrival = {
+        isSuperseded: () => false,
+        hasAppearanceEnded: () => true,
+        forTheOrderOnly: () => "not for a handler",
+      };
+
+      const fields = arrivalEventFields(arrival);
+
+      expect(fields).not.toHaveProperty("forTheOrderOnly");
+      expect(fields.isSuperseded()).toBe(false);
+      expect(fields.hasAppearanceEnded()).toBe(true);
+    });
+
+    it("answers live when read after a later arrival, since the fields are the arrival's own functions", () => {
+      const { order } = createRecorder();
+      let fields: ReturnType<typeof arrivalEventFields> | undefined;
+
+      void order.enqueue("ctx", "willAppear", (arrival) => {
+        fields = arrivalEventFields(arrival);
+      });
+
+      expect(fields?.hasAppearanceEnded()).toBe(false);
+      expect(fields?.isSuperseded()).toBe(false);
+
+      void order.enqueue("ctx", "willDisappear", () => undefined);
+
+      expect(fields?.hasAppearanceEnded()).toBe(true);
+      expect(fields?.isSuperseded()).toBe(true);
     });
   });
 });

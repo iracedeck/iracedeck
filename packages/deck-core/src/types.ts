@@ -87,27 +87,54 @@ export interface IDeckActionContext {
 }
 
 /**
- * Base event delivered to action handlers.
+ * What an event knows about its own arrival, from the adapter's
+ * `ContextEventOrder` (#1761, #1824). The adapter puts these on every event it
+ * builds, synthetic handler calls included, through `arrivalEventFields`, which
+ * picks them from the task's `ContextEventArrival` by name; the ordering
+ * contract suite holds every adapter to carrying both. Both are optional only
+ * so a hand-built event in a test need not carry them.
  */
-export interface IDeckEvent<T> {
-  action: IDeckActionContext;
-  payload: { settings: T; coordinates?: { row: number; column: number } };
+export interface IDeckArrivalFields {
   /**
    * Whether a newer `willAppear`, `willDisappear` or `didReceiveSettings` of
    * this context has arrived since this event did (#1761): its settings are
    * then no longer the newest the host holds, though the newer event is still
    * queued behind this one, or, for a handler the event order abandoned after
-   * 10 s, may already have run. The adapter passes its `ContextEventOrder`
-   * arrival's `isSuperseded` into every event it builds, and the ordering
-   * contract suite holds it to that. Input never supersedes, but an input
-   * event's own answer turns true on a later settings change.
+   * 10 s, may already have run. Input never supersedes, but an input event's
+   * own answer turns true on a later settings change.
    * `BaseAction.updateSettings` reads it to park a write instead of sending
    * one built from older settings.
    *
-   * Optional only so a hand-built event in a test need not carry it; an
-   * event without it is never treated as superseded.
+   * An event without it is never treated as superseded.
    */
   readonly isSuperseded?: () => boolean;
+  /**
+   * Whether the appearance this event belongs to has ended (#1824): a
+   * `willAppear` or `willDisappear` of this context has arrived since this
+   * event did. A context's appearance lasts from the arrival of its
+   * `willAppear` to the arrival of its `willDisappear`; a settings change
+   * (including the one an adapter delivers for a live context's late host
+   * appear), input and an adapter step never end one, and an event's own
+   * arrival never counts. It answers truthfully however late it is read — from
+   * a handler the event order abandoned after 10 s, or from a timer the event
+   * started. A write on behalf of an event whose appearance has ended has no
+   * home: the settings it was computed from belong to an appearance that is
+   * gone. Every event that answers `true` here is also superseded, not the
+   * other way round.
+   *
+   * An event without it is never treated as from an ended appearance.
+   */
+  readonly hasAppearanceEnded?: () => boolean;
+}
+
+/**
+ * Base event delivered to action handlers. Its arrival fields
+ * ({@link IDeckArrivalFields}) are the adapter's `ContextEventOrder` answers
+ * about this event's arrival.
+ */
+export interface IDeckEvent<T> extends IDeckArrivalFields {
+  action: IDeckActionContext;
+  payload: { settings: T; coordinates?: { row: number; column: number } };
 }
 
 /** Fired when the action becomes visible on the device */
@@ -292,6 +319,16 @@ export interface IDeckPlatformAdapter extends SettingsHost {
    * (`scripts/deck-adapter-order-contract.test.mjs` fails an adapter that does
    * not). In return a handler must never await another event of its own
    * context — a settings echo, an input — since that event is queued behind it.
+   *
+   * **The arrival fields (#1761, #1824).** Every handler call the adapter
+   * makes, synthetic ones included — a host event that is several handler
+   * calls (Mirabox's knob press), or a step that calls the handler itself
+   * (Ulanzi's promotion, whose disappear and re-appear are handler calls inside
+   * one step) — carries its task's arrival fields ({@link IDeckArrivalFields}),
+   * put on the event through `arrivalEventFields(arrival)` and never by
+   * spreading the arrival itself. The contract suite drives only what every
+   * host shares, so a host-specific synthetic path needs its own adapter test
+   * that its events carry them.
    */
   registerAction(uuid: string, handler: IDeckActionHandler): void;
   /**

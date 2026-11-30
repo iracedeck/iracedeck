@@ -46,6 +46,11 @@
  *   `willAppear`, `willDisappear` or `didReceiveSettings` of its context has
  *   arrived and was not dropped (#1761), so a handler can tell that the
  *   settings its event carries are no longer the newest before it writes them.
+ *   Its `hasAppearanceEnded()` turns true once a later `willAppear` or
+ *   `willDisappear` of its context has arrived and was not dropped (#1824):
+ *   the appearance the event belongs to is over, so a write on its behalf has
+ *   no home. A settings change, input and a step never end an appearance.
+ *   {@link arrivalEventFields} names the members an adapter puts on an event.
  * - A wait is bounded by {@link CONTEXT_EVENT_WAIT_LIMIT_MS} per task ahead: a
  *   task that has been **running** that long is abandoned — warned once, never
  *   waited for again, and whoever waits on it is released. The limit is
@@ -54,10 +59,15 @@
  *   moment it gets to run; two hung handlers in a row cost two limits. Nothing
  *   is cancelled.
  *
- * It imports only the `ILogger` type, so it is host-neutral and sim-neutral.
- * Design record: docs/superpowers/specs/2026-11-02-issue-1597-lifecycle-event-ordering.md.
+ * It imports only the `ILogger` type and deck-core's own event field types, so
+ * it is host-neutral and sim-neutral.
+ * Design records: docs/superpowers/specs/2026-11-02-issue-1597-lifecycle-event-ordering.md,
+ * docs/superpowers/specs/2026-11-28-issue-1761-settings-writes-against-newest.md and
+ * docs/superpowers/specs/2026-11-30-issue-1824-ended-appearance-writes.md.
  */
 import type { ILogger } from "@iracedeck/logger";
+
+import type { IDeckArrivalFields } from "./types.js";
 
 /**
  * How long a task may run before an event waiting on it runs anyway and
@@ -103,11 +113,39 @@ export type ContextEventKind = ContextHandlerEventKind | ContextStepKind;
  * disappear and a re-appear of its context reads `true`, and it stays correct
  * after the context's record is pruned.
  *
- * A property rather than a method so an adapter can hand it on detached, as
- * the event's `isSuperseded` (`IDeckEvent.isSuperseded`).
+ * `hasAppearanceEnded()` is `true` once a `willAppear` or `willDisappear` of
+ * the same context arrived **after** this event and was not dropped at arrival
+ * (#1824): the appearance this event belongs to, from the arrival of its
+ * context's `willAppear` to the arrival of its `willDisappear`, is over. A
+ * `didReceiveSettings` never ends an appearance — including the settings change
+ * an adapter delivers in place of a host `willAppear` for a live context — and
+ * neither does input or an adapter `step:*`, so a write from before Ulanzi's
+ * promotion step still belongs to the host's appearance. Like `isSuperseded`,
+ * an event's own arrival never counts: a `willAppear`'s answer is `false` while
+ * its appearance lasts, a `willDisappear`'s until a later `willAppear` arrives.
+ * It stays correct after the context's record is pruned, and a re-appear ends
+ * a token from before it. Every token that answers `true` here is also
+ * superseded; the converse does not hold.
+ *
+ * Properties rather than methods so an adapter can hand them on detached, as
+ * the event's own (`IDeckArrivalFields`), through {@link arrivalEventFields}.
  */
 export interface ContextEventArrival {
   readonly isSuperseded: () => boolean;
+  readonly hasAppearanceEnded: () => boolean;
+}
+
+/**
+ * The arrival's members that ride on every deck-core event an adapter builds
+ * (#1824): exactly the fields of `IDeckArrivalFields`, picked by name. An
+ * adapter spreads the result into each event of the task, synthetic handler
+ * calls included — `handler.onKeyDown?.({ ...wrapEvent(data), ...arrivalEventFields(arrival) })`
+ * — so which arrival members reach a handler is decided here, in one place.
+ * Never spread the arrival itself: a member the order adds for its own caller
+ * would then reach every handler unannounced.
+ */
+export function arrivalEventFields(arrival: ContextEventArrival): Required<IDeckArrivalFields> {
+  return { isSuperseded: arrival.isSuperseded, hasAppearanceEnded: arrival.hasAppearanceEnded };
 }
 
 /**
@@ -117,8 +155,8 @@ export interface ContextEventArrival {
  * host event that is several handler calls (Mirabox's atomic knob press) is one
  * task that makes them in sequence. May return nothing for a handler the
  * action does not implement. It receives its {@link ContextEventArrival}, whose
- * `isSuperseded` the adapter puts on every event it builds; a task that needs
- * none may take no parameter.
+ * event fields the adapter puts on every event it builds through
+ * {@link arrivalEventFields}; a task that needs none may take no parameter.
  */
 export type ContextEventTask = (arrival: ContextEventArrival) => Promise<void> | void;
 
@@ -140,6 +178,15 @@ export function isExclusiveContextEventKind(kind: ContextEventKind): boolean {
  */
 function supersedesEarlierEvents(kind: ContextEventKind): boolean {
   return EXCLUSIVE_KINDS.has(kind);
+}
+
+/**
+ * Whether the arrival of `kind` ends the appearance every earlier event of its
+ * context belongs to (#1824): a `willAppear` or a `willDisappear`, the two
+ * boundaries of liveness. A settings change, input and a step end nothing.
+ */
+function endsAppearance(kind: ContextEventKind): boolean {
+  return kind === "willAppear" || kind === "willDisappear";
 }
 
 /** One enqueued task, from its arrival until it settles or is abandoned. */
@@ -206,9 +253,9 @@ function handled<T>(promise: Promise<T>): Promise<T> {
  *
  * ```ts
  * // A plain handler event. The task builds the event when it runs, and puts
- * // its arrival's `isSuperseded` on it (#1761).
- * await this.order.enqueue(context, "keyDown", ({ isSuperseded }) =>
- *   handler.onKeyDown?.({ ...wrapEvent(data), isSuperseded }),
+ * // its arrival's event fields on it (#1761, #1824).
+ * await this.order.enqueue(context, "keyDown", (arrival) =>
+ *   handler.onKeyDown?.({ ...wrapEvent(data), ...arrivalEventFields(arrival) }),
  * );
  *
  * // A broadcast fires at arrival, for a live context only (decision 3) — gated
@@ -259,8 +306,9 @@ function handled<T>(promise: Promise<T>): Promise<T> {
  * and is pruned when neither holds. A task is pending until it settles or is
  * abandoned, whichever comes first, so a record whose last task hangs is pruned
  * when a waiter abandons that task, or when it settles if nothing ever waited.
- * `everAppeared` and the last superseding arrival per context grow with
- * distinct context ids, which a host reuses across page switches.
+ * `everAppeared`, the last superseding arrival and the last appearance
+ * boundary per context grow with distinct context ids, which a host reuses
+ * across page switches.
  */
 export class ContextEventOrder {
   private readonly records = new Map<string, ContextRecord>();
@@ -286,6 +334,16 @@ export class ContextEventOrder {
    * {@link everAppeared}.
    */
   private readonly lastSupersedingArrival = new Map<string, number>();
+  /**
+   * Per context, the number of the last `willAppear` or `willDisappear` that
+   * arrived and was not dropped: what an arrival's `hasAppearanceEnded`
+   * compares its own number with (#1824). Kept apart from the record for the
+   * reasons {@link lastSupersedingArrival} is: an abandoned task's token, read
+   * after its record is pruned, still answers, and a re-appear that starts a
+   * fresh record still ends a token from before it. Grows with distinct
+   * context ids.
+   */
+  private readonly lastAppearanceBoundary = new Map<string, number>();
 
   constructor(private readonly logger: ILogger) {}
 
@@ -318,8 +376,11 @@ export class ContextEventOrder {
 
     if (supersedesEarlierEvents(kind)) this.lastSupersedingArrival.set(context, number);
 
+    if (endsAppearance(kind)) this.lastAppearanceBoundary.set(context, number);
+
     const arrival: ContextEventArrival = {
       isSuperseded: () => (this.lastSupersedingArrival.get(context) ?? number) > number,
+      hasAppearanceEnded: () => (this.lastAppearanceBoundary.get(context) ?? number) > number,
     };
 
     const exclusive = isExclusiveContextEventKind(kind);
