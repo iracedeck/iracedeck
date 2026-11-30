@@ -965,6 +965,21 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/persisted-file:
+    devDependencies:
+      '@tsconfig/node22':
+        specifier: 22.0.7
+        version: 22.0.7
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      rimraf:
+        specifier: 6.1.4
+        version: 6.1.4
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   packages/pi-components:
     devDependencies:
       '@iracedeck/app-constants':
