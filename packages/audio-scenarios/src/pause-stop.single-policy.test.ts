@@ -12,8 +12,9 @@
  *
  * What counts, read through the TypeScript AST so comments never count:
  *   - **plays**: any identifier or string literal spelling a play method —
- *     every `IAudioService` member whose name starts with `play`, read from
- *     the interface itself so a method the service adds is covered. An
+ *     every `IAudioService` member whose name starts with `play`, read off
+ *     `createFakeAudio()`, whose type maps every interface member, so a
+ *     method the service adds is covered. An
  *     over-approximation on purpose: a call, a destructuring
  *     (`const { playOnChannel } = audio`), an element access
  *     (`audio["playOnChannel"]`) or a type naming the method all count.
@@ -23,13 +24,13 @@
  * The allow-list is checked the other way too: an entry that no longer plays
  * anything, or no longer exists, fails as stale.
  */
+import { createFakeAudio } from "@iracedeck/audio-service/testing";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import ts from "typescript";
 import { beforeAll, describe, expect, it } from "vitest";
 
 const SRC = import.meta.dirname;
-const AUDIO_SERVICE = join(SRC, "..", "..", "audio-service", "src", "audio-service.ts");
 const PAUSE_EVENT = "sim.pauseChanged";
 
 /**
@@ -62,20 +63,14 @@ function productionSources(): string[] {
   return out.sort();
 }
 
-/** The `IAudioService` members whose name starts with `play`, read off the interface. */
+/**
+ * The `IAudioService` members whose name starts with `play`. Read off the
+ * package's own fake: `FakeAudio` is a mapped type over `keyof IAudioService`,
+ * so it carries every interface member, and a play method the service adds
+ * appears here without this file reaching into `audio-service`'s sources.
+ */
 function playMethods(): Set<string> {
-  const file = ts.createSourceFile(AUDIO_SERVICE, readFileSync(AUDIO_SERVICE, "utf8"), ts.ScriptTarget.Latest, true);
-  const service = file.statements.find(
-    (s): s is ts.InterfaceDeclaration => ts.isInterfaceDeclaration(s) && s.name.text === "IAudioService",
-  );
-
-  if (!service) throw new Error("interface IAudioService not found in audio-service.ts");
-
-  return new Set(
-    service.members
-      .map((m) => (m.name !== undefined && ts.isIdentifier(m.name) ? m.name.text : ""))
-      .filter((name) => name.startsWith("play")),
-  );
+  return new Set(Object.keys(createFakeAudio()).filter((name) => name.startsWith("play")));
 }
 
 type ModuleScan = { plays: boolean; subscribesToPause: boolean };
