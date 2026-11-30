@@ -60,6 +60,13 @@ The class doc of `context-settings.ts` replaces the paragraph that calls the cro
 
 The ended check is one private predicate, `fromEndedAppearance(ev)`, so the hold #1794 adds applies the same rule (§4).
 
+**The lifecycle calls are guarded too, not only `update`** (amended 2026-11-30 by #1824's lead). An action that awaits before calling `super` lets a late base call land after the re-appear: AI Spotter Controls and Audio Controls `await persistFreshKeyStyleSeed(...)` before `super.onWillAppear`, and Audio Controls, Look Direction and Setup Hybrid `await this.releaseBinding(...)` before `super.onWillDisappear`. If such a handler is abandoned and the context disappears and re-appears, a late `appear(ev)` would overwrite appearance 2's record, reset its probe and clear its parked writes; a late `receive(ev)` would overwrite the record; a late `disappear` would delete appearance 2's record, so every later write of appearance 2 is skipped as not live. So:
+
+- `appear(ev)` and `receive(ev)` do nothing when `fromEndedAppearance(ev)`: no record, no probe, no parked change, a debug line.
+- `disappear` takes the event, `disappear(ev)` in place of `disappear(contextId)`, and does nothing when its own `hasAppearanceEnded` reads true, since a later `willAppear` has arrived and the record is the next appearance's. `BaseAction.onWillDisappear` passes `ev`. `ContextSettings` is on deck-core's barrel and `./testing`, so its test callers change with it.
+
+`BaseAction`'s other per-context state (contexts, dial frames, the flag overlay, title-template tracking, `ConnectionStateAwareAction`'s live contexts) is still cleared by such a late `onWillDisappear`; that is the #1597 class rather than settings, and stays out of scope here.
+
 ### 3. `receive` replays one updater at a time, and stops once its own event is superseded
 
 `receive(ev)` sets the record, then:
@@ -106,6 +113,7 @@ Beyond those in §1:
 - Cancelling an abandoned handler, or changing `CONTEXT_EVENT_WAIT_LIMIT_MS`.
 - A host whose `setSettings` awaits an acknowledgement: none does; §3 only stops one that hangs from stranding others.
 - Any schema, default or stored-value change.
+- A late `onWillDisappear` from an ended appearance clearing the next appearance's other `BaseAction` per-context state (contexts, dial frames, the flag overlay, title-template tracking, `ConnectionStateAwareAction`'s live contexts): the #1597 class, proposed as its own follow-up.
 
 ## Testing
 
@@ -128,6 +136,7 @@ All ordering tests run on a fake clock (fake timers and `performance`, advanced 
   - (b) A replayed send that never settles: the next settings event, once the order abandons the hung one, replays the untaken updaters in order onto its settings; releasing the hung send afterwards writes nothing twice.
   - (b) A `receive` whose event a newer settings change overtakes mid-loop stops, the rest stay parked in their order, and the newer `receive` replays them.
   - (b) The bound: updaters parked while a loop runs are left for the next settings event, and the loop terminates.
+  - The guarded lifecycle calls, one test each, each from an abandoned appearance 1 landing after a disappear and a re-appear: a late `appear(ev)` leaves appearance 2's record, probe and parked writes untouched; a late `receive(ev)` leaves its record untouched; a late `disappear(ev)` leaves its record in place, so appearance 2's next write lands.
 - **`base-action.test.ts`:** an abandoned first appearance's `addedWithVersion` stamp, written after a re-appear, is dropped, and the re-appear's own stamp stands.
 - **The contract suite:**
   - A fourteenth scenario in `CONTEXT_EVENT_ORDER_SCENARIOS`: every event the adapter builds carries `hasAppearanceEnded`; it is false while the event runs alone and after a `didReceiveSettings` arrives, true once a `willDisappear` arrives, and true for a token from before a disappear and a re-appear; the settings change a late `willAppear` is delivered as does not end the appearance of an event before it; and for every input kind the host sends, false after a settings change and true after a disappear. It precedes each token check with a delivery check, like the #1761 scenario.
