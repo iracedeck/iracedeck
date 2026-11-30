@@ -26,21 +26,13 @@ vi.mock("@iracedeck/deck-iracing", async (importOriginal) => ({
   })),
 }));
 
-vi.mock("@iracedeck/deck-core", () => ({
-  CommonSettings: {
-    extend: (_fields: unknown) => {
-      // Return a mock Zod-like schema
-      const schema = {
-        parse: (data: Record<string, unknown>) => ({ ...data }),
-        safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
-      };
-
-      return schema;
-    },
-    parse: (data: Record<string, unknown>) => ({ ...data }),
-    safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
-  },
+vi.mock("@iracedeck/deck-core", async () => ({
+  // The real schema base, so the settings parse through real zod: what one
+  // invalid field does to the rest of a key's settings is under test (#1850).
+  CommonSettings: (await import("@iracedeck/deck-core/testing")).CommonSettings,
   ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+    async onWillAppear(): Promise<void> {}
+    async onDidReceiveSettings(): Promise<void> {}
     setDialImage = passThroughDialFunnel().setDialImage;
     setDialNameCard = passThroughDialFunnel().setDialNameCard;
     logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -193,6 +185,33 @@ describe("ReplaySpeed", () => {
       await action.onDialRotate(cursorTestEvent({}, 0) as any);
 
       probe.expectUntouched();
+    });
+  });
+
+  describe("one invalid setting keeps the key's Mode (#1850)", () => {
+    const COMMANDS = ["play", "fastForward", "rewind"] as const;
+    let probe: ReplayCursorProbe<(typeof COMMANDS)[number]>;
+    let action: ReplaySpeed;
+
+    beforeEach(async () => {
+      probe = stageReplayCursorProbe(COMMANDS);
+      const { getCommands } = await import("@iracedeck/deck-iracing");
+      vi.mocked(getCommands).mockReturnValue({ replay: probe.replay } as any);
+      action = new ReplaySpeed();
+    });
+
+    it("a Slower key with an invalid title font size still slows the replay", async () => {
+      await action.onKeyDown(cursorTestEvent({ direction: "decrease", titleOverrides: { fontSize: 3 } }) as any);
+
+      probe.expectTakenBefore("replay-speed-decrease", "rewind");
+    });
+
+    it("a Slower key with an invalid title font size still shows the Slower icon", async () => {
+      await action.onWillAppear(cursorTestEvent({ direction: "decrease", titleOverrides: { fontSize: 3 } }) as any);
+
+      const icon = decodeURIComponent(vi.mocked(action["setKeyImage"]).mock.calls[0]?.[1] as string);
+      expect(icon).toContain("SLOWER");
+      expect(icon).not.toContain("FASTER");
     });
   });
 

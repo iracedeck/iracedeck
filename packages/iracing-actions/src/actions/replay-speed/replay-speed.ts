@@ -22,6 +22,8 @@ import { pressReplayCommand, type ReplayGateCommand } from "@iracedeck/replay-en
 import { getGlobalColors } from "@iracedeck/settings";
 import z from "zod";
 
+import { parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
+
 type SpeedDirection = "increase" | "decrease";
 
 const DIRECTION_ICONS: Record<SpeedDirection, string> = {
@@ -125,9 +127,9 @@ export class ReplaySpeed extends ConnectionStateAwareAction<ReplaySpeedSettings>
   }
 
   private parseSettings(settings: unknown): ReplaySpeedSettings {
-    const parsed = ReplaySpeedSettings.safeParse(settings);
-
-    return parsed.success ? parsed.data : ReplaySpeedSettings.parse({});
+    return parseKeepingValidFields(ReplaySpeedSettings, settings, (paths) =>
+      this.logger.debug(`Invalid settings fell back to their defaults: ${paths.join(", ")}`),
+    );
   }
 
   /** Sends a speed command: a direction from a key or a turn, or the dial press's reset to normal speed. */
