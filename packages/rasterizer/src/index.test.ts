@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createSvgRasterizer } from "./index.js";
+import { createSvgRasterizer, loadResvg, ResvgLoadError, type ResvgModule } from "./index.js";
 
 const fontsDir = fileURLToPath(new URL("../fonts", import.meta.url));
 
@@ -67,5 +67,120 @@ describe("createSvgRasterizer", () => {
   it("throws when the fonts directory is missing", () => {
     const missingFontsDir = fileURLToPath(new URL("../fonts-does-not-exist", import.meta.url));
     expect(() => createSvgRasterizer({ fontsDir: missingFontsDir })).toThrow(/fonts directory not found/i);
+  });
+});
+
+/** The message Windows gives a `.node` an application control policy refused (#1694's report). */
+const BLOCKED =
+  "An Application Control policy has blocked this file.\r\n\\\\?\\C:\\Users\\someone\\plugin\\bin\\node_modules\\@resvg\\resvg-js-win32-x64-msvc\\resvgjs.win32-x64-msvc.node";
+
+/** A loader that throws what a blocked binding throws. */
+const blocked = (): ResvgModule => {
+  throw new Error(BLOCKED);
+};
+
+describe("loadResvg (#1694)", () => {
+  it("reports native and hands back the module when the load returns", () => {
+    const resvg = {} as ResvgModule;
+
+    expect(loadResvg(() => resvg)).toEqual({ resvg, status: { kind: "native" } });
+  });
+
+  it("reports load-failed with the thrown message, and no module, when the load throws", () => {
+    expect(loadResvg(blocked)).toEqual({ resvg: null, status: { kind: "load-failed", error: BLOCKED } });
+  });
+
+  it("keeps a thrown non-Error as its string", () => {
+    expect(
+      loadResvg(() => {
+        throw "error: 4551";
+      }).status,
+    ).toEqual({ kind: "load-failed", error: "error: 4551" });
+  });
+});
+
+describe("createSvgRasterizer over a failed load (#1694)", () => {
+  it("throws ResvgLoadError carrying the load error's message", () => {
+    const create = () => createSvgRasterizer({ fontsDir }, () => loadResvg(blocked));
+
+    expect(create).toThrow(ResvgLoadError);
+    expect(create).toThrow(BLOCKED);
+  });
+
+  it("reports the load failure before the fonts check, so the log names the real cause", () => {
+    const missingFontsDir = fileURLToPath(new URL("../fonts-does-not-exist", import.meta.url));
+
+    expect(() => createSvgRasterizer({ fontsDir: missingFontsDir }, () => loadResvg(blocked))).toThrow(ResvgLoadError);
+  });
+
+  it("renders through the module the load handed it", async () => {
+    let rendered = 0;
+    const fake = {
+      renderAsync: async () => {
+        rendered += 1;
+
+        return { height: 10, asPng: () => Buffer.from("png") };
+      },
+    } as unknown as ResvgModule;
+
+    const png = await createSvgRasterizer({ fontsDir }, () => loadResvg(() => fake))(ICON_SVG, 10);
+
+    expect(png.toString()).toBe("png");
+    expect(rendered).toBe(1);
+  });
+});
+
+describe("the module's own resvg load (#1694)", () => {
+  afterEach(() => {
+    vi.doUnmock("node:module");
+    vi.resetModules();
+  });
+
+  /** A fresh copy of this module whose `createRequire` counts every specifier it is asked for. */
+  async function importCounted(): Promise<{ module: typeof import("./index.js"); required: string[] }> {
+    const required: string[] = [];
+
+    vi.resetModules();
+    vi.doMock("node:module", async (importOriginal) => {
+      const actual = await importOriginal<typeof import("node:module")>();
+
+      return {
+        ...actual,
+        createRequire: (from: string | URL) => {
+          const real = actual.createRequire(from);
+
+          return Object.assign((id: string) => {
+            required.push(id);
+
+            return real(id);
+          }, real);
+        },
+      };
+    });
+
+    return { module: await import("./index.js"), required };
+  }
+
+  it("loads nothing on import, then resvg once on first need, memoized", async () => {
+    const { module, required } = await importCounted();
+
+    expect(required).toEqual([]);
+
+    expect(module.getResvgLoadStatus()).toEqual({ kind: "native" });
+    expect(required).toEqual(["@resvg/resvg-js"]);
+
+    // A second ask, and a rasterizer, reuse the first load.
+    module.getResvgLoadStatus();
+    module.createSvgRasterizer({ fontsDir });
+    expect(required).toEqual(["@resvg/resvg-js"]);
+  });
+
+  it("loads on a first createSvgRasterizer too, and renders with it", async () => {
+    const { module, required } = await importCounted();
+
+    const png = await module.createSvgRasterizer({ fontsDir })(ICON_SVG, 144);
+
+    expect(required).toEqual(["@resvg/resvg-js"]);
+    expect(png.readUInt32BE(16)).toBe(144);
   });
 });
