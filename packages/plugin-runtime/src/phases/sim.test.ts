@@ -266,16 +266,30 @@ describe("initSim", () => {
       ["telemetry without DisplayUnits", {}, null],
       ["metric (1)", { DisplayUnits: 1 }, "metric"],
       ["imperial (0)", { DisplayUnits: 0 }, "imperial"],
-    ])("maps the translator's latest DisplayUnits through unitSystemOf: %s", async (_label, telemetry, expected) => {
+    ])("maps the controller's current DisplayUnits through unitSystemOf: %s", async (_label, telemetry, expected) => {
       const { unitSystemOf } =
         await vi.importActual<typeof import("@iracedeck/deck-iracing")>("@iracedeck/deck-iracing");
-      implement("getLatestTelemetry", () => telemetry);
       implement("unitSystemOf", (units) => unitSystemOf(units as number));
-      const { usage } = initSim(initCore(createHost()), trackData());
+      const getCurrentTelemetry = vi.fn(() => telemetry);
+      const sim = createUsageSim({ bus: undefined as never, controller: { getCurrentTelemetry } as never });
 
-      expect(usage.getUnitSystem()).toBe(expected);
+      expect(sim.getUnitSystem()).toBe(expected);
+      expect(getCurrentTelemetry).toHaveBeenCalledTimes(1);
       // unitSystemOf is asked only when the sim has said.
       expect(callLog.filter((n) => n === "unitSystemOf")).toHaveLength(expected === null ? 0 : 1);
+    });
+
+    it("initSim's sim reads the units from the core's controller, never the translator's latest telemetry", async () => {
+      const { unitSystemOf } =
+        await vi.importActual<typeof import("@iracedeck/deck-iracing")>("@iracedeck/deck-iracing");
+      implement("unitSystemOf", (units) => unitSystemOf(units as number));
+      implement("getLatestTelemetry", () => ({ DisplayUnits: 0 }));
+      implement("getController().getCurrentTelemetry", () => ({ DisplayUnits: 1 }));
+      const { usage } = initSim(initCore(createHost()), trackData());
+      callLog.length = 0;
+
+      expect(usage.getUnitSystem()).toBe("metric");
+      expect(callLog).toEqual(["getController().getCurrentTelemetry", "unitSystemOf"]);
     });
   });
 
