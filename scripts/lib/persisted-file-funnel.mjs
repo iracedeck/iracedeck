@@ -1,0 +1,302 @@
+/**
+ * The scanner behind `scripts/persisted-file-funnel.test.mjs` (#1741): every
+ * place a consumer of `@iracedeck/persisted-file` reaches the file-moving and
+ * file-copying calls of `node:fs` itself instead of through the leaf's
+ * primitives. Design record:
+ * docs/superpowers/specs/2026-11-29-issue-1741-shared-persisted-file-primitives.md,
+ * decision 6.
+ *
+ * Which packages are held is derived, never hand-kept: every workspace package
+ * (`packages/*`, the one glob `pnpm-workspace.yaml` names) whose `package.json`
+ * lists the leaf in `dependencies`, `devDependencies` or `peerDependencies`,
+ * the leaf itself excepted. Of each, the non-test script sources under its
+ * `src/` are read — the same set `scripts/lib/deck-image-funnel.mjs` scans
+ * (`.ts`, `.mts`, `.mjs`; a test file is `<name>.<kind>.<ext>` by
+ * `eslint.config.js`'s `tests()` kinds), so the two guards agree on what a test
+ * file is and the funnel guard's check against `eslint.config.js` covers both.
+ *
+ * A source is read with TypeScript's parser, syntax only, so a mention in a
+ * comment or a string is never a use. Under the specifiers {@link FS_SPECIFIERS}
+ * a refused use is:
+ *
+ * - a named import of one of {@link REFUSED_NAMES}, aliased or not
+ *   (`import { rename as mv } from "node:fs/promises"`), unless it is
+ *   type-only (`import type { … }`, `import { type … }`);
+ * - a namespace or default import (`import * as fs`, `import fs`), which
+ *   reach every one of them, unless type-only;
+ * - a dynamic `import("node:fs")` or a `require("node:fs")`, and TypeScript's
+ *   `import fs = require("node:fs")`;
+ * - a re-export of a refused name, of everything (`export * from`) or of the
+ *   module as a namespace (`export * as fs from`), which hands a refused call
+ *   to any file of the package by way of a local module.
+ *
+ * Not a use: a side-effect import (`import "node:fs"`), which binds nothing; a
+ * type position (`typeof import("node:fs")`); and a specifier the parser cannot
+ * read (`import(name)`), which no syntax check can follow. A literal specifier
+ * is read through the wrappers that leave its value unchanged (parentheses,
+ * `as`, `satisfies`, `!`), and a template literal without substitutions is one.
+ */
+import { existsSync, globSync, readFileSync } from "node:fs";
+import path from "node:path";
+import ts from "typescript";
+
+import { isTestFile, SCRIPT_EXTENSIONS } from "./deck-image-funnel.mjs";
+
+/** The package whose primitives every consumer goes through. */
+export const LEAF_PACKAGE = "@iracedeck/persisted-file";
+
+/** The module specifiers the guard holds. */
+export const FS_SPECIFIERS = Object.freeze(["node:fs", "node:fs/promises", "fs", "fs/promises"]);
+
+/** The `node:fs` exports that move or copy a file, and `promises`, which reaches the async ones. */
+export const REFUSED_NAMES = Object.freeze([
+  "rename",
+  "renameSync",
+  "copyFile",
+  "copyFileSync",
+  "cp",
+  "cpSync",
+  "promises",
+]);
+
+/** The `package.json` fields an edge to the leaf may sit in. */
+export const DEPENDENCY_FIELDS = Object.freeze(["dependencies", "devDependencies", "peerDependencies"]);
+
+/**
+ * The files allowed to make a refused import, repo-relative, each with its
+ * reason. An entry is stale — and fails the guard — once its file no longer
+ * exists, is no longer a scanned source, or no longer makes a refused import.
+ * Adding one is a decision for the PO, never the fix for a red test.
+ */
+export const EXEMPTIONS = Object.freeze({
+  "packages/voice-packs/src/voice-pack-storage.ts":
+    "promotes a staged voice-pack directory and moves a superseded one to .trash: it moves installed content between directories rather than replacing a persisted file",
+});
+
+const SPECIFIERS = new Set(FS_SPECIFIERS);
+const NAMES = new Set(REFUSED_NAMES);
+
+/** The text of a string literal, looked through value-preserving wrappers, or null. */
+function literalText(node) {
+  let current = node;
+  while (
+    current &&
+    (ts.isParenthesizedExpression(current) ||
+      ts.isAsExpression(current) ||
+      ts.isSatisfiesExpression(current) ||
+      ts.isNonNullExpression(current) ||
+      ts.isTypeAssertionExpression(current))
+  ) {
+    current = current.expression;
+  }
+  if (!current) return null;
+  if (ts.isStringLiteral(current) || ts.isNoSubstitutionTemplateLiteral(current)) return current.text;
+
+  return null;
+}
+
+/** A held specifier named by `node`, or null. */
+function heldSpecifier(node) {
+  const text = literalText(node);
+
+  return text !== null && SPECIFIERS.has(text) ? text : null;
+}
+
+/** The name an import or export specifier element names in the module (`rename` in `rename as mv`). */
+function moduleName(element) {
+  const name = element.propertyName ?? element.name;
+
+  return ts.isIdentifier(name) ? name.text : ts.isStringLiteral(name) ? name.text : null;
+}
+
+function scriptKind(fileName) {
+  return fileName.endsWith(".mjs") ? ts.ScriptKind.JS : ts.ScriptKind.TS;
+}
+
+/**
+ * The refused uses in one source.
+ *
+ * @param {string} fileName Used for the script kind (`.mjs` parses as JavaScript) and nothing else.
+ * @param {string} text The source.
+ * @returns {{ line: number, shape: Shape, name: string, specifier: string }[]}
+ *   `line` is 1-based, at the refused name or call, so a multi-line import reports the line of the name.
+ *
+ * @typedef {"named" | "namespace" | "default" | "dynamic-import" | "require" | "re-export"} Shape
+ */
+export function scanSource(fileName, text) {
+  const sourceFile = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, scriptKind(fileName));
+  const uses = [];
+  const record = (at, shape, name, specifier) => {
+    const line = sourceFile.getLineAndCharacterOfPosition(at.getStart(sourceFile)).line + 1;
+    uses.push({ line, shape, name, specifier });
+  };
+
+  const visit = (node) => {
+    if (ts.isImportDeclaration(node)) {
+      const specifier = heldSpecifier(node.moduleSpecifier);
+      const clause = node.importClause;
+      if (specifier !== null && clause && !clause.isTypeOnly) {
+        if (clause.name) record(clause.name, "default", clause.name.text, specifier);
+        const bindings = clause.namedBindings;
+        if (bindings && ts.isNamespaceImport(bindings)) {
+          record(bindings.name, "namespace", bindings.name.text, specifier);
+        } else if (bindings && ts.isNamedImports(bindings)) {
+          for (const element of bindings.elements) {
+            const name = moduleName(element);
+            if (!element.isTypeOnly && name !== null && NAMES.has(name)) {
+              record(element.propertyName ?? element.name, "named", name, specifier);
+            }
+          }
+        }
+      }
+    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier && !node.isTypeOnly) {
+      const specifier = heldSpecifier(node.moduleSpecifier);
+      if (specifier !== null) {
+        const clause = node.exportClause;
+        if (!clause) {
+          record(node, "re-export", "*", specifier);
+        } else if (ts.isNamespaceExport(clause)) {
+          record(clause.name, "re-export", "*", specifier);
+        } else {
+          for (const element of clause.elements) {
+            const name = moduleName(element);
+            if (!element.isTypeOnly && name !== null && NAMES.has(name)) {
+              record(element.propertyName ?? element.name, "re-export", name, specifier);
+            }
+          }
+        }
+      }
+    } else if (
+      ts.isImportEqualsDeclaration(node) &&
+      !node.isTypeOnly &&
+      ts.isExternalModuleReference(node.moduleReference)
+    ) {
+      const specifier = heldSpecifier(node.moduleReference.expression);
+      if (specifier !== null) record(node.name, "require", node.name.text, specifier);
+    } else if (ts.isCallExpression(node)) {
+      const callee = node.expression;
+      const isImport = callee.kind === ts.SyntaxKind.ImportKeyword;
+      const isRequire = ts.isIdentifier(callee) && callee.text === "require";
+      if (isImport || isRequire) {
+        const specifier = heldSpecifier(node.arguments[0]);
+        if (specifier !== null) {
+          record(callee, isImport ? "dynamic-import" : "require", isImport ? "import()" : "require()", specifier);
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+
+  return uses;
+}
+
+/**
+ * The workspace packages under `<root>/packages/*`, each with its directory
+ * (repo-relative), its name and whether it takes an edge to the leaf.
+ *
+ * @param {string} root
+ * @returns {{ dir: string, name: string, guarded: boolean }[]}
+ */
+export function workspacePackages(root) {
+  return globSync("packages/*/package.json", { cwd: root })
+    .map((file) => file.split(path.sep).join("/"))
+    .sort()
+    .map((file) => {
+      const manifest = JSON.parse(readFileSync(path.join(root, file), "utf-8"));
+      const dependsOnLeaf = DEPENDENCY_FIELDS.some((field) => Object.hasOwn(manifest[field] ?? {}, LEAF_PACKAGE));
+
+      return {
+        dir: path.posix.dirname(file),
+        name: manifest.name,
+        guarded: manifest.name !== LEAF_PACKAGE && dependsOnLeaf,
+      };
+    });
+}
+
+/**
+ * The non-test script sources under `<packageDir>/src`, repo-relative with `/`
+ * separators, sorted. Read from the file system rather than from git, so an
+ * untracked file is held too and a planted tree needs no repository.
+ *
+ * @param {string} root
+ * @param {string} packageDir Repo-relative.
+ * @returns {string[]}
+ */
+export function packageSources(root, packageDir) {
+  const patterns = SCRIPT_EXTENSIONS.map((extension) => `${packageDir}/src/**/*.${extension}`);
+
+  return globSync(patterns, { cwd: root })
+    .map((file) => file.split(path.sep).join("/"))
+    .filter((file) => !isTestFile(file))
+    .sort();
+}
+
+/**
+ * Every refused use in the leaf's consumers under `root`.
+ *
+ * @param {string} root
+ * @param {Record<string, string>} [exemptions] File (repo-relative) to reason; {@link EXEMPTIONS} by default.
+ * @returns {{
+ *   guarded: string[],
+ *   scanned: number,
+ *   refused: Use[],
+ *   exempted: Use[],
+ *   stale: { file: string, why: string }[],
+ * }} `guarded` lists the held packages' names; `exempted` the uses in an exempt file.
+ *
+ * @typedef {{ file: string, line: number, shape: Shape, name: string, specifier: string }} Use
+ */
+export function findPersistedFileUses(root, exemptions = EXEMPTIONS) {
+  const guardedPackages = workspacePackages(root).filter((pkg) => pkg.guarded);
+  const files = guardedPackages.flatMap((pkg) => packageSources(root, pkg.dir));
+  const scannedFiles = new Set(files);
+  const refused = [];
+  const exempted = [];
+  for (const file of files) {
+    const into = Object.hasOwn(exemptions, file) ? exempted : refused;
+    for (const use of scanSource(file, readFileSync(path.join(root, file), "utf-8"))) into.push({ file, ...use });
+  }
+
+  const stale = [];
+  for (const file of Object.keys(exemptions).sort()) {
+    if (!existsSync(path.join(root, file))) {
+      stale.push({ file, why: "the file does not exist" });
+    } else if (!scannedFiles.has(file)) {
+      stale.push({ file, why: "the file is not a scanned source of a package that depends on the leaf" });
+    } else if (!exempted.some((use) => use.file === file)) {
+      stale.push({ file, why: "the file makes no refused import" });
+    }
+  }
+
+  return { guarded: guardedPackages.map((pkg) => pkg.name), scanned: files.length, refused, exempted, stale };
+}
+
+/** `file:line shape name from "specifier"`. */
+export function formatUse({ file, line, shape, name, specifier }) {
+  return `${file}:${line} ${shape} ${name} from "${specifier}"`;
+}
+
+/**
+ * The package globs `pnpm-workspace.yaml` names under `packages:`, read
+ * line by line (the file's `packages:` list is a plain block sequence).
+ *
+ * @param {string} text The file's content.
+ * @returns {string[]}
+ */
+export function workspaceGlobs(text) {
+  const globs = [];
+  let inPackages = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^packages:\s*$/.test(line)) {
+      inPackages = true;
+      continue;
+    }
+    if (!inPackages) continue;
+    const item = line.match(/^\s+-\s+["']?([^"'#]+?)["']?\s*(#.*)?$/);
+    if (item) globs.push(item[1]);
+    else if (/^\S/.test(line)) break;
+  }
+
+  return globs;
+}
