@@ -48,6 +48,7 @@
 - All keyboard shortcuts are user-configurable via the Property Inspector
 - SDK-first design: uses iRacing broadcast commands where possible, keyboard simulation only as fallback
 - Native C++ addon for low-latency Win32 API access (iRacing SDK, keyboard input, audio engine)
+- Opt-in usage data, off by default: a small daily summary of which actions and features are used and a short anonymous note per session, with the exact payload viewable in the Settings window and a delete button; see the [Privacy](https://iracedeck.com/privacy/) page
 
 ## Installation
 
@@ -159,6 +160,11 @@ packages/
   iracing-plugin-mirabox/      Mirabox device plugin
   iracing-plugin-ulanzi/       Ulanzi Deck device plugin
 
+  # Usage data (opt-in)
+  usage-report/                The wire contract the plugin and the endpoint share (zod only)
+  usage-data/                  The client in the plugin: counting, session capture, queue, sender, consent
+  usage-endpoint/              The Cloud Run function behind iracedeck.com/api/usage, BigQuery DDL
+
   # Website
   website/                     Documentation website (iracedeck.com)
 ```
@@ -209,6 +215,10 @@ packages/
 | `@iracedeck/iracing-plugin-stream-deck` | Elgato Stream Deck plugin: shell over `plugin-runtime`, manifest, bundled profiles |
 | `@iracedeck/iracing-plugin-mirabox` | Mirabox plugin: shell over `plugin-runtime` for Mirabox devices |
 | `@iracedeck/iracing-plugin-ulanzi` | Ulanzi Deck plugin: shell over `plugin-runtime` for Ulanzi devices |
+| **Usage data (opt-in)** | |
+| `@iracedeck/usage-report` | The usage data wire contract: report schemas, vocabularies and the rule that decides which settings may be reported; `zod` its only dependency |
+| `@iracedeck/usage-data` | The usage data client in the plugin: press and dial counts, the anonymous session capture, the daily seal, the queue, the sender, consent and erase |
+| `@iracedeck/usage-endpoint` | The Cloud Run function behind `iracedeck.com/api/usage` that validates reports and writes them to BigQuery, with the DDL and a dev server; in no plugin |
 | **Website** | |
 | `@iracedeck/website` | Documentation website at [iracedeck.com](https://iracedeck.com) |
 
@@ -216,8 +226,8 @@ packages/
 
 ```text
 Plugin start (each plugin's plugin.ts is a shell: build the adapter, call startPlugin)
-  -> plugin-runtime (twelve startup phases: core, track store, sim, input, audio,
-     voice packs, Race Engineer, settings, replay, actions, services, connect)
+  -> plugin-runtime (thirteen startup phases: core, track store, sim, input, audio,
+     voice packs, Race Engineer, usage data, settings, replay, actions, services, connect)
     -> initSim starts the sim translator (sim-events-iracing) and returns its query side
       -> race-engineer-wiring builds the Race Engineer's dependencies from it
 
