@@ -42,11 +42,13 @@ export class PauseStateTracker {
 
   /**
    * Records a read made off the poll (`pauseReadNoted`) without deciding
-   * anything: an advance there keeps a running sim running, and ends a pause
-   * on the next poll, which tells it.
+   * anything, `live` whether that read shows the live view: an advance there
+   * keeps a running sim running, and ends a pause on the next poll, which
+   * tells it. A read out of the live view turns the rule off until the next
+   * live advance, so a pause standing then ends on the next poll too.
    */
-  noteRead(telemetry: TelemetryData | null, nowMs: number = Date.now()): void {
-    this.state = pauseReadNoted(this.state, telemetry, nowMs);
+  noteRead(telemetry: TelemetryData | null, nowMs: number, live: boolean): void {
+    this.state = pauseReadNoted(this.state, telemetry, nowMs, live);
   }
 
   /** The state as of the last step. Paused only ever changes on a step or a reset, never with the clock alone. */

@@ -203,8 +203,9 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
    * both before the `SessionTick` dedupe, and at the connect-time delivery.
    * Out of the live view it decides no pause and ends one (amended
    * 2026-11-30). A read made off the poll (`getCurrentTelemetry`,
-   * `subscribe`'s first read) is only noted, since the buffer it took is one
-   * the poll then reads as null. Reset to running in `resetConnection()`.
+   * `subscribe`'s first read) is only noted, in the view it shows, since the
+   * buffer it took is one the poll then reads as null (`notePauseOffPoll`).
+   * Reset to running in `resetConnection()`.
    */
   private readonly pauseState = new PauseStateTracker();
   /** The pause listeners (#1759), by reporter id. Not subscribers, as the context-boundary listeners are not. */
@@ -556,9 +557,23 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
    * (#1759): iRacing hands each buffer to one read, so the poll reads the
    * buffer such a read took as null. Decides nothing and tells nobody; the
    * next poll does.
+   *
+   * The note carries the view the read shows: live only while the replay
+   * state was last stepped live and the read's own `IsReplayPlaying` is not
+   * set. Such a read steps no replay state, so when it takes the garage's
+   * first buffer and the load then stalls the clock, the null polls after
+   * it still decide in the live view; noted as live, its advance would read
+   * as a pause half a second later, the false pause the 2026-11-30 amendment
+   * removed. Noted out of the live view it turns the rule off until the next
+   * live advance instead, and a pause standing then ends on the next poll,
+   * which tells it.
    */
   private notePauseOffPoll(telemetry: TelemetryData | null): void {
-    if (this.isConnected) this.pauseState.noteRead(telemetry, Date.now());
+    if (!this.isConnected) return;
+
+    const live = !this.lastInReplay && telemetry?.IsReplayPlaying !== true;
+
+    this.pauseState.noteRead(telemetry, Date.now(), live);
   }
 
   /**

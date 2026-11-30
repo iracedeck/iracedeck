@@ -2141,6 +2141,61 @@ describe("SDKController pause state (#1759)", () => {
       expect(seen).toEqual(["replay-entered"]);
     });
 
+    describe("a read made off the poll in the garage (#1759 review)", () => {
+      it("tells no pause when it took the garage read and the clock then stands still: null polls read the view as live", () => {
+        connectLive();
+
+        // A key's read takes the first garage buffer; the load then stalls the
+        // clock, so the poll reads null and never steps into the garage view.
+        vi.mocked(mockSdk.getTelemetry).mockReturnValueOnce(garage(4));
+        controller.getCurrentTelemetry();
+        poll(null, 900 / TELEMETRY_INTERVAL_MS);
+
+        expect(pauses()).toEqual([]);
+        expect(controller.getPauseState()).toMatchObject({ paused: false, lastTick: null, lastAdvanceAt: null });
+      });
+
+      it("tells no pause when a new subscriber's first read is the garage read", () => {
+        connectLive();
+
+        vi.mocked(mockSdk.getTelemetry).mockReturnValueOnce(garage(4));
+        controller.subscribe("late", () => undefined);
+        poll(null, 900 / TELEMETRY_INTERVAL_MS);
+
+        expect(pauses()).toEqual([]);
+      });
+
+      it("decides and tells nothing itself: a standing pause ends on the next poll, which tells it", () => {
+        connectLive();
+        poll(live(3), POLLS_TO_PAUSE);
+        expect(pauses()).toEqual(["pause:true"]);
+        seen.length = 0;
+
+        vi.mocked(mockSdk.getTelemetry).mockReturnValueOnce(garage(3));
+        controller.getCurrentTelemetry();
+        expect(seen).toEqual([]);
+        expect(controller.getPauseState().paused).toBe(true);
+
+        poll(null);
+        expect(pauses()).toEqual(["pause:false"]);
+      });
+
+      it("control: back in the live view the rule counts from the next live advance", () => {
+        connectLive();
+        vi.mocked(mockSdk.getTelemetry).mockReturnValueOnce(garage(4));
+        controller.getCurrentTelemetry();
+        poll(null, 10);
+
+        // The clock runs again in the live view, then stops: paused 500 ms after that advance.
+        poll(live(5));
+        const advancedAt = Date.now();
+        poll(live(5), POLLS_TO_PAUSE);
+
+        expect(pauses()).toEqual(["pause:true"]);
+        expect(controller.getPauseState().sinceMs).toBe(advancedAt + SIM_PAUSE_THRESHOLD_MS);
+      });
+    });
+
     it("counts the half second from the return to the live view, not from a stall begun in the garage", () => {
       connectLive();
       poll(garage(4));

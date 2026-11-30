@@ -53,7 +53,7 @@ describe("PauseStateTracker (#1759)", () => {
     tracker.step(read(1), 600, true);
     expect(tracker.read().paused).toBe(true);
 
-    tracker.noteRead(read(2), 700);
+    tracker.noteRead(read(2), 700, true);
     expect(tracker.read().paused).toBe(true);
 
     expect(tracker.step(null, 710, true)).toEqual({ paused: false, atMs: 710 });
@@ -62,10 +62,34 @@ describe("PauseStateTracker (#1759)", () => {
   it("noteRead keeps a running sim running when the off-poll read took the buffer the poll would have read", () => {
     const tracker = new PauseStateTracker();
     tracker.step(read(1), 0, true);
-    tracker.noteRead(read(2), 400);
+    tracker.noteRead(read(2), 400, true);
 
     expect(tracker.step(null, 600, true)).toBeNull();
     expect(tracker.read().paused).toBe(false);
+  });
+
+  it("noteRead out of the live view turns the rule off without an edge, so null steps in a view still live report no pause", () => {
+    const tracker = new PauseStateTracker();
+    tracker.step(read(1), 0, true);
+    tracker.noteRead(read(2), 100, false);
+
+    const edges = [];
+
+    for (let nowMs = 110; nowMs <= 1000; nowMs += 10) edges.push(tracker.step(null, nowMs, true));
+
+    expect(edges.filter((edge) => edge !== null)).toEqual([]);
+    expect(tracker.read()).toEqual({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null });
+  });
+
+  it("noteRead out of the live view leaves a standing pause for the next step to end and report", () => {
+    const tracker = new PauseStateTracker();
+    tracker.step(read(1), 0, true);
+    tracker.step(read(1), 600, true);
+
+    tracker.noteRead(read(1), 700, false);
+    expect(tracker.read().paused).toBe(true);
+
+    expect(tracker.step(null, 710, true)).toEqual({ paused: false, atMs: 710 });
   });
 
   describe("out of the live view (amended 2026-11-30)", () => {

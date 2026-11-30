@@ -623,7 +623,9 @@ export interface PauseState {
   /**
    * When a read last advanced `SessionTick`, or null: no read has since the
    * reset or the return to the live view, or the last read had no
-   * `SessionTick` field, which turns the rule off. Never paused while null.
+   * `SessionTick` field or was a read noted off the poll out of the live view,
+   * either of which turns the rule off. Never decided paused while null; a
+   * pause standing when an off-poll read clears it ends on the next poll.
    */
   readonly lastAdvanceAt: number | null;
 }
@@ -653,25 +655,40 @@ function pauseRuleTick(telemetry: TelemetryData): number | null {
 }
 
 /**
- * The state with one read recorded and nothing decided (#1759): a read whose
+ * The state with one read recorded and nothing decided (#1759), `live`
+ * whether the read was made in the live view. In the live view a read whose
  * `SessionTick` differs from the last one seen is an advance, stamped
  * `nowMs`. "Differs", not "is greater": a session change may restart the
  * counter. A read without the field turns the rule off until a read carries
- * it again, the first of which is an advance. A null read, or one repeating
- * the last tick, changes nothing. `paused` is left as it was; only
- * {@link nextPauseState} decides it.
+ * it again, the first of which is an advance. A read out of the live view
+ * turns the rule off as well, until the first read with the field back in
+ * it: a stall that begins there is never measured. A null read, or a live
+ * one repeating the last tick, changes nothing. `paused` and `sinceMs` are
+ * left as they were; only {@link nextPauseState} decides them.
  *
  * The controller records with this alone a read made off its poll
- * (`getCurrentTelemetry`, `subscribe`'s first read): iRacing hands each
- * buffer to one read only, so a buffer such a read took is one the poll
- * reads as null, and without the record a plugin whose keys read telemetry
- * on every tick could take every buffer from the poll and read a running sim
- * as paused. The next poll then decides on it.
+ * (`getCurrentTelemetry`, `subscribe`'s first read), in the view that read
+ * shows: iRacing hands each buffer to one read only, so a buffer such a read
+ * took is one the poll reads as null, and without the record a plugin whose
+ * keys read telemetry on every tick could take every buffer from the poll
+ * and read a running sim as paused. The view matters because a null poll
+ * decides in the view the last poll stepped: when the read the poll missed
+ * was the first of the garage, and the garage load then stalls the clock,
+ * every poll after it reads null in a view still live, and an advance
+ * recorded from that read would be measured as a pause half a second later.
+ * Turned off instead, the rule stays off until the next live advance; a
+ * pause already standing then ends on the next poll, which tells it. The
+ * next poll decides on it either way.
  */
-export function pauseReadNoted(prev: PauseState, telemetry: TelemetryData | null, nowMs: number): PauseState {
+export function pauseReadNoted(
+  prev: PauseState,
+  telemetry: TelemetryData | null,
+  nowMs: number,
+  live: boolean,
+): PauseState {
   if (telemetry === null) return prev;
 
-  const tick = pauseRuleTick(telemetry);
+  const tick = live ? pauseRuleTick(telemetry) : null;
 
   if (tick === null) {
     return prev.lastTick === null && prev.lastAdvanceAt === null
@@ -722,7 +739,7 @@ export function nextPauseState(
 ): PauseState {
   if (!live) return pauseRuleOutOfLiveView(prev, nowMs);
 
-  const noted = pauseReadNoted(prev, telemetry, nowMs);
+  const noted = pauseReadNoted(prev, telemetry, nowMs, true);
   const paused = noted.lastAdvanceAt !== null && nowMs - noted.lastAdvanceAt >= SIM_PAUSE_THRESHOLD_MS;
 
   if (paused === noted.paused) return noted;
