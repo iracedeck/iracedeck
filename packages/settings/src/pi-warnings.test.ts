@@ -1,6 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { clearWarning, reconcileWarnings, setWarning } from "./pi-warnings.js";
+import {
+  _resetWarningRaisedListeners,
+  clearWarning,
+  onWarningRaised,
+  reconcileWarnings,
+  setWarning,
+} from "./pi-warnings.js";
 
 const { store, updateSpy } = vi.hoisted(() => {
   const store = { current: {} as Record<string, unknown> };
@@ -171,5 +177,123 @@ describe("reconcileWarnings", () => {
     reconcileWarnings([], []);
 
     expect(updateSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("onWarningRaised (#1814)", () => {
+  let raised: string[];
+
+  beforeEach(() => {
+    store.current = {};
+    updateSpy.mockClear();
+    raised = [];
+    onWarningRaised((id) => {
+      raised.push(id);
+    });
+  });
+
+  afterEach(() => {
+    _resetWarningRaisedListeners();
+  });
+
+  it("fires once for an id setWarning makes newly present", () => {
+    setWarning("a", "warning", "A");
+
+    expect(raised).toEqual(["a"]);
+  });
+
+  it("does not fire for an id already present, whatever its level or message became", () => {
+    setWarning("a", "warning", "first");
+    setWarning("a", "error", "second");
+    setWarning("a", "error", "second");
+
+    // Positive control: the second call did write.
+    expect(updateSpy).toHaveBeenCalledTimes(2);
+    expect(raised).toEqual(["a"]);
+  });
+
+  it("does not fire on a clear, and fires again when a cleared id comes back", () => {
+    setWarning("a", "warning", "A");
+    clearWarning("a");
+    expect(raised).toEqual(["a"]);
+
+    setWarning("a", "warning", "A");
+    expect(raised).toEqual(["a", "a"]);
+  });
+
+  it("fires once per id reconcileWarnings makes newly present, and not for one it kept", () => {
+    setWarning("other", "info", "O");
+    reconcileWarnings(["a", "b"], [{ id: "a", level: "error", message: "A" }]);
+    reconcileWarnings(
+      ["a", "b"],
+      [
+        { id: "a", level: "error", message: "A changed" },
+        { id: "b", level: "warning", message: "B" },
+      ],
+    );
+
+    expect(raised).toEqual(["other", "a", "b"]);
+  });
+
+  it("fires once for an id reconcileWarnings is handed twice", () => {
+    reconcileWarnings(
+      ["a"],
+      [
+        { id: "a", level: "error", message: "one" },
+        { id: "a", level: "error", message: "two" },
+      ],
+    );
+
+    expect(raised).toEqual(["a"]);
+  });
+
+  it("does not fire for an id present in a malformed-but-readable cache already", () => {
+    store.current._warnings = JSON.stringify([null, { id: "a", level: "warning", message: "m" }]);
+
+    setWarning("b", "info", "x");
+
+    expect(raised).toEqual(["b"]);
+  });
+
+  it("fires after the write, so the listener reads the banner already stored", () => {
+    let storedWhenHeard: unknown;
+    onWarningRaised(() => {
+      storedWhenHeard = store.current._warnings;
+    });
+
+    setWarning("a", "warning", "A");
+
+    expect(storedWhenHeard).toBe(JSON.stringify([{ id: "a", level: "warning", message: "A" }]));
+  });
+
+  it("contains a listener that throws: the write lands and the other listeners still hear it", () => {
+    _resetWarningRaisedListeners();
+    onWarningRaised(() => {
+      throw new Error("listener failed");
+    });
+    const after = vi.fn();
+    onWarningRaised(after);
+
+    expect(() => setWarning("a", "warning", "A")).not.toThrow();
+
+    expect(warnings()).toEqual([{ id: "a", level: "warning", message: "A" }]);
+    expect(after).toHaveBeenCalledExactlyOnceWith("a");
+  });
+
+  it("stops once its returned function is called, and the reset leaves none", () => {
+    const listener = vi.fn();
+    const stop = onWarningRaised(listener);
+
+    setWarning("a", "warning", "A");
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    stop();
+    setWarning("b", "warning", "B");
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(raised).toEqual(["a", "b"]);
+
+    _resetWarningRaisedListeners();
+    setWarning("c", "warning", "C");
+    expect(raised).toEqual(["a", "b"]);
   });
 });

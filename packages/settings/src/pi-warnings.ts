@@ -74,6 +74,61 @@ function readWarnings(): PiWarning[] {
   return parseStoredWarnings(getGlobalSettings()[PI_WARNINGS_KEY]);
 }
 
+const raisedListeners = new Set<(id: string) => void>();
+
+/**
+ * Be told each time a warning banner is raised: called with the id of every
+ * record a write makes newly present in `_warnings` (#1814, usage data's
+ * warning counts). Not for an id that was already present, whatever its level
+ * or message became, nor for a clear. Both `setWarning` and
+ * `reconcileWarnings` reach it, through {@link writeWarnings}, the one place
+ * this module writes the key. Called synchronously after the write. A listener
+ * that throws is contained: the write, the other listeners and the producer
+ * that raised the banner never see it. Registering the same function twice
+ * listens once. Returns the function that stops listening.
+ */
+export function onWarningRaised(listener: (id: string) => void): () => void {
+  raisedListeners.add(listener);
+
+  return () => {
+    raisedListeners.delete(listener);
+  };
+}
+
+/**
+ * Remove every {@link onWarningRaised} listener.
+ * @internal For test isolation only.
+ */
+export function _resetWarningRaisedListeners(): void {
+  raisedListeners.clear();
+}
+
+/**
+ * The one write of `_warnings`: store `next`, then tell the
+ * {@link onWarningRaised} listeners of each id in `next` that `previous` (the
+ * list the write was computed from) did not hold, once per id.
+ */
+function writeWarnings(previous: readonly PiWarning[], next: readonly PiWarning[]): void {
+  updateGlobalSettings({ [PI_WARNINGS_KEY]: JSON.stringify(next) });
+
+  if (raisedListeners.size === 0) return;
+
+  const before = new Set(previous.map((w) => w.id));
+  const raised = new Set(next.map((w) => w.id).filter((id) => !before.has(id)));
+
+  for (const id of raised) {
+    // A snapshot per id, so a listener that stops listening or adds another
+    // does not change who hears this raise.
+    for (const listener of [...raisedListeners]) {
+      try {
+        listener(id);
+      } catch {
+        // Contained: a listener's failure is its own, and the banner is already written.
+      }
+    }
+  }
+}
+
 /**
  * Upsert a warning by id. Replaces an existing record with the same id;
  * appends otherwise. Skips the write when an identical record already exists
@@ -87,7 +142,7 @@ export function setWarning(id: string, level: PiWarningLevel, message: string): 
 
   const next = list.filter((w) => w.id !== id);
   next.push({ id, level, message });
-  updateGlobalSettings({ [PI_WARNINGS_KEY]: JSON.stringify(next) });
+  writeWarnings(list, next);
 }
 
 /**
@@ -99,7 +154,7 @@ export function clearWarning(id: string): void {
 
   if (next.length === list.length) return;
 
-  updateGlobalSettings({ [PI_WARNINGS_KEY]: JSON.stringify(next) });
+  writeWarnings(list, next);
 }
 
 /**
@@ -125,7 +180,7 @@ export function reconcileWarnings(scope: readonly string[], warnings: readonly P
   // set of banners that had not changed at all.
   if (sameRecords(list, next)) return;
 
-  updateGlobalSettings({ [PI_WARNINGS_KEY]: JSON.stringify(next) });
+  writeWarnings(list, next);
 }
 
 function sameRecords(a: PiWarning[], b: PiWarning[]): boolean {
