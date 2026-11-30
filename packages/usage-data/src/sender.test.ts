@@ -1,0 +1,161 @@
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  createUsageSender,
+  DEFAULT_USAGE_ORIGIN,
+  endpointAt,
+  MAX_RESPONSE_BYTES,
+  parseEndpointOrigin,
+  resolveUsageEndpoint,
+  SEND_TIMEOUT_MS,
+  USAGE_ENDPOINT_ENV,
+} from "./sender.js";
+import { accepted, aSessionReport, createFakeFetch, ID_A, json } from "./usage-service-fakes.test-support.js";
+
+const ENVELOPE = { schema: 1 as const, installReports: [], sessionReports: [aSessionReport()] };
+
+describe("the endpoint URLs", () => {
+  it("a release build posts to iracedeck.com", () => {
+    expect(resolveUsageEndpoint("3.11.0", {})).toEqual({
+      kind: "endpoint",
+      endpoint: {
+        report: "https://iracedeck.com/api/usage/report",
+        erase: "https://iracedeck.com/api/usage/erase",
+      },
+    });
+    expect(DEFAULT_USAGE_ORIGIN).toBe("https://iracedeck.com");
+  });
+
+  it("a development build posts nowhere without the override", () => {
+    expect(resolveUsageEndpoint("3.11.0-dev.0", {})).toMatchObject({ kind: "none" });
+    expect(resolveUsageEndpoint("3.11.0-dev.0", { [USAGE_ENDPOINT_ENV]: "  " })).toMatchObject({ kind: "none" });
+  });
+
+  it.each(["http://127.0.0.1:5760", "http://127.0.0.1:5760/", " http://127.0.0.1:5760/ "])(
+    "the override %j is an origin with the two paths appended, for any build",
+    (override) => {
+      const expected = {
+        kind: "endpoint",
+        endpoint: {
+          report: "http://127.0.0.1:5760/api/usage/report",
+          erase: "http://127.0.0.1:5760/api/usage/erase",
+        },
+      };
+
+      expect(resolveUsageEndpoint("3.11.0-dev.0", { [USAGE_ENDPOINT_ENV]: override })).toEqual(expected);
+      expect(resolveUsageEndpoint("3.11.0", { [USAGE_ENDPOINT_ENV]: override })).toEqual(expected);
+    },
+  );
+
+  it.each([
+    "127.0.0.1:5760",
+    "ftp://127.0.0.1",
+    "http://127.0.0.1:5760/api/usage",
+    "http://127.0.0.1:5760/?x=1",
+    "http://127.0.0.1:5760/?",
+    "http://127.0.0.1:5760/#a",
+    "http://user:pw@127.0.0.1:5760",
+    "file:///C:/x",
+    "not a url",
+  ])("refuses the override %j, and then posts nowhere, even from a release build", (override) => {
+    expect(parseEndpointOrigin(override)).toBeNull();
+    expect(resolveUsageEndpoint("3.11.0", { [USAGE_ENDPOINT_ENV]: override })).toMatchObject({ kind: "none" });
+  });
+
+  it("an https origin with a port is kept as given", () => {
+    expect(endpointAt(parseEndpointOrigin("https://usage.example.test:8443")!).report).toBe(
+      "https://usage.example.test:8443/api/usage/report",
+    );
+  });
+});
+
+describe("the request", () => {
+  it("is a JSON POST with no cookies and the 5-second deadline", async () => {
+    const fake = createFakeFetch();
+    const signal = new AbortController().signal;
+    const signalAfter = vi.fn(() => signal);
+    const sender = createUsageSender({ fetch: fake.fetch, signalAfter });
+
+    await expect(sender.sendReport("https://x.test/api/usage/report", ENVELOPE)).resolves.toEqual({ kind: "accepted" });
+
+    const [request] = fake.requests;
+
+    expect(signalAfter).toHaveBeenCalledWith(SEND_TIMEOUT_MS);
+    expect(SEND_TIMEOUT_MS).toBe(5_000);
+    expect(request.init).toMatchObject({
+      method: "POST",
+      credentials: "omit",
+      headers: { "content-type": "application/json" },
+      signal,
+    });
+    expect(request.body).toEqual(ENVELOPE);
+  });
+
+  it("an erase request carries the ids", async () => {
+    const fake = createFakeFetch();
+    const sender = createUsageSender({ fetch: fake.fetch });
+
+    await sender.sendErase("https://x.test/api/usage/erase", { schema: 1, installIds: [ID_A] });
+
+    expect(fake.erases()).toEqual([[ID_A]]);
+  });
+});
+
+describe("the outcomes", () => {
+  const send = async (answer: () => Response | Promise<Response>) =>
+    createUsageSender({ fetch: createFakeFetch([answer]).fetch }).sendReport(
+      "https://x.test/api/usage/report",
+      ENVELOPE,
+    );
+
+  it.each([
+    ["200 accepted", accepted, { kind: "accepted" }],
+    ["200 stop", json({ accepted: false, stop: true }), { kind: "stop", status: 200 }],
+    ["200 accepted with stop", json({ accepted: true, stop: true }), { kind: "stop", status: 200 }],
+    ["200 with an extra key", json({ accepted: true, later: 1 }), { kind: "accepted" }],
+    ["410", json({}, 410), { kind: "stop", status: 410 }],
+    ["400", json({ error: "invalid" }, 400), { kind: "refused", status: 400 }],
+    ["413", json({}, 413), { kind: "refused", status: 413 }],
+    ["404", json({}, 404), { kind: "failed", reason: "HTTP 404" }],
+    ["429", json({}, 429), { kind: "failed", reason: "HTTP 429" }],
+    ["500", json({}, 500), { kind: "failed", reason: "HTTP 500" }],
+    ["503", json({}, 503), { kind: "failed", reason: "HTTP 503" }],
+    ["200 not accepted", json({ accepted: false }), { kind: "failed", reason: "a 200 response that did not accept" }],
+    ["200 garbage", json({ nope: 1 }), { kind: "failed", reason: "an unreadable 200 response" }],
+  ])("%s", async (_name, answer, expected) => {
+    await expect(send(answer)).resolves.toEqual(expected);
+  });
+
+  it("a 200 body over the 4 KiB cap fails", async () => {
+    const outcome = await send(
+      () => new Response(JSON.stringify({ accepted: true, pad: "x".repeat(MAX_RESPONSE_BYTES) })),
+    );
+
+    expect(outcome.kind).toBe("failed");
+  });
+
+  it("a network error fails", async () => {
+    await expect(
+      send(() => {
+        throw new TypeError("fetch failed");
+      }),
+    ).resolves.toEqual({ kind: "failed", reason: "TypeError: fetch failed" });
+  });
+
+  it("the deadline aborting the request fails", async () => {
+    const controller = new AbortController();
+    const fetchUntilAborted = ((_url: string, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      })) as unknown as typeof fetch;
+    const sender = createUsageSender({ fetch: fetchUntilAborted, signalAfter: () => controller.signal });
+    const pending = sender.sendReport("https://x.test/api/usage/report", ENVELOPE);
+
+    controller.abort(new DOMException("The operation was aborted due to timeout", "TimeoutError"));
+
+    await expect(pending).resolves.toEqual({
+      kind: "failed",
+      reason: "TimeoutError: The operation was aborted due to timeout",
+    });
+  });
+});
