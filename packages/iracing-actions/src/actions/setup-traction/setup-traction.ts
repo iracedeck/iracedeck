@@ -139,7 +139,13 @@ export const SETUP_TRACTION_GLOBAL_KEYS: Record<string, string> = {
   "tc-slot-4-decrease": "setupTractionTcSlot4Decrease",
 };
 
-const SetupTractionSettings = CommonSettings.extend({
+/**
+ * @internal Exported for the usage catalog (#1814)
+ *
+ * The schema a context's stored settings parse through; `usage-catalog.ts`
+ * hands it to usage data, which reports its leaves by the type rule.
+ */
+export const SetupTractionSettings = CommonSettings.extend({
   setting: z
     .enum([
       // View sub-modes (read-only telemetry display) — one per TC slot, paired with the

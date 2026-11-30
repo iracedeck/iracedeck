@@ -109,7 +109,13 @@ export const SETUP_AERO_GLOBAL_KEYS: Record<string, string> = {
   "rf-brake-attached": "setupAeroRfBrakeAttached",
 };
 
-const SetupAeroSettings = CommonSettings.extend({
+/**
+ * @internal Exported for the usage catalog (#1814)
+ *
+ * The schema a context's stored settings parse through; `usage-catalog.ts`
+ * hands it to usage data, which reports its leaves by the type rule.
+ */
+export const SetupAeroSettings = CommonSettings.extend({
   setting: z
     .enum([
       // View sub-modes.

@@ -100,7 +100,13 @@ export const SELECTOR_COUNT_SETTLE_MS = 500;
 
 // ── Settings Schema ─────────────────────────────────────────────
 
-const RaceAdminSettings = CommonSettings.extend({
+/**
+ * @internal Exported for the usage catalog (#1814)
+ *
+ * The schema a context's stored settings parse through; `usage-catalog.ts`
+ * hands it to usage data, which reports its leaves by the type rule.
+ */
+export const RaceAdminSettings = CommonSettings.extend({
   mode: z.enum(RACE_ADMIN_MODES).default("yellow"),
   driverTarget: z.enum(["viewed-car", "specific", "type-in-chat", "selected-car"]).default("type-in-chat"),
   carNumber: z.string().default(""),

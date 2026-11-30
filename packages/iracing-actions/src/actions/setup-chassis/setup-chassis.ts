@@ -197,7 +197,13 @@ export const SETUP_CHASSIS_BINDING_KEY_RENAMES: Record<string, string> = {
   setupChassisRightSpringDecrease: "setupChassisRrSpringDecrease",
 };
 
-const SetupChassisSettings = CommonSettings.extend({
+/**
+ * @internal Exported for the usage catalog (#1814)
+ *
+ * The schema a context's stored settings parse through; `usage-catalog.ts`
+ * hands it to usage data, which reports its leaves by the type rule.
+ */
+export const SetupChassisSettings = CommonSettings.extend({
   setting: z
     .enum([
       // View sub-modes (read-only telemetry display).

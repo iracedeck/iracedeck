@@ -110,7 +110,13 @@ export const SETUP_ENGINE_GLOBAL_KEYS: Record<string, string> = {
   "launch-rpm-decrease": "setupEngineLaunchRpmDecrease",
 };
 
-const SetupEngineSettings = CommonSettings.extend({
+/**
+ * @internal Exported for the usage catalog (#1814)
+ *
+ * The schema a context's stored settings parse through; `usage-catalog.ts`
+ * hands it to usage data, which reports its leaves by the type rule.
+ */
+export const SetupEngineSettings = CommonSettings.extend({
   setting: z
     .enum([
       // View sub-modes.

@@ -66,7 +66,13 @@ const PROFILE_ICONS: Record<string, string> = {
   [PREVIOUS_PROFILE_VALUE]: previousIconSvg,
 };
 
-const SwitchProfileSettings = CommonSettings.extend({
+/**
+ * @internal Exported for the usage catalog (#1814)
+ *
+ * The schema a context's stored settings parse through; `usage-catalog.ts`
+ * hands it to usage data, which reports its leaves by the type rule.
+ */
+export const SwitchProfileSettings = CommonSettings.extend({
   /**
    * The bundled profile name to switch to. Persisted values may be the
    * device-suffixed manifest name (from the PI dropdown), a legacy pre-#753
