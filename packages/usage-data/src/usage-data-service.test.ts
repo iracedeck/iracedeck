@@ -1226,6 +1226,67 @@ describe("seal and send now, the development switch", () => {
     for (const envelope of h.fetch.reports()) expect(UsageEnvelopeV1Schema.safeParse(envelope).success).toBe(true);
   });
 
+  it("an idle day is not sent again when only its minutes moved: the endpoint takes four reports a day", async () => {
+    const h = await devHarness();
+
+    h.sources.callout("spotter.clear");
+    await h.advance(MINUTE_MS);
+    expect(h.fetch.reports()).toHaveLength(1);
+
+    // Half an hour with nothing but the minute tick: the reported minutes
+    // step by five six times over.
+    await h.advance(30 * MINUTE_MS);
+    expect(h.fetch.reports()).toHaveLength(1);
+
+    // Positive control: a count is sent at the next check, its minutes with it.
+    h.sources.callout("spotter.clear");
+    await h.advance(MINUTE_MS);
+    expect(h.fetch.reports()).toHaveLength(2);
+    expect(calloutsIn(h, 1)).toBe(2);
+  });
+
+  describe("after a send that failed", () => {
+    it("sends nothing new until five minutes have passed", async () => {
+      const h = await devHarness({ answers: [json({}, 429)] });
+
+      h.sources.callout("spotter.clear");
+      await h.advance(MINUTE_MS);
+      expect(h.fetch.reports()).toHaveLength(1);
+
+      await h.advance(4 * MINUTE_MS);
+      expect(h.fetch.reports()).toHaveLength(1);
+
+      await h.advance(MINUTE_MS);
+      expect(h.fetch.reports()).toHaveLength(2);
+      // And backs off again from that one.
+      await h.advance(4 * MINUTE_MS);
+      expect(h.fetch.reports()).toHaveLength(2);
+    });
+
+    it("sends at the next check when the day changed in more than its minutes", async () => {
+      const h = await devHarness({ answers: [json({}, 429), accepted] });
+
+      h.sources.callout("spotter.clear");
+      await h.advance(MINUTE_MS);
+      h.sources.callout("spotter.clear");
+      await h.advance(MINUTE_MS);
+
+      expect(h.fetch.reports()).toHaveLength(2);
+      expect(calloutsIn(h, 1)).toBe(2);
+    });
+
+    it("control: an accepted send leaves no back-off behind", async () => {
+      const h = await devHarness();
+
+      h.sources.callout("spotter.clear");
+      await h.advance(MINUTE_MS);
+      h.sources.callout("spotter.clear");
+      await h.advance(MINUTE_MS);
+
+      expect(h.fetch.reports()).toHaveLength(2);
+    });
+  });
+
   it("the real seal at the UTC roll replaces an unsent snapshot of that date: one report per date", async () => {
     const h = await devHarness({ start: Date.parse("2026-11-30T23:58:30Z"), answers: [json({}, 500)] });
 

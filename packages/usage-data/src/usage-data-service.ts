@@ -51,9 +51,13 @@
  * date (`queueInstallReport`), which never loses a count, since the newer one
  * holds everything the older did; the real seal at the UTC roll replaces an
  * unsent one the same way; so one date is never queued, or packed, twice. A
- * snapshot equal to the one last accepted is not queued again, so an idle
- * minute sends nothing. The server's `(install, date)` view then reads a
- * whole day so far whichever row it keeps.
+ * snapshot equal to the one last accepted in everything but its minutes
+ * (which step by five on an idle day) is not queued again, so an idle day is
+ * not sent again. After a send that was not accepted, the same envelope
+ * (minutes aside) waits {@link DEV_SEND_BACKOFF_MS}; the endpoint's daily and
+ * hourly limits would otherwise turn every minute's retry into a 429. The
+ * server's `(install, date)` view then reads a whole day so far whichever row
+ * it keeps.
  *
  * **Persistence (§5.2).** At every seal, every session close, every consent
  * or erase transition and every send outcome; every five minutes of elapsed
@@ -80,6 +84,7 @@ import {
   MAX_ERASE_INSTALL_IDS,
   type SessionReportV1,
   USAGE_SCHEMA_VERSION,
+  type UsageEnvelopeV1,
 } from "@iracedeck/usage-report";
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
@@ -145,6 +150,14 @@ export const FIRST_SEND_JITTER_MS = 10 * 60_000;
 
 /** Then a check runs this often. */
 export const SEND_CHECK_INTERVAL_MS = 30 * 60_000;
+
+/**
+ * Under the development switch, after a send that was not accepted, the same
+ * envelope (its minutes aside) is not sent again before this much elapsed
+ * time: the endpoint takes four reports per install a UTC day and twenty
+ * requests a client an hour, and a check every minute would spend both.
+ */
+export const DEV_SEND_BACKOFF_MS = 5 * 60_000;
 
 /** What {@link createUsageData} takes. Everything with a default is a test seam. */
 export interface CreateUsageDataOptions {
@@ -260,6 +273,22 @@ const UNREADABLE = Symbol("unreadable");
 const ERASE_NOT_WRITTEN =
   "Usage data: the pending erase could not be written to the usage file; the erase is not sent until it is";
 
+/**
+ * An install report without its minutes. The reported minutes move in
+ * five-minute steps on an idle day, so the development switch compares
+ * snapshots without them: one that differs only there carries nothing new.
+ */
+function withoutMinutes(report: InstallReportV1): Omit<InstallReportV1, "minutes"> {
+  const { minutes: _minutes, ...rest } = report;
+
+  return rest;
+}
+
+/** An envelope with its install reports {@link withoutMinutes}. */
+function envelopeWithoutMinutes(envelope: UsageEnvelopeV1): unknown {
+  return { ...envelope, installReports: envelope.installReports.map(withoutMinutes) };
+}
+
 function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -302,6 +331,12 @@ class Service implements UsageDataService {
   private loggedNoEndpoint = false;
   /** The last collecting preview and what it was built from (see {@link preview}). */
   private previewCache: { readonly key: PreviewKey; readonly preview: UsageDataPreview } | null = null;
+  /**
+   * The development switch's back-off: the last envelope sent and not
+   * accepted (minutes aside) and when, on the {@link elapsed} clock. Null after
+   * an accepted send. Never persisted: a restart may send at once.
+   */
+  private devBackoff: { readonly envelope: unknown; readonly at: number } | null = null;
 
   private chain: Promise<void> = Promise.resolve();
   private minuteTimer: UsageTimer | null = null;
@@ -970,6 +1005,18 @@ class Service implements UsageDataService {
 
       if (packed === null) return;
 
+      // The development switch backs off after a send that was not accepted:
+      // the same envelope, its minutes aside, waits DEV_SEND_BACKOFF_MS; one
+      // that changed in anything else goes at once.
+      if (
+        devNow &&
+        this.devBackoff !== null &&
+        this.elapsed.now() - this.devBackoff.at < DEV_SEND_BACKOFF_MS &&
+        isDeepStrictEqual(envelopeWithoutMinutes(packed.envelope), this.devBackoff.envelope)
+      ) {
+        return;
+      }
+
       // One attempt a day, whatever it ends in: the next is after midnight UTC.
       // The development switch ignores the limit and leaves it as it is.
       if (!devNow) this.state.nextSendAt = utcDayStart(now) + DAY_MS;
@@ -982,6 +1029,13 @@ class Service implements UsageDataService {
       const outcome = await this.sender.sendReport(this.endpoint.endpoint.report, packed.envelope);
 
       this.reportOutcome(outcome, packed, packedUnder);
+
+      if (devNow) {
+        this.devBackoff =
+          outcome.kind === "accepted"
+            ? null
+            : { envelope: envelopeWithoutMinutes(packed.envelope), at: this.elapsed.now() };
+      }
     });
   }
 
@@ -1001,7 +1055,8 @@ class Service implements UsageDataService {
   /**
    * The development switch's seal (see the module comment): today's aggregate
    * so far, sealed and queued in place of the queued report of its date,
-   * unless it equals the report of that date last accepted. Counting goes on
+   * unless it equals the report of that date last accepted, its minutes
+   * aside ({@link devSnapshotToQueue}). Counting goes on
    * in the same aggregate.
    */
   private devSealToday(): void {
@@ -1032,7 +1087,8 @@ class Service implements UsageDataService {
   /**
    * The development switch's rule for a snapshot of today: it is queued (in
    * place of the queued report of its date) unless there is none or it equals
-   * the report of that date last accepted, so an idle minute sends nothing.
+   * the report of that date last accepted in everything but its minutes, so
+   * an idle day is not sent again as its minutes step on.
    * Shared by {@link devSealToday} and the preview, so the preview shows what
    * the next check would send.
    */
@@ -1043,7 +1099,11 @@ class Service implements UsageDataService {
       (sent) => sent.date === report.date && sent.installId === report.installId,
     );
 
-    return lastAccepted !== undefined && isDeepStrictEqual(lastAccepted, report) ? null : report;
+    // Minutes aside: they step by five on an idle day, and a snapshot that
+    // differs only there would spend one of the endpoint's four daily reports.
+    return lastAccepted !== undefined && isDeepStrictEqual(withoutMinutes(lastAccepted), withoutMinutes(report))
+      ? null
+      : report;
   }
 
   /**
