@@ -1782,9 +1782,11 @@ export type SimEventMap = {
    * driver is driving, live: a replay opened mid-session, a saved replay
    * loaded, or the driver out of the car (the garage, the session screen,
    * spectating). A sim publishes `to: true` for each of those, however it
-   * learns of it. Published on the first tick that reads it, before that
-   * tick's teardown events; `to === false` on the first tick that shows the
-   * live car again, before that tick's live events. Published on change only.
+   * learns of it. Published on the first tick that reads it, first in that
+   * tick, before every other event of it (its teardown events included), so a
+   * line another event of that tick fires is one fired outside the live view;
+   * `to === false` on the first tick that shows the live car again, before
+   * that tick's live events. Published on change only.
    * A connection lost while the live view was off does not count as a return:
    * `to === false` comes on the first live tick after reconnecting, and a
    * reconnect straight back to a view without the live car publishes nothing.
