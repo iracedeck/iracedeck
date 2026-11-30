@@ -17,8 +17,16 @@ const BLOCKED =
 /** libuv's text when neither the English nor the system-language message could be formatted. */
 const BARE_CODE = "error: 4551";
 
-/** An unrelated load error the text does not decide: a Win32 message, so the Smart App Control backstop applies. */
+/**
+ * A load error the text cannot decide: another failure (126) in German, as a
+ * system without the English text formats it, so the Smart App Control
+ * backstop applies — and, while it enforces, misreads it, the spec's accepted risk.
+ */
 const UNRELATED =
+  "Das angegebene Modul wurde nicht gefunden.\r\n\\\\?\\C:\\Users\\someone\\plugin\\bin\\iracing_native.node";
+
+/** The same 126 in English: readable as another failure, so the backstop never reaches it. */
+const MISSING_DEPENDENCY =
   "The specified module could not be found.\r\n\\\\?\\C:\\Users\\someone\\plugin\\bin\\iracing_native.node";
 
 /** Node's own message for a missing file: never a policy block, whatever Smart App Control says. */
@@ -83,6 +91,20 @@ describe("classifyNativeLoadFailure (#1694)", () => {
       "enforcing",
       "other",
     ],
+    ["a missing dependency (English 126), Smart App Control enforcing", MISSING_DEPENDENCY, "enforcing", "other"],
+    [
+      "a wrong-architecture file (English 193), Smart App Control enforcing",
+      "\\\\?\\C:\\x.node is not a valid Win32 application.\r\n\\\\?\\C:\\x.node",
+      "enforcing",
+      "other",
+    ],
+    [
+      "access denied (English 5), Smart App Control enforcing",
+      "Access is denied.\r\n\\\\?\\C:\\x.node",
+      "enforcing",
+      "other",
+    ],
+    ["libuv's bare code for another error, Smart App Control enforcing", "error: 126", "enforcing", "other"],
     ["an unrelated error, unread state", UNRELATED, undefined, "other"],
     ["an unrelated error, Smart App Control unknown", UNRELATED, "unknown", "other"],
     ["a localized message, Smart App Control enforcing (1)", LOCALIZED, "enforcing", "application-control"],
@@ -93,10 +115,16 @@ describe("classifyNativeLoadFailure (#1694)", () => {
   });
 
   // The spec's backstop: while Smart App Control enforces, a failure whose
-  // text names nothing is taken as its block. The text decides first wherever
-  // it can, so this reaches only a message libuv could not give in English.
-  it("treats any unmatched failure as application control while Smart App Control enforces", () => {
+  // text the classifier cannot read is taken as its block. The text decides
+  // first wherever it can, so this reaches only a message libuv could not give
+  // in English.
+  it("treats an unreadable failure as application control while Smart App Control enforces", () => {
     expect(classifyNativeLoadFailure(UNRELATED, "enforcing")).toBe("application-control");
+  });
+
+  it("never lets the backstop reach a text it can read as another failure", () => {
+    expect(classifyNativeLoadFailure(MISSING_DEPENDENCY, "enforcing")).toBe("other");
+    expect(namesApplicationControl(MISSING_DEPENDENCY)).toBe(false);
   });
 });
 

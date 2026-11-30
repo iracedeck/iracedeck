@@ -15,9 +15,11 @@
  *   are. `ERROR_SYSTEM_INTEGRITY_POLICY_VIOLATION` (4551) reads "An
  *   Application Control policy has blocked this file." (Windows 10: "Your
  *   organization used Device Guard to block this app.") — any of these is
- *   `application-control`. One of Node's own English messages (a missing
- *   file, a wrong Node build) is `other`, whatever the state below.
- * - **Then Smart App Control's state**, for a message the text did not decide:
+ *   `application-control`. A text it can read as another failure — one of
+ *   Node's own messages, the English text of another usual DLL-load error, a
+ *   bare code other than 4551 — is `other`, whatever the state below.
+ * - **Then Smart App Control's state**, for a message the text did not decide
+ *   (in practice a localized one):
  *   `enforcing` makes it `application-control`; anything else, unknown
  *   included, is `other`. An organisation's policy with a localized message
  *   stays `other`: #1373's banner still points at the log, which names the
@@ -45,30 +47,45 @@ const APPLICATION_CONTROL_MESSAGES: readonly RegExp[] = [
 const APPLICATION_CONTROL_CODE = /\berror: 4551\b/;
 
 /**
- * Messages Node writes itself, always in English, for a failure that is never
- * a policy block: the file is missing, or built for another Node. The Smart App
- * Control backstop exists for a localized Win32 message, so these never reach
- * it, and a missing file keeps #1373's "reinstall" banner.
+ * Texts that say the failure is something other than a policy block. The
+ * Smart App Control backstop exists for a message the classifier cannot read —
+ * a localized Win32 text — so a text it can read as another failure never
+ * reaches it, and keeps #1373's "reinstall" banner:
+ *
+ * - Node's own messages, always English: the file is missing, or built for
+ *   another Node.
+ * - The English Win32 texts of the other usual DLL-load failures (126 a missing
+ *   dependency such as the VC++ runtime, 127, 193, 216, 1114, 5). libuv asked
+ *   for English first, so an English text proves a 4551 would have been
+ *   English too.
+ * - libuv's bare-code fallback for any code but 4551.
  */
-const NODE_OWN_MESSAGES: readonly RegExp[] = [
+const OTHER_FAILURE_MESSAGES: readonly RegExp[] = [
   /^Cannot find module\b/,
   /was compiled against a different Node\.js version/,
   /Module did not self-register/,
+  /The specified module could not be found/i,
+  /The specified procedure could not be found/i,
+  /is not a valid Win32 application/i,
+  /is not compatible with the version of Windows/i,
+  /A dynamic link library \(DLL\) initialization routine failed/i,
+  /Access is denied/i,
 ];
+const OTHER_FAILURE_CODE = /\berror: (?!4551\b)\d+\b/;
 
 /** Whether a load error's text names an application control block, in an English text or as the bare code. */
 export function namesApplicationControl(error: string): boolean {
   return APPLICATION_CONTROL_MESSAGES.some((re) => re.test(error)) || APPLICATION_CONTROL_CODE.test(error);
 }
 
-/** Whether a load error is one of Node's own messages, which are never a policy block. */
-function isNodeOwnMessage(error: string): boolean {
-  return NODE_OWN_MESSAGES.some((re) => re.test(error));
+/** Whether a load error's text names a failure other than a policy block. */
+function namesOtherFailure(error: string): boolean {
+  return OTHER_FAILURE_MESSAGES.some((re) => re.test(error)) || OTHER_FAILURE_CODE.test(error);
 }
 
 /** Whether the text alone decides the cause, so Smart App Control's state is not needed. */
 function decidedByText(error: string): boolean {
-  return namesApplicationControl(error) || isNodeOwnMessage(error);
+  return namesApplicationControl(error) || namesOtherFailure(error);
 }
 
 /**
@@ -81,7 +98,7 @@ export function classifyNativeLoadFailure(
 ): NativeLoadFailureCause {
   if (namesApplicationControl(error)) return "application-control";
 
-  if (isNodeOwnMessage(error)) return "other";
+  if (namesOtherFailure(error)) return "other";
 
   return smartAppControl === "enforcing" ? "application-control" : "other";
 }
