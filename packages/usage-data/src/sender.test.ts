@@ -81,7 +81,7 @@ describe("the request", () => {
     const [request] = fake.requests;
 
     expect(signalAfter).toHaveBeenCalledWith(SEND_TIMEOUT_MS);
-    expect(SEND_TIMEOUT_MS).toBe(5_000);
+    expect(SEND_TIMEOUT_MS).toBe(20_000);
     expect(request.init).toMatchObject({
       method: "POST",
       credentials: "omit",

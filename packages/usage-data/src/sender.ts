@@ -32,7 +32,7 @@ export const USAGE_REPORT_PATH = "/api/usage/report";
 export const USAGE_ERASE_PATH = "/api/usage/erase";
 
 /** A request is abandoned after this long. */
-export const SEND_TIMEOUT_MS = 5_000;
+export const SEND_TIMEOUT_MS = 20_000;
 
 /** The most of a response body read; a larger one is a failure. */
 export const MAX_RESPONSE_BYTES = 4 * 1024;
