@@ -48,9 +48,19 @@
  * before it calls `super.onWillAppear`, `super.onDidReceiveSettings` or
  * `super.onWillDisappear`, so an abandoned handler can reach {@link appear},
  * {@link receive} or {@link disappear} after its appearance has ended and the
- * next one has begun. Such a call is ignored, logged at debug: the record, its
- * probe and the parked writes belong to the next appearance, or, after a
- * disappear with no re-appear, to no live context at all.
+ * next one has begun. A late appear or receive is ignored, logged at debug: it
+ * would put an ended appearance's settings in the record. A disappear is
+ * ignored only when the record belongs to a later appearance that is still
+ * current; otherwise it clears, so an ordinary disappear with a re-appear
+ * already queued behind it still drops the ended appearance's record.
+ *
+ * The record keeps a second probe for that: the `hasAppearanceEnded` of the
+ * event whose delivered settings it last took. While it reads true, the
+ * record is an ended appearance's (its disappear never reached the base, or
+ * the next appear has not yet), and {@link update} treats the context as
+ * having no record, until an appear or receive of the current appearance
+ * replaces it. {@link get} still returns it, so a handler of the ended
+ * appearance that is still running keeps reading its settings to draw.
  *
  * Updaters must be pure: they may run again on newer settings. One that throws
  * on a re-run is logged and skipped, so the others still run.
@@ -106,6 +116,16 @@ export class ContextSettings {
    * the record has not yet taken.
    */
   private readonly probes = new Map<string, () => boolean>();
+  /**
+   * Per context, the `hasAppearanceEnded` of the event whose settings the
+   * record last took from the host (#1824): set by {@link appear} and
+   * {@link receive} when they are not ignored (an appear and a receive of one
+   * appearance answer alike, so a receive refreshing it is exact, and lets a
+   * later receive recover a record left by an ended appearance), never by a
+   * plugin write; dropped with the record. Absent when that event carried
+   * none, which counts as not ended.
+   */
+  private readonly appearanceProbes = new Map<string, () => boolean>();
   private readonly parked = new Map<string, ContextSettingsUpdater[]>();
   private readonly logger: () => ILogger;
 
@@ -129,7 +149,8 @@ export class ContextSettings {
 
   /**
    * The context appeared: its record starts as the settings the host
-   * delivered, with `ev`'s `isSuperseded` as its probe, and any write still
+   * delivered, with `ev`'s `isSuperseded` and `hasAppearanceEnded` as its
+   * probes, and any write still
    * parked for it is dropped, since it was computed for an earlier
    * appearance. A write an abandoned handler of that earlier appearance makes
    * after this call is dropped by {@link update}, never parked (#1824).
@@ -147,7 +168,8 @@ export class ContextSettings {
 
   /**
    * The host delivered new settings: they replace the record, with `ev`'s
-   * `isSuperseded` as its probe, then the writes parked for the context are
+   * `isSuperseded` and `hasAppearanceEnded` as its probes, then the writes
+   * parked for the context are
    * re-run against them through {@link update} with `ev`, one at a time, in
    * the order they were parked (#1824):
    *
@@ -166,7 +188,7 @@ export class ContextSettings {
    * the re-runs have been sent; never rejects.
    *
    * Ignored, logged at debug, when `ev`'s appearance has already ended: it
-   * neither replaces the record nor its probe, and re-runs nothing.
+   * neither replaces the record nor its probes, and re-runs nothing.
    */
   async receive(ev: IDeckEvent<unknown>): Promise<void> {
     const contextId = ev.action.id;
@@ -203,21 +225,30 @@ export class ContextSettings {
   }
 
   /**
-   * The context disappeared (`ev` is its `willDisappear`): its record, its
-   * probe and any parked write are dropped.
+   * The context disappeared (`ev` is its `willDisappear`): its record, both
+   * probes and any parked write are dropped.
    *
-   * Ignored, logged at debug, when `ev`'s appearance has already ended — a
-   * later `willAppear` of the context has arrived, so a disappear reaching
-   * here late (its handler awaited before it, and was abandoned) would drop
-   * the next appearance's record.
+   * Ignored, logged at debug, only when `ev`'s appearance has ended **and**
+   * the record belongs to a later appearance that is still current: the
+   * handler awaited before reaching here, was abandoned, and the next
+   * appearance's appear or receive has already run. A disappear whose
+   * re-appear has merely arrived (queued behind it, as in an ordinary page
+   * flip) finds the record still its own appearance's and clears it.
    */
   disappear(ev: IDeckEvent<unknown>): void {
     const contextId = ev.action.id;
 
-    if (this.ignoredAsEnded("disappear", ev)) return;
+    if (this.fromEndedAppearance(ev) && this.records.has(contextId) && !this.recordFromEndedAppearance(contextId)) {
+      this.logger().debug(
+        `Settings disappear for ${contextId} ignored: the record belongs to a later appearance that is still current`,
+      );
+
+      return;
+    }
 
     this.records.delete(contextId);
     this.probes.delete(contextId);
+    this.appearanceProbes.delete(contextId);
     this.parked.delete(contextId);
   }
 
@@ -227,8 +258,14 @@ export class ContextSettings {
    * only when it wrote now; never rejects for the write itself (a throw from
    * `updater` is the caller's).
    *
-   * 1. No record — the context never appeared or has disappeared: nothing is
-   *    written.
+   * 1. No record — the context never appeared or has disappeared, or the
+   *    record is an ended appearance's (its appearance probe reads true: the
+   *    disappear never reached the base, or the next appearance's appear has
+   *    not yet): nothing is written. Checked before the event's own
+   *    appearance, because it is the more basic fact (there is no live
+   *    record to write onto, whichever appearance the event belongs to), and
+   *    a write for a current event onto that record would send an ended
+   *    appearance's settings back to the host.
    * 2. `ev.hasAppearanceEnded?.()` — the appearance `ev` belongs to has ended
    *    (#1824): nothing is written and nothing is parked. The updater is
    *    dropped without being run, logged at debug, since it was computed for
@@ -262,6 +299,14 @@ export class ContextSettings {
 
     if (current === undefined) {
       this.logger().debug(`Settings write for ${contextId} skipped: it has no settings record (not live)`);
+
+      return false;
+    }
+
+    if (this.recordFromEndedAppearance(contextId)) {
+      this.logger().debug(
+        `Settings write for ${contextId} skipped: its settings record is from an appearance that has ended (not live)`,
+      );
 
       return false;
     }
@@ -313,8 +358,16 @@ export class ContextSettings {
     return ev.hasAppearanceEnded?.() === true;
   }
 
-  /** {@link fromEndedAppearance} for a lifecycle call, logging the call it ignores. */
-  private ignoredAsEnded(call: "appear" | "receive" | "disappear", ev: IDeckEvent<unknown>): boolean {
+  /**
+   * Whether the record of `contextId` holds an ended appearance's settings:
+   * its appearance probe reads true. A record without one is current.
+   */
+  private recordFromEndedAppearance(contextId: string): boolean {
+    return this.appearanceProbes.get(contextId)?.() === true;
+  }
+
+  /** {@link fromEndedAppearance} for an appear or receive, logging the call it ignores. */
+  private ignoredAsEnded(call: "appear" | "receive", ev: IDeckEvent<unknown>): boolean {
     if (!this.fromEndedAppearance(ev)) return false;
 
     this.logger().debug(`Settings ${call} for ${ev.action.id} ignored: it comes from an appearance that has ended`);
@@ -322,7 +375,10 @@ export class ContextSettings {
     return true;
   }
 
-  /** The record takes `ev`'s delivered settings, and its probe `ev`'s `isSuperseded` (or none). */
+  /**
+   * The record takes `ev`'s delivered settings, and its probes `ev`'s
+   * `isSuperseded` and `hasAppearanceEnded` (or none).
+   */
   private take(ev: IDeckEvent<unknown>): void {
     const contextId = ev.action.id;
 
@@ -330,6 +386,9 @@ export class ContextSettings {
 
     if (ev.isSuperseded === undefined) this.probes.delete(contextId);
     else this.probes.set(contextId, ev.isSuperseded);
+
+    if (ev.hasAppearanceEnded === undefined) this.appearanceProbes.delete(contextId);
+    else this.appearanceProbes.set(contextId, ev.hasAppearanceEnded);
   }
 
   /** The first updater parked for `contextId`, taken off its queue; `undefined` when none is. */

@@ -151,6 +151,11 @@ class OrderedHost {
     expect(this.handlerErrors).toEqual([]);
   }
 
+  /** The handler errors so far, taken, for a test whose handler throws on purpose. */
+  takeHandlerErrors(): unknown[] {
+    return this.handlerErrors.splice(0);
+  }
+
   private deliver(context: string, kind: ContextEventKind, body: HandlerBody | undefined): void {
     // The frame's settings, as the host sends them at arrival.
     const settings = structuredClone(this.stored.get(context) ?? {});
@@ -855,6 +860,8 @@ describe("ContextSettings", () => {
     describe("a lifecycle call from an ended appearance (#1824)", () => {
       const ignored = (call: string): string =>
         `Settings ${call} for ctx ignored: it comes from an appearance that has ended`;
+      const disappearIgnored =
+        "Settings disappear for ctx ignored: the record belongs to a later appearance that is still current";
 
       it("a late appear of appearance 1 leaves appearance 2's record and parked writes intact", async () => {
         const host = new OrderedHost();
@@ -957,7 +964,7 @@ describe("ContextSettings", () => {
         beforeSuper.open();
         await settle();
 
-        expect(host.logger.debug).toHaveBeenCalledWith(ignored("disappear"));
+        expect(host.logger.debug).toHaveBeenCalledWith(disappearIgnored);
         expect(host.settings.get("ctx")).toEqual({ mode: "two" });
 
         host.input("ctx", async (ev) => {
@@ -995,7 +1002,7 @@ describe("ContextSettings", () => {
 
         expect(host.settings.get("ctx")).toBeUndefined();
         expect(host.settings.parkedCount).toBe(0);
-        expect(host.logger.debug).not.toHaveBeenCalledWith(ignored("disappear"));
+        expect(host.logger.debug).not.toHaveBeenCalledWith(disappearIgnored);
 
         host.releaseSends();
         await settle();
@@ -1025,8 +1032,108 @@ describe("ContextSettings", () => {
         // its disappear was not ignored.
         expect(parked).toHaveBeenCalledOnce();
         expect(host.settings.get("ctx")).toEqual({ mode: "key", promoted: true });
-        expect(host.logger.debug).not.toHaveBeenCalledWith(ignored("disappear"));
+        expect(host.logger.debug).not.toHaveBeenCalledWith(disappearIgnored);
         expect(host.logger.debug).not.toHaveBeenCalledWith(ignored("appear"));
+        host.expectNoHandlerErrors();
+      });
+
+      it("an in-order disappear with a re-appear queued behind it clears the record before the re-appear runs", async () => {
+        const host = new OrderedHost();
+        const beforeSuper = gate();
+        const original = host.settings.disappear.bind(host.settings);
+        const afterDisappear: unknown[] = [];
+
+        vi.spyOn(host.settings, "disappear").mockImplementation((ev) => {
+          original(ev);
+          afterDisappear.push(host.settings.get("ctx"));
+        });
+
+        host.appear("ctx", { mode: "one" });
+        await settle();
+        // An ordinary page flip: the disappear awaits briefly before its base
+        // call (a binding release), and the re-appear arrives meanwhile, so
+        // the disappear's own token has ended by the time it reaches the base.
+        host.holdNextBeforeRecord = beforeSuper.promise;
+        host.disappear("ctx");
+        host.appear("ctx", { mode: "two" });
+        beforeSuper.open();
+        await settle();
+
+        expect(afterDisappear).toEqual([undefined]);
+        expect(host.logger.debug).not.toHaveBeenCalledWith(disappearIgnored);
+        expect(host.settings.get("ctx")).toEqual({ mode: "two" });
+        host.expectNoHandlerErrors();
+      });
+
+      it("with the re-appear abandoned before its base call, an input of appearance 2 sends nothing", async () => {
+        const host = new OrderedHost();
+        const appearHeld = gate();
+
+        host.appear("ctx", { mode: "one" });
+        await settle();
+        host.disappear("ctx");
+        // Appearance 2's appear awaits before its base call (a key-style seed)
+        // past the limit, so the input behind it runs first.
+        host.holdNextBeforeRecord = appearHeld.promise;
+        host.appear("ctx", { mode: "two" });
+        host.input("ctx", async (ev) => {
+          await host.settings.update(ev, put("pressed", 1));
+        });
+        await vi.advanceTimersByTimeAsync(CONTEXT_EVENT_WAIT_LIMIT_MS);
+        await settle();
+
+        expect(host.sent).toEqual([]);
+        expect(host.logger.debug).toHaveBeenCalledWith(
+          "Settings write for ctx skipped: it has no settings record (not live)",
+        );
+
+        // The appear reaches its base call at last; a later input writes onto it.
+        appearHeld.open();
+        await settle();
+        host.input("ctx", async (ev) => {
+          await host.settings.update(ev, put("pressed", 1));
+        });
+        await settle();
+
+        expect(host.sent).toEqual([{ mode: "two", pressed: 1 }]);
+        host.expectNoHandlerErrors();
+      });
+
+      it("a disappear that threw before its base call leaves an ended record no write uses, until a receive recovers it", async () => {
+        const host = new OrderedHost();
+        const appearHeld = gate();
+
+        host.appear("ctx", { mode: "one" });
+        await settle();
+        host.disappear("ctx", () => {
+          throw new Error("teardown failed");
+        });
+        host.holdNextBeforeRecord = appearHeld.promise;
+        host.appear("ctx", { mode: "two" });
+        host.input("ctx", async (ev) => {
+          await host.settings.update(ev, put("pressed", 1));
+        });
+        await vi.advanceTimersByTimeAsync(CONTEXT_EVENT_WAIT_LIMIT_MS);
+        await settle();
+
+        expect(host.takeHandlerErrors()).toEqual([new Error("teardown failed")]);
+        // The record is still appearance 1's: get still returns it, for a
+        // handler of that appearance still drawing, but no write uses it.
+        expect(host.settings.get("ctx")).toEqual({ mode: "one" });
+        expect(host.sent).toEqual([]);
+        expect(host.logger.debug).toHaveBeenCalledWith(
+          "Settings write for ctx skipped: its settings record is from an appearance that has ended (not live)",
+        );
+
+        // Appearance 2's PI change replaces the record, and a later write goes through.
+        host.piWrite("ctx", { mode: "two", car: 2 });
+        await settle();
+        host.input("ctx", async (ev) => {
+          await host.settings.update(ev, put("pressed", 1));
+        });
+        await settle();
+
+        expect(host.sent).toEqual([{ mode: "two", car: 2, pressed: 1 }]);
         host.expectNoHandlerErrors();
       });
     });

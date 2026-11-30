@@ -148,10 +148,12 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    * Each live context's newest raw settings, write-through (#1599, #1761):
    * set by `onWillAppear` and `onDidReceiveSettings` and by every
    * {@link updateSettings} write, dropped on `onWillDisappear`, with the
-   * writes parked behind a newer settings event. Each of the three lifecycle
-   * calls is ignored when its event's appearance has already ended (#1824): a
-   * subclass that awaits before calling `super` and is abandoned must not
-   * overwrite or drop the next appearance's record.
+   * writes parked behind a newer settings event (#1824): a subclass may await
+   * before calling `super`, so an appear or settings change whose appearance
+   * has already ended is ignored, and a disappear is ignored only when the
+   * record belongs to a later appearance that is still current; a record an
+   * ended appearance left behind takes no write until the current
+   * appearance's appear or settings change replaces it.
    */
   private readonly contextSettings = new ContextSettings(() => this.logger);
 
@@ -391,7 +393,8 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    * event's own snapshot, and never over a newer change (#1761). Resolves to
    * `true` only when it wrote now; it never rejects for the write.
    *
-   * - A context with no record (never appeared, or disappeared) gets no write.
+   * - A context with no record (never appeared, or disappeared), or whose
+   *   record an ended appearance left behind (#1824), gets no write.
    * - `update` returns the whole new object, or `undefined` when the settings
    *   already hold the change, which writes nothing. It must be pure: it may
    *   run again later, on newer settings.
@@ -916,10 +919,11 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
 
   /**
    * Called when the action disappears from the device.
-   * Cleans up stored context. The context's settings record is dropped only
-   * while `ev`'s appearance is still the current one (#1824): a disappear
-   * reaching here after a later `willAppear` arrived, its handler having
-   * awaited before calling `super` and been abandoned, leaves the next
+   * Cleans up stored context. The context's settings record is dropped unless
+   * it already belongs to a later appearance that is still current (#1824): a
+   * disappear whose re-appear is only queued behind it still clears, while one
+   * reaching here after the next appearance's appear or settings change ran
+   * (its handler awaited before calling `super` and was abandoned) leaves that
    * appearance's record alone.
    *
    * Subclasses should call `super.onWillDisappear(ev)` if they override this.

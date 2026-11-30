@@ -2015,7 +2015,7 @@ describe("BaseAction settings writes against the newest settings (#1761)", () =>
       await run();
 
       expect(logger.debug).toHaveBeenCalledWith(
-        "Settings disappear for ctx ignored: it comes from an appearance that has ended",
+        "Settings disappear for ctx ignored: the record belongs to a later appearance that is still current",
       );
       expect(action.settingsOf("ctx")).toEqual({ mode: "two" });
 
