@@ -6749,9 +6749,7 @@ describe("bash's noclobber redirection `>|` is one output redirection (#1821)", 
   it("still reaches the merge gate past a >| redirection, as past >", () => {
     expect(deny(`x >| f && gh pr merge 7 --admin`)).toMatch(OWN);
     expect(deny(`x > f && gh pr merge 7 --admin`)).toMatch(OWN);
-    // The gate's own concurrency check (`CONCURRENT` in merge-gate.mjs) still
-    // reads the `|` of `>|` as a pipe: a deny either way, never a pass.
-    deny(`gh pr merge 7 --squash >| out`);
+    expect(deny(`gh pr merge 7 --squash >| out`)).toMatch(/Could not read the PR "7"/);
     expect(deny(`gh pr merge 7 --squash > out`)).toMatch(/Could not read the PR "7"/);
   });
 

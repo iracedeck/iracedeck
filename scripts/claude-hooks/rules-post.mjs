@@ -3,6 +3,7 @@
  * next" or "what the model must be told". The entry points in
  * `post-edit.mjs` / `post-bash.mjs` execute them.
  */
+import { BAR } from "./shell-lexer.mjs";
 
 /**
  * Generators whose committed output a freshness test guards. Editing the
@@ -194,6 +195,11 @@ export function pickCreated(found, ageOf) {
   return { picked, unsure };
 }
 
+/** A `|` that is a pipe or half of `||`, never the `|` of a `>|` redirection ({@link BAR}, #1821). */
+const PIPE_BAR = new RegExp(BAR, "g");
+/** Where a `gh issue create`'s own arguments end ({@link issueCreateRepos}): a separator, a paren, or a `|` that is no `>|`'s (#1821). */
+const CREATE_END = new RegExp(String.raw`[;&\n)]|${BAR}`);
+
 /**
  * The `GH_REPO` that reaches a command: the caller passes the text ahead of
  * the command, and its masked twin (`trustedMask`, same length) so an
@@ -210,7 +216,9 @@ export function pickCreated(found, ageOf) {
 export function assignedGhRepo(command, masked = command) {
   const raw = String(command ?? "");
   const text = String(masked ?? "");
-  const ownStart = Math.max(...[";", "&", "|", "\n", "(", ")"].map((c) => text.lastIndexOf(c))) + 1;
+  // A pipe ends the command before it; the `|` of a `>|` redirection does not (#1821).
+  const pipe = [...text.matchAll(PIPE_BAR)].at(-1)?.index ?? -1;
+  const ownStart = Math.max(pipe, ...[";", "&", "\n", "(", ")"].map((c) => text.lastIndexOf(c))) + 1;
   const bareExports = [...text.matchAll(/\b(?:export|(?:declare|typeset)\s+-x)\s+GH_REPO\b(?!\s*=)/g)];
   const exportedUpTo = bareExports.length ? bareExports.at(-1).index : -1;
   // Keyed by where the value starts, so `$env:GH_REPO=` matched by both forms counts once.
@@ -285,7 +293,7 @@ export function issueCreateRepos(command, masked = command) {
   const text = String(masked ?? "");
   return [...text.matchAll(/\bgh\s+issue\s+create\b/g)].map((m) => {
     const start = m.index + m[0].length;
-    const stop = text.slice(start).search(/[;&|\n)]/);
+    const stop = text.slice(start).search(CREATE_END);
     const end = stop < 0 ? text.length : start + stop;
     const flags = [...text.slice(start, end).matchAll(/(?:^|\s)(?:-R|--repo)(?:=|\s+)?(?=\S)/g)];
     const named = flags.length

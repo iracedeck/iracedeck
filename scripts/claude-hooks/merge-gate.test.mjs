@@ -1888,3 +1888,44 @@ if (path.basename(process.execPath).replace(/\\.exe$/i, "") === "gh") {
     expect(fire(["ci-test"], { rules }).permissionDecisionReason).toMatch(/could not read the head's check runs/);
   });
 });
+
+// #1821: bash's `>|` is an output redirection, as `>` is: its `|` runs nothing
+// beside the merge, and a bare `>|` takes the next word as its target.
+describe("a merge with a >| redirection (#1821)", () => {
+  const head = "1111111111111111111111111111111111111111";
+  // Green only for PR 7, so a merge whose ref the gate misreads fails closed.
+  const green = (ref) =>
+    ref === "7"
+      ? {
+          number: 7,
+          url: "https://github.com/iracedeck/iracedeck/pull/7",
+          state: "OPEN",
+          headRefOid: head,
+          headRefName: "ir-7",
+          reviewDecision: "APPROVED",
+          mergeStateStatus: "CLEAN",
+          statusCheckRollup: [
+            { __typename: "CheckRun", name: "Tests", status: "COMPLETED", conclusion: "SUCCESS" },
+            { __typename: "StatusContext", context: "CodeRabbit", state: "SUCCESS" },
+          ],
+          reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", commit: { oid: head } }],
+        }
+      : undefined;
+  const pin = `--squash --match-head-commit ${head}`;
+
+  it.each([">", ">|", "2>", "2>|"])("reads the PR checks of a merge redirected with %s, as with >", (op) => {
+    passes(`gh pr merge 7 ${pin} ${op} out.log`, ctx({ prView: green }));
+    passes(`gh pr merge 7 ${pin} ${op}out.log`, ctx({ prView: green }));
+  });
+
+  it.each([">", ">|", "2>", "2>|"])("reads the PR after a bare %s and its target", (op) =>
+    passes(`gh pr merge ${op} out.log 7 ${pin}`, ctx({ prView: green })),
+  );
+
+  it("still refuses a pipe beside the merge, past a >| redirection", () => {
+    const OWN = /Run `gh pr merge` as its own command/;
+    expect(deny(`gh pr merge 7 ${pin} >| out.log | cat`, ctx({ prView: green }))).toMatch(OWN);
+    expect(deny(`gh pr merge 7 ${pin} >|| cat`, ctx({ prView: green }))).toMatch(OWN);
+    expect(deny(`gh pr merge 7 ${pin} \\>| cat`, ctx({ prView: green }))).toMatch(OWN);
+  });
+});

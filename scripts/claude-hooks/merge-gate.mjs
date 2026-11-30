@@ -12,6 +12,7 @@ import { FULL_SHA, rangeChain, readSummary } from "./coderabbit-summary.mjs";
 import { frontmatterChanged, hasConfigFrontmatter, isNoReviewPath, NO_REVIEW_PATHS } from "./no-review-paths.mjs";
 import { assignedGhRepo, HOME_REPO, isHomeRepo, mergeRepo, repoOfUrl } from "./rules-post.mjs";
 import {
+  BAR,
   cdsAhead,
   CHAIN_AND_BACKGROUND,
   cmd,
@@ -47,10 +48,11 @@ export const coderabbitReviews = (reviews) =>
 export const GH_PR_MERGE = /\bgh\s+pr\s+merge\b/;
 /**
  * What runs a command beside the merge rather than before or after it: a pipe
- * (`|`, `|&`, not `||`), or a lone `&` that backgrounds one (not `&&`, nor a
+ * (`|`, `|&`, not `||`, nor the `|` of a `>|` redirection, #1821, whose `>||`
+ * is `>|` and a pipe), or a lone `&` that backgrounds one (not `&&`, nor a
  * redirect's `>&`, `<&` or `&>`).
  */
-const CONCURRENT = /(?<!\|)\|(?!\|)|(?<![<>&|])&(?![>&])/;
+const CONCURRENT = new RegExp(String.raw`(?<!${BAR})${BAR}(?!\|)|(?<![<>&|])&(?![>&])`);
 /** The wrappers a merge's own prefix may carry, without options of their own. */
 const MERGE_PREFIX_WORDS = new Set(["!", "command", "env", "exec", "nohup", "time"]);
 
@@ -262,8 +264,8 @@ export function parseMerge({ raw, flat, trusted }) {
     const t = tokens[k];
     if (t.word.startsWith("#")) break;
     if (/^\d*[<>]/.test(t.shape)) {
-      // A redirection; a bare operator takes the next word as its target.
-      if (/^\d*(?:[<>]{1,3}-?|[<>]&)$/.test(t.shape)) k++;
+      // A redirection; a bare operator, `>|` included (#1821), takes the next word as its target.
+      if (/^\d*(?:[<>]{1,3}-?|[<>]&|>\|)$/.test(t.shape)) k++;
       continue;
     }
     if (!t.shape.startsWith("-")) {

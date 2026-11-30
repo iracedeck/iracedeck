@@ -128,3 +128,30 @@ describe("the post-hook's repository readers read every spelling of gh", () => {
     expect(assignedGhRepo(command.slice(0, at), text.slice(0, at))).toBe("a/b");
   });
 });
+
+// #1821: bash's `>|` is an output redirection, as `>` is: its `|` ends no
+// command, so a create's `-R` past one, or a `GH_REPO` ahead of one, is still
+// the create's. Read as a pipe, the default repository stood in, and a card of
+// the same number on this board could move.
+describe("the post-hook's repository readers read past a >| redirection (#1821)", () => {
+  const repos = (command) => issueCreateRepos(command, trustedMask(command));
+
+  it.each([">", ">|", "2>", "2>|"])("reads a create's -R past %s and its target", (op) => {
+    expect(repos(`gh issue create --title x ${op} out.log -R other/repo`)).toEqual(["other/repo"]);
+    expect(repos(`gh issue create --title x ${op}out.log --repo other/repo`)).toEqual(["other/repo"]);
+  });
+
+  it.each([">", ">|", "2>", "2>|"])("reads a GH_REPO ahead of %s as the create's", (op) => {
+    expect(repos(`GH_REPO=other/repo ${op} out.log gh issue create --title x`)).toEqual(["other/repo"]);
+    const command = `GH_REPO=other/repo ${op}out.log gh pr merge 7 --squash`;
+    const text = trustedMask(command);
+    const at = programStart(command, text.indexOf("gh pr merge"));
+    expect(assignedGhRepo(command.slice(0, at), text.slice(0, at))).toBe("other/repo");
+  });
+
+  it("still ends the create, and the assignment's command, at a pipe", () => {
+    expect(repos(`gh issue create --title x >| out.log | cat -R other/repo`)).toEqual([undefined]);
+    expect(repos(`GH_REPO=other/repo cat >| out.log | gh issue create --title x`)).toEqual([undefined]);
+    expect(repos(`GH_REPO=other/repo cat >|| gh issue create --title x`)).toEqual([undefined]);
+  });
+});
