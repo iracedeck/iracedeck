@@ -300,39 +300,113 @@ describe("withUsageCounting — counting", () => {
     expect(recorder.knowsContext("k")).toBe(false);
   });
 
-  it("off: one read of `enabled` per event, and nothing else touched or recorded", () => {
-    let reads = 0;
-    const touched: string[] = [];
+  /** A counter that is off, logging every read and call; `contextSeen` and `contextDisappeared` are no-ops. */
+  function offCounter() {
+    const log = { reads: 0, touched: [] as string[], deferred: [] as Array<() => unknown> };
     const counter = new Proxy({} as UsageCounter, {
       get(_target, property) {
         if (property === "enabled") {
-          reads += 1;
+          log.reads += 1;
 
           return false;
         }
 
-        touched.push(String(property));
+        log.touched.push(String(property));
+
+        if (property === "contextSeen")
+          return (_context: string, describe: () => unknown) => log.deferred.push(describe);
+
+        if (property === "contextDisappeared") return () => {};
 
         return () => {
           throw new Error(`touched ${String(property)}`);
         };
       },
     });
-    const handler = { onKeyDown: vi.fn(async () => {}), onWillAppear: vi.fn(async () => {}) };
+
+    return { log, counter };
+  }
+
+  it("off: a press, a turn or a touch is one read of `enabled`, and nothing else touched", () => {
+    const { log, counter } = offCounter();
+    const handler = { onKeyDown: vi.fn(async () => {}) };
     const wrapped = withUsageCounting<unknown>(handler, DESCRIPTOR, counter);
 
-    void wrapped.onWillAppear!(ev());
-    void wrapped.onDidReceiveSettings!(ev());
     void wrapped.onKeyDown!(ev());
     void wrapped.onDialDown!(ev());
     void wrapped.onDialRotate!(rotateEv(2));
     void wrapped.onTouchTap!(touchEv());
-    void wrapped.onWillDisappear!(ev());
 
-    expect(reads).toBe(7);
-    expect(touched).toEqual([]);
+    expect(log.reads).toBe(4);
+    expect(log.touched).toEqual([]);
     expect(handler.onKeyDown).toHaveBeenCalledTimes(1);
-    expect(handler.onWillAppear).toHaveBeenCalledTimes(1);
+  });
+
+  it("off: an appear, a settings change and a disappear reach the recorder, the description deferred and unparsed", () => {
+    const { log, counter } = offCounter();
+    const safeParse = vi.spyOn(Settings, "safeParse");
+    const handler = { onWillAppear: vi.fn(async () => {}) };
+    const wrapped = withUsageCounting<unknown>(handler, DESCRIPTOR, counter);
+
+    try {
+      void wrapped.onWillAppear!(ev("k", { mode: "add-fuel" }));
+      void wrapped.onDidReceiveSettings!(ev("k", { mode: "clear-fuel" }));
+      void wrapped.onWillDisappear!(ev("k"));
+
+      expect(log.touched).toEqual(["contextSeen", "contextSeen", "contextDisappeared"]);
+      expect(safeParse).not.toHaveBeenCalled();
+      expect(handler.onWillAppear).toHaveBeenCalledTimes(1);
+
+      // Called later (an opt-in), the description reads the event as it was.
+      expect(log.deferred[1]()).toMatchObject({ context: "k", mode: "clear-fuel", settings: { mode: "clear-fuel" } });
+      expect(safeParse).toHaveBeenCalledTimes(1);
+    } finally {
+      safeParse.mockRestore();
+    }
+  });
+
+  it("off: the deferred description reads a copy of the settings, not what the handler did to them", () => {
+    const { log, counter } = offCounter();
+    const handler = {
+      onWillAppear: vi.fn(async (event: IDeckEvent<unknown>) => {
+        (event.payload.settings as { mode: string }).mode = "clear-fuel";
+      }),
+    };
+    const wrapped = withUsageCounting<unknown>(handler, DESCRIPTOR, counter);
+
+    void wrapped.onWillAppear!(ev("k", { mode: "add-fuel" }));
+
+    expect(log.deferred[0]()).toMatchObject({ mode: "add-fuel" });
+  });
+
+  it("off then on: a context that appeared while off counts under the mode it was last given", () => {
+    const { recorder, wrapped } = setup();
+
+    recorder.enabled = false;
+    void wrapped.onWillAppear!(ev("k", { mode: "add-fuel" }));
+    void wrapped.onDidReceiveSettings!(ev("k", { mode: "clear-fuel" }));
+    void wrapped.onKeyDown!(ev("k", { mode: "clear-fuel" }));
+    expect(recorder.aggregate.presses).toEqual([]);
+    expect(recorder.aggregate.layout).toEqual([]);
+
+    recorder.enabled = true;
+    recorder.recordLiveContexts();
+    void wrapped.onKeyDown!(ev("k", { mode: "add-fuel" }));
+
+    expect(recorder.aggregate.presses).toEqual([
+      { action: "fuel-service", mode: "clear-fuel", surface: "key", length: "no-session", count: 1 },
+    ]);
+    expect(recorder.aggregate.layout.map((l) => l.mode)).toEqual(["clear-fuel"]);
+  });
+
+  it("off then on: a context that left while off is not on the deck", () => {
+    const { recorder, wrapped } = setup();
+
+    void wrapped.onWillAppear!(ev("k"));
+    recorder.enabled = false;
+    void wrapped.onWillDisappear!(ev("k"));
+
+    expect(recorder.knowsContext("k")).toBe(false);
   });
 
   it("off records nothing into a real recorder; on (the positive control) records", () => {
@@ -354,6 +428,9 @@ describe("withUsageCounting — counting", () => {
     const counter: UsageCounter = {
       enabled: true,
       knowsContext: () => true,
+      contextSeen: () => {
+        throw new Error("seen");
+      },
       contextAppeared: () => {
         throw new Error("appear");
       },

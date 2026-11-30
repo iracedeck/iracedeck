@@ -1,3 +1,4 @@
+import { silentLogger } from "@iracedeck/logger";
 import type { SessionReportV1 } from "@iracedeck/usage-report";
 import { describe, expect, it, vi } from "vitest";
 
@@ -196,6 +197,62 @@ describe("UsageRecorder — counts and the session length key", () => {
 
     expect(recorder.aggregate).toEqual(createDayAggregate("2026-11-30"));
     expect(recorder.isDirty()).toBe(false);
+  });
+
+  it("off: tracks the deck undescribed; recording it describes each context once", () => {
+    const recorder = createRecorder(createFakeClock());
+    const describe = vi.fn(() => appearance({ context: "k", mode: "clear-fuel" }));
+
+    recorder.enabled = false;
+    recorder.contextSeen("k", describe);
+    recorder.contextSeen("gone", () => appearance({ context: "gone" }));
+    recorder.contextDisappeared("gone");
+    recorder.discardDay();
+
+    expect(describe).not.toHaveBeenCalled();
+    expect(recorder.knowsContext("k")).toBe(true);
+    expect(recorder.knowsContext("gone")).toBe(false);
+    expect(recorder.aggregate.layout).toEqual([]);
+
+    recorder.enabled = true;
+    recorder.recordLiveContexts();
+    recorder.recordLiveContexts();
+    recorder.press("k", "key");
+
+    expect(describe).toHaveBeenCalledTimes(1);
+    expect(recorder.aggregate.layout).toEqual([
+      { action: "fuel-service", mode: "clear-fuel", surface: "key", contexts: ["k"] },
+    ]);
+    expect(recorder.aggregate.presses).toEqual([
+      { action: "fuel-service", mode: "clear-fuel", surface: "key", length: "no-session", count: 1 },
+    ]);
+  });
+
+  it("a deferred description that throws forgets the context and never reaches the caller", () => {
+    const logged: string[] = [];
+    const recorder = createRecorder(createFakeClock(), {
+      logger: { ...silentLogger, debug: (message: string) => void logged.push(message) },
+    });
+
+    recorder.enabled = false;
+    recorder.contextSeen("bad", () => {
+      throw new Error("migration");
+    });
+    recorder.contextSeen("good", () => appearance({ context: "good" }));
+    recorder.enabled = true;
+
+    expect(() => recorder.recordLiveContexts()).not.toThrow();
+    expect(recorder.knowsContext("bad")).toBe(false);
+    expect(recorder.aggregate.layout.flatMap((l) => l.contexts)).toEqual(["good"]);
+    expect(logged).toEqual([expect.stringContaining("migration")]);
+  });
+
+  it("on: contextSeen describes and records at once", () => {
+    const recorder = createRecorder(createFakeClock());
+
+    recorder.contextSeen("ctx-1", () => appearance());
+
+    expect(recorder.aggregate.layout).toHaveLength(1);
   });
 
   it("marks itself dirty on a count and clean on request", () => {

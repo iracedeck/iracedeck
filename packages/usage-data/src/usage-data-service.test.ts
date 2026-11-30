@@ -3,6 +3,7 @@ import {
   USAGE_DATA_CONSENT_SCOPE_KEY,
   USAGE_DATA_ENABLED_KEY,
 } from "@iracedeck/app-constants";
+import type { IDeckActionContext, IDeckActionHandler, IDeckEvent } from "@iracedeck/deck-core";
 import type { ILogger } from "@iracedeck/logger";
 import { createFileSettingsStore, createMemorySettingsStore, type SettingsStore } from "@iracedeck/settings";
 import { InstallReportV1Schema, UsageEnvelopeV1Schema } from "@iracedeck/usage-report";
@@ -10,6 +11,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 import { createDayAggregate } from "./day-aggregate.js";
 import { USAGE_DEV_SEND_NOW_ENV } from "./dev-send-now.js";
@@ -17,6 +19,7 @@ import { packEnvelope } from "./queue.js";
 import { sealDay } from "./seal.js";
 import { USAGE_ENDPOINT_ENV } from "./sender.js";
 import { DAY_MS } from "./time.js";
+import type { KeyedUsageActionDescriptor } from "./types.js";
 import {
   createUsageData,
   FIRST_SEND_DELAY_MS,
@@ -53,6 +56,7 @@ import {
   ID_C,
   json,
 } from "./usage-service-fakes.test-support.js";
+import { withUsageCounting } from "./with-usage-counting.js";
 
 // Pass-through spies, so the preview's cache can be held to how often it seals and packs.
 vi.mock("./seal.js", async (importOriginal) => {
@@ -557,6 +561,97 @@ describe("the day (§5.5)", () => {
 
     expect(h.store.saved.length).toBe(saves + 1);
     expect(h.file().today?.callouts[0].count).toBe(50);
+  });
+});
+
+describe("the deck's contexts across an opt-in (the live-context map, whatever the toggle)", () => {
+  const Settings = z.object({ mode: z.enum(["add-fuel", "clear-fuel"]).default("add-fuel") });
+  const parsed = vi.fn();
+  const DESCRIPTOR: KeyedUsageActionDescriptor = {
+    key: "fuel-service",
+    settings: Settings.superRefine(() => void parsed()),
+    mode: "mode",
+  };
+
+  const event = (id: string, mode: "add-fuel" | "clear-fuel" = "add-fuel"): IDeckEvent<unknown> => ({
+    action: { id, deviceId: "deck-a", deviceType: 7, isDial: () => false, isKey: () => true } as IDeckActionContext,
+    payload: { settings: { mode } },
+  });
+
+  const wrap = (h: Harness): IDeckActionHandler<unknown> => withUsageCounting({}, DESCRIPTOR, h.usage.recorder);
+
+  const layoutOf = (h: Harness): Array<[string, string, string[]]> =>
+    h.usage.recorder.aggregate.layout.map((l) => [l.action, l.mode, [...l.contexts].sort()]);
+
+  it("a key that appeared while off is in the day's layout from the opt-in, unpressed", async () => {
+    const h = harness({ settings: OFF });
+    const wrapped = wrap(h);
+
+    await h.start();
+    void wrapped.onWillAppear!(event("k1", "clear-fuel"));
+    h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: true });
+
+    expect(layoutOf(h)).toEqual([["fuel-service", "clear-fuel", ["k1"]]]);
+    expect(h.usage.recorder.aggregate.contextSettings).toEqual([
+      { context: "k1", action: "fuel-service", values: { mode: "clear-fuel" } },
+    ]);
+  });
+
+  it("a key removed or re-moded while off is seeded as it is now, and its presses count under its new mode", async () => {
+    const h = harness({ settings: ON, file: { installId: ID_A } });
+    const wrapped = wrap(h);
+
+    await h.start();
+    void wrapped.onWillAppear!(event("stays", "add-fuel"));
+    void wrapped.onWillAppear!(event("leaves", "add-fuel"));
+    h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: false });
+
+    void wrapped.onDidReceiveSettings!(event("stays", "clear-fuel"));
+    void wrapped.onWillDisappear!(event("leaves"));
+    h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: true });
+    // The press event's own settings name the old mode: the context as last seen decides.
+    void wrapped.onKeyDown!(event("stays", "add-fuel"));
+
+    expect(layoutOf(h)).toEqual([["fuel-service", "clear-fuel", ["stays"]]]);
+    expect(h.usage.recorder.aggregate.presses).toEqual([
+      { action: "fuel-service", mode: "clear-fuel", surface: "key", length: "no-session", count: 1 },
+    ]);
+  });
+
+  it("a key whose appear came before the start finished is in the restored day's layout", async () => {
+    const day = { ...createDayAggregate(TODAY), minutes: { plugin: 7, sim: 0 } };
+    const h = harness({ settings: ON, file: { installId: ID_A, today: day } });
+    const wrapped = wrap(h);
+    const starting = h.start();
+
+    void wrapped.onWillAppear!(event("early", "clear-fuel"));
+    await starting;
+
+    expect(layoutOf(h)).toEqual([["fuel-service", "clear-fuel", ["early"]]]);
+    expect(h.usage.recorder.aggregate.minutes.plugin).toBe(7);
+  });
+
+  it("an install that never opts in never parses a context's settings (positive control: the opt-in does)", async () => {
+    const h = harness({ settings: OFF });
+    const wrapped = wrap(h);
+
+    await h.start();
+    parsed.mockClear();
+
+    for (let i = 0; i < 5; i++) {
+      void wrapped.onWillAppear!(event(`k${i}`));
+      void wrapped.onDidReceiveSettings!(event(`k${i}`, "clear-fuel"));
+      void wrapped.onKeyDown!(event(`k${i}`));
+    }
+
+    void wrapped.onWillDisappear!(event("k4"));
+    expect(parsed).not.toHaveBeenCalled();
+    expect(h.usage.recorder.aggregate.layout).toEqual([]);
+
+    h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: true });
+
+    expect(parsed).toHaveBeenCalledTimes(4);
+    expect(layoutOf(h)).toEqual([["fuel-service", "clear-fuel", ["k0", "k1", "k2", "k3"]]]);
   });
 });
 

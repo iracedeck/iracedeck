@@ -9,16 +9,24 @@
  * `try`/`catch`: a throw in the recorder never reaches the handler, and the
  * press always happens.
  *
- * - `onWillAppear` and `onDidReceiveSettings` register the context: its action
- *   key, its mode (the key or dial mode field's closed value, `other`, or `-`),
- *   its surface (`isDial()`), `deviceType`, `deviceId` and reportable settings.
- * - `onWillDisappear` forgets it.
+ * - `onWillAppear` and `onDidReceiveSettings` register the context, on or off:
+ *   its action key, its mode (the key or dial mode field's closed value,
+ *   `other`, or `-`), its surface (`isDial()`), `deviceType`, `deviceId` and
+ *   reportable settings. While on it is described at once; while off the
+ *   recorder keeps the description deferred (the event's few facts and a copy
+ *   of its settings, no parse) until an opt-in records the deck, so the day
+ *   that begins then holds the deck as it is, an appear that came before the
+ *   service started included.
+ * - `onWillDisappear` forgets it, on or off.
  * - `onKeyDown`, `onDialDown` and `onTouchTap` count a press on their surface;
- *   `onDialRotate` adds the absolute ticks. A press on a context the recorder
- *   has not seen appear (usage data was switched on after it appeared)
- *   registers it from the press's own event first.
- * - While usage data is off, each event costs one read of
- *   `recorder.enabled`, and nothing else is touched.
+ *   `onDialRotate` adds the absolute ticks. Every context on the deck is known
+ *   to the recorder, so a press counts under the context as last seen; one it
+ *   does not know (its description threw) is registered from the press's own
+ *   event first.
+ * - While usage data is off, a press, a dial turn or a touch costs one read of
+ *   `recorder.enabled`, and nothing else is touched. An appear, a settings
+ *   change and a disappear are rare (a page or profile switch) and cost a map
+ *   write.
  *
  * The seven members that record are always defined, so an event is counted
  * whether or not the handler has that member; where it has none, the wrapper
@@ -80,9 +88,37 @@ function modePathOf(descriptor: KeyedUsageActionDescriptor, surface: LayoutSurfa
  * here, inside the wrapper's `try`/`catch`.
  */
 export function describeContext<T>(ev: IDeckEvent<T>, descriptor: KeyedUsageActionDescriptor): ContextAppearance {
+  return describeFacts(factsOf(ev, ev.payload.settings), descriptor);
+}
+
+/**
+ * What a description reads of an event. The deferred description of a context
+ * seen while off reads these, taken when the event happened, never the event
+ * itself, which the handler goes on to use.
+ */
+interface ContextFacts {
+  readonly id: string;
+  readonly surface: LayoutSurface;
+  readonly deviceType: IDeckEvent<unknown>["action"]["deviceType"];
+  readonly deviceId: IDeckEvent<unknown>["action"]["deviceId"];
+  readonly settings: unknown;
+}
+
+function factsOf<T>(ev: IDeckEvent<T>, settings: unknown): ContextFacts {
   const { action } = ev;
-  const surface: LayoutSurface = action.isDial() ? "dial" : "key";
-  const raw: unknown = ev.payload.settings ?? {};
+
+  return {
+    id: action.id,
+    surface: action.isDial() ? "dial" : "key",
+    deviceType: action.deviceType,
+    deviceId: action.deviceId,
+    settings,
+  };
+}
+
+function describeFacts(facts: ContextFacts, descriptor: KeyedUsageActionDescriptor): ContextAppearance {
+  const { surface } = facts;
+  const raw: unknown = facts.settings ?? {};
   const input = descriptor.migrate === undefined ? raw : descriptor.migrate(raw, surface);
   const parsed = descriptor.settings.safeParse(input ?? {});
   const settings = parsed.success ? parsed.data : undefined;
@@ -93,12 +129,12 @@ export function describeContext<T>(ev: IDeckEvent<T>, descriptor: KeyedUsageActi
       : reportedEnumValue(descriptor.settings, modePath, valueAt(settings, modePath));
 
   return {
-    context: action.id,
+    context: facts.id,
     action: descriptor.key,
     mode,
     surface,
-    deviceType: action.deviceType,
-    deviceId: action.deviceId,
+    deviceType: facts.deviceType,
+    deviceId: facts.deviceId,
     settings: settings === undefined ? {} : reportableValues(descriptor.settings, settings),
   };
 }
@@ -126,6 +162,39 @@ export function withUsageCounting<T>(
 
   const register = (ev: IDeckEvent<T>): void => recorder.contextAppeared(describeContext(ev, descriptor));
 
+  /**
+   * Keep the recorder's live contexts current, on or off (an appear or a
+   * settings change): never behind the `enabled` read, since a context that
+   * appears while off must be on the deck the opt-in records. The description
+   * is deferred while off: the recorder keeps it uncalled until an opt-in, so
+   * this costs a few reads and a copy of the settings, never a parse. The copy
+   * is taken now, since the handler goes on to use the event.
+   */
+  const seen = (ev: IDeckEvent<T>): void => {
+    try {
+      if (recorder.enabled) {
+        register(ev);
+
+        return;
+      }
+
+      const facts = factsOf(ev, structuredClone(ev.payload.settings));
+
+      recorder.contextSeen(facts.id, () => describeFacts(facts, descriptor));
+    } catch (err) {
+      recorder.countingFailed(err);
+    }
+  };
+
+  /** A context left the deck, on or off. */
+  const gone = (ev: IDeckEvent<T>): void => {
+    try {
+      recorder.contextDisappeared(ev.action.id);
+    } catch (err) {
+      recorder.countingFailed(err);
+    }
+  };
+
   const ensureKnown = (ev: IDeckEvent<T>): void => {
     if (!recorder.knowsContext(ev.action.id)) register(ev);
   };
@@ -144,19 +213,19 @@ export function withUsageCounting<T>(
     touchPressShape: handler.touchPressShape ? (ev) => handler.touchPressShape!(ev) : undefined,
 
     onWillAppear(ev) {
-      record(() => register(ev));
+      seen(ev);
 
       return handler.onWillAppear ? handler.onWillAppear(ev) : Promise.resolve();
     },
 
     onWillDisappear(ev) {
-      record(() => recorder.contextDisappeared(ev.action.id));
+      gone(ev);
 
       return handler.onWillDisappear ? handler.onWillDisappear(ev) : Promise.resolve();
     },
 
     onDidReceiveSettings(ev) {
-      record(() => register(ev));
+      seen(ev);
 
       return handler.onDidReceiveSettings ? handler.onDidReceiveSettings(ev) : Promise.resolve();
     },

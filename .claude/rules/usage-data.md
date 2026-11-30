@@ -52,4 +52,4 @@ A new **category** of data (a new report kind, a new kind of fact about the mach
 
 ## Never
 
-Anything the user typed, an iRacing identifier of a person or an event (customer, session, subsession, league, series IDs, iRating, licence, team name), a setup, or a time finer than a day. A send failure is one `debug` line, never a banner, `info` or `warn`. While usage data is off the recorder costs one boolean read and records nothing.
+Anything the user typed, an iRacing identifier of a person or an event (customer, session, subsession, league, series IDs, iRating, licence, team name), a setup, or a time finer than a day. A send failure is one `debug` line, never a banner, `info` or `warn`. While usage data is off a count (press, dial turn, callout, error) costs one boolean read and the recorder records nothing; only the deck's contexts are tracked, undescribed, so an opt-in starts from the deck as it is.

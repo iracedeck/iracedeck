@@ -494,6 +494,8 @@ class Service implements UsageDataService {
 
     // An older day is sealed and queued here (`dayEnded`).
     this.recorder.rollIfDayChanged();
+    // The deck as it is now, the appears that came while this start loaded included.
+    this.recorder.recordLiveContexts();
 
     const open = this.state.openSession;
 
@@ -529,11 +531,18 @@ class Service implements UsageDataService {
     );
   }
 
-  /** The recorder's switch and the minute timer follow {@link collecting}. */
+  /**
+   * The recorder's switch and the minute timer follow {@link collecting}.
+   * Switching on records the deck as it is into today: the recorder tracked
+   * it while off, without describing it.
+   */
   private applyCollecting(): void {
     const on = this.collecting();
+    const switchedOn = on && !this.recorder.enabled;
 
     this.recorder.enabled = on;
+
+    if (switchedOn) this.recorder.recordLiveContexts();
 
     if (on && this.minuteTimer === null) {
       this.minuteTimer = this.scheduler.setInterval(() => this.minute(), MINUTE_MS);
@@ -658,7 +667,7 @@ class Service implements UsageDataService {
   private optIn(): void {
     if (this.state.installId === null) this.state.installId = this.mintId();
 
-    // A fresh day: nothing was counted while off.
+    // A fresh day: nothing was counted while off. Switching on records the deck into it.
     this.recorder.discardDay();
     this.applyCollecting();
     this.logger.debug("Usage data: switched on");

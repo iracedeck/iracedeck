@@ -3,9 +3,17 @@
  * and errors into today's install aggregate under the current session length
  * key, and keeps the day's layout, devices and action settings.
  *
- * - **Off costs one boolean read.** Every counting member returns at its first
+ * - **Off costs one boolean read per count.** Every counting member (a press,
+ *   dial ticks, a callout, an error, a minute, a session) returns at its first
  *   line while {@link UsageRecorder.enabled} is false, and the counting
  *   wrapper reads the same field before it calls one.
+ * - **The deck is tracked whatever the toggle.** The live contexts (what is on
+ *   the deck, in which mode) are kept current on every appear, settings change
+ *   and disappear, on or off, so the day that begins at an opt-in, at a start
+ *   or at the UTC roll is seeded with the deck as it is, never as it was when
+ *   usage data was last on. While off a context is kept undescribed (the
+ *   wrapper's deferred description: a map write, no settings parse) and is
+ *   described when it is first needed, when the recorder records the deck.
  * - **O(1) per count.** The aggregate's arrays are indexed by their key fields
  *   in memory; a count is a clock read, a map lookup and an increment.
  * - **Nothing here counts into a session.** The session capture only sets
@@ -97,7 +105,16 @@ export interface UsageCounter {
   /** Read first by every counting path: while false nothing else is touched. */
   readonly enabled: boolean;
   knowsContext(context: string): boolean;
+  /**
+   * A context appeared or its settings changed, on or off. `describe` is
+   * called at once while on; while off it is kept, and called only once the
+   * deck is recorded (an opt-in), so an install that never opts in never
+   * parses a context's settings.
+   */
+  contextSeen(context: string, describe: () => ContextAppearance): void;
+  /** A context, already described, appeared or changed (see {@link contextSeen}). */
   contextAppeared(appearance: ContextAppearance): void;
+  /** A context left the deck, on or off. */
   contextDisappeared(context: string): void;
   press(context: string, surface: PressSurface): void;
   dialTicks(context: string, ticks: number): void;
@@ -113,6 +130,15 @@ interface LiveContext {
   readonly deck: string;
   readonly settings: ReportableValues;
 }
+
+/** A context seen while off: described when it is first needed. */
+interface UndescribedContext {
+  readonly describe: () => ContextAppearance;
+}
+
+type LiveEntry = LiveContext | UndescribedContext;
+
+const isUndescribed = (entry: LiveEntry): entry is UndescribedContext => "describe" in entry;
 
 export class UsageRecorder implements UsageCounter {
   /** Whether usage data is on. The one field every counting path reads first. */
@@ -138,7 +164,8 @@ export class UsageRecorder implements UsageCounter {
   private dirty = false;
   private revisionCount = 0;
 
-  private readonly live = new Map<string, LiveContext>();
+  /** Every context on the deck, as last seen, on or off. */
+  private readonly live = new Map<string, LiveEntry>();
 
   private pressIndex = new Map<string, PressCount>();
   private dialIndex = new Map<string, DialTickCount>();
@@ -192,11 +219,17 @@ export class UsageRecorder implements UsageCounter {
     this.revisionCount += 1;
   }
 
-  /** Drop today's counts and start the day over (opt-out, delete); the live contexts seed it again. */
+  /**
+   * Drop today's counts and start the day over (opt-in, opt-out, delete).
+   * While on, the live contexts seed it again; while off they wait for
+   * {@link recordLiveContexts}, which the service calls when collecting starts.
+   */
   discardDay(): void {
     this.day = createDayAggregate(utcDateOf(this.clock.now()));
     this.reindex();
-    this.seedLiveContexts();
+
+    if (this.enabled) this.recordLiveContexts();
+
     this.changed();
   }
 
@@ -245,7 +278,9 @@ export class UsageRecorder implements UsageCounter {
 
     this.day = createDayAggregate(utcDateOf(now));
     this.reindex();
-    this.seedLiveContexts();
+
+    if (this.enabled) this.recordLiveContexts();
+
     this.changed();
 
     if (this.onDayEnded) {
@@ -268,40 +303,53 @@ export class UsageRecorder implements UsageCounter {
   }
 
   /**
-   * Register a context as it appeared or its settings changed: its action,
-   * mode and surface for later presses, today's layout and devices, and its
-   * reportable settings.
+   * A context appeared or its settings changed (see {@link UsageCounter.contextSeen}):
+   * described and recorded at once while on, kept undescribed while off.
    */
-  contextAppeared(appearance: ContextAppearance): void {
-    if (!this.enabled) return;
-
-    this.rollIfDayChanged();
-
-    const live: LiveContext = {
-      action: appearance.action,
-      mode: appearance.mode,
-      surface: appearance.surface,
-      model: deviceModelSlug(this.deviceHost, appearance.deviceType),
-      deck: appearance.deviceId ?? "",
-      settings: appearance.settings,
-    };
-
-    this.live.set(appearance.context, live);
-    this.recordContext(appearance.context, live);
+  contextSeen(context: string, describe: () => ContextAppearance): void {
+    if (this.enabled) this.contextAppeared(describe());
+    else this.live.set(context, { describe });
   }
 
-  /** Forget a context that left the deck; today's records of it stay. */
-  contextDisappeared(context: string): void {
-    if (!this.enabled) return;
+  /**
+   * Register a context as it appeared or its settings changed: its action,
+   * mode and surface for later presses, on or off; and, while on, today's
+   * layout and devices and its reportable settings.
+   */
+  contextAppeared(appearance: ContextAppearance): void {
+    if (this.enabled) this.rollIfDayChanged();
 
+    const live = this.liveContextOf(appearance);
+
+    this.live.set(appearance.context, live);
+
+    if (this.enabled) this.recordContext(appearance.context, live);
+  }
+
+  /** Forget a context that left the deck, on or off; today's records of it stay. */
+  contextDisappeared(context: string): void {
     this.live.delete(context);
+  }
+
+  /**
+   * Record every context on the deck into today's layout, devices and
+   * settings, describing those seen while off. The day's roll and a discard
+   * do it while on; the service calls it when collecting starts (an opt-in, a
+   * start that restores the day), so the day holds the deck as it is now.
+   */
+  recordLiveContexts(): void {
+    for (const context of [...this.live.keys()]) {
+      const live = this.describedContext(context);
+
+      if (live !== undefined) this.recordContext(context, live);
+    }
   }
 
   /** One press on a context's surface (`key`, `dial` or `touch`). An unknown context is not counted. */
   press(context: string, surface: PressSurface): void {
     if (!this.enabled) return;
 
-    const live = this.live.get(context);
+    const live = this.countedContext(context);
 
     if (live === undefined) return;
 
@@ -328,7 +376,7 @@ export class UsageRecorder implements UsageCounter {
   dialTicks(context: string, ticks: number): void {
     if (!this.enabled) return;
 
-    const live = this.live.get(context);
+    const live = this.countedContext(context);
     const amount = Math.round(Math.abs(ticks));
 
     if (live === undefined || !Number.isFinite(amount) || amount === 0) return;
@@ -553,8 +601,60 @@ export class UsageRecorder implements UsageCounter {
     this.changed();
   }
 
-  private seedLiveContexts(): void {
-    for (const [context, live] of this.live) this.recordContext(context, live);
+  private liveContextOf(appearance: ContextAppearance): LiveContext {
+    return {
+      action: appearance.action,
+      mode: appearance.mode,
+      surface: appearance.surface,
+      model: deviceModelSlug(this.deviceHost, appearance.deviceType),
+      deck: appearance.deviceId ?? "",
+      settings: appearance.settings,
+    };
+  }
+
+  /**
+   * The live context, described now when it was seen while off. A description
+   * that throws (an action's migration) forgets the context, as an appear
+   * that throws while on never registers one.
+   */
+  private describedContext(context: string): LiveContext | undefined {
+    const entry = this.live.get(context);
+
+    if (entry === undefined || !isUndescribed(entry)) return entry;
+
+    let appearance: ContextAppearance;
+
+    try {
+      appearance = entry.describe();
+    } catch (err) {
+      this.live.delete(context);
+      this.countingFailed(err);
+
+      return undefined;
+    }
+
+    const live = this.liveContextOf(appearance);
+
+    this.live.set(context, live);
+
+    return live;
+  }
+
+  /**
+   * The live context a count is made under. One still undescribed while on
+   * is described and recorded into today first; collecting starts by
+   * recording the deck, so this is a safety net rather than a path.
+   */
+  private countedContext(context: string): LiveContext | undefined {
+    const entry = this.live.get(context);
+
+    if (entry === undefined || !isUndescribed(entry)) return entry;
+
+    const live = this.describedContext(context);
+
+    if (live !== undefined) this.recordContext(context, live);
+
+    return live;
   }
 
   private reindex(): void {
