@@ -302,9 +302,11 @@ export async function createServer(ctx: HarnessContext): Promise<FastifyInstance
   // tick loop's own pause above, which stops the ticks and so stops the rule
   // from deciding anything.
   app.post("/api/sim/pause", async (req, reply) => {
-    const body = req.body as { paused?: unknown };
+    // No JSON body leaves `req.body` undefined (null for a JSON `null`): read
+    // it null-safely, so either is the 400 below rather than a 500.
+    const body = req.body as { paused?: unknown } | null | undefined;
 
-    if (typeof body.paused !== "boolean") return reply.code(400).send({ error: "paused must be a boolean" });
+    if (typeof body?.paused !== "boolean") return reply.code(400).send({ error: "paused must be a boolean" });
 
     if (!ctx.controller.getState().sessionClock) {
       return reply.code(409).send({ error: "the mock SDK has no session clock to pause (built without sessionClock)" });

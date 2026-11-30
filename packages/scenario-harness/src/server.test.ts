@@ -324,6 +324,23 @@ describe("POST /api/sim/pause (issue #1759)", () => {
     expect(controller.getState().simClockPaused).toBe(false);
   });
 
+  it("refuses a request with no body, or a JSON null, with a 400 rather than a 500", async () => {
+    await start(true);
+
+    const noBody = await app.inject({ method: "POST", url: "/api/sim/pause" });
+    const nullBody = await app.inject({
+      method: "POST",
+      url: "/api/sim/pause",
+      headers: { "content-type": "application/json" },
+      payload: "null",
+    });
+
+    expect(noBody.statusCode).toBe(400);
+    expect((noBody.json() as { error: string }).error).toBe("paused must be a boolean");
+    expect(nullBody.statusCode).toBe(400);
+    expect(controller.getState().simClockPaused).toBe(false);
+  });
+
   it("refuses with 409 on a mock without a session clock, which has nothing to hold", async () => {
     await start(false);
 
