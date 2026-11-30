@@ -1586,15 +1586,86 @@ describe("gh pr merge", () => {
     );
   });
 
-  it("judges a long run of wrapper options in linear time — regex time is outside the spawn deadline", () => {
-    // The short run first: an exponential regression takes seconds on 34 bare
-    // `-u` tokens and fails here, where 4000 of them would hang the suite.
-    for (const n of [34, 4000])
-      for (const unit of ["-u ", "-u x ", "-u -i x -C "]) {
-        const started = Date.now();
-        passes(`env ${unit.repeat(n)}echo done`, ctx({ prView: green }));
-        expect(Date.now() - started, `${n} × "${unit}"`).toBeLessThan(200);
+  // Regex time is outside the spawn deadline, so a long command must not cost
+  // the hook more than its length. Counted, not timed (#1820, the #1818 rule):
+  // a 200 ms bound failed on a paused runner. The count is of regex runs,
+  // which a loop that rescans the command per token multiplies; one run's own
+  // backtracking it cannot see, so the probe runs in a child killed at the
+  // hook's own 60 s timeout, past which a hook fails open — an exponential
+  // pattern never finishes 4000 tokens, and would hang this worker in-process.
+  describe("a long run of wrapper options", () => {
+    const HOOK_TIMEOUT_MS = 60_000;
+    const SIZES = [500, 4000];
+    const UNITS = ["-u ", "-u x ", "-u -i x -C "];
+    /** How many regex runs `fn` makes: every `test`, `match`, `replace`, `split` and `matchAll` goes through `exec`. */
+    function countRegexRuns(fn) {
+      const exec = RegExp.prototype.exec;
+      let runs = 0;
+      RegExp.prototype.exec = function (s) {
+        runs++;
+        return exec.call(this, s);
+      };
+      try {
+        fn();
+      } finally {
+        RegExp.prototype.exec = exec;
       }
+      return runs;
+    }
+    /** Whether `large` runs for a run SIZES[1]/SIZES[0] times longer stay within a quarter of linear growth. */
+    const linear = (small, large) => large <= small * (SIZES[1] / SIZES[0]) * 1.25;
+
+    it("makes regex runs in proportion to the command's length", { timeout: HOOK_TIMEOUT_MS + 30_000 }, () => {
+      const probe = `
+        import path from "node:path";
+        const { checkBash } = await import(process.argv.at(-1));
+        const MASTER = path.resolve("/repo/master");
+        const ctx = {
+          cwd: MASTER, branch: () => "master", staged: () => [], modified: () => [], untracked: () => [],
+          mainRoot: () => MASTER, originFresh: () => ({ fresh: true }), specFiles: () => [],
+          committedText: () => undefined, tracked: () => false, issueLabels: () => undefined, linkTargets: () => [],
+          packages: () => ({}), isInside: () => false, prView: () => undefined,
+        };
+        const countRegexRuns = ${countRegexRuns};
+        const work = {};
+        for (const unit of ${JSON.stringify(UNITS)})
+          for (const n of ${JSON.stringify(SIZES)}) {
+            let verdict;
+            const runs = countRegexRuns(() => (verdict = checkBash("env " + unit.repeat(n) + "echo done", ctx)));
+            (work[unit] ??= {})[n] = { runs, verdict };
+          }
+        process.stdout.write(JSON.stringify(work));
+      `;
+      const r = spawnSync(
+        process.execPath,
+        ["--input-type=module", "-e", probe, new URL("./rules-bash.mjs", import.meta.url).href],
+        { encoding: "utf8", timeout: HOOK_TIMEOUT_MS },
+      );
+      expect(r.error, "the probe outlived the hook's own timeout").toBeUndefined();
+      expect(r.status, r.stderr).toBe(0);
+      const work = JSON.parse(r.stdout);
+      for (const unit of UNITS) {
+        const [small, large] = SIZES.map((n) => work[unit][n]);
+        expect([small.verdict, large.verdict], unit).toEqual([null, null]);
+        // Not vacuous: a counter that saw nothing would read as linear.
+        expect(small.runs, unit).toBeGreaterThan(SIZES[0]);
+        expect(linear(small.runs, large.runs), `${JSON.stringify(unit)}: ${small.runs} → ${large.runs} runs`).toBe(
+          true,
+        );
+      }
+    });
+
+    it("tells a loop that rescans per token from a linear one (positive control)", () => {
+      // The quadratic shape the count is there to catch, and its linear twin.
+      const tokens = (n) => Array.from({ length: n }, () => "-u");
+      const scan = (n, rescan) => () => {
+        const t = tokens(n);
+        for (let i = 0; i < n; i++) for (let j = rescan ? 0 : i; j <= i; j++) /^-u$/.test(t[j]);
+      };
+      const at = (rescan) => SIZES.map((n) => countRegexRuns(scan(n / 10, rescan)));
+      expect(linear(...at(true))).toBe(false);
+      expect(linear(...at(false))).toBe(true);
+    });
   });
 
   it("still lets a mere mention through", () => passes("grep -n 'then gh pr merge' notes.md", ctx({ prView: green })));
