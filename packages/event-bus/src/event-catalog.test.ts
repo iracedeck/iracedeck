@@ -101,10 +101,26 @@ describe("SessionKind, TrackIdentity, CarIdentity and SessionDescriptor", () => 
       readonly team: boolean;
       readonly scheduledSeconds: number | null;
       readonly scheduledLaps: number | null;
-      readonly track: TrackIdentity;
-      readonly car: CarIdentity | null;
+      readonly track: Readonly<TrackIdentity>;
+      readonly trackDisplayName: string;
+      readonly car: Readonly<CarIdentity> | null;
       readonly carClass: string;
     }>();
+  });
+
+  it("SessionDescriptor's track and car cannot be written through it, as the translator freezes them", () => {
+    // Never called: the function exists for the compiler, which must refuse both writes.
+    const write = (descriptor: SessionDescriptor): void => {
+      // @ts-expect-error -- the track is read-only through the descriptor
+      descriptor.track.trackName = "renamed";
+
+      if (descriptor.car !== null) {
+        // @ts-expect-error -- the car is read-only through the descriptor
+        descriptor.car.carId = 1;
+      }
+    };
+
+    expect(write).toBeTypeOf("function");
   });
 });
 

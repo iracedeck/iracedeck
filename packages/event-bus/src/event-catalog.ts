@@ -334,10 +334,23 @@ export type SessionDescriptor = {
   readonly scheduledSeconds: number | null;
   /** The current session's scheduled laps; null for a session with no lap limit. */
   readonly scheduledLaps: number | null;
-  /** The track layout in session. */
-  readonly track: TrackIdentity;
-  /** The player's own car; null when the sim has not said (spectating, a replay with no player car). */
-  readonly car: CarIdentity | null;
+  /**
+   * The track layout in session, its `trackName` the sim's raw name as everywhere
+   * a {@link TrackIdentity} appears. Read-only to the end: the translator hands out
+   * one frozen object.
+   */
+  readonly track: Readonly<TrackIdentity>;
+  /**
+   * The name the sim shows for the track (iRacing's `TrackDisplayName`, falling
+   * back to its raw name), for a reader that names the track to people; `""` when
+   * the sim gives neither.
+   */
+  readonly trackDisplayName: string;
+  /**
+   * The player's own car, read-only like the track; null when the sim has not said
+   * (spectating, a replay with no player car).
+   */
+  readonly car: Readonly<CarIdentity> | null;
   /** The player's car class as the sim names it; `""` when it names none. */
   readonly carClass: string;
 };
@@ -654,9 +667,10 @@ export type PitLaneLandmarkName = "approachStart" | "pitRoadStart" | "pitRoadEnd
 /**
  * A track layout as the sim names it (#1814, extracted from
  * {@link PitLaneTrackIdentity}, which extends it): the one track identity in
- * the catalog. Which of the sim's names fills `trackName` is the reader's
- * statement: the pit-lane identity keeps the sim's raw name, since the track
- * store is keyed by it, and {@link SessionDescriptor} the name the sim shows.
+ * the catalog. `trackName` is always the sim's raw name (iRacing's
+ * `WeekendInfo.TrackName`), the name the track store is keyed by; a reader
+ * that needs the name the sim shows people gets it beside the identity, as
+ * {@link SessionDescriptor}'s `trackDisplayName`, never in this field.
  */
 export type TrackIdentity = {
   /**
@@ -666,7 +680,7 @@ export type TrackIdentity = {
   sim: string;
   /** The sim's id of the track layout. */
   trackId: number;
-  /** The sim's name of the track. */
+  /** The sim's raw name of the track (iRacing's `WeekendInfo.TrackName`), not the name it shows. */
   trackName: string;
   /** The sim's name of the layout, `""` when it has none. */
   trackConfigName: string;
@@ -674,8 +688,7 @@ export type TrackIdentity = {
 
 /**
  * The track a pit-lane landmark belongs to (issue #1112), as the session
- * describes it: its {@link TrackIdentity}, with `trackName` the sim's raw name
- * (iRacing's `WeekendInfo.TrackName`). The raw names travel with the id so a
+ * describes it: its {@link TrackIdentity}. The raw names travel with the id so a
  * learned record can be re-keyed if the identity scheme ever changes, and the
  * raw length so a rebuilt track (same id, new length) is noticed. Same shape as
  * track-data's.
