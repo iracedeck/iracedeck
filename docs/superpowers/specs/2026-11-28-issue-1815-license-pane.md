@@ -61,14 +61,15 @@ A new root task beside `//#generate:changelog-data`:
     "scripts/lib/license-*.mjs",
     "!scripts/lib/license-*.test.mjs",
     "scripts/lib/changelog-inline-html.mjs",
-    "packages/plugin-build/src/plugin-rollup.mjs",
+    "packages/plugin-build/src/sources.mjs",
+    "scripts/lib/dev-local.mjs",
     "package.json"
   ],
   "outputs": ["packages/iracing-actions/src/actions/data/license.json"]
 }
 ```
 
-and `"//#generate:license-data"` in the `dependsOn` of all three plugin `#build` entries, which `turbo-inputs.test.mjs` requires to stay identical. The plugin builds already hash `$TURBO_ROOT$/LICENSE` and `$TURBO_ROOT$/THIRD-PARTY-LICENSES.md` for the copy step, so no plugin input changes. A package whose `allowJs` test imports `scripts/lib/license-*.mjs` gets that glob in its `#typecheck` inputs, as `pi-components` has for `changelog-*.mjs`; the inputs test names any it misses, and its `--dry=json` check is the proof the model holds.
+The generator imports `SOURCES` from `packages/plugin-build/src/sources.mjs`, a module that imports only Node builtins and `scripts/lib/dev-local.mjs`, and `plugin-rollup.mjs` re-exports it, so no existing importer changes. It must not import `plugin-rollup.mjs`: that pulls `@iracedeck/app-constants`, whose exports point at `dist/` only, so on a cold tree or a CI cache miss this root task would race `app-constants#build` and fail with `ERR_MODULE_NOT_FOUND` (reproduced on #1815's branch; amended 2026-11-30). Then and `"//#generate:license-data"` in the `dependsOn` of all three plugin `#build` entries, which `turbo-inputs.test.mjs` requires to stay identical. The plugin builds already hash `$TURBO_ROOT$/LICENSE` and `$TURBO_ROOT$/THIRD-PARTY-LICENSES.md` for the copy step, so no plugin input changes. A package whose `allowJs` test imports `scripts/lib/license-*.mjs` gets that glob in its `#typecheck` inputs, as `pi-components` has for `changelog-*.mjs`; the inputs test names any it misses, and its `--dry=json` check is the proof the model holds.
 
 ### The pane, and where License and Privacy sit
 
