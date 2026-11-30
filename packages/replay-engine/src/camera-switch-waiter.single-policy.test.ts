@@ -977,6 +977,16 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
       });
     });
 
+    it("follows a re-export a barrel makes of a renamed import, called through a namespace import of the barrel", () => {
+      const impl = `import { CAR_CYCLE_BINDING_KEYS } from "../keys.js";\nexport function nextKey(): string {\n  return CAR_CYCLE_BINDING_KEYS.next;\n}\n`;
+      const barrel = `import { nextKey as key } from "./impl.js";\nexport { key };\n`;
+      const action = `import * as keys from "./barrel.js";\nexport function press(host: { tapBinding(key: string): void }): void {\n  host.tapBinding(keys.key());\n}\n`;
+
+      expect(keystrokes({ "nav/impl.ts": impl, "nav/barrel.ts": barrel, "nav/action.ts": action })).toEqual([
+        "nav/action.ts:3 press",
+      ]);
+    });
+
     it("follows a namespace import's call to the module it names: an exported arrow, its return and its parameter", () => {
       const navKeys = `import { CAR_CYCLE_BINDING_KEYS } from "../keys.js";\nexport const nextKey = (): string => CAR_CYCLE_BINDING_KEYS.next;\n`;
       const navTap = `export const tap = (key: string, host: { tapBinding(key: string): void }): void => {\n  host.tapBinding(key);\n};\n`;

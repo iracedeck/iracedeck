@@ -547,7 +547,9 @@ interface FileSyntax {
   /**
    * What can give a function a second name for a member call: a property
    * holding a name or a member (`{ g: f }`, `{ f }`, `{ g: this.f }`, a class
-   * field `g = f`) and a renamed export (`export { f as g }`, as `ns.g()`).
+   * field `g = f`) and an export (`export { f as g }`, as `ns.g()`; or a
+   * barrel's `export { h }` of `import { f as h }`, whose name is the
+   * import's).
    */
   readonly renames: readonly (
     ts.PropertyAssignment | ts.ShorthandPropertyAssignment | ts.PropertyDeclaration | ts.ExportSpecifier
@@ -593,7 +595,7 @@ function fileSyntaxOf(file: ts.SourceFile): FileSyntax {
 
     if (
       ts.isShorthandPropertyAssignment(node) ||
-      (ts.isExportSpecifier(node) && node.propertyName !== undefined) ||
+      ts.isExportSpecifier(node) ||
       ((ts.isPropertyAssignment(node) || ts.isPropertyDeclaration(node)) &&
         node.initializer !== undefined &&
         (ts.isIdentifier(unwrap(node.initializer)) || ts.isPropertyAccessExpression(unwrap(node.initializer))))
@@ -1857,7 +1859,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
     for (const rename of fileSyntaxOf(file).renames) {
       const to = ts.isExportSpecifier(rename) ? rename.name.text : propertyNameText(rename.name);
       const value = ts.isExportSpecifier(rename)
-        ? (rename.propertyName as ts.Identifier)
+        ? (rename.propertyName ?? rename.name)
         : ts.isShorthandPropertyAssignment(rename)
           ? rename.name
           : unwrap(rename.initializer as ts.Expression);
@@ -1871,7 +1873,8 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
       addRename(value.text, to);
 
-      // The name it was declared by, where an import renames it (`import { f as h }`, then `{ g: h }`).
+      // The name it was declared by, where an import renames it (`import { f as h }`, then `{ g: h }`, or a barrel's
+      // `export { h }`, called as `ns.h()`).
       const symbol = ts.isExportSpecifier(rename)
         ? checker.getExportSpecifierLocalTargetSymbol(rename)
         : valueSymbolOf(checker, value);
