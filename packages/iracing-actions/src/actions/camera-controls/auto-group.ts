@@ -671,9 +671,13 @@ function now(): number {
  * read is this caller's own, a step tells the boundary listeners, and
  * `getCurrentTelemetry()` is called from inside subscriber callbacks all over
  * the plugin, where a listener must not run. When the fresh read fails the
- * controller hands back its last read, which can be older than the state; a
- * hold on such a read is one settle time lost, where a missed one sends the
- * focus live.
+ * controller hands back its last read. A read fails only when iRacing has
+ * published no newer frame than the last one taken, and every frame taken is
+ * either that cached read or stepped into the state, so the two together
+ * always hold the latest frame: a cached replay frame with a state still in
+ * the replay means nothing anywhere shows the replay left. Holding on every
+ * cached read would hold most focus switches in a replay, since the poll runs
+ * far faster than iRacing publishes frames.
  */
 function replayExitUnsettledAt(telemetry: TelemetryData): boolean {
   const controller = getController();
