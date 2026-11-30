@@ -25,7 +25,7 @@ import { join } from "node:path";
 
 import { formatBuildLine, readBuildInfo } from "../build-info.js";
 import { requireLogLocation } from "../log-location.js";
-import { type NativeAddonStatuses, nativeLoadLogLines } from "../native-addons.js";
+import { type NativeAddonStatuses, type NativeLoadCauses, nativeLoadLogLines } from "../native-addons.js";
 import { diagnoseNativeLoadFailures, whenNativeLoadDiagnosed } from "../native-load-cause.js";
 import { readSmartAppControlState } from "../smart-app-control.js";
 import { registerStateSections } from "../state-sections.js";
@@ -71,30 +71,36 @@ export function initCore(host: PluginHost): Core {
   // A native, mock or disabled status logs nothing, and gets no logger.
   //
   // Each failure's cause is diagnosed first (#1694): the error text, or Smart
-  // App Control's state read from the registry when the text does not say. The
-  // read is async and bounded, so the lines follow once it settles and startup
-  // never waits; a healthy start reads nothing. The settings phase raises the
-  // matching banners from the same diagnosis.
+  // App Control's state read from the registry when the text does not say. When
+  // the text decides every cause, the diagnosis is settled already and the lines
+  // are written here and now, as #1373's were, so a crash later in startup still
+  // leaves them in the log. Otherwise the read is async and bounded, the lines
+  // follow once it settles, and startup never waits; a healthy start reads
+  // nothing. The settings phase raises the matching banners from the same diagnosis.
   const nativeAddons: NativeAddonStatuses = {
     iracing: getIRacingNativeLoadStatus(),
     audio: getAudioNativeLoadStatus(),
     rasterizer: __FEATURE_PNG_RASTERIZATION__ ? getResvgLoadStatus() : { kind: "disabled" },
   };
   const nativeLoadDiagnosis = diagnoseNativeLoadFailures(nativeAddons, () => readSmartAppControlState());
+  const writeNativeLoadLines = (causes: NativeLoadCauses): void => {
+    const lines = nativeLoadLogLines(nativeAddons, causes);
 
-  whenNativeLoadDiagnosed(
-    nativeLoadDiagnosis,
-    (causes) => {
-      const lines = nativeLoadLogLines(nativeAddons, causes);
+    if (lines.length === 0) return;
 
-      if (lines.length === 0) return;
+    const nativeLogger = adapter.createLogger("NativeAddons");
 
-      const nativeLogger = adapter.createLogger("NativeAddons");
+    for (const { level, message } of lines) nativeLogger[level](message);
+  };
+  const settledCauses = nativeLoadDiagnosis.causes;
 
-      for (const { level, message } of lines) nativeLogger[level](message);
-    },
-    (err) => adapter.createLogger("NativeAddons").error(`Could not report the native components' load: ${err}`),
-  );
+  if (settledCauses !== undefined) {
+    writeNativeLoadLines(settledCauses);
+  } else {
+    whenNativeLoadDiagnosed(nativeLoadDiagnosis, writeNativeLoadLines, (err) =>
+      adapter.createLogger("NativeAddons").error(`Could not report the native components' load: ${err}`),
+    );
+  }
 
   // Watch the main thread for the rest of the run (#1330). A freeze blocks every
   // logger on this thread, so the watchdog's worker appends its report straight

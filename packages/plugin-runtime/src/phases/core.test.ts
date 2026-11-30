@@ -428,6 +428,20 @@ describe("initCore", () => {
       expect(smartAppControl.reads).toBe(0);
     });
 
+    it("writes the lines before it returns when the text decides every cause, so a later crash keeps them", () => {
+      implementLoadStatuses(
+        { kind: "load-failed", error: BLOCKED },
+        { kind: "load-failed", error: "audio_native.node: The specified module could not be found." },
+      );
+      const { host, lines } = hostRecordingLines();
+
+      initCore(host);
+
+      // No await: both texts decided their causes, so nothing waited on a microtask.
+      expect(lines.map(([, level]) => level)).toEqual(["error", "error"]);
+      expect(smartAppControl.reads).toBe(0);
+    });
+
     it("names application control for a localized error while Smart App Control enforces", async () => {
       smartAppControl.state = "enforcing";
       implementLoadStatuses({ kind: "native" }, { kind: "load-failed", error: "Zugriff verweigert" });
