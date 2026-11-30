@@ -1051,6 +1051,118 @@ describe("createReplaySessionStore", () => {
       expect(names.some((f) => f.startsWith(`session_${SUB}.corrupt-`))).toBe(true);
       expect(JSON.parse(readFileSync(filePath, "utf-8")).sections.markers).toHaveLength(1);
     });
+
+    // The twin of the settings store's #1036 test (#1741): the replay store's
+    // own identical-aside check read each older aside bare, so one it could not
+    // read threw into the copy-failure branch and the session never saved.
+    it("an older aside that cannot be read is no match: the corrupt file is still copied aside and the session saves", async () => {
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(filePath, "{ not json");
+      // A directory by an aside's name: reading it throws, as a locked aside's read does.
+      mkdirSync(join(dir, `session_${SUB}.corrupt-older.json`));
+      syncFs.failRename = 1;
+
+      const fresh = storeWith({ now: () => new Date("2026-09-24T10:11:12.345Z") });
+
+      fresh.setActiveSession(header());
+
+      expect(fresh.getActiveSession()).toMatchObject({ subSessionId: SUB, path: filePath });
+
+      fresh.markers.add({ frame: 100, sessionNum: 0, sessionTimeMs: 0 });
+      await fresh.flush();
+
+      expect(JSON.parse(readFileSync(filePath, "utf-8")).sections.markers).toHaveLength(1);
+      expect(readFileSync(join(dir, `session_${SUB}.corrupt-2026-09-24T10-11-12-345Z.json`), "utf-8")).toBe(
+        "{ not json",
+      );
+    });
+
+    describe("the move-aside's log lines keep their text, level and order", () => {
+      const aside = () => join(dir, `session_${SUB}.corrupt-2026-09-24T10-11-12-345Z.json`);
+
+      /** The lines a corrupt file's open writes, from the first: the move-aside's come before the session's own. */
+      function openCorrupt(): string[] {
+        const lines: string[] = [];
+        const recording = (tuned = createReplaySessionStore({
+          directory: dir,
+          logger: {
+            ...silentLogger,
+            debug: (message: string) => lines.push(`debug ${message}`),
+            info: (message: string) => lines.push(`info ${message}`),
+            warn: (message: string) => lines.push(`warn ${message}`),
+            error: (message: string) => lines.push(`error ${message}`),
+          },
+          debounceMs: 10,
+          now: () => new Date("2026-09-24T10:11:12.345Z"),
+        }));
+
+        recording.setActiveSession(header());
+
+        return lines;
+      }
+
+      const NOT_VALID = "error Replay session file is not valid; moving it aside and starting the session fresh";
+      const corruptLine = () => `debug Corrupt replay session file ${filePath} → ${aside()}: SyntaxError: `;
+
+      beforeEach(() => {
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(filePath, "{ not json");
+      });
+
+      it("a rename", () => {
+        const lines = openCorrupt();
+
+        expect(lines[0]).toBe(NOT_VALID);
+        expect(lines[1].startsWith(corruptLine())).toBe(true);
+        expect(lines[2]).toBe("info Replay session opened");
+      });
+
+      it("a copy whose original cannot be removed", () => {
+        syncFs.failRename = 1;
+        syncFs.failUnlink = 1;
+
+        const lines = openCorrupt();
+
+        expect(lines[0]).toBe(NOT_VALID);
+        expect(lines[1].startsWith(corruptLine())).toBe(true);
+        expect(lines.slice(2, 5)).toEqual([
+          "error Replay session file could not be moved; preserved as a copy instead",
+          "debug Copy fallback: Error: EPERM: simulated",
+          "debug Corrupt original could not be removed: Error: EPERM: simulated",
+        ]);
+        expect(lines[5]).toBe("info Replay session opened");
+      });
+
+      it("an identical aside already preserved", () => {
+        writeFileSync(join(dir, `session_${SUB}.corrupt-older.json`), "{ not json");
+        syncFs.failRename = 1;
+
+        const lines = openCorrupt();
+
+        expect(lines[0]).toBe(NOT_VALID);
+        expect(lines[1].startsWith(corruptLine())).toBe(true);
+        expect(lines.slice(2, 5)).toEqual([
+          "error Replay session file could not be moved; an identical copy is already preserved",
+          `debug Identical aside: session_${SUB}.corrupt-older.json`,
+          "debug Copy fallback: Error: EPERM: simulated",
+        ]);
+        expect(lines[5]).toBe("info Replay session opened");
+      });
+
+      it("neither a move nor a copy", () => {
+        syncFs.failRename = 1;
+        syncFs.failCopy = 1;
+
+        const lines = openCorrupt();
+
+        expect(lines[0]).toBe(NOT_VALID);
+        expect(lines[1].startsWith(corruptLine())).toBe(true);
+        expect(lines.slice(2, 4)).toEqual([
+          "error Replay session file could not be preserved; the session runs in memory and nothing is written",
+          "debug Copy also failed: Error: EPERM: simulated",
+        ]);
+      });
+    });
   });
 
   describe("the shutdown flush and the temp files", () => {
@@ -1082,6 +1194,29 @@ describe("createReplaySessionStore", () => {
       createReplaySessionStore({ directory: dir, logger: silentLogger });
 
       expect(readdirSync(dir).sort()).toEqual([...kept].sort());
+    });
+
+    it("logs each removal and each failure at debug, in the folder's order", () => {
+      mkdirSync(dir, { recursive: true });
+
+      for (const name of [`session_${SUB}.json.1.tmp`, `session_${SUB}.json.2.sync.tmp`, "session_7.json.3.tmp"]) {
+        writeFileSync(join(dir, name), "x");
+      }
+
+      const listed = readdirSync(dir);
+      const lines: string[] = [];
+
+      syncFs.failUnlink = 1; // the first temp the sweep meets
+      createReplaySessionStore({
+        directory: dir,
+        logger: { ...silentLogger, debug: (message: string) => lines.push(message) },
+      });
+
+      expect(lines).toEqual([
+        `Stale replay temp file ${listed[0]} could not be removed: Error: EPERM: simulated`,
+        `Removed a stale replay temp file: ${listed[1]}`,
+        `Removed a stale replay temp file: ${listed[2]}`,
+      ]);
     });
 
     it("tolerates a missing folder on init", () => {

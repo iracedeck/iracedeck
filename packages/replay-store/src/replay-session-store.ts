@@ -11,9 +11,12 @@
  * NEWER build wrote (its `version` above this build's) and any `markers` entry
  * this build cannot read: each rides through every write verbatim.
  *
- * Write discipline follows `@iracedeck/settings`' `settings-store.ts`: atomic
- * replace (temp file + rename), a trailing debounce so a crossing wave of a
- * 60-car field lands as one file — capped by a max wait, so a field that never
+ * The file operations are `@iracedeck/persisted-file`'s (#1741), the one copy
+ * every store writes through: the atomic replace (temp file + rename), the
+ * corrupt file preserved aside, the stale-temp sweep and the retry schedule.
+ * The policy around them is this store's own: a trailing debounce so a
+ * crossing wave of a 60-car field lands as one file — capped by a max wait,
+ * so a field that never
  * goes quiet still lands every ten seconds — failed writes retried on a
  * schedule and kept for the shutdown flush, with the record itself as the
  * pending payload so a retry never writes anything older than the newest save;
@@ -32,10 +35,15 @@
  * so `session_0.json` does not exist.
  */
 import type { ILogger } from "@iracedeck/logger";
-import { WRITE_RETRY_DELAYS_MS } from "@iracedeck/settings";
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
-import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import {
+  preserveAside,
+  sweepStaleTemps,
+  WRITE_RETRY_DELAYS_MS,
+  writeFileAtomic,
+  writeFileAtomicSync,
+} from "@iracedeck/persisted-file";
+import { readFileSync } from "node:fs";
+import { basename, join } from "node:path";
 
 import {
   findGreenInSection,
@@ -268,7 +276,7 @@ export interface ReplaySessionStoreOptions {
   debounceMs?: number;
   /** The most an unsaved change waits; default {@link REPLAY_STORE_WRITE_MAX_WAIT_MS}. */
   maxWaitMs?: number;
-  /** Retry schedule after a failed write; default the settings store's `WRITE_RETRY_DELAYS_MS`. */
+  /** Retry schedule after a failed write; default `@iracedeck/persisted-file`'s `WRITE_RETRY_DELAYS_MS`. */
   writeRetryDelaysMs?: readonly number[];
   /** Retry schedule for a file that could not be read at open; default the same `WRITE_RETRY_DELAYS_MS`. */
   loadRetryDelaysMs?: readonly number[];
@@ -317,55 +325,30 @@ interface OrphanRetry {
   timer?: ReturnType<typeof setTimeout>;
 }
 
-function isoStamp(date: Date): string {
-  return date.toISOString().replace(/[:.]/g, "-");
-}
-
-/** The temp files the atomic write uses, and nothing else: `session_<id>.json.<pid>.tmp` / `.<pid>.sync.tmp`. */
-const STALE_TEMP_FILE = /^session_\d+\.json\.\d+(?:\.sync)?\.tmp$/;
+/** The store's own files, `session_<id>.json`: the only ones whose temp files the sweep touches. */
+const SESSION_FILE = /^session_\d+\.json$/;
 
 /**
- * Remove temp files a crashed process left behind. Only names matching the
- * store's own temp pattern are touched; a failure is logged and ignored.
+ * Remove temp files a crashed process left behind: only the temps of the
+ * store's own files, in both variants its writes use (`session_<id>.json.<pid>.tmp`
+ * and `.<pid>.sync.tmp`), whatever pid wrote them (`liveWriters: "none"`).
+ * A failure is logged and ignored.
  */
 function removeStaleTempFiles(directory: string, logger: ILogger): void {
-  let names: string[];
+  const swept = sweepStaleTemps({
+    directory,
+    base: (fileName) => SESSION_FILE.test(fileName),
+    variants: ["plain", "sync"],
+    liveWriters: "none",
+  });
 
-  try {
-    names = readdirSync(directory);
-  } catch {
-    return; // no folder yet, or unreadable — nothing to clean
-  }
-
-  for (const name of names) {
-    if (!STALE_TEMP_FILE.test(name)) continue;
-
-    try {
-      unlinkSync(join(directory, name));
+  for (const { name, outcome, error } of swept) {
+    if (outcome === "removed") {
       logger.debug(`Removed a stale replay temp file: ${name}`);
-    } catch (error: unknown) {
+    } else if (outcome === "failed") {
       logger.debug(`Stale replay temp file ${name} could not be removed: ${String(error)}`);
     }
   }
-}
-
-/**
- * The name of an existing `session_<id>.corrupt-*.json` sibling whose bytes
- * equal the (corrupt) file at `path`, or undefined. Used by the copy fallback
- * of the load so a corrupt file that survives every open (locked, undeletable)
- * is preserved once, not once per open — the settings store's rule.
- */
-function findIdenticalAside(directory: string, path: string, subSessionId: number): string | undefined {
-  const prefix = `session_${subSessionId}.corrupt-`;
-  const original = readFileSync(path);
-
-  for (const name of readdirSync(directory)) {
-    if (!name.startsWith(prefix) || !name.endsWith(".json")) continue;
-
-    if (original.equals(readFileSync(join(directory, name)))) return name;
-  }
-
-  return undefined;
 }
 
 export function createReplaySessionStore(opts: ReplaySessionStoreOptions): ReplaySessionStore {
@@ -421,16 +404,7 @@ export function createReplaySessionStore(opts: ReplaySessionStoreOptions): Repla
   };
 
   async function writeNow({ path, text }: WritePayload): Promise<void> {
-    await mkdir(directory, { recursive: true });
-    const tmp = `${path}.${process.pid}.tmp`;
-
-    try {
-      await writeFile(tmp, text, "utf-8");
-      await rename(tmp, path);
-    } catch (error: unknown) {
-      await unlink(tmp).catch(() => undefined);
-      throw error;
-    }
+    await writeFileAtomic(path, text, {});
 
     logger.debug(`Replay session saved: ${path}`);
   }
@@ -614,49 +588,61 @@ export function createReplaySessionStore(opts: ReplaySessionStoreOptions): Repla
   }
 
   /** Whether the corrupt file is now preserved under another name (and so may be written over). */
-  function moveAside(path: string, subSessionId: number, error: unknown): boolean {
-    const aside = join(directory, `session_${subSessionId}.corrupt-${isoStamp(now())}.json`);
-
+  function moveAside(path: string, error: unknown): boolean {
     logger.error("Replay session file is not valid; moving it aside and starting the session fresh");
-    logger.debug(`Corrupt replay session file ${path} → ${aside}: ${String(error)}`);
 
-    try {
-      renameSync(path, aside);
+    // Renamed to `session_<id>.corrupt-<iso>.json`; on a refused rename (held
+    // open elsewhere, or no rename right on the folder) it is copied instead —
+    // unless an aside with the very same bytes already exists, which is what
+    // open-after-open of one stuck file produces — and the original is then
+    // removed if it can be, so the next open does not preserve it again. An
+    // older aside that cannot be read is no match (#1741).
+    const outcome = preserveAside({
+      path,
+      reason: "corrupt",
+      now: now(),
+      naming: "stamped",
+      afterCopy: "unlink-original",
+    });
 
-      return true;
-    } catch (renameError: unknown) {
-      // Copy fallback (held open elsewhere, or no rename right on the folder)
-      // — unless an aside with the very same bytes already exists, which is
-      // what open-after-open of one stuck file produces — then try to remove
-      // the original so the next open does not preserve it again. A file that
-      // cannot be removed either stays where it is; the identical-aside check
-      // is what keeps that case from growing one copy per open.
-      try {
-        const existing = findIdenticalAside(directory, path, subSessionId);
+    // Only `expectBytes`, which this store never passes, yields these two; no
+    // name was planned, and the file is not preserved, so it is never written over.
+    if (outcome.kind === "changed" || (outcome.kind === "failed" && outcome.stage === "reread")) {
+      logger.error("Replay session file could not be preserved; the session runs in memory and nothing is written");
 
-        if (existing === undefined) {
-          copyFileSync(path, aside);
+      return false;
+    }
+
+    logger.debug(`Corrupt replay session file ${path} → ${outcome.planned}: ${String(error)}`);
+
+    switch (outcome.kind) {
+      case "renamed":
+        return true;
+
+      case "copied":
+      case "identical":
+        if (outcome.kind === "copied") {
           logger.error("Replay session file could not be moved; preserved as a copy instead");
         } else {
           logger.error("Replay session file could not be moved; an identical copy is already preserved");
-          logger.debug(`Identical aside: ${existing}`);
+          logger.debug(`Identical aside: ${basename(outcome.aside)}`);
         }
 
-        logger.debug(`Copy fallback: ${String(renameError)}`);
+        logger.debug(`Copy fallback: ${String(outcome.renameError)}`);
 
-        try {
-          unlinkSync(path);
-        } catch (unlinkError: unknown) {
-          logger.debug(`Corrupt original could not be removed: ${String(unlinkError)}`);
+        // A file that cannot be removed either stays where it is; the
+        // identical-aside check keeps it from growing one copy per open.
+        if ("unlinkError" in outcome) {
+          logger.debug(`Corrupt original could not be removed: ${String(outcome.unlinkError)}`);
         }
 
         return true;
-      } catch (copyError: unknown) {
+
+      case "failed":
         logger.error("Replay session file could not be preserved; the session runs in memory and nothing is written");
-        logger.debug(`Copy also failed: ${String(copyError)}`);
+        logger.debug(`Copy also failed: ${String(outcome.error)}`);
 
         return false;
-      }
     }
   }
 
@@ -699,7 +685,7 @@ export function createReplaySessionStore(opts: ReplaySessionStoreOptions): Repla
       parseError = error;
     }
 
-    if (parsed === undefined) return moveAside(path, subSessionId, parseError) ? "none" : "unwritable";
+    if (parsed === undefined) return moveAside(path, parseError) ? "none" : "unwritable";
 
     return { file: parsed };
   }
@@ -1396,22 +1382,12 @@ export function createReplaySessionStore(opts: ReplaySessionStoreOptions): Repla
       if (current !== undefined) toWrite.set(current.path, current.text);
 
       for (const [path, text] of toWrite) {
-        const tmp = `${path}.${process.pid}.sync.tmp`;
-
         try {
-          mkdirSync(directory, { recursive: true });
-          writeFileSync(tmp, text, "utf-8");
-          renameSync(tmp, path);
+          writeFileAtomicSync(path, text, { variant: "sync" });
           unlandedByPath.delete(path);
           dropOrphan(path);
           logger.debug(`Replay session flushed on shutdown: ${path}`);
         } catch (error: unknown) {
-          try {
-            unlinkSync(tmp);
-          } catch {
-            // best effort — the temp file may never have been created
-          }
-
           logger.error(`Replay session shutdown flush failed: ${String(error)}`);
         }
       }
