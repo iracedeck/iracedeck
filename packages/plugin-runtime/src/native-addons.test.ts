@@ -1,3 +1,4 @@
+import { NativeAddonEntrySchema } from "@iracedeck/usage-report";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -9,6 +10,7 @@ import {
   nativeLoadFollowUpLines,
   nativeLoadLogLines,
   snapshotNativeAddons,
+  usageAddonKind,
   usageNativeAddons,
 } from "./native-addons.js";
 import { SIMULATED_BLOCK_ERROR } from "./simulated-native-block.js";
@@ -302,26 +304,86 @@ describe("snapshotNativeAddons of a simulated block (#1694)", () => {
   });
 });
 
+const RASTERIZER_ERROR = "Rasterizer fonts directory not found: C:/Users/someone/plugin/assets/fonts";
+
 describe("usageNativeAddons (#1814)", () => {
-  it("lists each addon by name with its kind, iRacing first", () => {
-    expect(usageNativeAddons(HEALTHY)).toEqual([
+  it("lists each addon by name with its kind, iRacing first, then the rasterizer", () => {
+    expect(usageNativeAddons(HEALTHY, { kind: "native" })).toEqual([
       { addon: "iracing", kind: "native" },
       { addon: "audio", kind: "native" },
+      { addon: "rasterizer", kind: "native" },
     ]);
-    expect(usageNativeAddons({ iracing: { kind: "mock", reason: "forced" }, audio: { kind: "native" } })).toEqual([
+    expect(
+      usageNativeAddons({ iracing: { kind: "mock", reason: "forced" }, audio: { kind: "native" } }, { kind: "native" }),
+    ).toEqual([
       { addon: "iracing", kind: "mock" },
       { addon: "audio", kind: "native" },
+      { addon: "rasterizer", kind: "native" },
     ]);
   });
 
+  it.each<[string, RasterizerStatus, string]>([
+    ["started", { kind: "native" }, "native"],
+    ["failed to start", { kind: "load-failed", error: RASTERIZER_ERROR }, "load-failed"],
+    ["turned off by the build", { kind: "disabled" }, "disabled"],
+  ])("reports a rasterizer that %s as %s", (_label, rasterizer, kind) => {
+    expect(usageNativeAddons(HEALTHY, rasterizer)[2]).toEqual({ addon: "rasterizer", kind });
+  });
+
   it("carries a failed load's kind and nothing of its error, which names the .node path", () => {
-    const entries = usageNativeAddons(BOTH_FAILED);
+    const entries = usageNativeAddons(BOTH_FAILED, { kind: "load-failed", error: RASTERIZER_ERROR });
 
     expect(entries).toEqual([
       { addon: "iracing", kind: "load-failed" },
       { addon: "audio", kind: "load-failed" },
+      { addon: "rasterizer", kind: "load-failed" },
     ]);
     expect(JSON.stringify(entries)).not.toContain("iracing_native.node");
     expect(JSON.stringify(entries)).not.toContain(AUDIO_ERROR);
+    expect(JSON.stringify(entries)).not.toContain("fonts directory");
+  });
+
+  it("produces only entries the usage report's schema accepts, for every status of every component", () => {
+    const rasterizers: RasterizerStatus[] = [
+      { kind: "native" },
+      { kind: "load-failed", error: RASTERIZER_ERROR },
+      { kind: "disabled" },
+    ];
+    const addons: NativeAddonStatuses[] = [HEALTHY, BOTH_FAILED, ...SILENT.map(([, statuses]) => statuses)];
+    const entries = addons.flatMap((statuses) => rasterizers.flatMap((r) => usageNativeAddons(statuses, r)));
+
+    // Control: the walk covers every kind a status can produce today.
+    expect(new Set(entries.map((entry) => entry.kind))).toEqual(new Set(["native", "mock", "load-failed", "disabled"]));
+
+    for (const entry of entries)
+      expect(NativeAddonEntrySchema.safeParse(entry).success, JSON.stringify(entry)).toBe(true);
+
+    expect(
+      NativeAddonEntrySchema.safeParse({
+        addon: "rasterizer",
+        kind: usageAddonKind({ kind: "load-failed" }, "application-control"),
+      }).success,
+    ).toBe(true);
+  });
+});
+
+describe("usageAddonKind (#1814, the seam for #1694's cause classifier)", () => {
+  it("passes every kind through when no cause is given", () => {
+    expect(usageAddonKind({ kind: "native" })).toBe("native");
+    expect(usageAddonKind({ kind: "mock" })).toBe("mock");
+    expect(usageAddonKind({ kind: "load-failed" })).toBe("load-failed");
+    expect(usageAddonKind({ kind: "disabled" })).toBe("disabled");
+  });
+
+  it("reads a failed load that Windows application control refused as blocked", () => {
+    expect(usageAddonKind({ kind: "load-failed" }, "application-control")).toBe("blocked");
+    // Control: any other cause stays a plain failed load.
+    expect(usageAddonKind({ kind: "load-failed" }, "other")).toBe("load-failed");
+  });
+
+  it("never turns a component that loaded, was mocked or was turned off into blocked", () => {
+    for (const kind of ["native", "mock", "disabled"] as const) {
+      expect(usageAddonKind({ kind }, "application-control")).toBe(kind);
+    }
   });
 });

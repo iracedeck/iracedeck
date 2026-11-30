@@ -37,7 +37,7 @@ import { VOICE_SCRIPT_WARNING_ID } from "@iracedeck/voice-packs";
 import { BINDING_SETTING_KEYS } from "../actions.js";
 import { readBuildInfo, usageBuildInfo } from "../build-info.js";
 import { NATIVE_ADDON_WARNING_IDS, usageNativeAddons } from "../native-addons.js";
-import type { Core, Sim, VoicePacks } from "../types.js";
+import type { Core, Input, Sim, VoicePacks } from "../types.js";
 
 /**
  * The deck maker of each plugin platform (`getPluginPlatform()`): the `<host>`
@@ -107,11 +107,15 @@ export function classifyActiveVoice(voicePacks: Pick<VoicePacks, "state" | "serv
  *
  * @internal
  */
-export function buildUsageSources(core: Pick<Core, "adapter" | "nativeAddons">, voicePacks: VoicePacks): UsageSources {
+export function buildUsageSources(
+  core: Pick<Core, "adapter" | "nativeAddons">,
+  input: Pick<Input, "rasterizer">,
+  voicePacks: VoicePacks,
+): UsageSources {
   return {
     build: usageBuildInfo(readBuildInfo(core.adapter)),
     deviceHost: usageDeviceHostOf(getPluginPlatform()),
-    nativeAddons: usageNativeAddons(core.nativeAddons),
+    nativeAddons: usageNativeAddons(core.nativeAddons, input.rasterizer),
     bindingKeys: BINDING_SETTING_KEYS,
     classifyVoice: () => classifyActiveVoice(voicePacks),
     // The catalog the Race Engineer phase registered; read once, since
@@ -126,15 +130,21 @@ export function buildUsageSources(core: Pick<Core, "adapter" | "nativeAddons">, 
 }
 
 /**
- * Construct the usage data client (#1814). `voicePacks` must be the voice-pack
- * phase's handoff (the active voice's pack and provenance), and this phase
- * runs after the Race Engineer's, whose registered catalog is the callout id
- * list. Its usage file is `usage-data.json` beside the settings file, so
- * `IRACEDECK_SETTINGS_PATH` moves it too.
+ * Construct the usage data client (#1814). `input` must be the input phase's
+ * handoff (the rasterizer's outcome), `voicePacks` the voice-pack phase's (the
+ * active voice's pack and provenance), and this phase runs after the Race
+ * Engineer's, whose registered catalog is the callout id list. Its usage file
+ * is `usage-data.json` beside the settings file, so `IRACEDECK_SETTINGS_PATH`
+ * moves it too.
  */
-export function initUsageData(core: Core, sim: Pick<Sim, "usage">, voicePacks: VoicePacks): UsageData {
+export function initUsageData(
+  core: Core,
+  input: Pick<Input, "rasterizer">,
+  sim: Pick<Sim, "usage">,
+  voicePacks: VoicePacks,
+): UsageData {
   return createUsageData({
-    sources: buildUsageSources(core, voicePacks),
+    sources: buildUsageSources(core, input, voicePacks),
     sim: sim.usage,
     path: resolveUsageDataPath(resolveSettingsStorePath({ platform: getPluginPlatform(), env: process.env })),
     version: getPluginVersion(),

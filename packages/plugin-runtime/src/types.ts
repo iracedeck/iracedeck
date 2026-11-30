@@ -169,6 +169,8 @@ export interface Sim {
 /** Phase 4's handoff: the native input layer, used again by window focus (phase 11) and the elevation check (phase 12). */
 export interface Input {
   readonly native: IRacingNative;
+  /** How the PNG rasterizer started, for the usage data install report (#1814). */
+  readonly rasterizer: RasterizerStatus;
 }
 
 /** Phase 5's handoff. */

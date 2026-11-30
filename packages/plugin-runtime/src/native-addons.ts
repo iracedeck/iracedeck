@@ -28,7 +28,7 @@ import type { PiWarning } from "@iracedeck/app-constants";
 import type { NativeLoadStatus as AudioNativeLoadStatus } from "@iracedeck/audio-native";
 import type { NativeLoadStatus as IRacingNativeLoadStatus } from "@iracedeck/iracing-native";
 import type { ResvgLoadStatus } from "@iracedeck/rasterizer";
-import type { NativeAddonEntry } from "@iracedeck/usage-report";
+import type { NativeAddonEntry, NativeAddonKind } from "@iracedeck/usage-report";
 
 import type { NativeLoadFailureCause } from "./native-load-cause.js";
 import { isSimulatedBlock } from "./simulated-native-block.js";
@@ -245,10 +245,26 @@ export function snapshotNativeAddons(
 }
 
 /**
- * The statuses as the usage data install report carries them (#1814): each
- * addon under its name, with its kind only. Never the mock's reason or a failed
- * load's error, which names the `.node` path under the Windows profile.
+ * The usage report's kind of one native component's status: its own kind, but
+ * a failed load whose cause is Windows application control reads `blocked`.
+ * The seam #1694 plugs into: pass each failed load's classified cause here.
  */
-export function usageNativeAddons(statuses: NativeAddonStatuses): NativeAddonEntry[] {
-  return ADDONS.map((addon) => ({ addon, kind: statuses[addon].kind }));
+export function usageAddonKind(
+  status: { readonly kind: "native" | "mock" | "load-failed" | "disabled" },
+  cause?: NativeLoadFailureCause,
+): NativeAddonKind {
+  return status.kind === "load-failed" && cause === "application-control" ? "blocked" : status.kind;
+}
+
+/**
+ * The statuses as the usage data install report carries them (#1814): each
+ * native addon under its name, then the rasterizer, with its kind only. Never
+ * the mock's reason or a failed load's error, which names the `.node` path
+ * under the Windows profile.
+ */
+export function usageNativeAddons(statuses: NativeAddonStatuses, rasterizer: RasterizerStatus): NativeAddonEntry[] {
+  return [
+    ...ADDONS.map((addon) => ({ addon, kind: usageAddonKind(statuses[addon]) })),
+    { addon: "rasterizer", kind: usageAddonKind(rasterizer) },
+  ];
 }

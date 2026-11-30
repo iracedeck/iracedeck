@@ -49,6 +49,7 @@ describe("initInput", () => {
       "initializeRasterizer",
     ]);
     expect(input.native).toBeDefined();
+    expect(input.rasterizer).toEqual({ kind: "native" });
     expect(host.adapter.scopes).toEqual(["Keyboard", "Clipboard", "Rasterizer"]);
   });
 
@@ -57,15 +58,16 @@ describe("initInput", () => {
     const core = initCore(createHost());
     callLog.length = 0;
 
-    initInput(core);
+    const input = initInput(core);
 
     expect(callLog).not.toContain("initializeRasterizer");
     expect(callLog).not.toContain("createSvgRasterizer");
+    expect(input.rasterizer).toEqual({ kind: "disabled" });
 
     // Positive control: the same phase with the flag back on reaches both.
     vi.stubGlobal("__FEATURE_PNG_RASTERIZATION__", true);
     callLog.length = 0;
-    initInput(core);
+    expect(initInput(core).rasterizer).toEqual({ kind: "native" });
     expect(callLog).toContain("createSvgRasterizer");
     expect(callLog).toContain("initializeRasterizer");
   });
@@ -98,9 +100,22 @@ describe("initInput", () => {
       throw new Error("fonts missing");
     });
 
-    expect(() => initInput(initCore(createHost()))).not.toThrow();
+    const input = initInput(initCore(createHost()));
+
     // Positive control: the rasterizer was attempted, so the absence below is the fallback, not a skipped branch.
     expect(callLog).toContain("createSvgRasterizer");
     expect(callLog).not.toContain("initializeRasterizer");
+    expect(input.rasterizer).toEqual({ kind: "load-failed", error: "Error: fonts missing" });
+  });
+
+  it("records a rasterizer that is created but fails to install as a failed load (#1814)", () => {
+    implement("initializeRasterizer", () => {
+      throw new Error("already initialised");
+    });
+
+    const input = initInput(initCore(createHost()));
+
+    expect(callLog).toContain("initializeRasterizer");
+    expect(input.rasterizer).toEqual({ kind: "load-failed", error: "Error: already initialised" });
   });
 });
