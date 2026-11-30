@@ -1775,6 +1775,153 @@ describe("BaseAction settings writes against the newest settings (#1761)", () =>
     expect(host.stored.get("ctx")).toEqual({ mode: "focus", addedWithVersion: VERSION, _deviceProfiles: PROFILES });
     expect(action.settingsOf("ctx")).toEqual(host.stored.get("ctx"));
   });
+
+  // #1840 item 11: a field a subclass must persist with the stamp goes in the
+  // stamp's own write, so a host that accepts one write and refuses the next
+  // can never keep the stamp without it.
+  describe("the first-appearance stamp carries a subclass's fields (#1840)", () => {
+    /** A {@link WritingAction} whose `firstAppearanceUpdate` hands back `extra`, or throws `extraThrows`. */
+    class StampExtrasAction extends WritingAction {
+      extra: ContextSettingsUpdater | undefined;
+      extraThrows: Error | undefined;
+      readonly asked: IDeckWillAppearEvent<Settings>[] = [];
+
+      protected override firstAppearanceUpdate(ev: IDeckWillAppearEvent<Settings>): ContextSettingsUpdater | undefined {
+        this.asked.push(ev);
+
+        if (this.extraThrows) throw this.extraThrows;
+
+        return this.extra;
+      }
+    }
+
+    /** Adds `seeded: true` while the settings have none: pure, as an updater must be. */
+    const seed: ContextSettingsUpdater = (s) => (s.seeded === undefined ? { ...s, seeded: true } : undefined);
+
+    function setUpExtras() {
+      const logger = createLogger();
+      const action = new StampExtrasAction(logger as unknown as ConstructorParameters<typeof StampExtrasAction>[0]);
+      const host = new FakeSettingsHost(action);
+
+      return { action, host, logger };
+    }
+
+    beforeEach(() => {
+      initPluginConfig({ version: VERSION, platform: "stream-deck" });
+    });
+
+    it("merges the subclass's fields into the stamp's one write", async () => {
+      const { action, host } = setUpExtras();
+
+      action.extra = seed;
+      host.appear("ctx", { mode: "focus" });
+      await host.settle();
+
+      expect(host.pluginWrites).toEqual([{ mode: "focus", addedWithVersion: VERSION, seeded: true }]);
+      expect(action.settingsOf("ctx")).toEqual({ mode: "focus", addedWithVersion: VERSION, seeded: true });
+    });
+
+    it("a host that refuses every later write still keeps the fields with the stamp", async () => {
+      const { action, host } = setUpExtras();
+      const appear = gate();
+
+      action.extra = seed;
+      action.appearGate = appear.promise;
+      // A second write in the same appear, which this host refuses.
+      action.appearWrites = [(s) => (s.later ? undefined : { ...s, later: true })];
+
+      host.appear("ctx", { mode: "focus" });
+      // The stamp's write has landed; the appear waits at its gate.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(host.pluginWrites).toEqual([{ mode: "focus", addedWithVersion: VERSION, seeded: true }]);
+
+      host.failNext = new Error("host refused");
+      appear.open();
+      await host.settle();
+
+      expect(host.pluginWrites).toEqual([{ mode: "focus", addedWithVersion: VERSION, seeded: true }]);
+      expect(host.stored.get("ctx")).toEqual({ mode: "focus", addedWithVersion: VERSION, seeded: true });
+    });
+
+    it("by default adds nothing: the stamp is written alone", async () => {
+      const { action, host } = setUp();
+
+      host.appear("ctx", { mode: "focus" });
+      await host.settle();
+
+      expect(host.pluginWrites).toEqual([{ mode: "focus", addedWithVersion: VERSION }]);
+      expect(action["firstAppearanceUpdate"]({} as IDeckWillAppearEvent<Settings>)).toBeUndefined();
+    });
+
+    it("writes the stamp alone when the subclass's updater returns undefined", async () => {
+      const { action, host } = setUpExtras();
+
+      action.extra = () => undefined;
+      host.appear("ctx", { mode: "focus" });
+      await host.settle();
+
+      expect(host.pluginWrites).toEqual([{ mode: "focus", addedWithVersion: VERSION }]);
+    });
+
+    it("adds nothing to a context already stamped: no stamp write, so no fields", async () => {
+      const { action, host } = setUpExtras();
+
+      action.extra = seed;
+      host.appear("ctx", { mode: "focus", addedWithVersion: "1.0.0" });
+      await host.settle();
+
+      expect(host.pluginWrites).toEqual([]);
+    });
+
+    it("re-runs the fields with the stamp onto newer settings that superseded the appearance", async () => {
+      const { action, host } = setUpExtras();
+      const extra = vi.fn(seed);
+      const teardown = gate();
+
+      host.appear("ctx", { mode: "a", addedWithVersion: "1.0.0" });
+      await host.settle();
+      action.asked.length = 0;
+
+      // As the stamp's own re-run test: a slow teardown, a new key under the
+      // same id, and a PI change before its appear can run.
+      action.extra = extra;
+      action.disappearGate = teardown.promise;
+      host.disappear("ctx");
+      host.appear("ctx", { mode: "a" });
+      host.piWrite("ctx", { mode: "b" });
+      teardown.open();
+      await host.settle();
+
+      expect(host.pluginWrites).toEqual([{ mode: "b", addedWithVersion: VERSION, seeded: true }]);
+      // Asked once, at the appearance: the re-run uses the updater it returned.
+      expect(action.asked).toHaveLength(1);
+      expect(extra).toHaveBeenCalledOnce();
+    });
+
+    it("a hook that throws costs only its fields: the stamp is still written, and the throw logged", async () => {
+      const { action, host, logger } = setUpExtras();
+
+      action.extraThrows = new Error("hook broke");
+      host.appear("ctx", { mode: "focus" });
+      await host.settle();
+
+      expect(host.pluginWrites).toEqual([{ mode: "focus", addedWithVersion: VERSION }]);
+      expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("hook broke"));
+    });
+
+    it("an updater that throws costs only its fields: the stamp is still written, and the throw logged", async () => {
+      const { action, host, logger } = setUpExtras();
+
+      action.extra = () => {
+        throw new Error("updater broke");
+      };
+      host.appear("ctx", { mode: "focus" });
+      await host.settle();
+
+      expect(host.pluginWrites).toEqual([{ mode: "focus", addedWithVersion: VERSION }]);
+      expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("updater broke"));
+    });
+  });
 });
 
 describe("BaseAction dial-screen funnel (#1670)", () => {
