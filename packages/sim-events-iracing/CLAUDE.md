@@ -1,6 +1,6 @@
 # @iracedeck/sim-events-iracing
 
-The iRacing translator (`initializeSimEventsIracing`, `src/translator.ts`): it diffs `sdkController` ticks and publishes semantic events on `@iracedeck/event-bus`, one diff module per family under `src/diff/`. The `replay.*` events come from a second subscriber beside it, the replay recorder (below).
+The iRacing translator (`initializeSimEventsIracing`, `src/translator.ts`): it diffs the SDK controller's ticks and publishes semantic events on `@iracedeck/event-bus`, one diff module per family under `src/diff/`. It takes the controller as `TranslatorController` (`src/translator-controller.ts`, #1862), a `Pick` of the `SDKController` members it calls, so the scenario harness's mock passes without a cast; a member the translator starts to call is added there, and the replay recorder reads a `Pick` of it. The `replay.*` events come from a second subscriber beside it, the replay recorder (below).
 
 This file is the overview: what the package owns, where, and the conventions a change must follow. The reasoning, measurements and edge cases of each feature live in its module header (every production module under `src/` but `diff/types.ts` opens with one), its spec in `docs/superpowers/specs/` and its worked entry in `docs/race-engineer-callout-examples/`; read those before changing a feature, not this file.
 

@@ -14,7 +14,7 @@
  */
 import { createFakeAudio } from "@iracedeck/audio-service/testing";
 import { _resetEventBus, getEventBus, initializeEventBus } from "@iracedeck/event-bus";
-import { Flags, type SDKController, type SessionInfo, SessionState, type TelemetryData } from "@iracedeck/iracing-sdk";
+import { Flags, type SessionInfo, SessionState, type TelemetryData } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
 import {
   _resetSimEventsIracing,
@@ -151,7 +151,7 @@ function startTranslator(
   }
 
   controller.setConnected(true);
-  initializeSimEventsIracing(getEventBus(), controller as unknown as SDKController, silentLogger, {
+  initializeSimEventsIracing(getEventBus(), controller, silentLogger, {
     onStepError: "rethrow",
   });
   controller.tickOnce();
@@ -371,7 +371,7 @@ describe("the Fuel buttons' preconditions (issue #1702)", () => {
 
     controller.mutateTelemetry({ SessionNum: sessionNum });
     controller.setConnected(true);
-    initializeSimEventsIracing(getEventBus(), controller as unknown as SDKController, silentLogger, {
+    initializeSimEventsIracing(getEventBus(), controller, silentLogger, {
       onStepError: "rethrow",
     });
     controller.tickOnce();
@@ -817,7 +817,7 @@ describe("POST /api/shortcut/start for the Fuel buttons (issue #1702)", () => {
     vi.useRealTimers();
     controller = new MockSDKController({ onSubscriberError: "rethrow" });
     // The translator the route asks for its latest tick, as `main.ts` runs it.
-    initializeSimEventsIracing(getEventBus(), controller as unknown as SDKController, silentLogger, {
+    initializeSimEventsIracing(getEventBus(), controller, silentLogger, {
       onStepError: "rethrow",
     });
     app = await createServer({

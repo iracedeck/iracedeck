@@ -1,10 +1,6 @@
-import {
-  EngineWarnings,
-  REPLAY_EXIT_GRACE_MS,
-  type TelemetryCallback,
-  type TelemetryData,
-} from "@iracedeck/iracing-sdk";
+import { EngineWarnings, REPLAY_EXIT_GRACE_MS, type TelemetryData } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
+import type { TranslatorController } from "@iracedeck/sim-events-iracing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { isBitsPatch, MockSDKController, type TelemetryPatch } from "./mock-sdk-controller.js";
@@ -380,15 +376,12 @@ describe("MockSDKController", () => {
   });
 
   describe("translator interop shape", () => {
-    it("matches the structural surface initializeSimEventsIracing reads", () => {
-      // Smoke check: cast through unknown like the existing translator tests do
-      // and confirm the methods we expose are the methods the translator calls.
-      const controller = new MockSDKController() as unknown as {
-        subscribe: (id: string, cb: TelemetryCallback) => void;
-        unsubscribe: (id: string) => void;
-        getSessionInfo: () => unknown;
-        getReplayState: () => unknown;
-      };
+    it("is the TranslatorController initializeSimEventsIracing takes", () => {
+      // The binding is the check: it compiles only while the mock has every
+      // member the translator calls, with its signature (#1862), so the
+      // harness hands the mock over without a cast. The expectations confirm
+      // the members are real methods at runtime, not only declared.
+      const controller: TranslatorController = new MockSDKController();
       expect(typeof controller.subscribe).toBe("function");
       expect(typeof controller.unsubscribe).toBe("function");
       expect(typeof controller.getSessionInfo).toBe("function");

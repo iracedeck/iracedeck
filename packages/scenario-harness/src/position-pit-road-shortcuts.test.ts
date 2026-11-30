@@ -26,7 +26,7 @@ import {
 } from "@iracedeck/audio-scenarios/pit-crew";
 import { createFakeAudio } from "@iracedeck/audio-service/testing";
 import { _resetEventBus, getEventBus, initializeEventBus, type SimEventOf } from "@iracedeck/event-bus";
-import { type SDKController, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
 import { _resetSimEventsIracing, getLatestTelemetry, initializeSimEventsIracing } from "@iracedeck/sim-events-iracing";
 import type { FastifyInstance } from "fastify";
@@ -210,7 +210,7 @@ describe("the in-car step, run the way the UI runs it", () => {
     // can put the patch in front of a publish.
     const controller = new MockSDKController({ onSubscriberError: "rethrow" });
     controller.setConnected(true);
-    initializeSimEventsIracing(bus, controller as unknown as SDKController, silentLogger, { onStepError: "rethrow" });
+    initializeSimEventsIracing(bus, controller, silentLogger, { onStepError: "rethrow" });
     controller.tickOnce();
 
     app = await createServer({

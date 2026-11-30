@@ -56,7 +56,6 @@ import {
   CarLeftRight,
   REPLAY_EXIT_GRACE_MS,
   ReplayStateTracker,
-  type SDKController,
   SessionState,
   type TelemetryCallback,
   type TelemetryData,
@@ -67,6 +66,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { TranslatorController } from "./translator-controller.js";
 import { _resetSimEventsIracing, initializeSimEventsIracing } from "./translator.js";
 
 // ── The fake controller ────────────────────────────────────────────────────
@@ -74,14 +74,14 @@ import { _resetSimEventsIracing, initializeSimEventsIracing } from "./translator
 type SessionInfo = Record<string, unknown> | null;
 
 /**
- * The parts of `SDKController` the translator reads, with its delivery rules:
- * subscribers are called in subscription order (a `Map` in insertion order,
- * as `notifySubscribers` iterates), a new subscriber gets the current read at
- * once (`(null, false)` before the first connect), the replay state is stepped
- * with each fresh read before anyone is notified, and a dropped connection
- * resets it and delivers `(null, false)`.
+ * The parts of `SDKController` the translator reads (`TranslatorController`),
+ * with its delivery rules: subscribers are called in subscription order (a
+ * `Map` in insertion order, as `notifySubscribers` iterates), a new subscriber
+ * gets the current read at once (`(null, false)` before the first connect),
+ * the replay state is stepped with each fresh read before anyone is notified,
+ * and a dropped connection resets it and delivers `(null, false)`.
  */
-class FakeSdkController {
+class FakeSdkController implements TranslatorController {
   private readonly subscribers = new Map<string, TelemetryCallback>();
   private readonly replayState = new ReplayStateTracker();
   private sessionInfo: SessionInfo = null;
@@ -845,7 +845,7 @@ function runTape(tape: Tape): RecordedEvent[] {
   const controller = new FakeSdkController();
 
   vi.setSystemTime(BASE_MS);
-  initializeSimEventsIracing(bus, controller as unknown as SDKController, silentLogger, { onStepError: "rethrow" });
+  initializeSimEventsIracing(bus, controller, silentLogger, { onStepError: "rethrow" });
 
   tape.steps.forEach((s, i) => {
     step = i;

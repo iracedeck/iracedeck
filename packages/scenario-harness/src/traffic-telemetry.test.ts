@@ -8,7 +8,7 @@
  */
 import { TRAFFIC_CONTRACTS } from "@iracedeck/audio-scenarios/pit-crew";
 import { _resetEventBus, getEventBus, initializeEventBus } from "@iracedeck/event-bus";
-import { type SDKController, type SessionInfo, TrkLoc } from "@iracedeck/iracing-sdk";
+import { type SessionInfo, TrkLoc } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
 import {
   _resetSimEventsIracing,
@@ -70,7 +70,7 @@ function startTranslator(
 
   controller.setSessionInfo(readSessionPreset(sessionPreset));
   controller.setConnected(true);
-  initializeSimEventsIracing(getEventBus(), controller as unknown as SDKController, silentLogger, {
+  initializeSimEventsIracing(getEventBus(), controller, silentLogger, {
     onStepError: "rethrow",
     trafficRejoin: HARNESS_DEVELOPMENT_FLAGS.trafficRejoin,
     ...options,
@@ -223,7 +223,7 @@ describe("the rejoin train (issue #1113)", () => {
     const events: Published[] = [];
 
     controller.setConnected(true);
-    initializeSimEventsIracing(getEventBus(), controller as unknown as SDKController, silentLogger, {
+    initializeSimEventsIracing(getEventBus(), controller, silentLogger, {
       onStepError: "rethrow",
       trafficRejoin: HARNESS_DEVELOPMENT_FLAGS.trafficRejoin,
     });
