@@ -1,0 +1,176 @@
+import { join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+import { createDayAggregate } from "./day-aggregate.js";
+import {
+  addMonths,
+  createUsageState,
+  MAX_RETIRED_IDS,
+  parseUsageFile,
+  pruneRetiredIds,
+  resolveUsageDataPath,
+  retireId,
+  serializeUsageFile,
+  USAGE_DATA_COLLISION_FILE_NAME,
+  usageFileProblem,
+  UsageFileSchema,
+  type UsageState,
+} from "./usage-file.js";
+import { aSealedReport, aSessionReport, ID_A, ID_B, ID_C } from "./usage-service-fakes.test-support.js";
+
+const TODAY = "2026-11-30";
+
+function aFullState(): UsageState {
+  const report = aSealedReport("2026-11-29", ID_A);
+
+  return {
+    ...createUsageState(),
+    installId: ID_A,
+    retiredIds: [{ id: ID_B, retiredOn: "2026-10-01" }],
+    pendingErase: [ID_C],
+    today: createDayAggregate(TODAY),
+    queue: { installReports: [report], sessionReports: [{ queuedOn: "2026-11-29", report: aSessionReport() }] },
+    lastSent: { date: "2026-11-28", envelope: { schema: 1, installReports: [], sessionReports: [aSessionReport()] } },
+    stoppedForVersion: "3.11.0",
+    nextSendAt: Date.parse("2026-12-01T00:00:00Z"),
+  };
+}
+
+describe("resolveUsageDataPath", () => {
+  it("is usage-data.json beside the settings file", () => {
+    const settings = join("C:", "Users", "x", "AppData", "Local", "iRaceDeck", "settings.json");
+
+    expect(resolveUsageDataPath(settings)).toBe(join(resolve(settings, ".."), "usage-data.json"));
+  });
+
+  it("takes another name when the settings file itself is called usage-data.json", () => {
+    const settings = join("C:", "tmp", "USAGE-DATA.json");
+
+    expect(resolveUsageDataPath(settings)).toBe(join("C:", "tmp", USAGE_DATA_COLLISION_FILE_NAME));
+  });
+});
+
+describe("the file round trip", () => {
+  it("parses what it serialises, and what it serialises validates", () => {
+    const state = aFullState();
+    const file = serializeUsageFile(state);
+
+    expect(UsageFileSchema.safeParse(file).success).toBe(true);
+
+    const parsed = parseUsageFile(JSON.parse(JSON.stringify(file)) as Record<string, unknown>, TODAY);
+
+    expect(parsed).toEqual({ kind: "ok", state, droppedFields: [], droppedReports: 0 });
+  });
+
+  it("a fresh state is a valid file", () => {
+    expect(UsageFileSchema.safeParse(serializeUsageFile(createUsageState())).success).toBe(true);
+  });
+});
+
+describe("usageFileProblem (the store's validate)", () => {
+  it.each([
+    [{}, true],
+    [{ version: "1" }, true],
+    [{ version: 1.5 }, true],
+    [{ version: 0 }, true],
+    [{ version: 1 }, false],
+    [{ version: 2 }, false],
+  ])("%j is rejected: %s", (raw, rejected) => {
+    expect(usageFileProblem(raw) !== undefined).toBe(rejected);
+  });
+});
+
+describe("parseUsageFile", () => {
+  it("answers newer for a newer build's file", () => {
+    expect(parseUsageFile({ version: 2, installId: ID_A }, TODAY)).toEqual({ kind: "newer", version: 2 });
+  });
+
+  it("a bad field costs only that field", () => {
+    const file = serializeUsageFile(aFullState()) as unknown as Record<string, unknown>;
+    const parsed = parseUsageFile({ ...file, installId: "not-a-uuid", today: { date: 5 } }, TODAY);
+
+    expect(parsed.kind).toBe("ok");
+
+    if (parsed.kind !== "ok") return;
+
+    expect(parsed.droppedFields).toEqual(["installId", "today"]);
+    expect(parsed.state.installId).toBeNull();
+    expect(parsed.state.today).toBeNull();
+    // Positive control: everything else survived.
+    expect(parsed.state.pendingErase).toEqual([ID_C]);
+    expect(parsed.state.queue.installReports).toHaveLength(1);
+    expect(parsed.state.stoppedForVersion).toBe("3.11.0");
+  });
+
+  it("drops a queued report that does not validate and keeps the rest", () => {
+    const file = serializeUsageFile(aFullState()) as unknown as Record<string, unknown>;
+    const queue = file.queue as { installReports: unknown[]; sessionReports: unknown[] };
+    const parsed = parseUsageFile(
+      {
+        ...file,
+        queue: {
+          installReports: [...queue.installReports, { ...aSealedReport("2026-11-28", ID_A), installId: "nope" }],
+          sessionReports: [
+            ...queue.sessionReports,
+            { queuedOn: "2026-11-29", report: { ...aSessionReport(), presses: [] } },
+          ],
+        },
+      },
+      TODAY,
+    );
+
+    expect(parsed.kind === "ok" && parsed.droppedReports).toBe(2);
+    expect(parsed.kind === "ok" && parsed.state.queue.installReports).toHaveLength(1);
+    expect(parsed.kind === "ok" && parsed.state.queue.sessionReports).toHaveLength(1);
+  });
+
+  it("reads an empty version-1 file as a fresh state", () => {
+    expect(parseUsageFile({ version: 1 }, TODAY)).toEqual({
+      kind: "ok",
+      state: createUsageState(),
+      droppedFields: [],
+      droppedReports: 0,
+    });
+  });
+});
+
+describe("retired ids", () => {
+  it("forgets an id 25 months after it was retired, not a day earlier", () => {
+    const retired = [{ id: ID_A, retiredOn: "2024-11-01" }];
+
+    expect(pruneRetiredIds(retired, "2026-11-30")).toEqual(retired);
+    expect(pruneRetiredIds(retired, "2026-12-01")).toEqual([]);
+  });
+
+  it("are pruned when a file is read", () => {
+    const file = { version: 1, retiredIds: [{ id: ID_A, retiredOn: "2024-01-01" }] };
+
+    expect(parseUsageFile(file, TODAY)).toMatchObject({ kind: "ok", state: { retiredIds: [] } });
+  });
+
+  it(`keeps at most ${MAX_RETIRED_IDS}, the newest`, () => {
+    let retired = pruneRetiredIds([], TODAY);
+    const ids = Array.from({ length: 12 }, (_, i) => `3b241101-e2bb-4255-8caf-4136c566a9${String(i).padStart(2, "0")}`);
+
+    for (const id of ids) retired = retireId(retired, id, TODAY);
+
+    expect(retired.map((entry) => entry.id)).toEqual(ids.slice(2));
+  });
+
+  it("retires an id once", () => {
+    const once = retireId([], ID_A, "2026-11-01");
+
+    expect(retireId(once, ID_A, TODAY)).toEqual([{ id: ID_A, retiredOn: TODAY }]);
+  });
+});
+
+describe("addMonths", () => {
+  it.each([
+    ["2024-11-01", 25, "2026-12-01"],
+    ["2026-01-31", 1, "2026-02-28"],
+    ["2024-01-31", 1, "2024-02-29"],
+    ["2026-12-15", 1, "2027-01-15"],
+  ])("%s + %d months is %s", (date, months, expected) => {
+    expect(addMonths(date, months)).toBe(expected);
+  });
+});
