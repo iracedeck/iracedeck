@@ -525,6 +525,20 @@ export interface IScenarioEngine {
   playClips(id: string, paths: readonly string[], options: PlayClipsOptions): PlayClipsResult;
   stopAll(): void;
   /**
+   * Be told the id of every scenario fire that starts on the Voice bus
+   * (#1814, usage data's callouts heard): a contract's fire, from an event,
+   * `fire` or a queue replay, the first time it takes the bus. Not a fire
+   * that is deferred, dropped, refused by its gate or aborted by its
+   * expansion; not a cut fire coming back (resumed or replayed whole), which
+   * was told when it first started; not `playFramePreview` (no callout) nor
+   * `playClips` (a code-owned clip list, not a contract); not a fire on
+   * another bus. Called synchronously as the fire takes the bus, before its
+   * first clip plays. Read-only: a listener cannot change what plays, and
+   * one that throws is contained (noted at debug). Returns the function that
+   * stops listening; registering the same function twice listens once.
+   */
+  onCalloutStarted(listener: (contractId: string) => void): () => void;
+  /**
    * Raise an exclusive-focus weight floor on a bus (issue #652). While held,
    * only fires whose `weight` is at or above `floorWeight` — or whose
    * `focusOwner` matches `ownerId` — can play; everything else defers (when
@@ -941,6 +955,10 @@ class ScenarioEngine implements IScenarioEngine {
 
   stopAll(): void {
     this.scheduler.stopAll();
+  }
+
+  onCalloutStarted(listener: (contractId: string) => void): () => void {
+    return this.scheduler.onCalloutStarted(listener);
   }
 
   acquireFocus(bus: AudioBus, ownerId: string, floorWeight: number): void {
