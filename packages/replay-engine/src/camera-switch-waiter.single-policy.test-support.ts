@@ -309,11 +309,41 @@ const VIRTUAL_ROOT = "/camera-switch-scan/";
 const sourceFiles = createSourceFileCache();
 
 /**
- * The lib `iracing-actions` compiles against (`@tsconfig/node22`'s), so the
- * key-taint pass can tell a lib method (`Map.get`, `Array.find`) from one of
- * the scanned functions of the same name.
+ * The config `iracing-actions` compiles with: the key-taint pass reads its
+ * sources against that config's lib, so it can tell a lib method (`Map.get`,
+ * `Array.find`) from one of the scanned functions of the same name, and the
+ * lib cannot drift from the one the actions build against.
  */
-const SCAN_LIBS = ["es2024", "esnext.array", "esnext.collection", "esnext.iterator"];
+const ACTIONS_TSCONFIG = join(import.meta.dirname, "..", "..", "iracing-actions", "tsconfig.json");
+
+/** The lib files {@link ACTIONS_TSCONFIG} resolves to, through its `extends` chain (`lib.es2024.d.ts`, …). */
+function actionsLibFiles(): string[] {
+  const read = ts.readConfigFile(ACTIONS_TSCONFIG, (path) => ts.sys.readFile(path));
+
+  if (read.error !== undefined) throw new Error(ts.flattenDiagnosticMessageText(read.error.messageText, "\n"));
+
+  // Only the options are wanted: no directory is walked for the files it includes.
+  const host: ts.ParseConfigHost = { ...ts.sys, readDirectory: () => [] };
+  const parsed = ts.parseJsonConfigFileContent(
+    read.config,
+    host,
+    dirname(ACTIONS_TSCONFIG),
+    undefined,
+    ACTIONS_TSCONFIG,
+  );
+  const NO_INPUTS = 18003;
+  const errors = parsed.errors.filter((error) => error.code !== NO_INPUTS);
+
+  if (errors.length > 0) {
+    throw new Error(errors.map((error) => ts.flattenDiagnosticMessageText(error.messageText, "\n")).join("\n"));
+  }
+
+  const lib = parsed.options.lib ?? [];
+
+  if (lib.length === 0) throw new Error(`camera scan: ${ACTIONS_TSCONFIG} resolves to no lib`);
+
+  return lib.map((file) => posix.basename(file.replaceAll("\\", "/")));
+}
 
 let libSourcesOnce: ReadonlyMap<string, string> | undefined;
 
@@ -328,27 +358,27 @@ function libFileOf(lib: string): string {
 }
 
 /**
- * The text of {@link SCAN_LIBS} and every lib they reference, by file name
- * (`lib.es2015.collection.d.ts`), read once from the installed `typescript`:
- * the pinned compiler's own lib, never the machine's.
+ * The text of {@link actionsLibFiles} and every lib they reference, by file
+ * name (`lib.es2015.collection.d.ts`), read once from the installed
+ * `typescript`: the pinned compiler's own lib, never the machine's.
  */
 function libSources(): ReadonlyMap<string, string> {
   if (libSourcesOnce !== undefined) return libSourcesOnce;
 
   const dir = dirname(ts.getDefaultLibFilePath({}));
   const found = new Map<string, string>();
-  const pending = [...SCAN_LIBS];
+  const pending = actionsLibFiles();
 
-  for (let lib = pending.pop(); lib !== undefined; lib = pending.pop()) {
-    const name = libFileOf(lib);
-
+  for (let name = pending.pop(); name !== undefined; name = pending.pop()) {
     if (found.has(name)) continue;
 
     const text = readFileSync(join(dir, name), "utf8");
 
     found.set(name, text);
 
-    for (const reference of text.matchAll(/^\/\/\/\s*<reference\s+lib="([^"]+)"/gm)) pending.push(reference[1]);
+    for (const reference of text.matchAll(/^\/\/\/\s*<reference\s+lib="([^"]+)"/gm)) {
+      pending.push(libFileOf(reference[1]));
+    }
   }
 
   libSourcesOnce = found;
