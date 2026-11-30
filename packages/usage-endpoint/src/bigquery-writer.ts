@@ -106,9 +106,17 @@ export function createBigQueryWriter(openTable: OpenTable): BigQueryWriter {
       const appenders = [...open.values()];
       open.clear();
 
+      // A throwing close must not become an unhandled rejection, which would
+      // take the instance down; there is nobody left to report it to.
       for (const pending of appenders) {
         pending.then(
-          (appender) => appender.close(),
+          (appender) => {
+            try {
+              appender.close();
+            } catch {
+              // Closing a broken connection may throw; it is being dropped anyway.
+            }
+          },
           () => undefined,
         );
       }

@@ -130,4 +130,29 @@ describe("createBigQueryWriter", () => {
 
     expect(opened.every(([, appender]) => appender.closed)).toBe(true);
   });
+
+  it("close() swallows an appender whose close throws, and still closes the others", async () => {
+    const { opened, open } = fakeTables();
+    const writer = createBigQueryWriter(open);
+    await writer.appendSessionRows([session]);
+    await writer.appendErasures([toErasureRow(INSTALL_ID, "2026-12-02")]);
+    const [[, broken], [, healthy]] = opened;
+    broken.close = () => {
+      throw new Error("close failed");
+    };
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+
+    try {
+      writer.close();
+      // Long enough for an unhandled rejection to be reported.
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+
+    expect(unhandled).toEqual([]);
+    expect(healthy.closed).toBe(true);
+  });
 });
