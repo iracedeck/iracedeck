@@ -3,7 +3,7 @@ import { getAllCarNumbers } from "@iracedeck/iracing-sdk";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CAR_CYCLE_BINDING_KEY_LIST } from "../../shared/car-cycle-bindings.js";
+import { CAR_CYCLE_BINDING_KEY_LIST, MAX_TRACK_ORDER_TAPS_PER_TURN } from "../../shared/car-cycle-bindings.js";
 import { computeCarNumberTarget } from "../../shared/car-cycling.js";
 import { resolveDialBoxColors } from "../../shared/dial-box.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
@@ -902,17 +902,24 @@ describe("CameraDialSurface", () => {
 
       expect(host.cycle).toHaveBeenNthCalledWith(1, "cycle-camera", "next", "d1");
       expect(host.cycle).toHaveBeenNthCalledWith(2, "cycle-sub-camera", "next", "d1");
-      expect(host.cycle).toHaveBeenNthCalledWith(3, "cycle-track-order", "next", "d1");
+      expect(host.cycle).toHaveBeenNthCalledWith(3, "cycle-track-order", "next", "d1", 1);
       expect(host.cycle).toHaveBeenNthCalledWith(4, "cycle-driving", "previous", "d1");
     });
 
-    it("dispatches one cycle step per rotate event regardless of tick magnitude", async () => {
+    it("steps the camera, sub-camera and driving cycles once per rotate event regardless of tick magnitude", async () => {
       const host = makeHost();
       const surface = new CameraDialSurface(host as never);
       await surface.willAppear(dialContext("d2") as never, dial());
       surface.rotate(dialContext("d2") as never, dial({ mode: "camera" }), 3, false);
+      surface.rotate(dialContext("d2") as never, dial({ mode: "sub-camera" }), -4, false);
+      surface.rotate(dialContext("d2") as never, dial({ mode: "driving" }), 2, false);
 
-      expect(host.cycle).toHaveBeenCalledTimes(1);
+      // No tap count: each computes its step from telemetry that only moves after a sim tick.
+      expect(host.cycle.mock.calls).toEqual([
+        ["cycle-camera", "next", "d2"],
+        ["cycle-sub-camera", "previous", "d2"],
+        ["cycle-driving", "next", "d2"],
+      ]);
     });
 
     it("reverses the cycle direction when reverseRotation is set (#884)", async () => {
@@ -964,6 +971,28 @@ describe("CameraDialSurface", () => {
       surface.rotate(dialContext("c1b") as never, dial({ mode: "car-number", reverseRotation: true }), 1, false);
 
       expect(host.focusCarNumber).toHaveBeenCalledWith(99, "c1b"); // focused = #42, reversed clockwise → #99
+    });
+
+    it.each<[string, number, number]>([
+      ["two detents clockwise from #42: #3, then round to #99", 2, 99],
+      ["two detents counter-clockwise from #42: #99, then round to #3", -2, 3],
+      ["four detents counter-clockwise from #42: round to #99", -4, 99],
+    ])("walks one car per detent in one switch (#1840): %s", async (_name, ticks, raw) => {
+      const host = makeHost();
+      const surface = new CameraDialSurface(host as never);
+      await surface.willAppear(dialContext("cm") as never, dial());
+      surface.rotate(dialContext("cm") as never, dial({ mode: "car-number" }), ticks, false);
+
+      expect(host.focusCarNumber.mock.calls).toEqual([[raw, "cm"]]);
+    });
+
+    it("focuses nothing for a turn that walks back round to the focused car (#1840)", async () => {
+      const host = makeHost();
+      const surface = new CameraDialSurface(host as never);
+      await surface.willAppear(dialContext("cb") as never, dial());
+      surface.rotate(dialContext("cb") as never, dial({ mode: "car-number" }), 3, false);
+
+      expect(host.focusCarNumber).not.toHaveBeenCalled();
     });
 
     it("does not cycle in car-number mode", async () => {
@@ -1097,8 +1126,8 @@ describe("CameraDialSurface", () => {
       surface.rotate(dialContext("t1") as never, dial({ mode: "track-order" }), -1, false);
 
       expect(host.cycle.mock.calls).toEqual([
-        ["cycle-track-order", "next", "t1"],
-        ["cycle-track-order", "previous", "t1"],
+        ["cycle-track-order", "next", "t1", 1],
+        ["cycle-track-order", "previous", "t1", 1],
       ]);
     });
 
@@ -1111,8 +1140,8 @@ describe("CameraDialSurface", () => {
       surface.rotate(dialContext("t2") as never, reversed, -1, false);
 
       expect(host.cycle.mock.calls).toEqual([
-        ["cycle-track-order", "previous", "t2"],
-        ["cycle-track-order", "next", "t2"],
+        ["cycle-track-order", "previous", "t2", 1],
+        ["cycle-track-order", "next", "t2", 1],
       ]);
     });
 
@@ -1131,7 +1160,22 @@ describe("CameraDialSurface", () => {
       await surface.willAppear(dialContext("t4") as never, dial());
       surface.rotate(dialContext("t4") as never, dial({ mode: "track-order" }), 1, false);
 
-      expect(host.cycle).toHaveBeenCalledWith("cycle-track-order", "next", "t4");
+      expect(host.cycle).toHaveBeenCalledWith("cycle-track-order", "next", "t4", 1);
+    });
+
+    it.each<[number, string, number]>([
+      [3, "next", 3],
+      [-2, "previous", 2],
+      [5, "next", 5],
+      [9, "next", MAX_TRACK_ORDER_TAPS_PER_TURN],
+      [-12, "previous", MAX_TRACK_ORDER_TAPS_PER_TURN],
+    ])("asks for one tap per detent, capped (#1840): %i → %s ×%i", async (ticks, direction, taps) => {
+      const host = makeHost({ getTelemetry: vi.fn(() => ON_TRACK as never) });
+      const surface = new CameraDialSurface(host as never);
+      await surface.willAppear(dialContext("t5") as never, dial());
+      surface.rotate(dialContext("t5") as never, dial({ mode: "track-order" }), ticks, false);
+
+      expect(host.cycle.mock.calls).toEqual([["cycle-track-order", direction, "t5", taps]]);
     });
   });
 
@@ -1154,6 +1198,31 @@ describe("CameraDialSurface", () => {
       surface.rotate(dialContext("r1") as never, dial({ mode: "race-position" }), -1, false);
 
       expect(host.focusCarNumber).toHaveBeenLastCalledWith(3, "r1"); // carIdx1 (P3)'s raw number
+    });
+
+    it.each<[string, number, number]>([
+      // carIdx→position: idx1=P3, idx2=P1, idx3=P2 (focused).
+      ["two detents clockwise from P2: P1, then round to P3", 2, 3],
+      ["two detents counter-clockwise from P2: P3, then round to P1", -2, 11],
+      ["four detents clockwise from P2: round to P1", 4, 11],
+    ])("walks one position per detent in one switch (#1840): %s", async (_name, ticks, raw) => {
+      mockCarNumberRawByIdx.value = { 1: 3, 2: 11, 3: 42 };
+      const host = makeHost({ getRacePositions: vi.fn(() => [0, 3, 1, 2]) });
+      const surface = new CameraDialSurface(host as never);
+      await surface.willAppear(dialContext("rm") as never, dial());
+      surface.rotate(dialContext("rm") as never, dial({ mode: "race-position" }), ticks, false);
+
+      expect(host.focusCarNumber.mock.calls).toEqual([[raw, "rm"]]);
+    });
+
+    it("focuses nothing for a turn that walks back round to the focused car's position (#1840)", async () => {
+      mockCarNumberRawByIdx.value = { 1: 3, 2: 11, 3: 42 };
+      const host = makeHost({ getRacePositions: vi.fn(() => [0, 3, 1, 2]) });
+      const surface = new CameraDialSurface(host as never);
+      await surface.willAppear(dialContext("rb") as never, dial());
+      surface.rotate(dialContext("rb") as never, dial({ mode: "race-position" }), -3, false);
+
+      expect(host.focusCarNumber).not.toHaveBeenCalled();
     });
 
     it("restores the pre-#884 mapping (clockwise → P# increases) when reverseRotation is set", async () => {
