@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { _resetBoundaryObservers, observeBoundaryReports } from "./boundary-observers.js";
 import { DEFAULT_ERROR_REPORT_WINDOW_MS, type ErrorPolicy } from "./bounded-error-reporter.js";
 import { createErrorBoundary, type ErrorBoundaryOptions, type HeldError, throwHeld } from "./error-boundary.js";
 import type { ILogger } from "./index.js";
@@ -34,7 +35,7 @@ function recordingLogger(): { logger: ILogger; lines: Line[] } {
 function setup(overrides: Partial<ErrorBoundaryOptions> = {}) {
   const { logger, lines } = recordingLogger();
   let time = 1_000_000;
-  const boundary = createErrorBoundary({ logger, now: () => time, ...overrides });
+  const boundary = createErrorBoundary({ name: "test", logger, now: () => time, ...overrides });
 
   return {
     boundary,
@@ -432,7 +433,7 @@ describe("createErrorBoundary", () => {
       // Created before the fake clock is installed: a `Date.now` captured at creation
       // would keep reading the real clock and never see the window pass.
       const { logger, lines } = recordingLogger();
-      const boundary = createErrorBoundary({ logger });
+      const boundary = createErrorBoundary({ name: "test", logger });
 
       boundary.call("sub", () => {
         throw new Error("sub failed");
@@ -444,6 +445,158 @@ describe("createErrorBoundary", () => {
 
       expect(lines.map((line) => line.level)).toEqual(["error", "info"]);
     });
+  });
+});
+
+describe("createErrorBoundary: report observers (#1814)", () => {
+  afterEach(() => {
+    _resetBoundaryObservers();
+  });
+
+  /** Every `(name, subKey)` an observer saw, as `name` or `name:subKey`. */
+  function observe(): string[] {
+    const seen: string[] = [];
+
+    observeBoundaryReports((name, subKey) => {
+      seen.push(subKey === undefined ? name : `${name}:${subKey}`);
+    });
+
+    return seen;
+  }
+
+  const boom = (): void => {
+    throw new Error("boom");
+  };
+
+  it("tells an observer of a throw from call, callEach and run, under the boundary's name", () => {
+    const seen = observe();
+    const { boundary } = setup({ name: "sdk-controller" });
+
+    boundary.call("sub#1 (onTick)", boom);
+    boundary.callEach(fourCallbacks().callbacks, invoke);
+    boundary.run("sdk-controller:poll", () => {
+      throw new Error("poll failed");
+    });
+
+    expect(seen).toEqual(["sdk-controller", "sdk-controller", "sdk-controller", "sdk-controller"]);
+  });
+
+  it("says nothing for clean calls (positive control: the same boundary reports a throw)", () => {
+    const seen = observe();
+    const { boundary } = setup({ name: "quiet" });
+
+    boundary.call("a", () => {});
+    boundary.callEach([["b", () => {}]], invoke);
+    boundary.run("work", () => undefined);
+    expect(seen).toEqual([]);
+
+    boundary.call("a", boom);
+    expect(seen).toEqual(["quiet"]);
+  });
+
+  it("hands classify's answer as the sub key, and never the id itself", () => {
+    const seen: Array<[string, string | undefined]> = [];
+    observeBoundaryReports((name, subKey) => seen.push([name, subKey]));
+    const id = "event-bus:onFlagChanged#7 (handleFlag)";
+    const { boundary } = setup({ name: "event-bus", classify: (key) => (key === id ? "onFlagChanged" : undefined) });
+
+    boundary.call(id, boom);
+    boundary.call("unknown#3 (other)", boom);
+
+    expect(seen).toEqual([
+      ["event-bus", "onFlagChanged"],
+      ["event-bus", undefined],
+    ]);
+    const observed = JSON.stringify(seen);
+    expect(observed).not.toMatch(/#\d/);
+    expect(observed).not.toContain("handleFlag");
+    expect(observed).not.toContain("other");
+  });
+
+  it("reports under the name alone when classify throws", () => {
+    const seen = observe();
+    const { boundary, lines } = setup({
+      name: "event-bus",
+      classify: () => {
+        throw new Error("classify failed");
+      },
+    });
+
+    expect(boundary.call("x", boom)).toBeUndefined();
+    expect(seen).toEqual(["event-bus"]);
+    expect(lines.map((line) => line.level)).toEqual(["error"]);
+  });
+
+  it("never asks classify when nothing observes", () => {
+    const classify = vi.fn(() => "sub");
+    const { boundary } = setup({ name: "n", classify });
+
+    boundary.call("x", boom);
+    expect(classify).not.toHaveBeenCalled();
+
+    // Positive control: the same throw with an observer does ask it.
+    observe();
+    boundary.call("x", boom);
+    expect(classify).toHaveBeenCalledTimes(1);
+    expect(classify).toHaveBeenCalledWith("x");
+  });
+
+  it('notifies under "rethrow" too, since the throw happened whether held or reported', () => {
+    const seen = observe();
+    const { boundary } = setup({ name: "held", policy: "rethrow" });
+
+    const held = boundary.call("x", boom);
+
+    expect(held).toBeDefined();
+    expect(seen).toEqual(["held"]);
+  });
+
+  it("notifies every throw, not only those the reporter writes a line for", () => {
+    const seen = observe();
+    const { boundary, lines } = setup({ name: "busy" });
+
+    for (let i = 0; i < 5; i++) boundary.call("x", boom);
+
+    expect(seen).toHaveLength(5);
+    expect(lines).toHaveLength(1);
+  });
+
+  it("contains an observer that throws: the dispatch carries on, the other observers hear it, the log keeps its line", () => {
+    observeBoundaryReports(() => {
+      throw new Error("observer failed");
+    });
+    const seen = observe();
+    const { boundary, lines } = setup({ name: "bus" });
+    const { calls, callbacks } = fourCallbacks();
+
+    expect(boundary.callEach(callbacks, invoke)).toBeUndefined();
+
+    expect(calls).toEqual(["a", "b", "c", "d"]);
+    expect(seen).toEqual(["bus", "bus"]);
+    expect(lines.filter((line) => line.level === "error")).toHaveLength(2);
+    expect(lines.filter((line) => line.level === "debug").map((line) => line.message)).toEqual([
+      "bus: a boundary report observer threw: observer failed",
+      "bus: a boundary report observer threw: observer failed",
+    ]);
+  });
+
+  it("stays out of the boundary even when the logger's debug throws for a failing observer", () => {
+    observeBoundaryReports(() => {
+      throw new Error("observer failed");
+    });
+    const { logger } = recordingLogger();
+    const boundary = createErrorBoundary({
+      name: "n",
+      logger: {
+        ...logger,
+        debug: () => {
+          throw new Error("debug failed");
+        },
+      },
+      now: () => 0,
+    });
+
+    expect(() => boundary.call("x", boom)).not.toThrow();
   });
 });
 

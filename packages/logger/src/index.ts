@@ -14,6 +14,7 @@ export {
   DEFAULT_MAX_ERROR_KEYS_PER_ID,
   type ErrorPolicy,
 } from "./bounded-error-reporter.js";
+export { _resetBoundaryObservers, type BoundaryReportObserver, observeBoundaryReports } from "./boundary-observers.js";
 export {
   createErrorBoundary,
   type ErrorBoundary,

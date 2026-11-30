@@ -5,7 +5,7 @@ import {
   SIM_PAUSE_THRESHOLD_MS,
   type TelemetryData,
 } from "@iracedeck/iracing-sdk";
-import { type ILogger, silentLogger } from "@iracedeck/logger";
+import { _resetBoundaryObservers, type ILogger, observeBoundaryReports, silentLogger } from "@iracedeck/logger";
 import {
   _resetSimEventsIracing,
   initializeSimEventsIracing,
@@ -1114,6 +1114,27 @@ describe("MockSDKController", () => {
 
       expect(() => controller.tickOnce()).toThrow(first);
       expect(order).toEqual(["a", "b", "c", "d"]);
+    });
+
+    it("reports a subscriber's throw to the boundary observers as harness-sdk-controller (#1814)", () => {
+      const seen: Array<[string, string | undefined]> = [];
+      observeBoundaryReports((name, subKey) => {
+        seen.push([name, subKey]);
+      });
+
+      try {
+        const controller = new MockSDKController({ logger: recordingLogger() });
+        controller.subscribe("fine", () => {});
+        expect(seen).toEqual([]);
+
+        controller.subscribe("throws", () => {
+          throw new Error("subscriber boom");
+        });
+
+        expect(seen).toEqual([["harness-sdk-controller", undefined]]);
+      } finally {
+        _resetBoundaryObservers();
+      }
     });
   });
 });

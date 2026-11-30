@@ -113,10 +113,20 @@ class EventBus implements IEventBus {
    */
   private readonly subscriptions = new Map<SimEventName, readonly Subscription[]>();
   /**
-   * Every id with a live subscription, for the boundary's `isRegistered`.
+   * Every id with a live subscription and the event name it was subscribed
+   * to: the boundary's `isRegistered`, and its `classify`, which hands the
+   * event name to the report observers (#1814) so they never see the id.
    * Changed only in {@link setSubscriptions}, beside the arrays it mirrors.
    */
-  private readonly liveIds = new Set<string>();
+  private readonly liveIds = new Map<string, SimEventName>();
+  /**
+   * The event {@link publish} is delivering, or `undefined` outside one;
+   * restored after a nested publish. `classify`'s answer for a handler that
+   * unsubscribed itself and then threw, whose id {@link liveIds} has already
+   * dropped: every handler call, and so every caught throw, is inside a
+   * publish of the event its handler was subscribed to.
+   */
+  private dispatching: SimEventName | undefined = undefined;
   /** The last registration number handed out. */
   private registrations = 0;
   /** The boundary around every handler call (#1560). */
@@ -128,6 +138,10 @@ class EventBus implements IEventBus {
     // the boundary forgets it again once the throw is reported, and it holds
     // no keys in the table afterwards.
     this.boundary = createErrorBoundary({
+      name: "event-bus",
+      // The event name, from the bus's own table: never parsed out of the id,
+      // which carries the registration number and the function name.
+      classify: (id) => this.liveIds.get(id) ?? this.dispatching,
       logger,
       policy: options.onHandlerError,
       now: options.errorClock,
@@ -141,7 +155,13 @@ class EventBus implements IEventBus {
 
     if (snapshot === undefined) return;
 
-    throwHeld(this.boundary.callEach(snapshot, (handler) => handler(event as SimEventOf<SimEventName>)));
+    const outer = this.dispatching;
+    this.dispatching = event.event as SimEventName;
+    // `callEach` never throws, so the restore below always runs.
+    const held = this.boundary.callEach(snapshot, (handler) => handler(event as SimEventOf<SimEventName>));
+    this.dispatching = outer;
+
+    throwHeld(held);
   }
 
   subscribe<T extends SimEventName>(name: T, handler: EventHandler<T>): () => void {
@@ -187,7 +207,7 @@ class EventBus implements IEventBus {
     if (next.length === 0) this.subscriptions.delete(name);
     else this.subscriptions.set(name, next);
 
-    if ("added" in change) this.liveIds.add(change.added);
+    if ("added" in change) this.liveIds.set(change.added, name);
     else this.liveIds.delete(change.removed);
   }
 }

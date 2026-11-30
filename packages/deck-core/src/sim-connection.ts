@@ -327,6 +327,7 @@ function setPresence(absent: boolean): void {
 
 function getPresenceBoundary(): ErrorBoundary {
   presenceBoundary ??= createErrorBoundary({
+    name: "sim-presence",
     logger: presenceLogger,
     isRegistered: (id) => presenceListeners.has(id),
   });

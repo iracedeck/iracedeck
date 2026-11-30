@@ -1,4 +1,4 @@
-import { silentLogger } from "@iracedeck/logger";
+import { _resetBoundaryObservers, observeBoundaryReports, silentLogger } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createFakeSimConnection } from "./fake-sim-connection.test-support.js";
@@ -496,6 +496,31 @@ describe("sim presence (#1599)", () => {
     expect(() => fake.tick()).not.toThrow();
     expect(after).toHaveBeenLastCalledWith(false);
     expect(logger.error).toHaveBeenCalled();
+  });
+
+  it("reports a listener's throw to the boundary observers as sim-presence, with no sub key (#1814)", () => {
+    const seen: Array<[string, string | undefined]> = [];
+    observeBoundaryReports((name, subKey) => {
+      seen.push([name, subKey]);
+    });
+
+    try {
+      const fake = createNotifyingConnection(false);
+      initializeSimConnection(fake.connection, { absentDelayMs: DELAY });
+      const fine = vi.fn();
+      onSimPresenceChange(fine);
+      onSimPresenceChange(function onPresence() {
+        throw new Error("listener broke");
+      });
+
+      vi.advanceTimersByTime(DELAY);
+
+      // Positive control: the change was dispatched, and the clean listener heard it.
+      expect(fine).toHaveBeenCalledExactlyOnceWith(true);
+      expect(seen).toEqual([["sim-presence", undefined]]);
+    } finally {
+      _resetBoundaryObservers();
+    }
   });
 
   it("reset clears the timer, the listeners, the subscription and the value", () => {

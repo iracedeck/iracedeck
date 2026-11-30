@@ -1,4 +1,4 @@
-import type { ILogger } from "@iracedeck/logger";
+import { _resetBoundaryObservers, type ILogger, observeBoundaryReports } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import type { IRacingSDK } from "./IRacingSDK.js";
@@ -2657,5 +2657,44 @@ describe("SDKController pause state (#1759)", () => {
       { level: "info", message: "[SDKController] Sim paused" },
       { level: "info", message: "[SDKController] Sim running again" },
     ]);
+  });
+});
+
+describe("SDKController boundary report observers (#1814)", () => {
+  let mockSdk: IRacingSDK;
+  let seen: Array<[string, string | undefined]>;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    mockSdk = createMockSDK();
+    seen = [];
+    observeBoundaryReports((name, subKey) => {
+      seen.push([name, subKey]);
+    });
+  });
+
+  afterEach(() => {
+    _resetBoundaryObservers();
+    vi.useRealTimers();
+    vi.clearAllMocks();
+  });
+
+  it("reports a subscriber's throw and its own work's as sdk-controller, with no sub key", () => {
+    const controller = new SDKController(mockSdk);
+    controller.subscribe("sub", () => {});
+    expect(seen).toEqual([]);
+
+    controller.subscribe("bad#3 (onTick)", () => {
+      throw new Error("subscriber failed");
+    });
+    vi.mocked(mockSdk.getTelemetry).mockImplementationOnce(() => {
+      throw new Error("read failed");
+    });
+    vi.advanceTimersByTime(TELEMETRY_INTERVAL_MS);
+
+    expect(seen.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(seen.map(([name, subKey]) => `${name}|${String(subKey)}`))).toEqual(
+      new Set(["sdk-controller|undefined"]),
+    );
   });
 });

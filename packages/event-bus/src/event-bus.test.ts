@@ -1,4 +1,10 @@
-import { DEFAULT_MAX_ERROR_KEYS, DEFAULT_MAX_ERROR_KEYS_PER_ID, type ILogger } from "@iracedeck/logger";
+import {
+  _resetBoundaryObservers,
+  DEFAULT_MAX_ERROR_KEYS,
+  DEFAULT_MAX_ERROR_KEYS_PER_ID,
+  type ILogger,
+  observeBoundaryReports,
+} from "@iracedeck/logger";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import {
@@ -562,6 +568,129 @@ describe("EventBus", () => {
         });
 
         expect(() => bus.publish(envelope("pitLane.entered"))).not.toThrow();
+        expect(logger.error).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe("report observers (#1814)", () => {
+      afterEach(() => {
+        _resetBoundaryObservers();
+      });
+
+      /** Every `(name, subKey)` the boundary observers saw. */
+      function observe(): Array<[string, string | undefined]> {
+        const seen: Array<[string, string | undefined]> = [];
+
+        observeBoundaryReports((name, subKey) => {
+          seen.push([name, subKey]);
+        });
+
+        return seen;
+      }
+
+      it("reports a handler's throw as the event-bus boundary with the event name, never the id", () => {
+        const seen = observe();
+        const logger = createMockLogger();
+        const bus = initializeEventBus(logger);
+
+        // Named functions and a second subscription, so the ids carry `#n (fn)`.
+        bus.subscribe("pitLane.entered", function quiet() {});
+        bus.subscribe("pitLane.entered", function onPitEntry() {
+          throw new Error("boom");
+        });
+        bus.subscribe("flag.yellow.raised", function onYellow() {
+          throw new Error("boom");
+        });
+
+        bus.publish(envelope("pitLane.entered"));
+        bus.publish(envelope("flag.yellow.raised"));
+
+        expect(seen).toEqual([
+          ["event-bus", "pitLane.entered"],
+          ["event-bus", "flag.yellow.raised"],
+        ]);
+        // Positive control: the reporter's own ids do carry the number and the name...
+        expect(calls(logger.error)[0]).toMatch(/^event-bus:pitLane\.entered#2 \(onPitEntry\) threw: /);
+        // ...and nothing the observer saw does.
+        const observed = JSON.stringify(seen);
+        expect(observed).not.toMatch(/#\d/);
+        expect(observed).not.toContain("onPitEntry");
+        expect(observed).not.toContain("onYellow");
+      });
+
+      it("says nothing when no handler throws", () => {
+        const seen = observe();
+        const bus = initializeEventBus(createMockLogger());
+
+        bus.subscribe("pitLane.entered", () => {});
+        bus.publish(envelope("pitLane.entered"));
+
+        expect(seen).toEqual([]);
+      });
+
+      it("keeps the event name for a handler that unsubscribed itself before throwing", () => {
+        const seen = observe();
+        const bus = initializeEventBus(createMockLogger());
+        const unsubscribe = bus.subscribe("pitLane.entered", function once() {
+          unsubscribe();
+          throw new Error("boom");
+        });
+
+        bus.publish(envelope("pitLane.entered"));
+
+        expect(seen).toEqual([["event-bus", "pitLane.entered"]]);
+      });
+
+      it("names the outer event after a nested publish, for a handler that unsubscribed itself", () => {
+        const seen = observe();
+        const bus = initializeEventBus(createMockLogger());
+
+        bus.subscribe("flag.yellow.raised", function inner() {
+          throw new Error("inner");
+        });
+        const unsubscribe = bus.subscribe("pitLane.entered", function outer() {
+          unsubscribe();
+          bus.publish(envelope("flag.yellow.raised"));
+          throw new Error("outer");
+        });
+
+        bus.publish(envelope("pitLane.entered"));
+
+        expect(seen).toEqual([
+          ["event-bus", "flag.yellow.raised"],
+          ["event-bus", "pitLane.entered"],
+        ]);
+      });
+
+      it("reports under the rethrow policy too", () => {
+        const seen = observe();
+        const bus = initializeEventBus(createMockLogger(), { onHandlerError: "rethrow" });
+
+        bus.subscribe("pitLane.entered", () => {
+          throw new Error("held");
+        });
+
+        expect(() => bus.publish(envelope("pitLane.entered"))).toThrow("held");
+        expect(seen).toEqual([["event-bus", "pitLane.entered"]]);
+      });
+
+      it("keeps dispatching when an observer throws", () => {
+        observeBoundaryReports(() => {
+          throw new Error("observer failed");
+        });
+        const seen = observe();
+        const logger = createMockLogger();
+        const bus = initializeEventBus(logger);
+        const after = vi.fn();
+
+        bus.subscribe("pitLane.entered", () => {
+          throw new Error("boom");
+        });
+        bus.subscribe("pitLane.entered", after);
+
+        expect(() => bus.publish(envelope("pitLane.entered"))).not.toThrow();
+        expect(after).toHaveBeenCalledTimes(1);
+        expect(seen).toEqual([["event-bus", "pitLane.entered"]]);
         expect(logger.error).toHaveBeenCalledTimes(1);
       });
     });
