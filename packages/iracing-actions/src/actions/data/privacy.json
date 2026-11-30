@@ -55,7 +55,7 @@
         },
         {
           "type": "paragraph",
-          "html": "Which keys you press, which dials you turn and which callouts you hear are counted <strong>only in the daily summary</strong>, split by how long the sessions they happened in were, and <strong>never in a session note</strong>. The daily summary never names a track, a car or the kind of event. So the two cannot be matched up by what you did: the most a summary and a note can have in common is the kind of session, the range its scheduled length falls in and, on a day with only one session, roughly how long you drove, all in the same week; for all but the rarest sessions, thousands of other sessions share that."
+          "html": "Which keys you press, which dials you turn and which callouts you hear are counted <strong>only in the daily summary</strong>, split by how long the sessions they happened in were, and <strong>never in a session note</strong>. The daily summary never names a track or a car, and never the kind of event of any one session; it holds only the usual kind of event over the last 28 days (see Habits below). So the two cannot be matched up by what you did: the most a summary and a note can have in common is the kind of session, the range its scheduled length falls in and, on a day with only one session, roughly how long you drove, all in the same week; for all but the rarest sessions, thousands of other sessions share that."
         },
         {
           "type": "paragraph",

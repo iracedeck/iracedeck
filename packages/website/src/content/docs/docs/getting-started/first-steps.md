@@ -69,7 +69,7 @@ You can also pick exactly how often — every update, feature updates only, once
 
 ## Help shape iRaceDeck
 
-You can share usage data from the Settings window's **General** tab. It is off unless you turn it on, and then sends a small daily summary of which actions and features you use and a short anonymous note after each session; you can see exactly what's sent, and [Privacy](/privacy/) explains the rest.
+You can share usage data from the Settings window's **General** tab. It is off unless you turn it on, and then sends a small daily summary of which actions and features you use and a short anonymous note about each session, sent with the daily summary; you can see exactly what's sent, and [Privacy](/privacy/) explains the rest.
 
 <!-- ird:action enable-usage-data -->
 

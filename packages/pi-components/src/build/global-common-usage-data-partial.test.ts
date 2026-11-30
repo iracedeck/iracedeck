@@ -34,7 +34,7 @@ describe("global-common-usage-data.ejs", () => {
 
   it("says what is shared and what never is", () => {
     expect(text).toContain(
-      "Help shape iRaceDeck: a small daily summary of which actions, modes and features you use, and a short anonymous note after each session. No names, no iRacing account or session IDs, nothing you typed.",
+      "Help shape iRaceDeck: a small daily summary of which actions, modes and features you use, and a short anonymous note about each session, sent with the daily summary. No names, no iRacing account or session IDs, nothing you typed.",
     );
   });
 

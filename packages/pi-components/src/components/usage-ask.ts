@@ -50,7 +50,7 @@ export const USAGE_ASK_COPY = Object.freeze({
   title: "Help make iRaceDeck better?",
   text:
     "iRaceDeck can send a small daily summary of which actions and features you use, under a random ID made " +
-    "on this computer, and a short anonymous note after each session: the track, the car and roughly how long. " +
+    "on this computer, and a short anonymous note about each session, sent with the daily summary: the track, the car and roughly how long. " +
     "No names, no iRacing account or session IDs, nothing you typed. You can see exactly what's sent and turn " +
     "it off any time.",
   yes: "Yes, share usage data",

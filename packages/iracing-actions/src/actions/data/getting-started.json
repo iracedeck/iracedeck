@@ -145,7 +145,7 @@
       "blocks": [
         {
           "type": "paragraph",
-          "html": "You can share usage data from the Settings window's <strong>General</strong> tab. It is off unless you turn it on, and then sends a small daily summary of which actions and features you use and a short anonymous note after each session; you can see exactly what's sent, and <a href=\"https://iracedeck.com/privacy/\" target=\"_blank\" rel=\"noopener noreferrer\">Privacy</a> explains the rest."
+          "html": "You can share usage data from the Settings window's <strong>General</strong> tab. It is off unless you turn it on, and then sends a small daily summary of which actions and features you use and a short anonymous note about each session, sent with the daily summary; you can see exactly what's sent, and <a href=\"https://iracedeck.com/privacy/\" target=\"_blank\" rel=\"noopener noreferrer\">Privacy</a> explains the rest."
         },
         {
           "type": "action",
