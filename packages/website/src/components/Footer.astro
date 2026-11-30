@@ -1,0 +1,24 @@
+---
+/**
+ * Starlight's footer, with a link to the Privacy page under it on every page
+ * (#1814). Registered as Starlight's `Footer` override in `astro.config.mjs`;
+ * the default footer (edit link, last updated, pagination) renders unchanged
+ * above the link.
+ *
+ * The landing page is the one exception: its own `landing-footer` in
+ * `index.mdx` carries the Privacy link beside the disclaimers, so a second one
+ * under it would only repeat it.
+ */
+import Default from "@astrojs/starlight/components/Footer.astro";
+
+const onLanding = Astro.url.pathname === "/";
+---
+
+<Default>
+  <slot />
+</Default>
+{!onLanding && (
+  <p class="site-footer-links">
+    <a href="/privacy/">Privacy</a>
+  </p>
+)}

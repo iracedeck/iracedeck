@@ -73,6 +73,10 @@ export default defineConfig({
         replacesTitle: true,
       },
       customCss: ["./src/styles/custom.css"],
+      // Starlight's footer plus a Privacy link on every page (#1814).
+      components: {
+        Footer: "./src/components/Footer.astro",
+      },
       // The 404 page is src/pages/404.astro — see that file for why (#1176).
       disable404Route: true,
       // Injects the icon-gallery's component-rendered class/family headings
