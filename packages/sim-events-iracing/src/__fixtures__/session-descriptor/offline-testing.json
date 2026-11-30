@@ -1,0 +1,60 @@
+{
+  "sessionNum": 0,
+  "sessionInfo": {
+    "WeekendInfo": {
+      "TrackID": 13,
+      "TrackName": "Circuit de Spa-Francorchamps",
+      "TrackDisplayName": "Circuit de Spa-Francorchamps",
+      "TrackConfigName": "Grand Prix",
+      "SeriesID": 0,
+      "SubSessionID": 0,
+      "LeagueID": 0,
+      "Official": 0,
+      "EventType": "Test",
+      "SimMode": "full",
+      "TeamRacing": 0
+    },
+    "SessionInfo": {
+      "Sessions": [
+        {
+          "SessionNum": 0,
+          "SessionType": "Offline Testing",
+          "SessionTime": "unlimited",
+          "SessionLaps": "unlimited"
+        }
+      ]
+    },
+    "DriverInfo": {
+      "DriverCarIdx": 0,
+      "Drivers": [
+        {
+          "CarIdx": 0,
+          "CarID": 1,
+          "CarScreenName": "Mock Car GT3",
+          "CarClassShortName": null,
+          "CarIsAI": 0,
+          "CarIsPaceCar": 0,
+          "IsSpectator": 0
+        },
+        {
+          "CarIdx": 1,
+          "CarID": 1,
+          "CarScreenName": "Mock Car GT3",
+          "CarClassShortName": null,
+          "CarIsAI": 1,
+          "CarIsPaceCar": 0,
+          "IsSpectator": 0
+        },
+        {
+          "CarIdx": 2,
+          "CarID": 1,
+          "CarScreenName": "Mock Car GT3",
+          "CarClassShortName": null,
+          "CarIsAI": 1,
+          "CarIsPaceCar": 0,
+          "IsSpectator": 0
+        }
+      ]
+    }
+  }
+}
