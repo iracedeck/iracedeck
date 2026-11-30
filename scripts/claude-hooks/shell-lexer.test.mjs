@@ -3746,5 +3746,23 @@ describe("joinContinuations reads a backslash-newline as bash does (#1849)", () 
       const text = `cat <<'E${C}OF'\nx\nEOF\ngh pr ${C}merge 1`;
       expect(join(text)).toBe(text);
     });
+
+    // CodeRabbit CLI at 9516a3b46.
+    it("a continuation that joins a word is lexed again past it, so a joined `case` is seen", () => {
+      // `ca\⏎se` is `case`: its pattern's `)` closes the `$(` to the lexer, so
+      // nothing after it is decided, and the single-quoted `\⏎` bash keeps stays.
+      const text = `echo "$(ca${C}se a in a) pwsh -c 'gh pr view 1 ${C}gh pr merge 1' ;; esac)"`;
+      expect(lexer.readContinuations(text).unsure).toBe(true);
+      // A word joined anywhere else is just the word.
+      expect(join(`ec${C}ho 'a ${C}b'; gh pr me${C}rge 1`)).toBe(`echo 'a ${C}b'; gh pr merge 1`);
+    });
+
+    it("an unquoted heredoc's terminator keeps a CR before its newline, as a POSIX bash reads it", () => {
+      // `EOF\r` ends no body there, so the line after it is body text; Git Bash's
+      // reading drops the CR first (`crlfAsLf`) and ends the body at it.
+      const text = "cat <<EOF\nx\nEOF\r\ny";
+      expect(lexer.maskInert(text).heredocs[0].end).toBe(text.length);
+      expect(lexer.maskInert(lexer.crlfAsLf(text)).heredocs[0].end).toBe(text.indexOf("EOF\r"));
+    });
   });
 });

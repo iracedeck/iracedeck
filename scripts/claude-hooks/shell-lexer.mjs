@@ -301,7 +301,10 @@ export function maskInert(command) {
       while (p < limit) {
         let eol = s.indexOf("\n", p);
         if (eol < 0 || eol > limit) eol = limit;
-        let line = s.slice(p, eol).replace(/\r$/, "");
+        // A CR before the newline is part of the line: Git Bash's reading
+        // drops it first (`crlfAsLf`), a POSIX bash keeps it, and `EOF\r` is
+        // then no terminator (#1849, CodeRabbit CLI).
+        let line = s.slice(p, eol);
         // An unquoted body is read with its continuations removed, so a line
         // ending in one goes on into the next: `EO\⏎F` ends the body, and
         // `x\⏎EOF` is the body line `xEOF` (#1849, measured in Git Bash).
@@ -312,7 +315,7 @@ export function maskInert(command) {
           joins.push([k, eol + 1 - k]);
           const next = s.indexOf("\n", eol + 1);
           const nextEol = next < 0 || next > limit ? limit : next;
-          line = line.slice(0, -1) + s.slice(eol + 1, nextEol).replace(/\r$/, "");
+          line = line.slice(0, -1) + s.slice(eol + 1, nextEol);
           eol = nextEol;
         }
         if ((strip ? line.replace(/^\t+/, "") : line) === delim) {
@@ -487,9 +490,11 @@ const JOINS_AFTER = new Set(["<", ">", "&", "|", ";", "$", "(", ")"]);
  * except where the characters on its two sides join into one token
  * ({@link JOINS_AFTER}): `cat <\⏎<'EOF'` is a heredoc whose quoted body keeps
  * its own continuations, which a lex reading `<` `<` took for live text (#1849
- * review). So each lex takes the continuations up to and including the first
- * such one, and the text is lexed again from what that leaves, until none
- * is left; a text holds as many such splits as it takes rounds, plus one.
+ * review); or into one word, whose meaning to the lexer the join may change
+ * (`ca\⏎se` is `case`, CodeRabbit CLI). So each lex takes the continuations
+ * up to and including the first such one, and the text is lexed again from
+ * what that leaves, until none is left; a text holds as many such splits as
+ * it takes rounds, plus one.
  *
  * Returns `{ kept, unsure }`. A lex decides only the continuations up to
  * where it may have misread the quoting (`joinSureTo` in {@link maskInert}):
@@ -525,7 +530,12 @@ function keptAfterJoin(text) {
       cut.fill(1, k, k + len);
       lastEnd = k + len;
       taken++;
-      if ((joins = JOINS_AFTER.has(before))) break;
+      // Joined inside a word, the two sides make a new word the lexer may read
+      // differently (`ca\⏎se` is `case`), so the text is lexed again after it,
+      // as after an operator character (CodeRabbit CLI).
+      const after = current[k + len] ?? "";
+      const inWord = before !== "" && after !== "" && !/\s/.test(before) && !/\s/.test(after);
+      if ((joins = inWord || JOINS_AFTER.has(before))) break;
     }
     // A misread no joined operator explains, with a backslash-newline left
     // past it: nothing there is decided.

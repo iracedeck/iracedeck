@@ -543,9 +543,11 @@ describe("a shell wrapper's string is read with its line continuations joined (#
     // The typed double quotes hand sh `cd '../ir-\⏎5'`, a directory whose name
     // holds the two characters, never ../ir-5; the same string with the
     // continuation outside sh's quotes reaches ../ir-5.
-    expect(deckFindings(`sh -c "cd '../ir-\\\\\n5' && pnpm dev:voices"`, MASTER, trees, BASH)).not.toEqual([
-      { text: inner, kind: "relink" },
-    ]);
+    expect(
+      deckFindings(`sh -c "cd '../ir-\\\\\n5' && pnpm dev:voices"`, MASTER, trees, BASH).filter(
+        (f) => f.kind === "relink",
+      ),
+    ).toEqual([]);
     expect(deckFindings(`sh -c "cd ../ir-\\\\\n5 && pnpm dev:voices"`, MASTER, trees, BASH)).toEqual([
       { text: inner, kind: "relink" },
     ]);

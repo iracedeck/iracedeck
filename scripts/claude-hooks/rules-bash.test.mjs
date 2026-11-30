@@ -6648,5 +6648,19 @@ describe("a line continuation is read as bash joins it (#1849)", () => {
       expect(asks(`cat <<"E${C}OF"\nx\nEOF\ngit push --tags`)).toMatch(/release/);
       passes(`cat <<"E\\"F"\ngit push --tags\nE"F\necho done`);
     });
+
+    // CodeRabbit CLI at 9516a3b46: `ca\⏎se` is `case`, so the pattern's `)`
+    // closes the `$(` to the lexer; bash keeps the single-quoted `\⏎` and pwsh
+    // runs the merge as a statement of its own.
+    it("a continuation that joins a case keyword is lexed again, and refused", () => {
+      expect(deny(`echo "$(ca${C}se a in a) pwsh -c 'gh pr view 1 ${C}gh pr merge 1' ;; esac)"`)).toMatch(UNSURE);
+    });
+
+    // CodeRabbit CLI at 9516a3b46: a POSIX bash reads `EOF\r` as no terminator,
+    // Git Bash drops the CR; a command holding a CRLF is judged both ways.
+    it("a CRLF heredoc terminator is judged as both bashes read it", () => {
+      expect(asks("cat <<EOF\r\nx\r\nEOF\r\ngit push --tags\r\n")).toMatch(/release/);
+      passes("cat <<EOF\r\nx\r\nEOF\r\necho done\r\n");
+    });
   });
 });
