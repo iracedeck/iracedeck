@@ -128,7 +128,7 @@ At most 8 install reports and 100 session reports; the whole body at most 256 Ki
 | `presses` | Per action, mode, surface (`key`, `dial`, `touch`) and session length key, the count |
 | `dialTicks` | Per action, mode and session length key, the absolute rotation ticks |
 | `callouts` | Per Race Engineer contract id and session length key, the number started on the Voice bus |
-| `minutes` | `plugin` (process alive), `sim` (sim connected), each rounded to the nearest 30 minutes (amended 2026-11-30: exact minutes bound a lone session's driven length and so narrow the summary-to-note match beyond section 1's model; a 30-minute step no longer pins one of the note's 20/45/90-minute driven buckets) |
+| `minutes` | `plugin` (process alive), `sim` (sim connected), each rounded to the nearest 5 minutes (Niklas, 2026-11-30, choosing 5 over the 30 first amended in and the 10 recommended: he wants usage time finer than half an hour. Accepted cost: on a day with a single session, 5-minute connected time can pin that session's driven bucket, so on the rare `(kind, scheduled length range, week)` cells of section 1 the summary-to-note match narrows a little; the Privacy page states the rounding) |
 | `sessions` | Two separate tallies of the day's reported sessions: by kind, and by scheduled length value; no event type (section 1) |
 | `traits` | Locally derived over the last 28 days: `raceLength` (`sprint` / `mid` / `endurance` / `mixed` / `none`), `eventMix` (`official` / `league` / `hosted` / `ai` / `mixed` / `none`), `team` (`solo` / `team` / `mixed` / `none`) |
 | `settings` | Global settings that pass the type rule (section 4), path → value |
@@ -150,7 +150,7 @@ At most 8 install reports and 100 session reports; the whole body at most 256 Ki
 | `eventType` | `official` / `hosted` / `league` / `ai` / `test` / `other` (`other` is the wire's name for a descriptor's `null`) |
 | `kind` | `test` / `practice` / `qualifying` / `race` / `replay` / `other` (likewise) |
 | `team` | boolean |
-| `scheduled` | a length bucket, `laps-only` or `unlimited` |
+| `scheduled` | the scheduled length in minutes, rounded to the nearest 5 (Niklas, 2026-11-30: "for races 30 minutes maybe doesn't require refueling, 40 minutes does"), or `laps-only` or `unlimited`. Only the session note carries it this fine; the install report's session tallies and its session length key keep the length buckets below, so what the two reports share, and so how they can be matched, is unchanged (everyone in one race shares its scheduled length anyway) |
 | `driven` | a length bucket, or `none` when the player's car was on track for under a minute |
 | `track` | `id` (the sim's own track id), `name`, `config` |
 | `car` | `id` (the sim's own id for the player's car), or `null` when the sim did not say |
@@ -162,7 +162,7 @@ Nothing else: no press, dial or callout count of any kind (Niklas's decision, se
 
 **The session length key** splits the install report's usage counts: the scheduled length value of the session open when the press, turn or callout happened (a length bucket, `laps-only` or `unlimited`, known when the session opens), or `no-session` when none was. Scheduled rather than driven because it is known at the moment of the press and is what a driver chooses ("a sprint", "a six-hour race"); driven length is only known at the end. A session too short to be reported still keys its presses by its scheduled length: the counts are the install's, and they say nothing about the session's row.
 
-**Length buckets** (author's call on the edges, which follow the issue): `lt20m` [0, 20 min), `20-45m`, `45-90m`, `90m-3h`, `3-6h`, `gt6h` [6 h, ∞); lower edge inclusive. A session below two minutes of presence is not reported at all (loading, a joined-and-left server, a session transition). A live session in which the player's car was never on track is not reported either: spectating an online session, and sitting in the garage for a whole session, are the same thing to the data, a session the player never drove (settled ruling, section 5.4). "Driven" below one minute is `none`. Replays are reported (`kind: replay`, driven `none`): which replay actions people press is one of the questions.
+**Length buckets** (author's call on the edges, which follow the issue; since 2026-11-30 they apply to the install report's session length key and tallies and to the note's `driven`, while the note's `scheduled` carries 5-minute steps): `lt20m` [0, 20 min), `20-45m`, `45-90m`, `90m-3h`, `3-6h`, `gt6h` [6 h, ∞); lower edge inclusive. A session below two minutes of presence is not reported at all (loading, a joined-and-left server, a session transition). A live session in which the player's car was never on track is not reported either: spectating an online session, and sitting in the garage for a whole session, are the same thing to the data, a session the player never drove (settled ruling, section 5.4). "Driven" below one minute is `none`. Replays are reported (`kind: replay`, driven `none`): which replay actions people press is one of the questions.
 
 **The other two bodies:** the erase request `{ "schema": 1, "installIds": ["…"] }` (1 to 16 UUIDs) and the response `{ "accepted": boolean, "stop"?: true }`.
 
@@ -534,6 +534,7 @@ The three plugin shells are untouched, and `deck-core` only names its boundary: 
 - Re-asking existing users when nothing in scope changed, and any reminder after "No thanks".
 - A second sim's `SessionDescriptor` reader; the type is ready for it.
 - Changing what the plugin already sends without opt-in (update check, catalog); the Privacy page only describes it.
+- Race events on the session note (refuels, incidents by severity and the like). Niklas wants them (2026-11-30) as a follow-up with its own spec in 3.12.0; adding them is a new kind of data, so that version asks users again under the versioning rule.
 
 ## Testing
 
