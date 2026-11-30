@@ -66,7 +66,7 @@ The name follows the fact: `sim.liveViewChanged`, with `to: true` meaning the li
 
 iRacing's translator publishes it on its existing guard edges:
 
-- **Leaving** (`to: true`): on the tick the debounced state first reads a replay, **before** `publishActiveStateTeardown`. Everything that reacts to the teardown (the radar's `radar.changed → clear`, `pitSpeeding.ended`, the traffic ends) then runs with the view already known to be left; the spotter relies on that (decision 7).
+- **Leaving** (`to: true`): on the tick the debounced state first reads a replay, **first in that tick**: before the pre-guard events (`session.changed`, the start countdown) and so before `publishActiveStateTeardown`. A line those pre-guard events fire on the same tick then queues after the clear and plays, as decision 7 expects of lines fired outside the live view; published after them, the edge would drop a same-tick countdown mark that `startCountdownFired` has already recorded, or a same-tick brief (amended 2026-11-30, from #1759's CodeRabbit CLI round). Everything that reacts to the teardown (the radar's `radar.changed → clear`, `pitSpeeding.ended`, the traffic ends) then runs with the view already known to be left; the spotter relies on that (decision 7).
 - **Returning** (`to: false`): on the first tick back, at the exit wipe (`translator.ts:3605`), before the live `pending` batch is flushed, so a returning tick's own live events come after it.
 - **Across a disconnect:** `lastTickInReplay` survives `handleDisconnect`, so a translator that lost the connection while out of the live view publishes `to: false` on the first live tick after reconnecting, and nothing on a reconnect straight back into a replay view.
 
@@ -74,7 +74,7 @@ The edges follow the debounced state, so a seek of the plugin's own is no edge, 
 
 `TICK_ORDER` gains two rows, both `source: "translator.ts"`, `via: "direct"`, `events: ["sim.liveViewChanged"]`:
 
-- `"sim.liveViewChanged (live view left)"`, placed immediately before the `"publishActiveStateTeardown (replay entry)"` row;
+- `"sim.liveViewChanged (live view left)"`, placed at the top of the order, before every pre-guard row and so before the `"publishActiveStateTeardown (replay entry)"` row;
 - `"sim.liveViewChanged (live view returned)"`, placed after that row and before the first live diff (`diffLifecycle`), since the return is published at the exit wipe ahead of the live batch.
 
 `tick-order.test.ts` gets real ticks publishing from both sites in its translator-sites test. The pause event is published from the listener, not a tick, and has no row, like `handleDisconnect`.
@@ -272,7 +272,7 @@ Two captures settle all of it:
 **Unit, translator:**
 
 - `sim.pauseChanged` follows the listener.
-- Leaving the live view (a replay opened, the driver out of the car): `sim.liveViewChanged → true` comes before the teardown's `radar.changed`, `pitSpeeding.ended` and traffic ends on that tick.
+- Leaving the live view (a replay opened, the driver out of the car): `sim.liveViewChanged → true` comes before that tick's pre-guard events (a same-tick `session.changed` brief and start countdown mark still play) and before the teardown's `radar.changed`, `pitSpeeding.ended` and traffic ends.
 - `→ false` comes on the first live tick, before that tick's live events.
 - A disconnect while out of the live view publishes nothing; the first live tick after the reconnect publishes `→ false`, and a reconnect into a replay view publishes nothing.
 - A seek held by the plugin publishes neither.
