@@ -59,8 +59,19 @@ export class ContextSettingsActionBase {
   }
 
   /**
+   * As `BaseAction.firstAppearanceUpdate` (#1840): fields a subclass adds to
+   * the stamp's own write; none by default.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  protected firstAppearanceUpdate(ev: IDeckEvent<unknown>): ContextSettingsUpdater | undefined {
+    return undefined;
+  }
+
+  /**
    * As `BaseAction.onWillAppear`: records the delivered settings, then starts
-   * the stamp (when {@link stampVersion} is set) synchronously and awaits it last.
+   * the stamp (when {@link stampVersion} is set) synchronously, with the
+   * fields {@link firstAppearanceUpdate} adds in the same write, and awaits it
+   * last.
    */
   async onWillAppear(ev: IDeckEvent<unknown>): Promise<void> {
     this.contextSettings.appear(ev);
@@ -69,9 +80,15 @@ export class ContextSettingsActionBase {
 
     if (version === undefined) return;
 
-    await this.updateSettings(ev, (current) =>
-      current.addedWithVersion ? undefined : { ...current, addedWithVersion: version },
-    );
+    const extra = this.firstAppearanceUpdate(ev);
+
+    await this.updateSettings(ev, (current) => {
+      if (current.addedWithVersion) return undefined;
+
+      const stamped = { ...current, addedWithVersion: version };
+
+      return extra?.(stamped) ?? stamped;
+    });
   }
 
   /** As `BaseAction.onDidReceiveSettings`: records the new settings and re-runs any parked write. */

@@ -19,7 +19,11 @@
  * dial's appearance, before `BaseAction.onWillAppear` stamps them, and the
  * action persists its answer once, only while `dial.mode` is unset
  * ({@link dialModeUpdate}), so a stored Mode is never rewritten and a key's
- * settings are never touched. A dial that does store a Mode keeps it: the
+ * settings are never touched. An unstamped dial gets its answer in the base's
+ * stamp write itself (`firstAppearanceUpdate`, #1840): written apart, a host
+ * that took the stamp and refused the Mode would leave an old dial stamped
+ * with this release, which its next appearance would read as new. A dial that
+ * does store a Mode keeps it: the
  * action records the Mode each dial resolved to (its stored one, else this
  * default) and reads that one for later settings that drop the Mode, never
  * this default over a Mode the dial had. Those settings are only read: nothing

@@ -6325,8 +6325,8 @@ describe("a Camera Controls dial that stores no Mode (#1806)", () => {
 
   it("judges a dial placed just now as new, though the base stamps it with a development build first", async () => {
     // Judged after the stamp, `3.10.0-dev.1` would read old: the judgement is
-    // made from the settings the appearance delivered, and the write merges
-    // onto the stamp rather than dropping it.
+    // made from the settings the appearance delivered, and the Mode goes in
+    // the stamp's own write (#1840).
     ContextSettingsActionBase.stampVersion = "3.10.0-dev.1";
     const action = track(new CameraControls());
     const { setSettings, event } = dialContext();
@@ -6334,9 +6334,84 @@ describe("a Camera Controls dial that stores no Mode (#1806)", () => {
     await action.onWillAppear(event({}));
 
     expect(setSettings.mock.calls.map(([written]) => written)).toEqual([
-      { addedWithVersion: "3.10.0-dev.1" },
       { addedWithVersion: "3.10.0-dev.1", dial: { mode: "camera" } },
     ]);
+  });
+
+  // #1840 item 11: the stamp and the remembered Mode are one write, so a host
+  // that takes the stamp and refuses a later write cannot leave an old dial
+  // stamped without its Mode, which its next appearance would read as new.
+  describe("the stamp's own write carries the Mode (#1840)", () => {
+    beforeEach(() => {
+      ContextSettingsActionBase.stampVersion = "3.10.0";
+    });
+
+    it.each([
+      ["a dial placed just now", {}, "camera"],
+      ["an old dial with no stamp beside other stored keys", { dial: { reverseRotation: true } }, "car-number"],
+    ])("%s is stamped and given its Mode in one write", async (_case, stored, mode) => {
+      const action = track(new CameraControls());
+      const { setSettings, event } = dialContext();
+
+      await action.onWillAppear(event(stored));
+
+      const dial = (stored as { dial?: Record<string, unknown> }).dial ?? {};
+
+      expect(setSettings).toHaveBeenCalledExactlyOnceWith({
+        ...stored,
+        addedWithVersion: "3.10.0",
+        dial: { ...dial, mode },
+      });
+    });
+
+    it("an old dial whose host takes the first write and refuses the next keeps Cycle by Car # on its next appearance", async () => {
+      const action = track(new CameraControls());
+      const spies = surfaceModes(action);
+      const { setSettings, event } = dialContext();
+      let hostStored: Record<string, unknown> = { dial: { reverseRotation: true } };
+      let accepted = 0;
+
+      // The host stores the first write and refuses every one after it.
+      setSettings.mockImplementation(async (written) => {
+        if (accepted > 0) throw new Error("host refused");
+
+        accepted += 1;
+        hostStored = written;
+      });
+
+      await action.onWillAppear(event(hostStored));
+      await action.onWillDisappear(event(hostStored));
+      await action.onWillAppear(event(hostStored));
+
+      expect(hostStored).toEqual({ addedWithVersion: "3.10.0", dial: { reverseRotation: true, mode: "car-number" } });
+      expect(modeOf(spies.willAppear)).toBe("car-number");
+    });
+
+    it("a dial that stores a Mode is stamped alone", async () => {
+      const action = track(new CameraControls());
+      const { setSettings, event } = dialContext();
+
+      await action.onWillAppear(event({ dial: { mode: "driving" } }));
+
+      expect(setSettings).toHaveBeenCalledExactlyOnceWith({ dial: { mode: "driving" }, addedWithVersion: "3.10.0" });
+    });
+
+    it("a key is stamped alone: the Mode is a dial's", async () => {
+      const action = track(new CameraControls());
+      const setSettings = vi.fn<(settings: Record<string, unknown>) => Promise<void>>(async () => {});
+      const keyAction = {
+        id: "key-1",
+        isKey: () => true,
+        isDial: () => false,
+        setTitle: vi.fn(async () => {}),
+        setImage: vi.fn(async () => {}),
+        setSettings,
+      };
+
+      await action.onWillAppear({ action: keyAction, payload: { settings: {} }, isSuperseded: () => false } as never);
+
+      expect(setSettings.mock.calls[0]?.[0]).toEqual({ addedWithVersion: "3.10.0" });
+    });
   });
 
   it.each(["car-number", "track-order", "camera"])(

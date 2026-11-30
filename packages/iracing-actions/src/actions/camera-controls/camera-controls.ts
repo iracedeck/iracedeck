@@ -3,6 +3,7 @@ import {
   assembleIcon,
   CommonSettings,
   computeGraphicArea,
+  type ContextSettingsUpdater,
   DIMMED_OPACITY,
   extractGraphicContent,
   generateBorderParts,
@@ -1298,7 +1299,10 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     if (ev.action.isDial()) {
       // AFTER super: the record `updateSettings` writes through exists only
       // once the base has taken the appearance's settings, and this write then
-      // merges onto the stamp rather than racing it.
+      // merges onto the stamp rather than racing it. An unstamped dial's Mode
+      // already went in the stamp's write ({@link firstAppearanceUpdate},
+      // #1840), so this writes only where the base wrote no stamp now: a
+      // dial stamped before.
       if (dialMode !== undefined) {
         // The default for a dial storing no Mode; the stored Mode otherwise.
         this.dialModes.set(ev.action.id, dialMode);
@@ -1520,15 +1524,41 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
 
     if (mode === undefined) return;
 
-    const write = dialModeUpdate(mode);
-
-    // Reads state only, so it stays pure for the re-runs `updateSettings` may make.
-    const update = (current: Readonly<Record<string, unknown>>) =>
-      this.dialModeDelivered.has(contextId) ? undefined : write(current);
-
-    if (await this.updateSettings(ev, update)) {
+    if (await this.updateSettings(ev, this.dialDefaultUpdate(contextId, mode))) {
       this.logger.debug(`Dial ${contextId} stores no Mode; persisted its Mode "${mode}"`);
     }
+  }
+
+  /**
+   * An unstamped dial's resolved Mode goes in the base's `addedWithVersion`
+   * stamp write itself (#1840): written apart, a host that took the stamp and
+   * refused the Mode would leave an old dial stamped with this release and no
+   * Mode, which its next appearance reads as new — Cycle Camera over its
+   * Cycle by Car #. Asked inside `super.onWillAppear`, so the Mode is judged,
+   * as {@link onWillAppear} judges it, from the settings the host delivered
+   * before the stamp, and the update is {@link persistDialDefault}'s own: only
+   * while the settings store no Mode, expired once a Mode has been delivered.
+   * A dial already stamped is left to {@link persistDialDefault}, and a key
+   * adds nothing.
+   */
+  protected override firstAppearanceUpdate(
+    ev: IDeckWillAppearEvent<CameraControlsSettings>,
+  ): ContextSettingsUpdater | undefined {
+    if (!ev.action.isDial()) return undefined;
+
+    return this.dialDefaultUpdate(ev.action.id, resolvedDialMode(ev.payload.settings));
+  }
+
+  /**
+   * The write that stores `mode` while the dial's settings store none
+   * ({@link dialModeUpdate}), expired once settings storing a Mode have
+   * reached the dial since its appearance ({@link dialModeDelivered}). Reads
+   * state only, so it stays pure for the re-runs `updateSettings` may make.
+   */
+  private dialDefaultUpdate(contextId: string, mode: DialMode): ContextSettingsUpdater {
+    const write = dialModeUpdate(mode);
+
+    return (current) => (this.dialModeDelivered.has(contextId) ? undefined : write(current));
   }
 
   /** Records that settings storing a Mode this build knows reached the dial ({@link dialModeDelivered}). */
