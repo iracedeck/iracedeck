@@ -38,6 +38,8 @@ import {
 const ENGINE_ROOT = import.meta.dirname;
 const ACTIONS_ROOT = join(import.meta.dirname, "..", "..", "iracing-actions", "src");
 const CAMERA_COMMAND = join(import.meta.dirname, "..", "..", "iracing-sdk", "src", "commands", "CameraCommand.ts");
+/** The config `iracing-actions` compiles with: the scan reads the sources against its lib. */
+const ACTIONS_TSCONFIG = join(import.meta.dirname, "..", "..", "iracing-actions", "tsconfig.json");
 
 /**
  * The SDK camera methods that are not a switch, each with why. Every other
@@ -108,6 +110,7 @@ const SEND_OPTIONS: CameraScanOptions = {
   stateMethods: new Set(Object.keys(STATE_METHODS)),
   keySenders: new Set(KEY_SENDERS),
   cameraKeys: new Set(CAMERA_KEYS),
+  libTsconfig: ACTIONS_TSCONFIG,
 };
 
 /** The real scan: the sends and the tap note. */

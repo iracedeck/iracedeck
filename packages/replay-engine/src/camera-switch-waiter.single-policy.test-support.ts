@@ -159,6 +159,13 @@ export interface CameraScanOptions {
    * {@link CameraScan.keyTaps} for the rule.
    */
   readonly tapNote?: { readonly name: string; readonly file: string };
+  /**
+   * The tsconfig the scanned sources compile with (`iracing-actions`'s): the
+   * key-taint pass reads them against its lib, so it can tell a lib method
+   * (`Map.get`, `Array.find`) from a scanned function of the same name, and
+   * the lib cannot drift from the one they build against.
+   */
+  readonly libTsconfig: string;
 }
 
 /**
@@ -313,29 +320,15 @@ const VIRTUAL_ROOT = "/camera-switch-scan/";
  */
 const sourceFiles = createSourceFileCache();
 
-/**
- * The config `iracing-actions` compiles with: the key-taint pass reads its
- * sources against that config's lib, so it can tell a lib method (`Map.get`,
- * `Array.find`) from one of the scanned functions of the same name, and the
- * lib cannot drift from the one the actions build against.
- */
-const ACTIONS_TSCONFIG = join(import.meta.dirname, "..", "..", "iracing-actions", "tsconfig.json");
-
-/** The lib files {@link ACTIONS_TSCONFIG} resolves to, through its `extends` chain (`lib.es2024.d.ts`, …). */
-function actionsLibFiles(): string[] {
-  const read = ts.readConfigFile(ACTIONS_TSCONFIG, (path) => ts.sys.readFile(path));
+/** The lib files a tsconfig resolves to, through its `extends` chain (`lib.es2024.d.ts`, …). */
+function libFilesOf(tsconfig: string): string[] {
+  const read = ts.readConfigFile(tsconfig, (path) => ts.sys.readFile(path));
 
   if (read.error !== undefined) throw new Error(ts.flattenDiagnosticMessageText(read.error.messageText, "\n"));
 
   // Only the options are wanted: no directory is walked for the files it includes.
   const host: ts.ParseConfigHost = { ...ts.sys, readDirectory: () => [] };
-  const parsed = ts.parseJsonConfigFileContent(
-    read.config,
-    host,
-    dirname(ACTIONS_TSCONFIG),
-    undefined,
-    ACTIONS_TSCONFIG,
-  );
+  const parsed = ts.parseJsonConfigFileContent(read.config, host, dirname(tsconfig), undefined, tsconfig);
   const NO_INPUTS = 18003;
   const errors = parsed.errors.filter((error) => error.code !== NO_INPUTS);
 
@@ -345,12 +338,13 @@ function actionsLibFiles(): string[] {
 
   const lib = parsed.options.lib ?? [];
 
-  if (lib.length === 0) throw new Error(`camera scan: ${ACTIONS_TSCONFIG} resolves to no lib`);
+  if (lib.length === 0) throw new Error(`camera scan: ${tsconfig} resolves to no lib`);
 
   return lib.map((file) => posix.basename(file.replaceAll("\\", "/")));
 }
 
-let libSourcesOnce: ReadonlyMap<string, string> | undefined;
+/** Each tsconfig's lib sources, read once per process. */
+const libSourcesByConfig = new Map<string, ReadonlyMap<string, string>>();
 
 /** The file a `lib` name is (`esnext.iterator` → `lib.es2025.iterator.d.ts`), as the `lib` compiler option maps it. */
 function libFileOf(lib: string): string {
@@ -363,16 +357,18 @@ function libFileOf(lib: string): string {
 }
 
 /**
- * The text of {@link actionsLibFiles} and every lib they reference, by file
- * name (`lib.es2015.collection.d.ts`), read once from the installed
+ * The text of the lib `tsconfig` resolves to and every lib those reference,
+ * by file name (`lib.es2015.collection.d.ts`), read from the installed
  * `typescript`: the pinned compiler's own lib, never the machine's.
  */
-function libSources(): ReadonlyMap<string, string> {
-  if (libSourcesOnce !== undefined) return libSourcesOnce;
+function libSources(tsconfig: string): ReadonlyMap<string, string> {
+  const cached = libSourcesByConfig.get(tsconfig);
+
+  if (cached !== undefined) return cached;
 
   const dir = dirname(ts.getDefaultLibFilePath({}));
   const found = new Map<string, string>();
-  const pending = actionsLibFiles();
+  const pending = libFilesOf(tsconfig);
 
   for (let name = pending.pop(); name !== undefined; name = pending.pop()) {
     if (found.has(name)) continue;
@@ -386,7 +382,7 @@ function libSources(): ReadonlyMap<string, string> {
     }
   }
 
-  libSourcesOnce = found;
+  libSourcesByConfig.set(tsconfig, found);
 
   return found;
 }
@@ -792,7 +788,7 @@ function valueSymbolOf(checker: SymbolLookups, id: ts.Identifier): ts.Symbol | u
 export function scanCameraSends(sources: ReadonlyMap<string, string>, options: CameraScanOptions): CameraScan {
   // The lib, and the files' imports of each other resolved, for the key-taint pass's per-function resolution: a
   // symbol keeps its identity either way, so the other passes read the same answers as with each file alone.
-  const program = createVirtualProgram(new Map([...libSources(), ...sources]), VIRTUAL_ROOT, {
+  const program = createVirtualProgram(new Map([...libSources(options.libTsconfig), ...sources]), VIRTUAL_ROOT, {
     sourceFiles,
     resolveImports: true,
   });
