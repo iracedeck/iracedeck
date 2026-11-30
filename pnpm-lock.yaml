@@ -767,6 +767,9 @@ importers:
       '@iracedeck/sim-events-iracing':
         specifier: workspace:*
         version: link:../sim-events-iracing
+      '@iracedeck/usage-data':
+        specifier: workspace:*
+        version: link:../usage-data
       semver:
         specifier: 7.8.6
         version: 7.8.6
@@ -1151,6 +1154,12 @@ importers:
       '@iracedeck/track-store':
         specifier: workspace:*
         version: link:../track-store
+      '@iracedeck/usage-data':
+        specifier: workspace:*
+        version: link:../usage-data
+      '@iracedeck/usage-report':
+        specifier: workspace:*
+        version: link:../usage-report
       '@iracedeck/voice-packs':
         specifier: workspace:*
         version: link:../voice-packs
@@ -1364,6 +1373,9 @@ importers:
       '@iracedeck/persisted-file':
         specifier: workspace:*
         version: link:../persisted-file
+      '@iracedeck/usage-report':
+        specifier: workspace:*
+        version: link:../usage-report
       semver:
         specifier: 7.8.6
         version: 7.8.6
@@ -1503,6 +1515,74 @@ importers:
       typescript:
         specifier: 6.0.3
         version: 6.0.3
+
+  packages/usage-data:
+    dependencies:
+      '@iracedeck/app-constants':
+        specifier: workspace:*
+        version: link:../app-constants
+      '@iracedeck/deck-core':
+        specifier: workspace:*
+        version: link:../deck-core
+      '@iracedeck/event-bus':
+        specifier: workspace:*
+        version: link:../event-bus
+      '@iracedeck/fetch-utils':
+        specifier: workspace:*
+        version: link:../fetch-utils
+      '@iracedeck/logger':
+        specifier: workspace:*
+        version: link:../logger
+      '@iracedeck/settings':
+        specifier: workspace:*
+        version: link:../settings
+      '@iracedeck/usage-report':
+        specifier: workspace:*
+        version: link:../usage-report
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@tsconfig/node22':
+        specifier: 22.0.7
+        version: 22.0.7
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      rimraf:
+        specifier: 6.1.4
+        version: 6.1.4
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(jsdom@31.0.1)(vite@8.3.8(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/usage-endpoint:
+    dependencies:
+      '@iracedeck/usage-report':
+        specifier: workspace:*
+        version: link:../usage-report
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@tsconfig/node22':
+        specifier: 22.0.7
+        version: 22.0.7
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      rimraf:
+        specifier: 6.1.4
+        version: 6.1.4
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(jsdom@31.0.1)(vite@8.3.8(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/usage-report:
     dependencies:

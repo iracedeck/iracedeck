@@ -39,6 +39,8 @@
     "@iracedeck/settings-window": "workspace:*",
     "@iracedeck/sim-events-iracing": "workspace:*",
     "@iracedeck/track-store": "workspace:*",
+    "@iracedeck/usage-data": "workspace:*",
+    "@iracedeck/usage-report": "workspace:*",
     "@iracedeck/voice-packs": "workspace:*"
   },
   "devDependencies": {

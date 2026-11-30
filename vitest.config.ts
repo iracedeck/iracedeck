@@ -90,6 +90,8 @@ export default defineConfig({
       "@iracedeck/sim-events-iracing": packageSrc("sim-events-iracing"),
       "@iracedeck/track-data": packageSrc("track-data"),
       "@iracedeck/track-store": packageSrc("track-store"),
+      "@iracedeck/usage-data": packageSrc("usage-data"),
+      "@iracedeck/usage-endpoint": packageSrc("usage-endpoint"),
       "@iracedeck/usage-report": packageSrc("usage-report"),
       "@iracedeck/voice-packs": packageSrc("voice-packs"),
     },

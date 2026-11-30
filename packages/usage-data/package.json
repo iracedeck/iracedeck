@@ -1,0 +1,36 @@
+{
+  "name": "@iracedeck/usage-data",
+  "version": "3.11.0-dev.0",
+  "description": "Opt-in usage data client: counting presses, dial turns and callouts, the anonymous session capture, the daily install report, the local queue and the once-a-day sender, and the consent, reset and erase state.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "clean": "rimraf dist"
+  },
+  "dependencies": {
+    "@iracedeck/app-constants": "workspace:*",
+    "@iracedeck/deck-core": "workspace:*",
+    "@iracedeck/event-bus": "workspace:*",
+    "@iracedeck/fetch-utils": "workspace:*",
+    "@iracedeck/logger": "workspace:*",
+    "@iracedeck/settings": "workspace:*",
+    "@iracedeck/usage-report": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tsconfig/node22": "22.0.7",
+    "@types/node": "26.6.11",
+    "rimraf": "6.1.4",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

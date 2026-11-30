@@ -32,6 +32,7 @@
     "@iracedeck/replay-store": "workspace:*",
     "@iracedeck/settings": "workspace:*",
     "@iracedeck/sim-events-iracing": "workspace:*",
+    "@iracedeck/usage-data": "workspace:*",
     "semver": "7.8.6",
     "zod": "4.6.7"
   },
