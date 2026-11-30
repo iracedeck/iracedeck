@@ -137,7 +137,7 @@ It gets an `src/event-names.ts` template in the scenario harness.
 One contract, `pit-crew.race-start-review`, in `race-start.ts` beside the brief:
 
 - **Trigger.** `when: { event: "position.startSettled", where }`, admitting the event when the race is not finished for the player (`getRaceFinishedFired`), the player is in the car and off pit road (`playerOnPitRoadOrOutOfCar` on the latest tick, #1722) and no full-course caution is out (`getUnderFullCourseCaution`).
-- **`speakGate`.** `buildPositionReadoutSpeakGate` with `window: () => "stamp"` (from #1861) and the caution as a further refusal: it re-asks pit road and the caution at speak time, never refuses on the window, and stamps it with the number the fire's stash holds, so an overtake or lap readout in the next 20 s defers to this line.
+- **`speakGate`.** `buildPositionReadoutSpeakGate` with `window: () => "stamp"` (from #1861) and the caution as a further refusal: it re-asks pit road and the caution at speak time, never refuses on the window, and stamps it with the position the fire's stash holds: the number `positionReadout.number` wrote, or 1 from the grade on `heldLead`, so an overtake or lap readout in the next 20 s defers to this line.
 - **Scheduling.**
   - `weight: WEIGHT.NORMAL`, above the CHATTER position readouts, so a review waiting beside a lap-one overtake readout plays first and its stamp then refuses the readout.
   - `queueable: true`, because it is a one-shot edge (the #923 rule), and lap one is when the spotter's focus floor is most likely held.
@@ -163,7 +163,7 @@ One contract, `pit-crew.race-start-review`, in `race-start.ts` beside the brief:
 - **Var `startReview.lapsToFix`**: the whole-sentence clip for the count, `start-review/laps-to-fix-<n>`, with `draws` derived from the constant (#1718), `null` outside `counted`.
 - **Conditions** `startReview.gained`, `startReview.lost` and `startReview.fromPole`, for packs that phrase by direction rather than band.
 
-The readout reuses `pool:position-intro-worse/currently` and `{{positionReadout.number}}`, the same pair #943 and #1756 speak, which writes the number into the fire's stash for the gate's stamp.
+The readout reuses `pool:position-intro-worse/currently` and `{{positionReadout.number}}`, the same pair #943 and #1756 speak, which writes the number into the fire's stash for the gate's stamp. `heldLead` speaks no number, so its stash writer is the `startReview.grade` case, which stashes 1 when it resolves to `heldLead`.
 
 The bundled script, for both first-party voices:
 
@@ -203,7 +203,7 @@ with one fragment shared by the two poor bands, a whole clause and therefore opt
 ]
 ```
 
-The tail comes after the position so the line ends looking forward, as the issue asks. A pack missing one count's clip loses the tail for that count and keeps the rest; first-party voices record every count up to the constant. `heldLead` states the position itself, so it has no readout (the #603 podium-reaction precedent).
+The tail comes after the position so the line ends looking forward, as the issue asks. A pack missing one count's clip loses the tail for that count and keeps the rest; first-party voices record every count up to the constant. `heldLead` states the position in words; the grade case stashes 1 for it, so it stamps the window like the other grades.
 
 ### 8. Clips (proposed text; Niklas approves before anything is generated)
 
@@ -330,6 +330,7 @@ Niklas answered questions 2 to 6 on 2026-11-30 and took every recommendation. Qu
   - the tail: a count at 19 laps, "plenty" at 40 laps and with `lapsAfterThis: null`, and no tail on a good start;
   - refused on pit road, out of the car, under a caution and after the race finished, at fire and at speak time;
   - it stamps the window, so a lap readout 5 s later is refused, and a readout spoken 5 s before does not refuse it;
+  - a held pole stamps 1, so a lap readout 5 s later is refused;
   - dropped by `pitLane.entered` while waiting, dropped when cut;
   - the opt-in silences it;
   - `bundled-scripts.test.ts` passes with the raised `CATALOG_FLOOR` for both voices, and the `draws` of `startReview.lapsToFix` match the constant.

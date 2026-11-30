@@ -22,7 +22,7 @@ He has also ruled that a stop made while a full-course caution is out gets no li
 ### Dependencies
 
 - **#1722** (milestone 3.10.0, on `fix/1722-no-position-calls-pit-road`, not merged when this was written). This spec uses its predicate `playerOnPitRoadOrOutOfCar`, its gate builder `buildPositionReadoutSpeakGate`, its end `POSITION_READOUT_ENDS_ON` (`pitLane.entered`) and its in-lap refusal of the lap readouts (`lapEnteredPitRoad`).
-- **The shared position window's redesign**, owned by the #943 spec (`2026-11-22-issue-943-pitted-car-gains.md`, decision 7). The window records the number it covers. The gate builder takes `window: (ctx) => "claim" | "stamp" | "none"`. The per-fire stash carries the number the expansion resolved. Whichever of #943 and this issue lands first builds it.
+- **The shared position window's redesign**, owned by #1861 (`2026-11-30-issue-1861-numbered-position-window.md`), which lands before this issue: the window records the number it covers, the gate builder takes `window: (ctx) => "claim" | "stamp" | "none"`, and the per-fire stash carries the number. Nothing of it is built here.
 - **#1758 decision 7** (`2026-11-29-issue-1758-overtakes-canonical-class-position.md`), the start-grid seed armed only at the race start. This spec's hold-then-silent-seed behaviour (decision 6 and the overtakes unit test) depends on it.
 
 ### What this changes in the #1722 spec
@@ -202,7 +202,7 @@ One contract, `pit-crew.position-pit-stop-lost`, in `position.ts`.
 - the player is in the car and off pit road (`playerOnPitRoadOrOutOfCar`, #1722);
 - no full-course caution is out (`getUnderFullCourseCaution`).
 
-**`speakGate`.** Built on `buildPositionReadoutSpeakGate` with `window: () => "stamp"` (the #943 spec, decision 7). It asks the pit-road and out-of-car check, then the caution. It then stamps the window with the number this fire's stash holds, which `positionReadout.number` wrote at expansion. So the readouts within the next 20 s defer to it.
+**`speakGate`.** Built on `buildPositionReadoutSpeakGate` with `window: () => "stamp"` (#1861). It asks the pit-road and out-of-car check, then the caution. It then stamps the window with the number this fire's stash holds, which `positionReadout.number` wrote at expansion. So the readouts within the next 20 s defer to it.
 
 - The window is not asked, because this is one-shot news and decision 6 already keeps every other position line out of the ten seconds before it.
 - No intro decision is committed. The script says the intro clip directly, and the intro is committed only from a stash, never asserted in code.
@@ -307,7 +307,6 @@ The capture that confirms the rest is a `pnpm telemetry-watch` recording of an A
   - its `CLAUDE.md` (the canonical order's consumer list, and the hold).
 - `@iracedeck/audio-scenarios`:
   - `position.ts`;
-  - `position-readout.ts` (the numbered window and the `window` option, unless #943 added them);
   - `CATALOG_FLOOR`, `register-pit-crew.test.ts`, `callout-settings-coverage.test.ts`.
 - `@iracedeck/callout-settings`: `families/position.ts`.
 - `@iracedeck/audio-assets`: the `position-pit-stop` group in both voice configs, the script entries, the regenerated `callouts.json`, clips after approval, and pack records.

@@ -15,7 +15,7 @@ Niklas decided on 2026-11-22 (issue comment): no overtake reaction and no ordina
 - **#1722** (milestone 3.10.0, on `fix/1722-no-position-calls-pit-road`, not merged when this was written). Its predicate `playerOnPitRoadOrOutOfCar`, its gate builder `buildPositionReadoutSpeakGate` and its end `POSITION_READOUT_ENDS_ON` (`pitLane.entered`) are used below.
 - **#1758**, which lands before this issue. It moves multi-class overtake detection off `PlayerCarClassPosition` and onto the canonical order's class projection (`standingPosition` / `classPositionFromOrder`, `race-positions.md`). After it, the effective position the diff detects on comes from the same order the crossings below are read from, so a class gain and the crossing that caused it fall on the same tick. Retirement classification then works in multi-class too, and the `overtake.completed` catalog doc that names `PlayerCarClassPosition` is corrected there. The overtake state's move into slices already happened there (#1758 decision 9).
 
-This spec is also the owner of the shared position window's redesign (decision 7), which #1756 uses and points at.
+The shared position window's redesign, first designed here as decision 7, is owned by #1861 (`2026-11-30-issue-1861-numbered-position-window.md`), which lands before this issue.
 
 ## Decisions
 
@@ -181,18 +181,7 @@ The readout is required and always said (Niklas, 2026-11-22). That holds even wh
 
 ### 7. The shared position window records the number it covers
 
-`position-readout.ts` owns the window every position line shares. Today it records only a time, `lastPositionAnnouncedAt`. It changes so that it covers a number:
-
-- **The window records the number with the time.** `tryClaimPositionAnnouncement(now, n)` claims it as today and records `n`. A new `stampPositionAnnouncement(now, n)` records the time and number without asking. The number makes the record say what the window covers, for the Telemetry Snapshot and for any later reader. Nothing in this issue reads it to skip a line, by Niklas's ruling (decision 6).
-- **Every readout gate passes the number it speaks.** That covers the lap call, the race status, the caution sequence's position call, both overtake readouts, this issue's line and #1756's line. The number comes from the fire's own stash, never from a fresh read in the gate.
-- **The per-fire stash carries the number.** The existing stash keyed by the fire's `ScenarioContext` (`stashIntroDecision` / `takeIntroDecision`, #1138) gains the number the expansion resolved. It is written by `positionReadout.number`, which this line and #1756's speak through. The other number vars that speak the player's race position (`position.number`'s race branch, `raceStatus.number`, `caution.racePosition`) write it too, so that every gate above has a number to pass.
-- **One builder option replaces `claimsWindow`.** In `buildPositionReadoutSpeakGate`, `window: (ctx) => "claim" | "stamp" | "none"` replaces #1722's `claimsWindow`:
-  - `"claim"` (the default, and the race branch of the lap call) refuses when the window is held and records the stash's number when it claims.
-  - `"stamp"` (this line and #1756's) never refuses and stamps only when the fire's stash shows a number.
-  - `"none"` (the lap call in qualifying) neither asks nor records.
-- **The intro is committed only from a stash, never asserted in code.** A line whose script says the "We're currently" clip directly (this one, #1756's) records no intro decision. The next readout's bare-or-full choice (#603) then simply does not count it, which errs toward the full intro.
-
-The window and its reader are reported by `readPositionReadoutDebugState()` with the number beside the time.
+The shared position window, its number, the stash's number and the `window: (ctx) => "claim" | "stamp" | "none"` option are #1861's (`2026-11-30-issue-1861-numbered-position-window.md`); this line uses `window: () => "stamp"` and builds none of it.
 
 ### 8. Translator state
 
@@ -273,8 +262,6 @@ The capture that confirms all three is a `pnpm telemetry-watch` recording of an 
   - its `CLAUDE.md` (the tracker, the returned crossings).
 - `@iracedeck/audio-scenarios`:
   - `overtake.ts`;
-  - `position-readout.ts` (the numbered window, `stampPositionAnnouncement`, the `window` option, the stash's number);
-  - the number vars and gates in `position.ts`, `race-status.ts` and `caution.ts` that now pass their number;
   - `CATALOG_FLOOR` in `bundled-scripts.test.ts`, `register-pit-crew.test.ts`, `callout-settings-coverage.test.ts`.
 - `@iracedeck/callout-settings`: `families/overtake.ts`.
 - `@iracedeck/audio-assets`:
@@ -287,8 +274,7 @@ The capture that confirms all three is a `pnpm telemetry-watch` recording of an 
 - Website: the overtake section of the Race Engineer callouts page, the regenerated pack reference, a `Features` changelog fragment.
 - Rules:
   - a `race-engineer-callout-examples.md` entry;
-  - `race-positions.md` "Current consumers" gains the crossing classifier;
-  - `race-engineer-callouts.md` describes the numbered window.
+  - `race-positions.md` "Current consumers" gains the crossing classifier.
 
 ## Out of scope
 
@@ -322,11 +308,6 @@ The capture that confirms all three is a `pnpm telemetry-watch` recording of an 
 - **Unit, state and order:**
   - `tick-order.test.ts` sees the new event on the `diffOvertakes` row;
   - the overtake step publishes nothing on the tick `OnPitRoad` turns true (the exemption's proof).
-- **Unit, the window:**
-  - `tryClaimPositionAnnouncement` and `stampPositionAnnouncement` record the number with the time, and `readPositionReadoutDebugState()` reports both;
-  - each readout gate records the number its fire's stash holds;
-  - `"stamp"` stamps nothing when the stash holds no number;
-  - `"none"` neither refuses nor records.
 - **Unit, audio:**
   - the contract fires for `places` 1 and 2 with the singular and plural line;
   - it refuses on pit road, out of the car, under a caution and after the race is finished;
