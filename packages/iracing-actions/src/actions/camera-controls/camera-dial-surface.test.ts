@@ -2436,6 +2436,106 @@ describe("CameraDialSurface", () => {
       expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
     });
 
+    it("pushes a revert at release when the host refused the frame that would have dropped the preview (#1840)", async () => {
+      const { surface, ctx, settings } = await heldDial(
+        "hp5h2",
+        { mode: "camera" },
+        makeHost({ getTelemetry: vi.fn(() => PLAYER_TELEMETRY as never) }),
+      );
+
+      surface.down(ctx as never, settings);
+      vi.advanceTimersByTime(500);
+      expect(decodeLast(ctx)).toContain('data-pending-bar="true"');
+
+      // The player's car goes unknown, and the host refuses the frame without
+      // the preview: the strip still shows the preview.
+      ctx.setDialCanvas.mockRejectedValueOnce(new Error("refused"));
+      mockMyCar.value = null;
+      await vi.advanceTimersByTimeAsync(200);
+      surface.onTelemetry("hp5h2", PLAYER_TELEMETRY as never);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
+
+      await surface.up("hp5h2");
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(3);
+      expect(decodeLast(ctx)).not.toContain("data-pending-bar");
+    });
+
+    it("pushes a revert at release for a preview frame still on its way to the host (#1840)", async () => {
+      const { surface, ctx, settings } = await heldDial(
+        "hp5h3",
+        { mode: "camera" },
+        makeHost({ getTelemetry: vi.fn(() => PLAYER_TELEMETRY as never) }),
+      );
+      let land: () => void = () => undefined;
+      ctx.setDialCanvas.mockImplementationOnce(
+        () =>
+          new Promise<undefined>((resolve) => {
+            land = () => resolve(undefined);
+          }),
+      );
+
+      surface.down(ctx as never, settings);
+      vi.advanceTimersByTime(500);
+      expect(decodeLast(ctx)).toContain('data-pending-bar="true"');
+
+      // Released while the preview frame is still in flight: it lands after
+      // the release, so the release must still put the strip back.
+      await surface.up("hp5h3");
+      land();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
+      expect(decodeLast(ctx)).not.toContain("data-pending-bar");
+    });
+
+    it("keeps the revert due when a frame without the preview lands after a later preview frame was sent (#1840)", async () => {
+      const { surface, ctx, settings } = await heldDial(
+        "hp5h4",
+        { mode: "camera" },
+        makeHost({ getTelemetry: vi.fn(() => PLAYER_TELEMETRY as never) }),
+      );
+
+      surface.down(ctx as never, settings);
+      vi.advanceTimersByTime(500);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(decodeLast(ctx)).toContain('data-pending-bar="true"');
+
+      // The car goes unknown: a frame without the preview is sent and waits.
+      let land: () => void = () => undefined;
+      ctx.setDialCanvas.mockImplementationOnce(
+        () =>
+          new Promise<undefined>((resolve) => {
+            land = () => resolve(undefined);
+          }),
+      );
+      mockMyCar.value = null;
+      await vi.advanceTimersByTimeAsync(200);
+      surface.onTelemetry("hp5h4", PLAYER_TELEMETRY as never);
+      expect(decodeLast(ctx)).not.toContain("data-pending-bar");
+
+      // The car is back before it lands: the next tick past the change
+      // throttle's window sends the preview frame, which lands first.
+      mockMyCar.value = "99";
+      await vi.advanceTimersByTimeAsync(110);
+      surface.onTelemetry("hp5h4", PLAYER_TELEMETRY as never);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(3);
+      expect(decodeLast(ctx)).toContain('data-pending-bar="true"');
+
+      // The older frame without the preview lands last; the preview frame was
+      // sent after it, so the release still reverts.
+      land();
+      await vi.advanceTimersByTimeAsync(0);
+      await surface.up("hp5h4");
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(4);
+      expect(decodeLast(ctx)).not.toContain("data-pending-bar");
+    });
+
     it.each<[string, (s: CameraDialSurface, ctx: ReturnType<typeof dialContext>, d: DialSettings) => Promise<void>]>([
       [
         "a release",

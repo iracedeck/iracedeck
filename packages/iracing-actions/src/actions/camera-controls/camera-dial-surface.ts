@@ -511,13 +511,19 @@ interface CameraDialContext {
    */
   holdPassed: boolean;
   /**
-   * Whether the last frame the render path pushed carried the hold preview, so
-   * the hold's end pushes a revert only then (#1806 review). Set where a frame
-   * is pushed ({@link CameraDialSurface.renderFeedback}), never where the
-   * preview is worked out: a preview a throttled tick never drew needs no
-   * revert, and pushing one would bypass the change throttle.
+   * Whether the strip may show the hold preview, so the hold's end pushes a
+   * revert only then (#1806 review). Set where a frame is pushed
+   * ({@link CameraDialSurface.renderFeedback}), never where the preview is
+   * worked out: a preview a throttled tick never drew needs no revert, and
+   * pushing one would bypass the change throttle. A frame carrying the
+   * preview sets it when sent; one without clears it only once the host has
+   * accepted it, unless a preview frame was sent after it (#1840).
    */
   holdPreviewDrawn: boolean;
+  /** How many frames {@link CameraDialSurface.renderFeedback} has sent for this context: each push's number. */
+  pushSeq: number;
+  /** The number of the last frame sent carrying the hold preview, or 0 for none. */
+  previewPushSeq: number;
   /** The display-only hold timer for this context; a no-op where there is no touch strip. */
   holdPreview: HoldPreview;
   /** The pending retry of a refused Auto Group redraw (#1656), or null. */
@@ -911,6 +917,8 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
       preview: null,
       holdPassed: false,
       holdPreviewDrawn: false,
+      pushSeq: 0,
+      previewPushSeq: 0,
       holdPreview: NOOP_HOLD_PREVIEW,
       autoGroupRetry: null,
     };
@@ -1552,10 +1560,6 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
 
     this.revalidatePreview(ctx);
 
-    // The frame pushed now is what the strip shows: a preview on it needs a
-    // revert at the hold's end, and a frame without one needs none.
-    ctx.holdPreviewDrawn = ctx.preview !== null;
-
     // Snapshot the signature of the state being RENDERED before the push:
     // recomputing it after the await would record whatever telemetry arrived
     // while the push was in flight as "rendered", leaving the screen showing
@@ -1563,10 +1567,26 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
     // yet another change.
     const renderedSignature = this.displayedSignature(ctx);
     const autoGroupOwner = this.host.isAutoGroupOwner(ctx.action.id);
-    await this.host.setDialImage(
-      ctx.action,
-      svgToDataUri(this.renderCanvas(canvas, ctx.dial, ctx.preview, autoGroupOwner)),
-    );
+    const image = svgToDataUri(this.renderCanvas(canvas, ctx.dial, ctx.preview, autoGroupOwner));
+
+    // Whether the strip may show a preview, which the hold's end reverts
+    // (#1840). A frame carrying one counts from the moment it is sent, so a
+    // release while it is on its way still reverts it. A frame without one
+    // clears it only once the host has accepted it, and only when no frame
+    // carrying a preview was sent after it: a refused frame leaves the
+    // preview on the strip, and one sent later lands on top. In doubt the
+    // release pushes one ordinary frame too many, never leaves a preview up.
+    const push = ++ctx.pushSeq;
+    const drawsPreview = ctx.preview !== null;
+
+    if (drawsPreview) {
+      ctx.holdPreviewDrawn = true;
+      ctx.previewPushSeq = push;
+    }
+
+    await this.host.setDialImage(ctx.action, image);
+
+    if (!drawsPreview && ctx.previewPushSeq < push) ctx.holdPreviewDrawn = false;
 
     // Reset the change-detector baseline so this pushed feedback doesn't
     // immediately re-fire the render-on-change path on the next telemetry tick.
