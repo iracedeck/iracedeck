@@ -6773,6 +6773,14 @@ describe("bash's noclobber redirection `>|` is one output redirection (#1821)", 
     expect(stopped(`{ exec <<< 'gh pr merge 7 --squash'; } > f; bash`)).toContain("from a here-string");
   });
 
+  // CodeRabbit on PR #1898 (acd2cfea9): the `|` of `>|` is no pipe between two
+  // execs, so a later `exec </dev/null` surely resets the stdin, as after `>`.
+  it("reads an exec's >| as no pipe between it and the exec that resets its stdin", () => {
+    for (const op of [">|", "2>|", ">", "2>"]) passes(`exec <<< ':' ${op} err.log; exec </dev/null; bash`);
+    passes(`exec <<< ':' | x; exec </dev/null; bash`);
+    expect(stopped(`exec <<< ':' 2>| err.log; bash`)).toContain("from a here-string");
+  });
+
   it("reads a commit's pathspec past a >| redirection", () => {
     const branch = ctx({ branch: () => "ir-1" });
     deny("git commit --only -m x >| log -- docs/superpowers/specs/a.md", branch);

@@ -3,7 +3,15 @@
  * next" or "what the model must be told". The entry points in
  * `post-edit.mjs` / `post-bash.mjs` execute them.
  */
-import { BAR, inNonPosixString, pipeReading, stringEnd } from "./shell-lexer.mjs";
+import {
+  BAR,
+  inNonPosixString,
+  JOINING_SHELLS,
+  pipeReading,
+  REDIRECT_OPERATOR,
+  stringEnd,
+  stringShell,
+} from "./shell-lexer.mjs";
 
 /**
  * Generators whose committed output a freshness test guards. Editing the
@@ -300,28 +308,54 @@ export function mergeRepo(merge, envRepo) {
  * `pipeReading`), as cmd.exe and PowerShell read the `|` after their escaped
  * `^>` and `` `> ``.
  *
- * A create such a string runs ends at the string's close (`stringEnd`, as
- * `firstMerge` ends a merge): the words after it are the shell's `$0` and
- * positional parameters (`bash -c 'gh issue create …' _ -R o/r`), and a
- * `-R` inside it is read up to that quote.
+ * A create a bash-family shell's string runs ends at the string's close
+ * (`stringEnd`, as `firstMerge` ends a merge): the words after it are the
+ * shell's `$0` and positional parameters (`bash -c 'gh issue create …' _ -R
+ * o/r`), and a `-R` inside it is read up to that quote. A joining shell
+ * (`JOINING_SHELLS`: `pwsh -Command`, `cmd /c`, `watch`, `parallel`) joins the
+ * words after its string into the line it runs, so a create there reads on
+ * to its command's end. A redirection and its target (`>| -Report`, `2>|-Rx`)
+ * are no flags of the create ({@link withoutRedirections}).
  */
 export function issueCreateRepos(command, masked = command) {
   const typedRaw = String(command ?? "");
   const typedText = String(masked ?? "");
   return [...typedText.matchAll(/\bgh\s+issue\s+create\b/g)].map((m) => {
     const pipes = inNonPosixString(typedRaw, m.index);
-    const close = stringEnd(typedRaw, m.index) ?? typedRaw.length;
+    const joins = JOINING_SHELLS.has(stringShell(typedRaw, m.index));
+    const close = (!joins && stringEnd(typedRaw, m.index)) || typedRaw.length;
     const raw = (pipes ? pipeReading(typedRaw) : typedRaw).slice(0, close);
     const text = (pipes ? pipeReading(typedText) : typedText).slice(0, close);
     const start = m.index + m[0].length;
     const stop = text.slice(start).search(CREATE_END);
     const end = stop < 0 ? text.length : start + stop;
-    const flags = [...text.slice(start, end).matchAll(/(?:^|\s)(?:-R|--repo)(?:=|\s+)?(?=\S)/g)];
+    const own = withoutRedirections(text.slice(start, end));
+    const flags = [...own.matchAll(/(?:^|\s)(?:-R|--repo)(?:=|\s+)?(?=\S)/g)];
     const named = flags.length
       ? plainValueAt(raw, start + flags.at(-1).index + flags.at(-1)[0].length)
       : assignedGhRepo(raw.slice(0, m.index), text.slice(0, m.index));
     return named == null ? named : normalizeRepo(named);
   });
+}
+
+/**
+ * `args` with each redirection blanked at the same length ({@link
+ * issueCreateRepos}): a word that starts with a redirection operator
+ * (`REDIRECT_OPERATOR` in `shell-lexer.mjs`: `>`, `>>`, `>|`, `2>`, `&>`, `<`
+ * and the rest), and the word after one that is the operator alone, its
+ * target.
+ */
+function withoutRedirections(args) {
+  const out = args.split("");
+  const words = [...args.matchAll(/\S+/g)];
+  for (let k = 0; k < words.length; k++) {
+    const op = REDIRECT_OPERATOR.exec(words[k][0]);
+    if (!op) continue;
+    const blankWord = (w) => out.fill(" ", w.index, w.index + w[0].length);
+    blankWord(words[k]);
+    if (op[0].length === words[k][0].length && k + 1 < words.length) blankWord(words[++k]);
+  }
+  return out.join("");
 }
 
 /**

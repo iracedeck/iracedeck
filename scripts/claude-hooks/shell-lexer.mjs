@@ -1372,9 +1372,16 @@ const NON_POSIX_SHELLS = new Set(["cmd", "pwsh", "powershell", "fish", "su", "pa
  * mask is set aside over the string, reads its arguments in the
  * {@link pipeReading}. Anywhere else the text is the typed shell's.
  */
-export function inNonPosixString(command, index) {
+export const inNonPosixString = (command, index) => NON_POSIX_SHELLS.has(stringShell(command, index));
+
+/**
+ * The shell the typed command hands the string holding `index` of `command`
+ * to, by its plain name (`bash`, `cmd`, `pwsh` …: the string's kind, `via`),
+ * or `undefined` outside such a string (#1821).
+ */
+export function stringShell(command, index) {
   const bounds = stringBounds(command, index);
-  return bounds !== undefined && NON_POSIX_SHELLS.has(view(command).quoteKinds.get(bounds[0])?.via);
+  return bounds === undefined ? undefined : view(command).quoteKinds.get(bounds[0])?.via;
 }
 
 /**
@@ -1392,8 +1399,8 @@ const WORD_REST = new RegExp(WORD_PIECES, "y");
 /** A redirection word ({@link commandOf}); {@link BARE_REDIRECTION} is one whose target is the next word. */
 const REDIRECTION = /^\d*(?:[<>]|&>)/;
 const BARE_REDIRECTION = /^\d*(?:[<>]{1,3}-?|[<>]&|&>>?|>\|)$/;
-/** A redirection word's operator, its descriptor included, ahead of its glued target ({@link readCommand}). */
-const REDIRECT_OPERATOR = /^\d*(?:<<<|<<-?|[<>]&|&>>?|>>|>\||<>|<|>)/;
+/** A redirection word's operator, its descriptor included, ahead of its glued target ({@link readCommand}; `issueCreateRepos` in `rules-post.mjs`). */
+export const REDIRECT_OPERATOR = /^\d*(?:<<<|<<-?|[<>]&|&>>?|>>|>\||<>|<|>)/;
 /** A process substitution, `<(…)` or `>(…)`: a word naming a stream, never a redirection (#1659). */
 const PROCESS_SUBSTITUTION = /^[<>]\(/;
 
@@ -2553,9 +2560,10 @@ function levelIndex(L, p) {
 /**
  * The shells that join every word after their string switch or options into
  * the line they run ({@link readLevel}). `eval` and `sudo -s`, which joined
- * theirs too, are refused rather than read (#1659).
+ * theirs too, are refused rather than read (#1659). `issueCreateRepos` in
+ * `rules-post.mjs` reads a create one of them runs past its string's close.
  */
-const JOINING_SHELLS = new Set(["watch", "parallel", "pwsh", "powershell", "cmd"]);
+export const JOINING_SHELLS = new Set(["watch", "parallel", "pwsh", "powershell", "cmd"]);
 
 /**
  * The word at `d` of the {@link level} `L` as {@link normalisePrograms} reads
@@ -2793,10 +2801,12 @@ function assignmentStarts(t, from, end) {
  * the same shell (`fedStarts`' `stdinAround`): a pipe, `&&`, `||` or `&` (any
  * `&`, a redirect's too, erring to deny), a group, a subshell or a compound
  * command's word. Only `;`, newlines and plain commands count as surely
- * running (PR #1798 review).
+ * running (PR #1798 review). The `|` of a `>|` is a redirection's ({@link
+ * BAR}, #1821); a shell with no `>|` is judged in `checkBash`'s pipe reading.
  */
-const UNSURE_CHAIN =
-  /[|&(){}\x60]|\$\(|(?:^|[\s;&])(?:if|then|else|elif|fi|while|until|for|select|do|done|case|esac|function)(?=[\s;&]|$)/;
+const UNSURE_CHAIN = new RegExp(
+  String.raw`[&(){}\x60]|${BAR}|\$\(|(?:^|[\s;&])(?:if|then|else|elif|fi|while|until|for|select|do|done|case|esac|function)(?=[\s;&]|$)`,
+);
 /** The refused form of each stdin kind ({@link readCommand}) a stdin shell may not read its script from. */
 const STREAM_FORMS = Object.freeze({
   hereString: REFUSED.hereString,

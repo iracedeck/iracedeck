@@ -185,4 +185,20 @@ describe("the post-hook's repository readers read past a >| redirection (#1821)"
     expect(repos(`bash -c 'gh issue create -R other/repo'`)).toEqual(["other/repo"]);
     expect(repos(`bash -c 'gh issue create -R other/repo >| out.log' _ -R third/repo`)).toEqual(["other/repo"]);
   });
+
+  // CodeRabbit on PR #1898 (acd2cfea9): a joining shell (pwsh -Command, cmd
+  // /c, watch, parallel) joins the words after its string into the command,
+  // so a create there reads on past the string's close, as origin/master did.
+  it("reads a create a joining shell runs past its string's close", () => {
+    expect(repos(`pwsh -Command 'gh issue create --title x' -R other/repo`)).toEqual(["other/repo"]);
+    expect(repos(`cmd /c "gh issue create --title x" -R other/repo`)).toEqual(["other/repo"]);
+  });
+
+  // CodeRabbit on PR #1898 (acd2cfea9): a redirection's operator and its
+  // target are no flags of the create, so `>| -Report` names no `eport`.
+  it.each([">|", ">", ">>", "2>|", "<"])("skips %s and its target before reading the create's -R", (op) => {
+    expect(repos(`gh issue create -R other/repo --title x ${op} -Report`)).toEqual(["other/repo"]);
+    expect(repos(`gh issue create -R other/repo --title x ${op}-Rx`)).toEqual(["other/repo"]);
+    expect(repos(`gh issue create --title x ${op} out -R other/repo`)).toEqual(["other/repo"]);
+  });
 });
