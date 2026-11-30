@@ -39,6 +39,7 @@
  *
  * Inline PI scripts call `window.irdHideMovedOptions(select, { aliases })`.
  */
+import { BOOTSTRAP_TIMEOUT_MS } from "../settings-channel/router.js";
 import type { SettingsHook } from "./key-binding-utils.js";
 
 /** The attribute that marks an option as moved to another action. */
@@ -194,9 +195,21 @@ export function hideMovedOptions(
 
   if (!wasDisabled) select.setAttribute("disabled", "");
 
+  let locked = true;
+
   function unlock(): void {
+    if (!locked) return;
+
+    locked = false;
+    clearTimeout(lockTimer);
+
     if (!wasDisabled) select.removeAttribute("disabled");
   }
+
+  // A read that never settles (a host that never sends the settings) must not
+  // leave the select dead: after the PI's own bootstrap wait the lock goes,
+  // every option still offered, and a late read still decides as it arrives.
+  const lockTimer = setTimeout(unlock, BOOTSTRAP_TIMEOUT_MS);
 
   // The getter resolves once the first settings have arrived. Whatever the
   // first decision does, the select is given back: a read that fails, or a

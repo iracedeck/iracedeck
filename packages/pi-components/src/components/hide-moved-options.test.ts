@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { BOOTSTRAP_TIMEOUT_MS } from "../settings-channel/router.js";
 import { effectiveValue, hideMovedOptions, installHideMovedOptions } from "./hide-moved-options.js";
 
 /**
@@ -435,6 +436,41 @@ describe("the lock while the settings are unknown", () => {
 
     expect(el.hasAttribute("disabled")).toBe(false);
     expect(lightValues(el)).toEqual(["a", "m1", "b", "m2"]);
+  });
+
+  it("re-enables the select after the bootstrap wait when the first read never settles, and a late read still decides", async () => {
+    const el = await mount(makeSelect("mode", "a", KEY_OPTIONS));
+    let deliver: (stored: unknown) => void = () => undefined;
+    const late = {
+      useSettings: () =>
+        [
+          () =>
+            new Promise((resolve) => {
+              deliver = resolve;
+            }),
+          () => undefined,
+        ] as never,
+    };
+
+    vi.useFakeTimers();
+
+    try {
+      hideMovedOptions(el, {}, late);
+      vi.advanceTimersByTime(BOOTSTRAP_TIMEOUT_MS - 1);
+      expect(el.hasAttribute("disabled")).toBe(true);
+
+      vi.advanceTimersByTime(1);
+      expect(el.hasAttribute("disabled")).toBe(false);
+      expect(lightValues(el)).toEqual(["a", "m1", "b", "m2"]);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    deliver("a");
+    await settle();
+
+    expect(el.hasAttribute("disabled")).toBe(false);
+    expect(offered(el)).toEqual(["a", "b"]);
   });
 
   it("re-enables the select and logs when the first decision throws", async () => {
