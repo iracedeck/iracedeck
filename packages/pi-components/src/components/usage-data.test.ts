@@ -347,6 +347,20 @@ describe("ird-usage-data", () => {
       expect(statusTexts(el)).toEqual(["Nothing sent yet"]);
     });
 
+    it("does not repaint on a poll that changed nothing", async () => {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      const el = await mount();
+      await click(byClass(el, "ird-usage-see"));
+      const see = byClass(el, "ird-usage-see");
+      const json = el.querySelector(".ird-usage-json");
+
+      vi.advanceTimersByTime(PREVIEW_POLL_MS);
+      await settle();
+
+      expect(byClass(el, "ird-usage-see")).toBe(see);
+      expect(el.querySelector(".ird-usage-json")).toBe(json);
+    });
+
     it("stops polling once removed", async () => {
       vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
       const el = await mount();
@@ -358,6 +372,91 @@ describe("ird-usage-data", () => {
 
       expect(fetchMock.mock.calls.length).toBe(before);
     });
+  });
+});
+
+describe("ird-usage-data keeps keyboard focus across a re-render", () => {
+  const tab = (el: HTMLElement, name: "next" | "last") =>
+    el.querySelector<HTMLButtonElement>(`.ird-usage-tab[data-tab="${name}"]`);
+
+  /** Focus a control the way a keyboard user reaches it, then press it. */
+  async function press(el: HTMLElement | null): Promise<void> {
+    el?.focus();
+    await click(el);
+  }
+
+  it("stays on the tab just chosen", async () => {
+    const el = await mount();
+    await press(byClass(el, "ird-usage-see"));
+
+    await press(tab(el, "last"));
+
+    expect(document.activeElement).toBe(tab(el, "last"));
+    expect(tab(el, "last")!.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("stays on the viewer's button as it opens and closes", async () => {
+    const el = await mount();
+
+    await press(byClass(el, "ird-usage-see"));
+    expect(document.activeElement).toBe(byClass(el, "ird-usage-see"));
+
+    await press(byClass(el, "ird-usage-see"));
+    expect(document.activeElement).toBe(byClass(el, "ird-usage-see"));
+  });
+
+  it("stays on Delete as its question opens, and goes back to it when the question closes", async () => {
+    const el = await mount();
+
+    await press(byClass(el, "ird-usage-delete"));
+    expect(document.activeElement).toBe(byClass(el, "ird-usage-delete"));
+
+    await press(byClass(el, "ird-usage-confirm-cancel"));
+    expect(el.querySelector(".ird-usage-confirm")).toBeNull();
+    expect(document.activeElement).toBe(byClass(el, "ird-usage-delete"));
+
+    await press(byClass(el, "ird-usage-delete"));
+    await press(byClass(el, "ird-usage-confirm-delete"));
+    expect(document.activeElement).toBe(byClass(el, "ird-usage-delete"));
+  });
+
+  it("falls back to the viewer's button when the focused control goes away", async () => {
+    const el = await mount();
+    await press(byClass(el, "ird-usage-delete"));
+    fetchMock.mockImplementation(async () => ({ ok: true, json: async () => withStatus({ hasId: false }) }));
+
+    await press(byClass(el, "ird-usage-confirm-delete"));
+
+    expect(byClass(el, "ird-usage-delete")).toBeNull();
+    expect(document.activeElement).toBe(byClass(el, "ird-usage-see"));
+  });
+
+  it("stays on a control a changed poll repaints", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const el = await mount();
+    byClass(el, "ird-usage-reset")!.focus();
+
+    fetchMock.mockImplementation(async () => ({ ok: true, json: async () => withStatus({ lastSentDate: null }) }));
+    vi.advanceTimersByTime(PREVIEW_POLL_MS);
+    await settle();
+
+    expect(statusTexts(el)).toEqual(["Nothing sent yet"]);
+    expect(document.activeElement).toBe(byClass(el, "ird-usage-reset"));
+  });
+
+  it("never takes focus it did not have", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const outside = document.createElement("input");
+    document.body.appendChild(outside);
+    const el = await mount();
+    outside.focus();
+
+    fetchMock.mockImplementation(async () => ({ ok: true, json: async () => withStatus({ lastSentDate: null }) }));
+    vi.advanceTimersByTime(PREVIEW_POLL_MS);
+    await settle();
+
+    expect(statusTexts(el)).toEqual(["Nothing sent yet"]);
+    expect(document.activeElement).toBe(outside);
   });
 });
 

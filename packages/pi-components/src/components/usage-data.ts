@@ -25,6 +25,13 @@
  * the checkbox right above this element produces no push here at all, and
  * neither do a send, a reset or an erase, which change no setting.
  *
+ * A poll that changed nothing repaints nothing, so a reader's selection
+ * survives it. A repaint replaces the card's controls, so it puts keyboard
+ * focus back where it was: on the control standing for the same thing (each
+ * carries a `data-focus-key`), or, when that one is gone, on the one that
+ * opened it (Delete for its question's buttons) and then on "See exactly
+ * what's sent", which is always there. Focus outside the card is left alone.
+ *
  * Inert outside the settings window: the route exists only on its loopback
  * server. Report bodies are rendered with `textContent` only.
  *
@@ -125,6 +132,15 @@ export function asUsagePreview(body: unknown): UsageDataPreview | undefined {
 
 type ViewerTab = "next" | "last";
 
+/** The control that always exists: where focus lands when its own control is gone. */
+const FOCUS_HOME = "see";
+
+/** Where focus goes when a control disappears in a repaint: the control that opened it. */
+const FOCUS_FALLBACK: Readonly<Record<string, string>> = {
+  "confirm-delete": "delete",
+  "confirm-cancel": "delete",
+};
+
 /** What the last request found: a preview, a failure, or nothing asked yet. */
 type Loaded = { kind: "preview"; preview: UsageDataPreview } | { kind: "unavailable" } | { kind: "pending" };
 
@@ -224,6 +240,34 @@ export class UsageData extends HTMLElement {
     if (key === this.renderedKey) return;
 
     this.renderedKey = key;
+
+    const active = document.activeElement;
+    const focusKey =
+      active instanceof HTMLElement && this.container.contains(active) ? active.dataset.focusKey : undefined;
+
+    this.paint();
+
+    if (focusKey !== undefined) this.restoreFocus(focusKey);
+  }
+
+  /** Focus the control standing for `focusKey`, or the nearest one still there. */
+  private restoreFocus(focusKey: string): void {
+    const fallback = FOCUS_FALLBACK[focusKey];
+
+    for (const key of [focusKey, ...(fallback === undefined ? [] : [fallback]), FOCUS_HOME]) {
+      const target = this.container?.querySelector<HTMLElement>(`[data-focus-key="${key}"]`);
+
+      if (target) {
+        target.focus({ preventScroll: true });
+
+        return;
+      }
+    }
+  }
+
+  private paint(): void {
+    if (!this.container) return;
+
     this.container.replaceChildren();
 
     const preview = this.loaded.kind === "preview" ? this.loaded.preview : undefined;
@@ -239,7 +283,7 @@ export class UsageData extends HTMLElement {
     buttons.className = "ird-usage-buttons";
 
     // One label both ways; aria-expanded carries the open state.
-    const see = this.button("ird-usage-see", USAGE_DATA_COPY.see, () => {
+    const see = this.button("ird-usage-see", FOCUS_HOME, USAGE_DATA_COPY.see, () => {
       this.viewerOpen = !this.viewerOpen;
       this.render();
 
@@ -252,14 +296,14 @@ export class UsageData extends HTMLElement {
     // (spec §5.7), and a reset would mint a new one for nothing to use.
     if (preview?.status.hasId && preview.status.state !== "off") {
       buttons.appendChild(
-        this.button("ird-usage-reset", USAGE_DATA_COPY.reset, () => this.command(USAGE_DATA_COMMANDS.reset)),
+        this.button("ird-usage-reset", "reset", USAGE_DATA_COPY.reset, () => this.command(USAGE_DATA_COMMANDS.reset)),
       );
     }
 
     // Delete whenever there is an ID, current or retired, on or off (spec §6.2).
     if (preview?.status.hasId) {
       buttons.appendChild(
-        this.button("ird-usage-delete", USAGE_DATA_COPY.delete, () => {
+        this.button("ird-usage-delete", "delete", USAGE_DATA_COPY.delete, () => {
           this.confirming = true;
           this.render();
         }),
@@ -284,14 +328,14 @@ export class UsageData extends HTMLElement {
     box.appendChild(text);
 
     box.appendChild(
-      this.button("ird-usage-confirm-delete", USAGE_DATA_COPY.confirmDelete, () => {
+      this.button("ird-usage-confirm-delete", "confirm-delete", USAGE_DATA_COPY.confirmDelete, () => {
         this.confirming = false;
         this.command(USAGE_DATA_COMMANDS.erase);
         this.render();
       }),
     );
     box.appendChild(
-      this.button("ird-usage-confirm-cancel", USAGE_DATA_COPY.confirmCancel, () => {
+      this.button("ird-usage-confirm-cancel", "confirm-cancel", USAGE_DATA_COPY.confirmCancel, () => {
         this.confirming = false;
         this.render();
       }),
@@ -327,7 +371,7 @@ export class UsageData extends HTMLElement {
       ["next", USAGE_DATA_COPY.tabNext],
       ["last", USAGE_DATA_COPY.tabLast],
     ] as const) {
-      const button = this.button("ird-usage-tab", label, () => {
+      const button = this.button("ird-usage-tab", `tab-${tab}`, label, () => {
         this.viewerTab = tab;
         this.render();
       });
@@ -363,10 +407,11 @@ export class UsageData extends HTMLElement {
     return viewer;
   }
 
-  private button(className: string, label: string, onClick: () => void): HTMLButtonElement {
+  private button(className: string, focusKey: string, label: string, onClick: () => void): HTMLButtonElement {
     const button = document.createElement("button");
     button.type = "button";
     button.className = className;
+    button.dataset.focusKey = focusKey;
     button.textContent = label;
     button.addEventListener("click", onClick);
 
