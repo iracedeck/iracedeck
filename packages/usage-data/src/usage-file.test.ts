@@ -113,6 +113,40 @@ describe("parseUsageFile", () => {
     expect(parsed.state.stoppedForVersion).toBe("3.11.0");
   });
 
+  it("a bad pending erase entry costs only that entry: the valid ids are kept, deduplicated", () => {
+    const file = serializeUsageFile(aFullState()) as unknown as Record<string, unknown>;
+    const parsed = parseUsageFile({ ...file, pendingErase: [ID_C, "not-a-uuid", ID_B, ID_C, 7] }, TODAY);
+
+    expect(parsed.kind === "ok" && parsed.state.pendingErase).toEqual([ID_C, ID_B]);
+    // Each dropped entry is counted by its place, never its value.
+    expect(parsed.kind === "ok" && parsed.droppedFields).toEqual(["pendingErase[1]", "pendingErase[4]"]);
+  });
+
+  it("a pending erase that is no array is dropped whole", () => {
+    const file = serializeUsageFile(aFullState()) as unknown as Record<string, unknown>;
+    const parsed = parseUsageFile({ ...file, pendingErase: ID_C }, TODAY);
+
+    expect(parsed.kind === "ok" && parsed.state.pendingErase).toEqual([]);
+    expect(parsed.kind === "ok" && parsed.droppedFields).toEqual(["pendingErase"]);
+  });
+
+  it("a bad retired id entry costs only that entry, so Delete my data still erases the others", () => {
+    const file = serializeUsageFile(aFullState()) as unknown as Record<string, unknown>;
+    const parsed = parseUsageFile(
+      {
+        ...file,
+        retiredIds: [
+          { id: "nope", retiredOn: "2026-10-01" },
+          { id: ID_B, retiredOn: "2026-10-01" },
+        ],
+      },
+      TODAY,
+    );
+
+    expect(parsed.kind === "ok" && parsed.state.retiredIds).toEqual([{ id: ID_B, retiredOn: "2026-10-01" }]);
+    expect(parsed.kind === "ok" && parsed.droppedFields).toEqual(["retiredIds[0]"]);
+  });
+
   it("drops trait tallies holding two records of one date, which would inflate the traits", () => {
     const record = {
       date: "2026-11-29",

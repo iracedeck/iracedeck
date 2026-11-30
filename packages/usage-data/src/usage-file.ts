@@ -172,7 +172,10 @@ export type ParsedUsageFile =
   | {
       readonly kind: "ok";
       readonly state: UsageState;
-      /** Fields that did not parse and fell back to empty, by name. */
+      /**
+       * Fields that did not parse and fell back to empty, by name; for the
+       * id lists, read entry by entry, each dropped entry as `key[index]`.
+       */
       readonly droppedFields: readonly string[];
       /** Queued reports that did not validate and were dropped. */
       readonly droppedReports: number;
@@ -197,6 +200,34 @@ function field<T>(raw: Record<string, unknown>, key: string, schema: z.ZodType<T
   dropped.push(key);
 
   return fallback;
+}
+
+/**
+ * A list field read entry by entry: a bad entry costs only itself and is
+ * named in `dropped` by its place (`key[index]`), never its value; a value
+ * that is no array costs the field (`key`).
+ */
+function entriesOf<T>(raw: Record<string, unknown>, key: string, schema: z.ZodType<T>, dropped: string[]): T[] {
+  if (!(key in raw)) return [];
+
+  const value = raw[key];
+
+  if (!Array.isArray(value)) {
+    dropped.push(key);
+
+    return [];
+  }
+
+  const kept: T[] = [];
+
+  value.forEach((item: unknown, index) => {
+    const parsed = schema.safeParse(item);
+
+    if (parsed.success) kept.push(parsed.data);
+    else dropped.push(`${key}[${index}]`);
+  });
+
+  return kept;
 }
 
 function reportsIn<T>(value: unknown, schema: z.ZodType<T>): { kept: T[]; dropped: number } {
@@ -230,8 +261,9 @@ export function parseUsageFile(raw: Record<string, unknown>, today: string): Par
 
   const state: UsageState = {
     installId: field(raw, "installId", InstallIdSchema.nullable(), null, dropped),
-    retiredIds: pruneRetiredIds(field(raw, "retiredIds", z.array(RetiredIdSchema), [], dropped), today),
-    pendingErase: [...new Set(field(raw, "pendingErase", z.array(InstallIdSchema), [], dropped))],
+    // Entry by entry: one bad id must not cost Delete my data the others.
+    retiredIds: pruneRetiredIds(entriesOf(raw, "retiredIds", RetiredIdSchema, dropped), today),
+    pendingErase: [...new Set(entriesOf(raw, "pendingErase", InstallIdSchema, dropped))],
     today: field(raw, "today", DayAggregateSchema.nullable(), null, dropped),
     openSession: field(raw, "openSession", OpenSessionSchema.nullable(), null, dropped),
     queue: { installReports: installReports.kept, sessionReports: sessionReports.kept },
