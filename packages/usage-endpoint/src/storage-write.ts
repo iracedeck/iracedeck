@@ -7,7 +7,7 @@
  * The default stream commits each append at once and needs no stream to be
  * created, finalised or committed. The row descriptor is read from the
  * table's own schema when the table is first opened, so the DDL
- * (`bigquery/tables.sql`) is the one definition of the columns. An append
+ * (`bigquery/schema.sql`) is the one definition of the columns. An append
  * whose response carries an error or a row error rejects with a
  * {@link StorageWriteError}, whose message holds the status code and never a
  * row's content.

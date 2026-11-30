@@ -1,6 +1,6 @@
 /**
  * The rows of the three BigQuery tables (spec §9), mapped from validated
- * reports. Column names are the DDL's (`bigquery/tables.sql`); the DDL test
+ * reports. Column names are the DDL's (`bigquery/schema.sql`); the DDL test
  * holds the two together.
  *
  * Dates stay `YYYY-MM-DD` strings here and `settings`, `action_settings` and
