@@ -242,6 +242,8 @@ function withoutInertBlocks(text) {
   // Whether the line before was paragraph text, which a line indented less
   // than its item continues lazily instead of ending the item.
   let paragraph = false;
+  // The block quote depth that paragraph was written at (#1820).
+  let paragraphDepth = 0;
   for (const line of text.split("\n")) {
     const blank = /^\s*$/.test(line);
     const indentWidth = line.match(/^ */)[0].length;
@@ -310,29 +312,36 @@ function withoutInertBlocks(text) {
       // A block quote line is judged by what follows its `>` markers (CodeRabbit
       // on #1820: `> # Title` holds a heading, not a paragraph to continue),
       // and an empty one (`>`, `> >`) holds none (#1820 second read).
-      const quotedBody = relative <= 3 && rest.startsWith(">") ? stripQuotes(rest).inner : null;
-      const body = quotedBody ?? rest;
-      const bodyDeep = quotedBody !== null && /^ {4}/.test(quotedBody);
+      // A paragraph belongs to the quote depth it was written at (CodeRabbit on
+      // #1820): a line in another quote starts its own, so `> ===` under an
+      // item's text is a paragraph in a new quote, not an underline, and
+      // `>     code` there is code, not a continuation of the item's text.
+      const quote = relative <= 3 && rest.startsWith(">") ? stripQuotes(rest) : { depth: 0, inner: rest };
+      const body = quote.inner.trimStart();
+      const sameQuote = paragraph && quote.depth === paragraphDepth;
+      const deep = quote.depth > 0 ? /^ {4}/.test(quote.inner) : relative > 3;
+      const wasParagraph = paragraph;
       paragraph =
         /\S/.test(body) &&
         !opener &&
         !comment &&
         !quoted &&
-        (relative > 3 || bodyDeep
-          ? paragraph
-          : !ATX_HEADING.test(body.trimStart()) &&
-            !THEMATIC_BREAK.test(body.trimStart()) &&
-            !HTML_BLOCK_START.test(body.trimStart()) &&
+        (deep
+          ? quote.depth > 0
+            ? sameQuote
+            : paragraph
+          : !ATX_HEADING.test(body) &&
+            !THEMATIC_BREAK.test(body) &&
+            !HTML_BLOCK_START.test(body) &&
             // A setext underline under paragraph text makes it a heading, which leaves no
             // paragraph either, but only where it is not lazy: indented to the innermost
             // item, since an underline cannot be a lazy line, and below that it is the
-            // paragraph's text (#1820 second read, an overruled decline).
-            !(
-              paragraph &&
-              !markers &&
-              indent.length >= (items.at(-1) ?? 0) &&
-              SETEXT_UNDERLINE.test(body.trimStart())
-            ));
+            // paragraph's text (#1820 second read, an overruled decline); and only in
+            // the paragraph's own quote.
+            !(sameQuote && !markers && indent.length >= (items.at(-1) ?? 0) && SETEXT_UNDERLINE.test(body)));
+      // A line outside any quote that continues a quoted paragraph is that
+      // paragraph's lazy text, so the paragraph keeps its depth.
+      if (!(paragraph && wasParagraph && quote.depth === 0)) paragraphDepth = quote.depth;
     }
   }
   return kept.join("\n");

@@ -406,6 +406,21 @@ describe("the required sections", () => {
           ),
           quoted,
         ).toEqual([TESTING]);
+      // A paragraph belongs to its quote depth (CodeRabbit on #1820): `> ===` under the item's text opens a
+      // paragraph in a new quote, which `x` continues, so the item stays open; and `>     code` there is
+      // code, which leaves no paragraph, so `x` ends the item.
+      for (const quoted of ["- item\n  > ===", "- item\n  > > ===", "- item\n  > a\n  > > ===", "- > a\n  ==="])
+        expect(
+          missingSpecParts(
+            [HEADER, "# T", "## Out of scope", `${quoted}\nx\n  ~~~text\n## Testing\n  ~~~`].join("\n\n"),
+          ),
+          quoted,
+        ).toEqual([]);
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- item\n  >     code\nx\n  ~~~text\n## Testing\n  ~~~"].join("\n\n"),
+        ),
+      ).toEqual([TESTING]);
       // ...while quoted paragraph text is continued lazily, and the item and its fence stay open.
       expect(
         missingSpecParts(
