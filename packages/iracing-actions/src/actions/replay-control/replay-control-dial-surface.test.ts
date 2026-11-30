@@ -4081,22 +4081,18 @@ describe("ReplayControlDialSurface", () => {
     });
 
     describe("Car", () => {
-      it("taps at once on a quiet replay, one tap per detent (#1840), the right binding each way", async () => {
+      it("taps at once on a quiet replay, one tap per event (#801, kept by #1840), the right binding each way", async () => {
         const { surface, ctx, d } = await dialIn("track-order", pausedOn(54_000));
         // A Jump to Fastest Lap walk holding the cursor: the camera switch interrupts it (#1428 / #1435).
         const walk = claimReplayCursor(FASTEST_LAP_WALK_OWNER);
 
+        // Three detents still tap once: each tap holds the key ~100 ms on the plugin's main thread.
         surface.rotate(ctx as never, d, 3, false);
         await settle();
         surface.rotate(ctx as never, d, -1, false);
         await settle();
 
-        expect(host.tapBinding.mock.calls).toEqual([
-          ["replayControlNextCar"],
-          ["replayControlNextCar"],
-          ["replayControlNextCar"],
-          ["replayControlPrevCar"],
-        ]);
+        expect(host.tapBinding.mock.calls).toEqual([["replayControlNextCar"], ["replayControlPrevCar"]]);
         expect(walk.interruptedBy).toBe("dial-track-order");
         expect(walk.cancelledBy).toBeNull();
       });

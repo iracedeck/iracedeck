@@ -31,7 +31,7 @@ import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vite
 import z from "zod";
 
 import { borderColorForState, statusBarNA, statusBarOff, statusBarOn } from "../../icons/status-bar.js";
-import { CAR_CYCLE_BINDING_KEYS, MAX_TRACK_ORDER_TAPS_PER_TURN } from "../../shared/car-cycle-bindings.js";
+import { CAR_CYCLE_BINDING_KEYS } from "../../shared/car-cycle-bindings.js";
 import {
   pressFocusSelectCar,
   sendCarNumber,
@@ -2414,55 +2414,23 @@ describe("cycle-track-order taps iRacing's Next / Previous Car binding (#1277)",
     expectNoCameraBroadcast();
   });
 
-  it("taps once per detent of a dial turn, one switch, ending the director focus once (#1840)", async () => {
+  // One tap per rotate event, whatever its ticks (#801, kept by #1840): each tap
+  // holds the key ~100 ms on the plugin's main thread, so a turn's taps would
+  // block the plugin and queue a fast spin's later events behind them.
+  it.each<[number, string]>([
+    [3, CAR_CYCLE_BINDING_KEYS.next],
+    [9, CAR_CYCLE_BINDING_KEYS.next],
+    [-12, CAR_CYCLE_BINDING_KEYS.previous],
+  ])("a dial turn of %i ticks taps %s once, whatever the ticks (#801, #1840)", async (ticks, key) => {
     const action = newAction();
 
-    await turn(action, 3);
-    await vi.waitFor(() => expect(spy(action).tapBinding).toHaveBeenCalledTimes(3));
+    await turn(action, ticks);
+    // Nothing more trails in after the one tap.
+    await new Promise<void>((resolve) => setImmediate(resolve));
 
-    expect(spy(action).tapBinding.mock.calls).toEqual([
-      [CAR_CYCLE_BINDING_KEYS.next],
-      [CAR_CYCLE_BINDING_KEYS.next],
-      [CAR_CYCLE_BINDING_KEYS.next],
-    ]);
+    expect(spy(action).tapBinding.mock.calls).toEqual([[key]]);
     expect(mockCamera.noteCarKeyTapped).toHaveBeenCalledTimes(1);
     expectNoCameraBroadcast();
-  });
-
-  it("caps a hard spin's taps at MAX_TRACK_ORDER_TAPS_PER_TURN (#1840)", async () => {
-    const action = newAction();
-
-    await turn(action, -12);
-    await vi.waitFor(() => expect(spy(action).tapBinding).toHaveBeenCalledTimes(MAX_TRACK_ORDER_TAPS_PER_TURN));
-    // Nothing more trails in once the cap is reached.
-    await new Promise<void>((resolve) => setImmediate(resolve));
-
-    expect(spy(action).tapBinding.mock.calls).toEqual(
-      Array.from({ length: MAX_TRACK_ORDER_TAPS_PER_TURN }, () => [CAR_CYCLE_BINDING_KEYS.previous]),
-    );
-  });
-
-  it("makes a turn's taps one after another, never overlapping (#1840)", async () => {
-    const action = newAction();
-    const pending: Array<() => void> = [];
-
-    spy(action).tapBinding.mockImplementation(() => new Promise<void>((resolve) => pending.push(resolve)));
-    await turn(action, 2);
-    await vi.waitFor(() => expect(spy(action).tapBinding).toHaveBeenCalledTimes(1));
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    expect(spy(action).tapBinding).toHaveBeenCalledTimes(1);
-
-    pending[0]();
-    await vi.waitFor(() => expect(spy(action).tapBinding).toHaveBeenCalledTimes(2));
-  });
-
-  it("a key press still taps once (#1840)", async () => {
-    const action = newAction();
-
-    await press(action, "next");
-    await new Promise<void>((resolve) => setImmediate(resolve));
-
-    expect(spy(action).tapBinding).toHaveBeenCalledTimes(1);
   });
 
   it("flips the pair when Reverse rotation is set", async () => {

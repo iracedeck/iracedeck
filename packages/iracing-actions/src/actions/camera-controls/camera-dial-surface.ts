@@ -50,8 +50,8 @@
  *     (issue #1277: our own road-order computation read the LIVE car placement,
  *     so in a replay watched inside a live session it followed the live field
  *     rather than the replay cursor; the sim's control follows the replay).
- *     Track-order taps once per detent of a turn, capped (#1840); camera,
- *     sub-camera and driving step once per rotate event.
+ *     Every cycle mode steps once per rotate event, whatever its ticks;
+ *     `dispatchRotation` says why, track-order's one tap included.
  *   - Car modes (car-number / race-position) compute the car a turn lands on
  *     (one per detent, #1840, still one switch) from
  *     an explicit ordering — car number ascending, or the canonical live race
@@ -119,7 +119,7 @@ import {
 import type { ILogger } from "@iracedeck/logger";
 import { z } from "zod";
 
-import { CAR_CYCLE_BINDING_KEY_LIST, trackOrderTapCount } from "../../shared/car-cycle-bindings.js";
+import { CAR_CYCLE_BINDING_KEY_LIST } from "../../shared/car-cycle-bindings.js";
 import { computeCarNumberTarget } from "../../shared/car-cycling.js";
 import { dialAppearanceFields, resolveDialBoxColors } from "../../shared/dial-box.js";
 import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
@@ -564,12 +564,8 @@ export interface CameraDialHost {
   getEnabledCameraGroups(): string[];
   /** Colour-resolved carousel glyph for a group name, or null when unmapped. */
   getGroupGlyph(groupName: string): CarouselGlyph | null;
-  /**
-   * Cycle the given target (the keypad's own `executeCycle`): one step, or for
-   * Track Order `taps` taps of the Next / Previous Car binding, one per
-   * detent of the turn, capped (#1840). The other targets take no count.
-   */
-  cycle(target: DialCycleTarget, direction: Direction, contextId: string, taps?: number): void;
+  /** Cycle the given target one step (the keypad's own `executeCycle`). */
+  cycle(target: DialCycleTarget, direction: Direction, contextId: string): void;
   /**
    * Whether any of the given global binding keys is unconfigured (#612). Only
    * the Sub-Camera (#852) and Track Order (#1277) modes are binding-driven —
@@ -1070,20 +1066,18 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
    *    and focus the car it lands on: ONE switch, since the camera car
    *    changes only after a sim tick, so several single-step switches in one
    *    event would all re-target the same neighbour;
-   *  - track-order taps iRacing's Next / Previous Car binding once per
-   *    detent, capped (`trackOrderTapCount`), the taps made one after another
-   *    inside the one switch;
+   *  - track-order taps iRacing's Next / Previous Car binding ONCE per event,
+   *    whatever the detents (#801's rule, kept by #1840): each tap holds the
+   *    key for about 100 ms with a synchronous sleep on the plugin's main
+   *    thread (the native `sendScanKeys`), so N taps in one event would block
+   *    the whole plugin for N × 100 ms, and a fast spin's later events would
+   *    queue behind them, the camera moving on for seconds after the spin
+   *    stopped. A continued spin arrives as further events, one tap each;
    *  - camera, sub-camera and driving step once per event: each computes its
    *    step from the current telemetry (or taps a binding whose next camera
    *    the sim owns), and a continued spin arrives as further events.
    */
   private dispatchRotation(contextId: string, mode: DialMode, direction: Direction, detents: number): void {
-    if (mode === "track-order") {
-      this.host.cycle(CYCLE_MODE_TO_TARGET[mode], direction, contextId, trackOrderTapCount(detents));
-
-      return;
-    }
-
     if (isCycleMode(mode)) {
       this.host.cycle(CYCLE_MODE_TO_TARGET[mode], direction, contextId);
 

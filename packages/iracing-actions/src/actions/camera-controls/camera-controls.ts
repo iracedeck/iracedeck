@@ -1225,11 +1225,8 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     // Every dispatch below is the keypad's own, through the engine's camera
     // waiter (#1428 / #1435): the waiter logs a send that fails and never
     // rejects for one, so nothing here catches.
-    // Track Order's tap count (#1840) goes to its cycle alone; the others step once.
-    cycle: (target, direction, contextId, taps) =>
-      target === "cycle-track-order"
-        ? this.cycleTrackOrder(direction, this.dialAsk(contextId, `${target} ${direction}`), taps)
-        : this.executeCycle(target, direction, this.dialAsk(contextId, `${target} ${direction}`)),
+    cycle: (target, direction, contextId) =>
+      this.executeCycle(target, direction, this.dialAsk(contextId, `${target} ${direction}`)),
     isBindingMissing: (keys) => this.isBindingMissing(keys),
     focusCarNumber: (carNumberRaw, contextId) =>
       this.focusCarNumber(carNumberRaw, this.dialAsk(contextId, `car number ${carNumberRaw}`)),
@@ -1857,18 +1854,19 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
    * Previous Car modes tap (`shared/car-cycle-bindings.ts`): one sim control,
    * one setting.
    *
-   * `taps` is the dial turn's tap count, one per detent, capped
-   * (`trackOrderTapCount`, #1840); a key press taps once.
+   * One tap per call, a key press or a dial rotate event alike, whatever the
+   * dial's ticks (#801's rule, kept by #1840): each tap holds the key for
+   * about 100 ms with a synchronous sleep on the plugin's main thread (the
+   * native `sendScanKeys`), so several taps per event would block the whole
+   * plugin and queue a fast spin's later events behind them. A continued spin
+   * arrives as further events, one tap each.
    */
-  private cycleTrackOrder(direction: Direction, ask: CameraSwitchAsk, taps = 1): void {
-    this.tapCycleBinding(
-      carCycleBindingKey(direction),
-      direction,
-      "Track order car",
-      ask,
-      { by: "cycle-track-order", name: direction === "next" ? "next car" : "previous car", changesCar: true },
-      taps,
-    );
+  private cycleTrackOrder(direction: Direction, ask: CameraSwitchAsk): void {
+    this.tapCycleBinding(carCycleBindingKey(direction), direction, "Track order car", ask, {
+      by: "cycle-track-order",
+      name: direction === "next" ? "next car" : "previous car",
+      changesCar: true,
+    });
   }
 
   /**
@@ -1878,10 +1876,6 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
    * switch waiting behind a jump. It is checked again as the waiter sends,
    * since it can be cleared while the switch waits: then nothing is tapped,
    * and nothing is noted, as Replay Control's `tapCarCycleBinding` does.
-   *
-   * `taps` taps go out one after another inside the one switch, each awaited
-   * so no two overlap (a Track Order dial turn, #1840); everything else taps
-   * once.
    */
   private tapCycleBinding(
     settingKey: string,
@@ -1889,7 +1883,6 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     what: string,
     ask: CameraSwitchAsk,
     switchWhat: CameraSwitchWhat,
-    taps = 1,
   ): void {
     // `tapBinding` returns void, so check first: without this an unset binding
     // logs a successful cycle and a support log hides the real cause.
@@ -1911,11 +1904,9 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
       // A Next / Previous Car tap picks the car past the SDK's camera
       // commands, so it ends the director focus they keep (#1656).
       noteCameraKeyTap(settingKey);
-
-      for (let tap = 0; tap < taps; tap++) await this.tapBinding(settingKey);
-
+      await this.tapBinding(settingKey);
       this.logger.info(`${what} cycled`);
-      this.logger.debug(`direction: ${direction}, binding: ${settingKey}, taps: ${taps}`);
+      this.logger.debug(`direction: ${direction}, binding: ${settingKey}`);
     });
   }
 

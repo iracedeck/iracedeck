@@ -3,7 +3,7 @@ import { getAllCarNumbers } from "@iracedeck/iracing-sdk";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CAR_CYCLE_BINDING_KEY_LIST, MAX_TRACK_ORDER_TAPS_PER_TURN } from "../../shared/car-cycle-bindings.js";
+import { CAR_CYCLE_BINDING_KEY_LIST } from "../../shared/car-cycle-bindings.js";
 import { computeCarNumberTarget } from "../../shared/car-cycling.js";
 import { resolveDialBoxColors } from "../../shared/dial-box.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
@@ -902,23 +902,27 @@ describe("CameraDialSurface", () => {
 
       expect(host.cycle).toHaveBeenNthCalledWith(1, "cycle-camera", "next", "d1");
       expect(host.cycle).toHaveBeenNthCalledWith(2, "cycle-sub-camera", "next", "d1");
-      expect(host.cycle).toHaveBeenNthCalledWith(3, "cycle-track-order", "next", "d1", 1);
+      expect(host.cycle).toHaveBeenNthCalledWith(3, "cycle-track-order", "next", "d1");
       expect(host.cycle).toHaveBeenNthCalledWith(4, "cycle-driving", "previous", "d1");
     });
 
-    it("steps the camera, sub-camera and driving cycles once per rotate event regardless of tick magnitude", async () => {
+    it("steps every cycle mode once per rotate event regardless of tick magnitude", async () => {
       const host = makeHost();
       const surface = new CameraDialSurface(host as never);
       await surface.willAppear(dialContext("d2") as never, dial());
       surface.rotate(dialContext("d2") as never, dial({ mode: "camera" }), 3, false);
       surface.rotate(dialContext("d2") as never, dial({ mode: "sub-camera" }), -4, false);
       surface.rotate(dialContext("d2") as never, dial({ mode: "driving" }), 2, false);
+      surface.rotate(dialContext("d2") as never, dial({ mode: "track-order" }), 5, false);
 
-      // No tap count: each computes its step from telemetry that only moves after a sim tick.
+      // No count: camera and driving compute their step from telemetry that only
+      // moves after a sim tick, and each binding tap holds the key ~100 ms on the
+      // plugin's main thread (#801, kept by #1840).
       expect(host.cycle.mock.calls).toEqual([
         ["cycle-camera", "next", "d2"],
         ["cycle-sub-camera", "previous", "d2"],
         ["cycle-driving", "next", "d2"],
+        ["cycle-track-order", "next", "d2"],
       ]);
     });
 
@@ -1126,8 +1130,8 @@ describe("CameraDialSurface", () => {
       surface.rotate(dialContext("t1") as never, dial({ mode: "track-order" }), -1, false);
 
       expect(host.cycle.mock.calls).toEqual([
-        ["cycle-track-order", "next", "t1", 1],
-        ["cycle-track-order", "previous", "t1", 1],
+        ["cycle-track-order", "next", "t1"],
+        ["cycle-track-order", "previous", "t1"],
       ]);
     });
 
@@ -1140,8 +1144,8 @@ describe("CameraDialSurface", () => {
       surface.rotate(dialContext("t2") as never, reversed, -1, false);
 
       expect(host.cycle.mock.calls).toEqual([
-        ["cycle-track-order", "previous", "t2", 1],
-        ["cycle-track-order", "next", "t2", 1],
+        ["cycle-track-order", "previous", "t2"],
+        ["cycle-track-order", "next", "t2"],
       ]);
     });
 
@@ -1160,22 +1164,21 @@ describe("CameraDialSurface", () => {
       await surface.willAppear(dialContext("t4") as never, dial());
       surface.rotate(dialContext("t4") as never, dial({ mode: "track-order" }), 1, false);
 
-      expect(host.cycle).toHaveBeenCalledWith("cycle-track-order", "next", "t4", 1);
+      expect(host.cycle).toHaveBeenCalledWith("cycle-track-order", "next", "t4");
     });
 
-    it.each<[number, string, number]>([
-      [3, "next", 3],
-      [-2, "previous", 2],
-      [5, "next", 5],
-      [9, "next", MAX_TRACK_ORDER_TAPS_PER_TURN],
-      [-12, "previous", MAX_TRACK_ORDER_TAPS_PER_TURN],
-    ])("asks for one tap per detent, capped (#1840): %i → %s ×%i", async (ticks, direction, taps) => {
+    it.each<[number, string]>([
+      [3, "next"],
+      [-2, "previous"],
+      [9, "next"],
+      [-12, "previous"],
+    ])("asks for one tap per rotate event, whatever the ticks (#801, #1840): %i → %s", async (ticks, direction) => {
       const host = makeHost({ getTelemetry: vi.fn(() => ON_TRACK as never) });
       const surface = new CameraDialSurface(host as never);
       await surface.willAppear(dialContext("t5") as never, dial());
       surface.rotate(dialContext("t5") as never, dial({ mode: "track-order" }), ticks, false);
 
-      expect(host.cycle.mock.calls).toEqual([["cycle-track-order", direction, "t5", taps]]);
+      expect(host.cycle.mock.calls).toEqual([["cycle-track-order", direction, "t5"]]);
     });
   });
 
