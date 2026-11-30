@@ -34,7 +34,7 @@ What each store passes, and what it does on each outcome, is decision 4's table 
 
 ## The funnel guard
 
-`scripts/persisted-file-funnel.test.mjs` holds every package that depends on this one to it: no `rename`, `copyFile`, `cp` or `promises` import from `node:fs` in a consumer's source, with one named exemption (`voice-packs`' directory promotion). A red there is a copy of the discipline creeping back, never a reason to widen the exemption map.
+`scripts/persisted-file-funnel.test.mjs` holds every package that depends on this one to it: no `rename`, `copyFile` or `cp` (or their `Sync` forms) or `promises` import from `node:fs` / `node:fs/promises` (or the bare `fs` specifiers) in a consumer's non-test source, and no namespace, default or dynamic import or `require` of them, which reach the same calls, with one named exemption (`voice-packs`' directory promotion). A red there is a copy of the discipline creeping back, never a reason to widen the exemption map.
 
 ## Tests
 

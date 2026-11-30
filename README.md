@@ -138,6 +138,7 @@ packages/
   logger/                      Shared logger interface and the per-call error boundary
   app-constants/               Constants every layer and the PI bundle share (zero dependencies)
   fetch-utils/                 Request deadline and byte-capped JSON read for Node and the PI bundle
+  persisted-file/              The stores' shared file writes: atomic write, preserve aside, temp sweep, folders
   settings/                    Global settings: schema, settings store, migrations, PI warnings, first run
   replay-store/                Per-session replay store: markers, laps, greens, session starts, incidents
   track-store/                 Per-track store: learned pit-lane landmarks, shared by every deck host
@@ -188,6 +189,7 @@ packages/
 | `@iracedeck/logger` | Shared logging interface with scoped loggers, and `createErrorBoundary` for every dispatcher |
 | `@iracedeck/app-constants` | The constants every layer and the PI bundle share — setting keys, value sets, settings-window ids, `LogLocation` — with zero imports |
 | `@iracedeck/fetch-utils` | `abortAfter` and `readCappedJson`: request helpers shared by app-updates, voice-packs and the PI bundle |
+| `@iracedeck/persisted-file` | How every store writes its files and where they live: the atomic write, preserving a damaged file aside, the stale-temp sweep, the write-retry schedule and the `%LOCALAPPDATA%` helpers; Node-only, zero dependencies |
 | `@iracedeck/settings` | Global settings below the deck layer: schema, migrations, the plugin-owned settings store, PI warnings, first run |
 | `@iracedeck/replay-store` | The per-session replay store: markers, laps, greens, session starts and incidents, one file per `SubSessionID` |
 | `@iracedeck/track-store` | The per-track store: the learned pit-lane landmarks, one file per `TrackID` in a folder every deck host shares, merged on every write |
