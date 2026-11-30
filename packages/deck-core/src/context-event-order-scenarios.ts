@@ -18,7 +18,8 @@
  * deck-core's own test runs the list against reference adapters kept beside
  * it (`context-event-order-reference-adapters.test-support.ts`) — one that
  * calls handlers at arrival, one that serialises everything, one that fires
- * broadcasts inside the task and one that decides liveness there — asserting
+ * broadcasts inside the task, one that decides liveness there, and ordered ones
+ * that each break one rule of the late appear or the arrival fields — asserting
  * scenario by scenario which reference each fails on, so no scenario can pass
  * vacuously, and against one built on `ContextEventOrder` on which every
  * scenario passes.
@@ -32,7 +33,12 @@
  *
  * A third is checked since #1761: every event the adapter builds carries its
  * `ContextEventOrder` arrival's `isSuperseded`, which `BaseAction.updateSettings`
- * reads so a write never reverts a newer settings change.
+ * reads so a write never reverts a newer settings change. A fourth since
+ * #1824: every event also carries its arrival's `hasAppearanceEnded`, which
+ * stays false through a settings change (a live context's late appear
+ * included) and turns true once a disappear or a re-appear arrives, so a write
+ * from an appearance that has ended is never applied to the next one. An
+ * adapter puts both through `arrivalEventFields`.
  */
 import type { ContextHandlerEventKind } from "./context-event-order.js";
 import type {
@@ -783,6 +789,206 @@ const arrivalTokenOnEveryEvent: ContextEventOrderScenario = {
   },
 };
 
+/**
+ * Throws unless `ev` carries a `hasAppearanceEnded` that answers `expected`
+ * now (#1824). `what` names the event and the moment, for the message.
+ */
+function expectAppearanceEnded(
+  rule: string,
+  what: string,
+  ev: IDeckEvent<unknown> | undefined,
+  expected: boolean,
+): void {
+  if (ev === undefined) {
+    throw new Error(`${rule}: ${what} never reached the handler (delivery check before a token check)`);
+  }
+
+  if (typeof ev.hasAppearanceEnded !== "function") {
+    throw new Error(
+      `${rule}: ${what} carries no hasAppearanceEnded; the adapter must put its ContextEventOrder arrival's fields on every event it builds, through arrivalEventFields`,
+    );
+  }
+
+  const actual = ev.hasAppearanceEnded();
+
+  if (actual === expected) return;
+
+  throw new Error(`${rule}: expected ${what} to report hasAppearanceEnded() ${expected} but it reported ${actual}`);
+}
+
+const appearanceTokenOnEveryEvent: ContextEventOrderScenario = {
+  name: "an event's hasAppearanceEnded stays false through a settings change, and turns true once a disappear or a re-appear arrives",
+  async run(harness) {
+    const { adapter, emit } = harness;
+    const rule =
+      "every event carries its arrival's hasAppearanceEnded, and only a disappear or an appear ends it (#1824)";
+    // Swapped per phase, and read when a call starts, as in the arrival-token scenario.
+    const gates: Partial<Record<ContextHandlerEventKind, Gate>> = {};
+    const seen = new Map<string, IDeckEvent<unknown>>();
+    const all: Array<{ readonly kind: ContextHandlerEventKind; readonly ev: IDeckEvent<unknown> }> = [];
+    const last = (context: string, kind: ContextHandlerEventKind): IDeckEvent<unknown> | undefined =>
+      seen.get(`${context}:${kind}`);
+
+    const step = async (kind: ContextHandlerEventKind, ev: IDeckEvent<unknown>): Promise<void> => {
+      seen.set(`${ev.action.id}:${kind}`, ev);
+      all.push({ kind, ev });
+
+      const open = gates[kind];
+
+      if (open) await open.promise;
+    };
+
+    const handler: IDeckActionHandler = {
+      onWillAppear: (ev) => step("willAppear", ev),
+      onWillDisappear: (ev) => step("willDisappear", ev),
+      onDidReceiveSettings: (ev) => step("didReceiveSettings", ev),
+      onKeyDown: (ev) => step("keyDown", ev),
+      onKeyUp: (ev) => step("keyUp", ev),
+      onDialDown: (ev) => step("dialDown", ev),
+      onDialUp: (ev) => step("dialUp", ev),
+      onDialRotate: (ev: IDeckDialRotateEvent<unknown>) => step("dialRotate", ev),
+      onTouchTap: (ev: IDeckTouchTapEvent<unknown>) => step("touchTap", ev),
+    };
+    const clearGates = (): void => {
+      for (const key of Object.keys(gates) as ContextHandlerEventKind[]) delete gates[key];
+    };
+
+    adapter.registerAction(CONTEXT_EVENT_ORDER_ACTION_UUID, handler);
+
+    // The lifecycle: an appear outlives a settings change, and ends with the disappear's arrival.
+    const appear = gate();
+    const settings = gate();
+
+    gates.willAppear = appear;
+    gates.didReceiveSettings = settings;
+
+    emit("willAppear", "ctx-1");
+    await settle();
+
+    expectAppearanceEnded(rule, "the willAppear while it runs alone", last("ctx-1", "willAppear"), false);
+
+    // A settings change supersedes the appear but does not end its appearance.
+    emit("didReceiveSettings", "ctx-1");
+    await settle();
+
+    expectAppearanceEnded(
+      rule,
+      "the willAppear after a didReceiveSettings arrived",
+      last("ctx-1", "willAppear"),
+      false,
+    );
+
+    emit("willDisappear", "ctx-1");
+    await settle();
+
+    expectAppearanceEnded(rule, "the willAppear after a willDisappear arrived", last("ctx-1", "willAppear"), true);
+
+    appear.open();
+    await settle();
+
+    // The settings change arrived before the disappear, so its appearance has ended too.
+    expectAppearanceEnded(
+      rule,
+      "the didReceiveSettings after a willDisappear arrived",
+      last("ctx-1", "didReceiveSettings"),
+      true,
+    );
+
+    settings.open();
+    await settle();
+
+    expectAppearanceEnded(rule, "the willDisappear, the last event to arrive", last("ctx-1", "willDisappear"), false);
+
+    const firstAppear = last("ctx-1", "willAppear");
+    const teardown = last("ctx-1", "willDisappear");
+
+    // A re-appear: the tokens from before it read true, its own reads false.
+    clearGates();
+    emit("willAppear", "ctx-1");
+    await settle();
+
+    expectAppearanceEnded(rule, "the re-appear while it runs alone", last("ctx-1", "willAppear"), false);
+    expectAppearanceEnded(rule, "the first willAppear after a disappear and a re-appear", firstAppear, true);
+    expectAppearanceEnded(rule, "the willDisappear after a re-appear arrived", teardown, true);
+
+    // A host appear for a live context is delivered as a settings change, and
+    // ends the appearance of no event before it.
+    emit("willAppear", "ctx-late");
+    await settle();
+
+    const press = gate();
+
+    gates.keyDown = press;
+    emit("keyDown", "ctx-late");
+    await settle();
+
+    expectAppearanceEnded(rule, "the keyDown while it runs alone", last("ctx-late", "keyDown"), false);
+
+    emit("willAppear", "ctx-late", { settings: { marker: 2 } });
+    await settle();
+
+    expectAppearanceEnded(
+      rule,
+      "the keyDown after a late willAppear arrived for its live context",
+      last("ctx-late", "keyDown"),
+      false,
+    );
+
+    press.open();
+    await settle();
+
+    expectAppearanceEnded(
+      rule,
+      "the settings change a late willAppear was delivered as",
+      last("ctx-late", "didReceiveSettings"),
+      false,
+    );
+    expectAppearanceEnded(
+      rule,
+      "the willAppear after a late willAppear was delivered as a settings change",
+      last("ctx-late", "willAppear"),
+      false,
+    );
+
+    // Every input kind this host sends: false after a settings change, true once a disappear arrives.
+    for (const kind of supportedInputs(harness)) {
+      const context = `ctx-appearance-${kind}`;
+      const input = gate();
+
+      clearGates();
+      emit("willAppear", context, { controller: controllerFor(kind) });
+      await settle();
+
+      gates[kind] = input;
+      emitInput(harness, kind, context);
+      await settle();
+
+      expectAppearanceEnded(rule, `the ${kind} while it runs alone`, last(context, kind), false);
+
+      emit("didReceiveSettings", context);
+      await settle();
+
+      expectAppearanceEnded(rule, `the ${kind} after a didReceiveSettings arrived`, last(context, kind), false);
+
+      emit("willDisappear", context);
+      await settle();
+
+      expectAppearanceEnded(rule, `the ${kind} after a willDisappear arrived`, last(context, kind), true);
+
+      input.open();
+      await settle();
+    }
+
+    // And every other event the adapter built on the way: a release a host
+    // event makes alongside its press (Mirabox's knob) included.
+    for (const { kind, ev } of all) {
+      if (typeof ev.hasAppearanceEnded !== "function") {
+        throw new Error(`${rule}: a ${kind} for ${ev.action.id} carries no hasAppearanceEnded`);
+      }
+    }
+  },
+};
+
 const broadcastsFireForLiveContextsOnly: ContextEventOrderScenario = {
   name: "broadcasts fire only for a live context",
   async run(harness) {
@@ -913,4 +1119,5 @@ export const CONTEXT_EVENT_ORDER_SCENARIOS: readonly ContextEventOrderScenario[]
   reappearWaitsForTeardown,
   lateAppearForLiveContext,
   arrivalTokenOnEveryEvent,
+  appearanceTokenOnEveryEvent,
 ];

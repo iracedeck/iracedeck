@@ -48,6 +48,9 @@ describe("deck-core's testing entry (#1597)", () => {
       "InTaskBroadcastReferenceAdapter",
       "InTaskLivenessReferenceAdapter",
       "LateAppearDropReferenceAdapter",
+      "NoArrivalTokenReferenceAdapter",
+      "NoAppearanceTokenReferenceAdapter",
+      "SettingsEndsAppearanceReferenceAdapter",
       "OrderedReferenceAdapter",
     ]) {
       expect(barrel).not.toHaveProperty(name);

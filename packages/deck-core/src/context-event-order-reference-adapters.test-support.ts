@@ -25,8 +25,16 @@
  *   rule, letting the order drop the host's late appear. The late-appear
  *   scenario must fail on it.
  * - {@link NoArrivalTokenReferenceAdapter} is the ordered one that leaves the
- *   arrival's `isSuperseded` off the events it builds (#1761). The
- *   arrival-token scenario must fail on it.
+ *   arrival's `isSuperseded` off the events it builds (#1761), while still
+ *   carrying `hasAppearanceEnded`. The arrival-token scenario must fail on it,
+ *   and the appearance-token scenario pass.
+ * - {@link NoAppearanceTokenReferenceAdapter} is the ordered one that leaves
+ *   the arrival's `hasAppearanceEnded` off the events it builds (#1824). The
+ *   appearance-token scenario must fail on it, and only that one.
+ * - {@link SettingsEndsAppearanceReferenceAdapter} is the ordered one that
+ *   passes the arrival's `isSuperseded` as `hasAppearanceEnded`, standing for
+ *   the rule that a settings change ends no appearance (#1824). The
+ *   appearance-token scenario must fail on it, and only that one.
  *
  * They implement {@link ContextEventOrderAdapter}, the slice of the platform
  * adapter the suite drives, not `IDeckPlatformAdapter` itself: declaring that
@@ -43,8 +51,14 @@ import {
   type ContextEventOrderHostEvent,
   type ContextEventOrderPayload,
 } from "./context-event-order-scenarios.js";
-import { ContextEventOrder } from "./context-event-order.js";
-import type { IDeckActionContext, IDeckActionHandler, IDeckDialRotateEvent, IDeckEvent } from "./types.js";
+import { arrivalEventFields, type ContextEventArrival, ContextEventOrder } from "./context-event-order.js";
+import type {
+  IDeckActionContext,
+  IDeckActionHandler,
+  IDeckArrivalFields,
+  IDeckDialRotateEvent,
+  IDeckEvent,
+} from "./types.js";
 
 const silentLogger: ILogger = {
   trace: () => undefined,
@@ -77,7 +91,7 @@ function fakeContext(id: string, controller: Controller): IDeckActionContext {
 
 /**
  * Call the handler method `event` names with a deck-core event built now, as an
- * adapter's task does, carrying `isSuperseded` when given.
+ * adapter's task does, carrying the arrival fields given.
  */
 function dispatch(
   handler: IDeckActionHandler,
@@ -85,12 +99,12 @@ function dispatch(
   context: string,
   controller: Controller,
   payload: ContextEventOrderPayload,
-  isSuperseded: (() => boolean) | undefined,
+  fields: IDeckArrivalFields,
 ): Promise<void> | void {
   const base: IDeckEvent<unknown> = {
     action: fakeContext(context, controller),
     payload: { settings: payload.settings ?? {} },
-    ...(isSuperseded ? { isSuperseded } : {}),
+    ...fields,
   };
 
   switch (event) {
@@ -175,16 +189,16 @@ abstract class ReferenceAdapter implements ContextEventOrderAdapter {
 
   /**
    * The handler call for one host event, built when called, as a task does;
-   * the event carries `isSuperseded` when given (#1761).
+   * the event carries the arrival fields given (#1761, #1824), none by default.
    */
   protected call(
     handler: IDeckActionHandler,
     event: ContextEventOrderHostEvent,
     context: string,
     payload: ContextEventOrderPayload,
-    isSuperseded?: () => boolean,
+    fields: IDeckArrivalFields = {},
   ): Promise<void> | void {
-    return dispatch(handler, event, context, this.controllers.get(context) ?? "Keypad", payload, isSuperseded);
+    return dispatch(handler, event, context, this.controllers.get(context) ?? "Keypad", payload, fields);
   }
 
   /** One host event at arrival, synchronous: what each reference does with it is the difference between them. */
@@ -300,8 +314,9 @@ export class InTaskLivenessReferenceAdapter extends SerialReferenceAdapter {
 
 /**
  * The pattern a real adapter follows: broadcasts behind `isLive`, every handler
- * call through `enqueue` with the arrival's `isSuperseded` on its event, and a
- * host `willAppear` for a live context delivered as a settings change.
+ * call through `enqueue` with the arrival's fields on its event through
+ * `arrivalEventFields`, and a host `willAppear` for a live context delivered as
+ * a settings change.
  */
 export class OrderedReferenceAdapter extends ReferenceAdapter {
   protected readonly order = new ContextEventOrder(silentLogger);
@@ -318,8 +333,8 @@ export class OrderedReferenceAdapter extends ReferenceAdapter {
     // not a second appear: converted at arrival, so the order's own drop of a
     // live willAppear (frame settings included) is a safety net never reached.
     if (event === "willAppear" && this.order.isLive(context)) {
-      void this.order.enqueue(context, "didReceiveSettings", ({ isSuperseded }) =>
-        this.call(handler, "didReceiveSettings", context, payload, this.token(isSuperseded)),
+      void this.order.enqueue(context, "didReceiveSettings", (arrival) =>
+        this.call(handler, "didReceiveSettings", context, payload, this.fields(arrival)),
       );
 
       return;
@@ -327,14 +342,14 @@ export class OrderedReferenceAdapter extends ReferenceAdapter {
 
     // Discarded on purpose: the harness's `emit` returns nothing, and a
     // discarded result is safe (never an unhandled rejection) but silent.
-    void this.order.enqueue(context, event, ({ isSuperseded }) =>
-      this.call(handler, event, context, payload, this.token(isSuperseded)),
+    void this.order.enqueue(context, event, (arrival) =>
+      this.call(handler, event, context, payload, this.fields(arrival)),
     );
   }
 
-  /** The `isSuperseded` the events carry: the arrival's own here. */
-  protected token(isSuperseded: () => boolean): (() => boolean) | undefined {
-    return isSuperseded;
+  /** The arrival fields the events carry: the arrival's own, picked by `arrivalEventFields`, here. */
+  protected fields(arrival: ContextEventArrival): IDeckArrivalFields {
+    return arrivalEventFields(arrival);
   }
 }
 
@@ -352,19 +367,44 @@ export class LateAppearDropReferenceAdapter extends OrderedReferenceAdapter {
   ): void {
     if (this.order.isLive(context)) this.broadcast(event);
 
-    void this.order.enqueue(context, event, ({ isSuperseded }) =>
-      this.call(handler, event, context, payload, this.token(isSuperseded)),
+    void this.order.enqueue(context, event, (arrival) =>
+      this.call(handler, event, context, payload, this.fields(arrival)),
     );
   }
 }
 
 /**
  * The ordered reference that leaves the arrival's `isSuperseded` off every
- * event it builds, as an adapter did before #1761. The arrival-token scenario
- * must fail on it, and only that one.
+ * event it builds, as an adapter did before #1761. It still carries
+ * `hasAppearanceEnded`, so it breaks one rule: the arrival-token scenario must
+ * fail on it, and only that one.
  */
 export class NoArrivalTokenReferenceAdapter extends OrderedReferenceAdapter {
-  protected override token(): undefined {
-    return undefined;
+  protected override fields(arrival: ContextEventArrival): IDeckArrivalFields {
+    return { hasAppearanceEnded: arrival.hasAppearanceEnded };
+  }
+}
+
+/**
+ * The ordered reference that leaves the arrival's `hasAppearanceEnded` off
+ * every event it builds, as an adapter did before #1824. The appearance-token
+ * scenario must fail on it, and only that one.
+ */
+export class NoAppearanceTokenReferenceAdapter extends OrderedReferenceAdapter {
+  protected override fields(arrival: ContextEventArrival): IDeckArrivalFields {
+    return { isSuperseded: arrival.isSuperseded };
+  }
+}
+
+/**
+ * The ordered reference that passes the arrival's `isSuperseded` as its
+ * `hasAppearanceEnded`: an appearance it reports as ended on every settings
+ * change, a live context's late appear included. It stands for the rule that
+ * only a disappear or an appear ends an appearance (#1824); the
+ * appearance-token scenario must fail on it, and only that one.
+ */
+export class SettingsEndsAppearanceReferenceAdapter extends OrderedReferenceAdapter {
+  protected override fields(arrival: ContextEventArrival): IDeckArrivalFields {
+    return { isSuperseded: arrival.isSuperseded, hasAppearanceEnded: arrival.isSuperseded };
   }
 }
