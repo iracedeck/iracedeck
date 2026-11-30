@@ -884,29 +884,45 @@ export class Scheduler implements PlaybackListener {
   /**
    * The sim's clock stopped (issue #1759, `sim.pauseChanged → true`): stop
    * every sound the engine owns and refuse every fire until `endPause`.
-   * `paused` is set first, so a completion callback the cut runs (a frame
-   * preview's, a clip fire's) cannot start a callout. Then each bus's
-   * playing fire is cut (`cancelActiveFire`: every channel the fire used,
-   * the frame's ambient bed and walkie clips included, and no closing tail),
-   * logged as `cut — sim paused`, and never stashed — a line the pause cuts
-   * is dropped, not replayed (Niklas, 2026-11-22). Then the clear for
-   * `"sim paused"`, which drops every waiting fire and stash,
-   * `keepOnLiveViewExit` ones included. Focus floors are kept: they describe
-   * the sim, which is frozen, not over.
+   *
+   * The order is what keeps the edge whole, because a cut runs the cut
+   * fire's `onSettled` (a clip fire's or a frame preview's completion) in
+   * the middle of it, and that caller may start a fire or drain a bus
+   * (`releaseFocus` does). So everything the edge decides is settled before
+   * the first cut:
+   *
+   * 1. `paused` is set, so a completion cannot start a callout.
+   * 2. The clear for `"sim paused"` drops every waiting fire and stash,
+   *    `keepOnLiveViewExit` ones included, and every pending hold. A drain a
+   *    completion causes finds nothing: a `playsWhilePaused` readout queued
+   *    before the edge would otherwise pass both the refusal and the floor
+   *    and take the bus during the cut, where no later clear could reach it.
+   *    The bump comes while the fires it is about still play, so its pruning
+   *    keeps their generations (`bumpContext`); the cut below stashes
+   *    nothing, so none is ever asked.
+   * 3. The fires playing at that instant are cut (`cancelActiveFire`: every
+   *    channel the fire used, the frame's ambient bed and walkie clips
+   *    included, and no closing tail), each logged as `cut — sim paused` and
+   *    never stashed — a line the pause cuts is dropped, not replayed
+   *    (Niklas, 2026-11-22). A bus whose fire a completion already replaced
+   *    is skipped: a sound the driver starts after the edge is heard.
+   *
+   * Focus floors are kept: they describe the sim, which is frozen, not over.
    */
   cutForPause(): void {
     this.paused = true;
+    this.clearForContextChange("sim paused");
 
-    for (const [bus, state] of this.buses.entries()) {
-      const cut = state.transport.active;
+    const playing = [...this.buses.entries()].flatMap(([bus, state]) =>
+      state.transport.active === null ? [] : [{ bus, state, fire: state.transport.active }],
+    );
 
-      if (cut === null) continue;
+    for (const { bus, state, fire } of playing) {
+      if (state.transport.active !== fire) continue;
 
-      this.logger.debug(`Scenario "${cut.id}" cut — sim paused`);
+      this.logger.debug(`Scenario "${fire.id}" cut — sim paused`);
       this.deps.playback.cancelActiveFire(bus);
     }
-
-    this.clearForContextChange("sim paused");
   }
 
   /**

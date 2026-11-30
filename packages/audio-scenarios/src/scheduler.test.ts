@@ -255,6 +255,20 @@ function gate(h: Harness, id: string, answer: boolean | Error): ScenarioContract
   };
 }
 
+/**
+ * Make the fake playback settle a cut fire, as `Playback.cancelActiveFire`
+ * does: the bus is released first, then the fire's `onSettled` runs.
+ */
+function settleOnCancel(h: Harness): void {
+  const deps = (h.scheduler as unknown as { deps: SchedulerDeps }).deps;
+  const cancel = deps.playback.cancelActiveFire;
+  deps.playback.cancelActiveFire = (bus: AudioBus) => {
+    const settled = h.buses.peek(bus)?.transport.active?.onSettled;
+    cancel(bus);
+    settled?.();
+  };
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
@@ -1481,11 +1495,13 @@ describe("a pause (issue #1759)", () => {
     expect(h.waiting()).toEqual([]);
     expect(h.waiting(AudioBus.Background)).toEqual([]);
     expect(h.buses.get(AudioBus.Voice).schedule.holdTimer).toBeNull();
+    // The waiting fires are dropped before the playing one is cut, so no
+    // completion the cut runs can drain one onto the bus.
     expect(logged("debug")).toEqual([
-      'Scenario "bg" cut — sim paused',
       'Scenario "lap" dropped — sim paused',
       'Scenario "chatter" dropped — sim paused',
       'Scenario "bg-line" dropped — sim paused',
+      'Scenario "bg" cut — sim paused',
     ]);
   });
 
@@ -1557,15 +1573,7 @@ describe("a pause (issue #1759)", () => {
     const h = harness();
     h.define({ id: "line" });
     h.scheduler.playFramePreview("radio", 500, () => h.fire("line"));
-    // The fake playback does not settle a cut fire; this one does, as
-    // `Playback.cancelActiveFire` runs the cut fire's `onSettled`.
-    const deps = (h.scheduler as unknown as { deps: SchedulerDeps }).deps;
-    const cancel = deps.playback.cancelActiveFire;
-    deps.playback.cancelActiveFire = (bus: AudioBus) => {
-      const settled = h.buses.peek(bus)?.transport.active?.onSettled;
-      cancel(bus);
-      settled?.();
-    };
+    settleOnCancel(h);
     vi.mocked(logger.debug).mockClear();
 
     h.scheduler.cutForPause();
@@ -1957,9 +1965,64 @@ describe("playsWhilePaused (issue #1759)", () => {
     expect(h.active()).toBeNull();
     expect(h.waiting()).toEqual([]);
     expect(logged("debug")).toEqual([
-      'Scenario "readout" cut — sim paused',
       'Scenario "readout-2" dropped — sim paused',
+      'Scenario "readout" cut — sim paused',
     ]);
+  });
+
+  it("a readout waiting at the pause edge is dropped, though the cut clip's completion releases the floor it waited behind", () => {
+    const h = harness();
+    h.define({ id: "readout", weight: 40, queueable: true, playsWhilePaused: true });
+    h.scheduler.playClips("ack", ["voice/v1/pit-crew/track-calls-on.mp3"], {
+      ...ACK,
+      onComplete: () => h.scheduler.releaseFocus(AudioBus.Voice, "spotter"),
+    });
+    h.scheduler.acquireFocus(AudioBus.Voice, "spotter", WEIGHT.SAFETY);
+    h.fire("readout");
+    expect(h.waiting()).toEqual(["readout"]);
+    settleOnCancel(h);
+    h.calls.length = 0;
+    vi.mocked(logger.debug).mockClear();
+
+    h.scheduler.cutForPause();
+
+    // The completion ran inside the cut and drained the bus, but the pause
+    // had already emptied the queue: the readout is not heard.
+    expect(h.buses.get(AudioBus.Voice).schedule.focus).toBeNull();
+    expect(h.calls).toEqual([["cancel", "ack"]]);
+    expect(h.active()).toBeNull();
+    expect(h.waiting()).toEqual([]);
+    expect(logged("debug")).toContain('Scenario "readout" dropped — sim paused');
+  });
+
+  it("a driver's sound the cut clip's completion starts is heard: the edge cuts only what played at that instant", () => {
+    const h = harness();
+    h.define({ id: "line", weight: 40, queueable: true });
+    h.scheduler.playClips("ack", ["voice/v1/pit-crew/track-calls-on.mp3"], {
+      ...ACK,
+      onComplete: () => {
+        h.scheduler.playClips("radio-check", ["voice/v1/pit-crew/radio-check.mp3"], {
+          weight: 50,
+          whenBusy: "skip",
+        });
+      },
+    });
+    h.fire("line");
+    expect(h.waiting()).toEqual(["line"]);
+    settleOnCancel(h);
+    h.calls.length = 0;
+
+    h.scheduler.cutForPause();
+
+    // The waiting line was dropped before the completion ran, so the bus it
+    // finds is free; and the new clip fire is not cut, nor taken for one.
+    expect(h.calls).toEqual([
+      ["cancel", "ack"],
+      ["takeBus", "radio-check"],
+      ["stepNext", AudioBus.Voice],
+    ]);
+    expect(h.active()?.id).toBe("radio-check");
+    expect(h.waiting()).toEqual([]);
   });
 
   it("changes nothing while the sim runs", () => {
