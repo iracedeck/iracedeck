@@ -82,7 +82,7 @@ So a replay whose send never settles holds only itself: the record already took 
 
 **The stop is required by (a), not a refinement.** Taking one at a time from the shared queue means a `receive` of appearance 1 that resumes after the re-appear would otherwise take appearance 2's parked updaters and run them with its own event, whose ended token would drop them. With the stop it takes nothing, since an ended token is always superseded. It also stops a `receive` whose event a later settings change overtook from re-parking everything one by one, which is what today's loop does; the newer event's `receive` replays them in their original order instead.
 
-The debug line names how many were replayed and how many were left for the newer settings event.
+The debug line names how many were replayed and how many were left for the newer settings event. A tail with no later settings event is dropped at the context's disappear.
 
 ### 4. The hook #1794 lands its holds on
 
