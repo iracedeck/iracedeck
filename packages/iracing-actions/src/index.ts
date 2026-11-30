@@ -102,12 +102,7 @@ export { TOGGLE_UI_ELEMENTS_UUID, ToggleUiElements } from "./actions/toggle-ui-e
 export { VIEW_ADJUSTMENT_UUID, ViewAdjustment } from "./actions/view-adjustment/view-adjustment.js";
 // Usage data (#1814): each registered action's settings schema and mode
 // paths, which plugin-runtime's registrations carry as their usage descriptor.
-export {
-  isUsageCatalogKey,
-  USAGE_CATALOG,
-  type UsageCatalogKey,
-  usageDescriptor,
-  usageDescriptorFor,
-} from "./actions/usage-catalog.js";
+// The whole catalog and its lookups by UUID are test support, on `./testing`.
+export { type UsageCatalogKey, usageDescriptor } from "./actions/usage-catalog.js";
 // The binding keys the settings window renders, which usage data reports the state of.
 export { BINDING_SETTING_KEYS } from "./actions/binding-setting-keys.js";

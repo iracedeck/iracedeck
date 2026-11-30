@@ -1,11 +1,6 @@
 import { type Deprecation, DEPRECATIONS } from "@iracedeck/app-constants";
-import {
-  CAMERA_CONTROLS_UUID,
-  CameraControls,
-  isUsageCatalogKey,
-  SWITCH_PROFILE_UUID,
-  USAGE_CATALOG,
-} from "@iracedeck/iracing-actions";
+import { CAMERA_CONTROLS_UUID, CameraControls, SWITCH_PROFILE_UUID } from "@iracedeck/iracing-actions";
+import { isUsageCatalogKey, USAGE_CATALOG } from "@iracedeck/iracing-actions/testing";
 import { silentLogger } from "@iracedeck/logger";
 import { usageKeyOf } from "@iracedeck/usage-data";
 import { SlugSchema } from "@iracedeck/usage-report";

@@ -28,15 +28,10 @@ import { join } from "node:path";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { z } from "zod";
 
+import { isUsageCatalogKey, USAGE_CATALOG, usageDescriptorFor } from "../testing.js";
 import { CAMERA_DIAL_DEFAULT_SINCE } from "./camera-controls/camera-dial-default.js";
 import { COMMS_CATALOG } from "./comms-catalog.js";
-import {
-  isUsageCatalogKey,
-  USAGE_CATALOG,
-  type UsageCatalogKey,
-  usageDescriptor,
-  usageDescriptorFor,
-} from "./usage-catalog.js";
+import { type UsageCatalogKey, usageDescriptor } from "./usage-catalog.js";
 
 const PACKAGES_DIR = join(import.meta.dirname, "..", "..", "..");
 

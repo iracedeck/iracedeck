@@ -9,9 +9,11 @@
  * **Keyed by the action key, never declaring one.** A descriptor carries no
  * key: the report's key is `usageKeyOf(uuid)`, the last segment of the
  * registration UUID, which is already a published contract. The catalog is
- * indexed by that same key so `usageDescriptorFor(uuid)` finds a registration's
- * descriptor; the legacy Camera Cycle UUID is its own key, `camera-cycle`, and
- * builds Camera Controls, so it carries Camera Controls' descriptor.
+ * indexed by that same key, so the tests find a registration's descriptor by
+ * its UUID (`usageDescriptorFor`, on `@iracedeck/iracing-actions/testing` with
+ * `USAGE_CATALOG` and `isUsageCatalogKey`, which no production code needs);
+ * the legacy Camera Cycle UUID is its own key, `camera-cycle`, and builds
+ * Camera Controls, so it carries Camera Controls' descriptor.
  *
  * **Mode paths come from the comms catalog** wherever it names the same field
  * (`COMMS_CATALOG[<key>]._meta.modeSetting`, and `<key>-dial` for a dial), so
@@ -39,7 +41,7 @@
  * every registration of the three plugins to a descriptor and back, and the
  * type rule over every schema here with planted sentinels.
  */
-import { type UsageActionDescriptor, usageKeyOf } from "@iracedeck/usage-data";
+import type { UsageActionDescriptor } from "@iracedeck/usage-data";
 
 import { AiSpotterControlsSettings } from "./ai-spotter-controls/ai-spotter-controls.js";
 import { AudioControlsSettings } from "./audio-controls/audio-controls-settings.js";
@@ -190,22 +192,10 @@ const CATALOG = {
 /** Every action key the catalog has a descriptor for: a literal union, so a misspelt key fails to compile. */
 export type UsageCatalogKey = keyof typeof CATALOG;
 
-/** The catalog, frozen, descriptors included. */
+/** The catalog, frozen, descriptors included. Reached by other packages' tests through `../testing.ts`. */
 export const USAGE_CATALOG: Readonly<Record<UsageCatalogKey, UsageActionDescriptor>> = Object.freeze(CATALOG);
 
 /** The descriptor of the action key `key`, for a registration: `usage: usageDescriptor("fuel-service")`. */
 export function usageDescriptor(key: UsageCatalogKey): UsageActionDescriptor {
   return USAGE_CATALOG[key];
-}
-
-/** Whether `key` is an action key of the catalog: an own key, never an inherited name. */
-export function isUsageCatalogKey(key: string): key is UsageCatalogKey {
-  return Object.hasOwn(USAGE_CATALOG, key);
-}
-
-/** The descriptor of the action registered under `uuid`, or `undefined` for an unknown one. */
-export function usageDescriptorFor(uuid: string): UsageActionDescriptor | undefined {
-  const key = usageKeyOf(uuid);
-
-  return isUsageCatalogKey(key) ? USAGE_CATALOG[key] : undefined;
 }

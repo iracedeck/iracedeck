@@ -229,10 +229,6 @@ export { resolveIsAiRace, resolveStandingStart } from "./start-lights.js";
 // The session kind `getSessionKind()` returns and its classifier (issue #1111),
 // for switching the deck's profile by session kind.
 export { classifySessionKind, type SessionKind } from "./session-kind.js";
-// The session described in the catalog's terms (issue #1814): the pure builder
-// `getSessionDescriptor()` wraps, for a test elsewhere that derives a
-// descriptor from a committed session info rather than restating its rules.
-export { resolveSessionDescriptor } from "./session-descriptor.js";
 // The one practice / qualifying / race classifier (issue #1587), shared by the
 // translator and the Race Engineer catalog through `SimRuntime.getSessionClass`;
 // its `SessionClass` / `SessionCategory` types are `@iracedeck/event-bus`'s.
