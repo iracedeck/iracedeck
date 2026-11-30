@@ -639,6 +639,65 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
       expect(keystrokes({ "registry.ts": registry, "action.ts": action })).toEqual(["action.ts:10 fromRegistry"]);
     });
 
+    it("counts a scanned class that can stand behind a lib type: one extending Map, implementing Iterator, or shaped like one", () => {
+      const HOST = `host: { tapBinding(key: string): void }`;
+      const planted =
+        KEYS_IMPORT +
+        `export class Keys extends Map<string, string> {\n` +
+        `  override get(_key: string): string {\n` +
+        `    return CAR_CYCLE_BINDING_KEYS.next;\n` +
+        `  }\n` +
+        `}\n` +
+        `export class Steps implements Iterator<string> {\n` +
+        `  next(): IteratorResult<string> {\n` +
+        `    return { value: CAR_CYCLE_BINDING_KEYS.previous, done: false };\n` +
+        `  }\n` +
+        `}\n` +
+        `export function viaMap(${HOST}): void {\n` +
+        `  const keys: Map<string, string> = new Keys();\n` +
+        `  host.tapBinding(keys.get("x") ?? "blackBoxNext");\n` +
+        `}\n` +
+        `export function viaIterator(${HOST}): void {\n` +
+        `  const steps: Iterator<string> = new Steps();\n` +
+        `  host.tapBinding(steps.next().value);\n` +
+        `}\n` +
+        // Another Map's type: Keys cannot stand behind a Map of numbers.
+        `export function otherMap(${HOST}): void {\n` +
+        `  const counts = new Map<string, number>();\n` +
+        `  host.tapBinding(String(counts.get("x")));\n` +
+        `}\n`;
+      // Shaped like an Iterator without naming it: a structural match stands behind the type just the same.
+      const shaped =
+        KEYS_IMPORT +
+        `export class Shaped {\n` +
+        `  next(): IteratorResult<string> {\n` +
+        `    return { value: CAR_CYCLE_BINDING_KEYS.next, done: false };\n` +
+        `  }\n` +
+        `}\n` +
+        `export function viaShape(${HOST}): void {\n` +
+        `  const steps: Iterator<string> = new Shaped();\n` +
+        `  host.tapBinding(steps.next().value);\n` +
+        `}\n`;
+
+      expect(keystrokes({ "a.ts": planted })).toEqual(["a.ts:14 viaMap", "a.ts:18 viaIterator"]);
+      expect(keystrokes({ "shaped.ts": shaped })).toEqual(["shaped.ts:9 viaShape"]);
+
+      // A class over a package's base the scan cannot see may inherit Map's members, so it may stand behind a Map.
+      const opaque =
+        KEYS_IMPORT +
+        `import { PackageBase } from "@iracedeck/some-package";\n` +
+        `export class Opaque extends PackageBase {\n` +
+        `  get(_key: string): string {\n` +
+        `    return CAR_CYCLE_BINDING_KEYS.next;\n` +
+        `  }\n` +
+        `}\n` +
+        `export function viaOpaque(keys: Map<string, string>, ${HOST}): void {\n` +
+        `  host.tapBinding(keys.get("x") ?? "blackBoxNext");\n` +
+        `}\n`;
+
+      expect(keystrokes({ "opaque.ts": opaque })).toEqual(["opaque.ts:9 viaOpaque"]);
+    });
+
     it("still reports a camera key returned through a method of the class, a free function, an override or an abstract member", () => {
       const planted =
         KEYS_IMPORT +

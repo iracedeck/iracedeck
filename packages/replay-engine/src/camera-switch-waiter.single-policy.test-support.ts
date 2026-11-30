@@ -23,7 +23,10 @@
  *   passes one in. Each call is followed to the functions the checker says it
  *   can run, not to every function of its name (#1846): an import to the
  *   module it names, `x.f(…)` to the `f` of `x`'s type plus each override in
- *   a class that may derive from it, a lib method (`Map.get`) to none. Where
+ *   a class that may derive from it, a lib method (`Map.get`) to the scanned
+ *   methods of its name whose class can stand behind the receiver's type (one
+ *   extending `Map`, one shaped like `Iterator`, one over a package's class
+ *   the scan cannot see), so a plain `Map`'s `get` runs none of them. Where
  *   the checker cannot say — a receiver typed `any`, an interface or type
  *   literal's signature (any object of the shape can stand behind it), an
  *   import from outside the files — it takes every function of the name, so
@@ -83,11 +86,10 @@
  *
  * **What it cannot see**, by design: a key that flows through an anonymous
  * callback's parameter, an object's property or a destructured binding
- * (`const { key } = …`), a lib interface one of the files implements called
- * through the lib's type, and a camera surface reached
- * by anything but a call named `getCommands` or `getSDK` (bare, or as a
- * member as above) — a function value of either held under another name
- * (`const get = di.getCommands; get()`), or a computed member name. Every
+ * (`const { key } = …`), and a camera surface reached by anything but a call
+ * named `getCommands` or `getSDK` (bare, or as a member as above) — a function
+ * value of either held under another name (`const get = di.getCommands;
+ * get()`), or a computed member name. Every
  * other blind spot errs towards reporting a send, so the test goes red rather
  * than green.
  */
@@ -759,7 +761,8 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
     sourceFiles,
     resolveImports: true,
   });
-  const checker = symbolLookupsOnce(program.getTypeChecker());
+  const typeChecker = program.getTypeChecker();
+  const checker = symbolLookupsOnce(typeChecker);
   const files: { name: string; file: ts.SourceFile }[] = [];
 
   for (const name of [...sources.keys()].sort()) {
@@ -1430,6 +1433,8 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
    * never imports `iracing-actions`, so it never extends one of its classes.
    */
   const basesCache = new Map<ts.ClassLikeDeclaration, readonly ts.ClassLikeDeclaration[] | "unknown">();
+  /** The classes that extend a package's class directly, which the scan cannot see into. */
+  const packageBased = new Set<ts.ClassLikeDeclaration>();
   const basesOf = (cls: ts.ClassLikeDeclaration): readonly ts.ClassLikeDeclaration[] | "unknown" => {
     const cached = basesCache.get(cls);
 
@@ -1460,8 +1465,10 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
       // A lib class (`Error`, `Map`).
       else if (declarations.length > 0 && !declarations.some(isScanned)) bases = [];
       // A package's class.
-      else if (declarations.length === 0 && rootModule !== undefined && !rootModule.startsWith(".")) bases = [];
-      else bases = "unknown";
+      else if (declarations.length === 0 && rootModule !== undefined && !rootModule.startsWith(".")) {
+        bases = [];
+        packageBased.add(cls);
+      } else bases = "unknown";
     }
 
     basesCache.set(cls, bases);
@@ -1573,6 +1580,68 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
     return "byName";
   };
 
+  const opaqueCache = new Map<ts.ClassLikeDeclaration, boolean>();
+  /**
+   * Whether a class's `extends` chain runs into a class the scan cannot see:
+   * a package's, or one it cannot resolve. Such a class may inherit any lib
+   * type's members, so the checker cannot say it does not stand behind one.
+   */
+  const hasOpaqueBase = (cls: ts.ClassLikeDeclaration): boolean => {
+    const cached = opaqueCache.get(cls);
+
+    if (cached !== undefined) return cached;
+
+    // A cycle in the chain (a broken source) reads as not opaque while it is being worked out.
+    opaqueCache.set(cls, false);
+
+    const bases = basesOf(cls);
+    const opaque = bases === "unknown" || packageBased.has(cls) || bases.some(hasOpaqueBase);
+
+    opaqueCache.set(cls, opaque);
+
+    return opaque;
+  };
+
+  /**
+   * The member defs of `name` that may be what a call `x.name(…)` runs when
+   * the checker resolves it to a lib member: any of them whose class or
+   * object literal can stand behind `x`'s type — a class extending `Map`
+   * behind a `Map`, one implementing or merely shaped like `Iterator` behind
+   * an `Iterator` — and any in a class whose chain the scan cannot see.
+   */
+  const standInsFor = (access: ts.PropertyAccessExpression, name: string): readonly ts.SignatureDeclaration[] => {
+    const candidates = membersNamed(name);
+
+    if (candidates.length === 0) return [];
+
+    let receiver = typeChecker.getTypeAtLocation(access.expression);
+
+    if ((receiver.flags & ts.TypeFlags.TypeParameter) !== 0) {
+      receiver = typeChecker.getBaseConstraintOfType(receiver) ?? receiver;
+    }
+
+    return candidates.filter((node) => {
+      const cls = classOfMember(node);
+
+      if (cls !== undefined) {
+        return (
+          !ts.isClassDeclaration(cls) ||
+          hasOpaqueBase(cls) ||
+          typeChecker.isTypeAssignableTo(typeChecker.getTypeAtLocation(cls), receiver)
+        );
+      }
+
+      const holder = isFunctionValue(node) ? outermost(node).parent : node;
+      const literal = holder?.parent;
+
+      return (
+        literal === undefined ||
+        !ts.isObjectLiteralExpression(literal) ||
+        typeChecker.isTypeAssignableTo(typeChecker.getTypeAtLocation(literal), receiver)
+      );
+    });
+  };
+
   /** The defs a member `x.name` can be, by the checker; every member of the name where it cannot say. */
   const memberCalleeDefs = (access: ts.PropertyAccessExpression): readonly ts.SignatureDeclaration[] => {
     const name = access.name.text;
@@ -1585,13 +1654,17 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
     if (symbol === undefined || declarations.length === 0) return membersNamed(name);
 
     const found = new Set<ts.SignatureDeclaration>();
+    let libDeclared = false;
 
     resolving.add(access);
 
     try {
       for (const declaration of declarations) {
-        // A lib member (`Map.get`, `Array.push`) runs none of the scanned functions.
-        if (!isScanned(declaration)) continue;
+        // A lib member (`Map.get`, `Array.push`) runs none of the scanned functions itself, only what stands in for it.
+        if (!isScanned(declaration)) {
+          libDeclared = true;
+          continue;
+        }
 
         const defs = declarationDefs(declaration, symbol, name);
 
@@ -1602,6 +1675,8 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
     } finally {
       resolving.delete(access);
     }
+
+    if (libDeclared) for (const def of standInsFor(access, name)) found.add(def);
 
     return [...found];
   };
