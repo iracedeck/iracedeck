@@ -32,7 +32,7 @@ Icons and rendering
 
 Deck layer
 
-- `@iracedeck/logger` — the logger, plus `createErrorBoundary`: the one per-call try/catch every dispatcher puts around its subscribers, over the bounded error reporter (#1558; `SDKController` is the first, the translator's tick steps the second, #1559, the event bus's handlers the third, #1560); its Node-only `./file-sink` entry is the per-day log file the Mirabox and Ulanzi adapters write (#1375).
+- `@iracedeck/logger` — the logger, plus `createErrorBoundary`: the one per-call try/catch every dispatcher puts around its subscribers, over the bounded error reporter (#1558; `SDKController` is the first, the translator's tick steps the second, #1559, the event bus's handlers the third, #1560); its Node-only `./file-sink` entry is the per-day log file the Mirabox and Ulanzi adapters write (#1375). Has its own `CLAUDE.md`.
 - `@iracedeck/app-constants` — the zero-import constants every layer and the PI bundle share; each name is imported from here only (deck-core re-exports none). Has its own `CLAUDE.md`.
 - `@iracedeck/fetch-utils` — request helpers (`abortAfter`, `readCappedJson`) that Node and the PI bundle share. Has its own `CLAUDE.md`.
 - `@iracedeck/persisted-file` — the zero-dependency write discipline and plugin-folder helpers every store shares (#1741): the atomic write, the preserve-aside step, the stale-temp sweep, `WRITE_RETRY_DELAYS_MS`, `resolveLocalAppData`; reviewed at `xhigh`. Has its own `CLAUDE.md`.
@@ -51,6 +51,12 @@ Deck layer
 - `@iracedeck/plugin-build` — `createPluginRollupConfig`, the Rollup config the three plugins share. Has its own `CLAUDE.md`.
 - `@iracedeck/pi-components` — the Property Inspector framework: `ird-*` components, EJS partials, the Rollup plugins, the bridges. See `pi-templates.md` and `settings-window.md`.
 - `@iracedeck/iracing-plugin-stream-deck`, `-mirabox`, `-ulanzi` — the three plugin shells that call `startPlugin`; they import no sim package (a lint rule refuses one). Each has its own `CLAUDE.md`; the Stream Deck one has the add-an-action walkthrough.
+
+Usage data (opt-in, #1814; rules in `usage-data.md`)
+
+- `@iracedeck/usage-report` — the wire contract the plugin and the endpoint share: report schemas, vocabularies, buckets and the settings type rule (`reportableValues`, `usageMeta`); a `zod`-only leaf. Has its own `CLAUDE.md`.
+- `@iracedeck/usage-data` — the client in the plugin: counting, the session capture, the daily seal, the queue, the sender, consent and erase; reads the sim through `UsageSim` and the rest through `UsageSources`. Has its own `CLAUDE.md`.
+- `@iracedeck/usage-endpoint` — the Cloud Run function behind `iracedeck.com/api/usage`, the BigQuery DDL and erase, a dev server; in no plugin build. Has its own `CLAUDE.md`.
 
 Website
 
@@ -130,6 +136,7 @@ You can import or reference specific rule files from other markdown using `@.cla
 - `stream-deck-actions.md` — action requirements, `ird-*` components, conditional visibility, dial support, per-mode comms.
 - `svg-platform-compatibility.md` — the resvg SVG baseline and the `pngRasterization` caveat.
 - `turbo-cache.md` — what turbo hashes (task inputs, `scripts/turbo-inputs.test.mjs`) and how CI keeps its cache.
+- `usage-data.md` — opt-in usage data: the privacy invariant, settings reportable by type only (`usageMeta`), slug vs closed enum and versioning, what a new action or warning needs.
 - `voice-pack-releases.md` — publishing voice-pack archives, between-release publishes, the live-catalog deploy check.
 - `website-action-docs.md` — website action page format (canonical example: `tire-service.md`).
 - `website-screenshots.md` — settings-window screenshots, captured by the stable release only.
