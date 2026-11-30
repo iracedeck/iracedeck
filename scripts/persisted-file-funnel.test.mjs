@@ -15,14 +15,15 @@
  * docs/superpowers/specs/2026-11-29-issue-1741-shared-persisted-file-primitives.md,
  * decision 6.
  *
- * The scanner, the one exemption and its reason are in
+ * The scanner, the one exemption (a file, the names it may import, and why) are in
  * `scripts/lib/persisted-file-funnel.mjs`. The positive controls plant packages
  * in a temporary directory with their own `package.json` files (never under
  * `packages/`, which is the pnpm workspace), as `deck-image-funnel.test.mjs`
  * does: one source per refused shape under each specifier, reported exactly
  * once; the same shapes in a test file of each kind, in a package that does not
  * depend on the leaf, in the leaf itself and outside `src/`, not reported; the
- * allowed and type-only forms, not reported; and stale exemption entries, failing.
+ * allowed and type-only forms, not reported; an exempt file's other names and
+ * shapes, reported; and stale exemption entries, failing.
  */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -150,13 +151,38 @@ export const used = [readFileSync, viaLocal, copyFile, promises];
 /** A test file of each kind and extension: not scanned. */
 const TEST_FILES = ["shapes.test.ts", "shapes.test-support.ts", "shapes.test-util.mts", "shapes.test.mjs"];
 
+/** An exempt file: its named import of rename is exempt, its copyFile and its re-export of rename are not. */
+const EXEMPT = `// only the named import of rename is exempt
+import { rename, copyFile } from "node:fs/promises";
+export { rename as moved } from "node:fs/promises";
+export const used = [rename, copyFile];
+`;
+
+/** Shapes that bind an exempt name without a named import of it (parsed, never compiled). */
+const EXEMPT_BOUND = `// none of these is a named import of rename
+import rename from "fs";
+import * as rename from "node:fs";
+import rename = require("fs/promises");
+export * as rename from "node:fs";
+import { copyFile as rename } from "node:fs/promises";
+`;
+
 /** The exemption map the planted runs use: one valid entry and every kind of stale one. */
 const PLANTED_EXEMPTIONS = {
-  [`${CONSUMER}/src/exempt.ts`]: "a planted exemption",
-  [`${CONSUMER}/src/missing.ts`]: "a file that does not exist",
-  [`${CONSUMER}/src/clean.ts`]: "a file that makes no refused import",
-  [`${CONSUMER}/src/shapes.test.ts`]: "a test file, which is not scanned",
-  "packages/bystander/src/shapes.ts": "a file of a package that does not depend on the leaf",
+  [`${CONSUMER}/src/exempt.ts`]: { names: ["rename"], reason: "a planted exemption" },
+  [`${CONSUMER}/src/exempt-name-gone.ts`]: {
+    names: ["rename", "copyFileSync"],
+    reason: "one listed name the file no longer imports",
+  },
+  [`${CONSUMER}/src/exempt-bound.ts`]: { names: ["rename"], reason: "the name bound by other shapes" },
+  [`${CONSUMER}/src/exempt-empty.ts`]: { names: [], reason: "an entry that lists no name" },
+  [`${CONSUMER}/src/missing.ts`]: { names: ["rename"], reason: "a file that does not exist" },
+  [`${CONSUMER}/src/clean.ts`]: { names: ["rename"], reason: "a file that makes no refused import" },
+  [`${CONSUMER}/src/shapes.test.ts`]: { names: ["rename"], reason: "a test file, which is not scanned" },
+  "packages/bystander/src/shapes.ts": {
+    names: ["rename"],
+    reason: "a file of a package that does not depend on the leaf",
+  },
 };
 
 let fixtureRoot;
@@ -193,7 +219,16 @@ beforeAll(() => {
     }
   }
   plant(`${CONSUMER}/src/allowed.ts`, ALLOWED);
-  plant(`${CONSUMER}/src/exempt.ts`, ALL_SHAPES);
+  plant(`${CONSUMER}/src/exempt.ts`, EXEMPT);
+  plant(
+    `${CONSUMER}/src/exempt-name-gone.ts`,
+    '// copyFileSync was dropped\nimport { rename } from "node:fs/promises";\nvoid rename;\n',
+  );
+  plant(`${CONSUMER}/src/exempt-bound.ts`, EXEMPT_BOUND);
+  plant(
+    `${CONSUMER}/src/exempt-empty.ts`,
+    '// an entry with no name\nimport { rename } from "node:fs";\nvoid rename;\n',
+  );
   plant(`${CONSUMER}/src/clean.ts`, 'import { readFileSync } from "node:fs";\nvoid readFileSync;\n');
   plant(`${CONSUMER}/src/shapes.support.ts`, ALL_SHAPES);
   for (const name of TEST_FILES) plant(`${CONSUMER}/src/${name}`, name.endsWith(".mjs") ? ALL_SHAPES_MJS : ALL_SHAPES);
@@ -286,10 +321,36 @@ describe("persisted-file funnel guard — positive controls (planted packages)",
     expect(planted.refused.filter((use) => use.file === `${CONSUMER}/src/allowed.ts`)).toEqual([]);
   });
 
-  it("moves an exempt file's uses out of the refused list", () => {
-    const file = `${CONSUMER}/src/exempt.ts`;
-    expect(planted.refused.filter((use) => use.file === file)).toEqual([]);
-    expect(planted.exempted.filter((use) => use.file === file)).toHaveLength(ALL_SHAPES_COUNT);
+  it("exempts only the named imports an entry lists, and reports the rest of the file", () => {
+    const refused = byFile(planted.refused);
+    const exempted = byFile(planted.exempted);
+    const specifier = "node:fs/promises";
+    expect(exempted.get(`${CONSUMER}/src/exempt.ts`)).toEqual([{ line: 2, shape: "named", name: "rename", specifier }]);
+    expect(refused.get(`${CONSUMER}/src/exempt.ts`)).toEqual([
+      { line: 2, shape: "named", name: "copyFile", specifier },
+      { line: 3, shape: "re-export", name: "rename", specifier },
+    ]);
+    expect(exempted.get(`${CONSUMER}/src/exempt-name-gone.ts`)).toEqual([
+      { line: 2, shape: "named", name: "rename", specifier },
+    ]);
+    expect(refused.get(`${CONSUMER}/src/exempt-name-gone.ts`)).toBeUndefined();
+  });
+
+  it("reports a shape that binds an exempt name without a named import of it", () => {
+    expect(byFile(planted.exempted).get(`${CONSUMER}/src/exempt-bound.ts`)).toBeUndefined();
+    expect(byFile(planted.refused).get(`${CONSUMER}/src/exempt-bound.ts`)).toEqual([
+      { line: 2, shape: "default", name: "rename", specifier: "fs" },
+      { line: 3, shape: "namespace", name: "rename", specifier: "node:fs" },
+      { line: 4, shape: "require", name: "rename", specifier: "fs/promises" },
+      { line: 5, shape: "re-export", name: "*", specifier: "node:fs" },
+      { line: 6, shape: "named", name: "copyFile", specifier: "node:fs/promises" },
+    ]);
+  });
+
+  it("exempts nothing for an entry that lists no name", () => {
+    expect(byFile(planted.refused).get(`${CONSUMER}/src/exempt-empty.ts`)).toEqual([
+      { line: 2, shape: "named", name: "rename", specifier: "node:fs" },
+    ]);
   });
 
   it("fails on every stale exemption entry, naming why", () => {
@@ -298,7 +359,10 @@ describe("persisted-file funnel guard — positive controls (planted packages)",
         file: "packages/bystander/src/shapes.ts",
         why: "the file is not a scanned source of a package that depends on the leaf",
       },
-      { file: `${CONSUMER}/src/clean.ts`, why: "the file makes no refused import" },
+      { file: `${CONSUMER}/src/clean.ts`, why: "the file makes no named import of rename" },
+      { file: `${CONSUMER}/src/exempt-bound.ts`, why: "the file makes no named import of rename" },
+      { file: `${CONSUMER}/src/exempt-empty.ts`, why: "the entry lists no name" },
+      { file: `${CONSUMER}/src/exempt-name-gone.ts`, why: "the file makes no named import of copyFileSync" },
       { file: `${CONSUMER}/src/missing.ts`, why: "the file does not exist" },
       {
         file: `${CONSUMER}/src/shapes.test.ts`,
@@ -344,8 +408,12 @@ describe("persisted-file funnel guard — the real tree", () => {
     expect(tree.scanned).toBeGreaterThan(10);
   });
 
-  it("gives every exemption a reason, and none is stale", () => {
-    for (const [file, reason] of Object.entries(EXEMPTIONS)) expect(reason.trim(), file).not.toBe("");
+  it("gives every exemption a reason and refused names only, and none is stale", () => {
+    for (const [file, { names, reason }] of Object.entries(EXEMPTIONS)) {
+      expect(reason.trim(), file).not.toBe("");
+      expect(REFUSED_NAMES, file).toEqual(expect.arrayContaining([...names]));
+    }
+    expect(EXEMPTIONS["packages/voice-packs/src/voice-pack-storage.ts"].names).toEqual(["rename"]);
     expect(tree.stale).toEqual([]);
   });
 

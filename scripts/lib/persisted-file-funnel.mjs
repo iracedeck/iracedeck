@@ -35,6 +35,16 @@
  * read (`import(name)`), which no syntax check can follow. A literal specifier
  * is read through the wrappers that leave its value unchanged (parentheses,
  * `as`, `satisfies`, `!`), and a template literal without substitutions is one.
+ *
+ * An exemption names a file and the refused names it may import, each by a
+ * plain named import; any other use in that file — another name, a namespace,
+ * default or dynamic import, a `require` or a re-export, even one bound to an
+ * exempt name — is refused as anywhere else.
+ *
+ * The guard refuses only moving and copying a file: a consumer that writes its
+ * store file in place (`writeFile`, `writeFileSync`, `open`) rather than
+ * through the leaf is not caught, because reads and other writes are legitimate
+ * and a ban on a name cannot tell them apart.
  */
 import { existsSync, globSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -63,14 +73,22 @@ export const REFUSED_NAMES = Object.freeze([
 export const DEPENDENCY_FIELDS = Object.freeze(["dependencies", "devDependencies", "peerDependencies"]);
 
 /**
- * The files allowed to make a refused import, repo-relative, each with its
- * reason. An entry is stale — and fails the guard — once its file no longer
- * exists, is no longer a scanned source, or no longer makes a refused import.
- * Adding one is a decision for the PO, never the fix for a red test.
+ * The files allowed a refused import, repo-relative, each with the names it may
+ * import (by a plain named import, nothing else) and the reason. An entry is
+ * stale — and fails the guard — once its file no longer exists, is no longer a
+ * scanned source, lists no name, or no longer imports one of its names. Adding
+ * one, or a name to one, is a decision for the PO, never the fix for a red test.
+ *
+ * @type {Readonly<Record<string, Exemption>>}
+ *
+ * @typedef {{ names: readonly string[], reason: string }} Exemption
  */
 export const EXEMPTIONS = Object.freeze({
-  "packages/voice-packs/src/voice-pack-storage.ts":
-    "promotes a staged voice-pack directory and moves a superseded one to .trash: it moves installed content between directories rather than replacing a persisted file",
+  "packages/voice-packs/src/voice-pack-storage.ts": Object.freeze({
+    names: Object.freeze(["rename"]),
+    reason:
+      "promotes a staged voice-pack directory and moves a superseded one to .trash: it moves installed content between directories rather than replacing a persisted file",
+  }),
 });
 
 const SPECIFIERS = new Set(FS_SPECIFIERS);
@@ -236,14 +254,14 @@ export function packageSources(root, packageDir) {
  * Every refused use in the leaf's consumers under `root`.
  *
  * @param {string} root
- * @param {Record<string, string>} [exemptions] File (repo-relative) to reason; {@link EXEMPTIONS} by default.
+ * @param {Readonly<Record<string, Exemption>>} [exemptions] File (repo-relative) to exemption; {@link EXEMPTIONS} by default.
  * @returns {{
  *   guarded: string[],
  *   scanned: number,
  *   refused: Use[],
  *   exempted: Use[],
  *   stale: { file: string, why: string }[],
- * }} `guarded` lists the held packages' names; `exempted` the uses in an exempt file.
+ * }} `guarded` lists the held packages' names; `exempted` the named imports an exemption lists.
  *
  * @typedef {{ file: string, line: number, shape: Shape, name: string, specifier: string }} Use
  */
@@ -254,18 +272,28 @@ export function findPersistedFileUses(root, exemptions = EXEMPTIONS) {
   const refused = [];
   const exempted = [];
   for (const file of files) {
-    const into = Object.hasOwn(exemptions, file) ? exempted : refused;
-    for (const use of scanSource(file, readFileSync(path.join(root, file), "utf-8"))) into.push({ file, ...use });
+    const names = Object.hasOwn(exemptions, file) ? exemptions[file].names : [];
+    for (const use of scanSource(file, readFileSync(path.join(root, file), "utf-8"))) {
+      const exempt = use.shape === "named" && names.includes(use.name);
+      (exempt ? exempted : refused).push({ file, ...use });
+    }
   }
 
   const stale = [];
   for (const file of Object.keys(exemptions).sort()) {
+    const { names } = exemptions[file];
     if (!existsSync(path.join(root, file))) {
       stale.push({ file, why: "the file does not exist" });
     } else if (!scannedFiles.has(file)) {
       stale.push({ file, why: "the file is not a scanned source of a package that depends on the leaf" });
-    } else if (!exempted.some((use) => use.file === file)) {
-      stale.push({ file, why: "the file makes no refused import" });
+    } else if (names.length === 0) {
+      stale.push({ file, why: "the entry lists no name" });
+    } else {
+      for (const name of names) {
+        if (!exempted.some((use) => use.file === file && use.name === name)) {
+          stale.push({ file, why: `the file makes no named import of ${name}` });
+        }
+      }
     }
   }
 

@@ -34,7 +34,7 @@ What each store passes, and what it does on each outcome, is decision 4's table 
 
 ## The funnel guard
 
-`scripts/persisted-file-funnel.test.mjs` holds every package that depends on this one to it: no `rename`, `copyFile` or `cp` (or their `Sync` forms) or `promises` import from `node:fs` / `node:fs/promises` (or the bare `fs` specifiers) in a consumer's non-test source, and no namespace, default or dynamic import or `require` of them, which reach the same calls, with one named exemption (`voice-packs`' directory promotion). A red there is a copy of the discipline creeping back, never a reason to widen the exemption map.
+`scripts/persisted-file-funnel.test.mjs` holds every package that depends on this one to it: no `rename`, `copyFile` or `cp` (or their `Sync` forms) or `promises` import from `node:fs` / `node:fs/promises` (or the bare `fs` specifiers) in a consumer's non-test source, and no namespace, default or dynamic import, `require` or re-export of them, which reach the same calls. Its one exemption is per name: `voice-packs`' directory promotion (`voice-pack-storage.ts`) may import `rename` by name and nothing else, and an entry whose file or listed name has gone fails the test. A red there is a copy of the discipline creeping back, never a reason to widen the exemption map. The guard refuses only moving and copying a file: a consumer that writes its store file in place (`writeFile`, `writeFileSync`, `open`) is not caught, because reads and other writes are legitimate and a ban on a name cannot tell them apart.
 
 ## Tests
 
