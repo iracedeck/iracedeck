@@ -272,8 +272,9 @@ describe("the Support iRaceDeck tab's place in the window (#1303)", () => {
  * against the real files, in `template-data.test.ts`. Its place is decided
  * here: a reference pane nobody opens to change a setting, so below every
  * settings tab, after Diagnostics, and before Support iRaceDeck, which stays
- * last. #1814's Privacy tab takes the slot between License and Support, and
- * moves the "immediately before" below to its own pane.
+ * last. #1814's Privacy tab takes the slot between License and Support, so
+ * License is immediately before Privacy and the "immediately before Support"
+ * check is the Privacy tab's below.
  */
 describe("the License tab's place in the window (#1815)", () => {
   const navButtons = [...source.matchAll(/<button[^>]*class="sw-nav-item[^"]*"[^>]*>([\s\S]*?)<\/button>/g)];
@@ -281,13 +282,13 @@ describe("the License tab's place in the window (#1815)", () => {
     ...source.matchAll(/<section class="sw-pane" id="pane-([a-z-]+)"( hidden)?>([\s\S]*?)<\/section>/g),
   ];
 
-  it("sits in the sidebar after Diagnostics and immediately before Support iRaceDeck", () => {
+  it("sits in the sidebar after Diagnostics and immediately before Privacy, with Support iRaceDeck last", () => {
     const panes = parseNavPanes(source);
     const at = panes.indexOf("license");
 
     expect(panes.filter((pane) => pane === "license")).toHaveLength(1);
     expect(at).toBeGreaterThan(panes.indexOf("diagnostics"));
-    expect(panes[at + 1]).toBe("support");
+    expect(panes[at + 1]).toBe("privacy");
     expect(panes.at(-1)).toBe("support");
   });
 
@@ -297,13 +298,99 @@ describe("the License tab's place in the window (#1815)", () => {
     expect(button?.[1]).toBe("License");
   });
 
-  it("is the pane immediately before Support's, hidden until chosen, and holds only the partial", () => {
+  it("is the pane immediately before Privacy's, hidden until chosen, and holds only the partial", () => {
     const at = sections.findIndex((section) => section[1] === "license");
     const license = sections[at];
 
     expect(sections.filter((section) => section[1] === "license")).toHaveLength(1);
-    expect(sections[at + 1]?.[1]).toBe("support");
+    expect(sections[at + 1]?.[1]).toBe("privacy");
     expect(license?.[2]).toBe(" hidden");
     expect(license?.[3].trim()).toBe("<%- include('settings-window-license') %>");
+  });
+});
+
+/**
+ * The Privacy tab (#1814, spec §7): the website's Privacy page, built in. It
+ * sits after Diagnostics and License (#1815) and immediately before Support
+ * iRaceDeck, which stays last.
+ */
+describe("the Privacy tab (#1814)", () => {
+  const panes = parseNavPanes(source);
+  const sections = [
+    ...source.matchAll(/<section class="sw-pane" id="pane-([a-z-]+)"( hidden)?>([\s\S]*?)<\/section>/g),
+  ];
+
+  it("is one tab, after Diagnostics and License, immediately before Support, which stays last", () => {
+    expect(panes.filter((pane) => pane === "privacy")).toHaveLength(1);
+    expect(panes.indexOf("privacy")).toBeGreaterThan(panes.indexOf("diagnostics"));
+    expect(panes.indexOf("privacy")).toBeGreaterThan(panes.indexOf("license"));
+    expect(panes.indexOf("license")).toBeGreaterThan(-1);
+    expect(panes.indexOf("support")).toBe(panes.indexOf("privacy") + 1);
+    expect(panes.at(-1)).toBe("support");
+  });
+
+  it("is labelled Privacy, with no badge", () => {
+    const button = [...source.matchAll(/<button[^>]*class="sw-nav-item[^"]*"[^>]*>([\s\S]*?)<\/button>/g)].find((m) =>
+      m[0].includes('data-pane="privacy"'),
+    );
+
+    expect(button?.[1]).toBe("Privacy");
+  });
+
+  it("is a hidden pane, just before Support's, rendering the Privacy partial", () => {
+    const ids = sections.map((section) => section[1]);
+    const privacy = sections.find((section) => section[1] === "privacy");
+
+    expect(ids.filter((id) => id === "privacy")).toHaveLength(1);
+    expect(ids.indexOf("support")).toBe(ids.indexOf("privacy") + 1);
+    expect(privacy?.[2]).toBe(" hidden");
+    expect(privacy?.[3]).toContain("<%- include('settings-window-privacy') %>");
+  });
+});
+
+describe("the General tab's Usage data card (#1814)", () => {
+  const general = source.slice(
+    source.indexOf('id="pane-general"'),
+    source.indexOf("</section>", source.indexOf('id="pane-general"')),
+  );
+
+  it("includes the card exactly once on the whole page", () => {
+    expect(source.split("include('global-common-usage-data')").length - 1).toBe(1);
+  });
+
+  it("places it as a card directly after Press Sounds", () => {
+    const pressSounds =
+      "<%- include('accordion', { title: 'Press Sounds', content: include('global-common-press-sounds'), settingsWindow: true }) %>";
+    const usageData =
+      "<%- include('accordion', { title: 'Usage data', content: include('global-common-usage-data'), settingsWindow: true }) %>";
+
+    expect(general).toMatch(new RegExp(`${escapeRegExp(pressSounds)}\\s*${escapeRegExp(usageData)}`));
+  });
+
+  it("binds the toggle nowhere on the page itself (rule 12: one control per key)", () => {
+    expect(source).not.toContain('setting="usageDataEnabled"');
+  });
+});
+
+describe("the one-time usage-data ask (#1814, spec §6.3)", () => {
+  const main = source.slice(source.indexOf('<main class="sw-main">'), source.indexOf("</main>"));
+
+  it("is placed once, in the content column after the nav and above every pane", () => {
+    expect(source.split("<ird-usage-ask></ird-usage-ask>").length - 1).toBe(1);
+    expect(main.indexOf("<ird-usage-ask>")).toBeGreaterThan(main.indexOf("</nav>"));
+    expect(main.indexOf("<ird-usage-ask>")).toBeLessThan(main.indexOf('<section class="sw-pane"'));
+  });
+
+  it("gets the content column's first row, above whichever pane is open", () => {
+    expect(source).toContain(".sw-main > ird-usage-ask { grid-column: 2; grid-row: 1;");
+    expect(source).toContain(".sw-main > .sw-pane { grid-column: 2; grid-row: 2; }");
+    expect(source).toContain(".sw-main > .sw-nav { grid-column: 1; grid-row: 1 / 3; }");
+  });
+});
+
+describe("in-page jumps to an element (#1814)", () => {
+  it("bring a data-jump-to element into view by id, never a selector", () => {
+    expect(source).toContain("document.getElementById(jump.dataset.jumpTo)");
+    expect(source).not.toMatch(/querySelector\([^)]*jumpTo/);
   });
 });

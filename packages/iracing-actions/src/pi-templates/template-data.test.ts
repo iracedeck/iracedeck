@@ -194,3 +194,25 @@ describe("LICENSE and THIRD-PARTY-LICENSES.md through settings-window-license.ej
     expect(outsidePre).not.toMatch(/^\s*\|/m);
   });
 });
+
+describe("data/privacy.json through settings-window-privacy.ejs (#1814)", () => {
+  const render = (): string =>
+    renderPartial("settings-window-privacy", {
+      require: dataRequire("privacy.json", readActionsData("privacy.json")),
+    });
+
+  it("uses only action ids the partial can render", () => {
+    expect(() => render()).not.toThrow();
+  });
+
+  it("renders every section of the page", () => {
+    const sections = readActionsData<{ sections: unknown[] }>("privacy.json").sections;
+
+    expect(sections.length).toBeGreaterThan(0);
+    expect(render().match(/<section class="sw-gs-section">/g)).toHaveLength(sections.length);
+  });
+
+  it("carries the jump to the Usage data card the page's copy promises", () => {
+    expect(render()).toContain('data-jump="general" data-jump-to="usage-data"');
+  });
+});
