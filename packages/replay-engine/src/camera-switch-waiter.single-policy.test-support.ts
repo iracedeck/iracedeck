@@ -102,8 +102,9 @@
  * names are one), a member its object's binding and the member's name
  * (`KEYS.next`, `KEYS["next"]`, `KEYS[direction]`). A name assigned again
  * anywhere, a member the same function body writes, and a key that is
- * neither (a call's result, a conditional) fail: the scan cannot say the
- * note and the tap read the same key. A member written by another function
+ * neither (a call's result, a conditional, a member read off `this`) fail:
+ * the scan cannot say the note and the tap read the same key, so a key held
+ * on the action itself is read into a `const` first. A member written by another function
  * called in between, or read through a getter, is out of its sight.
  * Which call is the tap, and how a dial io is followed to its plumbing, is
  * in {@link CameraScan.keyTaps}.
