@@ -13,7 +13,8 @@
  * `global-settings-usage.test.ts` shape in `@iracedeck/settings`, which covers
  * `GlobalSettingsSchema`).
  */
-import { usageKeyOf } from "@iracedeck/usage-data";
+import type { IDeckEvent } from "@iracedeck/deck-core";
+import { describeContext, type UsageActionDescriptor, usageKeyOf } from "@iracedeck/usage-data";
 import {
   closedValuesAt,
   MAX_REPORTABLE_NUMBER_RANGE,
@@ -23,11 +24,18 @@ import {
 } from "@iracedeck/usage-report";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import type { z } from "zod";
 
+import { CAMERA_DIAL_DEFAULT_SINCE } from "./camera-controls/camera-dial-default.js";
 import { COMMS_CATALOG } from "./comms-catalog.js";
-import { USAGE_CATALOG, usageDescriptorFor } from "./usage-catalog.js";
+import {
+  isUsageCatalogKey,
+  USAGE_CATALOG,
+  type UsageCatalogKey,
+  usageDescriptor,
+  usageDescriptorFor,
+} from "./usage-catalog.js";
 
 const PACKAGES_DIR = join(import.meta.dirname, "..", "..", "..");
 
@@ -57,7 +65,22 @@ function hostRegistrations(): { pkg: string; uuids: string[]; encoders: string[]
 const HOSTS = hostRegistrations();
 const ALL_UUIDS = [...new Set(HOSTS.flatMap((host) => host.uuids))];
 const ENCODER_KEYS = new Set(HOSTS.flatMap((host) => host.encoders).map(usageKeyOf));
-const DESCRIPTORS = Object.entries(USAGE_CATALOG);
+const DESCRIPTORS = Object.entries(USAGE_CATALOG) as [UsageCatalogKey, UsageActionDescriptor][];
+
+/** The descriptor of a key read from a manifest or the comms catalog, which the compiler cannot narrow. */
+function descriptorOf(key: string): UsageActionDescriptor {
+  if (!isUsageCatalogKey(key)) throw new Error(`no descriptor for ${key}`);
+
+  return USAGE_CATALOG[key];
+}
+
+/** A settings event of one context, the shape `describeContext` reads. */
+function settingsEvent(settings: unknown, dial = false): IDeckEvent<unknown> {
+  return {
+    action: { id: "ctx", deviceId: "deck", deviceType: 7, isDial: () => dial, isKey: () => !dial },
+    payload: { settings },
+  } as unknown as IDeckEvent<unknown>;
+}
 
 /** A kebab-case action key. */
 const KEBAB = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
@@ -67,10 +90,10 @@ const NO_MODE = ["switch-profile", "telemetry-display"];
 
 /**
  * The dial-capable actions whose dial has no mode field: the comms catalog
- * names a control-less `dial.rotation` slot for each. Their dials fall back to
- * the key's `mode`.
+ * names a control-less `dial.rotation` slot for each. Each carries
+ * `dialMode: null`, so its dials report `-`.
  */
-const NO_DIAL_MODE = ["replay-markers", "splits-delta-cycle"];
+const NO_DIAL_MODE: readonly string[] = ["replay-markers", "splits-delta-cycle"];
 
 /** The dial gesture slots whose values share an action's comms map with its modes (#759). */
 const GESTURE_SLOTS = ["pressAction", "longPressAction", "tapAction", "longTouchAction", "pushTurnAction"];
@@ -136,6 +159,31 @@ describe("the catalog's coverage", () => {
     expect(usageDescriptorFor("__proto__")).toBeUndefined();
   });
 
+  it("usageDescriptor gives a literal key's descriptor, the one usageDescriptorFor finds for its UUID", () => {
+    for (const [key, descriptor] of DESCRIPTORS) {
+      expect(usageDescriptor(key), key).toBe(descriptor);
+      expect(usageDescriptorFor(`com.iracedeck.sd.core.${key}`), key).toBe(descriptor);
+    }
+
+    expect(usageDescriptor("camera-cycle")).toBe(usageDescriptor("camera-focus"));
+  });
+
+  it("keeps the keys literal: a misspelt key does not compile", () => {
+    // @ts-expect-error -- "fuel-servce" is no action key, so the registration fails to compile
+    const misspelt = (): UsageActionDescriptor => usageDescriptor("fuel-servce");
+
+    expect(typeof misspelt).toBe("function");
+    expectTypeOf<"fuel-service">().toMatchTypeOf<UsageCatalogKey>();
+    expectTypeOf<UsageCatalogKey>().not.toEqualTypeOf<string>();
+  });
+
+  it("isUsageCatalogKey accepts the catalog's own keys only", () => {
+    expect(isUsageCatalogKey("fuel-service")).toBe(true);
+    expect(isUsageCatalogKey("constructor")).toBe(false);
+    expect(isUsageCatalogKey("toString")).toBe(false);
+    expect(isUsageCatalogKey("not-an-action")).toBe(false);
+  });
+
   it("is frozen, descriptors included", () => {
     expect(Object.isFrozen(USAGE_CATALOG)).toBe(true);
 
@@ -146,7 +194,7 @@ describe("the catalog's coverage", () => {
 describe("the mode paths", () => {
   it.each(DESCRIPTORS)("%s: every mode path resolves to a closed enum in its schema", (_key, descriptor) => {
     for (const path of [descriptor.mode, descriptor.dialMode]) {
-      if (path === undefined) continue;
+      if (path === undefined || path === null) continue;
 
       expect(closedValuesAt(descriptor.settings, path), path).not.toBeNull();
     }
@@ -158,12 +206,14 @@ describe("the mode paths", () => {
     expect(modeless.sort()).toEqual(NO_MODE);
   });
 
-  it("gives every dial action whose dial has a mode field its dial path, and no key-only action one", () => {
-    const withoutDialMode = DESCRIPTORS.filter(([key, d]) => ENCODER_KEYS.has(key) && d.dialMode === undefined).map(
+  it("gives every dial action its dial path, `null` where the dial has no mode field, and no key-only action one", () => {
+    const withoutDialPath = DESCRIPTORS.filter(([key, d]) => ENCODER_KEYS.has(key) && d.dialMode === undefined);
+    const modelessDials = DESCRIPTORS.filter(([key, d]) => ENCODER_KEYS.has(key) && d.dialMode === null).map(
       ([key]) => key,
     );
 
-    expect(withoutDialMode.sort()).toEqual(NO_DIAL_MODE);
+    expect(withoutDialPath.map(([key]) => key)).toEqual([]);
+    expect(modelessDials.sort()).toEqual(NO_DIAL_MODE);
 
     // The legacy Camera Cycle UUID is keypad-only but builds Camera Controls, so it shares its descriptor.
     for (const [key, descriptor] of DESCRIPTORS) {
@@ -173,7 +223,7 @@ describe("the mode paths", () => {
 
   it("finds no mode field on the dials that declare none, so a new one is noticed", () => {
     for (const key of NO_DIAL_MODE) {
-      const { settings } = USAGE_CATALOG[key];
+      const { settings } = descriptorOf(key);
       const commsPath = COMMS_CATALOG[`${key}-dial`]?._meta.modeSetting;
 
       expect(commsPath, key).toBe("dial.rotation");
@@ -194,21 +244,34 @@ describe("the mode paths", () => {
   it("covers an action of the catalog with every comms entry", () => {
     expect(COMMS.length).toBeGreaterThan(40);
 
-    for (const { commsKey, key } of COMMS) expect(Object.hasOwn(USAGE_CATALOG, key), commsKey).toBe(true);
+    for (const { commsKey, key } of COMMS) expect(isUsageCatalogKey(key), commsKey).toBe(true);
   });
 
   it.each(COMMS)("$commsKey: names the same mode field the descriptor does", ({ commsKey, key, dial, path }) => {
-    const descriptor = USAGE_CATALOG[key];
+    const descriptor = descriptorOf(key);
 
-    if (dial && NO_DIAL_MODE.includes(key)) return;
+    // A dial with no mode field: its comms entry names the control-less rotation slot, the descriptor `null`.
+    if (dial && NO_DIAL_MODE.includes(key)) {
+      expect(descriptor.dialMode, commsKey).toBeNull();
+
+      return;
+    }
 
     expect(dial ? descriptor.dialMode : descriptor.mode, commsKey).toBe(path);
+  });
+
+  it.each(NO_DIAL_MODE)("%s: a dial reports `-`, never the key's mode", (key) => {
+    const descriptor = { key, ...descriptorOf(key) };
+    const keyMode = describeContext(settingsEvent({}), descriptor).mode;
+
+    expect(keyMode).not.toBe("-");
+    expect(describeContext(settingsEvent({}, true), descriptor).mode).toBe("-");
   });
 
   it.each(COMMS)(
     "$commsKey: every mode the comms catalog lists is a member of the field's enum (or of a gesture slot's)",
     ({ commsKey, key, path, entry }) => {
-      const { settings } = USAGE_CATALOG[key];
+      const { settings } = descriptorOf(key);
       const members = new Set(closedValuesAt(settings, path) ?? []);
 
       for (const slot of GESTURE_SLOTS) {
@@ -227,6 +290,76 @@ describe("the mode paths", () => {
       ).toEqual([]);
     },
   );
+});
+
+// ---------------------------------------------------------------------------
+// Stored settings read as the action reads them (the descriptors' migrations)
+// ---------------------------------------------------------------------------
+
+describe("the actions that migrate stored settings", () => {
+  it("only Camera Controls (under both its keys) and Race Admin carry a migration", () => {
+    const migrating = DESCRIPTORS.filter(([, d]) => d.migrate !== undefined).map(([key]) => key);
+
+    expect(migrating.sort()).toEqual(["camera-cycle", "camera-focus", "race-admin"]);
+  });
+
+  describe("Camera Controls", () => {
+    const CAMERA = { key: "camera-focus", ...usageDescriptor("camera-focus") };
+    /** A key from before #510, still storing the target's old spelling. */
+    const LEGACY_KEY = { target: "focus-on-exiting", addedWithVersion: "1.4.0" };
+
+    it("control: unmigrated, the legacy target reports no settings and `other`", () => {
+      const { migrate: _migrate, ...unmigrated } = CAMERA;
+      const appearance = describeContext(settingsEvent(LEGACY_KEY), unmigrated);
+
+      expect(appearance.mode).toBe("other");
+      expect(appearance.settings).toEqual({});
+    });
+
+    it("a legacy focus-on-exiting key reports the target it reads, Most Exciting", () => {
+      const appearance = describeContext(settingsEvent(LEGACY_KEY), CAMERA);
+
+      expect(appearance.mode).toBe("focus-on-most-exciting");
+      expect(appearance.settings).toMatchObject({ target: "focus-on-most-exciting" });
+    });
+
+    it("a dial storing no Mode reports the Mode the action resolves: Cycle Camera new, Cycle by Car # old (#1806)", () => {
+      expect(describeContext(settingsEvent({}, true), CAMERA).mode).toBe("camera");
+      expect(describeContext(settingsEvent({ addedWithVersion: CAMERA_DIAL_DEFAULT_SINCE }, true), CAMERA).mode).toBe(
+        "camera",
+      );
+      expect(describeContext(settingsEvent({ addedWithVersion: "3.9.0" }, true), CAMERA).mode).toBe("car-number");
+    });
+
+    it("a dial's stored Mode wins, and a key is not given a dial Mode", () => {
+      const stored = { addedWithVersion: "3.9.0", dial: { mode: "driving" } };
+
+      expect(describeContext(settingsEvent(stored, true), CAMERA).mode).toBe("driving");
+      expect(describeContext(settingsEvent({}), CAMERA).settings).toMatchObject({ "dial.mode": "car-number" });
+    });
+  });
+
+  describe("Race Admin", () => {
+    const RACE_ADMIN = { key: "race-admin", ...usageDescriptor("race-admin") };
+    /** A key from before #491: `useViewedCar` rather than `driverTarget`. */
+    const LEGACY_KEY = { mode: "dq-driver", useViewedCar: true, addedWithVersion: "1.13.0" };
+
+    it("control: unmigrated, the legacy key reports the default target, not the one it reads", () => {
+      const { migrate: _migrate, ...unmigrated } = RACE_ADMIN;
+
+      expect(describeContext(settingsEvent(LEGACY_KEY), unmigrated).settings).toMatchObject({
+        driverTarget: "type-in-chat",
+      });
+    });
+
+    it("a legacy useViewedCar key reports the target it reads, Viewed Car", () => {
+      const appearance = describeContext(settingsEvent(LEGACY_KEY), RACE_ADMIN);
+
+      expect(appearance.mode).toBe("dq-driver");
+      expect(appearance.settings).toMatchObject({ mode: "dq-driver", driverTarget: "viewed-car" });
+      expect(appearance.settings).not.toHaveProperty("useViewedCar");
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -444,7 +577,7 @@ function plant(key: string, schema: Schema): { input: Record<string, unknown>; s
 /** Each distinct schema once, under its first key: Camera Controls serves two. */
 const SCHEMAS = DESCRIPTORS.filter(
   ([key, descriptor]) => DESCRIPTORS.find(([, other]) => other.settings === descriptor.settings)?.[0] === key,
-).map(([key, descriptor]) => ({ key, schema: descriptor.settings }));
+).map(([key, descriptor]) => ({ key, schema: descriptor.settings, migrate: descriptor.migrate }));
 
 describe("the usage-data type rule over every action schema (spec §4)", () => {
   it("walks one schema per registered action, Camera Controls once", () => {
@@ -495,7 +628,7 @@ describe("the usage-data type rule over every action schema (spec §4)", () => {
     }
   });
 
-  describe.each(SCHEMAS)("$key", ({ key, schema }) => {
+  describe.each(SCHEMAS)("$key", ({ key, schema, migrate }) => {
     const { input, sentinels } = plant(key, schema);
     const parsed = (schema as z.ZodObject).safeParse(input);
     const raw = parsed.success ? parsed.data : undefined;
@@ -519,6 +652,18 @@ describe("the usage-data type rule over every action schema (spec §4)", () => {
       const serialized = JSON.stringify(reported);
 
       for (const sentinel of sentinels) expect(appearsIn(serialized, sentinel), sentinel.label).toBe(false);
+    });
+
+    it("reports none of them through the action's migration either, on either surface", () => {
+      for (const surface of ["key", "dial"] as const) {
+        const migrated = migrate === undefined ? input : migrate(input, surface);
+        const result = (schema as z.ZodObject).safeParse(migrated);
+        const serialized = JSON.stringify(reportableValues(schema, result.success ? result.data : undefined));
+
+        expect(result.success, surface).toBe(true);
+
+        for (const sentinel of sentinels) expect(appearsIn(serialized, sentinel), sentinel.label).toBe(false);
+      }
     });
 
     it("reports only setting paths of the schema, each with a boolean, number or slug-like value", () => {

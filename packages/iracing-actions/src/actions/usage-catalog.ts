@@ -22,8 +22,18 @@
  * surfaces and records the keypad's `mode`). Two dial entries of
  * the comms catalog name a control-less slot (`dial.rotation` on Replay
  * Markers and Splits & Reference, whose dial schemas have no such field), so
- * those descriptors carry no `dialMode`; their dials fall back to the key's
- * `mode`, as `UsageActionDescriptor` defines.
+ * those descriptors carry `dialMode: null`: their dials report `-`, never the
+ * key's mode.
+ *
+ * **Stored settings are read as the action reads them.** Camera Controls and
+ * Race Admin migrate legacy values before they parse, so their descriptors
+ * carry the actions' own migrations (`migrate`); a Camera Controls dial that
+ * stores no Mode also reads the Mode the action resolves for it (#1806), not
+ * the schema's default.
+ *
+ * **Keys are literal.** {@link UsageCatalogKey} is the catalog's own key
+ * union, so `usageDescriptor("fuel-service")` in a registration compiles and a
+ * misspelt key does not.
  *
  * `usage-catalog.test.ts` holds every path to a closed enum in its schema,
  * every registration of the three plugins to a descriptor and back, and the
@@ -35,6 +45,8 @@ import { AiSpotterControlsSettings } from "./ai-spotter-controls/ai-spotter-cont
 import { AudioControlsSettings } from "./audio-controls/audio-controls-settings.js";
 import { BlackBoxSelectorSettings } from "./black-box-selector/black-box-selector.js";
 import { CameraControlsSettings } from "./camera-controls/camera-controls.js";
+import { resolvedDialMode, withDialMode } from "./camera-controls/camera-dial-default.js";
+import { migrateFocusOnExitingToMostExciting } from "./camera-controls/migrate-focus-on-exiting.js";
 import { CameraEditorAdjustmentsSettings } from "./camera-editor-adjustments/camera-editor-adjustments.js";
 import { CameraEditorControlsSettings } from "./camera-editor-controls/camera-editor-controls.js";
 import { CarControlSettings } from "./car-control/car-control.js";
@@ -47,6 +59,7 @@ import { LookDirectionSettings } from "./look-direction/look-direction.js";
 import { MediaCaptureSettings } from "./media-capture/media-capture.js";
 import { Settings as PitCrewSettings } from "./pit-crew/pit-crew.js";
 import { PitQuickActionsSettings } from "./pit-quick-actions/pit-quick-actions.js";
+import { migrateUseViewedCarToDriverTarget } from "./race-admin/migrate-use-viewed-car.js";
 import { RaceAdminSettings } from "./race-admin/race-admin.js";
 import { ReplayControlSettings } from "./replay-control/replay-control.js";
 import { ReplayMarkersSettings } from "./replay-markers/replay-markers-settings.js";
@@ -88,15 +101,41 @@ function keyedWithDial(settings: UsageActionDescriptor["settings"], key: string)
   return Object.freeze({ settings, mode: commsMode(key), dialMode: commsMode(`${key}-dial`) });
 }
 
+/** A key and dial action whose dial only rotates: its comms entry names a control-less `dial.rotation`. */
+function keyedWithModelessDial(settings: UsageActionDescriptor["settings"], key: string): UsageActionDescriptor {
+  return Object.freeze({ settings, mode: commsMode(key), dialMode: null });
+}
+
+/** An action's own stored-settings migration, as a descriptor carries it. */
+type Migration = NonNullable<UsageActionDescriptor["migrate"]>;
+
+/**
+ * Camera Controls' stored settings as the action reads them: the legacy
+ * `focus-on-exiting` target renamed (its `parseSettings`), and on a dial that
+ * stores no Mode, the Mode the action resolves for it (#1806), judged from the
+ * settings as delivered, before the base stamps them.
+ */
+const migrateCameraControls: Migration = (raw, surface) => {
+  const { migrated } = migrateFocusOnExitingToMostExciting(raw);
+
+  return surface === "dial" ? withDialMode(migrated, resolvedDialMode(raw)) : migrated;
+};
+
+/** Race Admin's stored settings as the action reads them: a legacy `useViewedCar` mapped to `driverTarget`. */
+const migrateRaceAdmin: Migration = (raw) => migrateUseViewedCarToDriverTarget(raw).migrated;
+
 /** Camera Controls, under both its UUIDs. */
-const CAMERA_CONTROLS = keyedWithDial(CameraControlsSettings, "camera-focus");
+const CAMERA_CONTROLS: UsageActionDescriptor = Object.freeze({
+  ...keyedWithDial(CameraControlsSettings, "camera-focus"),
+  migrate: migrateCameraControls,
+});
 
 /**
  * Every registered action's descriptor, by action key (`usageKeyOf(uuid)`).
  * The Stream Deck-only Switch Profile is here too: a key absent from a host's
  * registrations is simply never looked up there.
  */
-export const USAGE_CATALOG: Readonly<Record<string, UsageActionDescriptor>> = Object.freeze({
+const CATALOG = {
   "ai-spotter-controls": keyed(AiSpotterControlsSettings, "ai-spotter-controls"),
   "audio-controls": keyedWithDial(AudioControlsSettings, "audio-controls"),
   "black-box-selector": keyedWithDial(BlackBoxSelectorSettings, "black-box-selector"),
@@ -120,10 +159,10 @@ export const USAGE_CATALOG: Readonly<Record<string, UsageActionDescriptor>> = Ob
   // No comms entry: Pit Crew drives the plugin's own audio, never iRacing.
   "pit-crew": Object.freeze({ settings: PitCrewSettings, mode: "mode" }),
   "pit-quick-actions": keyed(PitQuickActionsSettings, "pit-quick-actions"),
-  "race-admin": keyed(RaceAdminSettings, "race-admin"),
+  "race-admin": Object.freeze({ ...keyed(RaceAdminSettings, "race-admin"), migrate: migrateRaceAdmin }),
   "replay-control": keyedWithDial(ReplayControlSettings, "replay-control"),
   // The dial's comms entry names a control-less `dial.rotation`: the dial has no mode field.
-  "replay-markers": keyed(ReplayMarkersSettings, "replay-markers"),
+  "replay-markers": keyedWithModelessDial(ReplayMarkersSettings, "replay-markers"),
   "replay-navigation": keyed(ReplayNavigationSettings, "replay-navigation"),
   "replay-speed": keyed(ReplaySpeedSettings, "replay-speed"),
   "replay-transport": keyed(ReplayTransportSettings, "replay-transport"),
@@ -137,7 +176,7 @@ export const USAGE_CATALOG: Readonly<Record<string, UsageActionDescriptor>> = Ob
   "setup-hybrid": keyedWithDial(SetupHybridSettings, "setup-hybrid"),
   "setup-traction": keyedWithDial(SetupTractionSettings, "setup-traction"),
   // The dial's comms entry names a control-less `dial.rotation`: the dial has no mode field.
-  "splits-delta-cycle": keyed(SplitsDeltaCycleSettings, "splits-delta-cycle"),
+  "splits-delta-cycle": keyedWithModelessDial(SplitsDeltaCycleSettings, "splits-delta-cycle"),
   // No mode: a key holds one profile name, which is free text and never reported.
   "switch-profile": Object.freeze({ settings: SwitchProfileSettings }),
   "telemetry-control": keyed(TelemetryControlSettings, "telemetry-control"),
@@ -146,11 +185,27 @@ export const USAGE_CATALOG: Readonly<Record<string, UsageActionDescriptor>> = Ob
   "tire-service": keyed(TireServiceSettings, "tire-service"),
   "toggle-ui-elements": keyed(ToggleUiElementsSettings, "toggle-ui-elements"),
   "view-adjustment": keyedWithDial(ViewAdjustmentSettings, "view-adjustment"),
-});
+} as const satisfies Record<string, UsageActionDescriptor>;
+
+/** Every action key the catalog has a descriptor for: a literal union, so a misspelt key fails to compile. */
+export type UsageCatalogKey = keyof typeof CATALOG;
+
+/** The catalog, frozen, descriptors included. */
+export const USAGE_CATALOG: Readonly<Record<UsageCatalogKey, UsageActionDescriptor>> = Object.freeze(CATALOG);
+
+/** The descriptor of the action key `key`, for a registration: `usage: usageDescriptor("fuel-service")`. */
+export function usageDescriptor(key: UsageCatalogKey): UsageActionDescriptor {
+  return USAGE_CATALOG[key];
+}
+
+/** Whether `key` is an action key of the catalog: an own key, never an inherited name. */
+export function isUsageCatalogKey(key: string): key is UsageCatalogKey {
+  return Object.hasOwn(USAGE_CATALOG, key);
+}
 
 /** The descriptor of the action registered under `uuid`, or `undefined` for an unknown one. */
 export function usageDescriptorFor(uuid: string): UsageActionDescriptor | undefined {
   const key = usageKeyOf(uuid);
 
-  return Object.hasOwn(USAGE_CATALOG, key) ? USAGE_CATALOG[key] : undefined;
+  return isUsageCatalogKey(key) ? USAGE_CATALOG[key] : undefined;
 }
