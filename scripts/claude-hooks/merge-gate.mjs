@@ -19,6 +19,7 @@ import {
   cmd,
   COMMAND_LEAD,
   has,
+  inNonPosixString,
   literal,
   matchesAt,
   pipeReading,
@@ -163,16 +164,32 @@ const MERGE_AT = cmd(/gh\s+pr\s+merge\b/);
  * -exec`, or as the first word a fed shell runs (`bash -c 'gh pr merge 5'`,
  * `echo 'gh pr merge 5' | bash`). A mention as an argument is none: `echo gh
  * pr merge 1603`, a `git log -- gh pr merge 1603`, or a grep for it beside a
- * `bash $SCRIPT`, which used to move #1603's card. A command a shell with no
- * `>|` may read is read with every `|` a pipe ({@link pipeReading}, #1821),
- * a reading `checkBash` judged its merge in too.
+ * `bash $SCRIPT`, which used to move #1603's card.
+ *
+ * Each merge is read in the reading of the shell that runs it (#1821): one
+ * inside a string the command hands to a shell with no `>|` ({@link
+ * inNonPosixString}: `cmd /c "… ^>|gh pr merge 7"`) in the reading with
+ * every `|` a pipe ({@link pipeReading}), every other one in the typed
+ * reading, where bash's own `>|` is a redirection
+ * (`>| /dev/null gh pr merge 7; pwsh -c …`). The first merge either finds, by
+ * position, is the one; they never claim the same position. Reading the whole
+ * command in one of the two once lost the other's merges.
  */
 export function firstMerge(typed) {
-  const command = readByNonPosixShell(typed) ? pipeReading(typed) : typed;
+  const pipes = readByNonPosixShell(typed) ? pipeReading(typed) : undefined;
+  const typedMerge = firstMergeIn(typed, (at) => pipes === undefined || !inNonPosixString(typed, at));
+  const pipeMerge = pipes === undefined ? undefined : firstMergeIn(pipes, (at) => inNonPosixString(typed, at));
+  if (!pipeMerge) return typedMerge;
+  return !typedMerge || pipeMerge.index < typedMerge.index ? pipeMerge : typedMerge;
+}
+
+/** The first `gh pr merge` of `command` whose program word starts at a view index `mine` accepts ({@link firstMerge}). */
+function firstMergeIn(command, mine) {
   const { text, flat } = view(command);
   for (const m of matchesAt(command, MERGE_AT)) {
     // From the start of the program word, so its raw text is read whole (#1606).
     const start = programStart(command, m.program);
+    if (!mine(start)) continue;
     const rest = text.slice(start).search(CHAIN_AND_BACKGROUND);
     let end = rest < 0 ? text.length : start + rest;
     // A merge inside a string a shell runs ends at that string's close (#1634).

@@ -1946,4 +1946,16 @@ describe("a merge with a >| redirection (#1821)", () => {
     expect(firstMerge("pwsh -Command 'echo x `>|gh pr merge 7 --squash'")).toMatchObject({ ref: "7" });
     expect(firstMerge(`echo x >| gh pr merge 7 --squash`)).toBeUndefined();
   });
+
+  // The CodeRabbit CLI on 4601243c3: each merge is read in the reading of the
+  // shell that runs it, so a merge bash runs after its own `>|` is followed
+  // in a command that also names pwsh.
+  it("reads each merge in the reading of the shell that runs it", () => {
+    expect(firstMerge(">| /dev/null gh pr merge 7 --squash; pwsh -Command true")).toMatchObject({
+      ref: "7",
+      index: 13,
+    });
+    expect(firstMerge(`cmd /c ver; 2>| err.log gh pr merge 8 --squash`)).toMatchObject({ ref: "8" });
+    expect(firstMerge(`pwsh -Command 'echo x \`>|gh pr merge 9'; echo y >| gh pr merge 7`)).toMatchObject({ ref: "9" });
+  });
 });

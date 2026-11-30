@@ -175,4 +175,14 @@ describe("the post-hook's repository readers read past a >| redirection (#1821)"
     expect(repos(`gh issue create --title x >| y -R other/repo; bash -c true`)).toEqual(["other/repo"]);
     expect(repos(powershellAsBash("gh issue create --title x `>| y -R other/repo"))).toEqual([undefined]);
   });
+
+  // The CodeRabbit CLI on 4601243c3: a create a shell's string runs ends at
+  // that string's close; the words after it are the shell's `$0` and
+  // positional parameters, never the create's.
+  it("ends a create a shell's string runs at the string's close, a -R inside it read", () => {
+    expect(repos(`bash -c 'gh issue create --title x --body y >| out.log' _ -R other/repo`)).toEqual([undefined]);
+    expect(repos(`bash -c 'gh issue create --title x' _ -R other/repo`)).toEqual([undefined]);
+    expect(repos(`bash -c 'gh issue create -R other/repo'`)).toEqual(["other/repo"]);
+    expect(repos(`bash -c 'gh issue create -R other/repo >| out.log' _ -R third/repo`)).toEqual(["other/repo"]);
+  });
 });

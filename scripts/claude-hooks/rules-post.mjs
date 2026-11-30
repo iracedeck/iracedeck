@@ -3,7 +3,7 @@
  * next" or "what the model must be told". The entry points in
  * `post-edit.mjs` / `post-bash.mjs` execute them.
  */
-import { BAR, inNonPosixString, pipeReading } from "./shell-lexer.mjs";
+import { BAR, inNonPosixString, pipeReading, stringEnd } from "./shell-lexer.mjs";
 
 /**
  * Generators whose committed output a freshness test guards. Editing the
@@ -299,14 +299,20 @@ export function mergeRepo(merge, envRepo) {
  * is found too; that one is read with every `|` a pipe (`inNonPosixString`,
  * `pipeReading`), as cmd.exe and PowerShell read the `|` after their escaped
  * `^>` and `` `> ``.
+ *
+ * A create such a string runs ends at the string's close (`stringEnd`, as
+ * `firstMerge` ends a merge): the words after it are the shell's `$0` and
+ * positional parameters (`bash -c 'gh issue create …' _ -R o/r`), and a
+ * `-R` inside it is read up to that quote.
  */
 export function issueCreateRepos(command, masked = command) {
   const typedRaw = String(command ?? "");
   const typedText = String(masked ?? "");
   return [...typedText.matchAll(/\bgh\s+issue\s+create\b/g)].map((m) => {
     const pipes = inNonPosixString(typedRaw, m.index);
-    const raw = pipes ? pipeReading(typedRaw) : typedRaw;
-    const text = pipes ? pipeReading(typedText) : typedText;
+    const close = stringEnd(typedRaw, m.index) ?? typedRaw.length;
+    const raw = (pipes ? pipeReading(typedRaw) : typedRaw).slice(0, close);
+    const text = (pipes ? pipeReading(typedText) : typedText).slice(0, close);
     const start = m.index + m[0].length;
     const stop = text.slice(start).search(CREATE_END);
     const end = stop < 0 ? text.length : start + stop;
