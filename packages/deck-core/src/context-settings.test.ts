@@ -841,6 +841,219 @@ describe("ContextSettings", () => {
       expect(host.settings.parkedCount).toBe(0);
       host.expectNoHandlerErrors();
     });
+
+    describe("the replay (#1824)", () => {
+      /**
+       * Appearance 1's appear is held while a settings change S1 arrives, then
+       * writes three updaters, which park behind S1. S1's receive replays the
+       * first, whose send hangs; the other two are still parked.
+       */
+      async function hangFirstReplay(host: OrderedHost) {
+        const held = gate();
+        const first = vi.fn(put("first", 1));
+        const second = vi.fn(put("second", 2));
+        const third = vi.fn(put("third", 3));
+
+        host.appear("ctx", { mode: "one" }, async (ev) => {
+          await held.promise;
+
+          for (const updater of [first, second, third]) await host.settings.update(ev, updater);
+        });
+        host.piWrite("ctx", { mode: "one", car: 1 });
+        host.holdSends = true;
+        held.open();
+        await settle();
+        host.holdSends = false;
+
+        expect(host.sent).toEqual([{ mode: "one", car: 1, first: 1 }]);
+        expect(first).toHaveBeenCalledOnce();
+        expect(second).not.toHaveBeenCalled();
+        expect(host.settings.parkedCount).toBe(1);
+
+        return { first, second, third };
+      }
+
+      it("(b) a replay whose send never settles holds only itself: the next settings event replays the rest in order", async () => {
+        const host = new OrderedHost();
+        const { first, second, third } = await hangFirstReplay(host);
+
+        // A settings change S2 queues behind the hung S1, which the order abandons.
+        host.piWrite("ctx", { ...host.stored.get("ctx"), car: 2 });
+        await vi.advanceTimersByTimeAsync(CONTEXT_EVENT_WAIT_LIMIT_MS);
+        await settle();
+
+        expect(host.sent).toEqual([
+          { mode: "one", car: 1, first: 1 },
+          { mode: "one", car: 2, first: 1, second: 2 },
+          { mode: "one", car: 2, first: 1, second: 2, third: 3 },
+        ]);
+        expect(host.settings.parkedCount).toBe(0);
+
+        // The hung send settles at last: S1's receive, now superseded, writes nothing twice.
+        host.releaseSends();
+        await settle();
+
+        expect(host.sent).toHaveLength(3);
+        expect(first).toHaveBeenCalledOnce();
+        expect(second).toHaveBeenCalledOnce();
+        expect(third).toHaveBeenCalledOnce();
+        host.expectNoHandlerErrors();
+      });
+
+      it("(b) a receive a newer settings change overtakes mid-loop stops, and the newer one replays the rest in order", async () => {
+        const host = new OrderedHost();
+        const { second, third } = await hangFirstReplay(host);
+
+        // S2 arrives while S1's first replay is still in flight, then that send settles.
+        host.piWrite("ctx", { ...host.stored.get("ctx"), car: 2 });
+        host.releaseSends();
+        await settle();
+
+        expect(host.logger.debug).toHaveBeenCalledWith(
+          "Re-ran 1 parked settings write(s) for ctx on its new settings; 2 left parked for a newer settings event",
+        );
+        expect(host.logger.debug).toHaveBeenCalledWith(
+          "Re-ran 2 parked settings write(s) for ctx on its new settings; 0 left parked for a newer settings event",
+        );
+        expect(host.sent).toEqual([
+          { mode: "one", car: 1, first: 1 },
+          { mode: "one", car: 2, first: 1, second: 2 },
+          { mode: "one", car: 2, first: 1, second: 2, third: 3 },
+        ]);
+        expect(second).toHaveBeenCalledOnce();
+        expect(third).toHaveBeenCalledOnce();
+        expect(host.settings.parkedCount).toBe(0);
+        host.expectNoHandlerErrors();
+      });
+
+      it("(a) a receive of appearance 1 hung past the limit writes none of its tail into appearance 2", async () => {
+        const host = new OrderedHost();
+        const { second, third } = await hangFirstReplay(host);
+
+        host.disappear("ctx");
+        host.appear("ctx", { mode: "two" });
+        await vi.advanceTimersByTimeAsync(CONTEXT_EVENT_WAIT_LIMIT_MS);
+        await settle();
+
+        // S1's send settles after the re-appear, and S1's receive resumes.
+        host.releaseSends();
+        await settle();
+        host.piWrite("ctx", { mode: "two", car: 2 });
+        await settle();
+
+        expect(second).not.toHaveBeenCalled();
+        expect(third).not.toHaveBeenCalled();
+        expect(host.sent).toEqual([{ mode: "one", car: 1, first: 1 }]);
+        expect(host.stored.get("ctx")).toEqual({ mode: "two", car: 2 });
+        expect(host.settings.get("ctx")).toEqual({ mode: "two", car: 2 });
+        expect(host.settings.parkedCount).toBe(0);
+        host.expectNoHandlerErrors();
+      });
+
+      it("(a) the steal: appearance 1's resumed receive takes none of appearance 2's parked writes", async () => {
+        const host = new OrderedHost();
+        const { second, third } = await hangFirstReplay(host);
+        const pressed = gate();
+        const finished = gate();
+        const later = vi.fn(put("later", 1));
+
+        host.disappear("ctx");
+        host.appear("ctx", { mode: "two" });
+        await vi.advanceTimersByTimeAsync(CONTEXT_EVENT_WAIT_LIMIT_MS);
+        await settle();
+
+        // Appearance 2: an input writes while a settings change S2 is queued
+        // behind it, so its write parks for S2, and the input is still running.
+        host.input("ctx", async (ev) => {
+          await pressed.promise;
+          void host.settings.update(ev, later);
+          await finished.promise;
+        });
+        host.piWrite("ctx", { mode: "two", car: 2 });
+        pressed.open();
+        await settle();
+
+        expect(host.settings.parkedCount).toBe(1);
+
+        // S1's send settles and its receive resumes: it takes nothing.
+        host.releaseSends();
+        await settle();
+
+        expect(later).not.toHaveBeenCalled();
+        expect(host.settings.parkedCount).toBe(1);
+
+        // The input ends, S2 runs, and replays appearance 2's write onto S2.
+        finished.open();
+        await settle();
+
+        expect(later).toHaveBeenCalledOnce();
+        expect(second).not.toHaveBeenCalled();
+        expect(third).not.toHaveBeenCalled();
+        expect(host.sent).toEqual([
+          { mode: "one", car: 1, first: 1 },
+          { mode: "two", car: 2, later: 1 },
+        ]);
+        expect(host.settings.parkedCount).toBe(0);
+        host.expectNoHandlerErrors();
+      });
+    });
+  });
+
+  it("(b) a receive re-runs at most the writes parked when it started; one parked meanwhile waits for the next settings event", async () => {
+    // Hand-built tokens: they let a write park while a loop runs and its own
+    // event is not superseded, a schedule the real order makes only where the
+    // loop would stop anyway. The bound keeps the loop finite regardless.
+    const logger = createLogger();
+    const settings = new ContextSettings(logger);
+    let releaseFirst: () => void = () => undefined;
+    const setSettings = vi
+      .fn<SetSettings>(async () => undefined)
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            releaseFirst = resolve;
+          }),
+      );
+    const { action } = fakeAction("ctx", setSettings);
+    const meanwhile = vi.fn(put("meanwhile", 1));
+
+    settings.appear(event(action, { mode: "a" }, () => true));
+    await settings.update(
+      event(action, {}, () => true),
+      put("first", 1),
+    );
+    await settings.update(
+      event(action, {}, () => true),
+      put("second", 2),
+    );
+
+    // S1's receive starts with two parked; its first re-run's send hangs.
+    const replaying = settings.receive(event(action, { mode: "b" }, () => false));
+
+    // Meanwhile the record takes an overtaken settings event and a write parks behind it.
+    await settings.receive(event(action, { mode: "c" }, () => true));
+    await settings.update(
+      event(action, {}, () => true),
+      meanwhile,
+    );
+    releaseFirst();
+    await replaying;
+
+    expect(setSettings.mock.calls.map(([s]) => s)).toEqual([
+      { mode: "b", first: 1 },
+      { mode: "c", second: 2 },
+    ]);
+    expect(meanwhile).not.toHaveBeenCalled();
+    expect(settings.parkedCount).toBe(1);
+    expect(logger.debug).toHaveBeenCalledWith(
+      "Re-ran 2 parked settings write(s) for ctx on its new settings; 1 left parked for a newer settings event",
+    );
+
+    await settings.receive(event(action, { mode: "d" }, () => false));
+
+    expect(meanwhile).toHaveBeenCalledOnce();
+    expect(setSettings).toHaveBeenLastCalledWith({ mode: "d", meanwhile: 1 });
+    expect(settings.parkedCount).toBe(0);
   });
 
   it("reads the logger through a function at each line, for an owner whose logger is replaced", async () => {

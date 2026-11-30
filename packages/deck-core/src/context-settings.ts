@@ -133,30 +133,54 @@ export class ContextSettings {
 
   /**
    * The host delivered new settings: they replace the record, with `ev`'s
-   * `isSuperseded` as its probe, then every write parked for the context is
-   * re-run against them, in the order it was parked, through {@link update}
-   * with `ev` — so one that is superseded again parks again for the next
-   * settings event. Resolves when the re-runs have been sent; never rejects.
+   * `isSuperseded` as its probe, then the writes parked for the context are
+   * re-run against them through {@link update} with `ev`, one at a time, in
+   * the order they were parked (#1824):
+   *
+   * - Each is taken off the queue only as it runs, so a re-run whose write
+   *   never settles holds only itself: the record has already taken its
+   *   result, and the rest stay parked for the context's next settings event.
+   * - The loop stops as soon as `ev` is superseded, leaving the rest parked in
+   *   their order for the newer settings event's own `receive`. That also
+   *   keeps a `receive` of an ended appearance, resuming late, from taking the
+   *   next appearance's parked writes, since an ended event is always
+   *   superseded.
+   * - It runs at most as many re-runs as were parked when it started; a write
+   *   parked meanwhile waits for the next settings event.
+   *
+   * A re-run that throws is warned and the next one still runs. Resolves when
+   * the re-runs have been sent; never rejects.
    */
   async receive(ev: IDeckEvent<unknown>): Promise<void> {
     const contextId = ev.action.id;
 
     this.take(ev);
 
-    const waiting = this.parked.get(contextId);
+    const count = this.parked.get(contextId)?.length ?? 0;
 
-    if (waiting === undefined) return;
+    if (count === 0) return;
 
-    this.parked.delete(contextId);
-    this.logger().debug(`Re-running ${waiting.length} parked settings write(s) for ${contextId} on its new settings`);
+    let replayed = 0;
 
-    for (const updater of waiting) {
+    while (replayed < count && ev.isSuperseded?.() !== true) {
+      const updater = this.takeParked(contextId);
+
+      if (updater === undefined) break;
+
+      replayed += 1;
+
       try {
         await this.update(ev, updater);
       } catch (err) {
         this.logger().warn(`A parked settings write for ${contextId} failed on its new settings: ${err}`);
       }
     }
+
+    const left = this.parked.get(contextId)?.length ?? 0;
+
+    this.logger().debug(
+      `Re-ran ${replayed} parked settings write(s) for ${contextId} on its new settings; ${left} left parked for a newer settings event`,
+    );
   }
 
   /** The context disappeared: its record, its probe and any parked write are dropped. */
@@ -265,6 +289,16 @@ export class ContextSettings {
 
     if (ev.isSuperseded === undefined) this.probes.delete(contextId);
     else this.probes.set(contextId, ev.isSuperseded);
+  }
+
+  /** The first updater parked for `contextId`, taken off its queue; `undefined` when none is. */
+  private takeParked(contextId: string): ContextSettingsUpdater | undefined {
+    const waiting = this.parked.get(contextId);
+    const updater = waiting?.shift();
+
+    if (waiting !== undefined && waiting.length === 0) this.parked.delete(contextId);
+
+    return updater;
   }
 
   /**
