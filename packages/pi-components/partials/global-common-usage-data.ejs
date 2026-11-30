@@ -1,0 +1,29 @@
+<%#
+  Common settings — Usage data (issue #1814, spec §6.2). Emits items only;
+  settings window only, as the card after Press Sounds on the General tab.
+
+  The toggle is an ordinary global checkbox bound to `usageDataEnabled`
+  (USAGE_DATA_ENABLED_KEY in @iracedeck/app-constants, pinned by
+  global-common-usage-data-partial.test.ts). It carries NO `default` attribute:
+  the setting defaults to off, and `default="false"` renders checked (the
+  truthy-attribute trap). The page never writes the asked marker or the consent
+  scope; the plugin stamps both when it sees the toggle change.
+
+  `ird-usage-data` shows the status, the "See exactly what's sent" viewer and
+  the Reset / Delete actions, all asked of the plugin. The wrapper's id is the
+  target of the Privacy pane's "Open the Usage data settings" jump.
+%>
+<div id="usage-data" class="ird-usage-card">
+  <sdpi-item label="Sharing">
+    <sdpi-checkbox setting="usageDataEnabled" label="Share usage data" global></sdpi-checkbox>
+  </sdpi-item>
+  <div class="ird-supporting-text">
+    Help shape iRaceDeck: a small daily summary of which actions, modes and features you use,
+    and a short anonymous note after each session. No names, no iRacing account or session
+    IDs, nothing you typed.
+  </div>
+  <ird-usage-data></ird-usage-data>
+  <p class="ird-usage-privacy">
+    <button class="ird-usage-link" type="button" data-jump="privacy">Read what is collected and why →</button>
+  </p>
+</div>

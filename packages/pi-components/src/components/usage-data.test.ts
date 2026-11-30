@@ -1,0 +1,405 @@
+// @vitest-environment jsdom
+import { USAGE_PREVIEW_PATH, type UsageDataPreview } from "@iracedeck/app-constants";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { SETTINGS_WINDOW_FLAG } from "./settings-window-context.js";
+import { asUsagePreview, formatUsageDate, PREVIEW_POLL_MS, statusLines, USAGE_DATA_COPY } from "./usage-data.js";
+
+const COLLECTING: UsageDataPreview = {
+  status: { state: "collecting", lastSentDate: "2026-11-27", erasePending: false, hasId: true },
+  nextSend: { schema: 1, install: [{ day: "2026-11-28" }], sessions: [] },
+  today: { day: "2026-11-29", presses: { "black-box": { "lap-timing": 3 } } },
+  lastSent: { date: "2026-11-27", envelope: { schema: 1, sessions: [{ track: "1" }] } },
+};
+
+const OFF: UsageDataPreview = {
+  status: { state: "off", lastSentDate: null, erasePending: false, hasId: false },
+  nextSend: null,
+  today: null,
+  lastSent: null,
+};
+
+/** A preview differing from COLLECTING in its status only. */
+const withStatus = (status: Partial<UsageDataPreview["status"]>, rest: Partial<UsageDataPreview> = {}) => ({
+  ...COLLECTING,
+  ...rest,
+  status: { ...COLLECTING.status, ...status },
+});
+
+let send: ReturnType<typeof vi.fn>;
+let fetchMock: ReturnType<typeof vi.fn>;
+
+function respondWith(body: unknown, ok = true): void {
+  fetchMock = vi.fn(async () => ({ ok, json: async () => body }));
+  vi.stubGlobal("fetch", fetchMock);
+}
+
+/** Let the fetch chain and its render settle. */
+const settle = async () => {
+  for (let i = 0; i < 3; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+};
+
+async function mount(): Promise<HTMLElement> {
+  const el = document.createElement("ird-usage-data");
+  document.body.appendChild(el);
+  await settle();
+
+  return el;
+}
+
+const text = (el: Element) => el.textContent ?? "";
+const statusTexts = (el: HTMLElement) => [...el.querySelectorAll(".ird-usage-status")].map(text);
+const byClass = (el: HTMLElement, className: string) => el.querySelector<HTMLButtonElement>(`.${className}`);
+
+async function click(el: HTMLElement | null): Promise<void> {
+  el?.click();
+  await settle();
+}
+
+beforeEach(() => {
+  (window as unknown as Record<string, unknown>)[SETTINGS_WINDOW_FLAG] = true;
+  send = vi.fn().mockResolvedValue(undefined);
+  (window as unknown as { SDPIComponents: unknown }).SDPIComponents = { streamDeckClient: { send } };
+  respondWith(COLLECTING);
+});
+
+afterEach(() => {
+  document.body.replaceChildren();
+  delete (window as unknown as Record<string, unknown>)[SETTINGS_WINDOW_FLAG];
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe("ird-usage-data", () => {
+  it("asks the plugin's preview route, with no parameters", async () => {
+    await mount();
+
+    expect(fetchMock).toHaveBeenCalled();
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(USAGE_PREVIEW_PATH);
+  });
+
+  it("is inert outside the settings window, where the route does not exist", async () => {
+    delete (window as unknown as Record<string, unknown>)[SETTINGS_WINDOW_FLAG];
+
+    const el = await mount();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(el.children).toHaveLength(0);
+  });
+
+  describe("the status line", () => {
+    it("says when something was last sent, as a day month year date", async () => {
+      expect(statusTexts(await mount())).toEqual(["Last sent: 27 Nov 2026"]);
+    });
+
+    it("says nothing was sent yet while collecting with no send", async () => {
+      respondWith(withStatus({ lastSentDate: null }));
+
+      expect(statusTexts(await mount())).toEqual(["Nothing sent yet"]);
+    });
+
+    it("says iracedeck.com paused collection", async () => {
+      respondWith(withStatus({ state: "paused" }));
+
+      expect(statusTexts(await mount())).toEqual(["Paused by iracedeck.com until the next update"]);
+    });
+
+    it("names a pending deletion, whether or not sharing is on", async () => {
+      respondWith({ ...OFF, status: { ...OFF.status, erasePending: true, hasId: true } });
+
+      expect(statusTexts(await mount())).toEqual([
+        "Deletion requested: it will be sent when iracedeck.com can be reached.",
+      ]);
+    });
+
+    it("puts a pending deletion above what sharing is doing", async () => {
+      respondWith(withStatus({ erasePending: true, lastSentDate: null }));
+
+      expect(statusTexts(await mount())).toEqual([USAGE_DATA_COPY.erasePending, USAGE_DATA_COPY.nothingSent]);
+    });
+
+    it("says nothing more while off: the unticked box already says it", async () => {
+      respondWith(OFF);
+
+      expect(statusTexts(await mount())).toEqual([]);
+    });
+
+    it("shows no status and no ID actions when the preview cannot be had", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => {
+          throw new Error("offline");
+        }),
+      );
+
+      const el = await mount();
+
+      expect(statusTexts(el)).toEqual([]);
+      expect(byClass(el, "ird-usage-reset")).toBeNull();
+      expect(byClass(el, "ird-usage-delete")).toBeNull();
+    });
+  });
+
+  describe("Reset my ID and Delete my data", () => {
+    it("offers both while sharing is on and there is an ID", async () => {
+      const el = await mount();
+
+      expect(text(byClass(el, "ird-usage-reset")!)).toBe("Reset my ID");
+      expect(text(byClass(el, "ird-usage-delete")!)).toBe("Delete my data");
+    });
+
+    it("offers neither when there is no ID", async () => {
+      respondWith(withStatus({ hasId: false }));
+
+      const el = await mount();
+
+      expect(byClass(el, "ird-usage-reset")).toBeNull();
+      expect(byClass(el, "ird-usage-delete")).toBeNull();
+    });
+
+    it("offers Delete but not Reset while off with a retired ID", async () => {
+      // Off, the install ID is already retired (§5.7): resetting would mint one
+      // for nothing, while deleting what was stored under it still matters.
+      respondWith({ ...OFF, status: { ...OFF.status, hasId: true } });
+
+      const el = await mount();
+
+      expect(byClass(el, "ird-usage-reset")).toBeNull();
+      expect(byClass(el, "ird-usage-delete")).not.toBeNull();
+    });
+
+    it("resets at once, with no confirm, naming only the event, and asks again", async () => {
+      const el = await mount();
+      const before = fetchMock.mock.calls.length;
+
+      await click(byClass(el, "ird-usage-reset"));
+
+      expect(send).toHaveBeenCalledExactlyOnceWith("sendToPlugin", { event: "usageDataReset" });
+      expect(el.querySelector(".ird-usage-confirm")).toBeNull();
+      expect(fetchMock.mock.calls.length).toBeGreaterThan(before);
+    });
+
+    it("asks before deleting, with the spec's words, and sends nothing until confirmed", async () => {
+      const el = await mount();
+
+      await click(byClass(el, "ird-usage-delete"));
+
+      expect(send).not.toHaveBeenCalled();
+      expect(text(el.querySelector(".ird-usage-confirm-text")!)).toBe(
+        "This asks iracedeck.com to delete every daily summary stored under this computer's IDs. Session notes carry no ID, so nothing can find them; they are deleted after 24 months.",
+      );
+      expect(text(byClass(el, "ird-usage-confirm-delete")!)).toBe("Delete");
+      expect(text(byClass(el, "ird-usage-confirm-cancel")!)).toBe("Cancel");
+    });
+
+    it("sends nothing on Cancel and closes the question", async () => {
+      const el = await mount();
+
+      await click(byClass(el, "ird-usage-delete"));
+      await click(byClass(el, "ird-usage-confirm-cancel"));
+
+      expect(send).not.toHaveBeenCalled();
+      expect(el.querySelector(".ird-usage-confirm")).toBeNull();
+    });
+
+    it("sends the erase on Delete, naming only the event, and asks again", async () => {
+      const el = await mount();
+      await click(byClass(el, "ird-usage-delete"));
+      const before = fetchMock.mock.calls.length;
+
+      await click(byClass(el, "ird-usage-confirm-delete"));
+
+      expect(send).toHaveBeenCalledExactlyOnceWith("sendToPlugin", { event: "usageDataErase" });
+      expect(el.querySelector(".ird-usage-confirm")).toBeNull();
+      expect(fetchMock.mock.calls.length).toBeGreaterThan(before);
+    });
+  });
+
+  describe("See exactly what's sent", () => {
+    async function openViewer(): Promise<HTMLElement> {
+      const el = await mount();
+      await click(byClass(el, "ird-usage-see"));
+
+      return el;
+    }
+
+    const tab = (el: HTMLElement, name: "next" | "last") =>
+      el.querySelector<HTMLButtonElement>(`.ird-usage-tab[data-tab="${name}"]`);
+    const panel = (el: HTMLElement) => el.querySelector(".ird-usage-panel")!;
+    const blocks = (el: HTMLElement) => [...el.querySelectorAll(".ird-usage-json")].map((pre) => JSON.parse(text(pre)));
+
+    it("is closed until asked, and says so on its button", async () => {
+      const el = await mount();
+      const see = byClass(el, "ird-usage-see")!;
+
+      expect(text(see)).toBe("See exactly what's sent");
+      expect(see.getAttribute("aria-expanded")).toBe("false");
+      expect(el.querySelector(".ird-usage-viewer")).toBeNull();
+
+      await click(see);
+
+      expect(byClass(el, "ird-usage-see")!.getAttribute("aria-expanded")).toBe("true");
+    });
+
+    it("opens on Next send: what would be sent now, then today's report marked as still collecting", async () => {
+      const el = await openViewer();
+
+      expect(tab(el, "next")!.getAttribute("aria-selected")).toBe("true");
+      expect([...panel(el).querySelectorAll(".ird-usage-heading")].map(text)).toEqual([
+        "Waiting to be sent",
+        "Today so far: still being collected, sent after the day ends",
+      ]);
+      expect(blocks(el)).toEqual([COLLECTING.nextSend, COLLECTING.today]);
+    });
+
+    it("pretty-prints the JSON", async () => {
+      const el = await openViewer();
+
+      expect(text(el.querySelector(".ird-usage-json")!)).toBe(JSON.stringify(COLLECTING.nextSend, null, 2));
+    });
+
+    it("shows the last accepted request and its date on Last sent", async () => {
+      const el = await openViewer();
+
+      await click(tab(el, "last"));
+
+      expect(text(panel(el).querySelector(".ird-usage-heading")!)).toBe("Sent 27 Nov 2026");
+      expect(blocks(el)).toEqual([COLLECTING.lastSent?.envelope]);
+    });
+
+    it("says when nothing is waiting and nothing was sent", async () => {
+      respondWith(withStatus({ lastSentDate: null }, { nextSend: null, today: null, lastSent: null }));
+      const el = await openViewer();
+
+      expect(text(panel(el))).toBe("Nothing is waiting to be sent.");
+
+      await click(tab(el, "last"));
+
+      expect(text(panel(el))).toBe("Nothing sent yet");
+    });
+
+    it("shows only the off note while sharing is off", async () => {
+      respondWith(OFF);
+      const el = await openViewer();
+
+      expect(text(el.querySelector(".ird-usage-viewer")!)).toBe("Nothing is collected while sharing is off.");
+      expect(el.querySelector(".ird-usage-tab")).toBeNull();
+    });
+
+    it("says it cannot show anything when the route fails or answers something else", async () => {
+      for (const respond of [() => respondWith({}, false), () => respondWith({ status: { state: "weird" } })]) {
+        document.body.replaceChildren();
+        respond();
+
+        const el = await openViewer();
+
+        expect(text(el.querySelector(".ird-usage-viewer")!)).toBe("What's sent can't be shown right now.");
+      }
+    });
+
+    it("renders report values as text, never as markup", async () => {
+      respondWith({ ...COLLECTING, nextSend: { name: "<img src=x onerror=alert(1)>" } });
+      const el = await openViewer();
+
+      expect(el.querySelector("img")).toBeNull();
+      expect(text(el.querySelector(".ird-usage-json")!)).toContain("<img src=x onerror=alert(1)>");
+    });
+  });
+
+  describe("staying current", () => {
+    it("asks again on every poll tick while its pane is open", async () => {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      await mount();
+      const before = fetchMock.mock.calls.length;
+
+      vi.advanceTimersByTime(PREVIEW_POLL_MS);
+      await settle();
+
+      expect(fetchMock.mock.calls.length).toBe(before + 1);
+    });
+
+    it("does not ask while its pane is hidden", async () => {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      const pane = document.createElement("section");
+      pane.hidden = true;
+      document.body.appendChild(pane);
+      const el = document.createElement("ird-usage-data");
+      pane.appendChild(el);
+      await settle();
+
+      vi.advanceTimersByTime(PREVIEW_POLL_MS * 3);
+      await settle();
+
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("picks up a change on the next tick (the checkbox above it gets no settings echo)", async () => {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      respondWith(OFF);
+      const el = await mount();
+
+      expect(statusTexts(el)).toEqual([]);
+
+      fetchMock.mockImplementation(async () => ({ ok: true, json: async () => withStatus({ lastSentDate: null }) }));
+      vi.advanceTimersByTime(PREVIEW_POLL_MS);
+      await settle();
+
+      expect(statusTexts(el)).toEqual(["Nothing sent yet"]);
+    });
+
+    it("stops polling once removed", async () => {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      const el = await mount();
+      el.remove();
+      const before = fetchMock.mock.calls.length;
+
+      vi.advanceTimersByTime(PREVIEW_POLL_MS * 3);
+      await settle();
+
+      expect(fetchMock.mock.calls.length).toBe(before);
+    });
+  });
+});
+
+describe("formatUsageDate", () => {
+  it.each([
+    ["2026-11-27", "27 Nov 2026"],
+    ["2026-01-05", "5 Jan 2026"],
+    ["2026-12-31", "31 Dec 2026"],
+  ])("formats %s as %s, whatever the viewer's time zone", (input, expected) => {
+    expect(formatUsageDate(input)).toBe(expected);
+  });
+
+  it.each(["2026-13-01", "2026-00-10", "2026-11-00", "27.11.2026", ""])("shows %j as it came", (input) => {
+    expect(formatUsageDate(input)).toBe(input);
+  });
+});
+
+describe("asUsagePreview", () => {
+  it("accepts the contract's shape", () => {
+    expect(asUsagePreview(COLLECTING)).toEqual(COLLECTING);
+    expect(asUsagePreview(OFF)).toEqual(OFF);
+  });
+
+  it.each([
+    ["null", null],
+    ["a string", "off"],
+    ["no status", { nextSend: null }],
+    ["an unknown state", { ...OFF, status: { ...OFF.status, state: "unavailable" } }],
+    ["a non-string date", { ...OFF, status: { ...OFF.status, lastSentDate: 20261127 } }],
+    ["a non-boolean flag", { ...OFF, status: { ...OFF.status, hasId: "yes" } }],
+    ["a dateless last send", { ...OFF, lastSent: { envelope: {} } }],
+  ])("refuses %s", (_label, body) => {
+    expect(asUsagePreview(body)).toBeUndefined();
+  });
+
+  it("reads absent bodies as nothing", () => {
+    expect(asUsagePreview({ status: OFF.status, lastSent: null })).toEqual(OFF);
+  });
+});
+
+describe("statusLines", () => {
+  it("is empty while off with nothing pending", () => {
+    expect(statusLines(OFF)).toEqual([]);
+  });
+});

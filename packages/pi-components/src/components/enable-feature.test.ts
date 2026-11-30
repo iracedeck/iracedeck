@@ -121,6 +121,34 @@ describe("ird-enable-feature", () => {
     });
   });
 
+  describe("the usage-data opt-in (#1814)", () => {
+    it("offers to share usage data while it is off", async () => {
+      settings = { usageDataEnabled: false };
+
+      expect(button(await mount("usage-data"))?.textContent).toBe("Share usage data");
+    });
+
+    it("asks the PLUGIN to turn it on, which also stamps the asked marker", async () => {
+      const el = await mount("usage-data");
+
+      button(el)?.click();
+
+      expect(send).toHaveBeenCalledExactlyOnceWith("sendToPlugin", { event: "enableFeature", feature: "usage-data" });
+    });
+
+    it("says where to see or change it once it is on, in either stored form", async () => {
+      for (const value of [true, "true"]) {
+        settings = { usageDataEnabled: value };
+        document.body.replaceChildren();
+
+        const el = await mount("usage-data");
+
+        expect(button(el), String(value)).toBeNull();
+        expect(el.textContent).toBe("Thanks. Usage data is on; see or change it under General → Usage data.");
+      }
+    });
+  });
+
   describe("the Focus iRacing Window suggestion", () => {
     it("renders nothing on a fresh install, where the setting already defaults on", async () => {
       // `.default(true)` since #930, so an absent value means ON. This is why

@@ -122,6 +122,10 @@ export { AutoSwitchNote } from "./auto-switch-note.js";
 // Callout Count - the "N of M on" count in each Race Engineer Callouts section summary (#1700)
 export { CalloutCount } from "./callout-count.js";
 
+// Usage data - the General tab's Usage data card body and the one-time ask above the panes (#1814)
+export { UsageData } from "./usage-data.js";
+export { UsageAsk } from "./usage-ask.js";
+
 // Shared Poller - one per-page polling interval with page-lifecycle cleanup
 export { createSharedPoller, installSharedPoller, POLL_INTERVAL_MS } from "./poller.js";
 

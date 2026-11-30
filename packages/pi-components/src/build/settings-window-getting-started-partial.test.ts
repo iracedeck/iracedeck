@@ -99,6 +99,14 @@ describe("settings-window-getting-started.ejs", () => {
     expect(render()).toContain('<ird-enable-feature feature="race-engineer">');
   });
 
+  it("renders the usage-data block as the one-press opt-in (#1814)", () => {
+    const data = {
+      sections: [{ title: "Help shape iRaceDeck", blocks: [{ type: "action", id: "enable-usage-data" }] }],
+    };
+
+    expect(render(data)).toContain('<ird-enable-feature feature="usage-data"></ird-enable-feature>');
+  });
+
   it("sends the reader to the What's New tab rather than binding the setting twice", () => {
     // Two sdpi controls bound to one key on one page go stale against each
     // other: the fake host deliberately skips the echo to whichever socket
