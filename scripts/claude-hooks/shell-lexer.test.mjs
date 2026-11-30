@@ -3648,4 +3648,66 @@ describe("joinContinuations reads a backslash-newline as bash does (#1849)", () 
     expect(join(lexer.crlfAsLf(text))).toBe("gh pr view 1 gh pr merge 1");
     expect(lexer.crlfAsLf("printf '%s' 'a\r\nb'\r\n")).toBe("printf '%s' 'a\nb'\n");
   });
+
+  // #1849 second read, each measured in Git Bash.
+  describe("the second read's round", () => {
+    it.each([
+      [
+        "`<<`",
+        `cat << ${C} EOF\nhi\nEOF\necho x # c ${C}gh pr merge 1`,
+        `cat <<  EOF\nhi\nEOF\necho x # c ${C}gh pr merge 1`,
+      ],
+      [
+        "`<<-`",
+        `cat <<-${C} EOF\nhi\n\tEOF\necho x # c ${C}gh pr merge 1`,
+        `cat <<- EOF\nhi\n\tEOF\necho x # c ${C}gh pr merge 1`,
+      ],
+    ])("a continuation then a blank before %s's delimiter keeps the delimiter whole", (_, text, joined) => {
+      // The delimiter is `EOF`, so the body ends at it and the comment after it keeps its continuation.
+      expect(join(text)).toBe(joined);
+    });
+
+    it.each([
+      ["inside single quotes", `cat <<EOF\n$(gh pr me'${C}'rge 1)\nEOF`, "cat <<EOF\n$(gh pr me''rge 1)\nEOF"],
+      ["inside an ANSI-C string", `cat <<EOF\n$(printf x $'a${C}b')\nEOF`, "cat <<EOF\n$(printf x $'ab')\nEOF"],
+      ["in a comment", `cat <<EOF\n$(echo x # c ${C}echo y)\nEOF`, "cat <<EOF\n$(echo x # c echo y)\nEOF"],
+      [
+        "in a quoted heredoc inside it",
+        `cat <<EOF\n$(cat <<'X'\na${C}b\nX\n)\nEOF`,
+        "cat <<EOF\n$(cat <<'X'\nab\nX\n)\nEOF",
+      ],
+    ])("an unquoted heredoc body loses its continuations %s within a substitution", (_, text, joined) => {
+      expect(join(text)).toBe(joined);
+    });
+
+    it("an unquoted heredoc body keeps a backslash a backslash escapes", () => {
+      const text = `cat <<EOF\n$(printf x 'a\\\\\nb')\nEOF`;
+      expect(join(text)).toBe(text);
+    });
+
+    it("a lex unsure of the quoting decides no continuation", () => {
+      // The case pattern's `)` reads as closing the `$(`, so the single quotes
+      // read as data: bash keeps this continuation, pwsh runs two statements.
+      const text = `echo "$(case a in a) pwsh -c 'gh pr view 1 ${C}gh pr merge 1' ;; esac)"`;
+      expect(lexer.readContinuations(text)).toEqual({ text, unsure: true });
+    });
+
+    it("an unsure lex whose cause changes no quoting still decides", () => {
+      // A case outside a substitution, and a heredoc never terminated.
+      expect(lexer.readContinuations(`case a in a) gh pr ${C}merge 1;; esac`)).toEqual({
+        text: "case a in a) gh pr merge 1;; esac",
+        unsure: false,
+      });
+      expect(lexer.readContinuations(`case a in a) echo 'p ${C}q';; esac`)).toEqual({
+        text: `case a in a) echo 'p ${C}q';; esac`,
+        unsure: false,
+      });
+      expect(lexer.readContinuations(`cat <<EOF\na${C}b`)).toEqual({ text: "cat <<EOF\nab", unsure: false });
+    });
+
+    it("a string whose join no sure lex decided marks the view", () => {
+      expect(lexer.unsureContinuation(`bash -c 'echo "$(case a in a) x ;; esac)" ${C}y'`)).toBe(true);
+      expect(lexer.unsureContinuation(`bash -c 'gh pr ${C}merge 1'`)).toBe(false);
+    });
+  });
 });

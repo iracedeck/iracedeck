@@ -566,4 +566,12 @@ describe("a shell wrapper's string is read with its line continuations joined (#
     // there too (#1849 review).
     expect(kinds("bash -c 'cd ../ir-\\\r\n5 && pnpm dev:voices'")).toEqual(["relink"]);
   });
+
+  // #1849 second read: which lines bash joins is unknown where the lex is not
+  // sure of the quoting, so the reader says what it runs is unknown.
+  it("names a script's bash string whose continuations no sure lex decided as unread", () => {
+    const kinds = (hop) => deckFindings("pnpm hop", ROOT, ctx({ hop }, LINKED), BASH).map((f) => f.kind);
+    expect(kinds(`bash -c 'echo "$(case a in a) x ;; esac)" ${C}pnpm dev:voices'`)).toContain("unread");
+    expect(kinds(`bash -c 'echo "$(case a in a) x ;; esac)"; pnpm dev:voices'`)).not.toContain("unread");
+  });
 });

@@ -6602,4 +6602,42 @@ describe("a line continuation is read as bash joins it (#1849)", () => {
     expect(v).not.toMatch(/spliced/);
     expect(deny(`sh -c 'nice g${C}h pr merge 1'`)).toMatch(/runs under `nice`/);
   });
+
+  // #1849 second read, each measured in Git Bash.
+  describe("the second read's round", () => {
+    const MERGE_DENY = /`gh pr merge`|the PR "1"/;
+    const UNSURE = /cannot lex surely/;
+
+    it.each([
+      ["<< ", "EOF"],
+      ["<<-", "\tEOF"],
+    ])("a continuation then a blank before the delimiter of %s keeps the comment after the body its own", (op, end) => {
+      // The body ends at `EOF`; the comment's continuation is bash's to keep, so the merge runs.
+      expect(deny(`cat ${op}${C} EOF\nhi\n${end}\necho x # c ${C}gh pr merge 1`)).toMatch(MERGE_DENY);
+    });
+
+    it("a continuation no sure lex decided refuses the command", () => {
+      // The case pattern's `)` reads as closing the `$(`; bash keeps the
+      // continuation in the single quotes, and pwsh runs the merge as a statement.
+      expect(deny(`echo "$(case a in a) pwsh -c 'gh pr view 1 ${C}gh pr merge 1' ;; esac)"`)).toMatch(UNSURE);
+      // A comment's continuation beside a split verb, after such a case: the
+      // raw text and every join of it would both miss the merge.
+      expect(deny(`echo "$(case a in a) echo "q'" ;; esac; # c ${C}gh pr me${C}rge 1; echo '"')"`)).toMatch(UNSURE);
+      // In a string a shell runs, and under PowerShell.
+      expect(deny(`bash -c 'echo "$(case a in a) x ;; esac)" ${C}y'`)).toMatch(UNSURE);
+      expect(deny(`bash -c 'echo "$(case a in a) x ;; esac)" ${C}y'`, ctx({ shell: POWERSHELL }))).toMatch(UNSURE);
+    });
+
+    it("an unsure lex whose cause changes no quoting is still joined", () => {
+      expect(deny(`case a in a) gh pr ${C}merge 1;; esac`)).toMatch(MERGE_DENY);
+      passes(`case a in a) echo 'p ${C}q';; esac`);
+    });
+
+    it("an unquoted heredoc body is joined inside a substitution's single quotes", () => {
+      expect(deny(`cat <<EOF\n$(g'${C}'h pr merge 1)\nEOF`)).toMatch(MERGE_DENY);
+      expect(asks(`cat <<EOF\n$(git push '--ta${C}gs')\nEOF`)).toMatch(/release/);
+      // A quoted body keeps them.
+      passes(`cat <<'EOF'\n$(git push '--ta${C}gs')\nEOF`);
+    });
+  });
 });

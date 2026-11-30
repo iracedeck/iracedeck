@@ -59,11 +59,11 @@ import {
   commandWordsRaw,
   crlfAsLf,
   excuseDecodedHit,
-  joinContinuations,
   matchesAt,
   POWERSHELL,
   powershellAsBash,
   readCommand,
+  readContinuations,
   refusedForms,
   resolveDir,
   RUNNER_STRING_FORM,
@@ -1109,8 +1109,16 @@ function deckReach(c, cwd, ctx, shell, trail, lostDir = false) {
         }
         // A lifecycle script is named in the path ({@link bodyLines}).
         const via = step ? `\`${run.label}\` → \`${step}\`` : `\`${run.label}\``;
-        for (const [text, lineShell, second] of lineReadings(line, as)) {
+        for (const [text, lineShell, second, unsure] of lineReadings(line, as)) {
           const before = found.length;
+          // A line continuation no sure lex decided: which lines its shell
+          // joins, so what it runs, is unknown (#1849, `keptAfterJoin` in `shell-lexer.mjs`).
+          if (unsure)
+            finding(
+              `${via} ${FINDING_KINDS.unread} (a line continuation the hook cannot lex surely), so what it runs is unknown`,
+              "unread",
+              run.repeats,
+            );
           // The stopping rule judges the typed command only: a form it refuses in
           // a text read here — a shell's string, a script's body, a rollup hook —
           // runs what the hook cannot read, so it asks, naming the form (#1659).
@@ -1358,7 +1366,9 @@ function selectedRuns(run, ctx, found) {
  */
 function lineAs(line, as) {
   if (as === POWERSHELL) return [powershellAsBash(line), POWERSHELL];
-  return [as === BASH ? joinContinuations(line) : line.replace(/\\/g, "/"), BASH];
+  if (as !== BASH) return [line.replace(/\\/g, "/"), BASH];
+  const { text, unsure } = readContinuations(line);
+  return unsure ? [text, BASH, false, true] : [text, BASH];
 }
 
 /**
@@ -1378,9 +1388,10 @@ function lineReadings(line, as) {
     const reading = lineAs(text, as);
     readings.push(reading);
     const joined = as === BASH ? undefined : bashStringsContinued(text, reading[0]);
-    if (joined !== undefined) readings.push(lineAs(joined, as));
+    if (joined?.unsure) reading[3] = true;
+    if (joined !== undefined) readings.push(lineAs(joined.text, as));
   }
-  return readings.map((r, k) => (k ? [...r, true] : r));
+  return readings.map((r, k) => [r[0], r[1], k > 0, Boolean(r[3])]);
 }
 
 /**
