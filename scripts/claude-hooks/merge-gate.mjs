@@ -598,10 +598,16 @@ export function mergeGateVerdict(c, ctx) {
   const isBackMerge = /^release\//.test(pr.headRefName ?? "");
   const flag = (...f) => f.some((x) => merge.flags.has(x));
   const squash = flag("--squash", "-s");
-  const regular = flag("--merge", "-m", "--rebase", "-r");
-  if (isBackMerge && squash) problems.push("a release-branch back-merge is a regular merge (--merge), never a squash");
+  const rebase = flag("--rebase", "-r");
+  const regular = flag("--merge", "-m");
+  // A back-merge keeps the release branch's history (#1820): a rebase rewrites
+  // its commits as surely as a squash flattens them, and a merge naming no
+  // method leaves it to gh, which refuses or prompts, so only `--merge` passes.
+  if (isBackMerge && (squash || rebase))
+    problems.push("a release-branch back-merge is a regular merge (--merge), never a squash or a rebase");
+  else if (isBackMerge && !regular) problems.push("a release-branch back-merge is a regular merge: add `--merge`");
   if (!isBackMerge && !squash) problems.push("feature/fix PRs are squash-merged (--squash)");
-  if (!isBackMerge && regular) problems.push("feature/fix PRs are squash-merged, not --merge/--rebase");
+  if (!isBackMerge && (regular || rebase)) problems.push("feature/fix PRs are squash-merged, not --merge/--rebase");
   const admin = flag("--admin");
   // #1648: `--admin` skips the review checks; whether the PR is one the
   // bypass is for is judged last (`adminVerdict`), since it costs git and

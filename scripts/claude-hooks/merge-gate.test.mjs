@@ -88,6 +88,18 @@ describe("gh pr merge", () => {
     ));
   it("passes a release back-merge with --merge", () =>
     passes("gh pr merge 7 --merge", ctx({ prView: () => ({ ...green(), headRefName: "release/3.2" }) })));
+  // #1820: a back-merge is a regular merge, so only an explicit `--merge` / `-m`
+  // passes; a rebase rewrites the release branch's commits, and a bare merge
+  // leaves the method to whatever gh picks or prompts for.
+  it("refuses a release back-merge with --rebase, -r or no method, and takes -m", () => {
+    const release = ctx({ prView: () => ({ ...green(), headRefName: "release/3.2" }) });
+    for (const command of ["gh pr merge 7 --rebase", "gh pr merge 7 -r", "gh pr merge 7 --merge --rebase"])
+      expect(deny(command, release), command).toMatch(/regular merge \(--merge\), never a squash or a rebase/);
+    expect(deny("gh pr merge 7", release)).toMatch(/a release-branch back-merge is a regular merge: add `--merge`/);
+    expect(deny("gh pr merge 7 -d", release)).toMatch(/add `--merge`/);
+    passes("gh pr merge 7 -m", release);
+    passes("gh pr merge 7 -dm", release);
+  });
   it("refuses a stale approval (no CodeRabbit review at head)", () => {
     const pr = green();
     pr.reviews = [
