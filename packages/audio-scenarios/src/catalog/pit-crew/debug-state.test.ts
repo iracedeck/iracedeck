@@ -140,7 +140,7 @@ const UNTOUCHED_FAMILIES = {
   limiterCue: { registered: false, lastEdge: null, lastOutcome: null },
   opponentPit: { pendingNearby: null },
   pitExitCue: { registered: false, lastOutcome: null },
-  pitSpeeding: { registered: false, ticking: false, episodeActive: false, lastSessionTick: null },
+  pitSpeeding: { registered: false, ticking: false, episodeActive: false, simPaused: false },
   positionReadout: { lastPositionAnnouncedAt: 0, lastIntroAt: 0, lastSpokenPosition: 0, pendingIntro: null },
   qualifyingInvalidation: { lastAnnounced: null, approvedBurstTimestamp: null },
   radar: {

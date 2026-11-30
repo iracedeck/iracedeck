@@ -14,6 +14,7 @@ import {
   _resetPitSpeedingEngine,
   PIT_SPEEDING_CLIP,
   PIT_SPEEDING_TICK_INTERVAL_MS,
+  readPitSpeedingDebugState,
   registerPitSpeedingEngine,
 } from "./pit-speeding-engine.js";
 
@@ -41,12 +42,12 @@ const hoisted = await vi.hoisted(async () => {
     };
   });
   const bus = { subscribe, unsubscribe: vi.fn(), publish: vi.fn() } as unknown as IEventBus;
-  const emit = (name: string): void => {
+  const emit = (name: string, data: unknown = {}): void => {
     const set = busHandlers.get(name);
 
     if (!set) return;
 
-    for (const h of Array.from(set)) h({ event: name, data: {} });
+    for (const h of Array.from(set)) h({ event: name, data });
   };
 
   const getLatestTelemetry = vi.fn<() => { OnPitRoad?: boolean; SessionTick?: number } | null>();
@@ -64,21 +65,10 @@ const getLatestTelemetry = (): TelemetryData | null => hoisted.getLatestTelemetr
 
 const RADAR_CHANNEL = 3;
 
-/** iRacing's telemetry write rate, which is what `SessionTick` counts. */
-const IRACING_TICK_HZ = 60;
-
-/**
- * How far `SessionTick` advances between two cue ticks on a live sim.
- *
- * DERIVED rather than written down: it encodes the ratio between iRacing's
- * rate and the cue's, so a hardcoded number silently stops meaning that the
- * moment the cadence changes — and every assertion here would keep passing,
- * because they are all written against the symbolic interval and scale with
- * it. That is exactly what happened when the cadence went from 1 s to 500 ms
- * and this was still 60: the fixture had quietly begun describing a sim
- * running at twice real speed.
- */
-const SIM_TICKS_PER_CUE_TICK = Math.round(IRACING_TICK_HZ * (PIT_SPEEDING_TICK_INTERVAL_MS / 1000));
+/** `sim.pauseChanged` on the hoisted bus (issue #1759). */
+function setPaused(to: boolean): void {
+  hoisted.emit("sim.pauseChanged", { from: !to, to });
+}
 
 let masterEnabled = true;
 let cueEnabled = true;
@@ -102,13 +92,7 @@ beforeEach(() => {
   hoisted.subscribe.mockClear();
   hoisted.busHandlers.clear();
   hoisted.getLatestTelemetry.mockReset();
-  // On pit road with a LIVE sim. Tests that need a frozen sim override this
-  // with a constant.
-  let sessionTick = 0;
-  hoisted.getLatestTelemetry.mockImplementation(() => ({
-    OnPitRoad: true,
-    SessionTick: (sessionTick += SIM_TICKS_PER_CUE_TICK),
-  }));
+  hoisted.getLatestTelemetry.mockReturnValue({ OnPitRoad: true });
 });
 
 afterEach(() => {
@@ -235,53 +219,135 @@ describe("pit-speeding cue engine", () => {
     });
   });
 
-  describe("frozen sim (the hole a positive OnPitRoad false cannot close)", () => {
-    it("falls silent when SessionTick stops advancing", () => {
+  // Issue #1759: the controller's pause rule, told as `sim.pauseChanged`,
+  // replaces #912's own `SessionTick` comparison (`simFrozen`).
+  describe("a paused sim", () => {
+    it("stops the Radar channel itself on the pause edge, with no radar engine registered at all", () => {
+      // This file never imports `radar-engine.ts`: nothing else is there to
+      // stop the channel the tone plays on.
       register();
       hoisted.emit("pitSpeeding.started");
       expect(hoisted.playOnChannel).toHaveBeenCalledTimes(1);
 
-      // A paused or hung sim notifies no subscribers, so the diff can never
-      // publish `ended`, no disconnect fires, and the frozen snapshot still
-      // says the driver is speeding on pit road. Without this guard the cue
-      // beeps over a paused game forever.
-      hoisted.getLatestTelemetry.mockReturnValue({ OnPitRoad: true, SessionTick: 4242 });
-      vi.advanceTimersByTime(PIT_SPEEDING_TICK_INTERVAL_MS * 5);
+      setPaused(true);
 
-      // One more tick lands before the repeat is recognised as frozen.
-      expect(hoisted.playOnChannel).toHaveBeenCalledTimes(2);
+      expect(hoisted.stopChannel).toHaveBeenCalledTimes(1);
+      expect(hoisted.stopChannel).toHaveBeenCalledWith(RADAR_CHANNEL);
     });
 
-    it("resumes when the sim unpauses, because the driver is still speeding", () => {
+    it("stops the channel on the pause edge with no episode running, since its last tone may still sound", () => {
       register();
       hoisted.emit("pitSpeeding.started");
-      hoisted.getLatestTelemetry.mockReturnValue({ OnPitRoad: true, SessionTick: 4242 });
-      vi.advanceTimersByTime(PIT_SPEEDING_TICK_INTERVAL_MS * 3);
-      const whileFrozen = hoisted.playOnChannel.mock.calls.length;
+      hoisted.emit("pitSpeeding.ended");
 
-      let tick = 4242;
-      hoisted.getLatestTelemetry.mockImplementation(() => ({
-        OnPitRoad: true,
-        SessionTick: (tick += SIM_TICKS_PER_CUE_TICK),
-      }));
-      vi.advanceTimersByTime(PIT_SPEEDING_TICK_INTERVAL_MS * 2);
+      setPaused(true);
 
-      // Going silent rather than stopping is what makes this possible: the
-      // episode is still live and the loop is still scheduled.
-      expect(hoisted.playOnChannel.mock.calls.length).toBeGreaterThan(whileFrozen);
+      expect(hoisted.stopChannel).toHaveBeenCalledWith(RADAR_CHANNEL);
     });
 
-    it("does not engage on a build whose telemetry has no SessionTick", () => {
-      // `SDKController` only dedupes when the field is defined, so without it
-      // every poll is delivered and the diff keeps running normally — the
-      // guard would be suppressing a cue that has a working stop path.
-      hoisted.getLatestTelemetry.mockReturnValue({ OnPitRoad: true });
+    it("is silent while paused, the loop kept alive", () => {
+      register();
+      hoisted.emit("pitSpeeding.started");
+      setPaused(true);
+
+      vi.advanceTimersByTime(PIT_SPEEDING_TICK_INTERVAL_MS * 10);
+
+      expect(hoisted.playOnChannel).toHaveBeenCalledTimes(1);
+      expect(readPitSpeedingDebugState()).toMatchObject({ ticking: true, episodeActive: true, simPaused: true });
+    });
+
+    it("beeps within one interval of the resume while the episode is live", () => {
+      register();
+      hoisted.emit("pitSpeeding.started");
+      setPaused(true);
+      vi.advanceTimersByTime(PIT_SPEEDING_TICK_INTERVAL_MS * 4 + 120);
+      hoisted.playOnChannel.mockClear();
+
+      setPaused(false);
+      vi.advanceTimersByTime(PIT_SPEEDING_TICK_INTERVAL_MS);
+
+      // Going silent rather than stopping is what makes this possible: the
+      // diff holds the episode and will not publish `started` again.
+      expect(hoisted.playOnChannel).toHaveBeenCalledTimes(1);
+      expect(hoisted.playOnChannel).toHaveBeenCalledWith(RADAR_CHANNEL, PIT_SPEEDING_CLIP);
+      expect(readPitSpeedingDebugState().simPaused).toBe(false);
+    });
+
+    it("an episode that ended during the pause stays silent after the resume", () => {
+      register();
+      hoisted.emit("pitSpeeding.started");
+      setPaused(true);
+      hoisted.emit("pitSpeeding.ended");
+
+      setPaused(false);
+      vi.advanceTimersByTime(PIT_SPEEDING_TICK_INTERVAL_MS * 5);
+
+      expect(hoisted.playOnChannel).toHaveBeenCalledTimes(1);
+      expect(readPitSpeedingDebugState()).toMatchObject({ ticking: false, episodeActive: false });
+    });
+
+    it("a started during the pause plays nothing until the resume", () => {
+      register();
+      setPaused(true);
+      hoisted.emit("pitSpeeding.started");
+      vi.advanceTimersByTime(PIT_SPEEDING_TICK_INTERVAL_MS * 3);
+
+      expect(hoisted.playOnChannel).not.toHaveBeenCalled();
+
+      setPaused(false);
+      vi.advanceTimersByTime(PIT_SPEEDING_TICK_INTERVAL_MS);
+
+      expect(hoisted.playOnChannel).toHaveBeenCalledTimes(1);
+    });
+
+    it("a SessionTick standing still is no pause of its own: only the event silences the cue", () => {
+      // The rule is the controller's now; a frozen field in the snapshot this
+      // engine reads changes nothing.
+      hoisted.getLatestTelemetry.mockReturnValue({ OnPitRoad: true, SessionTick: 4242 });
       register();
       hoisted.emit("pitSpeeding.started");
 
       vi.advanceTimersByTime(PIT_SPEEDING_TICK_INTERVAL_MS * 3);
 
       expect(hoisted.playOnChannel).toHaveBeenCalledTimes(4);
+    });
+
+    it("a repeated edge changes nothing, and a resume stops no channel", () => {
+      register();
+      hoisted.emit("pitSpeeding.started");
+      setPaused(false);
+
+      expect(hoisted.stopChannel).not.toHaveBeenCalled();
+
+      setPaused(true);
+      setPaused(true);
+
+      expect(hoisted.stopChannel).toHaveBeenCalledTimes(1);
+    });
+
+    it("a stop that throws leaves the cue paused and the plugin alive", () => {
+      register();
+      hoisted.emit("pitSpeeding.started");
+      hoisted.stopChannel.mockImplementationOnce(() => {
+        throw new Error("audio device went away");
+      });
+
+      expect(() => setPaused(true)).not.toThrow();
+
+      vi.advanceTimersByTime(PIT_SPEEDING_TICK_INTERVAL_MS * 3);
+      expect(hoisted.playOnChannel).toHaveBeenCalledTimes(1);
+    });
+
+    it("a reset clears the paused flag", () => {
+      register();
+      setPaused(true);
+      _resetPitSpeedingEngine();
+
+      expect(readPitSpeedingDebugState().simPaused).toBe(false);
+
+      register();
+      hoisted.emit("pitSpeeding.started");
+      expect(hoisted.playOnChannel).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -354,11 +420,12 @@ describe("pit-speeding cue engine", () => {
   });
 
   describe("registration", () => {
-    it("subscribes to both episode edges", () => {
+    it("subscribes to both episode edges and the pause edge", () => {
       register();
 
       expect(hoisted.busHandlers.has("pitSpeeding.started")).toBe(true);
       expect(hoisted.busHandlers.has("pitSpeeding.ended")).toBe(true);
+      expect(hoisted.busHandlers.has("sim.pauseChanged")).toBe(true);
     });
 
     it("throws when re-registered with a different bus", () => {
