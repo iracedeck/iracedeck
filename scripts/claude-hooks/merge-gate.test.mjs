@@ -1618,8 +1618,9 @@ describe("gh pr merge", () => {
 
   // Regex time is outside the spawn deadline, so a long command must not cost
   // the hook more than its length. Counted, not timed (#1820, the #1818 rule):
-  // a 200 ms bound failed on a paused runner. The count is of regex runs,
-  // which a loop that rescans the command per token multiplies; one run's own
+  // a 200 ms bound failed on a paused runner. The count is of regex runs and
+  // the text each scans, which a loop that rescans the command per token
+  // multiplies, in runs or in text; one run's own
   // backtracking it cannot see, so the probe runs in a child killed at the
   // hook's own 60 s timeout, past which a hook fails open — an exponential
   // pattern never finishes 4000 tokens, and would hang this worker in-process.
@@ -1627,25 +1628,42 @@ describe("gh pr merge", () => {
     const HOOK_TIMEOUT_MS = 60_000;
     const SIZES = [500, 4000];
     const UNITS = ["-u ", "-u x ", "-u -i x -C "];
-    /** How many regex runs `fn` makes: every `test`, `match`, `replace`, `split` and `matchAll` goes through `exec`. */
-    function countRegexRuns(fn) {
+    /**
+     * The regex work `fn` does: `runs`, every `test`, `match`, `replace`,
+     * `split` and `matchAll` going through `exec`, and `chars`, the text each
+     * run scans (#1820 review): from where it starts to the end of its match, or
+     * to the end of the input when it fails, and only its match (at least one)
+     * when it is anchored where it starts (sticky, or a leading `^` without
+     * `m`), since that tries one position. So a global loop that walks the text
+     * once counts it once. Counting runs alone missed the likeliest
+     * blowup, one unanchored run per token over the rest of the command: linear
+     * in runs, quadratic in the text scanned.
+     */
+    function countRegexWork(fn) {
       const exec = RegExp.prototype.exec;
       let runs = 0;
+      let chars = 0;
       RegExp.prototype.exec = function (s) {
         runs++;
-        return exec.call(this, s);
+        const text = String(s);
+        const from = this.global || this.sticky ? this.lastIndex : 0;
+        const anchored = this.sticky || (this.source.startsWith("^") && !this.multiline);
+        const found = exec.call(this, s);
+        const span = anchored ? (found?.[0].length ?? 0) : (found ? found.index + found[0].length : text.length) - from;
+        chars += Math.max(1, span);
+        return found;
       };
       try {
         fn();
       } finally {
         RegExp.prototype.exec = exec;
       }
-      return runs;
+      return { runs, chars };
     }
-    /** Whether `large` runs for a run SIZES[1]/SIZES[0] times longer stay within a quarter of linear growth. */
+    /** Whether `large`, measured on a run SIZES[1]/SIZES[0] times longer, stays within a quarter of linear growth. */
     const linear = (small, large) => large <= small * (SIZES[1] / SIZES[0]) * 1.25;
 
-    it("makes regex runs in proportion to the command's length", { timeout: HOOK_TIMEOUT_MS + 30_000 }, () => {
+    it("does regex work in proportion to the command's length", { timeout: HOOK_TIMEOUT_MS + 30_000 }, () => {
       const probe = `
         import path from "node:path";
         const { checkBash } = await import(process.argv.at(-1));
@@ -1656,13 +1674,13 @@ describe("gh pr merge", () => {
           committedText: () => undefined, tracked: () => false, issueLabels: () => undefined, linkTargets: () => [],
           packages: () => ({}), isInside: () => false, prView: () => undefined,
         };
-        const countRegexRuns = ${countRegexRuns};
+        const countRegexWork = ${countRegexWork};
         const work = {};
         for (const unit of ${JSON.stringify(UNITS)})
           for (const n of ${JSON.stringify(SIZES)}) {
             let verdict;
-            const runs = countRegexRuns(() => (verdict = checkBash("env " + unit.repeat(n) + "echo done", ctx)));
-            (work[unit] ??= {})[n] = { runs, verdict };
+            const done = countRegexWork(() => (verdict = checkBash("env " + unit.repeat(n) + "echo done", ctx)));
+            (work[unit] ??= {})[n] = { ...done, verdict };
           }
         process.stdout.write(JSON.stringify(work));
       `;
@@ -1679,22 +1697,33 @@ describe("gh pr merge", () => {
         expect([small.verdict, large.verdict], unit).toEqual([null, null]);
         // Not vacuous: a counter that saw nothing would read as linear.
         expect(small.runs, unit).toBeGreaterThan(SIZES[0]);
-        expect(linear(small.runs, large.runs), `${JSON.stringify(unit)}: ${small.runs} → ${large.runs} runs`).toBe(
-          true,
-        );
+        for (const measure of ["runs", "chars"])
+          expect(
+            linear(small[measure], large[measure]),
+            `${JSON.stringify(unit)}: ${small[measure]} → ${large[measure]} ${measure}`,
+          ).toBe(true);
       }
     });
 
     it("tells a loop that rescans per token from a linear one (positive control)", () => {
-      // The quadratic shape the count is there to catch, and its linear twin.
+      // The two quadratic shapes the count is there to catch, each beside its linear twin.
       const tokens = (n) => Array.from({ length: n }, () => "-u");
       const scan = (n, rescan) => () => {
         const t = tokens(n);
         for (let i = 0; i < n; i++) for (let j = rescan ? 0 : i; j <= i; j++) /^-u$/.test(t[j]);
       };
-      const at = (rescan) => SIZES.map((n) => countRegexRuns(scan(n / 10, rescan)));
-      expect(linear(...at(true))).toBe(false);
-      expect(linear(...at(false))).toBe(true);
+      // One run per token, but over the rest of the command each time.
+      const tail = (n, rescan) => () => {
+        const text = "-u ".repeat(n);
+        if (rescan) for (let i = 0; i < n; i++) /x/.test(text.slice(i * 3));
+        else for (const re = /-u|x/g; re.exec(text););
+      };
+      const at = (shape, rescan, measure) => SIZES.map((n) => countRegexWork(shape(n / 10, rescan))[measure]);
+      expect(linear(...at(scan, true, "runs"))).toBe(false);
+      expect(linear(...at(scan, false, "runs"))).toBe(true);
+      expect(linear(...at(tail, true, "runs"))).toBe(true);
+      expect(linear(...at(tail, true, "chars"))).toBe(false);
+      expect(linear(...at(tail, false, "chars"))).toBe(true);
     });
   });
 
