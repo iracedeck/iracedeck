@@ -92,6 +92,9 @@ function createMockController(): MockController {
     },
     getSessionInfo: () => sessionInfo,
     getReplayState: (nowMs: number = Date.now()) => replayState.read(nowMs),
+    // The translator's pause listener (#1759): registered, never told here.
+    onPauseChange: () => () => undefined,
+    getPauseState: () => ({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null }),
     noteReplayLeftForLive: (nowMs: number = Date.now()) => replayState.noteLeftForLive(nowMs),
   } as unknown as MockController;
 
@@ -355,6 +358,19 @@ describe("the approaching-traffic detectors through handleTick (issue #1113)", (
         expect(state.raw.state.trafficRejoin.active).toBe(false);
       });
 
+      it("on leaving the car, after sim.liveViewChanged: the live view is known to be left before the stop ends (#1759)", () => {
+        init();
+        getEventBus().subscribe("sim.liveViewChanged", (ev) => {
+          order.push(`${ev.event}:${String(ev.data.to)}`);
+        });
+        runningStop();
+
+        vi.advanceTimersByTime(100);
+        controller.__tick(tick({ pct: 0.5, replay: true }, 0.45));
+
+        expect(order).toEqual(["traffic.rejoin", "sim.liveViewChanged:true", "traffic.rejoinTowed"]);
+      });
+
       it("on a session change, before session.changed, with no traffic.rejoin on that tick", () => {
         init();
         getEventBus().subscribe("session.changed", (ev) => {
@@ -554,6 +570,28 @@ describe("the approaching-traffic detectors through handleTick (issue #1113)", (
         if (!state.initialized) throw new Error("translator not initialised");
 
         expect(state.raw.state.trafficPitExit.active).toBe(false);
+      });
+
+      it("is published by the teardown for an exit the live view leaving wipes, after sim.liveViewChanged (#1759)", () => {
+        init({ loadPitLaneLandmarks: section });
+        getEventBus().subscribe("traffic.pitExitEnded", (ev) => {
+          order.push(ev.event);
+        });
+        getEventBus().subscribe("sim.liveViewChanged", (ev) => {
+          order.push(`${ev.event}:${String(ev.data.to)}`);
+        });
+
+        driveOut();
+        vi.advanceTimersByTime(100);
+        controller.__tick(tick({ ...blendLane, replay: true }, 0.1));
+
+        expect(order).toEqual([
+          "pitStall.departed",
+          "traffic.pitExit",
+          "traffic.pitExitMerge",
+          "sim.liveViewChanged:true",
+          "traffic.pitExitEnded",
+        ]);
       });
 
       it("is not published by the teardown with no exit running", () => {

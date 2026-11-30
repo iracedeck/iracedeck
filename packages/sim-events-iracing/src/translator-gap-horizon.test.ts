@@ -411,6 +411,9 @@ function createMockController(sessionInfo: Record<string, unknown> = defaultSess
     },
     getSessionInfo: () => sessionInfo,
     getReplayState: (nowMs: number = Date.now()) => replayState.read(nowMs),
+    // The translator's pause listener (#1759): registered, never told here.
+    onPauseChange: () => () => undefined,
+    getPauseState: () => ({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null }),
   } as unknown as MockController;
 
   controller.__tick = (telemetry) => {

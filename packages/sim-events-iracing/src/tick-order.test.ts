@@ -17,6 +17,7 @@
 import type { IEventBus, SimEventName } from "@iracedeck/event-bus";
 import {
   CarLeftRight,
+  REPLAY_EXIT_GRACE_MS,
   ReplayStateTracker,
   type SDKController,
   SessionState,
@@ -42,7 +43,7 @@ import { _resetSimEventsIracing, initializeSimEventsIracing } from "./translator
 
 type LogEntry =
   | { kind: "call"; stage: string }
-  | { kind: "publish"; event: string; probeOf?: string }
+  | { kind: "publish"; event: string; probeOf?: string; siteOf?: string }
   | { kind: "subscriber"; id: string };
 
 // Vite's `import.meta.glob`, typed for the one form the completeness test
@@ -58,7 +59,7 @@ const harness = vi.hoisted(() => {
   const PROBE_KEY = "__tickOrderProbe";
   const log: Array<
     | { kind: "call"; stage: string }
-    | { kind: "publish"; event: string; probeOf?: string }
+    | { kind: "publish"; event: string; probeOf?: string; siteOf?: string }
     | { kind: "subscriber"; id: string }
   > = [];
   // `events` maps a stage to the event its probe emits; filled from TICK_ORDER
@@ -377,8 +378,11 @@ function checkTickLog(
       continue;
     }
 
+    // A probe, or a publish whose site its payload names (`siteOf`), belongs
+    // to exactly that row; any other publish to every row listing its event.
+    const pinned = entry.probeOf ?? entry.siteOf;
     const belongs = (s: TickStage): boolean =>
-      entry.probeOf !== undefined ? s.stage === entry.probeOf : s.events.includes(entry.event as SimEventName);
+      pinned !== undefined ? s.stage === pinned : s.events.includes(entry.event as SimEventName);
     const label = `\`${entry.event}\`${entry.probeOf !== undefined ? ` (probe of \`${entry.probeOf}\`)` : ""}`;
 
     if (!flushing) {
@@ -510,6 +514,9 @@ function createController(): Controller {
     },
     getSessionInfo: () => sessionInfo,
     getReplayState: (nowMs: number = Date.now()) => replayState.read(nowMs),
+    // The translator's pause listener (#1759): registered, never told here.
+    onPauseChange: () => () => undefined,
+    getPauseState: () => ({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null }),
     noteReplayLeftForLive: (nowMs: number = Date.now()) => replayState.noteLeftForLive(nowMs),
   } as unknown as Controller;
 
@@ -529,12 +536,41 @@ function createController(): Controller {
   return controller;
 }
 
+/** The two `sim.liveViewChanged` rows (#1759), which list the same event. */
+const LIVE_VIEW_LEFT = "sim.liveViewChanged (live view left)";
+const LIVE_VIEW_RETURNED = "sim.liveViewChanged (live view returned)";
+
+/**
+ * The row a publish's payload pins it to, when two rows list its event and its
+ * position alone cannot tell them apart: a `sim.liveViewChanged` is the
+ * leaving edge's when `to` is true and the returning edge's otherwise (#1759).
+ * Without it the greedy match would take a leave published after the teardown
+ * for the return row, which sits right after it, and pass.
+ */
+function siteOfPublish(ev: { event: string; data?: unknown }): string | undefined {
+  if (ev.event !== "sim.liveViewChanged") return undefined;
+
+  return (ev.data as { to?: unknown } | undefined)?.to === true ? LIVE_VIEW_LEFT : LIVE_VIEW_RETURNED;
+}
+
+/**
+ * Events the translator publishes from outside any tick, and so in no table:
+ * `sim.pauseChanged` (#1759), published from the controller's pause listener.
+ */
+const LISTENER_EVENTS: readonly SimEventName[] = ["sim.pauseChanged"];
+
 /** A bus that only records, into the same log as the spies. */
 function createRecordingBus(): IEventBus {
   return {
     publish: (ev: { event: string; data?: unknown }) => {
       const probeOf = (ev.data as Record<string, unknown> | undefined)?.[harness.PROBE_KEY];
-      harness.log.push({ kind: "publish", event: ev.event, ...(typeof probeOf === "string" ? { probeOf } : {}) });
+      const siteOf = siteOfPublish(ev);
+      harness.log.push({
+        kind: "publish",
+        event: ev.event,
+        ...(typeof probeOf === "string" ? { probeOf } : {}),
+        ...(siteOf !== undefined ? { siteOf } : {}),
+      });
     },
     subscribe: () => () => undefined,
     unsubscribe: () => undefined,
@@ -589,6 +625,7 @@ describe("TICK_ORDER", () => {
 
   afterEach(() => {
     _resetSimEventsIracing();
+    vi.useRealTimers();
   });
 
   describe("is the code", () => {
@@ -678,9 +715,22 @@ describe("TICK_ORDER", () => {
       // Radar active, then a session change: the teardown, then session.changed.
       run(telemetry({ SessionState: SessionState.Racing, CarLeftRight: CarLeftRight.CarLeft }));
       run(telemetry({ SessionState: SessionState.Racing, CarLeftRight: CarLeftRight.CarLeft, SessionNum: 1 }));
-      // Radar active, then into a replay: the guard's entry teardown.
+      // Radar active, then into a replay: the live view left, then the guard's
+      // entry teardown (#1759).
       run(telemetry({ SessionNum: 1, CarLeftRight: CarLeftRight.CarLeft }));
       run(telemetry({ SessionNum: 1, CarLeftRight: CarLeftRight.CarLeft, IsReplayPlaying: true, IsOnTrack: false }));
+      // Back in the car once the replay grace has run out, with a car
+      // alongside: the live view returned, ahead of that tick's live batch,
+      // which carries the radar's own `radar.changed` (#1759).
+      vi.useFakeTimers();
+      vi.advanceTimersByTime(REPLAY_EXIT_GRACE_MS);
+      const returning = tickLog(controller, telemetry({ SessionNum: 1, CarLeftRight: CarLeftRight.CarLeft }));
+      const returned = checkControllerTickLog(returning);
+      expect(returned.problems).toEqual([]);
+      expect(returned.matched.map((m) => m.stage)).toContain("diffRadar");
+      expect(returned.matched[0]?.stage).toBe(LIVE_VIEW_RETURNED);
+
+      for (const { stage } of returned.matched) matched.add(stage);
 
       const translatorStages = TICK_ORDER.filter((s) => s.source === "translator.ts").map((s) => s.stage);
       expect(translatorStages.filter((s) => !matched.has(s))).toEqual([]);
@@ -688,16 +738,25 @@ describe("TICK_ORDER", () => {
 
     // The replay-entry teardown is the last thing its tick does — the guard
     // returns right after it — so no later stage can bound it from above in a
-    // log. Its position is pinned instead: after every other direct stage (the
-    // test above proves it is not earlier) and directly before the first
-    // pending one, the only slot left.
-    it("places the replay-entry teardown directly before the live diffs", () => {
+    // log, and the live view's return (#1759) never shares a tick with it.
+    // Their positions are pinned instead: the leave directly before the
+    // teardown, and the return directly after it and directly before the
+    // first pending row, the only slot left.
+    it("places the live-view leave, the replay-entry teardown and the live-view return directly before the live diffs", () => {
+      const left = TICK_ORDER.findIndex((s) => s.stage === LIVE_VIEW_LEFT);
       const teardown = TICK_ORDER.findIndex((s) => s.stage === "publishActiveStateTeardown (replay entry)");
+      const returned = TICK_ORDER.findIndex((s) => s.stage === LIVE_VIEW_RETURNED);
       const firstPending = TICK_ORDER.findIndex((s) => s.via === "pending");
 
-      expect(teardown).toBeGreaterThan(0);
-      expect(teardown).toBe(firstPending - 1);
+      expect(left).toBeGreaterThan(0);
+      expect(teardown).toBe(left + 1);
+      expect(returned).toBe(teardown + 1);
+      expect(returned).toBe(firstPending - 1);
       expect(TICK_ORDER.slice(firstPending).every((s) => s.via === "pending")).toBe(true);
+    });
+
+    it("lists no event the translator publishes from its pause listener (#1759)", () => {
+      expect(CONTROLLER_TICK_ORDER.flatMap((s) => s.events).filter((e) => LISTENER_EVENTS.includes(e))).toEqual([]);
     });
 
     // The call-order test proves the table is the code; this pins the order a
@@ -812,12 +871,16 @@ describe("TICK_ORDER", () => {
       const sites = classifyPublishSites(source);
       const direct = new Set(TICK_ORDER.filter((s) => s.source === "translator.ts").flatMap((s) => s.events));
 
-      // Six literal sites today: the three teardown publishes, driver.firstOnTrack
-      // (emitted by its direct step) and the two session.changed paths. Zero
-      // would mean the scan is broken.
+      // Ten literal sites today: the four teardown publishes, driver.firstOnTrack
+      // (emitted by its direct step), the two session.changed paths and the
+      // two live-view edges (#1759), plus the pause listener's one, which
+      // publishes between ticks and has no row (#1759). Zero would mean the
+      // scan is broken.
+      const listener = new Set<string>(LISTENER_EVENTS);
       expect(sites.literals.length).toBeGreaterThan(0);
-      expect(sites.literals.filter((e) => !direct.has(e as SimEventName))).toEqual([]);
+      expect(sites.literals.filter((e) => !direct.has(e as SimEventName) && !listener.has(e))).toEqual([]);
       expect([...direct].filter((e) => !sites.literals.includes(e))).toEqual([]);
+      expect(sites.literals.filter((e) => listener.has(e))).toEqual([...LISTENER_EVENTS]);
       // Every other call is one the table already places: the one sink of the
       // direct steps, or the end-of-tick flush of `pending`.
       expect(sites.other).toEqual([]);

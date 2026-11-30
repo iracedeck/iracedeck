@@ -14,11 +14,17 @@
  * is added. The replay recorder, which the translator hands the same
  * controller, reads a `Pick` of this type (`ReplayRecorderController`), so a
  * member only the translator needs does not widen what the recorder asks for.
+ *
+ * The pause members (issue #1759) are picked here like the rest, and the type
+ * is also intersected with `SimPauseSource`, the named contract of whatever
+ * reports a pause, so a double is held to that contract by name as well as to
+ * the class's signature.
  */
-import type { SDKController } from "@iracedeck/iracing-sdk";
+import type { SDKController, SimPauseSource } from "@iracedeck/iracing-sdk";
 
 /** The `SDKController` members the translator and its replay recorder call. */
 export type TranslatorController = Pick<
   SDKController,
-  "subscribe" | "unsubscribe" | "getSessionInfo" | "getReplayState"
->;
+  "subscribe" | "unsubscribe" | "getSessionInfo" | "getReplayState" | "onPauseChange" | "getPauseState"
+> &
+  SimPauseSource;
