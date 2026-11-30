@@ -1063,8 +1063,24 @@ function wire() {
     post("/api/tick/once", {}).catch((err) => alert(err.message));
   });
 
+  // One request at a time: a second click before the answer would read the
+  // same `simClockPaused` and ask for the same state again. The route answers
+  // with the controller state, so the button flips from the reply itself.
+  let simPauseInFlight = false;
   $("sim-pause").addEventListener("click", () => {
-    post("/api/sim/pause", { paused: state.controller?.simClockPaused !== true }).catch((err) => alert(err.message));
+    if (simPauseInFlight) return;
+
+    simPauseInFlight = true;
+    $("sim-pause").disabled = true;
+    post("/api/sim/pause", { paused: state.controller?.simClockPaused !== true })
+      .then((next) => {
+        if (next && state.controller) state.controller = { ...state.controller, ...next };
+      })
+      .catch((err) => alert(err.message))
+      .finally(() => {
+        simPauseInFlight = false;
+        renderTopbar();
+      });
   });
 
   $("clear-log").addEventListener("click", () => {
