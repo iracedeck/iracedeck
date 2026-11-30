@@ -266,6 +266,12 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
       telemetry = this.sdk.getTelemetry();
       this.notePauseOffPoll(telemetry);
 
+      // Cached as `getCurrentTelemetry` caches its read: the poll will not see
+      // this buffer, so a null poll after it re-delivers this read rather than
+      // an older one (#1759: the read that ends a pause by leaving the view
+      // must reach the translator before anything restarts on the resume).
+      if (telemetry) this.lastValidTelemetry = telemetry;
+
       return undefined;
     });
     const held = this.boundary.call(id, () => callback(telemetry, this.isConnected));

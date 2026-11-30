@@ -2219,6 +2219,20 @@ describe("SDKController pause state (#1759)", () => {
         expect(pauses()).toEqual(["pause:false"]);
       });
 
+      it("caches a new subscriber's first read, so the null poll that ends a pause re-delivers that garage read, not the older live one", () => {
+        connectLive();
+        poll(live(3), POLLS_TO_PAUSE);
+        expect(pauses()).toEqual(["pause:true"]);
+        seen.length = 0;
+
+        vi.mocked(mockSdk.getTelemetry).mockReturnValueOnce(garage(4));
+        controller.subscribe("late", () => undefined);
+        seen.length = 0;
+
+        poll(null);
+        expect(seen).toEqual(["pause:false", "sub:4"]);
+      });
+
       it("control: back in the live view the rule counts from the next live advance", () => {
         connectLive();
         vi.mocked(mockSdk.getTelemetry).mockReturnValueOnce(garage(4));
