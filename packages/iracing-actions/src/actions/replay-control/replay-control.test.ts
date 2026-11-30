@@ -343,7 +343,7 @@ vi.mock("@iracedeck/deck-core", async () => ({
   // Focus Select Car's default profile, in the car picks' fields (#1806): deck-core's own value.
   CAR_SELECTOR_PROFILE: "iRaceDeck Car Selector",
   // Focus Select Car's profile switch (#1806), as Camera Controls' test mocks it.
-  requestProfileSwitch: vi.fn(),
+  requestProfileSwitch: vi.fn(async () => true),
   resolveProfileNameForDevice: vi.fn((name: string) => `${name} XL`),
   // The Switch by keys' value text (#1806) escapes what it draws.
   escapeXml: (str: string) => str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"),

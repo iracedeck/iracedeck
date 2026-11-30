@@ -324,7 +324,7 @@ vi.mock("@iracedeck/deck-core", async () => ({
   DIMMED_OPACITY: 0.35,
   // focus-select-car (#790)
   CAR_SELECTOR_PROFILE: "iRaceDeck Car Selector",
-  requestProfileSwitch: vi.fn(),
+  requestProfileSwitch: vi.fn(async () => true),
   resolveProfileNameForDevice: vi.fn((name: string) => `${name} XL`),
   generateBorderParts: vi.fn(() => ({ defs: "", rects: "" })),
   // The Auto Group key's tri-state layout (#1656): the full key area, and a
