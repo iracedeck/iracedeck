@@ -871,9 +871,16 @@ describe("telemetry-features", () => {
 describe("the pause rule (#1759)", () => {
   const read = (sessionTick: number): TelemetryData => telemetry({ SessionTick: sessionTick });
 
-  /** Steps the rule over `reads`, each a `[read, nowMs]` pair, from the initial state. */
-  function stepAll(reads: Array<[TelemetryData | null, number]>, from: PauseState = initialPauseState()): PauseState {
-    return reads.reduce((state, [t, nowMs]) => nextPauseState(state, t, nowMs), from);
+  /**
+   * Steps the rule over `reads`, each a `[read, nowMs]` pair read in the live
+   * view, or `[read, nowMs, false]` for one read out of it, from the initial
+   * state.
+   */
+  function stepAll(
+    reads: Array<[TelemetryData | null, number, boolean?]>,
+    from: PauseState = initialPauseState(),
+  ): PauseState {
+    return reads.reduce((state, [t, nowMs, live = true]) => nextPauseState(state, t, nowMs, live), from);
   }
 
   it("is half a second, beside the replay exit grace", () => {
@@ -902,7 +909,7 @@ describe("the pause rule (#1759)", () => {
     ]);
     expect(at499.paused).toBe(false);
 
-    const at500 = nextPauseState(at499, read(1), 1500);
+    const at500 = nextPauseState(at499, read(1), 1500, true);
     expect(at500).toEqual({ paused: true, sinceMs: 1500, lastTick: 1, lastAdvanceAt: 1000 });
   });
 
@@ -914,7 +921,7 @@ describe("the pause rule (#1759)", () => {
     ]);
     expect(state.paused).toBe(false);
 
-    expect(nextPauseState(state, null, 500)).toMatchObject({ paused: true, sinceMs: 500, lastAdvanceAt: 0 });
+    expect(nextPauseState(state, null, 500, true)).toMatchObject({ paused: true, sinceMs: 500, lastAdvanceAt: 0 });
   });
 
   it("takes a SessionTick that goes backwards for an advance: a session change may restart the counter", () => {
@@ -957,20 +964,20 @@ describe("the pause rule (#1759)", () => {
     ]);
     expect(paused.paused).toBe(true);
 
-    const off = nextPauseState(paused, telemetry({ Speed: 10 }), 700);
+    const off = nextPauseState(paused, telemetry({ Speed: 10 }), 700, true);
     expect(off).toEqual({ paused: false, sinceMs: 700, lastTick: null, lastAdvanceAt: null });
 
     // The field back with the tick the pause read: an advance, since nothing was seen since.
-    expect(nextPauseState(off, read(1), 800)).toMatchObject({ paused: false, lastTick: 1, lastAdvanceAt: 800 });
+    expect(nextPauseState(off, read(1), 800, true)).toMatchObject({ paused: false, lastTick: 1, lastAdvanceAt: 800 });
   });
 
   it("takes the first read after a connect for an advance, so a sim paused at the connect reads paused half a second later", () => {
     // A connect starts from the initial state (the reset), whatever tick the sim stands at.
-    const first = nextPauseState(initialPauseState(), read(7777), 10_000);
+    const first = nextPauseState(initialPauseState(), read(7777), 10_000, true);
     expect(first).toMatchObject({ paused: false, lastTick: 7777, lastAdvanceAt: 10_000 });
 
-    expect(nextPauseState(first, read(7777), 10_499).paused).toBe(false);
-    expect(nextPauseState(first, read(7777), 10_500).paused).toBe(true);
+    expect(nextPauseState(first, read(7777), 10_499, true).paused).toBe(false);
+    expect(nextPauseState(first, read(7777), 10_500, true).paused).toBe(true);
   });
 
   it("never pauses before a first read with the field, however long the null reads run", () => {
@@ -988,7 +995,7 @@ describe("the pause rule (#1759)", () => {
       [read(2), 10],
     ]);
 
-    const late = nextPauseState(before, read(122), 2010);
+    const late = nextPauseState(before, read(122), 2010, true);
 
     expect(late).toMatchObject({ paused: false, lastTick: 122, lastAdvanceAt: 2010 });
   });
@@ -1001,7 +1008,7 @@ describe("the pause rule (#1759)", () => {
     ]);
     expect(paused).toMatchObject({ paused: true, sinceMs: 600 });
 
-    expect(nextPauseState(paused, read(2), 5010)).toEqual({
+    expect(nextPauseState(paused, read(2), 5010, true)).toEqual({
       paused: false,
       sinceMs: 5010,
       lastTick: 2,
@@ -1012,8 +1019,95 @@ describe("the pause rule (#1759)", () => {
   it("returns the same object when nothing changed", () => {
     const state = stepAll([[read(1), 0]]);
 
-    expect(nextPauseState(state, read(1), 100)).toBe(state);
-    expect(nextPauseState(state, null, 100)).toBe(state);
+    expect(nextPauseState(state, read(1), 100, true)).toBe(state);
+    expect(nextPauseState(state, null, 100, true)).toBe(state);
+  });
+
+  // Amended 2026-11-30: a load stall in the garage view read as a pause and
+  // cut a fresh connect's radio check. The rule decides only in the live view.
+  describe("out of the live view", () => {
+    /** One read every 100 ms from `fromMs` up to and including `toMs`, all of `t`. */
+    const every100 = (t: TelemetryData | null, fromMs: number, toMs: number, live: boolean) =>
+      Array.from({ length: (toMs - fromMs) / 100 + 1 }, (_, i): [TelemetryData | null, number, boolean] => [
+        t,
+        fromMs + i * 100,
+        live,
+      ]);
+
+    it("never pauses, however long SessionTick stands still", () => {
+      const state = stepAll([[read(1), 0], ...every100(read(1), 100, 5000, false)]);
+
+      expect(state.paused).toBe(false);
+    });
+
+    it("never pauses on null reads either", () => {
+      const state = stepAll([[read(1), 0, false], ...every100(null, 100, 5000, false)]);
+
+      expect(state.paused).toBe(false);
+    });
+
+    it("turns the rule off, as before a connect's first read: nothing read, nothing to measure from", () => {
+      const state = stepAll([
+        [read(1), 0],
+        [read(1), 300, false],
+      ]);
+
+      expect(state).toEqual({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null });
+    });
+
+    it("counts a stall begun outside and still running after the return from the return: paused only 500 ms after it", () => {
+      // Out of the car at tick 1 from 0 ms, the clock frozen throughout; back in the live view at 1000 ms.
+      const back = stepAll([[read(1), 0], ...every100(read(1), 100, 900, false), [read(1), 1000]]);
+      expect(back).toEqual({ paused: false, sinceMs: null, lastTick: 1, lastAdvanceAt: 1000 });
+
+      expect(nextPauseState(back, read(1), 1499, true).paused).toBe(false);
+      expect(nextPauseState(back, read(1), 1500, true)).toEqual({
+        paused: true,
+        sinceMs: 1500,
+        lastTick: 1,
+        lastAdvanceAt: 1000,
+      });
+    });
+
+    it("needs a read with the field after the return, as after a connect: null reads alone never pause", () => {
+      const state = stepAll([[read(1), 0, false], ...every100(null, 100, 5000, true)]);
+
+      expect(state.paused).toBe(false);
+    });
+
+    it("ends a pause on the first poll out of the live view, stamped with that poll", () => {
+      const paused = stepAll([
+        [read(1), 0],
+        [read(1), 600],
+      ]);
+      expect(paused.paused).toBe(true);
+
+      expect(nextPauseState(paused, read(1), 700, false)).toEqual({
+        paused: false,
+        sinceMs: 700,
+        lastTick: null,
+        lastAdvanceAt: null,
+      });
+    });
+
+    it("ends a pause on a null read out of the live view too", () => {
+      const paused = stepAll([
+        [read(1), 0],
+        [read(1), 600],
+      ]);
+
+      expect(nextPauseState(paused, null, 700, false)).toMatchObject({ paused: false, sinceMs: 700 });
+    });
+
+    it("returns the same object for every poll out of the live view after the first", () => {
+      const off = stepAll([
+        [read(1), 0],
+        [read(1), 100, false],
+      ]);
+
+      expect(nextPauseState(off, read(1), 200, false)).toBe(off);
+      expect(nextPauseState(off, null, 300, false)).toBe(off);
+    });
   });
 
   describe("pauseReadNoted, a read made off the poll", () => {
@@ -1023,7 +1117,7 @@ describe("the pause rule (#1759)", () => {
 
       expect(noted).toEqual({ paused: false, sinceMs: null, lastTick: 2, lastAdvanceAt: 450 });
       // The poll reads null (the buffer went to the off-poll read): no pause at 500 ms from the first tick.
-      expect(nextPauseState(noted, null, 600).paused).toBe(false);
+      expect(nextPauseState(noted, null, 600, true).paused).toBe(false);
     });
 
     it("leaves a pause standing, for the next poll to end and tell", () => {
@@ -1034,7 +1128,7 @@ describe("the pause rule (#1759)", () => {
       const noted = pauseReadNoted(paused, read(2), 700);
 
       expect(noted).toMatchObject({ paused: true, sinceMs: 600, lastTick: 2, lastAdvanceAt: 700 });
-      expect(nextPauseState(noted, null, 710)).toMatchObject({ paused: false, sinceMs: 710 });
+      expect(nextPauseState(noted, null, 710, true)).toMatchObject({ paused: false, sinceMs: 710 });
     });
 
     it("changes nothing for a null read or a repeated tick", () => {

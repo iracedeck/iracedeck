@@ -20,13 +20,17 @@
  *
  * The pause state (#1759) is the REAL rule too, the SDK's own
  * `PauseStateTracker`, stepped with the mock's snapshot on every tick (its
- * poll) and reset when the mock disconnects. A change is told to the pause
- * listeners before any subscriber hears that tick, as the real controller
- * tells a resume before the subscribers hear the advancing tick, and the
- * "running" a disconnect ends a pause with before they hear `null`. The rule
- * reads `SessionTick` alone: the default snapshot has none, which turns it
- * off, so the harness reads paused only once something sets a `SessionTick`
- * and then holds it still for 500 ms of ticks.
+ * poll), after the replay state and in the view that step reads, as the real
+ * controller steps it: out of the live view (a snapshot with
+ * `IsReplayPlaying`, held through the exit grace) no pause is decided, and a
+ * pause ends (amended 2026-11-30). It is reset when the mock disconnects. A
+ * change is told to the pause listeners before any subscriber hears that
+ * tick, as the real controller tells a resume before the subscribers hear the
+ * advancing tick, and the "running" a disconnect ends a pause with before
+ * they hear `null`. The clock it measures is `SessionTick`: the default
+ * snapshot has none, which turns it off, so the harness reads paused only
+ * once something sets a `SessionTick` and then holds it still for 500 ms of
+ * live-view ticks.
  *
  * The harness gives it one: with `sessionClock` (what `main.ts` and the heard
  * rig pass) the mock is the sim's clock, writing a `SessionTick` that advances
@@ -535,11 +539,15 @@ export class MockSDKController implements TranslatorController {
     this.telemetry = { ...this.telemetry, SessionTick: this.sessionTick } as TelemetryData;
   }
 
-  /** Steps the pause state with this tick's snapshot, or resets it while disconnected, and tells the listeners of a change. */
+  /**
+   * Steps the pause state with this tick's snapshot, in the view the replay
+   * state's step just read (the real controller's order), or resets it while
+   * disconnected, and tells the listeners of a change.
+   */
   private stepPauseState(): HeldError {
     const nowMs = Date.now();
     const edge: PauseEdge | null = this.isConnected
-      ? this.pauseState.step(this.telemetry, nowMs)
+      ? this.pauseState.step(this.telemetry, nowMs, !this.replayState.read(nowMs).inReplay)
       : this.pauseState.reset(nowMs);
 
     if (edge === null) return undefined;

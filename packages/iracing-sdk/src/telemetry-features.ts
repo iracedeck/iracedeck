@@ -213,12 +213,14 @@ export function resolveReplayFrame(t: TelemetryData | null | undefined): number 
 export const REPLAY_EXIT_GRACE_MS = 1_000;
 
 /**
- * How long (ms) the sim's clock must stand still, with iRacing connected,
- * before the sim counts as paused (#1759): no read carrying a `SessionTick`
- * other than the last one seen for this long. Half a second is 30 missed
- * iRacing frames, a freeze the driver sees on screen as well. Shorter stops
- * audio sooner and turns more sim hitches into dropped lines; longer leaves
- * more audio over a paused game. See {@link nextPauseState}.
+ * How long (ms) the sim's clock must stand still, with iRacing connected and
+ * the live car view on screen, before the sim counts as paused (#1759): no
+ * read carrying a `SessionTick` other than the last one seen for this long,
+ * counted from the return when the clock stopped out of the live view. Half
+ * a second is 30 missed iRacing frames, a freeze the driver sees on screen as
+ * well. Shorter stops audio sooner and turns more sim hitches into dropped
+ * lines; longer leaves more audio over a paused game. See
+ * {@link nextPauseState}.
  */
 export const SIM_PAUSE_THRESHOLD_MS = 500;
 
@@ -598,27 +600,30 @@ export function isReplayExitUnsettled(state: ReplayState): boolean {
 }
 
 /**
- * Whether the sim's clock stands still (#1759), and what deciding it again
- * needs. The one instance lives on `SDKController`, stepped by
- * {@link nextPauseState} on every poll that reads, before the `SessionTick`
- * dedupe and before the re-delivery of a null read, and reset to running
- * with the connection.
+ * Whether the sim's clock stands still in the live view (#1759), and what
+ * deciding it again needs. The one instance lives on `SDKController`, stepped
+ * by {@link nextPauseState} on every poll that reads, with whether that
+ * poll's debounced replay state reads live, before the `SessionTick` dedupe
+ * and before the re-delivery of a null read, and reset to running with the
+ * connection. Out of the live view it reads running with nothing read, as
+ * after the reset.
  */
 export interface PauseState {
-  /** Whether the sim counts as paused: no `SessionTick` advance for {@link SIM_PAUSE_THRESHOLD_MS}, read on a poll. */
+  /** Whether the sim counts as paused: no `SessionTick` advance for {@link SIM_PAUSE_THRESHOLD_MS} in the live view, read on a poll. */
   readonly paused: boolean;
   /**
    * When {@link paused} last changed (the poll that decided the pause or the
-   * resume, or the connection reset that ended a pause), or null when it has
-   * not changed since the state was created or last reset.
+   * resume, the first poll out of the live view that ended a pause, or the
+   * connection reset that ended one), or null when it has not changed since
+   * the state was created or last reset.
    */
   readonly sinceMs: number | null;
-  /** The last numeric `SessionTick` read, or null: none since the reset, or the last read had no such field. */
+  /** The last numeric `SessionTick` read in the live view, or null: none since the reset or the return to the live view, or the last read had no such field. */
   readonly lastTick: number | null;
   /**
    * When a read last advanced `SessionTick`, or null: no read has since the
-   * reset, or the last read had no `SessionTick` field, which turns the rule
-   * off. Never paused while null.
+   * reset or the return to the live view, or the last read had no
+   * `SessionTick` field, which turns the rule off. Never paused while null.
    */
   readonly lastAdvanceAt: number | null;
 }
@@ -626,6 +631,18 @@ export interface PauseState {
 /** The state before any read, and after a connection reset: running, nothing read. */
 export function initialPauseState(): PauseState {
   return { paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null };
+}
+
+/**
+ * The state out of the live view (#1759, amended 2026-11-30): running with
+ * nothing read, as after a connection reset, with `sinceMs` stamped `nowMs`
+ * when that ended a pause. The same object comes back when it already reads
+ * so.
+ */
+function pauseRuleOutOfLiveView(prev: PauseState, nowMs: number): PauseState {
+  if (!prev.paused && prev.lastTick === null && prev.lastAdvanceAt === null) return prev;
+
+  return { ...initialPauseState(), sinceMs: prev.paused ? nowMs : prev.sinceMs };
 }
 
 /** `SessionTick` as the pause rule reads it: a finite number, else null (the field absent or unusable). */
@@ -669,14 +686,26 @@ export function pauseReadNoted(prev: PauseState, telemetry: TelemetryData | null
 
 /**
  * The pause rule (#1759): the state after one poll that read, `telemetry`
- * being that read, or null when the read returned nothing. The read is
- * recorded as {@link pauseReadNoted} does, and the state is then paused when
- * the last advance is {@link SIM_PAUSE_THRESHOLD_MS} or more before `nowMs`,
- * and running otherwise, including while the rule is off (no advance to
- * measure from: before the first read with the field since the reset, or
- * after a read without it). The first read after a connect is an advance, so
- * a sim already paused when iRaceDeck connects reads paused half a second
- * later.
+ * being that read, or null when the read returned nothing, and `live` whether
+ * the poll's debounced replay state reads live (`ReplayState.inReplay` false).
+ * In the live view the read is recorded as {@link pauseReadNoted} does, and
+ * the state is then paused when the last advance is
+ * {@link SIM_PAUSE_THRESHOLD_MS} or more before `nowMs`, and running
+ * otherwise, including while the rule is off (no advance to measure from:
+ * before the first read with the field since the reset or the return to the
+ * live view, or after a read without it). The first read after a connect is
+ * an advance, so a sim already paused when iRaceDeck connects reads paused
+ * half a second later.
+ *
+ * Out of the live view (the garage, the in-session replay view, a saved
+ * replay) the rule decides nothing (amended 2026-11-30): the state is running
+ * with nothing read, as after a connection reset, so a pause already decided
+ * ends on the first such poll, and the first read with the field back in the
+ * live view is an advance. A stall begun out of the live view is therefore
+ * measured from the return, never from its start. What forced it: getting
+ * out of the car loads the garage view, and the load stalled `SessionTick`
+ * for about 0.9 s, which read as a pause and cut a fresh connect's radio
+ * check. A pause by hand shows no replay view, so it is still decided.
  *
  * The decision is taken on a poll's read, never on the time since the last
  * poll: after a stall of the plugin's own thread the first poll reads a
@@ -685,7 +714,14 @@ export function pauseReadNoted(prev: PauseState, telemetry: TelemetryData | null
  * screen stopped too. The same object comes back when nothing changed.
  * `nowMs` is the poll's wall time, injectable for tests.
  */
-export function nextPauseState(prev: PauseState, telemetry: TelemetryData | null, nowMs: number): PauseState {
+export function nextPauseState(
+  prev: PauseState,
+  telemetry: TelemetryData | null,
+  nowMs: number,
+  live: boolean,
+): PauseState {
+  if (!live) return pauseRuleOutOfLiveView(prev, nowMs);
+
   const noted = pauseReadNoted(prev, telemetry, nowMs);
   const paused = noted.lastAdvanceAt !== null && nowMs - noted.lastAdvanceAt >= SIM_PAUSE_THRESHOLD_MS;
 

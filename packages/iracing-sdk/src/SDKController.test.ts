@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "v
 
 import type { IRacingSDK } from "./IRacingSDK.js";
 import { SDKController, type SimPauseSource, TELEMETRY_INTERVAL_MS, TelemetryCallback } from "./SDKController.js";
-import { SIM_PAUSE_THRESHOLD_MS } from "./telemetry-features.js";
+import { REPLAY_EXIT_GRACE_MS, SIM_PAUSE_THRESHOLD_MS } from "./telemetry-features.js";
 import { TelemetryData } from "./types.js";
 
 // Create mock SDK factory
@@ -2015,6 +2015,134 @@ describe("SDKController pause state (#1759)", () => {
     controller.setReconnectEnabled(false);
 
     expect(seen).toEqual(["connection-lost", "sub:null"]);
+  });
+
+  // Amended 2026-11-30, from the test drive: getting out of the car loads the
+  // garage view, whose load stalled SessionTick for about 0.9 s right after the
+  // replay-entered boundary, which read as a pause and cut a fresh connect's
+  // radio check. The rule now decides only while the debounced state reads live.
+  describe("out of the live view (amended 2026-11-30)", () => {
+    const live = (sessionTick: number): TelemetryData => tick(sessionTick, { IsReplayPlaying: false });
+    const garage = (sessionTick: number): TelemetryData => tick(sessionTick, { IsReplayPlaying: true });
+
+    /** Connects live at tick 1 and reads ticks 2 and 3 on the next polls, then forgets what was seen. */
+    function connectLive(): void {
+      vi.mocked(mockSdk.getTelemetry).mockReturnValue(live(1));
+      subscribe();
+      poll(live(2));
+      poll(live(3));
+      seen.length = 0;
+    }
+
+    beforeEach(() => {
+      listen();
+      listenBoundaries();
+    });
+
+    it("tells no pause for the garage load of the 2026-11-30 log: replay-entered, then SessionTick frozen for 900 ms", () => {
+      connectLive();
+
+      // Enter/Exit/Tow: the first garage read, then 900 ms of the same tick.
+      poll(garage(4));
+      poll(garage(4), 900 / TELEMETRY_INTERVAL_MS);
+      // The garage view loaded: the clock runs again.
+      poll(garage(5));
+
+      expect(seen).toEqual(["replay-entered", "sub:4", "sub:5"]);
+      expect(pauses()).toEqual([]);
+      expect(controller.getPauseState().paused).toBe(false);
+    });
+
+    it("control: the same 900 ms stall in the live view, a pause by hand, is told at 500 ms", () => {
+      connectLive();
+      const frozenAt = Date.now();
+
+      poll(live(3), POLLS_TO_PAUSE - 1);
+      expect(pauses()).toEqual([]);
+
+      poll(live(3));
+      expect(seen).toEqual(["pause:true"]);
+      expect(Date.now() - frozenAt).toBe(SIM_PAUSE_THRESHOLD_MS);
+
+      poll(live(3), 400 / TELEMETRY_INTERVAL_MS);
+      expect(pauses()).toEqual(["pause:true"]);
+    });
+
+    it("tells no pause on null reads in the garage: a null read decides with the view as last stepped", () => {
+      connectLive();
+      poll(garage(4));
+      seen.length = 0;
+
+      poll(null, 900 / TELEMETRY_INTERVAL_MS);
+
+      expect(pauses()).toEqual([]);
+      expect(seen.every((entry) => entry === "sub:4")).toBe(true);
+    });
+
+    it("tells no pause to a sim connected straight into the garage, however long its clock stands still", () => {
+      vi.mocked(mockSdk.getTelemetry).mockReturnValue(garage(500));
+      subscribe();
+
+      poll(garage(500), 3 * POLLS_TO_PAUSE);
+
+      expect(pauses()).toEqual([]);
+      expect(seen.filter((entry) => !entry.startsWith("sub:"))).toEqual(["replay-entered"]);
+    });
+
+    describe("a pause, then the live view left", () => {
+      beforeEach(() => {
+        connectLive();
+        poll(live(3), POLLS_TO_PAUSE);
+        expect(seen).toEqual(["pause:true"]);
+        seen.length = 0;
+      });
+
+      it("tells running before the replay-entered boundary, on a read whose tick did not advance", () => {
+        poll(garage(3));
+
+        expect(seen).toEqual(["pause:false", "replay-entered"]);
+        expect(controller.getPauseState()).toMatchObject({ paused: false, sinceMs: Date.now() });
+
+        // Still frozen in the garage: nothing more.
+        poll(garage(3), 3 * POLLS_TO_PAUSE);
+        expect(seen).toEqual(["pause:false", "replay-entered"]);
+      });
+
+      it("tells running before the replay-entered boundary and before the subscribers hear the tick", () => {
+        poll(garage(4));
+
+        expect(seen).toEqual(["pause:false", "replay-entered", "sub:4"]);
+      });
+    });
+
+    it("counts the half second from the return to the live view, not from a stall begun in the garage", () => {
+      connectLive();
+      poll(garage(4));
+      poll(garage(4), 50);
+      seen.length = 0;
+
+      // Back in the car with the clock still frozen: the replay state holds the
+      // view for its exit grace, then reads live.
+      let polls = 0;
+
+      while (!seen.includes("replay-left")) {
+        poll(live(4));
+        polls++;
+
+        if (polls > 2 * (REPLAY_EXIT_GRACE_MS / TELEMETRY_INTERVAL_MS)) throw new Error("the replay was never left");
+      }
+
+      const returnedAt = Date.now();
+
+      expect(seen).toEqual(["replay-left"]);
+
+      poll(live(4), POLLS_TO_PAUSE - 1);
+      expect(pauses()).toEqual([]);
+
+      poll(live(4));
+      expect(seen).toEqual(["replay-left", "pause:true"]);
+      expect(Date.now() - returnedAt).toBe(SIM_PAUSE_THRESHOLD_MS);
+    });
   });
 
   it("the returned function removes the listener", () => {
