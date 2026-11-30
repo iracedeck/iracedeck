@@ -712,10 +712,10 @@ describe("VSDPlatformAdapter", () => {
     it("puts the press's arrival fields on both onDialDown and onDialUp", async () => {
       const events: Array<IDeckEvent<unknown>> = [];
       adapter.registerAction("com.test.action", {
-        onDialDown: (ev) => {
+        onDialDown: async (ev) => {
           events.push(ev);
         },
-        onDialUp: (ev) => {
+        onDialUp: async (ev) => {
           events.push(ev);
         },
       });
