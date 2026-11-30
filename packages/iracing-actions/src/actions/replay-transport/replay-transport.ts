@@ -28,6 +28,8 @@ import { pressReplayCommand, type ReplayGateCommand } from "@iracedeck/replay-en
 import { getGlobalColors } from "@iracedeck/settings";
 import z from "zod";
 
+import { parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
+
 type TransportAction =
   "play" | "pause" | "stop" | "fast-forward" | "rewind" | "slow-motion" | "frame-forward" | "frame-backward";
 
@@ -74,7 +76,8 @@ export const ReplayTransportSettings = CommonSettings.extend({
       "frame-forward",
       "frame-backward",
     ])
-    .default("play"),
+    .default("play")
+    .catch("play"),
 });
 
 export type ReplayTransportSettings = z.infer<typeof ReplayTransportSettings>;
@@ -168,9 +171,9 @@ export class ReplayTransport extends ConnectionStateAwareAction<ReplayTransportS
   }
 
   private parseSettings(settings: unknown): ReplayTransportSettings {
-    const parsed = ReplayTransportSettings.safeParse(settings);
-
-    return parsed.success ? parsed.data : ReplayTransportSettings.parse({});
+    return parseKeepingValidFields(ReplayTransportSettings, settings, (paths) =>
+      this.logger.debug(`Invalid settings fell back to their defaults: ${paths.join(", ")}`),
+    );
   }
 
   private executeTransport(transport: TransportAction, origin?: string, repeat = false): void {

@@ -7,7 +7,7 @@ import {
   stageReplayCursorProbe,
   steppedReplayState,
 } from "@iracedeck/replay-engine/testing";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { engineOverDeck } from "../../shared/replay-engine-deck.test-support.js";
@@ -66,21 +66,13 @@ vi.mock("@iracedeck/deck-iracing", async (importOriginal) => ({
   })),
 }));
 
-vi.mock("@iracedeck/deck-core", () => ({
-  CommonSettings: {
-    extend: (_fields: unknown) => {
-      // Return a mock Zod-like schema
-      const schema = {
-        parse: (data: Record<string, unknown>) => ({ ...data }),
-        safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
-      };
-
-      return schema;
-    },
-    parse: (data: Record<string, unknown>) => ({ ...data }),
-    safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
-  },
+vi.mock("@iracedeck/deck-core", async () => ({
+  // The real schema base, so the settings parse through real zod: what one
+  // invalid field does to the rest of a key's settings is under test (#1850).
+  CommonSettings: (await import("@iracedeck/deck-core/testing")).CommonSettings,
   ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+    async onWillAppear(): Promise<void> {}
+    async onDidReceiveSettings(): Promise<void> {}
     setDialImage = passThroughDialFunnel().setDialImage;
     setDialNameCard = passThroughDialFunnel().setDialNameCard;
     logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -416,6 +408,78 @@ describe("ReplayNavigation", () => {
       await action.onDialRotate(cursorTestEvent({ navigation: "next-lap" }, 0) as any);
 
       probe.expectUntouched();
+    });
+  });
+
+  describe("one invalid setting keeps the key's Mode (#1850)", () => {
+    const COMMANDS = ["nextSession", "setPlayPosition", "searchSessionTime"] as const;
+    let probe: ReplayCursorProbe<(typeof COMMANDS)[number]>;
+    let action: ReplayNavigation;
+
+    beforeEach(async () => {
+      probe = stageReplayCursorProbe(COMMANDS);
+      const { getCommands } = await import("@iracedeck/deck-iracing");
+      vi.mocked(getCommands).mockReturnValue({ replay: probe.replay } as any);
+      action = new ReplayNavigation();
+    });
+
+    it.each([
+      ["negative", -5],
+      ["fractional", 1.5],
+      ["non-numeric", "abc"],
+    ])(
+      "a Set Play Position key with a %s Frame Number still sets the play position, to frame 0",
+      async (_label, frameNumber) => {
+        await action.onKeyDown(cursorTestEvent({ navigation: "set-play-position", frameNumber }) as any);
+
+        probe.expectTakenBefore("replay-navigation-set-play-position", "setPlayPosition");
+        expect((probe.replay.setPlayPosition as Mock).mock.calls[0]?.[1]).toBe(0);
+      },
+    );
+
+    it.each([
+      ["Session Number", { sessionNum: -1, sessionTimeMs: 90000 }, [0, 90000]],
+      ["Session Time", { sessionNum: 2, sessionTimeMs: 1.5 }, [2, 0]],
+    ] as const)(
+      "a Search Session Time key with an invalid %s still searches, keeping the valid field",
+      async (_label, fields, sent) => {
+        await action.onKeyDown(cursorTestEvent({ navigation: "search-session-time", ...fields }) as any);
+
+        probe.expectTakenBefore("replay-navigation-search-session-time", "searchSessionTime");
+        expect((probe.replay.searchSessionTime as Mock).mock.calls[0]).toEqual(sent);
+      },
+    );
+
+    it("a Set Play Position key with an invalid title font size still sets the play position to its frame", async () => {
+      await action.onKeyDown(
+        cursorTestEvent({ navigation: "set-play-position", frameNumber: 1234, titleOverrides: { fontSize: 3 } }) as any,
+      );
+
+      probe.expectTakenBefore("replay-navigation-set-play-position", "setPlayPosition");
+      expect((probe.replay.setPlayPosition as Mock).mock.calls[0]?.[1]).toBe(1234);
+    });
+
+    it.each([
+      ["willAppear", "onWillAppear"],
+      ["didReceiveSettings", "onDidReceiveSettings"],
+    ] as const)(
+      "on %s, a Set Play Position key with Frame Number -5 still shows the Set Play Position icon",
+      async (_label, handler) => {
+        const event = cursorTestEvent({ navigation: "set-play-position", frameNumber: -5 });
+        await action[handler](event as any);
+
+        const icon = decodeURIComponent(vi.mocked(action["setKeyImage"]).mock.calls[0]?.[1] as string);
+        expect(icon).toContain("SET");
+        expect(icon).toContain("POSITION");
+        expect(icon).not.toContain("SESSION");
+      },
+    );
+
+    it("leaves the stored settings untouched", async () => {
+      const settings = { navigation: "set-play-position", frameNumber: -5 };
+      await action.onKeyDown(cursorTestEvent(settings) as any);
+
+      expect(settings).toEqual({ navigation: "set-play-position", frameNumber: -5 });
     });
   });
 

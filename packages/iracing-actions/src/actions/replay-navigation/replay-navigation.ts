@@ -31,6 +31,8 @@ import { pressReplayCommand, type ReplayGateCommand } from "@iracedeck/replay-en
 import { getGlobalColors } from "@iracedeck/settings";
 import z from "zod";
 
+import { parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
+
 type NavigationAction =
   | "next-session"
   | "prev-session"
@@ -110,10 +112,10 @@ const NAVIGATION_VALUES = [
  * @internal Exported for testing
  */
 export const ReplayNavigationSettings = CommonSettings.extend({
-  navigation: z.enum(NAVIGATION_VALUES).default("next-session"),
-  frameNumber: z.coerce.number().int().min(0).default(0),
-  sessionNum: z.coerce.number().int().min(0).default(0),
-  sessionTimeMs: z.coerce.number().int().min(0).default(0),
+  navigation: z.enum(NAVIGATION_VALUES).default("next-session").catch("next-session"),
+  frameNumber: z.coerce.number().int().min(0).default(0).catch(0),
+  sessionNum: z.coerce.number().int().min(0).default(0).catch(0),
+  sessionTimeMs: z.coerce.number().int().min(0).default(0).catch(0),
 });
 
 export type ReplayNavigationSettings = z.infer<typeof ReplayNavigationSettings>;
@@ -241,9 +243,9 @@ export class ReplayNavigation extends SimIRacingAction<ReplayNavigationSettings>
   }
 
   private parseSettings(settings: unknown): ReplayNavigationSettings {
-    const parsed = ReplayNavigationSettings.safeParse(settings);
-
-    return parsed.success ? parsed.data : ReplayNavigationSettings.parse({});
+    return parseKeepingValidFields(ReplayNavigationSettings, settings, (paths) =>
+      this.logger.debug(`Invalid settings fell back to their defaults: ${paths.join(", ")}`),
+    );
   }
 
   private executeNavigation(settings: ReplayNavigationSettings, origin?: string, repeat = false): void {
