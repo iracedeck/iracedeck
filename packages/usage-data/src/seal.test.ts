@@ -227,7 +227,7 @@ describe("sealDay", () => {
           eventType: "league",
           kind: "race",
           team: true,
-          scheduled: "3-6h",
+          scheduled: 240,
           driven: "3-6h",
           track: { id: "1", name: "", config: "" },
           car: null,

@@ -9,8 +9,8 @@
  *
  * - **Replays are not tallied.** A trait says how the user races; watching a
  *   replay says nothing about it.
- * - **Race length** counts races only (spec §5.5), each by its scheduled
- *   bucket, or, for a race with no time limit (`laps-only`, `unlimited`), by
+ * - **Race length** counts races only (spec §5.5), each by the bucket of
+ *   its scheduled minutes (`scheduledLengthOf`), or, for a race with no time limit (`laps-only`, `unlimited`), by
  *   its driven bucket, since a lap race's driven time is its length; a race
  *   with neither is not in the population. `lt20m` and `20-45m` are `sprint`,
  *   `45-90m` and `90m-3h` are `mid`, `3-6h` and `gt6h` are `endurance`.
@@ -26,7 +26,13 @@
  * - A value is the trait when at least 60 % of its population carries it,
  *   `mixed` otherwise.
  */
-import { LENGTH_BUCKETS, type LengthBucket, type SessionReportV1, type Traits } from "@iracedeck/usage-report";
+import {
+  LENGTH_BUCKETS,
+  type LengthBucket,
+  scheduledLengthOf,
+  type SessionReportV1,
+  type Traits,
+} from "@iracedeck/usage-report";
 import { z } from "zod";
 
 import { addDays } from "./time.js";
@@ -86,7 +92,9 @@ const isBucket = (value: string): value is LengthBucket => (LENGTH_BUCKETS as re
 
 /** The race-length class of a reported race, or null when it has no length bucket. */
 function raceLengthOf(report: SessionReportV1): keyof TraitDay["raceLength"] | null {
-  if (isBucket(report.scheduled)) return RACE_LENGTH_OF_BUCKET[report.scheduled];
+  const scheduled = scheduledLengthOf(report.scheduled);
+
+  if (isBucket(scheduled)) return RACE_LENGTH_OF_BUCKET[scheduled];
 
   if (isBucket(report.driven)) return RACE_LENGTH_OF_BUCKET[report.driven];
 

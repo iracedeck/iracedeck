@@ -18,7 +18,7 @@ const session = (overrides: Partial<SessionReportV1> = {}): SessionReportV1 => (
   eventType: "official",
   kind: "race",
   team: false,
-  scheduled: "20-45m",
+  scheduled: 30,
   driven: "20-45m",
   track: { id: "341", name: "Adelaide", config: "" },
   car: { id: "67" },
@@ -80,14 +80,14 @@ describe("deriveTraits", () => {
 
   it("reads race length from races only, the floor counting races", () => {
     // Five sessions, four of them races: the race-length population is four.
-    const tallies = tallyAll([...times(4), session({ kind: "practice", scheduled: "gt6h" })]);
+    const tallies = tallyAll([...times(4), session({ kind: "practice", scheduled: 400 })]);
 
     expect(deriveTraits(tallies, DAY)).toEqual({ raceLength: "none", eventMix: "official", team: "solo" });
   });
 
-  it("classes a race by its scheduled bucket, or by its driven bucket when it has no time limit", () => {
+  it("classes a race by the bucket of its scheduled minutes, or by its driven bucket when it has no time limit", () => {
     const tallies = tallyAll([
-      ...times(3, { scheduled: "3-6h" }),
+      ...times(3, { scheduled: 240 }),
       ...times(2, { scheduled: "laps-only", driven: "gt6h" }),
       session({ scheduled: "unlimited", driven: "none" }),
     ]);
@@ -96,14 +96,14 @@ describe("deriveTraits", () => {
     expect(deriveTraits(tallies, DAY).raceLength).toBe("endurance");
   });
 
-  it("splits sprint, mid and endurance at 45 minutes and three hours", () => {
+  it("splits sprint, mid and endurance at 45 minutes and three hours of scheduled minutes", () => {
     const tallies = tallyAll([
-      session({ scheduled: "lt20m" }),
-      session({ scheduled: "20-45m" }),
-      session({ scheduled: "45-90m" }),
-      session({ scheduled: "90m-3h" }),
-      session({ scheduled: "3-6h" }),
-      session({ scheduled: "gt6h" }),
+      session({ scheduled: 5 }),
+      session({ scheduled: 40 }),
+      session({ scheduled: 45 }),
+      session({ scheduled: 175 }),
+      session({ scheduled: 180 }),
+      session({ scheduled: 1440 }),
     ]);
 
     expect(tallies.days[0].raceLength).toEqual({ sprint: 2, mid: 2, endurance: 2 });

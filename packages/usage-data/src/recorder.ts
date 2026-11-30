@@ -30,6 +30,7 @@ import {
   OTHER,
   type PressSurface,
   type ReportableValues,
+  scheduledLengthOf,
   type SessionLengthKey,
   type SessionReportV1,
 } from "@iracedeck/usage-report";
@@ -412,21 +413,26 @@ export class UsageRecorder implements UsageCounter {
     }
   }
 
-  /** A session the capture reported: today's two tallies and the trait tallies. */
+  /**
+   * A session the capture reported: today's two tallies and the trait
+   * tallies. The scheduled tally is the bucket of the report's minutes
+   * (`scheduledLengthOf`), the value the session's counts were keyed by.
+   */
   sessionReported(report: SessionReportV1): void {
     if (!this.enabled) return;
 
     this.rollIfDayChanged();
 
     const { byKind, byScheduled } = this.day.sessions;
+    const length = scheduledLengthOf(report.scheduled);
     const kind = byKind.find((entry) => entry.kind === report.kind);
-    const scheduled = byScheduled.find((entry) => entry.scheduled === report.scheduled);
+    const scheduled = byScheduled.find((entry) => entry.scheduled === length);
 
     if (kind) kind.count += 1;
     else byKind.push({ kind: report.kind, count: 1 });
 
     if (scheduled) scheduled.count += 1;
-    else byScheduled.push({ scheduled: report.scheduled, count: 1 });
+    else byScheduled.push({ scheduled: length, count: 1 });
 
     this.traitTallies = tallySession(this.traitTallies, this.day.date, report);
     this.dirty = true;

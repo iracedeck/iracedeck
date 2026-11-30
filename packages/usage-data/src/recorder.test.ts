@@ -22,7 +22,7 @@ const report = (overrides: Partial<SessionReportV1> = {}): SessionReportV1 => ({
   eventType: "official",
   kind: "race",
   team: false,
-  scheduled: "20-45m",
+  scheduled: 30,
   driven: "20-45m",
   track: { id: "341", name: "Adelaide", config: "" },
   car: { id: "67" },
@@ -166,7 +166,7 @@ describe("UsageRecorder — counts and the session length key", () => {
 
     recorder.sessionReported(report());
     recorder.sessionReported(report({ kind: "practice", scheduled: "unlimited" }));
-    recorder.sessionReported(report());
+    recorder.sessionReported(report({ scheduled: 40 }));
 
     expect(recorder.aggregate.sessions).toEqual({
       byKind: [

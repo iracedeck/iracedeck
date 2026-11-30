@@ -393,6 +393,43 @@ describe("SessionCapture — what is reported", () => {
   });
 });
 
+describe("SessionCapture — the scheduled minutes", () => {
+  it("reports the scheduled length in minutes rounded to 5, and keys and tallies the session by that value's bucket", () => {
+    const { recorder, capture, open, drive, sim, reports } = setup();
+
+    open(aDescriptor({ scheduledSeconds: 43 * 60 }));
+    recorder.press("key", "key");
+    expect(capture.lengthKey).toBe("45-90m");
+    drive(3 * MINUTE);
+    sim.changeSession();
+
+    expect(reports.map((report) => report.scheduled)).toEqual([45]);
+    expect(recorder.aggregate.presses.map((p) => p.length)).toEqual(["45-90m"]);
+    expect(recorder.aggregate.sessions.byScheduled).toEqual([{ scheduled: "45-90m", count: 1 }]);
+  });
+
+  it.each([
+    [2 * 60 + 29, 5],
+    [7 * 60 + 29, 5],
+    [7 * 60 + 30, 10],
+    [22 * 60 + 30, 25],
+    [24 * 60 * 60, 1440],
+  ])("reports a %d s time limit as %d minutes", (scheduledSeconds, expected) => {
+    const outcome = finishSession(
+      {
+        descriptor: { ...aDescriptor({ scheduledSeconds, scheduledLaps: 10 }) } as OpenSession["descriptor"],
+        openedAt: 0,
+        lastSampleAt: 3 * MINUTE,
+        drivenMs: 3 * MINUTE,
+        everOnTrack: true,
+      },
+      3 * MINUTE,
+    );
+
+    expect(outcome).toMatchObject({ kind: "reported", report: { scheduled: expected } });
+  });
+});
+
 describe("SessionCapture — the session length key", () => {
   it("counts outside a session under `no-session`, inside under the session's scheduled value", () => {
     const { recorder, open, drive, sim } = setup();

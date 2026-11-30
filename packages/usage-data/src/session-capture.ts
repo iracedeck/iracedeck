@@ -40,6 +40,7 @@ import {
   NO_SESSION,
   OTHER,
   scheduledLengthKey,
+  scheduledMinutesOf,
   type SessionLengthKey,
   type SessionReportV1,
   SessionReportV1Schema,
@@ -178,7 +179,7 @@ export function finishSession(session: OpenSession, endedAt: number): SessionOut
     eventType: wireEventTypeOf(descriptor.eventType),
     kind: wireKindOf(descriptor.kind),
     team: descriptor.team,
-    scheduled: scheduledLengthKey(descriptor),
+    scheduled: scheduledMinutesOf(descriptor),
     driven: drivenLengthOf(session),
     track: {
       id: String(descriptor.track.trackId),
