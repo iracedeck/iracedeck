@@ -2,8 +2,13 @@
  * The typecheck guard's probe lock (#1394). Real files in a temp directory and
  * real processes for the holders, because the lock's whole job is judging what
  * is on disk and whether a pid is running — a mocked `fs` or `kill` would assert
- * the code's own assumptions back at itself. Poll and deadline values are small
- * so the waiting cases stay fast.
+ * the code's own assumptions back at itself.
+ *
+ * Time is the one thing faked (#1865): every acquire runs on `clock`, whose time
+ * moves only when the lock sleeps between polls, so a deadline counts polls and
+ * no amount of load can spend it. A real 100 ms deadline once timed out on the
+ * busy-retry path under a full-suite run (#1770), failing with "stayed busy"
+ * instead of naming the holder.
  */
 import { spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
@@ -27,9 +32,43 @@ let root;
 let lockPath;
 let logged;
 let children;
+let clock;
+let fast;
 
 const log = (message) => logged.push(message);
-const fast = { pollMs: 10, deadlineMs: 2_000, log };
+
+/**
+ * A clock that stands still except when the lock sleeps: each `sleep(ms)` moves
+ * it forward by `ms` and runs whatever `after` scheduled for that time, in place
+ * of a real timer racing the poll loop. It starts at the real time, so
+ * `startedAt` and file mtimes stay comparable with it.
+ */
+function fakeClock() {
+  let time = Date.now();
+  let sleeps = 0;
+  const due = [];
+  return {
+    now: () => time,
+    sleep: async (ms) => {
+      time += ms;
+      sleeps += 1;
+      for (const entry of due.filter((e) => e.at <= time)) {
+        due.splice(due.indexOf(entry), 1);
+        entry.run();
+      }
+    },
+    /** Run `run` once the clock has moved `ms` past now. */
+    after: (ms, run) => due.push({ at: time + ms, run }),
+    get sleeps() {
+      return sleeps;
+    },
+  };
+}
+
+/** Block this thread for `ms` of real time without spinning, as a deschedule under load would. */
+function stall(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
 
 /** The pid of a process that has already exited: spawned, run to completion, gone. */
 function deadPid() {
@@ -64,6 +103,8 @@ beforeEach(() => {
   lockPath = path.join(root, "nested", "cache", "probe.lock");
   logged = [];
   children = [];
+  clock = fakeClock();
+  fast = { pollMs: 10, deadlineMs: 2_000, log, now: clock.now, sleep: clock.sleep };
 });
 
 afterEach(() => {
@@ -136,7 +177,7 @@ describe("acquireProbeLock", () => {
 
   it("takes over a lock held longer than any run can, even when its pid is alive (pid reuse)", async () => {
     await acquireProbeLock(lockPath, fast).then((release) => release());
-    writeHolder(4242, new Date(Date.now() - 10 * 60_000).toISOString());
+    writeHolder(4242, new Date(clock.now() - 10 * 60_000).toISOString());
 
     const release = await acquireProbeLock(lockPath, { ...fast, isAlive: () => true, maxHoldMs: 1_000 });
     expect(holderPid()).toBe(process.pid);
@@ -149,7 +190,7 @@ describe("acquireProbeLock", () => {
   it("waits on a live holder within maxHoldMs rather than taking its lock over", async () => {
     await acquireProbeLock(lockPath, fast).then((release) => release());
     writeHolder(4242);
-    setTimeout(() => rmSync(lockPath, { force: true }), 100);
+    clock.after(100, () => rmSync(lockPath, { force: true }));
 
     const release = await acquireProbeLock(lockPath, {
       ...fast,
@@ -237,11 +278,11 @@ describe("acquireProbeLock", () => {
     await acquireProbeLock(lockPath, fast).then((release) => release());
     const holder = liveChild();
     writeHolder(holder.pid);
-    const started = Date.now();
-    setTimeout(() => rmSync(lockPath, { force: true }), 150);
+    const started = clock.now();
+    clock.after(150, () => rmSync(lockPath, { force: true }));
 
     const release = await acquireProbeLock(lockPath, fast);
-    expect(Date.now() - started).toBeGreaterThanOrEqual(100);
+    expect(clock.now() - started).toBeGreaterThanOrEqual(150);
     expect(holderPid()).toBe(process.pid);
     expect(logged).toEqual([]);
     release();
@@ -275,7 +316,7 @@ describe("acquireProbeLock", () => {
     expect(existsSync(lockPath)).toBe(true);
     expect(readFileSync(lockPath, "utf-8")).toBe("");
 
-    setTimeout(() => rmSync(lockPath, { force: true }), 100);
+    clock.after(100, () => rmSync(lockPath, { force: true }));
     const release = await acquireProbeLock(lockPath, { ...fast, staleEmptyMs: 60_000 });
     expect(holderPid()).toBe(process.pid);
     expect(logged).toEqual([]);
@@ -289,7 +330,7 @@ describe("acquireProbeLock", () => {
   ])("takes over an old lock whose content is %s, and says so", async (_label, content) => {
     await acquireProbeLock(lockPath, fast).then((release) => release());
     writeFileSync(lockPath, content);
-    const oneMinuteAgo = new Date(Date.now() - 60_000);
+    const oneMinuteAgo = new Date(clock.now() - 60_000);
     utimesSync(lockPath, oneMinuteAgo, oneMinuteAgo);
 
     const release = await acquireProbeLock(lockPath, { ...fast, staleEmptyMs: 5_000 });
@@ -408,15 +449,21 @@ describe("acquireProbeLock on a filesystem that misbehaves", () => {
       if (String(from).endsWith(".stale")) throw fsError("EBUSY");
       return fs.linkSync(from, to);
     };
+    const swap = swapInRival(rival.pid);
+    // Twice the deadline in real time passes inside the first, busy, attempt, as
+    // under full-suite load (#1865): on a real clock that ends the wait while the
+    // step is still busy, so it would blame the busy file instead of the rival.
+    const _beforeTakeOver = () => {
+      swap();
+      stall(200);
+    };
 
     await expect(
-      acquireProbeLock(lockPath, {
-        ...fast,
-        deadlineMs: 100,
-        _beforeTakeOver: swapInRival(rival.pid),
-        _fs: { linkSync },
-      }),
+      acquireProbeLock(lockPath, { ...fast, deadlineMs: 100, _beforeTakeOver, _fs: { linkSync } }),
     ).rejects.toThrow(new RegExp(`pid ${rival.pid}`));
+    // It judged the rival again after the busy attempt, then waited out the
+    // deadline on it: 100 ms of 10 ms polls.
+    expect(clock.sleeps).toBe(10);
     expect(holderPid()).toBe(rival.pid);
     expect(lockDirEntries()).toEqual(["probe.lock"]);
     expect(logged).toEqual([]);

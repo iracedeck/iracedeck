@@ -56,7 +56,7 @@
 import { randomBytes } from "node:crypto";
 import * as nodeFs from "node:fs";
 import { dirname } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
+import { setTimeout as realSleep } from "node:timers/promises";
 
 /**
  * Whether a process with this pid exists. `kill(pid, 0)` sends nothing and only
@@ -236,6 +236,10 @@ function takeOver(fs, lockPath, judgedRaw, ownPid) {
  * `maxHoldMs` exceeds `deadlineMs`: such a waiter would give up on a reused pid
  * before it could ever judge that lock stale.
  *
+ * `now` and `sleep` are the clock: the deadline is measured with `now` and every
+ * wait between polls is a `sleep`, so a test that passes both counts its
+ * deadline in polls rather than wall time and load cannot move it (#1865).
+ *
  * `_beforeTakeOver` and `_fs` are test seams: the first runs between judging a
  * lock stale and moving it aside, which is where a competing waiter would act;
  * the second overrides individual `node:fs` functions to inject failures.
@@ -244,6 +248,7 @@ function takeOver(fs, lockPath, judgedRaw, ownPid) {
  * @param {{
  *   isAlive?: (pid: number) => boolean,
  *   now?: () => number,
+ *   sleep?: (ms: number) => Promise<unknown>,
  *   pollMs?: number,
  *   deadlineMs?: number,
  *   staleEmptyMs?: number,
@@ -269,6 +274,7 @@ async function acquire(lockPath, options) {
   const {
     isAlive = isProcessAlive,
     now = Date.now,
+    sleep = realSleep,
     pollMs = 500,
     deadlineMs,
     staleEmptyMs = 5_000,
