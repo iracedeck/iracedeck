@@ -1820,6 +1820,246 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
         });
       });
 
+      describe("the note names the tap's key by its binding, not by its text (#1805)", () => {
+        /** Methods of one planted action, each called with a camera key from a waiter callback. */
+        const keyed = (methods: Record<string, string>, head = ""): string =>
+          `${HEAD}${head}export class Action {\n` +
+          Object.entries(methods)
+            .map(
+              ([name, body]) =>
+                `  ${name}(settingKey: string, direction: "next" | "previous"): Promise<boolean> {\n${body}  }\n`,
+            )
+            .join("") +
+          `  press(): void {\n` +
+          Object.keys(methods)
+            .map(
+              (name) =>
+                `    void requestCameraSwitch(() => this.${name}(CAR_CYCLE_BINDING_KEYS.next, "next"), ${OPTS});\n`,
+            )
+            .join("") +
+          `  }\n}\n`;
+        const judged = (methods: Record<string, string>, head = ""): string[] =>
+          tapsOf({ "a.ts": keyed(methods, head) }).map((tap) => `${tap.context}: ${tap.noted ? "noted" : tap.why}`);
+        const other = "noteCameraKeyTap(…) there names another key than";
+        const unsure = (key: string, reason: string): string =>
+          `the scan cannot tell which key ${key} is at the tap and at noteCameraKeyTap(…): ${reason}`;
+
+        it("fails a note of another binding written the same: a block's own const of the parameter's name", () => {
+          expect(
+            judged({
+              shadowed:
+                `    noteCameraKeyTap(settingKey);\n` +
+                `    {\n` +
+                `      const settingKey = CAR_CYCLE_BINDING_KEYS.previous;\n` +
+                `      return this.tapBinding(settingKey);\n` +
+                `    }\n`,
+            }),
+          ).toEqual([`shadowed: ${other} settingKey`]);
+        });
+
+        it("fails a key assigned again: a parameter, a let, through a destructuring, a loop's variable or a closure", () => {
+          const reassigned = "it is assigned again, so its value can change between the two";
+
+          expect(
+            judged({
+              parameter:
+                `    noteCameraKeyTap(settingKey);\n` +
+                `    settingKey = CAR_CYCLE_BINDING_KEYS.previous;\n` +
+                `    return this.tapBinding(settingKey);\n`,
+              letKey:
+                `    let key: string = CAR_CYCLE_BINDING_KEYS.next;\n` +
+                `    noteCameraKeyTap(key);\n` +
+                `    key = CAR_CYCLE_BINDING_KEYS.previous;\n` +
+                `    return this.tapBinding(key);\n`,
+              destructured:
+                `    let key: string = CAR_CYCLE_BINDING_KEYS.next;\n` +
+                `    noteCameraKeyTap(key);\n` +
+                `    [key] = [CAR_CYCLE_BINDING_KEYS.previous];\n` +
+                `    return this.tapBinding(key);\n`,
+              shorthand:
+                `    let key: string = CAR_CYCLE_BINDING_KEYS.next;\n` +
+                `    noteCameraKeyTap(key);\n` +
+                `    ({ key } = { key: CAR_CYCLE_BINDING_KEYS.previous });\n` +
+                `    return this.tapBinding(key);\n`,
+              loopVariable:
+                `    let key: string = CAR_CYCLE_BINDING_KEYS.next;\n` +
+                `    noteCameraKeyTap(key);\n` +
+                `    for (key of [CAR_CYCLE_BINDING_KEYS.previous]);\n` +
+                `    return this.tapBinding(key);\n`,
+              closure:
+                `    let key: string = CAR_CYCLE_BINDING_KEYS.next;\n` +
+                `    const flip = (): void => {\n` +
+                `      key = CAR_CYCLE_BINDING_KEYS.previous;\n` +
+                `    };\n` +
+                `    noteCameraKeyTap(key);\n` +
+                `    flip();\n` +
+                `    return this.tapBinding(key);\n`,
+            }),
+          ).toEqual([
+            `parameter: ${unsure("settingKey", reassigned)}`,
+            `letKey: ${unsure("key", reassigned)}`,
+            `destructured: ${unsure("key", reassigned)}`,
+            `shorthand: ${unsure("key", reassigned)}`,
+            `loopVariable: ${unsure("key", reassigned)}`,
+            `closure: ${unsure("key", reassigned)}`,
+          ]);
+        });
+
+        it("fails a key read off a member the same body writes, by name, by index or by deleting it", () => {
+          const written = (name: string): string =>
+            `the same function body writes a member named ${name}, so its value can change between the two`;
+          const table = `    const keys: Record<string, string> = { ...CAR_CYCLE_BINDING_KEYS };\n    void settingKey;\n`;
+
+          expect(
+            judged({
+              member:
+                `${table}    noteCameraKeyTap(keys.next);\n` +
+                `    keys.next = keys.previous;\n` +
+                `    return this.tapBinding(keys.next);\n`,
+              quoted:
+                `${table}    noteCameraKeyTap(keys.next);\n` +
+                `    keys["next"] = keys.previous;\n` +
+                `    return this.tapBinding(keys.next);\n`,
+              indexed:
+                `${table}    noteCameraKeyTap(keys.next);\n` +
+                `    keys[direction] = keys.previous;\n` +
+                `    return this.tapBinding(keys.next);\n`,
+              deleted:
+                `${table}    noteCameraKeyTap(keys.next);\n` +
+                `    delete keys.next;\n` +
+                `    return this.tapBinding(keys.next);\n`,
+              nested:
+                `${table}    noteCameraKeyTap(keys.next);\n` +
+                `    const flip = (): void => {\n` +
+                `      keys.next = keys.previous;\n` +
+                `    };\n` +
+                `    flip();\n` +
+                `    return this.tapBinding(keys.next);\n`,
+            }),
+          ).toEqual([
+            `member: ${unsure("keys.next", written("next"))}`,
+            `quoted: ${unsure("keys.next", written("next"))}`,
+            `indexed: ${unsure("keys.next", "the same function body writes a member by a computed name, so its value can change between the two")}`,
+            `deleted: ${unsure("keys.next", written("next"))}`,
+            `nested: ${unsure("keys.next", written("next"))}`,
+          ]);
+        });
+
+        it("fails a key a call works out, twice: the two calls need not return the same key", () => {
+          const computed = keyed({
+            computed:
+              `    void direction;\n` +
+              `    noteCameraKeyTap(this.keyFor(settingKey));\n` +
+              `    return this.tapBinding(this.keyFor(settingKey));\n`,
+          }).replace(
+            "  press(): void {",
+            "  private keyFor(key: string): string {\n    return CAR_CYCLE_BINDING_KEYS.next + key;\n  }\n  press(): void {",
+          );
+
+          expect(tapsOf({ "a.ts": computed }).map((tap) => `${tap.context}: ${tap.why}`)).toEqual([
+            `computed: ${unsure("this.keyFor(settingKey)", "it is not a name or a member of one, so the scan cannot follow it")}`,
+          ]);
+        });
+
+        it("still fails another member, another index or another table", () => {
+          expect(
+            judged({
+              member:
+                `    void [settingKey, direction];\n` +
+                `    noteCameraKeyTap(CAR_CYCLE_BINDING_KEYS.next);\n` +
+                `    return this.tapBinding(CAR_CYCLE_BINDING_KEYS.previous);\n`,
+              index:
+                `    const from: "next" | "previous" = direction;\n` +
+                `    void settingKey;\n` +
+                `    noteCameraKeyTap(CAR_CYCLE_BINDING_KEYS[from]);\n` +
+                `    return this.tapBinding(CAR_CYCLE_BINDING_KEYS[direction === "next" ? "previous" : from]);\n`,
+              table:
+                `    void [settingKey, direction];\n` +
+                `    noteCameraKeyTap(CAR_CYCLE_BINDING_KEYS.next);\n` +
+                `    return this.tapBinding(SUB_CAMERA_BINDING_KEYS.next);\n`,
+            }),
+          ).toEqual([
+            `member: ${other} CAR_CYCLE_BINDING_KEYS.previous`,
+            `index: ${unsure('CAR_CYCLE_BINDING_KEYS[direction === "next" ? "previous" : from]', "it is not a name or a member of one, so the scan cannot follow it")}`,
+            `table: ${other} SUB_CAMERA_BINDING_KEYS.next`,
+          ]);
+        });
+
+        it("passes the same binding however it is written: a const of the name, a quoted member, a wrapper, an import's two names", () => {
+          expect(
+            judged(
+              {
+                alias:
+                  `    void direction;\n` +
+                  `    const key = settingKey;\n` +
+                  `    noteCameraKeyTap(key);\n` +
+                  `    return this.tapBinding(settingKey);\n`,
+                aliasOfAlias:
+                  `    void direction;\n` +
+                  `    const first = settingKey;\n` +
+                  `    const second = first;\n` +
+                  `    noteCameraKeyTap(second);\n` +
+                  `    return this.tapBinding(settingKey);\n`,
+                quoted:
+                  `    void [settingKey, direction];\n` +
+                  `    noteCameraKeyTap(CAR_CYCLE_BINDING_KEYS["next"]);\n` +
+                  `    return this.tapBinding(CAR_CYCLE_BINDING_KEYS.next);\n`,
+                wrapped:
+                  `    void direction;\n` +
+                  `    noteCameraKeyTap(settingKey as string);\n` +
+                  `    return this.tapBinding((settingKey)!);\n`,
+                wrappedMember:
+                  `    void [settingKey, direction];\n` +
+                  `    noteCameraKeyTap((CAR_CYCLE_BINDING_KEYS as { next: string }).next);\n` +
+                  `    return this.tapBinding(CAR_CYCLE_BINDING_KEYS.next);\n`,
+                imported:
+                  `    void [settingKey, direction];\n` +
+                  `    noteCameraKeyTap(Keys.next);\n` +
+                  `    return this.tapBinding(CAR_CYCLE_BINDING_KEYS.next);\n`,
+                indexed:
+                  `    void settingKey;\n` +
+                  `    noteCameraKeyTap(CAR_CYCLE_BINDING_KEYS[direction]);\n` +
+                  `    return this.tapBinding(CAR_CYCLE_BINDING_KEYS[direction]);\n`,
+                snapshot:
+                  `    void direction;\n` +
+                  `    let key: string = CAR_CYCLE_BINDING_KEYS.next + settingKey;\n` +
+                  `    const kept = key;\n` +
+                  `    key = CAR_CYCLE_BINDING_KEYS.previous;\n` +
+                  `    noteCameraKeyTap(kept);\n` +
+                  `    void key;\n` +
+                  `    return this.tapBinding(kept);\n`,
+              },
+              `import { CAR_CYCLE_BINDING_KEYS as Keys } from "./keys.js";\n`,
+            ),
+          ).toEqual([
+            "alias: noted",
+            "aliasOfAlias: noted",
+            "quoted: noted",
+            "wrapped: noted",
+            "wrappedMember: noted",
+            "imported: noted",
+            "indexed: noted",
+            "snapshot: noted",
+          ]);
+        });
+
+        it("passes a member another function writes: only a write in the tap's own body is in sight", () => {
+          expect(
+            judged({
+              reads:
+                `    const keys: Record<string, string> = { ...CAR_CYCLE_BINDING_KEYS };\n` +
+                `    void [settingKey, direction];\n` +
+                `    noteCameraKeyTap(keys.next);\n` +
+                `    return this.tapBinding(keys.next);\n`,
+              writes:
+                `    const table: Record<string, string> = {};\n` +
+                `    table.next = settingKey + direction;\n` +
+                `    return Promise.resolve(true);\n`,
+            }),
+          ).toEqual(["reads: noted"]);
+        });
+      });
+
       it("takes only the exported note for the note: not a member, a local function or another module's import of the name", () => {
         const body = (note: string): string =>
           `  press(): void {\n` +
