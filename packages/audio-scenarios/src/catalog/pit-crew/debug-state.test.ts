@@ -151,6 +151,7 @@ const UNTOUCHED_FAMILIES = {
     testSequenceInFlight: false,
     testSequenceGeneration: 0,
     listenerCount: 0,
+    simPaused: false,
   },
   rollingStart: { lastNamed: null },
   sectorComparison: { spokenPictures: {}, lastCallLap: null, pendingSelections: 0 },
