@@ -23,6 +23,7 @@
     "@iracedeck/callout-script": "workspace:*",
     "@iracedeck/callout-settings": "workspace:*",
     "@iracedeck/logger": "workspace:*",
+    "@iracedeck/persisted-file": "workspace:*",
     "semver": "7.8.6",
     "zod": "4.6.7"
   },
