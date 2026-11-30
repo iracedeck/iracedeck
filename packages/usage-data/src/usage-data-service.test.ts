@@ -1928,6 +1928,36 @@ describe("opt-out, reset and delete (§5.7)", () => {
       expect(h.file().queue.installReports).toHaveLength(1);
     });
 
+    it("a batch a second Delete added is not sent after the first is accepted until its state lands", async () => {
+      const erase = held();
+      const base = createMemorySettingsStore(stateFile({ installId: ID_A, pendingErase: [ID_C] }));
+      const control = { failing: false };
+      const store = { ...base, flushSync: () => !control.failing };
+      const h = harness({ settings: ON, store, answers: [erase.answer, accepted] });
+
+      await h.start();
+      h.scheduler.advance(FIRST_SEND_DELAY_MS + FIRST_SEND_JITTER_MS);
+      await settle();
+      expect(h.fetch.erases()).toEqual([[ID_C]]);
+
+      // A second Delete while the first batch is on its way: its write does not land.
+      control.failing = true;
+      await h.usage.service.erase();
+      erase.release();
+      await h.usage.service._whenIdle();
+
+      // The first batch's answer is applied; the second Delete's id is still pending, unsent.
+      expect(h.fetch.erases()).toEqual([[ID_C]]);
+      expect((await h.usage.service.preview()).status.erasePending).toBe(true);
+      expect(h.lines.some((line) => line.includes("the erase is not sent until it is"))).toBe(true);
+
+      // Once a write lands, the next check sends it.
+      control.failing = false;
+      await h.advance(SEND_CHECK_INTERVAL_MS);
+      expect(h.fetch.erases()).toEqual([[ID_C], [ID_A]]);
+      expect(h.file().pendingErase).toEqual([]);
+    });
+
     it("Delete my data after stop() keeps the erase for the next run and sends nothing", async () => {
       const h = harness({ settings: ON, file: { installId: ID_A } });
 

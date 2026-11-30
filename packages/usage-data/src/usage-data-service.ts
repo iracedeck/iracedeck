@@ -886,17 +886,20 @@ class Service implements UsageDataService {
       this.applyCollecting();
       this.logger.debug(`Usage data: erase of ${ids.length} install ids queued`);
 
-      // On disk before the request goes: the store debounces, and a kill in
-      // between would leave the old id and its queue there without the erase.
-      // A write that did not land sends nothing: the erase stays pending in
-      // memory and the next check writes it first.
+      // On disk at once, not only when its turn in the request chain comes:
+      // the store debounces, and a kill in between would leave the old id and
+      // its queue there without the erase. A write that did not land sends
+      // nothing: the erase stays pending in memory and the next check writes
+      // it first. Each batch lands again at its own dispatch (`sendPendingErase`).
       if (!this.landState()) {
         this.logger.debug(ERASE_NOT_WRITTEN);
 
         return;
       }
 
-      await this.exclusive(() => this.sendPendingErase());
+      await this.exclusive(async () => {
+        await this.sendPendingErase();
+      });
     } catch (error: unknown) {
       this.logger.debug(`Usage data: Delete my data failed: ${describeError(error)}`);
     }
@@ -954,16 +957,9 @@ class Service implements UsageDataService {
       // No request during a session (author's call, §5.6).
       if (this.capture.openSession !== null) return;
 
-      // A pending erase goes only once it is on disk (an earlier write may
-      // have failed): sent first and lost to a kill, the next start would not
-      // know it was asked for. Nothing is sent this time when it cannot be.
-      if (this.state.pendingErase.length > 0 && !this.landState()) {
-        this.logger.debug(ERASE_NOT_WRITTEN);
-
-        return;
-      }
-
-      await this.sendPendingErase();
+      // Each erase batch goes only once its pending state is on disk (see
+      // `sendPendingErase`); nothing is sent this time when it cannot be.
+      if (!(await this.sendPendingErase())) return;
 
       // Checked again: a session may have opened, or stop() run, while the
       // erase was on its way. Nothing below awaits before the report's
@@ -1163,19 +1159,33 @@ class Service implements UsageDataService {
    * until one is not accepted. After `stop()` no further batch is sent; the
    * answer to the one already on its way is still applied, and the unsent
    * batches stay pending for the next run.
+   *
+   * Each batch is dispatched only once the state holding it as pending has
+   * landed on disk ({@link landState}), checked at that batch's own boundary:
+   * a Delete made while an earlier batch was on its way may have added ids
+   * whose write failed, and sent then and lost to a kill, the next start
+   * would not know they were asked for. When the write does not land the
+   * batch stays pending for the next check, and the answer is false: nothing
+   * else is sent this time. True otherwise, whatever the erase's outcome.
    */
-  private async sendPendingErase(): Promise<void> {
+  private async sendPendingErase(): Promise<boolean> {
     while (this.state.pendingErase.length > 0) {
       if (this.stopped) {
         this.logger.debug(`Usage data: stopped; the erase of ${this.state.pendingErase.length} install ids waits`);
 
-        return;
+        return true;
       }
 
       if (this.endpoint.kind === "none") {
         this.logger.debug(`Usage data: erase not sent: ${this.endpoint.reason}`);
 
-        return;
+        return true;
+      }
+
+      if (!this.landState()) {
+        this.logger.debug(ERASE_NOT_WRITTEN);
+
+        return false;
       }
 
       const batch = this.state.pendingErase.slice(0, MAX_ERASE_INSTALL_IDS);
@@ -1189,7 +1199,7 @@ class Service implements UsageDataService {
           `Usage data: erase of ${batch.length} install ids not accepted (${outcome.kind === "failed" ? outcome.reason : `${outcome.kind}, HTTP ${outcome.status}`}); sent again at the next opportunity`,
         );
 
-        return;
+        return true;
       }
 
       const erased = new Set(batch);
@@ -1199,6 +1209,8 @@ class Service implements UsageDataService {
       this.logger.debug(`Usage data: erase of ${batch.length} install ids accepted`);
       this.persist();
     }
+
+    return true;
   }
 
   // -------------------------------------------------------------------------
