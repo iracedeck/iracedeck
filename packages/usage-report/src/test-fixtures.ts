@@ -83,6 +83,7 @@ export function validInstallReport(): Record<string, unknown> {
     nativeAddons: [
       { addon: "iracing", kind: "native" },
       { addon: "audio", kind: "load-failed" },
+      { addon: "rasterizer", kind: "blocked" },
     ],
     errors: [
       { kind: "event-bus:pitLane.entered", count: 2 },

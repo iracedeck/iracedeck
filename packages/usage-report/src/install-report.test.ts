@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { INSTALL_REPORT_CAPS, InstallReportV1Schema, MINUTES_PER_DAY, SessionTalliesSchema } from "./install-report.js";
 import { SessionReportV1Schema } from "./session-report.js";
 import { leafKeys, plainObjectsIn, schemaKeyPaths, validInstallReport } from "./test-fixtures.js";
-import { SCHEDULED_LENGTHS, SESSION_KINDS } from "./vocabulary.js";
+import { NATIVE_ADDON_KINDS, SCHEDULED_LENGTHS, SESSION_KINDS } from "./vocabulary.js";
 
 const parses = (report: unknown): boolean => InstallReportV1Schema.safeParse(report).success;
 
@@ -236,6 +236,38 @@ describe("InstallReportV1Schema", () => {
       "refuses the voice pack %j",
       (voicePack) => {
         expect(parses(withField("voicePack", voicePack))).toBe(false);
+      },
+    );
+
+    it("names the five native component kinds", () => {
+      expect([...NATIVE_ADDON_KINDS]).toEqual(["native", "mock", "load-failed", "blocked", "disabled"]);
+    });
+
+    it.each(NATIVE_ADDON_KINDS)("accepts the native component kind %s", (kind) => {
+      expect(parses(withField("nativeAddons", [{ addon: "rasterizer", kind }]))).toBe(true);
+    });
+
+    it.each([
+      ["blocked", "disabled", "load-failed"],
+      ["disabled", "blocked", "native"],
+      ["native", "mock", "blocked"],
+      ["mock", "native", "disabled"],
+    ])("accepts iracing %s, audio %s and rasterizer %s in one report", (iracing, audio, rasterizer) => {
+      const nativeAddons = [
+        { addon: "iracing", kind: iracing },
+        { addon: "audio", kind: audio },
+        { addon: "rasterizer", kind: rasterizer },
+      ];
+
+      expect(InstallReportV1Schema.parse(withField("nativeAddons", nativeAddons)).nativeAddons).toEqual(nativeAddons);
+    });
+
+    it.each(["crashed", "Blocked", "application-control", "other", ""])(
+      "refuses the native component kind %j, outside the five",
+      (kind) => {
+        expect(parses(withField("nativeAddons", [{ addon: "rasterizer", kind }]))).toBe(false);
+        // Control: the same report with a listed kind parses.
+        expect(parses(withField("nativeAddons", [{ addon: "rasterizer", kind: "blocked" }]))).toBe(true);
       },
     );
 

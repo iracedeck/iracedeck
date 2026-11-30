@@ -159,8 +159,13 @@ export type LayoutSurface = (typeof LAYOUT_SURFACES)[number];
 export const PRESS_SURFACES = ["key", "dial", "touch"] as const;
 export type PressSurface = (typeof PRESS_SURFACES)[number];
 
-/** How a native addon loaded (`NativeLoadStatus.kind`, #1373); never its error text. */
-export const NATIVE_ADDON_KINDS = ["native", "mock", "load-failed"] as const;
+/**
+ * How a native component loaded; never its error text. `native`, `mock` and
+ * `load-failed` are `NativeLoadStatus.kind` (#1373); `blocked` is a failed load
+ * Windows application control refused; `disabled` is a component the build
+ * turned off (the PNG rasterizer without `pngRasterization`).
+ */
+export const NATIVE_ADDON_KINDS = ["native", "mock", "load-failed", "blocked", "disabled"] as const;
 export type NativeAddonKind = (typeof NATIVE_ADDON_KINDS)[number];
 
 /** The voice pack when it is not a catalogued `<pack>::<voice>`. */
