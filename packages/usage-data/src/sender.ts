@@ -8,9 +8,10 @@
  *   the endpoint's dev server), whose `/api/usage/…` paths are then used, by
  *   any build. An override that is not a bare `http(s)` origin is refused
  *   with one debug line and nothing is sent.
- * - **How.** `fetch` (injected) with a 5-second deadline (`abortAfter`), no
- *   cookies (`credentials: "omit"`), the response read with `readCappedJson`
- *   under {@link MAX_RESPONSE_BYTES} and parsed with `UsageResponseSchema`.
+ * - **How.** `fetch` (injected) with a 20-second deadline
+ *   ({@link SEND_TIMEOUT_MS}, `abortAfter`), no cookies
+ *   (`credentials: "omit"`), the response read with `readCappedJson` under
+ *   {@link MAX_RESPONSE_BYTES} and parsed with `UsageResponseSchema`.
  * - **Outcomes.** Each request ends in one {@link SendOutcome}; nothing here
  *   throws. What an outcome does to the queue is the service's.
  */
