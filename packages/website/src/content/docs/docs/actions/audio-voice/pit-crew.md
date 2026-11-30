@@ -385,7 +385,7 @@ The first one that applies speaks for the lap and the others stay quiet. When th
 
 None of them speaks on the final lap of a race, where the race-end result takes the floor, or while a [full-course caution](#full-course-caution) is out. Lap times of 11 minutes or longer stay silent too — the engineer never speaks a partial readout. A lap iRacing doesn't count, such as a track-limits cut, stays silent as well: iRacing gives it no time, so there is nothing to read.
 
-**Shawn (Short callouts)** makes all three calls in fewer words — *"Last lap. One forty-five point two three seven."*, *"Fastest lap for you. One twenty-three point four five six."*, *"Fastest lap for car five. One twenty-three point four five six."*
+**Shawn (Short callouts)** makes all three calls in fewer words — *"Previous lap. One forty-five point two three seven."*, *"Fastest lap for you. One twenty-three point four five six."*, *"Fastest lap for car five. One twenty-three point four five six."*
 
 ### Best lap
 
@@ -399,7 +399,7 @@ Besides the final lap of a race and a caution, the best-lap callout is also sile
 
 ### Every lap
 
-Any lap you complete that neither the best-lap nor the fastest-lap call speaks for, in practice, qualifying and races, is read out the way a timing screen shows it, to the thousandth — *"Last lap was. One forty-five point two three seven."* The engineer varies the opening (*"That one was …"*, *"You did a …"*), a lap under a minute starts with the seconds — *"Last lap was. Fifty-eight point oh four one."* — and trailing zeros are left off, so 1:23.450 is *"one twenty-three point four five"*.
+Any lap you complete that neither the best-lap nor the fastest-lap call speaks for, in practice, qualifying and races, is read out the way a timing screen shows it, to the thousandth — *"Previous lap was. One forty-five point two three seven."* The engineer varies the opening (*"That one was …"*, *"You did a …"*), a lap under a minute starts with the seconds — *"Previous lap was. Fifty-eight point oh four one."* — and trailing zeros are left off, so 1:23.450 is *"one twenty-three point four five"*.
 
 It stays quiet on laps that don't say anything about your pace: an out-lap (a lap you start on pit road), an in-lap (a lap on which you drive into the pits), and, like the best-lap call, the lap that ends a caution. A lap iRacing doesn't count, such as a track-limits cut, isn't read out at all: iRacing gives it no time.
 

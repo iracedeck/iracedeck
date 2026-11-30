@@ -137,3 +137,21 @@ describe("approved pause marks (#1643)", () => {
     ).toEqual([]);
   });
 });
+
+// The every-lap call opens with an intro from this pool on nearly every lap,
+// the lap completed under the white flag included, where an intro that says
+// "last" or "final" reads as the white-flag call (#1727). Its texts are held
+// to that here, in every first-party voice.
+describe("every-lap intros (#1727)", () => {
+  it.each(voiceIds)("%s has an every-lap intro pool", (voiceId) => {
+    expect(configs.get(voiceId)!.groups["lap-time-last"]?.length ?? 0).toBeGreaterThan(0);
+  });
+
+  it.each(voiceIds)('%s has no every-lap intro that says "last" or "final"', (voiceId) => {
+    const misleading = (configs.get(voiceId)!.groups["lap-time-last"] ?? [])
+      .filter((entry) => /\b(last|final)\b/i.test(entry.text))
+      .map((entry) => `lap-time-last/${entry.name} ${JSON.stringify(entry.text)}`);
+
+    expect(misleading).toEqual([]);
+  });
+});

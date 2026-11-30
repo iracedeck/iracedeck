@@ -73,7 +73,7 @@ export const VOICE_PACKS = Object.freeze([
   Object.freeze({
     id: "default",
     label: "Shawn",
-    version: "2.0.0",
+    version: "2.0.1",
     description: "The Race Engineer voice iRaceDeck ships with.",
     author: "iRaceDeck",
     voices: Object.freeze(["default"]),
@@ -83,7 +83,7 @@ export const VOICE_PACKS = Object.freeze([
   Object.freeze({
     id: "iracedeck-terse",
     label: "Shawn (Short callouts)",
-    version: "2.0.0",
+    version: "2.0.1",
     description: "Shawn in radio shorthand: shorter race-time calls, most of them the fact itself.",
     author: "iRaceDeck",
     voices: Object.freeze(["shawn"]),

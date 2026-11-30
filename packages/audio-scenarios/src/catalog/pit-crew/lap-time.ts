@@ -11,7 +11,7 @@
  * `playerLapOwner` in `lap-announcement.ts` — one rule, decided on the
  * payload, never by which line reaches the bus first.
  *
- * **Every lap (`pit-crew.lap-time-last`, #1163).** "Last lap was one
+ * **Every lap (`pit-crew.lap-time-last`, #1163).** "Previous lap was. One
  * forty five point two three seven" — in practice, qualifying and race, at
  * `WEIGHT.CHATTER`, queueable, in its own family. It is silent on an out lap
  * or an in lap (a lap that does not describe pace), on the final lap of a
@@ -22,7 +22,8 @@
  * is the compact form to the thousandth (`lap-time-readout.ts`), read as
  * whole phrases (revision 5 of the clip contract) after an intro that ends
  * its own sentence (revision 6); the bundled script's shape:
- *   pool:lap-time-last/intro "Last lap was." (plus alternates), one take
+ *   pool:lap-time-last/intro "Previous lap was." (plus alternates; never
+ *                            "last" or "final", #1727), one take
  *                            whatever the time opens with
  *   {{lapTime.clock}}        "one forty five" (lap-time-clock), or under a
  *                            minute "fifty eight" (lap-time-second)
@@ -373,8 +374,8 @@ export type LapTimeLastContractDeps = {
 };
 
 /**
- * Build the every-lap contract (#1163): "Last lap was one forty-five point
- * two three seven." on every lap the player completes that no higher
+ * Build the every-lap contract (#1163): "Previous lap was. One forty-five
+ * point two three seven." on every lap the player completes that no higher
  * lap-time call owns, except an out or in lap, the final lap of a race and a
  * lap under or ending a caution. Its `speakGate` admits the line only while
  * no newer `lap.completed` has fired, read from the plugin's snapshot, so a
@@ -442,7 +443,7 @@ export const LAP_TIME_SCENARIO_IDS: readonly string[] = ["pit-crew.lap-time-best
 /**
  * The `(group, base)` sources the bundled scripts address directly: the
  * every-lap intro, `lap-time-last/intro` (#1163). It ends its own sentence
- * ("Last lap was."), so one take leads into any time (revision 6 of the clip
+ * ("Previous lap was."), so one take leads into any time (revision 6 of the clip
  * contract). Every other clip of both readouts is a var's: the `lapTime.*`
  * vars draw from the four `lap-time-*` groups of #555, `lap-time-clock` and
  * `lap-time-thousandths` by value, and their descriptions name the groups.
