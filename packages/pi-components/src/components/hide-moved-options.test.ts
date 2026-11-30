@@ -164,7 +164,7 @@ beforeAll(() => {
 });
 
 describe("before the settings arrive", () => {
-  it("removes nothing, then decides on the first settings", async () => {
+  it("offers every option but blocks a pick, then decides on the first settings and re-enables", async () => {
     // Declared first: the bundle's settings store resolves once per page.
     expect(connected).toBe(false);
 
@@ -176,9 +176,15 @@ describe("before the settings arrive", () => {
     expect(lightValues(el)).toEqual(["a", "m1", "b", "m2"]);
     expect(offered(el)).toEqual(["a", "m1", "b", "m2"]);
 
+    // A moved mode must not be pickable (and saved) while the stored value is unknown.
+    expect(el.hasAttribute("disabled")).toBe(true);
+    expect(inner(el).disabled).toBe(true);
+
     await connect({ mode: "m2" });
 
     expect(offered(el)).toEqual(["a", "b", "m2"]);
+    expect(el.hasAttribute("disabled")).toBe(false);
+    expect(inner(el).disabled).toBe(false);
     expect(saves()).toHaveLength(0);
   });
 });
@@ -395,6 +401,48 @@ describe("hideMovedOptions against the vendored sdpi-select (#1806)", () => {
 
     expect(placeholders).toHaveLength(2);
     expect(offered(el)).toEqual(["a", "m1", "b"]);
+  });
+});
+
+describe("the lock while the settings are unknown", () => {
+  beforeEach(async () => {
+    if (!connected) await connect({});
+
+    document.body.replaceChildren();
+  });
+
+  it("restores a select that was disabled before, not enabling it", async () => {
+    const el = await mount(makeSelect("mode", "a", KEY_OPTIONS));
+
+    el.setAttribute("disabled", "");
+    hideMovedOptions(el);
+    await pushSettings({ mode: "a" });
+
+    expect(el.hasAttribute("disabled")).toBe(true);
+    expect(offered(el)).toEqual(["a", "b"]);
+  });
+
+  it("re-enables the select and keeps every option when the first read fails", async () => {
+    const el = await mount(makeSelect("mode", "a", KEY_OPTIONS));
+    const failing = {
+      useSettings: () => [() => Promise.reject(new Error("no settings")), () => undefined] as never,
+    };
+
+    hideMovedOptions(el, {}, failing);
+    expect(el.hasAttribute("disabled")).toBe(true);
+
+    await settle();
+
+    expect(el.hasAttribute("disabled")).toBe(false);
+    expect(lightValues(el)).toEqual(["a", "m1", "b", "m2"]);
+  });
+
+  it("leaves a select with no moved option alone", async () => {
+    const el = await mount(makeSelect("mode", "a", `<option value="a">A</option>`));
+
+    hideMovedOptions(el);
+
+    expect(el.hasAttribute("disabled")).toBe(false);
   });
 });
 

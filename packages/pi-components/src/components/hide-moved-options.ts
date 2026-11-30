@@ -27,6 +27,10 @@
  *   nested value. That is the one source read here, so nothing is decided
  *   before the settings are known.
  *
+ * Until the first settings arrive the select is disabled, so no moved option
+ * can be picked before the stored value is known; a failed first read re-enables
+ * it with every option offered.
+ *
  * The helper never saves: it calls only the hook's getter, and moving option
  * nodes changes no `value`, which is the only thing the component saves on.
  * It re-decides on every settings push, on the select's `input`, `change` and
@@ -181,11 +185,25 @@ export function hideMovedOptions(
     if (known) schedule();
   }).observe(select, { attributes: true, attributeFilter: ["default"] });
 
+  // Until the first settings arrive every option is offered, so a moved one
+  // could be picked and saved on a brand-new key: block the pick by disabling
+  // the select (the component disables its inner `<select>` with it), and give
+  // it back as it was once the first read settles. A failed read leaves every
+  // option offered, as with no settings at all, and the control usable.
+  const wasDisabled = select.hasAttribute("disabled");
+
+  if (!wasDisabled) select.setAttribute("disabled", "");
+
+  function unlock(): void {
+    if (!wasDisabled) select.removeAttribute("disabled");
+  }
+
   // The getter resolves once the first settings have arrived.
   void read().then((stored) => {
     known = true;
     apply(stored);
-  });
+    unlock();
+  }, unlock);
 }
 
 /** The window surface `installHideMovedOptions` needs; injectable for testing. */
