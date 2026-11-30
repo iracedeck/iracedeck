@@ -56,6 +56,8 @@
  * collecting, measured either way round so a clock set back does not hold it
  * off; and at exit through {@link UsageDataService.flushSync}, which
  * the composition root registers on `process.on("exit")`. Never per press.
+ * A Delete my data's erase is landed on disk synchronously before its request
+ * goes, so a kill in between cannot leave the old id without the erase.
  */
 import {
   USAGE_DATA_ASKED_VERSION_KEY,
@@ -790,6 +792,9 @@ class Service implements UsageDataService {
       this.applyCollecting();
       this.logger.debug(`Usage data: erase of ${ids.length} install ids queued`);
       this.persist();
+      // On disk before the request goes: the store debounces, and a kill in
+      // between would leave the old id and its queue there without the erase.
+      this.landWrite();
 
       await this.exclusive(() => this.sendPendingErase());
     } catch (error: unknown) {
@@ -1123,6 +1128,15 @@ class Service implements UsageDataService {
 
     this.recorder.markClean();
     this.lastPersistAt = this.clock.now();
+  }
+
+  /** Land the store's debounced write now, synchronously. Never throws. */
+  private landWrite(): void {
+    try {
+      this.store?.flushSync();
+    } catch (error: unknown) {
+      this.logger.debug(`Usage data: writing the usage file failed: ${describeError(error)}`);
+    }
   }
 
   flushSync(): void {

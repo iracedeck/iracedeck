@@ -1378,6 +1378,30 @@ describe("opt-out, reset and delete (§5.7)", () => {
     expect(h.fetch.requests).toHaveLength(0);
   });
 
+  it("Delete lands the erase on disk before it sends the request", async () => {
+    const base = createMemorySettingsStore(stateFile({ installId: ID_A }));
+    const flushes: Array<{ readonly pendingErase: readonly string[] | undefined; readonly requests: number }> = [];
+    let requests = (): number => 0;
+    const store = {
+      ...base,
+      flushSync: () => {
+        flushes.push({
+          pendingErase: (base.saved.at(-1) as UsageFile | undefined)?.pendingErase,
+          requests: requests(),
+        });
+      },
+    };
+    const h = harness({ settings: ON, store });
+
+    requests = () => h.fetch.requests.length;
+
+    await h.start();
+    await h.usage.service.erase();
+
+    expect(h.fetch.erases()).toEqual([[ID_A]]);
+    expect(flushes).toContainEqual({ pendingErase: [ID_A], requests: 0 });
+  });
+
   it("Delete drops the open session: only what is observed after it is captured", async () => {
     const h = harness({ settings: ON, file: { installId: ID_A } });
 
