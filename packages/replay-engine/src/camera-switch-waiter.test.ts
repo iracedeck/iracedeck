@@ -327,6 +327,29 @@ describe("requestCameraSwitch", () => {
     expect(next).toHaveBeenCalledOnce();
   });
 
+  it("reads no clock at the request of a switch with no trigger: a clock that throws fails its wait, logged (#1805)", async () => {
+    _configureReplayEngine({
+      logger: engineRootLogger,
+      now: () => {
+        throw new Error("no clock");
+      },
+      inReplay: () => true,
+    });
+
+    const jump = jumpUnderWay();
+    const send = vi.fn();
+
+    await expect(
+      requestCameraSwitch(send, options({ by: "cycle-camera", interruptsWalks: false, jumps: jump.jumps })),
+    ).resolves.toBeUndefined();
+
+    expect(send).not.toHaveBeenCalled();
+    expect(isCameraSwitchWaiting()).toBe(false);
+    expect(warn).toHaveBeenCalledWith(
+      "Dial track order: tap dropped, the wait for the jump under way failed: no clock",
+    );
+  });
+
   it("drops it when stillValid() is false at the send", async () => {
     const jump = jumpUnderWay();
     const send = vi.fn();
