@@ -1097,6 +1097,14 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
 
     if (!ctx) return;
 
+    // A press whose release never came leaves its hold behind (#1840): the
+    // helper's own `down` reverts only a preview it knows is showing, so a
+    // hold whose threshold draw threw would still be followed, and a render
+    // during this press would draw its preview. End it here through the
+    // revert path, so a preview it did draw is put back too; the helper's
+    // cancel then finds the hold ended and schedules nothing more.
+    this.revertHoldPreview(ctx);
+
     // Record the press; fire nothing — press versus long press is classified at release.
     ctx.pressStart = Date.now();
     ctx.rotatedWhilePressed = false;

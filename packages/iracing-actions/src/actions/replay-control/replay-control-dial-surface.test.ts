@@ -3174,6 +3174,55 @@ describe("ReplayControlDialSurface", () => {
       },
     );
 
+    it("ends a hold whose release was lost at the next press: a short press shows no preview (#1840)", async () => {
+      const d = dial({ longPressAction: "jump-to-my-car" });
+      const { surface, ctx } = await onScreen(speed(4), d);
+
+      // The threshold's read throws, and the release never arrives.
+      host.canJumpToMyCar.mockImplementationOnce(() => {
+        throw new Error("session info unreadable");
+      });
+      surface.down(ctx as never, d);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+
+      // The next press, released before the threshold, with a tick in between.
+      host.canJumpToMyCar.mockReturnValue(true);
+      await vi.advanceTimersByTimeAsync(1000);
+      surface.down(ctx as never, d);
+      await vi.advanceTimersByTimeAsync(200);
+      nowPlaying(speed(2));
+      surface.onTick(ctx.id, tickOf());
+      await settle();
+
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+
+      await surface.up(ctx.id);
+      await settle();
+
+      // A short press: Play/Pause, never the long press's Jump to My Car.
+      expect(host.jumpToMyCar).not.toHaveBeenCalled();
+      expect(mocks.pause).toHaveBeenCalledTimes(1);
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+      expect(surface["contextsState"].get(ctx.id)?.holdPassed).toBe(false);
+    });
+
+    it("reverts a drawn preview when the next press follows a lost release (#1840)", async () => {
+      const { surface, ctx, d } = await onScreen(speed(4));
+
+      surface.down(ctx as never, d);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(lastBox(ctx)).toContain("data-pending-bar");
+
+      // The release is lost; the next press puts the screen back.
+      await vi.advanceTimersByTimeAsync(1000);
+      surface.down(ctx as never, d);
+      await settle();
+
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+      expect(surface["contextsState"].get(ctx.id)?.holdPassed).toBe(false);
+    });
+
     it("schedules one revert, not two, when the release cancels a showing preview (#1806 review)", async () => {
       const { surface, ctx, d } = await onScreen(speed(4));
 

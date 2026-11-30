@@ -2474,6 +2474,62 @@ describe("CameraDialSurface", () => {
       },
     );
 
+    it("ends a hold whose release was lost at the next press: a short press shows no preview (#1840)", async () => {
+      const telemetry = { value: PLAYER_TELEMETRY };
+      const { surface, ctx, settings, host } = await heldDial(
+        "hp5j",
+        {},
+        makeHost({ getTelemetry: vi.fn(() => telemetry.value as never) }),
+      );
+
+      // The threshold's read throws, and the release never arrives.
+      host.myCarNumber.mockImplementationOnce(() => {
+        throw new Error("session info unreadable");
+      });
+      surface.down(ctx as never, settings);
+      vi.advanceTimersByTime(500);
+      expect(ctx.setDialCanvas).not.toHaveBeenCalled();
+
+      // The next press, released before the threshold, with a tick in between.
+      await vi.advanceTimersByTimeAsync(1000);
+      surface.down(ctx as never, settings);
+      await vi.advanceTimersByTimeAsync(200);
+      telemetry.value = { ...PLAYER_TELEMETRY, CamCarIdx: 1 };
+      surface.onTelemetry("hp5j", telemetry.value as never);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(ctx.setDialCanvas).toHaveBeenCalled();
+      expect(decodeLast(ctx)).not.toContain("data-pending-bar");
+
+      await surface.up("hp5j");
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(host.focusMyCar).not.toHaveBeenCalled(); // a short press, and pressAction defaults to none
+      expect(decodeLast(ctx)).not.toContain("data-pending-bar");
+      expect(surface["contextsState"].get("hp5j")?.holdPassed).toBe(false);
+    });
+
+    it("reverts a drawn preview once when the next press follows a lost release (#1840)", async () => {
+      const { surface, ctx, settings } = await heldDial(
+        "hp5k",
+        {},
+        makeHost({ getTelemetry: vi.fn(() => PLAYER_TELEMETRY as never) }),
+      );
+
+      surface.down(ctx as never, settings);
+      vi.advanceTimersByTime(500);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(decodeLast(ctx)).toContain('data-pending-bar="true"');
+
+      // The release is lost; the next press puts the strip back, once.
+      await vi.advanceTimersByTimeAsync(1000);
+      surface.down(ctx as never, settings);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
+      expect(decodeLast(ctx)).not.toContain("data-pending-bar");
+    });
+
     it("ends a followed hold with a settings change: a later tick shows no preview (#1806)", async () => {
       mockMyCar.value = null;
       const { surface, ctx, settings } = await heldDial(

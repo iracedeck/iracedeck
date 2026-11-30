@@ -688,6 +688,14 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
 
     if (!ctx) return;
 
+    // A press whose release never came leaves its hold behind (#1840): the
+    // helper's own `down` reverts only a preview it knows is showing, so a
+    // hold whose threshold draw threw would still be followed, and a tick
+    // during this press would draw its preview. End it here through the
+    // revert path, so a preview it did draw is put back too; the helper's
+    // cancel then finds the hold ended and pushes nothing more.
+    this.hideHoldPreview(ctx);
+
     // Record the press start and clear the push+turn guard. Fire nothing —
     // press vs long-press is classified once at dialUp. The one timer armed
     // here only DRAWS: at the threshold it previews what the release will do.
