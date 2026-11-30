@@ -148,7 +148,10 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    * Each live context's newest raw settings, write-through (#1599, #1761):
    * set by `onWillAppear` and `onDidReceiveSettings` and by every
    * {@link updateSettings} write, dropped on `onWillDisappear`, with the
-   * writes parked behind a newer settings event.
+   * writes parked behind a newer settings event. Each of the three lifecycle
+   * calls is ignored when its event's appearance has already ended (#1824): a
+   * subclass that awaits before calling `super` and is abandoned must not
+   * overwrite or drop the next appearance's record.
    */
   private readonly contextSettings = new ContextSettings(() => this.logger);
 
@@ -913,7 +916,11 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
 
   /**
    * Called when the action disappears from the device.
-   * Cleans up stored context.
+   * Cleans up stored context. The context's settings record is dropped only
+   * while `ev`'s appearance is still the current one (#1824): a disappear
+   * reaching here after a later `willAppear` arrived, its handler having
+   * awaited before calling `super` and been abandoned, leaves the next
+   * appearance's record alone.
    *
    * Subclasses should call `super.onWillDisappear(ev)` if they override this.
    */
@@ -924,7 +931,7 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     this.untrackTitleTemplateContext(ev.action.id);
     this.contexts.delete(ev.action.id);
     this.dialFrames.delete(ev.action.id);
-    this.contextSettings.disappear(ev.action.id);
+    this.contextSettings.disappear(ev);
     this.logger.debug(`onWillDisappear: removed context ${ev.action.id}, remaining=${this.contexts.size}`);
   }
 

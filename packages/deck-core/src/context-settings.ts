@@ -44,6 +44,14 @@
  * - A write that finds the context disappeared has no record and is not
  *   parked at all.
  *
+ * The lifecycle calls follow the same rule (#1824). An action may await
+ * before it calls `super.onWillAppear`, `super.onDidReceiveSettings` or
+ * `super.onWillDisappear`, so an abandoned handler can reach {@link appear},
+ * {@link receive} or {@link disappear} after its appearance has ended and the
+ * next one has begun. Such a call is ignored, logged at debug: the record, its
+ * probe and the parked writes belong to the next appearance, or, after a
+ * disappear with no re-appear, to no live context at all.
+ *
  * Updaters must be pure: they may run again on newer settings. One that throws
  * on a re-run is logged and skipped, so the others still run.
  *
@@ -83,7 +91,7 @@ function settingsOf(ev: IDeckEvent<unknown>): Record<string, unknown> {
  * const settings = new ContextSettings(logger);
  * settings.appear(ev);                 // onWillAppear, first
  * await settings.receive(ev);          // onDidReceiveSettings, first
- * settings.disappear(ev.action.id);    // onWillDisappear
+ * settings.disappear(ev);              // onWillDisappear
  * await settings.update(ev, (s) => (s.addedWithVersion ? undefined : { ...s, addedWithVersion: "1.0.0" }));
  * ```
  */
@@ -125,8 +133,14 @@ export class ContextSettings {
    * parked for it is dropped, since it was computed for an earlier
    * appearance. A write an abandoned handler of that earlier appearance makes
    * after this call is dropped by {@link update}, never parked (#1824).
+   *
+   * Ignored, logged at debug, when `ev`'s appearance has already ended (an
+   * abandoned appear reaching here after its disappear): it leaves the record,
+   * the probe and the parked writes as they are.
    */
   appear(ev: IDeckEvent<unknown>): void {
+    if (this.ignoredAsEnded("appear", ev)) return;
+
     this.take(ev);
     this.parked.delete(ev.action.id);
   }
@@ -150,9 +164,14 @@ export class ContextSettings {
    *
    * A re-run that throws is warned and the next one still runs. Resolves when
    * the re-runs have been sent; never rejects.
+   *
+   * Ignored, logged at debug, when `ev`'s appearance has already ended: it
+   * neither replaces the record nor its probe, and re-runs nothing.
    */
   async receive(ev: IDeckEvent<unknown>): Promise<void> {
     const contextId = ev.action.id;
+
+    if (this.ignoredAsEnded("receive", ev)) return;
 
     this.take(ev);
 
@@ -183,8 +202,20 @@ export class ContextSettings {
     );
   }
 
-  /** The context disappeared: its record, its probe and any parked write are dropped. */
-  disappear(contextId: string): void {
+  /**
+   * The context disappeared (`ev` is its `willDisappear`): its record, its
+   * probe and any parked write are dropped.
+   *
+   * Ignored, logged at debug, when `ev`'s appearance has already ended — a
+   * later `willAppear` of the context has arrived, so a disappear reaching
+   * here late (its handler awaited before it, and was abandoned) would drop
+   * the next appearance's record.
+   */
+  disappear(ev: IDeckEvent<unknown>): void {
+    const contextId = ev.action.id;
+
+    if (this.ignoredAsEnded("disappear", ev)) return;
+
     this.records.delete(contextId);
     this.probes.delete(contextId);
     this.parked.delete(contextId);
@@ -273,12 +304,22 @@ export class ContextSettings {
 
   /**
    * Whether `ev` belongs to an appearance of its context that has ended
-   * (#1824): a write on its behalf has no home. The one place this rule is
-   * read, so a hold #1794 adds applies it exactly as {@link update} does. An
-   * event without the token is never from an ended appearance.
+   * (#1824): a write or a lifecycle call on its behalf has no home. The one
+   * place this rule is read, so a hold #1794 adds applies it exactly as
+   * {@link update} and the lifecycle calls do. An event without the token is
+   * never from an ended appearance.
    */
   private fromEndedAppearance(ev: IDeckEvent<unknown>): boolean {
     return ev.hasAppearanceEnded?.() === true;
+  }
+
+  /** {@link fromEndedAppearance} for a lifecycle call, logging the call it ignores. */
+  private ignoredAsEnded(call: "appear" | "receive" | "disappear", ev: IDeckEvent<unknown>): boolean {
+    if (!this.fromEndedAppearance(ev)) return false;
+
+    this.logger().debug(`Settings ${call} for ${ev.action.id} ignored: it comes from an appearance that has ended`);
+
+    return true;
   }
 
   /** The record takes `ev`'s delivered settings, and its probe `ev`'s `isSuperseded` (or none). */

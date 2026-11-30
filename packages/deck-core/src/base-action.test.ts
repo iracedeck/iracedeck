@@ -1994,6 +1994,41 @@ describe("BaseAction settings writes against the newest settings (#1761)", () =>
       vi.useRealTimers();
       await host.settle();
     });
+
+    it("its disappear, reaching super after the re-appear, leaves the new appearance's settings record", async () => {
+      const { action, host, logger } = setUp();
+      const teardown = gate();
+
+      host.appear("ctx", { mode: "one" });
+      await run();
+
+      // The action awaits before super.onWillDisappear, and is abandoned.
+      action.disappearGate = teardown.promise;
+      host.disappear("ctx");
+      host.appear("ctx", { mode: "two" });
+      await vi.advanceTimersByTimeAsync(CONTEXT_EVENT_WAIT_LIMIT_MS);
+      await run();
+
+      expect(action.settingsOf("ctx")).toEqual({ mode: "two" });
+
+      teardown.open();
+      await run();
+
+      expect(logger.debug).toHaveBeenCalledWith(
+        "Settings disappear for ctx ignored: it comes from an appearance that has ended",
+      );
+      expect(action.settingsOf("ctx")).toEqual({ mode: "two" });
+
+      // A PI change of appearance 2 replaces the record as usual.
+      action.disappearGate = undefined;
+      host.piWrite("ctx", { mode: "three" });
+      await run();
+
+      expect(action.settingsOf("ctx")).toEqual({ mode: "three" });
+
+      vi.useRealTimers();
+      await host.settle();
+    });
   });
 });
 
