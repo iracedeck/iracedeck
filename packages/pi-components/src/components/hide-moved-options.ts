@@ -198,12 +198,18 @@ export function hideMovedOptions(
     if (!wasDisabled) select.removeAttribute("disabled");
   }
 
-  // The getter resolves once the first settings have arrived.
-  void read().then((stored) => {
-    known = true;
-    apply(stored);
-    unlock();
-  }, unlock);
+  // The getter resolves once the first settings have arrived. Whatever the
+  // first decision does, the select is given back: a read that fails, or a
+  // decision that throws, is logged and leaves the control usable.
+  void read()
+    .then((stored) => {
+      known = true;
+      apply(stored);
+    })
+    .catch((error: unknown) => {
+      console.error("irdHideMovedOptions: the first decision failed", error);
+    })
+    .finally(unlock);
 }
 
 /** The window surface `installHideMovedOptions` needs; injectable for testing. */

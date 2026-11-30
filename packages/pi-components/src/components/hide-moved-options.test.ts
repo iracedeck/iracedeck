@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { effectiveValue, hideMovedOptions, installHideMovedOptions } from "./hide-moved-options.js";
 
@@ -435,6 +435,31 @@ describe("the lock while the settings are unknown", () => {
 
     expect(el.hasAttribute("disabled")).toBe(false);
     expect(lightValues(el)).toEqual(["a", "m1", "b", "m2"]);
+  });
+
+  it("re-enables the select and logs when the first decision throws", async () => {
+    const el = await mount(makeSelect("mode", "a", KEY_OPTIONS));
+    const stored = { useSettings: () => [() => Promise.resolve("a"), () => undefined] as never };
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const m1 = el.querySelector<HTMLOptionElement>('option[value="m1"]');
+
+    // Stored "a" removes the moved options; make the first removal throw.
+    if (m1)
+      m1.remove = () => {
+        throw new Error("boom");
+      };
+
+    try {
+      hideMovedOptions(el, {}, stored);
+      expect(el.hasAttribute("disabled")).toBe(true);
+
+      await settle();
+
+      expect(el.hasAttribute("disabled")).toBe(false);
+      expect(error).toHaveBeenCalledOnce();
+    } finally {
+      error.mockRestore();
+    }
   });
 
   it("leaves a select with no moved option alone", async () => {
