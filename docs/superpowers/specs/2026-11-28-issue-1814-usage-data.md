@@ -128,7 +128,7 @@ At most 8 install reports and 100 session reports; the whole body at most 256 Ki
 | `presses` | Per action, mode, surface (`key`, `dial`, `touch`) and session length key, the count |
 | `dialTicks` | Per action, mode and session length key, the absolute rotation ticks |
 | `callouts` | Per Race Engineer contract id and session length key, the number started on the Voice bus |
-| `minutes` | `plugin` (process alive), `sim` (sim connected) |
+| `minutes` | `plugin` (process alive), `sim` (sim connected), each rounded to the nearest 30 minutes (amended 2026-11-30: exact minutes bound a lone session's driven length and so narrow the summary-to-note match beyond section 1's model; a 30-minute step no longer pins one of the note's 20/45/90-minute driven buckets) |
 | `sessions` | Two separate tallies of the day's reported sessions: by kind, and by scheduled length value; no event type (section 1) |
 | `traits` | Locally derived over the last 28 days: `raceLength` (`sprint` / `mid` / `endurance` / `mixed` / `none`), `eventMix` (`official` / `league` / `hosted` / `ai` / `mixed` / `none`), `team` (`solo` / `team` / `mixed` / `none`) |
 | `settings` | Global settings that pass the type rule (section 4), path → value |
