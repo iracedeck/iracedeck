@@ -363,6 +363,84 @@ describe("consent and the install id (§5.1, §6.1)", () => {
     expect(h.usage.recorder.enabled).toBe(true);
   });
 
+  describe("the toggle switched while the usage file loads", () => {
+    /** A collecting install's file, its load held until `finish`. */
+    function heldLoad() {
+      let finish: () => void = () => {};
+      const file = stateFile({
+        installId: ID_A,
+        today: { ...createDayAggregate(TODAY), minutes: { plugin: 30, sim: 0 } },
+        queue: { installReports: [aSealedReport(YESTERDAY, ID_A)], sessionReports: [] },
+      });
+      const store = {
+        ...createMemorySettingsStore(),
+        load: () =>
+          new Promise<Record<string, unknown> | undefined>((resolve) => {
+            finish = () => resolve(structuredClone(file));
+          }),
+      };
+
+      return { store, finish: () => finish() };
+    }
+
+    async function settle(): Promise<void> {
+      for (let i = 0; i < 5; i++) await new Promise((wake) => setImmediate(wake));
+    }
+
+    it("off and on again applies the opt-out before the opt-in: the old id is retired and its data dropped", async () => {
+      const load = heldLoad();
+      const h = harness({ settings: ON, store: load.store });
+      const started = h.start();
+
+      await settle();
+      h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: false });
+      h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: true });
+      load.finish();
+      await started;
+
+      const file = h.file();
+
+      expect(file.installId).toMatch(/^[0-9a-f-]{36}$/);
+      expect(file.installId).not.toBe(ID_A);
+      expect(file.retiredIds.map((entry) => entry.id)).toEqual([ID_A]);
+      expect(file.queue.installReports).toEqual([]);
+      expect(file.today?.minutes.plugin ?? 0).toBe(0);
+      expect(h.usage.recorder.enabled).toBe(true);
+      expect(h.lines.some((line) => line.includes("switched off while the usage file loaded"))).toBe(true);
+    });
+
+    it("positive control: with no change during the load, the id and the data are kept", async () => {
+      const load = heldLoad();
+      const h = harness({ settings: ON, store: load.store });
+      const started = h.start();
+
+      await settle();
+      load.finish();
+      await started;
+
+      expect(h.file().installId).toBe(ID_A);
+      expect(h.file().retiredIds).toEqual([]);
+      expect(h.file().queue.installReports).toHaveLength(1);
+      expect(h.file().today?.minutes.plugin).toBe(30);
+    });
+
+    it("off and on again with the global settings not ready changes nothing, as before", async () => {
+      const load = heldLoad();
+      const h = harness({ settings: ON, store: load.store, settingsReady: false });
+      const started = h.start();
+
+      await settle();
+      h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: false });
+      h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: true });
+      load.finish();
+      await started;
+
+      expect(h.store.saved).toEqual([]);
+      expect(h.settings.writes).toEqual([]);
+      expect((await h.usage.service.preview()).status.state).toBe("off");
+    });
+  });
+
   it.each([
     [
       "unreadable",

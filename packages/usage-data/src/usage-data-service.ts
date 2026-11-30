@@ -324,6 +324,12 @@ class Service implements UsageDataService {
   private state: UsageState = createUsageState();
   /** The toggle as last seen; the listener acts on a change of it. */
   private enabledSetting = false;
+  /**
+   * The toggle went off while the usage file was still loading: the state
+   * read then held whatever was collected before, which the opt-out drops,
+   * even when the toggle is back on by the time the state is restored.
+   */
+  private offSeenWhileLoading = false;
   /** `stop()` was called: no timer, request or subscription is started after it. */
   private stopped = false;
   /** When the state was last written, on the {@link elapsed} clock. */
@@ -421,17 +427,22 @@ class Service implements UsageDataService {
 
     this.store = store;
 
-    const [raw] = await Promise.all([this.readWithRetries(store), this.settings.whenSettled()]);
+    const reading = this.readWithRetries(store);
 
-    if (this.stopped) return;
+    await this.settings.whenSettled();
 
     // Settled is not ready: on the settings store's give-up the cache holds
     // schema defaults, and the toggle's default (off) would read as an opt-out
     // that retires the id and drops the queue. Nothing here acts on defaults,
     // so the run is inactive, and the toggle's listener is not subscribed
     // either: a settings write is not saved in such a run, so neither would
-    // its stamps be.
-    if (!this.settings.isReady()) {
+    // its stamps be. The read is still awaited, so the start settles after it
+    // as before.
+    if (this.stopped || !this.settings.isReady()) {
+      await reading;
+
+      if (this.stopped) return;
+
       this.phase = "inactive";
       this.logger.debug(
         "Usage data: the global settings could not be read; inactive for this run, usage file untouched",
@@ -440,10 +451,17 @@ class Service implements UsageDataService {
       return;
     }
 
-    // The toggle's listener is subscribed in every other outcome: it stamps the
-    // asked marker even when the usage file leaves the service inactive.
+    // The toggle's listener is subscribed in every other outcome, as soon as
+    // the settings are ready and before the usage file has loaded: it stamps
+    // the asked marker even when the usage file leaves the service inactive,
+    // and it sees a toggle switched off and on again while the file loads,
+    // which the toggle's value after the load would hide (`reconcileConsent`).
     this.enabledSetting = this.settings.read()[USAGE_DATA_ENABLED_KEY] === true;
     this.unsubscribes.push(this.settings.onChange((settings) => this.settingsChanged(settings)));
+
+    const raw = await reading;
+
+    if (this.stopped) return;
 
     const today = this.today();
 
@@ -572,6 +590,16 @@ class Service implements UsageDataService {
    * user is asked again.
    */
   private reconcileConsent(): void {
+    // An off seen while the file loaded is applied first, to the state as
+    // loaded: the id and everything collected under it go, and an opt-in
+    // since then starts afresh below with a new id.
+    if (this.offSeenWhileLoading && this.hasCollectedState()) {
+      this.logger.debug("Usage data: switched off while the usage file loaded; that opt-out is applied first");
+      this.applyOptOut();
+    }
+
+    this.offSeenWhileLoading = false;
+
     const settings = this.settings.read();
 
     if (settings[USAGE_DATA_ENABLED_KEY] === true) {
@@ -748,6 +776,10 @@ class Service implements UsageDataService {
       // phase: an opt-in during an inactive run must not read, at the next
       // start, as consent under an older scope.
       if (enabled) this.stampConsentScope();
+
+      // Still loading: an off is remembered and applied to the state once it
+      // is read (`reconcileConsent`), whatever the toggle says by then.
+      if (!enabled && this.phase === "starting") this.offSeenWhileLoading = true;
 
       if (this.phase !== "running") return;
 
