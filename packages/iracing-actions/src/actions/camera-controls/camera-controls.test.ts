@@ -3896,17 +3896,46 @@ describe("camera switches wait for a replay jump to land (#1428 / #1435)", () =>
     });
   });
 
-  it("a waiting switch is dropped when the replay is left before the landing", async () => {
-    await markerJumpUnderWay();
-    await pressKey("k1", { target: "focus-on-leader" });
-
+  /** The controller's debounced replay state reads the replay left from here on. */
+  function leaveReplay(): void {
     const replayState = action["sdkController"].getReplayState();
 
     vi.spyOn(action["sdkController"], "getReplayState").mockReturnValue({ ...replayState, inReplay: false });
+  }
+
+  it("a waiting key switch goes out when the replay is left before the landing, as a live press would (#1840)", async () => {
+    await markerJumpUnderWay();
+    await pressKey("k1", { target: "focus-on-leader" });
+
+    leaveReplay();
     await vi.advanceTimersByTimeAsync(5_000);
 
-    expect(sim.frame()).toBe(TARGET);
+    expect(sent).toEqual([{ call: "focusOnLeader(9, 2)", moving: false }]);
+  });
+
+  it("a waiting dial switch goes out when the replay is left before the landing (#1840)", async () => {
+    await markerJumpUnderWay();
+    await pressDial("d1", "focus-on-leader");
+
+    leaveReplay();
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(sent).toEqual([{ call: "focusOnLeader(9, 2)", moving: false }]);
+  });
+
+  it("a waiting switch is dropped when the sim goes away before the landing (#1840)", async () => {
+    await markerJumpUnderWay();
+    await pressKey("k1", { target: "focus-on-leader" });
+
+    // A disconnect: no telemetry, and the replay state reads left.
+    leaveReplay();
+    vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue(null);
+    await vi.advanceTimersByTimeAsync(5_000);
+
     expect(sent).toEqual([]);
+    expect(action["logger"].debug).toHaveBeenCalledWith(
+      "Camera controls: tap dropped (leader), the key left the screen or the replay was left while it waited",
+    );
   });
 
   it("Cycle by Car # works out its car when the switch goes out, from the camera then", async () => {

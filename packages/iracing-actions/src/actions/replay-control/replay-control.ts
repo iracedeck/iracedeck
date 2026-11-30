@@ -1017,7 +1017,10 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
    * after that (#1428 / #1435). On a quiet replay `send` runs at once; behind a position jump
    * it waits for the landing as the one switch that waits for the whole
    * plugin, and is dropped if the wait gives up, or if by then the key has
-   * left the screen or the replay has been left.
+   * left the screen or the sim has gone (no telemetry). A replay left
+   * meanwhile does not drop it: iRacing takes a camera switch live as in a
+   * replay, so it goes out as a live press would, the rule the dial's camera
+   * switches keep (`canAct` with `live`, #1840).
    */
   private requestKeyCameraSwitch(contextId: string, mode: ReplayControlMode, name: string, send: () => unknown): void {
     // The waiter logs a send that fails and never rejects for one.
@@ -1027,7 +1030,7 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
       name,
       asked: `${mode} pressed`,
       surface: "the key",
-      stillValid: () => this.activeContexts.has(contextId) && this.sdkController.getReplayState().inReplay,
+      stillValid: () => this.activeContexts.has(contextId) && this.sdkController.getCurrentTelemetry() !== null,
       logger: this.logger,
     });
   }

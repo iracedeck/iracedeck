@@ -779,7 +779,9 @@ export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
    * #1435), as every camera key's does: at once live and on a quiet replay,
    * and behind a replay jump once it has landed, interrupting a Jump to
    * Fastest Lap or Jump to Race Start walk first. It is dropped if by then the
-   * key has left the screen or the replay has been left. A failed switch
+   * key has left the screen or the sim has gone (no telemetry); a replay left
+   * meanwhile does not drop it, since iRacing takes the switch live too
+   * (#1840). A failed switch
    * alerts when it goes out, not at the press. The waiter's promise may stay
    * pending for as long as a jump takes, so it is not awaited.
    */
@@ -817,7 +819,7 @@ export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
         name: `car #${car.carNumber}`,
         asked: "select-car pressed",
         surface: "the key",
-        stillValid: () => this.activeContexts.has(contextId) && this.sdkController.getReplayState().inReplay,
+        stillValid: () => this.activeContexts.has(contextId) && this.sdkController.getCurrentTelemetry() !== null,
         logger: this.logger,
       },
     );

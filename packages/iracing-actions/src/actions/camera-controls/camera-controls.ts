@@ -1653,8 +1653,11 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
    * Control's do: on a quiet replay, and outside a replay, `send` runs at
    * once, in this call; behind a position jump it waits for the landing as the
    * one switch that waits for the whole plugin, and is dropped if the wait
-   * gives up, or if by then its key or dial has left the screen or the replay
-   * has been left. A switch of the camera's car interrupts a Jump to Fastest
+   * gives up, or if by then its key or dial has left the screen or the sim has
+   * gone (no telemetry). A replay left meanwhile does not drop it: iRacing
+   * takes a camera switch live as in a replay, so it goes out as a live press
+   * would (#1840), the rule Replay Control's dial already kept (`canAct`).
+   * A switch of the camera's car interrupts a Jump to Fastest
    * Lap or Jump to Race Start walk, which puts the replay back first; one of
    * the angle only (`interruptsWalks: false`) leaves a walk alone.
    *
@@ -1671,7 +1674,7 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
       name: what.name,
       asked: ask.asked,
       surface: ask.surface,
-      stillValid: () => this.isOnScreen(ask.contextId) && this.sdkController.getReplayState().inReplay,
+      stillValid: () => this.isOnScreen(ask.contextId) && this.sdkController.getCurrentTelemetry() !== null,
       logger: this.logger,
     });
   }

@@ -3674,18 +3674,34 @@ describe("ReplayControl", () => {
         );
       });
 
-      it("a parked key switch is dropped when the replay is left before the landing", async () => {
+      it("a parked key switch goes out when the replay is left before the landing, as a live press would (#1840)", async () => {
         await dialJumpUnderWay();
 
         await pressKey("ctx-cam", "next-car");
-        // The controller's debounced replay state reads the replay left (a disconnect reads the same).
+        // The controller's debounced replay state reads the replay left; the sim is still there.
         const replayState = action["sdkController"].getReplayState();
 
         vi.spyOn(action["sdkController"], "getReplayState").mockReturnValue({ ...replayState, inReplay: false });
         await vi.advanceTimersByTimeAsync(5_000);
 
-        expect(sim.frame()).toBe(TARGET);
-        expect(action["tapBinding"]).not.toHaveBeenCalled();
+        expect(action["tapBinding"]).toHaveBeenCalledExactlyOnceWith("replayControlNextCar");
+      });
+
+      it("a parked key switch is dropped when the sim goes away before the landing (#1840)", async () => {
+        await dialJumpUnderWay();
+
+        await pressKey("ctx-cam", "jump-to-my-car");
+        // A disconnect: no telemetry, and the replay state reads left.
+        const replayState = action["sdkController"].getReplayState();
+
+        vi.spyOn(action["sdkController"], "getReplayState").mockReturnValue({ ...replayState, inReplay: false });
+        action["sdkController"].getCurrentTelemetry = vi.fn(() => null);
+        await vi.advanceTimersByTimeAsync(5_000);
+
+        expect(camera.switchNum).not.toHaveBeenCalled();
+        expect(action["logger"].debug).toHaveBeenCalledWith(
+          "Replay control: tap dropped (my car), the key left the screen or the replay was left while it waited",
+        );
       });
 
       it("a camera key does not cancel a marker jump's claim", async () => {

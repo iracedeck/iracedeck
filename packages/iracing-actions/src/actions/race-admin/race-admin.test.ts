@@ -1741,6 +1741,38 @@ describe("RaceAdmin", () => {
             "Race admin: tap dropped (car #24), the key left the screen or the replay was left while it waited",
           );
         });
+
+        /** The controller's debounced replay state reads the replay left from here on. */
+        function leaveReplay(): void {
+          const replayState = action["sdkController"].getReplayState();
+
+          vi.spyOn(action["sdkController"], "getReplayState").mockReturnValue({ ...replayState, inReplay: false });
+        }
+
+        it("goes out when the replay is left before the landing, as a live press would (#1840)", async () => {
+          await markerJumpUnderWay();
+          await pressFocusKey();
+
+          leaveReplay();
+          await vi.advanceTimersByTimeAsync(5_000);
+
+          expect(sent).toEqual([{ args: [24, 0, 0], moving: false }]);
+        });
+
+        it("is dropped when the sim goes away before the landing (#1840)", async () => {
+          await markerJumpUnderWay();
+          await pressFocusKey();
+
+          // A disconnect: no telemetry, and the replay state reads left.
+          leaveReplay();
+          vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue(null);
+          await vi.advanceTimersByTimeAsync(5_000);
+
+          expect(sent).toEqual([]);
+          expect(action["logger"].debug).toHaveBeenCalledWith(
+            "Race admin: tap dropped (car #24), the key left the screen or the replay was left while it waited",
+          );
+        });
       });
     });
   });
