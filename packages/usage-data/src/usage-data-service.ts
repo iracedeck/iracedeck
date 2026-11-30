@@ -288,6 +288,8 @@ class Service implements UsageDataService {
   private chain: Promise<void> = Promise.resolve();
   private minuteTimer: UsageTimer | null = null;
   private readonly timers: UsageTimer[] = [];
+  /** The waits of {@link sleep}, each cancelling its timer and resolving; `stop()` runs them. */
+  private readonly sleepers = new Set<() => void>();
   private readonly unsubscribes: Array<() => void> = [];
 
   constructor(options: CreateUsageDataOptions) {
@@ -345,6 +347,8 @@ class Service implements UsageDataService {
     this.minuteTimer = null;
 
     for (const timer of this.timers.splice(0)) timer.cancel();
+
+    for (const wake of [...this.sleepers]) wake();
 
     for (const unsubscribe of this.unsubscribes.splice(0)) unsubscribe();
   }
@@ -460,11 +464,37 @@ class Service implements UsageDataService {
           return UNREADABLE;
         }
 
-        await new Promise<void>((wake) => {
-          this.timers.push(this.scheduler.setTimeout(wake, retryDelayMs * 2 ** (attempt - 1)));
-        });
+        // `run` returns at once after a stop; no further read, no new timer.
+        if (this.stopped) return UNREADABLE;
+
+        await this.sleep(retryDelayMs * 2 ** (attempt - 1));
+
+        if (this.stopped) return UNREADABLE;
       }
     }
+  }
+
+  /**
+   * Resolve after `ms`, or at once when `stop()` runs first: a cancelled timer
+   * never fires, so the stop wakes the wait itself. Never arms after a stop.
+   */
+  private sleep(ms: number): Promise<void> {
+    return new Promise<void>((wake) => {
+      if (this.stopped) {
+        wake();
+
+        return;
+      }
+
+      const finish = (): void => {
+        this.sleepers.delete(finish);
+        timer.cancel();
+        wake();
+      };
+      const timer = this.scheduler.setTimeout(finish, ms);
+
+      this.sleepers.add(finish);
+    });
   }
 
   /**

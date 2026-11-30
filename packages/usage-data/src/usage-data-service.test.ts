@@ -1779,6 +1779,77 @@ describe("the usage file (§5.2)", () => {
     expect(h.usage.recorder.enabled).toBe(true);
   });
 
+  describe("stop() during the load's back-off", () => {
+    async function settle(): Promise<void> {
+      for (let i = 0; i < 5; i++) await new Promise((wake) => setImmediate(wake));
+    }
+
+    /** Whether `promise` settles within a few turns of the event loop. */
+    async function settles(promise: Promise<unknown>): Promise<boolean> {
+      let done = false;
+
+      void promise.then(() => {
+        done = true;
+      });
+      await settle();
+
+      return done;
+    }
+
+    it("settles the start without another read or timer", async () => {
+      let reads = 0;
+      const store = {
+        ...createMemorySettingsStore(),
+        load: () => {
+          reads += 1;
+
+          return Promise.reject(new Error("EBUSY"));
+        },
+      };
+      const h = harness({ settings: ON, store, loadAttempts: 3 });
+      const started = h.start();
+
+      await settle();
+      // Positive control: the first read failed and its back-off is armed.
+      expect(reads).toBe(1);
+      expect(h.scheduler.armed()).toBe(1);
+
+      h.usage.service.stop();
+
+      expect(await settles(started)).toBe(true);
+      h.scheduler.advance(60 * MINUTE_MS);
+      await settle();
+      expect(reads).toBe(1);
+      expect(h.scheduler.armed()).toBe(0);
+      expect(h.store.saved).toEqual([]);
+    });
+
+    it("a read that fails after stop() arms no back-off", async () => {
+      let reads = 0;
+      let fail: () => void = () => {};
+      const store = {
+        ...createMemorySettingsStore(),
+        load: () => {
+          reads += 1;
+
+          return new Promise<undefined>((_, reject) => {
+            fail = () => reject(new Error("EBUSY"));
+          });
+        },
+      };
+      const h = harness({ settings: ON, store, loadAttempts: 3 });
+      const started = h.start();
+
+      await settle();
+      h.usage.service.stop();
+      fail();
+
+      expect(await settles(started)).toBe(true);
+      expect(h.scheduler.armed()).toBe(0);
+      expect(reads).toBe(1);
+    });
+  });
+
   it("a newer build's file is kept as it is, and the run is inactive", async () => {
     const h = harness({ settings: ON, rawFile: { version: 2, installId: ID_A } });
 
