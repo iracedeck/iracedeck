@@ -101,6 +101,9 @@ export const ACTION_HOOKS = [
   "syncFeatureGates",
 ] as const;
 
+/** `actionsMock()`'s `BINDING_SETTING_KEYS`: the usage data phase hands it on as `bindingKeys`. */
+export const MOCK_BINDING_SETTING_KEYS: readonly string[] = ["blackBoxFuel", "pitSpeedLimiter"];
+
 /** The UUIDs of `actionsMock()`'s `SHARED_ACTIONS`, in order. */
 export const MOCK_SHARED_ACTION_UUIDS = ["shared.a", "shared.b"] as const;
 
@@ -139,6 +142,7 @@ export function actionsMock(): Record<string, unknown> {
 
   return {
     ...Object.fromEntries(ACTION_HOOKS.map((name) => [name, stub(name)])),
+    BINDING_SETTING_KEYS: MOCK_BINDING_SETTING_KEYS,
     CAR_CYCLE_BINDING_DEFAULTS: {},
     SETUP_CHASSIS_BINDING_KEY_RENAMES: {},
     SHARED_ACTIONS: MOCK_SHARED_ACTION_UUIDS.map(entry),

@@ -9,6 +9,7 @@ import {
   nativeLoadFollowUpLines,
   nativeLoadLogLines,
   snapshotNativeAddons,
+  usageNativeAddons,
 } from "./native-addons.js";
 import { SIMULATED_BLOCK_ERROR } from "./simulated-native-block.js";
 
@@ -298,5 +299,29 @@ describe("snapshotNativeAddons of a simulated block (#1694)", () => {
       audio: { kind: "load-failed", cause: "application-control" },
       rasterizer: { kind: "native" },
     });
+  });
+});
+
+describe("usageNativeAddons (#1814)", () => {
+  it("lists each addon by name with its kind, iRacing first", () => {
+    expect(usageNativeAddons(HEALTHY)).toEqual([
+      { addon: "iracing", kind: "native" },
+      { addon: "audio", kind: "native" },
+    ]);
+    expect(usageNativeAddons({ iracing: { kind: "mock", reason: "forced" }, audio: { kind: "native" } })).toEqual([
+      { addon: "iracing", kind: "mock" },
+      { addon: "audio", kind: "native" },
+    ]);
+  });
+
+  it("carries a failed load's kind and nothing of its error, which names the .node path", () => {
+    const entries = usageNativeAddons(BOTH_FAILED);
+
+    expect(entries).toEqual([
+      { addon: "iracing", kind: "load-failed" },
+      { addon: "audio", kind: "load-failed" },
+    ]);
+    expect(JSON.stringify(entries)).not.toContain("iracing_native.node");
+    expect(JSON.stringify(entries)).not.toContain(AUDIO_ERROR);
   });
 });

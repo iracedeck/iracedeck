@@ -15,6 +15,7 @@ import {
   type HostApplication,
   type IDeckPlatformAdapter,
 } from "@iracedeck/deck-core";
+import type { BuildInfoV1 } from "@iracedeck/usage-report";
 import { arch, release } from "node:os";
 
 /** What `readBuildInfo` returns: the six facts, in the order the `Build:` line names them. */
@@ -72,4 +73,33 @@ export function formatBuildLine(info: BuildInfo): string {
   parts.push(`Windows ${info.windows} ${info.arch}`, `Node ${info.node}`);
 
   return parts.join(", ");
+}
+
+/**
+ * Whether `version` is a SemVer pre-release: a `-` part after the
+ * `major.minor.patch` core, before any `+build` metadata (`3.11.0-dev.0`,
+ * `3.10.0-rc.1`; not `3.10.0` or `3.10.0+abc`).
+ */
+export function isPrereleaseVersion(version: string): boolean {
+  const plusAt = version.indexOf("+");
+
+  return (plusAt === -1 ? version : version.slice(0, plusAt)).includes("-");
+}
+
+/**
+ * The build facts as the usage data install report carries them (#1814,
+ * `usage-report`'s `BuildInfoV1`): the channel derived from the version, the
+ * host as the adapter reported it, and no Node version, which the wire does not
+ * take. Values are passed as read; the seal validates the report and drops one
+ * that does not fit.
+ */
+export function usageBuildInfo(info: BuildInfo): BuildInfoV1 {
+  return {
+    pluginVersion: info.pluginVersion,
+    channel: isPrereleaseVersion(info.pluginVersion) ? "prerelease" : "stable",
+    platform: info.platform,
+    host: info.hostApplication ? { name: info.hostApplication.name, version: info.hostApplication.version } : null,
+    windows: info.windows,
+    arch: info.arch,
+  };
 }

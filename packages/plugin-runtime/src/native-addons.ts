@@ -28,6 +28,7 @@ import type { PiWarning } from "@iracedeck/app-constants";
 import type { NativeLoadStatus as AudioNativeLoadStatus } from "@iracedeck/audio-native";
 import type { NativeLoadStatus as IRacingNativeLoadStatus } from "@iracedeck/iracing-native";
 import type { ResvgLoadStatus } from "@iracedeck/rasterizer";
+import type { NativeAddonEntry } from "@iracedeck/usage-report";
 
 import type { NativeLoadFailureCause } from "./native-load-cause.js";
 import { isSimulatedBlock } from "./simulated-native-block.js";
@@ -241,4 +242,13 @@ export function snapshotNativeAddons(
   };
 
   return { iracing: view("iracing"), audio: view("audio"), rasterizer: view("rasterizer") };
+}
+
+/**
+ * The statuses as the usage data install report carries them (#1814): each
+ * addon under its name, with its kind only. Never the mock's reason or a failed
+ * load's error, which names the `.node` path under the Windows profile.
+ */
+export function usageNativeAddons(statuses: NativeAddonStatuses): NativeAddonEntry[] {
+  return ADDONS.map((addon) => ({ addon, kind: statuses[addon].kind }));
 }
