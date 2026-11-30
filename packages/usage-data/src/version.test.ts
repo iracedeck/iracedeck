@@ -51,4 +51,28 @@ describe("isDevVersion", () => {
   ])("%s is %s", (version, expected) => {
     expect(isDevVersion(version)).toBe(expected);
   });
+
+  // SemVer 2.0 §9 and §10: a numeric pre-release identifier has no leading
+  // zero, and no identifier, pre-release or build, is empty. Such a string is
+  // no version, so it counts as a development build.
+  it.each([
+    "3.11.0-01",
+    "3.11.0-rc.01",
+    "3.11.0-rc..1",
+    "3.11.0-",
+    "3.11.0+",
+    "3.11.0+.",
+    "3.11.0+a..b",
+    "3.11.0+a.",
+    "03.11.0",
+  ])("%s is no version, so it counts as a development build", (version) => {
+    expect(isDevVersion(version)).toBe(true);
+  });
+
+  it.each(["3.11.0+001", "3.11.0-0", "3.11.0-rc.0", "3.11.0-0a", "3.11.0-rc.1+build.001"])(
+    "%s is a valid version, not a development build",
+    (version) => {
+      expect(isDevVersion(version)).toBe(false);
+    },
+  );
 });

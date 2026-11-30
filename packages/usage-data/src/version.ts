@@ -8,7 +8,20 @@
  * tests hold it to the precedence examples of the SemVer specification.
  */
 
-const SEMVER = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z.-]+)?$/;
+/** A core number: no leading zero (SemVer §2). */
+const NUMBER = String.raw`0|[1-9]\d*`;
+
+/** A pre-release identifier: a number without a leading zero, or one that holds a non-digit (SemVer §9). */
+const PRERELEASE_ID = String.raw`(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)`;
+
+/** A build identifier: any non-empty run, leading zeros allowed (SemVer §10). */
+const BUILD_ID = "[0-9A-Za-z-]+";
+
+const SEMVER = new RegExp(
+  `^v?(${NUMBER})\\.(${NUMBER})\\.(${NUMBER})` +
+    `(?:-(${PRERELEASE_ID}(?:\\.${PRERELEASE_ID})*))?` +
+    `(?:\\+${BUILD_ID}(?:\\.${BUILD_ID})*)?$`,
+);
 
 interface ParsedVersion {
   readonly core: readonly [number, number, number];
