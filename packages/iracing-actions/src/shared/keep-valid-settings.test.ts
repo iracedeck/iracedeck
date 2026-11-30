@@ -117,6 +117,12 @@ describe("parseKeepingValidFields", () => {
     expect(parseKeepingValidFields(Settings, raw)).toEqual(Settings.parse({}));
   });
 
+  it("falls back to the defaults, rather than throwing, for an invalid input it cannot copy", () => {
+    const raw = { mode: "second", frame: -5, callback: () => 1 };
+
+    expect(parseKeepingValidFields(Settings, raw)).toEqual(Settings.parse({}));
+  });
+
   it("falls back to the defaults when an issue concerns the whole input", () => {
     const Refined = Settings.refine((s) => s.frame !== 13, { message: "unlucky" });
 

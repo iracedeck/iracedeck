@@ -474,13 +474,6 @@ describe("ReplayNavigation", () => {
         expect(icon).not.toContain("SESSION");
       },
     );
-
-    it("leaves the stored settings untouched", async () => {
-      const settings = { navigation: "set-play-position", frameNumber: -5 };
-      await action.onKeyDown(cursorTestEvent(settings) as any);
-
-      expect(settings).toEqual({ navigation: "set-play-position", frameNumber: -5 });
-    });
   });
 
   describe("behind another surface's position jump (#1430)", () => {

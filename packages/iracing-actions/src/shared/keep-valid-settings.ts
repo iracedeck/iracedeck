@@ -50,7 +50,12 @@ export function parseKeepingValidFields<Schema extends z.ZodType>(
 
   if (!isPlainObject(raw)) return schema.parse({});
 
-  const working = structuredClone(raw);
+  const working = cloneOrUndefined(raw);
+
+  // Settings arrive as JSON, so this holds only for a value nothing can copy
+  // (a function, say): fall back as the whole-object parse always did.
+  if (working === undefined) return schema.parse({});
+
   const removed = new Set<string>();
   let issues = first.error.issues;
 
@@ -113,6 +118,15 @@ function removeAt(root: Record<string, unknown>, path: readonly string[], remove
   removed.add(removedPath);
 
   return true;
+}
+
+/** A deep copy of `value`, or undefined when it holds something `structuredClone` cannot copy. */
+function cloneOrUndefined(value: Record<string, unknown>): Record<string, unknown> | undefined {
+  try {
+    return structuredClone(value);
+  } catch {
+    return undefined;
+  }
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
