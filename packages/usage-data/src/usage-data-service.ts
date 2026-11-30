@@ -1,0 +1,913 @@
+/**
+ * The usage data service (spec §5.1, §5.5–§5.8, §6.1): the composition of the
+ * collection side (the recorder and the session capture) with the usage file,
+ * the queue, the sender and the consent and erase state.
+ *
+ * {@link createUsageData} constructs only: no I/O, no subscription, no timer.
+ * `service.start()` does all of it, once:
+ *
+ * 1. Reads the usage file (retried on the settings load's back-off) and waits
+ *    for the global settings to settle, since consent is read from them.
+ *    An unreadable file, or a newer build's, leaves the service inactive for
+ *    the run: nothing counted, sent or written, the file left as it is.
+ * 2. Lifts the server's off switch when this build is semver-newer than the
+ *    one it stopped.
+ * 3. Reconciles consent: a stored scope below {@link USAGE_DATA_SCOPE}, or
+ *    none while on, turns the toggle off and clears the asked marker (§6.1);
+ *    on without an install id mints one; off with collected state applies the
+ *    opt-out (§5.7).
+ * 4. While collecting, restores today's aggregate (sealing it when it is an
+ *    older day), the trait tallies and an open session left by a crash.
+ * 5. Subscribes the recorder's observers, the capture and the toggle, arms
+ *    the minute timer (only while collecting) and the send checks: the first
+ *    {@link FIRST_SEND_DELAY_MS} plus up to {@link FIRST_SEND_JITTER_MS}
+ *    after settling, then every {@link SEND_CHECK_INTERVAL_MS}.
+ *
+ * **Sending (§5.6).** A check waits while a session is open. It first sends
+ * a pending erase, whatever the toggle and the off switch say; then, only
+ * while collecting and not before `nextSendAt`, packs one envelope and sends
+ * it, setting `nextSendAt` to the next UTC midnight before the request, so a
+ * day has one attempt whatever its outcome. Every request runs on one chain,
+ * so two never overlap. Every outcome is one debug line.
+ *
+ * **Persistence (§5.2).** At every seal, every session close, every consent
+ * or erase transition and every send outcome; every five minutes while
+ * collecting; and at exit through {@link UsageDataService.flushSync}, which
+ * the composition root registers on `process.on("exit")`. Never per press.
+ */
+import {
+  USAGE_DATA_ASKED_VERSION_KEY,
+  USAGE_DATA_CONSENT_SCOPE_KEY,
+  USAGE_DATA_ENABLED_KEY,
+  type UsageDataPreview,
+  type UsageDataState,
+} from "@iracedeck/app-constants";
+import type { ILogger } from "@iracedeck/logger";
+import { silentLogger } from "@iracedeck/logger";
+import { createFileSettingsStore, LOAD_ATTEMPTS, LOAD_RETRY_DELAY_MS, type SettingsStore } from "@iracedeck/settings";
+import {
+  type InstallReportV1,
+  MAX_ERASE_INSTALL_IDS,
+  type SessionReportV1,
+  USAGE_SCHEMA_VERSION,
+} from "@iracedeck/usage-report";
+import { randomUUID } from "node:crypto";
+
+import type { DayAggregate } from "./day-aggregate.js";
+import {
+  applyQueueCaps,
+  dropInstallReports,
+  emptyQueue,
+  type PackedEnvelope,
+  packEnvelope,
+  queueInstallReport,
+  queueSessionReport,
+  removeSent,
+} from "./queue.js";
+import { UsageRecorder } from "./recorder.js";
+import { systemScheduler, type UsageScheduler, type UsageTimer } from "./scheduler.js";
+import { readSealInputs, sealDay } from "./seal.js";
+import { createUsageSender, type EndpointResolution, resolveUsageEndpoint, type SendOutcome } from "./sender.js";
+import { SessionCapture } from "./session-capture.js";
+import { globalSettingsPort, type UsageSettingsPort } from "./settings-port.js";
+import { type Clock, DAY_MS, systemClock, utcDateOf, utcDayStart } from "./time.js";
+import { createTraitTallies } from "./trait-tallies.js";
+import type { UsageSim, UsageSources } from "./types.js";
+import {
+  createUsageState,
+  parseUsageFile,
+  retireId,
+  serializeUsageFile,
+  usageFileProblem,
+  type UsageState,
+} from "./usage-file.js";
+import { isNewerVersion } from "./version.js";
+
+/**
+ * The consent scope of this build (spec §6.1). Adding a value to an existing
+ * field is within the scope; a new category of data raises it, and a stored
+ * consent under a lower scope is then treated as not given.
+ */
+export const USAGE_DATA_SCOPE = 1;
+
+/** The minute timer's period: plugin and sim minutes, the session poll, the day roll. */
+export const MINUTE_MS = 60_000;
+
+/** While collecting, the state is written at least this often. */
+export const PERSIST_INTERVAL_MS = 5 * 60_000;
+
+/** The first send check comes this long after the settings settle ... */
+export const FIRST_SEND_DELAY_MS = 3 * 60_000;
+
+/** ... plus a random share of this. */
+export const FIRST_SEND_JITTER_MS = 10 * 60_000;
+
+/** Then a check runs this often. */
+export const SEND_CHECK_INTERVAL_MS = 30 * 60_000;
+
+/** What {@link createUsageData} takes. Everything with a default is a test seam. */
+export interface CreateUsageDataOptions {
+  readonly sources: UsageSources;
+  readonly sim: UsageSim;
+  /** The usage file: `resolveUsageDataPath(resolveSettingsStorePath(…))`. */
+  readonly path: string;
+  /** The running plugin version. */
+  readonly version: string;
+  /** Read for `IRACEDECK_USAGE_ENDPOINT`; `process.env` by default. */
+  readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly logger?: ILogger;
+  readonly clock?: Clock;
+  readonly scheduler?: UsageScheduler;
+  readonly fetch?: typeof fetch;
+  /** In [0, 1): the first send check's jitter. */
+  readonly random?: () => number;
+  /** Mints install ids; `crypto.randomUUID` by default. */
+  readonly randomUUID?: () => string;
+  /** The global settings; {@link globalSettingsPort} by default. */
+  readonly settings?: UsageSettingsPort;
+  /** Test hook: the store to use instead of a file store at `path`. */
+  readonly store?: SettingsStore;
+  /** Test hook: the request deadline signal (`abortAfter` by default). */
+  readonly signalAfter?: (ms: number) => AbortSignal | undefined;
+  /** Test hook; production uses `LOAD_ATTEMPTS`. */
+  readonly loadAttempts?: number;
+  /** Test hook; production uses `LOAD_RETRY_DELAY_MS`, doubling. */
+  readonly loadRetryDelayMs?: number;
+}
+
+/** What the composition root holds. */
+export interface UsageData {
+  /** The counter `withUsageCounting` writes to. */
+  readonly recorder: UsageRecorder;
+  readonly service: UsageDataService;
+}
+
+export interface UsageDataService {
+  /**
+   * Load, reconcile, subscribe and arm (see the module comment). Idempotent:
+   * every call returns the one start's promise. Never rejects.
+   */
+  start(): Promise<void>;
+  /** Cancel every timer and subscription. Does not flush; call {@link flushSync} for that. */
+  stop(): void;
+  /** The one-time ask card was shown (§6.3): stamp the asked marker. */
+  askShown(): void;
+  /** The first-run check opened Getting Started, whose block is the ask: stamp the asked marker. */
+  markAskedAfterFirstRun(): void;
+  /** Reset my ID (§5.7). Resolves once applied and written. Never rejects. */
+  reset(): Promise<void>;
+  /** Delete my data (§5.7): queue the erase and send it at once. Resolves after that attempt. Never rejects. */
+  erase(): Promise<void>;
+  /** What "See exactly what's sent" shows (§6.2). Never rejects. */
+  preview(): Promise<UsageDataPreview>;
+  /**
+   * The exit flush: close an open session (queueing its report), write the
+   * state and land the write synchronously. For `process.on("exit")`, which
+   * the composition root registers. Safe before {@link start} and after
+   * {@link stop}.
+   */
+  flushSync(): void;
+  /** @internal Tests: resolves once every request started so far has finished. */
+  _whenIdle(): Promise<void>;
+  /** @internal Tests: run one send check now. */
+  _sendCheck(): Promise<void>;
+}
+
+type Phase = "idle" | "starting" | "running" | "inactive";
+
+const UNREADABLE = Symbol("unreadable");
+
+function describeError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+class Service implements UsageDataService {
+  readonly recorder: UsageRecorder;
+  private readonly capture: SessionCapture;
+
+  private readonly sources: UsageSources;
+  private readonly sim: UsageSim;
+  private readonly version: string;
+  private readonly logger: ILogger;
+  private readonly clock: Clock;
+  private readonly scheduler: UsageScheduler;
+  private readonly random: () => number;
+  private readonly mintId: () => string;
+  private readonly settings: UsageSettingsPort;
+  private readonly sender: ReturnType<typeof createUsageSender>;
+  private readonly endpoint: EndpointResolution;
+  private readonly options: CreateUsageDataOptions;
+
+  private phase: Phase = "idle";
+  private starting: Promise<void> | null = null;
+  private store: SettingsStore | null = null;
+  private state: UsageState = createUsageState();
+  /** The toggle as last seen; the listener acts on a change of it. */
+  private enabledSetting = false;
+  /** `stop()` was called: no timer, request or subscription is started after it. */
+  private stopped = false;
+  private lastPersistAt = 0;
+  private loggedNoEndpoint = false;
+
+  private chain: Promise<void> = Promise.resolve();
+  private minuteTimer: UsageTimer | null = null;
+  private readonly timers: UsageTimer[] = [];
+  private readonly unsubscribes: Array<() => void> = [];
+
+  constructor(options: CreateUsageDataOptions) {
+    this.options = options;
+    this.sources = options.sources;
+    this.sim = options.sim;
+    this.version = options.version;
+    this.logger = options.logger ?? silentLogger;
+    this.clock = options.clock ?? systemClock;
+    this.scheduler = options.scheduler ?? systemScheduler;
+    this.random = options.random ?? Math.random;
+    this.mintId = options.randomUUID ?? randomUUID;
+    this.settings = options.settings ?? globalSettingsPort;
+    this.endpoint = resolveUsageEndpoint(options.version, options.env ?? process.env);
+    this.sender = createUsageSender({
+      fetch: options.fetch ?? ((input, init) => fetch(input, init)),
+      ...(options.signalAfter === undefined ? {} : { signalAfter: options.signalAfter }),
+    });
+    this.recorder = new UsageRecorder({
+      clock: this.clock,
+      deviceHost: options.sources.deviceHost,
+      calloutIds: options.sources.calloutIds,
+      warningIds: options.sources.warningIds,
+      onDayEnded: (day) => this.dayEnded(day),
+      logger: this.logger,
+    });
+    this.capture = new SessionCapture({
+      sim: options.sim,
+      clock: this.clock,
+      recorder: this.recorder,
+      onReport: (report) => this.sessionReported(report),
+      logger: this.logger,
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Start and stop
+  // -------------------------------------------------------------------------
+
+  start(): Promise<void> {
+    this.starting ??= this.run().catch((error: unknown) => {
+      this.phase = "inactive";
+      this.recorder.enabled = false;
+      this.logger.debug(`Usage data: start failed, inactive for this run: ${describeError(error)}`);
+    });
+
+    return this.starting;
+  }
+
+  stop(): void {
+    this.stopped = true;
+    this.recorder.enabled = false;
+    this.minuteTimer?.cancel();
+    this.minuteTimer = null;
+
+    for (const timer of this.timers.splice(0)) timer.cancel();
+
+    for (const unsubscribe of this.unsubscribes.splice(0)) unsubscribe();
+  }
+
+  private async run(): Promise<void> {
+    this.phase = "starting";
+
+    const store =
+      this.options.store ??
+      createFileSettingsStore({
+        path: this.options.path,
+        logger: this.logger,
+        rejectedFallback: "starting without the usage data state",
+        validate: usageFileProblem,
+      });
+
+    this.store = store;
+
+    const [raw] = await Promise.all([this.readWithRetries(store), this.settings.whenSettled()]);
+
+    if (this.stopped) return;
+
+    // The toggle's listener is subscribed in every outcome: it stamps the asked
+    // marker even when the file leaves the service inactive.
+    this.enabledSetting = this.settings.read()[USAGE_DATA_ENABLED_KEY] === true;
+    this.unsubscribes.push(this.settings.onChange((settings) => this.settingsChanged(settings)));
+
+    const today = this.today();
+
+    if (raw === UNREADABLE) {
+      this.phase = "inactive";
+      this.logger.debug(`Usage data: ${this.options.path} could not be read; inactive for this run, file untouched`);
+
+      return;
+    }
+
+    if (raw !== undefined) {
+      const parsed = parseUsageFile(raw, today);
+
+      if (parsed.kind === "newer") {
+        this.phase = "inactive";
+        this.logger.debug(`Usage data: the usage file is version ${parsed.version}, newer than this build; inactive`);
+
+        return;
+      }
+
+      this.state = parsed.state;
+
+      if (parsed.droppedFields.length > 0 || parsed.droppedReports > 0) {
+        this.logger.debug(
+          `Usage data: the usage file had unreadable parts (fields: ${parsed.droppedFields.join(", ") || "none"}; reports: ${parsed.droppedReports}); they were dropped`,
+        );
+      }
+    }
+
+    this.phase = "running";
+
+    if (this.state.stoppedForVersion !== null && isNewerVersion(this.version, this.state.stoppedForVersion)) {
+      this.logger.debug(`Usage data: the off switch of ${this.state.stoppedForVersion} is lifted by ${this.version}`);
+      this.state.stoppedForVersion = null;
+    }
+
+    this.reconcileConsent();
+
+    if (this.collecting()) {
+      this.restore();
+    } else {
+      this.state.today = null;
+      this.state.openSession = null;
+    }
+
+    this.unsubscribes.push(
+      this.recorder.attach(this.sources),
+      this.capture.start(),
+      this.sim.onSessionChanged(() => this.persistIfSessionClosed()),
+      this.sim.onSimTerminated(() => this.persistIfSessionClosed()),
+    );
+
+    this.applyCollecting();
+    this.armSendChecks();
+    this.persist();
+  }
+
+  private async readWithRetries(
+    store: SettingsStore,
+  ): Promise<Record<string, unknown> | undefined | typeof UNREADABLE> {
+    const attempts = Math.max(1, this.options.loadAttempts ?? LOAD_ATTEMPTS);
+    const retryDelayMs = this.options.loadRetryDelayMs ?? LOAD_RETRY_DELAY_MS;
+
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await store.load();
+      } catch (error: unknown) {
+        if (attempt >= attempts) {
+          this.logger.debug(`Usage data: last read of the usage file failed: ${describeError(error)}`);
+
+          return UNREADABLE;
+        }
+
+        await new Promise<void>((wake) => {
+          this.timers.push(this.scheduler.setTimeout(wake, retryDelayMs * 2 ** (attempt - 1)));
+        });
+      }
+    }
+  }
+
+  /** The consent scope check, then the toggle read against the state (§6.1, §5.7). */
+  private reconcileConsent(): void {
+    const settings = this.settings.read();
+
+    if (settings[USAGE_DATA_ENABLED_KEY] === true) {
+      const scope = settings[USAGE_DATA_CONSENT_SCOPE_KEY];
+
+      if (typeof scope !== "number" || !Number.isFinite(scope) || scope < USAGE_DATA_SCOPE) {
+        this.logger.debug(
+          `Usage data: consent was given under scope ${typeof scope === "number" ? scope : "none"}, this build's is ${USAGE_DATA_SCOPE}; asking again`,
+        );
+        // Seen as off before the write, so the toggle's listener does not stamp
+        // the marker this clears.
+        this.enabledSetting = false;
+        this.settings.update({ [USAGE_DATA_ENABLED_KEY]: false });
+        this.settings.remove([USAGE_DATA_ASKED_VERSION_KEY]);
+      }
+    }
+
+    this.enabledSetting = this.settings.read()[USAGE_DATA_ENABLED_KEY] === true;
+
+    if (this.enabledSetting) {
+      if (this.state.installId === null) this.state.installId = this.mintId();
+    } else if (this.hasCollectedState()) {
+      this.applyOptOut();
+    }
+  }
+
+  /** Today's aggregate, the traits and a crashed run's open session, back into the recorder and the capture. */
+  private restore(): void {
+    this.recorder.enabled = true;
+    this.recorder.loadTraits(this.state.traits);
+
+    if (this.state.today !== null) this.recorder.loadAggregate(this.state.today);
+
+    // An older day is sealed and queued here (`dayEnded`).
+    this.recorder.rollIfDayChanged();
+
+    const open = this.state.openSession;
+
+    this.state.openSession = null;
+
+    if (open !== null) this.capture.closeRestored(open);
+  }
+
+  private hasCollectedState(): boolean {
+    const { installId, today, openSession, queue, traits } = this.state;
+
+    return (
+      installId !== null ||
+      today !== null ||
+      openSession !== null ||
+      queue.installReports.length > 0 ||
+      queue.sessionReports.length > 0 ||
+      traits.days.length > 0
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // Collecting
+  // -------------------------------------------------------------------------
+
+  /** Counting and sending: on, opted in with an id, the off switch not set. */
+  private collecting(): boolean {
+    return (
+      this.phase === "running" &&
+      this.enabledSetting &&
+      this.state.installId !== null &&
+      this.state.stoppedForVersion === null
+    );
+  }
+
+  /** The recorder's switch and the minute timer follow {@link collecting}. */
+  private applyCollecting(): void {
+    const on = this.collecting();
+
+    this.recorder.enabled = on;
+
+    if (on && this.minuteTimer === null) {
+      this.minuteTimer = this.scheduler.setInterval(() => this.minute(), MINUTE_MS);
+    } else if (!on && this.minuteTimer !== null) {
+      this.minuteTimer.cancel();
+      this.minuteTimer = null;
+    }
+  }
+
+  private minute(): void {
+    try {
+      if (!this.collecting()) return;
+
+      const hadSession = this.capture.openSession !== null;
+
+      this.recorder.addMinute(this.sim.isConnected());
+      this.capture.poll();
+      this.recorder.rollIfDayChanged();
+
+      if (hadSession && this.capture.openSession === null) {
+        this.persist();
+      } else if (this.clock.now() - this.lastPersistAt >= PERSIST_INTERVAL_MS) {
+        this.persist();
+      }
+    } catch (error: unknown) {
+      this.logger.debug(`Usage data: the minute timer failed: ${describeError(error)}`);
+    }
+  }
+
+  /** The recorder's day ended: seal it under the current id and queue it (§5.5). */
+  private dayEnded(day: DayAggregate): void {
+    if (!this.collecting() || this.state.installId === null) return;
+
+    const today = this.today();
+
+    // A day that is not before today means the clock went back; it is not sealed.
+    if (day.date >= today) return;
+
+    const report: InstallReportV1 | null = sealDay(
+      day,
+      readSealInputs(this.sources, this.sim, {
+        installId: this.state.installId,
+        traits: this.recorder.traits,
+        logger: this.logger,
+      }),
+    );
+
+    this.state.queue =
+      report === null ? applyQueueCaps(this.state.queue, today) : queueInstallReport(this.state.queue, report, today);
+    this.persist();
+  }
+
+  private sessionReported(report: SessionReportV1): void {
+    if (!this.collecting()) return;
+
+    this.state.queue = queueSessionReport(this.state.queue, report, this.today());
+    this.persist();
+  }
+
+  private persistIfSessionClosed(): void {
+    // The capture's own listener ran first (it subscribed first); a reported
+    // session was written by `sessionReported`, an unreported one is written here.
+    if (this.collecting() && this.capture.openSession === null && this.state.openSession !== null) this.persist();
+  }
+
+  // -------------------------------------------------------------------------
+  // Consent and erase (§5.7, §6.1)
+  // -------------------------------------------------------------------------
+
+  private settingsChanged(settings: Readonly<Record<string, unknown>>): void {
+    try {
+      const enabled = settings[USAGE_DATA_ENABLED_KEY] === true;
+
+      if (enabled === this.enabledSetting) return;
+
+      this.enabledSetting = enabled;
+      this.stampAsked();
+
+      if (this.phase !== "running") return;
+
+      if (enabled) this.optIn();
+      else this.optOut();
+    } catch (error: unknown) {
+      this.logger.debug(`Usage data: applying the toggle failed: ${describeError(error)}`);
+    }
+  }
+
+  private stampAsked(): void {
+    if (this.settings.read()[USAGE_DATA_ASKED_VERSION_KEY] !== this.version) {
+      this.settings.update({ [USAGE_DATA_ASKED_VERSION_KEY]: this.version });
+    }
+  }
+
+  askShown(): void {
+    try {
+      this.stampAsked();
+    } catch (error: unknown) {
+      this.logger.debug(`Usage data: stamping the asked marker failed: ${describeError(error)}`);
+    }
+  }
+
+  markAskedAfterFirstRun(): void {
+    this.askShown();
+  }
+
+  private optIn(): void {
+    if (this.state.installId === null) this.state.installId = this.mintId();
+
+    const scope = this.settings.read()[USAGE_DATA_CONSENT_SCOPE_KEY];
+
+    if (typeof scope !== "number" || scope < USAGE_DATA_SCOPE) {
+      this.settings.update({ [USAGE_DATA_CONSENT_SCOPE_KEY]: USAGE_DATA_SCOPE });
+    }
+
+    // A fresh day: nothing was counted while off.
+    this.recorder.discardDay();
+    this.applyCollecting();
+    this.logger.debug("Usage data: switched on");
+    this.persist();
+  }
+
+  private optOut(): void {
+    this.applyOptOut();
+    this.logger.debug("Usage data: switched off; today's counts, the open session and the queue are dropped");
+    this.persist();
+  }
+
+  /** Stop counting at once; drop today, the open session, the queue and the traits; retire the id. */
+  private applyOptOut(): void {
+    this.recorder.enabled = false;
+    this.capture.discard();
+    this.recorder.discardDay();
+    this.recorder.discardTraits();
+
+    const today = this.today();
+
+    if (this.state.installId !== null) {
+      this.state.retiredIds = retireId(this.state.retiredIds, this.state.installId, today);
+      this.state.installId = null;
+    }
+
+    this.state.today = null;
+    this.state.openSession = null;
+    this.state.queue = emptyQueue();
+    this.state.traits = createTraitTallies();
+    this.applyCollecting();
+  }
+
+  async reset(): Promise<void> {
+    try {
+      await this.start();
+
+      if (this.phase !== "running" || this.state.installId === null) {
+        this.logger.debug("Usage data: Reset my ID with no current id; nothing to reset");
+
+        return;
+      }
+
+      this.state.retiredIds = retireId(this.state.retiredIds, this.state.installId, this.today());
+      this.state.installId = this.mintId();
+      // Old-id and new-id rows in one request would link them; session reports carry no id and stay.
+      this.state.queue = dropInstallReports(this.state.queue);
+      this.logger.debug("Usage data: the install id was reset");
+      this.persist();
+    } catch (error: unknown) {
+      this.logger.debug(`Usage data: Reset my ID failed: ${describeError(error)}`);
+    }
+  }
+
+  async erase(): Promise<void> {
+    try {
+      await this.start();
+
+      if (this.phase !== "running") {
+        this.logger.debug("Usage data: Delete my data while the usage file is unavailable; nothing queued");
+
+        return;
+      }
+
+      const ids = [
+        ...new Set([
+          ...this.state.pendingErase,
+          ...(this.state.installId === null ? [] : [this.state.installId]),
+          ...this.state.retiredIds.map((entry) => entry.id),
+        ]),
+      ];
+
+      if (ids.length === 0) {
+        this.logger.debug("Usage data: Delete my data with no id; nothing to erase");
+
+        return;
+      }
+
+      this.state.pendingErase = ids;
+      this.state.queue = emptyQueue();
+      this.recorder.discardDay();
+      // Continuing under an erased id would be deleted again by the server's daily job.
+      this.state.installId = this.enabledSetting ? this.mintId() : null;
+      this.applyCollecting();
+      this.logger.debug(`Usage data: erase of ${ids.length} install ids queued`);
+      this.persist();
+
+      await this.exclusive(() => this.sendPendingErase());
+    } catch (error: unknown) {
+      this.logger.debug(`Usage data: Delete my data failed: ${describeError(error)}`);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Sending (§5.6)
+  // -------------------------------------------------------------------------
+
+  private armSendChecks(): void {
+    const firstDelay = FIRST_SEND_DELAY_MS + Math.floor(Math.max(0, Math.min(1, this.random())) * FIRST_SEND_JITTER_MS);
+
+    this.timers.push(
+      this.scheduler.setTimeout(() => {
+        void this._sendCheck();
+
+        if (this.phase === "running") {
+          this.timers.push(this.scheduler.setInterval(() => void this._sendCheck(), SEND_CHECK_INTERVAL_MS));
+        }
+      }, firstDelay),
+    );
+  }
+
+  /** Run `task` after every request already started, never two at once. Never rejects. */
+  private exclusive(task: () => Promise<void>): Promise<void> {
+    const next = this.chain.then(task).catch((error: unknown) => {
+      this.logger.debug(`Usage data: a send failed unexpectedly: ${describeError(error)}`);
+    });
+
+    this.chain = next;
+
+    return next;
+  }
+
+  _whenIdle(): Promise<void> {
+    return this.chain;
+  }
+
+  _sendCheck(): Promise<void> {
+    return this.exclusive(async () => {
+      if (this.phase !== "running" || this.stopped) return;
+
+      // No request during a session (author's call, §5.6).
+      if (this.capture.openSession !== null) return;
+
+      await this.sendPendingErase();
+
+      if (!this.collecting()) return;
+
+      const now = this.clock.now();
+
+      if (this.state.nextSendAt !== null && now < this.state.nextSendAt) return;
+
+      if (this.endpoint.kind === "none") {
+        if (!this.loggedNoEndpoint) this.logger.debug(`Usage data: not sent: ${this.endpoint.reason}`);
+
+        this.loggedNoEndpoint = true;
+
+        return;
+      }
+
+      const packed = packEnvelope(this.state.queue);
+
+      if (packed === null) return;
+
+      // One attempt a day, whatever it ends in: the next is after midnight UTC.
+      this.state.nextSendAt = utcDayStart(now) + DAY_MS;
+      this.persist();
+
+      const outcome = await this.sender.sendReport(this.endpoint.endpoint.report, packed.envelope);
+
+      this.reportOutcome(outcome, packed);
+    });
+  }
+
+  private reportOutcome(outcome: SendOutcome, packed: PackedEnvelope): void {
+    const what = `${packed.installReports.length} install and ${packed.sessionReports.length} session reports`;
+
+    switch (outcome.kind) {
+      case "accepted":
+        this.state.queue = removeSent(this.state.queue, packed);
+        this.state.lastSent = { date: this.today(), envelope: packed.envelope };
+        this.logger.debug(`Usage data: sent ${what}`);
+        break;
+      case "refused":
+        this.state.queue = removeSent(this.state.queue, packed);
+        this.logger.debug(`Usage data: ${what} refused (HTTP ${outcome.status}) and dropped`);
+        break;
+      case "stop":
+        this.applyOffSwitch();
+        this.logger.debug(`Usage data: iracedeck.com stopped intake (HTTP ${outcome.status}); paused until an update`);
+        break;
+      case "failed":
+        this.logger.debug(`Usage data: sending ${what} failed (${outcome.reason}); kept for tomorrow`);
+        break;
+    }
+
+    this.persist();
+  }
+
+  /** The server's off switch: stop counting and sending and drop the queue until a newer build (§5.6). */
+  private applyOffSwitch(): void {
+    this.state.stoppedForVersion = this.version;
+    this.recorder.enabled = false;
+    this.capture.discard();
+    this.recorder.discardDay();
+    this.state.queue = emptyQueue();
+    this.state.today = null;
+    this.state.openSession = null;
+    this.applyCollecting();
+  }
+
+  /** Send the pending erase in requests of at most `MAX_ERASE_INSTALL_IDS` ids, until one is not accepted. */
+  private async sendPendingErase(): Promise<void> {
+    while (this.state.pendingErase.length > 0) {
+      if (this.endpoint.kind === "none") {
+        this.logger.debug(`Usage data: erase not sent: ${this.endpoint.reason}`);
+
+        return;
+      }
+
+      const batch = this.state.pendingErase.slice(0, MAX_ERASE_INSTALL_IDS);
+      const outcome = await this.sender.sendErase(this.endpoint.endpoint.erase, {
+        schema: USAGE_SCHEMA_VERSION,
+        installIds: batch,
+      });
+
+      if (outcome.kind !== "accepted") {
+        this.logger.debug(
+          `Usage data: erase of ${batch.length} install ids not accepted (${outcome.kind === "failed" ? outcome.reason : `${outcome.kind}, HTTP ${outcome.status}`}); sent again at the next opportunity`,
+        );
+
+        return;
+      }
+
+      const erased = new Set(batch);
+
+      this.state.pendingErase = this.state.pendingErase.filter((id) => !erased.has(id));
+      this.state.retiredIds = this.state.retiredIds.filter((entry) => !erased.has(entry.id));
+      this.logger.debug(`Usage data: erase of ${batch.length} install ids accepted`);
+      this.persist();
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Preview, persistence, exit
+  // -------------------------------------------------------------------------
+
+  private statusState(): UsageDataState {
+    if (this.phase !== "running" || !this.enabledSetting) return "off";
+
+    return this.state.stoppedForVersion === null ? "collecting" : "paused";
+  }
+
+  async preview(): Promise<UsageDataPreview> {
+    try {
+      if (this.starting !== null) await this.starting;
+    } catch {
+      // `start` never rejects; the status below says what there is.
+    }
+
+    const state = this.statusState();
+    const status = {
+      state,
+      lastSentDate: this.state.lastSent?.date ?? null,
+      erasePending: this.state.pendingErase.length > 0,
+      hasId: this.state.installId !== null || this.state.retiredIds.length > 0,
+    };
+    const lastSent = this.state.lastSent === null ? null : { ...this.state.lastSent };
+
+    if (state !== "collecting" || this.state.installId === null) {
+      return { status, nextSend: null, today: null, lastSent };
+    }
+
+    let today: InstallReportV1 | null = null;
+
+    try {
+      today = sealDay(
+        this.recorder.aggregate,
+        readSealInputs(this.sources, this.sim, {
+          installId: this.state.installId,
+          traits: this.recorder.traits,
+          logger: this.logger,
+        }),
+      );
+    } catch (error: unknown) {
+      this.logger.debug(`Usage data: building today's preview failed: ${describeError(error)}`);
+    }
+
+    return { status, nextSend: packEnvelope(this.state.queue)?.envelope ?? null, today, lastSent };
+  }
+
+  /** Hand the state to the store (debounced by it). Only while running: an inactive run never writes. */
+  private persist(): void {
+    if (this.phase !== "running" || this.store === null) return;
+
+    if (this.collecting()) {
+      this.state.today = this.recorder.aggregate;
+      this.state.traits = this.recorder.traits;
+      this.state.openSession = this.capture.openSession;
+    } else {
+      this.state.today = null;
+      this.state.openSession = null;
+    }
+
+    try {
+      this.store.save(serializeUsageFile(this.state) as unknown as Record<string, unknown>);
+    } catch (error: unknown) {
+      this.logger.debug(`Usage data: saving the usage file failed: ${describeError(error)}`);
+    }
+
+    this.recorder.markClean();
+    this.lastPersistAt = this.clock.now();
+  }
+
+  flushSync(): void {
+    try {
+      // Before the load (or in an inactive run) there is nothing of ours to write.
+      if (this.phase !== "running") return;
+
+      if (this.collecting()) this.capture.closeForExit();
+
+      this.persist();
+      this.store?.flushSync();
+    } catch (error: unknown) {
+      this.logger.debug(`Usage data: the exit flush failed: ${describeError(error)}`);
+    }
+  }
+
+  private today(): string {
+    return utcDateOf(this.clock.now());
+  }
+}
+
+/**
+ * The usage data client (spec §5.8): the recorder `registerActions` wraps
+ * every action with, and the service `startServices` starts. Constructs
+ * only: no I/O, no subscription, no timer.
+ */
+export function createUsageData(options: CreateUsageDataOptions): UsageData {
+  const impl = new Service(options);
+  // Every member bound, so a caller may hand one on detached (`{ get: service.preview }`).
+  const service: UsageDataService = {
+    start: () => impl.start(),
+    stop: () => impl.stop(),
+    askShown: () => impl.askShown(),
+    markAskedAfterFirstRun: () => impl.markAskedAfterFirstRun(),
+    reset: () => impl.reset(),
+    erase: () => impl.erase(),
+    preview: () => impl.preview(),
+    flushSync: () => impl.flushSync(),
+    _whenIdle: () => impl._whenIdle(),
+    _sendCheck: () => impl._sendCheck(),
+  };
+
+  return { recorder: impl.recorder, service };
+}

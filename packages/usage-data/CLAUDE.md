@@ -1,6 +1,6 @@
 # @iracedeck/usage-data
 
-The opt-in usage data client (#1814): counting presses, dial turns, callouts and errors, the anonymous session capture, the daily install aggregate and its seal, and (from B2b on) the install ID, the usage file, the queue, the sender and the consent state. Design record: `docs/superpowers/specs/2026-11-28-issue-1814-usage-data.md` (§1 the privacy model, §3 the reports, §5 the client). The wire contract is `@iracedeck/usage-report`'s; this package builds reports with its schemas and never defines a wire shape of its own.
+The opt-in usage data client (#1814): counting presses, dial turns, callouts and errors, the anonymous session capture, the daily install aggregate and its seal, and the service over them: the install ID, the usage file, the queue, the sender and the consent and erase state. Design record: `docs/superpowers/specs/2026-11-28-issue-1814-usage-data.md` (§1 the privacy model, §3 the reports, §5 the client). The wire contract is `@iracedeck/usage-report`'s; this package builds reports with its schemas and never defines a wire shape of its own.
 
 It reads the rest of the plugin through two interfaces it declares, so it imports none of the packages those facts come from: `UsageSim` (the sim, §5.4) and `UsageSources` (everything else, §5.8). `@iracedeck/deck-core` is a type-only dependency (`IDeckActionHandler`, `DeviceType`).
 
@@ -14,7 +14,11 @@ It reads the rest of the plugin through two interfaces it declares, so it import
 - `day-aggregate.ts` — `DayAggregateSchema` and helpers; `trait-tallies.ts` — `TraitTalliesSchema`, `tallySession`, `deriveTraits`.
 - `seal.ts` — `sealDay(aggregate, inputs)`, `reportedMinutes`, `bindingStateOf`, `actionSettingsHistogram`, `truncateToCaps`, `readSealInputs`.
 - `device-model.ts` — `<host>:<model>` slugs; `time.ts` — the injected `Clock` and the UTC day and ISO week helpers.
-- `usage-fakes.test-support.ts` — the fake clock, fake `UsageSim` and descriptor the tests share; not exported.
+- `usage-data-service.ts` — `createUsageData(options)` → `{ recorder, service }`, `USAGE_DATA_SCOPE`, the timer constants.
+- `usage-file.ts` — `usage-data.json`: `UsageFileSchema`, `resolveUsageDataPath`, `usageFileProblem` (the store's `validate`), the field-by-field `parseUsageFile`, retired-id pruning (`retireId`, `pruneRetiredIds`).
+- `queue.ts` — the sealed queue: `applyQueueCaps` (8 days, 100 sessions), `packEnvelope`, `removeSent`. `sender.ts` — `resolveUsageEndpoint`, `createUsageSender` and its `SendOutcome`s.
+- `settings-port.ts` — `UsageSettingsPort` and `globalSettingsPort`; `scheduler.ts` — the injected `UsageScheduler` (real timers `unref`'d); `version.ts` — `isDevVersion`, `isNewerVersion` (SemVer precedence, no `semver` dependency).
+- `usage-fakes.test-support.ts`, `usage-service-fakes.test-support.ts` — the fake clock, `UsageSim`, scheduler, settings port, sources, fetch and sealed reports the tests share; not exported.
 
 ## Invariants
 
@@ -34,16 +38,16 @@ It reads the rest of the plugin through two interfaces it declares, so it import
 - **Traits.** Replays are not tallied. Race length reads races by scheduled bucket, or by driven bucket for a race with no time limit (`lt20m`, `20-45m` sprint; `45-90m`, `90m-3h` mid; `3-6h`, `gt6h` endurance). Event mix reads sessions of the four trait event types only. The five-session floor applies to each trait's own population, the stricter reading of spec §1. A value is the trait at 60 % or more, else `mixed`.
 - **Disconnect.** The capture closes on a sampled tick that finds the sim gone and on `poll()`, which the service calls from its minute timer, since a gone sim may tick no more; either way the session ends at its last sample.
 
-## State the usage file persists (B2b)
+## The service (`createUsageData`)
 
-All plain JSON with a zod schema here, written and read as they are:
+`createUsageData({ sources, sim, path, version, env?, logger?, clock?, scheduler?, fetch?, random?, randomUUID?, settings?, store?, … })` constructs only. `service.start()` reads the usage file (retried on the settings back-off) and awaits `whenSettled()`, since consent is read from the loaded settings; then it lifts the off switch for a semver-newer build, reconciles consent, restores (today's aggregate, sealed when older; the traits; a crashed run's open session through `closeRestored`), subscribes and arms. The composition root registers `process.on("exit", () => service.flushSync())`; the service registers nothing on the process. Every member is bound, so `{ get: service.preview }` works.
 
-- `recorder.aggregate` (`DayAggregateSchema`) — load with `recorder.loadAggregate`, then `rollIfDayChanged()`, which hands an older day to `onDayEnded`.
-- `recorder.traits` (`TraitTalliesSchema`) — load with `recorder.loadTraits`.
-- `capture.openSession` (`OpenSessionSchema`, nullable) — at a start that finds one, `capture.closeRestored(session)`.
-
-`recorder.isDirty()` / `markClean()` tell the service when to persist; the open session's driven time changes every second while open, so it is persisted on the service's own schedule.
-
-## Wiring (what the service does with this)
-
-Construct the recorder with `onDayEnded: (day) => sealDay(day, readSealInputs(sources, sim, { installId, traits: recorder.traits }))`, the capture with the recorder and an `onReport` that queues; `recorder.attach(sources)` and `capture.start()` subscribe; the minute timer calls `recorder.addMinute(sim.isConnected())`, `capture.poll()` and `recorder.rollIfDayChanged()`; exit calls `capture.closeForExit()`. The envelope refuses install reports of two install IDs or a repeated date, so the sender packs one ID's reports per request.
+- **Collecting** is `enabled toggle && installId && !stoppedForVersion && running`; `recorder.enabled` and the minute timer follow it, nothing else.
+- **Consent is driven by the toggle's change, not its value at a start.** The settings listener acts on a change of `usageDataEnabled` (stamping the asked marker, then opt-in or opt-out). At start, a scope below `USAGE_DATA_SCOPE` or none while on writes the toggle off and removes the marker, with the last-seen toggle set first so the listener does not re-stamp it; off with collected state applies the opt-out.
+- **Inactive runs never write.** An unreadable usage file (after the back-off) or a newer build's (`version` > 1) leaves the service counting, sending and writing nothing for the run; only the asked-marker stamping still works. A corrupt or non-usage file is moved aside by the store (`usageFileProblem`), costing its contents.
+- **A bad part costs that part.** `parseUsageFile` reads each field on its own and validates each queued report with `usage-report`'s schema; one bad entry never costs the id or the pending erase.
+- **Sending.** One request chain, so requests never overlap. A check (first at 3 min + `random()`·10 min after settling, then every 30 min) waits while a session is open, sends a pending erase whatever the toggle and the off switch say, then, while collecting and past `nextSendAt`, packs and sends one envelope, setting `nextSendAt` to the next UTC midnight before the request. A `-dev` build, or an override that is not a bare `http(s)` origin, sends nothing, with one debug line per run. `IRACEDECK_USAGE_ENDPOINT` is an origin; `/api/usage/report` and `/api/usage/erase` are appended.
+- **Outcomes.** Accepted: the sent items leave the queue (by identity) and the envelope becomes `lastSent`. Refused (400, 413): the sent items leave. Stop (200 `stop`, 410): `stoppedForVersion`, queue, today and the open session dropped. Anything else: kept for the next day. Erase: only `accepted` clears its ids from `pendingErase` and `retiredIds`; anything else waits for the next check. Every outcome is one debug line, never info, warn or error.
+- **Erase ids.** Delete my data puts the current id into `pendingErase` (not `retiredIds`) with the retired ones, and sends in batches of `MAX_ERASE_INSTALL_IDS`.
+- **Preview** follows `app-constants`' `UsageDataPreview`: `nextSend` and `today` null unless `collecting`; `lastSent` is shown in every state; an inactive run reads `off`.
+- **Persisted** at every seal, session close, transition and outcome, every 5 minutes while collecting, and at exit; never per count.

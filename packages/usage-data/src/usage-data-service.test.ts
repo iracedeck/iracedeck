@@ -1,0 +1,1066 @@
+import {
+  USAGE_DATA_ASKED_VERSION_KEY,
+  USAGE_DATA_CONSENT_SCOPE_KEY,
+  USAGE_DATA_ENABLED_KEY,
+} from "@iracedeck/app-constants";
+import type { ILogger } from "@iracedeck/logger";
+import { createFileSettingsStore, createMemorySettingsStore, type SettingsStore } from "@iracedeck/settings";
+import { InstallReportV1Schema, UsageEnvelopeV1Schema } from "@iracedeck/usage-report";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { createDayAggregate } from "./day-aggregate.js";
+import { USAGE_ENDPOINT_ENV } from "./sender.js";
+import { DAY_MS } from "./time.js";
+import {
+  createUsageData,
+  FIRST_SEND_DELAY_MS,
+  FIRST_SEND_JITTER_MS,
+  MINUTE_MS,
+  PERSIST_INTERVAL_MS,
+  SEND_CHECK_INTERVAL_MS,
+  USAGE_DATA_SCOPE,
+  type UsageData,
+} from "./usage-data-service.js";
+import {
+  aDescriptor,
+  createFakeClock,
+  createFakeSim,
+  type FakeClock,
+  type FakeUsageSim,
+  NOON_MONDAY,
+} from "./usage-fakes.test-support.js";
+import { createUsageState, serializeUsageFile, type UsageFile, type UsageState } from "./usage-file.js";
+import {
+  accepted,
+  aSealedReport,
+  aSessionReport,
+  createFakeFetch,
+  createFakeScheduler,
+  createFakeSettings,
+  createFakeSources,
+  type FakeFetch,
+  type FakeScheduler,
+  type FakeSettings,
+  type FakeSources,
+  ID_A,
+  ID_B,
+  ID_C,
+  json,
+} from "./usage-service-fakes.test-support.js";
+
+const VERSION = "3.11.0";
+const TODAY = "2026-11-30";
+const YESTERDAY = "2026-11-29";
+const ON = { [USAGE_DATA_ENABLED_KEY]: true, [USAGE_DATA_CONSENT_SCOPE_KEY]: USAGE_DATA_SCOPE };
+const OFF = { [USAGE_DATA_ENABLED_KEY]: false };
+
+interface Harness {
+  readonly usage: UsageData;
+  readonly clock: FakeClock;
+  readonly scheduler: FakeScheduler;
+  readonly sim: FakeUsageSim;
+  readonly settings: FakeSettings;
+  readonly store: SettingsStore & { readonly saved: Array<Record<string, unknown>> };
+  readonly fetch: FakeFetch;
+  readonly sources: FakeSources;
+  readonly lines: string[];
+  /** The last state written. */
+  file(): UsageFile;
+  start(): Promise<void>;
+  /** Advance to and past the first send check, and wait for its requests. */
+  firstCheck(): Promise<void>;
+  /** Advance the clock, then wait for every request started on the way. */
+  advance(ms: number): Promise<void>;
+}
+
+interface HarnessOptions {
+  readonly settings?: Record<string, unknown>;
+  readonly file?: Partial<UsageState> | Record<string, unknown>;
+  readonly rawFile?: Record<string, unknown>;
+  readonly version?: string;
+  readonly env?: Record<string, string>;
+  readonly answers?: FakeFetch["answers"];
+  readonly random?: number;
+  readonly store?: SettingsStore & { readonly saved: Array<Record<string, unknown>> };
+  readonly start?: number;
+  readonly loadAttempts?: number;
+}
+
+function stateFile(state: Partial<UsageState>): Record<string, unknown> {
+  return serializeUsageFile({ ...createUsageState(), ...state }) as unknown as Record<string, unknown>;
+}
+
+function harness(options: HarnessOptions = {}): Harness {
+  const clock = createFakeClock(options.start ?? NOON_MONDAY);
+  const scheduler = createFakeScheduler(clock);
+  const sim = createFakeSim();
+  const settings = createFakeSettings(options.settings ?? {});
+  const initial =
+    options.rawFile ?? (options.file === undefined ? undefined : stateFile(options.file as Partial<UsageState>));
+  const store = options.store ?? createMemorySettingsStore(initial);
+  const fetch = createFakeFetch(options.answers);
+  const sources = createFakeSources();
+  const lines: string[] = [];
+  const logger: ILogger = {
+    trace: () => {},
+    debug: (message) => lines.push(`debug ${message}`),
+    info: (message) => lines.push(`info ${message}`),
+    warn: (message) => lines.push(`warn ${message}`),
+    error: (message) => lines.push(`error ${message}`),
+    withLevel: () => logger,
+    createScope: () => logger,
+  };
+  const usage = createUsageData({
+    sources,
+    sim,
+    path: "<memory>",
+    version: options.version ?? VERSION,
+    env: options.env ?? {},
+    logger,
+    clock,
+    scheduler,
+    fetch: fetch.fetch,
+    random: () => options.random ?? 0,
+    settings,
+    store,
+    ...(options.loadAttempts === undefined ? {} : { loadAttempts: options.loadAttempts }),
+  });
+  const h: Harness = {
+    usage,
+    clock,
+    scheduler,
+    sim,
+    settings,
+    store,
+    fetch,
+    sources,
+    lines,
+    file: () => {
+      const last = store.saved.at(-1);
+
+      if (last === undefined) throw new Error("nothing saved");
+
+      return last as unknown as UsageFile;
+    },
+    start: () => usage.service.start(),
+    firstCheck: async () => {
+      await h.advance(FIRST_SEND_DELAY_MS + FIRST_SEND_JITTER_MS);
+    },
+    advance: async (ms) => {
+      scheduler.advance(ms);
+      await usage.service._whenIdle();
+    },
+  };
+
+  return h;
+}
+
+/** Hours to the next UTC midnight from noon, plus a minute. */
+const PAST_MIDNIGHT = 12 * 60 * 60 * 1000 + MINUTE_MS;
+
+/** Open a live race session on track (the sim must be connected). */
+function openSession(h: Harness): void {
+  h.sim.descriptor = aDescriptor();
+  h.sim.onTrack = true;
+  h.sim.tick();
+}
+
+/** Drive an open session for `ms`, sampling every second. */
+function drive(h: Harness, ms: number): void {
+  for (let elapsed = 0; elapsed < ms; elapsed += 1000) {
+    h.scheduler.advance(1000);
+    h.sim.tick();
+  }
+}
+
+afterEach(() => {
+  // Nothing global; each harness is its own.
+});
+
+describe("construction", () => {
+  it("does nothing until start: no load, no subscription, no timer", () => {
+    let loads = 0;
+    const store = { ...createMemorySettingsStore(), load: async () => (loads++, undefined) };
+    const h = harness({ settings: ON, store });
+
+    expect(loads).toBe(0);
+    expect(h.scheduler.armed()).toBe(0);
+    expect(h.sim.listenerCount()).toBe(0);
+    expect(h.usage.recorder.enabled).toBe(false);
+  });
+
+  it("start is idempotent", async () => {
+    let loads = 0;
+    const store = { ...createMemorySettingsStore(), load: async () => (loads++, undefined) };
+    const h = harness({ settings: ON, store });
+
+    await Promise.all([h.start(), h.start()]);
+
+    expect(loads).toBe(1);
+  });
+});
+
+describe("consent and the install id (§5.1, §6.1)", () => {
+  it("never mints an id before the first opt-in", async () => {
+    const h = harness({ settings: OFF });
+
+    await h.start();
+
+    expect(h.file().installId).toBeNull();
+    expect(h.usage.recorder.enabled).toBe(false);
+  });
+
+  it("opting in mints an id, stores the scope, stamps the marker and starts counting", async () => {
+    const h = harness({ settings: OFF });
+
+    await h.start();
+    h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: true });
+
+    expect(h.file().installId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(h.settings.values[USAGE_DATA_CONSENT_SCOPE_KEY]).toBe(USAGE_DATA_SCOPE);
+    expect(h.settings.values[USAGE_DATA_ASKED_VERSION_KEY]).toBe(VERSION);
+    expect(h.usage.recorder.enabled).toBe(true);
+  });
+
+  it("an opted-in start without an id mints one", async () => {
+    const h = harness({ settings: ON });
+
+    await h.start();
+
+    expect(h.file().installId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(h.usage.recorder.enabled).toBe(true);
+  });
+
+  it.each([
+    ["absent", undefined],
+    ["lower", USAGE_DATA_SCOPE - 1],
+  ])("a stored scope %s while on turns the toggle off and clears the asked marker", async (_name, scope) => {
+    const h = harness({
+      settings: {
+        [USAGE_DATA_ENABLED_KEY]: true,
+        [USAGE_DATA_ASKED_VERSION_KEY]: "3.10.0",
+        [USAGE_DATA_CONSENT_SCOPE_KEY]: scope,
+      },
+      file: { installId: ID_A, queue: { installReports: [aSealedReport(YESTERDAY, ID_A)], sessionReports: [] } },
+    });
+
+    await h.start();
+
+    expect(h.settings.values[USAGE_DATA_ENABLED_KEY]).toBe(false);
+    expect(USAGE_DATA_ASKED_VERSION_KEY in h.settings.values).toBe(false);
+    // The marker the bump cleared is not stamped again by the toggle's own listener.
+    expect(h.settings.writes.some((w) => "update" in w && USAGE_DATA_ASKED_VERSION_KEY in w.update)).toBe(false);
+    // Consent not given: the opt-out applies.
+    expect(h.file().installId).toBeNull();
+    expect(h.file().retiredIds.map((r) => r.id)).toEqual([ID_A]);
+    expect(h.file().queue.installReports).toEqual([]);
+    expect(h.usage.recorder.enabled).toBe(false);
+  });
+
+  it("a stored scope at this build's keeps the toggle (positive control of the bump)", async () => {
+    const h = harness({ settings: { ...ON, [USAGE_DATA_ASKED_VERSION_KEY]: "3.10.0" }, file: { installId: ID_A } });
+
+    await h.start();
+
+    expect(h.settings.values[USAGE_DATA_ENABLED_KEY]).toBe(true);
+    expect(h.settings.values[USAGE_DATA_ASKED_VERSION_KEY]).toBe("3.10.0");
+    expect(h.file().installId).toBe(ID_A);
+  });
+
+  describe("the asked marker", () => {
+    it("is stamped when the toggle changes, either way", async () => {
+      const h = harness({ settings: OFF });
+
+      await h.start();
+      h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: true });
+      expect(h.settings.values[USAGE_DATA_ASKED_VERSION_KEY]).toBe(VERSION);
+
+      h.settings.remove([USAGE_DATA_ASKED_VERSION_KEY]);
+      h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: false });
+      expect(h.settings.values[USAGE_DATA_ASKED_VERSION_KEY]).toBe(VERSION);
+    });
+
+    it("is not stamped by a settings change that leaves the toggle alone", async () => {
+      const h = harness({ settings: OFF });
+
+      await h.start();
+      h.settings.userWrites({ somethingElse: 1 });
+
+      expect(USAGE_DATA_ASKED_VERSION_KEY in h.settings.values).toBe(false);
+    });
+
+    it("is stamped by askShown and by markAskedAfterFirstRun, once", async () => {
+      const h = harness({ settings: OFF });
+
+      h.usage.service.askShown();
+      expect(h.settings.values[USAGE_DATA_ASKED_VERSION_KEY]).toBe(VERSION);
+
+      h.settings.remove([USAGE_DATA_ASKED_VERSION_KEY]);
+      h.usage.service.markAskedAfterFirstRun();
+      expect(h.settings.values[USAGE_DATA_ASKED_VERSION_KEY]).toBe(VERSION);
+
+      const writes = h.settings.writes.length;
+
+      h.usage.service.askShown();
+      expect(h.settings.writes.length).toBe(writes);
+    });
+
+    it("is stamped on a toggle change even when the usage file is unreadable", async () => {
+      const store = { ...createMemorySettingsStore(), load: () => Promise.reject(new Error("EBUSY")) };
+      const h = harness({ settings: OFF, store, loadAttempts: 1 });
+
+      await h.start();
+      h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: true });
+
+      expect(h.settings.values[USAGE_DATA_ASKED_VERSION_KEY]).toBe(VERSION);
+    });
+  });
+});
+
+describe("the day (§5.5)", () => {
+  it("is sealed at the UTC boundary under the install id and queued", async () => {
+    const h = harness({ settings: ON, file: { installId: ID_A } });
+
+    await h.start();
+    h.sources.callout("spotter.clear");
+    h.scheduler.advance(PAST_MIDNIGHT);
+
+    const [report] = h.file().queue.installReports;
+
+    expect(report).toMatchObject({ installId: ID_A, date: TODAY });
+    expect(report.callouts).toEqual([{ callout: "spotter.clear", length: "no-session", count: 1 }]);
+    expect(InstallReportV1Schema.safeParse(report).success).toBe(true);
+    expect(h.file().today?.date).toBe("2026-12-01");
+  });
+
+  it("an older day found at start is sealed", async () => {
+    const stale = { ...createDayAggregate("2026-11-27"), minutes: { plugin: 90, sim: 0 } };
+    const h = harness({ settings: ON, file: { installId: ID_A, today: stale } });
+
+    await h.start();
+
+    expect(h.file().queue.installReports.map((r) => [r.date, r.installId, r.minutes.plugin])).toEqual([
+      ["2026-11-27", ID_A, 90],
+    ]);
+    expect(h.file().today?.date).toBe(TODAY);
+  });
+
+  it("today's aggregate found at start continues", async () => {
+    const day = { ...createDayAggregate(TODAY), minutes: { plugin: 7, sim: 0 } };
+    const h = harness({ settings: ON, file: { installId: ID_A, today: day } });
+
+    await h.start();
+    await h.advance(MINUTE_MS);
+
+    expect(h.usage.recorder.aggregate.minutes.plugin).toBe(8);
+    expect(h.file().queue.installReports).toEqual([]);
+  });
+
+  it("a day after today (the clock went back) is not sealed", async () => {
+    const h = harness({ settings: ON, file: { installId: ID_A, today: createDayAggregate("2026-12-05") } });
+
+    await h.start();
+
+    expect(h.file().queue.installReports).toEqual([]);
+  });
+
+  it("drops items older than 8 days at the seal", async () => {
+    const old = aSealedReport("2026-11-21", ID_A);
+    const kept = aSealedReport("2026-11-23", ID_A);
+    const h = harness({
+      settings: ON,
+      file: { installId: ID_A, queue: { installReports: [old, kept], sessionReports: [] } },
+    });
+
+    await h.start();
+    // Positive control: nothing is dropped before a seal.
+    expect(h.file().queue.installReports).toHaveLength(2);
+
+    h.scheduler.advance(PAST_MIDNIGHT);
+
+    expect(h.file().queue.installReports.map((r) => r.date)).toEqual(["2026-11-23", TODAY]);
+  });
+
+  it("a session left open by a crash is reported at start", async () => {
+    const openedAt = NOON_MONDAY - 40 * 60_000;
+    const h = harness({
+      settings: ON,
+      file: {
+        installId: ID_A,
+        openSession: {
+          descriptor: { ...aDescriptor(), track: { ...aDescriptor().track }, car: { ...aDescriptor().car! } },
+          openedAt,
+          lastSampleAt: openedAt + 30 * 60_000,
+          drivenMs: 25 * 60_000,
+          everOnTrack: true,
+        },
+      },
+    });
+
+    await h.start();
+
+    expect(h.file().openSession).toBeNull();
+    expect(h.file().queue.sessionReports.map((s) => s.report.driven)).toEqual(["20-45m"]);
+  });
+
+  it("writes every five minutes while collecting, not per count", async () => {
+    const h = harness({ settings: ON, file: { installId: ID_A } });
+
+    await h.start();
+
+    const saves = h.store.saved.length;
+
+    for (let i = 0; i < 50; i++) h.sources.callout("spotter.clear");
+
+    expect(h.store.saved.length).toBe(saves);
+
+    await h.advance(PERSIST_INTERVAL_MS);
+
+    expect(h.store.saved.length).toBe(saves + 1);
+    expect(h.file().today?.callouts[0].count).toBe(50);
+  });
+});
+
+describe("sending (§5.6)", () => {
+  async function withQueuedDay(options: HarnessOptions = {}): Promise<Harness> {
+    const h = harness({
+      settings: ON,
+      file: { installId: ID_A, queue: { installReports: [aSealedReport(YESTERDAY, ID_A)], sessionReports: [] } },
+      ...options,
+    });
+
+    await h.start();
+
+    return h;
+  }
+
+  it("first checks three minutes after settling plus the jitter, then every 30 minutes", async () => {
+    const h = await withQueuedDay({ random: 0.5 });
+    const first = FIRST_SEND_DELAY_MS + FIRST_SEND_JITTER_MS / 2;
+
+    expect(h.scheduler.timeouts).toContain(first);
+
+    await h.advance(first - 1);
+    expect(h.fetch.requests).toHaveLength(0);
+
+    await h.advance(1);
+    expect(h.fetch.reports()).toHaveLength(1);
+  });
+
+  it("accepted: drops what was sent, keeps it as last sent, and tries no more that day", async () => {
+    const h = await withQueuedDay();
+
+    await h.firstCheck();
+
+    const [envelope] = h.fetch.reports();
+
+    expect(h.fetch.requests[0].url).toBe("https://iracedeck.com/api/usage/report");
+    expect(UsageEnvelopeV1Schema.safeParse(envelope).success).toBe(true);
+    expect(envelope.installReports.map((r) => r.date)).toEqual([YESTERDAY]);
+    expect(h.file().queue.installReports).toEqual([]);
+    expect(h.file().lastSent).toEqual({ date: TODAY, envelope });
+    expect(h.file().nextSendAt).toBe(Date.parse("2026-12-01T00:00:00Z"));
+
+    // A new report waits for tomorrow even though one is queued now.
+    h.usage.recorder.callout("spotter.clear");
+    await h.advance(SEND_CHECK_INTERVAL_MS * 4);
+    expect(h.fetch.reports()).toHaveLength(1);
+  });
+
+  it.each([
+    ["404", json({}, 404)],
+    ["429", json({}, 429)],
+    ["500", json({}, 500)],
+    ["503", json({}, 503)],
+    ["an unreadable 200", json({ nope: 1 })],
+    [
+      "a network error",
+      () => {
+        throw new TypeError("fetch failed");
+      },
+    ],
+    [
+      "a timeout",
+      () => {
+        throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+      },
+    ],
+  ])("%s keeps everything and tries again the next day, never within the day", async (_name, answer) => {
+    const h = await withQueuedDay({ answers: [answer, accepted] });
+
+    await h.firstCheck();
+    expect(h.fetch.reports()).toHaveLength(1);
+    expect(h.file().queue.installReports).toHaveLength(1);
+
+    await h.advance(SEND_CHECK_INTERVAL_MS * 20);
+    expect(h.fetch.reports()).toHaveLength(1);
+
+    await h.advance(DAY_MS);
+    expect(h.fetch.reports()).toHaveLength(2);
+    expect(h.fetch.reports()[1].installReports.map((r) => r.date)).toContain(YESTERDAY);
+  });
+
+  it.each([
+    ["400", 400],
+    ["413", 413],
+  ])("%s drops what was sent", async (_name, status) => {
+    const h = await withQueuedDay({ answers: [json({ error: "invalid" }, status)] });
+
+    await h.firstCheck();
+
+    expect(h.fetch.reports()).toHaveLength(1);
+    expect(h.file().queue.installReports).toEqual([]);
+    expect(h.file().lastSent).toBeNull();
+  });
+
+  it("packs within the byte limit and leaves the rest for the next day", async () => {
+    const big = [4, 3, 2, 1].map((back) => aSealedReport(`2026-11-${30 - back}`, ID_A, 1000));
+    const h = harness({ settings: ON, file: { installId: ID_A, queue: { installReports: big, sessionReports: [] } } });
+
+    await h.start();
+    await h.firstCheck();
+
+    const first = h.fetch.reports()[0].installReports.map((r) => r.date);
+
+    expect(first.length).toBeGreaterThan(0);
+    expect(first.length).toBeLessThan(4);
+    expect(h.file().queue.installReports).toHaveLength(4 - first.length);
+
+    await h.advance(DAY_MS);
+
+    const second = h.fetch.reports()[1].installReports.map((r) => r.date);
+
+    const order = ["2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29"];
+
+    // Oldest first across the two days, nothing twice, the rest still waiting.
+    expect([...first, ...second]).toEqual(order.slice(0, first.length + second.length));
+    expect(h.file().queue.installReports.map((r) => r.date)).toEqual([
+      ...order.slice(first.length + second.length),
+      TODAY,
+    ]);
+  });
+
+  it("waits while a session is open", async () => {
+    const h = await withQueuedDay();
+
+    openSession(h);
+    await h.firstCheck();
+    expect(h.fetch.requests).toHaveLength(0);
+
+    h.sim.changeSession();
+    await h.advance(SEND_CHECK_INTERVAL_MS);
+    expect(h.fetch.reports()).toHaveLength(1);
+  });
+
+  it("sends nothing while off (positive control: the same queue sends while on)", async () => {
+    const on = await withQueuedDay();
+
+    await on.firstCheck();
+    expect(on.fetch.reports()).toHaveLength(1);
+
+    const off = await withQueuedDay();
+
+    off.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: false });
+    await off.firstCheck();
+    await off.advance(DAY_MS * 3);
+    expect(off.fetch.requests).toHaveLength(0);
+  });
+
+  it("a development build sends nothing without the override", async () => {
+    const h = await withQueuedDay({ version: "3.11.0-dev.0" });
+
+    await h.firstCheck();
+    await h.advance(DAY_MS);
+
+    expect(h.fetch.requests).toHaveLength(0);
+    expect(h.lines.filter((line) => line.includes("development build"))).toHaveLength(1);
+  });
+
+  it("a development build sends to the override's origin", async () => {
+    const h = await withQueuedDay({
+      version: "3.11.0-dev.0",
+      env: { [USAGE_ENDPOINT_ENV]: "http://127.0.0.1:5760/" },
+    });
+
+    await h.firstCheck();
+
+    expect(h.fetch.requests.map((r) => r.url)).toEqual(["http://127.0.0.1:5760/api/usage/report"]);
+  });
+
+  it("an override that is no origin sends nothing, with one debug line", async () => {
+    const h = await withQueuedDay({ env: { [USAGE_ENDPOINT_ENV]: "http://127.0.0.1:5760/api/usage" } });
+
+    await h.firstCheck();
+    await h.advance(DAY_MS);
+
+    expect(h.fetch.requests).toHaveLength(0);
+    expect(h.lines.filter((line) => line.includes("not an http(s) origin"))).toHaveLength(1);
+  });
+
+  it("an empty queue sends nothing and does not use up the day", async () => {
+    const h = harness({ settings: ON, file: { installId: ID_A } });
+
+    await h.start();
+    await h.firstCheck();
+    expect(h.fetch.requests).toHaveLength(0);
+    expect(h.file().nextSendAt).toBeNull();
+  });
+
+  it("every outcome is one debug line, never info, warn or error", async () => {
+    const h = await withQueuedDay({ answers: [json({}, 500), accepted] });
+
+    await h.firstCheck();
+    await h.advance(DAY_MS);
+
+    expect(h.lines.filter((line) => !line.startsWith("debug "))).toEqual([]);
+    expect(h.lines.filter((line) => line.includes("failed (HTTP 500)"))).toHaveLength(1);
+    expect(h.lines.filter((line) => line.includes("Usage data: sent"))).toHaveLength(1);
+  });
+});
+
+describe("the off switch (§5.6)", () => {
+  it.each([
+    ["200 stop", json({ accepted: false, stop: true })],
+    ["410", json({}, 410)],
+  ])("%s pauses counting and sending and drops the queue until a newer build", async (_name, answer) => {
+    const h = harness({
+      settings: ON,
+      file: { installId: ID_A, queue: { installReports: [aSealedReport(YESTERDAY, ID_A)], sessionReports: [] } },
+      answers: [answer],
+    });
+
+    await h.start();
+    await h.firstCheck();
+
+    expect(h.file().stoppedForVersion).toBe(VERSION);
+    expect(h.file().queue).toEqual({ installReports: [], sessionReports: [] });
+    expect(h.usage.recorder.enabled).toBe(false);
+    expect(h.settings.values[USAGE_DATA_ENABLED_KEY]).toBe(true);
+    expect((await h.usage.service.preview()).status.state).toBe("paused");
+
+    await h.advance(DAY_MS * 2);
+    expect(h.fetch.reports()).toHaveLength(1);
+
+    // The same build starts paused ...
+    const again = harness({ settings: ON, rawFile: h.file() as unknown as Record<string, unknown> });
+
+    await again.start();
+    expect(again.usage.recorder.enabled).toBe(false);
+
+    // ... a newer one collects again.
+    const newer = harness({ settings: ON, rawFile: h.file() as unknown as Record<string, unknown>, version: "3.11.1" });
+
+    await newer.start();
+    expect(newer.usage.recorder.enabled).toBe(true);
+    expect(newer.file().stoppedForVersion).toBeNull();
+  });
+});
+
+describe("opt-out, reset and delete (§5.7)", () => {
+  it("opting out stops counting at once, drops today, the session and the queue, and retires the id", async () => {
+    const h = harness({
+      settings: ON,
+      file: {
+        installId: ID_A,
+        queue: {
+          installReports: [aSealedReport(YESTERDAY, ID_A)],
+          sessionReports: [{ queuedOn: TODAY, report: aSessionReport() }],
+        },
+      },
+    });
+
+    await h.start();
+    h.sources.callout("spotter.clear");
+    openSession(h);
+
+    h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: false });
+
+    expect(h.usage.recorder.enabled).toBe(false);
+    expect(h.file()).toMatchObject({
+      installId: null,
+      retiredIds: [{ id: ID_A, retiredOn: TODAY }],
+      today: null,
+      openSession: null,
+      queue: { installReports: [], sessionReports: [] },
+    });
+
+    h.sources.callout("spotter.clear");
+    expect(h.usage.recorder.aggregate.callouts).toEqual([]);
+
+    await h.firstCheck();
+    await h.advance(DAY_MS * 2);
+    expect(h.fetch.requests).toHaveLength(0);
+    // The minute timer stopped with it.
+    expect(h.usage.recorder.aggregate.minutes.plugin).toBe(0);
+  });
+
+  it("opting back in mints a new id, never the retired one", async () => {
+    const h = harness({ settings: ON, file: { installId: ID_A } });
+
+    await h.start();
+    h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: false });
+    h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: true });
+
+    expect(h.file().installId).not.toBeNull();
+    expect(h.file().installId).not.toBe(ID_A);
+    expect(h.file().retiredIds.map((r) => r.id)).toEqual([ID_A]);
+  });
+
+  it("Reset retires and mints, drops the queued install reports and keeps the session reports", async () => {
+    const session = { queuedOn: TODAY, report: aSessionReport() };
+    const h = harness({
+      settings: ON,
+      file: { installId: ID_A, queue: { installReports: [aSealedReport(YESTERDAY, ID_A)], sessionReports: [session] } },
+    });
+
+    await h.start();
+    h.sources.callout("spotter.clear");
+    await h.usage.service.reset();
+
+    const id = h.file().installId;
+
+    expect(id).not.toBe(ID_A);
+    expect(h.file().retiredIds.map((r) => r.id)).toEqual([ID_A]);
+    expect(h.file().queue).toEqual({ installReports: [], sessionReports: [session] });
+
+    // Today continues, under the new id.
+    h.scheduler.advance(PAST_MIDNIGHT);
+    expect(h.file().queue.installReports.map((r) => [r.installId, r.callouts.length])).toEqual([[id, 1]]);
+  });
+
+  it("Reset while off does nothing", async () => {
+    const h = harness({ settings: OFF, file: { retiredIds: [{ id: ID_B, retiredOn: TODAY }] } });
+
+    await h.start();
+
+    const saves = h.store.saved.length;
+
+    await h.usage.service.reset();
+
+    expect(h.store.saved.length).toBe(saves);
+  });
+
+  it("Delete queues an erase of every id, drops the queue and today, mints a new id and sends at once", async () => {
+    const h = harness({
+      settings: ON,
+      file: {
+        installId: ID_A,
+        retiredIds: [{ id: ID_B, retiredOn: "2026-10-01" }],
+        queue: {
+          installReports: [aSealedReport(YESTERDAY, ID_A)],
+          sessionReports: [{ queuedOn: TODAY, report: aSessionReport() }],
+        },
+      },
+    });
+
+    await h.start();
+    h.sources.callout("spotter.clear");
+    await h.usage.service.erase();
+
+    expect(h.fetch.requests.map((r) => r.url)).toEqual(["https://iracedeck.com/api/usage/erase"]);
+    expect(h.fetch.erases()).toEqual([[ID_A, ID_B]]);
+    expect(h.file()).toMatchObject({
+      pendingErase: [],
+      retiredIds: [],
+      queue: { installReports: [], sessionReports: [] },
+    });
+    expect(h.file().installId).not.toBeNull();
+    expect([ID_A, ID_B]).not.toContain(h.file().installId);
+    expect(h.file().today?.callouts).toEqual([]);
+  });
+
+  it("an erase queued offline is sent later, while off, and clears the retired ids only on acceptance", async () => {
+    const h = harness({
+      settings: ON,
+      file: { installId: ID_A, retiredIds: [{ id: ID_B, retiredOn: "2026-10-01" }] },
+      answers: [
+        () => {
+          throw new TypeError("fetch failed");
+        },
+        json({}, 503),
+        accepted,
+      ],
+    });
+
+    await h.start();
+    await h.usage.service.erase();
+
+    expect(h.file().pendingErase).toEqual([ID_A, ID_B]);
+    expect(h.file().retiredIds.map((r) => r.id)).toEqual([ID_B]);
+    expect((await h.usage.service.preview()).status.erasePending).toBe(true);
+
+    h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: false });
+
+    await h.firstCheck();
+    expect(h.fetch.erases()).toHaveLength(2);
+    expect(h.file().retiredIds.map((r) => r.id)).toContain(ID_B);
+
+    await h.advance(SEND_CHECK_INTERVAL_MS);
+    expect(h.fetch.erases()).toHaveLength(3);
+    expect(h.fetch.erases()[2]).toEqual(expect.arrayContaining([ID_A, ID_B]));
+    expect(h.file().pendingErase).toEqual([]);
+    // The erased ids are forgotten; the id minted by the Delete and retired by the opt-out stays.
+    expect(h.file().retiredIds.map((r) => r.id)).not.toContain(ID_A);
+    expect(h.file().retiredIds.map((r) => r.id)).not.toContain(ID_B);
+    expect(h.file().retiredIds).toHaveLength(1);
+    expect(h.fetch.reports()).toHaveLength(0);
+  });
+
+  it("an erase is sent whatever the off switch says", async () => {
+    const h = harness({
+      settings: ON,
+      file: { installId: ID_A, stoppedForVersion: VERSION, pendingErase: [ID_C] },
+    });
+
+    await h.start();
+    await h.firstCheck();
+
+    expect(h.fetch.erases()).toEqual([[ID_C]]);
+    expect(h.file().pendingErase).toEqual([]);
+  });
+
+  it("Delete with no id at all sends nothing", async () => {
+    const h = harness({ settings: OFF });
+
+    await h.start();
+    await h.usage.service.erase();
+
+    expect(h.fetch.requests).toHaveLength(0);
+  });
+});
+
+describe("the usage file (§5.2)", () => {
+  let dir: string | undefined;
+
+  afterEach(() => {
+    if (dir !== undefined) rmSync(dir, { recursive: true, force: true });
+
+    dir = undefined;
+  });
+
+  it("a corrupt file is moved aside and costs only its contents", async () => {
+    dir = mkdtempSync(join(tmpdir(), "usage-data-"));
+
+    const path = join(dir, "usage-data.json");
+
+    writeFileSync(path, "{ not json");
+
+    const store = createFileSettingsStore({ path, logger: silent(), debounceMs: 0 }) as SettingsStore & {
+      saved: Array<Record<string, unknown>>;
+    };
+    const h = harness({ settings: ON, store });
+
+    await h.start();
+    h.usage.service.flushSync();
+
+    expect(readdirSync(dir).filter((name) => name.startsWith("usage-data.corrupt-"))).toHaveLength(1);
+
+    const written = JSON.parse(readFileSync(path, "utf8")) as UsageFile;
+
+    expect(written.version).toBe(1);
+    expect(written.installId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(h.usage.recorder.enabled).toBe(true);
+  });
+
+  it("valid JSON that is no usage file is moved aside too", async () => {
+    dir = mkdtempSync(join(tmpdir(), "usage-data-"));
+
+    const path = join(dir, "usage-data.json");
+
+    writeFileSync(path, JSON.stringify({ hello: "world" }));
+
+    const store = createFileSettingsStore({
+      path,
+      logger: silent(),
+      validate: (await import("./usage-file.js")).usageFileProblem,
+    }) as SettingsStore & { saved: Array<Record<string, unknown>> };
+    const h = harness({ settings: OFF, store });
+
+    await h.start();
+
+    expect(readdirSync(dir).filter((name) => name.startsWith("usage-data.corrupt-"))).toHaveLength(1);
+  });
+
+  it("an unreadable file leaves the service inactive and the file unwritten", async () => {
+    const saved: Array<Record<string, unknown>> = [];
+    const store = {
+      ...createMemorySettingsStore(),
+      saved,
+      save: (value: Record<string, unknown>) => void saved.push(value),
+      load: () => Promise.reject(new Error("EBUSY")),
+    };
+    const h = harness({ settings: ON, store, loadAttempts: 1 });
+
+    await h.start();
+    h.sources.callout("spotter.clear");
+    h.usage.service.flushSync();
+    await h.usage.service.erase();
+
+    expect(h.usage.recorder.enabled).toBe(false);
+    expect(saved).toEqual([]);
+    expect((await h.usage.service.preview()).status.state).toBe("off");
+  });
+
+  it("retries an unreadable file on the back-off before giving up", async () => {
+    let reads = 0;
+    const store = {
+      ...createMemorySettingsStore(),
+      load: () => (++reads < 3 ? Promise.reject(new Error("EBUSY")) : Promise.resolve(undefined)),
+    };
+    const h = harness({ settings: ON, store });
+    const started = h.start();
+
+    for (let i = 0; i < 10 && reads < 3; i++) {
+      await Promise.resolve();
+      await new Promise((wake) => setImmediate(wake));
+      h.scheduler.advance(60_000);
+    }
+
+    await started;
+
+    expect(reads).toBe(3);
+    expect(h.usage.recorder.enabled).toBe(true);
+  });
+
+  it("a newer build's file is kept as it is, and the run is inactive", async () => {
+    const h = harness({ settings: ON, rawFile: { version: 2, installId: ID_A } });
+
+    await h.start();
+    h.usage.service.flushSync();
+
+    expect(h.store.saved).toEqual([]);
+    expect(h.usage.recorder.enabled).toBe(false);
+  });
+
+  it("the exit flush reports an open session and writes before the start does nothing", async () => {
+    const before = harness({ settings: ON });
+
+    before.usage.service.flushSync();
+    expect(before.store.saved).toEqual([]);
+
+    const h = harness({ settings: ON, file: { installId: ID_A } });
+
+    await h.start();
+    openSession(h);
+    drive(h, 3 * 60_000);
+    h.usage.service.flushSync();
+
+    expect(h.file().openSession).toBeNull();
+    expect(h.file().queue.sessionReports.map((s) => s.report.kind)).toEqual(["race"]);
+  });
+
+  it("a session close is written at once", async () => {
+    const h = harness({ settings: ON, file: { installId: ID_A } });
+
+    await h.start();
+    openSession(h);
+    drive(h, 3 * 60_000);
+
+    const saves = h.store.saved.length;
+
+    h.sim.changeSession();
+
+    expect(h.store.saved.length).toBe(saves + 1);
+    expect(h.file().queue.sessionReports).toHaveLength(1);
+  });
+
+  it("stop cancels every timer and subscription", async () => {
+    const h = harness({ settings: ON, file: { installId: ID_A } });
+
+    await h.start();
+    expect(h.scheduler.armed()).toBeGreaterThan(0);
+
+    h.usage.service.stop();
+
+    expect(h.scheduler.armed()).toBe(0);
+    expect(h.sim.listenerCount()).toBe(0);
+  });
+});
+
+describe("preview (§6.2)", () => {
+  it("while off: off, nothing next, nothing today", async () => {
+    const h = harness({ settings: OFF });
+
+    await h.start();
+
+    expect(await h.usage.service.preview()).toEqual({
+      status: { state: "off", lastSentDate: null, erasePending: false, hasId: false },
+      nextSend: null,
+      today: null,
+      lastSent: null,
+    });
+  });
+
+  it("before start: off", async () => {
+    const h = harness({ settings: ON });
+
+    expect((await h.usage.service.preview()).status.state).toBe("off");
+  });
+
+  it("while collecting: the envelope that would be sent, today's report apart, and the last sent", async () => {
+    const h = harness({
+      settings: ON,
+      file: { installId: ID_A, queue: { installReports: [aSealedReport("2026-11-28", ID_A)], sessionReports: [] } },
+    });
+
+    await h.start();
+    await h.firstCheck();
+    h.scheduler.advance(DAY_MS - FIRST_SEND_DELAY_MS - FIRST_SEND_JITTER_MS);
+    h.sources.callout("spotter.clear");
+
+    const preview = await h.usage.service.preview();
+
+    expect(preview.status).toEqual({ state: "collecting", lastSentDate: TODAY, erasePending: false, hasId: true });
+    expect(preview.lastSent?.date).toBe(TODAY);
+    expect((preview.lastSent?.envelope as { installReports: Array<{ date: string }> }).installReports[0].date).toBe(
+      "2026-11-28",
+    );
+    expect(UsageEnvelopeV1Schema.safeParse(preview.nextSend).success).toBe(true);
+    expect((preview.nextSend as { installReports: Array<{ date: string }> }).installReports.map((r) => r.date)).toEqual(
+      [
+        TODAY,
+      ],
+    );
+    expect(InstallReportV1Schema.safeParse(preview.today).success).toBe(true);
+    expect(preview.today).toMatchObject({ installId: ID_A, date: "2026-12-01" });
+  });
+
+  it("after opting out: off, with the retired id still offered for deletion", async () => {
+    const h = harness({ settings: ON, file: { installId: ID_A } });
+
+    await h.start();
+    h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: false });
+
+    const preview = await h.usage.service.preview();
+
+    expect(preview.status).toMatchObject({ state: "off", hasId: true });
+    expect(preview.nextSend).toBeNull();
+    expect(preview.today).toBeNull();
+  });
+
+  it("can be handed on detached", async () => {
+    const h = harness({ settings: OFF });
+    const usagePreview = { get: h.usage.service.preview };
+
+    await h.start();
+
+    await expect(usagePreview.get()).resolves.toMatchObject({ status: { state: "off" } });
+  });
+});
+
+function silent(): ILogger {
+  const logger: ILogger = {
+    trace: () => {},
+    debug: () => {},
+    info: () => {},
+    warn: () => {},
+    error: () => {},
+    withLevel: () => logger,
+    createScope: () => logger,
+  };
+
+  return logger;
+}
