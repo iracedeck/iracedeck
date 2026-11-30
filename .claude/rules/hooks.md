@@ -23,7 +23,7 @@ A **deny** refuses the call and tells the model why. An **ask** forces the permi
 | `git push` of a tag | ask | a tag cuts a release |
 | `git push` of the `integration` branch | deny | that branch is local (#1520) |
 | `gh pr create` | deny on a title that is not `<type>(<scope>): … (#<issue>)` | PR title discipline |
-| `gh pr merge` | deny unless OPEN, `--squash` (`--merge` for a `release/*` head), APPROVED, every check green, not BLOCKED/DIRTY and CodeRabbit reviewed the current head; one plain merge per command, in `iracedeck/iracedeck` only; `--admin` passes only a prose-only or wholly-Dependabot PR (`build-and-commit.md` *Merging*), else asks or refuses. Mechanics: `hook-merge-gate.md` | approval and checks are head-specific |
+| `gh pr merge` | deny unless OPEN, `--squash` (`--merge` for a `release/*` head), pinned with `--match-head-commit <head>` (#1820), APPROVED, every check green, not BLOCKED/DIRTY and CodeRabbit reviewed the current head; one plain merge per command, in `iracedeck/iracedeck` only; `--admin` passes only a prose-only or wholly-Dependabot PR (`build-and-commit.md` *Merging*), else asks or refuses. Mechanics: `hook-merge-gate.md` | approval and checks are head-specific |
 | `git commit` with a spec on a non-master branch | deny | specs commit to master only |
 | `git commit` ADDING a spec with no header block, no Out-of-scope section or no Testing/Verification section | deny | the required sections (`specs-and-plans.md`); forward-only |
 | `git commit` of any spec carrying a raw control byte other than tab, LF and CR | deny, naming the line | a spec-only push runs no CI (#1466) |
