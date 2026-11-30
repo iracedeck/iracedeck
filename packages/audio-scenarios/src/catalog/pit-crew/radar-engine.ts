@@ -187,7 +187,16 @@ function forceClear(): void {
   // "clear") visualState.
   if (!testSequenceInFlight) {
     stopTickLoop();
-    getAudio().stopChannel(AudioChannel.Radar);
+
+    // The state clears whatever the stop does (issue #1759): `getAudio()`
+    // throws before the audio service is initialised, and a state latched
+    // while paused before then would otherwise outlive the resume on pit road
+    // with no loop left to clear it. Logged at debug, as the pause's stop is.
+    try {
+      getAudio().stopChannel(AudioChannel.Radar);
+    } catch (err) {
+      deps.logger?.debug(`Radar stop on clear failed: ${String(err)}`);
+    }
   }
 
   setVisualState("clear");

@@ -114,6 +114,9 @@ beforeEach(() => {
   hoisted.getLatestTelemetry.mockReturnValue({ OnPitRoad: false });
   hoisted.rawSessionType.mockReset();
   hoisted.rawSessionType.mockReturnValue("Race");
+  // A case that takes the audio service down for its whole run sets its own
+  // implementation; every other case gets the fake back.
+  hoisted.getAudio.mockImplementation(() => hoisted.audio);
 });
 
 afterEach(() => {
@@ -920,6 +923,31 @@ describe("sim.pauseChanged", () => {
     }
 
     expect(hoisted.playOnChannel.mock.calls.at(-1)?.[1]).toContain("IRD-radar-right");
+  });
+
+  it("a resume on pit road before the audio service is up still clears a state latched while paused", async () => {
+    const debug = vi.fn();
+    registerRadarEngine(hoisted.bus, radarDeps({ logger: { debug } as unknown as ILogger }));
+    setRadarEnabled(true);
+    const listener = vi.fn();
+    subscribeRadarVisualState(listener);
+    hoisted.getAudio.mockImplementation(() => {
+      throw new Error("audio service not initialised");
+    });
+
+    hoisted.publishPause(true);
+    hoisted.publishRadar("left");
+    expect(getRadarVisualState()).toBe("left");
+
+    hoisted.getLatestTelemetry.mockReturnValue({ OnPitRoad: true });
+    hoisted.publishPause(false);
+    await flushMicrotasks();
+
+    expect(getRadarVisualState()).toBe("clear");
+    expect(listener).toHaveBeenLastCalledWith("clear");
+    expect(debug).toHaveBeenCalledWith("Radar stop on clear failed: Error: audio service not initialised");
+    expect(debug).not.toHaveBeenCalledWith(expect.stringContaining("Radar restart on resume failed"));
+    expect(readRadarDebugState()).toMatchObject({ ticking: false, simPaused: false });
   });
 
   it("a repeated edge is ignored, and a reset clears the flag", () => {
