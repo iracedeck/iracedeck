@@ -15,7 +15,7 @@ import {
   requestCameraSwitch,
   YIELDING_SWITCH_MAX_WAIT_MS,
 } from "./camera-switch-waiter.js";
-import { holdLapPressSlot } from "./lap-press.js";
+import { holdLapPressSlot, isLapPressInFlight } from "./lap-press.js";
 import {
   cancelLapWalks,
   FASTEST_LAP_WALK_OWNER,
@@ -647,6 +647,51 @@ describe("requestCameraSwitch", () => {
       );
     });
 
+    it("waits again for a jump sequence that opens between its wait's last read of the holds and its send (#1805)", async () => {
+      const sim = quietReplay(2_000);
+      const jump = jumpUnderWay();
+      let openAtSend: boolean | null = null;
+      const send = vi.fn(() => {
+        openAtSend = isReplayJumpSequenceOpen();
+      });
+      const request = requestCameraSwitch(send, options({ jumps: jump.jumps }));
+      const opened: { close?: () => void } = {};
+
+      // Registered after the wait's own await on the same promise: it runs once the wait has read the
+      // holds as clear and returned, before the waiter resumes to send.
+      void jump.jumps.waitToSettle.mock.results[0]?.value.then(() => {
+        const claim = claimReplayCursorForJump("replay-markers jump");
+        const handle = openReplayJump(claim, {
+          frame: 2_000,
+          origin: "marker",
+          telemetry: sim.telemetry(),
+          sendsPositionJump: true,
+        });
+
+        opened.close = () => {
+          closeReplayJump(handle, "landed");
+          claim.release();
+        };
+      });
+      jump.jumps.waitToSettle.mockImplementation(() => Promise.resolve<ReplaySettledOutcome>("settled"));
+      jump.land();
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(opened.close).toBeDefined();
+      expect(send).not.toHaveBeenCalled();
+      expect(isCameraSwitchWaiting()).toBe(true);
+      expect(debug).toHaveBeenCalledWith(
+        "Dial track order: the next car switch waits again, the replay was held again as it was going out",
+      );
+
+      opened.close?.();
+      await vi.advanceTimersByTimeAsync(500);
+      await request;
+
+      expect(send).toHaveBeenCalledOnce();
+      expect(openAtSend).toBe(false);
+    });
+
     it("an injected jump read gets the holds too", async () => {
       const sim = quietReplay(2_000);
       const claim = claimReplayCursorForJump("replay-markers jump");
@@ -902,6 +947,43 @@ describe("requestCameraSwitch", () => {
 
       expect(auto).toHaveBeenCalledOnce();
       expect(jump.jumps.waitToSettle).toHaveBeenCalledTimes(2);
+    });
+
+    it("waits again for a lap press that starts between its wait's last read of the holds and its send (#1805)", async () => {
+      engineOver(fakeReplay({ frame: 2_000 }));
+
+      const jump = jumpUnderWay();
+      let pressAtSend: boolean | null = null;
+      const auto = vi.fn(() => {
+        pressAtSend = isLapPressInFlight();
+      });
+      const request = requestCameraSwitch(auto, automatic({ jumps: jump.jumps }));
+      const started: { walk?: ReturnType<typeof lapPress> } = {};
+
+      // Registered after the wait's own await on the same promise: it runs once the wait has read the
+      // holds as clear and returned, before the waiter resumes to send.
+      void jump.jumps.waitToSettle.mock.results[0]?.value.then(() => {
+        started.walk = lapPress();
+      });
+      jump.jumps.waitToSettle.mockImplementation(() => Promise.resolve<ReplaySettledOutcome>("settled"));
+      jump.land();
+      await vi.advanceTimersByTimeAsync(30_000);
+
+      expect(started.walk).toBeDefined();
+      expect(auto).not.toHaveBeenCalled();
+      expect(isCameraSwitchWaiting()).toBe(true);
+      expect(debug).not.toHaveBeenCalledWith(expect.stringContaining("dropped"));
+      expect(debug).toHaveBeenCalledWith(
+        "Camera controls: the auto group switch waits again, the replay was held again as it was going out",
+      );
+
+      started.walk?.finish();
+      await started.walk?.press;
+      await vi.advanceTimersByTimeAsync(500);
+      await request;
+
+      expect(auto).toHaveBeenCalledOnce();
+      expect(pressAtSend).toBe(false);
     });
 
     it("waits for a paced search's run, which holds no switch that does not yield", async () => {
