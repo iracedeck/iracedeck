@@ -297,6 +297,27 @@ describe("handleUsageRequest", () => {
       ]);
     });
 
+    it.each(["blocked", "disabled"])(
+      "accepts and writes an install report whose rasterizer is %s, beside the two addons",
+      async (kind) => {
+        const { deps, writer } = harness();
+        const nativeAddons = [
+          { addon: "iracing", kind: "native" },
+          { addon: "audio", kind: "blocked" },
+          { addon: "rasterizer", kind },
+        ];
+
+        const result = await handleUsageRequest(
+          reportRequest({ rawBody: body(envelope({ installReports: [installReport({ nativeAddons })] })) }),
+          deps,
+        );
+
+        expect(result).toEqual({ status: 200, body: { accepted: true } });
+        expect(writer.writes[0].kind).toBe("install");
+        expect(writer.writes[0].rows).toEqual([expect.objectContaining({ native_addons: nativeAddons })]);
+      },
+    );
+
     it("skips an empty write", async () => {
       const { deps, writer } = harness();
 
