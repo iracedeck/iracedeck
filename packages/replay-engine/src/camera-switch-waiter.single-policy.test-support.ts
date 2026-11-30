@@ -2572,7 +2572,9 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
     };
 
     /** A key's binding: the name it is read from and the members read off it; or why the scan cannot say. */
-    type KeyBinding = { readonly members: readonly string[]; readonly id: string } | { readonly unsure: string };
+    type KeyBinding =
+      | { readonly members: readonly string[]; readonly computed: boolean; readonly id: string }
+      | { readonly unsure: string };
     const UNFOLLOWED = "it is not a name or a member of one, so the scan cannot follow it";
     const symbolIds = new Map<ts.Symbol, number>();
     const idOf = (symbol: ts.Symbol): string => {
@@ -2658,7 +2660,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
           if (!("unsure" in held)) return held;
         }
 
-        return { members: [], id: idOf(symbol) };
+        return { members: [], computed: false, id: idOf(symbol) };
       }
 
       if (ts.isPropertyAccessExpression(value) || ts.isElementAccessExpression(value)) {
@@ -2667,6 +2669,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
         if ("unsure" in object) return object;
 
         let member: string;
+        let computed = object.computed;
 
         if (ts.isPropertyAccessExpression(value)) member = value.name.text;
         else {
@@ -2679,15 +2682,21 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
             if ("unsure" in indexed) return indexed;
 
             member = `[${indexed.id}]`;
+            computed = true;
           }
         }
 
-        return { members: [...object.members, member], id: `${object.id}.${JSON.stringify(member)}` };
+        return { members: [...object.members, member], computed, id: `${object.id}.${JSON.stringify(member)}` };
       }
 
       return { unsure: UNFOLLOWED };
     };
-    /** A key's binding in `body`: {@link bindingOf}, and `unsure` for a member that body writes. */
+    /**
+     * A key's binding in `body`: {@link bindingOf}, and `unsure` for a
+     * member that body writes. A key read by a computed name
+     * (`keys[direction]`) can be any member, so any member that body writes
+     * may be the one it reads.
+     */
     const keyBindingIn = (call: ts.CallExpression, body: ts.Node | undefined): KeyBinding => {
       const binding = bindingOf(call.arguments[0]);
 
@@ -2705,6 +2714,13 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
       if (writes.computed) {
         return {
           unsure: "the same function body writes a member by a computed name, so its value can change between the two",
+        };
+      }
+
+      if (binding.computed && writes.names.size > 0) {
+        return {
+          unsure:
+            "it is read by a computed name and the same function body writes a member, so its value can change between the two",
         };
       }
 
@@ -2830,7 +2846,8 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
      * (#1805): each expression some file spreads, retypes by an `as` or
      * `<T>` assertion other than `as const`, or hands to `Object.assign`,
      * traced back to the literals it can hold. A name is traced to what it
-     * was declared with, a parameter to the arguments its function's calls
+     * was declared with and what it is assigned later (a destructuring's
+     * right side included), a parameter to the arguments its function's calls
      * pass it (a constructor's to its `new` and `super` calls), a member to
      * what its declaration holds and what is assigned to it (by its symbol,
      * by its name where the checker has none), a call to what its functions
@@ -2874,7 +2891,8 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
           if (ts.isParameterPropertyDeclaration(node, node.parent)) append(heldByName, node.name.text, { value: node });
         } else if (
           ts.isBinaryExpression(node) &&
-          node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+          node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+          node.operatorToken.kind <= ts.SyntaxKind.LastAssignment &&
           ts.isPropertyAccessExpression(unwrap(node.left))
         ) {
           const member = (unwrap(node.left) as ts.PropertyAccessExpression).name;
@@ -2886,6 +2904,40 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
       };
 
       for (const { file } of files) collect(file);
+
+      /** What each name is assigned after its declaration: the assignment's right side, and for a pattern its values. */
+      const assignedTo = new Map<ts.Symbol, ts.Node[]>();
+
+      for (const id of identifiers) {
+        if (!isWritten(id)) continue;
+
+        const named = valueSymbolOf(checker, id);
+        let assignment: ts.Node | undefined = id.parent;
+
+        while (assignment !== undefined && !(ts.isBinaryExpression(assignment) && isWritten(assignment.left))) {
+          assignment = assignment.parent;
+        }
+
+        if (named === undefined || assignment === undefined || !ts.isBinaryExpression(assignment)) continue;
+
+        const symbol = importTargetOf(named) ?? named;
+        const right = unwrap(assignment.right);
+
+        append(assignedTo, symbol, right);
+
+        // `[base] = [part]`, `({ base } = { base: part })`: the name may take any value the right side lists.
+        if (outermost(id) !== unwrap(assignment.left) || outermost(id).parent !== assignment) {
+          if (ts.isArrayLiteralExpression(right))
+            for (const element of right.elements) append(assignedTo, symbol, element);
+
+          if (ts.isObjectLiteralExpression(right)) {
+            for (const property of right.properties) {
+              if (ts.isPropertyAssignment(property)) append(assignedTo, symbol, property.initializer);
+              else if (ts.isShorthandPropertyAssignment(property)) append(assignedTo, symbol, property.name);
+            }
+          }
+        }
+      }
 
       /** Whether `created` runs `cls`'s constructor: it names the class, or a subclass with no constructor of its own. */
       const constructs = (created: ts.NewExpression, cls: ts.ClassLikeDeclaration): boolean => {
@@ -2951,6 +3003,8 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
             pending.push(declaration.initializer);
           }
         }
+
+        pending.push(...(assignedTo.get(symbol) ?? []));
       };
       const traceMember = (name: ts.MemberName | undefined, text: string): void => {
         const symbol = name === undefined ? undefined : checker.getSymbolAtLocation(name);

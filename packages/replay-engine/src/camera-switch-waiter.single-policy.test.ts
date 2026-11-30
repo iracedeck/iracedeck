@@ -1850,6 +1850,15 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
             `    this.wrap.take(${part});\n` +
             `  }\n` +
             `}\n`;
+          // A name that gets the part after its declaration: the assignment is traced like the declaration.
+          const assignedLater = (assign: string, close = ""): string =>
+            `export class Built {\n` +
+            `  make(): unknown {\n` +
+            `    let base: ${BASE} | undefined;\n` +
+            `    ${assign}${part}${close};\n` +
+            `    return { ...base, action: "x" as const };\n` +
+            `  }\n` +
+            `}\n`;
           const chosen = `export class Built {\n  readonly io = { ...(Date.now() > 0 ? ${part} : undefined), action: "x" as const };\n}\n`;
           const outside =
             `import { merge } from "@iracedeck/elsewhere";\n` +
@@ -1864,6 +1873,9 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
             stored: judgedWith(stored),
             assigned: judgedWith(assigned),
             chosen: judgedWith(chosen),
+            assignedLater: judgedWith(assignedLater("base = ")),
+            assignedIfUnset: judgedWith(assignedLater("base ??= ")),
+            assignedInPattern: judgedWith(assignedLater("[base] = [", "]")),
             outside: judgedWith(outside),
           }).toEqual({
             returned: [HOST, "actions/y/built.ts:3 tapBinding false"],
@@ -1872,6 +1884,9 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
             stored: [HOST, "actions/y/built.ts:8 tapBinding false"],
             assigned: [HOST, "actions/y/built.ts:13 tapBinding false"],
             chosen: [HOST, "actions/y/built.ts:2 tapBinding false"],
+            assignedLater: [HOST, "actions/y/built.ts:4 tapBinding false"],
+            assignedIfUnset: [HOST, "actions/y/built.ts:4 tapBinding false"],
+            assignedInPattern: [HOST, "actions/y/built.ts:4 tapBinding false"],
             outside: [HOST, "actions/y/built.ts:3 tapBinding false"],
           });
         });
@@ -2216,6 +2231,14 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
                 `${table}    noteCameraKeyTap(keys.next);\n` +
                 `    keys[direction] = keys.previous;\n` +
                 `    return this.tapBinding(keys.next);\n`,
+              computedRead:
+                `${table}    noteCameraKeyTap(keys[direction]);\n` +
+                `    keys.next = keys.previous;\n` +
+                `    return this.tapBinding(keys[direction]);\n`,
+              computedBoth:
+                `${table}    noteCameraKeyTap(keys[direction]);\n` +
+                `    keys[direction] = keys.previous;\n` +
+                `    return this.tapBinding(keys[direction]);\n`,
               deleted:
                 `${table}    noteCameraKeyTap(keys.next);\n` +
                 `    delete keys.next;\n` +
@@ -2232,6 +2255,8 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
             `member: ${unsure("keys.next", written("next"))}`,
             `quoted: ${unsure("keys.next", written("next"))}`,
             `indexed: ${unsure("keys.next", "the same function body writes a member by a computed name, so its value can change between the two")}`,
+            `computedRead: ${unsure("keys[direction]", "it is read by a computed name and the same function body writes a member, so its value can change between the two")}`,
+            `computedBoth: ${unsure("keys[direction]", "the same function body writes a member by a computed name, so its value can change between the two")}`,
             `deleted: ${unsure("keys.next", written("next"))}`,
             `nested: ${unsure("keys.next", written("next"))}`,
           ]);
@@ -2312,6 +2337,13 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
                   `    void settingKey;\n` +
                   `    noteCameraKeyTap(CAR_CYCLE_BINDING_KEYS[direction]);\n` +
                   `    return this.tapBinding(CAR_CYCLE_BINDING_KEYS[direction]);\n`,
+                indexedBesideAWrite:
+                  `    const keys: Record<string, string> = { ...CAR_CYCLE_BINDING_KEYS };\n` +
+                  `    let turns = settingKey.length;\n` +
+                  `    noteCameraKeyTap(keys[direction]);\n` +
+                  `    turns += 1;\n` +
+                  `    void turns;\n` +
+                  `    return this.tapBinding(keys[direction]);\n`,
                 snapshot:
                   `    void direction;\n` +
                   `    let key: string = CAR_CYCLE_BINDING_KEYS.next + settingKey;\n` +
@@ -2331,6 +2363,7 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
             "wrappedMember: noted",
             "imported: noted",
             "indexed: noted",
+            "indexedBesideAWrite: noted",
             "snapshot: noted",
           ]);
         });
