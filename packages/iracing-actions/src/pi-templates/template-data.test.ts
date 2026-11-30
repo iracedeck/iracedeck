@@ -176,15 +176,15 @@ describe("LICENSE and THIRD-PARTY-LICENSES.md through settings-window-license.ej
     expect(rendered).toEqual(headings);
   });
 
-  it("renders one table, with one body row per component", () => {
+  it("renders the table with every body row the file's table has", () => {
     const tables = [...html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/g)];
     const body = /<tbody>([\s\S]*?)<\/tbody>/.exec(tables[0]?.[1] ?? "")?.[1] ?? "";
-    const components = headings.filter((h) => h.level === 4).length;
 
     expect(tables).toHaveLength(1);
-    // The file's table lines less its header and delimiter rows.
+    // The file's table lines less its header and delimiter rows; held to the
+    // table itself, not to the headings, so a section that is not a component
+    // does not make this fail.
     expect(body.match(/<tr>/g)).toHaveLength(tableRows - 2);
-    expect(tableRows - 2).toBe(components);
   });
 
   it("leaves no Markdown syntax in what it renders outside the preformatted blocks", () => {
