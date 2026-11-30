@@ -163,6 +163,7 @@ const UNTOUCHED_FAMILIES = {
     pendingClear: null,
     pendingSpotterClip: "",
     stillTherePick: { lastIndex: -1 },
+    simPaused: false,
   },
   traffic: { registered: false, introduced: false },
 };

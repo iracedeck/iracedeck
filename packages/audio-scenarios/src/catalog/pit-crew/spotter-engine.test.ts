@@ -106,7 +106,13 @@ const MANIFEST = manifestJson as AudioAssetsManifest;
 
 // ─── Fake event bus ─────────────────────────────────────────────────────────
 
-function createMockBus(): IEventBus & { publishRadar: (to: RadarState, from?: RadarState) => void } {
+type MockBus = IEventBus & {
+  publishRadar: (to: RadarState, from?: RadarState) => void;
+  /** `sim.pauseChanged` or `sim.liveViewChanged` (issue #1759), `to` the new value. */
+  publishEdge: (name: "sim.pauseChanged" | "sim.liveViewChanged", to: boolean) => void;
+};
+
+function createMockBus(): MockBus {
   const handlers = new Map<SimEventName, Set<(e: SimEventOf<SimEventName>) => void>>();
 
   return {
@@ -135,7 +141,16 @@ function createMockBus(): IEventBus & { publishRadar: (to: RadarState, from?: Ra
         h({ event: "radar.changed", data: { from, to } } as SimEventOf<SimEventName>);
       }
     },
-  } as IEventBus & { publishRadar: (to: RadarState, from?: RadarState) => void };
+    publishEdge(name, to) {
+      const set = handlers.get(name);
+
+      if (!set) return;
+
+      for (const h of Array.from(set)) {
+        h({ event: name, timestamp: 0, telemetry: null, data: { from: !to, to } } as SimEventOf<SimEventName>);
+      }
+    },
+  } as MockBus;
 }
 
 const mockLogger = {
@@ -221,13 +236,15 @@ afterEach(() => {
 // ─── Registration ────────────────────────────────────────────────────────────
 
 describe("registerSpotterEngine", () => {
-  it("defines both spotter scenarios and subscribes to radar.changed once", () => {
+  it("defines both spotter scenarios and subscribes to radar.changed and the two sim edges once", () => {
     const subscribeSpy = vi.spyOn(bus, "subscribe");
     registerSpotterEngine(bus, deps);
     registerSpotterEngine(bus, deps);
 
-    expect(subscribeSpy).toHaveBeenCalledTimes(1);
+    expect(subscribeSpy).toHaveBeenCalledTimes(3);
     expect(subscribeSpy).toHaveBeenCalledWith("radar.changed", expect.any(Function));
+    expect(subscribeSpy).toHaveBeenCalledWith("sim.pauseChanged", expect.any(Function));
+    expect(subscribeSpy).toHaveBeenCalledWith("sim.liveViewChanged", expect.any(Function));
   });
 
   it("throws when re-registered with a different bus instance", () => {
@@ -1134,6 +1151,199 @@ describe("clear confirmation buffer", () => {
     nearestGap = 2 + SPOTTER_CLEAR_BUFFER_METERS;
     vi.advanceTimersByTime(SPOTTER_CLEAR_POLL_MS);
     expect(lastVoicePath()).toBe(`${BASE}clear.mp3`);
+  });
+});
+
+// ─── Sim edges (issue #1759) ─────────────────────────────────────────────────
+
+/** The spotter's focus floor on the Voice bus, as the engine reports it. */
+function voiceFocusOwner(): string | null {
+  const voice = getScenarioEngine()
+    .describeState()
+    .buses.find((b) => b.bus === "Voice");
+
+  return voice?.focus?.ownerId ?? null;
+}
+
+describe("a paused sim", () => {
+  beforeEach(() => {
+    registerSpotterEngine(bus, deps);
+  });
+
+  it("freezes the still-there loop and keeps the state and the focus floor", () => {
+    bus.publishRadar("left");
+    audio._triggerChannelEnd(VOICE);
+    const afterArrival = voicePaths().length;
+
+    bus.publishEdge("sim.pauseChanged", true);
+    vi.advanceTimersByTime(SPOTTER_STILL_THERE_DEFAULT_MS * 5);
+
+    expect(voicePaths().length).toBe(afterArrival);
+    expect(readSpotterDebugState()).toMatchObject({ state: "left", looping: false, simPaused: true });
+    expect(voiceFocusOwner()).toBe(SPOTTER_FOCUS_OWNER);
+  });
+
+  it("the resume restarts the loop, its first reminder one interval after the resume", () => {
+    bus.publishRadar("left");
+    audio._triggerChannelEnd(VOICE);
+    // Most of an interval has run when the pause comes; the resume does not
+    // owe the remainder, it starts a fresh interval.
+    vi.advanceTimersByTime(SPOTTER_STILL_THERE_DEFAULT_MS - 500);
+    bus.publishEdge("sim.pauseChanged", true);
+    vi.advanceTimersByTime(10_000);
+    const beforeResume = voicePaths().length;
+
+    bus.publishEdge("sim.pauseChanged", false);
+    vi.advanceTimersByTime(SPOTTER_STILL_THERE_DEFAULT_MS - 1);
+
+    expect(voicePaths().length).toBe(beforeResume);
+
+    vi.advanceTimersByTime(1);
+
+    expect(voicePaths().length).toBe(beforeResume + 1);
+    expect(lastVoicePath()).toMatch(/spotter\/(still-there|hold-your-line)\.mp3$/);
+    expect(readSpotterDebugState()).toMatchObject({ looping: true, simPaused: false });
+  });
+
+  it("the resume starts no loop when the state is clear", () => {
+    bus.publishEdge("sim.pauseChanged", true);
+    bus.publishEdge("sim.pauseChanged", false);
+    vi.advanceTimersByTime(SPOTTER_STILL_THERE_DEFAULT_MS * 3);
+
+    expect(voicePaths()).toEqual([]);
+    expect(readSpotterDebugState().looping).toBe(false);
+  });
+
+  it("freezes the clear confirmation poll with the elapsed time it had, and resumes it there", () => {
+    nearestGap = 2;
+    bus.publishRadar("left");
+    audio._triggerChannelEnd(VOICE);
+    bus.publishRadar("clear", "left");
+    vi.advanceTimersByTime(SPOTTER_CLEAR_POLL_MS * 3);
+
+    bus.publishEdge("sim.pauseChanged", true);
+
+    expect(readSpotterDebugState()).toMatchObject({
+      state: "left",
+      clearPolling: false,
+      pendingClear: { baselineGap: 2, elapsedMs: SPOTTER_CLEAR_POLL_MS * 3 },
+    });
+
+    // Far past the fallback while paused: nothing confirms, nothing is counted.
+    vi.advanceTimersByTime(SPOTTER_CLEAR_FALLBACK_MS * 4);
+    expect(voicePaths()).not.toContain(`${BASE}clear.mp3`);
+    expect(readSpotterDebugState().pendingClear?.elapsedMs).toBe(SPOTTER_CLEAR_POLL_MS * 3);
+
+    bus.publishEdge("sim.pauseChanged", false);
+    expect(readSpotterDebugState().clearPolling).toBe(true);
+
+    // The gap never grows, so the fallback decides: it is due once the polls
+    // left over from before the pause have run, not a full window later.
+    const pollsLeft = SPOTTER_CLEAR_FALLBACK_MS / SPOTTER_CLEAR_POLL_MS - 3;
+    vi.advanceTimersByTime(SPOTTER_CLEAR_POLL_MS * Math.ceil(pollsLeft) - 1);
+    expect(voicePaths()).not.toContain(`${BASE}clear.mp3`);
+
+    vi.advanceTimersByTime(1);
+    expect(lastVoicePath()).toBe(`${BASE}clear.mp3`);
+  });
+
+  it("fires nothing for a transition while paused, and the resume loops for the new state", () => {
+    bus.publishEdge("sim.pauseChanged", true);
+
+    bus.publishRadar("right");
+
+    expect(voicePaths()).toEqual([]);
+    expect(readSpotterDebugState()).toMatchObject({ state: "right", looping: false });
+
+    bus.publishEdge("sim.pauseChanged", false);
+    vi.advanceTimersByTime(SPOTTER_STILL_THERE_DEFAULT_MS);
+
+    expect(voicePaths()).toHaveLength(1);
+    expect(lastVoicePath()).toMatch(/spotter\/(still-there|hold-your-line)\.mp3$/);
+  });
+
+  it("a repeated edge changes nothing, and a reset clears the flag", () => {
+    bus.publishRadar("left");
+    bus.publishEdge("sim.pauseChanged", false);
+
+    expect(readSpotterDebugState().looping).toBe(true);
+
+    bus.publishEdge("sim.pauseChanged", true);
+    bus.publishEdge("sim.pauseChanged", true);
+    _resetSpotterEngine();
+
+    expect(readSpotterDebugState().simPaused).toBe(false);
+  });
+});
+
+describe("leaving the live view", () => {
+  beforeEach(() => {
+    registerSpotterEngine(bus, deps);
+  });
+
+  it("without the edge, the teardown's radar.changed → clear says 'Clear.' (what the edge prevents)", () => {
+    bus.publishRadar("left");
+    audio._triggerChannelEnd(VOICE);
+
+    bus.publishRadar("clear", "left");
+
+    expect(lastVoicePath()).toBe(`${BASE}clear.mp3`);
+  });
+
+  it("clears the spotter with no 'Clear.': loop and floor go, and the teardown's clear after it says nothing", () => {
+    bus.publishRadar("left");
+    audio._triggerChannelEnd(VOICE);
+    expect(voiceFocusOwner()).toBe(SPOTTER_FOCUS_OWNER);
+    const afterArrival = voicePaths().length;
+
+    bus.publishEdge("sim.liveViewChanged", true);
+
+    expect(readSpotterDebugState()).toMatchObject({ state: "clear", looping: false, clearPolling: false });
+    expect(voiceFocusOwner()).toBeNull();
+
+    bus.publishRadar("clear", "left");
+    vi.advanceTimersByTime(SPOTTER_STILL_THERE_DEFAULT_MS * 3);
+
+    expect(voicePaths().length).toBe(afterArrival);
+    expect(voicePaths()).not.toContain(`${BASE}clear.mp3`);
+  });
+
+  it("drops a pending clear confirmation, so no 'Clear.' follows in the replay or the garage", () => {
+    nearestGap = 2;
+    bus.publishRadar("left");
+    audio._triggerChannelEnd(VOICE);
+    bus.publishRadar("clear", "left");
+
+    bus.publishEdge("sim.liveViewChanged", true);
+    vi.advanceTimersByTime(SPOTTER_CLEAR_FALLBACK_MS * 2);
+
+    expect(readSpotterDebugState()).toMatchObject({ state: "clear", pendingClear: null, clearPolling: false });
+    expect(voicePaths()).not.toContain(`${BASE}clear.mp3`);
+  });
+
+  it("clears while paused too, and the resume then starts nothing", () => {
+    bus.publishRadar("left");
+    bus.publishEdge("sim.pauseChanged", true);
+
+    bus.publishEdge("sim.liveViewChanged", true);
+    bus.publishEdge("sim.pauseChanged", false);
+    vi.advanceTimersByTime(SPOTTER_STILL_THERE_DEFAULT_MS * 3);
+
+    expect(readSpotterDebugState()).toMatchObject({ state: "clear", looping: false });
+  });
+
+  it("the return does nothing; the next radar.changed starts afresh", () => {
+    bus.publishRadar("left");
+    bus.publishEdge("sim.liveViewChanged", true);
+    audio._triggerChannelEnd(VOICE);
+
+    bus.publishEdge("sim.liveViewChanged", false);
+
+    expect(readSpotterDebugState()).toMatchObject({ state: "clear", looping: false });
+
+    bus.publishRadar("right");
+
+    expect(lastVoicePath()).toBe(`${BASE}car-right.mp3`);
   });
 });
 
