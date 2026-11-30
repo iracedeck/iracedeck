@@ -1,6 +1,6 @@
 # Every plugin settings write goes onto the newest settings
 
-> **Issue:** [#1794](https://github.com/iracedeck/iracedeck/issues/1794) · **Depends on:** "(proposed) drop writes and holds from an earlier appearance" (not yet filed) · **Related:** [#1761](https://github.com/iracedeck/iracedeck/issues/1761), [#1243](https://github.com/iracedeck/iracedeck/issues/1243), [#1816](https://github.com/iracedeck/iracedeck/pull/1816), [#1817](https://github.com/iracedeck/iracedeck/issues/1817), [#957](https://github.com/iracedeck/iracedeck/issues/957) · **Supersedes:** _none_ · **Superseded by:** _none_
+> **Issue:** [#1794](https://github.com/iracedeck/iracedeck/issues/1794) · **Depends on:** [#1824](https://github.com/iracedeck/iracedeck/issues/1824) · **Related:** [#1761](https://github.com/iracedeck/iracedeck/issues/1761), [#1243](https://github.com/iracedeck/iracedeck/issues/1243), [#1816](https://github.com/iracedeck/iracedeck/pull/1816), [#1817](https://github.com/iracedeck/iracedeck/issues/1817), [#957](https://github.com/iracedeck/iracedeck/issues/957) · **Supersedes:** _none_ · **Superseded by:** _none_
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 
@@ -21,7 +21,7 @@ On master at `7d18b25e0` (after #1817), the remaining writers are:
 Two facts found while inventorying widen the issue:
 
 - **Every writer that runs after `super.onWillAppear` and writes a payload-built object drops the `addedWithVersion` stamp today.** The base writes the stamp, and the action's write then replaces the stored object with one that never held it. #1243 names this for four migrations, but it holds for every seed and dial migration too. A fresh Setup key, for instance, loses its stamp on its first appearance. Routing through the record fixes it without any ordering rule.
-- **Several decisions read provenance that the plugin's own writes change.** Fuel Service picks `"l"` or `"auto"` from whether `mode` was stored. Tire Service treats a key that has data and no stamp as pre-existing. Race Admin's legacy rules read the stamp. The base adds the stamp to the record synchronously at the start of `onWillAppear` (`base-action.ts:468`), and a quick PI change may add `mode`. So any decision made on the record would be made on the plugin's own writes. Race Admin as merged by #1817 already judges eligibility on the delivered payload and applies the result to the record. That is the pattern this spec makes the one rule.
+- **Several decisions read provenance that the plugin's own writes change.** Fuel Service picks `"l"` or `"auto"` from whether `mode` was stored. Tire Service treats a key that has data and no stamp as pre-existing. Race Admin's legacy rules read the stamp. The base adds the stamp to the record synchronously at the start of `onWillAppear` (`base-action.ts:768-781`), and a quick PI change may add `mode`. So any decision made on the record would be made on the plugin's own writes. Race Admin as merged by #1817 already judges eligibility on the delivered payload and applies the result to the record. That is the pattern this spec makes the one rule.
 
 ## Decision
 
@@ -45,7 +45,7 @@ Every plugin-side write is classified before it is moved. This rule replaces any
   - A `migrate` must never decide from a key the plugin writes itself (`addedWithVersion`, a seed's keys). A test holds this per migrating action (Testing).
 - **Seeds.**
   - A seed decides its eligibility from the delivered `willAppear` payload. The updater it builds adds only keys the record lacks, never overwrites a stored value, and returns `undefined` once its keys are present.
-  - It goes through a new `protected seedSettings(ev, seed)` on `BaseAction`. That runs like `updateSettings` now, parking included. `ContextSettings` then **holds** the updater for the rest of the appearance and offers it again after every `receive`, after the parked re-runs. An `appear` or `disappear` drops it.
+  - It goes through a new `protected seedSettings(ev, seed)` on `BaseAction`. That runs like `updateSettings` now, parking included. `ContextSettings` then **holds** the updater for the rest of the appearance and offers it again after every `receive` whose event is not superseded, after the parked re-runs (#1824 §3). The hold is registered in the same synchronous step as #1824's `fromEndedAppearance` check, before any await, and keeps its event's `hasAppearanceEnded` probe (#1824 §4). An `appear` or `disappear` drops it.
   - Holding heals #1761's residual window 2 for seeds: a PI that writes its whole form from a view older than the seed.
 - **`BaseAction`'s `addedWithVersion` stamp is a seed.** `stampAddedWithVersion` goes through `seedSettings`: it applies when the delivered payload has no stamp, adds the key only when the record lacks it, and is held. So the stamp also survives a PI whole-form write that lacks it. Until now it healed only at the next appearance.
 - **Every write happens after `super.onWillAppear`,** because the record is created there. AI Spotter Controls and Audio Controls move their pre-`super` seed and migration after it, and the "before super, so the stamp carries it" comments go.
@@ -91,13 +91,13 @@ Rule 10's model is otherwise unchanged. The context stays authoritative, and the
 
 **Timer-started dial writes (residual window 3).** None exist today. All three writers run inside `dialUp` or `touchTap`, a Mirabox knob press completes inside its `dialDown`, and the hold-preview timer writes nothing. A writer called later, from a timer, carries the token of the event that started it, and that token stays truthful. But the record has no notion of an appearance, which leaves two defects:
 
-- **A late write.** A write that parks after the context has disappeared and re-appeared waits for the new appearance's next settings event and re-runs there, onto the new appearance's settings (`context-settings.ts:28-35`).
-- **A late hold.** A seed held by an abandoned `willAppear` has the same defect.
+- **A late write.** A write from an appearance that has ended (the context disappeared, and perhaps re-appeared, before it was made) is dropped, never parked into the next appearance (#1824 §2). A late write whose appearance is still current, made after the settings event that overtook its event has already run its `receive`, applies at once onto the newest record instead of parking until a settings event that may never come (#1824 §2, the record-probe rule).
+- **A late hold.** A seed from an ended appearance is never held: `seedSettings` registers the hold in the same synchronous step as #1824's `fromEndedAppearance` check, the hold keeps its event's `hasAppearanceEnded` probe and is deleted when that reads true, and holds are offered only by a `receive` whose event is not superseded (#1824 §4: the predicate, the probe and the stop).
 
-Both are closed by the dependency, **"(proposed) drop writes and holds from an earlier appearance"**: an appearance identity from `ContextEventOrder`, carried on the event and checked by `ContextSettings`, so a write or hold from an ended appearance is dropped. It touches the adapter contract and is reviewed at `xhigh`, so it is its own issue, ordered before #1794.
+Both are closed by the dependency, [#1824](https://github.com/iracedeck/iracedeck/issues/1824): an appearance identity from `ContextEventOrder`, carried on the event and checked by `ContextSettings`, so a write or hold from an ended appearance is dropped. It touches the adapter contract and is reviewed at `xhigh`, so it is its own issue, ordered before #1794.
 
-- Until it merges, **no dial write may start from a timer**, and a write with no originating event stays forbidden either way.
-- Once it merges, a timer's write may go through the writer of the event that started it.
+- **A dial write may start from a timer** through the writer of the event that started it; that event's token answers for it however late the timer fires.
+- A write with no originating event stays forbidden.
 
 **Rejected:**
 
@@ -111,7 +111,7 @@ Both are closed by the dependency, **"(proposed) drop writes and holds from an e
 - an input payload is never read;
 - a write with no originating event is not allowed.
 
-The sentence that allows a timer's write lands only once the dependency has merged. If #1794 slips past 3.11.0, the interim sentence lands on its own as a rule-only edit.
+#1824 lands before this issue, so the sentence that allows a timer's write lands with it here.
 
 ### 4. #1243: its migration half folds in here; its dial-press half stays
 
@@ -159,9 +159,9 @@ Beyond those under each decision:
 
 ## Out of scope
 
-- The appearance identity itself, which is the dependency issue. Writes and holds from an earlier appearance are its fix, not this one's.
+- The appearance identity itself, which is the dependency, [#1824](https://github.com/iracedeck/iracedeck/issues/1824). Writes and holds from an earlier appearance are its fix, not this one's.
 - #1761's residual window 1 (a PI change the host has sent but the adapter has not yet enqueued) and window 3 (a write with no originating event, which stays forbidden).
-- The second minor finding deferred from #1816's review (`receive` dequeuing the whole tail before awaiting), which has its own follow-up.
+- The second minor finding deferred from #1816's review (`receive` dequeuing the whole tail before awaiting), which is #1824 (b), a dependency that lands first.
 - Collapsing the eleven `seedDialFromLegacySetting` copies; each reads its own legacy key.
 - #1243's Audio Controls dial-press table.
 - Property Inspector writes, and any schema, default or stored-value change.
@@ -173,7 +173,7 @@ Every race test uses the real `ContextSettings` through `shared/context-settings
 - **deck-core:**
   - `migrationUpdate` returns `null` when the delivered payload is not eligible, even if the record is.
   - `seedSettings` writes once and returns `undefined` once its keys are present.
-  - A held seed re-runs on every `receive` of the appearance and is dropped by `appear` and `disappear`.
+  - A held seed re-runs on every non-superseded `receive`; a hold from an ended appearance is dropped; a hold is dropped by `appear` and `disappear`.
   - A superseded seed parks and is then held.
   - With an echoing host, holds and parked writes converge with no loop.
   - The stamp survives a PI whole-form write that lacks it.
@@ -214,7 +214,7 @@ Every race test uses the real `ContextSettings` through `shared/context-settings
 
 - `packages/deck-core/CLAUDE.md`:
   - the `BaseAction` entry: `seedSettings`, the stamp as a seed, `SettingsWriter`, `migrationUpdate`, and `ContextSettings` off the barrel;
-  - its timer-write line: forbidden until the dependency merges, then through the originating event's writer.
+  - its timer-write line: a timer's write goes through the writer of the event that started it (#1824 makes that safe); a write with no originating event stays forbidden.
 - `.claude/rules/action-tests.md`: the mocked-base rule, so that `seedSettings` is backed by the real `ContextSettings` too.
 - `.claude/rules/stream-deck-actions.md`: the settings-write bullet gains seeds and the classification rule.
 - `.claude/rules/encoders-and-touchscreen.md`: rule 10, as §3 says.
