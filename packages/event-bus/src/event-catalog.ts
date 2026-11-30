@@ -252,6 +252,18 @@ export type PitReadbackSnapshot = {
 export type SessionCategory = "practice" | "qualifying" | "race";
 
 /**
+ * The five kinds of session a reader tells apart without folding testing into
+ * practice or guessing at a name it does not know (#1111, moved here in #1814):
+ * the deck's profile switch maps a profile to each, and usage data counts
+ * sessions by it. Deliberately not {@link SessionCategory}: testing and a saved
+ * replay are kinds of their own here, and a session the sim names in a way that
+ * fits none of the five is `null` at the reader, never a guess. A translator
+ * maps its own session names onto it; iRacing's is `classifySessionKind` in
+ * `@iracedeck/sim-events-iracing`.
+ */
+export type SessionKind = "test" | "practice" | "qualifying" | "race" | "replay";
+
+/**
  * A session classified once by the translator, for every reader that must not
  * classify a sim's session strings itself (#1587). Read through
  * `SimRuntime.getSessionClass`, never published on the bus.
@@ -272,6 +284,62 @@ export type SessionClass = {
    * category does not occur, by convention.
    */
   readonly testing: boolean;
+};
+
+/**
+ * A car as the sim names it (#1814): the sim, its id of the car model and its
+ * name of it. Sim-agnostic in the way {@link TrackIdentity} is: `sim` says
+ * whose terms the other two fields are in.
+ */
+export type CarIdentity = {
+  /**
+   * The simulator the car belongs to, e.g. `"iracing"` (lowercase letters,
+   * digits and hyphens); every other field is in this sim's terms.
+   */
+  sim: string;
+  /** The sim's id of the car model (iRacing's `CarID`), not of a car in the session. */
+  carId: number;
+  /** The sim's name of the car model (iRacing's `CarScreenName`). */
+  carName: string;
+};
+
+/**
+ * The session the player is in, described once by the translator for a reader
+ * that must not read a sim's session data itself (#1814). Read through a
+ * resolver (the iRacing translator's `getSessionDescriptor()`, reaching usage
+ * data through `plugin-runtime`'s `UsageSim`), never published on the bus, the
+ * way {@link SessionClass} is.
+ *
+ * General rather than shaped for one reader, and raw: the scheduled length is
+ * seconds and laps, not a bucket, and an unknown answer is `null`, never a
+ * catch-all value (a reader that sends one, like usage data's `other`, maps
+ * `null` itself). It carries no identifier of the event or of anyone in it:
+ * the translator reads the sim's ids to classify the event type and returns
+ * only the class.
+ */
+export type SessionDescriptor = {
+  /** The sim's id, in the catalog's sim-id grammar (`"iracing"`). */
+  readonly sim: string;
+  /** null when the sim's session does not fit one of the five kinds. */
+  readonly kind: SessionKind | null;
+  /**
+   * What the session belongs to: an official series event, a hosted online
+   * session (AI cars in it or not), a league event, a race against the AI
+   * offline, or a test session. null when the sim's description fits none.
+   */
+  readonly eventType: "official" | "hosted" | "league" | "ai" | "test" | null;
+  /** Whether the event is a team event (drivers share a car). */
+  readonly team: boolean;
+  /** The current session's scheduled length in seconds; null for a session with no time limit. */
+  readonly scheduledSeconds: number | null;
+  /** The current session's scheduled laps; null for a session with no lap limit. */
+  readonly scheduledLaps: number | null;
+  /** The track layout in session. */
+  readonly track: TrackIdentity;
+  /** The player's own car; null when the sim has not said (spectating, a replay with no player car). */
+  readonly car: CarIdentity | null;
+  /** The player's car class as the sim names it; `""` when it names none. */
+  readonly carClass: string;
 };
 
 /**
@@ -584,12 +652,13 @@ export type LapCompletedData = CountedLapCompleted | RefusedLapCompleted;
 export type PitLaneLandmarkName = "approachStart" | "pitRoadStart" | "pitRoadEnd" | "blendEnd";
 
 /**
- * The track a pit-lane landmark belongs to (issue #1112), as the session
- * describes it. The raw names travel with the id so a learned record can be
- * re-keyed if the identity scheme ever changes, and the raw length so a rebuilt
- * track (same id, new length) is noticed. Same shape as track-data's.
+ * A track layout as the sim names it (#1814, extracted from
+ * {@link PitLaneTrackIdentity}, which extends it): the one track identity in
+ * the catalog. Which of the sim's names fills `trackName` is the reader's
+ * statement: the pit-lane identity keeps the sim's raw name, since the track
+ * store is keyed by it, and {@link SessionDescriptor} the name the sim shows.
  */
-export type PitLaneTrackIdentity = {
+export type TrackIdentity = {
   /**
    * The simulator the track belongs to, e.g. `"iracing"` (lowercase letters,
    * digits and hyphens); every other field is in this sim's terms.
@@ -601,13 +670,24 @@ export type PitLaneTrackIdentity = {
   trackName: string;
   /** The sim's name of the layout, `""` when it has none. */
   trackConfigName: string;
+};
+
+/**
+ * The track a pit-lane landmark belongs to (issue #1112), as the session
+ * describes it: its {@link TrackIdentity}, with `trackName` the sim's raw name
+ * (iRacing's `WeekendInfo.TrackName`). The raw names travel with the id so a
+ * learned record can be re-keyed if the identity scheme ever changes, and the
+ * raw length so a rebuilt track (same id, new length) is noticed. Same shape as
+ * track-data's.
+ */
+export interface PitLaneTrackIdentity extends TrackIdentity {
   /** The sim's raw track version as reported (iRacing's `WeekendInfo.TrackVersion`), or `null` when it reports none. */
   trackVersion: string | null;
   /** The sim's track length string as reported, e.g. `"5.51 km"`. */
   trackLength: string;
   /** That length in metres, or `null` when it does not parse. */
   trackLengthM: number | null;
-};
+}
 
 /**
  * One accepted pit-lane landmark edge from one car (issue #1112). Same shape as
