@@ -414,6 +414,14 @@ describe("gh pr merge", () => {
       expect(calls.timeline).toEqual([[7, "2026-10-03T10:00:00Z", MASTER, "iracedeck/iracedeck"]]);
     });
 
+    // #1820: the reads run where the merge runs, as the PR read does, not in the session's cwd.
+    it("reads git and gh state in the directory a chained cd moves the merge into", () => {
+      const { c, calls } = arrange(clean);
+      passes(`cd ../ir-7 && ${pinned}`, c);
+      expect(calls.replay).toEqual([{ reviewed: reviewedOid, head, base: baseOid, dir: tree("ir-7") }]);
+      expect(calls.timeline).toEqual([[7, "2026-10-03T10:00:00Z", tree("ir-7"), "iracedeck/iracedeck"]]);
+    });
+
     it("refuses a short --match-head-commit prefix — GitHub takes only a full sha", () =>
       expect(deny(`gh pr merge 7 --squash --match-head-commit ${head.slice(0, 9)}`, arrange(clean).c)).toMatch(
         /pin it/,
@@ -713,6 +721,11 @@ describe("gh pr merge", () => {
       expect(calls.comments).toEqual([[1290, MASTER, "iracedeck/iracedeck"]]);
       expect(calls.timeline).toEqual([[1290, "2026-09-30T18:38:58Z", MASTER, "iracedeck/iracedeck"]]);
       expect(calls.replay).toHaveLength(0);
+      // #1820: read where a chained cd moves the merge.
+      const moved = arrange({ replay: { ...clean, differing: ["a.ts"] } });
+      passes(`cd ../ir-7 && ${pinned1290}`, moved.c);
+      expect(moved.calls.comments).toEqual([[1290, tree("ir-7"), "iracedeck/iracedeck"]]);
+      expect(moved.calls.timeline).toEqual([[1290, "2026-09-30T18:38:58Z", tree("ir-7"), "iracedeck/iracedeck"]]);
     });
 
     it("refuses PR #1290's summary at its head once the base moved after the review, or gh cannot tell", () => {
@@ -1096,6 +1109,11 @@ describe("gh pr merge", () => {
       passes(pinned, c);
       expect(calls).toEqual([{ head, base, dir: MASTER }]);
       expect(ruleReads).toEqual([["iracedeck/iracedeck", "master", MASTER]]);
+      // #1820: read where a chained cd moves the merge.
+      const moved = arrange();
+      passes(`cd ../ir-7 && ${pinned}`, moved.c);
+      expect(moved.calls).toEqual([{ head, base, dir: tree("ir-7") }]);
+      expect(moved.ruleReads).toEqual([["iracedeck/iracedeck", "master", tree("ir-7")]]);
     });
 
     it("passes it whatever the merge state, UNKNOWN and CLEAN included", () => {

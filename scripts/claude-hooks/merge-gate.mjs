@@ -286,7 +286,9 @@ const names = (paths, mark = () => "") =>
  * resolution, and a deny otherwise. Called only once every cheap check has
  * passed. A clean incremental review files no review object at the new head,
  * and CodeRabbit does not review a rebase at all, so without this every such
- * PR stalled behind an `@coderabbitai review` or an `--admin`.
+ * PR stalled behind an `@coderabbitai review` or an `--admin`. Every read runs
+ * in `dir`, where the merge runs once a chained `cd` has moved it — the
+ * directory the PR was read in, never the session cwd (#1820).
  *
  * Refused before anything is read: a release back-merge, whose commits land
  * one by one. A merge not pinned to this exact head never gets here: every
@@ -311,7 +313,7 @@ const names = (paths, mark = () => "") =>
  * `docs/superpowers/specs/2026-10-03-issue-1307-merge-gate-pure-rebase.md` and
  * `docs/superpowers/specs/2026-10-10-issue-1386-changelog-fragments-merge-gate.md`.
  */
-function unreviewedHeadVerdict(pr, bot, ctx, isBackMerge) {
+function unreviewedHeadVerdict(pr, bot, ctx, isBackMerge, dir) {
   const head = pr.headRefOid;
   // `gh` lists reviews oldest first; `submittedAt` decides when both carry it.
   const newest = bot.reduce((a, b) => ((b.submittedAt ?? "") >= (a.submittedAt ?? "") ? b : a));
@@ -324,16 +326,15 @@ function unreviewedHeadVerdict(pr, bot, ctx, isBackMerge) {
   // checkout or an inherited GH_REPO resolves `{owner}/{repo}` to: another
   // repository's PR of the same number has its own timeline (#1393 review).
   const repo = repoOfUrl(pr.url);
-  const summary = readSummary(ctx.prComments?.(pr.number, ctx.cwd, repo), head);
-  const moved = ctx.baseChangedSince?.(pr.number, newest.submittedAt, ctx.cwd, repo);
+  const summary = readSummary(ctx.prComments?.(pr.number, dir, repo), head);
+  const moved = ctx.baseChangedSince?.(pr.number, newest.submittedAt, dir, repo);
   if (moved !== false) {
     const atNewest = `${notAtHead} — the newest one is at a previous head ${lastObject.slice(0, 9) || "(no commit)"}`;
     return moved
       ? `${atNewest}, and the PR's base branch was retargeted or force-pushed after that review — ${reviewAgain}.`
       : `${atNewest}, and gh could not read whether the base branch moved since that review.`;
   }
-  const replay = (reviewed, target) =>
-    ctx.replayRebase?.({ reviewed, head: target, base: pr.baseRefOid, dir: ctx.cwd });
+  const replay = (reviewed, target) => ctx.replayRebase?.({ reviewed, head: target, base: pr.baseRefOid, dir });
   // The summary names an older commit: it is the replay's start only when the
   // comment was written after the newest review object, so it is the newer word.
   const editedAt = Date.parse(summary.editedAt ?? "");
@@ -406,9 +407,9 @@ export const GITHUB_COMMITTER = "GitHub <noreply@github.com>";
  * that fails is a no, never a pass, and a release back-merge is never one:
  * the bypass keeps `--squash`.
  */
-function adminQualifies(pr, ctx, isBackMerge) {
+function adminQualifies(pr, ctx, isBackMerge, dir) {
   if (isBackMerge) return { ok: false, why: "a release back-merge never is" };
-  const read = ctx.prChangedFiles?.({ head: pr.headRefOid, base: pr.baseRefOid, dir: ctx.cwd });
+  const read = ctx.prChangedFiles?.({ head: pr.headRefOid, base: pr.baseRefOid, dir });
   if (!read?.ok)
     return {
       ok: false,
@@ -465,15 +466,18 @@ function adminQualifies(pr, ctx, isBackMerge) {
  * must be before this runs ({@link mergeGateVerdict}, #1820), so a push
  * between the read and the merge cannot slip a file in.
  *
+ * Every read runs in `dir`, where the merge runs once a chained `cd` has
+ * moved it, as the PR read does (#1820).
+ *
  * Spec: `docs/superpowers/specs/2026-11-07-issue-1648-no-coderabbit-admin-merge.md`.
  */
-function adminVerdict(pr, ctx, isBackMerge) {
+function adminVerdict(pr, ctx, isBackMerge, dir) {
   const head = pr.headRefOid;
   const at = `PR #${pr.number} at ${head.slice(0, 9)}`;
   if (pr.reviewDecision === "CHANGES_REQUESTED")
     return `Not merging ${at}: a review asked for changes (CHANGES_REQUESTED), which \`--admin\` never passes.`;
   const list = `${NO_REVIEW_PATHS.join(", ")}; .claude/rules/code-review.md, "PRs that skip CodeRabbit"`;
-  const q = adminQualifies(pr, ctx, isBackMerge);
+  const q = adminQualifies(pr, ctx, isBackMerge, dir);
   if (!q.ok) {
     if (pr.mergeStateStatus === "BLOCKED")
       return `Not merging ${at}: it is BLOCKED for want of an approval (REVIEW_REQUIRED), and \`--admin\` passes that only for a PR whose every file is Claude-facing prose (${list}) or one Dependabot wrote whole — ${q.why}${
@@ -486,7 +490,7 @@ function adminVerdict(pr, ctx, isBackMerge) {
     };
   }
   const base = pr.baseRefName ?? "the base branch";
-  const required = ctx.requiredChecks?.(repoOfUrl(pr.url), pr.baseRefName, ctx.cwd);
+  const required = ctx.requiredChecks?.(repoOfUrl(pr.url), pr.baseRefName, dir);
   if (!required?.ok || !Array.isArray(required.contexts))
     return `Not merging ${at}: the gate could not read the status checks ${base} requires (${required?.reason ?? "the read did not run"}), and \`--admin\` must not skip one.`;
   if (required.contexts.length === 0 && pr.mergeStateStatus === "BLOCKED")
@@ -649,8 +653,8 @@ export function mergeGateVerdict(c, ctx) {
       }`,
     );
   if (problems.length === 0) {
-    if (admin) return adminVerdict(pr, ctx, isBackMerge);
-    return rebaseCheck ? unreviewedHeadVerdict(pr, bot, ctx, isBackMerge) : null;
+    if (admin) return adminVerdict(pr, ctx, isBackMerge, ahead.dir);
+    return rebaseCheck ? unreviewedHeadVerdict(pr, bot, ctx, isBackMerge, ahead.dir) : null;
   }
   if (unapproved)
     problems.push(
