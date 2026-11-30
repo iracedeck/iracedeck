@@ -28,6 +28,20 @@
       ],
       "outputs": ["packages/iracing-actions/src/actions/data/changelog.json"]
     },
+    "//#generate:license-data": {
+      "inputs": [
+        "LICENSE",
+        "THIRD-PARTY-LICENSES.md",
+        "scripts/generate-license-data.mjs",
+        "scripts/lib/license-*.mjs",
+        "!scripts/lib/license-*.test.mjs",
+        "scripts/lib/changelog-inline-html.mjs",
+        "packages/plugin-build/src/sources.mjs",
+        "scripts/lib/dev-local.mjs",
+        "package.json"
+      ],
+      "outputs": ["packages/iracing-actions/src/actions/data/license.json"]
+    },
     "@iracedeck/audio-assets#build": {
       "dependsOn": ["@iracedeck/callout-script#build"],
       "inputs": [
@@ -71,7 +85,12 @@
       "outputs": ["dist/**", "build/**"]
     },
     "@iracedeck/iracing-plugin-mirabox#build": {
-      "dependsOn": ["^build", "@iracedeck/audio-assets#stage:dev-voices", "//#generate:changelog-data"],
+      "dependsOn": [
+        "^build",
+        "@iracedeck/audio-assets#stage:dev-voices",
+        "//#generate:changelog-data",
+        "//#generate:license-data"
+      ],
       "env": ["IRACEDECK_DEV_VOICES"],
       "inputs": [
         "$TURBO_DEFAULT$",
@@ -91,7 +110,12 @@
       "outputs": ["com.iracedeck.sd.*.sdPlugin/**", "com.ulanzi.*.ulanziPlugin/**"]
     },
     "@iracedeck/iracing-plugin-stream-deck#build": {
-      "dependsOn": ["^build", "@iracedeck/audio-assets#stage:dev-voices", "//#generate:changelog-data"],
+      "dependsOn": [
+        "^build",
+        "@iracedeck/audio-assets#stage:dev-voices",
+        "//#generate:changelog-data",
+        "//#generate:license-data"
+      ],
       "env": ["IRACEDECK_DEV_VOICES"],
       "inputs": [
         "$TURBO_DEFAULT$",
@@ -111,7 +135,12 @@
       "outputs": ["com.iracedeck.sd.*.sdPlugin/**", "com.ulanzi.*.ulanziPlugin/**"]
     },
     "@iracedeck/iracing-plugin-ulanzi#build": {
-      "dependsOn": ["^build", "@iracedeck/audio-assets#stage:dev-voices", "//#generate:changelog-data"],
+      "dependsOn": [
+        "^build",
+        "@iracedeck/audio-assets#stage:dev-voices",
+        "//#generate:changelog-data",
+        "//#generate:license-data"
+      ],
       "env": ["IRACEDECK_DEV_VOICES"],
       "inputs": [
         "$TURBO_DEFAULT$",
@@ -160,7 +189,15 @@
     },
     "@iracedeck/iracing-actions#typecheck": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/lib/settings-window-capture/tabs.mjs"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/lib/settings-window-capture/tabs.mjs",
+        "$TURBO_ROOT$/scripts/lib/license-*.mjs",
+        "!$TURBO_ROOT$/scripts/lib/license-*.test.mjs",
+        "$TURBO_ROOT$/scripts/lib/changelog-inline-html.mjs",
+        "$TURBO_ROOT$/packages/plugin-build/src/sources.mjs",
+        "$TURBO_ROOT$/scripts/lib/dev-local.mjs"
+      ]
     },
     "@iracedeck/website#typecheck": {
       "dependsOn": ["^build"],

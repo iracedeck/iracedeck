@@ -2256,6 +2256,12 @@ describe("turbo hashes every file a cached task reads (#1491)", () => {
         brokenConfig((c) => {
           withoutInput("@iracedeck/iracing-plugin-ulanzi#build", "$TURBO_ROOT$/LICENSE")(c);
           withoutInput("@iracedeck/iracing-plugin-ulanzi#build", "$TURBO_ROOT$/THIRD-PARTY-LICENSES.md")(c);
+          // The License pane's generator (#1815), a dependency of every plugin
+          // build, hashes both files too, so they leave its inputs as well. Its
+          // dependency edge stays: it is what hashes the generated license.json
+          // the action templates copy carries.
+          withoutInput("//#generate:license-data", "LICENSE")(c);
+          withoutInput("//#generate:license-data", "THIRD-PARTY-LICENSES.md")(c);
           withoutInput(
             "@iracedeck/iracing-plugin-mirabox#build",
             "$TURBO_ROOT$/packages/iracing-plugin-stream-deck/com.iracedeck.sd.core.sdPlugin/imgs/plugin/**",

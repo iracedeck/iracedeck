@@ -18,6 +18,7 @@
     "generate:action-profiles": "node scripts/generate-action-profiles.mjs",
     "generate:callout-scripts": "pnpm --filter @iracedeck/audio-assets generate:callout-scripts",
     "generate:changelog-data": "node scripts/generate-changelog-data.mjs",
+    "generate:license-data": "node scripts/generate-license-data.mjs",
     "generate:getting-started-data": "node scripts/generate-getting-started-data.mjs",
     "generate:pack-reference": "node scripts/generate-pack-reference.mjs",
     "discord:feature-requests": "node scripts/discord/forum.mjs",
