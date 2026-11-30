@@ -183,6 +183,10 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/lib/changelog-*.mjs",
         "!$TURBO_ROOT$/scripts/lib/changelog-*.test.mjs",
+        "$TURBO_ROOT$/scripts/lib/license-*.mjs",
+        "!$TURBO_ROOT$/scripts/lib/license-*.test.mjs",
+        "$TURBO_ROOT$/packages/plugin-build/src/sources.mjs",
+        "$TURBO_ROOT$/scripts/lib/dev-local.mjs",
         "$TURBO_ROOT$/scripts/lib/plugin-config-shape.mjs",
         "$TURBO_ROOT$/scripts/lib/version-discovery.mjs"
       ]

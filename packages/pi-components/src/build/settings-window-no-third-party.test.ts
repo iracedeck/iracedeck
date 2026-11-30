@@ -1,9 +1,11 @@
 import { SETTINGS_WINDOW_HTML } from "@iracedeck/app-constants";
+import ejs from "ejs";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import url from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { buildLicenseDataFromSources } from "../../../../scripts/lib/license-data.mjs";
 import { discoverPlugins } from "../../../../scripts/lib/plugin-config-shape.mjs";
 import { readSupportPartialConstants } from "./support-partial-constants.js";
 import { SETTINGS_WINDOW_REMOTE_IMAGES as ALLOWED_REMOTE_IMAGES } from "./testing.js";
@@ -82,6 +84,43 @@ describe("the Settings window's sources", () => {
     });
 
     expect(lines(found)).toEqual([]);
+  });
+});
+
+/**
+ * The License pane (#1815) is the one partial whose links come from data, not
+ * from its source: the notices' table names every component's home page, and
+ * the scan of the partial's source above cannot see them. Rendered from the
+ * real `THIRD-PARTY-LICENSES.md` (the artifact is gitignored, so it is built
+ * here), every one of those addresses must be an anchor, the only element
+ * besides an allow-listed image that may carry an absolute URL.
+ */
+describe("the License pane's notices (#1815)", () => {
+  // Whole-tree work runs once, at describe scope (testing.md, #1818).
+  const html = ejs.render(
+    "<%- include('settings-window-license') %>",
+    { require: () => buildLicenseDataFromSources() },
+    { views: [partialsDir], filename: path.join(partialsDir, "_test.ejs") },
+  );
+  const outsidePre = html.replace(/<pre\b[^>]*>[\s\S]*?<\/pre>/g, "");
+  const anchors = [...outsidePre.matchAll(/<a\s[^>]*href="(https?:\/\/[^"]+)"/g)].map((m) => m[1]!);
+
+  it("links its components by anchors, at absolute addresses", () => {
+    // Fewer than one per component means the table lost its links, and the
+    // scan below would pass for want of anything to see.
+    expect(anchors.length).toBeGreaterThanOrEqual(10);
+  });
+
+  it("carries no absolute URL in any element but an anchor", () => {
+    expect(lines(findThirdPartyReferences(html, { allowedImages: ALLOWED_REMOTE_IMAGES }))).toEqual([]);
+  });
+
+  it("would be seen by the scan if those links were any other element", () => {
+    // The positive control: the same markup with each anchor turned into a
+    // `<link>` reports every address, so the empty scan above read them.
+    const asLinks = html.replace(/<a\s/g, "<link ");
+
+    expect(findThirdPartyReferences(asLinks).map(({ value }) => value)).toEqual(expect.arrayContaining(anchors));
   });
 });
 
