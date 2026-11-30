@@ -15,6 +15,9 @@ const NOTICES_FILE = "THIRD-PARTY-LICENSES.md";
 /** The factory every plugin config calls (#1349); it owns the license copy step. */
 const FACTORY_SOURCE = readFileSync(join(repoRoot, "packages", "plugin-build", "src", "plugin-rollup.mjs"), "utf-8");
 
+/** Where the factory's repo-anchored SOURCES live since #1815. */
+const SOURCES_SOURCE = readFileSync(join(repoRoot, "packages", "plugin-build", "src", "sources.mjs"), "utf-8");
+
 /**
  * [plugin package dir, shipped artifact folder name] pairs, discovered from the
  * committed plugin manifests (the same source the release bump uses) so a new
@@ -102,13 +105,15 @@ describe("shipped license files (#905)", () => {
     expect(FACTORY_SOURCE).toContain('name: "copy-license-files"');
     // Assert the actual copy invocation — source anchored to the repo root,
     // destination to the artifact root — not just the filenames appearing
-    // somewhere in the factory. `repoRoot` there is the factory's own anchor,
-    // and the two sources are named in its SOURCES (#1491).
-    expect(FACTORY_SOURCE).toContain(
+    // somewhere in the factory. The two sources are named in SOURCES (#1491),
+    // which lives in `sources.mjs` since #1815 so the License pane's generator
+    // can read the same paths; `repoRoot` there is anchored three levels up.
+    expect(FACTORY_SOURCE).toContain('import { SOURCES } from "./sources.mjs";');
+    expect(SOURCES_SOURCE).toContain(
       'const repoRoot = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), "../../..");',
     );
-    expect(FACTORY_SOURCE).toContain('licensePath: path.join(repoRoot, "LICENSE"),');
-    expect(FACTORY_SOURCE).toContain('thirdPartyLicensesPath: path.join(repoRoot, "THIRD-PARTY-LICENSES.md"),');
+    expect(SOURCES_SOURCE).toContain('licensePath: path.join(repoRoot, "LICENSE"),');
+    expect(SOURCES_SOURCE).toContain('thirdPartyLicensesPath: path.join(repoRoot, "THIRD-PARTY-LICENSES.md"),');
     expect(FACTORY_SOURCE).toMatch(/for \(const source of \[SOURCES\.licensePath, SOURCES\.thirdPartyLicensesPath\]\)/);
     expect(FACTORY_SOURCE).toMatch(/copyFileSync\(source, path\.join\(sdPluginDir, path\.basename\(source\)\)\)/);
   });
