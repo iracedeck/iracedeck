@@ -2,7 +2,7 @@
  * Test support for other packages' tests; never imported by production code.
  * Reached as `@iracedeck/deck-core/testing`.
  *
- * It carries three things:
+ * It carries:
  *
  * - The per-context ordering contract suite every deck adapter runs
  *   (`CONTEXT_EVENT_ORDER_SCENARIOS`, #1597) and the harness types an adapter's
@@ -19,6 +19,9 @@
  * - The REAL `ContextEventOrder` (#1761), for an action test that mocks the
  *   barrel and runs its events through the order an adapter runs them through,
  *   with each event's `isSuperseded` taken from its task's arrival token.
+ * - The REAL `CommonSettings` (#1850), for an action test that mocks the
+ *   barrel but must parse its settings through real zod, as a test of what
+ *   one invalid field does to the rest of a key's settings has to.
  *
  * Nothing here imports `vitest`, so deck-core's published code takes no test
  * dependency; the main barrel (`index.ts`) carries what production imports and
@@ -35,6 +38,7 @@ export {
   type ContextEventOrderPayload,
   type ContextEventOrderScenario,
 } from "./context-event-order-scenarios.js";
+export { CommonSettings } from "./common-settings.js";
 export { ContextEventOrder } from "./context-event-order.js";
 export { ContextSettings, type ContextSettingsUpdater } from "./context-settings.js";
 export { classifyDialRelease, createHoldPreview, NOOP_HOLD_PREVIEW } from "./dial-gesture.js";
