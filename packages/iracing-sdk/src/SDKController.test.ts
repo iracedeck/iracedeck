@@ -2133,12 +2133,51 @@ describe("SDKController pause state (#1759)", () => {
       });
     });
 
-    it("control: a frozen-tick read that leaves the view while running is deduped as before: only a pause's end passes", () => {
+    it("delivers a frozen-tick read that leaves the view while running, once, past the dedupe, after replay-entered", () => {
+      // Nothing was paused, so nothing told the engines anything: only the
+      // translator, hearing this read, can publish the leave and its teardown.
       connectLive();
 
       poll(garage(3));
 
-      expect(seen).toEqual(["replay-entered"]);
+      expect(seen).toEqual(["replay-entered", "sub:3"]);
+
+      // Still frozen in the same view: the dedupe holds again.
+      poll(garage(3), 3 * POLLS_TO_PAUSE);
+      expect(seen).toEqual(["replay-entered", "sub:3"]);
+    });
+
+    it("delivers a frozen-tick read that returns to the live view, once, past the dedupe, after replay-left", () => {
+      connectLive();
+      poll(garage(4));
+      poll(garage(4), 50);
+      seen.length = 0;
+
+      let polls = 0;
+
+      while (!seen.includes("replay-left")) {
+        poll(live(4));
+        polls++;
+
+        if (polls > 2 * (REPLAY_EXIT_GRACE_MS / TELEMETRY_INTERVAL_MS)) throw new Error("the replay was never left");
+      }
+
+      expect(seen).toEqual(["replay-left", "sub:4"]);
+
+      // The same frozen tick in the same view is deduped again.
+      poll(live(4), POLLS_TO_PAUSE - 1);
+      expect(seen).toEqual(["replay-left", "sub:4"]);
+    });
+
+    it("control: a repeated tick within one view is deduped, in the live view and in the garage", () => {
+      connectLive();
+      poll(live(3), 10);
+      expect(seen).toEqual([]);
+
+      poll(garage(4));
+      seen.length = 0;
+      poll(garage(4), 10);
+      expect(seen).toEqual([]);
     });
 
     describe("a read made off the poll in the garage (#1759 review)", () => {
@@ -2215,13 +2254,14 @@ describe("SDKController pause state (#1759)", () => {
 
       const returnedAt = Date.now();
 
-      expect(seen).toEqual(["replay-left"]);
+      // The read that returns to the view crosses a boundary, so it passes the dedupe.
+      expect(seen).toEqual(["replay-left", "sub:4"]);
 
       poll(live(4), POLLS_TO_PAUSE - 1);
       expect(pauses()).toEqual([]);
 
       poll(live(4));
-      expect(seen).toEqual(["replay-left", "pause:true"]);
+      expect(seen).toEqual(["replay-left", "sub:4", "pause:true"]);
       expect(Date.now() - returnedAt).toBe(SIM_PAUSE_THRESHOLD_MS);
     });
   });

@@ -154,7 +154,9 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
    * iRacing's `SessionTick` value at the last notified frame. We poll
    * faster than iRacing's native write rate (see TELEMETRY_INTERVAL_MS)
    * and skip notifying subscribers when the tick hasn't advanced, so each
-   * real iRacing frame produces exactly one downstream notification. Reset
+   * real iRacing frame produces exactly one downstream notification, save a
+   * read that crosses a replay boundary on a repeated tick, delivered once
+   * more so the subscribers see the view change (#1759). Reset
    * to `-1` on disconnect / stop so the next connection's first frame
    * always notifies.
    */
@@ -484,10 +486,11 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
    * last moment the replay was on screen, read before the step that drops
    * it. `getSessionInfo` is cached on the SDK by its update counter, so the
    * per-poll read costs a header check. Returns the first listener error held
-   * under `"rethrow"`, and whether this read ended a pause by leaving the
-   * live view, which `update()` delivers past its dedupe.
+   * under `"rethrow"`, and whether this read crossed a replay boundary
+   * (`replay-entered` or `replay-left`), which `update()` delivers past its
+   * dedupe.
    */
-  private stepFreshRead(telemetry: TelemetryData): { held: HeldError; endedPauseOutOfView: boolean } {
+  private stepFreshRead(telemetry: TelemetryData): { held: HeldError; crossedView: boolean } {
     const nowMs = Date.now();
     const lastShownAt = this.replayState.lastShownAt();
 
@@ -505,8 +508,9 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
     }
 
     const { inReplay } = this.replayState.read(nowMs);
+    const crossedView = inReplay !== this.lastInReplay;
 
-    if (inReplay !== this.lastInReplay) {
+    if (crossedView) {
       this.lastInReplay = inReplay;
       crossed.push(inReplay ? ["replay-entered", nowMs] : ["replay-left", Math.min(lastShownAt ?? nowMs, nowMs)]);
     }
@@ -520,9 +524,7 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
       held ??= boundaryHeld;
     }
 
-    // Out of the live view the rule is never paused, so a `false` edge decided
-    // there can only be the pause the view's leaving ended.
-    return { held, endedPauseOutOfView: pause.edge?.paused === false && this.lastInReplay };
+    return { held, crossedView };
   }
 
   /**
@@ -645,7 +647,7 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
     // a repeated tick carries the flag and the frozen clock too (#1324,
     // #1759), and a resume is told before the subscribers hear the advancing
     // tick.
-    const { held: steppedHeld, endedPauseOutOfView } = this.stepFreshRead(telemetry);
+    const { held: steppedHeld, crossedView } = this.stepFreshRead(telemetry);
 
     // Dedupe by iRacing's `SessionTick`. We poll faster than iRacing's
     // 60 Hz write rate (see TELEMETRY_INTERVAL_MS) so the same tick will
@@ -656,17 +658,20 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
     // the SDK headers) — we still notify so we don't silently break
     // legacy paths.
     //
-    // One read passes it with a repeated tick (#1759): the one that ended a
-    // pause by leaving the live view. The driver left the car while paused,
-    // iRacing still writing buffers with the frozen tick; the listeners have
-    // been told "running", and an engine's resume (the radar's loop, the
-    // spotter's timers) restarts from what the frozen sim showed unless the
-    // translator, in this same synchronous run, sees the view left and
-    // publishes the leave and its teardown. Deduped, that waited for the
-    // clock to run.
+    // A read that crosses a replay boundary passes it with a repeated tick,
+    // once (#1759): the debounced view changed on this read, so the
+    // translator must see it now, or the live-view edge and its teardown
+    // wait for the clock to run. Getting out of the car stalls the clock
+    // through the garage load, and no pause is decided out of the live
+    // view, so in that window nothing else silences the live audio. It also
+    // carries the read that ended a pause by leaving the view: the listeners
+    // have been told "running", and an engine's resume (the radar's loop,
+    // the spotter's timers) restarts from what the frozen sim showed unless
+    // the translator, in this same synchronous run, publishes the leave and
+    // its teardown. Repeated ticks within one view stay deduped.
     const tick = telemetry.SessionTick;
 
-    if (tick !== undefined && tick === this.lastSessionTick && !endedPauseOutOfView) {
+    if (tick !== undefined && tick === this.lastSessionTick && !crossedView) {
       return steppedHeld;
     }
 
