@@ -14,7 +14,7 @@
     "test:watch": "node ../../scripts/test-package.mjs --watch"
   },
   "dependencies": {
-    "@fastify/static": "10.1.12",
+    "@fastify/static": "11.0.0",
     "@fastify/websocket": "11.3.7",
     "@iracedeck/audio-assets": "workspace:*",
     "@iracedeck/audio-native": "workspace:*",
