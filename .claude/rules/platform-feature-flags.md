@@ -260,6 +260,21 @@ Every verb validates the variable before it writes anything, then rebuilds the t
 
 `scripts/dev-voice-root-guard.test.mjs` holds the build-time properties up: the marker is gitignored and untracked; no `.github/workflows/*.yml` mentions `IRACEDECK_DEV_VOICES`, since CI builds are release builds; the stage task exists, is an `audio-assets` script, declares the variable in `env`, hashes the marker and the resolver, is `cache: false` with no `outputs`, and depends on `@iracedeck/callout-script#build` rather than `^build`; and every plugin decides through the shared resolver, emits the key only through the conditional spread, hashes the marker, declares the variable, and depends on the stage task — discovering the plugin list from the committed manifests, so a fourth deck ecosystem is covered the day its package appears. Those are properties of the SOURCE, and a maintainer packing from a worktree with development mode on — by marker or by variable — is a different question, so **`node scripts/assert-release-build.mjs <bin/config.json>` is the first step of every plugin's `pack:plugin` script**: it exits 1, naming the key, the file, both sources of development mode and `pnpm dev:voices off` (which writes `voicePacksRoot: false`, winning over the variable), when the built folder about to be packed carries `devVoicePacksRoot` — presence, never value, since the key only ever arrives through that conditional spread. It reads the built config rather than the environment, so its check is unchanged by #1214. The same guard test pins the wiring.
 
+## `IRACEDECK_SIMULATE_NATIVE_BLOCK` — a simulated application-control block (#1694)
+
+A manual-test switch, not a flag: the plugin process reads it at runtime from the deck host's environment (`initCore`, through `src/simulated-native-block.ts` in `plugin-runtime`), so no build reads it and turbo hashes nothing for it. Its value names components, comma-separated: `iracing`, `audio`, `rasterizer` (case and whitespace ignored, unknown tokens ignored). Each named one's real status is replaced, after it was read, by a `load-failed` with the error `[simulated] An Application Control policy has blocked this file.`, so the text classifier decides `application-control`: the "Windows blocked" log line, banner and snapshot cause appear while the real addon still works (a simulated `rasterizer` does turn PNG rasterization off, as a real block would; a `disabled` one is left alone). A `WARN NativeAddons: IRACEDECK_SIMULATE_NATIVE_BLOCK is set in this pre-release build: …` line marks the run.
+
+**Honoured only in a pre-release build** — a plugin version with a `-` suffix (`-dev`, `-rc`), read as the `Build:` line reads it. A release version ignores it completely and logs nothing about it, so no shipped build reacts to a variable left set.
+
+```bat
+setx IRACEDECK_SIMULATE_NATIVE_BLOCK "iracing,rasterizer"
+rem then quit and restart the deck host from the Start menu, so it inherits the new environment
+setx IRACEDECK_SIMULATE_NATIVE_BLOCK ""
+rem clears it the same way: an empty value is ignored; restart the deck host again
+```
+
+Quote the value: unquoted, PowerShell passes `iracing,rasterizer` to `setx` as two arguments. `reg delete HKCU\Environment /v IRACEDECK_SIMULATE_NATIVE_BLOCK /f` removes the variable too, but unlike `setx` it does not tell Explorer the environment changed, so a deck host started from Explorer keeps seeing the old value until you sign out and back in.
+
 ## Related files
 
 - `@.claude/rules/svg-platform-compatibility.md` — resvg's SVG support baseline and the `pngRasterization` kill-switch caveat.

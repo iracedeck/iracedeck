@@ -32,6 +32,11 @@ import {
   nativeLoadLogLines,
 } from "../native-addons.js";
 import { diagnoseNativeLoadFailures, whenNativeLoadDiagnosed } from "../native-load-cause.js";
+import {
+  applySimulatedNativeBlock,
+  SIMULATE_NATIVE_BLOCK_ENV,
+  simulatedNativeBlockLine,
+} from "../simulated-native-block.js";
 import { readSmartAppControlState } from "../smart-app-control.js";
 import { registerStateSections } from "../state-sections.js";
 import type { Core, PluginHost } from "../types.js";
@@ -84,13 +89,12 @@ export function initCore(host: PluginHost): Core {
   // never waits on it; when it settles and finds an undecided failure blocked,
   // one follow-up line under the same logger says so. A healthy start reads
   // nothing. The settings phase raises the matching banners from the same diagnosis.
-  const nativeAddons: NativeAddonStatuses = {
-    iracing: getIRacingNativeLoadStatus(),
-    audio: getAudioNativeLoadStatus(),
-    rasterizer: __FEATURE_PNG_RASTERIZATION__ ? getResvgLoadStatus() : { kind: "disabled" },
-  };
-  const nativeLoadDiagnosis = diagnoseNativeLoadFailures(nativeAddons, () => readSmartAppControlState());
-  // One logger for the first lines and any follow-up, made only when there is a line to write.
+  //
+  // In a pre-release build only, `IRACEDECK_SIMULATE_NATIVE_BLOCK` replaces the
+  // named components' real statuses with a simulated application-control block,
+  // for manual testing (#1694); a WARN marks such a run, before the failure lines.
+  // A release version ignores the variable and logs nothing about it.
+  // One logger for the simulated mark, the first lines and any follow-up, made only when there is a line to write.
   let nativeLogger: ILogger | undefined;
   const writeNativeLoadLines = (lines: readonly NativeLoadLogLine[]): void => {
     if (lines.length === 0) return;
@@ -99,6 +103,22 @@ export function initCore(host: PluginHost): Core {
 
     for (const { level, message } of lines) nativeLogger[level](message);
   };
+  const simulation = applySimulatedNativeBlock(
+    {
+      iracing: getIRacingNativeLoadStatus(),
+      audio: getAudioNativeLoadStatus(),
+      rasterizer: __FEATURE_PNG_RASTERIZATION__ ? getResvgLoadStatus() : { kind: "disabled" },
+    },
+    process.env[SIMULATE_NATIVE_BLOCK_ENV],
+    readBuildInfo(adapter).pluginVersion,
+  );
+  const nativeAddons: NativeAddonStatuses = simulation.statuses;
+
+  if (simulation.simulated.length > 0) {
+    writeNativeLoadLines([{ level: "warn", message: simulatedNativeBlockLine(simulation.simulated) }]);
+  }
+
+  const nativeLoadDiagnosis = diagnoseNativeLoadFailures(nativeAddons, () => readSmartAppControlState());
 
   writeNativeLoadLines(nativeLoadLogLines(nativeAddons, nativeLoadDiagnosis.textCauses));
 

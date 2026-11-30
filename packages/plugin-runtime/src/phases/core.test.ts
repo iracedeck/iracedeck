@@ -2,7 +2,7 @@ import { LogLevel } from "@iracedeck/logger";
 import { readFileSync, writeFileSync } from "node:fs";
 import { arch, release } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { formatBuildLine } from "../build-info.js";
 import type { SmartAppControlState } from "../smart-app-control.js";
@@ -576,6 +576,69 @@ describe("initCore", () => {
       implement("getResvgLoadStatus", () => rasterizer);
 
       expect(initCore(createHost()).nativeAddons).toEqual({ iracing, audio, rasterizer });
+    });
+
+    describe("IRACEDECK_SIMULATE_NATIVE_BLOCK (#1694)", () => {
+      afterEach(() => vi.unstubAllEnvs());
+
+      /** A healthy start of `version`, with the switch naming `value`. */
+      function bootWithSwitch(version: string, value: string) {
+        implement("getPluginVersion", () => version);
+        implementLoadStatuses({ kind: "native" }, { kind: "native" });
+        implement("getResvgLoadStatus", () => ({ kind: "native" }));
+        vi.stubEnv("IRACEDECK_SIMULATE_NATIVE_BLOCK", value);
+        const { host, lines } = hostRecordingLines();
+
+        return { core: initCore(host), lines };
+      }
+
+      it("marks the run with a warn, then logs the application-control line, without a registry read", async () => {
+        const { core, lines } = bootWithSwitch("3.11.0-dev.0", "iracing");
+
+        // Before any microtask: both lines are written, the mark first.
+        expect(lines).toEqual([
+          [
+            "NativeAddons",
+            "warn",
+            "IRACEDECK_SIMULATE_NATIVE_BLOCK is set in this pre-release build: simulating a Windows application control block of iracing; the load failures below are simulated, not real",
+          ],
+          [
+            "NativeAddons",
+            "error",
+            "iRacing native addon (iracing_native.node) failed to load (blocked by Windows application control); iRacing will read as not running: [simulated] An Application Control policy has blocked this file.",
+          ],
+        ]);
+        expect(core.nativeAddons.iracing).toEqual({
+          kind: "load-failed",
+          error: "[simulated] An Application Control policy has blocked this file.",
+        });
+        expect(core.nativeLoadDiagnosis.causes).toEqual({ iracing: "application-control" });
+
+        await settled(core);
+        expect(smartAppControl.reads).toBe(0);
+        expect(lines).toHaveLength(2);
+      });
+
+      it("simulates the rasterizer too, at its warn level", () => {
+        const { core, lines } = bootWithSwitch("3.11.0-rc.1", "rasterizer");
+
+        expect(lines.map(([, level]) => level)).toEqual(["warn", "warn"]);
+        expect(core.nativeAddons.rasterizer.kind).toBe("load-failed");
+      });
+
+      it("does nothing and logs nothing in a release version", async () => {
+        const { core, lines } = bootWithSwitch("3.11.0", "iracing,audio,rasterizer");
+
+        await settled(core);
+
+        expect(lines).toEqual([]);
+        expect(core.nativeAddons).toEqual({
+          iracing: { kind: "native" },
+          audio: { kind: "native" },
+          rasterizer: { kind: "native" },
+        });
+        expect(smartAppControl.reads).toBe(0);
+      });
     });
   });
 
