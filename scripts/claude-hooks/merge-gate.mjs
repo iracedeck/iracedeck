@@ -21,9 +21,11 @@ import {
   has,
   literal,
   matchesAt,
+  pipeReading,
   plainValue,
   programStart,
   ranges,
+  readByNonPosixShell,
   segmentTokens,
   stringEnd,
   trustedIn,
@@ -161,9 +163,12 @@ const MERGE_AT = cmd(/gh\s+pr\s+merge\b/);
  * -exec`, or as the first word a fed shell runs (`bash -c 'gh pr merge 5'`,
  * `echo 'gh pr merge 5' | bash`). A mention as an argument is none: `echo gh
  * pr merge 1603`, a `git log -- gh pr merge 1603`, or a grep for it beside a
- * `bash $SCRIPT`, which used to move #1603's card.
+ * `bash $SCRIPT`, which used to move #1603's card. A command a shell with no
+ * `>|` may read is read with every `|` a pipe ({@link pipeReading}, #1821),
+ * a reading `checkBash` judged its merge in too.
  */
-export function firstMerge(command) {
+export function firstMerge(typed) {
+  const command = readByNonPosixShell(typed) ? pipeReading(typed) : typed;
   const { text, flat } = view(command);
   for (const m of matchesAt(command, MERGE_AT)) {
     // From the start of the program word, so its raw text is read whole (#1606).

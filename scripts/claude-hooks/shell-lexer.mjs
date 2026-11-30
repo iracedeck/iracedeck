@@ -1317,6 +1317,49 @@ export function clobberBar(t, i) {
 }
 
 /**
+ * `text` with the `>` of every `>|` ({@link clobberBar}) blanked, at the same
+ * length, so each of their `|` reads as a pipe, as it did before #1821: the
+ * reading of a shell that has no `>|`. cmd.exe and PowerShell escape a `>`
+ * with `^` and a backtick, which this lexer does not read as escapes, and
+ * the `|` after the escaped `>` is a pipe there (measured in pwsh); in fish
+ * `N>|` pipes that descriptor. Since every reader here, the rules' shapes
+ * included, reads `>|` as one operator, a command such a shell may read is
+ * judged once more in this reading and the stricter verdict stands
+ * ({@link readByNonPosixShell}, `checkBash`): blanking a `|` as one shell
+ * reads it can hide a command another shell runs, either way round.
+ */
+export function pipeReading(text) {
+  let out;
+  for (let i = text.indexOf("|"); i >= 0; i = text.indexOf("|", i + 1))
+    if (clobberBar(text, i)) (out ??= text.split(""))[i - 1] = " ";
+  return out ? out.join("") : text;
+}
+
+/**
+ * A program word some shell other than a POSIX one may read text for
+ * (#1821): cmd.exe and PowerShell (no `>|`), fish (`N>|` is a pipe there),
+ * and `su` and `parallel`, which run whatever shell the target user's or the
+ * environment's `$SHELL` names. bash, sh, zsh, dash and ksh read `>|` as one
+ * operator, and so do `watch` (`sh -c`), `trap` (the typing shell),
+ * `xargs sh -c` and `find -exec sh -c`.
+ */
+const NON_POSIX_WORD = /(?<![\w.-])(?:cmd|pwsh|powershell|fish|su|parallel)(?:\.exe)?(?![\w-])/i;
+
+/**
+ * Whether `command`, read as bash, holds a `>|` that a shell other than a
+ * POSIX one may read ({@link pipeReading}): it holds a `>|`, and names such a
+ * shell ({@link NON_POSIX_WORD}) in its raw text or, spelled any way
+ * (`p"w"sh`, `C:/…/pwsh.exe`), as a program word the view rewrites to its
+ * plain name. A mention counts too: erring to the second reading costs a
+ * false deny on a mixed command at worst. Text typed to PowerShell is read
+ * so whatever it names (`checkBash`).
+ */
+export function readByNonPosixShell(command) {
+  if (pipeReading(command) === command) return false;
+  return NON_POSIX_WORD.test(command) || NON_POSIX_WORD.test(view(command).text);
+}
+
+/**
  * One word of a command from where it is tried, sticky, past blanks: quotes and
  * escapes kept whole, ending at an operator character ({@link commandOf}) — a
  * redirect's own `&` (`<&3`, `2>&1`, `&>log`) and the `|` of `>|` (#1821) are

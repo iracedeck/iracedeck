@@ -154,4 +154,13 @@ describe("the post-hook's repository readers read past a >| redirection (#1821)"
     expect(repos(`GH_REPO=other/repo cat >| out.log | gh issue create --title x`)).toEqual([undefined]);
     expect(repos(`GH_REPO=other/repo cat >|| gh issue create --title x`)).toEqual([undefined]);
   });
+
+  // The second read on 93abba645: cmd.exe and PowerShell have no `>|`; the
+  // `|` after their escaped `>` is a pipe, so a `-R` past it is the next
+  // command's, as origin/master read it.
+  it("ends a create a shell with no >| runs at the pipe after its escaped >", () => {
+    expect(repos(`cmd /c "gh issue create --title x ^>| y -R other/repo"`)).toEqual([undefined]);
+    expect(repos("pwsh -Command 'gh issue create --title x `>| y -R other/repo'")).toEqual([undefined]);
+    expect(repos(`gh issue create --title x >| y -R other/repo; bash -c true`)).toEqual(["other/repo"]);
+  });
 });

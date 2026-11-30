@@ -43,12 +43,14 @@ import {
   maskInert,
   matchAt,
   matchesAt,
+  pipeReading,
   plainValue,
   POWERSHELL,
   powershellAsBash,
   powershellContinued,
   programStart,
   ranges,
+  readByNonPosixShell,
   readContinuations,
   refusedForms,
   resolveDir,
@@ -1417,6 +1419,13 @@ export function checkBash(command, ctx) {
       if (joined?.unsure) return UNSURE_CONTINUATION;
       if (joined !== undefined) readings.push(joined.text);
     }
+  // `>|` is one operator to a POSIX shell only (#1821): text typed to
+  // PowerShell, or a command handing text to cmd.exe, PowerShell, fish or a
+  // shell it cannot name, is read once more with every `|` a pipe, and the
+  // stricter verdict stands, since either reading can hide a command the
+  // other shows (`pipeReading`, `readByNonPosixShell`).
+  for (const r of [...readings])
+    if (powershell ? pipeReading(r) !== r : readByNonPosixShell(r)) readings.push(pipeReading(r));
   const distinct = [...new Set(readings)];
   if (distinct.length === 1) return read(distinct[0]);
   const verdicts = distinct.map(read);

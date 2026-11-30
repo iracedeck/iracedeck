@@ -1376,6 +1376,29 @@ describe("the | of >| is a redirection's, never a pipe (#1821)", () => {
       );
     expect(lexer.refusedForms(`bash <<< ':' >| out </dev/null`)).toEqual([]);
   });
+
+  // The second read on 93abba645: only a POSIX shell has `>|`.
+  it("blanks the > of every >| for the reading of a shell that has none, at the same length", () => {
+    expect(lexer.pipeReading("a >| b 2>|c >|| d")).toBe("a  | b 2 |c  || d");
+    expect(lexer.pipeReading("a >> | b \\>| c")).toBe("a >> | b \\>| c");
+    expect(lexer.pipeReading("a | b")).toBe("a | b");
+  });
+
+  it.each([
+    [`cmd /c "echo x ^>|gh pr merge 7"`, true],
+    [`CMD.EXE //c "echo x ^>|y"`, true],
+    ["pwsh -Command 'echo x `>|y'", true],
+    [`p"w"sh -Command 'echo x \`>|y'`, true],
+    [`"C:/Program Files/PowerShell/7/powershell.exe" -c 'x ^>|y'`, true],
+    [`fish -c 'x 2>|y'`, true],
+    [`su -c 'x >|y'`, true],
+    [`parallel 'x >|y' ::: a`, true],
+    [`bash -c 'x >|y'`, false],
+    [`sh -c 'x >|y'; zsh -c 'x >|y'; ksh -c 'x'; dash -c 'x'`, false],
+    [`watch 'x >|y'`, false],
+    [`cmd /c ver`, false],
+    [`echo x >| cmdline.txt`, false],
+  ])("readByNonPosixShell(%j) is %s", (command, yes) => expect(lexer.readByNonPosixShell(command)).toBe(yes));
 });
 
 // #1646: inside a shell-fed string the raw text was read one level deep, so a

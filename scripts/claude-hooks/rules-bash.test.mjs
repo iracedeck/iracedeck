@@ -6818,4 +6818,55 @@ describe("bash's noclobber redirection `>|` is one output redirection (#1821)", 
   it.each([">", ">|", "2>", "2>|"])("judges an unreadable env argument as an assignment past %s", (op) =>
     expect(deny(`env FOO=1 $X ${op} f git commit -m x`)).toMatch(/judged as `GIT_DIR=\$X`/),
   );
+
+  // The second read on 93abba645: `>|` is a POSIX shell's operator only.
+  // cmd.exe and PowerShell escape a `>` with `^` and a backtick, and the `|`
+  // after it is a pipe (measured in pwsh); fish pipes a descriptor with
+  // `N>|`; `su` and `parallel` run a shell the hook cannot name. Each is
+  // judged as origin/master judged it, in the reading with every `|` a pipe.
+  describe("a shell with no >| reads its | as a pipe", () => {
+    const PS = ctx({ shell: POWERSHELL });
+    const VITEST = /Run tests as `pnpm test <path>`/;
+    it.each([
+      [`cmd /c "echo x ^>|gh pr merge 7"`, OWN],
+      [`cmd //c "echo x ^>|gh pr merge 7 --admin"`, OWN],
+      [`cmd /c "echo x ^>|pnpm exec vitest"`, VITEST],
+      [`cmd /c "type nul ^>|bash"`, STOPPED],
+      [`pnpm exec cmd /c "echo x ^>|gh pr merge 7"`, OWN],
+      ["pwsh -Command 'echo x `>|gh pr merge 7'", OWN],
+      [`p"w"sh -Command 'echo x \`>|gh pr merge 7'`, OWN],
+      [`"C:/Program Files/PowerShell/7/pwsh.exe" -Command 'echo x \`>|gh pr merge 7'`, OWN],
+      [`fish -c 'echo x >|gh pr merge 7'`, OWN],
+      [`fish -c 'echo x 2>|gh pr merge 7'`, OWN],
+      [`su -c 'echo x >|gh pr merge 7'`, OWN],
+      [`parallel 'echo x >|gh pr merge 7' ::: a`, OWN],
+    ])("denies %s, typed to bash", (command, reason) => expect(deny(command)).toMatch(reason));
+
+    it.each([
+      [`cmd /c "echo x ^>|gh pr merge 7"`, OWN],
+      ["pwsh -Command 'echo x `>|gh pr merge 7'", OWN],
+      ["echo x `>|gh pr merge 7", OWN],
+      ["echo x >|gh pr merge 7", OWN],
+    ])("denies %s, typed to PowerShell", (command, reason) => expect(deny(command, PS)).toMatch(reason));
+
+    it("asks for a tag push after an escaped > in a cmd.exe string, under either tool", () => {
+      expect(asks(`cmd /c "echo x ^>|git push origin v1.2.3"`)).toMatch(/release/);
+      expect(asks(`cmd /c "echo x ^>|git push origin v1.2.3"`, PS)).toMatch(/release/);
+    });
+
+    it("keeps >| one operator where a POSIX shell reads it, and judges a mixed command both ways", () => {
+      for (const c of [
+        `bash -c 'echo x >|gh pr merge 7'`,
+        `sh -c 'echo x >|gh pr merge 7'`,
+        `watch 'echo x >|gh pr merge 7'`,
+        `echo x >| gh pr merge 7`,
+        `bash <<< ':' >| out </dev/null`,
+      ])
+        passes(c);
+      expect(stopped(`bash >| out <<< 'gh pr merge 1 --admin'`)).toContain("from a here-string");
+      // Read with every `|` a pipe, the here-string goes to `out`; read as bash reads it, to bash.
+      expect(stopped(`bash >| out <<< 'gh pr merge 1 --admin'; cmd /c ver`)).toContain("from a here-string");
+      expect(stopped(`bash -c 'bash >| out <<< "gh pr merge 1"'`, PS)).toMatch(STOPPED);
+    });
+  });
 });

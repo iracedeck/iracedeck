@@ -3,7 +3,7 @@
  * next" or "what the model must be told". The entry points in
  * `post-edit.mjs` / `post-bash.mjs` execute them.
  */
-import { BAR } from "./shell-lexer.mjs";
+import { BAR, pipeReading, readByNonPosixShell } from "./shell-lexer.mjs";
 
 /**
  * Generators whose committed output a freshness test guards. Editing the
@@ -289,8 +289,10 @@ export function mergeRepo(merge, envRepo) {
  * URL (`--web`) is judged by this alone (#1527).
  */
 export function issueCreateRepos(command, masked = command) {
-  const raw = String(command ?? "");
-  const text = String(masked ?? "");
+  // A shell with no `>|` reads its `|` as a pipe (`pipeReading`, #1821).
+  const pipes = readByNonPosixShell(String(command ?? ""));
+  const raw = pipes ? pipeReading(String(command ?? "")) : String(command ?? "");
+  const text = pipes ? pipeReading(String(masked ?? "")) : String(masked ?? "");
   return [...text.matchAll(/\bgh\s+issue\s+create\b/g)].map((m) => {
     const start = m.index + m[0].length;
     const stop = text.slice(start).search(CREATE_END);

@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { createGitFixture } from "../lib/git-fixture.mjs";
-import { classifyCheck, DEPENDABOT_COMMIT_AUTHOR, GITHUB_COMMITTER } from "./merge-gate.mjs";
+import { classifyCheck, DEPENDABOT_COMMIT_AUTHOR, firstMerge, GITHUB_COMMITTER } from "./merge-gate.mjs";
 import { checkBash } from "./rules-bash.mjs";
 import { POWERSHELL } from "./shell-lexer.mjs";
 
@@ -1936,5 +1936,14 @@ describe("a merge with a >| redirection (#1821)", () => {
     expect(deny(`gh pr -R o/r ${op} out merge 1 --admin`)).toMatch(AFTER);
     expect(deny(`gh -R o/r ${op} out pr merge 1 --admin`)).toMatch(AFTER);
     expect(deny(`gh -R o/r pr ${op} out merge 1 --admin`)).toMatch(AFTER);
+  });
+
+  // The second read on 93abba645: a shell with no `>|` reads its `|` as a
+  // pipe, so the post-hook finds the merge a cmd.exe or PowerShell string
+  // runs after an escaped `>`, as origin/master did; bash's `>|` stays one.
+  it("finds the merge a shell with no >| runs after its escaped >, and none after bash's >|", () => {
+    expect(firstMerge(`cmd /c "echo x ^>|gh pr merge 7 --squash"`)).toMatchObject({ ref: "7" });
+    expect(firstMerge("pwsh -Command 'echo x `>|gh pr merge 7 --squash'")).toMatchObject({ ref: "7" });
+    expect(firstMerge(`echo x >| gh pr merge 7 --squash`)).toBeUndefined();
   });
 });
