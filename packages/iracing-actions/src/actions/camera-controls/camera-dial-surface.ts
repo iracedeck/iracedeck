@@ -484,6 +484,13 @@ interface CameraDialContext {
    * push+turn cycles without also firing the press gesture on release.
    */
   rotatedWhilePressed: boolean;
+  /**
+   * The long-press threshold (ms) read once at the current press's dialDown
+   * (#1840): the hold timer and the release's classification both use it, so a
+   * threshold changed mid-hold cannot preview one kind of press and fire the
+   * other. Meaningful only while `pressStart` is set.
+   */
+  pressThresholdMs: number;
   /** Signature of the DISPLAYED readout at the last change-driven render. */
   lastRenderSig: string | null;
   /** Timestamp (ms) of the last change-driven feedback push (throttle gate). */
@@ -701,6 +708,8 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
     // here only DRAWS: at the threshold it previews what the release will do.
     ctx.pressStart = Date.now();
     ctx.rotatedWhilePressed = false;
+    // Read once, before the helper arms its timer from it (#1840).
+    ctx.pressThresholdMs = getDualPressThresholdMs();
     ctx.holdPreview.down();
   }
 
@@ -732,7 +741,8 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
       pressStartMs,
       nowMs: Date.now(),
       rotatedWhilePressed: ctx.rotatedWhilePressed,
-      thresholdMs: getDualPressThresholdMs(),
+      // The threshold the hold timer ran on, never one changed since the press.
+      thresholdMs: ctx.pressThresholdMs,
     });
 
     if (kind === "push-turn") return;
@@ -894,6 +904,8 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
       action,
       pressStart: 0,
       rotatedWhilePressed: false,
+      // Set at every dialDown; no release is classified before one.
+      pressThresholdMs: 0,
       lastRenderSig: null,
       lastChangeRenderAt: 0,
       preview: null,
@@ -908,7 +920,8 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
       ? createHoldPreview({
           onThreshold: () => this.showHoldPreview(created),
           onCancel: () => this.hideHoldPreview(created),
-          thresholdMs: () => getDualPressThresholdMs(),
+          // The press's own read (`down`), which the release classifies by too.
+          thresholdMs: () => created.pressThresholdMs,
         })
       : NOOP_HOLD_PREVIEW;
 

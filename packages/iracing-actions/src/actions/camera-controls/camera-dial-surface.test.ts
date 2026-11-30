@@ -30,36 +30,46 @@ import {
 } from "./camera-dial-surface.js";
 import { SUB_CAMERA_BINDING_KEY_LIST, SUB_CAMERA_BINDING_KEYS } from "./sub-camera-bindings.js";
 
-const { mockGroups, mockCameras, mockCarNumber, mockCarNumberByIdx, mockCarNumberRawByIdx, mockAllCars, mockMyCar } =
-  vi.hoisted(() => ({
-    // Mutable session lookups the SDK helper mocks read, so tests can flip
-    // in-session / out-of-session and change the focused car per case.
-    mockGroups: {
-      value: [
-        { groupNum: 1, groupName: "Nose" },
-        { groupNum: 9, groupName: "Cockpit" },
-        { groupNum: 12, groupName: "Chase" },
-      ] as Array<{ groupNum: number; groupName: string }>,
-    },
-    // The cameras getCamerasInGroup returns for the focused group (sub-camera mode).
-    mockCameras: { value: [] as Array<{ cameraNum: number; cameraName: string }> },
-    mockCarNumber: { value: "42" as string | null },
-    // When set, getCarNumberFromSessionInfo resolves per carIdx (race-position tests).
-    mockCarNumberByIdx: { value: null as Record<number, string> | null },
-    // When set, getCarNumberRawFromSessionInfo resolves per carIdx (race-position
-    // EXECUTION tests — the raw number is what focusCarNumber is dispatched with).
-    mockCarNumberRawByIdx: { value: null as Record<number, number> | null },
-    mockAllCars: {
-      value: [
-        { carIdx: 1, carNumber: "3", carNumberRaw: 3, userName: "a" },
-        { carIdx: 3, carNumber: "42", carNumberRaw: 42, userName: "b" },
-        { carIdx: 5, carNumber: "99", carNumberRaw: 99, userName: "c" },
-      ] as Array<{ carIdx: number; carNumber: string; carNumberRaw: number; userName: string }>,
-    },
-    // What the host's my-car reader (`myCarNumber`, the shared resolver in the
-    // action, #1806) names: the car Focus My Car switches to, or none.
-    mockMyCar: { value: null as string | null },
-  }));
+const {
+  mockGroups,
+  mockCameras,
+  mockCarNumber,
+  mockCarNumberByIdx,
+  mockCarNumberRawByIdx,
+  mockAllCars,
+  mockMyCar,
+  mockThresholdMs,
+} = vi.hoisted(() => ({
+  // Mutable session lookups the SDK helper mocks read, so tests can flip
+  // in-session / out-of-session and change the focused car per case.
+  mockGroups: {
+    value: [
+      { groupNum: 1, groupName: "Nose" },
+      { groupNum: 9, groupName: "Cockpit" },
+      { groupNum: 12, groupName: "Chase" },
+    ] as Array<{ groupNum: number; groupName: string }>,
+  },
+  // The cameras getCamerasInGroup returns for the focused group (sub-camera mode).
+  mockCameras: { value: [] as Array<{ cameraNum: number; cameraName: string }> },
+  mockCarNumber: { value: "42" as string | null },
+  // When set, getCarNumberFromSessionInfo resolves per carIdx (race-position tests).
+  mockCarNumberByIdx: { value: null as Record<number, string> | null },
+  // When set, getCarNumberRawFromSessionInfo resolves per carIdx (race-position
+  // EXECUTION tests — the raw number is what focusCarNumber is dispatched with).
+  mockCarNumberRawByIdx: { value: null as Record<number, number> | null },
+  mockAllCars: {
+    value: [
+      { carIdx: 1, carNumber: "3", carNumberRaw: 3, userName: "a" },
+      { carIdx: 3, carNumber: "42", carNumberRaw: 42, userName: "b" },
+      { carIdx: 5, carNumber: "99", carNumberRaw: 99, userName: "c" },
+    ] as Array<{ carIdx: number; carNumber: string; carNumberRaw: number; userName: string }>,
+  },
+  // What the host's my-car reader (`myCarNumber`, the shared resolver in the
+  // action, #1806) names: the car Focus My Car switches to, or none.
+  mockMyCar: { value: null as string | null },
+  // The plugin-wide long-press threshold, mutable so a test can change it mid-hold (#1840).
+  mockThresholdMs: { value: 500 },
+}));
 
 vi.mock("@iracedeck/deck-core", async () => {
   // The REAL hold-preview helper (#1120): the timer/threshold/revert behaviour
@@ -80,7 +90,7 @@ vi.mock("@iracedeck/deck-core", async () => {
 
       return args.nowMs - args.pressStartMs >= (args.thresholdMs ?? 500) ? "long" : "short";
     },
-    getDualPressThresholdMs: () => 500,
+    getDualPressThresholdMs: () => mockThresholdMs.value,
     STREAM_DOCK_KNOB_CANVAS: { id: "stream-dock-knob", width: 176, height: 112 },
     applyBindingWarning: vi.fn((content: string) => `${content}<binding-warning/>`),
     escapeXml: (str: string) => str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"),
@@ -220,6 +230,7 @@ beforeEach(() => {
   mockCarNumberByIdx.value = null;
   mockCarNumberRawByIdx.value = null;
   mockMyCar.value = null;
+  mockThresholdMs.value = 500;
   mockAllCars.value = [
     { carIdx: 1, carNumber: "3", carNumberRaw: 3, userName: "a" },
     { carIdx: 3, carNumber: "42", carNumberRaw: 42, userName: "b" },
@@ -2529,6 +2540,34 @@ describe("CameraDialSurface", () => {
       expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
       expect(decodeLast(ctx)).not.toContain("data-pending-bar");
     });
+
+    it.each<[string, number, number, boolean]>([
+      ["a longer threshold set mid-hold leaves a release past the press's threshold long", 500, 1000, true],
+      ["a shorter threshold set mid-hold leaves a release before the press's threshold short", 1000, 500, false],
+    ])(
+      "%s: the timer and the release use the threshold read at the press (#1840)",
+      async (_n, atPress, later, long) => {
+        const { surface, ctx, settings, host } = await heldDial(
+          "hp5l",
+          {},
+          makeHost({ getTelemetry: vi.fn(() => PLAYER_TELEMETRY as never) }),
+        );
+
+        mockThresholdMs.value = atPress;
+        surface.down(ctx as never, settings);
+        mockThresholdMs.value = later;
+        vi.advanceTimersByTime(600);
+        await vi.advanceTimersByTimeAsync(0);
+
+        // The preview shows exactly when the release would be long.
+        expect(ctx.setDialCanvas).toHaveBeenCalledTimes(long ? 1 : 0);
+
+        await surface.up("hp5l");
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(host.focusMyCar).toHaveBeenCalledTimes(long ? 1 : 0);
+      },
+    );
 
     it("ends a followed hold with a settings change: a later tick shows no preview (#1806)", async () => {
       mockMyCar.value = null;

@@ -2025,6 +2025,30 @@ describe("ReplayControlDialSurface", () => {
       expect(mocks.setPlaySpeed).not.toHaveBeenCalled();
     });
 
+    it.each<[string, number, number, boolean]>([
+      ["a longer threshold set mid-hold leaves a release past the press's threshold long", 500, 1_000, true],
+      ["a shorter threshold set mid-hold leaves a release before the press's threshold short", 1_000, 500, false],
+    ])(
+      "%s: the timer and the release use the threshold read at the press (#1840)",
+      async (_n, atPress, later, long) => {
+        const { surface, ctx, d } = await onScreen(speed(4));
+
+        mocks.thresholdMs.value = atPress;
+        surface.down(ctx as never, d);
+        mocks.thresholdMs.value = later;
+        await vi.advanceTimersByTimeAsync(600);
+
+        // The preview shows exactly when the release would be long.
+        expect(lastBox(ctx).includes("data-pending-bar")).toBe(long);
+
+        await surface.up(ctx.id);
+
+        // Long: Set 1x and Play. Short: Play/Pause.
+        expect(mocks.setPlaySpeed).toHaveBeenCalledTimes(long ? 1 : 0);
+        expect(mocks.pause).toHaveBeenCalledTimes(long ? 0 : 1);
+      },
+    );
+
     it("push + turn steps like a plain turn and its release fires nothing", async () => {
       const { surface, ctx, d } = await onScreen(speed(1));
 

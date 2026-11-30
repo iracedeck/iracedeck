@@ -532,6 +532,13 @@ interface ReplayControlDialContext {
   /** Whether the dial was turned while held during the current press: the release then fires nothing. */
   rotatedWhilePressed: boolean;
   /**
+   * The long-press threshold (ms) read once at the current press's dialDown
+   * (#1840): the hold timer and the release's classification both use it, so a
+   * threshold changed mid-hold cannot preview one kind of press and fire the
+   * other. Meaningful only while `pressStart` is set.
+   */
+  pressThresholdMs: number;
+  /**
    * The long-press outcome the screen is previewing (#1120), or null. Read by
    * every render and part of the displayed signature, so a tick mid-hold
    * redraws it instead of wiping it, and the revert is an ordinary render.
@@ -1108,6 +1115,8 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
     // Record the press; fire nothing — press versus long press is classified at release.
     ctx.pressStart = Date.now();
     ctx.rotatedWhilePressed = false;
+    // Read once, before the helper arms its timer from it (#1840).
+    ctx.pressThresholdMs = getDualPressThresholdMs();
     // The one timer armed here only draws (#1120).
     ctx.holdPreview.down();
   }
@@ -1140,7 +1149,8 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
       pressStartMs,
       nowMs: Date.now(),
       rotatedWhilePressed: ctx.rotatedWhilePressed,
-      thresholdMs: getDualPressThresholdMs(),
+      // The threshold the hold timer ran on, never one changed since the press.
+      thresholdMs: ctx.pressThresholdMs,
     });
 
     if (kind === "push-turn") return;
@@ -1485,6 +1495,8 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
       io: this.dialIo(action.id, () => this.contextsState.get(action.id) === created),
       pressStart: 0,
       rotatedWhilePressed: false,
+      // Set at every dialDown; no release is classified before one.
+      pressThresholdMs: 0,
       preview: null,
       holdPassed: false,
       holdPreviewDrawn: false,
@@ -1502,8 +1514,8 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
     // The real helper only where the extended gestures exist (#1120).
     created.holdPreview = __FEATURE_DIAL_EXTENDED_GESTURES__
       ? createHoldPreview({
-          // The same threshold the release classifier reads, read at press time.
-          thresholdMs: () => getDualPressThresholdMs(),
+          // The press's own read (`down`), which the release classifies by too.
+          thresholdMs: () => created.pressThresholdMs,
           onThreshold: () => this.showHoldPreview(created),
           onCancel: () => this.revertHoldPreview(created),
         })
