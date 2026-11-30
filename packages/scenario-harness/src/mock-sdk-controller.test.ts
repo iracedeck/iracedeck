@@ -731,6 +731,58 @@ describe("MockSDKController", () => {
       expect(log.at(-1)).toBe("tick 1");
     });
 
+    // Amended 2026-11-30: a garage load stalled SessionTick past the threshold
+    // and read as a pause. The mock steps the rule in the view its replay
+    // state reads, as the real controller does.
+    describe("out of the live view", () => {
+      it("Pause sim with the replay view on decides no pause, however long it holds the clock", () => {
+        const { controller, log } = clocked();
+
+        controller.mutateTelemetry({ IsReplayPlaying: true });
+        controller.tickOnce();
+        controller.setSimClockPaused(true);
+        tickFor(controller, 3 * SIM_PAUSE_THRESHOLD_MS);
+
+        expect(log).not.toContain("paused");
+        expect(controller.getState()).toMatchObject({ simClockPaused: true, simPaused: false });
+      });
+
+      it("a pause ends on a replay-view tick whose clock is still held, and no subscriber hears that frozen tick", () => {
+        const { controller, log } = clocked();
+
+        controller.setSimClockPaused(true);
+        tickFor(controller, SIM_PAUSE_THRESHOLD_MS);
+        log.length = 0;
+
+        controller.mutateTelemetry({ IsReplayPlaying: true });
+        controller.tickOnce();
+
+        expect(log).toEqual(["running"]);
+        expect(controller.getPauseState().paused).toBe(false);
+      });
+
+      it("back in the live view, the clock still held, the pause comes half a second after the view returns", () => {
+        const { controller, log } = clocked();
+
+        controller.mutateTelemetry({ IsReplayPlaying: true });
+        controller.tickOnce();
+        controller.setSimClockPaused(true);
+        tickFor(controller, 1_000);
+        controller.mutateTelemetry({ IsReplayPlaying: false });
+
+        // The replay state holds the view through its exit grace.
+        tickFor(controller, REPLAY_EXIT_GRACE_MS);
+        expect(controller.getReplayState().inReplay).toBe(false);
+        expect(log).not.toContain("paused");
+
+        tickFor(controller, SIM_PAUSE_THRESHOLD_MS - 100);
+        expect(log).not.toContain("paused");
+
+        tickFor(controller, 100);
+        expect(log).toEqual(["tick 2", "paused"]);
+      });
+    });
+
     it("control: without sessionClock the mock writes no SessionTick, and Pause sim refuses, naming why", () => {
       vi.useFakeTimers();
       const controller = new MockSDKController();
