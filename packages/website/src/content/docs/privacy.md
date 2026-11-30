@@ -26,7 +26,7 @@ When it is on, iRaceDeck sends two kinds of report, kept apart on purpose:
 - **A daily summary**, under a random ID made on your computer. The ID is made from nothing about you, your computer or your iRacing account, but because one ID ties your summaries together from day to day, this data is **pseudonymous**, not anonymous.
 - **A short note after each session**, with no ID of any kind. Session notes are **anonymous**.
 
-Which keys you press, which dials you turn and which callouts you hear are counted **only in the daily summary**, split by how long the sessions they happened in were, and **never in a session note**. The daily summary never names a track, a car or the kind of event. So the two cannot be matched up by what you did: the most a summary and a note can have in common is the kind of session and its scheduled length in the same week, which for all but the rarest sessions thousands of other sessions share.
+Which keys you press, which dials you turn and which callouts you hear are counted **only in the daily summary**, split by how long the sessions they happened in were, and **never in a session note**. The daily summary never names a track, a car or the kind of event. So the two cannot be matched up by what you did: the most a summary and a note can have in common is the kind of session and the range its scheduled length falls in, in the same week, which for all but the rarest sessions thousands of other sessions share.
 
 Reports are collected on your computer and sent once a day, in the background, never while you are in a session. If iracedeck.com cannot be reached, iRaceDeck quietly tries again the next day; anything older than a week is thrown away unsent. If iRaceDeck ever needs to stop collecting, iracedeck.com can pause it until your next update, and the setting then says so. If a later version wants to collect a new kind of data, sharing turns itself off and iRaceDeck asks you again.
 
@@ -40,14 +40,14 @@ One per day on which iRaceDeck ran with sharing on. It holds:
 - **Your decks** (`devices`): each deck model and how many of it were connected, never a deck's serial number or ID.
 - **Your layout** (`layout`): for each action and mode, how many keys or dials it was on.
 - **Presses** (`presses`), **dial turns** (`dialTicks`) and **Race Engineer callouts heard** (`callouts`): counted per action and mode (per callout for callouts), each split by the scheduled length of the session it happened in, or outside any session.
-- **Time** (`minutes`): how long iRaceDeck ran and how long iRacing was connected, each rounded to the nearest half hour.
+- **Time** (`minutes`): how long iRaceDeck ran and how long iRacing was connected, each rounded to the nearest 5 minutes.
 - **Sessions** (`sessions`): how many sessions you had that day, counted by kind (practice, qualifying, race and so on) and, separately, by scheduled length; never by kind of event, and never which track or car.
 - **Habits** (`traits`): over the last 28 days, your usual race length (sprint, mid-length or endurance), the usual kind of event (official, league, hosted or AI) and whether you race solo or in a team; each reads "none" until it has seen at least five sessions.
 - **Settings** (`settings`, `actionSettings`): the settings that are an on/off switch, a choice from a fixed list, or a number from a small fixed range such as a volume; for your keys' settings, only how many keys hold each value. A setting you type text into is never included, whatever it holds.
 - **Key bindings** (`bindings`): for each binding iRaceDeck knows, only whether it is unbound, set to a keyboard key or set to SimHub; never which key.
 - **The Race Engineer's voice** (`voicePack`): which official voice pack and voice, "custom" for one of your own, or "none".
 - **Units** (`displayUnits`): whether iRacing shows metric or imperial units.
-- **How iRaceDeck's built-in Windows components loaded** (`nativeAddons`).
+- **How iRaceDeck's built-in Windows components loaded** (`nativeAddons`): for each one, whether it loaded, was blocked by Windows, failed to load or is turned off in this build.
 - **Errors** (`errors`): how many times each kind of internal error happened, by a name iRaceDeck's own code gives it; never an error message, a file path or anything from a log.
 
 ## The session note
@@ -59,7 +59,7 @@ One per sim session you were in for at least two minutes. A session in which you
 - **The kind of event** (`eventType`): official, hosted, league, AI, test drive, or other.
 - **The kind of session** (`kind`): practice, qualifying, race, test, replay, or other.
 - **Team or solo** (`team`).
-- **Scheduled length** (`scheduled`): a range such as 20 to 45 minutes or over six hours, or "laps only", or "unlimited".
+- **Scheduled length** (`scheduled`): in 5-minute steps, or "laps only", or "unlimited".
 - **Driven length** (`driven`): the same ranges, for how long your car was on track, or "none" under a minute.
 - **The track** (`track`): the sim's own ID for the track, its name and its configuration.
 - **The car** (`car`, `carClass`): the sim's own ID for your car and its class.

@@ -55,7 +55,7 @@
         },
         {
           "type": "paragraph",
-          "html": "Which keys you press, which dials you turn and which callouts you hear are counted <strong>only in the daily summary</strong>, split by how long the sessions they happened in were, and <strong>never in a session note</strong>. The daily summary never names a track, a car or the kind of event. So the two cannot be matched up by what you did: the most a summary and a note can have in common is the kind of session and its scheduled length in the same week, which for all but the rarest sessions thousands of other sessions share."
+          "html": "Which keys you press, which dials you turn and which callouts you hear are counted <strong>only in the daily summary</strong>, split by how long the sessions they happened in were, and <strong>never in a session note</strong>. The daily summary never names a track, a car or the kind of event. So the two cannot be matched up by what you did: the most a summary and a note can have in common is the kind of session and the range its scheduled length falls in, in the same week, which for all but the rarest sessions thousands of other sessions share."
         },
         {
           "type": "paragraph",
@@ -79,14 +79,14 @@
             "<strong>Your decks</strong> (<code>devices</code>): each deck model and how many of it were connected, never a deck's serial number or ID.",
             "<strong>Your layout</strong> (<code>layout</code>): for each action and mode, how many keys or dials it was on.",
             "<strong>Presses</strong> (<code>presses</code>), <strong>dial turns</strong> (<code>dialTicks</code>) and <strong>Race Engineer callouts heard</strong> (<code>callouts</code>): counted per action and mode (per callout for callouts), each split by the scheduled length of the session it happened in, or outside any session.",
-            "<strong>Time</strong> (<code>minutes</code>): how long iRaceDeck ran and how long iRacing was connected, each rounded to the nearest half hour.",
+            "<strong>Time</strong> (<code>minutes</code>): how long iRaceDeck ran and how long iRacing was connected, each rounded to the nearest 5 minutes.",
             "<strong>Sessions</strong> (<code>sessions</code>): how many sessions you had that day, counted by kind (practice, qualifying, race and so on) and, separately, by scheduled length; never by kind of event, and never which track or car.",
             "<strong>Habits</strong> (<code>traits</code>): over the last 28 days, your usual race length (sprint, mid-length or endurance), the usual kind of event (official, league, hosted or AI) and whether you race solo or in a team; each reads &quot;none&quot; until it has seen at least five sessions.",
             "<strong>Settings</strong> (<code>settings</code>, <code>actionSettings</code>): the settings that are an on/off switch, a choice from a fixed list, or a number from a small fixed range such as a volume; for your keys' settings, only how many keys hold each value. A setting you type text into is never included, whatever it holds.",
             "<strong>Key bindings</strong> (<code>bindings</code>): for each binding iRaceDeck knows, only whether it is unbound, set to a keyboard key or set to SimHub; never which key.",
             "<strong>The Race Engineer's voice</strong> (<code>voicePack</code>): which official voice pack and voice, &quot;custom&quot; for one of your own, or &quot;none&quot;.",
             "<strong>Units</strong> (<code>displayUnits</code>): whether iRacing shows metric or imperial units.",
-            "<strong>How iRaceDeck's built-in Windows components loaded</strong> (<code>nativeAddons</code>).",
+            "<strong>How iRaceDeck's built-in Windows components loaded</strong> (<code>nativeAddons</code>): for each one, whether it loaded, was blocked by Windows, failed to load or is turned off in this build.",
             "<strong>Errors</strong> (<code>errors</code>): how many times each kind of internal error happened, by a name iRaceDeck's own code gives it; never an error message, a file path or anything from a log."
           ]
         }
@@ -107,7 +107,7 @@
             "<strong>The kind of event</strong> (<code>eventType</code>): official, hosted, league, AI, test drive, or other.",
             "<strong>The kind of session</strong> (<code>kind</code>): practice, qualifying, race, test, replay, or other.",
             "<strong>Team or solo</strong> (<code>team</code>).",
-            "<strong>Scheduled length</strong> (<code>scheduled</code>): a range such as 20 to 45 minutes or over six hours, or &quot;laps only&quot;, or &quot;unlimited&quot;.",
+            "<strong>Scheduled length</strong> (<code>scheduled</code>): in 5-minute steps, or &quot;laps only&quot;, or &quot;unlimited&quot;.",
             "<strong>Driven length</strong> (<code>driven</code>): the same ranges, for how long your car was on track, or &quot;none&quot; under a minute.",
             "<strong>The track</strong> (<code>track</code>): the sim's own ID for the track, its name and its configuration.",
             "<strong>The car</strong> (<code>car</code>, <code>carClass</code>): the sim's own ID for your car and its class."
