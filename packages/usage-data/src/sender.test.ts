@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -87,8 +89,37 @@ describe("the request", () => {
       credentials: "omit",
       headers: { "content-type": "application/json" },
       signal,
+      redirect: "error",
     });
     expect(request.body).toEqual(ENVELOPE);
+  });
+
+  it("never follows a redirect: a 307 to another origin fails and the body never reaches it", async () => {
+    let elsewhere = 0;
+    const target = createServer((_req, res) => {
+      elsewhere += 1;
+      res.writeHead(200, { "content-type": "application/json" }).end('{"accepted":true}');
+    });
+    const redirecting = createServer((_req, res) => {
+      const { port } = target.address() as AddressInfo;
+
+      res.writeHead(307, { location: `http://127.0.0.1:${port}/api/usage/report` }).end();
+    });
+
+    await Promise.all([target, redirecting].map((s) => new Promise<void>((r) => s.listen(0, "127.0.0.1", r))));
+
+    try {
+      const { port } = redirecting.address() as AddressInfo;
+      const outcome = await createUsageSender({ fetch: globalThis.fetch }).sendReport(
+        `http://127.0.0.1:${port}/api/usage/report`,
+        ENVELOPE,
+      );
+
+      expect(outcome.kind).toBe("failed");
+      expect(elsewhere).toBe(0);
+    } finally {
+      await Promise.all([target, redirecting].map((s) => new Promise((r) => s.close(r))));
+    }
   });
 
   it("an erase request carries the ids", async () => {

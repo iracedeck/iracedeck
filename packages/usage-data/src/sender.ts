@@ -10,7 +10,9 @@
  *   with one debug line and nothing is sent.
  * - **How.** `fetch` (injected) with a 20-second deadline
  *   ({@link SEND_TIMEOUT_MS}, `abortAfter`), no cookies
- *   (`credentials: "omit"`), the response read with `readCappedJson` under
+ *   (`credentials: "omit"`), no redirect followed (`redirect: "error"`: a
+ *   307 or 308 would re-post the body to another origin, so it fails), the
+ *   response read with `readCappedJson` under
  *   {@link MAX_RESPONSE_BYTES} and parsed with `UsageResponseSchema`.
  * - **Outcomes.** Each request ends in one {@link SendOutcome}; nothing here
  *   throws. What an outcome does to the queue is the service's.
@@ -162,6 +164,8 @@ export function createUsageSender(options: UsageSenderOptions): UsageSender {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
         credentials: "omit",
+        // A redirect would carry the same body to wherever it points; it fails instead.
+        redirect: "error",
         signal: signalAfter(SEND_TIMEOUT_MS),
       });
     } catch (error: unknown) {
