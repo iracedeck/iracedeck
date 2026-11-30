@@ -21,6 +21,7 @@ import type {
   SettingsWindowOpenOptions,
 } from "@iracedeck/settings-window";
 import type { TrackStore } from "@iracedeck/track-store";
+import type { UsageSim } from "@iracedeck/usage-data";
 import type { VoicePackInstaller, VoicePackLaunchStep, VoicePackService } from "@iracedeck/voice-packs";
 
 import type { NativeAddonStatuses } from "./native-addons.js";
@@ -143,14 +144,17 @@ export interface TrackData {
 }
 
 /**
- * Phase 3's handoff (#1378, #1500): the running sim, read through two
- * interfaces — the Race Engineer's `runtime` and the host extension's `host` —
- * and the camera catalog (#1653), which the settings window removes from and
- * the services phase records into and publishes.
+ * Phase 3's handoff (#1378, #1500, #1814): the running sim, read through three
+ * interfaces — the Race Engineer's `runtime`, the host extension's `host` and
+ * the usage data client's `usage` — and the camera catalog (#1653), which the
+ * settings window removes from and the services phase records into and
+ * publishes.
  */
 export interface Sim {
   readonly runtime: SimRuntime;
   readonly host: HostSim;
+  /** What the usage data client reads of the sim (#1814, spec §5.4); `initUsageData` takes it. */
+  readonly usage: UsageSim;
   readonly cameraCatalog: CameraCatalogService;
 }
 
