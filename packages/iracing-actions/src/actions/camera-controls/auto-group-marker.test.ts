@@ -2,7 +2,7 @@ import { AUTO_BADGE_ATTRIBUTE } from "@iracedeck/icon-composer";
 import { describe, expect, it } from "vitest";
 
 import type { DialBoxColors } from "../../shared/dial-box.js";
-import { AUTO_GROUP_MARKER_SIZE, renderAutoGroupMarker } from "./auto-group-marker.js";
+import { renderAutoGroupMarker } from "./auto-group-marker.js";
 
 // The two dial screens Camera Controls draws on (deck-core's SD_PLUS_STRIP_CANVAS
 // and STREAM_DOCK_KNOB_CANVAS), by size: the marker module takes only a size.
@@ -84,7 +84,7 @@ describe("renderAutoGroupMarker", () => {
     const badge = parse(fragment);
 
     expect(fragment.startsWith('<g data-auto-group-marker="on"')).toBe(true);
-    expect(badge.size).toBe(AUTO_GROUP_MARKER_SIZE);
+    expect(badge.size).toBe(16);
     expect(badge.inner).toMatch(/<text [^>]*>A<\/text>/);
   });
 
