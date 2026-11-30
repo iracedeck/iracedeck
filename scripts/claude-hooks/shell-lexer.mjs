@@ -449,8 +449,11 @@ export function maskInert(command) {
           if (read) topText[from] = "_";
           else if (!(ch === ")" && depth === 0)) blank(topText, from, i);
         }
-        atWord = " \t\n;&|()".includes(ch);
-        if (";&|(\n".includes(ch)) cmdPos = true;
+        // The `|` of `>|` is read as its `>` is (#1821): the word after it is
+        // the target, at no command position.
+        const op = ch === "|" && clobberBar(s, from) ? ">" : ch;
+        atWord = " \t\n;&|()".includes(op);
+        if (";&|(\n".includes(op)) cmdPos = true;
         continue;
       }
       if (!close && !(atWord && ch === "#")) blank(topText, from, i);
@@ -1291,13 +1294,37 @@ function readOption(spec, w) {
 }
 
 /**
+ * The `>` that makes the `|` after it part of bash's `>|`, the noclobber
+ * override output redirection (`N>|` too), as a lookbehind's body (#1821): a
+ * `>` no backslash escapes, an even run of backslashes before it (`\\>|` is
+ * a backslash and `>|`), and that ends none of `>>`, `<>` and `&>`, which
+ * bash reads before a `|` as an operator and a pipe (a syntax error,
+ * measured), as it reads `>&|`. Bash tokenizes `>||` as `>|` and a pipe.
+ * Exact on raw, masked and top-level text alike, since a mask blanks a quoted
+ * or escaped `>` to no `>`.
+ */
+const CLOBBER_GT = String.raw`(?:(?:^|[^\\<>&])|(?:^|[^\\])(?:\\\\)+)>`;
+/** The `|` of a `>|` ({@link CLOBBER_GT}): a redirection's, never a pipe. */
+export const CLOBBER_BAR = String.raw`(?<=${CLOBBER_GT})\|`;
+/** A `|` that is no `>|`'s ({@link CLOBBER_BAR}): a pipe, or half of `||`. */
+export const BAR = String.raw`(?<!${CLOBBER_GT})\|`;
+const CLOBBER_BAR_AT = new RegExp(CLOBBER_BAR, "y");
+/** Whether the character at `i` of `t` is the `|` of a `>|` ({@link CLOBBER_BAR}, #1821). */
+export function clobberBar(t, i) {
+  if (t[i] !== "|") return false;
+  CLOBBER_BAR_AT.lastIndex = i;
+  return CLOBBER_BAR_AT.test(t);
+}
+
+/**
  * One word of a command from where it is tried, sticky, past blanks: quotes and
  * escapes kept whole, ending at an operator character ({@link commandOf}) — a
- * redirect's own `&` (`<&3`, `2>&1`, `&>log`) is part of its word, not a
- * background job's. {@link commandWordEnd} carries a word on through a
- * substitution, which this stops at.
+ * redirect's own `&` (`<&3`, `2>&1`, `&>log`) and the `|` of `>|` (#1821) are
+ * part of its word, not a background job's or a pipe's. {@link
+ * commandWordEnd} carries a word on through a substitution, which this stops
+ * at.
  */
-const WORD_PIECES = String.raw`(?:"(?:[^"\\]|\\[\s\S])*"|'[^']*'|\\[\s\S]|[<>]&|&>|[^\s"'\\;&|()\x60])+`;
+const WORD_PIECES = String.raw`(?:"(?:[^"\\]|\\[\s\S])*"|'[^']*'|\\[\s\S]|[<>]&|&>|${CLOBBER_BAR}|[^\s"'\\;&|()\x60])+`;
 const COMMAND_WORD = new RegExp(String.raw`[ \t]*(${WORD_PIECES})`, "y");
 /** The rest of a word from where it is tried, sticky, no blanks first ({@link commandWordEnd}). */
 const WORD_REST = new RegExp(WORD_PIECES, "y");
@@ -1989,8 +2016,9 @@ export function ansiOpen(s, i) {
  * ({@link fedStarts}): `quotes`, each quoted string as `[open, close]`
  * (the indices of its quotes; an ANSI-C `$'…'` string's open is its `'`,
  * and a `\'` in it closes nothing), `pipelines`, each a list of its stages as
- * `[start, end)`, split at an unquoted `|` or `|&` and ended by `;`, `&&`,
- * `||`, a lone `&` or a newline, and `pipes`, the index of each such `|`.
+ * `[start, end)`, split at an unquoted `|` (never the `|` of `>|`, #1821)
+ * or `|&` and ended by `;`, `&&`, `||`, a lone `&` or a newline, and
+ * `pipes`, the index of each such `|`.
  */
 function pipelinesOf(command, a, b) {
   const quotes = [];
@@ -2017,6 +2045,8 @@ function pipelinesOf(command, a, b) {
       while (k < b && command[k] !== c) k += escapes && command[k] === "\\" ? 2 : 1;
       quotes.push([i, k]);
       i = k;
+    } else if (clobberBar(command, i)) {
+      // The `|` of `>|` is a redirection's, no pipe (#1821).
     } else if ((c === "|" || c === "&") && command[i + 1] === c) {
       cut(i, i + 2, true);
       i++;
@@ -2083,10 +2113,18 @@ function pieceEnd(t, i) {
   return i + 1;
 }
 
-/** Whether the character at `i` of `t` ends a command: a newline, `;`, `|`, a paren, or a `&` that is no redirect's (`2>&1`, `&>`). */
+/**
+ * Whether the character at `i` of `t` ends a command: a newline, `;`, a `|`
+ * that is no `>|`'s (#1821), a paren, or a `&` that is no redirect's (`2>&1`,
+ * `&>`).
+ */
 function endsCommand(t, i) {
   const c = t[i];
-  return "\n;|()".includes(c) || (c === "&" && !/[<>]/.test(t[i - 1] ?? "") && t[i + 1] !== ">");
+  return (
+    "\n;()".includes(c) ||
+    (c === "|" && !clobberBar(t, i)) ||
+    (c === "&" && !/[<>]/.test(t[i - 1] ?? "") && t[i + 1] !== ">")
+  );
 }
 
 /**
@@ -2241,8 +2279,9 @@ function echoAt(t, s) {
  * character), both `null` for the view's text itself, whose shell is the one
  * the command is typed to; `live`, set on a character that stands for an
  * expansion an outer shell makes (its result is not known); `ends`, for each
- * index where the command holding it ends — at a newline, `;`, `|`, a paren or
- * a `&` that is no redirect's, outside its words' quotes and substitutions, so
+ * index where the command holding it ends — at a newline, `;`, `|` (not
+ * `>|`'s), a paren or a `&` that is no redirect's, outside its words' quotes
+ * and substitutions, so
  * `X="a;b"` ends nothing; and `commands`, where each command starts. A `#`
  * that starts a word comments out the rest of its line, and a heredoc's body
  * (`<<E` or `<<-E`, its delimiter quoted or not, an arithmetic `((…<<…))`
@@ -2962,7 +3001,9 @@ function pipedCommands(command) {
     } else if (b === ")") {
       pop(["("], end, end + 1, command.length);
       pending = false;
-    } else if (b === "|") pending = command[end + 1] !== "|" && command[end - 1] !== "|";
+    } else if (b === "|")
+      // `>||` is `>|` and a pipe (#1821).
+      pending = command[end + 1] !== "|" && (command[end - 1] !== "|" || clobberBar(command, end - 1));
     // A `|` goes on over a newline or a comment after it, and `|&` is one.
     else if (!(blank && (b === "\n" || (b === "&" && command[end - 1] === "|")))) pending = false;
   }
@@ -4238,6 +4279,8 @@ function* programPositions(text) {
   for (let p = 0; p <= text.length; p++) {
     // Bash 5.3's `${ …; }` opens a command list as a `(` does (#1659).
     if (p > 0 && !"\n|;&()\x60".includes(text[p - 1]) && !funsubAt(text, p - 2)) continue;
+    // The `|` of `>|` is a redirection's, and its target no program (#1821).
+    if (clobberBar(text, p - 1)) continue;
     // A redirect's own `&` (`2>&1`, `&>log`) ends no command.
     if (text[p - 1] === "&" && (text[p] === ">" || /[<>]/.test(text[p - 2] ?? ""))) continue;
     // Nor does an escaped one (`\(`, `\;`, a line continuation): in the raw
@@ -5271,10 +5314,11 @@ export function ranges(text, sep) {
 /**
  * The separators a chain is split at for `cd`/`-C` tracking; the merge and tag
  * rules also split at a lone `&`, never at a redirect's own (`>&2`, `&>log`),
- * which a redirection ahead of the program may carry (#1606 review).
+ * which a redirection ahead of the program may carry (#1606 review). A `|`
+ * splits only where it is no `>|`'s ({@link BAR}, #1821).
  */
-const CHAIN = /\n|&&|\|\||;|\|/;
-export const CHAIN_AND_BACKGROUND = /&&|\|\||[;|\n]|(?<![<>])&(?!>)/;
+const CHAIN = new RegExp(String.raw`\n|&&|${BAR}\||;|${BAR}`);
+export const CHAIN_AND_BACKGROUND = new RegExp(String.raw`&&|${BAR}\||[;\n]|${BAR}|(?<![<>])&(?!>)`);
 /** What ends one command's arguments inside a chain segment ({@link chainCommands}): a paren, a backtick, or a `&` that is no redirect's. */
 const COMMAND_END = /[()\x60]|(?<![<>])&(?!>)/;
 
@@ -6329,8 +6373,9 @@ const BOUNDARY_AMP = String.raw`(?<![<>])&(?!>)`;
 
 /**
  * Anchors a command regex to COMMAND POSITION: the start of the string or of
- * a line (after any indent), or right after `|`, `;`, `&`, `(`, `)` or a
- * backtick, with any leading {@link COMMAND_LEAD}. Without this, a grep, an
+ * a line (after any indent), or right after `|` (never the `|` of `>|`,
+ * #1821), `;`, `&`, `(`, `)` or a backtick, with any leading {@link
+ * COMMAND_LEAD}. Without this, a grep, an
  * echo or a docs edit that merely MENTIONS a trapped shape
  * (`grep 'pnpm exec vitest'`) would be denied. The anchor adds no capture
  * group, so the rule's own groups keep their numbers. The rule's own shape is
@@ -6342,7 +6387,7 @@ export function cmd(re) {
   const flags = new Set([...re.flags, "m"]);
   const anchored = new RegExp(
     // Bash 5.3's `${ …; }` opens a command list as a `(` does (#1659).
-    String.raw`(?:^[ \t]*|(?:[|;()\x60]|\$\{(?=\s)|${BOUNDARY_AMP})\s*)${COMMAND_LEAD}(?:${re.source})`,
+    String.raw`(?:^[ \t]*|(?:[;()\x60]|${BAR}|\$\{(?=\s)|${BOUNDARY_AMP})\s*)${COMMAND_LEAD}(?:${re.source})`,
     [...flags].join(""),
   );
   // Read by `has`: an anchored regex is tested on the trusted-masked text.
@@ -6354,8 +6399,8 @@ export function cmd(re) {
 /**
  * Where the command whose arguments start at `from` in `text` (the
  * trusted-masked command) ends: at a newline, `;`, `|` or a lone `&` (not a
- * redirect's, as in `2>&1` or `&>`), or at the `)` or backtick that closes the
- * substitution or subshell it runs in (`inTick`: it runs inside a backtick
+ * redirect's, as in `2>&1`, `&>` or `>|`), or at the `)` or backtick that
+ * closes the substitution or subshell it runs in (`inTick`: it runs inside a backtick
  * one) — each outside the substitutions its own arguments open, so a `$( … )`
  * or backtick argument, a heredoc inside one included, is part of the command
  * rather than its end. Inert text is masked, so a paren in a quote counts nowhere.
@@ -6373,7 +6418,12 @@ export function commandEnd(text, from, inTick) {
       const close = inTick ? -1 : text.indexOf("\x60", i + 1);
       if (close < 0) return i;
       i = close;
-    } else if (/[\n;|]/.test(ch) || (ch === "&" && !/[<>]/.test(text[i - 1] ?? "") && text[i + 1] !== ">")) return i;
+    } else if (
+      /[\n;]/.test(ch) ||
+      (ch === "|" && !clobberBar(text, i)) ||
+      (ch === "&" && !/[<>]/.test(text[i - 1] ?? "") && text[i + 1] !== ">")
+    )
+      return i;
   }
   return text.length;
 }
@@ -6381,8 +6431,8 @@ export function commandEnd(text, from, inTick) {
 /**
  * The words of the command whose arguments start at `from` in `text`, read as
  * bash reads them up to the end of that command — an unquoted newline, `;`,
- * `|`, `)`, backtick, or a `&` that is no redirect's: quotes removed, `\`
- * escapes applied and `$'…'` decoded. A shell wrapper's command string is one
+ * `|` (not `>|`'s), `)`, backtick, or a `&` that is no redirect's: quotes
+ * removed, `\` escapes applied and `$'…'` decoded. A shell wrapper's command string is one
  * of these words, which {@link chainCommands}' `args` cannot give whole: the
  * mask is set aside over the element where a shell is fed a string ({@link
  * view}, #1607), so that element is split in the raw text, inside the string
@@ -6398,7 +6448,12 @@ export function commandWords(text, from) {
     if (piece) {
       add(piece[0]);
       i = piece[1] - 1;
-    } else if (/[\n;|)\x60]/.test(ch) || (ch === "&" && !/[<>]/.test(text[i - 1] ?? "") && text[i + 1] !== ">")) break;
+    } else if (
+      /[\n;)\x60]/.test(ch) ||
+      (ch === "|" && !clobberBar(text, i)) ||
+      (ch === "&" && !/[<>]/.test(text[i - 1] ?? "") && text[i + 1] !== ">")
+    )
+      break;
     else if (ch === " " || ch === "\t") {
       if (word !== undefined) out.push(word);
       word = undefined;

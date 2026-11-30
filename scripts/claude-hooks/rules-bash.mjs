@@ -26,9 +26,11 @@ import { mergeGateVerdict } from "./merge-gate.mjs";
 import { findControlByte } from "./rules-tools.mjs";
 import { deckFindings } from "./script-runs.mjs";
 import {
+  BAR,
   BASH,
   CHAIN_AND_BACKGROUND,
   chainCommands,
+  CLOBBER_BAR,
   cmd,
   commandEnd,
   crlfAsLf,
@@ -152,6 +154,23 @@ function liveText(s) {
 const VITEST_NAME = String.raw`vitest(?=[\s;&|()\x60"'@<>]|$)`;
 const VITEST = cmd(new RegExp(VITEST_NAME));
 const RUNNER_VITEST = cmd(new RegExp(String.raw`(?:pnpm\s+exec\s+|npx\s+)${VITEST_NAME}`));
+/**
+ * A pipe: a `|` that is no `>|`'s and no half of `||`, the second `|` of `>||`
+ * included, which bash reads as `>|` and a pipe (#1821).
+ */
+const PIPE = String.raw`(?<!${BAR})${BAR}(?!\|)`;
+const PIPE_SEARCH = new RegExp(PIPE, "g");
+/**
+ * A text that starts with a pipe, past a run of plain characters: a
+ * redirect's `>&1`, `&>` or the `|` of `>|` (#1821) ahead of the plain
+ * characters, so a greedy run with nothing after it takes the whole redirect
+ * rather than stopping at its `&` or `|` ({@link pipedPnpm}).
+ */
+const PIPED = new RegExp(String.raw`^(?:>&\d|&>|${CLOBBER_BAR}|[^|&;\n])*${PIPE}`);
+/** A push that names a tag, its arguments read past a `>|` redirection (#1821). */
+const TAG_PUSH = new RegExp(String.raw`\bpush(?:\s(?:[^|&;]|${CLOBBER_BAR})*)?\s["']?(--tags\b|v\d+\.\d+)`);
+/** A gh command whose `--body @-` reads no stdin, its arguments read past a `>|` redirection (#1821). */
+const BODY_STDIN = cmd(new RegExp(String.raw`gh\b(?:[^|&;]|${CLOBBER_BAR})*--body\s+@-`));
 /** The pnpm commands whose exit code a pipe hides ({@link pipedPnpm}). */
 const PIPED_PNPM_RE = cmd(/pnpm\s+(?:run\s+)?(?:build|test|typecheck|lint|format)\b/);
 
@@ -191,7 +210,7 @@ function pipedPnpm(c, text, m, piped) {
   if (!inner && (decoded ? /^\|(?!\|)/.test(m.sep) : piped(text.slice(end, close)))) return true;
   if (/pipefail/.test(text.slice(0, from))) return false;
   const after = /^(?:>&\d|&>|[^;&\n])*/.exec(text.slice(close + 1))[0];
-  const pipes = (after.match(/(?<!\|)\|(?!\|)/g) ?? []).length;
+  const pipes = (after.match(PIPE_SEARCH) ?? []).length;
   return pipes > 0;
 }
 
@@ -248,9 +267,9 @@ export function parseIssueEdit({ raw, flat, trusted }) {
   for (let k = at + 1; at >= 0 && k < tokens.length; k++) {
     const t = tokens[k];
     if (t.word.startsWith("#")) break;
-    // A redirection, bash's `&>` and PowerShell's `*>` included; a bare operator takes the next word as its target.
+    // A redirection, bash's `&>` and `>|` (#1821) and PowerShell's `*>` included; a bare operator takes the next word as its target.
     if (/^(?:\d*|[&*])[<>]/.test(t.shape)) {
-      if (/^(?:\d*|[&*])(?:[<>]{1,3}-?|[<>]&)$/.test(t.shape)) k++;
+      if (/^(?:\d*|[&*])(?:[<>]{1,3}-?|[<>]&|>\|)$/.test(t.shape)) k++;
       continue;
     }
     if (!options || !t.shape.startsWith("-")) {
@@ -371,7 +390,7 @@ export const rules = [
         let comment = -1;
         for (let i = 0; i < own.length && comment < 0; i++) if (own[i] === "#" && top[i] === " ") comment = i;
         const live = comment < 0 ? own : own.slice(0, comment);
-        const tag = !/--dry-run\b/.test(code) && /\bpush(?:\s[^|&;]*)?\s["']?(--tags\b|v\d+\.\d+)/.test(live);
+        const tag = !/--dry-run\b/.test(code) && TAG_PUSH.test(live);
         if (m.decoded !== undefined) excuseDecodedHit(c, GIT_PUSH, m.occurrence);
         return tag;
       });
@@ -423,7 +442,7 @@ export const rules = [
   {
     name: "gh --body @- does not read stdin",
     test: (c) =>
-      has(c, cmd(/gh\b[^|&;]*--body\s+@-/)) &&
+      has(c, BODY_STDIN) &&
       "`--body @-` does not read stdin with gh; use `--body-file -` (and re-read the posted body).",
   },
   {
@@ -713,10 +732,7 @@ export const rules = [
     bashOnly: true,
     test: (c) => {
       const text = trustedMask(c);
-      // A redirect's `>&1` or `&>` ahead of the plain characters, so a greedy
-      // run with nothing after it takes the whole redirect rather than stopping
-      // at its `&`.
-      const piped = (s) => /^(?:>&\d|&>|[^|&;\n])*\|(?!\|)/.test(s);
+      const piped = (s) => PIPED.test(s);
       for (const m of matchesAt(c, PIPED_PNPM_RE)) {
         if (pipedPnpm(c, text, m, piped)) return PIPED_PNPM;
         // A pnpm its shell reads differently from the text here was judged on

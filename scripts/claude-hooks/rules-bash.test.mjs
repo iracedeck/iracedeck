@@ -6691,3 +6691,114 @@ describe("a line continuation is read as bash joins it (#1849)", () => {
     });
   });
 });
+
+// #1821: bash's noclobber-override output redirection `>|` (and `N>|`) is one
+// operator, read as `>` is. Its `|` once read as a pipe, so a here-string
+// beside it reached the command after it, not the shell, and the merge it
+// carried reached no gate.
+describe("bash's noclobber redirection `>|` is one output redirection (#1821)", () => {
+  const OWN = /Run `gh pr merge` as its own command/;
+
+  it.each([
+    [`bash >| out <<< 'gh pr merge 1 --admin'`, "from a here-string"],
+    [`bash 1>| out <<< 'gh pr merge 1 --admin'`, "from a here-string"],
+    [`bash 2>| out <<< 'gh pr merge 1 --admin'`, "from a here-string"],
+    [`bash >|out <<< 'gh pr merge 1 --admin'`, "from a here-string"],
+    [`bash -s >| out <<< 'gh pr merge 1 --admin'`, "from a here-string"],
+    [`bash >| out <<EOF\ngh pr merge 1 --admin\nEOF`, "from a heredoc"],
+    [`{ bash; } >| out <<< 'gh pr merge 1 --admin'`, "from a here-string"],
+    // Inside a string too, where the inner shell's reading once found a string inside a string instead.
+    [`bash -c 'bash >| out <<< ":"'`, "from a here-string"],
+    [`bash -c 'bash > out <<< ":"'`, "from a here-string"],
+  ])("refuses a shell fed beside a >| redirection, as beside >: %s", (command, form) =>
+    expect(stopped(command)).toContain(form),
+  );
+
+  it("reads >| as > for the shell's stdin: the last input redirection decides", () => {
+    passes(`bash <<< ':' >| out </dev/null`);
+    passes(`bash <<< ':' > out </dev/null`);
+  });
+
+  it("keeps every pipe that is no >|: |&, an escaped > and the operators bash ends before a |", () => {
+    expect(stopped(`echo x | bash`)).toContain("a printer piped into a shell");
+    expect(stopped(`a >|b | bash`)).toContain("from stdin");
+    expect(stopped(`echo x >| f | bash`)).toContain("a printer piped into a shell");
+    expect(stopped(`echo x > f | bash`)).toContain("a printer piped into a shell");
+    expect(stopped(`echo x |& bash`)).toContain("a printer piped into a shell");
+    expect(stopped(`echo x \\>| bash`)).toContain("a printer piped into a shell");
+    // Bash reads `>>|`, `>&|`, `&>|` and `<>|` as an operator and a pipe (a syntax error, measured).
+    for (const op of [">>|", ">&|", "&>|", "<>|"]) expect(stopped(`echo x ${op} bash`)).toMatch(STOPPED);
+    // `>||` is `>|` and then a pipe, as bash tokenizes it (also a syntax error,
+    // measured): read so, it errs to the refusal.
+    expect(stopped(`echo x >|| bash`)).toMatch(STOPPED);
+  });
+
+  it("reads an escaped backslash before >| as the operator it is", () => {
+    expect(stopped(`bash -s \\\\>| out <<< 'gh pr merge 1 --admin'`)).toContain("from a here-string");
+    passes(`bash -s \\>| out <<< 'gh pr merge 1 --admin'`);
+  });
+
+  it("passes a plain >| redirection, its target no command", () => {
+    passes(`echo x >| f`);
+    passes(`echo x 2>| f`);
+    passes(`echo x >| gh pr merge 7`);
+    passes(`echo x > gh pr merge 7`);
+    passes(`bash -c 'x >| gh pr merge 7'`);
+  });
+
+  it("still reaches the merge gate past a >| redirection, as past >", () => {
+    expect(deny(`x >| f && gh pr merge 7 --admin`)).toMatch(OWN);
+    expect(deny(`x > f && gh pr merge 7 --admin`)).toMatch(OWN);
+    // The gate's own concurrency check (`CONCURRENT` in merge-gate.mjs) still
+    // reads the `|` of `>|` as a pipe: a deny either way, never a pass.
+    deny(`gh pr merge 7 --squash >| out`);
+    expect(deny(`gh pr merge 7 --squash > out`)).toMatch(/Could not read the PR "7"/);
+  });
+
+  it("reads an exec's >| as a redirection, so the stdin it sets reaches a later shell", () => {
+    expect(stopped(`exec <<< 'gh pr merge 7 --squash' >| f; bash`)).toContain("from a here-string");
+    expect(stopped(`exec <<< 'gh pr merge 7 --squash' > f; bash`)).toContain("from a here-string");
+    // A group redirected so is no pipeline stage: it runs in this shell, and so does its exec.
+    expect(stopped(`{ exec <<< 'gh pr merge 7 --squash'; } >| f; bash`)).toContain("from a here-string");
+    expect(stopped(`{ exec <<< 'gh pr merge 7 --squash'; } > f; bash`)).toContain("from a here-string");
+  });
+
+  it("reads a commit's pathspec past a >| redirection", () => {
+    const branch = ctx({ branch: () => "ir-1" });
+    deny("git commit --only -m x >| log -- docs/superpowers/specs/a.md", branch);
+    deny("git commit --only -m x > log -- docs/superpowers/specs/a.md", branch);
+  });
+
+  // Bash reads a `#` after `>|`, as after `>`, as a comment, leaving the
+  // operator no target: a syntax error (measured). The lexer reads the word
+  // after `>|` as it reads the one after `>`, a word at no command position.
+  it("reads the word after >| as the one after >", () => {
+    expect(deny(`x >|#; gh pr merge 1`)).toMatch(OWN);
+    expect(deny(`x >#; gh pr merge 1`)).toMatch(OWN);
+    const C = "\\\n";
+    passes(`echo "$(echo x >| case)" ${C} x`);
+    passes(`echo "$(echo x > case)" ${C} x`);
+  });
+
+  it("reads a gh issue edit's arguments past a bare >| and its target", () => {
+    for (const c of [`gh issue edit 5 >| log -m 3.8.0`, `gh issue edit 5 > log -m 3.8.0`])
+      expect([...issueEdits(c, MASTER)], c).toMatchObject([{ issues: ["5"], milestone: "3.8.0", readable: true }]);
+  });
+
+  it("reads no pipe after a pnpm into its >| redirection, and still the one after it", () => {
+    passes(`pnpm test >| out.log`);
+    passes(`sh -c 'pnpm test' >| out.log`);
+    passes(`pnpm test 2>&1 >| out.log`);
+    expect(deny(`pnpm test >| out.log | tail`)).toMatch(/hides its exit code/);
+    expect(deny(`sh -c 'pnpm test' >| out.log | tail`)).toMatch(/hides its exit code/);
+    expect(deny(`pnpm test >|| tail`)).toMatch(/hides its exit code/);
+  });
+
+  it("reads a push's or gh's arguments past a >| redirection", () => {
+    expect(asks(`git push >| push.log origin v1.2.3`)).toMatch(/release/);
+    expect(asks(`git push > push.log origin v1.2.3`)).toMatch(/release/);
+    expect(deny(`gh pr comment 5 >| log --body @-`)).toMatch(/--body @-/);
+    expect(deny(`git push >| push.log origin integration`)).toMatch(/`integration` branch is local/);
+    expect(deny(`git push > push.log origin integration`)).toMatch(/`integration` branch is local/);
+  });
+});
