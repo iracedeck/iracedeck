@@ -571,7 +571,7 @@ export function buildPositionContract(
       // qualifying, where neither the caution nor the window is consulted.
       description: `${POSITION_READOUT_PIT_ROAD_CLAUSE}; in a race, no full-course caution is out and ${lowerFirst(POSITION_READOUT_SPEAK_GATE_DESCRIPTION)}`,
       refuses: (ctx) => isRaceFire(ctx) && getUnderFullCourseCaution(),
-      claimsWindow: isRaceFire,
+      window: (ctx) => (isRaceFire(ctx) ? "claim" : "none"),
     }),
     // Ended at pit entry (issue #1722): see `POSITION_READOUT_ENDS_ON`.
     endsOn: POSITION_READOUT_ENDS_ON,

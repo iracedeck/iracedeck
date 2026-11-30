@@ -29,6 +29,17 @@
  *      fire could only be deferred, never dropped; #835 then made a null
  *      REQUIRED var abort the expansion, and the claim outlived the callout.
  *
+ *      The window records the position the line that started it stated, as
+ *      well as the time (spec 2026-11-30, issue #1861): the ordinary readouts
+ *      CLAIM it (ask, and record only when admitted), and a one-shot news line
+ *      that must be heard whatever the window says — the caution sequence's
+ *      last-lap position call, and the pitted-cars, pit-stop and start-review
+ *      lines — STAMPS it ({@link stampPositionAnnouncement}: records without
+ *      asking, so the readouts in the next twenty seconds defer to it). The
+ *      number comes from the fire's own stash, written by the resolver that
+ *      decided the line states the position ({@link stashSpokenPosition}). It
+ *      is a record, never a rule: nothing reads it to skip a line.
+ *
  *   3. **Silent on pit road** (spec 2026-11-18, issue #1722). On pit road the
  *      race order is in flux — places lost to a stop are mostly won back after
  *      it — and the driver is busy with the limiter, the box and the exit. So
@@ -160,7 +171,18 @@ export const INTRO_COOLDOWN_MS = 30_000;
 const POSITION_GROUP_INTRO_WORSE = "position-intro-worse";
 const POSITION_GROUP_NUMBER = "position-number";
 
+/** When the shared position window was last started; `0` = never. */
 let lastPositionAnnouncedAt = 0;
+/**
+ * The position the line that last started the window stated (issue #1861), in
+ * the spoken projection — class position in a multi-class race, overall
+ * otherwise, as {@link selectLivePosition} gives it. `null` with a zero time:
+ * nothing has started the window yet. `null` with a non-zero time: a claim
+ * admitted a line that stated no position the code could see (a third-party
+ * script that leaves the number out). A record, not a rule: nothing reads it
+ * to skip a line, and {@link canAnnouncePosition} asks only the time.
+ */
+let lastPositionAnnouncedPosition: number | null = null;
 /** Last time the "We're currently" intro was spoken (issue #603 bare/full logic). */
 let lastIntroAt = 0;
 /** Last position number actually spoken by a readout (issue #603 bare/full delta). */
@@ -177,19 +199,31 @@ let reactionRandom: () => number = Math.random;
 export type IntroDecision = { spokeIntro: boolean; position: number; at: number };
 
 /**
- * The intro decision the CURRENT expansion made, waiting for that fire's
- * speak-time gate (issue #1138). The `where:`-may-stash rule's shape, one
- * step later: a var resolver may stash what the gate will read, because the
- * gate follows the very expansion that wrote it — and only a fire that goes
- * on to play commits anything.
- *
- * Keyed by the fire's own {@link ScenarioContext}, which the engine creates
- * once per expansion and hands to both the var resolvers and the gate. An
- * expansion that then aborts (a missing number clip, issue #835) leaves its
- * decision here unclaimed, and the next gate — a different fire, a different
- * context — refuses to take it.
+ * What the CURRENT expansion stashed for that fire's speak-time gate: the
+ * intro decision (issue #1138) and the position the line states (issue
+ * #1861). Both halves are what {@link takeReadoutStash} hands the gate.
  */
-let pendingIntro: (IntroDecision & { ctx: ScenarioContext }) | null = null;
+export type ReadoutStash = { intro: IntroDecision | null; position: number | null };
+
+/**
+ * The stash of the CURRENT expansion, waiting for that fire's speak-time gate
+ * (issues #1138, #1861). The `where:`-may-stash rule's shape, one step later:
+ * a resolver may stash what the gate will read, because the gate follows the
+ * very expansion that wrote it — and only a fire that goes on to play commits
+ * or records anything.
+ *
+ * One record per fire, keyed by the fire's own {@link ScenarioContext}, which
+ * the engine creates once per expansion and hands to both the resolvers and
+ * the gate. Its two halves have their own writers — the intro var and the
+ * resolvers that state the position — which may run in either order: a write
+ * for the context already here fills its half and keeps the other, and a write
+ * for any other context replaces the record. So an expansion that aborts (a
+ * missing number clip, issue #835) leaves its record here unclaimed, and the
+ * next fire — a different context — either replaces it or, at its gate,
+ * refuses to take it. One slot is enough because the engine expands a fire and
+ * asks its gate synchronously, with no other expansion in between.
+ */
+let pendingReadout: (ReadoutStash & { ctx: ScenarioContext }) | null = null;
 
 /**
  * Read-only check of whether the position cooldown window has elapsed — the
@@ -203,24 +237,47 @@ export function canAnnouncePosition(now: number = Date.now()): boolean {
 /**
  * Atomic check-and-set for the shared position cooldown: returns `true` and
  * starts a fresh window iff the previous announcement is older than
- * {@link POSITION_READOUT_COOLDOWN_MS}. Claimed by EVERY position readout — the
- * two overtake readouts, the lap-completed readout, and the race-status readout
- * — as its `speakGate` (issue #1137), after the script expanded, so a claim
- * always results in an announcement. Whichever readout speaks first claims the
- * window; the rest are dropped by {@link canAnnouncePosition} in their `where:`
- * at event arrival, or — for one already deferred behind a busier line when
- * the claim was made — refused here at their own gate, so the position is
- * never spoken twice (issue #651) even when the spotter focus floor delays a
- * readout's playback by seconds. The position NUMBER is read live at
- * speak-time, so the single surviving readout still states the current
- * position.
+ * {@link POSITION_READOUT_COOLDOWN_MS}, recording `now` and the `position` the
+ * line states (issue #1861; `null` when the line states none the code could
+ * see). A refused claim records nothing, so the window keeps the line that
+ * holds it, with that line's number. Claimed by EVERY ordinary position
+ * readout — the two overtake readouts, the lap-completed readout, and the
+ * race-status readout — in its `speakGate` (issue #1137), after the script
+ * expanded, so a claim always results in an announcement. Whichever readout
+ * speaks first claims the window; the rest are dropped by
+ * {@link canAnnouncePosition} in their `where:` at event arrival, or — for one
+ * already deferred behind a busier line when the claim was made — refused here
+ * at their own gate, so the position is never spoken twice (issue #651) even
+ * when the spotter focus floor delays a readout's playback by seconds. The
+ * position NUMBER is read live at speak-time, so the single surviving readout
+ * still states the current position.
+ *
+ * Both parameters are required, so a call site that forgets what it covers
+ * fails the typecheck rather than recording a silent `null`. The shared gate
+ * passes `Date.now()`, the clock `where:`'s {@link canAnnouncePosition} reads.
  */
-export function tryClaimPositionAnnouncement(now: number = Date.now()): boolean {
+export function tryClaimPositionAnnouncement(now: number, position: number | null): boolean {
   if (!canAnnouncePosition(now)) return false;
 
   lastPositionAnnouncedAt = now;
+  lastPositionAnnouncedPosition = position;
 
   return true;
+}
+
+/**
+ * Record `now` and `position` as the window's start WITHOUT asking (issue
+ * #1861): it restarts the window even while another line holds it, so the
+ * readouts in the twenty seconds after the stamped line defer to it. For the
+ * one-shot news lines that must be heard whatever the window says — the
+ * caution sequence's last-lap position call, and the pitted-cars, pit-stop and
+ * start-review lines — through the shared gate's `window: () => "stamp"`. The
+ * position is required: a line that stated none must not hold back the
+ * readout that would, so the gate stamps only when its fire stashed a number.
+ */
+export function stampPositionAnnouncement(now: number, position: number): void {
+  lastPositionAnnouncedAt = now;
+  lastPositionAnnouncedPosition = position;
 }
 
 /**
@@ -335,46 +392,85 @@ export function lapEnteredPitRoad(lap: SimEventOf<"lap.completed">["data"]): boo
  */
 export const POSITION_READOUT_SUPERSEDE_GROUP = "position";
 
-/** What a position readout's gate adds to the shared one — see {@link buildPositionReadoutSpeakGate}. */
-export type PositionReadoutSpeakGateOptions = {
-  /**
-   * The gate's published sentence. Defaults to the overtake readouts' — the
-   * pit-road clause, then the shared window — and a contract that asks more
-   * composes its own from the same two strings.
-   */
-  description?: string;
+/**
+ * How one fire takes part in the shared position window (issue #1861):
+ *
+ * - `"claim"` — an ordinary readout asking for its turn: refused while the
+ *   window is held, and on admission records the time and the number its
+ *   fire stashed ({@link tryClaimPositionAnnouncement}).
+ * - `"stamp"` — a one-shot news line imposing its turn: never refused on the
+ *   window, and records the time and its stashed number
+ *   ({@link stampPositionAnnouncement}) — only when it stashed one, so a line
+ *   that did not state the position never holds back the readout that would.
+ * - `"none"` — neither asks nor records (the position call's qualifying
+ *   readout, which never consulted the window).
+ */
+export type PositionWindowMode = "claim" | "stamp" | "none";
+
+/** The options every position gate may pass, whatever its window mode. */
+type PositionReadoutSpeakGateBaseOptions = {
   /**
    * A further refusal, asked after the pit-road check and before the window
-   * is claimed — the full-course caution of the race status and the race
-   * position call (issue #1171). Default: refuses nothing.
+   * is consulted — the full-course caution of the race status and the race
+   * position call (issue #1171). A pure read of the fire. Default: refuses
+   * nothing.
    */
   refuses?: (ctx: ScenarioContext) => boolean;
-  /**
-   * Whether this fire claims the shared window. Default: every fire. The
-   * position call claims it in a race only — its qualifying readout never
-   * consulted the window.
-   */
-  claimsWindow?: (ctx: ScenarioContext) => boolean;
 };
 
 /**
- * The one speak-time gate every position readout is built on — the two
- * overtake readouts, the race status and the position call. In order:
+ * What a position readout's gate adds to the shared one — see
+ * {@link buildPositionReadoutSpeakGate}. A union (issue #1861): a contract
+ * that leaves `window` out claims the window on every fire and may take the
+ * default sentence, which describes a claim; one that names a mode must state
+ * its own `description`, because a stamping or window-less gate is never
+ * refused on the window and its published sentence must not say it is.
+ */
+export type PositionReadoutSpeakGateOptions =
+  | (PositionReadoutSpeakGateBaseOptions & {
+      /**
+       * The gate's published sentence. Defaults to the overtake readouts' —
+       * the pit-road clause, then the shared window — and a contract that
+       * asks more composes its own from the same two strings.
+       */
+      description?: string;
+      window?: undefined;
+    })
+  | (PositionReadoutSpeakGateBaseOptions & {
+      /** The gate's published sentence — required whenever `window` is named. */
+      description: string;
+      /**
+       * How this fire takes part in the shared window ({@link PositionWindowMode}).
+       * A pure read of the fire, like `refuses`. Omitted: every fire claims.
+       */
+      window: (ctx: ScenarioContext) => PositionWindowMode;
+    });
+
+/**
+ * The one speak-time gate every position line is built on — the two overtake
+ * readouts, the race status, the position call, and the news lines that stamp
+ * the window. In order:
  *
- *   1. **Take the fire's intro decision** (issue #1138), whatever happens
- *      next: a refused fire must leave nothing behind for the next one to
- *      inherit, and it is committed only once the fire is admitted.
+ *   1. **Take the fire's stash** ({@link takeReadoutStash}; issues #1138,
+ *      #1861), whatever happens next: a refused fire must leave nothing
+ *      behind for the next one to inherit, and its intro decision is
+ *      committed only once the fire is admitted.
  *   2. **Refuse on pit road or out of the car** (issue #1722,
  *      {@link playerOnPitRoadOrOutOfCar} on the live tick), so a readout
  *      queued on track and still waiting when the car reaches pit road is
  *      dropped, never held for the exit. In every session and for an
  *      imperative fire too.
  *   3. **The contract's own refusal**, if any — the caution (issue #1171).
- *   4. **Claim the shared window** (issue #1137), where the contract claims
- *      it at all.
+ *   4. **The window**, by the fire's {@link PositionWindowMode} (issue #1861;
+ *      default `"claim"`): a claim refuses while the window is held and
+ *      records the stashed number on admission; a stamp never refuses and
+ *      records the stashed number when there is one; `"none"` does neither.
+ *      Both record `Date.now()`, the clock `where:`'s
+ *      {@link canAnnouncePosition} reads.
+ *   5. **Commit the intro half** ({@link commitIntroDecision}) and admit.
  *
- * Every refusal comes before the claim, so a refused readout never burns the
- * twenty seconds of every other position readout.
+ * Every refusal comes before anything is recorded, in every mode, so a
+ * refused line never burns the twenty seconds of every other position line.
  */
 export function buildPositionReadoutSpeakGate(
   getLatestTelemetry: LatestTelemetryResolver,
@@ -383,27 +479,50 @@ export function buildPositionReadoutSpeakGate(
   const {
     description = `${POSITION_READOUT_PIT_ROAD_CLAUSE}, and ${lowerFirst(POSITION_READOUT_SPEAK_GATE_DESCRIPTION)}`,
     refuses = () => false,
-    claimsWindow = () => true,
+    window = () => "claim",
   } = options;
 
   return {
     description,
     admit: (ctx) => {
       // Taken first, dropped on any refusal: nothing was said, so nothing is
-      // committed — and nothing is left pending for the next fire.
-      const intro = takeIntroDecision(ctx);
+      // committed or recorded — and nothing is left pending for the next fire.
+      const stash = takeReadoutStash(ctx);
 
       if (playerOnPitRoadOrOutOfCar(getLatestTelemetry())) return false;
 
       if (refuses(ctx)) return false;
 
-      if (claimsWindow(ctx) && !tryClaimPositionAnnouncement()) return false;
+      if (!takeWindowTurn(window(ctx), stash.position)) return false;
 
-      commitIntroDecision(intro);
+      commitIntroDecision(stash.intro);
 
       return true;
     },
   };
+}
+
+/**
+ * Step 4 of {@link buildPositionReadoutSpeakGate}: consult and record the
+ * shared window as `mode` says. `false` only for a claim refused because the
+ * window is held, which then records nothing.
+ */
+function takeWindowTurn(mode: PositionWindowMode, position: number | null): boolean {
+  switch (mode) {
+    case "claim":
+      return tryClaimPositionAnnouncement(Date.now(), position);
+    case "stamp":
+      if (position !== null) stampPositionAnnouncement(Date.now(), position);
+
+      return true;
+    case "none":
+      return true;
+    default: {
+      const unknown: never = mode;
+
+      throw new Error(`Unknown position window mode: ${String(unknown)}`);
+    }
+  }
 }
 
 /**
@@ -446,29 +565,63 @@ export function shouldSpeakIntro(currentPosition: number, now: number = Date.now
 }
 
 /**
- * Stash the intro decision this expansion made, for the fire's own speak-time
- * gate to commit. Private: the `positionReadout.intro` var is the one writer,
- * and it writes exactly once per expansion.
+ * The stash record for `ctx`: the one already in the slot when it is this
+ * fire's, otherwise a fresh empty one (which drops whatever another fire's
+ * expansion left behind).
  */
-function stashIntroDecision(ctx: ScenarioContext, decision: IntroDecision): void {
-  pendingIntro = { ...decision, ctx };
+function readoutStashFor(ctx: ScenarioContext): ReadoutStash & { ctx: ScenarioContext } {
+  return pendingReadout !== null && pendingReadout.ctx === ctx ? pendingReadout : { ctx, intro: null, position: null };
 }
 
 /**
- * Take the intro decision THIS fire's expansion stashed, and clear the slot
- * whatever the caller then does with it — a decision serves one gate, and a
- * refused fire must leave nothing for the next one. Returns `null` for a fire
- * whose expansion stashed nothing: an imperative `fire(id)`, a voice whose
- * script never names `positionReadout.intro`, or a fire whose own decision was
- * orphaned by an abort (the stash belongs to another context by then).
- *
- * @internal Exported for `position.ts`'s gate and for tests.
+ * Stash the intro decision this expansion made, for the fire's own speak-time
+ * gate to commit. Fills the intro half of this fire's record and keeps its
+ * position half. Private: the `positionReadout.intro` var is the one writer,
+ * and it writes exactly once per expansion.
  */
-export function takeIntroDecision(ctx: ScenarioContext): IntroDecision | null {
-  const pending = pendingIntro;
-  pendingIntro = null;
+function stashIntroDecision(ctx: ScenarioContext, decision: IntroDecision): void {
+  pendingReadout = { ...readoutStashFor(ctx), intro: decision };
+}
 
-  return pending !== null && pending.ctx === ctx ? pending : null;
+/**
+ * Stash the race position this fire's line states, for the fire's own
+ * speak-time gate to record in the shared window (issue #1861). Fills the
+ * position half of this fire's record and keeps its intro half; a write for
+ * another fire's context replaces the record whole.
+ *
+ * Called ONLY by a resolver that decides the line states the player's race
+ * position — a number var with the number it speaks (`positionReadout.number`,
+ * `position.number`'s race branch, `raceStatus.number`, `caution.racePosition`),
+ * or a var or case resolver whose words state it (`raceStatus.stillLeading`
+ * writes 1) — exactly when it resolves to something to say, never when it
+ * returns `null`; and by tests. Vocabulary is otherwise a pure read; this is
+ * the #1138 exception, safe because the record belongs to the one fire whose
+ * context keys it and is recorded only by that fire's own gate, so an
+ * expansion that aborts, or drops the clause after resolving, leaves an orphan
+ * the next gate refuses.
+ */
+export function stashSpokenPosition(ctx: ScenarioContext, position: number): void {
+  pendingReadout = { ...readoutStashFor(ctx), position };
+}
+
+/**
+ * Take what THIS fire's expansion stashed, and clear the slot whatever the
+ * caller then does with it — a stash serves one gate, and a refused fire must
+ * leave nothing for the next one. Returns both halves `null` for a fire whose
+ * expansion stashed nothing: an imperative `fire(id)` whose script names no
+ * stashing resolver, a voice whose script names none, or a fire whose own
+ * stash was orphaned (the slot belongs to another context by then).
+ *
+ * @internal Exported for {@link buildPositionReadoutSpeakGate}, its one
+ * caller, and for tests.
+ */
+export function takeReadoutStash(ctx: ScenarioContext): ReadoutStash {
+  const pending = pendingReadout;
+  pendingReadout = null;
+
+  return pending !== null && pending.ctx === ctx
+    ? { intro: pending.intro, position: pending.position }
+    : { intro: null, position: null };
 }
 
 /**
@@ -476,9 +629,12 @@ export function takeIntroDecision(ctx: ScenarioContext): IntroDecision | null {
  * readout's bare/full decision measures from it (issue #603). The write half
  * of {@link shouldSpeakIntro}, committed by a contract's `speakGate` once the
  * fire is admitted — never during expansion (issue #1138). A `null` decision
- * is a no-op, so a gate can hand its take straight through.
+ * is a no-op, so a gate can hand its take straight through. Never called by a
+ * stamp or a line that says the "We're currently" clip directly: only a
+ * stashed decision is committed (issue #1861, decision 5).
  *
- * @internal Exported for `position.ts`'s gate and for tests.
+ * @internal Committed by {@link buildPositionReadoutSpeakGate}; exported for
+ * tests.
  */
 export function commitIntroDecision(decision: IntroDecision | null): void {
   if (decision === null) return;
@@ -497,39 +653,46 @@ export function _setReactionRandom(rng: () => number): void {
 }
 
 /**
- * Reset all position-readout cooldowns, the uncommitted intro decision and
- * the reaction RNG. @internal test isolation only.
+ * Reset all position-readout cooldowns — the window's time and number
+ * included — the uncommitted stash and the reaction RNG. @internal test
+ * isolation only.
  */
 export function _resetPositionReadoutCooldown(): void {
   lastPositionAnnouncedAt = 0;
+  lastPositionAnnouncedPosition = null;
   lastIntroAt = 0;
   lastSpokenPosition = 0;
-  pendingIntro = null;
+  pendingReadout = null;
   reactionRandom = Math.random;
 }
 
 /**
  * This file's module state, for the Telemetry Snapshot (issue #1387): the
- * shared position cooldown's last claim, the two trackers behind the
- * bare/full intro decision, and the decision an expansion stashed that no
- * gate has taken yet. A pure read. The stash is reported without its `ctx` —
- * the fire's context carries the event envelope and its telemetry — and the
- * reaction RNG, a function, is left out.
+ * shared position window's start and the number it covers (issue #1861), the
+ * two trackers behind the bare/full intro decision, and the two halves of the
+ * stash an expansion left that no gate has taken yet. A pure read. The stash
+ * is reported without its `ctx` — the fire's context carries the event
+ * envelope and its telemetry — and the reaction RNG, a function, is left out.
+ * The keys before #1861 keep their names, so Snapshots taken on either side
+ * of it read alike.
  */
 export function readPositionReadoutDebugState(): {
   lastPositionAnnouncedAt: number;
+  lastPositionAnnouncedPosition: number | null;
   lastIntroAt: number;
   lastSpokenPosition: number;
   pendingIntro: IntroDecision | null;
+  pendingPosition: number | null;
 } {
+  const intro = pendingReadout?.intro ?? null;
+
   return {
     lastPositionAnnouncedAt,
+    lastPositionAnnouncedPosition,
     lastIntroAt,
     lastSpokenPosition,
-    pendingIntro:
-      pendingIntro === null
-        ? null
-        : { spokeIntro: pendingIntro.spokeIntro, position: pendingIntro.position, at: pendingIntro.at },
+    pendingIntro: intro === null ? null : { spokeIntro: intro.spokeIntro, position: intro.position, at: intro.at },
+    pendingPosition: pendingReadout?.position ?? null,
   };
 }
 
@@ -559,12 +722,13 @@ export function liveCurrentlyAnnounceable(live: LivePosition | null): boolean {
  * #1065): the intro and the live-position number. Both read the live resolver
  * at expansion time; a `null` number is a defensive guard — the contract's
  * `where:` already gates on the live position being readable. NOTHING is
- * recorded here (issue #1138): the cooldown is claimed by the contract's
- * `speakGate` via {@link tryClaimPositionAnnouncement}, and the intro's own
- * decision is only STASHED, for that same gate to commit with
- * {@link commitIntroDecision} — both run after this expansion, and only for a
- * fire that goes on to play. Must run before the contracts are defined so the
- * first `setScripts` compile sees the vars.
+ * recorded here (issue #1138): the intro's decision and the number spoken
+ * (issue #1861) are only STASHED, for the contract's `speakGate` to commit
+ * with {@link commitIntroDecision} and record in the shared window with
+ * {@link tryClaimPositionAnnouncement} or {@link stampPositionAnnouncement} —
+ * all after this expansion, and only for a fire that goes on to play. Must
+ * run before the contracts are defined so the first `setScripts` compile sees
+ * the vars.
  */
 export function registerPositionReadoutVocabulary(
   engine: Pick<IScenarioEngine, "defineVar">,
@@ -597,10 +761,16 @@ export function registerPositionReadoutVocabulary(
 
   engine.defineVar(
     "positionReadout.number",
-    () => {
+    (ctx) => {
       const n = selectLivePosition(getLivePosition());
 
-      return n !== null ? poolRef(POSITION_GROUP_NUMBER, String(n)) : null;
+      if (n === null) return null;
+
+      // The number this line states, for the fire's gate to record in the
+      // shared window (issue #1861) — stashed exactly when it is spoken.
+      stashSpokenPosition(ctx, n);
+
+      return poolRef(POSITION_GROUP_NUMBER, String(n));
     },
     'The driver\'s current race position as a spoken number, drawn from the position-number group (position-number/4 is "P4"), read live at the moment it is spoken — class position in a multi-class race. The whole point of the readout, so a script keeps it required.',
   );
