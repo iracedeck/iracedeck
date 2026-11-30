@@ -17,9 +17,11 @@
  * resume restarts the loop for a state that is not clear and still passes the
  * live checks, as a fresh `radar.changed` would, in a microtask rather than
  * inside the publish: a sim that disconnects while paused is told "running"
- * before its connection is lost, and the translator's teardown
- * `radar.changed → clear` follows in the same synchronous run, so restarting
- * inside the publish would beep once on the dead sim.
+ * before its connection is lost, and a driver who leaves the car while paused
+ * is told "running" before the translator hears that read, and in both the
+ * translator's teardown `radar.changed → clear` follows in the same
+ * synchronous run, so restarting inside the publish would beep once on the
+ * dead sim or over the paused garage.
  */
 import { AudioChannel, getAudio } from "@iracedeck/audio-service";
 import type { IEventBus, SessionClass, SimEventOf } from "@iracedeck/event-bus";
@@ -287,11 +289,15 @@ function resumeLiveLoop(): void {
 
 /**
  * The resume's restart (issue #1759), run once the publish that told it has
- * finished, so a teardown published in the same synchronous run wins: the
- * controller tells a disconnect while paused as "running" before its
- * `connection-lost` (#1759's spec, decision 2), and the translator's
- * disconnect teardown then publishes `radar.changed → clear`, which leaves
- * nothing here to restart. Still a resume "at once" for the driver: a
+ * finished, so a teardown published in the same synchronous run wins. Two
+ * edges have that shape. The controller tells a disconnect while paused as
+ * "running" before its `connection-lost` (#1759's spec, decision 2), and the
+ * translator's disconnect teardown then publishes `radar.changed → clear`.
+ * And it tells a live-view exit while paused (the driver out of the car, the
+ * clock still frozen) as "running", then delivers that frozen-tick read past
+ * its `SessionTick` dedupe, so the translator publishes the live-view leave
+ * and its entry teardown's `radar.changed → clear`. Either leaves nothing
+ * here to restart. Still a resume "at once" for the driver: a
  * microtask, not a timer. It re-reads everything when it runs: nothing while
  * paused again, nothing when a `radar.changed` in that run has already
  * started the loop for its own state (starting it again would play the clip
