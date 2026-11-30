@@ -69,11 +69,12 @@
  *   that answers it. The run reads none of the engine's state.
  * - **A focus switch's echo is no trigger.** A car change within
  *   {@link AUTO_GROUP_FOCUS_ECHO_MS} after the run's own
- *   `switchPos(<focus>, group, 0)` went out, with the focus still in effect,
- *   is recorded as the new car and arms nothing: if iRacing re-picks the car
- *   on that switch (measured not to under Most Exciting, unmeasured under
- *   Leader and Incident), it would otherwise retrigger the run every settle
- *   time. A user's switch to a car in that second ends the focus, so it still
+ *   `switchPos(<focus>, group, 0)` went out, with that same focus still in
+ *   effect, is recorded as the new car and arms nothing: if iRacing re-picks
+ *   the car on that switch (measured not to under Most Exciting, unmeasured
+ *   under Leader and Incident), it would otherwise retrigger the run every
+ *   settle time. A user's switch to a car in that second ends the focus, and
+ *   a user's press of another Focus key replaces it (#1805), so either still
  *   triggers.
  * - **An unsettled replay exit holds a focus switch.** While the replay
  *   state holds a replay the tick no longer shows (`isReplayExitUnsettled`:
@@ -82,7 +83,16 @@
  *   send the director focus waits and tries again a settle time later, as
  *   the same car change: a focus sent in the replay must not turn the
  *   director on live, and naming the car would stop a director still
- *   choosing in the replay.
+ *   choosing in the replay. It waits the same way while the SDK has a replay
+ *   boundary still to tell (`replayBoundaryPending()`, #1805): the grace runs
+ *   out on wall time, the `replay-left` that ends the focus is told on the
+ *   controller's next poll, and a send landing between the two would read
+ *   the exit as settled with the replay's focus still recorded.
+ * - **One monotonic clock** (#1805). Every time the run keeps (a read, a car
+ *   change, its focus switch) is `performance.now()`, so a wall-clock step
+ *   cannot stretch the echo window or misdate a trigger. Nothing here is
+ *   compared with a time of the SDK's, which are on `Date.now()`: the waiter
+ *   is given ages, and the replay state is asked for as of now.
  */
 import { getCommands, getController } from "@iracedeck/deck-iracing";
 import {
@@ -165,22 +175,23 @@ interface Run {
   lastCar: number | null;
   /** The name of the group picked last, for In order. */
   lastPicked: string | null;
-  /** When (`Date.now()`) the car change that armed the timer last was seen; null before the first. */
+  /** When ({@link now}) the car change that armed the timer last was seen; null before the first. */
   changedAt: number | null;
   /**
-   * The earliest that car change can have been (`Date.now()`): the last tick
+   * The earliest that car change can have been ({@link now}): the last tick
    * or fresh read that still showed the old car, whichever saw the change;
    * null before the first.
    */
   changedSince: number | null;
-  /** When (`Date.now()`) a tick or fresh read last showed a car; null until the first. */
+  /** When ({@link now}) a tick or fresh read last showed a car; null until the first. */
   lastSeenAt: number | null;
   /**
-   * When (`Date.now()`) the run last sent its switch as
-   * `switchPos(<focus>, group, 0)`; null until it does. A car change inside
-   * {@link AUTO_GROUP_FOCUS_ECHO_MS} after it is that switch's echo.
+   * The run's last switch sent as `switchPos(<focus>, group, 0)`: the focus
+   * it named and when ({@link now}) it went out; null until one does. A car
+   * change inside {@link AUTO_GROUP_FOCUS_ECHO_MS} after it, with that focus
+   * still the one in effect, is that switch's echo.
    */
-  focusSentAt: number | null;
+  focusSent: { readonly focus: DirectorFocusMode; readonly at: number } | null;
   /**
    * Counts the car changes seen: a switch asked for at one count is the
    * answer to that change only, and is dropped once a later one arrives.
@@ -222,7 +233,7 @@ export function toggleAutoGroup(start: AutoGroupStart): AutoGroupToggleResult {
     changedAt: null,
     changedSince: null,
     lastSeenAt: null,
-    focusSentAt: null,
+    focusSent: null,
     trigger: 0,
     timer: null,
   };
@@ -402,7 +413,7 @@ function observe(telemetry: TelemetryData | null): void {
 
   if (typeof car !== "number" || !Number.isInteger(car) || car < 0) return;
 
-  const at = Date.now();
+  const at = now();
   const previousSeenAt = run.lastSeenAt;
 
   run.lastSeenAt = at;
@@ -421,7 +432,7 @@ function observe(telemetry: TelemetryData | null): void {
 
   if (isFocusEcho(run, at)) {
     run.logger.debug(
-      `Auto group: car ${previousCar} -> ${car} ${at - (run.focusSentAt ?? at)} ms after its own focus switch, taken as that switch's echo, nothing armed`,
+      `Auto group: car ${previousCar} -> ${car} ${Math.round(at - (run.focusSent?.at ?? at))} ms after its own focus switch, taken as that switch's echo, nothing armed`,
     );
 
     return;
@@ -435,14 +446,20 @@ function observe(telemetry: TelemetryData | null): void {
 
 /**
  * Whether a car change seen at `at` is the echo of the run's own focus switch:
- * inside {@link AUTO_GROUP_FOCUS_ECHO_MS} after it, with the director focus
- * still in effect. A switch to a car or a Next / Previous Car tap since then
- * has ended the focus, so the user's own pick in that second is a trigger.
+ * inside {@link AUTO_GROUP_FOCUS_ECHO_MS} after it, with the focus that
+ * switch named still the one in effect. A switch to a car or a Next /
+ * Previous Car tap since then has ended the focus, and a press of another
+ * Focus key has replaced it (#1805: a Focus on Incident inside a second of an
+ * automatic Focus on Leader switch), so the user's own pick in that second is
+ * a trigger. A press of the very focus the switch named cannot be told from
+ * the switch, and its car change stays an echo.
  */
 function isFocusEcho(run: Run, at: number): boolean {
-  if (run.focusSentAt === null || at - run.focusSentAt >= AUTO_GROUP_FOCUS_ECHO_MS) return false;
+  const sent = run.focusSent;
 
-  return getCommands().camera.focusModeInEffect() !== null;
+  if (sent === null || at - sent.at >= AUTO_GROUP_FOCUS_ECHO_MS) return false;
+
+  return getCommands().camera.focusModeInEffect() === sent.focus;
 }
 
 /**
@@ -554,14 +571,17 @@ function sendAuto(run: Run, trigger: number, car: number): void {
   const focus = camera.focusModeInEffect();
   let keep: AutoGroupKeep;
 
-  if (focus !== null && isReplayExitUnsettled(controller.getReplayState())) {
+  if (focus !== null && (isReplayExitUnsettled(controller.getReplayState()) || controller.replayBoundaryPending())) {
     // A focus sent in the replay may be one the user has just left with
     // iRacing's own control, which the SDK hears of only when the exit grace
     // runs out: sent now, the focus would turn the director on live. Nor can
     // the car be named, since this may be a seek's blip with the director
     // still choosing. The switch waits for the state to settle, as the same
     // car change: a replay tick keeps the focus, the grace running out ends
-    // it (the `replay-left` boundary) and the car is named.
+    // it (the `replay-left` boundary) and the car is named. The grace runs
+    // out on wall time and the boundary is told on the controller's next
+    // poll, so the state can read settled with the leave still untold and
+    // the replay's focus still recorded (#1805): that waits too.
     run.logger.debug("Auto group: the replay may just have been left, the switch waits for the replay state to settle");
     arm(run);
 
@@ -607,15 +627,28 @@ function sendAuto(run: Run, trigger: number, car: number): void {
 
   if (success) run.lastPicked = target.groupName;
 
-  if (success && "focus" in keep) run.focusSentAt = Date.now();
+  if (success && "focus" in keep) run.focusSent = { focus: keep.focus, at: now() };
 
-  run.logger.info(success ? "Camera group switched automatically" : "Automatic camera group switch failed");
+  // A failed broadcast is recoverable (the place in the list is kept and the
+  // next car change tries again), so it is a warn, not an info (#1805).
+  if (success) run.logger.info("Camera group switched automatically");
+  else run.logger.warn("Automatic camera group switch failed");
+
   run.logger.debug(`Result: ${success}, ${sent}, group: ${target.groupNum} (${target.groupName}), pick: ${run.pick}`);
 }
 
-/** How long ago (`Date.now()`) `at` was, never negative; undefined for no time. */
+/**
+ * The run's clock, in milliseconds: monotonic (#1805), so a wall-clock step
+ * while a run is on moves none of its windows or ages. Every time the run
+ * keeps is read here and compared only with another read here.
+ */
+function now(): number {
+  return performance.now();
+}
+
+/** How long ago ({@link now}) `at` was, never negative; undefined for no time. */
 function msAgo(at: number | null): number | undefined {
-  return at === null ? undefined : Math.max(0, Date.now() - at);
+  return at === null ? undefined : Math.max(0, now() - at);
 }
 
 function describeError(err: unknown): string {

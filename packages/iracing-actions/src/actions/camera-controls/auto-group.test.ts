@@ -1,9 +1,12 @@
 import {
   CameraCommand,
   CameraFocusMode,
+  createSDK,
   type INativeSDK,
   initialReplayState,
   type ReplayState,
+  type SessionInfo,
+  TELEMETRY_INTERVAL_MS,
   type TelemetryCallback,
   type TelemetryData,
 } from "@iracedeck/iracing-sdk";
@@ -49,6 +52,9 @@ class FakeController {
   /** The debounced replay state's fields a test sets; live by default. */
   replay: Partial<ReplayState> = {};
   readonly getReplayState = vi.fn((): ReplayState => ({ ...initialReplayState(), ...this.replay }));
+  /** Whether the SDK has a replay boundary it has not told its listeners of yet (#1805); none by default. */
+  boundaryPending = false;
+  readonly replayBoundaryPending = vi.fn((): boolean => this.boundaryPending);
 
   /** Sets the camera without a tick, as iRacing does between two deliveries. */
   setCamera(car: number, group: number, extra: Partial<TelemetryData> = {}): void {
@@ -95,6 +101,8 @@ const { engine, fake, switchNum, switchPos, director } = vi.hoisted(() => {
     },
     fake: {
       controller: null as unknown as FakeController,
+      /** When set, `getController()` is this real `SDKController` rather than the stand-in. */
+      realController: null as unknown,
       /** When set, `getCommands().camera` is this real `CameraCommand` rather than the stand-in. */
       realCamera: null as unknown,
     },
@@ -107,7 +115,7 @@ const { engine, fake, switchNum, switchPos, director } = vi.hoisted(() => {
 
 vi.mock("@iracedeck/deck-iracing", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@iracedeck/deck-iracing")>()),
-  getController: () => fake.controller,
+  getController: () => fake.realController ?? fake.controller,
   getCommands: () => ({
     camera: fake.realCamera ?? {
       switchNum,
@@ -197,6 +205,7 @@ beforeEach(() => {
   switchPos.mockImplementation(() => true);
   director.focus = null;
   fake.realCamera = null;
+  fake.realController = null;
   fake.controller = new FakeController();
   fake.controller.sessionInfo = sessionInfo();
   fake.controller.setCamera(1, G.Nose);
@@ -610,11 +619,31 @@ describe("auto group triggers", () => {
   it("measures the age when the timer fires, rather than taking the settle time", () => {
     start();
     fake.controller.camera(4, G.Nose);
-    // The clock runs on while the timer is late to fire.
-    vi.setSystemTime(Date.now() + 40);
+    // The run's clock runs on while the timer is late to fire.
+    const clock = performance.now.bind(performance);
+
+    vi.spyOn(performance, "now").mockImplementation(() => clock() + 40);
     vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
 
     expect(engine.requestCameraSwitch.mock.calls[0][1].triggeredMsAgo).toBe(AUTO_GROUP_SETTLE_MS + 40);
+  });
+
+  describe("a wall-clock step while a run is on (#1805)", () => {
+    it.each([
+      ["back", -3_600_000],
+      ["forward", 3_600_000],
+    ])("a step %s moves neither age of the car change: they are measured on a monotonic clock", (_name, step) => {
+      start();
+      vi.advanceTimersByTime(100);
+      fake.controller.camera(4, G.Nose);
+      vi.setSystemTime(Date.now() + step);
+      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+
+      const options = engine.requestCameraSwitch.mock.calls[0][1];
+
+      expect(options.triggeredMsAgo).toBe(AUTO_GROUP_SETTLE_MS);
+      expect(options.earliestTriggerMsAgo).toBe(AUTO_GROUP_SETTLE_MS + 100);
+    });
   });
 
   it("asks once per settled change, however long the switch then waits in the engine", () => {
@@ -741,7 +770,12 @@ describe("auto group picking", () => {
     landOn(4);
 
     expect(switchedGroups()).toEqual(["TV1", "TV1", "TV2"]);
-    expect(logger.info).toHaveBeenCalledWith("Automatic camera group switch failed");
+    // A recoverable failure: a warn, never an info (#1805).
+    expect(logger.warn).toHaveBeenCalledExactlyOnceWith("Automatic camera group switch failed");
+    expect(logger.info).not.toHaveBeenCalledWith("Automatic camera group switch failed");
+    expect(
+      vi.mocked(logger.info).mock.calls.filter(([line]) => line === "Camera group switched automatically"),
+    ).toHaveLength(2);
   });
 
   it("keeps its place in order when a switch throws", () => {
@@ -800,15 +834,17 @@ describe("auto group picking", () => {
 
     for (let car = 0; car < 9; car++) {
       const before = fake.controller.telemetry?.CamGroupNumber;
+      const sentBefore = switchNum.mock.calls.length;
 
       landOn(car === fake.controller.telemetry?.CamCarIdx ? car + 1 : car);
 
-      const after = switchNum.mock.lastCall?.[1];
-
-      if (after !== undefined) expect(after).not.toBe(before);
+      // Exactly one new switch per car change (#1805): none would pass a
+      // check of the last switch alone, and so would two.
+      expect(switchNum).toHaveBeenCalledTimes(sentBefore + 1);
+      expect(switchNum.mock.lastCall?.[1]).not.toBe(before);
     }
 
-    expect(switchNum.mock.calls.length).toBeGreaterThan(0);
+    expect(switchNum).toHaveBeenCalledTimes(9);
   });
 
   it("switches to the one candidate when the camera is elsewhere, and sends nothing when it is in it", () => {
@@ -936,7 +972,8 @@ describe("auto group under iRacing's director focus (#1656)", () => {
     landOn(5);
 
     expect(switchPos.mock.calls.map(([, group]) => GROUPS[group - 1])).toEqual(["TV1", "TV1"]);
-    expect(logger.info).toHaveBeenCalledWith("Automatic camera group switch failed");
+    expect(logger.warn).toHaveBeenCalledExactlyOnceWith("Automatic camera group switch failed");
+    expect(logger.info).not.toHaveBeenCalledWith("Automatic camera group switch failed");
   });
 
   it("says at debug which form went out", () => {
@@ -1019,6 +1056,48 @@ describe("auto group under iRacing's director focus (#1656)", () => {
 
       expect(switchPos).toHaveBeenCalledTimes(1);
       expect(switchNum).toHaveBeenCalledExactlyOnceWith(105, G.TV2, 0);
+    });
+
+    it("a user's press of another Focus key inside the window replaces the focus, so its car change triggers (#1805)", () => {
+      director.focus = FocusAtLeader;
+      start();
+      landOn(4);
+      expect(switchPos).toHaveBeenCalledExactlyOnceWith(FocusAtLeader, G.TV1, 0);
+
+      vi.advanceTimersByTime(100);
+      // Focus on Incident, pressed inside a second of the automatic Focus on
+      // Leader switch: a director focus is in effect, but not the one sent.
+      director.focus = FocusAtIncident;
+      landOn(5);
+
+      expect(switchPos).toHaveBeenCalledTimes(2);
+      expect(switchPos).toHaveBeenLastCalledWith(FocusAtIncident, G.TV2, 0);
+      expect(logger.debug).not.toHaveBeenCalledWith(expect.stringContaining("taken as that switch's echo"));
+    });
+
+    it("a wall-clock step back does not stretch the window: a change a second on still triggers (#1805)", () => {
+      director.focus = FocusAtLeader;
+      start();
+      landOn(4);
+      // The system clock is set back an hour while the focus is in effect.
+      vi.setSystemTime(Date.now() - 3_600_000);
+      vi.advanceTimersByTime(AUTO_GROUP_FOCUS_ECHO_MS);
+      landOn(5);
+
+      expect(switchPos.mock.calls.map(([, group]) => GROUPS[group - 1])).toEqual(["TV1", "TV2"]);
+    });
+
+    it("a wall-clock step forward does not cut the window short: a re-pick inside it is still an echo (#1805)", () => {
+      director.focus = FocusAtLeader;
+      repickOnFocusSwitch(7);
+      start();
+      landOn(4);
+      vi.setSystemTime(Date.now() + 3_600_000);
+      vi.advanceTimersByTime(16);
+      fake.controller.tick();
+      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS * 2);
+
+      expect(switchPos).toHaveBeenCalledTimes(1);
     });
 
     it("a switch that keeps the car by number opens no window", () => {
@@ -1111,6 +1190,51 @@ describe("auto group under iRacing's director focus (#1656)", () => {
       landOn(4);
 
       expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
+    });
+
+    describe("once the grace has run out but the SDK has not told the leave yet (#1805)", () => {
+      /** The state reads live on wall time; `replay-left` waits for the controller's next poll. */
+      function leaveUntold(): void {
+        fake.controller.replay = {};
+        fake.controller.boundaryPending = true;
+      }
+
+      it("holds a focus switch: the replay's focus is still recorded, and must not go out live", () => {
+        director.focus = FocusAtExiting;
+        leaveUntold();
+        start();
+        landOn(4);
+        vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS * 3);
+
+        expect(switchPos).not.toHaveBeenCalled();
+        expect(switchNum).not.toHaveBeenCalled();
+        expect(logger.debug).toHaveBeenCalledWith(
+          "Auto group: the replay may just have been left, the switch waits for the replay state to settle",
+        );
+      });
+
+      it("names the car once the leave is told and has ended the focus", () => {
+        director.focus = FocusAtExiting;
+        leaveUntold();
+        start();
+        landOn(4);
+
+        // The controller's next poll tells replay-left, which ends the focus.
+        fake.controller.boundaryPending = false;
+        director.focus = null;
+        vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+
+        expect(switchPos).not.toHaveBeenCalled();
+        expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
+      });
+
+      it("does not hold a switch that keeps the car", () => {
+        leaveUntold();
+        start();
+        landOn(4);
+
+        expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
+      });
     });
 
     it("does not hold one in a saved replay, which has no live to leave for", () => {
@@ -1225,6 +1349,20 @@ describe("auto group under iRacing's director focus (#1656)", () => {
       expect(sends()).toEqual([["switchNum", 104, G.TV1, 0]]);
     });
 
+    it("another Focus key pressed inside the echo window of the automatic switch gets its group switch (#1805)", () => {
+      camera.focusOnLeader(G.Nose, 0);
+      start();
+      landOn(4);
+      vi.advanceTimersByTime(100);
+
+      // The user's Focus on Incident, and the car it moves the camera to.
+      camera.focusOnIncident(G.TV1, 0);
+      clearSends();
+      landOn(5, G.TV1);
+
+      expect(sends()).toEqual([["switchPos", FocusAtIncident, G.TV2, 0]]);
+    });
+
     // The car picks moved to Replay Control (#1806, spec decision 6): the
     // director record is the SDK's, whichever action sends the focus, so a
     // Focus on * from Replay Control's key counts exactly as one from Camera
@@ -1319,6 +1457,90 @@ describe("auto group under iRacing's director focus (#1656)", () => {
 
         expect(sends()).toEqual([["switchNum", 106, G.TV1, 0]]);
       });
+    });
+  });
+
+  describe("over the SDK's real controller and CameraCommand: a replay left for live (#1805)", () => {
+    /** What the SDK reads; null is a read that missed (a buffer update), which the controller does not step. */
+    let read: TelemetryData | null;
+    let sdkTick: number;
+    let camera: CameraCommand;
+
+    const replayTick = (car: number): TelemetryData =>
+      ({
+        SessionTick: sdkTick++,
+        IsReplayPlaying: true,
+        ReplayFrameNum: 500,
+        ReplayFrameNumEnd: 100,
+        CamCarIdx: car,
+        CamGroupNumber: G.Nose,
+      }) as TelemetryData;
+    const liveTick = (car: number): TelemetryData =>
+      ({
+        SessionTick: sdkTick++,
+        IsReplayPlaying: false,
+        ReplayFrameNum: 0,
+        ReplayFrameNumEnd: 1,
+        CamCarIdx: car,
+        CamGroupNumber: G.Nose,
+      }) as TelemetryData;
+
+    beforeEach(() => {
+      const bundle = createSDK();
+
+      sdkTick = 1;
+      read = replayTick(1);
+      vi.spyOn(bundle.sdk, "connect").mockReturnValue(true);
+      vi.spyOn(bundle.sdk, "isConnected").mockReturnValue(true);
+      vi.spyOn(bundle.sdk, "disconnect").mockImplementation(() => {});
+      vi.spyOn(bundle.sdk, "getTelemetry").mockImplementation(() => read);
+      vi.spyOn(bundle.sdk, "getSessionInfo").mockImplementation(() => sessionInfo() as SessionInfo);
+      camera = bundle.commands.camera;
+      vi.spyOn(camera, "switchPos");
+      vi.spyOn(camera, "switchNum");
+      fake.realController = bundle.controller;
+      fake.realCamera = camera;
+    });
+
+    afterEach(() => {
+      stopAutoGroup();
+    });
+
+    it("a switch landing between the grace's expiry and the poll that tells the leave does not send the focus live", () => {
+      // In the replay, with Focus on Leader pressed there.
+      start();
+      vi.advanceTimersByTime(TELEMETRY_INTERVAL_MS);
+      camera.focusOnLeader(G.Nose, 0);
+      read = replayTick(1);
+      vi.advanceTimersByTime(90);
+      expect(camera.focusModeInEffect()).toBe(FocusAtLeader);
+
+      // Left with iRacing's own control: the ticks read live, the grace runs.
+      read = liveTick(1);
+      vi.advanceTimersByTime(800);
+      vi.mocked(camera.switchPos).mockClear();
+
+      // The camera moves to car 4, live; its settle time ends past the grace.
+      read = liveTick(4);
+      vi.advanceTimersByTime(190);
+      // The reads miss from just before the grace runs out, so no poll tells
+      // the leave, while the replay state, on wall time, already reads live.
+      read = null;
+      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+
+      expect(fake.controller.getReplayState).not.toHaveBeenCalled();
+      expect(camera.switchPos).not.toHaveBeenCalled();
+      expect(camera.switchNum).not.toHaveBeenCalled();
+      expect(camera.focusModeInEffect()).toBe(FocusAtLeader);
+
+      // The reads return: the next poll tells replay-left, which ends the
+      // focus, and the switch that waited names the car.
+      read = liveTick(4);
+      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+
+      expect(camera.focusModeInEffect()).toBeNull();
+      expect(camera.switchPos).not.toHaveBeenCalled();
+      expect(camera.switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
     });
   });
 });
