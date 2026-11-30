@@ -127,7 +127,7 @@ describe("what Pause sim and Resume sim are heard to do (issue #1759)", () => {
     expect(heard()).toEqual(LAP_TIME);
   });
 
-  it("stops the radar within the threshold and keeps it silent, and Resume brings it back while the car is still alongside", () => {
+  it("stops the radar within the threshold and keeps it silent, and Resume brings it back while the car is still alongside", async () => {
     // As `main.ts`'s settings listener does for the seeded Radar on.
     setRadarEnabled(true);
     boot("race");
@@ -166,7 +166,9 @@ describe("what Pause sim and Resume sim are heard to do (issue #1759)", () => {
     expect(radarChannel()).toHaveLength(silencedAt);
 
     pauseSim(false);
-    vi.advanceTimersByTime(500);
+    // The radar restarts in a microtask once the resume's publish is over (a
+    // teardown in the same run wins), so the clock lets microtasks run.
+    await vi.advanceTimersByTimeAsync(500);
     expect(radarChannel().length).toBeGreaterThan(silencedAt);
   });
 

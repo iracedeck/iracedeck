@@ -14,8 +14,12 @@
  * channel and aborts a running test preview, whether or not the radar is
  * enabled, and keeps `visualState`, so the key still shows the car the frozen
  * sim shows. Nothing live plays while paused; the Test button still does. The
- * resume restarts the loop at once for a state that is not clear and still
- * passes the live checks, as a fresh `radar.changed` would.
+ * resume restarts the loop for a state that is not clear and still passes the
+ * live checks, as a fresh `radar.changed` would, in a microtask rather than
+ * inside the publish: a sim that disconnects while paused is told "running"
+ * before its connection is lost, and the translator's teardown
+ * `radar.changed → clear` follows in the same synchronous run, so restarting
+ * inside the publish would beep once on the dead sim.
  */
 import { AudioChannel, getAudio } from "@iracedeck/audio-service";
 import type { IEventBus, SessionClass, SimEventOf } from "@iracedeck/event-bus";
@@ -273,11 +277,36 @@ function resumeLiveLoop(): void {
 }
 
 /**
+ * The resume's restart (issue #1759), run once the publish that told it has
+ * finished, so a teardown published in the same synchronous run wins: the
+ * controller tells a disconnect while paused as "running" before its
+ * `connection-lost` (#1759's spec, decision 2), and the translator's
+ * disconnect teardown then publishes `radar.changed → clear`, which leaves
+ * nothing here to restart. Still a resume "at once" for the driver: a
+ * microtask, not a timer. It re-reads everything when it runs: nothing while
+ * paused again, nothing when a `radar.changed` in that run has already
+ * started the loop for its own state (starting it again would play the clip
+ * twice), and `resumeLiveLoop`'s own checks against the state as it is then.
+ * Caught and logged at debug: it runs outside the bus's error boundary, and
+ * `getAudio()` throws before the audio service is initialised.
+ */
+function restartAfterResume(): void {
+  if (simPaused || tickTimer !== null) return;
+
+  try {
+    resumeLiveLoop();
+  } catch (err) {
+    deps.logger?.debug(`Radar restart on resume failed: ${String(err)}`);
+  }
+}
+
+/**
  * `sim.pauseChanged` (issue #1759). The pause stops the loop and the channel
  * and aborts a running test preview as `setRadarEnabled(false)` does, but
  * keeps `visualState`; it runs whether or not the radar is enabled, since a
- * preview plays either way. The resume restarts the loop at once when the
- * frozen state was not clear and still passes the live checks.
+ * preview plays either way. The resume restarts the loop when the state is
+ * not clear and still passes the live checks, in a microtask
+ * ({@link restartAfterResume}).
  */
 function handlePauseChanged(ev: SimEventOf<"sim.pauseChanged">): void {
   if (ev.data.to === simPaused) return;
@@ -285,7 +314,7 @@ function handlePauseChanged(ev: SimEventOf<"sim.pauseChanged">): void {
   simPaused = ev.data.to;
 
   if (!simPaused) {
-    resumeLiveLoop();
+    queueMicrotask(restartAfterResume);
 
     return;
   }
