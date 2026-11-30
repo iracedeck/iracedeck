@@ -43,7 +43,7 @@ const REPLAY_SPEED_TITLES: Record<SpeedDirection, string> = {
  * @internal Exported for testing
  */
 export const ReplaySpeedSettings = CommonSettings.extend({
-  direction: z.enum(["increase", "decrease"]).default("increase").catch("increase"),
+  direction: z.enum(["increase", "decrease"]).default("increase"),
 });
 
 export type ReplaySpeedSettings = z.infer<typeof ReplaySpeedSettings>;

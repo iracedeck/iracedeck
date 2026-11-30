@@ -76,8 +76,7 @@ export const ReplayTransportSettings = CommonSettings.extend({
       "frame-forward",
       "frame-backward",
     ])
-    .default("play")
-    .catch("play"),
+    .default("play"),
 });
 
 export type ReplayTransportSettings = z.infer<typeof ReplayTransportSettings>;

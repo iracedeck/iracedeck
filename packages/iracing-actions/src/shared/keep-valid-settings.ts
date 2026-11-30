@@ -23,6 +23,11 @@ import type { z } from "zod";
  *   whole is wrong), the result is `schema.parse({})`, as before. A non-object
  *   input goes there at once.
  *
+ * The fallback lives here rather than as a `.catch` on each field, so the
+ * schema itself stays strict: a check that asks the schema whether it accepts
+ * a value — the deprecation registry's (#1813) — still hears a rejection
+ * instead of the default the field would have been caught to.
+ *
  * It only parses: the caller's stored settings are never written back or
  * mutated (the input is copied before anything is removed), so the user's
  * stored value stays as they left it and a later fix of the bad field in the

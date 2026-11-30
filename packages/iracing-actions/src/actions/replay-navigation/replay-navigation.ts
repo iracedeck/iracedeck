@@ -112,10 +112,10 @@ const NAVIGATION_VALUES = [
  * @internal Exported for testing
  */
 export const ReplayNavigationSettings = CommonSettings.extend({
-  navigation: z.enum(NAVIGATION_VALUES).default("next-session").catch("next-session"),
-  frameNumber: z.coerce.number().int().min(0).default(0).catch(0),
-  sessionNum: z.coerce.number().int().min(0).default(0).catch(0),
-  sessionTimeMs: z.coerce.number().int().min(0).default(0).catch(0),
+  navigation: z.enum(NAVIGATION_VALUES).default("next-session"),
+  frameNumber: z.coerce.number().int().min(0).default(0),
+  sessionNum: z.coerce.number().int().min(0).default(0),
+  sessionTimeMs: z.coerce.number().int().min(0).default(0),
 });
 
 export type ReplayNavigationSettings = z.infer<typeof ReplayNavigationSettings>;
