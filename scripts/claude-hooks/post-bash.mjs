@@ -46,6 +46,7 @@ import {
 import {
   BASH,
   chainCommands,
+  crlfAsLf,
   CURLY_QUOTE,
   cwdAt,
   gitCwd,
@@ -77,9 +78,13 @@ const input = await readInput();
 const raw = input.tool_input?.command;
 if (typeof raw === "string") {
   const shell = input.tool_name === "PowerShell" ? POWERSHELL : BASH;
-  // A Bash command is read with its line continuations removed, as bash runs
-  // it and the pre-hook judges it (#1849): a merge split across lines moves its card.
-  const command = shell === POWERSHELL ? powershellAsBash(raw) : joinContinuations(raw);
+  // A Bash command is read with its line continuations removed, as the bash
+  // that ran it read it (#1849): a merge split across lines moves its card.
+  // It has already run, on this machine: Git Bash on Windows drops a CR before
+  // a newline everywhere, so `\␍⏎` is a continuation there, while a POSIX bash
+  // reads `\␍` as an escaped CR (the pre-hook judges both readings).
+  const bashRead = process.platform === "win32" ? crlfAsLf(raw) : raw;
+  const command = shell === POWERSHELL ? powershellAsBash(raw) : joinContinuations(bashRead);
   const cwd = input.cwd ?? process.cwd();
   const resp = input.tool_response ?? {};
   const stdout = typeof resp === "string" ? resp : (resp.stdout ?? resp.output ?? "");

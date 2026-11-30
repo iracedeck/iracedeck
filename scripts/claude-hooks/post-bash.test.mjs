@@ -183,6 +183,11 @@ describe("post-bash.mjs triggers", { timeout: 30_000 }, () => {
       expect(fire(command, { withoutGh: true }), command).toMatch(/could not read the PR back/);
   });
 
+  // #1849: Git Bash drops a CR before a newline, so there `\␍⏎` is a continuation too.
+  it.runIf(process.platform === "win32")("runs the merge step on a merge split by a backslash-CRLF in Git Bash", () =>
+    expect(fire("gh pr \\\r\nmerge 7 --squash", { withoutGh: true })).toMatch(/could not read the PR back/),
+  );
+
   // #1606: a program spelled with a path, an extension or quotes is the same program.
   it("runs the merge and worktree steps on every spelling of gh and git", () => {
     for (const command of [
