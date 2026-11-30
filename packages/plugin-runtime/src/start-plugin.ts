@@ -15,7 +15,8 @@ import type { PluginHost } from "./types.js";
 /**
  * Start a deck plugin (#1349). Synchronous like the module scope it replaced:
  * the fire-and-forget work (the first catalog ask, the settings server, the
- * voice-pack launch step, the 15 s notices timer) stays fire-and-forget.
+ * voice-pack launch step, the 15 s notices timer, the usage data service's
+ * start) stays fire-and-forget.
  * Each phase takes what it needs as arguments, so it cannot run before that
  * exists; `start-plugin.test.ts` pins the rest of the order.
  */
@@ -32,11 +33,11 @@ export function startPlugin(host: PluginHost): void {
   // Construct-only (#1814): after the Race Engineer, whose registered catalog
   // is its callout list; before the phases that take it.
   const usage = initUsageData(core, sim, voicePacks);
-  const settings = initSettings(core, audio, voicePacks, trackData, sim);
+  const settings = initSettings(core, audio, voicePacks, trackData, sim, usage);
 
   const replay = initReplay(core);
   registerActions(core, input, usage);
-  startServices(core, input, settings, replay, voicePacks, sim);
+  startServices(core, input, settings, replay, voicePacks, sim, usage);
 
   // Always last: every handler is registered before the host can deliver an event.
   core.adapter.connect();

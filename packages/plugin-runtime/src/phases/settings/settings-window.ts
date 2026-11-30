@@ -40,6 +40,7 @@ import {
   type SettingsWindowOpenOptions,
   spawnAppWindow,
 } from "@iracedeck/settings-window";
+import type { UsageDataService } from "@iracedeck/usage-data";
 import { join } from "node:path";
 
 import { isAudioPreviewKind, runAudioPreview } from "../../actions.js";
@@ -55,6 +56,12 @@ export interface SettingsWindowDeps {
   readonly trackDataPath: string;
   /** The sim phase's camera catalog (#1653), for the Camera groups card's Remove button. */
   readonly cameraCatalog: Pick<Sim["cameraCatalog"], "remove">;
+  /**
+   * The usage data service (#1814): the Usage data card's Reset my ID and
+   * Delete my data, the one-time ask's "shown" report, and the preview the
+   * card's "See exactly what's sent" reads.
+   */
+  readonly usage: Pick<UsageDataService, "askShown" | "reset" | "erase" | "preview">;
 }
 
 export interface SettingsWindowStep {
@@ -71,6 +78,7 @@ export function initSettingsWindow({
   voicePacks,
   trackDataPath,
   cameraCatalog,
+  usage,
 }: SettingsWindowDeps): SettingsWindowStep {
   const settingsWindowLogger = core.adapter.createLogger("SettingsWindow");
   // Mirrors the store + the loopback channel to the deck host once per start
@@ -150,11 +158,26 @@ export function initSettingsWindow({
       removeCameraGroup: (name) => {
         cameraCatalog.remove(name);
       },
+      // The Usage data card and the one-time ask (#1814). The package imports
+      // no usage code, so the service's members are injected: the ask card was
+      // shown (stamps the asked marker), Reset my ID, Delete my data. Each
+      // takes nothing from the page; reset and erase never reject, so their
+      // promises are left to run.
+      usageDataAskShown: () => usage.askShown(),
+      usageDataReset: () => {
+        void usage.reset();
+      },
+      usageDataErase: () => {
+        void usage.erase();
+      },
     }),
     // The page can't probe SimHub itself (cross-origin, no CORS) — answer from the plugin's own view.
     simHub: { isReachable: isSimHubReachable, getRoles: () => getSimHub().getRoles() },
     // The page can't reach iracedeck.com itself (cross-origin, no CORS) — answer from the plugin's own check.
     updates: updateCheck,
+    // `GET /usage/preview` (#1814): what the Usage data card's viewer shows,
+    // answered by the service, behind the same request guard as the rest.
+    usagePreview: { get: () => usage.preview() },
     onStarted: (channel) => settingsChannel.publish(channel),
     // Surface a settings window the user cannot reach as a PI warning banner
     // instead of leaving them with a button that does nothing (#1005). The

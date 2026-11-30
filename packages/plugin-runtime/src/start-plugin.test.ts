@@ -80,7 +80,8 @@ vi.mock("./phases/sim.js", async (importOriginal) => {
  * the replay session subscriber. And so is the `Build:` line's session-start
  * subscription (#1678), beside the resource monitor. And so is the usage data
  * phase (#1814): its one recorded call is the client's construction, between
- * the Race Engineer and the settings phases.
+ * the Race Engineer and the settings phases, and the services phase starts the
+ * service right after the voice-pack launch step.
  */
 function expectedOrder(withExtension: boolean): string[] {
   return [
@@ -166,6 +167,7 @@ function expectedOrder(withExtension: boolean): string[] {
     // 12 startServices
     "initGlobalSettings",
     "createVoicePackLaunchStep().start",
+    "createUsageData().service.start", // #1814: after initGlobalSettings, whose settle it waits on
     "migrateGlobalSettingsKeys",
     "cleanupRetiredDisconnectedSetting", // #1599
     "migrateFuelMarginDefault", // #1679
@@ -634,6 +636,66 @@ describe("startPlugin (#1349)", () => {
     expect(written.filter((partial) => "_trackDataPath" in partial)).toEqual([
       expect.objectContaining({ _trackDataPath: "C:/data/Track Data" }),
     ]);
+  });
+
+  it("builds the usage data client over the sim phase's usage sim and hands its one service to the window and the services phase, which starts it and flushes it on exit (#1814)", () => {
+    const options: Record<string, unknown>[] = [];
+    const calls: string[] = [];
+    const service = {
+      start: () => {
+        calls.push("start");
+
+        return Promise.resolve();
+      },
+      flushSync: () => calls.push("flushSync"),
+      askShown: () => calls.push("askShown"),
+      reset: () => {
+        calls.push("reset");
+
+        return Promise.resolve();
+      },
+      erase: () => {
+        calls.push("erase");
+
+        return Promise.resolve();
+      },
+      preview: () => Promise.resolve({}),
+      markAskedAfterFirstRun: () => calls.push("markAskedAfterFirstRun"),
+    };
+    const handlerDeps: Record<string, unknown>[] = [];
+    implement("createUsageData", (opts) => {
+      options.push(opts as Record<string, unknown>);
+
+      return { recorder: {}, service };
+    });
+    implement("createSettingsWindowCommandHandler", (deps) => handlerDeps.push(deps as Record<string, unknown>));
+    implement("initGlobalSettings", () => calls.push("initGlobalSettings"));
+
+    startPlugin(createHost());
+
+    expect(builtSims).toHaveLength(1);
+    expect(options).toHaveLength(1);
+    expect(options[0].sim).toBe(builtSims[0].usage);
+    // Started once, after the settings listener whose settle it waits on.
+    expect(calls).toEqual(["initGlobalSettings", "start"]);
+
+    // One of the exit flushes is the service's own.
+    const exitHandlers = vi
+      .mocked(process.on)
+      .mock.calls.filter(([event]) => event === "exit")
+      .map(([, handler]) => handler as () => void);
+    calls.length = 0;
+
+    for (const handler of exitHandlers) handler();
+
+    expect(calls).toEqual(["flushSync"]);
+
+    // The window's commands reach the same service.
+    calls.length = 0;
+    (handlerDeps[0].usageDataAskShown as () => void)();
+    (handlerDeps[0].usageDataReset as () => void)();
+    (handlerDeps[0].usageDataErase as () => void)();
+    expect(calls).toEqual(["askShown", "reset", "erase"]);
   });
 
   it("connects last", () => {

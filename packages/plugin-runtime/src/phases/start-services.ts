@@ -1,6 +1,7 @@
 /**
- * Phase 11 (#1349; 9 until #1467, 10 until #1112): the global settings listener and what
- * waits on it — the voice-pack launch step, the two binding migrations, the
+ * Phase 12 (#1349; 9 until #1467, 10 until #1112, 11 until #1814): the global settings
+ * listener and what waits on it — the voice-pack launch step, the usage data
+ * service and its exit flush (#1814), the two binding migrations, the
  * retired-key cleanup (#1599), the fuel margin default migration (#1679), the
  * host's extension, the settings-window request, SimHub, the binding
  * dispatcher, the app monitor, the audio session hold, and the three SDK
@@ -35,6 +36,7 @@ import {
   seedBindingDefaultsIfAbsent,
   updateGlobalSettings,
 } from "@iracedeck/settings";
+import type { UsageData } from "@iracedeck/usage-data";
 
 import {
   CAR_CYCLE_BINDING_DEFAULTS,
@@ -52,6 +54,7 @@ export function startServices(
   replay: Replay,
   voicePacks: VoicePacks,
   sim: Pick<Sim, "host" | "cameraCatalog">,
+  usage: Pick<UsageData, "service">,
 ): void {
   // Initialize global settings listener BEFORE connect - handlers must be registered first.
   // The settings store comes from the settings phase, which built it above the
@@ -68,6 +71,16 @@ export function startServices(
   // the settle signal it waits on, and here rather than inside the store-ready
   // block (#1034 stage 3, ruling 2).
   void voicePacks.launch.start();
+
+  // The usage data client (#1814) starts here, after `initGlobalSettings` too:
+  // its start loads `usage-data.json`, waits for the settings to settle (consent
+  // is read from them), reconciles consent and only then subscribes the session
+  // capture, the callout and error observers and arms its timers. It never
+  // rejects. The service registers nothing on the process, so its exit flush
+  // is registered here, the camera catalog's pattern: it closes an open
+  // session into the queue and lands the last write synchronously.
+  void usage.service.start();
+  process.on("exit", () => usage.service.flushSync());
 
   // Migrate the pre-#953 spring binding keys (Left/Right -> LR/RR) once real settings arrive
   migrateGlobalSettingsKeys(SETUP_CHASSIS_BINDING_KEY_RENAMES, core.adapter.createLogger("SettingsMigration"));

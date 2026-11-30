@@ -1,5 +1,7 @@
 import type { PiWarning } from "@iracedeck/app-constants";
 import { VERSION_CHECK_STARTUP_GRACE_MS } from "@iracedeck/app-updates";
+import type { FirstRunResult } from "@iracedeck/settings";
+import type { UsageDataService } from "@iracedeck/usage-data";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cleanupTempBinDirs, createFakeExtension, createHost } from "../test-support/fake-host.js";
@@ -40,7 +42,29 @@ vi.mock("../smart-app-control.js", async () => (await import("../test-support/mo
 
 const TRACK_DATA_DIR = "C:/data/Track Data";
 
+/** The usage data service's members the settings phase uses, counting each call (#1814). */
+function fakeUsageService() {
+  const calls: string[] = [];
+  const record =
+    <T>(name: string, result: T) =>
+    (): T => {
+      calls.push(name);
+
+      return result;
+    };
+
+  return {
+    calls,
+    askShown: record("askShown", undefined),
+    reset: record("reset", Promise.resolve()),
+    erase: record("erase", Promise.resolve()),
+    preview: record("preview", Promise.resolve({} as never)),
+    markAskedAfterFirstRun: record("markAskedAfterFirstRun", undefined),
+  } as unknown as UsageDataService & { calls: string[] };
+}
+
 function boot(extension?: PluginExtension) {
+  const usageService = fakeUsageService();
   const handlerDeps: Record<string, unknown>[] = [];
   const listeners: ((settings: unknown) => void)[] = [];
   implement("createSettingsWindowCommandHandler", (deps) => handlerDeps.push(deps as Record<string, unknown>));
@@ -57,9 +81,10 @@ function boot(extension?: PluginExtension) {
     voicePacks,
     { directory: TRACK_DATA_DIR },
     { cameraCatalog: stub("cameraCatalog") },
+    { service: usageService },
   );
 
-  return { host, core, handlerDeps, listeners, settings, voicePacks, audio };
+  return { host, core, handlerDeps, listeners, settings, voicePacks, audio, usageService };
 }
 
 /**
@@ -72,7 +97,9 @@ async function versionCheckDeps(extension?: PluginExtension): Promise<Record<str
   vi.useFakeTimers();
   implement("isSettingsStoreReady", () => true);
   implement("getGlobalSettings", () => ({}));
-  implement("runFirstRunCheck", () => Promise.resolve(false));
+  implement("runFirstRunCheck", () =>
+    Promise.resolve<FirstRunResult>({ outcome: "recorded-silently", consumed: false }),
+  );
   implement("runVersionCheck", (deps) => {
     seen.push(deps as Record<string, unknown>);
 
@@ -421,4 +448,45 @@ describe("initSettings", () => {
     expect(open).toBeGreaterThanOrEqual(0);
     expect(refresh).toBeLessThan(open);
   });
+
+  it("hands the window the usage data service's ask, reset and erase, and its preview (#1814)", async () => {
+    const controllerOptions: Record<string, unknown>[] = [];
+    implement("createSettingsWindowController", (options) => {
+      controllerOptions.push(options as Record<string, unknown>);
+
+      return stub("createSettingsWindowController()");
+    });
+    const { handlerDeps, usageService } = boot();
+
+    expect(usageService.calls).toEqual([]);
+    (handlerDeps[0].usageDataAskShown as () => void)();
+    (handlerDeps[0].usageDataReset as () => void)();
+    (handlerDeps[0].usageDataErase as () => void)();
+    await (controllerOptions[0].usagePreview as { get(): Promise<unknown> }).get();
+
+    expect(usageService.calls).toEqual(["askShown", "reset", "erase", "preview"]);
+  });
+
+  it.each<[FirstRunResult, number]>([
+    [{ outcome: "opened", consumed: true }, 1],
+    [{ outcome: "open-failed", consumed: true }, 0],
+    [{ outcome: "deferred-sim-running", consumed: true }, 0],
+    [{ outcome: "recorded-silently", consumed: false }, 0],
+  ])(
+    "stamps the usage data asked marker once the first-run check opened Getting Started: %o → %i (#1814)",
+    async (result, stamps) => {
+      vi.useFakeTimers();
+      implement("isSettingsStoreReady", () => true);
+      implement("getGlobalSettings", () => ({}));
+      implement("runFirstRunCheck", () => Promise.resolve(result));
+      implement("runVersionCheck", () => Promise.resolve());
+      const { listeners, usageService } = boot();
+
+      listeners.at(-1)?.({});
+      expect(usageService.calls).toEqual([]);
+      await vi.advanceTimersByTimeAsync(VERSION_CHECK_STARTUP_GRACE_MS);
+
+      expect(usageService.calls.filter((name) => name === "markAskedAfterFirstRun")).toHaveLength(stamps);
+    },
+  );
 });

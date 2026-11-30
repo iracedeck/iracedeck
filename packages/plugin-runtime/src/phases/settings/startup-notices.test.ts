@@ -43,8 +43,17 @@ const RELEASED: FirstRunResult = { outcome: "recorded-silently", consumed: false
 /** `runFirstRunCheck`'s result when it consumed the start. */
 const CONSUMED: FirstRunResult = { outcome: "opened", consumed: true };
 
+/** How often the notices reported that Getting Started opened (#1814). */
+let gettingStartedOpened = 0;
+
 function build() {
-  return createStartupNotices({ core: stub("core"), logger: silentLogger });
+  return createStartupNotices({
+    core: stub("core"),
+    logger: silentLogger,
+    onGettingStartedOpened: () => {
+      gettingStartedOpened += 1;
+    },
+  });
 }
 
 /** Count how often each check ran. */
@@ -61,6 +70,7 @@ describe("createStartupNotices (#1377)", () => {
 
   beforeEach(() => {
     resetRecorder();
+    gettingStartedOpened = 0;
     opened = [];
     open = (options) => {
       opened.push(options);
@@ -87,6 +97,32 @@ describe("createStartupNotices (#1377)", () => {
     await notices.run();
 
     expect(callLog.filter((n) => n.startsWith("run"))).toEqual(["runFirstRunCheck", "runVersionCheck"]);
+  });
+
+  it("reports Getting Started opened, once, only when the first-run check opened it (#1814)", async () => {
+    implement("runFirstRunCheck", () => Promise.resolve(CONSUMED));
+    const notices = build();
+    notices.arm(open);
+
+    await notices.run();
+
+    expect(gettingStartedOpened).toBe(1);
+  });
+
+  it.each<FirstRunResult>([
+    { outcome: "skipped", consumed: false },
+    { outcome: "recorded-silently", consumed: false },
+    { outcome: "deferred-migration", consumed: true },
+    { outcome: "deferred-sim-running", consumed: true },
+    { outcome: "open-failed", consumed: true },
+  ])("does not report Getting Started opened for outcome $outcome (#1814)", async (result) => {
+    implement("runFirstRunCheck", () => Promise.resolve(result));
+    const notices = build();
+    notices.arm(open);
+
+    await notices.run();
+
+    expect(gettingStartedOpened).toBe(0);
   });
 
   it("skips the changelog check when the first run consumes the start (#1061)", async () => {
