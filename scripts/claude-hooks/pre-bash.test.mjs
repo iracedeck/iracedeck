@@ -189,7 +189,15 @@ describe("pre-bash.mjs, fired for the PowerShell tool", SPAWNS, () => {
 describe("pre-bash.mjs's merge-gate reads", () => {
   it("memoizes each, the --admin merge's file read and required checks included", () => {
     const src = readFileSync(HOOK, "utf8");
-    for (const read of ["prView", "replayRebase", "prChangedFiles", "requiredChecks", "baseChangedSince", "prComments"])
+    for (const read of [
+      "prView",
+      "replayRebase",
+      "prChangedFiles",
+      "requiredChecks",
+      "checkRuns",
+      "baseChangedSince",
+      "prComments",
+    ])
       expect(src, read).toMatch(new RegExp(String.raw`\n\s+${read}: memo\(`));
   });
 });

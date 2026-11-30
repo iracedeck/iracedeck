@@ -2,7 +2,8 @@
  * The merge gate's git and gh reads (#1307, #1386, #1648), split out of
  * `lib.mjs` in #1659: the pure-rebase replay and the PR's changed files, read
  * with git at the repository root with replace refs and grafts ignored, and
- * the base branch's required checks, base moves and comments, read with gh.
+ * the base branch's required checks, the head's check runs (#1820), base
+ * moves and comments, read with gh.
  * The impure edge of `merge-gate.mjs`, which reaches them only through the
  * context `pre-bash.mjs` builds, so the gate's own tests stay pure. Built on
  * `lib.mjs`'s runners, which also clamp every spawn to the hook's deadline.
@@ -248,34 +249,89 @@ export function prChangedFiles({ head, base, dir }) {
   return { ok: true, files, commits, blobs };
 }
 
+/** An `owner/name` the gate can put in a REST path as it is. */
+const REPO_NAME = /^[\w.-]+\/[\w.-]+$/;
+
+/** A GitHub App id as the REST API gives one: a positive whole number. */
+const isAppId = (id) => Number.isSafeInteger(id) && id > 0;
+
 /**
  * The status checks a branch's rules require (#1648), read from the rules
  * API (`repos/<repo>/rules/branches/<branch>`, every ruleset that applies,
- * whatever its source): `{ ok: true, contexts }`, the required contexts
- * by name, or `{ ok: false, reason }`. `repo` is the `owner/name` the merge
- * gate confirmed; `opts` go to {@link run} (the gate passes it as `GH_REPO`
- * too, as for its other reads). A rule set it cannot read whole is a failure;
- * one requiring no check is `contexts: []`, which the gate accepts only for
- * a PR that is not BLOCKED (`adminVerdict` in `merge-gate.mjs`).
+ * whatever its source): `{ ok: true, checks }` or `{ ok: false, reason }`.
+ * Each check is `{ context, integration_id }`: the name, and the GitHub App
+ * the rule takes it from, `null` when the rule accepts it from any source
+ * (#1820). GitHub counts a check from another app as missing, so the gate
+ * must not drop the source: a green run of the same name from another app
+ * would satisfy a name-only match. Sorted by name, then source, once per pair.
+ *
+ * `repo` is the `owner/name` the merge gate confirmed; `opts` go to {@link
+ * run} (the gate passes it as `GH_REPO` too, as for its other reads). A rule
+ * set it cannot read whole is a failure, and so is a source that is not an
+ * app id — read as `null`, it would accept any app. One requiring no check is
+ * `checks: []`, which the gate accepts only for a PR that is not BLOCKED
+ * (`adminVerdict` in `merge-gate.mjs`).
  */
 export function requiredStatusChecks(repo, branch, dir, opts) {
-  if (typeof repo !== "string" || !/^[\w.-]+\/[\w.-]+$/.test(repo))
+  if (typeof repo !== "string" || !REPO_NAME.test(repo))
     return { ok: false, reason: "the PR's repository is unreadable" };
   if (typeof branch !== "string" || branch === "") return { ok: false, reason: "the PR's base branch is unknown" };
   const at = branch.split("/").map(encodeURIComponent).join("/");
   const rules = ghJson(["api", `repos/${repo}/rules/branches/${at}?per_page=100`], dir, opts);
   if (!Array.isArray(rules)) return { ok: false, reason: `gh could not read the rules of ${branch}` };
   if (rules.length >= 100) return { ok: false, reason: `${branch} has more rules than one page holds` };
-  const contexts = [
-    ...new Set(
-      rules
-        .filter((r) => r?.type === "required_status_checks")
-        .flatMap((r) => r.parameters?.required_status_checks ?? [])
-        .map((c) => c?.context)
-        .filter((c) => typeof c === "string" && c !== ""),
-    ),
-  ].sort();
-  return { ok: true, contexts };
+  const required = rules
+    .filter((r) => r?.type === "required_status_checks")
+    .flatMap((r) => r.parameters?.required_status_checks ?? [])
+    .filter((c) => typeof c?.context === "string" && c.context !== "");
+  if (required.some((c) => c.integration_id != null && !isAppId(c.integration_id)))
+    return { ok: false, reason: `a check ${branch} requires names a source the gate cannot read` };
+  const pairs = new Map();
+  for (const { context, integration_id } of required) {
+    const check = { context, integration_id: integration_id ?? null };
+    pairs.set(JSON.stringify([check.context, check.integration_id]), check);
+  }
+  const checks = [...pairs.values()].sort(
+    (a, b) =>
+      (a.context < b.context ? -1 : a.context > b.context ? 1 : 0) || (a.integration_id ?? 0) - (b.integration_id ?? 0),
+  );
+  return { ok: true, checks };
+}
+
+/**
+ * The check runs at a commit, each with the GitHub App that made it (#1820):
+ * `{ ok: true, runs }` or `{ ok: false, reason }`, each run `{ name, status,
+ * conclusion, appId }` as the REST API gives them (lower case), `appId`
+ * `null` when the run carries no readable app id. gh's `statusCheckRollup`
+ * names no app, so a required check whose rule names a source can only be
+ * judged here (`adminVerdict` in `merge-gate.mjs`). Read from
+ * `repos/<repo>/commits/<head>/check-runs` with `filter=latest` (GitHub's
+ * default, named so the read says it), so a re-run counts once, at its
+ * latest attempt. One page of 100; a commit with more, a count the read
+ * cannot check, or a run it cannot read is a failure, never a shorter list.
+ * `repo` and `opts` are as for {@link requiredStatusChecks}; `head` is the
+ * PR's full `headRefOid`.
+ */
+export function headCheckRuns(repo, head, dir, opts) {
+  if (typeof repo !== "string" || !REPO_NAME.test(repo))
+    return { ok: false, reason: "the PR's repository is unreadable" };
+  if (typeof head !== "string" || !FULL_SHA.test(head)) return { ok: false, reason: "the PR's head sha is missing" };
+  const at = head.slice(0, 9);
+  const page = ghJson(["api", `repos/${repo}/commits/${head}/check-runs?per_page=100&filter=latest`], dir, opts);
+  const runs = page?.check_runs;
+  if (!Array.isArray(runs) || !Number.isSafeInteger(page.total_count) || runs.some((r) => typeof r?.name !== "string"))
+    return { ok: false, reason: `gh could not read the check runs at ${at}` };
+  if (page.total_count > runs.length)
+    return { ok: false, reason: `the head ${at} has more check runs than one page holds` };
+  return {
+    ok: true,
+    runs: runs.map((r) => ({
+      name: r.name,
+      status: r.status ?? null,
+      conclusion: r.conclusion ?? null,
+      appId: isAppId(r.app?.id) ? r.app.id : null,
+    })),
+  };
 }
 
 /**

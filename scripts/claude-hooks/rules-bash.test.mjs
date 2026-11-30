@@ -3109,15 +3109,23 @@ describe("the mask fails closed (#1321 review)", () => {
     const head = stale().headRefOid;
 
     it("is refused with the flag only in the body", () => {
-      asks("gh pr merge 7 --squash --admin", c);
+      asks(`gh pr merge 7 --squash --admin --match-head-commit ${head}`, c);
       passes(`gh pr merge 7 --squash --match-head-commit ${head}`, c);
+      // A real pin (the gate requires one on every merge) on a rebase that does not replay
+      // cleanly, so the refusal is still the missing review, and the body's `--admin` never asks.
+      const unpure = ctx({
+        prView: stale,
+        baseChangedSince: () => false,
+        replayRebase: () => ({ ok: false, differing: ["a.ts"], conflicted: [], lineMismatch: [] }),
+      });
       for (const command of [
-        `gh pr merge 7 --squash --body="Merges the gate fix.\n--admin is not needed for this one."`,
-        `gh pr merge 7 --squash --body "Fixes the \\"gate\\";\n--admin is not used here"`,
-        `gh pr merge 7 --squash --body="x\n--match-head-commit ${head}"`,
-        `gh pr merge 7 --squash "--admin"`,
+        `gh pr merge 7 --squash --match-head-commit ${head} --body="Merges the gate fix.\n--admin is not needed for this one."`,
+        `gh pr merge 7 --squash --match-head-commit ${head} --body "Fixes the \\"gate\\";\n--admin is not used here"`,
+        `gh pr merge 7 --squash --match-head-commit ${head} "--admin"`,
       ])
-        expect(deny(command, c), command).toMatch(/no CodeRabbit review at head/);
+        expect(deny(command, unpure), command).toMatch(/no CodeRabbit review at head/);
+      // A pin only in the body is no pin: the gate reads the merge's own flags.
+      expect(deny(`gh pr merge 7 --squash --body="x\n--match-head-commit ${head}"`, c)).toMatch(/not pinned/);
     });
 
     it("judges the PR gh merges, never a number read out of the body", () => {
@@ -3344,7 +3352,7 @@ describe("every spelling of a program reaches the guards that name it (#1606)", 
   const GIT = ["git.exe", "GIT", "/mingw64/bin/git", `"C:/Program Files/Git/cmd/git.exe"`, `"git"`, `g'i't`];
 
   it.each(GH)("the merge gate judges %s pr merge as it judges gh", (gh) => {
-    passes(`${gh} pr merge 7 --squash`, ctx({ prView: green }));
+    passes(`${gh} pr merge 7 --squash --match-head-commit ${head}`, ctx({ prView: green }));
     expect(deny(`${gh} pr merge 7 --squash`, ctx({ prView: unapproved }))).toMatch(/REVIEW_REQUIRED/);
     expect(deny(`${gh} pr merge 7 --squash && ${gh} pr merge 8 --squash`, ctx({ prView: green }))).toMatch(
       /One `gh pr merge` per command/,
@@ -3373,7 +3381,7 @@ describe("every spelling of a program reaches the guards that name it (#1606)", 
   });
 
   it("reads a merge and a commit behind a wrapper spelled with a path", () => {
-    passes("/usr/bin/timeout 120 /usr/bin/gh pr merge 7 --squash", ctx({ prView: green }));
+    passes(`/usr/bin/timeout 120 /usr/bin/gh pr merge 7 --squash --match-head-commit ${head}`, ctx({ prView: green }));
     const onBranch = ctx({ branch: () => "fix/5-x", staged: () => ["docs/superpowers/specs/a.md"] });
     expect(deny("/usr/bin/env GIT.EXE commit -m x", onBranch)).toMatch(/never on a feature branch/);
   });
@@ -3451,7 +3459,7 @@ describe("every spelling of a program reaches the guards that name it (#1606)", 
       "C:\\tools\\gh.exe",
     ];
     it.each(PS_GH)("the merge gate judges %s pr merge as it judges gh", (gh) => {
-      passes(`${gh} pr merge 7 --squash`, ps({ prView: green }));
+      passes(`${gh} pr merge 7 --squash --match-head-commit ${head}`, ps({ prView: green }));
       expect(deny(`${gh} pr merge 7 --squash`, ps({ prView: unapproved }))).toMatch(/REVIEW_REQUIRED/);
       expect(deny(`cd ..\\ir-5; ${gh} pr merge 7 --squash`, ps({ prView: unapproved }))).toMatch(/REVIEW_REQUIRED/);
       expect(deny(`${gh} pr create --title "thing (#12)"`, ps())).toMatch(/must be/);
@@ -3629,7 +3637,7 @@ describe("the program-word rewrite's review round (#1606)", () => {
 
   // Bash takes a word for an assignment only for an unquoted valid name before `=`.
   it.each([`"/c/a=b/gh.exe"`, "./x=y/gh", "'a=b'/gh", "1x=y/gh"])("reads %s pr merge as the gh it runs", (gh) => {
-    passes(`${gh} pr merge 5 --squash`, ctx({ prView: green }));
+    passes(`${gh} pr merge 5 --squash --match-head-commit ${head}`, ctx({ prView: green }));
     expect(deny(`${gh} pr merge 5 --squash`, ctx({ prView: unapproved }))).toMatch(/REVIEW_REQUIRED/);
   });
 
@@ -3654,7 +3662,7 @@ describe("the program-word rewrite's review round (#1606)", () => {
       ),
     );
     it("judges a plain env assignment, quoted, as it judges the bare one", () => {
-      passes(`env 'FOO=1' gh pr merge 5 --squash`, ctx({ prView: green }));
+      passes(`env 'FOO=1' gh pr merge 5 --squash --match-head-commit ${head}`, ctx({ prView: green }));
       expect(deny(`env 'FOO=1' gh pr merge 5 --squash`, ctx({ prView: unapproved }))).toMatch(/REVIEW_REQUIRED/);
     });
     it("refuses a commit behind an env that names its repository", () => {
@@ -3684,7 +3692,7 @@ describe("the program-word rewrite's review round (#1606)", () => {
       "env 2>/dev/null gh",
       "cd ../ir-5 && >log gh",
     ])("the merge gate judges %s pr merge as it judges gh", (gh) => {
-      passes(`${gh} pr merge 5 --squash`, ctx({ prView: green }));
+      passes(`${gh} pr merge 5 --squash --match-head-commit ${head}`, ctx({ prView: green }));
       expect(deny(`${gh} pr merge 5 --squash`, ctx({ prView: unapproved }))).toMatch(/REVIEW_REQUIRED/);
     });
     it.each([">log git push origin integration", "2>&1 >log git push origin integration", ">x git -c a=b push --tags"])(
@@ -3723,7 +3731,7 @@ describe("the program-word rewrite's review round (#1606)", () => {
 
   // `$"…"` is bash's locale string: a double-quoted string, translated.
   it("reads a locale string's program as the gh it spells", () => {
-    passes(`$"gh" pr merge 5 --squash`, ctx({ prView: green }));
+    passes(`$"gh" pr merge 5 --squash --match-head-commit ${head}`, ctx({ prView: green }));
     expect(deny(`$"gh" pr merge 5 --squash`, ctx({ prView: unapproved }))).toMatch(/REVIEW_REQUIRED/);
     expect(deny(`$"$GH" pr merge 5 --squash`)).toMatch(/judged as gh/);
   });
@@ -3733,7 +3741,7 @@ describe("the program-word rewrite's review round (#1606)", () => {
     "the merge gate judges PowerShell's %s pr merge as it judges gh",
     (gh) => {
       const ps = (o) => ctx({ shell: POWERSHELL, ...o });
-      passes(`${gh} pr merge 5 --squash`, ps({ prView: green }));
+      passes(`${gh} pr merge 5 --squash --match-head-commit ${head}`, ps({ prView: green }));
       expect(deny(`${gh} pr merge 5 --squash`, ps({ prView: unapproved }))).toMatch(/REVIEW_REQUIRED/);
     },
   );
@@ -3741,8 +3749,8 @@ describe("the program-word rewrite's review round (#1606)", () => {
   // The raw one-merge backstop folds the case of the program only: `pr merge`
   // is gh's subcommand, spelled in lower case.
   it("counts a merge's mention in another case as no second merge", () => {
-    passes(`gh pr merge 5 --squash --body 'GH PR MERGE later'`, ctx({ prView: green }));
-    passes(`gh pr merge 5 --squash --body 'Gh Pr Merge later'`, ctx({ prView: green }));
+    passes(`gh pr merge 5 --squash --match-head-commit ${head} --body 'GH PR MERGE later'`, ctx({ prView: green }));
+    passes(`gh pr merge 5 --squash --match-head-commit ${head} --body 'Gh Pr Merge later'`, ctx({ prView: green }));
     expect(deny(`gh pr merge 5 --squash --body "$(GH.EXE pr merge 6)"`, ctx({ prView: green }))).toMatch(
       /One `gh pr merge` per command/,
     );
@@ -3849,18 +3857,23 @@ describe("the program-word rewrite's second read (#1606)", () => {
           reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", commit: { oid: sha } }],
         }),
       });
-      expect(checkBash("gh pr merge 5 --squash", green), "control: the stand-in PR is merge-ready").toBeNull();
+      expect(
+        checkBash(`gh pr merge 5 --squash --match-head-commit ${sha}`, green),
+        "control: the stand-in PR is merge-ready",
+      ).toBeNull();
       for (const c of [
-        "$(echo gh pr) merge 5 --squash",
-        "$(echo gh -R other/repo) pr merge 5 --squash",
+        "$(echo gh pr) merge 5 --squash --match-head-commit " + sha,
+        "$(echo gh -R other/repo) pr merge 5 --squash --match-head-commit " + sha,
         "$(echo git push) origin integration",
         "$(echo gh pr merge 5)",
-        "$CMD pr merge 5 --squash",
-        "{gh,pr} merge 5 --squash",
+        "$CMD pr merge 5 --squash --match-head-commit " + sha,
+        "{gh,pr} merge 5 --squash --match-head-commit " + sha,
       ])
         expect(deny(c, green), c).toMatch(/may expand to (?:several words|an assignment)/);
       // A split word may carry a wrapper and an assignment (`W='env GH_REPO=o/r'`): CodeRabbit on PR #1628.
-      expect(deny("$W gh pr merge 5 --squash", green)).toMatch(/may expand to an assignment; judged as `GH_REPO=\$W`/);
+      expect(deny("$W gh pr merge 5 --squash --match-head-commit " + sha, green)).toMatch(
+        /may expand to an assignment; judged as `GH_REPO=\$W`/,
+      );
       expect(deny("$W git commit -m x", green)).toMatch(/may expand to an assignment; judged as `GIT_DIR=\$W`/);
     });
     // A config key is read as bash reads it, and one that expands may be core.worktree (CodeRabbit on PR #1628).

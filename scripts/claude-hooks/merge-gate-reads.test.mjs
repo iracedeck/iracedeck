@@ -9,6 +9,7 @@ import { SUMMARY_OPENER } from "./coderabbit-summary.mjs";
 import { setHookDeadline } from "./lib.mjs";
 import {
   baseChangedSince,
+  headCheckRuns,
   MAX_CONFLICTED_LINE_CHECKS,
   prChangedFiles,
   prComments,
@@ -644,10 +645,12 @@ describe("baseChangedSince", () => {
 describe("requiredStatusChecks", () => {
   const answer = (out, status = 0) =>
     vi.mocked(spawnSync).mockImplementationOnce(() => ({ status, stdout: JSON.stringify(out), stderr: "" }));
+  // The real shape of master's rule: each check names GitHub Actions (app 15368) as its source.
   const checks = (...contexts) => ({
     type: "required_status_checks",
     parameters: { required_status_checks: contexts.map((context) => ({ context, integration_id: 15368 })) },
   });
+  const actions = (context) => ({ context, integration_id: 15368 });
 
   it("reads the confirmed repository's rules for the base branch, every ruleset's checks together", () => {
     answer([
@@ -658,7 +661,7 @@ describe("requiredStatusChecks", () => {
     ]);
     expect(requiredStatusChecks("iracedeck/iracedeck", "master", GH_DIR)).toEqual({
       ok: true,
-      contexts: ["ESLint check", "Run tests", "Typecheck"],
+      checks: [actions("ESLint check"), actions("Run tests"), actions("Typecheck")],
     });
     const [cmd, args] = vi.mocked(spawnSync).mock.calls.at(-1);
     expect(cmd).toBe("gh");
@@ -683,9 +686,9 @@ describe("requiredStatusChecks", () => {
     expect(requiredStatusChecks("iracedeck/iracedeck", "master", GH_DIR)).toMatchObject({ ok: false });
     // None required is an answer, not a failure: the gate decides what it means.
     answer([{ type: "deletion" }, checks()]);
-    expect(requiredStatusChecks("iracedeck/iracedeck", "release/3.9", GH_DIR)).toEqual({ ok: true, contexts: [] });
+    expect(requiredStatusChecks("iracedeck/iracedeck", "release/3.9", GH_DIR)).toEqual({ ok: true, checks: [] });
     answer([]);
-    expect(requiredStatusChecks("iracedeck/iracedeck", "release/3.9", GH_DIR)).toEqual({ ok: true, contexts: [] });
+    expect(requiredStatusChecks("iracedeck/iracedeck", "release/3.9", GH_DIR)).toEqual({ ok: true, checks: [] });
     answer(Array.from({ length: 100 }, () => checks("Typecheck")));
     expect(requiredStatusChecks("iracedeck/iracedeck", "master", GH_DIR)).toEqual({
       ok: false,
@@ -695,6 +698,114 @@ describe("requiredStatusChecks", () => {
     expect(requiredStatusChecks("iracedeck/iracedeck/x", "master", GH_DIR)).toMatchObject({ ok: false });
     expect(requiredStatusChecks(undefined, "master", GH_DIR)).toMatchObject({ ok: false });
     expect(requiredStatusChecks("iracedeck/iracedeck", "", GH_DIR)).toMatchObject({ ok: false });
+    expect(vi.mocked(spawnSync).mock.calls.length).toBe(calls);
+  });
+
+  // #1820: a rule that names a source counts only a check from that app, so the source is kept.
+  it("keeps each check's source, null for a rule that accepts any, and dedupes by the pair", () => {
+    answer([
+      checks("Run tests"),
+      {
+        type: "required_status_checks",
+        parameters: {
+          required_status_checks: [
+            { context: "Run tests" },
+            { context: "Run tests", integration_id: null },
+            { context: "Run tests", integration_id: 15368 },
+            { context: "CodeRabbit", integration_id: 347564 },
+          ],
+        },
+      },
+    ]);
+    expect(requiredStatusChecks("iracedeck/iracedeck", "master", GH_DIR)).toEqual({
+      ok: true,
+      checks: [
+        { context: "CodeRabbit", integration_id: 347564 },
+        { context: "Run tests", integration_id: null },
+        actions("Run tests"),
+      ],
+    });
+  });
+
+  it("fails on a source it cannot read, rather than reading the rule as any source", () => {
+    for (const integration_id of ["15368", 0, -1, 1.5, {}]) {
+      answer([
+        { type: "required_status_checks", parameters: { required_status_checks: [{ context: "x", integration_id }] } },
+      ]);
+      expect(requiredStatusChecks("iracedeck/iracedeck", "master", GH_DIR), String(integration_id)).toEqual({
+        ok: false,
+        reason: "a check master requires names a source the gate cannot read",
+      });
+    }
+  });
+});
+
+// #1820: gh's statusCheckRollup carries no app, so a sourced rule is judged on the
+// head's check runs, read with the app that made each.
+describe("headCheckRuns", () => {
+  const head = "1".repeat(40);
+  const answer = (out, status = 0) =>
+    vi.mocked(spawnSync).mockImplementationOnce(() => ({ status, stdout: JSON.stringify(out), stderr: "" }));
+  const run = (name, appId = 15368, conclusion = "success", status = "completed") => ({
+    id: 1,
+    name,
+    status,
+    conclusion,
+    app: { id: appId, slug: "github-actions" },
+  });
+
+  it("reads the head's latest check runs of the confirmed repository, with each run's app", () => {
+    answer({ total_count: 2, check_runs: [run("Run tests"), run("Typecheck", 99, null, "in_progress")] });
+    expect(headCheckRuns("iracedeck/iracedeck", head, GH_DIR, { env: { GH_REPO: "iracedeck/iracedeck" } })).toEqual({
+      ok: true,
+      runs: [
+        { name: "Run tests", status: "completed", conclusion: "success", appId: 15368 },
+        { name: "Typecheck", status: "in_progress", conclusion: null, appId: 99 },
+      ],
+    });
+    const [cmd, args, opts] = vi.mocked(spawnSync).mock.calls.at(-1);
+    expect(cmd).toBe("gh");
+    expect(args).toEqual(["api", `repos/iracedeck/iracedeck/commits/${head}/check-runs?per_page=100&filter=latest`]);
+    expect(opts.env.GH_REPO).toBe("iracedeck/iracedeck");
+  });
+
+  it("reads a run whose app it cannot read as from no app, which no sourced rule matches", () => {
+    answer({
+      total_count: 2,
+      check_runs: [
+        { name: "Run tests", status: "completed", conclusion: "success" },
+        { ...run("x"), app: { id: "15368" } },
+      ],
+    });
+    expect(headCheckRuns("iracedeck/iracedeck", head, GH_DIR).runs.map((r) => r.appId)).toEqual([null, null]);
+  });
+
+  it("fails, never lists fewer runs, for every read it cannot make whole", () => {
+    answer({}, 1);
+    expect(headCheckRuns("iracedeck/iracedeck", head, GH_DIR)).toEqual({
+      ok: false,
+      reason: `gh could not read the check runs at ${head.slice(0, 9)}`,
+    });
+    for (const out of [
+      { message: "Not Found" },
+      { total_count: 1 },
+      { check_runs: [] },
+      { total_count: "1", check_runs: [] },
+    ]) {
+      answer(out);
+      expect(headCheckRuns("iracedeck/iracedeck", head, GH_DIR), JSON.stringify(out)).toMatchObject({ ok: false });
+    }
+    answer({ total_count: 101, check_runs: Array.from({ length: 100 }, () => run("x")) });
+    expect(headCheckRuns("iracedeck/iracedeck", head, GH_DIR)).toEqual({
+      ok: false,
+      reason: `the head ${head.slice(0, 9)} has more check runs than one page holds`,
+    });
+    answer({ total_count: 1, check_runs: [null] });
+    expect(headCheckRuns("iracedeck/iracedeck", head, GH_DIR)).toMatchObject({ ok: false });
+    const calls = vi.mocked(spawnSync).mock.calls.length;
+    expect(headCheckRuns("iracedeck/iracedeck/x", head, GH_DIR)).toMatchObject({ ok: false });
+    expect(headCheckRuns("iracedeck/iracedeck", head.slice(0, 9), GH_DIR)).toMatchObject({ ok: false });
+    expect(headCheckRuns("iracedeck/iracedeck", undefined, GH_DIR)).toMatchObject({ ok: false });
     expect(vi.mocked(spawnSync).mock.calls.length).toBe(calls);
   });
 });

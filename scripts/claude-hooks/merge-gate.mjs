@@ -92,6 +92,19 @@ function plainMergePrefix(prefix) {
 /** A redirection word: an optional fd and one operator, the target attached in group 1 or in the next word. */
 const REDIRECT_WORD = /^\d*(?:<<<|[<>]&|&>>?|>>|>\||<>|<|>)(.*)$/;
 
+/** The other spelling of each boolean `gh pr merge` flag the gate tests, so a false value clears both (#1820). */
+const FLAG_SPELLINGS = new Map(
+  [
+    ["-s", "--squash"],
+    ["-m", "--merge"],
+    ["-r", "--rebase"],
+    ["-d", "--delete-branch"],
+  ].flatMap(([a, b]) => [
+    [a, b],
+    [b, a],
+  ]),
+);
+
 /** `gh pr merge` flags that take a value, so the value is never read as the PR or as a flag. */
 const MERGE_VALUE_FLAGS = new Set([
   "--match-head-commit",
@@ -221,6 +234,25 @@ export function parseMerge({ raw, flat, trusted }) {
   const tokens = segmentTokens({ raw, flat, trusted });
   const at = tokens.findIndex((t, k) => t.shape === "merge" && tokens[k - 1]?.shape === "pr");
   const flags = new Set();
+  // A boolean flag, bare or with the value pflag reads after its `=` (#1820):
+  // set in its typed spelling, or cleared in both spellings when false, since
+  // the last one gh reads wins (`--squash -s=false` is no squash). False when
+  // the value is not one strconv.ParseBool takes, which gh refuses, or not a
+  // plain literal, which may be either.
+  const setBool = (name, t, from) => {
+    if (t !== undefined) {
+      const value = t.shape.slice(from);
+      if (t.word.slice(from) !== value) return false;
+      if (/^(?:0|f|F|FALSE|false|False)$/.test(value)) {
+        flags.delete(name);
+        flags.delete(FLAG_SPELLINGS.get(name));
+        return true;
+      }
+      if (!/^(?:1|t|T|TRUE|true|True)$/.test(value)) return false;
+    }
+    flags.add(name);
+    return true;
+  };
   let ref;
   let pin;
   let repo;
@@ -249,7 +281,12 @@ export function parseMerge({ raw, flat, trusted }) {
       for (let j = 1; j < t.shape.length; j++) {
         const name = `-${t.shape[j]}`;
         if (!MERGE_VALUE_FLAGS.has(name)) {
-          flags.add(name);
+          // pflag takes `-s=false` as the last short flag's value (#1820).
+          if (t.shape[j + 1] === "=") {
+            if (!setBool(name, t, j + 2)) readable = false;
+            break;
+          }
+          setBool(name);
           continue;
         }
         const rest = t.shape.length - (j + 1);
@@ -262,8 +299,9 @@ export function parseMerge({ raw, flat, trusted }) {
     }
     const eq = t.shape.indexOf("=");
     const name = eq > 0 ? t.shape.slice(0, eq) : t.shape;
-    if (!MERGE_VALUE_FLAGS.has(name)) flags.add(name);
-    else {
+    if (!MERGE_VALUE_FLAGS.has(name)) {
+      if (!(eq > 0 ? setBool(name, t, eq + 1) : setBool(name))) readable = false;
+    } else {
       const value = eq > 0 ? { word: t.word.slice(eq + 1), shape: t.shape.slice(eq + 1) } : tokens[++k];
       if (name === "--match-head-commit") pin = literal(value) ? value.word : undefined;
       else if (name === "--repo" || name === "-R") repo = plainValue(value);
@@ -286,12 +324,15 @@ const names = (paths, mark = () => "") =>
  * resolution, and a deny otherwise. Called only once every cheap check has
  * passed. A clean incremental review files no review object at the new head,
  * and CodeRabbit does not review a rebase at all, so without this every such
- * PR stalled behind an `@coderabbitai review` or an `--admin`.
+ * PR stalled behind an `@coderabbitai review` or an `--admin`. Every read runs
+ * in `dir`, where the merge runs once a chained `cd` has moved it — the
+ * directory the PR was read in, never the session cwd (#1820).
  *
- * Refused before anything is read: a release back-merge (its commits land one
- * by one) and a merge not pinned to this exact head with `--match-head-commit`
- * — both verdicts are about one sha, read from state that keeps moving. Then
- * a base retargeted or force-pushed since the newest review object's
+ * Refused before anything is read: a release back-merge, whose commits land
+ * one by one. A merge not pinned to this exact head never gets here: every
+ * merge carries the pin (#1820, {@link mergeGateVerdict}), which matters most
+ * on this path, whose verdict is about one sha read from state that keeps
+ * moving. Then a base retargeted or force-pushed since the newest review object's
  * `submittedAt`, on every path, the summary's included: either makes commits
  * that were base-side at review time look like part of the reviewed change.
  *
@@ -310,7 +351,7 @@ const names = (paths, mark = () => "") =>
  * `docs/superpowers/specs/2026-10-03-issue-1307-merge-gate-pure-rebase.md` and
  * `docs/superpowers/specs/2026-10-10-issue-1386-changelog-fragments-merge-gate.md`.
  */
-function unreviewedHeadVerdict(merge, pr, bot, ctx, isBackMerge) {
+function unreviewedHeadVerdict(pr, bot, ctx, isBackMerge, dir) {
   const head = pr.headRefOid;
   // `gh` lists reviews oldest first; `submittedAt` decides when both carry it.
   const newest = bot.reduce((a, b) => ((b.submittedAt ?? "") >= (a.submittedAt ?? "") ? b : a));
@@ -319,23 +360,19 @@ function unreviewedHeadVerdict(merge, pr, bot, ctx, isBackMerge) {
   const reviewAgain = "ask `@coderabbitai review`";
   if (isBackMerge)
     return `${notAtHead} — the newest one is at a previous head ${lastObject.slice(0, 9) || "(no commit)"}, and a release back-merge lands its commits one by one, so a rewritten tip needs a fresh review — ${reviewAgain}.`;
-  // GitHub takes only a full sha here, so a prefix would be a merge that can never go through.
-  if (!FULL_SHA.test(merge.pin ?? "") || merge.pin !== head)
-    return `${notAtHead} — the newest one is at a previous head ${lastObject.slice(0, 9) || "(no commit)"}. The summary and rebase checks decide about this exact head, so pin it: add \`--match-head-commit ${head}\`.`;
   // Asked of the repository the PR's URL proved, never whatever the cwd's
   // checkout or an inherited GH_REPO resolves `{owner}/{repo}` to: another
   // repository's PR of the same number has its own timeline (#1393 review).
   const repo = repoOfUrl(pr.url);
-  const summary = readSummary(ctx.prComments?.(pr.number, ctx.cwd, repo), head);
-  const moved = ctx.baseChangedSince?.(pr.number, newest.submittedAt, ctx.cwd, repo);
+  const summary = readSummary(ctx.prComments?.(pr.number, dir, repo), head);
+  const moved = ctx.baseChangedSince?.(pr.number, newest.submittedAt, dir, repo);
   if (moved !== false) {
     const atNewest = `${notAtHead} — the newest one is at a previous head ${lastObject.slice(0, 9) || "(no commit)"}`;
     return moved
       ? `${atNewest}, and the PR's base branch was retargeted or force-pushed after that review — ${reviewAgain}.`
       : `${atNewest}, and gh could not read whether the base branch moved since that review.`;
   }
-  const replay = (reviewed, target) =>
-    ctx.replayRebase?.({ reviewed, head: target, base: pr.baseRefOid, dir: ctx.cwd });
+  const replay = (reviewed, target) => ctx.replayRebase?.({ reviewed, head: target, base: pr.baseRefOid, dir });
   // The summary names an older commit: it is the replay's start only when the
   // comment was written after the newest review object, so it is the newer word.
   const editedAt = Date.parse(summary.editedAt ?? "");
@@ -408,9 +445,9 @@ export const GITHUB_COMMITTER = "GitHub <noreply@github.com>";
  * that fails is a no, never a pass, and a release back-merge is never one:
  * the bypass keeps `--squash`.
  */
-function adminQualifies(pr, ctx, isBackMerge) {
+function adminQualifies(pr, ctx, isBackMerge, dir) {
   if (isBackMerge) return { ok: false, why: "a release back-merge never is" };
-  const read = ctx.prChangedFiles?.({ head: pr.headRefOid, base: pr.baseRefOid, dir: ctx.cwd });
+  const read = ctx.prChangedFiles?.({ head: pr.headRefOid, base: pr.baseRefOid, dir });
   if (!read?.ok)
     return {
       ok: false,
@@ -455,25 +492,33 @@ function adminQualifies(pr, ctx, isBackMerge) {
  * - **Not qualifying:** refused while it is BLOCKED (an unapproved PR off the
  *   list has no business merging), otherwise an ask, so it runs only on
  *   Niklas's word. Either way what disqualified it is named.
- * - **Qualifying:** the merge must be pinned with the full
- *   `--match-head-commit <head>`, the head the files were read at, so a push
- *   between the read and the merge cannot slip a file in; and every status
- *   check the base branch's rules require must be in the rollup and green
- *   (`requiredStatusChecks` in `merge-gate-reads.mjs`), since BLOCKED, which the bypass
- *   sets aside for the missing approval, also stands for a required check
- *   that never reported. A rule set the gate cannot read refuses; one that
- *   requires no check (a `release/*` base today) passes, unless the PR is
- *   BLOCKED, where an empty set contradicts the block.
+ * - **Qualifying:** every status check the base branch's rules require must
+ *   be reported green at the head (`requiredStatusChecks` in
+ *   `merge-gate-reads.mjs`), since BLOCKED, which the bypass sets aside for
+ *   the missing approval, also stands for a required check that never
+ *   reported. A rule set the gate cannot read refuses; one that requires no
+ *   check (a `release/*` base today) passes, unless the PR is BLOCKED, where
+ *   an empty set contradicts the block. A rule that names its check's source,
+ *   a GitHub App, is met only by a check run from that app
+ *   ({@link requiredCheckGreen}, #1820), read with the app that made it
+ *   (`ctx.checkRuns`), since the rollup names none.
+ *
+ * The files are read at the head the merge is pinned to, which every merge
+ * must be before this runs ({@link mergeGateVerdict}, #1820), so a push
+ * between the read and the merge cannot slip a file in.
+ *
+ * Every read runs in `dir`, where the merge runs once a chained `cd` has
+ * moved it, as the PR read does (#1820).
  *
  * Spec: `docs/superpowers/specs/2026-11-07-issue-1648-no-coderabbit-admin-merge.md`.
  */
-function adminVerdict(merge, pr, ctx, isBackMerge) {
+function adminVerdict(pr, ctx, isBackMerge, dir) {
   const head = pr.headRefOid;
   const at = `PR #${pr.number} at ${head.slice(0, 9)}`;
   if (pr.reviewDecision === "CHANGES_REQUESTED")
     return `Not merging ${at}: a review asked for changes (CHANGES_REQUESTED), which \`--admin\` never passes.`;
   const list = `${NO_REVIEW_PATHS.join(", ")}; .claude/rules/code-review.md, "PRs that skip CodeRabbit"`;
-  const q = adminQualifies(pr, ctx, isBackMerge);
+  const q = adminQualifies(pr, ctx, isBackMerge, dir);
   if (!q.ok) {
     if (pr.mergeStateStatus === "BLOCKED")
       return `Not merging ${at}: it is BLOCKED for want of an approval (REVIEW_REQUIRED), and \`--admin\` passes that only for a PR whose every file is Claude-facing prose (${list}) or one Dependabot wrote whole — ${q.why}${
@@ -485,20 +530,54 @@ function adminVerdict(merge, pr, ctx, isBackMerge) {
       ask: `${at} merges under \`--admin\`, which skips CodeRabbit's review at the head, and it is not a PR the bypass is for (${list}) — ${q.why}. An \`--admin\` merge off the prose list runs only on Niklas's word: the maintainer confirms.`,
     };
   }
-  // GitHub takes only a full sha here, so a prefix would be a merge that can never go through.
-  if (!FULL_SHA.test(merge.pin ?? "") || merge.pin !== head)
-    return `Not merging ${at}: it may merge under \`--admin\` only at the head the gate read, so pin it: add \`--match-head-commit ${head}\`.`;
   const base = pr.baseRefName ?? "the base branch";
-  const required = ctx.requiredChecks?.(repoOfUrl(pr.url), pr.baseRefName, ctx.cwd);
-  if (!required?.ok || !Array.isArray(required.contexts))
+  const repo = repoOfUrl(pr.url);
+  const required = ctx.requiredChecks?.(repo, pr.baseRefName, dir);
+  if (!required?.ok || !Array.isArray(required.checks))
     return `Not merging ${at}: the gate could not read the status checks ${base} requires (${required?.reason ?? "the read did not run"}), and \`--admin\` must not skip one.`;
-  if (required.contexts.length === 0 && pr.mergeStateStatus === "BLOCKED")
+  if (required.checks.length === 0 && pr.mergeStateStatus === "BLOCKED")
     return `Not merging ${at}: it is BLOCKED, yet the rules of ${base} require no status check, so the gate cannot tell what blocks it beyond the missing approval.`;
-  const rollup = pr.statusCheckRollup ?? [];
-  const missing = required.contexts.filter((c) => !rollup.some((x) => checkName(x) === c && classifyCheck(x) === "ok"));
+  // The head's check runs, which name their app, read only when some rule names one.
+  const sourced = required.checks.filter((c) => c.integration_id != null);
+  let runs = [];
+  if (sourced.length) {
+    const read = ctx.checkRuns?.(repo, head, dir);
+    if (!read?.ok || !Array.isArray(read.runs))
+      return `Not merging ${at}: ${base} requires ${names(sourced.map(requiredCheckLabel))}, and the gate could not read the head's check runs (${read?.reason ?? "the read did not run"}), so it cannot tell which app reported them; \`--admin\` must not skip a required check.`;
+    runs = read.runs;
+  }
+  const missing = required.checks.filter((c) => !requiredCheckGreen(c, pr.statusCheckRollup ?? [], runs));
   if (missing.length)
-    return `Not merging ${at}: ${base} requires ${names(missing)}, not reported green at the head, and \`--admin\` must not skip a required check.`;
+    return `Not merging ${at}: ${base} requires ${names(missing.map(requiredCheckLabel))}, not reported green at the head, and \`--admin\` must not skip a required check.`;
   return null;
+}
+
+/** A required check as a refusal names it: its name, and the app its rule takes it from. */
+const requiredCheckLabel = (c) =>
+  c.integration_id == null ? c.context : `${c.context} (from app ${c.integration_id})`;
+
+/**
+ * Whether one required check (`{ context, integration_id }`, from
+ * `requiredStatusChecks`) is reported green at the head. A rule that takes it
+ * from any source is met by a green `rollup` entry of that name, a check run
+ * or a commit status alike. A rule that names its source (#1820) is met only
+ * by the head's check `runs` (`headCheckRuns` in `merge-gate-reads.mjs`) of
+ * that name from that app, each completed and green as {@link classifyCheck}
+ * reads a check run: a commit status never shows its source, and a same-named
+ * run from another app is one GitHub would not count. Every run of the pair
+ * must be green, not just one, so a second workflow's red job of the same
+ * name refuses rather than hiding behind a green one.
+ */
+function requiredCheckGreen(check, rollup, runs) {
+  if (check.integration_id == null)
+    return rollup.some((x) => checkName(x) === check.context && classifyCheck(x) === "ok");
+  const mine = runs.filter((r) => r?.name === check.context && r.appId === check.integration_id);
+  const asCheckRun = (r) => ({
+    __typename: "CheckRun",
+    status: String(r.status ?? "").toUpperCase(),
+    conclusion: String(r.conclusion ?? "").toUpperCase(),
+  });
+  return mine.length > 0 && mine.every((r) => classifyCheck(asCheckRun(r)) === "ok");
 }
 
 /**
@@ -598,10 +677,25 @@ export function mergeGateVerdict(c, ctx) {
   const isBackMerge = /^release\//.test(pr.headRefName ?? "");
   const flag = (...f) => f.some((x) => merge.flags.has(x));
   const squash = flag("--squash", "-s");
-  const regular = flag("--merge", "-m", "--rebase", "-r");
-  if (isBackMerge && squash) problems.push("a release-branch back-merge is a regular merge (--merge), never a squash");
+  const rebase = flag("--rebase", "-r");
+  const regular = flag("--merge", "-m");
+  // A back-merge keeps the release branch's history (#1820): a rebase rewrites
+  // its commits as surely as a squash flattens them, and a merge naming no
+  // method leaves it to gh, which refuses or prompts, so only `--merge` passes.
+  if (isBackMerge && (squash || rebase))
+    problems.push("a release-branch back-merge is a regular merge (--merge), never a squash or a rebase");
+  else if (isBackMerge && !regular) problems.push("a release-branch back-merge is a regular merge: add `--merge`");
   if (!isBackMerge && !squash) problems.push("feature/fix PRs are squash-merged (--squash)");
-  if (!isBackMerge && regular) problems.push("feature/fix PRs are squash-merged, not --merge/--rebase");
+  if (!isBackMerge && (regular || rebase)) problems.push("feature/fix PRs are squash-merged, not --merge/--rebase");
+  // Every verdict below is about the head gh reported, read before the command
+  // runs, so every merge carries that head as its pin (#1820): a push between
+  // the read and the merge then makes gh refuse rather than merge a head no
+  // check saw. Only the full sha, the last one given, as gh's flag parser takes
+  // it: GitHub refuses a prefix, so a prefix pins nothing it could merge.
+  if (!FULL_SHA.test(merge.pin ?? "") || merge.pin !== pr.headRefOid)
+    problems.push(
+      `it is not pinned to the head the gate judged, so pin it: add \`--match-head-commit ${pr.headRefOid}\``,
+    );
   const admin = flag("--admin");
   // #1648: `--admin` skips the review checks; whether the PR is one the
   // bypass is for is judged last (`adminVerdict`), since it costs git and
@@ -637,8 +731,8 @@ export function mergeGateVerdict(c, ctx) {
       }`,
     );
   if (problems.length === 0) {
-    if (admin) return adminVerdict(merge, pr, ctx, isBackMerge);
-    return rebaseCheck ? unreviewedHeadVerdict(merge, pr, bot, ctx, isBackMerge) : null;
+    if (admin) return adminVerdict(pr, ctx, isBackMerge, ahead.dir);
+    return rebaseCheck ? unreviewedHeadVerdict(pr, bot, ctx, isBackMerge, ahead.dir) : null;
   }
   if (unapproved)
     problems.push(

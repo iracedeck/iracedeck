@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
+import { createGitFixture } from "../lib/git-fixture.mjs";
 import { classifyCheck, DEPENDABOT_COMMIT_AUTHOR, GITHUB_COMMITTER } from "./merge-gate.mjs";
 import { checkBash } from "./rules-bash.mjs";
 import { POWERSHELL } from "./shell-lexer.mjs";
@@ -75,7 +76,32 @@ describe("gh pr merge", () => {
     ],
     reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", commit: { oid: head } }],
   });
-  it("passes a green, approved-at-head squash merge", () => passes("gh pr merge 7 --squash", ctx({ prView: green })));
+  it("passes a green, approved-at-head squash merge", () =>
+    passes(`gh pr merge 7 --squash --match-head-commit ${head}`, ctx({ prView: green })));
+  // #1820: every verdict is about the head the gate read, so a push between the
+  // read and the merge must make gh refuse: the merge carries that head as its pin.
+  it("refuses a merge that is not pinned to the head it was judged at, naming the flag to add", () => {
+    const c = ctx({ prView: green });
+    const add = `pin it: add \`--match-head-commit ${head}\``;
+    for (const command of [
+      "gh pr merge 7 --squash",
+      `gh pr merge 7 --squash --match-head-commit ${"2".repeat(40)}`,
+      `gh pr merge 7 --squash --match-head-commit ${head.slice(0, 9)}`,
+      `gh pr merge 7 --squash --match-head-commit "${head}"`,
+      `gh pr merge 7 --squash --match-head-commit ${head} --match-head-commit ${"2".repeat(40)}`,
+    ])
+      expect(deny(command, c), command).toContain(add);
+    passes(`gh pr merge 7 --squash --match-head-commit ${head}`, c);
+    passes(`gh pr merge 7 --squash --match-head-commit=${head}`, c);
+    // Back-merges too, and the pin is one problem among the others, never a pass on its own.
+    const release = ctx({ prView: () => ({ ...green(), headRefName: "release/3.2" }) });
+    expect(deny("gh pr merge 7 --merge", release)).toContain(add);
+    const red = ctx({ prView: () => ({ ...green(), reviewDecision: "REVIEW_REQUIRED" }) });
+    expect(deny(`gh pr merge 7 --squash --match-head-commit ${head}`, red)).toMatch(/REVIEW_REQUIRED/);
+    const both = deny("gh pr merge 7 --squash", red);
+    expect(both).toContain(add);
+    expect(both).toMatch(/REVIEW_REQUIRED/);
+  });
   it("refuses when gh cannot read the PR", () =>
     expect(deny("gh pr merge 7 --squash")).toMatch(/refusing to merge blind/));
   it("refuses a non-open PR", () =>
@@ -87,7 +113,52 @@ describe("gh pr merge", () => {
       /regular merge/,
     ));
   it("passes a release back-merge with --merge", () =>
-    passes("gh pr merge 7 --merge", ctx({ prView: () => ({ ...green(), headRefName: "release/3.2" }) })));
+    passes(
+      `gh pr merge 7 --merge --match-head-commit ${head}`,
+      ctx({ prView: () => ({ ...green(), headRefName: "release/3.2" }) }),
+    ));
+  // #1820: a back-merge is a regular merge, so only an explicit `--merge` / `-m`
+  // passes; a rebase rewrites the release branch's commits, and a bare merge
+  // leaves the method to whatever gh picks or prompts for.
+  it("refuses a release back-merge with --rebase, -r or no method, and takes -m", () => {
+    const release = ctx({ prView: () => ({ ...green(), headRefName: "release/3.2" }) });
+    for (const command of ["gh pr merge 7 --rebase", "gh pr merge 7 -r", "gh pr merge 7 --merge --rebase"])
+      expect(deny(command, release), command).toMatch(/regular merge \(--merge\), never a squash or a rebase/);
+    expect(deny("gh pr merge 7", release)).toMatch(/a release-branch back-merge is a regular merge: add `--merge`/);
+    expect(deny("gh pr merge 7 -d", release)).toMatch(/add `--merge`/);
+    passes(`gh pr merge 7 -m --match-head-commit ${head}`, release);
+    passes(`gh pr merge 7 -dm --match-head-commit ${head}`, release);
+  });
+  // #1820 review: pflag reads a boolean's attached value (`--squash=false`,
+  // `-s=0`), the last one winning, so the gate must too, or it judges a method
+  // or an `--admin` gh never applies.
+  it("reads a boolean flag's attached value as gh does", () => {
+    const feature = ctx({ prView: green });
+    const release = ctx({ prView: () => ({ ...green(), headRefName: "release/3.2" }) });
+    const pin = `--match-head-commit ${head}`;
+    for (const command of [
+      `gh pr merge 7 --squash=false ${pin}`,
+      `gh pr merge 7 -s=false ${pin}`,
+      `gh pr merge 7 --squash --squash=0 ${pin}`,
+      `gh pr merge 7 -s --squash=f ${pin}`,
+    ])
+      expect(deny(command, feature), command).toMatch(/squash-merged \(--squash\)/);
+    passes(`gh pr merge 7 --squash=true ${pin}`, feature);
+    passes(`gh pr merge 7 --squash=false -s ${pin}`, feature);
+    passes(`gh pr merge 7 --squash --merge=false --rebase=F ${pin}`, feature);
+    expect(deny(`gh pr merge 7 --merge=false ${pin}`, release)).toMatch(/add `--merge`/);
+    passes(`gh pr merge 7 --merge=1 ${pin}`, release);
+    // `--admin=false` is no `--admin`: the review checks apply.
+    const unreviewed = ctx({ prView: () => ({ ...green(), reviews: [] }) });
+    expect(deny(`gh pr merge 7 --squash --admin=false ${pin}`, unreviewed)).toMatch(/no CodeRabbit review/);
+    // A value pflag would reject, or one the gate cannot read, is refused.
+    for (const command of [
+      `gh pr merge 7 --squash=yes ${pin}`,
+      `gh pr merge 7 --squash="false" ${pin}`,
+      `gh pr merge 7 --squash=$X ${pin}`,
+    ])
+      expect(deny(command, feature), command).toMatch(/Could not read this `gh pr merge`/);
+  });
   it("refuses a stale approval (no CodeRabbit review at head)", () => {
     const pr = green();
     pr.reviews = [
@@ -97,7 +168,9 @@ describe("gh pr merge", () => {
         commit: { oid: "0000000000000000000000000000000000000000" },
       },
     ];
-    expect(deny("gh pr merge 7 --squash", ctx({ prView: () => pr }))).toMatch(/previous head/);
+    expect(deny(`gh pr merge 7 --squash --match-head-commit ${head}`, ctx({ prView: () => pr }))).toMatch(
+      /previous head/,
+    );
   });
   it("accepts a standing approval plus an incremental review at head", () => {
     const pr = green();
@@ -114,7 +187,7 @@ describe("gh pr merge", () => {
         commit: { oid: head },
       },
     ];
-    passes("gh pr merge 7 --squash", ctx({ prView: () => pr }));
+    passes(`gh pr merge 7 --squash --match-head-commit ${head}`, ctx({ prView: () => pr }));
   });
   it("ignores the maintainer's own thread replies when looking for the reviewer", () => {
     const pr = green();
@@ -139,22 +212,22 @@ describe("gh pr merge", () => {
 
     it("passes a merge that names this repository, in every spelling gh takes", () => {
       for (const command of [
-        "gh pr merge 7 --squash -R iracedeck/iracedeck",
-        "gh pr merge 7 --squash --repo iracedeck/iracedeck",
-        "gh pr merge 7 --squash --repo=iracedeck/iracedeck",
-        "gh pr merge 7 --squash -Riracedeck/iracedeck",
-        "gh pr merge 7 --squash -R github.com/iracedeck/iracedeck",
-        "gh pr merge 7 --squash -R https://github.com/iracedeck/iracedeck.git",
-        "gh pr merge 7 --squash -R 'iracedeck/iracedeck'",
-        "gh pr merge 7 -dsR iracedeck/iracedeck",
-        "GH_REPO=iracedeck/iracedeck gh pr merge 7 --squash",
-        "env GH_REPO=iracedeck/iracedeck gh pr merge 7 --squash",
-        "timeout 120 gh pr merge 7 --squash",
-        "gh pr merge 7 --squash 2>&1",
-        "gh pr merge 7 --squash && git pull || echo failed",
-        "cd ../ir-7 && gh pr merge 7 --squash -R iracedeck/iracedeck",
-        "cd ../ir-7; GH_REPO=iracedeck/iracedeck gh pr merge 7 --squash",
-        "gh pr merge https://github.com/iracedeck/iracedeck/pull/7 --squash",
+        `gh pr merge 7 --squash --match-head-commit ${head} -R iracedeck/iracedeck`,
+        `gh pr merge 7 --squash --match-head-commit ${head} --repo iracedeck/iracedeck`,
+        `gh pr merge 7 --squash --match-head-commit ${head} --repo=iracedeck/iracedeck`,
+        `gh pr merge 7 --squash --match-head-commit ${head} -Riracedeck/iracedeck`,
+        `gh pr merge 7 --squash --match-head-commit ${head} -R github.com/iracedeck/iracedeck`,
+        `gh pr merge 7 --squash --match-head-commit ${head} -R https://github.com/iracedeck/iracedeck.git`,
+        `gh pr merge 7 --squash --match-head-commit ${head} -R 'iracedeck/iracedeck'`,
+        `gh pr merge 7 -dsR iracedeck/iracedeck --match-head-commit ${head}`,
+        `GH_REPO=iracedeck/iracedeck gh pr merge 7 --squash --match-head-commit ${head}`,
+        `env GH_REPO=iracedeck/iracedeck gh pr merge 7 --squash --match-head-commit ${head}`,
+        `timeout 120 gh pr merge 7 --squash --match-head-commit ${head}`,
+        `gh pr merge 7 --squash --match-head-commit ${head} 2>&1`,
+        `gh pr merge 7 --squash --match-head-commit ${head} && git pull || echo failed`,
+        `cd ../ir-7 && gh pr merge 7 --squash --match-head-commit ${head} -R iracedeck/iracedeck`,
+        `cd ../ir-7; GH_REPO=iracedeck/iracedeck gh pr merge 7 --squash --match-head-commit ${head}`,
+        `gh pr merge https://github.com/iracedeck/iracedeck/pull/7 --squash --match-head-commit ${head}`,
       ]) {
         const { c } = arrange();
         expect(checkBash(command, c), command).toBeNull();
@@ -163,13 +236,16 @@ describe("gh pr merge", () => {
 
     it("hands the named repository to the read as GH_REPO, and a URL reads as itself", () => {
       const named = arrange();
-      passes("GH_REPO=iracedeck/iracedeck gh pr merge --squash", named.c);
+      passes(`GH_REPO=iracedeck/iracedeck gh pr merge --squash --match-head-commit ${head}`, named.c);
       expect(named.reads).toEqual([[undefined, MASTER, "iracedeck/iracedeck"]]);
       const url = arrange();
-      passes("gh pr merge https://github.com/iracedeck/iracedeck/pull/7 --squash -R iracedeck/iracedeck", url.c);
+      passes(
+        `gh pr merge https://github.com/iracedeck/iracedeck/pull/7 --squash -R iracedeck/iracedeck --match-head-commit ${head}`,
+        url.c,
+      );
       expect(url.reads).toEqual([["https://github.com/iracedeck/iracedeck/pull/7", MASTER, undefined]]);
       const bare = arrange();
-      passes("gh pr merge 7 --squash", bare.c);
+      passes(`gh pr merge 7 --squash --match-head-commit ${head}`, bare.c);
       expect(bare.reads).toEqual([["7", MASTER, undefined]]);
     });
 
@@ -264,7 +340,10 @@ describe("gh pr merge", () => {
         expect(deny(command, c), command).toMatch(/as its own command/);
         expect(reads, command).toEqual([]);
       }
-      passes("Set-Location ../ir-7; gh pr merge 7 --squash", arrange(green, { shell: POWERSHELL }).c);
+      passes(
+        `Set-Location ../ir-7; gh pr merge 7 --squash --match-head-commit ${head}`,
+        arrange(green, { shell: POWERSHELL }).c,
+      );
     });
 
     it("refuses a host, a working directory, a git variable or a wrapper's option in the merge's own prefix", () => {
@@ -304,7 +383,7 @@ describe("gh pr merge", () => {
 
     it("reads the PR where the merge runs, so a chained cd moves the read", () => {
       const { c, reads } = arrange();
-      passes("cd ../ir-7 && gh pr merge --squash", c);
+      passes(`cd ../ir-7 && gh pr merge --squash --match-head-commit ${head}`, c);
       expect(reads).toEqual([[undefined, tree("ir-7"), undefined]]);
     });
 
@@ -364,6 +443,14 @@ describe("gh pr merge", () => {
       expect(calls.replay).toEqual([{ reviewed: reviewedOid, head, base: baseOid, dir: MASTER }]);
       // The timeline is asked of the repository the PR's URL proved (#1393 review).
       expect(calls.timeline).toEqual([[7, "2026-10-03T10:00:00Z", MASTER, "iracedeck/iracedeck"]]);
+    });
+
+    // #1820: the reads run where the merge runs, as the PR read does, not in the session's cwd.
+    it("reads git and gh state in the directory a chained cd moves the merge into", () => {
+      const { c, calls } = arrange(clean);
+      passes(`cd ../ir-7 && ${pinned}`, c);
+      expect(calls.replay).toEqual([{ reviewed: reviewedOid, head, base: baseOid, dir: tree("ir-7") }]);
+      expect(calls.timeline).toEqual([[7, "2026-10-03T10:00:00Z", tree("ir-7"), "iracedeck/iracedeck"]]);
     });
 
     it("refuses a short --match-head-commit prefix — GitHub takes only a full sha", () =>
@@ -558,12 +645,12 @@ describe("gh pr merge", () => {
     it("accepts the bot's [bot]-suffixed login", () => {
       const pr = green();
       pr.reviews = [{ author: { login: "coderabbitai[bot]" }, state: "APPROVED", commit: { oid: head } }];
-      passes("gh pr merge 7 --squash", ctx({ prView: () => pr }));
+      passes(pinned, ctx({ prView: () => pr }));
     });
 
-    it("does no rebase work, and needs no pin, when a review sits at head", () => {
+    it("does no rebase work when a review sits at head", () => {
       const { c, calls } = arrange(clean, { prView: green });
-      passes("gh pr merge 7 --squash", c);
+      passes(pinned, c);
       expect(calls.replay).toHaveLength(0);
     });
 
@@ -576,7 +663,9 @@ describe("gh pr merge", () => {
 
     it("--admin skips the rebase check with the other review checks, and asks (#1648)", () => {
       const { c, calls } = arrange({ ...clean, differing: ["a.ts"] });
-      expect(asks("gh pr merge 7 --squash --admin", c)).toMatch(/runs only on Niklas's word/);
+      expect(asks(`gh pr merge 7 --squash --admin --match-head-commit ${head}`, c)).toMatch(
+        /runs only on Niklas's word/,
+      );
       expect(calls.replay).toHaveLength(0);
     });
   });
@@ -663,6 +752,11 @@ describe("gh pr merge", () => {
       expect(calls.comments).toEqual([[1290, MASTER, "iracedeck/iracedeck"]]);
       expect(calls.timeline).toEqual([[1290, "2026-09-30T18:38:58Z", MASTER, "iracedeck/iracedeck"]]);
       expect(calls.replay).toHaveLength(0);
+      // #1820: read where a chained cd moves the merge.
+      const moved = arrange({ replay: { ...clean, differing: ["a.ts"] } });
+      passes(`cd ../ir-7 && ${pinned1290}`, moved.c);
+      expect(moved.calls.comments).toEqual([[1290, tree("ir-7"), "iracedeck/iracedeck"]]);
+      expect(moved.calls.timeline).toEqual([[1290, "2026-09-30T18:38:58Z", tree("ir-7"), "iracedeck/iracedeck"]]);
     });
 
     it("refuses PR #1290's summary at its head once the base moved after the review, or gh cannot tell", () => {
@@ -785,13 +879,13 @@ describe("gh pr merge", () => {
         return p;
       };
       const { c, calls } = arrange({ pr });
-      passes("gh pr merge 1290 --squash", c);
+      passes(pinned1290, c);
       expect(calls.comments).toHaveLength(0);
     });
 
     it("--admin skips it with the other review checks, and asks (#1648)", () => {
       const { c, calls } = arrange({ read: () => undefined, replay: { ...clean, differing: ["a.ts"] } });
-      expect(asks("gh pr merge 1290 --squash --admin", c)).toMatch(/runs only on Niklas's word/);
+      expect(asks(`${pinned1290} --admin`, c)).toMatch(/runs only on Niklas's word/);
       expect(calls.comments).toHaveLength(0);
     });
 
@@ -972,7 +1066,7 @@ describe("gh pr merge", () => {
   it("--admin skips the review checks but not the checks, and asks for a PR off the prose list (#1648)", () => {
     expect(
       asks(
-        "gh pr merge 7 --squash --admin",
+        `gh pr merge 7 --squash --admin --match-head-commit ${head}`,
         ctx({ prView: () => ({ ...green(), reviewDecision: "REVIEW_REQUIRED", reviews: [] }) }),
       ),
     ).toMatch(/runs only on Niklas's word/);
@@ -1028,16 +1122,25 @@ describe("gh pr merge", () => {
       commits,
       blobs,
     });
-    /** A context whose file read and rules read answer as given, recording each call. */
-    const arrange = (read = prose(), pr = unapproved(), required = { ok: true, contexts: [...REQUIRED] }) => {
+    /** Required checks a rule takes from any source, as the rules read returns them. */
+    const anySource = (...contexts) => contexts.map((context) => ({ context, integration_id: null }));
+    /** A context whose file, rules and check-run reads answer as given, recording each call. */
+    const arrange = (
+      read = prose(),
+      pr = unapproved(),
+      required = { ok: true, checks: anySource(...REQUIRED) },
+      runs = undefined,
+    ) => {
       const calls = [];
       const ruleReads = [];
+      const runReads = [];
       const c = ctx({
         prView: () => pr,
         prChangedFiles: (args) => (calls.push(args), read),
         requiredChecks: (...args) => (ruleReads.push(args), required),
+        checkRuns: (...args) => (runReads.push(args), runs),
       });
-      return { c, calls, ruleReads };
+      return { c, calls, ruleReads, runReads };
     };
     const pinned = `gh pr merge 7 --squash --admin --match-head-commit ${head}`;
 
@@ -1046,6 +1149,11 @@ describe("gh pr merge", () => {
       passes(pinned, c);
       expect(calls).toEqual([{ head, base, dir: MASTER }]);
       expect(ruleReads).toEqual([["iracedeck/iracedeck", "master", MASTER]]);
+      // #1820: read where a chained cd moves the merge.
+      const moved = arrange();
+      passes(`cd ../ir-7 && ${pinned}`, moved.c);
+      expect(moved.calls).toEqual([{ head, base, dir: tree("ir-7") }]);
+      expect(moved.ruleReads).toEqual([["iracedeck/iracedeck", "master", tree("ir-7")]]);
     });
 
     it("passes it whatever the merge state, UNKNOWN and CLEAN included", () => {
@@ -1179,6 +1287,98 @@ describe("gh pr merge", () => {
       expect(deny(pinned, arrange(undefined, red).c)).toMatch(/not green: Run tests/);
     });
 
+    // #1820: GitHub counts a required check only from the app its rule names, and
+    // gh's rollup names no app, so such a rule is judged on the head's check runs.
+    describe("a required check whose rule names its source", () => {
+      const ACTIONS = 15368;
+      const sourced = { ok: true, checks: REQUIRED.map((context) => ({ context, integration_id: ACTIONS })) };
+      const fromApp = (name, appId = ACTIONS, conclusion = "success", status = "completed") => ({
+        name,
+        status,
+        conclusion,
+        appId,
+      });
+      const runs = (...list) => ({ ok: true, runs: list });
+      const all = (appId = ACTIONS) => REQUIRED.map((n) => fromApp(n, appId));
+
+      it("passes on runs from that app, reading the head's runs of the confirmed repository where the merge runs", () => {
+        const { c, runReads } = arrange(undefined, undefined, sourced, runs(...all(), fromApp("CodeQL", 57789)));
+        passes(pinned, c);
+        expect(runReads).toEqual([["iracedeck/iracedeck", head, MASTER]]);
+        const moved = arrange(undefined, undefined, sourced, runs(...all()));
+        passes(`cd ../ir-7 && ${pinned}`, moved.c);
+        expect(moved.runReads).toEqual([["iracedeck/iracedeck", head, tree("ir-7")]]);
+      });
+
+      it("refuses a green check of the same name from another app, naming the app the rule wants", () => {
+        const other = [...all().filter((r) => r.name !== "Run tests"), fromApp("Run tests", 99)];
+        expect(deny(pinned, arrange(undefined, undefined, sourced, runs(...other)).c)).toContain(
+          "master requires Run tests (from app 15368), not reported green at the head",
+        );
+        // The rollup, which names no app, shows it green all the same.
+        expect(unapproved().statusCheckRollup.some((x) => x.name === "Run tests")).toBe(true);
+      });
+
+      it("refuses a check only a commit status reports, which can never show its source", () => {
+        const pr = unapproved({
+          statusCheckRollup: [
+            ...REQUIRED.filter((n) => n !== "Typecheck").map((n) => run(n)),
+            { __typename: "StatusContext", context: "Typecheck", state: "SUCCESS" },
+          ],
+        });
+        const onlyRuns = runs(...all().filter((r) => r.name !== "Typecheck"));
+        expect(deny(pinned, arrange(undefined, pr, sourced, onlyRuns).c)).toContain(
+          "master requires Typecheck (from app 15368), not reported green",
+        );
+      });
+
+      it("refuses a run from that app that is not green, and a red one beside a green one", () => {
+        for (const bad of [
+          fromApp("Run tests", ACTIONS, "failure"),
+          fromApp("Run tests", ACTIONS, null, "in_progress"),
+          fromApp("Run tests", ACTIONS, "cancelled"),
+        ]) {
+          const list = [...all().filter((r) => r.name !== "Run tests"), bad];
+          expect(deny(pinned, arrange(undefined, undefined, sourced, runs(...list)).c), JSON.stringify(bad)).toContain(
+            "requires Run tests (from app 15368)",
+          );
+        }
+        const twice = runs(...all(), fromApp("Run tests", ACTIONS, "failure"));
+        expect(deny(pinned, arrange(undefined, undefined, sourced, twice).c)).toContain("requires Run tests");
+        for (const conclusion of ["neutral", "skipped"]) {
+          const list = [...all().filter((r) => r.name !== "Run tests"), fromApp("Run tests", ACTIONS, conclusion)];
+          passes(pinned, arrange(undefined, undefined, sourced, runs(...list)).c);
+        }
+      });
+
+      it("refuses when the head's check runs cannot be read", () => {
+        const reason = "the head 111111111 has more check runs than one page holds";
+        for (const answer of [{ ok: false, reason }, { ok: true }, undefined])
+          expect(deny(pinned, arrange(undefined, undefined, sourced, answer).c), JSON.stringify(answer)).toMatch(
+            /could not read the head's check runs/,
+          );
+        expect(deny(pinned, arrange(undefined, undefined, sourced, { ok: false, reason }).c)).toContain(reason);
+      });
+
+      it("reads no check runs when no rule names a source, and keeps the name match on the rollup", () => {
+        const { c, runReads } = arrange(undefined, undefined, undefined, runs());
+        passes(pinned, c);
+        expect(runReads).toEqual([]);
+      });
+
+      it("judges each rule on its own when one names a source and another the same check from any", () => {
+        const mixed = {
+          ok: true,
+          checks: [...anySource(...REQUIRED), { context: "Run tests", integration_id: ACTIONS }],
+        };
+        const other = [...all().filter((r) => r.name !== "Run tests"), fromApp("Run tests", 99)];
+        expect(deny(pinned, arrange(undefined, undefined, mixed, runs(...other)).c)).toContain(
+          "requires Run tests (from app 15368)",
+        );
+        passes(pinned, arrange(undefined, undefined, mixed, runs(...all())).c);
+      });
+    });
+
     it("refuses a qualifying PR when the base branch's rules cannot be read", () => {
       for (const reason of ["gh could not read the rules of master", "master has more rules than one page holds"])
         expect(deny(pinned, arrange(undefined, undefined, { ok: false, reason }).c)).toContain(
@@ -1191,7 +1391,7 @@ describe("gh pr merge", () => {
     });
 
     it("passes a qualifying PR whose base requires no check unless it is BLOCKED", () => {
-      const none = { ok: true, contexts: [] };
+      const none = { ok: true, checks: [] };
       const release = (extra) =>
         unapproved({ baseRefName: "release/3.9", statusCheckRollup: [run("Tests")], ...extra });
       for (const mergeStateStatus of ["CLEAN", "UNKNOWN", "UNSTABLE"])
@@ -1222,7 +1422,7 @@ describe("gh pr merge", () => {
         reviewDecision: "CHANGES_REQUESTED",
         mergeStateStatus: "CLEAN",
       });
-      expect(deny("gh pr merge 7 --squash --admin", approvedThenChanged.c)).toMatch(/CHANGES_REQUESTED/);
+      expect(deny(pinned, approvedThenChanged.c)).toMatch(/CHANGES_REQUESTED/);
     });
 
     describe("a skill's or agent's frontmatter is configuration", () => {
@@ -1307,7 +1507,9 @@ describe("gh pr merge", () => {
         /mergeStateStatus is BLOCKED/,
       );
       const clean = arrange(undefined, unapproved({ headRefName: "release/3.9", mergeStateStatus: "CLEAN" }));
-      expect(asks("gh pr merge 7 --merge --admin", clean.c)).toMatch(/a release back-merge never is/);
+      expect(asks(`gh pr merge 7 --merge --admin --match-head-commit ${head}`, clean.c)).toMatch(
+        /a release back-merge never is/,
+      );
       expect([...calls, ...clean.calls]).toEqual([]);
     });
 
@@ -1326,9 +1528,7 @@ describe("gh pr merge", () => {
         baseRefName: "master",
         reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", commit: { oid: "2".repeat(40) } }],
       };
-      expect(asks("gh pr merge 7 --squash --admin", arrange(code, stale).c)).toContain(
-        "packages/deck-core/src/x.ts, off the prose list",
-      );
+      expect(asks(pinned, arrange(code, stale).c)).toContain("packages/deck-core/src/x.ts, off the prose list");
       // The ask never needs the rules read; the qualifying path does.
       expect(unknown.ruleReads).toEqual([]);
     });
@@ -1416,15 +1616,115 @@ describe("gh pr merge", () => {
     );
   });
 
-  it("judges a long run of wrapper options in linear time — regex time is outside the spawn deadline", () => {
-    // The short run first: an exponential regression takes seconds on 34 bare
-    // `-u` tokens and fails here, where 4000 of them would hang the suite.
-    for (const n of [34, 4000])
-      for (const unit of ["-u ", "-u x ", "-u -i x -C "]) {
-        const started = Date.now();
-        passes(`env ${unit.repeat(n)}echo done`, ctx({ prView: green }));
-        expect(Date.now() - started, `${n} × "${unit}"`).toBeLessThan(200);
+  // Regex time is outside the spawn deadline, so a long command must not cost
+  // the hook more than its length. Counted, not timed (#1820, the #1818 rule):
+  // a 200 ms bound failed on a paused runner. The count is of regex runs and
+  // the text each scans, which a loop that rescans the command per token
+  // multiplies, in runs or in text; one run's own
+  // backtracking it cannot see, so the probe runs in a child killed at the
+  // hook's own 60 s timeout, past which a hook fails open — an exponential
+  // pattern never finishes 4000 tokens, and would hang this worker in-process.
+  describe("a long run of wrapper options", () => {
+    const HOOK_TIMEOUT_MS = 60_000;
+    const SIZES = [500, 4000];
+    const UNITS = ["-u ", "-u x ", "-u -i x -C "];
+    /**
+     * The regex work `fn` does: `runs`, every `test`, `match`, `replace`,
+     * `split` and `matchAll` going through `exec`, and `chars`, the text each
+     * run scans (#1820 review): from where it starts to the end of its match, or
+     * to the end of the input when it fails, and only its match (at least one)
+     * when it is anchored where it starts (sticky, or a leading `^` without
+     * `m`), since that tries one position. So a global loop that walks the text
+     * once counts it once. Counting runs alone missed the likeliest
+     * blowup, one unanchored run per token over the rest of the command: linear
+     * in runs, quadratic in the text scanned.
+     */
+    function countRegexWork(fn) {
+      const exec = RegExp.prototype.exec;
+      let runs = 0;
+      let chars = 0;
+      RegExp.prototype.exec = function (s) {
+        runs++;
+        const text = String(s);
+        const from = this.global || this.sticky ? this.lastIndex : 0;
+        const anchored = this.sticky || (this.source.startsWith("^") && !this.multiline);
+        const found = exec.call(this, s);
+        const span = anchored ? (found?.[0].length ?? 0) : (found ? found.index + found[0].length : text.length) - from;
+        chars += Math.max(1, span);
+        return found;
+      };
+      try {
+        fn();
+      } finally {
+        RegExp.prototype.exec = exec;
       }
+      return { runs, chars };
+    }
+    /** Whether `large`, measured on a run SIZES[1]/SIZES[0] times longer, stays within a quarter of linear growth. */
+    const linear = (small, large) => large <= small * (SIZES[1] / SIZES[0]) * 1.25;
+
+    it("does regex work in proportion to the command's length", { timeout: HOOK_TIMEOUT_MS + 30_000 }, () => {
+      const probe = `
+        import path from "node:path";
+        const { checkBash } = await import(process.argv.at(-1));
+        const MASTER = path.resolve("/repo/master");
+        const ctx = {
+          cwd: MASTER, branch: () => "master", staged: () => [], modified: () => [], untracked: () => [],
+          mainRoot: () => MASTER, originFresh: () => ({ fresh: true }), specFiles: () => [],
+          committedText: () => undefined, tracked: () => false, issueLabels: () => undefined, linkTargets: () => [],
+          packages: () => ({}), isInside: () => false, prView: () => undefined,
+        };
+        const countRegexWork = ${countRegexWork};
+        const work = {};
+        for (const unit of ${JSON.stringify(UNITS)})
+          for (const n of ${JSON.stringify(SIZES)}) {
+            let verdict;
+            const done = countRegexWork(() => (verdict = checkBash("env " + unit.repeat(n) + "echo done", ctx)));
+            (work[unit] ??= {})[n] = { ...done, verdict };
+          }
+        process.stdout.write(JSON.stringify(work));
+      `;
+      const r = spawnSync(
+        process.execPath,
+        ["--input-type=module", "-e", probe, new URL("./rules-bash.mjs", import.meta.url).href],
+        { encoding: "utf8", timeout: HOOK_TIMEOUT_MS },
+      );
+      expect(r.error, "the probe outlived the hook's own timeout").toBeUndefined();
+      expect(r.status, r.stderr).toBe(0);
+      const work = JSON.parse(r.stdout);
+      for (const unit of UNITS) {
+        const [small, large] = SIZES.map((n) => work[unit][n]);
+        expect([small.verdict, large.verdict], unit).toEqual([null, null]);
+        // Not vacuous: a counter that saw nothing would read as linear.
+        expect(small.runs, unit).toBeGreaterThan(SIZES[0]);
+        for (const measure of ["runs", "chars"])
+          expect(
+            linear(small[measure], large[measure]),
+            `${JSON.stringify(unit)}: ${small[measure]} → ${large[measure]} ${measure}`,
+          ).toBe(true);
+      }
+    });
+
+    it("tells a loop that rescans per token from a linear one (positive control)", () => {
+      // The two quadratic shapes the count is there to catch, each beside its linear twin.
+      const tokens = (n) => Array.from({ length: n }, () => "-u");
+      const scan = (n, rescan) => () => {
+        const t = tokens(n);
+        for (let i = 0; i < n; i++) for (let j = rescan ? 0 : i; j <= i; j++) /^-u$/.test(t[j]);
+      };
+      // One run per token, but over the rest of the command each time.
+      const tail = (n, rescan) => () => {
+        const text = "-u ".repeat(n);
+        if (rescan) for (let i = 0; i < n; i++) /x/.test(text.slice(i * 3));
+        else for (const re = /-u|x/g; re.exec(text););
+      };
+      const at = (shape, rescan, measure) => SIZES.map((n) => countRegexWork(shape(n / 10, rescan))[measure]);
+      expect(linear(...at(scan, true, "runs"))).toBe(false);
+      expect(linear(...at(scan, false, "runs"))).toBe(true);
+      expect(linear(...at(tail, true, "runs"))).toBe(true);
+      expect(linear(...at(tail, true, "chars"))).toBe(false);
+      expect(linear(...at(tail, false, "chars"))).toBe(true);
+    });
   });
 
   it("still lets a mere mention through", () => passes("grep -n 'then gh pr merge' notes.md", ctx({ prView: green })));
@@ -1462,8 +1762,11 @@ describe("gh pr merge", () => {
 
 // CodeRabbit on 164de4f80: one offline run of the pre-hook over a qualifying
 // `--admin` merge, its reads real: a temporary repository for the changed
-// files and commits, and a fake gh first on PATH for the PR and the base
-// branch's rules (the pattern of post-bash.test.mjs).
+// files and commits, and a fake gh first on PATH for the PR, the base
+// branch's rules and the head's check runs (the pattern of post-bash.test.mjs).
+// The repository is a git fixture (#1818): its own config, never the host's,
+// so no signing key, hook or background maintenance reaches its commits, and
+// the hook it fires gets no GIT_* variable of the run's (#1820).
 describe("pre-bash.mjs over a qualifying --admin merge, offline", () => {
   const HOOK = path.join(import.meta.dirname, "pre-bash.mjs");
   const work = mkdtempSync(path.join(os.tmpdir(), "merge-gate-admin-"));
@@ -1472,25 +1775,20 @@ describe("pre-bash.mjs over a qualifying --admin merge, offline", () => {
   const fakeGh = path.join(bin, "fake-gh.cjs");
   afterAll(() => rmSync(work, { recursive: true, force: true }));
 
-  const git = (...args) => {
-    const r = spawnSync("git", args, { cwd: repo, encoding: "utf8" });
-    if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
-    return r.stdout.trim();
-  };
-  mkdirSync(repo, { recursive: true });
+  const fx = createGitFixture(path.join(work, "fixture"));
+  fx.init(repo);
   mkdirSync(bin, { recursive: true });
-  git("init", "-q", "-b", "master");
-  git("config", "user.name", "Someone");
-  git("config", "user.email", "someone@example.com");
-  writeFileSync(path.join(repo, "README.md"), "x\n");
-  git("add", "README.md");
-  git("commit", "-q", "-m", "base");
-  const base = git("rev-parse", "HEAD");
-  mkdirSync(path.join(repo, ".claude", "rules"), { recursive: true });
-  writeFileSync(path.join(repo, ".claude", "rules", "example.md"), "# Example\n\nProse.\n");
-  git("add", ".claude/rules/example.md");
-  git("commit", "-q", "-m", "docs: prose only");
-  const head = git("rev-parse", "HEAD");
+  // The hook reads objects only, so nothing is checked out.
+  const { base, prose: head } = fx.writeHistory(
+    repo,
+    {
+      commits: [
+        { name: "base", files: { "README.md": "x\n" } },
+        { name: "prose", message: "docs: prose only", files: { ".claude/rules/example.md": "# Example\n\nProse.\n" } },
+      ],
+    },
+    { checkout: false },
+  );
 
   writeFileSync(
     fakeGh,
@@ -1535,10 +1833,17 @@ if (path.basename(process.execPath).replace(/\\.exe$/i, "") === "gh") {
     })),
     reviews: [],
   });
-  const rules = [{ type: "required_status_checks", parameters: { required_status_checks: [{ context: "ci-test" }] } }];
-  const fire = (checks) => {
+  const rule = (check) => [{ type: "required_status_checks", parameters: { required_status_checks: [check] } }];
+  const ACTIONS = 15368;
+  const checkRuns = (appId) => ({
+    total_count: 1,
+    check_runs: [{ name: "ci-test", status: "completed", conclusion: "success", app: { id: appId } }],
+  });
+  const fire = (checks, { rules = rule({ context: "ci-test" }), runs } = {}) => {
     const env = Object.fromEntries(
-      Object.entries(process.env).filter(([k]) => !["path", "gh_repo", "node_options"].includes(k.toLowerCase())),
+      Object.entries(process.env).filter(
+        ([k]) => !["path", "gh_repo", "node_options"].includes(k.toLowerCase()) && !/^git_/i.test(k),
+      ),
     );
     const r = spawnSync(process.execPath, [HOOK], {
       input: JSON.stringify({
@@ -1555,6 +1860,9 @@ if (path.basename(process.execPath).replace(/\\.exe$/i, "") === "gh") {
         FAKE_GH_REPLIES: JSON.stringify({
           "pr view 7": pr(checks),
           "api repos/iracedeck/iracedeck/rules/branches/master?per_page=100": rules,
+          ...(runs && {
+            [`api repos/iracedeck/iracedeck/commits/${head}/check-runs?per_page=100&filter=latest`]: runs,
+          }),
         }),
       },
     });
@@ -1567,5 +1875,16 @@ if (path.basename(process.execPath).replace(/\\.exe$/i, "") === "gh") {
     const v = fire(["other-check"]);
     expect(v.permissionDecision).toBe("deny");
     expect(v.permissionDecisionReason).toMatch(/ci-test/);
+  });
+
+  // #1820: a rule naming its source is judged on the head's check runs, read through the real wiring.
+  it("passes a sourced rule only on a run from that app", { timeout: 60_000 }, () => {
+    const rules = rule({ context: "ci-test", integration_id: ACTIONS });
+    expect(fire(["ci-test"], { rules, runs: checkRuns(ACTIONS) })).toBeNull();
+    const v = fire(["ci-test"], { rules, runs: checkRuns(99) });
+    expect(v.permissionDecision).toBe("deny");
+    expect(v.permissionDecisionReason).toContain("requires ci-test (from app 15368), not reported green");
+    // No reply for the read: gh fails, and the gate refuses.
+    expect(fire(["ci-test"], { rules }).permissionDecisionReason).toMatch(/could not read the head's check runs/);
   });
 });

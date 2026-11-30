@@ -205,4 +205,256 @@ describe("the required sections", () => {
         "a Testing or Verification section",
       ]));
   });
+
+  // #1820: four places the scanner read a spec otherwise than CommonMark renders it.
+  describe("reads a spec as CommonMark renders it", () => {
+    const TESTING = "a Testing or Verification section";
+
+    it("reads inline HTML after a bold heading as the ## form does", () => {
+      for (const h of [
+        "**Testing** <!-- TODO -->",
+        "**Testing:** <!-- TODO -->",
+        '**Testing** <a id="testing"></a>',
+        "**Testing <!-- TODO -->**",
+      ])
+        expect(missingSpecParts([HEADER, "# T", "## Out of scope", "x", h, "y"].join("\n\n")), h).toEqual([]);
+      // Still prose: words after the bold run, an unclosed comment, a line that opens with the comment.
+      for (const h of ["**Testing** is next <!-- TODO -->", "**Testing** <!-- TODO", "<!-- TODO --> **Testing**"])
+        expect(missingSpecParts([HEADER, "# T", "## Out of scope", "x", h, "y"].join("\n\n")), h).toEqual([TESTING]);
+    });
+
+    it("reads the header block only outside a fence or comment", () => {
+      const BODY = ["# T", "## Out of scope", "x", "## Testing", "y"];
+      for (const shown of ["```markdown\n" + HEADER + "\n```", "~~~\n" + HEADER, "<!--\n" + HEADER + "\n-->"])
+        expect(missingSpecParts([...BODY, shown].join("\n\n")), shown).toEqual([
+          "the header block (Issue · Supersedes · Superseded by)",
+        ]);
+      expect(missingSpecParts([HEADER, ...BODY, "```markdown\n" + HEADER + "\n```"].join("\n\n"))).toEqual([]);
+      expect(missingSpecParts([HEADER, ...BODY].join("\r\n"))).toEqual([]);
+    });
+
+    it("reads a fence or comment inside a block quote as one (CodeRabbit CLI on #1820)", () => {
+      const BODY = ["# T", "## Out of scope", "x", "## Testing", "y"];
+      const MISSING = ["the header block (Issue · Supersedes · Superseded by)"];
+      const quote = (...lines) => lines.map((l) => `> ${l}`).join("\n");
+      for (const shown of [
+        quote("~~~text", HEADER.slice(2), "~~~"),
+        quote("```markdown", HEADER.slice(2), "```"),
+        quote("```", HEADER.slice(2)),
+        "> > ~~~\n> > " + HEADER.slice(2) + "\n> > ~~~",
+        quote("<!--", HEADER.slice(2), "-->"),
+      ])
+        expect(missingSpecParts([...BODY, shown].join("\n\n")), shown).toEqual(MISSING);
+      // The quote ends at a line without its `>`, and the fence with it: a header after that is read.
+      // (The header is a quote line itself, so straight after the fence it would still be inside it.)
+      expect(missingSpecParts([...BODY, quote("~~~", "code"), HEADER].join("\n\n"))).toEqual([]);
+      expect(missingSpecParts([...BODY, quote("~~~", "code") + "\n" + HEADER].join("\n\n"))).toEqual(MISSING);
+      // A closed fence or a one-line comment leaves the quote's later lines readable.
+      expect(missingSpecParts([...BODY, quote("~~~", "code", "~~~", "x") + "\n" + HEADER].join("\n\n"))).toEqual([]);
+      expect(missingSpecParts([...BODY, quote("<!-- note -->") + "\n" + HEADER].join("\n\n"))).toEqual([]);
+      // The header itself is a block quote, and still counts beside a quoted example.
+      expect(missingSpecParts([HEADER, ...BODY, quote("~~~", HEADER.slice(2), "~~~")].join("\n\n"))).toEqual([]);
+      // A quoted fence runs at the depth it opened at (CodeRabbit on #1820): one `>` fewer is the outer
+      // quote, which ends the inner one and its fence, so the header there is read; at that depth it is not.
+      expect(missingSpecParts([...BODY, "> > ~~~text\n> > example\n" + HEADER].join("\n\n"))).toEqual([]);
+      expect(missingSpecParts([...BODY, "> > ~~~text\n> > example\n> " + HEADER].join("\n\n"))).toEqual(MISSING);
+      // A quoted fence a list item holds ends with the item, at a line indented less than it.
+      expect(missingSpecParts([...BODY, "- > ~~~text\n  > example\n" + HEADER].join("\n\n"))).toEqual([]);
+      expect(missingSpecParts([...BODY, "- > ~~~text\n  > example\n  " + HEADER].join("\n\n"))).toEqual(MISSING);
+    });
+
+    it("advances an indentation tab to the next tab stop, not by four columns", () => {
+      // `  \t` reaches column 4: two past the item's content, so a fence, not indented code.
+      expect(
+        missingSpecParts([HEADER, "# T", "## Out of scope", "- item", "  \t```\n  ## Testing\n  ```"].join("\n\n")),
+      ).toEqual([TESTING]);
+      // And the fence it opened closes at a `  \t` closer, so a heading in the item after it counts.
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- item", "  ```\n  code\n  \t```", "  ## Testing"].join("\n\n"),
+        ),
+      ).toEqual([]);
+      // A tab at column 0 still reaches column 4: indented code at the top level.
+      expect(missingSpecParts([HEADER, "# T", "## Out of scope", "\t```", "## Testing"].join("\n\n"))).toEqual([]);
+    });
+
+    it("keeps the outer list item's column after a nested item ends", () => {
+      // The fence is the outer item's, so it ends with that item at `## Testing`.
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- outer\n  - inner", "  ```\n  example\n## Testing", "y"].join("\n\n"),
+        ),
+      ).toEqual([]);
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- outer\n  - inner", "  ```\n  ## Testing\n  ```"].join("\n\n"),
+        ),
+      ).toEqual([TESTING]);
+      // Two markers on one line open two items: `   ` is inside the first only.
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- 1. both", "   ```\n   example\n## Testing"].join("\n\n"),
+        ),
+      ).toEqual([]);
+      // Without a blank line, text indented less than the inner item is its lazy continuation: the
+      // fence is the inner item's, and ends with it at a line indented to the outer one.
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- outer\n  - inner\n  lazy\n    ```\n  ## Testing"].join("\n\n"),
+        ),
+      ).toEqual([]);
+    });
+
+    it("reads a spaced thematic break as a break, never as list markers", () => {
+      // CommonMark takes `* * *` as a thematic break before a list item (#1820 second read): read as two
+      // markers, it opened phantom items whose column a top-level fence then took, ending it early.
+      for (const brk of ["* * *", "- - -", "* * * *", "  - - -"])
+        for (const gap of ["\n\n", "\n"])
+          for (const fence of ["  ", "   "])
+            expect(
+              missingSpecParts(
+                [HEADER, "# T", "## Out of scope", `${brk}${gap}${fence}\`\`\`\n## Testing\n${fence}\`\`\``].join(
+                  "\n\n",
+                ),
+              ),
+              JSON.stringify([brk, gap, fence]),
+            ).toEqual([TESTING]);
+      // A real item with a break inside it is still an item: `- * * *` is an item holding a break.
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- * * *\n  ```\n  ## Testing\n  ```\n## Testing"].join("\n\n"),
+        ),
+      ).toEqual([]);
+    });
+
+    it("ends a list item at a less-indented line that cannot continue a paragraph", () => {
+      // `y` follows a closed fence, not a paragraph, so it ends the item: the next fence is a top-level one.
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- item\n  ```\n  code\n  ```\ny", "  ```\n## Testing\n  ```"].join(
+            "\n\n",
+          ),
+        ),
+      ).toEqual([TESTING]);
+      // So does a line after an empty item, which holds no paragraph.
+      expect(
+        missingSpecParts([HEADER, "# T", "## Out of scope", "- \ny", "  ```\n## Testing\n  ```"].join("\n\n")),
+      ).toEqual([TESTING]);
+      // A thematic break or a block quote interrupts the paragraph rather than continuing it, as a
+      // heading does (#1820 review), so it ends the item too, and the fence after it is a top-level one.
+      for (const interrupt of ["***", "> quoted", "#"])
+        expect(
+          missingSpecParts(
+            [HEADER, "# T", "## Out of scope", `- item text\n${interrupt}\n  \`\`\`\n## Testing\n  \`\`\``].join(
+              "\n\n",
+            ),
+          ),
+          interrupt,
+        ).toEqual([TESTING]);
+      // An HTML block that may interrupt a paragraph (types 1 to 6) ends the item as well (#1820 second read).
+      for (const interrupt of ["<details>", "<div class=x>", "</table>", "<pre>", "<?php"])
+        expect(
+          missingSpecParts(
+            [HEADER, "# T", "## Out of scope", `- item text\n${interrupt}`, "  ```\n## Testing\n  ```"].join("\n\n"),
+          ),
+          interrupt,
+        ).toEqual([TESTING]);
+      // A tag of any other name is type 7, which cannot interrupt one: the item stays open.
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- item text\n<custom-tag>", "  ```\n## Testing\n  ```"].join("\n\n"),
+        ),
+      ).toEqual([]);
+      // An empty block quote line holds no paragraph, so the line after it ends the item (#1820 second read).
+      for (const item of ["- item\n  >\nx", "- >\nx", "- item\n  > a\n  >\nx", "- item\n  > >\nx"])
+        expect(
+          missingSpecParts([HEADER, "# T", "## Out of scope", item, "  ```\n## Testing\n  ```"].join("\n\n")),
+          item,
+        ).toEqual([TESTING]);
+      // A setext underline indented into the item makes its text a heading, so no paragraph is left
+      // to continue and the next unindented line ends the item (#1820 second read, overruled decline).
+      for (const underline of ["  ===", "  =", "  --", "     ==="])
+        expect(
+          missingSpecParts(
+            [HEADER, "# T", "## Out of scope", `- item text\n${underline}\ntext\n  \`\`\`\n## Testing\n  \`\`\``].join(
+              "\n\n",
+            ),
+          ),
+          underline,
+        ).toEqual([TESTING]);
+      // At column 0 it is lazy: a setext underline cannot be a lazy line, so `===` is paragraph text
+      // and the item, with its fence, stays open until `## Testing` ends it.
+      for (const gap of ["\n\n", "\n"])
+        expect(
+          missingSpecParts(
+            [HEADER, "# T", "## Out of scope", `- item text\n===${gap}  \`\`\`\n## Testing\n  \`\`\``].join("\n\n"),
+          ),
+          JSON.stringify(gap),
+        ).toEqual([]);
+      // `#word` is no heading, so it continues the paragraph, and the fence is the item's.
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- item text\n#word\n  ```\n## Testing\n  ```"].join("\n\n"),
+        ),
+      ).toEqual([]);
+      // A quote line is judged by what follows its `>` (CodeRabbit on #1820): a quoted heading, break or
+      // HTML block leaves no paragraph, so the unindented line after it ends the item...
+      for (const quoted of ["- > # Nested title", "- > ***", "- > <details>", "- item\n  > ## Sub", "- > > # Deep"])
+        expect(
+          missingSpecParts(
+            [HEADER, "# T", "## Out of scope", `${quoted}\nx\n\n  ~~~text\n## Testing\n  ~~~`].join("\n\n"),
+          ),
+          quoted,
+        ).toEqual([TESTING]);
+      // A paragraph belongs to its quote depth (CodeRabbit on #1820): `> ===` under the item's text opens a
+      // paragraph in a new quote, which `x` continues, so the item stays open; and `>     code` there is
+      // code, which leaves no paragraph, so `x` ends the item.
+      for (const quoted of ["- item\n  > ===", "- item\n  > > ===", "- item\n  > a\n  > > ===", "- > a\n  ==="])
+        expect(
+          missingSpecParts(
+            [HEADER, "# T", "## Out of scope", `${quoted}\nx\n  ~~~text\n## Testing\n  ~~~`].join("\n\n"),
+          ),
+          quoted,
+        ).toEqual([]);
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- item\n  >     code\nx\n  ~~~text\n## Testing\n  ~~~"].join("\n\n"),
+        ),
+      ).toEqual([TESTING]);
+      // A deep line with fewer markers continues the nested quote's paragraph lazily, so `x` does too and
+      // the item stays open; a new list item's text is a paragraph of its own, which `  ===` underlines,
+      // so `x` ends the list (CodeRabbit on #1820).
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- > > a\n  >     code\nx\n  ~~~text\n## Testing\n  ~~~"].join("\n\n"),
+        ),
+      ).toEqual([]);
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- > a\n- b\n  ===\nx\n  ~~~text\n## Testing\n  ~~~"].join("\n\n"),
+        ),
+      ).toEqual([TESTING]);
+      // ...while quoted paragraph text is continued lazily, and the item and its fence stay open.
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- > quoted text\nx\n  ~~~text\n## Testing\n  ~~~"].join("\n\n"),
+        ),
+      ).toEqual([]);
+      // Four columns past its container a line is the paragraph's text, never a block start
+      // (CodeRabbit on #1820): `# text` there is no heading, so `x` continues it and the fence is the item's.
+      for (const deep of ["      # literal paragraph text", "      ***", "      <details>", "      >"])
+        expect(
+          missingSpecParts(
+            [HEADER, "# T", "## Out of scope", `- item\n${deep}\nx\n  ~~~text\n## Testing\n  ~~~`].join("\n\n"),
+          ),
+          deep,
+        ).toEqual([]);
+      // After paragraph text it is a lazy continuation, and the item, with its fence, ends at `## Testing`.
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- item\n  text\ny", "  ```\n## Testing\n  ```"].join("\n\n"),
+        ),
+      ).toEqual([]);
+    });
+  });
 });

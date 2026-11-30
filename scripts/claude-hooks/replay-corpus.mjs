@@ -237,6 +237,7 @@ export const CONTEXT_FIELDS = Object.freeze([
   "replayRebase",
   "prChangedFiles",
   "requiredChecks",
+  "checkRuns",
   "baseChangedSince",
   "prComments",
 ]);
@@ -363,6 +364,7 @@ export function fixedContext({ cwd, shell, workspace = NO_WORKSPACE }) {
     replayRebase: () => failed("a rebase replay"),
     prChangedFiles: () => failed("a PR's changed files"),
     requiredChecks: () => failed("the required checks"),
+    checkRuns: () => failed("the head's check runs"),
     baseChangedSince: () => undefined,
     prComments: () => undefined,
   };

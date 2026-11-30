@@ -26,6 +26,7 @@ import {
 } from "./lib.mjs";
 import {
   baseChangedSince,
+  headCheckRuns,
   prChangedFiles,
   prComments,
   replayRebase,
@@ -119,6 +120,9 @@ if (typeof command === "string" && command.trim()) {
     // The status checks the base branch's rules require, which a qualifying
     // `--admin` merge must show green (#1648), read of the confirmed repository.
     requiredChecks: memo((repo, branch, dir) => requiredStatusChecks(repo, branch, dir, repoEnv(repo))),
+    // The head's check runs with the app that made each, read only when a
+    // required check's rule names its source, which the rollup cannot show (#1820).
+    checkRuns: memo((repo, head, dir) => headCheckRuns(repo, head, dir, repoEnv(repo))),
     // Both read the repository the gate confirmed, as GH_REPO (#1393).
     baseChangedSince: memo((n, since, dir, repo) => baseChangedSince(n, since, dir, repoEnv(repo))),
     // CodeRabbit's summary comment, read only for a head without a review object of its own (#1386).
