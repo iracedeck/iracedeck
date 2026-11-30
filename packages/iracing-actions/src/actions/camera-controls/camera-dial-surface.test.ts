@@ -2210,6 +2210,86 @@ describe("CameraDialSurface", () => {
       expect(decodeLast(ctx)).toContain('data-pending-bar="true"');
     });
 
+    it("redraws a changed player's car at once, inside the change throttle's window (#1840)", async () => {
+      const { surface, ctx, settings } = await heldDial(
+        "hp5c2",
+        { mode: "camera" },
+        makeHost({ getTelemetry: vi.fn(() => PLAYER_TELEMETRY as never) }),
+      );
+
+      surface.down(ctx as never, settings);
+      vi.advanceTimersByTime(500);
+      // The preview frame lands and opens the change throttle's window.
+      await vi.advanceTimersByTimeAsync(0);
+      expect(decodeLast(ctx)).toContain(">#99<");
+
+      // 50 ms later, well inside that window, the player's car is #3. No other
+      // tick follows: a frame held back now would name #99 until the release.
+      mockMyCar.value = "3";
+      await vi.advanceTimersByTimeAsync(50);
+      surface.onTelemetry("hp5c2", PLAYER_TELEMETRY as never);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
+      expect(decodeLast(ctx)).toContain(">#3<");
+      expect(decodeLast(ctx)).not.toContain(">#99<");
+      expect(decodeLast(ctx)).toContain('data-pending-bar="true"');
+    });
+
+    it("takes the preview down at once when the player's car goes unknown inside the change throttle's window (#1840)", async () => {
+      const { surface, ctx, settings } = await heldDial(
+        "hp5c4",
+        { mode: "camera" },
+        makeHost({ getTelemetry: vi.fn(() => PLAYER_TELEMETRY as never) }),
+      );
+
+      surface.down(ctx as never, settings);
+      vi.advanceTimersByTime(500);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(decodeLast(ctx)).toContain('data-pending-bar="true"');
+
+      // The release would now send nothing: the strip must stop naming #99.
+      mockMyCar.value = null;
+      await vi.advanceTimersByTimeAsync(50);
+      surface.onTelemetry("hp5c4", PLAYER_TELEMETRY as never);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
+      expect(decodeLast(ctx)).not.toContain(">#99<");
+      expect(decodeLast(ctx)).not.toContain("data-pending-bar");
+    });
+
+    it("keeps the change throttle for a readout change mid-hold that leaves the preview alone (#1840)", async () => {
+      const telemetry = { value: PLAYER_TELEMETRY };
+      const { surface, ctx, settings } = await heldDial(
+        "hp5c3",
+        { mode: "camera" },
+        makeHost({ getTelemetry: vi.fn(() => telemetry.value as never) }),
+      );
+
+      surface.down(ctx as never, settings);
+      vi.advanceTimersByTime(500);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(1);
+
+      // The camera group moves inside the window; the player's car does not.
+      telemetry.value = { ...PLAYER_TELEMETRY, CamGroupNumber: 12 };
+      await vi.advanceTimersByTimeAsync(50);
+      surface.onTelemetry("hp5c3", telemetry.value as never);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(1);
+
+      // The next tick past the window draws it, the preview still up.
+      await vi.advanceTimersByTimeAsync(60);
+      surface.onTelemetry("hp5c3", telemetry.value as never);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
+      expect(decodeLast(ctx)).toContain(">#99<");
+      expect(decodeLast(ctx)).toContain('data-pending-bar="true"');
+    });
+
     it("drops the preview while the player's car is unknown mid-hold, and resumes it when the car is known again (#1806)", async () => {
       const { surface, ctx, settings } = await heldDial(
         "hp5d",

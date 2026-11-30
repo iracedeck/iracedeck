@@ -758,15 +758,26 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
 
     if (!ctx) return;
 
+    const previewBefore = ctx.preview?.text ?? null;
     this.revalidatePreview(ctx);
+    // The strip may show a preview, and the one worked out now differs: it
+    // names an outcome the release no longer has (#1840).
+    const shownPreviewStale = ctx.holdPreviewDrawn && (ctx.preview?.text ?? null) !== previewBefore;
 
     const sig = this.displayedSignature(ctx);
 
     if (sig === ctx.lastRenderSig) return;
 
     // Changed but feedback-throttled: do nothing and do NOT advance
-    // lastRenderSig, so the throttled feedback still fires next window.
-    if (Date.now() - ctx.lastChangeRenderAt < CHANGE_RENDER_MIN_INTERVAL_MS) return;
+    // lastRenderSig, so the throttled feedback still fires next window. A
+    // stale preview on the strip goes at once instead (#1840): held back, it
+    // would name the previous car, or a car the release no longer focuses,
+    // until a later tick, or until the release if none came. It changes only
+    // with the session info's player's car or the Auto Group owner, never at
+    // telemetry rate, so the bypass cannot flood the host. A preview that only
+    // appears waits for the window like any change: the strip claims nothing
+    // wrong meanwhile.
+    if (!shownPreviewStale && Date.now() - ctx.lastChangeRenderAt < CHANGE_RENDER_MIN_INTERVAL_MS) return;
 
     // Advance the baseline SYNCHRONOUSLY before the async render: 60 Hz ticks
     // arriving while the setFeedback push is still in flight would otherwise each
