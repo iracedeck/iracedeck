@@ -85,6 +85,6 @@ The full `pnpm test` runs ~880 files in parallel, often beside other sessions' b
 
 - **Whole-tree work runs once, in a `beforeAll` with its own timeout** (60 s), and the tests assert against the stored result — a positive control's planted variant included, when it walks the whole tree. Module and `describe` scope are fine too; never inside an `it`.
 - **A git fixture is built once and copied per test** with `scripts/lib/git-fixture.mjs`: history in one `git fast-import`, maintenance and gc off, then `copyRepo`. On Windows every git spawn costs tens of milliseconds, and several times that under load.
-- **An order the code derives from elapsed time is asserted on a fake clock** (fake `performance` and timers, advanced explicitly), never by a `setTimeout(0)` flush racing a real timer.
+- **An order the code derives from elapsed time is asserted on a fake clock** (fake `performance` and timers, advanced explicitly), never by a `setTimeout(0)` flush racing a real timer. A wait through `node:timers/promises`, which Vitest's fake timers do not patch, gets an injected `sleep` beside the injected `now` instead (`scripts/lib/probe-lock.mjs`, #1865).
 
 A bigger bound is honest only for work that is the test's own subject and cannot be shared (a spawned generator), sized from that work's own timeout. Never reach for `retry`.
