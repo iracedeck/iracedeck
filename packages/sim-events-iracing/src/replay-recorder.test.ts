@@ -13,12 +13,7 @@ import type { REPLAY_LAPS_EVENTS } from "./diff/replay-laps.js";
 import type { EmitFn } from "./diff/types.js";
 import type { ReplayRecorderState } from "./replay-recorder-state.js";
 import { createInitialReplayRecorderState, resetReplayRecorderBaselines } from "./replay-recorder-state.js";
-import {
-  REPLAY_RECORDER_SUBSCRIPTION_ID,
-  type ReplayRecorder,
-  type ReplayRecorderController,
-  startReplayRecorder,
-} from "./replay-recorder.js";
+import { REPLAY_RECORDER_SUBSCRIPTION_ID, type ReplayRecorder, startReplayRecorder } from "./replay-recorder.js";
 
 /** The lap recorder's emitter, typed by its own list as `diffReplayLaps` takes it (#1499). */
 type LapsEmit = EmitFn<(typeof REPLAY_LAPS_EVENTS)[number]>;
@@ -140,12 +135,7 @@ describe("startReplayRecorder", () => {
     bus = { publish } as unknown as IEventBus;
     logger = { ...silentLogger };
     fake = createController();
-    recorder = startReplayRecorder(
-      bus,
-      fake.controller as unknown as ReplayRecorderController,
-      logger,
-      createErrorBoundary({ logger, policy: "rethrow" }),
-    );
+    recorder = startReplayRecorder(bus, fake.controller, logger, createErrorBoundary({ logger, policy: "rethrow" }));
   });
 
   afterEach(() => {
@@ -190,7 +180,7 @@ describe("startReplayRecorder", () => {
 
       const started = startReplayRecorder(
         bus,
-        failing.controller as unknown as ReplayRecorderController,
+        failing.controller,
         logger,
         createErrorBoundary({ logger, policy: "rethrow" }),
       );

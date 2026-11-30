@@ -75,12 +75,11 @@ type SessionInfo = Record<string, unknown> | null;
 
 /**
  * The parts of `SDKController` the translator reads (`TranslatorController`),
- * with its delivery rules:
- * subscribers are called in subscription order (a `Map` in insertion order,
- * as `notifySubscribers` iterates), a new subscriber gets the current read at
- * once (`(null, false)` before the first connect), the replay state is stepped
- * with each fresh read before anyone is notified, and a dropped connection
- * resets it and delivers `(null, false)`.
+ * with its delivery rules: subscribers are called in subscription order (a
+ * `Map` in insertion order, as `notifySubscribers` iterates), a new subscriber
+ * gets the current read at once (`(null, false)` before the first connect),
+ * the replay state is stepped with each fresh read before anyone is notified,
+ * and a dropped connection resets it and delivers `(null, false)`.
  */
 class FakeSdkController implements TranslatorController {
   private readonly subscribers = new Map<string, TelemetryCallback>();
