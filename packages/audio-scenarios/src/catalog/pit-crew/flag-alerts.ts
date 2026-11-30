@@ -586,6 +586,11 @@ const DQ_SCORING_INVALID: ScenarioContract = {
   queueable: true,
   supersedeGroup: PENALTY_GROUP,
   maxQueueWaitMs: PENALTY_MAX_QUEUE_WAIT_MS,
+  // A finished result, unlike the black flag (a penalty still to serve) and
+  // the plain disqualification (whose line tells the driver to pull off the
+  // track): disqualified with scoring invalidated stays true out of the car,
+  // so a call still waiting when the driver leaves it is kept (issue #1759).
+  keepOnLiveViewExit: true,
   description:
     "iRacing shows the flag that disqualifies you and invalidates your scoring at the same time, in any session.",
   when: { event: "flag.dq-scoring-invalid.raised" },

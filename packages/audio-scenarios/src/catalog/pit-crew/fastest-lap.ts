@@ -367,6 +367,10 @@ export function buildFastestLap(deps: FastestLapDeps): {
     family: "fastest-lap",
     supersedeGroup: "fastest-lap",
     maxQueueWaitMs: 30_000,
+    // A record already set, the first of the three lap-time calls by
+    // precedence: leaving the car does not make it false, so a call still
+    // waiting then is kept through the live-view exit (issue #1759).
+    keepOnLiveViewExit: true,
   };
 
   return { registerVocabulary, contracts: [contract] };

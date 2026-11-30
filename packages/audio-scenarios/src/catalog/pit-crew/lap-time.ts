@@ -18,7 +18,9 @@
  * race and under a caution exactly as the best lap is. A lap the sim did not
  * count has no time to read (issue #1582), so neither call speaks for it. Its
  * `speakGate` drops a lap time that waited out a busy line
- * once the player has completed another lap (`lapStillCurrent`). The readout
+ * once the player has completed another lap (`lapStillCurrent`), and it is
+ * kept through a live-view exit (`keepOnLiveViewExit`, issue #1759), since
+ * the lap is complete when it waits. The readout
  * is the compact form to the thousandth (`lap-time-readout.ts`), read as
  * whole phrases (revision 5 of the clip contract) after an intro that ends
  * its own sentence (revision 6); the bundled script's shape:
@@ -419,6 +421,9 @@ export function buildLapTimeLastContract(deps: LapTimeLastContractDeps): Scenari
     base: "voice/{voice}",
     weight: WEIGHT.CHATTER,
     queueable: true,
+    // The lap is complete when this waits, so getting out of the car does not
+    // make its time false: it survives the live-view exit (issue #1759).
+    keepOnLiveViewExit: true,
     family: "lap-time-last",
     description:
       "You complete a lap that no other lap-time callout speaks for, except an out or in lap, the final lap of a race (race-end speaks) or a lap under a caution.",
