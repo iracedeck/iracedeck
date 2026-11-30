@@ -70,8 +70,9 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `603-self-managed-running-order.md` — **Self-managed running order** (#603): own the order instead of re-deriving it — freeze blipped, towed or retired cars, quiet retirement gains, tune reactions by cause; refined by #697, #1758.
 - `697-release-a-frozen-car-on-resumed.md` — **Unfreeze on resumed motion** (#697): refines #603 — release a frozen car when it moves again, not near a stale anchor, fixing the stuck position after a tow.
 - `647-pre-green-sessionstate-gate-on-the.md` — **Pre-green position gate** (#647): one pre-green `SessionState` predicate silences pre-green overtakes (no P0); its own grid read is superseded by the canonical order since #974 (`race-positions.md`); refined by #1758.
-- `1722-no-position-calls-on-pit-road.md` — **No position calls on pit road** (#1722): a family-wide speak-time silence on a live state (pit road, out of the car) through one shared predicate.
+- `1722-no-position-calls-on-pit-road.md` — **No position calls on pit road** (#1722): a family-wide speak-time silence on a live state (pit road, out of the car) through one shared predicate; refined by #1861.
 - `1758-overtakes-detect-on-the-class-projection.md` — **Overtakes on the class projection** (#1758): corrects #588 — never detect on an official counter with its own refresh; one reader for the start grid; refines #574/#597/#599/#603/#647.
+- `1861-the-position-window-records-the-number.md` — **Numbered position window** (#1861): the shared window records the number it covers; ordinary readouts claim it, one-shot news stamps it through the builder's `window` option; refines #1722.
 
 ## Opponents, gaps and traffic
 
