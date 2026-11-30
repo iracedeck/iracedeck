@@ -12,6 +12,10 @@ allowBuilds:
   esbuild: false
   protobufjs: false
   re2: false
+  # via firebase-admin (usage-endpoint): bakes FIREBASE_WEBAPP_CONFIG into the web SDK's autoinit; unused server-side.
+  '@firebase/util': false
+  # via @google-cloud/bigquery-storage (usage-endpoint): prints a funding banner only.
+  core-js: false
 
 # pnpm's own default, stated so it reads as a decision: a version published less
 # than a day ago does not resolve.

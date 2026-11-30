@@ -14,16 +14,26 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "clean": "rimraf dist"
+    "clean": "rimraf dist",
+    "test": "node ../../scripts/test-package.mjs",
+    "test:watch": "node ../../scripts/test-package.mjs --watch"
   },
   "dependencies": {
+    "@google-cloud/bigquery-storage": "6.3.0",
     "@iracedeck/usage-report": "workspace:*",
+    "firebase-admin": "14.5.1",
+    "firebase-functions": "7.4.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@rollup/plugin-node-resolve": "16.0.3",
+    "@rollup/plugin-typescript": "12.3.1",
     "@tsconfig/node22": "22.0.7",
     "@types/node": "26.6.11",
     "rimraf": "6.1.4",
+    "rollup": "4.68.9",
+    "tslib": "2.9.1",
+    "tsx": "4.23.15",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
   }
