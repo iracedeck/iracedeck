@@ -213,6 +213,16 @@ export function resolveReplayFrame(t: TelemetryData | null | undefined): number 
 export const REPLAY_EXIT_GRACE_MS = 1_000;
 
 /**
+ * How long (ms) the sim's clock must stand still, with iRacing connected,
+ * before the sim counts as paused (#1759): no read carrying a `SessionTick`
+ * other than the last one seen for this long. Half a second is 30 missed
+ * iRacing frames, a freeze the driver sees on screen as well. Shorter stops
+ * audio sooner and turns more sim hitches into dropped lines; longer leaves
+ * more audio over a paused game. See {@link nextPauseState}.
+ */
+export const SIM_PAUSE_THRESHOLD_MS = 500;
+
+/**
  * How far from the end of the tape, in frames, the cursor of a replay watched
  * inside a live session may sit and still count as at the live edge — 2 s.
  * There the tick shows the live session, so its per-car arrays and session
@@ -585,6 +595,103 @@ export function replayLastShownAt(state: ReplayState): number | null {
  */
 export function isReplayExitUnsettled(state: ReplayState): boolean {
   return state.inReplay && !state.tickReplayPlaying && !state.replayOnlySession;
+}
+
+/**
+ * Whether the sim's clock stands still (#1759), and what deciding it again
+ * needs. The one instance lives on `SDKController`, stepped by
+ * {@link nextPauseState} on every poll that reads, before the `SessionTick`
+ * dedupe and before the re-delivery of a null read, and reset to running
+ * with the connection.
+ */
+export interface PauseState {
+  /** Whether the sim counts as paused: no `SessionTick` advance for {@link SIM_PAUSE_THRESHOLD_MS}, read on a poll. */
+  readonly paused: boolean;
+  /**
+   * When {@link paused} last changed (the poll that decided the pause or the
+   * resume, or the connection reset that ended a pause), or null when it has
+   * not changed since the state was created or last reset.
+   */
+  readonly sinceMs: number | null;
+  /** The last numeric `SessionTick` read, or null: none since the reset, or the last read had no such field. */
+  readonly lastTick: number | null;
+  /**
+   * When a read last advanced `SessionTick`, or null: no read has since the
+   * reset, or the last read had no `SessionTick` field, which turns the rule
+   * off. Never paused while null.
+   */
+  readonly lastAdvanceAt: number | null;
+}
+
+/** The state before any read, and after a connection reset: running, nothing read. */
+export function initialPauseState(): PauseState {
+  return { paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null };
+}
+
+/** `SessionTick` as the pause rule reads it: a finite number, else null (the field absent or unusable). */
+function pauseRuleTick(telemetry: TelemetryData): number | null {
+  const tick = telemetry.SessionTick;
+
+  return typeof tick === "number" && Number.isFinite(tick) ? tick : null;
+}
+
+/**
+ * The state with one read recorded and nothing decided (#1759): a read whose
+ * `SessionTick` differs from the last one seen is an advance, stamped
+ * `nowMs`. "Differs", not "is greater": a session change may restart the
+ * counter. A read without the field turns the rule off until a read carries
+ * it again, the first of which is an advance. A null read, or one repeating
+ * the last tick, changes nothing. `paused` is left as it was; only
+ * {@link nextPauseState} decides it.
+ *
+ * The controller records with this alone a read made off its poll
+ * (`getCurrentTelemetry`, `subscribe`'s first read): iRacing hands each
+ * buffer to one read only, so a buffer such a read took is one the poll
+ * reads as null, and without the record a plugin whose keys read telemetry
+ * on every tick could take every buffer from the poll and read a running sim
+ * as paused. The next poll then decides on it.
+ */
+export function pauseReadNoted(prev: PauseState, telemetry: TelemetryData | null, nowMs: number): PauseState {
+  if (telemetry === null) return prev;
+
+  const tick = pauseRuleTick(telemetry);
+
+  if (tick === null) {
+    return prev.lastTick === null && prev.lastAdvanceAt === null
+      ? prev
+      : { ...prev, lastTick: null, lastAdvanceAt: null };
+  }
+
+  if (tick === prev.lastTick) return prev;
+
+  return { ...prev, lastTick: tick, lastAdvanceAt: nowMs };
+}
+
+/**
+ * The pause rule (#1759): the state after one poll that read, `telemetry`
+ * being that read, or null when the read returned nothing. The read is
+ * recorded as {@link pauseReadNoted} does, and the state is then paused when
+ * the last advance is {@link SIM_PAUSE_THRESHOLD_MS} or more before `nowMs`,
+ * and running otherwise, including while the rule is off (no advance to
+ * measure from: before the first read with the field since the reset, or
+ * after a read without it). The first read after a connect is an advance, so
+ * a sim already paused when iRaceDeck connects reads paused half a second
+ * later.
+ *
+ * The decision is taken on a poll's read, never on the time since the last
+ * poll: after a stall of the plugin's own thread the first poll reads a
+ * `SessionTick` the sim advanced meanwhile, which is an advance, so a stalled
+ * plugin never reads as a paused sim. A hung sim does, which is right: the
+ * screen stopped too. The same object comes back when nothing changed.
+ * `nowMs` is the poll's wall time, injectable for tests.
+ */
+export function nextPauseState(prev: PauseState, telemetry: TelemetryData | null, nowMs: number): PauseState {
+  const noted = pauseReadNoted(prev, telemetry, nowMs);
+  const paused = noted.lastAdvanceAt !== null && nowMs - noted.lastAdvanceAt >= SIM_PAUSE_THRESHOLD_MS;
+
+  if (paused === noted.paused) return noted;
+
+  return { ...noted, paused, sinceMs: nowMs };
 }
 
 /**
