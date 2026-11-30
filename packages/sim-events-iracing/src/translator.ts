@@ -45,7 +45,6 @@ import {
   extractSectorStarts,
   getCarNumberFromSessionInfo,
   IRSDK_UNLIMITED_LAPS,
-  isLiveOnTrack,
   isPostRace,
   isPreGreen,
   isReplayOnlySession,
@@ -963,21 +962,22 @@ export function getSessionDescriptor(): SessionDescriptor | null {
 
 /**
  * Whether the player is driving their own car on track right now (issue
- * #1814): the latest tick's `IsOnTrack`, outside any replay — neither the
- * replay of a live session (`IsReplayPlaying`, `isLiveOnTrack`) nor a saved
- * one (`WeekendInfo.SimMode` of `"replay"`, `isReplayOnlySession`). `null`
- * when the translator has no telemetry (before the first tick, after a
- * disconnect). What usage data counts driven time by, and how it tells a
- * session the player never drove (spectating, the garage) from one they did.
+ * #1814): the latest tick's `IsOnTrack`, outside any replay. "In a replay" is
+ * the controller's debounced replay state (#1324), the same read as the
+ * translator's own on-track gate (`diffFirstOnTrack`), never the raw
+ * `IsReplayPlaying`: it holds through the ~300 ms false blip after every
+ * replay seek, and is true throughout a saved replay (`WeekendInfo.SimMode`
+ * of `"replay"`) whatever the flag reads. `null` when the translator has no
+ * telemetry (before the first tick, after a disconnect). What usage data
+ * counts driven time by, and how it tells a session the player never drove
+ * (spectating, the garage) from one they did.
  */
 export function isPlayerOnTrack(): boolean | null {
   const telemetry = instance?.latestTelemetry ?? null;
 
   if (!instance || !telemetry) return null;
 
-  if (isReplayOnlySession(instance.controller.getSessionInfo())) return false;
-
-  return isLiveOnTrack(telemetry);
+  return (telemetry.IsOnTrack ?? false) && !instance.controller.getReplayState().inReplay;
 }
 
 /**

@@ -9,6 +9,7 @@
 import { _resetEventBus, getEventBus, initializeEventBus } from "@iracedeck/event-bus";
 import {
   CarLeftRight,
+  REPLAY_EXIT_GRACE_MS,
   ReplayStateTracker,
   type SDKController,
   type TelemetryCallback,
@@ -204,21 +205,56 @@ describe("getSessionDescriptor and isPlayerOnTrack (#1814)", () => {
     expect(isPlayerOnTrack()).toBeNull();
   });
 
-  it("says the player is on track only while live in the car", () => {
-    const controller = start(fixtureSessionInfo("offline-ai-race"));
-    const seen: Array<boolean | null> = [];
+  describe("on track, on the translator's clock", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(1_000_000);
+    });
 
-    for (const tick of [
-      telemetry({ IsOnTrack: true }),
-      telemetry({ IsOnTrack: false, PlayerTrackSurface: TrkLoc.NotInWorld }),
-      telemetry({ IsOnTrack: true, IsReplayPlaying: true }),
-      telemetry({ IsOnTrack: true }),
-    ]) {
-      controller.__tick(tick);
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("says the player is on track only while live in the car", () => {
+      const controller = start(fixtureSessionInfo("offline-ai-race"));
+      const seen: Array<boolean | null> = [];
+
+      for (const tick of [
+        telemetry({ IsOnTrack: true }),
+        telemetry({ IsOnTrack: false, PlayerTrackSurface: TrkLoc.NotInWorld }),
+        telemetry({ IsOnTrack: true, IsReplayPlaying: true }),
+      ]) {
+        controller.__tick(tick);
+        seen.push(isPlayerOnTrack());
+      }
+
+      // Past the replay's exit grace, the car is live again.
+      vi.advanceTimersByTime(REPLAY_EXIT_GRACE_MS + 100);
+      controller.__tick(telemetry({ IsOnTrack: true }));
       seen.push(isPlayerOnTrack());
-    }
 
-    expect(seen).toEqual([true, false, false, true]);
+      expect(seen).toEqual([true, false, false, true]);
+    });
+
+    it("stays off track through the IsReplayPlaying blip after a replay seek, as the translator's own gate does", () => {
+      const controller = start(fixtureSessionInfo("offline-ai-race"));
+
+      controller.__tick(telemetry({ IsOnTrack: true, IsReplayPlaying: true }));
+      expect(isPlayerOnTrack()).toBe(false);
+
+      // A seek drops IsReplayPlaying for ~300 ms while IsOnTrack reads true.
+      vi.advanceTimersByTime(16);
+      controller.__tick(telemetry({ IsOnTrack: true, IsReplayPlaying: false }));
+      expect(isPlayerOnTrack()).toBe(false);
+
+      vi.advanceTimersByTime(300);
+      controller.__tick(telemetry({ IsOnTrack: true, IsReplayPlaying: false }));
+      expect(isPlayerOnTrack()).toBe(false);
+
+      vi.advanceTimersByTime(16);
+      controller.__tick(telemetry({ IsOnTrack: true, IsReplayPlaying: true }));
+      expect(isPlayerOnTrack()).toBe(false);
+    });
   });
 
   it("says the player is not on track in a saved replay, whatever IsOnTrack reads", () => {
