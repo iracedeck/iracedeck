@@ -550,11 +550,18 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
   describe("positive controls: a camera key follows the function that returns it, not every function of its name (#1846)", () => {
     const KEYS = `export const CAR_CYCLE_BINDING_KEYS = { next: "replayControlNextCar", previous: "replayControlPrevCar" } as const;\n`;
     const KEYS_IMPORT = `import { CAR_CYCLE_BINDING_KEYS } from "./keys.js";\n`;
-    /** The planted keystroke sends, as `<file>:<line> <context>`, each sent outside the waiter. */
-    const keystrokes = (files: Record<string, string>): string[] =>
-      scanPlanted({ "keys.ts": KEYS, ...files })
-        .filter((send) => send.kind === "keystroke")
-        .map((send) => `${send.file}:${send.line} ${send.context}`);
+    /**
+     * The planted keystroke sends, as `<file>:<line> <context>`. Every planted
+     * tap here is outside the waiter, and each is asserted so: a tap the
+     * scanner wrongly put inside one fails here, not hidden by the projection.
+     */
+    const keystrokes = (files: Record<string, string>): string[] => {
+      const sends = scanPlanted({ "keys.ts": KEYS, ...files }).filter((send) => send.kind === "keystroke");
+
+      expect(sends.filter((send) => send.inWaiter).map((send) => `${send.file}:${send.line}`)).toEqual([]);
+
+      return sends.map((send) => `${send.file}:${send.line} ${send.context}`);
+    };
 
     it("taps another class's parseSettings result as the ordinary key it is, and its own camera key as a camera key (#1806)", () => {
       // Class A's parseSettings returns a camera key in a literal; B and C each parse their own ordinary key.
