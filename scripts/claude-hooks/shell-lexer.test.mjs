@@ -1343,6 +1343,12 @@ describe("the | of >| is a redirection's, never a pipe (#1821)", () => {
     ["a <>| b", 4, false],
     ["a &>| b", 4, false],
     ["a >&| b", 4, false],
+    // CodeRabbit on PR #1898: an escaped `<`, `>` or `&` ends no operator.
+    ["a \\>>| b", 5, true],
+    ["a \\<>| b", 5, true],
+    ["a \\&>| b", 5, true],
+    ["a \\\\\\>>| b", 7, true],
+    ["a \\\\>>| b", 6, false],
     ["a | b", 2, false],
     ["a |& b", 2, false],
   ])("clobberBar(%j, %i) is %s", (text, i, yes) => expect(lexer.clobberBar(text, i)).toBe(yes));

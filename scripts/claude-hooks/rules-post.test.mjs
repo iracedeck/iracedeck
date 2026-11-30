@@ -8,7 +8,7 @@ import {
   milestoneRemovedLine,
   setsMilestone,
 } from "./rules-post.mjs";
-import { programStart, trustedMask } from "./shell-lexer.mjs";
+import { powershellAsBash, programStart, trustedMask } from "./shell-lexer.mjs";
 
 // #1574: the milestone trigger's pure half. The rest of rules-post.mjs is
 // covered in rules-tools.test.mjs, where it was first tested.
@@ -156,11 +156,23 @@ describe("the post-hook's repository readers read past a >| redirection (#1821)"
   });
 
   // The second read on 93abba645: cmd.exe and PowerShell have no `>|`; the
-  // `|` after their escaped `>` is a pipe, so a `-R` past it is the next
-  // command's, as origin/master read it.
-  it("ends a create a shell with no >| runs at the pipe after its escaped >", () => {
+  // `|` after their escaped `>` is a pipe, so a `-R` past it in a create such
+  // a string runs is the next command's, as origin/master read it. Over a
+  // string a shell is fed the mask is set aside, so the create is found there.
+  it("ends a create a cmd.exe or pwsh string runs at the pipe after its escaped >", () => {
     expect(repos(`cmd /c "gh issue create --title x ^>| y -R other/repo"`)).toEqual([undefined]);
     expect(repos("pwsh -Command 'gh issue create --title x `>| y -R other/repo'")).toEqual([undefined]);
+  });
+
+  // CodeRabbit on PR #1898: a create bash runs reads its own `>|` as bash's,
+  // whatever else the command names; and what the post-hook hands over for
+  // the PowerShell tool (`powershellAsBash`) has `` `>| `` a pipe already.
+  it("reads a create bash runs past its >|, whatever shell the command names elsewhere", () => {
+    expect(repos(`pwsh -Command 'Write-Output ok'; gh issue create --title x >| out.log -R other/repo`)).toEqual([
+      "other/repo",
+    ]);
+    expect(repos(`cmd /c ver; gh issue create --title x 2>| err.log -R other/repo`)).toEqual(["other/repo"]);
     expect(repos(`gh issue create --title x >| y -R other/repo; bash -c true`)).toEqual(["other/repo"]);
+    expect(repos(powershellAsBash("gh issue create --title x `>| y -R other/repo"))).toEqual([undefined]);
   });
 });

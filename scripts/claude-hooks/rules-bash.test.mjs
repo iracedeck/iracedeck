@@ -6738,6 +6738,18 @@ describe("bash's noclobber redirection `>|` is one output redirection (#1821)", 
     passes(`bash -s \\>| out <<< 'gh pr merge 1 --admin'`);
   });
 
+  // CodeRabbit on PR #1898: an escaped `<`, `>` or `&` before the `>` forms
+  // no `>>`, `<>` or `&>`: it is an argument, and `>|` follows it.
+  it.each(["\\>>|", "\\<>|", "\\&>|"])(
+    "reads %s as an escaped character and >|, so a here-string beside it feeds bash",
+    (op) => expect(stopped(`bash -s ${op} out <<< 'gh pr merge 7 --admin'`)).toContain("from a here-string"),
+  );
+
+  it("keeps a live >>|, <>| or &>| an operator and a pipe, an even backslash run included", () => {
+    for (const op of [">>|", "<>|", "&>|", "\\\\>>|"])
+      expect(stopped(`echo 'gh pr merge 7 --admin' ${op} bash`), op).toMatch(STOPPED);
+  });
+
   it("passes a plain >| redirection, its target no command", () => {
     passes(`echo x >| f`);
     passes(`echo x 2>| f`);

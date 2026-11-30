@@ -1299,11 +1299,14 @@ function readOption(spec, w) {
  * `>` no backslash escapes, an even run of backslashes before it (`\\>|` is
  * a backslash and `>|`), and that ends none of `>>`, `<>` and `&>`, which
  * bash reads before a `|` as an operator and a pipe (a syntax error,
- * measured), as it reads `>&|`. Bash tokenizes `>||` as `>|` and a pipe.
- * Exact on raw, masked and top-level text alike, since a mask blanks a quoted
- * or escaped `>` to no `>`.
+ * measured), as it reads `>&|`. An escaped `<`, `>` or `&` before it ends no
+ * such operator (`\>>|` is an argument `>` and `>|`, CodeRabbit on PR #1898),
+ * unless an even run of backslashes leaves it live (`\\>>|`). Bash tokenizes
+ * `>||` as `>|` and a pipe. Exact on raw and masked text, which keeps each
+ * escape, and on the top-level and flat text, which blank an escape whole, so
+ * a blanked `\>` before a `>` is no `>` there either.
  */
-const CLOBBER_GT = String.raw`(?:(?:^|[^\\<>&])|(?:^|[^\\])(?:\\\\)+)>`;
+const CLOBBER_GT = String.raw`(?:(?:^|[^\\<>&])|(?:^|[^\\])(?:\\\\)+|(?:^|[^\\])(?:\\\\)*\\[<>&])>`;
 /** The `|` of a `>|` ({@link CLOBBER_GT}): a redirection's, never a pipe. */
 export const CLOBBER_BAR = String.raw`(?<=${CLOBBER_GT})\|`;
 /** A `|` that is no `>|`'s ({@link CLOBBER_BAR}): a pipe, or half of `||`. */
@@ -1357,6 +1360,21 @@ const NON_POSIX_WORD = /(?<![\w.-])(?:cmd|pwsh|powershell|fish|su|parallel)(?:\.
 export function readByNonPosixShell(command) {
   if (pipeReading(command) === command) return false;
   return NON_POSIX_WORD.test(command) || NON_POSIX_WORD.test(view(command).text);
+}
+
+/** The program names of {@link NON_POSIX_WORD}, as a string's kind names its shell (`via`). */
+const NON_POSIX_SHELLS = new Set(["cmd", "pwsh", "powershell", "fish", "su", "parallel"]);
+
+/**
+ * Whether the text at `index` of `command` sits in a string the typed command
+ * hands to a shell with no `>|` ({@link NON_POSIX_WORD}), as `cmd /c "…"` or
+ * `pwsh -Command '…'` (#1821): a reader that finds a command there, where the
+ * mask is set aside over the string, reads its arguments in the
+ * {@link pipeReading}. Anywhere else the text is the typed shell's.
+ */
+export function inNonPosixString(command, index) {
+  const bounds = stringBounds(command, index);
+  return bounds !== undefined && NON_POSIX_SHELLS.has(view(command).quoteKinds.get(bounds[0])?.via);
 }
 
 /**

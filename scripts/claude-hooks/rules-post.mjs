@@ -3,7 +3,7 @@
  * next" or "what the model must be told". The entry points in
  * `post-edit.mjs` / `post-bash.mjs` execute them.
  */
-import { BAR, pipeReading, readByNonPosixShell } from "./shell-lexer.mjs";
+import { BAR, inNonPosixString, pipeReading } from "./shell-lexer.mjs";
 
 /**
  * Generators whose committed output a freshness test guards. Editing the
@@ -287,13 +287,26 @@ export function mergeRepo(merge, envRepo) {
  * the masked text (`trustedMask`, same length) so a flag inside a quoted body is
  * not the create's; values are read from the raw text. A create that prints no
  * URL (`--web`) is judged by this alone (#1527).
+ *
+ * A create's own `>|` is read as the shell that runs the create reads it
+ * (#1821). The mask blanks quoted text, so a create found at the typed level
+ * is the typed shell's: bash's on the Bash tool, whatever other shell the
+ * command names (`pwsh -c '…'; gh issue create … >| log -R o/r` names
+ * `o/r`); on the PowerShell tool the post-hook hands over `powershellAsBash`
+ * of the command, where `` `>| `` is already a pipe and a bare `>|` is a
+ * PowerShell parse error that runs nothing. Over a string a shell is fed the
+ * mask is set aside, so a create inside `cmd /c "…"` or `pwsh -Command '…'`
+ * is found too; that one is read with every `|` a pipe (`inNonPosixString`,
+ * `pipeReading`), as cmd.exe and PowerShell read the `|` after their escaped
+ * `^>` and `` `> ``.
  */
 export function issueCreateRepos(command, masked = command) {
-  // A shell with no `>|` reads its `|` as a pipe (`pipeReading`, #1821).
-  const pipes = readByNonPosixShell(String(command ?? ""));
-  const raw = pipes ? pipeReading(String(command ?? "")) : String(command ?? "");
-  const text = pipes ? pipeReading(String(masked ?? "")) : String(masked ?? "");
-  return [...text.matchAll(/\bgh\s+issue\s+create\b/g)].map((m) => {
+  const typedRaw = String(command ?? "");
+  const typedText = String(masked ?? "");
+  return [...typedText.matchAll(/\bgh\s+issue\s+create\b/g)].map((m) => {
+    const pipes = inNonPosixString(typedRaw, m.index);
+    const raw = pipes ? pipeReading(typedRaw) : typedRaw;
+    const text = pipes ? pipeReading(typedText) : typedText;
     const start = m.index + m[0].length;
     const stop = text.slice(start).search(CREATE_END);
     const end = stop < 0 ? text.length : start + stop;
