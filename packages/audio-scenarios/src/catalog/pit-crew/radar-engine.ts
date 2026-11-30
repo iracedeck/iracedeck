@@ -425,13 +425,15 @@ export function playRadarTest(): void {
 
     testSequenceInFlight = false;
 
-    // Resume the live loop if the radar is still active. Events that
-    // arrived during the preview updated `visualState` without touching
-    // the audio channel, so this picks up the latest state. Not while the
-    // sim is paused: the resume starts it then (issue #1759).
-    if (enabled && visualState !== "clear" && !simPaused) {
-      startTickLoop(visualState);
-    }
+    // Resume the live loop for the current state, through the live checks a
+    // resume runs: events that arrived during the preview updated
+    // `visualState` without touching the audio channel, and a sim resumed
+    // during the preview left its restart to here (its own returned while the
+    // preview held the channel), so the car may now be on pit road, in Lone
+    // Qualify or under a master that is off. The guard above is already
+    // cleared, or `resumeLiveLoop` would return at once. Not while the sim is
+    // paused: the resume starts it then (issue #1759).
+    if (!simPaused) resumeLiveLoop();
   };
 
   let idx = 0;

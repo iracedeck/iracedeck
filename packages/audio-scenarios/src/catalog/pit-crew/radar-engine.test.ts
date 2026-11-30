@@ -915,6 +915,7 @@ describe("sim.pauseChanged", () => {
     await flushMicrotasks();
     // No live tick on top of the preview clip.
     expect(hoisted.playOnChannel).not.toHaveBeenCalled();
+    expect(readRadarDebugState().ticking).toBe(false);
 
     for (let i = 0; i < 3; i++) {
       const cb = hoisted.onChannelComplete.mock.calls.at(-1)?.[1] as () => void;
@@ -922,7 +923,58 @@ describe("sim.pauseChanged", () => {
       vi.advanceTimersByTime(250);
     }
 
-    expect(hoisted.playOnChannel.mock.calls.at(-1)?.[1]).toContain("IRD-radar-right");
+    // The preview's own second and third clips, then the live `right` its end
+    // restarts. The preview's `right` alone would not prove the restart.
+    expect(hoisted.playOnChannel.mock.calls).toEqual([
+      [RADAR_CHANNEL, "sfx/radar/IRD-radar-right.mp3"],
+      [RADAR_CHANNEL, "sfx/radar/IRD-radar-both.mp3"],
+      [RADAR_CHANNEL, "sfx/radar/IRD-radar-right.mp3"],
+    ]);
+    expect(readRadarDebugState()).toMatchObject({ ticking: true, testSequenceInFlight: false, visualState: "right" });
+    vi.advanceTimersByTime(250);
+    expect(hoisted.playOnChannel).toHaveBeenCalledTimes(4);
+  });
+
+  /** Where the car is when the sim resumes; `master` is the master gate the case's deps read. */
+  type ResumeWhere = { where: string; leave: (master: { on: boolean }) => void };
+
+  it.each<ResumeWhere>([
+    { where: "on pit road", leave: () => hoisted.getLatestTelemetry.mockReturnValue({ OnPitRoad: true }) },
+    { where: "in Lone Qualify", leave: () => hoisted.rawSessionType.mockReturnValue("Lone Qualify") },
+    {
+      where: "with the master off",
+      leave: (master) => {
+        master.on = false;
+      },
+    },
+  ])("a Test preview that ends after a resume $where plays no live loop and clears the state", async ({ leave }) => {
+    const master = { on: true };
+    registerRadarEngine(hoisted.bus, radarDeps({ getMasterEnabled: () => master.on }));
+    setRadarEnabled(true);
+    hoisted.publishRadar("left");
+    hoisted.publishPause(true);
+    playRadarTest();
+    hoisted.playOnChannel.mockClear();
+
+    leave(master);
+    hoisted.publishPause(false);
+    await flushMicrotasks();
+
+    for (let i = 0; i < 3; i++) {
+      const cb = hoisted.onChannelComplete.mock.calls.at(-1)?.[1] as () => void;
+      cb();
+      vi.advanceTimersByTime(250);
+    }
+
+    // Only the preview's own second and third clips: its end runs the live
+    // checks the resume could not, while the preview held the channel.
+    expect(hoisted.playOnChannel.mock.calls).toEqual([
+      [RADAR_CHANNEL, "sfx/radar/IRD-radar-right.mp3"],
+      [RADAR_CHANNEL, "sfx/radar/IRD-radar-both.mp3"],
+    ]);
+    vi.advanceTimersByTime(2000);
+    expect(hoisted.playOnChannel).toHaveBeenCalledTimes(2);
+    expect(readRadarDebugState()).toMatchObject({ ticking: false, testSequenceInFlight: false, visualState: "clear" });
   });
 
   it("a resume on pit road before the audio service is up still clears a state latched while paused", async () => {
