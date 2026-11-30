@@ -152,7 +152,10 @@ export type HeardRig = {
   /**
    * The header's **Pause sim** / **Resume sim** (issue #1759): the mock's
    * session clock held or let run, as `/api/sim/pause` does. The mock keeps
-   * ticking, so the real pause rule decides, on the tick loop's ticks.
+   * ticking, so the real pause rule decides, on the tick loop's ticks. A
+   * pause still standing when the test ends is ended by the teardown, which
+   * resumes the clock and ticks once, so the engines that outlive the test
+   * are told it.
    */
   pauseSim: (paused: boolean) => void;
   /** Every clip handed to `channel`, in order, named as {@link HeardRig.heard} names them. */
@@ -211,6 +214,17 @@ export function useHeardRig(clipMs: ClipDurations): HeardRig {
   });
 
   afterEach(() => {
+    // A pause the test left standing (#1759): the engines and the scheduler
+    // outlive the test, and only a `sim.pauseChanged → false` clears their
+    // pause, which a fresh translator never publishes. So the clock runs
+    // again and one tick reads the advance, while this translator still
+    // listens and tells the resume. A pause still standing after Resume sim
+    // with the tick loop paused needs the same tick.
+    if (controller !== null && (controller.getState().simClockPaused || controller.getPauseState().paused)) {
+      controller.setSimClockPaused(false);
+      controller.tickOnce();
+    }
+
     controller?.stop();
     controller = null;
     _resetSimEventsIracing();
