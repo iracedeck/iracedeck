@@ -27,7 +27,12 @@
  *
  * **Reporting.** A session is reported when it lasted at least two minutes
  * and, if live (not a replay), the player's car was on track at some sample.
- * Driven under a minute is `none`; a replay's is always `none`.
+ * Driven under a minute is `none`; a replay's is always `none`. A report
+ * whose week is outside the window the endpoint takes today
+ * (`usage-report`'s `sessionWeekWindow`, the one the queue drops by) is
+ * `out-of-window`: neither tallied nor handed on, so a report is tallied
+ * exactly when it is queued. Only a session a crashed run left open, closed
+ * at a later start, can end up there.
  */
 import type { SessionDescriptor, SessionKind } from "@iracedeck/event-bus";
 import type { ILogger } from "@iracedeck/logger";
@@ -37,6 +42,7 @@ import {
   CONTROL_CHARACTER_PATTERN,
   type DrivenLength,
   type EventType,
+  isInDateWindow,
   NO_SESSION,
   OTHER,
   scheduledLengthKey,
@@ -44,13 +50,14 @@ import {
   type SessionLengthKey,
   type SessionReportV1,
   SessionReportV1Schema,
+  sessionWeekWindow,
   truncateUncontrolled,
   type WireSessionKind,
 } from "@iracedeck/usage-report";
 import { z } from "zod";
 
 import type { UsageRecorder } from "./recorder.js";
-import { type Clock, isoWeekMonday } from "./time.js";
+import { type Clock, isoWeekMonday, utcDateOf } from "./time.js";
 import type { UsageSim } from "./types.js";
 
 /** Ticks are sampled at most this often. */
@@ -146,7 +153,9 @@ export type SessionOutcome =
   | { readonly kind: "reported"; readonly report: SessionReportV1 }
   | { readonly kind: "too-short" }
   | { readonly kind: "never-on-track" }
-  | { readonly kind: "invalid"; readonly issue: string };
+  | { readonly kind: "invalid"; readonly issue: string }
+  /** Reportable, but its week is outside the endpoint's window today: not tallied, not queued. */
+  | { readonly kind: "out-of-window" };
 
 const CONTROL_CHARACTERS = new RegExp(CONTROL_CHARACTER_PATTERN.source, "gu");
 
@@ -302,7 +311,7 @@ export class SessionCapture {
    * like any other.
    */
   closeRestored(session: OpenSession): SessionOutcome {
-    const outcome = finishSession(session, session.lastSampleAt);
+    const outcome = this.inWindow(finishSession(session, session.lastSampleAt));
 
     this.deliver(outcome, "restored");
 
@@ -383,11 +392,23 @@ export class SessionCapture {
 
     if (session === null) return null;
 
-    const outcome = finishSession(session, endedAt);
+    const outcome = this.inWindow(finishSession(session, endedAt));
 
     this.deliver(outcome, reason);
 
     return outcome;
+  }
+
+  /**
+   * `outcome`, or `out-of-window` when it is a report whose week the endpoint
+   * would not take today: the one decision both the tally and the queue follow.
+   */
+  private inWindow(outcome: SessionOutcome): SessionOutcome {
+    if (outcome.kind !== "reported") return outcome;
+
+    const weeks = sessionWeekWindow(utcDateOf(this.clock.now()));
+
+    return isInDateWindow(outcome.report.week, weeks) ? outcome : { kind: "out-of-window" };
   }
 
   private deliver(outcome: SessionOutcome, reason: SessionCloseReason): void {

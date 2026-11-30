@@ -537,6 +537,9 @@ describe("the day (§5.5)", () => {
     expect(h.file().openSession).toBeNull();
     // Only the report that was already queued, of a week the endpoint takes.
     expect(h.file().queue.sessionReports.map((s) => s.report.week)).toEqual(["2026-11-23"]);
+    // Tallied iff queued: neither today's session tallies nor the traits count it.
+    expect(h.file().today?.sessions).toEqual({ byKind: [], byScheduled: [] });
+    expect(h.file().traits.days).toEqual([]);
   });
 
   it("writes every five minutes while collecting, not per count", async () => {

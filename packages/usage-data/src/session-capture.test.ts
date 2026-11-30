@@ -11,7 +11,7 @@ import {
   wireEventTypeOf,
   wireKindOf,
 } from "./session-capture.js";
-import { deriveTraits } from "./trait-tallies.js";
+import { createTraitTallies, deriveTraits } from "./trait-tallies.js";
 import { aDescriptor, createFakeClock, createFakeSim, createRecorder } from "./usage-fakes.test-support.js";
 
 const MINUTE = 60_000;
@@ -154,6 +154,24 @@ describe("SessionCapture — boundaries", () => {
     expect(fresh.capture.closeRestored(persisted)).toMatchObject({ kind: "reported" });
     expect(fresh.reports).toHaveLength(1);
     expect(reports).toHaveLength(0);
+    // Tallied because it is reported (the positive control of the next test).
+    expect(fresh.recorder.aggregate.sessions.byKind).toEqual([{ kind: "race", count: 1 }]);
+  });
+
+  it("closeRestored() of a session whose week the endpoint no longer takes neither reports nor tallies it", () => {
+    const { capture, open, drive, clock } = setup();
+
+    open();
+    drive(3 * MINUTE);
+    const persisted: OpenSession = JSON.parse(JSON.stringify(capture.openSession));
+
+    // The next start is five weeks later: the session's week is outside sessionWeekWindow.
+    const fresh = setup(clock.now() + 5 * 7 * 24 * 60 * MINUTE);
+
+    expect(fresh.capture.closeRestored(persisted)).toEqual({ kind: "out-of-window" });
+    expect(fresh.reports).toEqual([]);
+    expect(fresh.recorder.aggregate.sessions).toEqual({ byKind: [], byScheduled: [] });
+    expect(fresh.recorder.traits).toEqual(createTraitTallies());
   });
 
   it("stop() unsubscribes every listener", () => {

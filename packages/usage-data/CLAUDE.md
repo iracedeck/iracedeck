@@ -38,6 +38,7 @@ It reads the rest of the plugin through two interfaces it declares, so it import
 - **The new day starts with the deck.** At the UTC roll the contexts still on the deck are recorded into the new day's layout, devices and settings.
 - **Scheduled length.** The capture reports `scheduledMinutesOf(descriptor)` and keys counts by `scheduledLengthKey(descriptor)`; the recorder's `byScheduled` tally and the traits bucket the report's minutes with `scheduledLengthOf`, so key, tally and trait agree on one bucket per session.
 - **Traits.** Replays are not tallied. Race length reads races by the bucket of their scheduled minutes, or by driven bucket for a race with no time limit (`lt20m`, `20-45m` sprint; `45-90m`, `90m-3h` mid; `3-6h`, `gt6h` endurance). Event mix reads sessions of the four trait event types only. The five-session floor applies to each trait's own population, the stricter reading of spec §1. A value is the trait at 60 % or more, else `mixed`.
+- **Tallied iff queued.** The capture checks a reported session against `usage-report`'s `sessionWeekWindow` for today before anything else: one outside it (only a session a crashed run left open, closed weeks later) is `out-of-window`, neither tallied into `byKind` / `byScheduled` and the traits nor handed to the queue.
 - **Disconnect.** The capture closes on a sampled tick that finds the sim gone and on `poll()`, which the service calls from its minute timer, since a gone sim may tick no more; either way the session ends at its last sample.
 
 ## The service (`createUsageData`)

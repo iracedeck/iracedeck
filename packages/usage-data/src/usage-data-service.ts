@@ -589,12 +589,9 @@ class Service implements UsageDataService {
   private sessionReported(report: SessionReportV1): void {
     if (!this.collecting()) return;
 
+    // The capture hands on only a report inside the endpoint's window (and has
+    // tallied it), so the cap pass here keeps it: tallied iff queued.
     this.state.queue = queueSessionReport(this.state.queue, report, this.today());
-
-    if (!this.state.queue.sessionReports.some((entry) => entry.report === report)) {
-      this.logger.debug("Usage data: a session report was not queued: its week is outside what iracedeck.com takes");
-    }
-
     this.persist();
   }
 
