@@ -220,20 +220,27 @@ function stepFromCarIdx(telemetry: TelemetryData): number | undefined {
  * so it is a miss; with a camera on no car it enters the field at an end. A
  * session with no car, or only the camera's, is a miss — there is no fallback
  * to iRacing's own car cycle, which takes a car index for a race position.
+ *
+ * `steps` is how many cars the step walks: 1 for a key, the detent count for
+ * a Car # dial turn (#1840), still one switch; a walk that lands back on the
+ * camera's car is a miss too.
  */
 export function carNumberStepTarget(
   telemetry: TelemetryData | null,
   sessionInfo: unknown,
   direction: CarCycleDirection,
+  steps = 1,
 ): CarPickTarget | CarPickMiss {
   if (!telemetry) return { miss: "No telemetry available for the car number step" };
 
   const cars = getAllCarNumbers(sessionInfo, true, true);
-  const target = computeCarNumberTarget(stepFromCarIdx(telemetry), cars, direction);
+  const target = computeCarNumberTarget(stepFromCarIdx(telemetry), cars, direction, steps);
 
   if (target !== null) return target;
 
-  return { miss: cars.length === 0 ? "No cars in the session to step through" : "No other car to step to" };
+  if (cars.length === 0) return { miss: "No cars in the session to step through" };
+
+  return { miss: cars.length === 1 ? "No other car to step to" : `A ${steps}-car step lands back on the camera's car` };
 }
 
 /**

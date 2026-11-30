@@ -254,6 +254,24 @@ describe("car-picks (#1806)", () => {
       expect(visited).toEqual([7, 2007, 10, 42, 3]);
     });
 
+    it("walks `steps` cars by number in one step, wrapping, and misses where it lands back on the camera's car (#1840)", () => {
+      expect(carNumberStepTarget(telemetry({ CamCarIdx: 3 }), SESSION, "next", 2)).toEqual({
+        carNumberRaw: 2007,
+        carNumber: "07",
+      });
+      expect(carNumberStepTarget(telemetry({ CamCarIdx: 3 }), SESSION, "previous", 2)).toEqual({
+        carNumberRaw: 10,
+        carNumber: "10",
+      });
+      expect(carNumberStepTarget(telemetry({ CamCarIdx: 3 }), SESSION, "next", 6)).toEqual({
+        carNumberRaw: 7,
+        carNumber: "7",
+      });
+      expect(carNumberStepTarget(telemetry({ CamCarIdx: 3 }), SESSION, "next", 5)).toEqual({
+        miss: expect.any(String),
+      });
+    });
+
     it.each([
       ["-1", { CamCarIdx: -1 }],
       ["the no-car index", { CamCarIdx: NO_CAR_IDX }],

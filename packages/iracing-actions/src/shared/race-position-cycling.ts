@@ -20,16 +20,7 @@
  */
 import { getCarNumberRawFromSessionInfo } from "@iracedeck/iracing-sdk";
 
-import type { CarCycleDirection } from "./car-cycling.js";
-
-/**
- * @internal Exported for testing
- *
- * Wrap a 1-based race position by `dir` within a field of `max` cars.
- */
-export function wrapPosition(current: number, dir: 1 | -1, max: number): number {
-  return ((current - 1 + dir + max) % max) + 1;
-}
+import { type CarCycleDirection, wrapIndex } from "./car-cycling.js";
 
 /**
  * Compute the target race position for a rotation. `order` is a per-car,
@@ -48,46 +39,63 @@ export function wrapPosition(current: number, dir: 1 | -1, max: number): number 
  * badge). Returns `null` when there is no usable order at all (no order, or an
  * empty field), or when no other position along the walk holds a car.
  *
+ * `steps` (a whole number, at least 1) walks that many held positions in one
+ * computation, wrapping as a single step does: a dial turn of several detents
+ * (#1840), which the caller sends as ONE switch. From an unclassified car the
+ * first step re-enters at the end as above and the rest follow it.
+ *
  * Every ranked car is a target, frozen ranks included: the canonical order
  * keeps a towed / finished / departed car at its last-known rank, and a camera
  * switch to it works (issue #1281), so there is no world-presence filter. The
  * walk (both the classified step and the recovery re-entry) only steps past a
  * position NO car holds — a gap in the ranks — wrapping, and never re-targets
- * the focused car's own position.
+ * the focused car's own position: a walk that lands back on it is `null`.
  */
 export function computeRacePositionTarget(
   camCarIdx: number | undefined,
   order: readonly number[] | null,
   direction: CarCycleDirection,
+  steps = 1,
 ): { currentPosition: number | null; targetPosition: number; maxPosition: number } | null {
   if (!order || camCarIdx === undefined || camCarIdx < 0) return null;
 
-  const maxPosition = order.reduce((m, p) => (typeof p === "number" && p > m ? p : m), 0);
+  // The positions some car holds, ascending: the walk's stops. A gap in the
+  // ranks is no stop, so the walk steps past it.
+  const held = heldPositions(order);
 
-  if (maxPosition <= 0) return null;
+  if (held.length === 0) return null;
 
+  const maxPosition = held[held.length - 1];
   const dir = direction === "next" ? 1 : -1;
   const currentPosition = order[camCarIdx];
   const classified = typeof currentPosition === "number" && currentPosition > 0;
+  const len = held.length;
 
-  // Anchor the walk one step from the focused car's own position — or, for an
+  // Walk `steps` stops from the focused car's own position — or, for an
   // unclassified focused car (pace / safety car, or a car not in the order),
   // re-enter the order at its natural end so a detent isn't a no-op: next →
-  // P1, previous → last place. No currentPosition → the carousel omits the
-  // position badge.
-  let candidate = classified ? wrapPosition(currentPosition, dir, maxPosition) : dir === 1 ? 1 : maxPosition;
+  // P1, previous → last place, the rest of the steps following from there.
+  // No currentPosition → the carousel omits the position badge.
+  const targetIdx = classified
+    ? wrapIndex(held.indexOf(currentPosition), dir * steps, len)
+    : wrapIndex(dir === 1 ? 0 : len - 1, dir * (steps - 1), len);
+  const targetPosition = held[targetIdx];
 
-  for (let step = 0; step < maxPosition; step++) {
-    if (classified && candidate === currentPosition) break; // full circle — no other ranked car
+  // Back on the focused car's position: a full circle, or no other ranked car.
+  if (classified && targetPosition === currentPosition) return null;
 
-    if (carIdxAtPosition(order, candidate) !== null) {
-      return { currentPosition: classified ? currentPosition : null, targetPosition: candidate, maxPosition };
-    }
+  return { currentPosition: classified ? currentPosition : null, targetPosition, maxPosition };
+}
 
-    candidate = wrapPosition(candidate, dir, maxPosition);
+/** The distinct positions the order ranks some car at, ascending. */
+function heldPositions(order: readonly number[]): number[] {
+  const held = new Set<number>();
+
+  for (const position of order) {
+    if (typeof position === "number" && position > 0) held.add(position);
   }
 
-  return null;
+  return [...held].sort((a, b) => a - b);
 }
 
 /** The carIdx running at a given race position (the inverse of `order`), or null when unclassified. */

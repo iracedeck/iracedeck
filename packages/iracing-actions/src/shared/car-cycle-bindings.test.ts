@@ -6,6 +6,8 @@ import {
   CAR_CYCLE_BINDING_KEY_LIST,
   CAR_CYCLE_BINDING_KEYS,
   carCycleBindingKey,
+  MAX_TRACK_ORDER_TAPS_PER_TURN,
+  trackOrderTapCount,
 } from "./car-cycle-bindings.js";
 
 const KEY_BINDINGS_PATH = new URL("../actions/data/key-bindings.json", import.meta.url);
@@ -78,5 +80,21 @@ describe("car-cycle-bindings (#1277)", () => {
     }
 
     expect(CAR_CYCLE_BINDING_DEFAULTS).toEqual({ replayControlNextCar: "V", replayControlPrevCar: "Shift+V" });
+  });
+});
+
+describe("trackOrderTapCount (#1840)", () => {
+  it("is one tap per detent, either way", () => {
+    expect(trackOrderTapCount(1)).toBe(1);
+    expect(trackOrderTapCount(-1)).toBe(1);
+    expect(trackOrderTapCount(3)).toBe(3);
+    expect(trackOrderTapCount(-3)).toBe(3);
+  });
+
+  it("is capped, since each held tap keeps the camera-switch waiter ~100 ms", () => {
+    expect(MAX_TRACK_ORDER_TAPS_PER_TURN).toBe(5);
+    expect(trackOrderTapCount(5)).toBe(5);
+    expect(trackOrderTapCount(9)).toBe(MAX_TRACK_ORDER_TAPS_PER_TURN);
+    expect(trackOrderTapCount(-40)).toBe(MAX_TRACK_ORDER_TAPS_PER_TURN);
   });
 });
