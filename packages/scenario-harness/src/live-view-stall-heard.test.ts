@@ -18,8 +18,9 @@
  */
 import { getScenarioEngine, WEIGHT } from "@iracedeck/audio-scenarios";
 import { AudioChannel } from "@iracedeck/audio-service";
+import { getEventBus } from "@iracedeck/event-bus";
 import { SIM_PAUSE_THRESHOLD_MS } from "@iracedeck/iracing-sdk";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { type ClipDurations, useHeardRig } from "./heard-rig.test-util.js";
 
@@ -38,6 +39,24 @@ const STALL_MS = 900;
 
 describe("what a clock stall out of the live view is heard to do (issue #1759)", () => {
   const { boot, apply, heard, playingOn, stopped, pauseSim } = useHeardRig(CLIP_MS);
+  const unsubscribes: Array<() => void> = [];
+
+  afterEach(() => {
+    for (const unsubscribe of unsubscribes.splice(0)) unsubscribe();
+  });
+
+  /** Every `sim.pauseChanged` and `sim.liveViewChanged` from now on, in bus order, as `pause:<to>` / `liveView:<to>`. */
+  function simStateEvents(): string[] {
+    const seen: string[] = [];
+    const bus = getEventBus();
+
+    unsubscribes.push(
+      bus.subscribe("sim.pauseChanged", (event) => seen.push(`pause:${String(event.data.to)}`)),
+      bus.subscribe("sim.liveViewChanged", (event) => seen.push(`liveView:${String(event.data.to)}`)),
+    );
+
+    return seen;
+  }
 
   /** Starts the radio check as Pit Crew does on a fresh connect, and lets the name start past the frame's open click. */
   function startTheRadioCheck(): void {
@@ -57,6 +76,8 @@ describe("what a clock stall out of the live view is heard to do (issue #1759)",
     boot("race");
     startTheRadioCheck();
 
+    const events = simStateEvents();
+
     // Enter/Exit/Tow: the garage view, then the load's stall.
     apply([{ patch: { IsReplayPlaying: true }, tick: true }]);
     pauseSim(true);
@@ -69,6 +90,27 @@ describe("what a clock stall out of the live view is heard to do (issue #1759)",
 
     expect(heard()).toEqual(RADIO_CHECK);
     expect(stopped()).not.toContain(AudioChannel.Voice);
+    expect(events).toEqual(["liveView:true"]);
+  });
+
+  it("a pause already decided ends on the first tick out of the live view, published before the live-view edge", () => {
+    boot("race");
+    const events = simStateEvents();
+
+    pauseSim(true);
+    vi.advanceTimersByTime(STALL_MS);
+    expect(events).toEqual(["pause:true"]);
+
+    // Out of the car with the clock still held: the pause ends on that tick.
+    // The translator hears the tick, and publishes the edge, only once the
+    // clock advances, as the real controller's dedupe has it.
+    apply([{ patch: { IsReplayPlaying: true }, tick: true, holdMs: 3_000 }]);
+    expect(events).toEqual(["pause:true", "pause:false"]);
+
+    pauseSim(false);
+    vi.advanceTimersByTime(100);
+
+    expect(events).toEqual(["pause:true", "pause:false", "liveView:true"]);
   });
 
   it("control: the same stall in the live view is a pause by hand, and cuts the radio check", () => {
