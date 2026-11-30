@@ -891,10 +891,12 @@ describe("sending (§5.6)", () => {
 describe("seal and send now, the development switch", () => {
   const DEV_SERVER = "http://127.0.0.1:5760";
   const DEV_ENV = { [USAGE_DEV_SEND_NOW_ENV]: "1", [USAGE_ENDPOINT_ENV]: DEV_SERVER };
+  const DEV_VERSION = "3.11.0-dev.0";
 
   /** Opted in with an id, the switch on, started. */
+  /** Opted in with an id, the switch on, a development build, started. */
   async function devHarness(options: HarnessOptions = {}): Promise<Harness> {
-    const h = harness({ settings: ON, file: { installId: ID_A }, env: DEV_ENV, ...options });
+    const h = harness({ settings: ON, file: { installId: ID_A }, env: DEV_ENV, version: DEV_VERSION, ...options });
 
     await h.start();
 
@@ -936,6 +938,24 @@ describe("seal and send now, the development switch", () => {
     expect(h.file().queue.installReports).toEqual([]);
     expect(h.lines.filter((line) => line.includes("the real endpoint"))).toHaveLength(1);
   });
+
+  it.each(["3.11.0", "3.11.0-rc.1"])(
+    "is ignored in a release or release-candidate build (%s), whatever the environment: the build keeps its schedule",
+    async (version) => {
+      const h = await devHarness({
+        version,
+        env: { [USAGE_DEV_SEND_NOW_ENV]: "1", [USAGE_ENDPOINT_ENV]: "https://iracedeck.web.app" },
+      });
+
+      h.sources.callout("spotter.clear");
+      await h.advance(MINUTE_MS * 5);
+
+      expect(h.fetch.requests).toHaveLength(0);
+      expect(h.scheduler.timeouts).toEqual([FIRST_SEND_DELAY_MS]);
+      expect(h.file().queue.installReports).toEqual([]);
+      expect(h.lines.filter((line) => line.includes("not a development build"))).toHaveLength(1);
+    },
+  );
 
   it("a check a minute after settling seals today so far and sends it to the override", async () => {
     const h = await devHarness();

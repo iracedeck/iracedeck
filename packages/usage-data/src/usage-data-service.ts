@@ -34,9 +34,9 @@
  * day has one attempt whatever its outcome. Every request runs on one chain,
  * so two never overlap. Every outcome is one debug line.
  *
- * **Seal and send now (development, `dev-send-now.ts`).** With
- * `IRACEDECK_USAGE_DEV_SEND_NOW=1` beside an endpoint override that is not
- * iracedeck.com, the first check runs {@link MINUTE_MS} after settling and
+ * **Seal and send now (development, `dev-send-now.ts`).** In a development
+ * build with `IRACEDECK_USAGE_DEV_SEND_NOW=1` beside an endpoint override
+ * that is not iracedeck.com, the first check runs {@link MINUTE_MS} after settling and
  * then every minute, and each check (still never during a session, still only
  * while collecting) seals today's aggregate so far into a report, queues it
  * and sends, ignoring `nextSendAt` and leaving it as it is. The seal is a
@@ -293,7 +293,7 @@ class Service implements UsageDataService {
     this.mintId = options.randomUUID ?? randomUUID;
     this.settings = options.settings ?? globalSettingsPort;
     this.endpoint = resolveUsageEndpoint(options.version, options.env ?? process.env);
-    this.devSendNow = resolveDevSendNow(options.env ?? process.env);
+    this.devSendNow = resolveDevSendNow(options.version, options.env ?? process.env);
     this.sender = createUsageSender({
       fetch: options.fetch ?? ((input, init) => fetch(input, init)),
       ...(options.signalAfter === undefined ? {} : { signalAfter: options.signalAfter }),
