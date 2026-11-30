@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { SettingsMapSchema } from "./install-report.js";
 import { closedValuesAt, MAX_REPORTABLE_NUMBER_RANGE, reportableValues, reportedEnumValue } from "./reportable.js";
-import { USAGE_META_KEY, usageMeta } from "./usage-meta.js";
+import { USAGE_META_CLOSED_OUTPUT_KEY, usageMeta } from "./usage-meta.js";
 
 /** The union-into-transform shape every boolean global setting has. */
 const toggle = (fallback: boolean) =>
@@ -248,8 +248,47 @@ describe("reportableValues, leaf by leaf", () => {
     expect(single(schema, "a")).toEqual({});
   });
 
+  it("keeps never() when a later .meta() on the same schema writes a closed list, in either order", () => {
+    const neverThenClosed = z
+      .string()
+      .meta(usageMeta.never())
+      .meta(usageMeta.closedOutput(["a"]));
+    const closedThenNever = z
+      .string()
+      .meta(usageMeta.closedOutput(["a"]))
+      .meta(usageMeta.never());
+
+    // Control: the closed list alone admits "a".
+    expect(single(z.string().meta(usageMeta.closedOutput(["a"])), "a")).toEqual({ field: "a" });
+    expect(single(neverThenClosed, "a")).toEqual({});
+    expect(single(closedThenNever, "a")).toEqual({});
+  });
+
+  it("loses never() written before .strict() or an enum .exclude() (the documented limitation: apply it last)", () => {
+    const port = z.object({ port: z.number().min(1).max(9000) });
+    const lostOnObject = z.object({ dial: port.meta(usageMeta.never()).strict() });
+    const keptOnObject = z.object({ dial: port.strict().meta(usageMeta.never()) });
+    const options = z.enum(["a", "b", "c"]);
+
+    expect(reportableValues(lostOnObject, { dial: { port: 4242 } })).toEqual({ "dial.port": 4242 });
+    expect(reportableValues(keptOnObject, { dial: { port: 4242 } })).toEqual({});
+    expect(single(options.meta(usageMeta.never()).exclude(["c"]), "a")).toEqual({ field: "a" });
+    expect(single(options.exclude(["c"]).meta(usageMeta.never()), "a")).toEqual({});
+  });
+
+  it("reports an integer as it is and rounds any other number to one decimal place", () => {
+    const bounded = z.number().min(-100).max(100);
+
+    expect(single(bounded, 42)).toEqual({ field: 42 });
+    expect(single(bounded, 12.3456789)).toEqual({ field: 12.3 });
+    expect(single(bounded, -12.36)).toEqual({ field: -12.4 });
+    expect(single(bounded, 0.05)).toEqual({ field: 0.1 });
+    expect(Object.is(single(bounded, -0.04).field, 0)).toBe(true);
+    expect(single(z.enum({ One: 1, Two: 2 }), 2)).toEqual({ field: 2 });
+  });
+
   it("fails closed on a hand-crafted directive that would admit a free string", () => {
-    const forged = { [USAGE_META_KEY]: { kind: "closed-output", values: ["Jane Doe"] } } as never;
+    const forged = { [USAGE_META_CLOSED_OUTPUT_KEY]: { kind: "closed-output", values: ["Jane Doe"] } };
 
     // Control: without the forged directive the boolean field is reported.
     expect(single(z.boolean(), true)).toEqual({ field: true });

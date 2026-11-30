@@ -85,6 +85,23 @@ describe("SessionReportV1Schema", () => {
       expect(parses(withField("track", { id: "1", name: "Spa", config: `GP${control}` }))).toBe(false);
     });
 
+    it.each(["\ud800", "GT\udc003", "Spa\ud83d", "\ude00x"])("refuses a lone surrogate (%j)", (text) => {
+      // Control: the text really holds a lone surrogate, not a replacement character.
+      expect(text.isWellFormed()).toBe(false);
+      expect(parses(withField("carClass", text))).toBe(false);
+      expect(parses(withField("track", { id: "1", name: text, config: "" }))).toBe(false);
+      expect(parses(withField("track", { id: "1", name: "Spa", config: text }))).toBe(false);
+    });
+
+    it("accepts a surrogate pair and counts it as one character", () => {
+      const car = "\u{1F3CE}";
+
+      expect(car).toHaveLength(2);
+      expect(parses(withField("carClass", car))).toBe(true);
+      expect(parses(withField("carClass", car.repeat(100)))).toBe(true);
+      expect(parses(withField("carClass", car.repeat(101)))).toBe(false);
+    });
+
     it("accepts non-ASCII names and an empty configuration", () => {
       expect(parses(withField("track", { id: "1", name: "Nürburgring Nordschleife", config: "" }))).toBe(true);
       expect(parses(withField("carClass", ""))).toBe(true);

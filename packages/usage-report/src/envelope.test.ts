@@ -14,6 +14,12 @@ import { AN_INSTALL_ID, validEnvelope, validInstallReport, validSessionReport } 
 
 const parses = (envelope: unknown): boolean => UsageEnvelopeSchema.safeParse(envelope).success;
 
+/** One install's report for the `index`-th day before the fixture's date. */
+const reportForDay = (index: number): Record<string, unknown> => ({
+  ...validInstallReport(),
+  date: `2026-11-${String(29 - index).padStart(2, "0")}`,
+});
+
 /** The `index`-th distinct valid UUID v4. */
 const uuid = (index: number): string => `${index.toString(16).padStart(8, "0")}-e2bb-4255-8caf-4136c566a962`;
 
@@ -35,7 +41,7 @@ describe("UsageEnvelopeSchema", () => {
   });
 
   it(`accepts ${MAX_INSTALL_REPORTS} install reports and refuses one more`, () => {
-    const reports = Array.from({ length: MAX_INSTALL_REPORTS + 1 }, () => validInstallReport());
+    const reports = Array.from({ length: MAX_INSTALL_REPORTS + 1 }, (_, index) => reportForDay(index));
 
     expect(parses({ ...validEnvelope(), installReports: reports.slice(0, MAX_INSTALL_REPORTS) })).toBe(true);
     expect(parses({ ...validEnvelope(), installReports: reports })).toBe(false);
@@ -59,6 +65,22 @@ describe("UsageEnvelopeSchema", () => {
     ).toBe(false);
   });
 
+  it("refuses install reports of two install ids in one envelope", () => {
+    const other = { ...reportForDay(1), installId: uuid(7) };
+
+    // Control: the same two days under one id are accepted.
+    expect(parses({ ...validEnvelope(), installReports: [reportForDay(0), reportForDay(1)] })).toBe(true);
+    expect(parses({ ...validEnvelope(), installReports: [reportForDay(0), other] })).toBe(false);
+  });
+
+  it("refuses two install reports for the same date", () => {
+    expect(parses({ ...validEnvelope(), installReports: [reportForDay(2), reportForDay(2)] })).toBe(false);
+  });
+
+  it("lets session reports repeat freely: they carry no id and no date of their own", () => {
+    expect(parses({ ...validEnvelope(), sessionReports: [validSessionReport(), validSessionReport()] })).toBe(true);
+  });
+
   it("caps the body at 256 KiB and packs below it", () => {
     expect(MAX_ENVELOPE_BYTES).toBe(256 * 1024);
     expect(ENVELOPE_PACKING_BYTES).toBe(200 * 1024);
@@ -68,7 +90,7 @@ describe("UsageEnvelopeSchema", () => {
   it("fits a full envelope of typical reports inside the packing size", () => {
     const envelope = {
       schema: 1,
-      installReports: Array.from({ length: MAX_INSTALL_REPORTS }, () => validInstallReport()),
+      installReports: Array.from({ length: MAX_INSTALL_REPORTS }, (_, index) => reportForDay(index)),
       sessionReports: Array.from({ length: MAX_SESSION_REPORTS }, () => validSessionReport()),
     };
 

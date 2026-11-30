@@ -56,13 +56,42 @@ export const CountSchema = z.int().min(0);
 /**
  * A string the client cannot control the content of (a track's name, a car
  * class, the deck host's name): at most {@link MAX_UNCONTROLLED_STRING_LENGTH}
- * characters and no control character. May be empty: a sim that names nothing
- * is still a valid report.
+ * code points, no control character and no lone UTF-16 surrogate (which is no
+ * valid UTF-8, so it could fail the table's write). May be empty: a sim that
+ * names nothing is still a valid report. The client fits a string to it with
+ * {@link truncateUncontrolled}.
  */
 export const UncontrolledStringSchema = z
   .string()
   .max(MAX_UNCONTROLLED_STRING_LENGTH)
-  .refine((value) => !CONTROL_CHARACTER_PATTERN.test(value), { message: "contains a control character" });
+  .refine((value) => !CONTROL_CHARACTER_PATTERN.test(value), { message: "contains a control character" })
+  .refine((value) => value.isWellFormed(), { message: "contains a lone surrogate" });
+
+/**
+ * `value` cut to at most `max` code points (zod's `.max` counts code points
+ * too), never between the two halves of a surrogate pair. A lone surrogate
+ * already in `value` becomes U+FFFD first, so the result is always well
+ * formed. Control characters are left alone: the caller decides whether to
+ * drop or replace them.
+ *
+ * @throws RangeError when `max` is not a non-negative integer.
+ */
+export function truncateUncontrolled(value: string, max: number = MAX_UNCONTROLLED_STRING_LENGTH): string {
+  if (!Number.isInteger(max) || max < 0) throw new RangeError(`Not a length: ${max}`);
+
+  const wellFormed = value.toWellFormed();
+  let cut = 0;
+  let codePoints = 0;
+
+  for (const char of wellFormed) {
+    if (codePoints === max) return wellFormed.slice(0, cut);
+
+    codePoints += 1;
+    cut += char.length;
+  }
+
+  return wellFormed;
+}
 
 /** Whether `value` is a real `YYYY-MM-DD` calendar date. */
 function isCalendarDate(value: string): boolean {

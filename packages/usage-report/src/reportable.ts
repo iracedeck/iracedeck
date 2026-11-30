@@ -13,7 +13,7 @@
  * | `boolean`                                           | a boolean                  | yes      |
  * | a pipe from `boolean` (or a union holding one) into a transform | a boolean      | yes      |
  * | `enum`                                              | a member                   | yes      |
- * | `number` with both bounds, range at most 10 000     | a finite number in range   | yes      |
+ * | `number` with both bounds, range at most 10 000     | a finite number in range   | yes, an integer as is, else rounded to one decimal |
  * | anything else (string, literal, record, array, union, a transform from anything else) | anything | no |
  * | a key not in the shape (passthrough)                | anything                   | no       |
  *
@@ -21,7 +21,15 @@
  * for an object); `usageMeta.closedOutput(values)` additionally admits a
  * value that is one of `values`. Every admitted path and string value also
  * satisfies the wire's grammar, or it is left out: the result always
- * validates as an install report's `settings`.
+ * validates as an install report's `settings`. A reported number that is not an
+ * integer is rounded to one decimal place (`12.3456789` → `12.3`): a bounded
+ * range says nothing about precision, and full precision is entropy the rule
+ * does not mean to report.
+ *
+ * Directives are read from each layer of a field's chain, so a
+ * `usageMeta` annotation must be applied last (see `usage-meta.ts`): an object
+ * or enum derivation written after it drops it, and nothing left on the
+ * derived schema says it was there.
  */
 import type { z } from "zod";
 
@@ -80,9 +88,7 @@ function inputDirectives(schema: Schema, into: UsageDirective[]): void {
   let node = schema;
 
   for (;;) {
-    const directive = readUsageMeta(node);
-
-    if (directive !== undefined) into.push(directive);
+    into.push(...readUsageMeta(node));
 
     const def = defOf(node);
 
@@ -102,9 +108,7 @@ function resolve(schema: Schema): Resolved {
   let pipeInput: Schema | undefined;
 
   for (;;) {
-    const directive = readUsageMeta(node);
-
-    if (directive !== undefined) directives.push(directive);
+    directives.push(...readUsageMeta(node));
 
     const def = defOf(node);
 
@@ -265,9 +269,22 @@ function walk(schema: Schema, parsed: unknown, prefix: string, into: Array<[stri
 
       walk(field, value, path, into);
     } else if (admits(child, value)) {
-      into.push([path, value as ReportableValue]);
+      into.push([path, coarsened(value as ReportableValue)]);
     }
   }
+}
+
+/**
+ * A number as the report carries it: an integer as it is, anything else
+ * rounded to one decimal place, so a bounded number holds no more entropy than
+ * a slider shows (`12.3456789` → `12.3`). `-0` becomes `0`.
+ */
+function coarsened(value: ReportableValue): ReportableValue {
+  if (typeof value !== "number" || Number.isInteger(value)) return value;
+
+  const rounded = Math.round(value * 10) / 10;
+
+  return rounded === 0 ? 0 : rounded;
 }
 
 /**

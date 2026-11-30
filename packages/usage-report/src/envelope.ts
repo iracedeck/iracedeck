@@ -34,6 +34,40 @@ export const ENVELOPE_PACKING_BYTES = 200 * 1024;
 /** The most install ids one erase request names. */
 export const MAX_ERASE_INSTALL_IDS = 16;
 
+/**
+ * The rows of one request across each other: every install report carries the
+ * same install id, since two ids in one request would link them (the reason a
+ * reset drops the queued reports of the old id, spec §5.7), and no date
+ * twice, since an install has one report per UTC day.
+ */
+function oneInstallPerEnvelope(
+  envelope: { installReports: ReadonlyArray<{ installId: string; date: string }> },
+  ctx: z.RefinementCtx,
+): void {
+  const [first] = envelope.installReports;
+  const dates = new Set<string>();
+
+  envelope.installReports.forEach((report, index) => {
+    if (report.installId !== first.installId) {
+      ctx.addIssue({
+        code: "custom",
+        message: "install reports of one envelope carry one install id",
+        path: ["installReports", index, "installId"],
+      });
+    }
+
+    if (dates.has(report.date)) {
+      ctx.addIssue({
+        code: "custom",
+        message: `two install reports for ${report.date}`,
+        path: ["installReports", index, "date"],
+      });
+    }
+
+    dates.add(report.date);
+  });
+}
+
 /** The report envelope, schema 1. */
 export const UsageEnvelopeV1Schema = z
   .object({
@@ -41,7 +75,8 @@ export const UsageEnvelopeV1Schema = z
     installReports: z.array(InstallReportV1Schema).max(MAX_INSTALL_REPORTS),
     sessionReports: z.array(SessionReportV1Schema).max(MAX_SESSION_REPORTS),
   })
-  .strict();
+  .strict()
+  .superRefine(oneInstallPerEnvelope);
 
 /** Every envelope version the endpoint accepts. */
 export const UsageEnvelopeSchema = z.discriminatedUnion("schema", [UsageEnvelopeV1Schema]);
