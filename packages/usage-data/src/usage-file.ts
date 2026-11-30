@@ -176,6 +176,14 @@ export type ParsedUsageFile =
       readonly droppedFields: readonly string[];
       /** Queued reports that did not validate and were dropped. */
       readonly droppedReports: number;
+      /**
+       * Install ids the file's install reports name that were neither its
+       * current id, retired nor pending erase (only a corrupt field leaves
+       * one so): kept as retired, so Delete my data still erases them.
+       */
+      readonly recoveredIds: readonly string[];
+      /** Valid queued install reports dropped because their id is not the current one. */
+      readonly orphanedReports: number;
     }
   | { readonly kind: "newer"; readonly version: number };
 
@@ -233,12 +241,54 @@ export function parseUsageFile(raw: Record<string, unknown>, today: string): Par
     nextSendAt: field(raw, "nextSendAt", z.number().finite().nullable(), null, dropped),
   };
 
+  const recoveredIds = strandedInstallIds(state);
+
+  if (recoveredIds.length > 0) {
+    state.retiredIds = pruneRetiredIds(
+      [...state.retiredIds, ...recoveredIds.map((id) => ({ id, retiredOn: today }))],
+      today,
+    );
+  }
+
+  // A queued install report under any id but the current one is never sent:
+  // beside the current id's reports it would link the two, as Reset my ID
+  // drops its old id's for the same reason.
+  const current = state.queue.installReports.filter((report) => report.installId === state.installId);
+  const orphanedReports = state.queue.installReports.length - current.length;
+
+  state.queue = { ...state.queue, installReports: current };
+
   return {
     kind: "ok",
     state,
     droppedFields: dropped,
     droppedReports: installReports.dropped + sessionReports.dropped,
+    recoveredIds,
+    orphanedReports,
   };
+}
+
+/**
+ * The install ids the state's install reports were made under (the last sent
+ * envelope's and the queue's; a session report carries none) that it would
+ * otherwise lose track of: not the current id, not retired, not pending
+ * erase. Only a field that did not parse leaves one (a corrupt `installId`
+ * beside a last sent envelope under it, say): the next start would mint a new
+ * id, and without this a Delete my data would never erase the old one's
+ * rows. Retired with today's date, the longest the server could hold them.
+ */
+function strandedInstallIds(state: UsageState): string[] {
+  const known = new Set<string>([
+    ...(state.installId === null ? [] : [state.installId]),
+    ...state.retiredIds.map((entry) => entry.id),
+    ...state.pendingErase,
+  ]);
+  const named = [
+    ...(state.lastSent?.envelope.installReports ?? []).map((report) => report.installId),
+    ...state.queue.installReports.map((report) => report.installId),
+  ];
+
+  return [...new Set(named)].filter((id) => !known.has(id));
 }
 
 /** `date` moved by `months` calendar months (UTC), `YYYY-MM-DD`; the day is clamped to the month's last. */

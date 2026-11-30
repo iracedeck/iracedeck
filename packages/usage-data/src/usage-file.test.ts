@@ -59,7 +59,14 @@ describe("the file round trip", () => {
 
     const parsed = parseUsageFile(JSON.parse(JSON.stringify(file)) as Record<string, unknown>, TODAY);
 
-    expect(parsed).toEqual({ kind: "ok", state, droppedFields: [], droppedReports: 0 });
+    expect(parsed).toEqual({
+      kind: "ok",
+      state,
+      droppedFields: [],
+      droppedReports: 0,
+      recoveredIds: [],
+      orphanedReports: 0,
+    });
   });
 
   it("a fresh state is a valid file", () => {
@@ -96,9 +103,13 @@ describe("parseUsageFile", () => {
     expect(parsed.droppedFields).toEqual(["installId", "today"]);
     expect(parsed.state.installId).toBeNull();
     expect(parsed.state.today).toBeNull();
-    // Positive control: everything else survived.
+    // Positive control: everything else survived. The queued install report
+    // was made under the id that is now lost, so that id is retired for
+    // Delete my data and its report is not sent under the next one.
     expect(parsed.state.pendingErase).toEqual([ID_C]);
-    expect(parsed.state.queue.installReports).toHaveLength(1);
+    expect(parsed.state.retiredIds.map((entry) => entry.id)).toEqual([ID_B, ID_A]);
+    expect(parsed.state.queue.installReports).toEqual([]);
+    expect(parsed.state.queue.sessionReports).toHaveLength(1);
     expect(parsed.state.stoppedForVersion).toBe("3.11.0");
   });
 
@@ -144,12 +155,123 @@ describe("parseUsageFile", () => {
     expect(parsed.kind === "ok" && parsed.state.queue.sessionReports).toHaveLength(1);
   });
 
+  it("drops trait tallies whose day could not come from tallying its sessions", () => {
+    const record = {
+      date: "2026-11-29",
+      sessions: 1,
+      raceLength: { sprint: 5, mid: 0, endurance: 0 },
+      eventMix: { official: 1, league: 0, hosted: 0, ai: 0 },
+      team: { solo: 1, team: 0 },
+    };
+    const file = serializeUsageFile(aFullState()) as unknown as Record<string, unknown>;
+    const parsed = parseUsageFile({ ...file, traits: { days: [record] } }, TODAY);
+
+    expect(parsed.kind === "ok" && parsed.droppedFields).toEqual(["traits"]);
+    expect(parsed.kind === "ok" && parsed.state.traits).toEqual({ days: [] });
+    expect(parsed.kind === "ok" && parsed.state.installId).toBe(ID_A);
+  });
+
+  describe("install ids a corrupt field would strand", () => {
+    /** A file whose own id is corrupt while its last sent envelope and its queue still name `ID_A`. */
+    function strandedFile(): Record<string, unknown> {
+      const state: UsageState = {
+        ...aFullState(),
+        retiredIds: [],
+        pendingErase: [],
+        lastSent: {
+          date: "2026-11-28",
+          envelope: {
+            schema: 1,
+            installReports: [aSealedReport("2026-11-27", ID_A)],
+            sessionReports: [aSessionReport()],
+          },
+        },
+      };
+
+      return { ...(serializeUsageFile(state) as unknown as Record<string, unknown>), installId: "not-a-uuid" };
+    }
+
+    it("keeps the id of the last sent envelope and of the queue as retired, for Delete my data, never as the current one", () => {
+      const parsed = parseUsageFile(strandedFile(), TODAY);
+
+      expect(parsed.kind).toBe("ok");
+
+      if (parsed.kind !== "ok") return;
+
+      expect(parsed.state.installId).toBeNull();
+      expect(parsed.state.retiredIds).toEqual([{ id: ID_A, retiredOn: TODAY }]);
+      expect(parsed.recoveredIds).toEqual([ID_A]);
+    });
+
+    it("drops the queued install reports of a retired id, which must never be sent beside a new one's", () => {
+      const parsed = parseUsageFile(strandedFile(), TODAY);
+
+      expect(parsed.kind === "ok" && parsed.state.queue.installReports).toEqual([]);
+      expect(parsed.kind === "ok" && parsed.orphanedReports).toBe(1);
+      // The session reports carry no id, and stay.
+      expect(parsed.kind === "ok" && parsed.state.queue.sessionReports).toHaveLength(1);
+      // The last sent envelope is still shown.
+      expect(parsed.kind === "ok" && parsed.state.lastSent?.envelope.installReports).toHaveLength(1);
+    });
+
+    it("recovers an id from the queue alone, and every distinct id once", () => {
+      const file = strandedFile();
+      const queue = file.queue as { installReports: unknown[]; sessionReports: unknown[] };
+      const parsed = parseUsageFile(
+        {
+          ...file,
+          lastSent: null,
+          queue: { ...queue, installReports: [aSealedReport("2026-11-28", ID_B), aSealedReport("2026-11-29", ID_B)] },
+        },
+        TODAY,
+      );
+
+      expect(parsed.kind === "ok" && parsed.state.retiredIds).toEqual([{ id: ID_B, retiredOn: TODAY }]);
+    });
+
+    it("never recovers an id from a session report, which carries none", () => {
+      const file = strandedFile();
+      const parsed = parseUsageFile(
+        {
+          ...file,
+          lastSent: null,
+          queue: { installReports: [], sessionReports: (file.queue as { sessionReports: unknown[] }).sessionReports },
+        },
+        TODAY,
+      );
+
+      expect(parsed.kind === "ok" && parsed.state.retiredIds).toEqual([]);
+      expect(parsed.kind === "ok" && parsed.recoveredIds).toEqual([]);
+    });
+
+    it("leaves an id already retired or pending erase where it is", () => {
+      const retired = parseUsageFile({ ...strandedFile(), retiredIds: [{ id: ID_A, retiredOn: "2026-10-01" }] }, TODAY);
+      const pending = parseUsageFile({ ...strandedFile(), pendingErase: [ID_A] }, TODAY);
+
+      expect(retired.kind === "ok" && retired.state.retiredIds).toEqual([{ id: ID_A, retiredOn: "2026-10-01" }]);
+      expect(pending.kind === "ok" && pending.state.retiredIds).toEqual([]);
+      expect(pending.kind === "ok" && pending.state.pendingErase).toEqual([ID_A]);
+    });
+
+    it("control: a file whose id is intact keeps its queue and retires nothing", () => {
+      const file = strandedFile();
+      const parsed = parseUsageFile({ ...file, installId: ID_A }, TODAY);
+
+      expect(parsed.kind === "ok" && parsed.state.installId).toBe(ID_A);
+      expect(parsed.kind === "ok" && parsed.state.retiredIds).toEqual([]);
+      expect(parsed.kind === "ok" && parsed.state.queue.installReports).toHaveLength(1);
+      expect(parsed.kind === "ok" && parsed.recoveredIds).toEqual([]);
+    });
+  });
+
   it("reads an empty version-1 file as a fresh state", () => {
     expect(parseUsageFile({ version: 1 }, TODAY)).toEqual({
       kind: "ok",
       state: createUsageState(),
       droppedFields: [],
       droppedReports: 0,
+      recoveredIds: [],
+      orphanedReports: 0,
     });
   });
 });

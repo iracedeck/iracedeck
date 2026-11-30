@@ -433,6 +433,12 @@ class Service implements UsageDataService {
           `Usage data: the usage file had unreadable parts (fields: ${parsed.droppedFields.join(", ") || "none"}; reports: ${parsed.droppedReports}); they were dropped`,
         );
       }
+
+      if (parsed.recoveredIds.length > 0 || parsed.orphanedReports > 0) {
+        this.logger.debug(
+          `Usage data: install ids named by the file's reports, kept as retired for Delete my data: ${parsed.recoveredIds.length}; queued install reports under another id than the current one, dropped: ${parsed.orphanedReports}`,
+        );
+      }
     }
 
     this.phase = "running";
