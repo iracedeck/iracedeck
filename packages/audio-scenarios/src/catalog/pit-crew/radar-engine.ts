@@ -12,8 +12,8 @@
  *
  * A paused sim (issue #1759, `sim.pauseChanged`) stops the tick loop and the
  * channel and aborts a running test preview, whether or not the radar is
- * enabled, and keeps `visualState`, so the key still shows the car the frozen
- * sim shows. Nothing live plays while paused; the Test button still does. The
+ * enabled, and keeps `visualState`, so the state the resume restarts from is
+ * the one the frozen sim showed. Nothing live plays while paused; the Test button still does. The
  * resume restarts the loop for a state that is not clear and still passes the
  * live checks, as a fresh `radar.changed` would, in a microtask rather than
  * inside the publish: a sim that disconnects while paused is told "running"

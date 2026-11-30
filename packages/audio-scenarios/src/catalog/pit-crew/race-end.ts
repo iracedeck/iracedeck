@@ -239,8 +239,9 @@ export function buildRaceEndContract(getSnapshot: RaceFinishedSnapshotResolver):
     weight: WEIGHT.CHATTER,
     queueable: true,
     // The result is decided once the flag falls, and climbing out of the car
-    // while the last lap's time is still being said does not make it false:
-    // it survives the live-view exit and plays after that line (issue #1759).
+    // while the line ahead of it (the checkered-flag call) is still being
+    // said does not make it false: it survives the live-view exit and plays
+    // after that line (issue #1759).
     keepOnLiveViewExit: true,
     family: "race-end",
     description:

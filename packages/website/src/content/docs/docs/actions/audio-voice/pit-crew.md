@@ -165,7 +165,7 @@ A call cut short by a more urgent one, such as the spotter calling a car alongsi
 
 Pause iRacing and everything iRaceDeck plays for the race stops within about half a second: the Race Engineer, the spotter, the radar and the pit beeps. A line the pause cuts off is dropped, not finished after you unpause, and so is every call that was waiting its turn. What you ask for yourself still plays while paused: a key's spoken acknowledgment, a [Session Info](/docs/actions/display-session/session-info/) readout and the Test buttons. When you unpause, the radar and the [pit road speeding](#pit-road-speeding) beeper come back at once if a car is still alongside or you are still over the limit, the spotter's reminder follows after its usual interval, and the engineer says nothing about the pause.
 
-Opening a replay or getting out of the car lets the line being said finish, then drops the calls that were still waiting, since they were about the car you just left. A finished result is the exception: a lap time or the [race result](#race-end-final-result) still waiting for the radio plays after it, so climbing out while the last lap's time is being read does not lose the result. The briefs and the start countdown that play while you sit in the garage are not affected.
+Opening a replay or getting out of the car lets the line being said finish, then drops the calls that were still waiting, since they were about the car you just left. A finished result is the exception: a lap time or the [race result](#race-end-final-result) still waiting for the radio plays after it, so climbing out during the checkered-flag call does not lose the result. The briefs and the start countdown that play while you sit in the garage are not affected.
 
 ## Start Lights
 
