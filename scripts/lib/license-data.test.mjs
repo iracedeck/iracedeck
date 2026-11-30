@@ -123,6 +123,15 @@ describe("buildLicenseData — refusals name the file and line", () => {
     );
   });
 
+  it("throws on a link label or a tilde pair split across a paragraph's lines, naming its first line", () => {
+    expect(() => buildLicenseData("L", md("# T", "", "See [**zod", "license**](https://zod.dev)."))).toThrow(
+      /^THIRD-PARTY-LICENSES\.md line 3: .*inside a link label/,
+    );
+    expect(() => buildLicenseData("L", md("# T", "", "Uses ~MIT", "terms~ here."))).toThrow(
+      /^THIRD-PARTY-LICENSES\.md line 3: .*pair of tildes/,
+    );
+  });
+
   it("keeps ordinary prose, emphasis beside a link and a plain http link", () => {
     const { notices } = buildLicenseData("L", md("# T", "", "About ~2 MB; **see** [zod](https://zod.dev)."));
 

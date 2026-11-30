@@ -277,7 +277,15 @@ export function parseLicenseNotices(source, { file = DEFAULT_FILE } = {}) {
   const flushParagraph = (/** @type {number} */ endLine) => {
     if (!paragraph) return;
 
-    blocks.push({ type: "paragraph", text: paragraph.lines.join(" "), line: paragraph.line, endLine });
+    const text = paragraph.lines.join(" ");
+
+    // Each line was checked as it was read, which names the exact line. The
+    // joined paragraph is checked again because a construct can span its lines
+    // (a link label or a tilde pair split by a soft break), and GitHub reads the
+    // paragraph whole; such a refusal names the paragraph's first line.
+    if (paragraph.lines.length > 1) assertInline(text, paragraph.line, file);
+
+    blocks.push({ type: "paragraph", text, line: paragraph.line, endLine });
     paragraph = null;
   };
 
