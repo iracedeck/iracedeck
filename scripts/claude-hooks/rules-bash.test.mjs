@@ -6738,6 +6738,19 @@ describe("bash's noclobber redirection `>|` is one output redirection (#1821)", 
     passes(`bash -s \\>| out <<< 'gh pr merge 1 --admin'`);
   });
 
+  // CodeRabbit on PR #1898 (5db7692dc): bash reads `true &&>| f cmd` as
+  // `true && >| f cmd` (measured: `bash -c 'true &&>| f1 echo ran'` writes
+  // `ran` to f1), so the `>` after `&&` starts a `>|`, and the command after
+  // its target is at command position.
+  it("reads the > after && as the start of >|, and the command after its target", () => {
+    expect(deny(`true &&>| f gh pr merge 7 --admin`)).toMatch(OWN);
+    expect(deny(`bash -c 'true &&>| f gh pr merge 7'`)).toMatch(/`gh pr merge`/);
+    expect(stopped(`true &&>| f bash <<< 'gh pr merge 7 --admin'`)).toContain("from a here-string");
+    expect(asks(`true &&>| f git push origin v1.2.3`)).toMatch(/release/);
+    expect(deny(`true &&> f gh pr merge 7 --admin`)).toMatch(OWN);
+    passes(`echo x &>| f`);
+  });
+
   // CodeRabbit on PR #1898: an escaped `<`, `>` or `&` before the `>` forms
   // no `>>`, `<>` or `&>`: it is an argument, and `>|` follows it.
   it.each(["\\>>|", "\\<>|", "\\&>|"])(

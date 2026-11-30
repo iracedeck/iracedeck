@@ -1302,17 +1302,35 @@ function readOption(spec, w) {
  * measured), as it reads `>&|`. An escaped `<`, `>` or `&` before it ends no
  * such operator (`\>>|` is an argument `>` and `>|`, CodeRabbit on PR #1898),
  * unless an even run of backslashes leaves it live (`\\>>|`). Bash tokenizes
- * `>||` as `>|` and a pipe. Exact on raw and masked text, which keeps each
- * escape, and on the top-level and flat text, which blank an escape whole, so
- * a blanked `\>` before a `>` is no `>` there either.
+ * `>||` as `>|` and a pipe. A run of unescaped `&` before the `>` ends in
+ * `&>` only when its length is odd: an even run is `&&` separators, so the
+ * `>` starts a `>|` (`true &&>| f cmd` is `true && >| f cmd`, measured;
+ * CodeRabbit on PR #1898), while `&&&>|` is `&&`, `&>` and a pipe, and bash's
+ * `|&` before `&>|` reads as `&>` and a pipe, erring strict. Exact on raw and
+ * masked text, which keeps each escape, and on the top-level and flat text,
+ * which blank an escape whole, so a blanked `\>` before a `>` is no `>` there
+ * either.
  */
-const CLOBBER_GT = String.raw`(?:(?:^|[^\\<>&])|(?:^|[^\\])(?:\\\\)+|(?:^|[^\\])(?:\\\\)*\\[<>&])>`;
+const CLOBBER_GT = String.raw`(?:(?:^|[^\\<>&])|(?:^|[^\\])(?:\\\\)+|(?:^|[^\\])(?:\\\\)*\\[<>&]|(?:^|[^\\&]|(?:^|[^\\])(?:\\\\)+|(?:^|[^\\])(?:\\\\)*\\&)(?:&&)+)>`;
 /** The `|` of a `>|` ({@link CLOBBER_GT}): a redirection's, never a pipe. */
 export const CLOBBER_BAR = String.raw`(?<=${CLOBBER_GT})\|`;
 /** A `|` that is no `>|`'s ({@link CLOBBER_BAR}): a pipe, or half of `||`. */
 export const BAR = String.raw`(?<!${CLOBBER_GT})\|`;
 const CLOBBER_BAR_AT = new RegExp(CLOBBER_BAR, "y");
 /** Whether the character at `i` of `t` is the `|` of a `>|` ({@link CLOBBER_BAR}, #1821). */
+/**
+ * Whether the `&` at `i` of `t` closes an even run of unescaped `&`, so is
+ * the second of `&&` (#1821): bash tokenizes `&&` first, so a `>` after it
+ * starts an operator of its own (`true &&>| f cmd` is `true && >| f cmd`),
+ * never `&>` ({@link CLOBBER_GT}, `programPositions`).
+ */
+function closesAndAnd(t, i) {
+  let n = 0;
+  while (i - n >= 0 && t[i - n] === "&") n++;
+  if (n > 0 && escapedAt(t, i - n + 1)) n--;
+  return n > 0 && n % 2 === 0;
+}
+
 export function clobberBar(t, i) {
   if (t[i] !== "|") return false;
   CLOBBER_BAR_AT.lastIndex = i;
@@ -4352,8 +4370,10 @@ function* programPositions(text) {
     if (p > 0 && !"\n|;&()\x60".includes(text[p - 1]) && !funsubAt(text, p - 2)) continue;
     // The `|` of `>|` is a redirection's, and its target no program (#1821).
     if (clobberBar(text, p - 1)) continue;
-    // A redirect's own `&` (`2>&1`, `&>log`) ends no command.
-    if (text[p - 1] === "&" && (text[p] === ">" || /[<>]/.test(text[p - 2] ?? ""))) continue;
+    // A redirect's own `&` (`2>&1`, `&>log`) ends no command; the second `&`
+    // of `&&` does, a `>` after it included (`true &&>| f gh …`, #1821).
+    if (text[p - 1] === "&" && (text[p] === ">" || /[<>]/.test(text[p - 2] ?? "")) && !closesAndAnd(text, p - 1))
+      continue;
     // Nor does an escaped one (`\(`, `\;`, a line continuation): in the raw
     // text a shell is handed, a jq `\(.name)` once read as a program word, its
     // case folded, which a command read in a substitution then differed by
