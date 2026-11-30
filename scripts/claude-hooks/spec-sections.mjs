@@ -114,9 +114,6 @@ const HTML_BLOCK_START =
 const interrupts = (rest) =>
   ATX_HEADING.test(rest) || THEMATIC_BREAK.test(rest) || rest.startsWith(">") || HTML_BLOCK_START.test(rest);
 
-/** A line's block quote markers, at any depth, with the indentation before them. */
-const QUOTE_MARKS = /^ *(?:> ?)+/;
-
 /** Whether `line` closes the open fence `block`: its character, at least its length, indented at most 3 past `container`. */
 function closesFence(line, block, container) {
   const close = line.match(/^( *)(`{3,}|~{3,}) *$/);
@@ -124,12 +121,31 @@ function closesFence(line, block, container) {
 }
 
 /**
+ * A line's block quote markers, up to `limit` of them: `{ depth, inner }`,
+ * how many it has and the text past them. Each marker is a `>` after up to
+ * three spaces, with one optional space after it, as CommonMark reads one.
+ */
+function stripQuotes(text, limit = Infinity) {
+  let depth = 0;
+  let inner = text;
+  for (let m; depth < limit && (m = inner.match(/^ {0,3}> ?/)); depth++) inner = inner.slice(m[0].length);
+  return { depth, inner };
+}
+
+/**
  * The fence or comment a block quote line opens (`> ~~~`, `> > <!--`), as
- * `{ kind, char, length }`, or null. A comment closed on its own line opens
- * nothing; the line is still dropped, as an unquoted one is.
+ * `{ kind, char, length, depth }`, `depth` the quote it sits in, or null. A
+ * comment closed on its own line opens nothing; the line is still dropped,
+ * as an unquoted one is.
  */
 function quotedBlock(rest) {
-  const inner = rest.replace(QUOTE_MARKS, "");
+  const { depth, inner } = stripQuotes(rest);
+  return withDepth(quotedOpener(inner), depth);
+}
+
+const withDepth = (block, depth) => (block ? { ...block, depth } : null);
+
+function quotedOpener(inner) {
   const fence = inner.match(/^ {0,3}(?:(`{3,})[^`]*|(~{3,}).*)$/);
   if (fence) {
     const run = fence[1] ?? fence[2];
@@ -227,27 +243,29 @@ function withoutInertBlocks(text) {
   // than its item continues lazily instead of ending the item.
   let paragraph = false;
   for (const line of text.split("\n")) {
-    // A fence or comment opened inside a block quote (CodeRabbit CLI on #1820:
-    // a header shown only in `> ~~~` once counted) runs while the lines stay
-    // in the quote: neither continues lazily, so a line without its `>` ends
-    // the quote, and the block with it, and is then read afresh.
-    if (block?.quoted) {
-      if (/^ *>/.test(line)) {
-        const inner = line.replace(QUOTE_MARKS, "");
-        if (block.kind === "comment" ? inner.includes("-->") : closesFence(inner, block, 0)) block = null;
-        paragraph = false;
-        continue;
-      }
-      block = null;
-    }
     const blank = /^\s*$/.test(line);
     const indentWidth = line.match(/^ */)[0].length;
     // A block inside a list item ends with the item, closed or not: a line
     // indented less than the item's content is no part of it, since neither
     // fenced code nor an HTML block continues lazily (CodeRabbit on PR #1610).
+    // Checked first, so a quoted block a list item holds ends with it too.
     if (block && block.container > 0 && !blank && indentWidth < block.container) {
       block = null;
       closeItemsPast(indentWidth);
+    }
+    // A fence or comment opened inside a block quote (CodeRabbit on #1820: a
+    // header shown only in `> ~~~` once counted) runs while the lines stay in
+    // that quote, at the depth it opened at: neither continues lazily, so a
+    // line with fewer `>` ends the quote it sat in, and the block with it, and
+    // is then read afresh (`> > ~~~` … `> **Issue:**` is the outer quote's).
+    if (block?.quoted) {
+      const { depth, inner } = stripQuotes(line.slice(block.container), block.depth);
+      if (depth === block.depth) {
+        if (block.kind === "comment" ? inner.includes("-->") : closesFence(inner, block, 0)) block = null;
+        paragraph = false;
+        continue;
+      }
+      block = null;
     }
     if (block?.kind === "comment") {
       if (line.includes("-->")) block = null;
@@ -261,7 +279,12 @@ function withoutInertBlocks(text) {
         closeItemsPast(indent.length);
         let column = indent.length;
         for (const marker of markers.match(LIST_MARKER)) items.push((column += marker.length));
-      } else if (!blank && indent.length < (items.at(-1) ?? 0) && (!paragraph || interrupts(rest)))
+      } else if (
+        !blank &&
+        indent.length < (items.at(-1) ?? 0) &&
+        // Four columns past the item it reaches, a line is a paragraph's text, never a block start.
+        (!paragraph || (indent.length - (items.findLast((c) => c <= indent.length) ?? 0) <= 3 && interrupts(rest)))
+      )
         closeItemsPast(indent.length);
       const container = markers ? items.at(-1) : (items.findLast((c) => c <= indent.length) ?? 0);
       const relative = markers ? 0 : indent.length - container;
@@ -281,29 +304,32 @@ function withoutInertBlocks(text) {
         } else if (!/^<!--(?:-?>|.*-->)/.test(rest)) block = { kind: "comment", container };
       } else kept.push(line);
       // Indented code, past four columns, is not a paragraph unless it continues
-      // one, and nor is an empty list item.
+      // one, and nor is an empty list item. Past four columns a line continues
+      // the paragraph whatever it holds, since nothing indented that far starts
+      // a block (CodeRabbit on #1820: `      # text` was read as a heading).
       paragraph =
         /\S/.test(rest) &&
         !opener &&
         !comment &&
         !quoted &&
-        (paragraph || relative <= 3) &&
-        !ATX_HEADING.test(rest) &&
-        !THEMATIC_BREAK.test(rest) &&
-        !HTML_BLOCK_START.test(rest) &&
-        // An empty block quote line (`>`, `> >`) holds no paragraph to continue (#1820 second read).
-        !/^(?:> *)+$/.test(rest) &&
-        // A setext underline under paragraph text makes it a heading, which leaves no
-        // paragraph either, but only where it is not lazy: indented to the innermost
-        // item, since an underline cannot be a lazy line, and below that it is the
-        // paragraph's text (#1820 second read, an overruled decline).
-        !(
-          paragraph &&
-          !markers &&
-          indent.length >= (items.at(-1) ?? 0) &&
-          relative <= 3 &&
-          SETEXT_UNDERLINE.test(rest)
-        );
+        (relative > 3
+          ? paragraph
+          : !ATX_HEADING.test(rest) &&
+            !THEMATIC_BREAK.test(rest) &&
+            !HTML_BLOCK_START.test(rest) &&
+            // An empty block quote line (`>`, `> >`) holds no paragraph to continue (#1820 second read).
+            !/^(?:> *)+$/.test(rest) &&
+            // A setext underline under paragraph text makes it a heading, which leaves no
+            // paragraph either, but only where it is not lazy: indented to the innermost
+            // item, since an underline cannot be a lazy line, and below that it is the
+            // paragraph's text (#1820 second read, an overruled decline).
+            !(
+              paragraph &&
+              !markers &&
+              indent.length >= (items.at(-1) ?? 0) &&
+              relative <= 3 &&
+              SETEXT_UNDERLINE.test(rest)
+            ));
     }
   }
   return kept.join("\n");

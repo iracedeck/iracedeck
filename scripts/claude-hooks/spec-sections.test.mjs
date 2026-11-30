@@ -254,6 +254,13 @@ describe("the required sections", () => {
       expect(missingSpecParts([...BODY, quote("<!-- note -->") + "\n" + HEADER].join("\n\n"))).toEqual([]);
       // The header itself is a block quote, and still counts beside a quoted example.
       expect(missingSpecParts([HEADER, ...BODY, quote("~~~", HEADER.slice(2), "~~~")].join("\n\n"))).toEqual([]);
+      // A quoted fence runs at the depth it opened at (CodeRabbit on #1820): one `>` fewer is the outer
+      // quote, which ends the inner one and its fence, so the header there is read; at that depth it is not.
+      expect(missingSpecParts([...BODY, "> > ~~~text\n> > example\n" + HEADER].join("\n\n"))).toEqual([]);
+      expect(missingSpecParts([...BODY, "> > ~~~text\n> > example\n> " + HEADER].join("\n\n"))).toEqual(MISSING);
+      // A quoted fence a list item holds ends with the item, at a line indented less than it.
+      expect(missingSpecParts([...BODY, "- > ~~~text\n  > example\n" + HEADER].join("\n\n"))).toEqual([]);
+      expect(missingSpecParts([...BODY, "- > ~~~text\n  > example\n  " + HEADER].join("\n\n"))).toEqual(MISSING);
     });
 
     it("advances an indentation tab to the next tab stop, not by four columns", () => {
@@ -390,6 +397,15 @@ describe("the required sections", () => {
           [HEADER, "# T", "## Out of scope", "- item text\n#word\n  ```\n## Testing\n  ```"].join("\n\n"),
         ),
       ).toEqual([]);
+      // Four columns past its container a line is the paragraph's text, never a block start
+      // (CodeRabbit on #1820): `# text` there is no heading, so `x` continues it and the fence is the item's.
+      for (const deep of ["      # literal paragraph text", "      ***", "      <details>", "      >"])
+        expect(
+          missingSpecParts(
+            [HEADER, "# T", "## Out of scope", `- item\n${deep}\nx\n  ~~~text\n## Testing\n  ~~~`].join("\n\n"),
+          ),
+          deep,
+        ).toEqual([]);
       // After paragraph text it is a lazy continuation, and the item, with its fence, ends at `## Testing`.
       expect(
         missingSpecParts(
