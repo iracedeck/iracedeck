@@ -9,10 +9,12 @@ import { InstallReportV1Schema, UsageEnvelopeV1Schema } from "@iracedeck/usage-r
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createDayAggregate } from "./day-aggregate.js";
 import { USAGE_DEV_SEND_NOW_ENV } from "./dev-send-now.js";
+import { packEnvelope } from "./queue.js";
+import { sealDay } from "./seal.js";
 import { USAGE_ENDPOINT_ENV } from "./sender.js";
 import { DAY_MS } from "./time.js";
 import {
@@ -51,6 +53,21 @@ import {
   ID_C,
   json,
 } from "./usage-service-fakes.test-support.js";
+
+// Pass-through spies, so the preview's cache can be held to how often it seals and packs.
+vi.mock("./seal.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./seal.js")>();
+
+  return { ...actual, sealDay: vi.fn(actual.sealDay) };
+});
+vi.mock("./queue.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./queue.js")>();
+
+  return { ...actual, packEnvelope: vi.fn(actual.packEnvelope) };
+});
+
+const sealSpy = vi.mocked(sealDay);
+const packSpy = vi.mocked(packEnvelope);
 
 const VERSION = "3.11.0";
 const TODAY = "2026-11-30";
@@ -1369,6 +1386,97 @@ describe("preview (§6.2)", () => {
     await h.start();
 
     await expect(usagePreview.get()).resolves.toMatchObject({ status: { state: "off" } });
+  });
+
+  describe("the cache (the open pane asks every two seconds)", () => {
+    async function collecting(): Promise<Harness> {
+      const h = harness({
+        settings: ON,
+        file: { installId: ID_A, queue: { installReports: [aSealedReport(YESTERDAY, ID_A)], sessionReports: [] } },
+      });
+
+      await h.start();
+      sealSpy.mockClear();
+      packSpy.mockClear();
+
+      return h;
+    }
+
+    it("two previews with nothing changed in between seal and pack once", async () => {
+      const h = await collecting();
+
+      const first = await h.usage.service.preview();
+      const second = await h.usage.service.preview();
+
+      expect(sealSpy).toHaveBeenCalledTimes(1);
+      expect(packSpy).toHaveBeenCalledTimes(1);
+      expect(second).toEqual(first);
+      expect(first.today).toMatchObject({ installId: ID_A, date: TODAY });
+    });
+
+    it("a count rebuilds today's report, and it shows the count", async () => {
+      const h = await collecting();
+
+      await h.usage.service.preview();
+      h.sources.callout("spotter.clear");
+
+      const after = await h.usage.service.preview();
+
+      expect(sealSpy).toHaveBeenCalledTimes(2);
+      expect((after.today as { callouts: unknown[] }).callouts).toEqual([
+        { callout: "spotter.clear", length: "no-session", count: 1 },
+      ]);
+    });
+
+    it("a global settings change rebuilds it", async () => {
+      const h = await collecting();
+
+      await h.usage.service.preview();
+      h.settings.userWrites({ pressSoundVolume: 10 });
+      await h.usage.service.preview();
+
+      expect(sealSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it("a send rebuilds it: the queue and the last sent move", async () => {
+      const h = await collecting();
+
+      const before = await h.usage.service.preview();
+
+      await h.firstCheck();
+      sealSpy.mockClear();
+      packSpy.mockClear();
+
+      const after = await h.usage.service.preview();
+
+      expect(packSpy).toHaveBeenCalledTimes(1);
+      expect(before.nextSend).not.toBeNull();
+      expect(after.nextSend).toBeNull();
+      expect(after.lastSent?.date).toBe(TODAY);
+    });
+
+    it("a new UTC day rebuilds it under the new date", async () => {
+      const h = await collecting();
+
+      await h.usage.service.preview();
+      h.scheduler.advance(PAST_MIDNIGHT);
+
+      const after = await h.usage.service.preview();
+
+      expect(after.today).toMatchObject({ date: "2026-12-01" });
+      expect((after.nextSend as { installReports: Array<{ date: string }> }).installReports.map((r) => r.date)).toEqual(
+        [YESTERDAY, TODAY],
+      );
+    });
+
+    it("is not used while off", async () => {
+      const h = await collecting();
+
+      await h.usage.service.preview();
+      h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: false });
+
+      expect(await h.usage.service.preview()).toMatchObject({ status: { state: "off" }, nextSend: null, today: null });
+    });
   });
 });
 

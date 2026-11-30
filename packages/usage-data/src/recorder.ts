@@ -136,6 +136,7 @@ export class UsageRecorder implements UsageCounter {
   private dayEnd = 0;
   private traitTallies: TraitTallies = createTraitTallies();
   private dirty = false;
+  private revisionCount = 0;
 
   private readonly live = new Map<string, LiveContext>();
 
@@ -182,11 +183,13 @@ export class UsageRecorder implements UsageCounter {
   loadAggregate(aggregate: DayAggregate): void {
     this.day = normalizeDayAggregate(aggregate);
     this.reindex();
+    this.revisionCount += 1;
   }
 
   /** Adopt persisted trait tallies. */
   loadTraits(tallies: TraitTallies): void {
     this.traitTallies = structuredClone(tallies);
+    this.revisionCount += 1;
   }
 
   /** Drop today's counts and start the day over (opt-out, delete); the live contexts seed it again. */
@@ -194,13 +197,13 @@ export class UsageRecorder implements UsageCounter {
     this.day = createDayAggregate(utcDateOf(this.clock.now()));
     this.reindex();
     this.seedLiveContexts();
-    this.dirty = true;
+    this.changed();
   }
 
   /** Drop the trait tallies. */
   discardTraits(): void {
     this.traitTallies = createTraitTallies();
-    this.dirty = true;
+    this.changed();
   }
 
   /** Whether anything changed since {@link markClean}. */
@@ -210,6 +213,22 @@ export class UsageRecorder implements UsageCounter {
 
   markClean(): void {
     this.dirty = false;
+  }
+
+  /**
+   * A number that moves on every change to {@link aggregate} or
+   * {@link traits}, loads included, and on nothing else: equal revisions mean
+   * equal contents. Unlike the dirty flag, a persist does not reset it, so it
+   * keys the service's preview cache.
+   */
+  get revision(): number {
+    return this.revisionCount;
+  }
+
+  /** The day or the traits changed: dirty for the next persist, and a new revision. */
+  private changed(): void {
+    this.dirty = true;
+    this.revisionCount += 1;
   }
 
   /**
@@ -227,7 +246,7 @@ export class UsageRecorder implements UsageCounter {
     this.day = createDayAggregate(utcDateOf(now));
     this.reindex();
     this.seedLiveContexts();
-    this.dirty = true;
+    this.changed();
 
     if (this.onDayEnded) {
       try {
@@ -302,7 +321,7 @@ export class UsageRecorder implements UsageCounter {
         count: 1,
       });
 
-    this.dirty = true;
+    this.changed();
   }
 
   /** A dial rotation: its absolute ticks. */
@@ -329,7 +348,7 @@ export class UsageRecorder implements UsageCounter {
         ticks: amount,
       });
 
-    this.dirty = true;
+    this.changed();
   }
 
   /** A callout started on the Voice bus: its contract id when it is a known slug, otherwise `other`. */
@@ -346,7 +365,7 @@ export class UsageRecorder implements UsageCounter {
     if (entry) entry.count += 1;
     else this.add(this.day.callouts, this.calloutIndex, key, { callout, length, count: 1 });
 
-    this.dirty = true;
+    this.changed();
   }
 
   /**
@@ -386,7 +405,7 @@ export class UsageRecorder implements UsageCounter {
 
     if (simConnected) minutes.sim = Math.min(MINUTES_PER_DAY, minutes.sim + 1);
 
-    this.dirty = true;
+    this.changed();
   }
 
   /** The sim of a session that opened today. */
@@ -397,7 +416,7 @@ export class UsageRecorder implements UsageCounter {
 
     if (this.day.sim !== sim) {
       this.day.sim = sim;
-      this.dirty = true;
+      this.changed();
     }
   }
 
@@ -409,7 +428,7 @@ export class UsageRecorder implements UsageCounter {
 
     if (this.day.displayUnits !== units) {
       this.day.displayUnits = units;
-      this.dirty = true;
+      this.changed();
     }
   }
 
@@ -435,7 +454,7 @@ export class UsageRecorder implements UsageCounter {
     else byScheduled.push({ scheduled: length, count: 1 });
 
     this.traitTallies = tallySession(this.traitTallies, this.day.date, report);
-    this.dirty = true;
+    this.changed();
   }
 
   /** Never throws. */
@@ -488,7 +507,7 @@ export class UsageRecorder implements UsageCounter {
     if (entry) entry.count += 1;
     else this.add(this.day.errors, this.errorIndex, kind, { kind, count: 1 });
 
-    this.dirty = true;
+    this.changed();
   }
 
   private add<T>(list: T[], index: Map<string, T>, key: string, entry: T): void {
@@ -531,7 +550,7 @@ export class UsageRecorder implements UsageCounter {
       settings.values = { ...live.settings };
     }
 
-    this.dirty = true;
+    this.changed();
   }
 
   private seedLiveContexts(): void {

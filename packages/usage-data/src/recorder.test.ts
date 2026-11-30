@@ -208,6 +208,47 @@ describe("UsageRecorder — counts and the session length key", () => {
     expect(recorder.isDirty()).toBe(false);
   });
 
+  it("moves its revision on every change to the day or the traits, loads included, and never on markClean", () => {
+    const clock = createFakeClock();
+    const recorder = createRecorder(clock);
+    let seen = recorder.revision;
+    const moved = (): boolean => {
+      const changed = recorder.revision !== seen;
+
+      seen = recorder.revision;
+
+      return changed;
+    };
+
+    recorder.callout("spotter.clear");
+    expect(moved()).toBe(true);
+
+    recorder.markClean();
+    expect(moved()).toBe(false);
+
+    recorder.noteSim("iracing");
+    expect(moved()).toBe(true);
+    // The same sim again changes nothing.
+    recorder.noteSim("iracing");
+    expect(moved()).toBe(false);
+
+    recorder.sessionReported(report());
+    expect(moved()).toBe(true);
+
+    recorder.loadAggregate(createDayAggregate("2026-11-30"));
+    expect(moved()).toBe(true);
+
+    recorder.loadTraits(recorder.traits);
+    expect(moved()).toBe(true);
+
+    recorder.discardDay();
+    expect(moved()).toBe(true);
+
+    clock.advance(24 * 60 * 60 * 1000);
+    recorder.rollIfDayChanged();
+    expect(moved()).toBe(true);
+  });
+
   it("its aggregate is always valid persisted state", () => {
     const recorder = createRecorder(createFakeClock());
 

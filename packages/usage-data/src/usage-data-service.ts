@@ -57,6 +57,7 @@ import {
   USAGE_DATA_ENABLED_KEY,
   type UsageDataPreview,
   type UsageDataState,
+  type UsageDataStatus,
 } from "@iracedeck/app-constants";
 import type { ILogger } from "@iracedeck/logger";
 import { silentLogger } from "@iracedeck/logger";
@@ -81,10 +82,11 @@ import {
   queueInstallReport,
   queueSessionReport,
   removeSent,
+  type UsageQueue,
 } from "./queue.js";
 import { UsageRecorder } from "./recorder.js";
 import { systemScheduler, type UsageScheduler, type UsageTimer } from "./scheduler.js";
-import { readSealInputs, sealDay } from "./seal.js";
+import { readSealInputs, sealDay, type SealInputs } from "./seal.js";
 import { createUsageSender, type EndpointResolution, resolveUsageEndpoint, type SendOutcome } from "./sender.js";
 import { SessionCapture } from "./session-capture.js";
 import { globalSettingsPort, type UsageSettingsPort } from "./settings-port.js";
@@ -176,7 +178,13 @@ export interface UsageDataService {
   reset(): Promise<void>;
   /** Delete my data (§5.7): queue the erase and send it at once. Resolves after that attempt. Never rejects. */
   erase(): Promise<void>;
-  /** What "See exactly what's sent" shows (§6.2). Never rejects. */
+  /**
+   * What "See exactly what's sent" shows (§6.2). Never rejects. The open pane
+   * asks every two seconds, so a collecting preview is cached and sealed and
+   * packed again only when something it reads changed: today's counts or
+   * traits, the queue, the last sent, the status, the date or the seal's
+   * other inputs.
+   */
   preview(): Promise<UsageDataPreview>;
   /**
    * The exit flush: close an open session (queueing its report), write the
@@ -192,6 +200,35 @@ export interface UsageDataService {
 }
 
 type Phase = "idle" | "starting" | "running" | "inactive";
+
+/**
+ * What a collecting preview is built from: equal keys build equal previews.
+ * The recorder's revision stands for today's aggregate and the traits; the
+ * queue and the last sent are compared by identity, since every change
+ * replaces them; the seal's other inputs (the global settings, the voice
+ * pack, the units, the build) by value.
+ */
+interface PreviewKey {
+  readonly revision: number;
+  readonly queue: UsageQueue;
+  readonly lastSent: UsageState["lastSent"];
+  readonly installId: string;
+  readonly date: string;
+  readonly status: UsageDataStatus;
+  readonly inputs: Omit<SealInputs, "installId" | "traits" | "logger">;
+}
+
+function samePreviewKey(a: PreviewKey, b: PreviewKey): boolean {
+  return (
+    a.revision === b.revision &&
+    a.queue === b.queue &&
+    a.lastSent === b.lastSent &&
+    a.installId === b.installId &&
+    a.date === b.date &&
+    isDeepStrictEqual(a.status, b.status) &&
+    isDeepStrictEqual(a.inputs, b.inputs)
+  );
+}
 
 const UNREADABLE = Symbol("unreadable");
 
@@ -233,6 +270,8 @@ class Service implements UsageDataService {
   private stopped = false;
   private lastPersistAt = 0;
   private loggedNoEndpoint = false;
+  /** The last collecting preview and what it was built from (see {@link preview}). */
+  private previewCache: { readonly key: PreviewKey; readonly preview: UsageDataPreview } | null = null;
 
   private chain: Promise<void> = Promise.resolve();
   private minuteTimer: UsageTimer | null = null;
@@ -952,25 +991,50 @@ class Service implements UsageDataService {
     const lastSent = this.state.lastSent === null ? null : { ...this.state.lastSent };
 
     if (state !== "collecting" || this.state.installId === null) {
+      this.previewCache = null;
+
       return { status, nextSend: null, today: null, lastSent };
     }
+
+    const inputs = readSealInputs(this.sources, this.sim, this.settings, {
+      installId: this.state.installId,
+      traits: this.recorder.traits,
+      logger: this.logger,
+    });
+    const key: PreviewKey = {
+      revision: this.recorder.revision,
+      queue: this.state.queue,
+      lastSent: this.state.lastSent,
+      installId: this.state.installId,
+      date: this.today(),
+      status,
+      inputs: {
+        build: inputs.build,
+        globalSettings: inputs.globalSettings,
+        bindingKeys: inputs.bindingKeys,
+        voicePack: inputs.voicePack,
+        displayUnits: inputs.displayUnits,
+        nativeAddons: inputs.nativeAddons,
+      },
+    };
+
+    // The open pane asks every two seconds; seal and pack only when something they read changed.
+    if (this.previewCache !== null && samePreviewKey(this.previewCache.key, key)) return this.previewCache.preview;
 
     let today: InstallReportV1 | null = null;
 
     try {
-      today = sealDay(
-        this.recorder.aggregate,
-        readSealInputs(this.sources, this.sim, this.settings, {
-          installId: this.state.installId,
-          traits: this.recorder.traits,
-          logger: this.logger,
-        }),
-      );
+      today = sealDay(this.recorder.aggregate, inputs);
     } catch (error: unknown) {
       this.logger.debug(`Usage data: building today's preview failed: ${describeError(error)}`);
     }
 
-    return { status, nextSend: packEnvelope(this.state.queue)?.envelope ?? null, today, lastSent };
+    const preview = { status, nextSend: packEnvelope(this.state.queue)?.envelope ?? null, today, lastSent };
+
+    // The compared inputs are snapshotted, so a source that changes an object in place still misses.
+    this.previewCache = { key: { ...key, inputs: structuredClone(key.inputs) }, preview };
+
+    return preview;
   }
 
   /** Hand the state to the store (debounced by it). Only while running: an inactive run never writes. */
