@@ -36,8 +36,8 @@ const SHARED_TABLE = ["buses"];
 /** The three injected read-only dependencies the facade keeps for its own lines and `describeState`. */
 const INJECTED = ["logger", "getActiveVoice", "getFrameOptions"];
 
-/** The session-change clear's unsubscribe, released by `dispose`. */
-const LIFECYCLE = ["unsubscribeSessionChanged"];
+/** The context edges' one unsubscribe (issue #1759), released by `dispose`. */
+const LIFECYCLE = ["unsubscribeContextEdges"];
 
 const ALLOWED = [...MODULE_INSTANCES, ...SHARED_TABLE, ...INJECTED, ...LIFECYCLE].sort();
 
@@ -76,7 +76,7 @@ afterEach(() => {
 });
 
 describe("ScenarioEngine stays a thin facade", () => {
-  it("declares no field beyond the module instances, the shared bus table, the three injected dependencies and the session-change unsubscribe", () => {
+  it("declares no field beyond the module instances, the shared bus table, the three injected dependencies and the context edges' unsubscribe", () => {
     expect(declaredFields()).toEqual(ALLOWED);
   });
 
@@ -89,5 +89,44 @@ describe("ScenarioEngine stays a thin facade", () => {
     });
 
     expect(Object.keys(engine).sort()).toEqual(ALLOWED);
+  });
+
+  it("keeps the field count it had before the context edges (issue #1759): one disposer replaced another", () => {
+    expect(ALLOWED).toHaveLength(15);
+  });
+});
+
+describe("the context edges' lifecycle (issue #1759)", () => {
+  const EDGES = ["session.changed", "sim.liveViewChanged", "sim.pauseChanged"] as const;
+
+  /** A bus that only counts the live handlers per event. */
+  function countingBus(): { bus: IEventBus; live: (name: string) => number } {
+    const handlers = new Map<string, Set<unknown>>();
+    const bus = {
+      subscribe: (name: string, handler: unknown) => {
+        const set = handlers.get(name) ?? new Set();
+        handlers.set(name, set);
+        set.add(handler);
+
+        return () => {
+          set.delete(handler);
+        };
+      },
+      unsubscribe: () => {},
+      publish: () => {},
+    } as unknown as IEventBus;
+
+    return { bus, live: (name) => handlers.get(name)?.size ?? 0 };
+  }
+
+  it("the engine subscribes each of the three edges once, and dispose unsubscribes all three", () => {
+    const { bus, live } = countingBus();
+    initializeAudioScenarios(bus, createFakeAudio(), { clips: [], ambientLoop: "", ticks: { open: "", close: "" } });
+
+    expect(EDGES.map(live)).toEqual([1, 1, 1]);
+
+    _resetAudioScenarios();
+
+    expect(EDGES.map(live)).toEqual([0, 0, 0]);
   });
 });

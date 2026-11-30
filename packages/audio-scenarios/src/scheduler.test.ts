@@ -791,7 +791,7 @@ describe("a session change", () => {
     h.finish();
     vi.mocked(logger.debug).mockClear();
 
-    h.scheduler.clearQueuesForSessionChange();
+    h.scheduler.clearForContextChange("session changed");
 
     expect(h.waiting()).toEqual([]);
     expect(h.waiting(AudioBus.Background)).toEqual([]);
@@ -809,8 +809,8 @@ describe("a session change", () => {
     h.define({ id: "a", weight: 10, queueable: true, resumable: true });
     h.define({ id: "b", weight: 20, interrupt: true });
     h.fire("a");
-    expect(h.starts.at(-1)?.sessionGeneration).toBe(0);
-    h.scheduler.clearQueuesForSessionChange();
+    expect(h.starts.at(-1)?.contextGeneration).toBe(0);
+    h.scheduler.clearForContextChange("session changed");
     h.calls.length = 0;
 
     h.fire("b");
@@ -820,7 +820,7 @@ describe("a session change", () => {
       ["takeBus", "b"],
     ]);
     expect(h.waiting()).toEqual([]);
-    expect(h.starts.at(-1)?.sessionGeneration).toBe(1);
+    expect(h.starts.at(-1)?.contextGeneration).toBe(1);
     expect(logged("debug")).toContain('Scenario "a" dropped — session changed');
   });
 
@@ -947,7 +947,7 @@ describe("the frame preview", () => {
     h.fire("a");
     expect(h.scheduler.playFramePreview("radio", 500)).toBe("bus-busy");
     h.fire("b");
-    h.scheduler.clearQueuesForSessionChange();
+    h.scheduler.clearForContextChange("session changed");
     h.finish();
     expect(h.active()).toBeNull();
     h.scheduler.acquireFocus(AudioBus.Voice, "spotter", 50);
@@ -1043,7 +1043,7 @@ describe("a clip fire", () => {
 
   it("takes an idle bus with the clips as play ops on Voice — no frame, no cut tail, no event — and logs the id", () => {
     const h = harness();
-    h.scheduler.clearQueuesForSessionChange();
+    h.scheduler.clearForContextChange("session changed");
     vi.setSystemTime(7000);
 
     expect(h.scheduler.playClips("clips", CLIPS, SKIP)).toBe("playing");
@@ -1062,7 +1062,7 @@ describe("a clip fire", () => {
       sourceStart: 0,
       prerollCount: 0,
       event: null,
-      sessionGeneration: 1,
+      contextGeneration: 1,
       // Its own start (issue #1681): never stashed, so never read.
       dueAt: 7000,
       cutTail: [],
@@ -1374,7 +1374,7 @@ describe("a clip fire that interrupts", () => {
     const h = harness();
     h.define({ id: "line", weight: 50, queueable: true });
     h.fire("line");
-    h.scheduler.clearQueuesForSessionChange();
+    h.scheduler.clearForContextChange("session changed");
 
     expect(h.scheduler.playClips("ack", CLIPS, ACK)).toBe("playing");
 
@@ -1429,5 +1429,392 @@ describe("a clip fire that interrupts", () => {
     h.scheduler.playClips("radio-check", CLIPS, { weight: 50, whenBusy: "skip", onComplete });
     expect(h.starts.at(-1)?.onSettled).toBe(onComplete);
     expect(onComplete).not.toHaveBeenCalled();
+  });
+});
+
+// ─── the context edges: a pause and a live-view exit (issue #1759) ──────────
+
+describe("a pause (issue #1759)", () => {
+  const ACK = { weight: 50, whenBusy: "interrupt" } as const;
+
+  it("cuts the playing fire on every bus, never stashing it, and plays nothing after the cut", () => {
+    const h = harness();
+    h.define({ id: "line", queueable: true, resumable: true });
+    h.define({ id: "bg", bus: AudioBus.Background });
+    h.fire("line");
+    h.fire("bg");
+    h.calls.length = 0;
+    vi.mocked(logger.debug).mockClear();
+
+    h.scheduler.cutForPause();
+
+    // Cancelled — playback's cut stops every channel the fire used and plays
+    // no tail — and nothing takes either bus afterwards.
+    expect(h.calls).toEqual([
+      ["cancel", "line"],
+      ["cancel", "bg"],
+    ]);
+    expect(h.active()).toBeNull();
+    expect(h.active(AudioBus.Background)).toBeNull();
+    expect(h.waiting()).toEqual([]);
+    expect(logged("debug")).toEqual(['Scenario "line" cut — sim paused', 'Scenario "bg" cut — sim paused']);
+  });
+
+  it("clears every queue and stash, kept fires included, each logged `sim paused`, and cancels an armed hold", () => {
+    const h = harness();
+    h.define({ id: "mark", pendingHoldMs: 300 });
+    h.define({ id: "lap", queueable: true, keepOnLiveViewExit: true });
+    h.define({ id: "chatter", weight: 10, queueable: true });
+    h.define({ id: "bg-line", queueable: true, bus: AudioBus.Background });
+    h.define({ id: "bg", bus: AudioBus.Background });
+    h.fire("mark");
+    h.fire("lap");
+    h.fire("chatter");
+    h.fire("bg");
+    h.fire("bg-line");
+    h.finish();
+    expect(h.buses.get(AudioBus.Voice).schedule.holdTimer).not.toBeNull();
+    vi.mocked(logger.debug).mockClear();
+
+    h.scheduler.cutForPause();
+
+    expect(h.waiting()).toEqual([]);
+    expect(h.waiting(AudioBus.Background)).toEqual([]);
+    expect(h.buses.get(AudioBus.Voice).schedule.holdTimer).toBeNull();
+    expect(logged("debug")).toEqual([
+      'Scenario "bg" cut — sim paused',
+      'Scenario "lap" dropped — sim paused',
+      'Scenario "chatter" dropped — sim paused',
+      'Scenario "bg-line" dropped — sim paused',
+    ]);
+  });
+
+  it("keeps a held focus floor", () => {
+    const h = harness();
+    h.scheduler.acquireFocus(AudioBus.Voice, "spotter", 70);
+
+    h.scheduler.cutForPause();
+
+    expect(h.buses.get(AudioBus.Voice).schedule.focus).toEqual({ ownerId: "spotter", floor: 70 });
+  });
+
+  it("refuses every fire while paused and queues none — a fresh fire, a queueable one and a heavy interrupt alike", () => {
+    const h = harness();
+    h.define({ id: "line", queueable: true });
+    h.define({ id: "meatball", weight: 100, interrupt: true });
+    h.scheduler.cutForPause();
+    h.calls.length = 0;
+    vi.mocked(logger.debug).mockClear();
+
+    h.fire("line");
+    h.fire("meatball");
+
+    expect(h.calls).toEqual([]);
+    expect(h.active()).toBeNull();
+    expect(h.waiting()).toEqual([]);
+    expect(logged("debug")).toEqual([
+      'Scenario "line" refused — sim paused',
+      'Scenario "meatball" refused — sim paused',
+    ]);
+  });
+
+  it("refuses before anything else is decided: no expansion, no gate, no cooldown stamp", () => {
+    const h = harness();
+    const entry = h.define({ id: "a", cooldown: 1000, speakGate: gate(h, "a", true) });
+    h.scheduler.cutForPause();
+
+    h.fire("a");
+
+    expect(h.calls).toEqual([]);
+    expect(entry.lastFireAt).toBe(0);
+  });
+
+  it("still plays a clip list (a key ack, the radio check) and the frame preview — the driver's own sounds", () => {
+    const h = harness();
+    h.scheduler.cutForPause();
+
+    expect(h.scheduler.playClips("ack", ["voice/v1/pit-crew/track-calls-on.mp3"], ACK)).toBe("playing");
+    expect(h.active()?.id).toBe("ack");
+
+    h.finish();
+
+    expect(h.scheduler.playFramePreview("radio", 500)).toBe("playing");
+    expect(h.active()?.id).toBe(FRAME_PREVIEW_ID);
+  });
+
+  it("cuts a clip list playing when it comes", () => {
+    const h = harness();
+    h.scheduler.playClips("ack", ["voice/v1/pit-crew/track-calls-on.mp3"], ACK);
+    h.calls.length = 0;
+
+    h.scheduler.cutForPause();
+
+    expect(h.calls).toEqual([["cancel", "ack"]]);
+    expect(h.active()).toBeNull();
+  });
+
+  it("is in force before the cut, so a completion the cut runs cannot start a callout", () => {
+    const h = harness();
+    h.define({ id: "line" });
+    h.scheduler.playFramePreview("radio", 500, () => h.fire("line"));
+    // The fake playback does not settle a cut fire; this one does, as
+    // `Playback.cancelActiveFire` runs the cut fire's `onSettled`.
+    const deps = (h.scheduler as unknown as { deps: SchedulerDeps }).deps;
+    const cancel = deps.playback.cancelActiveFire;
+    deps.playback.cancelActiveFire = (bus: AudioBus) => {
+      const settled = h.buses.peek(bus)?.transport.active?.onSettled;
+      cancel(bus);
+      settled?.();
+    };
+    vi.mocked(logger.debug).mockClear();
+
+    h.scheduler.cutForPause();
+
+    expect(h.active()).toBeNull();
+    expect(logged("debug")).toContain('Scenario "line" refused — sim paused');
+  });
+
+  it("after the resume nothing replays and the next fire plays", () => {
+    const h = harness();
+    h.define({ id: "line", queueable: true });
+    h.define({ id: "next" });
+    h.fire("line");
+    h.scheduler.cutForPause();
+    h.fire("line");
+    h.calls.length = 0;
+
+    h.scheduler.endPause();
+
+    expect(h.calls).toEqual([]);
+    expect(h.waiting()).toEqual([]);
+
+    h.fire("next");
+
+    expect(h.active()?.id).toBe("next");
+  });
+
+  it("a resume with no pause changes nothing", () => {
+    const h = harness();
+    vi.mocked(logger.debug).mockClear();
+
+    h.scheduler.endPause();
+
+    expect(h.scheduler.describeContext()).toEqual({ paused: false, contextGeneration: 0, lastContextChange: null });
+    expect(logged("debug")).toEqual([]);
+  });
+
+  it("describeContext reports the flag, the generation and the last bump's reason", () => {
+    const h = harness();
+
+    h.scheduler.clearForContextChange("live view left");
+    h.scheduler.cutForPause();
+
+    expect(h.scheduler.describeContext()).toEqual({
+      paused: true,
+      contextGeneration: 2,
+      lastContextChange: "sim paused",
+    });
+
+    h.scheduler.endPause();
+
+    expect(h.scheduler.describeContext()).toEqual({
+      paused: false,
+      contextGeneration: 2,
+      lastContextChange: "sim paused",
+    });
+  });
+});
+
+describe("leaving the live view (issue #1759)", () => {
+  const ACK = { weight: 50, whenBusy: "interrupt" } as const;
+
+  it("drops a line queued 2 s earlier, inside its max wait (the #1702 case), and a stash, each logged `live view left`", () => {
+    const h = harness();
+    h.define({ id: "position", queueable: true });
+    h.define({ id: "playing", queueable: true });
+    h.define({ id: "lap", weight: 70, interrupt: true });
+    h.fire("playing");
+    h.fire("lap"); // cuts "playing", which is stashed
+    h.fire("position");
+    expect(h.waiting()).toEqual(["playing", "position"]);
+    vi.advanceTimersByTime(2000);
+    vi.mocked(logger.debug).mockClear();
+
+    h.scheduler.clearForContextChange("live view left");
+
+    expect(h.waiting()).toEqual([]);
+    expect(logged("debug")).toEqual([
+      'Scenario "playing" dropped — live view left',
+      'Scenario "position" dropped — live view left',
+    ]);
+  });
+
+  it("lets the playing line finish, and nothing it left waiting plays after it", () => {
+    const h = harness();
+    h.define({ id: "lap", queueable: true });
+    h.define({ id: "position", queueable: true });
+    h.fire("lap");
+    h.fire("position");
+    h.calls.length = 0;
+
+    h.scheduler.clearForContextChange("live view left");
+
+    expect(h.calls).toEqual([]);
+    expect(h.active()?.id).toBe("lap");
+
+    h.finish();
+
+    expect(h.active()).toBeNull();
+  });
+
+  it("drops the playing line unstashed when an ack cuts it after the edge", () => {
+    const h = harness();
+    h.define({ id: "lap", queueable: true, resumable: true });
+    h.fire("lap");
+    h.scheduler.clearForContextChange("live view left");
+    vi.mocked(logger.debug).mockClear();
+
+    expect(h.scheduler.playClips("ack", ["voice/v1/pit-crew/track-calls-on.mp3"], ACK)).toBe("playing");
+
+    expect(h.active()?.id).toBe("ack");
+    expect(h.waiting()).toEqual([]);
+    expect(logged("debug")).toContain('Scenario "lap" dropped — live view left');
+  });
+
+  it("a kept fire waiting through it stays, and plays when the playing line finishes", () => {
+    const h = harness();
+    h.define({ id: "lap", weight: 50, queueable: true, keepOnLiveViewExit: true });
+    h.define({ id: "result", weight: 10, queueable: true, keepOnLiveViewExit: true });
+    h.define({ id: "chatter", weight: 20, queueable: true });
+    h.fire("lap");
+    h.fire("result");
+    h.fire("chatter");
+    vi.mocked(logger.debug).mockClear();
+
+    h.scheduler.clearForContextChange("live view left");
+
+    expect(h.waiting()).toEqual(["result"]);
+    expect(logged("debug")).toEqual(['Scenario "chatter" dropped — live view left']);
+
+    h.finish();
+
+    expect(h.active()?.id).toBe("result");
+  });
+
+  it("a kept stash stays; a kept fire playing and cut after the edge is stashed as before", () => {
+    const h = harness();
+    h.define({ id: "lap", weight: 10, queueable: true, keepOnLiveViewExit: true });
+    h.define({ id: "cutter", weight: 20, interrupt: true });
+    h.fire("lap");
+    h.scheduler.clearForContextChange("live view left");
+
+    h.fire("cutter");
+
+    expect(h.active()?.id).toBe("cutter");
+    expect(h.waiting()).toEqual(["lap"]);
+
+    h.scheduler.clearForContextChange("live view left");
+
+    expect(h.waiting()).toEqual(["lap"]);
+  });
+
+  it("a kept fire cut after a live-view exit and then a session change is dropped as `session changed`", () => {
+    const h = harness();
+    h.define({ id: "lap", weight: 10, queueable: true, keepOnLiveViewExit: true });
+    h.define({ id: "cutter", weight: 20, interrupt: true });
+    h.fire("lap");
+    h.scheduler.clearForContextChange("live view left");
+    h.scheduler.clearForContextChange("session changed");
+    vi.mocked(logger.debug).mockClear();
+
+    h.fire("cutter");
+
+    expect(h.waiting()).toEqual([]);
+    expect(logged("debug")).toContain('Scenario "lap" dropped — session changed');
+  });
+
+  it("a fire started before any bump is dropped with the first bump's reason when cut after it", () => {
+    const h = harness();
+    h.define({ id: "line", weight: 10, queueable: true });
+    h.define({ id: "cutter", weight: 20, interrupt: true });
+    h.fire("line");
+    expect(h.starts.at(-1)?.contextGeneration).toBe(0);
+    h.scheduler.clearForContextChange("live view left");
+    h.scheduler.clearForContextChange("session changed");
+    vi.mocked(logger.debug).mockClear();
+
+    h.fire("cutter");
+
+    expect(h.starts.at(-1)?.contextGeneration).toBe(2);
+    expect(logged("debug")).toContain('Scenario "line" dropped — live view left');
+    expect(h.waiting()).toEqual([]);
+  });
+
+  it("a fire that starts after the bump is stashed as usual when cut", () => {
+    const h = harness();
+    h.define({ id: "line", weight: 10, queueable: true });
+    h.define({ id: "cutter", weight: 20, interrupt: true });
+    h.scheduler.clearForContextChange("live view left");
+    h.fire("line");
+
+    h.fire("cutter");
+
+    expect(h.waiting()).toEqual(["line"]);
+  });
+
+  it("a kept fire past its maxQueueWaitMs is still dropped as expired, and a session change drops one inside it", () => {
+    const h = harness();
+    h.define({ id: "playing", weight: 50 });
+    h.define({ id: "result", weight: 10, queueable: true, keepOnLiveViewExit: true });
+    h.define({ id: "result-2", weight: 10, queueable: true, keepOnLiveViewExit: true });
+    h.fire("playing");
+    h.fire("result");
+    h.scheduler.clearForContextChange("live view left");
+    expect(h.waiting()).toEqual(["result"]);
+    vi.advanceTimersByTime(8001);
+    vi.mocked(logger.debug).mockClear();
+
+    h.finish();
+
+    expect(h.active()).toBeNull();
+    expect(logged("debug")).toEqual(['Scenario "result" dropped — waited 8001 ms (max 8000 ms)']);
+
+    h.fire("playing");
+    h.fire("result-2");
+    h.scheduler.clearForContextChange("live view left");
+    expect(h.waiting()).toEqual(["result-2"]);
+    vi.mocked(logger.debug).mockClear();
+
+    h.scheduler.clearForContextChange("session changed");
+
+    expect(h.waiting()).toEqual([]);
+    expect(logged("debug")).toEqual(['Scenario "result-2" dropped — session changed']);
+  });
+
+  it("cancels an armed hold, and drains a kept fire the hold would have stranded on the idle bus", () => {
+    const h = harness();
+    h.define({ id: "mark", pendingHoldMs: 300 });
+    h.define({ id: "result", weight: 10, queueable: true, keepOnLiveViewExit: true });
+    h.fire("mark");
+    h.fire("result");
+    h.finish();
+    expect(h.active()).toBeNull();
+    expect(h.buses.get(AudioBus.Voice).schedule.holdTimer).not.toBeNull();
+
+    h.scheduler.clearForContextChange("live view left");
+
+    expect(h.buses.get(AudioBus.Voice).schedule.holdTimer).toBeNull();
+    expect(h.active()?.id).toBe("result");
+  });
+
+  it("is not a pause: nothing is refused after it", () => {
+    const h = harness();
+    h.define({ id: "brief" });
+    h.scheduler.clearForContextChange("live view left");
+
+    h.fire("brief");
+
+    expect(h.active()?.id).toBe("brief");
+    expect(h.scheduler.describeContext().paused).toBe(false);
   });
 });

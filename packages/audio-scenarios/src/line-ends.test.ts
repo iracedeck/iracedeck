@@ -92,7 +92,7 @@ function fire(
     pauseTimer: null,
     usedChannels: new Set(),
     event: null,
-    sessionGeneration: 0,
+    contextGeneration: 0,
     dueAt: 0,
     cutTail: [],
     ended: false,

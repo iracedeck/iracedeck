@@ -53,6 +53,7 @@ import type { IEventBus, SimEventName } from "@iracedeck/event-bus";
 import type { ILogger } from "@iracedeck/logger";
 import { silentLogger } from "@iracedeck/logger";
 
+import { subscribeContextEdges } from "./context-edges.js";
 import { ContractRegistry } from "./contract-registry.js";
 import type { ResolvedStep, Scenario, ScenarioContract, VocabularyResolver } from "./dsl.js";
 import { resolveStep } from "./dsl.js";
@@ -67,7 +68,7 @@ import { OnceWarnings } from "./once-warnings.js";
 import { PendingQueue } from "./pending-queue.js";
 import { Playback } from "./playback.js";
 import { PoolStore } from "./pool-store.js";
-import { Scheduler } from "./scheduler.js";
+import { Scheduler, type SchedulerContextState } from "./scheduler.js";
 import type { CompiledVoiceScript } from "./script-compiler.js";
 import { ScriptSet } from "./script-set.js";
 import { isStatePartError, readStatePart, type StatePartError } from "./state-part.js";
@@ -273,6 +274,13 @@ export type ScenarioEngineState = {
    * script pools' no-repeat trackers, at a key press.
    */
   scriptsDirty: boolean;
+  /**
+   * The context edges as the scheduler last heard them (issue #1759):
+   * `paused` while every fire is refused for a paused sim, the context
+   * generation (bumped by every session change, live-view exit and pause),
+   * and the reason of the last bump — `null` before the first.
+   */
+  context: SchedulerContextState;
   /** One row per audio bus, in the `AudioBus` enum's order — a bus nothing has used yet reads as idle. */
   buses: Array<{
     /** The `AudioBus` member's name (`"Voice"`). */
@@ -542,7 +550,7 @@ export interface IScenarioEngine {
  * sequence of module calls — the registration sequence, `defineVar` then
  * mark dirty, `setScripts`' reset then compile, `dispose`'s order. It holds
  * no state of its own beyond the module instances, the one bus table, its
- * three injected read-only dependencies and the session-change unsubscribe;
+ * three injected read-only dependencies and the context edges' unsubscribe;
  * `interpreter-facade.test.ts` fails on the first field added here instead
  * of in the module that owns its concern.
  */
@@ -591,8 +599,9 @@ class ScenarioEngine implements IScenarioEngine {
   private readonly expansion: Expansion;
   /**
    * The arbitration (`Scheduler`): every bus's queue, focus floor and hold,
-   * the session generation, the gate and the commit, the bus take through
-   * `playback`, the frame preview, `stopAll` and the focus calls.
+   * the context state (generation, pause), the gate and the commit, the bus
+   * take through `playback`, the frame preview, `stopAll` and the focus
+   * calls.
    */
   private readonly scheduler: Scheduler;
   /**
@@ -613,8 +622,12 @@ class ScenarioEngine implements IScenarioEngine {
    * says so again.
    */
   private readonly warnings = new OnceWarnings();
-  /** Unsubscribes the session-change clear; called by `dispose`. */
-  private readonly unsubscribeSessionChanged: () => void;
+  /**
+   * Unsubscribes the three context edges (`session.changed`,
+   * `sim.liveViewChanged`, `sim.pauseChanged`; issue #1759); called by
+   * `dispose`.
+   */
+  private readonly unsubscribeContextEdges: () => void;
 
   constructor(
     eventBus: IEventBus,
@@ -670,18 +683,19 @@ class ScenarioEngine implements IScenarioEngine {
       expansion: this.expansion,
       playback: this.playback,
     });
-    // Subscribed here, before any contract can register, so that on a
-    // `session.changed` it runs FIRST (the bus dispatches in subscription
-    // order) — the session-start and race-start lines that fire on that
-    // event are deferred into an already-cleared queue, not cleared by it.
-    // A redefined contract unsubscribes and subscribes again, behind this.
-    // The plugin's engine lives as long as the plugin; `dispose` is for a
-    // reset (`_resetAudioScenarios`) that builds another on the same bus.
-    // The two modules that subscribe are built after it, and subscribe only
-    // at a registration.
-    this.unsubscribeSessionChanged = eventBus.subscribe("session.changed", () =>
-      this.scheduler.clearQueuesForSessionChange(),
-    );
+    // The context edges (issue #1759) are subscribed here, before any
+    // contract can register, so that on a `session.changed`, a
+    // `sim.liveViewChanged` or a `sim.pauseChanged` they run FIRST (the bus
+    // dispatches in subscription order) — the session-start and race-start
+    // lines that fire on a session change are deferred into an
+    // already-cleared queue, not cleared by it. A redefined contract
+    // unsubscribes and subscribes again, behind this; a catalog engine
+    // registers with `registerPitCrew`, after the engine is built. The
+    // plugin's engine lives as long as the plugin; `dispose` is for a reset
+    // (`_resetAudioScenarios`) that builds another on the same bus. The two
+    // modules that subscribe are built after it, and subscribe only at a
+    // registration.
+    this.unsubscribeContextEdges = subscribeContextEdges(eventBus, this.scheduler);
     this.triggers = new Triggers(eventBus, logger, { contracts: this.registry, scheduler: this.scheduler });
     this.lineEnds = new LineEnds(eventBus, logger, buses, {
       contracts: this.registry,
@@ -692,15 +706,15 @@ class ScenarioEngine implements IScenarioEngine {
   }
 
   /**
-   * Detach the engine from the event bus and stop its timers: the
-   * session-change clear, every `endsOn` subscription, every contract's
+   * Detach the engine from the event bus and stop its timers: the three
+   * context edges, every `endsOn` subscription, every contract's
    * subscription and pending
    * `triggerDelay` / `settle` timer, and every bus's pending hold. Without
    * it, a second engine on the same bus would run alongside the first —
    * one `session.changed` clearing twice (issue #1185).
    */
   dispose(): void {
-    this.unsubscribeSessionChanged();
+    this.unsubscribeContextEdges();
     this.lineEnds.dispose();
     this.triggers.detachAll();
     this.scheduler.clearHolds();
@@ -849,6 +863,7 @@ class ScenarioEngine implements IScenarioEngine {
       // The accessor itself rather than `Expansion`'s `frameOptions()`, which logs a throw.
       frameOptions: readStatePart(() => ({ ...this.getFrameOptions() })),
       scriptsDirty: this.scripts.dirty,
+      context: this.scheduler.describeContext(),
       // `peek`, not `get`: a read creates no state.
       buses: audioBuses().map((bus) => describeBus(bus, this.buses.peek(bus))),
       contracts: [...this.registry.entries.values()]
