@@ -1,5 +1,6 @@
 import type { IEventBus } from "@iracedeck/event-bus";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
+import type { ILogger } from "@iracedeck/logger";
 import { classifySession } from "@iracedeck/sim-events-iracing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -629,6 +630,26 @@ describe("sim.pauseChanged", () => {
 
     hoisted.playOnChannel.mockClear();
     vi.advanceTimersByTime(5000);
+    expect(hoisted.playOnChannel).not.toHaveBeenCalled();
+  });
+
+  it("a pause before the audio service is up stops the loop and sets the flag, logging the failed stop at debug", () => {
+    const debug = vi.fn();
+    const logger = { debug } as unknown as ILogger;
+    registerRadarEngine(hoisted.bus, radarDeps({ logger }));
+    setRadarEnabled(true);
+    hoisted.publishRadar("left");
+    expect(readRadarDebugState().ticking).toBe(true);
+    hoisted.getAudio.mockImplementationOnce(() => {
+      throw new Error("audio service not initialised");
+    });
+
+    expect(() => hoisted.publishPause(true)).not.toThrow();
+
+    expect(readRadarDebugState()).toMatchObject({ ticking: false, simPaused: true, visualState: "left" });
+    expect(debug).toHaveBeenCalledWith("Radar stop on pause failed: Error: audio service not initialised");
+    hoisted.playOnChannel.mockClear();
+    vi.advanceTimersByTime(2000);
     expect(hoisted.playOnChannel).not.toHaveBeenCalled();
   });
 

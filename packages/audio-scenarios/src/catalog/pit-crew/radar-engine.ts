@@ -19,6 +19,7 @@
  */
 import { AudioChannel, getAudio } from "@iracedeck/audio-service";
 import type { IEventBus, SessionClass, SimEventOf } from "@iracedeck/event-bus";
+import type { ILogger } from "@iracedeck/logger";
 import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 
 export type RadarVisualState = "clear" | "left" | "right" | "both" | "two-left" | "two-right";
@@ -99,6 +100,11 @@ export type RadarDeps = {
    * it was never initialised.
    */
   getSessionClass: () => SessionClass | null;
+  /**
+   * For the debug line a failed pause stop leaves (issue #1759), as the cue
+   * engines take one; optional, and absent before a registration.
+   */
+  logger?: ILogger;
 };
 
 /** What the engine reads before (or without) a registration: the master on, no sim. */
@@ -286,7 +292,16 @@ function handlePauseChanged(ev: SimEventOf<"sim.pauseChanged">): void {
 
   abortTestSequence();
   stopTickLoop();
-  getAudio().stopChannel(AudioChannel.Radar);
+
+  // Caught as the cue engines' pause stops are: `getAudio()` throws when the
+  // audio service is not initialised, and by then the flag is set, the loop
+  // stopped and any preview aborted, which is all a radar that never played
+  // is owed.
+  try {
+    getAudio().stopChannel(AudioChannel.Radar);
+  } catch (err) {
+    deps.logger?.debug(`Radar stop on pause failed: ${String(err)}`);
+  }
 }
 
 /**

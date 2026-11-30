@@ -1321,6 +1321,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
     getMasterEnabled: d.getRadarMasterEnabled,
     getLatestTelemetry: d.getLatestTelemetry,
     getSessionClass: d.getSessionClass,
+    logger,
   });
 
   registerPitSpeedingEngine(bus, {
