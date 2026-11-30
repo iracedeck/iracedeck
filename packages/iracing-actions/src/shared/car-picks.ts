@@ -37,7 +37,7 @@ import type { ILogger } from "@iracedeck/logger";
 import { NO_CAR_IDX } from "@iracedeck/replay-engine";
 
 import { type CarCycleDirection, computeCarNumberTarget } from "./car-cycling.js";
-import { setSelectIntent } from "./car-select-intent.js";
+import { dropPendingSelectIntent, setSelectIntent } from "./car-select-intent.js";
 import { availableProfilesForDevice } from "./profile-entries.js";
 
 /** What a car pick reads, at the moment its send goes out: the calling action's logger and SDK reads. */
@@ -361,6 +361,13 @@ export interface FocusSelectCarDevice {
  * bundled profiles never carries a dangling one. It switches profiles rather
  * than the camera, so it is no send: it needs no camera-switch waiter.
  *
+ * The intent is armed before the switch is asked for, so the grid's first
+ * press finds it. A switch that is not sent (no device id, no switcher) or
+ * fails to send drops the intent again — only this press's arming, and only
+ * while it is still pending, since another press may have re-armed the device
+ * or the grid may have confirmed it while the send was awaited (#1840). A sent
+ * switch leaves it pending until a select-car key appears or its window ends.
+ *
  * @param device - The pressed key's device
  * @param focusSelectorProfile - The key's stored profile name, possibly blank
  * @param logger - The calling action's logger
@@ -382,9 +389,25 @@ export async function pressFocusSelectCar(
     return;
   }
 
-  setSelectIntent(device.deviceId, { action: "focus-camera" }, logger);
-  logger.info("Focus car selector opened");
+  const armed = setSelectIntent(device.deviceId, { action: "focus-camera" }, logger);
   logger.debug(`Switching device ${device.deviceId ?? "(unknown)"} to profile "${profile}"`);
-  // Page 0: named switches always open a profile on its first page (#754).
-  await requestProfileSwitch(device.deviceId, profile, 0);
+
+  let sent: boolean;
+
+  try {
+    // Page 0: named switches always open a profile on its first page (#754).
+    sent = await requestProfileSwitch(device.deviceId, profile, 0);
+  } catch (error) {
+    dropPendingSelectIntent(device.deviceId, armed);
+    throw error;
+  }
+
+  if (!sent) {
+    dropPendingSelectIntent(device.deviceId, armed);
+    logger.warn(`Focus car selector not opened: no profile switch for device ${device.deviceId ?? "(unknown)"}`);
+
+    return;
+  }
+
+  logger.info("Focus car selector opened");
 }

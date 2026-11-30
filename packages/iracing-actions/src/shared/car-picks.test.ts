@@ -2,7 +2,7 @@ import { requestProfileSwitch } from "@iracedeck/deck-core";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { NO_CAR_IDX } from "@iracedeck/replay-engine";
-import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 
 import {
   canAskFocusOn,
@@ -23,7 +23,12 @@ import {
   sendSwitchByCarNumber,
   sendSwitchByPosition,
 } from "./car-picks.js";
-import { _resetSelectIntents, getSelectIntent } from "./car-select-intent.js";
+import {
+  _resetSelectIntents,
+  confirmSelectIntent,
+  getSelectIntent,
+  SELECT_INTENT_CONFIRM_MS,
+} from "./car-select-intent.js";
 
 const { camera } = vi.hoisted(() => ({
   camera: {
@@ -45,7 +50,7 @@ vi.mock("@iracedeck/deck-iracing", () => ({
 // generated `profiles.json`, and stops at the switch.
 vi.mock("@iracedeck/deck-core", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@iracedeck/deck-core")>()),
-  requestProfileSwitch: vi.fn(async () => {}),
+  requestProfileSwitch: vi.fn(async () => true),
 }));
 
 /**
@@ -477,6 +482,8 @@ describe("pressFocusSelectCar (#790, #1806)", () => {
 
     vi.mocked(requestProfileSwitch).mockImplementationOnce(async () => {
       armedAtSwitch = getSelectIntent("dev-1");
+
+      return true;
     });
 
     await pressFocusSelectCar(XL, "", makeLogger());
@@ -488,5 +495,109 @@ describe("pressFocusSelectCar (#790, #1806)", () => {
     await pressFocusSelectCar(XL, "", makeLogger());
 
     for (const send of Object.values(camera)) expect(send).not.toHaveBeenCalled();
+  });
+
+  describe("a switch that is not sent (#1840)", () => {
+    /** A logger whose info and warn lines a test reads. */
+    function recordingLogger(): ILogger & { info: Mock<LogFn>; warn: Mock<LogFn> } {
+      return { ...silentLogger, info: vi.fn<LogFn>(), warn: vi.fn<LogFn>() };
+    }
+
+    /** Holds the next switch until the test settles it. */
+    function holdNextSwitch(): { resolve: (sent: boolean) => void; reject: (error: unknown) => void } {
+      let resolve!: (sent: boolean) => void;
+      let reject!: (error: unknown) => void;
+
+      vi.mocked(requestProfileSwitch).mockImplementationOnce(
+        () =>
+          new Promise<boolean>((res, rej) => {
+            resolve = res;
+            reject = rej;
+          }),
+      );
+
+      return { resolve: (sent) => resolve(sent), reject: (error) => reject(error) };
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      _resetSelectIntents();
+      vi.useRealTimers();
+    });
+
+    it("drops the intent and warns when no switch is sent", async () => {
+      const logger = recordingLogger();
+      vi.mocked(requestProfileSwitch).mockResolvedValueOnce(false);
+
+      await pressFocusSelectCar(XL, "", logger);
+
+      expect(getSelectIntent("dev-1")).toBeUndefined();
+      expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+        "Focus car selector not opened: no profile switch for device dev-1",
+      );
+      expect(logger.info).not.toHaveBeenCalledWith("Focus car selector opened");
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("drops the intent and rejects with the same error when the send fails", async () => {
+      const error = new Error("socket closed");
+      vi.mocked(requestProfileSwitch).mockRejectedValueOnce(error);
+
+      await expect(pressFocusSelectCar(XL, "", recordingLogger())).rejects.toBe(error);
+
+      expect(getSelectIntent("dev-1")).toBeUndefined();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it.each([
+      ["rejects", (held: ReturnType<typeof holdNextSwitch>) => held.reject(new Error("socket closed"))],
+      ["is not sent", (held: ReturnType<typeof holdNextSwitch>) => held.resolve(false)],
+    ])("keeps a later press's intent when an earlier press's switch %s", async (_, settle) => {
+      const held = holdNextSwitch();
+      const pressA = pressFocusSelectCar(XL, "", recordingLogger());
+
+      await pressFocusSelectCar(XL, "", recordingLogger());
+      settle(held);
+      await pressA.catch(() => undefined);
+
+      expect(getSelectIntent("dev-1")).toEqual({ action: "focus-camera" });
+      // Still B's own pending arming: it expires on B's schedule.
+      vi.advanceTimersByTime(SELECT_INTENT_CONFIRM_MS);
+      expect(getSelectIntent("dev-1")).toBeUndefined();
+    });
+
+    it.each([
+      ["rejects", (held: ReturnType<typeof holdNextSwitch>) => held.reject(new Error("socket closed"))],
+      ["is not sent", (held: ReturnType<typeof holdNextSwitch>) => held.resolve(false)],
+    ])("keeps an intent the grid already confirmed when the switch %s", async (_, settle) => {
+      const held = holdNextSwitch();
+      const pressA = pressFocusSelectCar(XL, "", recordingLogger());
+
+      confirmSelectIntent("dev-1");
+      settle(held);
+      await pressA.catch(() => undefined);
+
+      vi.advanceTimersByTime(SELECT_INTENT_CONFIRM_MS * 2);
+      expect(getSelectIntent("dev-1")).toEqual({ action: "focus-camera" });
+    });
+
+    it("leaves a sent switch's intent pending: set at once, gone after the window unless confirmed", async () => {
+      const logger = recordingLogger();
+
+      await pressFocusSelectCar(XL, "", logger);
+
+      expect(getSelectIntent("dev-1")).toEqual({ action: "focus-camera" });
+      expect(logger.info).toHaveBeenCalledWith("Focus car selector opened");
+      expect(logger.warn).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(SELECT_INTENT_CONFIRM_MS - 1);
+      expect(getSelectIntent("dev-1")).toEqual({ action: "focus-camera" });
+
+      vi.advanceTimersByTime(1);
+      expect(getSelectIntent("dev-1")).toBeUndefined();
+    });
   });
 });
