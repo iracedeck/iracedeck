@@ -327,6 +327,9 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
     // poll tells any boundary it crosses, before its subscribers hear it,
     // and until then `replayBoundaryPending()` and the reader's own look at
     // the read cover a subscriber that acts on it at once.
+    // Every caller subscribes from a deck event or at startup, never inside
+    // a poll's dispatch; one that did would step nothing mid-dispatch
+    // either, its read waiting for the next poll like any other.
     let telemetry = null as TelemetryData | null;
     const readHeld = this.boundary.run(UPDATE_ID, () => {
       telemetry = this.sdk.getTelemetry();
