@@ -1,6 +1,7 @@
 // ---------------------------------------------------------------------------
 // Static assets: the page's <script src="sdpi-components.js"> etc. must resolve.
 // ---------------------------------------------------------------------------
+import type { UsageDataPreview } from "@iracedeck/app-constants";
 import type { UpdateStatus } from "@iracedeck/app-updates";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,7 +12,11 @@ import { afterEach, describe, expect, it } from "vitest";
 // ---------------------------------------------------------------------------
 import { WebSocket } from "ws";
 
-import { type SettingsWindowServer, startSettingsWindowServer } from "./settings-window-server.js";
+import {
+  type SettingsWindowServer,
+  startSettingsWindowServer,
+  USAGE_PREVIEW_FALLBACK,
+} from "./settings-window-server.js";
 import type { SettingsWindowHost } from "./settings-window-server.js";
 
 const PAGE = "<!doctype html><title>t</title><p>settings</p>";
@@ -719,5 +724,135 @@ describe("settings-window sendToPlugin + plugin-bound proxies", () => {
     const u = new URL(server.url);
 
     expect((await fetch(`${u.origin}/updates/status`)).status).toBe(403);
+  });
+});
+
+describe("GET /usage/preview (#1814)", () => {
+  const preview: UsageDataPreview = {
+    status: { state: "collecting", lastSentDate: "2026-11-27", erasePending: false, hasId: true },
+    nextSend: { schema: 1, install: [{ day: "2026-11-28" }], sessions: [] },
+    today: { day: "2026-11-29", presses: { "black-box": { "lap-timing": 3 } } },
+    lastSent: { date: "2026-11-27", envelope: { schema: 1, install: [], sessions: [{ track: "1" }] } },
+  };
+
+  /** A server serving the preview, the cookie its page load set, and its origin. */
+  async function started(get: () => Promise<UsageDataPreview> = async () => preview) {
+    const calls: number[] = [];
+    server = await startSettingsWindowServer({
+      page: PAGE,
+      usagePreview: {
+        get: () => {
+          calls.push(1);
+
+          return get();
+        },
+      },
+    });
+    const u = new URL(server.url);
+    const cookie = (await fetch(server.url)).headers.get("set-cookie")?.split(";")[0] ?? "";
+    const token = u.searchParams.get("t") ?? "";
+
+    return { origin: u.origin, cookie, token, calls };
+  }
+
+  it("answers with the injected preview to the window's own cookie-authenticated request", async () => {
+    const { origin, cookie } = await started();
+
+    const res = await fetch(`${origin}/usage/preview`, { headers: { cookie, origin } });
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.get("access-control-allow-origin")).toBeNull();
+    expect(await res.json()).toEqual(preview);
+  });
+
+  it("answers a request carrying the launch token, like every route", async () => {
+    const { origin, token } = await started();
+
+    expect((await fetch(`${origin}/usage/preview?t=${token}`)).status).toBe(200);
+  });
+
+  it("refuses a request with neither token nor cookie, and never asks the client", async () => {
+    const { origin, calls } = await started();
+
+    expect((await fetch(`${origin}/usage/preview`)).status).toBe(403);
+    expect(calls).toEqual([]);
+  });
+
+  it("refuses the wrong token and the wrong cookie", async () => {
+    const { origin, cookie, calls } = await started();
+    const wrongCookie = cookie.replace(/=.*/, "=" + "0".repeat(48));
+
+    expect((await fetch(`${origin}/usage/preview?t=${"0".repeat(48)}`)).status).toBe(403);
+    expect((await fetch(`${origin}/usage/preview`, { headers: { cookie: wrongCookie } })).status).toBe(403);
+    expect(calls).toEqual([]);
+  });
+
+  it("refuses a cookie-only request from a foreign Origin (the DNS-rebinding case)", async () => {
+    const { origin, cookie, calls } = await started();
+
+    const res = await fetch(`${origin}/usage/preview`, { headers: { cookie, origin: "http://evil.example" } });
+
+    expect(res.status).toBe(403);
+    expect(calls).toEqual([]);
+  });
+
+  it("takes nothing from the request: a query string changes nothing", async () => {
+    const { origin, cookie } = await started();
+
+    const res = await fetch(`${origin}/usage/preview?id=someone-else&day=2020-01-01`, { headers: { cookie } });
+
+    expect(await res.json()).toEqual(preview);
+  });
+
+  it("answers 500 with the safe fallback (and never hangs or throws) when the client throws", async () => {
+    const { origin, cookie } = await started(async () => {
+      throw new Error("usage client exploded");
+    });
+
+    const res = await fetch(`${origin}/usage/preview`, { headers: { cookie } });
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual(USAGE_PREVIEW_FALLBACK);
+  });
+
+  it("answers 500 with the safe fallback when the preview cannot be serialised", async () => {
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+    const { origin, cookie } = await started(async () => ({ ...preview, today: cyclic }));
+
+    const res = await fetch(`${origin}/usage/preview`, { headers: { cookie } });
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual(USAGE_PREVIEW_FALLBACK);
+  });
+
+  it("answers 503 with the safe fallback when no preview is wired, rather than a file from the assets folder", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ird-sw-usage-"));
+    writeFileSync(join(dir, "settings-window.html"), "<!doctype html><title>real</title>", "utf-8");
+
+    try {
+      server = await startSettingsWindowServer({ assetsDir: dir, pageFile: "settings-window.html" });
+      const cookie = (await fetch(server.url)).headers.get("set-cookie")?.split(";")[0] ?? "";
+      const u = new URL(server.url);
+
+      const res = await fetch(`${u.origin}/usage/preview`, { headers: { cookie } });
+
+      expect(res.status).toBe(503);
+      expect(await res.json()).toEqual(USAGE_PREVIEW_FALLBACK);
+      // Still guarded when unwired.
+      expect((await fetch(`${u.origin}/usage/preview`)).status).toBe(403);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("falls back to a preview that claims nothing: off, no ID, nothing pending, nothing sent", () => {
+    expect(USAGE_PREVIEW_FALLBACK).toEqual({
+      status: { state: "off", lastSentDate: null, erasePending: false, hasId: false },
+      nextSend: null,
+      today: null,
+      lastSent: null,
+    });
   });
 });

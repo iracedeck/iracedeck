@@ -7,7 +7,12 @@
  * those commands are validated and routed — pure over injected delegates so
  * the three plugins share it and it is tested without a socket.
  */
-import { DEFAULT_FOCUS_IRACING_MODE, parseFocusIRacingMode } from "@iracedeck/app-constants";
+import {
+  DEFAULT_FOCUS_IRACING_MODE,
+  parseFocusIRacingMode,
+  USAGE_DATA_COMMANDS,
+  USAGE_DATA_ENABLED_KEY,
+} from "@iracedeck/app-constants";
 import { packId } from "@iracedeck/callout-script";
 import { FEATURE_STARTUP_GATES } from "@iracedeck/settings";
 import { z } from "zod";
@@ -134,6 +139,16 @@ export interface SettingsWindowCommandDeps {
    * does not hold changes nothing.
    */
   removeCameraGroup?: (name: string) => void;
+  /**
+   * The one-time usage-data ask was shown (#1814, spec §6.3): the plugin stamps
+   * the asked marker, so closing the window without answering still counts as
+   * asked. The page never writes the marker itself. Takes nothing from the page.
+   */
+  usageDataAskShown?: () => void;
+  /** Reset my ID (#1814, spec §5.7): retire the install ID and mint a new one. Takes nothing from the page. */
+  usageDataReset?: () => void;
+  /** Delete my data (#1814, spec §5.7): queue the erase of every ID this computer used. Takes nothing from the page. */
+  usageDataErase?: () => void;
 }
 
 /**
@@ -210,6 +225,12 @@ export function enableFeatureWrites(feature: unknown): Record<string, unknown> |
     // The page offers this only under Never (#977); "on" is the default mode.
     case "focus-iracing-window":
       return { focusIRacingWindow: DEFAULT_FOCUS_IRACING_MODE };
+
+    // Getting Started's "Share usage data" and the one-time ask's Yes (#1814).
+    // The toggle alone: the asked marker and the consent scope are the plugin's
+    // to stamp when it sees the toggle change, never a page write.
+    case "usage-data":
+      return { [USAGE_DATA_ENABLED_KEY]: true };
 
     default:
       return undefined;
@@ -347,6 +368,24 @@ export function createSettingsWindowCommandHandler(
 
         break;
       }
+
+      // Usage data (#1814). Each is the event name alone: anything the page
+      // sends beside it is ignored, and what the command means — which ID,
+      // which file, which request — is the usage client's.
+      case USAGE_DATA_COMMANDS.askShown:
+        deps.usageDataAskShown?.();
+
+        break;
+
+      case USAGE_DATA_COMMANDS.reset:
+        deps.usageDataReset?.();
+
+        break;
+
+      case USAGE_DATA_COMMANDS.erase:
+        deps.usageDataErase?.();
+
+        break;
 
       default:
         break;
