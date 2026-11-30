@@ -6341,3 +6341,199 @@ describe("a package runner's program word reaches every guard (#1819)", () => {
     );
   });
 });
+
+// #1849: bash removes a backslash-newline before it reads words, outside single
+// quotes, `$'…'`, a comment and a quoted heredoc body, so `gh pr \⏎ merge 1`
+// runs `gh pr merge 1`. The hook read the pair as part of a word, and a command
+// split across lines hid its program word, or the words after it, from every
+// guard.
+describe("a line continuation is read as bash joins it (#1849)", () => {
+  /** A backslash-newline, as typed. */
+  const C = "\\\n";
+  /**
+   * The continued command is judged exactly as the command bash runs, its
+   * continuations removed, and that verdict is no pass, so the check is not
+   * vacuous.
+   */
+  const asJoined = (command, c = ctx()) => {
+    const joined = command.replaceAll(C, "").replaceAll("\\\r\n", "");
+    const v = checkBash(joined, c);
+    expect(v, `expected the joined command to be judged: ${JSON.stringify(joined)}`).not.toBeNull();
+    expect(checkBash(command, c), `expected ${JSON.stringify(command)} judged as its joined form`).toEqual(v);
+    return v;
+  };
+
+  it.each([
+    ["between words", `gh pr ${C}  merge 1 --squash`],
+    ["after the program word", `gh ${C}  pr merge 7`],
+    ["with no blank after it", `gh pr ${C}merge 1`],
+    ["with no blank before or after it", `gh pr${C} merge 1`],
+    ["inside the verb", `gh pr me${C}rge 1`],
+    ["inside the program word", `g${C}h pr merge 1`],
+    ["twice", `gh ${C}pr ${C}merge 1`],
+    ["as Git Bash reads CRLF", "gh pr \\\r\nmerge 1"],
+  ])("a typed merge %s reaches the merge gate", (_, command) => {
+    expect(asJoined(command)).toMatch(/Could not read the PR/);
+  });
+
+  it.each(["nice", "env", "sudo", "xargs", "timeout 5", "nohup", "command", "time", "env FOO=1"])(
+    "a merge after %s and a continuation reaches the merge gate",
+    (wrapper) => {
+      expect(typeof asJoined(`${wrapper} ${C}  gh pr merge 7`)).toBe("string");
+      expect(typeof asJoined(`${wrapper} gh ${C}pr merge 7`)).toBe("string");
+    },
+  );
+
+  it.each([
+    "npx",
+    "pnpm exec",
+    "pnpm dlx",
+    "pnpx",
+    "npm exec --",
+    "npm x --",
+    "yarn exec",
+    "yarn dlx",
+    "bunx",
+    "bun x",
+    "corepack pnpm exec",
+  ])("a merge %s runs after a continuation reaches the merge gate", (runner) => {
+    expect(asJoined(`${runner} ${C}  gh pr merge 7`)).toMatch(/not its own command/);
+    expect(asJoined(`${runner} gh pr ${C}merge 7`)).toMatch(/not its own command/);
+  });
+
+  it("a continuation inside a runner's own words is read as the runner reads them", () => {
+    expect(asJoined(`pnpm ${C}exec gh pr merge 7`)).toMatch(/not its own command/);
+    expect(asJoined(`np${C}x gh pr merge 7`)).toMatch(/not its own command/);
+  });
+
+  it.each([
+    ["before the string", `bash -c ${C}  'gh pr merge 1'`],
+    ["before the switch", `bash ${C}-c 'gh pr merge 1'`],
+    ["inside a double-quoted string", `bash -c "gh pr ${C} merge 1"`],
+    ["inside the shell word", `ba${C}sh -c 'gh pr merge 1'`],
+  ])("a merge a shell string runs, with a continuation %s, is refused", (_, command) => {
+    expect(asJoined(command)).toMatch(/string `bash` runs/);
+  });
+
+  // Literal to the typed shell, a continuation inside the single-quoted string
+  // is one for the bash that runs it.
+  it.each([
+    [`bash -c 'gh pr ${C} merge 1'`, `bash -c 'gh pr  merge 1'`],
+    [`bash -c 'gh ${C}pr merge 1'`, `bash -c 'gh pr merge 1'`],
+    [`sh -c 'gh pr me${C}rge 1'`, `sh -c 'gh pr merge 1'`],
+    [`bash -c 'nice ${C}gh pr merge 1'`, `bash -c 'nice gh pr merge 1'`],
+    [`bash -c 'true; gh pr ${C}merge 1'`, `bash -c 'true; gh pr merge 1'`],
+    [`bash -c 'echo "$(gh pr ${C}merge 1)"'`, `bash -c 'echo "$(gh pr merge 1)"'`],
+    // An escaped backslash before the newline in the typed double quotes is
+    // one backslash, and a continuation, in the string bash runs.
+    [`bash -c "gh pr \\\\\nmerge 1"`, `bash -c "gh pr merge 1"`],
+    [`su -c 'gh pr ${C}merge 1'`, `su -c 'gh pr merge 1'`],
+    [`watch 'gh pr ${C}merge 1'`, `watch 'gh pr merge 1'`],
+  ])("a continuation inside the string a shell runs is joined there: %s", (command, joined) => {
+    // Both are refused by the merge gate. Its reason may differ: the view's raw
+    // text still holds the continuation, so a merge the one-line string shows
+    // in its raw text is read off the string's level instead.
+    expect(deny(joined)).toMatch(/`gh pr merge`/);
+    expect(deny(command)).toMatch(/`gh pr merge`/);
+  });
+
+  it("a tag push a shell string runs, split by a continuation, still asks", () => {
+    expect(asks(`bash -c 'git ${C}push --tags'`)).toMatch(/release/);
+    expect(asks(`bash -c 'true; git push ${C}--tags'`)).toMatch(/release/);
+    expect(asks(`sh -c 'nice git ${C}push --tags'`)).toMatch(/release/);
+  });
+
+  it.each([
+    ["a command substitution", `echo $(gh pr ${C}merge 1)`],
+    ["one inside double quotes", `echo "$(gh ${C}pr merge 1)"`],
+    ["a backtick substitution", `echo \`gh pr ${C}merge 1\``],
+    ["a later command of a chain", `true && gh pr ${C}merge 1`],
+    ["a pipeline stage", `true | gh pr ${C}merge 1`],
+  ])("a merge in %s with a continuation reaches the merge gate", (_, command) => {
+    expect(typeof asJoined(command)).toBe("string");
+  });
+
+  it("the tag-push ask reads a continued push", () => {
+    expect(asJoined(`git ${C}  push --tags`).ask).toMatch(/release/);
+    expect(asJoined(`git push ${C}--tags`).ask).toMatch(/release/);
+    expect(asJoined(`git push origin ${C}v3.2.0`).ask).toMatch(/release/);
+    expect(asJoined(`nice git ${C}push --tags`).ask).toMatch(/release/);
+  });
+
+  it("the spec-commit rule reads a continued commit", () => {
+    const onBranch = ctx({ branch: () => "fix/5-x", staged: () => ["docs/superpowers/specs/a.md"] });
+    expect(asJoined(`git ${C} commit -m x`, onBranch)).toMatch(/never on a feature branch/);
+    expect(asJoined(`git com${C}mit -m x`, onBranch)).toMatch(/never on a feature branch/);
+  });
+
+  it("a raw-text trap reads the joined command", () => {
+    expect(asJoined(`pnpm exec ${C}vitest run`)).toMatch(/vitest/);
+    expect(asJoined(`gh issue comment 5 ${C}--body @-`)).toMatch(/--body-file/);
+    expect(asJoined(`gh project item-${C}edit --id x --field-id y`)).toMatch(/helpers/);
+  });
+
+  // A continuation is NOT joined where bash keeps it: inside single quotes,
+  // `$'…'` or a quoted heredoc body, the two characters are data; a comment
+  // ends at its newline whatever precedes it; and an escaped backslash before a
+  // newline leaves a real newline.
+  describe("where bash keeps the backslash-newline", () => {
+    /** The merge gate refusing the merge on its own line, whatever ran before it. */
+    const MERGE_DENY = /`gh pr merge`|the PR "1"/;
+
+    it("a single-quoted argument stays data", () => {
+      passes(`grep -n 'gh pr ${C}merge 1' notes.md`);
+      passes(`echo 'gh ${C}pr merge 7'`);
+    });
+
+    it("an ANSI-C string stays data", () => {
+      passes(`echo $'gh pr ${C}merge 1'`);
+    });
+
+    it("a quoted heredoc body is not joined, and an unquoted one is, still a body no shell runs", () => {
+      passes(`cat <<'EOF' > notes.md\ngh pr ${C}merge 1\nEOF`);
+      passes(`cat <<EOF > notes.md\ngh pr ${C}merge 1\nEOF`);
+    });
+
+    it("a comment ends at its newline, so the next line is a command", () => {
+      expect(deny(`echo a # note ${C}gh pr merge 1`)).toMatch(MERGE_DENY);
+      expect(deny(`# note ${C}gh pr merge 1`)).toMatch(MERGE_DENY);
+    });
+
+    it("an escaped backslash before a newline ends the line", () => {
+      expect(deny(`echo a \\\\\ngh pr merge 1`)).toMatch(MERGE_DENY);
+      passes(`echo gh pr \\\\\nmerge 1`);
+    });
+
+    it("an unquoted heredoc's terminator is read on the joined line", () => {
+      // `EO\⏎F` ends the body, so the merge after it runs.
+      expect(deny(`cat <<EOF > notes.md\nbody\nEO${C}F\ngh pr merge 1`)).toMatch(MERGE_DENY);
+      // `x\⏎EOF` is the body line `xEOF`, so the merge is body text, ended by the last line.
+      passes(`cat <<EOF > notes.md\nx${C}EOF\ngh pr merge 1\nEOF`);
+    });
+
+    it("a heredoc operator split by a continuation still opens its body", () => {
+      // `<\⏎<EOF` is `<<EOF`: `it's` is body text, so no quote opens there and
+      // the merge after the terminator is a command whose continuation is joined.
+      expect(deny(`cat <${C}<EOF > notes.md\nit's\nEOF\ngh pr ${C}merge 1`)).toMatch(MERGE_DENY);
+    });
+  });
+
+  // PowerShell's escape is the backtick: a backslash is a plain character and a
+  // newline ends a statement, so a PowerShell command is never joined at its own
+  // level. A bash string it hands a shell is joined by that shell.
+  describe("under PowerShell", () => {
+    const ps = (o = {}) => ctx({ shell: POWERSHELL, ...o });
+
+    it("a bash string a PowerShell command runs is joined", () => {
+      expect(deny(`bash -c 'gh pr ${C}merge 1'`, ps())).toMatch(/string `bash` runs/);
+      expect(deny(`bash -c "gh ${C}pr merge 1"`, ps())).toMatch(/string `bash` runs/);
+      expect(asks(`Get-Date; sh -c 'git ${C}push --tags'`, ps())).toMatch(/release/);
+    });
+
+    it("its own backslash-newline ends the line, as PowerShell runs it", () => {
+      expect(deny(`gh pr view 1 ${C}gh pr merge 2`, ps())).toMatch(/as its own command/);
+      passes(`Get-ChildItem C:${C}Get-Date`, ps());
+      passes(`gh pr ${C}merge 1`, ps());
+    });
+  });
+});

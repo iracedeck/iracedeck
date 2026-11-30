@@ -3545,3 +3545,59 @@ describe("a package runner's program word is a program word (#1819)", () => {
     expect(lexer.refusedForms("npx --tag a --tag b --tag c --tag d gh pr merge 7")).toEqual([]);
   });
 });
+
+// #1849: where bash removes a backslash-newline before it reads words, and
+// where it keeps the two characters. Each pair below was measured in Git Bash.
+describe("joinContinuations reads a backslash-newline as bash does (#1849)", () => {
+  const C = "\\\n";
+  const join = (t) => lexer.joinContinuations(t);
+
+  it.each([
+    ["between words", `gh pr ${C}  merge 1`, "gh pr   merge 1"],
+    ["inside a word", `ec${C}ho x`, "echo x"],
+    ["Git Bash's CRLF", "echo a \\\r\necho b", "echo a echo b"],
+    ["several", `a ${C}b ${C}${C}c`, "a b c"],
+    ["inside double quotes", `echo "a${C}b"`, `echo "ab"`],
+    ["inside a substitution", `echo $(gh ${C}pr)`, "echo $(gh pr)"],
+    ["inside one in double quotes", `echo "$(gh ${C}pr)"`, `echo "$(gh pr)"`],
+    ["inside backticks", `echo \`ec${C}ho q\``, "echo `echo q`"],
+    ["inside arithmetic", `echo $((1+${C}2))`, "echo $((1+2))"],
+    ["inside a parameter expansion", `echo \${x:-a${C}b}`, "echo ${x:-ab}"],
+    ["inside single quotes in a double-quoted expansion", `echo "\${x:-'a${C}b'}"`, `echo "\${x:-'ab'}"`],
+    ["in an unquoted heredoc body", `cat <<EOF\na${C}b\nEOF\necho after`, "cat <<EOF\nab\nEOF\necho after"],
+    ["in a heredoc delimiter", `cat <<E${C}OF\nbody\nEOF`, "cat <<EOF\nbody\nEOF"],
+    ["across an unquoted heredoc's terminator", `cat <<EOF\nbody\nEO${C}F\nx ${C}y`, "cat <<EOF\nbody\nEOF\nx y"],
+    ["across a heredoc operator", `cat <${C}<EOF\nit's\nEOF\ngh pr ${C}merge`, "cat <<EOF\nit's\nEOF\ngh pr merge"],
+  ])("removes one %s", (_, text, joined) => {
+    expect(join(text)).toBe(joined);
+  });
+
+  it.each([
+    ["inside single quotes", `echo 'a${C}b'`],
+    ["inside an ANSI-C string", `echo $'a${C}b'`],
+    ["inside single quotes in a substitution in double quotes", `echo "$(echo 'a${C}b')"`],
+    ["inside single quotes in an unquoted expansion", `echo \${x:-'a${C}b'}`],
+    ["in a quoted heredoc body", `cat <<'EOF'\na${C}b\nEOF\necho after`],
+    ["at a comment's end", `echo a # c ${C}echo b`],
+    ["after an escaped backslash", `echo a \\\\\necho b`],
+    ["inside single quotes on a heredoc's command line", `cat <<EOF; echo 'a${C}b'\nbody\nEOF`],
+  ])("keeps one %s", (_, text) => {
+    expect(join(text)).toBe(text);
+  });
+
+  it("does not take a body line that a continuation ends for a terminator", () => {
+    // `x\⏎EOF` is the body line `xEOF`; the body runs to the last line, and a
+    // quote in it opens nothing.
+    expect(join(`cat <<EOF\nx${C}EOF\necho 'in ${C}body'\nEOF`)).toBe("cat <<EOF\nxEOF\necho 'in body'\nEOF");
+  });
+
+  it("returns the text itself when it holds none", () => {
+    const text = "gh pr merge 1 --squash";
+    expect(join(text)).toBe(text);
+  });
+
+  it("a string a bash-family shell runs is joined in its level, and cmd.exe's is not", () => {
+    expect(view(`bash -c 'gh pr ${C}merge 1'`).decoded.some(([, L]) => L.text === "gh pr merge 1")).toBe(true);
+    expect(view(`cmd /c 'gh pr ${C}merge 1'`).decoded.some(([, L]) => L.text.includes(C))).toBe(true);
+  });
+});

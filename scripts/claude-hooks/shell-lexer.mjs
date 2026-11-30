@@ -27,7 +27,10 @@
  * {@link gitCwd}, {@link gitPlaceAt} and {@link resolveDir} follow the `cd`s
  * and `-C`s that move the directory it runs in; and {@link words}, {@link shellWords},
  * {@link commandWords} and {@link powershellAsBash} read its words as bash
- * and PowerShell read them. The rules in `rules-bash.mjs` and the
+ * and PowerShell read them. {@link joinContinuations} removes the line
+ * continuations bash removes before it reads words (#1849): `checkBash` judges
+ * a Bash command so, and each string a bash-family shell is handed is read so
+ * in its level. The rules in `rules-bash.mjs` and the
  * package-script interpreter in `script-runs.mjs` both read through it, and
  * it knows neither.
  *
@@ -72,7 +75,12 @@ import path from "node:path";
  * end, resume }` — `op` the index of its `<<`, `[start, end)` its body up to
  * the terminator line, or to the end of the text when none comes, and
  * `resume` where the line after the terminator starts — so the body of one
- * fed to a shell can be read raw ({@link fedSpans}).
+ * fed to a shell can be read raw ({@link fedSpans}). Last, `continuations`
+ * (#1849): every line continuation bash removes, as `[index, length]` in
+ * order — a backslash before a newline, or before CRLF, outside single
+ * quotes, `$'…'`, a quoted heredoc body and a comment — which {@link
+ * joinContinuations} removes. An unquoted heredoc's terminator is matched on
+ * its line joined so, as bash matches it, and so is its delimiter word.
  *
  * One recursive lexer rather than a scanner per context: the three hand-copied
  * scanners it replaced had already drifted apart, and each gap blanked the rest
@@ -97,6 +105,18 @@ export function maskInert(command) {
   // a substitution's own words included (#1606, {@link view}).
   const wordEnds = new Map();
   let sure = true;
+  // Every line continuation bash removes, `[index, length]` (#1849, {@link joinContinuations}).
+  const continuations = [];
+  // The length of the line continuation at `k`, or 0: a backslash before a
+  // newline, or before CRLF, which Git Bash reads as a newline (measured).
+  const continuedAt = (k) =>
+    s[k] !== "\\" ? 0 : s[k + 1] === "\n" ? 2 : s[k + 1] === "\r" && s[k + 2] === "\n" ? 3 : 0;
+  // Records the continuation at `k` when one is there; returns its length, or 0.
+  const continued = (k) => {
+    const len = continuedAt(k);
+    if (len) continuations.push([k, len]);
+    return len;
+  };
   const blank = (arr, a, b) => {
     for (let k = a; k < Math.min(b, n); k++) arr[k] = "_";
   };
@@ -131,8 +151,10 @@ export function maskInert(command) {
       const sub = substitution(k, limit, true);
       if (sub >= 0) k = sub;
       else if (s[k] === "\\") {
-        blank(out, k, Math.min(k + 2, limit));
-        k += 2;
+        // A continuation is removed in double quotes and an unquoted heredoc body too.
+        const step = continued(k) || 2;
+        blank(out, k, Math.min(k + step, limit));
+        k += step;
       } else out[k++] = "_";
     }
     if (quoted) sure = false;
@@ -146,7 +168,7 @@ export function maskInert(command) {
     while (k < limit) {
       const sub = substitution(k, limit, false);
       if (sub >= 0) k = sub;
-      else if (s[k] === "\\") k += 2;
+      else if (s[k] === "\\") k += continued(k) || 2;
       else if (s[k] === "'") k = single(k + 1, limit, false);
       else if (s[k] === '"') k = expanding(k + 1, limit, true);
       else if (s[k] !== ")") {
@@ -172,7 +194,7 @@ export function maskInert(command) {
       if (s[k] === "}") return k + 1;
       const sub = substitution(k, limit, inDouble);
       if (sub >= 0) k = sub;
-      else if (s[k] === "\\") k += 2;
+      else if (s[k] === "\\") k += continued(k) || 2;
       else if (s[k] === "'" && !inDouble) k = single(k + 1, limit, false);
       else if (s[k] === '"') k = expanding(k + 1, limit, true);
       else k++;
@@ -184,13 +206,18 @@ export function maskInert(command) {
   // A heredoc operator's delimiter word from `i` (just past `<<`); queues the body, which starts on the next line.
   const heredoc = (i, limit) => {
     let k = i;
+    // Bash removes a continuation before it reads the operator's word, so
+    // `<<E\⏎OF` is `<<EOF` (#1849).
+    for (let len; (len = continued(k));) k += len;
     const strip = s[k] === "-";
     if (strip) k++;
-    while (s[k] === " " || s[k] === "\t") k++;
+    for (let len; s[k] === " " || s[k] === "\t" || (len = continued(k));) k += len || 1;
     let delim = "";
     let quoted = false;
     while (k < limit && !/[\s;|&<>()`]/.test(s[k])) {
-      if (s[k] === "'" || s[k] === '"') {
+      const len = continued(k);
+      if (len) k += len;
+      else if (s[k] === "'" || s[k] === '"') {
         const end = s.indexOf(s[k], k + 1);
         if (end < 0 || end >= limit) {
           sure = false;
@@ -210,6 +237,13 @@ export function maskInert(command) {
     return k;
   };
 
+  // How many backslashes run back from `k`, itself one: an odd run ends in a backslash no other escapes.
+  const trailingSlashes = (k) => {
+    let j = k;
+    while (j >= 0 && s[j] === "\\") j--;
+    return k - j;
+  };
+
   // The queued heredoc bodies, from `at` (the line after their operators); returns where commands resume.
   const bodies = (at, limit, top) => {
     for (const { delim, quoted, strip, op } of pending.splice(0)) {
@@ -219,10 +253,24 @@ export function maskInert(command) {
       while (p < limit) {
         let eol = s.indexOf("\n", p);
         if (eol < 0 || eol > limit) eol = limit;
-        const line = s.slice(p, eol).replace(/\r$/, "");
+        let line = s.slice(p, eol).replace(/\r$/, "");
+        // An unquoted body is read with its continuations removed, so a line
+        // ending in one goes on into the next: `EO\⏎F` ends the body, and
+        // `x\⏎EOF` is the body line `xEOF` (#1849, measured in Git Bash).
+        const joins = [];
+        while (!quoted && eol < limit) {
+          const k = eol - (s[eol - 1] === "\r" ? 2 : 1);
+          if (k < p || !continuedAt(k) || trailingSlashes(k) % 2 === 0) break;
+          joins.push([k, eol + 1 - k]);
+          const next = s.indexOf("\n", eol + 1);
+          const nextEol = next < 0 || next > limit ? limit : next;
+          line = line.slice(0, -1) + s.slice(eol + 1, nextEol).replace(/\r$/, "");
+          eol = nextEol;
+        }
         if ((strip ? line.replace(/^\t+/, "") : line) === delim) {
           found = p;
           resume = Math.min(eol + 1, limit);
+          continuations.push(...joins);
           break;
         }
         p = eol + 1;
@@ -264,11 +312,14 @@ export function maskInert(command) {
         endWord(i);
         return i + 1;
       }
-      if (ch === "\\" && s[i + 1] === "\n") {
+      const len = continued(i);
+      if (len) {
         // A line continuation: bash removes it, joining the lines; the word, if any, goes on.
-        out[i] = out[i + 1] = " ";
-        if (!close) flat[i] = flat[i + 1] = topText[i] = topText[i + 1] = " ";
-        i += 2;
+        for (let k = i; k < i + len; k++) {
+          out[k] = " ";
+          if (!close) flat[k] = topText[k] = " ";
+        }
+        i += len;
         continue;
       }
       // A blank or an operator character ends a word; anything else starts or
@@ -340,8 +391,58 @@ export function maskInert(command) {
     sure,
     words: wordEnds,
     heredocs,
+    continuations: continuations.sort((x, y) => x[0] - y[0]),
   };
   return maskInert.lastOut;
+}
+
+/**
+ * The indices of `text` that are left once every line continuation bash
+ * removes is gone (#1849), or `null` when it removes none. A continuation is
+ * a backslash before a newline (or before CRLF, which Git Bash reads as one)
+ * that bash removes before it reads words: unquoted, inside double quotes, a
+ * substitution, an arithmetic or parameter expansion, and an unquoted
+ * heredoc body, where it also joins the terminator line (`EO\⏎F` ends
+ * `<<EOF`); never inside single quotes, `$'…'`, a quoted heredoc body or a
+ * comment, which ends at its newline. {@link maskInert} finds them. Removing
+ * one can join an operator bash then reads whole (`<\⏎<EOF` is `<<EOF`), so
+ * the text is lexed again until it holds none bash would remove.
+ */
+function keptAfterJoin(text) {
+  if (!/\\\r?\n/.test(text)) return null;
+  let kept = null;
+  let current = text;
+  for (;;) {
+    const { continuations } = maskInert(current);
+    if (!continuations.length) return kept;
+    const cut = new Uint8Array(current.length);
+    for (const [k, len] of continuations) cut.fill(1, k, k + len);
+    const next = [];
+    let joined = "";
+    for (let k = 0; k < current.length; k++)
+      if (!cut[k]) {
+        next.push(kept ? kept[k] : k);
+        joined += current[k];
+      }
+    kept = next;
+    current = joined;
+  }
+}
+
+/**
+ * `text` as bash reads it once it removes its line continuations (#1849,
+ * {@link keptAfterJoin}): `gh pr \⏎ merge 1` is `gh pr  merge 1`, and `gh pr
+ * me\⏎rge 1` is `gh pr merge 1`. `checkBash` judges a Bash command so, and
+ * {@link readLevel} reads each string a bash-family shell is handed so, since
+ * a continuation literal to the typed shell (in single quotes) is one to the
+ * shell that runs the string.
+ */
+export function joinContinuations(text) {
+  const kept = keptAfterJoin(text);
+  if (!kept) return text;
+  let out = "";
+  for (const k of kept) out += text[k];
+  return out;
 }
 
 /**
@@ -2086,8 +2187,12 @@ function levelOf(chars, extra = {}) {
  * `from` and `to` are the view indices its words
  * span; `parts`, where a joined level has more than one, each word joined as
  * `{ first, last, from, to }`: its span in the level and in the view.
+ * With `bash` set, the shell is one that reads its string as bash does, so
+ * the line continuations it removes are gone from the level (#1849, {@link
+ * joinContinuations}): one literal to the typed shell, in single quotes, is
+ * one to the shell that runs the string.
  */
-function readLevel(parent, d, join) {
+function readLevel(parent, d, join, bash = false) {
   const stop = join ? parent.ends[d] : parent.text.length;
   // The view's own text is read from the command itself, each word a fed
   // reading rewrote laid over it whole (`rewrites`): a word a raw-text anchor
@@ -2135,7 +2240,20 @@ function readLevel(parent, d, join) {
     while (i < stop && (parent.text[i] === " " || parent.text[i] === "\t")) i++;
   }
   const to = last > d ? viewEnd(parent, last - 1) : viewAt(parent, d);
-  return levelOf(chars, { from: viewAt(parent, d), to, parts: parts.length > 1 ? parts : null });
+  const kept = bash ? keptAfterJoin(chars.map((x) => x.c).join("")) : null;
+  if (!kept) return levelOf(chars, { from: viewAt(parent, d), to, parts: parts.length > 1 ? parts : null });
+  // Each index of the level before the join to its index after it, so a joined
+  // word's span is read in the joined level.
+  const moved = new Int32Array(chars.length + 1);
+  for (let k = 0, j = 0; k <= chars.length; k++) {
+    moved[k] = j;
+    if (kept[j] === k) j++;
+  }
+  const joinedParts = parts.map((x) => ({ ...x, first: moved[x.first], last: moved[x.last] }));
+  return levelOf(
+    kept.map((k) => chars[k]),
+    { from: viewAt(parent, d), to, parts: joinedParts.length > 1 ? joinedParts : null },
+  );
 }
 
 /** The index in `L` (a {@link level}) of its first character written at view index `p` or later. */
@@ -3241,7 +3359,10 @@ function fedStarts(command, text, fed, programs) {
       const form = stringForm(text, d, join ? base.ends[d] : text.length, join);
       if (form) return refuse(form, `${kind.via} … ${clip(text.slice(d, Math.max(d, wordEnd(text, d))))}`);
     }
-    const N = readLevel(base, d, join);
+    // PowerShell and cmd.exe read a backslash as a plain character, and `watch
+    // -x` runs its words with no shell; every other shell here reads its string
+    // as bash does, joining its continuations (#1849).
+    const N = readLevel(base, d, join, !file && join !== "escaped" && !LITERAL_BACKSLASH.has(kind.via));
     if (file) N.file = true;
     readAs(N, kind, base, d);
     return N;
@@ -4745,6 +4866,58 @@ export function curlyReading(command, powershell) {
   }
   return out === command ? undefined : out;
 }
+
+/**
+ * The second reading of the PowerShell `command` with the line continuations
+ * removed from each string it hands a bash-family shell (#1849), or
+ * `undefined` when it gets none ({@link bashStringsContinued}). PowerShell
+ * reads a backslash as a plain character and ends a statement at a newline,
+ * so its own text is never joined, and {@link powershellAsBash} writes each
+ * backslash as `/` for the bash lexer: a `bash -c 'gh pr \⏎merge 1'` it runs
+ * would read as two commands there, while the bash it hands the string
+ * removes the continuation and runs `gh pr merge 1`. `checkBash` judges both
+ * readings, the stricter verdict standing, as it does a curly quote's
+ * ({@link curlyReading}).
+ */
+export const powershellContinued = (command) => bashStringsContinued(command, powershellAsBash(command));
+
+/**
+ * `command`, a text whose own shell reads a backslash as a plain character
+ * (PowerShell, cmd.exe), with the line continuations removed from each
+ * string it hands a bash-family shell (#1849), or `undefined` when it holds
+ * none. `bashed` is `command` as the bash lexer reads it, at the same length,
+ * each backslash written `/` ({@link powershellAsBash}, or a cmd.exe line's
+ * plain replacement in `script-runs.mjs`): each such string's level is read
+ * from it with its backslashes back, its continuations are found as bash
+ * finds them ({@link keptAfterJoin}), and those characters are removed from
+ * `command`.
+ */
+export function bashStringsContinued(command, bashed) {
+  if (!/\\\r?\n/.test(command)) return undefined;
+  const cut = new Uint8Array(command.length);
+  let any = false;
+  const seen = new Set();
+  for (const [, L] of view(bashed).decoded) {
+    if (seen.has(L) || L.file || !L.at || LITERAL_BACKSLASH.has(L.via)) continue;
+    seen.add(L);
+    let text = "";
+    for (let k = 0; k < L.text.length; k++) text += L.text[k] === "/" && command[L.at[k]] === "\\" ? "\\" : L.text[k];
+    const kept = keptAfterJoin(text);
+    if (!kept) continue;
+    for (let k = 0, j = 0; k < text.length; k++) {
+      if (kept[j] === k) j++;
+      else {
+        cut.fill(1, L.at[k], L.end[k]);
+        any = true;
+      }
+    }
+  }
+  if (!any) return undefined;
+  let out = "";
+  for (let q = 0; q < command.length; q++) if (!cut[q]) out += command[q];
+  return out;
+}
+
 export function straightQuotes(text) {
   return text.replace(/[\u2018\u2019\u201A\u201B]/g, "'").replace(/[\u201C\u201D\u201E]/g, '"');
 }

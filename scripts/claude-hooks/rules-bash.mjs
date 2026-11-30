@@ -37,12 +37,14 @@ import {
   gitPlace,
   gitPlaceAt,
   has,
+  joinContinuations,
   maskInert,
   matchAt,
   matchesAt,
   plainValue,
   POWERSHELL,
   powershellAsBash,
+  powershellContinued,
   programStart,
   ranges,
   refusedForms,
@@ -1343,9 +1345,18 @@ function manifestSources(command, commit, ctx, dir) {
  * `shell-lexer.mjs`, #1659) —
  * is refused outright, before any rule's verdict and never as an ask: the
  * lexer's stopping rule reads only the forms agents type here.
+ *
+ * A Bash command is judged as bash runs it once it removes its line
+ * continuations (`joinContinuations` in `shell-lexer.mjs`, #1849): `gh pr
+ * \⏎ merge 1` is the merge it runs, every rule and every raw-text trap reading
+ * the joined text, and a deny quoting the command quotes that. A PowerShell
+ * command is never joined at its own level, where a backslash is a plain
+ * character; a bash string it hands a shell is, in a second reading
+ * (`powershellContinued`), the stricter verdict standing.
  */
 export function checkBash(command, ctx) {
   const powershell = ctx.shell === POWERSHELL;
+  const typed = powershell ? command : joinContinuations(command);
   const read = (c) => checkText(powershell ? powershellAsBash(c) : c, ctx, powershell, 0);
   // PowerShell takes a curly quote as a plain one, except in a braced
   // variable name, a block comment, a here-string or after `--%`, where it is
@@ -1354,10 +1365,18 @@ export function checkBash(command, ctx) {
   // a respelled program word is (a judge on 15ce351a1): a deny first, else
   // every ask either reading raises, in one prompt, as `judge` joins its rules'
   // (CodeRabbit on 164de4f80). A Bash command that only mentions pwsh, in a
-  // comment or an argument, is read one way.
-  const second = curlyReading(command, powershell);
-  if (second === undefined) return read(command);
-  const verdicts = [read(command), read(second)];
+  // comment or an argument, is read one way. A PowerShell command handing a
+  // bash string a line continuation is read once more with it joined (#1849).
+  const readings = [typed];
+  const curly = curlyReading(typed, powershell);
+  if (curly !== undefined) readings.push(curly);
+  if (powershell)
+    for (const r of [...readings]) {
+      const joined = powershellContinued(r);
+      if (joined !== undefined) readings.push(joined);
+    }
+  if (readings.length === 1) return read(typed);
+  const verdicts = readings.map(read);
   const deny = verdicts.find((v) => typeof v === "string");
   if (deny) return deny;
   const raised = verdicts.filter((v) => v);
