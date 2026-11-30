@@ -1061,6 +1061,47 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
       ]);
     });
 
+    it("follows a namespace import's call of an exported const holding a function by its name or as a member", () => {
+      const HOST = `host: { tapBinding(key: string): void }`;
+      const navImpl =
+        `import { CAR_CYCLE_BINDING_KEYS } from "../keys.js";\n` +
+        `export function cameraKey(): string {\n` +
+        `  return CAR_CYCLE_BINDING_KEYS.next;\n` +
+        `}\n` +
+        `export const o = { f: (): string => CAR_CYCLE_BINDING_KEYS.previous };\n` +
+        `export function tap(key: string, ${HOST}): void {\n` +
+        `  host.tapBinding(key);\n` +
+        `}\n`;
+      const navKeys =
+        `import { cameraKey, o, tap } from "./impl.js";\n` +
+        `export const nextKey = cameraKey;\n` +
+        `export const previousKey = o.f;\n` +
+        `export const tapAlias = tap;\n`;
+      const navAction =
+        `import { CAR_CYCLE_BINDING_KEYS } from "../keys.js";\n` +
+        `import * as keys from "./keys.js";\n` +
+        `export function press(${HOST}): void {\n` +
+        `  host.tapBinding(keys.nextKey());\n` +
+        `  host.tapBinding(keys.previousKey());\n` +
+        `  keys.tapAlias(CAR_CYCLE_BINDING_KEYS.next, host);\n` +
+        `}\n`;
+      // A const of the same name in another module, holding an ordinary function.
+      const otherImpl = `export function ordinary(): string {\n  return "blackBoxNext";\n}\n`;
+      const otherKeys = `import { ordinary } from "./impl.js";\nexport const nextKey = ordinary;\n`;
+      const otherAction = `import * as keys from "./keys.js";\nexport function press(${HOST}): void {\n  host.tapBinding(keys.nextKey());\n}\n`;
+
+      expect(
+        keystrokes({
+          "nav/impl.ts": navImpl,
+          "nav/keys.ts": navKeys,
+          "nav/action.ts": navAction,
+          "other/impl.ts": otherImpl,
+          "other/keys.ts": otherKeys,
+          "other/action.ts": otherAction,
+        }),
+      ).toEqual(["nav/action.ts:4 press", "nav/action.ts:5 press", "nav/impl.ts:7 tap"]);
+    });
+
     it("follows a namespace import's call to the module it names: an exported arrow, its return and its parameter", () => {
       const navKeys = `import { CAR_CYCLE_BINDING_KEYS } from "../keys.js";\nexport const nextKey = (): string => CAR_CYCLE_BINDING_KEYS.next;\n`;
       const navTap = `export const tap = (key: string, host: { tapBinding(key: string): void }): void => {\n  host.tapBinding(key);\n};\n`;

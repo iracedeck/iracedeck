@@ -1924,6 +1924,25 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
     }
   }
 
+  // A `const` holding a function by its name or as a member (`export const nextKey = cameraKey`, `= o.f`), called as
+  // `ns.nextKey()`: the shapes `declarationDefs` resolves a variable to, so the index stays a superset by name.
+  for (const declaration of variableDeclarations) {
+    if (!ts.isIdentifier(declaration.name) || declaration.initializer === undefined) continue;
+
+    const to = declaration.name.text;
+    const value = unwrap(declaration.initializer);
+
+    if (ts.isPropertyAccessExpression(value)) {
+      addRename(value.name.text, to);
+    } else if (ts.isIdentifier(value)) {
+      addRename(value.text, to);
+
+      const symbol = valueSymbolOf(checker, value);
+
+      for (const def of symbol === undefined ? [] : bindingDefsOf(symbol)) addRename(defOf.get(def)?.name ?? "", to);
+    }
+  }
+
   const callNamesCache = new Map<string, ReadonlySet<string>>();
   /** Every name a def named `name` can be called by as a member: its own, and what renames give it, transitively. */
   const callNamesOf = (name: string): ReadonlySet<string> => {
