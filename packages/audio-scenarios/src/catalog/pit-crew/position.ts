@@ -570,8 +570,9 @@ export function buildPositionContract(
     //
     // Whichever branch it takes, the gate takes the fire's stash first; an
     // admitted readout commits the intro decision its expansion stashed, and
-    // a refused one leaves nothing behind (issue #1138). The bundled script speaks through `position.intro`,
-    // which decides from the frozen lap payload and records nothing — but a
+    // a refused one leaves nothing behind (issue #1138). The bundled script
+    // speaks through `position.intro`, which decides from the frozen lap
+    // payload and records nothing — but a
     // pack may name `positionReadout.intro` here instead, and its decision
     // must then be committed by whichever branch admits, the qualifying one
     // that consults no window included. The shared gate takes it before
