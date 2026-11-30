@@ -1097,6 +1097,77 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
       expect(keystrokes({ "a.ts": BASES + other })).toEqual([]);
     });
 
+    it("follows a named import or a local name of a const holding a function to the function it holds", () => {
+      const HOST = `host: { tapBinding(key: string): void }`;
+      const navImpl =
+        `import { CAR_CYCLE_BINDING_KEYS } from "../keys.js";\n` +
+        `export function cameraKey(): string {\n` +
+        `  return CAR_CYCLE_BINDING_KEYS.next;\n` +
+        `}\n` +
+        `export const o = { f: (): string => CAR_CYCLE_BINDING_KEYS.previous };\n` +
+        `export function tap(key: string, ${HOST}): void {\n` +
+        `  host.tapBinding(key);\n` +
+        `}\n`;
+      const navKeys =
+        `import { cameraKey, o, tap } from "./impl.js";\n` +
+        `export const nextKey = cameraKey;\n` +
+        `export const previousKey = o.f;\n` +
+        `export const tapAlias = tap;\n`;
+      const navAction =
+        `import { CAR_CYCLE_BINDING_KEYS } from "../keys.js";\n` +
+        `import { cameraKey } from "./impl.js";\n` +
+        `import { nextKey, previousKey, tapAlias } from "./keys.js";\n` +
+        `const localKey = cameraKey;\n` +
+        `export function press(${HOST}): void {\n` +
+        `  host.tapBinding(nextKey());\n` +
+        `  host.tapBinding(previousKey());\n` +
+        `  host.tapBinding(localKey());\n` +
+        `  tapAlias(CAR_CYCLE_BINDING_KEYS.next, host);\n` +
+        `}\n`;
+      // A const of the same name in another module, holding an ordinary function, imported by name.
+      const otherImpl = `export function ordinary(): string {\n  return "blackBoxNext";\n}\n`;
+      const otherKeys = `import { ordinary } from "./impl.js";\nexport const nextKey = ordinary;\n`;
+      const otherAction = `import { nextKey } from "./keys.js";\nexport function press(${HOST}): void {\n  host.tapBinding(nextKey());\n}\n`;
+
+      expect(
+        keystrokes({
+          "nav/impl.ts": navImpl,
+          "nav/keys.ts": navKeys,
+          "nav/action.ts": navAction,
+          "other/impl.ts": otherImpl,
+          "other/keys.ts": otherKeys,
+          "other/action.ts": otherAction,
+        }),
+      ).toEqual(["nav/action.ts:6 press", "nav/action.ts:7 press", "nav/action.ts:8 press", "nav/impl.ts:7 tap"]);
+    });
+
+    it("resolves a name many files alias through callable consts once, not once per path through them", () => {
+      // Each file holds an `any` read under the same property name: every one is a callable const whose member
+      // falls back to every function of the name, which is each other file's const again.
+      const files: Record<string, string> = {};
+
+      for (let index = 0; index < 14; index++) {
+        files[`f${index}.ts`] =
+          `export function make(obj: any): { adjustment: unknown } {\n` +
+          `  const legacy = obj.adjustment;\n` +
+          `  return { adjustment: legacy };\n` +
+          `}\n`;
+      }
+
+      files["camera.ts"] =
+        KEYS_IMPORT +
+        `function cameraKey(): string {\n` +
+        `  return CAR_CYCLE_BINDING_KEYS.next;\n` +
+        `}\n` +
+        `export const io = { adjustment: cameraKey };\n`;
+      files["press.ts"] =
+        `export function press(src: any, host: { tapBinding(key: string): void }): void {\n` +
+        `  host.tapBinding(src.adjustment());\n` +
+        `}\n`;
+
+      expect(keystrokes(files)).toEqual(["press.ts:2 press"]);
+    });
+
     it("follows a namespace import's call of an exported const holding a function by its name or as a member", () => {
       const HOST = `host: { tapBinding(key: string): void }`;
       const navImpl =

@@ -1428,8 +1428,93 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
   const membersNamed = (name: string): readonly ts.SignatureDeclaration[] => defsByKey.get(`.${name}`) ?? [];
 
   /**
-   * The binding def a symbol is: its own, or what its import resolves to;
-   * every exported one of the name for an import the scan cannot follow.
+   * Whether a value of `type` can be called: it has call signatures, or one
+   * of its union members does, or it is `any` (or a type the checker could
+   * not resolve, which reads as `any`). A call through any other type does
+   * not compile, so a `const` of one is no function to resolve: every string
+   * `const` read off a settings object would otherwise send the resolution
+   * through the by-name fallback of its member, across every file.
+   */
+  const isCallable = (type: ts.Type): boolean =>
+    (type.flags & ts.TypeFlags.Any) !== 0 ||
+    type.getCallSignatures().length > 0 ||
+    (type.isUnion() && type.types.some(isCallable));
+
+  /**
+   * How many times a cycle guard has cut a resolution short. A result worked
+   * out while it did not move is complete and may be kept; one cut short is
+   * not, since the guard's fallback stands in for the part it skipped.
+   */
+  let cycleHits = 0;
+
+  /**
+   * `compute` with its answers kept by key, each only when no cycle guard cut
+   * it short ({@link cycleHits}): resolving the same member, `const` or name
+   * again from another file then costs nothing, where it once fanned out
+   * into every alias of the name at every level.
+   */
+  const memoComplete = <K, V>(compute: (key: K) => V): ((key: K) => V) => {
+    const answers = new Map<K, V>();
+
+    return (key) => {
+      if (answers.has(key)) return answers.get(key) as V;
+
+      const before = cycleHits;
+      const value = compute(key);
+
+      if (cycleHits === before) answers.set(key, value);
+
+      return value;
+    };
+  };
+
+  /** The `const`s being resolved, so one that holds itself through others (`const a = b; const b = a`) stops. */
+  const constsResolving = new Set<ts.Symbol>();
+  /**
+   * What calling a scanned `const` that holds a function by its name or as a
+   * member runs (`const nextKey = cameraKey`, `= o.f`): the function that
+   * name or member resolves to, in the module that declares the `const`. A
+   * `const` holding a function value is a binding def of its own.
+   */
+  const constDefsOf = memoComplete((symbol: ts.Symbol): readonly ts.SignatureDeclaration[] => {
+    const declaration = symbol.valueDeclaration;
+
+    if (
+      declaration === undefined ||
+      !ts.isVariableDeclaration(declaration) ||
+      declaration.initializer === undefined ||
+      !isScanned(declaration) ||
+      !isCallable(typeChecker.getTypeOfSymbol(symbol))
+    ) {
+      return [];
+    }
+
+    if (constsResolving.has(symbol)) {
+      cycleHits++;
+
+      return [];
+    }
+
+    constsResolving.add(symbol);
+
+    try {
+      const value = unwrap(declaration.initializer);
+
+      if (ts.isIdentifier(value)) return identifierCalleeDefs(value);
+
+      if (ts.isPropertyAccessExpression(value)) return memberCalleeDefs(value);
+
+      return [];
+    } finally {
+      constsResolving.delete(symbol);
+    }
+  });
+
+  /**
+   * The binding def a symbol is: its own, or what its import resolves to, and
+   * for a `const` holding a function by name or member, that function
+   * ({@link constDefsOf}); every exported one of the name for an import the
+   * scan cannot follow.
    */
   const bindingDefsOf = (symbol: ts.Symbol): readonly ts.SignatureDeclaration[] => {
     const own = bindingKeyOf.get(symbol);
@@ -1438,7 +1523,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
     const imported = importedNameOf.get(symbol);
 
-    if (imported === undefined) return [];
+    if (imported === undefined) return constDefsOf(symbol);
 
     const target = importTargetOf(symbol);
 
@@ -1447,7 +1532,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
     const key = bindingKeyOf.get(target);
 
-    return key === undefined ? [] : (defsByKey.get(key) ?? []);
+    return key === undefined ? constDefsOf(target) : (defsByKey.get(key) ?? []);
   };
 
   /** The named function an identifier callee refers to. */
@@ -1751,14 +1836,32 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
     return [];
   };
 
+  /** The names {@link byNameDefs} is working out. */
+  const namesResolving = new Set<string>();
   /**
    * Every function a member of the name can be, where the checker cannot say
    * which: the member defs of the name, and the functions alias fields and
-   * properties of the name hold.
+   * properties of the name hold. A name met again while it is being worked
+   * out (an alias holding a `const` whose member falls back to the same name)
+   * takes its members only: the outer call collects every alias anyway, so
+   * the union is the same, and each alias is resolved once per call rather
+   * than once per path through the others.
    */
-  const byNameDefs = (name: string): readonly ts.SignatureDeclaration[] => [
-    ...new Set([...membersNamed(name), ...aliasesNamed(name).flatMap(aliasDefs)]),
-  ];
+  const byNameDefs = memoComplete((name: string): readonly ts.SignatureDeclaration[] => {
+    if (namesResolving.has(name)) {
+      cycleHits++;
+
+      return membersNamed(name);
+    }
+
+    namesResolving.add(name);
+
+    try {
+      return [...new Set([...membersNamed(name), ...aliasesNamed(name).flatMap(aliasDefs)])];
+    } finally {
+      namesResolving.delete(name);
+    }
+  });
 
   /**
    * Whether `this` at `node` is the class's constructor (in a static member
@@ -1851,10 +1954,14 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
    * the member back (`key = base.key` in a subclass of `base`'s class) meets
    * the mark and takes the members of the name instead of looping.
    */
-  const memberCalleeDefs = (access: ts.PropertyAccessExpression): readonly ts.SignatureDeclaration[] => {
+  const memberCalleeDefs = memoComplete((access: ts.PropertyAccessExpression): readonly ts.SignatureDeclaration[] => {
     const name = access.name.text;
 
-    if (resolving.has(access)) return membersNamed(name);
+    if (resolving.has(access)) {
+      cycleHits++;
+
+      return membersNamed(name);
+    }
 
     resolving.add(access);
 
@@ -1892,7 +1999,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
     } finally {
       resolving.delete(access);
     }
-  };
+  });
 
   const calleeDefsCache = new Map<ts.CallExpression, readonly ts.SignatureDeclaration[]>();
   /** The named functions a call can run, each its own def: see {@link memberCalleeDefs} and {@link identifierCalleeDefs}. */
