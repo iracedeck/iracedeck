@@ -30,6 +30,21 @@
  * day has one attempt whatever its outcome. Every request runs on one chain,
  * so two never overlap. Every outcome is one debug line.
  *
+ * **Seal and send now (development, `dev-send-now.ts`).** With
+ * `IRACEDECK_USAGE_DEV_SEND_NOW=1` beside an endpoint override that is not
+ * iracedeck.com, the first check runs {@link MINUTE_MS} after settling and
+ * then every minute, and each check (still never during a session, still only
+ * while collecting) seals today's aggregate so far into a report, queues it
+ * and sends, ignoring `nextSendAt` and leaving it as it is. The seal is a
+ * snapshot: counting goes on in the same aggregate, so each report of a date
+ * holds the whole day so far. Queueing it replaces the queued report of its
+ * date (`queueInstallReport`), which never loses a count, since the newer one
+ * holds everything the older did; the real seal at the UTC roll replaces an
+ * unsent one the same way; so one date is never queued, or packed, twice. A
+ * snapshot equal to the one last accepted is not queued again, so an idle
+ * minute sends nothing. The server's `(install, date)` view then reads a
+ * whole day so far whichever row it keeps.
+ *
  * **Persistence (§5.2).** At every seal, every session close, every consent
  * or erase transition and every send outcome; every five minutes while
  * collecting; and at exit through {@link UsageDataService.flushSync}, which
@@ -52,8 +67,10 @@ import {
   USAGE_SCHEMA_VERSION,
 } from "@iracedeck/usage-report";
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 
 import type { DayAggregate } from "./day-aggregate.js";
+import { type DevSendNow, resolveDevSendNow, USAGE_DEV_SEND_NOW_ENV } from "./dev-send-now.js";
 import {
   applyQueueCaps,
   dropInstallReports,
@@ -113,7 +130,7 @@ export interface CreateUsageDataOptions {
   readonly path: string;
   /** The running plugin version. */
   readonly version: string;
-  /** Read for `IRACEDECK_USAGE_ENDPOINT`; `process.env` by default. */
+  /** Read for `IRACEDECK_USAGE_ENDPOINT` and `IRACEDECK_USAGE_DEV_SEND_NOW`; `process.env` by default. */
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly logger?: ILogger;
   readonly clock?: Clock;
@@ -196,6 +213,8 @@ class Service implements UsageDataService {
   private readonly settings: UsageSettingsPort;
   private readonly sender: ReturnType<typeof createUsageSender>;
   private readonly endpoint: EndpointResolution;
+  /** The development seal-and-send-now switch (`dev-send-now.ts`). */
+  private readonly devSendNow: DevSendNow;
   private readonly options: CreateUsageDataOptions;
 
   private phase: Phase = "idle";
@@ -226,6 +245,7 @@ class Service implements UsageDataService {
     this.mintId = options.randomUUID ?? randomUUID;
     this.settings = options.settings ?? globalSettingsPort;
     this.endpoint = resolveUsageEndpoint(options.version, options.env ?? process.env);
+    this.devSendNow = resolveDevSendNow(options.env ?? process.env);
     this.sender = createUsageSender({
       fetch: options.fetch ?? ((input, init) => fetch(input, init)),
       ...(options.signalAfter === undefined ? {} : { signalAfter: options.signalAfter }),
@@ -664,14 +684,26 @@ class Service implements UsageDataService {
   // -------------------------------------------------------------------------
 
   private armSendChecks(): void {
-    const firstDelay = FIRST_SEND_DELAY_MS + Math.floor(Math.max(0, Math.min(1, this.random())) * FIRST_SEND_JITTER_MS);
+    if (this.devSendNow.kind === "active") {
+      this.logger.debug(
+        `Usage data: ${USAGE_DEV_SEND_NOW_ENV} is on: today is sealed and sent every minute, the once-a-day limit ignored (development only)`,
+      );
+    } else if (this.devSendNow.kind === "ignored") {
+      this.logger.debug(`Usage data: ${USAGE_DEV_SEND_NOW_ENV} ignored: ${this.devSendNow.reason}`);
+    }
+
+    const devNow = this.devSendNow.kind === "active";
+    const interval = devNow ? MINUTE_MS : SEND_CHECK_INTERVAL_MS;
+    const firstDelay = devNow
+      ? MINUTE_MS
+      : FIRST_SEND_DELAY_MS + Math.floor(Math.max(0, Math.min(1, this.random())) * FIRST_SEND_JITTER_MS);
 
     this.timers.push(
       this.scheduler.setTimeout(() => {
         void this._sendCheck();
 
         if (this.phase === "running") {
-          this.timers.push(this.scheduler.setInterval(() => void this._sendCheck(), SEND_CHECK_INTERVAL_MS));
+          this.timers.push(this.scheduler.setInterval(() => void this._sendCheck(), interval));
         }
       }, firstDelay),
     );
@@ -704,8 +736,13 @@ class Service implements UsageDataService {
       if (!this.collecting()) return;
 
       const now = this.clock.now();
+      const devNow = this.devSendNow.kind === "active";
 
-      if (this.state.nextSendAt !== null && now < this.state.nextSendAt) return;
+      if (devNow) {
+        this.devSealToday();
+      } else if (this.state.nextSendAt !== null && now < this.state.nextSendAt) {
+        return;
+      }
 
       if (this.endpoint.kind === "none") {
         if (!this.loggedNoEndpoint) this.logger.debug(`Usage data: not sent: ${this.endpoint.reason}`);
@@ -720,13 +757,46 @@ class Service implements UsageDataService {
       if (packed === null) return;
 
       // One attempt a day, whatever it ends in: the next is after midnight UTC.
-      this.state.nextSendAt = utcDayStart(now) + DAY_MS;
+      // The development switch ignores the limit and leaves it as it is.
+      if (!devNow) this.state.nextSendAt = utcDayStart(now) + DAY_MS;
+
       this.persist();
 
       const outcome = await this.sender.sendReport(this.endpoint.endpoint.report, packed.envelope);
 
       this.reportOutcome(outcome, packed);
     });
+  }
+
+  /**
+   * The development switch's seal (see the module comment): today's aggregate
+   * so far, sealed and queued in place of the queued report of its date,
+   * unless it equals the report of that date last accepted. Counting goes on
+   * in the same aggregate.
+   */
+  private devSealToday(): void {
+    // A day that has ended is sealed by the roll, as always, before today's snapshot.
+    this.recorder.rollIfDayChanged();
+
+    const installId = this.state.installId;
+
+    if (installId === null) return;
+
+    const report = sealDay(
+      this.recorder.aggregate,
+      readSealInputs(this.sources, this.sim, { installId, traits: this.recorder.traits, logger: this.logger }),
+    );
+
+    if (report === null) return;
+
+    const lastAccepted = this.state.lastSent?.envelope.installReports.find(
+      (sent) => sent.date === report.date && sent.installId === report.installId,
+    );
+
+    if (lastAccepted !== undefined && isDeepStrictEqual(lastAccepted, report)) return;
+
+    this.state.queue = queueInstallReport(this.state.queue, report, this.today());
+    this.persist();
   }
 
   private reportOutcome(outcome: SendOutcome, packed: PackedEnvelope): void {

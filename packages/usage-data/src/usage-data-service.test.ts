@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createDayAggregate } from "./day-aggregate.js";
+import { USAGE_DEV_SEND_NOW_ENV } from "./dev-send-now.js";
 import { USAGE_ENDPOINT_ENV } from "./sender.js";
 import { DAY_MS } from "./time.js";
 import {
@@ -618,6 +619,152 @@ describe("sending (§5.6)", () => {
     expect(h.lines.filter((line) => !line.startsWith("debug "))).toEqual([]);
     expect(h.lines.filter((line) => line.includes("failed (HTTP 500)"))).toHaveLength(1);
     expect(h.lines.filter((line) => line.includes("Usage data: sent"))).toHaveLength(1);
+  });
+});
+
+describe("seal and send now, the development switch", () => {
+  const DEV_SERVER = "http://127.0.0.1:5760";
+  const DEV_ENV = { [USAGE_DEV_SEND_NOW_ENV]: "1", [USAGE_ENDPOINT_ENV]: DEV_SERVER };
+
+  /** Opted in with an id, the switch on, started. */
+  async function devHarness(options: HarnessOptions = {}): Promise<Harness> {
+    const h = harness({ settings: ON, file: { installId: ID_A }, env: DEV_ENV, ...options });
+
+    await h.start();
+
+    return h;
+  }
+
+  /** The install report dates of each envelope sent so far. */
+  const sentDates = (h: Harness): string[][] => h.fetch.reports().map((e) => e.installReports.map((r) => r.date));
+
+  /** Today's reported callout count in the report of `date` of the envelope `index`. */
+  const calloutsIn = (h: Harness, index: number, date = TODAY): number | undefined =>
+    h.fetch
+      .reports()
+      [index].installReports.find((r) => r.date === date)
+      ?.callouts.find((c) => c.callout === "spotter.clear")?.count;
+
+  it("is ignored without the endpoint override, so the build keeps its schedule, with one debug line", async () => {
+    const h = await devHarness({ env: { [USAGE_DEV_SEND_NOW_ENV]: "1" } });
+
+    h.sources.callout("spotter.clear");
+    await h.advance(MINUTE_MS * 5);
+
+    expect(h.fetch.requests).toHaveLength(0);
+    expect(h.scheduler.timeouts).toEqual([FIRST_SEND_DELAY_MS]);
+    expect(h.lines.filter((line) => line.includes(`${USAGE_DEV_SEND_NOW_ENV} ignored`))).toHaveLength(1);
+    expect(h.lines.filter((line) => line.includes(`${USAGE_DEV_SEND_NOW_ENV} is on`))).toHaveLength(0);
+  });
+
+  it("is ignored beside an override naming iracedeck.com: today is not sealed early", async () => {
+    const h = await devHarness({
+      env: { [USAGE_DEV_SEND_NOW_ENV]: "1", [USAGE_ENDPOINT_ENV]: "https://iracedeck.com" },
+    });
+
+    h.sources.callout("spotter.clear");
+    await h.firstCheck();
+    await h.advance(MINUTE_MS * 30);
+
+    expect(h.fetch.requests).toHaveLength(0);
+    expect(h.file().queue.installReports).toEqual([]);
+    expect(h.lines.filter((line) => line.includes("the real endpoint"))).toHaveLength(1);
+  });
+
+  it("a check a minute after settling seals today so far and sends it to the override", async () => {
+    const h = await devHarness();
+
+    h.sources.callout("spotter.clear");
+    h.sources.callout("spotter.clear");
+
+    expect(h.scheduler.timeouts).toEqual([MINUTE_MS]);
+
+    await h.advance(MINUTE_MS - 1);
+    expect(h.fetch.requests).toHaveLength(0);
+
+    await h.advance(1);
+
+    const [envelope] = h.fetch.reports();
+
+    expect(h.fetch.requests.map((r) => r.url)).toEqual([`${DEV_SERVER}/api/usage/report`]);
+    expect(UsageEnvelopeV1Schema.safeParse(envelope).success).toBe(true);
+    expect(sentDates(h)).toEqual([[TODAY]]);
+    expect(envelope.installReports[0].installId).toBe(ID_A);
+    expect(calloutsIn(h, 0)).toBe(2);
+    expect(h.file().queue.installReports).toEqual([]);
+    expect(h.file().lastSent).toEqual({ date: TODAY, envelope });
+    expect(h.file().nextSendAt).toBeNull();
+    expect(h.lines.filter((line) => line.includes(`${USAGE_DEV_SEND_NOW_ENV} is on`))).toHaveLength(1);
+  });
+
+  it("counting goes on in the same day: each send holds the day so far, and an idle minute sends nothing", async () => {
+    const h = await devHarness();
+
+    h.sources.callout("spotter.clear");
+    await h.advance(MINUTE_MS);
+    expect(calloutsIn(h, 0)).toBe(1);
+
+    await h.advance(MINUTE_MS);
+    expect(h.fetch.reports()).toHaveLength(1);
+
+    h.sources.callout("spotter.clear");
+    await h.advance(MINUTE_MS);
+
+    expect(sentDates(h)).toEqual([[TODAY], [TODAY]]);
+    expect(calloutsIn(h, 1)).toBe(2);
+    expect(h.usage.recorder.aggregate.date).toBe(TODAY);
+  });
+
+  it("repeated checks never put two reports of one date into one envelope, and a failed send keeps the day", async () => {
+    const h = await devHarness({ answers: [json({}, 500), json({}, 500), accepted] });
+
+    h.sources.callout("spotter.clear");
+    await h.advance(MINUTE_MS);
+    h.sources.callout("spotter.clear");
+    await h.advance(MINUTE_MS);
+
+    expect(h.file().queue.installReports.map((r) => r.date)).toEqual([TODAY]);
+
+    h.sources.callout("spotter.clear");
+    await h.advance(MINUTE_MS);
+
+    // Every minute an attempt, each envelope one report of the date, the day so far.
+    expect(sentDates(h)).toEqual([[TODAY], [TODAY], [TODAY]]);
+    expect([0, 1, 2].map((i) => calloutsIn(h, i))).toEqual([1, 2, 3]);
+    expect(h.file().queue.installReports).toEqual([]);
+
+    for (const envelope of h.fetch.reports()) expect(UsageEnvelopeV1Schema.safeParse(envelope).success).toBe(true);
+  });
+
+  it("the real seal at the UTC roll replaces an unsent snapshot of that date: one report per date", async () => {
+    const h = await devHarness({ start: Date.parse("2026-11-30T23:58:30Z"), answers: [json({}, 500)] });
+
+    h.sources.callout("spotter.clear");
+    await h.advance(MINUTE_MS);
+    h.sources.callout("spotter.clear");
+    // Past midnight: the minute timer rolls the day (sealing 30 November whole), then the check seals 1 December.
+    await h.advance(MINUTE_MS);
+
+    const last = h.fetch.reports().length - 1;
+
+    expect(sentDates(h).at(-1)).toEqual([TODAY, "2026-12-01"]);
+    expect(calloutsIn(h, last, TODAY)).toBe(2);
+    expect(h.file().queue.installReports.map((r) => r.date)).toEqual([TODAY, "2026-12-01"]);
+  });
+
+  it("never sends during an open session", async () => {
+    const h = await devHarness();
+
+    h.sources.callout("spotter.clear");
+    openSession(h);
+    drive(h, 5 * MINUTE_MS);
+    await h.usage.service._whenIdle();
+    expect(h.fetch.requests).toHaveLength(0);
+
+    h.sim.changeSession();
+    await h.advance(MINUTE_MS);
+
+    expect(sentDates(h)).toEqual([[TODAY]]);
   });
 });
 

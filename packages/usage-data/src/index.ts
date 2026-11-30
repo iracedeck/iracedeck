@@ -6,6 +6,7 @@
  * consent and erase). See `CLAUDE.md`.
  */
 export { createDayAggregate, type DayAggregate, DayAggregateSchema, normalizeDayAggregate } from "./day-aggregate.js";
+export { type DevSendNow, resolveDevSendNow, USAGE_DEV_SEND_NOW_ENV } from "./dev-send-now.js";
 export { DEVICE_MODEL_SLUGS, deviceModelSlug, UNKNOWN_DEVICE_MODEL } from "./device-model.js";
 export {
   type ContextAppearance,
