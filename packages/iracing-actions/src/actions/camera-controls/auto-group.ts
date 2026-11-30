@@ -87,7 +87,11 @@
  *   boundary still to tell (`replayBoundaryPending()`, #1805): the grace runs
  *   out on wall time, the `replay-left` that ends the focus is told on the
  *   controller's next poll, and a send landing between the two would read
- *   the exit as settled with the replay's focus still recorded.
+ *   the exit as settled with the replay's focus still recorded. And it waits
+ *   while the send's own fresh read no longer shows the replay the state
+ *   still holds: that read is ahead of the controller's poll, which is what
+ *   steps the state, so the state's last tick can still be a replay tick
+ *   when the frame in hand is already live.
  * - **One monotonic clock** (#1805). Every time the run keeps (a read, a car
  *   change, its focus switch) is `performance.now()`, so a wall-clock step
  *   cannot stretch the echo window or misdate a trigger. Nothing here is
@@ -571,7 +575,7 @@ function sendAuto(run: Run, trigger: number, car: number): void {
   const focus = camera.focusModeInEffect();
   let keep: AutoGroupKeep;
 
-  if (focus !== null && (isReplayExitUnsettled(controller.getReplayState()) || controller.replayBoundaryPending())) {
+  if (focus !== null && replayExitUnsettledAt(telemetry)) {
     // A focus sent in the replay may be one the user has just left with
     // iRacing's own control, which the SDK hears of only when the exit grace
     // runs out: sent now, the focus would turn the director on live. Nor can
@@ -581,7 +585,8 @@ function sendAuto(run: Run, trigger: number, car: number): void {
     // it (the `replay-left` boundary) and the car is named. The grace runs
     // out on wall time and the boundary is told on the controller's next
     // poll, so the state can read settled with the leave still untold and
-    // the replay's focus still recorded (#1805): that waits too.
+    // the replay's focus still recorded (#1805): that waits too, as does a
+    // read in hand that is ahead of the state (`replayExitUnsettledAt`).
     run.logger.debug("Auto group: the replay may just have been left, the switch waits for the replay state to settle");
     arm(run);
 
@@ -644,6 +649,39 @@ function sendAuto(run: Run, trigger: number, car: number): void {
  */
 function now(): number {
   return performance.now();
+}
+
+/**
+ * Whether the replay may just have been left, judged as a switch goes out
+ * with `telemetry`, the send's own fresh read, in hand (#1805). Three things
+ * say so:
+ *
+ * - the debounced state holds a replay its last tick no longer showed
+ *   (`isReplayExitUnsettled`);
+ * - the state has left the replay on wall time and the SDK has not told the
+ *   leave yet (`replayBoundaryPending`);
+ * - the state still holds a replay, outside a saved one, and the read in hand
+ *   does not show it. The state is stepped by the controller's poll only, and
+ *   the send's read is not that poll: it can be the first frame after the
+ *   replay was left with iRacing's own control, with the state's last tick
+ *   still a replay tick. On the sim a telemetry read takes the frame, so the
+ *   poll may never see this one at all.
+ *
+ * The third is judged here rather than by stepping the read in the SDK: the
+ * read is this caller's own, a step tells the boundary listeners, and
+ * `getCurrentTelemetry()` is called from inside subscriber callbacks all over
+ * the plugin, where a listener must not run. When the fresh read fails the
+ * controller hands back its last read, which can be older than the state; a
+ * hold on such a read is one settle time lost, where a missed one sends the
+ * focus live.
+ */
+function replayExitUnsettledAt(telemetry: TelemetryData): boolean {
+  const controller = getController();
+  const state = controller.getReplayState();
+
+  if (isReplayExitUnsettled(state) || controller.replayBoundaryPending()) return true;
+
+  return state.inReplay && !state.replayOnlySession && telemetry.IsReplayPlaying !== true;
 }
 
 /** How long ago ({@link now}) `at` was, never negative; undefined for no time. */

@@ -1165,6 +1165,7 @@ describe("auto group under iRacing's director focus (#1656)", () => {
       vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
 
       fake.controller.replay = { inReplay: true, tickReplayPlaying: true };
+      fake.controller.setCamera(4, G.Nose, { IsReplayPlaying: true });
       vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
 
       expect(switchPos).toHaveBeenCalledExactlyOnceWith(FocusAtExiting, G.TV1, 0);
@@ -1176,7 +1177,7 @@ describe("auto group under iRacing's director focus (#1656)", () => {
       inExitGrace();
       start();
       landOn(4);
-      fake.controller.camera(5, G.Nose);
+      fake.controller.camera(5, G.Nose, { IsReplayPlaying: true });
       fake.controller.replay = { inReplay: true, tickReplayPlaying: true };
       vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
 
@@ -1190,6 +1191,84 @@ describe("auto group under iRacing's director focus (#1656)", () => {
       landOn(4);
 
       expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
+    });
+
+    describe("when the send's own read is ahead of the replay state (#1805)", () => {
+      /** The state's last stepped tick was a replay tick; the controller's poll has not read the next frame yet. */
+      function stateStillInReplay(): void {
+        fake.controller.replay = { inReplay: true, tickReplayPlaying: true };
+      }
+
+      it("holds a focus switch whose read shows the replay left, though the state still holds a replay tick", () => {
+        director.focus = FocusAtExiting;
+        stateStillInReplay();
+        start();
+        // The first frame after the exit, read by the send before any poll stepped it.
+        fake.controller.camera(4, G.Nose, { IsReplayPlaying: false });
+        vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+
+        expect(switchPos).not.toHaveBeenCalled();
+        expect(switchNum).not.toHaveBeenCalled();
+        expect(logger.debug).toHaveBeenCalledWith(
+          "Auto group: the replay may just have been left, the switch waits for the replay state to settle",
+        );
+
+        // The poll steps the frame, the grace runs out, the leave ends the focus.
+        fake.controller.replay = {};
+        director.focus = null;
+        vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+
+        expect(switchPos).not.toHaveBeenCalled();
+        expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
+      });
+
+      it("holds one whose read carries no replay flag at all", () => {
+        director.focus = FocusAtExiting;
+        stateStillInReplay();
+        start();
+        landOn(4);
+
+        expect(switchPos).not.toHaveBeenCalled();
+        expect(switchNum).not.toHaveBeenCalled();
+      });
+
+      it("sends the focus when the read shows the replay too", () => {
+        director.focus = FocusAtExiting;
+        stateStillInReplay();
+        start();
+        fake.controller.camera(4, G.Nose, { IsReplayPlaying: true });
+        vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+
+        expect(switchPos).toHaveBeenCalledExactlyOnceWith(FocusAtExiting, G.TV1, 0);
+      });
+
+      it("does not hold one live, where the state holds no replay", () => {
+        director.focus = FocusAtExiting;
+        start();
+        fake.controller.camera(4, G.Nose, { IsReplayPlaying: false });
+        vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+
+        expect(switchPos).toHaveBeenCalledExactlyOnceWith(FocusAtExiting, G.TV1, 0);
+      });
+
+      it("does not hold one in a saved replay, whose paused ticks read the flag false", () => {
+        director.focus = FocusAtExiting;
+        fake.controller.replay = { inReplay: true, tickReplayPlaying: true, replayOnlySession: true };
+        start();
+        fake.controller.camera(4, G.Nose, { IsReplayPlaying: false });
+        vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+
+        expect(switchPos).toHaveBeenCalledExactlyOnceWith(FocusAtExiting, G.TV1, 0);
+      });
+
+      it("does not hold a switch that keeps the car", () => {
+        stateStillInReplay();
+        start();
+        fake.controller.camera(4, G.Nose, { IsReplayPlaying: false });
+        vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+
+        expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
+      });
     });
 
     describe("once the grace has run out but the SDK has not told the leave yet (#1805)", () => {
@@ -1504,6 +1583,40 @@ describe("auto group under iRacing's director focus (#1656)", () => {
 
     afterEach(() => {
       stopAutoGroup();
+    });
+
+    it("a switch whose own read is the first frame after the exit, ahead of the poll, does not send the focus live", () => {
+      // The switch waits in the engine, as behind a jump, and goes out between two polls.
+      engine.state.sendAtOnce = false;
+      start();
+      vi.advanceTimersByTime(TELEMETRY_INTERVAL_MS);
+      camera.focusOnLeader(G.Nose, 0);
+      read = replayTick(1);
+      vi.advanceTimersByTime(90);
+
+      // The director moves the camera to car 4, in the replay; the change settles.
+      read = replayTick(4);
+      vi.advanceTimersByTime(TELEMETRY_INTERVAL_MS + AUTO_GROUP_SETTLE_MS);
+      expect(engine.state.held).toHaveLength(1);
+      vi.mocked(camera.switchPos).mockClear();
+
+      // Left with iRacing's own control: the first live frame is written
+      // between two polls, and the send's own read takes it.
+      vi.advanceTimersByTime(TELEMETRY_INTERVAL_MS / 2);
+      read = liveTick(4);
+      engine.state.held[0].send();
+
+      expect(camera.switchPos).not.toHaveBeenCalled();
+      expect(camera.switchNum).not.toHaveBeenCalled();
+
+      // The polls step the exit, the grace runs out, the leave ends the focus:
+      // the switch that waited names the car.
+      engine.state.sendAtOnce = true;
+      vi.advanceTimersByTime(1_000 + 2 * AUTO_GROUP_SETTLE_MS);
+
+      expect(camera.focusModeInEffect()).toBeNull();
+      expect(camera.switchPos).not.toHaveBeenCalled();
+      expect(camera.switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
     });
 
     it("a switch landing between the grace's expiry and the poll that tells the leave does not send the focus live", () => {
