@@ -7,11 +7,20 @@ name: Deploy usage endpoint
 #   endpoint package and the wire contract it inlines (usage-report's sources
 #   and manifest). scripts/usage-endpoint-deploy-workflow.test.mjs holds these
 #   paths to the bundle's inputs.
-# - A dispatch deploys it from any ref, with the intake to set: `stop` is the
+# - A dispatch deploys it from any ref, with an intake: `stop` is the
 #   server-side off switch (every report is answered with `stop` and nothing is
-#   stored), `open` undoes it. A push deploy sets the USAGE_INTAKE repository
-#   variable's value, `open` when unset, so a stop meant to outlast the next
-#   merge is set there too.
+#   stored), `open` undoes it.
+# - The USAGE_INTAKE repository variable is the off switch's source of truth
+#   for every run, a push or a dispatch: the intake deployed is `stop` when the
+#   variable or the dispatch says `stop`, else `open` (the variable unset reads
+#   as `open`). It must be, because the concurrency group below keeps only one
+#   pending run: a push merged while a deploy runs replaces a pending `stop`
+#   dispatch, and that push deploys the variable's value. So, to turn intake
+#   off, set USAGE_INTAKE to `stop`, then dispatch `stop`; to turn it back on,
+#   set it to `open`, then dispatch `open`. A dispatch of `open` while the
+#   variable says `stop` deploys `stop` with a warning; a dispatch of `stop`
+#   while it does not deploys `stop` with a warning that a later push would
+#   reopen intake.
 #
 # Until the maintainer's Google Cloud setup is done (the checklist in
 # packages/usage-endpoint/CLAUDE.md), the deploy secret or the project variable
@@ -38,7 +47,9 @@ on:
 permissions:
   contents: read
 
-# One deploy at a time, in order; a newer one never cancels one in flight.
+# One deploy at a time; a newer one never cancels one in flight, but replaces
+# one still pending (GitHub keeps one pending run per group), which is why the
+# USAGE_INTAKE variable, not a dispatch, decides the intake.
 concurrency:
   group: deploy-usage-endpoint
   cancel-in-progress: false
@@ -54,7 +65,8 @@ jobs:
         env:
           DEPLOY_KEY: ${{ secrets.USAGE_DEPLOY_SA_KEY }}
           PROJECT: ${{ vars.USAGE_FIREBASE_PROJECT }}
-          INTAKE: ${{ github.event_name == 'workflow_dispatch' && inputs.intake || vars.USAGE_INTAKE }}
+          DISPATCHED_INTAKE: ${{ github.event_name == 'workflow_dispatch' && inputs.intake || '' }}
+          INTAKE_VARIABLE: ${{ vars.USAGE_INTAKE }}
         run: |
           set -euo pipefail
           skip() {
@@ -72,14 +84,34 @@ jobs:
             echo "::error::USAGE_FIREBASE_PROJECT is not a Google Cloud project id."
             exit 1
           fi
-          intake="${INTAKE:-open}"
-          case "$intake" in
-            open|stop) ;;
+          dispatched="${DISPATCHED_INTAKE:-}"
+          variable="${INTAKE_VARIABLE:-open}"
+          case "$dispatched" in
+            ''|open|stop) ;;
             *)
-              echo "::error::The intake must be open or stop, not '$intake'."
+              echo "::error::The dispatched intake must be open or stop, not '$dispatched'."
               exit 1
               ;;
           esac
+          # A dispatched stop is never refused, whatever the variable holds.
+          if [ "$dispatched" = "stop" ]; then
+            intake=stop
+            if [ "$variable" != "stop" ]; then
+              echo "::warning title=Set USAGE_INTAKE to stop::Intake is stopped by this dispatch, but the USAGE_INTAKE repository variable is '$variable', so the next push to master would open it again. Set USAGE_INTAKE to stop."
+            fi
+          else
+            case "$variable" in
+              open|stop) ;;
+              *)
+                echo "::error::The USAGE_INTAKE repository variable must be open or stop, not '$variable'."
+                exit 1
+                ;;
+            esac
+            intake="$variable"
+            if [ "$dispatched" = "open" ] && [ "$variable" = "stop" ]; then
+              echo "::warning title=Intake stays stopped::The USAGE_INTAKE repository variable is stop, so intake stays stopped. Set USAGE_INTAKE to open first, then dispatch open again."
+            fi
+          fi
           echo "Deploying the usage endpoint to $PROJECT with intake $intake."
           {
             echo "deploy=true"

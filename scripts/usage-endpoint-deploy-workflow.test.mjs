@@ -74,7 +74,8 @@ describe(`${WORKFLOW}: steps`, () => {
     expect(step.env).toEqual({
       DEPLOY_KEY: "${{ secrets.USAGE_DEPLOY_SA_KEY }}",
       PROJECT: "${{ vars.USAGE_FIREBASE_PROJECT }}",
-      INTAKE: "${{ github.event_name == 'workflow_dispatch' && inputs.intake || vars.USAGE_INTAKE }}",
+      DISPATCHED_INTAKE: "${{ github.event_name == 'workflow_dispatch' && inputs.intake || '' }}",
+      INTAKE_VARIABLE: "${{ vars.USAGE_INTAKE }}",
     });
     expect(step.run).not.toContain("${{");
   });
@@ -137,7 +138,14 @@ describe.skipIf(BASH === undefined)("the configuration step, run", () => {
   /** Runs the step with `env` (absent keys stay unset) and returns its status, output and GITHUB_OUTPUT lines. */
   function run(env) {
     const outputFile = path.join(outputs, `out-${Math.random().toString(36).slice(2)}`);
-    const clean = { DEPLOY_KEY: "", PROJECT: "", INTAKE: "", ...env, GITHUB_OUTPUT: outputFile.replaceAll("\\", "/") };
+    const clean = {
+      DEPLOY_KEY: "",
+      PROJECT: "",
+      DISPATCHED_INTAKE: "",
+      INTAKE_VARIABLE: "",
+      ...env,
+      GITHUB_OUTPUT: outputFile.replaceAll("\\", "/"),
+    };
     const { status, output } = box.runStep(step.run, box.work, clean);
     let written = "";
 
@@ -194,18 +202,61 @@ describe.skipIf(BASH === undefined)("the configuration step, run", () => {
     expect(outputs).toEqual({ deploy: "true", project: "iracedeck", intake: "open" });
   });
 
-  it("passes the dispatched intake through", () => {
-    expect(run({ DEPLOY_KEY: "{}", PROJECT: "iracedeck", INTAKE: "stop" }).outputs).toMatchObject({
-      deploy: "true",
-      intake: "stop",
+  // The USAGE_INTAKE variable is the off switch's source of truth for every run: a push
+  // merged while a deploy runs replaces a pending dispatch in the concurrency group.
+  const SET_TO_STOP = "::warning title=Set USAGE_INTAKE to stop::";
+  const STAYS_STOPPED = "::warning title=Intake stays stopped::";
+
+  it.each([
+    // [what, dispatched ("" is a push), variable ("" is unset), intake deployed, warning]
+    ["a push, the variable unset", "", "", "open", null],
+    ["a push, the variable open", "", "open", "open", null],
+    ["a push, the variable stop", "", "stop", "stop", null],
+    ["a dispatch of open, the variable unset", "open", "", "open", null],
+    ["a dispatch of open, the variable open", "open", "open", "open", null],
+    ["a dispatch of open, the variable stop", "open", "stop", "stop", STAYS_STOPPED],
+    ["a dispatch of stop, the variable unset", "stop", "", "stop", SET_TO_STOP],
+    ["a dispatch of stop, the variable open", "stop", "open", "stop", SET_TO_STOP],
+    ["a dispatch of stop, the variable stop", "stop", "stop", "stop", null],
+    ["a dispatch of stop, the variable malformed", "stop", "Stop", "stop", SET_TO_STOP],
+  ])("%s: the intake deployed and its warning", (_what, dispatched, variable, intake, warning) => {
+    const { status, output, outputs } = run({
+      DEPLOY_KEY: "{}",
+      PROJECT: "iracedeck",
+      DISPATCHED_INTAKE: dispatched,
+      INTAKE_VARIABLE: variable,
     });
+
+    expect(status).toBe(0);
+    expect(outputs).toEqual({ deploy: "true", project: "iracedeck", intake });
+
+    if (warning === null) expect(output).not.toContain("::warning");
+    else expect(output.split("::warning").length - 1, output).toBe(1);
+
+    if (warning !== null) expect(output).toContain(warning);
   });
 
-  it("fails on an intake that is neither open nor stop", () => {
-    const { status, output, outputs } = run({ DEPLOY_KEY: "{}", PROJECT: "iracedeck", INTAKE: "paused" });
+  it("the warnings say what to set: open first to reopen, stop to keep a dispatched stop", () => {
+    const reopen = run({ DEPLOY_KEY: "{}", PROJECT: "iracedeck", DISPATCHED_INTAKE: "open", INTAKE_VARIABLE: "stop" });
+    const stop = run({ DEPLOY_KEY: "{}", PROJECT: "iracedeck", DISPATCHED_INTAKE: "stop", INTAKE_VARIABLE: "open" });
+
+    expect(reopen.output).toContain("Set USAGE_INTAKE to open first, then dispatch open again.");
+    expect(stop.output).toContain("the next push to master would open it again. Set USAGE_INTAKE to stop.");
+  });
+
+  it.each([
+    ["a dispatched intake", { DISPATCHED_INTAKE: "paused" }, "::error::The dispatched intake must be open or stop"],
+    ["the variable, on a push", { INTAKE_VARIABLE: "paused" }, "::error::The USAGE_INTAKE repository variable"],
+    [
+      "the variable, on a dispatch of open",
+      { DISPATCHED_INTAKE: "open", INTAKE_VARIABLE: "paused" },
+      "::error::The USAGE_INTAKE repository variable",
+    ],
+  ])("fails on %s that is neither open nor stop", (_what, env, error) => {
+    const { status, output, outputs } = run({ DEPLOY_KEY: "{}", PROJECT: "iracedeck", ...env });
 
     expect(status).toBe(1);
-    expect(output).toContain("::error::The intake must be open or stop");
+    expect(output).toContain(error);
     expect(outputs).toEqual({});
   });
 
