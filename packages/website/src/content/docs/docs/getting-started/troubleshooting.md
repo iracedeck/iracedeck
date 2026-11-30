@@ -57,12 +57,12 @@ What stops working depends on which file was blocked:
 - **Audio component:** the Race Engineer and the radar are silent. Everything else works.
 - **Icon renderer:** your keys still work, but their icons are drawn by your deck software instead of by iRaceDeck, so some may look different.
 
-**To confirm:** open **Windows Security** and go to **App & browser control**. **Smart App Control settings** there show whether it is On, and **Protection history**, in Windows Security's menu, lists the file it blocked.
+**To confirm:** open **Windows Security** and go to **App & browser control**. **Smart App Control settings** there show whether it is On. Windows records each file it blocked in **Event Viewer**, under **Applications and Services Logs → Microsoft → Windows → CodeIntegrity → Operational**: look for event 3077 or 3033 naming a file in iRaceDeck's plugin folder.
 
 **What you can do:**
 
 - **On your own PC**, turn Smart App Control off on that same page. That lowers a Windows protection for every program on your PC, not only for iRaceDeck, so it is your call. Before you switch it off, check whether your Windows build lets you turn it back on later: recent Windows 11 updates allow it, but on older builds that needed a Windows reset.
-- **On a work PC** managed by an IT department, ask them to allow the file. Protection history shows which file it was.
+- **On a work PC** managed by an IT department, ask them to allow the file. The CodeIntegrity event above names which file it was.
 
 Then restart your deck software (Stream Deck, Stream Dock or Ulanzi Deck). The banner goes away once the component loads. If it is still there after that, [capture the plugin log](#capturing-logs-for-support) and attach it to your report.
 
