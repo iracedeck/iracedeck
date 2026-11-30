@@ -6799,4 +6799,23 @@ describe("bash's noclobber redirection `>|` is one output redirection (#1821)", 
     expect(deny(`git push >| push.log origin integration`)).toMatch(/`integration` branch is local/);
     expect(deny(`git push > push.log origin integration`)).toMatch(/`integration` branch is local/);
   });
+
+  // The /code-review (xhigh) on 5e657311b: rule shapes and command starts
+  // that still stopped at the `|` of `>|`, each passing where `>` denied.
+  it.each([">", ">|", "2>", "2>|"])("excuses a piped pnpm by the shell's own -o pipefail past %s", (op) => {
+    passes(`bash -o pipefail ${op} log -c 'pnpm build | tail'`);
+    passes(`bash -eo pipefail ${op}log -c 'pnpm test | tail -5'`);
+    expect(deny(`bash ${op} log -c 'pnpm build | tail'`)).toMatch(/hides its exit code/);
+  });
+
+  it.each([">", ">|", "2>", "2>|"])("reads each rule's arguments past %s and its target", (op) => {
+    expect(deny(`claude -p "/code-review xhigh x ${op} f --fix"`)).toMatch(/Never run \/code-review with --fix/);
+    expect(deny(`gh run list ${op} f --commit abc1234`)).toMatch(/FULL 40-char sha/);
+    expect(deny(`git show ${op} f origin/x:.claude/a`)).toMatch(/MSYS_NO_PATHCONV/);
+    expect(deny(`git diff ${op} f master..x`)).toMatch(/wrong question|diffs the two tips/);
+  });
+
+  it.each([">", ">|", "2>", "2>|"])("judges an unreadable env argument as an assignment past %s", (op) =>
+    expect(deny(`env FOO=1 $X ${op} f git commit -m x`)).toMatch(/judged as `GIT_DIR=\$X`/),
+  );
 });

@@ -171,6 +171,21 @@ const PIPED = new RegExp(String.raw`^(?:>&\d|&>|${CLOBBER_BAR}|[^|&;\n])*${PIPE}
 const TAG_PUSH = new RegExp(String.raw`\bpush(?:\s(?:[^|&;]|${CLOBBER_BAR})*)?\s["']?(--tags\b|v\d+\.\d+)`);
 /** A gh command whose `--body @-` reads no stdin, its arguments read past a `>|` redirection (#1821). */
 const BODY_STDIN = cmd(new RegExp(String.raw`gh\b(?:[^|&;]|${CLOBBER_BAR})*--body\s+@-`));
+/**
+ * Where the command that ends a text starts ({@link pipedPnpm}): past the
+ * last newline, `;`, `&`, paren, backtick or `|`, never the `|` of a `>|`
+ * redirection (#1821), which `bash -o pipefail >| log -c '…'` carries ahead
+ * of its string.
+ */
+const LAST_COMMAND = new RegExp(String.raw`(?:[^\n;&|()\x60]|${CLOBBER_BAR})*$`);
+/** Where a command's own text ends ({@link checkBash}'s stand-ins): a separator, a paren, a backtick, or a `|` that is no `>|`'s (#1821). */
+const OWN_END = new RegExp(String.raw`[;&\n()\x60]|${BAR}`);
+/** A code-review invocation carrying `--fix`, its arguments read past a `>|` redirection (#1821). */
+const CODE_REVIEW_FIX = new RegExp(String.raw`code-review(?:[^\n|;&]|${CLOBBER_BAR})*--fix\b`);
+/** A `gh run list` with a `--commit`, its arguments read past a `>|` redirection (#1821). */
+const RUN_LIST_COMMIT = cmd(
+  new RegExp(String.raw`gh\s+run\s+list\b(?:[^|&;]|${CLOBBER_BAR})*--commit[= ]([0-9a-f]+)\b`),
+);
 /** The pnpm commands whose exit code a pipe hides ({@link pipedPnpm}). */
 const PIPED_PNPM_RE = cmd(/pnpm\s+(?:run\s+)?(?:build|test|typecheck|lint|format)\b/);
 
@@ -194,7 +209,7 @@ function pipedPnpm(c, text, m, piped) {
     return !/pipefail/.test(text.slice(0, m.index)) && (decoded ? /^\|(?!\|)/.test(m.sep) : piped(text.slice(end)));
   const [open, close] = string;
   // Where the command that runs the shell starts: after the last operator ahead of the string.
-  const from = text.slice(0, open).search(/[^\n;&|()\x60]*$/);
+  const from = text.slice(0, open).search(LAST_COMMAND);
   // The shell's own `-o pipefail`, alone or ending a cluster (`-eo pipefail`);
   // a `+o pipefail` turns it off, so it excuses nothing (#1634).
   const option = (s) => /(?<!\S)-[A-Za-z]*o\s+pipefail\b/.test(s);
@@ -204,7 +219,7 @@ function pipedPnpm(c, text, m, piped) {
     // level holding it, or in the typed text for the outermost string.
     const lines = m.before ?? [];
     const parent = lines.at(-2)?.text;
-    const handing = parent === undefined ? text.slice(from, open) : parent.slice(parent.search(/[^\n;&|()\x60]*$/));
+    const handing = parent === undefined ? text.slice(from, open) : parent.slice(parent.search(LAST_COMMAND));
     inner = /\bpipefail\b/.test(liveText(lines.at(-1)?.text ?? "")) || option(handing);
   } else inner = /pipefail/.test(text.slice(open, m.index)) || option(text.slice(from, open));
   if (!inner && (decoded ? /^\|(?!\|)/.test(m.sep) : piped(text.slice(end, close)))) return true;
@@ -354,7 +369,7 @@ export const rules = [
     name: "code-review is a Skill, never --fix",
     occurrence: true,
     test: (c) =>
-      has(c, /code-review[^\n|;&]*--fix\b/) &&
+      has(c, CODE_REVIEW_FIX) &&
       "Never run /code-review with --fix: findings are candidates, not verdicts, and one bare run wrote eight files into master. Report only; apply verified findings by hand (.claude/rules/code-review.md).",
   },
   {
@@ -781,7 +796,7 @@ export const rules = [
   {
     name: "gh run list --commit needs the full sha",
     test: (c) => {
-      const m = matchAt(c, cmd(/gh\s+run\s+list\b[^|&;]*--commit[= ]([0-9a-f]+)\b/));
+      const m = matchAt(c, RUN_LIST_COMMIT);
       return (
         m &&
         m[1].length < 40 &&
@@ -818,7 +833,7 @@ export const rules = [
     name: "git show <ref/with/slash>:<dot-path> is mangled by MSYS",
     bashOnly: true,
     test: (c) =>
-      [...matchesAt(c, gitVerb(String.raw`show\b([^|&;\n]*)`))].some(
+      [...matchesAt(c, gitVerb(String.raw`show\b((?:[^|&;\n]|${CLOBBER_BAR})*)`))].some(
         (m) =>
           /(?:^|\s)\S*\/\S*:\./.test(m[1]) && !/MSYS_NO_PATHCONV/.test(trustedMask(c).slice(0, m.index + m[0].length)),
       ) &&
@@ -827,7 +842,7 @@ export const rules = [
   {
     name: "git diff master..HEAD is the wrong question",
     test: (c) =>
-      has(c, gitVerb(String.raw`diff\b[^|&;]*\s(origin\/)?master\.\.[^.\s]`)) &&
+      has(c, gitVerb(String.raw`diff\b(?:[^|&;]|${CLOBBER_BAR})*\s(origin\/)?master\.\.[^.\s]`)) &&
       "`git diff master..X` diffs the two tips and returns master's own commits inverted. Use `origin/master...HEAD` (three dots, from the merge base).",
   },
 ];
@@ -1497,7 +1512,7 @@ function checkText(text, ctx, powershell, depth) {
   const masked = trustedMask(text);
   for (const { start, end, word, env } of unreadablePrograms(text)) {
     // Where the word's own command ends.
-    const stop = masked.slice(end).search(/[;&|\n()\x60]/);
+    const stop = masked.slice(end).search(OWN_END);
     const ownEnd = stop < 0 ? masked.length : end + stop;
     // An unquoted expansion may split into a wrapper and its assignments
     // (`W='env GH_REPO=o/r'`), so it gets the assignment stand-ins too

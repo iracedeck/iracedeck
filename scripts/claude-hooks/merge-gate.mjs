@@ -15,6 +15,7 @@ import {
   BAR,
   cdsAhead,
   CHAIN_AND_BACKGROUND,
+  CLOBBER_BAR,
   cmd,
   COMMAND_LEAD,
   has,
@@ -53,6 +54,15 @@ export const GH_PR_MERGE = /\bgh\s+pr\s+merge\b/;
  * redirect's `>&`, `<&` or `&>`).
  */
 const CONCURRENT = new RegExp(String.raw`(?<!${BAR})${BAR}(?!\|)|(?<![<>&|])&(?![>&])`);
+/** A character of one command's own text: no separator, and a `|` only as part of a `>|` redirection (#1821). */
+const OWN_CHAR = String.raw`(?:[^;&|\n]|${CLOBBER_BAR})`;
+/**
+ * A merge with a flag ahead of `merge` (`gh pr -R o/r merge`) or ahead of
+ * `pr` (`gh -R o/r pr merge`), which the gate's shape never reads (#1393);
+ * read past a `>|` redirection as past `>` (#1821).
+ */
+const FLAG_BEFORE_MERGE = cmd(new RegExp(String.raw`gh\s+pr\s+-${OWN_CHAR}*?\bmerge\b`));
+const FLAG_BEFORE_PR = cmd(new RegExp(String.raw`gh\s+-${OWN_CHAR}*?\bpr\b${OWN_CHAR}*?\bmerge\b`));
 /** The wrappers a merge's own prefix may carry, without options of their own. */
 const MERGE_PREFIX_WORDS = new Set(["!", "command", "env", "exec", "nohup", "time"]);
 
@@ -621,7 +631,7 @@ export function mergeGateVerdict(c, ctx) {
   // `--repo` / `-R` is a flag of `gh pr` itself, so cobra also takes it
   // ahead of `merge`, and even ahead of `pr`, where the shape below never
   // matches (#1393).
-  if (has(c, cmd(/gh\s+pr\s+-[^;&|\n]*?\bmerge\b/)) || has(c, cmd(/gh\s+-[^;&|\n]*?\bpr\b[^;&|\n]*?\bmerge\b/)))
+  if (has(c, FLAG_BEFORE_MERGE) || has(c, FLAG_BEFORE_PR))
     return "Write a merge as `gh pr merge <pr> …`, with every flag after `merge`: a flag between `gh` and `merge` hides the merge from this gate (#1393).";
   if (!has(c, MERGE_AT)) return null;
   // One merge per command, judged on its own words: the rule used to read

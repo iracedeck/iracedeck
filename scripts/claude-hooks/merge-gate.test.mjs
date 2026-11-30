@@ -1928,4 +1928,13 @@ describe("a merge with a >| redirection (#1821)", () => {
     expect(deny(`gh pr merge 7 ${pin} >|| cat`, ctx({ prView: green }))).toMatch(OWN);
     expect(deny(`gh pr merge 7 ${pin} \\>| cat`, ctx({ prView: green }))).toMatch(OWN);
   });
+
+  // The /code-review (xhigh) on 5e657311b: the #1393 shapes stopped at the `|`
+  // of `>|`, so a flag ahead of `merge` or `pr` passed the gate outright.
+  it.each([">", ">|", "2>", "2>|"])("refuses a flag ahead of merge or pr past %s and its target", (op) => {
+    const AFTER = /with every flag after `merge`/;
+    expect(deny(`gh pr -R o/r ${op} out merge 1 --admin`)).toMatch(AFTER);
+    expect(deny(`gh -R o/r ${op} out pr merge 1 --admin`)).toMatch(AFTER);
+    expect(deny(`gh -R o/r pr ${op} out merge 1 --admin`)).toMatch(AFTER);
+  });
 });
