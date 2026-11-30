@@ -6666,6 +6666,7 @@ describe("a line continuation is read as bash joins it (#1849)", () => {
     // CodeRabbit on PR #1885: a `case` argument is no reserved word.
     it("a case argument inside a substitution leaves the join decided", () => {
       passes(`echo "$(printf '%s' case)" ${C} x`);
+      passes(`echo "$(case=demo env)" ${C} x`);
       expect(deny(`echo "$(printf '%s' case)"; gh pr me${C}rge 1`)).toMatch(MERGE_DENY);
       expect(deny(`echo "$(if true; then case a in a) pwsh -c 'gh pr view 1 ${C}gh pr merge 1' ;; esac; fi)"`)).toMatch(
         UNSURE,

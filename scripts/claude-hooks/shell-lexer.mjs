@@ -401,8 +401,9 @@ export function maskInert(command) {
         // Only inside a `$( … )` does a pattern's `)` close something early,
         // and put what follows in the wrong quotes (#1849 second read).
         // A `case` argument (`printf '%s' case`) is a plain word (CodeRabbit
-        // on PR #1885), so only one at command position marks the misread.
-        if (close === ")" && cmdPos) misread(i);
+        // on PR #1885), so only one at command position marks the misread, and
+        // only as a whole token: `case=demo` is an assignment (CodeRabbit CLI).
+        if (close === ")" && cmdPos && /^case(?=[\s;&|()<>]|$)/.test(s.slice(i, i + 5))) misread(i);
       }
       // A word at command position keeps it only when it is a reserved word
       // that a command follows, an assignment or a redirection's operand;

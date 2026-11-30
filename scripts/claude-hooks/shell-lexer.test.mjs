@@ -3788,6 +3788,11 @@ describe("joinContinuations reads a backslash-newline as bash does (#1849)", () 
         text: `echo "$(printf '%s' case)"  x`,
         unsure: false,
       });
+      // `case=demo` is an assignment, not the reserved word (CodeRabbit CLI on #1849).
+      expect(lexer.readContinuations(`echo "$(case=demo env)" ${C} x`)).toEqual({
+        text: `echo "$(case=demo env)"  x`,
+        unsure: false,
+      });
       // After `then`, `do`, `;`, `|` or `(` it is the reserved word.
       for (const lead of ["if true; then ", "for x in y; do ", "true; ", "true | ", "( "])
         expect(lexer.readContinuations(`echo "$(${lead}case a in a) x ;; esac)" ${C}y`).unsure, lead).toBe(true);
