@@ -102,6 +102,26 @@ describe("parseUsageFile", () => {
     expect(parsed.state.stoppedForVersion).toBe("3.11.0");
   });
 
+  it("drops trait tallies holding two records of one date, which would inflate the traits", () => {
+    const record = {
+      date: "2026-11-29",
+      sessions: 3,
+      raceLength: { sprint: 3, mid: 0, endurance: 0 },
+      eventMix: { official: 3, league: 0, hosted: 0, ai: 0 },
+      team: { solo: 3, team: 0 },
+    };
+    const file = serializeUsageFile(aFullState()) as unknown as Record<string, unknown>;
+    const parsed = parseUsageFile({ ...file, traits: { days: [record, { ...record }] } }, TODAY);
+
+    expect(parsed.kind === "ok" && parsed.droppedFields).toEqual(["traits"]);
+    expect(parsed.kind === "ok" && parsed.state.traits).toEqual({ days: [] });
+    // Positive control: one record of that date is kept, and the rest of the file either way.
+    const single = parseUsageFile({ ...file, traits: { days: [record] } }, TODAY);
+
+    expect(single.kind === "ok" && single.state.traits).toEqual({ days: [record] });
+    expect(parsed.kind === "ok" && parsed.state.installId).toBe(ID_A);
+  });
+
   it("drops a queued report that does not validate and keeps the rest", () => {
     const file = serializeUsageFile(aFullState()) as unknown as Record<string, unknown>;
     const queue = file.queue as { installReports: unknown[]; sessionReports: unknown[] };

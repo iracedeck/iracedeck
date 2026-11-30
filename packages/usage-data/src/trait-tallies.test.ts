@@ -129,3 +129,17 @@ describe("deriveTraits", () => {
     expect(deriveTraits(tallies, "2026-12-29").team).toBe("none");
   });
 });
+
+describe("TraitTalliesSchema", () => {
+  const day = (date: string): TraitTallies["days"][number] => tallyAll(times(6), date).days[0];
+
+  it("refuses two records of one UTC date, which would count that day's sessions twice", () => {
+    const parsed = TraitTalliesSchema.safeParse({ days: [day(DAY), day(DAY)] });
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("control: one record per date parses", () => {
+    expect(TraitTalliesSchema.safeParse({ days: [day("2026-11-29"), day(DAY)] }).success).toBe(true);
+  });
+});

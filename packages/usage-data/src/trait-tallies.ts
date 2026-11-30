@@ -59,7 +59,19 @@ export const TraitDaySchema = z
   })
   .strict();
 
-export const TraitTalliesSchema = z.object({ days: z.array(TraitDaySchema) }).strict();
+/**
+ * At most one record per UTC date. This package never writes two; a file that
+ * holds two was not written by it, and summing them would count that day's
+ * sessions twice, so such tallies are refused whole (the usage file then
+ * drops the field, as any other that does not parse) rather than merged.
+ */
+export const TraitTalliesSchema = z
+  .object({ days: z.array(TraitDaySchema) })
+  .strict()
+  .refine((tallies) => new Set(tallies.days.map((day) => day.date)).size === tallies.days.length, {
+    message: "two trait records of one date",
+    path: ["days"],
+  });
 
 export type TraitDay = z.output<typeof TraitDaySchema>;
 export type TraitTallies = z.output<typeof TraitTalliesSchema>;
