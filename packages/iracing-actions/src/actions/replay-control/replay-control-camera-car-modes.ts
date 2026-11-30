@@ -42,6 +42,12 @@
  *   2026-10-18); the check is made at the turn and again when the switch goes
  *   out, since a jump the switch waited for may land where the arrays are not
  *   the replay's. Car # needs no trust rule: the car list is the session's.
+ * - **A turn that would send nothing asks nothing of the waiter**: Car #
+ *   checks for a car to step to at the turn, and so does Position wherever no
+ *   jump is under way (#1840: pre-green, or the camera car the only ranked
+ *   car), so neither replaces a switch waiting behind a jump nor interrupts a
+ *   walk for nothing. Behind a jump of this plugin's Position cannot judge
+ *   the order yet; its send decides once the jump has landed.
  *
  * Neither sends a replay command, so neither passes an origin token nor draws
  * anything of #1437's.
@@ -261,6 +267,17 @@ function positionStep(
   return target === null || carNumberRaw === null ? "no-car" : { carNumberRaw, position: target.targetPosition };
 }
 
+/**
+ * Whether a move of the replay is under way, so the arrays cannot be judged
+ * at the turn: a jump of the plugin's, or a reading mid-seek in a replay. Live
+ * there is no replay to seek, and a `seeking` left from a replay jump says
+ * nothing (as in the view). No reading yet counts as nothing under way: the
+ * check then runs on fresh telemetry.
+ */
+function replayMoving(io: ReplayDialStepIo): boolean {
+  return io.isJumpUnderWay() || (io.inReplay() && io.position()?.seeking === true);
+}
+
 /** Position (`race-position`): the camera to the next or previous car in the race order. */
 export const racePositionMode: ReplayDialMode<ReplayDialStepIo> = {
   label: "POS",
@@ -272,18 +289,27 @@ export const racePositionMode: ReplayDialMode<ReplayDialStepIo> = {
     const steps = Math.abs(ticks);
     const name = `${direction} car by position`;
 
-    const position = io.position();
-
     // Asked where nothing is under way, the reading says whether the order is
-    // the replay's: where it is not, nothing is asked of the waiter, so no
-    // walk is interrupted for a turn that would send nothing. Behind a jump
-    // the send decides, once it has landed.
-    // No reading yet counts as nothing under way: the check runs on fresh
-    // telemetry, so a turn that would send nothing interrupts no walk.
-    if (!position?.seeking && !io.isJumpUnderWay() && !carArraysTrusted(io, io.telemetry())) {
-      io.logger.debug(`${POSITION_LABEL}: the race order is not the replay's here, nothing sent (ticks=${ticks})`);
+    // the replay's and whether the walk has a car to go to (#1840): where
+    // either fails, nothing is asked of the waiter, so a turn that would send
+    // nothing never replaces a switch waiting behind a jump nor interrupts a
+    // walk, as Car #'s turn does. Behind a jump the send decides, once it has
+    // landed.
+    if (!replayMoving(io)) {
+      const telemetry = io.telemetry();
+      const asked = positionStep(io, telemetry, direction, steps);
 
-      return;
+      if (asked === "untrusted") {
+        io.logger.debug(`${POSITION_LABEL}: the race order is not the replay's here, nothing sent (ticks=${ticks})`);
+
+        return;
+      }
+
+      if (asked === "no-car") {
+        io.logger.debug(`${POSITION_LABEL}: no car to switch to, nothing sent (camera car ${walkCarIdx(telemetry)})`);
+
+        return;
+      }
     }
 
     return requestCarStep(io, { by: POSITION_OWNER, label: POSITION_LABEL, name, asked: `ticks=${ticks}` }, () => {
