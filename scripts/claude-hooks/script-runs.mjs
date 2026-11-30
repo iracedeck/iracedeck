@@ -60,6 +60,7 @@ import {
   crlfAsLf,
   excuseDecodedHit,
   matchesAt,
+  pipeReading,
   POWERSHELL,
   powershellAsBash,
   readCommand,
@@ -1381,6 +1382,15 @@ function lineAs(line, as) {
  * CR dropped (`crlfAsLf`, #1849 review), as `checkBash` reads such a typed
  * command. Every reading after the first is marked, and adds only what the
  * readings before it did not find.
+ *
+ * `>|` is one operator to a POSIX shell only (#1821): cmd.exe and PowerShell
+ * read the `|` after their escaped `^>` or `` `> `` as a pipe. A package
+ * script or a rollup hook runs under cmd.exe on Windows, or under a
+ * `script-shell` the hook cannot see, and a PowerShell line under
+ * PowerShell, so each reading of such a line is read once more with every
+ * `|` a pipe (`pipeReading` in `shell-lexer.mjs`), and its findings join the
+ * others', so the stricter reading stands. A bash line is bash's: a cmd.exe
+ * or PowerShell string inside it is a string inside a string, refused.
  */
 function lineReadings(line, as) {
   const readings = [];
@@ -1391,6 +1401,11 @@ function lineReadings(line, as) {
     if (joined?.unsure) reading[3] = true;
     if (joined !== undefined) readings.push(lineAs(joined.text, as));
   }
+  if (as !== BASH)
+    for (const r of [...readings]) {
+      const pipes = pipeReading(r[0]);
+      if (pipes !== r[0]) readings.push([pipes, r[1], false, r[3]]);
+    }
   return readings.map((r, k) => [r[0], r[1], k > 0, Boolean(r[3])]);
 }
 

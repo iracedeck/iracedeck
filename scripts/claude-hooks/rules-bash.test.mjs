@@ -6868,5 +6868,32 @@ describe("bash's noclobber redirection `>|` is one output redirection (#1821)", 
       expect(stopped(`bash >| out <<< 'gh pr merge 1 --admin'; cmd /c ver`)).toContain("from a here-string");
       expect(stopped(`bash -c 'bash >| out <<< "gh pr merge 1"'`, PS)).toMatch(STOPPED);
     });
+
+    // A package script runs under cmd.exe on Windows, or a `script-shell` the
+    // hook cannot see, so its body is read with every `|` a pipe too, and the
+    // deck-host ask finds a relink after cmd's escaped `>` as origin/master did.
+    const withScripts = (scripts) => ctx({ scriptsAt: () => ({ dir: MASTER, scripts }) });
+    const RELINK = /`pnpm relink:mirabox` links, unlinks or relinks a deck host/;
+    it.each([
+      ["pnpm x", "echo x ^>|pnpm relink:mirabox"],
+      ["npm run x", "echo x ^>|pnpm relink:mirabox"],
+      ["pnpm x", "echo x >| pnpm relink:mirabox"],
+      ["pnpm x", `cmd /c "echo x ^>|pnpm relink:mirabox"`],
+      ["pnpm x", 'pwsh -Command "echo x `>|pnpm relink:mirabox"'],
+    ])("asks for %s whose script body relinks after a | a shell may read as a pipe: %s", (command, body) =>
+      expect(asks(command, withScripts({ x: body }))).toMatch(RELINK),
+    );
+
+    it("asks for a relink after an escaped > in a cmd.exe or pwsh string a command runs, under either tool", () => {
+      expect(asks(`cmd /c "echo x ^>|pnpm relink:mirabox"`)).toMatch(RELINK);
+      expect(asks(`cmd /c "echo x ^>|pnpm relink:mirabox"`, PS)).toMatch(RELINK);
+      expect(asks("pwsh -Command 'echo x `>|pnpm relink:mirabox'")).toMatch(RELINK);
+    });
+
+    it("adds no ask for a script body whose >| hides nothing in either reading", () => {
+      passes("pnpm x", withScripts({ x: "echo x >| log && pnpm build" }));
+      passes("pnpm x", withScripts({ x: "pnpm build 2>| err.log" }));
+      passes("pnpm x", withScripts({ x: "echo x ^>pnpm relink:mirabox" }));
+    });
   });
 });
