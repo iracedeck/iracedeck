@@ -78,8 +78,10 @@ export class {ActionName} extends ConnectionStateAwareAction<{ActionName}Setting
   //
   // Lifecycle (see splits-delta-cycle.ts for the full implementation):
   // - onWillAppear / onDidReceiveSettings: call super FIRST, parse settings with
-  //   safeParse, then update the display. Nothing to declare about bindings or
-  //   the connection: the base class draws the disconnected look (#1599). Only a
+  //   parseKeepingValidFields (shared/keep-valid-settings.ts, #1850: one bad
+  //   field falls back alone, never the whole key), then update the display.
+  //   Nothing to declare about bindings or the connection: the base class
+  //   draws the disconnected look (#1599). Only a
   //   mode that works without iRacing overrides needsSim(settings) to return false.
   // - onKeyDown: execute the binding via await this.tapBinding(key). Use
   //   holdBinding/releaseBinding for hold-style actions (see
