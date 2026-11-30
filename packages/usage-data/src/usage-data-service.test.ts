@@ -6,7 +6,8 @@ import {
 import type { IDeckActionContext, IDeckActionHandler, IDeckEvent } from "@iracedeck/deck-core";
 import type { ILogger } from "@iracedeck/logger";
 import { createFileSettingsStore, createMemorySettingsStore, type SettingsStore } from "@iracedeck/settings";
-import { InstallReportV1Schema, UsageEnvelopeV1Schema } from "@iracedeck/usage-report";
+import { InstallReportV1Schema, MAX_ERASE_INSTALL_IDS, UsageEnvelopeV1Schema } from "@iracedeck/usage-report";
+import { randomUUID } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -1558,6 +1559,92 @@ describe("opt-out, reset and delete (§5.7)", () => {
 
       expect(h.file().lastSent).toBeNull();
       expect(await h.usage.service.preview()).toMatchObject({ status: { lastSentDate: null }, lastSent: null });
+    });
+  });
+
+  describe("an erase in flight", () => {
+    /** An answer held until `release`, so something can happen while its request is on its way. */
+    function held(): { answer: () => Promise<Response>; release: () => void } {
+      let release: () => void = () => {};
+      const answer = (): Promise<Response> =>
+        new Promise<Response>((resolve) => {
+          release = () => resolve(accepted());
+        });
+
+      return { answer, release: () => release() };
+    }
+
+    async function settle(): Promise<void> {
+      for (let i = 0; i < 5; i++) await new Promise((wake) => setImmediate(wake));
+    }
+
+    /** A collecting start with a pending erase of `ids` and a queued report, its first check's erase on its way. */
+    async function eraseInFlight(ids: readonly string[]): Promise<{ h: Harness; release: () => void }> {
+      const erase = held();
+      const h = harness({
+        settings: ON,
+        file: {
+          installId: ID_A,
+          pendingErase: [...ids],
+          queue: { installReports: [aSealedReport(YESTERDAY, ID_A)], sessionReports: [] },
+        },
+        answers: [erase.answer, accepted],
+      });
+
+      await h.start();
+      h.scheduler.advance(FIRST_SEND_DELAY_MS + FIRST_SEND_JITTER_MS);
+      await settle();
+      expect(h.fetch.erases()).toHaveLength(1);
+
+      return { h, release: erase.release };
+    }
+
+    it("positive control: with nothing in between, the check sends the report after the erase", async () => {
+      const { h, release } = await eraseInFlight([ID_C]);
+
+      release();
+      await h.usage.service._whenIdle();
+
+      expect(h.fetch.reports()).toHaveLength(1);
+    });
+
+    it("a session that opens while the erase is on its way holds the report back, and the day is not used up", async () => {
+      const { h, release } = await eraseInFlight([ID_C]);
+
+      openSession(h);
+      release();
+      await h.usage.service._whenIdle();
+
+      expect(h.file().pendingErase).toEqual([]);
+      expect(h.fetch.reports()).toHaveLength(0);
+      expect(h.file().nextSendAt).toBeNull();
+      expect(h.file().queue.installReports).toHaveLength(1);
+    });
+
+    it("stop() while an erase batch is on its way: its answer is applied, and no further batch or report is sent", async () => {
+      const ids = Array.from({ length: MAX_ERASE_INSTALL_IDS + 1 }, () => randomUUID());
+      const { h, release } = await eraseInFlight(ids);
+
+      h.usage.service.stop();
+      release();
+      await h.usage.service._whenIdle();
+
+      expect(h.fetch.erases()).toHaveLength(1);
+      expect(h.fetch.reports()).toHaveLength(0);
+      // The batch on its way was accepted; the unsent one is kept for the next run.
+      expect(h.file().pendingErase).toEqual(ids.slice(MAX_ERASE_INSTALL_IDS));
+      expect(h.file().queue.installReports).toHaveLength(1);
+    });
+
+    it("Delete my data after stop() keeps the erase for the next run and sends nothing", async () => {
+      const h = harness({ settings: ON, file: { installId: ID_A } });
+
+      await h.start();
+      h.usage.service.stop();
+      await h.usage.service.erase();
+
+      expect(h.fetch.requests).toHaveLength(0);
+      expect(h.file().pendingErase).toEqual([ID_A]);
     });
   });
 });

@@ -33,7 +33,11 @@
  * it, setting `nextSendAt` to the next UTC midnight before the request, so a
  * day has one attempt whatever its outcome. A `nextSendAt` more than a day
  * ahead (set under a clock running fast, since corrected) is due, clamped on
- * load and at each check. Every request runs on one chain,
+ * load and at each check. After the erase's requests the check looks again
+ * (a session may have opened, or `stop()` run, while they were on their way)
+ * before it packs anything or touches `nextSendAt`. After `stop()` no new
+ * request goes (no further erase batch, no report); the answer to one
+ * already on its way is still applied. Every request runs on one chain,
  * so two never overlap. Every outcome is one debug line.
  *
  * **Seal and send now (development, `dev-send-now.ts`).** In a development
@@ -856,6 +860,11 @@ class Service implements UsageDataService {
 
       await this.sendPendingErase();
 
+      // Checked again: a session may have opened, or stop() run, while the
+      // erase was on its way. Nothing below awaits before the report's
+      // request, so this check also stands before that dispatch.
+      if (this.phase !== "running" || this.stopped || this.capture.openSession !== null) return;
+
       if (!this.collecting()) return;
 
       const now = this.clock.now();
@@ -1000,9 +1009,20 @@ class Service implements UsageDataService {
     this.applyCollecting();
   }
 
-  /** Send the pending erase in requests of at most `MAX_ERASE_INSTALL_IDS` ids, until one is not accepted. */
+  /**
+   * Send the pending erase in requests of at most `MAX_ERASE_INSTALL_IDS` ids,
+   * until one is not accepted. After `stop()` no further batch is sent; the
+   * answer to the one already on its way is still applied, and the unsent
+   * batches stay pending for the next run.
+   */
   private async sendPendingErase(): Promise<void> {
     while (this.state.pendingErase.length > 0) {
+      if (this.stopped) {
+        this.logger.debug(`Usage data: stopped; the erase of ${this.state.pendingErase.length} install ids waits`);
+
+        return;
+      }
+
       if (this.endpoint.kind === "none") {
         this.logger.debug(`Usage data: erase not sent: ${this.endpoint.reason}`);
 
