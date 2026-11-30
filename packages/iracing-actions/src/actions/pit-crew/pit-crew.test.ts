@@ -22,7 +22,7 @@ import {
   generatePitCrewSvg,
   PIT_CREW_UUID,
   PitCrew,
-  playVoiceSequence,
+  playVoiceLineDirect,
   RADIO_CHECK_CLIPS_ID,
   sectorCallsPathContent,
   Settings,
@@ -580,12 +580,12 @@ describe("applyRaceEngineerAudio", () => {
   });
 });
 
-describe("playVoiceSequence", () => {
+describe("playVoiceLineDirect", () => {
   it("fires onComplete after the chain ends naturally", () => {
     const onComplete = vi.fn();
     hoisted.playOnChannel.mockReturnValue(true);
 
-    expect(playVoiceSequence(["a.mp3", "b.mp3"], onComplete)).toBe(true);
+    expect(playVoiceLineDirect(["a.mp3", "b.mp3"], onComplete)).toBe(true);
 
     // Simulate native engine firing channel-complete after each clip.
     // Each step registers the NEXT step's callback before playing, so we
@@ -611,7 +611,7 @@ describe("playVoiceSequence", () => {
       .mockReturnValueOnce(true) // first clip plays
       .mockReturnValueOnce(false); // second clip fails
 
-    expect(playVoiceSequence(["a.mp3", "b.mp3"], onComplete)).toBe(true);
+    expect(playVoiceLineDirect(["a.mp3", "b.mp3"], onComplete)).toBe(true);
 
     // Simulate native engine firing channel-complete for the first clip.
     const completionCallbacks = hoisted.onChannelComplete.mock.calls.map(([, cb]) => cb as () => void);
@@ -632,7 +632,7 @@ describe("playVoiceSequence", () => {
     const onComplete = vi.fn();
     hoisted.playOnChannel.mockReturnValueOnce(true).mockReturnValueOnce(false);
 
-    playVoiceSequence(["a.mp3", "b.mp3"], onComplete);
+    playVoiceLineDirect(["a.mp3", "b.mp3"], onComplete);
 
     // First registration happens at this point (before first clip plays).
     const firstCb = hoisted.onChannelComplete.mock.calls[0][1] as () => void;
@@ -947,7 +947,7 @@ describe("PitCrew action", () => {
       expect(hoisted.setBusVolume).toHaveBeenCalledWith(0, 0.8);
 
       // Simulate the native engine firing channel-complete; the
-      // playVoiceSequence onComplete clears the toggle flag and re-applies
+      // playVoiceLineDirect onComplete clears the toggle flag and re-applies
       // audio — and because the gate is now off, Voice mutes to 0.
       const lastCompletionCb = hoisted.onChannelComplete.mock.calls.at(-1)?.[1] as () => void;
       vi.clearAllMocks();
@@ -967,7 +967,7 @@ describe("PitCrew action", () => {
 
       await action.onKeyDown(buildAppearEvent({ mode: "race-engineer" }) as never);
 
-      // playVoiceSequence fires onComplete synchronously on a missing-clip
+      // playVoiceLineDirect fires onComplete synchronously on a missing-clip
       // failure → flag cleared → applyRaceEngineerAudio runs → Voice = 0.
       // The final setBusVolume call for the Voice bus must be 0, not 0.8.
       const voiceCalls = hoisted.setBusVolume.mock.calls.filter(([bus]) => bus === 0);
@@ -1183,7 +1183,7 @@ describe("PitCrew action", () => {
 
         hoisted.fireAllSdkTicks();
 
-        // First clip in the sequence — playVoiceSequence plays the second
+        // First clip in the sequence — playVoiceLineDirect plays the second
         // clip on the channel-complete callback.
         expect(hoisted.playOnChannel).toHaveBeenCalledTimes(1);
         expect(hoisted.playOnChannel).toHaveBeenCalledWith(2, NAME_CLIP);

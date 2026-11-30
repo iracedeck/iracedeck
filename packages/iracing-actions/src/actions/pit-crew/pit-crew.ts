@@ -39,7 +39,7 @@ import {
   isCornerNamesEnabled,
   isSectorStartsEnabled,
   playVoiceLine,
-  playVoiceSequence,
+  playVoiceLineDirect,
   readJsonStringArray,
   toggleTrackCallouts,
   type TrackCallTarget,
@@ -69,7 +69,7 @@ import {
 export {
   applyRadarVolume,
   applyRaceEngineerAudio,
-  playVoiceSequence,
+  playVoiceLineDirect,
   setRaceEngineerTestInFlight as _setRaceEngineerTestInFlightForTests,
   setRaceEngineerToggleInFlight as _setRaceEngineerToggleInFlightForTests,
 };

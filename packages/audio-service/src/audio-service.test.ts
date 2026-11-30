@@ -423,7 +423,7 @@ describe("AudioService", () => {
       expect(() => getAudio().playOnChannel(AudioChannel.Voice, "/msg.mp3")).not.toThrow();
     });
 
-    it("fires onComplete before the voice-sequence engine schedules the next clip", () => {
+    it("fires onComplete before a one-shot completion callback chains the next clip", () => {
       const native = createMockNative();
       const endCallbacks: Record<number, () => void> = {};
       (native.setChannelEndCallback as ReturnType<typeof vi.fn>).mockImplementation((ch: number, cb: () => void) => {
@@ -439,7 +439,10 @@ describe("AudioService", () => {
         onComplete: (ch) => events.push(`complete:${ch}`),
       });
 
-      getAudio().playVoiceSequence(["/msg1.mp3", "/msg2.mp3"]);
+      getAudio().playOnChannel(AudioChannel.Voice, "/msg1.mp3");
+      getAudio().onChannelComplete(AudioChannel.Voice, () => {
+        getAudio().playOnChannel(AudioChannel.Voice, "/msg2.mp3");
+      });
       // First message fires start
       expect(events).toEqual([`start:${AudioChannel.Voice}:/msg1.mp3`]);
 
@@ -543,34 +546,6 @@ describe("AudioService", () => {
       getAudio().stopAllChannels();
 
       expect(onComplete).not.toHaveBeenCalled();
-    });
-
-    it("stopChannel(Voice) cancels the active voice sequence so a deferred native end can't resume it", () => {
-      const native = createMockNative();
-      const endCallbacks: Record<number, () => void> = {};
-      (native.setChannelEndCallback as ReturnType<typeof vi.fn>).mockImplementation((ch: number, cb: () => void) => {
-        endCallbacks[ch] = cb;
-      });
-
-      initializeAudio(mockLogger as never, native);
-      getAudio().init();
-
-      // Start a 3-clip sequence so the voice-sequence state machine has
-      // pending messages. Pre-fix: stopChannel(Voice) cleared the
-      // observer state but left voiceSeqState armed; a deferred native
-      // end echo would then schedule msg2 via handleVoiceEnd and the
-      // mock native.playOnChannel would be called for "/msg2.mp3".
-      getAudio().playVoiceSequence(["/msg1.mp3", "/msg2.mp3", "/msg3.mp3"]);
-      const playsBeforeStop = (native.playOnChannel as ReturnType<typeof vi.fn>).mock.calls.length;
-
-      getAudio().stopChannel(AudioChannel.Voice);
-
-      // Native engine echoes its end callback after the manual stop.
-      endCallbacks[AudioChannel.Voice]();
-
-      // No additional play was scheduled — the sequence was cancelled.
-      const playsAfterStop = (native.playOnChannel as ReturnType<typeof vi.fn>).mock.calls.length;
-      expect(playsAfterStop).toBe(playsBeforeStop);
     });
 
     it("destroy() drains active channels and resets channelActive so a re-init starts clean", () => {
@@ -871,127 +846,6 @@ describe("AudioService", () => {
       expect(getAudio().isChannelPlaying(AudioChannel.Cue)).toBe(false);
       vi.advanceTimersByTime(IDLE_STOP_DELAY_MS);
       expect(native.stopAudioEngine).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe("voice sequence", () => {
-    it("should play single file without connectors", () => {
-      const native = createMockNative();
-      const endCallbacks: Record<number, () => void> = {};
-      (native.setChannelEndCallback as ReturnType<typeof vi.fn>).mockImplementation((ch: number, cb: () => void) => {
-        endCallbacks[ch] = cb;
-      });
-
-      initializeAudio(mockLogger as never, native);
-      getAudio().init();
-
-      const onSeqComplete = vi.fn();
-      getAudio().onVoiceSequenceComplete(onSeqComplete);
-      getAudio().playVoiceSequence(["/msg1.mp3"]);
-
-      // First message plays
-      expect(native.playOnChannel).toHaveBeenCalledWith(AudioChannel.Voice, "/msg1.mp3", false, 1.0);
-
-      // Simulate message end
-      endCallbacks[AudioChannel.Voice]();
-      expect(onSeqComplete).toHaveBeenCalledTimes(1);
-    });
-
-    it("should insert connectors between messages", () => {
-      const native = createMockNative();
-      const endCallbacks: Record<number, () => void> = {};
-      (native.setChannelEndCallback as ReturnType<typeof vi.fn>).mockImplementation((ch: number, cb: () => void) => {
-        endCallbacks[ch] = cb;
-      });
-
-      initializeAudio(mockLogger as never, native);
-      getAudio().init();
-
-      const onSeqComplete = vi.fn();
-      getAudio().onVoiceSequenceComplete(onSeqComplete);
-      getAudio().playVoiceSequence(["/msg1.mp3", "/msg2.mp3"], ["/and.mp3"]);
-
-      // First message plays
-      expect(native.playOnChannel).toHaveBeenCalledWith(AudioChannel.Voice, "/msg1.mp3", false, 1.0);
-
-      // Message 1 ends → connector plays
-      endCallbacks[AudioChannel.Voice]();
-      expect(native.playOnChannel).toHaveBeenCalledWith(AudioChannel.Voice, "/and.mp3", false, 1.0);
-
-      // Connector ends → message 2 plays
-      endCallbacks[AudioChannel.Voice]();
-      expect(native.playOnChannel).toHaveBeenCalledWith(AudioChannel.Voice, "/msg2.mp3", false, 1.0);
-
-      // Message 2 ends → sequence complete
-      endCallbacks[AudioChannel.Voice]();
-      expect(onSeqComplete).toHaveBeenCalledTimes(1);
-    });
-
-    it("should cancel voice sequence", () => {
-      const native = createMockNative();
-      const endCallbacks: Record<number, () => void> = {};
-      (native.setChannelEndCallback as ReturnType<typeof vi.fn>).mockImplementation((ch: number, cb: () => void) => {
-        endCallbacks[ch] = cb;
-      });
-
-      initializeAudio(mockLogger as never, native);
-      getAudio().init();
-
-      const onSeqComplete = vi.fn();
-      getAudio().onVoiceSequenceComplete(onSeqComplete);
-      getAudio().playVoiceSequence(["/msg1.mp3", "/msg2.mp3"]);
-      getAudio().cancelVoiceSequence();
-
-      // Simulate end callback after cancel — should not fire sequence complete
-      endCallbacks[AudioChannel.Voice]();
-      expect(onSeqComplete).not.toHaveBeenCalled();
-    });
-
-    it("resolves sequence clips + connectors against basePath", () => {
-      const native = createMockNative();
-      const endCallbacks: Record<number, () => void> = {};
-      (native.setChannelEndCallback as ReturnType<typeof vi.fn>).mockImplementation((ch: number, cb: () => void) => {
-        endCallbacks[ch] = cb;
-      });
-
-      initializeAudio(mockLogger as never, native, ["/plugin/assets/audio"]);
-      getAudio().init();
-      getAudio().playVoiceSequence(["sfx/one.mp3", "sfx/two.mp3"], ["sfx/and.mp3"]);
-
-      const msgPattern = /[\\/]plugin[\\/]assets[\\/]audio[\\/]sfx[\\/]one\.mp3$/;
-      expect(native.playOnChannel).toHaveBeenCalledWith(
-        AudioChannel.Voice,
-        expect.stringMatching(msgPattern),
-        false,
-        1.0,
-      );
-
-      endCallbacks[AudioChannel.Voice]();
-      const connectorPattern = /[\\/]plugin[\\/]assets[\\/]audio[\\/]sfx[\\/]and\.mp3$/;
-      expect(native.playOnChannel).toHaveBeenCalledWith(
-        AudioChannel.Voice,
-        expect.stringMatching(connectorPattern),
-        false,
-        1.0,
-      );
-
-      endCallbacks[AudioChannel.Voice]();
-      const msg2Pattern = /[\\/]plugin[\\/]assets[\\/]audio[\\/]sfx[\\/]two\.mp3$/;
-      expect(native.playOnChannel).toHaveBeenCalledWith(
-        AudioChannel.Voice,
-        expect.stringMatching(msg2Pattern),
-        false,
-        1.0,
-      );
-    });
-
-    it("should skip empty file array", () => {
-      const native = createMockNative();
-      initializeAudio(mockLogger as never, native);
-      getAudio().init();
-      getAudio().playVoiceSequence([]);
-      // playOnChannel should only have been called by init setup, not for empty sequence
-      expect(native.playOnChannel).not.toHaveBeenCalled();
     });
   });
 

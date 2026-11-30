@@ -16,8 +16,10 @@
  * level of whichever setting was stepped, and a bus volume written over it
  * mid-play would be the wrong one.
  *
- * Also provides a voice sequence engine that chains audio clips with
- * random connector words ("and", "also", "plus") between them.
+ * There is no voice-sequence engine here (removed in #1743, unused): every
+ * Voice line the plugin plays goes through `iracing-actions`' `playVoiceLine`
+ * (#1698), which hands it to the Race Engineer's scheduler while the engine is
+ * up and otherwise chains its clips itself through {@link IAudioService.onChannelComplete}.
  *
  * Usage:
  * 1. Call initializeAudio() once at plugin startup with an AudioNative instance
@@ -147,7 +149,7 @@ const PERCEPTUAL_EXPONENT = 2.5;
  * released. A WASAPI stream makes Windows hold a SYSTEM power request
  * that blocks PC sleep even while the stream is merely initialized, not
  * running — so the device only exists around actual playback. The delay
- * debounces clip chaining (voice-sequence connectors, radar tick trains,
+ * debounces clip chaining (the parts of a spoken line, radar tick trains,
  * the pit-box count-in's ~1 s gaps) so a burst of related clips doesn't
  * churn the device between them.
  *
@@ -173,14 +175,6 @@ function clampVolume01(volume: number): number {
   if (!Number.isFinite(volume)) return 0;
 
   return Math.max(0, Math.min(1, volume));
-}
-
-// ─── Voice sequence state ────────────────────────────────────────────────────
-
-enum VoiceSeqState {
-  Idle,
-  PlayingMessage,
-  PlayingConnector,
 }
 
 // ─── Playback observer ───────────────────────────────────────────────────────
@@ -362,24 +356,6 @@ export interface IAudioService {
    */
   onChannelComplete(channel: AudioChannel, callback: () => void): void;
 
-  /**
-   * Play a sequence of audio files on the Voice channel with random
-   * connector words inserted between them.
-   *
-   * @param files - Array of absolute file paths for the message clips
-   * @param connectorPool - Optional array of absolute paths to connector clips
-   */
-  playVoiceSequence(files: string[], connectorPool?: string[]): void;
-
-  /** Cancel any active voice sequence. */
-  cancelVoiceSequence(): void;
-
-  /**
-   * Register a callback that fires when a voice sequence completes
-   * (all messages + connectors have finished playing).
-   */
-  onVoiceSequenceComplete(callback: () => void): void;
-
   /** Seek a channel to a random position (for ambient variation between radio flows). */
   seekChannelRandom(channel: AudioChannel): void;
 
@@ -475,14 +451,6 @@ class AudioService implements IAudioService {
   private fileProbe: (absolutePath: string) => boolean = (absolutePath) => existsSync(absolutePath);
   private engineReady = false;
 
-  // Voice sequence state
-  private voiceSeqState = VoiceSeqState.Idle;
-  private voiceSeqFiles: string[] = [];
-  private voiceSeqConnectors: string[] = [];
-  private voiceSeqIndex = 0;
-  private voiceSeqLastConnector = "";
-  private voiceSeqCompleteCallback: (() => void) | null = null;
-
   // Per-channel volume state (persists across sound changes on the same channel)
   private channelVolumes: number[] = ALL_CHANNELS.map(() => 1.0);
 
@@ -494,7 +462,7 @@ class AudioService implements IAudioService {
 
   // Per-channel "is something currently playing on this channel" tracker. Set
   // when a play call succeeds, cleared on any teardown path (natural end,
-  // manual stop, voice-sequence end). Gates `notifyPlaybackEnd` so we don't
+  // manual stop, stop-all). Gates `notifyPlaybackEnd` so we don't
   // emit synthetic completions on already-idle channels and don't double-fire
   // when the native engine echoes an end callback after a manual stop.
   private channelActive: boolean[] = ALL_CHANNELS.map(() => false);
@@ -615,13 +583,11 @@ class AudioService implements IAudioService {
   destroy(): void {
     // Drain active channels through the public path so observers see each
     // channel transition to idle before the native engine goes away.
-    // `stopAllChannels` calls `cancelVoiceSequence` and clears
-    // `channelActive` per channel — the explicit `fill(false)` is a belt-
-    // and-suspenders reset for any future code path that bypasses
-    // `stopAllChannels`.
+    // `stopAllChannels` clears `channelActive` per channel — the explicit
+    // `fill(false)` is a belt-and-suspenders reset for any future code path
+    // that bypasses `stopAllChannels`.
     if (this.engineReady) this.stopAllChannels();
 
-    this.cancelVoiceSequence();
     this.channelActive.fill(false);
     this.cancelIdleStop();
     this.deviceRunning = false;
@@ -942,13 +908,6 @@ class AudioService implements IAudioService {
   }
 
   stopChannel(channel: AudioChannel): void {
-    // Stopping the Voice channel mid-sequence must reset the voice-
-    // sequence state machine. Otherwise a deferred native end callback
-    // can hit `handleVoiceEnd` and schedule the next connector or message
-    // even though the caller asked us to stop. `stopAllChannels` already
-    // does this; this is the same defence for the per-channel API.
-    if (channel === AudioChannel.Voice) this.cancelVoiceSequence();
-
     this.native.stopChannel(channel);
     this.channelCallbacks[channel] = null;
 
@@ -965,7 +924,6 @@ class AudioService implements IAudioService {
   }
 
   stopAllChannels(): void {
-    this.cancelVoiceSequence();
     this.native.stopAllChannels();
 
     for (const channel of ALL_CHANNELS) {
@@ -1019,42 +977,6 @@ class AudioService implements IAudioService {
 
   onChannelComplete(channel: AudioChannel, callback: () => void): void {
     this.channelCallbacks[channel] = callback;
-  }
-
-  // ── Voice sequence engine ──
-
-  playVoiceSequence(files: string[], connectorPool?: string[]): void {
-    if (files.length === 0) return;
-
-    // Reset internal state without clearing the completion callback
-    this.voiceSeqState = VoiceSeqState.Idle;
-
-    this.voiceSeqFiles = files;
-    this.voiceSeqConnectors = connectorPool ?? [];
-    this.voiceSeqIndex = 0;
-    this.voiceSeqLastConnector = "";
-
-    this.logger.info("Voice sequence started");
-    this.logger.debug(`Files: ${files.length}, connectors: ${this.voiceSeqConnectors.length}`);
-
-    this.playNextMessage();
-  }
-
-  cancelVoiceSequence(): void {
-    if (this.voiceSeqState !== VoiceSeqState.Idle) {
-      this.logger.debug("Voice sequence cancelled");
-    }
-
-    this.voiceSeqState = VoiceSeqState.Idle;
-    this.voiceSeqFiles = [];
-    this.voiceSeqConnectors = [];
-    this.voiceSeqIndex = 0;
-    this.voiceSeqCompleteCallback = null;
-    // Don't stop the Voice channel here — caller decides
-  }
-
-  onVoiceSequenceComplete(callback: () => void): void {
-    this.voiceSeqCompleteCallback = callback;
   }
 
   // ── Device selection ──
@@ -1167,7 +1089,7 @@ class AudioService implements IAudioService {
   // ── Internal ──
 
   private handleChannelEnd(channel: number): void {
-    // Notify "complete" BEFORE the voice-sequence engine schedules the next
+    // Notify "complete" BEFORE the one-shot callback can chain the next
     // clip. Otherwise the observer sees [start clip2, complete Voice] in
     // that order and any monitor flips the channel back to idle even
     // though the next clip is already playing (#448 audio activity bug).
@@ -1176,11 +1098,6 @@ class AudioService implements IAudioService {
     if (this.channelActive[channel]) {
       this.channelActive[channel] = false;
       this.notifyPlaybackEnd(channel as AudioChannel);
-    }
-
-    // Voice channel has special handling for sequence engine
-    if (channel === AudioChannel.Voice) {
-      this.handleVoiceEnd();
     }
 
     // Fire and clear the one-shot callback
@@ -1341,18 +1258,15 @@ class AudioService implements IAudioService {
   }
 
   /**
-   * Single chokepoint for "a clip just started" — every play site
-   * (including the voice-sequence engine paths that go through
-   * `native.playOnChannel` directly) funnels through here, keeping the
-   * device lifecycle and `channelActive` in sync with reality.
+   * Single chokepoint for "a clip just started" — every play site funnels
+   * through here, keeping the device lifecycle and `channelActive` in sync
+   * with reality.
    *
    * The device is started BEFORE the channel is marked active or
    * observers are notified: when the start fails, the queued sound is
    * unloaded (it would otherwise blast out whenever a later play manages
    * to start the device) and false is returned so the caller can report
-   * the play as failed. `stopChannel` also cancels an in-flight voice
-   * sequence when the failing channel is Voice, so the sequence engine
-   * can't stall waiting for an end callback that will never come.
+   * the play as failed.
    *
    * @returns true when playback is genuinely under way
    */
@@ -1383,7 +1297,7 @@ class AudioService implements IAudioService {
     // through here with `channelActive` already cleared — the right moment
     // to arm the debounced device stop when this was the last active
     // channel and the device is not held (#1347). A follow-up clip
-    // (voice-sequence chaining, radar ticks) cancels it synchronously via
+    // (the next part of a spoken line, radar ticks) cancels it synchronously via
     // `ensureDeviceRunning`.
     this.maybeScheduleIdleStop();
 
@@ -1396,81 +1310,6 @@ class AudioService implements IAudioService {
     } catch (err) {
       this.logger.warn(`Playback observer onComplete threw: ${err instanceof Error ? err.message : String(err)}`);
     }
-  }
-
-  private handleVoiceEnd(): void {
-    if (this.voiceSeqState === VoiceSeqState.Idle) return;
-
-    if (this.voiceSeqState === VoiceSeqState.PlayingConnector) {
-      // Connector just finished → play next message
-      this.voiceSeqState = VoiceSeqState.PlayingMessage;
-      this.playCurrentMessage();
-
-      return;
-    }
-
-    // Message just finished
-    this.voiceSeqIndex++;
-
-    if (this.voiceSeqIndex >= this.voiceSeqFiles.length) {
-      // All messages played — sequence complete
-      this.logger.debug("Voice sequence complete");
-      this.voiceSeqState = VoiceSeqState.Idle;
-      const cb = this.voiceSeqCompleteCallback;
-      this.voiceSeqCompleteCallback = null;
-
-      if (cb) cb();
-
-      return;
-    }
-
-    // More messages to play — insert connector if available
-    if (this.voiceSeqConnectors.length > 0) {
-      const connector = this.pickConnector();
-      this.voiceSeqState = VoiceSeqState.PlayingConnector;
-      this.logger.debug(`Playing connector: ${connector}`);
-      const resolved = this.resolvePath(connector);
-      const ok = this.native.playOnChannel(
-        AudioChannel.Voice,
-        resolved,
-        false,
-        this.channelVolumes[AudioChannel.Voice],
-      );
-
-      if (ok) this.notifyPlaybackStart(AudioChannel.Voice, resolved);
-    } else {
-      // No connectors — play next message directly
-      this.playCurrentMessage();
-    }
-  }
-
-  private playNextMessage(): void {
-    this.voiceSeqState = VoiceSeqState.PlayingMessage;
-    this.playCurrentMessage();
-  }
-
-  private playCurrentMessage(): void {
-    const file = this.voiceSeqFiles[this.voiceSeqIndex];
-    this.logger.debug(`Playing message ${this.voiceSeqIndex + 1}/${this.voiceSeqFiles.length}: ${file}`);
-    const resolved = this.resolvePath(file);
-    const ok = this.native.playOnChannel(AudioChannel.Voice, resolved, false, this.channelVolumes[AudioChannel.Voice]);
-
-    if (ok) this.notifyPlaybackStart(AudioChannel.Voice, resolved);
-  }
-
-  private pickConnector(): string {
-    const pool = this.voiceSeqConnectors;
-
-    if (pool.length === 0) return "";
-
-    if (pool.length === 1) return pool[0];
-
-    // Pick randomly, excluding last-used connector
-    const candidates = pool.filter((c) => c !== this.voiceSeqLastConnector);
-    const pick = candidates[Math.floor(Math.random() * candidates.length)];
-    this.voiceSeqLastConnector = pick;
-
-    return pick;
   }
 }
 

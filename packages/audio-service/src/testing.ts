@@ -82,9 +82,6 @@ export function createFakeAudio(): FakeAudio {
     onChannelComplete: vi.fn((channel: AudioChannel, callback: () => void) => {
       completions.set(channel, callback);
     }),
-    playVoiceSequence: vi.fn(),
-    cancelVoiceSequence: vi.fn(),
-    onVoiceSequenceComplete: vi.fn(),
     seekChannelRandom: vi.fn(),
     getAudioDevices: vi.fn(() => []),
     setAudioDevice: vi.fn(() => true),

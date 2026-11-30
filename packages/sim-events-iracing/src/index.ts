@@ -33,7 +33,6 @@ export {
   getLiveRacePositions,
   getNearestCarGapMeters,
   getOvertakeTelemetryGate,
-  getPitLaneLandmarks,
   getQualifyingInvalidationSnapshot,
   getRaceFinishResult,
   getRaceStartConditions,
@@ -208,8 +207,10 @@ export {
 export { OVERTAKE_HOLD_MS, OVERTAKE_MAX_JUMP } from "./diff/overtakes.js";
 export { PIT_APPROACH_COOLDOWN_MS } from "./diff/pit-lane.js";
 // The learned pit-lane landmarks (issue #1112): the edge detector's acceptance
-// constants. `getPitLaneLandmarks()` above is the read side; the loader type a
-// plugin hands `initializeSimEventsIracing` (`loadPitLaneLandmarks`) is
+// constants. There is no read side here (#1743): the one consumer, the
+// pit-exit detector, reads the learner on the translator instance, and a
+// consumer outside the translator adds a `SimRuntime` member, as #1112's spec
+// says, rather than a translator getter. The loader type a plugin hands `initializeSimEventsIracing` (`loadPitLaneLandmarks`) is
 // `@iracedeck/track-data`'s `PitLaneLandmarksLoader`.
 export { PIT_LANE_EDGE_SETTLE_S, PIT_LANE_MAX_PLAUSIBLE_SPEED_MPS } from "./diff/pit-lane-landmarks.js";
 // The id sim-neutral data names this sim by: a pit-lane track identity's

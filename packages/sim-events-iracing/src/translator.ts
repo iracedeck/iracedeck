@@ -369,8 +369,8 @@ type TranslatorInstance = {
   fuelLaps: FuelLapTracker;
   /**
    * The learned pit-lane landmarks of the track in session (issue #1112),
-   * which `diffPitLaneLandmarks` folds each accepted edge into and
-   * `getPitLaneLandmarks()` reads. Instance-level — NOT `TranslatorState` —
+   * which `diffPitLaneLandmarks` folds each accepted edge into and the
+   * pit-exit detector reads. Instance-level — NOT `TranslatorState` —
    * like `fuelLaps`, so the replay guard's wipes (every garage visit) keep
    * it. Emptied by `resetPerSessionState` and `handleDisconnect`, so the
    * first live tick after either loads it again through
@@ -928,6 +928,12 @@ export function getLastStopTireTemps(): LastStopTireTemps | null {
 }
 
 /**
+ * @internal Exported for this package's tests only, and off the package
+ * barrel (#1743): production reads the learner on the instance (the pit-exit
+ * detector, through `handleLiveSteps`), and a consumer outside the translator
+ * adds a `SimRuntime` member, as #1112's spec says, rather than a translator
+ * getter.
+ *
  * The learned pit-lane landmarks of the track in session (issue #1112), by
  * landmark: each one's current values once enough samples agree, the values
  * from before a track rebuild while the new geometry is relearned (`source:
