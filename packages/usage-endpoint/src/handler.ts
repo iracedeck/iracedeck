@@ -8,8 +8,10 @@
  * 1. `POST`, `application/json`, to `/api/usage/report` or `/api/usage/erase`; anything else `404`.
  * 2. A body over `MAX_ENVELOPE_BYTES`: `413`, unparsed.
  * 3. The global and per-client rate limits: `429`.
- * 4. The `usage-report` schema, then (reports) the per-install limit (`429`)
- *    and the server-side date checks; a failure is `400` with no detail beyond "invalid".
+ * 4. The `usage-report` schema (a failure is `400` with no detail beyond
+ *    "invalid"), then (reports) the per-install limit (`429`) and the
+ *    server-side date checks, which skip a report outside `usage-report`'s
+ *    date windows rather than refuse the envelope (see {@link inDateWindows}).
  * 5. Intake stopped: `200 { accepted: false, stop: true }`, nothing written.
  * 6. The install rows, then the session rows shuffled in a separate write; either failing: `503`.
  * 7. `200 { accepted: true }`.
@@ -26,7 +28,11 @@
  * key or address.
  */
 import {
+  installDateWindow,
+  isInDateWindow,
   MAX_ENVELOPE_BYTES,
+  REPORT_DATE_WINDOW,
+  sessionWeekWindow,
   type UsageEnvelope,
   UsageEnvelopeSchema,
   UsageEraseRequestSchema,
@@ -34,7 +40,7 @@ import {
 } from "@iracedeck/usage-report";
 import { randomInt } from "node:crypto";
 
-import { addDays, type Clock, isoWeekMonday, utcDate } from "./clock.js";
+import { type Clock, utcDate } from "./clock.js";
 import type { RateLimiter } from "./rate-limiter.js";
 import { toErasureRow, toInstallRow, toSessionRow } from "./rows.js";
 import type { UsageWriter } from "./writer.js";
@@ -52,14 +58,6 @@ export type Intake = (typeof INTAKE_VALUES)[number];
 export type EndpointConfig = {
   intake: Intake;
 };
-
-/** The server-side date checks of step 4. */
-export const DATE_CHECKS = Object.freeze({
-  /** An install report's date is at most this many days before today (UTC). */
-  installMaxAgeDays: 14,
-  /** A session report's week is a Monday at most this many weeks before this week's. */
-  sessionMaxAgeWeeks: 3,
-});
 
 export type UsageRequest = {
   method: string;
@@ -88,6 +86,9 @@ export type RequestLog = {
   status: UsageResult["status"];
   installRows: number;
   sessionRows: number;
+  /** Reports outside the date windows, skipped rather than written (step 4). */
+  skippedInstallRows: number;
+  skippedSessionRows: number;
   erasures: number;
   /** Which write failed, on `write-failed`. */
   failedWrite?: "install" | "session" | "erasures";
@@ -120,7 +121,7 @@ const utf8 = new TextDecoder("utf-8", { fatal: true });
 /** Handles one request; never throws. */
 export async function handleUsageRequest(request: UsageRequest, deps: HandlerDeps): Promise<UsageResult> {
   const route = routeOf(request);
-  const counts = { installRows: 0, sessionRows: 0, erasures: 0 };
+  const counts = { installRows: 0, sessionRows: 0, skippedInstallRows: 0, skippedSessionRows: 0, erasures: 0 };
 
   const finish = (
     outcome: Outcome,
@@ -179,16 +180,19 @@ export async function handleUsageRequest(request: UsageRequest, deps: HandlerDep
     return refuse("rate-limited", "rate-limited");
   }
 
-  if (!datesAcceptable(envelope, deps.clock.now())) return refuse("invalid", "invalid");
+  const { installReports, sessionReports } = inDateWindows(envelope, deps.clock.now());
+
+  counts.skippedInstallRows = envelope.installReports.length - installReports.length;
+  counts.skippedSessionRows = envelope.sessionReports.length - sessionReports.length;
 
   // 5. The off switch.
   if (deps.config.intake === "stop") return finish("stopped", { status: 200, body: { accepted: false, stop: true } });
 
   // 6. Install rows first: only they can be de-duplicated (by install id and
   // date) if a client retries after a half-failed write.
-  const installRows = envelope.installReports.map((report) => toInstallRow(envelope.schema, report));
+  const installRows = installReports.map((report) => toInstallRow(envelope.schema, report));
   const sessionRows = shuffle(
-    envelope.sessionReports.map((report) => toSessionRow(envelope.schema, report)),
+    sessionReports.map((report) => toSessionRow(envelope.schema, report)),
     deps.randomIndex ?? randomInt,
   );
 
@@ -241,22 +245,29 @@ function parseJson(rawBody: Uint8Array): unknown {
 }
 
 /**
- * Step 4's date checks: an install date not after today (UTC) and at most
- * {@link DATE_CHECKS.installMaxAgeDays} days old; a session week (a Monday,
- * which the schema already holds) not after this week's Monday and at most
- * {@link DATE_CHECKS.sessionMaxAgeWeeks} weeks before it.
+ * Step 4's date checks: the envelope's reports whose date or week is in
+ * `usage-report`'s windows for today (UTC), with
+ * {@link REPORT_DATE_WINDOW.clockSkewDays} of a client clock ahead of this
+ * one allowed: an install date at most 14 days old and not after tomorrow, a
+ * session week (a Monday, which the schema already holds) at most three weeks
+ * before this week's and not after the Monday of tomorrow's week.
+ *
+ * A report outside them is skipped, not refused: the client validated it, so
+ * a stale date means a report that waited too long (a session a crash left
+ * open weeks ago is reported with the week it ended in) or a skewed clock,
+ * and refusing the envelope would make the client drop every other report in
+ * it. The client drops such a report itself from the same windows, so a
+ * skip is rare. Only the counts are logged.
  */
-function datesAcceptable(envelope: UsageEnvelope, now: number): boolean {
+function inDateWindows(envelope: UsageEnvelope, now: number): Pick<UsageEnvelope, "installReports" | "sessionReports"> {
   const today = utcDate(now);
-  const oldestDate = addDays(today, -DATE_CHECKS.installMaxAgeDays);
-  const thisWeek = isoWeekMonday(now);
-  const oldestWeek = addDays(thisWeek, -7 * DATE_CHECKS.sessionMaxAgeWeeks);
+  const dates = installDateWindow(today, REPORT_DATE_WINDOW.clockSkewDays);
+  const weeks = sessionWeekWindow(today, REPORT_DATE_WINDOW.clockSkewDays);
 
-  // `YYYY-MM-DD` strings compare as dates.
-  return (
-    envelope.installReports.every((report) => report.date <= today && report.date >= oldestDate) &&
-    envelope.sessionReports.every((report) => report.week <= thisWeek && report.week >= oldestWeek)
-  );
+  return {
+    installReports: envelope.installReports.filter((report) => isInDateWindow(report.date, dates)),
+    sessionReports: envelope.sessionReports.filter((report) => isInDateWindow(report.week, weeks)),
+  };
 }
 
 /** A Fisher–Yates shuffle into a new array, so the rows leave in no order the request gave them. */

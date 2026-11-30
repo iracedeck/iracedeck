@@ -32,6 +32,12 @@ describe("sessionWeekWindow", () => {
     expect(sessionWeekWindow("2026-11-30")).toEqual(sessionWeekWindow(SUNDAY));
   });
 
+  it("finds the Monday across a year end", () => {
+    expect(sessionWeekWindow("2027-01-01")).toEqual({ oldest: "2026-12-07", newest: "2026-12-28" });
+    // Sunday 2027-01-03, a client a day ahead already in the week of Monday 2027-01-04.
+    expect(sessionWeekWindow("2027-01-03", 1).newest).toBe("2027-01-04");
+  });
+
   it("reaches next Monday with a day of skew only on a Sunday", () => {
     expect(sessionWeekWindow(WEDNESDAY, 1).newest).toBe("2026-11-30");
     expect(sessionWeekWindow(SUNDAY, 1).newest).toBe("2026-12-07");

@@ -4,7 +4,7 @@ The opt-in usage data endpoint (#1814): the `usage` Cloud Run function behind th
 
 ## Modules (`src/`)
 
-- `handler.ts` — `handleUsageRequest(request, deps)`, the whole decision, pure. `USAGE_ROUTES`, `INTAKE_VALUES`, `DATE_CHECKS`, `shuffle`.
+- `handler.ts` — `handleUsageRequest(request, deps)`, the whole decision, pure. `USAGE_ROUTES`, `INTAKE_VALUES`, `shuffle`.
 - `rate-limiter.ts` — `createRateLimiter` (in memory) and `createClientKeyHasher` (salted SHA-256 of the forwarded address).
 - `rows.ts` — the rows of `install_reports`, `session_reports` and `erasures`, mapped from validated reports; `USAGE_TABLES`, `DATE_COLUMNS`. A session report's `scheduled` is two columns: `scheduled STRING` (`minutes`, `laps-only`, `unlimited`) and `scheduled_minutes INT64`, null unless `minutes`; the DDL test allows that one minutes column in the session table, as the session's own length and not a count.
 - `writer.ts` — the `UsageWriter` interface the handler writes through.
@@ -24,7 +24,7 @@ The opt-in usage data endpoint (#1814): the `usage` Cloud Run function behind th
 1. `404 { error: "not-found" }` unless `POST`, `application/json` (parameters and case ignored), to `/api/usage/report` or `/api/usage/erase` exactly.
 2. `413` for a body over `MAX_ENVELOPE_BYTES`, before anything reads it.
 3. `429` past the global limit (50 a second) or the client key's (20 an hour from its first request).
-4. `400 { error: "invalid" }` for a body that is not UTF-8 JSON or fails `UsageEnvelopeSchema` / `UsageEraseRequestSchema`; then, for a report, `429` past the install id's 4 report requests a UTC day, and `400` for a date check: an install `date` after today (UTC) or more than 14 days old, a session `week` after this week's Monday or more than three weeks before it. One failing report refuses the envelope.
+4. `400 { error: "invalid" }` for a body that is not UTF-8 JSON or fails `UsageEnvelopeSchema` / `UsageEraseRequestSchema`; then, for a report, `429` past the install id's 4 report requests a UTC day, and the date checks, from `usage-report`'s `REPORT_DATE_WINDOW` (the client drops a report outside it from the same code): an install `date` more than 14 days old or after tomorrow (UTC), a session `week` more than three weeks before this week's Monday or after the Monday of tomorrow's week. The one day of slack on the future side is a client clock running ahead. **A report outside them is skipped, not refused**: the envelope is still written and answered `200 { accepted: true }`, and the log counts the skipped rows (`skippedInstallRows`, `skippedSessionRows`). The client validated the report, so a stale date is a report that waited too long (a session a crash left open is reported with the week it ended in) or a skewed clock, and a `400` would make the client drop every other report in the envelope. A malformed envelope is still `400`.
 5. Intake `stop`: `200 { accepted: false, stop: true }`, nothing written.
 6. The install rows in one write, then the session rows, shuffled, in a separate write; either failing is `503 { error: "unavailable" }` (install first: only install rows can be de-duplicated, by id and date, after a retry).
 7. `200 { accepted: true }`.

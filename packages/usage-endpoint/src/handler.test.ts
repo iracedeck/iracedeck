@@ -1,7 +1,7 @@
-import { MAX_ENVELOPE_BYTES, UsageResponseSchema } from "@iracedeck/usage-report";
+import { MAX_ENVELOPE_BYTES, REPORT_DATE_WINDOW, UsageResponseSchema } from "@iracedeck/usage-report";
 import { describe, expect, it } from "vitest";
 
-import { DATE_CHECKS, handleUsageRequest, shuffle, type UsageRequest } from "./handler.js";
+import { handleUsageRequest, shuffle, type UsageRequest } from "./handler.js";
 import { createClientKeyHasher } from "./rate-limiter.js";
 import { toResponse, toUsageRequest } from "./request.js";
 import {
@@ -126,34 +126,60 @@ describe("handleUsageRequest", () => {
     });
   });
 
-  describe("step 4: the date checks", () => {
+  describe("step 4: the date checks skip a row, never the envelope", () => {
     const withDate = (date: string): UsageRequest =>
       reportRequest({ rawBody: body(envelope({ installReports: [installReport({ date })], sessionReports: [] })) });
     const withWeek = (week: string): UsageRequest =>
       reportRequest({ rawBody: body(envelope({ installReports: [], sessionReports: [sessionReport({ week })] })) });
 
-    it.each([
-      ["today", "2026-12-02", 200],
-      ["yesterday", YESTERDAY, 200],
-      [`${DATE_CHECKS.installMaxAgeDays} days old`, "2026-11-18", 200],
-      [`${DATE_CHECKS.installMaxAgeDays + 1} days old`, "2026-11-17", 400],
-      ["tomorrow", "2026-12-03", 400],
-      ["a year ahead", "2027-12-01", 400],
-    ])("an install date %s answers %i", async (_, date, status) => {
-      const { deps } = harness();
-
-      expect((await handleUsageRequest(withDate(date), deps)).status).toBe(status);
+    it("takes its windows from usage-report, with a day of clock skew", () => {
+      expect(REPORT_DATE_WINDOW).toMatchObject({ installMaxAgeDays: 14, sessionMaxAgeWeeks: 3, clockSkewDays: 1 });
     });
 
     it.each([
-      ["this week", THIS_MONDAY, 200],
-      ["three weeks back", "2026-11-09", 200],
-      ["four weeks back", "2026-11-02", 400],
-      ["next week", "2026-12-07", 400],
-    ])("a session week %s answers %i", async (_, week, status) => {
-      const { deps } = harness();
+      ["today", "2026-12-02", true],
+      ["yesterday", YESTERDAY, true],
+      [`${REPORT_DATE_WINDOW.installMaxAgeDays} days old`, "2026-11-18", true],
+      [`${REPORT_DATE_WINDOW.installMaxAgeDays + 1} days old`, "2026-11-17", false],
+      ["tomorrow (a client clock a day ahead)", "2026-12-03", true],
+      ["the day after tomorrow", "2026-12-04", false],
+      ["a year ahead", "2027-12-01", false],
+    ])("an install date %s (%s) is accepted; written: %s", async (_, date, written) => {
+      const { deps, writer, logs } = harness();
 
-      expect((await handleUsageRequest(withWeek(week), deps)).status).toBe(status);
+      expect(await handleUsageRequest(withDate(date), deps)).toEqual({ status: 200, body: { accepted: true } });
+      expect(writer.writes.map((write) => write.kind)).toEqual(written ? ["install"] : []);
+      expect(logs).toEqual([
+        expect.objectContaining({
+          outcome: "accepted",
+          installRows: written ? 1 : 0,
+          skippedInstallRows: written ? 0 : 1,
+        }),
+      ]);
+    });
+
+    it.each([
+      ["this week", THIS_MONDAY, true],
+      ["three weeks back", "2026-11-09", true],
+      ["four weeks back", "2026-11-02", false],
+      ["next week, on a Wednesday", "2026-12-07", false],
+    ])("a session week %s (%s) is accepted; written: %s", async (_, week, written) => {
+      const { deps, writer, logs } = harness();
+
+      expect(await handleUsageRequest(withWeek(week), deps)).toEqual({ status: 200, body: { accepted: true } });
+      expect(writer.writes.map((write) => write.kind)).toEqual(written ? ["session"] : []);
+      expect(logs).toEqual([
+        expect.objectContaining({ sessionRows: written ? 1 : 0, skippedSessionRows: written ? 0 : 1 }),
+      ]);
+    });
+
+    it("takes next week's Monday on a Sunday, a client clock a day ahead being already in it", async () => {
+      const { deps, writer, clock } = harness();
+
+      clock.time = Date.parse("2026-12-06T23:30:00Z");
+
+      expect((await handleUsageRequest(withWeek("2026-12-07"), deps)).status).toBe(200);
+      expect(writer.writes.map((write) => write.kind)).toEqual(["session"]);
     });
 
     it("refuses a week that is not a Monday (the schema's check)", async () => {
@@ -162,22 +188,49 @@ describe("handleUsageRequest", () => {
       expect((await handleUsageRequest(withWeek("2026-12-01"), deps)).status).toBe(400);
     });
 
-    it("refuses the whole envelope when one report's date fails", async () => {
-      const { deps, writer } = harness();
-      const rawBody = body(envelope({ sessionReports: [sessionReport(), sessionReport({ week: "2026-10-05" })] }));
+    it("writes the rest when one report's date fails, and logs only the counts", async () => {
+      const { deps, writer, logs } = harness();
+      const rawBody = body(
+        envelope({
+          installReports: [installReport(), installReport({ date: "2026-10-01" })],
+          sessionReports: [sessionReport(), sessionReport({ week: "2026-10-05" })],
+        }),
+      );
 
-      expect((await handleUsageRequest(reportRequest({ rawBody }), deps)).status).toBe(400);
-      expect(writer.writes).toEqual([]);
+      expect(await handleUsageRequest(reportRequest({ rawBody }), deps)).toEqual({
+        status: 200,
+        body: { accepted: true },
+      });
+      expect(writer.writes.map((write) => [write.kind, write.rows.length])).toEqual([
+        ["install", 1],
+        ["session", 1],
+      ]);
+      expect(writer.writes[0].rows).toEqual([expect.objectContaining({ report_date: YESTERDAY })]);
+      expect(writer.writes[1].rows).toEqual([expect.objectContaining({ week: THIS_MONDAY })]);
+      expect(logs).toEqual([
+        {
+          route: "report",
+          outcome: "accepted",
+          status: 200,
+          installRows: 1,
+          sessionRows: 1,
+          skippedInstallRows: 1,
+          skippedSessionRows: 1,
+          erasures: 0,
+        },
+      ]);
     });
 
-    it("moves with the clock: yesterday's limit is today's refusal", async () => {
-      const { deps, clock } = harness();
+    it("moves with the clock: yesterday's oldest date is skipped today", async () => {
+      const { deps, clock, writer } = harness();
 
-      expect((await handleUsageRequest(withDate("2026-11-18"), deps)).status).toBe(200);
+      await handleUsageRequest(withDate("2026-11-18"), deps);
+      expect(writer.writes).toHaveLength(1);
 
       clock.advance(DAY);
 
-      expect((await handleUsageRequest(withDate("2026-11-18"), deps)).status).toBe(400);
+      await handleUsageRequest(withDate("2026-11-18"), deps);
+      expect(writer.writes).toHaveLength(1);
     });
   });
 
@@ -293,7 +346,16 @@ describe("handleUsageRequest", () => {
         expect.objectContaining({ install_id: INSTALL_ID, report_date: YESTERDAY }),
       ]);
       expect(logs).toEqual([
-        { route: "report", outcome: "accepted", status: 200, installRows: 1, sessionRows: 1, erasures: 0 },
+        {
+          route: "report",
+          outcome: "accepted",
+          status: 200,
+          installRows: 1,
+          sessionRows: 1,
+          skippedInstallRows: 0,
+          skippedSessionRows: 0,
+          erasures: 0,
+        },
       ]);
     });
 
