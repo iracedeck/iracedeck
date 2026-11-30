@@ -10,14 +10,18 @@ import {
   DEVICE_MODEL_PATTERN,
   ERROR_KIND_PATTERN,
   INSTALL_ID_PATTERN,
+  MAX_SCHEDULED_MINUTES,
   MAX_SETTING_PATH_LENGTH,
   MAX_UNCONTROLLED_STRING_LENGTH,
+  MIN_SCHEDULED_MINUTES,
   NO_MODE,
+  SCHEDULED_MINUTES_STEP,
   SETTING_PATH_PATTERN,
   SETTING_VALUE_PATTERN,
   SIM_ID_PATTERN,
   SIM_OBJECT_ID_PATTERN,
   SLUG_PATTERN,
+  UNTIMED_LENGTHS,
 } from "./vocabulary.js";
 
 /** A slug ({@link SLUG_PATTERN}). */
@@ -52,6 +56,17 @@ export const InstallIdSchema = z.string().regex(INSTALL_ID_PATTERN);
 
 /** A count: a non-negative safe integer. */
 export const CountSchema = z.int().min(0);
+
+/**
+ * The session report's scheduled length (`ScheduledMinutes`): whole
+ * minutes, a multiple of {@link SCHEDULED_MINUTES_STEP} from
+ * {@link MIN_SCHEDULED_MINUTES} to {@link MAX_SCHEDULED_MINUTES}, or
+ * `laps-only` / `unlimited`.
+ */
+export const ScheduledMinutesSchema = z.union([
+  z.int().min(MIN_SCHEDULED_MINUTES).max(MAX_SCHEDULED_MINUTES).multipleOf(SCHEDULED_MINUTES_STEP),
+  z.enum(UNTIMED_LENGTHS),
+]);
 
 /**
  * A string the client cannot control the content of (a track's name, a car

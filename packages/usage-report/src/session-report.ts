@@ -9,8 +9,14 @@
  */
 import { z } from "zod";
 
-import { SimIdSchema, SimObjectIdSchema, UncontrolledStringSchema, WeekSchema } from "./fields.js";
-import { DRIVEN_LENGTHS, EVENT_TYPES, SCHEDULED_LENGTHS, SESSION_KINDS } from "./vocabulary.js";
+import {
+  ScheduledMinutesSchema,
+  SimIdSchema,
+  SimObjectIdSchema,
+  UncontrolledStringSchema,
+  WeekSchema,
+} from "./fields.js";
+import { DRIVEN_LENGTHS, EVENT_TYPES, SESSION_KINDS } from "./vocabulary.js";
 
 /** The track by the sim's own id (a string in the id grammar), its name and its configuration. */
 export const SessionTrackSchema = z
@@ -33,7 +39,12 @@ export const SessionReportV1Schema = z
     eventType: z.enum(EVENT_TYPES),
     kind: z.enum(SESSION_KINDS),
     team: z.boolean(),
-    scheduled: z.enum(SCHEDULED_LENGTHS),
+    /**
+     * The scheduled length in minutes, rounded to the nearest 5, or
+     * `laps-only` / `unlimited` (Niklas, 2026-11-30). Finer than the install
+     * report's buckets, which are derived from it (`scheduledLengthOf`).
+     */
+    scheduled: ScheduledMinutesSchema,
     driven: z.enum(DRIVEN_LENGTHS),
     track: SessionTrackSchema,
     /** `null` when the sim did not say which car the player drove. */

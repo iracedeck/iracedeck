@@ -115,9 +115,38 @@ export type WireSessionKind = (typeof SESSION_KINDS)[number];
 export const LENGTH_BUCKETS = ["lt20m", "20-45m", "45-90m", "90m-3h", "3-6h", "gt6h"] as const;
 export type LengthBucket = (typeof LENGTH_BUCKETS)[number];
 
-/** A session's scheduled length: a bucket, `laps-only` (a lap limit and no time limit) or `unlimited` (neither). */
-export const SCHEDULED_LENGTHS = [...LENGTH_BUCKETS, "laps-only", "unlimited"] as const;
+/** A session with no time limit: `laps-only` (a lap limit and no time limit) or `unlimited` (neither). */
+export const UNTIMED_LENGTHS = ["laps-only", "unlimited"] as const;
+export type UntimedLength = (typeof UNTIMED_LENGTHS)[number];
+
+/**
+ * A session's scheduled length as the install report keys and tallies it: a
+ * bucket of its scheduled minutes ({@link ScheduledMinutes}), or an
+ * {@link UntimedLength}.
+ */
+export const SCHEDULED_LENGTHS = [...LENGTH_BUCKETS, ...UNTIMED_LENGTHS] as const;
 export type ScheduledLength = (typeof SCHEDULED_LENGTHS)[number];
+
+/** The step the session report's scheduled minutes are rounded to (Niklas, 2026-11-30). */
+export const SCHEDULED_MINUTES_STEP = 5;
+
+/** The smallest scheduled minutes a time-limited session reports: a positive limit never reads as 0. */
+export const MIN_SCHEDULED_MINUTES = SCHEDULED_MINUTES_STEP;
+
+/**
+ * The largest scheduled minutes the session report carries: a week, which is
+ * where iRacing's unlimited-time sentinel starts (`IRSDK_UNLIMITED_TIME`,
+ * 604 800 s). A longer limit is reported as this value.
+ */
+export const MAX_SCHEDULED_MINUTES = 7 * 24 * 60;
+
+/**
+ * The session report's scheduled length: whole minutes, a multiple of
+ * {@link SCHEDULED_MINUTES_STEP} from {@link MIN_SCHEDULED_MINUTES} to
+ * {@link MAX_SCHEDULED_MINUTES}, or an {@link UntimedLength}. Only the session
+ * report is this fine; every install report value is its {@link ScheduledLength}.
+ */
+export type ScheduledMinutes = number | UntimedLength;
 
 /** A session's driven length: a bucket, or `none` when the player's car was on track for under a minute. */
 export const DRIVEN_LENGTHS = [...LENGTH_BUCKETS, "none"] as const;

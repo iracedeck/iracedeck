@@ -142,12 +142,26 @@ describe("SessionReportV1Schema", () => {
       ["kind", "Race"],
       ["scheduled", "none"],
       ["scheduled", "no-session"],
+      ["scheduled", "20-45m"],
       ["driven", "laps-only"],
       ["driven", "lt10m"],
       ["team", "true"],
     ])("refuses %s %j", (field, value) => {
       expect(parses(withField(field, value))).toBe(false);
     });
+  });
+
+  describe("the scheduled minutes", () => {
+    it.each([5, 10, 25, 30, 40, 45, 1440, 10_075, 10_080])("accepts %d", (minutes) => {
+      expect(parses(withField("scheduled", minutes))).toBe(true);
+    });
+
+    it.each([0, -5, 7, 12, 22.5, 30.5, 10_085, 1e9, Number.NaN, Number.POSITIVE_INFINITY, "30", null])(
+      "refuses %j",
+      (minutes) => {
+        expect(parses(withField("scheduled", minutes))).toBe(false);
+      },
+    );
   });
 
   describe("the sim", () => {
