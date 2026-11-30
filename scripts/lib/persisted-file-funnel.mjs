@@ -22,24 +22,33 @@
  * - a named import of one of {@link REFUSED_NAMES}, aliased or not
  *   (`import { rename as mv } from "node:fs/promises"`), unless it is
  *   type-only (`import type { … }`, `import { type … }`);
- * - a namespace or default import (`import * as fs`, `import fs`), which
- *   reach every one of them, unless type-only;
+ * - a namespace or default import (`import * as fs`, `import fs`, and
+ *   `import { default as fs }`, shape `default`), which reach every one of
+ *   them, unless type-only;
  * - a dynamic `import("node:fs")` or a `require("node:fs")`, and TypeScript's
  *   `import fs = require("node:fs")`;
- * - a re-export of a refused name, of everything (`export * from`) or of the
- *   module as a namespace (`export * as fs from`), which hands a refused call
- *   to any file of the package by way of a local module.
+ * - any other call whose first argument is a held specifier (shape `call`):
+ *   `createRequire(import.meta.url)("node:fs")`,
+ *   `process.getBuiltinModule("node:fs")`, `module.require("node:fs")`,
+ *   `globalThis.require("node:fs")`. This over-approximates on purpose: the
+ *   ways to load a module by a call cannot be listed, and no call in a store has
+ *   a reason to pass a `fs` specifier;
+ * - a re-export of a refused name, of `default`, of everything
+ *   (`export * from`) or of the module as a namespace (`export * as fs from`),
+ *   which hands a refused call to any file of the package by way of a local
+ *   module.
  *
  * Not a use: a side-effect import (`import "node:fs"`), which binds nothing; a
- * type position (`typeof import("node:fs")`); and a specifier the parser cannot
+ * type position (`typeof import("node:fs")`); a call whose first argument is
+ * another literal (`foo("node:path")`); and a specifier the parser cannot
  * read (`import(name)`), which no syntax check can follow. A literal specifier
  * is read through the wrappers that leave its value unchanged (parentheses,
  * `as`, `satisfies`, `!`), and a template literal without substitutions is one.
  *
  * An exemption names a file and the refused names it may import, each by a
  * plain named import; any other use in that file — another name, a namespace,
- * default or dynamic import, a `require` or a re-export, even one bound to an
- * exempt name — is refused as anywhere else.
+ * default or dynamic import, a `require`, another call or a re-export, even one
+ * bound to an exempt name — is refused as anywhere else.
  *
  * The guard refuses only moving and copying a file: a consumer that writes its
  * store file in place (`writeFile`, `writeFileSync`, `open`) rather than
@@ -139,7 +148,7 @@ function scriptKind(fileName) {
  * @returns {{ line: number, shape: Shape, name: string, specifier: string }[]}
  *   `line` is 1-based, at the refused name or call, so a multi-line import reports the line of the name.
  *
- * @typedef {"named" | "namespace" | "default" | "dynamic-import" | "require" | "re-export"} Shape
+ * @typedef {"named" | "namespace" | "default" | "dynamic-import" | "require" | "call" | "re-export"} Shape
  */
 export function scanSource(fileName, text) {
   const sourceFile = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, scriptKind(fileName));
@@ -161,7 +170,11 @@ export function scanSource(fileName, text) {
         } else if (bindings && ts.isNamedImports(bindings)) {
           for (const element of bindings.elements) {
             const name = moduleName(element);
-            if (!element.isTypeOnly && name !== null && NAMES.has(name)) {
+            if (element.isTypeOnly || name === null) continue;
+            if (name === "default") {
+              // `{ default as fs }` binds the whole module, as `import fs from` does.
+              record(element.propertyName ?? element.name, "default", element.name.text, specifier);
+            } else if (NAMES.has(name)) {
               record(element.propertyName ?? element.name, "named", name, specifier);
             }
           }
@@ -178,7 +191,7 @@ export function scanSource(fileName, text) {
         } else {
           for (const element of clause.elements) {
             const name = moduleName(element);
-            if (!element.isTypeOnly && name !== null && NAMES.has(name)) {
+            if (!element.isTypeOnly && name !== null && (name === "default" || NAMES.has(name))) {
               record(element.propertyName ?? element.name, "re-export", name, specifier);
             }
           }
@@ -193,12 +206,16 @@ export function scanSource(fileName, text) {
       if (specifier !== null) record(node.name, "require", node.name.text, specifier);
     } else if (ts.isCallExpression(node)) {
       const callee = node.expression;
-      const isImport = callee.kind === ts.SyntaxKind.ImportKeyword;
-      const isRequire = ts.isIdentifier(callee) && callee.text === "require";
-      if (isImport || isRequire) {
-        const specifier = heldSpecifier(node.arguments[0]);
-        if (specifier !== null) {
-          record(callee, isImport ? "dynamic-import" : "require", isImport ? "import()" : "require()", specifier);
+      const specifier = heldSpecifier(node.arguments[0]);
+      if (specifier !== null) {
+        if (callee.kind === ts.SyntaxKind.ImportKeyword) {
+          record(callee, "dynamic-import", "import()", specifier);
+        } else if (ts.isIdentifier(callee) && callee.text === "require") {
+          record(callee, "require", "require()", specifier);
+        } else {
+          // Any other callee: reported at the specifier, named by the callee's text.
+          const calleeText = callee.getText(sourceFile).replace(/\s+/g, " ");
+          record(node.arguments[0], "call", `${calleeText}()`, specifier);
         }
       }
     }

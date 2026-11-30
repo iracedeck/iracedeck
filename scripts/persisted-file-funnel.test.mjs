@@ -8,8 +8,10 @@
  * workspace package that lists the leaf in `dependencies`, `devDependencies` or
  * `peerDependencies` (the leaf itself excepted) is read, and a named import of
  * `rename`, `renameSync`, `copyFile`, `copyFileSync`, `cp`, `cpSync` or
- * `promises`, a namespace or default import, a dynamic `import()` or a
- * `require` of `node:fs`, `node:fs/promises`, `fs` or `fs/promises` fails,
+ * `promises`, a namespace or default import (`{ default as fs }` included), a
+ * dynamic `import()`, a `require` or any other call (`createRequire(…)(…)`,
+ * `process.getBuiltinModule(…)`) given `node:fs`, `node:fs/promises`, `fs` or
+ * `fs/promises`, or a re-export of any of them, fails,
  * naming file and line. The held set is derived from the manifests, so a new
  * store is held the day it takes the edge. Design record:
  * docs/superpowers/specs/2026-11-29-issue-1741-shared-persisted-file-primitives.md,
@@ -102,6 +104,30 @@ function refusedShapes(specifier) {
       text: `// a re-export as a namespace\nexport * as fs from "${specifier}";\n`,
       use: { line: 2, shape: "re-export", name: "*", specifier },
     },
+    "default-named.ts": {
+      text: `// default by name binds the whole module\nimport { default as fs } from "${specifier}";\nvoid fs;\n`,
+      use: { line: 2, shape: "default", name: "fs", specifier },
+    },
+    "re-export-default.mjs": {
+      text: `// a re-export of default\nexport { default as fs } from "${specifier}";\n`,
+      use: { line: 2, shape: "re-export", name: "default", specifier },
+    },
+    "create-require.mjs": {
+      text: `// createRequire\nimport { createRequire } from "node:module";\nexport const fs = createRequire(import.meta.url)(\n  "${specifier}",\n);\n`,
+      use: { line: 4, shape: "call", name: "createRequire(import.meta.url)()", specifier },
+    },
+    "get-builtin-module.ts": {
+      text: `// process.getBuiltinModule\nexport const fs = process.getBuiltinModule("${specifier}");\n`,
+      use: { line: 2, shape: "call", name: "process.getBuiltinModule()", specifier },
+    },
+    "module-require.ts": {
+      text: `// module.require\ndeclare const module: { require(id: string): unknown };\nexport const fs = module.require("${specifier}");\n`,
+      use: { line: 3, shape: "call", name: "module.require()", specifier },
+    },
+    "global-require.mjs": {
+      text: `// globalThis.require\nexport const fs = globalThis.require(("${specifier}"));\n`,
+      use: { line: 2, shape: "call", name: "globalThis.require()", specifier },
+    },
   });
 
   return shapes;
@@ -145,6 +171,9 @@ export const label = 'require("node:fs")';
 export const load = (name: string) => import(name);
 export const req = (name: string) => require(name);
 export const other = () => require("fs-extra");
+declare function foo(id: string, other?: string): unknown;
+export const path = foo("node:path");
+export const second = foo("node:path", "node:fs");
 export const used = [readFileSync, viaLocal, copyFile, promises];
 `;
 
@@ -165,6 +194,9 @@ import * as rename from "node:fs";
 import rename = require("fs/promises");
 export * as rename from "node:fs";
 import { copyFile as rename } from "node:fs/promises";
+import { default as rename } from "node:fs";
+export { default as rename } from "fs";
+export const viaCall = process.getBuiltinModule("node:fs").rename;
 `;
 
 /** The exemption map the planted runs use: one valid entry and every kind of stale one. */
@@ -273,8 +305,8 @@ describe("persisted-file funnel guard — positive controls (planted packages)",
         checked += 1;
       }
     }
-    // 7 names × (named, aliased, re-export) + 8 other shapes, under each of the 4 specifiers.
-    expect(checked).toBe((REFUSED_NAMES.length * 3 + 8) * FS_SPECIFIERS.length);
+    // 7 names × (named, aliased, re-export) + 14 other shapes, under each of the 4 specifiers.
+    expect(checked).toBe((REFUSED_NAMES.length * 3 + 14) * FS_SPECIFIERS.length);
   });
 
   it("holds every package with the edge in dependencies, devDependencies or peerDependencies", () => {
@@ -344,6 +376,9 @@ describe("persisted-file funnel guard — positive controls (planted packages)",
       { line: 4, shape: "require", name: "rename", specifier: "fs/promises" },
       { line: 5, shape: "re-export", name: "*", specifier: "node:fs" },
       { line: 6, shape: "named", name: "copyFile", specifier: "node:fs/promises" },
+      { line: 7, shape: "default", name: "rename", specifier: "node:fs" },
+      { line: 8, shape: "re-export", name: "default", specifier: "fs" },
+      { line: 9, shape: "call", name: "process.getBuiltinModule()", specifier: "node:fs" },
     ]);
   });
 
