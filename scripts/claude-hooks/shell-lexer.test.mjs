@@ -3764,5 +3764,33 @@ describe("joinContinuations reads a backslash-newline as bash does (#1849)", () 
       expect(lexer.maskInert(text).heredocs[0].end).toBe(text.length);
       expect(lexer.maskInert(lexer.crlfAsLf(text)).heredocs[0].end).toBe(text.indexOf("EOF\r"));
     });
+
+    // CodeRabbit on PR #1885.
+    it("a CRLF heredoc opener names a delimiter with the CR, which a CRLF terminator ends", () => {
+      const text = "cat <<EOF\r\nx\r\nEOF\r\ny";
+      const lex = lexer.maskInert(text);
+      expect(lex.heredocs[0].end).toBe(text.lastIndexOf("EOF\r"));
+      expect(lex.sure).toBe(true);
+    });
+
+    it("an unsure join still removes the continuations before the misread", () => {
+      // Between words, so this lex takes it without lexing again.
+      const text = `gh pr ${C}merge 1; echo "$(case a in a) x ;; esac)" ${C}y`;
+      expect(lexer.readContinuations(text)).toEqual({
+        text: `gh pr merge 1; echo "$(case a in a) x ;; esac)" ${C}y`,
+        unsure: true,
+      });
+    });
+
+    it("`case` marks the misread only at command position", () => {
+      // An argument is a plain word: the join is decided.
+      expect(lexer.readContinuations(`echo "$(printf '%s' case)" ${C} x`)).toEqual({
+        text: `echo "$(printf '%s' case)"  x`,
+        unsure: false,
+      });
+      // After `then`, `do`, `;`, `|` or `(` it is the reserved word.
+      for (const lead of ["if true; then ", "for x in y; do ", "true; ", "true | ", "( "])
+        expect(lexer.readContinuations(`echo "$(${lead}case a in a) x ;; esac)" ${C}y`).unsure, lead).toBe(true);
+    });
   });
 });

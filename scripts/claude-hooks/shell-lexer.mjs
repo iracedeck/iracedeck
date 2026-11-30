@@ -243,7 +243,10 @@ export function maskInert(command) {
     }
     let delim = "";
     let quoted = false;
-    while (k < limit && !/[\s;|&<>()`]/.test(s[k])) {
+    // A CR is a character of the word to a POSIX bash (`<<EOF\r` names `EOF\r`,
+    // which only a line `EOF\r` ends); Git Bash's reading has none ({@link
+    // crlfAsLf}, CodeRabbit on PR #1885).
+    while (k < limit && !/[ \t\n;|&<>()`]/.test(s[k])) {
       const len = continued(k);
       if (len) k += len;
       else if (s[k] === "'") {
@@ -358,6 +361,9 @@ export function maskInert(command) {
     // read off the previous character, because in `a\ #b` that blank is escaped
     // and `#b` goes on with the word.
     let atWord = true;
+    // Whether a word starting here is at command position, where `case` is a
+    // reserved word (CodeRabbit on PR #1885).
+    let cmdPos = true;
     // Where the word being read began, or -1 between words.
     let word = -1;
     const endWord = (at) => {
@@ -394,8 +400,17 @@ export function maskInert(command) {
         sure = false;
         // Only inside a `$( … )` does a pattern's `)` close something early,
         // and put what follows in the wrong quotes (#1849 second read).
-        if (close === ")") misread(i);
+        // A `case` argument (`printf '%s' case`) is a plain word (CodeRabbit
+        // on PR #1885), so only one at command position marks the misread.
+        if (close === ")" && cmdPos) misread(i);
       }
+      // A word at command position keeps it only when it is a reserved word
+      // that a command follows, an assignment or a redirection's operand;
+      // erring to keep it errs to the refusal above.
+      if (atWord && !/[\s;&|()<>#]/.test(ch))
+        cmdPos &&= /^(?:if|then|else|elif|do|while|until|time|!|\{)(?![^\s;&|()<>])|^[A-Za-z_]\w*\+?=|^\d*[<>]/.test(
+          s.slice(i, i + 8),
+        );
       if (atWord && ch === "#") {
         // To the end of the line — or of a backtick substitution, whose text bash cuts out first.
         let end = s.indexOf("\n", i);
@@ -434,6 +449,7 @@ export function maskInert(command) {
           else if (!(ch === ")" && depth === 0)) blank(topText, from, i);
         }
         atWord = " \t\n;&|()".includes(ch);
+        if (";&|(\n".includes(ch)) cmdPos = true;
         continue;
       }
       if (!close && !(atWord && ch === "#")) blank(topText, from, i);
@@ -538,9 +554,10 @@ function keptAfterJoin(text) {
       if ((joins = inWord || JOINS_AFTER.has(before))) break;
     }
     // A misread no joined operator explains, with a backslash-newline left
-    // past it: nothing there is decided.
-    if (!joins && joinSureTo < current.length && /\\\n/.test(current.slice(joinSureTo))) return { kept, unsure: true };
-    if (!taken) return { kept, unsure: false };
+    // past it: nothing there is decided. The continuations before it are, and
+    // are removed first (CodeRabbit on PR #1885).
+    const unsure = !joins && joinSureTo < current.length && /\\\n/.test(current.slice(joinSureTo));
+    if (!taken) return { kept, unsure };
     const next = [];
     let joined = "";
     for (let k = 0; k < current.length; k++)
@@ -550,6 +567,7 @@ function keptAfterJoin(text) {
       }
     kept = next;
     current = joined;
+    if (unsure) return { kept, unsure };
   }
 }
 

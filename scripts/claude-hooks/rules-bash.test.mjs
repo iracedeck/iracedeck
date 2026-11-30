@@ -6662,5 +6662,18 @@ describe("a line continuation is read as bash joins it (#1849)", () => {
       expect(asks("cat <<EOF\r\nx\r\nEOF\r\ngit push --tags\r\n")).toMatch(/release/);
       passes("cat <<EOF\r\nx\r\nEOF\r\necho done\r\n");
     });
+
+    // CodeRabbit on PR #1885: a `case` argument is no reserved word.
+    it("a case argument inside a substitution leaves the join decided", () => {
+      passes(`echo "$(printf '%s' case)" ${C} x`);
+      expect(deny(`echo "$(printf '%s' case)"; gh pr me${C}rge 1`)).toMatch(MERGE_DENY);
+      expect(deny(`echo "$(if true; then case a in a) pwsh -c 'gh pr view 1 ${C}gh pr merge 1' ;; esac; fi)"`)).toMatch(
+        UNSURE,
+      );
+    });
+
+    it("a CRLF heredoc opener and terminator keep the body's text out of the command", () => {
+      passes("cat <<EOF\r\nsed -i s/a/b/ f\r\nEOF\r\necho done");
+    });
   });
 });
