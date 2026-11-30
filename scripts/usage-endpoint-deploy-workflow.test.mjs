@@ -90,16 +90,34 @@ describe(`${WORKFLOW}: steps`, () => {
     for (const step of steps.slice(1)) expect(step.if, step.name ?? step.uses).toBe(GATE);
   });
 
-  it("builds and tests the endpoint before it deploys", () => {
-    const names = steps.map((step) => step.name ?? step.uses);
-    const deploy = names.indexOf("Deploy");
+  /**
+   * Fails unless the build and the test step both exist and come before
+   * Deploy: `stepNamed` throws on a missing step, where an `indexOf` of -1
+   * would read as "first".
+   */
+  function expectBuildAndTestBeforeDeploy(workflow) {
+    const deploy = stepNamed(workflow, "deploy", "Deploy").index;
 
-    expect(names.indexOf("Build the endpoint")).toBeLessThan(deploy);
-    expect(names.indexOf("Test the endpoint and its contract")).toBeLessThan(deploy);
+    expect(stepNamed(workflow, "deploy", "Build the endpoint").index).toBeLessThan(deploy);
+    expect(stepNamed(workflow, "deploy", "Test the endpoint and its contract").index).toBeLessThan(deploy);
+  }
+
+  it("builds and tests the endpoint before it deploys", () => {
+    expectBuildAndTestBeforeDeploy(doc);
     expect(stepNamed(doc, "deploy", "Test the endpoint and its contract").step.run).toContain(
       "pnpm test packages/usage-endpoint/",
     );
   });
+
+  it.each(["Build the endpoint", "Test the endpoint and its contract", "Deploy"])(
+    "refuses a workflow with no %s step rather than reading its absence as first",
+    (missing) => {
+      const without = structuredClone(doc);
+      without.jobs.deploy.steps = without.jobs.deploy.steps.filter((step) => step.name !== missing);
+
+      expect(() => expectBuildAndTestBeforeDeploy(without)).toThrow();
+    },
+  );
 
   it("deploys only the usage function, from the endpoint's own firebase.json, with an exact firebase-tools", () => {
     const { step } = stepNamed(doc, "deploy", "Deploy");
