@@ -123,8 +123,13 @@ export {
 export {
   PRIVACY_PANE,
   USAGE_DATA_ASKED_VERSION_KEY,
+  USAGE_DATA_COMMANDS,
   USAGE_DATA_CONSENT_SCOPE_KEY,
   USAGE_DATA_ENABLED_KEY,
+  type UsageDataPreview,
+  type UsageDataState,
+  type UsageDataStatus,
+  USAGE_PREVIEW_PATH,
 } from "./usage-data.js";
 
 // Voice-pack catalog location and its development override key (issue #1100)
