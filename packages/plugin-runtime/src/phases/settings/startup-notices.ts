@@ -99,20 +99,18 @@ export function createStartupNotices({ core, logger }: StartupNoticesDeps): Star
     // and the changelog check below is precisely what writes that key. It also
     // consumes the start while the settings migration is still pending, so the
     // key stays pristine until the store has settled.
-    if (
-      await runFirstRunCheck({
-        currentVersion: getPluginVersion(),
-        firstRunVersion: settings[FIRST_RUN_VERSION_KEY],
-        lastSeenVersion: settings._lastSeenVersion,
-        migrationPending: settings[MIGRATION_PENDING_KEY],
-        isSimRunning: isIRacingActive,
-        persist: (partial) => updateGlobalSettings(partial),
-        openGettingStarted: () => open({ pane: GETTING_STARTED_PANE }),
-        logger,
-      })
-    ) {
-      return;
-    }
+    const firstRun = await runFirstRunCheck({
+      currentVersion: getPluginVersion(),
+      firstRunVersion: settings[FIRST_RUN_VERSION_KEY],
+      lastSeenVersion: settings._lastSeenVersion,
+      migrationPending: settings[MIGRATION_PENDING_KEY],
+      isSimRunning: isIRacingActive,
+      persist: (partial) => updateGlobalSettings(partial),
+      openGettingStarted: () => open({ pane: GETTING_STARTED_PANE }),
+      logger,
+    });
+
+    if (firstRun.consumed) return;
 
     await runVersionCheck({
       currentVersion: getPluginVersion(),

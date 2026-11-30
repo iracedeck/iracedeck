@@ -130,6 +130,8 @@ export {
 export {
   FIRST_RUN_VERSION_KEY,
   type FirstRunDecision,
+  type FirstRunOutcome,
+  type FirstRunResult,
   GETTING_STARTED_PANE,
   resolveFirstRunDecision,
   runFirstRunCheck,

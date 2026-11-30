@@ -1,5 +1,5 @@
 import { silentLogger } from "@iracedeck/logger";
-import { FIRST_RUN_VERSION_KEY, GETTING_STARTED_PANE } from "@iracedeck/settings";
+import { FIRST_RUN_VERSION_KEY, type FirstRunResult, GETTING_STARTED_PANE } from "@iracedeck/settings";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { callLog, implement, resetRecorder, stub } from "../../test-support/recorder.js";
@@ -38,6 +38,11 @@ function flush(): Promise<void> {
   return new Promise((resolve) => setImmediate(resolve));
 }
 
+/** `runFirstRunCheck`'s result when it leaves the start to the changelog check. */
+const RELEASED: FirstRunResult = { outcome: "recorded-silently", consumed: false };
+/** `runFirstRunCheck`'s result when it consumed the start. */
+const CONSUMED: FirstRunResult = { outcome: "opened", consumed: true };
+
 function build() {
   return createStartupNotices({ core: stub("core"), logger: silentLogger });
 }
@@ -63,7 +68,7 @@ describe("createStartupNotices (#1377)", () => {
       return Promise.resolve(true);
     };
     implement("getGlobalSettings", () => ({}));
-    implement("runFirstRunCheck", () => Promise.resolve(false));
+    implement("runFirstRunCheck", () => Promise.resolve(RELEASED));
     implement("runVersionCheck", () => Promise.resolve());
   });
 
@@ -85,7 +90,7 @@ describe("createStartupNotices (#1377)", () => {
   });
 
   it("skips the changelog check when the first run consumes the start (#1061)", async () => {
-    implement("runFirstRunCheck", () => Promise.resolve(true));
+    implement("runFirstRunCheck", () => Promise.resolve(CONSUMED));
     const notices = build();
     notices.arm(open);
 
@@ -94,12 +99,36 @@ describe("createStartupNotices (#1377)", () => {
     expect(checks()).toEqual({ firstRun: 1, version: 0 });
   });
 
+  it.each<[string, FirstRunResult]>([
+    ["deferred by the migration", { outcome: "deferred-migration", consumed: true }],
+    ["deferred by the sim", { outcome: "deferred-sim-running", consumed: true }],
+    ["failed to open", { outcome: "open-failed", consumed: true }],
+  ])("skips the changelog check whenever the first run consumed the start: %s", async (_label, result) => {
+    implement("runFirstRunCheck", () => Promise.resolve(result));
+    const notices = build();
+    notices.arm(open);
+
+    await notices.run();
+
+    expect(checks()).toEqual({ firstRun: 1, version: 0 });
+  });
+
+  it("runs the changelog check when the first run was already resolved", async () => {
+    implement("runFirstRunCheck", () => Promise.resolve<FirstRunResult>({ outcome: "skipped", consumed: false }));
+    const notices = build();
+    notices.arm(open);
+
+    await notices.run();
+
+    expect(checks()).toEqual({ firstRun: 1, version: 1 });
+  });
+
   it("opens Getting Started through the opener it was armed with", async () => {
     const seen: Record<string, unknown>[] = [];
     implement("runFirstRunCheck", (deps) => {
       seen.push(deps as Record<string, unknown>);
 
-      return Promise.resolve(true);
+      return Promise.resolve(CONSUMED);
     });
     const notices = build();
     notices.arm(open);
@@ -111,7 +140,7 @@ describe("createStartupNotices (#1377)", () => {
   });
 
   it("serialises overlapping runs into one, and starts afresh once it has settled", async () => {
-    const firstRun = deferred<boolean>();
+    const firstRun = deferred<FirstRunResult>();
     implement("runFirstRunCheck", () => firstRun.promise);
     const notices = build();
     notices.arm(open);
@@ -120,11 +149,11 @@ describe("createStartupNotices (#1377)", () => {
     const b = notices.run();
 
     expect(b).toBe(a);
-    firstRun.resolve(true);
+    firstRun.resolve(CONSUMED);
     await a;
     expect(checks()).toEqual({ firstRun: 1, version: 0 });
 
-    implement("runFirstRunCheck", () => Promise.resolve(true));
+    implement("runFirstRunCheck", () => Promise.resolve(CONSUMED));
     await notices.run();
     expect(checks()).toEqual({ firstRun: 2, version: 0 });
   });
@@ -136,7 +165,7 @@ describe("createStartupNotices (#1377)", () => {
 
     await expect(notices.run()).rejects.toThrow("spawn failed");
 
-    implement("runFirstRunCheck", () => Promise.resolve(true));
+    implement("runFirstRunCheck", () => Promise.resolve(CONSUMED));
     await notices.run();
     expect(checks()).toEqual({ firstRun: 2, version: 0 });
   });
