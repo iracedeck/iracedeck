@@ -7,6 +7,7 @@
 import {
   deleteGlobalSettings,
   getGlobalSettings,
+  isSettingsStoreReady,
   onGlobalSettingsChange,
   updateGlobalSettings,
   whenSettingsStoreSettled,
@@ -23,6 +24,12 @@ export interface UsageSettingsPort {
   onChange(listener: (settings: Readonly<Record<string, unknown>>) => void): () => void;
   /** Resolves once the settings load has settled (`whenSettingsStoreSettled`). */
   whenSettled(): Promise<void>;
+  /**
+   * Whether the cache holds the stored settings (`isSettingsStoreReady`).
+   * Settled is not ready: on the store's unreadable-file give-up the cache is
+   * schema defaults, which the service must not act on.
+   */
+  isReady(): boolean;
 }
 
 /** The port over `@iracedeck/settings`' global settings. */
@@ -34,4 +41,5 @@ export const globalSettingsPort: UsageSettingsPort = {
   remove: (keys) => deleteGlobalSettings(keys),
   onChange: (listener) => onGlobalSettingsChange((settings) => listener(settings)),
   whenSettled: () => whenSettingsStoreSettled(),
+  isReady: () => isSettingsStoreReady(),
 };

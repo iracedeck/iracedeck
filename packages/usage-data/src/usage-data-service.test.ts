@@ -109,6 +109,8 @@ interface HarnessOptions {
   readonly store?: SettingsStore & { readonly saved: Array<Record<string, unknown>> };
   readonly start?: number;
   readonly loadAttempts?: number;
+  /** The settings store's readiness once settled; false is its unreadable-file give-up. */
+  readonly settingsReady?: boolean;
 }
 
 function stateFile(state: Partial<UsageState>): Record<string, unknown> {
@@ -120,6 +122,8 @@ function harness(options: HarnessOptions = {}): Harness {
   const scheduler = createFakeScheduler(clock);
   const sim = createFakeSim();
   const settings = createFakeSettings(options.settings ?? {});
+
+  settings.ready = options.settingsReady ?? true;
   const initial =
     options.rawFile ?? (options.file === undefined ? undefined : stateFile(options.file as Partial<UsageState>));
   const store = options.store ?? createMemorySettingsStore(initial);
@@ -1394,6 +1398,43 @@ describe("the usage file (§5.2)", () => {
     expect(h.usage.recorder.enabled).toBe(false);
     expect(saved).toEqual([]);
     expect((await h.usage.service.preview()).status.state).toBe("off");
+  });
+
+  it("settings that settled without becoming ready (their file unreadable) leave the run inactive: no opt-out, the file and the id kept", async () => {
+    const h = harness({
+      // The cache holds schema defaults: the toggle reads off whatever the user chose.
+      settings: OFF,
+      settingsReady: false,
+      file: {
+        installId: ID_A,
+        queue: { installReports: [aSealedReport(YESTERDAY, ID_A)], sessionReports: [] },
+      },
+    });
+
+    await h.start();
+    h.sources.callout("spotter.clear");
+    h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: true });
+    await h.firstCheck();
+    await h.advance(DAY_MS);
+    h.usage.service.flushSync();
+    await h.usage.service.reset();
+    await h.usage.service.erase();
+
+    expect(h.store.saved).toEqual([]);
+    expect(h.settings.writes).toEqual([]);
+    expect(h.fetch.requests).toEqual([]);
+    expect(h.usage.recorder.enabled).toBe(false);
+    expect(h.usage.recorder.aggregate.callouts).toEqual([]);
+    expect((await h.usage.service.preview()).status.state).toBe("off");
+    expect(h.lines.filter((line) => line.includes("settings could not be read"))).toHaveLength(1);
+  });
+
+  it("control: the same start with the settings ready applies the opt-out the defaults read as", async () => {
+    const h = harness({ settings: OFF, file: { installId: ID_A } });
+
+    await h.start();
+
+    expect(h.file()).toMatchObject({ installId: null, retiredIds: [{ id: ID_A, retiredOn: TODAY }] });
   });
 
   it("retries an unreadable file on the back-off before giving up", async () => {

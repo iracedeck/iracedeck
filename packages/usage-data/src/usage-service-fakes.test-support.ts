@@ -87,6 +87,8 @@ export function createFakeScheduler(clock: FakeClock): FakeScheduler {
 
 export interface FakeSettings extends UsageSettingsPort {
   values: Record<string, unknown>;
+  /** What `isReady()` answers once settled; true unless a test makes the settings file unreadable. */
+  ready: boolean;
   /** Every update and remove, in order. */
   readonly writes: Array<{ update: Record<string, unknown> } | { remove: readonly string[] }>;
   /** Simulate the user (or the page) writing a setting: merged, then every listener told. */
@@ -100,6 +102,7 @@ export function createFakeSettings(initial: Record<string, unknown> = {}): FakeS
   };
   const settings: FakeSettings = {
     values: { ...initial },
+    ready: true,
     writes: [],
     read: () => ({ ...settings.values }),
     update(partial) {
@@ -120,6 +123,7 @@ export function createFakeSettings(initial: Record<string, unknown> = {}): FakeS
       };
     },
     whenSettled: () => Promise.resolve(),
+    isReady: () => settings.ready,
     userWrites(partial) {
       settings.values = { ...settings.values, ...partial };
       notify();

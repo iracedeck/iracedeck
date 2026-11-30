@@ -8,8 +8,11 @@
  *
  * 1. Reads the usage file (retried on the settings load's back-off) and waits
  *    for the global settings to settle, since consent is read from them.
- *    An unreadable file, or a newer build's, leaves the service inactive for
- *    the run: nothing counted, sent or written, the file left as it is.
+ *    Global settings that settled without becoming ready (their file could
+ *    not be read, so the cache holds schema defaults, the toggle off among
+ *    them), an unreadable usage file, or a newer build's, leave the service
+ *    inactive for the run: nothing counted, sent or written, the file left as
+ *    it is, no consent change applied.
  * 2. Lifts the server's off switch when this build is semver-newer than the
  *    one it stopped.
  * 3. Reconciles consent: a stored scope below {@link USAGE_DATA_SCOPE}
@@ -355,8 +358,23 @@ class Service implements UsageDataService {
 
     if (this.stopped) return;
 
-    // The toggle's listener is subscribed in every outcome: it stamps the asked
-    // marker even when the file leaves the service inactive.
+    // Settled is not ready: on the settings store's give-up the cache holds
+    // schema defaults, and the toggle's default (off) would read as an opt-out
+    // that retires the id and drops the queue. Nothing here acts on defaults,
+    // so the run is inactive, and the toggle's listener is not subscribed
+    // either: a settings write is not saved in such a run, so neither would
+    // its stamps be.
+    if (!this.settings.isReady()) {
+      this.phase = "inactive";
+      this.logger.debug(
+        "Usage data: the global settings could not be read; inactive for this run, usage file untouched",
+      );
+
+      return;
+    }
+
+    // The toggle's listener is subscribed in every other outcome: it stamps the
+    // asked marker even when the usage file leaves the service inactive.
     this.enabledSetting = this.settings.read()[USAGE_DATA_ENABLED_KEY] === true;
     this.unsubscribes.push(this.settings.onChange((settings) => this.settingsChanged(settings)));
 
