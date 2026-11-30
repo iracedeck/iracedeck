@@ -94,7 +94,9 @@
  * named import's alias, never a member or another function of the name. "Every
  * path" is read conservatively: the note is a statement of its own in a
  * statement list and the tap is in a later statement of the same list, so an
- * early return before the note passes and a note under a condition fails.
+ * early return before the note passes and a note under a condition fails. A
+ * loop that repeats the tap must repeat the note: one made once before the
+ * loop fails (#1805).
  * Which call is the tap, and how a dial io's plumbing is judged, is in
  * {@link CameraScan.keyTaps}.
  *
@@ -2470,25 +2472,38 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
      * is a statement of its own (the call, under parentheses, `void` or
      * `await` only) directly in a statement list, and the tap sits in a later
      * statement of that same list. A note under a condition, a loop, a `try`
-     * or a short-circuit is not on every path, and fails.
+     * or a short-circuit is not on every path, and fails (`no`). So does a
+     * note that list makes once while a loop inside the later statement
+     * repeats the tap (`looped`, #1805): the second turn's tap has no note of
+     * its own, so the note must be inside every loop the tap is inside. A tap
+     * in a loop's own header (its condition or incrementor) is repeated by
+     * that loop as its body is.
      */
-    const dominates = (note: ts.CallExpression, tap: ts.CallExpression): boolean => {
+    const dominates = (note: ts.CallExpression, tap: ts.CallExpression): "yes" | "looped" | "no" => {
       let node: ts.Node = outermost(note);
 
       while (ts.isVoidExpression(node.parent) || ts.isAwaitExpression(node.parent)) node = outermost(node.parent);
 
       const statement = node.parent;
 
-      if (!ts.isExpressionStatement(statement) || !isStatementList(statement.parent)) return false;
+      if (!ts.isExpressionStatement(statement) || !isStatementList(statement.parent)) return "no";
 
       const list = statement.parent.statements as ts.NodeArray<ts.Statement>;
       const noteIndex = list.indexOf(statement);
+      let looped = false;
 
       for (let current: ts.Node = tap; current.parent !== undefined; current = current.parent) {
-        if (current.parent === statement.parent) return list.indexOf(current as ts.Statement) > noteIndex;
+        if (current.parent === statement.parent) {
+          if (list.indexOf(current as ts.Statement) <= noteIndex) return "no";
+
+          return looped ? "looped" : "yes";
+        }
+
+        // A loop between the tap and the note's list: it repeats the tap, and the note runs once before it.
+        if (ts.isIterationStatement(current.parent, false)) looped = true;
       }
 
-      return false;
+      return "no";
     };
     /**
      * The tap judged: noted when the note, with the same key as written, runs
@@ -2500,7 +2515,8 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
       const inBody = (note: ts.CallExpression): boolean => body !== undefined && functionOf(note) === body;
       const sameBody = notes.filter(inBody);
       const sameKey = sameBody.filter((note) => keyText(note) === key);
-      const noted = sameKey.some((note) => dominates(note, call));
+      const verdicts = sameKey.map((note) => dominates(note, call));
+      const noted = verdicts.includes("yes");
       let why: string | undefined;
 
       if (!noted) {
@@ -2513,9 +2529,11 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
               : `no ${tapNote}(…) in the same function body`
             : sameKey.length === 0
               ? `${tapNote}(…) there names another key than ${key}`
-              : sameKey.some((note) => note.getStart() < call.getStart())
-                ? `${tapNote}(${key}) does not run on every path to the tap (under a condition, a loop, a try or a short-circuit)`
-                : `${tapNote}(${key}) comes after the tap`;
+              : verdicts.includes("looped")
+                ? `${tapNote}(${key}) runs once, outside a loop that repeats the tap`
+                : sameKey.some((note) => note.getStart() < call.getStart())
+                  ? `${tapNote}(${key}) does not run on every path to the tap (under a condition, a loop, a try or a short-circuit)`
+                  : `${tapNote}(${key}) comes after the tap`;
       }
 
       return {

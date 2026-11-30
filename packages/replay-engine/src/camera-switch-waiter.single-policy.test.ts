@@ -1730,6 +1730,96 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
         ]);
       });
 
+      describe("a loop that repeats the tap must repeat the note (#1805)", () => {
+        /** Methods of one planted action, each called with a camera key from a waiter callback. */
+        const looped = (methods: Record<string, string>): string =>
+          action(
+            Object.entries(methods)
+              .map(
+                ([name, body]) => `  async ${name}(settingKey: string, turns: number[]): Promise<void> {\n${body}  }\n`,
+              )
+              .join("") +
+              `  press(): void {\n` +
+              Object.keys(methods)
+                .map(
+                  (name) =>
+                    `    void requestCameraSwitch(() => this.${name}(CAR_CYCLE_BINDING_KEYS.next, []), ${OPTS});\n`,
+                )
+                .join("") +
+              `  }\n`,
+          );
+        const judged = (methods: Record<string, string>): string[] =>
+          tapsOf({ "a.ts": looped(methods) }).map((tap) => `${tap.context}: ${tap.noted ? "noted" : tap.why}`);
+        const NOTE_LINE = `    noteCameraKeyTap(settingKey);\n`;
+        const why = "noteCameraKeyTap(settingKey) runs once, outside a loop that repeats the tap";
+
+        it("fails a note before the loop the tap is in: for-of, for, while, do-while, and a tap in the loop's own header", () => {
+          expect(
+            judged({
+              forOf: `${NOTE_LINE}    for (const _turn of turns) {\n      await this.tapBinding(settingKey);\n    }\n`,
+              forIn: `${NOTE_LINE}    for (const _turn in turns) await this.tapBinding(settingKey);\n`,
+              counted: `${NOTE_LINE}    for (let i = 0; i < turns.length; i++) {\n      await this.tapBinding(settingKey);\n    }\n`,
+              header: `${NOTE_LINE}    for (let i = 0; i < turns.length; i++, void this.tapBinding(settingKey)) {}\n`,
+              whilst: `${NOTE_LINE}    while (turns.pop() !== undefined) {\n      await this.tapBinding(settingKey);\n    }\n`,
+              condition: `${NOTE_LINE}    while (await this.tapBinding(settingKey)) {}\n`,
+              doWhile: `${NOTE_LINE}    do {\n      await this.tapBinding(settingKey);\n    } while (turns.pop() !== undefined);\n`,
+              deep: `${NOTE_LINE}    if (turns.length > 0) {\n      for (const _turn of turns) {\n        try {\n          await this.tapBinding(settingKey);\n        } catch {}\n      }\n    }\n`,
+            }),
+          ).toEqual([
+            `forOf: ${why}`,
+            `forIn: ${why}`,
+            `counted: ${why}`,
+            `header: ${why}`,
+            `whilst: ${why}`,
+            `condition: ${why}`,
+            `doWhile: ${why}`,
+            `deep: ${why}`,
+          ]);
+        });
+
+        it("fails a note an outer loop repeats when an inner loop repeats the tap", () => {
+          expect(
+            judged({
+              nested:
+                `    for (const _outer of turns) {\n` +
+                `  ${NOTE_LINE}` +
+                `      for (const _inner of turns) {\n` +
+                `        await this.tapBinding(settingKey);\n` +
+                `      }\n` +
+                `    }\n`,
+            }),
+          ).toEqual([`nested: ${why}`]);
+        });
+
+        it("fails a note the loop's body makes when the tap is in the loop's header, which that body does not come before", () => {
+          expect(
+            judged({
+              header: `    for (let i = 0; i < turns.length; i++, void this.tapBinding(settingKey)) {\n  ${NOTE_LINE}    }\n`,
+              condition: `    do {\n  ${NOTE_LINE}    } while (await this.tapBinding(settingKey));\n`,
+            }),
+          ).toEqual([
+            "header: noteCameraKeyTap(settingKey) comes after the tap",
+            "condition: noteCameraKeyTap(settingKey) does not run on every path to the tap (under a condition, a loop, a try or a short-circuit)",
+          ]);
+        });
+
+        it("passes a note each turn of the loop makes before its tap, and a note before a loop the tap is not in", () => {
+          expect(
+            judged({
+              inside: `    for (const _turn of turns) {\n  ${NOTE_LINE}      await this.tapBinding(settingKey);\n    }\n`,
+              insideNested:
+                `    while (turns.pop() !== undefined) {\n` +
+                `      for (const _turn of turns) {\n` +
+                `    ${NOTE_LINE}` +
+                `        if (turns.length > 0) await this.tapBinding(settingKey);\n` +
+                `      }\n` +
+                `    }\n`,
+              beside: `${NOTE_LINE}    for (const _turn of turns) void _turn;\n    await this.tapBinding(settingKey);\n`,
+            }),
+          ).toEqual(["inside: noted", "insideNested: noted", "beside: noted"]);
+        });
+      });
+
       it("takes only the exported note for the note: not a member, a local function or another module's import of the name", () => {
         const body = (note: string): string =>
           `  press(): void {\n` +
