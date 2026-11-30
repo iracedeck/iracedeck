@@ -27,7 +27,7 @@ It reads the rest of the plugin through two interfaces it declares, so it import
 - **A press always happens.** The wrapper records synchronously, before forwarding, in its own `try`/`catch`; the handler's own result (the same promise, or the same synchronous throw) is what the caller gets.
 - **Time is injected.** Nothing calls `Date.now()` but `systemClock`; the day is the UTC date, the week the ISO Monday of the UTC end date.
 - **Truncation precedes validation.** `sealDay` cuts every array and map to its `INSTALL_REPORT_CAPS` cap (highest counts kept, ties by key fields), then trims to `ENVELOPE_PACKING_BYTES` (lowest `actionSettings`, then `layout`, then `callouts`, `dialTicks`, `presses` only if still over), then validates; invalid is `null` with a debug line naming paths, never values.
-- **`reportedMinutes` is the one place the minute step (30, confirmed by the PO) is applied.**
+- **`reportedMinutes` is the one place the minute step (`REPORTED_MINUTES_STEP`, 5, half up, Niklas 2026-11-30) is applied.**
 
 ## Decisions the spec left to the client
 
@@ -35,7 +35,8 @@ It reads the rest of the plugin through two interfaces it declares, so it import
 - **Devices.** `<host>:<model>` where `<host>` is `UsageSources.deviceHost` (the deck maker, not `build.platform`), the model the `DeviceType` member's name in kebab case from a table the compiler holds exhaustive, `unknown` without a type and `type-<id>` for an id newer than the build. Decks are distinct `deviceId`s (a missing one counts as one deck).
 - **Action settings come from the events, not a source.** `onWillAppear` / `onDidReceiveSettings` parse the payload with the descriptor's schema and keep its reportable values per context in the aggregate (`contextSettings`), so a day sealed at the next start still has them. The histogram is over the day's contexts as last seen; a context that switched on usage data mid-run is registered from its first press.
 - **The new day starts with the deck.** At the UTC roll the contexts still on the deck are recorded into the new day's layout, devices and settings.
-- **Traits.** Replays are not tallied. Race length reads races by scheduled bucket, or by driven bucket for a race with no time limit (`lt20m`, `20-45m` sprint; `45-90m`, `90m-3h` mid; `3-6h`, `gt6h` endurance). Event mix reads sessions of the four trait event types only. The five-session floor applies to each trait's own population, the stricter reading of spec §1. A value is the trait at 60 % or more, else `mixed`.
+- **Scheduled length.** The capture reports `scheduledMinutesOf(descriptor)` and keys counts by `scheduledLengthKey(descriptor)`; the recorder's `byScheduled` tally and the traits bucket the report's minutes with `scheduledLengthOf`, so key, tally and trait agree on one bucket per session.
+- **Traits.** Replays are not tallied. Race length reads races by the bucket of their scheduled minutes, or by driven bucket for a race with no time limit (`lt20m`, `20-45m` sprint; `45-90m`, `90m-3h` mid; `3-6h`, `gt6h` endurance). Event mix reads sessions of the four trait event types only. The five-session floor applies to each trait's own population, the stricter reading of spec §1. A value is the trait at 60 % or more, else `mixed`.
 - **Disconnect.** The capture closes on a sampled tick that finds the sim gone and on `poll()`, which the service calls from its minute timer, since a gone sim may tick no more; either way the session ends at its last sample.
 
 ## The service (`createUsageData`)

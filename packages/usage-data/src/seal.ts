@@ -62,8 +62,8 @@ import type { UsageSim, UsageSources } from "./types.js";
 // Minutes
 // ---------------------------------------------------------------------------
 
-/** The step `minutes.plugin` and `minutes.sim` are rounded to (confirmed by the PO, spec §3). */
-export const REPORTED_MINUTES_STEP = 30;
+/** The step `minutes.plugin` and `minutes.sim` are rounded to (Niklas, 2026-11-30, spec §3). */
+export const REPORTED_MINUTES_STEP = 5;
 
 /**
  * A minute count as the report carries it: rounded to the nearest
