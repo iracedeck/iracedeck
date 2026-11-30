@@ -612,8 +612,8 @@ export function stashSpokenPosition(ctx: ScenarioContext, position: number): voi
  * stashing resolver, a voice whose script names none, or a fire whose own
  * stash was orphaned (the slot belongs to another context by then).
  *
- * @internal Exported for {@link buildPositionReadoutSpeakGate}, its one
- * caller, and for tests.
+ * @internal Taken only by {@link buildPositionReadoutSpeakGate}, in this
+ * module; exported for tests.
  */
 export function takeReadoutStash(ctx: ScenarioContext): ReadoutStash {
   const pending = pendingReadout;
@@ -629,9 +629,11 @@ export function takeReadoutStash(ctx: ScenarioContext): ReadoutStash {
  * readout's bare/full decision measures from it (issue #603). The write half
  * of {@link shouldSpeakIntro}, committed by a contract's `speakGate` once the
  * fire is admitted — never during expansion (issue #1138). A `null` decision
- * is a no-op, so a gate can hand its take straight through. Never called by a
- * stamp or a line that says the "We're currently" clip directly: only a
- * stashed decision is committed (issue #1861, decision 5).
+ * is a no-op, so a gate can hand its take straight through. Only a stashed
+ * decision is ever committed, by the gate, on admission in every window mode;
+ * {@link stampPositionAnnouncement} never touches these trackers, and a line
+ * that says the "We're currently" clip directly stashes no decision, so it
+ * commits none (issue #1861, decision 5).
  *
  * @internal Committed by {@link buildPositionReadoutSpeakGate}; exported for
  * tests.
