@@ -1,7 +1,7 @@
 import { DEPRECATIONS, matchDeprecations } from "@iracedeck/app-constants";
 import { requestProfileSwitch, resolveProfileNameForDevice } from "@iracedeck/deck-core";
 import * as deckCore from "@iracedeck/deck-core";
-import { ContextEventOrder } from "@iracedeck/deck-core/testing";
+import { arrivalEventFields, ContextEventOrder } from "@iracedeck/deck-core/testing";
 import { getCommands } from "@iracedeck/deck-iracing";
 import {
   getAllCarNumbers,
@@ -1436,10 +1436,10 @@ describe("CameraControls", () => {
 
         // As an adapter dispatches: enqueued at arrival with the settings the
         // host delivered, the event built when its task runs and carrying that
-        // task's arrival token.
+        // task's arrival fields (#1761, #1824).
         const deliver = (kind: "willAppear" | "didReceiveSettings", settings: Record<string, unknown>) =>
-          order.enqueue(context.id, kind, ({ isSuperseded }) => {
-            const ev = { action: context, payload: { settings }, isSuperseded } as never;
+          order.enqueue(context.id, kind, (arrival) => {
+            const ev = { action: context, payload: { settings }, ...arrivalEventFields(arrival) } as never;
 
             return kind === "willAppear" ? action.onWillAppear(ev) : action.onDidReceiveSettings(ev);
           });
