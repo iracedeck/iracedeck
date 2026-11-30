@@ -1378,6 +1378,82 @@ describe("opt-out, reset and delete (§5.7)", () => {
     expect(h.fetch.requests).toHaveLength(0);
   });
 
+  it("Delete drops the open session: only what is observed after it is captured", async () => {
+    const h = harness({ settings: ON, file: { installId: ID_A } });
+
+    await h.start();
+    openSession(h);
+    drive(h, 3 * 60_000);
+    // Positive control: the session is open, and a write before the Delete holds it.
+    expect(h.usage.recorder.sessionLength).not.toBe("no-session");
+
+    const erasedAt = h.clock.t;
+
+    await h.usage.service.erase();
+
+    expect(h.file().openSession).toBeNull();
+    expect(h.usage.recorder.sessionLength).toBe("no-session");
+
+    // The sim is still in the session: the capture opens it afresh, from the Delete on.
+    drive(h, PERSIST_INTERVAL_MS);
+    expect(h.file().openSession?.openedAt).toBeGreaterThanOrEqual(erasedAt);
+  });
+
+  it("Delete drops the trait tallies, so a report under the new id carries no trait of the erased sessions", async () => {
+    const traits = {
+      days: [
+        {
+          date: YESTERDAY,
+          sessions: 6,
+          raceLength: { sprint: 6, mid: 0, endurance: 0 },
+          eventMix: { official: 6, league: 0, hosted: 0, ai: 0 },
+          team: { solo: 6, team: 0 },
+        },
+      ],
+    };
+    const h = harness({ settings: ON, file: { installId: ID_A, traits } });
+
+    await h.start();
+    // Positive control: today's seal would carry the restored traits.
+    expect((await h.usage.service.preview()).today?.traits).toEqual({
+      raceLength: "sprint",
+      eventMix: "official",
+      team: "solo",
+    });
+
+    await h.usage.service.erase();
+
+    expect(h.file().traits).toEqual({ days: [] });
+    expect(h.usage.recorder.traits).toEqual({ days: [] });
+
+    h.scheduler.advance(PAST_MIDNIGHT);
+
+    const [report] = h.file().queue.installReports;
+
+    expect(report.installId).not.toBe(ID_A);
+    expect(report.traits).toEqual({ raceLength: "none", eventMix: "none", team: "none" });
+  });
+
+  it("Reset keeps the trait tallies (§5.7: today continues under the new id)", async () => {
+    const traits = {
+      days: [
+        {
+          date: YESTERDAY,
+          sessions: 6,
+          raceLength: { sprint: 6, mid: 0, endurance: 0 },
+          eventMix: { official: 6, league: 0, hosted: 0, ai: 0 },
+          team: { solo: 6, team: 0 },
+        },
+      ],
+    };
+    const h = harness({ settings: ON, file: { installId: ID_A, traits } });
+
+    await h.start();
+    await h.usage.service.reset();
+
+    expect(h.file().traits).toEqual(traits);
+  });
+
   describe("last sent", () => {
     /** A report answer held until `release`, so Delete or Reset can run while the send is in flight. */
     function heldAnswer(): { answer: () => Promise<Response>; release: () => void } {

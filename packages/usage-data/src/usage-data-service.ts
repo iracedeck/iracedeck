@@ -776,7 +776,15 @@ class Service implements UsageDataService {
       // The last sent envelope is data the user just asked to delete; "See
       // exactly what's sent" no longer shows it.
       this.state.lastSent = null;
+      // Nothing observed before the Delete is reported or kept: the open
+      // session goes unreported (the capture opens the sim's session afresh
+      // on its next tick), and the trait tallies go too, since a trait the
+      // new id reported from erased sessions would link the two ids.
+      this.capture.discard();
+      this.state.openSession = null;
       this.recorder.discardDay();
+      this.recorder.discardTraits();
+      this.state.traits = createTraitTallies();
       // Continuing under an erased id would be deleted again by the server's daily job.
       this.state.installId = this.enabledSetting ? this.mintId() : null;
       this.applyCollecting();
