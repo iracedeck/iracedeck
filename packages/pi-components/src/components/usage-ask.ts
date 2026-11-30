@@ -148,6 +148,7 @@ export class UsageAsk extends HTMLElement {
 
   private apply(settings: Record<string, unknown>): void {
     const enabled = isOn(settings[USAGE_DATA_ENABLED_KEY]);
+    const before = this.phase;
 
     if (this.phase === "undecided") {
       const ask =
@@ -159,7 +160,10 @@ export class UsageAsk extends HTMLElement {
       this.phase = "thanks";
     }
 
-    this.render();
+    // Only a change of phase repaints. A push that leaves the card asking (the
+    // asked stamp answering this card's own frame, often after the user has
+    // tabbed to a button) must not rebuild it, which would drop that focus.
+    if (this.phase !== before) this.render();
   }
 
   private render(): void {

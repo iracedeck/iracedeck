@@ -139,6 +139,19 @@ describe("ird-usage-ask", () => {
       expect(askShownFrames()).toHaveLength(1);
     });
 
+    it("keeps keyboard focus on a button when a push leaves the card asking", async () => {
+      // The asked stamp lands a moment after the card renders, often after the
+      // user tabbed to Yes: rebuilding the card on it would drop that focus.
+      const el = await mount();
+      const yes = byClass(el, "ird-usage-ask-yes");
+      yes?.focus();
+
+      push({ usageDataEnabled: false, _usageDataAskedVersion: "3.11.0" });
+
+      expect(byClass(el, "ird-usage-ask-yes")).toBe(yes);
+      expect(document.activeElement).toBe(yes);
+    });
+
     it("never writes settings itself", async () => {
       const el = await mount();
 
