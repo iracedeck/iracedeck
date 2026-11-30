@@ -40,9 +40,9 @@ export const GENERATORS = [
   },
   {
     label: "getting-started data (first-run page)",
-    match: (rel) => /^packages\/website\/src\/content\/docs\/docs\/getting-started\/first-steps\.md$/.test(rel),
+    match: (rel) => rel === "packages/website/src/content/docs/docs/getting-started/first-steps.md",
     cmd: "node",
-    args: ["scripts/generate-getting-started-data.mjs"],
+    args: ["scripts/generate-pane-page-data.mjs", "getting-started"],
   },
   {
     label: "icon previews",

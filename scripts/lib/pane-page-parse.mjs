@@ -1,17 +1,19 @@
-// Parses the Getting Started source page
-// (`packages/website/src/content/docs/docs/getting-started/first-steps.md`) into
-// the structure the plugin's own Getting Started tab is built from (issue #1061).
+// Parses a settings-window pane page — a website page the plugin's Settings
+// window also renders offline, with no fetch: Getting Started (#1061) and
+// Privacy (#1814) — into sections of blocks. Which pages exist, and where each
+// one's artifact goes, is `pane-page-data.mjs`'s business; this module knows
+// only the grammar.
 //
 // Pure and dependency-free: it takes the Markdown text and returns data. File
 // I/O, inline-markdown rendering and JSON writing live either side of it, in
-// `getting-started-data.mjs` and `scripts/generate-getting-started-data.mjs`.
+// `pane-page-data.mjs` and `scripts/generate-pane-page-data.mjs`.
 //
 // It is a SIBLING of `changelog-parse.mjs`, not a reuse of it: that parser knows
-// a release/category grammar this page does not have. What the two do share is
+// a release/category grammar these pages do not have. What the two do share is
 // the discipline — a deliberately tiny grammar, and an error naming the line for
-// anything it cannot place. The page is read offline by somebody who has just
-// installed iRaceDeck, so a block the pane silently drops is a block nobody ever
-// finds out is missing.
+// anything it cannot place. A pane page is read offline, often by somebody who
+// has just installed iRaceDeck, so a block the pane silently drops is a block
+// nobody ever finds out is missing.
 //
 // The grammar, in full:
 //
@@ -20,16 +22,21 @@
 //   - item                a list item (consecutive lines form one list)
 //   <!-- ird:action id -->  an interactive control, rendered by the pane only
 
+/** The file name an error names when the caller gives none. */
+const DEFAULT_FILE_NAME = "pane page";
+
 /** Thrown for any line the pane could not render. Carries the 1-based line number. */
-export class GettingStartedParseError extends Error {
+export class PanePageParseError extends Error {
   /**
    * @param {string} message
    * @param {number} line - 1-based line number in the source.
+   * @param {string} [fileName] - The source's file name, which the message leads with.
    */
-  constructor(message, line) {
-    super(`first-steps.md line ${line}: ${message}`);
-    this.name = "GettingStartedParseError";
+  constructor(message, line, fileName = DEFAULT_FILE_NAME) {
+    super(`${fileName} line ${line}: ${message}`);
+    this.name = "PanePageParseError";
     this.line = line;
+    this.fileName = fileName;
   }
 }
 
@@ -71,37 +78,41 @@ const UNSUPPORTED = Object.freeze([
  * care about.
  *
  * @param {string[]} lines
+ * @param {string} fileName
  * @returns {number} index of the first body line.
  */
-function skipFrontmatter(lines) {
+function skipFrontmatter(lines, fileName) {
   if (!FRONTMATTER_FENCE.test(lines[0] ?? "")) return 0;
 
   for (let i = 1; i < lines.length; i++) {
     if (FRONTMATTER_FENCE.test(lines[i])) return i + 1;
   }
 
-  throw new GettingStartedParseError("frontmatter is never closed", 1);
+  throw new PanePageParseError("frontmatter is never closed", 1, fileName);
 }
 
 /**
  * @typedef {{ type: "paragraph", text: string }} ParagraphBlock
  * @typedef {{ type: "list", items: string[] }} ListBlock
  * @typedef {{ type: "action", id: string }} ActionBlock
- * @typedef {ParagraphBlock | ListBlock | ActionBlock} GettingStartedBlock
- * @typedef {{ title: string, blocks: GettingStartedBlock[] }} GettingStartedSection
+ * @typedef {ParagraphBlock | ListBlock | ActionBlock} PanePageBlock
+ * @typedef {{ title: string, blocks: PanePageBlock[] }} PanePageSection
  */
 
 /**
- * Parse the Getting Started page into sections of blocks.
+ * Parse a pane page into sections of blocks.
  *
- * @param {string} source - The full contents of first-steps.md.
- * @returns {{ sections: GettingStartedSection[] }}
+ * @param {string} source - The page's full contents, frontmatter included.
+ * @param {string} [fileName] - The page's file name, which every error leads with.
+ * @returns {{ sections: PanePageSection[] }}
  */
-export function parseGettingStarted(source) {
+export function parsePanePage(source, fileName = DEFAULT_FILE_NAME) {
   const lines = String(source).split(/\r?\n/);
-  const start = skipFrontmatter(lines);
+  const start = skipFrontmatter(lines, fileName);
+  /** @type {(message: string, line: number) => PanePageParseError} */
+  const fail = (message, line) => new PanePageParseError(message, line, fileName);
 
-  /** @type {GettingStartedSection[]} */
+  /** @type {PanePageSection[]} */
   const sections = [];
   /** @type {string[] | null} */
   let paragraph = null;
@@ -138,7 +149,7 @@ export function parseGettingStarted(source) {
     // into its own paragraph here; four spaces is a code block there and prose
     // here. None can be rendered faithfully, so none is accepted.
     if (/^[ \t]/.test(raw)) {
-      throw new GettingStartedParseError(
+      throw fail(
         "an indented line — nested lists, wrapped continuations and indented code all render differently on the website",
         lineNo,
       );
@@ -151,7 +162,7 @@ export function parseGettingStarted(source) {
         flush();
 
         if (current().blocks.length === 0) {
-          throw new GettingStartedParseError(`section "${current().title}" has no content`, lineNo);
+          throw fail(`section "${current().title}" has no content`, lineNo);
         }
       }
 
@@ -161,12 +172,12 @@ export function parseGettingStarted(source) {
 
     for (const { pattern, what } of UNSUPPORTED) {
       if (pattern.test(text)) {
-        throw new GettingStartedParseError(`the settings window cannot render ${what}`, lineNo);
+        throw fail(`the settings window cannot render ${what}`, lineNo);
       }
     }
 
     if (sections.length === 0) {
-      throw new GettingStartedParseError("content before the first `## ` heading would not appear in the pane", lineNo);
+      throw fail("content before the first `## ` heading would not appear in the pane", lineNo);
     }
 
     const action = ACTION_MARKER.exec(text);
@@ -181,17 +192,14 @@ export function parseGettingStarted(source) {
     // comment) and escaped into visible text here, so the control never renders
     // and nobody finds out. Caught wherever it appears, not only at column 0.
     if (ACTION_ANYWHERE.test(text)) {
-      throw new GettingStartedParseError("an `<!-- ird:action <id> -->` marker that is not alone on its line", lineNo);
+      throw fail("an `<!-- ird:action <id> -->` marker that is not alone on its line", lineNo);
     }
 
     if (LOOKS_LIKE_HTML.test(text)) {
       // Covers any other HTML comment too. Markdown renders raw HTML; this pane
       // escapes it, so one source would read as markup on one surface and as
       // literal angle brackets on the other.
-      throw new GettingStartedParseError(
-        "raw HTML — the pane escapes it into visible text; wrap a literal in backticks",
-        lineNo,
-      );
+      throw fail("raw HTML — the pane escapes it into visible text; wrap a literal in backticks", lineNo);
     }
 
     const bullet = BULLET_LINE.exec(text);
@@ -210,12 +218,12 @@ export function parseGettingStarted(source) {
     paragraph.push(text);
   }
 
-  if (sections.length === 0) throw new GettingStartedParseError("the page has no `## ` sections", lines.length);
+  if (sections.length === 0) throw fail("the page has no `## ` sections", lines.length);
 
   flush();
 
   if (current().blocks.length === 0) {
-    throw new GettingStartedParseError(`section "${current().title}" has no content`, lines.length);
+    throw fail(`section "${current().title}" has no content`, lines.length);
   }
 
   return { sections };

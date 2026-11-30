@@ -1,6 +1,7 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { PANE_PAGES } from "../lib/pane-page-data.mjs";
 import { firstMerge } from "./merge-gate.mjs";
 import {
   assignedGhRepo,
@@ -112,7 +113,24 @@ describe("post rules", () => {
     expect(generatorsFor("packages/audio-assets/configs/default.voice.json").map((g) => g.args)).toEqual([
       ["generate:callout-scripts"],
     ]);
+    expect(
+      generatorsFor("packages/website/src/content/docs/docs/getting-started/first-steps.md").map((g) => g.args),
+    ).toEqual([
+      ["scripts/generate-pane-page-data.mjs", "getting-started"],
+    ]);
     expect(generatorsFor("packages/deck-core/src/types.ts")).toEqual([]);
+  });
+  it("regenerates every pane page from its own source, and only that page", () => {
+    // The hook's table is spelled out rather than derived, so a page added to
+    // PANE_PAGES without an entry would edit fine and fail the freshness test later.
+    for (const page of PANE_PAGES) {
+      expect(
+        generatorsFor(page.sourcePath).map((g) => [g.cmd, ...g.args]),
+        page.sourcePath,
+      ).toEqual([
+        ["node", "scripts/generate-pane-page-data.mjs", page.id],
+      ]);
+    }
   });
   it("never calls a gitignored output fresh: the changelog data is reported as run and passed", () => {
     const [changelog] = generatorsFor("changelog.d/1386-changelog-fragments.md");
