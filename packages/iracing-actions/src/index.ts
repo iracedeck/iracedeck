@@ -100,3 +100,6 @@ export { TELEMETRY_DISPLAY_UUID, TelemetryDisplay } from "./actions/telemetry-di
 export { TIRE_SERVICE_UUID, TireService } from "./actions/tire-service/tire-service.js";
 export { TOGGLE_UI_ELEMENTS_UUID, ToggleUiElements } from "./actions/toggle-ui-elements/toggle-ui-elements.js";
 export { VIEW_ADJUSTMENT_UUID, ViewAdjustment } from "./actions/view-adjustment/view-adjustment.js";
+// Usage data (#1814): each registered action's settings schema and mode
+// paths, which plugin-runtime's registrations carry as their usage descriptor.
+export { USAGE_CATALOG, usageDescriptorFor } from "./actions/usage-catalog.js";
