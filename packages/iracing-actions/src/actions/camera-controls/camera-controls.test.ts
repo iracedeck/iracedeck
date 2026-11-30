@@ -3920,6 +3920,8 @@ describe("camera switches wait for a replay jump to land (#1428 / #1435)", () =>
     const replayState = action["sdkController"].getReplayState();
 
     vi.spyOn(action["sdkController"], "getReplayState").mockReturnValue({ ...replayState, inReplay: false });
+    // The engine's own replay read (the waiter's departure reset) sees it too.
+    replayOn = false;
   }
 
   it("a waiting key switch goes out when the replay is left before the landing, as a live press would (#1840)", async () => {
