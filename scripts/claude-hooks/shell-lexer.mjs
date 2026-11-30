@@ -6439,8 +6439,8 @@ const GIT_OPTION = gitOption("(");
  */
 export const GIT_GLOBALS = String.raw`(?:\s+${gitOption("(?:")})*\s+`;
 
-/** A `&` that ends a command, as a separator or a background: not a redirect's own, as in `2>&1`, `<&0` or `&>log`. */
-const BOUNDARY_AMP = String.raw`(?<![<>])&(?!>)`;
+/** A `&` that ends a command, as a separator or a background: not a redirect's own, as in `2>&1`, `<&0` or `&>log` (`assignedGhRepo`, `issueCreateRepos` in `rules-post.mjs`). */
+export const BOUNDARY_AMP = String.raw`(?<![<>])&(?!>)`;
 
 /**
  * Anchors a command regex to COMMAND POSITION: the start of the string or of

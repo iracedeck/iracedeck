@@ -5,6 +5,7 @@
  */
 import {
   BAR,
+  BOUNDARY_AMP,
   inNonPosixString,
   JOINING_SHELLS,
   pipeReading,
@@ -203,10 +204,16 @@ export function pickCreated(found, ageOf) {
   return { picked, unsure };
 }
 
-/** A `|` that is a pipe or half of `||`, never the `|` of a `>|` redirection ({@link BAR}, #1821). */
-const PIPE_BAR = new RegExp(BAR, "g");
-/** Where a `gh issue create`'s own arguments end ({@link issueCreateRepos}): a separator, a paren, or a `|` that is no `>|`'s (#1821). */
-const CREATE_END = new RegExp(String.raw`[;&\n)]|${BAR}`);
+/**
+ * What ends the command before a `GH_REPO`'s command ({@link assignedGhRepo}):
+ * a `|` that is a pipe or half of `||`, never the `|` of a `>|` redirection
+ * ({@link BAR}), and a `&` that is a separator or a background, never a
+ * redirection's own in `2>&1`, `>&2` or `&>log` (`BOUNDARY_AMP`), whose
+ * command goes on to the merge or create after it (#1821).
+ */
+const COMMAND_BOUNDARY = new RegExp(String.raw`${BAR}|${BOUNDARY_AMP}`, "g");
+/** Where a `gh issue create`'s own arguments end ({@link issueCreateRepos}): a separator, a paren, a `|` that is no `>|`'s, or a `&` that is no redirection's (#1821). */
+const CREATE_END = new RegExp(String.raw`[;\n)]|${BAR}|${BOUNDARY_AMP}`);
 
 /**
  * The `GH_REPO` that reaches a command: the caller passes the text ahead of
@@ -224,9 +231,9 @@ const CREATE_END = new RegExp(String.raw`[;&\n)]|${BAR}`);
 export function assignedGhRepo(command, masked = command) {
   const raw = String(command ?? "");
   const text = String(masked ?? "");
-  // A pipe ends the command before it; the `|` of a `>|` redirection does not (#1821).
-  const pipe = [...text.matchAll(PIPE_BAR)].at(-1)?.index ?? -1;
-  const ownStart = Math.max(pipe, ...[";", "&", "\n", "(", ")"].map((c) => text.lastIndexOf(c))) + 1;
+  // A pipe or a background `&` ends the command before it; a redirection's `|` or `&` does not (#1821).
+  const boundary = [...text.matchAll(COMMAND_BOUNDARY)].at(-1)?.index ?? -1;
+  const ownStart = Math.max(boundary, ...[";", "\n", "(", ")"].map((c) => text.lastIndexOf(c))) + 1;
   const bareExports = [...text.matchAll(/\b(?:export|(?:declare|typeset)\s+-x)\s+GH_REPO\b(?!\s*=)/g)];
   const exportedUpTo = bareExports.length ? bareExports.at(-1).index : -1;
   // Keyed by where the value starts, so `$env:GH_REPO=` matched by both forms counts once.

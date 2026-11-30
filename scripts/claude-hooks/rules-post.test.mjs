@@ -201,4 +201,27 @@ describe("the post-hook's repository readers read past a >| redirection (#1821)"
     expect(repos(`gh issue create -R other/repo --title x ${op}-Rx`)).toEqual(["other/repo"]);
     expect(repos(`gh issue create --title x ${op} out -R other/repo`)).toEqual(["other/repo"]);
   });
+
+  // The final CLI check on 58538a372: a redirection's own `&` (`2>&1`, `>&2`,
+  // `&>log`) ends no command, so neither a GH_REPO ahead of it nor a create's
+  // `-R` after it is cut off; a background `&` and a pipe still are.
+  const ahead = (command, program) => {
+    const text = trustedMask(command);
+    const at = programStart(command, text.indexOf(program));
+    return assignedGhRepo(command.slice(0, at), text.slice(0, at));
+  };
+  it.each(["> out.log", ">| out.log", "2>&1", ">&2", "&>log", ">| out.log 2>&1"])(
+    "reads the GH_REPO ahead of a merge or a create past %s, and a create's -R after it",
+    (r) => {
+      expect(ahead(`GH_REPO=other/repo ${r} gh pr merge 7 --squash`, "gh pr merge")).toBe("other/repo");
+      expect(repos(`GH_REPO=other/repo ${r} gh issue create --title x`)).toEqual(["other/repo"]);
+      expect(repos(`gh issue create --title x ${r} -R other/repo`)).toEqual(["other/repo"]);
+    },
+  );
+
+  it("still ends the assignment's command at a background & or a pipe", () => {
+    expect(ahead(`GH_REPO=other/repo sleep 1 & gh pr merge 7 --squash`, "gh pr merge")).toBeUndefined();
+    expect(ahead(`GH_REPO=other/repo x | gh pr merge 7 --squash`, "gh pr merge")).toBeUndefined();
+    expect(repos(`gh issue create --title x & echo -R other/repo`)).toEqual([undefined]);
+  });
 });

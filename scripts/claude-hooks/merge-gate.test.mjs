@@ -1958,4 +1958,12 @@ describe("a merge with a >| redirection (#1821)", () => {
     expect(firstMerge(`cmd /c ver; 2>| err.log gh pr merge 8 --squash`)).toMatchObject({ ref: "8" });
     expect(firstMerge(`pwsh -Command 'echo x \`>|gh pr merge 9'; echo y >| gh pr merge 7`)).toMatchObject({ ref: "9" });
   });
+
+  // The final CLI check on 58538a372: a redirection's own `&` (`2>&1`, `>&2`,
+  // `&>log`) ends no command, so a GH_REPO ahead of it still reaches the merge
+  // and the gate judges the repository gh merges in.
+  it.each(["> out.log", ">| out.log", "2>&1", ">&2", "&>log", ">| out.log 2>&1"])(
+    "keeps a merge's GH_REPO past %s",
+    (r) => expect(deny(`GH_REPO=other/repo ${r} gh pr merge 7 --squash`)).toMatch(/targets other\/repo, not /),
+  );
 });
