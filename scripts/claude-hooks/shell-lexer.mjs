@@ -246,8 +246,8 @@ export function maskInert(command) {
     while (k < limit && !/[\s;|&<>()`]/.test(s[k])) {
       const len = continued(k);
       if (len) k += len;
-      else if (s[k] === "'" || s[k] === '"') {
-        const end = s.indexOf(s[k], k + 1);
+      else if (s[k] === "'") {
+        const end = s.indexOf("'", k + 1);
         if (end < 0 || end >= limit) {
           misread(limit);
           return limit;
@@ -255,6 +255,25 @@ export function maskInert(command) {
         delim += s.slice(k + 1, end);
         quoted = true;
         k = end + 1;
+      } else if (s[k] === '"') {
+        // Read with bash's double-quote escapes (measured): a continuation is
+        // removed (`<<"E\⏎OF"` ends at `EOF`), `\"`, `\\`, `\$` and an escaped
+        // backtick are the character, and any other backslash stays.
+        let j = k + 1;
+        for (; j < limit && s[j] !== '"';) {
+          const len = continued(j);
+          if (len) j += len;
+          else if (s[j] === "\\" && j + 1 < limit && '"\\$`'.includes(s[j + 1])) {
+            delim += s[j + 1];
+            j += 2;
+          } else delim += s[j++];
+        }
+        if (j >= limit) {
+          misread(limit);
+          return limit;
+        }
+        quoted = true;
+        k = j + 1;
       } else if (s[k] === "\\") {
         delim += s[k + 1] ?? "";
         quoted = true;

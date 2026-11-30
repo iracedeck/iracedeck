@@ -3709,5 +3709,42 @@ describe("joinContinuations reads a backslash-newline as bash does (#1849)", () 
       expect(lexer.unsureContinuation(`bash -c 'echo "$(case a in a) x ;; esac)" ${C}y'`)).toBe(true);
       expect(lexer.unsureContinuation(`bash -c 'gh pr ${C}merge 1'`)).toBe(false);
     });
+
+    // CodeRabbit CLI on the second read's round, each measured in Git Bash.
+    it.each([
+      [
+        "a continuation",
+        `cat <<"E${C}OF"\na ${C}b\nEOF\ngh pr ${C}merge 1`,
+        `cat <<"EOF"\na ${C}b\nEOF\ngh pr merge 1`,
+      ],
+      [
+        "an escaped quote",
+        `cat <<"E\\"F"\na ${C}b\nE"F\ngh pr ${C}merge 1`,
+        `cat <<"E\\"F"\na ${C}b\nE"F\ngh pr merge 1`,
+      ],
+      [
+        "an escaped backslash",
+        `cat <<"E\\\\F"\na ${C}b\nE\\F\ngh pr ${C}merge 1`,
+        `cat <<"E\\\\F"\na ${C}b\nE\\F\ngh pr merge 1`,
+      ],
+      [
+        "an escaped dollar",
+        `cat <<"E\\$F"\na ${C}b\nE$F\ngh pr ${C}merge 1`,
+        `cat <<"E\\$F"\na ${C}b\nE$F\ngh pr merge 1`,
+      ],
+      [
+        "a backslash before another character",
+        `cat <<"E\\xF"\na ${C}b\nE\\xF\ngh pr ${C}merge 1`,
+        `cat <<"E\\xF"\na ${C}b\nE\\xF\ngh pr merge 1`,
+      ],
+    ])("a double-quoted heredoc delimiter with %s is read as bash reads it, its body quoted", (_, text, joined) => {
+      expect(join(text)).toBe(joined);
+    });
+
+    it("a single-quoted heredoc delimiter keeps its backslash-newline", () => {
+      // `'E\⏎OF'` names the delimiter `E\⏎OF`, which no line can match: the body runs to the end.
+      const text = `cat <<'E${C}OF'\nx\nEOF\ngh pr ${C}merge 1`;
+      expect(join(text)).toBe(text);
+    });
   });
 });

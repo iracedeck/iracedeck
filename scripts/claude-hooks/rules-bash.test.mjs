@@ -6639,5 +6639,14 @@ describe("a line continuation is read as bash joins it (#1849)", () => {
       // A quoted body keeps them.
       passes(`cat <<'EOF'\n$(git push '--ta${C}gs')\nEOF`);
     });
+
+    // CodeRabbit CLI on this round: bash reads a double-quoted delimiter with
+    // double-quote escapes, so `"E\⏎OF"` is `EOF` and the body ends there.
+    it("a double-quoted heredoc delimiter split by a continuation ends its body at the joined name", () => {
+      passes(`cat <<"E${C}OF"\ngit push --tags\nEOF\necho done`);
+      expect(deny(`cat <<"E${C}OF"\nx\nEOF\ngh pr merge 1`)).toMatch(MERGE_DENY);
+      expect(asks(`cat <<"E${C}OF"\nx\nEOF\ngit push --tags`)).toMatch(/release/);
+      passes(`cat <<"E\\"F"\ngit push --tags\nE"F\necho done`);
+    });
   });
 });
