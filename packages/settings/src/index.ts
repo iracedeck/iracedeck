@@ -78,14 +78,18 @@ export {
 export { applyStartupFeatureGates, migrateStartupPolicies } from "./feature-startup-gates.js";
 
 // Plugin-owned settings store (issue #993)
+// #1741: removed once replay-store and track-store import from the leaf
+export { nonBlank } from "@iracedeck/persisted-file";
+// #1741: removed once replay-store and track-store import from the leaf
+export { resolveLocalAppData } from "@iracedeck/persisted-file";
+// #1741: removed once replay-store and track-store import from the leaf
+export { WRITE_RETRY_DELAYS_MS } from "@iracedeck/persisted-file";
+// #1741: removed once replay-store and track-store import from the leaf
+export { ecosystemFolderName as settingsStoreFolderName } from "@iracedeck/persisted-file";
 export {
   createFileSettingsStore,
   createMemorySettingsStore,
-  nonBlank,
-  resolveLocalAppData,
   resolveSettingsStorePath,
-  settingsStoreFolderName,
-  WRITE_RETRY_DELAYS_MS,
   type FileSettingsStoreOptions,
   type ResolveSettingsStorePathOptions,
   type SettingsFileRejection,

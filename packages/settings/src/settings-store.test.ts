@@ -10,7 +10,6 @@ import {
   resolveSettingsStorePath,
   type SettingsFileRejection,
   type SettingsStore,
-  settingsStoreFolderName,
 } from "./settings-store.js";
 
 /**
@@ -34,18 +33,6 @@ async function waitUntil(condition: () => boolean, timeoutMs = 5_000): Promise<v
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
 }
-
-describe("settingsStoreFolderName", () => {
-  it("maps the plugin platform id to a human-readable per-ecosystem folder", () => {
-    expect(settingsStoreFolderName("stream-deck")).toBe("Stream Deck");
-    expect(settingsStoreFolderName("mirabox")).toBe("Mirabox");
-    expect(settingsStoreFolderName("ulanzi")).toBe("Ulanzi");
-  });
-
-  it("passes an unknown platform id through so two unknown ecosystems still get separate files", () => {
-    expect(settingsStoreFolderName("something-new")).toBe("something-new");
-  });
-});
 
 describe("resolveSettingsStorePath", () => {
   it("defaults to %LOCALAPPDATA%\\iRaceDeck\\Settings\\<ecosystem>\\global-settings.json", () => {
@@ -538,17 +525,18 @@ describe("createFileSettingsStore", () => {
     // Capture the mocked rename function to verify it was called
     let mockRename: ReturnType<typeof vi.fn> | undefined;
 
-    // Mock node:fs/promises with rename failing, copyFile succeeding
-    await vi.doMock("node:fs/promises", async () => {
-      const actual = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+    // Mock node:fs with renameSync failing, copyFileSync succeeding: the
+    // move-aside runs through @iracedeck/persisted-file's synchronous io (#1741).
+    await vi.doMock("node:fs", async () => {
+      const actual = await vi.importActual<typeof import("node:fs")>("node:fs");
 
-      mockRename = vi.fn(async () => {
+      mockRename = vi.fn(() => {
         throw Object.assign(new Error("EPERM: operation not permitted"), { code: "EPERM" });
       });
 
       return {
         ...actual,
-        rename: mockRename,
+        renameSync: mockRename,
       };
     });
 
@@ -579,7 +567,7 @@ describe("createFileSettingsStore", () => {
     const asideContent = readFileSync(join(dirname(store.path), aside[0]), "utf-8");
     expect(asideContent).toBe(corruptText);
 
-    vi.doUnmock("node:fs/promises");
+    vi.doUnmock("node:fs");
   });
 
   it("copy fallback does not pile up asides: an undeletable corrupt file that is re-read every start is preserved once", async () => {
@@ -590,13 +578,13 @@ describe("createFileSettingsStore", () => {
 
     // rename AND unlink refused (the file is held open by another process);
     // copyFile and everything else real.
-    await vi.doMock("node:fs/promises", async () => {
-      const actual = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
-      const locked = async () => {
+    await vi.doMock("node:fs", async () => {
+      const actual = await vi.importActual<typeof import("node:fs")>("node:fs");
+      const locked = () => {
         throw Object.assign(new Error("EBUSY: resource busy or locked"), { code: "EBUSY" });
       };
 
-      return { ...actual, rename: locked, unlink: locked };
+      return { ...actual, renameSync: locked, unlinkSync: locked };
     });
 
     vi.resetModules();
@@ -631,7 +619,7 @@ describe("createFileSettingsStore", () => {
       2,
     );
 
-    vi.doUnmock("node:fs/promises");
+    vi.doUnmock("node:fs");
   });
 
   it("fails the read — never reports 'no file' — when the corrupt file cannot be preserved at all (#1036)", async () => {
@@ -641,13 +629,13 @@ describe("createFileSettingsStore", () => {
 
     // Nothing can be moved or copied: reporting "no file" would send the
     // plugin through a migration to a save that replaces the only copy.
-    await vi.doMock("node:fs/promises", async () => {
-      const actual = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
-      const refused = async () => {
+    await vi.doMock("node:fs", async () => {
+      const actual = await vi.importActual<typeof import("node:fs")>("node:fs");
+      const refused = () => {
         throw Object.assign(new Error("EPERM: operation not permitted"), { code: "EPERM" });
       };
 
-      return { ...actual, rename: refused, copyFile: refused };
+      return { ...actual, renameSync: refused, copyFileSync: refused };
     });
 
     vi.resetModules();
@@ -659,7 +647,7 @@ describe("createFileSettingsStore", () => {
     expect(onRejected).not.toHaveBeenCalled();
     expect(readFileSync(store.path, "utf-8")).toBe("{ not json");
 
-    vi.doUnmock("node:fs/promises");
+    vi.doUnmock("node:fs");
   });
 
   it("copy fallback is not stopped by an older aside it cannot read (#1036)", async () => {
@@ -669,12 +657,12 @@ describe("createFileSettingsStore", () => {
     // A directory with an aside's name: reading it throws EISDIR.
     mkdirSync(join(dirname(store.path), "global-settings.corrupt-older.json"));
 
-    await vi.doMock("node:fs/promises", async () => {
-      const actual = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+    await vi.doMock("node:fs", async () => {
+      const actual = await vi.importActual<typeof import("node:fs")>("node:fs");
 
       return {
         ...actual,
-        rename: async () => {
+        renameSync: () => {
           throw Object.assign(new Error("EBUSY: resource busy or locked"), { code: "EBUSY" });
         },
       };
@@ -694,7 +682,132 @@ describe("createFileSettingsStore", () => {
     expect(rejections).toHaveLength(1);
     expect(readFileSync(rejections[0].preservedAt, "utf-8")).toBe("{ not json");
 
-    vi.doUnmock("node:fs/promises");
+    vi.doUnmock("node:fs");
+  });
+
+  // The move-aside runs through @iracedeck/persisted-file, which logs nothing;
+  // the store writes its own lines from the outcome afterwards (#1741). Their
+  // text, level and ORDER are what support reads, so each branch is pinned.
+  describe("the move-aside's log lines (#1741)", () => {
+    const refused = (code: string) => (): never => {
+      throw Object.assign(new Error(`${code}: refused`), { code });
+    };
+    const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    afterEach(() => {
+      vi.doUnmock("node:fs");
+      vi.resetModules();
+    });
+
+    /** Load the corrupt file with these `node:fs` calls refused, recording every log line in order. */
+    async function loadRecording(overrides: Record<string, () => never>) {
+      vi.doMock("node:fs", async () => ({
+        ...(await vi.importActual<typeof import("node:fs")>("node:fs")),
+        ...overrides,
+      }));
+      vi.resetModules();
+      const { createFileSettingsStore: createStoreMocked } = await import("./settings-store.js");
+      const lines: string[] = [];
+      const record =
+        (level: string) =>
+        (message: string): void =>
+          void lines.push(`${level} ${message}`);
+      const rejections: SettingsFileRejection[] = [];
+      const recordingStore = createStoreMocked({
+        path: store.path,
+        logger: { ...silentLogger, debug: record("debug"), error: record("error") },
+        debounceMs: 10,
+        onRejected: (rejection) => rejections.push(rejection),
+      });
+      const result = await recordingStore.load().then(
+        (value) => ({ value }),
+        (error: unknown) => ({ error }),
+      );
+
+      return { lines, rejections, result };
+    }
+
+    const parseLine = expect.stringMatching(
+      /^error Settings file could not be parsed at line \d+, column \d+; moving it aside and migrating from the deck host$/,
+    );
+    /** The `Corrupt settings file <path> → <planned>: <reason>` debug line, capturing the planned aside. */
+    const corruptLine = (): RegExp =>
+      new RegExp(
+        `^debug Corrupt settings file ${escape(store.path)} → (${escape(join(dirname(store.path), "global-settings.corrupt-"))}[^ ]+\\.json): SyntaxError: `,
+      );
+
+    beforeEach(() => {
+      mkdirSync(join(dir, "sub"), { recursive: true });
+      writeFileSync(store.path, "{ not json", "utf-8");
+    });
+
+    it("renamed: the parse error, then the debug line naming the aside", async () => {
+      const { lines, rejections } = await loadRecording({});
+
+      expect(lines).toEqual([parseLine, expect.stringMatching(corruptLine())]);
+      expect(corruptLine().exec(lines[1])?.[1]).toBe(rejections[0].preservedAt);
+    });
+
+    it("copied: the debug line, the copy error, the rename error, then the original that could not be removed", async () => {
+      const { lines, rejections } = await loadRecording({
+        renameSync: refused("EBUSY"),
+        unlinkSync: refused("EBUSY"),
+      });
+
+      expect(lines).toEqual([
+        parseLine,
+        expect.stringMatching(corruptLine()),
+        "error Settings file could not be moved; preserving as copy instead",
+        "debug Copy fallback: Error: EBUSY: refused",
+        "debug Corrupt original could not be removed: Error: EBUSY: refused",
+      ]);
+      expect(corruptLine().exec(lines[1])?.[1]).toBe(rejections[0].preservedAt);
+    });
+
+    it("copied with the original removed: no removal line", async () => {
+      const { lines } = await loadRecording({ renameSync: refused("EBUSY") });
+
+      expect(lines).toEqual([
+        parseLine,
+        expect.stringMatching(corruptLine()),
+        "error Settings file could not be moved; preserving as copy instead",
+        "debug Copy fallback: Error: EBUSY: refused",
+      ]);
+    });
+
+    it("identical: the planned name first, then the older aside by its bare name, and preservedAt its full path", async () => {
+      const older = join(dirname(store.path), "global-settings.corrupt-older.json");
+
+      writeFileSync(older, "{ not json", "utf-8");
+      const { lines, rejections } = await loadRecording({ renameSync: refused("EBUSY") });
+
+      expect(lines).toEqual([
+        parseLine,
+        expect.stringMatching(corruptLine()),
+        "error Settings file could not be moved; an identical copy is already preserved",
+        "debug Identical aside: global-settings.corrupt-older.json",
+        "debug Copy fallback: Error: EBUSY: refused",
+      ]);
+      expect(corruptLine().exec(lines[1])?.[1]).not.toBe(older);
+      expect(rejections[0].preservedAt).toBe(older);
+    });
+
+    it("failed: the debug line, the could-not-be-preserved error, the copy error, and the read fails", async () => {
+      const { lines, rejections, result } = await loadRecording({
+        renameSync: refused("EPERM"),
+        copyFileSync: refused("EPERM"),
+      });
+
+      expect(lines).toEqual([
+        parseLine,
+        expect.stringMatching(corruptLine()),
+        "error Settings file could not be preserved; treating it as unreadable so it is never overwritten",
+        "debug Copy also failed: Error: EPERM: refused",
+      ]);
+      expect(result).toEqual({ error: expect.objectContaining({ code: "EPERM" }) });
+      expect(rejections).toEqual([]);
+      expect(readFileSync(store.path, "utf-8")).toBe("{ not json");
+    });
   });
 });
 
