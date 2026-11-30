@@ -1,7 +1,9 @@
 import {
   ENVELOPE_PACKING_BYTES,
+  installDateWindow,
   MAX_INSTALL_REPORTS,
   MAX_SESSION_REPORTS,
+  sessionWeekWindow,
   UsageEnvelopeV1Schema,
 } from "@iracedeck/usage-report";
 import { describe, expect, it } from "vitest";
@@ -71,6 +73,44 @@ describe("the caps", () => {
     );
 
     expect(queue.installReports).toEqual([older, second]);
+  });
+
+  describe("the endpoint's date window (shared with it through usage-report)", () => {
+    const weeks = sessionWeekWindow(TODAY);
+
+    it("never queues a session report whose week the endpoint would skip, and keeps the oldest week it takes", () => {
+      const stale = aSessionReport({ week: addDays(weeks.oldest, -7) });
+      const edge = aSessionReport({ week: weeks.oldest });
+
+      const queue = queueSessionReport(queueSessionReport(emptyQueue(), stale, TODAY), edge, TODAY);
+
+      expect(queue.sessionReports.map((entry) => entry.report)).toEqual([edge]);
+    });
+
+    it("drops at each cap pass a session report queued in time whose week has since left the window", () => {
+      const queue: UsageQueue = {
+        installReports: [],
+        sessionReports: [{ queuedOn: TODAY, report: aSessionReport({ week: weeks.oldest }) }],
+      };
+
+      expect(applyQueueCaps(queue, TODAY).sessionReports).toHaveLength(1);
+      expect(applyQueueCaps(queue, addDays(TODAY, 7)).sessionReports).toEqual([]);
+    });
+
+    it("drops a session week or an install date after today (a clock that went back)", () => {
+      const queue: UsageQueue = {
+        installReports: [aSealedReport(TODAY, ID_A), aSealedReport(addDays(TODAY, 1), ID_A)],
+        sessionReports: [
+          { queuedOn: TODAY, report: aSessionReport({ week: weeks.newest }) },
+          { queuedOn: TODAY, report: aSessionReport({ week: addDays(weeks.newest, 7) }) },
+        ],
+      };
+
+      const capped = applyQueueCaps(queue, TODAY);
+
+      expect(capped.installReports.map((r) => r.date)).toEqual([installDateWindow(TODAY).newest]);
+      expect(capped.sessionReports.map((s) => s.report.week)).toEqual([weeks.newest]);
+    });
   });
 
   it("Reset drops the install reports and keeps the session reports", () => {

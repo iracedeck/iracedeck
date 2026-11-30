@@ -590,6 +590,11 @@ class Service implements UsageDataService {
     if (!this.collecting()) return;
 
     this.state.queue = queueSessionReport(this.state.queue, report, this.today());
+
+    if (!this.state.queue.sessionReports.some((entry) => entry.report === report)) {
+      this.logger.debug("Usage data: a session report was not queued: its week is outside what iracedeck.com takes");
+    }
+
     this.persist();
   }
 
@@ -826,6 +831,10 @@ class Service implements UsageDataService {
         return;
       }
 
+      // A cap pass first: an item whose date or week has left the endpoint's
+      // window since it was queued would only be skipped there.
+      this.state.queue = applyQueueCaps(this.state.queue, this.today());
+
       const packed = packEnvelope(this.state.queue);
 
       if (packed === null) return;
@@ -1029,7 +1038,9 @@ class Service implements UsageDataService {
       this.logger.debug(`Usage data: building today's preview failed: ${describeError(error)}`);
     }
 
-    const preview = { status, nextSend: packEnvelope(this.state.queue)?.envelope ?? null, today, lastSent };
+    // What the next send would carry: it packs after the same cap pass.
+    const nextSend = packEnvelope(applyQueueCaps(this.state.queue, key.date))?.envelope ?? null;
+    const preview = { status, nextSend, today, lastSent };
 
     // The compared inputs are snapshotted, so a source that changes an object in place still misses.
     this.previewCache = { key: { ...key, inputs: structuredClone(key.inputs) }, preview };

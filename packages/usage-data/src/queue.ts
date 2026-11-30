@@ -2,12 +2,16 @@
  * The sealed queue (spec §5.5, §5.6): the install reports of sealed days and
  * the session reports of closed sessions, waiting for the day's one send.
  *
- * - **Caps, applied at each seal.** An item queued more than
- *   {@link QUEUE_MAX_AGE_DAYS} days ago is dropped (an install report by its
- *   own date, a session report by the day it was queued, since its week is
- *   coarser than the cap), and at most {@link MAX_SESSION_REPORTS} session
- *   reports are kept, the newest. An install report of a date already queued
- *   replaces it: the envelope refuses a repeated date.
+ * - **Caps, applied at each seal and before each send.** An item queued more
+ *   than {@link QUEUE_MAX_AGE_DAYS} days ago is dropped (an install report by
+ *   its own date, a session report by the day it was queued, since its week
+ *   is coarser than the cap), and so is one whose date or week the endpoint
+ *   would no longer take (`usage-report`'s `installDateWindow` /
+ *   `sessionWeekWindow`, the endpoint's own windows): a session a crash
+ *   left open weeks ago is reported at the next start with the week it
+ *   ended in. At most {@link MAX_SESSION_REPORTS} session reports are kept,
+ *   the newest. An install report of a date already queued replaces it: the
+ *   envelope refuses a repeated date.
  * - **Packing.** {@link packEnvelope} takes install reports oldest first, all
  *   under one install id (the oldest's), then session reports oldest first,
  *   while the encoded body stays within `ENVELOPE_PACKING_BYTES`; the first
@@ -19,10 +23,13 @@
  */
 import {
   ENVELOPE_PACKING_BYTES,
+  installDateWindow,
   type InstallReportV1,
+  isInDateWindow,
   MAX_INSTALL_REPORTS,
   MAX_SESSION_REPORTS,
   type SessionReportV1,
+  sessionWeekWindow,
   USAGE_SCHEMA_VERSION,
   type UsageEnvelopeV1,
 } from "@iracedeck/usage-report";
@@ -58,14 +65,22 @@ const byDate = (a: InstallReportV1, b: InstallReportV1): number => (a.date < b.d
 
 /**
  * `queue` with the caps of `today` (a UTC date) applied: items older than
- * {@link QUEUE_MAX_AGE_DAYS} days dropped, the newest
+ * {@link QUEUE_MAX_AGE_DAYS} days dropped, and those whose date or week is
+ * outside the window the endpoint accepts on `today` (with no clock skew:
+ * the client dates its reports by its own clock), the newest
  * {@link MAX_SESSION_REPORTS} session reports kept, install reports in date
  * order. Pure.
  */
 export function applyQueueCaps(queue: UsageQueue, today: string): UsageQueue {
   const oldest = addDays(today, -QUEUE_MAX_AGE_DAYS);
-  const installReports = queue.installReports.filter((report) => report.date >= oldest).sort(byDate);
-  const fresh = queue.sessionReports.filter((entry) => entry.queuedOn >= oldest);
+  const dates = installDateWindow(today);
+  const weeks = sessionWeekWindow(today);
+  const installReports = queue.installReports
+    .filter((report) => report.date >= oldest && isInDateWindow(report.date, dates))
+    .sort(byDate);
+  const fresh = queue.sessionReports.filter(
+    (entry) => entry.queuedOn >= oldest && isInDateWindow(entry.report.week, weeks),
+  );
 
   return {
     installReports,
@@ -89,7 +104,7 @@ export function queueInstallReport(queue: UsageQueue, report: InstallReportV1, t
   );
 }
 
-/** `queue` with a closed session's report added, capped for `today`. */
+/** `queue` with a closed session's report added, capped for `today`: one whose week the endpoint would not take is never queued. */
 export function queueSessionReport(queue: UsageQueue, report: SessionReportV1, today: string): UsageQueue {
   return applyQueueCaps(
     { installReports: queue.installReports, sessionReports: [...queue.sessionReports, { queuedOn: today, report }] },

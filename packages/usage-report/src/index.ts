@@ -1,4 +1,5 @@
 export * from "./buckets.js";
+export * from "./date-window.js";
 export * from "./envelope.js";
 export * from "./fields.js";
 export * from "./install-report.js";

@@ -515,6 +515,30 @@ describe("the day (§5.5)", () => {
     expect(h.file().queue.sessionReports.map((s) => s.report.driven)).toEqual(["20-45m"]);
   });
 
+  it("a session a crash left open weeks ago is not queued: the endpoint would refuse its week", async () => {
+    const openedAt = NOON_MONDAY - 5 * 7 * DAY_MS;
+    const h = harness({
+      settings: ON,
+      file: {
+        installId: ID_A,
+        queue: { installReports: [], sessionReports: [{ queuedOn: TODAY, report: aSessionReport() }] },
+        openSession: {
+          descriptor: { ...aDescriptor(), track: { ...aDescriptor().track }, car: { ...aDescriptor().car! } },
+          openedAt,
+          lastSampleAt: openedAt + 30 * 60_000,
+          drivenMs: 25 * 60_000,
+          everOnTrack: true,
+        },
+      },
+    });
+
+    await h.start();
+
+    expect(h.file().openSession).toBeNull();
+    // Only the report that was already queued, of a week the endpoint takes.
+    expect(h.file().queue.sessionReports.map((s) => s.report.week)).toEqual(["2026-11-23"]);
+  });
+
   it("writes every five minutes while collecting, not per count", async () => {
     const h = harness({ settings: ON, file: { installId: ID_A } });
 
@@ -716,6 +740,38 @@ describe("sending (§5.6)", () => {
     await h.firstCheck();
     expect(h.fetch.requests).toHaveLength(0);
     expect(h.file().nextSendAt).toBeNull();
+  });
+
+  it("drops a queued report outside the endpoint's date window before packing, so it cannot cost the rest", async () => {
+    const h = harness({
+      settings: ON,
+      file: {
+        installId: ID_A,
+        queue: {
+          installReports: [aSealedReport(YESTERDAY, ID_A)],
+          sessionReports: [
+            { queuedOn: TODAY, report: aSessionReport({ week: "2026-10-26" }) },
+            { queuedOn: TODAY, report: aSessionReport() },
+          ],
+        },
+      },
+    });
+
+    await h.start();
+
+    const preview = await h.usage.service.preview();
+
+    expect((preview.nextSend as { sessionReports: Array<{ week: string }> }).sessionReports.map((s) => s.week)).toEqual(
+      ["2026-11-23"],
+    );
+
+    await h.firstCheck();
+
+    const [envelope] = h.fetch.reports();
+
+    expect(envelope.installReports.map((r) => r.date)).toEqual([YESTERDAY]);
+    expect(envelope.sessionReports.map((s) => s.week)).toEqual(["2026-11-23"]);
+    expect(h.file().queue).toEqual({ installReports: [], sessionReports: [] });
   });
 
   it("every outcome is one debug line, never info, warn or error", async () => {
