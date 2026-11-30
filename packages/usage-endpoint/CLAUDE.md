@@ -6,7 +6,7 @@ The opt-in usage data endpoint (#1814): the `usage` Cloud Run function behind th
 
 - `handler.ts` — `handleUsageRequest(request, deps)`, the whole decision, pure. `USAGE_ROUTES`, `INTAKE_VALUES`, `DATE_CHECKS`, `shuffle`.
 - `rate-limiter.ts` — `createRateLimiter` (in memory) and `createClientKeyHasher` (salted SHA-256 of the forwarded address).
-- `rows.ts` — the rows of `install_reports`, `session_reports` and `erasures`, mapped from validated reports; `USAGE_TABLES`, `DATE_COLUMNS`.
+- `rows.ts` — the rows of `install_reports`, `session_reports` and `erasures`, mapped from validated reports; `USAGE_TABLES`, `DATE_COLUMNS`. A session report's `scheduled` is two columns: `scheduled STRING` (`minutes`, `laps-only`, `unlimited`) and `scheduled_minutes INT64`, null unless `minutes`; the DDL test allows that one minutes column in the session table, as the session's own length and not a count.
 - `writer.ts` — the `UsageWriter` interface the handler writes through.
 - `bigquery-writer.ts` — the writer over one `TableAppender` per table (no Google import); `storage-write.ts` — the appender on the Storage Write API default stream (`@google-cloud/bigquery-storage`'s managed JSON writer).
 - `request.ts` — the HTTP request to `UsageRequest` (the one place the address is read; it leaves only as the hash) and the result to a JSON `no-store` response.

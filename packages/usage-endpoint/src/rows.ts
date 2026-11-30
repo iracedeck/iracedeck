@@ -14,7 +14,7 @@
  * this module can add one, because a session row is built from the session
  * report alone, never from the request or the install reports beside it.
  */
-import type { InstallReportV1, SessionReportV1 } from "@iracedeck/usage-report";
+import type { InstallReportV1, SessionReportV1, UntimedLength } from "@iracedeck/usage-report";
 
 /** The tables the endpoint writes, in dataset `usage`. */
 export const USAGE_TABLES = Object.freeze({
@@ -31,6 +31,13 @@ export const DATE_COLUMNS: Readonly<Record<UsageTable, readonly string[]>> = Obj
   session_reports: ["week"],
   erasures: ["requested_date"],
 });
+
+/**
+ * A session row's `scheduled` when the session had a time limit: its minutes
+ * are then in `scheduled_minutes`. Otherwise `scheduled` is the report's own
+ * `laps-only` or `unlimited` and `scheduled_minutes` is null.
+ */
+export const SCHEDULED_TIMED = "minutes";
 
 export type InstallRow = {
   schema: number;
@@ -75,7 +82,9 @@ export type SessionRow = {
   event_type: string;
   kind: string;
   team: boolean;
-  scheduled: string;
+  scheduled: typeof SCHEDULED_TIMED | UntimedLength;
+  /** The scheduled length in minutes (a multiple of 5): the session's own, shared by everyone in it, never a count. */
+  scheduled_minutes: number | null;
   driven: string;
   track_id: string;
   track_name: string;
@@ -161,7 +170,8 @@ export function toSessionRow(schema: number, report: SessionReportV1): SessionRo
     event_type: report.eventType,
     kind: report.kind,
     team: report.team,
-    scheduled: report.scheduled,
+    scheduled: typeof report.scheduled === "number" ? SCHEDULED_TIMED : report.scheduled,
+    scheduled_minutes: typeof report.scheduled === "number" ? report.scheduled : null,
     driven: report.driven,
     track_id: report.track.id,
     track_name: report.track.name,

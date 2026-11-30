@@ -72,7 +72,12 @@ CREATE TABLE IF NOT EXISTS `usage.session_reports` (
   event_type STRING NOT NULL,
   kind STRING NOT NULL,
   team BOOL NOT NULL,
+  -- 'minutes' when the session had a time limit, then in scheduled_minutes
+  -- (a multiple of 5, from 5 to 10080); else 'laps-only' or 'unlimited', with
+  -- scheduled_minutes null. The session's own length, shared by everyone in
+  -- it, not a count.
   scheduled STRING NOT NULL,
+  scheduled_minutes INT64,
   driven STRING NOT NULL,
   track_id STRING NOT NULL,
   track_name STRING NOT NULL,

@@ -69,7 +69,8 @@ describe("toSessionRow", () => {
       event_type: "official",
       kind: "race",
       team: false,
-      scheduled: "20-45m",
+      scheduled: "minutes",
+      scheduled_minutes: 30,
       driven: "20-45m",
       track_id: "341",
       track_name: "Adelaide Street Circuit",
@@ -78,6 +79,15 @@ describe("toSessionRow", () => {
       car_class: "GT3",
     });
   });
+
+  it.each(["laps-only", "unlimited"] as const)(
+    "writes a session without a time limit as scheduled %s with null minutes",
+    (scheduled) => {
+      const row = toSessionRow(1, SessionReportV1Schema.parse(sessionReport({ scheduled })));
+
+      expect(row).toMatchObject({ scheduled, scheduled_minutes: null });
+    },
+  );
 
   it("writes a car the sim did not name as a null car_id", () => {
     expect(toSessionRow(1, SessionReportV1Schema.parse(sessionReport({ car: null }))).car_id).toBeNull();

@@ -418,6 +418,7 @@ describe("handleUsageRequest", () => {
             "kind",
             "schema",
             "scheduled",
+            "scheduled_minutes",
             "sim",
             "team",
             "track_config",

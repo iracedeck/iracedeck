@@ -188,6 +188,13 @@ function columnMisfits(columns: readonly Column[], row: Record<string, unknown>,
 /** The sim's own ids of a track and a car: the only id-shaped columns a session row may have. */
 const SIM_OBJECT_ID_COLUMNS = ["track_id", "car_id"];
 
+/**
+ * The session's scheduled length in minutes: the only minutes column a session
+ * row may have. It is the session's own length, shared by everyone in it, not
+ * a count of the player's time.
+ */
+const SCHEDULED_LENGTH_COLUMNS = ["scheduled_minutes"];
+
 /** Every column of a session table that could link a row to an install, a request or a time, or count anything. */
 function sessionLinkageColumns(columns: readonly Column[]): string[] {
   const found: string[] = [];
@@ -203,7 +210,9 @@ function sessionLinkageColumns(columns: readonly Column[]): string[] {
 
     if (/time|_at$|created|inserted|written|received/i.test(column.name)) found.push(`${name}: a time`);
 
-    if (/count|ticks|presses|callouts|minutes|errors/i.test(column.name)) found.push(`${name}: a count`);
+    if (/count|ticks|presses|callouts|minutes|errors/i.test(column.name) && !SCHEDULED_LENGTH_COLUMNS.includes(name)) {
+      found.push(`${name}: a count`);
+    }
 
     if (column.type.kind === "array") found.push(`${name}: a repeated field`);
 
@@ -224,11 +233,24 @@ type ZodDef = {
   innerType?: { _zod: { def: ZodDef } };
 };
 
-/** The session report's fields as the table's columns: nested objects flattened as `<field>_<key>`. */
+/**
+ * A report field stored as more than one column: the scheduled length, as its
+ * kind (`minutes`, `laps-only`, `unlimited`) and its minutes (`rows.ts`).
+ */
+const SPLIT_FIELDS: Readonly<Record<string, readonly string[]>> = { scheduled: ["scheduled", "scheduled_minutes"] };
+
+/**
+ * The session report's fields as the table's columns: nested objects flattened
+ * as `<field>_<key>`, a {@link SPLIT_FIELDS} field as its columns.
+ */
 function sessionReportColumns(): string[] {
   const shape = (SessionReportV1Schema._zod.def as unknown as ZodDef).shape ?? {};
 
   return Object.entries(shape).flatMap(([key, schema]) => {
+    const split = SPLIT_FIELDS[key];
+
+    if (split) return [...split];
+
     let def = schema._zod.def;
 
     while (def.type === "nullable" || def.type === "optional") def = def.innerType?._zod.def ?? def;
@@ -333,9 +355,12 @@ describe("bigquery/schema.sql", () => {
   it("session_reports has a column, of the right type, for every field of the session row and no other", () => {
     const row = toSessionRow(1, SessionReportV1Schema.parse(sessionReport()));
     const nullCar = toSessionRow(1, SessionReportV1Schema.parse(sessionReport({ car: null })));
+    const lapsOnly = toSessionRow(1, SessionReportV1Schema.parse(sessionReport({ scheduled: "laps-only" })));
 
+    expect(row.scheduled_minutes).toBe(30);
     expect(columnMisfits(table("session_reports").columns, row)).toEqual([]);
     expect(columnMisfits(table("session_reports").columns, nullCar)).toEqual([]);
+    expect(columnMisfits(table("session_reports").columns, lapsOnly)).toEqual([]);
   });
 
   it("session_reports' columns are the session report's fields, flattened, and its schema version", () => {
@@ -348,7 +373,7 @@ describe("bigquery/schema.sql", () => {
 
   it("positive control: the linkage detector finds an id, a timestamp and a count planted in a session table", () => {
     const planted = parseColumns(
-      "install_id STRING, request_id STRING, written_at TIMESTAMP, ingested DATETIME, presses ARRAY<STRUCT<action STRING, count INT64>>, track_id STRING, car_id STRING",
+      "install_id STRING, request_id STRING, written_at TIMESTAMP, ingested DATETIME, presses ARRAY<STRUCT<action STRING, count INT64>>, driven_minutes INT64, track_id STRING, car_id STRING, scheduled_minutes INT64",
     );
 
     expect(sessionLinkageColumns(planted)).toEqual(
@@ -359,9 +384,11 @@ describe("bigquery/schema.sql", () => {
         "ingested: a timestamp",
         "presses: a count",
         "presses: a repeated field",
+        "driven_minutes: a count",
       ]),
     );
     expect(sessionLinkageColumns(planted).some((problem) => problem.startsWith("track_id"))).toBe(false);
+    expect(sessionLinkageColumns(planted).some((problem) => problem.startsWith("scheduled_minutes"))).toBe(false);
   });
 
   it("session_reports has no id, request id, timestamp or count column", () => {

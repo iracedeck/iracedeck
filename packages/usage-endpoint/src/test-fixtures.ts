@@ -29,7 +29,7 @@ export function sessionReport(overrides: Record<string, unknown> = {}): Record<s
     eventType: "official",
     kind: "race",
     team: false,
-    scheduled: "20-45m",
+    scheduled: 30,
     driven: "20-45m",
     track: { id: "341", name: "Adelaide Street Circuit", config: "" },
     car: { id: "67" },
