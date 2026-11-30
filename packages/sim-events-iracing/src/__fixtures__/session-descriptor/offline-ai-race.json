@@ -6,12 +6,11 @@
       "TrackName": "adelaide",
       "TrackDisplayName": "Adelaide Street Circuit",
       "TrackConfigName": "Street Circuit",
-      "SeriesID": 0,
-      "SubSessionID": 0,
-      "LeagueID": 0,
-      "Official": 0,
       "EventType": "Race",
       "SimMode": "full",
+      "Official": 0,
+      "LeagueID": 0,
+      "SubSessionID": 0,
       "TeamRacing": 0
     },
     "SessionInfo": {

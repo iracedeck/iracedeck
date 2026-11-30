@@ -2,16 +2,15 @@
   "sessionNum": 2,
   "sessionInfo": {
     "WeekendInfo": {
-      "TrackID": 580,
-      "TrackName": "adelaide",
-      "TrackDisplayName": "Adelaide Street Circuit",
-      "TrackConfigName": "Street Circuit",
-      "SeriesID": 0,
-      "SubSessionID": 0,
-      "LeagueID": 0,
-      "Official": 0,
+      "TrackID": 116,
+      "TrackName": "talladega",
+      "TrackDisplayName": "Talladega Super Speedway",
+      "TrackConfigName": "",
       "EventType": "Race",
       "SimMode": "replay",
+      "Official": 1,
+      "LeagueID": 0,
+      "SubSessionID": 1000000,
       "TeamRacing": 0
     },
     "SessionInfo": {
@@ -19,30 +18,30 @@
         {
           "SessionNum": 0,
           "SessionType": "Practice",
-          "SessionTime": "1800.0000 sec",
+          "SessionTime": "180.0000 sec",
           "SessionLaps": "unlimited"
         },
         {
           "SessionNum": 1,
-          "SessionType": "Open Qualify",
-          "SessionTime": "600.0000 sec",
-          "SessionLaps": "unlimited"
+          "SessionType": "Lone Qualify",
+          "SessionTime": "300.0000 sec",
+          "SessionLaps": 2
         },
         {
           "SessionNum": 2,
           "SessionType": "Race",
-          "SessionTime": "900.0000 sec",
-          "SessionLaps": "unlimited"
+          "SessionTime": "unlimited",
+          "SessionLaps": 16
         }
       ]
     },
     "DriverInfo": {
-      "DriverCarIdx": 0,
+      "DriverCarIdx": 3,
       "Drivers": [
         {
           "CarIdx": 0,
-          "CarID": 213,
-          "CarScreenName": "EURO NASCAR V8GP",
+          "CarID": 139,
+          "CarScreenName": "NASCAR Chevrolet Camaro ZL1",
           "CarClassShortName": "",
           "CarIsAI": 0,
           "CarIsPaceCar": 0,
@@ -50,19 +49,19 @@
         },
         {
           "CarIdx": 1,
-          "CarID": 213,
-          "CarScreenName": "EURO NASCAR V8GP",
+          "CarID": 139,
+          "CarScreenName": "NASCAR Chevrolet Camaro ZL1",
           "CarClassShortName": "",
-          "CarIsAI": 1,
+          "CarIsAI": 0,
           "CarIsPaceCar": 0,
           "IsSpectator": 0
         },
         {
-          "CarIdx": 2,
-          "CarID": 213,
-          "CarScreenName": "EURO NASCAR V8GP",
+          "CarIdx": 3,
+          "CarID": 139,
+          "CarScreenName": "NASCAR Chevrolet Camaro ZL1",
           "CarClassShortName": "",
-          "CarIsAI": 1,
+          "CarIsAI": 0,
           "CarIsPaceCar": 0,
           "IsSpectator": 0
         },

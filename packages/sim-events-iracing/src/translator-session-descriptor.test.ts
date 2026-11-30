@@ -152,12 +152,12 @@ describe("getSessionDescriptor and isPlayerOnTrack (#1814)", () => {
   it("describes the session the latest tick is in, with the kind getSessionKind answers", () => {
     const sessionInfo = fixtureSessionInfo("hosted-ai");
     const controller = start(sessionInfo);
-    const tick = telemetry({ SessionNum: 2 });
+    const tick = telemetry({ SessionNum: 1 });
 
     controller.__tick(tick);
 
     expect(getSessionDescriptor()).toEqual(resolveSessionDescriptor(sessionInfo, tick));
-    expect(getSessionDescriptor()).toMatchObject({ kind: "race", eventType: "hosted", scheduledSeconds: 900 });
+    expect(getSessionDescriptor()).toMatchObject({ kind: "race", eventType: "hosted", scheduledSeconds: 3300 });
     expect(getSessionDescriptor()?.kind).toBe(getSessionKind());
   });
 

@@ -2,16 +2,15 @@
   "sessionNum": 0,
   "sessionInfo": {
     "WeekendInfo": {
-      "TrackID": 13,
-      "TrackName": "Circuit de Spa-Francorchamps",
-      "TrackDisplayName": "Circuit de Spa-Francorchamps",
-      "TrackConfigName": "Grand Prix",
-      "SeriesID": 0,
-      "SubSessionID": 0,
-      "LeagueID": 0,
-      "Official": 0,
+      "TrackID": 324,
+      "TrackName": "tsukuba 2kfull",
+      "TrackDisplayName": "Tsukuba Circuit 2k Full",
+      "TrackConfigName": "",
       "EventType": "Test",
       "SimMode": "full",
+      "Official": 0,
+      "LeagueID": 0,
+      "SubSessionID": 0,
       "TeamRacing": 0
     },
     "SessionInfo": {
@@ -29,28 +28,10 @@
       "Drivers": [
         {
           "CarIdx": 0,
-          "CarID": 1,
-          "CarScreenName": "Mock Car GT3",
-          "CarClassShortName": null,
+          "CarID": 171,
+          "CarScreenName": "Super Formula SF23 - Toyota",
+          "CarClassShortName": "",
           "CarIsAI": 0,
-          "CarIsPaceCar": 0,
-          "IsSpectator": 0
-        },
-        {
-          "CarIdx": 1,
-          "CarID": 1,
-          "CarScreenName": "Mock Car GT3",
-          "CarClassShortName": null,
-          "CarIsAI": 1,
-          "CarIsPaceCar": 0,
-          "IsSpectator": 0
-        },
-        {
-          "CarIdx": 2,
-          "CarID": 1,
-          "CarScreenName": "Mock Car GT3",
-          "CarClassShortName": null,
-          "CarIsAI": 1,
           "CarIsPaceCar": 0,
           "IsSpectator": 0
         }

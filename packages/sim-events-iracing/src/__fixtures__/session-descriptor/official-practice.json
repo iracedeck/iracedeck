@@ -2,16 +2,15 @@
   "sessionNum": 0,
   "sessionInfo": {
     "WeekendInfo": {
-      "TrackID": 580,
-      "TrackName": "adelaide",
-      "TrackDisplayName": "Adelaide Street Circuit",
-      "TrackConfigName": "Street Circuit",
-      "SeriesID": 101,
-      "SubSessionID": 50000002,
-      "LeagueID": 0,
-      "Official": 0,
+      "TrackID": 523,
+      "TrackName": "spa 2024 up",
+      "TrackDisplayName": "Circuit de Spa-Francorchamps",
+      "TrackConfigName": "Grand Prix",
       "EventType": "Practice",
       "SimMode": "full",
+      "Official": 1,
+      "LeagueID": 0,
+      "SubSessionID": 1000000,
       "TeamRacing": 0
     },
     "SessionInfo": {
@@ -25,42 +24,33 @@
       ]
     },
     "DriverInfo": {
-      "DriverCarIdx": 0,
+      "DriverCarIdx": 51,
       "Drivers": [
         {
           "CarIdx": 0,
-          "CarID": 213,
-          "CarScreenName": "EURO NASCAR V8GP",
-          "CarClassShortName": "V8GP",
+          "CarID": 169,
+          "CarScreenName": "Porsche 911 GT3 R (992)",
+          "CarClassShortName": "GT3 Class",
           "CarIsAI": 0,
           "CarIsPaceCar": 0,
           "IsSpectator": 0
         },
         {
           "CarIdx": 1,
-          "CarID": 213,
-          "CarScreenName": "EURO NASCAR V8GP",
-          "CarClassShortName": "V8GP",
+          "CarID": 173,
+          "CarScreenName": "Ferrari 296 GT3",
+          "CarClassShortName": "GT3 Class",
           "CarIsAI": 0,
           "CarIsPaceCar": 0,
           "IsSpectator": 0
         },
         {
-          "CarIdx": 2,
-          "CarID": 213,
-          "CarScreenName": "EURO NASCAR V8GP",
-          "CarClassShortName": "V8GP",
+          "CarIdx": 51,
+          "CarID": 169,
+          "CarScreenName": "Porsche 911 GT3 R (992)",
+          "CarClassShortName": "GT3 Class",
           "CarIsAI": 0,
           "CarIsPaceCar": 0,
-          "IsSpectator": 0
-        },
-        {
-          "CarIdx": 64,
-          "CarID": 136,
-          "CarScreenName": "safety pcsedan",
-          "CarClassShortName": "",
-          "CarIsAI": 0,
-          "CarIsPaceCar": 1,
           "IsSpectator": 0
         }
       ]
