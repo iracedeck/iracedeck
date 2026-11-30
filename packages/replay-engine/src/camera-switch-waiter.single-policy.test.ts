@@ -249,6 +249,13 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
       expect(keystrokes.map(sendKey)).toContain("actions/camera-controls/camera-controls.ts:tapCycleBinding");
     });
 
+    it("names where each real keystroke's key became a camera key, starting at a camera key binding (#1846)", () => {
+      const keystrokes = scan.sends.filter((send) => send.kind === "keystroke");
+
+      expect(keystrokes.length).toBeGreaterThanOrEqual(3);
+      expect(keystrokes.filter((send) => !/^camera key \w+ \([^)]+:\d+\)/.test(send.source ?? ""))).toEqual([]);
+    });
+
     it("sees only SDK camera methods in the commands it finds", () => {
       const commands = scan.sends.filter((send) => send.kind === "command").map((send) => send.detail);
 
@@ -524,6 +531,266 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
       for (const source of [local, member, elsewhere, otherExport]) {
         expect(scanCameraSends(new Map([["x.ts", source]]), SEND_OPTIONS).waiterCalls).toBe(0);
       }
+    });
+  });
+
+  describe("positive controls: a camera key follows the function that returns it, not every function of its name (#1846)", () => {
+    const KEYS = `export const CAR_CYCLE_BINDING_KEYS = { next: "replayControlNextCar", previous: "replayControlPrevCar" } as const;\n`;
+    const KEYS_IMPORT = `import { CAR_CYCLE_BINDING_KEYS } from "./keys.js";\n`;
+    /** The planted keystroke sends, as `<file>:<line> <context>`, each sent outside the waiter. */
+    const keystrokes = (files: Record<string, string>): string[] =>
+      scanPlanted({ "keys.ts": KEYS, ...files })
+        .filter((send) => send.kind === "keystroke")
+        .map((send) => `${send.file}:${send.line} ${send.context}`);
+
+    it("taps another class's parseSettings result as the ordinary key it is, and its own camera key as a camera key (#1806)", () => {
+      // Class A's parseSettings returns a camera key in a literal; B and C each parse their own ordinary key.
+      const a =
+        KEYS_IMPORT +
+        `export class A {\n` +
+        `  parseSettings(): { settingKey: string } {\n` +
+        `    return { settingKey: CAR_CYCLE_BINDING_KEYS.next };\n` +
+        `  }\n` +
+        `  press(): void {\n` +
+        `    const settings = this.parseSettings();\n` +
+        `    void this.tapBinding(settings.settingKey);\n` +
+        `  }\n` +
+        `}\n`;
+      // Black Box Selector's shape: the key read off the parsed settings into a const.
+      const b =
+        `export class B {\n` +
+        `  parseSettings(): { settingKey: string } {\n` +
+        `    return { settingKey: "blackBoxNext" };\n` +
+        `  }\n` +
+        `  press(): void {\n` +
+        `    const settings = this.parseSettings();\n` +
+        `    const settingKey = settings.settingKey;\n` +
+        `    void this.tapBinding(settingKey);\n` +
+        `  }\n` +
+        `}\n`;
+      const c =
+        `export class C {\n` +
+        `  private parseSettings(): { settingKey: string } {\n` +
+        `    return { settingKey: "setupBrakeBiasUp" };\n` +
+        `  }\n` +
+        `  press(): void {\n` +
+        `    void this.tapBinding(this.parseSettings().settingKey);\n` +
+        `  }\n` +
+        `}\n`;
+
+      expect(keystrokes({ "a.ts": a, "b.ts": b, "c.ts": c })).toEqual(["a.ts:8 press"]);
+    });
+
+    it("follows an import to the module it names, not to every export of its name: the chain that tainted #1806", () => {
+      // Replay Control's DIAL_MODES holds a camera key; Camera Controls' DIAL_MODES, a different export of the same
+      // name, does not, and its parseSettings returns a Mode read from it.
+      const replayModes = `import { CAR_CYCLE_BINDING_KEYS } from "../keys.js";\nexport const DIAL_MODES = { order: CAR_CYCLE_BINDING_KEYS.next };\n`;
+      const cameraModes = `export const DIAL_MODES = ["camera", "car"] as const;\n`;
+      const cameraDefault = `import { DIAL_MODES } from "./modes.js";\nexport function readDialMode(mode: string): string {\n  return DIAL_MODES.find((known) => known === mode) ?? "camera";\n}\n`;
+      const cameraAction =
+        `import { readDialMode } from "./default.js";\n` +
+        `export class CameraAction {\n` +
+        `  parseSettings(mode: string): { mode: string; settingKey: string } {\n` +
+        `    return { mode: readDialMode(mode), settingKey: "cameraKey" };\n` +
+        `  }\n` +
+        `  press(): void {\n` +
+        `    void this.tapBinding(this.parseSettings("car").settingKey);\n` +
+        `  }\n` +
+        `}\n`;
+      const otherAction =
+        `export class OtherAction {\n` +
+        `  parseSettings(_raw: unknown): { settingKey: string } {\n` +
+        `    return { settingKey: "blackBoxNext" };\n` +
+        `  }\n` +
+        `  press(): void {\n` +
+        `    const settings = this.parseSettings({});\n` +
+        `    void this.tapBinding(settings.settingKey);\n` +
+        `  }\n` +
+        `}\n`;
+      const replayUse = `import { DIAL_MODES } from "./modes.js";\nexport class ReplayAction {\n  press(): void {\n    void this.tapBinding(DIAL_MODES.order);\n  }\n}\n`;
+      const tree = {
+        "replay/modes.ts": replayModes,
+        "camera/modes.ts": cameraModes,
+        "camera/default.ts": cameraDefault,
+        "camera/action.ts": cameraAction,
+        "other/action.ts": otherAction,
+      };
+
+      expect(keystrokes(tree)).toEqual([]);
+      expect(keystrokes({ ...tree, "replay/action.ts": replayUse })).toEqual(["replay/action.ts:4 press"]);
+    });
+
+    it("gives a Map's get nothing of another class's get that returns a camera key", () => {
+      const registry = `${KEYS_IMPORT}export class Registry {\n  get(_id: string): string {\n    return CAR_CYCLE_BINDING_KEYS.next;\n  }\n}\n`;
+      const action =
+        `import { Registry } from "./registry.js";\n` +
+        `export class Action {\n` +
+        `  private readonly keys = new Map<string, string>();\n` +
+        `  private readonly registry = new Registry();\n` +
+        `  fromMap(id: string): void {\n` +
+        `    const key = this.keys.get(id) ?? "blackBoxNext";\n` +
+        `    void this.tapBinding(key);\n` +
+        `  }\n` +
+        `  fromRegistry(id: string): void {\n` +
+        `    void this.tapBinding(this.registry.get(id));\n` +
+        `  }\n` +
+        `}\n`;
+
+      expect(keystrokes({ "registry.ts": registry, "action.ts": action })).toEqual(["action.ts:10 fromRegistry"]);
+    });
+
+    it("still reports a camera key returned through a method of the class, a free function, an override or an abstract member", () => {
+      const planted =
+        KEYS_IMPORT +
+        `function previousKey(): string {\n` +
+        `  return CAR_CYCLE_BINDING_KEYS.previous;\n` +
+        `}\n` +
+        `export class Helper {\n` +
+        `  private nextKey(): string {\n` +
+        `    return CAR_CYCLE_BINDING_KEYS.next;\n` +
+        `  }\n` +
+        `  viaMethod(): void {\n` +
+        `    void this.tapBinding(this.nextKey());\n` +
+        `  }\n` +
+        `  viaFunction(): void {\n` +
+        `    void this.tapBinding(previousKey());\n` +
+        `  }\n` +
+        `}\n` +
+        // An override: `this` in Base may be a Sub, whose keyOf returns a camera key.
+        `class Base {\n` +
+        `  keyOf(): string {\n` +
+        `    return "blackBoxNext";\n` +
+        `  }\n` +
+        `  viaOverride(): void {\n` +
+        `    void this.tapBinding(this.keyOf());\n` +
+        `  }\n` +
+        `}\n` +
+        `export class Sub extends Base {\n` +
+        `  override keyOf(): string {\n` +
+        `    return CAR_CYCLE_BINDING_KEYS.next;\n` +
+        `  }\n` +
+        `}\n` +
+        `abstract class Shape {\n` +
+        `  abstract keyOf(): string;\n` +
+        `  viaAbstract(): void {\n` +
+        `    void this.tapBinding(this.keyOf());\n` +
+        `  }\n` +
+        `}\n` +
+        `export class Shaped extends Shape {\n` +
+        `  keyOf(): string {\n` +
+        `    return CAR_CYCLE_BINDING_KEYS.previous;\n` +
+        `  }\n` +
+        `}\n` +
+        // Same name, no relation to Sub or Shaped: its own keyOf is all it runs.
+        `export class Plain {\n` +
+        `  keyOf(): string {\n` +
+        `    return "blackBoxNext";\n` +
+        `  }\n` +
+        `  press(): void {\n` +
+        `    void this.tapBinding(this.keyOf());\n` +
+        `  }\n` +
+        `}\n`;
+
+      expect(keystrokes({ "a.ts": planted })).toEqual([
+        "a.ts:10 viaMethod",
+        "a.ts:13 viaFunction",
+        "a.ts:21 viaOverride",
+        "a.ts:32 viaAbstract",
+      ]);
+    });
+
+    it("follows a function stored under another name: a property holding it by name or as a member", () => {
+      const planted =
+        KEYS_IMPORT +
+        `function nextKey(): string {\n` +
+        `  return CAR_CYCLE_BINDING_KEYS.next;\n` +
+        `}\n` +
+        `export class Action {\n` +
+        `  private readonly io = { key: nextKey, keyOf: () => "blackBoxNext", previous: this.previousKey };\n` +
+        `  previousKey(): string {\n` +
+        `    return CAR_CYCLE_BINDING_KEYS.previous;\n` +
+        `  }\n` +
+        `  byName(): void {\n` +
+        `    void this.tapBinding(this.io.key());\n` +
+        `  }\n` +
+        `  asMember(): void {\n` +
+        `    void this.tapBinding(this.io.previous());\n` +
+        `  }\n` +
+        `  ordinary(): void {\n` +
+        `    void this.tapBinding(this.io.keyOf());\n` +
+        `  }\n` +
+        `}\n`;
+
+      expect(keystrokes({ "a.ts": planted })).toEqual(["a.ts:11 byName", "a.ts:14 asMember"]);
+    });
+
+    it("follows a parameter to the calls of that method only, not of every method of its name", () => {
+      const planted =
+        KEYS_IMPORT +
+        `export class Camera {\n` +
+        `  tap(settingKey: string): void {\n` +
+        `    void this.tapBinding(settingKey);\n` +
+        `  }\n` +
+        `  press(): void {\n` +
+        `    this.tap(CAR_CYCLE_BINDING_KEYS.next);\n` +
+        `  }\n` +
+        `}\n` +
+        `export class BlackBox {\n` +
+        `  tap(settingKey: string): void {\n` +
+        `    void this.tapBinding(settingKey);\n` +
+        `  }\n` +
+        `  press(): void {\n` +
+        `    this.tap("blackBoxNext");\n` +
+        `  }\n` +
+        `}\n`;
+
+      expect(keystrokes({ "a.ts": planted })).toEqual(["a.ts:4 tap"]);
+    });
+
+    it("counts every function of the name where the checker cannot tell: a receiver typed any or by an interface", () => {
+      const source = `${KEYS_IMPORT}export class Source {\n  keyOf(): string {\n    return CAR_CYCLE_BINDING_KEYS.next;\n  }\n}\n`;
+      const press =
+        `interface KeySource {\n` +
+        `  keyOf(): string;\n` +
+        `  label(): string;\n` +
+        `}\n` +
+        `export function viaAny(source: any, host: { tapBinding(key: string): void }): void {\n` +
+        `  host.tapBinding(source.keyOf());\n` +
+        `}\n` +
+        `export function viaInterface(source: KeySource, host: { tapBinding(key: string): void }): void {\n` +
+        `  host.tapBinding(source.keyOf());\n` +
+        `}\n` +
+        `export function otherName(source: any, host: { tapBinding(key: string): void }): void {\n` +
+        `  host.tapBinding(source.label());\n` +
+        `}\n`;
+
+      expect(keystrokes({ "source.ts": source, "press.ts": press })).toEqual([
+        "press.ts:6 viaAny",
+        "press.ts:9 viaInterface",
+      ]);
+    });
+
+    it("names where the key became a camera key, in the send and in the failure", () => {
+      const planted =
+        KEYS_IMPORT +
+        `function nextKey(): string {\n` +
+        `  return CAR_CYCLE_BINDING_KEYS.next;\n` +
+        `}\n` +
+        `export class Action {\n` +
+        `  press(): void {\n` +
+        `    const key = nextKey();\n` +
+        `    this.tap(key);\n` +
+        `  }\n` +
+        `  private tap(settingKey: string): void {\n` +
+        `    void this.tapBinding(settingKey);\n` +
+        `  }\n` +
+        `}\n`;
+      const source =
+        "camera key CAR_CYCLE_BINDING_KEYS (a.ts:3) → nextKey() (a.ts:2) → key (a.ts:7) → passed to tap(settingKey) (a.ts:8)";
+      const sends = scanPlanted({ "keys.ts": KEYS, "a.ts": planted });
+
+      expect(sends).toMatchObject([{ file: "a.ts", line: 11, kind: "keystroke", inWaiter: false, source }]);
+      expect(exceptionProblems({}, sends)).toEqual([expect.stringContaining(`; the key comes from ${source}`)]);
     });
   });
 
