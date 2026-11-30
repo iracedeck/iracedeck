@@ -26,7 +26,9 @@ export function initInput(core: Core): Input {
 
   // Rasterize device-bound SVG icons to PNG in-plugin (#642). When the flag is
   // off, the service stays uninitialized and adapters pass SVG through as before.
-  if (__FEATURE_PNG_RASTERIZATION__) {
+  // So it does when resvg failed to load (#1694): `initCore` read that status,
+  // and its diagnosis logs the failure with its cause, so nothing is tried here.
+  if (__FEATURE_PNG_RASTERIZATION__ && core.nativeAddons.rasterizer.kind !== "load-failed") {
     const rasterizerLogger = core.adapter.createLogger("Rasterizer");
 
     try {

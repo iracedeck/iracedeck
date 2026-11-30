@@ -31,7 +31,7 @@ describe("the settings phase's listeners (#1377)", () => {
         audioDevices: stub("audioDevices"),
         storeReady: stub("storeReady"),
         voicePacks: stub("voicePacks"),
-        nativeAddonWarnings,
+        nativeAddonWarnings: () => nativeAddonWarnings,
       });
     }
 
@@ -71,6 +71,25 @@ describe("the settings phase's listeners (#1377)", () => {
         ["native-addon-audio", "error", "audio"],
       ]);
       expect(saved).toEqual(["0a0b", undefined]);
+    });
+
+    it("reads the banners at each arrival, so one the diagnosis settles later is set from then on (#1694)", () => {
+      const banners: unknown[][] = [];
+      implement("setWarning", (...args) => banners.push(args));
+      let current: readonly PiWarning[] = [];
+      const listener = createSettingsListener({
+        audioDevices: stub("audioDevices"),
+        storeReady: stub("storeReady"),
+        voicePacks: stub("voicePacks"),
+        nativeAddonWarnings: () => current,
+      });
+
+      listener(GlobalSettingsSchema.parse({}));
+      expect(banners).toEqual([]);
+
+      current = [WARNINGS[0]];
+      listener(GlobalSettingsSchema.parse({}));
+      expect(banners).toEqual([["native-addon-iracing", "error", "iracing"]]);
     });
 
     it("sets no banner when every addon loaded", () => {

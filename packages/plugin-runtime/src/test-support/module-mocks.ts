@@ -25,9 +25,10 @@
  * vi.mock("@iracedeck/rasterizer", async () => (await import("../test-support/module-mocks.js")).rasterizerMock());
  * vi.mock("@iracedeck/race-engineer-wiring", async () => (await import("../test-support/module-mocks.js")).raceEngineerWiringMock());
  * vi.mock("../actions.js", async () => (await import("../test-support/module-mocks.js")).actionsMock());
+ * vi.mock("../smart-app-control.js", async () => (await import("../test-support/module-mocks.js")).smartAppControlMock());
  * ```
  *
- * (`./test-support/…` and `./actions.js` from `src/`.) This module imports
+ * (`./test-support/…`, `./actions.js` and `./smart-app-control.js` from `src/`.) This module imports
  * nothing but the recorder, and types: importing a module it mocks from here
  * would load the mock from inside its own factory. `@iracedeck/audio-scenarios/pit-crew`,
  * `@iracedeck/logger` and `node:*` stay real.
@@ -46,9 +47,31 @@ export async function recordedModule(importOriginal: () => Promise<unknown>): Pr
   return recordingModule((await importOriginal()) as Record<string, unknown>);
 }
 
-/** `@iracedeck/rasterizer`: only `createSvgRasterizer`, recorded. Never loads resvg. */
+/**
+ * `@iracedeck/rasterizer`: `createSvgRasterizer` and `getResvgLoadStatus`,
+ * recorded, and a stand-in `ResvgLoadError`. Never loads resvg. An
+ * unimplemented `getResvgLoadStatus` returns a stub, whose `kind` is no status,
+ * so it reads as neither failed nor disabled; `implement` it for a specific one.
+ */
 export function rasterizerMock(): Record<string, unknown> {
-  return { createSvgRasterizer: stub("createSvgRasterizer") };
+  return {
+    createSvgRasterizer: stub("createSvgRasterizer"),
+    getResvgLoadStatus: stub("getResvgLoadStatus"),
+    ResvgLoadError: class ResvgLoadError extends Error {
+      override name = "ResvgLoadError";
+    },
+  };
+}
+
+/**
+ * `../smart-app-control.js` (#1694): `readSmartAppControlState` recorded, so no
+ * test spawns `reg`. Unimplemented, it answers a stub — no state, so a failed
+ * load whose text names nothing classifies as `other`; `implement` it for one.
+ * Every test that runs `initCore` mocks it, since a failed load's diagnosis
+ * calls it.
+ */
+export function smartAppControlMock(): Record<string, unknown> {
+  return { readSmartAppControlState: stub("readSmartAppControlState") };
 }
 
 /** `@iracedeck/race-engineer-wiring`: the three calls the bootstrap makes, recorded. */

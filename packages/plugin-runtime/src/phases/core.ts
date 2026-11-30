@@ -1,9 +1,9 @@
 /**
  * Phase 1 (#1349): the plugin config, the log level, the `Build:` line
- * (#1678), the two run-long monitors, the setup-warning check, the native
- * addons' load report (#1373), the SDK and the event bus — everything later
- * phases read through `Core` — and, last, the plugin-state sections of the
- * Telemetry Snapshot (#1387).
+ * (#1678), the native components' load report (#1373) and the diagnosis of
+ * its causes (#1694), the two run-long monitors, the setup-warning check, the
+ * SDK and the event bus — everything later phases read through `Core` — and,
+ * last, the plugin-state sections of the Telemetry Snapshot (#1387).
  */
 import { getNativeLoadStatus as getAudioNativeLoadStatus } from "@iracedeck/audio-native";
 import { initPluginConfig, type PluginConfig } from "@iracedeck/deck-core";
@@ -18,13 +18,16 @@ import { startMainThreadWatchdog, startResourceMonitor } from "@iracedeck/diagno
 import { initializeEventBus } from "@iracedeck/event-bus";
 import { getNativeLoadStatus as getIRacingNativeLoadStatus } from "@iracedeck/iracing-native";
 import { LogLevel } from "@iracedeck/logger";
+import { getResvgLoadStatus } from "@iracedeck/rasterizer";
 import { getGlobalSettings, onGlobalSettingsChange, validateSetupWarningPatterns } from "@iracedeck/settings";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { formatBuildLine, readBuildInfo } from "../build-info.js";
 import { requireLogLocation } from "../log-location.js";
-import { type NativeAddonStatuses, nativeLoadErrorLines } from "../native-addons.js";
+import { type NativeAddonStatuses, nativeLoadLogLines } from "../native-addons.js";
+import { diagnoseNativeLoadFailures, whenNativeLoadDiagnosed } from "../native-load-cause.js";
+import { readSmartAppControlState } from "../smart-app-control.js";
 import { registerStateSections } from "../state-sections.js";
 import type { Core, PluginHost } from "../types.js";
 
@@ -59,23 +62,39 @@ export function initCore(host: PluginHost): Core {
   };
   logBuildLine();
 
-  // Say so when a native addon failed to load (#1373): one ERROR per addon,
-  // naming it and carrying the load error, which names the `.node` and the OS
-  // reason. Each package decided at its own module load, before any of this ran,
-  // so the statuses are final here; the level is applied above, though an error
-  // line passes at any level. A native or mock load logs nothing, and gets no
-  // logger. The settings phase raises the matching banners.
+  // Say so when a native component failed to load (#1373): one line per
+  // failure, naming it and carrying the load error, which names the `.node` and
+  // the OS reason — an ERROR for the two addons, a WARN for the rasterizer,
+  // whose keys fall back to SVG. Each addon decided at its own module load,
+  // before any of this ran; resvg loads here, on this first ask, since nothing
+  // imports it at module scope (#1694), and only when the build rasterizes.
+  // A native, mock or disabled status logs nothing, and gets no logger.
+  //
+  // Each failure's cause is diagnosed first (#1694): the error text, or Smart
+  // App Control's state read from the registry when the text does not say. The
+  // read is async and bounded, so the lines follow once it settles and startup
+  // never waits; a healthy start reads nothing. The settings phase raises the
+  // matching banners from the same diagnosis.
   const nativeAddons: NativeAddonStatuses = {
     iracing: getIRacingNativeLoadStatus(),
     audio: getAudioNativeLoadStatus(),
+    rasterizer: __FEATURE_PNG_RASTERIZATION__ ? getResvgLoadStatus() : { kind: "disabled" },
   };
-  const nativeLoadErrors = nativeLoadErrorLines(nativeAddons);
+  const nativeLoadDiagnosis = diagnoseNativeLoadFailures(nativeAddons, () => readSmartAppControlState());
 
-  if (nativeLoadErrors.length > 0) {
-    const nativeLogger = adapter.createLogger("NativeAddons");
+  whenNativeLoadDiagnosed(
+    nativeLoadDiagnosis,
+    (causes) => {
+      const lines = nativeLoadLogLines(nativeAddons, causes);
 
-    for (const line of nativeLoadErrors) nativeLogger.error(line);
-  }
+      if (lines.length === 0) return;
+
+      const nativeLogger = adapter.createLogger("NativeAddons");
+
+      for (const { level, message } of lines) nativeLogger[level](message);
+    },
+    (err) => adapter.createLogger("NativeAddons").error(`Could not report the native components' load: ${err}`),
+  );
 
   // Watch the main thread for the rest of the run (#1330). A freeze blocks every
   // logger on this thread, so the watchdog's worker appends its report straight
@@ -133,6 +152,7 @@ export function initCore(host: PluginHost): Core {
     bus,
     controller: getController(),
     nativeAddons,
+    nativeLoadDiagnosis,
     features: pluginConfig.featureFlags?.features ?? {},
   };
 

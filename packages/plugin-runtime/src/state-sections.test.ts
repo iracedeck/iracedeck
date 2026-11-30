@@ -16,7 +16,7 @@ import { arch, release } from "node:os";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readBuildInfo } from "./build-info.js";
-import type { NativeAddonStatuses } from "./native-addons.js";
+import type { NativeAddonStatuses, NativeLoadCauses } from "./native-addons.js";
 import { registerStateSections } from "./state-sections.js";
 import type { Core } from "./types.js";
 
@@ -72,20 +72,28 @@ async function startSettingsWith(stored: Record<string, unknown>): Promise<void>
 
 let sdkConnected = false;
 
-/** Both addons loaded natively: the healthy install. */
-const NATIVE_ADDONS: NativeAddonStatuses = { iracing: { kind: "native" }, audio: { kind: "native" } };
+/** Both addons and the rasterizer loaded natively: the healthy install. */
+const NATIVE_ADDONS: NativeAddonStatuses = {
+  iracing: { kind: "native" },
+  audio: { kind: "native" },
+  rasterizer: { kind: "native" },
+};
+
+/** The healthy install's snapshot view. */
+const NATIVE_ADDONS_VIEW = { iracing: { kind: "native" }, audio: { kind: "native" }, rasterizer: { kind: "native" } };
 
 /** The deck host the adapter reports (#1678); the `environment` section carries it. */
 const ADAPTER = { hostApplication: { name: "Stream Deck", version: "7.1.0" } };
 
 /** A `Core` whose controller answers `sdkConnected`, and whose paths are real-looking Windows ones. */
-function createCore(nativeAddons: NativeAddonStatuses = NATIVE_ADDONS): Core {
+function createCore(nativeAddons: NativeAddonStatuses = NATIVE_ADDONS, causes: NativeLoadCauses = {}): Core {
   return {
     adapter: ADAPTER,
     binDir: BIN_DIR,
     logLocation: { kind: "file", path: LOG_PATH },
     controller: { getConnectionStatus: () => sdkConnected },
     nativeAddons,
+    nativeLoadDiagnosis: { causes, settled: new Promise(() => undefined) },
   } as unknown as Core;
 }
 
@@ -133,6 +141,7 @@ describe("registerStateSections (#1387)", () => {
         adapter: ADAPTER,
         controller: { getConnectionStatus },
         nativeAddons: NATIVE_ADDONS,
+        nativeLoadDiagnosis: { causes: {}, settled: Promise.resolve({}) },
       } as unknown as Core);
 
       expect(getConnectionStatus).not.toHaveBeenCalled();
@@ -159,7 +168,7 @@ describe("registerStateSections (#1387)", () => {
         elevationMismatch: false,
         settingsStoreReady: false,
         settingsStoreSource: null,
-        nativeAddons: { iracing: { kind: "native" }, audio: { kind: "native" } },
+        nativeAddons: NATIVE_ADDONS_VIEW,
       });
     });
 
@@ -202,29 +211,59 @@ describe("registerStateSections (#1387)", () => {
     // #1373: a snapshot from a broken install says why its telemetry is empty.
     it("records each native addon's load kind, and a mock's reason", () => {
       registerStateSections(
-        createCore({ iracing: { kind: "mock", reason: "forced" }, audio: { kind: "mock", reason: "platform" } }),
+        createCore({
+          iracing: { kind: "mock", reason: "forced" },
+          audio: { kind: "mock", reason: "platform" },
+          rasterizer: { kind: "disabled" },
+        }),
       );
 
       expect(collect().state.environment).toMatchObject({
-        nativeAddons: { iracing: { kind: "mock", reason: "forced" }, audio: { kind: "mock", reason: "platform" } },
+        nativeAddons: {
+          iracing: { kind: "mock", reason: "forced" },
+          audio: { kind: "mock", reason: "platform" },
+          rasterizer: { kind: "disabled" },
+        },
       });
     });
 
-    it("records a failed load by its kind alone: the load error names the .node path", () => {
+    it("records a failed load by its kind and cause alone: the load error names the .node path (#1694)", () => {
       const error = `${BIN_DIR}\\iracing_native.node is not a valid Win32 application.`;
-      registerStateSections(createCore({ iracing: { kind: "load-failed", error }, audio: { kind: "native" } }));
+      registerStateSections(
+        createCore(
+          {
+            iracing: { kind: "load-failed", error },
+            audio: { kind: "native" },
+            rasterizer: { kind: "load-failed", error },
+          },
+          { iracing: "application-control", rasterizer: "other" },
+        ),
+      );
 
       const collected = collect();
 
-      // toEqual, not toMatchObject: the failed entry holds its kind and nothing else.
+      // toEqual, not toMatchObject: the failed entry holds its kind and cause and nothing else.
       expect((collected.state.environment as Record<string, unknown>).nativeAddons).toEqual({
-        iracing: { kind: "load-failed" },
+        iracing: { kind: "load-failed", cause: "application-control" },
         audio: { kind: "native" },
+        rasterizer: { kind: "load-failed", cause: "other" },
       });
       const json = JSON.stringify(collected);
 
       expect(json).not.toContain("not a valid Win32 application");
       expect(json).not.toContain("someone");
+    });
+
+    it("records a failed load's cause as pending while the diagnosis is out (#1694)", () => {
+      registerStateSections({
+        ...createCore({ ...NATIVE_ADDONS, audio: { kind: "load-failed", error: "quarantined" } }),
+        nativeLoadDiagnosis: { causes: undefined, settled: new Promise(() => undefined) },
+      });
+
+      expect((collect().state.environment as Record<string, unknown>).nativeAddons).toEqual({
+        ...NATIVE_ADDONS_VIEW,
+        audio: { kind: "load-failed", cause: "pending" },
+      });
     });
 
     it("leads the Markdown report with the plugin version and the deck host", () => {
@@ -263,7 +302,7 @@ describe("registerStateSections (#1387)", () => {
         elevationMismatch: true,
         settingsStoreReady: true,
         settingsStoreSource: "file",
-        nativeAddons: { iracing: { kind: "native" }, audio: { kind: "native" } },
+        nativeAddons: NATIVE_ADDONS_VIEW,
       });
     });
 

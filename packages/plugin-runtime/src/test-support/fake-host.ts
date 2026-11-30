@@ -154,7 +154,8 @@ export function createHost(
 /**
  * A whole `Core` over `createHost`, for a step test whose step takes one (#1377):
  * the bus and controller are recorder stubs, the log location a daily folder in
- * the temp dir, and both native addons loaded. `adapter` is the same fake adapter,
+ * the temp dir, both native addons and the rasterizer loaded, and their load
+ * diagnosis settled with nothing to report. `adapter` is the same fake adapter,
  * typed for its `scopes` and listeners.
  */
 export function createFakeCore(extension?: PluginExtension): { core: Core; adapter: FakeAdapter } {
@@ -166,7 +167,8 @@ export function createFakeCore(extension?: PluginExtension): { core: Core; adapt
     logLocation: { kind: "daily", dir: tmpdir() },
     bus: stub("bus"),
     controller: stub("controller"),
-    nativeAddons: { iracing: { kind: "native" }, audio: { kind: "native" } },
+    nativeAddons: { iracing: { kind: "native" }, audio: { kind: "native" }, rasterizer: { kind: "native" } },
+    nativeLoadDiagnosis: { causes: {}, settled: Promise.resolve({}) },
     features: {},
   };
 

@@ -2,8 +2,8 @@
  * Ambient declarations for the build-time platform feature-flag constants that
  * `@rollup/plugin-replace` injects into each plugin bundle (see
  * `.claude/rules/platform-feature-flags.md`). Lives here because plugin-runtime
- * gates `initializeRasterizer` on `__FEATURE_PNG_RASTERIZATION__`, and because
- * this package's program also compiles the bundled `@iracedeck/iracing-actions`
+ * gates the resvg load (#1694) and `initializeRasterizer` on
+ * `__FEATURE_PNG_RASTERIZATION__`, and because this package's program also compiles the bundled `@iracedeck/iracing-actions`
  * sources that gate behind a flag. An ambient `.d.ts` of another package is not
  * part of this program, which is also why each plugin carries its own copy.
  * Mirrors `@iracedeck/iracing-actions/src/platform-features.d.ts`, which the

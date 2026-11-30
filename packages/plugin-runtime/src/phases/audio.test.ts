@@ -28,6 +28,7 @@ vi.mock("@iracedeck/race-engineer-wiring", async () =>
   (await import("../test-support/module-mocks.js")).raceEngineerWiringMock(),
 );
 vi.mock("../actions.js", async () => (await import("../test-support/module-mocks.js")).actionsMock());
+vi.mock("../smart-app-control.js", async () => (await import("../test-support/module-mocks.js")).smartAppControlMock());
 
 describe("initAudio", () => {
   beforeEach(() => resetRecorder());

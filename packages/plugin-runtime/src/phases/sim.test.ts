@@ -28,6 +28,7 @@ vi.mock("@iracedeck/race-engineer-wiring", async () =>
   (await import("../test-support/module-mocks.js")).raceEngineerWiringMock(),
 );
 vi.mock("../actions.js", async () => (await import("../test-support/module-mocks.js")).actionsMock());
+vi.mock("../smart-app-control.js", async () => (await import("../test-support/module-mocks.js")).smartAppControlMock());
 
 /** A track store whose `load` answers `section` and keeps what it was asked. */
 function trackData(section: unknown = null): TrackData & { loads: unknown[] } {
