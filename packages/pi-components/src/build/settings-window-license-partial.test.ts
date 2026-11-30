@@ -117,7 +117,8 @@ describe("settings-window-license.ejs", () => {
 
   it("wraps every pre block and the table in a horizontal-scroll wrapper", () => {
     const html = render();
-    const wrapped = /<div class="sw-lic-scroll">\s*<(pre|table)\b/g;
+    // Focusable, so a keyboard can scroll the block sideways too.
+    const wrapped = /<div class="sw-lic-scroll" tabindex="0">\s*<(pre|table)\b/g;
 
     expect(html.match(/<pre\b/g)).toHaveLength(2);
     expect(html.match(/<table\b/g)).toHaveLength(1);

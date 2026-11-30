@@ -19,7 +19,9 @@
 
   Every preformatted block and the table sit in a `.sw-lic-scroll` wrapper: the
   license texts are hard-wrapped at 80 columns, and a pane narrower than that
-  must scroll the block, not the window. Each `<pre>` opens with a line break
+  must scroll the block, not the window. Each wrapper is focusable
+  (`tabindex="0"`), so a keyboard can scroll it too, in an engine that does not
+  make scroll containers focusable by itself. Each `<pre>` opens with a line break
   before its text: HTML drops one newline right after `<pre>`, so writing it
   always keeps a text that itself starts with a blank line exact.
 
@@ -74,7 +76,7 @@
 <h2>License</h2>
 <p class="sw-sub">The terms iRaceDeck is used under, and the notices for the components it includes — the same files that ship in the plugin folder.</p>
 <div class="sw-license">
-	<div class="sw-lic-scroll"><pre class="sw-lic-pre sw-lic-license">
+	<div class="sw-lic-scroll" tabindex="0"><pre class="sw-lic-pre sw-lic-license">
 <%= __text %></pre></div>
 	<div class="sw-lic-notices">
 <% __notices.forEach(function (block) { -%>
@@ -83,7 +85,7 @@
 <% } else if (block.type === 'paragraph') { -%>
 		<p class="sw-lic-p"><%- block.html %></p>
 <% } else if (block.type === 'table') { -%>
-		<div class="sw-lic-scroll">
+		<div class="sw-lic-scroll" tabindex="0">
 			<table class="sw-lic-table">
 				<thead>
 					<tr>
@@ -104,7 +106,7 @@
 			</table>
 		</div>
 <% } else if (block.type === 'pre') { -%>
-		<div class="sw-lic-scroll"><pre class="sw-lic-pre">
+		<div class="sw-lic-scroll" tabindex="0"><pre class="sw-lic-pre">
 <%= block.text %></pre></div>
 <% } -%>
 <% }); -%>
