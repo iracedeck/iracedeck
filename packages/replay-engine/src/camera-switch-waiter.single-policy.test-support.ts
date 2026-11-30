@@ -101,7 +101,8 @@
  * name is another key, a `const` holding a name is that name, an import's two
  * names are one), a member its object's binding and the member's name
  * (`KEYS.next`, `KEYS["next"]`, `KEYS[direction]`). A name assigned again
- * anywhere, a member the same function body writes, and a key that is
+ * anywhere, an import from outside the scanned files nothing shows to be a
+ * `const`, a member the same function body writes, and a key that is
  * neither (a call's result, a conditional, a member read off `this`) fail:
  * the scan cannot say the note and the tap read the same key, so a key held
  * on the action itself is read into a `const` first. A member written by another function
@@ -239,9 +240,11 @@ export interface CameraScan {
    * turn. Another action's io, of another shape, is not judged; one the scan
    * cannot tell apart is, and so is one whose object literal is only a part
    * of the io where it is written (spread, retyped by an assertion, handed
-   * to `Object.assign`, or held by a name some file does that to). An io
-   * put together out of that sight (a function's result spread into it, a
-   * member assigned to it later) is followed only as far as its type says.
+   * to `Object.assign`), or reaches such a use from elsewhere: returned by
+   * the function whose result is spread, passed in as the parameter that
+   * is, stored in the field that is. An io put together out of that sight
+   * (through an anonymous callback's parameter, a destructuring or a
+   * container) is followed only as far as its type says.
    * A send that reaches no tap is reported, never passed. Each tap must call the note with the same key, by its binding,
    * before it on every path through the same function body.
    */
@@ -2580,13 +2583,35 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
       return `#${id}`;
     };
     /**
+     * Whether an import the scan cannot follow into a scanned file names
+     * something its module cannot assign again, by the checker: a `const`, a
+     * function, a class or an enum. One it cannot resolve at all (a
+     * package's) is not shown to be.
+     */
+    const isConstOutside = (alias: ts.Symbol): boolean => {
+      const declarations = checker.getAliasedSymbol(alias).declarations ?? [];
+
+      return (
+        declarations.length > 0 &&
+        declarations.every(
+          (declaration) =>
+            (ts.isVariableDeclaration(declaration) && (declaration.parent.flags & ts.NodeFlags.Const) !== 0) ||
+            ts.isFunctionDeclaration(declaration) ||
+            ts.isClassDeclaration(declaration) ||
+            ts.isEnumDeclaration(declaration),
+        )
+      );
+    };
+    /**
      * The binding a key expression reads (#1805), so a note and a tap are
      * held to the same key by what they read, not by how it is written:
      * - a name is its declaration, an import the export it names, so a
      *   block's own `const` of an outer name is another key and an import's
      *   two names are one; a `const` holding a name (`const key = settingKey`)
      *   is that name's binding. A name assigned again anywhere can change
-     *   between the note and the tap, so the scan cannot say (`unsure`);
+     *   between the note and the tap, so the scan cannot say (`unsure`); so
+     *   can an import from outside the scanned files, unless the checker
+     *   shows it a `const` ({@link isConstOutside});
      * - a member (`KEYS.next`, `KEYS["next"]`, `KEYS[direction]`) is its
      *   object's binding and the member's name, or the index's binding;
      * - anything else (a call, a conditional, a template) is `unsure`: two
@@ -2600,7 +2625,16 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
         if (named === undefined) return { unsure: UNFOLLOWED };
 
-        const symbol = importTargetOf(named) ?? named;
+        const target = importTargetOf(named);
+
+        // An import from outside the scanned files: a `let` its module assigns again reads as a plain name here.
+        if (target === undefined && (named.flags & ts.SymbolFlags.Alias) !== 0 && !isConstOutside(named)) {
+          return {
+            unsure: "it is imported from outside the scanned files, where nothing shows it is not assigned again",
+          };
+        }
+
+        const symbol = target ?? named;
 
         if (isAssignedAgain(symbol)) {
           return { unsure: "it is assigned again, so its value can change between the two" };
@@ -2790,75 +2824,202 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
       }
     }
 
-    /** Whether `node` is retyped where it stands: under an `as` or `<T>` assertion other than `as const`. */
-    const isRetyped = (node: ts.Node): boolean => {
-      for (let current = node; current.parent !== undefined && current !== outermost(node); current = current.parent) {
-        const wrapper = current.parent;
-
-        if (
-          (ts.isAsExpression(wrapper) || ts.isTypeAssertionExpression(wrapper)) &&
-          !ts.isConstTypeReference(wrapper.type)
-        ) {
-          return true;
-        }
-      }
-
-      return false;
-    };
-    /** Whether `node` is made a part of another object where it stands: spread, retyped, or handed to `Object.assign`. */
-    const isUsedAsPart = (node: ts.Node): boolean => {
-      if (isRetyped(node)) return true;
-
-      const parent = outermost(node).parent;
-
-      if (ts.isSpreadAssignment(parent) || ts.isSpreadElement(parent)) return true;
-
-      return ts.isCallExpression(parent) && /^Object\s*\.\s*assign$/.test(textOf(unwrap(parent.expression)));
-    };
-    let partSymbols: Set<ts.Symbol> | undefined;
-    let partMemberNames: Set<string> | undefined;
+    let partLiterals: Set<ts.ObjectLiteralExpression> | undefined;
     /**
-     * Whether an object literal may be only a part of the object that is
-     * used: itself spread, retyped by an assertion or handed to
-     * `Object.assign`, or held by a variable, field or property some file
-     * does that to (a variable by its binding, a member by its name). Its own
-     * type then says nothing about what it can stand behind.
+     * The object literals that may be only a part of the object that is used
+     * (#1805): each expression some file spreads, retypes by an `as` or
+     * `<T>` assertion other than `as const`, or hands to `Object.assign`,
+     * traced back to the literals it can hold. A name is traced to what it
+     * was declared with, a parameter to the arguments its function's calls
+     * pass it (a constructor's to its `new` and `super` calls), a member to
+     * what its declaration holds and what is assigned to it (by its symbol,
+     * by its name where the checker has none), a call to what its functions
+     * return, or to its arguments where the scan cannot see the function, and
+     * a conditional or `??` / `||` / `&&` to both sides. So a literal a
+     * function returns, or one passed in or stored, counts when that result,
+     * parameter or field is what gets spread. Out of its sight: a part that
+     * comes through an anonymous callback's parameter, a destructuring or a
+     * container (an array's element, a `Map`'s value).
      */
+    const findPartLiterals = (): Set<ts.ObjectLiteralExpression> => {
+      const literals = new Set<ts.ObjectLiteralExpression>();
+      const traced = new Set<ts.Node>();
+      const tracedSymbols = new Set<ts.Symbol>();
+      const tracedNames = new Set<string>();
+      const pending: ts.Node[] = [];
+      const news: ts.NewExpression[] = [];
+      const superCalls: ts.CallExpression[] = [];
+      /** What each member name is declared with or assigned: an initializer, a parameter property, an assigned value. */
+      const heldByName = new Map<string, { readonly value: ts.Node; readonly member?: ts.Node }[]>();
+      const collect = (node: ts.Node): void => {
+        if (ts.isSpreadAssignment(node) || ts.isSpreadElement(node)) pending.push(node.expression);
+        else if (
+          (ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) &&
+          !ts.isConstTypeReference(node.type)
+        ) {
+          pending.push(node.expression);
+        } else if (ts.isNewExpression(node)) news.push(node);
+        else if (ts.isCallExpression(node)) {
+          if (node.expression.kind === ts.SyntaxKind.SuperKeyword) superCalls.push(node);
+          else if (/^Object\s*\.\s*assign$/.test(textOf(unwrap(node.expression)))) pending.push(...node.arguments);
+        } else if (
+          (ts.isPropertyDeclaration(node) || ts.isPropertyAssignment(node)) &&
+          node.initializer !== undefined
+        ) {
+          const name = propertyNameText(node.name);
+
+          if (name !== undefined) append(heldByName, name, { value: node.initializer });
+        } else if (ts.isShorthandPropertyAssignment(node)) append(heldByName, node.name.text, { value: node.name });
+        else if (ts.isParameter(node) && ts.isConstructorDeclaration(node.parent) && ts.isIdentifier(node.name)) {
+          if (ts.isParameterPropertyDeclaration(node, node.parent)) append(heldByName, node.name.text, { value: node });
+        } else if (
+          ts.isBinaryExpression(node) &&
+          node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+          ts.isPropertyAccessExpression(unwrap(node.left))
+        ) {
+          const member = (unwrap(node.left) as ts.PropertyAccessExpression).name;
+
+          append(heldByName, member.text, { value: node.right, member });
+        }
+
+        ts.forEachChild(node, collect);
+      };
+
+      for (const { file } of files) collect(file);
+
+      /** Whether `created` runs `cls`'s constructor: it names the class, or a subclass with no constructor of its own. */
+      const constructs = (created: ts.NewExpression, cls: ts.ClassLikeDeclaration): boolean => {
+        const callee = unwrap(created.expression);
+        const named = ts.isIdentifier(callee)
+          ? valueSymbolOf(checker, callee)
+          : ts.isPropertyAccessExpression(callee)
+            ? checker.getSymbolAtLocation(callee.name)
+            : undefined;
+        const symbol = named === undefined ? undefined : (importTargetOf(named) ?? named);
+        const declarations = symbol?.declarations ?? [];
+
+        // A class the checker cannot name: by its text, so the blind spot errs towards a part.
+        if (declarations.length === 0) return cls.name !== undefined && textOf(callee).endsWith(cls.name.text);
+
+        return declarations.some(
+          (declaration) =>
+            declaration === cls ||
+            (ts.isClassLike(declaration) &&
+              mayDerive(declaration, cls) &&
+              !declaration.members.some(ts.isConstructorDeclaration)),
+        );
+      };
+      const traceParameter = (parameter: ts.ParameterDeclaration): void => {
+        const fn = parameter.parent;
+        const index = fn.parameters.indexOf(parameter);
+        const argumentOf = (call: ts.CallExpression | ts.NewExpression): void => {
+          const argument = call.arguments?.[index];
+
+          if (argument !== undefined) pending.push(argument);
+        };
+
+        if (ts.isConstructorDeclaration(fn)) {
+          const cls = fn.parent;
+
+          for (const created of news) if (constructs(created, cls)) argumentOf(created);
+
+          for (const call of superCalls) {
+            let owner: ts.Node | undefined = call.parent;
+
+            while (owner !== undefined && !ts.isClassLike(owner)) owner = owner.parent;
+
+            if (owner !== undefined && owner !== cls && mayDerive(owner, cls)) argumentOf(call);
+          }
+        } else if (defOf.has(fn)) {
+          for (const call of callsOf(fn)) argumentOf(call);
+        }
+      };
+      const traceSymbol = (symbol: ts.Symbol): void => {
+        if (tracedSymbols.has(symbol)) return;
+
+        tracedSymbols.add(symbol);
+
+        for (const declaration of symbol.declarations ?? []) {
+          if (ts.isParameter(declaration)) traceParameter(declaration);
+          else if (ts.isShorthandPropertyAssignment(declaration)) pending.push(declaration.name);
+          else if (
+            (ts.isVariableDeclaration(declaration) ||
+              ts.isPropertyDeclaration(declaration) ||
+              ts.isPropertyAssignment(declaration)) &&
+            declaration.initializer !== undefined
+          ) {
+            pending.push(declaration.initializer);
+          }
+        }
+      };
+      const traceMember = (name: ts.MemberName | undefined, text: string): void => {
+        const symbol = name === undefined ? undefined : checker.getSymbolAtLocation(name);
+        const declared = (symbol?.declarations ?? []).filter(
+          (declaration) =>
+            ts.isParameter(declaration) ||
+            ts.isPropertyDeclaration(declaration) ||
+            ts.isPropertyAssignment(declaration) ||
+            ts.isShorthandPropertyAssignment(declaration),
+        );
+
+        // A member the checker resolves to its declarations: those, and what is assigned to that same member.
+        if (symbol !== undefined && declared.length > 0 && declared.length === symbol.declarations?.length) {
+          traceSymbol(symbol);
+
+          for (const held of heldByName.get(text) ?? []) {
+            if (held.member !== undefined && checker.getSymbolAtLocation(held.member) === symbol)
+              pending.push(held.value);
+          }
+
+          return;
+        }
+
+        if (tracedNames.has(text)) return;
+
+        tracedNames.add(text);
+
+        for (const held of heldByName.get(text) ?? []) pending.push(held.value);
+      };
+
+      for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
+        if (traced.has(node)) continue;
+
+        traced.add(node);
+
+        if (ts.isParameter(node)) {
+          traceParameter(node);
+          continue;
+        }
+
+        const value = unwrap(node as ts.Expression);
+
+        if (ts.isObjectLiteralExpression(value)) literals.add(value);
+        else if (ts.isIdentifier(value)) {
+          const named = valueSymbolOf(checker, value);
+
+          if (named !== undefined) traceSymbol(importTargetOf(named) ?? named);
+        } else if (ts.isPropertyAccessExpression(value)) traceMember(value.name, value.name.text);
+        else if (ts.isElementAccessExpression(value)) {
+          const index = unwrap(value.argumentExpression);
+
+          if (ts.isStringLiteralLike(index)) traceMember(undefined, index.text);
+        } else if (ts.isCallExpression(value)) {
+          const defs = calleeDefs(value);
+
+          if (defs.length === 0) pending.push(...value.arguments);
+          else for (const def of defs) pending.push(...returnsOf(def));
+        } else if (ts.isConditionalExpression(value)) pending.push(value.whenTrue, value.whenFalse);
+        else if (ts.isBinaryExpression(value)) pending.push(value.left, value.right);
+        else if (ts.isAwaitExpression(value)) pending.push(value.expression);
+      }
+
+      return literals;
+    };
+    /** Whether an object literal may be only a part of the object that is used: its own type then says nothing. */
     const mayBePart = (literal: ts.ObjectLiteralExpression): boolean => {
-      if (partSymbols === undefined || partMemberNames === undefined) {
-        partSymbols = new Set();
-        partMemberNames = new Set();
+      partLiterals ??= findPartLiterals();
 
-        for (const id of identifiers) {
-          if (!isReference(id) || !isUsedAsPart(id)) continue;
-
-          const symbol = valueSymbolOf(checker, id);
-
-          if (symbol !== undefined) partSymbols.add(symbol);
-        }
-
-        for (const use of memberUses) {
-          if (isUsedAsPart(use.node)) partMemberNames.add(use.name);
-        }
-      }
-
-      if (isUsedAsPart(literal)) return true;
-
-      const holder = outermost(literal).parent;
-
-      if (ts.isVariableDeclaration(holder) && ts.isIdentifier(holder.name)) {
-        const symbol = checker.getSymbolAtLocation(holder.name);
-
-        return symbol !== undefined && partSymbols.has(symbol);
-      }
-
-      if (ts.isPropertyDeclaration(holder) || ts.isPropertyAssignment(holder)) {
-        const name = propertyNameText(holder.name);
-
-        return name !== undefined && partMemberNames.has(name);
-      }
-
-      return false;
+      return partLiterals.has(literal);
     };
 
     /**

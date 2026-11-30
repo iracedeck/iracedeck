@@ -1795,6 +1795,110 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
           expect(judgedWith(built(`${part} as const`))).toEqual([HOST]);
         });
 
+        it("judges plumbing whose literal reaches the io from where it is not written: returned, passed in, stored, then spread", () => {
+          // The second read's shape (#1805): the literal with the plumbing is a function's result, an argument or a
+          // constructor's, and what is spread is that call, parameter or field. Each use of a part is traced back
+          // to the literals it can hold.
+          const part = `{ tapBinding: (settingKey: string) => this.tapBinding(settingKey) }`;
+          const BASE = `{ tapBinding(key: string): unknown }`;
+          const judgedWith = (file: string): string[] =>
+            judged({ ...X, "actions/x/host.ts": host("Host", X_HOST, NOTED), "actions/y/built.ts": file });
+          const HOST = "actions/x/host.ts:7 tapBinding true";
+          const returned =
+            `export class Built {\n` +
+            `  private makeBase(): ${BASE} {\n` +
+            `    return ${part};\n` +
+            `  }\n` +
+            `  readonly io = { ...this.makeBase(), action: "x" as const };\n` +
+            `}\n`;
+          const throughConst =
+            `export class Built {\n` +
+            `  private makeBase = (): ${BASE} => (${part});\n` +
+            `  make(): unknown {\n` +
+            `    const base = this.makeBase();\n` +
+            `    return { ...base, action: "x" as const };\n` +
+            `  }\n` +
+            `}\n`;
+          const passedIn =
+            `const build = (base: ${BASE}) => ({ ...base, action: "x" as const });\n` +
+            `export class Built {\n` +
+            `  readonly io = build(${part});\n` +
+            `}\n`;
+          const stored =
+            `class Wrap {\n` +
+            `  constructor(private readonly base: ${BASE}) {}\n` +
+            `  io(): unknown {\n` +
+            `    return { ...this.base, action: "x" as const };\n` +
+            `  }\n` +
+            `}\n` +
+            `export class Built {\n` +
+            `  readonly wrap = new Wrap(${part});\n` +
+            `}\n`;
+          const assigned =
+            `class Wrap {\n` +
+            `  private base: ${BASE} | undefined;\n` +
+            `  take(base: ${BASE}): void {\n` +
+            `    this.base = base;\n` +
+            `  }\n` +
+            `  io(): unknown {\n` +
+            `    return { ...this.base, action: "x" as const };\n` +
+            `  }\n` +
+            `}\n` +
+            `export class Built {\n` +
+            `  readonly wrap = new Wrap();\n` +
+            `  start(): void {\n` +
+            `    this.wrap.take(${part});\n` +
+            `  }\n` +
+            `}\n`;
+          const chosen = `export class Built {\n  readonly io = { ...(Date.now() > 0 ? ${part} : undefined), action: "x" as const };\n}\n`;
+          const outside =
+            `import { merge } from "@iracedeck/elsewhere";\n` +
+            `export class Built {\n` +
+            `  readonly io = merge(${part}, { action: "x" as const }) as unknown;\n` +
+            `}\n`;
+
+          expect({
+            returned: judgedWith(returned),
+            throughConst: judgedWith(throughConst),
+            passedIn: judgedWith(passedIn),
+            stored: judgedWith(stored),
+            assigned: judgedWith(assigned),
+            chosen: judgedWith(chosen),
+            outside: judgedWith(outside),
+          }).toEqual({
+            returned: [HOST, "actions/y/built.ts:3 tapBinding false"],
+            throughConst: [HOST, "actions/y/built.ts:2 tapBinding false"],
+            passedIn: [HOST, "actions/y/built.ts:3 tapBinding false"],
+            stored: [HOST, "actions/y/built.ts:8 tapBinding false"],
+            assigned: [HOST, "actions/y/built.ts:13 tapBinding false"],
+            chosen: [HOST, "actions/y/built.ts:2 tapBinding false"],
+            outside: [HOST, "actions/y/built.ts:3 tapBinding false"],
+          });
+        });
+
+        it("leaves alone a literal of another shape that is passed in or returned whole, and never made a part of anything", () => {
+          // The shape of every other action's dial host in the real sources: a constructor's argument, kept whole.
+          const whole = `{ action: "other" as const, tapBinding: (settingKey: string) => this.tapBinding(settingKey) }`;
+          const kept =
+            `class Surface {\n` +
+            `  constructor(private readonly host: { readonly action: "other"; tapBinding(key: string): unknown }) {}\n` +
+            `  turn(): unknown {\n` +
+            `    return this.host.tapBinding("ordinaryKey");\n` +
+            `  }\n` +
+            `}\n` +
+            `export class Other {\n` +
+            `  readonly surface = new Surface(${whole});\n` +
+            `  make() {\n` +
+            `    return ${whole};\n` +
+            `  }\n` +
+            `  readonly made = this.make();\n` +
+            `}\n`;
+
+          expect(
+            judged({ ...X, "actions/x/host.ts": host("Host", X_HOST, NOTED), "actions/x/other.ts": kept }),
+          ).toEqual(["actions/x/host.ts:7 tapBinding true"]);
+        });
+
         it("follows plumbing held under another name: a property holding a method", () => {
           const forwarding =
             `import { noteCameraKeyTap } from "../../note.js";\n` +
@@ -2229,6 +2333,55 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
             "indexed: noted",
             "snapshot: noted",
           ]);
+        });
+
+        it("fails a key imported from outside the scanned files: nothing shows it is not assigned again there", () => {
+          // The second read's shape (#1805): a `let` another module exports and reassigns reads as a plain name
+          // here. `CAR_CYCLE_BINDING_KEYS` from a package is one such, and a const holding it follows it nowhere.
+          const outside = (body: string): string =>
+            `${WAITER_IMPORT}import { CAR_CYCLE_BINDING_KEYS, setKey } from "@iracedeck/elsewhere";\n` +
+            `import { noteCameraKeyTap } from "./note.js";\n` +
+            `export class Action {\n` +
+            `  press(): void {\n` +
+            `    void requestCameraSwitch(() => {\n${body}    }, ${OPTS});\n` +
+            `  }\n` +
+            `}\n`;
+          const whyOf = (body: string): (string | undefined)[] =>
+            tapsOf({ "a.ts": outside(body) }).map((tap) => (tap.noted ? "noted" : tap.why));
+          const imported =
+            "it is imported from outside the scanned files, where nothing shows it is not assigned again";
+
+          expect(
+            whyOf(
+              `      const key = CAR_CYCLE_BINDING_KEYS;\n` +
+                `      noteCameraKeyTap(key);\n` +
+                `      setKey("other");\n` +
+                `      return this.tapBinding(CAR_CYCLE_BINDING_KEYS);\n`,
+            ),
+          ).toEqual([unsure("CAR_CYCLE_BINDING_KEYS", imported)]);
+          expect(
+            whyOf(
+              `      noteCameraKeyTap(CAR_CYCLE_BINDING_KEYS);\n` +
+                `      setKey("other");\n` +
+                `      return this.tapBinding(CAR_CYCLE_BINDING_KEYS);\n`,
+            ),
+          ).toEqual([unsure("CAR_CYCLE_BINDING_KEYS", imported)]);
+          // Read off a table of the outside module: the table's name is the import, and as unsure.
+          expect(
+            whyOf(
+              `      noteCameraKeyTap(CAR_CYCLE_BINDING_KEYS.next);\n` +
+                `      return this.tapBinding(CAR_CYCLE_BINDING_KEYS.next);\n`,
+            ),
+          ).toEqual([unsure("CAR_CYCLE_BINDING_KEYS.next", imported)]);
+          // A const that read it once is its own binding: the note and the tap of that const are one key.
+          expect(
+            whyOf(
+              `      const key = CAR_CYCLE_BINDING_KEYS;\n` +
+                `      noteCameraKeyTap(key);\n` +
+                `      setKey("other");\n` +
+                `      return this.tapBinding(key);\n`,
+            ),
+          ).toEqual(["noted"]);
         });
 
         it("passes a member another function writes: only a write in the tap's own body is in sight", () => {
