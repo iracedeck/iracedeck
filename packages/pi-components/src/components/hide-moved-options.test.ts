@@ -4,8 +4,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BOOTSTRAP_TIMEOUT_MS } from "../settings-channel/router.js";
-import { effectiveValue, hideMovedOptions, installHideMovedOptions } from "./hide-moved-options.js";
+import {
+  effectiveValue,
+  FIRST_SETTINGS_WAIT_MS,
+  hideMovedOptions,
+  installHideMovedOptions,
+} from "./hide-moved-options.js";
 
 /**
  * The helper is tested against the REAL `sdpi-select`, loaded from the
@@ -456,7 +460,7 @@ describe("the lock while the settings are unknown", () => {
 
     try {
       hideMovedOptions(el, {}, late);
-      vi.advanceTimersByTime(BOOTSTRAP_TIMEOUT_MS - 1);
+      vi.advanceTimersByTime(FIRST_SETTINGS_WAIT_MS - 1);
       expect(el.hasAttribute("disabled")).toBe(true);
 
       vi.advanceTimersByTime(1);
