@@ -12,7 +12,7 @@ It reads the rest of the plugin through two interfaces it declares, so it import
 - `recorder.ts` — `UsageRecorder`: today's aggregate, the live contexts, the session length key field, the trait tallies, the UTC day roll.
 - `session-capture.ts` — `SessionCapture` over `UsageSim`, the pure `finishSession`, `OpenSessionSchema`, the exhaustive `WIRE_KIND` / `WIRE_EVENT_TYPE` maps.
 - `day-aggregate.ts` — `DayAggregateSchema` and helpers; `trait-tallies.ts` — `TraitTalliesSchema`, `tallySession`, `deriveTraits`.
-- `seal.ts` — `sealDay(aggregate, inputs)`, `reportedMinutes`, `bindingStateOf`, `actionSettingsHistogram`, `truncateToCaps`, `readSealInputs`.
+- `seal.ts` — `sealDay(aggregate, inputs)`, `reportedMinutes`, `bindingStateOf`, `actionSettingsHistogram`, `truncateToCaps`, `readSealInputs(sources, sim, settings, state)`: the global settings come through the service's `UsageSettingsPort`, the same port as consent, never a `UsageSources` member.
 - `device-model.ts` — `<host>:<model>` slugs; `time.ts` — the injected `Clock` and the UTC day and ISO week helpers.
 - `usage-data-service.ts` — `createUsageData(options)` → `{ recorder, service }`, `USAGE_DATA_SCOPE`, the timer constants.
 - `usage-file.ts` — `usage-data.json`: `UsageFileSchema`, `resolveUsageDataPath`, `usageFileProblem` (the store's `validate`), the field-by-field `parseUsageFile`, retired-id pruning (`retireId`, `pruneRetiredIds`).

@@ -115,7 +115,6 @@ describe("buildUsageSources (#1814)", () => {
       "onBoundaryReport",
       "onCalloutStarted",
       "onWarningRaised",
-      "readGlobalSettings",
       "warningIds",
     ]);
 
@@ -214,15 +213,6 @@ describe("buildUsageSources (#1814)", () => {
       ["boundary", onBoundary],
       ["warning", onWarning],
     ]);
-  });
-
-  it("reads the global settings from the cache at each call", () => {
-    const settings = [{ a: 1 }, { a: 2 }];
-    implement("getGlobalSettings", () => settings.shift());
-    const { core } = createFakeCore();
-    const sources = buildUsageSources(core, fakeInput(), fakeVoicePacks());
-
-    expect([sources.readGlobalSettings(), sources.readGlobalSettings()]).toEqual([{ a: 1 }, { a: 2 }]);
   });
 
   it("hands on the assembled warning ids", () => {

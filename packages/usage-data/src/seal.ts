@@ -55,6 +55,7 @@ import {
 import type { z } from "zod";
 
 import type { DayAggregate } from "./day-aggregate.js";
+import type { UsageSettingsPort } from "./settings-port.js";
 import { deriveTraits, type TraitTallies } from "./trait-tallies.js";
 import type { UsageSim, UsageSources } from "./types.js";
 
@@ -184,7 +185,7 @@ export function actionSettingsHistogram(contextSettings: DayAggregate["contextSe
 export interface SealInputs {
   readonly installId: string;
   readonly build: BuildInfoV1;
-  /** `UsageSources.readGlobalSettings()` at the moment of sealing. */
+  /** `UsageSettingsPort.read()` at the moment of sealing: parsed, passthrough keys (the bindings) kept. */
   readonly globalSettings: Readonly<Record<string, unknown>>;
   readonly bindingKeys: readonly string[];
   /** `UsageSources.classifyVoice()` at the moment of sealing. */
@@ -196,16 +197,21 @@ export interface SealInputs {
   readonly logger?: ILogger;
 }
 
-/** The {@link SealInputs} read now from the sources and the sim. */
+/**
+ * The {@link SealInputs} read now from the sources, the sim and the global
+ * settings, which the service reads through the same port its consent state
+ * does.
+ */
 export function readSealInputs(
   sources: UsageSources,
   sim: Pick<UsageSim, "getUnitSystem">,
+  settings: Pick<UsageSettingsPort, "read">,
   state: { readonly installId: string; readonly traits: TraitTallies; readonly logger?: ILogger },
 ): SealInputs {
   return {
     installId: state.installId,
     build: sources.build,
-    globalSettings: sources.readGlobalSettings(),
+    globalSettings: settings.read(),
     bindingKeys: sources.bindingKeys,
     voicePack: sources.classifyVoice(),
     displayUnits: sim.getUnitSystem(),

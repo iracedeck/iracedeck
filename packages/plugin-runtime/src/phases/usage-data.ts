@@ -22,7 +22,6 @@ import { getPluginPlatform, getPluginVersion } from "@iracedeck/deck-core";
 import { CAMERA_CATALOG_REJECTED_WARNING_ID, ELEVATION_WARNING_ID } from "@iracedeck/deck-iracing";
 import { observeBoundaryReports } from "@iracedeck/logger";
 import {
-  getGlobalSettings,
   onWarningRaised,
   resolveActiveRaceEngineerVoice,
   resolveSettingsStorePath,
@@ -125,7 +124,6 @@ export function buildUsageSources(
     onBoundaryReport: (listener) => observeBoundaryReports(listener),
     warningIds: USAGE_WARNING_IDS,
     onWarningRaised: (listener) => onWarningRaised(listener),
-    readGlobalSettings: () => getGlobalSettings(),
   };
 }
 

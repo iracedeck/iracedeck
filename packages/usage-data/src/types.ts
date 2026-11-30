@@ -103,10 +103,4 @@ export interface UsageSources {
   readonly warningIds: readonly string[];
   /** `@iracedeck/settings`' `onWarningRaised`. */
   onWarningRaised(listener: (id: string) => void): () => void;
-  /**
-   * The global settings as the cache holds them (`getGlobalSettings()`):
-   * parsed by `GlobalSettingsSchema`, passthrough keys (the bindings) kept.
-   * Read at seal.
-   */
-  readGlobalSettings(): Readonly<Record<string, unknown>>;
 }

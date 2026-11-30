@@ -422,7 +422,7 @@ describe("sealDay — the packing size", () => {
 });
 
 describe("readSealInputs", () => {
-  it("reads every seal input from the sources and the sim at the moment it is called", () => {
+  it("reads every seal input from the sources, the sim and the settings port at the moment it is called", () => {
     const classifyVoice = vi.fn(() => "custom");
     const readGlobalSettings = vi.fn(() => ({ a: 1 }));
     const sources = {
@@ -430,11 +430,15 @@ describe("readSealInputs", () => {
       nativeAddons: inputs().nativeAddons,
       bindingKeys: ["k"],
       classifyVoice,
-      readGlobalSettings,
     } as unknown as UsageSources;
     const traits = createTraitTallies();
 
-    const read = readSealInputs(sources, { getUnitSystem: () => "imperial" }, { installId: INSTALL_ID, traits });
+    const read = readSealInputs(
+      sources,
+      { getUnitSystem: () => "imperial" },
+      { read: readGlobalSettings },
+      { installId: INSTALL_ID, traits },
+    );
 
     expect(read).toMatchObject({
       installId: INSTALL_ID,

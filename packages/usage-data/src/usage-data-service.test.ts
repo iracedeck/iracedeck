@@ -349,6 +349,20 @@ describe("the day (§5.5)", () => {
     expect(h.file().today?.date).toBe(TODAY);
   });
 
+  it("a seal reads the global settings through the settings port", async () => {
+    const stale = createDayAggregate("2026-11-27");
+    const h = harness({
+      settings: { ...ON, debugLogging: true },
+      file: { installId: ID_A, today: stale },
+    });
+
+    await h.start();
+
+    const [report] = h.file().queue.installReports;
+
+    expect(report.settings).toMatchObject({ debugLogging: true });
+  });
+
   it("today's aggregate found at start continues", async () => {
     const day = { ...createDayAggregate(TODAY), minutes: { plugin: 7, sim: 0 } };
     const h = harness({ settings: ON, file: { installId: ID_A, today: day } });

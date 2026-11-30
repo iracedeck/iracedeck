@@ -511,7 +511,7 @@ class Service implements UsageDataService {
 
     const report: InstallReportV1 | null = sealDay(
       day,
-      readSealInputs(this.sources, this.sim, {
+      readSealInputs(this.sources, this.sim, this.settings, {
         installId: this.state.installId,
         traits: this.recorder.traits,
         logger: this.logger,
@@ -784,7 +784,11 @@ class Service implements UsageDataService {
 
     const report = sealDay(
       this.recorder.aggregate,
-      readSealInputs(this.sources, this.sim, { installId, traits: this.recorder.traits, logger: this.logger }),
+      readSealInputs(this.sources, this.sim, this.settings, {
+        installId,
+        traits: this.recorder.traits,
+        logger: this.logger,
+      }),
     );
 
     if (report === null) return;
@@ -903,7 +907,7 @@ class Service implements UsageDataService {
     try {
       today = sealDay(
         this.recorder.aggregate,
-        readSealInputs(this.sources, this.sim, {
+        readSealInputs(this.sources, this.sim, this.settings, {
           installId: this.state.installId,
           traits: this.recorder.traits,
           logger: this.logger,

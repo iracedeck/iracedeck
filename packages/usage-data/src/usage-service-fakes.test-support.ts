@@ -162,7 +162,6 @@ export function createFakeSources(): FakeSources {
     onBoundaryReport: () => () => {},
     warningIds: [],
     onWarningRaised: () => () => {},
-    readGlobalSettings: () => GlobalSettingsSchema.parse({}),
     callout: (id) => callouts.forEach((listener) => listener(id)),
   };
 }
