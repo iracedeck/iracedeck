@@ -85,7 +85,8 @@ Added 2026-11-30, found by #1694's lead on master `a39b1c61d`. All three plugins
 - **`initInput` catches it as today:** rasterization stays off and the adapters send SVG, so keys still draw.
 - **The warn line carries decision 1's cause**, e.g. `PNG rasterization disabled (blocked by Windows application control): <error>`, from the same classifier.
 - **The Telemetry Snapshot's environment section** records the rasterizer's status and cause, beside the two addons.
-- **Whether a banner shows** for a blocked rasterizer is Niklas's call (a user-visible message); the lead's recommendation is none, because keys still render through the SVG fallback. If he wants one, it is a third `_warnings` id, `native-addon-rasterizer`, with decision 2's application-control wording.
+- **A blocked rasterizer shows a banner** (Niklas, 2026-11-30: "I think we should let the users know that Windows is blocking it. There's a good chance that Windows is blocking something else too."): a third `_warnings` id, `native-addon-rasterizer`, with decision 2's application-control wording, in the Settings window and the Property Inspector.
+- **The cause reaches #1814's usage data.** #1814's `nativeAddons` field reports each component's load kind, including a `blocked` kind and a `rasterizer` entry. Whichever of #1694 and #1814 merges second maps decision 1's `application-control` cause to `blocked` in `plugin-runtime`'s `usageNativeAddons()`, for all three components (the two addons and the rasterizer, whose lazy load reaches `initInput`'s catch).
 
 This also turns any resvg load failure, not only a policy block, from a dead plugin into a logged fallback.
 

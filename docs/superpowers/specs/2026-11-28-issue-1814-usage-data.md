@@ -136,7 +136,7 @@ At most 8 install reports and 100 session reports; the whole body at most 256 Ki
 | `bindings` | Per known binding key, `unbound` / `keyboard` / `simhub` |
 | `voicePack` | `<pack>::<voice>` when the active voice is from the official catalog or the bundled pack, otherwise `custom`; `none` when the Race Engineer has never had a voice |
 | `displayUnits` | `metric` / `imperial` / `unknown`, the sim's last reported choice through `UsageSim.getUnitSystem()` (`UnitSystem`, `app-constants`' `display-units.ts`) |
-| `nativeAddons` | The load kind of each native addon (`Core.nativeAddons`, #1373), never an error text |
+| `nativeAddons` | One entry per native component, `iracing`, `audio` and `rasterizer`, each with its load kind: `native`, `mock`, `load-failed`, `blocked` (Windows application control, from #1694's classifier) or `disabled` (the build turned it off); never an error text. Amended 2026-11-30: Niklas wants a Windows block to be visible in the usage data |
 | `errors` | Per code-owned kind, a count (section 5.6) |
 
 "Days active" is not a field: it is the number of report rows per install, which the server can count.
@@ -343,7 +343,7 @@ The accordion says what is pending: "Deletion requested: it will be sent when ir
 | `UsageSources` member | Filled by `initUsageData` from |
 | --- | --- |
 | `build` | `readBuildInfo(adapter)` |
-| `nativeAddons` | `Core.nativeAddons` kinds |
+| `nativeAddons` | `Core.nativeAddons` kinds, plus the rasterizer's from `initInput`'s outcome; `blocked` from #1694's cause, mapped in `usageNativeAddons()` by whichever of #1694 and #1814 merges second |
 | `bindingKeys` | `iracing-actions`' `key-bindings.json` list |
 | `classifyVoice()` | the voice-pack service and catalog: `<pack>::<voice>`, `custom` or `none` |
 | `calloutIds`, `onCalloutStarted` | the registered catalog's contract ids and the scenario engine's observer |
