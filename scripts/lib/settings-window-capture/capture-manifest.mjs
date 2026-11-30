@@ -334,7 +334,8 @@ export function checkCaptureManifest({ manifest, files, tabs, newestReleased, pa
 
   if (shape.entries !== null) findings.push(...checkListing(shape.entries, files, tabs));
 
-  // A version that is not a string was already reported by the shape rules.
+  // A version that is not a string was already reported by the shape rules,
+  // as a missing string "version" or as a manifest that is not an object.
   const version = /** @type {{ version?: unknown }} */ (manifest).version;
   if (typeof version === "string") {
     findings.push(...checkVersion(version, newestReleased, packageVersion));
