@@ -250,6 +250,8 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
       );
       // Camera Controls' Cycle Sub-Camera and Track Order taps, their key reaching `tapBinding` as a parameter.
       expect(keystrokes.map(sendKey)).toContain("actions/camera-controls/camera-controls.ts:tapCycleBinding");
+      // Replay Control's dial Track Order turn, tapping through its io.
+      expect(keystrokes.map(sendKey)).toContain("actions/replay-control/replay-control-track-order-mode.ts:tapCar");
     });
 
     it("names where each real keystroke's key became a camera key, starting at a camera key binding (#1846)", () => {
@@ -261,6 +263,7 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
         expect.arrayContaining([
           "actions/replay-control/replay-control.ts:tapCarCycleBinding",
           "actions/camera-controls/camera-controls.ts:tapCycleBinding",
+          "actions/replay-control/replay-control-track-order-mode.ts:tapCar",
         ]),
       );
       expect(keystrokes.filter((send) => !/^camera key \w+ \([^)]+:\d+\)/.test(send.source ?? ""))).toEqual([]);
