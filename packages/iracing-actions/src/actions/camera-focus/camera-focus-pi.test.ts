@@ -290,11 +290,17 @@ describe("camera-focus PI Car Number field (#1353)", () => {
 });
 
 describe("camera-focus PI Position field (#1840)", () => {
-  it("offers positions from P1 up to the highest iRacing's camera broadcast carries", () => {
+  it("keeps the position to digits, five at most, above the highest the press sends", () => {
     const field = template.match(/<sdpi-textfield[^>]*setting="position"[^>]*>/)?.[0];
 
-    expect(field).toContain('min="1"');
-    expect(field).toContain(`max="${MAX_SWITCH_POSITION}"`);
+    // sdpi-textfield reads no type, min or max: the digits filter and maxlength are what hold.
+    expect(field).toContain('id="position-field"');
+    expect(field).toContain('maxlength="5"');
+    expect(field).not.toMatch(/\b(min|max|type)=/);
+    expect(String(MAX_SWITCH_POSITION)).toHaveLength(5);
+    expect(template).toMatch(
+      /var positionField = document\.getElementById\("position-field"\);\s*if \(positionField\) window\.irdDigitsOnly\(positionField\);/,
+    );
   });
 });
 

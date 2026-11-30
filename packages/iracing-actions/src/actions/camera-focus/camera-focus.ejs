@@ -161,8 +161,11 @@
 			</div>
 		</div>
 
+		<%# Positions are whole numbers. sdpi-textfield reads no type, min or max, so irdDigitsOnly %>
+		<%# (below) keeps it to digits and five characters cap it; the press refuses a position %>
+		<%# above P32767, the highest iRacing's camera broadcast carries (#1840). %>
 		<sdpi-item label="Position" id="position-item" class="hidden">
-			<sdpi-textfield setting="position" placeholder="1" type="number" min="1" max="32767"></sdpi-textfield>
+			<sdpi-textfield id="position-field" setting="position" placeholder="1" maxlength="5"></sdpi-textfield>
 		</sdpi-item>
 
 		<%# Digits as typed: 07 and 7 are different cars (#1353). sdpi-textfield is always a %>
@@ -1046,6 +1049,10 @@
 					// Restrict car number input to digits only (preserve leading zeros)
 					var carNumberField = document.getElementById("car-number-field");
 					if (carNumberField) window.irdDigitsOnly(carNumberField);
+
+					// Switch by Position takes a whole number (#1840).
+					var positionField = document.getElementById("position-field");
+					if (positionField) window.irdDigitsOnly(positionField);
 
 					// A dial that stores no Mode shows the one it resolves to (#1806): set as
 					// the select's default, from the whole settings as they arrive, since the
