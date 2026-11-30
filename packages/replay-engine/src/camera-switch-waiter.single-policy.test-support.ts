@@ -31,13 +31,18 @@
  *   class that implements it or is merely shaped like it, a literal typed by
  *   it, a class extending `Map` behind a `Map` (so a plain `Map`'s `get` runs
  *   none), and, fail-safe, one in a class over a package's base the scan
- *   cannot see, or under type parameters. On `this` it is the class's own and
- *   its subclasses' members only (`this` is an instance of the class), on
- *   `super` the base's alone. Where the checker cannot say — a receiver typed
- *   `any`, an interface or type literal's signature (any object of the shape
- *   can stand behind it), an import from outside the files — it takes every
- *   function of the name, so that blind spot errs towards a send. A keystroke
- *   send names the chain its key came through ({@link CameraSend.source}). A tap inside a function
+ *   cannot see, or under type parameters. On a `this` a class member binds
+ *   (a method, accessor, constructor, field initializer or static block, an
+ *   arrow taking the `this` around it) it is the class's own and its
+ *   subclasses' members on that side, static or instance, only: `this` is an
+ *   instance of the class, or the class. A `this` an explicit `this`
+ *   parameter binds, or any other, is judged by its type like any receiver.
+ *   On `super` it is the base's alone. Where the checker cannot say — a
+ *   receiver typed `any`, an interface or type literal's signature (any
+ *   object of the shape can stand behind it), an import from outside the
+ *   files — it takes every function of the name, so that blind spot errs
+ *   towards a send. A keystroke send names the chain its key came through
+ *   ({@link CameraSend.source}). A tap inside a function
  *   itself named like a key sender (the dial's `tapBinding: (key) =>
  *   host.tapBinding(key)`) is that sender's plumbing, not a send of its own:
  *   the call that reaches it is the send;
@@ -1864,22 +1869,53 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
   });
 
   /**
-   * Whether `this` at `node` is the class's constructor (in a static member
-   * or a static block) rather than an instance; an arrow function takes the
-   * `this` around it.
+   * What binds `this` at `node`, an arrow function taking the `this` around
+   * it: a class member (a method, accessor, constructor, field initializer or
+   * static block), whose `this` is an instance of the class or, in a static
+   * member, the class itself; an explicit `this` parameter, which declares
+   * the type any object of which can be `this`; or anything else (an
+   * object-literal method, a function without a `this` parameter, the top
+   * level).
    */
-  const isStaticThis = (node: ts.Node): boolean => {
+  const thisBindingOf = (
+    node: ts.Node,
+  ):
+    | { readonly kind: "member"; readonly cls: ts.ClassLikeDeclaration; readonly isStatic: boolean }
+    | { readonly kind: "declared" | "other" } => {
     for (let current = node.parent; current !== undefined; current = current.parent) {
-      if (ts.isClassStaticBlockDeclaration(current)) return true;
-
       if (ts.isArrowFunction(current)) continue;
 
-      if (ts.isFunctionLike(current) || (ts.isPropertyDeclaration(current) && ts.isClassLike(current.parent))) {
-        return hasModifier(current, ts.SyntaxKind.StaticKeyword);
+      if (ts.isClassStaticBlockDeclaration(current)) return { kind: "member", cls: current.parent, isStatic: true };
+
+      if (ts.isPropertyDeclaration(current) && ts.isClassLike(current.parent)) {
+        return { kind: "member", cls: current.parent, isStatic: hasModifier(current, ts.SyntaxKind.StaticKeyword) };
+      }
+
+      if (ts.isFunctionLike(current)) {
+        const first = (current as ts.SignatureDeclaration).parameters[0];
+
+        if (first !== undefined && ts.isIdentifier(first.name) && first.name.text === "this")
+          return { kind: "declared" };
+
+        if (
+          (ts.isMethodDeclaration(current) ||
+            ts.isGetAccessorDeclaration(current) ||
+            ts.isSetAccessorDeclaration(current) ||
+            ts.isConstructorDeclaration(current)) &&
+          ts.isClassLike(current.parent)
+        ) {
+          return {
+            kind: "member",
+            cls: current.parent,
+            isStatic: hasModifier(current, ts.SyntaxKind.StaticKeyword),
+          };
+        }
+
+        return { kind: "other" };
       }
     }
 
-    return false;
+    return { kind: "other" };
   };
 
   /**
@@ -1887,9 +1923,11 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
    * a call `x.name(…)` resolved to an open class member or to a lib member:
    * the members of the name, and the functions alias fields and properties of
    * the name hold (`key = cameraKey`, `{ key: this.other }`), whose owner
-   * qualifies. On `this`, only the class's own and its subclasses'
-   * (mayDerive): `this` is an instance of the class. On `super`, none: it runs
-   * the base's member itself. On any other receiver, each whose class or
+   * qualifies. On a `this` a class member binds, only the class's own and its
+   * subclasses' (mayDerive) on that side, static or instance: `this` is an
+   * instance of the class, or the class. On `super`, none: it runs the base's
+   * member itself. On any other receiver, a `this` an explicit `this`
+   * parameter or nothing in particular binds included, each whose class or
    * object literal can stand behind `x`'s type ({@link canStandBehind}): a
    * subclass, a class that implements it or is merely shaped like it, a
    * literal typed by it, a class extending `Map` behind a `Map`; and every one
@@ -1914,29 +1952,25 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
     let qualifies = (holder: ts.Node | undefined): boolean => canStandBehind(holder, receiver);
 
-    if (receiverNode.kind === ts.SyntaxKind.ThisKeyword) {
-      const cls = receiver
-        .getSymbol()
-        ?.declarations?.find(
-          (declaration): declaration is ts.ClassLikeDeclaration =>
-            ts.isClassLike(declaration) && isScanned(declaration),
+    // A `this` a class member binds is an instance of that class (the class itself, in a static member): its own
+    // members and its subclasses' on that side, nothing structural. A `this` an explicit `this` parameter binds,
+    // and any other, is judged like any receiver, by its type.
+    const binding = receiverNode.kind === ts.SyntaxKind.ThisKeyword ? thisBindingOf(receiverNode) : undefined;
+
+    if (binding?.kind === "member") {
+      const { cls, isStatic } = binding;
+
+      qualifies = (holder) => {
+        const owner = holder?.parent;
+
+        return (
+          holder !== undefined &&
+          owner !== undefined &&
+          ts.isClassLike(owner) &&
+          mayDerive(owner, cls) &&
+          hasModifier(holder, ts.SyntaxKind.StaticKeyword) === isStatic
         );
-
-      if (cls !== undefined) {
-        const staticSide = isStaticThis(receiverNode);
-
-        qualifies = (holder) => {
-          const owner = holder?.parent;
-
-          return (
-            holder !== undefined &&
-            owner !== undefined &&
-            ts.isClassLike(owner) &&
-            mayDerive(owner, cls) &&
-            hasModifier(holder, ts.SyntaxKind.StaticKeyword) === staticSide
-          );
-        };
-      }
+      };
     } else if (inGenericContext(access)) {
       qualifies = () => true;
     }

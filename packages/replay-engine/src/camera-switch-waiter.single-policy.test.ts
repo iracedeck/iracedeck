@@ -1068,6 +1068,30 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
       ]);
     });
 
+    it("takes any object of the declared type behind a this a function's this parameter binds", () => {
+      const HOST = `host: { tapBinding(key: string): void }`;
+      const BASE =
+        KEYS_IMPORT +
+        `export class Base {\n` +
+        `  key(): string {\n` +
+        `    return "blackBoxNext";\n` +
+        `  }\n` +
+        `  label(): string {\n` +
+        `    return "base";\n` +
+        `  }\n` +
+        `}\n` +
+        `export function press(this: Base, ${HOST}): void {\n` +
+        `  host.tapBinding(this.key());\n` +
+        `}\n`;
+      // A plain object of Base's shape, its key a camera key, bound as this.
+      const shaped = `export function run(${HOST}): void {\n  press.call({ key: () => CAR_CYCLE_BINDING_KEYS.next, label: () => "shaped" }, host);\n}\n`;
+      // The same camera key in a class lacking label: it cannot be bound as a Base.
+      const loose = `export class Loose {\n  key(): string {\n    return CAR_CYCLE_BINDING_KEYS.previous;\n  }\n}\n`;
+
+      expect(keystrokes({ "a.ts": BASE + shaped })).toEqual(["a.ts:11 press"]);
+      expect(keystrokes({ "a.ts": BASE + loose })).toEqual([]);
+    });
+
     it("takes an inherited member through the subclass that can stand behind the receiver", () => {
       const HOST = `host: { tapBinding(key: string): void }`;
       const BASES =
