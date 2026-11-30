@@ -72,6 +72,9 @@ export {
   type SimEventsIracingOptions,
   type SimEventsIracingSettingsOptions,
 } from "./translator.js";
+// What `initializeSimEventsIracing` reads from the SDK controller (#1862): a
+// double that has these members is passed without a cast.
+export type { TranslatorController } from "./translator-controller.js";
 export {
   GAP_ALERT_THRESHOLD_MAX_S,
   GAP_ALERT_THRESHOLD_MIN_S,

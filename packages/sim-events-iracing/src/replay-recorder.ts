@@ -90,7 +90,7 @@
  * why the session record outlives them is in `replay-recorder-state.ts`.
  */
 import type { IEventBus, SimEventMap, SimEventName } from "@iracedeck/event-bus";
-import type { SDKController, TelemetryData } from "@iracedeck/iracing-sdk";
+import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import type { ErrorBoundary, ILogger } from "@iracedeck/logger";
 
 import { diffReplayGreens } from "./diff/replay-greens.js";
@@ -110,13 +110,17 @@ import {
   type SessionIdentityBaseline,
 } from "./session-identity.js";
 import { TickSteps } from "./tick-steps.js";
+import type { TranslatorController } from "./translator-controller.js";
 
 /** The id the recorder subscribes to the controller under, beside the translator's `"__sim-events-iracing__"`. */
 export const REPLAY_RECORDER_SUBSCRIPTION_ID = "__sim-events-iracing-replay-recorder__";
 
-/** What the recorder reads from the controller. */
+/**
+ * What the recorder reads from the controller: a `Pick` of what the translator
+ * takes, since the translator hands it the same controller (issue #1862).
+ */
 export type ReplayRecorderController = Pick<
-  SDKController,
+  TranslatorController,
   "subscribe" | "unsubscribe" | "getSessionInfo" | "getReplayState"
 >;
 

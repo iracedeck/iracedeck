@@ -54,7 +54,6 @@ import {
   type ReplayState,
   resolveLapsRemaining,
   resolveTimeRemainingS,
-  type SDKController,
   SessionState,
   type StandingsNeighbors,
   type TelemetryData,
@@ -203,6 +202,7 @@ import {
   type TrackDirection,
   TrackType,
 } from "./track-type.js";
+import type { TranslatorController } from "./translator-controller.js";
 
 const SUBSCRIPTION_ID = "__sim-events-iracing__";
 
@@ -223,7 +223,7 @@ const TICK_LISTENER_STEP = "onTranslatorTick";
 
 type TranslatorInstance = {
   bus: IEventBus;
-  controller: SDKController;
+  controller: TranslatorController;
   logger: ILogger;
   state: TranslatorState;
   latestTelemetry: TelemetryData | null;
@@ -667,7 +667,7 @@ function notifyTickListeners(steps: TickSteps): void {
  */
 export function initializeSimEventsIracing(
   eventBus: IEventBus,
-  sdkController: SDKController,
+  sdkController: TranslatorController,
   logger: ILogger = silentLogger,
   options: SimEventsIracingOptions = {},
 ): void {
