@@ -509,6 +509,11 @@ class Service implements UsageDataService {
 
   /** Today's aggregate, the traits and a crashed run's open session, back into the recorder and the capture. */
   private restore(): void {
+    // Read before the roll: sealing an older day persists, and a persist
+    // writes the capture's open session (none yet) over the state's.
+    const open = this.state.openSession;
+
+    this.state.openSession = null;
     this.recorder.enabled = true;
     this.recorder.loadTraits(this.state.traits);
 
@@ -518,10 +523,6 @@ class Service implements UsageDataService {
     this.recorder.rollIfDayChanged();
     // The deck as it is now, the appears that came while this start loaded included.
     this.recorder.recordLiveContexts();
-
-    const open = this.state.openSession;
-
-    this.state.openSession = null;
 
     if (open !== null) this.capture.closeRestored(open);
   }

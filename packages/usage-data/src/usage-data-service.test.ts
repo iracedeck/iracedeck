@@ -537,6 +537,32 @@ describe("the day (§5.5)", () => {
     expect(h.file().queue.sessionReports.map((s) => s.report.driven)).toEqual(["20-45m"]);
   });
 
+  it("a session a crash left open is reported when the restored day is an older one, sealed at start", async () => {
+    // The seal at start writes the state, which must not cost the open session it has not restored yet.
+    const openedAt = Date.parse("2026-11-27T20:00:00Z");
+    const stale = { ...createDayAggregate("2026-11-27"), minutes: { plugin: 90, sim: 0 } };
+    const h = harness({
+      settings: ON,
+      file: {
+        installId: ID_A,
+        today: stale,
+        openSession: {
+          descriptor: { ...aDescriptor(), track: { ...aDescriptor().track }, car: { ...aDescriptor().car! } },
+          openedAt,
+          lastSampleAt: openedAt + 30 * 60_000,
+          drivenMs: 25 * 60_000,
+          everOnTrack: true,
+        },
+      },
+    });
+
+    await h.start();
+
+    expect(h.file().queue.installReports.map((r) => r.date)).toEqual(["2026-11-27"]);
+    expect(h.file().openSession).toBeNull();
+    expect(h.file().queue.sessionReports.map((s) => s.report.driven)).toEqual(["20-45m"]);
+  });
+
   it("a session a crash left open weeks ago is not queued: the endpoint would refuse its week", async () => {
     const openedAt = NOON_MONDAY - 5 * 7 * DAY_MS;
     const h = harness({
