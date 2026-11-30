@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { MAX_SWITCH_POSITION } from "../../shared/car-pick-settings.js";
 import {
   REPLAY_DIAL_GESTURES,
   REPLAY_DIAL_MODES,
@@ -517,6 +518,13 @@ describe("replay-control PI car picks (#1806)", () => {
       expect(item(keypadView, id)).toBe(item(cameraControls, id));
     },
   );
+
+  it("offers positions from P1 up to the highest iRacing's camera broadcast carries (#1840)", () => {
+    const field = item(keypadView, "position-item").match(/<sdpi-textfield[^>]*setting="position"[^>]*>/)?.[0];
+
+    expect(field).toContain('min="1"');
+    expect(field).toContain(`max="${MAX_SWITCH_POSITION}"`);
+  });
 
   it("keeps the car number to digits, leading zeros included, through the shared filter (#1353)", () => {
     expect(item(keypadView, "car-number-item")).toContain('id="car-number-field" setting="carNumber"');

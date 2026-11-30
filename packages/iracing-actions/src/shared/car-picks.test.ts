@@ -4,10 +4,12 @@ import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { NO_CAR_IDX } from "@iracedeck/replay-engine";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 
+import { MAX_SWITCH_POSITION } from "./car-pick-settings.js";
 import {
   canAskFocusOn,
   canAskMyCar,
   canStepCarNumber,
+  canSwitchByPosition,
   carNumberStepTarget,
   type CarPickReads,
   FOCUS_ON_SWITCH_NAMES,
@@ -383,6 +385,46 @@ describe("car-picks (#1806)", () => {
 
       expect(cameraCalls()).toEqual({});
       expect(reads.logger.warn).toHaveBeenCalledTimes(1);
+    });
+
+    describe("the 16-bit limit of iRacing's broadcast (#1840)", () => {
+      it("is the highest position a 16-bit signed word carries", () => {
+        expect(MAX_SWITCH_POSITION).toBe(32_767);
+      });
+
+      it("lets every position up to it through, and sends the highest", () => {
+        const reads = readsOf(telemetry({ CamGroupNumber: 4, CamCameraNumber: 2 }));
+
+        expect(canSwitchByPosition(1, reads)).toBe(true);
+        expect(canSwitchByPosition(MAX_SWITCH_POSITION, reads)).toBe(true);
+        expect(reads.logger.warn).not.toHaveBeenCalled();
+
+        sendSwitchByPosition(MAX_SWITCH_POSITION, reads);
+
+        expect(cameraCalls()).toEqual({ switchPos: [[MAX_SWITCH_POSITION, 4, 2]] });
+      });
+
+      // 32768 arrives negative, where iRacing's director focus modes are; 65537 and 2^32 + 1 arrive as P1.
+      it.each([MAX_SWITCH_POSITION + 1, 65_537, 4_294_967_297])(
+        "refuses position %d at the press, and the send refuses it too: nothing goes out",
+        (position) => {
+          const reads = readsOf(telemetry({ CamGroupNumber: 4, CamCameraNumber: 2 }));
+
+          expect(canSwitchByPosition(position, reads)).toBe(false);
+
+          sendSwitchByPosition(position, reads);
+
+          expect(cameraCalls()).toEqual({});
+          expect(reads.logger.warn.mock.calls).toEqual([
+            [
+              `Switch by position refused: P${position} is above P${MAX_SWITCH_POSITION}, the highest iRacing's camera broadcast carries`,
+            ],
+            [
+              `Switch by position refused: P${position} is above P${MAX_SWITCH_POSITION}, the highest iRacing's camera broadcast carries`,
+            ],
+          ]);
+        },
+      );
     });
   });
 

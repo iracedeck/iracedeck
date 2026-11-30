@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { MAX_SWITCH_POSITION } from "../../shared/car-pick-settings.js";
 import { AUTO_GROUP_DEFAULT_GROUPS } from "../camera-controls/auto-group-pick.js";
 import { CAMERA_DIAL_DEFAULT_SINCE, defaultDialMode, storedDialMode } from "../camera-controls/camera-dial-default.js";
 import { DIAL_MODES } from "../camera-controls/camera-dial-surface.js";
@@ -285,6 +286,15 @@ describe("camera-focus PI Car Number field (#1353)", () => {
 
   it("filters nothing inline: the inner input is the shared filter's to rewrite", () => {
     expect(template).not.toContain(".replace(/[^0-9]/g");
+  });
+});
+
+describe("camera-focus PI Position field (#1840)", () => {
+  it("offers positions from P1 up to the highest iRacing's camera broadcast carries", () => {
+    const field = template.match(/<sdpi-textfield[^>]*setting="position"[^>]*>/)?.[0];
+
+    expect(field).toContain('min="1"');
+    expect(field).toContain(`max="${MAX_SWITCH_POSITION}"`);
   });
 });
 

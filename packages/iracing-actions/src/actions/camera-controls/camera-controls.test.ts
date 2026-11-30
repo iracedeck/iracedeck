@@ -3930,6 +3930,28 @@ describe("camera switches wait for a replay jump to land (#1428 / #1435)", () =>
     expect(sent).toEqual([{ call: "focusOnLeader(9, 2)", moving: false }]);
   });
 
+  it("a Switch by Position above P32767 is refused at the press and leaves a waiting switch alone (#1840)", async () => {
+    await markerJumpUnderWay();
+    await pressKey("k1", { target: "focus-on-leader" });
+
+    for (const position of [32_768, 65_537]) {
+      await pressKey("k2", { target: "switch-by-position", position });
+    }
+
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(sent).toEqual([{ call: "focusOnLeader(9, 2)", moving: false }]);
+    expect(action["logger"].warn).toHaveBeenCalledWith(
+      "Switch by position refused: P32768 is above P32767, the highest iRacing's camera broadcast carries",
+    );
+  });
+
+  it("a Switch by Position of P32767, the highest the broadcast carries, still goes out (#1840)", async () => {
+    await pressKey("k1", { target: "switch-by-position", position: 32_767 });
+
+    expect(sent).toEqual([{ call: "switchPos(32767, 9, 2)", moving: false }]);
+  });
+
   it("Set Camera State sends at once behind a jump: camera flags, not a camera target", async () => {
     await markerJumpUnderWay();
     await pressKey("k1", { target: "set-camera-state", cameraState: 8 });

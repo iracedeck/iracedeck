@@ -111,6 +111,7 @@ import {
   canAskFocusOn,
   canAskMyCar,
   canStepCarNumber,
+  canSwitchByPosition,
   type CarPickReads,
   FOCUS_ON_SWITCH_NAMES,
   pressFocusSelectCar,
@@ -1556,10 +1557,14 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
       }
       case "switch-by-position": {
         // iRacing's own order (`switchPos`), through the shared send (#1806),
-        // with Camera Controls' telemetry check at the press.
+        // with Camera Controls' telemetry check at the press, and its refusal
+        // of a position the broadcast would wrap (#1840): both before the
+        // waiter, so neither replaces a switch waiting behind a jump.
         if (!canAskFocusOn(this.carPickReads)) break;
 
         const { position } = settings;
+
+        if (!canSwitchByPosition(position, this.carPickReads)) break;
 
         this.requestKeyCameraSwitch(contextId, mode, `position ${position}`, () =>
           sendSwitchByPosition(position, this.carPickReads),

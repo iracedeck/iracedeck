@@ -4,7 +4,13 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import z from "zod";
 
-import { CarNumberField, carPickFields, normalizeCarNumber, PositionField } from "./car-pick-settings.js";
+import {
+  CarNumberField,
+  carPickFields,
+  MAX_SWITCH_POSITION,
+  normalizeCarNumber,
+  PositionField,
+} from "./car-pick-settings.js";
 
 /**
  * Camera Controls' `normalizeCarNumber` before #1806, copied from the merge
@@ -78,6 +84,12 @@ describe("car-pick-settings (#1806)", () => {
 
     it("keeps the other fields of a key whose position is junk", () => {
       expect(Shared.parse({ position: "junk", carNumber: "42" })).toMatchObject({ position: 1, carNumber: "42" });
+    });
+
+    it("keeps a stored position above what iRacing's broadcast carries, never reading it as P1 (#1840)", () => {
+      // The press refuses it (`canSwitchByPosition`); the parse must not rewrite it.
+      expect(PositionField.parse(MAX_SWITCH_POSITION + 1)).toBe(MAX_SWITCH_POSITION + 1);
+      expect(PositionField.parse("65537")).toBe(65_537);
     });
   });
 

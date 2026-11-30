@@ -37,6 +37,7 @@ import type { ILogger } from "@iracedeck/logger";
 import { NO_CAR_IDX } from "@iracedeck/replay-engine";
 
 import { type CarCycleDirection, computeCarNumberTarget } from "./car-cycling.js";
+import { MAX_SWITCH_POSITION } from "./car-pick-settings.js";
 import { dropPendingSelectIntent, setSelectIntent } from "./car-select-intent.js";
 import { availableProfilesForDevice, isSelectorGridProfile } from "./profile-entries.js";
 
@@ -284,12 +285,32 @@ export function sendCarNumber(carNumberRaw: number): boolean {
 }
 
 /**
+ * Whether Switch by Position may be asked for at the press (#1840): a
+ * position above {@link MAX_SWITCH_POSITION} would arrive at iRacing as
+ * another position or a director focus mode, so nothing is asked of the
+ * camera-switch waiter, and the refused press never replaces the one switch
+ * waiting behind a replay jump. Warns the refusal.
+ */
+export function canSwitchByPosition(position: number, reads: CarPickReads): boolean {
+  if (position <= MAX_SWITCH_POSITION) return true;
+
+  reads.logger.warn(
+    `Switch by position refused: P${position} is above P${MAX_SWITCH_POSITION}, the highest iRacing's camera broadcast carries`,
+  );
+
+  return false;
+}
+
+/**
  * Switch by Position's switch: iRacing's `switchPos`, its official order, at
  * the angle on screen when it goes out. Without telemetry then (lost while it
  * waited behind a replay jump) it warns and sends nothing, as
- * {@link sendFocusOn} does.
+ * {@link sendFocusOn} does. A position {@link canSwitchByPosition} refuses is
+ * refused here too, so no caller can send one the broadcast would wrap.
  */
 export function sendSwitchByPosition(position: number, reads: CarPickReads): void {
+  if (!canSwitchByPosition(position, reads)) return;
+
   const telemetry = reads.telemetry();
 
   if (!telemetry) {

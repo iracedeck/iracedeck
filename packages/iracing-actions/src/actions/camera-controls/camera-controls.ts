@@ -102,6 +102,7 @@ import {
   canAskFocusOn,
   canAskMyCar,
   canStepCarNumber,
+  canSwitchByPosition,
   type CarPickReads,
   FOCUS_ON_SWITCH_NAMES,
   type FocusOnTarget,
@@ -2001,7 +2002,11 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
         break;
       }
       case "switch-by-position": {
+        // A position iRacing's broadcast would wrap is refused here, before
+        // the waiter, so it never replaces a switch waiting behind a jump (#1840).
         const { position } = settings;
+
+        if (!canSwitchByPosition(position, this.carPickReads())) break;
 
         this.requestSwitch(ask, { by: "switch-by-position", name: `position ${position}`, changesCar: true }, () =>
           sendSwitchByPosition(position, this.carPickReads()),

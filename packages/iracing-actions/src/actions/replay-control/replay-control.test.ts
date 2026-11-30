@@ -1940,6 +1940,22 @@ describe("ReplayControl", () => {
         expect(sent()).toEqual([]);
         expect(action["logger"].warn).toHaveBeenCalledWith("No telemetry available for camera focus");
       });
+
+      it("refuses a position above P32767 at the press, which iRacing's broadcast would wrap (#1840)", async () => {
+        await press({ mode: "switch-by-position", position: 65_537 });
+
+        expect(sendSwitchByPosition).not.toHaveBeenCalled();
+        expect(sent()).toEqual([]);
+        expect(action["logger"].warn).toHaveBeenCalledWith(
+          "Switch by position refused: P65537 is above P32767, the highest iRacing's camera broadcast carries",
+        );
+      });
+
+      it("still sends P32767, the highest the broadcast carries (#1840)", async () => {
+        await press({ mode: "switch-by-position", position: 32_767 });
+
+        expect(sent()).toEqual([["switchPos", 32_767, 4, 2]]);
+      });
     });
 
     describe("Switch by Car Number", () => {
@@ -3640,6 +3656,21 @@ describe("ReplayControl", () => {
         expect(camera.switchNum).not.toHaveBeenCalled();
         expect(action["logger"].debug).toHaveBeenCalledWith(
           "Replay control: tap dropped (my car), the key left the screen or the replay was left while it waited",
+        );
+      });
+
+      it("a Switch by Position above P32767 is refused at the press, leaving the parked switch to go out (#1840)", async () => {
+        await dialJumpUnderWay();
+
+        await pressKey("ctx-cam", "jump-to-my-car");
+        await action.onWillAppear(fakeEvent("ctx-pos", { mode: "switch-by-position", position: 32_768 }) as any);
+        await action.onKeyDown(fakeEvent("ctx-pos", { mode: "switch-by-position", position: 32_768 }) as any);
+        await vi.advanceTimersByTimeAsync(5_000);
+
+        expect(sim.frame()).toBe(TARGET);
+        expect(camera.switchNum).toHaveBeenCalledExactlyOnceWith(MY_CAR, 0, 0);
+        expect(action["logger"].warn).toHaveBeenCalledWith(
+          "Switch by position refused: P32768 is above P32767, the highest iRacing's camera broadcast carries",
         );
       });
 

@@ -111,7 +111,7 @@
 		<%# Switch by Position and Switch by Car Number (#1806): the fields Camera %>
 		<%# Controls' keys store, under the same names. %>
 		<sdpi-item label="Position" id="position-item" class="hidden">
-			<sdpi-textfield setting="position" placeholder="1" type="number"></sdpi-textfield>
+			<sdpi-textfield setting="position" placeholder="1" type="number" min="1" max="32767"></sdpi-textfield>
 		</sdpi-item>
 
 		<%# Digits as typed: 07 and 7 are different cars (#1353). sdpi-textfield is always a %>
