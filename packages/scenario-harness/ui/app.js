@@ -84,6 +84,8 @@ async function post(path, body) {
  * lands mid-request cannot enable the button early.
  */
 let simPauseInFlight = false;
+/** Counts controller broadcasts, so a Pause sim reply older than one is not applied over it. */
+let controllerBroadcasts = 0;
 
 function renderTopbar() {
   if (!state.controller) return;
@@ -685,6 +687,7 @@ function connectWebSocket() {
       updateAudio(msg);
     } else if (msg.kind === "state") {
       if (msg.section === "controller") {
+        controllerBroadcasts++;
         state.controller = msg.value;
         renderTopbar();
         renderTelemetry();
@@ -1079,10 +1082,15 @@ function wire() {
     if (simPauseInFlight) return;
 
     simPauseInFlight = true;
+    const broadcastsAtSend = controllerBroadcasts;
     $("sim-pause").disabled = true;
     post("/api/sim/pause", { paused: state.controller?.simClockPaused !== true })
       .then((next) => {
-        if (next && state.controller) state.controller = { ...state.controller, simClockPaused: next.simClockPaused };
+        // A broadcast since the send is newer than this reply: keep it. With no
+        // broadcast (the socket down), the reply is the newest word there is.
+        if (next && state.controller && controllerBroadcasts === broadcastsAtSend) {
+          state.controller = { ...state.controller, simClockPaused: next.simClockPaused };
+        }
       })
       .catch((err) => alert(err.message))
       .finally(() => {
