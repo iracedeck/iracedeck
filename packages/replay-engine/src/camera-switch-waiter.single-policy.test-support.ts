@@ -2,9 +2,11 @@
  * The scanner behind `camera-switch-waiter.single-policy.test.ts` (#1502):
  * where `iracing-actions` sends a camera switch, and whether each send runs
  * only inside a callback handed to the engine's camera-switch waiter
- * (`requestCameraSwitch`). It reads the sources with the TypeScript compiler
- * (binder only, no type check), so a comment, a string or a nested scope's
- * binding of the same name is never mistaken for one.
+ * (`requestCameraSwitch`). It reads the sources with the TypeScript compiler,
+ * so a comment, a string or a nested scope's binding of the same name is never
+ * mistaken for one: one program over the files and TypeScript's own lib, their
+ * imports of each other resolved (a package's stay unresolved), whose checker
+ * resolves names everywhere and types only where the key taint below asks.
  *
  * **What counts as a camera send:**
  * - a method call on the camera command surface — `getCommands().camera`,
@@ -18,9 +20,35 @@
  *   `holdBinding` or whatever names the caller passes), whose key is one of
  *   the camera binding names the caller passes, a `const` or a function's
  *   return worked out from one, or a parameter some caller of that function
- *   passes one in. A tap inside a function itself named like a key sender
- *   (the dial's `tapBinding: (key) => host.tapBinding(key)`) is that sender's
- *   plumbing, not a send of its own: the call that reaches it is the send;
+ *   passes one in. Each call is followed to the functions the checker says it
+ *   can run, not to every function of its name (#1846): an import, or a
+ *   namespace import's member (`keys.nextKey()`), to the module it names,
+ *   `x.f(…)` to the `f` of `x`'s type. Where that `f` is a class member that
+ *   is not private, or a lib member (`Map.get`), the call also runs every
+ *   scanned member of the name — a method, or the function a field or
+ *   property holds by its name (`key = cameraKey`) — whose class or object
+ *   literal can stand behind `x`'s type, by assignability: a subclass, a
+ *   class that implements it or is merely shaped like it, a literal typed by
+ *   it, a class extending `Map` behind a `Map` (so a plain `Map`'s `get` runs
+ *   none), and, fail-safe, one in a class over a package's base the scan
+ *   cannot see, or under type parameters. On a `this` a class member binds
+ *   (a method, accessor, constructor, field initializer or static block, an
+ *   arrow taking the `this` around it) it is the class's own and its
+ *   subclasses' members on that side, static or instance, only: `this` is an
+ *   instance of the class, or the class. A method or accessor whose name a
+ *   file reads as a value (`Base.prototype.press`, `{ press: this.press }`,
+ *   `const { press } = x`) may be borrowed by any object, so its `this` takes
+ *   every function of the name. A `this` an explicit `this`
+ *   parameter binds, or any other, is judged by its type like any receiver.
+ *   On `super` it is the base's alone. Where the checker cannot say — a
+ *   receiver typed `any`, an interface or type literal's signature (any
+ *   object of the shape can stand behind it), an import from outside the
+ *   files — it takes every function of the name, so that blind spot errs
+ *   towards a send. A keystroke send names the chain its key came through
+ *   ({@link CameraSend.source}). A tap inside a function
+ *   itself named like a key sender (the dial's `tapBinding: (key) =>
+ *   host.tapBinding(key)`) is that sender's plumbing, not a send of its own:
+ *   the call that reaches it is the send;
  * - any other use of the camera surface, or of the commands or the SDK on the
  *   way to it, than a member read or a binding the scanner follows (passed as
  *   an argument, assigned, returned, destructured into its methods): an
@@ -71,14 +99,19 @@
  * {@link CameraScan.keyTaps}.
  *
  * **What it cannot see**, by design: a key that flows through an anonymous
- * callback's parameter or an object's property, and a camera surface reached
- * by anything but a call named `getCommands` or `getSDK` (bare, or as a
- * member as above) — a function value of either held under another name
- * (`const get = di.getCommands; get()`), or a computed member name. Every
+ * callback's parameter, an object's property or a destructured binding
+ * (`const { key } = …`), a method borrowed by a path that never reads its
+ * name as a member (`Reflect.apply` on a computed name,
+ * `Object.getOwnPropertyDescriptor(Base.prototype, "press")`), whose `this`
+ * stays the class's, and a camera surface reached by anything but a call
+ * named `getCommands` or `getSDK` (bare, or as a member as above) — a function
+ * value of either held under another name (`const get = di.getCommands;
+ * get()`), or a computed member name. Every
  * other blind spot errs towards reporting a send, so the test goes red rather
  * than green.
  */
-import { posix } from "node:path";
+import { readFileSync } from "node:fs";
+import { dirname, join, posix } from "node:path";
 import ts from "typescript";
 
 import {
@@ -115,6 +148,11 @@ export interface CameraSend {
   readonly inWaiter: boolean;
   /** For a send outside the waiter, the first use that kept it out. */
   readonly why?: string;
+  /**
+   * For a keystroke send, where its key became a camera key: the chain from
+   * the camera key binding to the key sent, each step `<what> (<file>:<line>)`.
+   */
+  readonly source?: string;
 }
 
 /** What the scanner is told about the camera surface. */
@@ -133,6 +171,13 @@ export interface CameraScanOptions {
    * {@link CameraScan.keyTaps} for the rule.
    */
   readonly tapNote?: { readonly name: string; readonly file: string };
+  /**
+   * The tsconfig the scanned sources compile with (`iracing-actions`'s): the
+   * key-taint pass reads them against its lib, so it can tell a lib method
+   * (`Map.get`, `Array.find`) from a scanned function of the same name, and
+   * the lib cannot drift from the one they build against.
+   */
+  readonly libTsconfig: string;
 }
 
 /**
@@ -260,8 +305,10 @@ export function exceptionProblems(
 
   for (const send of outside) {
     if (exceptions[sendKey(send)] === undefined) {
+      const source = send.source === undefined ? "" : `; the key comes from ${send.source}`;
+
       problems.push(
-        `${send.file}:${send.line} ${send.kind} ${send.detail} in ${send.context} is not sent through ${WAITER}: ${send.why ?? "outside any waiter callback"}`,
+        `${send.file}:${send.line} ${send.kind} ${send.detail} in ${send.context} is not sent through ${WAITER}: ${send.why ?? "outside any waiter callback"}${source}`,
       );
     }
   }
@@ -285,15 +332,112 @@ const VIRTUAL_ROOT = "/camera-switch-scan/";
  */
 const sourceFiles = createSourceFileCache();
 
+/** The lib files a tsconfig resolves to, through its `extends` chain (`lib.es2024.d.ts`, …). */
+function libFilesOf(tsconfig: string): string[] {
+  const read = ts.readConfigFile(tsconfig, (path) => ts.sys.readFile(path));
+
+  if (read.error !== undefined) throw new Error(ts.flattenDiagnosticMessageText(read.error.messageText, "\n"));
+
+  // Only the options are wanted: no directory is walked for the files it includes.
+  const host: ts.ParseConfigHost = { ...ts.sys, readDirectory: () => [] };
+  const parsed = ts.parseJsonConfigFileContent(read.config, host, dirname(tsconfig), undefined, tsconfig);
+  const NO_INPUTS = 18003;
+  const errors = parsed.errors.filter((error) => error.code !== NO_INPUTS);
+
+  if (errors.length > 0) {
+    throw new Error(errors.map((error) => ts.flattenDiagnosticMessageText(error.messageText, "\n")).join("\n"));
+  }
+
+  const lib = parsed.options.lib ?? [];
+
+  if (lib.length === 0) throw new Error(`camera scan: ${tsconfig} resolves to no lib`);
+
+  return lib.map((file) => posix.basename(file.replaceAll("\\", "/")));
+}
+
+/** Each tsconfig's lib sources, read once per process. */
+const libSourcesByConfig = new Map<string, ReadonlyMap<string, string>>();
+
+/** The file a `lib` name is (`esnext.iterator` → `lib.es2025.iterator.d.ts`), as the `lib` compiler option maps it. */
+function libFileOf(lib: string): string {
+  const { options, errors } = ts.convertCompilerOptionsFromJson({ lib: [lib] }, "");
+  const file = options.lib?.[0];
+
+  if (errors.length > 0 || file === undefined) throw new Error(`camera scan: TypeScript knows no lib ${lib}`);
+
+  return file;
+}
+
+/**
+ * The text of the lib `tsconfig` resolves to and every lib those reference,
+ * by file name (`lib.es2015.collection.d.ts`), read from the installed
+ * `typescript`: the pinned compiler's own lib, never the machine's.
+ */
+function libSources(tsconfig: string): ReadonlyMap<string, string> {
+  const cached = libSourcesByConfig.get(tsconfig);
+
+  if (cached !== undefined) return cached;
+
+  const dir = dirname(ts.getDefaultLibFilePath({}));
+  const found = new Map<string, string>();
+  const pending = libFilesOf(tsconfig);
+
+  for (let name = pending.pop(); name !== undefined; name = pending.pop()) {
+    if (found.has(name)) continue;
+
+    const text = readFileSync(join(dir, name), "utf8");
+
+    found.set(name, text);
+
+    for (const reference of text.matchAll(/^\/\/\/\s*<reference\s+lib="([^"]+)"/gm)) {
+      pending.push(libFileOf(reference[1]));
+    }
+  }
+
+  libSourcesByConfig.set(tsconfig, found);
+
+  return found;
+}
+
 /** Where the camera surface is reached from: the SDK bundle, its commands, or the camera itself. */
 type Level = "sdk" | "commands" | "camera";
 
 /** A named function: a binding (resolved by symbol) or a member (resolved by name). */
 interface Def {
+  /**
+   * What the waiter passes merge it under: a binding's own key
+   * (`<file>#<name>@<pos>`), or `.<name>` for a member, shared by every
+   * member of the name.
+   */
   readonly key: string;
+  /** The function itself, unique to it: a binding's key, or `<file>#<owner>.<name>@<pos>` for a member. */
+  readonly id: string;
   readonly name: string;
   /** True for an exported binding, whose imports elsewhere count as uses. */
   readonly exported: boolean;
+}
+
+/**
+ * One step of the way a key became a camera key, for the report: the camera
+ * key binding named, a const or function it flowed into, or the parameter a
+ * caller passed it to; `from` is the step before.
+ */
+interface TaintStep {
+  readonly what: string;
+  /** `<file>:<line>`. */
+  readonly at: string;
+  readonly from?: TaintStep;
+}
+
+/** The chain that ends at `step`, from the camera key binding on: `<what> (<file>:<line>) → …`. */
+function describeTaint(step: TaintStep): string {
+  const steps: string[] = [];
+
+  for (let current: TaintStep | undefined = step; current !== undefined; current = current.from) {
+    steps.push(`${current.what} (${current.at})`);
+  }
+
+  return steps.reverse().join(" → ");
 }
 
 /** Where a node runs: inside a waiter callback, inside a named function, or neither. */
@@ -411,6 +555,18 @@ interface FileSyntax {
    * member read or an identifier. Any other expression has no level.
    */
   readonly surfaceCandidates: readonly ts.Expression[];
+  /**
+   * What can give a function a second name for a member call: a property
+   * holding a name or a member (`{ g: f }`, `{ f }`, `{ g: this.f }`, a class
+   * field `g = f`) and an export (`export { f as g }`, as `ns.g()`; or a
+   * barrel's `export { h }` of `import { f as h }`, whose name is the
+   * import's).
+   */
+  readonly renames: readonly (
+    ts.PropertyAssignment | ts.ShorthandPropertyAssignment | ts.PropertyDeclaration | ts.ExportSpecifier
+  )[];
+  /** Every class, declared or as an expression. */
+  readonly classes: readonly ts.ClassLikeDeclaration[];
 }
 
 /** Whether `node` is an expression the scan's camera-surface pass can find a level for: see {@link FileSyntax.surfaceCandidates}. */
@@ -446,8 +602,22 @@ function fileSyntaxOf(file: ts.SourceFile): FileSyntax {
   const variableDeclarations: ts.VariableDeclaration[] = [];
   const functions: ts.SignatureDeclaration[] = [];
   const surfaceCandidates: ts.Expression[] = [];
+  const renames: FileSyntax["renames"][number][] = [];
+  const classes: ts.ClassLikeDeclaration[] = [];
   const visit = (node: ts.Node): void => {
     if (isSurfaceCandidate(node)) surfaceCandidates.push(node);
+
+    if (ts.isClassLike(node)) classes.push(node);
+
+    if (
+      ts.isShorthandPropertyAssignment(node) ||
+      ts.isExportSpecifier(node) ||
+      ((ts.isPropertyAssignment(node) || ts.isPropertyDeclaration(node)) &&
+        node.initializer !== undefined &&
+        (ts.isIdentifier(unwrap(node.initializer)) || ts.isPropertyAccessExpression(unwrap(node.initializer))))
+    ) {
+      renames.push(node);
+    }
 
     if (ts.isImportSpecifier(node) || ts.isNamespaceImport(node)) {
       imports.push(node);
@@ -483,7 +653,17 @@ function fileSyntaxOf(file: ts.SourceFile): FileSyntax {
 
   visit(file);
 
-  const syntax = { imports, calls, identifiers, memberUses, variableDeclarations, functions, surfaceCandidates };
+  const syntax = {
+    imports,
+    calls,
+    identifiers,
+    memberUses,
+    variableDeclarations,
+    functions,
+    surfaceCandidates,
+    renames,
+    classes,
+  };
 
   fileSyntaxCache.set(file, syntax);
 
@@ -560,7 +740,10 @@ function returnsOf(fn: ts.Node): readonly ts.Node[] {
 /** The checker lookups the scan makes. */
 type SymbolLookups = Pick<
   ts.TypeChecker,
-  "getSymbolAtLocation" | "getShorthandAssignmentValueSymbol" | "getExportSpecifierLocalTargetSymbol"
+  | "getSymbolAtLocation"
+  | "getShorthandAssignmentValueSymbol"
+  | "getExportSpecifierLocalTargetSymbol"
+  | "getAliasedSymbol"
 >;
 
 /**
@@ -588,12 +771,25 @@ function symbolLookupsOnce(checker: ts.TypeChecker): SymbolLookups {
     };
   };
 
+  const aliasTargets = new Map<ts.Symbol, ts.Symbol>();
+
   return {
     getSymbolAtLocation: memo((node: ts.Node) => checker.getSymbolAtLocation(node)),
     getShorthandAssignmentValueSymbol: memo((node: ts.Node) => checker.getShorthandAssignmentValueSymbol(node)),
     getExportSpecifierLocalTargetSymbol: memo((node: ts.ExportSpecifier | ts.Identifier) =>
       checker.getExportSpecifierLocalTargetSymbol(node),
     ),
+    getAliasedSymbol: (symbol) => {
+      const cached = aliasTargets.get(symbol);
+
+      if (cached !== undefined) return cached;
+
+      const target = checker.getAliasedSymbol(symbol);
+
+      aliasTargets.set(symbol, target);
+
+      return target;
+    },
   };
 }
 
@@ -610,8 +806,14 @@ function valueSymbolOf(checker: SymbolLookups, id: ts.Identifier): ts.Symbol | u
  * as "nothing found, nothing wrong".
  */
 export function scanCameraSends(sources: ReadonlyMap<string, string>, options: CameraScanOptions): CameraScan {
-  const program = createVirtualProgram(sources, VIRTUAL_ROOT, { sourceFiles });
-  const checker = symbolLookupsOnce(program.getTypeChecker());
+  // The lib, and the files' imports of each other resolved, for the key-taint pass's per-function resolution: a
+  // symbol keeps its identity either way, so the other passes read the same answers as with each file alone.
+  const program = createVirtualProgram(new Map([...libSources(options.libTsconfig), ...sources]), VIRTUAL_ROOT, {
+    sourceFiles,
+    resolveImports: true,
+  });
+  const typeChecker = program.getTypeChecker();
+  const checker = symbolLookupsOnce(typeChecker);
   const files: { name: string; file: ts.SourceFile }[] = [];
 
   for (const name of [...sources.keys()].sort()) {
@@ -642,6 +844,23 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
   const addDef = (node: ts.SignatureDeclaration, def: Def): void => {
     defOf.set(node, def);
     append(defsByKey, def.key, node);
+  };
+  /** A member's def: keyed `.<name>` for the waiter passes, and with its own id, `<file>#<owner>.<name>@<pos>`. */
+  const memberDef = (fileName: string, declaration: ts.Node, member: string): Def => {
+    const owner = declaration.parent;
+    const ownerName =
+      (ts.isClassLike(owner) && owner.name?.text) ||
+      (ts.isObjectLiteralExpression(owner) &&
+        ts.isVariableDeclaration(outermost(owner).parent) &&
+        propertyNameText((outermost(owner).parent as ts.VariableDeclaration).name)) ||
+      "(anonymous)";
+
+    return {
+      key: `.${member}`,
+      id: `${fileName}#${ownerName}.${member}@${declaration.pos}`,
+      name: member,
+      exported: false,
+    };
   };
 
   for (const { name: fileName, file } of files) {
@@ -691,7 +910,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
           const key = `${fileName}#${node.name.text}@${node.pos}`;
 
           bindingKeyOf.set(symbol, key);
-          addDef(node, { key, name: node.name.text, exported });
+          addDef(node, { key, id: key, name: node.name.text, exported });
         }
       } else if (isFunctionValue(node)) {
         const holder = outermost(node).parent;
@@ -707,12 +926,12 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
             const key = `${fileName}#${holder.name.text}@${holder.pos}`;
 
             bindingKeyOf.set(symbol, key);
-            addDef(node, { key, name: holder.name.text, exported });
+            addDef(node, { key, id: key, name: holder.name.text, exported });
           }
         } else if (holder !== undefined && (ts.isPropertyAssignment(holder) || ts.isPropertyDeclaration(holder))) {
           const member = propertyNameText(holder.name);
 
-          if (member !== undefined) addDef(node, { key: `.${member}`, name: member, exported: false });
+          if (member !== undefined) addDef(node, memberDef(fileName, holder, member));
         }
       } else if (
         ts.isMethodDeclaration(node) ||
@@ -721,7 +940,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
       ) {
         const member = propertyNameText(node.name);
 
-        if (member !== undefined) addDef(node, { key: `.${member}`, name: member, exported: false });
+        if (member !== undefined) addDef(node, memberDef(fileName, node, member));
       }
     }
   }
@@ -1009,7 +1228,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
   const sends: CameraSend[] = [];
   let stateCalls = 0;
-  const record = (node: ts.Node, kind: CameraSendKind, detail: string): void => {
+  const record = (node: ts.Node, kind: CameraSendKind, detail: string, source?: TaintStep): void => {
     const file = node.getSourceFile();
 
     sends.push({
@@ -1019,6 +1238,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
       detail,
       context: nearestDefName(node),
       ...judge(node),
+      ...(source === undefined ? {} : { source: describeTaint(source) }),
     });
   };
 
@@ -1195,32 +1415,831 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
   }
 
   // --- Pass 5: camera key bindings tapped or held.
-  const taintedSymbols = new Set<ts.Symbol>();
-  const taintedExportedNames = new Set<string>();
-  const taintedKeys = new Set<string>();
+  // Unlike the waiter passes, this one resolves each call to the functions it can run, by the checker: a camera key
+  // one class's `parseSettings` returns must not taint another class's (#1846). Where the checker cannot say (a
+  // receiver typed `any` or by an interface, an import from outside the scanned files), it falls back to every
+  // function of the name, so a blind spot still errs towards reporting a send.
+  const isScanned = (node: ts.Node): boolean => fileOf.has(node.getSourceFile());
+  const locationOf = (node: ts.Node): string => {
+    const file = node.getSourceFile();
 
-  const isTaintedIdentifier = (id: ts.Identifier): boolean => {
-    if (!isReference(id)) return false;
+    return `${fileOf.get(file) ?? file.fileName}:${lineOf(file, node)}`;
+  };
 
-    if (options.cameraKeys.has(id.text)) return true;
+  /** What an import names, followed through re-exports, when that is in a scanned file; else undefined (a package). */
+  const importTargetOf = (symbol: ts.Symbol): ts.Symbol | undefined => {
+    if ((symbol.flags & ts.SymbolFlags.Alias) === 0) return undefined;
 
-    const symbol = valueSymbolOf(checker, id);
+    const target = checker.getAliasedSymbol(symbol);
 
-    if (symbol === undefined) return false;
+    return target.declarations?.some(isScanned) === true ? target : undefined;
+  };
 
-    if (taintedSymbols.has(symbol)) return true;
+  /** Every member def of a name: the fallback where the checker cannot resolve a member. */
+  const membersNamed = (name: string): readonly ts.SignatureDeclaration[] => defsByKey.get(`.${name}`) ?? [];
+
+  /**
+   * Whether a value of `type` can be called: it has call signatures, or one
+   * of its union members does, or it is `any` (or a type the checker could
+   * not resolve, which reads as `any`). A call through any other type does
+   * not compile, so a `const` of one is no function to resolve: every string
+   * `const` read off a settings object would otherwise send the resolution
+   * through the by-name fallback of its member, across every file.
+   */
+  const isCallable = (type: ts.Type): boolean =>
+    (type.flags & ts.TypeFlags.Any) !== 0 ||
+    type.getCallSignatures().length > 0 ||
+    (type.isUnion() && type.types.some(isCallable));
+
+  /**
+   * How many times a cycle guard has cut a resolution short. A result worked
+   * out while it did not move is complete and may be kept; one cut short is
+   * not, since the guard's fallback stands in for the part it skipped.
+   */
+  let cycleHits = 0;
+
+  /**
+   * `compute` with its answers kept by key, each only when no cycle guard cut
+   * it short ({@link cycleHits}): resolving the same member, `const` or name
+   * again from another file then costs nothing, where it once fanned out
+   * into every alias of the name at every level.
+   */
+  const memoComplete = <K, V>(compute: (key: K) => V): ((key: K) => V) => {
+    const answers = new Map<K, V>();
+
+    return (key) => {
+      if (answers.has(key)) return answers.get(key) as V;
+
+      const before = cycleHits;
+      const value = compute(key);
+
+      if (cycleHits === before) answers.set(key, value);
+
+      return value;
+    };
+  };
+
+  /** The `const`s being resolved, so one that holds itself through others (`const a = b; const b = a`) stops. */
+  const constsResolving = new Set<ts.Symbol>();
+  /**
+   * What calling a scanned `const` that holds a function by its name or as a
+   * member runs (`const nextKey = cameraKey`, `= o.f`): the function that
+   * name or member resolves to, in the module that declares the `const`. A
+   * `const` holding a function value is a binding def of its own.
+   */
+  const constDefsOf = memoComplete((symbol: ts.Symbol): readonly ts.SignatureDeclaration[] => {
+    const declaration = symbol.valueDeclaration;
+
+    if (
+      declaration === undefined ||
+      !ts.isVariableDeclaration(declaration) ||
+      declaration.initializer === undefined ||
+      !isScanned(declaration) ||
+      !isCallable(typeChecker.getTypeOfSymbol(symbol))
+    ) {
+      return [];
+    }
+
+    if (constsResolving.has(symbol)) {
+      cycleHits++;
+
+      return [];
+    }
+
+    constsResolving.add(symbol);
+
+    try {
+      const value = unwrap(declaration.initializer);
+
+      if (ts.isIdentifier(value)) return identifierCalleeDefs(value);
+
+      if (ts.isPropertyAccessExpression(value)) return memberCalleeDefs(value);
+
+      return [];
+    } finally {
+      constsResolving.delete(symbol);
+    }
+  });
+
+  /**
+   * The binding def a symbol is: its own, or what its import resolves to, and
+   * for a `const` holding a function by name or member, that function
+   * ({@link constDefsOf}); every exported one of the name for an import the
+   * scan cannot follow.
+   */
+  const bindingDefsOf = (symbol: ts.Symbol): readonly ts.SignatureDeclaration[] => {
+    const own = bindingKeyOf.get(symbol);
+
+    if (own !== undefined) return defsByKey.get(own) ?? [];
 
     const imported = importedNameOf.get(symbol);
 
-    return imported !== undefined && (options.cameraKeys.has(imported) || taintedExportedNames.has(imported));
+    if (imported === undefined) return constDefsOf(symbol);
+
+    const target = importTargetOf(symbol);
+
+    if (target === undefined)
+      return (exportedKeysByName.get(imported) ?? []).flatMap((key) => defsByKey.get(key) ?? []);
+
+    const key = bindingKeyOf.get(target);
+
+    return key === undefined ? constDefsOf(target) : (defsByKey.get(key) ?? []);
   };
-  /** Whether an identifier under `root` is tainted, or a call under it calls a function that returns a camera key. */
-  const containsTaint = (root: ts.Node): boolean => {
+
+  /** The named function an identifier callee refers to. */
+  const identifierCalleeDefs = (id: ts.Identifier): readonly ts.SignatureDeclaration[] => {
+    const symbol = valueSymbolOf(checker, id);
+
+    return symbol === undefined ? [] : bindingDefsOf(symbol);
+  };
+
+  /**
+   * The scanned classes a class's `extends` names, or `unknown` when the scan
+   * cannot tell (an expression, an import from a relative path it cannot
+   * follow into a scanned file). A package's class is none of ours: a package
+   * never imports `iracing-actions`, so it never extends one of its classes.
+   */
+  const basesCache = new Map<ts.ClassLikeDeclaration, readonly ts.ClassLikeDeclaration[] | "unknown">();
+  /** The classes that extend a package's class directly, which the scan cannot see into. */
+  const packageBased = new Set<ts.ClassLikeDeclaration>();
+  const basesOf = (cls: ts.ClassLikeDeclaration): readonly ts.ClassLikeDeclaration[] | "unknown" => {
+    const cached = basesCache.get(cls);
+
+    if (cached !== undefined) return cached;
+
+    const clause = cls.heritageClauses?.find((heritage) => heritage.token === ts.SyntaxKind.ExtendsKeyword);
+    let bases: readonly ts.ClassLikeDeclaration[] | "unknown" = [];
+
+    if (clause !== undefined && clause.types[0] !== undefined) {
+      const expression = unwrap(clause.types[0].expression);
+      const root = ts.isPropertyAccessExpression(expression) ? unwrap(expression.expression) : expression;
+      const rootSymbol = ts.isIdentifier(root) ? checker.getSymbolAtLocation(root) : undefined;
+      const rootModule = rootSymbol === undefined ? undefined : importedFromOf.get(rootSymbol);
+      let symbol = ts.isIdentifier(expression)
+        ? rootSymbol
+        : ts.isPropertyAccessExpression(expression)
+          ? checker.getSymbolAtLocation(expression.name)
+          : undefined;
+
+      if (symbol !== undefined && (symbol.flags & ts.SymbolFlags.Alias) !== 0) symbol = importTargetOf(symbol);
+
+      const declarations = symbol?.declarations ?? [];
+      const classes = declarations.filter(
+        (declaration): declaration is ts.ClassLikeDeclaration => ts.isClassLike(declaration) && isScanned(declaration),
+      );
+
+      if (classes.length > 0) bases = classes;
+      // A lib class (`Error`, `Map`).
+      else if (declarations.length > 0 && !declarations.some(isScanned)) bases = [];
+      // A package's class.
+      else if (declarations.length === 0 && rootModule !== undefined && !rootModule.startsWith(".")) {
+        bases = [];
+        packageBased.add(cls);
+      } else bases = "unknown";
+    }
+
+    basesCache.set(cls, bases);
+
+    return bases;
+  };
+  /** Whether `cls` may be `base` or derive from it: when it is, or its chain is not known all the way up. */
+  const mayDerive = (cls: ts.ClassLikeDeclaration, base: ts.ClassLikeDeclaration): boolean => {
+    const seen = new Set<ts.ClassLikeDeclaration>();
+    const pending = [cls];
+
+    for (let current = pending.pop(); current !== undefined; current = pending.pop()) {
+      if (current === base) return true;
+
+      if (seen.has(current)) continue;
+
+      seen.add(current);
+
+      const bases = basesOf(current);
+
+      if (bases === "unknown") return true;
+
+      pending.push(...bases);
+    }
+
+    return false;
+  };
+  /** The member accesses being resolved, so a property that holds itself (`{ g: this.g }`) falls back instead of looping. */
+  const resolving = new Set<ts.PropertyAccessExpression>();
+
+  /**
+   * What one of a member symbol's declarations runs itself (`own`: the
+   * function it declares or holds), and whether something else may stand
+   * behind it at run time (`open`: a class member nothing keeps from being
+   * overridden or implemented; {@link standInsFor} says what); `byName` where
+   * the declaration does not say (a signature in an interface or a type
+   * literal, a field assigned elsewhere, an ambient declaration).
+   */
+  const declarationDefs = (
+    declaration: ts.Declaration,
+    symbol: ts.Symbol,
+  ): { readonly own: readonly ts.SignatureDeclaration[]; readonly open: boolean } | "byName" => {
+    const owner = ts.isClassLike(declaration.parent) ? declaration.parent : undefined;
+    const declaredName = (declaration as { readonly name?: ts.Node }).name;
+    const sealed =
+      hasModifier(declaration, ts.SyntaxKind.PrivateKeyword) ||
+      (declaredName !== undefined && ts.isPrivateIdentifier(declaredName));
+    const runs = (
+      own: readonly ts.SignatureDeclaration[],
+    ): { own: readonly ts.SignatureDeclaration[]; open: boolean } => ({
+      own,
+      open: owner !== undefined && !sealed,
+    });
+
+    if (
+      ts.isMethodDeclaration(declaration) ||
+      ts.isGetAccessorDeclaration(declaration) ||
+      ts.isSetAccessorDeclaration(declaration) ||
+      ts.isFunctionDeclaration(declaration)
+    ) {
+      if (declaration.body !== undefined) return runs(defOf.has(declaration) ? [declaration] : []);
+
+      // An overload signature: the implementation is another declaration of the same symbol.
+      const overloaded = (symbol.declarations ?? []).some(
+        (other) => other !== declaration && (other as ts.FunctionLikeDeclaration).body !== undefined,
+      );
+
+      if (overloaded) return { own: [], open: false };
+
+      // An abstract member runs whatever overrides it.
+      if (owner !== undefined && hasModifier(declaration, ts.SyntaxKind.AbstractKeyword)) return runs([]);
+
+      return "byName";
+    }
+
+    if (ts.isShorthandPropertyAssignment(declaration))
+      return { own: identifierCalleeDefs(declaration.name), open: false };
+
+    // An exported `const` holding a function, called through a namespace import (`keys.nextKey()`): that
+    // module's binding, closed to stand-ins as any binding is.
+    if (ts.isVariableDeclaration(declaration) && declaration.initializer !== undefined) {
+      const value = unwrap(declaration.initializer);
+
+      if (isFunctionValue(value) && defOf.has(value)) return { own: [value], open: false };
+
+      if (ts.isIdentifier(value)) return { own: identifierCalleeDefs(value), open: false };
+
+      if (ts.isPropertyAccessExpression(value)) return { own: memberCalleeDefs(value), open: false };
+    }
+
+    if (
+      (ts.isPropertyAssignment(declaration) || ts.isPropertyDeclaration(declaration)) &&
+      declaration.initializer !== undefined
+    ) {
+      const value = unwrap(declaration.initializer);
+
+      if (isFunctionValue(value) && defOf.has(value)) return runs([value]);
+
+      if (ts.isIdentifier(value)) return runs(identifierCalleeDefs(value));
+
+      if (ts.isPropertyAccessExpression(value)) return runs(memberCalleeDefs(value));
+    }
+
+    if (
+      ts.isPropertyDeclaration(declaration) &&
+      owner !== undefined &&
+      declaration.initializer === undefined &&
+      hasModifier(declaration, ts.SyntaxKind.AbstractKeyword)
+    ) {
+      return runs([]);
+    }
+
+    return "byName";
+  };
+
+  const opaqueCache = new Map<ts.ClassLikeDeclaration, boolean>();
+  /**
+   * Whether a class's `extends` chain runs into a class the scan cannot see:
+   * a package's, or one it cannot resolve. Such a class may inherit any
+   * members, so the checker cannot say it does not stand behind a type.
+   */
+  const hasOpaqueBase = (cls: ts.ClassLikeDeclaration): boolean => {
+    const cached = opaqueCache.get(cls);
+
+    if (cached !== undefined) return cached;
+
+    // A cycle in the chain (a broken source) reads as not opaque while it is being worked out.
+    opaqueCache.set(cls, false);
+
+    const bases = basesOf(cls);
+    const opaque = bases === "unknown" || packageBased.has(cls) || bases.some(hasOpaqueBase);
+
+    opaqueCache.set(cls, opaque);
+
+    return opaque;
+  };
+
+  /**
+   * Whether `node` sits under type parameters — its own class's or an
+   * enclosing function's — so a type the checker gives it, or reads there,
+   * still names them and an assignability check would be judged on the
+   * parameter rather than on what it is at run time.
+   */
+  const inGenericContext = (node: ts.Node): boolean => {
+    for (let current: ts.Node | undefined = node; current !== undefined; current = current.parent) {
+      if (((current as { readonly typeParameters?: ts.NodeArray<ts.Node> }).typeParameters?.length ?? 0) > 0) {
+        return true;
+      }
+    }
+
+    return false;
+  };
+
+  /** The declaration a member def is held by: a method or accessor itself, or the field or property holding it. */
+  const holderOf = (node: ts.SignatureDeclaration): ts.Node | undefined =>
+    isFunctionValue(node) ? outermost(node).parent : node;
+
+  /**
+   * Whether a class's instances (its constructor, for `isStatic`) can stand
+   * behind `receiver`: assignable to it, or, where the checker cannot judge
+   * exactly, counted (under type parameters, over a base the scan cannot
+   * see, an anonymous class).
+   */
+  const classStandsBehind = (cls: ts.ClassLikeDeclaration, isStatic: boolean, receiver: ts.Type): boolean => {
+    if (!ts.isClassDeclaration(cls) || cls.name === undefined || inGenericContext(cls) || hasOpaqueBase(cls)) {
+      return true;
+    }
+
+    const symbol = checker.getSymbolAtLocation(cls.name);
+
+    if (symbol === undefined) return true;
+
+    const type = isStatic ? typeChecker.getTypeOfSymbol(symbol) : typeChecker.getDeclaredTypeOfSymbol(symbol);
+
+    return typeChecker.isTypeAssignableTo(type, receiver);
+  };
+
+  const subclassesCache = new Map<ts.ClassLikeDeclaration, readonly ts.ClassLikeDeclaration[]>();
+  /** Every scanned class that may derive from `cls` ({@link mayDerive}), `cls` itself left out. */
+  const subclassesOf = (cls: ts.ClassLikeDeclaration): readonly ts.ClassLikeDeclaration[] => {
+    const cached = subclassesCache.get(cls);
+
+    if (cached !== undefined) return cached;
+
+    const found = files.flatMap(({ file }) =>
+      fileSyntaxOf(file).classes.filter((other) => other !== cls && mayDerive(other, cls)),
+    );
+
+    subclassesCache.set(cls, found);
+
+    return found;
+  };
+
+  /**
+   * Whether the class or object literal a member (`holder`, the method, field
+   * or property declaring it) belongs to can stand behind `receiver`: the
+   * class or a scanned subclass of it, which inherits the member unless it
+   * redeclares it ({@link classStandsBehind}; a subclass that redeclares it
+   * counts too, a superset), or the literal, whose type is assignable to it.
+   * A holder in neither counts.
+   */
+  const canStandBehind = (holder: ts.Node | undefined, receiver: ts.Type): boolean => {
+    const owner = holder?.parent;
+
+    if (owner !== undefined && ts.isClassLike(owner)) {
+      const isStatic = hasModifier(holder as ts.Node, ts.SyntaxKind.StaticKeyword);
+
+      // A subclass that does not redeclare the member runs this one, so it stands behind the receiver for it.
+      return (
+        classStandsBehind(owner, isStatic, receiver) ||
+        subclassesOf(owner).some((cls) => classStandsBehind(cls, isStatic, receiver))
+      );
+    }
+
+    if (owner === undefined || !ts.isObjectLiteralExpression(owner) || inGenericContext(owner)) return true;
+
+    return typeChecker.isTypeAssignableTo(typeChecker.getTypeAtLocation(owner), receiver);
+  };
+
+  /** Fields and properties holding a function by its name ({@link FileSyntax.renames}), by the name they hold it under. */
+  let aliasesByName: Map<string, FileSyntax["renames"][number][]> | undefined;
+  const aliasesNamed = (name: string): readonly FileSyntax["renames"][number][] => {
+    if (aliasesByName === undefined) {
+      aliasesByName = new Map();
+
+      for (const { file } of files) {
+        for (const rename of fileSyntaxOf(file).renames) {
+          const to = ts.isExportSpecifier(rename) ? undefined : propertyNameText(rename.name);
+
+          if (to !== undefined) append(aliasesByName, to, rename);
+        }
+      }
+    }
+
+    return aliasesByName.get(name) ?? [];
+  };
+  /** The functions an alias field or property holds: the one its name or member resolves to. */
+  const aliasDefs = (alias: FileSyntax["renames"][number]): readonly ts.SignatureDeclaration[] => {
+    if (ts.isExportSpecifier(alias)) return [];
+
+    if (ts.isShorthandPropertyAssignment(alias)) return identifierCalleeDefs(alias.name);
+
+    const value = unwrap(alias.initializer as ts.Expression);
+
+    if (ts.isIdentifier(value)) return identifierCalleeDefs(value);
+
+    if (ts.isPropertyAccessExpression(value)) return memberCalleeDefs(value);
+
+    return [];
+  };
+
+  /** The names {@link byNameDefs} is working out. */
+  const namesResolving = new Set<string>();
+  /**
+   * Every function a member of the name can be, where the checker cannot say
+   * which: the member defs of the name, and the functions alias fields and
+   * properties of the name hold. A name met again while it is being worked
+   * out (an alias holding a `const` whose member falls back to the same name)
+   * takes its members only: the outer call collects every alias anyway, so
+   * the union is the same, and each alias is resolved once per call rather
+   * than once per path through the others.
+   */
+  const byNameDefs = memoComplete((name: string): readonly ts.SignatureDeclaration[] => {
+    if (namesResolving.has(name)) {
+      cycleHits++;
+
+      return membersNamed(name);
+    }
+
+    namesResolving.add(name);
+
+    try {
+      return [...new Set([...membersNamed(name), ...aliasesNamed(name).flatMap(aliasDefs)])];
+    } finally {
+      namesResolving.delete(name);
+    }
+  });
+
+  /**
+   * What binds `this` at `node`, an arrow function taking the `this` around
+   * it: a class member (a method, accessor, constructor, field initializer or
+   * static block), whose `this` is an instance of the class or, in a static
+   * member, the class itself; an explicit `this` parameter, which declares
+   * the type any object of which can be `this`; or anything else (an
+   * object-literal method, a function without a `this` parameter, the top
+   * level).
+   */
+  const thisBindingOf = (
+    node: ts.Node,
+  ):
+    | {
+        readonly kind: "member";
+        readonly cls: ts.ClassLikeDeclaration;
+        readonly isStatic: boolean;
+        /** The method or accessor that binds it, which another object can borrow; none for the rest. */
+        readonly borrowable?: ts.MethodDeclaration | ts.AccessorDeclaration;
+      }
+    | { readonly kind: "declared" | "other" } => {
+    for (let current = node.parent; current !== undefined; current = current.parent) {
+      if (ts.isArrowFunction(current)) continue;
+
+      if (ts.isClassStaticBlockDeclaration(current)) return { kind: "member", cls: current.parent, isStatic: true };
+
+      if (ts.isPropertyDeclaration(current) && ts.isClassLike(current.parent)) {
+        return { kind: "member", cls: current.parent, isStatic: hasModifier(current, ts.SyntaxKind.StaticKeyword) };
+      }
+
+      if (ts.isFunctionLike(current)) {
+        const first = (current as ts.SignatureDeclaration).parameters[0];
+
+        if (first !== undefined && ts.isIdentifier(first.name) && first.name.text === "this")
+          return { kind: "declared" };
+
+        if (
+          (ts.isMethodDeclaration(current) ||
+            ts.isGetAccessorDeclaration(current) ||
+            ts.isSetAccessorDeclaration(current) ||
+            ts.isConstructorDeclaration(current)) &&
+          ts.isClassLike(current.parent)
+        ) {
+          return {
+            kind: "member",
+            cls: current.parent,
+            isStatic: hasModifier(current, ts.SyntaxKind.StaticKeyword),
+            ...(ts.isConstructorDeclaration(current) ? {} : { borrowable: current }),
+          };
+        }
+
+        return { kind: "other" };
+      }
+    }
+
+    return { kind: "other" };
+  };
+
+  /**
+   * The member names some scanned file reads as a value, not to call it:
+   * `x.press` passed, stored or given `.call`, `x["press"]` the same, or
+   * `const { press } = x`. Read from {@link FileSyntax.memberUses}, a type
+   * position left out. A method of such a name may be borrowed by any object,
+   * which is then its `this`.
+   */
+  let valueReadNames: Set<string> | undefined;
+  const isReadAsValue = (name: string): boolean => {
+    if (valueReadNames === undefined) {
+      valueReadNames = new Set();
+
+      for (const { file } of files) {
+        for (const use of fileSyntaxOf(file).memberUses) {
+          if (inType(use.node)) continue;
+
+          const outer = outermost(use.node);
+          const called = ts.isCallExpression(outer.parent) && outer.parent.expression === outer;
+
+          if (!called) valueReadNames.add(use.name);
+        }
+      }
+    }
+
+    return valueReadNames.has(name);
+  };
+  /** Whether a method or accessor that binds a `this` may be borrowed: its name is read as a value somewhere. */
+  const isBorrowed = (binder: ts.MethodDeclaration | ts.AccessorDeclaration | undefined): boolean => {
+    const name = binder === undefined ? undefined : propertyNameText(binder.name);
+
+    return name !== undefined && isReadAsValue(name);
+  };
+
+  /**
+   * The member defs of `name` that may run, beside the declaration's own, for
+   * a call `x.name(…)` resolved to an open class member or to a lib member:
+   * the members of the name, and the functions alias fields and properties of
+   * the name hold (`key = cameraKey`, `{ key: this.other }`), whose owner
+   * qualifies. On a `this` a class member binds, only the class's own and its
+   * subclasses' (mayDerive) on that side, static or instance: `this` is an
+   * instance of the class, or the class; unless that member is a method or
+   * accessor whose name some file reads as a value ({@link isBorrowed}), when
+   * any object may borrow it and every one of the name counts. On `super`,
+   * none: it runs the base's member itself. On any other receiver, a `this` an explicit `this`
+   * parameter or nothing in particular binds included, each whose class or
+   * object literal can stand behind `x`'s type ({@link canStandBehind}): a
+   * subclass, a class that implements it or is merely shaped like it, a
+   * literal typed by it, a class extending `Map` behind a `Map`; and every one
+   * where `x`'s type is read under type parameters. An alias's function is
+   * resolved only once its owner qualifies.
+   */
+  const standInsFor = (access: ts.PropertyAccessExpression, name: string): readonly ts.SignatureDeclaration[] => {
+    const candidates = membersNamed(name);
+    const aliases = aliasesNamed(name);
+
+    if (candidates.length === 0 && aliases.length === 0) return [];
+
+    const receiverNode = unwrap(access.expression);
+
+    if (receiverNode.kind === ts.SyntaxKind.SuperKeyword) return [];
+
+    let receiver = typeChecker.getTypeAtLocation(receiverNode);
+
+    if ((receiver.flags & ts.TypeFlags.TypeParameter) !== 0) {
+      receiver = typeChecker.getBaseConstraintOfType(receiver) ?? receiver;
+    }
+
+    let qualifies = (holder: ts.Node | undefined): boolean => canStandBehind(holder, receiver);
+
+    // A `this` a class member binds is an instance of that class (the class itself, in a static member): its own
+    // members and its subclasses' on that side, nothing structural. A `this` an explicit `this` parameter binds,
+    // and any other, is judged like any receiver, by its type.
+    const binding = receiverNode.kind === ts.SyntaxKind.ThisKeyword ? thisBindingOf(receiverNode) : undefined;
+
+    if (binding?.kind === "member" && isBorrowed(binding.borrowable)) {
+      // The method is read as a value somewhere, so any object may borrow it and be its `this`: every function of
+      // the name, as the by-name scan had it. Assignability to the class would not do: a borrower need not be one.
+      qualifies = () => true;
+    } else if (binding?.kind === "member") {
+      const { cls, isStatic } = binding;
+
+      qualifies = (holder) => {
+        const owner = holder?.parent;
+
+        return (
+          holder !== undefined &&
+          owner !== undefined &&
+          ts.isClassLike(owner) &&
+          mayDerive(owner, cls) &&
+          hasModifier(holder, ts.SyntaxKind.StaticKeyword) === isStatic
+        );
+      };
+    } else if (inGenericContext(access)) {
+      qualifies = () => true;
+    }
+
+    return [
+      ...candidates.filter((node) => qualifies(holderOf(node))),
+      ...aliases.filter((alias) => qualifies(alias)).flatMap(aliasDefs),
+    ];
+  };
+
+  /**
+   * The defs a member `x.name` can be, by the checker; every function of the
+   * name ({@link byNameDefs}) where it cannot say. The access stays marked as
+   * being resolved until its stand-ins are found too, so an alias that reads
+   * the member back (`key = base.key` in a subclass of `base`'s class) meets
+   * the mark and takes the members of the name instead of looping.
+   */
+  const memberCalleeDefs = memoComplete((access: ts.PropertyAccessExpression): readonly ts.SignatureDeclaration[] => {
+    const name = access.name.text;
+
+    if (resolving.has(access)) {
+      cycleHits++;
+
+      return membersNamed(name);
+    }
+
+    resolving.add(access);
+
+    try {
+      let symbol = checker.getSymbolAtLocation(access.name);
+
+      if (symbol !== undefined && (symbol.flags & ts.SymbolFlags.Alias) !== 0) symbol = importTargetOf(symbol);
+
+      const declarations = symbol?.declarations ?? [];
+
+      if (symbol === undefined || declarations.length === 0) return byNameDefs(name);
+
+      const found = new Set<ts.SignatureDeclaration>();
+      let open = false;
+
+      for (const declaration of declarations) {
+        // A lib member (`Map.get`, `Array.push`) runs none of the scanned functions itself, only what stands in for it.
+        if (!isScanned(declaration)) {
+          open = true;
+          continue;
+        }
+
+        const defs = declarationDefs(declaration, symbol);
+
+        if (defs === "byName") return byNameDefs(name);
+
+        for (const def of defs.own) found.add(def);
+
+        if (defs.open) open = true;
+      }
+
+      if (open) for (const def of standInsFor(access, name)) found.add(def);
+
+      return [...found];
+    } finally {
+      resolving.delete(access);
+    }
+  });
+
+  const calleeDefsCache = new Map<ts.CallExpression, readonly ts.SignatureDeclaration[]>();
+  /** The named functions a call can run, each its own def: see {@link memberCalleeDefs} and {@link identifierCalleeDefs}. */
+  const calleeDefs = (call: ts.CallExpression): readonly ts.SignatureDeclaration[] => {
+    const cached = calleeDefsCache.get(call);
+
+    if (cached !== undefined) return cached;
+
+    const callee = unwrap(call.expression);
+    const defs = ts.isIdentifier(callee)
+      ? identifierCalleeDefs(callee)
+      : ts.isPropertyAccessExpression(callee)
+        ? memberCalleeDefs(callee)
+        : [];
+
+    calleeDefsCache.set(call, defs);
+
+    return defs;
+  };
+
+  // Resolving a member call makes the checker type its receiver, most of a scan's time if done for every call. A
+  // member call can run a def only under the def's own name or a name a rename gives it, so a call is resolved only
+  // when its name is one some def of interest can be called by: a superset, by name, of what the checker then decides.
+  /** The names each name can also be called by, through {@link FileSyntax.renames}. */
+  const renamedTo = new Map<string, Set<string>>();
+  const addRename = (from: string, to: string | undefined): void => {
+    if (to === undefined || to === from) return;
+
+    const names = renamedTo.get(from) ?? new Set<string>();
+
+    names.add(to);
+    renamedTo.set(from, names);
+  };
+
+  for (const { file } of files) {
+    for (const rename of fileSyntaxOf(file).renames) {
+      const to = ts.isExportSpecifier(rename) ? rename.name.text : propertyNameText(rename.name);
+      const value = ts.isExportSpecifier(rename)
+        ? (rename.propertyName ?? rename.name)
+        : ts.isShorthandPropertyAssignment(rename)
+          ? rename.name
+          : unwrap(rename.initializer as ts.Expression);
+
+      if (ts.isPropertyAccessExpression(value)) {
+        addRename(value.name.text, to);
+        continue;
+      }
+
+      if (!ts.isIdentifier(value)) continue;
+
+      addRename(value.text, to);
+
+      // The name it was declared by, where an import renames it (`import { f as h }`, then `{ g: h }`, or a barrel's
+      // `export { h }`, called as `ns.h()`).
+      const symbol = ts.isExportSpecifier(rename)
+        ? checker.getExportSpecifierLocalTargetSymbol(rename)
+        : valueSymbolOf(checker, value);
+
+      for (const def of symbol === undefined ? [] : bindingDefsOf(symbol)) addRename(defOf.get(def)?.name ?? "", to);
+    }
+  }
+
+  // A `const` holding a function by its name or as a member (`export const nextKey = cameraKey`, `= o.f`), called as
+  // `ns.nextKey()`: the shapes `declarationDefs` resolves a variable to, so the index stays a superset by name.
+  for (const declaration of variableDeclarations) {
+    if (!ts.isIdentifier(declaration.name) || declaration.initializer === undefined) continue;
+
+    const to = declaration.name.text;
+    const value = unwrap(declaration.initializer);
+
+    if (ts.isPropertyAccessExpression(value)) {
+      addRename(value.name.text, to);
+    } else if (ts.isIdentifier(value)) {
+      addRename(value.text, to);
+
+      const symbol = valueSymbolOf(checker, value);
+
+      for (const def of symbol === undefined ? [] : bindingDefsOf(symbol)) addRename(defOf.get(def)?.name ?? "", to);
+    }
+  }
+
+  const callNamesCache = new Map<string, ReadonlySet<string>>();
+  /** Every name a def named `name` can be called by as a member: its own, and what renames give it, transitively. */
+  const callNamesOf = (name: string): ReadonlySet<string> => {
+    const cached = callNamesCache.get(name);
+
+    if (cached !== undefined) return cached;
+
+    const names = new Set<string>([name]);
+
+    for (const current of names) {
+      for (const to of renamedTo.get(current) ?? []) names.add(to);
+    }
+
+    callNamesCache.set(name, names);
+
+    return names;
+  };
+
+  const taintedSymbols = new Map<ts.Symbol, TaintStep>();
+  /** By exported name, for an import the scan cannot follow into a scanned file. */
+  const taintedExportedNames = new Map<string, TaintStep>();
+  const taintedDefs = new Map<ts.Node, TaintStep>();
+  /** The names a tainted def can be called by as a member: a member call by any other name runs none. */
+  const taintedCallNames = new Set<string>();
+
+  /** Where an identifier's camera key comes from, if it is one. */
+  const identifierTaint = (id: ts.Identifier): TaintStep | undefined => {
+    if (!isReference(id)) return undefined;
+
+    if (options.cameraKeys.has(id.text)) return { what: `camera key ${id.text}`, at: locationOf(id) };
+
+    const symbol = valueSymbolOf(checker, id);
+
+    if (symbol === undefined) return undefined;
+
+    const own = taintedSymbols.get(symbol);
+
+    if (own !== undefined) return own;
+
+    const imported = importedNameOf.get(symbol);
+
+    if (imported === undefined) return undefined;
+
+    if (options.cameraKeys.has(imported)) return { what: `camera key ${imported}`, at: locationOf(id) };
+
+    const target = importTargetOf(symbol);
+
+    // An import the scan cannot follow counts every tainted export of its name.
+    return target === undefined ? taintedExportedNames.get(imported) : taintedSymbols.get(target);
+  };
+  /** Where a camera key under `root` comes from: a tainted identifier, or a call of a function that returns one. */
+  const taintOf = (root: ts.Node): TaintStep | undefined => {
     const { identifiers: ids, calls: callsUnder } = taintCandidatesOf(root);
 
-    return (
-      ids.some(isTaintedIdentifier) || callsUnder.some((call) => calleeKeys(call).some((key) => taintedKeys.has(key)))
-    );
+    for (const id of ids) {
+      const step = identifierTaint(id);
+
+      if (step !== undefined) return step;
+    }
+
+    for (const call of callsUnder) {
+      const callee = unwrap(call.expression);
+
+      if (ts.isPropertyAccessExpression(callee) && !taintedCallNames.has(callee.name.text)) continue;
+
+      for (const def of calleeDefs(call)) {
+        const step = taintedDefs.get(def);
+
+        if (step !== undefined) return step;
+      }
+    }
+
+    return undefined;
   };
 
   for (let grew = true; grew;) {
@@ -1231,60 +2250,125 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
       const symbol = checker.getSymbolAtLocation(declaration.name);
 
-      if (symbol === undefined || taintedSymbols.has(symbol) || !containsTaint(declaration.initializer)) continue;
+      if (symbol === undefined || taintedSymbols.has(symbol)) continue;
 
-      taintedSymbols.add(symbol);
+      const from = taintOf(declaration.initializer);
+
+      if (from === undefined) continue;
+
+      const step: TaintStep = { what: declaration.name.text, at: locationOf(declaration), from };
+
+      taintedSymbols.set(symbol, step);
 
       const statement = declaration.parent.parent;
 
-      if (ts.isVariableStatement(statement) && hasModifier(statement, ts.SyntaxKind.ExportKeyword)) {
-        taintedExportedNames.add(declaration.name.text);
+      if (
+        ts.isVariableStatement(statement) &&
+        hasModifier(statement, ts.SyntaxKind.ExportKeyword) &&
+        !taintedExportedNames.has(declaration.name.text)
+      ) {
+        taintedExportedNames.set(declaration.name.text, step);
       }
 
       grew = true;
     }
 
     for (const [node, def] of defOf) {
-      if (taintedKeys.has(def.key) || !returnsOf(node).some(containsTaint)) continue;
+      if (taintedDefs.has(node)) continue;
 
-      taintedKeys.add(def.key);
+      let from: TaintStep | undefined;
+
+      for (const returned of returnsOf(node)) {
+        from = taintOf(returned);
+
+        if (from !== undefined) break;
+      }
+
+      if (from === undefined) continue;
+
+      taintedDefs.set(node, { what: `${def.name}()`, at: locationOf(node), from });
+
+      for (const name of callNamesOf(def.name)) taintedCallNames.add(name);
+
       grew = true;
     }
   }
 
-  const callsByKey = new Map<string, ts.CallExpression[]>();
+  /** Each call by its position, to keep {@link callsOf} in the files' order. */
+  const callIndex = new Map<ts.CallExpression, number>(calls.map((call, index) => [call, index]));
+  /** The calls by the name a member call is written with. */
+  const memberCallsByName = new Map<string, ts.CallExpression[]>();
+  /** The calls of each def by a name (`f(…)`), resolved: a name costs the checker little. */
+  const identifierCallsByDef = new Map<ts.Node, ts.CallExpression[]>();
 
   for (const call of calls) {
-    for (const key of calleeKeys(call)) append(callsByKey, key, call);
+    const callee = unwrap(call.expression);
+
+    if (ts.isPropertyAccessExpression(callee)) append(memberCallsByName, callee.name.text, call);
+    else if (ts.isIdentifier(callee)) {
+      for (const def of calleeDefs(call)) append(identifierCallsByDef, def, call);
+    }
   }
 
-  const isCameraKey = (expression: ts.Expression, visiting: Set<string>): boolean => {
-    if (containsTaint(expression)) return true;
+  const callsOfCache = new Map<ts.Node, readonly ts.CallExpression[]>();
+  /** Every call that can run the def `node`, in the files' order: where its parameters' arguments are read from. */
+  const callsOf = (node: ts.SignatureDeclaration): readonly ts.CallExpression[] => {
+    const cached = callsOfCache.get(node);
+
+    if (cached !== undefined) return cached;
+
+    const found = [...(identifierCallsByDef.get(node) ?? [])];
+
+    for (const name of callNamesOf(defOf.get(node)?.name ?? "")) {
+      for (const call of memberCallsByName.get(name) ?? []) {
+        if (calleeDefs(call).includes(node)) found.push(call);
+      }
+    }
+
+    found.sort((a, b) => (callIndex.get(a) ?? 0) - (callIndex.get(b) ?? 0));
+    callsOfCache.set(node, found);
+
+    return found;
+  };
+
+  /**
+   * Where `expression`'s camera key comes from, if it is one: its own taint,
+   * or an argument a caller passes its parameter.
+   */
+  const isCameraKey = (expression: ts.Expression, visiting: Set<string>): TaintStep | undefined => {
+    const own = taintOf(expression);
+
+    if (own !== undefined) return own;
 
     const value = unwrap(expression);
 
-    if (!ts.isIdentifier(value)) return false;
+    if (!ts.isIdentifier(value)) return undefined;
 
     const declaration = checker.getSymbolAtLocation(value)?.valueDeclaration;
 
-    if (declaration === undefined || !ts.isParameter(declaration)) return false;
+    if (declaration === undefined || !ts.isParameter(declaration)) return undefined;
 
     const def = defOf.get(declaration.parent);
 
-    if (def === undefined) return false;
+    if (def === undefined) return undefined;
 
     const index = declaration.parent.parameters.indexOf(declaration);
-    const mark = `${def.key}(${index})`;
+    const mark = `${def.id}(${index})`;
 
-    if (visiting.has(mark)) return false;
+    if (visiting.has(mark)) return undefined;
 
     visiting.add(mark);
 
-    return (callsByKey.get(def.key) ?? []).some((call) => {
+    for (const call of callsOf(declaration.parent)) {
       const argument = call.arguments[index];
+      const from = argument === undefined ? undefined : isCameraKey(argument, visiting);
 
-      return argument !== undefined && isCameraKey(argument, visiting);
-    });
+      if (from !== undefined) {
+        return { what: `passed to ${def.name}(${declaration.name.getText()})`, at: locationOf(call), from };
+      }
+    }
+
+    return undefined;
   };
 
   for (const call of calls) {
@@ -1294,8 +2378,10 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
     if (options.keySenders.has(nearestDefName(call))) continue;
 
-    if (isCameraKey(call.arguments[0], new Set())) {
-      record(call, "keystroke", call.getText(call.getSourceFile()).split("\n")[0].slice(0, 80));
+    const source = isCameraKey(call.arguments[0], new Set());
+
+    if (source !== undefined) {
+      record(call, "keystroke", call.getText(call.getSourceFile()).split("\n")[0].slice(0, 80), source);
     }
   }
 

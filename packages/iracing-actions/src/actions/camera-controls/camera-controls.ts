@@ -1497,12 +1497,7 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
 
     if (dialContextId === undefined) return data;
 
-    // Assigned rather than returned as a literal: the single-policy scan carries
-    // camera-key taint by function name, and a returned literal built from this
-    // read would taint every action's parseSettings (#1806).
-    data.dial = { ...data.dial, mode: readDialMode(settings, this.dialModes.get(dialContextId)) };
-
-    return data;
+    return { ...data, dial: { ...data.dial, mode: readDialMode(settings, this.dialModes.get(dialContextId)) } };
   }
 
   /**
