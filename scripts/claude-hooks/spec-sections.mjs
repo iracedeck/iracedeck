@@ -114,6 +114,31 @@ const HTML_BLOCK_START =
 const interrupts = (rest) =>
   ATX_HEADING.test(rest) || THEMATIC_BREAK.test(rest) || rest.startsWith(">") || HTML_BLOCK_START.test(rest);
 
+/** A line's block quote markers, at any depth, with the indentation before them. */
+const QUOTE_MARKS = /^ *(?:> ?)+/;
+
+/** Whether `line` closes the open fence `block`: its character, at least its length, indented at most 3 past `container`. */
+function closesFence(line, block, container) {
+  const close = line.match(/^( *)(`{3,}|~{3,}) *$/);
+  return !!close && close[2][0] === block.char && close[2].length >= block.length && close[1].length <= container + 3;
+}
+
+/**
+ * The fence or comment a block quote line opens (`> ~~~`, `> > <!--`), as
+ * `{ kind, char, length }`, or null. A comment closed on its own line opens
+ * nothing; the line is still dropped, as an unquoted one is.
+ */
+function quotedBlock(rest) {
+  const inner = rest.replace(QUOTE_MARKS, "");
+  const fence = inner.match(/^ {0,3}(?:(`{3,})[^`]*|(~{3,}).*)$/);
+  if (fence) {
+    const run = fence[1] ?? fence[2];
+    return { kind: "fence", char: run[0], length: run.length };
+  }
+  if (/^ {0,3}<!--/.test(inner)) return /<!--(?:-?>|.*-->)/.test(inner) ? { kind: "closed" } : { kind: "comment" };
+  return null;
+}
+
 /**
  * A line's indentation, list markers and the rest, as {@link LINE_LEAD}
  * splits it, except that a thematic break is never read as markers:
@@ -202,6 +227,19 @@ function withoutInertBlocks(text) {
   // than its item continues lazily instead of ending the item.
   let paragraph = false;
   for (const line of text.split("\n")) {
+    // A fence or comment opened inside a block quote (CodeRabbit CLI on #1820:
+    // a header shown only in `> ~~~` once counted) runs while the lines stay
+    // in the quote: neither continues lazily, so a line without its `>` ends
+    // the quote, and the block with it, and is then read afresh.
+    if (block?.quoted) {
+      if (/^ *>/.test(line)) {
+        const inner = line.replace(QUOTE_MARKS, "");
+        if (block.kind === "comment" ? inner.includes("-->") : closesFence(inner, block, 0)) block = null;
+        paragraph = false;
+        continue;
+      }
+      block = null;
+    }
     const blank = /^\s*$/.test(line);
     const indentWidth = line.match(/^ */)[0].length;
     // A block inside a list item ends with the item, closed or not: a line
@@ -215,14 +253,7 @@ function withoutInertBlocks(text) {
       if (line.includes("-->")) block = null;
       paragraph = false;
     } else if (block) {
-      const close = line.match(/^( *)(`{3,}|~{3,}) *$/);
-      if (
-        close &&
-        close[2][0] === block.char &&
-        close[2].length >= block.length &&
-        close[1].length <= block.container + 3
-      )
-        block = null;
+      if (closesFence(line, block, block.container)) block = null;
       paragraph = false;
     } else {
       const { indent, markers, rest } = lineLead(line);
@@ -236,7 +267,12 @@ function withoutInertBlocks(text) {
       const relative = markers ? 0 : indent.length - container;
       const opener = relative <= 3 ? rest.match(/^(`{3,})[^`]*$|^(~{3,})/) : null;
       const comment = !opener && relative <= 3 && rest.startsWith("<!--");
-      if (opener || comment) {
+      const quoted = !opener && !comment && relative <= 3 && rest.startsWith(">") ? quotedBlock(rest) : null;
+      if (quoted) {
+        // A fence or comment opening inside a block quote: dropped from here on, as above.
+        closeItemsPast(container);
+        if (quoted.kind !== "closed") block = { ...quoted, container, quoted: true };
+      } else if (opener || comment) {
         // Neither continues a paragraph lazily, so the items it is not indented to are closed.
         closeItemsPast(container);
         if (opener) {
@@ -250,6 +286,7 @@ function withoutInertBlocks(text) {
         /\S/.test(rest) &&
         !opener &&
         !comment &&
+        !quoted &&
         (paragraph || relative <= 3) &&
         !ATX_HEADING.test(rest) &&
         !THEMATIC_BREAK.test(rest) &&

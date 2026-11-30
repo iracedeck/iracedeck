@@ -233,6 +233,29 @@ describe("the required sections", () => {
       expect(missingSpecParts([HEADER, ...BODY].join("\r\n"))).toEqual([]);
     });
 
+    it("reads a fence or comment inside a block quote as one (CodeRabbit CLI on #1820)", () => {
+      const BODY = ["# T", "## Out of scope", "x", "## Testing", "y"];
+      const MISSING = ["the header block (Issue · Supersedes · Superseded by)"];
+      const quote = (...lines) => lines.map((l) => `> ${l}`).join("\n");
+      for (const shown of [
+        quote("~~~text", HEADER.slice(2), "~~~"),
+        quote("```markdown", HEADER.slice(2), "```"),
+        quote("```", HEADER.slice(2)),
+        "> > ~~~\n> > " + HEADER.slice(2) + "\n> > ~~~",
+        quote("<!--", HEADER.slice(2), "-->"),
+      ])
+        expect(missingSpecParts([...BODY, shown].join("\n\n")), shown).toEqual(MISSING);
+      // The quote ends at a line without its `>`, and the fence with it: a header after that is read.
+      // (The header is a quote line itself, so straight after the fence it would still be inside it.)
+      expect(missingSpecParts([...BODY, quote("~~~", "code"), HEADER].join("\n\n"))).toEqual([]);
+      expect(missingSpecParts([...BODY, quote("~~~", "code") + "\n" + HEADER].join("\n\n"))).toEqual(MISSING);
+      // A closed fence or a one-line comment leaves the quote's later lines readable.
+      expect(missingSpecParts([...BODY, quote("~~~", "code", "~~~", "x") + "\n" + HEADER].join("\n\n"))).toEqual([]);
+      expect(missingSpecParts([...BODY, quote("<!-- note -->") + "\n" + HEADER].join("\n\n"))).toEqual([]);
+      // The header itself is a block quote, and still counts beside a quoted example.
+      expect(missingSpecParts([HEADER, ...BODY, quote("~~~", HEADER.slice(2), "~~~")].join("\n\n"))).toEqual([]);
+    });
+
     it("advances an indentation tab to the next tab stop, not by four columns", () => {
       // `  \t` reaches column 4: two past the item's content, so a fence, not indented code.
       expect(
