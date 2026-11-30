@@ -1256,6 +1256,52 @@ describe("seal and send now, the development switch", () => {
 
     expect(sentDates(h)).toEqual([[TODAY]]);
   });
+
+  describe("the preview's next send", () => {
+    const nextSendDates = async (h: Harness): Promise<string[] | null> => {
+      const { nextSend } = await h.usage.service.preview();
+
+      return nextSend === null
+        ? null
+        : (nextSend as { installReports: Array<{ date: string }> }).installReports.map((r) => r.date);
+    };
+
+    it("is today so far, which the next check would seal and send, though nothing is queued yet", async () => {
+      const h = await devHarness();
+      const saves = h.store.saved.length;
+
+      h.sources.callout("spotter.clear");
+
+      expect(await nextSendDates(h)).toEqual([TODAY]);
+      // Built on a copy: the real queue and the file are untouched.
+      expect(h.store.saved).toHaveLength(saves);
+      expect(h.file().queue.installReports).toEqual([]);
+
+      // And it is what the check then sends.
+      await h.advance(MINUTE_MS);
+      expect(sentDates(h)).toEqual([[TODAY]]);
+    });
+
+    it("is nothing once today so far equals the report last accepted, as the check would send nothing", async () => {
+      const h = await devHarness();
+
+      h.sources.callout("spotter.clear");
+      await h.advance(MINUTE_MS);
+      expect(sentDates(h)).toEqual([[TODAY]]);
+
+      // A minute with no count passes; the snapshot is the one accepted.
+      expect(await nextSendDates(h)).toBeNull();
+    });
+
+    it("control: without the switch, today so far is not in the next send", async () => {
+      const h = harness({ settings: ON, file: { installId: ID_A } });
+
+      await h.start();
+      h.sources.callout("spotter.clear");
+
+      expect(await nextSendDates(h)).toBeNull();
+    });
+  });
 });
 
 describe("the off switch (§5.6)", () => {

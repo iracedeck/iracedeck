@@ -1021,16 +1021,29 @@ class Service implements UsageDataService {
       }),
     );
 
-    if (report === null) return;
+    const snapshot = this.devSnapshotToQueue(report);
+
+    if (snapshot === null) return;
+
+    this.state.queue = queueInstallReport(this.state.queue, snapshot, this.today());
+    this.persist();
+  }
+
+  /**
+   * The development switch's rule for a snapshot of today: it is queued (in
+   * place of the queued report of its date) unless there is none or it equals
+   * the report of that date last accepted, so an idle minute sends nothing.
+   * Shared by {@link devSealToday} and the preview, so the preview shows what
+   * the next check would send.
+   */
+  private devSnapshotToQueue(report: InstallReportV1 | null): InstallReportV1 | null {
+    if (report === null) return null;
 
     const lastAccepted = this.state.lastSent?.envelope.installReports.find(
       (sent) => sent.date === report.date && sent.installId === report.installId,
     );
 
-    if (lastAccepted !== undefined && isDeepStrictEqual(lastAccepted, report)) return;
-
-    this.state.queue = queueInstallReport(this.state.queue, report, this.today());
-    this.persist();
+    return lastAccepted !== undefined && isDeepStrictEqual(lastAccepted, report) ? null : report;
   }
 
   /**
@@ -1193,8 +1206,18 @@ class Service implements UsageDataService {
       this.logger.debug(`Usage data: building today's preview failed: ${describeError(error)}`);
     }
 
-    // What the next send would carry: it packs after the same cap pass.
-    const nextSend = packEnvelope(applyQueueCaps(this.state.queue, key.date))?.envelope ?? null;
+    // What the next send would carry: it packs after the same cap pass. Under
+    // the development switch the next check first queues today so far, so the
+    // preview does the same, on a copy: the real queue is never touched here.
+    let queue = applyQueueCaps(this.state.queue, key.date);
+
+    if (this.devSendNow.kind === "active") {
+      const snapshot = this.devSnapshotToQueue(today);
+
+      if (snapshot !== null) queue = queueInstallReport(queue, snapshot, key.date);
+    }
+
+    const nextSend = packEnvelope(queue)?.envelope ?? null;
     const preview = { status, nextSend, today, lastSent };
 
     // The compared inputs are snapshotted, so a source that changes an object in place still misses.
