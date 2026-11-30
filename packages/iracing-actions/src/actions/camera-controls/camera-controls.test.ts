@@ -6174,6 +6174,29 @@ describe("Camera Controls calls the shared car picks (#1806)", () => {
         expect(mockCamera.switchNum).not.toHaveBeenCalled();
         expect(action["logger"].warn).toHaveBeenCalledExactlyOnceWith("No player's car in the session info");
       });
+
+      // #1840 item 15: the keypad's focus modes check telemetry at the press
+      // (`executeFocus`), and so does Replay Control's dial (`focusOnFromDial`);
+      // the dial's focus gestures must too, or with no telemetry they take the
+      // waiter's one slot from a switch waiting behind a jump and send nothing.
+      it.each(["focus-on-leader", "focus-on-incident", "focus-on-most-exciting"] as const)(
+        "the %s gesture with no telemetry warns once and never replaces a switch waiting behind a jump",
+        async (gesture) => {
+          const action = newAction(null);
+          const waiting = switchWaitingBehindAJump();
+
+          await pressGesture(action, gesture);
+          waiting.land();
+          await waiting.done;
+
+          expect(waiting.waitingSend).toHaveBeenCalledOnce();
+          expect(sendFocusOn).not.toHaveBeenCalled();
+          expect(mockCamera.focusOnLeader).not.toHaveBeenCalled();
+          expect(mockCamera.focusOnIncident).not.toHaveBeenCalled();
+          expect(mockCamera.focusOnMostExciting).not.toHaveBeenCalled();
+          expect(action["logger"].warn).toHaveBeenCalledExactlyOnceWith("No telemetry available for camera focus");
+        },
+      );
     });
   });
 });

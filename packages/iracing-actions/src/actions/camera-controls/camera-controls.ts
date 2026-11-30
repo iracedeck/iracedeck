@@ -1237,10 +1237,10 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
       return "miss" in myCar ? null : myCar.carNumber;
     },
     changeCamera: (contextId) => this.executeCycle("cycle-camera", "next", this.dialAsk(contextId, "change camera")),
-    focusOnLeader: (contextId) => this.focusOn("focus-on-leader", this.dialAsk(contextId, "focus on leader")),
-    focusOnIncident: (contextId) => this.focusOn("focus-on-incident", this.dialAsk(contextId, "focus on incident")),
+    focusOnLeader: (contextId) => this.focusOnFromDial("focus-on-leader", contextId, "focus on leader"),
+    focusOnIncident: (contextId) => this.focusOnFromDial("focus-on-incident", contextId, "focus on incident"),
     focusOnMostExciting: (contextId) =>
-      this.focusOn("focus-on-most-exciting", this.dialAsk(contextId, "focus on most exciting")),
+      this.focusOnFromDial("focus-on-most-exciting", contextId, "focus on most exciting"),
     // Auto Group on/off (#1656, spec decision 9): the key's press, with the
     // dial as the owner and its own list and pick order.
     toggleAutoGroup: (contextId, dial) => this.toggleAutoGroupFor(contextId, dial.autoGroupSubset, dial.autoGroupPick),
@@ -1931,6 +1931,21 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     this.requestSwitch(ask, { by: target, name: FOCUS_ON_SWITCH_NAMES[target], changesCar: true }, () =>
       sendFocusOn(target, this.carPickReads()),
     );
+  }
+
+  /**
+   * A dial focus gesture (leader / incident / most exciting): the keypad's
+   * press-time telemetry check ({@link executeFocus}), then the shared
+   * {@link focusOn}, as Replay Control's dial does (`focusOnFromDial`). With no
+   * telemetry the send could not go out, so the gesture warns and asks nothing
+   * of the waiter: it never replaces a switch waiting behind a replay jump
+   * (#1840). The check is here rather than in `focusOn`, which the keypad
+   * reaches already checked, so a press warns once.
+   */
+  private focusOnFromDial(target: FocusOnTarget, contextId: string, asked: string): void {
+    if (!canAskFocusOn(this.carPickReads())) return;
+
+    this.focusOn(target, this.dialAsk(contextId, asked));
   }
 
   /**
