@@ -455,12 +455,15 @@ function adminQualifies(pr, ctx, isBackMerge, dir) {
  *   list has no business merging), otherwise an ask, so it runs only on
  *   Niklas's word. Either way what disqualified it is named.
  * - **Qualifying:** every status check the base branch's rules require must
- *   be in the rollup and green (`requiredStatusChecks` in
+ *   be reported green at the head (`requiredStatusChecks` in
  *   `merge-gate-reads.mjs`), since BLOCKED, which the bypass sets aside for
  *   the missing approval, also stands for a required check that never
  *   reported. A rule set the gate cannot read refuses; one that requires no
  *   check (a `release/*` base today) passes, unless the PR is BLOCKED, where
- *   an empty set contradicts the block.
+ *   an empty set contradicts the block. A rule that names its check's source,
+ *   a GitHub App, is met only by a check run from that app
+ *   ({@link requiredCheckGreen}, #1820), read with the app that made it
+ *   (`ctx.checkRuns`), since the rollup names none.
  *
  * The files are read at the head the merge is pinned to, which every merge
  * must be before this runs ({@link mergeGateVerdict}, #1820), so a push
@@ -490,16 +493,53 @@ function adminVerdict(pr, ctx, isBackMerge, dir) {
     };
   }
   const base = pr.baseRefName ?? "the base branch";
-  const required = ctx.requiredChecks?.(repoOfUrl(pr.url), pr.baseRefName, dir);
-  if (!required?.ok || !Array.isArray(required.contexts))
+  const repo = repoOfUrl(pr.url);
+  const required = ctx.requiredChecks?.(repo, pr.baseRefName, dir);
+  if (!required?.ok || !Array.isArray(required.checks))
     return `Not merging ${at}: the gate could not read the status checks ${base} requires (${required?.reason ?? "the read did not run"}), and \`--admin\` must not skip one.`;
-  if (required.contexts.length === 0 && pr.mergeStateStatus === "BLOCKED")
+  if (required.checks.length === 0 && pr.mergeStateStatus === "BLOCKED")
     return `Not merging ${at}: it is BLOCKED, yet the rules of ${base} require no status check, so the gate cannot tell what blocks it beyond the missing approval.`;
-  const rollup = pr.statusCheckRollup ?? [];
-  const missing = required.contexts.filter((c) => !rollup.some((x) => checkName(x) === c && classifyCheck(x) === "ok"));
+  // The head's check runs, which name their app, read only when some rule names one.
+  const sourced = required.checks.filter((c) => c.integration_id != null);
+  let runs = [];
+  if (sourced.length) {
+    const read = ctx.checkRuns?.(repo, head, dir);
+    if (!read?.ok || !Array.isArray(read.runs))
+      return `Not merging ${at}: ${base} requires ${names(sourced.map(requiredCheckLabel))}, and the gate could not read the head's check runs (${read?.reason ?? "the read did not run"}), so it cannot tell which app reported them; \`--admin\` must not skip a required check.`;
+    runs = read.runs;
+  }
+  const missing = required.checks.filter((c) => !requiredCheckGreen(c, pr.statusCheckRollup ?? [], runs));
   if (missing.length)
-    return `Not merging ${at}: ${base} requires ${names(missing)}, not reported green at the head, and \`--admin\` must not skip a required check.`;
+    return `Not merging ${at}: ${base} requires ${names(missing.map(requiredCheckLabel))}, not reported green at the head, and \`--admin\` must not skip a required check.`;
   return null;
+}
+
+/** A required check as a refusal names it: its name, and the app its rule takes it from. */
+const requiredCheckLabel = (c) =>
+  c.integration_id == null ? c.context : `${c.context} (from app ${c.integration_id})`;
+
+/**
+ * Whether one required check (`{ context, integration_id }`, from
+ * `requiredStatusChecks`) is reported green at the head. A rule that takes it
+ * from any source is met by a green `rollup` entry of that name, a check run
+ * or a commit status alike. A rule that names its source (#1820) is met only
+ * by the head's check `runs` (`headCheckRuns` in `merge-gate-reads.mjs`) of
+ * that name from that app, each completed and green as {@link classifyCheck}
+ * reads a check run: a commit status never shows its source, and a same-named
+ * run from another app is one GitHub would not count. Every run of the pair
+ * must be green, not just one, so a second workflow's red job of the same
+ * name refuses rather than hiding behind a green one.
+ */
+function requiredCheckGreen(check, rollup, runs) {
+  if (check.integration_id == null)
+    return rollup.some((x) => checkName(x) === check.context && classifyCheck(x) === "ok");
+  const mine = runs.filter((r) => r?.name === check.context && r.appId === check.integration_id);
+  const asCheckRun = (r) => ({
+    __typename: "CheckRun",
+    status: String(r.status ?? "").toUpperCase(),
+    conclusion: String(r.conclusion ?? "").toUpperCase(),
+  });
+  return mine.length > 0 && mine.every((r) => classifyCheck(asCheckRun(r)) === "ok");
 }
 
 /**

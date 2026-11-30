@@ -1091,16 +1091,25 @@ describe("gh pr merge", () => {
       commits,
       blobs,
     });
-    /** A context whose file read and rules read answer as given, recording each call. */
-    const arrange = (read = prose(), pr = unapproved(), required = { ok: true, contexts: [...REQUIRED] }) => {
+    /** Required checks a rule takes from any source, as the rules read returns them. */
+    const anySource = (...contexts) => contexts.map((context) => ({ context, integration_id: null }));
+    /** A context whose file, rules and check-run reads answer as given, recording each call. */
+    const arrange = (
+      read = prose(),
+      pr = unapproved(),
+      required = { ok: true, checks: anySource(...REQUIRED) },
+      runs = undefined,
+    ) => {
       const calls = [];
       const ruleReads = [];
+      const runReads = [];
       const c = ctx({
         prView: () => pr,
         prChangedFiles: (args) => (calls.push(args), read),
         requiredChecks: (...args) => (ruleReads.push(args), required),
+        checkRuns: (...args) => (runReads.push(args), runs),
       });
-      return { c, calls, ruleReads };
+      return { c, calls, ruleReads, runReads };
     };
     const pinned = `gh pr merge 7 --squash --admin --match-head-commit ${head}`;
 
@@ -1247,6 +1256,98 @@ describe("gh pr merge", () => {
       expect(deny(pinned, arrange(undefined, red).c)).toMatch(/not green: Run tests/);
     });
 
+    // #1820: GitHub counts a required check only from the app its rule names, and
+    // gh's rollup names no app, so such a rule is judged on the head's check runs.
+    describe("a required check whose rule names its source", () => {
+      const ACTIONS = 15368;
+      const sourced = { ok: true, checks: REQUIRED.map((context) => ({ context, integration_id: ACTIONS })) };
+      const fromApp = (name, appId = ACTIONS, conclusion = "success", status = "completed") => ({
+        name,
+        status,
+        conclusion,
+        appId,
+      });
+      const runs = (...list) => ({ ok: true, runs: list });
+      const all = (appId = ACTIONS) => REQUIRED.map((n) => fromApp(n, appId));
+
+      it("passes on runs from that app, reading the head's runs of the confirmed repository where the merge runs", () => {
+        const { c, runReads } = arrange(undefined, undefined, sourced, runs(...all(), fromApp("CodeQL", 57789)));
+        passes(pinned, c);
+        expect(runReads).toEqual([["iracedeck/iracedeck", head, MASTER]]);
+        const moved = arrange(undefined, undefined, sourced, runs(...all()));
+        passes(`cd ../ir-7 && ${pinned}`, moved.c);
+        expect(moved.runReads).toEqual([["iracedeck/iracedeck", head, tree("ir-7")]]);
+      });
+
+      it("refuses a green check of the same name from another app, naming the app the rule wants", () => {
+        const other = [...all().filter((r) => r.name !== "Run tests"), fromApp("Run tests", 99)];
+        expect(deny(pinned, arrange(undefined, undefined, sourced, runs(...other)).c)).toContain(
+          "master requires Run tests (from app 15368), not reported green at the head",
+        );
+        // The rollup, which names no app, shows it green all the same.
+        expect(unapproved().statusCheckRollup.some((x) => x.name === "Run tests")).toBe(true);
+      });
+
+      it("refuses a check only a commit status reports, which can never show its source", () => {
+        const pr = unapproved({
+          statusCheckRollup: [
+            ...REQUIRED.filter((n) => n !== "Typecheck").map((n) => run(n)),
+            { __typename: "StatusContext", context: "Typecheck", state: "SUCCESS" },
+          ],
+        });
+        const onlyRuns = runs(...all().filter((r) => r.name !== "Typecheck"));
+        expect(deny(pinned, arrange(undefined, pr, sourced, onlyRuns).c)).toContain(
+          "master requires Typecheck (from app 15368), not reported green",
+        );
+      });
+
+      it("refuses a run from that app that is not green, and a red one beside a green one", () => {
+        for (const bad of [
+          fromApp("Run tests", ACTIONS, "failure"),
+          fromApp("Run tests", ACTIONS, null, "in_progress"),
+          fromApp("Run tests", ACTIONS, "cancelled"),
+        ]) {
+          const list = [...all().filter((r) => r.name !== "Run tests"), bad];
+          expect(deny(pinned, arrange(undefined, undefined, sourced, runs(...list)).c), JSON.stringify(bad)).toContain(
+            "requires Run tests (from app 15368)",
+          );
+        }
+        const twice = runs(...all(), fromApp("Run tests", ACTIONS, "failure"));
+        expect(deny(pinned, arrange(undefined, undefined, sourced, twice).c)).toContain("requires Run tests");
+        for (const conclusion of ["neutral", "skipped"]) {
+          const list = [...all().filter((r) => r.name !== "Run tests"), fromApp("Run tests", ACTIONS, conclusion)];
+          passes(pinned, arrange(undefined, undefined, sourced, runs(...list)).c);
+        }
+      });
+
+      it("refuses when the head's check runs cannot be read", () => {
+        const reason = "the head 111111111 has more check runs than one page holds";
+        for (const answer of [{ ok: false, reason }, { ok: true }, undefined])
+          expect(deny(pinned, arrange(undefined, undefined, sourced, answer).c), JSON.stringify(answer)).toMatch(
+            /could not read the head's check runs/,
+          );
+        expect(deny(pinned, arrange(undefined, undefined, sourced, { ok: false, reason }).c)).toContain(reason);
+      });
+
+      it("reads no check runs when no rule names a source, and keeps the name match on the rollup", () => {
+        const { c, runReads } = arrange(undefined, undefined, undefined, runs());
+        passes(pinned, c);
+        expect(runReads).toEqual([]);
+      });
+
+      it("judges each rule on its own when one names a source and another the same check from any", () => {
+        const mixed = {
+          ok: true,
+          checks: [...anySource(...REQUIRED), { context: "Run tests", integration_id: ACTIONS }],
+        };
+        const other = [...all().filter((r) => r.name !== "Run tests"), fromApp("Run tests", 99)];
+        expect(deny(pinned, arrange(undefined, undefined, mixed, runs(...other)).c)).toContain(
+          "requires Run tests (from app 15368)",
+        );
+        passes(pinned, arrange(undefined, undefined, mixed, runs(...all())).c);
+      });
+    });
+
     it("refuses a qualifying PR when the base branch's rules cannot be read", () => {
       for (const reason of ["gh could not read the rules of master", "master has more rules than one page holds"])
         expect(deny(pinned, arrange(undefined, undefined, { ok: false, reason }).c)).toContain(
@@ -1259,7 +1360,7 @@ describe("gh pr merge", () => {
     });
 
     it("passes a qualifying PR whose base requires no check unless it is BLOCKED", () => {
-      const none = { ok: true, contexts: [] };
+      const none = { ok: true, checks: [] };
       const release = (extra) =>
         unapproved({ baseRefName: "release/3.9", statusCheckRollup: [run("Tests")], ...extra });
       for (const mergeStateStatus of ["CLEAN", "UNKNOWN", "UNSTABLE"])
@@ -1530,8 +1631,8 @@ describe("gh pr merge", () => {
 
 // CodeRabbit on 164de4f80: one offline run of the pre-hook over a qualifying
 // `--admin` merge, its reads real: a temporary repository for the changed
-// files and commits, and a fake gh first on PATH for the PR and the base
-// branch's rules (the pattern of post-bash.test.mjs).
+// files and commits, and a fake gh first on PATH for the PR, the base
+// branch's rules and the head's check runs (the pattern of post-bash.test.mjs).
 describe("pre-bash.mjs over a qualifying --admin merge, offline", () => {
   const HOOK = path.join(import.meta.dirname, "pre-bash.mjs");
   const work = mkdtempSync(path.join(os.tmpdir(), "merge-gate-admin-"));
@@ -1603,8 +1704,13 @@ if (path.basename(process.execPath).replace(/\\.exe$/i, "") === "gh") {
     })),
     reviews: [],
   });
-  const rules = [{ type: "required_status_checks", parameters: { required_status_checks: [{ context: "ci-test" }] } }];
-  const fire = (checks) => {
+  const rule = (check) => [{ type: "required_status_checks", parameters: { required_status_checks: [check] } }];
+  const ACTIONS = 15368;
+  const checkRuns = (appId) => ({
+    total_count: 1,
+    check_runs: [{ name: "ci-test", status: "completed", conclusion: "success", app: { id: appId } }],
+  });
+  const fire = (checks, { rules = rule({ context: "ci-test" }), runs } = {}) => {
     const env = Object.fromEntries(
       Object.entries(process.env).filter(([k]) => !["path", "gh_repo", "node_options"].includes(k.toLowerCase())),
     );
@@ -1623,6 +1729,9 @@ if (path.basename(process.execPath).replace(/\\.exe$/i, "") === "gh") {
         FAKE_GH_REPLIES: JSON.stringify({
           "pr view 7": pr(checks),
           "api repos/iracedeck/iracedeck/rules/branches/master?per_page=100": rules,
+          ...(runs && {
+            [`api repos/iracedeck/iracedeck/commits/${head}/check-runs?per_page=100&filter=latest`]: runs,
+          }),
         }),
       },
     });
@@ -1635,5 +1744,16 @@ if (path.basename(process.execPath).replace(/\\.exe$/i, "") === "gh") {
     const v = fire(["other-check"]);
     expect(v.permissionDecision).toBe("deny");
     expect(v.permissionDecisionReason).toMatch(/ci-test/);
+  });
+
+  // #1820: a rule naming its source is judged on the head's check runs, read through the real wiring.
+  it("passes a sourced rule only on a run from that app", { timeout: 60_000 }, () => {
+    const rules = rule({ context: "ci-test", integration_id: ACTIONS });
+    expect(fire(["ci-test"], { rules, runs: checkRuns(ACTIONS) })).toBeNull();
+    const v = fire(["ci-test"], { rules, runs: checkRuns(99) });
+    expect(v.permissionDecision).toBe("deny");
+    expect(v.permissionDecisionReason).toContain("requires ci-test (from app 15368), not reported green");
+    // No reply for the read: gh fails, and the gate refuses.
+    expect(fire(["ci-test"], { rules }).permissionDecisionReason).toMatch(/could not read the head's check runs/);
   });
 });
