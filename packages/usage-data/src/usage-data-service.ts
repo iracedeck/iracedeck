@@ -58,8 +58,9 @@
  * **Persistence (§5.2).** At every seal, every session close, every consent
  * or erase transition and every send outcome; every five minutes of elapsed
  * time while collecting (the injected `ElapsedClock`, so setting the wall
- * clock neither holds the write off nor hurries it); and at exit through {@link UsageDataService.flushSync}, which
- * the composition root registers on `process.on("exit")`. Never per press.
+ * clock neither holds the write off nor hurries it); and at exit through
+ * {@link UsageDataService.flushSync}, which the composition root registers on
+ * `process.on("exit")`. Never per press.
  * A Delete my data's erase is landed on disk synchronously before its request
  * goes, so a kill in between cannot leave the old id without the erase.
  */
