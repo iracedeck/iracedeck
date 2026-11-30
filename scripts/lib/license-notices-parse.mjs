@@ -98,13 +98,40 @@ const UNSUPPORTED = Object.freeze([
  */
 
 /**
- * Remove code spans, so a check for HTML or a pipe sees only the prose around them.
+ * Remove code spans, so a check for HTML or an escape sees only the prose around
+ * them. Read left to right as GitHub does: a backslash outside a span is kept
+ * together with the character after it, so an escaped backtick never opens a
+ * span and the escape stays visible to the backslash check.
  *
  * @param {string} text
  * @returns {string}
  */
 function withoutCodeSpans(text) {
-  return text.replace(/`[^`]+`/g, "");
+  let prose = "";
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+
+    if (ch === "\\" && i + 1 < text.length) {
+      prose += text.slice(i, i + 2);
+      i++;
+      continue;
+    }
+
+    if (ch === "`") {
+      const close = text.indexOf("`", i + 1);
+
+      // A span needs content; an unmatched backtick stays literal text.
+      if (close > i + 1) {
+        i = close;
+        continue;
+      }
+    }
+
+    prose += ch;
+  }
+
+  return prose;
 }
 
 /**

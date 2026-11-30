@@ -158,6 +158,8 @@ describe("parseLicenseNotices — anything else throws, naming the line", () => 
     ],
     ["a backslash escape", md("Use \\* for a star."), 1, /backslash escape/],
     ["a backslash escape in a table cell", md("| A |", "| --- |", "| a\\_b |"), 3, /backslash escape/],
+    // GitHub shows the escaped backtick literally, so `MIT` is no code span there.
+    ["an escaped backtick that would open a code span", md("Use \\`MIT` here."), 1, /backslash escape/],
     ["an escaped backslash in a heading", md("## C:\\\\path"), 1, /backslash escape/],
     ["a named entity", md("Tom &amp; Jerry."), 1, /entity or character reference/],
     ["a decimal character reference", md("&#169; 2025 Someone."), 1, /entity or character reference/],
@@ -197,6 +199,10 @@ describe("parseLicenseNotices — anything else throws, naming the line", () => 
     expect(parseLicenseNotices(md("Write `\\*`, `&amp;`, `![x](a.png)` and `[x](/docs/)` literally."))[0].type).toBe(
       "paragraph",
     );
+  });
+
+  it("allows a backslash just before a code span's closing backtick, where escapes do not apply", () => {
+    expect(parseLicenseNotices(md("Use `MIT` or `C:\\` here."))[0].type).toBe("paragraph");
   });
 
   it("allows a backslash before a non-punctuation character and a bare ampersand, which GitHub shows as written", () => {
