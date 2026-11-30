@@ -3,8 +3,8 @@
  *
  * Implements `@iracedeck/sim-events-iracing`'s `TranslatorController`, the
  * members of `SDKController` that `initializeSimEventsIracing` calls
- * (`subscribe`, `unsubscribe`, `getSessionInfo`, `getReplayState`). The
- * translator runs unmodified; the harness drives it by mutating the in-memory
+ * (`subscribe`, `unsubscribe`, `getSessionInfo`, `getReplayState`,
+ * `onPauseChange`, `getPauseState`). The translator runs unmodified; the harness drives it by mutating the in-memory
  * telemetry snapshot and either ticking the loop on a timer or one-shot from
  * the UI.
  *
@@ -17,6 +17,16 @@
  * replay-mode bracket (`IsReplayPlaying: false`) is still a replay to the
  * translator for `REPLAY_EXIT_GRACE_MS`, as it is in the sim, and a shortcut
  * holds that long before the step it expects live behaviour from.
+ *
+ * The pause state (#1759) is the REAL rule too, the SDK's own
+ * `PauseStateTracker`, stepped with the mock's snapshot on every tick (its
+ * poll) and reset when the mock disconnects. A change is told to the pause
+ * listeners before any subscriber hears that tick, as the real controller
+ * tells a resume before the subscribers hear the advancing tick, and the
+ * "running" a disconnect ends a pause with before they hear `null`. The rule
+ * reads `SessionTick` alone: the default snapshot has none, which turns it
+ * off, so the harness reads paused only once something sets a `SessionTick`
+ * and then holds it still for 500 ms of ticks.
  *
  * Delivery goes through the same error boundary as the real controller's
  * (#1558), `createErrorBoundary` from `@iracedeck/logger`: every subscriber
@@ -32,6 +42,9 @@
  * fails `pnpm typecheck` here rather than at runtime (#1862).
  */
 import {
+  type PauseEdge,
+  type PauseState,
+  PauseStateTracker,
   type ReplaySeekHold,
   type ReplayState,
   ReplayStateTracker,
@@ -39,7 +52,7 @@ import {
   type TelemetryCallback,
   type TelemetryData,
 } from "@iracedeck/iracing-sdk";
-import type { ErrorBoundary, ErrorPolicy, ILogger } from "@iracedeck/logger";
+import type { ErrorBoundary, ErrorPolicy, HeldError, ILogger } from "@iracedeck/logger";
 import { createErrorBoundary, silentLogger, throwHeld } from "@iracedeck/logger";
 import type { TranslatorController } from "@iracedeck/sim-events-iracing";
 
@@ -81,6 +94,9 @@ export type MockSDKControllerOptions = {
 };
 
 const DEFAULT_TICK_INTERVAL_MS = 14;
+
+/** The id prefix of each pause listener in the error boundary, as on the real controller (`controller:pause:<n>`). */
+const PAUSE_LISTENER_ID_PREFIX = "controller:pause:";
 
 /**
  * Minimum-viable telemetry snapshot. Field set covers everything the
@@ -198,19 +214,22 @@ export class MockSDKController implements TranslatorController {
   private readonly logger: ILogger;
   private stateListeners = new Set<(state: MockState) => void>();
   private readonly replayState = new ReplayStateTracker();
+  private readonly pauseState = new PauseStateTracker();
+  private readonly pauseListeners = new Map<string, (paused: boolean, atMs: number) => void>();
+  private nextPauseListenerId = 0;
   private readonly boundary: ErrorBoundary;
 
   constructor(options: MockSDKControllerOptions = {}) {
     this.telemetry = options.initialTelemetry ?? defaultTelemetry();
     this.tickIntervalMs = options.tickIntervalMs ?? DEFAULT_TICK_INTERVAL_MS;
     this.logger = options.logger ?? silentLogger;
-    // As on the real controller: a subscriber that unsubscribes itself and
-    // then throws leaves no error keys behind.
+    // As on the real controller: a subscriber or pause listener that
+    // removes itself and then throws leaves no error keys behind.
     this.boundary = createErrorBoundary({
       logger: this.logger,
       now: options.now,
       policy: options.onSubscriberError,
-      isRegistered: (id) => this.subscribers.has(id),
+      isRegistered: (id) => this.subscribers.has(id) || this.pauseListeners.has(id),
     });
   }
 
@@ -225,8 +244,13 @@ export class MockSDKController implements TranslatorController {
 
     this.subscribers.set(id, callback);
     // Mirror the real controller: deliver current state immediately so the
-    // translator's diff state seeds correctly.
+    // translator's diff state seeds correctly. The pause state notes the read
+    // and decides nothing, as the real controller notes its subscribe-time
+    // read (#1759).
     this.stepReplayState();
+
+    if (this.isConnected) this.pauseState.noteRead(this.telemetry, Date.now());
+
     throwHeld(this.boundary.call(id, () => this.deliver(callback)));
   }
 
@@ -257,6 +281,29 @@ export class MockSDKController implements TranslatorController {
   /** The real controller's seek hold (#1429), by the same tracker rule; nothing in the harness pushes one today. */
   noteReplaySeekHold(hold: ReplaySeekHold | null, nowMs: number = Date.now()): void {
     this.replayState.holdForSeek(hold, nowMs);
+  }
+
+  /**
+   * Registers a pause listener (#1759), as on the real controller: told
+   * `true` on the tick that finds `SessionTick` has stood still for
+   * `SIM_PAUSE_THRESHOLD_MS`, `false` on the first tick that advances it or
+   * when the mock disconnects while paused, each before the subscribers hear
+   * that tick. Each call runs inside the error boundary under its own
+   * `controller:pause:<n>` id. The returned function removes it.
+   */
+  onPauseChange(listener: (paused: boolean, atMs: number) => void): () => void {
+    const id = `${PAUSE_LISTENER_ID_PREFIX}${this.nextPauseListenerId++}`;
+
+    this.pauseListeners.set(id, listener);
+
+    return () => {
+      if (this.pauseListeners.delete(id)) this.boundary.forget(id);
+    };
+  }
+
+  /** The pause state as of the last tick (#1759), as the real controller answers it. */
+  getPauseState(): PauseState {
+    return this.pauseState.read();
   }
 
   // ── Harness-only API ───────────────────────────────────────────────────────
@@ -342,14 +389,21 @@ export class MockSDKController implements TranslatorController {
   }
 
   /**
-   * One tick to every subscriber: the replay state steps first, as the real
-   * controller steps it on the poll before any callback runs, and a
-   * disconnected tick resets it, as the real controller resets it wherever
-   * the connection drops. Each call runs inside the error boundary.
+   * One tick to every subscriber: the replay state and the pause state step
+   * first, as the real controller steps them on the poll before any callback
+   * runs, and a disconnected tick resets them, as the real controller resets
+   * them wherever the connection drops. A pause change is told to the pause
+   * listeners before the subscribers hear the tick. Each call runs inside the
+   * error boundary; under `"rethrow"` every subscriber is still called before
+   * a listener's error is thrown.
    */
   private deliverToAll(): void {
     this.stepReplayState();
-    throwHeld(this.boundary.callEach(this.subscribers, (callback) => this.deliver(callback)));
+
+    const pauseHeld = this.stepPauseState();
+    const delivered = this.boundary.callEach(this.subscribers, (callback) => this.deliver(callback));
+
+    throwHeld(pauseHeld ?? delivered);
   }
 
   /** One subscriber's view of the current state. Callers run it inside the error boundary. */
@@ -363,6 +417,20 @@ export class MockSDKController implements TranslatorController {
     } else {
       this.replayState.reset();
     }
+  }
+
+  /** Steps the pause state with this tick's snapshot, or resets it while disconnected, and tells the listeners of a change. */
+  private stepPauseState(): HeldError {
+    const nowMs = Date.now();
+    const edge: PauseEdge | null = this.isConnected
+      ? this.pauseState.step(this.telemetry, nowMs)
+      : this.pauseState.reset(nowMs);
+
+    if (edge === null) return undefined;
+
+    this.logger.info(edge.paused ? "Mock SDK: sim paused" : "Mock SDK: sim running again");
+
+    return this.boundary.callEach(this.pauseListeners, (listener) => listener(edge.paused, edge.atMs));
   }
 
   /**
