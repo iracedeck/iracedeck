@@ -197,6 +197,31 @@ describe("validateScenario", () => {
     expect(errorLogs).toEqual([]);
   });
 
+  it("flags keepOnLiveViewExit without queueable, disabling the contract (issue #1759)", () => {
+    engine.defineContract({
+      id: "bad-keep",
+      channel: AudioChannel.Voice,
+      bus: AudioBus.Voice,
+      keepOnLiveViewExit: true,
+    });
+
+    expect(errorLogs.join("\n")).toContain("keepOnLiveViewExit requires queueable: true");
+    expect(engine.describeState().contracts.find((c) => c.id === "bad-keep")?.enabled).toBe(false);
+  });
+
+  it("accepts keepOnLiveViewExit when queueable is set, and contracts() does not surface it (issue #1759)", () => {
+    engine.defineContract({
+      id: "good-keep",
+      channel: AudioChannel.Voice,
+      bus: AudioBus.Voice,
+      queueable: true,
+      keepOnLiveViewExit: true,
+    });
+
+    expect(errorLogs).toEqual([]);
+    expect(engine.contracts().find((c) => c.id === "good-keep")).not.toHaveProperty("keepOnLiveViewExit");
+  });
+
   it("flags queueBehind without queueable (issue #1108)", () => {
     engine.defineScenario({
       id: "bad",

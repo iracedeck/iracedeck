@@ -67,6 +67,14 @@ export function validateScenario(
     }
   }
 
+  // Kept through a live-view exit (issue #1759): the edge drops what waits
+  // and what is stashed, and only a queueable fire ever waits or is stashed,
+  // so `keepOnLiveViewExit` without `queueable` would be a silent no-op like
+  // `resumable` above.
+  if (s.keepOnLiveViewExit === true && s.queueable !== true) {
+    errors.push("keepOnLiveViewExit requires queueable: true (only a queueable fire waits for the bus or is stashed)");
+  }
+
   // Waiting behind another contract (issue #1108) is a refinement of
   // waiting at all: a non-queueable fire is dropped before the slot is ever
   // looked at, so `queueBehind` without `queueable` would be a silent no-op
