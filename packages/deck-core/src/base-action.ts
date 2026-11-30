@@ -392,16 +392,20 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    * - `update` returns the whole new object, or `undefined` when the settings
    *   already hold the change, which writes nothing. It must be pure: it may
    *   run again later, on newer settings.
+   * - When the appearance `ev` belongs to has ended (`ev.hasAppearanceEnded`:
+   *   a `willDisappear` or `willAppear` of the context has arrived since), the
+   *   write is dropped, never parked (#1824): it was computed for an
+   *   appearance that is gone, and must not land on the next one.
    * - When a newer `willAppear`, `willDisappear` or `didReceiveSettings` of the
-   *   context has already arrived (`ev.isSuperseded`), nothing is written now:
-   *   `update` is parked and re-run on the newer settings when their
-   *   `onDidReceiveSettings` runs, right after this class records them, so a
-   *   subclass that calls `super.onDidReceiveSettings(ev)` first sees the
-   *   re-run done; a disappear or a re-appear drops it. A handler the event
-   *   order abandoned (still running 10 s after it started) can park after
-   *   the newer event has already run; its `update` then re-runs on the
-   *   context's next settings event, or is dropped at its next disappear or
-   *   appear, which is harmless because `update` is pure.
+   *   context has arrived (`ev.isSuperseded`) that the record has not yet
+   *   taken, nothing is written now: `update` is parked and re-run on the
+   *   newer settings when their `onDidReceiveSettings` runs, right after this
+   *   class records them, so a subclass that calls
+   *   `super.onDidReceiveSettings(ev)` first sees the re-run done; a disappear
+   *   or a re-appear drops it. A late write — from a handler the event order
+   *   abandoned (still running 10 s after it started), or a timer — whose
+   *   overtaking settings event has already run applies onto the newest
+   *   record at once instead (#1824).
    * - Otherwise the record becomes the new object at once, before the write
    *   is awaited, so a second write in the same handler merges onto the
    *   first; a failed write is logged at warn and the record kept.
@@ -412,7 +416,7 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    * `undefined`.
    *
    * @param ev - The event being handled: its context, its action to write
-   *   through, and its arrival's `isSuperseded`
+   *   through, and its arrival's `isSuperseded` and `hasAppearanceEnded`
    * @param update - Computes the new settings from the newest ones
    */
   protected updateSettings(ev: IDeckEvent<T>, update: ContextSettingsUpdater): Promise<boolean> {

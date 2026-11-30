@@ -13,11 +13,13 @@
  *   or what the plugin last wrote, whichever came last. A write merges onto the
  *   record, never onto the event's payload, so two writes in one handler both
  *   survive.
- * - **The arrival token.** Every event carries `isSuperseded` from the
- *   adapter's `ContextEventOrder`. When a newer settings event has already
- *   arrived for the context, a write is not sent; its updater is parked and
- *   re-run on the newer settings when that event's `didReceiveSettings` runs,
- *   or, for an abandoned handler, at the context's next settings event (below).
+ * - **The arrival tokens.** Every event carries `isSuperseded` and
+ *   `hasAppearanceEnded` from the adapter's `ContextEventOrder` (#1761,
+ *   #1824). When a newer settings event has arrived for the context that the
+ *   record has not yet taken, a write is not sent; its updater is parked and
+ *   re-run on the newer settings when that event's `didReceiveSettings` runs.
+ *   The record keeps the `isSuperseded` of the event whose settings it last
+ *   took, which is how it knows whether it has taken them.
  *
  * Whether a host echoes the plugin's own write back as a `didReceiveSettings`
  * differs between hosts, and nothing here depends on it: an echo is a newer
@@ -25,14 +27,22 @@
  * on the echo, where its updater returns `undefined` once its change is
  * present, and the exchange stops there.
  *
- * A handler the event order abandoned (#1597: one still running 10 s after it
- * started, so the events behind it ran without it) can park its write after
- * the newer event has already run, whether a settings change or a disappear
- * followed by a re-appear. The updater then waits for the context's next
- * settings event and re-runs there, or is dropped at its next appear or
- * disappear. That is harmless: the updater is pure, and runs on whatever
- * settings are newest by then. A write that finds the context disappeared
- * has no record and is not parked at all.
+ * A late write — from a handler the event order abandoned (#1597: one still
+ * running 10 s after it started, so the events behind it ran without it), or
+ * from a timer an event started — applies onto the newest record, or is
+ * dropped when its appearance has ended (#1824):
+ *
+ * - Its appearance has ended (a `willDisappear` or `willAppear` of the
+ *   context arrived after its event): the updater is dropped, never parked.
+ *   The appearance it was computed for is gone, and an updater may close over
+ *   values only that appearance decided; parked, it would land on the next
+ *   appearance, whose `appear` has already run and can no longer clear it.
+ * - Its event is superseded, but the settings event that overtook it has
+ *   already run its `receive`: the record holds the newest delivered settings,
+ *   so the updater runs on it now rather than waiting for a settings event
+ *   that may never come.
+ * - A write that finds the context disappeared has no record and is not
+ *   parked at all.
  *
  * Updaters must be pure: they may run again on newer settings. One that throws
  * on a re-run is logged and skipped, so the others still run.
@@ -79,6 +89,15 @@ function settingsOf(ev: IDeckEvent<unknown>): Record<string, unknown> {
  */
 export class ContextSettings {
   private readonly records = new Map<string, Readonly<Record<string, unknown>>>();
+  /**
+   * Per context, the `isSuperseded` of the event whose settings the record
+   * last took (#1824): set by {@link appear} and {@link receive}, never by a
+   * plugin write, which changes the record but delivers nothing; dropped with
+   * the record. Absent when that event carried none, which counts as not
+   * superseded. While it reads `true`, a newer settings event has arrived that
+   * the record has not yet taken.
+   */
+  private readonly probes = new Map<string, () => boolean>();
   private readonly parked = new Map<string, ContextSettingsUpdater[]>();
   private readonly logger: () => ILogger;
 
@@ -102,27 +121,27 @@ export class ContextSettings {
 
   /**
    * The context appeared: its record starts as the settings the host
-   * delivered, and any write still parked for it is dropped, since it was
-   * computed for an earlier appearance. A write an abandoned handler of that
-   * earlier appearance parks after this call is not: it waits for the
-   * context's next settings event, appear or disappear (see the class doc).
+   * delivered, with `ev`'s `isSuperseded` as its probe, and any write still
+   * parked for it is dropped, since it was computed for an earlier
+   * appearance. A write an abandoned handler of that earlier appearance makes
+   * after this call is dropped by {@link update}, never parked (#1824).
    */
   appear(ev: IDeckEvent<unknown>): void {
-    this.records.set(ev.action.id, settingsOf(ev));
+    this.take(ev);
     this.parked.delete(ev.action.id);
   }
 
   /**
-   * The host delivered new settings: they replace the record, then every
-   * write parked for the context is re-run against them, in the order it was
-   * parked, through {@link update} with `ev` — so one that is superseded again
-   * parks again for the next settings event. Resolves when the re-runs have
-   * been sent; never rejects.
+   * The host delivered new settings: they replace the record, with `ev`'s
+   * `isSuperseded` as its probe, then every write parked for the context is
+   * re-run against them, in the order it was parked, through {@link update}
+   * with `ev` — so one that is superseded again parks again for the next
+   * settings event. Resolves when the re-runs have been sent; never rejects.
    */
   async receive(ev: IDeckEvent<unknown>): Promise<void> {
     const contextId = ev.action.id;
 
-    this.records.set(contextId, settingsOf(ev));
+    this.take(ev);
 
     const waiting = this.parked.get(contextId);
 
@@ -140,9 +159,10 @@ export class ContextSettings {
     }
   }
 
-  /** The context disappeared: its record and any parked write are dropped. */
+  /** The context disappeared: its record, its probe and any parked write are dropped. */
   disappear(contextId: string): void {
     this.records.delete(contextId);
+    this.probes.delete(contextId);
     this.parked.delete(contextId);
   }
 
@@ -154,21 +174,29 @@ export class ContextSettings {
    *
    * 1. No record — the context never appeared or has disappeared: nothing is
    *    written.
-   * 2. `ev.isSuperseded?.()` — a newer settings event of the context has
-   *    already arrived: nothing is written now, and the updater is parked
-   *    without being run, since the record it would read is no longer the
-   *    newest. It is re-run by the next {@link receive}, or dropped by the
-   *    next {@link appear} / {@link disappear}. That next event is normally
-   *    the newer one, queued behind this handler; for a handler the event
-   *    order abandoned, the newer one may already have run, and the updater
-   *    waits for the one after it (see the class doc). Parking comes before
-   *    the no-change check: a record that already holds the change says
-   *    nothing about the newer settings, which may lack it (a Property
-   *    Inspector writing its whole form from an older view), so judging
-   *    `undefined` there would drop the update for good.
-   * 3. `next = updater(record)`; `undefined` means the record already holds
-   *    the change: nothing is written.
-   * 4. Otherwise the record becomes `next` synchronously, before the write
+   * 2. `ev.hasAppearanceEnded?.()` — the appearance `ev` belongs to has ended
+   *    (#1824): nothing is written and nothing is parked. The updater is
+   *    dropped without being run, logged at debug, since it was computed for
+   *    an appearance that is gone. A write whose appearance ended while it ran
+   *    lands here at once, and one from an abandoned handler of an earlier
+   *    appearance, made after the re-appear, never reaches the new one.
+   * 3. `ev.isSuperseded?.()` and the record's own probe also reads true — a
+   *    newer settings event of the context has arrived that the record has
+   *    not yet taken: nothing is written now, and the updater is parked
+   *    without being run, since the record it would read is not the newest.
+   *    That newer event's {@link receive} re-runs it, or the next
+   *    {@link appear} / {@link disappear} drops it. Parking comes before the
+   *    no-change check: a record that already holds the change says nothing
+   *    about the newer settings, which may lack it (a Property Inspector
+   *    writing its whole form from an older view), so judging `undefined`
+   *    there would drop the update for good.
+   * 4. Otherwise `next = updater(record)`. That includes a superseded event
+   *    whose overtaking settings event has already run its `receive` (the
+   *    record's probe reads false): the record holds the newest delivered
+   *    settings, and parking would strand the write until a settings event
+   *    that may never come. `undefined` means the record already holds the
+   *    change: nothing is written.
+   * 5. Otherwise the record becomes `next` synchronously, before the write
    *    is awaited, so a write that starts meanwhile merges onto it; then
    *    `ev.action.setSettings(next)` is awaited. A failed write is warned and
    *    the record kept, so the next write carries the change again.
@@ -183,7 +211,13 @@ export class ContextSettings {
       return false;
     }
 
-    if (ev.isSuperseded?.() === true) {
+    if (this.fromEndedAppearance(ev)) {
+      this.logger().debug(`Settings write for ${contextId} dropped: it comes from an appearance that has ended`);
+
+      return false;
+    }
+
+    if (ev.isSuperseded?.() === true && this.probes.get(contextId)?.() === true) {
       const waiting = this.parked.get(contextId);
 
       if (waiting === undefined) this.parked.set(contextId, [updater]);
@@ -211,6 +245,26 @@ export class ContextSettings {
 
       return false;
     }
+  }
+
+  /**
+   * Whether `ev` belongs to an appearance of its context that has ended
+   * (#1824): a write on its behalf has no home. The one place this rule is
+   * read, so a hold #1794 adds applies it exactly as {@link update} does. An
+   * event without the token is never from an ended appearance.
+   */
+  private fromEndedAppearance(ev: IDeckEvent<unknown>): boolean {
+    return ev.hasAppearanceEnded?.() === true;
+  }
+
+  /** The record takes `ev`'s delivered settings, and its probe `ev`'s `isSuperseded` (or none). */
+  private take(ev: IDeckEvent<unknown>): void {
+    const contextId = ev.action.id;
+
+    this.records.set(contextId, settingsOf(ev));
+
+    if (ev.isSuperseded === undefined) this.probes.delete(contextId);
+    else this.probes.set(contextId, ev.isSuperseded);
   }
 
   /**
