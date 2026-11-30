@@ -260,7 +260,7 @@ export function useHeardRig(clipMs: ClipDurations): HeardRig {
   const heard: HeardRig["heard"] = () => clipsOn(AudioChannel.Voice);
 
   return {
-    boot: (sessionPreset, { ticking = true, sessionInfo = (preset) => preset } = {}) => {
+    boot: (sessionPreset, { ticking = true, sessionInfo = (preset: SessionInfo) => preset } = {}) => {
       // The session clock `main.ts` runs (#1759): `SessionTick` advances on
       // every tick, so the pause rule is on, and Pause sim can hold it.
       controller = new MockSDKController({ onSubscriberError: "rethrow", sessionClock: true });
