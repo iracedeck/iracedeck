@@ -30490,7 +30490,7 @@
     "lap-time-last": [
       {
         "name": "intro-01",
-        "text": "Last lap was.",
+        "text": "Previous lap was.",
         "previous_request_ids": [
           "lap-time-intro/best-lap-yet"
         ]
@@ -32339,7 +32339,7 @@
       ]
     },
     "pit-crew.lap-time-last": {
-      "comment": "Every lap that is not a new best: a short sentence-final intro, then the lap time read as whole phrases, the minute and seconds as one clip and the thousandths as another (one twenty three, point four five six).",
+      "comment": "Every lap that is not a new best: a short sentence-final intro, then the lap time read as whole phrases, the minute and seconds as one clip and the thousandths as another (one twenty three, point four five six). No intro in the pool says last or final: near the end of a race that reads as the white-flag call (#1727).",
       "test": "Harness → Lap Time → Every lap 1:45.237 (Every lap under a minute 58.041; Out lap — silent). In-sim: any session; complete a lap that is not a new best.",
       "sequence": [
         "pool:lap-time-last/intro",
