@@ -3555,7 +3555,6 @@ describe("joinContinuations reads a backslash-newline as bash does (#1849)", () 
   it.each([
     ["between words", `gh pr ${C}  merge 1`, "gh pr   merge 1"],
     ["inside a word", `ec${C}ho x`, "echo x"],
-    ["Git Bash's CRLF", "echo a \\\r\necho b", "echo a echo b"],
     ["several", `a ${C}b ${C}${C}c`, "a b c"],
     ["inside double quotes", `echo "a${C}b"`, `echo "ab"`],
     ["inside a substitution", `echo $(gh ${C}pr)`, "echo $(gh pr)"],
@@ -3599,5 +3598,54 @@ describe("joinContinuations reads a backslash-newline as bash does (#1849)", () 
   it("a string a bash-family shell runs is joined in its level, and cmd.exe's is not", () => {
     expect(view(`bash -c 'gh pr ${C}merge 1'`).decoded.some(([, L]) => L.text === "gh pr merge 1")).toBe(true);
     expect(view(`cmd /c 'gh pr ${C}merge 1'`).decoded.some(([, L]) => L.text.includes(C))).toBe(true);
+  });
+
+  // #1849 review: bash removes continuations left to right as it reads, so one
+  // whose removal joins two characters into one token changes how everything
+  // after it is read. Each was measured in Git Bash.
+  describe("a continuation that splits an operator is joined before what follows is read", () => {
+    it.each([
+      [
+        "a heredoc operator before a quoted delimiter",
+        `cat <${C}<'EOF'\na ${C}EOF\ngh pr merge 1\nEOF`,
+        `cat <<'EOF'\na ${C}EOF\ngh pr merge 1\nEOF`,
+      ],
+      [
+        "a tab-stripping heredoc operator",
+        `cat <${C}<-'EOF'\na ${C}EOF\ngh pr merge 1\nEOF`,
+        `cat <<-'EOF'\na ${C}EOF\ngh pr merge 1\nEOF`,
+      ],
+      [
+        "a heredoc operator before a double-quoted delimiter",
+        `cat <${C}<"EOF"\na ${C}EOF\ngh pr merge 1\nEOF`,
+        `cat <<"EOF"\na ${C}EOF\ngh pr merge 1\nEOF`,
+      ],
+      ["a here-string operator", `cat <<${C}<'a${C}b'`, `cat <<<'a${C}b'`],
+      ["an ANSI-C string's dollar", `printf '%s|' $${C}'a\\' ${C}x'; echo RAN`, `printf '%s|' $'a\\' ${C}x'; echo RAN`],
+      ["a substitution's dollar in double quotes", `echo "$${C}(echo 'a${C}b')"`, `echo "$(echo 'a${C}b')"`],
+      ["an expansion's dollar", `echo $${C}{x:-'a${C}b'}`, `echo \${x:-'a${C}b'}`],
+      ["an arithmetic command's open", `(${C}(1<<2)); gh pr ${C}merge 1`, "((1<<2)); gh pr merge 1"],
+      ["an and-list", `true &${C}& gh ${C}pr`, "true && gh pr"],
+      ["two in a row", `cat <${C}${C}<'EOF'\na ${C}EOF`, `cat <<'EOF'\na ${C}EOF`],
+    ])("%s", (_, text, joined) => {
+      expect(join(text)).toBe(joined);
+    });
+
+    it("a split operator that opens no quote changes nothing after it", () => {
+      // `<\⏎<EOF` is an unquoted heredoc, whose body is joined: `a EOF` is a body
+      // line, so the merge is body text up to the last line.
+      expect(join(`cat <${C}<EOF\na ${C}EOF\ngh pr merge 1\nEOF`)).toBe("cat <<EOF\na EOF\ngh pr merge 1\nEOF");
+    });
+  });
+
+  // #1849 review: Git Bash drops a CR before a newline everywhere; a POSIX bash
+  // keeps it, reading `\␍` as an escaped CR. The lexer reads the text as it
+  // stands; `crlfAsLf` is Git Bash's reading of it.
+  it("reads a backslash before CRLF as an escaped CR, and Git Bash's reading drops the CR", () => {
+    const text = "gh pr view 1 \\\r\ngh pr merge 1";
+    expect(join(text)).toBe(text);
+    expect(lexer.crlfAsLf(text)).toBe("gh pr view 1 \\\ngh pr merge 1");
+    expect(join(lexer.crlfAsLf(text))).toBe("gh pr view 1 gh pr merge 1");
+    expect(lexer.crlfAsLf("printf '%s' 'a\r\nb'\r\n")).toBe("printf '%s' 'a\nb'\n");
   });
 });

@@ -6535,5 +6535,71 @@ describe("a line continuation is read as bash joins it (#1849)", () => {
       passes(`Get-ChildItem C:${C}Get-Date`, ps());
       passes(`gh pr ${C}merge 1`, ps());
     });
+
+    it("a bash string it runs holding a CRLF is read as both bashes read it", () => {
+      expect(deny("bash -c 'gh pr \\\r\nmerge 1'", ps())).toMatch(/string `bash` runs/);
+      expect(deny("bash -c 'gh pr view 1 \\\r\ngh pr merge 1'", ps())).toMatch(/`gh pr merge`/);
+    });
+  });
+
+  // #1849 review: bash removes continuations left to right, so one that splits
+  // an operator is joined before what follows it is read. `cat <\⏎<'EOF'` is a
+  // heredoc whose quoted body keeps its own `\⏎`, so the body ends at the first
+  // EOF and the merge after it runs (measured in Git Bash).
+  describe("a continuation that splits an operator", () => {
+    const MERGE_DENY = /`gh pr merge`|the PR "1"/;
+
+    it.each(["'EOF'", "-'EOF'", '"EOF"', "\\EOF"])(
+      "a split heredoc operator before %s keeps its body's continuations",
+      (d) => {
+        expect(deny(`cat <${C}<${d}\na ${C}EOF\ngh pr merge 1\nEOF`)).toMatch(MERGE_DENY);
+        expect(asks(`cat <${C}<${d}\na ${C}EOF\ngit push --tags\nEOF`)).toMatch(/release/);
+        expect(deny(`cat <${C}<${d}\na ${C}EOF\ngh project item-edit --id x --field-id y\nEOF`)).toMatch(/helpers/);
+      },
+    );
+
+    it("a split heredoc operator before an unquoted delimiter joins its body, as bash does", () => {
+      // `a \⏎EOF` is the body line `a EOF`, so the merge is body text, ended by the last line.
+      passes(`cat <${C}<EOF\na ${C}EOF\ngh pr merge 1\nEOF`);
+    });
+
+    it("a split ANSI-C dollar keeps the string's own continuation", () => {
+      // `$'a\' \⏎x'` is one string, so the merge after it runs.
+      expect(deny(`printf '%s|' $${C}'a\\' ${C}x'; gh pr merge 1`)).toMatch(MERGE_DENY);
+    });
+
+    it("a split arithmetic command reads `<<` as a shift", () => {
+      expect(deny(`(${C}(1<<2)); gh pr ${C}merge 1`)).toMatch(MERGE_DENY);
+    });
+  });
+
+  // #1849 review: Git Bash drops a CR before a newline, so `\␍⏎` continues the
+  // line there; a POSIX bash (macOS, Linux) reads `\␍` as an escaped CR and the
+  // newline as the command's end. A command holding a CRLF is judged both ways.
+  describe("a backslash before CRLF", () => {
+    it("is read as a POSIX bash ends the line", () => {
+      expect(deny("gh pr view 1 \\\r\ngh pr merge 1")).toMatch(/`gh pr merge`/);
+      expect(asks("echo x \\\r\ngit push --tags")).toMatch(/release/);
+    });
+
+    it("is read as Git Bash continues the line", () => {
+      expect(deny("gh pr \\\r\nmerge 1")).toMatch(/Could not read the PR/);
+      expect(asks("git \\\r\npush --tags")).toMatch(/release/);
+      expect(deny("bash -c 'gh pr \\\r\nmerge 1'")).toMatch(/string `bash` runs/);
+    });
+
+    it("a CRLF with no backslash before it passes as before", () => {
+      passes("git status\r\ngit log --oneline -3");
+    });
+  });
+
+  // #1849 review: a program word a continuation splits inside a string is the
+  // program its shell runs, refused as the merge gate refuses it, never as a
+  // word spliced from quoted pieces.
+  it("a program word split inside a string is read as the name it runs", () => {
+    const v = deny(`bash -c 'g${C}h pr merge 1'`);
+    expect(v).toMatch(/string `bash` runs/);
+    expect(v).not.toMatch(/spliced/);
+    expect(deny(`sh -c 'nice g${C}h pr merge 1'`)).toMatch(/runs under `nice`/);
   });
 });

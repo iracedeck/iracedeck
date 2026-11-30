@@ -562,5 +562,8 @@ describe("a shell wrapper's string is read with its line continuations joined (#
     // Control: a script whose string holds none is read once, as before.
     expect(kinds(`bash -c 'cd ../ir-5 && pnpm dev:voices'`)).toEqual(["relink"]);
     expect(kinds(`bash -c 'cd ../ir-7 && pnpm dev:voices'`)).toEqual([]);
+    // Git Bash drops the CR of a CRLF, so `\␍⏎` continues the bash string's line
+    // there too (#1849 review).
+    expect(kinds("bash -c 'cd ../ir-\\\r\n5 && pnpm dev:voices'")).toEqual(["relink"]);
   });
 });

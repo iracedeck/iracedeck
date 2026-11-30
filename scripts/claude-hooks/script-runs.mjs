@@ -57,6 +57,7 @@ import {
   chainCommands,
   cmd,
   commandWordsRaw,
+  crlfAsLf,
   excuseDecodedHit,
   joinContinuations,
   matchesAt,
@@ -1366,14 +1367,20 @@ function lineAs(line, as) {
  * read once more with the line continuations removed from each string it
  * hands a bash-family shell, which that shell removes (`bashStringsContinued`
  * in `shell-lexer.mjs`, #1849), as `checkBash` reads a typed PowerShell
- * command; the second reading is marked, and adds only what the first did not
- * find.
+ * command. A line holding a CRLF is read once more as Git Bash reads it, the
+ * CR dropped (`crlfAsLf`, #1849 review), as `checkBash` reads such a typed
+ * command. Every reading after the first is marked, and adds only what the
+ * readings before it did not find.
  */
 function lineReadings(line, as) {
-  const first = lineAs(line, as);
-  if (as === BASH) return [first];
-  const joined = bashStringsContinued(line, first[0]);
-  return joined === undefined ? [first] : [first, [...lineAs(joined, as), true]];
+  const readings = [];
+  for (const text of line.includes("\r\n") ? [line, crlfAsLf(line)] : [line]) {
+    const reading = lineAs(text, as);
+    readings.push(reading);
+    const joined = as === BASH ? undefined : bashStringsContinued(text, reading[0]);
+    if (joined !== undefined) readings.push(lineAs(joined, as));
+  }
+  return readings.map((r, k) => (k ? [...r, true] : r));
 }
 
 /**
