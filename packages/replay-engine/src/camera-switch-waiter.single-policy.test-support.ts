@@ -22,21 +22,21 @@
  *   return worked out from one, or a parameter some caller of that function
  *   passes one in. Each call is followed to the functions the checker says it
  *   can run, not to every function of its name (#1846): an import to the
- *   module it names, `x.f(…)` to the `f` of `x`'s type. Where that `f` is a
- *   class member that is not private, or a lib member (`Map.get`), the call
- *   also runs every scanned member of the name whose class or object literal
- *   can stand behind `x`'s type, by assignability: a subclass, a class that
- *   implements it or is merely shaped like it, a literal typed by it, a class
- *   extending `Map` behind a `Map` (so a plain `Map`'s `get` runs none), and,
- *   fail-safe, one in a class over a package's base the scan cannot see, or
- *   under type parameters. On `this` it is the class's own and its
- *   subclasses' members only (`this` is an instance of the class), on
- *   `super` the base's alone. Where
- *   the checker cannot say — a receiver typed `any`, an interface or type
- *   literal's signature (any object of the shape can stand behind it), an
- *   import from outside the files — it takes every function of the name, so
- *   that blind spot errs towards a send. A keystroke send names the chain its
- *   key came through ({@link CameraSend.source}). A tap inside a function
+ *   module it names, `x.f(…)` to the `f` of `x`'s type. Where that `f` is a class member that
+ *   is not private, or a lib member (`Map.get`), the call also runs every
+ *   scanned member of the name — a method, or the function a field or
+ *   property holds by its name (`key = cameraKey`) — whose class or object
+ *   literal can stand behind `x`'s type, by assignability: a subclass, a
+ *   class that implements it or is merely shaped like it, a literal typed by
+ *   it, a class extending `Map` behind a `Map` (so a plain `Map`'s `get` runs
+ *   none), and, fail-safe, one in a class over a package's base the scan
+ *   cannot see, or under type parameters. On `this` it is the class's own and
+ *   its subclasses' members only (`this` is an instance of the class), on
+ *   `super` the base's alone. Where the checker cannot say — a receiver typed
+ *   `any`, an interface or type literal's signature (any object of the shape
+ *   can stand behind it), an import from outside the files — it takes every
+ *   function of the name, so that blind spot errs towards a send. A keystroke
+ *   send names the chain its key came through ({@link CameraSend.source}). A tap inside a function
  *   itself named like a key sender (the dial's `tapBinding: (key) =>
  *   host.tapBinding(key)`) is that sender's plumbing, not a send of its own:
  *   the call that reaches it is the send;
@@ -1448,15 +1448,6 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
     return symbol === undefined ? [] : bindingDefsOf(symbol);
   };
 
-  /** The class a member def belongs to, if it is a class member: a method, an accessor or a field holding a function. */
-  const classOfMember = (node: ts.Node): ts.ClassLikeDeclaration | undefined => {
-    const holder = isFunctionValue(node) ? outermost(node).parent : node;
-
-    return holder !== undefined && ts.isClassElement(holder) && ts.isClassLike(holder.parent)
-      ? holder.parent
-      : undefined;
-  };
-
   /**
    * The scanned classes a class's `extends` names, or `unknown` when the scan
    * cannot tell (an expression, an import from a relative path it cannot
@@ -1641,56 +1632,100 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
     return false;
   };
 
-  /**
-   * Whether the class or object literal a member def belongs to can stand
-   * behind `receiver`: its instance type (its constructor's, for a static
-   * member) or the literal's type is assignable to it. A def the checker
-   * cannot judge exactly counts: one under type parameters, in a class over
-   * a base the scan cannot see, in an anonymous class, or outside both.
-   */
-  const canStandBehind = (node: ts.SignatureDeclaration, receiver: ts.Type): boolean => {
-    const holder = isFunctionValue(node) ? outermost(node).parent : node;
-    const cls = classOfMember(node);
+  /** The declaration a member def is held by: a method or accessor itself, or the field or property holding it. */
+  const holderOf = (node: ts.SignatureDeclaration): ts.Node | undefined =>
+    isFunctionValue(node) ? outermost(node).parent : node;
 
-    if (cls !== undefined) {
-      if (!ts.isClassDeclaration(cls) || cls.name === undefined || inGenericContext(cls) || hasOpaqueBase(cls)) {
+  /**
+   * Whether the class or object literal a member (`holder`, the method, field
+   * or property declaring it) belongs to can stand behind `receiver`: its
+   * instance type (its constructor's, for a static member) or the literal's
+   * type is assignable to it. One the checker cannot judge exactly counts:
+   * under type parameters, in a class over a base the scan cannot see, in
+   * an anonymous class, or in neither.
+   */
+  const canStandBehind = (holder: ts.Node | undefined, receiver: ts.Type): boolean => {
+    const owner = holder?.parent;
+
+    if (owner !== undefined && ts.isClassLike(owner)) {
+      if (
+        !ts.isClassDeclaration(owner) ||
+        owner.name === undefined ||
+        inGenericContext(owner) ||
+        hasOpaqueBase(owner)
+      ) {
         return true;
       }
 
-      const symbol = checker.getSymbolAtLocation(cls.name);
+      const symbol = checker.getSymbolAtLocation(owner.name);
 
       if (symbol === undefined) return true;
 
-      const owner =
-        holder !== undefined && hasModifier(holder, ts.SyntaxKind.StaticKeyword)
-          ? typeChecker.getTypeOfSymbol(symbol)
-          : typeChecker.getDeclaredTypeOfSymbol(symbol);
+      const type = hasModifier(holder as ts.Node, ts.SyntaxKind.StaticKeyword)
+        ? typeChecker.getTypeOfSymbol(symbol)
+        : typeChecker.getDeclaredTypeOfSymbol(symbol);
 
-      return typeChecker.isTypeAssignableTo(owner, receiver);
+      return typeChecker.isTypeAssignableTo(type, receiver);
     }
 
-    const literal = holder?.parent;
+    if (owner === undefined || !ts.isObjectLiteralExpression(owner) || inGenericContext(owner)) return true;
 
-    if (literal === undefined || !ts.isObjectLiteralExpression(literal) || inGenericContext(literal)) return true;
+    return typeChecker.isTypeAssignableTo(typeChecker.getTypeAtLocation(owner), receiver);
+  };
 
-    return typeChecker.isTypeAssignableTo(typeChecker.getTypeAtLocation(literal), receiver);
+  /** Fields and properties holding a function by its name ({@link FileSyntax.renames}), by the name they hold it under. */
+  let aliasesByName: Map<string, FileSyntax["renames"][number][]> | undefined;
+  const aliasesNamed = (name: string): readonly FileSyntax["renames"][number][] => {
+    if (aliasesByName === undefined) {
+      aliasesByName = new Map();
+
+      for (const { file } of files) {
+        for (const rename of fileSyntaxOf(file).renames) {
+          const to = ts.isExportSpecifier(rename) ? undefined : propertyNameText(rename.name);
+
+          if (to !== undefined) append(aliasesByName, to, rename);
+        }
+      }
+    }
+
+    return aliasesByName.get(name) ?? [];
+  };
+  /** The functions an alias field or property holds: the one its name or member resolves to. */
+  const aliasDefs = (alias: FileSyntax["renames"][number]): readonly ts.SignatureDeclaration[] => {
+    if (ts.isExportSpecifier(alias)) return [];
+
+    if (ts.isShorthandPropertyAssignment(alias)) return identifierCalleeDefs(alias.name);
+
+    const value = unwrap(alias.initializer as ts.Expression);
+
+    if (ts.isIdentifier(value)) return identifierCalleeDefs(value);
+
+    if (ts.isPropertyAccessExpression(value)) {
+      return resolving.has(value) ? membersNamed(value.name.text) : memberCalleeDefs(value);
+    }
+
+    return [];
   };
 
   /**
    * The member defs of `name` that may run, beside the declaration's own, for
-   * a call `x.name(…)` resolved to an open class member or to a lib member.
-   * On `this`, only the class's own and its subclasses' (mayDerive): `this`
-   * is an instance of the class. On `super`, none: it runs the base's member
-   * itself. On any other receiver, every one whose class or object literal
-   * can stand behind `x`'s type ({@link canStandBehind}): a subclass, a class
-   * that implements it or is merely shaped like it, a literal typed by it, a
-   * class extending `Map` behind a `Map`; and every one where `x`'s type is
-   * read under type parameters.
+   * a call `x.name(…)` resolved to an open class member or to a lib member:
+   * the members of the name, and the functions alias fields and properties of
+   * the name hold (`key = cameraKey`, `{ key: this.other }`), whose owner
+   * qualifies. On `this`, only the class's own and its subclasses'
+   * (mayDerive): `this` is an instance of the class. On `super`, none: it runs
+   * the base's member itself. On any other receiver, each whose class or
+   * object literal can stand behind `x`'s type ({@link canStandBehind}): a
+   * subclass, a class that implements it or is merely shaped like it, a
+   * literal typed by it, a class extending `Map` behind a `Map`; and every one
+   * where `x`'s type is read under type parameters. An alias's function is
+   * resolved only once its owner qualifies.
    */
   const standInsFor = (access: ts.PropertyAccessExpression, name: string): readonly ts.SignatureDeclaration[] => {
     const candidates = membersNamed(name);
+    const aliases = aliasesNamed(name);
 
-    if (candidates.length === 0) return [];
+    if (candidates.length === 0 && aliases.length === 0) return [];
 
     const receiverNode = unwrap(access.expression);
 
@@ -1702,6 +1737,8 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
       receiver = typeChecker.getBaseConstraintOfType(receiver) ?? receiver;
     }
 
+    let qualifies = (holder: ts.Node | undefined): boolean => canStandBehind(holder, receiver);
+
     if (receiverNode.kind === ts.SyntaxKind.ThisKeyword) {
       const cls = receiver
         .getSymbol()
@@ -1711,17 +1748,20 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
         );
 
       if (cls !== undefined) {
-        return candidates.filter((node) => {
-          const owner = classOfMember(node);
+        qualifies = (holder) => {
+          const owner = holder?.parent;
 
-          return owner !== undefined && mayDerive(owner, cls);
-        });
+          return owner !== undefined && ts.isClassLike(owner) && mayDerive(owner, cls);
+        };
       }
+    } else if (inGenericContext(access)) {
+      qualifies = () => true;
     }
 
-    if (inGenericContext(access)) return candidates;
-
-    return candidates.filter((node) => canStandBehind(node, receiver));
+    return [
+      ...candidates.filter((node) => qualifies(holderOf(node))),
+      ...aliases.filter((alias) => qualifies(alias)).flatMap(aliasDefs),
+    ];
   };
 
   /** The defs a member `x.name` can be, by the checker; every member of the name where it cannot say. */

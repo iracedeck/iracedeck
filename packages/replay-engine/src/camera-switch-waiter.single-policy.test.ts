@@ -896,6 +896,75 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
         expect(keystrokes({ "shapes.ts": shapes })).toEqual([]);
         expect(keystrokes({ "actions.ts": actions })).toEqual([]);
       });
+
+      // A field or property that holds a function by its name (`key = cameraKey`, `key = this.previous`) is no
+      // function of its own, but it stands in for the member as much as a method does.
+      const ALIAS_BASE =
+        KEYS_IMPORT +
+        `function cameraKey(): string {\n` +
+        `  return CAR_CYCLE_BINDING_KEYS.next;\n` +
+        `}\n` +
+        `export class Base {\n` +
+        `  key: () => string = () => "blackBoxNext";\n` +
+        `  label(): string {\n` +
+        `    return "base";\n` +
+        `  }\n` +
+        `}\n`;
+
+      it("a subclass's field holding a function by its name, or a member", () => {
+        const planted =
+          ALIAS_BASE +
+          `export class Child extends Base {\n` +
+          `  override key = cameraKey;\n` +
+          `}\n` +
+          `export function press(src: Base, ${HOST}): void {\n` +
+          `  host.tapBinding(src.key());\n` +
+          `}\n` +
+          `export function direct(child: Child, ${HOST}): void {\n` +
+          `  host.tapBinding(child.key());\n` +
+          `}\n`;
+        const member =
+          ALIAS_BASE +
+          `export class Other extends Base {\n` +
+          `  override key = this.previous;\n` +
+          `  previous(): string {\n` +
+          `    return CAR_CYCLE_BINDING_KEYS.previous;\n` +
+          `  }\n` +
+          `}\n` +
+          `export function press(src: Base, ${HOST}): void {\n` +
+          `  host.tapBinding(src.key());\n` +
+          `}\n`;
+
+        expect(keystrokes({ "a.ts": planted })).toEqual(["a.ts:15 press", "a.ts:18 direct"]);
+        expect(keystrokes({ "member.ts": member })).toEqual(["member.ts:18 press"]);
+      });
+
+      it("an object literal's property holding a function by its name", () => {
+        const planted =
+          ALIAS_BASE +
+          `export function press(src: Base, ${HOST}): void {\n` +
+          `  host.tapBinding(src.key());\n` +
+          `}\n` +
+          `export function run(${HOST}): void {\n` +
+          `  press({ key: cameraKey, label: () => "literal" }, host);\n` +
+          `}\n`;
+
+        expect(keystrokes({ "a.ts": planted })).toEqual(["a.ts:12 press"]);
+      });
+
+      it("never an alias field or property of a class or literal that cannot stand behind the receiver", () => {
+        const planted =
+          ALIAS_BASE +
+          `export class Unrelated {\n` +
+          `  key = cameraKey;\n` +
+          `}\n` +
+          `export const loose = { key: cameraKey };\n` +
+          `export function press(src: Base, ${HOST}): void {\n` +
+          `  host.tapBinding(src.key());\n` +
+          `}\n`;
+
+        expect(keystrokes({ "a.ts": planted })).toEqual([]);
+      });
     });
 
     it("follows a function stored under another name: a property holding it by name or as a member", () => {
