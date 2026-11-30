@@ -92,6 +92,19 @@ function plainMergePrefix(prefix) {
 /** A redirection word: an optional fd and one operator, the target attached in group 1 or in the next word. */
 const REDIRECT_WORD = /^\d*(?:<<<|[<>]&|&>>?|>>|>\||<>|<|>)(.*)$/;
 
+/** The other spelling of each boolean `gh pr merge` flag the gate tests, so a false value clears both (#1820). */
+const FLAG_SPELLINGS = new Map(
+  [
+    ["-s", "--squash"],
+    ["-m", "--merge"],
+    ["-r", "--rebase"],
+    ["-d", "--delete-branch"],
+  ].flatMap(([a, b]) => [
+    [a, b],
+    [b, a],
+  ]),
+);
+
 /** `gh pr merge` flags that take a value, so the value is never read as the PR or as a flag. */
 const MERGE_VALUE_FLAGS = new Set([
   "--match-head-commit",
@@ -221,6 +234,25 @@ export function parseMerge({ raw, flat, trusted }) {
   const tokens = segmentTokens({ raw, flat, trusted });
   const at = tokens.findIndex((t, k) => t.shape === "merge" && tokens[k - 1]?.shape === "pr");
   const flags = new Set();
+  // A boolean flag, bare or with the value pflag reads after its `=` (#1820):
+  // set in its typed spelling, or cleared in both spellings when false, since
+  // the last one gh reads wins (`--squash -s=false` is no squash). False when
+  // the value is not one strconv.ParseBool takes, which gh refuses, or not a
+  // plain literal, which may be either.
+  const setBool = (name, t, from) => {
+    if (t !== undefined) {
+      const value = t.shape.slice(from);
+      if (t.word.slice(from) !== value) return false;
+      if (/^(?:0|f|F|FALSE|false|False)$/.test(value)) {
+        flags.delete(name);
+        flags.delete(FLAG_SPELLINGS.get(name));
+        return true;
+      }
+      if (!/^(?:1|t|T|TRUE|true|True)$/.test(value)) return false;
+    }
+    flags.add(name);
+    return true;
+  };
   let ref;
   let pin;
   let repo;
@@ -249,7 +281,12 @@ export function parseMerge({ raw, flat, trusted }) {
       for (let j = 1; j < t.shape.length; j++) {
         const name = `-${t.shape[j]}`;
         if (!MERGE_VALUE_FLAGS.has(name)) {
-          flags.add(name);
+          // pflag takes `-s=false` as the last short flag's value (#1820).
+          if (t.shape[j + 1] === "=") {
+            if (!setBool(name, t, j + 2)) readable = false;
+            break;
+          }
+          setBool(name);
           continue;
         }
         const rest = t.shape.length - (j + 1);
@@ -262,8 +299,9 @@ export function parseMerge({ raw, flat, trusted }) {
     }
     const eq = t.shape.indexOf("=");
     const name = eq > 0 ? t.shape.slice(0, eq) : t.shape;
-    if (!MERGE_VALUE_FLAGS.has(name)) flags.add(name);
-    else {
+    if (!MERGE_VALUE_FLAGS.has(name)) {
+      if (!(eq > 0 ? setBool(name, t, eq + 1) : setBool(name))) readable = false;
+    } else {
       const value = eq > 0 ? { word: t.word.slice(eq + 1), shape: t.shape.slice(eq + 1) } : tokens[++k];
       if (name === "--match-head-commit") pin = literal(value) ? value.word : undefined;
       else if (name === "--repo" || name === "-R") repo = plainValue(value);

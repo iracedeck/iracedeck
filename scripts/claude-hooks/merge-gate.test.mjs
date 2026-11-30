@@ -129,6 +129,36 @@ describe("gh pr merge", () => {
     passes(`gh pr merge 7 -m --match-head-commit ${head}`, release);
     passes(`gh pr merge 7 -dm --match-head-commit ${head}`, release);
   });
+  // #1820 review: pflag reads a boolean's attached value (`--squash=false`,
+  // `-s=0`), the last one winning, so the gate must too, or it judges a method
+  // or an `--admin` gh never applies.
+  it("reads a boolean flag's attached value as gh does", () => {
+    const feature = ctx({ prView: green });
+    const release = ctx({ prView: () => ({ ...green(), headRefName: "release/3.2" }) });
+    const pin = `--match-head-commit ${head}`;
+    for (const command of [
+      `gh pr merge 7 --squash=false ${pin}`,
+      `gh pr merge 7 -s=false ${pin}`,
+      `gh pr merge 7 --squash --squash=0 ${pin}`,
+      `gh pr merge 7 -s --squash=f ${pin}`,
+    ])
+      expect(deny(command, feature), command).toMatch(/squash-merged \(--squash\)/);
+    passes(`gh pr merge 7 --squash=true ${pin}`, feature);
+    passes(`gh pr merge 7 --squash=false -s ${pin}`, feature);
+    passes(`gh pr merge 7 --squash --merge=false --rebase=F ${pin}`, feature);
+    expect(deny(`gh pr merge 7 --merge=false ${pin}`, release)).toMatch(/add `--merge`/);
+    passes(`gh pr merge 7 --merge=1 ${pin}`, release);
+    // `--admin=false` is no `--admin`: the review checks apply.
+    const unreviewed = ctx({ prView: () => ({ ...green(), reviews: [] }) });
+    expect(deny(`gh pr merge 7 --squash --admin=false ${pin}`, unreviewed)).toMatch(/no CodeRabbit review/);
+    // A value pflag would reject, or one the gate cannot read, is refused.
+    for (const command of [
+      `gh pr merge 7 --squash=yes ${pin}`,
+      `gh pr merge 7 --squash="false" ${pin}`,
+      `gh pr merge 7 --squash=$X ${pin}`,
+    ])
+      expect(deny(command, feature), command).toMatch(/Could not read this `gh pr merge`/);
+  });
   it("refuses a stale approval (no CodeRabbit review at head)", () => {
     const pr = green();
     pr.reviews = [
