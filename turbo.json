@@ -159,6 +159,11 @@
       ],
       "outputs": ["com.iracedeck.sd.*.sdPlugin/**", "com.ulanzi.*.ulanziPlugin/**"]
     },
+    "@iracedeck/usage-endpoint#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/lib/rollup-logs.mjs"],
+      "outputs": ["dist/**"]
+    },
     "@iracedeck/plugin-build#build": {
       "dependsOn": ["^build"],
       "inputs": ["package.json", "src/*.mjs", "!src/*.test.*"],

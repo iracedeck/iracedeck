@@ -4,16 +4,15 @@
   "description": "Opt-in usage data endpoint: the Cloud Run function behind iracedeck.com/api/usage that validates reports with @iracedeck/usage-report and writes them to BigQuery, plus its DDL.",
   "type": "module",
   "main": "dist/index.js",
-  "types": "dist/index.d.ts",
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "import": "./dist/index.js"
     }
   },
   "scripts": {
-    "build": "tsc",
+    "build": "rollup -c",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "dev": "tsx src/dev-main.ts",
     "clean": "rimraf dist",
     "test": "node ../../scripts/test-package.mjs",
     "test:watch": "node ../../scripts/test-package.mjs --watch"
