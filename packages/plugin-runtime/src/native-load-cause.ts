@@ -13,9 +13,11 @@
  *   (`uv__dlerror` in `src/win/dl.c`), falling back to the system language
  *   only when the English text is missing, and to `error: <code>` when both
  *   are. `ERROR_SYSTEM_INTEGRITY_POLICY_VIOLATION` (4551) reads "An
- *   Application Control policy has blocked this file." — either form is
- *   `application-control`.
- * - **Then Smart App Control's state**, for a message that matched neither:
+ *   Application Control policy has blocked this file." (Windows 10: "Your
+ *   organization used Device Guard to block this app.") — any of these is
+ *   `application-control`. One of Node's own English messages (a missing
+ *   file, a wrong Node build) is `other`, whatever the state below.
+ * - **Then Smart App Control's state**, for a message the text did not decide:
  *   `enforcing` makes it `application-control`; anything else, unknown
  *   included, is `other`. An organisation's policy with a localized message
  *   stays `other`: #1373's banner still points at the log, which names the
@@ -31,13 +33,42 @@ import type { SmartAppControlState } from "./smart-app-control.js";
 
 export type NativeLoadFailureCause = "application-control" | "other";
 
-/** The English text of Win32 error 4551, and libuv's fallback when no text could be formatted. */
-const APPLICATION_CONTROL_MESSAGE = /An Application Control policy has blocked this file/i;
+/**
+ * The English texts of Win32 error 4551 — Windows 11's, and the Device Guard
+ * wording Windows 10 formats for the same code (FormatMessage reads the running
+ * system's message table) — and libuv's fallback when no text could be formatted.
+ */
+const APPLICATION_CONTROL_MESSAGES: readonly RegExp[] = [
+  /An Application Control policy has blocked this file/i,
+  /used Device Guard to block this app/i,
+];
 const APPLICATION_CONTROL_CODE = /\berror: 4551\b/;
 
-/** Whether a load error's text names an application control block, in the English text or as the bare code. */
+/**
+ * Messages Node writes itself, always in English, for a failure that is never
+ * a policy block: the file is missing, or built for another Node. The Smart App
+ * Control backstop exists for a localized Win32 message, so these never reach
+ * it, and a missing file keeps #1373's "reinstall" banner.
+ */
+const NODE_OWN_MESSAGES: readonly RegExp[] = [
+  /^Cannot find module\b/,
+  /was compiled against a different Node\.js version/,
+  /Module did not self-register/,
+];
+
+/** Whether a load error's text names an application control block, in an English text or as the bare code. */
 export function namesApplicationControl(error: string): boolean {
-  return APPLICATION_CONTROL_MESSAGE.test(error) || APPLICATION_CONTROL_CODE.test(error);
+  return APPLICATION_CONTROL_MESSAGES.some((re) => re.test(error)) || APPLICATION_CONTROL_CODE.test(error);
+}
+
+/** Whether a load error is one of Node's own messages, which are never a policy block. */
+function isNodeOwnMessage(error: string): boolean {
+  return NODE_OWN_MESSAGES.some((re) => re.test(error));
+}
+
+/** Whether the text alone decides the cause, so Smart App Control's state is not needed. */
+function decidedByText(error: string): boolean {
+  return namesApplicationControl(error) || isNodeOwnMessage(error);
 }
 
 /**
@@ -49,6 +80,8 @@ export function classifyNativeLoadFailure(
   smartAppControl: SmartAppControlState | undefined,
 ): NativeLoadFailureCause {
   if (namesApplicationControl(error)) return "application-control";
+
+  if (isNodeOwnMessage(error)) return "other";
 
   return smartAppControl === "enforcing" ? "application-control" : "other";
 }
@@ -88,7 +121,7 @@ export function diagnoseNativeLoadFailures(
   const classifyAll = (state: SmartAppControlState | undefined): NativeLoadCauses =>
     Object.fromEntries(failures.map(({ addon, error }) => [addon, classifyNativeLoadFailure(error, state)]));
 
-  if (failures.every(({ error }) => namesApplicationControl(error))) return settledWith(classifyAll(undefined));
+  if (failures.every(({ error }) => decidedByText(error))) return settledWith(classifyAll(undefined));
 
   let causes: NativeLoadCauses | undefined;
   const settled = Promise.resolve()

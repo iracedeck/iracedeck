@@ -17,9 +17,17 @@ const BLOCKED =
 /** libuv's text when neither the English nor the system-language message could be formatted. */
 const BARE_CODE = "error: 4551";
 
-/** An unrelated load error. */
+/** An unrelated load error the text does not decide: a Win32 message, so the Smart App Control backstop applies. */
 const UNRELATED =
+  "The specified module could not be found.\r\n\\\\?\\C:\\Users\\someone\\plugin\\bin\\iracing_native.node";
+
+/** Node's own message for a missing file: never a policy block, whatever Smart App Control says. */
+const NODE_MISSING =
   "Cannot find module 'C:\\Users\\someone\\plugin\\bin\\node_modules\\@iracedeck\\iracing-native\\build\\Release\\iracing_native.node'";
+
+/** Windows 10's English text for the same 4551. */
+const DEVICE_GUARD =
+  "Your organization used Device Guard to block this app. Contact your support person for more info.\r\n\\\\?\\C:\\x.node";
 
 /** The same 4551 in German, as a system without the English text might format it. */
 const LOCALIZED =
@@ -36,6 +44,11 @@ const failed = (error: string) => ({ kind: "load-failed", error }) as const;
 describe("namesApplicationControl (#1694)", () => {
   it("matches the English sentence from the issue's log, path suffix included", () => {
     expect(namesApplicationControl(BLOCKED)).toBe(true);
+  });
+
+  it("matches Windows 10's Device Guard text for the same code, and not Node's missing-file message", () => {
+    expect(namesApplicationControl(DEVICE_GUARD)).toBe(true);
+    expect(namesApplicationControl(NODE_MISSING)).toBe(false);
   });
 
   it("matches libuv's bare-code fallback", () => {
@@ -56,6 +69,20 @@ describe("classifyNativeLoadFailure (#1694)", () => {
     ["the English sentence, unread state", BLOCKED, undefined, "application-control"],
     ["the English sentence, Smart App Control off", BLOCKED, "not-enforcing", "application-control"],
     ["the bare code", BARE_CODE, undefined, "application-control"],
+    ["Windows 10's Device Guard text", DEVICE_GUARD, undefined, "application-control"],
+    ["Node's missing-file message, Smart App Control enforcing", NODE_MISSING, "enforcing", "other"],
+    [
+      "a Node-version mismatch, Smart App Control enforcing",
+      "The module '\\\\?\\C:\\x.node'\nwas compiled against a different Node.js version using\nNODE_MODULE_VERSION 127.",
+      "enforcing",
+      "other",
+    ],
+    [
+      "Node's self-register message, Smart App Control enforcing",
+      "Module did not self-register: 'C:\\x.node'.",
+      "enforcing",
+      "other",
+    ],
     ["an unrelated error, unread state", UNRELATED, undefined, "other"],
     ["an unrelated error, Smart App Control unknown", UNRELATED, "unknown", "other"],
     ["a localized message, Smart App Control enforcing (1)", LOCALIZED, "enforcing", "application-control"],
@@ -107,6 +134,14 @@ describe("diagnoseNativeLoadFailures (#1694)", () => {
 
     expect(diagnosis.causes).toEqual({ iracing: "application-control", rasterizer: "application-control" });
     await expect(diagnosis.settled).resolves.toEqual(diagnosis.causes);
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("settles at once, without the registry, when the only failure is one of Node's own messages", async () => {
+    const read = vi.fn(async (): Promise<SmartAppControlState> => "enforcing");
+    const diagnosis = diagnoseNativeLoadFailures(statuses({ audio: failed(NODE_MISSING) }), read);
+
+    expect(diagnosis.causes).toEqual({ audio: "other" });
     expect(read).not.toHaveBeenCalled();
   });
 
