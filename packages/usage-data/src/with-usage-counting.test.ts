@@ -425,4 +425,80 @@ describe("describeContext", () => {
   it("a mode path that resolves to no closed list reports `other`", () => {
     expect(describeContext(ev("k", { title: "x" }), { ...DESCRIPTOR, mode: "title" }).mode).toBe("other");
   });
+
+  describe("a dial with no mode field (`dialMode: null`)", () => {
+    const NO_DIAL_MODE: KeyedUsageActionDescriptor = { ...DESCRIPTOR, dialMode: null };
+
+    it("reports `-` on the dial, never the key's mode", () => {
+      expect(describeContext(ev("d", { mode: "clear-fuel" }, true), NO_DIAL_MODE).mode).toBe("-");
+    });
+
+    it("leaves the key reading its own mode, and the settings reported as before", () => {
+      const key = describeContext(ev("k", { mode: "clear-fuel" }), NO_DIAL_MODE);
+
+      expect(key.mode).toBe("clear-fuel");
+      expect(describeContext(ev("d", { mode: "clear-fuel" }, true), NO_DIAL_MODE).settings).toEqual(key.settings);
+    });
+
+    it("control: the same dial with the path absent falls back to the key's mode", () => {
+      expect(describeContext(ev("d", { mode: "clear-fuel" }, true), { ...DESCRIPTOR, dialMode: undefined }).mode).toBe(
+        "clear-fuel",
+      );
+    });
+  });
+
+  describe("the action's own migration (`migrate`)", () => {
+    /** Renames a legacy `fuel-off` to `clear-fuel`, as an action's migration would. */
+    const migrate = vi.fn((raw: unknown, _surface: "key" | "dial"): unknown => {
+      const record = (raw ?? {}) as Record<string, unknown>;
+
+      return record.mode === "fuel-off" ? { ...record, mode: "clear-fuel" } : { ...record };
+    });
+    const MIGRATING: KeyedUsageActionDescriptor = { ...DESCRIPTOR, migrate };
+
+    it("control: without it, the legacy value reports no settings and `other`", () => {
+      const appearance = describeContext(ev("k", { mode: "fuel-off", amount: 12 }), DESCRIPTOR);
+
+      expect(appearance.mode).toBe("other");
+      expect(appearance.settings).toEqual({});
+    });
+
+    it("is applied before the parse: the legacy value reports what the action reads", () => {
+      const appearance = describeContext(ev("k", { mode: "fuel-off", amount: 12 }), MIGRATING);
+
+      expect(appearance.mode).toBe("clear-fuel");
+      expect(appearance.settings).toMatchObject({ mode: "clear-fuel", amount: 12 });
+    });
+
+    it("receives the settings as delivered, and the surface", () => {
+      migrate.mockClear();
+      describeContext(ev("d", { mode: "fuel-off" }, true), MIGRATING);
+      describeContext(ev("k"), MIGRATING);
+
+      expect(migrate.mock.calls).toEqual([
+        [{ mode: "fuel-off" }, "dial"],
+        [{}, "key"],
+      ]);
+    });
+
+    it("a throwing migration is contained by the wrapper: the press happens and the failure is reported", async () => {
+      const recorder = createRecorder(createFakeClock());
+      const countingFailed = vi.spyOn(recorder, "countingFailed");
+      const onKeyDown = vi.fn(async () => {});
+      const throwing: KeyedUsageActionDescriptor = {
+        ...DESCRIPTOR,
+        migrate: () => {
+          throw new Error("migrate");
+        },
+      };
+      const wrapped = withUsageCounting<unknown>({ onKeyDown }, throwing, recorder);
+
+      recorder.enabled = true;
+      await wrapped.onKeyDown!(ev("k"));
+
+      expect(onKeyDown).toHaveBeenCalledTimes(1);
+      expect(countingFailed).toHaveBeenCalledTimes(1);
+      expect(recorder.aggregate.presses).toEqual([]);
+    });
+  });
 });

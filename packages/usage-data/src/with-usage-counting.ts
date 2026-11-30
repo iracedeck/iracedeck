@@ -31,7 +31,13 @@
  * fails still counts.
  */
 import type { IDeckActionHandler, IDeckEvent } from "@iracedeck/deck-core";
-import { NO_MODE, type PressSurface, reportableValues, reportedEnumValue } from "@iracedeck/usage-report";
+import {
+  type LayoutSurface,
+  NO_MODE,
+  type PressSurface,
+  reportableValues,
+  reportedEnumValue,
+} from "@iracedeck/usage-report";
 
 import type { ContextAppearance, UsageCounter } from "./recorder.js";
 import type { KeyedUsageActionDescriptor } from "./types.js";
@@ -57,18 +63,34 @@ function valueAt(settings: unknown, path: string): unknown {
 }
 
 /**
- * The context an event describes, under `descriptor`: settings parsed by the
- * action's schema (a value that does not parse reports no settings and an
- * `other` mode), the mode read from the surface's mode path.
+ * The mode path of `surface`: a dial's own, `null` for a dial with no mode
+ * field, the key's when the descriptor names no dial path.
+ */
+function modePathOf(descriptor: KeyedUsageActionDescriptor, surface: LayoutSurface): string | null | undefined {
+  if (surface === "dial" && descriptor.dialMode !== undefined) return descriptor.dialMode;
+
+  return descriptor.mode;
+}
+
+/**
+ * The context an event describes, under `descriptor`: settings migrated by the
+ * action's own migration when it has one, then parsed by its schema (a value
+ * that does not parse reports no settings and an `other` mode), the mode read
+ * from the surface's mode path (`-` without one). A throwing migration throws
+ * here, inside the wrapper's `try`/`catch`.
  */
 export function describeContext<T>(ev: IDeckEvent<T>, descriptor: KeyedUsageActionDescriptor): ContextAppearance {
   const { action } = ev;
-  const surface = action.isDial() ? "dial" : "key";
-  const parsed = descriptor.settings.safeParse(ev.payload.settings ?? {});
+  const surface: LayoutSurface = action.isDial() ? "dial" : "key";
+  const raw: unknown = ev.payload.settings ?? {};
+  const input = descriptor.migrate === undefined ? raw : descriptor.migrate(raw, surface);
+  const parsed = descriptor.settings.safeParse(input ?? {});
   const settings = parsed.success ? parsed.data : undefined;
-  const modePath = surface === "dial" ? (descriptor.dialMode ?? descriptor.mode) : descriptor.mode;
+  const modePath = modePathOf(descriptor, surface);
   const mode =
-    modePath === undefined ? NO_MODE : reportedEnumValue(descriptor.settings, modePath, valueAt(settings, modePath));
+    modePath === undefined || modePath === null
+      ? NO_MODE
+      : reportedEnumValue(descriptor.settings, modePath, valueAt(settings, modePath));
 
   return {
     context: action.id,

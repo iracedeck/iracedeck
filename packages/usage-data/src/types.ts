@@ -6,7 +6,7 @@
  */
 import type { UnitSystem } from "@iracedeck/app-constants";
 import type { SessionDescriptor } from "@iracedeck/event-bus";
-import type { BuildInfoV1, NativeAddonEntry } from "@iracedeck/usage-report";
+import type { BuildInfoV1, LayoutSurface, NativeAddonEntry } from "@iracedeck/usage-report";
 import type { z } from "zod";
 
 /**
@@ -17,15 +17,29 @@ import type { z } from "zod";
  *
  * The reported mode is the field's value only when it is a member of that
  * field's closed list, read from `settings` by `usage-report`'s walker; any
- * other value is `other`, and an action with no mode path reports `-`.
+ * other value is `other`, and an action (or a dial) with no mode path
+ * reports `-`.
  */
 export interface UsageActionDescriptor {
   /** The action's zod settings schema: its reportable leaves are the action's reported settings. */
   readonly settings: z.ZodObject;
   /** The dotted path to the key mode field (`mode`, `setting`). */
   readonly mode?: string;
-  /** The dotted path to the dial mode field (`dial.setting`); a dial falls back to {@link mode} without one. */
-  readonly dialMode?: string;
+  /**
+   * The dotted path to the dial mode field (`dial.setting`). Absent, a dial
+   * falls back to {@link mode}; `null` says the dial has no mode field of its
+   * own and reports `-` (a dial that only rotates, whatever the key's mode).
+   */
+  readonly dialMode?: string | null;
+  /**
+   * The action's own stored-settings migration, for an action that migrates
+   * legacy values before it parses: `raw` as the host delivered it, and the
+   * surface it is on. Applied before the schema parses, so a context still
+   * holding a legacy value reports what the action reads rather than no
+   * settings and `other`. A throw costs that event's record, like any other
+   * counting failure; the press still happens.
+   */
+  readonly migrate?: (raw: unknown, surface: LayoutSurface) => unknown;
 }
 
 /**
