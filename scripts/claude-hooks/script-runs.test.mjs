@@ -553,10 +553,13 @@ describe("a shell wrapper's string is read with its line continuations joined (#
     ]);
   });
 
-  // A package script runs under cmd.exe, where a backslash is a plain
-  // character, so its own line is never joined; the bash it hands a string
-  // joins that string's continuations.
-  it("reads the bash string a cmd.exe script runs with its continuations joined", () => {
+  // The reader's own model of a package script line (`lineAs`): a backslash is
+  // a plain character to cmd.exe, so the line itself is never joined, and the
+  // bash string it hands on is read with its continuations joined. The model
+  // reads the line's quotes as bash does, not as cmd.exe splits it; these
+  // fixtures test that model, not what cmd.exe would pass to bash (the cmd.exe
+  // quoting model is a follow-up proposed on #1849).
+  it("the reader's model joins the continuations of a bash string a script line hands on", () => {
     const toplevel = (d) => (isInside(d, ROOT) ? ROOT : MASTER);
     const kinds = (hop) =>
       deckFindings("pnpm hop", ROOT, ctx({ hop }, { ...LINKED, toplevel }), BASH).map((f) => f.kind);
