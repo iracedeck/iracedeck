@@ -256,6 +256,13 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
       const keystrokes = scan.sends.filter((send) => send.kind === "keystroke");
 
       expect(keystrokes.length).toBeGreaterThanOrEqual(3);
+      // The known sites by name, so a site the scanner stopped seeing cannot hide behind a new one.
+      expect(keystrokes.map(sendKey)).toEqual(
+        expect.arrayContaining([
+          "actions/replay-control/replay-control.ts:tapCarCycleBinding",
+          "actions/camera-controls/camera-controls.ts:tapCycleBinding",
+        ]),
+      );
       expect(keystrokes.filter((send) => !/^camera key \w+ \([^)]+:\d+\)/.test(send.source ?? ""))).toEqual([]);
     });
 
