@@ -131,9 +131,13 @@ export type HeardRig = {
    * The harness as a tester sets it up before pressing: a session preset
    * applied and the mock SDK connected, on its boot telemetry. `ticking: false`
    * is the tick loop paused, where the translator sees only the ticks a step
-   * asks for.
+   * asks for. `sessionInfo` rewrites the preset before the mock gets it, for a
+   * session fact no preset carries (a standing start).
    */
-  boot: (sessionPreset: string, options?: { ticking?: boolean }) => void;
+  boot: (
+    sessionPreset: string,
+    options?: { ticking?: boolean; sessionInfo?: (preset: SessionInfo) => SessionInfo },
+  ) => void;
   /** Steps as the UI posts them and `/api/telemetry` applies them, each held with the mock's timer running. */
   apply: (steps: readonly TelemetryStep[] | undefined) => void;
   /** One event as `/api/bus/publish` publishes it: the mock's current telemetry as the envelope. */
@@ -256,12 +260,14 @@ export function useHeardRig(clipMs: ClipDurations): HeardRig {
   const heard: HeardRig["heard"] = () => clipsOn(AudioChannel.Voice);
 
   return {
-    boot: (sessionPreset, { ticking = true } = {}) => {
+    boot: (sessionPreset, { ticking = true, sessionInfo = (preset) => preset } = {}) => {
       // The session clock `main.ts` runs (#1759): `SessionTick` advances on
       // every tick, so the pause rule is on, and Pause sim can hold it.
       controller = new MockSDKController({ onSubscriberError: "rethrow", sessionClock: true });
       controller.setSessionInfo(
-        JSON.parse(readFileSync(join(PRESETS_DIR, "session", `${sessionPreset}.json`), "utf8")) as SessionInfo,
+        sessionInfo(
+          JSON.parse(readFileSync(join(PRESETS_DIR, "session", `${sessionPreset}.json`), "utf8")) as SessionInfo,
+        ),
       );
       controller.setConnected(true);
       initializeSimEventsIracing(bus, controller, silentLogger, {
