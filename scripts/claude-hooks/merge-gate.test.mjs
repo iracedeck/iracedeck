@@ -75,7 +75,32 @@ describe("gh pr merge", () => {
     ],
     reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", commit: { oid: head } }],
   });
-  it("passes a green, approved-at-head squash merge", () => passes("gh pr merge 7 --squash", ctx({ prView: green })));
+  it("passes a green, approved-at-head squash merge", () =>
+    passes(`gh pr merge 7 --squash --match-head-commit ${head}`, ctx({ prView: green })));
+  // #1820: every verdict is about the head the gate read, so a push between the
+  // read and the merge must make gh refuse: the merge carries that head as its pin.
+  it("refuses a merge that is not pinned to the head it was judged at, naming the flag to add", () => {
+    const c = ctx({ prView: green });
+    const add = `pin it: add \`--match-head-commit ${head}\``;
+    for (const command of [
+      "gh pr merge 7 --squash",
+      `gh pr merge 7 --squash --match-head-commit ${"2".repeat(40)}`,
+      `gh pr merge 7 --squash --match-head-commit ${head.slice(0, 9)}`,
+      `gh pr merge 7 --squash --match-head-commit "${head}"`,
+      `gh pr merge 7 --squash --match-head-commit ${head} --match-head-commit ${"2".repeat(40)}`,
+    ])
+      expect(deny(command, c), command).toContain(add);
+    passes(`gh pr merge 7 --squash --match-head-commit ${head}`, c);
+    passes(`gh pr merge 7 --squash --match-head-commit=${head}`, c);
+    // Back-merges too, and the pin is one problem among the others, never a pass on its own.
+    const release = ctx({ prView: () => ({ ...green(), headRefName: "release/3.2" }) });
+    expect(deny("gh pr merge 7 --merge", release)).toContain(add);
+    const red = ctx({ prView: () => ({ ...green(), reviewDecision: "REVIEW_REQUIRED" }) });
+    expect(deny(`gh pr merge 7 --squash --match-head-commit ${head}`, red)).toMatch(/REVIEW_REQUIRED/);
+    const both = deny("gh pr merge 7 --squash", red);
+    expect(both).toContain(add);
+    expect(both).toMatch(/REVIEW_REQUIRED/);
+  });
   it("refuses when gh cannot read the PR", () =>
     expect(deny("gh pr merge 7 --squash")).toMatch(/refusing to merge blind/));
   it("refuses a non-open PR", () =>
@@ -87,7 +112,10 @@ describe("gh pr merge", () => {
       /regular merge/,
     ));
   it("passes a release back-merge with --merge", () =>
-    passes("gh pr merge 7 --merge", ctx({ prView: () => ({ ...green(), headRefName: "release/3.2" }) })));
+    passes(
+      `gh pr merge 7 --merge --match-head-commit ${head}`,
+      ctx({ prView: () => ({ ...green(), headRefName: "release/3.2" }) }),
+    ));
   // #1820: a back-merge is a regular merge, so only an explicit `--merge` / `-m`
   // passes; a rebase rewrites the release branch's commits, and a bare merge
   // leaves the method to whatever gh picks or prompts for.
@@ -97,8 +125,8 @@ describe("gh pr merge", () => {
       expect(deny(command, release), command).toMatch(/regular merge \(--merge\), never a squash or a rebase/);
     expect(deny("gh pr merge 7", release)).toMatch(/a release-branch back-merge is a regular merge: add `--merge`/);
     expect(deny("gh pr merge 7 -d", release)).toMatch(/add `--merge`/);
-    passes("gh pr merge 7 -m", release);
-    passes("gh pr merge 7 -dm", release);
+    passes(`gh pr merge 7 -m --match-head-commit ${head}`, release);
+    passes(`gh pr merge 7 -dm --match-head-commit ${head}`, release);
   });
   it("refuses a stale approval (no CodeRabbit review at head)", () => {
     const pr = green();
@@ -109,7 +137,9 @@ describe("gh pr merge", () => {
         commit: { oid: "0000000000000000000000000000000000000000" },
       },
     ];
-    expect(deny("gh pr merge 7 --squash", ctx({ prView: () => pr }))).toMatch(/previous head/);
+    expect(deny(`gh pr merge 7 --squash --match-head-commit ${head}`, ctx({ prView: () => pr }))).toMatch(
+      /previous head/,
+    );
   });
   it("accepts a standing approval plus an incremental review at head", () => {
     const pr = green();
@@ -126,7 +156,7 @@ describe("gh pr merge", () => {
         commit: { oid: head },
       },
     ];
-    passes("gh pr merge 7 --squash", ctx({ prView: () => pr }));
+    passes(`gh pr merge 7 --squash --match-head-commit ${head}`, ctx({ prView: () => pr }));
   });
   it("ignores the maintainer's own thread replies when looking for the reviewer", () => {
     const pr = green();
@@ -151,22 +181,22 @@ describe("gh pr merge", () => {
 
     it("passes a merge that names this repository, in every spelling gh takes", () => {
       for (const command of [
-        "gh pr merge 7 --squash -R iracedeck/iracedeck",
-        "gh pr merge 7 --squash --repo iracedeck/iracedeck",
-        "gh pr merge 7 --squash --repo=iracedeck/iracedeck",
-        "gh pr merge 7 --squash -Riracedeck/iracedeck",
-        "gh pr merge 7 --squash -R github.com/iracedeck/iracedeck",
-        "gh pr merge 7 --squash -R https://github.com/iracedeck/iracedeck.git",
-        "gh pr merge 7 --squash -R 'iracedeck/iracedeck'",
-        "gh pr merge 7 -dsR iracedeck/iracedeck",
-        "GH_REPO=iracedeck/iracedeck gh pr merge 7 --squash",
-        "env GH_REPO=iracedeck/iracedeck gh pr merge 7 --squash",
-        "timeout 120 gh pr merge 7 --squash",
-        "gh pr merge 7 --squash 2>&1",
-        "gh pr merge 7 --squash && git pull || echo failed",
-        "cd ../ir-7 && gh pr merge 7 --squash -R iracedeck/iracedeck",
-        "cd ../ir-7; GH_REPO=iracedeck/iracedeck gh pr merge 7 --squash",
-        "gh pr merge https://github.com/iracedeck/iracedeck/pull/7 --squash",
+        `gh pr merge 7 --squash --match-head-commit ${head} -R iracedeck/iracedeck`,
+        `gh pr merge 7 --squash --match-head-commit ${head} --repo iracedeck/iracedeck`,
+        `gh pr merge 7 --squash --match-head-commit ${head} --repo=iracedeck/iracedeck`,
+        `gh pr merge 7 --squash --match-head-commit ${head} -Riracedeck/iracedeck`,
+        `gh pr merge 7 --squash --match-head-commit ${head} -R github.com/iracedeck/iracedeck`,
+        `gh pr merge 7 --squash --match-head-commit ${head} -R https://github.com/iracedeck/iracedeck.git`,
+        `gh pr merge 7 --squash --match-head-commit ${head} -R 'iracedeck/iracedeck'`,
+        `gh pr merge 7 -dsR iracedeck/iracedeck --match-head-commit ${head}`,
+        `GH_REPO=iracedeck/iracedeck gh pr merge 7 --squash --match-head-commit ${head}`,
+        `env GH_REPO=iracedeck/iracedeck gh pr merge 7 --squash --match-head-commit ${head}`,
+        `timeout 120 gh pr merge 7 --squash --match-head-commit ${head}`,
+        `gh pr merge 7 --squash --match-head-commit ${head} 2>&1`,
+        `gh pr merge 7 --squash --match-head-commit ${head} && git pull || echo failed`,
+        `cd ../ir-7 && gh pr merge 7 --squash --match-head-commit ${head} -R iracedeck/iracedeck`,
+        `cd ../ir-7; GH_REPO=iracedeck/iracedeck gh pr merge 7 --squash --match-head-commit ${head}`,
+        `gh pr merge https://github.com/iracedeck/iracedeck/pull/7 --squash --match-head-commit ${head}`,
       ]) {
         const { c } = arrange();
         expect(checkBash(command, c), command).toBeNull();
@@ -175,13 +205,16 @@ describe("gh pr merge", () => {
 
     it("hands the named repository to the read as GH_REPO, and a URL reads as itself", () => {
       const named = arrange();
-      passes("GH_REPO=iracedeck/iracedeck gh pr merge --squash", named.c);
+      passes(`GH_REPO=iracedeck/iracedeck gh pr merge --squash --match-head-commit ${head}`, named.c);
       expect(named.reads).toEqual([[undefined, MASTER, "iracedeck/iracedeck"]]);
       const url = arrange();
-      passes("gh pr merge https://github.com/iracedeck/iracedeck/pull/7 --squash -R iracedeck/iracedeck", url.c);
+      passes(
+        `gh pr merge https://github.com/iracedeck/iracedeck/pull/7 --squash -R iracedeck/iracedeck --match-head-commit ${head}`,
+        url.c,
+      );
       expect(url.reads).toEqual([["https://github.com/iracedeck/iracedeck/pull/7", MASTER, undefined]]);
       const bare = arrange();
-      passes("gh pr merge 7 --squash", bare.c);
+      passes(`gh pr merge 7 --squash --match-head-commit ${head}`, bare.c);
       expect(bare.reads).toEqual([["7", MASTER, undefined]]);
     });
 
@@ -276,7 +309,10 @@ describe("gh pr merge", () => {
         expect(deny(command, c), command).toMatch(/as its own command/);
         expect(reads, command).toEqual([]);
       }
-      passes("Set-Location ../ir-7; gh pr merge 7 --squash", arrange(green, { shell: POWERSHELL }).c);
+      passes(
+        `Set-Location ../ir-7; gh pr merge 7 --squash --match-head-commit ${head}`,
+        arrange(green, { shell: POWERSHELL }).c,
+      );
     });
 
     it("refuses a host, a working directory, a git variable or a wrapper's option in the merge's own prefix", () => {
@@ -316,7 +352,7 @@ describe("gh pr merge", () => {
 
     it("reads the PR where the merge runs, so a chained cd moves the read", () => {
       const { c, reads } = arrange();
-      passes("cd ../ir-7 && gh pr merge --squash", c);
+      passes(`cd ../ir-7 && gh pr merge --squash --match-head-commit ${head}`, c);
       expect(reads).toEqual([[undefined, tree("ir-7"), undefined]]);
     });
 
@@ -570,12 +606,12 @@ describe("gh pr merge", () => {
     it("accepts the bot's [bot]-suffixed login", () => {
       const pr = green();
       pr.reviews = [{ author: { login: "coderabbitai[bot]" }, state: "APPROVED", commit: { oid: head } }];
-      passes("gh pr merge 7 --squash", ctx({ prView: () => pr }));
+      passes(pinned, ctx({ prView: () => pr }));
     });
 
-    it("does no rebase work, and needs no pin, when a review sits at head", () => {
+    it("does no rebase work when a review sits at head", () => {
       const { c, calls } = arrange(clean, { prView: green });
-      passes("gh pr merge 7 --squash", c);
+      passes(pinned, c);
       expect(calls.replay).toHaveLength(0);
     });
 
@@ -588,7 +624,9 @@ describe("gh pr merge", () => {
 
     it("--admin skips the rebase check with the other review checks, and asks (#1648)", () => {
       const { c, calls } = arrange({ ...clean, differing: ["a.ts"] });
-      expect(asks("gh pr merge 7 --squash --admin", c)).toMatch(/runs only on Niklas's word/);
+      expect(asks(`gh pr merge 7 --squash --admin --match-head-commit ${head}`, c)).toMatch(
+        /runs only on Niklas's word/,
+      );
       expect(calls.replay).toHaveLength(0);
     });
   });
@@ -797,13 +835,13 @@ describe("gh pr merge", () => {
         return p;
       };
       const { c, calls } = arrange({ pr });
-      passes("gh pr merge 1290 --squash", c);
+      passes(pinned1290, c);
       expect(calls.comments).toHaveLength(0);
     });
 
     it("--admin skips it with the other review checks, and asks (#1648)", () => {
       const { c, calls } = arrange({ read: () => undefined, replay: { ...clean, differing: ["a.ts"] } });
-      expect(asks("gh pr merge 1290 --squash --admin", c)).toMatch(/runs only on Niklas's word/);
+      expect(asks(`${pinned1290} --admin`, c)).toMatch(/runs only on Niklas's word/);
       expect(calls.comments).toHaveLength(0);
     });
 
@@ -984,7 +1022,7 @@ describe("gh pr merge", () => {
   it("--admin skips the review checks but not the checks, and asks for a PR off the prose list (#1648)", () => {
     expect(
       asks(
-        "gh pr merge 7 --squash --admin",
+        `gh pr merge 7 --squash --admin --match-head-commit ${head}`,
         ctx({ prView: () => ({ ...green(), reviewDecision: "REVIEW_REQUIRED", reviews: [] }) }),
       ),
     ).toMatch(/runs only on Niklas's word/);
@@ -1234,7 +1272,7 @@ describe("gh pr merge", () => {
         reviewDecision: "CHANGES_REQUESTED",
         mergeStateStatus: "CLEAN",
       });
-      expect(deny("gh pr merge 7 --squash --admin", approvedThenChanged.c)).toMatch(/CHANGES_REQUESTED/);
+      expect(deny(pinned, approvedThenChanged.c)).toMatch(/CHANGES_REQUESTED/);
     });
 
     describe("a skill's or agent's frontmatter is configuration", () => {
@@ -1319,7 +1357,9 @@ describe("gh pr merge", () => {
         /mergeStateStatus is BLOCKED/,
       );
       const clean = arrange(undefined, unapproved({ headRefName: "release/3.9", mergeStateStatus: "CLEAN" }));
-      expect(asks("gh pr merge 7 --merge --admin", clean.c)).toMatch(/a release back-merge never is/);
+      expect(asks(`gh pr merge 7 --merge --admin --match-head-commit ${head}`, clean.c)).toMatch(
+        /a release back-merge never is/,
+      );
       expect([...calls, ...clean.calls]).toEqual([]);
     });
 
@@ -1338,9 +1378,7 @@ describe("gh pr merge", () => {
         baseRefName: "master",
         reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", commit: { oid: "2".repeat(40) } }],
       };
-      expect(asks("gh pr merge 7 --squash --admin", arrange(code, stale).c)).toContain(
-        "packages/deck-core/src/x.ts, off the prose list",
-      );
+      expect(asks(pinned, arrange(code, stale).c)).toContain("packages/deck-core/src/x.ts, off the prose list");
       // The ask never needs the rules read; the qualifying path does.
       expect(unknown.ruleReads).toEqual([]);
     });

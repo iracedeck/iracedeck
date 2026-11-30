@@ -288,10 +288,11 @@ const names = (paths, mark = () => "") =>
  * and CodeRabbit does not review a rebase at all, so without this every such
  * PR stalled behind an `@coderabbitai review` or an `--admin`.
  *
- * Refused before anything is read: a release back-merge (its commits land one
- * by one) and a merge not pinned to this exact head with `--match-head-commit`
- * — both verdicts are about one sha, read from state that keeps moving. Then
- * a base retargeted or force-pushed since the newest review object's
+ * Refused before anything is read: a release back-merge, whose commits land
+ * one by one. A merge not pinned to this exact head never gets here: every
+ * merge carries the pin (#1820, {@link mergeGateVerdict}), which matters most
+ * on this path, whose verdict is about one sha read from state that keeps
+ * moving. Then a base retargeted or force-pushed since the newest review object's
  * `submittedAt`, on every path, the summary's included: either makes commits
  * that were base-side at review time look like part of the reviewed change.
  *
@@ -310,7 +311,7 @@ const names = (paths, mark = () => "") =>
  * `docs/superpowers/specs/2026-10-03-issue-1307-merge-gate-pure-rebase.md` and
  * `docs/superpowers/specs/2026-10-10-issue-1386-changelog-fragments-merge-gate.md`.
  */
-function unreviewedHeadVerdict(merge, pr, bot, ctx, isBackMerge) {
+function unreviewedHeadVerdict(pr, bot, ctx, isBackMerge) {
   const head = pr.headRefOid;
   // `gh` lists reviews oldest first; `submittedAt` decides when both carry it.
   const newest = bot.reduce((a, b) => ((b.submittedAt ?? "") >= (a.submittedAt ?? "") ? b : a));
@@ -319,9 +320,6 @@ function unreviewedHeadVerdict(merge, pr, bot, ctx, isBackMerge) {
   const reviewAgain = "ask `@coderabbitai review`";
   if (isBackMerge)
     return `${notAtHead} — the newest one is at a previous head ${lastObject.slice(0, 9) || "(no commit)"}, and a release back-merge lands its commits one by one, so a rewritten tip needs a fresh review — ${reviewAgain}.`;
-  // GitHub takes only a full sha here, so a prefix would be a merge that can never go through.
-  if (!FULL_SHA.test(merge.pin ?? "") || merge.pin !== head)
-    return `${notAtHead} — the newest one is at a previous head ${lastObject.slice(0, 9) || "(no commit)"}. The summary and rebase checks decide about this exact head, so pin it: add \`--match-head-commit ${head}\`.`;
   // Asked of the repository the PR's URL proved, never whatever the cwd's
   // checkout or an inherited GH_REPO resolves `{owner}/{repo}` to: another
   // repository's PR of the same number has its own timeline (#1393 review).
@@ -455,19 +453,21 @@ function adminQualifies(pr, ctx, isBackMerge) {
  * - **Not qualifying:** refused while it is BLOCKED (an unapproved PR off the
  *   list has no business merging), otherwise an ask, so it runs only on
  *   Niklas's word. Either way what disqualified it is named.
- * - **Qualifying:** the merge must be pinned with the full
- *   `--match-head-commit <head>`, the head the files were read at, so a push
- *   between the read and the merge cannot slip a file in; and every status
- *   check the base branch's rules require must be in the rollup and green
- *   (`requiredStatusChecks` in `merge-gate-reads.mjs`), since BLOCKED, which the bypass
- *   sets aside for the missing approval, also stands for a required check
- *   that never reported. A rule set the gate cannot read refuses; one that
- *   requires no check (a `release/*` base today) passes, unless the PR is
- *   BLOCKED, where an empty set contradicts the block.
+ * - **Qualifying:** every status check the base branch's rules require must
+ *   be in the rollup and green (`requiredStatusChecks` in
+ *   `merge-gate-reads.mjs`), since BLOCKED, which the bypass sets aside for
+ *   the missing approval, also stands for a required check that never
+ *   reported. A rule set the gate cannot read refuses; one that requires no
+ *   check (a `release/*` base today) passes, unless the PR is BLOCKED, where
+ *   an empty set contradicts the block.
+ *
+ * The files are read at the head the merge is pinned to, which every merge
+ * must be before this runs ({@link mergeGateVerdict}, #1820), so a push
+ * between the read and the merge cannot slip a file in.
  *
  * Spec: `docs/superpowers/specs/2026-11-07-issue-1648-no-coderabbit-admin-merge.md`.
  */
-function adminVerdict(merge, pr, ctx, isBackMerge) {
+function adminVerdict(pr, ctx, isBackMerge) {
   const head = pr.headRefOid;
   const at = `PR #${pr.number} at ${head.slice(0, 9)}`;
   if (pr.reviewDecision === "CHANGES_REQUESTED")
@@ -485,9 +485,6 @@ function adminVerdict(merge, pr, ctx, isBackMerge) {
       ask: `${at} merges under \`--admin\`, which skips CodeRabbit's review at the head, and it is not a PR the bypass is for (${list}) — ${q.why}. An \`--admin\` merge off the prose list runs only on Niklas's word: the maintainer confirms.`,
     };
   }
-  // GitHub takes only a full sha here, so a prefix would be a merge that can never go through.
-  if (!FULL_SHA.test(merge.pin ?? "") || merge.pin !== head)
-    return `Not merging ${at}: it may merge under \`--admin\` only at the head the gate read, so pin it: add \`--match-head-commit ${head}\`.`;
   const base = pr.baseRefName ?? "the base branch";
   const required = ctx.requiredChecks?.(repoOfUrl(pr.url), pr.baseRefName, ctx.cwd);
   if (!required?.ok || !Array.isArray(required.contexts))
@@ -608,6 +605,15 @@ export function mergeGateVerdict(c, ctx) {
   else if (isBackMerge && !regular) problems.push("a release-branch back-merge is a regular merge: add `--merge`");
   if (!isBackMerge && !squash) problems.push("feature/fix PRs are squash-merged (--squash)");
   if (!isBackMerge && (regular || rebase)) problems.push("feature/fix PRs are squash-merged, not --merge/--rebase");
+  // Every verdict below is about the head gh reported, read before the command
+  // runs, so every merge carries that head as its pin (#1820): a push between
+  // the read and the merge then makes gh refuse rather than merge a head no
+  // check saw. Only the full sha, the last one given, as gh's flag parser takes
+  // it: GitHub refuses a prefix, so a prefix pins nothing it could merge.
+  if (!FULL_SHA.test(merge.pin ?? "") || merge.pin !== pr.headRefOid)
+    problems.push(
+      `it is not pinned to the head the gate judged, so pin it: add \`--match-head-commit ${pr.headRefOid}\``,
+    );
   const admin = flag("--admin");
   // #1648: `--admin` skips the review checks; whether the PR is one the
   // bypass is for is judged last (`adminVerdict`), since it costs git and
@@ -643,8 +649,8 @@ export function mergeGateVerdict(c, ctx) {
       }`,
     );
   if (problems.length === 0) {
-    if (admin) return adminVerdict(merge, pr, ctx, isBackMerge);
-    return rebaseCheck ? unreviewedHeadVerdict(merge, pr, bot, ctx, isBackMerge) : null;
+    if (admin) return adminVerdict(pr, ctx, isBackMerge);
+    return rebaseCheck ? unreviewedHeadVerdict(pr, bot, ctx, isBackMerge) : null;
   }
   if (unapproved)
     problems.push(
