@@ -1068,6 +1068,35 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
       ]);
     });
 
+    it("takes an inherited member through the subclass that can stand behind the receiver", () => {
+      const HOST = `host: { tapBinding(key: string): void }`;
+      const BASES =
+        KEYS_IMPORT +
+        `export class Expected {\n` +
+        `  key(): string {\n` +
+        `    return "blackBoxNext";\n` +
+        `  }\n` +
+        `  label(): string {\n` +
+        `    return "expected";\n` +
+        `  }\n` +
+        `}\n` +
+        `export class CameraBase {\n` +
+        `  key(): string {\n` +
+        `    return CAR_CYCLE_BINDING_KEYS.next;\n` +
+        `  }\n` +
+        `}\n` +
+        `export function press(src: Expected, ${HOST}): void {\n` +
+        `  host.tapBinding(src.key());\n` +
+        `}\n`;
+      // Child declares no key: it runs CameraBase's, and with its label it can stand behind an Expected.
+      const child = `export class Child extends CameraBase {\n  label(): string {\n    return "child";\n  }\n}\n`;
+      // The same inherited key, but no label: it cannot stand behind an Expected.
+      const other = `export class Other extends CameraBase {}\n`;
+
+      expect(keystrokes({ "a.ts": BASES + child })).toEqual(["a.ts:16 press"]);
+      expect(keystrokes({ "a.ts": BASES + other })).toEqual([]);
+    });
+
     it("follows a namespace import's call of an exported const holding a function by its name or as a member", () => {
       const HOST = `host: { tapBinding(key: string): void }`;
       const navImpl =

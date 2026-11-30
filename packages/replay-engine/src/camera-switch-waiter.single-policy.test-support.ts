@@ -554,6 +554,8 @@ interface FileSyntax {
   readonly renames: readonly (
     ts.PropertyAssignment | ts.ShorthandPropertyAssignment | ts.PropertyDeclaration | ts.ExportSpecifier
   )[];
+  /** Every class, declared or as an expression. */
+  readonly classes: readonly ts.ClassLikeDeclaration[];
 }
 
 /** Whether `node` is an expression the scan's camera-surface pass can find a level for: see {@link FileSyntax.surfaceCandidates}. */
@@ -590,8 +592,11 @@ function fileSyntaxOf(file: ts.SourceFile): FileSyntax {
   const functions: ts.SignatureDeclaration[] = [];
   const surfaceCandidates: ts.Expression[] = [];
   const renames: FileSyntax["renames"][number][] = [];
+  const classes: ts.ClassLikeDeclaration[] = [];
   const visit = (node: ts.Node): void => {
     if (isSurfaceCandidate(node)) surfaceCandidates.push(node);
+
+    if (ts.isClassLike(node)) classes.push(node);
 
     if (
       ts.isShorthandPropertyAssignment(node) ||
@@ -646,6 +651,7 @@ function fileSyntaxOf(file: ts.SourceFile): FileSyntax {
     functions,
     surfaceCandidates,
     renames,
+    classes,
   };
 
   fileSyntaxCache.set(file, syntax);
@@ -1652,35 +1658,60 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
     isFunctionValue(node) ? outermost(node).parent : node;
 
   /**
+   * Whether a class's instances (its constructor, for `isStatic`) can stand
+   * behind `receiver`: assignable to it, or, where the checker cannot judge
+   * exactly, counted (under type parameters, over a base the scan cannot
+   * see, an anonymous class).
+   */
+  const classStandsBehind = (cls: ts.ClassLikeDeclaration, isStatic: boolean, receiver: ts.Type): boolean => {
+    if (!ts.isClassDeclaration(cls) || cls.name === undefined || inGenericContext(cls) || hasOpaqueBase(cls)) {
+      return true;
+    }
+
+    const symbol = checker.getSymbolAtLocation(cls.name);
+
+    if (symbol === undefined) return true;
+
+    const type = isStatic ? typeChecker.getTypeOfSymbol(symbol) : typeChecker.getDeclaredTypeOfSymbol(symbol);
+
+    return typeChecker.isTypeAssignableTo(type, receiver);
+  };
+
+  const subclassesCache = new Map<ts.ClassLikeDeclaration, readonly ts.ClassLikeDeclaration[]>();
+  /** Every scanned class that may derive from `cls` ({@link mayDerive}), `cls` itself left out. */
+  const subclassesOf = (cls: ts.ClassLikeDeclaration): readonly ts.ClassLikeDeclaration[] => {
+    const cached = subclassesCache.get(cls);
+
+    if (cached !== undefined) return cached;
+
+    const found = files.flatMap(({ file }) =>
+      fileSyntaxOf(file).classes.filter((other) => other !== cls && mayDerive(other, cls)),
+    );
+
+    subclassesCache.set(cls, found);
+
+    return found;
+  };
+
+  /**
    * Whether the class or object literal a member (`holder`, the method, field
-   * or property declaring it) belongs to can stand behind `receiver`: its
-   * instance type (its constructor's, for a static member) or the literal's
-   * type is assignable to it. One the checker cannot judge exactly counts:
-   * under type parameters, in a class over a base the scan cannot see, in
-   * an anonymous class, or in neither.
+   * or property declaring it) belongs to can stand behind `receiver`: the
+   * class or a scanned subclass of it, which inherits the member unless it
+   * redeclares it ({@link classStandsBehind}; a subclass that redeclares it
+   * counts too, a superset), or the literal, whose type is assignable to it.
+   * A holder in neither counts.
    */
   const canStandBehind = (holder: ts.Node | undefined, receiver: ts.Type): boolean => {
     const owner = holder?.parent;
 
     if (owner !== undefined && ts.isClassLike(owner)) {
-      if (
-        !ts.isClassDeclaration(owner) ||
-        owner.name === undefined ||
-        inGenericContext(owner) ||
-        hasOpaqueBase(owner)
-      ) {
-        return true;
-      }
+      const isStatic = hasModifier(holder as ts.Node, ts.SyntaxKind.StaticKeyword);
 
-      const symbol = checker.getSymbolAtLocation(owner.name);
-
-      if (symbol === undefined) return true;
-
-      const type = hasModifier(holder as ts.Node, ts.SyntaxKind.StaticKeyword)
-        ? typeChecker.getTypeOfSymbol(symbol)
-        : typeChecker.getDeclaredTypeOfSymbol(symbol);
-
-      return typeChecker.isTypeAssignableTo(type, receiver);
+      // A subclass that does not redeclare the member runs this one, so it stands behind the receiver for it.
+      return (
+        classStandsBehind(owner, isStatic, receiver) ||
+        subclassesOf(owner).some((cls) => classStandsBehind(cls, isStatic, receiver))
+      );
     }
 
     if (owner === undefined || !ts.isObjectLiteralExpression(owner) || inGenericContext(owner)) return true;
