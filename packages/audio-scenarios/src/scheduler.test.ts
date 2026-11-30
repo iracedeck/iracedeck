@@ -1791,20 +1791,66 @@ describe("leaving the live view (issue #1759)", () => {
     expect(logged("debug")).toEqual(['Scenario "result-2" dropped — session changed']);
   });
 
-  it("cancels an armed hold, and drains a kept fire the hold would have stranded on the idle bus", () => {
+  it("leaves an armed hold to drain a kept fire: it plays when the hold elapses, not at the edge", () => {
     const h = harness();
     h.define({ id: "mark", pendingHoldMs: 300 });
     h.define({ id: "result", weight: 10, queueable: true, keepOnLiveViewExit: true });
+    h.define({ id: "chatter", weight: 10, queueable: true });
     h.fire("mark");
     h.fire("result");
+    h.fire("chatter");
     h.finish();
     expect(h.active()).toBeNull();
+    expect(h.buses.get(AudioBus.Voice).schedule.holdTimer).not.toBeNull();
+    h.calls.length = 0;
+
+    h.scheduler.clearForContextChange("live view left");
+
+    // The line that just finished still gets its gap before the result.
+    expect(h.waiting()).toEqual(["result"]);
+    expect(h.buses.get(AudioBus.Voice).schedule.holdTimer).not.toBeNull();
+    expect(h.calls).toEqual([]);
+
+    vi.advanceTimersByTime(299);
+    expect(h.active()).toBeNull();
+
+    vi.advanceTimersByTime(1);
+    expect(h.active()?.id).toBe("result");
+    expect(h.buses.get(AudioBus.Voice).schedule.holdTimer).toBeNull();
+  });
+
+  it("cancels an armed hold whose queue it empties", () => {
+    const h = harness();
+    h.define({ id: "mark", pendingHoldMs: 300 });
+    h.define({ id: "chatter", weight: 10, queueable: true });
+    h.fire("mark");
+    h.fire("chatter");
+    h.finish();
     expect(h.buses.get(AudioBus.Voice).schedule.holdTimer).not.toBeNull();
 
     h.scheduler.clearForContextChange("live view left");
 
+    expect(h.waiting()).toEqual([]);
     expect(h.buses.get(AudioBus.Voice).schedule.holdTimer).toBeNull();
+  });
+
+  it("with no hold armed, a kept fire the edge frees on an idle bus plays at once", () => {
+    const h = harness();
+    h.define({ id: "leader", weight: 20, queueable: true });
+    h.define({ id: "result", weight: 60, queueable: true, keepOnLiveViewExit: true, queueBehind: ["leader"] });
+    h.scheduler.acquireFocus(AudioBus.Voice, "spotter", 50);
+    // Parked below the floor, and the result, above it, waits behind its
+    // leader on the idle bus, with no hold armed.
+    h.fire("leader");
+    h.fire("result");
+    expect(h.active()).toBeNull();
+    expect(h.waiting()).toEqual(["leader", "result"]);
+    expect(h.buses.get(AudioBus.Voice).schedule.holdTimer).toBeNull();
+
+    h.scheduler.clearForContextChange("live view left");
+
     expect(h.active()?.id).toBe("result");
+    expect(h.waiting()).toEqual([]);
   });
 
   it("is not a pause: nothing is refused after it", () => {

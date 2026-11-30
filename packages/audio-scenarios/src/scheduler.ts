@@ -62,7 +62,8 @@
  *     contract on its event. `session.changed` clears every bus's queue (and
  *     any armed hold), so nothing from the session that ended is spoken in
  *     the new one; a live-view exit (`sim.liveViewChanged → true`) does the
- *     same except for a `keepOnLiveViewExit` fire, and leaves the playing
+ *     same except for a `keepOnLiveViewExit` fire, whose bus keeps an armed
+ *     hold to drain it after the `pendingHoldMs` gap, and leaves the playing
  *     line to finish. Each bumps `contextGeneration`, recording its reason:
  *     a fire records the generation it started in, and an interrupt that
  *     cuts it after a later bump drops it with that bump's reason instead of
@@ -829,13 +830,17 @@ export class Scheduler implements PlaybackListener {
    * A context edge (issue #1185, #1759): what was waiting is no longer about
    * the sim on screen. Opens a new `contextGeneration` recording `reason`, so
    * a line still playing is not stashed if an interrupt cuts it later (see
-   * `stashRunningIfQueueable`); cancels every bus's pending hold; and clears
-   * every bus's queue, stashes included, logging each fire with `reason`.
-   * `"session changed"` and `"sim paused"` clear everything; `"live view
-   * left"` keeps a fire whose contract sets `keepOnLiveViewExit`, and a bus
-   * left idle with such a fire still waiting (its hold cancelled) drains at
-   * once rather than strand it until the next arrival. The playing line is
-   * not touched: it finishes. Runs before the edge event's own contracts
+   * `stashRunningIfQueueable`), and clears every bus's queue, stashes
+   * included, logging each fire with `reason`. `"session changed"` and `"sim
+   * paused"` clear everything; `"live view left"` keeps a fire whose contract
+   * sets `keepOnLiveViewExit`. A bus whose queue the clear emptied has its
+   * pending hold cancelled, since the hold has nothing left to drain — every
+   * bus, after a session change or a pause. A bus where a kept fire still
+   * waits keeps its hold, which drains it when it elapses, so a kept result
+   * still waits out the `pendingHoldMs` gap after the line that just
+   * finished; one left idle with no hold armed drains at once rather than
+   * strand the kept fire until the next arrival. The playing line is not
+   * touched: it finishes. Runs before the edge event's own contracts
    * (`context-edges.ts` subscribes ahead of every module that subscribes).
    */
   clearForContextChange(reason: ContextChangeReason): void {
@@ -847,10 +852,13 @@ export class Scheduler implements PlaybackListener {
         : undefined;
 
     for (const state of this.buses.values()) {
-      this.clearPendingHold(state);
       this.logQueueDrops(state.schedule.queue.clear(reason, keep));
 
-      if (state.transport.active === null && state.schedule.queue.size > 0) this.drainPending(state);
+      if (state.schedule.queue.size === 0) {
+        this.clearPendingHold(state);
+      } else if (state.transport.active === null && state.schedule.holdTimer === null) {
+        this.drainPending(state);
+      }
     }
   }
 
