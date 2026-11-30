@@ -37,20 +37,24 @@ export function createPrintingWriter(print: (table: string, row: object) => void
 }
 
 /**
- * The request body, read until it passes `cap` bytes: a longer body is cut at
- * `cap + 1`, which the handler answers with `413` without reading it.
+ * The request body: read to its end while it is at most `cap` bytes, and no
+ * further once it passes `cap`, cut at `cap + 1`, which the handler answers
+ * with `413` without reading it. Reading stops there rather than waiting for
+ * the whole upload, so the answer goes out at once; the request is left
+ * whole (not destroyed), since its socket carries that answer, and the caller
+ * drains whatever is still arriving.
  */
 export async function readCappedBody(request: IncomingMessage, cap: number = MAX_ENVELOPE_BYTES): Promise<Uint8Array> {
   const chunks: Buffer[] = [];
   let length = 0;
 
-  for await (const chunk of request) {
+  for await (const chunk of request.iterator({ destroyOnReturn: false })) {
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string);
 
-    if (length <= cap) {
-      chunks.push(buffer);
-      length += buffer.length;
-    }
+    chunks.push(buffer);
+    length += buffer.length;
+
+    if (length > cap) break;
   }
 
   return new Uint8Array(Buffer.concat(chunks).subarray(0, cap + 1));
@@ -85,6 +89,11 @@ export async function startDevServer(options: DevServerOptions = {}): Promise<De
   const server = createServer((req, res) => {
     void (async () => {
       const rawBody = await readCappedBody(req);
+
+      // An oversized upload is still arriving: discard the rest, so the
+      // client can finish sending and read its 413.
+      if (!req.readableEnded) req.resume();
+
       const request = toUsageRequest(
         {
           method: req.method,

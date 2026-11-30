@@ -53,7 +53,7 @@ A new runtime dependency goes in `package.json` at an exact version and in `RUNT
 
 ## The dev server
 
-`pnpm run dev` (after `pnpm build` of `usage-report`): plain Node `http` on `127.0.0.1:5760` (`USAGE_DEV_PORT` moves it, `USAGE_INTAKE=stop` starts it stopped), running the real handler and limiter with a writer that prints each row as `[table] {json}` and each request's log entry. QA points a dev plugin build at it with `IRACEDECK_USAGE_ENDPOINT`; the routes are the production paths, `/api/usage/report` and `/api/usage/erase`.
+`pnpm run dev` (after `pnpm build` of `usage-report`): plain Node `http` on `127.0.0.1:5760` (`USAGE_DEV_PORT` moves it, `USAGE_INTAKE=stop` starts it stopped), running the real handler and limiter with a writer that prints each row as `[table] {json}` and each request's log entry. QA points a dev plugin build at it with `IRACEDECK_USAGE_ENDPOINT`; the routes are the production paths, `/api/usage/report` and `/api/usage/erase`. It answers `413` as soon as a body passes the cap, without waiting for the rest of the upload, which it then drains; a body of exactly the cap is read to its end.
 
 ## Deploy
 

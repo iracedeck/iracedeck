@@ -1,7 +1,9 @@
 import { MAX_ENVELOPE_BYTES } from "@iracedeck/usage-report";
+import { request as httpRequest, type IncomingMessage } from "node:http";
+import { Readable } from "node:stream";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createPrintingWriter, DEV_SERVER_HOST, type DevServer, startDevServer } from "./dev-server.js";
+import { createPrintingWriter, DEV_SERVER_HOST, type DevServer, readCappedBody, startDevServer } from "./dev-server.js";
 import type { RequestLog } from "./handler.js";
 import { envelope, FakeClock, INSTALL_ID } from "./test-fixtures.js";
 
@@ -87,5 +89,72 @@ describe("the dev server", () => {
 
     expect(big.status).toBe(413);
     expect(get.status).toBe(404);
+  });
+
+  it("answers 413 as soon as the cap is crossed, while the upload is still open", async () => {
+    const { url } = await start();
+    const { hostname, port } = new URL(url);
+    const upload = httpRequest({
+      host: hostname,
+      port,
+      method: "POST",
+      path: "/api/usage/report",
+      headers: { "content-type": "application/json" },
+    });
+    upload.on("error", () => undefined);
+
+    try {
+      const answered = new Promise<IncomingMessage>((resolve) => upload.once("response", resolve));
+      upload.write(Buffer.alloc(MAX_ENVELOPE_BYTES + 1, "x"));
+      // The request is never ended: an answer can only come from the cap.
+
+      const response = await within(3000, answered);
+
+      expect(response.statusCode).toBe(413);
+      response.resume();
+    } finally {
+      upload.destroy();
+    }
+  });
+});
+
+/** `promise`, or a rejection once `ms` have passed without it settling. */
+function within<T>(ms: number, promise: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  return Promise.race([
+    promise,
+    new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error(`no answer within ${ms} ms`)), ms);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
+/** A request body in `chunks`, ending after them only when `end` is set. */
+function body(chunks: readonly Buffer[], end: boolean): IncomingMessage {
+  const stream = new Readable({ read() {} });
+
+  for (const chunk of chunks) stream.push(chunk);
+
+  if (end) stream.push(null);
+
+  return stream as unknown as IncomingMessage;
+}
+
+describe("readCappedBody", () => {
+  it("reads a body of exactly the cap to its end, in every chunk", async () => {
+    const read = await within(1000, readCappedBody(body([Buffer.alloc(6, "a"), Buffer.alloc(4, "b")], true), 10));
+
+    expect(Buffer.from(read).toString()).toBe("aaaaaabbbb");
+  });
+
+  it("stops reading once the cap is crossed, without waiting for the rest", async () => {
+    const stream = body([Buffer.alloc(6, "a"), Buffer.alloc(6, "b")], false);
+
+    const read = await within(1000, readCappedBody(stream, 10));
+
+    expect(Buffer.from(read).toString()).toBe("aaaaaabbbbb");
+    // Left whole, so the answer can still go out on its socket.
+    expect(stream.destroyed).toBe(false);
   });
 });
