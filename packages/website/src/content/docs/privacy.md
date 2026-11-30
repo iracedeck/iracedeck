@@ -60,7 +60,7 @@ One per sim session you were in for at least two minutes. A session in which you
 - **The kind of session** (`kind`): practice, qualifying, race, test, replay, or other.
 - **Team or solo** (`team`).
 - **Scheduled length** (`scheduled`): in 5-minute steps, or "laps only", or "unlimited".
-- **Driven length** (`driven`): the same ranges, for how long your car was on track, or "none" under a minute.
+- **Driven length** (`driven`): how long your car was on track, as a range: under 20 minutes, 20 to 45 minutes, 45 to 90 minutes, 90 minutes to 3 hours, 3 to 6 hours, or over 6 hours; or "none" under a minute.
 - **The track** (`track`): the sim's own ID for the track, its name and its configuration.
 - **The car** (`car`, `carClass`): the sim's own ID for your car and its class.
 

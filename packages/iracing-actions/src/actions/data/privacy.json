@@ -108,7 +108,7 @@
             "<strong>The kind of session</strong> (<code>kind</code>): practice, qualifying, race, test, replay, or other.",
             "<strong>Team or solo</strong> (<code>team</code>).",
             "<strong>Scheduled length</strong> (<code>scheduled</code>): in 5-minute steps, or &quot;laps only&quot;, or &quot;unlimited&quot;.",
-            "<strong>Driven length</strong> (<code>driven</code>): the same ranges, for how long your car was on track, or &quot;none&quot; under a minute.",
+            "<strong>Driven length</strong> (<code>driven</code>): how long your car was on track, as a range: under 20 minutes, 20 to 45 minutes, 45 to 90 minutes, 90 minutes to 3 hours, 3 to 6 hours, or over 6 hours; or &quot;none&quot; under a minute.",
             "<strong>The track</strong> (<code>track</code>): the sim's own ID for the track, its name and its configuration.",
             "<strong>The car</strong> (<code>car</code>, <code>carClass</code>): the sim's own ID for your car and its class."
           ]
