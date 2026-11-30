@@ -91,6 +91,25 @@ describe("parseLicenseNotices — the five constructs", () => {
 
     expect(blocks[1]).toEqual({ type: "fence", text: "a\nb", line: 3, endLine: 6 });
   });
+
+  it("drops a leading byte-order mark, as GitHub does, so the H1 stays a heading", () => {
+    expect(parseLicenseNotices(`\uFEFF${md("# Title", "", "Prose.")}`)).toEqual([
+      { type: "heading", level: 1, text: "Title", line: 1, endLine: 1 },
+      { type: "paragraph", text: "Prose.", line: 3, endLine: 3 },
+    ]);
+  });
+
+  it("keeps a backtick line with an info string as fence body, since GitHub does not close on it", () => {
+    const blocks = parseLicenseNotices(md("# T", "", `${FENCE}text`, `${FENCE}js`, "x", FENCE));
+
+    expect(blocks[1]).toEqual({ type: "fence", text: "```js\nx", line: 3, endLine: 6 });
+  });
+
+  it("closes a fence on a bare ``` with trailing whitespace", () => {
+    const blocks = parseLicenseNotices(md("# T", "", `${FENCE}text`, "x", `${FENCE} \t`, "", "After."));
+
+    expect(blocks.map((b) => b.type)).toEqual(["heading", "fence", "paragraph"]);
+  });
 });
 
 describe("parseLicenseNotices — anything else throws, naming the line", () => {
@@ -118,7 +137,39 @@ describe("parseLicenseNotices — anything else throws, naming the line", () => 
     ["inline raw HTML", md("Some <b>bold</b> text."), 1, /raw HTML/],
     ["an autolink", md("See <https://example.com>."), 1, /autolink/],
     ["a thematic break", md("# T", "", "---"), 3, /thematic break/],
+    ["a spaced `-` thematic break", md("# T", "", "- - -"), 3, /thematic break/],
+    ["a spaced `_` thematic break", md("# T", "", "_ _ _"), 3, /thematic break/],
+    ["a spaced `*` thematic break", md("# T", "", "** *"), 3, /thematic break/],
+    ["a tab-spaced `*` thematic break", md("# T", "", "*\t*\t*  "), 3, /thematic break/],
     ["a setext underline", md("Title", "==="), 2, /setext/],
+    ["a one-character setext H1 underline", md("Title", "="), 2, /setext/],
+    ["a two-dash setext H2 underline", md("Title", "-- "), 2, /setext/],
+    [
+      "an indented ``` in a fence body",
+      md("# T", "", `${FENCE}text`, "a", `   ${FENCE}`, "b", FENCE),
+      5,
+      /GitHub would close the fence here/,
+    ],
+    [
+      "a longer backtick run in a fence body",
+      md("# T", "", `${FENCE}text`, "a", "````", "b", FENCE),
+      5,
+      /GitHub would close the fence here/,
+    ],
+    ["a backslash escape", md("Use \\* for a star."), 1, /backslash escape/],
+    ["a backslash escape in a table cell", md("| A |", "| --- |", "| a\\_b |"), 3, /backslash escape/],
+    ["an escaped backslash in a heading", md("## C:\\\\path"), 1, /backslash escape/],
+    ["a named entity", md("Tom &amp; Jerry."), 1, /entity or character reference/],
+    ["a decimal character reference", md("&#169; 2025 Someone."), 1, /entity or character reference/],
+    ["a hexadecimal character reference", md("&#xA9; 2025 Someone."), 1, /entity or character reference/],
+    ["an image mid-line", md("A logo ![x](https://example.com/a.png) here."), 1, /image/],
+    ["an image in a table cell", md("| A |", "| --- |", "| ![x](https://example.com/a.png) |"), 3, /image/],
+    ["a link with a title", md('[x](https://example.com "Title")'), 1, /link whose target/],
+    ["a link whose URL holds parentheses", md("[x](https://example.com/foo_(bar))"), 1, /link whose target/],
+    ["a site-absolute link", md("See the [docs](/docs/actions/)."), 1, /link whose target.*repository's on GitHub/],
+    ["a relative link", md("# T", "", "See [LICENSE](LICENSE)."), 3, /link whose target/],
+    ["an empty link target", md("[x]()"), 1, /link whose target/],
+    ["a double-backtick code span", md("Write ``a ` b`` here."), 1, /two or more backticks/],
     ["an indented line", md("# T", "", "    code"), 3, /indented line/],
     ["a link reference definition", md("# T", "", "[x]: https://example.com"), 3, /link reference/],
     ["an image", md("# T", "", "![logo](https://example.com/a.png)"), 3, /image/],
@@ -140,6 +191,20 @@ describe("parseLicenseNotices — anything else throws, naming the line", () => 
 
   it("allows HTML-looking text inside a code span", () => {
     expect(parseLicenseNotices(md("Wrap `<name>` in backticks."))[0].type).toBe("paragraph");
+  });
+
+  it("allows escapes, entities, images and site paths inside a code span, where both readers show them as written", () => {
+    expect(parseLicenseNotices(md("Write `\\*`, `&amp;`, `![x](a.png)` and `[x](/docs/)` literally."))[0].type).toBe(
+      "paragraph",
+    );
+  });
+
+  it("allows a backslash before a non-punctuation character and a bare ampersand, which GitHub shows as written", () => {
+    expect(parseLicenseNotices(md("AT&T keeps C:\\path as written."))[0].type).toBe("paragraph");
+  });
+
+  it("allows an http(s) link followed by more parenthesised prose", () => {
+    expect(parseLicenseNotices(md("[x](https://example.com) (with a note)."))[0].type).toBe("paragraph");
   });
 });
 

@@ -23,7 +23,10 @@
 //   any other text        a paragraph (consecutive lines join with a space)
 //
 // A table and a fence each start after a blank line or a heading, and a table
-// ends at a blank line.
+// ends at a blank line. Inline text is what `changelog-inline-html.mjs` renders
+// the way GitHub does: single-backtick code spans, bold, emphasis and links to an
+// `http(s)` URL. Escapes, entities, images, titled links and site-absolute links
+// are refused, since the two readers would show them differently.
 
 /** The file this parser reads, named in its errors. */
 const DEFAULT_FILE = "THIRD-PARTY-LICENSES.md";
@@ -45,10 +48,24 @@ export class LicenseNoticesParseError extends Error {
 const HEADING = /^(#{1,6})(?:[ \t]+(.*?))?[ \t]*$/;
 const FENCE_OPEN = /^(`{3,}|~{3,})(.*)$/;
 const FENCE_CLOSE = /^```[ \t]*$/;
+/** Any line GitHub reads as a closing fence for a ```` ``` ```` opener: up to three spaces, then three or more backticks. */
+const GFM_FENCE_CLOSE = /^ {0,3}`{3,}[ \t]*$/;
 const TABLE_ROW = /^\|/;
 const DELIMITER_CELL = /^-{3,}$/;
 /** Anything tag-shaped outside a code span: raw HTML, or an `<https://…>` autolink. */
 const LOOKS_LIKE_HTML = /<[!/?a-zA-Z]/;
+/** A backslash before ASCII punctuation, which GitHub reads as an escape and hides. */
+const BACKSLASH_ESCAPE = /\\[!-/:-@[-`{-~]/;
+/** A named, decimal or hexadecimal character reference, which GitHub decodes. */
+const CHARACTER_REFERENCE = /&(?:[A-Za-z][A-Za-z0-9]*|#[0-9]{1,7}|#[xX][0-9A-Fa-f]{1,6});/;
+/**
+ * The one link target both readers agree on: an `http(s)` URL with no whitespace
+ * or parenthesis, then the `)` that closes it. The changelog renderer stops a
+ * target at the first `)` or whitespace and rebases a `/…` path onto the website,
+ * while GitHub balances parentheses, reads a title after whitespace and resolves
+ * a `/…` path inside the repository.
+ */
+const LINK_TARGET = /^https?:\/\/[^\s()]+\)/i;
 
 /**
  * Block-level constructs the pane cannot render, matched so the failure names the
@@ -59,11 +76,14 @@ const LOOKS_LIKE_HTML = /<[!/?a-zA-Z]/;
  */
 const UNSUPPORTED = Object.freeze([
   { pattern: /^>/, what: "a block quote" },
-  { pattern: /^(?:-{3,}|\*{3,}|_{3,})[ \t]*$/, what: "a thematic break" },
-  { pattern: /^={2,}[ \t]*$/, what: "a setext heading underline — headings are `#` or `##`" },
+  // Under a paragraph a line of `=` is a setext H1 and a line of `-` a setext H2;
+  // anywhere else three or more `-` is a thematic break. A single `-` is a list item.
+  { pattern: /^=+[ \t]*$/, what: "a setext heading underline — headings are `#` or `##`" },
+  { pattern: /^-{2,}[ \t]*$/, what: "a setext heading underline or a thematic break — headings are `#` or `##`" },
+  // Three or more of one of `-`, `*`, `_`, spaces and tabs allowed between them.
+  { pattern: /^(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$/, what: "a thematic break" },
   { pattern: /^[-*+](?:[ \t]|$)/, what: "a list item" },
   { pattern: /^\d{1,9}[.)](?:[ \t]|$)/, what: "a numbered list item" },
-  { pattern: /^!\[/, what: "an image — the pane serves no assets" },
   { pattern: /^\[\^[^\]]*\]:/, what: "a footnote definition" },
   { pattern: /^\[[^\]]+\]:/, what: "a link reference definition — write the link inline as `[text](https://…)`" },
   { pattern: /^</, what: "raw HTML" },
@@ -135,20 +155,55 @@ function splitRow(row, lineNo, file) {
 }
 
 /**
- * Check one run of inline text (a paragraph, heading or cell) for what the inline
- * renderer would escape into visible markup rather than render.
+ * Check one run of inline text (a paragraph, heading or cell) for anything the
+ * inline renderer would show differently from GitHub: markup it escapes into
+ * visible text, or syntax the two read differently.
  *
  * @param {string} text
  * @param {number} lineNo
  * @param {string} file
  */
 function assertInline(text, lineNo, file) {
-  if (LOOKS_LIKE_HTML.test(withoutCodeSpans(text))) {
-    throw new LicenseNoticesParseError(
-      "raw HTML or an `<…>` autolink — the pane escapes it into visible text; wrap a literal in backticks",
-      lineNo,
-      file,
+  const fail = (/** @type {string} */ message) => {
+    throw new LicenseNoticesParseError(message, lineNo, file);
+  };
+
+  // Checked on the raw text, since it is what decides where the code spans are:
+  // the renderer and `withoutCodeSpans` read only single-backtick spans.
+  if (text.includes("``")) {
+    fail(
+      "a code span of two or more backticks — the pane reads only single-backtick spans; write `code` with no backtick inside",
     );
+  }
+
+  const prose = withoutCodeSpans(text);
+
+  if (LOOKS_LIKE_HTML.test(prose)) {
+    fail("raw HTML or an `<…>` autolink — the pane escapes it into visible text; wrap a literal in backticks");
+  }
+
+  if (BACKSLASH_ESCAPE.test(prose)) {
+    fail("a backslash escape — GitHub hides the backslash and the pane shows it; wrap the literal in backticks");
+  }
+
+  if (CHARACTER_REFERENCE.test(prose)) {
+    fail(
+      "an HTML entity or character reference — GitHub decodes it and the pane shows it as written; type the character itself",
+    );
+  }
+
+  if (prose.includes("![")) {
+    fail("an image — the pane serves no assets; link to it as `[text](https://…)` instead");
+  }
+
+  for (const match of prose.matchAll(/\]\(/g)) {
+    const target = prose.slice(/** @type {number} */ (match.index) + 2);
+
+    if (!LINK_TARGET.test(target)) {
+      fail(
+        "a link whose target is not a plain `http(s)://` URL — write the full URL with no title, percent-encoding any space or parenthesis (`%20`, `%28`, `%29`); a `/…` path is the website's in the pane but the repository's on GitHub",
+      );
+    }
   }
 }
 
@@ -163,7 +218,11 @@ function assertInline(text, lineNo, file) {
  * @returns {NoticeBlock[]}
  */
 export function parseLicenseNotices(source, { file = DEFAULT_FILE } = {}) {
-  const lines = String(source).replace(/\r\n?/g, "\n").split("\n");
+  // GitHub drops a leading byte-order mark; left in, it would turn the H1 into a paragraph.
+  const lines = String(source)
+    .replace(/^\uFEFF/, "")
+    .replace(/\r\n?/g, "\n")
+    .split("\n");
 
   /** @type {NoticeBlock[]} */
   const blocks = [];
@@ -225,6 +284,16 @@ export function parseLicenseNotices(source, { file = DEFAULT_FILE } = {}) {
         if (FENCE_CLOSE.test(lines[j])) {
           close = j;
           break;
+        }
+
+        // An indented or longer run of backticks closes the fence on GitHub, so the
+        // pane would show the rest of the fence as text GitHub renders as Markdown.
+        if (GFM_FENCE_CLOSE.test(lines[j])) {
+          throw new LicenseNoticesParseError(
+            "GitHub would close the fence here — close it with a bare ``` at the start of the line, and keep backtick-only lines out of a fence body",
+            j + 1,
+            file,
+          );
         }
 
         body.push(lines[j]);

@@ -71,6 +71,13 @@ describe("buildLicenseData — shape", () => {
     expect(data.license).toEqual({ text: "Line one\n  - item two" });
   });
 
+  it("drops a leading byte-order mark from either file, as an editor and GitHub do", () => {
+    const bom = buildLicenseData("\uFEFFLine one\n", `\uFEFF${md("# Title")}`);
+
+    expect(bom.license).toEqual({ text: "Line one" });
+    expect(bom.notices).toEqual([{ type: "heading", level: 3, html: "Title" }]);
+  });
+
   it("shifts headings down two levels, renders inline markdown, and keeps fences verbatim and unescaped", () => {
     expect(data.notices).toEqual([
       { type: "heading", level: 3, html: "Title" },
@@ -103,7 +110,13 @@ describe("buildLicenseData — shape", () => {
 describe("buildLicenseData — refusals name the file and line", () => {
   it("throws on a relative link in a paragraph", () => {
     expect(() => buildLicenseData("L", md("# T", "", "See the [LICENSE](LICENSE) file."))).toThrow(
-      /^THIRD-PARTY-LICENSES\.md line 3: .*must start with "\/"/,
+      /^THIRD-PARTY-LICENSES\.md line 3: .*plain `http\(s\):\/\/` URL/,
+    );
+  });
+
+  it("throws on a site-absolute link rather than rebasing it onto the website, as the changelog does", () => {
+    expect(() => buildLicenseData("L", md("# T", "", "See the [docs](/docs/)."))).toThrow(
+      /^THIRD-PARTY-LICENSES\.md line 3: .*plain `http\(s\):\/\/` URL/,
     );
   });
 

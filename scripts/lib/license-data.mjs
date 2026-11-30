@@ -4,9 +4,10 @@
 //
 // Pure composition of the halves either side of it: `license-notices-parse.mjs`
 // turns the notices into blocks, `changelog-inline-html.mjs` turns each run of
-// prose into safe HTML, reused verbatim as Getting Started does (#1061). Its link
-// discipline — `http(s)` or a site-absolute path, anything else throwing — is
-// what keeps a link the window could not open out of the artifact.
+// prose into safe HTML, reused verbatim as Getting Started does (#1061). The
+// parser admits only `http(s)` links, since GitHub resolves a site-absolute path
+// in the repository while the renderer rebases it onto the website; the
+// renderer's own link refusal stays behind it as a backstop.
 //
 // The two source paths are the plugin build's own (`SOURCES` in
 // `@iracedeck/plugin-build`), imported from `sources.mjs` rather than the factory
@@ -62,14 +63,17 @@ function render(text, line) {
 }
 
 /**
- * Normalise line endings and drop the trailing newline(s), leaving the text
- * otherwise exactly as written.
+ * Drop a leading byte-order mark, normalise line endings and drop the trailing
+ * newline(s), leaving the text otherwise exactly as an editor shows it.
  *
  * @param {string} text
  * @returns {string}
  */
 function normaliseLicenseText(text) {
-  return String(text).replace(/\r\n?/g, "\n").replace(/\n+$/, "");
+  return String(text)
+    .replace(/^\uFEFF/, "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/\n+$/, "");
 }
 
 /**
