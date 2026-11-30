@@ -21,7 +21,7 @@ import type {
   SettingsWindowOpenOptions,
 } from "@iracedeck/settings-window";
 import type { TrackStore } from "@iracedeck/track-store";
-import type { UsageSim } from "@iracedeck/usage-data";
+import type { UsageActionDescriptor, UsageSim } from "@iracedeck/usage-data";
 import type { VoicePackInstaller, VoicePackLaunchStep, VoicePackService } from "@iracedeck/voice-packs";
 
 import type { NativeAddonStatuses } from "./native-addons.js";
@@ -33,12 +33,20 @@ import type { NativeLoadDiagnosis } from "./native-load-cause.js";
  * which every registered class extends, so `registerActions` can hand each
  * instance its deprecation rules (#1813) unconditionally and typed: a
  * registration of anything else fails to compile rather than silently getting
- * no rules.
+ * no rules. `usage` is its usage data descriptor (#1814).
  */
 export interface ActionRegistration {
   readonly uuid: string;
   readonly scope: string;
   readonly create: (logger: ILogger) => BaseAction;
+  /**
+   * What usage data reads of the action (#1814, spec §5.3): its settings
+   * schema and mode paths, from `iracing-actions`' usage catalog. Required, so
+   * an action cannot register without one: the compiler is the coverage
+   * check. Carries no key: `registerActions` reports the action under
+   * `usageKeyOf(uuid)`, which cannot drift from the UUID.
+   */
+  readonly usage: UsageActionDescriptor;
 }
 
 /**
@@ -158,7 +166,7 @@ export interface Sim {
   readonly cameraCatalog: CameraCatalogService;
 }
 
-/** Phase 4's handoff: the native input layer, used again by window focus (phase 10) and the elevation check (phase 11). */
+/** Phase 4's handoff: the native input layer, used again by window focus (phase 11) and the elevation check (phase 12). */
 export interface Input {
   readonly native: IRacingNative;
 }
@@ -217,13 +225,13 @@ export interface VoicePacks {
   refreshCatalog(): void;
 }
 
-/** Phase 8's handoff. */
+/** Phase 9's handoff. */
 export interface Settings {
   readonly store: SettingsStore;
   openSettingsWindow(options?: SettingsWindowOpenOptions): ReturnType<SettingsWindowController["open"]>;
 }
 
-/** Phase 9's handoff (#1467): the per-session replay store, fed by the bus and read by the replay subscriber. */
+/** Phase 10's handoff (#1467): the per-session replay store, fed by the bus and read by the replay subscriber. */
 export interface Replay {
   readonly replayStore: ReplaySessionStore;
 }

@@ -8,6 +8,7 @@ import { initSettings } from "./phases/settings.js";
 import { initSim } from "./phases/sim.js";
 import { startServices } from "./phases/start-services.js";
 import { initTrackStore } from "./phases/track-store.js";
+import { initUsageData } from "./phases/usage-data.js";
 import { initVoicePacks } from "./phases/voice-packs.js";
 import type { PluginHost } from "./types.js";
 
@@ -28,10 +29,13 @@ export function startPlugin(host: PluginHost): void {
 
   initRaceEngineer(core, sim.runtime, audio, voicePacks);
 
+  // Construct-only (#1814): after the Race Engineer, whose registered catalog
+  // is its callout list; before the phases that take it.
+  const usage = initUsageData(core, sim, voicePacks);
   const settings = initSettings(core, audio, voicePacks, trackData, sim);
 
   const replay = initReplay(core);
-  registerActions(core, input);
+  registerActions(core, input, usage);
   startServices(core, input, settings, replay, voicePacks, sim);
 
   // Always last: every handler is registered before the host can deliver an event.
