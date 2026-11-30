@@ -23,7 +23,8 @@
  *     `low`-priority deferred-replay behaviour.
  *   - Same-`family` fires replace each other wholesale regardless of weight.
  *   - `acquireFocus`/`releaseFocus` raise a per-bus weight floor: while held,
- *     only fires at or above it (or the owner's own) play.
+ *     only fires at or above it (or the owner's own) play — and, while the
+ *     sim is paused, a `playsWhilePaused` fire (issue #1759, below).
  *   - A `resumable` queueable fire cut by an `interrupt` stashes its expanded
  *     ops + position; the idle-replay re-expands and, when the expansion is
  *     unchanged, continues from the interrupted clip (re-keying the radio
@@ -77,7 +78,11 @@
  *     offered it. The sounds the driver starts are not refused: a clip list
  *     (`playClips`), the frame preview, and a fire whose contract sets
  *     `playsWhilePaused` (the Session Info readouts), which skips the
- *     refusal and nothing else. The resume replays nothing.
+ *     refusal and passes a focus floor, and nothing else: a spotter floor
+ *     kept from a car alongside at the pause would otherwise hold the
+ *     readout until its max wait, since the frozen spotter never lowers it,
+ *     and no spotter call can come while paused for the floor to protect.
+ *     The resume replays nothing, and the floor holds a readout again.
  *   - A code-owned clip list (`playClips`, issue #1696 — the radio check)
  *     takes a free Voice bus, cutting a frame preview as a callout does, and
  *     then holds it at its weight like a contract's fire; its id names no
@@ -97,7 +102,7 @@ import type { SimEventName, SimEventOf } from "@iracedeck/event-bus";
 import type { ILogger } from "@iracedeck/logger";
 
 import type { ContractRegistry } from "./contract-registry.js";
-import type { ScenarioContext, SpeakGate } from "./dsl.js";
+import type { ScenarioContext, ScenarioContract, SpeakGate } from "./dsl.js";
 import { DEFAULT_MAX_QUEUE_WAIT_MS, DEFAULT_WEIGHT } from "./dsl.js";
 import {
   type BusTableView,
@@ -163,7 +168,8 @@ export class Scheduler implements PlaybackListener {
   /**
    * Set by `cutForPause`, cleared by `endPause` (issue #1759): while set,
    * `attemptFire` refuses every fire and queues none, except a
-   * `playsWhilePaused` one (a readout the driver asked for).
+   * `playsWhilePaused` one (a readout the driver asked for), which also
+   * passes a focus floor while it is set (`belowFloor`).
    */
   private paused = false;
 
@@ -592,8 +598,9 @@ export class Scheduler implements PlaybackListener {
     // A waiting fire would play on resume as a line of unknown age. The
     // driver's own sounds (`playClips`, the frame preview) do not come here;
     // a contract the driver asks for himself (a Session Info readout) sets
-    // `playsWhilePaused` and skips this refusal alone — from here on it is
-    // arbitrated, queued, gated and cooled down as with the sim running.
+    // `playsWhilePaused` and skips this refusal, and passes a focus floor
+    // (`belowFloor`) — otherwise it is arbitrated, queued, gated and cooled
+    // down as with the sim running.
     if (this.paused && entry.raw.playsWhilePaused !== true) {
       this.logger.debug(`Scenario "${entry.raw.id}" refused — sim paused`);
 
@@ -628,7 +635,8 @@ export class Scheduler implements PlaybackListener {
     // (matching `focusOwner`) always pass; fires AT OR ABOVE the floor break
     // through and schedule normally below — so a floor set to the SAFETY band
     // admits the safety-flag callouts while holding back routine chatter.
-    if (this.belowFloor(state, entry.raw.focusOwner, weight)) {
+    // While the sim is paused a `playsWhilePaused` fire passes it too.
+    if (this.belowFloor(state, entry.raw, weight)) {
       const reason = `below focus floor (${state.schedule.focus?.ownerId ?? ""})`;
       this.queueOrDrop(entry, event, weight, state, reason, resume, admitted, dueAt);
 
@@ -735,14 +743,25 @@ export class Scheduler implements PlaybackListener {
   /**
    * Whether a fire of `weight` on a bus is held back by its focus floor
    * (issue #652): a floor is held, the fire is not its owner's, and its
-   * weight is below the floor. The one predicate both `attemptFire` and the
-   * drain read, so the drain never takes off the queue a fire that
-   * `attemptFire` would only park again.
+   * weight is below the floor — unless the sim is paused and its contract
+   * sets `playsWhilePaused` (issue #1759): the floor's owner is frozen with
+   * the sim, the floor it keeps protects no call until the resume, and a
+   * readout the driver asked for would otherwise wait out its max wait
+   * behind it. `contract` is the fire's, `undefined` for a clip fire,
+   * which has none. The one predicate both `attemptFire` and the drain
+   * read, so the drain never takes off the queue a fire that `attemptFire`
+   * would only park again.
    */
-  private belowFloor(state: BusView, focusOwner: string | undefined, weight: number): boolean {
+  private belowFloor(
+    state: BusView,
+    contract: Pick<ScenarioContract, "focusOwner" | "playsWhilePaused"> | undefined,
+    weight: number,
+  ): boolean {
     const focus = state.schedule.focus;
 
-    return focus !== null && focusOwner !== focus.ownerId && weight < focus.floor;
+    if (focus === null || contract?.focusOwner === focus.ownerId || weight >= focus.floor) return false;
+
+    return !(this.paused && contract?.playsWhilePaused === true);
   }
 
   /** Defer a fire for idle-replay when `queueable`, otherwise drop it. */
@@ -1226,7 +1245,7 @@ export class Scheduler implements PlaybackListener {
    * rather than park it again: the drain's filter (see `drainPending`).
    */
   private playableAtIdle(state: BusView, e: QueuedFire<WaitingFire>): boolean {
-    if (this.belowFloor(state, this.deps.contracts.get(e.id)?.raw.focusOwner, e.weight)) return false;
+    if (this.belowFloor(state, this.deps.contracts.get(e.id)?.raw, e.weight)) return false;
 
     return !state.schedule.queue.hasLeaderFor(e.id, Date.now());
   }

@@ -12,7 +12,7 @@ import type { ILogger } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ScenarioContract } from "./dsl.js";
-import { DEFAULT_FRAME } from "./dsl.js";
+import { DEFAULT_FRAME, WEIGHT } from "./dsl.js";
 import {
   type ActiveFire,
   BusTable,
@@ -1972,5 +1972,67 @@ describe("playsWhilePaused (issue #1759)", () => {
 
     expect(h.active()?.id).toBe("line");
     expect(h.waiting()).toEqual(["readout"]);
+  });
+
+  it("while paused, passes the SAFETY floor the spotter kept from a car alongside, and plays at once", () => {
+    const h = harness();
+    h.define({ id: "readout", weight: 40, queueable: true, playsWhilePaused: true });
+    h.scheduler.acquireFocus(AudioBus.Voice, "spotter", WEIGHT.SAFETY);
+    h.scheduler.cutForPause();
+
+    h.fire("readout");
+
+    expect(h.active()?.id).toBe("readout");
+    expect(h.waiting()).toEqual([]);
+    // The floor itself stays: the spotter still holds it for the resume.
+    expect(h.buses.get(AudioBus.Voice).schedule.focus).toEqual({ ownerId: "spotter", floor: WEIGHT.SAFETY });
+  });
+
+  it("while paused, a readout waiting for the bus under the floor passes it when the drain hands it out", () => {
+    const h = harness();
+    h.define({ id: "readout", weight: 40, queueable: true, playsWhilePaused: true });
+    h.define({ id: "readout-2", weight: 40, queueable: true, playsWhilePaused: true });
+    h.scheduler.acquireFocus(AudioBus.Voice, "spotter", WEIGHT.SAFETY);
+    h.scheduler.cutForPause();
+    h.fire("readout");
+    h.fire("readout-2");
+    expect(h.waiting()).toEqual(["readout-2"]);
+
+    h.finish();
+
+    expect(h.active()?.id).toBe("readout-2");
+    expect(h.waiting()).toEqual([]);
+  });
+
+  it("while the sim runs, the same floor holds a readout back exactly as before", () => {
+    const h = harness();
+    h.define({ id: "readout", weight: 40, queueable: true, playsWhilePaused: true });
+    h.scheduler.acquireFocus(AudioBus.Voice, "spotter", WEIGHT.SAFETY);
+    vi.mocked(logger.debug).mockClear();
+
+    h.fire("readout");
+
+    expect(h.calls).toEqual([]);
+    expect(h.active()).toBeNull();
+    expect(h.waiting()).toEqual(["readout"]);
+    expect(logged("debug")).toEqual([
+      'Scenario "readout" pending (1 of 1) — deferred (below focus floor (spotter))',
+    ]);
+  });
+
+  it("after the resume, the floor holds back a readout still waiting", () => {
+    const h = harness();
+    h.define({ id: "readout", weight: 40, queueable: true, playsWhilePaused: true });
+    h.define({ id: "readout-2", weight: 40, queueable: true, playsWhilePaused: true });
+    h.scheduler.acquireFocus(AudioBus.Voice, "spotter", WEIGHT.SAFETY);
+    h.scheduler.cutForPause();
+    h.fire("readout");
+    h.fire("readout-2");
+    h.scheduler.endPause();
+
+    h.finish();
+
+    expect(h.active()).toBeNull();
+    expect(h.waiting()).toEqual(["readout-2"]);
   });
 });

@@ -373,11 +373,14 @@ export type ScenarioContract = {
    * triggers is worth hearing over a frozen screen; a fire whose contract
    * sets this is one the driver asked for himself — a Session Info readout
    * from a key press — and a key that stays silent while paused reads as
-   * broken. It skips the refusal and nothing else: it is arbitrated, queued,
-   * gated and cooled down exactly as it would be with the sim running, and
-   * the pause edge still cuts one that is playing and drops one that is
-   * waiting. Code-owned, like `dropWhenCut`: not surfaced by `contracts()`
-   * or the pack reference.
+   * broken. It skips the refusal and, while paused, a focus floor (a
+   * spotter floor kept from a car alongside at the pause, which the frozen
+   * spotter never lowers and which protects no call until the resume), and
+   * nothing else: it is arbitrated, queued, gated and cooled down exactly as
+   * it would be with the sim running, the floor holds it again once the sim
+   * runs, and the pause edge still cuts one that is playing and drops one
+   * that is waiting. Code-owned, like `dropWhenCut`: not surfaced by
+   * `contracts()` or the pack reference.
    */
   playsWhilePaused?: boolean;
   /**
