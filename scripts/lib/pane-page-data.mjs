@@ -1,6 +1,7 @@
 // Builds the artifact a settings-window pane page ships as: a website page the
 // plugin's Settings window renders offline, with no fetch, so the two surfaces
-// say the same thing. Getting Started (#1061) was the first.
+// say the same thing. Getting Started (#1061) was the first; Privacy (#1814),
+// the second.
 //
 // Pure composition of the two halves either side of it: `pane-page-parse.mjs`
 // turns the Markdown into sections, `changelog-inline-html.mjs` turns each run of
@@ -41,8 +42,17 @@ export const GETTING_STARTED_PAGE = Object.freeze({
   generateCommand: "pnpm generate:getting-started-data",
 });
 
+/** @type {Readonly<PanePage>} */
+export const PRIVACY_PAGE = Object.freeze({
+  id: "privacy",
+  label: "privacy",
+  sourcePath: "packages/website/src/content/docs/privacy.md",
+  dataPath: "packages/iracing-actions/src/actions/data/privacy.json",
+  generateCommand: "pnpm generate:privacy-data",
+});
+
 /** Every pane page, in the order the generator writes them when given none. */
-export const PANE_PAGES = Object.freeze([GETTING_STARTED_PAGE]);
+export const PANE_PAGES = Object.freeze([GETTING_STARTED_PAGE, PRIVACY_PAGE]);
 
 /**
  * Look a page up by its id.

@@ -118,6 +118,10 @@ describe("post rules", () => {
     ).toEqual([
       ["scripts/generate-pane-page-data.mjs", "getting-started"],
     ]);
+    expect(generatorsFor("packages/website/src/content/docs/privacy.md").map((g) => g.args)).toEqual([
+      ["scripts/generate-pane-page-data.mjs", "privacy"],
+    ]);
+    expect(generatorsFor("packages/website/src/content/docs/docs/privacy.md")).toEqual([]);
     expect(generatorsFor("packages/deck-core/src/types.ts")).toEqual([]);
   });
   it("regenerates every pane page from its own source, and only that page", () => {

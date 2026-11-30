@@ -7,6 +7,7 @@
  *
  * Run after editing a page, naming it; with no argument every page is written:
  *   pnpm generate:getting-started-data     (node scripts/generate-pane-page-data.mjs getting-started)
+ *   pnpm generate:privacy-data             (node scripts/generate-pane-page-data.mjs privacy)
  *   node scripts/generate-pane-page-data.mjs
  *
  * A freshness test (generate-pane-page-data.test.mjs) fails if a committed JSON

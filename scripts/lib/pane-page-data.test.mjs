@@ -5,6 +5,7 @@ import {
   GETTING_STARTED_PAGE,
   PANE_PAGES,
   panePage,
+  PRIVACY_PAGE,
   serializePanePageData,
 } from "./pane-page-data.mjs";
 
@@ -61,6 +62,23 @@ describe("buildPanePageData", () => {
     expect(data._meta.generatedFrom).toBe(GETTING_STARTED_PAGE.sourcePath);
     expect(data._meta.generatedBy).toBe("pnpm generate:getting-started-data");
   });
+
+  it("names the Privacy page and its own command for the Privacy artifact", () => {
+    const data = buildPanePageData(
+      PRIVACY_PAGE,
+      page("## Your choices\n\nIt is off.\n\n<!-- ird:action open-usage-data-settings -->\n"),
+    );
+
+    expect(data._meta).toMatchObject({
+      generatedFrom: "packages/website/src/content/docs/privacy.md",
+      generatedBy: "pnpm generate:privacy-data",
+    });
+    expect(data.sections[0].blocks[1]).toEqual({ type: "action", id: "open-usage-data-settings" });
+    expect(() => buildPanePageData(PRIVACY_PAGE, page("## S\n\n> quoted\n"))).toThrow(/^privacy\.md line/);
+    expect(() => buildPanePageData(PRIVACY_PAGE, page("## Who\n\nMail [me](mailto:a@b.c).\n"))).toThrow(
+      /^privacy \/ Who: /,
+    );
+  });
 });
 
 describe("serializePanePageData", () => {
@@ -92,6 +110,7 @@ describe("panePage", () => {
   });
 
   it("names the known pages when the id is unknown", () => {
-    expect(() => panePage("nope")).toThrow(/Unknown pane page "nope"\. Known: getting-started/);
+    expect(panePage("privacy")).toBe(PRIVACY_PAGE);
+    expect(() => panePage("nope")).toThrow(/Unknown pane page "nope"\. Known: getting-started, privacy\./);
   });
 });

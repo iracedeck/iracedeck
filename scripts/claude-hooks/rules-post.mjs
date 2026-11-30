@@ -45,6 +45,12 @@ export const GENERATORS = [
     args: ["scripts/generate-pane-page-data.mjs", "getting-started"],
   },
   {
+    label: "privacy data (Privacy pane)",
+    match: (rel) => rel === "packages/website/src/content/docs/privacy.md",
+    cmd: "node",
+    args: ["scripts/generate-pane-page-data.mjs", "privacy"],
+  },
+  {
     label: "icon previews",
     match: (rel) => /^packages\/icons\/(?!preview\/).+\.svg$/.test(rel),
     cmd: "node",

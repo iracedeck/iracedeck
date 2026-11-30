@@ -1,0 +1,121 @@
+---
+title: Privacy
+description: What iRaceDeck sends, what it never sends, where it is kept and for how long, and how to turn it off or have it deleted. Usage data is off unless you turn it on.
+---
+
+## Who is responsible
+
+iRaceDeck is made by **Niklas Lampén**, who is personally responsible for the data described on this page (the "controller", in GDPR terms). For a copy of your data, to have it deleted, or for any question about privacy, email niklas@iracedeck.com.
+
+## What iRaceDeck contacts without asking
+
+A few things work without usage data being on, because they need the internet to work at all:
+
+- **Update check.** When you open the Settings window, iRaceDeck fetches the published release notes from iracedeck.com, at most once an hour, to tell you whether a newer version exists. You can turn this off with **Tell me when a newer version is available** on the Settings window's **What's New** tab, under Updates.
+- **Voice packs.** When the plugin starts, and from time to time while it runs, iRaceDeck fetches the list of official voice packs from iracedeck.com, so it can install the Race Engineer's voice and keep it up to date. The voice packs themselves are downloaded from iRaceDeck's releases on GitHub: the default voice, and updates to packs you have installed, automatically; any other pack when you press Install.
+- **The What's New page after an update.** If you have asked for it on the **What's New** tab (it is off by default), your browser opens iracedeck.com's changelog page after iRaceDeck updates. The address it opens names your deck software and, on Stream Deck, the model of deck, so the page can greet you, and the website's Google Analytics counts that visit (see the last section).
+
+Each of these requests shows the server your computer's IP address, as every web request does. None of them carries anything else about you: no ID, no settings, nothing about how you use iRaceDeck. Apart from these, and links you click yourself, iRaceDeck talks only to programs on your own computer or network: your deck software, iRacing, and SimHub if you have set it up.
+
+## Usage data: off unless you turn it on
+
+You can choose to help shape iRaceDeck by sharing usage data: which actions and features people actually use, and what kinds of sessions they use them in. **It is off by default**, and nothing is collected or sent until you turn it on.
+
+When it is on, iRaceDeck sends two kinds of report, kept apart on purpose:
+
+- **A daily summary**, under a random ID made on your computer. The ID is made from nothing about you, your computer or your iRacing account, but because one ID ties your summaries together from day to day, this data is **pseudonymous**, not anonymous.
+- **A short note after each session**, with no ID of any kind. Session notes are **anonymous**.
+
+Which keys you press, which dials you turn and which callouts you hear are counted **only in the daily summary**, split by how long the sessions they happened in were, and **never in a session note**. The daily summary never names a track, a car or the kind of event. So the two cannot be matched up by what you did: the most a summary and a note can have in common is the kind of session and its scheduled length in the same week, which for all but the rarest sessions thousands of other sessions share.
+
+Reports are collected on your computer and sent once a day, in the background, never while you are in a session. If iracedeck.com cannot be reached, iRaceDeck quietly tries again the next day; anything older than a week is thrown away unsent. If iRaceDeck ever needs to stop collecting, iracedeck.com can pause it until your next update, and the setting then says so. If a later version wants to collect a new kind of data, sharing turns itself off and iRaceDeck asks you again.
+
+## The daily summary
+
+One per day on which iRaceDeck ran with sharing on. It holds:
+
+- **Your random install ID and the date** (`installId`, `date`), the day in UTC.
+- **Versions** (`build`): the iRaceDeck version and whether it is a pre-release, which plugin (Stream Deck, Mirabox or Ulanzi), the name and version of your deck software, your Windows version and processor type.
+- **The sim** (`sim`): which sim was connected that day, or none.
+- **Your decks** (`devices`): each deck model and how many of it were connected, never a deck's serial number or ID.
+- **Your layout** (`layout`): for each action and mode, how many keys or dials it was on.
+- **Presses** (`presses`), **dial turns** (`dialTicks`) and **Race Engineer callouts heard** (`callouts`): counted per action and mode (per callout for callouts), each split by the scheduled length of the session it happened in, or outside any session.
+- **Time** (`minutes`): how long iRaceDeck ran and how long iRacing was connected, each rounded to the nearest half hour.
+- **Sessions** (`sessions`): how many sessions you had that day, counted by kind (practice, qualifying, race and so on) and, separately, by scheduled length; never by kind of event, and never which track or car.
+- **Habits** (`traits`): over the last 28 days, your usual race length (sprint, mid-length or endurance), the usual kind of event (official, league, hosted or AI) and whether you race solo or in a team; each reads "none" until it has seen at least five sessions.
+- **Settings** (`settings`, `actionSettings`): the settings that are an on/off switch, a choice from a fixed list, or a number from a small fixed range such as a volume; for your keys' settings, only how many keys hold each value. A setting you type text into is never included, whatever it holds.
+- **Key bindings** (`bindings`): for each binding iRaceDeck knows, only whether it is unbound, set to a keyboard key or set to SimHub; never which key.
+- **The Race Engineer's voice** (`voicePack`): which official voice pack and voice, "custom" for one of your own, or "none".
+- **Units** (`displayUnits`): whether iRacing shows metric or imperial units.
+- **How iRaceDeck's built-in Windows components loaded** (`nativeAddons`).
+- **Errors** (`errors`): how many times each kind of internal error happened, by a name iRaceDeck's own code gives it; never an error message, a file path or anything from a log.
+
+## The session note
+
+One per sim session you were in for at least two minutes. A session in which your car never went on track, such as spectating or sitting in the garage, sends no note. It holds:
+
+- **The week** (`week`): the Monday of the week the session ended in; never the day or the time.
+- **The sim** (`sim`).
+- **The kind of event** (`eventType`): official, hosted, league, AI, test drive, or other.
+- **The kind of session** (`kind`): practice, qualifying, race, test, replay, or other.
+- **Team or solo** (`team`).
+- **Scheduled length** (`scheduled`): a range such as 20 to 45 minutes or over six hours, or "laps only", or "unlimited".
+- **Driven length** (`driven`): the same ranges, for how long your car was on track, or "none" under a minute.
+- **The track** (`track`): the sim's own ID for the track, its name and its configuration.
+- **The car** (`car`, `carClass`): the sim's own ID for your car and its class.
+
+The track and car IDs identify a track layout and a car model, never a driver, and they appear only on the session note, which has no ID. A note holds nothing about how you did: no result, position, lap time or incident.
+
+## What is never sent
+
+- Anything you typed: your name, chat messages, titles, profile names, addresses, text in any setting.
+- The iRacing identifiers of people and events: your customer ID, session, subsession, league and series IDs, iRating, licence and team name.
+- Car setups, results, positions and lap times.
+- Any time finer than a day in the daily summary, or than a week in a session note.
+- Which keys your bindings use, your decks' serial numbers or IDs, log files and crash reports.
+
+## See exactly what is sent
+
+The **Usage data** section of the Settings window's **General** tab has a **See exactly what's sent** button. It shows the next send, including today's summary while it is still being collected, and the last one that was sent, exactly as they go over the wire. The format is public too, in [iRaceDeck's source code](https://github.com/iracedeck/iracedeck/tree/master/packages/usage-report): a report with a field that is not described there is refused, both by iRaceDeck and by the server.
+
+## Where it is stored and for how long
+
+Reports go to iRaceDeck's own service on Google Cloud, in the EU (Belgium, `europe-west1`), and are stored there in a database in the same region. Daily summaries and session notes are stored in separate tables, and the session notes are stored with nothing that ties them to the request they came in or to anyone's ID.
+
+- **Everything is deleted after 24 months**, automatically.
+- **Your IP address is never stored.** The server sees it, as with any request, but never writes it anywhere, and Google Cloud's own log of requests to the service, which would record it, is discarded before it is stored.
+- **One honest caveat:** for up to two days after a send, the database's own change history could relate the moment a session note was written to the moment a daily summary was; after two days nothing does.
+
+## Who sees it
+
+Niklas Lampén looks at the data to decide what to build and fix in iRaceDeck. We may publish or share aggregate statistics that cannot identify any individual install, and only over groups of at least ten installs (for daily summaries) or ten session notes. We never sell your data. If iRaceDeck changes hands, this data goes with it under the same terms as on this page.
+
+## Your choices
+
+You can change all of this in the Settings window's **General** tab, under **Usage data**.
+
+<!-- ird:action open-usage-data-settings -->
+
+- **Turn it off** at any time. Collecting stops at once, and whatever had not been sent yet is thrown away; nothing is sent after that. Summaries already sent stay until they expire, unless you also delete them.
+- **Reset my ID** gives this computer a new random ID, so from then on your summaries are no longer tied to the old ones. Summaries waiting to be sent under the old ID are thrown away.
+- **Delete my data** asks iracedeck.com to delete every daily summary stored under this computer's IDs, the current one and any it had before a reset or after turning sharing off. They disappear from everything we look at at once and from storage within three days. If iracedeck.com cannot be reached, the request waits and goes out at the next chance, even with sharing off. The IDs you asked to delete are kept on their own, for about 25 months, so a report that was still on its way gets deleted too.
+- **Session notes cannot be deleted on request**, because they carry no ID: nothing, not you and not us, can tell which notes are yours. They are deleted after 24 months like everything else.
+
+Each deck software runs its own copy of iRaceDeck, so on a computer with two of them, each has its own switch and its own ID.
+
+## The legal part
+
+Usage data is collected only with your consent, which is its legal basis under the GDPR, and you can withdraw it at any time by turning sharing off. Google stores and processes the data for iRaceDeck as a processor, under Google Cloud's data processing terms, and does not use it for its own purposes.
+
+You have the right to:
+
+- **Access your data.** What the plugin shows under **See exactly what's sent** is what was stored; for a copy of everything stored under your install ID, email niklas@iracedeck.com with the ID, which that viewer shows.
+- **Have it deleted**, with **Delete my data** or by email.
+- **Withdraw your consent**, by turning sharing off.
+- **Complain** to your country's data protection authority.
+
+## The website's Google Analytics
+
+The website iracedeck.com uses Google Analytics to count visits. It is the website's, not the plugin's: iRaceDeck itself never loads it and never reports to it, and it only runs in your browser while you are on iracedeck.com, including the changelog page if you have asked iRaceDeck to open it after updates.
+
+Google Analytics records the pages you view, with the usual details any website analytics sees, such as your browser, device type and rough location, and uses cookies to tell visits apart. On top of that the site records two things: when you click a download link, which platform, how you install and the version that was current; and when the changelog page is opened by iRaceDeck after an update, which deck software and deck model it named. Google Analytics is run by Google under [Google's privacy policy](https://policies.google.com/privacy), and you can block it with a content blocker or [Google's opt-out add-on](https://tools.google.com/dlpage/gaoptout).
