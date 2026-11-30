@@ -1850,6 +1850,14 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
             `    this.wrap.take(${part});\n` +
             `  }\n` +
             `}\n`;
+          // A parameter's default is what it holds when the call passes nothing.
+          const defaulted =
+            `export class Built {\n` +
+            `  private build(base: ${BASE} = ${part}): unknown {\n` +
+            `    return { ...base, action: "x" as const };\n` +
+            `  }\n` +
+            `  readonly io = this.build();\n` +
+            `}\n`;
           // A name that gets the part after its declaration: the assignment is traced like the declaration.
           const assignedLater = (assign: string, close = ""): string =>
             `export class Built {\n` +
@@ -1876,6 +1884,8 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
             assignedLater: judgedWith(assignedLater("base = ")),
             assignedIfUnset: judgedWith(assignedLater("base ??= ")),
             assignedInPattern: judgedWith(assignedLater("[base] = [", "]")),
+            assignedOverDefault: judgedWith(assignedLater("[base = undefined] = [", "]")),
+            defaulted: judgedWith(defaulted),
             outside: judgedWith(outside),
           }).toEqual({
             returned: [HOST, "actions/y/built.ts:3 tapBinding false"],
@@ -1887,6 +1897,8 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
             assignedLater: [HOST, "actions/y/built.ts:4 tapBinding false"],
             assignedIfUnset: [HOST, "actions/y/built.ts:4 tapBinding false"],
             assignedInPattern: [HOST, "actions/y/built.ts:4 tapBinding false"],
+            assignedOverDefault: [HOST, "actions/y/built.ts:4 tapBinding false"],
+            defaulted: [HOST, "actions/y/built.ts:2 tapBinding false"],
             outside: [HOST, "actions/y/built.ts:3 tapBinding false"],
           });
         });
@@ -1917,11 +1929,14 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
         it("follows plumbing held under another name: a property holding a method", () => {
           const forwarding =
             `import { noteCameraKeyTap } from "../../note.js";\n` +
-            `export class Host {\n` +
-            `  readonly io = { action: "x" as const, tapBinding: this.forward };\n` +
-            `  private forward(settingKey: string): Promise<boolean> {\n` +
+            `import { Action } from "@iracedeck/deck-iracing";\n` +
+            // An arrow field, so its `this` is the action, whose sender is the base's: called as the io's
+            // `tapBinding`, an unbound method's `this` would be the io, and its tap the io's own plumbing again.
+            `export class Host extends Action {\n` +
+            `  private readonly forward = (settingKey: string): Promise<boolean> => {\n` +
             `    return this.tapBinding(settingKey);\n` +
-            `  }\n` +
+            `  };\n` +
+            `  readonly io = { action: "x" as const, tapBinding: this.forward };\n` +
             `}\n`;
 
           expect(judged({ ...X, "actions/x/host.ts": forwarding })).toEqual(["actions/x/host.ts:5 forward false"]);
@@ -1934,6 +1949,67 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
               ),
             }),
           ).toEqual(["actions/x/host.ts:6 forward true"]);
+        });
+
+        it("judges an io with a member its host's type does not name: the extra member takes nothing from what it can stand behind", () => {
+          // The checker refuses a literal with an excess member where it is written; handed on, it is the host.
+          expect(
+            judged({
+              ...X,
+              "actions/x/host.ts": host("Host", X_HOST, NOTED),
+              "actions/y/twin.ts": host("Twin", `${X_HOST}    label: "twin",\n`, ""),
+            }),
+          ).toEqual(["actions/x/host.ts:7 tapBinding true", "actions/y/twin.ts:7 tapBinding false"]);
+        });
+
+        it("follows a call on the io itself: an object-literal method's this is the io, not the action", () => {
+          // The io's `tapBinding` is a method of the literal, so its `this.holdBinding(…)` is the io's own
+          // plumbing, noted or not; the tap is the arrow's `this.tapBinding(…)`, whose `this` is the action.
+          const viaIo = (note: string): string =>
+            `import { noteCameraKeyTap } from "../../note.js";\n` +
+            `export class Host {\n` +
+            `  readonly io = {\n` +
+            `    action: "x" as const,\n` +
+            `    tapBinding(settingKey: string): Promise<boolean> {\n` +
+            `      noteCameraKeyTap(settingKey);\n` +
+            `      return this.holdBinding(settingKey);\n` +
+            `    },\n` +
+            `    holdBinding: (settingKey: string): Promise<boolean> => {\n` +
+            `${note}` +
+            `      return this.tapBinding(settingKey);\n` +
+            `    },\n` +
+            `  };\n` +
+            `}\n`;
+
+          expect(judged({ ...X, "actions/x/host.ts": viaIo("") })).toEqual(["actions/x/host.ts:10 holdBinding false"]);
+          expect(judged({ ...X, "actions/x/host.ts": viaIo(NOTED) })).toEqual([
+            "actions/x/host.ts:11 holdBinding true",
+          ]);
+        });
+
+        it("fails a route that hands the key to a port nothing scanned stands behind, though another route reaches a noted tap", () => {
+          const twin =
+            `interface Port {\n  readonly remote: true;\n  tapBinding(key: string): Promise<boolean>;\n}\n` +
+            `export class Twin {\n` +
+            `  constructor(private readonly port: Port) {}\n` +
+            `  readonly io = { action: "x" as const, tapBinding: (settingKey: string) => this.port.tapBinding(settingKey) };\n` +
+            `}\n`;
+          const files = { ...X, "actions/x/host.ts": host("Host", X_HOST, NOTED), "actions/y/twin.ts": twin };
+
+          expect(judged(files)).toEqual([
+            "actions/x/host.ts:7 tapBinding true",
+            "actions/y/twin.ts:7 tapBinding false",
+          ]);
+          expect(unnoted(scanOf(files))).toEqual([
+            "actions/y/twin.ts:7 tapBinding: nothing that can stand behind this.port.tapBinding taps a key on the action's own sender (reached from actions/x/mode.ts:6 → actions/x/surface.ts:4), so the note cannot be checked",
+          ]);
+          // The same twin with a port something scanned can stand behind, noted: every route reaches a checked tap.
+          expect(
+            judged({
+              ...files,
+              "actions/y/port.ts": host("Remote", `    remote: true as const,\n`, NOTED),
+            }),
+          ).toEqual(["actions/x/host.ts:7 tapBinding true", "actions/y/port.ts:7 tapBinding true"]);
         });
 
         it("fails a send it cannot follow to a tap: nothing behind the io, plumbing that hands the key back, plumbing that taps nothing", () => {
@@ -2260,6 +2336,43 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
             `deleted: ${unsure("keys.next", written("next"))}`,
             `nested: ${unsure("keys.next", written("next"))}`,
           ]);
+        });
+
+        it("fails a var declared twice, or read before its declaration: neither holds the name the note was given", () => {
+          const names = `    void [settingKey, direction];\n    const next = CAR_CYCLE_BINDING_KEYS.next;\n    const previous = CAR_CYCLE_BINDING_KEYS.previous;\n`;
+          const twice = "it is declared more than once, so its value can change between the two";
+
+          expect(
+            judged({
+              // Master's text compare refused this one: the tap's `k` was followed to its first declaration.
+              redeclared:
+                `${names}    var k = next;\n` +
+                `    noteCameraKeyTap(next);\n` +
+                `    var k = previous;\n` +
+                `    return this.tapBinding(k);\n`,
+              redeclaredSameName:
+                `${names}    var key = next;\n` +
+                `    noteCameraKeyTap(key);\n` +
+                `    var key = previous;\n` +
+                `    return this.tapBinding(key);\n`,
+              hoisted:
+                `${names}    noteCameraKeyTap(next);\n` +
+                `    const sent = this.tapBinding(k);\n` +
+                `    var k = next;\n` +
+                `    return sent;\n`,
+            }),
+          ).toEqual([
+            `redeclared: ${unsure("k", twice)}`,
+            `redeclaredSameName: ${unsure("key", twice)}`,
+            `hoisted: ${other} k`,
+          ]);
+          expect(
+            judged({
+              constOfName: `${names}    const k = next;\n    noteCameraKeyTap(next);\n    return this.tapBinding(k);\n`,
+              letOfName: `${names}    let k = next;\n    noteCameraKeyTap(next);\n    return this.tapBinding(k);\n`,
+              varItself: `${names}    var k = next;\n    noteCameraKeyTap(k);\n    return this.tapBinding(k);\n`,
+            }),
+          ).toEqual(["constOfName: noted", "letOfName: noted", "varItself: noted"]);
         });
 
         it("fails a key a call works out, twice: the two calls need not return the same key", () => {

@@ -237,7 +237,9 @@ export interface CameraScan {
    * function of the name whose class or object literal is assignable to that
    * type, in whatever folder — and through every key-sending call in it: one
    * on `this` (or bare) is the tap, one on another object is followed in
-   * turn. Another action's io, of another shape, is not judged; one the scan
+   * turn, as is one on a `this` that is the io itself (an object literal's
+   * method). A plumbing call nothing scanned stands behind is reported
+   * whatever the other routes reach. Another action's io, of another shape, is not judged; one the scan
    * cannot tell apart is, and so is one whose object literal is only a part
    * of the io where it is written (spread, retyped by an assertion, handed
    * to `Object.assign`), or reaches such a use from elsewhere: returned by
@@ -2427,16 +2429,25 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
       return undefined;
     };
-    /** Whether a key-sending call goes to the action's own sender: on `this` / `super`, or bare. */
+    /**
+     * Whether a key-sending call goes to the action's own sender: on `super`,
+     * bare, or on a `this` a class member binds (a method, a field's
+     * initializer, an arrow taking that `this`). A `this` anything else binds
+     * is another object: in an object literal's method it is the literal, the
+     * io itself, and the call is plumbing to follow (#1805).
+     */
     const isOwnSender = (call: ts.CallExpression): boolean => {
       const callee = unwrap(call.expression);
 
       if (ts.isIdentifier(callee)) return true;
 
-      return (
-        ts.isPropertyAccessExpression(callee) &&
-        (callee.expression.kind === ts.SyntaxKind.ThisKeyword || callee.expression.kind === ts.SyntaxKind.SuperKeyword)
-      );
+      if (!ts.isPropertyAccessExpression(callee)) return false;
+
+      const receiver = unwrap(callee.expression);
+
+      if (receiver.kind === ts.SyntaxKind.SuperKeyword) return true;
+
+      return receiver.kind === ts.SyntaxKind.ThisKeyword && thisBindingOf(receiver).kind === "member";
     };
     /** The note's own definition: the function of its name `noteFile` exports. A scan told of none is broken, so it throws. */
     const noteKeys = (exportedKeysByName.get(tapNote) ?? []).filter((defKey) => defKey.startsWith(`${noteFile}#`));
@@ -2609,8 +2620,9 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
      * held to the same key by what they read, not by how it is written:
      * - a name is its declaration, an import the export it names, so a
      *   block's own `const` of an outer name is another key and an import's
-     *   two names are one; a `const` holding a name (`const key = settingKey`)
-     *   is that name's binding. A name assigned again anywhere can change
+     *   two names are one; a `const` or `let` holding a name
+     *   (`const key = settingKey`) is that name's binding, a `var` its own,
+     *   and a name declared more than once is `unsure`. A name assigned again anywhere can change
      *   between the note and the tap, so the scan cannot say (`unsure`); so
      *   can an import from outside the scanned files, unless the checker
      *   shows it a `const` ({@link isConstOutside});
@@ -2642,12 +2654,19 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
           return { unsure: "it is assigned again, so its value can change between the two" };
         }
 
+        // `var key = next; … var key = previous;`: the second declaration is an assignment by another name.
+        if ((symbol.declarations?.length ?? 0) > 1) {
+          return { unsure: "it is declared more than once, so its value can change between the two" };
+        }
+
         const declaration = symbol.valueDeclaration;
 
         if (
           declaration !== undefined &&
           ts.isVariableDeclaration(declaration) &&
           ts.isIdentifier(declaration.name) &&
+          // A `var` can be read before its declaration runs, when it does not hold the name yet.
+          (declaration.parent.flags & ts.NodeFlags.BlockScoped) !== 0 &&
           declaration.initializer !== undefined &&
           ts.isIdentifier(unwrap(declaration.initializer)) &&
           !following.has(symbol)
@@ -2847,7 +2866,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
      * `<T>` assertion other than `as const`, or hands to `Object.assign`,
      * traced back to the literals it can hold. A name is traced to what it
      * was declared with and what it is assigned later (a destructuring's
-     * right side included), a parameter to the arguments its function's calls
+     * right side included), a parameter to its default and the arguments its function's calls
      * pass it (a constructor's to its `new` and `super` calls), a member to
      * what its declaration holds and what is assigned to it (by its symbol,
      * by its name where the checker has none), a call to what its functions
@@ -2912,30 +2931,37 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
         if (!isWritten(id)) continue;
 
         const named = valueSymbolOf(checker, id);
-        let assignment: ts.Node | undefined = id.parent;
 
-        while (assignment !== undefined && !(ts.isBinaryExpression(assignment) && isWritten(assignment.left))) {
-          assignment = assignment.parent;
-        }
-
-        if (named === undefined || assignment === undefined || !ts.isBinaryExpression(assignment)) continue;
+        if (named === undefined) continue;
 
         const symbol = importTargetOf(named) ?? named;
-        const right = unwrap(assignment.right);
 
-        append(assignedTo, symbol, right);
+        // Each assignment the name is a target of: `base = part`, and for `[base = undefined] = [part]` both the
+        // default and the destructuring around it, whose right side lists what the name may take.
+        for (let target: ts.Node = id; target.parent !== undefined; target = target.parent) {
+          const assignment = target.parent;
 
-        // `[base] = [part]`, `({ base } = { base: part })`: the name may take any value the right side lists.
-        if (outermost(id) !== unwrap(assignment.left) || outermost(id).parent !== assignment) {
-          if (ts.isArrayLiteralExpression(right))
-            for (const element of right.elements) append(assignedTo, symbol, element);
+          if (!ts.isBinaryExpression(assignment) || assignment.left !== target || !isWritten(target)) continue;
 
-          if (ts.isObjectLiteralExpression(right)) {
-            for (const property of right.properties) {
-              if (ts.isPropertyAssignment(property)) append(assignedTo, symbol, property.initializer);
-              else if (ts.isShorthandPropertyAssignment(property)) append(assignedTo, symbol, property.name);
+          const right = unwrap(assignment.right);
+
+          append(assignedTo, symbol, right);
+
+          if (unwrap(assignment.left as ts.Expression) !== id) {
+            if (ts.isArrayLiteralExpression(right)) {
+              for (const element of right.elements) append(assignedTo, symbol, element);
+            }
+
+            if (ts.isObjectLiteralExpression(right)) {
+              for (const property of right.properties) {
+                if (ts.isPropertyAssignment(property)) append(assignedTo, symbol, property.initializer);
+                else if (ts.isShorthandPropertyAssignment(property)) append(assignedTo, symbol, property.name);
+              }
             }
           }
+
+          // A default inside a pattern is itself a target of the assignment around it; anything else ends here.
+          if (!isWritten(assignment)) break;
         }
       }
 
@@ -2969,6 +2995,9 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
           if (argument !== undefined) pending.push(argument);
         };
+
+        // What the parameter holds when a call passes nothing, or `undefined`.
+        if (parameter.initializer !== undefined) pending.push(parameter.initializer);
 
         if (ts.isConstructorDeclaration(fn)) {
           const cls = fn.parent;
@@ -3108,7 +3137,33 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
       const standsBehind = (holder: ts.Node | undefined): boolean => {
         const owner = holder?.parent;
 
-        if (owner !== undefined && ts.isObjectLiteralExpression(owner) && mayBePart(owner)) return true;
+        if (owner !== undefined && ts.isObjectLiteralExpression(owner)) {
+          if (mayBePart(owner)) return true;
+
+          // The checker reads a literal where it is written as fresh, and refuses one with a member the receiver's
+          // type does not name (an io with a `holdBinding` beside its `tapBinding`). Handed on, it is that type's:
+          // so it also stands when it has each member the receiver's type names, of a type that fits.
+          const literal = typeChecker.getTypeAtLocation(owner);
+          const hasEachMember = (receiver: ts.Type): boolean => {
+            const members = typeChecker.getPropertiesOfType(receiver);
+
+            return (
+              members.length > 0 &&
+              members.every((member) => {
+                const own = literal.getProperty(member.name);
+
+                if (own === undefined) return (member.flags & ts.SymbolFlags.Optional) !== 0;
+
+                return typeChecker.isTypeAssignableTo(
+                  typeChecker.getTypeOfSymbol(own),
+                  typeChecker.getTypeOfSymbol(member),
+                );
+              })
+            );
+          };
+
+          if (receivers.some(hasEachMember)) return true;
+        }
 
         return receivers.some((receiver) => canStandBehind(holder, receiver));
       };
@@ -3124,19 +3179,28 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
      * function that can stand behind it ({@link standingDefs}) is plumbing,
      * and every key-sending call in it is either a tap on the action's own
      * sender, or a call on another object, followed in turn. Each tap comes
-     * with the way to it, the plumbing calls between, as `<file>:<line>`.
+     * with the way to it, the plumbing calls between, as `<file>:<line>`. A
+     * plumbing call nothing scanned stands behind is kept apart from the
+     * taps: one route reaching a noted tap says nothing of that one.
      */
     const tapsBehind = (
       send: ts.CallExpression,
     ): {
       readonly taps: readonly { call: ts.CallExpression; via: readonly string[] }[];
+      /** The plumbing calls nothing scanned stands behind: a route whose tap, if any, is out of sight. */
+      readonly unfollowed: readonly { call: ts.CallExpression; via: readonly string[] }[];
       readonly through: string[];
     } => {
       const taps: { call: ts.CallExpression; via: readonly string[] }[] = [];
+      const unfollowed: { call: ts.CallExpression; via: readonly string[] }[] = [];
       const through: string[] = [];
       const followed = new Set<ts.Node>();
       const follow = (call: ts.CallExpression, via: readonly string[]): void => {
-        for (const def of standingDefs(call)) {
+        const defs = standingDefs(call);
+
+        if (defs.length === 0 && call !== send) unfollowed.push({ call, via: via.slice(0, -1) });
+
+        for (const def of defs) {
           if (followed.has(def)) continue;
 
           followed.add(def);
@@ -3151,7 +3215,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
       follow(send, [locationOf(send)]);
 
-      return { taps, through };
+      return { taps, unfollowed, through };
     };
 
     const judged = new Set<ts.CallExpression>();
@@ -3170,7 +3234,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
         continue;
       }
 
-      const { taps, through } = tapsBehind(call);
+      const { taps, unfollowed, through } = tapsBehind(call);
 
       if (taps.length === 0) {
         const callee = unwrap(call.expression);
@@ -3191,6 +3255,21 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
         if (!judged.has(tap.call)) keyTaps.push(judgeTap(tap.call, tap.via.join(" → ")));
 
         judged.add(tap.call);
+      }
+
+      // Another route reached a tap, and this one hands the key where the scan cannot follow: reported, never passed.
+      for (const lost of unfollowed) {
+        if (judged.has(lost.call)) continue;
+
+        judged.add(lost.call);
+        keyTaps.push({
+          file: fileNameOf(lost.call),
+          line: lineOf(lost.call.getSourceFile(), lost.call),
+          detail: detailOf(lost.call),
+          context: nearestDefName(lost.call),
+          noted: false,
+          why: `nothing that can stand behind ${textOf(unwrap(lost.call.expression))} taps a key on the action's own sender (reached from ${lost.via.join(" → ")}), so the note cannot be checked`,
+        });
       }
     }
 
