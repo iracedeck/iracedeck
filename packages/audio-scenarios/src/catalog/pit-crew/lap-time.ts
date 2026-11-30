@@ -361,6 +361,10 @@ export function buildLapTimeContract(
     bus: AudioBus.Voice,
     base: "voice/{voice}",
     family: "lap-time",
+    // Not queueable, yet it waits as the heavier line behind a same-tick
+    // chatter line; the lap is complete then, so getting out of the car does
+    // not make its time false: it survives the live-view exit (issue #1759).
+    keepOnLiveViewExit: true,
     description:
       "You cross the line with a new session-best lap, or your first valid lap of the session — except on the final lap of a race (race-end speaks) or under a caution (a pace lap is not a lap time).",
   };

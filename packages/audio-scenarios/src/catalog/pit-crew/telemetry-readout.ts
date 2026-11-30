@@ -51,6 +51,11 @@
  * which is exactly the backlog the spec rules out. No `interrupt`: a readout
  * never cuts what is playing.
  *
+ * `playsWhilePaused` (issue #1759): a paused sim refuses every fire the sim
+ * triggers, but a readout is the driver's own request, and a key that stays
+ * silent while paused reads as broken. Only that refusal is skipped; the
+ * pause edge still cuts a readout playing and drops one waiting.
+ *
  * **Gating is the Race Engineer master only.** `registerPitCrew` wraps these
  * contracts with the master gate and nothing else — pressing the key is the
  * opt-in, and the key's own Speak value on press the one other switch, so
@@ -231,6 +236,9 @@ function readoutContract(
     weight: READOUT_WEIGHT,
     queueable: true,
     supersedeGroup: "readout",
+    // The driver pressed the key: a paused sim does not refuse the answer
+    // (issue #1759). The pause edge still cuts one playing.
+    playsWhilePaused: true,
   };
 }
 

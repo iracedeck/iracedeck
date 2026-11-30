@@ -1818,3 +1818,113 @@ describe("leaving the live view (issue #1759)", () => {
     expect(h.scheduler.describeContext().paused).toBe(false);
   });
 });
+
+describe("keepOnLiveViewExit on a fire that is not queueable (issue #1759)", () => {
+  it("waiting as the heavier line behind a playing one, it survives the exit and plays when that line finishes", () => {
+    const h = harness();
+    h.define({ id: "chatter", weight: 10, queueable: true });
+    // The best lap: not queueable, heavier than the chatter line it waits for.
+    h.define({ id: "best-lap", weight: 50, keepOnLiveViewExit: true });
+    h.define({ id: "heavier", weight: 50 });
+    h.fire("chatter");
+    h.fire("best-lap");
+    h.fire("heavier");
+    expect(h.waiting()).toEqual(["best-lap", "heavier"]);
+    vi.mocked(logger.debug).mockClear();
+
+    h.scheduler.clearForContextChange("live view left");
+
+    expect(h.waiting()).toEqual(["best-lap"]);
+    expect(logged("debug")).toEqual(['Scenario "heavier" dropped — live view left']);
+
+    h.finish();
+
+    expect(h.active()?.id).toBe("best-lap");
+  });
+});
+
+describe("playsWhilePaused (issue #1759)", () => {
+  const ACK = { weight: 50, whenBusy: "interrupt" } as const;
+
+  it("a readout offered while paused plays; a non-exempt fire offered at the same time is refused", () => {
+    const h = harness();
+    h.define({ id: "readout", weight: 40, queueable: true, playsWhilePaused: true });
+    h.define({ id: "line", weight: 40, queueable: true });
+    h.scheduler.cutForPause();
+    vi.mocked(logger.debug).mockClear();
+
+    h.fire("line");
+    h.fire("readout");
+
+    expect(h.active()?.id).toBe("readout");
+    expect(h.waiting()).toEqual([]);
+    expect(logged("debug").filter((l) => l.includes("refused"))).toEqual(['Scenario "line" refused — sim paused']);
+  });
+
+  it("only the refusal is skipped: behind a playing ack it waits, then plays, and its cooldown and gate still apply", () => {
+    const h = harness();
+    const readout = h.define({
+      id: "readout",
+      weight: 40,
+      queueable: true,
+      playsWhilePaused: true,
+      cooldown: 1000,
+      speakGate: gate(h, "readout", true),
+    });
+    h.scheduler.cutForPause();
+    h.scheduler.playClips("ack", ["voice/v1/pit-crew/track-calls-on.mp3"], ACK);
+
+    h.fire("readout");
+
+    // Arbitrated as with the sim running: lighter than the ack, so it waits.
+    expect(h.active()?.id).toBe("ack");
+    expect(h.waiting()).toEqual(["readout"]);
+
+    h.finish();
+
+    expect(h.active()?.id).toBe("readout");
+    expect(h.only("gate")).toEqual([["gate", "readout"]]);
+    expect(readout.lastFireAt).toBe(Date.now());
+
+    h.finish();
+    h.calls.length = 0;
+    h.fire("readout");
+
+    // Inside its cooldown: dropped silently, exactly as with the sim running.
+    expect(h.calls).toEqual([]);
+    expect(h.active()).toBeNull();
+  });
+
+  it("a readout playing at the pause edge is cut, and one waiting is dropped", () => {
+    const h = harness();
+    h.define({ id: "readout", weight: 40, queueable: true, playsWhilePaused: true });
+    h.define({ id: "readout-2", weight: 40, queueable: true, playsWhilePaused: true });
+    h.fire("readout");
+    h.fire("readout-2");
+    expect(h.waiting()).toEqual(["readout-2"]);
+    h.calls.length = 0;
+    vi.mocked(logger.debug).mockClear();
+
+    h.scheduler.cutForPause();
+
+    expect(h.calls).toEqual([["cancel", "readout"]]);
+    expect(h.active()).toBeNull();
+    expect(h.waiting()).toEqual([]);
+    expect(logged("debug")).toEqual([
+      'Scenario "readout" cut — sim paused',
+      'Scenario "readout-2" dropped — sim paused',
+    ]);
+  });
+
+  it("changes nothing while the sim runs", () => {
+    const h = harness();
+    h.define({ id: "line", weight: 50 });
+    h.define({ id: "readout", weight: 40, queueable: true, playsWhilePaused: true });
+    h.fire("line");
+
+    h.fire("readout");
+
+    expect(h.active()?.id).toBe("line");
+    expect(h.waiting()).toEqual(["readout"]);
+  });
+});

@@ -74,7 +74,9 @@
  *     resume every fire is refused and none is queued, whether a bus event,
  *     an imperative `fire()` or a `triggerDelay` / `settle` coming due
  *     offered it. The sounds the driver starts are not refused: a clip list
- *     (`playClips`) and the frame preview. The resume replays nothing.
+ *     (`playClips`), the frame preview, and a fire whose contract sets
+ *     `playsWhilePaused` (the Session Info readouts), which skips the
+ *     refusal and nothing else. The resume replays nothing.
  *   - A code-owned clip list (`playClips`, issue #1696 — the radio check)
  *     takes a free Voice bus, cutting a frame preview as a callout does, and
  *     then holds it at its weight like a contract's fire; its id names no
@@ -159,7 +161,8 @@ export class Scheduler implements PlaybackListener {
   private lastContextChange: ContextChangeReason | null = null;
   /**
    * Set by `cutForPause`, cleared by `endPause` (issue #1759): while set,
-   * `attemptFire` refuses every fire and queues none.
+   * `attemptFire` refuses every fire and queues none, except a
+   * `playsWhilePaused` one (a readout the driver asked for).
    */
   private paused = false;
 
@@ -586,8 +589,11 @@ export class Scheduler implements PlaybackListener {
     // waits for the resume, whoever offers the fire — a bus event, a catalog
     // engine's `fire()`, a `triggerDelay` / `settle` coming due, or a replay.
     // A waiting fire would play on resume as a line of unknown age. The
-    // driver's own sounds (`playClips`, the frame preview) do not come here.
-    if (this.paused) {
+    // driver's own sounds (`playClips`, the frame preview) do not come here;
+    // a contract the driver asks for himself (a Session Info readout) sets
+    // `playsWhilePaused` and skips this refusal alone — from here on it is
+    // arbitrated, queued, gated and cooled down as with the sim running.
+    if (this.paused && entry.raw.playsWhilePaused !== true) {
       this.logger.debug(`Scenario "${entry.raw.id}" refused — sim paused`);
 
       return;

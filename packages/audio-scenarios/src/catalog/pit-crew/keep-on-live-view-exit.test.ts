@@ -25,11 +25,23 @@ import { _resetSpotterEngine } from "./spotter-engine.js";
  * The kept contracts, each with why (the sweep of every queueable contract
  * is in the #1759 PR body). Sorted by id.
  */
+// `playsWhilePaused` is pinned here too: the other code-owned #1759 field,
+// read the same way, on the five Session Info readouts the driver asks for.
+const PLAYS_WHILE_PAUSED = [
+  "pit-crew.readout-air-temp",
+  "pit-crew.readout-fuel-average",
+  "pit-crew.readout-fuel-last-lap",
+  "pit-crew.readout-no-data",
+  "pit-crew.readout-track-temp",
+];
+
 const KEPT = [
   // A record already set, the first lap-time call by precedence.
   "pit-crew.fastest-lap-race",
   // Disqualified with scoring invalidated: final, and true out of the car.
   "pit-crew.flag-dq-scoring-invalid",
+  // Not queueable, yet waits as the heavier line; the lap is complete then.
+  "pit-crew.lap-time-best",
   // The lap is complete when it waits.
   "pit-crew.lap-time-last",
   // The race result, which waits behind a same-tick lap time by design.
@@ -93,13 +105,25 @@ describe("keepOnLiveViewExit across the catalog (issue #1759)", () => {
     expect(kept).toEqual(KEPT);
   });
 
-  it("every kept contract is queueable and registers enabled, so the field is never a silent no-op", () => {
-    const kept = registered.filter((c) => c.keepOnLiveViewExit === true);
-
-    expect(kept.every((c) => c.queueable === true)).toBe(true);
-
+  it("every kept contract registers enabled — a non-queueable one included", () => {
     const enabled = new Map(engine.describeState().contracts.map((c) => [c.id, c.enabled]));
 
     expect(KEPT.map((id) => enabled.get(id))).toEqual(KEPT.map(() => true));
+    expect(registered.find((c) => c.id === "pit-crew.lap-time-best")?.queueable).not.toBe(true);
+  });
+});
+
+describe("playsWhilePaused across the catalog (issue #1759)", () => {
+  it("is set on exactly the five Session Info readouts, each registered enabled", () => {
+    const plays = registered
+      .filter((c) => c.playsWhilePaused === true)
+      .map((c) => c.id)
+      .sort();
+
+    expect(plays).toEqual(PLAYS_WHILE_PAUSED);
+
+    const enabled = new Map(engine.describeState().contracts.map((c) => [c.id, c.enabled]));
+
+    expect(PLAYS_WHILE_PAUSED.map((id) => enabled.get(id))).toEqual(PLAYS_WHILE_PAUSED.map(() => true));
   });
 });

@@ -197,29 +197,39 @@ describe("validateScenario", () => {
     expect(errorLogs).toEqual([]);
   });
 
-  it("flags keepOnLiveViewExit without queueable, disabling the contract (issue #1759)", () => {
+  it("accepts keepOnLiveViewExit with or without queueable, and contracts() does not surface it (issue #1759)", () => {
     engine.defineContract({
-      id: "bad-keep",
-      channel: AudioChannel.Voice,
-      bus: AudioBus.Voice,
-      keepOnLiveViewExit: true,
-    });
-
-    expect(errorLogs.join("\n")).toContain("keepOnLiveViewExit requires queueable: true");
-    expect(engine.describeState().contracts.find((c) => c.id === "bad-keep")?.enabled).toBe(false);
-  });
-
-  it("accepts keepOnLiveViewExit when queueable is set, and contracts() does not surface it (issue #1759)", () => {
-    engine.defineContract({
-      id: "good-keep",
+      id: "keep-queueable",
       channel: AudioChannel.Voice,
       bus: AudioBus.Voice,
       queueable: true,
       keepOnLiveViewExit: true,
     });
+    // A fire that is not queueable still waits as the heavier line, so the
+    // field is not tied to `queueable` (the best lap is the case).
+    engine.defineContract({
+      id: "keep-heavier",
+      channel: AudioChannel.Voice,
+      bus: AudioBus.Voice,
+      keepOnLiveViewExit: true,
+    });
 
     expect(errorLogs).toEqual([]);
-    expect(engine.contracts().find((c) => c.id === "good-keep")).not.toHaveProperty("keepOnLiveViewExit");
+    expect(engine.describeState().contracts.map((c) => c.enabled)).toEqual([true, true]);
+    expect(engine.contracts().find((c) => c.id === "keep-queueable")).not.toHaveProperty("keepOnLiveViewExit");
+  });
+
+  it("accepts playsWhilePaused, and contracts() does not surface it (issue #1759)", () => {
+    engine.defineContract({
+      id: "readout",
+      channel: AudioChannel.Voice,
+      bus: AudioBus.Voice,
+      queueable: true,
+      playsWhilePaused: true,
+    });
+
+    expect(errorLogs).toEqual([]);
+    expect(engine.contracts().find((c) => c.id === "readout")).not.toHaveProperty("playsWhilePaused");
   });
 
   it("flags queueBehind without queueable (issue #1108)", () => {

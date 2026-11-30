@@ -92,6 +92,7 @@ const script: CalloutScript = {
     "test.brief": { sequence: [BRIEF] },
     "test.on-pause": { sequence: [LINE] },
     "test.on-leave": { sequence: [BRIEF] },
+    "test.readout": { sequence: [ACK] },
   },
   frames: {
     radio: { open: [TICK_OPEN, { ambient: "start" }], close: [{ ambient: "stop" }, TICK_CLOSE] },
@@ -304,6 +305,46 @@ describe("a pause (issue #1759)", () => {
 
     expect(engine.playFramePreview("radio", 500)).toBe("playing");
     expect(played()).toEqual([ACK, TICK_OPEN]);
+  });
+
+  it("plays a playsWhilePaused readout the driver asks for while paused, refusing the line published with it", () => {
+    start([
+      contract("test.readout", "telemetryReadout.requested", {
+        weight: WEIGHT.NORMAL - 10,
+        queueable: true,
+        playsWhilePaused: true,
+      }),
+      contract("test.line", "flag.green.raised", { queueable: true }),
+    ]);
+    pause();
+
+    bus.publishEvent("flag.green.raised");
+    bus.publishEvent("telemetryReadout.requested");
+    audio._triggerChannelEnd(AudioChannel.SFX);
+
+    expect(played()).toEqual([TICK_OPEN, AMBIENT, ACK]);
+    expect(debugLines()).toContain('Scenario "test.line" refused — sim paused');
+    expect(debugLines()).not.toContain('Scenario "test.readout" refused — sim paused');
+  });
+
+  it("cuts a playsWhilePaused readout playing at the pause edge", () => {
+    start([
+      contract("test.readout", "telemetryReadout.requested", {
+        weight: WEIGHT.NORMAL - 10,
+        queueable: true,
+        playsWhilePaused: true,
+      }),
+    ]);
+    startMidBody("telemetryReadout.requested", ACK);
+    audio._stopped.length = 0;
+    const before = played().length;
+
+    pause();
+    flush();
+
+    expect(new Set(audio._stopped)).toEqual(new Set([AudioChannel.SFX, AudioChannel.Ambient, AudioChannel.Voice]));
+    expect(played().slice(before)).toEqual([]);
+    expect(voiceBus()).toMatchObject({ active: null, waiting: [] });
   });
 
   it("after the resume nothing replays, and the next fire plays", () => {
