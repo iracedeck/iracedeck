@@ -265,3 +265,45 @@ describe("the Support iRaceDeck tab's place in the window (#1303)", () => {
     }
   });
 });
+
+/**
+ * The License tab (#1815) shows the LICENSE and third-party notices this build
+ * ships; what it renders is pinned beside the partial in `pi-components` and,
+ * against the real files, in `template-data.test.ts`. Its place is decided
+ * here: a reference pane nobody opens to change a setting, so below every
+ * settings tab, after Diagnostics, and before Support iRaceDeck, which stays
+ * last. #1814's Privacy tab takes the slot between License and Support, and
+ * moves the "immediately before" below to its own pane.
+ */
+describe("the License tab's place in the window (#1815)", () => {
+  const navButtons = [...source.matchAll(/<button[^>]*class="sw-nav-item[^"]*"[^>]*>([\s\S]*?)<\/button>/g)];
+  const sections = [
+    ...source.matchAll(/<section class="sw-pane" id="pane-([a-z-]+)"( hidden)?>([\s\S]*?)<\/section>/g),
+  ];
+
+  it("sits in the sidebar after Diagnostics and immediately before Support iRaceDeck", () => {
+    const panes = parseNavPanes(source);
+    const at = panes.indexOf("license");
+
+    expect(panes.filter((pane) => pane === "license")).toHaveLength(1);
+    expect(at).toBeGreaterThan(panes.indexOf("diagnostics"));
+    expect(panes[at + 1]).toBe("support");
+    expect(panes.at(-1)).toBe("support");
+  });
+
+  it("is labelled License, with no badge", () => {
+    const button = navButtons.find((match) => match[0].includes('data-pane="license"'));
+
+    expect(button?.[1]).toBe("License");
+  });
+
+  it("is the pane immediately before Support's, hidden until chosen, and holds only the partial", () => {
+    const at = sections.findIndex((section) => section[1] === "license");
+    const license = sections[at];
+
+    expect(sections.filter((section) => section[1] === "license")).toHaveLength(1);
+    expect(sections[at + 1]?.[1]).toBe("support");
+    expect(license?.[2]).toBe(" hidden");
+    expect(license?.[3].trim()).toBe("<%- include('settings-window-license') %>");
+  });
+});

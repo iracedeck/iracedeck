@@ -1,6 +1,8 @@
 import { renderPartial } from "@iracedeck/pi-components/testing";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
+import { buildLicenseDataFromSources, LICENSE_SOURCE_PATHS } from "../../../../scripts/lib/license-data.mjs";
 import { readActionsData } from "./action-templates.test-support.js";
 
 /**
@@ -93,5 +95,102 @@ describe("data/getting-started.json through settings-window-getting-started.ejs"
 
     expect(html).toContain('data-jump="engineer"');
     expect(html).toContain('data-jump="profiles"');
+  });
+});
+
+/**
+ * The License pane (#1815) must say exactly what the shipped `LICENSE` and
+ * `THIRD-PARTY-LICENSES.md` say. `license.json` is gitignored (generated before
+ * every plugin build), so the data is built here in-process from the two files
+ * the plugin build copies, and rendered through the real partial; the
+ * expectations are read from the files themselves, not from the data.
+ */
+describe("LICENSE and THIRD-PARTY-LICENSES.md through settings-window-license.ejs", () => {
+  // Whole-tree work runs once, at describe scope (testing.md, #1818).
+  const html = renderPartial("settings-window-license", {
+    require: dataRequire("license.json", buildLicenseDataFromSources()),
+  });
+  const licenseFile = readFileSync(LICENSE_SOURCE_PATHS.license, "utf-8").replace(/\r\n?/g, "\n");
+  const noticeLines = readFileSync(LICENSE_SOURCE_PATHS.notices, "utf-8").replace(/\r\n?/g, "\n").split("\n");
+
+  /** The file's own structure: its `text` fences and, outside them, its headings and table rows. */
+  const fences: string[] = [];
+  const headings: { level: number; text: string }[] = [];
+  let tableRows = 0;
+  let fence: string[] | null = null;
+
+  for (const line of noticeLines) {
+    if (fence) {
+      if (line === "```") {
+        fences.push(fence.join("\n"));
+        fence = null;
+      } else {
+        fence.push(line);
+      }
+    } else if (line === "```text") {
+      fence = [];
+    } else if (/^#{1,2} /.test(line)) {
+      // H1 renders as h3 and H2 as h4, under the pane's own h2.
+      headings.push({ level: line.indexOf(" ") + 2, text: line.replace(/^#+ /, "") });
+    } else if (line.startsWith("|")) {
+      tableRows++;
+    }
+  }
+
+  /** What a browser shows for the text EJS escaped. */
+  function decode(text: string): string {
+    return text
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&#34;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&amp;/g, "&");
+  }
+
+  /** Every `<pre>`'s text as a browser shows it: the newline right after the start tag is dropped. */
+  const pres = [...html.matchAll(/<pre\b[^>]*>([\s\S]*?)<\/pre>/g)].map((m) => decode(m[1]!.replace(/^\n/, "")));
+  const outsidePre = html.replace(/<pre\b[^>]*>[\s\S]*?<\/pre>/g, "");
+
+  it("reads files with the structure the checks below assume, so none of them is vacuous", () => {
+    expect(fence, "an unclosed fence in the notices").toBeNull();
+    expect(fences.length).toBeGreaterThanOrEqual(10);
+    expect(headings.filter((h) => h.level === 4).length).toBeGreaterThanOrEqual(10);
+    expect(tableRows).toBeGreaterThan(2);
+    expect(pres).toHaveLength(fences.length + 1);
+  });
+
+  it("renders LICENSE as one block, exactly the file", () => {
+    expect(pres[0]).toBe(licenseFile.replace(/\n+$/, ""));
+  });
+
+  it("renders every text fence verbatim, in order", () => {
+    expect(pres.slice(1)).toEqual(fences);
+  });
+
+  it("renders every heading at its shifted level, in order", () => {
+    const rendered = [...html.matchAll(/<h([34]) class="sw-lic-h\1">([\s\S]*?)<\/h\1>/g)].map((m) => ({
+      level: Number(m[1]),
+      text: decode(m[2]!.replace(/<[^>]*>/g, "")),
+    }));
+
+    expect(rendered).toEqual(headings);
+  });
+
+  it("renders one table, with one body row per component", () => {
+    const tables = [...html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/g)];
+    const body = /<tbody>([\s\S]*?)<\/tbody>/.exec(tables[0]?.[1] ?? "")?.[1] ?? "";
+    const components = headings.filter((h) => h.level === 4).length;
+
+    expect(tables).toHaveLength(1);
+    // The file's table lines less its header and delimiter rows.
+    expect(body.match(/<tr>/g)).toHaveLength(tableRows - 2);
+    expect(tableRows - 2).toBe(components);
+  });
+
+  it("leaves no Markdown syntax in what it renders outside the preformatted blocks", () => {
+    expect(outsidePre).not.toContain("](");
+    expect(outsidePre).not.toContain("**");
+    expect(outsidePre).not.toContain("`");
+    expect(outsidePre).not.toMatch(/^\s*\|/m);
   });
 });
