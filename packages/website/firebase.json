@@ -48,6 +48,12 @@
         "destination": "/docs/actions/car-setup/setup-brakes/",
         "type": 301
       }
+    ],
+    "rewrites": [
+      {
+        "source": "/api/usage/**",
+        "function": { "functionId": "usage", "region": "europe-west1" }
+      }
     ]
   }
 }
