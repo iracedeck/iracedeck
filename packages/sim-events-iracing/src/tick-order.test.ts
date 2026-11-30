@@ -715,8 +715,8 @@ describe("TICK_ORDER", () => {
       // Radar active, then a session change: the teardown, then session.changed.
       run(telemetry({ SessionState: SessionState.Racing, CarLeftRight: CarLeftRight.CarLeft }));
       run(telemetry({ SessionState: SessionState.Racing, CarLeftRight: CarLeftRight.CarLeft, SessionNum: 1 }));
-      // Radar active, then into a replay: the live view left, then the guard's
-      // entry teardown (#1759).
+      // Radar active, then into a replay: the live view left, first in its
+      // tick, then the guard's entry teardown (#1759).
       run(telemetry({ SessionNum: 1, CarLeftRight: CarLeftRight.CarLeft }));
       run(telemetry({ SessionNum: 1, CarLeftRight: CarLeftRight.CarLeft, IsReplayPlaying: true, IsOnTrack: false }));
       // Back in the car once the replay grace has run out, with a car
@@ -736,20 +736,43 @@ describe("TICK_ORDER", () => {
       expect(translatorStages.filter((s) => !matched.has(s))).toEqual([]);
     });
 
-    // The replay-entry teardown is the last thing its tick does — the guard
+    // A leave on the same tick as a session change (#1759, amended
+    // 2026-11-30): the leave first, then the teardown the change runs, then
+    // its session.changed, so a brief that change queues follows the scenario
+    // engine's live-view clear. The guard's own teardown then finds nothing
+    // left to close.
+    it("publishes the live-view leave ahead of a same-tick session change and its teardown", () => {
+      controller.tick(telemetry({ CarLeftRight: CarLeftRight.CarLeft }));
+      const { problems, matched } = checkControllerTickLog(
+        tickLog(
+          controller,
+          telemetry({ CarLeftRight: CarLeftRight.CarLeft, SessionNum: 1, IsReplayPlaying: true, IsOnTrack: false }),
+        ),
+      );
+
+      expect(problems).toEqual([]);
+      expect(matched.map((m) => m.stage)).toEqual([
+        LIVE_VIEW_LEFT,
+        "publishActiveStateTeardown (session change)",
+        "session.changed (session change)",
+      ]);
+    });
+
+    // The leave is the first row (#1759, amended 2026-11-30): nothing its tick
+    // publishes comes before it, the pre-guard events included. The
+    // replay-entry teardown is the last thing its tick does — the guard
     // returns right after it — so no later stage can bound it from above in a
-    // log, and the live view's return (#1759) never shares a tick with it.
-    // Their positions are pinned instead: the leave directly before the
-    // teardown, and the return directly after it and directly before the
-    // first pending row, the only slot left.
-    it("places the live-view leave, the replay-entry teardown and the live-view return directly before the live diffs", () => {
+    // log, and the live view's return never shares a tick with it. Their
+    // positions are pinned instead: the return directly after the teardown
+    // and directly before the first pending row, the only slot left.
+    it("places the live-view leave first, and the replay-entry teardown and the live-view return directly before the live diffs", () => {
       const left = TICK_ORDER.findIndex((s) => s.stage === LIVE_VIEW_LEFT);
       const teardown = TICK_ORDER.findIndex((s) => s.stage === "publishActiveStateTeardown (replay entry)");
       const returned = TICK_ORDER.findIndex((s) => s.stage === LIVE_VIEW_RETURNED);
       const firstPending = TICK_ORDER.findIndex((s) => s.via === "pending");
 
-      expect(left).toBeGreaterThan(0);
-      expect(teardown).toBe(left + 1);
+      expect(left).toBe(0);
+      expect(teardown).toBeGreaterThan(left);
       expect(returned).toBe(teardown + 1);
       expect(returned).toBe(firstPending - 1);
       expect(TICK_ORDER.slice(firstPending).every((s) => s.via === "pending")).toBe(true);

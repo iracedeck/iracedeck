@@ -121,6 +121,16 @@ const TEARDOWN_EVENTS = [
  * nothing (`diffTireTemps`, `diffFuelLaps`) are not listed.
  */
 export const TICK_ORDER: readonly TickStage[] = [
+  // The live view left (#1759): first in its tick, on the tick the replay
+  // guard's entry runs, so a line a pre-guard event below fires on that tick
+  // queues after the scenario engine's live-view clear, and what reacts to
+  // the entry teardown already knows the view was left.
+  {
+    stage: "sim.liveViewChanged (live view left)",
+    source: "translator.ts",
+    via: "direct",
+    events: ["sim.liveViewChanged"],
+  },
   // Pre-guard, published directly.
   { stage: "session.changed (fresh connect)", source: "translator.ts", via: "direct", events: ["session.changed"] },
   // `resetPerSessionState` runs the teardown before the session-change publish.
@@ -133,15 +143,7 @@ export const TICK_ORDER: readonly TickStage[] = [
   { stage: "session.changed (session change)", source: "translator.ts", via: "direct", events: ["session.changed"] },
   { stage: "diffStartCountdown", source: "diff/start-lights.ts", via: "direct", events: START_COUNTDOWN_EVENTS },
   { stage: "diffFirstOnTrack", source: "translator.ts", via: "direct", events: ["driver.firstOnTrack"] },
-  // The replay guard's entry edge; the tick returns right after it. The live
-  // view is announced as left first (#1759), so what reacts to the teardown
-  // already knows it.
-  {
-    stage: "sim.liveViewChanged (live view left)",
-    source: "translator.ts",
-    via: "direct",
-    events: ["sim.liveViewChanged"],
-  },
+  // The replay guard's entry teardown; the tick returns right after it.
   {
     stage: "publishActiveStateTeardown (replay entry)",
     source: "translator.ts",

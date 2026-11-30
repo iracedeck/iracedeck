@@ -1,8 +1,9 @@
 /**
  * The translator's two sim-state edges (issue #1759): `sim.pauseChanged`,
  * published from the controller's pause listener, and `sim.liveViewChanged`,
- * published on the replay guard's two edges — the leave before the entry
- * teardown, the return at the exit wipe ahead of the live batch.
+ * published on the replay guard's two edges — the leave first in its tick,
+ * before the pre-guard events and the entry teardown, the return at the exit
+ * wipe ahead of the live batch.
  *
  * The controller here is the `translator.test.ts` double: the SDK's own
  * `ReplayStateTracker` stepped before each tick, so the guard reads the real
@@ -19,6 +20,7 @@ import {
   type ReplaySeekHold,
   ReplayStateTracker,
   type SessionInfo,
+  SessionState,
   type TelemetryCallback,
   type TelemetryData,
   TrkLoc,
@@ -131,6 +133,12 @@ const PIT_LIMIT_SESSION = {
 } as unknown as SessionInfo;
 const SPEEDING = 30;
 
+/** A standing-start race, so the pre-start countdown (#829) runs. */
+const STANDING_START_RACE = {
+  SessionInfo: { Sessions: [{ SessionType: "Race" }] },
+  WeekendInfo: { WeekendOptions: { StandingStart: 1 } },
+} as unknown as SessionInfo;
+
 type Published = { event: string; data: unknown; telemetry: unknown; timestamp: number };
 
 describe("the translator's sim-state edges (issue #1759)", () => {
@@ -145,6 +153,7 @@ describe("the translator's sim-state edges (issue #1759)", () => {
     "pitSpeeding.started",
     "pitSpeeding.ended",
     "session.changed",
+    "startLight.countdown.raised",
   ];
 
   const events = (): string[] => published.map((p) => p.event);
@@ -290,6 +299,86 @@ describe("the translator's sim-state edges (issue #1759)", () => {
       controller.tick(telemetry(OUT_OF_CAR));
 
       expect(liveView()).toEqual([{ from: false, to: true }]);
+    });
+  });
+
+  // The leave is the first event of its tick (#1759, amended 2026-11-30): a
+  // line the pre-guard events fire on that tick then queues after the scenario
+  // engine's live-view clear and plays, as it would anywhere outside the car.
+  describe("sim.liveViewChanged → true, first in its tick", () => {
+    it("comes before a start-countdown mark raised on the same tick", () => {
+      controller.setSessionInfo(STANDING_START_RACE);
+      // The countdown's silent observation, then its ceiling, then the 90 s mark
+      // crossed on the very tick the driver climbs out.
+      controller.tick(telemetry({ SessionState: SessionState.GetInCar, SessionTimeRemain: 120 }));
+      controller.tick(telemetry({ SessionState: SessionState.GetInCar, SessionTimeRemain: 100 }));
+      published.length = 0;
+
+      controller.tick(telemetry({ SessionState: SessionState.GetInCar, SessionTimeRemain: 85, ...OUT_OF_CAR }));
+
+      expect(published.map((p) => [p.event, p.data])).toEqual([
+        ["sim.liveViewChanged", { from: false, to: true }],
+        ["startLight.countdown.raised", { seconds: 90 }],
+      ]);
+    });
+
+    it("comes before a same-tick session change, and before that change's own teardown", () => {
+      controller.tick(telemetry({ CarLeftRight: CarLeftRight.CarLeft }));
+      published.length = 0;
+
+      controller.tick(telemetry({ CarLeftRight: CarLeftRight.CarLeft, SessionNum: 1, ...OUT_OF_CAR }));
+
+      expect(published.map((p) => [p.event, p.data])).toEqual([
+        ["sim.liveViewChanged", { from: false, to: true }],
+        ["radar.changed", { from: "left", to: "clear" }],
+        ["session.changed", { from: 0, to: 1 }],
+      ]);
+    });
+
+    it("a tick whose frame throws after the leave publishes it once; the next tick runs the entry teardown without repeating it", () => {
+      controller.tick(telemetry({ CarLeftRight: CarLeftRight.CarLeft }));
+      published.length = 0;
+      const getSessionInfo = controller.getSessionInfo.bind(controller);
+
+      controller.getSessionInfo = () => {
+        throw new Error("session info broke");
+      };
+
+      expect(() => controller.tick(telemetry({ CarLeftRight: CarLeftRight.CarLeft, ...OUT_OF_CAR }))).toThrow(
+        "session info broke",
+      );
+      expect(published.map((p) => [p.event, p.data])).toEqual([["sim.liveViewChanged", { from: false, to: true }]]);
+
+      controller.getSessionInfo = getSessionInfo;
+      controller.tick(telemetry({ CarLeftRight: CarLeftRight.CarLeft, ...OUT_OF_CAR }));
+
+      expect(published.map((p) => [p.event, p.data])).toEqual([
+        ["sim.liveViewChanged", { from: false, to: true }],
+        ["radar.changed", { from: "left", to: "clear" }],
+      ]);
+    });
+
+    it("a leave whose tick threw before the guard is still answered by the return when the next tick is live", () => {
+      controller.tick(telemetry());
+      const getSessionInfo = controller.getSessionInfo.bind(controller);
+
+      controller.getSessionInfo = () => {
+        throw new Error("session info broke");
+      };
+
+      expect(() => controller.tick(telemetry(OUT_OF_CAR))).toThrow("session info broke");
+
+      controller.getSessionInfo = getSessionInfo;
+      // The connection drops and comes back straight into the car: the guard
+      // never ran its entry, yet the bus was told the view was left.
+      controller.tick(null, false);
+      controller.tick(telemetry());
+      controller.tick(telemetry());
+
+      expect(liveView()).toEqual([
+        { from: false, to: true },
+        { from: true, to: false },
+      ]);
     });
   });
 
