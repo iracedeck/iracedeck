@@ -127,6 +127,16 @@ function startTranslator(sessionPreset = "race"): { controller: MockSDKControlle
   return { controller, events };
 }
 
+/**
+ * Every catalog event but the sim-state family (issue #1759). Each bracketed
+ * run below publishes `sim.liveViewChanged` on its replay-mode bracket's two
+ * edges; that is the bookkeeping's, not the button's, so the recorders that
+ * assert what a button makes the translator decide leave the family out. The
+ * autofuel takeover's block, the bracket's reference, records the edges in
+ * place, and `replay-teardown.test.ts` pins them for every bracketed shortcut.
+ */
+const BUTTON_EVENT_NAMES = ALL_EVENT_NAMES.filter((name) => !name.startsWith("sim."));
+
 describe("SCENARIO_SHORTCUTS", () => {
   it("gives every shortcut a unique id", () => {
     const ids = SCENARIO_SHORTCUTS.map((s) => s.id);
@@ -636,6 +646,15 @@ describe('the "Autofuel takeover (replay)" shortcut (issue #474)', () => {
     return { controller, events };
   }
 
+  /**
+   * The bracket's live-view edges (issue #1759): the opening bracket leaves the
+   * live view and comes back before the run, and the teardown's does again
+   * after it. A replay-entry teardown event lands between the leave and the
+   * return, since the leave is published first.
+   */
+  const LIVE_VIEW_LEFT: Published = { event: "sim.liveViewChanged", data: { from: false, to: true } };
+  const LIVE_VIEW_BACK: Published = { event: "sim.liveViewChanged", data: { from: true, to: false } };
+
   const pressAt = steps.findIndex((s) => s.patch.PitSvFlags === PitSvFlags.FuelFill);
   const approachAt = steps.findIndex((s) => s.patch.PlayerTrackSurface === TrkLoc.AproachingPits);
   const takeoverAt = steps.findIndex((s) => s.patch.dpFuelAutoFillActive === 1);
@@ -715,10 +734,14 @@ describe('the "Autofuel takeover (replay)" shortcut (issue #474)', () => {
     runSequence(controller, press);
 
     expect(events).toEqual([
+      LIVE_VIEW_LEFT,
+      LIVE_VIEW_BACK,
       { event: "pitService.toggled", data: { service: "fuel", on: true } },
       { event: "pitLane.approaching", data: {} },
       { event: "pitService.readbackRequested", data: { reason: "entry" } },
       { event: "pitService.autoFuelSwitched", data: { on: true, refuel: false } },
+      LIVE_VIEW_LEFT,
+      LIVE_VIEW_BACK,
     ]);
   });
 
@@ -754,7 +777,14 @@ describe('the "Autofuel takeover (replay)" shortcut (issue #474)', () => {
 
     runSequence(controller, press);
 
-    expect(events).toEqual([...extra, ...BUTTON_EVENTS]);
+    expect(events).toEqual([
+      LIVE_VIEW_LEFT,
+      ...extra,
+      LIVE_VIEW_BACK,
+      ...BUTTON_EVENTS,
+      LIVE_VIEW_LEFT,
+      LIVE_VIEW_BACK,
+    ]);
     expect(events.filter((e) => e.event === "pitLane.exited")).toEqual([]);
     expect(events.filter((e) => e.event === "pitService.readbackRequested")).toHaveLength(1);
   });
@@ -799,7 +829,8 @@ describe('the "Autofuel takeover (replay)" shortcut (issue #474)', () => {
     runSequence(controller, press);
 
     expect(events).toEqual(firstPress);
-    expect(firstPress).toHaveLength(4);
+    expect(firstPress.filter((e) => e.event !== "sim.liveViewChanged")).toEqual(BUTTON_EVENTS);
+    expect(firstPress).toHaveLength(8);
   });
 });
 
@@ -1033,7 +1064,7 @@ describe('the "Nothing To Do (empty stop)" shortcut (issue #1180)', () => {
 
     const events: Published[] = [];
 
-    for (const name of ALL_EVENT_NAMES) {
+    for (const name of BUTTON_EVENT_NAMES) {
       getEventBus().subscribe(name, (ev) => events.push({ event: ev.event, data: ev.data }));
     }
 
@@ -1198,7 +1229,7 @@ describe("the two limiter-cut shortcuts (issue #1407)", () => {
 
     const events: Timed[] = [];
 
-    for (const name of ALL_EVENT_NAMES) {
+    for (const name of BUTTON_EVENT_NAMES) {
       getEventBus().subscribe(name, (ev) => events.push({ event: ev.event, data: ev.data, at: Date.now() }));
     }
 
@@ -1453,7 +1484,7 @@ describe("the incident-and-damage sequences behind a held Voice bus (issue #1211
 
     const events: Stamped[] = [];
 
-    for (const name of ALL_EVENT_NAMES) {
+    for (const name of BUTTON_EVENT_NAMES) {
       getEventBus().subscribe(name, (ev) => events.push({ event: ev.event, data: ev.data, timestamp: ev.timestamp }));
     }
 
@@ -1630,7 +1661,7 @@ describe('the "Crash into a full-course caution" shortcut (issue #1185)', () => 
 
     const events: (Published & { timestamp: number })[] = [];
 
-    for (const name of ALL_EVENT_NAMES) {
+    for (const name of BUTTON_EVENT_NAMES) {
       if (!WATCHED_PREFIXES.some((prefix) => name.startsWith(prefix))) continue;
 
       getEventBus().subscribe(name, (ev) => events.push({ event: ev.event, data: ev.data, timestamp: ev.timestamp }));

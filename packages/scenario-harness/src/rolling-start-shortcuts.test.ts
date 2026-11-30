@@ -90,16 +90,27 @@ function stepsOf(id: string): readonly TelemetryStep[] {
   return shortcutOf(id).telemetrySequence ?? [];
 }
 
-/** What one step did: the events the translator published during it, and its formation and lineup once it had run. */
+/**
+ * What one step did: the events the translator published during it, the
+ * live-view edges among them apart, and its formation and lineup once it had
+ * run.
+ */
 type StepTrace = {
   events: string[];
+  /**
+   * The `to` of each `sim.liveViewChanged` the step published (issue #1759):
+   * `true` where a replay-mode bracket opens, `false` where its exit grace runs
+   * out. They are left out of `events`, which this file reads as the
+   * formation's own decisions; the bracket test below pins them.
+   */
+  liveView: boolean[];
   formation: RollingStartFormation | null;
   lineup: PaceLineup | null;
   /** The fake clock when the step's patch landed. */
   at: number;
 };
 
-type Rig = { controller: MockSDKController; trace: StepTrace[]; events: string[] };
+type Rig = { controller: MockSDKController; trace: StepTrace[]; events: string[]; liveView: boolean[] };
 
 /**
  * The translator over the mock SDK, set up as a tester would before pressing:
@@ -107,7 +118,10 @@ type Rig = { controller: MockSDKController; trace: StepTrace[]; events: string[]
  * telemetry), connected, and seeded. Every event in the catalog is recorded
  * from then on, bar `driver.firstOnTrack` — the one-shot "first time in the
  * car" event no callout consumes, which whichever button first puts the
- * driver in the car emits.
+ * driver in the car emits — and the live-view edges (issue #1759), which go
+ * to `liveView`. A `sim.pauseChanged` stays in `events`, where it would fail
+ * the exact lists: nothing here can cause one, since this mock carries no
+ * `SessionTick`.
  */
 function startRig(sessionPreset: string | null = "race-oval", telemetryPreset: string | null = "hot-lap"): Rig {
   const controller = new MockSDKController({ onSubscriberError: "rethrow" });
@@ -124,13 +138,15 @@ function startRig(sessionPreset: string | null = "race-oval", telemetryPreset: s
   });
   controller.tickOnce();
 
-  const rig: Rig = { controller, trace: [], events: [] };
+  const rig: Rig = { controller, trace: [], events: [], liveView: [] };
 
   for (const name of ALL_EVENT_NAMES) {
-    if (name === "driver.firstOnTrack") continue;
+    if (name === "driver.firstOnTrack" || name === "sim.liveViewChanged") continue;
 
     getEventBus().subscribe(name, (ev) => rig.events.push(ev.event));
   }
+
+  getEventBus().subscribe("sim.liveViewChanged", (ev) => rig.liveView.push(ev.data.to));
 
   return rig;
 }
@@ -145,6 +161,7 @@ function drive(rig: Rig, steps: readonly TelemetryStep[]): void {
 
   for (const step of steps) {
     const before = rig.events.length;
+    const liveViewBefore = rig.liveView.length;
     const at = Date.now();
 
     rig.controller.mutateTelemetry(step.patch as TelemetryPatch);
@@ -157,6 +174,7 @@ function drive(rig: Rig, steps: readonly TelemetryStep[]): void {
 
     rig.trace.push({
       events: rig.events.slice(before),
+      liveView: rig.liveView.slice(liveViewBefore),
       formation: getRollingStartFormation(),
       lineup: getPaceLineup(),
       at,
@@ -450,6 +468,24 @@ describe('"Rolling Start → Formation (oval, two laps)"', () => {
     }
 
     expect(rig.events).toEqual([]);
+  });
+
+  it("publishes its bracket's live-view edges: left on the bracket's first step, back on the step whose hold outlasts the exit grace", () => {
+    // The formation bracket (issue #1759): replay mode on from its first step
+    // with a tick, off on its third, held past `REPLAY_EXIT_GRACE_MS`. Every
+    // live step after it publishes no edge.
+    const rig = startRig();
+
+    drive(rig, steps);
+
+    const closes = stepWhere(steps, "the bracket's close", (s) => s.patch.IsReplayPlaying === false);
+    const edges = rig.trace.flatMap((step, index) => step.liveView.map((to) => ({ to, index })));
+
+    expect(steps[0].patch.IsReplayPlaying).toBe(true);
+    expect(edges).toEqual([
+      { to: true, index: 0 },
+      { to: false, index: closes },
+    ]);
   });
 
   it("makes the translator publish the formation's seven events, each on the step that causes it, and nothing else", () => {
