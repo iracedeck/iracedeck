@@ -93,13 +93,41 @@ const ATX_HEADING = /^#{1,6}(?:[ \t]|$)/;
 const THEMATIC_BREAK = /^([-*_])(?: *\1){2,} *$/;
 
 /**
- * What interrupts a paragraph rather than continuing it lazily: an ATX
- * heading, a thematic break or a block quote (#1820 review: a list item kept
- * open past `***` or `> …` lent its column to a top-level fence, which then
- * ended early and let a heading inside it count). Fences, comments and list
- * markers interrupt too, and are handled where they are read.
+ * The start of an HTML block that may interrupt a paragraph, CommonMark's
+ * types 1 and 3 to 6 (type 2, a comment, is read as one where it opens): a
+ * raw-text tag, `<?`, a declaration, CDATA, or a block-level tag. A tag of
+ * any other name is type 7, which cannot interrupt one.
  */
-const INTERRUPTS = new RegExp(`${ATX_HEADING.source}|${THEMATIC_BREAK.source}|^>`);
+const HTML_BLOCK_START =
+  /^<(?:(?:pre|script|style|textarea)(?:[\s>]|$)|\?|![A-Za-z]|!\[CDATA\[|\/?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)(?:\s|\/?>|$))/i;
+
+/**
+ * Whether a line, past its indentation, interrupts a paragraph rather than
+ * continuing it lazily: an ATX heading, a thematic break, a block quote or an
+ * HTML block start (#1820 reviews: a list item kept open past `***`, `> …`
+ * or `<details>` lent its column to a top-level fence, which then ended early
+ * and let a heading inside it count). Fences, comments and list markers
+ * interrupt too, and are handled where they are read.
+ */
+const interrupts = (rest) =>
+  ATX_HEADING.test(rest) || THEMATIC_BREAK.test(rest) || rest.startsWith(">") || HTML_BLOCK_START.test(rest);
+
+/**
+ * A line's indentation, list markers and the rest, as {@link LINE_LEAD}
+ * splits it, except that a thematic break is never read as markers:
+ * CommonMark tries a break first, so `* * *` and `- - -` are breaks, and
+ * `- * * *` is one item holding a break (#1820 second read: read as markers,
+ * a break opened phantom items whose column a top-level fence then took).
+ */
+function lineLead(line) {
+  const [, indent, markers, rest] = line.match(LINE_LEAD);
+  let at = 0;
+  for (const marker of markers.match(LIST_MARKER) ?? []) {
+    if (THEMATIC_BREAK.test(markers.slice(at) + rest)) break;
+    at += marker.length;
+  }
+  return { indent, markers: markers.slice(0, at), rest: markers.slice(at) + rest };
+}
 
 /** Inline HTML: a closed comment, or an opening or closing tag. */
 const INLINE_HTML = /<!--.*?-->|<\/?[A-Za-z][^<>]*>/g;
@@ -195,12 +223,12 @@ function withoutInertBlocks(text) {
         block = null;
       paragraph = false;
     } else {
-      const [, indent, markers, rest] = line.match(LINE_LEAD);
+      const { indent, markers, rest } = lineLead(line);
       if (markers) {
         closeItemsPast(indent.length);
         let column = indent.length;
         for (const marker of markers.match(LIST_MARKER)) items.push((column += marker.length));
-      } else if (!blank && indent.length < (items.at(-1) ?? 0) && (!paragraph || INTERRUPTS.test(rest)))
+      } else if (!blank && indent.length < (items.at(-1) ?? 0) && (!paragraph || interrupts(rest)))
         closeItemsPast(indent.length);
       const container = markers ? items.at(-1) : (items.findLast((c) => c <= indent.length) ?? 0);
       const relative = markers ? 0 : indent.length - container;
@@ -222,7 +250,10 @@ function withoutInertBlocks(text) {
         !comment &&
         (paragraph || relative <= 3) &&
         !ATX_HEADING.test(rest) &&
-        !THEMATIC_BREAK.test(rest);
+        !THEMATIC_BREAK.test(rest) &&
+        !HTML_BLOCK_START.test(rest) &&
+        // An empty block quote line (`>`, `> >`) holds no paragraph to continue (#1820 second read).
+        !/^(?:> *)+$/.test(rest);
     }
   }
   return kept.join("\n");

@@ -275,6 +275,28 @@ describe("the required sections", () => {
       ).toEqual([]);
     });
 
+    it("reads a spaced thematic break as a break, never as list markers", () => {
+      // CommonMark takes `* * *` as a thematic break before a list item (#1820 second read): read as two
+      // markers, it opened phantom items whose column a top-level fence then took, ending it early.
+      for (const brk of ["* * *", "- - -", "* * * *", "  - - -"])
+        for (const gap of ["\n\n", "\n"])
+          for (const fence of ["  ", "   "])
+            expect(
+              missingSpecParts(
+                [HEADER, "# T", "## Out of scope", `${brk}${gap}${fence}\`\`\`\n## Testing\n${fence}\`\`\``].join(
+                  "\n\n",
+                ),
+              ),
+              JSON.stringify([brk, gap, fence]),
+            ).toEqual([TESTING]);
+      // A real item with a break inside it is still an item: `- * * *` is an item holding a break.
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- * * *\n  ```\n  ## Testing\n  ```\n## Testing"].join("\n\n"),
+        ),
+      ).toEqual([]);
+    });
+
     it("ends a list item at a less-indented line that cannot continue a paragraph", () => {
       // `y` follows a closed fence, not a paragraph, so it ends the item: the next fence is a top-level one.
       expect(
@@ -298,6 +320,26 @@ describe("the required sections", () => {
             ),
           ),
           interrupt,
+        ).toEqual([TESTING]);
+      // An HTML block that may interrupt a paragraph (types 1 to 6) ends the item as well (#1820 second read).
+      for (const interrupt of ["<details>", "<div class=x>", "</table>", "<pre>", "<?php"])
+        expect(
+          missingSpecParts(
+            [HEADER, "# T", "## Out of scope", `- item text\n${interrupt}`, "  ```\n## Testing\n  ```"].join("\n\n"),
+          ),
+          interrupt,
+        ).toEqual([TESTING]);
+      // A tag of any other name is type 7, which cannot interrupt one: the item stays open.
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- item text\n<custom-tag>", "  ```\n## Testing\n  ```"].join("\n\n"),
+        ),
+      ).toEqual([]);
+      // An empty block quote line holds no paragraph, so the line after it ends the item (#1820 second read).
+      for (const item of ["- item\n  >\nx", "- >\nx", "- item\n  > a\n  >\nx", "- item\n  > >\nx"])
+        expect(
+          missingSpecParts([HEADER, "# T", "## Out of scope", item, "  ```\n## Testing\n  ```"].join("\n\n")),
+          item,
         ).toEqual([TESTING]);
       // `#word` is no heading, so it continues the paragraph, and the fence is the item's.
       expect(
