@@ -770,9 +770,6 @@ importers:
       '@iracedeck/usage-data':
         specifier: workspace:*
         version: link:../usage-data
-      '@iracedeck/usage-report':
-        specifier: workspace:*
-        version: link:../usage-report
       semver:
         specifier: 7.8.6
         version: 7.8.6
@@ -786,6 +783,9 @@ importers:
       '@iracedeck/pi-components':
         specifier: workspace:*
         version: link:../pi-components
+      '@iracedeck/usage-report':
+        specifier: workspace:*
+        version: link:../usage-report
       '@tsconfig/node22':
         specifier: 22.0.7
         version: 22.0.7

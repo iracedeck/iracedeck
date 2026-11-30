@@ -37,13 +37,13 @@
     "@iracedeck/settings": "workspace:*",
     "@iracedeck/sim-events-iracing": "workspace:*",
     "@iracedeck/usage-data": "workspace:*",
-    "@iracedeck/usage-report": "workspace:*",
     "semver": "7.8.6",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@iracedeck/audio-assets": "workspace:*",
     "@iracedeck/pi-components": "workspace:*",
+    "@iracedeck/usage-report": "workspace:*",
     "@tsconfig/node22": "22.0.7",
     "@types/node": "26.6.11",
     "@types/semver": "7.8.0",
