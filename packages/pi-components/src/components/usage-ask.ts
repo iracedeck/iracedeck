@@ -20,6 +20,13 @@
  * idempotent. Like `ird-enable-feature` it reads settings on connect and on
  * every push, and NEVER in response to a DOM event (see that file for why).
  *
+ * `pi-components.js` is a `<head>` script, so this element connects while
+ * the page is still being parsed, when the settings-window bridge may not
+ * have installed its client yet (it does so on DOMContentLoaded). With no
+ * client then, the subscription and the first read wait for the page to be
+ * parsed, as `ird-usage-data` waits; the fragment is still the one read at
+ * connect.
+ *
  * Usage:
  * ```html
  * <ird-usage-ask></ird-usage-ask>
@@ -92,8 +99,11 @@ export class UsageAsk extends HTMLElement {
   private loadFragment = "";
   private shownSent = false;
   private container: HTMLDivElement | null = null;
+  /** The client subscribed to, so disconnect unsubscribes from that one. */
+  private client: SettingsClient | null = null;
 
   private readonly onGlobalSettings: GlobalSettingsHandler = (ev) => this.apply(ev?.payload?.settings ?? {});
+  private readonly onParsed = (): void => this.subscribe();
 
   connectedCallback(): void {
     if (this.connected) return;
@@ -103,13 +113,10 @@ export class UsageAsk extends HTMLElement {
     this.container = document.createElement("div");
     this.appendChild(this.container);
 
-    const client = settingsClient();
+    this.subscribe();
 
-    if (client) {
-      client.didReceiveGlobalSettings.subscribe(this.onGlobalSettings);
-      void client.getGlobalSettings().then((settings) => {
-        if (this.connected) this.apply(settings ?? {});
-      });
+    if (!this.client && document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", this.onParsed, { once: true });
     }
 
     this.render();
@@ -117,9 +124,26 @@ export class UsageAsk extends HTMLElement {
 
   disconnectedCallback(): void {
     this.connected = false;
-    settingsClient()?.didReceiveGlobalSettings.unsubscribe?.(this.onGlobalSettings);
+    document.removeEventListener("DOMContentLoaded", this.onParsed);
+    this.client?.didReceiveGlobalSettings.unsubscribe?.(this.onGlobalSettings);
+    this.client = null;
     this.container?.remove();
     this.container = null;
+  }
+
+  /** Subscribe to settings pushes and read them once; a no-op with no client yet, or once done. */
+  private subscribe(): void {
+    if (!this.connected || this.client) return;
+
+    const client = settingsClient();
+
+    if (!client) return;
+
+    this.client = client;
+    client.didReceiveGlobalSettings.subscribe(this.onGlobalSettings);
+    void client.getGlobalSettings().then((settings) => {
+      if (this.connected) this.apply(settings ?? {});
+    });
   }
 
   private apply(settings: Record<string, unknown>): void {

@@ -193,6 +193,79 @@ describe("ird-usage-ask", () => {
     });
   });
 
+  describe("a client that is not there while the page is parsed", () => {
+    let client: unknown;
+
+    beforeEach(() => {
+      // pi-components.js runs in <head>: the element upgrades mid-parse,
+      // before the settings-window bridge has installed its client.
+      Object.defineProperty(document, "readyState", { value: "loading", configurable: true });
+      const sdpi = (window as unknown as { SDPIComponents: { streamDeckClient?: unknown } }).SDPIComponents;
+      client = sdpi.streamDeckClient;
+      delete sdpi.streamDeckClient;
+    });
+
+    afterEach(() => {
+      delete (document as unknown as Record<string, unknown>).readyState;
+    });
+
+    const installClient = () => {
+      (window as unknown as { SDPIComponents: { streamDeckClient?: unknown } }).SDPIComponents.streamDeckClient =
+        client;
+    };
+
+    it("subscribes and reads once the page is parsed and the client is there", async () => {
+      const el = document.createElement("ird-usage-ask");
+      document.body.appendChild(el);
+      await Promise.resolve();
+
+      expect(card(el)).toBeNull();
+
+      installClient();
+      document.dispatchEvent(new Event("DOMContentLoaded"));
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(card(el)).not.toBeNull();
+      expect(handlers).toHaveLength(1);
+      expect(askShownFrames()).toHaveLength(1);
+    });
+
+    it("reads the fragment it was opened with, even though it reads settings later", async () => {
+      history.replaceState(null, "", "#getting-started");
+      const el = document.createElement("ird-usage-ask");
+      document.body.appendChild(el);
+      history.replaceState(null, "", "#general");
+
+      installClient();
+      document.dispatchEvent(new Event("DOMContentLoaded"));
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(card(el)).toBeNull();
+    });
+
+    it("gives up the wait when removed before the page is parsed", async () => {
+      const el = document.createElement("ird-usage-ask");
+      document.body.appendChild(el);
+      el.remove();
+
+      installClient();
+      document.dispatchEvent(new Event("DOMContentLoaded"));
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(handlers).toHaveLength(0);
+      expect(send).not.toHaveBeenCalled();
+    });
+  });
+
+  it("subscribes once, whatever the page's state when it connects", async () => {
+    await mount();
+
+    expect(handlers).toHaveLength(1);
+  });
+
   it("drops its content and its subscription when removed", async () => {
     const el = await mount();
 
