@@ -1000,8 +1000,43 @@ describe("sending (§5.6)", () => {
     h.sources.callout("spotter.clear");
     await h.advance(PAST_MIDNIGHT + SEND_CHECK_INTERVAL_MS);
 
-    expect(h.fetch.reports().map((e) => e.installReports.map((r) => r.date))).toEqual([[YESTERDAY], [TODAY]]);
+    // Under the fast clock the check read today as ended and sealed it before
+    // packing, as the minute tick would have; the day counted again after the
+    // correction is sealed at the real midnight and goes at the next check,
+    // not held back to the fast clock's 4 December.
+    expect(h.fetch.reports().map((e) => e.installReports.map((r) => r.date))).toEqual([[YESTERDAY, TODAY], [TODAY]]);
     expect(h.file().nextSendAt).toBe(Date.parse("2026-12-02T00:00:00Z"));
+  });
+
+  it("a check just after midnight seals the day that ended before it packs, so that day goes with it", async () => {
+    // Started 3 min 15 s before midnight with the minute timer on :45 and the
+    // first check (3 min + 30 s of jitter) at 00:00:15: the check comes
+    // before the minute tick that rolls the day.
+    const h = harness({
+      settings: ON,
+      start: Date.parse("2026-11-30T23:56:45Z"),
+      random: 0.05,
+      file: { installId: ID_A, queue: { installReports: [aSealedReport("2026-11-28", ID_A)], sessionReports: [] } },
+    });
+
+    await h.start();
+    h.sources.callout("spotter.clear");
+    await h.advance(3 * MINUTE_MS + 30_000);
+
+    expect(h.fetch.reports().map((e) => e.installReports.map((r) => r.date))).toEqual([["2026-11-28", TODAY]]);
+    expect(h.file().queue.installReports).toEqual([]);
+  });
+
+  it("control: a check under a wall clock set back a day seals nothing", async () => {
+    const h = harness({ settings: ON, file: { installId: ID_A } });
+
+    await h.start();
+    h.sources.callout("spotter.clear");
+    h.skew = -DAY_MS;
+    await h.usage.service._sendCheck();
+
+    expect(h.fetch.requests).toHaveLength(0);
+    expect(h.file().queue.installReports).toEqual([]);
   });
 
   it("an empty queue sends nothing and does not use up the day", async () => {

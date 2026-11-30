@@ -946,6 +946,12 @@ class Service implements UsageDataService {
         this.devSealToday();
       } else if (this.state.nextSendAt !== null && now < this.state.nextSendAt) {
         return;
+      } else {
+        // A day that has ended is sealed and queued before the pack: a check
+        // just after midnight can come before the minute tick that rolls it,
+        // and would otherwise use up the new day's one send without it. The
+        // seal refuses a day that is not before today (a clock set back).
+        this.recorder.rollIfDayChanged();
       }
 
       if (this.endpoint.kind === "none") {
