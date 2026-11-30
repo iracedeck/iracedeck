@@ -120,7 +120,7 @@ beforeAll(() => {
 
 describe("every audio owner stops its own sound at a pause (issue #1759)", () => {
   it("reads the play methods off IAudioService, so the scan is not vacuous", () => {
-    expect([...PLAYS].sort()).toEqual(expect.arrayContaining(["playOnChannel", "playVoiceSequence"]));
+    expect([...PLAYS].sort()).toEqual(expect.arrayContaining(["playOnChannel", "playOnChannelAtLevel"]));
     // The modules known to play: if none is found the scan reads nothing.
     expect([...scans].filter(([, s]) => s.plays).length).toBeGreaterThanOrEqual(5);
   });
