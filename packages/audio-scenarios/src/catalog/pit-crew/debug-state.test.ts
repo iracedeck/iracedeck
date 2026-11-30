@@ -137,9 +137,9 @@ const UNTOUCHED_FAMILIES = {
   flagAlerts: { furledRaisedSpoken: false },
   gaps: { lastGapCalloutAt: null },
   incidents: { lastIncidentPoints: null },
-  limiterCue: { registered: false, lastEdge: null, lastOutcome: null },
+  limiterCue: { registered: false, lastEdge: null, lastOutcome: null, simPaused: false },
   opponentPit: { pendingNearby: null },
-  pitExitCue: { registered: false, lastOutcome: null },
+  pitExitCue: { registered: false, lastOutcome: null, simPaused: false },
   pitSpeeding: { registered: false, ticking: false, episodeActive: false, simPaused: false },
   positionReadout: { lastPositionAnnouncedAt: 0, lastIntroAt: 0, lastSpokenPosition: 0, pendingIntro: null },
   qualifyingInvalidation: { lastAnnounced: null, approvedBurstTimestamp: null },
@@ -791,7 +791,7 @@ describe("the family readers", () => {
     expect(readRadarDebugState().registered).toBe(true);
     expect(readSpotterDebugState().registered).toBe(true);
     expect(readPitSpeedingDebugState().registered).toBe(true);
-    expect(readPitExitCueDebugState()).toEqual({ registered: true, lastOutcome: null });
+    expect(readPitExitCueDebugState()).toEqual({ registered: true, lastOutcome: null, simPaused: false });
 
     // The pit exit cue reports what its last edge did (#1161).
     bus.publishEvent("pitLane.exited");
@@ -800,7 +800,12 @@ describe("the family readers", () => {
 
     // So does the limiter cue (#1272): the off edge is recorded as the last edge
     // and leaves the engagement's outcome standing.
-    expect(readLimiterCueDebugState()).toEqual({ registered: true, lastEdge: null, lastOutcome: null });
+    expect(readLimiterCueDebugState()).toEqual({
+      registered: true,
+      lastEdge: null,
+      lastOutcome: null,
+      simPaused: false,
+    });
 
     bus.publishEvent("carControl.limiterToggled", { on: true });
 

@@ -29,6 +29,11 @@
  * unmuted when the Race Engineer master is off, the master check below is
  * load-bearing rather than defence in depth: without it the beep would play
  * with the engineer switched off.
+ *
+ * **A paused sim** (issue #1759, `sim.pauseChanged`): the pause edge stops
+ * `AudioChannel.Cue`, so a tone sounding at that instant is cut, and a `pitLane.exited`
+ * while the flag is set plays nothing. The two cues share the channel and
+ * each stops it, never relying on the other; the second stop is a no-op.
  */
 import { AudioChannel, getAudio } from "@iracedeck/audio-service";
 import type { IEventBus, SimEventOf } from "@iracedeck/event-bus";
@@ -97,7 +102,14 @@ export type PitExitCueDeps = {
  * event after registration.
  */
 export type PitExitCueOutcome =
-  "played" | "master-off" | "cue-off" | "not-in-car" | "left-the-world" | "playback-failed" | "playback-refused";
+  | "played"
+  | "sim-paused"
+  | "master-off"
+  | "cue-off"
+  | "not-in-car"
+  | "left-the-world"
+  | "playback-failed"
+  | "playback-refused";
 
 /** The telemetry fields the cue reads, as an envelope may (or may not) carry them. */
 type Snapshot = Pick<Partial<TelemetryData>, "IsOnTrack" | "PlayerTrackSurface">;
@@ -110,6 +122,8 @@ const DEFAULT_DEPS: PitExitCueDeps = {
 let deps: PitExitCueDeps = DEFAULT_DEPS;
 let registeredBus: IEventBus | null = null;
 let lastOutcome: PitExitCueOutcome | null = null;
+/** The sim's clock has stopped (issue #1759), from `sim.pauseChanged` alone. */
+let simPaused = false;
 
 /**
  * The envelope's telemetry — the snapshot of the very tick whose `OnPitRoad`
@@ -168,6 +182,13 @@ function leftTheWorld(snapshot: Snapshot | null): boolean {
 }
 
 function handleExited(event: SimEventOf<"pitLane.exited">): void {
+  if (simPaused) {
+    lastOutcome = "sim-paused";
+    deps.logger?.debug("Pit exit cue skipped: the sim is paused");
+
+    return;
+  }
+
   // Read live at the event, never captured at registration, so a toggle takes
   // effect on the next pit exit with no push path from the settings listener.
   if (!deps.getMasterEnabled()) {
@@ -220,6 +241,26 @@ function handleExited(event: SimEventOf<"pitLane.exited">): void {
   deps.logger?.info("Pit exit cue played");
 }
 
+/**
+ * `sim.pauseChanged` (issue #1759): the pause stops the channel this cue plays
+ * on, and the flag keeps a pit exit while paused silent.
+ */
+function handlePauseChanged(event: SimEventOf<"sim.pauseChanged">): void {
+  if (event.data.to === simPaused) return;
+
+  simPaused = event.data.to;
+
+  if (!simPaused) return;
+
+  // Caught as the play is: `getAudio()` throws when the audio service is not
+  // initialised, and the flag is already set.
+  try {
+    getAudio().stopChannel(AudioChannel.Cue);
+  } catch (err) {
+    deps.logger?.debug(`Pit exit cue stop failed: ${String(err)}`);
+  }
+}
+
 export function registerPitExitCueEngine(bus: IEventBus, nextDeps: PitExitCueDeps): void {
   if (registeredBus !== null) {
     if (registeredBus !== bus) {
@@ -236,6 +277,7 @@ export function registerPitExitCueEngine(bus: IEventBus, nextDeps: PitExitCueDep
   deps = nextDeps;
   registeredBus = bus;
   bus.subscribe("pitLane.exited", handleExited);
+  bus.subscribe("sim.pauseChanged", handlePauseChanged);
 }
 
 /** @internal Exported for test isolation only. */
@@ -243,13 +285,19 @@ export function _resetPitExitCueEngine(): void {
   deps = DEFAULT_DEPS;
   registeredBus = null;
   lastOutcome = null;
+  simPaused = false;
 }
 
 /**
  * This file's module state, for the Telemetry Snapshot (issue #1387). A pure
  * read, and safe before `registerPitExitCueEngine`. The bus is reported as
- * `registered`; `deps` is closures and a logger and is left out.
+ * `registered`; `deps` is closures and a logger and is left out. `simPaused`
+ * is this engine's own view of `sim.pauseChanged` (issue #1759).
  */
-export function readPitExitCueDebugState(): { registered: boolean; lastOutcome: PitExitCueOutcome | null } {
-  return { registered: registeredBus !== null, lastOutcome };
+export function readPitExitCueDebugState(): {
+  registered: boolean;
+  lastOutcome: PitExitCueOutcome | null;
+  simPaused: boolean;
+} {
+  return { registered: registeredBus !== null, lastOutcome, simPaused };
 }

@@ -88,6 +88,19 @@ function toggle(on: boolean, telemetry: unknown): void {
 const engage = (...args: [telemetry?: unknown]): void => toggle(true, args.length === 0 ? IN_CAR : args[0]);
 const disengage = (): void => toggle(false, IN_CAR);
 
+/**
+ * Publish `sim.pauseChanged` (issue #1759) through the recording fake. The
+ * fake's handler type is this file's event; the engine's pause handler reads
+ * only `data`.
+ */
+function setPaused(to: boolean): void {
+  const event = { event: "sim.pauseChanged", timestamp: 0, telemetry: null, data: { from: !to, to } };
+
+  for (const handler of Array.from(handlers.get("sim.pauseChanged") ?? [])) {
+    handler(event as unknown as SimEventOf<"carControl.limiterToggled">);
+  }
+}
+
 let masterEnabled = true;
 let cueEnabled = true;
 
@@ -162,7 +175,12 @@ describe("limiter cue engine", () => {
       engage();
 
       expect(logger.info).toHaveBeenCalledWith("Limiter cue played");
-      expect(readLimiterCueDebugState()).toEqual({ registered: true, lastEdge: "on", lastOutcome: "played" });
+      expect(readLimiterCueDebugState()).toEqual({
+        registered: true,
+        lastEdge: "on",
+        lastOutcome: "played",
+        simPaused: false,
+      });
     });
   });
 
@@ -316,11 +334,75 @@ describe("limiter cue engine", () => {
     });
   });
 
+  // Issue #1759: the sim's clock stopped.
+  describe("a paused sim", () => {
+    it("stops the Cue channel on the pause edge, so a beep sounding then is cut", () => {
+      register();
+      engage();
+
+      setPaused(true);
+
+      expect(hoisted.audio.stopChannel).toHaveBeenCalledExactlyOnceWith(AudioChannel.Cue);
+      expect(readLimiterCueDebugState().simPaused).toBe(true);
+    });
+
+    it("an engagement while paused plays nothing and says why", () => {
+      register();
+      setPaused(true);
+
+      engage();
+
+      expect(hoisted.audio.playOnChannel).not.toHaveBeenCalled();
+      expect(readLimiterCueDebugState()).toMatchObject({ lastEdge: "on", lastOutcome: "sim-paused" });
+      expect(logger.debug).toHaveBeenCalledWith("Limiter cue skipped: the sim is paused");
+    });
+
+    it("plays again on the first engagement after the resume", () => {
+      register();
+      setPaused(true);
+      engage();
+      setPaused(false);
+
+      engage();
+
+      expect(hoisted.audio.playOnChannel).toHaveBeenCalledExactlyOnceWith(AudioChannel.Cue, LIMITER_ON_CLIP);
+      expect(readLimiterCueDebugState()).toMatchObject({ lastOutcome: "played", simPaused: false });
+    });
+
+    it("a resume, or a repeated pause, stops nothing more", () => {
+      register();
+      setPaused(false);
+      setPaused(true);
+      setPaused(true);
+
+      expect(hoisted.audio.stopChannel).toHaveBeenCalledTimes(1);
+    });
+
+    it("a stop that throws does not escape the handler, and the cue stays paused", () => {
+      register();
+      hoisted.getAudio.mockImplementation(() => {
+        throw new Error("Audio service not initialized");
+      });
+
+      expect(() => setPaused(true)).not.toThrow();
+      expect(logger.debug).toHaveBeenCalledWith(expect.stringContaining("Limiter cue stop failed"));
+      expect(readLimiterCueDebugState().simPaused).toBe(true);
+    });
+
+    it("a reset clears the flag", () => {
+      register();
+      setPaused(true);
+      _resetLimiterCueEngine();
+
+      expect(readLimiterCueDebugState().simPaused).toBe(false);
+    });
+  });
+
   describe("registration", () => {
-    it("subscribes to carControl.limiterToggled only", () => {
+    it("subscribes to carControl.limiterToggled and sim.pauseChanged only", () => {
       register();
 
-      expect([...handlers.keys()]).toEqual(["carControl.limiterToggled"]);
+      expect([...handlers.keys()]).toEqual(["carControl.limiterToggled", "sim.pauseChanged"]);
     });
 
     it("is silent before registration: nothing subscribes", () => {
@@ -347,13 +429,23 @@ describe("limiter cue engine", () => {
     });
 
     it("reads as unregistered with no outcome before registration and after a reset", () => {
-      expect(readLimiterCueDebugState()).toEqual({ registered: false, lastEdge: null, lastOutcome: null });
+      expect(readLimiterCueDebugState()).toEqual({
+        registered: false,
+        lastEdge: null,
+        lastOutcome: null,
+        simPaused: false,
+      });
 
       register();
       engage();
       _resetLimiterCueEngine();
 
-      expect(readLimiterCueDebugState()).toEqual({ registered: false, lastEdge: null, lastOutcome: null });
+      expect(readLimiterCueDebugState()).toEqual({
+        registered: false,
+        lastEdge: null,
+        lastOutcome: null,
+        simPaused: false,
+      });
     });
   });
 });
