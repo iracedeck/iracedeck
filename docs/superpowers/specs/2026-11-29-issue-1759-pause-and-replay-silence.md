@@ -50,7 +50,7 @@ export interface SimPauseSource {
 }
 ```
 
-`SDKController` and the harness's `MockSDKController` both declare `implements SimPauseSource`, and the translator types its use by it (`initializeSimEventsIracing` reads the pause through a `SimPauseSource`-typed reference to the controller it is handed), so the harness's `as unknown as SDKController` cast cannot hide a mock that lacks the member.
+`SDKController` declares `implements SimPauseSource`. The translator reads the controller through #1862's `TranslatorController` (`packages/sim-events-iracing/src/translator-controller.ts`, a `Pick` of `SDKController` and the one place a member the translator calls is added), so `onPauseChange` is added to that `Pick`; `MockSDKController` already `implements TranslatorController`, so a mock that lacks the member fails `pnpm typecheck`. `SimPauseSource` stays as a named type the `Pick` is intersected with. (Amended 2026-11-30 after #1862, which removed the harness cast this paragraph once guarded against.)
 
 The order on a poll is fixed. A resume is told to the listeners before the subscribers hear the advancing tick, so everything that tick publishes comes after the resume. A pause is told on the poll that crosses the threshold, before that poll's re-delivery when there is one. A disconnect while paused tells the listeners "running" before the `connection-lost` boundary and before the subscribers hear `null`.
 
@@ -214,7 +214,7 @@ Two captures settle all of it:
   - its `CLAUDE.md`.
 - `@iracedeck/event-bus`: the two events and their doc comments, and `event-catalog.test.ts`. A published contract, so the review is `xhigh`.
 - `@iracedeck/sim-events-iracing`:
-  - `translator.ts` (the pause listener typed by `SimPauseSource`, both live-view edges and their order);
+  - `translator.ts` (the pause listener reached through `TranslatorController`, both live-view edges and their order);
   - the two `TICK_ORDER` rows and the translator-sites test in `tick-order.test.ts`;
   - its `CLAUDE.md`.
 - `@iracedeck/audio-scenarios`:
@@ -228,7 +228,7 @@ Two captures settle all of it:
 - `@iracedeck/race-engineer-wiring`: no new dependency, since every owner reads the bus it is registered with. `wire-race-engineer.test.ts` gains a check that a `sim.pauseChanged` on the wired bus reaches the engine.
 - `@iracedeck/scenario-harness`:
   - `src/event-names.ts` templates for both events;
-  - `MockSDKController` declares `implements SimPauseSource` over the real `PauseStateTracker`, stepped on each mock tick;
+  - `MockSDKController` (already `implements TranslatorController`) gains `onPauseChange` over the real `PauseStateTracker`, stepped on each mock tick;
   - a **Pause sim** / **Resume sim** control that freezes the mock's `SessionTick` while it keeps ticking, so the real rule decides;
   - a live-view shortcut that queues a line behind a playing one and then sets `IsReplayPlaying`, and one that queues the race result behind a lap time before it;
   - heard tests for both.
@@ -247,7 +247,7 @@ Two captures settle all of it:
 - A hold while the live view is off, and cancelling armed delay timers at the edge (decision 7).
 - `AudioChannel.Feedback`.
 - A setting to turn any of this off.
-- Narrowing the translator's controller parameter. `initializeSimEventsIracing` takes a whole `SDKController`, though it uses a handful of members, which is why the harness passes its mock `as unknown as SDKController`; `SimPauseSource` closes that hole for the pause only. Typing the whole parameter by the members the translator reads is pre-existing and is a named follow-up: "Type `initializeSimEventsIracing`'s controller by the interface it reads, so the harness mock needs no cast".
+- Narrowing the translator's controller parameter: done in #1862 (`TranslatorController`), which lands before this issue.
 
 ## Testing
 
@@ -267,7 +267,7 @@ Two captures settle all of it:
   - a pause is told before a null read's re-delivery;
   - a disconnect while paused tells "running" before `connection-lost` and before the subscribers' `null`;
   - a listener's throw is reported under its own id and stops nothing.
-- A type-level check that `SDKController` and `MockSDKController` both satisfy `SimPauseSource`.
+- A type-level check that `TranslatorController` includes `onPauseChange` and that `SDKController` satisfies `SimPauseSource`; the mock is held to it by `implements TranslatorController`.
 
 **Unit, translator:**
 
