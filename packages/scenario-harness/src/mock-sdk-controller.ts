@@ -472,9 +472,12 @@ export class MockSDKController implements TranslatorController {
     this.stepSessionClock();
     this.stepReplayState();
 
-    const pauseHeld = this.stepPauseState();
+    const { held: pauseHeld, endedPauseOutOfView } = this.stepPauseState();
 
-    if (this.repeatsDeliveredTick()) {
+    // As the real controller does, the tick that ended a pause by leaving the
+    // live view passes the dedupe, so the translator publishes the leave and
+    // its teardown with the clock still held (#1759).
+    if (this.repeatsDeliveredTick() && !endedPauseOutOfView) {
       throwHeld(pauseHeld);
 
       return;
@@ -542,15 +545,17 @@ export class MockSDKController implements TranslatorController {
   /**
    * Steps the pause state with this tick's snapshot, in the view the replay
    * state's step just read (the real controller's order), or resets it while
-   * disconnected, and tells the listeners of a change.
+   * disconnected, and tells the listeners of a change. Answers whether the
+   * step ended a pause by leaving the live view, which passes the dedupe.
    */
-  private stepPauseState(): HeldError {
+  private stepPauseState(): { held: HeldError; endedPauseOutOfView: boolean } {
     const nowMs = Date.now();
+    const live = !this.replayState.read(nowMs).inReplay;
     const edge: PauseEdge | null = this.isConnected
-      ? this.pauseState.step(this.telemetry, nowMs, !this.replayState.read(nowMs).inReplay)
+      ? this.pauseState.step(this.telemetry, nowMs, live)
       : this.pauseState.reset(nowMs);
 
-    if (edge === null) return undefined;
+    if (edge === null) return { held: undefined, endedPauseOutOfView: false };
 
     this.logger.info(edge.paused ? "Mock SDK: sim paused" : "Mock SDK: sim running again");
 
@@ -559,7 +564,7 @@ export class MockSDKController implements TranslatorController {
     // The UI shows the rule's verdict beside the Pause sim button.
     this.broadcastState();
 
-    return held;
+    return { held, endedPauseOutOfView: this.isConnected && !edge.paused && !live };
   }
 
   /**

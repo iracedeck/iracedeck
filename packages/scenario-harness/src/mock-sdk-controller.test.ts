@@ -747,18 +747,39 @@ describe("MockSDKController", () => {
         expect(controller.getState()).toMatchObject({ simClockPaused: true, simPaused: false });
       });
 
-      it("a pause ends on a replay-view tick whose clock is still held, and no subscriber hears that frozen tick", () => {
+      it("a pause ends on a replay-view tick whose clock is still held, and the subscribers hear that frozen tick once, after it", () => {
         const { controller, log } = clocked();
+        const flags: Array<boolean | undefined> = [];
 
+        controller.subscribe("flags", (telemetry) => flags.push(telemetry?.IsReplayPlaying));
         controller.setSimClockPaused(true);
         tickFor(controller, SIM_PAUSE_THRESHOLD_MS);
         log.length = 0;
+        flags.length = 0;
 
         controller.mutateTelemetry({ IsReplayPlaying: true });
         controller.tickOnce();
 
-        expect(log).toEqual(["running"]);
+        // The real controller's dedupe bypass: the read that ends a pause by
+        // leaving the view reaches the translator, so it can publish the leave.
+        expect(log).toEqual(["running", "tick 1"]);
+        expect(flags).toEqual([true]);
         expect(controller.getPauseState().paused).toBe(false);
+
+        // Still held: the dedupe holds again.
+        tickFor(controller, 1_000);
+        expect(log).toEqual(["running", "tick 1"]);
+      });
+
+      it("control: a held-clock tick that leaves the view while running reaches no subscriber, as before", () => {
+        const { controller, log } = clocked();
+
+        controller.setSimClockPaused(true);
+        controller.mutateTelemetry({ IsReplayPlaying: true });
+        controller.tickOnce();
+        tickFor(controller, 1_000);
+
+        expect(log).toEqual([]);
       });
 
       it("back in the live view, the clock still held, the pause comes half a second after the view returns", () => {
