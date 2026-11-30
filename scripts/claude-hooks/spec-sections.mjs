@@ -91,6 +91,8 @@ const LIST_MARKER = /(?:[-+*]|\d{1,9}[.)]) +/g;
 /** An ATX heading's opening run, and a thematic break, read on a line past its indentation. */
 const ATX_HEADING = /^#{1,6}(?:[ \t]|$)/;
 const THEMATIC_BREAK = /^([-*_])(?: *\1){2,} *$/;
+/** A setext heading's underline, read on a line past its indentation. */
+const SETEXT_UNDERLINE = /^(?:=+|-+) *$/;
 
 /**
  * The start of an HTML block that may interrupt a paragraph, CommonMark's
@@ -253,7 +255,18 @@ function withoutInertBlocks(text) {
         !THEMATIC_BREAK.test(rest) &&
         !HTML_BLOCK_START.test(rest) &&
         // An empty block quote line (`>`, `> >`) holds no paragraph to continue (#1820 second read).
-        !/^(?:> *)+$/.test(rest);
+        !/^(?:> *)+$/.test(rest) &&
+        // A setext underline under paragraph text makes it a heading, which leaves no
+        // paragraph either, but only where it is not lazy: indented to the innermost
+        // item, since an underline cannot be a lazy line, and below that it is the
+        // paragraph's text (#1820 second read, an overruled decline).
+        !(
+          paragraph &&
+          !markers &&
+          indent.length >= (items.at(-1) ?? 0) &&
+          relative <= 3 &&
+          SETEXT_UNDERLINE.test(rest)
+        );
     }
   }
   return kept.join("\n");

@@ -341,6 +341,26 @@ describe("the required sections", () => {
           missingSpecParts([HEADER, "# T", "## Out of scope", item, "  ```\n## Testing\n  ```"].join("\n\n")),
           item,
         ).toEqual([TESTING]);
+      // A setext underline indented into the item makes its text a heading, so no paragraph is left
+      // to continue and the next unindented line ends the item (#1820 second read, overruled decline).
+      for (const underline of ["  ===", "  =", "  --", "     ==="])
+        expect(
+          missingSpecParts(
+            [HEADER, "# T", "## Out of scope", `- item text\n${underline}\ntext\n  \`\`\`\n## Testing\n  \`\`\``].join(
+              "\n\n",
+            ),
+          ),
+          underline,
+        ).toEqual([TESTING]);
+      // At column 0 it is lazy: a setext underline cannot be a lazy line, so `===` is paragraph text
+      // and the item, with its fence, stays open until `## Testing` ends it.
+      for (const gap of ["\n\n", "\n"])
+        expect(
+          missingSpecParts(
+            [HEADER, "# T", "## Out of scope", `- item text\n===${gap}  \`\`\`\n## Testing\n  \`\`\``].join("\n\n"),
+          ),
+          JSON.stringify(gap),
+        ).toEqual([]);
       // `#word` is no heading, so it continues the paragraph, and the fence is the item's.
       expect(
         missingSpecParts(
