@@ -161,6 +161,12 @@ Two things keep the radio from falling behind. A newer call replaces a waiting o
 
 A call cut short by a more urgent one, such as the spotter calling a car alongside, is picked up again afterwards only within that same limit, counted from its moment rather than from the cut. The [session-start](#session-start) and [race-start](#race-start) briefs are not repeated at all once cut short.
 
+## Pausing iRacing and leaving the car
+
+Pause iRacing and everything iRaceDeck plays for the race stops within about half a second: the Race Engineer, the spotter, the radar and the pit beeps. A line the pause cuts off is dropped, not finished after you unpause, and so is every call that was waiting its turn. What you ask for yourself still plays while paused: a key's spoken acknowledgment, a [Session Info](/docs/actions/display-session/session-info/) readout and the Test buttons. When you unpause, the radar and the [pit road speeding](#pit-road-speeding) beeper come back at once if a car is still alongside or you are still over the limit, the spotter's reminder follows after its usual interval, and the engineer says nothing about the pause.
+
+Opening a replay or getting out of the car lets the line being said finish, then drops the calls that were still waiting, since they were about the car you just left. A finished result is the exception: a lap time or the [race result](#race-end-final-result) still waiting for the radio plays after it, so climbing out while the last lap's time is being read does not lose the result. The briefs and the start countdown that play while you sit in the garage are not affected.
+
 ## Start Lights
 
 On a **standing start** the Race Engineer walks you through the gantry sequence so you can keep your eyes on the lights and your hands on the wheel. The moment the gantry shows its ready state the engineer says *"Lights. Get ready to go."*, and *"Go, go, go!"* the instant the lights drop and the race is live. Both calls are **critical and interrupt** any chatter in progress so nothing buries them at the most time-sensitive moment. (Nothing is spoken when the lights go solid red — by then the start is moments away and a callout would land too late to act on.)
