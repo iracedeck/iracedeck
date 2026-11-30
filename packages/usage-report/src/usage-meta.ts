@@ -6,11 +6,17 @@
  * member. Metadata can narrow, or widen to a closed list; it can never admit
  * a free string.
  *
- * Misspelling is a compile error, not a silently ignored annotation: the
- * helpers are the only way to write a directive (its type carries a brand no
- * literal can satisfy), and `GlobalMeta` is augmented so a hand-written
- * `iracedeckUsage` key must be one. At runtime the reader fails closed: a
- * malformed directive under the key reads as `never`.
+ * A misspelt helper is a compile error, not a silently ignored annotation, and
+ * the directive's type carries a brand no literal can satisfy, so code that
+ * holds a `UsageDirective` got it from a helper or from {@link readUsageMeta}.
+ * At runtime the reader fails closed: anything under the key that is not a
+ * well-formed directive (a misspelt kind, a closed list with a non-slug)
+ * reads as `never`, so a hand-written annotation can only narrow.
+ *
+ * `GlobalMeta` is deliberately not augmented with the key: a `declare module
+ * "zod"` block is a module reference `scripts/cross-package-reach.test.mjs`
+ * cannot follow, and the runtime check already makes a hand-written
+ * directive harmless.
  */
 import { z } from "zod";
 
@@ -28,13 +34,6 @@ export type UsageDirective =
 
 /** What `.meta()` takes from a helper. */
 export type UsageMeta = { readonly [USAGE_META_KEY]: UsageDirective };
-
-declare module "zod" {
-  interface GlobalMeta {
-    /** The type rule's directive (`@iracedeck/usage-report`'s `usageMeta`). */
-    readonly iracedeckUsage?: UsageDirective;
-  }
-}
 
 /** A directive's runtime shape; the brand exists only in the type. */
 function directive(value: { kind: "never" } | { kind: "closed-output"; values: readonly string[] }): UsageMeta {

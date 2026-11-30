@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { readUsageMeta, USAGE_META_KEY, usageMeta } from "./usage-meta.js";
+import { readUsageMeta, USAGE_META_KEY, type UsageDirective, usageMeta } from "./usage-meta.js";
 
 describe("usageMeta", () => {
   it("writes a never directive under the one key", () => {
@@ -67,13 +67,28 @@ describe("readUsageMeta", () => {
     expect(readUsageMeta(schema)).toEqual({ kind: "never" });
   });
 
-  it("makes a hand-written or misspelt annotation a compile error", () => {
+  it("makes a misspelt helper or a forged directive a compile error", () => {
     // Never called: the body exists for the type checker, which `pnpm typecheck` runs over this file.
-    const compileOnly = (): void => {
-      // @ts-expect-error -- a literal cannot carry the brand only the helpers' directives have
-      z.boolean().meta({ iracedeckUsage: { kind: "never" } });
+    const compileOnly = (): UsageDirective => {
       // @ts-expect-error -- there is no such helper
       usageMeta.nevr();
+      // @ts-expect-error -- a literal cannot carry the brand only the helpers' directives have
+      const forged: UsageDirective = { kind: "never" };
+
+      return forged;
+    };
+
+    expect(compileOnly).toBeTypeOf("function");
+  });
+
+  it("honours a well-formed hand-written directive only as far as it narrows or names slugs", () => {
+    const handWritten = z.string().meta({ [USAGE_META_KEY]: { kind: "closed-output", values: ["a"] } });
+
+    expect(readUsageMeta(handWritten)).toEqual({ kind: "closed-output", values: ["a"] });
+  });
+
+  it("refuses a closed list given as a single value at compile time", () => {
+    const compileOnly = (): void => {
       // @ts-expect-error -- closedOutput takes a list, not a single value
       usageMeta.closedOutput("always");
     };
