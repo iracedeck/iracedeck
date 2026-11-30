@@ -14,7 +14,8 @@
  * `GlobalSettingsSchema`).
  */
 import type { IDeckEvent } from "@iracedeck/deck-core";
-import { describeContext, type UsageActionDescriptor, usageKeyOf } from "@iracedeck/usage-data";
+import { type UsageActionDescriptor, usageKeyOf } from "@iracedeck/usage-data";
+import { describeContext } from "@iracedeck/usage-data/testing";
 import {
   closedValuesAt,
   MAX_REPORTABLE_NUMBER_RANGE,

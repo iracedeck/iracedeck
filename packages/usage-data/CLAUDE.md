@@ -18,6 +18,7 @@ It reads the rest of the plugin through two interfaces it declares, so it import
 - `usage-file.ts` — `usage-data.json`: `UsageFileSchema`, `resolveUsageDataPath`, `usageFileProblem` (the store's `validate`), the field-by-field `parseUsageFile`, retired-id pruning (`retireId`, `pruneRetiredIds`).
 - `queue.ts` — the sealed queue: `applyQueueCaps` (8 days, 100 sessions), `packEnvelope`, `removeSent`. `sender.ts` — `resolveUsageEndpoint`, `createUsageSender` and its `SendOutcome`s. `dev-send-now.ts` — `resolveDevSendNow`, the development seal-and-send-now switch.
 - `settings-port.ts` — `UsageSettingsPort` and `globalSettingsPort`; `scheduler.ts` — the injected `UsageScheduler` (real timers `unref`'d); `version.ts` — `isDevVersion`, `isNewerVersion` (SemVer precedence, no `semver` dependency).
+- `index.ts` — the barrel is only what the plugin consumes: `createUsageData`, `resolveUsageDataPath`, `withUsageCounting`, `usageKeyOf` and the types `UsageData`, `UsageDataService`, `UsageSim`, `UsageSources`, `UsageActionDescriptor` (`testing.test.ts` pins the values). This package's tests import modules directly. `testing.ts` is `@iracedeck/usage-data/testing`: `describeContext`, for `iracing-actions`' catalog test.
 - `usage-fakes.test-support.ts`, `usage-service-fakes.test-support.ts` — the fake clock, `UsageSim`, scheduler, settings port, sources, fetch and sealed reports the tests share; not exported.
 
 ## Invariants
