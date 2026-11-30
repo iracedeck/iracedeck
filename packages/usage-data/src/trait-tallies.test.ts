@@ -142,4 +142,52 @@ describe("TraitTalliesSchema", () => {
   it("control: one record per date parses", () => {
     expect(TraitTalliesSchema.safeParse({ days: [day("2026-11-29"), day(DAY)] }).success).toBe(true);
   });
+
+  it.each(["2026-11-31", "2026-02-29", "2026-13-01", "2026-00-10"])(
+    "refuses a day dated %s, no calendar date",
+    (date) => {
+      expect(TraitTalliesSchema.safeParse({ days: [{ ...day(DAY), date }] }).success).toBe(false);
+    },
+  );
+
+  it("control: a leap day in a leap year parses", () => {
+    expect(TraitTalliesSchema.safeParse({ days: [{ ...day(DAY), date: "2028-02-29" }] }).success).toBe(true);
+  });
+
+  describe("a day whose counts cannot come from tallying its sessions", () => {
+    // One session tallied: at most one race length and one event type, and
+    // exactly one of solo or team.
+    const one = (): TraitTallies["days"][number] => tallyAll([session()]).days[0];
+
+    it("refuses more race lengths than sessions, which would read one race as a trait", () => {
+      const bad = { ...one(), raceLength: { sprint: 5, mid: 0, endurance: 0 } };
+
+      expect(TraitTalliesSchema.safeParse({ days: [bad] }).success).toBe(false);
+    });
+
+    it("refuses more event types than sessions", () => {
+      const bad = { ...one(), eventMix: { official: 1, league: 1, hosted: 0, ai: 0 } };
+
+      expect(TraitTalliesSchema.safeParse({ days: [bad] }).success).toBe(false);
+    });
+
+    it.each([
+      ["more", { solo: 1, team: 1 }],
+      ["fewer", { solo: 0, team: 0 }],
+    ])("refuses %s solo and team sessions than sessions", (_name, team) => {
+      expect(TraitTalliesSchema.safeParse({ days: [{ ...one(), team }] }).success).toBe(false);
+    });
+
+    it("control: every day the tally writes parses, a practice and a test session among them", () => {
+      const tallies = tallyAll([
+        ...times(3),
+        session({ kind: "practice" }),
+        session({ eventType: "test", team: true }),
+        session({ scheduled: "unlimited", driven: "none" }),
+      ]);
+
+      expect(TraitTalliesSchema.safeParse(tallies).success).toBe(true);
+      expect(tallies.days[0]).toMatchObject({ sessions: 6, team: { solo: 5, team: 1 } });
+    });
+  });
 });

@@ -27,6 +27,7 @@
  *   `mixed` otherwise.
  */
 import {
+  DateSchema,
   LENGTH_BUCKETS,
   type LengthBucket,
   scheduledLengthOf,
@@ -48,16 +49,40 @@ export const TRAIT_MAJORITY = 0.6;
 
 const CountSchema = z.number().int().min(0);
 
+const sum = (counts: Readonly<Record<string, number>>): number =>
+  Object.values(counts).reduce((total, count) => total + count, 0);
+
+/**
+ * One UTC day's tally. Its counts must be ones {@link tallySession} could
+ * have written: every tallied session is solo or team, so those two sum to
+ * `sessions`; a session adds at most one race length (races only) and at most
+ * one event type (four of them only), so neither sums past `sessions`. A
+ * restored day that breaks this was not written here, and could read a
+ * single race as a trait.
+ */
 export const TraitDaySchema = z
   .object({
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    date: DateSchema,
     /** Sessions tallied that day (replays excluded). */
     sessions: CountSchema,
     raceLength: z.object({ sprint: CountSchema, mid: CountSchema, endurance: CountSchema }).strict(),
     eventMix: z.object({ official: CountSchema, league: CountSchema, hosted: CountSchema, ai: CountSchema }).strict(),
     team: z.object({ solo: CountSchema, team: CountSchema }).strict(),
   })
-  .strict();
+  .strict()
+  .superRefine((day, ctx) => {
+    if (sum(day.team) !== day.sessions) {
+      ctx.addIssue({ code: "custom", message: "solo and team do not add up to the sessions", path: ["team"] });
+    }
+
+    if (sum(day.raceLength) > day.sessions) {
+      ctx.addIssue({ code: "custom", message: "more race lengths than sessions", path: ["raceLength"] });
+    }
+
+    if (sum(day.eventMix) > day.sessions) {
+      ctx.addIssue({ code: "custom", message: "more event types than sessions", path: ["eventMix"] });
+    }
+  });
 
 /**
  * At most one record per UTC date. This package never writes two; a file that
