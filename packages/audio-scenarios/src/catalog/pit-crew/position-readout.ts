@@ -606,7 +606,9 @@ function stashIntroDecision(ctx: ScenarioContext, decision: IntroDecision): void
  * window records — and a stamp holds — a position the driver did not hear.
  * No first-party script reaches it: each names the writer as a required step,
  * or as the clause that is the whole body, which then expands to nothing and
- * never reaches a gate.
+ * never reaches a gate. The one optional `position.number` beside other words,
+ * the position call's invalid-lap clause, is reached only in qualifying, where
+ * that var stashes nothing.
  */
 export function stashSpokenPosition(ctx: ScenarioContext, position: number): void {
   pendingReadout = { ...readoutStashFor(ctx), position };
