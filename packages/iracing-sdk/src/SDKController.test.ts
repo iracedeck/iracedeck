@@ -2097,15 +2097,33 @@ describe("SDKController pause state (#1759)", () => {
         seen.length = 0;
       });
 
-      it("tells running before the replay-entered boundary, on a read whose tick did not advance", () => {
+      it("delivers the frozen-tick read that leaves the view, past the dedupe, after running and replay-entered", () => {
+        // What the subscribers are handed, so the translator can see the view left.
+        const flags: Array<boolean | undefined> = [];
+        controller.subscribe("flags", (telemetry) => flags.push(telemetry?.IsReplayPlaying));
+        flags.length = 0;
+
         poll(garage(3));
 
-        expect(seen).toEqual(["pause:false", "replay-entered"]);
+        expect(seen).toEqual(["pause:false", "replay-entered", "sub:3"]);
+        expect(flags).toEqual([true]);
         expect(controller.getPauseState()).toMatchObject({ paused: false, sinceMs: Date.now() });
 
-        // Still frozen in the garage: nothing more.
+        // Still frozen in the garage: the dedupe holds again, nothing more.
         poll(garage(3), 3 * POLLS_TO_PAUSE);
-        expect(seen).toEqual(["pause:false", "replay-entered"]);
+        expect(seen).toEqual(["pause:false", "replay-entered", "sub:3"]);
+        expect(flags).toEqual([true]);
+      });
+
+      it("re-delivers that read on a null poll after it, as any delivered read", () => {
+        const flags: Array<boolean | undefined> = [];
+        controller.subscribe("flags", (telemetry) => flags.push(telemetry?.IsReplayPlaying));
+        poll(garage(3));
+        flags.length = 0;
+
+        poll(null);
+
+        expect(flags).toEqual([true]);
       });
 
       it("tells running before the replay-entered boundary and before the subscribers hear the tick", () => {
@@ -2113,6 +2131,14 @@ describe("SDKController pause state (#1759)", () => {
 
         expect(seen).toEqual(["pause:false", "replay-entered", "sub:4"]);
       });
+    });
+
+    it("control: a frozen-tick read that leaves the view while running is deduped as before: only a pause's end passes", () => {
+      connectLive();
+
+      poll(garage(3));
+
+      expect(seen).toEqual(["replay-entered"]);
     });
 
     it("counts the half second from the return to the live view, not from a stall begun in the garage", () => {

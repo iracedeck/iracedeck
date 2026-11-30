@@ -432,7 +432,7 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
       // boundaries (#1324, #1656). A null read steps the pause state alone.
       const telemetry = this.sdk.getTelemetry();
 
-      if (connected) held = telemetry ? this.stepFreshRead(telemetry) : this.stepPause(null, Date.now());
+      if (connected) held = telemetry ? this.stepFreshRead(telemetry).held : this.stepPause(null, Date.now()).held;
 
       // Fan out before combining, so under "rethrow" a held listener error
       // never stops the subscribers from hearing of the change.
@@ -483,9 +483,10 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
    * last moment the replay was on screen, read before the step that drops
    * it. `getSessionInfo` is cached on the SDK by its update counter, so the
    * per-poll read costs a header check. Returns the first listener error held
-   * under `"rethrow"`.
+   * under `"rethrow"`, and whether this read ended a pause by leaving the
+   * live view, which `update()` delivers past its dedupe.
    */
-  private stepFreshRead(telemetry: TelemetryData): HeldError {
+  private stepFreshRead(telemetry: TelemetryData): { held: HeldError; endedPauseOutOfView: boolean } {
     const nowMs = Date.now();
     const lastShownAt = this.replayState.lastShownAt();
 
@@ -509,7 +510,8 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
       crossed.push(inReplay ? ["replay-entered", nowMs] : ["replay-left", Math.min(lastShownAt ?? nowMs, nowMs)]);
     }
 
-    let held = this.stepPause(telemetry, nowMs);
+    const pause = this.stepPause(telemetry, nowMs);
+    let held = pause.held;
 
     for (const [boundary, passedAtMs] of crossed) {
       const boundaryHeld = this.notifyBoundary(boundary, passedAtMs);
@@ -517,7 +519,9 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
       held ??= boundaryHeld;
     }
 
-    return held;
+    // Out of the live view the rule is never paused, so a `false` edge decided
+    // there can only be the pause the view's leaving ended.
+    return { held, endedPauseOutOfView: pause.edge?.paused === false && this.lastInReplay };
   }
 
   /**
@@ -538,12 +542,13 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
    * to (`lastInReplay`): this poll's for a fresh read, which
    * `stepFreshRead` steps first, and the last fresh read's for a null one,
    * which steps no replay state. Tells the pause listeners when that changed
-   * it. Returns the first listener error held under `"rethrow"`.
+   * it. Returns the edge, or null, and the first listener error held under
+   * `"rethrow"`.
    */
-  private stepPause(telemetry: TelemetryData | null, nowMs: number): HeldError {
+  private stepPause(telemetry: TelemetryData | null, nowMs: number): { edge: PauseEdge | null; held: HeldError } {
     const edge = this.pauseState.step(telemetry, nowMs, !this.lastInReplay);
 
-    return edge ? this.notifyPause(edge) : undefined;
+    return { edge, held: edge ? this.notifyPause(edge) : undefined };
   }
 
   /**
@@ -605,7 +610,7 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
       // A null read steps the pause state too (#1759), in the view the last
       // fresh read stepped the replay state to, and a change is told before
       // the re-delivery: a pause comes before this poll's re-delivery.
-      const pauseHeld = this.stepPause(null, Date.now());
+      const pauseHeld = this.stepPause(null, Date.now()).held;
 
       // Use last valid telemetry if available to avoid blinking. The replay
       // state is NOT stepped with it: that read was stepped when it was fresh.
@@ -625,7 +630,7 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
     // a repeated tick carries the flag and the frozen clock too (#1324,
     // #1759), and a resume is told before the subscribers hear the advancing
     // tick.
-    const steppedHeld = this.stepFreshRead(telemetry);
+    const { held: steppedHeld, endedPauseOutOfView } = this.stepFreshRead(telemetry);
 
     // Dedupe by iRacing's `SessionTick`. We poll faster than iRacing's
     // 60 Hz write rate (see TELEMETRY_INTERVAL_MS) so the same tick will
@@ -635,9 +640,18 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
     // `SessionTick` undefined falls through (no field on this build of
     // the SDK headers) — we still notify so we don't silently break
     // legacy paths.
+    //
+    // One read passes it with a repeated tick (#1759): the one that ended a
+    // pause by leaving the live view. The driver left the car while paused,
+    // iRacing still writing buffers with the frozen tick; the listeners have
+    // been told "running", and an engine's resume (the radar's loop, the
+    // spotter's timers) restarts from what the frozen sim showed unless the
+    // translator, in this same synchronous run, sees the view left and
+    // publishes the leave and its teardown. Deduped, that waited for the
+    // clock to run.
     const tick = telemetry.SessionTick;
 
-    if (tick !== undefined && tick === this.lastSessionTick) {
+    if (tick !== undefined && tick === this.lastSessionTick && !endedPauseOutOfView) {
       return steppedHeld;
     }
 
