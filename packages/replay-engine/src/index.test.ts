@@ -1011,7 +1011,12 @@ describe("every name on the barrel has a production consumer outside the engine 
     let testingEntries: Set<string>;
     let entryProblems: string[];
     let result: BarrelConsumerCheck;
+    /** `configureReplayEngine`'s production importers, as the clean check found them. */
+    let importers: readonly string[];
+    /** The check over the same tree with those importers removed: the positive control's planted variant. */
+    let planted: BarrelConsumerCheck;
 
+    // Both checks scan every tracked source of the repo, so they run once here rather than inside a test (#1190, #1818).
     beforeAll(() => {
       realExports = barrelExports(realBarrelProgram(), REAL_BARREL_PATH);
       realContractTypes = scanSignatureTypes(realBarrelProgram(), REAL_BARREL_PATH).named;
@@ -1027,6 +1032,20 @@ describe("every name on the barrel has a production consumer outside the engine 
         exports: realExports,
         contractTypes: realContractTypes,
         files: realFiles,
+        testingEntries,
+        isTest: isTestSource,
+      });
+
+      // Taken from the scan rather than spelled, so this test names no other package's file.
+      importers = result.scan.consumed.get("configureReplayEngine") ?? [];
+      const without = new Map(realFiles);
+
+      for (const file of importers) without.delete(file);
+
+      planted = checkBarrelConsumers({
+        exports: realExports,
+        contractTypes: realContractTypes,
+        files: without,
         testingEntries,
         isTest: isTestSource,
       });
@@ -1081,22 +1100,7 @@ describe("every name on the barrel has a production consumer outside the engine 
     });
 
     it("reports a name once its production importers are gone (positive control)", () => {
-      // Taken from the scan rather than spelled, so this test names no other package's file.
-      const importers = result.scan.consumed.get("configureReplayEngine") ?? [];
-      const without = new Map(realFiles);
-
       expect(importers.length).toBeGreaterThan(0);
-
-      for (const file of importers) without.delete(file);
-
-      const planted = checkBarrelConsumers({
-        exports: realExports,
-        contractTypes: realContractTypes,
-        files: without,
-        testingEntries,
-        isTest: isTestSource,
-      });
-
       expect(planted.unconsumed).toContain(
         `configureReplayEngine: a value no production source outside the engine imports: ${PLACEMENT}`,
       );
