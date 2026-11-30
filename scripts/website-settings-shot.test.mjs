@@ -41,10 +41,45 @@ const capturedFiles = readdirSync(shotsDir).filter((name) => name.endsWith(".png
 /** Every `<img …>` tag in `html`. */
 const imgTags = (html) => html.match(/<img\b[^>]*>/g) ?? [];
 
+/**
+ * `logger` with every message turned into the string Vite's `Logger` type
+ * promises. Vite passes an Error itself in places (its file watcher's handlers,
+ * the stale deps-cache cleanup), and Astro 7.4.13's Vite logger
+ * (`createViteLogger`, `astro/dist/core/logger/vite.js`) calls `msg.includes`
+ * on it. The TypeError then lands in a promise nothing awaits, so `pnpm test`
+ * fails although every test passed (#1770). Drop this once an Astro release's
+ * `createViteLogger` handles a message that is not a string.
+ *
+ * The rest of the logger (`hasWarned`, `hasErrorLogged`, `clearScreen`) is
+ * read through from `logger`, whose own methods keep it current.
+ *
+ * @template {{ info: Function, warn: Function, warnOnce: Function, error: Function }} L
+ * @param {L} logger
+ * @returns {L}
+ */
+function withStringMessages(logger) {
+  // An Error, or an error-shaped object such as Rolldown's, is printed by its
+  // stack or message; anything else as JavaScript would print it.
+  const text = (msg) => {
+    if (typeof msg === "string") return msg;
+    if (msg !== null && typeof msg === "object") return String(msg.stack ?? msg.message ?? msg);
+    return String(msg);
+  };
+  const wrapped = Object.create(logger);
+
+  for (const level of ["info", "warn", "warnOnce", "error"]) {
+    wrapped[level] = (msg, options) => logger[level](text(msg), options);
+  }
+
+  return wrapped;
+}
+
 describe("SettingsShot.astro", () => {
   let server;
   let SettingsShot;
   let container;
+  /** Astro's own Vite logger, before `withStringMessages` wraps it. */
+  let astroViteLogger;
 
   beforeAll(async () => {
     // Astro and its Vite are the website's dependencies, not the root's, so
@@ -59,12 +94,24 @@ describe("SettingsShot.astro", () => {
         root: websiteDir,
         appType: "custom",
         logLevel: "error",
-        server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+        server: { middlewareMode: true, hmr: false, ws: false },
       },
       { root: websiteDir, configFile: false, logLevel: "error" },
     )({ mode: "test", command: "serve" });
 
-    server = await createServer({ ...viteConfig, configFile: false });
+    server = await createServer({
+      ...viteConfig,
+      configFile: false,
+      // No file watcher. It is set here, after the merge, because
+      // `getViteConfig` merges the config above over Astro's own with Vite's
+      // `mergeConfig`, which skips a `null` (#1770): `watch: null` there left
+      // a watcher on the whole website folder. In a full run another test
+      // writes into that folder (`typecheck-script-coverage`'s probe), handling
+      // the new file fails, and Vite logs the Error itself.
+      server: { ...viteConfig.server, watch: null },
+      customLogger: withStringMessages(viteConfig.customLogger),
+    });
+    astroViteLogger = viteConfig.customLogger;
     ({ default: SettingsShot } = await server.ssrLoadModule(componentPath));
     const { experimental_AstroContainer } = await server.ssrLoadModule("astro/container");
     container = await experimental_AstroContainer.create();
@@ -82,6 +129,16 @@ describe("SettingsShot.astro", () => {
   });
 
   const render = (file, alt) => container.renderToString(SettingsShot, { props: { file, alt } });
+
+  it("runs no file watcher, so a file another test writes reaches no plugin", () => {
+    expect(server.config.server.watch).toBeNull();
+  });
+
+  it("still needs withStringMessages: Astro's own Vite logger throws on an Error", () => {
+    // When this fails, an Astro release handles a message that is not a
+    // string: delete `withStringMessages`, its tests and this one.
+    expect(() => astroViteLogger.error(new Error("a message that is not a string"))).toThrow(TypeError);
+  });
 
   it("renders nothing, and does not throw, for a tab that has not been captured yet", async () => {
     const file = "a-tab-not-captured-yet.png";
@@ -118,6 +175,72 @@ describe("SettingsShot.astro", () => {
     const [file] = capturedFiles;
 
     expect(imgTags(await render(`x${file}`, "suffix"))).toEqual([]);
+  });
+});
+
+describe("withStringMessages", () => {
+  /** A logger that, like Astro 7.4.13's, calls a string method on every message. */
+  const stringOnlyLogger = () => {
+    const calls = [];
+    const logger = { hasWarned: false, hasErrorLogged: (error) => error === "logged", clearScreen: () => {} };
+
+    for (const level of ["info", "warn", "warnOnce", "error"]) {
+      logger[level] = (msg, options) => {
+        msg.includes("");
+        if (level !== "info") logger.hasWarned = true;
+        calls.push({ level, msg, options });
+      };
+    }
+
+    return { logger, calls };
+  };
+
+  it("turns an Error into its stack at every level, keeping the options", () => {
+    const { logger, calls } = stringOnlyLogger();
+    const wrapped = withStringMessages(logger);
+    const error = new Error("a plugin's watchChange failed");
+
+    for (const level of ["info", "warn", "warnOnce", "error"]) {
+      wrapped[level](error, { timestamp: true });
+    }
+
+    expect(calls).toEqual(
+      ["info", "warn", "warnOnce", "error"].map((level) => ({ level, msg: error.stack, options: { timestamp: true } })),
+    );
+  });
+
+  it("passes a string through as it is, and turns anything else into a string", () => {
+    const { logger, calls } = stringOnlyLogger();
+    const wrapped = withStringMessages(logger);
+
+    wrapped.error("plain");
+    wrapped.error({ message: "an error-shaped object", id: "src/a.ts" });
+    wrapped.error({ stack: "its stack", message: "its message" });
+    wrapped.error({ code: 1 });
+    wrapped.error(42);
+    wrapped.error(null);
+    wrapped.error(undefined);
+
+    expect(calls.map((call) => call.msg)).toEqual([
+      "plain",
+      "an error-shaped object",
+      "its stack",
+      "[object Object]",
+      "42",
+      "null",
+      "undefined",
+    ]);
+  });
+
+  it("reads the rest of the logger through, as its own methods keep it", () => {
+    const { logger } = stringOnlyLogger();
+    const wrapped = withStringMessages(logger);
+
+    expect(wrapped.hasWarned).toBe(false);
+    wrapped.warn(new Error("x"));
+    expect(wrapped.hasWarned).toBe(true);
+    expect(wrapped.hasErrorLogged("logged")).toBe(true);
+    expect(wrapped.clearScreen).toBe(logger.clearScreen);
   });
 });
 
