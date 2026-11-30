@@ -770,6 +770,9 @@ importers:
       '@iracedeck/usage-data':
         specifier: workspace:*
         version: link:../usage-data
+      '@iracedeck/usage-report':
+        specifier: workspace:*
+        version: link:../usage-report
       semver:
         specifier: 7.8.6
         version: 7.8.6
