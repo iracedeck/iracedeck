@@ -401,7 +401,9 @@ export const POSITION_READOUT_SUPERSEDE_GROUP = "position";
  * - `"stamp"` — a one-shot news line imposing its turn: never refused on the
  *   window, and records the time and its stashed number
  *   ({@link stampPositionAnnouncement}) — only when it stashed one, so a line
- *   that did not state the position never holds back the readout that would.
+ *   whose expansion resolved no position never holds back the readout that
+ *   would (see {@link stashSpokenPosition} for the one way a stashed number
+ *   can go unheard).
  * - `"none"` — neither asks nor records (the position call's qualifying
  *   readout, which never consulted the window).
  */
@@ -597,8 +599,14 @@ function stashIntroDecision(ctx: ScenarioContext, decision: IntroDecision): void
  * returns `null`; and by tests. Vocabulary is otherwise a pure read; this is
  * the #1138 exception, safe because the record belongs to the one fire whose
  * context keys it and is recorded only by that fire's own gate, so an
- * expansion that aborts, or drops the clause after resolving, leaves an orphan
- * the next gate refuses.
+ * expansion that aborts leaves an orphan the next gate refuses. One residual
+ * (spec decision 3): a script that wraps the writer in an `optional` clause,
+ * in a voice with no clip for that number, resolves and stashes it, drops the
+ * clause and still reaches its own gate with other words to say, so the
+ * window records — and a stamp holds — a position the driver did not hear.
+ * No first-party script reaches it: each names the writer as a required step,
+ * or as the clause that is the whole body, which then expands to nothing and
+ * never reaches a gate.
  */
 export function stashSpokenPosition(ctx: ScenarioContext, position: number): void {
   pendingReadout = { ...readoutStashFor(ctx), position };
