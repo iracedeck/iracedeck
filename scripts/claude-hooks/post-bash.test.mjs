@@ -177,6 +177,12 @@ describe("post-bash.mjs triggers", { timeout: 30_000 }, () => {
     expect(fire(`gh pr merge "7" --squash`)).toMatch(/its PR argument could not be read/);
   });
 
+  // #1849: bash joins a line continuation, so a split merge is the merge it runs.
+  it("runs the merge step on a `gh pr merge` split by a line continuation", () => {
+    for (const command of ["gh pr \\\n  merge 7 --squash", "gh pr me\\\nrge 7 --squash", "gh \\\npr merge 7 --squash"])
+      expect(fire(command, { withoutGh: true }), command).toMatch(/could not read the PR back/);
+  });
+
   // #1606: a program spelled with a path, an extension or quotes is the same program.
   it("runs the merge and worktree steps on every spelling of gh and git", () => {
     for (const command of [

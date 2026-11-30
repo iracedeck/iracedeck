@@ -49,6 +49,7 @@ import {
   CURLY_QUOTE,
   cwdAt,
   gitCwd,
+  joinContinuations,
   POWERSHELL,
   powershellAsBash,
   resolveDir,
@@ -76,7 +77,9 @@ const input = await readInput();
 const raw = input.tool_input?.command;
 if (typeof raw === "string") {
   const shell = input.tool_name === "PowerShell" ? POWERSHELL : BASH;
-  const command = shell === POWERSHELL ? powershellAsBash(raw) : raw;
+  // A Bash command is read with its line continuations removed, as bash runs
+  // it and the pre-hook judges it (#1849): a merge split across lines moves its card.
+  const command = shell === POWERSHELL ? powershellAsBash(raw) : joinContinuations(raw);
   const cwd = input.cwd ?? process.cwd();
   const resp = input.tool_response ?? {};
   const stdout = typeof resp === "string" ? resp : (resp.stdout ?? resp.output ?? "");
