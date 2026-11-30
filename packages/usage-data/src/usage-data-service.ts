@@ -698,6 +698,9 @@ class Service implements UsageDataService {
 
       this.state.pendingErase = ids;
       this.state.queue = emptyQueue();
+      // The last sent envelope is data the user just asked to delete; "See
+      // exactly what's sent" no longer shows it.
+      this.state.lastSent = null;
       this.recorder.discardDay();
       // Continuing under an erased id would be deleted again by the server's daily job.
       this.state.installId = this.enabledSetting ? this.mintId() : null;
@@ -794,9 +797,12 @@ class Service implements UsageDataService {
 
       this.persist();
 
+      // The id the envelope was packed under: Delete my data, Reset my ID or
+      // an opt-out while the request is in flight replaces it.
+      const packedUnder = this.state.installId;
       const outcome = await this.sender.sendReport(this.endpoint.endpoint.report, packed.envelope);
 
-      this.reportOutcome(outcome, packed);
+      this.reportOutcome(outcome, packed, packedUnder);
     });
   }
 
@@ -835,14 +841,29 @@ class Service implements UsageDataService {
     this.persist();
   }
 
-  private reportOutcome(outcome: SendOutcome, packed: PackedEnvelope): void {
+  /**
+   * Apply a send's outcome. `packedUnder` is the install id the envelope was
+   * packed under: an accepted envelope becomes `lastSent` only while that id
+   * is still the current one, so a send that was in flight when the id was
+   * erased, reset or retired by an opt-out never shows afterwards as what
+   * this computer last sent.
+   */
+  private reportOutcome(outcome: SendOutcome, packed: PackedEnvelope, packedUnder: string | null): void {
     const what = `${packed.installReports.length} install and ${packed.sessionReports.length} session reports`;
 
     switch (outcome.kind) {
       case "accepted":
         this.state.queue = removeSent(this.state.queue, packed);
-        this.state.lastSent = { date: this.today(), envelope: packed.envelope };
-        this.logger.debug(`Usage data: sent ${what}`);
+
+        if (packedUnder !== null && packedUnder === this.state.installId) {
+          this.state.lastSent = { date: this.today(), envelope: packed.envelope };
+          this.logger.debug(`Usage data: sent ${what}`);
+        } else {
+          this.logger.debug(
+            `Usage data: sent ${what}; not kept as last sent, its id was replaced while it was on its way`,
+          );
+        }
+
         break;
       case "refused":
         this.state.queue = removeSent(this.state.queue, packed);

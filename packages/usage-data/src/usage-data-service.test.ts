@@ -1068,6 +1068,89 @@ describe("opt-out, reset and delete (§5.7)", () => {
 
     expect(h.fetch.requests).toHaveLength(0);
   });
+
+  describe("last sent", () => {
+    /** A report answer held until `release`, so Delete or Reset can run while the send is in flight. */
+    function heldAnswer(): { answer: () => Promise<Response>; release: () => void } {
+      let release: () => void = () => {};
+      const answer = (): Promise<Response> =>
+        new Promise<Response>((resolve) => {
+          release = () => resolve(accepted());
+        });
+
+      return { answer, release: () => release() };
+    }
+
+    async function settle(): Promise<void> {
+      for (let i = 0; i < 5; i++) await new Promise((wake) => setImmediate(wake));
+    }
+
+    async function sendInFlight(): Promise<{ h: Harness; release: () => void }> {
+      const held = heldAnswer();
+      const h = harness({
+        settings: ON,
+        file: { installId: ID_A, queue: { installReports: [aSealedReport(YESTERDAY, ID_A)], sessionReports: [] } },
+        answers: [held.answer, accepted],
+      });
+
+      await h.start();
+      h.scheduler.advance(FIRST_SEND_DELAY_MS + FIRST_SEND_JITTER_MS);
+      await settle();
+      expect(h.fetch.reports()).toHaveLength(1);
+
+      return { h, release: held.release };
+    }
+
+    it("positive control: a send in flight with nothing in between becomes last sent", async () => {
+      const { h, release } = await sendInFlight();
+
+      release();
+      await h.usage.service._whenIdle();
+
+      expect(h.file().lastSent?.envelope.installReports.map((r) => r.installId)).toEqual([ID_A]);
+    });
+
+    it("a send in flight when Delete my data runs is not kept as last sent", async () => {
+      const { h, release } = await sendInFlight();
+
+      const erasing = h.usage.service.erase();
+
+      await settle();
+      release();
+      await erasing;
+
+      expect(h.fetch.erases()).toEqual([[ID_A]]);
+      expect(h.file().lastSent).toBeNull();
+      expect((await h.usage.service.preview()).lastSent).toBeNull();
+    });
+
+    it("a send in flight when Reset my ID runs is not kept as last sent", async () => {
+      const { h, release } = await sendInFlight();
+
+      await h.usage.service.reset();
+      release();
+      await h.usage.service._whenIdle();
+
+      expect(h.file().installId).not.toBe(ID_A);
+      expect(h.file().lastSent).toBeNull();
+    });
+
+    it("Delete my data clears the last sent, which holds data it asked to delete", async () => {
+      const lastSent = {
+        date: YESTERDAY,
+        envelope: { schema: 1 as const, installReports: [aSealedReport("2026-11-28", ID_A)], sessionReports: [] },
+      };
+      const h = harness({ settings: ON, file: { installId: ID_A, lastSent } });
+
+      await h.start();
+      expect((await h.usage.service.preview()).status.lastSentDate).toBe(YESTERDAY);
+
+      await h.usage.service.erase();
+
+      expect(h.file().lastSent).toBeNull();
+      expect(await h.usage.service.preview()).toMatchObject({ status: { lastSentDate: null }, lastSent: null });
+    });
+  });
 });
 
 describe("the usage file (§5.2)", () => {
