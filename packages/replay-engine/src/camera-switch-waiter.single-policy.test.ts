@@ -1092,6 +1092,62 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
       expect(keystrokes({ "a.ts": BASE + loose })).toEqual([]);
     });
 
+    describe("a method another object borrows: its this is whatever borrows it", () => {
+      const H = `{ tapBinding(key: string): void }`;
+      /** Base with a press that taps `this.key()`, through an arrow inside it when `viaArrow`. */
+      const base = (viaArrow: boolean, extra = ""): string =>
+        KEYS_IMPORT +
+        `export class Base {\n` +
+        `  key(): string {\n` +
+        `    return "blackBoxNext";\n` +
+        `  }\n` +
+        `  press(host: ${H}): void {\n` +
+        (viaArrow
+          ? `    const read = (): string => this.key();\n    host.tapBinding(read());\n`
+          : `    host.tapBinding(this.key());\n`) +
+        `  }\n` +
+        extra +
+        `}\n`;
+
+      it("a literal holding the method off the prototype", () => {
+        const borrowed = `export const borrowed = { press: Base.prototype.press, key: (): string => CAR_CYCLE_BINDING_KEYS.next };\n`;
+
+        expect(keystrokes({ "a.ts": base(false) + borrowed })).toEqual(["a.ts:7 press"]);
+      });
+
+      it("a literal holding this.press, the tap reached through an arrow inside the method", () => {
+        const lend =
+          `  lend(): { press: (host: ${H}) => void; key: () => string } {\n` +
+          `    return { press: this.press, key: (): string => CAR_CYCLE_BINDING_KEYS.next };\n` +
+          `  }\n`;
+
+        expect(keystrokes({ "a.ts": base(true, lend) })).toEqual(["a.ts:8 press"]);
+      });
+
+      it("the method called on another object off the prototype", () => {
+        const run = `export function run(host: ${H}): void {\n  Base.prototype.press.call({ key: (): string => CAR_CYCLE_BINDING_KEYS.next }, host);\n}\n`;
+
+        expect(keystrokes({ "a.ts": base(false) + run })).toEqual(["a.ts:7 press"]);
+      });
+
+      it("never a method nothing reads as a value: its this stays the class's", () => {
+        // Camera keys in an unrelated class and a loose literal, and press only ever called.
+        const unrelated =
+          `export class Camera {\n` +
+          `  key(): string {\n` +
+          `    return CAR_CYCLE_BINDING_KEYS.next;\n` +
+          `  }\n` +
+          `}\n` +
+          `export const loose = { key: (): string => CAR_CYCLE_BINDING_KEYS.previous };\n` +
+          `export function run(host: ${H}): void {\n` +
+          `  new Base().press(host);\n` +
+          `}\n`;
+
+        expect(keystrokes({ "a.ts": base(false) + unrelated })).toEqual([]);
+        expect(keystrokes({ "a.ts": base(true) + unrelated })).toEqual([]);
+      });
+    });
+
     it("takes an inherited member through the subclass that can stand behind the receiver", () => {
       const HOST = `host: { tapBinding(key: string): void }`;
       const BASES =

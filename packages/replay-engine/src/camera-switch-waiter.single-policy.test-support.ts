@@ -35,7 +35,10 @@
  *   (a method, accessor, constructor, field initializer or static block, an
  *   arrow taking the `this` around it) it is the class's own and its
  *   subclasses' members on that side, static or instance, only: `this` is an
- *   instance of the class, or the class. A `this` an explicit `this`
+ *   instance of the class, or the class. A method or accessor whose name a
+ *   file reads as a value (`Base.prototype.press`, `{ press: this.press }`,
+ *   `const { press } = x`) may be borrowed by any object, so its `this` takes
+ *   every function of the name. A `this` an explicit `this`
  *   parameter binds, or any other, is judged by its type like any receiver.
  *   On `super` it is the base's alone. Where the checker cannot say — a
  *   receiver typed `any`, an interface or type literal's signature (any
@@ -97,7 +100,10 @@
  *
  * **What it cannot see**, by design: a key that flows through an anonymous
  * callback's parameter, an object's property or a destructured binding
- * (`const { key } = …`), and a camera surface reached by anything but a call
+ * (`const { key } = …`), a method borrowed by a path that never reads its
+ * name as a member (`Reflect.apply` on a computed name,
+ * `Object.getOwnPropertyDescriptor(Base.prototype, "press")`), whose `this`
+ * stays the class's, and a camera surface reached by anything but a call
  * named `getCommands` or `getSDK` (bare, or as a member as above) — a function
  * value of either held under another name (`const get = di.getCommands;
  * get()`), or a computed member name. Every
@@ -1880,7 +1886,13 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
   const thisBindingOf = (
     node: ts.Node,
   ):
-    | { readonly kind: "member"; readonly cls: ts.ClassLikeDeclaration; readonly isStatic: boolean }
+    | {
+        readonly kind: "member";
+        readonly cls: ts.ClassLikeDeclaration;
+        readonly isStatic: boolean;
+        /** The method or accessor that binds it, which another object can borrow; none for the rest. */
+        readonly borrowable?: ts.MethodDeclaration | ts.AccessorDeclaration;
+      }
     | { readonly kind: "declared" | "other" } => {
     for (let current = node.parent; current !== undefined; current = current.parent) {
       if (ts.isArrowFunction(current)) continue;
@@ -1908,6 +1920,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
             kind: "member",
             cls: current.parent,
             isStatic: hasModifier(current, ts.SyntaxKind.StaticKeyword),
+            ...(ts.isConstructorDeclaration(current) ? {} : { borrowable: current }),
           };
         }
 
@@ -1919,14 +1932,49 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
   };
 
   /**
+   * The member names some scanned file reads as a value, not to call it:
+   * `x.press` passed, stored or given `.call`, `x["press"]` the same, or
+   * `const { press } = x`. Read from {@link FileSyntax.memberUses}, a type
+   * position left out. A method of such a name may be borrowed by any object,
+   * which is then its `this`.
+   */
+  let valueReadNames: Set<string> | undefined;
+  const isReadAsValue = (name: string): boolean => {
+    if (valueReadNames === undefined) {
+      valueReadNames = new Set();
+
+      for (const { file } of files) {
+        for (const use of fileSyntaxOf(file).memberUses) {
+          if (inType(use.node)) continue;
+
+          const outer = outermost(use.node);
+          const called = ts.isCallExpression(outer.parent) && outer.parent.expression === outer;
+
+          if (!called) valueReadNames.add(use.name);
+        }
+      }
+    }
+
+    return valueReadNames.has(name);
+  };
+  /** Whether a method or accessor that binds a `this` may be borrowed: its name is read as a value somewhere. */
+  const isBorrowed = (binder: ts.MethodDeclaration | ts.AccessorDeclaration | undefined): boolean => {
+    const name = binder === undefined ? undefined : propertyNameText(binder.name);
+
+    return name !== undefined && isReadAsValue(name);
+  };
+
+  /**
    * The member defs of `name` that may run, beside the declaration's own, for
    * a call `x.name(…)` resolved to an open class member or to a lib member:
    * the members of the name, and the functions alias fields and properties of
    * the name hold (`key = cameraKey`, `{ key: this.other }`), whose owner
    * qualifies. On a `this` a class member binds, only the class's own and its
    * subclasses' (mayDerive) on that side, static or instance: `this` is an
-   * instance of the class, or the class. On `super`, none: it runs the base's
-   * member itself. On any other receiver, a `this` an explicit `this`
+   * instance of the class, or the class; unless that member is a method or
+   * accessor whose name some file reads as a value ({@link isBorrowed}), when
+   * any object may borrow it and every one of the name counts. On `super`,
+   * none: it runs the base's member itself. On any other receiver, a `this` an explicit `this`
    * parameter or nothing in particular binds included, each whose class or
    * object literal can stand behind `x`'s type ({@link canStandBehind}): a
    * subclass, a class that implements it or is merely shaped like it, a
@@ -1957,7 +2005,11 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
     // and any other, is judged like any receiver, by its type.
     const binding = receiverNode.kind === ts.SyntaxKind.ThisKeyword ? thisBindingOf(receiverNode) : undefined;
 
-    if (binding?.kind === "member") {
+    if (binding?.kind === "member" && isBorrowed(binding.borrowable)) {
+      // The method is read as a value somewhere, so any object may borrow it and be its `this`: every function of
+      // the name, as the by-name scan had it. Assignability to the class would not do: a borrower need not be one.
+      qualifies = () => true;
+    } else if (binding?.kind === "member") {
       const { cls, isStatic } = binding;
 
       qualifies = (holder) => {
