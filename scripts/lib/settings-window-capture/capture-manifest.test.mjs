@@ -10,7 +10,6 @@ import {
   CAPTURE_MANIFEST_FILE,
   checkCaptureManifest,
   COMMITTED_CAPTURE_DIR_REL,
-  FIRST_CAPTURED_RELEASE,
   serializeCaptureManifest,
   sha256Hex,
 } from "./capture-manifest.mjs";
@@ -37,7 +36,7 @@ const TABS = [
   { pane: "updates", label: "What's New", file: "whats-new.png", elgatoOnly: false },
 ];
 
-/** A clean fixture past the bootstrap, so every rule is live. */
+/** A clean fixture: every rule passes. */
 function cleanInput() {
   const files = { "general.png": bytes("general pixels"), "whats-new.png": bytes("whats-new pixels") };
 
@@ -169,13 +168,9 @@ describe("checkCaptureManifest", () => {
       expect(findings[0].message).toContain("capturedAt");
     });
 
-    it("reports a version that is not a string, during the bootstrap too", () => {
+    it("reports a version that is not a string, once", () => {
       const input = cleanInput();
-      const findings = checkCaptureManifest({
-        ...input,
-        manifest: { ...input.manifest, version: 390 },
-        newestReleased: "3.8.1",
-      });
+      const findings = checkCaptureManifest({ ...input, manifest: { ...input.manifest, version: 390 } });
 
       expect(findings).toHaveLength(1);
       expect(findings[0].message).toContain('no string "version"');
@@ -361,58 +356,40 @@ describe("checkCaptureManifest", () => {
     expect(checkCaptureManifest({ ...input, manifest: { ...input.manifest, version: "3.10.0" } })).toEqual([]);
   });
 
-  describe("bootstrap", () => {
-    it("is keyed on the first release cut with the capture hook", () => {
-      expect(FIRST_CAPTURED_RELEASE).toBe("3.9.0");
-    });
+  // The release after the capture's: its section is folded, but its recapture
+  // never landed, so the manifest still names the release before it (#1744).
+  it("reports a capture.json left at the previous release once the next one is folded", () => {
+    const input = cleanInput();
+    const findings = checkCaptureManifest({ ...input, newestReleased: "3.10.0", packageVersion: "3.11.0-dev.0" });
 
-    // 3.8.1 is the newest release when the hook lands; 3.8.2 stands for a
-    // hotfix cut from a pre-hook tag and back-merged, which recaptures nothing.
-    for (const newestReleased of ["3.8.1", "3.8.2"]) {
-      it(`skips the version rules while the newest release is ${newestReleased}`, () => {
-        const input = cleanInput();
+    expect(findings.map((finding) => finding.message)).toEqual([
+      expect.stringContaining("version 3.9.0 is older than the newest release in changelog.mdx (3.10.0)"),
+    ]);
+    expect(findings[0].message).toContain(RECAPTURE_FIX);
+  });
 
-        for (const version of ["3.8.1", "3.8.1-dev.0", "3.0.0", "9.9.9", "not a version"]) {
-          const findings = checkCaptureManifest({
-            ...input,
-            manifest: { ...input.manifest, version },
-            newestReleased,
-          });
+  // Until #1744 the version rules were skipped while the newest release was
+  // older than 3.9.0, the first one cut with the capture hook. Nothing exempts
+  // an old release now, so each of these is reported however old it is.
+  it("applies the version rules whatever the newest release", () => {
+    const input = cleanInput();
 
-          expect(findings, version).toEqual([]);
-        }
-      });
-    }
-
-    it("keeps the listing and hash rules", () => {
-      const input = cleanInput();
-      const flipped = Uint8Array.from(input.files["general.png"]);
-      flipped[0] ^= 0x80;
+    for (const [version, expected] of [
+      ["3.8.0", "older than the newest release in changelog.mdx (3.8.1)"],
+      ["3.8.1-dev.0", "is a prerelease"],
+      ["not a version", "is not a semver version"],
+      ["9.9.9", "newer than the version in development (3.10.0)"],
+    ]) {
       const findings = checkCaptureManifest({
         ...input,
-        newestReleased: "3.8.2",
-        files: { ...input.files, "general.png": flipped, "old.png": bytes("old") },
+        manifest: { ...input.manifest, version },
+        newestReleased: "3.8.1",
       });
 
-      expect(findings.map((finding) => finding.file)).toEqual(["general.png", "old.png"]);
-    });
-
-    // Positive control: the bootstrap manifest's 3.8.1 is reported as soon as
-    // the newest release is one cut with the hook, so the exemption is what
-    // keeps it quiet before then.
-    for (const newestReleased of ["3.9.0", "3.9.1"]) {
-      it(`ends once the newest release is ${newestReleased}`, () => {
-        const input = cleanInput();
-        const findings = checkCaptureManifest({
-          ...input,
-          manifest: { ...input.manifest, version: "3.8.1" },
-          newestReleased,
-        });
-
-        expect(findings.map((finding) => finding.message)).toEqual([
-          expect.stringContaining(`older than the newest release in changelog.mdx (${newestReleased})`),
-        ]);
-      });
+      expect(
+        findings.map((finding) => finding.message),
+        version,
+      ).toEqual([expect.stringContaining(expected)]);
     }
   });
 
