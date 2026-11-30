@@ -60,8 +60,11 @@ export interface SettingsStore {
    * that cannot await — `process.on("exit")` runs handlers synchronously, and
    * the Mirabox/Ulanzi clients terminate via `process.exit(0)` on socket close
    * — where the async `flush()` would never get its turn on the event loop.
+   * Also for a caller that must know its state is on disk before it acts
+   * (the usage data erase, #1814): `true` when nothing was pending or the
+   * write landed, `false` when it failed. A shutdown caller may ignore it.
    */
-  flushSync(): void;
+  flushSync(): boolean;
 }
 
 export interface FileSettingsStoreOptions {
@@ -430,19 +433,23 @@ export function createFileSettingsStore(opts: FileSettingsStoreOptions): Setting
       // otherwise abandon its rename mid-way and lose it.
       const toWrite = takePending() ?? inFlightPayload;
 
-      if (toWrite === undefined) return;
+      if (toWrite === undefined) return true;
 
       // Same atomic shape as writeNow(), synchronously: a shutdown must not be
       // the one write that can leave a half-written settings file behind. The
-      // only caller is process.on("exit"), where the async chain never gets
+      // usual caller is process.on("exit"), where the async chain never gets
       // another turn — so this sync write is the last one; an in-flight
       // async rename either already landed (then this rewrites the same
       // bytes) or never will. Temp `<path>.<pid>.sync.tmp`, removed on failure.
       try {
         writeFileAtomicSync(path, serialize(toWrite), { variant: "sync" });
-        logger.debug(`Settings flushed on shutdown: ${path}`);
+        logger.debug(`Settings written synchronously: ${path}`);
+
+        return true;
       } catch (error: unknown) {
-        logger.error(`Settings shutdown flush failed: ${String(error)}`);
+        logger.error(`Settings synchronous write failed: ${String(error)}`);
+
+        return false;
       }
     },
   };
@@ -463,6 +470,6 @@ export function createMemorySettingsStore(
     },
     flush: async () => {},
     // save() records immediately, so there is never anything pending to land.
-    flushSync: () => {},
+    flushSync: () => true,
   };
 }

@@ -492,7 +492,7 @@ describe("createFileSettingsStore", () => {
     store.save({ shutdown: "saved" });
 
     // No await anywhere: process.on("exit") can only run synchronous work.
-    store.flushSync();
+    expect(store.flushSync()).toBe(true);
 
     expect(JSON.parse(readFileSync(store.path, "utf-8"))).toEqual({ shutdown: "saved" });
     expect(readdirSync(join(dir, "sub")).filter((f) => f.endsWith(".tmp"))).toEqual([]);
@@ -509,10 +509,49 @@ describe("createFileSettingsStore", () => {
     expect(existsSync(store.path)).toBe(false);
   });
 
-  it("flushSync() with nothing pending writes nothing", () => {
-    store.flushSync();
+  it("flushSync() with nothing pending writes nothing, and reports nothing lost", () => {
+    expect(store.flushSync()).toBe(true);
 
     expect(existsSync(store.path)).toBe(false);
+  });
+
+  it("flushSync() reports a write that did not land, and leaves no temp file", () => {
+    const errors: string[] = [];
+    const debugs: string[] = [];
+    const failing = createFileSettingsStore({
+      path: store.path,
+      logger: {
+        ...silentLogger,
+        error: (message: string) => void errors.push(message),
+        debug: (message: string) => void debugs.push(message),
+      },
+      debounceMs: 10_000,
+    });
+
+    // The destination is a directory, so the rename fails.
+    mkdirSync(store.path, { recursive: true });
+    failing.save({ lost: true });
+
+    expect(failing.flushSync()).toBe(false);
+    expect(readdirSync(join(dir, "sub")).filter((f) => f.endsWith(".tmp"))).toEqual([]);
+    expect(errors).toHaveLength(1);
+    // Not a shutdown: a usage data erase lands its state through this too.
+    expect(errors[0]).toContain("Settings synchronous write failed");
+    expect(debugs.some((line) => line.includes("written synchronously"))).toBe(false);
+  });
+
+  it("flushSync() logs a landed write without calling it a shutdown", () => {
+    const debugs: string[] = [];
+    const logged = createFileSettingsStore({
+      path: store.path,
+      logger: { ...silentLogger, debug: (message: string) => void debugs.push(message) },
+      debounceMs: 10_000,
+    });
+
+    logged.save({ landed: true });
+
+    expect(logged.flushSync()).toBe(true);
+    expect(debugs).toEqual([`Settings written synchronously: ${store.path}`]);
   });
 
   it("load() resolves to undefined when rename fails (copy fallback)", async () => {
@@ -818,7 +857,8 @@ describe("createMemorySettingsStore", () => {
     expect(await store.load()).toEqual({ a: 1 });
     store.save({ a: 2 });
     await store.flush();
-    store.flushSync();
+    // Every save() is recorded at once, so nothing is ever pending: nothing to lose.
+    expect(store.flushSync()).toBe(true);
     expect(store.saved).toEqual([{ a: 2 }]);
   });
 

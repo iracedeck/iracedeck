@@ -1318,17 +1318,21 @@ class Service implements UsageDataService {
   }
 
   /**
-   * Write the state and land it now, synchronously: whether both the store's
-   * save and its synchronous flush went through without throwing. Never
-   * throws. What an erase request waits for (see {@link erase}).
+   * Write the state and land it now, synchronously: whether the store's save
+   * went through and its synchronous flush reported the write landed (the
+   * file store catches a failed write and answers `false`; a throw counts as
+   * a failure too). Never throws. What an erase request waits for (see
+   * {@link erase}).
    */
   private landState(): boolean {
     if (!this.persist() || this.store === null) return false;
 
     try {
-      this.store.flushSync();
+      if (this.store.flushSync()) return true;
 
-      return true;
+      this.logger.debug("Usage data: writing the usage file failed");
+
+      return false;
     } catch (error: unknown) {
       this.logger.debug(`Usage data: writing the usage file failed: ${describeError(error)}`);
 

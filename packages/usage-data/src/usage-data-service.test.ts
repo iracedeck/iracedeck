@@ -1586,6 +1586,8 @@ describe("opt-out, reset and delete (§5.7)", () => {
           pendingErase: (base.saved.at(-1) as UsageFile | undefined)?.pendingErase,
           requests: requests(),
         });
+
+        return true;
       },
     };
     const h = harness({ settings: ON, store });
@@ -1624,8 +1626,15 @@ describe("opt-out, reset and delete (§5.7)", () => {
   });
 
   describe("an erase whose state cannot be written", () => {
-    /** A memory store whose writes fail while `failing` says so: on save, or on the synchronous flush. */
-    function failingStore(file: Record<string, unknown>, failOn: "save" | "flushSync") {
+    const FAIL_ON = ["save", "flushSync", "flushSync-false"] as const;
+    type FailOn = (typeof FAIL_ON)[number];
+
+    /**
+     * A memory store whose writes fail while `failing` says so: on save, on the
+     * synchronous flush by a throw, or on the synchronous flush by reporting
+     * `false`, as the file store does for a write that did not land.
+     */
+    function failingStore(file: Record<string, unknown>, failOn: FailOn) {
       const base = createMemorySettingsStore(file);
       const control = { failing: false };
       const store = {
@@ -1637,13 +1646,15 @@ describe("opt-out, reset and delete (§5.7)", () => {
         },
         flushSync: () => {
           if (control.failing && failOn === "flushSync") throw new Error("EPERM: the file is locked");
+
+          return !(control.failing && failOn === "flushSync-false");
         },
       };
 
       return { store, control };
     }
 
-    it.each(["save", "flushSync"] as const)(
+    it.each(FAIL_ON)(
       "Delete sends nothing when its %s fails, keeps the erase pending, and sends it once a write lands",
       async (failOn) => {
         const { store, control } = failingStore(stateFile({ installId: ID_A }), failOn);
@@ -1668,23 +1679,20 @@ describe("opt-out, reset and delete (§5.7)", () => {
       },
     );
 
-    it.each(["save", "flushSync"] as const)(
-      "a pending erase found at start is not sent while its %s fails",
-      async (failOn) => {
-        const { store, control } = failingStore(stateFile({ installId: ID_A, pendingErase: [ID_C] }), failOn);
-        const h = harness({ settings: ON, store });
+    it.each(FAIL_ON)("a pending erase found at start is not sent while its %s fails", async (failOn) => {
+      const { store, control } = failingStore(stateFile({ installId: ID_A, pendingErase: [ID_C] }), failOn);
+      const h = harness({ settings: ON, store });
 
-        await h.start();
-        control.failing = true;
-        await h.firstCheck();
+      await h.start();
+      control.failing = true;
+      await h.firstCheck();
 
-        expect(h.fetch.requests).toHaveLength(0);
+      expect(h.fetch.requests).toHaveLength(0);
 
-        control.failing = false;
-        await h.advance(SEND_CHECK_INTERVAL_MS);
-        expect(h.fetch.erases()).toEqual([[ID_C]]);
-      },
-    );
+      control.failing = false;
+      await h.advance(SEND_CHECK_INTERVAL_MS);
+      expect(h.fetch.erases()).toEqual([[ID_C]]);
+    });
   });
 
   it("Delete drops the open session: only what is observed after it is captured", async () => {
