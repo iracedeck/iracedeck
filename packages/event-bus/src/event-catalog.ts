@@ -1767,10 +1767,13 @@ export type SimEventMap = {
    * connected. `to === true` once the clock has stood still long enough for the
    * sim's translator to call it a pause (iRacing: no `SessionTick` advance for
    * 500 ms); `to === false` on the first advance after it, before anything that
-   * advance publishes, and when the sim disconnects while paused. A hung sim
-   * reads as paused too, and so may a paused replay. Published on change only,
-   * never repeated. A sim without the notion never publishes it; consumers
-   * start out running.
+   * advance publishes, and when the sim disconnects while paused. It is owed
+   * whenever the sim's clock has stopped advancing, whatever the cause, a hung
+   * sim included: an SDK pause flag alone does not meet this, since the
+   * imperative audio cues rely on this event as their only guard against
+   * sounding over a frozen game. A paused replay may read as paused too.
+   * Published on change only, never repeated. A sim whose clock cannot be
+   * observed never publishes it; consumers start out running.
    */
   "sim.pauseChanged": SimEvent<"sim.pauseChanged", { from: boolean; to: boolean }>;
   /**
