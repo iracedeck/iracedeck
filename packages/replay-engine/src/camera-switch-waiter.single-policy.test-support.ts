@@ -21,8 +21,9 @@
  *   the camera binding names the caller passes, a `const` or a function's
  *   return worked out from one, or a parameter some caller of that function
  *   passes one in. Each call is followed to the functions the checker says it
- *   can run, not to every function of its name (#1846): an import to the
- *   module it names, `x.f(…)` to the `f` of `x`'s type. Where that `f` is a class member that
+ *   can run, not to every function of its name (#1846): an import, or a
+ *   namespace import's member (`keys.nextKey()`), to the module it names,
+ *   `x.f(…)` to the `f` of `x`'s type. Where that `f` is a class member that
  *   is not private, or a lib member (`Map.get`), the call also runs every
  *   scanned member of the name — a method, or the function a field or
  *   property holds by its name (`key = cameraKey`) — whose class or object
@@ -1568,6 +1569,20 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
     if (ts.isShorthandPropertyAssignment(declaration))
       return { own: identifierCalleeDefs(declaration.name), open: false };
+
+    // An exported `const` holding a function, called through a namespace import (`keys.nextKey()`): that
+    // module's binding, closed to stand-ins as any binding is.
+    if (ts.isVariableDeclaration(declaration) && declaration.initializer !== undefined) {
+      const value = unwrap(declaration.initializer);
+
+      if (isFunctionValue(value) && defOf.has(value)) return { own: [value], open: false };
+
+      if (ts.isIdentifier(value)) return { own: identifierCalleeDefs(value), open: false };
+
+      if (ts.isPropertyAccessExpression(value) && !resolving.has(value)) {
+        return { own: memberCalleeDefs(value), open: false };
+      }
+    }
 
     if (
       (ts.isPropertyAssignment(declaration) || ts.isPropertyDeclaration(declaration)) &&

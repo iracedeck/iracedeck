@@ -967,6 +967,40 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
       });
     });
 
+    it("follows a namespace import's call to the module it names: an exported arrow, its return and its parameter", () => {
+      const navKeys = `import { CAR_CYCLE_BINDING_KEYS } from "../keys.js";\nexport const nextKey = (): string => CAR_CYCLE_BINDING_KEYS.next;\n`;
+      const navTap = `export const tap = (key: string, host: { tapBinding(key: string): void }): void => {\n  host.tapBinding(key);\n};\n`;
+      const navAction =
+        `import { CAR_CYCLE_BINDING_KEYS } from "../keys.js";\n` +
+        `import * as keys from "./keys.js";\n` +
+        `import * as taps from "./tap.js";\n` +
+        `export function press(host: { tapBinding(key: string): void }): void {\n` +
+        `  host.tapBinding(keys.nextKey());\n` +
+        `  taps.tap(CAR_CYCLE_BINDING_KEYS.previous, host);\n` +
+        `}\n`;
+      // Same-named exports in another module, ordinary keys: neither is the one the other action's namespace names.
+      const otherKeys = `export const nextKey = (): string => "blackBoxNext";\n`;
+      const otherTap = `export const tap = (key: string, host: { tapBinding(key: string): void }): void => {\n  host.tapBinding(key);\n};\n`;
+      const otherAction =
+        `import * as keys from "./keys.js";\n` +
+        `import * as taps from "./tap.js";\n` +
+        `export function press(host: { tapBinding(key: string): void }): void {\n` +
+        `  host.tapBinding(keys.nextKey());\n` +
+        `  taps.tap("blackBoxNext", host);\n` +
+        `}\n`;
+
+      expect(
+        keystrokes({
+          "nav/keys.ts": navKeys,
+          "nav/tap.ts": navTap,
+          "nav/action.ts": navAction,
+          "other/keys.ts": otherKeys,
+          "other/tap.ts": otherTap,
+          "other/action.ts": otherAction,
+        }),
+      ).toEqual(["nav/action.ts:5 press", "nav/tap.ts:2 tap"]);
+    });
+
     it("follows a function stored under another name: a property holding it by name or as a member", () => {
       const planted =
         KEYS_IMPORT +
