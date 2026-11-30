@@ -455,10 +455,33 @@ describe("pressFocusSelectCar (#790, #1806)", () => {
     expect(requestProfileSwitch).toHaveBeenCalledExactlyOnceWith("dev-1", "iRaceDeck Car Selector XL", 0);
   });
 
-  it("opens the key's own profile, resolved for this device", async () => {
-    await pressFocusSelectCar(XL, "iRaceDeck Replay", makeLogger());
+  it("opens the key's own selector grid, resolved for this device", async () => {
+    // Suffixed for another device, and the pre-#790 name of the grid: both are the Car Selector on this XL.
+    for (const stored of ["iRaceDeck Car Selector SD", "iRaceDeck Race Admin Cars", "iRaceDeck Race Admin Cars Plus"]) {
+      vi.mocked(requestProfileSwitch).mockClear();
 
-    expect(requestProfileSwitch).toHaveBeenCalledExactlyOnceWith("dev-1", "iRaceDeck Replay XL", 0);
+      await pressFocusSelectCar(XL, stored, makeLogger());
+
+      expect(requestProfileSwitch, stored).toHaveBeenCalledExactlyOnceWith("dev-1", "iRaceDeck Car Selector XL", 0);
+    }
+  });
+
+  it("opens the Car Selector for a stored profile that is not a selector grid, and says so (#1840)", async () => {
+    // Before #1840 the dropdown offered every bundled profile, so a key may
+    // store one with no select-car key on it; the stored value is left as it is.
+    for (const stored of ["iRaceDeck Replay", "iRaceDeck Default XL", "iRaceDeck Race Admin Per Car SD"]) {
+      vi.mocked(requestProfileSwitch).mockClear();
+      _resetSelectIntents();
+      const logger = { ...makeLogger(), info: vi.fn<LogFn>() };
+
+      await pressFocusSelectCar(XL, stored, logger);
+
+      expect(requestProfileSwitch, stored).toHaveBeenCalledExactlyOnceWith("dev-1", "iRaceDeck Car Selector XL", 0);
+      expect(getSelectIntent("dev-1"), stored).toEqual({ action: "focus-camera" });
+      expect(logger.info).toHaveBeenCalledWith(
+        `Focus car selector: "${stored}" is not a selector grid; opening the Car Selector`,
+      );
+    }
   });
 
   it("falls back to the Car Selector when the key's profile has no variant on this device", async () => {

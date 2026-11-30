@@ -38,7 +38,7 @@ import { NO_CAR_IDX } from "@iracedeck/replay-engine";
 
 import { type CarCycleDirection, computeCarNumberTarget } from "./car-cycling.js";
 import { dropPendingSelectIntent, setSelectIntent } from "./car-select-intent.js";
-import { availableProfilesForDevice } from "./profile-entries.js";
+import { availableProfilesForDevice, isSelectorGridProfile } from "./profile-entries.js";
 
 /** What a car pick reads, at the moment its send goes out: the calling action's logger and SDK reads. */
 export interface CarPickReads {
@@ -355,8 +355,12 @@ export interface FocusSelectCarDevice {
  * keys alike (#1806): arm the device's focus intent and open the Car Selector
  * profile, where each car press focuses the camera on that car and the grid
  * stays up; its Back key returns to the profile the press came from. The
- * profile is the key's stored `focusSelectorProfile`, or the bundled Car
- * Selector when that is blank or this device has no such profile. The intent
+ * profile is the key's stored `focusSelectorProfile`, resolved for this
+ * device, or the bundled Car Selector when that is blank, has no variant on
+ * this device, or is not a selector grid ({@link isSelectorGridProfile},
+ * #1840): before #1840 the dropdown offered every bundled profile, and one
+ * with no select-car key would arm an intent nothing could use. The stored
+ * value is only read, never rewritten, so it stays until the user picks. The intent
  * is set only once a profile resolves for the device, so a device without
  * bundled profiles never carries a dangling one. It switches profiles rather
  * than the camera, so it is no send: it needs no camera-switch waiter.
@@ -379,9 +383,14 @@ export async function pressFocusSelectCar(
 ): Promise<void> {
   const stored = focusSelectorProfile.trim() || CAR_SELECTOR_PROFILE;
   const available = availableProfilesForDevice(device.deviceType);
-  const profile =
-    resolveProfileNameForDevice(stored, device.deviceType, available) ??
-    resolveProfileNameForDevice(CAR_SELECTOR_PROFILE, device.deviceType, available);
+  const own = resolveProfileNameForDevice(stored, device.deviceType, available);
+  const ownGrid = own !== undefined && isSelectorGridProfile(own) ? own : undefined;
+
+  if (own !== undefined && ownGrid === undefined) {
+    logger.info(`Focus car selector: "${stored}" is not a selector grid; opening the Car Selector`);
+  }
+
+  const profile = ownGrid ?? resolveProfileNameForDevice(CAR_SELECTOR_PROFILE, device.deviceType, available);
 
   if (!profile) {
     logger.warn(`No car-selector profile available for device ${device.deviceId ?? "(unknown)"}; ignoring press`);

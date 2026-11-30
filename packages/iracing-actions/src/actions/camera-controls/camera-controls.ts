@@ -115,7 +115,7 @@ import {
   sendSwitchByCarNumber,
   sendSwitchByPosition,
 } from "../../shared/car-picks.js";
-import { deviceProfilesUpdate } from "../../shared/profile-entries.js";
+import { selectorGridProfilesUpdate } from "../../shared/profile-entries.js";
 import { unavailableLook } from "../../shared/unavailable-look.js";
 import {
   autoGroupNames,
@@ -2040,8 +2040,9 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   }
 
   /**
-   * Push the device-filtered profile list for the focus-select-car PI dropdown
-   * (#790), through `updateSettings` (#1761): the list is merged onto the
+   * Push the device's selector grids for the focus-select-car PI dropdown
+   * (#790; grids only since #1840, `selectorGridProfilesUpdate`, which never
+   * writes the stored pick), through `updateSettings` (#1761): the list is merged onto the
    * context's newest settings, never the event's, and only while those
    * settings are still in Focus Pick Car, so a Mode change that arrived after
    * this event is never reverted. Nothing is written when the list is already
@@ -2052,7 +2053,7 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   ): Promise<void> {
     await this.updateSettings(
       ev,
-      deviceProfilesUpdate(
+      selectorGridProfilesUpdate(
         ev.action.deviceType,
         (current) => this.parseSettings(current).target === "focus-select-car",
       ),

@@ -196,12 +196,15 @@ vi.mock("../../../icons/camera-controls-auto-group.svg", () => ({
 
 // focus-select-car (#790): the bundled profiles the shared reader
 // (unit-tested in shared/profile-entries.test.ts) reads, mocked to a device
-// (type 2) that ships only the car-selector profile. The data is mocked rather
-// than the reader's exports, so the real profile-list updater the action
-// writes through (#1761) lists the same entries; press-time resolution keeps
-// its device-blind double.
+// (type 2) that ships the car-selector profile and one that is not a selector
+// grid (#1840). The data is mocked rather than the reader's exports, so the
+// real profile-list updater the action writes through (#1761) lists the same
+// entries; press-time resolution keeps its device-blind double.
 vi.mock("../data/profiles.json", () => ({
-  default: [{ name: "iRaceDeck Car Selector XL", deviceType: 2, displayName: "iRaceDeck Car Selector" }],
+  default: [
+    { name: "iRaceDeck Replay XL", deviceType: 2, displayName: "iRaceDeck Replay" },
+    { name: "iRaceDeck Car Selector XL", deviceType: 2, displayName: "iRaceDeck Car Selector" },
+  ],
 }));
 vi.mock("../../shared/profile-entries.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../shared/profile-entries.js")>()),
@@ -1196,6 +1199,20 @@ describe("CameraControls", () => {
       expect(requestProfileSwitch).toHaveBeenCalledWith("dev-1", "iRaceDeck Car Selector XL", 0);
     });
 
+    it("opens the Car Selector for a stored profile that is not a selector grid, and never rewrites it (#1840)", async () => {
+      const action = track(new CameraControls());
+      const stored = { ...focusSelectSettings, focusSelectorProfile: "iRaceDeck Replay XL" };
+      const keyDown = makeKeyDownEvent(stored);
+
+      await action.onKeyDown(keyDown);
+
+      expect(requestProfileSwitch).toHaveBeenCalledExactlyOnceWith("dev-1", "iRaceDeck Car Selector XL", 0);
+      expect(getSelectIntent("dev-1")).toEqual({ action: "focus-camera" });
+      expect(
+        (keyDown as { action: { setSettings: ReturnType<typeof vi.fn> } }).action.setSettings,
+      ).not.toHaveBeenCalled();
+    });
+
     it("does not set an intent when no selector profile resolves for the device", async () => {
       vi.mocked(resolveProfileNameForDevice).mockReturnValue(undefined);
       const action = track(new CameraControls());
@@ -1274,6 +1291,23 @@ describe("CameraControls", () => {
 
       afterEach(() => {
         ContextSettingsActionBase.stampVersion = undefined;
+      });
+
+      it("pushes only the device's selector grids, over a stored list of every profile (#1840)", async () => {
+        const action = track(new CameraControls());
+        const { setSettings, event } = keyContext();
+        // Stored before #1840: every bundled profile, and a pick that is no grid.
+        const stored = {
+          ...focusSelectSettings,
+          focusSelectorProfile: "iRaceDeck Replay XL",
+          _deviceProfiles: [{ name: "iRaceDeck Replay XL", label: "iRaceDeck Replay" }, ...carSelectorEntries],
+        };
+
+        await action.onWillAppear(event(stored));
+        await action.onDidReceiveSettings(event({ ...stored, _deviceProfiles: carSelectorEntries }));
+
+        // The list is rewritten once; the user's pick stays as stored.
+        expect(setSettings).toHaveBeenCalledExactlyOnceWith({ ...stored, _deviceProfiles: carSelectorEntries });
       });
 
       it("pushes the device-filtered profile entries on appear when none are stored", async () => {

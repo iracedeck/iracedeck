@@ -123,7 +123,7 @@ import {
   sendSwitchByCarNumber,
   sendSwitchByPosition,
 } from "../../shared/car-picks.js";
-import { deviceProfilesUpdate } from "../../shared/profile-entries.js";
+import { selectorGridProfilesUpdate } from "../../shared/profile-entries.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
 import {
   getReplayBusyLook,
@@ -780,8 +780,9 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
   }
 
   /**
-   * Push the device-filtered profile list for Focus Select Car's Selector
-   * Profile dropdown (#790), as Camera Controls does (#1806), through
+   * Push the device's selector grids for Focus Select Car's Selector Profile
+   * dropdown (#790; grids only since #1840, `selectorGridProfilesUpdate`,
+   * which never writes the stored pick), as Camera Controls does (#1806), through
    * `updateSettings` (#1761): merged onto the context's newest settings and
    * written only while those are still in Focus Select Car, so a Mode change
    * that arrived after this event is never reverted. Nothing is written when
@@ -793,7 +794,10 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
   ): Promise<void> {
     await this.updateSettings(
       ev,
-      deviceProfilesUpdate(ev.action.deviceType, (current) => this.parseSettings(current).mode === "focus-select-car"),
+      selectorGridProfilesUpdate(
+        ev.action.deviceType,
+        (current) => this.parseSettings(current).mode === "focus-select-car",
+      ),
     );
   }
 

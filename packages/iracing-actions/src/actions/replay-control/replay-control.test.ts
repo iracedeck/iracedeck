@@ -2008,14 +2008,12 @@ describe("ReplayControl", () => {
     });
 
     describe("Focus Select Car (#1806)", () => {
-      /** The XL's bundled profiles (device type 2), as `profiles.json` lists them; the Car Selector among them. */
-      const CAR_SELECTOR_ENTRIES = deviceProfileEntries(2);
+      /** The XL's selector grids (device type 2), as `profiles.json` lists them: the Car Selector alone (#1840). */
+      const CAR_SELECTOR_ENTRIES = [{ name: "iRaceDeck Car Selector XL", label: "iRaceDeck Car Selector" }];
 
-      it("lists the XL's Car Selector among the profiles it pushes", () => {
-        expect(CAR_SELECTOR_ENTRIES).toContainEqual({
-          name: "iRaceDeck Car Selector XL",
-          label: "iRaceDeck Car Selector",
-        });
+      it("the XL ships bundled profiles beside its Car Selector, which the dropdown must leave out", () => {
+        expect(deviceProfileEntries(2)).toContainEqual(CAR_SELECTOR_ENTRIES[0]);
+        expect(deviceProfileEntries(2).length).toBeGreaterThan(1);
       });
       const FOCUS_SELECT = { mode: "focus-select-car", focusSelectorProfile: "" };
 
@@ -2067,6 +2065,19 @@ describe("ReplayControl", () => {
 
         expect(getSelectIntent("dev-1")).toEqual({ action: "focus-camera" });
         expect(requestProfileSwitch).toHaveBeenCalledExactlyOnceWith("dev-1", "iRaceDeck Car Selector XL", 0);
+      });
+
+      it("a key storing a profile that is no selector grid opens the Car Selector, its choice kept (#1840)", async () => {
+        const { setSettings, event } = keyContext();
+        const stored = { ...FOCUS_SELECT, focusSelectorProfile: "iRaceDeck Replay" };
+
+        await action.onWillAppear(event(stored));
+        await action.onKeyDown(event({ ...stored, _deviceProfiles: CAR_SELECTOR_ENTRIES }));
+
+        expect(requestProfileSwitch).toHaveBeenCalledExactlyOnceWith("dev-1", "iRaceDeck Car Selector XL", 0);
+        expect(getSelectIntent("dev-1")).toEqual({ action: "focus-camera" });
+        // The one write is the grid list; the stored pick is never touched.
+        expect(setSettings).toHaveBeenCalledExactlyOnceWith({ ...stored, _deviceProfiles: CAR_SELECTOR_ENTRIES });
       });
 
       it("arms nothing when no selector profile resolves for the device", async () => {
