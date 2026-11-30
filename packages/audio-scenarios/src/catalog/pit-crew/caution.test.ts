@@ -53,7 +53,7 @@ import { captureFixturePath } from "@iracedeck/sim-events-iracing/testing";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ScenarioContract } from "../../dsl.js";
+import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import { poolRef, WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import {
@@ -81,6 +81,11 @@ import { registerPitCrew } from "./index.js";
 import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
 import { _resetPitExitCueEngine } from "./pit-exit-cue-engine.js";
 import { _resetPitSpeedingEngine } from "./pit-speeding-engine.js";
+import {
+  _resetPositionReadoutCooldown,
+  readPositionReadoutDebugState,
+  tryClaimPositionAnnouncement,
+} from "./position-readout.js";
 import { _resetRadarEngine } from "./radar-engine.js";
 import { _resetSpotterEngine } from "./spotter-engine.js";
 
@@ -3331,5 +3336,155 @@ describe("the catch-up calls (#1168)", () => {
     it.each(CATCH_UP_IDS)("%s stays silent for a caller that wires no gap reader — never an ungated call", (id) => {
       expect(fire(id, false)).toEqual([]);
     });
+  });
+});
+
+/**
+ * The position call holds the shared position window (#1861, decision 6): it
+ * moved onto the shared position gate with `window: () => "stamp"`, so it is
+ * never refused on the window and stamps it with the number
+ * `caution.racePosition` stashed, and the readouts in the twenty seconds after
+ * it defer to it. Driven through the real engine against the bundled script.
+ */
+describe("the position call stamps the shared position window (#1861)", () => {
+  const VOICE = "default";
+  const NOW = 5_000_000;
+  const CURRENTLY = `voice/${VOICE}/position-intro-worse/currently-01.mp3`;
+  const P7: LivePosition = { position: 7, classPosition: 7, isMultiClass: false };
+
+  /** The window's two values, as the Telemetry Snapshot reads them. */
+  function windowState(): { at: number; position: number | null } {
+    const state = readPositionReadoutDebugState();
+
+    return { at: state.lastPositionAnnouncedAt, position: state.lastPositionAnnouncedPosition };
+  }
+
+  /** A readout took the window five seconds ago, at P6. */
+  function windowHeld(): void {
+    expect(tryClaimPositionAnnouncement(NOW - 5000, 6)).toBe(true);
+  }
+
+  /** Everything the Voice channel plays for one `caution.lastLapCheckpoint`, the live position given. */
+  function spoken(live: LivePosition | null): string[] {
+    const bus = createMockBus();
+    const audio = createFakeAudio();
+    const engine = initializeAudioScenarios(bus, audio, BUNDLED_MANIFEST, mockLogger as never, () => VOICE);
+
+    registerCautionVocabulary(
+      engine,
+      () => LINEUP,
+      () => live,
+    );
+    engine.defineContract(contract("position"));
+    engine.setScripts(new Map([[VOICE, BUNDLED_SCRIPT]]));
+
+    bus.publish(event("position"));
+
+    for (let i = 0; i < 10; i++) {
+      audio._triggerChannelEnd(AudioChannel.SFX);
+      audio._triggerChannelEnd(AudioChannel.Voice);
+    }
+
+    return audio._played.filter((p) => p.channel === AudioChannel.Voice).map((p) => p.path);
+  }
+
+  /** `caution.racePosition` resolved by hand for `ctx` — what the engine calls during expansion. */
+  function resolveRacePosition(ctx: ScenarioContext, position: number | null): unknown {
+    const { engine, vars } = makeVocabEngine();
+
+    registerCautionVocabulary(
+      engine,
+      () => LINEUP,
+      () => (position === null ? null : { position, classPosition: position, isMultiClass: false }),
+    );
+
+    return (vars.get("caution.racePosition") as ((ctx: ScenarioContext) => unknown) | undefined)?.(ctx);
+  }
+
+  function fireCtx(): ScenarioContext {
+    return { event: null, telemetry: null, data: null, now: NOW, vars: {} };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    _resetPositionReadoutCooldown();
+    cautionPhase = "one-to-go";
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    _resetAudioScenarios();
+    _resetPositionReadoutCooldown();
+    mockLatestTelemetry.mockReset();
+    mockLatestTelemetry.mockReturnValue(null);
+  });
+
+  it("caution.racePosition stashes the number exactly when it returns a pool reference", () => {
+    expect(resolveRacePosition(fireCtx(), 7)).toBe(poolRef("position-number", "7"));
+    expect(readPositionReadoutDebugState().pendingPosition).toBe(7);
+
+    for (const position of [POSITION_NUMBER_MAX + 1, null]) {
+      _resetPositionReadoutCooldown();
+
+      expect(resolveRacePosition(fireCtx(), position)).toBeNull();
+      expect(readPositionReadoutDebugState().pendingPosition).toBeNull();
+    }
+  });
+
+  it("admitted with the window held by a readout five seconds earlier, it speaks and stamps its number", () => {
+    windowHeld();
+
+    expect(spoken(P7)).toEqual([CURRENTLY, `voice/${VOICE}/position-number/7.mp3`]);
+    expect(windowState()).toEqual({ at: NOW, position: 7 });
+    expect(readPositionReadoutDebugState().pendingPosition).toBeNull();
+  });
+
+  it("refused at speak time on pit road, it records nothing and clears its stash", () => {
+    windowHeld();
+
+    const ctx = fireCtx();
+
+    resolveRacePosition(ctx, 7);
+    mockLatestTelemetry.mockReturnValue({ ...IN_CAR, OnPitRoad: true });
+
+    expect(contract("position").speakGate?.admit(ctx)).toBe(false);
+    expect(windowState()).toEqual({ at: NOW - 5000, position: 6 });
+    expect(readPositionReadoutDebugState().pendingPosition).toBeNull();
+  });
+
+  it("refused at speak time once the caution is over, it records nothing and clears its stash", () => {
+    const ctx = fireCtx();
+
+    resolveRacePosition(ctx, 7);
+    cautionPhase = "none";
+
+    expect(contract("position").speakGate?.admit(ctx)).toBe(false);
+    expect(windowState()).toEqual({ at: 0, position: null });
+    expect(readPositionReadoutDebugState().pendingPosition).toBeNull();
+  });
+
+  it("the positive control for the two refusals: the same stash on track under the caution is stamped", () => {
+    windowHeld();
+
+    const ctx = fireCtx();
+
+    resolveRacePosition(ctx, 7);
+
+    expect(contract("position").speakGate?.admit(ctx)).toBe(true);
+    expect(windowState()).toEqual({ at: NOW, position: 7 });
+  });
+
+  it("at P65 the body is empty, so no gate is asked and nothing is recorded", () => {
+    windowHeld();
+
+    expect(spoken({ position: 65, classPosition: 65, isMultiClass: false })).toEqual([]);
+    expect(windowState()).toEqual({ at: NOW - 5000, position: 6 });
+  });
+
+  it("keeps its published gate sentence word for word on the shared gate", () => {
+    expect(contract("position").speakGate?.description).toBe(
+      "Re-checked at speak time: the driver is in the car and off pit road and the full-course caution is still out.",
+    );
   });
 });

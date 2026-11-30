@@ -18,6 +18,7 @@
  *   - logger.debug is called on each suppressed event (debuggable
  *     "engineer didn't say green!" reports)
  */
+import manifestJson from "@iracedeck/audio-assets/manifest.json" with { type: "json" };
 import defaultScript from "@iracedeck/audio-assets/voice/default/callouts.json" with { type: "json" };
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { createFakeAudio, type FakeAudio } from "@iracedeck/audio-service/testing";
@@ -42,7 +43,7 @@ import {
 } from "@iracedeck/callout-settings";
 import type { IEventBus, SessionClass, SimEventMap, SimEventName, SimEventOf } from "@iracedeck/event-bus";
 import { OpponentPenaltyFlag } from "@iracedeck/event-bus";
-import { EngineWarnings, PitSvStatus, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { EngineWarnings, PitSvStatus, SessionState, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { classifySession } from "@iracedeck/sim-events-iracing";
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 
@@ -57,6 +58,7 @@ import { _resetLastIncidentPoints } from "./incidents.js";
 import {
   _resetOpponentPitPending,
   _resetPositionReadoutCooldown,
+  _setReactionRandom,
   type AutoFuelCalloutId,
   canAnnouncePosition,
   type DamageCalloutId,
@@ -82,7 +84,7 @@ import { NO_LIMITER_CLIP_SOURCES } from "./no-limiter.js";
 import { _resetPitExitCueEngine } from "./pit-exit-cue-engine.js";
 import { LIMITER_MISSING_DELAY_MS, LIMITER_ON_TRACK_DELAY_MS, PIT_LIMITER_CLIP_SOURCES } from "./pit-limiter.js";
 import { _resetPitSpeedingEngine } from "./pit-speeding-engine.js";
-import { POSITION_READOUT_ENDS_ON } from "./position-readout.js";
+import { POSITION_READOUT_ENDS_ON, readPositionReadoutDebugState } from "./position-readout.js";
 import { _resetRadarEngine } from "./radar-engine.js";
 import { _resetSpotterEngine } from "./spotter-engine.js";
 import { TELEMETRY_READOUT_CLIP_SOURCES } from "./telemetry-readout.js";
@@ -3118,5 +3120,116 @@ describe("resolvePitCrewDeps (issue #1378)", () => {
 
     expect(first).not.toBe(second);
     expect(second.getSessionClass()).toBeNull();
+  });
+});
+
+// Issue #1861 (decision 6): the caution sequence's last-lap position call
+// STAMPS the shared position window, so a pass straight after the restart
+// gets its reaction and no second position call. Through the real engine,
+// the real registration and the bundled voice's real script and manifest.
+describe("the caution position call holds the shared position window (issue #1861)", () => {
+  const BUNDLED_VOICE = "default";
+  const NOW = 6_000_000;
+  /** In the car and racing — what the caution family's live-race gate reads off the event. */
+  const RACING = { IsOnTrack: true, IsReplayPlaying: false, SessionState: SessionState.Racing };
+
+  let rcBus: ReturnType<typeof createMockBus>;
+  let rcAudio: FakeAudio;
+  let live: { position: number; classPosition: number; isMultiClass: boolean };
+  let phase: "none" | "one-to-go";
+
+  function played(): string[] {
+    return rcAudio._played.filter((p) => p.channel === AudioChannel.Voice).map((p) => p.path);
+  }
+
+  function windowState(): { at: number; position: number | null } {
+    const state = readPositionReadoutDebugState();
+
+    return { at: state.lastPositionAnnouncedAt, position: state.lastPositionAnnouncedPosition };
+  }
+
+  function passTo(position: number): void {
+    live = { position, classPosition: position, isMultiClass: false };
+    rcBus.publishEvent(
+      "overtake.completed",
+      { carIdx: 3, sustained: 3000, position, previousPosition: position + 1, isLeader: false } as never,
+      RACING,
+    );
+    flush(rcAudio);
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    // Replace the file's registration with one over the bundled voice, a
+    // live race position and a caution phase this block drives.
+    _resetAudioScenarios();
+    _resetRadarEngine();
+    _resetSpotterEngine();
+    _resetPitSpeedingEngine();
+    _resetPitExitCueEngine();
+    _resetLimiterCueEngine();
+    _resetTrafficState();
+    _resetPositionReadoutCooldown();
+    // Every pass gets its reaction, so the reaction firing beside a dropped
+    // readout is deterministic.
+    _setReactionRandom(() => 0);
+    live = { position: 7, classPosition: 7, isMultiClass: false };
+    phase = "one-to-go";
+    rcBus = createMockBus();
+    rcAudio = createFakeAudio();
+
+    const engine = initializeAudioScenarios(
+      rcBus,
+      rcAudio,
+      manifestJson as AudioAssetsManifest,
+      mockLogger as never,
+      () => BUNDLED_VOICE,
+    );
+
+    registerPitCrew(rcBus, {
+      logger: mockLogger as never,
+      isCalloutEnabled: () => true,
+      getSessionClass: () => classifySession("Race"),
+      getLatestTelemetry: () => null,
+      getLivePosition: () => live,
+      getCautionPhase: () => phase,
+    });
+    engine.setScripts(new Map([[BUNDLED_VOICE, SCRIPT]]));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    _resetPositionReadoutCooldown();
+  });
+
+  it("a readout five seconds after the call is dropped while its reaction plays; twenty-one seconds after, it speaks", () => {
+    rcBus.publishEvent("caution.lastLapCheckpoint", {} as never, RACING);
+    flush(rcAudio);
+
+    expect(played()).toEqual([
+      `voice/${BUNDLED_VOICE}/position-intro-worse/currently-01.mp3`,
+      `voice/${BUNDLED_VOICE}/position-number/7.mp3`,
+    ]);
+    expect(windowState()).toEqual({ at: NOW, position: 7 });
+
+    // Green: a pass five seconds after the call.
+    phase = "none";
+    rcAudio._played.length = 0;
+    vi.setSystemTime(NOW + 5000);
+    passTo(6);
+
+    expect(played().some((p) => p.includes("/position-overtake/nice-pass"))).toBe(true);
+    expect(played().some((p) => p.includes("/position-number/"))).toBe(false);
+    expect(windowState()).toEqual({ at: NOW, position: 7 });
+
+    // Twenty-one seconds after the call, the next pass states the position.
+    rcAudio._played.length = 0;
+    vi.setSystemTime(NOW + 21_000);
+    passTo(5);
+
+    expect(played().some((p) => p.includes("/position-overtake/nice-pass"))).toBe(true);
+    expect(played()).toContain(`voice/${BUNDLED_VOICE}/position-number/5.mp3`);
+    expect(windowState()).toEqual({ at: NOW + 21_000, position: 5 });
   });
 });

@@ -55,6 +55,7 @@ import {
   RACE_STATUS_CLIP_SOURCES,
   RACE_STATUS_SCENARIO_IDS,
   raceStatusCadenceHits,
+  registerRaceStatusVocabulary,
 } from "./race-status.js";
 import { _resetRadarEngine } from "./radar-engine.js";
 import { _resetSpotterEngine } from "./spotter-engine.js";
@@ -861,5 +862,125 @@ describe("the bundled script's race-status entry (issue #1065)", () => {
       .filter((message) => message.includes("race-status"));
 
     expect(raceStatusWarnings).toEqual([]);
+  });
+});
+
+describe("race-status and the numbered window (issue #1861)", () => {
+  const NOW = 4_000_000;
+
+  /** The window's two values, as the Telemetry Snapshot reads them. */
+  function windowState(): { at: number; position: number | null } {
+    const state = readPositionReadoutDebugState();
+
+    return { at: state.lastPositionAnnouncedAt, position: state.lastPositionAnnouncedPosition };
+  }
+
+  /** The family's vars resolved by hand for one fire context — what the engine calls during expansion. */
+  function resolveVar(name: string, live: Live | null): unknown {
+    const vars = new Map<string, (ctx: ScenarioContext) => unknown>();
+
+    registerRaceStatusVocabulary(
+      {
+        defineVar: (n: string, resolver: (ctx: ScenarioContext) => unknown) => void vars.set(n, resolver),
+        defineCond: () => undefined,
+      } as never,
+      () => live,
+    );
+
+    return vars.get(name)?.({ event: null, telemetry: null, data: null, now: NOW, vars: {} });
+  }
+
+  /** A race lap that changed the position and is no status cadence hit — the lap call's, not this family's. */
+  function publishLapCall(position: number, previousPosition: number): void {
+    const data: Partial<CountedLapCompleted> = {
+      lap: 7,
+      lapTime: 90.5,
+      isBest: false,
+      sessionType: "race",
+      lapsSincePositionChange: 0,
+      position,
+      previousPosition,
+    };
+    currentSnapshot = data as LapSnap;
+    bus.publishEvent("lap.completed", data as LapSnap);
+    flush(audio);
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it("raceStatus.number stashes the live number exactly when it returns a pool reference", () => {
+    expect(resolveVar("raceStatus.number", { position: 5, classPosition: 5, isMultiClass: false })).not.toBeNull();
+    expect(readPositionReadoutDebugState().pendingPosition).toBe(5);
+
+    _resetPositionReadoutCooldown();
+
+    expect(resolveVar("raceStatus.number", null)).toBeNull();
+    expect(readPositionReadoutDebugState().pendingPosition).toBeNull();
+  });
+
+  it("raceStatus.stillLeading stashes 1, overall and in a multi-class race — its words state P1", () => {
+    expect(
+      resolveVar("raceStatus.stillLeading", { position: 1, classPosition: 1, isMultiClass: false }),
+    ).not.toBeNull();
+    expect(readPositionReadoutDebugState().pendingPosition).toBe(1);
+
+    _resetPositionReadoutCooldown();
+
+    expect(resolveVar("raceStatus.stillLeading", { position: 8, classPosition: 1, isMultiClass: true })).not.toBeNull();
+    expect(readPositionReadoutDebugState().pendingPosition).toBe(1);
+  });
+
+  it("a non-leader status update records its live number", () => {
+    currentLive = { position: 5, classPosition: 5, isMultiClass: false };
+    fireStatus({ position: 5, previousPosition: 5 });
+
+    expect(voicePaths()).toContain(`voice/${VOICE}/position-number/5.mp3`);
+    expect(windowState()).toEqual({ at: NOW, position: 5 });
+  });
+
+  it("the leader line claims the window with 1, and a lap call five seconds later is refused as before", () => {
+    getScenarioEngine().setScripts(
+      new Map([
+        [
+          VOICE,
+          {
+            ...RACE_STATUS_SCRIPT,
+            scenarios: {
+              ...RACE_STATUS_SCRIPT.scenarios,
+              "pit-crew.position-change": SCRIPT.scenarios["pit-crew.position-change"],
+            },
+          },
+        ],
+      ]),
+    );
+
+    fireStatus();
+
+    expect(voicePaths()).toEqual([`voice/${VOICE}/race-status/still-leading-01.mp3`]);
+    expect(windowState()).toEqual({ at: NOW, position: 1 });
+
+    // Passed for the lead five seconds later: the lap call defers to the leader line.
+    audio._played.length = 0;
+    vi.setSystemTime(NOW + 5000);
+    currentLive = { position: 2, classPosition: 2, isMultiClass: false };
+    publishLapCall(2, 1);
+
+    expect(voicePaths()).toEqual([]);
+    expect(windowState()).toEqual({ at: NOW, position: 1 });
+
+    // The positive control: the same lap call once the twenty seconds have passed.
+    vi.setSystemTime(NOW + 21_000);
+    publishLapCall(2, 1);
+
+    expect(voicePaths()).toEqual([
+      `voice/${VOICE}/position-intro-worse/currently-01.mp3`,
+      `voice/${VOICE}/position-number/2.mp3`,
+    ]);
+    expect(windowState()).toEqual({ at: NOW + 21_000, position: 2 });
   });
 });

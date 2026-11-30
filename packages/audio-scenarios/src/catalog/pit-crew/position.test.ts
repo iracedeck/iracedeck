@@ -47,7 +47,11 @@ import { _resetPositionReadoutCooldown, canAnnouncePosition, registerPitCrew } f
 import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
 import { _resetPitExitCueEngine } from "./pit-exit-cue-engine.js";
 import { _resetPitSpeedingEngine } from "./pit-speeding-engine.js";
-import { readPositionReadoutDebugState, registerPositionReadoutVocabulary } from "./position-readout.js";
+import {
+  readPositionReadoutDebugState,
+  registerPositionReadoutVocabulary,
+  tryClaimPositionAnnouncement,
+} from "./position-readout.js";
 import {
   buildPositionContract,
   POSITION_CLIP_SOURCES,
@@ -1397,5 +1401,96 @@ describe("the bundled script's position entry (issue #1065)", () => {
   it("compiles for the test voice with nothing skipped", () => {
     expect(mockLogger.warn).not.toHaveBeenCalled();
     expect(mockLogger.error).not.toHaveBeenCalled();
+  });
+});
+
+describe("position-change contract — the numbered window (issue #1861)", () => {
+  const NOW = 3_000_000;
+
+  /** The window's two values, as the Telemetry Snapshot reads them. */
+  function windowState(): { at: number; position: number | null } {
+    const state = readPositionReadoutDebugState();
+
+    return { at: state.lastPositionAnnouncedAt, position: state.lastPositionAnnouncedPosition };
+  }
+
+  /** Another line took the window five seconds ago, at P7. */
+  function windowHeld(): void {
+    expect(tryClaimPositionAnnouncement(NOW - 5000, 7)).toBe(true);
+  }
+
+  /** `position.number` resolved by hand for one fire context — what the engine calls during expansion. */
+  function resolveNumber(data: LapPayload, live: ReturnType<typeof liveFromSnapshot>): unknown {
+    const vars = new Map<string, (ctx: ScenarioContext) => unknown>();
+
+    registerPositionVocabulary(
+      {
+        defineVar: (name: string, resolver: (ctx: ScenarioContext) => unknown) => void vars.set(name, resolver),
+        defineCase: () => undefined,
+      } as unknown as Pick<IScenarioEngine, "defineVar" | "defineCase">,
+      () => data,
+      () => live,
+    );
+
+    const event = { event: "lap.completed", timestamp: 0, telemetry: {}, data } as SimEventOf<"lap.completed">;
+
+    return vars.get("position.number")?.({ event, telemetry: event.telemetry, data, now: NOW, vars: {} });
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    _resetPositionReadoutCooldown();
+  });
+
+  afterEach(() => {
+    _resetPositionReadoutCooldown();
+    vi.useRealTimers();
+  });
+
+  it("position.number stashes the live number in a race, and only when it returns a pool reference", () => {
+    expect(
+      resolveNumber(snap({ position: 3, sessionType: "race" }), { position: 4, classPosition: 4, isMultiClass: false }),
+    ).not.toBeNull();
+    expect(readPositionReadoutDebugState().pendingPosition).toBe(4);
+
+    _resetPositionReadoutCooldown();
+
+    expect(resolveNumber(snap({ position: 3, sessionType: "race" }), null)).toBeNull();
+    expect(readPositionReadoutDebugState().pendingPosition).toBeNull();
+  });
+
+  it("position.number stashes nothing in qualifying — the frozen lap result the window never covers", () => {
+    expect(
+      resolveNumber(snap({ position: 3, previousPosition: 5 }), { position: 3, classPosition: 3, isMultiClass: false }),
+    ).not.toBeNull();
+    expect(readPositionReadoutDebugState().pendingPosition).toBeNull();
+  });
+
+  it("a race readout records its live number in the window", () => {
+    fire(snap({ position: 3, previousPosition: 5, sessionType: "race" }));
+
+    expect(hasClip("/position-number/3.mp3")).toBe(true);
+    expect(windowState()).toEqual({ at: NOW, position: 3 });
+    expect(readPositionReadoutDebugState().pendingPosition).toBeNull();
+  });
+
+  it("a qualifying readout with the window held admits and records nothing", () => {
+    windowHeld();
+
+    fire(snap({ position: 3, previousPosition: 5, sessionType: "qualifying" }));
+
+    expect(hasClip("/position-number/3.mp3")).toBe(true);
+    expect(windowState()).toEqual({ at: NOW - 5000, position: 7 });
+  });
+
+  it("an imperative fire records nothing, its race-branch number stashed and then taken by a gate that consults no window", () => {
+    lastSnapshot = snap({ position: 3, previousPosition: 5, sessionType: "race" });
+    engine.fire("pit-crew.position-change");
+    flush(audio);
+
+    expect(hasClip("/position-number/3.mp3")).toBe(true);
+    expect(windowState()).toEqual({ at: 0, position: null });
+    expect(readPositionReadoutDebugState().pendingPosition).toBeNull();
   });
 });
