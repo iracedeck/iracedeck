@@ -13,8 +13,8 @@
  * | `boolean`, not piped or piped only from booleans    | a boolean                  | yes      |
  * | a pipe from `boolean` (or a union holding one) into a transform | a boolean      | yes      |
  * | `enum`                                              | a member                   | yes      |
- * | `number` with both bounds, range at most 10 000     | a finite number in range   | yes, an integer as is, else rounded to one decimal |
- * | anything else (string, literal, record, array, union, a transform or a boolean piped from anything else) | anything | no |
+ * | `number` with both bounds, range at most 10 000, not piped or piped only from numbers | a finite number in range | yes, an integer as is, else rounded to one decimal |
+ * | anything else (string, literal, record, array, union, a transform, or a boolean or number piped from anything else) | anything | no |
  * | a key not in the shape (passthrough)                | anything                   | no       |
  *
  * "Piped from booleans" means every pipe input on the way to the leaf, traced
@@ -22,6 +22,15 @@
  * union holding one. So a bit computed from user text,
  * `z.string().transform(…).pipe(z.boolean())`, is never reported, however many
  * boolean steps follow it.
+ *
+ * "Piped from numbers" is the same rule for a number leaf: every pipe input,
+ * traced back the same way, is a `number` or a union holding one, so a number
+ * parsed or computed from text, `z.string().transform(Number).pipe(z.number()…)`,
+ * is never reported. One shape more is admitted, because every stored slider
+ * has it: a `z.preprocess` (a transform at the start of the chain, over the
+ * raw stored value) that feeds a `z.coerce.number()`, which reads the
+ * slider's stored text as a number. A `z.coerce.number()` leaf with no pipe is
+ * a bounded number like any other.
  *
  * `usageMeta.never()` anywhere on a field's chain removes it (a whole subtree
  * for an object), the chain being every schema the walk passes through, both
@@ -162,6 +171,59 @@ function pipedFromBooleans(resolved: Resolved): boolean {
   return resolved.pipeInputs.every(fromBoolean);
 }
 
+/** `schema` with its transparent wrappers taken off. */
+function unwrapped(schema: Schema): Schema {
+  let node = schema;
+  let def = defOf(node);
+
+  while (TRANSPARENT_WRAPPERS.has(def.type) && def.innerType !== undefined) {
+    node = def.innerType;
+    def = defOf(node);
+  }
+
+  return node;
+}
+
+/** Whether `schema` is a `z.coerce.number()`, through wrappers. */
+function isCoercedNumber(schema: Schema): boolean {
+  const def = defOf(unwrapped(schema)) as LooseDef & { readonly coerce?: boolean };
+
+  return def.type === "number" && def.coerce === true;
+}
+
+/**
+ * Whether what `schema` outputs came in as a number: `number`, or a union
+ * with a `number` member, through wrappers; for a pipe, whatever its own
+ * input side came in as. A transform is where a chain starts only as a
+ * `z.preprocess` over the raw stored value, and it counts only when what it
+ * feeds (`feedsCoercion`) is a `z.coerce.number()`: a stored slider's text
+ * read as a number.
+ */
+function fromNumber(schema: Schema, feedsCoercion: boolean): boolean {
+  const def = defOf(unwrapped(schema));
+
+  if (def.type === "number") return true;
+
+  if (def.type === "union") return (def.options ?? []).some((option) => fromNumber(option, feedsCoercion));
+
+  if (def.type === "pipe" && def.in !== undefined && def.out !== undefined) {
+    return fromNumber(def.in, isCoercedNumber(def.out));
+  }
+
+  return def.type === "transform" && feedsCoercion;
+}
+
+/**
+ * Whether every pipe on the way to the leaf took a number in; true when there
+ * is no pipe. Each input feeds the next input on the output side, the last
+ * one the leaf.
+ */
+function pipedFromNumbers(resolved: Resolved): boolean {
+  return resolved.pipeInputs.every((input, index) =>
+    fromNumber(input, isCoercedNumber(resolved.pipeInputs[index + 1] ?? resolved.leaf)),
+  );
+}
+
 type Bound = { readonly value: number; readonly inclusive: boolean };
 
 /** The tightest lower and upper bound a number schema's checks declare. */
@@ -226,7 +288,9 @@ function leafAdmits(resolved: Resolved, value: unknown): boolean {
 
       if (max.value - min.value > MAX_REPORTABLE_NUMBER_RANGE) return false;
 
-      return inBounds(value, min, max);
+      // A bounded number at the end of a pipe holds whatever the steps before
+      // it computed, so it is judged by where that number came from.
+      return inBounds(value, min, max) && pipedFromNumbers(resolved);
     }
 
     case "transform":

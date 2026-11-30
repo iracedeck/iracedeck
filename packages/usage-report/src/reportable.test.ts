@@ -256,6 +256,42 @@ describe("reportableValues, leaf by leaf", () => {
   });
 
   it.each([
+    ["a bounded number parsed from text", z.string().transform(Number).pipe(z.number().int().min(0).max(9999))],
+    [
+      "a coerced bounded number piped from a string",
+      // Typed as a plain pipe: zod's `.pipe` wants a target that takes a string, which a coerced number does at run time.
+      z.string().pipe(z.coerce.number().min(0).max(9999) as z.ZodType<number, string>),
+    ],
+    [
+      "a bounded number computed from text and passed on",
+      z
+        .string()
+        .transform((value) => value.length)
+        .pipe(z.number())
+        .pipe(z.number().min(0).max(9999)),
+    ],
+    ["a preprocessed number the preprocess computes (no coercion)", z.preprocess(String, z.number().min(0).max(9999))],
+  ])("does not report %s: a number derived from user text", (_label, schema) => {
+    expect(single(schema, 42)).toEqual({});
+  });
+
+  it.each([
+    ["a direct bounded number", z.number().min(0).max(9999)],
+    ["a coerced slider", z.coerce.number().min(0).max(9999)],
+    [
+      "a preprocessed coerced slider",
+      z.preprocess((value) => (value === "" ? undefined : value), z.coerce.number().min(0).max(9999).default(0)),
+    ],
+    ["a number piped from a number", z.number().pipe(z.number().min(0).max(9999))],
+    [
+      "a number piped from a union holding a number",
+      z.union([z.number(), z.string()]).transform(Number).pipe(z.number().min(0).max(9999)),
+    ],
+  ])("reports %s", (_label, schema) => {
+    expect(single(schema, 42)).toEqual({ field: 42 });
+  });
+
+  it.each([
     [
       "on the output of a pipe that is itself the input of a later pipe",
       z.boolean().pipe(z.boolean().meta(usageMeta.never())).pipe(z.boolean()),
