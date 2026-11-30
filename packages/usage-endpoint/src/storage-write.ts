@@ -11,6 +11,14 @@
  * whose response carries an error or a row error rejects with a
  * {@link StorageWriteError}, whose message holds the status code and never a
  * row's content.
+ *
+ * The connection's `error` event always has a listener here. The managed
+ * writer emits a connection error it does not retry itself, and with no
+ * listener that emit throws out of the gRPC stream as an uncaught exception,
+ * which would end the function's process. Such an error rejects the append on
+ * its way and breaks the appender, so the next append fails at once and the
+ * writer opens a fresh one; an error the managed writer retries itself is
+ * left to it, as it was with no listener.
  */
 import { adapt, managedwriter, protos } from "@google-cloud/bigquery-storage";
 
@@ -18,6 +26,13 @@ import type { EncodedRow, OpenTable, TableAppender } from "./bigquery-writer.js"
 
 /** The JSON writer's row list. */
 type JsonRows = Parameters<managedwriter.JSONWriter["appendRows"]>[0];
+
+/**
+ * The status codes the managed writer retries itself, reconnecting on the
+ * next write (its `isRetryableError`, `@google-cloud/bigquery-storage` 6.3.0):
+ * CANCELLED, DEADLINE_EXCEEDED, ABORTED, INTERNAL, UNAVAILABLE.
+ */
+const RETRIED_BY_THE_WRITER: ReadonlySet<number> = new Set([1, 4, 10, 13, 14]);
 
 /** The dataset every table lives in (spec §9). */
 export const USAGE_DATASET = "usage";
@@ -41,9 +56,12 @@ export type StorageWriteOpener = {
 };
 
 /** An {@link OpenTable} over the default streams of `projects/<projectId>/datasets/<dataset>`. */
-export function createStorageWriteOpener(projectId: string, dataset: string = USAGE_DATASET): StorageWriteOpener {
-  const client = new managedwriter.WriterClient({ projectId });
-
+export function createStorageWriteOpener(
+  projectId: string,
+  dataset: string = USAGE_DATASET,
+  /** The managed writer's client; one for `projectId` by default (test hook). */
+  client: managedwriter.WriterClient = new managedwriter.WriterClient({ projectId }),
+): StorageWriteOpener {
   const open: OpenTable = async (table) => {
     const destinationTable = `projects/${projectId}/datasets/${dataset}/tables/${table}`;
     const stream = await client.getWriteStream({
@@ -59,10 +77,40 @@ export function createStorageWriteOpener(projectId: string, dataset: string = US
       destinationTable,
     });
     const writer = new managedwriter.JSONWriter({ connection, protoDescriptor });
+    /** The connection error that broke this appender; every later append fails with it. */
+    let broken: StorageWriteError | null = null;
+    /** The appends on their way, each failed by a connection error. */
+    const inFlight = new Set<(error: StorageWriteError) => void>();
+
+    // Before any append: an `error` with no listener throws out of the stream.
+    connection.onConnectionError((error) => {
+      const code = typeof error?.code === "number" ? error.code : undefined;
+
+      if (code !== undefined && RETRIED_BY_THE_WRITER.has(code)) return;
+
+      broken ??= new StorageWriteError(`the connection to ${table} failed (status ${code ?? "unknown"})`, code);
+
+      for (const fail of [...inFlight]) fail(broken);
+    });
 
     const appender: TableAppender = {
       async append(rows: readonly EncodedRow[]) {
-        const result = await writer.appendRows(rows as JsonRows).getResult();
+        if (broken !== null) throw broken;
+
+        let fail: (error: StorageWriteError) => void = () => {};
+        const failed = new Promise<never>((_resolve, reject) => {
+          fail = reject;
+        });
+
+        inFlight.add(fail);
+
+        let result: Awaited<ReturnType<ReturnType<managedwriter.JSONWriter["appendRows"]>["getResult"]>>;
+
+        try {
+          result = await Promise.race([writer.appendRows(rows as JsonRows).getResult(), failed]);
+        } finally {
+          inFlight.delete(fail);
+        }
 
         if (result.error) {
           const code = typeof result.error.code === "number" ? result.error.code : undefined;
