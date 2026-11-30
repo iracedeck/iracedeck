@@ -443,7 +443,7 @@ describe("the translator's sim-state edges (issue #1759)", () => {
       controller.tick(telemetry(OUT_OF_CAR));
 
       expect(liveView()).toEqual([]);
-      expect(readSimState()).toMatchObject({ raw: { instance: { lastTickInReplay: true } } });
+      expect(readSimState()).toMatchObject({ raw: { instance: { lastTickInReplay: true, liveViewLeft: true } } });
     });
 
     it("a disconnect while live publishes nothing, and a reconnect into the live view publishes nothing", () => {

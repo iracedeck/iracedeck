@@ -2800,6 +2800,7 @@ export function readSimState(): SimStateSnapshot {
   const flags = {
     lastTickInReplay: self.lastTickInReplay,
     simPaused: self.simPaused,
+    liveViewLeft: self.liveViewLeft,
     lastObservedSessionNum: self.sessionIdentity.lastObservedSessionNum,
     lastObservedSubSessionId: self.sessionIdentity.lastObservedSubSessionId,
     firstOnTrackSeeded: self.firstOnTrackSeeded,

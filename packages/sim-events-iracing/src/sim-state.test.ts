@@ -296,6 +296,7 @@ function parts(overrides: Partial<SimStateParts> = {}): SimStateParts {
     instance: {
       lastTickInReplay: false,
       simPaused: false,
+      liveViewLeft: false,
       lastObservedSessionNum: null,
       lastObservedSubSessionId: null,
       firstOnTrackSeeded: false,

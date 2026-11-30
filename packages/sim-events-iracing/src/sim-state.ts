@@ -116,6 +116,8 @@ export type SimInstanceFlags = {
   lastTickInReplay: boolean;
   /** The pause state the translator last published as `sim.pauseChanged` (issue #1759). */
   simPaused: boolean;
+  /** The live-view state the translator last published as `sim.liveViewChanged` (issue #1759): `true` once it told the live car view left. */
+  liveViewLeft: boolean;
   lastObservedSessionNum: number | null;
   lastObservedSubSessionId: number | null;
   firstOnTrackSeeded: boolean;
