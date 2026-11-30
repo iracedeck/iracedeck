@@ -519,3 +519,48 @@ describe("where a runner runs what it runs (#1819)", () => {
     expect(kinds("npm run y -w packages/demo --include-workspace-root true", rootRelinks)).toContain("relink");
   });
 });
+
+// #1849: the string a shell wrapper runs is read as that shell runs it, its
+// line continuations removed, so a `cd` target or a `&&` split across lines
+// still moves the runner after it.
+describe("a shell wrapper's string is read with its line continuations joined (#1849)", () => {
+  const MASTER = path.resolve("/repo/master");
+  const isInside = (c, p) => c === p || c.startsWith(p + path.sep);
+  const trees = ctx({}, { ...LINKED, toplevel: (d) => (isInside(d, ROOT) ? ROOT : MASTER) });
+  const inner = `\`sh -c\` → Stream Deck plugin link points into ${ROOT}: \`pnpm dev:voices\` there relinks the running plugin`;
+  const C = "\\\n";
+
+  it.each([
+    `sh -c 'cd ../ir-${C}5 && pnpm dev:voices'`,
+    `sh -c 'cd ../ir-5 &${C}& pnpm dev:voices'`,
+    `sh -c 'cd ../ir-5 && pnpm dev:voi${C}ces'`,
+    `sh -c 'c${C}d ../ir-5 ${C}&& pnpm ${C}dev:voices'`,
+  ])("names the tree the inner cd reaches: %s", (c) => {
+    expect(deckFindings(c, MASTER, trees, BASH)).toEqual([{ text: inner, kind: "relink" }]);
+  });
+
+  it("keeps a continuation the string's own single quotes hold", () => {
+    // The typed double quotes hand sh `cd '../ir-\⏎5'`, a directory whose name
+    // holds the two characters, never ../ir-5; the same string with the
+    // continuation outside sh's quotes reaches ../ir-5.
+    expect(deckFindings(`sh -c "cd '../ir-\\\\\n5' && pnpm dev:voices"`, MASTER, trees, BASH)).not.toEqual([
+      { text: inner, kind: "relink" },
+    ]);
+    expect(deckFindings(`sh -c "cd ../ir-\\\\\n5 && pnpm dev:voices"`, MASTER, trees, BASH)).toEqual([
+      { text: inner, kind: "relink" },
+    ]);
+  });
+
+  // A package script runs under cmd.exe, where a backslash is a plain
+  // character, so its own line is never joined; the bash it hands a string
+  // joins that string's continuations.
+  it("reads the bash string a cmd.exe script runs with its continuations joined", () => {
+    const toplevel = (d) => (isInside(d, ROOT) ? ROOT : MASTER);
+    const kinds = (hop) =>
+      deckFindings("pnpm hop", ROOT, ctx({ hop }, { ...LINKED, toplevel }), BASH).map((f) => f.kind);
+    expect(kinds(`bash -c 'cd ../ir-${C}5 && pnpm dev:voices'`)).toEqual(["relink"]);
+    // Control: a script whose string holds none is read once, as before.
+    expect(kinds(`bash -c 'cd ../ir-5 && pnpm dev:voices'`)).toEqual(["relink"]);
+    expect(kinds(`bash -c 'cd ../ir-7 && pnpm dev:voices'`)).toEqual([]);
+  });
+});
