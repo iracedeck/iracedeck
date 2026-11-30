@@ -624,19 +624,48 @@ describe("MockSDKController", () => {
       expect(controller.getPauseState().paused).toBe(false);
     });
 
-    it("Pause sim holds SessionTick while the mock keeps ticking: paused on the tick that crosses the threshold, before its subscribers", () => {
+    it("Pause sim holds SessionTick while the mock keeps ticking: paused on the tick that crosses the threshold, and no subscriber hears a frozen tick", () => {
       const { controller, log } = clocked();
 
       controller.setSimClockPaused(true);
       tickFor(controller, SIM_PAUSE_THRESHOLD_MS - 100);
 
-      expect(log.every((entry) => entry === "tick 1")).toBe(true);
+      // Every tick repeats SessionTick 1, which the subscribers already heard.
+      expect(log).toEqual([]);
       expect(controller.getState()).toMatchObject({ simClockPaused: true, simPaused: false });
 
       tickFor(controller, 100);
 
-      expect(log.slice(-2)).toEqual(["paused", "tick 1"]);
+      // The pause state steps before the dedupe, as on the real controller.
+      expect(log).toEqual(["paused"]);
       expect(controller.getState()).toMatchObject({ simClockPaused: true, simPaused: true });
+
+      tickFor(controller, 1_000);
+      expect(log).toEqual(["paused"]);
+    });
+
+    it("a patch made while Pause sim holds the clock reaches no subscriber until the clock runs again", () => {
+      const { controller, log } = clocked();
+      const seen: string[] = [];
+
+      controller.subscribe("watcher", (telemetry) =>
+        seen.push(`${String(telemetry?.SessionTick)}:${String(telemetry?.PitSvFlags)}`),
+      );
+      seen.length = 0;
+      controller.setSimClockPaused(true);
+      tickFor(controller, SIM_PAUSE_THRESHOLD_MS);
+
+      // An in-menu change while paused, a pit-service toggle.
+      controller.mutateTelemetry({ PitSvFlags: 0x10 } as Partial<TelemetryData>);
+      tickFor(controller, 1_000);
+
+      expect(seen).toEqual([]);
+
+      controller.setSimClockPaused(false);
+      controller.tickOnce();
+
+      expect(seen).toEqual(["2:16"]);
+      expect(log).toEqual(["paused", "running", "tick 2"]);
     });
 
     it("Resume sim lets the next tick advance it, which the rule reads as the resume before that tick's subscribers", () => {
@@ -684,7 +713,7 @@ describe("MockSDKController", () => {
     });
 
     it("writes nothing while disconnected, and a reconnect's first tick is an advance", () => {
-      const { controller } = clocked();
+      const { controller, log } = clocked();
 
       controller.setSimClockPaused(true);
       tickFor(controller, SIM_PAUSE_THRESHOLD_MS);
@@ -697,6 +726,9 @@ describe("MockSDKController", () => {
 
       expect(controller.getPauseState().paused).toBe(false);
       expect(controller.getState().telemetry.SessionTick).toBe(1);
+      // Delivered although SessionTick 1 was heard before the disconnect: the
+      // dedupe starts afresh with the connection, as the real controller's does.
+      expect(log.at(-1)).toBe("tick 1");
     });
 
     it("control: without sessionClock the mock writes no SessionTick, and Pause sim refuses, naming why", () => {

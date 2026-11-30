@@ -38,6 +38,14 @@
  * none and the rule stays off, which the translator-level tests that build
  * their own mock rely on.
  *
+ * With the clock on, the mock also dedupes as the real controller does: a
+ * connected tick whose `SessionTick` equals the last one delivered reaches
+ * no subscriber, after the pause state has stepped on it. So while Pause sim
+ * holds the clock the subscribers hear nothing, and a patch made in that
+ * window reaches the translator on the first tick after Resume sim, as an
+ * in-menu change does in iRacing. A mock without the clock delivers every
+ * tick, as before.
+ *
  * Delivery goes through the same error boundary as the real controller's
  * (#1558), `createErrorBoundary` from `@iracedeck/logger`: every subscriber
  * call, the subscribe-time one included, runs inside it, a throw goes to its
@@ -245,6 +253,13 @@ export class MockSDKController implements TranslatorController {
   /** The clock's last `SessionTick`, written on every connected tick while {@link sessionClock}. */
   private sessionTick = 0;
   private simClockPaused = false;
+  /**
+   * The clock's `SessionTick` on the last connected tick delivered to the
+   * subscribers, for the dedupe; `null` while disconnected, so a connection's
+   * first tick is always delivered, as the real controller resets its
+   * `lastSessionTick` with the connection.
+   */
+  private lastDeliveredTick: number | null = null;
 
   constructor(options: MockSDKControllerOptions = {}) {
     this.telemetry = options.initialTelemetry ?? defaultTelemetry();
@@ -442,18 +457,52 @@ export class MockSDKController implements TranslatorController {
    * first, as the real controller steps them on the poll before any callback
    * runs, and a disconnected tick resets them, as the real controller resets
    * them wherever the connection drops. A pause change is told to the pause
-   * listeners before the subscribers hear the tick. Each call runs inside the
-   * error boundary; under `"rethrow"` every subscriber is still called before
-   * a listener's error is thrown.
+   * listeners before the subscribers hear the tick. Then, with the session
+   * clock on, a tick that repeats the last delivered `SessionTick` stops
+   * there (`repeatsDeliveredTick`), as the real controller's dedupe does
+   * after its pause step. Each call runs inside the error boundary; under
+   * `"rethrow"` every subscriber is still called before a listener's error
+   * is thrown.
    */
   private deliverToAll(): void {
     this.stepSessionClock();
     this.stepReplayState();
 
     const pauseHeld = this.stepPauseState();
+
+    if (this.repeatsDeliveredTick()) {
+      throwHeld(pauseHeld);
+
+      return;
+    }
+
     const delivered = this.boundary.callEach(this.subscribers, (callback) => this.deliver(callback));
 
     throwHeld(pauseHeld ?? delivered);
+  }
+
+  /**
+   * The real controller's `SessionTick` dedupe, for a mock with the session
+   * clock (#1759): whether this connected tick carries the `SessionTick` the
+   * subscribers last heard, which Pause sim holding the clock is the only
+   * way to get. Otherwise records the tick as delivered and answers `false`.
+   * A disconnected tick forgets the record and is delivered (the `null` a
+   * disconnect owes), and a mock without the clock never dedupes.
+   */
+  private repeatsDeliveredTick(): boolean {
+    if (!this.sessionClock) return false;
+
+    if (!this.isConnected) {
+      this.lastDeliveredTick = null;
+
+      return false;
+    }
+
+    if (this.sessionTick === this.lastDeliveredTick) return true;
+
+    this.lastDeliveredTick = this.sessionTick;
+
+    return false;
   }
 
   /** One subscriber's view of the current state. Callers run it inside the error boundary. */
