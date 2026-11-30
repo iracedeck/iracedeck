@@ -288,6 +288,23 @@ describe("the required sections", () => {
       expect(
         missingSpecParts([HEADER, "# T", "## Out of scope", "- \ny", "  ```\n## Testing\n  ```"].join("\n\n")),
       ).toEqual([TESTING]);
+      // A thematic break or a block quote interrupts the paragraph rather than continuing it, as a
+      // heading does (#1820 review), so it ends the item too, and the fence after it is a top-level one.
+      for (const interrupt of ["***", "> quoted", "#"])
+        expect(
+          missingSpecParts(
+            [HEADER, "# T", "## Out of scope", `- item text\n${interrupt}\n  \`\`\`\n## Testing\n  \`\`\``].join(
+              "\n\n",
+            ),
+          ),
+          interrupt,
+        ).toEqual([TESTING]);
+      // `#word` is no heading, so it continues the paragraph, and the fence is the item's.
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- item text\n#word\n  ```\n## Testing\n  ```"].join("\n\n"),
+        ),
+      ).toEqual([]);
       // After paragraph text it is a lazy continuation, and the item, with its fence, ends at `## Testing`.
       expect(
         missingSpecParts(

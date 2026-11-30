@@ -88,6 +88,19 @@ const SPEC_HEADER = /^>\s*\*\*Issue:\*\*.*\*\*Supersedes:\*\*.*\*\*Superseded by
 const LINE_LEAD = /^( *)((?:(?:[-+*]|\d{1,9}[.)]) +)*)(.*)$/;
 const LIST_MARKER = /(?:[-+*]|\d{1,9}[.)]) +/g;
 
+/** An ATX heading's opening run, and a thematic break, read on a line past its indentation. */
+const ATX_HEADING = /^#{1,6}(?:[ \t]|$)/;
+const THEMATIC_BREAK = /^([-*_])(?: *\1){2,} *$/;
+
+/**
+ * What interrupts a paragraph rather than continuing it lazily: an ATX
+ * heading, a thematic break or a block quote (#1820 review: a list item kept
+ * open past `***` or `> …` lent its column to a top-level fence, which then
+ * ended early and let a heading inside it count). Fences, comments and list
+ * markers interrupt too, and are handled where they are read.
+ */
+const INTERRUPTS = new RegExp(`${ATX_HEADING.source}|${THEMATIC_BREAK.source}|^>`);
+
 /** Inline HTML: a closed comment, or an opening or closing tag. */
 const INLINE_HTML = /<!--.*?-->|<\/?[A-Za-z][^<>]*>/g;
 
@@ -99,7 +112,13 @@ const INLINE_HTML = /<!--.*?-->|<\/?[A-Za-z][^<>]*>/g;
  */
 function expandTabs(line) {
   let out = "";
-  for (const ch of line) out += ch === "\t" ? " ".repeat(4 - (out.length % 4)) : ch;
+  // Columns count characters, not UTF-16 units: an emoji is one column.
+  let column = 0;
+  for (const ch of line) {
+    const width = ch === "\t" ? 4 - (column % 4) : 1;
+    out += ch === "\t" ? " ".repeat(width) : ch;
+    column += width;
+  }
   return out;
 }
 
@@ -181,7 +200,7 @@ function withoutInertBlocks(text) {
         closeItemsPast(indent.length);
         let column = indent.length;
         for (const marker of markers.match(LIST_MARKER)) items.push((column += marker.length));
-      } else if (!blank && indent.length < (items.at(-1) ?? 0) && (!paragraph || rest.startsWith("#")))
+      } else if (!blank && indent.length < (items.at(-1) ?? 0) && (!paragraph || INTERRUPTS.test(rest)))
         closeItemsPast(indent.length);
       const container = markers ? items.at(-1) : (items.findLast((c) => c <= indent.length) ?? 0);
       const relative = markers ? 0 : indent.length - container;
@@ -202,8 +221,8 @@ function withoutInertBlocks(text) {
         !opener &&
         !comment &&
         (paragraph || relative <= 3) &&
-        !/^#{1,6}(?:[ \t]|$)/.test(rest) &&
-        !/^([-*_])(?: *\1){2,} *$/.test(rest);
+        !ATX_HEADING.test(rest) &&
+        !THEMATIC_BREAK.test(rest);
     }
   }
   return kept.join("\n");
