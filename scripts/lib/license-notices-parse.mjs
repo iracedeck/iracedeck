@@ -223,6 +223,24 @@ function assertInline(text, lineNo, file) {
     fail("an image — the pane serves no assets; link to it as `[text](https://…)` instead");
   }
 
+  // GFM strikes through `~x~` and `~~x~~`; the pane shows the tildes. Two
+  // tildes on one line can pair, so any second tilde is refused.
+  if ((prose.match(/~/g) ?? []).length >= 2) {
+    fail(
+      "a pair of tildes — GitHub may strike the text between them through and the pane shows them; reword, or wrap the literal in backticks",
+    );
+  }
+
+  // The pane escapes a link's label as plain text, while GitHub reads emphasis
+  // inside it. A code span in a label is fine: both readers render it.
+  for (const [, label] of prose.matchAll(/\[([^\]\n]+)\]\(/g)) {
+    if (/[*_~]/.test(label)) {
+      fail(
+        "emphasis or strikethrough inside a link label — the pane shows the label as plain text; put the markup outside the link, or drop it",
+      );
+    }
+  }
+
   for (const match of prose.matchAll(/\]\(/g)) {
     const target = prose.slice(/** @type {number} */ (match.index) + 2);
 

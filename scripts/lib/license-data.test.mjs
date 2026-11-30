@@ -114,6 +114,24 @@ describe("buildLicenseData — refusals name the file and line", () => {
     );
   });
 
+  it("throws on strikethrough and on emphasis in a link label, which the pane would show as written", () => {
+    expect(() => buildLicenseData("L", md("# T", "", "Uses ~~MIT~~ terms."))).toThrow(
+      /^THIRD-PARTY-LICENSES\.md line 3: .*pair of tildes/,
+    );
+    expect(() => buildLicenseData("L", md("# T", "", "See [**zod**](https://zod.dev)."))).toThrow(
+      /^THIRD-PARTY-LICENSES\.md line 3: .*inside a link label/,
+    );
+  });
+
+  it("keeps ordinary prose, emphasis beside a link and a plain http link", () => {
+    const { notices } = buildLicenseData("L", md("# T", "", "About ~2 MB; **see** [zod](https://zod.dev)."));
+
+    expect(notices[1]).toEqual({
+      type: "paragraph",
+      html: 'About ~2 MB; <strong>see</strong> <a href="https://zod.dev" target="_blank" rel="noopener noreferrer">zod</a>.',
+    });
+  });
+
   it("throws on a site-absolute link rather than rebasing it onto the website, as the changelog does", () => {
     expect(() => buildLicenseData("L", md("# T", "", "See the [docs](/docs/)."))).toThrow(
       /^THIRD-PARTY-LICENSES\.md line 3: .*plain `http\(s\):\/\/` URL/,

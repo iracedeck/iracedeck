@@ -172,6 +172,15 @@ describe("parseLicenseNotices — anything else throws, naming the line", () => 
     ["a relative link", md("# T", "", "See [LICENSE](LICENSE)."), 3, /link whose target/],
     ["an empty link target", md("[x]()"), 1, /link whose target/],
     ["a double-backtick code span", md("Write ``a ` b`` here."), 1, /two or more backticks/],
+    ["a double-tilde strikethrough", md("Uses ~~MIT~~ terms."), 1, /pair of tildes/],
+    ["a single-tilde strikethrough", md("Uses ~MIT~ terms."), 1, /pair of tildes/],
+    ["bold inside a link label", md("See [**zod**](https://zod.dev)."), 1, /inside a link label/],
+    [
+      "emphasis inside a link label in a table cell",
+      md("| A |", "| --- |", "| [_x_](https://example.com) |"),
+      3,
+      /inside a link label/,
+    ],
     ["an indented line", md("# T", "", "    code"), 3, /indented line/],
     ["a link reference definition", md("# T", "", "[x]: https://example.com"), 3, /link reference/],
     ["an image", md("# T", "", "![logo](https://example.com/a.png)"), 3, /image/],
@@ -199,6 +208,12 @@ describe("parseLicenseNotices — anything else throws, naming the line", () => 
     expect(parseLicenseNotices(md("Write `\\*`, `&amp;`, `![x](a.png)` and `[x](/docs/)` literally."))[0].type).toBe(
       "paragraph",
     );
+  });
+
+  it("allows one tilde, emphasis beside a link, and a code span inside a link label", () => {
+    expect(
+      parseLicenseNotices(md("About ~2 MB; **see** [`zod`](https://zod.dev) and `~~kept~~` as written."))[0].type,
+    ).toBe("paragraph");
   });
 
   it("allows a backslash just before a code span's closing backtick, where escapes do not apply", () => {
