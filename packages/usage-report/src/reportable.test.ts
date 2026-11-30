@@ -230,6 +230,27 @@ describe("reportableValues, leaf by leaf", () => {
     expect(single(schema, true)).toEqual({ field: true });
   });
 
+  it.each([
+    [
+      "on the output of a pipe that is itself the input of a later pipe",
+      z.boolean().pipe(z.boolean().meta(usageMeta.never())).pipe(z.boolean()),
+    ],
+    [
+      "on the input of a pipe that is itself the input of a later pipe",
+      z.boolean().meta(usageMeta.never()).pipe(z.boolean()).pipe(z.boolean()),
+    ],
+    [
+      "inside a pipe on the output side",
+      z.boolean().pipe(z.boolean().pipe(z.boolean().meta(usageMeta.never())).pipe(z.boolean())),
+    ],
+    [
+      "under a wrapper in the middle of the chain",
+      z.boolean().pipe(z.boolean().meta(usageMeta.never()).readonly()).pipe(z.boolean()),
+    ],
+  ])("honours never() %s", (_label, schema) => {
+    expect(single(schema, true)).toEqual({});
+  });
+
   it("widens a boolean field with a closed list without losing its booleans", () => {
     const schema = toggle(false).meta(usageMeta.closedOutput(["maybe"]));
 
@@ -342,6 +363,18 @@ describe("closedValuesAt and reportedEnumValue", () => {
       expect(closedValuesAt(Action, path)).toBeNull();
     },
   );
+
+  it("finds no closed list behind a never() in the middle of a pipe chain", () => {
+    const chained = z.object({
+      mode: z
+        .string()
+        .pipe(z.string().meta(usageMeta.never()))
+        .pipe(z.enum(["a", "b"])),
+    });
+
+    expect(closedValuesAt(chained, "mode")).toBeNull();
+    expect(reportedEnumValue(chained, "mode", "a")).toBe("other");
+  });
 
   it("reports a member as itself", () => {
     expect(reportedEnumValue(Action, "mode", "clear-fuel")).toBe("clear-fuel");

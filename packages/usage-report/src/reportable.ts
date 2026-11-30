@@ -18,7 +18,8 @@
  * | a key not in the shape (passthrough)                | anything                   | no       |
  *
  * `usageMeta.never()` anywhere on a field's chain removes it (a whole subtree
- * for an object); `usageMeta.closedOutput(values)` additionally admits a
+ * for an object), the chain being every schema the walk passes through, both
+ * sides of every pipe included; `usageMeta.closedOutput(values)` additionally admits a
  * value that is one of `values`. Every admitted path and string value also
  * satisfies the wire's grammar, or it is left out: the result always
  * validates as an install report's `settings`. A reported number that is not an
@@ -83,22 +84,22 @@ type Resolved = {
   readonly directives: readonly UsageDirective[];
 };
 
-/** The directives on a pipe's input side, through its own wrappers. */
-function inputDirectives(schema: Schema, into: UsageDirective[]): void {
-  let node = schema;
+/**
+ * Every directive on a pipe's input side: on each schema it is made of,
+ * through its wrappers and both sides of every pipe nested in it, so a
+ * `never()` in the middle of `a.pipe(b.meta(never())).pipe(c)` is found.
+ */
+function chainDirectives(schema: Schema, into: UsageDirective[]): void {
+  into.push(...readUsageMeta(schema));
 
-  for (;;) {
-    into.push(...readUsageMeta(node));
+  const def = defOf(schema);
 
-    const def = defOf(node);
+  if (TRANSPARENT_WRAPPERS.has(def.type) && def.innerType !== undefined) {
+    chainDirectives(def.innerType, into);
+  } else if (def.type === "pipe") {
+    if (def.in !== undefined) chainDirectives(def.in, into);
 
-    if (TRANSPARENT_WRAPPERS.has(def.type) && def.innerType !== undefined) {
-      node = def.innerType;
-    } else if (def.type === "pipe" && def.in !== undefined) {
-      node = def.in;
-    } else {
-      return;
-    }
+    if (def.out !== undefined) chainDirectives(def.out, into);
   }
 }
 
@@ -116,8 +117,8 @@ function resolve(schema: Schema): Resolved {
       node = def.innerType;
     } else if (def.type === "pipe" && def.in !== undefined && def.out !== undefined) {
       // A `never()` written on the input side must not be lost: an annotation
-      // placed one call too early still narrows.
-      inputDirectives(def.in, directives);
+      // placed one call too early, or on a middle step, still narrows.
+      chainDirectives(def.in, directives);
       pipeInput = def.in;
       node = def.out;
     } else {
