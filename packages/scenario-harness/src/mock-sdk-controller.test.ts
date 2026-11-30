@@ -771,15 +771,56 @@ describe("MockSDKController", () => {
         expect(log).toEqual(["running", "tick 1"]);
       });
 
-      it("control: a held-clock tick that leaves the view while running reaches no subscriber, as before", () => {
+      it("a held-clock tick that leaves the view while running reaches the subscribers once, as on the real controller", () => {
         const { controller, log } = clocked();
 
         controller.setSimClockPaused(true);
         controller.mutateTelemetry({ IsReplayPlaying: true });
         controller.tickOnce();
+
+        // The view changed on this tick: the translator must hear it now.
+        expect(log).toEqual(["tick 1"]);
+
+        // The same held tick in the same view is deduped again.
         tickFor(controller, 1_000);
+        expect(log).toEqual(["tick 1"]);
+      });
+
+      it("a held-clock tick that returns to the live view reaches the subscribers once, after the exit grace", () => {
+        const { controller, log } = clocked();
+
+        controller.mutateTelemetry({ IsReplayPlaying: true });
+        controller.tickOnce();
+        controller.setSimClockPaused(true);
+        tickFor(controller, 1_000);
+        controller.mutateTelemetry({ IsReplayPlaying: false });
+        log.length = 0;
+
+        while (controller.getReplayState().inReplay) tickFor(controller, 100);
+
+        expect(log).toEqual(["tick 2"]);
+
+        tickFor(controller, SIM_PAUSE_THRESHOLD_MS - 100);
+        expect(log).toEqual(["tick 2"]);
+      });
+
+      it("control: a held-clock tick within one view reaches no subscriber", () => {
+        const { controller, log } = clocked();
+
+        controller.setSimClockPaused(true);
+        tickFor(controller, SIM_PAUSE_THRESHOLD_MS - 100);
 
         expect(log).toEqual([]);
+      });
+
+      it("a subscribe-time read in the replay view turns the rule off, as the real controller's off-poll note does", () => {
+        const { controller } = clocked();
+
+        tickFor(controller, 200);
+        controller.mutateTelemetry({ IsReplayPlaying: true });
+        controller.subscribe("late", () => undefined);
+
+        expect(controller.getPauseState()).toMatchObject({ paused: false, lastTick: null, lastAdvanceAt: null });
       });
 
       it("back in the live view, the clock still held, the pause comes half a second after the view returns", () => {
@@ -800,8 +841,26 @@ describe("MockSDKController", () => {
         expect(log).not.toContain("paused");
 
         tickFor(controller, 100);
-        expect(log).toEqual(["tick 2", "paused"]);
+        // The tick that returned to the live view was heard once more, past the dedupe.
+        expect(log).toEqual(["tick 2", "tick 2", "paused"]);
       });
+    });
+
+    it("a subscribe-time read notes the clock's SessionTick, not one a write left in the snapshot", () => {
+      // A snapshot replaced wholesale carries no SessionTick until the next
+      // tick writes the clock's; noted as it stood, it would turn the rule off
+      // and the first held tick would read as an advance, delaying the pause.
+      const { controller, log } = clocked();
+      const connectedAt = Date.now();
+
+      controller.setTelemetry({ IsOnTrack: true } as unknown as TelemetryData);
+      controller.setSimClockPaused(true);
+      controller.subscribe("late", () => undefined);
+
+      expect(controller.getPauseState()).toMatchObject({ lastTick: 1, lastAdvanceAt: connectedAt });
+
+      tickFor(controller, SIM_PAUSE_THRESHOLD_MS);
+      expect(log).toEqual(["paused"]);
     });
 
     it("control: without sessionClock the mock writes no SessionTick, and Pause sim refuses, naming why", () => {

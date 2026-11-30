@@ -44,11 +44,12 @@
  *
  * With the clock on, the mock also dedupes as the real controller does: a
  * connected tick whose `SessionTick` equals the last one delivered reaches
- * no subscriber, after the pause state has stepped on it. So while Pause sim
- * holds the clock the subscribers hear nothing, and a patch made in that
- * window reaches the translator on the first tick after Resume sim, as an
- * in-menu change does in iRacing. A mock without the clock delivers every
- * tick, as before.
+ * no subscriber, after the pause state has stepped on it, unless its replay
+ * state step crossed a replay boundary, which is delivered once. So while
+ * Pause sim holds the clock in one view the subscribers hear nothing, and a
+ * patch made in that window reaches the translator on the first tick after
+ * Resume sim, as an in-menu change does in iRacing. A mock without the clock
+ * delivers every tick, as before.
  *
  * Delivery goes through the same error boundary as the real controller's
  * (#1558), `createErrorBoundary` from `@iracedeck/logger`: every subscriber
@@ -264,6 +265,13 @@ export class MockSDKController implements TranslatorController {
    * `lastSessionTick` with the connection.
    */
   private lastDeliveredTick: number | null = null;
+  /**
+   * The replay state's `inReplay` at the last tick, to see a tick cross a
+   * replay boundary, which passes the dedupe once, as on the real controller
+   * (#1759). False while disconnected, as the real controller's
+   * `lastInReplay` is reset with the connection.
+   */
+  private lastTickInReplay = false;
 
   constructor(options: MockSDKControllerOptions = {}) {
     this.telemetry = options.initialTelemetry ?? defaultTelemetry();
@@ -295,10 +303,31 @@ export class MockSDKController implements TranslatorController {
     // and decides nothing, as the real controller notes its subscribe-time
     // read (#1759).
     this.stepReplayState();
-
-    if (this.isConnected) this.pauseState.noteRead(this.telemetry, Date.now());
+    this.notePauseOnSubscribe();
 
     throwHeld(this.boundary.call(id, () => this.deliver(callback)));
+  }
+
+  /**
+   * The real controller's off-poll note of its subscribe-time read (#1759),
+   * while connected: recorded, nothing decided and nobody told. The read is
+   * the snapshot with the clock's `SessionTick` when the mock has one, which
+   * is what the next tick writes before the rule reads it, so a value a
+   * write left in the snapshot (or its absence after `setTelemetry`) is no
+   * advance and no rule switched off. It is noted in the view the mock now
+   * reads, as the real controller notes an off-poll read: out of the live
+   * view it turns the rule off until the next live advance.
+   */
+  private notePauseOnSubscribe(): void {
+    if (!this.isConnected) return;
+
+    const nowMs = Date.now();
+    const read = this.sessionClock
+      ? ({ ...this.telemetry, SessionTick: this.sessionTick } as TelemetryData)
+      : this.telemetry;
+    const live = !this.replayState.read(nowMs).inReplay && read.IsReplayPlaying !== true;
+
+    this.pauseState.noteRead(read, nowMs, live);
   }
 
   /** As on the real controller, flushes the id's unreported error counts and drops them. */
@@ -464,7 +493,7 @@ export class MockSDKController implements TranslatorController {
    * listeners before the subscribers hear the tick. Then, with the session
    * clock on, a tick that repeats the last delivered `SessionTick` stops
    * there (`repeatsDeliveredTick`), as the real controller's dedupe does
-   * after its pause step. Each call runs inside the error boundary; under
+   * after its pause step, unless it crossed a replay boundary. Each call runs inside the error boundary; under
    * `"rethrow"` every subscriber is still called before a listener's error
    * is thrown.
    */
@@ -472,12 +501,14 @@ export class MockSDKController implements TranslatorController {
     this.stepSessionClock();
     this.stepReplayState();
 
-    const { held: pauseHeld, endedPauseOutOfView } = this.stepPauseState();
+    const crossedView = this.crossesReplayBoundary();
+    const pauseHeld = this.stepPauseState();
 
-    // As the real controller does, the tick that ended a pause by leaving the
-    // live view passes the dedupe, so the translator publishes the leave and
-    // its teardown with the clock still held (#1759).
-    if (this.repeatsDeliveredTick() && !endedPauseOutOfView) {
+    // As the real controller does, a tick that crosses a replay boundary
+    // passes the dedupe once, so the translator publishes the live-view edge
+    // and its teardown with the clock still held, the read that ends a pause
+    // by leaving the view included (#1759).
+    if (this.repeatsDeliveredTick() && !crossedView) {
       throwHeld(pauseHeld);
 
       return;
@@ -510,6 +541,20 @@ export class MockSDKController implements TranslatorController {
     this.lastDeliveredTick = this.sessionTick;
 
     return false;
+  }
+
+  /**
+   * Whether this tick's replay state step changed the view from the last
+   * tick's, recording it: the real controller's `crossedView`. Disconnected,
+   * the state was reset and reads live.
+   */
+  private crossesReplayBoundary(): boolean {
+    const inReplay = this.isConnected && this.replayState.read(Date.now()).inReplay;
+    const crossed = inReplay !== this.lastTickInReplay;
+
+    this.lastTickInReplay = inReplay;
+
+    return crossed;
   }
 
   /** One subscriber's view of the current state. Callers run it inside the error boundary. */
@@ -545,17 +590,17 @@ export class MockSDKController implements TranslatorController {
   /**
    * Steps the pause state with this tick's snapshot, in the view the replay
    * state's step just read (the real controller's order), or resets it while
-   * disconnected, and tells the listeners of a change. Answers whether the
-   * step ended a pause by leaving the live view, which passes the dedupe.
+   * disconnected, and tells the listeners of a change. Returns the first
+   * listener error held under `"rethrow"`.
    */
-  private stepPauseState(): { held: HeldError; endedPauseOutOfView: boolean } {
+  private stepPauseState(): HeldError {
     const nowMs = Date.now();
     const live = !this.replayState.read(nowMs).inReplay;
     const edge: PauseEdge | null = this.isConnected
       ? this.pauseState.step(this.telemetry, nowMs, live)
       : this.pauseState.reset(nowMs);
 
-    if (edge === null) return { held: undefined, endedPauseOutOfView: false };
+    if (edge === null) return undefined;
 
     this.logger.info(edge.paused ? "Mock SDK: sim paused" : "Mock SDK: sim running again");
 
@@ -564,7 +609,7 @@ export class MockSDKController implements TranslatorController {
     // The UI shows the rule's verdict beside the Pause sim button.
     this.broadcastState();
 
-    return { held, endedPauseOutOfView: this.isConnected && !edge.paused && !live };
+    return held;
   }
 
   /**
