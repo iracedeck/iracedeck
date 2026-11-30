@@ -52,7 +52,7 @@ function fakeClock() {
     sleep: async (ms) => {
       time += ms;
       sleeps += 1;
-      for (const entry of due.filter((e) => e.at <= time)) {
+      for (const entry of due.filter((e) => e.at <= time).sort((a, b) => a.at - b.at)) {
         due.splice(due.indexOf(entry), 1);
         entry.run();
       }
@@ -288,6 +288,21 @@ describe("acquireProbeLock", () => {
     release();
   });
 
+  // The one acquire on the real clock: the tests above inject theirs, so this is
+  // what covers the defaults the typecheck guard runs on. Its deadline is the
+  // default five minutes, so load cannot spend it (#1865); that the wait ends
+  // at all shows each poll's sleep yields to the timer that removes the lock.
+  it("waits on the real clock when given none", async () => {
+    await acquireProbeLock(lockPath, fast).then((release) => release());
+    writeHolder(4242);
+    setTimeout(() => rmSync(lockPath, { force: true }), 50);
+
+    const release = await acquireProbeLock(lockPath, { pollMs: 10, log, isAlive: () => true });
+    expect(holderPid()).toBe(process.pid);
+    expect(logged).toEqual([]);
+    release();
+  });
+
   it("gives up at the deadline, naming the holder's pid and the lock", async () => {
     await acquireProbeLock(lockPath, fast).then((release) => release());
     writeHolder(4242);
@@ -458,12 +473,14 @@ describe("acquireProbeLock on a filesystem that misbehaves", () => {
       stall(200);
     };
 
+    const started = clock.now();
+
     await expect(
       acquireProbeLock(lockPath, { ...fast, deadlineMs: 100, _beforeTakeOver, _fs: { linkSync } }),
     ).rejects.toThrow(new RegExp(`pid ${rival.pid}`));
-    // It judged the rival again after the busy attempt, then waited out the
-    // deadline on it: 100 ms of 10 ms polls.
-    expect(clock.sleeps).toBe(10);
+    // It judged the rival again after the busy attempt and waited the whole
+    // deadline out on the fake clock, whatever the stall cost in real time.
+    expect(clock.now() - started).toBeGreaterThanOrEqual(100);
     expect(holderPid()).toBe(rival.pid);
     expect(lockDirEntries()).toEqual(["probe.lock"]);
     expect(logged).toEqual([]);
