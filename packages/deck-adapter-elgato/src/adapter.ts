@@ -22,6 +22,8 @@ import {
 import type { JsonObject } from "@elgato/utils";
 import { type LogLocation } from "@iracedeck/app-constants";
 import {
+  arrivalEventFields,
+  type ContextEventArrival,
   ContextEventOrder,
   type DeckFeedbackPayload,
   type DeckTriggerDescription,
@@ -178,7 +180,9 @@ class ElgatoActionContext implements IDeckActionContext {
 /**
  * Wrap an Elgato SDK event into a deck-core event.
  * Full-featured variant for events where action supports setImage/setTitle/isKey.
- * `isSuperseded` is the event's `ContextEventOrder` arrival's (#1761).
+ * `arrival` is the event's `ContextEventOrder` arrival, whose event fields
+ * (`isSuperseded`, `hasAppearanceEnded`) ride on the event through
+ * `arrivalEventFields` (#1761, #1824).
  */
 function wrapEvent<T>(
   ev: {
@@ -201,12 +205,12 @@ function wrapEvent<T>(
     };
     payload: { settings: T; coordinates?: { row: number; column: number } };
   },
-  isSuperseded: () => boolean,
+  arrival: ContextEventArrival,
 ): IDeckEvent<T> {
   return {
     action: new ElgatoActionContext(ev.action),
     payload: ev.payload,
-    isSuperseded,
+    ...arrivalEventFields(arrival),
   };
 }
 
@@ -221,7 +225,7 @@ function wrapEvent<T>(
  */
 function wrapDisappearEvent<T>(
   ev: WillDisappearEvent<T & JsonObject>,
-  isSuperseded: () => boolean,
+  arrival: ContextEventArrival,
 ): IDeckWillDisappearEvent<T> {
   return {
     action: {
@@ -260,7 +264,7 @@ function wrapDisappearEvent<T>(
       },
     },
     payload: ev.payload as { settings: T },
-    isSuperseded,
+    ...arrivalEventFields(arrival),
   };
 }
 
@@ -269,7 +273,7 @@ function wrapDisappearEvent<T>(
  */
 function wrapDialRotateEvent<T>(
   ev: DialRotateEvent<T & JsonObject>,
-  isSuperseded: () => boolean,
+  arrival: ContextEventArrival,
 ): IDeckDialRotateEvent<T> {
   return {
     action: new ElgatoActionContext(ev.action),
@@ -278,14 +282,14 @@ function wrapDialRotateEvent<T>(
       ticks: ev.payload.ticks,
       pressed: ev.payload.pressed,
     },
-    isSuperseded,
+    ...arrivalEventFields(arrival),
   };
 }
 
 /**
  * Wrap an Elgato encoder touch-tap event (Stream Deck+ touchscreen).
  */
-function wrapTouchTapEvent<T>(ev: TouchTapEvent<T & JsonObject>, isSuperseded: () => boolean): IDeckTouchTapEvent<T> {
+function wrapTouchTapEvent<T>(ev: TouchTapEvent<T & JsonObject>, arrival: ContextEventArrival): IDeckTouchTapEvent<T> {
   return {
     action: new ElgatoActionContext(ev.action),
     payload: {
@@ -294,7 +298,7 @@ function wrapTouchTapEvent<T>(ev: TouchTapEvent<T & JsonObject>, isSuperseded: (
       hold: ev.payload.hold,
       coordinates: ev.payload.coordinates,
     },
-    isSuperseded,
+    ...arrivalEventFields(arrival),
   };
 }
 
@@ -632,15 +636,13 @@ export class ElgatoPlatformAdapter implements IDeckPlatformAdapter {
         if (order.isLive(action.id)) {
           lifecycleLog().debug(`Context ${action.id}: willAppear arrived while live, delivered as a settings change`);
 
-          return order.enqueue(action.id, "didReceiveSettings", ({ isSuperseded }) =>
-            handler.onDidReceiveSettings?.(
-              wrapEvent({ action, payload }, isSuperseded) as IDeckDidReceiveSettingsEvent<T>,
-            ),
+          return order.enqueue(action.id, "didReceiveSettings", (arrival) =>
+            handler.onDidReceiveSettings?.(wrapEvent({ action, payload }, arrival) as IDeckDidReceiveSettingsEvent<T>),
           );
         }
 
-        return order.enqueue(action.id, "willAppear", ({ isSuperseded }) =>
-          handler.onWillAppear?.(wrapEvent({ action, payload }, isSuperseded) as IDeckWillAppearEvent<T>),
+        return order.enqueue(action.id, "willAppear", (arrival) =>
+          handler.onWillAppear?.(wrapEvent({ action, payload }, arrival) as IDeckWillAppearEvent<T>),
         );
       }
 
@@ -649,8 +651,8 @@ export class ElgatoPlatformAdapter implements IDeckPlatformAdapter {
 
         const handler = current();
 
-        return order.enqueue(ev.action.id, "willDisappear", ({ isSuperseded }) =>
-          handler.onWillDisappear?.(wrapDisappearEvent<T>(ev, isSuperseded)),
+        return order.enqueue(ev.action.id, "willDisappear", (arrival) =>
+          handler.onWillDisappear?.(wrapDisappearEvent<T>(ev, arrival)),
         );
       }
 
@@ -662,58 +664,56 @@ export class ElgatoPlatformAdapter implements IDeckPlatformAdapter {
 
         const handler = current();
 
-        return order.enqueue(action.id, "didReceiveSettings", ({ isSuperseded }) =>
-          handler.onDidReceiveSettings?.(
-            wrapEvent({ action, payload }, isSuperseded) as IDeckDidReceiveSettingsEvent<T>,
-          ),
+        return order.enqueue(action.id, "didReceiveSettings", (arrival) =>
+          handler.onDidReceiveSettings?.(wrapEvent({ action, payload }, arrival) as IDeckDidReceiveSettingsEvent<T>),
         );
       }
 
       override onKeyDown(ev: KeyDownEvent<T & JsonObject>): Promise<void> | undefined {
         const handler = current();
 
-        return order.enqueue(ev.action.id, "keyDown", ({ isSuperseded }) =>
-          handler.onKeyDown?.(wrapEvent(ev, isSuperseded) as IDeckKeyDownEvent<T>),
+        return order.enqueue(ev.action.id, "keyDown", (arrival) =>
+          handler.onKeyDown?.(wrapEvent(ev, arrival) as IDeckKeyDownEvent<T>),
         );
       }
 
       override onKeyUp(ev: KeyUpEvent<T & JsonObject>): Promise<void> | undefined {
         const handler = current();
 
-        return order.enqueue(ev.action.id, "keyUp", ({ isSuperseded }) =>
-          handler.onKeyUp?.(wrapEvent(ev, isSuperseded) as IDeckKeyUpEvent<T>),
+        return order.enqueue(ev.action.id, "keyUp", (arrival) =>
+          handler.onKeyUp?.(wrapEvent(ev, arrival) as IDeckKeyUpEvent<T>),
         );
       }
 
       override onDialRotate(ev: DialRotateEvent<T & JsonObject>): Promise<void> | undefined {
         const handler = current();
 
-        return order.enqueue(ev.action.id, "dialRotate", ({ isSuperseded }) =>
-          handler.onDialRotate?.(wrapDialRotateEvent<T>(ev, isSuperseded)),
+        return order.enqueue(ev.action.id, "dialRotate", (arrival) =>
+          handler.onDialRotate?.(wrapDialRotateEvent<T>(ev, arrival)),
         );
       }
 
       override onDialDown(ev: DialDownEvent<T & JsonObject>): Promise<void> | undefined {
         const handler = current();
 
-        return order.enqueue(ev.action.id, "dialDown", ({ isSuperseded }) =>
-          handler.onDialDown?.(wrapEvent(ev, isSuperseded) as IDeckDialDownEvent<T>),
+        return order.enqueue(ev.action.id, "dialDown", (arrival) =>
+          handler.onDialDown?.(wrapEvent(ev, arrival) as IDeckDialDownEvent<T>),
         );
       }
 
       override onDialUp(ev: DialUpEvent<T & JsonObject>): Promise<void> | undefined {
         const handler = current();
 
-        return order.enqueue(ev.action.id, "dialUp", ({ isSuperseded }) =>
-          handler.onDialUp?.(wrapEvent(ev, isSuperseded) as IDeckDialUpEvent<T>),
+        return order.enqueue(ev.action.id, "dialUp", (arrival) =>
+          handler.onDialUp?.(wrapEvent(ev, arrival) as IDeckDialUpEvent<T>),
         );
       }
 
       override onTouchTap(ev: TouchTapEvent<T & JsonObject>): Promise<void> | undefined {
         const handler = current();
 
-        return order.enqueue(ev.action.id, "touchTap", ({ isSuperseded }) =>
-          handler.onTouchTap?.(wrapTouchTapEvent<T>(ev, isSuperseded)),
+        return order.enqueue(ev.action.id, "touchTap", (arrival) =>
+          handler.onTouchTap?.(wrapTouchTapEvent<T>(ev, arrival)),
         );
       }
     }
