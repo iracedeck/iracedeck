@@ -196,7 +196,7 @@ Niklas answered each of these on 2026-11-30 and took every recommendation. The t
 - **`SessionTick` stops advancing while iRacing is paused.** #912's `simFrozen` and the issue assume it; no capture shows it.
 - **Whether iRacing keeps writing telemetry buffers while paused.** If it does, with a frozen `SessionTick`, a pause delivers nothing to subscribers (the dedupe). If it does not, the controller re-delivers the last read on every poll. The rule works either way. If buffers do keep coming, a pause (buffers, frozen tick) could later be told from a hitch (no buffers), allowing a shorter threshold for the first.
 - **Whether pausing shows a replay view (`IsReplayPlaying` true).** If it does, a pause is a live-view exit first: queues clear at once, the playing line runs on, and the pause cut follows at 500 ms. Nothing breaks.
-- **How long a healthy sim's `SessionTick` stalls.** For example, cars joining and their textures loading. This sets the false-positive rate of open question 4.
+- **How long a healthy sim's `SessionTick` stalls.** For example, cars joining and their textures loading. This sets the false-positive rate of open question 4. *Settled 2026-11-30:* Niklas's ruling is that the game does not freeze for half a second while racing, and the probe agrees: in the car the longest gap between `SessionTick` advances was 61 ms (p99 32 ms) across car exits, entries and a session restart. The online-race capture below is no longer run.
 - **What `SessionTick` does in a paused in-session replay and a paused saved replay.** #700's note says it does not advance on a paused or scrubbed replay, and `car-progress.ts` records that a paused saved replay repeats `SessionTime` while an in-session replay paused at its live edge keeps the live clock. Either way the result is harmless (decision 1).
 - **What a load reports.** A track load, or a session transition, may be connected with a frozen `SessionTick`. It reads as a pause, and the resume comes before the first tick's events.
 - **Whether a transition into the garage arrives on the same tick as `session.changed`.** This decides only which clear a brief that queued at that moment falls to.
@@ -204,7 +204,7 @@ Niklas answered each of these on 2026-11-30 and took every recommendation. The t
 Two captures settle all of it:
 
 - **A throwaway hands-free probe** (a vitest file run with `IRACEDECK_REAL_NATIVE=1`) polls the native addon every 10 ms and logs, per poll: whether `waitForData(0)` returned a buffer, the header's newest `varBuf` `tickCount` (`getHeader()`), `SessionTick`, `SessionTime`, `IsReplayPlaying`, `ReplayPlaySpeed`, `ReplayFrameNum`, `IsOnTrack` and `IsInGarage`. Run it through an offline test drive: driving, then paused on track for 10 s and unpaused; paused in the garage; the in-session replay opened, played and paused; a saved replay loaded, played and paused; a session restart. This settles the first three facts and the last three.
-- **`pnpm telemetry-watch --mode=all --vars=SessionTick,SessionTime,IsReplayPlaying,IsOnTrack`** through a full online race with cars joining. The largest gaps between consecutive records' `ts` give the stall distribution (the fourth fact). A threshold above its 99.9th percentile is one no healthy race trips.
+- **`pnpm telemetry-watch --mode=all --vars=SessionTick,SessionTime,IsReplayPlaying,IsOnTrack`** through a full online race with cars joining. The largest gaps between consecutive records' `ts` give the stall distribution (the fourth fact). A threshold above its 99.9th percentile is one no healthy race trips. (Not run: superseded by Niklas's ruling, 2026-11-30, above.)
 
 ## Affected artifacts
 
@@ -322,4 +322,4 @@ Two captures settle all of it:
 - In a session change while sitting in the garage, the session brief still plays.
 - Mirabox, a lighter check: one pause and one exit to the garage.
 
-Before the PR, the hands-free probe and the telemetry-watch capture are run (see *Sim facts*). Their results go in the PR body, and decide whether the 500 ms constant moves.
+Before the PR, the hands-free probe is run (see *Sim facts*); its results go in the PR body. The telemetry-watch race capture was dropped on Niklas's ruling that the game does not freeze for half a second while racing (2026-11-30); the 500 ms constant stays.
