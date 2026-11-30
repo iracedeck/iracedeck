@@ -22,11 +22,16 @@
  *   return worked out from one, or a parameter some caller of that function
  *   passes one in. Each call is followed to the functions the checker says it
  *   can run, not to every function of its name (#1846): an import to the
- *   module it names, `x.f(…)` to the `f` of `x`'s type plus each override in
- *   a class that may derive from it, a lib method (`Map.get`) to the scanned
- *   methods of its name whose class can stand behind the receiver's type (one
- *   extending `Map`, one shaped like `Iterator`, one over a package's class
- *   the scan cannot see), so a plain `Map`'s `get` runs none of them. Where
+ *   module it names, `x.f(…)` to the `f` of `x`'s type. Where that `f` is a
+ *   class member that is not private, or a lib member (`Map.get`), the call
+ *   also runs every scanned member of the name whose class or object literal
+ *   can stand behind `x`'s type, by assignability: a subclass, a class that
+ *   implements it or is merely shaped like it, a literal typed by it, a class
+ *   extending `Map` behind a `Map` (so a plain `Map`'s `get` runs none), and,
+ *   fail-safe, one in a class over a package's base the scan cannot see, or
+ *   under type parameters. On `this` it is the class's own and its
+ *   subclasses' members only (`this` is an instance of the class), on
+ *   `super` the base's alone. Where
  *   the checker cannot say — a receiver typed `any`, an interface or type
  *   literal's signature (any object of the shape can stand behind it), an
  *   import from outside the files — it takes every function of the name, so
@@ -1526,39 +1531,32 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
     return false;
   };
-  /**
-   * The member defs of `name` that can stand in for a member of `cls` at run
-   * time: its overrides, in every scanned class that may derive from it.
-   */
-  const overridesOf = (cls: ts.ClassLikeDeclaration, name: string): readonly ts.SignatureDeclaration[] =>
-    membersNamed(name).filter((node) => {
-      const owner = classOfMember(node);
-
-      return owner !== undefined && owner !== cls && mayDerive(owner, cls);
-    });
-
   /** The member accesses being resolved, so a property that holds itself (`{ g: this.g }`) falls back instead of looping. */
   const resolving = new Set<ts.PropertyAccessExpression>();
 
   /**
-   * What one of a member symbol's declarations can run: the function it
-   * declares or holds, plus, for a class member nothing keeps from being
-   * overridden, every override; `byName` where the declaration does not say
-   * (a signature in an interface or a type literal, a field assigned
-   * elsewhere, an ambient declaration).
+   * What one of a member symbol's declarations runs itself (`own`: the
+   * function it declares or holds), and whether something else may stand
+   * behind it at run time (`open`: a class member nothing keeps from being
+   * overridden or implemented; {@link standInsFor} says what); `byName` where
+   * the declaration does not say (a signature in an interface or a type
+   * literal, a field assigned elsewhere, an ambient declaration).
    */
   const declarationDefs = (
     declaration: ts.Declaration,
     symbol: ts.Symbol,
-    name: string,
-  ): readonly ts.SignatureDeclaration[] | "byName" => {
+  ): { readonly own: readonly ts.SignatureDeclaration[]; readonly open: boolean } | "byName" => {
     const owner = ts.isClassLike(declaration.parent) ? declaration.parent : undefined;
     const declaredName = (declaration as { readonly name?: ts.Node }).name;
     const sealed =
       hasModifier(declaration, ts.SyntaxKind.PrivateKeyword) ||
       (declaredName !== undefined && ts.isPrivateIdentifier(declaredName));
-    const withOverrides = (own: readonly ts.SignatureDeclaration[]): readonly ts.SignatureDeclaration[] =>
-      owner === undefined || sealed ? own : [...own, ...overridesOf(owner, name)];
+    const runs = (
+      own: readonly ts.SignatureDeclaration[],
+    ): { own: readonly ts.SignatureDeclaration[]; open: boolean } => ({
+      own,
+      open: owner !== undefined && !sealed,
+    });
 
     if (
       ts.isMethodDeclaration(declaration) ||
@@ -1566,22 +1564,23 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
       ts.isSetAccessorDeclaration(declaration) ||
       ts.isFunctionDeclaration(declaration)
     ) {
-      if (declaration.body !== undefined) return withOverrides(defOf.has(declaration) ? [declaration] : []);
+      if (declaration.body !== undefined) return runs(defOf.has(declaration) ? [declaration] : []);
 
       // An overload signature: the implementation is another declaration of the same symbol.
       const overloaded = (symbol.declarations ?? []).some(
         (other) => other !== declaration && (other as ts.FunctionLikeDeclaration).body !== undefined,
       );
 
-      if (overloaded) return [];
+      if (overloaded) return { own: [], open: false };
 
       // An abstract member runs whatever overrides it.
-      if (owner !== undefined && hasModifier(declaration, ts.SyntaxKind.AbstractKeyword)) return withOverrides([]);
+      if (owner !== undefined && hasModifier(declaration, ts.SyntaxKind.AbstractKeyword)) return runs([]);
 
       return "byName";
     }
 
-    if (ts.isShorthandPropertyAssignment(declaration)) return identifierCalleeDefs(declaration.name);
+    if (ts.isShorthandPropertyAssignment(declaration))
+      return { own: identifierCalleeDefs(declaration.name), open: false };
 
     if (
       (ts.isPropertyAssignment(declaration) || ts.isPropertyDeclaration(declaration)) &&
@@ -1589,13 +1588,11 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
     ) {
       const value = unwrap(declaration.initializer);
 
-      if (isFunctionValue(value) && defOf.has(value)) return withOverrides([value]);
+      if (isFunctionValue(value) && defOf.has(value)) return runs([value]);
 
-      if (ts.isIdentifier(value)) return withOverrides(identifierCalleeDefs(value));
+      if (ts.isIdentifier(value)) return runs(identifierCalleeDefs(value));
 
-      if (ts.isPropertyAccessExpression(value) && !resolving.has(value)) {
-        return withOverrides(memberCalleeDefs(value));
-      }
+      if (ts.isPropertyAccessExpression(value) && !resolving.has(value)) return runs(memberCalleeDefs(value));
     }
 
     if (
@@ -1604,7 +1601,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
       declaration.initializer === undefined &&
       hasModifier(declaration, ts.SyntaxKind.AbstractKeyword)
     ) {
-      return withOverrides([]);
+      return runs([]);
     }
 
     return "byName";
@@ -1613,8 +1610,8 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
   const opaqueCache = new Map<ts.ClassLikeDeclaration, boolean>();
   /**
    * Whether a class's `extends` chain runs into a class the scan cannot see:
-   * a package's, or one it cannot resolve. Such a class may inherit any lib
-   * type's members, so the checker cannot say it does not stand behind one.
+   * a package's, or one it cannot resolve. Such a class may inherit any
+   * members, so the checker cannot say it does not stand behind a type.
    */
   const hasOpaqueBase = (cls: ts.ClassLikeDeclaration): boolean => {
     const cached = opaqueCache.get(cls);
@@ -1633,43 +1630,102 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
   };
 
   /**
-   * The member defs of `name` that may be what a call `x.name(…)` runs when
-   * the checker resolves it to a lib member: any of them whose class or
-   * object literal can stand behind `x`'s type — a class extending `Map`
-   * behind a `Map`, one implementing or merely shaped like `Iterator` behind
-   * an `Iterator` — and any in a class whose chain the scan cannot see.
+   * Whether `node` sits under type parameters — its own class's or an
+   * enclosing function's — so a type the checker gives it, or reads there,
+   * still names them and an assignability check would be judged on the
+   * parameter rather than on what it is at run time.
+   */
+  const inGenericContext = (node: ts.Node): boolean => {
+    for (let current: ts.Node | undefined = node; current !== undefined; current = current.parent) {
+      if (((current as { readonly typeParameters?: ts.NodeArray<ts.Node> }).typeParameters?.length ?? 0) > 0) {
+        return true;
+      }
+    }
+
+    return false;
+  };
+
+  /**
+   * Whether the class or object literal a member def belongs to can stand
+   * behind `receiver`: its instance type (its constructor's, for a static
+   * member) or the literal's type is assignable to it. A def the checker
+   * cannot judge exactly counts: one under type parameters, in a class over
+   * a base the scan cannot see, in an anonymous class, or outside both.
+   */
+  const canStandBehind = (node: ts.SignatureDeclaration, receiver: ts.Type): boolean => {
+    const holder = isFunctionValue(node) ? outermost(node).parent : node;
+    const cls = classOfMember(node);
+
+    if (cls !== undefined) {
+      if (!ts.isClassDeclaration(cls) || cls.name === undefined || inGenericContext(cls) || hasOpaqueBase(cls)) {
+        return true;
+      }
+
+      const symbol = checker.getSymbolAtLocation(cls.name);
+
+      if (symbol === undefined) return true;
+
+      const owner =
+        holder !== undefined && hasModifier(holder, ts.SyntaxKind.StaticKeyword)
+          ? typeChecker.getTypeOfSymbol(symbol)
+          : typeChecker.getDeclaredTypeOfSymbol(symbol);
+
+      return typeChecker.isTypeAssignableTo(owner, receiver);
+    }
+
+    const literal = holder?.parent;
+
+    if (literal === undefined || !ts.isObjectLiteralExpression(literal) || inGenericContext(literal)) return true;
+
+    return typeChecker.isTypeAssignableTo(typeChecker.getTypeAtLocation(literal), receiver);
+  };
+
+  /**
+   * The member defs of `name` that may run, beside the declaration's own, for
+   * a call `x.name(…)` resolved to an open class member or to a lib member.
+   * On `this`, only the class's own and its subclasses' (mayDerive): `this`
+   * is an instance of the class. On `super`, none: it runs the base's member
+   * itself. On any other receiver, every one whose class or object literal
+   * can stand behind `x`'s type ({@link canStandBehind}): a subclass, a class
+   * that implements it or is merely shaped like it, a literal typed by it, a
+   * class extending `Map` behind a `Map`; and every one where `x`'s type is
+   * read under type parameters.
    */
   const standInsFor = (access: ts.PropertyAccessExpression, name: string): readonly ts.SignatureDeclaration[] => {
     const candidates = membersNamed(name);
 
     if (candidates.length === 0) return [];
 
-    let receiver = typeChecker.getTypeAtLocation(access.expression);
+    const receiverNode = unwrap(access.expression);
+
+    if (receiverNode.kind === ts.SyntaxKind.SuperKeyword) return [];
+
+    let receiver = typeChecker.getTypeAtLocation(receiverNode);
 
     if ((receiver.flags & ts.TypeFlags.TypeParameter) !== 0) {
       receiver = typeChecker.getBaseConstraintOfType(receiver) ?? receiver;
     }
 
-    return candidates.filter((node) => {
-      const cls = classOfMember(node);
+    if (receiverNode.kind === ts.SyntaxKind.ThisKeyword) {
+      const cls = receiver
+        .getSymbol()
+        ?.declarations?.find(
+          (declaration): declaration is ts.ClassLikeDeclaration =>
+            ts.isClassLike(declaration) && isScanned(declaration),
+        );
 
       if (cls !== undefined) {
-        return (
-          !ts.isClassDeclaration(cls) ||
-          hasOpaqueBase(cls) ||
-          typeChecker.isTypeAssignableTo(typeChecker.getTypeAtLocation(cls), receiver)
-        );
+        return candidates.filter((node) => {
+          const owner = classOfMember(node);
+
+          return owner !== undefined && mayDerive(owner, cls);
+        });
       }
+    }
 
-      const holder = isFunctionValue(node) ? outermost(node).parent : node;
-      const literal = holder?.parent;
+    if (inGenericContext(access)) return candidates;
 
-      return (
-        literal === undefined ||
-        !ts.isObjectLiteralExpression(literal) ||
-        typeChecker.isTypeAssignableTo(typeChecker.getTypeAtLocation(literal), receiver)
-      );
-    });
+    return candidates.filter((node) => canStandBehind(node, receiver));
   };
 
   /** The defs a member `x.name` can be, by the checker; every member of the name where it cannot say. */
@@ -1684,7 +1740,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
     if (symbol === undefined || declarations.length === 0) return membersNamed(name);
 
     const found = new Set<ts.SignatureDeclaration>();
-    let libDeclared = false;
+    let open = false;
 
     resolving.add(access);
 
@@ -1692,21 +1748,23 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
       for (const declaration of declarations) {
         // A lib member (`Map.get`, `Array.push`) runs none of the scanned functions itself, only what stands in for it.
         if (!isScanned(declaration)) {
-          libDeclared = true;
+          open = true;
           continue;
         }
 
-        const defs = declarationDefs(declaration, symbol, name);
+        const defs = declarationDefs(declaration, symbol);
 
         if (defs === "byName") return membersNamed(name);
 
-        for (const def of defs) found.add(def);
+        for (const def of defs.own) found.add(def);
+
+        if (defs.open) open = true;
       }
     } finally {
       resolving.delete(access);
     }
 
-    if (libDeclared) for (const def of standInsFor(access, name)) found.add(def);
+    if (open) for (const def of standInsFor(access, name)) found.add(def);
 
     return [...found];
   };

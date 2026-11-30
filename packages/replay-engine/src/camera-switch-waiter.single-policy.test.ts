@@ -758,6 +758,143 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
       ]);
     });
 
+    describe("a scanned class's member runs whatever can stand behind the receiver's type, not only its subclasses", () => {
+      const HOST = `host: { tapBinding(key: string): void }`;
+      const KEY_SOURCE =
+        KEYS_IMPORT +
+        `export class KeySource {\n` +
+        `  key(): string {\n` +
+        `    return "blackBoxNext";\n` +
+        `  }\n` +
+        `}\n`;
+
+      it("a class implementing it", () => {
+        const planted =
+          KEY_SOURCE +
+          `export class CameraSource implements KeySource {\n` +
+          `  key(): string {\n` +
+          `    return CAR_CYCLE_BINDING_KEYS.next;\n` +
+          `  }\n` +
+          `}\n` +
+          `export function press(src: KeySource, ${HOST}): void {\n` +
+          `  host.tapBinding(src.key());\n` +
+          `}\n` +
+          `export function run(${HOST}): void {\n` +
+          `  press(new CameraSource(), host);\n` +
+          `}\n`;
+
+        expect(keystrokes({ "a.ts": planted })).toEqual(["a.ts:13 press"]);
+      });
+
+      it("an object literal typed by it", () => {
+        // Passed in, not held by a const: a const whose initializer names a camera key is tainted whole.
+        const planted =
+          KEY_SOURCE +
+          `export function press(src: KeySource, ${HOST}): void {\n` +
+          `  host.tapBinding(src.key());\n` +
+          `}\n` +
+          `export function run(${HOST}): void {\n` +
+          `  press({ key: () => CAR_CYCLE_BINDING_KEYS.next }, host);\n` +
+          `}\n`;
+
+        expect(keystrokes({ "a.ts": planted })).toEqual(["a.ts:8 press"]);
+      });
+
+      it("a receiver typed by Pick or Readonly of it", () => {
+        const planted =
+          KEY_SOURCE +
+          `export class CameraSource implements KeySource {\n` +
+          `  key(): string {\n` +
+          `    return CAR_CYCLE_BINDING_KEYS.next;\n` +
+          `  }\n` +
+          `}\n` +
+          `export function viaPick(src: Pick<KeySource, "key">, ${HOST}): void {\n` +
+          `  host.tapBinding(src.key());\n` +
+          `}\n` +
+          `export function viaReadonly(src: Readonly<KeySource>, ${HOST}): void {\n` +
+          `  host.tapBinding(src.key());\n` +
+          `}\n`;
+
+        expect(keystrokes({ "a.ts": planted })).toEqual(["a.ts:13 viaPick", "a.ts:16 viaReadonly"]);
+      });
+
+      it("a parameter: the call through the implemented class's type reaches the implementation's tap", () => {
+        const planted =
+          KEYS_IMPORT +
+          `export class Sender {\n` +
+          `  send(_key: string): void {}\n` +
+          `}\n` +
+          `export class KeySender implements Sender {\n` +
+          `  constructor(private readonly host: { tapBinding(key: string): void }) {}\n` +
+          `  send(key: string): void {\n` +
+          `    this.host.tapBinding(key);\n` +
+          `  }\n` +
+          `}\n` +
+          `export function press(sender: Sender): void {\n` +
+          `  sender.send(CAR_CYCLE_BINDING_KEYS.next);\n` +
+          `}\n`;
+
+        expect(keystrokes({ "a.ts": planted })).toEqual(["a.ts:8 send"]);
+      });
+
+      it("a generic class over a lib type, whatever its type parameter", () => {
+        const planted =
+          KEYS_IMPORT +
+          `type Mode = "a" | "b";\n` +
+          `export class KeyMap<K> extends Map<K, string> {\n` +
+          `  override get(key: K): string {\n` +
+          `    return super.get(key) ?? CAR_CYCLE_BINDING_KEYS.next;\n` +
+          `  }\n` +
+          `}\n` +
+          `export function press(modes: Map<Mode, string>, ${HOST}): void {\n` +
+          `  host.tapBinding(modes.get("a") ?? "blackBoxNext");\n` +
+          `}\n`;
+
+        expect(keystrokes({ "a.ts": planted })).toEqual(["a.ts:9 press"]);
+      });
+
+      it("never an unrelated class of another shape, nor, through this, another class over a package's base", () => {
+        const shapes =
+          KEYS_IMPORT +
+          `export class Camera {\n` +
+          `  key(): string {\n` +
+          `    return CAR_CYCLE_BINDING_KEYS.next;\n` +
+          `  }\n` +
+          `}\n` +
+          `export class BlackBox {\n` +
+          `  key(): string {\n` +
+          `    return "blackBoxNext";\n` +
+          `  }\n` +
+          `  slots(): number {\n` +
+          `    return 4;\n` +
+          `  }\n` +
+          `}\n` +
+          `export function press(box: BlackBox, ${HOST}): void {\n` +
+          `  host.tapBinding(box.key());\n` +
+          `}\n`;
+        // The #1806 shape as the actions have it: every action class extends a package's base the scan cannot see.
+        const actions =
+          KEYS_IMPORT +
+          `import { PackageBase } from "@iracedeck/some-package";\n` +
+          `export class CameraAction extends PackageBase {\n` +
+          `  parseSettings(): { settingKey: string } {\n` +
+          `    return { settingKey: CAR_CYCLE_BINDING_KEYS.next };\n` +
+          `  }\n` +
+          `}\n` +
+          `export class BlackBoxAction extends PackageBase {\n` +
+          `  parseSettings(): { settingKey: string } {\n` +
+          `    return { settingKey: "blackBoxNext" };\n` +
+          `  }\n` +
+          `  press(): void {\n` +
+          `    void this.tapBinding(this.parseSettings().settingKey);\n` +
+          `  }\n` +
+          `}\n`;
+
+        expect(keystrokes({ "shapes.ts": shapes })).toEqual([]);
+        expect(keystrokes({ "actions.ts": actions })).toEqual([]);
+      });
+    });
+
     it("follows a function stored under another name: a property holding it by name or as a member", () => {
       const planted =
         KEYS_IMPORT +
