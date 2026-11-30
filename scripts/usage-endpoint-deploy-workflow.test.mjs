@@ -65,6 +65,10 @@ describe(`${WORKFLOW}: triggers`, () => {
 describe(`${WORKFLOW}: steps`, () => {
   const steps = doc.jobs.deploy.steps;
 
+  it("times out well before the runner's limit, so a stalled deploy cannot hold the group and a pending stop", () => {
+    expect(doc.jobs.deploy["timeout-minutes"]).toBe(20);
+  });
+
   it("checks the configuration first, from the environment only", () => {
     const { step, index } = stepNamed(doc, "deploy", CONFIG_STEP);
 

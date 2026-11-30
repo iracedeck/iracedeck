@@ -57,6 +57,9 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # A stalled install, test or deploy must not hold the group (and a pending
+    # off switch behind it) for the runner's six-hour limit.
+    timeout-minutes: 20
     steps:
       # First, and needing no checkout, so an unconfigured repository spends
       # nothing. Every later step runs only when this one says deploy=true.
