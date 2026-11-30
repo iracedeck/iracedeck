@@ -768,7 +768,48 @@ describe("sending (§5.6)", () => {
     expect(h.fetch.reports()).toHaveLength(1);
   });
 
-  it("accepted: drops what was sent, keeps it as last sent, and tries no more that day", async () => {
+  it("the first check arms the next ones, every 30 minutes", async () => {
+    // A session holds the first two checks back; only a third, 30 minutes
+    // after the second, can send once it closes.
+    const h = await withQueuedDay();
+
+    openSession(h);
+    await h.advance(FIRST_SEND_DELAY_MS + SEND_CHECK_INTERVAL_MS);
+    expect(h.fetch.requests).toHaveLength(0);
+
+    h.sim.changeSession();
+    await h.advance(SEND_CHECK_INTERVAL_MS - 1);
+    expect(h.fetch.requests).toHaveLength(0);
+
+    await h.advance(1);
+    expect(h.fetch.reports()).toHaveLength(1);
+  });
+
+  it("sends once a UTC day: a second envelope's worth waits through the day's checks and goes after midnight", async () => {
+    const big = [4, 3, 2, 1].map((back) => aSealedReport(`2026-11-${30 - back}`, ID_A, 1000));
+    const h = harness({ settings: ON, file: { installId: ID_A, queue: { installReports: big, sessionReports: [] } } });
+
+    await h.start();
+    await h.firstCheck();
+
+    const waiting = h.file().queue.installReports.length;
+
+    expect(h.fetch.reports()).toHaveLength(1);
+    // Precondition: the queue needs a second envelope, so a check that ignored
+    // the limit would have something to send.
+    expect(waiting).toBeGreaterThan(0);
+
+    // Every check left in the day: noon and a quarter to a quarter to midnight.
+    await h.advance(SEND_CHECK_INTERVAL_MS * 23);
+    expect(h.fetch.reports()).toHaveLength(1);
+    expect(h.file().queue.installReports).toHaveLength(waiting);
+
+    // The first check after midnight sends the rest.
+    await h.advance(SEND_CHECK_INTERVAL_MS);
+    expect(h.fetch.reports()).toHaveLength(2);
+  });
+
+  it("accepted: drops what was sent, keeps it as last sent, and holds the next send to the next UTC midnight", async () => {
     const h = await withQueuedDay();
 
     await h.firstCheck();
@@ -781,11 +822,6 @@ describe("sending (§5.6)", () => {
     expect(h.file().queue.installReports).toEqual([]);
     expect(h.file().lastSent).toEqual({ date: TODAY, envelope });
     expect(h.file().nextSendAt).toBe(Date.parse("2026-12-01T00:00:00Z"));
-
-    // A new report waits for tomorrow even though one is queued now.
-    h.usage.recorder.callout("spotter.clear");
-    await h.advance(SEND_CHECK_INTERVAL_MS * 4);
-    expect(h.fetch.reports()).toHaveLength(1);
   });
 
   it.each([
