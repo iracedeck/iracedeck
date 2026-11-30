@@ -1581,9 +1581,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
       if (ts.isIdentifier(value)) return { own: identifierCalleeDefs(value), open: false };
 
-      if (ts.isPropertyAccessExpression(value) && !resolving.has(value)) {
-        return { own: memberCalleeDefs(value), open: false };
-      }
+      if (ts.isPropertyAccessExpression(value)) return { own: memberCalleeDefs(value), open: false };
     }
 
     if (
@@ -1596,7 +1594,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
       if (ts.isIdentifier(value)) return runs(identifierCalleeDefs(value));
 
-      if (ts.isPropertyAccessExpression(value) && !resolving.has(value)) return runs(memberCalleeDefs(value));
+      if (ts.isPropertyAccessExpression(value)) return runs(memberCalleeDefs(value));
     }
 
     if (
@@ -1717,11 +1715,37 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
     if (ts.isIdentifier(value)) return identifierCalleeDefs(value);
 
-    if (ts.isPropertyAccessExpression(value)) {
-      return resolving.has(value) ? membersNamed(value.name.text) : memberCalleeDefs(value);
-    }
+    if (ts.isPropertyAccessExpression(value)) return memberCalleeDefs(value);
 
     return [];
+  };
+
+  /**
+   * Every function a member of the name can be, where the checker cannot say
+   * which: the member defs of the name, and the functions alias fields and
+   * properties of the name hold.
+   */
+  const byNameDefs = (name: string): readonly ts.SignatureDeclaration[] => [
+    ...new Set([...membersNamed(name), ...aliasesNamed(name).flatMap(aliasDefs)]),
+  ];
+
+  /**
+   * Whether `this` at `node` is the class's constructor (in a static member
+   * or a static block) rather than an instance; an arrow function takes the
+   * `this` around it.
+   */
+  const isStaticThis = (node: ts.Node): boolean => {
+    for (let current = node.parent; current !== undefined; current = current.parent) {
+      if (ts.isClassStaticBlockDeclaration(current)) return true;
+
+      if (ts.isArrowFunction(current)) continue;
+
+      if (ts.isFunctionLike(current) || (ts.isPropertyDeclaration(current) && ts.isClassLike(current.parent))) {
+        return hasModifier(current, ts.SyntaxKind.StaticKeyword);
+      }
+    }
+
+    return false;
   };
 
   /**
@@ -1765,10 +1789,18 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
         );
 
       if (cls !== undefined) {
+        const staticSide = isStaticThis(receiverNode);
+
         qualifies = (holder) => {
           const owner = holder?.parent;
 
-          return owner !== undefined && ts.isClassLike(owner) && mayDerive(owner, cls);
+          return (
+            holder !== undefined &&
+            owner !== undefined &&
+            ts.isClassLike(owner) &&
+            mayDerive(owner, cls) &&
+            hasModifier(holder, ts.SyntaxKind.StaticKeyword) === staticSide
+          );
         };
       }
     } else if (inGenericContext(access)) {
@@ -1781,23 +1813,32 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
     ];
   };
 
-  /** The defs a member `x.name` can be, by the checker; every member of the name where it cannot say. */
+  /**
+   * The defs a member `x.name` can be, by the checker; every function of the
+   * name ({@link byNameDefs}) where it cannot say. The access stays marked as
+   * being resolved until its stand-ins are found too, so an alias that reads
+   * the member back (`key = base.key` in a subclass of `base`'s class) meets
+   * the mark and takes the members of the name instead of looping.
+   */
   const memberCalleeDefs = (access: ts.PropertyAccessExpression): readonly ts.SignatureDeclaration[] => {
     const name = access.name.text;
-    let symbol = checker.getSymbolAtLocation(access.name);
 
-    if (symbol !== undefined && (symbol.flags & ts.SymbolFlags.Alias) !== 0) symbol = importTargetOf(symbol);
-
-    const declarations = symbol?.declarations ?? [];
-
-    if (symbol === undefined || declarations.length === 0) return membersNamed(name);
-
-    const found = new Set<ts.SignatureDeclaration>();
-    let open = false;
+    if (resolving.has(access)) return membersNamed(name);
 
     resolving.add(access);
 
     try {
+      let symbol = checker.getSymbolAtLocation(access.name);
+
+      if (symbol !== undefined && (symbol.flags & ts.SymbolFlags.Alias) !== 0) symbol = importTargetOf(symbol);
+
+      const declarations = symbol?.declarations ?? [];
+
+      if (symbol === undefined || declarations.length === 0) return byNameDefs(name);
+
+      const found = new Set<ts.SignatureDeclaration>();
+      let open = false;
+
       for (const declaration of declarations) {
         // A lib member (`Map.get`, `Array.push`) runs none of the scanned functions itself, only what stands in for it.
         if (!isScanned(declaration)) {
@@ -1807,19 +1848,19 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
         const defs = declarationDefs(declaration, symbol);
 
-        if (defs === "byName") return membersNamed(name);
+        if (defs === "byName") return byNameDefs(name);
 
         for (const def of defs.own) found.add(def);
 
         if (defs.open) open = true;
       }
+
+      if (open) for (const def of standInsFor(access, name)) found.add(def);
+
+      return [...found];
     } finally {
       resolving.delete(access);
     }
-
-    if (open) for (const def of standInsFor(access, name)) found.add(def);
-
-    return [...found];
   };
 
   const calleeDefsCache = new Map<ts.CallExpression, readonly ts.SignatureDeclaration[]>();

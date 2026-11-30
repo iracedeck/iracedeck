@@ -975,6 +975,80 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
 
         expect(keystrokes({ "a.ts": planted })).toEqual([]);
       });
+
+      it("a member's static and instance sides apart: neither stands in for the other", () => {
+        const planted =
+          KEYS_IMPORT +
+          `export class Keys {\n` +
+          `  static key(): string {\n` +
+          `    return CAR_CYCLE_BINDING_KEYS.next;\n` +
+          `  }\n` +
+          `  key(): string {\n` +
+          `    return "blackBoxNext";\n` +
+          `  }\n` +
+          `  press(): void {\n` +
+          `    void this.tapBinding(this.key());\n` +
+          `  }\n` +
+          `  static pressStatic(): void {\n` +
+          `    void this.tapBinding(this.key());\n` +
+          `  }\n` +
+          `}\n` +
+          `export class MoreKeys extends Keys {\n` +
+          `  override key(): string {\n` +
+          `    return CAR_CYCLE_BINDING_KEYS.previous;\n` +
+          `  }\n` +
+          `}\n` +
+          `export function viaInstance(keys: Keys, ${HOST}): void {\n` +
+          `  host.tapBinding(keys.key());\n` +
+          `}\n` +
+          `export function viaClass(keys: typeof Keys, ${HOST}): void {\n` +
+          `  host.tapBinding(keys.key());\n` +
+          `}\n`;
+        const plain = planted.replace(/export class MoreKeys[\s\S]*?\n}\n/, "");
+
+        // Without the subclass, only the static side's taps take the static key.
+        expect(keystrokes({ "a.ts": plain })).toEqual(["a.ts:13 pressStatic", "a.ts:20 viaClass"]);
+        // An instance override in a subclass still stands in for the instance member.
+        expect(keystrokes({ "a.ts": planted })).toEqual([
+          "a.ts:10 press",
+          "a.ts:13 pressStatic",
+          "a.ts:22 viaInstance",
+          "a.ts:25 viaClass",
+        ]);
+      });
+
+      it("an alias property behind a type literal's signature, which takes every function of the name", () => {
+        const planted =
+          KEYS_IMPORT +
+          `function cameraKey(): string {\n` +
+          `  return CAR_CYCLE_BINDING_KEYS.next;\n` +
+          `}\n` +
+          `export function press(src: { keyOf(): string }, ${HOST}): void {\n` +
+          `  host.tapBinding(src.keyOf());\n` +
+          `}\n` +
+          `export function run(${HOST}): void {\n` +
+          `  press({ keyOf: cameraKey }, host);\n` +
+          `}\n`;
+
+        expect(keystrokes({ "a.ts": planted })).toEqual(["a.ts:6 press"]);
+      });
+
+      it("a field that reads the member it stands in for: resolved once, not until the stack runs out", () => {
+        const planted =
+          KEYS_IMPORT +
+          `export class Base {\n` +
+          `  key = (): string => CAR_CYCLE_BINDING_KEYS.next;\n` +
+          `}\n` +
+          `export const base = new Base();\n` +
+          `export class Derived extends Base {\n` +
+          `  override key = base.key;\n` +
+          `}\n` +
+          `export function press(${HOST}): void {\n` +
+          `  host.tapBinding(base.key());\n` +
+          `}\n`;
+
+        expect(keystrokes({ "a.ts": planted })).toEqual(["a.ts:10 press"]);
+      });
     });
 
     it("follows a re-export a barrel makes of a renamed import, called through a namespace import of the barrel", () => {
