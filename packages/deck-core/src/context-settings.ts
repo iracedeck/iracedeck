@@ -59,7 +59,8 @@
  * record is an ended appearance's (its disappear never reached the base, or
  * the next appear has not yet), and {@link update} treats the context as
  * having no record, until an appear or receive of the current appearance
- * replaces it. {@link get} still returns it, so a handler of the ended
+ * replaces it; either drops the writes parked with it, which are the ended
+ * appearance's too. {@link get} still returns it, so a handler of the ended
  * appearance that is still running keeps reading its settings to draw.
  *
  * Updaters must be pure: they may run again on newer settings. One that throws
@@ -169,9 +170,8 @@ export class ContextSettings {
   /**
    * The host delivered new settings: they replace the record, with `ev`'s
    * `isSuperseded` and `hasAppearanceEnded` as its probes, then the writes
-   * parked for the context are
-   * re-run against them through {@link update} with `ev`, one at a time, in
-   * the order they were parked (#1824):
+   * parked for the context are re-run against them through {@link update}
+   * with `ev`, one at a time, in the order they were parked (#1824):
    *
    * - Each is taken off the queue only as it runs, so a re-run whose write
    *   never settles holds only itself: the record has already taken its
@@ -188,12 +188,27 @@ export class ContextSettings {
    * the re-runs have been sent; never rejects.
    *
    * Ignored, logged at debug, when `ev`'s appearance has already ended: it
-   * neither replaces the record nor its probes, and re-runs nothing.
+   * neither replaces the record nor its probes, and re-runs nothing. When the
+   * record it replaces is an ended appearance's (its disappear never reached
+   * the base), the writes parked with it are that appearance's too: they are
+   * dropped first, logged at debug, never re-run on the current one.
    */
   async receive(ev: IDeckEvent<unknown>): Promise<void> {
     const contextId = ev.action.id;
 
     if (this.ignoredAsEnded("receive", ev)) return;
+
+    if (this.recordFromEndedAppearance(contextId)) {
+      const dropped = this.parked.get(contextId)?.length ?? 0;
+
+      this.parked.delete(contextId);
+
+      if (dropped > 0) {
+        this.logger().debug(
+          `Settings receive for ${contextId} dropped ${dropped} parked write(s) of an appearance that has ended`,
+        );
+      }
+    }
 
     this.take(ev);
 

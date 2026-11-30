@@ -1136,6 +1136,60 @@ describe("ContextSettings", () => {
         expect(host.sent).toEqual([{ mode: "two", car: 2, pressed: 1 }]);
         host.expectNoHandlerErrors();
       });
+
+      it("a receive that recovers an ended appearance's record drops the writes parked with it, never re-running them", async () => {
+        const host = new OrderedHost();
+        const pressed = gate();
+        const finished = gate();
+        const appearHeld = gate();
+        const stale = vi.fn(put("stale", 1));
+
+        host.appear("ctx", { mode: "one" });
+        // Appearance 1: an input writes while a settings change S1 is queued
+        // behind it, so its write parks for S1, and the input keeps running.
+        host.input("ctx", async (ev) => {
+          await pressed.promise;
+          void host.settings.update(ev, stale);
+          await finished.promise;
+        });
+        await settle();
+        host.piWrite("ctx", { mode: "one", car: 1 });
+        pressed.open();
+        await settle();
+
+        expect(host.settings.parkedCount).toBe(1);
+
+        // The page flips: the disappear throws before its base call, so the
+        // record, its probes and the parked write survive, and appearance 2's
+        // appear awaits before its base call past the limit. S1, whose
+        // appearance has ended by the time it runs, is ignored.
+        host.disappear("ctx", () => {
+          throw new Error("teardown failed");
+        });
+        host.holdNextBeforeRecord = appearHeld.promise;
+        host.appear("ctx", { mode: "two" });
+        finished.open();
+        await settle();
+        await vi.advanceTimersByTimeAsync(CONTEXT_EVENT_WAIT_LIMIT_MS);
+        await settle();
+
+        expect(host.takeHandlerErrors()).toEqual([new Error("teardown failed")]);
+        expect(host.settings.parkedCount).toBe(1);
+
+        // Appearance 2's PI change recovers the record; appearance 1's parked
+        // write is dropped, not re-run onto appearance 2's settings.
+        host.piWrite("ctx", { mode: "two", car: 2 });
+        await settle();
+
+        expect(stale).not.toHaveBeenCalled();
+        expect(host.sent).toEqual([]);
+        expect(host.settings.parkedCount).toBe(0);
+        expect(host.settings.get("ctx")).toEqual({ mode: "two", car: 2 });
+        expect(host.logger.debug).toHaveBeenCalledWith(
+          "Settings receive for ctx dropped 1 parked write(s) of an appearance that has ended",
+        );
+        host.expectNoHandlerErrors();
+      });
     });
 
     describe("the replay (#1824)", () => {
