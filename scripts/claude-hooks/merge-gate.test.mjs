@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
+import { createGitFixture } from "../lib/git-fixture.mjs";
 import { classifyCheck, DEPENDABOT_COMMIT_AUTHOR, GITHUB_COMMITTER } from "./merge-gate.mjs";
 import { checkBash } from "./rules-bash.mjs";
 import { POWERSHELL } from "./shell-lexer.mjs";
@@ -1633,6 +1634,9 @@ describe("gh pr merge", () => {
 // `--admin` merge, its reads real: a temporary repository for the changed
 // files and commits, and a fake gh first on PATH for the PR, the base
 // branch's rules and the head's check runs (the pattern of post-bash.test.mjs).
+// The repository is a git fixture (#1818): its own config, never the host's,
+// so no signing key, hook or background maintenance reaches its commits, and
+// the hook it fires gets no GIT_* variable of the run's (#1820).
 describe("pre-bash.mjs over a qualifying --admin merge, offline", () => {
   const HOOK = path.join(import.meta.dirname, "pre-bash.mjs");
   const work = mkdtempSync(path.join(os.tmpdir(), "merge-gate-admin-"));
@@ -1641,25 +1645,20 @@ describe("pre-bash.mjs over a qualifying --admin merge, offline", () => {
   const fakeGh = path.join(bin, "fake-gh.cjs");
   afterAll(() => rmSync(work, { recursive: true, force: true }));
 
-  const git = (...args) => {
-    const r = spawnSync("git", args, { cwd: repo, encoding: "utf8" });
-    if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
-    return r.stdout.trim();
-  };
-  mkdirSync(repo, { recursive: true });
+  const fx = createGitFixture(path.join(work, "fixture"));
+  fx.init(repo);
   mkdirSync(bin, { recursive: true });
-  git("init", "-q", "-b", "master");
-  git("config", "user.name", "Someone");
-  git("config", "user.email", "someone@example.com");
-  writeFileSync(path.join(repo, "README.md"), "x\n");
-  git("add", "README.md");
-  git("commit", "-q", "-m", "base");
-  const base = git("rev-parse", "HEAD");
-  mkdirSync(path.join(repo, ".claude", "rules"), { recursive: true });
-  writeFileSync(path.join(repo, ".claude", "rules", "example.md"), "# Example\n\nProse.\n");
-  git("add", ".claude/rules/example.md");
-  git("commit", "-q", "-m", "docs: prose only");
-  const head = git("rev-parse", "HEAD");
+  // The hook reads objects only, so nothing is checked out.
+  const { base, prose: head } = fx.writeHistory(
+    repo,
+    {
+      commits: [
+        { name: "base", files: { "README.md": "x\n" } },
+        { name: "prose", message: "docs: prose only", files: { ".claude/rules/example.md": "# Example\n\nProse.\n" } },
+      ],
+    },
+    { checkout: false },
+  );
 
   writeFileSync(
     fakeGh,
@@ -1712,7 +1711,9 @@ if (path.basename(process.execPath).replace(/\\.exe$/i, "") === "gh") {
   });
   const fire = (checks, { rules = rule({ context: "ci-test" }), runs } = {}) => {
     const env = Object.fromEntries(
-      Object.entries(process.env).filter(([k]) => !["path", "gh_repo", "node_options"].includes(k.toLowerCase())),
+      Object.entries(process.env).filter(
+        ([k]) => !["path", "gh_repo", "node_options"].includes(k.toLowerCase()) && !/^git_/i.test(k),
+      ),
     );
     const r = spawnSync(process.execPath, [HOOK], {
       input: JSON.stringify({
