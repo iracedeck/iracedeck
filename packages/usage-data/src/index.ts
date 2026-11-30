@@ -1,7 +1,7 @@
 /**
  * `@iracedeck/usage-data`: the opt-in usage data client (#1814). This entry
  * exports the collection side: the counting wrapper and its recorder, the
- * session capture, the day aggregate and the trait tallies. See
+ * session capture, the day aggregate, the trait tallies and the seal. See
  * `CLAUDE.md`.
  */
 export { createDayAggregate, type DayAggregate, DayAggregateSchema, normalizeDayAggregate } from "./day-aggregate.js";
@@ -13,6 +13,18 @@ export {
   type UsageRecorderOptions,
   WARNING_ERROR_KIND,
 } from "./recorder.js";
+export {
+  actionSettingsHistogram,
+  bindingStateOf,
+  buildInstallReport,
+  envelopeBytes,
+  readSealInputs,
+  REPORTED_MINUTES_STEP,
+  reportedMinutes,
+  sealDay,
+  type SealInputs,
+  truncateToCaps,
+} from "./seal.js";
 export {
   type DescriptorEventType,
   finishSession,
