@@ -130,13 +130,16 @@ class OrderedHost {
   /**
    * Ulanzi's promotion: one `step:*` arrival whose task calls the handler's
    * disappear and then its appear, both carrying the step's arrival fields.
+   * The appear carries the settings the host holds when the step runs, as the
+   * Ulanzi adapter re-delivers its cached settings for the context.
    */
-  promote(context: string, settings: Settings): void {
-    this.stored.set(context, structuredClone(settings));
+  promote(context: string): void {
     this.track(
       this.order.enqueue(context, "step:promoteToEncoder", (arrival) => {
-        this.settings.disappear(this.event(context, {}, arrival));
-        this.settings.appear(this.event(context, structuredClone(settings), arrival));
+        const settings = structuredClone(this.stored.get(context) ?? {});
+
+        this.settings.disappear(this.event(context, settings, arrival));
+        this.settings.appear(this.event(context, settings, arrival));
       }),
     );
   }
@@ -831,6 +834,8 @@ describe("ContextSettings", () => {
     it("a late write from before an adapter step still applies after the step's synthetic disappear and re-appear", async () => {
       const host = new OrderedHost();
       const held = gate();
+      const disappear = vi.spyOn(host.settings, "disappear");
+      const appear = vi.spyOn(host.settings, "appear");
       let early: IDeckEvent<Settings> | undefined;
 
       host.appear("ctx", { mode: "key" });
@@ -842,17 +847,22 @@ describe("ContextSettings", () => {
       await settle();
       // Ulanzi's promotion: one step arrival whose task calls the handler's
       // disappear and appear, so ContextSettings is cleared and re-seeded.
-      host.promote("ctx", { mode: "key", promoted: true });
+      host.promote("ctx");
       await vi.advanceTimersByTimeAsync(CONTEXT_EVENT_WAIT_LIMIT_MS);
 
-      expect(host.settings.get("ctx")).toEqual({ mode: "key", promoted: true });
+      // The step re-seeded the record (the host appear, then the step's pair),
+      // and neither call was ignored.
+      expect(disappear).toHaveBeenCalledOnce();
+      expect(appear).toHaveBeenCalledTimes(2);
+      expect(host.logger.debug).not.toHaveBeenCalledWith(expect.stringContaining("ignored"));
+      expect(host.settings.get("ctx")).toEqual({ mode: "key" });
 
       held.open();
       await settle();
 
       // The host never ended the appearance: the write lands on the promoted record.
       expect(early?.hasAppearanceEnded?.()).toBe(false);
-      expect(host.sent).toEqual([{ mode: "key", promoted: true, pressed: 1 }]);
+      expect(host.sent).toEqual([{ mode: "key", pressed: 1 }]);
       expect(host.settings.parkedCount).toBe(0);
       host.expectNoHandlerErrors();
     });
@@ -1024,14 +1034,22 @@ describe("ContextSettings", () => {
         // A settings change S overtakes the appear, so its write parks for S;
         // the promotion step follows S.
         host.piWrite("ctx", { mode: "key", car: 1 });
-        host.promote("ctx", { mode: "key", promoted: true });
+        const disappear = vi.spyOn(host.settings, "disappear");
+        const appear = vi.spyOn(host.settings, "appear");
+
+        host.promote("ctx");
         held.open();
         await settle();
 
-        // S replayed the write; the step cleared and re-seeded the record, and
-        // its disappear was not ignored.
+        // S replayed the write onto its settings, and the host holds the
+        // result; the step cleared the record and re-seeded it from what the
+        // host holds, its disappear not ignored.
         expect(parked).toHaveBeenCalledOnce();
-        expect(host.settings.get("ctx")).toEqual({ mode: "key", promoted: true });
+        expect(host.sent).toEqual([{ mode: "key", car: 1, parked: 1 }]);
+        expect(disappear).toHaveBeenCalledOnce();
+        expect(appear).toHaveBeenCalledOnce();
+        expect(host.settings.get("ctx")).toEqual({ mode: "key", car: 1, parked: 1 });
+        expect(host.settings.parkedCount).toBe(0);
         expect(host.logger.debug).not.toHaveBeenCalledWith(disappearIgnored);
         expect(host.logger.debug).not.toHaveBeenCalledWith(ignored("appear"));
         host.expectNoHandlerErrors();
