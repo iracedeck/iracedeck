@@ -25,20 +25,30 @@
  * write re-reads the file and writes again when any of its own samples is
  * missing.
  *
- * Write discipline follows `@iracedeck/settings`' `settings-store.ts`: atomic
- * replace (temp file + rename), a trailing debounce capped by a max wait,
- * failed writes retried on `WRITE_RETRY_DELAYS_MS` and kept for the shutdown
- * flush, a corrupt file moved aside as `track_<id>.corrupt-<iso>.json` in its
- * sim's folder and never overwritten or deleted (and, the same way, the
- * track's file under the names the sim used before renaming it, as
- * `track_<id>.mismatch-<iso>.json`), a file written by a newer build or for
- * another track never written. IO is synchronous: the file is a few kilobytes,
- * written at most a few times a minute, and a synchronous read-merge-rename
- * leaves no await in which this process could interleave with itself.
- * Compact JSON.
+ * The file operations are `@iracedeck/persisted-file`'s (#1741), the ones
+ * every store shares: the atomic replace (`writeFileAtomicSync`, temp file +
+ * rename), `preserveAside` for a corrupt file, moved aside as
+ * `track_<id>.corrupt-<iso>.json` in its sim's folder and never overwritten or
+ * deleted (and, the same way, the track's file under the names the sim used
+ * before renaming it, as `track_<id>.mismatch-<iso>.json`), the stale-temp
+ * sweep and the `WRITE_RETRY_DELAYS_MS` schedule. This store passes them its
+ * own policy: a free aside name, the original kept after a copy, and a re-read
+ * before the move. The rest is its own: a trailing debounce capped by a max
+ * wait, failed writes retried and kept for the shutdown flush, a file written
+ * by a newer build or for another track never written. IO is synchronous: the
+ * file is a few kilobytes, written at most a few times a minute, and a
+ * synchronous read-merge-rename leaves no await in which this process could
+ * interleave with itself. Compact JSON.
  */
 import type { ILogger } from "@iracedeck/logger";
-import { WRITE_RETRY_DELAYS_MS } from "@iracedeck/settings";
+import {
+  nodePersistedFileIo,
+  type PersistedFileIo,
+  preserveAside,
+  sweepStaleTemps,
+  WRITE_RETRY_DELAYS_MS,
+  writeFileAtomicSync,
+} from "@iracedeck/persisted-file";
 import {
   applyTrackLength,
   foldSample,
@@ -52,19 +62,7 @@ import {
   type PitLaneTrackIdentity,
   pitLaneTrackKey,
 } from "@iracedeck/track-data";
-import {
-  constants,
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  statSync,
-  unlinkSync,
-  writeFileSync,
-} from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import {
   buildTrackFile,
@@ -138,47 +136,6 @@ export interface TrackStore {
   flushSync(): void;
 }
 
-/** The file operations the store uses; a seam so tests can fail or interleave them. */
-export interface TrackStoreIo {
-  /** The file's raw bytes: decoded as UTF-8 to parse, compared as bytes to tell corrupt files apart. */
-  readBytes(path: string): Buffer;
-  writeText(path: string, text: string): void;
-  rename(from: string, to: string): void;
-  unlink(path: string): void;
-  /** Copy that fails when `to` exists. */
-  copyExclusive(from: string, to: string): void;
-  mkdirp(path: string): void;
-  readdir(path: string): string[];
-  exists(path: string): boolean;
-  mtimeMs(path: string): number;
-  /** Whether a process with this pid is running. */
-  isProcessAlive(pid: number): boolean;
-}
-
-export const nodeTrackStoreIo: TrackStoreIo = {
-  readBytes: (path) => readFileSync(path),
-  writeText: (path, text) => writeFileSync(path, text, "utf-8"),
-  rename: (from, to) => renameSync(from, to),
-  unlink: (path) => unlinkSync(path),
-  copyExclusive: (from, to) => copyFileSync(from, to, constants.COPYFILE_EXCL),
-  mkdirp: (path) => {
-    mkdirSync(path, { recursive: true });
-  },
-  readdir: (path) => readdirSync(path),
-  exists: (path) => existsSync(path),
-  mtimeMs: (path) => statSync(path).mtimeMs,
-  isProcessAlive: (pid) => {
-    try {
-      process.kill(pid, 0);
-
-      return true;
-    } catch (error: unknown) {
-      // EPERM: the process exists but belongs to someone else.
-      return (error as NodeJS.ErrnoException).code === "EPERM";
-    }
-  },
-};
-
 export interface TrackStoreOptions {
   /** The track data root, `resolveTrackDataDirectory({ env: process.env })`; each sim's files go in a subfolder. */
   directory: string;
@@ -189,10 +146,14 @@ export interface TrackStoreOptions {
   debounceMs?: number;
   /** The most an unsaved sample waits; default {@link TRACK_STORE_WRITE_MAX_WAIT_MS}. */
   maxWaitMs?: number;
-  /** Retry schedule after a failed write; default the settings store's `WRITE_RETRY_DELAYS_MS`. */
+  /** Retry schedule after a failed write; default `@iracedeck/persisted-file`'s `WRITE_RETRY_DELAYS_MS`. */
   retryDelaysMs?: readonly number[];
-  /** File operations; default {@link nodeTrackStoreIo} (test hook). */
-  io?: TrackStoreIo;
+  /**
+   * File operations, the store's own and those of the persisted-file
+   * primitives it calls; default `nodePersistedFileIo` (test hook: fail,
+   * count or interleave them).
+   */
+  io?: PersistedFileIo;
   /** The pid in this process's temp-file names; default `process.pid` (test hook: two stores as two processes). */
   pid?: number;
 }
@@ -215,8 +176,7 @@ type Refusal = "foreign" | "newerVersion" | "newerSection";
 type AsideReason = { suffix: "corrupt" } | { suffix: "mismatch"; mismatch: string };
 
 interface TrackEntry {
-  /** `<directory>\<sim>`: the file, its temp file and its corrupt asides live here. */
-  folder: string;
+  /** `<directory>\<sim>\track_<id>.json`; its temp file and its asides live beside it. */
   path: string;
   /** `<sim>/track_<id>.json`, for log lines. */
   label: string;
@@ -258,12 +218,8 @@ type WriteOutcome = "done" | "unchanged" | "refused" | "retry";
 /** Per store, clears its timers without writing; used by {@link _resetTrackStore}. */
 const timerCleaners = new WeakMap<TrackStore, () => void>();
 
-function isoStamp(date: Date): string {
-  return date.toISOString().replace(/[:.]/g, "-");
-}
-
-/** The temp files the atomic write uses, and nothing else: `track_<id>.json.<pid>.tmp`. */
-const TEMP_FILE = /^track_\d+\.json\.(\d+)\.tmp$/;
+/** The files whose temps (`track_<id>.json.<pid>.tmp`) the stale-temp sweep may remove, and nothing else. */
+const TRACK_FILE = /^track_\d+\.json$/;
 
 /** The key of a track's entry: its sim and its id, which are what name its file. */
 function entryKey(track: PitLaneTrackIdentity): string {
@@ -280,7 +236,7 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
   const debounceMs = opts.debounceMs ?? TRACK_STORE_WRITE_DEBOUNCE_MS;
   const maxWaitMs = opts.maxWaitMs ?? TRACK_STORE_WRITE_MAX_WAIT_MS;
   const retryDelaysMs = opts.retryDelaysMs ?? WRITE_RETRY_DELAYS_MS;
-  const io = opts.io ?? nodeTrackStoreIo;
+  const io = opts.io ?? nodePersistedFileIo;
   const pid = opts.pid ?? process.pid;
   const entries = new Map<string, TrackEntry>();
   /** The refused `sim` values already warned about. */
@@ -310,31 +266,19 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
   }
 
   function removeStaleTempFilesIn(sim: string): void {
-    const folder = trackSimDirectory(directory, sim);
-    let names: string[];
+    // A file named like a sim, or an unreadable folder, lists nothing to clean.
+    const swept = sweepStaleTemps({
+      directory: trackSimDirectory(directory, sim),
+      base: (fileName) => TRACK_FILE.test(fileName),
+      variants: ["plain"],
+      liveWriters: { ownPid: pid, staleAfterMs: TRACK_STORE_STALE_TEMP_MS, now: now() },
+      io,
+    });
 
-    try {
-      names = io.readdir(folder);
-    } catch {
-      return; // a file named like a sim, or unreadable — nothing to clean
-    }
-
-    for (const name of names) {
-      const match = TEMP_FILE.exec(name);
-
-      if (!match) continue;
-
-      const path = join(folder, name);
-      const ownerPid = Number(match[1]);
-
-      try {
-        const ageMs = now().getTime() - io.mtimeMs(path);
-
-        if (ownerPid !== pid && ageMs < TRACK_STORE_STALE_TEMP_MS && io.isProcessAlive(ownerPid)) continue;
-
-        io.unlink(path);
-        logger.debug(`Removed a stale track-data temp file: ${sim}/${name}`);
-      } catch (error: unknown) {
+    // Another live writer's young temp (`kept`) is not logged.
+    for (const { name, outcome, error } of swept) {
+      if (outcome === "removed") logger.debug(`Removed a stale track-data temp file: ${sim}/${name}`);
+      else if (outcome === "failed") {
         logger.debug(`Stale track-data temp file ${sim}/${name} could not be removed: ${String(error)}`);
       }
     }
@@ -498,7 +442,6 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
       const folder = trackSimDirectory(directory, track.sim);
 
       entry = {
-        folder,
         path: join(folder, trackFileName(track.trackId)),
         label: `${track.sim}/${trackFileName(track.trackId)}`,
         identity: { ...track },
@@ -556,118 +499,77 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
     entry.own.set(landmark, samples);
   }
 
-  /** A free `track_<id>.<suffix>-<iso>.json` name in the entry's folder; never one that exists. */
-  function asidePath(entry: TrackEntry, suffix: AsideReason["suffix"]): string {
-    const stem = `track_${entry.identity.trackId}.${suffix}-${isoStamp(now())}`;
-    let candidate = join(entry.folder, `${stem}.json`);
-
-    for (let n = 1; io.exists(candidate); n++) candidate = join(entry.folder, `${stem}-${n}.json`);
-
-    return candidate;
-  }
-
   /**
-   * An existing `track_<id>.<suffix>-*.json` whose bytes equal `original`, so
-   * a file that survives every attempt (locked, undeletable) is preserved
-   * once, not once per write — the settings store's rule. Bytes, never
-   * decoded text: two different invalid-UTF-8 files decode to the same
-   * replacement characters.
-   */
-  function identicalAside(entry: TrackEntry, original: Buffer, suffix: AsideReason["suffix"]): string | undefined {
-    const prefix = `track_${entry.identity.trackId}.${suffix}-`;
-
-    for (const name of io.readdir(entry.folder)) {
-      if (!name.startsWith(prefix) || !name.endsWith(".json")) continue;
-
-      try {
-        if (io.readBytes(join(entry.folder, name)).equals(original)) return name;
-      } catch {
-        // an aside that cannot be read is no match
-      }
-    }
-
-    return undefined;
-  }
-
-  /**
-   * Preserve a file a write is about to replace under another name: a
-   * corrupt one, or this track's file under the names the sim used before a
-   * rename (`reason`, which names the aside). `classified` is the content that
-   * was read and judged so: the file is re-read first and moved only while it
-   * still holds exactly those bytes, so another process's write landing
-   * meanwhile is never moved aside (`changed`: classify again). `moved` means
-   * the original path may now be written over; `failed` that it must not be
-   * (the write is retried).
+   * Preserve a file a write is about to replace under another name, through
+   * `preserveAside`: a corrupt one, or this track's file under the names the
+   * sim used before a rename (`reason`, which names the aside). `classified`
+   * is the content that was read and judged so (`expectBytes`): the file is
+   * re-read first and moved only while it still holds exactly those bytes, so
+   * another process's write landing meanwhile is never moved aside (`changed`:
+   * classify again). The aside takes the first free
+   * `track_<id>.<suffix>-<iso>[-<n>].json` (`naming: "free"`, so its copy is
+   * exclusive), and an older aside with the same bytes is reused. `moved`
+   * means the original path may now be written over; `failed` that it must
+   * not be (the write is retried). The lines are this store's own, written
+   * from the outcome in the order the steps ran.
    *
    * When the rename is refused the file is copied instead and the original is
-   * left where it is: the write that follows renames over it, which replaces
-   * the target on Windows too. The settings and replay stores unlink the
-   * original after the copy because a later open would otherwise preserve it
-   * again with nothing written over it; here a write always follows, and a
-   * retried one finds the identical aside and copies nothing.
+   * left where it is (`afterCopy: "keep-original"`): the write that follows
+   * renames over it, which replaces the target on Windows too. The settings
+   * and replay stores pass `"unlink-original"`, because a later open would
+   * otherwise preserve it again with nothing written over it; here a write
+   * always follows, and a retried one finds the identical aside and copies
+   * nothing.
    */
   function moveAside(entry: TrackEntry, classified: Buffer, reason: AsideReason): "moved" | "changed" | "failed" {
     const name = entry.label;
     const what = reason.suffix === "corrupt" ? "is not valid" : `was written under another name (${reason.mismatch})`;
-    let current: Buffer;
+    const outcome = preserveAside({
+      path: entry.path,
+      reason: reason.suffix,
+      now: now(),
+      naming: "free",
+      afterCopy: "keep-original",
+      expectBytes: classified,
+      io,
+    });
 
-    try {
-      current = io.readBytes(entry.path);
-    } catch (error: unknown) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return "changed";
-
-      logger.debug(`Track data file ${name} to preserve could not be re-read: ${String(error)}`);
-
-      return "failed";
-    }
-
-    if (!current.equals(classified)) return "changed";
-
-    const aside = asidePath(entry, reason.suffix);
-
-    try {
-      io.rename(entry.path, aside);
-      logger.warn(`Track data file ${name} ${what}; preserved as ${aside} and started fresh`);
-
-      return "moved";
-    } catch (renameError: unknown) {
-      logger.debug(`Move-aside rename failed: ${String(renameError)}`);
-
-      try {
-        const existing = identicalAside(entry, current, reason.suffix);
-
-        if (existing === undefined) {
-          io.copyExclusive(entry.path, aside);
-          logger.warn(`Track data file ${name} ${what} and could not be moved; preserved as a copy, ${aside}`);
-        } else {
-          logger.debug(`Track data file ${name} ${what}; an identical copy is already preserved as ${existing}`);
-        }
+    switch (outcome.kind) {
+      case "changed":
+        return "changed";
+      case "renamed":
+        logger.warn(`Track data file ${name} ${what}; preserved as ${outcome.aside} and started fresh`);
 
         return "moved";
-      } catch (copyError: unknown) {
+      case "copied":
+        logger.debug(`Move-aside rename failed: ${String(outcome.renameError)}`);
+        logger.warn(`Track data file ${name} ${what} and could not be moved; preserved as a copy, ${outcome.aside}`);
+
+        return "moved";
+      case "identical":
+        logger.debug(`Move-aside rename failed: ${String(outcome.renameError)}`);
+        logger.debug(
+          `Track data file ${name} ${what}; an identical copy is already preserved as ${basename(outcome.aside)}`,
+        );
+
+        return "moved";
+      case "failed":
+        if (outcome.stage === "reread") {
+          logger.debug(`Track data file ${name} to preserve could not be re-read: ${String(outcome.error)}`);
+
+          return "failed";
+        }
+
+        // A preserve that failed before its rename (no aside name could be
+        // planned) carries no rename error, and so gets no rename line.
+        if (outcome.renameError !== undefined) {
+          logger.debug(`Move-aside rename failed: ${String(outcome.renameError)}`);
+        }
+
         logger.error(`Track data file ${name} ${what} and could not be preserved; it is not written over`);
-        logger.debug(`Copy also failed: ${String(copyError)}`);
+        logger.debug(`Copy also failed: ${String(outcome.error)}`);
 
         return "failed";
-      }
-    }
-  }
-
-  function writeAtomic(entry: TrackEntry, text: string): void {
-    const tmp = `${entry.path}.${pid}.tmp`;
-
-    try {
-      io.mkdirp(entry.folder);
-      io.writeText(tmp, text);
-      io.rename(tmp, entry.path);
-    } catch (error: unknown) {
-      try {
-        io.unlink(tmp);
-      } catch {
-        // best effort — the temp file may never have been created
-      }
-
-      throw error;
     }
   }
 
@@ -746,7 +648,8 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
     const file = buildTrackFile(entry.base, entry.identity, pitLane);
 
     try {
-      writeAtomic(entry, JSON.stringify(file) + "\n");
+      // Atomic: `track_<id>.json.<pid>.tmp`, renamed over the file, after a mkdir -p of the sim's folder.
+      writeFileAtomicSync(entry.path, JSON.stringify(file) + "\n", { variant: "plain", pid, io });
     } catch (error: unknown) {
       logger.debug(`Track data write of ${name} failed: ${String(error)}`);
 

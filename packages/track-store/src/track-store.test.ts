@@ -1,5 +1,6 @@
 import type { ILogger } from "@iracedeck/logger";
 import { silentLogger } from "@iracedeck/logger";
+import { nodePersistedFileIo, type PersistedFileIo } from "@iracedeck/persisted-file";
 import {
   createPitLaneLandmarkLearner,
   learnPitLaneLandmarks,
@@ -31,12 +32,10 @@ import {
   _resetTrackStore,
   createTrackStore,
   initializeTrackStore,
-  nodeTrackStoreIo,
   TRACK_STORE_STALE_TEMP_MS,
   TRACK_STORE_WRITE_DEBOUNCE_MS,
   TRACK_STORE_WRITE_MAX_WAIT_MS,
   type TrackStore,
-  type TrackStoreIo,
   type TrackStoreOptions,
 } from "./track-store.js";
 
@@ -207,7 +206,7 @@ describe("the debounce", () => {
     vi.useFakeTimers({ now: T0 });
     const writes: string[] = [];
     const store = makeStore({
-      io: { ...nodeTrackStoreIo, writeText: (p, t) => (writes.push(p), nodeTrackStoreIo.writeText(p, t)) },
+      io: { ...nodePersistedFileIo, writeText: (p, t) => (writes.push(p), nodePersistedFileIo.writeText(p, t)) },
     });
 
     record(store, "a", 0.1, T0, "approachStart");
@@ -298,7 +297,7 @@ describe("load", () => {
     const store = makeStore({
       logger,
       // Decodes to something that is not a string, so the parse itself throws.
-      io: { ...nodeTrackStoreIo, readBytes: () => ({ toString: () => undefined }) as unknown as Buffer },
+      io: { ...nodePersistedFileIo, readBytes: () => ({ toString: () => undefined }) as unknown as Buffer },
     });
 
     expect(store.load(TRACK)).toBeNull();
@@ -373,11 +372,11 @@ describe("a malformed file", () => {
     const store = makeStore({
       now: () => new Date(T0),
       io: {
-        ...nodeTrackStoreIo,
+        ...nodePersistedFileIo,
         rename: (from, to) => {
           if (to.includes(".corrupt-")) throw errno("EPERM");
 
-          nodeTrackStoreIo.rename(from, to);
+          nodePersistedFileIo.rename(from, to);
         },
       },
     });
@@ -398,7 +397,7 @@ describe("a malformed file", () => {
     const store = makeStore({
       retryDelaysMs: [100],
       io: {
-        ...nodeTrackStoreIo,
+        ...nodePersistedFileIo,
         rename: (from, to) => {
           if (to.includes(".corrupt-")) throw errno("EPERM");
 
@@ -407,9 +406,9 @@ describe("a malformed file", () => {
             throw errno("EPERM");
           }
 
-          nodeTrackStoreIo.rename(from, to);
+          nodePersistedFileIo.rename(from, to);
         },
-        copyExclusive: (from, to) => (copies++, nodeTrackStoreIo.copyExclusive(from, to)),
+        copy: (from, to, options) => (copies++, nodePersistedFileIo.copy(from, to, options)),
       },
     });
 
@@ -436,9 +435,9 @@ describe("a malformed file", () => {
     let replaced = false;
     const store = makeStore({
       io: {
-        ...nodeTrackStoreIo,
+        ...nodePersistedFileIo,
         readBytes: (p) => {
-          const bytes = nodeTrackStoreIo.readBytes(p);
+          const bytes = nodePersistedFileIo.readBytes(p);
 
           // The write's own read: it classifies the corrupt bytes, then the
           // other process's rename lands before the move aside.
@@ -466,11 +465,11 @@ describe("a malformed file", () => {
     const store = makeStore({
       now: () => new Date(T0),
       io: {
-        ...nodeTrackStoreIo,
+        ...nodePersistedFileIo,
         rename: (from, to) => {
           if (to.includes(".corrupt-")) throw errno("EPERM");
 
-          nodeTrackStoreIo.rename(from, to);
+          nodePersistedFileIo.rename(from, to);
         },
       },
     });
@@ -488,13 +487,13 @@ describe("a malformed file", () => {
     const store = makeStore({
       logger,
       io: {
-        ...nodeTrackStoreIo,
+        ...nodePersistedFileIo,
         rename: (from, to) => {
           if (to.includes(".corrupt-")) throw errno("EPERM");
 
-          nodeTrackStoreIo.rename(from, to);
+          nodePersistedFileIo.rename(from, to);
         },
-        copyExclusive: () => {
+        copy: () => {
           throw errno("EACCES");
         },
       },
@@ -516,11 +515,11 @@ describe("an unreadable file", () => {
     const store = makeStore({
       retryDelaysMs: [100, 200],
       io: {
-        ...nodeTrackStoreIo,
+        ...nodePersistedFileIo,
         readBytes: (path) => {
           if (locked && path === filePath()) throw errno("EBUSY");
 
-          return nodeTrackStoreIo.readBytes(path);
+          return nodePersistedFileIo.readBytes(path);
         },
       },
     });
@@ -547,11 +546,11 @@ describe("an unreadable file", () => {
     const store = makeStore({
       retryDelaysMs: [100],
       io: {
-        ...nodeTrackStoreIo,
+        ...nodePersistedFileIo,
         readBytes: (path) => {
           if (locked) throw errno("EBUSY");
 
-          return nodeTrackStoreIo.readBytes(path);
+          return nodePersistedFileIo.readBytes(path);
         },
       },
     });
@@ -571,11 +570,11 @@ describe("an unreadable file", () => {
     let locked = true;
     const store = makeStore({
       io: {
-        ...nodeTrackStoreIo,
+        ...nodePersistedFileIo,
         readBytes: (path) => {
           if (locked && path === filePath()) throw errno("EPERM");
 
-          return nodeTrackStoreIo.readBytes(path);
+          return nodePersistedFileIo.readBytes(path);
         },
       },
     });
@@ -600,11 +599,11 @@ describe("an unreadable file", () => {
     let locked = true;
     const store = makeStore({
       io: {
-        ...nodeTrackStoreIo,
+        ...nodePersistedFileIo,
         readBytes: (path) => {
           if (locked && path === filePath()) throw errno("EBUSY");
 
-          return nodeTrackStoreIo.readBytes(path);
+          return nodePersistedFileIo.readBytes(path);
         },
       },
     });
@@ -789,7 +788,7 @@ describe("a track the sim renamed", () => {
     const store = makeStore({
       retryDelaysMs: [100],
       io: {
-        ...nodeTrackStoreIo,
+        ...nodePersistedFileIo,
         rename: (from, to) => {
           if (to.includes(".mismatch-")) throw errno("EPERM");
 
@@ -798,9 +797,9 @@ describe("a track the sim renamed", () => {
             throw errno("EPERM");
           }
 
-          nodeTrackStoreIo.rename(from, to);
+          nodePersistedFileIo.rename(from, to);
         },
-        copyExclusive: (from, to) => (copies++, nodeTrackStoreIo.copyExclusive(from, to)),
+        copy: (from, to, options) => (copies++, nodePersistedFileIo.copy(from, to, options)),
       },
     });
 
@@ -824,13 +823,13 @@ describe("a track the sim renamed", () => {
     const store = makeStore({
       logger,
       io: {
-        ...nodeTrackStoreIo,
+        ...nodePersistedFileIo,
         rename: (from, to) => {
           if (to.includes(".mismatch-")) throw errno("EPERM");
 
-          nodeTrackStoreIo.rename(from, to);
+          nodePersistedFileIo.rename(from, to);
         },
-        copyExclusive: () => {
+        copy: () => {
           throw errno("EACCES");
         },
       },
@@ -952,14 +951,14 @@ describe("the atomic write", () => {
     const store = makeStore({
       retryDelaysMs: [100],
       io: {
-        ...nodeTrackStoreIo,
+        ...nodePersistedFileIo,
         rename: (from, to) => {
           if (failures > 0 && from.endsWith(".tmp")) {
             failures--;
             throw errno("EPERM");
           }
 
-          nodeTrackStoreIo.rename(from, to);
+          nodePersistedFileIo.rename(from, to);
         },
       },
     });
@@ -981,7 +980,10 @@ describe("the atomic write", () => {
     const renames: Array<[string, string]> = [];
     const store = makeStore({
       pid: 4242,
-      io: { ...nodeTrackStoreIo, rename: (from, to) => (renames.push([from, to]), nodeTrackStoreIo.rename(from, to)) },
+      io: {
+        ...nodePersistedFileIo,
+        rename: (from, to) => (renames.push([from, to]), nodePersistedFileIo.rename(from, to)),
+      },
     });
 
     record(store, "a", 0.1, T0);
@@ -1034,7 +1036,7 @@ describe("two processes sharing the folder", () => {
     const b = makeStore({
       pid: 1002,
       io: {
-        ...nodeTrackStoreIo,
+        ...nodePersistedFileIo,
         rename: (from, to) => {
           if (!raced && from.endsWith(".1002.tmp")) {
             raced = true;
@@ -1042,7 +1044,7 @@ describe("two processes sharing the folder", () => {
             vi.advanceTimersByTime(TRACK_STORE_WRITE_DEBOUNCE_MS);
           }
 
-          nodeTrackStoreIo.rename(from, to);
+          nodePersistedFileIo.rename(from, to);
         },
       },
     });
@@ -1066,14 +1068,14 @@ describe("two processes sharing the folder", () => {
     const b = makeStore({
       pid: 1002,
       io: {
-        ...nodeTrackStoreIo,
+        ...nodePersistedFileIo,
         rename: (from, to) => {
           if (!raced && from.endsWith(".1002.tmp")) {
             raced = true;
             a.flushSync();
           }
 
-          nodeTrackStoreIo.rename(from, to);
+          nodePersistedFileIo.rename(from, to);
         },
       },
     });
@@ -1097,9 +1099,9 @@ describe("two processes sharing the folder", () => {
     let reads = 0;
     const store = makeStore({
       io: {
-        ...nodeTrackStoreIo,
-        writeText: (p, t) => (writes++, nodeTrackStoreIo.writeText(p, t)),
-        readBytes: (p) => (p === filePath() && reads++, nodeTrackStoreIo.readBytes(p)),
+        ...nodePersistedFileIo,
+        writeText: (p, t) => (writes++, nodePersistedFileIo.writeText(p, t)),
+        readBytes: (p) => (p === filePath() && reads++, nodePersistedFileIo.readBytes(p)),
       },
     });
 
@@ -1129,14 +1131,14 @@ describe("two processes sharing the folder", () => {
     const store = makeStore({
       retryDelaysMs: [100],
       io: {
-        ...nodeTrackStoreIo,
+        ...nodePersistedFileIo,
         readBytes: (p) => {
           if (p === filePath() && failReads > 0) {
             failReads--;
             throw Object.assign(new Error("busy"), { code: "EBUSY" });
           }
 
-          return nodeTrackStoreIo.readBytes(p);
+          return nodePersistedFileIo.readBytes(p);
         },
       },
     });
@@ -1169,9 +1171,9 @@ describe("two processes sharing the folder", () => {
     vi.useFakeTimers({ now: T0 });
     const REBUILT: PitLaneTrackIdentity = { ...TRACK, trackLength: "6.95 km", trackLengthM: 6950 };
     let writes = 0;
-    const counting: TrackStoreIo = {
-      ...nodeTrackStoreIo,
-      writeText: (p, t) => (writes++, nodeTrackStoreIo.writeText(p, t)),
+    const counting: PersistedFileIo = {
+      ...nodePersistedFileIo,
+      writeText: (p, t) => (writes++, nodePersistedFileIo.writeText(p, t)),
     };
     const logger = spyLogger();
     const a = makeStore({ pid: 1001, io: counting, logger });
@@ -1261,7 +1263,7 @@ describe("stale temp files", () => {
 
     utimesSync(join(simDir, "track_102.json.4242.tmp"), old, old);
 
-    const io: TrackStoreIo = { ...nodeTrackStoreIo, isProcessAlive: (pid) => pid === 4242 || pid === 7777 };
+    const io: PersistedFileIo = { ...nodePersistedFileIo, isProcessAlive: (pid) => pid === 4242 || pid === 7777 };
 
     makeStore({ pid: 7777, io });
 
@@ -1293,7 +1295,7 @@ describe("stale temp files", () => {
     // A file named like a sim is skipped, not a reason to fail.
     writeFileSync(join(dir, "plainfile"), "x", "utf-8");
 
-    makeStore({ io: { ...nodeTrackStoreIo, isProcessAlive: () => false } });
+    makeStore({ io: { ...nodePersistedFileIo, isProcessAlive: () => false } });
 
     expect(readdirSync(join(dir, "iracing"))).toEqual([]);
     expect(readdirSync(join(dir, "other-sim"))).toEqual([]);
