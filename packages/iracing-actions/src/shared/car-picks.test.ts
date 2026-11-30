@@ -4,7 +4,6 @@ import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { NO_CAR_IDX } from "@iracedeck/replay-engine";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 
-import { MAX_SWITCH_POSITION } from "./car-pick-settings.js";
 import {
   canAskFocusOn,
   canAskMyCar,
@@ -15,6 +14,7 @@ import {
   FOCUS_ON_SWITCH_NAMES,
   FOCUS_ON_TARGETS,
   isFocusOnTarget,
+  MAX_SWITCH_POSITION,
   pressFocusSelectCar,
   resolveMyCar,
   resolveSwitchCarNumberRaw,

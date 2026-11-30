@@ -45,22 +45,12 @@ export function normalizeCarNumber(value: unknown): string {
 export const CarNumberField = z.preprocess(normalizeCarNumber, z.string()).default("0");
 
 /**
- * The highest race position Switch by Position sends (#1840). iRacing's camera
- * broadcast carries the position in a 16-bit word: `irsdk_broadcastMsg` packs
- * it as the high word of `MAKELONG(msg, var1)`, so a larger number arrives as
- * another one — P65537 as P1, and anything from P32768 up as a negative
- * number, where iRacing's director focus modes live (`FocusAtLeader` is -2).
- * The press refuses a position above this (`canSwitchByPosition`); the
- * schema has no maximum, since a stored value read as P1 would be a stored
- * choice silently rewritten.
- */
-export const MAX_SWITCH_POSITION = 32_767;
-
-/**
  * Switch by Position's race position, 1 or more. A stored value it cannot
  * read — zero, a fraction, text — reads as 1, the default, rather than
  * failing the parse and resetting the key's mode. A number above
- * {@link MAX_SWITCH_POSITION} is kept as stored and refused at the press.
+ * `MAX_SWITCH_POSITION` (`car-picks.ts`) is kept as stored and refused at
+ * the press: the schema has no maximum, since a stored value read as P1
+ * would be a stored choice silently rewritten.
  */
 export const PositionField = z.coerce.number().int().min(1).default(1).catch(1);
 

@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { MAX_SWITCH_POSITION } from "../../shared/car-pick-settings.js";
+import { MAX_SWITCH_POSITION } from "../../shared/car-picks.js";
 import { AUTO_GROUP_DEFAULT_GROUPS } from "../camera-controls/auto-group-pick.js";
 import { CAMERA_DIAL_DEFAULT_SINCE, defaultDialMode, storedDialMode } from "../camera-controls/camera-dial-default.js";
 import { DIAL_MODES } from "../camera-controls/camera-dial-surface.js";

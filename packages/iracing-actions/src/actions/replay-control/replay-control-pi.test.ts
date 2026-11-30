@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { MAX_SWITCH_POSITION } from "../../shared/car-pick-settings.js";
+import { MAX_SWITCH_POSITION } from "../../shared/car-picks.js";
 import {
   REPLAY_DIAL_GESTURES,
   REPLAY_DIAL_MODES,

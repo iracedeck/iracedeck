@@ -37,9 +37,26 @@ import type { ILogger } from "@iracedeck/logger";
 import { NO_CAR_IDX } from "@iracedeck/replay-engine";
 
 import { type CarCycleDirection, computeCarNumberTarget } from "./car-cycling.js";
-import { MAX_SWITCH_POSITION } from "./car-pick-settings.js";
 import { dropPendingSelectIntent, setSelectIntent } from "./car-select-intent.js";
 import { availableProfilesForDevice, isSelectorGridProfile } from "./profile-entries.js";
+
+/**
+ * The highest race position Switch by Position sends (#1840). iRacing's camera
+ * broadcast carries the position in a 16-bit word: `irsdk_broadcastMsg` packs
+ * it as the high word of `MAKELONG(msg, var1)`, so a larger number arrives as
+ * another one — P65537 as P1, and anything from P32768 up as a negative
+ * number, where iRacing's director focus modes live (`FocusAtLeader` is -2).
+ * The press refuses a position above this ({@link canSwitchByPosition}); the
+ * settings schema (`PositionField`) has no maximum, since a stored value read
+ * as P1 would be a stored choice silently rewritten.
+ *
+ * It lives here, beside the send it caps, and not in `car-pick-settings.ts`:
+ * that module reads `CAR_SELECTOR_PROFILE` at load time for a schema
+ * default, so importing it from here would make every test that mocks
+ * `@iracedeck/deck-core` without that name fail to load anything that
+ * reaches the car picks.
+ */
+export const MAX_SWITCH_POSITION = 32_767;
 
 /** What a car pick reads, at the moment its send goes out: the calling action's logger and SDK reads. */
 export interface CarPickReads {
