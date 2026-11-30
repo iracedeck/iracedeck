@@ -382,7 +382,7 @@ export async function pressFocusSelectCar(
     return;
   }
 
-  setSelectIntent(device.deviceId, { action: "focus-camera" });
+  setSelectIntent(device.deviceId, { action: "focus-camera" }, logger);
   logger.info("Focus car selector opened");
   logger.debug(`Switching device ${device.deviceId ?? "(unknown)"} to profile "${profile}"`);
   // Page 0: named switches always open a profile on its first page (#754).

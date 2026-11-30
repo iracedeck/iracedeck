@@ -1,4 +1,5 @@
 import { notifyProfileVisible, requestProfileSwitch, requestProfileSwitchBack } from "@iracedeck/deck-core";
+import { silentLogger } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { _resetSelectIntents, getSelectIntent, setSelectIntent } from "../../shared/car-select-intent.js";
@@ -309,7 +310,7 @@ describe("SwitchProfile", () => {
 
     it("reports no marker and draws no icon from a superseded event; the newer event does both (#1761)", async () => {
       _resetSelectIntents();
-      setSelectIntent("dev-1", { action: "focus-camera" });
+      setSelectIntent("dev-1", { action: "focus-camera" }, silentLogger);
 
       try {
         const action = new SwitchProfile();
@@ -391,7 +392,7 @@ describe("SwitchProfile", () => {
 
     it("still reports its marker, clears the intent and draws its icon when the list write is rejected (#1761)", async () => {
       _resetSelectIntents();
-      setSelectIntent("dev-1", { action: "focus-camera" });
+      setSelectIntent("dev-1", { action: "focus-camera" }, silentLogger);
       const action = new SwitchProfile();
       const a = keyAction({ setSettings: vi.fn().mockRejectedValue(new Error("host refused")) });
 
@@ -527,7 +528,7 @@ describe("SwitchProfile", () => {
     });
 
     it("clears the pressing device's intent on every press", async () => {
-      setSelectIntent("dev-9", { action: "focus-camera" });
+      setSelectIntent("dev-9", { action: "focus-camera" }, silentLogger);
       const action = new SwitchProfile();
 
       await action.onKeyDown({
@@ -539,7 +540,7 @@ describe("SwitchProfile", () => {
     });
 
     it("clears the intent when a non-selector host profile reports visible", async () => {
-      setSelectIntent("dev-9", { action: "focus-camera" });
+      setSelectIntent("dev-9", { action: "focus-camera" }, silentLogger);
       const action = new SwitchProfile();
 
       await action.onWillAppear({
@@ -551,7 +552,7 @@ describe("SwitchProfile", () => {
     });
 
     it("keeps the intent when the Car Selector profile itself reports visible", async () => {
-      setSelectIntent("dev-9", { action: "focus-camera" });
+      setSelectIntent("dev-9", { action: "focus-camera" }, silentLogger);
       const action = new SwitchProfile();
 
       await action.onWillAppear({
@@ -563,7 +564,7 @@ describe("SwitchProfile", () => {
     });
 
     it("keeps the intent when a legacy unsuffixed marker resolves to the Car Selector profile via the alias (#790)", async () => {
-      setSelectIntent("dev-9", { action: "focus-camera" });
+      setSelectIntent("dev-9", { action: "focus-camera" }, silentLogger);
       const action = new SwitchProfile();
 
       await action.onWillAppear({
@@ -575,7 +576,7 @@ describe("SwitchProfile", () => {
     });
 
     it("keeps the intent when a legacy device-suffixed marker resolves to the Car Selector profile via the alias (#790)", async () => {
-      setSelectIntent("dev-9", { action: "focus-camera" });
+      setSelectIntent("dev-9", { action: "focus-camera" }, silentLogger);
       const action = new SwitchProfile();
 
       await action.onWillAppear({

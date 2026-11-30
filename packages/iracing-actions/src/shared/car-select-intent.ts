@@ -14,38 +14,151 @@
  * multi-deck setups stay independent; hosts that report no device id group
  * under "" (the same normalization as the selector's context tracking).
  *
- * Cleared by every Switch Profile press on the device (leaving the grid, or
- * entering it via plain navigation), and by host-profile-marker reports of a
- * non-selector profile becoming visible.
+ * An intent is armed PENDING and becomes CONFIRMED when a select-car key
+ * appears on the device (Race Admin's `willAppear`) — the evidence that the
+ * profile switch reached the grid. A pending intent that no such key confirms
+ * within `SELECT_INTENT_CONFIRM_MS` is dropped, because the host may ignore a
+ * sent switch without telling the plugin (#1840). A confirmed intent never
+ * expires.
+ *
+ * Either state is cleared by every Switch Profile press on the device (leaving
+ * the grid, or entering it via plain navigation), and by host-profile-marker
+ * reports of a non-selector profile becoming visible.
  */
+import type { ILogger } from "@iracedeck/logger";
 
 /** What selecting a car should do. Extensible record — future consumers add actions. */
 export interface SelectIntent {
   action: "focus-camera";
 }
 
-const intents = new Map<string, SelectIntent>();
+/**
+ * How long a pending intent waits for a select-car key to appear on its device
+ * before it is dropped (#1840). Longer than the slowest switch that succeeds,
+ * which can include the user reading the app's install prompt.
+ *
+ * @internal Exported for tests.
+ */
+export const SELECT_INTENT_CONFIRM_MS = 30_000;
+
+declare const handleBrand: unique symbol;
+
+/**
+ * One arming of a device's intent, as `setSelectIntent` returns it. Opaque:
+ * callers keep it to hand back to `dropPendingSelectIntent`, and never read it.
+ */
+export interface SelectIntentHandle {
+  readonly [handleBrand]: true;
+}
+
+/** A stored arming. With a timer it is pending; without, confirmed. */
+interface IntentEntry {
+  readonly intent: SelectIntent;
+  timer?: ReturnType<typeof setTimeout>;
+}
+
+const intents = new Map<string, IntentEntry>();
 
 function normalize(deviceId: string | undefined): string {
   return deviceId ?? "";
 }
 
-/** Set the device's pending selection intent (overwrites any previous one). */
-export function setSelectIntent(deviceId: string | undefined, intent: SelectIntent): void {
-  intents.set(normalize(deviceId), intent);
+function cancelTimer(entry: IntentEntry): void {
+  if (entry.timer !== undefined) {
+    clearTimeout(entry.timer);
+    entry.timer = undefined;
+  }
 }
 
-/** The device's pending selection intent, or `undefined` when none is set. */
+/**
+ * Arm the device's selection intent as pending, replacing any previous one and
+ * cancelling its timer. Unless a select-car key confirms it within
+ * `SELECT_INTENT_CONFIRM_MS`, it is dropped and the drop is logged.
+ *
+ * @returns The arming, as an opaque handle for `dropPendingSelectIntent`.
+ */
+export function setSelectIntent(
+  deviceId: string | undefined,
+  intent: SelectIntent,
+  logger: ILogger,
+): SelectIntentHandle {
+  const key = normalize(deviceId);
+  const previous = intents.get(key);
+
+  if (previous) {
+    cancelTimer(previous);
+  }
+
+  const entry: IntentEntry = { intent };
+
+  entry.timer = setTimeout(() => {
+    // Only this arming: a stale timer must never clear a later one.
+    if (intents.get(key) !== entry) {
+      return;
+    }
+
+    intents.delete(key);
+    logger.info("Focus intent dropped: no Car Selector key appeared");
+    logger.debug(
+      `No select-car key appeared on device ${key || "(unknown)"} within ${SELECT_INTENT_CONFIRM_MS} ms of the focus intent`,
+    );
+  }, SELECT_INTENT_CONFIRM_MS);
+  intents.set(key, entry);
+
+  return entry as unknown as SelectIntentHandle;
+}
+
+/** The device's selection intent, pending or confirmed, or `undefined` when none is set. */
 export function getSelectIntent(deviceId: string | undefined): SelectIntent | undefined {
-  return intents.get(normalize(deviceId));
+  return intents.get(normalize(deviceId))?.intent;
 }
 
-/** Drop the device's pending selection intent. No-op when none is set. */
+/**
+ * A select-car key appeared on the device: confirm its pending intent, which
+ * then lasts until a clear. Nothing happens to a confirmed intent, and nothing
+ * is created for a device without one.
+ */
+export function confirmSelectIntent(deviceId: string | undefined): void {
+  const entry = intents.get(normalize(deviceId));
+
+  if (entry) {
+    cancelTimer(entry);
+  }
+}
+
+/**
+ * Undo a failed arming: drop the device's intent only while it is still the
+ * arming `armed` and still pending. A later arming of the device, or this one
+ * once the grid has confirmed it, is left alone (#1840).
+ */
+export function dropPendingSelectIntent(deviceId: string | undefined, armed: SelectIntentHandle): void {
+  const key = normalize(deviceId);
+  const entry = intents.get(key);
+
+  if (!entry || entry !== (armed as unknown) || entry.timer === undefined) {
+    return;
+  }
+
+  cancelTimer(entry);
+  intents.delete(key);
+}
+
+/** Drop the device's selection intent, pending or confirmed. No-op when none is set. */
 export function clearSelectIntent(deviceId: string | undefined): void {
-  intents.delete(normalize(deviceId));
+  const key = normalize(deviceId);
+  const entry = intents.get(key);
+
+  if (entry) {
+    cancelTimer(entry);
+    intents.delete(key);
+  }
 }
 
 /** @internal Reset for tests. */
 export function _resetSelectIntents(): void {
+  for (const entry of intents.values()) {
+    cancelTimer(entry);
+  }
+
   intents.clear();
 }

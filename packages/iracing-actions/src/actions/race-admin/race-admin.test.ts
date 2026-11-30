@@ -7,6 +7,7 @@ import {
   getPlayerCarNumberFromSessionInfo,
   resolveTemplate,
 } from "@iracedeck/iracing-sdk";
+import { silentLogger } from "@iracedeck/logger";
 import { beginReplayJump, pressReplayCommand, runReplayJump } from "@iracedeck/replay-engine";
 import {
   claimReplayCursor,
@@ -1429,7 +1430,7 @@ describe("RaceAdmin", () => {
       }
 
       it("focuses the camera on the slot car and stays on the grid", async () => {
-        setSelectIntent("dev-1", { action: "focus-camera" });
+        setSelectIntent("dev-1", { action: "focus-camera" }, silentLogger);
         const action = makeFocusAction();
         const showAlert = vi.fn(async () => {});
 
@@ -1452,7 +1453,7 @@ describe("RaceAdmin", () => {
       });
 
       it("alerts and does nothing when the camera switch fails", async () => {
-        setSelectIntent("dev-1", { action: "focus-camera" });
+        setSelectIntent("dev-1", { action: "focus-camera" }, silentLogger);
         mockCameraSwitchNum.mockReturnValueOnce(false);
         const action = makeFocusAction();
         const showAlert = vi.fn(async () => {});
@@ -1464,7 +1465,7 @@ describe("RaceAdmin", () => {
       });
 
       it("alerts when the car number cannot be resolved to a raw number", async () => {
-        setSelectIntent("dev-1", { action: "focus-camera" });
+        setSelectIntent("dev-1", { action: "focus-camera" }, silentLogger);
         vi.mocked(getCarNumberRawFromSessionInfo).mockReturnValueOnce(null);
         const action = makeFocusAction();
         const showAlert = vi.fn(async () => {});
@@ -1476,7 +1477,7 @@ describe("RaceAdmin", () => {
       });
 
       it("highlights the key whose car the camera is on while the intent is active", async () => {
-        setSelectIntent("dev-1", { action: "focus-camera" });
+        setSelectIntent("dev-1", { action: "focus-camera" }, silentLogger);
         const action = new RaceAdmin();
 
         await action.onWillAppear(makeSelectorAppear("ctx-sel", 1, 0, selectorSettings));
@@ -1513,7 +1514,7 @@ describe("RaceAdmin", () => {
 
         beforeEach(() => {
           vi.useFakeTimers();
-          setSelectIntent("dev-1", { action: "focus-camera" });
+          setSelectIntent("dev-1", { action: "focus-camera" }, silentLogger);
           sim = fakeReplay({ frame: START, searches: { nextLap: (from) => from + LAP_FRAMES } });
           sent = [];
           showAlert = vi.fn(async () => {});
