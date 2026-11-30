@@ -14,7 +14,6 @@
  * | --- | --- |
  * | `Official` is 1 | `official` |
  * | `LeagueID` above 0 | `league` |
- * | `SeriesID` above 0 | `official` |
  * | the session is `Offline Testing`, or `EventType` is `Test` | `test` |
  * | `SubSessionID` is 0 (offline) and an opponent is AI | `ai` |
  * | `SubSessionID` above 0 (online) | `hosted` |
@@ -25,11 +24,12 @@
  * the AI rule reads only an offline session (`SubSessionID` 0, the id an
  * offline session reads, `readSubSessionId`) and never sees an online one.
  * Official practice, and the practice before an official race, are
- * `official`: `Official` says whether a session counts, and a practice never
- * does, so the `SeriesID` rule carries a session of an official series that
- * does not count (its practice, or a race below the starter minimum) to
- * `official` too; it sits after the league rule so a league session is never
- * taken for a series one. Spectating is not a rule here: it is a session the
+ * `official`: `WeekendInfo.Official` is 1 for every session of an official
+ * event, a standalone official practice and the practice before an official
+ * race included, in every capture (105 snapshots; `SeriesID` above 0 occurs
+ * only with it). Whether one session's results count is a different flag,
+ * `SessionInfo.Sessions[].ResultsOfficial`, which this module does not read.
+ * Spectating is not a rule here: it is a session the
  * player never drove, which usage data drops by its on-track time, and its
  * descriptor has no car ({@link resolvePlayerCar}).
  *
@@ -124,8 +124,6 @@ export function resolveSessionEventType(
 
   if ((readWholeNumber(weekend.LeagueID) ?? 0) > 0) return "league";
 
-  if ((readWholeNumber(weekend.SeriesID) ?? 0) > 0) return "official";
-
   if (sessionType === "Offline Testing" || weekend.EventType === "Test") return "test";
 
   const subSessionId = readSubSessionId(sessionInfo);
@@ -202,8 +200,11 @@ export function resolvePlayerCar(sessionInfo: Record<string, unknown> | null): {
  * none to describe: no session info, or one whose `WeekendInfo` names no
  * readable track (`readTrackId`), which a loaded session always does. The
  * current session is the one `telemetry.SessionNum` names, for its kind and
- * its scheduled length alike (`resolveCurrentSession`). Frozen, so a caller
- * that keeps it can share it.
+ * its scheduled length alike (`resolveCurrentSession`). The track's
+ * `trackName` is the raw `WeekendInfo.TrackName`, the name every track
+ * identity carries; the name iRacing shows (`TrackDisplayName`, falling back to
+ * the raw one, `readTrackDisplayName`) is `trackDisplayName`. Frozen, its track
+ * and car too, so a caller that keeps it can share it.
  */
 export function resolveSessionDescriptor(
   sessionInfo: Record<string, unknown> | null,
@@ -213,6 +214,7 @@ export function resolveSessionDescriptor(
 
   if (sessionInfo === null || trackId === null) return null;
 
+  const weekend = readSection(sessionInfo, "WeekendInfo");
   const current = resolveCurrentSession(sessionInfo, telemetry);
   const { car, carClass } = resolvePlayerCar(sessionInfo);
 
@@ -220,15 +222,16 @@ export function resolveSessionDescriptor(
     sim: IRACING_SIM_ID,
     kind: resolveSessionKind(sessionInfo, telemetry),
     eventType: resolveSessionEventType(sessionInfo, resolveSessionType(sessionInfo, telemetry)),
-    team: readWholeNumber(readSection(sessionInfo, "WeekendInfo")?.TeamRacing) === 1,
+    team: readWholeNumber(weekend?.TeamRacing) === 1,
     scheduledSeconds: parseScheduledSeconds(current?.SessionTime),
     scheduledLaps: parseScheduledLaps(current?.SessionLaps),
     track: Object.freeze({
       sim: IRACING_SIM_ID,
       trackId,
-      trackName: readTrackDisplayName(sessionInfo),
+      trackName: scalarText(weekend?.TrackName),
       trackConfigName: readTrackConfigName(sessionInfo),
     }),
+    trackDisplayName: readTrackDisplayName(sessionInfo),
     car: car === null ? null : Object.freeze(car),
     carClass,
   });

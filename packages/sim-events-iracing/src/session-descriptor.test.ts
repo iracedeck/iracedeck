@@ -1,6 +1,8 @@
-import type { SessionDescriptor } from "@iracedeck/event-bus";
+/**
+ * The session descriptor's rules over synthetic session info (issue #1814).
+ * The committed captures are pinned whole in `session-descriptor.fixtures.test.ts`.
+ */
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
-import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -12,231 +14,70 @@ import {
   resolveSessionKind,
 } from "./session-descriptor.js";
 
-/** One committed fixture: the session the tick names and the trimmed session info (see the folder's README). */
-type Fixture = { sessionNum: number; sessionInfo: Record<string, unknown> };
-
-const FIXTURES_DIR = new URL("./__fixtures__/session-descriptor/", import.meta.url);
-
-function loadFixture(name: string): Fixture {
-  return JSON.parse(readFileSync(new URL(`${name}.json`, FIXTURES_DIR), "utf-8")) as Fixture;
-}
-
 const inSession = (sessionNum?: number): TelemetryData =>
   (sessionNum === undefined ? {} : { SessionNum: sessionNum }) as TelemetryData;
 
-function describeFixture(name: string): SessionDescriptor | null {
-  const { sessionNum, sessionInfo } = loadFixture(name);
-
-  return resolveSessionDescriptor(sessionInfo, inSession(sessionNum));
+/** A small offline AI race at a named layout: a practice and a race, the player idx 0, one AI opponent. */
+function aiRace(weekend: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    WeekendInfo: {
+      TrackID: 580,
+      TrackName: "adelaide",
+      TrackDisplayName: "Adelaide Street Circuit",
+      TrackConfigName: "Street Circuit",
+      EventType: "Race",
+      SimMode: "full",
+      Official: 0,
+      LeagueID: 0,
+      SubSessionID: 0,
+      TeamRacing: 0,
+      ...weekend,
+    },
+    SessionInfo: {
+      Sessions: [
+        { SessionNum: 0, SessionType: "Practice", SessionTime: "1800.0000 sec", SessionLaps: "unlimited" },
+        { SessionNum: 1, SessionType: "Race", SessionTime: "unlimited", SessionLaps: 20 },
+      ],
+    },
+    DriverInfo: {
+      DriverCarIdx: 0,
+      Drivers: [
+        { CarIdx: 0, CarID: 213, CarScreenName: "EURO NASCAR V8GP", CarClassShortName: "", CarIsAI: 0 },
+        { CarIdx: 1, CarID: 213, CarScreenName: "EURO NASCAR V8GP", CarClassShortName: "", CarIsAI: 1 },
+      ],
+    },
+  };
 }
 
-const ADELAIDE = {
-  sim: "iracing",
-  trackId: 580,
-  trackName: "Adelaide Street Circuit",
-  trackConfigName: "Street Circuit",
-};
-const V8GP = { sim: "iracing", carId: 213, carName: "EURO NASCAR V8GP" };
-
-/** The descriptor each committed fixture pins, whole. */
-const EXPECTED: Record<string, SessionDescriptor> = {
-  "offline-ai-race": {
-    sim: "iracing",
-    kind: "race",
-    eventType: "ai",
-    team: false,
-    scheduledSeconds: 900,
-    scheduledLaps: null,
-    track: ADELAIDE,
-    car: V8GP,
-    carClass: "",
-  },
-  replay: {
-    sim: "iracing",
-    kind: "replay",
-    eventType: "ai",
-    team: false,
-    scheduledSeconds: 900,
-    scheduledLaps: null,
-    track: ADELAIDE,
-    car: V8GP,
-    carClass: "",
-  },
-  "official-race": {
-    sim: "iracing",
-    kind: "race",
-    eventType: "official",
-    team: false,
-    scheduledSeconds: 900,
-    scheduledLaps: null,
-    track: ADELAIDE,
-    car: V8GP,
-    carClass: "V8GP",
-  },
-  "official-practice": {
-    sim: "iracing",
-    kind: "practice",
-    eventType: "official",
-    team: false,
-    scheduledSeconds: 7200,
-    scheduledLaps: null,
-    track: ADELAIDE,
-    car: V8GP,
-    carClass: "V8GP",
-  },
-  league: {
-    sim: "iracing",
-    kind: "race",
-    eventType: "league",
-    team: false,
-    scheduledSeconds: 900,
-    scheduledLaps: null,
-    track: ADELAIDE,
-    car: V8GP,
-    carClass: "",
-  },
-  hosted: {
-    sim: "iracing",
-    kind: "qualifying",
-    eventType: "hosted",
-    team: false,
-    scheduledSeconds: 600,
-    scheduledLaps: null,
-    track: ADELAIDE,
-    car: V8GP,
-    carClass: "",
-  },
-  "hosted-ai": {
-    sim: "iracing",
-    kind: "race",
-    eventType: "hosted",
-    team: false,
-    scheduledSeconds: 900,
-    scheduledLaps: null,
-    track: ADELAIDE,
-    car: V8GP,
-    carClass: "",
-  },
-  "offline-testing": {
-    sim: "iracing",
-    kind: "test",
-    eventType: "test",
-    team: false,
-    scheduledSeconds: null,
-    scheduledLaps: null,
-    track: { sim: "iracing", trackId: 13, trackName: "Circuit de Spa-Francorchamps", trackConfigName: "Grand Prix" },
-    car: { sim: "iracing", carId: 1, carName: "Mock Car GT3" },
-    carClass: "",
-  },
-  team: {
-    sim: "iracing",
-    kind: "race",
-    eventType: "official",
-    team: true,
-    scheduledSeconds: 21600,
-    scheduledLaps: null,
-    track: ADELAIDE,
-    car: V8GP,
-    carClass: "V8GP",
-  },
-  "no-player-car": {
-    sim: "iracing",
-    kind: "qualifying",
-    eventType: "hosted",
-    team: false,
-    scheduledSeconds: 600,
-    scheduledLaps: null,
-    track: ADELAIDE,
-    car: null,
-    carClass: "",
-  },
-  unlimited: {
-    sim: "iracing",
-    kind: "practice",
-    eventType: "ai",
-    team: false,
-    scheduledSeconds: null,
-    scheduledLaps: null,
-    track: ADELAIDE,
-    car: V8GP,
-    carClass: "",
-  },
-  "laps-only": {
-    sim: "iracing",
-    kind: "race",
-    eventType: "ai",
-    team: false,
-    scheduledSeconds: null,
-    scheduledLaps: 25,
-    track: ADELAIDE,
-    car: V8GP,
-    carClass: "",
-  },
-};
-
-describe("resolveSessionDescriptor over the committed fixtures (#1814)", () => {
-  it("has an expectation for every fixture in the folder, and a fixture for every expectation", () => {
-    const files = readdirSync(FIXTURES_DIR)
-      .filter((file) => file.endsWith(".json"))
-      .map((file) => file.slice(0, -".json".length))
-      .sort();
-
-    expect(files).toEqual(Object.keys(EXPECTED).sort());
-  });
-
-  it.each(Object.keys(EXPECTED))("describes %s", (name) => {
-    expect(describeFixture(name)).toEqual(EXPECTED[name]);
-  });
-
-  it.each(Object.keys(EXPECTED))(
-    "carries %s's own TrackID, and the player's CarID, CarScreenName and CarClassShortName",
-    (name) => {
-      const { sessionInfo } = loadFixture(name);
-      const weekend = sessionInfo.WeekendInfo as Record<string, unknown>;
-      const driverInfo = sessionInfo.DriverInfo as { DriverCarIdx: number; Drivers: Array<Record<string, unknown>> };
-      const player = driverInfo.Drivers.find((driver) => driver.CarIdx === driverInfo.DriverCarIdx);
-      const descriptor = describeFixture(name);
-
-      expect(descriptor?.track.trackId).toBe(weekend.TrackID);
-
-      if (player === undefined) {
-        expect(descriptor?.car).toBeNull();
-      } else {
-        expect(descriptor?.car).toEqual({ sim: "iracing", carId: player.CarID, carName: player.CarScreenName });
-        expect(descriptor?.carClass).toBe(player.CarClassShortName ?? "");
-      }
-    },
-  );
-
-  it("reads the offline AI race's every session from the entry its session number names", () => {
-    const { sessionInfo } = loadFixture("offline-ai-race");
-
-    expect(
-      [0, 1, 2].map((num) => {
-        const descriptor = resolveSessionDescriptor(sessionInfo, inSession(num));
-
-        return [descriptor?.kind, descriptor?.eventType, descriptor?.scheduledSeconds];
-      }),
-    ).toEqual([
-      ["practice", "ai", 1800],
-      ["qualifying", "ai", 600],
-      ["race", "ai", 900],
-    ]);
-  });
-
-  it("calls the practice before an official race official too", () => {
-    const { sessionInfo } = loadFixture("official-race");
-
-    expect(resolveSessionDescriptor(sessionInfo, inSession(0))).toMatchObject({
-      kind: "practice",
-      eventType: "official",
+describe("resolveSessionDescriptor (#1814)", () => {
+  it("describes the session the tick names, every field", () => {
+    expect(resolveSessionDescriptor(aiRace(), inSession(1))).toEqual({
+      sim: "iracing",
+      kind: "race",
+      eventType: "ai",
+      team: false,
+      scheduledSeconds: null,
+      scheduledLaps: 20,
+      track: { sim: "iracing", trackId: 580, trackName: "adelaide", trackConfigName: "Street Circuit" },
+      trackDisplayName: "Adelaide Street Circuit",
+      car: { sim: "iracing", carId: 213, carName: "EURO NASCAR V8GP" },
+      carClass: "",
     });
   });
 
-  it("answers a session number the session info does not list with no kind and no schedule", () => {
-    const { sessionInfo } = loadFixture("offline-ai-race");
+  it("keeps the raw TrackName in the track and the shown name beside it, falling back to the raw one", () => {
+    const blank = resolveSessionDescriptor(aiRace({ TrackDisplayName: "" }), inSession(1));
 
-    expect(resolveSessionDescriptor(sessionInfo, inSession(7))).toMatchObject({
+    expect(blank?.track.trackName).toBe("adelaide");
+    expect(blank?.trackDisplayName).toBe("adelaide");
+  });
+
+  it("reads TeamRacing", () => {
+    expect(resolveSessionDescriptor(aiRace({ TeamRacing: 1 }), inSession(1))?.team).toBe(true);
+  });
+
+  it("answers a session number the session info does not list with no kind and no schedule", () => {
+    expect(resolveSessionDescriptor(aiRace(), inSession(7))).toMatchObject({
       kind: null,
       eventType: "ai",
       scheduledSeconds: null,
@@ -245,34 +86,17 @@ describe("resolveSessionDescriptor over the committed fixtures (#1814)", () => {
   });
 
   it("takes a read without SessionNum as session 0", () => {
-    const { sessionInfo } = loadFixture("offline-ai-race");
-
-    expect(resolveSessionDescriptor(sessionInfo, inSession())?.kind).toBe("practice");
+    expect(resolveSessionDescriptor(aiRace(), inSession())?.kind).toBe("practice");
   });
 
   it("is null with no session info, or a session info that names no track", () => {
-    const { sessionInfo } = loadFixture("offline-ai-race");
-    const weekend = sessionInfo.WeekendInfo as Record<string, unknown>;
-
     expect(resolveSessionDescriptor(null, inSession(0))).toBeNull();
-    expect(resolveSessionDescriptor({ ...sessionInfo, WeekendInfo: undefined }, inSession(0))).toBeNull();
-    expect(
-      resolveSessionDescriptor({ ...sessionInfo, WeekendInfo: { ...weekend, TrackID: 0 } }, inSession(0)),
-    ).toBeNull();
-  });
-
-  it("falls back to TrackName when the display name is blank", () => {
-    const { sessionInfo } = loadFixture("offline-ai-race");
-    const weekend = sessionInfo.WeekendInfo as Record<string, unknown>;
-
-    expect(
-      resolveSessionDescriptor({ ...sessionInfo, WeekendInfo: { ...weekend, TrackDisplayName: "" } }, inSession(2))
-        ?.track.trackName,
-    ).toBe("adelaide");
+    expect(resolveSessionDescriptor({ ...aiRace(), WeekendInfo: undefined }, inSession(0))).toBeNull();
+    expect(resolveSessionDescriptor(aiRace({ TrackID: 0 }), inSession(0))).toBeNull();
   });
 
   it("is frozen, its track and car too", () => {
-    const descriptor = describeFixture("official-race");
+    const descriptor = resolveSessionDescriptor(aiRace(), inSession(1));
 
     expect(Object.isFrozen(descriptor)).toBe(true);
     expect(Object.isFrozen(descriptor?.track)).toBe(true);
@@ -293,16 +117,11 @@ const AI_PACE_CAR = { CarIdx: 64, CarIsAI: 1, CarIsPaceCar: 1 };
 
 describe("resolveSessionEventType (#1814)", () => {
   it.each<[string, Record<string, unknown>, Array<Record<string, unknown>>, string, string | null]>([
-    ["an official session", { Official: 1, SeriesID: 101, SubSessionID: 5 }, [], "Race", "official"],
+    ["an official session", { Official: 1, SubSessionID: 5 }, [], "Race", "official"],
+    ["an official practice", { Official: 1, SubSessionID: 5, EventType: "Practice" }, [], "Practice", "official"],
     ["Official as a string", { Official: "1", SubSessionID: 5 }, [], "Race", "official"],
     ["a league session", { LeagueID: 9001, SubSessionID: 5 }, [], "Race", "league"],
-    [
-      "an official series session that does not count",
-      { SeriesID: 101, Official: 0, SubSessionID: 5 },
-      [],
-      "Practice",
-      "official",
-    ],
+    ["SeriesID alone, which no rule reads", { SeriesID: 101, Official: 0, SubSessionID: 5 }, [], "Race", "hosted"],
     ["Offline Testing", { SubSessionID: 0, EventType: "Race" }, [], "Offline Testing", "test"],
     ["EventType Test", { SubSessionID: 0, EventType: "Test" }, [], "Practice", "test"],
     ["an offline race against the AI", { SubSessionID: 0, EventType: "Race" }, [AI_OPPONENT], "Race", "ai"],
@@ -316,10 +135,9 @@ describe("resolveSessionEventType (#1814)", () => {
     expect(resolveSessionEventType(weekendOnly(weekend, drivers), sessionType)).toBe(expected);
   });
 
-  it("applies the rules in order: Official over a league, a league over a series, a series over testing", () => {
+  it("applies the rules in order: Official over a league, a league over testing, testing over online", () => {
     expect(resolveSessionEventType(weekendOnly({ Official: 1, LeagueID: 9001 }), "Race")).toBe("official");
-    expect(resolveSessionEventType(weekendOnly({ LeagueID: 9001, SeriesID: 101 }), "Race")).toBe("league");
-    expect(resolveSessionEventType(weekendOnly({ SeriesID: 101, EventType: "Test" }), "Race")).toBe("official");
+    expect(resolveSessionEventType(weekendOnly({ LeagueID: 9001, EventType: "Test" }), "Race")).toBe("league");
     expect(resolveSessionEventType(weekendOnly({ SubSessionID: 5, EventType: "Test" }), "Race")).toBe("test");
   });
 
