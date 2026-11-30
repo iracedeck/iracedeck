@@ -56,9 +56,9 @@
  * whole day so far whichever row it keeps.
  *
  * **Persistence (§5.2).** At every seal, every session close, every consent
- * or erase transition and every send outcome; every five minutes while
- * collecting, measured either way round so a clock set back does not hold it
- * off; and at exit through {@link UsageDataService.flushSync}, which
+ * or erase transition and every send outcome; every five minutes of elapsed
+ * time while collecting (the injected `ElapsedClock`, so setting the wall
+ * clock neither holds the write off nor hurries it); and at exit through {@link UsageDataService.flushSync}, which
  * the composition root registers on `process.on("exit")`. Never per press.
  * A Delete my data's erase is landed on disk synchronously before its request
  * goes, so a kill in between cannot leave the old id without the erase.
@@ -102,7 +102,15 @@ import { readSealInputs, sealDay, type SealInputs } from "./seal.js";
 import { createUsageSender, type EndpointResolution, resolveUsageEndpoint, type SendOutcome } from "./sender.js";
 import { SessionCapture } from "./session-capture.js";
 import { globalSettingsPort, type UsageSettingsPort } from "./settings-port.js";
-import { type Clock, DAY_MS, systemClock, utcDateOf, utcDayStart } from "./time.js";
+import {
+  type Clock,
+  DAY_MS,
+  type ElapsedClock,
+  systemClock,
+  systemElapsedClock,
+  utcDateOf,
+  utcDayStart,
+} from "./time.js";
 import { createTraitTallies } from "./trait-tallies.js";
 import type { UsageSim, UsageSources } from "./types.js";
 import {
@@ -148,7 +156,10 @@ export interface CreateUsageDataOptions {
   /** Read for `IRACEDECK_USAGE_ENDPOINT` and `IRACEDECK_USAGE_DEV_SEND_NOW`; `process.env` by default. */
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly logger?: ILogger;
+  /** The wall clock: every date and every wall-clock deadline. */
   readonly clock?: Clock;
+  /** Elapsed time for intervals (the five-minute write); `performance.now()` by default. */
+  readonly elapsed?: ElapsedClock;
   readonly scheduler?: UsageScheduler;
   readonly fetch?: typeof fetch;
   /** In [0, 1): the first send check's jitter. */
@@ -262,6 +273,7 @@ class Service implements UsageDataService {
   private readonly version: string;
   private readonly logger: ILogger;
   private readonly clock: Clock;
+  private readonly elapsed: ElapsedClock;
   private readonly scheduler: UsageScheduler;
   private readonly random: () => number;
   private readonly mintId: () => string;
@@ -280,6 +292,7 @@ class Service implements UsageDataService {
   private enabledSetting = false;
   /** `stop()` was called: no timer, request or subscription is started after it. */
   private stopped = false;
+  /** When the state was last written, on the {@link elapsed} clock. */
   private lastPersistAt = 0;
   private loggedNoEndpoint = false;
   /** The last collecting preview and what it was built from (see {@link preview}). */
@@ -299,6 +312,7 @@ class Service implements UsageDataService {
     this.version = options.version;
     this.logger = options.logger ?? silentLogger;
     this.clock = options.clock ?? systemClock;
+    this.elapsed = options.elapsed ?? systemElapsedClock;
     this.scheduler = options.scheduler ?? systemScheduler;
     this.random = options.random ?? Math.random;
     this.mintId = options.randomUUID ?? randomUUID;
@@ -621,11 +635,11 @@ class Service implements UsageDataService {
       this.capture.poll();
       this.recorder.rollIfDayChanged();
 
-      // Either way round: a wall clock set back since the last write must not
-      // hold the next one off for the length of the jump.
+      // Measured on elapsed time: a wall clock set back since the last write
+      // does not hold the next one off, and one set forward does not hurry it.
       if (hadSession && this.capture.openSession === null) {
         this.persist();
-      } else if (Math.abs(this.clock.now() - this.lastPersistAt) >= PERSIST_INTERVAL_MS) {
+      } else if (this.elapsed.now() - this.lastPersistAt >= PERSIST_INTERVAL_MS) {
         this.persist();
       }
     } catch (error: unknown) {
@@ -1177,7 +1191,7 @@ class Service implements UsageDataService {
     }
 
     this.recorder.markClean();
-    this.lastPersistAt = this.clock.now();
+    this.lastPersistAt = this.elapsed.now();
   }
 
   /** Land the store's debounced write now, synchronously. Never throws. */

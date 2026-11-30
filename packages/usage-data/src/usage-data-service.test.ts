@@ -6,7 +6,12 @@ import {
 import type { IDeckActionContext, IDeckActionHandler, IDeckEvent } from "@iracedeck/deck-core";
 import type { ILogger } from "@iracedeck/logger";
 import { createFileSettingsStore, createMemorySettingsStore, type SettingsStore } from "@iracedeck/settings";
-import { InstallReportV1Schema, MAX_ERASE_INSTALL_IDS, UsageEnvelopeV1Schema } from "@iracedeck/usage-report";
+import {
+  type InstallReportV1,
+  InstallReportV1Schema,
+  MAX_ERASE_INSTALL_IDS,
+  UsageEnvelopeV1Schema,
+} from "@iracedeck/usage-report";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -156,6 +161,8 @@ function harness(options: HarnessOptions = {}): Harness {
     env: options.env ?? {},
     logger,
     clock: { now: () => clock.t + wall.skew },
+    // Elapsed time runs with the timers, never with the wall clock's skew.
+    elapsed: { now: () => clock.t },
     scheduler,
     fetch: fetch.fetch,
     random: () => options.random ?? 0,
@@ -591,29 +598,40 @@ describe("the day (§5.5)", () => {
     expect(h.file().traits.days).toEqual([]);
   });
 
-  it("a wall clock set back an hour still writes within the five minutes, not an hour later", async () => {
-    const h = harness({ settings: ON, file: { installId: ID_A } });
+  it.each([
+    ["back", -60 * MINUTE_MS],
+    ["forward", 60 * MINUTE_MS],
+  ])(
+    "a wall clock set %s an hour writes every five minutes of elapsed time, no sooner and no later",
+    async (_, skew) => {
+      const h = harness({ settings: ON, file: { installId: ID_A } });
 
-    await h.start();
+      await h.start();
 
-    const saves = h.store.saved.length;
+      const saves = h.store.saved.length;
 
-    h.skew = -60 * MINUTE_MS;
-    h.sources.callout("spotter.clear");
-    await h.advance(MINUTE_MS);
+      h.skew = skew;
+      h.sources.callout("spotter.clear");
+      await h.advance(MINUTE_MS);
+      expect(h.store.saved.length).toBe(saves);
 
-    expect(h.store.saved.length).toBe(saves + 1);
-    expect(h.file().today?.callouts[0].count).toBe(1);
+      await h.advance(PERSIST_INTERVAL_MS - 2 * MINUTE_MS);
+      expect(h.store.saved.length).toBe(saves);
 
-    // And every five minutes from there, as before.
-    h.sources.callout("spotter.clear");
-    await h.advance(PERSIST_INTERVAL_MS - MINUTE_MS);
-    expect(h.store.saved.length).toBe(saves + 1);
+      await h.advance(MINUTE_MS);
+      expect(h.store.saved.length).toBe(saves + 1);
+      expect(h.file().today?.callouts[0].count).toBe(1);
 
-    await h.advance(MINUTE_MS);
-    expect(h.store.saved.length).toBe(saves + 2);
-    expect(h.file().today?.callouts[0].count).toBe(2);
-  });
+      // And every five minutes from there.
+      h.sources.callout("spotter.clear");
+      await h.advance(PERSIST_INTERVAL_MS - MINUTE_MS);
+      expect(h.store.saved.length).toBe(saves + 1);
+
+      await h.advance(MINUTE_MS);
+      expect(h.store.saved.length).toBe(saves + 2);
+      expect(h.file().today?.callouts[0].count).toBe(2);
+    },
+  );
 
   it("writes every five minutes while collecting, not per count", async () => {
     const h = harness({ settings: ON, file: { installId: ID_A } });
@@ -1440,7 +1458,7 @@ describe("opt-out, reset and delete (§5.7)", () => {
 
     await h.start();
     // Positive control: today's seal would carry the restored traits.
-    expect((await h.usage.service.preview()).today?.traits).toEqual({
+    expect(((await h.usage.service.preview()).today as InstallReportV1 | null)?.traits).toEqual({
       raceLength: "sprint",
       eventMix: "official",
       team: "solo",

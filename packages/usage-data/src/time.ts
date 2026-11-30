@@ -1,7 +1,8 @@
 /**
- * Time, injected. Nothing in this package reads `Date.now()` itself: every
- * class takes a {@link Clock}, so the tests run on a fake one and the day,
- * the week and the one-second tick sampling are exact.
+ * Time, injected. Nothing in this package reads `Date.now()` or
+ * `performance.now()` itself: every class takes a {@link Clock} (and the
+ * service an {@link ElapsedClock} for its intervals), so the tests run on fake
+ * ones and the day, the week and the one-second tick sampling are exact.
  *
  * Every date here is a UTC calendar day (`YYYY-MM-DD`): the install report
  * covers a UTC day and the session report names the Monday of the UTC ISO week
@@ -16,6 +17,19 @@ export interface Clock {
 
 /** The real clock. */
 export const systemClock: Clock = { now: () => Date.now() };
+
+/**
+ * Where elapsed time comes from: a monotonic millisecond count, unmoved when
+ * the wall clock is set. For intervals ("every five minutes"); the {@link Clock}
+ * stays the source of every date and every wall-clock deadline.
+ */
+export interface ElapsedClock {
+  /** Milliseconds from an arbitrary origin, never going back. */
+  now(): number;
+}
+
+/** The real elapsed clock: `performance.now()`. */
+export const systemElapsedClock: ElapsedClock = { now: () => performance.now() };
 
 /** One day in milliseconds. */
 export const DAY_MS = 24 * 60 * 60 * 1000;
