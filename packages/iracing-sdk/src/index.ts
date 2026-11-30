@@ -14,6 +14,7 @@ export {
   type SimContextBoundary,
   type SimContextBoundaryListener,
   type SimContextBoundarySource,
+  type SimPauseSource,
   TELEMETRY_INTERVAL_MS,
   TelemetryCallback,
 } from "./SDKController.js";

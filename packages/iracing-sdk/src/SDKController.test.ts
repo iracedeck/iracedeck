@@ -1,8 +1,9 @@
 import type { ILogger } from "@iracedeck/logger";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import type { IRacingSDK } from "./IRacingSDK.js";
-import { SDKController, TELEMETRY_INTERVAL_MS, TelemetryCallback } from "./SDKController.js";
+import { SDKController, type SimPauseSource, TELEMETRY_INTERVAL_MS, TelemetryCallback } from "./SDKController.js";
+import { SIM_PAUSE_THRESHOLD_MS } from "./telemetry-features.js";
 import { TelemetryData } from "./types.js";
 
 // Create mock SDK factory
@@ -1714,5 +1715,363 @@ describe("SDKController context boundaries (#1656)", () => {
 
     expect(subscriber).toHaveBeenCalledWith(null, false);
     expect(rethrowing.getConnectionStatus()).toBe(false);
+  });
+});
+
+describe("SDKController pause state (#1759)", () => {
+  let mockSdk: IRacingSDK;
+  let controller: SDKController;
+  /** Pause edges, boundaries and subscriber deliveries, in the one order they happened. */
+  let seen: string[];
+  let lines: LogLine[];
+
+  /** Polls in the threshold: the 50th poll after an advance is the one 500 ms later. */
+  const POLLS_TO_PAUSE = SIM_PAUSE_THRESHOLD_MS / TELEMETRY_INTERVAL_MS;
+
+  const tick = (sessionTick: number, fields: Partial<TelemetryData> = {}): TelemetryData =>
+    ({ SessionTick: sessionTick, ...fields }) as TelemetryData;
+
+  /** Records every pause edge in `seen` as `pause:true` / `pause:false`. */
+  function listen(): void {
+    controller.onPauseChange((paused) => seen.push(`pause:${paused}`));
+  }
+
+  /** Records every boundary in `seen`. */
+  function listenBoundaries(): void {
+    controller.onContextBoundary((boundary) => seen.push(boundary));
+  }
+
+  /** Records every subscriber delivery in `seen`, as `sub:<SessionTick>` / `sub:null`. */
+  function subscribe(): void {
+    controller.subscribe("sub", (telemetry) =>
+      seen.push(telemetry === null ? "sub:null" : `sub:${telemetry.SessionTick}`),
+    );
+  }
+
+  /** Reads `t` on each of the next `polls` polls. */
+  function poll(t: TelemetryData | null, polls = 1): void {
+    vi.mocked(mockSdk.getTelemetry).mockReturnValue(t);
+    vi.advanceTimersByTime(TELEMETRY_INTERVAL_MS * polls);
+  }
+
+  const pauses = (): string[] => seen.filter((entry) => entry.startsWith("pause:"));
+
+  /** Connects reading tick 1, then reads tick 2 on the first poll, so a re-delivery has a read to deliver. */
+  function connectRunning(): void {
+    vi.mocked(mockSdk.getTelemetry).mockReturnValue(tick(1));
+    subscribe();
+    poll(tick(2));
+  }
+
+  /** From `connectRunning`: the sim stops at tick 2, and the poll 500 ms after its advance reads it paused. */
+  function pauseOnFrozenTick(): void {
+    poll(tick(2), POLLS_TO_PAUSE);
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    mockSdk = createMockSDK();
+    const recording = createRecordingLogger();
+    lines = recording.lines;
+    controller = new SDKController(mockSdk, recording.logger);
+    seen = [];
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.clearAllMocks();
+  });
+
+  it("satisfies SimPauseSource", () => {
+    expectTypeOf<SDKController>().toExtend<SimPauseSource>();
+  });
+
+  it("a listener is not a subscriber: registering starts no poll and connects nothing", () => {
+    listen();
+
+    expect(vi.getTimerCount()).toBe(0);
+    expect(mockSdk.connect).not.toHaveBeenCalled();
+  });
+
+  it("starts running, and getPauseState reports each change with the poll that decided it", () => {
+    listen();
+    connectRunning();
+    const advancedAt = Date.now();
+    expect(controller.getPauseState()).toEqual({
+      paused: false,
+      sinceMs: null,
+      lastTick: 2,
+      lastAdvanceAt: advancedAt,
+    });
+
+    poll(tick(2), POLLS_TO_PAUSE - 1);
+    expect(controller.getPauseState().paused).toBe(false);
+
+    poll(tick(2));
+    expect(controller.getPauseState()).toEqual({
+      paused: true,
+      sinceMs: advancedAt + SIM_PAUSE_THRESHOLD_MS,
+      lastTick: 2,
+      lastAdvanceAt: advancedAt,
+    });
+
+    poll(tick(3));
+    expect(controller.getPauseState()).toEqual({
+      paused: false,
+      sinceMs: Date.now(),
+      lastTick: 3,
+      lastAdvanceAt: Date.now(),
+    });
+  });
+
+  it("tells each edge once, with the moment it was decided", () => {
+    const moments: Array<[boolean, number]> = [];
+    controller.onPauseChange((paused, atMs) => moments.push([paused, atMs]));
+    connectRunning();
+
+    pauseOnFrozenTick();
+    const pausedAt = Date.now();
+    poll(tick(2), 200);
+    poll(null, 100);
+    poll(tick(3));
+    const resumedAt = Date.now();
+    poll(tick(4), 10);
+
+    expect(moments).toEqual([
+      [true, pausedAt],
+      [false, resumedAt],
+    ]);
+  });
+
+  it("tells a pause on a frozen tick, which the dedupe delivers to nobody", () => {
+    listen();
+    connectRunning();
+    poll(tick(2), POLLS_TO_PAUSE - 1);
+    seen.length = 0;
+
+    poll(tick(2));
+
+    expect(seen).toEqual(["pause:true"]);
+  });
+
+  it("tells a pause before the re-delivery on the null read that crosses the threshold", () => {
+    listen();
+    connectRunning();
+    poll(null, POLLS_TO_PAUSE - 1);
+    seen.length = 0;
+
+    poll(null);
+
+    expect(seen).toEqual(["pause:true", "sub:2"]);
+  });
+
+  it("tells a resume before the subscribers hear the advancing tick", () => {
+    listen();
+    connectRunning();
+    pauseOnFrozenTick();
+    seen.length = 0;
+
+    poll(tick(3));
+
+    expect(seen).toEqual(["pause:false", "sub:3"]);
+  });
+
+  it("tells a resume before a context boundary the same read crosses", () => {
+    listen();
+    listenBoundaries();
+    vi.mocked(mockSdk.getTelemetry).mockReturnValue(tick(1, { SessionNum: 0 }));
+    subscribe();
+    poll(tick(2, { SessionNum: 0 }), POLLS_TO_PAUSE + 1);
+    expect(pauses()).toEqual(["pause:true"]);
+    seen.length = 0;
+
+    poll(tick(3, { SessionNum: 1 }));
+
+    expect(seen).toEqual(["pause:false", "session-changed", "sub:3"]);
+  });
+
+  it("does not pause on a poll that comes 2 s late with an advanced read: a stall of the plugin's own thread", () => {
+    listen();
+    connectRunning();
+
+    // No poll ran for 2 s; the sim kept going meanwhile.
+    vi.setSystemTime(Date.now() + 2000);
+    poll(tick(122));
+
+    expect(pauses()).toEqual([]);
+    expect(controller.getPauseState().paused).toBe(false);
+  });
+
+  it("never pauses on reads without SessionTick", () => {
+    listen();
+    vi.mocked(mockSdk.getTelemetry).mockReturnValue({ Speed: 1 } as TelemetryData);
+    subscribe();
+    poll({ Speed: 1 } as TelemetryData, 200);
+    poll(null, 100);
+
+    expect(pauses()).toEqual([]);
+  });
+
+  it("reads a sim already paused at the connect as paused half a second later: the first read is an advance", () => {
+    listen();
+    vi.mocked(mockSdk.getTelemetry).mockReturnValue(tick(500));
+    subscribe();
+
+    poll(tick(500), POLLS_TO_PAUSE - 1);
+    expect(pauses()).toEqual([]);
+    poll(tick(500));
+
+    expect(pauses()).toEqual(["pause:true"]);
+  });
+
+  describe("a read made off the poll", () => {
+    it("keeps a running sim running though it takes every buffer from the poll", () => {
+      listen();
+      connectRunning();
+
+      // Keys reading telemetry between polls take each new buffer; the poll reads null.
+      for (let sessionTick = 3; sessionTick < 200; sessionTick++) {
+        vi.mocked(mockSdk.getTelemetry).mockReturnValueOnce(tick(sessionTick));
+        controller.getCurrentTelemetry();
+        poll(null);
+      }
+
+      expect(pauses()).toEqual([]);
+    });
+
+    it("ends a pause on the next poll, which tells it before its re-delivery of that read", () => {
+      listen();
+      connectRunning();
+      pauseOnFrozenTick();
+      seen.length = 0;
+
+      vi.mocked(mockSdk.getTelemetry).mockReturnValueOnce(tick(3));
+      controller.getCurrentTelemetry();
+      expect(seen).toEqual([]);
+      poll(null);
+
+      expect(seen).toEqual(["pause:false", "sub:3"]);
+    });
+
+    it("is not noted while disconnected", () => {
+      vi.mocked(mockSdk.getTelemetry).mockReturnValue(tick(9));
+      controller.getCurrentTelemetry();
+
+      expect(controller.getPauseState()).toEqual({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null });
+    });
+  });
+
+  describe("a disconnect while paused", () => {
+    beforeEach(() => {
+      listen();
+      listenBoundaries();
+      connectRunning();
+      pauseOnFrozenTick();
+      seen.length = 0;
+    });
+
+    it("tells running before connection-lost and before the subscribers' null, when the poll notices the drop", () => {
+      // The loop's guard reads connected once more; update()'s own check then reads the drop.
+      vi.mocked(mockSdk.isConnected).mockReturnValueOnce(true).mockReturnValue(false);
+      poll(null);
+
+      expect(seen).toEqual(["pause:false", "connection-lost", "sub:null"]);
+    });
+
+    it("tells running before connection-lost when the app monitor disables reconnecting", () => {
+      controller.setReconnectEnabled(false);
+
+      expect(seen).toEqual(["pause:false", "connection-lost", "sub:null"]);
+      expect(controller.getPauseState()).toEqual({
+        paused: false,
+        sinceMs: Date.now(),
+        lastTick: null,
+        lastAdvanceAt: null,
+      });
+    });
+
+    it("tells running before connection-lost when a connect attempt finds iRacing gone", () => {
+      vi.mocked(mockSdk.isConnected).mockReturnValue(false);
+      vi.mocked(mockSdk.connect).mockReturnValue(false);
+      vi.mocked(mockSdk.getTelemetry).mockReturnValue(null);
+      vi.advanceTimersByTime(2000);
+
+      expect(seen).toEqual(["pause:false", "connection-lost", "sub:null"]);
+    });
+
+    it("tells running before connection-lost when the last subscriber leaves", () => {
+      controller.unsubscribe("sub");
+
+      expect(seen).toEqual(["pause:false", "connection-lost"]);
+    });
+  });
+
+  it("a disconnect while running tells no pause edge", () => {
+    listen();
+    listenBoundaries();
+    connectRunning();
+    seen.length = 0;
+
+    controller.setReconnectEnabled(false);
+
+    expect(seen).toEqual(["connection-lost", "sub:null"]);
+  });
+
+  it("the returned function removes the listener", () => {
+    const listener = vi.fn();
+    const remove = controller.onPauseChange(listener);
+    connectRunning();
+
+    remove();
+    pauseOnFrozenTick();
+
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("a listener's throw is reported under its own id and stops neither another listener nor the subscribers", () => {
+    controller.onPauseChange(() => {
+      throw new Error("pause listener failed");
+    });
+    listen();
+    connectRunning();
+    poll(null, POLLS_TO_PAUSE - 1);
+    seen.length = 0;
+
+    expect(() => poll(null)).not.toThrow();
+
+    expect(seen).toEqual(["pause:true", "sub:2"]);
+    const reported = reporterLines(lines).filter((line) => line.level === "error");
+    expect(reported).toHaveLength(1);
+    expect(reported[0].message).toMatch(/^controller:pause:0 threw: Error: pause listener failed\n/);
+  });
+
+  it("under rethrow, a listener's throw leaves the entry point once every subscriber heard of the change", () => {
+    const rethrowing = new SDKController(mockSdk, undefined, { onSubscriberError: "rethrow" });
+    vi.mocked(mockSdk.getTelemetry).mockReturnValue(tick(1));
+    const subscriber = vi.fn();
+    rethrowing.subscribe("sub", subscriber);
+    vi.mocked(mockSdk.getTelemetry).mockReturnValue(tick(2));
+    vi.advanceTimersByTime(TELEMETRY_INTERVAL_MS * (POLLS_TO_PAUSE + 1));
+    expect(rethrowing.getPauseState().paused).toBe(true);
+    rethrowing.onPauseChange(() => {
+      throw new Error("pause listener failed");
+    });
+    subscriber.mockClear();
+
+    expect(() => rethrowing.setReconnectEnabled(false)).toThrow("pause listener failed");
+
+    expect(subscriber).toHaveBeenCalledWith(null, false);
+    expect(rethrowing.getConnectionStatus()).toBe(false);
+  });
+
+  it("logs each edge at info, with no parameters", () => {
+    connectRunning();
+    pauseOnFrozenTick();
+    poll(tick(3));
+
+    expect(lines.filter((line) => /Sim (paused|running)/.test(line.message))).toEqual([
+      { level: "info", message: "[SDKController] Sim paused" },
+      { level: "info", message: "[SDKController] Sim running again" },
+    ]);
   });
 });
