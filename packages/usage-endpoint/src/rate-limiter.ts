@@ -11,9 +11,15 @@
  *
  * The client key is a salted hash ({@link createClientKeyHasher}); the
  * limiter holds it only until its hour ends and never writes it anywhere.
- * Both maps are swept of expired windows and capped: when a map is full of
- * live windows, a new key is refused (fails closed) rather than growing the
- * instance's memory without bound.
+ * Both maps are swept of expired windows and capped at
+ * {@link RATE_LIMITS.maxTrackedKeys}: when a map is full of live windows, a
+ * new key evicts the oldest window rather than growing the instance's memory
+ * without bound. Eviction fails open for the evicted key, whose count starts
+ * over, and never closed: both keys are the client's to choose (a forwarded
+ * entry it may prepend reaches the key only on a request straight to Cloud
+ * Run, an install id always), so a cap that refused new keys let anyone
+ * rotating them lock every real client out for the hour. The global limit
+ * and `maxInstances` still bound what a rotating client can send.
  */
 import { createHash, randomBytes } from "node:crypto";
 
@@ -23,7 +29,7 @@ export const RATE_LIMITS = Object.freeze({
   perClientPerHour: 20,
   reportsPerInstallPerDay: 4,
   globalPerSecond: 50,
-  /** Live windows each map may hold; a new key beyond it is refused. */
+  /** Live windows each map may hold; a new key beyond it evicts the oldest. */
   maxTrackedKeys: 50_000,
 });
 
@@ -51,7 +57,9 @@ type Window = { start: number; count: number };
 
 /**
  * A fixed window per key. `aligned` windows start on multiples of their
- * length (the UTC day); the others start at the key's first request.
+ * length (the UTC day); the others start at the key's first request. The map
+ * holds the windows in the order they started (a renewed window is moved to
+ * the end), so its first entry is the oldest, the one a full map evicts.
  */
 class KeyedWindows {
   private readonly windows = new Map<string, Window>();
@@ -78,14 +86,16 @@ class KeyedWindows {
       return true;
     }
 
+    if (this.limit < 1) return false;
+
     if (window === undefined && this.windows.size >= this.maxKeys) {
       this.sweep(now);
 
-      if (this.windows.size >= this.maxKeys) return false;
+      if (this.windows.size >= this.maxKeys) this.evictOldest();
     }
 
-    if (this.limit < 1) return false;
-
+    // Deleted first, so a renewed window moves to the end of the start order.
+    this.windows.delete(key);
     this.windows.set(key, { start, count: 1 });
 
     return true;
@@ -97,6 +107,13 @@ class KeyedWindows {
 
   private expired(window: Window, now: number): boolean {
     return window.start + this.lengthMs <= now;
+  }
+
+  /** Drop the window that started first: the map's first entry. */
+  private evictOldest(): void {
+    const oldest = this.windows.keys().next();
+
+    if (!oldest.done) this.windows.delete(oldest.value);
   }
 
   private sweep(now: number): void {

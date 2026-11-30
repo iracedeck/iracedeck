@@ -33,15 +33,40 @@ function firstHeader(value: HeaderValue): string | undefined {
 }
 
 /**
- * The client's address as forwarded: the first entry of `X-Forwarded-For`
- * (Firebase Hosting and Cloud Run's front end put the client first), else the
- * socket's peer. A client can put its own entry first; that only moves it to
- * another rate-limit window, which the global limit and `maxInstances` bound.
+ * How many entries at the right of `X-Forwarded-For` the trusted front end
+ * appended; the first of them is the client's address as it saw it.
+ *
+ * A Google front end keeps whatever the client sent and appends
+ * `<client-ip>,<proxy-ip>`: the address that connected to it, then its own
+ * (Google Cloud's Application Load Balancer documents the format as
+ * `X-Forwarded-For: EXISTING_VALUE,CLIENT_IP,LOAD_BALANCER_IP` and verifies
+ * nothing before the last two: https://cloud.google.com/load-balancing/docs/https#x-forwarded-for_header).
+ * Behind the `iracedeck.com/api/usage/**` rewrite the request passes Firebase
+ * Hosting's proxy and then Cloud Run's front end, so the last entry is the
+ * Hosting proxy's address, shared by every client, and the one before it is
+ * the client's. A request sent straight to the function's run.app address
+ * passes Cloud Run's front end alone, which appends only the address it saw
+ * (measured in https://discuss.google.dev/t/cloud-run-which-client-ip-can-i-safely-use-for-rate-limiting/409611);
+ * such a caller can choose its key by sending an entry, which the limiter's
+ * eviction and global limit make harmless. Firebase documents none of this,
+ * so the first deploy confirms it (`CLAUDE.md`).
+ */
+export const TRUSTED_FORWARDED_HOPS = 2;
+
+/**
+ * The client's address as forwarded: the {@link TRUSTED_FORWARDED_HOPS}th
+ * entry from the right of `X-Forwarded-For` (empty entries ignored, a lone
+ * entry taken as it is), else the socket's peer. An entry a client puts in
+ * front of the ones the front end appended never changes it.
  */
 export function forwardedAddress(headers: Readonly<Record<string, HeaderValue>>, socketAddress?: string): string {
-  const forwarded = firstHeader(headers["x-forwarded-for"])?.split(",", 1)[0].trim();
+  const header = headers["x-forwarded-for"];
+  const entries = (typeof header === "string" ? header : (header ?? []).join(","))
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== "");
 
-  if (forwarded) return forwarded;
+  if (entries.length > 0) return entries[Math.max(0, entries.length - TRUSTED_FORWARDED_HOPS)];
 
   return socketAddress ?? "unknown";
 }

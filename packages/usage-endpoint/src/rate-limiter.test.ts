@@ -60,20 +60,61 @@ describe("createRateLimiter", () => {
     expect(limiter.tracked()).toEqual({ clients: 1, installs: 1 });
   });
 
-  it("refuses a new key when the map is full of live windows (fails closed), and admits once they expire", () => {
+  it("evicts the oldest window when the map is full of live ones, and holds no more keys than its cap", () => {
     const clock = new FakeClock();
-    const limiter = createRateLimiter({ clock, limits: { maxTrackedKeys: 3, globalPerSecond: 1000 } });
+    const limiter = createRateLimiter({
+      clock,
+      limits: { maxTrackedKeys: 3, globalPerSecond: 1000, perClientPerHour: 2 },
+    });
 
     for (const key of ["a", "b", "c"]) expect(limiter.admitRequest(key)).toBe(true);
 
-    expect(limiter.admitRequest("d")).toBe(false);
-    // A key already held is still counted.
-    expect(limiter.admitRequest("a")).toBe(true);
-
-    clock.advance(HOUR);
+    // "b" spends its hour; it is not the oldest, so it stays counted.
+    expect(limiter.admitRequest("b")).toBe(true);
+    expect(limiter.admitRequest("b")).toBe(false);
 
     expect(limiter.admitRequest("d")).toBe(true);
-    expect(limiter.tracked().clients).toBe(1);
+    expect(limiter.tracked().clients).toBe(3);
+    expect(limiter.admitRequest("b")).toBe(false);
+  });
+
+  it("can never lock a client out by rotating keys: a new client is admitted after a flood of fresh ones", () => {
+    const clock = new FakeClock();
+    const limiter = createRateLimiter({ clock, limits: { maxTrackedKeys: 100, globalPerSecond: 1_000_000 } });
+
+    expect(limiter.admitRequest("real-client")).toBe(true);
+
+    // An attacker rotating X-Forwarded-For gets a fresh key every request.
+    for (let i = 0; i < 10_000; i += 1) limiter.admitRequest(`rotated-${i}`);
+
+    expect(limiter.admitRequest("another-real-client")).toBe(true);
+    expect(limiter.admitRequest("real-client")).toBe(true);
+    expect(limiter.tracked().clients).toBe(100);
+
+    // The same holds for the install ids, which the client chooses too.
+    for (let i = 0; i < 10_000; i += 1) limiter.admitInstallReport(`install-${i}`);
+
+    expect(limiter.admitInstallReport(INSTALL_ID)).toBe(true);
+  });
+
+  it("a window renewed after its hour counts as the newest, so it is not the next one evicted", () => {
+    const clock = new FakeClock(Date.parse("2026-12-02T12:00:00Z"));
+    const limiter = createRateLimiter({
+      clock,
+      limits: { maxTrackedKeys: 2, globalPerSecond: 1000, perClientPerHour: 2 },
+    });
+
+    expect(limiter.admitRequest("a")).toBe(true);
+    clock.advance(HOUR - 1000);
+    expect(limiter.admitRequest("b")).toBe(true);
+    // Half a second past a's hour, inside the sweep interval: a's window is renewed in place.
+    clock.advance(1500);
+    expect(limiter.admitRequest("a")).toBe(true);
+
+    // The map is full: the oldest live window is b's now, not a's.
+    expect(limiter.admitRequest("c")).toBe(true);
+    expect(limiter.admitRequest("a")).toBe(true);
+    expect(limiter.admitRequest("a")).toBe(false);
   });
 });
 
