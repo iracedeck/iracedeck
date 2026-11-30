@@ -275,6 +275,37 @@
 			.ird-enable-feature-button:hover { filter: brightness(1.1); }
 			.ird-enable-feature-done { color: var(--sw-fg-mute); margin: 0; }
 
+			/* License (#1815) — the LICENSE and THIRD-PARTY-LICENSES.md this build ships.
+			   The license texts are hard-wrapped at 80 columns and must keep their line
+			   breaks, so each block (and the component table) scrolls sideways inside
+			   its own wrapper when the pane is narrower, instead of the window. */
+			.sw-license { max-width: 88ch; }
+			.sw-lic-scroll { max-width: 100%; overflow-x: auto; margin: 0 0 12px; }
+			.sw-lic-pre {
+				margin: 0; padding: 10px 12px; white-space: pre; tab-size: 4;
+				background: var(--sw-bg-alt); border: 1px solid var(--sw-line); border-radius: 6px;
+				color: var(--sw-fg-dim); font-family: Consolas, "Courier New", monospace; font-size: 8pt; line-height: 1.45;
+			}
+			.sw-lic-h3 { font-size: 15px; margin: 22px 0 8px; }
+			.sw-lic-h4 { font-size: 11pt; font-weight: 600; margin: 20px 0 6px; }
+			.sw-lic-p { margin: 0 0 10px; line-height: 1.55; }
+			.sw-lic-table { border-collapse: collapse; min-width: 100%; }
+			.sw-lic-table th {
+				text-align: left; font-size: 8pt; text-transform: uppercase; letter-spacing: .4px;
+				color: var(--sw-fg-mute); font-weight: 600; padding: 6px 10px; border-bottom: 1px solid var(--sw-line);
+				white-space: nowrap;
+			}
+			.sw-lic-table td { padding: 4px 10px; border-bottom: 1px solid #303030; vertical-align: top; color: var(--sw-fg-dim); }
+			.sw-lic-table tbody tr:hover { background: #313131; }
+			/* Code spans, as in the changelog's bullets. */
+			.sw-lic-p code, .sw-lic-table code {
+				background: var(--sw-panel); border: 1px solid var(--sw-line); border-radius: 3px;
+				padding: 0 4px; font-family: Consolas, "Courier New", monospace; font-size: 8pt;
+			}
+			/* Prose links: dim white, never the brand red (see .sw-gs-p a). */
+			.sw-lic-p a, .sw-lic-table a { color: var(--sw-fg-dim); }
+			.sw-lic-p a:hover, .sw-lic-table a:hover { color: var(--sw-fg); }
+
 			/* Support iRaceDeck (#1303) — prose again, left-aligned like Getting Started. */
 			.sw-support { max-width: 70ch; }
 			.sw-support-p { margin: 0 0 10px; line-height: 1.55; }
@@ -388,6 +419,7 @@
 				<button class="sw-nav-item" data-pane="simhub" type="button">SimHub</button>
 				<button class="sw-nav-item" data-pane="updates" type="button" id="sw-nav-updates">What's New<span class="sw-badge"></span></button>
 				<button class="sw-nav-item" data-pane="diagnostics" type="button">Diagnostics</button>
+				<button class="sw-nav-item" data-pane="license" type="button">License</button>
 				<button class="sw-nav-item" data-pane="support" type="button">Support iRaceDeck</button>
 			</nav>
 
@@ -542,6 +574,11 @@
 					%>
 					<%- include('accordion', { title: 'Logging', content: include('global-common-diagnostics', { settingsWindow: true }), settingsWindow: true }) %>
 				</div>
+			</section>
+
+			<%# ---- License: the LICENSE and the third-party notices this build ships, heading and copy in the partial (#1815) ---- %>
+			<section class="sw-pane" id="pane-license" hidden>
+				<%- include('settings-window-license') %>
 			</section>
 
 			<%# ---- Support iRaceDeck: the last tab, heading and copy all in the partial (#1303) ---- %>

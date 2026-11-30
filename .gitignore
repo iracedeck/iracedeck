@@ -25,6 +25,10 @@ yarn.lock
 # by `pnpm generate:changelog-data`, which turbo's //#generate:changelog-data task
 # runs before every plugin build. Committing it made every changelog edit conflict.
 /packages/iracing-actions/src/actions/data/changelog.json
+# The plugin's License pane data (#1815): built from LICENSE and THIRD-PARTY-LICENSES.md
+# by `pnpm generate:license-data`, which turbo's //#generate:license-data task runs
+# before every plugin build. A committed copy would lag the two files it renders.
+/packages/iracing-actions/src/actions/data/license.json
 
 # Stream Deck plugin packages (built artifacts)
 *.streamDeckPlugin

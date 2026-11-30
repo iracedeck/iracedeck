@@ -32,48 +32,24 @@ import path from "node:path";
 import process from "node:process";
 import url from "node:url";
 
-import { DEV_LOCAL_FILE, isSamePath, resolveDevVoicePacksRoot } from "../../../scripts/lib/dev-local.mjs";
+import { isSamePath, resolveDevVoicePacksRoot } from "../../../scripts/lib/dev-local.mjs";
 import { pluginBuildOnLog } from "../../../scripts/lib/rollup-logs.mjs";
 import { runtimePackageJsonPlugin } from "../../../scripts/lib/runtime-deps.mjs";
 import { BASE_EXTERNALS, pluginExternals } from "./externals.mjs";
+import { SOURCES } from "./sources.mjs";
 
 // The factory runs from packages/plugin-build/src, not from the plugin, so every
 // path that used to be relative to a plugin's own config is anchored on the repo
-// root here. Every path that stays relative (the input, the output file, the
-// typescript include globs, the plugin folder) is relative to the CWD, as are
-// @rollup/plugin-typescript's tsconfig lookup and node-resolve's rootDir. So the
-// config must run from its own package (`rollup -c` in the plugin package), and
-// the factory asserts that the CWD is the directory of the calling config.
-const repoRoot = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), "../../..");
+// root (`SOURCES.repoRoot`, in `./sources.mjs`). Every path that stays relative
+// (the input, the output file, the typescript include globs, the plugin folder)
+// is relative to the CWD, as are @rollup/plugin-typescript's tsconfig lookup and
+// node-resolve's rootDir. So the config must run from its own package
+// (`rollup -c` in the plugin package), and the factory asserts that the CWD is
+// the directory of the calling config.
+const repoRoot = SOURCES.repoRoot;
 
-/**
- * The repo-anchored sources the factory reads from.
- *
- * @internal Exported for testing
- */
-export const SOURCES = Object.freeze({
-  repoRoot,
-  actionTemplatesDir: path.join(repoRoot, "packages", "iracing-actions", "src", "actions"),
-  iconsPackageDir: path.join(repoRoot, "packages", "icons"),
-  rasterizerFontsDir: path.join(repoRoot, "packages", "rasterizer", "fonts"),
-  // Plugin-level icons (category icon, marketplace art) for Mirabox and Ulanzi are
-  // still sourced from the Elgato plugin until the branding assets get their own package.
-  elgatoPluginImgsDir: path.join(
-    repoRoot,
-    "packages",
-    "iracing-plugin-stream-deck",
-    "com.iracedeck.sd.core.sdPlugin",
-    "imgs",
-    "plugin",
-  ),
-  rootPackageJson: path.join(repoRoot, "package.json"),
-  localFeaturesPath: path.join(repoRoot, "feature-flags.local.json"),
-  devLocalPath: path.join(repoRoot, DEV_LOCAL_FILE),
-  // Shipped at the plugin root (#905). Named here rather than joined inline so
-  // scripts/turbo-inputs.test.mjs can hold turbo.json to hashing every source.
-  licensePath: path.join(repoRoot, "LICENSE"),
-  thirdPartyLicensesPath: path.join(repoRoot, "THIRD-PARTY-LICENSES.md"),
-});
+// Re-exported so every importer of the factory keeps reading SOURCES from here.
+export { SOURCES };
 
 /** The `config.json` platforms, one per deck host; the `Platform` type is derived from this list. */
 export const PLATFORMS = Object.freeze(/** @type {const} */ (["stream-deck", "mirabox", "ulanzi"]));

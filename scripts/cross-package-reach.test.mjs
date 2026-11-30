@@ -118,13 +118,18 @@ const REPO = "/@repo";
  */
 const ALLOWED = {
   "packages/plugin-build/src/plugin-rollup.mjs": {
-    reaches: ["icons", "iracing-actions", "iracing-plugin-stream-deck", "plugin-runtime", "rasterizer"],
+    reaches: ["iracing-actions", "plugin-runtime"],
     reason:
       "the shared plugin Rollup config (#1349). Its TypeScript include globs `../iracing-actions/src/**/*.ts` and " +
       "`../plugin-runtime/src/**/*.ts` are relative to the calling plugin's directory and compile the two " +
-      "raw-TypeScript packages into each bundle; its SOURCES copy the action PI templates, the icons package, the " +
-      "rasterizer's fonts and the Elgato plugin's category art into every plugin folder, anchored on the repo root " +
-      "because the factory runs from plugin-build rather than from the plugin",
+      "raw-TypeScript packages into each bundle",
+  },
+  "packages/plugin-build/src/sources.mjs": {
+    reaches: ["icons", "iracing-actions", "iracing-plugin-stream-deck", "rasterizer"],
+    reason:
+      "the plugin build's SOURCES (#1349, in a module of their own since #1815): the factory copies the action PI " +
+      "templates, the icons package, the rasterizer's fonts and the Elgato plugin's category art into every plugin " +
+      "folder, anchored on the repo root because the factory runs from plugin-build rather than from the plugin",
   },
   "packages/website/scripts/generate-icon-gallery.mts": {
     reaches: ["icons", "iracing-actions", "iracing-plugin-stream-deck"],

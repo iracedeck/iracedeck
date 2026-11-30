@@ -1,0 +1,114 @@
+<%#
+  The Settings window's License page (issue #1815).
+
+  Renders `license.json`, generated from the repo-root `LICENSE` and
+  `THIRD-PARTY-LICENSES.md` by `pnpm generate:license-data`, which turbo runs
+  before every plugin build (the file is gitignored, like `changelog.json`). The
+  generator reads the same two paths the plugin build copies into the plugin
+  folder (`SOURCES` in `@iracedeck/plugin-build`), so this pane and the files
+  that ship beside it are one text, and it works offline.
+
+  Two kinds of field, emitted two ways — do not swap them:
+
+    - `text` (the LICENSE, and every `pre` block of the notices) is VERBATIM and
+      unescaped in the data, so a test can compare it with the file byte for
+      byte. It is emitted with the escaping output tag (percent-equals).
+    - `html` (headings, paragraphs, table cells) is HTML the generator already
+      escaped (scripts/lib/changelog-inline-html.mjs), so it is emitted raw with
+      the raw output tag (percent-minus), as Getting Started and What's New do.
+
+  Every preformatted block and the table sit in a `.sw-lic-scroll` wrapper: the
+  license texts are hard-wrapped at 80 columns, and a pane narrower than that
+  must scroll the block, not the window. Each wrapper is focusable
+  (`tabindex="0"`), so a keyboard can scroll it too, in an engine that does not
+  make scroll containers focusable by itself. Each `<pre>` opens with a line break
+  before its text: HTML drops one newline right after `<pre>`, so writing it
+  always keeps a text that itself starts with a blank line exact.
+
+  Data that is missing or malformed FAILS THE BUILD instead of rendering a
+  thinner pane. The generator always writes the license and the notices, so an
+  empty or unknown shape here means the pipeline broke — and a License pane
+  that quietly lacked the license, or a component's notice, would be the pane
+  disagreeing with the shipped files, which #1815 exists to prevent.
+
+  Included by settings-window.ejs only; its styling lives with the rest of the
+  window's CSS on that page.
+%>
+<%
+  var __lic = require('./data/license.json');
+
+  function __licenseFail(why) {
+    throw new Error(
+      'license.json ' + why + '. It is generated from LICENSE and ' +
+      'THIRD-PARTY-LICENSES.md by `pnpm generate:license-data`; regenerate it, ' +
+      'and fix the generator if the problem persists.'
+    );
+  }
+
+  var __text = __lic && __lic.license && __lic.license.text;
+  if (typeof __text !== 'string' || __text.trim() === '') __licenseFail('carries no LICENSE text');
+
+  var __notices = __lic.notices;
+  if (!Array.isArray(__notices) || __notices.length === 0) __licenseFail('carries no third-party notices');
+
+  __notices.forEach(function (block, i) {
+    var where = 'notice block ' + i;
+    if (!block || typeof block !== 'object') __licenseFail('has a ' + where + ' that is not an object');
+    if (block.type === 'heading') {
+      if (block.level !== 3 && block.level !== 4) __licenseFail('has a heading at level ' + block.level + ' (' + where + '); only 3 and 4 are rendered');
+      if (typeof block.html !== 'string') __licenseFail('has a heading with no html (' + where + ')');
+    } else if (block.type === 'paragraph') {
+      if (typeof block.html !== 'string') __licenseFail('has a paragraph with no html (' + where + ')');
+    } else if (block.type === 'table') {
+      var __cellsOk = function (cells) {
+        return Array.isArray(cells) && cells.every(function (c) { return typeof c === 'string'; });
+      };
+      if (!__cellsOk(block.head) || !Array.isArray(block.rows) || !block.rows.every(__cellsOk)) {
+        __licenseFail('has a table whose head or rows are not lists of html strings (' + where + ')');
+      }
+    } else if (block.type === 'pre') {
+      if (typeof block.text !== 'string') __licenseFail('has a pre block with no text (' + where + ')');
+    } else {
+      __licenseFail('has an unknown block type "' + block.type + '" (' + where + ')');
+    }
+  });
+-%>
+<h2>License</h2>
+<p class="sw-sub">The terms iRaceDeck is used under, and the notices for the components it includes — the same files that ship in the plugin folder.</p>
+<div class="sw-license">
+	<div class="sw-lic-scroll" tabindex="0"><pre class="sw-lic-pre sw-lic-license">
+<%= __text %></pre></div>
+	<div class="sw-lic-notices">
+<% __notices.forEach(function (block) { -%>
+<% if (block.type === 'heading') { -%>
+		<h<%= block.level %> class="sw-lic-h<%= block.level %>"><%- block.html %></h<%= block.level %>>
+<% } else if (block.type === 'paragraph') { -%>
+		<p class="sw-lic-p"><%- block.html %></p>
+<% } else if (block.type === 'table') { -%>
+		<div class="sw-lic-scroll" tabindex="0">
+			<table class="sw-lic-table">
+				<thead>
+					<tr>
+<% block.head.forEach(function (cell) { -%>
+						<th><%- cell %></th>
+<% }); -%>
+					</tr>
+				</thead>
+				<tbody>
+<% block.rows.forEach(function (row) { -%>
+					<tr>
+<% row.forEach(function (cell) { -%>
+						<td><%- cell %></td>
+<% }); -%>
+					</tr>
+<% }); -%>
+				</tbody>
+			</table>
+		</div>
+<% } else if (block.type === 'pre') { -%>
+		<div class="sw-lic-scroll" tabindex="0"><pre class="sw-lic-pre">
+<%= block.text %></pre></div>
+<% } -%>
+<% }); -%>
+	</div>
+</div>
