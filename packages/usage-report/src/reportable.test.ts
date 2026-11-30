@@ -221,13 +221,38 @@ describe("reportableValues, leaf by leaf", () => {
     expect(single(schema, value)).toEqual({});
   });
 
-  it("follows a pipe whose output is a schema, not a transform", () => {
-    const schema = z
-      .string()
-      .transform((value) => value === "yes")
-      .pipe(z.boolean());
+  it("follows a pipe whose output is a boolean schema from a boolean input", () => {
+    expect(single(z.boolean().pipe(z.boolean()), true)).toEqual({ field: true });
+    expect(single(toggle(false).pipe(z.boolean()), true)).toEqual({ field: true });
+  });
 
-    expect(single(schema, true)).toEqual({ field: true });
+  it.each([
+    [
+      "a boolean schema piped from a string transform",
+      z
+        .string()
+        .transform((value) => value === "yes")
+        .pipe(z.boolean()),
+    ],
+    ["a coercing boolean piped from a string", z.string().pipe(z.coerce.boolean())],
+    ["a boolean schema piped from a number", z.number().pipe(z.coerce.boolean())],
+    [
+      "a boolean transform whose own input was derived from a string",
+      z
+        .string()
+        .transform((value) => value === "yes")
+        .pipe(z.boolean().transform((value) => !value)),
+    ],
+    [
+      "a boolean schema after a boolean step, at the end of a chain that began with a string",
+      z
+        .string()
+        .transform((value) => value.length > 3)
+        .pipe(z.boolean())
+        .pipe(z.boolean()),
+    ],
+  ])("does not report %s: a bit derived from user text", (_label, schema) => {
+    expect(single(schema, true)).toEqual({});
   });
 
   it.each([

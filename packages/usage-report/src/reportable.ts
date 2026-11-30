@@ -10,12 +10,18 @@
  *
  * | Leaf (output side)                                  | Parsed value               | Reported |
  * | --------------------------------------------------- | -------------------------- | -------- |
- * | `boolean`                                           | a boolean                  | yes      |
+ * | `boolean`, not piped or piped only from booleans    | a boolean                  | yes      |
  * | a pipe from `boolean` (or a union holding one) into a transform | a boolean      | yes      |
  * | `enum`                                              | a member                   | yes      |
  * | `number` with both bounds, range at most 10 000     | a finite number in range   | yes, an integer as is, else rounded to one decimal |
- * | anything else (string, literal, record, array, union, a transform from anything else) | anything | no |
+ * | anything else (string, literal, record, array, union, a transform or a boolean piped from anything else) | anything | no |
  * | a key not in the shape (passthrough)                | anything                   | no       |
+ *
+ * "Piped from booleans" means every pipe input on the way to the leaf, traced
+ * back through its own pipes to where its value came in, is a `boolean` or a
+ * union holding one. So a bit computed from user text,
+ * `z.string().transform(…).pipe(z.boolean())`, is never reported, however many
+ * boolean steps follow it.
  *
  * `usageMeta.never()` anywhere on a field's chain removes it (a whole subtree
  * for an object), the chain being every schema the walk passes through, both
@@ -78,8 +84,8 @@ const TRANSPARENT_WRAPPERS = new Set([
 type Resolved = {
   /** The output-side leaf. */
   readonly leaf: Schema;
-  /** The input side of the last pipe followed, when the leaf is that pipe's output. */
-  readonly pipeInput: Schema | undefined;
+  /** The input side of every pipe followed on the way to the leaf, outermost first. */
+  readonly pipeInputs: readonly Schema[];
   /** Every directive met on the way, input sides included. */
   readonly directives: readonly UsageDirective[];
 };
@@ -105,8 +111,8 @@ function chainDirectives(schema: Schema, into: UsageDirective[]): void {
 
 function resolve(schema: Schema): Resolved {
   const directives: UsageDirective[] = [];
+  const pipeInputs: Schema[] = [];
   let node = schema;
-  let pipeInput: Schema | undefined;
 
   for (;;) {
     directives.push(...readUsageMeta(node));
@@ -119,16 +125,21 @@ function resolve(schema: Schema): Resolved {
       // A `never()` written on the input side must not be lost: an annotation
       // placed one call too early, or on a middle step, still narrows.
       chainDirectives(def.in, directives);
-      pipeInput = def.in;
+      pipeInputs.push(def.in);
       node = def.out;
     } else {
-      return { leaf: node, pipeInput, directives };
+      return { leaf: node, pipeInputs, directives };
     }
   }
 }
 
-/** Whether `schema` is `boolean`, or a union with a `boolean` member, through wrappers. */
-function holdsBoolean(schema: Schema): boolean {
+/**
+ * Whether what `schema` outputs came in as a boolean: `boolean`, or a union
+ * with a `boolean` member, through wrappers; for a pipe, whatever its own
+ * input side came in as. A transform alone says nothing about its input, so
+ * it does not count.
+ */
+function fromBoolean(schema: Schema): boolean {
   let node = schema;
   let def = defOf(node);
 
@@ -139,9 +150,16 @@ function holdsBoolean(schema: Schema): boolean {
 
   if (def.type === "boolean") return true;
 
-  if (def.type === "union") return (def.options ?? []).some(holdsBoolean);
+  if (def.type === "union") return (def.options ?? []).some(fromBoolean);
+
+  if (def.type === "pipe" && def.in !== undefined) return fromBoolean(def.in);
 
   return false;
+}
+
+/** Whether every pipe on the way to the leaf took a boolean in; true when there is no pipe. */
+function pipedFromBooleans(resolved: Resolved): boolean {
+  return resolved.pipeInputs.every(fromBoolean);
 }
 
 type Bound = { readonly value: number; readonly inclusive: boolean };
@@ -187,7 +205,9 @@ function leafAdmits(resolved: Resolved, value: unknown): boolean {
 
   switch (def.type) {
     case "boolean":
-      return typeof value === "boolean";
+      // A boolean schema at the end of a pipe holds whatever bit the steps
+      // before it computed, so it is judged by where that bit came from.
+      return typeof value === "boolean" && pipedFromBooleans(resolved);
 
     case "enum": {
       const members = resolved.leaf._zod.values;
@@ -211,8 +231,8 @@ function leafAdmits(resolved: Resolved, value: unknown): boolean {
 
     case "transform":
       // A transform's output type cannot be introspected, so it is judged on
-      // the value it produced, and only from an input that holds a boolean.
-      return typeof value === "boolean" && resolved.pipeInput !== undefined && holdsBoolean(resolved.pipeInput);
+      // the value it produced, and only from inputs that hold a boolean.
+      return typeof value === "boolean" && resolved.pipeInputs.length > 0 && pipedFromBooleans(resolved);
 
     default:
       return false;
