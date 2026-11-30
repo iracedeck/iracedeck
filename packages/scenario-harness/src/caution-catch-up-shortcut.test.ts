@@ -17,7 +17,6 @@ import { _resetEventBus, getEventBus, initializeEventBus } from "@iracedeck/even
 import {
   Flags,
   REPLAY_EXIT_GRACE_MS,
-  type SDKController,
   type SessionInfo,
   SessionState,
   type TelemetryData,
@@ -107,7 +106,7 @@ function startRig(sessionPreset = "race", telemetryPreset: string | null = "hot-
   }
 
   controller.setConnected(true);
-  initializeSimEventsIracing(getEventBus(), controller as unknown as SDKController, silentLogger, {
+  initializeSimEventsIracing(getEventBus(), controller, silentLogger, {
     onStepError: "rethrow",
   });
   controller.tickOnce();
@@ -245,7 +244,7 @@ describe('the "Caution → catch-up" shortcut (issue #1168)', () => {
     const controller = new MockSDKController({ onSubscriberError: "rethrow" });
 
     controller.setSessionInfo(readPreset("session", "race") as SessionInfo);
-    initializeSimEventsIracing(getEventBus(), controller as unknown as SDKController, silentLogger, {
+    initializeSimEventsIracing(getEventBus(), controller, silentLogger, {
       onStepError: "rethrow",
     });
     controller.tickOnce();
@@ -447,7 +446,7 @@ describe('the "Caution → catch-up" shortcut (issue #1168)', () => {
     controller.setSessionInfo({ ...session, WeekendInfo: weekendWithoutLength } as unknown as SessionInfo);
     controller.mutateTelemetry(readPreset("telemetry", "hot-lap") as Partial<TelemetryData>);
     controller.setConnected(true);
-    initializeSimEventsIracing(getEventBus(), controller as unknown as SDKController, silentLogger, {
+    initializeSimEventsIracing(getEventBus(), controller, silentLogger, {
       onStepError: "rethrow",
     });
     controller.tickOnce();

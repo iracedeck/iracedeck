@@ -22,7 +22,7 @@ import { _resetAudioScenarios, initializeAudioScenarios } from "@iracedeck/audio
 import { overtakeContextAllows, type OvertakeGateResolver, registerPitCrew } from "@iracedeck/audio-scenarios/pit-crew";
 import { createFakeAudio } from "@iracedeck/audio-service/testing";
 import { _resetEventBus, getEventBus, initializeEventBus, type SimEventName } from "@iracedeck/event-bus";
-import type { SDKController, SessionInfo } from "@iracedeck/iracing-sdk";
+import type { SessionInfo } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
 import { createIracingSimRuntime } from "@iracedeck/race-engineer-wiring";
 import { _resetSimEventsIracing, initializeSimEventsIracing } from "@iracedeck/sim-events-iracing";
@@ -173,7 +173,7 @@ describe("the racing-speed step, run the way the UI runs it", () => {
     // all. Only the step's own `tick` can put the patch in front of a publish.
     const controller = new MockSDKController({ onSubscriberError: "rethrow" });
     controller.setConnected(true);
-    initializeSimEventsIracing(bus, controller as unknown as SDKController, silentLogger, { onStepError: "rethrow" });
+    initializeSimEventsIracing(bus, controller, silentLogger, { onStepError: "rethrow" });
     controller.tickOnce();
 
     app = await createServer({
@@ -305,7 +305,7 @@ describe("the car an overtake, gap or position shortcut leaves on track changes 
     }
 
     controller.setConnected(true);
-    initializeSimEventsIracing(bus, controller as unknown as SDKController, silentLogger, { onStepError: "rethrow" });
+    initializeSimEventsIracing(bus, controller, silentLogger, { onStepError: "rethrow" });
     controller.start();
 
     if (before === null) vi.advanceTimersByTime(LISTEN_MS);

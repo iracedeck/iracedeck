@@ -17,7 +17,6 @@ import { _resetEventBus, getEventBus, initializeEventBus, type SimEventName } fr
 import {
   Flags,
   REPLAY_EXIT_GRACE_MS,
-  type SDKController,
   type SessionInfo,
   SessionState,
   type TelemetryData,
@@ -120,7 +119,7 @@ function startRig(sessionPreset: string | null = "race-oval", telemetryPreset: s
   }
 
   controller.setConnected(true);
-  initializeSimEventsIracing(getEventBus(), controller as unknown as SDKController, silentLogger, {
+  initializeSimEventsIracing(getEventBus(), controller, silentLogger, {
     onStepError: "rethrow",
   });
   controller.tickOnce();

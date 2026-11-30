@@ -13,7 +13,6 @@ import { type FrameOptions, getScenarioEngine, initializeAudioScenarios } from "
 import { setRadarEnabled } from "@iracedeck/audio-scenarios/pit-crew";
 import { AudioBus, initializeAudio } from "@iracedeck/audio-service";
 import { initializeEventBus } from "@iracedeck/event-bus";
-import type { SDKController } from "@iracedeck/iracing-sdk";
 import { createConsoleLogger, LogLevel } from "@iracedeck/logger";
 import { createIracingTranslatorOptions } from "@iracedeck/race-engineer-wiring";
 import {
@@ -68,7 +67,7 @@ async function main(): Promise<void> {
   // The same settings-backed options the plugins hand the translator
   // (#1378), so the harness's seeded settings apply as they do in the plugin,
   // and the harness's development flags: the rejoin detector runs here (#1113).
-  initializeSimEventsIracing(eventBus, controller as unknown as SDKController, logger.createScope("SimEventsIracing"), {
+  initializeSimEventsIracing(eventBus, controller, logger.createScope("SimEventsIracing"), {
     ...createIracingTranslatorOptions(),
     trafficRejoin: HARNESS_DEVELOPMENT_FLAGS.trafficRejoin,
   });

@@ -1,8 +1,8 @@
 /**
  * In-memory iRacing SDK controller for the scenario harness.
  *
- * Implements the structural surface of `@iracedeck/iracing-sdk`'s
- * `SDKController` that `initializeSimEventsIracing` actually uses
+ * Implements `@iracedeck/sim-events-iracing`'s `TranslatorController`, the
+ * members of `SDKController` that `initializeSimEventsIracing` calls
  * (`subscribe`, `unsubscribe`, `getSessionInfo`, `getReplayState`). The
  * translator runs unmodified; the harness drives it by mutating the in-memory
  * telemetry snapshot and either ticking the loop on a timer or one-shot from
@@ -26,10 +26,10 @@
  * default. So a harness session behaves as the plugin does when a subscriber
  * has a bug: the throw is logged once, and the other subscribers carry on.
  *
- * The `private` fields on the real `SDKController` make TypeScript's
- * structural compatibility check fail, so callers cast through `unknown`
- * to `SDKController` when handing the mock to the translator — the same
- * pattern the existing translator tests use.
+ * The translator takes that `Pick` rather than the class, whose `private`
+ * fields no structural double can match, so the mock is handed over without
+ * a cast, and a member the translator starts to call that the mock lacks
+ * fails `pnpm typecheck` here rather than at runtime (#1862).
  */
 import {
   type ReplaySeekHold,
@@ -41,6 +41,7 @@ import {
 } from "@iracedeck/iracing-sdk";
 import type { ErrorBoundary, ErrorPolicy, ILogger } from "@iracedeck/logger";
 import { createErrorBoundary, silentLogger, throwHeld } from "@iracedeck/logger";
+import type { TranslatorController } from "@iracedeck/sim-events-iracing";
 
 export type MockState = {
   telemetry: TelemetryData;
@@ -187,7 +188,7 @@ function applyBits(current: number | undefined, patch: BitsPatch): number {
   return (((current ?? 0) & ~(patch.clearBits ?? 0)) | (patch.setBits ?? 0)) >>> 0;
 }
 
-export class MockSDKController {
+export class MockSDKController implements TranslatorController {
   private telemetry: TelemetryData;
   private sessionInfo: SessionInfo | null = null;
   private isConnected = false;

@@ -12,13 +12,7 @@
  * failure, the way the route applies a step with the tick loop paused.
  */
 import { _resetEventBus, getEventBus, initializeEventBus } from "@iracedeck/event-bus";
-import {
-  Flags,
-  REPLAY_EXIT_GRACE_MS,
-  type SDKController,
-  type SessionInfo,
-  type TelemetryData,
-} from "@iracedeck/iracing-sdk";
+import { Flags, REPLAY_EXIT_GRACE_MS, type SessionInfo, type TelemetryData } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
 import {
   _resetSimEventsIracing,
@@ -156,7 +150,7 @@ describe("a run that failed part-way leaves the next button a live translator (i
     controller.setSessionInfo(readPreset("session", "race") as SessionInfo);
     controller.mutateTelemetry(readPreset("telemetry", telemetryPreset) as Partial<TelemetryData>);
     controller.setConnected(true);
-    initializeSimEventsIracing(getEventBus(), controller as unknown as SDKController, silentLogger, {
+    initializeSimEventsIracing(getEventBus(), controller, silentLogger, {
       onStepError: "rethrow",
     });
     controller.tickOnce();

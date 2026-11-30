@@ -28,7 +28,7 @@ import {
   type SimEventName,
   type SimEventOf,
 } from "@iracedeck/event-bus";
-import type { SDKController, SessionInfo } from "@iracedeck/iracing-sdk";
+import type { SessionInfo } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
 import {
   _resetGlobalSettings,
@@ -245,7 +245,7 @@ export function useHeardRig(clipMs: ClipDurations): HeardRig {
         JSON.parse(readFileSync(join(PRESETS_DIR, "session", `${sessionPreset}.json`), "utf8")) as SessionInfo,
       );
       controller.setConnected(true);
-      initializeSimEventsIracing(bus, controller as unknown as SDKController, silentLogger, {
+      initializeSimEventsIracing(bus, controller, silentLogger, {
         onStepError: "rethrow",
         trafficRejoin: HARNESS_DEVELOPMENT_FLAGS.trafficRejoin,
       });
