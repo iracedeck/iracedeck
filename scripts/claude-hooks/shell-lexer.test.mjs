@@ -3545,3 +3545,257 @@ describe("a package runner's program word is a program word (#1819)", () => {
     expect(lexer.refusedForms("npx --tag a --tag b --tag c --tag d gh pr merge 7")).toEqual([]);
   });
 });
+
+// #1849: where bash removes a backslash-newline before it reads words, and
+// where it keeps the two characters. Each pair below was measured in Git Bash.
+describe("joinContinuations reads a backslash-newline as bash does (#1849)", () => {
+  const C = "\\\n";
+  const join = (t) => lexer.joinContinuations(t);
+
+  it.each([
+    ["between words", `gh pr ${C}  merge 1`, "gh pr   merge 1"],
+    ["inside a word", `ec${C}ho x`, "echo x"],
+    ["several", `a ${C}b ${C}${C}c`, "a b c"],
+    ["inside double quotes", `echo "a${C}b"`, `echo "ab"`],
+    ["inside a substitution", `echo $(gh ${C}pr)`, "echo $(gh pr)"],
+    ["inside one in double quotes", `echo "$(gh ${C}pr)"`, `echo "$(gh pr)"`],
+    ["inside backticks", `echo \`ec${C}ho q\``, "echo `echo q`"],
+    ["inside arithmetic", `echo $((1+${C}2))`, "echo $((1+2))"],
+    ["inside a parameter expansion", `echo \${x:-a${C}b}`, "echo ${x:-ab}"],
+    ["inside single quotes in a double-quoted expansion", `echo "\${x:-'a${C}b'}"`, `echo "\${x:-'ab'}"`],
+    ["in an unquoted heredoc body", `cat <<EOF\na${C}b\nEOF\necho after`, "cat <<EOF\nab\nEOF\necho after"],
+    ["in a heredoc delimiter", `cat <<E${C}OF\nbody\nEOF`, "cat <<EOF\nbody\nEOF"],
+    ["across an unquoted heredoc's terminator", `cat <<EOF\nbody\nEO${C}F\nx ${C}y`, "cat <<EOF\nbody\nEOF\nx y"],
+    ["across a heredoc operator", `cat <${C}<EOF\nit's\nEOF\ngh pr ${C}merge`, "cat <<EOF\nit's\nEOF\ngh pr merge"],
+  ])("removes one %s", (_, text, joined) => {
+    expect(join(text)).toBe(joined);
+  });
+
+  it.each([
+    ["inside single quotes", `echo 'a${C}b'`],
+    ["inside an ANSI-C string", `echo $'a${C}b'`],
+    ["inside single quotes in a substitution in double quotes", `echo "$(echo 'a${C}b')"`],
+    ["inside single quotes in an unquoted expansion", `echo \${x:-'a${C}b'}`],
+    ["in a quoted heredoc body", `cat <<'EOF'\na${C}b\nEOF\necho after`],
+    ["at a comment's end", `echo a # c ${C}echo b`],
+    ["after an escaped backslash", `echo a \\\\\necho b`],
+    ["inside single quotes on a heredoc's command line", `cat <<EOF; echo 'a${C}b'\nbody\nEOF`],
+  ])("keeps one %s", (_, text) => {
+    expect(join(text)).toBe(text);
+  });
+
+  it("does not take a body line that a continuation ends for a terminator", () => {
+    // `x\⏎EOF` is the body line `xEOF`; the body runs to the last line, and a
+    // quote in it opens nothing.
+    expect(join(`cat <<EOF\nx${C}EOF\necho 'in ${C}body'\nEOF`)).toBe("cat <<EOF\nxEOF\necho 'in body'\nEOF");
+  });
+
+  it("returns the text itself when it holds none", () => {
+    const text = "gh pr merge 1 --squash";
+    expect(join(text)).toBe(text);
+  });
+
+  it("a string a bash-family shell runs is joined in its level, and cmd.exe's is not", () => {
+    expect(view(`bash -c 'gh pr ${C}merge 1'`).decoded.some(([, L]) => L.text === "gh pr merge 1")).toBe(true);
+    expect(view(`cmd /c 'gh pr ${C}merge 1'`).decoded.some(([, L]) => L.text.includes(C))).toBe(true);
+  });
+
+  // #1849 review: bash removes continuations left to right as it reads, so one
+  // whose removal joins two characters into one token changes how everything
+  // after it is read. Each was measured in Git Bash.
+  describe("a continuation that splits an operator is joined before what follows is read", () => {
+    it.each([
+      [
+        "a heredoc operator before a quoted delimiter",
+        `cat <${C}<'EOF'\na ${C}EOF\ngh pr merge 1\nEOF`,
+        `cat <<'EOF'\na ${C}EOF\ngh pr merge 1\nEOF`,
+      ],
+      [
+        "a tab-stripping heredoc operator",
+        `cat <${C}<-'EOF'\na ${C}EOF\ngh pr merge 1\nEOF`,
+        `cat <<-'EOF'\na ${C}EOF\ngh pr merge 1\nEOF`,
+      ],
+      [
+        "a heredoc operator before a double-quoted delimiter",
+        `cat <${C}<"EOF"\na ${C}EOF\ngh pr merge 1\nEOF`,
+        `cat <<"EOF"\na ${C}EOF\ngh pr merge 1\nEOF`,
+      ],
+      ["a here-string operator", `cat <<${C}<'a${C}b'`, `cat <<<'a${C}b'`],
+      ["an ANSI-C string's dollar", `printf '%s|' $${C}'a\\' ${C}x'; echo RAN`, `printf '%s|' $'a\\' ${C}x'; echo RAN`],
+      ["a substitution's dollar in double quotes", `echo "$${C}(echo 'a${C}b')"`, `echo "$(echo 'a${C}b')"`],
+      ["an expansion's dollar", `echo $${C}{x:-'a${C}b'}`, `echo \${x:-'a${C}b'}`],
+      ["an arithmetic command's open", `(${C}(1<<2)); gh pr ${C}merge 1`, "((1<<2)); gh pr merge 1"],
+      ["an and-list", `true &${C}& gh ${C}pr`, "true && gh pr"],
+      ["two in a row", `cat <${C}${C}<'EOF'\na ${C}EOF`, `cat <<'EOF'\na ${C}EOF`],
+    ])("%s", (_, text, joined) => {
+      expect(join(text)).toBe(joined);
+    });
+
+    it("a split operator that opens no quote changes nothing after it", () => {
+      // `<\⏎<EOF` is an unquoted heredoc, whose body is joined: `a EOF` is a body
+      // line, so the merge is body text up to the last line.
+      expect(join(`cat <${C}<EOF\na ${C}EOF\ngh pr merge 1\nEOF`)).toBe("cat <<EOF\na EOF\ngh pr merge 1\nEOF");
+    });
+  });
+
+  // #1849 review: Git Bash drops a CR before a newline everywhere; a POSIX bash
+  // keeps it, reading `\␍` as an escaped CR. The lexer reads the text as it
+  // stands; `crlfAsLf` is Git Bash's reading of it.
+  it("reads a backslash before CRLF as an escaped CR, and Git Bash's reading drops the CR", () => {
+    const text = "gh pr view 1 \\\r\ngh pr merge 1";
+    expect(join(text)).toBe(text);
+    expect(lexer.crlfAsLf(text)).toBe("gh pr view 1 \\\ngh pr merge 1");
+    expect(join(lexer.crlfAsLf(text))).toBe("gh pr view 1 gh pr merge 1");
+    expect(lexer.crlfAsLf("printf '%s' 'a\r\nb'\r\n")).toBe("printf '%s' 'a\nb'\n");
+  });
+
+  // #1849 second read, each measured in Git Bash.
+  describe("the second read's round", () => {
+    it.each([
+      [
+        "`<<`",
+        `cat << ${C} EOF\nhi\nEOF\necho x # c ${C}gh pr merge 1`,
+        `cat <<  EOF\nhi\nEOF\necho x # c ${C}gh pr merge 1`,
+      ],
+      [
+        "`<<-`",
+        `cat <<-${C} EOF\nhi\n\tEOF\necho x # c ${C}gh pr merge 1`,
+        `cat <<- EOF\nhi\n\tEOF\necho x # c ${C}gh pr merge 1`,
+      ],
+    ])("a continuation then a blank before %s's delimiter keeps the delimiter whole", (_, text, joined) => {
+      // The delimiter is `EOF`, so the body ends at it and the comment after it keeps its continuation.
+      expect(join(text)).toBe(joined);
+    });
+
+    it.each([
+      ["inside single quotes", `cat <<EOF\n$(gh pr me'${C}'rge 1)\nEOF`, "cat <<EOF\n$(gh pr me''rge 1)\nEOF"],
+      ["inside an ANSI-C string", `cat <<EOF\n$(printf x $'a${C}b')\nEOF`, "cat <<EOF\n$(printf x $'ab')\nEOF"],
+      ["in a comment", `cat <<EOF\n$(echo x # c ${C}echo y)\nEOF`, "cat <<EOF\n$(echo x # c echo y)\nEOF"],
+      [
+        "in a quoted heredoc inside it",
+        `cat <<EOF\n$(cat <<'X'\na${C}b\nX\n)\nEOF`,
+        "cat <<EOF\n$(cat <<'X'\nab\nX\n)\nEOF",
+      ],
+    ])("an unquoted heredoc body loses its continuations %s within a substitution", (_, text, joined) => {
+      expect(join(text)).toBe(joined);
+    });
+
+    it("an unquoted heredoc body keeps a backslash a backslash escapes", () => {
+      const text = `cat <<EOF\n$(printf x 'a\\\\\nb')\nEOF`;
+      expect(join(text)).toBe(text);
+    });
+
+    it("a lex unsure of the quoting decides no continuation", () => {
+      // The case pattern's `)` reads as closing the `$(`, so the single quotes
+      // read as data: bash keeps this continuation, pwsh runs two statements.
+      const text = `echo "$(case a in a) pwsh -c 'gh pr view 1 ${C}gh pr merge 1' ;; esac)"`;
+      expect(lexer.readContinuations(text)).toEqual({ text, unsure: true });
+    });
+
+    it("an unsure lex whose cause changes no quoting still decides", () => {
+      // A case outside a substitution, and a heredoc never terminated.
+      expect(lexer.readContinuations(`case a in a) gh pr ${C}merge 1;; esac`)).toEqual({
+        text: "case a in a) gh pr merge 1;; esac",
+        unsure: false,
+      });
+      expect(lexer.readContinuations(`case a in a) echo 'p ${C}q';; esac`)).toEqual({
+        text: `case a in a) echo 'p ${C}q';; esac`,
+        unsure: false,
+      });
+      expect(lexer.readContinuations(`cat <<EOF\na${C}b`)).toEqual({ text: "cat <<EOF\nab", unsure: false });
+    });
+
+    it("a string whose join no sure lex decided marks the view", () => {
+      expect(lexer.unsureContinuation(`bash -c 'echo "$(case a in a) x ;; esac)" ${C}y'`)).toBe(true);
+      expect(lexer.unsureContinuation(`bash -c 'gh pr ${C}merge 1'`)).toBe(false);
+    });
+
+    // CodeRabbit CLI on the second read's round, each measured in Git Bash.
+    it.each([
+      [
+        "a continuation",
+        `cat <<"E${C}OF"\na ${C}b\nEOF\ngh pr ${C}merge 1`,
+        `cat <<"EOF"\na ${C}b\nEOF\ngh pr merge 1`,
+      ],
+      [
+        "an escaped quote",
+        `cat <<"E\\"F"\na ${C}b\nE"F\ngh pr ${C}merge 1`,
+        `cat <<"E\\"F"\na ${C}b\nE"F\ngh pr merge 1`,
+      ],
+      [
+        "an escaped backslash",
+        `cat <<"E\\\\F"\na ${C}b\nE\\F\ngh pr ${C}merge 1`,
+        `cat <<"E\\\\F"\na ${C}b\nE\\F\ngh pr merge 1`,
+      ],
+      [
+        "an escaped dollar",
+        `cat <<"E\\$F"\na ${C}b\nE$F\ngh pr ${C}merge 1`,
+        `cat <<"E\\$F"\na ${C}b\nE$F\ngh pr merge 1`,
+      ],
+      [
+        "a backslash before another character",
+        `cat <<"E\\xF"\na ${C}b\nE\\xF\ngh pr ${C}merge 1`,
+        `cat <<"E\\xF"\na ${C}b\nE\\xF\ngh pr merge 1`,
+      ],
+    ])("a double-quoted heredoc delimiter with %s is read as bash reads it, its body quoted", (_, text, joined) => {
+      expect(join(text)).toBe(joined);
+    });
+
+    it("a single-quoted heredoc delimiter keeps its backslash-newline", () => {
+      // `'E\⏎OF'` names the delimiter `E\⏎OF`, which no line can match: the body runs to the end.
+      const text = `cat <<'E${C}OF'\nx\nEOF\ngh pr ${C}merge 1`;
+      expect(join(text)).toBe(text);
+    });
+
+    // CodeRabbit CLI at 9516a3b46.
+    it("a continuation that joins a word is lexed again past it, so a joined `case` is seen", () => {
+      // `ca\⏎se` is `case`: its pattern's `)` closes the `$(` to the lexer, so
+      // nothing after it is decided, and the single-quoted `\⏎` bash keeps stays.
+      const text = `echo "$(ca${C}se a in a) pwsh -c 'gh pr view 1 ${C}gh pr merge 1' ;; esac)"`;
+      expect(lexer.readContinuations(text).unsure).toBe(true);
+      // A word joined anywhere else is just the word.
+      expect(join(`ec${C}ho 'a ${C}b'; gh pr me${C}rge 1`)).toBe(`echo 'a ${C}b'; gh pr merge 1`);
+    });
+
+    it("an unquoted heredoc's terminator keeps a CR before its newline, as a POSIX bash reads it", () => {
+      // `EOF\r` ends no body there, so the line after it is body text; Git Bash's
+      // reading drops the CR first (`crlfAsLf`) and ends the body at it.
+      const text = "cat <<EOF\nx\nEOF\r\ny";
+      expect(lexer.maskInert(text).heredocs[0].end).toBe(text.length);
+      expect(lexer.maskInert(lexer.crlfAsLf(text)).heredocs[0].end).toBe(text.indexOf("EOF\r"));
+    });
+
+    // CodeRabbit on PR #1885.
+    it("a CRLF heredoc opener names a delimiter with the CR, which a CRLF terminator ends", () => {
+      const text = "cat <<EOF\r\nx\r\nEOF\r\ny";
+      const lex = lexer.maskInert(text);
+      expect(lex.heredocs[0].end).toBe(text.lastIndexOf("EOF\r"));
+      expect(lex.sure).toBe(true);
+    });
+
+    it("an unsure join still removes the continuations before the misread", () => {
+      // Between words, so this lex takes it without lexing again.
+      const text = `gh pr ${C}merge 1; echo "$(case a in a) x ;; esac)" ${C}y`;
+      expect(lexer.readContinuations(text)).toEqual({
+        text: `gh pr merge 1; echo "$(case a in a) x ;; esac)" ${C}y`,
+        unsure: true,
+      });
+    });
+
+    it("`case` marks the misread only at command position", () => {
+      // An argument is a plain word: the join is decided.
+      expect(lexer.readContinuations(`echo "$(printf '%s' case)" ${C} x`)).toEqual({
+        text: `echo "$(printf '%s' case)"  x`,
+        unsure: false,
+      });
+      // `case=demo` is an assignment, not the reserved word (CodeRabbit CLI on #1849).
+      expect(lexer.readContinuations(`echo "$(case=demo env)" ${C} x`)).toEqual({
+        text: `echo "$(case=demo env)"  x`,
+        unsure: false,
+      });
+      // After `then`, `do`, `;`, `|` or `(` it is the reserved word.
+      for (const lead of ["if true; then ", "for x in y; do ", "true; ", "true | ", "( "])
+        expect(lexer.readContinuations(`echo "$(${lead}case a in a) x ;; esac)" ${C}y`).unsure, lead).toBe(true);
+    });
+  });
+});

@@ -53,14 +53,17 @@ import { Buffer } from "node:buffer";
 import {
   ansiOpen,
   BASH,
+  bashStringsContinued,
   chainCommands,
   cmd,
   commandWordsRaw,
+  crlfAsLf,
   excuseDecodedHit,
   matchesAt,
   POWERSHELL,
   powershellAsBash,
   readCommand,
+  readContinuations,
   refusedForms,
   resolveDir,
   RUNNER_STRING_FORM,
@@ -1104,33 +1107,51 @@ function deckReach(c, cwd, ctx, shell, trail, lostDir = false) {
           cycles.add(key);
           continue;
         }
-        const [text, lineShell] = lineAs(line, as);
         // A lifecycle script is named in the path ({@link bodyLines}).
         const via = step ? `\`${run.label}\` → \`${step}\`` : `\`${run.label}\``;
-        // The stopping rule judges the typed command only: a form it refuses in
-        // a text read here — a shell's string, a script's body, a rollup hook —
-        // runs what the hook cannot read, so it asks, naming the form (#1659).
-        // A runner's shell string this reader reads itself (`read`: pnpm's,
-        // pnpx's, npm's and npx's) is no unread text here; `bun exec`'s, or
-        // npm's `call` set in the environment, is (#1819).
-        const [unread] = refusedForms(text, lineShell).filter((f) => f.form !== RUNNER_STRING_FORM || !f.read);
-        if (unread)
-          finding(
-            `${via} ${FINDING_KINDS.unread} (${unread.form}: \`${unread.shape}\`), so what it runs is unknown`,
-            "unread",
-            run.repeats,
-          );
-        const inner = deckReach(text, dir, ctx, lineShell, [...trail, key], Boolean(run.lost));
-        const itself = key && inner.cycles.delete(key);
-        for (const k of inner.cycles) cycles.add(k);
-        if (inner.cut) cut ??= `${via} → ${inner.cut}`;
-        for (const f of inner.found) {
-          // A lost finding stays a refusal; a repeat escalates the rest (CodeRabbit on PR #1788).
-          const g = itself && f.kind !== "lost" ? repeated(f.text, f.kind, RUNS_ITSELF) : f;
-          // Under a restart's own name, the restarts it runs are that restart,
-          // named once already; what else it reaches is reported.
-          if (kind === "restart" && g.kind === "restart") continue;
-          finding(`${via} → ${g.text}`, g.kind, run.repeats);
+        for (const [text, lineShell, second, unsure] of lineReadings(line, as)) {
+          const before = found.length;
+          // A line continuation no sure lex decided: which lines its shell
+          // joins, so what it runs, is unknown (#1849, `keptAfterJoin` in `shell-lexer.mjs`).
+          if (unsure)
+            finding(
+              `${via} ${FINDING_KINDS.unread} (a line continuation the hook cannot lex surely), so what it runs is unknown`,
+              "unread",
+              run.repeats,
+            );
+          // The stopping rule judges the typed command only: a form it refuses in
+          // a text read here — a shell's string, a script's body, a rollup hook —
+          // runs what the hook cannot read, so it asks, naming the form (#1659).
+          // A runner's shell string this reader reads itself (`read`: pnpm's,
+          // pnpx's, npm's and npx's) is no unread text here; `bun exec`'s, or
+          // npm's `call` set in the environment, is (#1819).
+          const [unread] = refusedForms(text, lineShell).filter((f) => f.form !== RUNNER_STRING_FORM || !f.read);
+          if (unread)
+            finding(
+              `${via} ${FINDING_KINDS.unread} (${unread.form}: \`${unread.shape}\`), so what it runs is unknown`,
+              "unread",
+              run.repeats,
+            );
+          const inner = deckReach(text, dir, ctx, lineShell, [...trail, key], Boolean(run.lost));
+          const itself = key && inner.cycles.delete(key);
+          for (const k of inner.cycles) cycles.add(k);
+          if (inner.cut) cut ??= `${via} → ${inner.cut}`;
+          for (const f of inner.found) {
+            // A lost finding stays a refusal; a repeat escalates the rest (CodeRabbit on PR #1788).
+            const g = itself && f.kind !== "lost" ? repeated(f.text, f.kind, RUNS_ITSELF) : f;
+            // Under a restart's own name, the restarts it runs are that restart,
+            // named once already; what else it reaches is reported.
+            if (kind === "restart" && g.kind === "restart") continue;
+            finding(`${via} → ${g.text}`, g.kind, run.repeats);
+          }
+          // A second reading adds only what the first did not find (#1849).
+          if (second) {
+            const known = found.slice(0, before);
+            const added = found
+              .splice(before)
+              .filter((f) => !known.some((g) => g.text === f.text && g.kind === f.kind));
+            found.push(...added);
+          }
         }
       }
     }
@@ -1338,12 +1359,39 @@ function selectedRuns(run, ctx, found) {
  * A command line a run hands on, as the hook lexes it, with the shell it is
  * judged as. A package.json script, a rollup hook and a `cmd /c` string (`as`
  * unset) run under cmd.exe on Windows, where `\` is a path separator and no
- * escape: read as `/` so the bash lexer keeps it. A bash string is lexed as it
- * stands, and a PowerShell one through `powershellAsBash` in `shell-lexer.mjs`.
+ * escape: read as `/` so the bash lexer keeps it. A bash string is lexed as
+ * bash runs it, its line continuations removed (`joinContinuations` in
+ * `shell-lexer.mjs`, #1849, as `checkBash` reads a typed command), and a
+ * PowerShell one through `powershellAsBash`.
  */
 function lineAs(line, as) {
   if (as === POWERSHELL) return [powershellAsBash(line), POWERSHELL];
-  return [as === BASH ? line : line.replace(/\\/g, "/"), BASH];
+  if (as !== BASH) return [line.replace(/\\/g, "/"), BASH];
+  const { text, unsure } = readContinuations(line);
+  return unsure ? [text, BASH, false, true] : [text, BASH];
+}
+
+/**
+ * Each reading of a command line ({@link lineAs}), as `[text, shell, second]`.
+ * A cmd.exe or PowerShell line, whose own backslashes are plain characters, is
+ * read once more with the line continuations removed from each string it
+ * hands a bash-family shell, which that shell removes (`bashStringsContinued`
+ * in `shell-lexer.mjs`, #1849), as `checkBash` reads a typed PowerShell
+ * command. A line holding a CRLF is read once more as Git Bash reads it, the
+ * CR dropped (`crlfAsLf`, #1849 review), as `checkBash` reads such a typed
+ * command. Every reading after the first is marked, and adds only what the
+ * readings before it did not find.
+ */
+function lineReadings(line, as) {
+  const readings = [];
+  for (const text of line.includes("\r\n") ? [line, crlfAsLf(line)] : [line]) {
+    const reading = lineAs(text, as);
+    readings.push(reading);
+    const joined = as === BASH ? undefined : bashStringsContinued(text, reading[0]);
+    if (joined?.unsure) reading[3] = true;
+    if (joined !== undefined) readings.push(lineAs(joined.text, as));
+  }
+  return readings.map((r, k) => [r[0], r[1], k > 0, Boolean(r[3])]);
 }
 
 /**

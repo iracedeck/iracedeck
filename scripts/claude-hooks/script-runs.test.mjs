@@ -519,3 +519,64 @@ describe("where a runner runs what it runs (#1819)", () => {
     expect(kinds("npm run y -w packages/demo --include-workspace-root true", rootRelinks)).toContain("relink");
   });
 });
+
+// #1849: the string a shell wrapper runs is read as that shell runs it, its
+// line continuations removed, so a `cd` target or a `&&` split across lines
+// still moves the runner after it.
+describe("a shell wrapper's string is read with its line continuations joined (#1849)", () => {
+  const MASTER = path.resolve("/repo/master");
+  const isInside = (c, p) => c === p || c.startsWith(p + path.sep);
+  const trees = ctx({}, { ...LINKED, toplevel: (d) => (isInside(d, ROOT) ? ROOT : MASTER) });
+  const inner = `\`sh -c\` → Stream Deck plugin link points into ${ROOT}: \`pnpm dev:voices\` there relinks the running plugin`;
+  const C = "\\\n";
+
+  it.each([
+    `sh -c 'cd ../ir-${C}5 && pnpm dev:voices'`,
+    `sh -c 'cd ../ir-5 &${C}& pnpm dev:voices'`,
+    `sh -c 'cd ../ir-5 && pnpm dev:voi${C}ces'`,
+    `sh -c 'c${C}d ../ir-5 ${C}&& pnpm ${C}dev:voices'`,
+  ])("names the tree the inner cd reaches: %s", (c) => {
+    expect(deckFindings(c, MASTER, trees, BASH)).toEqual([{ text: inner, kind: "relink" }]);
+  });
+
+  it("keeps a continuation the string's own single quotes hold", () => {
+    // The typed double quotes hand sh `cd '../ir-\⏎5'`, a directory whose name
+    // holds the two characters, never ../ir-5; the same string with the
+    // continuation outside sh's quotes reaches ../ir-5.
+    expect(
+      deckFindings(`sh -c "cd '../ir-\\\\\n5' && pnpm dev:voices"`, MASTER, trees, BASH).filter(
+        (f) => f.kind === "relink",
+      ),
+    ).toEqual([]);
+    expect(deckFindings(`sh -c "cd ../ir-\\\\\n5 && pnpm dev:voices"`, MASTER, trees, BASH)).toEqual([
+      { text: inner, kind: "relink" },
+    ]);
+  });
+
+  // The reader's own model of a package script line (`lineAs`): a backslash is
+  // a plain character to cmd.exe, so the line itself is never joined, and the
+  // bash string it hands on is read with its continuations joined. The model
+  // reads the line's quotes as bash does, not as cmd.exe splits it; these
+  // fixtures test that model, not what cmd.exe would pass to bash (the cmd.exe
+  // quoting model is a follow-up proposed on #1849).
+  it("the reader's model joins the continuations of a bash string a script line hands on", () => {
+    const toplevel = (d) => (isInside(d, ROOT) ? ROOT : MASTER);
+    const kinds = (hop) =>
+      deckFindings("pnpm hop", ROOT, ctx({ hop }, { ...LINKED, toplevel }), BASH).map((f) => f.kind);
+    expect(kinds(`bash -c 'cd ../ir-${C}5 && pnpm dev:voices'`)).toEqual(["relink"]);
+    // Control: a script whose string holds none is read once, as before.
+    expect(kinds(`bash -c 'cd ../ir-5 && pnpm dev:voices'`)).toEqual(["relink"]);
+    expect(kinds(`bash -c 'cd ../ir-7 && pnpm dev:voices'`)).toEqual([]);
+    // Git Bash drops the CR of a CRLF, so `\␍⏎` continues the bash string's line
+    // there too (#1849 review).
+    expect(kinds("bash -c 'cd ../ir-\\\r\n5 && pnpm dev:voices'")).toEqual(["relink"]);
+  });
+
+  // #1849 second read: which lines bash joins is unknown where the lex is not
+  // sure of the quoting, so the reader says what it runs is unknown.
+  it("names a script's bash string whose continuations no sure lex decided as unread", () => {
+    const kinds = (hop) => deckFindings("pnpm hop", ROOT, ctx({ hop }, LINKED), BASH).map((f) => f.kind);
+    expect(kinds(`bash -c 'echo "$(case a in a) x ;; esac)" ${C}pnpm dev:voices'`)).toContain("unread");
+    expect(kinds(`bash -c 'echo "$(case a in a) x ;; esac)"; pnpm dev:voices'`)).not.toContain("unread");
+  });
+});

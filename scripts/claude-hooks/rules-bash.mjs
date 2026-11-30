@@ -31,6 +31,7 @@ import {
   chainCommands,
   cmd,
   commandEnd,
+  crlfAsLf,
   curlyReading,
   excuseDecodedHit,
   GIT_GLOBALS,
@@ -43,8 +44,10 @@ import {
   plainValue,
   POWERSHELL,
   powershellAsBash,
+  powershellContinued,
   programStart,
   ranges,
+  readContinuations,
   refusedForms,
   resolveDir,
   respelledPrograms,
@@ -58,6 +61,7 @@ import {
   unclosedLead,
   unreadablePrograms,
   unsettled,
+  unsureContinuation,
   view,
   words,
 } from "./shell-lexer.mjs";
@@ -1343,6 +1347,17 @@ function manifestSources(command, commit, ctx, dir) {
  * `shell-lexer.mjs`, #1659) —
  * is refused outright, before any rule's verdict and never as an ask: the
  * lexer's stopping rule reads only the forms agents type here.
+ *
+ * A Bash command is judged as bash runs it once it removes its line
+ * continuations (`joinContinuations` in `shell-lexer.mjs`, #1849): `gh pr
+ * \⏎ merge 1` is the merge it runs, every rule and every raw-text trap reading
+ * the joined text, and a deny quoting the command quotes that. A PowerShell
+ * command is never joined at its own level, where a backslash is a plain
+ * character; a bash string it hands a shell is, in a second reading
+ * (`powershellContinued`), the stricter verdict standing. A command holding
+ * a CRLF is read both as a POSIX bash reads it, `\␍` an escaped CR and the
+ * newline a command's end, and as Git Bash does, the CR dropped (`crlfAsLf`),
+ * the stricter verdict standing (#1849 review).
  */
 export function checkBash(command, ctx) {
   const powershell = ctx.shell === POWERSHELL;
@@ -1354,10 +1369,26 @@ export function checkBash(command, ctx) {
   // a respelled program word is (a judge on 15ce351a1): a deny first, else
   // every ask either reading raises, in one prompt, as `judge` joins its rules'
   // (CodeRabbit on 164de4f80). A Bash command that only mentions pwsh, in a
-  // comment or an argument, is read one way.
-  const second = curlyReading(command, powershell);
-  if (second === undefined) return read(command);
-  const verdicts = [read(command), read(second)];
+  // comment or an argument, is read one way. A PowerShell command handing a
+  // bash string a line continuation is read once more with it joined, and a
+  // command holding a CRLF once more as Git Bash reads it (#1849).
+  const readings = [];
+  for (const as of command.includes("\r\n") ? [command, crlfAsLf(command)] : [command]) {
+    const { text: typed, unsure } = powershell ? { text: as, unsure: false } : readContinuations(as);
+    if (unsure) return UNSURE_CONTINUATION;
+    readings.push(typed);
+    const curly = curlyReading(typed, powershell);
+    if (curly !== undefined) readings.push(curly);
+  }
+  if (powershell)
+    for (const r of [...readings]) {
+      const joined = powershellContinued(r);
+      if (joined?.unsure) return UNSURE_CONTINUATION;
+      if (joined !== undefined) readings.push(joined.text);
+    }
+  const distinct = [...new Set(readings)];
+  if (distinct.length === 1) return read(distinct[0]);
+  const verdicts = distinct.map(read);
   const deny = verdicts.find((v) => typeof v === "string");
   if (deny) return deny;
   const raised = verdicts.filter((v) => v);
@@ -1365,6 +1396,16 @@ export function checkBash(command, ctx) {
   const all = [...new Set(raised.flatMap((v) => v.asks ?? [v.ask]))];
   return all.length === 1 ? raised[0] : { ask: all.join("\n\n"), asks: all };
 }
+
+/**
+ * The deny of a command holding a line continuation that no sure lex decided
+ * (#1849 second read, `keptAfterJoin` in `shell-lexer.mjs`): its lexer is not
+ * sure of the text (a `case` list inside a substitution), so which lines bash joins, and so what it runs, is not
+ * known. Neither the text as it stands nor its join is a safe reading: either
+ * can hide a merge the other shows.
+ */
+const UNSURE_CONTINUATION =
+  "This command splits a line with a backslash-newline in text the hook cannot lex surely (a `case` list inside a `$(…)`), so it cannot tell which lines bash joins. Join the lines, or put the `case` in a script file.";
 
 /**
  * The deny of a form the lexer refuses rather than reads ({@link checkBash},
@@ -1427,6 +1468,8 @@ function checkText(text, ctx, powershell, depth) {
   // A lead in a string a shell runs that opens a quote it never closes, or a
   // heredoc with no delimiter: which word runs after it cannot be read, so the
   // command is refused whole rather than passed on a guess (#1646).
+  // A string a bash-family shell runs whose continuations no sure lex decided (#1849).
+  if (unsureContinuation(text)) return UNSURE_CONTINUATION;
   if (unclosedLead(text))
     return "A command this one hands to a shell (`bash -c`, `pwsh -Command` …) starts with a quote that never closes, or has a heredoc with no delimiter, so the hook cannot read which program it runs. Close the quote, or run the inner command directly.";
   const verdict = judge(text, ctx, powershell);

@@ -177,6 +177,17 @@ describe("post-bash.mjs triggers", { timeout: 30_000 }, () => {
     expect(fire(`gh pr merge "7" --squash`)).toMatch(/its PR argument could not be read/);
   });
 
+  // #1849: bash joins a line continuation, so a split merge is the merge it runs.
+  it("runs the merge step on a `gh pr merge` split by a line continuation", () => {
+    for (const command of ["gh pr \\\n  merge 7 --squash", "gh pr me\\\nrge 7 --squash", "gh \\\npr merge 7 --squash"])
+      expect(fire(command, { withoutGh: true }), command).toMatch(/could not read the PR back/);
+  });
+
+  // #1849: Git Bash drops a CR before a newline, so there `\␍⏎` is a continuation too.
+  it.runIf(process.platform === "win32")("runs the merge step on a merge split by a backslash-CRLF in Git Bash", () =>
+    expect(fire("gh pr \\\r\nmerge 7 --squash", { withoutGh: true })).toMatch(/could not read the PR back/),
+  );
+
   // #1606: a program spelled with a path, an extension or quotes is the same program.
   it("runs the merge and worktree steps on every spelling of gh and git", () => {
     for (const command of [
