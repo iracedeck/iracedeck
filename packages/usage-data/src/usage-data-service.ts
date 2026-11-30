@@ -31,7 +31,9 @@
  * a pending erase, whatever the toggle and the off switch say; then, only
  * while collecting and not before `nextSendAt`, packs one envelope and sends
  * it, setting `nextSendAt` to the next UTC midnight before the request, so a
- * day has one attempt whatever its outcome. Every request runs on one chain,
+ * day has one attempt whatever its outcome. A `nextSendAt` more than a day
+ * ahead (set under a clock running fast, since corrected) is due, clamped on
+ * load and at each check. Every request runs on one chain,
  * so two never overlap. Every outcome is one debug line.
  *
  * **Seal and send now (development, `dev-send-now.ts`).** In a development
@@ -51,7 +53,8 @@
  *
  * **Persistence (§5.2).** At every seal, every session close, every consent
  * or erase transition and every send outcome; every five minutes while
- * collecting; and at exit through {@link UsageDataService.flushSync}, which
+ * collecting, measured either way round so a clock set back does not hold it
+ * off; and at exit through {@link UsageDataService.flushSync}, which
  * the composition root registers on `process.on("exit")`. Never per press.
  */
 import {
@@ -398,6 +401,7 @@ class Service implements UsageDataService {
       }
 
       this.state = parsed.state;
+      this.clampNextSendAt(this.clock.now());
 
       if (parsed.droppedFields.length > 0 || parsed.droppedReports > 0) {
         this.logger.debug(
@@ -580,9 +584,11 @@ class Service implements UsageDataService {
       this.capture.poll();
       this.recorder.rollIfDayChanged();
 
+      // Either way round: a wall clock set back since the last write must not
+      // hold the next one off for the length of the jump.
       if (hadSession && this.capture.openSession === null) {
         this.persist();
-      } else if (this.clock.now() - this.lastPersistAt >= PERSIST_INTERVAL_MS) {
+      } else if (Math.abs(this.clock.now() - this.lastPersistAt) >= PERSIST_INTERVAL_MS) {
         this.persist();
       }
     } catch (error: unknown) {
@@ -841,6 +847,8 @@ class Service implements UsageDataService {
       const now = this.clock.now();
       const devNow = this.devSendNow.kind === "active";
 
+      this.clampNextSendAt(now);
+
       if (devNow) {
         this.devSealToday();
       } else if (this.state.nextSendAt !== null && now < this.state.nextSendAt) {
@@ -876,6 +884,19 @@ class Service implements UsageDataService {
 
       this.reportOutcome(outcome, packed, packedUnder);
     });
+  }
+
+  /**
+   * A `nextSendAt` more than a day ahead of `now` is due. It is set to the
+   * next UTC midnight, never further, so one further ahead was set under a
+   * wall clock running fast that has since been corrected; held, it would
+   * send nothing until then while the queue's caps drop what waits.
+   */
+  private clampNextSendAt(now: number): void {
+    if (this.state.nextSendAt !== null && this.state.nextSendAt - now > DAY_MS) {
+      this.logger.debug("Usage data: the next send was set more than a day ahead (a clock set back since); due now");
+      this.state.nextSendAt = null;
+    }
   }
 
   /**

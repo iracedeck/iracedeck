@@ -81,7 +81,14 @@ const OFF = { [USAGE_DATA_ENABLED_KEY]: false };
 
 interface Harness {
   readonly usage: UsageData;
+  /** The timers' clock; the service's wall clock is this plus {@link skew}. */
   readonly clock: FakeClock;
+  /**
+   * How far the wall clock the service reads is off the timers' clock: a
+   * clock set wrong, then corrected. Real timers run on elapsed time, so a
+   * wall-clock jump moves no timer. 0 unless a test sets it.
+   */
+  skew: number;
   readonly scheduler: FakeScheduler;
   readonly sim: FakeUsageSim;
   readonly settings: FakeSettings;
@@ -139,6 +146,7 @@ function harness(options: HarnessOptions = {}): Harness {
     withLevel: () => logger,
     createScope: () => logger,
   };
+  const wall = { skew: 0 };
   const usage = createUsageData({
     sources,
     sim,
@@ -146,7 +154,7 @@ function harness(options: HarnessOptions = {}): Harness {
     version: options.version ?? VERSION,
     env: options.env ?? {},
     logger,
-    clock,
+    clock: { now: () => clock.t + wall.skew },
     scheduler,
     fetch: fetch.fetch,
     random: () => options.random ?? 0,
@@ -157,6 +165,12 @@ function harness(options: HarnessOptions = {}): Harness {
   const h: Harness = {
     usage,
     clock,
+    get skew() {
+      return wall.skew;
+    },
+    set skew(ms: number) {
+      wall.skew = ms;
+    },
     scheduler,
     sim,
     settings,
@@ -550,6 +564,30 @@ describe("the day (§5.5)", () => {
     expect(h.file().traits.days).toEqual([]);
   });
 
+  it("a wall clock set back an hour still writes within the five minutes, not an hour later", async () => {
+    const h = harness({ settings: ON, file: { installId: ID_A } });
+
+    await h.start();
+
+    const saves = h.store.saved.length;
+
+    h.skew = -60 * MINUTE_MS;
+    h.sources.callout("spotter.clear");
+    await h.advance(MINUTE_MS);
+
+    expect(h.store.saved.length).toBe(saves + 1);
+    expect(h.file().today?.callouts[0].count).toBe(1);
+
+    // And every five minutes from there, as before.
+    h.sources.callout("spotter.clear");
+    await h.advance(PERSIST_INTERVAL_MS - MINUTE_MS);
+    expect(h.store.saved.length).toBe(saves + 1);
+
+    await h.advance(MINUTE_MS);
+    expect(h.store.saved.length).toBe(saves + 2);
+    expect(h.file().today?.callouts[0].count).toBe(2);
+  });
+
   it("writes every five minutes while collecting, not per count", async () => {
     const h = harness({ settings: ON, file: { installId: ID_A } });
 
@@ -833,6 +871,56 @@ describe("sending (§5.6)", () => {
 
     expect(h.fetch.requests).toHaveLength(0);
     expect(h.lines.filter((line) => line.includes("not an http(s) origin"))).toHaveLength(1);
+  });
+
+  it("a next send found more than a day ahead (a clock that ran fast) is due", async () => {
+    const far = harness({
+      settings: ON,
+      file: {
+        installId: ID_A,
+        queue: { installReports: [aSealedReport(YESTERDAY, ID_A)], sessionReports: [] },
+        nextSendAt: NOON_MONDAY + 30 * DAY_MS,
+      },
+    });
+
+    await far.start();
+    await far.firstCheck();
+
+    expect(far.fetch.reports().map((e) => e.installReports.map((r) => r.date))).toEqual([[YESTERDAY]]);
+    expect(far.file().nextSendAt).toBe(Date.parse("2026-12-01T00:00:00Z"));
+  });
+
+  it("control: a next send less than a day ahead holds", async () => {
+    const h = harness({
+      settings: ON,
+      file: {
+        installId: ID_A,
+        queue: { installReports: [aSealedReport(YESTERDAY, ID_A)], sessionReports: [] },
+        nextSendAt: Date.parse("2026-12-01T00:00:00Z"),
+      },
+    });
+
+    await h.start();
+    await h.firstCheck();
+
+    expect(h.fetch.requests).toHaveLength(0);
+  });
+
+  it("a send made under a clock days fast does not hold the next send back once the clock is corrected", async () => {
+    const h = await withQueuedDay();
+
+    // The wall clock runs three days fast at one check, then is corrected.
+    h.skew = 3 * DAY_MS;
+    await h.usage.service._sendCheck();
+    h.skew = 0;
+    expect(h.fetch.reports()).toHaveLength(1);
+    expect(h.file().nextSendAt).toBe(Date.parse("2026-12-04T00:00:00Z"));
+
+    h.sources.callout("spotter.clear");
+    await h.advance(PAST_MIDNIGHT + SEND_CHECK_INTERVAL_MS);
+
+    expect(h.fetch.reports().map((e) => e.installReports.map((r) => r.date))).toEqual([[YESTERDAY], [TODAY]]);
+    expect(h.file().nextSendAt).toBe(Date.parse("2026-12-02T00:00:00Z"));
   });
 
   it("an empty queue sends nothing and does not use up the day", async () => {

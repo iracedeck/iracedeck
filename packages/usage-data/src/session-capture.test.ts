@@ -214,6 +214,38 @@ describe("SessionCapture — sampling", () => {
     expect(sim.connectedReads).toBe(2);
   });
 
+  it("a clock set back keeps sampling: a deadline more than one interval ahead of now is reset", () => {
+    const { sim, clock, capture, open, drive } = setup();
+
+    open();
+    drive(5_000, true);
+
+    const reads = sim.connectedReads;
+
+    // The wall clock corrected an hour back.
+    clock.advance(-60 * MINUTE);
+
+    for (let i = 0; i < 3; i += 1) {
+      clock.advance(1_000);
+      sim.tick();
+    }
+
+    expect(sim.connectedReads).toBe(reads + 3);
+    expect(capture.openSession!.lastSampleAt).toBe(clock.t);
+  });
+
+  it("control: a deadline at most one interval ahead still holds the next tick back", () => {
+    const { sim, clock } = setup();
+
+    clock.advance(1_000);
+    sim.tick();
+    sim.tick();
+    clock.advance(999);
+    sim.tick();
+
+    expect(sim.connectedReads).toBe(1);
+  });
+
   it("counts driven time on samples with the car on track, each gap capped at five seconds", () => {
     const { sim, clock, capture, open, drive } = setup();
 

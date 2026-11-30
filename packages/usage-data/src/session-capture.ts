@@ -330,7 +330,10 @@ export class SessionCapture {
 
     const now = this.clock.now();
 
-    if (now < this.nextSampleAt) return;
+    // Before the deadline by more than one interval, the wall clock was set
+    // back since it was set: sample now, rather than not until the clock
+    // catches up again.
+    if (now < this.nextSampleAt && this.nextSampleAt - now <= SAMPLE_INTERVAL_MS) return;
 
     this.nextSampleAt = now + SAMPLE_INTERVAL_MS;
     this.guard(() => this.sample(now));
