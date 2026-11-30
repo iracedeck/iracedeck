@@ -1428,7 +1428,7 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
     });
 
     it("finds the real taps: Camera Controls' cycle, Replay Control's car keys and its dial io's plumbing", () => {
-      // 3 taps on 2026-11-28: Replay Control's two keys share `tapCarCycleBinding`,
+      // 3 taps on 2026-11-30: Replay Control's two keys share `tapCarCycleBinding`,
       // and the dial's Track Order send reaches the action's sender through the
       // io's `tapBinding`, whose own tap is the one judged.
       expect(scan.keyTaps.map((tap) => `${tap.file}:${tap.context}`)).toEqual(
@@ -1439,6 +1439,15 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
         ]),
       );
       expect(scan.keyTaps.length).toBeGreaterThanOrEqual(3);
+      // The dial's tap is reached by following its io, not by its folder (#1805): from the Track Order send,
+      // through the surface's io, to the action's host. Camera Editor Adjustments' host has a `tapBinding` of its
+      // own, with no note and no camera key: it cannot stand behind Replay Control's, so it is not judged.
+      expect(
+        scan.keyTaps.find((tap) => tap.context === "tapBinding" && tap.file.endsWith("/replay-control.ts"))?.source,
+      ).toMatch(
+        /^actions\/replay-control\/replay-control-track-order-mode\.ts:\d+ → actions\/replay-control\/replay-control-dial-surface\.ts:\d+$/,
+      );
+      expect(scan.keyTaps.map((tap) => tap.file).filter((file) => file.includes("camera-editor"))).toEqual([]);
     });
 
     describe("positive controls on the real sources: each note removed or made conditional fails, naming its site", () => {
@@ -1622,47 +1631,226 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
         ]);
       });
 
-      it("judges a tap through a dial io by the plumbing in the send's action folder, and fails one with none there", () => {
-        const mode =
+      describe("a tap through a dial io is followed to the plumbing that can stand behind the io (#1805)", () => {
+        const scanOf = (files: Record<string, string>): CameraScan["keyTaps"] =>
+          scanCameraSends(new Map(Object.entries({ "keys.ts": KEYS, "note.ts": NOTE, ...files })), PLANTED_NOTE_OPTIONS)
+            .keyTaps;
+        const judged = (files: Record<string, string>): string[] =>
+          scanOf(files).map((tap) => `${tap.file}:${tap.line} ${tap.context} ${tap.noted}`);
+        /** The Track Order turn: a camera key tapped on an io of the type `io`, imported from `types.ts` beside it. */
+        const mode = (io: string): string =>
           `${WAITER_IMPORT}import { CAR_CYCLE_BINDING_KEYS } from "../../keys.js";\n` +
-          `export function turn(io: { tapBinding(key: string): Promise<boolean> }): void {\n` +
+          `import type { ${io} } from "./types.js";\n` +
+          `export function turn(io: ${io}): void {\n` +
           `  void requestCameraSwitch(() => io.tapBinding(CAR_CYCLE_BINDING_KEYS.next), ${OPTS});\n` +
           `}\n`;
-        const surface = `export const io = (host: { tapBinding(key: string): Promise<boolean> }) => ({\n  tapBinding: (settingKey: string) => host.tapBinding(settingKey),\n});\n`;
-        const host = (note: string): string =>
-          `import { noteCameraKeyTap } from "../../note.js";\n` +
-          `export class Host {\n` +
+        /** The dial's io and the host behind it, each with a member no other action's has. */
+        const TYPES =
+          `export interface XIo {\n  readonly dial: "x";\n  tapBinding(key: string): Promise<boolean>;\n}\n` +
+          `export interface XHost {\n  readonly action: "x";\n  tapBinding(key: string): Promise<boolean>;\n}\n`;
+        /** The surface's io: plumbing that hands the key on to its host. */
+        const SURFACE =
+          `import type { XHost, XIo } from "./types.js";\n` +
+          `export const makeIo = (host: XHost): XIo => ({\n` +
+          `  dial: "x",\n` +
+          `  tapBinding: (settingKey: string) => host.tapBinding(settingKey),\n` +
+          `});\n`;
+        /** An action whose io object, typed by `members`, taps the action's own sender, after `note`. */
+        const host = (name: string, members: string, note: string, importNote = "../../note.js"): string =>
+          `import { noteCameraKeyTap } from "${importNote}";\n` +
+          `export class ${name} {\n` +
           `  readonly io = {\n` +
+          `${members}` +
           `    tapBinding: (settingKey: string) => {\n` +
           `${note}` +
           `      return this.tapBinding(settingKey);\n` +
           `    },\n` +
           `  };\n` +
           `}\n`;
-        // Another action's plumbing, in another folder: no camera key reaches it, so it is not judged.
-        const other = `export class Other {\n  readonly io = { tapBinding: (settingKey: string) => this.tapBinding(settingKey) };\n}\n`;
-        const keys = { "keys.ts": KEYS, "note.ts": NOTE };
-        const scanOf = (files: Record<string, string>): CameraScan["keyTaps"] =>
-          scanCameraSends(new Map(Object.entries({ ...keys, ...files })), PLANTED_NOTE_OPTIONS).keyTaps;
+        const NOTED = `      noteCameraKeyTap(settingKey);\n`;
+        const X_HOST = `    action: "x" as const,\n`;
+        const X = { "actions/x/mode.ts": mode("XIo"), "actions/x/types.ts": TYPES, "actions/x/surface.ts": SURFACE };
 
-        const noted = scanOf({
-          "actions/x/mode.ts": mode,
-          "actions/x/surface.ts": surface,
-          "actions/x/host.ts": host("      noteCameraKeyTap(settingKey);\n"),
-          "actions/y/other.ts": other,
+        it("judges the tap of the plumbing behind the io, and names the way there", () => {
+          const noted = scanOf({ ...X, "actions/x/host.ts": host("Host", X_HOST, NOTED) });
+
+          expect(noted).toMatchObject([
+            {
+              file: "actions/x/host.ts",
+              line: 7,
+              context: "tapBinding",
+              noted: true,
+              source: "actions/x/mode.ts:6 → actions/x/surface.ts:4",
+            },
+          ]);
+          expect(unnoted(scanOf({ ...X, "actions/x/host.ts": host("Host", X_HOST, "") }))).toEqual([
+            "actions/x/host.ts:6 tapBinding: no noteCameraKeyTap(…) in the same function body",
+          ]);
         });
 
-        expect(noted.map((tap) => `${tap.file}:${tap.line} ${tap.context} ${tap.noted}`)).toEqual([
-          "actions/x/host.ts:6 tapBinding true",
-        ]);
-        expect(
-          unnoted(
-            scanOf({ "actions/x/mode.ts": mode, "actions/x/surface.ts": surface, "actions/x/host.ts": host("") }),
-          ),
-        ).toEqual(["actions/x/host.ts:5 tapBinding: no noteCameraKeyTap(…) in the same function body"]);
-        expect(unnoted(scanOf({ "actions/x/mode.ts": mode, "actions/y/other.ts": other }))).toEqual([
-          "actions/x/mode.ts:5 turn: no tapBinding plumbing in actions/x that taps the key on the action's own sender, so the note cannot be checked",
-        ]);
+        it("follows the io out of the send's folder: plumbing elsewhere without the note fails, whatever noted plumbing sits beside the send", () => {
+          // The io's real host lives in another folder and makes no note. Beside the send sits another action's
+          // noted plumbing, of a shape that cannot be this io's host: the folder rule judged that one, and passed.
+          expect(
+            judged({
+              ...X,
+              "shared/host.ts": host("Host", X_HOST, "", "../note.js"),
+              "actions/x/decoy.ts": host("Decoy", `    action: "decoy" as const,\n`, NOTED),
+            }),
+          ).toEqual(["shared/host.ts:6 tapBinding false"]);
+        });
+
+        it("follows an io typed by its class to that class's plumbing alone, in another folder", () => {
+          const direct =
+            `${WAITER_IMPORT}import { CAR_CYCLE_BINDING_KEYS } from "../../keys.js";\n` +
+            `import type { Host } from "../../shared/host.js";\n` +
+            `export function turn(host: Host): void {\n` +
+            `  void requestCameraSwitch(() => host.io.tapBinding(CAR_CYCLE_BINDING_KEYS.next), ${OPTS});\n` +
+            `}\n`;
+
+          expect(
+            judged({
+              "actions/x/mode.ts": direct,
+              "shared/host.ts": host("Host", "", "", "../note.js"),
+              "actions/x/decoy.ts": host("Decoy", "", NOTED),
+            }),
+          ).toEqual(["shared/host.ts:5 tapBinding false"]);
+          expect(
+            judged({
+              "actions/x/mode.ts": direct,
+              "shared/host.ts": host("Host", "", NOTED, "../note.js"),
+              "actions/x/other.ts": host("Other", "", ""),
+            }),
+          ).toEqual(["shared/host.ts:6 tapBinding true"]);
+        });
+
+        it("leaves alone a wrapper beside the send that cannot stand behind the io: another action's, without the note", () => {
+          // The folder rule judged every wrapper of the name in the folder, and failed this one.
+          expect(
+            judged({
+              ...X,
+              "actions/x/host.ts": host("Host", X_HOST, NOTED),
+              "actions/x/other.ts": host("Other", `    action: "other" as const,\n`, ""),
+              "actions/y/other.ts": host("Other", "", ""),
+            }),
+          ).toEqual(["actions/x/host.ts:7 tapBinding true"]);
+        });
+
+        it("judges every plumbing that can stand behind an io typed by an interface, wherever it is: the scan cannot tell which it is", () => {
+          expect(
+            judged({
+              ...X,
+              "actions/x/host.ts": host("Host", X_HOST, NOTED),
+              "actions/y/twin.ts": host("Twin", X_HOST, ""),
+            }),
+          ).toEqual(["actions/x/host.ts:7 tapBinding true", "actions/y/twin.ts:6 tapBinding false"]);
+        });
+
+        it("judges plumbing whose object literal is only a part of the io: spread, merged or cast into it, its own shape says nothing", () => {
+          // Each literal holding the plumbing lacks the host's `action`, so by its own type it could not stand
+          // behind the host: an io assembled around it can. A noted host beside it keeps the send followed to a tap.
+          const part = `{ tapBinding: (settingKey: string) => this.tapBinding(settingKey) }`;
+          const built = (io: string, before = ""): string =>
+            `export class Built {\n${before}  readonly io = ${io};\n}\n`;
+          const judgedWith = (file: string): string[] =>
+            judged({ ...X, "actions/x/host.ts": host("Host", X_HOST, NOTED), "actions/y/built.ts": file });
+          const HOST = "actions/x/host.ts:7 tapBinding true";
+
+          expect(judgedWith(built(`{ ...${part}, action: "x" as const }`))).toEqual([
+            HOST,
+            "actions/y/built.ts:2 tapBinding false",
+          ]);
+          expect(
+            judgedWith(built(`{ ...this.base, action: "x" as const }`, `  private readonly base = ${part};\n`)),
+          ).toEqual([HOST, "actions/y/built.ts:2 tapBinding false"]);
+          expect(
+            judgedWith(
+              `export class Built {\n` +
+                `  make(): unknown {\n` +
+                `    const base = ${part};\n` +
+                `    return { ...base, action: "x" as const };\n` +
+                `  }\n` +
+                `}\n`,
+            ),
+          ).toEqual([HOST, "actions/y/built.ts:3 tapBinding false"]);
+          expect(judgedWith(built(`Object.assign(${part}, { action: "x" as const })`))).toEqual([
+            HOST,
+            "actions/y/built.ts:2 tapBinding false",
+          ]);
+          expect(judgedWith(built(`${part} as unknown as XHost`))).toEqual([
+            HOST,
+            "actions/y/built.ts:2 tapBinding false",
+          ]);
+          expect(
+            judgedWith(
+              `export class Built {\n` +
+                `  make(): unknown {\n` +
+                `    const base = ${part};\n` +
+                `    return base as unknown;\n` +
+                `  }\n` +
+                `}\n`,
+            ),
+          ).toEqual([HOST, "actions/y/built.ts:3 tapBinding false"]);
+          // A const assertion changes no shape: a whole literal of another shape still cannot stand behind the host.
+          expect(judgedWith(built(`${part} as const`))).toEqual([HOST]);
+        });
+
+        it("follows plumbing held under another name: a property holding a method", () => {
+          const forwarding =
+            `import { noteCameraKeyTap } from "../../note.js";\n` +
+            `export class Host {\n` +
+            `  readonly io = { action: "x" as const, tapBinding: this.forward };\n` +
+            `  private forward(settingKey: string): Promise<boolean> {\n` +
+            `    return this.tapBinding(settingKey);\n` +
+            `  }\n` +
+            `}\n`;
+
+          expect(judged({ ...X, "actions/x/host.ts": forwarding })).toEqual(["actions/x/host.ts:5 forward false"]);
+          expect(
+            judged({
+              ...X,
+              "actions/x/host.ts": forwarding.replace(
+                "    return this.tapBinding",
+                "    noteCameraKeyTap(settingKey);\n    return this.tapBinding",
+              ),
+            }),
+          ).toEqual(["actions/x/host.ts:6 forward true"]);
+        });
+
+        it("fails a send it cannot follow to a tap: nothing behind the io, plumbing that hands the key back, plumbing that taps nothing", () => {
+          const circular =
+            `import type { XHost, XIo } from "./types.js";\n` +
+            `export const makeIo = (host: XHost): XIo => {\n` +
+            `  const io: XIo = { dial: "x", tapBinding: (settingKey: string) => io.tapBinding(settingKey) };\n` +
+            `  void host;\n` +
+            `  return io;\n` +
+            `};\n`;
+          const silent = SURFACE.replace(
+            "host.tapBinding(settingKey)",
+            "Promise.resolve(settingKey.length > 0 && host !== undefined)",
+          );
+          const why = (through: string): string =>
+            `actions/x/mode.ts:6 turn: nothing that can stand behind io.tapBinding taps a key on the action's own sender${through}, so the note cannot be checked`;
+
+          // No plumbing at all, another action's alone, the surface with no host behind it, a cycle, and a dead end.
+          expect(unnoted(scanOf({ "actions/x/mode.ts": mode("XIo"), "actions/x/types.ts": TYPES }))).toEqual([why("")]);
+          expect(
+            unnoted(
+              scanOf({
+                "actions/x/mode.ts": mode("XIo"),
+                "actions/x/types.ts": TYPES,
+                "actions/x/other.ts": host("Other", "", NOTED),
+              }),
+            ),
+          ).toEqual([why("")]);
+          expect(unnoted(scanOf(X))).toEqual([why(" (followed through actions/x/surface.ts:4)")]);
+          expect(unnoted(scanOf({ ...X, "actions/x/surface.ts": circular }))).toEqual([
+            why(" (followed through actions/x/surface.ts:3)"),
+          ]);
+          expect(unnoted(scanOf({ ...X, "actions/x/surface.ts": silent }))).toEqual([
+            why(" (followed through actions/x/surface.ts:4)"),
+          ]);
+        });
       });
 
       it("passes a note that runs on every path to the tap: an early return before it, the tap nested after it", () => {
