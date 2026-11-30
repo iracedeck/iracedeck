@@ -77,6 +77,14 @@ async function post(path, body) {
 
 // ── Render ────────────────────────────────────────────────────────────────
 
+/**
+ * Whether a Pause sim request is in flight (#1759): one at a time, since a
+ * second click before the answer would read the same `simClockPaused` and ask
+ * for the same state again. Read by `renderTopbar`, so a state broadcast that
+ * lands mid-request cannot enable the button early.
+ */
+let simPauseInFlight = false;
+
 function renderTopbar() {
   if (!state.controller) return;
   $("connected-toggle").checked = state.controller.isConnected;
@@ -86,7 +94,7 @@ function renderTopbar() {
   // Pause sim (#1759): the button is the control's state, the status beside it
   // the pause rule's verdict, which follows the control 500 ms of ticks later.
   $("sim-pause").textContent = state.controller.simClockPaused ? "Resume sim" : "Pause sim";
-  $("sim-pause").disabled = state.controller.sessionClock !== true;
+  $("sim-pause").disabled = state.controller.sessionClock !== true || simPauseInFlight;
   $("sim-paused-status").textContent = state.controller.simPaused ? "sim paused" : "sim running";
   $("sim-paused-status").classList.toggle("paused", state.controller.simPaused === true);
 }
@@ -1063,10 +1071,10 @@ function wire() {
     post("/api/tick/once", {}).catch((err) => alert(err.message));
   });
 
-  // One request at a time: a second click before the answer would read the
-  // same `simClockPaused` and ask for the same state again. The route answers
-  // with the controller state, so the button flips from the reply itself.
-  let simPauseInFlight = false;
+  // One request at a time (`simPauseInFlight`). The reply sets only the clock
+  // state the button label reads: its `simPaused` is a snapshot from when the
+  // server handled the request, and a later broadcast may already carry the
+  // pause rule's newer verdict.
   $("sim-pause").addEventListener("click", () => {
     if (simPauseInFlight) return;
 
@@ -1074,7 +1082,7 @@ function wire() {
     $("sim-pause").disabled = true;
     post("/api/sim/pause", { paused: state.controller?.simClockPaused !== true })
       .then((next) => {
-        if (next && state.controller) state.controller = { ...state.controller, ...next };
+        if (next && state.controller) state.controller = { ...state.controller, simClockPaused: next.simClockPaused };
       })
       .catch((err) => alert(err.message))
       .finally(() => {
