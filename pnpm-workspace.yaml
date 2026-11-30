@@ -6,7 +6,7 @@ packages:
 saveExact: true
 
 # Every dependency with an install script is a decision (#1176, #1245); the
-# reasons are in .claude/rules/build-and-commit.md under "Dependency build scripts".
+# reasons are in .claude/rules/pnpm-and-dependencies.md under "Dependency build scripts".
 allowBuilds:
   ffmpeg-static: true
   esbuild: false
