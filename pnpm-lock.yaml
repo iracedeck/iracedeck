@@ -1263,9 +1263,6 @@ importers:
       '@iracedeck/persisted-file':
         specifier: workspace:*
         version: link:../persisted-file
-      '@iracedeck/settings':
-        specifier: workspace:*
-        version: link:../settings
     devDependencies:
       '@tsconfig/node22':
         specifier: 22.0.7
@@ -1490,9 +1487,6 @@ importers:
       '@iracedeck/persisted-file':
         specifier: workspace:*
         version: link:../persisted-file
-      '@iracedeck/settings':
-        specifier: workspace:*
-        version: link:../settings
       '@iracedeck/track-data':
         specifier: workspace:*
         version: link:../track-data

@@ -21,7 +21,6 @@
   "dependencies": {
     "@iracedeck/logger": "workspace:*",
     "@iracedeck/persisted-file": "workspace:*",
-    "@iracedeck/settings": "workspace:*",
     "@iracedeck/track-data": "workspace:*"
   },
   "devDependencies": {
