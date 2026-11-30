@@ -91,7 +91,7 @@ describe("trackOrderTapCount (#1840)", () => {
     expect(trackOrderTapCount(-3)).toBe(3);
   });
 
-  it("is capped, since each held tap keeps the camera-switch waiter ~100 ms", () => {
+  it("is capped, since each tap holds the key ~100 ms", () => {
     expect(MAX_TRACK_ORDER_TAPS_PER_TURN).toBe(5);
     expect(trackOrderTapCount(5)).toBe(5);
     expect(trackOrderTapCount(9)).toBe(MAX_TRACK_ORDER_TAPS_PER_TURN);

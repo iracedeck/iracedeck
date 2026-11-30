@@ -1,6 +1,6 @@
 /**
  * Replay Control dial — Track Order (#801): iRacing's Next Car / Previous Car
- * binding, one tap per rotate event, whatever its `ticks`. Camera Controls'
+ * binding, one tap per detent (#1840). Camera Controls'
  * Track Order rotation, and named after it (stored `track-order`; it was Car
  * until the maintainer's second test round, when nothing had shipped under
  * that value). A rotation mode of the dial surface
@@ -8,10 +8,16 @@
  * `docs/superpowers/specs/2026-10-12-issue-801-replay-control-dial-stepping.md`
  * ("Car", "The display").
  *
- * - **One tap per event**, not per detent: a keyboard tap holds the key for
- *   about 100 ms and a continued spin arrives as further events. The keys are
- *   the ones Camera Controls' Track Order dial and the keypad's car modes tap
- *   (`CAR_CYCLE_BINDING_KEYS`, V / Shift+V by default, SimHub roles included).
+ * - **One tap per detent, in one switch** (#1840): a turn of `ticks` detents
+ *   taps the binding `|ticks|` times, one after another inside its one
+ *   camera-switch waiter callback, so a fast spin moves as far as it turned.
+ *   A tap holds the key for about 100 ms, so a turn makes at most
+ *   `MAX_TRACK_ORDER_TAPS_PER_TURN` (`trackOrderTapCount`) and the camera
+ *   stops close to when the spin did; a longer spin arrives as further
+ *   events. The keys
+ *   are the ones Camera Controls' Track Order dial and the keypad's car modes
+ *   tap (`CAR_CYCLE_BINDING_KEYS`, V / Shift+V by default, SimHub roles
+ *   included).
  * - **A walk is cancelled first, and nothing else**: a camera switch in the
  *   middle of a Jump to Fastest Lap or Jump to Race Start walk would point
  *   its searches at another car. A record jump's run, a marker jump's or the
@@ -21,9 +27,9 @@
  *   jumps only, with no claim, so it takes no cursor and cancels nothing: the
  *   jump lands, its playback step runs, and the tap follows. A jump that
  *   starts meanwhile is waited for too.
- * - **One tap waits for the whole plugin.** A further turn meanwhile, on this
- *   dial or another, replaces it with its own direction, so however many
- *   events arrive during a jump the camera moves by one car. A camera key's
+ * - **One turn's taps wait for the whole plugin.** A further turn meanwhile,
+ *   on this dial or another, replaces them with its own, so however many
+ *   events arrive during a jump the camera moves by the last turn's detents. A camera key's
  *   press replaces it too, and is replaced by it. It waits for as
  *   long as the jump takes; it is dropped only at the ceiling #1276 puts on
  *   any jump's wait, when the dial that turned it has left the screen, or when
@@ -41,7 +47,7 @@
  *
  * The waiting is the engine's one camera-switch waiter since #1467
  * (`@iracedeck/replay-engine`'s `camera-switch-waiter.ts`), which every camera
- * switch of the key and the dial goes through; this mode hands it the tap,
+ * switch of the key and the dial goes through; this mode hands it the taps,
  * the dial's own jump reads, and the dial's on-screen check.
  *
  * It sends no replay command, so it passes no origin token and draws nothing
@@ -65,7 +71,11 @@
 import { carInWorld, findNearestCarOnTrack, type TelemetryData } from "@iracedeck/iracing-sdk";
 import { NO_CAR_IDX, requestCameraSwitch } from "@iracedeck/replay-engine";
 
-import { CAR_CYCLE_BINDING_KEY_LIST, CAR_CYCLE_BINDING_KEYS } from "../../shared/car-cycle-bindings.js";
+import {
+  CAR_CYCLE_BINDING_KEY_LIST,
+  CAR_CYCLE_BINDING_KEYS,
+  trackOrderTapCount,
+} from "../../shared/car-cycle-bindings.js";
 import type { DialNeighbours } from "../../shared/dial-box.js";
 import { carArraysTrusted, readingIsBlind } from "./replay-car-arrays.js";
 import { carNumberOf } from "./replay-car-numbers.js";
@@ -81,13 +91,20 @@ function describe(direction: CarDirection): string {
   return direction === "next" ? "next car" : "previous car";
 }
 
-/** Makes the switch: the car binding's tap. The waiter has interrupted a walk first. */
-async function tapCar(io: ReplayDialStepIo, direction: CarDirection): Promise<void> {
+/**
+ * Makes the switch: the car binding's `taps` taps, one after another, each
+ * awaited so no two overlap. The waiter has interrupted a walk first.
+ */
+async function tapCar(io: ReplayDialStepIo, direction: CarDirection, taps: number): Promise<void> {
   const key = CAR_CYCLE_BINDING_KEYS[direction];
-  const sent = await io.tapBinding(key);
 
-  io.logger.info(`Dial track order: ${describe(direction)}`);
-  io.logger.debug(`Dial track order: tapped ${key}, result: ${sent}`);
+  for (let tap = 1; tap <= taps; tap++) {
+    const sent = await io.tapBinding(key);
+
+    io.logger.debug(`Dial track order: tapped ${key} (${tap} of ${taps}), result: ${sent}`);
+  }
+
+  io.logger.info(`Dial track order: ${describe(direction)}${taps > 1 ? ` x${taps}` : ""}`);
 }
 
 /**
@@ -98,8 +115,8 @@ async function tapCar(io: ReplayDialStepIo, direction: CarDirection): Promise<vo
  * still on screen go with it. Resolves when the switch has gone out or been
  * dropped.
  */
-function requestCarTap(io: ReplayDialStepIo, direction: CarDirection, asked: string): Promise<void> {
-  return requestCameraSwitch(() => tapCar(io, direction), {
+function requestCarTap(io: ReplayDialStepIo, direction: CarDirection, taps: number, asked: string): Promise<void> {
+  return requestCameraSwitch(() => tapCar(io, direction, taps), {
     by: CURSOR_OWNER,
     label: "Dial track order",
     name: describe(direction),
@@ -129,7 +146,7 @@ export const trackOrderMode: ReplayDialMode<ReplayDialStepIo> = {
       return;
     }
 
-    return requestCarTap(io, direction, `ticks=${ticks}`);
+    return requestCarTap(io, direction, trackOrderTapCount(ticks), `ticks=${ticks}`);
   },
 
   view(_dial, io) {

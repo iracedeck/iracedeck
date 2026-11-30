@@ -56,12 +56,14 @@ export const CAR_CYCLE_BINDING_DEFAULTS: Readonly<Record<string, string>> = Obje
 
 /**
  * The most Next / Previous Car taps one dial turn makes (#1840). A Track
- * Order turn taps once per detent, in sequence inside its one camera-switch
- * waiter callback, but each tap holds the key for about 100 ms and the waiter
- * is busy until the last has gone out — every other camera switch of the
- * plugin, key or dial, waits behind it. A hard spin arriving as one event of
- * many detents is capped here so the camera never stalls for more than about
- * half a second; the rest of a long spin arrives as further events.
+ * Order turn taps once per detent, one after another inside its one
+ * camera-switch waiter callback, and each tap holds the key for about 100 ms,
+ * so a turn's taps take that long each to go out. A hard spin arriving as one
+ * event of many detents is capped here so its taps are done within about half
+ * a second and the camera stops close to when the spin did, rather than
+ * running on for seconds; the rest of a long spin arrives as further events.
+ * The waiter does not hold back another switch while the taps go out, so a
+ * turn made meanwhile sends its own alongside them.
  */
 export const MAX_TRACK_ORDER_TAPS_PER_TURN = 5;
 

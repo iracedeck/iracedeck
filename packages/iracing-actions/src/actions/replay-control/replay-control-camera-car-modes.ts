@@ -19,7 +19,13 @@
  * - **Clockwise lowers the number**, as on Camera Controls' dial (#884, #973):
  *   `#94 → #77`, `P4 → P3`, so a clockwise detent is the walk's `previous`.
  *   There is no `reverseRotation` here.
- * - **One switch per event**, whatever its `ticks`, through the engine's one
+ * - **One car per detent, one switch per event** (#1840): a turn of `ticks`
+ *   detents walks `|ticks|` cars in one computation (the walks' `steps`), so
+ *   a fast spin moves as far as it turned, and sends ONE switch — the camera
+ *   car changes only after a sim tick, so several single-step sends would all
+ *   land on the same neighbour. The box's neighbours stay one detent either
+ *   way: they preview a detent, and a turn's count is not known when the box
+ *   is drawn. The switch goes through the engine's one
  *   camera-switch waiter (`requestCameraSwitch`), as a Track Order turn goes:
  *   it interrupts a lap walk searching on the camera's car (the walk puts the
  *   replay back first, #1428 / #1435) and nothing else, goes out at once on a
@@ -147,8 +153,9 @@ export const carNumberMode: ReplayDialMode<ReplayDialStepIo> = {
 
   rotate(ticks, _dial, io) {
     const direction = carStepDirection(ticks);
+    const steps = Math.abs(ticks);
     const name = `${direction} car by number`;
-    const asked = carNumberStepTarget(io.telemetry(), io.sessionInfo(), direction);
+    const asked = carNumberStepTarget(io.telemetry(), io.sessionInfo(), direction, steps);
 
     // With no telemetry, or no car to step to, the turn would send nothing:
     // nothing is asked of the waiter, so it never replaces a switch waiting
@@ -163,7 +170,7 @@ export const carNumberMode: ReplayDialMode<ReplayDialStepIo> = {
     return requestCarStep(io, { by: CAR_NUMBER_OWNER, label: CAR_NUMBER_LABEL, name, asked: `ticks=${ticks}` }, () => {
       // The keys' step (#1806), from the camera car when the switch goes out, not at the turn.
       const telemetry = io.telemetry();
-      const target = carNumberStepTarget(telemetry, io.sessionInfo(), direction);
+      const target = carNumberStepTarget(telemetry, io.sessionInfo(), direction, steps);
 
       if ("miss" in target) {
         io.logger.debug(`${CAR_NUMBER_LABEL}: ${target.miss}, nothing sent (camera car ${cameraCarIdx(telemetry)})`);
@@ -228,6 +235,32 @@ function raceOrder(io: ReplayDialStepIo, telemetry: TelemetryData | null): reado
   return resolveRaceOrder(io.racePositions(), telemetry?.CarIdxPosition);
 }
 
+/** Where a Position step lands: the car at the target position, or why there is none. */
+type PositionStep = { readonly carNumberRaw: number; readonly position: number } | "untrusted" | "no-car";
+
+/**
+ * The car a Position turn of `steps` detents lands on, from the camera car in
+ * `telemetry`: `untrusted` where the race order is not the replay's
+ * (`carArraysTrusted`), `no-car` where the walk has no car to go to — no
+ * order, the camera car the only ranked car, a walk back round to it, or a
+ * target with no car number.
+ */
+function positionStep(
+  io: ReplayDialStepIo,
+  telemetry: TelemetryData | null,
+  direction: CarCycleDirection,
+  steps: number,
+): PositionStep {
+  if (!carArraysTrusted(io, telemetry)) return "untrusted";
+
+  const order = raceOrder(io, telemetry);
+  const target = computeRacePositionTarget(walkCarIdx(telemetry), order, direction, steps);
+  const carNumberRaw =
+    target === null || order === null ? null : carNumberRawAtPosition(order, io.sessionInfo(), target.targetPosition);
+
+  return target === null || carNumberRaw === null ? "no-car" : { carNumberRaw, position: target.targetPosition };
+}
+
 /** Position (`race-position`): the camera to the next or previous car in the race order. */
 export const racePositionMode: ReplayDialMode<ReplayDialStepIo> = {
   label: "POS",
@@ -236,7 +269,9 @@ export const racePositionMode: ReplayDialMode<ReplayDialStepIo> = {
 
   rotate(ticks, _dial, io) {
     const direction = carStepDirection(ticks);
+    const steps = Math.abs(ticks);
     const name = `${direction} car by position`;
+
     const position = io.position();
 
     // Asked where nothing is under way, the reading says whether the order is
@@ -252,30 +287,23 @@ export const racePositionMode: ReplayDialMode<ReplayDialStepIo> = {
     }
 
     return requestCarStep(io, { by: POSITION_OWNER, label: POSITION_LABEL, name, asked: `ticks=${ticks}` }, () => {
+      // From the camera car when the switch goes out, not at the turn.
       const telemetry = io.telemetry();
+      const target = positionStep(io, telemetry, direction, steps);
 
-      if (!carArraysTrusted(io, telemetry)) {
+      if (target === "untrusted") {
         io.logger.debug(`${POSITION_LABEL}: the race order is not the replay's where the replay landed, nothing sent`);
 
         return;
       }
 
-      // From the camera car when the switch goes out, not at the turn.
-      const camCarIdx = walkCarIdx(telemetry);
-      const order = raceOrder(io, telemetry);
-      const target = computeRacePositionTarget(camCarIdx, order, direction);
-      const carNumberRaw =
-        target === null || order === null
-          ? null
-          : carNumberRawAtPosition(order, io.sessionInfo(), target.targetPosition);
-
-      if (target === null || carNumberRaw === null) {
-        io.logger.debug(`${POSITION_LABEL}: no car to switch to, nothing sent (camera car ${camCarIdx})`);
+      if (target === "no-car") {
+        io.logger.debug(`${POSITION_LABEL}: no car to switch to, nothing sent (camera car ${walkCarIdx(telemetry)})`);
 
         return;
       }
 
-      switchTo(io, POSITION_LABEL, `${name}, P${target.targetPosition}`, carNumberRaw);
+      switchTo(io, POSITION_LABEL, `${name}, P${target.position}`, target.carNumberRaw);
     });
   },
 

@@ -147,12 +147,35 @@ describe("the camera-car modes (#1448)", () => {
       expect(switched(io)).toEqual([raw]);
     });
 
-    it("switches by one car per event whatever its ticks", async () => {
+    it.each<[string, number, number]>([
+      ["two detents clockwise from #12: #3, then round to #94", 2, 94],
+      ["two detents counter-clockwise from #12: #042, then #77", -2, 77],
+      ["four detents counter-clockwise from #12: round to #3", -4, 3],
+    ])("walks one car per detent in one switch (#1840): %s", async (_name, ticks, raw) => {
+      const io = fieldIo(2);
+
+      await carNumberMode.rotate(ticks, carNumberDial, io);
+
+      expect(switched(io)).toEqual([raw]);
+      expect(requestCameraSwitch).toHaveBeenCalledOnce();
+    });
+
+    it("asks nothing of the waiter for a turn that walks back round to the camera car (#1840)", async () => {
       const io = fieldIo(2);
 
       await carNumberMode.rotate(5, carNumberDial, io);
 
-      expect(switched(io)).toEqual([3]);
+      expect(io.switchToCarNumber).not.toHaveBeenCalled();
+      expect(requestCameraSwitch).not.toHaveBeenCalled();
+    });
+
+    it("enters the field at an end from the pace car, and the rest of the detents follow (#1840)", async () => {
+      const io = fieldIo(0);
+
+      // Counter-clockwise is the walk's next: #3 first, then #12.
+      await carNumberMode.rotate(-2, carNumberDial, io);
+
+      expect(switched(io)).toEqual([12]);
     });
 
     it("sends nothing with no other car to go to, and says so at debug", async () => {
@@ -175,7 +198,7 @@ describe("the camera-car modes (#1448)", () => {
 
       // Asked at the turn whether there is a car to step to, then for the step itself as the switch goes out.
       expect(carNumberStepTarget).toHaveBeenCalledTimes(2);
-      expect(carNumberStepTarget).toHaveBeenLastCalledWith(tick(2), SESSION_INFO, "next");
+      expect(carNumberStepTarget).toHaveBeenLastCalledWith(tick(2), SESSION_INFO, "next", 1);
       expect(switched(io)).toEqual([3042]);
     });
 
@@ -240,6 +263,28 @@ describe("the camera-car modes (#1448)", () => {
       await racePositionMode.rotate(ticks, positionDial, io);
 
       expect(switched(io)).toEqual([raw]);
+    });
+
+    it.each<[string, number, number, number]>([
+      ["two detents clockwise from P2: P1, then round to last place, P5", 4, 2, 77],
+      ["two detents counter-clockwise from P2: P3, then P4", 4, -2, 94],
+      ["four detents counter-clockwise from P2: round to the leader", 4, -4, 12],
+      ["two detents counter-clockwise from the unranked pace car: the leader, then P2", 0, -2, 3042],
+    ])("walks one position per detent in one switch (#1840): %s", async (_name, camCarIdx, ticks, raw) => {
+      const io = fieldIo(camCarIdx);
+
+      await racePositionMode.rotate(ticks, positionDial, io);
+
+      expect(switched(io)).toEqual([raw]);
+      expect(requestCameraSwitch).toHaveBeenCalledOnce();
+    });
+
+    it("sends nothing for a turn that walks back round to the camera car (#1840)", async () => {
+      const io = fieldIo(4);
+
+      await racePositionMode.rotate(5, positionDial, io);
+
+      expect(io.switchToCarNumber).not.toHaveBeenCalled();
     });
 
     it("steps past a position nobody holds", async () => {

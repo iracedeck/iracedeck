@@ -8,6 +8,7 @@ import {
 } from "@iracedeck/replay-engine/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { MAX_TRACK_ORDER_TAPS_PER_TURN } from "../../shared/car-cycle-bindings.js";
 import { ReplayControlDialSettings } from "./replay-control-dial-settings.js";
 import { neighbourNumbers, trackOrderMode, trackOrderNeighbours } from "./replay-control-track-order-mode.js";
 import { fakeStepIo } from "./replay-dial-step-io.test-support.js";
@@ -49,18 +50,55 @@ describe("trackOrderMode", () => {
   });
 
   describe("on a quiet replay", () => {
-    it.each<[number, string]>([
-      [1, NEXT],
-      [5, NEXT],
-      [-1, PREVIOUS],
-      [-12, PREVIOUS],
-    ])("taps one binding per event whatever the ticks: %i → %s", async (ticks, key) => {
+    it.each<[number, string, number]>([
+      [1, NEXT, 1],
+      [3, NEXT, 3],
+      [-1, PREVIOUS, 1],
+      [-2, PREVIOUS, 2],
+    ])("taps the binding once per detent (#1840): %i → %s ×%i", async (ticks, key, taps) => {
       const io = fakeStepIo();
 
       await trackOrderMode.rotate(ticks, dial, io);
 
-      expect(io.tapBinding).toHaveBeenCalledExactlyOnceWith(key);
+      expect(io.tapBinding.mock.calls).toEqual(Array.from({ length: taps }, () => [key]));
       expect(io.waitForJumpsToSettle).not.toHaveBeenCalled();
+    });
+
+    it.each<[number, string]>([
+      [5, NEXT],
+      [9, NEXT],
+      [-12, PREVIOUS],
+    ])("caps a turn's taps at MAX_TRACK_ORDER_TAPS_PER_TURN: %i → %s", async (ticks, key) => {
+      const io = fakeStepIo();
+
+      await trackOrderMode.rotate(ticks, dial, io);
+
+      expect(io.tapBinding.mock.calls).toEqual(Array.from({ length: MAX_TRACK_ORDER_TAPS_PER_TURN }, () => [key]));
+    });
+
+    it("makes a turn's taps one after another inside its one switch, never overlapping", async () => {
+      const io = fakeStepIo();
+      const pending: Array<() => void> = [];
+
+      io.tapBinding.mockImplementation(() => new Promise<boolean>((resolve) => pending.push(() => resolve(true))));
+
+      const turn = trackOrderMode.rotate(3, dial, io);
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(io.tapBinding).toHaveBeenCalledOnce();
+      expect(vi.mocked(requestCameraSwitch)).toHaveBeenCalledOnce();
+
+      pending[0]();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(io.tapBinding).toHaveBeenCalledTimes(2);
+
+      pending[1]();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(io.tapBinding).toHaveBeenCalledTimes(3);
+
+      pending[2]();
+      await turn;
+      expect(io.tapBinding).toHaveBeenCalledTimes(3);
     });
 
     it("interrupts a camera walk before it taps, and sends no replay command (#1428 / #1435)", async () => {
@@ -112,9 +150,10 @@ describe("trackOrderMode", () => {
       // What it hands over: its send, the dial's own jump reads, its on-screen check, and its logger.
       const [[sendTap, turn]] = calls;
 
-      expect(io.tapBinding).toHaveBeenCalledExactlyOnceWith(PREVIOUS);
+      // Two detents: two taps, inside the one switch the waiter was asked for.
+      expect(io.tapBinding.mock.calls).toEqual([[PREVIOUS], [PREVIOUS]]);
       await sendTap();
-      expect(io.tapBinding).toHaveBeenLastCalledWith(PREVIOUS);
+      expect(io.tapBinding.mock.calls).toEqual([[PREVIOUS], [PREVIOUS], [PREVIOUS], [PREVIOUS]]);
 
       expect(turn.logger).toBe(io.logger);
       jumps.underWay = true;
