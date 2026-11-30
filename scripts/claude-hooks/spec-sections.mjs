@@ -327,8 +327,11 @@ function withoutInertBlocks(text) {
         !comment &&
         !quoted &&
         (deep
-          ? quote.depth > 0
-            ? sameQuote
+          ? // Indented code cannot interrupt a paragraph, so a deep line continues one
+            // at its depth or deeper, its missing markers lazily omitted
+            // (CodeRabbit on #1820: `- > > a` / `  >     code`), but starts none.
+            quote.depth > 0
+            ? paragraph && quote.depth <= paragraphDepth
             : paragraph
           : !ATX_HEADING.test(body) &&
             !THEMATIC_BREAK.test(body) &&
@@ -339,9 +342,11 @@ function withoutInertBlocks(text) {
             // paragraph's text (#1820 second read, an overruled decline); and only in
             // the paragraph's own quote.
             !(sameQuote && !markers && indent.length >= (items.at(-1) ?? 0) && SETEXT_UNDERLINE.test(body)));
-      // A line outside any quote that continues a quoted paragraph is that
-      // paragraph's lazy text, so the paragraph keeps its depth.
-      if (!(paragraph && wasParagraph && quote.depth === 0)) paragraphDepth = quote.depth;
+      // A line with fewer quote markers that continues a quoted paragraph is
+      // that paragraph's lazy text, so the paragraph keeps its depth; a list
+      // marker starts a paragraph of its own, at its own depth (CodeRabbit on
+      // #1820: `- > a` / `- b` / `  ===` underlines `b`).
+      if (!(paragraph && wasParagraph && !markers && quote.depth < paragraphDepth)) paragraphDepth = quote.depth;
     }
   }
   return kept.join("\n");

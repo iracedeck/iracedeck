@@ -421,6 +421,19 @@ describe("the required sections", () => {
           [HEADER, "# T", "## Out of scope", "- item\n  >     code\nx\n  ~~~text\n## Testing\n  ~~~"].join("\n\n"),
         ),
       ).toEqual([TESTING]);
+      // A deep line with fewer markers continues the nested quote's paragraph lazily, so `x` does too and
+      // the item stays open; a new list item's text is a paragraph of its own, which `  ===` underlines,
+      // so `x` ends the list (CodeRabbit on #1820).
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- > > a\n  >     code\nx\n  ~~~text\n## Testing\n  ~~~"].join("\n\n"),
+        ),
+      ).toEqual([]);
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- > a\n- b\n  ===\nx\n  ~~~text\n## Testing\n  ~~~"].join("\n\n"),
+        ),
+      ).toEqual([TESTING]);
       // ...while quoted paragraph text is continued lazily, and the item and its fence stay open.
       expect(
         missingSpecParts(
