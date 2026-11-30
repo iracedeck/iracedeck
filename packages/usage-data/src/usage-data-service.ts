@@ -256,6 +256,10 @@ function samePreviewKey(a: PreviewKey, b: PreviewKey): boolean {
 
 const UNREADABLE = Symbol("unreadable");
 
+/** The debug line when a pending erase could not be written, so its request waits. */
+const ERASE_NOT_WRITTEN =
+  "Usage data: the pending erase could not be written to the usage file; the erase is not sent until it is";
+
 function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -846,10 +850,16 @@ class Service implements UsageDataService {
       this.state.installId = this.enabledSetting ? this.mintId() : null;
       this.applyCollecting();
       this.logger.debug(`Usage data: erase of ${ids.length} install ids queued`);
-      this.persist();
+
       // On disk before the request goes: the store debounces, and a kill in
       // between would leave the old id and its queue there without the erase.
-      this.landWrite();
+      // A write that did not land sends nothing: the erase stays pending in
+      // memory and the next check writes it first.
+      if (!this.landState()) {
+        this.logger.debug(ERASE_NOT_WRITTEN);
+
+        return;
+      }
 
       await this.exclusive(() => this.sendPendingErase());
     } catch (error: unknown) {
@@ -908,6 +918,15 @@ class Service implements UsageDataService {
 
       // No request during a session (author's call, §5.6).
       if (this.capture.openSession !== null) return;
+
+      // A pending erase goes only once it is on disk (an earlier write may
+      // have failed): sent first and lost to a kill, the next start would not
+      // know it was asked for. Nothing is sent this time when it cannot be.
+      if (this.state.pendingErase.length > 0 && !this.landState()) {
+        this.logger.debug(ERASE_NOT_WRITTEN);
+
+        return;
+      }
 
       await this.sendPendingErase();
 
@@ -1178,9 +1197,12 @@ class Service implements UsageDataService {
     return preview;
   }
 
-  /** Hand the state to the store (debounced by it). Only while running: an inactive run never writes. */
-  private persist(): void {
-    if (this.phase !== "running" || this.store === null) return;
+  /**
+   * Hand the state to the store (debounced by it). Only while running: an
+   * inactive run never writes. Whether the store took it; never throws.
+   */
+  private persist(): boolean {
+    if (this.phase !== "running" || this.store === null) return false;
 
     if (this.collecting()) {
       this.state.today = this.recorder.aggregate;
@@ -1191,22 +1213,37 @@ class Service implements UsageDataService {
       this.state.openSession = null;
     }
 
+    let saved = true;
+
     try {
       this.store.save(serializeUsageFile(this.state) as unknown as Record<string, unknown>);
     } catch (error: unknown) {
+      saved = false;
       this.logger.debug(`Usage data: saving the usage file failed: ${describeError(error)}`);
     }
 
     this.recorder.markClean();
     this.lastPersistAt = this.elapsed.now();
+
+    return saved;
   }
 
-  /** Land the store's debounced write now, synchronously. Never throws. */
-  private landWrite(): void {
+  /**
+   * Write the state and land it now, synchronously: whether both the store's
+   * save and its synchronous flush went through without throwing. Never
+   * throws. What an erase request waits for (see {@link erase}).
+   */
+  private landState(): boolean {
+    if (!this.persist() || this.store === null) return false;
+
     try {
-      this.store?.flushSync();
+      this.store.flushSync();
+
+      return true;
     } catch (error: unknown) {
       this.logger.debug(`Usage data: writing the usage file failed: ${describeError(error)}`);
+
+      return false;
     }
   }
 

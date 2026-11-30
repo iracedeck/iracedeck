@@ -1421,6 +1421,94 @@ describe("opt-out, reset and delete (§5.7)", () => {
     expect(flushes).toContainEqual({ pendingErase: [ID_A], requests: 0 });
   });
 
+  it("Delete erases the id of a last sent envelope whose stored id was corrupt, beside the one minted since", async () => {
+    const lastSent = {
+      date: YESTERDAY,
+      envelope: { schema: 1, installReports: [aSealedReport("2026-11-28", ID_A)], sessionReports: [] },
+    };
+    const h = harness({
+      settings: ON,
+      rawFile: { ...stateFile({ lastSent }), installId: "not-a-uuid" },
+    });
+
+    await h.start();
+
+    const minted = h.file().installId;
+
+    expect(minted).not.toBeNull();
+    expect(minted).not.toBe(ID_A);
+
+    await h.usage.service.erase();
+
+    expect(h.fetch.erases()).toHaveLength(1);
+    expect([...h.fetch.erases()[0]].sort()).toEqual([ID_A, minted].sort());
+    expect(h.lines.some((line) => line.includes("kept as retired for Delete my data: 1"))).toBe(true);
+  });
+
+  describe("an erase whose state cannot be written", () => {
+    /** A memory store whose writes fail while `failing` says so: on save, or on the synchronous flush. */
+    function failingStore(file: Record<string, unknown>, failOn: "save" | "flushSync") {
+      const base = createMemorySettingsStore(file);
+      const control = { failing: false };
+      const store = {
+        ...base,
+        save: (settings: Record<string, unknown>) => {
+          if (control.failing && failOn === "save") throw new Error("EPERM: the file is locked");
+
+          base.save(settings);
+        },
+        flushSync: () => {
+          if (control.failing && failOn === "flushSync") throw new Error("EPERM: the file is locked");
+        },
+      };
+
+      return { store, control };
+    }
+
+    it.each(["save", "flushSync"] as const)(
+      "Delete sends nothing when its %s fails, keeps the erase pending, and sends it once a write lands",
+      async (failOn) => {
+        const { store, control } = failingStore(stateFile({ installId: ID_A }), failOn);
+        const h = harness({ settings: ON, store });
+
+        await h.start();
+        control.failing = true;
+        await h.usage.service.erase();
+
+        expect(h.fetch.requests).toHaveLength(0);
+        expect((await h.usage.service.preview()).status.erasePending).toBe(true);
+        expect(h.lines.some((line) => line.includes("the erase is not sent until it is"))).toBe(true);
+
+        // The scheduled retry writes first too, and sends only once that lands.
+        await h.firstCheck();
+        expect(h.fetch.requests).toHaveLength(0);
+
+        control.failing = false;
+        await h.advance(SEND_CHECK_INTERVAL_MS);
+        expect(h.fetch.erases()).toEqual([[ID_A]]);
+        expect(h.file().pendingErase).toEqual([]);
+      },
+    );
+
+    it.each(["save", "flushSync"] as const)(
+      "a pending erase found at start is not sent while its %s fails",
+      async (failOn) => {
+        const { store, control } = failingStore(stateFile({ installId: ID_A, pendingErase: [ID_C] }), failOn);
+        const h = harness({ settings: ON, store });
+
+        await h.start();
+        control.failing = true;
+        await h.firstCheck();
+
+        expect(h.fetch.requests).toHaveLength(0);
+
+        control.failing = false;
+        await h.advance(SEND_CHECK_INTERVAL_MS);
+        expect(h.fetch.erases()).toEqual([[ID_C]]);
+      },
+    );
+  });
+
   it("Delete drops the open session: only what is observed after it is captured", async () => {
     const h = harness({ settings: ON, file: { installId: ID_A } });
 
