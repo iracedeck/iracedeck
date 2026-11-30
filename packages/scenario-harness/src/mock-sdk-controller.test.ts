@@ -796,8 +796,13 @@ describe("MockSDKController", () => {
         controller.mutateTelemetry({ IsReplayPlaying: false });
         log.length = 0;
 
-        while (controller.getReplayState().inReplay) tickFor(controller, 100);
+        // Bounded, so a regressed exit fails here instead of spinning: the grace
+        // ends within REPLAY_EXIT_GRACE_MS, twice that is the most this waits.
+        for (let waited = 0; controller.getReplayState().inReplay && waited < 2 * REPLAY_EXIT_GRACE_MS; waited += 100) {
+          tickFor(controller, 100);
+        }
 
+        expect(controller.getReplayState().inReplay).toBe(false);
         expect(log).toEqual(["tick 2"]);
 
         tickFor(controller, SIM_PAUSE_THRESHOLD_MS - 100);
