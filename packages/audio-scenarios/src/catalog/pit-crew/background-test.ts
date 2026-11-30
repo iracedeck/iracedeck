@@ -26,8 +26,17 @@
  * the caller restore bus volumes that were temporarily forced for the
  * preview (e.g. when the Race Engineer master gate would otherwise hold
  * Background at 0).
+ *
+ * A paused sim (issue #1759) ends the built-in frame at the pause edge: its
+ * timer is cleared, its ambient bed and any tick still sounding are stopped,
+ * no closing tick plays, and the preview completes, so `onComplete` releases
+ * the Background-bus bypass as at any other end. `registerPitCrew` subscribes
+ * that stop through {@link registerBackgroundTestPauseStop}. The voice's own
+ * frame is a fire on the engine's Voice bus, which the scheduler's pause cut
+ * ends. A press while paused still plays: only the edge cuts.
  */
 import { AudioChannel, getAudio } from "@iracedeck/audio-service";
+import type { IEventBus, SimEventOf } from "@iracedeck/event-bus";
 
 import { DEFAULT_FRAME } from "../../dsl.js";
 import {
@@ -56,6 +65,13 @@ export type BackgroundTestOutcome = "voice-frame" | "built-in" | "busy" | "in-fl
 
 let testInFlight = false;
 let testTimer: ReturnType<typeof setTimeout> | null = null;
+/**
+ * The built-in frame playing now — its switches and the press's `finish` —
+ * so a pause can end it as its timer would, minus the closing tick (#1759).
+ */
+let builtInFrame: { finish: () => void; beeps: boolean; ambience: boolean } | null = null;
+/** The bus the pause stop is subscribed on, and how to leave it (#1759). */
+let pauseSubscription: { bus: IEventBus; unsubscribe: () => void } | null = null;
 
 /**
  * @param options The user's frame switches (`getFrameOptions` in the
@@ -118,8 +134,10 @@ function playBuiltInFrame(finish: () => void, { beeps, ambience }: FrameOptions)
 
   if (ambience) audio.playOnChannel(AudioChannel.Ambient, AMBIENT_LOOP, true);
 
+  builtInFrame = { finish, beeps, ambience };
   testTimer = setTimeout(() => {
     testTimer = null;
+    builtInFrame = null;
 
     if (ambience) audio.stopChannel(AudioChannel.Ambient);
 
@@ -127,6 +145,56 @@ function playBuiltInFrame(finish: () => void, { beeps, ambience }: FrameOptions)
 
     finish();
   }, TEST_DURATION_MS);
+}
+
+/**
+ * The pause edge (#1759): end a built-in frame now — timer cleared, its
+ * channels stopped, no closing tick — and complete the press, so its
+ * `onComplete` runs exactly once and the in-flight flag clears. Nothing to do
+ * for a voice-frame preview or none.
+ */
+function stopBuiltInFrameForPause(): void {
+  const frame = builtInFrame;
+
+  if (frame === null || testTimer === null) return;
+
+  clearTimeout(testTimer);
+  testTimer = null;
+  builtInFrame = null;
+
+  try {
+    const audio = getAudio();
+
+    if (frame.ambience) audio.stopChannel(AudioChannel.Ambient);
+
+    // The opening tick may still be sounding when the pause lands just after
+    // the press; this frame plays it, so this frame stops it.
+    if (frame.beeps) audio.stopChannel(AudioChannel.SFX);
+  } finally {
+    // Whatever the audio layer did, the press is over: the flag and the
+    // Background-bus bypass must not outlive it.
+    frame.finish();
+  }
+}
+
+function handlePauseChanged(ev: SimEventOf<"sim.pauseChanged">): void {
+  if (ev.data.to) stopBuiltInFrameForPause();
+}
+
+/**
+ * Subscribe the built-in frame's pause stop (#1759) to `bus`'s
+ * `sim.pauseChanged`. Called by `registerPitCrew` beside the engines'
+ * registrations, and like theirs the subscription lives as long as the
+ * process. Idempotent for the same bus. Unlike the engines it does not throw
+ * for a different bus: it moves the one subscription there, since this module
+ * holds no bus-bound state and a press is one per process whatever bus
+ * reports the pause.
+ */
+export function registerBackgroundTestPauseStop(bus: IEventBus): void {
+  if (pauseSubscription?.bus === bus) return;
+
+  pauseSubscription?.unsubscribe();
+  pauseSubscription = { bus, unsubscribe: bus.subscribe("sim.pauseChanged", handlePauseChanged) };
 }
 
 /**
@@ -148,14 +216,22 @@ export function _resetBackgroundTest(): void {
   }
 
   testInFlight = false;
+  builtInFrame = null;
+  pauseSubscription?.unsubscribe();
+  pauseSubscription = null;
 }
 
 /**
  * This file's module state, for the Telemetry Snapshot (issue #1387): whether
  * a Background Test preview is in flight, and whether it is the built-in
  * fallback frame whose timer is running (the voice's own frame plays through
- * the engine and shows on its Voice bus instead). A pure read.
+ * the engine and shows on its Voice bus instead), and whether the pause stop
+ * is subscribed (`pauseStopRegistered`, #1759). A pure read.
  */
-export function readBackgroundTestDebugState(): { testInFlight: boolean; builtInFramePlaying: boolean } {
-  return { testInFlight, builtInFramePlaying: testTimer !== null };
+export function readBackgroundTestDebugState(): {
+  testInFlight: boolean;
+  builtInFramePlaying: boolean;
+  pauseStopRegistered: boolean;
+} {
+  return { testInFlight, builtInFramePlaying: testTimer !== null, pauseStopRegistered: pauseSubscription !== null };
 }

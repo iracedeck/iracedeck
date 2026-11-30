@@ -1,6 +1,13 @@
+import type { IEventBus, SimEventOf } from "@iracedeck/event-bus";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { _resetBackgroundTest, isBackgroundTestInFlight, playBackgroundTest } from "./background-test.js";
+import {
+  _resetBackgroundTest,
+  isBackgroundTestInFlight,
+  playBackgroundTest,
+  readBackgroundTestDebugState,
+  registerBackgroundTestPauseStop,
+} from "./background-test.js";
 
 const hoisted = await vi.hoisted(async () => {
   const { createFakeAudio } = await import("@iracedeck/audio-service/testing");
@@ -8,7 +15,7 @@ const hoisted = await vi.hoisted(async () => {
   const { playOnChannel, stopChannel } = audio;
   const getAudio = vi.fn(() => audio);
 
-  return { playOnChannel, stopChannel, getAudio };
+  return { audio, playOnChannel, stopChannel, getAudio };
 });
 
 vi.mock("@iracedeck/audio-service", () => ({
@@ -41,6 +48,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   hoisted.playOnChannel.mockClear();
   hoisted.stopChannel.mockClear();
+  hoisted.getAudio.mockClear();
+  hoisted.getAudio.mockImplementation(() => hoisted.audio);
   engine.playFramePreview.mockReset().mockReturnValue("no-frame");
   engine.initialized.value = false;
 });
@@ -240,5 +249,147 @@ describe("playBackgroundTest — the active voice's frame (issue #1124)", () => 
     expect(playBackgroundTest()).toBe("built-in");
     expect(engine.playFramePreview).not.toHaveBeenCalled();
     expect(hoisted.playOnChannel).toHaveBeenCalledWith(SFX, TICK_OPEN);
+  });
+});
+
+/** A recording bus: `sim.pauseChanged` handlers, called directly. */
+function makeBus(): IEventBus & { pause: (to: boolean) => void; handlerCount: () => number } {
+  const handlers = new Set<(ev: SimEventOf<"sim.pauseChanged">) => void>();
+  const subscribe = vi.fn((name: string, handler: (ev: SimEventOf<"sim.pauseChanged">) => void) => {
+    if (name === "sim.pauseChanged") handlers.add(handler);
+
+    return () => {
+      handlers.delete(handler);
+    };
+  });
+
+  return {
+    subscribe,
+    unsubscribe: vi.fn(),
+    publish: vi.fn(),
+    pause(to: boolean) {
+      const ev = { event: "sim.pauseChanged", timestamp: 0, telemetry: null, data: { from: !to, to } };
+
+      for (const h of Array.from(handlers)) h(ev as SimEventOf<"sim.pauseChanged">);
+    },
+    handlerCount: () => handlers.size,
+  } as unknown as IEventBus & { pause: (to: boolean) => void; handlerCount: () => number };
+}
+
+// Issue #1759: the built-in frame plays outside the engine, so it ends itself
+// at the pause edge; the voice's own frame is the scheduler's to cut.
+describe("a paused sim", () => {
+  let bus: ReturnType<typeof makeBus>;
+
+  beforeEach(() => {
+    bus = makeBus();
+    registerBackgroundTestPauseStop(bus);
+  });
+
+  it("ends the built-in frame: the bed and the tick stop, no closing tick, the flag clears, onComplete once", () => {
+    const onComplete = vi.fn();
+    expect(playBackgroundTest(onComplete)).toBe("built-in");
+    hoisted.playOnChannel.mockClear();
+
+    vi.advanceTimersByTime(800);
+    bus.pause(true);
+
+    expect(hoisted.stopChannel).toHaveBeenCalledWith(AMBIENT);
+    expect(hoisted.stopChannel).toHaveBeenCalledWith(SFX);
+    expect(isBackgroundTestInFlight()).toBe(false);
+    expect(readBackgroundTestDebugState()).toMatchObject({ testInFlight: false, builtInFramePlaying: false });
+    expect(onComplete).toHaveBeenCalledTimes(1);
+
+    // The timer is gone: no closing tick and no second completion later.
+    vi.advanceTimersByTime(TEST_DURATION_MS * 2);
+    expect(hoisted.playOnChannel).not.toHaveBeenCalled();
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it("with ambience off, stops only the tick channel", () => {
+    playBackgroundTest(undefined, { beeps: true, ambience: false });
+
+    bus.pause(true);
+
+    expect(hoisted.stopChannel).toHaveBeenCalledExactlyOnceWith(SFX);
+  });
+
+  it("with beeps off, stops only the bed", () => {
+    playBackgroundTest(undefined, { beeps: false, ambience: true });
+
+    bus.pause(true);
+
+    expect(hoisted.stopChannel).toHaveBeenCalledExactlyOnceWith(AMBIENT);
+  });
+
+  it("a press after the pause plays, and a later pause ends it too", () => {
+    bus.pause(true);
+    const onComplete = vi.fn();
+
+    expect(playBackgroundTest(onComplete)).toBe("built-in");
+    expect(hoisted.playOnChannel).toHaveBeenCalledWith(SFX, TICK_OPEN);
+
+    // The paused sim's next edge is a resume, which ends nothing.
+    bus.pause(false);
+    expect(onComplete).not.toHaveBeenCalled();
+
+    bus.pause(true);
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing with no preview playing", () => {
+    bus.pause(true);
+
+    expect(hoisted.stopChannel).not.toHaveBeenCalled();
+    expect(hoisted.playOnChannel).not.toHaveBeenCalled();
+  });
+
+  it("leaves a voice-frame preview to the engine, which cuts it as a Voice-bus fire", () => {
+    engine.initialized.value = true;
+    engine.playFramePreview.mockReturnValue("playing");
+    const onComplete = vi.fn();
+    playBackgroundTest(onComplete);
+
+    bus.pause(true);
+
+    expect(hoisted.stopChannel).not.toHaveBeenCalled();
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(isBackgroundTestInFlight()).toBe(true);
+  });
+
+  it("completes the press even when the audio layer throws on the stop", () => {
+    const onComplete = vi.fn();
+    playBackgroundTest(onComplete);
+    hoisted.getAudio.mockImplementationOnce(() => {
+      throw new Error("Audio service not initialized");
+    });
+
+    expect(() => bus.pause(true)).toThrow("Audio service not initialized");
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(isBackgroundTestInFlight()).toBe(false);
+  });
+
+  it("subscribes once per bus, moves to a different bus, and a reset unsubscribes", () => {
+    registerBackgroundTestPauseStop(bus);
+
+    expect(bus.subscribe).toHaveBeenCalledTimes(1);
+    expect(bus.handlerCount()).toBe(1);
+    expect(readBackgroundTestDebugState().pauseStopRegistered).toBe(true);
+
+    const other = makeBus();
+    registerBackgroundTestPauseStop(other);
+
+    expect(bus.handlerCount()).toBe(0);
+    expect(other.handlerCount()).toBe(1);
+
+    const onComplete = vi.fn();
+    playBackgroundTest(onComplete);
+    other.pause(true);
+    expect(onComplete).toHaveBeenCalledTimes(1);
+
+    _resetBackgroundTest();
+
+    expect(other.handlerCount()).toBe(0);
+    expect(readBackgroundTestDebugState().pauseStopRegistered).toBe(false);
   });
 });

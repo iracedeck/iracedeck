@@ -132,7 +132,7 @@ const FAMILY_KEYS = [
 
 /** What every family reads as before anything has happened — and before anything was registered. */
 const UNTOUCHED_FAMILIES = {
-  backgroundTest: { testInFlight: false, builtInFramePlaying: false },
+  backgroundTest: { testInFlight: false, builtInFramePlaying: false, pauseStopRegistered: false },
   caution: { lastNamed: null, lastCatchUp: null },
   flagAlerts: { furledRaisedSpoken: false },
   gaps: { lastGapCalloutAt: null },
@@ -255,6 +255,7 @@ describe("readRaceEngineerState", () => {
     expect(Object.keys(state.families).sort()).toEqual(FAMILY_KEYS);
     expect(state.families).toEqual({
       ...UNTOUCHED_FAMILIES,
+      backgroundTest: { ...UNTOUCHED_FAMILIES.backgroundTest, pauseStopRegistered: true },
       limiterCue: { ...UNTOUCHED_FAMILIES.limiterCue, registered: true },
       pitExitCue: { ...UNTOUCHED_FAMILIES.pitExitCue, registered: true },
       pitSpeeding: { ...UNTOUCHED_FAMILIES.pitSpeeding, registered: true },
@@ -442,6 +443,7 @@ describe("a part that cannot be read fails alone", () => {
     expect(state.families).toEqual({
       ...UNTOUCHED_FAMILIES,
       flagAlerts: { furledRaisedSpoken: true },
+      backgroundTest: { ...UNTOUCHED_FAMILIES.backgroundTest, pauseStopRegistered: true },
       limiterCue: { ...UNTOUCHED_FAMILIES.limiterCue, registered: true },
       pitExitCue: { ...UNTOUCHED_FAMILIES.pitExitCue, registered: true },
       pitSpeeding: { ...UNTOUCHED_FAMILIES.pitSpeeding, registered: true },
@@ -778,11 +780,19 @@ describe("the family readers", () => {
   it("background test: in flight, and whether the built-in frame's timer is running", () => {
     // No engine: the preview falls back to the plugin's own three clips.
     expect(playBackgroundTest()).toBe("built-in");
-    expect(readBackgroundTestDebugState()).toEqual({ testInFlight: true, builtInFramePlaying: true });
+    expect(readBackgroundTestDebugState()).toEqual({
+      testInFlight: true,
+      builtInFramePlaying: true,
+      pauseStopRegistered: false,
+    });
 
     vi.runOnlyPendingTimers();
 
-    expect(readBackgroundTestDebugState()).toEqual({ testInFlight: false, builtInFramePlaying: false });
+    expect(readBackgroundTestDebugState()).toEqual({
+      testInFlight: false,
+      builtInFramePlaying: false,
+      pauseStopRegistered: false,
+    });
   });
 
   it("the five engines: registration, the episode and the timers as booleans", () => {
@@ -822,6 +832,28 @@ describe("the family readers", () => {
     // The spotter buffers the clear: with no gap data it confirms at once.
     expect(readSpotterDebugState()).toMatchObject({ state: "clear", looping: false, clearPolling: false });
     expect(getScenarioEngine().describeState().buses[0].focus).toBeNull();
+  });
+
+  it("the five engines each report their own simPaused, set by sim.pauseChanged on the bus they registered on (#1759)", () => {
+    startEngine();
+    registerPitCrew(bus, SIM_READS);
+    const flags = (): boolean[] => [
+      readRadarDebugState().simPaused,
+      readSpotterDebugState().simPaused,
+      readPitSpeedingDebugState().simPaused,
+      readPitExitCueDebugState().simPaused,
+      readLimiterCueDebugState().simPaused,
+    ];
+
+    expect(flags()).toEqual([false, false, false, false, false]);
+
+    bus.publishEvent("sim.pauseChanged", { from: false, to: true });
+
+    expect(flags()).toEqual([true, true, true, true, true]);
+
+    bus.publishEvent("sim.pauseChanged", { from: true, to: false });
+
+    expect(flags()).toEqual([false, false, false, false, false]);
   });
 });
 
