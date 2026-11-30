@@ -361,6 +361,77 @@ describe("ird-usage-data", () => {
       expect(el.querySelector(".ird-usage-json")).toBe(json);
     });
 
+    describe("does not repaint when only something not on screen changed", () => {
+      /** Answer the next poll with `body` and let it land. */
+      async function nextPoll(body: unknown): Promise<void> {
+        fetchMock.mockImplementation(async () => ({ ok: true, json: async () => body }));
+        vi.advanceTimersByTime(PREVIEW_POLL_MS);
+        await settle();
+      }
+
+      const nodes = (el: HTMLElement) => [...el.querySelectorAll("*")];
+
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      });
+
+      it("today's tally changing while the viewer is closed", async () => {
+        const el = await mount();
+        const before = nodes(el);
+
+        await nextPoll({ ...COLLECTING, today: { day: "2026-11-29", presses: { "black-box": { "lap-timing": 4 } } } });
+
+        expect(nodes(el)).toHaveLength(before.length);
+        nodes(el).forEach((node, i) => expect(node).toBe(before[i]));
+      });
+
+      it("today's tally and the next send changing while the viewer shows Last sent", async () => {
+        const el = await mount();
+        await click(byClass(el, "ird-usage-see"));
+        await click(el.querySelector<HTMLButtonElement>('.ird-usage-tab[data-tab="last"]'));
+        const before = nodes(el);
+
+        await nextPoll({
+          ...COLLECTING,
+          nextSend: { schema: 1, install: [{ day: "2026-11-29" }], sessions: [] },
+          today: { day: "2026-11-30", presses: {} },
+        });
+
+        nodes(el).forEach((node, i) => expect(node).toBe(before[i]));
+        expect(nodes(el)).toHaveLength(before.length);
+      });
+
+      it("the first answer failing while the viewer is closed, which looks the same as waiting for it", async () => {
+        vi.stubGlobal(
+          "fetch",
+          vi.fn(async () => {
+            throw new Error("offline");
+          }),
+        );
+        const el = document.createElement("ird-usage-data");
+        document.body.appendChild(el);
+        // Painted at once, before the first answer: the pending card.
+        const before = nodes(el);
+
+        await settle();
+
+        expect(nodes(el)).toHaveLength(before.length);
+        nodes(el).forEach((node, i) => expect(node).toBe(before[i]));
+      });
+
+      it("control: today's tally changing while the viewer shows Next send does repaint", async () => {
+        const el = await mount();
+        await click(byClass(el, "ird-usage-see"));
+        const json = el.querySelectorAll(".ird-usage-json")[1];
+        const today = { day: "2026-11-29", presses: { "black-box": { "lap-timing": 4 } } };
+
+        await nextPoll({ ...COLLECTING, today });
+
+        expect(el.querySelectorAll(".ird-usage-json")[1]).not.toBe(json);
+        expect(JSON.parse(el.querySelectorAll(".ird-usage-json")[1]!.textContent ?? "")).toEqual(today);
+      });
+    });
+
     it("stops polling once removed", async () => {
       vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
       const el = await mount();

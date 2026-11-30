@@ -149,7 +149,7 @@ export class UsageData extends HTMLElement {
   private timer: ReturnType<typeof setInterval> | undefined;
   private inFlight = false;
   private loaded: Loaded = { kind: "pending" };
-  /** The last body rendered, so an unchanged poll does not repaint under a reader's selection. */
+  /** What the last paint showed ({@link shownKey}), so a poll that changed nothing on screen does not repaint. */
   private renderedKey = "";
   private viewerOpen = false;
   private viewerTab: ViewerTab = "next";
@@ -235,7 +235,7 @@ export class UsageData extends HTMLElement {
   private render(): void {
     if (!this.container) return;
 
-    const key = JSON.stringify([this.loaded, this.viewerOpen, this.viewerTab, this.confirming]);
+    const key = this.shownKey();
 
     if (key === this.renderedKey) return;
 
@@ -248,6 +248,32 @@ export class UsageData extends HTMLElement {
     this.paint();
 
     if (focusKey !== undefined) this.restoreFocus(focusKey);
+  }
+
+  /**
+   * Everything {@link paint} reads, and nothing it does not: the status (the
+   * status lines and which buttons there are), the question, and the viewer's
+   * content only while it is open, only for the tab it shows. So today's tally
+   * growing with the viewer closed or on Last sent, or a failed answer where
+   * none had come yet with the viewer closed, repaints nothing.
+   */
+  private shownKey(): string {
+    const preview = this.loaded.kind === "preview" ? this.loaded.preview : undefined;
+    let viewer: unknown = null;
+
+    if (this.viewerOpen) {
+      if (!preview) {
+        viewer = this.loaded.kind;
+      } else if (preview.status.state === "off") {
+        viewer = "off";
+      } else if (this.viewerTab === "next") {
+        viewer = { tab: "next", nextSend: preview.nextSend, today: preview.today };
+      } else {
+        viewer = { tab: "last", lastSent: preview.lastSent };
+      }
+    }
+
+    return JSON.stringify([preview?.status ?? null, this.confirming, this.viewerOpen, viewer]);
   }
 
   /** Focus the control standing for `focusKey`, or the nearest one still there. */
