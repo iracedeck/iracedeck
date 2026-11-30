@@ -24,7 +24,7 @@
   },
   "dependencies": {
     "@iracedeck/logger": "workspace:*",
-    "@iracedeck/settings": "workspace:*"
+    "@iracedeck/persisted-file": "workspace:*"
   },
   "devDependencies": {
     "@tsconfig/node22": "22.0.7",

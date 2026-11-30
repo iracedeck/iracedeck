@@ -10,7 +10,7 @@
  * session's replay, one section per feature under `sections`. The envelope's
  * `version` covers the envelope only — a section versions its own contents.
  */
-import { nonBlank, resolveLocalAppData, settingsStoreFolderName } from "@iracedeck/settings";
+import { ecosystemFolderName, nonBlank, resolveLocalAppData } from "@iracedeck/persisted-file";
 import { join } from "node:path";
 
 /** The envelope version this build writes. */
@@ -71,7 +71,8 @@ export interface ResolveReplayStoreDirectoryOptions {
 
 /**
  * `%LOCALAPPDATA%\iRaceDeck\Replay\<ecosystem>`, the ecosystem folder being
- * the settings store's (`settingsStoreFolderName`). Per ecosystem for the same
+ * the one the settings store uses too (`@iracedeck/persisted-file`'s
+ * `ecosystemFolderName`). Per ecosystem for the same
  * reason the settings file is: two deck hosts run two plugin processes at
  * once, each holding its own copy of the session's record, and one folder
  * would have them rename their copies over each other every debounce. The
@@ -83,7 +84,7 @@ export interface ResolveReplayStoreDirectoryOptions {
 export function resolveReplayStoreDirectory({ platform, env }: ResolveReplayStoreDirectoryOptions): string {
   const base = nonBlank(env.IRACEDECK_REPLAY_DIR) ?? join(resolveLocalAppData(env), "iRaceDeck", "Replay");
 
-  return join(base, settingsStoreFolderName(platform));
+  return join(base, ecosystemFolderName(platform));
 }
 
 /**

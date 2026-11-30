@@ -23,6 +23,7 @@
     "@iracedeck/callout-script": "workspace:*",
     "@iracedeck/fetch-utils": "workspace:*",
     "@iracedeck/logger": "workspace:*",
+    "@iracedeck/persisted-file": "workspace:*",
     "fflate": "0.8.3",
     "semver": "7.8.6",
     "zod": "4.6.7"

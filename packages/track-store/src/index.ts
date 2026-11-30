@@ -24,13 +24,11 @@ export {
   _resetTrackStore,
   createTrackStore,
   initializeTrackStore,
-  nodeTrackStoreIo,
   TRACK_STORE_OWN_SAMPLES_CAP,
   TRACK_STORE_STALE_TEMP_MS,
   TRACK_STORE_WRITE_DEBOUNCE_MS,
   TRACK_STORE_WRITE_MAX_WAIT_MS,
   type TrackStore,
-  type TrackStoreIo,
   type TrackStoreOptions,
   type TrackStoreSampleInput,
 } from "./track-store.js";

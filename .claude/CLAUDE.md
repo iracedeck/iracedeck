@@ -35,6 +35,7 @@ Deck layer
 - `@iracedeck/logger` — the logger, plus `createErrorBoundary`: the one per-call try/catch every dispatcher puts around its subscribers, over the bounded error reporter (#1558; `SDKController` is the first, the translator's tick steps the second, #1559, the event bus's handlers the third, #1560); its Node-only `./file-sink` entry is the per-day log file the Mirabox and Ulanzi adapters write (#1375).
 - `@iracedeck/app-constants` — the zero-import constants every layer and the PI bundle share; each name is imported from here only (deck-core re-exports none). Has its own `CLAUDE.md`.
 - `@iracedeck/fetch-utils` — request helpers (`abortAfter`, `readCappedJson`) that Node and the PI bundle share. Has its own `CLAUDE.md`.
+- `@iracedeck/persisted-file` — the zero-dependency write discipline and plugin-folder helpers every store shares (#1741): the atomic write, the preserve-aside step, the stale-temp sweep, `WRITE_RETRY_DELAYS_MS`, `resolveLocalAppData`; reviewed at `xhigh`. Has its own `CLAUDE.md`.
 - `@iracedeck/settings` — global settings, store, migrations, warnings, first run; import and mock its names here, never via deck-core. Rules in `global-settings.md`. Has its own `CLAUDE.md`.
 - `@iracedeck/replay-store` — per-session replay markers, laps, greens, session starts and incidents. Has its own `CLAUDE.md`.
 - `@iracedeck/track-store` — learned pit-lane landmarks per track, one folder every deck host shares, merged on write (#1112). Has its own `CLAUDE.md`.

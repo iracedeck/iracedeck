@@ -48,6 +48,8 @@ export const SIM_NEUTRAL_PACKAGES = Object.freeze([
   'app-constants',
   'logger',
   'fetch-utils',
+  // Where the stores' files live and how they are written (#1741).
+  'persisted-file',
   'icon-composer',
   'icons',
   'rasterizer',

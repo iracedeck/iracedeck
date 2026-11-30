@@ -10,25 +10,27 @@
  * registers `process.on("exit", () => store.flushSync())` to land it. Only the
  * synchronous variant works there — `exit` handlers get no event-loop turn, so
  * the async `flush()` would never run.
+ *
+ * The file operations themselves — the atomic replace and preserving a
+ * rejected file aside — are `@iracedeck/persisted-file`'s, shared with every
+ * other store (#1741); this store decides what to do with each outcome and
+ * writes its own log lines from it.
  */
 import type { ILogger } from "@iracedeck/logger";
-import { mkdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
-import { copyFile, mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import {
+  ecosystemFolderName,
+  nonBlank,
+  preserveAside,
+  type PreserveAsideOutcome,
+  resolveLocalAppData,
+  WRITE_RETRY_DELAYS_MS,
+  writeFileAtomic,
+  writeFileAtomicSync,
+} from "@iracedeck/persisted-file";
+import { readFile } from "node:fs/promises";
+import { basename, join } from "node:path";
 
 import { type JsonErrorLocation, locateJsonError } from "./json-error-location.js";
-
-const FOLDER_NAMES: Record<string, string> = {
-  "stream-deck": "Stream Deck",
-  mirabox: "Mirabox",
-  ulanzi: "Ulanzi",
-};
-
-/** Human-readable per-ecosystem folder; unknown ids pass through so ecosystems never share a file. */
-export function settingsStoreFolderName(platform: string): string {
-  return FOLDER_NAMES[platform] ?? platform;
-}
 
 export interface ResolveSettingsStorePathOptions {
   /** `getPluginPlatform()` — "stream-deck" | "mirabox" | "ulanzi". */
@@ -45,30 +47,7 @@ export function resolveSettingsStorePath({ platform, env }: ResolveSettingsStore
 
   if (override !== undefined) return override;
 
-  return join(
-    resolveLocalAppData(env),
-    "iRaceDeck",
-    "Settings",
-    settingsStoreFolderName(platform),
-    "global-settings.json",
-  );
-}
-
-/**
- * `%LOCALAPPDATA%`, always absolute. A set-but-blank variable counts as unset:
- * `join("", "iRaceDeck", …)` would be a RELATIVE path resolved against the
- * deck host's working directory (Program Files, the plugin bundle, …). The
- * last resort is the OS's own answer for the home directory, so the path stays
- * absolute even with both variables missing. Shared by every plugin-owned file
- * under `iRaceDeck\` (the settings store, the replay session store, #1162).
- */
-export function resolveLocalAppData(env: Record<string, string | undefined>): string {
-  return nonBlank(env.LOCALAPPDATA) ?? join(nonBlank(env.USERPROFILE) ?? homedir(), "AppData", "Local");
-}
-
-/** The value when it is set and not whitespace-only; otherwise undefined. */
-export function nonBlank(value: string | undefined): string | undefined {
-  return value !== undefined && value.trim().length > 0 ? value : undefined;
+  return join(resolveLocalAppData(env), "iRaceDeck", "Settings", ecosystemFolderName(platform), "global-settings.json");
 }
 
 export interface SettingsStore {
@@ -166,50 +145,6 @@ export function decodeSettingsText(bytes: Buffer): string {
 
 const DEFAULT_DEBOUNCE_MS = 250;
 
-/**
- * A failed write (Windows EPERM/EBUSY on the rename while an AV scanner,
- * backup agent or indexer holds the file) is retried on this schedule, then
- * the payload stays PENDING — a later save() supersedes it and the shutdown
- * flushSync() still gets one last try — so a transient lock never silently
- * loses the newest settings.
- */
-export const WRITE_RETRY_DELAYS_MS: readonly number[] = [1_000, 2_000, 5_000, 10_000, 30_000];
-
-/**
- * File-backed store: JSON, pretty-printed, ATOMIC (temp + rename) so a reader
- * never sees a partial file, DEBOUNCED so slider drags and key-binding
- * recording don't hammer the disk, and RETRIED on failure (a transient
- * Windows file lock must not lose the newest change — see
- * {@link WRITE_RETRY_DELAYS_MS}). A malformed file is moved aside as
- * `global-settings.corrupt-<iso>.json`, reported through `onRejected` and
- * returned as "no file"; one that cannot be preserved fails the read instead,
- * so a user's file is never silently discarded. A UTF-8 or UTF-16LE BOM is
- * tolerated.
- */
-/**
- * The name of an existing `<file>.corrupt-*.json` sibling whose bytes equal the
- * (corrupt) file at `path`, or undefined. Used by the copy fallback of
- * `load()` so a corrupt file that survives every start (locked, undeletable)
- * is preserved once, not once per start.
- */
-async function findIdenticalAside(path: string): Promise<string | undefined> {
-  const dir = dirname(path);
-  const prefix = basename(path).replace(/\.json$/, "") + ".corrupt-";
-  const original = await readFile(path);
-
-  for (const name of await readdir(dir)) {
-    if (!name.startsWith(prefix) || !name.endsWith(".json")) continue;
-
-    // An older aside that cannot be read (locked, or a directory by that
-    // name) is simply not a match; it must not stop this file being copied.
-    const candidate = await readFile(join(dir, name)).catch(() => undefined);
-
-    if (candidate !== undefined && original.equals(candidate)) return name;
-  }
-
-  return undefined;
-}
-
 /** {@link locateJsonError}, or undefined when the locator itself fails (a stack overflow on deep nesting). */
 function locateJsonErrorSafely(text: string): JsonErrorLocation | undefined {
   try {
@@ -219,6 +154,18 @@ function locateJsonErrorSafely(text: string): JsonErrorLocation | undefined {
   }
 }
 
+/**
+ * File-backed store: JSON, pretty-printed, ATOMIC (temp + rename) so a reader
+ * never sees a partial file, DEBOUNCED so slider drags and key-binding
+ * recording don't hammer the disk, and RETRIED on failure (a transient
+ * Windows file lock must not lose the newest change: the payload stays
+ * PENDING, so a later save() supersedes it and the shutdown flushSync() still
+ * gets one last try — see {@link WRITE_RETRY_DELAYS_MS}). A malformed file is
+ * moved aside as `global-settings.corrupt-<iso>.json`, reported through
+ * `onRejected` and returned as "no file"; one that cannot be preserved fails
+ * the read instead, so a user's file is never silently discarded. A UTF-8 or
+ * UTF-16LE BOM is tolerated.
+ */
 export function createFileSettingsStore(opts: FileSettingsStoreOptions): SettingsStore {
   const { path, logger } = opts;
   const debounceMs = opts.debounceMs ?? DEFAULT_DEBOUNCE_MS;
@@ -239,19 +186,85 @@ export function createFileSettingsStore(opts: FileSettingsStoreOptions): Setting
   const serialize = (settings: Record<string, unknown>): string => JSON.stringify(settings, null, 2) + "\n";
 
   async function writeNow(settings: Record<string, unknown>): Promise<void> {
-    await mkdir(dirname(path), { recursive: true });
-    const tmp = `${path}.${process.pid}.tmp`;
-
-    try {
-      await writeFile(tmp, serialize(settings), "utf-8");
-      await rename(tmp, path);
-    } catch (error: unknown) {
-      // Never leave a half-written temp file behind for the user to find.
-      await unlink(tmp).catch(() => undefined);
-      throw error;
-    }
+    // Temp `<path>.<pid>.tmp`, renamed over the file; a failure leaves no temp.
+    await writeFileAtomic(path, serialize(settings), {});
 
     logger.debug(`Settings saved: ${path}`);
+  }
+
+  /**
+   * Write the move-aside's lines from its outcome — after it ran, but in the
+   * order and with the text and level the store always wrote them — and
+   * answer where the rejected file is preserved now. Throws when it is not
+   * preserved anywhere, so the read fails closed (#1036): reporting "no file"
+   * then would send the store through the migration to a save that replaces
+   * the only copy of the user's file. A failed READ is retried on the load
+   * back-off (the lock may clear), and on exhaustion the store never becomes
+   * ready and never saves.
+   *
+   * Every kind is mapped on its own, with no default: a kind added to the
+   * outcome later fails to compile here rather than passing as preserved.
+   */
+  function reportPreserved(outcome: PreserveAsideOutcome, rejection: unknown): string {
+    const corruptLine = (planned: string): void =>
+      logger.debug(`Corrupt settings file ${path} → ${planned}: ${String(rejection)}`);
+    const notPreserved = (): void =>
+      logger.error("Settings file could not be preserved; treating it as unreadable so it is never overwritten");
+    const copyTail = (renameError: unknown, unlinkError: unknown): void => {
+      logger.debug(`Copy fallback: ${String(renameError)}`);
+
+      if (unlinkError !== undefined) logger.debug(`Corrupt original could not be removed: ${String(unlinkError)}`);
+    };
+
+    switch (outcome.kind) {
+      case "renamed":
+        corruptLine(outcome.planned);
+
+        return outcome.aside;
+
+      case "copied":
+        // Copy fallback: the original could not be moved (held open by
+        // another process, or no rename right on the folder), so a copy was
+        // preserved and removing the original was tried, so the next start
+        // doesn't preserve it yet again.
+        corruptLine(outcome.planned);
+        logger.error("Settings file could not be moved; preserving as copy instead");
+        copyTail(outcome.renameError, outcome.unlinkError);
+
+        return outcome.aside;
+
+      case "identical":
+        // A file that survives every start (locked, undeletable) is preserved
+        // once, not once per start: the aside an earlier start made is reused.
+        corruptLine(outcome.planned);
+        logger.error("Settings file could not be moved; an identical copy is already preserved");
+        logger.debug(`Identical aside: ${basename(outcome.aside)}`);
+        copyTail(outcome.renameError, outcome.unlinkError);
+
+        return outcome.aside;
+
+      case "failed":
+        if (outcome.stage === "preserve") {
+          corruptLine(outcome.planned);
+          notPreserved();
+          logger.debug(`Copy also failed: ${String(outcome.error)}`);
+
+          throw outcome.error;
+        }
+
+        // `reread` comes only with `expectBytes`, which this store never
+        // passes. Should it come, nothing was preserved: fail closed all the same.
+        notPreserved();
+        logger.debug(`Re-read failed: ${String(outcome.error)}`);
+
+        throw outcome.error;
+
+      case "changed":
+        // Also only with `expectBytes`. Nothing was preserved, so the read fails.
+        notPreserved();
+
+        throw new Error(`Settings file ${path} changed while it was being preserved`);
+    }
   }
 
   const clearTimer = (): void => {
@@ -353,8 +366,6 @@ export function createFileSettingsStore(opts: FileSettingsStoreOptions): Setting
 
         return parsed as Record<string, unknown>;
       } catch (error: unknown) {
-        const aside = path.replace(/\.json$/, "") + `.corrupt-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
-        let preservedAt = aside;
         // A position exists only for a JSON.parse failure: a refused object or
         // a validator's reason is valid JSON (#1653). And the locator must never
         // stop the file being preserved — it recurses per nesting level, so a
@@ -367,50 +378,19 @@ export function createFileSettingsStore(opts: FileSettingsStoreOptions): Setting
         logger.error(
           `Settings file could not be parsed${location === undefined ? "" : ` at line ${location.line}, column ${location.column}`}; moving it aside and ${opts.rejectedFallback ?? "migrating from the deck host"}`,
         );
-        logger.debug(`Corrupt settings file ${path} → ${aside}: ${String(error)}`);
-
-        try {
-          await rename(path, aside);
-        } catch (renameError: unknown) {
-          // Copy fallback: the original could not be moved (held open by
-          // another process, or no rename right on the folder). Preserve a copy
-          // — unless an aside with the very same bytes already exists, which is
-          // what a start-after-start re-read of one stuck file produces — and
-          // then TRY to remove the original so the next start doesn't preserve
-          // it yet again. A file that can't be deleted either is locked; the
-          // identical-aside check is what keeps that case from growing one
-          // copy per start for as long as the lock lasts.
-          try {
-            const existing = await findIdenticalAside(path);
-
-            if (existing === undefined) {
-              await copyFile(path, aside);
-              logger.error("Settings file could not be moved; preserving as copy instead");
-            } else {
-              preservedAt = join(dirname(path), existing);
-              logger.error("Settings file could not be moved; an identical copy is already preserved");
-              logger.debug(`Identical aside: ${existing}`);
-            }
-
-            logger.debug(`Copy fallback: ${String(renameError)}`);
-
-            try {
-              await unlink(path);
-            } catch (unlinkError: unknown) {
-              logger.debug(`Corrupt original could not be removed: ${String(unlinkError)}`);
-            }
-          } catch (copyError: unknown) {
-            // Fail closed (#1036): reporting "no file" here would send the
-            // store through the migration to a save that replaces the only
-            // copy of the user's file. A failed READ is what it is instead —
-            // retried on the load back-off (the lock may clear), and on
-            // exhaustion the store never becomes ready and never saves.
-            logger.error("Settings file could not be preserved; treating it as unreadable so it is never overwritten");
-            logger.debug(`Copy also failed: ${String(copyError)}`);
-
-            throw copyError;
-          }
-        }
+        // Synchronous (#1741): it runs at most once per start, on a file of
+        // kilobytes, before the store is ready — so nothing else writes the
+        // file meanwhile, and no exit can cut it between two awaited steps.
+        // A stamped name copied plainly: a same-millisecond collision must not
+        // become a failed preserve, which here would fail the read.
+        const outcome = preserveAside({
+          path,
+          reason: "corrupt",
+          now: new Date(),
+          naming: "stamped",
+          afterCopy: "unlink-original",
+        });
+        const preservedAt = reportPreserved(outcome, error);
 
         try {
           opts.onRejected?.({
@@ -457,21 +437,11 @@ export function createFileSettingsStore(opts: FileSettingsStoreOptions): Setting
       // only caller is process.on("exit"), where the async chain never gets
       // another turn — so this sync write is the last one; an in-flight
       // async rename either already landed (then this rewrites the same
-      // bytes) or never will.
-      const tmp = `${path}.${process.pid}.sync.tmp`;
-
+      // bytes) or never will. Temp `<path>.<pid>.sync.tmp`, removed on failure.
       try {
-        mkdirSync(dirname(path), { recursive: true });
-        writeFileSync(tmp, serialize(toWrite), "utf-8");
-        renameSync(tmp, path);
+        writeFileAtomicSync(path, serialize(toWrite), { variant: "sync" });
         logger.debug(`Settings flushed on shutdown: ${path}`);
       } catch (error: unknown) {
-        try {
-          unlinkSync(tmp);
-        } catch {
-          // best effort — the temp file may never have been created
-        }
-
         logger.error(`Settings shutdown flush failed: ${String(error)}`);
       }
     },

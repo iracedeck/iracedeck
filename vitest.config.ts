@@ -77,6 +77,7 @@ export default defineConfig({
       "@iracedeck/iracing-native": packageSrc("iracing-native"),
       "@iracedeck/logger/file-sink": packageSrc("logger", "src/file-sink.ts"),
       "@iracedeck/logger": packageSrc("logger"),
+      "@iracedeck/persisted-file": packageSrc("persisted-file"),
       "@iracedeck/race-engineer-wiring": packageSrc("race-engineer-wiring"),
       "@iracedeck/rasterizer": packageSrc("rasterizer"),
       "@iracedeck/replay-engine/testing": packageSrc("replay-engine", "src/testing.ts"),

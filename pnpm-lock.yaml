@@ -965,6 +965,21 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/persisted-file:
+    devDependencies:
+      '@tsconfig/node22':
+        specifier: 22.0.7
+        version: 22.0.7
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      rimraf:
+        specifier: 6.1.4
+        version: 6.1.4
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   packages/pi-components:
     devDependencies:
       '@iracedeck/app-constants':
@@ -1245,9 +1260,9 @@ importers:
       '@iracedeck/logger':
         specifier: workspace:*
         version: link:../logger
-      '@iracedeck/settings':
+      '@iracedeck/persisted-file':
         specifier: workspace:*
-        version: link:../settings
+        version: link:../persisted-file
     devDependencies:
       '@tsconfig/node22':
         specifier: 22.0.7
@@ -1346,6 +1361,9 @@ importers:
       '@iracedeck/logger':
         specifier: workspace:*
         version: link:../logger
+      '@iracedeck/persisted-file':
+        specifier: workspace:*
+        version: link:../persisted-file
       semver:
         specifier: 7.8.6
         version: 7.8.6
@@ -1466,9 +1484,9 @@ importers:
       '@iracedeck/logger':
         specifier: workspace:*
         version: link:../logger
-      '@iracedeck/settings':
+      '@iracedeck/persisted-file':
         specifier: workspace:*
-        version: link:../settings
+        version: link:../persisted-file
       '@iracedeck/track-data':
         specifier: workspace:*
         version: link:../track-data
@@ -1500,6 +1518,9 @@ importers:
       '@iracedeck/logger':
         specifier: workspace:*
         version: link:../logger
+      '@iracedeck/persisted-file':
+        specifier: workspace:*
+        version: link:../persisted-file
       fflate:
         specifier: 0.8.3
         version: 0.8.3

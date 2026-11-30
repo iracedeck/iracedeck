@@ -81,11 +81,7 @@ export { applyStartupFeatureGates, migrateStartupPolicies } from "./feature-star
 export {
   createFileSettingsStore,
   createMemorySettingsStore,
-  nonBlank,
-  resolveLocalAppData,
   resolveSettingsStorePath,
-  settingsStoreFolderName,
-  WRITE_RETRY_DELAYS_MS,
   type FileSettingsStoreOptions,
   type ResolveSettingsStorePathOptions,
   type SettingsFileRejection,

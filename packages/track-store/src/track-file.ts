@@ -16,7 +16,7 @@
  * Design: `docs/superpowers/specs/2026-09-04-issue-1112-pit-lane-landmarks.md`
  * and its 2026-11-09 amendments.
  */
-import { nonBlank, resolveLocalAppData } from "@iracedeck/settings";
+import { nonBlank, resolveLocalAppData } from "@iracedeck/persisted-file";
 import {
   isNewerPitLaneSection,
   normalizePitLaneSection,
