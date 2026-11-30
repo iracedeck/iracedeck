@@ -158,7 +158,11 @@ export class UsageData extends HTMLElement {
 
   connectedCallback(): void {
     if (this.initialized) {
-      this.resume();
+      // Removed before the page was parsed, the element's one start found it
+      // out of the document and built nothing: build now. With a card already
+      // built, only the poll needs re-arming.
+      if (this.container) this.resume();
+      else this.start();
 
       return;
     }
@@ -183,7 +187,17 @@ export class UsageData extends HTMLElement {
     this.timer = undefined;
   }
 
+  /**
+   * Build the card and start polling; idempotent, since a reconnect and the
+   * page's DOMContentLoaded may both call it.
+   */
   private start(): void {
+    if (this.container) {
+      this.resume();
+
+      return;
+    }
+
     if (!this.isConnected || !inSettingsWindow()) return;
 
     this.container = document.createElement("div");

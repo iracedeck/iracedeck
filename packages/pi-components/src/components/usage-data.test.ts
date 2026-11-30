@@ -443,6 +443,47 @@ describe("ird-usage-data", () => {
 
       expect(fetchMock.mock.calls.length).toBe(before);
     });
+
+    describe("an element removed before the page is parsed", () => {
+      beforeEach(() => {
+        Object.defineProperty(document, "readyState", { value: "loading", configurable: true });
+      });
+
+      afterEach(() => {
+        delete (document as unknown as Record<string, unknown>).readyState;
+      });
+
+      it("builds its card when it is put back after the page is parsed", async () => {
+        const el = document.createElement("ird-usage-data");
+        document.body.appendChild(el);
+        el.remove();
+
+        // The page finishes parsing while the element is out of the document.
+        delete (document as unknown as Record<string, unknown>).readyState;
+        document.dispatchEvent(new Event("DOMContentLoaded"));
+        await settle();
+
+        document.body.appendChild(el);
+        await settle();
+
+        expect(el.querySelector(".ird-usage-data")).not.toBeNull();
+        expect(fetchMock).toHaveBeenCalled();
+        expect(statusTexts(el)).toEqual(["Last sent: 27 Nov 2026"]);
+      });
+
+      it("builds one card when it is put back before the page is parsed", async () => {
+        const el = document.createElement("ird-usage-data");
+        document.body.appendChild(el);
+        el.remove();
+        document.body.appendChild(el);
+
+        delete (document as unknown as Record<string, unknown>).readyState;
+        document.dispatchEvent(new Event("DOMContentLoaded"));
+        await settle();
+
+        expect(el.querySelectorAll(".ird-usage-data")).toHaveLength(1);
+      });
+    });
   });
 });
 
