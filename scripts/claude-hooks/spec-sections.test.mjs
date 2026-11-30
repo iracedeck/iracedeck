@@ -205,4 +205,95 @@ describe("the required sections", () => {
         "a Testing or Verification section",
       ]));
   });
+
+  // #1820: four places the scanner read a spec otherwise than CommonMark renders it.
+  describe("reads a spec as CommonMark renders it", () => {
+    const TESTING = "a Testing or Verification section";
+
+    it("reads inline HTML after a bold heading as the ## form does", () => {
+      for (const h of [
+        "**Testing** <!-- TODO -->",
+        "**Testing:** <!-- TODO -->",
+        '**Testing** <a id="testing"></a>',
+        "**Testing <!-- TODO -->**",
+      ])
+        expect(missingSpecParts([HEADER, "# T", "## Out of scope", "x", h, "y"].join("\n\n")), h).toEqual([]);
+      // Still prose: words after the bold run, an unclosed comment, a line that opens with the comment.
+      for (const h of ["**Testing** is next <!-- TODO -->", "**Testing** <!-- TODO", "<!-- TODO --> **Testing**"])
+        expect(missingSpecParts([HEADER, "# T", "## Out of scope", "x", h, "y"].join("\n\n")), h).toEqual([TESTING]);
+    });
+
+    it("reads the header block only outside a fence or comment", () => {
+      const BODY = ["# T", "## Out of scope", "x", "## Testing", "y"];
+      for (const shown of ["```markdown\n" + HEADER + "\n```", "~~~\n" + HEADER, "<!--\n" + HEADER + "\n-->"])
+        expect(missingSpecParts([...BODY, shown].join("\n\n")), shown).toEqual([
+          "the header block (Issue · Supersedes · Superseded by)",
+        ]);
+      expect(missingSpecParts([HEADER, ...BODY, "```markdown\n" + HEADER + "\n```"].join("\n\n"))).toEqual([]);
+      expect(missingSpecParts([HEADER, ...BODY].join("\r\n"))).toEqual([]);
+    });
+
+    it("advances an indentation tab to the next tab stop, not by four columns", () => {
+      // `  \t` reaches column 4: two past the item's content, so a fence, not indented code.
+      expect(
+        missingSpecParts([HEADER, "# T", "## Out of scope", "- item", "  \t```\n  ## Testing\n  ```"].join("\n\n")),
+      ).toEqual([TESTING]);
+      // And the fence it opened closes at a `  \t` closer, so a heading in the item after it counts.
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- item", "  ```\n  code\n  \t```", "  ## Testing"].join("\n\n"),
+        ),
+      ).toEqual([]);
+      // A tab at column 0 still reaches column 4: indented code at the top level.
+      expect(missingSpecParts([HEADER, "# T", "## Out of scope", "\t```", "## Testing"].join("\n\n"))).toEqual([]);
+    });
+
+    it("keeps the outer list item's column after a nested item ends", () => {
+      // The fence is the outer item's, so it ends with that item at `## Testing`.
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- outer\n  - inner", "  ```\n  example\n## Testing", "y"].join("\n\n"),
+        ),
+      ).toEqual([]);
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- outer\n  - inner", "  ```\n  ## Testing\n  ```"].join("\n\n"),
+        ),
+      ).toEqual([TESTING]);
+      // Two markers on one line open two items: `   ` is inside the first only.
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- 1. both", "   ```\n   example\n## Testing"].join("\n\n"),
+        ),
+      ).toEqual([]);
+      // Without a blank line, text indented less than the inner item is its lazy continuation: the
+      // fence is the inner item's, and ends with it at a line indented to the outer one.
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- outer\n  - inner\n  lazy\n    ```\n  ## Testing"].join("\n\n"),
+        ),
+      ).toEqual([]);
+    });
+
+    it("ends a list item at a less-indented line that cannot continue a paragraph", () => {
+      // `y` follows a closed fence, not a paragraph, so it ends the item: the next fence is a top-level one.
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- item\n  ```\n  code\n  ```\ny", "  ```\n## Testing\n  ```"].join(
+            "\n\n",
+          ),
+        ),
+      ).toEqual([TESTING]);
+      // So does a line after an empty item, which holds no paragraph.
+      expect(
+        missingSpecParts([HEADER, "# T", "## Out of scope", "- \ny", "  ```\n## Testing\n  ```"].join("\n\n")),
+      ).toEqual([TESTING]);
+      // After paragraph text it is a lazy continuation, and the item, with its fence, ends at `## Testing`.
+      expect(
+        missingSpecParts(
+          [HEADER, "# T", "## Out of scope", "- item\n  text\ny", "  ```\n## Testing\n  ```"].join("\n\n"),
+        ),
+      ).toEqual([]);
+    });
+  });
 });

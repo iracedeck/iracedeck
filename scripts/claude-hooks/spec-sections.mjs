@@ -77,11 +77,31 @@ const SPEC_SECTIONS = [
   { what: "a Testing or Verification section", re: sectionHeading(SECTION_NAMES.testing) },
 ];
 
-/** The `> **Issue:** … **Supersedes:** … **Superseded by:** …` block. */
+/**
+ * The `> **Issue:** … **Supersedes:** … **Superseded by:** …` block, read on
+ * the spec without its fences and comments like the headings are (#1820): a
+ * header shown only inside a fenced example is not the spec's own.
+ */
 const SPEC_HEADER = /^>\s*\*\*Issue:\*\*.*\*\*Supersedes:\*\*.*\*\*Superseded by:\*\*/m;
 
 /** A line's leading spaces, its list markers (`- `, `1. `, `- 1. `) and what follows. */
 const LINE_LEAD = /^( *)((?:(?:[-+*]|\d{1,9}[.)]) +)*)(.*)$/;
+const LIST_MARKER = /(?:[-+*]|\d{1,9}[.)]) +/g;
+
+/** Inline HTML: a closed comment, or an opening or closing tag. */
+const INLINE_HTML = /<!--.*?-->|<\/?[A-Za-z][^<>]*>/g;
+
+/**
+ * A line with its tabs expanded as CommonMark reads indentation: each tab
+ * advances to the next multiple of four columns, so `  \t` reaches column 4,
+ * not 6 (#1820). Expanded on every tab, not only the leading ones, since a
+ * tab past the indentation is whitespace to every pattern that reads it.
+ */
+function expandTabs(line) {
+  let out = "";
+  for (const ch of line) out += ch === "\t" ? " ".repeat(4 - (out.length % 4)) : ch;
+  return out;
+}
 
 /**
  * The spec's lines without the ones no heading can come from, as CommonMark
@@ -101,10 +121,19 @@ const LINE_LEAD = /^( *)((?:(?:[-+*]|\d{1,9}[.)]) +)*)(.*)$/;
  * the marker's own line (`- ```markdown`) or on a line indented to the item.
  * So a top-level `    ```` is indented code, not a fence, and inside a fence
  * opened at the top level a `    ```` is content, not its close. A fence or
- * comment opened in a list item ends with the item, closed or not. The list
- * tracking is the minimum that needs: the last item's content column, dropped
- * when a line indented less than it follows a blank line, is a heading, or
- * ends a block the item held.
+ * comment opened in a list item ends with the item, closed or not.
+ *
+ * The list tracking is the minimum that needs: a stack of the open items'
+ * content columns, outermost first, since a nested item ending leaves the
+ * outer one open (#1820: with only the last item's column, a fence indented to
+ * the outer item after a nested one was read as a top-level fence and
+ * swallowed every heading after it). A list marker closes the items it is
+ * indented less than and opens one per marker (`- 1. ` opens two). A line
+ * indented less than an item's content closes that item when it follows a
+ * blank line or anything but paragraph text, is a heading, opens a fence or
+ * comment, or ends a block the item held; after paragraph text it is the
+ * paragraph's lazy continuation and closes nothing. A line is judged against
+ * the innermost item its indentation reaches.
  * Until #1391's reviews an unclosed fence, a closing line with an info string
  * (` ```js `) or the other fence character, a commented-out `## Testing`, the
  * text after a `-->` and a fence opened in a list item all left a heading the
@@ -115,19 +144,27 @@ function withoutInertBlocks(text) {
   // The open fence or comment, with the content column of the list item it
   // sits in (0 at the top level).
   let block = null;
-  let listColumn = null;
-  let previousBlank = true;
+  // The open list items' content columns, outermost first (#1820).
+  const items = [];
+  const closeItemsPast = (column) => {
+    while (items.length && items.at(-1) > column) items.pop();
+  };
+  // Whether the line before was paragraph text, which a line indented less
+  // than its item continues lazily instead of ending the item.
+  let paragraph = false;
   for (const line of text.split("\n")) {
     const blank = /^\s*$/.test(line);
+    const indentWidth = line.match(/^ */)[0].length;
     // A block inside a list item ends with the item, closed or not: a line
     // indented less than the item's content is no part of it, since neither
     // fenced code nor an HTML block continues lazily (CodeRabbit on PR #1610).
-    if (block && block.container > 0 && !blank && line.match(/^ */)[0].length < block.container) {
+    if (block && block.container > 0 && !blank && indentWidth < block.container) {
       block = null;
-      listColumn = null;
+      closeItemsPast(indentWidth);
     }
     if (block?.kind === "comment") {
       if (line.includes("-->")) block = null;
+      paragraph = false;
     } else if (block) {
       const close = line.match(/^( *)(`{3,}|~{3,}) *$/);
       if (
@@ -137,22 +174,37 @@ function withoutInertBlocks(text) {
         close[1].length <= block.container + 3
       )
         block = null;
+      paragraph = false;
     } else {
       const [, indent, markers, rest] = line.match(LINE_LEAD);
-      if (markers) listColumn = indent.length + markers.length;
-      else if (!blank && listColumn !== null && indent.length < listColumn && (previousBlank || rest.startsWith("#")))
-        listColumn = null;
-      const container = markers ? listColumn : listColumn !== null && indent.length >= listColumn ? listColumn : 0;
+      if (markers) {
+        closeItemsPast(indent.length);
+        let column = indent.length;
+        for (const marker of markers.match(LIST_MARKER)) items.push((column += marker.length));
+      } else if (!blank && indent.length < (items.at(-1) ?? 0) && (!paragraph || rest.startsWith("#")))
+        closeItemsPast(indent.length);
+      const container = markers ? items.at(-1) : (items.findLast((c) => c <= indent.length) ?? 0);
       const relative = markers ? 0 : indent.length - container;
       const opener = relative <= 3 ? rest.match(/^(`{3,})[^`]*$|^(~{3,})/) : null;
-      if (opener) {
-        const run = opener[1] ?? opener[2];
-        block = { kind: "fence", char: run[0], length: run.length, container };
-      } else if (relative <= 3 && rest.startsWith("<!--")) {
-        if (!/^<!--(?:-?>|.*-->)/.test(rest)) block = { kind: "comment", container };
+      const comment = !opener && relative <= 3 && rest.startsWith("<!--");
+      if (opener || comment) {
+        // Neither continues a paragraph lazily, so the items it is not indented to are closed.
+        closeItemsPast(container);
+        if (opener) {
+          const run = opener[1] ?? opener[2];
+          block = { kind: "fence", char: run[0], length: run.length, container };
+        } else if (!/^<!--(?:-?>|.*-->)/.test(rest)) block = { kind: "comment", container };
       } else kept.push(line);
+      // Indented code, past four columns, is not a paragraph unless it continues
+      // one, and nor is an empty list item.
+      paragraph =
+        /\S/.test(rest) &&
+        !opener &&
+        !comment &&
+        (paragraph || relative <= 3) &&
+        !/^#{1,6}(?:[ \t]|$)/.test(rest) &&
+        !/^([-*_])(?: *\1){2,} *$/.test(rest);
     }
-    previousBlank = blank;
   }
   return kept.join("\n");
 }
@@ -163,7 +215,7 @@ function withoutInertBlocks(text) {
  * (`**Testing**`, `***Testing***`).
  */
 function headingName(text) {
-  let name = text.replace(/<!--.*?-->|<\/?[A-Za-z][^<>]*>/g, "").trim();
+  let name = text.replace(INLINE_HTML, "").trim();
   for (let was; was !== name;) {
     was = name;
     name = name.replace(/^(\*\*|__|\*|_)(.+)\1$/, "$2").trim();
@@ -183,29 +235,43 @@ function headingName(text) {
  * structure, not pixels.**`, inside #1145's Decisions) has no test section,
  * and is already in HEAD, so it is never re-checked. An ATX closing run
  * (`## Testing ##`) is markup, not the name. Setext headings (a line
- * underlined with `---`) are not read: no spec uses them.
+ * underlined with `---`) are not read: no spec uses them. Inline HTML is
+ * stripped from a bold line as from an ATX heading (#1820), so `**Testing**
+ * <!-- TODO -->` is the section as `## Testing <!-- TODO -->` is; the line
+ * must still open with the bold run, since one opening with a tag may be an
+ * HTML block, which renders no markdown.
  */
-function specHeadings(text) {
-  // Line endings as CommonMark has them: CRLF and a bare CR end a line, and
-  // U+2028 / U+2029 do not, though a JavaScript `^` would start a line there.
-  // A tab indents to the next multiple of four; specs indent with spaces, so
-  // four spaces is close enough for the column a fence is judged at.
+function specHeadings(body) {
+  return [
+    ...[...body.matchAll(/^ {0,3}#{2,6}[ \t]+(.+)$/gm)].map((m) => m[1].replace(/\s+#+\s*$/, "")),
+    ...[...body.matchAll(/^\*\*.*$/gm)]
+      .map((m) => m[0].replace(INLINE_HTML, "").match(/^\*\*([^*\n]+?)\*\*[:.]?\s*$/)?.[1])
+      .filter((name) => name !== undefined),
+  ].map(headingName);
+}
+
+/**
+ * The spec as the checks read it: line endings as CommonMark has them (CRLF
+ * and a bare CR end a line, and U+2028 / U+2029 do not, though a JavaScript
+ * `^` would start a line there), tabs expanded to their tab stops, and the
+ * fences and comments dropped.
+ */
+function specBody(text) {
   const normalised = text
     .replace(/\r\n?/g, "\n")
     .replace(/[\u2028\u2029]/g, " ")
-    .replace(/\t/g, "    ");
-  const body = withoutInertBlocks(normalised);
-  return [
-    ...[...body.matchAll(/^ {0,3}#{2,6}[ \t]+(.+)$/gm)].map((m) => m[1].replace(/\s+#+\s*$/, "")),
-    ...[...body.matchAll(/^\*\*([^*\n]+?)\*\*[:.]?\s*$/gm)].map((m) => m[1]),
-  ].map(headingName);
+    .split("\n")
+    .map(expandTabs)
+    .join("\n");
+  return withoutInertBlocks(normalised);
 }
 
 /** What a committed spec is missing, in the order a reader would fix it. */
 export function missingSpecParts(text) {
   const missing = [];
-  if (!SPEC_HEADER.test(text)) missing.push("the header block (Issue · Supersedes · Superseded by)");
-  const heads = specHeadings(text);
+  const body = specBody(text);
+  if (!SPEC_HEADER.test(body)) missing.push("the header block (Issue · Supersedes · Superseded by)");
+  const heads = specHeadings(body);
   for (const s of SPEC_SECTIONS) if (!heads.some((h) => s.re.test(h))) missing.push(s.what);
   return missing;
 }
