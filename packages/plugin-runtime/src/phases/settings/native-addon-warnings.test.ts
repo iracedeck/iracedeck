@@ -24,6 +24,7 @@ function pendingDiagnosis(): { diagnosis: NativeLoadDiagnosis; settle: (causes: 
 
   return {
     diagnosis: {
+      textCauses: {},
       get causes() {
         return causes;
       },

@@ -6,6 +6,7 @@ import {
   diagnoseNativeLoadFailures,
   namesApplicationControl,
   type NativeLoadDiagnosis,
+  textCause,
   whenNativeLoadDiagnosed,
 } from "./native-load-cause.js";
 import type { SmartAppControlState } from "./smart-app-control.js";
@@ -122,6 +123,42 @@ describe("classifyNativeLoadFailure (#1694)", () => {
     expect(classifyNativeLoadFailure(UNRELATED, "enforcing")).toBe("application-control");
   });
 
+  // libuv asks for English first, so any English text proves a 4551 would have
+  // read in English too: an English failure the lists do not name is `other`.
+  it.each([
+    [
+      "Defender's virus text (225)",
+      "Operation did not complete successfully because the file contains a virus or potentially unwanted software.\r\n\\\\?\\C:\\x.node",
+    ],
+    [
+      "a sharing violation (32)",
+      "The process cannot access the file because it is being used by another process.\r\n\\\\?\\C:\\x.node",
+    ],
+  ])("reads %s as other while Smart App Control enforces, without needing the state", (_name, error) => {
+    expect(classifyNativeLoadFailure(error, "enforcing")).toBe("other");
+    expect(textCause(error)).toBe("other");
+  });
+
+  it.each([
+    ["German 126", "Das angegebene Modul wurde nicht gefunden.\r\n\\\\?\\C:\\Users\\someone\\x.node"],
+    ["German 4551", LOCALIZED],
+    ["German access denied", "Zugriff verweigert"],
+  ])("leaves %s to the backstop", (_name, error) => {
+    expect(textCause(error)).toBeUndefined();
+    expect(classifyNativeLoadFailure(error, "enforcing")).toBe("application-control");
+  });
+
+  it("never counts an English word in the path after the line break, or in a path inside the line", () => {
+    const pathAfterBreak =
+      "Eine Anwendungssteuerungsrichtlinie hat diese Datei blockiert.\r\n\\\\?\\C:\\Users\\the\\was\\x.node";
+    const pathInLine = "\\\\?\\C:\\Users\\the\\plugin\\x.node ist keine zulässige Win32-Anwendung.";
+
+    expect(textCause(pathAfterBreak)).toBeUndefined();
+    expect(textCause(pathInLine)).toBeUndefined();
+    // Positive control: the same word outside a path does count.
+    expect(textCause("the file is locked\r\n\\\\?\\C:\\x.node")).toBe("other");
+  });
+
   it("never lets the backstop reach a text it can read as another failure", () => {
     expect(classifyNativeLoadFailure(MISSING_DEPENDENCY, "enforcing")).toBe("other");
     expect(namesApplicationControl(MISSING_DEPENDENCY)).toBe(false);
@@ -161,6 +198,7 @@ describe("diagnoseNativeLoadFailures (#1694)", () => {
     );
 
     expect(diagnosis.causes).toEqual({ iracing: "application-control", rasterizer: "application-control" });
+    expect(diagnosis.textCauses).toBe(diagnosis.causes);
     await expect(diagnosis.settled).resolves.toEqual(diagnosis.causes);
     expect(read).not.toHaveBeenCalled();
   });
@@ -187,6 +225,8 @@ describe("diagnoseNativeLoadFailures (#1694)", () => {
     );
 
     expect(diagnosis.causes).toBeUndefined();
+    // The text decided the rasterizer at once; the two localized failures wait for the read.
+    expect(diagnosis.textCauses).toEqual({ rasterizer: "application-control" });
     await Promise.resolve();
     await Promise.resolve();
     expect(read).toHaveBeenCalledTimes(1);
@@ -243,7 +283,11 @@ describe("diagnoseNativeLoadFailures (#1694)", () => {
 });
 
 describe("whenNativeLoadDiagnosed (#1694)", () => {
-  const settled = (causes: NativeLoadCauses): NativeLoadDiagnosis => ({ causes, settled: Promise.resolve(causes) });
+  const settled = (causes: NativeLoadCauses): NativeLoadDiagnosis => ({
+    textCauses: causes,
+    causes,
+    settled: Promise.resolve(causes),
+  });
 
   it("hands the causes to onSettled on a later microtask", async () => {
     const seen: NativeLoadCauses[] = [];

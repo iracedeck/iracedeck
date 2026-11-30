@@ -6,6 +6,7 @@ import {
   NATIVE_ADDON_WARNING_IDS,
   type NativeAddonStatuses,
   type NativeLoadCauses,
+  nativeLoadFollowUpLines,
   nativeLoadLogLines,
   snapshotNativeAddons,
 } from "./native-addons.js";
@@ -153,6 +154,36 @@ describe("nativeLoadLogLines (#1373, #1694)", () => {
       ["warn", "PNG rasterizer (resvg) failed to load (b"],
     ]);
     expect(lines[0].message).toBe(LINE_1373.audio);
+  });
+
+  it("writes #1373's line for a failure the text left undecided (no entry in the causes)", () => {
+    expect(nativeLoadLogLines(ADDONS_FAILED, {})).toEqual([
+      { level: "error", message: LINE_1373.iracing },
+      { level: "error", message: LINE_1373.audio },
+    ]);
+  });
+});
+
+describe("nativeLoadFollowUpLines (#1694)", () => {
+  it("writes one line per undecided failure the read found blocked, at the component's level", () => {
+    expect(nativeLoadFollowUpLines(ALL_FAILED, { audio: "other" }, BLOCKED)).toEqual([
+      {
+        level: "error",
+        message:
+          "iRacing native addon (iracing_native.node): Windows application control blocked it (Smart App Control is on); reinstalling will not help",
+      },
+      {
+        level: "warn",
+        message:
+          "PNG rasterizer (resvg): Windows application control blocked it (Smart App Control is on); reinstalling will not help",
+      },
+    ]);
+  });
+
+  it("writes none for a failure the text decided, or one that settled other", () => {
+    expect(nativeLoadFollowUpLines(ALL_FAILED, BLOCKED, BLOCKED)).toEqual([]);
+    expect(nativeLoadFollowUpLines(ALL_FAILED, {}, OTHER)).toEqual([]);
+    expect(nativeLoadFollowUpLines(HEALTHY, {}, {})).toEqual([]);
   });
 });
 

@@ -7,7 +7,8 @@
  * reads the three into `Core.nativeAddons` and diagnoses each failure's cause
  * (`native-load-cause.ts`). This module turns the statuses and the causes into
  * everything the plugin says about them, and touches nothing: the log lines
- * `initCore` writes once the diagnosis settles, the Property Inspector banners
+ * `initCore` writes at once (with the causes the text decided) and the
+ * follow-up it writes when the registry read finds a block, the Property Inspector banners
  * the settings phase sets, and the snapshot's view.
  *
  * Only `load-failed` says anything. A `native`, `mock` or `disabled` status
@@ -133,6 +134,15 @@ export function failedNativeAddons(statuses: NativeAddonStatuses): NativeLoadFai
   });
 }
 
+/**
+ * The follow-up line for a failure whose text did not decide its cause and
+ * which the Smart App Control read then found blocked (#1694). Its first line
+ * was written at once, in #1373's `other` wording, so a log cut short still has
+ * it; this one corrects the remedy once the read settles.
+ */
+const LOG_FOLLOW_UP_BLOCKED =
+  "Windows application control blocked it (Smart App Control is on); reinstalling will not help";
+
 /** A failure's cause, `other` when the diagnosis has none for it (it never leaves one out). */
 function causeOf(causes: NativeLoadCauses, addon: NativeAddon): NativeLoadFailureCause {
   return causes[addon] ?? "other";
@@ -147,13 +157,33 @@ export interface NativeLoadLogLine {
 /**
  * One line per failed component, naming it, its cause when that is application
  * control, and carrying the load error: `error` for the addons, `warn` for the
- * rasterizer. Empty when none failed.
+ * rasterizer. Empty when none failed. A component with no entry in `causes`
+ * reads as `other`, which is how `initCore` writes a failure whose cause is
+ * still being read: #1373's line, at once.
  */
 export function nativeLoadLogLines(statuses: NativeAddonStatuses, causes: NativeLoadCauses): NativeLoadLogLine[] {
   return failedNativeAddons(statuses).map(({ addon, error }) => ({
     level: LOG_LEVEL[addon],
     message: `${LOG_SUBJECT[addon]} failed to load${LOG_CAUSE[causeOf(causes, addon)]}; ${LOG_CONSEQUENCE[addon]}: ${error}`,
   }));
+}
+
+/**
+ * One follow-up line per failure the text left undecided (no entry in
+ * `textCauses`) and the settled `causes` found `application-control`, at that
+ * component's level. A failure the text decided, or one that settled `other`,
+ * gets none: its first line already said everything.
+ */
+export function nativeLoadFollowUpLines(
+  statuses: NativeAddonStatuses,
+  textCauses: NativeLoadCauses,
+  causes: NativeLoadCauses,
+): NativeLoadLogLine[] {
+  return failedNativeAddons(statuses).flatMap(({ addon }) =>
+    textCauses[addon] === undefined && causes[addon] === "application-control"
+      ? [{ level: LOG_LEVEL[addon], message: `${LOG_SUBJECT[addon]}: ${LOG_FOLLOW_UP_BLOCKED}` }]
+      : [],
+  );
 }
 
 /**

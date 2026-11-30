@@ -17,18 +17,23 @@
  *   organization used Device Guard to block this app.") — any of these is
  *   `application-control`. A text it can read as another failure — one of
  *   Node's own messages, the English text of another usual DLL-load error, a
- *   bare code other than 4551 — is `other`, whatever the state below.
+ *   bare code other than 4551 — is `other`, whatever the state below. So is
+ *   ANY other English text: libuv asked for English first, so an English
+ *   message proves English was available, and a 4551 would have read in English
+ *   too. The general case is a small detector over the message's first line
+ *   (the path Node appends after the line break, and any path inside the line,
+ *   never count); the explicit lists name the usual failures outright.
  * - **Then Smart App Control's state**, for a message the text did not decide
- *   (in practice a localized one):
+ *   (a localized one, in practice):
  *   `enforcing` makes it `application-control`; anything else, unknown
  *   included, is `other`. An organisation's policy with a localized message
  *   stays `other`: #1373's banner still points at the log, which names the
  *   reason in the user's language.
  *
- * The state is read only when a failed load's text did not match, so a
- * healthy start spawns nothing. The diagnosis never delays startup: `initCore`
- * starts it and returns, and the log lines and banners follow once it settles,
- * within the reader's timeout.
+ * The state is read only when a failed load's text did not decide it, so a
+ * healthy start spawns nothing. The diagnosis never delays startup: the causes
+ * the text decided are known at once (`textCauses`), and the rest follow once
+ * the read settles, within the reader's timeout.
  */
 import { failedNativeAddons, type NativeAddonStatuses, type NativeLoadCauses } from "./native-addons.js";
 import type { SmartAppControlState } from "./smart-app-control.js";
@@ -73,19 +78,49 @@ const OTHER_FAILURE_MESSAGES: readonly RegExp[] = [
 ];
 const OTHER_FAILURE_CODE = /\berror: (?!4551\b)\d+\b/;
 
+/**
+ * Words that mark a line as English: whole words, any case. Common enough that
+ * every English Win32 or Node load message carries one, and rare as whole words
+ * in another language's load message (German `was` and `Operation` exist). A
+ * false English reading only costs the backstop: the failure reads `other`,
+ * #1373's wording, never a claimed block.
+ */
+const ENGLISH_WORDS = /\b(?:the|this|could|cannot|was|does|has|specified|operation)\b/i;
+
+/** A token holding a path separator: a path, whose folder names never count as words. */
+const PATH_TOKEN = /\S*[\\/]\S*/g;
+
+/**
+ * Whether the message's first line reads as English. Only the first line: Node
+ * puts the `.node` path after the line break, and a folder named `the` there
+ * proves nothing about the language. Path tokens inside the line are dropped
+ * too, since some messages (193) start with the path.
+ */
+function readsAsEnglish(error: string): boolean {
+  const firstLine = error.split(/\r?\n/, 1)[0] ?? "";
+
+  return ENGLISH_WORDS.test(firstLine.replace(PATH_TOKEN, " "));
+}
+
 /** Whether a load error's text names an application control block, in an English text or as the bare code. */
 export function namesApplicationControl(error: string): boolean {
   return APPLICATION_CONTROL_MESSAGES.some((re) => re.test(error)) || APPLICATION_CONTROL_CODE.test(error);
 }
 
-/** Whether a load error's text names a failure other than a policy block. */
+/**
+ * Whether a load error's text says the failure is not a policy block: a listed
+ * failure, a bare code other than 4551, or any English text that did not name
+ * application control.
+ */
 function namesOtherFailure(error: string): boolean {
-  return OTHER_FAILURE_MESSAGES.some((re) => re.test(error)) || OTHER_FAILURE_CODE.test(error);
+  return OTHER_FAILURE_MESSAGES.some((re) => re.test(error)) || OTHER_FAILURE_CODE.test(error) || readsAsEnglish(error);
 }
 
-/** Whether the text alone decides the cause, so Smart App Control's state is not needed. */
-function decidedByText(error: string): boolean {
-  return namesApplicationControl(error) || namesOtherFailure(error);
+/** The cause the text alone decides, or `undefined` when it takes Smart App Control's state. */
+export function textCause(error: string): NativeLoadFailureCause | undefined {
+  if (namesApplicationControl(error)) return "application-control";
+
+  return namesOtherFailure(error) ? "other" : undefined;
 }
 
 /**
@@ -96,11 +131,7 @@ export function classifyNativeLoadFailure(
   error: string,
   smartAppControl: SmartAppControlState | undefined,
 ): NativeLoadFailureCause {
-  if (namesApplicationControl(error)) return "application-control";
-
-  if (namesOtherFailure(error)) return "other";
-
-  return smartAppControl === "enforcing" ? "application-control" : "other";
+  return textCause(error) ?? (smartAppControl === "enforcing" ? "application-control" : "other");
 }
 
 /**
@@ -108,6 +139,12 @@ export function classifyNativeLoadFailure(
  * promise of them. Fixed for the run once settled.
  */
 export interface NativeLoadDiagnosis {
+  /**
+   * The causes the error text decided, known at once: an addon whose text did
+   * not decide it has no entry here until {@link causes} gives it one. Equal to
+   * `causes` when no registry read was needed; `{}` when nothing failed.
+   */
+  readonly textCauses: NativeLoadCauses;
   /**
    * The cause of each failed load once settled, `undefined` while the Smart
    * App Control read is out. `{}` when nothing failed.
@@ -119,12 +156,12 @@ export interface NativeLoadDiagnosis {
 
 /** Already settled: nothing to read, or every failure decided by its text. */
 function settledWith(causes: NativeLoadCauses): NativeLoadDiagnosis {
-  return { causes, settled: Promise.resolve(causes) };
+  return { textCauses: causes, causes, settled: Promise.resolve(causes) };
 }
 
 /**
  * Diagnose the failed loads among `statuses`. Settles at once when nothing
- * failed or every failure's text names application control, and never calls
+ * failed or every failure's text decides its cause, and never calls
  * `readSmartAppControl` then. Otherwise it reads the state once and settles
  * when the read answers; a read that throws or rejects counts as `unknown`,
  * so the diagnosis never rejects. The read must be bounded on its own
@@ -138,7 +175,15 @@ export function diagnoseNativeLoadFailures(
   const classifyAll = (state: SmartAppControlState | undefined): NativeLoadCauses =>
     Object.fromEntries(failures.map(({ addon, error }) => [addon, classifyNativeLoadFailure(error, state)]));
 
-  if (failures.every(({ error }) => decidedByText(error))) return settledWith(classifyAll(undefined));
+  const textCauses: NativeLoadCauses = Object.fromEntries(
+    failures.flatMap(({ addon, error }) => {
+      const cause = textCause(error);
+
+      return cause === undefined ? [] : [[addon, cause]];
+    }),
+  );
+
+  if (Object.keys(textCauses).length === failures.length) return settledWith(textCauses);
 
   let causes: NativeLoadCauses | undefined;
   const settled = Promise.resolve()
@@ -151,6 +196,7 @@ export function diagnoseNativeLoadFailures(
     });
 
   return {
+    textCauses,
     get causes() {
       return causes;
     },

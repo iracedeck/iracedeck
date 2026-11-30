@@ -17,7 +17,7 @@ import {
 import { startMainThreadWatchdog, startResourceMonitor } from "@iracedeck/diagnostics";
 import { initializeEventBus } from "@iracedeck/event-bus";
 import { getNativeLoadStatus as getIRacingNativeLoadStatus } from "@iracedeck/iracing-native";
-import { LogLevel } from "@iracedeck/logger";
+import { type ILogger, LogLevel } from "@iracedeck/logger";
 import { getResvgLoadStatus } from "@iracedeck/rasterizer";
 import { getGlobalSettings, onGlobalSettingsChange, validateSetupWarningPatterns } from "@iracedeck/settings";
 import { readFileSync } from "node:fs";
@@ -25,7 +25,12 @@ import { join } from "node:path";
 
 import { formatBuildLine, readBuildInfo } from "../build-info.js";
 import { requireLogLocation } from "../log-location.js";
-import { type NativeAddonStatuses, type NativeLoadCauses, nativeLoadLogLines } from "../native-addons.js";
+import {
+  type NativeAddonStatuses,
+  nativeLoadFollowUpLines,
+  type NativeLoadLogLine,
+  nativeLoadLogLines,
+} from "../native-addons.js";
 import { diagnoseNativeLoadFailures, whenNativeLoadDiagnosed } from "../native-load-cause.js";
 import { readSmartAppControlState } from "../smart-app-control.js";
 import { registerStateSections } from "../state-sections.js";
@@ -70,12 +75,14 @@ export function initCore(host: PluginHost): Core {
   // imports it at module scope (#1694), and only when the build rasterizes.
   // A native, mock or disabled status logs nothing, and gets no logger.
   //
-  // Each failure's cause is diagnosed first (#1694): the error text, or Smart
-  // App Control's state read from the registry when the text does not say. When
-  // the text decides every cause, the diagnosis is settled already and the lines
-  // are written here and now, as #1373's were, so a crash later in startup still
-  // leaves them in the log. Otherwise the read is async and bounded, the lines
-  // follow once it settles, and startup never waits; a healthy start reads
+  // Each failure's cause is diagnosed (#1694): the error text, or Smart App
+  // Control's state read from the registry when the text does not say. No line
+  // ever waits for that read: every failure's line is written here and now, as
+  // #1373's were, so a crash or exit later in startup still leaves it in the
+  // log — with the cause the text decided, or in #1373's `other` wording when
+  // the text decided nothing. The read is async and bounded (3 s), and startup
+  // never waits on it; when it settles and finds an undecided failure blocked,
+  // one follow-up line under the same logger says so. A healthy start reads
   // nothing. The settings phase raises the matching banners from the same diagnosis.
   const nativeAddons: NativeAddonStatuses = {
     iracing: getIRacingNativeLoadStatus(),
@@ -83,22 +90,23 @@ export function initCore(host: PluginHost): Core {
     rasterizer: __FEATURE_PNG_RASTERIZATION__ ? getResvgLoadStatus() : { kind: "disabled" },
   };
   const nativeLoadDiagnosis = diagnoseNativeLoadFailures(nativeAddons, () => readSmartAppControlState());
-  const writeNativeLoadLines = (causes: NativeLoadCauses): void => {
-    const lines = nativeLoadLogLines(nativeAddons, causes);
-
+  // One logger for the first lines and any follow-up, made only when there is a line to write.
+  let nativeLogger: ILogger | undefined;
+  const writeNativeLoadLines = (lines: readonly NativeLoadLogLine[]): void => {
     if (lines.length === 0) return;
 
-    const nativeLogger = adapter.createLogger("NativeAddons");
+    nativeLogger ??= adapter.createLogger("NativeAddons");
 
     for (const { level, message } of lines) nativeLogger[level](message);
   };
-  const settledCauses = nativeLoadDiagnosis.causes;
 
-  if (settledCauses !== undefined) {
-    writeNativeLoadLines(settledCauses);
-  } else {
-    whenNativeLoadDiagnosed(nativeLoadDiagnosis, writeNativeLoadLines, (err) =>
-      adapter.createLogger("NativeAddons").error(`Could not report the native components' load: ${err}`),
+  writeNativeLoadLines(nativeLoadLogLines(nativeAddons, nativeLoadDiagnosis.textCauses));
+
+  if (nativeLoadDiagnosis.causes === undefined) {
+    whenNativeLoadDiagnosed(
+      nativeLoadDiagnosis,
+      (causes) => writeNativeLoadLines(nativeLoadFollowUpLines(nativeAddons, nativeLoadDiagnosis.textCauses, causes)),
+      (err) => adapter.createLogger("NativeAddons").error(`Could not report the native components' load: ${err}`),
     );
   }
 

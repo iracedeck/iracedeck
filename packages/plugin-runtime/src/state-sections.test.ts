@@ -93,7 +93,7 @@ function createCore(nativeAddons: NativeAddonStatuses = NATIVE_ADDONS, causes: N
     logLocation: { kind: "file", path: LOG_PATH },
     controller: { getConnectionStatus: () => sdkConnected },
     nativeAddons,
-    nativeLoadDiagnosis: { causes, settled: new Promise(() => undefined) },
+    nativeLoadDiagnosis: { textCauses: causes, causes, settled: new Promise(() => undefined) },
   } as unknown as Core;
 }
 
@@ -141,7 +141,7 @@ describe("registerStateSections (#1387)", () => {
         adapter: ADAPTER,
         controller: { getConnectionStatus },
         nativeAddons: NATIVE_ADDONS,
-        nativeLoadDiagnosis: { causes: {}, settled: Promise.resolve({}) },
+        nativeLoadDiagnosis: { textCauses: {}, causes: {}, settled: Promise.resolve({}) },
       } as unknown as Core);
 
       expect(getConnectionStatus).not.toHaveBeenCalled();
@@ -257,7 +257,7 @@ describe("registerStateSections (#1387)", () => {
     it("records a failed load's cause as pending while the diagnosis is out (#1694)", () => {
       registerStateSections({
         ...createCore({ ...NATIVE_ADDONS, audio: { kind: "load-failed", error: "quarantined" } }),
-        nativeLoadDiagnosis: { causes: undefined, settled: new Promise(() => undefined) },
+        nativeLoadDiagnosis: { textCauses: {}, causes: undefined, settled: new Promise(() => undefined) },
       });
 
       expect((collect().state.environment as Record<string, unknown>).nativeAddons).toEqual({

@@ -168,7 +168,7 @@ export function createFakeCore(extension?: PluginExtension): { core: Core; adapt
     bus: stub("bus"),
     controller: stub("controller"),
     nativeAddons: { iracing: { kind: "native" }, audio: { kind: "native" }, rasterizer: { kind: "native" } },
-    nativeLoadDiagnosis: { causes: {}, settled: Promise.resolve({}) },
+    nativeLoadDiagnosis: { textCauses: {}, causes: {}, settled: Promise.resolve({}) },
     features: {},
   };
 

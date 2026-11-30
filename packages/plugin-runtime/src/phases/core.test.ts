@@ -442,33 +442,82 @@ describe("initCore", () => {
       expect(smartAppControl.reads).toBe(0);
     });
 
-    it("names application control for a localized error while Smart App Control enforces", async () => {
+    it("writes a line the text cannot decide at once, in #1373's wording, then one follow-up when Smart App Control enforces", async () => {
       smartAppControl.state = "enforcing";
+      implementLoadStatuses({ kind: "native" }, { kind: "load-failed", error: "Zugriff verweigert" });
+      const { host, lines } = hostRecordingLines();
+
+      const core = initCore(host);
+
+      // Before any microtask: the line is there, worded as #1373's, while the read is still out.
+      expect(core.nativeLoadDiagnosis.causes).toBeUndefined();
+      expect(lines).toEqual([
+        [
+          "NativeAddons",
+          "error",
+          "Audio native addon (audio_native.node) failed to load; the Race Engineer and the radar will be silent: Zugriff verweigert",
+        ],
+      ]);
+
+      await settled(core);
+
+      expect(smartAppControl.reads).toBe(1);
+      expect(lines.slice(1)).toEqual([
+        [
+          "NativeAddons",
+          "error",
+          "Audio native addon (audio_native.node): Windows application control blocked it (Smart App Control is on); reinstalling will not help",
+        ],
+      ]);
+    });
+
+    it.each<[string, SmartAppControlState]>([
+      ["off or evaluating", "not-enforcing"],
+      ["unknown", "unknown"],
+    ])("writes no follow-up when Smart App Control reads %s", async (_name, state) => {
+      smartAppControl.state = state;
       implementLoadStatuses({ kind: "native" }, { kind: "load-failed", error: "Zugriff verweigert" });
       const { host, lines } = hostRecordingLines();
 
       await settled(initCore(host));
 
       expect(smartAppControl.reads).toBe(1);
-      expect(lines.map(([, , message]) => message)).toEqual([
-        "Audio native addon (audio_native.node) failed to load (blocked by Windows application control); the Race Engineer and the radar will be silent: Zugriff verweigert",
-      ]);
+      expect(lines).toHaveLength(1);
     });
 
-    it("returns before the diagnosis settles, and writes nothing until it does", async () => {
-      implementLoadStatuses({ kind: "load-failed", error: "quarantined" }, { kind: "native" });
+    it("writes a decided and an undecided failure's lines before it returns, the rest of the phase run", () => {
+      smartAppControl.state = "enforcing";
+      implementLoadStatuses({ kind: "load-failed", error: BLOCKED }, { kind: "load-failed", error: "quarantined" });
       const { host, lines } = hostRecordingLines();
 
       const core = initCore(host);
 
-      // The phase ran to its end, and the line is still to come.
+      // The phase ran to its end with the read still out, and both lines are already written.
       expect(callLog.at(-1)).toBe("registerStateSection");
       expect(core.nativeLoadDiagnosis.causes).toBeUndefined();
-      expect(lines).toEqual([]);
+      expect(core.nativeLoadDiagnosis.textCauses).toEqual({ iracing: "application-control" });
+      expect(lines.map(([, , message]) => message)).toEqual([
+        `iRacing native addon (iracing_native.node) failed to load (blocked by Windows application control); iRacing will read as not running: ${BLOCKED}`,
+        "Audio native addon (audio_native.node) failed to load; the Race Engineer and the radar will be silent: quarantined",
+      ]);
+    });
 
-      // Positive control: the same run writes it once settled.
-      await settled(core);
-      expect(lines).toHaveLength(1);
+    it("writes the follow-up under the same logger, at the component's level", async () => {
+      smartAppControl.state = "enforcing";
+      implementLoadStatuses({ kind: "native" }, { kind: "native" });
+      implement("getResvgLoadStatus", () => ({ kind: "load-failed", error: "Zugriff verweigert" }));
+      const { host, lines } = hostRecordingLines();
+
+      await settled(initCore(host));
+
+      expect(lines.map(([scope, level]) => [scope, level])).toEqual([
+        ["NativeAddons", "warn"],
+        ["NativeAddons", "warn"],
+      ]);
+      expect(lines[1][2]).toBe(
+        "PNG rasterizer (resvg): Windows application control blocked it (Smart App Control is on); reinstalling will not help",
+      );
+      expect(host.adapter.scopes.filter((scope) => scope === "NativeAddons")).toHaveLength(1);
     });
 
     it("logs a rasterizer that failed to load at warn, saying keys go as SVG", async () => {
