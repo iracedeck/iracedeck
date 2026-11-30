@@ -67,7 +67,7 @@ import { requestCameraSwitch } from "@iracedeck/replay-engine";
 import { getGlobalColors, getGlobalSettings, updateGlobalSettings } from "@iracedeck/settings";
 import z from "zod";
 
-import { getSelectIntent } from "../../shared/car-select-intent.js";
+import { confirmSelectIntent, getSelectIntent } from "../../shared/car-select-intent.js";
 import { availableProfilesForDevice, deviceProfilesUpdate } from "../../shared/profile-entries.js";
 import { isUnstampedLegacyKey, migrateUseViewedCarToDriverTarget } from "./migrate-use-viewed-car.js";
 import { buildAdminCommand, buildAdminCommandPrefix, resolveDriverTarget } from "./race-admin-commands.js";
@@ -324,6 +324,15 @@ export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
   // ── Lifecycle ───────────────────────────────────────────────
 
   override async onWillAppear(ev: IDeckWillAppearEvent<RaceAdminSettings>): Promise<void> {
+    // A select-car key appearing is the evidence that a Focus Car switch
+    // reached the grid: it confirms the device's pending focus intent (#1840).
+    // Decided before any await, so a slow base appear cannot push it past the
+    // intent's window. A settings change never confirms: that is a PI edit,
+    // not a profile arriving.
+    if (this.parseSettings(ev.payload.settings).mode === "select-car") {
+      confirmSelectIntent(ev.action.deviceId);
+    }
+
     // Judged on the payload before the base stamps the key (#1817).
     const unstampedLegacy = isUnstampedLegacyKey(ev.payload.settings);
 

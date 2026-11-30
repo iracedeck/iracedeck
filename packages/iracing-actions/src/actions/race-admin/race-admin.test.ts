@@ -19,7 +19,12 @@ import {
 import { getGlobalSettings, updateGlobalSettings } from "@iracedeck/settings";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { _resetSelectIntents, setSelectIntent } from "../../shared/car-select-intent.js";
+import {
+  _resetSelectIntents,
+  getSelectIntent,
+  SELECT_INTENT_CONFIRM_MS,
+  setSelectIntent,
+} from "../../shared/car-select-intent.js";
 import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { availableProfilesForDevice } from "../../shared/profile-entries.js";
 import { engineOverDeck } from "../../shared/replay-engine-deck.test-support.js";
@@ -257,7 +262,7 @@ vi.mock("@iracedeck/deck-core", async () => ({
     setRegenerateCallback = vi.fn();
   },
   getClipboard: vi.fn(() => ({ setClipboardText: mockSetClipboardText })),
-  requestProfileSwitch: vi.fn(async () => {}),
+  requestProfileSwitch: vi.fn(async () => true),
   getKeyboard: vi.fn(() => ({ sendKeyCombination: mockSendKeyCombination })),
   generateBorderParts: vi.fn(() => ({ defs: "", rects: "" })),
   getGlobalBorderSettings: vi.fn(() => ({})),
@@ -1474,6 +1479,89 @@ describe("RaceAdmin", () => {
 
         expect(mockCameraSwitchNum).not.toHaveBeenCalled();
         expect(showAlert).toHaveBeenCalled();
+      });
+
+      // A sent switch may still be ignored by the host, so the intent stays
+      // pending until a select-car key appears on its device (#1840).
+      describe("confirmed by a select-car key appearing (#1840)", () => {
+        beforeEach(() => {
+          vi.useFakeTimers();
+          setSelectIntent("dev-1", { action: "focus-camera" }, silentLogger);
+        });
+
+        afterEach(() => {
+          _resetSelectIntents();
+          vi.useRealTimers();
+        });
+
+        it("keeps the intent past the window once a select-car key appears on its device", async () => {
+          await new RaceAdmin().onWillAppear(makeSelectorAppear("ctx-sel", 1, 0, selectorSettings));
+
+          vi.advanceTimersByTime(SELECT_INTENT_CONFIRM_MS * 2);
+
+          expect(getSelectIntent("dev-1")).toEqual({ action: "focus-camera" });
+        });
+
+        it("reads a legacy select-car key's Mode the way the rest of the action does", async () => {
+          const { driverTarget: _, ...rest } = selectorSettings;
+
+          await new RaceAdmin().onWillAppear(makeSelectorAppear("ctx-sel", 1, 0, { ...rest, useViewedCar: true }));
+
+          vi.advanceTimersByTime(SELECT_INTENT_CONFIRM_MS);
+
+          expect(getSelectIntent("dev-1")).toEqual({ action: "focus-camera" });
+        });
+
+        it("confirms before the base appear runs, so a slow one cannot outlast the window", async () => {
+          const base = vi
+            .spyOn(ContextSettingsActionBase.prototype, "onWillAppear")
+            .mockImplementationOnce(() => new Promise<void>(() => {}));
+
+          try {
+            void new RaceAdmin().onWillAppear(makeSelectorAppear("ctx-sel", 1, 0, selectorSettings));
+
+            vi.advanceTimersByTime(SELECT_INTENT_CONFIRM_MS);
+
+            expect(base).toHaveBeenCalledOnce();
+            expect(getSelectIntent("dev-1")).toEqual({ action: "focus-camera" });
+          } finally {
+            base.mockRestore();
+          }
+        });
+
+        it("is not confirmed by a Race Admin key in another Mode", async () => {
+          await new RaceAdmin().onWillAppear(
+            makeSelectorAppear("ctx-y", 1, 0, { ...selectorSettings, mode: "yellow" }),
+          );
+
+          vi.advanceTimersByTime(SELECT_INTENT_CONFIRM_MS);
+
+          expect(getSelectIntent("dev-1")).toBeUndefined();
+        });
+
+        it("is not confirmed by a select-car key on another device", async () => {
+          const other = {
+            action: { id: "ctx-other", deviceId: "dev-2", deviceType: 2, setSettings: vi.fn(async () => {}) },
+            payload: { settings: { ...selectorSettings }, coordinates: { column: 1, row: 0 } },
+          } as never;
+
+          await new RaceAdmin().onWillAppear(other);
+
+          vi.advanceTimersByTime(SELECT_INTENT_CONFIRM_MS);
+
+          expect(getSelectIntent("dev-1")).toBeUndefined();
+        });
+
+        it("is not confirmed by a visible key changed into select-car in the PI", async () => {
+          const action = new RaceAdmin();
+
+          await action.onWillAppear(makeSelectorAppear("ctx-sel", 1, 0, { ...selectorSettings, mode: "yellow" }));
+          await action.onDidReceiveSettings(makeSelectorAppear("ctx-sel", 1, 0, selectorSettings));
+
+          vi.advanceTimersByTime(SELECT_INTENT_CONFIRM_MS);
+
+          expect(getSelectIntent("dev-1")).toBeUndefined();
+        });
       });
 
       it("highlights the key whose car the camera is on while the intent is active", async () => {
