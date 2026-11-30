@@ -1764,16 +1764,22 @@ export type SimEventMap = {
   // ── Sim state (issue #1759) — what the sim and its screen are doing, on change ──
   /**
    * The sim's clock stopped or started again (issue #1759), with the sim still
-   * connected. `to === true` once the clock has stood still long enough for the
-   * sim's translator to call it a pause (iRacing: no `SessionTick` advance for
-   * 500 ms); `to === false` on the first advance after it, before anything that
-   * advance publishes, and when the sim disconnects while paused. It is owed
-   * whenever the sim's clock has stopped advancing, whatever the cause, a hung
-   * sim included: an SDK pause flag alone does not meet this, since the
-   * imperative audio cues rely on this event as their only guard against
-   * sounding over a frozen game. A paused replay may read as paused too.
-   * Published on change only, never repeated. A sim whose clock cannot be
-   * observed never publishes it; consumers start out running.
+   * connected and the live view of the driver's car on screen. `to === true`
+   * once the clock has stood still long enough for the sim's translator to
+   * call it a pause (iRacing: no `SessionTick` advance for 500 ms in the live
+   * view); `to === false` on the first advance after it, before anything that
+   * advance publishes, when the live view leaves the screen, before the
+   * `sim.liveViewChanged` that reports it, and when the sim disconnects while
+   * paused. It is owed whenever the sim's clock has stopped advancing in the
+   * live view, whatever the cause, a hung sim included: an SDK pause flag alone
+   * does not meet this, since the imperative audio cues rely on this event as
+   * their only guard against sounding over a frozen game. A pause is decided
+   * only while the live car view is on screen: out of it (a replay, the
+   * garage, the session screen) a stalled clock is never a pause, since a
+   * view's own load can stall it with nothing frozen for the driver, and a
+   * stall that runs on past the return is counted from the return. Published
+   * on change only, never repeated. A sim whose clock cannot be observed never
+   * publishes it; consumers start out running.
    */
   "sim.pauseChanged": SimEvent<"sim.pauseChanged", { from: boolean; to: boolean }>;
   /**
