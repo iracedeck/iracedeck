@@ -1541,7 +1541,7 @@ describe("opt-out, reset and delete (§5.7)", () => {
   it("Delete erases the id of a last sent envelope whose stored id was corrupt, beside the one minted since", async () => {
     const lastSent = {
       date: YESTERDAY,
-      envelope: { schema: 1, installReports: [aSealedReport("2026-11-28", ID_A)], sessionReports: [] },
+      envelope: { schema: 1 as const, installReports: [aSealedReport("2026-11-28", ID_A)], sessionReports: [] },
     };
     const h = harness({
       settings: ON,
