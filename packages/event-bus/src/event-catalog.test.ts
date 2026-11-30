@@ -17,6 +17,7 @@ import type {
   SessionClass,
   SessionStartConditions,
   SimEventMap,
+  SimEventName,
   TrafficPitExit,
   TrafficPitExitMerge,
   TrafficPitExitVerdict,
@@ -175,5 +176,33 @@ describe("traffic.rejoin, traffic.rejoinTowed, traffic.pitExit, traffic.pitExitM
   it("ends a pit exit with an empty event of its own", () => {
     expectTypeOf<SimEventMap["traffic.pitExitEnded"]["event"]>().toEqualTypeOf<"traffic.pitExitEnded">();
     expectTypeOf<SimEventMap["traffic.pitExitEnded"]["data"]>().toEqualTypeOf<Record<string, never>>();
+  });
+});
+
+/**
+ * #1759: the sim-state family. Both carry the value-change shape of
+ * pitsOpen.changed, a boolean from and to, so a consumer reads the new
+ * state as the to field (type test: a mismatch fails pnpm typecheck).
+ */
+describe("sim.pauseChanged and sim.liveViewChanged", () => {
+  it("carries the pause state as a value change", () => {
+    expectTypeOf<SimEventMap["sim.pauseChanged"]["event"]>().toEqualTypeOf<"sim.pauseChanged">();
+    expectTypeOf<SimEventMap["sim.pauseChanged"]["data"]>().toEqualTypeOf<{ from: boolean; to: boolean }>();
+  });
+
+  it("carries whether the live view of the car is off the screen as a value change", () => {
+    expectTypeOf<SimEventMap["sim.liveViewChanged"]["event"]>().toEqualTypeOf<"sim.liveViewChanged">();
+    expectTypeOf<SimEventMap["sim.liveViewChanged"]["data"]>().toEqualTypeOf<{ from: boolean; to: boolean }>();
+  });
+
+  it("takes the shape pitsOpen.changed has", () => {
+    expectTypeOf<SimEventMap["sim.pauseChanged"]["data"]>().toEqualTypeOf<SimEventMap["pitsOpen.changed"]["data"]>();
+    expectTypeOf<SimEventMap["sim.liveViewChanged"]["data"]>().toEqualTypeOf<SimEventMap["pitsOpen.changed"]["data"]>();
+  });
+
+  it("names both in SimEventName", () => {
+    const names: SimEventName[] = ["sim.pauseChanged", "sim.liveViewChanged"];
+
+    expect(names).toEqual(["sim.pauseChanged", "sim.liveViewChanged"]);
   });
 });
