@@ -34,27 +34,46 @@ export type CarCycleDirection = "next" | "previous";
  * Callers never coerce an unknown `CamCarIdx` to a real car index such as 0,
  * which is a listed competitor in a session with no pace car (#1072).
  *
+ * `steps` (a whole number, at least 1) walks that many neighbours in one
+ * computation, wrapping as a single step does: a dial turn of several detents
+ * (#1840), which the caller sends as ONE switch — the camera car changes only
+ * after a sim tick, so several single-step sends in one event would all
+ * re-target the same neighbour. From an unlisted car the first step enters at
+ * the end as above and the rest follow it. The Car # keys always step once.
+ *
  * Every listed car is a valid target, whether or not it is in the sim world
  * right now (#1281). The focused car itself is never re-targeted, so `null` is
- * returned for an empty list and for a list holding only the focused car.
+ * returned for an empty list, for a list holding only the focused car, and for
+ * a walk that lands back on the focused car.
  */
 export function computeCarNumberTarget(
   camCarIdx: number | undefined,
   cars: Array<{ carIdx: number; carNumber: string; carNumberRaw: number }>,
   direction: CarCycleDirection,
+  steps = 1,
 ): { carNumberRaw: number; carNumber: string } | null {
   if (cars.length === 0) return null;
 
   const dir = direction === "next" ? 1 : -1;
   const idx = camCarIdx === undefined ? -1 : cars.findIndex((c) => c.carIdx === camCarIdx);
   const len = cars.length;
-  // The focused car's neighbour, or the first (next) / last (previous) car
-  // when it isn't listed (e.g. the pace car).
-  const targetIdx = idx === -1 ? (dir === 1 ? 0 : len - 1) : (idx + dir + len) % len;
+  // The focused car's `steps`-th neighbour, or — when it isn't listed (e.g.
+  // the pace car) — the first (next) / last (previous) car, then the rest of
+  // the steps from there.
+  const targetIdx =
+    idx === -1 ? wrapIndex(dir === 1 ? 0 : len - 1, dir * (steps - 1), len) : wrapIndex(idx, dir * steps, len);
 
-  if (targetIdx === idx) return null; // the focused car is the only one listed
+  if (targetIdx === idx) return null; // the walk lands back on the focused car (or it is the only one listed)
 
   const target = cars[targetIdx];
 
   return { carNumberRaw: target.carNumberRaw, carNumber: target.carNumber };
+}
+
+/**
+ * Index `idx` moved `offset` places round a ring of `len`, wrapping either
+ * way: the walks' step, shared with the race-position walk.
+ */
+export function wrapIndex(idx: number, offset: number, len: number): number {
+  return (((idx + offset) % len) + len) % len;
 }

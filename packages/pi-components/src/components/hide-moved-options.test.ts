@@ -2,9 +2,14 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { effectiveValue, hideMovedOptions, installHideMovedOptions } from "./hide-moved-options.js";
+import {
+  effectiveValue,
+  FIRST_SETTINGS_WAIT_MS,
+  hideMovedOptions,
+  installHideMovedOptions,
+} from "./hide-moved-options.js";
 
 /**
  * The helper is tested against the REAL `sdpi-select`, loaded from the
@@ -164,21 +169,36 @@ beforeAll(() => {
 });
 
 describe("before the settings arrive", () => {
-  it("removes nothing, then decides on the first settings", async () => {
+  it("offers every option but blocks a pick, then decides on the first settings and re-enables", async () => {
     // Declared first: the bundle's settings store resolves once per page.
     expect(connected).toBe(false);
 
     const el = await mount(makeSelect("mode", "a", KEY_OPTIONS));
 
-    hideMovedOptions(el);
-    await settle();
+    // The render turns run on a fake clock that never reaches FIRST_SETTINGS_WAIT_MS,
+    // so a slow run cannot unlock the select before the lock is checked (#1818).
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 
-    expect(lightValues(el)).toEqual(["a", "m1", "b", "m2"]);
-    expect(offered(el)).toEqual(["a", "m1", "b", "m2"]);
+    try {
+      hideMovedOptions(el);
+
+      for (let turn = 0; turn < 6; turn += 1) await vi.advanceTimersByTimeAsync(0);
+
+      expect(lightValues(el)).toEqual(["a", "m1", "b", "m2"]);
+      expect(offered(el)).toEqual(["a", "m1", "b", "m2"]);
+
+      // A moved mode must not be pickable (and saved) while the stored value is unknown.
+      expect(el.hasAttribute("disabled")).toBe(true);
+      expect(inner(el).disabled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
 
     await connect({ mode: "m2" });
 
     expect(offered(el)).toEqual(["a", "b", "m2"]);
+    expect(el.hasAttribute("disabled")).toBe(false);
+    expect(inner(el).disabled).toBe(false);
     expect(saves()).toHaveLength(0);
   });
 });
@@ -395,6 +415,108 @@ describe("hideMovedOptions against the vendored sdpi-select (#1806)", () => {
 
     expect(placeholders).toHaveLength(2);
     expect(offered(el)).toEqual(["a", "m1", "b"]);
+  });
+});
+
+describe("the lock while the settings are unknown", () => {
+  beforeEach(async () => {
+    if (!connected) await connect({});
+
+    document.body.replaceChildren();
+  });
+
+  it("restores a select that was disabled before, not enabling it", async () => {
+    const el = await mount(makeSelect("mode", "a", KEY_OPTIONS));
+
+    el.setAttribute("disabled", "");
+    hideMovedOptions(el);
+    await pushSettings({ mode: "a" });
+
+    expect(el.hasAttribute("disabled")).toBe(true);
+    expect(offered(el)).toEqual(["a", "b"]);
+  });
+
+  it("re-enables the select and keeps every option when the first read fails", async () => {
+    const el = await mount(makeSelect("mode", "a", KEY_OPTIONS));
+    const failing = {
+      useSettings: () => [() => Promise.reject(new Error("no settings")), () => undefined] as never,
+    };
+
+    hideMovedOptions(el, {}, failing);
+    expect(el.hasAttribute("disabled")).toBe(true);
+
+    await settle();
+
+    expect(el.hasAttribute("disabled")).toBe(false);
+    expect(lightValues(el)).toEqual(["a", "m1", "b", "m2"]);
+  });
+
+  it("re-enables the select after the bootstrap wait when the first read never settles, and a late read still decides", async () => {
+    const el = await mount(makeSelect("mode", "a", KEY_OPTIONS));
+    let deliver: (stored: unknown) => void = () => undefined;
+    const late = {
+      useSettings: () =>
+        [
+          () =>
+            new Promise((resolve) => {
+              deliver = resolve;
+            }),
+          () => undefined,
+        ] as never,
+    };
+
+    vi.useFakeTimers();
+
+    try {
+      hideMovedOptions(el, {}, late);
+      vi.advanceTimersByTime(FIRST_SETTINGS_WAIT_MS - 1);
+      expect(el.hasAttribute("disabled")).toBe(true);
+
+      vi.advanceTimersByTime(1);
+      expect(el.hasAttribute("disabled")).toBe(false);
+      expect(lightValues(el)).toEqual(["a", "m1", "b", "m2"]);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    deliver("a");
+    await settle();
+
+    expect(el.hasAttribute("disabled")).toBe(false);
+    expect(offered(el)).toEqual(["a", "b"]);
+  });
+
+  it("re-enables the select and logs when the first decision throws", async () => {
+    const el = await mount(makeSelect("mode", "a", KEY_OPTIONS));
+    const stored = { useSettings: () => [() => Promise.resolve("a"), () => undefined] as never };
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const m1 = el.querySelector<HTMLOptionElement>('option[value="m1"]');
+
+    // Stored "a" removes the moved options; make the first removal throw.
+    if (m1)
+      m1.remove = () => {
+        throw new Error("boom");
+      };
+
+    try {
+      hideMovedOptions(el, {}, stored);
+      expect(el.hasAttribute("disabled")).toBe(true);
+
+      await settle();
+
+      expect(el.hasAttribute("disabled")).toBe(false);
+      expect(error).toHaveBeenCalledOnce();
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  it("leaves a select with no moved option alone", async () => {
+    const el = await mount(makeSelect("mode", "a", `<option value="a">A</option>`));
+
+    hideMovedOptions(el);
+
+    expect(el.hasAttribute("disabled")).toBe(false);
   });
 });
 

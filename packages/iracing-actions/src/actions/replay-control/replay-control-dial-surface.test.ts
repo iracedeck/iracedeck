@@ -2025,6 +2025,30 @@ describe("ReplayControlDialSurface", () => {
       expect(mocks.setPlaySpeed).not.toHaveBeenCalled();
     });
 
+    it.each<[string, number, number, boolean]>([
+      ["a longer threshold set mid-hold leaves a release past the press's threshold long", 500, 1_000, true],
+      ["a shorter threshold set mid-hold leaves a release before the press's threshold short", 1_000, 500, false],
+    ])(
+      "%s: the timer and the release use the threshold read at the press (#1840)",
+      async (_n, atPress, later, long) => {
+        const { surface, ctx, d } = await onScreen(speed(4));
+
+        mocks.thresholdMs.value = atPress;
+        surface.down(ctx as never, d);
+        mocks.thresholdMs.value = later;
+        await vi.advanceTimersByTimeAsync(600);
+
+        // The preview shows exactly when the release would be long.
+        expect(lastBox(ctx).includes("data-pending-bar")).toBe(long);
+
+        await surface.up(ctx.id);
+
+        // Long: Set 1x and Play. Short: Play/Pause.
+        expect(mocks.setPlaySpeed).toHaveBeenCalledTimes(long ? 1 : 0);
+        expect(mocks.pause).toHaveBeenCalledTimes(long ? 0 : 1);
+      },
+    );
+
     it("push + turn steps like a plain turn and its release fires nothing", async () => {
       const { surface, ctx, d } = await onScreen(speed(1));
 
@@ -3174,6 +3198,55 @@ describe("ReplayControlDialSurface", () => {
       },
     );
 
+    it("ends a hold whose release was lost at the next press: a short press shows no preview (#1840)", async () => {
+      const d = dial({ longPressAction: "jump-to-my-car" });
+      const { surface, ctx } = await onScreen(speed(4), d);
+
+      // The threshold's read throws, and the release never arrives.
+      host.canJumpToMyCar.mockImplementationOnce(() => {
+        throw new Error("session info unreadable");
+      });
+      surface.down(ctx as never, d);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+
+      // The next press, released before the threshold, with a tick in between.
+      host.canJumpToMyCar.mockReturnValue(true);
+      await vi.advanceTimersByTimeAsync(1000);
+      surface.down(ctx as never, d);
+      await vi.advanceTimersByTimeAsync(200);
+      nowPlaying(speed(2));
+      surface.onTick(ctx.id, tickOf());
+      await settle();
+
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+
+      await surface.up(ctx.id);
+      await settle();
+
+      // A short press: Play/Pause, never the long press's Jump to My Car.
+      expect(host.jumpToMyCar).not.toHaveBeenCalled();
+      expect(mocks.pause).toHaveBeenCalledTimes(1);
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+      expect(surface["contextsState"].get(ctx.id)?.holdPassed).toBe(false);
+    });
+
+    it("reverts a drawn preview when the next press follows a lost release (#1840)", async () => {
+      const { surface, ctx, d } = await onScreen(speed(4));
+
+      surface.down(ctx as never, d);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(lastBox(ctx)).toContain("data-pending-bar");
+
+      // The release is lost; the next press puts the screen back.
+      await vi.advanceTimersByTimeAsync(1000);
+      surface.down(ctx as never, d);
+      await settle();
+
+      expect(lastBox(ctx)).not.toContain("data-pending-bar");
+      expect(surface["contextsState"].get(ctx.id)?.holdPassed).toBe(false);
+    });
+
     it("schedules one revert, not two, when the release cancels a showing preview (#1806 review)", async () => {
       const { surface, ctx, d } = await onScreen(speed(4));
 
@@ -4008,12 +4081,14 @@ describe("ReplayControlDialSurface", () => {
     });
 
     describe("Car", () => {
-      it("taps at once on a quiet replay, one tap per event, the right binding each way", async () => {
+      it("taps at once on a quiet replay, one tap per event (#801, kept by #1840), the right binding each way", async () => {
         const { surface, ctx, d } = await dialIn("track-order", pausedOn(54_000));
         // A Jump to Fastest Lap walk holding the cursor: the camera switch interrupts it (#1428 / #1435).
         const walk = claimReplayCursor(FASTEST_LAP_WALK_OWNER);
 
+        // Three detents still tap once: each tap holds the key ~100 ms on the plugin's main thread.
         surface.rotate(ctx as never, d, 3, false);
+        await settle();
         surface.rotate(ctx as never, d, -1, false);
         await settle();
 

@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { MAX_SWITCH_POSITION } from "../../shared/car-picks.js";
 import { AUTO_GROUP_DEFAULT_GROUPS } from "../camera-controls/auto-group-pick.js";
 import { CAMERA_DIAL_DEFAULT_SINCE, defaultDialMode, storedDialMode } from "../camera-controls/camera-dial-default.js";
 import { DIAL_MODES } from "../camera-controls/camera-dial-surface.js";
@@ -285,6 +286,21 @@ describe("camera-focus PI Car Number field (#1353)", () => {
 
   it("filters nothing inline: the inner input is the shared filter's to rewrite", () => {
     expect(template).not.toContain(".replace(/[^0-9]/g");
+  });
+});
+
+describe("camera-focus PI Position field (#1840)", () => {
+  it("keeps the position to digits, five at most, above the highest the press sends", () => {
+    const field = template.match(/<sdpi-textfield[^>]*setting="position"[^>]*>/)?.[0];
+
+    // sdpi-textfield reads no type, min or max: the digits filter and maxlength are what hold.
+    expect(field).toContain('id="position-field"');
+    expect(field).toContain('maxlength="5"');
+    expect(field).not.toMatch(/\b(min|max|type)=/);
+    expect(String(MAX_SWITCH_POSITION)).toHaveLength(5);
+    expect(template).toMatch(
+      /var positionField = document\.getElementById\("position-field"\);\s*if \(positionField\) window\.irdDigitsOnly\(positionField\);/,
+    );
   });
 });
 

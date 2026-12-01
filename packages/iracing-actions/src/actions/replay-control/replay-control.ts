@@ -111,6 +111,7 @@ import {
   canAskFocusOn,
   canAskMyCar,
   canStepCarNumber,
+  canSwitchByPosition,
   type CarPickReads,
   FOCUS_ON_SWITCH_NAMES,
   pressFocusSelectCar,
@@ -123,7 +124,7 @@ import {
   sendSwitchByCarNumber,
   sendSwitchByPosition,
 } from "../../shared/car-picks.js";
-import { deviceProfilesUpdate } from "../../shared/profile-entries.js";
+import { selectorGridProfilesUpdate } from "../../shared/profile-entries.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
 import {
   getReplayBusyLook,
@@ -780,8 +781,9 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
   }
 
   /**
-   * Push the device-filtered profile list for Focus Select Car's Selector
-   * Profile dropdown (#790), as Camera Controls does (#1806), through
+   * Push the device's selector grids for Focus Select Car's Selector Profile
+   * dropdown (#790; grids only since #1840, `selectorGridProfilesUpdate`,
+   * which never writes the stored pick), as Camera Controls does (#1806), through
    * `updateSettings` (#1761): merged onto the context's newest settings and
    * written only while those are still in Focus Select Car, so a Mode change
    * that arrived after this event is never reverted. Nothing is written when
@@ -793,7 +795,10 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
   ): Promise<void> {
     await this.updateSettings(
       ev,
-      deviceProfilesUpdate(ev.action.deviceType, (current) => this.parseSettings(current).mode === "focus-select-car"),
+      selectorGridProfilesUpdate(
+        ev.action.deviceType,
+        (current) => this.parseSettings(current).mode === "focus-select-car",
+      ),
     );
   }
 
@@ -1012,7 +1017,10 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
    * after that (#1428 / #1435). On a quiet replay `send` runs at once; behind a position jump
    * it waits for the landing as the one switch that waits for the whole
    * plugin, and is dropped if the wait gives up, or if by then the key has
-   * left the screen or the replay has been left.
+   * left the screen or the sim has gone (no telemetry). A replay left
+   * meanwhile does not drop it: iRacing takes a camera switch live as in a
+   * replay, so it goes out as a live press would, the rule the dial's camera
+   * switches keep (`canAct` with `live`, #1840).
    */
   private requestKeyCameraSwitch(contextId: string, mode: ReplayControlMode, name: string, send: () => unknown): void {
     // The waiter logs a send that fails and never rejects for one.
@@ -1022,7 +1030,7 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
       name,
       asked: `${mode} pressed`,
       surface: "the key",
-      stillValid: () => this.activeContexts.has(contextId) && this.sdkController.getReplayState().inReplay,
+      stillValid: () => this.activeContexts.has(contextId) && this.sdkController.getCurrentTelemetry() !== null,
       logger: this.logger,
     });
   }
@@ -1552,10 +1560,14 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
       }
       case "switch-by-position": {
         // iRacing's own order (`switchPos`), through the shared send (#1806),
-        // with Camera Controls' telemetry check at the press.
+        // with Camera Controls' telemetry check at the press, and its refusal
+        // of a position the broadcast would wrap (#1840): both before the
+        // waiter, so neither replaces a switch waiting behind a jump.
         if (!canAskFocusOn(this.carPickReads)) break;
 
         const { position } = settings;
+
+        if (!canSwitchByPosition(position, this.carPickReads)) break;
 
         this.requestKeyCameraSwitch(contextId, mode, `position ${position}`, () =>
           sendSwitchByPosition(position, this.carPickReads),

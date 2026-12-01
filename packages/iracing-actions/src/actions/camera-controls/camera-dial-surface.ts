@@ -50,7 +50,10 @@
  *     (issue #1277: our own road-order computation read the LIVE car placement,
  *     so in a replay watched inside a live session it followed the live field
  *     rather than the replay cursor; the sim's control follows the replay).
- *   - Car modes (car-number / race-position) compute the neighbouring car from
+ *     Every cycle mode steps once per rotate event, whatever its ticks;
+ *     `dispatchRotation` says why, track-order's one tap included.
+ *   - Car modes (car-number / race-position) compute the car a turn lands on
+ *     (one per detent, #1840, still one switch) from
  *     an explicit ordering — car number ascending, or the canonical live race
  *     order (`getLiveRacePositions`, per `.claude/rules/race-positions.md`,
  *     official `CarIdxPosition` only as the documented fallback) — and focus
@@ -484,6 +487,13 @@ interface CameraDialContext {
    * push+turn cycles without also firing the press gesture on release.
    */
   rotatedWhilePressed: boolean;
+  /**
+   * The long-press threshold (ms) read once at the current press's dialDown
+   * (#1840): the hold timer and the release's classification both use it, so a
+   * threshold changed mid-hold cannot preview one kind of press and fire the
+   * other. Meaningful only while `pressStart` is set.
+   */
+  pressThresholdMs: number;
   /** Signature of the DISPLAYED readout at the last change-driven render. */
   lastRenderSig: string | null;
   /** Timestamp (ms) of the last change-driven feedback push (throttle gate). */
@@ -504,13 +514,19 @@ interface CameraDialContext {
    */
   holdPassed: boolean;
   /**
-   * Whether the last frame the render path pushed carried the hold preview, so
-   * the hold's end pushes a revert only then (#1806 review). Set where a frame
-   * is pushed ({@link CameraDialSurface.renderFeedback}), never where the
-   * preview is worked out: a preview a throttled tick never drew needs no
-   * revert, and pushing one would bypass the change throttle.
+   * Whether the strip may show the hold preview, so the hold's end pushes a
+   * revert only then (#1806 review). Set where a frame is pushed
+   * ({@link CameraDialSurface.renderFeedback}), never where the preview is
+   * worked out: a preview a throttled tick never drew needs no revert, and
+   * pushing one would bypass the change throttle. A frame carrying the
+   * preview sets it when sent; one without clears it only once the host has
+   * accepted it, unless a preview frame was sent after it (#1840).
    */
   holdPreviewDrawn: boolean;
+  /** How many frames {@link CameraDialSurface.renderFeedback} has sent for this context: each push's number. */
+  pushSeq: number;
+  /** The number of the last frame sent carrying the hold preview, or 0 for none. */
+  previewPushSeq: number;
   /** The display-only hold timer for this context; a no-op where there is no touch strip. */
   holdPreview: HoldPreview;
   /** The pending retry of a refused Auto Group redraw (#1656), or null. */
@@ -670,17 +686,13 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
       this.hideHoldPreview(ctx);
     }
 
-    // One step per rotate event (direction from the tick sign through the
-    // mode's effective clockwise mapping, #884). The camera commands compute
-    // the next car/group/position from the CURRENT telemetry, which only
-    // advances after a sim tick — so re-issuing them N times in one event
-    // would re-target the same neighbour, not step N. One detent = one step;
-    // a continued spin arrives as further rotate events.
+    // Direction from the tick sign through the mode's effective clockwise
+    // mapping (#884); how far is the mode's (`dispatchRotation`, #1840).
     const clockwise = clockwiseDirection(dial.mode, dial.reverseRotation);
     const direction: Direction = ticks > 0 ? clockwise : oppositeDirection(clockwise);
-    this.dispatchRotation(ctx.action.id, dial.mode, direction);
+    this.dispatchRotation(ctx.action.id, dial.mode, direction, Math.abs(ticks));
     this.host.logger.info("Camera dial rotated");
-    this.host.logger.debug(`${dial.mode} ${direction}`);
+    this.host.logger.debug(`${dial.mode} ${direction}, ticks: ${ticks}`);
   }
 
   down(action: IDeckActionContext, dial: DialSettings): void {
@@ -688,11 +700,21 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
 
     if (!ctx) return;
 
+    // A press whose release never came leaves its hold behind (#1840): the
+    // helper's own `down` reverts only a preview it knows is showing, so a
+    // hold whose threshold draw threw would still be followed, and a tick
+    // during this press would draw its preview. End it here through the
+    // revert path, so a preview it did draw is put back too; the helper's
+    // cancel then finds the hold ended and pushes nothing more.
+    this.hideHoldPreview(ctx);
+
     // Record the press start and clear the push+turn guard. Fire nothing —
     // press vs long-press is classified once at dialUp. The one timer armed
     // here only DRAWS: at the threshold it previews what the release will do.
     ctx.pressStart = Date.now();
     ctx.rotatedWhilePressed = false;
+    // Read once, before the helper arms its timer from it (#1840).
+    ctx.pressThresholdMs = getDualPressThresholdMs();
     ctx.holdPreview.down();
   }
 
@@ -724,7 +746,8 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
       pressStartMs,
       nowMs: Date.now(),
       rotatedWhilePressed: ctx.rotatedWhilePressed,
-      thresholdMs: getDualPressThresholdMs(),
+      // The threshold the hold timer ran on, never one changed since the press.
+      thresholdMs: ctx.pressThresholdMs,
     });
 
     if (kind === "push-turn") return;
@@ -758,15 +781,26 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
 
     if (!ctx) return;
 
+    const previewBefore = ctx.preview?.text ?? null;
     this.revalidatePreview(ctx);
+    // The strip may show a preview, and the one worked out now differs: it
+    // names an outcome the release no longer has (#1840).
+    const shownPreviewStale = ctx.holdPreviewDrawn && (ctx.preview?.text ?? null) !== previewBefore;
 
     const sig = this.displayedSignature(ctx);
 
     if (sig === ctx.lastRenderSig) return;
 
     // Changed but feedback-throttled: do nothing and do NOT advance
-    // lastRenderSig, so the throttled feedback still fires next window.
-    if (Date.now() - ctx.lastChangeRenderAt < CHANGE_RENDER_MIN_INTERVAL_MS) return;
+    // lastRenderSig, so the throttled feedback still fires next window. A
+    // stale preview on the strip goes at once instead (#1840): held back, it
+    // would name the previous car, or a car the release no longer focuses,
+    // until a later tick, or until the release if none came. It changes only
+    // with the session info's player's car or the Auto Group owner, never at
+    // telemetry rate, so the bypass cannot flood the host. A preview that only
+    // appears waits for the window like any change: the strip claims nothing
+    // wrong meanwhile.
+    if (!shownPreviewStale && Date.now() - ctx.lastChangeRenderAt < CHANGE_RENDER_MIN_INTERVAL_MS) return;
 
     // Advance the baseline SYNCHRONOUSLY before the async render: 60 Hz ticks
     // arriving while the setFeedback push is still in flight would otherwise each
@@ -875,11 +909,15 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
       action,
       pressStart: 0,
       rotatedWhilePressed: false,
+      // Set at every dialDown; no release is classified before one.
+      pressThresholdMs: 0,
       lastRenderSig: null,
       lastChangeRenderAt: 0,
       preview: null,
       holdPassed: false,
       holdPreviewDrawn: false,
+      pushSeq: 0,
+      previewPushSeq: 0,
       holdPreview: NOOP_HOLD_PREVIEW,
       autoGroupRetry: null,
     };
@@ -889,7 +927,8 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
       ? createHoldPreview({
           onThreshold: () => this.showHoldPreview(created),
           onCancel: () => this.hideHoldPreview(created),
-          thresholdMs: () => getDualPressThresholdMs(),
+          // The press's own read (`down`), which the release classifies by too.
+          thresholdMs: () => created.pressThresholdMs,
         })
       : NOOP_HOLD_PREVIEW;
 
@@ -1020,8 +1059,25 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
     return { text: `#${carNumber}`, color: resolveDialBoxColors(dial.colors, MODE_COLOR[dial.mode]).value };
   }
 
-  /** Routes a rotation to the cycle dispatch or the car-focus dispatch by mode. */
-  private dispatchRotation(contextId: string, mode: DialMode, direction: Direction): void {
+  /**
+   * Routes a rotation of `detents` detents to the cycle dispatch or the
+   * car-focus dispatch by mode (#1840):
+   *  - car-number and race-position walk `detents` cars in one computation
+   *    and focus the car it lands on: ONE switch, since the camera car
+   *    changes only after a sim tick, so several single-step switches in one
+   *    event would all re-target the same neighbour;
+   *  - track-order taps iRacing's Next / Previous Car binding ONCE per event,
+   *    whatever the detents (#801's rule, kept by #1840): each tap holds the
+   *    key for about 100 ms with a synchronous sleep on the plugin's main
+   *    thread (the native `sendScanKeys`), so N taps in one event would block
+   *    the whole plugin for N × 100 ms, and a fast spin's later events would
+   *    queue behind them, the camera moving on for seconds after the spin
+   *    stopped. A continued spin arrives as further events, one tap each;
+   *  - camera, sub-camera and driving step once per event: each computes its
+   *    step from the current telemetry (or taps a binding whose next camera
+   *    the sim owns), and a continued spin arrives as further events.
+   */
+  private dispatchRotation(contextId: string, mode: DialMode, direction: Direction, detents: number): void {
     if (isCycleMode(mode)) {
       this.host.cycle(CYCLE_MODE_TO_TARGET[mode], direction, contextId);
 
@@ -1036,7 +1092,7 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
       // number), so the detent lands on the car the side badge showed. Every
       // car the session has had is a target, departed ones included (#1281).
       const cars = getAllCarNumbers(this.host.getSessionInfo(), true, true);
-      const target = computeCarNumberTarget(camCarIdx, cars, direction);
+      const target = computeCarNumberTarget(camCarIdx, cars, direction, detents);
 
       if (target) this.host.focusCarNumber(target.carNumberRaw, contextId);
 
@@ -1050,7 +1106,7 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
     // and execution can't land on different cars even where canonical and
     // official position orders diverge.
     const order = this.resolveOrder(telemetry);
-    const target = computeRacePositionTarget(camCarIdx, order, direction);
+    const target = computeRacePositionTarget(camCarIdx, order, direction, detents);
 
     if (!target || !order) return;
 
@@ -1520,10 +1576,6 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
 
     this.revalidatePreview(ctx);
 
-    // The frame pushed now is what the strip shows: a preview on it needs a
-    // revert at the hold's end, and a frame without one needs none.
-    ctx.holdPreviewDrawn = ctx.preview !== null;
-
     // Snapshot the signature of the state being RENDERED before the push:
     // recomputing it after the await would record whatever telemetry arrived
     // while the push was in flight as "rendered", leaving the screen showing
@@ -1531,10 +1583,26 @@ export class CameraDialSurface extends ReleaseDialSurfaceBase<CameraDialContext,
     // yet another change.
     const renderedSignature = this.displayedSignature(ctx);
     const autoGroupOwner = this.host.isAutoGroupOwner(ctx.action.id);
-    await this.host.setDialImage(
-      ctx.action,
-      svgToDataUri(this.renderCanvas(canvas, ctx.dial, ctx.preview, autoGroupOwner)),
-    );
+    const image = svgToDataUri(this.renderCanvas(canvas, ctx.dial, ctx.preview, autoGroupOwner));
+
+    // Whether the strip may show a preview, which the hold's end reverts
+    // (#1840). A frame carrying one counts from the moment it is sent, so a
+    // release while it is on its way still reverts it. A frame without one
+    // clears it only once the host has accepted it, and only when no frame
+    // carrying a preview was sent after it: a refused frame leaves the
+    // preview on the strip, and one sent later lands on top. In doubt the
+    // release pushes one ordinary frame too many, never leaves a preview up.
+    const push = ++ctx.pushSeq;
+    const drawsPreview = ctx.preview !== null;
+
+    if (drawsPreview) {
+      ctx.holdPreviewDrawn = true;
+      ctx.previewPushSeq = push;
+    }
+
+    await this.host.setDialImage(ctx.action, image);
+
+    if (!drawsPreview && ctx.previewPushSeq < push) ctx.holdPreviewDrawn = false;
 
     // Reset the change-detector baseline so this pushed feedback doesn't
     // immediately re-fire the render-on-change path on the next telemetry tick.

@@ -257,8 +257,9 @@ export interface ReplayDialModeView {
 /**
  * One rotation mode of the Replay Control dial. It holds no state of its own:
  * what it reads comes from `dial`, `io` and the replay speed state every dial
- * shares (`replay-speed-state.ts`) — save Track Order's one tap waiting behind a jump,
- * which is one for the whole plugin (#801). `Io` is what the mode is handed:
+ * shares (`replay-speed-state.ts`) — save the one camera switch waiting behind a jump
+ * (a Track Order tap, a Car # or Position switch), which is one for the
+ * whole plugin (#801). `Io` is what the mode is handed:
  * {@link ReplayDialStepIo} for the modes that need it.
  */
 export interface ReplayDialMode<Io extends ReplayDialModeIo = ReplayDialModeIo> {
@@ -279,7 +280,10 @@ export interface ReplayDialMode<Io extends ReplayDialModeIo = ReplayDialModeIo> 
   /**
    * A turn of `ticks` detents (never 0; positive is clockwise). Scales by
    * `ticks` and sends at most one command per event unless the mode documents
-   * otherwise. A turn that waits for something may return a promise: the
+   * otherwise: Car # and Position scale as one switch that walks `|ticks|`
+   * cars (#1840), while Track Order taps once per event whatever its `ticks`,
+   * since each tap holds the key ~100 ms on the plugin's main thread (#801).
+   * A turn that waits for something may return a promise: the
    * surface logs a rejection and redraws once it settles, and a further turn
    * meanwhile is the mode's to take (#801).
    */

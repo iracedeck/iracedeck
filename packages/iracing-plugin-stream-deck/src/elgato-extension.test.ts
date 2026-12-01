@@ -12,7 +12,7 @@ vi.mock("@iracedeck/deck-core", async (importOriginal) => ({
   getCurrentProfile: vi.fn(() => undefined),
   getFeatureFlag: vi.fn(() => true),
   initProfileSwitcher: vi.fn(),
-  requestProfileSwitch: vi.fn(async () => undefined),
+  requestProfileSwitch: vi.fn(async () => true),
 }));
 
 vi.mock("@iracedeck/settings", async (importOriginal) => ({

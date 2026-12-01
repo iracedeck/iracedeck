@@ -62,7 +62,9 @@ export function createElgatoExtension(sd: typeof StreamDeck, adapter: ElgatoPlat
       // resolved against profiles.json, so it lands on the per-device history
       // the Switch Profile action's Back to previous walks (#762). Gated the way
       // the settings window gates its Profiles pane (`!== false`), so the card
-      // is never shown for a switch that cannot run.
+      // is never shown for a switch that cannot run. `requestProfileSwitch`
+      // says whether it sent the switch (#1840); the reactor's dependency
+      // returns nothing, so the arrow awaits it and drops the value.
       if (getFeatureFlag("profiles") !== false) {
         createSessionProfileReactor({
           getSessionKind: () => sim.getSessionKind(),
@@ -73,7 +75,9 @@ export function createElgatoExtension(sd: typeof StreamDeck, adapter: ElgatoPlat
           listDecks: () => [...sd.devices].filter((d) => d.isConnected).map((d) => ({ id: d.id, type: d.type })),
           availableProfiles: availableProfilesForDevice,
           getCurrentProfile,
-          switchProfile: (deviceId, profile, page) => requestProfileSwitch(deviceId, profile, page),
+          switchProfile: async (deviceId, profile, page) => {
+            await requestProfileSwitch(deviceId, profile, page);
+          },
           logger: adapter.createLogger("SessionProfile"),
         }).start();
       }

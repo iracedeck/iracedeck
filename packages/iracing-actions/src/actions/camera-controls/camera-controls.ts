@@ -3,6 +3,7 @@ import {
   assembleIcon,
   CommonSettings,
   computeGraphicArea,
+  type ContextSettingsUpdater,
   DIMMED_OPACITY,
   extractGraphicContent,
   generateBorderParts,
@@ -101,6 +102,7 @@ import {
   canAskFocusOn,
   canAskMyCar,
   canStepCarNumber,
+  canSwitchByPosition,
   type CarPickReads,
   FOCUS_ON_SWITCH_NAMES,
   type FocusOnTarget,
@@ -114,7 +116,7 @@ import {
   sendSwitchByCarNumber,
   sendSwitchByPosition,
 } from "../../shared/car-picks.js";
-import { deviceProfilesUpdate } from "../../shared/profile-entries.js";
+import { selectorGridProfilesUpdate } from "../../shared/profile-entries.js";
 import { unavailableLook } from "../../shared/unavailable-look.js";
 import {
   autoGroupNames,
@@ -1237,10 +1239,10 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
       return "miss" in myCar ? null : myCar.carNumber;
     },
     changeCamera: (contextId) => this.executeCycle("cycle-camera", "next", this.dialAsk(contextId, "change camera")),
-    focusOnLeader: (contextId) => this.focusOn("focus-on-leader", this.dialAsk(contextId, "focus on leader")),
-    focusOnIncident: (contextId) => this.focusOn("focus-on-incident", this.dialAsk(contextId, "focus on incident")),
+    focusOnLeader: (contextId) => this.focusOnFromDial("focus-on-leader", contextId, "focus on leader"),
+    focusOnIncident: (contextId) => this.focusOnFromDial("focus-on-incident", contextId, "focus on incident"),
     focusOnMostExciting: (contextId) =>
-      this.focusOn("focus-on-most-exciting", this.dialAsk(contextId, "focus on most exciting")),
+      this.focusOnFromDial("focus-on-most-exciting", contextId, "focus on most exciting"),
     // Auto Group on/off (#1656, spec decision 9): the key's press, with the
     // dial as the owner and its own list and pick order.
     toggleAutoGroup: (contextId, dial) => this.toggleAutoGroupFor(contextId, dial.autoGroupSubset, dial.autoGroupPick),
@@ -1298,7 +1300,10 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     if (ev.action.isDial()) {
       // AFTER super: the record `updateSettings` writes through exists only
       // once the base has taken the appearance's settings, and this write then
-      // merges onto the stamp rather than racing it.
+      // merges onto the stamp rather than racing it. An unstamped dial's Mode
+      // already went in the stamp's write ({@link firstAppearanceUpdate},
+      // #1840), so this writes only where the base wrote no stamp now: a
+      // dial stamped before.
       if (dialMode !== undefined) {
         // The default for a dial storing no Mode; the stored Mode otherwise.
         this.dialModes.set(ev.action.id, dialMode);
@@ -1520,15 +1525,41 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
 
     if (mode === undefined) return;
 
-    const write = dialModeUpdate(mode);
-
-    // Reads state only, so it stays pure for the re-runs `updateSettings` may make.
-    const update = (current: Readonly<Record<string, unknown>>) =>
-      this.dialModeDelivered.has(contextId) ? undefined : write(current);
-
-    if (await this.updateSettings(ev, update)) {
+    if (await this.updateSettings(ev, this.dialDefaultUpdate(contextId, mode))) {
       this.logger.debug(`Dial ${contextId} stores no Mode; persisted its Mode "${mode}"`);
     }
+  }
+
+  /**
+   * An unstamped dial's resolved Mode goes in the base's `addedWithVersion`
+   * stamp write itself (#1840): written apart, a host that took the stamp and
+   * refused the Mode would leave an old dial stamped with this release and no
+   * Mode, which its next appearance reads as new — Cycle Camera over its
+   * Cycle by Car #. Asked inside `super.onWillAppear`, so the Mode is judged,
+   * as {@link onWillAppear} judges it, from the settings the host delivered
+   * before the stamp, and the update is {@link persistDialDefault}'s own: only
+   * while the settings store no Mode, expired once a Mode has been delivered.
+   * A dial already stamped is left to {@link persistDialDefault}, and a key
+   * adds nothing.
+   */
+  protected override firstAppearanceUpdate(
+    ev: IDeckWillAppearEvent<CameraControlsSettings>,
+  ): ContextSettingsUpdater | undefined {
+    if (!ev.action.isDial()) return undefined;
+
+    return this.dialDefaultUpdate(ev.action.id, resolvedDialMode(ev.payload.settings));
+  }
+
+  /**
+   * The write that stores `mode` while the dial's settings store none
+   * ({@link dialModeUpdate}), expired once settings storing a Mode have
+   * reached the dial since its appearance ({@link dialModeDelivered}). Reads
+   * state only, so it stays pure for the re-runs `updateSettings` may make.
+   */
+  private dialDefaultUpdate(contextId: string, mode: DialMode): ContextSettingsUpdater {
+    const write = dialModeUpdate(mode);
+
+    return (current) => (this.dialModeDelivered.has(contextId) ? undefined : write(current));
   }
 
   /** Records that settings storing a Mode this build knows reached the dial ({@link dialModeDelivered}). */
@@ -1622,8 +1653,11 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
    * Control's do: on a quiet replay, and outside a replay, `send` runs at
    * once, in this call; behind a position jump it waits for the landing as the
    * one switch that waits for the whole plugin, and is dropped if the wait
-   * gives up, or if by then its key or dial has left the screen or the replay
-   * has been left. A switch of the camera's car interrupts a Jump to Fastest
+   * gives up, or if by then its key or dial has left the screen or the sim has
+   * gone (no telemetry). A replay left meanwhile does not drop it: iRacing
+   * takes a camera switch live as in a replay, so it goes out as a live press
+   * would (#1840), the rule Replay Control's dial already kept (`canAct`).
+   * A switch of the camera's car interrupts a Jump to Fastest
    * Lap or Jump to Race Start walk, which puts the replay back first; one of
    * the angle only (`interruptsWalks: false`) leaves a walk alone.
    *
@@ -1640,7 +1674,7 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
       name: what.name,
       asked: ask.asked,
       surface: ask.surface,
-      stillValid: () => this.isOnScreen(ask.contextId) && this.sdkController.getReplayState().inReplay,
+      stillValid: () => this.isOnScreen(ask.contextId) && this.sdkController.getCurrentTelemetry() !== null,
       logger: this.logger,
     });
   }
@@ -1819,6 +1853,13 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
    * the replay. The binding keys are the ones Replay Control's Next Car /
    * Previous Car modes tap (`shared/car-cycle-bindings.ts`): one sim control,
    * one setting.
+   *
+   * One tap per call, a key press or a dial rotate event alike, whatever the
+   * dial's ticks (#801's rule, kept by #1840): each tap holds the key for
+   * about 100 ms with a synchronous sleep on the plugin's main thread (the
+   * native `sendScanKeys`), so several taps per event would block the whole
+   * plugin and queue a fast spin's later events behind them. A continued spin
+   * arrives as further events, one tap each.
    */
   private cycleTrackOrder(direction: Direction, ask: CameraSwitchAsk): void {
     this.tapCycleBinding(carCycleBindingKey(direction), direction, "Track order car", ask, {
@@ -1934,6 +1975,21 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   }
 
   /**
+   * A dial focus gesture (leader / incident / most exciting): the keypad's
+   * press-time telemetry check ({@link executeFocus}), then the shared
+   * {@link focusOn}, as Replay Control's dial does (`focusOnFromDial`). With no
+   * telemetry the send could not go out, so the gesture warns and asks nothing
+   * of the waiter: it never replaces a switch waiting behind a replay jump
+   * (#1840). The check is here rather than in `focusOn`, which the keypad
+   * reaches already checked, so a press warns once.
+   */
+  private focusOnFromDial(target: FocusOnTarget, contextId: string, asked: string): void {
+    if (!canAskFocusOn(this.carPickReads())) return;
+
+    this.focusOn(target, this.dialAsk(contextId, asked));
+  }
+
+  /**
    * The focus modes' press. Every mode but Focus Your Car keeps its
    * telemetry check at the press, as before; Focus Your Car reads the session
    * info, so it needs none (#1806, the my-car pick shared with Replay Control),
@@ -1956,7 +2012,11 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
         break;
       }
       case "switch-by-position": {
+        // A position iRacing's broadcast would wrap is refused here, before
+        // the waiter, so it never replaces a switch waiting behind a jump (#1840).
         const { position } = settings;
+
+        if (!canSwitchByPosition(position, this.carPickReads())) break;
 
         this.requestSwitch(ask, { by: "switch-by-position", name: `position ${position}`, changesCar: true }, () =>
           sendSwitchByPosition(position, this.carPickReads()),
@@ -1995,8 +2055,9 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   }
 
   /**
-   * Push the device-filtered profile list for the focus-select-car PI dropdown
-   * (#790), through `updateSettings` (#1761): the list is merged onto the
+   * Push the device's selector grids for the focus-select-car PI dropdown
+   * (#790; grids only since #1840, `selectorGridProfilesUpdate`, which never
+   * writes the stored pick), through `updateSettings` (#1761): the list is merged onto the
    * context's newest settings, never the event's, and only while those
    * settings are still in Focus Pick Car, so a Mode change that arrived after
    * this event is never reverted. Nothing is written when the list is already
@@ -2007,7 +2068,7 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   ): Promise<void> {
     await this.updateSettings(
       ev,
-      deviceProfilesUpdate(
+      selectorGridProfilesUpdate(
         ev.action.deviceType,
         (current) => this.parseSettings(current).target === "focus-select-car",
       ),

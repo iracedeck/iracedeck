@@ -7,6 +7,7 @@ import {
   getPlayerCarNumberFromSessionInfo,
   resolveTemplate,
 } from "@iracedeck/iracing-sdk";
+import { silentLogger } from "@iracedeck/logger";
 import { beginReplayJump, pressReplayCommand, runReplayJump } from "@iracedeck/replay-engine";
 import {
   claimReplayCursor,
@@ -18,7 +19,12 @@ import {
 import { getGlobalSettings, updateGlobalSettings } from "@iracedeck/settings";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { _resetSelectIntents, setSelectIntent } from "../../shared/car-select-intent.js";
+import {
+  _resetSelectIntents,
+  getSelectIntent,
+  SELECT_INTENT_CONFIRM_MS,
+  setSelectIntent,
+} from "../../shared/car-select-intent.js";
 import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { availableProfilesForDevice } from "../../shared/profile-entries.js";
 import { engineOverDeck } from "../../shared/replay-engine-deck.test-support.js";
@@ -256,7 +262,7 @@ vi.mock("@iracedeck/deck-core", async () => ({
     setRegenerateCallback = vi.fn();
   },
   getClipboard: vi.fn(() => ({ setClipboardText: mockSetClipboardText })),
-  requestProfileSwitch: vi.fn(async () => {}),
+  requestProfileSwitch: vi.fn(async () => true),
   getKeyboard: vi.fn(() => ({ sendKeyCombination: mockSendKeyCombination })),
   generateBorderParts: vi.fn(() => ({ defs: "", rects: "" })),
   getGlobalBorderSettings: vi.fn(() => ({})),
@@ -1429,7 +1435,7 @@ describe("RaceAdmin", () => {
       }
 
       it("focuses the camera on the slot car and stays on the grid", async () => {
-        setSelectIntent("dev-1", { action: "focus-camera" });
+        setSelectIntent("dev-1", { action: "focus-camera" }, silentLogger);
         const action = makeFocusAction();
         const showAlert = vi.fn(async () => {});
 
@@ -1452,7 +1458,7 @@ describe("RaceAdmin", () => {
       });
 
       it("alerts and does nothing when the camera switch fails", async () => {
-        setSelectIntent("dev-1", { action: "focus-camera" });
+        setSelectIntent("dev-1", { action: "focus-camera" }, silentLogger);
         mockCameraSwitchNum.mockReturnValueOnce(false);
         const action = makeFocusAction();
         const showAlert = vi.fn(async () => {});
@@ -1464,7 +1470,7 @@ describe("RaceAdmin", () => {
       });
 
       it("alerts when the car number cannot be resolved to a raw number", async () => {
-        setSelectIntent("dev-1", { action: "focus-camera" });
+        setSelectIntent("dev-1", { action: "focus-camera" }, silentLogger);
         vi.mocked(getCarNumberRawFromSessionInfo).mockReturnValueOnce(null);
         const action = makeFocusAction();
         const showAlert = vi.fn(async () => {});
@@ -1475,8 +1481,91 @@ describe("RaceAdmin", () => {
         expect(showAlert).toHaveBeenCalled();
       });
 
+      // A sent switch may still be ignored by the host, so the intent stays
+      // pending until a select-car key appears on its device (#1840).
+      describe("confirmed by a select-car key appearing (#1840)", () => {
+        beforeEach(() => {
+          vi.useFakeTimers();
+          setSelectIntent("dev-1", { action: "focus-camera" }, silentLogger);
+        });
+
+        afterEach(() => {
+          _resetSelectIntents();
+          vi.useRealTimers();
+        });
+
+        it("keeps the intent past the window once a select-car key appears on its device", async () => {
+          await new RaceAdmin().onWillAppear(makeSelectorAppear("ctx-sel", 1, 0, selectorSettings));
+
+          vi.advanceTimersByTime(SELECT_INTENT_CONFIRM_MS * 2);
+
+          expect(getSelectIntent("dev-1")).toEqual({ action: "focus-camera" });
+        });
+
+        it("reads a legacy select-car key's Mode the way the rest of the action does", async () => {
+          const { driverTarget: _, ...rest } = selectorSettings;
+
+          await new RaceAdmin().onWillAppear(makeSelectorAppear("ctx-sel", 1, 0, { ...rest, useViewedCar: true }));
+
+          vi.advanceTimersByTime(SELECT_INTENT_CONFIRM_MS);
+
+          expect(getSelectIntent("dev-1")).toEqual({ action: "focus-camera" });
+        });
+
+        it("confirms before the base appear runs, so a slow one cannot outlast the window", async () => {
+          const base = vi
+            .spyOn(ContextSettingsActionBase.prototype, "onWillAppear")
+            .mockImplementationOnce(() => new Promise<void>(() => {}));
+
+          try {
+            void new RaceAdmin().onWillAppear(makeSelectorAppear("ctx-sel", 1, 0, selectorSettings));
+
+            vi.advanceTimersByTime(SELECT_INTENT_CONFIRM_MS);
+
+            expect(base).toHaveBeenCalledOnce();
+            expect(getSelectIntent("dev-1")).toEqual({ action: "focus-camera" });
+          } finally {
+            base.mockRestore();
+          }
+        });
+
+        it("is not confirmed by a Race Admin key in another Mode", async () => {
+          await new RaceAdmin().onWillAppear(
+            makeSelectorAppear("ctx-y", 1, 0, { ...selectorSettings, mode: "yellow" }),
+          );
+
+          vi.advanceTimersByTime(SELECT_INTENT_CONFIRM_MS);
+
+          expect(getSelectIntent("dev-1")).toBeUndefined();
+        });
+
+        it("is not confirmed by a select-car key on another device", async () => {
+          const other = {
+            action: { id: "ctx-other", deviceId: "dev-2", deviceType: 2, setSettings: vi.fn(async () => {}) },
+            payload: { settings: { ...selectorSettings }, coordinates: { column: 1, row: 0 } },
+          } as never;
+
+          await new RaceAdmin().onWillAppear(other);
+
+          vi.advanceTimersByTime(SELECT_INTENT_CONFIRM_MS);
+
+          expect(getSelectIntent("dev-1")).toBeUndefined();
+        });
+
+        it("is not confirmed by a visible key changed into select-car in the PI", async () => {
+          const action = new RaceAdmin();
+
+          await action.onWillAppear(makeSelectorAppear("ctx-sel", 1, 0, { ...selectorSettings, mode: "yellow" }));
+          await action.onDidReceiveSettings(makeSelectorAppear("ctx-sel", 1, 0, selectorSettings));
+
+          vi.advanceTimersByTime(SELECT_INTENT_CONFIRM_MS);
+
+          expect(getSelectIntent("dev-1")).toBeUndefined();
+        });
+      });
+
       it("highlights the key whose car the camera is on while the intent is active", async () => {
-        setSelectIntent("dev-1", { action: "focus-camera" });
+        setSelectIntent("dev-1", { action: "focus-camera" }, silentLogger);
         const action = new RaceAdmin();
 
         await action.onWillAppear(makeSelectorAppear("ctx-sel", 1, 0, selectorSettings));
@@ -1513,7 +1602,7 @@ describe("RaceAdmin", () => {
 
         beforeEach(() => {
           vi.useFakeTimers();
-          setSelectIntent("dev-1", { action: "focus-camera" });
+          setSelectIntent("dev-1", { action: "focus-camera" }, silentLogger);
           sim = fakeReplay({ frame: START, searches: { nextLap: (from) => from + LAP_FRAMES } });
           sent = [];
           showAlert = vi.fn(async () => {});
@@ -1649,7 +1738,39 @@ describe("RaceAdmin", () => {
           expect(sim.frame()).toBe(TARGET);
           expect(sent).toEqual([]);
           expect(action["logger"].debug).toHaveBeenCalledWith(
-            "Race admin: tap dropped (car #24), the key left the screen or the replay was left while it waited",
+            "Race admin: tap dropped (car #24), the key left the screen or the sim went away while it waited",
+          );
+        });
+
+        /** The controller's debounced replay state reads the replay left from here on. */
+        function leaveReplay(): void {
+          const replayState = action["sdkController"].getReplayState();
+
+          vi.spyOn(action["sdkController"], "getReplayState").mockReturnValue({ ...replayState, inReplay: false });
+        }
+
+        it("goes out when the replay is left before the landing, as a live press would (#1840)", async () => {
+          await markerJumpUnderWay();
+          await pressFocusKey();
+
+          leaveReplay();
+          await vi.advanceTimersByTimeAsync(5_000);
+
+          expect(sent).toEqual([{ args: [24, 0, 0], moving: false }]);
+        });
+
+        it("is dropped when the sim goes away before the landing (#1840)", async () => {
+          await markerJumpUnderWay();
+          await pressFocusKey();
+
+          // A disconnect: no telemetry, and the replay state reads left.
+          leaveReplay();
+          vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue(null);
+          await vi.advanceTimersByTimeAsync(5_000);
+
+          expect(sent).toEqual([]);
+          expect(action["logger"].debug).toHaveBeenCalledWith(
+            "Race admin: tap dropped (car #24), the key left the screen or the sim went away while it waited",
           );
         });
       });

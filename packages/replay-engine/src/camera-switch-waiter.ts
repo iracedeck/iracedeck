@@ -46,7 +46,7 @@
  *   arrive during a jump the camera moves once. It waits for as long as the
  *   jump takes; it is dropped only at the ceiling #1276 puts on any jump's
  *   wait, when the wait fails, or when the switch is no longer valid (its key
- *   or dial left the screen, or the replay was left).
+ *   or dial left the screen, or the sim went away; `stillValid`).
  * - **An automated switch yields to a user's** (#1656, decision 4 of
  *   `docs/superpowers/specs/2026-11-08-issue-1656-auto-camera-group-on-car-change.md`):
  *   one asked for with `yields: true` (Auto Group on Car Change's) never
@@ -125,8 +125,12 @@ export interface CameraSwitchOptions {
   readonly surface: string;
   /**
    * Whether the switch may still go out once a wait ends: its key or dial on
-   * screen, with the sim to act on — a replay for every surface but Replay
-   * Control's dial, whose car picks work live too (#1806).
+   * screen, with the sim to act on — telemetry present, for every surface
+   * (#1840). A replay left while it waited does not drop it: iRacing takes a
+   * camera switch live as in a replay, so it goes out as a live press would.
+   * Replay Control's dial has judged it so since #1806; the keys of Camera
+   * Controls, Replay Control and Race Admin, and Camera Controls' dial, once
+   * asked for a replay too.
    */
   readonly stillValid: () => boolean;
   /**
@@ -376,8 +380,8 @@ function hasLeftReplay(): boolean {
  * plugin's holds. Not once the replay has been left: live, no seek can
  * swallow the switch, and a jump or walk left standing by the departure (its
  * target not yet given up, its landing wait not yet run out) must not park a
- * live Camera Controls or Race Admin press behind it, to be dropped because
- * the replay was left.
+ * live Camera Controls or Race Admin press behind it, to wait out a landing
+ * that no longer matters.
  */
 function isUnderWay(options: CameraSwitchOptions): boolean {
   return !hasLeftReplay() && (jumpsOf(options).isUnderWay() || isHeld(yieldsOf(options)));
@@ -523,7 +527,7 @@ async function switchWhenJumpsSettle(starter: CameraSwitchOptions, generation: n
     loggerOf(options).debug(
       yieldsOf(options)
         ? `${options.label}: automatic switch dropped (${options.name}), ${options.surface} no longer asks for it`
-        : `${options.label}: tap dropped (${options.name}), ${options.surface} left the screen or the replay was left while it waited`,
+        : `${options.label}: tap dropped (${options.name}), ${options.surface} left the screen or the sim went away while it waited`,
     );
 
     return;

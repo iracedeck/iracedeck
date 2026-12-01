@@ -4,8 +4,11 @@ import {
   availableProfilesForDevice,
   deviceProfileEntries,
   deviceProfilesUpdate,
+  isSelectorGridProfile,
   profileEntriesEqual,
   type ProfileEntry,
+  selectorGridProfileEntries,
+  selectorGridProfilesUpdate,
 } from "./profile-entries.js";
 
 vi.mock("../actions/data/profiles.json", () => ({
@@ -148,5 +151,57 @@ describe("deviceProfilesUpdate (#1761)", () => {
     expect(update({})).toBeUndefined();
     expect(update({ _deviceProfiles: [] })).toBeUndefined();
     expect(update({ _deviceProfiles: xlEntries })).toEqual({ _deviceProfiles: [] });
+  });
+});
+
+describe("selector grids (#1840)", () => {
+  const xlGrid: ProfileEntry[] = [{ name: "iRaceDeck Car Selector XL", label: "iRaceDeck Car Selector" }];
+  const always = (): boolean => true;
+
+  it("counts only the Car Selector, by its manifest name's display name", () => {
+    expect(isSelectorGridProfile("iRaceDeck Car Selector XL")).toBe(true);
+
+    for (const name of [
+      "iRaceDeck Default XL",
+      "iRaceDeck Replay XL",
+      "iRaceDeck Race Admin Per Car XL",
+      "iRaceDeck Pit Actions Mini",
+      "Someone's Own Grid",
+      // A display name is not a manifest name: a stored one is resolved for the device first.
+      "iRaceDeck Car Selector",
+    ]) {
+      expect(isSelectorGridProfile(name), name).toBe(false);
+    }
+  });
+
+  it("lists a device's selector grids only, in the device-profile entry shape", () => {
+    expect(selectorGridProfileEntries(2)).toEqual(xlGrid);
+    expect(selectorGridProfileEntries(1)).toEqual([]);
+    expect(selectorGridProfileEntries(99)).toEqual([]);
+    expect(selectorGridProfileEntries(undefined)).toEqual([]);
+  });
+
+  it("replaces a stored list of every profile with the grids, and leaves the key's own choice alone", () => {
+    // A key that stored a non-grid profile before the filter: the list is
+    // rewritten, its focusSelectorProfile never is (a stored choice stays
+    // until the user picks).
+    const current = {
+      target: "focus-select-car",
+      focusSelectorProfile: "iRaceDeck Replay XL",
+      _deviceProfiles: deviceProfileEntries(2),
+    };
+    const written = selectorGridProfilesUpdate(2, always)(current);
+
+    expect(written).toEqual({ ...current, _deviceProfiles: xlGrid });
+    expect(written?.focusSelectorProfile).toBe("iRaceDeck Replay XL");
+  });
+
+  it("writes nothing once the grids are stored, or where the Mode does not apply", () => {
+    expect(selectorGridProfilesUpdate(2, always)({ _deviceProfiles: xlGrid.map((e) => ({ ...e })) })).toBeUndefined();
+    expect(selectorGridProfilesUpdate(2, () => false)({ _deviceProfiles: [] })).toBeUndefined();
+  });
+
+  it("leaves deviceProfilesUpdate's list whole, for Switch Profile and Race Admin", () => {
+    expect(deviceProfilesUpdate(2, always)({})).toEqual({ _deviceProfiles: deviceProfileEntries(2) });
   });
 });

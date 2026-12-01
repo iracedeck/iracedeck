@@ -37,8 +37,26 @@ import type { ILogger } from "@iracedeck/logger";
 import { NO_CAR_IDX } from "@iracedeck/replay-engine";
 
 import { type CarCycleDirection, computeCarNumberTarget } from "./car-cycling.js";
-import { setSelectIntent } from "./car-select-intent.js";
-import { availableProfilesForDevice } from "./profile-entries.js";
+import { dropPendingSelectIntent, setSelectIntent } from "./car-select-intent.js";
+import { availableProfilesForDevice, isSelectorGridProfile } from "./profile-entries.js";
+
+/**
+ * The highest race position Switch by Position sends (#1840). iRacing's camera
+ * broadcast carries the position in a 16-bit word: `irsdk_broadcastMsg` packs
+ * it as the high word of `MAKELONG(msg, var1)`, so a larger number arrives as
+ * another one — P65537 as P1, and anything from P32768 up as a negative
+ * number, where iRacing's director focus modes live (`FocusAtLeader` is -2).
+ * The press refuses a position above this ({@link canSwitchByPosition}); the
+ * settings schema (`PositionField`) has no maximum, since a stored value read
+ * as P1 would be a stored choice silently rewritten.
+ *
+ * It lives here, beside the send it caps, and not in `car-pick-settings.ts`:
+ * that module reads `CAR_SELECTOR_PROFILE` at load time for a schema
+ * default, so importing it from here would make every test that mocks
+ * `@iracedeck/deck-core` without that name fail to load anything that
+ * reaches the car picks.
+ */
+export const MAX_SWITCH_POSITION = 32_767;
 
 /** What a car pick reads, at the moment its send goes out: the calling action's logger and SDK reads. */
 export interface CarPickReads {
@@ -219,20 +237,27 @@ function stepFromCarIdx(telemetry: TelemetryData): number | undefined {
  * so it is a miss; with a camera on no car it enters the field at an end. A
  * session with no car, or only the camera's, is a miss — there is no fallback
  * to iRacing's own car cycle, which takes a car index for a race position.
+ *
+ * `steps` is how many cars the step walks: 1 for a key, the detent count for
+ * a Car # dial turn (#1840), still one switch; a walk that lands back on the
+ * camera's car is a miss too.
  */
 export function carNumberStepTarget(
   telemetry: TelemetryData | null,
   sessionInfo: unknown,
   direction: CarCycleDirection,
+  steps = 1,
 ): CarPickTarget | CarPickMiss {
   if (!telemetry) return { miss: "No telemetry available for the car number step" };
 
   const cars = getAllCarNumbers(sessionInfo, true, true);
-  const target = computeCarNumberTarget(stepFromCarIdx(telemetry), cars, direction);
+  const target = computeCarNumberTarget(stepFromCarIdx(telemetry), cars, direction, steps);
 
   if (target !== null) return target;
 
-  return { miss: cars.length === 0 ? "No cars in the session to step through" : "No other car to step to" };
+  if (cars.length === 0) return { miss: "No cars in the session to step through" };
+
+  return { miss: cars.length === 1 ? "No other car to step to" : `A ${steps}-car step lands back on the camera's car` };
 }
 
 /**
@@ -284,12 +309,32 @@ export function sendCarNumber(carNumberRaw: number): boolean {
 }
 
 /**
+ * Whether Switch by Position may be asked for at the press (#1840): a
+ * position above {@link MAX_SWITCH_POSITION} would arrive at iRacing as
+ * another position or a director focus mode, so nothing is asked of the
+ * camera-switch waiter, and the refused press never replaces the one switch
+ * waiting behind a replay jump. Warns the refusal.
+ */
+export function canSwitchByPosition(position: number, reads: CarPickReads): boolean {
+  if (position <= MAX_SWITCH_POSITION) return true;
+
+  reads.logger.warn(
+    `Switch by position refused: P${position} is above P${MAX_SWITCH_POSITION}, the highest iRacing's camera broadcast carries`,
+  );
+
+  return false;
+}
+
+/**
  * Switch by Position's switch: iRacing's `switchPos`, its official order, at
  * the angle on screen when it goes out. Without telemetry then (lost while it
  * waited behind a replay jump) it warns and sends nothing, as
- * {@link sendFocusOn} does.
+ * {@link sendFocusOn} does. A position {@link canSwitchByPosition} refuses is
+ * refused here too, so no caller can send one the broadcast would wrap.
  */
 export function sendSwitchByPosition(position: number, reads: CarPickReads): void {
+  if (!canSwitchByPosition(position, reads)) return;
+
   const telemetry = reads.telemetry();
 
   if (!telemetry) {
@@ -355,11 +400,22 @@ export interface FocusSelectCarDevice {
  * keys alike (#1806): arm the device's focus intent and open the Car Selector
  * profile, where each car press focuses the camera on that car and the grid
  * stays up; its Back key returns to the profile the press came from. The
- * profile is the key's stored `focusSelectorProfile`, or the bundled Car
- * Selector when that is blank or this device has no such profile. The intent
+ * profile is the key's stored `focusSelectorProfile`, resolved for this
+ * device, or the bundled Car Selector when that is blank, has no variant on
+ * this device, or is not a selector grid ({@link isSelectorGridProfile},
+ * #1840): before #1840 the dropdown offered every bundled profile, and one
+ * with no select-car key would arm an intent nothing could use. The stored
+ * value is only read, never rewritten, so it stays until the user picks. The intent
  * is set only once a profile resolves for the device, so a device without
  * bundled profiles never carries a dangling one. It switches profiles rather
  * than the camera, so it is no send: it needs no camera-switch waiter.
+ *
+ * The intent is armed before the switch is asked for, so the grid's first
+ * press finds it. A switch that is not sent (no device id, no switcher) or
+ * fails to send drops the intent again — only this press's arming, and only
+ * while it is still pending, since another press may have re-armed the device
+ * or the grid may have confirmed it while the send was awaited (#1840). A sent
+ * switch leaves it pending until a select-car key appears or its window ends.
  *
  * @param device - The pressed key's device
  * @param focusSelectorProfile - The key's stored profile name, possibly blank
@@ -372,9 +428,14 @@ export async function pressFocusSelectCar(
 ): Promise<void> {
   const stored = focusSelectorProfile.trim() || CAR_SELECTOR_PROFILE;
   const available = availableProfilesForDevice(device.deviceType);
-  const profile =
-    resolveProfileNameForDevice(stored, device.deviceType, available) ??
-    resolveProfileNameForDevice(CAR_SELECTOR_PROFILE, device.deviceType, available);
+  const own = resolveProfileNameForDevice(stored, device.deviceType, available);
+  const ownGrid = own !== undefined && isSelectorGridProfile(own) ? own : undefined;
+
+  if (own !== undefined && ownGrid === undefined) {
+    logger.info(`Focus car selector: "${stored}" is not a selector grid; opening the Car Selector`);
+  }
+
+  const profile = ownGrid ?? resolveProfileNameForDevice(CAR_SELECTOR_PROFILE, device.deviceType, available);
 
   if (!profile) {
     logger.warn(`No car-selector profile available for device ${device.deviceId ?? "(unknown)"}; ignoring press`);
@@ -382,9 +443,25 @@ export async function pressFocusSelectCar(
     return;
   }
 
-  setSelectIntent(device.deviceId, { action: "focus-camera" });
-  logger.info("Focus car selector opened");
+  const armed = setSelectIntent(device.deviceId, { action: "focus-camera" }, logger);
   logger.debug(`Switching device ${device.deviceId ?? "(unknown)"} to profile "${profile}"`);
-  // Page 0: named switches always open a profile on its first page (#754).
-  await requestProfileSwitch(device.deviceId, profile, 0);
+
+  let sent: boolean;
+
+  try {
+    // Page 0: named switches always open a profile on its first page (#754).
+    sent = await requestProfileSwitch(device.deviceId, profile, 0);
+  } catch (error) {
+    dropPendingSelectIntent(device.deviceId, armed);
+    throw error;
+  }
+
+  if (!sent) {
+    dropPendingSelectIntent(device.deviceId, armed);
+    logger.warn(`Focus car selector not opened: no profile switch for device ${device.deviceId ?? "(unknown)"}`);
+
+    return;
+  }
+
+  logger.info("Focus car selector opened");
 }

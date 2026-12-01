@@ -343,7 +343,7 @@ vi.mock("@iracedeck/deck-core", async () => ({
   // Focus Select Car's default profile, in the car picks' fields (#1806): deck-core's own value.
   CAR_SELECTOR_PROFILE: "iRaceDeck Car Selector",
   // Focus Select Car's profile switch (#1806), as Camera Controls' test mocks it.
-  requestProfileSwitch: vi.fn(),
+  requestProfileSwitch: vi.fn(async () => true),
   resolveProfileNameForDevice: vi.fn((name: string) => `${name} XL`),
   // The Switch by keys' value text (#1806) escapes what it draws.
   escapeXml: (str: string) => str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"),
@@ -1940,6 +1940,22 @@ describe("ReplayControl", () => {
         expect(sent()).toEqual([]);
         expect(action["logger"].warn).toHaveBeenCalledWith("No telemetry available for camera focus");
       });
+
+      it("refuses a position above P32767 at the press, which iRacing's broadcast would wrap (#1840)", async () => {
+        await press({ mode: "switch-by-position", position: 65_537 });
+
+        expect(sendSwitchByPosition).not.toHaveBeenCalled();
+        expect(sent()).toEqual([]);
+        expect(action["logger"].warn).toHaveBeenCalledWith(
+          "Switch by position refused: P65537 is above P32767, the highest iRacing's camera broadcast carries",
+        );
+      });
+
+      it("still sends P32767, the highest the broadcast carries (#1840)", async () => {
+        await press({ mode: "switch-by-position", position: 32_767 });
+
+        expect(sent()).toEqual([["switchPos", 32_767, 4, 2]]);
+      });
     });
 
     describe("Switch by Car Number", () => {
@@ -2008,14 +2024,12 @@ describe("ReplayControl", () => {
     });
 
     describe("Focus Select Car (#1806)", () => {
-      /** The XL's bundled profiles (device type 2), as `profiles.json` lists them; the Car Selector among them. */
-      const CAR_SELECTOR_ENTRIES = deviceProfileEntries(2);
+      /** The XL's selector grids (device type 2), as `profiles.json` lists them: the Car Selector alone (#1840). */
+      const CAR_SELECTOR_ENTRIES = [{ name: "iRaceDeck Car Selector XL", label: "iRaceDeck Car Selector" }];
 
-      it("lists the XL's Car Selector among the profiles it pushes", () => {
-        expect(CAR_SELECTOR_ENTRIES).toContainEqual({
-          name: "iRaceDeck Car Selector XL",
-          label: "iRaceDeck Car Selector",
-        });
+      it("the XL ships bundled profiles beside its Car Selector, which the dropdown must leave out", () => {
+        expect(deviceProfileEntries(2)).toContainEqual(CAR_SELECTOR_ENTRIES[0]);
+        expect(deviceProfileEntries(2).length).toBeGreaterThan(1);
       });
       const FOCUS_SELECT = { mode: "focus-select-car", focusSelectorProfile: "" };
 
@@ -2067,6 +2081,19 @@ describe("ReplayControl", () => {
 
         expect(getSelectIntent("dev-1")).toEqual({ action: "focus-camera" });
         expect(requestProfileSwitch).toHaveBeenCalledExactlyOnceWith("dev-1", "iRaceDeck Car Selector XL", 0);
+      });
+
+      it("a key storing a profile that is no selector grid opens the Car Selector, its choice kept (#1840)", async () => {
+        const { setSettings, event } = keyContext();
+        const stored = { ...FOCUS_SELECT, focusSelectorProfile: "iRaceDeck Replay" };
+
+        await action.onWillAppear(event(stored));
+        await action.onKeyDown(event({ ...stored, _deviceProfiles: CAR_SELECTOR_ENTRIES }));
+
+        expect(requestProfileSwitch).toHaveBeenCalledExactlyOnceWith("dev-1", "iRaceDeck Car Selector XL", 0);
+        expect(getSelectIntent("dev-1")).toEqual({ action: "focus-camera" });
+        // The one write is the grid list; the stored pick is never touched.
+        expect(setSettings).toHaveBeenCalledExactlyOnceWith({ ...stored, _deviceProfiles: CAR_SELECTOR_ENTRIES });
       });
 
       it("arms nothing when no selector profile resolves for the device", async () => {
@@ -3628,22 +3655,53 @@ describe("ReplayControl", () => {
         expect(sim.frame()).toBe(TARGET);
         expect(camera.switchNum).not.toHaveBeenCalled();
         expect(action["logger"].debug).toHaveBeenCalledWith(
-          "Replay control: tap dropped (my car), the key left the screen or the replay was left while it waited",
+          "Replay control: tap dropped (my car), the key left the screen or the sim went away while it waited",
         );
       });
 
-      it("a parked key switch is dropped when the replay is left before the landing", async () => {
+      it("a Switch by Position above P32767 is refused at the press, leaving the parked switch to go out (#1840)", async () => {
+        await dialJumpUnderWay();
+
+        await pressKey("ctx-cam", "jump-to-my-car");
+        await action.onWillAppear(fakeEvent("ctx-pos", { mode: "switch-by-position", position: 32_768 }) as any);
+        await action.onKeyDown(fakeEvent("ctx-pos", { mode: "switch-by-position", position: 32_768 }) as any);
+        await vi.advanceTimersByTimeAsync(5_000);
+
+        expect(sim.frame()).toBe(TARGET);
+        expect(camera.switchNum).toHaveBeenCalledExactlyOnceWith(MY_CAR, 0, 0);
+        expect(action["logger"].warn).toHaveBeenCalledWith(
+          "Switch by position refused: P32768 is above P32767, the highest iRacing's camera broadcast carries",
+        );
+      });
+
+      it("a parked key switch goes out when the replay is left before the landing, as a live press would (#1840)", async () => {
         await dialJumpUnderWay();
 
         await pressKey("ctx-cam", "next-car");
-        // The controller's debounced replay state reads the replay left (a disconnect reads the same).
+        // The controller's debounced replay state reads the replay left; the sim is still there.
         const replayState = action["sdkController"].getReplayState();
 
         vi.spyOn(action["sdkController"], "getReplayState").mockReturnValue({ ...replayState, inReplay: false });
         await vi.advanceTimersByTimeAsync(5_000);
 
-        expect(sim.frame()).toBe(TARGET);
-        expect(action["tapBinding"]).not.toHaveBeenCalled();
+        expect(action["tapBinding"]).toHaveBeenCalledExactlyOnceWith("replayControlNextCar");
+      });
+
+      it("a parked key switch is dropped when the sim goes away before the landing (#1840)", async () => {
+        await dialJumpUnderWay();
+
+        await pressKey("ctx-cam", "jump-to-my-car");
+        // A disconnect: no telemetry, and the replay state reads left.
+        const replayState = action["sdkController"].getReplayState();
+
+        vi.spyOn(action["sdkController"], "getReplayState").mockReturnValue({ ...replayState, inReplay: false });
+        action["sdkController"].getCurrentTelemetry = vi.fn(() => null);
+        await vi.advanceTimersByTimeAsync(5_000);
+
+        expect(camera.switchNum).not.toHaveBeenCalled();
+        expect(action["logger"].debug).toHaveBeenCalledWith(
+          "Replay control: tap dropped (my car), the key left the screen or the sim went away while it waited",
+        );
       });
 
       it("a camera key does not cancel a marker jump's claim", async () => {

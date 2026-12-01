@@ -18,6 +18,12 @@ import type { ILogger } from "@iracedeck/logger";
  * found" and does nothing (verified against Stream Deck app logs, app 7.x).
  * Prefer `requestProfileSwitchBack`, which tracks the plugin's own profile
  * history and goes back by name.
+ *
+ * The promise settles once the switch has been handed to the host, and rejects
+ * when it could not be handed over. Settling never means the host switched: the
+ * Stream Deck app can still ignore the switch ("Profile not found") or wait on
+ * its install prompt for a bundled profile, and the plugin is not told (#1840).
+ * A host without profiles registers no switcher.
  */
 export type ProfileSwitcher = (deviceId: string, profile?: string, page?: number) => Promise<void>;
 
@@ -117,22 +123,28 @@ export function notifyProfileVisible(deviceId: string | undefined, profile: stri
  * Request a profile switch. Routes to the registered switcher, or logs and no-ops
  * when none is registered (e.g. on Mirabox/Ulanzi, or before startup). A missing
  * `deviceId` is treated as a no-op — there is no device to switch.
+ *
+ * Resolves `true` once the registered switcher has sent the switch to the host,
+ * and `false` when nothing was sent (no device id, or no switcher). `true` does
+ * not mean the host switched — see `ProfileSwitcher` (#1840). A switcher that
+ * fails to send rejects, and so does this, so the callers' own error handling
+ * (the Elgato adapter's, the session-kind reactor's) stays where it is.
  */
 export async function requestProfileSwitch(
   deviceId: string | undefined,
   profile?: string,
   page?: number,
-): Promise<void> {
+): Promise<boolean> {
   if (!deviceId) {
     logger?.debug("requestProfileSwitch called without a deviceId; ignoring");
 
-    return;
+    return false;
   }
 
   if (!switcher) {
     logger?.debug("requestProfileSwitch called but no profile switcher is registered");
 
-    return;
+    return false;
   }
 
   if (profile) {
@@ -140,6 +152,8 @@ export async function requestProfileSwitch(
   }
 
   await switcher(deviceId, profile, page);
+
+  return true;
 }
 
 /**

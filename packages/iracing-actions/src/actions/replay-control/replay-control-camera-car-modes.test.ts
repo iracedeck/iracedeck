@@ -147,12 +147,35 @@ describe("the camera-car modes (#1448)", () => {
       expect(switched(io)).toEqual([raw]);
     });
 
-    it("switches by one car per event whatever its ticks", async () => {
+    it.each<[string, number, number]>([
+      ["two detents clockwise from #12: #3, then round to #94", 2, 94],
+      ["two detents counter-clockwise from #12: #042, then #77", -2, 77],
+      ["four detents counter-clockwise from #12: round to #3", -4, 3],
+    ])("walks one car per detent in one switch (#1840): %s", async (_name, ticks, raw) => {
+      const io = fieldIo(2);
+
+      await carNumberMode.rotate(ticks, carNumberDial, io);
+
+      expect(switched(io)).toEqual([raw]);
+      expect(requestCameraSwitch).toHaveBeenCalledOnce();
+    });
+
+    it("asks nothing of the waiter for a turn that walks back round to the camera car (#1840)", async () => {
       const io = fieldIo(2);
 
       await carNumberMode.rotate(5, carNumberDial, io);
 
-      expect(switched(io)).toEqual([3]);
+      expect(io.switchToCarNumber).not.toHaveBeenCalled();
+      expect(requestCameraSwitch).not.toHaveBeenCalled();
+    });
+
+    it("enters the field at an end from the pace car, and the rest of the detents follow (#1840)", async () => {
+      const io = fieldIo(0);
+
+      // Counter-clockwise is the walk's next: #3 first, then #12.
+      await carNumberMode.rotate(-2, carNumberDial, io);
+
+      expect(switched(io)).toEqual([12]);
     });
 
     it("sends nothing with no other car to go to, and says so at debug", async () => {
@@ -175,7 +198,7 @@ describe("the camera-car modes (#1448)", () => {
 
       // Asked at the turn whether there is a car to step to, then for the step itself as the switch goes out.
       expect(carNumberStepTarget).toHaveBeenCalledTimes(2);
-      expect(carNumberStepTarget).toHaveBeenLastCalledWith(tick(2), SESSION_INFO, "next");
+      expect(carNumberStepTarget).toHaveBeenLastCalledWith(tick(2), SESSION_INFO, "next", 1);
       expect(switched(io)).toEqual([3042]);
     });
 
@@ -240,6 +263,29 @@ describe("the camera-car modes (#1448)", () => {
       await racePositionMode.rotate(ticks, positionDial, io);
 
       expect(switched(io)).toEqual([raw]);
+    });
+
+    it.each<[string, number, number, number]>([
+      ["two detents clockwise from P2: P1, then round to last place, P5", 4, 2, 77],
+      ["two detents counter-clockwise from P2: P3, then P4", 4, -2, 94],
+      ["four detents counter-clockwise from P2: round to the leader", 4, -4, 12],
+      ["two detents counter-clockwise from the unranked pace car: the leader, then P2", 0, -2, 3042],
+    ])("walks one position per detent in one switch (#1840): %s", async (_name, camCarIdx, ticks, raw) => {
+      const io = fieldIo(camCarIdx);
+
+      await racePositionMode.rotate(ticks, positionDial, io);
+
+      expect(switched(io)).toEqual([raw]);
+      expect(requestCameraSwitch).toHaveBeenCalledOnce();
+    });
+
+    it("asks nothing of the waiter for a turn that walks back round to the camera car (#1840)", async () => {
+      const io = fieldIo(4);
+
+      await racePositionMode.rotate(5, positionDial, io);
+
+      expect(io.switchToCarNumber).not.toHaveBeenCalled();
+      expect(requestCameraSwitch).not.toHaveBeenCalled();
     });
 
     it("steps past a position nobody holds", async () => {
@@ -317,8 +363,9 @@ describe("the camera-car modes (#1448)", () => {
       expect(io.logger.debug).toHaveBeenCalledWith(expect.stringContaining("where the replay landed, nothing sent"));
     });
 
-    it("sends nothing with no race order, or with the camera car the only ranked car", async () => {
+    it("sends nothing with no race order, or with the camera car the only ranked car, and asks nothing of the waiter (#1840)", async () => {
       const none = fieldIo(4);
+      const walk = claimReplayCursor(FASTEST_LAP_WALK_OWNER);
 
       none.racePositions.mockReturnValue(null);
       await racePositionMode.rotate(1, positionDial, none);
@@ -330,6 +377,21 @@ describe("the camera-car modes (#1448)", () => {
 
       expect(none.switchToCarNumber).not.toHaveBeenCalled();
       expect(alone.switchToCarNumber).not.toHaveBeenCalled();
+      // Checked at the turn, as Car # is: a turn that would send nothing interrupts nothing.
+      expect(requestCameraSwitch).not.toHaveBeenCalled();
+      expect(walk.interruptedBy).toBeNull();
+      expect(none.logger.debug).toHaveBeenCalledWith("Dial position: no car to switch to, nothing sent (camera car 4)");
+    });
+
+    it("live, with a seeking reading left from a replay jump, still checks at the turn (#1840)", async () => {
+      const io = fieldIo(4);
+
+      io.inReplay.mockReturnValue(false);
+      io.position.mockReturnValue({ frame: 0, time: 0, endFrame: 0, seeking: true });
+      io.racePositions.mockReturnValue(null);
+      await racePositionMode.rotate(1, positionDial, io);
+
+      expect(requestCameraSwitch).not.toHaveBeenCalled();
     });
   });
 
@@ -444,6 +506,39 @@ describe("the camera-car modes (#1448)", () => {
 
       // P2 counter-clockwise is P3, #3.
       expect(switched(io)).toEqual([3]);
+    });
+
+    it.each([
+      // Pre-green live: neither the canonical order nor the official count ranks anybody.
+      ["no race order", (io: FakeStepIo) => io.racePositions.mockReturnValue(null)],
+      ["the camera car the only ranked car", (io: FakeStepIo) => io.racePositions.mockReturnValue([0, 0, 0, 0, 1])],
+    ])("a Position turn with %s never replaces a switch waiting behind a jump (#1840)", async (_name, starve) => {
+      const io = fieldIo(4);
+      let land!: (outcome: ReplaySettledOutcome) => void;
+
+      io.isJumpUnderWay.mockReturnValue(true);
+      io.waitForJumpsToSettle.mockReturnValue(new Promise<ReplaySettledOutcome>((resolve) => (land = resolve)));
+
+      const waiting = carNumberMode.rotate(1, carNumberDial, io);
+
+      expect(isCameraSwitchWaiting()).toBe(true);
+      vi.mocked(requestCameraSwitch).mockClear();
+
+      // The replay left before the landing (the waiting switch survives it):
+      // live, this dial sees no jump under way, and the order ranks nobody else.
+      io.inReplay.mockReturnValue(false);
+      io.isJumpUnderWay.mockReturnValue(false);
+      starve(io);
+      await racePositionMode.rotate(-1, positionDial, io);
+
+      expect(requestCameraSwitch).not.toHaveBeenCalled();
+      expect(isCameraSwitchWaiting()).toBe(true);
+
+      land("settled");
+      await waiting;
+
+      // #042 clockwise is #12: the Car # turn's switch went out.
+      expect(switched(io)).toEqual([12]);
     });
 
     it("a second turn while one waits replaces it: one switch, the newer one's", async () => {

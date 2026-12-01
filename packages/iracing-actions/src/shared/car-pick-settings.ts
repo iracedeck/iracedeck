@@ -47,7 +47,10 @@ export const CarNumberField = z.preprocess(normalizeCarNumber, z.string()).defau
 /**
  * Switch by Position's race position, 1 or more. A stored value it cannot
  * read — zero, a fraction, text — reads as 1, the default, rather than
- * failing the parse and resetting the key's mode.
+ * failing the parse and resetting the key's mode. A number above
+ * `MAX_SWITCH_POSITION` (`car-picks.ts`) is kept as stored and refused at
+ * the press: the schema has no maximum, since a stored value read as P1
+ * would be a stored choice silently rewritten.
  */
 export const PositionField = z.coerce.number().int().min(1).default(1).catch(1);
 

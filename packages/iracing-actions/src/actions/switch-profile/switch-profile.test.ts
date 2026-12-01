@@ -1,7 +1,14 @@
 import { notifyProfileVisible, requestProfileSwitch, requestProfileSwitchBack } from "@iracedeck/deck-core";
+import { silentLogger } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { _resetSelectIntents, getSelectIntent, setSelectIntent } from "../../shared/car-select-intent.js";
+import {
+  _resetSelectIntents,
+  confirmSelectIntent,
+  getSelectIntent,
+  SELECT_INTENT_CONFIRM_MS,
+  setSelectIntent,
+} from "../../shared/car-select-intent.js";
 import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import {
   defaultProfileForDevice,
@@ -109,7 +116,7 @@ vi.mock("@iracedeck/deck-core", async () => {
     getGlobalTitleSettings: vi.fn(() => ({})),
     notifyProfileVisible: vi.fn(),
     profileDisplayName,
-    requestProfileSwitch: vi.fn(),
+    requestProfileSwitch: vi.fn(async () => true),
     requestProfileSwitchBack: vi.fn(),
     resolveBorderSettings: vi.fn(() => ({})),
     resolveGraphicSettings: vi.fn(() => ({})),
@@ -309,7 +316,7 @@ describe("SwitchProfile", () => {
 
     it("reports no marker and draws no icon from a superseded event; the newer event does both (#1761)", async () => {
       _resetSelectIntents();
-      setSelectIntent("dev-1", { action: "focus-camera" });
+      setSelectIntent("dev-1", { action: "focus-camera" }, silentLogger);
 
       try {
         const action = new SwitchProfile();
@@ -391,7 +398,7 @@ describe("SwitchProfile", () => {
 
     it("still reports its marker, clears the intent and draws its icon when the list write is rejected (#1761)", async () => {
       _resetSelectIntents();
-      setSelectIntent("dev-1", { action: "focus-camera" });
+      setSelectIntent("dev-1", { action: "focus-camera" }, silentLogger);
       const action = new SwitchProfile();
       const a = keyAction({ setSettings: vi.fn().mockRejectedValue(new Error("host refused")) });
 
@@ -527,7 +534,7 @@ describe("SwitchProfile", () => {
     });
 
     it("clears the pressing device's intent on every press", async () => {
-      setSelectIntent("dev-9", { action: "focus-camera" });
+      setSelectIntent("dev-9", { action: "focus-camera" }, silentLogger);
       const action = new SwitchProfile();
 
       await action.onKeyDown({
@@ -539,7 +546,7 @@ describe("SwitchProfile", () => {
     });
 
     it("clears the intent when a non-selector host profile reports visible", async () => {
-      setSelectIntent("dev-9", { action: "focus-camera" });
+      setSelectIntent("dev-9", { action: "focus-camera" }, silentLogger);
       const action = new SwitchProfile();
 
       await action.onWillAppear({
@@ -551,7 +558,7 @@ describe("SwitchProfile", () => {
     });
 
     it("keeps the intent when the Car Selector profile itself reports visible", async () => {
-      setSelectIntent("dev-9", { action: "focus-camera" });
+      setSelectIntent("dev-9", { action: "focus-camera" }, silentLogger);
       const action = new SwitchProfile();
 
       await action.onWillAppear({
@@ -563,7 +570,7 @@ describe("SwitchProfile", () => {
     });
 
     it("keeps the intent when a legacy unsuffixed marker resolves to the Car Selector profile via the alias (#790)", async () => {
-      setSelectIntent("dev-9", { action: "focus-camera" });
+      setSelectIntent("dev-9", { action: "focus-camera" }, silentLogger);
       const action = new SwitchProfile();
 
       await action.onWillAppear({
@@ -575,7 +582,7 @@ describe("SwitchProfile", () => {
     });
 
     it("keeps the intent when a legacy device-suffixed marker resolves to the Car Selector profile via the alias (#790)", async () => {
-      setSelectIntent("dev-9", { action: "focus-camera" });
+      setSelectIntent("dev-9", { action: "focus-camera" }, silentLogger);
       const action = new SwitchProfile();
 
       await action.onWillAppear({
@@ -584,6 +591,78 @@ describe("SwitchProfile", () => {
       } as never);
 
       expect(getSelectIntent("dev-9")).toEqual({ action: "focus-camera" });
+    });
+
+    describe("a pending or confirmed intent (#1840)", () => {
+      beforeEach(() => {
+        vi.useFakeTimers();
+      });
+
+      afterEach(() => {
+        _resetSelectIntents();
+        vi.useRealTimers();
+      });
+
+      it("a press clears a pending intent, and its old deadline leaves a new arming alone", async () => {
+        setSelectIntent("dev-9", { action: "focus-camera" }, silentLogger);
+        vi.advanceTimersByTime(10_000);
+
+        await new SwitchProfile().onKeyDown({
+          action: keyAction({ deviceId: "dev-9" }),
+          payload: { settings: { profile: "iRaceDeck Replay XL" } },
+        } as never);
+
+        expect(getSelectIntent("dev-9")).toBeUndefined();
+        expect(vi.getTimerCount()).toBe(0);
+
+        vi.advanceTimersByTime(5_000);
+        setSelectIntent("dev-9", { action: "focus-camera" }, silentLogger);
+
+        // Past the first arming's deadline: the new arming stands.
+        vi.advanceTimersByTime(SELECT_INTENT_CONFIRM_MS - 15_000);
+        expect(getSelectIntent("dev-9")).toEqual({ action: "focus-camera" });
+
+        // Its own deadline still applies.
+        vi.advanceTimersByTime(15_000);
+        expect(getSelectIntent("dev-9")).toBeUndefined();
+      });
+
+      it("a press clears a confirmed intent", async () => {
+        setSelectIntent("dev-9", { action: "focus-camera" }, silentLogger);
+        confirmSelectIntent("dev-9");
+
+        await new SwitchProfile().onKeyDown({
+          action: keyAction({ deviceId: "dev-9" }),
+          payload: { settings: { profile: "iRaceDeck Replay XL" } },
+        } as never);
+
+        expect(getSelectIntent("dev-9")).toBeUndefined();
+      });
+
+      it("a non-selector marker clears a pending intent and its timer", async () => {
+        setSelectIntent("dev-9", { action: "focus-camera" }, silentLogger);
+
+        await new SwitchProfile().onWillAppear({
+          action: keyAction({ deviceId: "dev-9" }),
+          payload: { settings: { hostProfile: "iRaceDeck Replay" } },
+        } as never);
+
+        expect(getSelectIntent("dev-9")).toBeUndefined();
+        expect(vi.getTimerCount()).toBe(0);
+      });
+
+      it("the Car Selector's own marker leaves a pending intent pending", async () => {
+        setSelectIntent("dev-9", { action: "focus-camera" }, silentLogger);
+
+        await new SwitchProfile().onWillAppear({
+          action: keyAction({ deviceId: "dev-9" }),
+          payload: { settings: { hostProfile: "iRaceDeck Car Selector" } },
+        } as never);
+
+        expect(getSelectIntent("dev-9")).toEqual({ action: "focus-camera" });
+        vi.advanceTimersByTime(SELECT_INTENT_CONFIRM_MS);
+        expect(getSelectIntent("dev-9")).toBeUndefined();
+      });
     });
   });
 });

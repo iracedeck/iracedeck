@@ -196,12 +196,15 @@ vi.mock("../../../icons/camera-controls-auto-group.svg", () => ({
 
 // focus-select-car (#790): the bundled profiles the shared reader
 // (unit-tested in shared/profile-entries.test.ts) reads, mocked to a device
-// (type 2) that ships only the car-selector profile. The data is mocked rather
-// than the reader's exports, so the real profile-list updater the action
-// writes through (#1761) lists the same entries; press-time resolution keeps
-// its device-blind double.
+// (type 2) that ships the car-selector profile and one that is not a selector
+// grid (#1840). The data is mocked rather than the reader's exports, so the
+// real profile-list updater the action writes through (#1761) lists the same
+// entries; press-time resolution keeps its device-blind double.
 vi.mock("../data/profiles.json", () => ({
-  default: [{ name: "iRaceDeck Car Selector XL", deviceType: 2, displayName: "iRaceDeck Car Selector" }],
+  default: [
+    { name: "iRaceDeck Replay XL", deviceType: 2, displayName: "iRaceDeck Replay" },
+    { name: "iRaceDeck Car Selector XL", deviceType: 2, displayName: "iRaceDeck Car Selector" },
+  ],
 }));
 vi.mock("../../shared/profile-entries.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../shared/profile-entries.js")>()),
@@ -324,7 +327,7 @@ vi.mock("@iracedeck/deck-core", async () => ({
   DIMMED_OPACITY: 0.35,
   // focus-select-car (#790)
   CAR_SELECTOR_PROFILE: "iRaceDeck Car Selector",
-  requestProfileSwitch: vi.fn(),
+  requestProfileSwitch: vi.fn(async () => true),
   resolveProfileNameForDevice: vi.fn((name: string) => `${name} XL`),
   generateBorderParts: vi.fn(() => ({ defs: "", rects: "" })),
   // The Auto Group key's tri-state layout (#1656): the full key area, and a
@@ -1196,6 +1199,20 @@ describe("CameraControls", () => {
       expect(requestProfileSwitch).toHaveBeenCalledWith("dev-1", "iRaceDeck Car Selector XL", 0);
     });
 
+    it("opens the Car Selector for a stored profile that is not a selector grid, and never rewrites it (#1840)", async () => {
+      const action = track(new CameraControls());
+      const stored = { ...focusSelectSettings, focusSelectorProfile: "iRaceDeck Replay XL" };
+      const keyDown = makeKeyDownEvent(stored);
+
+      await action.onKeyDown(keyDown);
+
+      expect(requestProfileSwitch).toHaveBeenCalledExactlyOnceWith("dev-1", "iRaceDeck Car Selector XL", 0);
+      expect(getSelectIntent("dev-1")).toEqual({ action: "focus-camera" });
+      expect(
+        (keyDown as { action: { setSettings: ReturnType<typeof vi.fn> } }).action.setSettings,
+      ).not.toHaveBeenCalled();
+    });
+
     it("does not set an intent when no selector profile resolves for the device", async () => {
       vi.mocked(resolveProfileNameForDevice).mockReturnValue(undefined);
       const action = track(new CameraControls());
@@ -1274,6 +1291,23 @@ describe("CameraControls", () => {
 
       afterEach(() => {
         ContextSettingsActionBase.stampVersion = undefined;
+      });
+
+      it("pushes only the device's selector grids, over a stored list of every profile (#1840)", async () => {
+        const action = track(new CameraControls());
+        const { setSettings, event } = keyContext();
+        // Stored before #1840: every bundled profile, and a pick that is no grid.
+        const stored = {
+          ...focusSelectSettings,
+          focusSelectorProfile: "iRaceDeck Replay XL",
+          _deviceProfiles: [{ name: "iRaceDeck Replay XL", label: "iRaceDeck Replay" }, ...carSelectorEntries],
+        };
+
+        await action.onWillAppear(event(stored));
+        await action.onDidReceiveSettings(event({ ...stored, _deviceProfiles: carSelectorEntries }));
+
+        // The list is rewritten once; the user's pick stays as stored.
+        expect(setSettings).toHaveBeenCalledExactlyOnceWith({ ...stored, _deviceProfiles: carSelectorEntries });
       });
 
       it("pushes the device-filtered profile entries on appear when none are stored", async () => {
@@ -2377,6 +2411,25 @@ describe("cycle-track-order taps iRacing's Next / Previous Car binding (#1277)",
     expect(spy(action).tapBinding).toHaveBeenLastCalledWith(CAR_CYCLE_BINDING_KEYS.previous);
 
     expect(spy(action).tapBinding).toHaveBeenCalledTimes(2);
+    expectNoCameraBroadcast();
+  });
+
+  // One tap per rotate event, whatever its ticks (#801, kept by #1840): each tap
+  // holds the key ~100 ms on the plugin's main thread, so a turn's taps would
+  // block the plugin and queue a fast spin's later events behind them.
+  it.each<[number, string]>([
+    [3, CAR_CYCLE_BINDING_KEYS.next],
+    [9, CAR_CYCLE_BINDING_KEYS.next],
+    [-12, CAR_CYCLE_BINDING_KEYS.previous],
+  ])("a dial turn of %i ticks taps %s once, whatever the ticks (#801, #1840)", async (ticks, key) => {
+    const action = newAction();
+
+    await turn(action, ticks);
+    // Nothing more trails in after the one tap.
+    await new Promise<void>((resolve) => setImmediate(resolve));
+
+    expect(spy(action).tapBinding.mock.calls).toEqual([[key]]);
+    expect(mockCamera.noteCarKeyTapped).toHaveBeenCalledTimes(1);
     expectNoCameraBroadcast();
   });
 
@@ -3857,22 +3910,53 @@ describe("camera switches wait for a replay jump to land (#1428 / #1435)", () =>
       expect(sim.frame()).toBe(TARGET);
       expect(sent).toEqual([]);
       expect(action["logger"].debug).toHaveBeenCalledWith(
-        expect.stringMatching(/^Camera controls: tap dropped \(.+\), the key left the screen or the replay was left/),
+        expect.stringMatching(/^Camera controls: tap dropped \(.+\), the key left the screen or the sim went away/),
       );
     });
   });
 
-  it("a waiting switch is dropped when the replay is left before the landing", async () => {
-    await markerJumpUnderWay();
-    await pressKey("k1", { target: "focus-on-leader" });
-
+  /** The controller's debounced replay state reads the replay left from here on. */
+  function leaveReplay(): void {
     const replayState = action["sdkController"].getReplayState();
 
     vi.spyOn(action["sdkController"], "getReplayState").mockReturnValue({ ...replayState, inReplay: false });
+    // The engine's own replay read (the waiter's departure reset) sees it too.
+    replayOn = false;
+  }
+
+  it("a waiting key switch goes out when the replay is left before the landing, as a live press would (#1840)", async () => {
+    await markerJumpUnderWay();
+    await pressKey("k1", { target: "focus-on-leader" });
+
+    leaveReplay();
     await vi.advanceTimersByTimeAsync(5_000);
 
-    expect(sim.frame()).toBe(TARGET);
+    expect(sent).toEqual([{ call: "focusOnLeader(9, 2)", moving: false }]);
+  });
+
+  it("a waiting dial switch goes out when the replay is left before the landing (#1840)", async () => {
+    await markerJumpUnderWay();
+    await pressDial("d1", "focus-on-leader");
+
+    leaveReplay();
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(sent).toEqual([{ call: "focusOnLeader(9, 2)", moving: false }]);
+  });
+
+  it("a waiting switch is dropped when the sim goes away before the landing (#1840)", async () => {
+    await markerJumpUnderWay();
+    await pressKey("k1", { target: "focus-on-leader" });
+
+    // A disconnect: no telemetry, and the replay state reads left.
+    leaveReplay();
+    vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue(null);
+    await vi.advanceTimersByTimeAsync(5_000);
+
     expect(sent).toEqual([]);
+    expect(action["logger"].debug).toHaveBeenCalledWith(
+      "Camera controls: tap dropped (leader), the key left the screen or the sim went away while it waited",
+    );
   });
 
   it("Cycle by Car # works out its car when the switch goes out, from the camera then", async () => {
@@ -3894,6 +3978,28 @@ describe("camera switches wait for a replay jump to land (#1428 / #1435)", () =>
     await vi.advanceTimersByTimeAsync(5_000);
 
     expect(sent).toEqual([{ call: "focusOnLeader(9, 2)", moving: false }]);
+  });
+
+  it("a Switch by Position above P32767 is refused at the press and leaves a waiting switch alone (#1840)", async () => {
+    await markerJumpUnderWay();
+    await pressKey("k1", { target: "focus-on-leader" });
+
+    for (const position of [32_768, 65_537]) {
+      await pressKey("k2", { target: "switch-by-position", position });
+    }
+
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(sent).toEqual([{ call: "focusOnLeader(9, 2)", moving: false }]);
+    expect(action["logger"].warn).toHaveBeenCalledWith(
+      "Switch by position refused: P32768 is above P32767, the highest iRacing's camera broadcast carries",
+    );
+  });
+
+  it("a Switch by Position of P32767, the highest the broadcast carries, still goes out (#1840)", async () => {
+    await pressKey("k1", { target: "switch-by-position", position: 32_767 });
+
+    expect(sent).toEqual([{ call: "switchPos(32767, 9, 2)", moving: false }]);
   });
 
   it("Set Camera State sends at once behind a jump: camera flags, not a camera target", async () => {
@@ -3960,7 +4066,7 @@ describe("camera switches wait for a replay jump to land (#1428 / #1435)", () =>
     expect(sim.frame()).toBe(TARGET);
     expect(sent).toEqual([]);
     expect(action["logger"].debug).toHaveBeenCalledWith(
-      "Camera controls: tap dropped (next car), the dial left the screen or the replay was left while it waited",
+      "Camera controls: tap dropped (next car), the dial left the screen or the sim went away while it waited",
     );
   });
 });
@@ -6174,6 +6280,29 @@ describe("Camera Controls calls the shared car picks (#1806)", () => {
         expect(mockCamera.switchNum).not.toHaveBeenCalled();
         expect(action["logger"].warn).toHaveBeenCalledExactlyOnceWith("No player's car in the session info");
       });
+
+      // #1840 item 15: the keypad's focus modes check telemetry at the press
+      // (`executeFocus`), and so does Replay Control's dial (`focusOnFromDial`);
+      // the dial's focus gestures must too, or with no telemetry they take the
+      // waiter's one slot from a switch waiting behind a jump and send nothing.
+      it.each(["focus-on-leader", "focus-on-incident", "focus-on-most-exciting"] as const)(
+        "the %s gesture with no telemetry warns once and never replaces a switch waiting behind a jump",
+        async (gesture) => {
+          const action = newAction(null);
+          const waiting = switchWaitingBehindAJump();
+
+          await pressGesture(action, gesture);
+          waiting.land();
+          await waiting.done;
+
+          expect(waiting.waitingSend).toHaveBeenCalledOnce();
+          expect(sendFocusOn).not.toHaveBeenCalled();
+          expect(mockCamera.focusOnLeader).not.toHaveBeenCalled();
+          expect(mockCamera.focusOnIncident).not.toHaveBeenCalled();
+          expect(mockCamera.focusOnMostExciting).not.toHaveBeenCalled();
+          expect(action["logger"].warn).toHaveBeenCalledExactlyOnceWith("No telemetry available for camera focus");
+        },
+      );
     });
   });
 });
@@ -6302,8 +6431,8 @@ describe("a Camera Controls dial that stores no Mode (#1806)", () => {
 
   it("judges a dial placed just now as new, though the base stamps it with a development build first", async () => {
     // Judged after the stamp, `3.10.0-dev.1` would read old: the judgement is
-    // made from the settings the appearance delivered, and the write merges
-    // onto the stamp rather than dropping it.
+    // made from the settings the appearance delivered, and the Mode goes in
+    // the stamp's own write (#1840).
     ContextSettingsActionBase.stampVersion = "3.10.0-dev.1";
     const action = track(new CameraControls());
     const { setSettings, event } = dialContext();
@@ -6311,9 +6440,84 @@ describe("a Camera Controls dial that stores no Mode (#1806)", () => {
     await action.onWillAppear(event({}));
 
     expect(setSettings.mock.calls.map(([written]) => written)).toEqual([
-      { addedWithVersion: "3.10.0-dev.1" },
       { addedWithVersion: "3.10.0-dev.1", dial: { mode: "camera" } },
     ]);
+  });
+
+  // #1840 item 11: the stamp and the remembered Mode are one write, so a host
+  // that takes the stamp and refuses a later write cannot leave an old dial
+  // stamped without its Mode, which its next appearance would read as new.
+  describe("the stamp's own write carries the Mode (#1840)", () => {
+    beforeEach(() => {
+      ContextSettingsActionBase.stampVersion = "3.10.0";
+    });
+
+    it.each([
+      ["a dial placed just now", {}, "camera"],
+      ["an old dial with no stamp beside other stored keys", { dial: { reverseRotation: true } }, "car-number"],
+    ])("%s is stamped and given its Mode in one write", async (_case, stored, mode) => {
+      const action = track(new CameraControls());
+      const { setSettings, event } = dialContext();
+
+      await action.onWillAppear(event(stored));
+
+      const dial = (stored as { dial?: Record<string, unknown> }).dial ?? {};
+
+      expect(setSettings).toHaveBeenCalledExactlyOnceWith({
+        ...stored,
+        addedWithVersion: "3.10.0",
+        dial: { ...dial, mode },
+      });
+    });
+
+    it("an old dial whose host takes the first write and refuses the next keeps Cycle by Car # on its next appearance", async () => {
+      const action = track(new CameraControls());
+      const spies = surfaceModes(action);
+      const { setSettings, event } = dialContext();
+      let hostStored: Record<string, unknown> = { dial: { reverseRotation: true } };
+      let accepted = 0;
+
+      // The host stores the first write and refuses every one after it.
+      setSettings.mockImplementation(async (written) => {
+        if (accepted > 0) throw new Error("host refused");
+
+        accepted += 1;
+        hostStored = written;
+      });
+
+      await action.onWillAppear(event(hostStored));
+      await action.onWillDisappear(event(hostStored));
+      await action.onWillAppear(event(hostStored));
+
+      expect(hostStored).toEqual({ addedWithVersion: "3.10.0", dial: { reverseRotation: true, mode: "car-number" } });
+      expect(modeOf(spies.willAppear)).toBe("car-number");
+    });
+
+    it("a dial that stores a Mode is stamped alone", async () => {
+      const action = track(new CameraControls());
+      const { setSettings, event } = dialContext();
+
+      await action.onWillAppear(event({ dial: { mode: "driving" } }));
+
+      expect(setSettings).toHaveBeenCalledExactlyOnceWith({ dial: { mode: "driving" }, addedWithVersion: "3.10.0" });
+    });
+
+    it("a key is stamped alone: the Mode is a dial's", async () => {
+      const action = track(new CameraControls());
+      const setSettings = vi.fn<(settings: Record<string, unknown>) => Promise<void>>(async () => {});
+      const keyAction = {
+        id: "key-1",
+        isKey: () => true,
+        isDial: () => false,
+        setTitle: vi.fn(async () => {}),
+        setImage: vi.fn(async () => {}),
+        setSettings,
+      };
+
+      await action.onWillAppear({ action: keyAction, payload: { settings: {} }, isSuperseded: () => false } as never);
+
+      expect(setSettings.mock.calls[0]?.[0]).toEqual({ addedWithVersion: "3.10.0" });
+    });
   });
 
   it.each(["car-number", "track-order", "camera"])(

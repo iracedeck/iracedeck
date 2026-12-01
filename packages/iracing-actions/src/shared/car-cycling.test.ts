@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { computeCarNumberTarget } from "./car-cycling.js";
+import { computeCarNumberTarget, wrapIndex } from "./car-cycling.js";
 
 /**
  * The walk covers every listed car (issue #1281). The helper takes no
@@ -57,5 +57,52 @@ describe("computeCarNumberTarget walks every listed car (#1281)", () => {
     expect(computeCarNumberTarget(undefined, cars, "next")?.carNumber).toBe("1");
     expect(computeCarNumberTarget(undefined, cars, "previous")?.carNumber).toBe("17");
     expect(computeCarNumberTarget(undefined, [cars[2]], "next")?.carNumber).toBe("14");
+  });
+});
+
+/**
+ * A dial turn of several detents walks that many cars in one computation
+ * (#1840 item 6): one switch per event, never one send per detent.
+ */
+describe("computeCarNumberTarget walks `steps` cars (#1840)", () => {
+  const cars = [
+    { carIdx: 1, carNumber: "1", carNumberRaw: 1 },
+    { carIdx: 11, carNumber: "11", carNumberRaw: 11 },
+    { carIdx: 14, carNumber: "14", carNumberRaw: 14 },
+    { carIdx: 17, carNumber: "17", carNumberRaw: 17 },
+  ];
+
+  it("walks the given number of neighbours, wrapping at the ends", () => {
+    expect(computeCarNumberTarget(14, cars, "next", 2)?.carNumber).toBe("1");
+    expect(computeCarNumberTarget(14, cars, "next", 3)?.carNumber).toBe("11");
+    expect(computeCarNumberTarget(14, cars, "previous", 3)?.carNumber).toBe("17");
+    expect(computeCarNumberTarget(14, cars, "next", 5)?.carNumber).toBe("17");
+    expect(computeCarNumberTarget(14, cars, "previous", 6)?.carNumber).toBe("1");
+  });
+
+  it("is one step when no count is given", () => {
+    expect(computeCarNumberTarget(14, cars, "next")).toEqual(computeCarNumberTarget(14, cars, "next", 1));
+  });
+
+  it("is null when the walk lands back on the focused car", () => {
+    expect(computeCarNumberTarget(14, cars, "next", 4)).toBeNull();
+    expect(computeCarNumberTarget(14, cars, "previous", 8)).toBeNull();
+  });
+
+  it("enters at an end from an unlisted or unknown car, and the rest of the steps follow", () => {
+    expect(computeCarNumberTarget(0, cars, "next", 2)?.carNumber).toBe("11");
+    expect(computeCarNumberTarget(0, cars, "previous", 2)?.carNumber).toBe("14");
+    expect(computeCarNumberTarget(undefined, cars, "next", 5)?.carNumber).toBe("1");
+    expect(computeCarNumberTarget(undefined, cars, "previous", 4)?.carNumber).toBe("1");
+  });
+});
+
+describe("wrapIndex", () => {
+  it("moves round the ring either way, by any distance", () => {
+    expect(wrapIndex(2, 1, 4)).toBe(3);
+    expect(wrapIndex(3, 1, 4)).toBe(0);
+    expect(wrapIndex(0, -1, 4)).toBe(3);
+    expect(wrapIndex(1, -6, 4)).toBe(3);
+    expect(wrapIndex(1, 9, 4)).toBe(2);
   });
 });

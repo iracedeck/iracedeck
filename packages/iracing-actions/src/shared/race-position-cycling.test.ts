@@ -1,20 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  carNumberRawAtPosition,
-  computeRacePositionTarget,
-  resolveRaceOrder,
-  wrapPosition,
-} from "./race-position-cycling.js";
-
-// Moved with the helpers from the Camera Controls dial surface (#1448), unchanged.
-describe("wrapPosition", () => {
-  it("wraps forward and backward within the field", () => {
-    expect(wrapPosition(2, 1, 3)).toBe(3);
-    expect(wrapPosition(3, 1, 3)).toBe(1); // wrap forward at the end
-    expect(wrapPosition(1, -1, 3)).toBe(3); // wrap backward at the start
-  });
-});
+import { carNumberRawAtPosition, computeRacePositionTarget, resolveRaceOrder } from "./race-position-cycling.js";
 
 describe("computeRacePositionTarget", () => {
   // carIdx→position: idx1=P3, idx2=P1, idx3=P2.
@@ -82,6 +68,47 @@ describe("computeRacePositionTarget", () => {
       targetPosition: 2,
       maxPosition: 3,
     });
+  });
+});
+
+describe("computeRacePositionTarget walks `steps` positions (#1840)", () => {
+  // carIdx→position: idx1=P3, idx2=P1, idx3=P2.
+  const order = [0, 3, 1, 2];
+  // idx1=P4, idx2=P1, idx3=P2: nobody holds P3.
+  const gapped = [0, 4, 1, 2];
+
+  it("walks the given number of ranked cars, wrapping at the ends", () => {
+    expect(computeRacePositionTarget(3, order, "next", 2)).toEqual({
+      currentPosition: 2,
+      targetPosition: 1,
+      maxPosition: 3,
+    });
+    expect(computeRacePositionTarget(3, order, "previous", 2)?.targetPosition).toBe(3);
+    expect(computeRacePositionTarget(3, order, "next", 4)?.targetPosition).toBe(3);
+  });
+
+  it("is one step when no count is given", () => {
+    expect(computeRacePositionTarget(3, order, "next")).toEqual(computeRacePositionTarget(3, order, "next", 1));
+  });
+
+  it("counts only the positions a car holds, stepping past a gap", () => {
+    expect(computeRacePositionTarget(3, gapped, "next", 2)?.targetPosition).toBe(1); // P2 → P4 → P1
+    expect(computeRacePositionTarget(3, gapped, "previous", 2)?.targetPosition).toBe(4); // P2 → P1 → P4
+  });
+
+  it("is null when the walk lands back on the focused car's position", () => {
+    expect(computeRacePositionTarget(3, order, "next", 3)).toBeNull();
+    expect(computeRacePositionTarget(3, gapped, "previous", 6)).toBeNull();
+  });
+
+  it("re-enters at an end from an unclassified car, and the rest of the steps follow", () => {
+    expect(computeRacePositionTarget(0, gapped, "next", 3)).toEqual({
+      currentPosition: null,
+      targetPosition: 4,
+      maxPosition: 4,
+    });
+    expect(computeRacePositionTarget(0, gapped, "previous", 3)?.targetPosition).toBe(1);
+    expect(computeRacePositionTarget(0, order, "next", 4)?.targetPosition).toBe(1);
   });
 });
 

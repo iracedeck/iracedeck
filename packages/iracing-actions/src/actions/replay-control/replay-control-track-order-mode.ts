@@ -8,10 +8,17 @@
  * `docs/superpowers/specs/2026-10-12-issue-801-replay-control-dial-stepping.md`
  * ("Car", "The display").
  *
- * - **One tap per event**, not per detent: a keyboard tap holds the key for
- *   about 100 ms and a continued spin arrives as further events. The keys are
- *   the ones Camera Controls' Track Order dial and the keypad's car modes tap
- *   (`CAR_CYCLE_BINDING_KEYS`, V / Shift+V by default, SimHub roles included).
+ * - **One tap per event**, not per detent (kept by #1840, which made the Car #
+ *   and Position walks go `|ticks|` cars): a tap reaches the native
+ *   `sendScanKeys`, which holds the key for about 100 ms with a synchronous
+ *   sleep on the plugin's main thread. N taps in one event would block the
+ *   whole plugin for N × 100 ms, and a fast spin's later events would queue
+ *   behind them, so the camera would keep moving for seconds after the spin
+ *   stopped. One tap per event bounds both; a continued spin arrives as
+ *   further events, one tap each, so a fast spin moves fewer cars than it
+ *   turned. The keys are the ones Camera Controls' Track Order dial and the
+ *   keypad's car modes tap (`CAR_CYCLE_BINDING_KEYS`, V / Shift+V by default,
+ *   SimHub roles included).
  * - **A walk is cancelled first, and nothing else**: a camera switch in the
  *   middle of a Jump to Fastest Lap or Jump to Race Start walk would point
  *   its searches at another car. A record jump's run, a marker jump's or the
@@ -27,7 +34,8 @@
  *   press replaces it too, and is replaced by it. It waits for as
  *   long as the jump takes; it is dropped only at the ceiling #1276 puts on
  *   any jump's wait, when the dial that turned it has left the screen, or when
- *   the replay has been left.
+ *   the sim has gone away (no telemetry): a replay left meanwhile does not drop
+ *   it, since the tap works live too.
  * - **The dial's camera gestures are the same kind of switch**
  *   (`replay-control-camera-gestures.ts`): Jump to My Car and the Focus
  *   gestures cancel only the two walks, wait behind a position jump as the

@@ -17,7 +17,7 @@ describe("profile-switcher", () => {
 
   it("is uninitialized by default and no-ops safely", async () => {
     expect(isProfileSwitcherInitialized()).toBe(false);
-    await expect(requestProfileSwitch("dev-1", "iRaceDeck Default")).resolves.toBeUndefined();
+    await expect(requestProfileSwitch("dev-1", "iRaceDeck Default")).resolves.toBe(false);
     expect(() => notifyProfileVisible("dev-1", "iRaceDeck Default")).not.toThrow();
   });
 
@@ -32,13 +32,26 @@ describe("profile-switcher", () => {
     expect(fn).toHaveBeenCalledWith("dev-9", "iRaceDeck Replay", 2);
   });
 
-  it("does not call the switcher when deviceId is missing", async () => {
+  it("does not call the switcher when deviceId is missing, and says it sent nothing", async () => {
     const fn = vi.fn().mockResolvedValue(undefined);
     initProfileSwitcher(fn);
 
-    await requestProfileSwitch(undefined, "iRaceDeck Default");
+    await expect(requestProfileSwitch(undefined, "iRaceDeck Default")).resolves.toBe(false);
 
     expect(fn).not.toHaveBeenCalled();
+  });
+
+  it("says the switch was sent once the registered switcher resolves (#1840)", async () => {
+    initProfileSwitcher(vi.fn().mockResolvedValue(undefined));
+
+    await expect(requestProfileSwitch("dev-1", "iRaceDeck Replay", 0)).resolves.toBe(true);
+  });
+
+  it("rejects with the switcher's own error when the send fails (#1840)", async () => {
+    const error = new Error("socket closed");
+    initProfileSwitcher(vi.fn().mockRejectedValue(error));
+
+    await expect(requestProfileSwitch("dev-1", "iRaceDeck Replay", 0)).rejects.toBe(error);
   });
 
   describe("requestProfileSwitchBack", () => {

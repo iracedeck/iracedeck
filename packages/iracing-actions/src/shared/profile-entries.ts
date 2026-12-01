@@ -1,18 +1,20 @@
 /**
  * The bundled-profile reader and the shared `_deviceProfiles` entry helpers.
  *
- * Three actions push a device-filtered bundled-profile list to their PI
- * dropdowns (Switch Profile, Race Admin's select-car, Camera Controls'
- * focus-select-car) and resolve a stored profile name against the same list at
- * press time. All three write the list through one updater,
- * {@link deviceProfilesUpdate}, which `BaseAction.updateSettings` runs against
+ * Four actions push a device-filtered bundled-profile list to their PI
+ * dropdowns (Switch Profile, Race Admin's select-car, and Focus Select Car on
+ * Camera Controls and Replay Control) and resolve a stored profile name
+ * against the same list at press time. Switch Profile and Race Admin list
+ * every bundled profile through {@link deviceProfilesUpdate}; Focus Select Car
+ * lists only the selector grids through {@link selectorGridProfilesUpdate}
+ * (#1840). Both updaters are run by `BaseAction.updateSettings` against
  * the context's newest settings rather than the event's snapshot (#1761). All
  * of it lives here so it can't drift between the actions (#790 review, #1375):
  * this module is the one reader of the generated `profiles.json`, which the
  * Stream Deck plugin's automatic session-kind switcher (#1111) also reaches
  * through the package's `availableProfilesForDevice` export.
  */
-import type { ContextSettingsUpdater } from "@iracedeck/deck-core";
+import { CAR_SELECTOR_PROFILE, type ContextSettingsUpdater } from "@iracedeck/deck-core";
 
 import profilesData from "../actions/data/profiles.json" with { type: "json" };
 
@@ -42,6 +44,31 @@ export function deviceProfileEntries(deviceType: number | undefined): ProfileEnt
   if (deviceType === undefined) return [];
 
   return profilesData.filter((p) => p.deviceType === deviceType).map((p) => ({ name: p.name, label: p.displayName }));
+}
+
+/**
+ * Whether a bundled profile is a selector grid (#1840): one Focus Select Car
+ * may open, whose car keys (Race Admin's select-car) focus the camera on the
+ * car pressed. Only the Car Selector is one; no other bundled profile holds a
+ * select-car key, so opening one would arm a focus intent nothing can use.
+ *
+ * Judged by the display name `profiles.json` gives the manifest name, so it
+ * takes a manifest name: resolve a stored name for the device first
+ * (`resolveProfileNameForDevice`), which maps a name suffixed for another
+ * device, or the grid's pre-#790 name `iRaceDeck Race Admin Cars`, to this
+ * device's variant. A name `profiles.json` does not list is no grid.
+ */
+export function isSelectorGridProfile(manifestName: string): boolean {
+  return profilesData.some((p) => p.name === manifestName && p.displayName === CAR_SELECTOR_PROFILE);
+}
+
+/**
+ * The `_deviceProfiles` entries Focus Select Car's Selector Profile dropdown
+ * offers (#1840): a device's selector grids only ({@link isSelectorGridProfile}),
+ * in the {@link deviceProfileEntries} shape and order.
+ */
+export function selectorGridProfileEntries(deviceType: number | undefined): ProfileEntry[] {
+  return deviceProfileEntries(deviceType).filter((entry) => isSelectorGridProfile(entry.name));
 }
 
 /**
@@ -91,8 +118,32 @@ export function deviceProfilesUpdate(
   deviceType: number | undefined,
   applies: (current: Readonly<Record<string, unknown>>) => boolean,
 ): ContextSettingsUpdater {
-  const entries = deviceProfileEntries(deviceType);
+  return profileEntriesUpdate(deviceProfileEntries(deviceType), applies);
+}
 
+/**
+ * {@link deviceProfilesUpdate} for Focus Select Car's dropdown (#1840): the
+ * same write, listing only the device's selector grids
+ * ({@link selectorGridProfileEntries}). A key that stored a list of every
+ * profile before #1840 gets the grids on its next appear or settings event.
+ *
+ * Like every updater here it writes `_deviceProfiles` alone: a key whose
+ * stored `focusSelectorProfile` is not a grid keeps it, since a stored choice
+ * is never overwritten. Its dropdown then shows the placeholder, which names
+ * the Car Selector the press opens instead, until the user picks.
+ */
+export function selectorGridProfilesUpdate(
+  deviceType: number | undefined,
+  applies: (current: Readonly<Record<string, unknown>>) => boolean,
+): ContextSettingsUpdater {
+  return profileEntriesUpdate(selectorGridProfileEntries(deviceType), applies);
+}
+
+/** The updater both list writes share: `entries` into `_deviceProfiles`, while `applies`. */
+function profileEntriesUpdate(
+  entries: ProfileEntry[],
+  applies: (current: Readonly<Record<string, unknown>>) => boolean,
+): ContextSettingsUpdater {
   return (current) => {
     if (!applies(current)) return undefined;
 

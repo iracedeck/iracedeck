@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { MAX_SWITCH_POSITION } from "../../shared/car-picks.js";
 import {
   REPLAY_DIAL_GESTURES,
   REPLAY_DIAL_MODES,
@@ -518,6 +519,19 @@ describe("replay-control PI car picks (#1806)", () => {
     },
   );
 
+  it("keeps the position to digits, five at most, above the highest the press sends (#1840)", () => {
+    const field = item(keypadView, "position-item").match(/<sdpi-textfield[^>]*setting="position"[^>]*>/)?.[0];
+
+    // sdpi-textfield reads no type, min or max: the digits filter and maxlength are what hold.
+    expect(field).toContain('id="position-field"');
+    expect(field).toContain('maxlength="5"');
+    expect(field).not.toMatch(/\b(min|max|type)=/);
+    expect(String(MAX_SWITCH_POSITION)).toHaveLength(5);
+    expect(template).toMatch(
+      /const positionField = document\.getElementById\("position-field"\);\s*if \(positionField\) window\.irdDigitsOnly\(positionField\);/,
+    );
+  });
+
   it("keeps the car number to digits, leading zeros included, through the shared filter (#1353)", () => {
     expect(item(keypadView, "car-number-item")).toContain('id="car-number-field" setting="carNumber"');
     expect(template).toMatch(
@@ -591,10 +605,13 @@ describe("replay-control PI car picks (#1806)", () => {
       return !element.classList.contains("hidden");
     }
 
-    it("hands the car number field to the digits-only filter when the PI opens", async () => {
+    it("hands the car number and position fields to the digits-only filter when the PI opens", async () => {
       await mount();
 
-      expect(digitsOnly).toHaveBeenCalledExactlyOnceWith(dom.document.getElementById("car-number-field"));
+      expect(digitsOnly).toHaveBeenCalledTimes(2);
+      expect(digitsOnly).toHaveBeenCalledWith(dom.document.getElementById("car-number-field"));
+      // A whole-number position (#1840): sdpi-textfield reads no type, min or max.
+      expect(digitsOnly).toHaveBeenCalledWith(dom.document.getElementById("position-field"));
     });
 
     it.each([

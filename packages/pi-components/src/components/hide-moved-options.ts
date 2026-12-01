@@ -27,6 +27,10 @@
  *   nested value. That is the one source read here, so nothing is decided
  *   before the settings are known.
  *
+ * Until the first settings arrive the select is disabled, so no moved option
+ * can be picked before the stored value is known; a failed first read re-enables
+ * it with every option offered.
+ *
  * The helper never saves: it calls only the hook's getter, and moving option
  * nodes changes no `value`, which is the only thing the component saves on.
  * It re-decides on every settings push, on the select's `input`, `change` and
@@ -36,6 +40,14 @@
  * Inline PI scripts call `window.irdHideMovedOptions(select, { aliases })`.
  */
 import type { SettingsHook } from "./key-binding-utils.js";
+
+/**
+ * How long the select stays locked waiting for the first settings read before
+ * it is given back with every option offered (#1840): the same wait the PI's
+ * settings router gives its bootstrap read (`BOOTSTRAP_TIMEOUT_MS` in
+ * `settings-channel/router.ts`, which this bundle cannot import).
+ */
+export const FIRST_SETTINGS_WAIT_MS = 3000;
 
 /** The attribute that marks an option as moved to another action. */
 export const MOVED_ATTRIBUTE = "data-moved-to";
@@ -181,11 +193,43 @@ export function hideMovedOptions(
     if (known) schedule();
   }).observe(select, { attributes: true, attributeFilter: ["default"] });
 
-  // The getter resolves once the first settings have arrived.
-  void read().then((stored) => {
-    known = true;
-    apply(stored);
-  });
+  // Until the first settings arrive every option is offered, so a moved one
+  // could be picked and saved on a brand-new key: block the pick by disabling
+  // the select (the component disables its inner `<select>` with it), and give
+  // it back as it was once the first read settles. A failed read leaves every
+  // option offered, as with no settings at all, and the control usable.
+  const wasDisabled = select.hasAttribute("disabled");
+
+  if (!wasDisabled) select.setAttribute("disabled", "");
+
+  let locked = true;
+
+  function unlock(): void {
+    if (!locked) return;
+
+    locked = false;
+    clearTimeout(lockTimer);
+
+    if (!wasDisabled) select.removeAttribute("disabled");
+  }
+
+  // A read that never settles (a host that never sends the settings) must not
+  // leave the select dead: after the PI's bootstrap wait the lock goes,
+  // every option still offered, and a late read still decides as it arrives.
+  const lockTimer = setTimeout(unlock, FIRST_SETTINGS_WAIT_MS);
+
+  // The getter resolves once the first settings have arrived. Whatever the
+  // first decision does, the select is given back: a read that fails, or a
+  // decision that throws, is logged and leaves the control usable.
+  void read()
+    .then((stored) => {
+      known = true;
+      apply(stored);
+    })
+    .catch((error: unknown) => {
+      console.error("irdHideMovedOptions: the first decision failed", error);
+    })
+    .finally(unlock);
 }
 
 /** The window surface `installHideMovedOptions` needs; injectable for testing. */

@@ -49,6 +49,9 @@ describe("trackOrderMode", () => {
   });
 
   describe("on a quiet replay", () => {
+    // Never one tap per detent (#801, kept by #1840): each tap holds the key
+    // ~100 ms on the plugin's main thread, so a turn's taps would block the
+    // plugin and queue a fast spin's later events behind them.
     it.each<[number, string]>([
       [1, NEXT],
       [5, NEXT],

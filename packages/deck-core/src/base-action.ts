@@ -790,14 +790,79 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     await stamp;
   }
 
-  /** The first-appearance `addedWithVersion` stamp, written through {@link updateSettings}. */
+  /**
+   * The first-appearance `addedWithVersion` stamp, written through
+   * {@link updateSettings}, with whatever {@link firstAppearanceUpdate} adds
+   * in the same write (#1840).
+   */
   private async stampAddedWithVersion(ev: IDeckWillAppearEvent<T>): Promise<void> {
     const version = getPluginVersion();
-    const written = await this.updateSettings(ev, (current) =>
-      current.addedWithVersion ? undefined : { ...current, addedWithVersion: version },
-    );
+    const extra = this.firstAppearanceExtra(ev);
+    const written = await this.updateSettings(ev, (current) => {
+      if (current.addedWithVersion) return undefined;
+
+      const stamped = { ...current, addedWithVersion: version };
+
+      return extra === undefined ? stamped : this.applyFirstAppearanceExtra(ev, extra, stamped);
+    });
 
     if (written) this.logger.debug(`Persisted addedWithVersion=${version} for context ${ev.action.id}`);
+  }
+
+  /**
+   * Fields a subclass persists in the first-appearance stamp's own write
+   * (#1840): an updater run onto the stamped settings, returning them with its
+   * fields added, or `undefined` to add nothing. `undefined` here (the
+   * default) adds nothing for every action.
+   *
+   * For a field that must never be stored without the stamp, or the stamp
+   * without it: a subclass that judges a context new or old by its stamp and
+   * writes its answer separately loses the answer when a host accepts the
+   * stamp's write and refuses the next, and then reads the context as stamped
+   * — so not new — on its next appearance. Camera Controls' dial Mode default
+   * is the case (#1806, spec decision 5).
+   *
+   * Asked once per appearance, synchronously inside `super.onWillAppear` and
+   * only while the plugin config is initialised (as the stamp is), so a
+   * subclass judges what it adds from `ev.payload.settings`, the settings the
+   * host delivered before the stamp. The updater it returns is applied only
+   * when the stamp is written: never to a context already stamped, whose
+   * subclass writes on its own. Like every updater it must be pure: a stamp
+   * parked behind newer settings re-runs it on them. A throw from this hook
+   * or from its updater costs only its fields: it is warned and the stamp is
+   * written alone.
+   *
+   * @param ev - The appearance being stamped
+   */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  protected firstAppearanceUpdate(ev: IDeckWillAppearEvent<T>): ContextSettingsUpdater | undefined {
+    return undefined;
+  }
+
+  /** {@link firstAppearanceUpdate}'s updater; `undefined`, warned, when the hook throws. */
+  private firstAppearanceExtra(ev: IDeckWillAppearEvent<T>): ContextSettingsUpdater | undefined {
+    try {
+      return this.firstAppearanceUpdate(ev);
+    } catch (err) {
+      this.logger.warn(`First-appearance fields for context ${ev.action.id} failed; stamping alone: ${err}`);
+
+      return undefined;
+    }
+  }
+
+  /** The stamped settings with `extra`'s fields; the stamped settings alone when it adds nothing or throws (warned). */
+  private applyFirstAppearanceExtra(
+    ev: IDeckWillAppearEvent<T>,
+    extra: ContextSettingsUpdater,
+    stamped: Record<string, unknown>,
+  ): Record<string, unknown> {
+    try {
+      return extra(stamped) ?? stamped;
+    } catch (err) {
+      this.logger.warn(`First-appearance fields for context ${ev.action.id} failed; stamping alone: ${err}`);
+
+      return stamped;
+    }
   }
 
   /**

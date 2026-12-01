@@ -30,36 +30,46 @@ import {
 } from "./camera-dial-surface.js";
 import { SUB_CAMERA_BINDING_KEY_LIST, SUB_CAMERA_BINDING_KEYS } from "./sub-camera-bindings.js";
 
-const { mockGroups, mockCameras, mockCarNumber, mockCarNumberByIdx, mockCarNumberRawByIdx, mockAllCars, mockMyCar } =
-  vi.hoisted(() => ({
-    // Mutable session lookups the SDK helper mocks read, so tests can flip
-    // in-session / out-of-session and change the focused car per case.
-    mockGroups: {
-      value: [
-        { groupNum: 1, groupName: "Nose" },
-        { groupNum: 9, groupName: "Cockpit" },
-        { groupNum: 12, groupName: "Chase" },
-      ] as Array<{ groupNum: number; groupName: string }>,
-    },
-    // The cameras getCamerasInGroup returns for the focused group (sub-camera mode).
-    mockCameras: { value: [] as Array<{ cameraNum: number; cameraName: string }> },
-    mockCarNumber: { value: "42" as string | null },
-    // When set, getCarNumberFromSessionInfo resolves per carIdx (race-position tests).
-    mockCarNumberByIdx: { value: null as Record<number, string> | null },
-    // When set, getCarNumberRawFromSessionInfo resolves per carIdx (race-position
-    // EXECUTION tests — the raw number is what focusCarNumber is dispatched with).
-    mockCarNumberRawByIdx: { value: null as Record<number, number> | null },
-    mockAllCars: {
-      value: [
-        { carIdx: 1, carNumber: "3", carNumberRaw: 3, userName: "a" },
-        { carIdx: 3, carNumber: "42", carNumberRaw: 42, userName: "b" },
-        { carIdx: 5, carNumber: "99", carNumberRaw: 99, userName: "c" },
-      ] as Array<{ carIdx: number; carNumber: string; carNumberRaw: number; userName: string }>,
-    },
-    // What the host's my-car reader (`myCarNumber`, the shared resolver in the
-    // action, #1806) names: the car Focus My Car switches to, or none.
-    mockMyCar: { value: null as string | null },
-  }));
+const {
+  mockGroups,
+  mockCameras,
+  mockCarNumber,
+  mockCarNumberByIdx,
+  mockCarNumberRawByIdx,
+  mockAllCars,
+  mockMyCar,
+  mockThresholdMs,
+} = vi.hoisted(() => ({
+  // Mutable session lookups the SDK helper mocks read, so tests can flip
+  // in-session / out-of-session and change the focused car per case.
+  mockGroups: {
+    value: [
+      { groupNum: 1, groupName: "Nose" },
+      { groupNum: 9, groupName: "Cockpit" },
+      { groupNum: 12, groupName: "Chase" },
+    ] as Array<{ groupNum: number; groupName: string }>,
+  },
+  // The cameras getCamerasInGroup returns for the focused group (sub-camera mode).
+  mockCameras: { value: [] as Array<{ cameraNum: number; cameraName: string }> },
+  mockCarNumber: { value: "42" as string | null },
+  // When set, getCarNumberFromSessionInfo resolves per carIdx (race-position tests).
+  mockCarNumberByIdx: { value: null as Record<number, string> | null },
+  // When set, getCarNumberRawFromSessionInfo resolves per carIdx (race-position
+  // EXECUTION tests — the raw number is what focusCarNumber is dispatched with).
+  mockCarNumberRawByIdx: { value: null as Record<number, number> | null },
+  mockAllCars: {
+    value: [
+      { carIdx: 1, carNumber: "3", carNumberRaw: 3, userName: "a" },
+      { carIdx: 3, carNumber: "42", carNumberRaw: 42, userName: "b" },
+      { carIdx: 5, carNumber: "99", carNumberRaw: 99, userName: "c" },
+    ] as Array<{ carIdx: number; carNumber: string; carNumberRaw: number; userName: string }>,
+  },
+  // What the host's my-car reader (`myCarNumber`, the shared resolver in the
+  // action, #1806) names: the car Focus My Car switches to, or none.
+  mockMyCar: { value: null as string | null },
+  // The plugin-wide long-press threshold, mutable so a test can change it mid-hold (#1840).
+  mockThresholdMs: { value: 500 },
+}));
 
 vi.mock("@iracedeck/deck-core", async () => {
   // The REAL hold-preview helper (#1120): the timer/threshold/revert behaviour
@@ -80,7 +90,7 @@ vi.mock("@iracedeck/deck-core", async () => {
 
       return args.nowMs - args.pressStartMs >= (args.thresholdMs ?? 500) ? "long" : "short";
     },
-    getDualPressThresholdMs: () => 500,
+    getDualPressThresholdMs: () => mockThresholdMs.value,
     STREAM_DOCK_KNOB_CANVAS: { id: "stream-dock-knob", width: 176, height: 112 },
     applyBindingWarning: vi.fn((content: string) => `${content}<binding-warning/>`),
     escapeXml: (str: string) => str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"),
@@ -220,6 +230,7 @@ beforeEach(() => {
   mockCarNumberByIdx.value = null;
   mockCarNumberRawByIdx.value = null;
   mockMyCar.value = null;
+  mockThresholdMs.value = 500;
   mockAllCars.value = [
     { carIdx: 1, carNumber: "3", carNumberRaw: 3, userName: "a" },
     { carIdx: 3, carNumber: "42", carNumberRaw: 42, userName: "b" },
@@ -895,13 +906,24 @@ describe("CameraDialSurface", () => {
       expect(host.cycle).toHaveBeenNthCalledWith(4, "cycle-driving", "previous", "d1");
     });
 
-    it("dispatches one cycle step per rotate event regardless of tick magnitude", async () => {
+    it("steps every cycle mode once per rotate event regardless of tick magnitude", async () => {
       const host = makeHost();
       const surface = new CameraDialSurface(host as never);
       await surface.willAppear(dialContext("d2") as never, dial());
       surface.rotate(dialContext("d2") as never, dial({ mode: "camera" }), 3, false);
+      surface.rotate(dialContext("d2") as never, dial({ mode: "sub-camera" }), -4, false);
+      surface.rotate(dialContext("d2") as never, dial({ mode: "driving" }), 2, false);
+      surface.rotate(dialContext("d2") as never, dial({ mode: "track-order" }), 5, false);
 
-      expect(host.cycle).toHaveBeenCalledTimes(1);
+      // No count: camera and driving compute their step from telemetry that only
+      // moves after a sim tick, and each binding tap holds the key ~100 ms on the
+      // plugin's main thread (#801, kept by #1840).
+      expect(host.cycle.mock.calls).toEqual([
+        ["cycle-camera", "next", "d2"],
+        ["cycle-sub-camera", "previous", "d2"],
+        ["cycle-driving", "next", "d2"],
+        ["cycle-track-order", "next", "d2"],
+      ]);
     });
 
     it("reverses the cycle direction when reverseRotation is set (#884)", async () => {
@@ -953,6 +975,28 @@ describe("CameraDialSurface", () => {
       surface.rotate(dialContext("c1b") as never, dial({ mode: "car-number", reverseRotation: true }), 1, false);
 
       expect(host.focusCarNumber).toHaveBeenCalledWith(99, "c1b"); // focused = #42, reversed clockwise → #99
+    });
+
+    it.each<[string, number, number]>([
+      ["two detents clockwise from #42: #3, then round to #99", 2, 99],
+      ["two detents counter-clockwise from #42: #99, then round to #3", -2, 3],
+      ["four detents counter-clockwise from #42: round to #99", -4, 99],
+    ])("walks one car per detent in one switch (#1840): %s", async (_name, ticks, raw) => {
+      const host = makeHost();
+      const surface = new CameraDialSurface(host as never);
+      await surface.willAppear(dialContext("cm") as never, dial());
+      surface.rotate(dialContext("cm") as never, dial({ mode: "car-number" }), ticks, false);
+
+      expect(host.focusCarNumber.mock.calls).toEqual([[raw, "cm"]]);
+    });
+
+    it("focuses nothing for a turn that walks back round to the focused car (#1840)", async () => {
+      const host = makeHost();
+      const surface = new CameraDialSurface(host as never);
+      await surface.willAppear(dialContext("cb") as never, dial());
+      surface.rotate(dialContext("cb") as never, dial({ mode: "car-number" }), 3, false);
+
+      expect(host.focusCarNumber).not.toHaveBeenCalled();
     });
 
     it("does not cycle in car-number mode", async () => {
@@ -1122,6 +1166,20 @@ describe("CameraDialSurface", () => {
 
       expect(host.cycle).toHaveBeenCalledWith("cycle-track-order", "next", "t4");
     });
+
+    it.each<[number, string]>([
+      [3, "next"],
+      [-2, "previous"],
+      [9, "next"],
+      [-12, "previous"],
+    ])("asks for one tap per rotate event, whatever the ticks (#801, #1840): %i → %s", async (ticks, direction) => {
+      const host = makeHost({ getTelemetry: vi.fn(() => ON_TRACK as never) });
+      const surface = new CameraDialSurface(host as never);
+      await surface.willAppear(dialContext("t5") as never, dial());
+      surface.rotate(dialContext("t5") as never, dial({ mode: "track-order" }), ticks, false);
+
+      expect(host.cycle.mock.calls).toEqual([["cycle-track-order", direction, "t5"]]);
+    });
   });
 
   describe("rotation → race-position mode", () => {
@@ -1143,6 +1201,31 @@ describe("CameraDialSurface", () => {
       surface.rotate(dialContext("r1") as never, dial({ mode: "race-position" }), -1, false);
 
       expect(host.focusCarNumber).toHaveBeenLastCalledWith(3, "r1"); // carIdx1 (P3)'s raw number
+    });
+
+    it.each<[string, number, number]>([
+      // carIdx→position: idx1=P3, idx2=P1, idx3=P2 (focused).
+      ["two detents clockwise from P2: P1, then round to P3", 2, 3],
+      ["two detents counter-clockwise from P2: P3, then round to P1", -2, 11],
+      ["four detents clockwise from P2: round to P1", 4, 11],
+    ])("walks one position per detent in one switch (#1840): %s", async (_name, ticks, raw) => {
+      mockCarNumberRawByIdx.value = { 1: 3, 2: 11, 3: 42 };
+      const host = makeHost({ getRacePositions: vi.fn(() => [0, 3, 1, 2]) });
+      const surface = new CameraDialSurface(host as never);
+      await surface.willAppear(dialContext("rm") as never, dial());
+      surface.rotate(dialContext("rm") as never, dial({ mode: "race-position" }), ticks, false);
+
+      expect(host.focusCarNumber.mock.calls).toEqual([[raw, "rm"]]);
+    });
+
+    it("focuses nothing for a turn that walks back round to the focused car's position (#1840)", async () => {
+      mockCarNumberRawByIdx.value = { 1: 3, 2: 11, 3: 42 };
+      const host = makeHost({ getRacePositions: vi.fn(() => [0, 3, 1, 2]) });
+      const surface = new CameraDialSurface(host as never);
+      await surface.willAppear(dialContext("rb") as never, dial());
+      surface.rotate(dialContext("rb") as never, dial({ mode: "race-position" }), -3, false);
+
+      expect(host.focusCarNumber).not.toHaveBeenCalled();
     });
 
     it("restores the pre-#884 mapping (clockwise → P# increases) when reverseRotation is set", async () => {
@@ -2210,6 +2293,86 @@ describe("CameraDialSurface", () => {
       expect(decodeLast(ctx)).toContain('data-pending-bar="true"');
     });
 
+    it("redraws a changed player's car at once, inside the change throttle's window (#1840)", async () => {
+      const { surface, ctx, settings } = await heldDial(
+        "hp5c2",
+        { mode: "camera" },
+        makeHost({ getTelemetry: vi.fn(() => PLAYER_TELEMETRY as never) }),
+      );
+
+      surface.down(ctx as never, settings);
+      vi.advanceTimersByTime(500);
+      // The preview frame lands and opens the change throttle's window.
+      await vi.advanceTimersByTimeAsync(0);
+      expect(decodeLast(ctx)).toContain(">#99<");
+
+      // 50 ms later, well inside that window, the player's car is #3. No other
+      // tick follows: a frame held back now would name #99 until the release.
+      mockMyCar.value = "3";
+      await vi.advanceTimersByTimeAsync(50);
+      surface.onTelemetry("hp5c2", PLAYER_TELEMETRY as never);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
+      expect(decodeLast(ctx)).toContain(">#3<");
+      expect(decodeLast(ctx)).not.toContain(">#99<");
+      expect(decodeLast(ctx)).toContain('data-pending-bar="true"');
+    });
+
+    it("takes the preview down at once when the player's car goes unknown inside the change throttle's window (#1840)", async () => {
+      const { surface, ctx, settings } = await heldDial(
+        "hp5c4",
+        { mode: "camera" },
+        makeHost({ getTelemetry: vi.fn(() => PLAYER_TELEMETRY as never) }),
+      );
+
+      surface.down(ctx as never, settings);
+      vi.advanceTimersByTime(500);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(decodeLast(ctx)).toContain('data-pending-bar="true"');
+
+      // The release would now send nothing: the strip must stop naming #99.
+      mockMyCar.value = null;
+      await vi.advanceTimersByTimeAsync(50);
+      surface.onTelemetry("hp5c4", PLAYER_TELEMETRY as never);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
+      expect(decodeLast(ctx)).not.toContain(">#99<");
+      expect(decodeLast(ctx)).not.toContain("data-pending-bar");
+    });
+
+    it("keeps the change throttle for a readout change mid-hold that leaves the preview alone (#1840)", async () => {
+      const telemetry = { value: PLAYER_TELEMETRY };
+      const { surface, ctx, settings } = await heldDial(
+        "hp5c3",
+        { mode: "camera" },
+        makeHost({ getTelemetry: vi.fn(() => telemetry.value as never) }),
+      );
+
+      surface.down(ctx as never, settings);
+      vi.advanceTimersByTime(500);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(1);
+
+      // The camera group moves inside the window; the player's car does not.
+      telemetry.value = { ...PLAYER_TELEMETRY, CamGroupNumber: 12 };
+      await vi.advanceTimersByTimeAsync(50);
+      surface.onTelemetry("hp5c3", telemetry.value as never);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(1);
+
+      // The next tick past the window draws it, the preview still up.
+      await vi.advanceTimersByTimeAsync(60);
+      surface.onTelemetry("hp5c3", telemetry.value as never);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
+      expect(decodeLast(ctx)).toContain(">#99<");
+      expect(decodeLast(ctx)).toContain('data-pending-bar="true"');
+    });
+
     it("drops the preview while the player's car is unknown mid-hold, and resumes it when the car is known again (#1806)", async () => {
       const { surface, ctx, settings } = await heldDial(
         "hp5d",
@@ -2345,6 +2508,106 @@ describe("CameraDialSurface", () => {
       expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
     });
 
+    it("pushes a revert at release when the host refused the frame that would have dropped the preview (#1840)", async () => {
+      const { surface, ctx, settings } = await heldDial(
+        "hp5h2",
+        { mode: "camera" },
+        makeHost({ getTelemetry: vi.fn(() => PLAYER_TELEMETRY as never) }),
+      );
+
+      surface.down(ctx as never, settings);
+      vi.advanceTimersByTime(500);
+      expect(decodeLast(ctx)).toContain('data-pending-bar="true"');
+
+      // The player's car goes unknown, and the host refuses the frame without
+      // the preview: the strip still shows the preview.
+      ctx.setDialCanvas.mockRejectedValueOnce(new Error("refused"));
+      mockMyCar.value = null;
+      await vi.advanceTimersByTimeAsync(200);
+      surface.onTelemetry("hp5h2", PLAYER_TELEMETRY as never);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
+
+      await surface.up("hp5h2");
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(3);
+      expect(decodeLast(ctx)).not.toContain("data-pending-bar");
+    });
+
+    it("pushes a revert at release for a preview frame still on its way to the host (#1840)", async () => {
+      const { surface, ctx, settings } = await heldDial(
+        "hp5h3",
+        { mode: "camera" },
+        makeHost({ getTelemetry: vi.fn(() => PLAYER_TELEMETRY as never) }),
+      );
+      let land: () => void = () => undefined;
+      ctx.setDialCanvas.mockImplementationOnce(
+        () =>
+          new Promise<undefined>((resolve) => {
+            land = () => resolve(undefined);
+          }),
+      );
+
+      surface.down(ctx as never, settings);
+      vi.advanceTimersByTime(500);
+      expect(decodeLast(ctx)).toContain('data-pending-bar="true"');
+
+      // Released while the preview frame is still in flight: it lands after
+      // the release, so the release must still put the strip back.
+      await surface.up("hp5h3");
+      land();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
+      expect(decodeLast(ctx)).not.toContain("data-pending-bar");
+    });
+
+    it("keeps the revert due when a frame without the preview lands after a later preview frame was sent (#1840)", async () => {
+      const { surface, ctx, settings } = await heldDial(
+        "hp5h4",
+        { mode: "camera" },
+        makeHost({ getTelemetry: vi.fn(() => PLAYER_TELEMETRY as never) }),
+      );
+
+      surface.down(ctx as never, settings);
+      vi.advanceTimersByTime(500);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(decodeLast(ctx)).toContain('data-pending-bar="true"');
+
+      // The car goes unknown: a frame without the preview is sent and waits.
+      let land: () => void = () => undefined;
+      ctx.setDialCanvas.mockImplementationOnce(
+        () =>
+          new Promise<undefined>((resolve) => {
+            land = () => resolve(undefined);
+          }),
+      );
+      mockMyCar.value = null;
+      await vi.advanceTimersByTimeAsync(200);
+      surface.onTelemetry("hp5h4", PLAYER_TELEMETRY as never);
+      expect(decodeLast(ctx)).not.toContain("data-pending-bar");
+
+      // The car is back before it lands: the next tick past the change
+      // throttle's window sends the preview frame, which lands first.
+      mockMyCar.value = "99";
+      await vi.advanceTimersByTimeAsync(110);
+      surface.onTelemetry("hp5h4", PLAYER_TELEMETRY as never);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(3);
+      expect(decodeLast(ctx)).toContain('data-pending-bar="true"');
+
+      // The older frame without the preview lands last; the preview frame was
+      // sent after it, so the release still reverts.
+      land();
+      await vi.advanceTimersByTimeAsync(0);
+      await surface.up("hp5h4");
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(4);
+      expect(decodeLast(ctx)).not.toContain("data-pending-bar");
+    });
+
     it.each<[string, (s: CameraDialSurface, ctx: ReturnType<typeof dialContext>, d: DialSettings) => Promise<void>]>([
       [
         "a release",
@@ -2391,6 +2654,90 @@ describe("CameraDialSurface", () => {
 
         expect(ctx.setDialCanvas).toHaveBeenCalled();
         expect(decodeLast(ctx)).not.toContain("data-pending-bar");
+      },
+    );
+
+    it("ends a hold whose release was lost at the next press: a short press shows no preview (#1840)", async () => {
+      const telemetry = { value: PLAYER_TELEMETRY };
+      const { surface, ctx, settings, host } = await heldDial(
+        "hp5j",
+        {},
+        makeHost({ getTelemetry: vi.fn(() => telemetry.value as never) }),
+      );
+
+      // The threshold's read throws, and the release never arrives.
+      host.myCarNumber.mockImplementationOnce(() => {
+        throw new Error("session info unreadable");
+      });
+      surface.down(ctx as never, settings);
+      vi.advanceTimersByTime(500);
+      expect(ctx.setDialCanvas).not.toHaveBeenCalled();
+
+      // The next press, released before the threshold, with a tick in between.
+      await vi.advanceTimersByTimeAsync(1000);
+      surface.down(ctx as never, settings);
+      await vi.advanceTimersByTimeAsync(200);
+      telemetry.value = { ...PLAYER_TELEMETRY, CamCarIdx: 1 };
+      surface.onTelemetry("hp5j", telemetry.value as never);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(ctx.setDialCanvas).toHaveBeenCalled();
+      expect(decodeLast(ctx)).not.toContain("data-pending-bar");
+
+      await surface.up("hp5j");
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(host.focusMyCar).not.toHaveBeenCalled(); // a short press, and pressAction defaults to none
+      expect(decodeLast(ctx)).not.toContain("data-pending-bar");
+      expect(surface["contextsState"].get("hp5j")?.holdPassed).toBe(false);
+    });
+
+    it("reverts a drawn preview once when the next press follows a lost release (#1840)", async () => {
+      const { surface, ctx, settings } = await heldDial(
+        "hp5k",
+        {},
+        makeHost({ getTelemetry: vi.fn(() => PLAYER_TELEMETRY as never) }),
+      );
+
+      surface.down(ctx as never, settings);
+      vi.advanceTimersByTime(500);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(decodeLast(ctx)).toContain('data-pending-bar="true"');
+
+      // The release is lost; the next press puts the strip back, once.
+      await vi.advanceTimersByTimeAsync(1000);
+      surface.down(ctx as never, settings);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
+      expect(decodeLast(ctx)).not.toContain("data-pending-bar");
+    });
+
+    it.each<[string, number, number, boolean]>([
+      ["a longer threshold set mid-hold leaves a release past the press's threshold long", 500, 1000, true],
+      ["a shorter threshold set mid-hold leaves a release before the press's threshold short", 1000, 500, false],
+    ])(
+      "%s: the timer and the release use the threshold read at the press (#1840)",
+      async (_n, atPress, later, long) => {
+        const { surface, ctx, settings, host } = await heldDial(
+          "hp5l",
+          {},
+          makeHost({ getTelemetry: vi.fn(() => PLAYER_TELEMETRY as never) }),
+        );
+
+        mockThresholdMs.value = atPress;
+        surface.down(ctx as never, settings);
+        mockThresholdMs.value = later;
+        vi.advanceTimersByTime(600);
+        await vi.advanceTimersByTimeAsync(0);
+
+        // The preview shows exactly when the release would be long.
+        expect(ctx.setDialCanvas).toHaveBeenCalledTimes(long ? 1 : 0);
+
+        await surface.up("hp5l");
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(host.focusMyCar).toHaveBeenCalledTimes(long ? 1 : 0);
       },
     );
 
