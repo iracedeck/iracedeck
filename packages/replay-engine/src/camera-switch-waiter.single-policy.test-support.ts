@@ -238,8 +238,9 @@ export interface CameraScan {
    * type, in whatever folder — and through every key-sending call in it: one
    * on `this` (or bare) is the tap, one on another object is followed in
    * turn, as is one on a `this` that is the io itself (an object literal's
-   * method). A plumbing call nothing scanned stands behind is reported
-   * whatever the other routes reach. Another action's io, of another shape, is not judged; one the scan
+   * method). A plumbing call nothing scanned stands behind, and a function
+   * behind one that makes no key-sending call, are reported whatever the
+   * other routes reach. Another action's io, of another shape, is not judged; one the scan
    * cannot tell apart is, and so is one whose object literal is only a part
    * of the io where it is written (spread, retyped by an assertion, handed
    * to `Object.assign`), or reaches such a use from elsewhere: returned by
@@ -3228,8 +3229,9 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
      * and every key-sending call in it is either a tap on the action's own
      * sender, or a call on another object, followed in turn. Each tap comes
      * with the way to it, the plumbing calls between, as `<file>:<line>`. A
-     * plumbing call nothing scanned stands behind is kept apart from the
-     * taps: one route reaching a noted tap says nothing of that one.
+     * plumbing call nothing scanned stands behind, and a function that can
+     * stand behind one and makes no key-sending call, are kept apart from
+     * the taps: one route reaching a noted tap says nothing of those.
      */
     const tapsBehind = (
       send: ts.CallExpression,
@@ -3237,10 +3239,18 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
       readonly taps: readonly { call: ts.CallExpression; via: readonly string[] }[];
       /** The plumbing calls nothing scanned stands behind: a route whose tap, if any, is out of sight. */
       readonly unfollowed: readonly { call: ts.CallExpression; via: readonly string[] }[];
+      /**
+       * The functions that can stand behind a call on the way and make no
+       * key-sending call: where such a one hands the key (a helper that is
+       * no key sender, a callback from outside the scanned files) is out of
+       * sight, and so is its tap, if any.
+       */
+      readonly silent: readonly { def: ts.SignatureDeclaration; behind: ts.CallExpression; via: readonly string[] }[];
       readonly through: string[];
     } => {
       const taps: { call: ts.CallExpression; via: readonly string[] }[] = [];
       const unfollowed: { call: ts.CallExpression; via: readonly string[] }[] = [];
+      const silent: { def: ts.SignatureDeclaration; behind: ts.CallExpression; via: readonly string[] }[] = [];
       const through: string[] = [];
       const followed = new Set<ts.Node>();
       const follow = (call: ts.CallExpression, via: readonly string[]): void => {
@@ -3254,7 +3264,11 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
           followed.add(def);
           through.push(locationOf(def));
 
-          for (const inner of senderCallsIn.get(def) ?? []) {
+          const inners = senderCallsIn.get(def) ?? [];
+
+          if (inners.length === 0) silent.push({ def, behind: call, via });
+
+          for (const inner of inners) {
             if (isOwnSender(inner)) taps.push({ call: inner, via });
             else follow(inner, [...via, locationOf(inner)]);
           }
@@ -3263,10 +3277,11 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
       follow(send, [locationOf(send)]);
 
-      return { taps, unfollowed, through };
+      return { taps, unfollowed, silent, through };
     };
 
     const judged = new Set<ts.CallExpression>();
+    const reportedSilent = new Set<ts.Node>();
 
     for (const call of calls) {
       const name = calleeName(call);
@@ -3282,7 +3297,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
         continue;
       }
 
-      const { taps, unfollowed, through } = tapsBehind(call);
+      const { taps, unfollowed, silent, through } = tapsBehind(call);
 
       if (taps.length === 0) {
         const callee = unwrap(call.expression);
@@ -3317,6 +3332,21 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
           context: nearestDefName(lost.call),
           noted: false,
           why: `nothing that can stand behind ${textOf(unwrap(lost.call.expression))} taps a key on the action's own sender (reached from ${lost.via.join(" → ")}), so the note cannot be checked`,
+        });
+      }
+
+      // Likewise a function that can stand behind a call on the way and hands the key to no key sender.
+      for (const lost of silent) {
+        if (reportedSilent.has(lost.def)) continue;
+
+        reportedSilent.add(lost.def);
+        keyTaps.push({
+          file: fileNameOf(lost.def),
+          line: lineOf(lost.def.getSourceFile(), lost.def),
+          detail: textOf(lost.def).split("\n")[0].slice(0, 80),
+          context: defOf.get(lost.def)?.name ?? nearestDefName(lost.def),
+          noted: false,
+          why: `it can stand behind ${textOf(unwrap(lost.behind.expression))} and hands the key to no key sender (reached from ${lost.via.join(" → ")}), so the note cannot be checked`,
         });
       }
     }

@@ -2046,6 +2046,44 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
           ).toEqual(["actions/x/built.ts:13 tapBinding false", "actions/x/host.ts:7 tapBinding true"]);
         });
 
+        it("fails a host that hands the key to no key sender, though a compatible host elsewhere makes a noted tap", () => {
+          // The io's host beside the send forwards the key through something that is no key sender, so where it
+          // goes is out of sight. Master refused it for want of plumbing in the folder; a twin's noted tap in
+          // another folder says nothing of it.
+          const silent = (forward: string, head = ""): string =>
+            `${head}export class Host {\n` +
+            `  readonly io = {\n` +
+            `    action: "x" as const,\n` +
+            `    tapBinding: (settingKey: string) => ${forward},\n` +
+            `  };\n` +
+            `}\n`;
+          const twin = { "actions/y/twin.ts": host("Twin", X_HOST, NOTED) };
+          const why = (line: number): string =>
+            `actions/x/host.ts:${line} tapBinding: it can stand behind host.tapBinding and hands the key to no key sender (reached from actions/x/mode.ts:6 → actions/x/surface.ts:4), so the note cannot be checked`;
+          const emitted = { ...X, ...twin, "actions/x/host.ts": silent("this.emit({ key: settingKey })") };
+          const called = {
+            ...X,
+            ...twin,
+            "actions/x/host.ts": silent("forward(settingKey)", `import { forward } from "@iracedeck/elsewhere";\n`),
+          };
+
+          expect(judged(emitted)).toEqual([
+            "actions/x/host.ts:4 tapBinding false",
+            "actions/y/twin.ts:7 tapBinding true",
+          ]);
+          expect(unnoted(scanOf(emitted))).toEqual([why(4)]);
+          expect(judged(called)).toEqual([
+            "actions/x/host.ts:5 tapBinding false",
+            "actions/y/twin.ts:7 tapBinding true",
+          ]);
+          expect(unnoted(scanOf(called))).toEqual([why(5)]);
+          // Two compatible hosts, each with a noted tap of its own: every route reaches a checked tap.
+          expect(judged({ ...X, ...twin, "actions/x/host.ts": host("Host", X_HOST, NOTED) })).toEqual([
+            "actions/x/host.ts:7 tapBinding true",
+            "actions/y/twin.ts:7 tapBinding true",
+          ]);
+        });
+
         it("follows a call on the io itself: an object-literal method's this is the io, not the action", () => {
           // The io's `tapBinding` is a method of the literal, so its `this.holdBinding(…)` is the io's own
           // plumbing, noted or not; the tap is the arrow's `this.tapBinding(…)`, whose `this` is the action.
