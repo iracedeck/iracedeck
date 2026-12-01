@@ -665,7 +665,8 @@ function now(): number {
  *   the send's read is not that poll: it can be the first frame after the
  *   replay was left with iRacing's own control, with the state's last tick
  *   still a replay tick. On the sim a telemetry read takes the frame, so the
- *   poll may never see this one at all.
+ *   poll reads nothing for it and steps this read in its own turn (#1759),
+ *   after the send.
  *
  * The third is judged here rather than by stepping the read in the SDK: the
  * read is this caller's own, a step tells the boundary listeners, and

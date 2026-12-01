@@ -1620,6 +1620,8 @@ describe("auto group under iRacing's director focus (#1656)", () => {
     });
 
     it("a switch landing between the grace's expiry and the poll that tells the leave does not send the focus live", () => {
+      // The switch waits in the engine, as behind a jump.
+      engine.state.sendAtOnce = false;
       // In the replay, with Focus on Leader pressed there.
       start();
       vi.advanceTimersByTime(TELEMETRY_INTERVAL_MS);
@@ -1630,25 +1632,30 @@ describe("auto group under iRacing's director focus (#1656)", () => {
 
       // Left with iRacing's own control: the ticks read live, the grace runs.
       read = liveTick(1);
-      vi.advanceTimersByTime(800);
+      vi.advanceTimersByTime(500);
+
+      // The camera moves to car 4, live, and the change settles inside the grace.
+      read = liveTick(4);
+      vi.advanceTimersByTime(TELEMETRY_INTERVAL_MS + AUTO_GROUP_SETTLE_MS);
+      expect(engine.state.held).toHaveLength(1);
       vi.mocked(camera.switchPos).mockClear();
 
-      // The camera moves to car 4, live; its settle time ends past the grace.
-      read = liveTick(4);
-      vi.advanceTimersByTime(190);
-      // The reads miss from just before the grace runs out, so no poll tells
-      // the leave, while the replay state, on wall time, already reads live.
-      read = null;
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+      // The plugin's own thread is kept busy past the grace's end, so no poll
+      // has run (a poll tells the leave whether it reads or not, #1759), and
+      // the waiting switch goes out first: the replay state, on wall time,
+      // already reads live, with the replay's focus still recorded.
+      vi.setSystemTime(Date.now() + 1_000);
+      expect(fake.realController).not.toBeNull();
+      engine.state.held[0].send();
 
       expect(fake.controller.getReplayState).not.toHaveBeenCalled();
       expect(camera.switchPos).not.toHaveBeenCalled();
       expect(camera.switchNum).not.toHaveBeenCalled();
       expect(camera.focusModeInEffect()).toBe(FocusAtLeader);
 
-      // The reads return: the next poll tells replay-left, which ends the
-      // focus, and the switch that waited names the car.
-      read = liveTick(4);
+      // The next poll tells replay-left, which ends the focus, and the switch
+      // that waited names the car.
+      engine.state.sendAtOnce = true;
       vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
 
       expect(camera.focusModeInEffect()).toBeNull();
