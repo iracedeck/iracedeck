@@ -1962,6 +1962,90 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
           ).toEqual(["actions/x/host.ts:7 tapBinding true", "actions/y/twin.ts:7 tapBinding false"]);
         });
 
+        it("follows a call on a class io itself: a this whose class declares the sender is that io, not the action", () => {
+          // The io is a class with a `tapBinding` and a `holdBinding` of its own: its `this.holdBinding(…)` is its
+          // own plumbing, noted or not, and the tap is the host's, behind it.
+          const classIo =
+            `import { noteCameraKeyTap } from "../../note.js";\n` +
+            `import type { XHost } from "./types.js";\n` +
+            `export class Io {\n` +
+            `  readonly dial = "x" as const;\n` +
+            `  constructor(private readonly host: XHost) {}\n` +
+            `  tapBinding(settingKey: string): Promise<boolean> {\n` +
+            `    noteCameraKeyTap(settingKey);\n` +
+            `    return this.holdBinding(settingKey);\n` +
+            `  }\n` +
+            `  holdBinding(settingKey: string): Promise<boolean> {\n` +
+            `    return this.host.tapBinding(settingKey);\n` +
+            `  }\n` +
+            `}\n`;
+          const files = { ...X, "actions/x/surface.ts": classIo };
+
+          expect(judged({ ...files, "actions/x/host.ts": host("Host", X_HOST, "") })).toEqual([
+            "actions/x/host.ts:6 tapBinding false",
+          ]);
+          expect(judged({ ...files, "actions/x/host.ts": host("Host", X_HOST, NOTED) })).toEqual([
+            "actions/x/host.ts:7 tapBinding true",
+          ]);
+        });
+
+        it("judges a part of an io typed by a class, beside the send: the class's own noted sender does not answer for it", () => {
+          const classHost =
+            `import { Action } from "@iracedeck/deck-iracing";\n` +
+            `import { noteCameraKeyTap } from "../../note.js";\n` +
+            `export class CHost extends Action {\n` +
+            `  readonly action = "x" as const;\n` +
+            `  tapBinding(key: string): Promise<boolean> {\n` +
+            `    noteCameraKeyTap(key);\n` +
+            `    return super.tapBinding(key);\n` +
+            `  }\n` +
+            `}\n`;
+          const direct =
+            `${WAITER_IMPORT}import { CAR_CYCLE_BINDING_KEYS } from "../../keys.js";\n` +
+            `import type { CHost } from "./chost.js";\n` +
+            `export function turn(host: CHost): void {\n` +
+            `  void requestCameraSwitch(() => host.tapBinding(CAR_CYCLE_BINDING_KEYS.next), ${OPTS});\n` +
+            `}\n`;
+          const built =
+            `export class Built {\n` +
+            `  private readonly partial = { tapBinding: (settingKey: string) => this.tapBinding(settingKey) };\n` +
+            `  readonly io = { ...this.partial, action: "x" as const };\n` +
+            `}\n`;
+          const whole = `export class Whole {\n  readonly io = { other: true, tapBinding: (settingKey: string) => this.tapBinding(settingKey) };\n}\n`;
+
+          expect(
+            judged({ "actions/x/mode.ts": direct, "actions/x/chost.ts": classHost, "actions/x/built.ts": built }),
+          ).toEqual(["actions/x/built.ts:2 tapBinding false", "actions/x/chost.ts:7 tapBinding true"]);
+          // A whole literal of another shape, never made a part of anything, is still not the class's.
+          expect(
+            judged({ "actions/x/mode.ts": direct, "actions/x/chost.ts": classHost, "actions/x/whole.ts": whole }),
+          ).toEqual(["actions/x/chost.ts:7 tapBinding true"]);
+        });
+
+        it('judges a part stored by a bracket write, beside the send: this["base"] = base is the member base', () => {
+          const part = `{ tapBinding: (settingKey: string) => this.tapBinding(settingKey) }`;
+          const bracketed =
+            `class Wrap {\n` +
+            `  private base: { tapBinding(key: string): unknown } | undefined;\n` +
+            `  take(base: { tapBinding(key: string): unknown }): void {\n` +
+            `    this["base"] = base;\n` +
+            `  }\n` +
+            `  io(): unknown {\n` +
+            `    return { ...this.base, action: "x" as const };\n` +
+            `  }\n` +
+            `}\n` +
+            `export class Built {\n` +
+            `  readonly wrap = new Wrap();\n` +
+            `  start(): void {\n` +
+            `    this.wrap.take(${part});\n` +
+            `  }\n` +
+            `}\n`;
+
+          expect(
+            judged({ ...X, "actions/x/host.ts": host("Host", X_HOST, NOTED), "actions/x/built.ts": bracketed }),
+          ).toEqual(["actions/x/built.ts:13 tapBinding false", "actions/x/host.ts:7 tapBinding true"]);
+        });
+
         it("follows a call on the io itself: an object-literal method's this is the io, not the action", () => {
           // The io's `tapBinding` is a method of the literal, so its `this.holdBinding(…)` is the io's own
           // plumbing, noted or not; the tap is the arrow's `this.tapBinding(…)`, whose `this` is the action.

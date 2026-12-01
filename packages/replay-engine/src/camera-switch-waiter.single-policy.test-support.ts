@@ -2429,12 +2429,27 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
       return undefined;
     };
+    /** Whether a class, or a scanned class it extends, declares a member of the name; unknown bases count as none. */
+    const declaresMember = (cls: ts.ClassLikeDeclaration, name: string, seen = new Set<ts.Node>()): boolean => {
+      if (seen.has(cls)) return false;
+
+      seen.add(cls);
+
+      if (cls.members.some((member) => member.name !== undefined && propertyNameText(member.name) === name))
+        return true;
+
+      const bases = basesOf(cls);
+
+      return bases !== "unknown" && bases.some((base) => declaresMember(base, name, seen));
+    };
     /**
      * Whether a key-sending call goes to the action's own sender: on `super`,
      * bare, or on a `this` a class member binds (a method, a field's
-     * initializer, an arrow taking that `this`). A `this` anything else binds
-     * is another object: in an object literal's method it is the literal, the
-     * io itself, and the call is plumbing to follow (#1805).
+     * initializer, an arrow taking that `this`) in a class that does not
+     * declare the sender itself. A `this` anything else binds is another
+     * object: in an object literal's method it is the literal, the io itself.
+     * So is the `this` of a class with a sender of its own, an io written as
+     * a class. Either call is plumbing to follow (#1805).
      */
     const isOwnSender = (call: ts.CallExpression): boolean => {
       const callee = unwrap(call.expression);
@@ -2447,7 +2462,14 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
       if (receiver.kind === ts.SyntaxKind.SuperKeyword) return true;
 
-      return receiver.kind === ts.SyntaxKind.ThisKeyword && thisBindingOf(receiver).kind === "member";
+      if (receiver.kind !== ts.SyntaxKind.ThisKeyword) return false;
+
+      const binding = thisBindingOf(receiver);
+
+      // A class that declares the sender itself (an io written as a class, its `tapBinding` calling its own
+      // `holdBinding`) is not known to be the action: the action's sender is its package base's, declared nowhere
+      // in the scanned files. That call is the class's own plumbing, to follow.
+      return binding.kind === "member" && !declaresMember(binding.cls, callee.name.text);
     };
     /** The note's own definition: the function of its name `noteFile` exports. A scan told of none is broken, so it throws. */
     const noteKeys = (exportedKeysByName.get(tapNote) ?? []).filter((defKey) => defKey.startsWith(`${noteFile}#`));
@@ -2912,11 +2934,15 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
           ts.isBinaryExpression(node) &&
           node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
           node.operatorToken.kind <= ts.SyntaxKind.LastAssignment &&
-          ts.isPropertyAccessExpression(unwrap(node.left))
+          (ts.isPropertyAccessExpression(unwrap(node.left)) || ts.isElementAccessExpression(unwrap(node.left)))
         ) {
-          const member = (unwrap(node.left) as ts.PropertyAccessExpression).name;
+          const left = unwrap(node.left) as ts.PropertyAccessExpression | ts.ElementAccessExpression;
+          // `x.base = …`, and `x["base"] = …`, the same member.
+          const member = ts.isPropertyAccessExpression(left) ? left.name : unwrap(left.argumentExpression);
 
-          append(heldByName, member.text, { value: node.right, member });
+          if (ts.isPropertyAccessExpression(left) || ts.isStringLiteralLike(member)) {
+            append(heldByName, (member as ts.MemberName | ts.StringLiteralLike).text, { value: node.right, member });
+          }
         }
 
         ts.forEachChild(node, collect);
@@ -3050,8 +3076,12 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
           traceSymbol(symbol);
 
           for (const held of heldByName.get(text) ?? []) {
-            if (held.member !== undefined && checker.getSymbolAtLocation(held.member) === symbol)
-              pending.push(held.value);
+            if (held.member === undefined) continue;
+
+            // A write the checker cannot name the member of counts, by its name.
+            const written = checker.getSymbolAtLocation(held.member);
+
+            if (written === undefined || written === symbol) pending.push(held.value);
           }
 
           return;
@@ -3115,16 +3145,34 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
      * leaves the ones an object of that type can hold: another action's io,
      * of another shape, is not this one's. A function a field or property of
      * the call's name holds (`tapBinding: this.forward`) is judged by that
-     * field's or property's owner, not its own. Under type parameters, or
+     * field's or property's owner, not its own. A member of the name in a
+     * literal that may be only a part is added whatever the call resolved
+     * to. Under type parameters, or
      * behind `any`, every one stays; so does one whose object literal may be
      * only a part of the io ({@link mayBePart}), and the receiver is read by
      * its own type and by the type an assertion gives it, either way.
      */
     const standingDefs = (call: ts.CallExpression): readonly ts.SignatureDeclaration[] => {
       const callee = unwrap(call.expression);
-      const defs = calleeDefs(call);
+      const resolved = calleeDefs(call);
 
-      if (!ts.isPropertyAccessExpression(callee) || defs.length === 0 || inGenericContext(callee)) return defs;
+      if (!ts.isPropertyAccessExpression(callee)) return resolved;
+
+      // A literal that may be only a part of the receiver ({@link mayBePart}) is a candidate whatever the checker
+      // resolved the call to: behind a receiver typed by a class it resolves to the class's own member and its
+      // stand-ins, none of which is a literal lacking the class's other members.
+      const partOf = (holder: ts.Node | undefined): boolean =>
+        holder?.parent !== undefined && ts.isObjectLiteralExpression(holder.parent) && mayBePart(holder.parent);
+      const name = callee.name.text;
+      const defs = [
+        ...new Set([
+          ...resolved,
+          ...membersNamed(name).filter((def) => partOf(holderOf(def))),
+          ...aliasesNamed(name).filter(partOf).flatMap(aliasDefs),
+        ]),
+      ];
+
+      if (defs.length === 0 || inGenericContext(callee)) return defs;
 
       // `(io as Other).tapBinding(key)`: the object is what `io` was, and the member read is `Other`'s.
       const receivers = [...new Set([callee.expression, unwrap(callee.expression)])].map((node) => {
