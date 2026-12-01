@@ -7871,4 +7871,76 @@ describe("onCalloutStarted — a fire that starts on the Voice bus (issue #1814)
     expect(listener).toHaveBeenCalledTimes(1);
     expect(started).toEqual(["test.line", "test.line"]);
   });
+
+  // The context edges (#1759): a fire the pause refuses or a live-view exit
+  // drops was never heard; one the pause cuts was heard once, as it started.
+
+  it("does not tell a fire refused while the sim is paused (positive control: the same fire after the resume is told)", () => {
+    define("test.line", [BLUE]);
+
+    bus.publishEvent("sim.pauseChanged", { from: false, to: true });
+    engine.fire("test.line");
+    flushVoiceAndSfx(audio);
+    expect(voicePaths()).toEqual([]);
+    expect(started).toEqual([]);
+
+    bus.publishEvent("sim.pauseChanged", { from: true, to: false });
+    engine.fire("test.line");
+    expect(started).toEqual(["test.line"]);
+  });
+
+  it("tells a playsWhilePaused readout that plays while the sim is paused", () => {
+    define("test.readout", [GREEN], { playsWhilePaused: true });
+
+    bus.publishEvent("sim.pauseChanged", { from: false, to: true });
+    engine.fire("test.readout");
+    flushVoiceAndSfx(audio);
+
+    expect(voicePaths()).toEqual([GREEN]);
+    expect(started).toEqual(["test.readout"]);
+  });
+
+  it("tells a fire the pause cuts once, as it started, and never again: the cut is not replayed", () => {
+    define("test.line", [BLUE, BLUE_2], { weight: WEIGHT.CHATTER, queueable: true, resumable: true });
+
+    engine.fire("test.line");
+    expect(started).toEqual(["test.line"]);
+
+    bus.publishEvent("sim.pauseChanged", { from: false, to: true });
+    bus.publishEvent("sim.pauseChanged", { from: true, to: false });
+    flushVoiceAndSfx(audio);
+
+    expect(voicePaths()).toEqual([BLUE]);
+    expect(started).toEqual(["test.line"]);
+  });
+
+  it("does not tell a waiting fire a live-view exit drops (positive control: a kept one is told when it plays)", () => {
+    define("test.playing", [BLUE]);
+    define("test.dropped", [GREEN], { queueable: true });
+    define("test.kept", [BLUE_2], { queueable: true, keepOnLiveViewExit: true });
+
+    engine.fire("test.playing");
+    engine.fire("test.dropped");
+    engine.fire("test.kept");
+    bus.publishEvent("sim.liveViewChanged", { from: false, to: true });
+    flushVoiceAndSfx(audio);
+
+    expect(voicePaths()).toEqual([BLUE, BLUE_2]);
+    expect(started).toEqual(["test.playing", "test.kept"]);
+  });
+
+  it("tells a kept fire cut after a live-view exit once: its stash coming back is not a second start", () => {
+    define("test.kept", [BLUE, BLUE_2], { weight: WEIGHT.CHATTER, queueable: true, keepOnLiveViewExit: true });
+    define("test.cutter", [GREEN], { weight: WEIGHT.NORMAL, interrupt: true });
+
+    engine.fire("test.kept");
+    bus.publishEvent("sim.liveViewChanged", { from: false, to: true });
+    engine.fire("test.cutter");
+    flushVoiceAndSfx(audio);
+
+    // Stashed through the live-view bump, so it came back whole...
+    expect(voicePaths()).toEqual([BLUE, GREEN, BLUE, BLUE_2]);
+    // ...but it started once.
+    expect(started).toEqual(["test.kept", "test.cutter"]);
+  });
 });
