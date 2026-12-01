@@ -1632,6 +1632,8 @@ export function readCommand(spec, next, forced = undefined) {
     dirs: [],
     extras: [],
     stop: undefined,
+    // Every redirection it carries, in order, as `{ input, target, op }` ({@link readRedirection}, #1821).
+    redirections: [],
   };
   // A package runner's own reading (#1819): its options (`options`, each `{
   // index, value }`), whether one moves where it runs, its verb and what the
@@ -1676,7 +1678,7 @@ export function readCommand(spec, next, forced = undefined) {
       const redirect = readRedirection(w, take, rest);
       if (!redirect) return w;
       const { input, target } = redirect;
-      if (!redirect.sure) out.unsureRedirection = true;
+      out.redirections.push(redirect);
       if (input) Object.assign(out, { stdin: stdinFrom(input[1], target, out.stdin), stdinTarget: target });
       if (target === undefined) return undefined;
     }
@@ -1687,7 +1689,7 @@ export function readCommand(spec, next, forced = undefined) {
     const redirect = readRedirection(w, take, rest);
     if (redirect) {
       const { input, target } = redirect;
-      if (!redirect.sure) out.unsureRedirection = true;
+      out.redirections.push(redirect);
       if (input) Object.assign(out, { stdin: stdinFrom(input[1], target, out.stdin), stdinTarget: target });
       if (target === undefined) break;
       continue;
@@ -1989,7 +1991,7 @@ function unglued(w, rest) {
  * the next unquoted operator, which goes back on `rest` to be read as a
  * redirection of its own (`>a>b`, `':'</dev/null`). The one reader of
  * redirections: {@link readCommand} and {@link envWords} both walk through it.
- * `sure` says whether it cannot fail ({@link sureRedirection}).
+ * `op` is its operator, its descriptor included ({@link redirectionsSure}).
  */
 function readRedirection(w, take, rest) {
   const input = INPUT_REDIRECT.exec(w);
@@ -2003,22 +2005,68 @@ function readRedirection(w, take, rest) {
     rest.unshift(target.slice(end));
     target = target.slice(0, end);
   }
-  return { input, target, sure: sureRedirection(op, target) };
+  return { input, target, op };
 }
 
 /**
- * Whether a redirection, its operator `op` and its `target`, cannot fail
- * (#1821): a close (`N>&-`, `N<&-`), a duplication of fd 0, 1 or 2 (`2>&1`,
- * `>&2`), or one whose target is `/dev/null` written literally. Any other
- * target may fail to open, and any other duplication may name a closed
- * descriptor, erring strict. Bash undoes every redirection of an `exec` when
- * one fails, whichever comes first (measured), so an `exec </dev/null` resets
- * an earlier stdin only when all of its redirections are sure (`stdinAround`).
+ * Whether none of a command's redirections, `{ op, target }` each in the order
+ * bash applies them, can fail (#1821). Read left to right over the state of
+ * each descriptor, 0, 1 and 2 taken as open: a close (`N>&-`, `N<&-`) always
+ * succeeds and leaves N closed; a duplication (`2>&1`, `>&2`, `<&0`) succeeds
+ * only from a descriptor still open on something sure (`exec 1>&- 2>&1` fails,
+ * measured), and leaves N so; one whose target is `/dev/null` written
+ * literally succeeds and leaves N open. Any other target may fail to open,
+ * erring strict. Bash undoes every redirection of an `exec` when one fails,
+ * whichever comes first (measured), so an `exec </dev/null` resets an
+ * earlier stdin only when all of its redirections, those ahead of the `exec`
+ * word included, are sure (`stdinAround`).
  */
-function sureRedirection(op, target) {
-  if (target === undefined) return false;
-  if (/&$/.test(op)) return target === "-" || /^[012]$/.test(target);
-  return isDevNull(target);
+function redirectionsSure(redirections) {
+  const open = new Map([
+    [0, true],
+    [1, true],
+    [2, true],
+  ]);
+  for (const { op, target } of redirections) {
+    if (target === undefined) return false;
+    const [, fd, kind] = /^(\d*)(.*)$/.exec(op);
+    const fds = fd !== "" ? [Number(fd)] : kind.startsWith("&>") ? [1, 2] : kind.startsWith("<") ? [0] : [1];
+    if (/&$/.test(kind)) {
+      if (target !== "-" && !(/^\d+$/.test(target) && open.get(Number(target)))) return false;
+      for (const f of fds) open.set(f, target !== "-");
+    } else if (isDevNull(target)) for (const f of fds) open.set(f, true);
+    else return false;
+  }
+  return true;
+}
+
+/**
+ * The redirections ahead of an `exec` word, from `from` (where its command
+ * starts) to `to` (the `exec`), in order, past its assignments ({@link
+ * redirectionsSure}, #1821): bash applies them as the exec's own (measured:
+ * `> /dev/null/no-file exec </dev/null` resets nothing). `undefined` when a
+ * word there is neither: a wrapper (`command exec`), which the reader does not
+ * account for, or a keyword (`{`, `then`), whose compound command the reset
+ * may not surely run in (`UNSURE_CHAIN`).
+ */
+function leadRedirections(text, from, to) {
+  const out = [];
+  const rest = [];
+  let i = from;
+  const take = () => {
+    if (rest.length) return rest.shift();
+    const w = commandWordEnd(text, i);
+    if (!w || w.start >= to) return undefined;
+    i = w.end;
+    return text.slice(w.start, w.end);
+  };
+  for (let w = take(); w !== undefined; w = take()) {
+    w = unglued(w, rest);
+    const redirect = readRedirection(w, take, rest);
+    if (redirect) out.push(redirect);
+    else if (!ASSIGNMENT.test(w)) return undefined;
+  }
+  return out;
 }
 
 /**
@@ -2047,8 +2095,8 @@ function commandOf(spec, text, from, limit) {
     attached: r.attached,
     stdin: r.stdin,
     stdinTarget: r.stdinTarget,
-    // Every redirection it carries cannot fail ({@link sureRedirection}, #1821).
-    redirectionsSure: !r.unsureRedirection,
+    // Every redirection it carries, in order ({@link redirectionsSure}, #1821).
+    redirections: r.redirections,
     script: r.script,
     scriptAt: at(r.dash ?? r.program),
     startup: r.startup,
@@ -3507,7 +3555,7 @@ function fedStarts(command, text, fed, programs) {
     let after = 0;
     // Only an `exec` in the shell `p` runs in, or one that started it, sets its stdin.
     const shell = fedCommandAt(p)?.shell ?? "";
-    for (const { at, shell: owner, end: stop } of commandExecs()) {
+    for (const { at, lead, shell: owner, end: stop } of commandExecs()) {
       if (at >= p) break;
       if (at <= since || !runsIn(shell, owner)) continue;
       const end = at + "exec".length;
@@ -3515,25 +3563,24 @@ function fedStarts(command, text, fed, programs) {
       if (r.program !== undefined || r.stdin === "pipe") continue;
       const stream = formOf(r.stdin, "exec <…;");
       // The chain a reset must cross runs from the exec that set the stream,
-      // whatever execs come between (PR #1798 review at 0dced8c2f).
+      // whatever execs come between (PR #1798 review at 0dced8c2f), to where
+      // the reset's command starts: its leading redirections are its own.
       if (stream) {
         found = stream;
         after = end;
-      } else if (
-        found &&
-        isDevNull(r.stdinTarget) &&
-        r.redirectionsSure &&
-        !UNSURE_CHAIN.test(text.slice(after, at)) &&
-        !/[|&]/.test(text[stop] ?? "")
-      )
-        found = undefined;
+      } else if (found && isDevNull(r.stdinTarget) && !UNSURE_CHAIN.test(text.slice(after, lead))) {
+        const ahead = leadRedirections(text, lead, at);
+        if (ahead && redirectionsSure([...ahead, ...r.redirections]) && !/[|&]/.test(text[stop] ?? ""))
+          found = undefined;
+      }
     }
     return found;
   };
-  // Each `exec` that leads a command, in order, as `{ at, shell, end }`:
-  // where it starts, the shell it runs in and where its command ends, read
-  // once past the keywords and wrappers ahead of it ({@link leadStep}), in a
-  // command substitution's body too (a judge on 15ce351a1).
+  // Each `exec` that leads a command, in order, as `{ at, lead, shell, end }`:
+  // where it starts, where its command starts (#1821), the shell it runs in
+  // and where its command ends, read once past the keywords and wrappers ahead
+  // of it ({@link leadStep}), in a command substitution's body too (a judge on
+  // 15ce351a1).
   let execs;
   const commandExecs = () => {
     if (execs) return execs;
@@ -3541,7 +3588,8 @@ function fedStarts(command, text, fed, programs) {
     fedCommands ??= pipedCommands(command);
     for (const c of fedCommands) {
       let k = blanksFrom(text, c.start);
-      const at = (x) => execs.push({ at: x, shell: c.shell, end: c.end });
+      const lead = k;
+      const at = (x) => execs.push({ at: x, lead, shell: c.shell, end: c.end });
       for (let step; (step = leadStep(text, k)) && k < c.end; k = step.end) if (step.wrapper === "exec") at(k);
       // An `exec` glued to its redirection (`exec<<<x`), which the lead,
       // wanting a blank after it, does not step over (PR #1798 review).

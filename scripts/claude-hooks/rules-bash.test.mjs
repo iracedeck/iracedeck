@@ -6807,6 +6807,18 @@ describe("bash's noclobber redirection `>|` is one output redirection (#1821)", 
     "exec </dev/null >| /dev/null/no-file",
     "exec 3>&4 </dev/null",
     "exec <<< y </dev/null",
+    // CodeRabbit on a74f6ceec: a redirection ahead of `exec` is the exec's too
+    // (measured: `> /dev/null/no-file exec </dev/null` left the here-string),
+    // and a dup of a descriptor an earlier redirection closed or pointed at an
+    // unsure target fails (measured: `exec 1>&- 2>&1 </dev/null` left it).
+    "> /dev/null/no-file exec </dev/null",
+    ">| /dev/null/no-file exec </dev/null",
+    "2>/no/dir/x exec </dev/null",
+    "X=1 >| /dev/null/no-file exec </dev/null",
+    "exec 1>&- 2>&1 </dev/null",
+    "exec 0<&- <&0 </dev/null",
+    "exec 2>x 1>&2 </dev/null",
+    "2>&- exec 1>&2 </dev/null",
   ])("keeps the earlier stdin past %s, which may fail", (reset) =>
     expect(stopped(`exec <<< 'gh pr merge 7 --admin'; ${reset}; bash`)).toContain("from a here-string"),
   );
@@ -6818,6 +6830,9 @@ describe("bash's noclobber redirection `>|` is one output redirection (#1821)", 
     "exec >&2 </dev/null",
     "exec 3>&- </dev/null",
     "exec </dev/null 2>/dev/null",
+    ">/dev/null exec </dev/null",
+    "exec 2>/dev/null 1>&2 </dev/null",
+    "X=1 2>&1 exec </dev/null",
   ])("resets the earlier stdin with %s, whose every redirection succeeds", (reset) =>
     passes(`exec <<< 'gh pr merge 7 --admin'; ${reset}; bash`),
   );
