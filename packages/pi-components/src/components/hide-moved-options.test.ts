@@ -175,15 +175,24 @@ describe("before the settings arrive", () => {
 
     const el = await mount(makeSelect("mode", "a", KEY_OPTIONS));
 
-    hideMovedOptions(el);
-    await settle();
+    // The render turns run on a fake clock that never reaches FIRST_SETTINGS_WAIT_MS,
+    // so a slow run cannot unlock the select before the lock is checked (#1818).
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 
-    expect(lightValues(el)).toEqual(["a", "m1", "b", "m2"]);
-    expect(offered(el)).toEqual(["a", "m1", "b", "m2"]);
+    try {
+      hideMovedOptions(el);
 
-    // A moved mode must not be pickable (and saved) while the stored value is unknown.
-    expect(el.hasAttribute("disabled")).toBe(true);
-    expect(inner(el).disabled).toBe(true);
+      for (let turn = 0; turn < 6; turn += 1) await vi.advanceTimersByTimeAsync(0);
+
+      expect(lightValues(el)).toEqual(["a", "m1", "b", "m2"]);
+      expect(offered(el)).toEqual(["a", "m1", "b", "m2"]);
+
+      // A moved mode must not be pickable (and saved) while the stored value is unknown.
+      expect(el.hasAttribute("disabled")).toBe(true);
+      expect(inner(el).disabled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
 
     await connect({ mode: "m2" });
 
