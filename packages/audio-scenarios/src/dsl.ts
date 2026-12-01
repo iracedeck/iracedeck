@@ -347,6 +347,43 @@ export type ScenarioContract = {
    */
   dropWhenCut?: boolean;
   /**
+   * Keep this fire through the live car view leaving the screen (`true`;
+   * issue #1759) — the driver opening a replay or getting out of the car.
+   * That edge drops every waiting fire and every stash, since what was
+   * waiting was about the live car; a kept fire stays in the queue instead,
+   * stays stashed, and if it was playing and an interrupt cuts it after the
+   * edge it is stashed as before rather than dropped. It is not tied to
+   * `queueable`: a fire that is not queueable still waits when it is the
+   * heavier line behind a playing one, so the field means "kept whenever it
+   * is waiting or stashed" (the best lap is not queueable, yet waits behind
+   * a same-tick chatter line). For a line reporting something already
+   * decided that leaving the car does not make false: the race result, which
+   * waits behind a same-tick lap time, and the lap-time lines, whose lap is
+   * complete when they wait. It exempts from nothing else: the fire is still
+   * bounded by `maxQueueWaitMs` from its due time, still asked its
+   * `speakGate` at replay, and still dropped by a session change and a
+   * pause, which clear everything. A line whose own gate refuses outside the
+   * car gains nothing from it. Code-owned pacing, like `dropWhenCut`: not
+   * surfaced by `contracts()` or the pack reference.
+   */
+  keepOnLiveViewExit?: boolean;
+  /**
+   * Let this contract's fires through while the sim is paused (`true`;
+   * issue #1759). A paused sim refuses every fire, since nothing the sim
+   * triggers is worth hearing over a frozen screen; a fire whose contract
+   * sets this is one the driver asked for himself — a Session Info readout
+   * from a key press — and a key that stays silent while paused reads as
+   * broken. It skips the refusal and, while paused, a focus floor (a
+   * spotter floor kept from a car alongside at the pause, which the frozen
+   * spotter never lowers and which protects no call until the resume), and
+   * nothing else: it is arbitrated, queued, gated and cooled down exactly as
+   * it would be with the sim running, the floor holds it again once the sim
+   * runs, and the pause edge still cuts one that is playing and drops one
+   * that is waiting. Code-owned, like `dropWhenCut`: not surfaced by
+   * `contracts()` or the pack reference.
+   */
+  playsWhilePaused?: boolean;
+  /**
    * Contract ids this fire waits BEHIND rather than competes with (issue
    * #1108) — an ordering constraint between two fires that should both be
    * heard. While a named contract waits in the bus's queue, this fire is

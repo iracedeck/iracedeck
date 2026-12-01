@@ -2,7 +2,8 @@
  * The scheduler (issue #1514): arbitration over the buses — whether a fire
  * may take its bus now, waits for it, or is dropped — and the schedule half
  * of every bus's state: its queue, its focus floor and its pending hold. It
- * owns `sessionGeneration`, stamps every contract's `lastFireAt`, asks the
+ * owns the context state — `contextGeneration`, each bump's reason and the
+ * `paused` flag (issue #1759) — stamps every contract's `lastFireAt`, asks the
  * speak-time gate and commits the pool picks (issue #1138), and starts and
  * cuts fires only by calling playback, which reports a bus take and a finish
  * back through `PlaybackListener`, synchronously.
@@ -22,7 +23,8 @@
  *     `low`-priority deferred-replay behaviour.
  *   - Same-`family` fires replace each other wholesale regardless of weight.
  *   - `acquireFocus`/`releaseFocus` raise a per-bus weight floor: while held,
- *     only fires at or above it (or the owner's own) play.
+ *     only fires at or above it (or the owner's own) play — and, while the
+ *     sim is paused, a `playsWhilePaused` fire (issue #1759, below).
  *   - A `resumable` queueable fire cut by an `interrupt` stashes its expanded
  *     ops + position; the idle-replay re-expands and, when the expansion is
  *     unchanged, continues from the interrupted clip (re-keying the radio
@@ -57,10 +59,30 @@
  *     even on an idle bus; a leader that leaves without playing, or fails to
  *     take the bus at replay, leaves its follower to play as an ordinary
  *     entry.
- *   - `session.changed` clears every bus's queue (and any armed hold) before
- *     that event's own contracts are dispatched, and a line still playing
- *     from the session that ended is not stashed when an interrupt cuts it,
- *     so nothing from that session is spoken in the new one.
+ *   - A context edge (issue #1759, `context-edges.ts`) runs before any
+ *     contract on its event. `session.changed` clears every bus's queue (and
+ *     any armed hold), so nothing from the session that ended is spoken in
+ *     the new one; a live-view exit (`sim.liveViewChanged → true`) does the
+ *     same except for a `keepOnLiveViewExit` fire, whose bus keeps an armed
+ *     hold to drain it after the `pendingHoldMs` gap, and leaves the playing
+ *     line to finish. Each bumps `contextGeneration`, recording its reason:
+ *     a fire records the generation it started in, and an interrupt that
+ *     cuts it after a later bump drops it with that bump's reason instead of
+ *     stashing it — unless every bump since is a live-view exit and its
+ *     contract keeps it. Every drop is logged with the edge's reason.
+ *   - A pause (`sim.pauseChanged → true`) cuts the playing fire on every bus
+ *     with no closing tail, clears everything as a session change does, kept
+ *     fires included, keeps the focus floors, and sets `paused`: until the
+ *     resume every fire is refused and none is queued, whether a bus event,
+ *     an imperative `fire()` or a `triggerDelay` / `settle` coming due
+ *     offered it. The sounds the driver starts are not refused: a clip list
+ *     (`playClips`), the frame preview, and a fire whose contract sets
+ *     `playsWhilePaused` (the Session Info readouts), which skips the
+ *     refusal and passes a focus floor, and nothing else: a spotter floor
+ *     kept from a car alongside at the pause would otherwise hold the
+ *     readout until its max wait, since the frozen spotter never lowers it,
+ *     and no spotter call can come while paused for the floor to protect.
+ *     The resume replays nothing, and the floor holds a readout again.
  *   - A code-owned clip list (`playClips`, issue #1696 — the radio check)
  *     takes a free Voice bus, cutting a frame preview as a callout does, and
  *     then holds it at its weight like a contract's fire; its id names no
@@ -72,15 +94,15 @@
  *
  * It expands nothing itself (`expansion.prepare` hands back an uncommitted
  * fire) and plays nothing itself (`playback`). The per-bus loops here —
- * `stopAll`, `cancelDisabled`, the session-change clear — run over the one
- * bus table, in its order, calling playback once per bus.
+ * `stopAll`, `cancelDisabled`, a context-change clear, the pause cut — run
+ * over the one bus table, in its order, calling playback once per bus.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import type { SimEventName, SimEventOf } from "@iracedeck/event-bus";
 import type { ILogger } from "@iracedeck/logger";
 
 import type { ContractRegistry } from "./contract-registry.js";
-import type { ScenarioContext, SpeakGate } from "./dsl.js";
+import type { ScenarioContext, ScenarioContract, SpeakGate } from "./dsl.js";
 import { DEFAULT_MAX_QUEUE_WAIT_MS, DEFAULT_WEIGHT } from "./dsl.js";
 import {
   type BusTableView,
@@ -94,7 +116,7 @@ import {
 } from "./engine-types.js";
 import type { Expansion } from "./expansion.js";
 import type { FramePreviewResult, PlayClipsOptions, PlayClipsResult } from "./interpreter.js";
-import type { QueuedFire, QueueDrop, QueueDropReason } from "./pending-queue.js";
+import type { ContextChangeReason, QueuedFire, QueueDrop, QueueDropReason } from "./pending-queue.js";
 import { opLabel, type Playback, type PlaybackListener } from "./playback.js";
 import type { PoolStore } from "./pool-store.js";
 import { buildResumeState, planResume } from "./resume.js";
@@ -114,14 +136,42 @@ export type SchedulerDeps = {
   playback: Pick<Playback, "takeBus" | "stepNext" | "cancelActiveFire">;
 };
 
+/**
+ * The scheduler's context state as `describeState` reports it (issue #1759):
+ * whether fires are refused for a paused sim, the context generation, and
+ * the reason of the last bump (`null` before the first).
+ */
+export type SchedulerContextState = {
+  paused: boolean;
+  contextGeneration: number;
+  lastContextChange: ContextChangeReason | null;
+};
+
 export class Scheduler implements PlaybackListener {
   /**
-   * Bumped by every `session.changed` (issue #1185). The queue clear on that
-   * event cannot reach a line still playing from the session that ended, so
-   * the fire records the generation it started in and an interrupt cutting
-   * it after the change drops it instead of stashing it.
+   * Bumped by every context edge (issue #1185 for a session change, #1759
+   * for a live-view exit and a pause). A clear cannot reach a line still
+   * playing when the edge comes, so the fire records the generation it
+   * started in and an interrupt cutting it after a bump drops it instead of
+   * stashing it (see `staleReason`).
    */
-  private sessionGeneration = 0;
+  private contextGeneration = 0;
+  /**
+   * The reason of each bump, keyed by the generation it opened. Only a bump
+   * some playing fire predates can still decide a stash, so every bump
+   * prunes the entries no playing fire predates (`bumpContext`): the map
+   * holds the edges of one line's playing time at most.
+   */
+  private readonly bumpReasons = new Map<number, ContextChangeReason>();
+  /** The reason of the last bump, for `describeState`; `null` before the first. */
+  private lastContextChange: ContextChangeReason | null = null;
+  /**
+   * Set by `cutForPause`, cleared by `endPause` (issue #1759): while set,
+   * `attemptFire` refuses every fire and queues none, except a
+   * `playsWhilePaused` one (a readout the driver asked for), which also
+   * passes a focus floor while it is set (`belowFloor`).
+   */
+  private paused = false;
 
   constructor(
     private readonly logger: ILogger,
@@ -254,7 +304,7 @@ export class Scheduler implements PlaybackListener {
       sourceStart: 0,
       prerollCount: 0,
       event: null,
-      sessionGeneration: this.sessionGeneration,
+      contextGeneration: this.contextGeneration,
       // Never stashed, so never read: the preview's own start.
       dueAt: Date.now(),
       cutTail: [],
@@ -358,7 +408,7 @@ export class Scheduler implements PlaybackListener {
       sourceStart: 0,
       prerollCount: 0,
       event: null,
-      sessionGeneration: this.sessionGeneration,
+      contextGeneration: this.contextGeneration,
       // Never stashed (its id names no contract), so never read: its own start.
       dueAt: Date.now(),
       cutTail: [],
@@ -469,7 +519,7 @@ export class Scheduler implements PlaybackListener {
   stopAll(): void {
     for (const [bus, state] of this.buses.entries()) {
       this.deps.playback.cancelActiveFire(bus);
-      state.schedule.queue.clear();
+      state.schedule.queue.discardAll();
       this.clearPendingHold(state);
       // Release any held focus floor too, so it can't outlive the reset and
       // block every later callout on re-enable (issue #652 review).
@@ -542,6 +592,21 @@ export class Scheduler implements PlaybackListener {
     admitted = false,
     replayDueAt?: number,
   ): void {
+    // A paused sim (issue #1759): nothing the sim triggers starts and nothing
+    // waits for the resume, whoever offers the fire — a bus event, a catalog
+    // engine's `fire()`, a `triggerDelay` / `settle` coming due, or a replay.
+    // A waiting fire would play on resume as a line of unknown age. The
+    // driver's own sounds (`playClips`, the frame preview) do not come here;
+    // a contract the driver asks for himself (a Session Info readout) sets
+    // `playsWhilePaused` and skips this refusal, and passes a focus floor
+    // (`belowFloor`) — otherwise it is arbitrated, queued, gated and cooled
+    // down as with the sim running.
+    if (this.paused && entry.raw.playsWhilePaused !== true) {
+      this.logger.debug(`Scenario "${entry.raw.id}" refused — sim paused`);
+
+      return;
+    }
+
     const now = Date.now();
     const dueAt = replayDueAt ?? now;
 
@@ -570,7 +635,8 @@ export class Scheduler implements PlaybackListener {
     // (matching `focusOwner`) always pass; fires AT OR ABOVE the floor break
     // through and schedule normally below — so a floor set to the SAFETY band
     // admits the safety-flag callouts while holding back routine chatter.
-    if (this.belowFloor(state, entry.raw.focusOwner, weight)) {
+    // While the sim is paused a `playsWhilePaused` fire passes it too.
+    if (this.belowFloor(state, entry.raw, weight)) {
       const reason = `below focus floor (${state.schedule.focus?.ownerId ?? ""})`;
       this.queueOrDrop(entry, event, weight, state, reason, resume, admitted, dueAt);
 
@@ -677,14 +743,25 @@ export class Scheduler implements PlaybackListener {
   /**
    * Whether a fire of `weight` on a bus is held back by its focus floor
    * (issue #652): a floor is held, the fire is not its owner's, and its
-   * weight is below the floor. The one predicate both `attemptFire` and the
-   * drain read, so the drain never takes off the queue a fire that
-   * `attemptFire` would only park again.
+   * weight is below the floor — unless the sim is paused and its contract
+   * sets `playsWhilePaused` (issue #1759): the floor's owner is frozen with
+   * the sim, the floor it keeps protects no call until the resume, and a
+   * readout the driver asked for would otherwise wait out its max wait
+   * behind it. `contract` is the fire's, `undefined` for a clip fire,
+   * which has none. The one predicate both `attemptFire` and the drain
+   * read, so the drain never takes off the queue a fire that `attemptFire`
+   * would only park again.
    */
-  private belowFloor(state: BusView, focusOwner: string | undefined, weight: number): boolean {
+  private belowFloor(
+    state: BusView,
+    contract: Pick<ScenarioContract, "focusOwner" | "playsWhilePaused"> | undefined,
+    weight: number,
+  ): boolean {
     const focus = state.schedule.focus;
 
-    return focus !== null && focusOwner !== focus.ownerId && weight < focus.floor;
+    if (focus === null || contract?.focusOwner === focus.ownerId || weight >= focus.floor) return false;
+
+    return !(this.paused && contract?.playsWhilePaused === true);
   }
 
   /** Defer a fire for idle-replay when `queueable`, otherwise drop it. */
@@ -763,27 +840,153 @@ export class Scheduler implements PlaybackListener {
               ? `waited ${reason.waitedMs} ms (max ${reason.maxWaitMs} ms)`
               : reason.kind === "ended"
                 ? "ended"
-                : "session changed";
+                : reason.reason;
       this.logger.debug(`Scenario "${entry.id}" dropped — ${why}`);
     }
   }
 
   /**
-   * A new session began (issue #1185): nothing waiting from the one that
-   * ended is still true. Clear every bus's queue, logging each fire, and
-   * cancel any armed hold — a hold whose drain would find the queue empty
-   * anyway, cancelled so no timer outlives the reset. Runs before the
-   * event's own contracts (see the facade's constructor). It also opens a
-   * new `sessionGeneration`, so a line still playing from the old session is
-   * not stashed if an interrupt cuts it.
+   * A context edge (issue #1185, #1759): what was waiting is no longer about
+   * the sim on screen. Opens a new `contextGeneration` recording `reason`, so
+   * a line still playing is not stashed if an interrupt cuts it later (see
+   * `stashRunningIfQueueable`), and clears every bus's queue, stashes
+   * included, logging each fire with `reason`. `"session changed"` and `"sim
+   * paused"` clear everything; `"live view left"` keeps a fire whose contract
+   * sets `keepOnLiveViewExit`. A bus whose queue the clear emptied has its
+   * pending hold cancelled, since the hold has nothing left to drain — every
+   * bus, after a session change or a pause. A bus where a kept fire still
+   * waits keeps its hold, which drains it when it elapses, so a kept result
+   * still waits out the `pendingHoldMs` gap after the line that just
+   * finished; one left idle with no hold armed drains at once rather than
+   * strand the kept fire until the next arrival. The playing line is not
+   * touched: it finishes. Runs before the edge event's own contracts
+   * (`context-edges.ts` subscribes ahead of every module that subscribes).
    */
-  clearQueuesForSessionChange(): void {
-    this.sessionGeneration++;
+  clearForContextChange(reason: ContextChangeReason): void {
+    this.bumpContext(reason);
+
+    const keep =
+      reason === "live view left"
+        ? (e: QueuedFire<WaitingFire>) => this.deps.contracts.get(e.id)?.raw.keepOnLiveViewExit === true
+        : undefined;
 
     for (const state of this.buses.values()) {
-      this.clearPendingHold(state);
-      this.logQueueDrops(state.schedule.queue.clear());
+      this.logQueueDrops(state.schedule.queue.clear(reason, keep));
+
+      if (state.schedule.queue.size === 0) {
+        this.clearPendingHold(state);
+      } else if (state.transport.active === null && state.schedule.holdTimer === null) {
+        this.drainPending(state);
+      }
     }
+  }
+
+  /**
+   * The sim's clock stopped (issue #1759, `sim.pauseChanged → true`): stop
+   * every sound the engine owns and refuse every fire until `endPause`.
+   *
+   * The order is what keeps the edge whole, because a cut runs the cut
+   * fire's `onSettled` (a clip fire's or a frame preview's completion) in
+   * the middle of it, and that caller may start a fire or drain a bus
+   * (`releaseFocus` does). So everything the edge decides is settled before
+   * the first cut:
+   *
+   * 1. `paused` is set, so a completion cannot start a callout.
+   * 2. The clear for `"sim paused"` drops every waiting fire and stash,
+   *    `keepOnLiveViewExit` ones included, and every pending hold. A drain a
+   *    completion causes finds nothing: a `playsWhilePaused` readout queued
+   *    before the edge would otherwise pass both the refusal and the floor
+   *    and take the bus during the cut, where no later clear could reach it.
+   *    The bump comes while the fires it is about still play, so its pruning
+   *    keeps their generations (`bumpContext`); the cut below stashes
+   *    nothing, so none is ever asked.
+   * 3. The fires playing at that instant are cut (`cancelActiveFire`: every
+   *    channel the fire used, the frame's ambient bed and walkie clips
+   *    included, and no closing tail), each logged as `cut — sim paused` and
+   *    never stashed — a line the pause cuts is dropped, not replayed
+   *    (Niklas, 2026-11-22). A bus whose fire a completion already replaced
+   *    is skipped: a sound the driver starts after the edge is heard.
+   *
+   * Focus floors are kept: they describe the sim, which is frozen, not over.
+   */
+  cutForPause(): void {
+    this.paused = true;
+    this.clearForContextChange("sim paused");
+
+    const playing = [...this.buses.entries()].flatMap(([bus, state]) =>
+      state.transport.active === null ? [] : [{ bus, state, fire: state.transport.active }],
+    );
+
+    for (const { bus, state, fire } of playing) {
+      if (state.transport.active !== fire) continue;
+
+      this.logger.debug(`Scenario "${fire.id}" cut — sim paused`);
+      this.deps.playback.cancelActiveFire(bus);
+    }
+  }
+
+  /**
+   * The sim's clock runs again (issue #1759, `sim.pauseChanged → false`):
+   * fires are accepted from now on. Nothing is replayed — the pause emptied
+   * every queue — and no line is said about it.
+   */
+  endPause(): void {
+    if (!this.paused) return;
+
+    this.paused = false;
+    this.logger.debug("Sim resumed — callouts accepted again");
+  }
+
+  /** The context state, for `describeState` (issue #1759). A pure read. */
+  describeContext(): SchedulerContextState {
+    return {
+      paused: this.paused,
+      contextGeneration: this.contextGeneration,
+      lastContextChange: this.lastContextChange,
+    };
+  }
+
+  /**
+   * Open a new context generation for `reason` and record it, then forget
+   * the bumps no playing fire predates: a fire that takes a bus from now on
+   * starts in the new generation, so only a fire playing now can ever ask
+   * about an older bump (`staleReason`).
+   */
+  private bumpContext(reason: ContextChangeReason): void {
+    this.contextGeneration++;
+    this.lastContextChange = reason;
+    this.bumpReasons.set(this.contextGeneration, reason);
+
+    let oldest = this.contextGeneration;
+
+    for (const state of this.buses.values()) {
+      const started = state.transport.active?.contextGeneration;
+
+      if (started !== undefined && started < oldest) oldest = started;
+    }
+
+    for (const generation of [...this.bumpReasons.keys()]) {
+      if (generation <= oldest) this.bumpReasons.delete(generation);
+    }
+  }
+
+  /**
+   * Why a fire that started in context generation `started` must not be
+   * stashed now, or `null` when it may be (issue #1759): the first bump
+   * since it started that its contract does not survive. A fire whose
+   * contract sets `keepOnLiveViewExit` survives a live-view exit and nothing
+   * else; any other fire survives no bump. A bump a playing fire predates is
+   * never pruned while it plays (`bumpContext`), so the fallback reason is
+   * unreachable; it errs towards the drop.
+   */
+  private staleReason(started: number, keepOnLiveViewExit: boolean): ContextChangeReason | null {
+    for (let generation = started + 1; generation <= this.contextGeneration; generation++) {
+      const reason = this.bumpReasons.get(generation) ?? "session changed";
+
+      if (!(keepOnLiveViewExit && reason === "live view left")) return reason;
+    }
+
+    return null;
   }
 
   /**
@@ -805,9 +1008,11 @@ export class Scheduler implements PlaybackListener {
    * writes one stash a resolver reads (the #922 shape), speak the newer
    * fire's subject in the older line.
    *
-   * A fire that began before the last `session.changed` is not stashed at
-   * all: it is dropped, logged as `session changed` (see
-   * `sessionGeneration`). Neither is the cut tail of an ended fire (issue
+   * A fire that began before a later context edge is not stashed at all: it
+   * is dropped, logged with that edge's reason (`session changed`, `live
+   * view left`; see `staleReason`) — unless every edge since is a live-view
+   * exit and its contract sets `keepOnLiveViewExit` (issue #1759), when it is
+   * stashed as before. Neither is the cut tail of an ended fire (issue
    * #1407), which is never re-queued, nor a fire whose contract declares
    * `dropWhenCut` (issue #1681): the cut ends it, logged as `cut`.
    */
@@ -820,10 +1025,14 @@ export class Scheduler implements PlaybackListener {
     // abandons stopped being true, whatever `queueable` says.
     if (active.ended) return;
 
-    if (active.sessionGeneration !== this.sessionGeneration) {
-      this.logger.debug(`Scenario "${active.id}" dropped — session changed`);
+    if (active.contextGeneration !== this.contextGeneration) {
+      const stale = this.staleReason(active.contextGeneration, running.raw.keepOnLiveViewExit === true);
 
-      return;
+      if (stale !== null) {
+        this.logger.debug(`Scenario "${active.id}" dropped — ${stale}`);
+
+        return;
+      }
     }
 
     // A long one-off line the driver has already half heard (the briefs) is
@@ -972,7 +1181,7 @@ export class Scheduler implements PlaybackListener {
       sourceStart,
       prerollCount,
       event,
-      sessionGeneration: this.sessionGeneration,
+      contextGeneration: this.contextGeneration,
       dueAt,
       cutTail: prepared.cutTail,
       ended: false,
@@ -1052,7 +1261,7 @@ export class Scheduler implements PlaybackListener {
    * rather than park it again: the drain's filter (see `drainPending`).
    */
   private playableAtIdle(state: BusView, e: QueuedFire<WaitingFire>): boolean {
-    if (this.belowFloor(state, this.deps.contracts.get(e.id)?.raw.focusOwner, e.weight)) return false;
+    if (this.belowFloor(state, this.deps.contracts.get(e.id)?.raw, e.weight)) return false;
 
     return !state.schedule.queue.hasLeaderFor(e.id, Date.now());
   }

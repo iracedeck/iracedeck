@@ -49,6 +49,7 @@ import {
   isReplayOnlySession,
   nearestCarGapMeters,
   parseTrackPitSpeedLimit,
+  type PauseState,
   type QualifyResultEntry,
   readSubSessionId,
   type ReplayState,
@@ -300,8 +301,35 @@ type TranslatorInstance = {
   /** Cached pit speed limit (m/s) parsed from session YAML. 0 = not parsed. */
   pitSpeedLimitMps: number;
   pitSpeedLimitKey: string;
-  /** Tracks the `IsReplayPlaying` edge so we can reset state on transition. */
+  /**
+   * Whether the last tick was out of the live car view, by the controller's
+   * debounced replay state: the replay guard's edge, at which the state is
+   * wiped and `sim.liveViewChanged` published (issue #1759). Deliberately NOT
+   * reset by `handleDisconnect`, so a reconnect straight back into a replay
+   * view is no edge, and the first live tick after a reconnect that left the
+   * driver out of the live view publishes the return.
+   */
   lastTickInReplay: boolean;
+  /**
+   * The live-view state the translator last published as
+   * `sim.liveViewChanged` (`true`: left), issue #1759. The leave is published
+   * first in its tick, ahead of the frame, while the guard's entry runs at the
+   * guard, so the two are separate facts for the one case where they part: a
+   * frame that throws between them. Then the leave is not published again on
+   * the next tick, whose guard runs the entry, and a live tick answers it with
+   * the return even if no entry ever ran. Equal to `lastTickInReplay` at the
+   * start of every other tick, and, like it, not reset by `handleDisconnect`.
+   */
+  liveViewLeft: boolean;
+  /**
+   * The pause state the translator last published as `sim.pauseChanged`
+   * (issue #1759), from the controller's pause listener. Starts `false`, as
+   * every consumer starts out running, and is never reset: the controller
+   * tells "running" itself when a connection ends a pause.
+   */
+  simPaused: boolean;
+  /** Removes the translator's one pause listener from the controller; called by {@link _resetSimEventsIracing}. */
+  removePauseListener: () => void;
   /**
    * The `(SubSessionID, SessionNum)` baseline session-change detection reads
    * each tick against (issues #564, #1509; the rule is `session-identity.ts`).
@@ -706,6 +734,9 @@ export function initializeSimEventsIracing(
     pitSpeedLimitMps: 0,
     pitSpeedLimitKey: "",
     lastTickInReplay: false,
+    liveViewLeft: false,
+    simPaused: false,
+    removePauseListener: () => undefined,
     sessionIdentity: createSessionIdentityBaseline(),
     lastValues: new Map(),
     firstOnTrackSeeded: false,
@@ -742,6 +773,13 @@ export function initializeSimEventsIracing(
   };
 
   instance = self;
+
+  // The sim's pause state (issue #1759): one listener for the translator's
+  // life, removed by `_resetSimEventsIracing`. Registered before the
+  // subscription, since registering starts no poll; the controller decides
+  // the pause on its own poll, so this is a listener and not a tick stage,
+  // and it has no `TICK_ORDER` row.
+  self.removePauseListener = sdkController.onPauseChange((paused, atMs) => publishPauseChange(self, paused, atMs));
 
   sdkController.subscribe(SUBSCRIPTION_ID, (telemetry, isConnected) => {
     let completed = false;
@@ -2778,6 +2816,8 @@ export function readSimState(): SimStateSnapshot {
   const state = self.state;
   const flags = {
     lastTickInReplay: self.lastTickInReplay,
+    simPaused: self.simPaused,
+    liveViewLeft: self.liveViewLeft,
     lastObservedSessionNum: self.sessionIdentity.lastObservedSessionNum,
     lastObservedSubSessionId: self.sessionIdentity.lastObservedSubSessionId,
     firstOnTrackSeeded: self.firstOnTrackSeeded,
@@ -2794,10 +2834,15 @@ export function readSimState(): SimStateSnapshot {
   // A call, unlike the fields above, so it is made inside the `try`; it stays
   // `null` in the degraded shape only when it is itself what threw.
   let replay: ReplayState | null = null;
+  // The controller's pause state (issue #1759), beside its replay state; a
+  // call too, so read in the `try` and `null` in the degraded shape only when
+  // it is itself what threw, or the replay read before it did.
+  let pause: PauseState | null = null;
 
   try {
     // The read `handleTick`'s replay guard makes (#1324), taken at the press.
     replay = self.controller.getReplayState();
+    pause = self.controller.getPauseState();
 
     const telemetry = self.latestTelemetry;
     const positions = getLiveRacePositions();
@@ -2806,6 +2851,7 @@ export function readSimState(): SimStateSnapshot {
     return buildSimState({
       telemetry,
       replay,
+      pause,
       fuel: {
         windowLaps: FUEL_LAPS_LEFT_WINDOW_LAPS,
         // `handleTick`'s own branch, on the session type its accessor resolves.
@@ -2861,7 +2907,7 @@ export function readSimState(): SimStateSnapshot {
       replayRecorder,
     });
   } catch (error) {
-    return buildDegradedSimState({ state, instance: flags, replay, replayRecorder }, error);
+    return buildDegradedSimState({ state, instance: flags, replay, pause, replayRecorder }, error);
   }
 }
 
@@ -2882,6 +2928,12 @@ export function _resetSimEventsIracing(): void {
     } catch {
       // Ignore, for the same reason.
     }
+
+    try {
+      instance.removePauseListener();
+    } catch {
+      // Ignore, for the same reason.
+    }
   }
 
   instance = null;
@@ -2889,6 +2941,27 @@ export function _resetSimEventsIracing(): void {
 }
 
 // ── Internals ──────────────────────────────────────────────────────────────
+
+/**
+ * The translator's pause listener (issue #1759): publishes the controller's
+ * pause edge as `sim.pauseChanged`, on change only. Not a tick stage: the
+ * controller tells it from its own poll, a resume before the subscribers hear
+ * the advancing tick and a pause before that poll's re-delivery, so the
+ * envelope's telemetry is the translator's latest tick, and its timestamp the
+ * moment the controller decided the edge. The latest tick is `null` only
+ * before the translator has seen one since it started or since a disconnect,
+ * where no pause can be decided in practice (the rule needs a read first);
+ * the edge is published anyway, since a pause consumer that missed one would
+ * stay silent, or loud, until the next.
+ */
+function publishPauseChange(self: TranslatorInstance, paused: boolean, atMs: number): void {
+  if (paused === self.simPaused) return;
+
+  const from = self.simPaused;
+
+  self.simPaused = paused;
+  publish(self, { event: "sim.pauseChanged", data: { from, to: paused } }, self.latestTelemetry, atMs);
+}
 
 /**
  * Publish teardown edges for every active-state subsystem, releasing any
@@ -3356,14 +3429,34 @@ function handleTick(self: TranslatorInstance, telemetry: TelemetryData): void {
   // `REPLAY_EXIT_GRACE_MS` after the last `IsReplayPlaying: true` tick, so
   // the ~300 ms false blip after every replay seek is not a trip to live, and
   // it is true throughout a saved replay (`SimMode === "replay"`), whatever
-  // the flag reads. The guard below and `diffFirstOnTrack` read it; the
-  // `session.changed` paths and `diffStartCountdown` deliberately do not gate
-  // on the replay view at all (#568, #829) and read only the `SimMode`
-  // discriminator, as before. The replay recorders read the same state in
-  // their own subscriber, a moment after this callback (`replay-recorder.ts`,
-  // issue #1468).
+  // the flag reads. The live-view edges, the guard below and
+  // `diffFirstOnTrack` read it; the `session.changed` paths and
+  // `diffStartCountdown` deliberately do not gate on the replay view at all
+  // (#568, #829) and read only the `SimMode` discriminator, as before. The
+  // replay recorders read the same state in their own subscriber, a moment
+  // after this callback (`replay-recorder.ts`, issue #1468).
   const replayState = self.controller.getReplayState();
   const inReplay = replayState.inReplay;
+  // The guard's entry edge, decided once for the whole tick: the live-view
+  // leave below, the leaving-the-car tire read and the guard's entry branch
+  // all read this one value, so the edge and the teardown cannot disagree.
+  const enteringReplay = inReplay && !self.lastTickInReplay;
+
+  // The live car view left the screen (issue #1759): a replay opened, a saved
+  // replay loaded, or the driver out of the car, all of which iRacing reports
+  // through `IsReplayPlaying`. Published FIRST in the tick, before every other
+  // event of it: the pre-guard `session.changed` (and the teardown a session
+  // change runs ahead of it), the start countdown, and the guard's entry
+  // teardown. A line those fire on this tick then queues after the scenario
+  // engine's live-view clear and plays, as any line fired outside the car
+  // does; and whatever reacts to the teardown's closing edges (the spotter at
+  // the radar's `clear`) already knows the view was left. Once per entry: a
+  // frame that throws below leaves the guard's entry to the next tick, which
+  // must not announce the leave a second time (`liveViewLeft`).
+  if (enteringReplay && !self.liveViewLeft) {
+    self.liveViewLeft = true;
+    publish(self, { event: "sim.liveViewChanged", data: { from: false, to: true } }, telemetry, Date.now());
+  }
 
   // Issue #908: a non-replay-only tick ends the replay episode for the skip
   // log in the fresh-connect gate below, so a later replay episode logs
@@ -3562,7 +3655,7 @@ function handleTick(self: TranslatorInstance, telemetry: TelemetryData): void {
   // the circuit are still in `state` to compare against; the entry wipe below
   // then drops them, which ends the run. Never in a saved replay, where the
   // guard clears the reading instead.
-  if (inReplay && !self.lastTickInReplay && !replayState.replayOnlySession) {
+  if (enteringReplay && !replayState.replayOnlySession) {
     steps.run("readTireTempsLeavingCar", () => readTireTempsLeavingCar(self.state, telemetry));
   }
 
@@ -3580,7 +3673,10 @@ function handleTick(self: TranslatorInstance, telemetry: TelemetryData): void {
   // live: not a replay tick, not inside the grace, and not a saved replay —
   // so no diff below needs a `SimMode` gate of its own.
   if (inReplay) {
-    if (!self.lastTickInReplay) {
+    if (enteringReplay) {
+      // The live view's leave is already on the bus, first in this tick
+      // (issue #1759, above).
+      //
       // Release every active-state subsystem before resetting state, so a
       // latched mode or a running tick loop gets its closing edge instead of
       // staying live through the replay. Mirrors `handleDisconnect()`.
@@ -3623,6 +3719,18 @@ function handleTick(self: TranslatorInstance, telemetry: TelemetryData): void {
     self.canonicalOrderMemo = null;
 
     return;
+  }
+
+  // The live car view is back (issue #1759), published at the exit wipe and
+  // ahead of the live batch below, so this tick's own live events follow it.
+  // `handleDisconnect` leaves `liveViewLeft` set, so the first live tick after
+  // a reconnect that lost a replay view publishes this too. Keyed on what the
+  // bus was told rather than on the guard's state: the two part only when a
+  // frame threw after the leave and before the guard's entry, and a leave
+  // must still be answered then.
+  if (self.liveViewLeft) {
+    self.liveViewLeft = false;
+    publish(self, { event: "sim.liveViewChanged", data: { from: true, to: false } }, telemetry, Date.now());
   }
 
   if (self.lastTickInReplay) {
@@ -4507,7 +4615,17 @@ function handleOrderSteps(
   );
 }
 
-function publish(self: TranslatorInstance, pending: PendingEvent, telemetry: TelemetryData, timestamp: number): void {
+/**
+ * Publish one event in the live envelope. `telemetry` is the tick's; `null`
+ * only for the pause listener's edge before any tick ({@link publishPauseChange}),
+ * which the catalog's `unknown` envelope telemetry allows.
+ */
+function publish(
+  self: TranslatorInstance,
+  pending: PendingEvent,
+  telemetry: TelemetryData | null,
+  timestamp: number,
+): void {
   const envelope = {
     event: pending.event,
     timestamp,

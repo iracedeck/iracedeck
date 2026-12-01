@@ -6,13 +6,16 @@ import {
   hasPitLimiter,
   hasVisor,
   hasWipers,
+  initialPauseState,
   initialReplayState,
   isPenaltyFlagActive,
   isPitLimiterEngaged,
   isPostRace,
   isPreGreen,
   isReplayExitUnsettled,
+  nextPauseState,
   nextReplayState,
+  type PauseState,
   REPLAY_EXIT_GRACE_MS,
   replayLastShownAt,
   replayLeftForLive,
@@ -21,6 +24,7 @@ import {
   type ReplayState,
   replayStateAt,
   resolveReplayFrame,
+  SIM_PAUSE_THRESHOLD_MS,
 } from "./telemetry-features.js";
 
 /** Build a minimal TelemetryData mock from a partial set of fields. */
@@ -859,6 +863,249 @@ describe("telemetry-features", () => {
           );
         });
       });
+    });
+  });
+});
+
+describe("the pause rule (#1759)", () => {
+  const read = (sessionTick: number): TelemetryData => telemetry({ SessionTick: sessionTick });
+
+  /**
+   * Steps the rule over `reads`, each a `[read, nowMs]` pair read in the live
+   * view, or `[read, nowMs, false]` for one read out of it, from the initial
+   * state.
+   */
+  function stepAll(
+    reads: Array<[TelemetryData | null, number, boolean?]>,
+    from: PauseState = initialPauseState(),
+  ): PauseState {
+    return reads.reduce((state, [t, nowMs, live = true]) => nextPauseState(state, t, nowMs, live), from);
+  }
+
+  it("is half a second, beside the replay exit grace", () => {
+    expect(SIM_PAUSE_THRESHOLD_MS).toBe(500);
+  });
+
+  it("starts running with nothing read", () => {
+    expect(initialPauseState()).toEqual({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null });
+  });
+
+  it("an advance keeps it running, and stamps the advance", () => {
+    const state = stepAll([
+      [read(1), 0],
+      [read(2), 400],
+      [read(3), 800],
+      [read(4), 1200],
+    ]);
+
+    expect(state).toEqual({ paused: false, sinceMs: null, lastTick: 4, lastAdvanceAt: 1200 });
+  });
+
+  it("no advance for 499 ms keeps it running, and 500 ms makes it paused", () => {
+    const at499 = stepAll([
+      [read(1), 1000],
+      [read(1), 1499],
+    ]);
+    expect(at499.paused).toBe(false);
+
+    const at500 = nextPauseState(at499, read(1), 1500, true);
+    expect(at500).toEqual({ paused: true, sinceMs: 1500, lastTick: 1, lastAdvanceAt: 1000 });
+  });
+
+  it("counts null reads as no advance", () => {
+    const state = stepAll([
+      [read(1), 0],
+      [null, 100],
+      [null, 499],
+    ]);
+    expect(state.paused).toBe(false);
+
+    expect(nextPauseState(state, null, 500, true)).toMatchObject({ paused: true, sinceMs: 500, lastAdvanceAt: 0 });
+  });
+
+  it("takes a SessionTick that goes backwards for an advance: a session change may restart the counter", () => {
+    const state = stepAll([
+      [read(5000), 0],
+      [read(5000), 400],
+      [read(3), 450],
+      [read(3), 900],
+    ]);
+
+    expect(state).toMatchObject({ paused: false, lastTick: 3, lastAdvanceAt: 450 });
+  });
+
+  it("never pauses on reads without the field, null reads among them", () => {
+    const noField = telemetry({ Speed: 10 });
+    const state = stepAll([
+      [noField, 0],
+      [noField, 1000],
+      [null, 2000],
+      [noField, 5000],
+    ]);
+
+    expect(state).toEqual({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null });
+  });
+
+  it("takes a non-numeric SessionTick as no field", () => {
+    const state = stepAll([
+      [read(1), 0],
+      [telemetry({ SessionTick: Number.NaN }), 100],
+      [telemetry({ SessionTick: Number.NaN }), 1000],
+    ]);
+
+    expect(state).toMatchObject({ paused: false, lastTick: null, lastAdvanceAt: null });
+  });
+
+  it("a read without the field ends a pause, and the next read with it is an advance", () => {
+    const paused = stepAll([
+      [read(1), 0],
+      [read(1), 600],
+    ]);
+    expect(paused.paused).toBe(true);
+
+    const off = nextPauseState(paused, telemetry({ Speed: 10 }), 700, true);
+    expect(off).toEqual({ paused: false, sinceMs: 700, lastTick: null, lastAdvanceAt: null });
+
+    // The field back with the tick the pause read: an advance, since nothing was seen since.
+    expect(nextPauseState(off, read(1), 800, true)).toMatchObject({ paused: false, lastTick: 1, lastAdvanceAt: 800 });
+  });
+
+  it("takes the first read after a connect for an advance, so a sim paused at the connect reads paused half a second later", () => {
+    // A connect starts from the initial state (the reset), whatever tick the sim stands at.
+    const first = nextPauseState(initialPauseState(), read(7777), 10_000, true);
+    expect(first).toMatchObject({ paused: false, lastTick: 7777, lastAdvanceAt: 10_000 });
+
+    expect(nextPauseState(first, read(7777), 10_499, true).paused).toBe(false);
+    expect(nextPauseState(first, read(7777), 10_500, true).paused).toBe(true);
+  });
+
+  it("never pauses before a first read with the field, however long the null reads run", () => {
+    expect(
+      stepAll([
+        [null, 0],
+        [null, 5000],
+      ]),
+    ).toEqual(initialPauseState());
+  });
+
+  it("does not pause on a poll that comes 2 s late with an advanced read: a stall of the plugin's own thread", () => {
+    const before = stepAll([
+      [read(1), 0],
+      [read(2), 10],
+    ]);
+
+    const late = nextPauseState(before, read(122), 2010, true);
+
+    expect(late).toMatchObject({ paused: false, lastTick: 122, lastAdvanceAt: 2010 });
+  });
+
+  it("resumes on the first advance, stamped with that poll", () => {
+    const paused = stepAll([
+      [read(1), 0],
+      [read(1), 600],
+      [null, 5000],
+    ]);
+    expect(paused).toMatchObject({ paused: true, sinceMs: 600 });
+
+    expect(nextPauseState(paused, read(2), 5010, true)).toEqual({
+      paused: false,
+      sinceMs: 5010,
+      lastTick: 2,
+      lastAdvanceAt: 5010,
+    });
+  });
+
+  it("returns the same object when nothing changed", () => {
+    const state = stepAll([[read(1), 0]]);
+
+    expect(nextPauseState(state, read(1), 100, true)).toBe(state);
+    expect(nextPauseState(state, null, 100, true)).toBe(state);
+  });
+
+  // Amended 2026-11-30: a load stall in the garage view read as a pause and
+  // cut a fresh connect's radio check. The rule decides only in the live view.
+  describe("out of the live view", () => {
+    /** One read every 100 ms from `fromMs` up to and including `toMs`, all of `t`. */
+    const every100 = (t: TelemetryData | null, fromMs: number, toMs: number, live: boolean) =>
+      Array.from({ length: (toMs - fromMs) / 100 + 1 }, (_, i): [TelemetryData | null, number, boolean] => [
+        t,
+        fromMs + i * 100,
+        live,
+      ]);
+
+    it("never pauses, however long SessionTick stands still", () => {
+      const state = stepAll([[read(1), 0], ...every100(read(1), 100, 5000, false)]);
+
+      expect(state.paused).toBe(false);
+    });
+
+    it("never pauses on null reads either", () => {
+      const state = stepAll([[read(1), 0, false], ...every100(null, 100, 5000, false)]);
+
+      expect(state.paused).toBe(false);
+    });
+
+    it("turns the rule off, as before a connect's first read: nothing read, nothing to measure from", () => {
+      const state = stepAll([
+        [read(1), 0],
+        [read(1), 300, false],
+      ]);
+
+      expect(state).toEqual({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null });
+    });
+
+    it("counts a stall begun outside and still running after the return from the return: paused only 500 ms after it", () => {
+      // Out of the car at tick 1 from 0 ms, the clock frozen throughout; back in the live view at 1000 ms.
+      const back = stepAll([[read(1), 0], ...every100(read(1), 100, 900, false), [read(1), 1000]]);
+      expect(back).toEqual({ paused: false, sinceMs: null, lastTick: 1, lastAdvanceAt: 1000 });
+
+      expect(nextPauseState(back, read(1), 1499, true).paused).toBe(false);
+      expect(nextPauseState(back, read(1), 1500, true)).toEqual({
+        paused: true,
+        sinceMs: 1500,
+        lastTick: 1,
+        lastAdvanceAt: 1000,
+      });
+    });
+
+    it("needs a read with the field after the return, as after a connect: null reads alone never pause", () => {
+      const state = stepAll([[read(1), 0, false], ...every100(null, 100, 5000, true)]);
+
+      expect(state.paused).toBe(false);
+    });
+
+    it("ends a pause on the first poll out of the live view, stamped with that poll", () => {
+      const paused = stepAll([
+        [read(1), 0],
+        [read(1), 600],
+      ]);
+      expect(paused.paused).toBe(true);
+
+      expect(nextPauseState(paused, read(1), 700, false)).toEqual({
+        paused: false,
+        sinceMs: 700,
+        lastTick: null,
+        lastAdvanceAt: null,
+      });
+    });
+
+    it("ends a pause on a null read out of the live view too", () => {
+      const paused = stepAll([
+        [read(1), 0],
+        [read(1), 600],
+      ]);
+
+      expect(nextPauseState(paused, null, 700, false)).toMatchObject({ paused: false, sinceMs: 700 });
+    });
+
+    it("returns the same object for every poll out of the live view after the first", () => {
+      const off = stepAll([
+        [read(1), 0],
+        [read(1), 100, false],
+      ]);
+
+      expect(nextPauseState(off, read(1), 200, false)).toBe(off);
+      expect(nextPauseState(off, null, 300, false)).toBe(off);
     });
   });
 });

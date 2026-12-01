@@ -53,6 +53,11 @@
  * unmuted when the Race Engineer master is off, the master check below is
  * load-bearing rather than defence in depth: without it the beep would play
  * with the engineer switched off.
+ *
+ * **A paused sim** (issue #1759, `sim.pauseChanged`): the pause edge stops
+ * `AudioChannel.Cue`, so a tone sounding at that instant is cut, and an engagement
+ * while the flag is set plays nothing. The two cues share the channel and
+ * each stops it, never relying on the other; the second stop is a no-op.
  */
 import { AudioChannel, getAudio } from "@iracedeck/audio-service";
 import type { IEventBus, SimEventOf } from "@iracedeck/event-bus";
@@ -113,7 +118,8 @@ export type LimiterCueDeps = {
  * never changes it, so a snapshot taken after the driver switches the limiter
  * off at pit exit still says why the engagement before it was silent.
  */
-export type LimiterCueOutcome = "played" | "master-off" | "cue-off" | "playback-failed" | "playback-refused";
+export type LimiterCueOutcome =
+  "played" | "sim-paused" | "master-off" | "cue-off" | "playback-failed" | "playback-refused";
 
 /** Which way the limiter last switched, as the event said: `null` until the first event after registration. */
 export type LimiterCueEdge = "on" | "off";
@@ -127,6 +133,8 @@ let deps: LimiterCueDeps = DEFAULT_DEPS;
 let registeredBus: IEventBus | null = null;
 let lastOutcome: LimiterCueOutcome | null = null;
 let lastEdge: LimiterCueEdge | null = null;
+/** The sim's clock has stopped (issue #1759), from `sim.pauseChanged` alone. */
+let simPaused = false;
 
 function handleToggled(event: SimEventOf<"carControl.limiterToggled">): void {
   lastEdge = event.data.on ? "on" : "off";
@@ -134,6 +142,13 @@ function handleToggled(event: SimEventOf<"carControl.limiterToggled">): void {
   // The off edge is checked first: it is no engagement, whatever the gates say,
   // and it leaves the last engagement's outcome standing.
   if (!event.data.on) return;
+
+  if (simPaused) {
+    lastOutcome = "sim-paused";
+    deps.logger?.debug("Limiter cue skipped: the sim is paused");
+
+    return;
+  }
 
   // Read live at the event, never captured at registration, so a toggle takes
   // effect on the next engagement with no push path from the settings listener.
@@ -173,6 +188,26 @@ function handleToggled(event: SimEventOf<"carControl.limiterToggled">): void {
   deps.logger?.info("Limiter cue played");
 }
 
+/**
+ * `sim.pauseChanged` (issue #1759): the pause stops the channel this cue plays
+ * on, and the flag keeps an engagement while paused silent.
+ */
+function handlePauseChanged(event: SimEventOf<"sim.pauseChanged">): void {
+  if (event.data.to === simPaused) return;
+
+  simPaused = event.data.to;
+
+  if (!simPaused) return;
+
+  // Caught as the play is: `getAudio()` throws when the audio service is not
+  // initialised, and the flag is already set.
+  try {
+    getAudio().stopChannel(AudioChannel.Cue);
+  } catch (err) {
+    deps.logger?.debug(`Limiter cue stop failed: ${String(err)}`);
+  }
+}
+
 export function registerLimiterCueEngine(bus: IEventBus, nextDeps: LimiterCueDeps): void {
   if (registeredBus !== null) {
     if (registeredBus !== bus) {
@@ -189,6 +224,7 @@ export function registerLimiterCueEngine(bus: IEventBus, nextDeps: LimiterCueDep
   deps = nextDeps;
   registeredBus = bus;
   bus.subscribe("carControl.limiterToggled", handleToggled);
+  bus.subscribe("sim.pauseChanged", handlePauseChanged);
 }
 
 /** @internal Exported for test isolation only. */
@@ -197,17 +233,20 @@ export function _resetLimiterCueEngine(): void {
   registeredBus = null;
   lastOutcome = null;
   lastEdge = null;
+  simPaused = false;
 }
 
 /**
  * This file's module state, for the Telemetry Snapshot (issue #1387). A pure
  * read, and safe before `registerLimiterCueEngine`. The bus is reported as
- * `registered`; `deps` is closures and a logger and is left out.
+ * `registered`; `deps` is closures and a logger and is left out. `simPaused`
+ * is this engine's own view of `sim.pauseChanged` (issue #1759).
  */
 export function readLimiterCueDebugState(): {
   registered: boolean;
   lastEdge: LimiterCueEdge | null;
   lastOutcome: LimiterCueOutcome | null;
+  simPaused: boolean;
 } {
-  return { registered: registeredBus !== null, lastEdge, lastOutcome };
+  return { registered: registeredBus !== null, lastEdge, lastOutcome, simPaused };
 }

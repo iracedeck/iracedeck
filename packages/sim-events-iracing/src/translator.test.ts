@@ -154,6 +154,9 @@ function createMockController(): MockController {
     },
     getSessionInfo: () => sessionInfo,
     getReplayState: (nowMs: number = Date.now()) => replayState.read(nowMs),
+    // The translator's pause listener (#1759): registered, never told here.
+    onPauseChange: () => () => undefined,
+    getPauseState: () => ({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null }),
     noteReplayLeftForLive: (nowMs: number = Date.now()) => replayState.noteLeftForLive(nowMs),
   } as unknown as MockController;
 
@@ -2239,7 +2242,9 @@ describe("sim-events-iracing translator", () => {
       );
       tick(liveTick({ IsReplayPlaying: false, SessionFlags: Flags.Green }), 20);
 
-      expect(published()).toEqual([]);
+      // Only the one leave of the live view (#1759): the translator starts out
+      // with it on screen, and a loaded saved replay is a view without it.
+      expect(published()).toEqual(["sim.liveViewChanged"]);
     });
 
     // The opponent diffs used to carry a `replayOnlySession` term of their own
@@ -2286,7 +2291,8 @@ describe("sim-events-iracing translator", () => {
 
         driveThenFlagAndPit(tick);
 
-        expect(published()).toEqual([]);
+        // Only the one leave of the live view on the first tick (#1759).
+        expect(published()).toEqual(["sim.liveViewChanged"]);
       });
 
       it("positive control: live, the same ticks announce the flag and the pit entry", () => {

@@ -5,8 +5,8 @@
  * controller and the action tests' stand-in keep one each, so the three run
  * the same rule from the same place rather than three copies of the same four
  * lines. The rule itself stays in the pure functions of `telemetry-features.ts`
- * (`nextReplayState`, `replayStateAt`, `replayLeftForLive`, `replaySeekHeld`);
- * this class only sequences them over a held state.
+ * (`nextReplayState`, `replayStateAt`, `replayLeftForLive`, `replaySeekHeld`,
+ * `replaySettledAt`); this class only sequences them over a held state.
  */
 import {
   initialReplayState,
@@ -14,6 +14,7 @@ import {
   replayLastShownAt,
   replayLeftForLive,
   replaySeekHeld,
+  replaySettledAt,
   type ReplayState,
   replayStateAt,
 } from "./telemetry-features.js";
@@ -47,6 +48,19 @@ export class ReplayStateTracker {
   /** The state re-evaluated at `nowMs`, so the exit grace expires between steps too. */
   read(nowMs: number = Date.now()): ReplayState {
     return replayStateAt(this.state, nowMs);
+  }
+
+  /**
+   * Applies `replaySettledAt` (#1759 review): commits what the clock alone
+   * decided since the last step, dropping a sighting whose exit grace has run
+   * out, so a seek hold set later cannot revive a replay already read as
+   * left. The read at `nowMs` is the same before and after. The controller
+   * calls it on a poll that read nothing, before it commits the return to the
+   * live view that poll sees. Read `lastShownAt()` first: this drops the
+   * sighting it is worked out from.
+   */
+  settle(nowMs: number = Date.now()): void {
+    this.state = replaySettledAt(this.state, nowMs);
   }
 
   /** Applies `replayLeftForLive`: the plugin's own `goToEnd` was just sent at `nowMs`. */

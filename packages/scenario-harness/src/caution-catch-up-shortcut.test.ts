@@ -79,22 +79,52 @@ function readPreset(kind: "session" | "telemetry", name: string): unknown {
 const shortcut = SCENARIO_SHORTCUTS.find((s) => s.id === "flag-caution-catch-up");
 const steps: readonly TelemetryStep[] = shortcut?.telemetrySequence ?? [];
 
-/** What one step did: the events the translator published during it, when, and the live gap once it had run. */
+/**
+ * What one step did: the events the translator published during it, when, the
+ * live-view edges among them apart, and the live gap once it had run.
+ */
 type StepTrace = {
   events: { event: string; at: number }[];
+  /**
+   * The `to` of each `sim.liveViewChanged` the step published (issue #1759),
+   * its replay-mode bracket's two edges. Left out of `events`, which this file
+   * reads as the caution's own decisions; the bracket test pins them.
+   */
+  liveView: boolean[];
   gap: CautionGap | null;
   /** The fake clock when the step's patch landed. */
   at: number;
 };
 
-type Rig = { controller: MockSDKController; trace: StepTrace[]; events: { event: string; at: number }[] };
+type Rig = {
+  controller: MockSDKController;
+  trace: StepTrace[];
+  events: { event: string; at: number }[];
+  liveView: boolean[];
+};
+
+/**
+ * Records every catalog event on the rig from now on, bar `driver.firstOnTrack`
+ * when `skipFirstOnTrack` (the one-shot "first time in the car" event no
+ * callout consumes), with the live-view edges (issue #1759) kept apart in
+ * `liveView`.
+ */
+function record(rig: Rig, skipFirstOnTrack: boolean): void {
+  for (const name of ALL_EVENT_NAMES) {
+    if (name === "sim.liveViewChanged" || (skipFirstOnTrack && name === "driver.firstOnTrack")) continue;
+
+    getEventBus().subscribe(name, (ev) => rig.events.push({ event: ev.event, at: Date.now() }));
+  }
+
+  getEventBus().subscribe("sim.liveViewChanged", (ev) => rig.liveView.push(ev.data.to));
+}
 
 /**
  * The translator over the mock SDK, set up as a tester would before pressing:
  * a session preset, a telemetry preset (or the mock's boot telemetry),
  * connected, and seeded. Every event in the catalog is recorded from then on,
  * bar `driver.firstOnTrack` — the one-shot "first time in the car" event no
- * callout consumes.
+ * callout consumes — with the live-view edges apart ({@link record}).
  */
 function startRig(sessionPreset = "race", telemetryPreset: string | null = "hot-lap"): Rig {
   const controller = new MockSDKController({ onSubscriberError: "rethrow" });
@@ -111,13 +141,9 @@ function startRig(sessionPreset = "race", telemetryPreset: string | null = "hot-
   });
   controller.tickOnce();
 
-  const rig: Rig = { controller, trace: [], events: [] };
+  const rig: Rig = { controller, trace: [], events: [], liveView: [] };
 
-  for (const name of ALL_EVENT_NAMES) {
-    if (name === "driver.firstOnTrack") continue;
-
-    getEventBus().subscribe(name, (ev) => rig.events.push({ event: ev.event, at: Date.now() }));
-  }
+  record(rig, true);
 
   return rig;
 }
@@ -134,6 +160,7 @@ function drive(rig: Rig, sequence: readonly TelemetryStep[]): void {
 
   for (const step of sequence) {
     const before = rig.events.length;
+    const liveViewBefore = rig.liveView.length;
     const at = Date.now();
 
     rig.controller.mutateTelemetry(step.patch as TelemetryPatch);
@@ -144,7 +171,12 @@ function drive(rig: Rig, sequence: readonly TelemetryStep[]): void {
       rig.controller.tickOnce();
     }
 
-    rig.trace.push({ events: rig.events.slice(before), gap: getCautionGap(), at });
+    rig.trace.push({
+      events: rig.events.slice(before),
+      liveView: rig.liveView.slice(liveViewBefore),
+      gap: getCautionGap(),
+      at,
+    });
   }
 }
 
@@ -249,11 +281,9 @@ describe('the "Caution → catch-up" shortcut (issue #1168)', () => {
     });
     controller.tickOnce();
 
-    const rig: Rig = { controller, trace: [], events: [] };
+    const rig: Rig = { controller, trace: [], events: [], liveView: [] };
 
-    for (const name of ALL_EVENT_NAMES) {
-      getEventBus().subscribe(name, (ev) => rig.events.push({ event: ev.event, at: Date.now() }));
-    }
+    record(rig, false);
 
     drive(rig, steps);
 
@@ -363,6 +393,20 @@ describe('the "Caution → catch-up" shortcut (issue #1168)', () => {
     },
   );
 
+  it("publishes its bracket's live-view edges: left on the bracket's first step, back on its close, none after (issue #1759)", () => {
+    const rig = startRig();
+
+    drive(rig, steps);
+
+    const closes = stepWhere("the bracket's close", (step) => step.patch.IsReplayPlaying === false);
+
+    expect(steps[0].patch.IsReplayPlaying).toBe(true);
+    expect(rig.trace.flatMap((step, index) => step.liveView.map((to) => ({ to, index })))).toEqual([
+      { to: true, index: 0 },
+      { to: false, index: closes },
+    ]);
+  });
+
   it("reports the gap one settle and one dwell after the pickup, and reminds one reminder interval later", () => {
     const rig = startRig();
 
@@ -451,11 +495,9 @@ describe('the "Caution → catch-up" shortcut (issue #1168)', () => {
     });
     controller.tickOnce();
 
-    const rig: Rig = { controller, trace: [], events: [] };
+    const rig: Rig = { controller, trace: [], events: [], liveView: [] };
 
-    for (const name of ALL_EVENT_NAMES) {
-      getEventBus().subscribe(name, (ev) => rig.events.push({ event: ev.event, at: Date.now() }));
-    }
+    record(rig, false);
 
     drive(rig, steps);
 

@@ -118,7 +118,7 @@ export type BusState = {
      * `pendingHoldMs` and fires are waiting: the drain runs when the timer
      * expires instead of immediately. Cancelled when a new fire takes the
      * bus (it re-arms at that fire's finish), by `stopAll` (issue #758) and
-     * by the session-change clear (issue #1185).
+     * by a context-change clear (issue #1185, #1759).
      */
     holdTimer: ReturnType<typeof setTimeout> | null;
   };
@@ -181,8 +181,8 @@ export type BusTransportTableView = {
  * way `getBusState` did: `get` creates a bus's state on first use, `peek`
  * does not (for `describeState`, a pure read). Every module that iterates
  * buses iterates THIS table, so the order every per-bus loop runs in —
- * `stopAll`, a disable's `cancelDisabled`, the session-change clear, both passes of
- * `endFires` — is one insertion order, and never drifts between two maps:
+ * `stopAll`, a disable's `cancelDisabled`, a context-change clear and the
+ * pause cut, both passes of `endFires` — is one insertion order, and never drifts between two maps:
  * that order decides which bus's `onSettled` runs and which bus drains
  * first. Playback is handed it as a `TransportTable`, everyone else as a
  * `BusTableView`. The queue factory comes from the scheduler, whose queues
@@ -263,10 +263,12 @@ export type ActiveFire = {
    */
   event: SimEventOf<SimEventName> | null;
   /**
-   * The engine's `sessionGeneration` when this fire took the bus (issue
-   * #1185). An interrupt that cuts it in a later session does not stash it.
+   * The scheduler's `contextGeneration` when this fire took the bus (issue
+   * #1185, every context edge since #1759). An interrupt that cuts it after
+   * a later context change does not stash it, unless the only changes since
+   * are live-view exits and its contract sets `keepOnLiveViewExit`.
    */
-  sessionGeneration: number;
+  contextGeneration: number;
   /**
    * When this fire was due (issue #1681, see `WaitingFire.dueAt`): the
    * replay's own when it came off the queue, else the moment it was offered

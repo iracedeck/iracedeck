@@ -42,7 +42,9 @@
  * within the family. `weight: WEIGHT.CHATTER` + `queueable: true` rather than a
  * high weight: the race is over by the time it fires, so cutting an in-flight
  * clip to deliver the result would feel jarring; defer-and-replay matches the
- * moment.
+ * moment. `keepOnLiveViewExit` (issue #1759) keeps that waiting result when
+ * the driver gets out of the car before it is spoken: a live-view exit drops
+ * every other waiting line, but the result stays true in the garage.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import type { DriverNameGroup } from "@iracedeck/callout-script";
@@ -236,6 +238,11 @@ export function buildRaceEndContract(getSnapshot: RaceFinishedSnapshotResolver):
     base: "voice/{voice}",
     weight: WEIGHT.CHATTER,
     queueable: true,
+    // The result is decided once the flag falls, and climbing out of the car
+    // while the line ahead of it (the checkered-flag call) is still being
+    // said does not make it false: it survives the live-view exit and plays
+    // after that line (issue #1759).
+    keepOnLiveViewExit: true,
     family: "race-end",
     description:
       "You take the checkered flag and cross the line in a race, and your final position (your class position in a multi-class race) is known.",

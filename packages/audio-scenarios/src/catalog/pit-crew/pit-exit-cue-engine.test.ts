@@ -78,6 +78,19 @@ function exitPitRoad(telemetry: unknown = { IsOnTrack: true, IsReplayPlaying: fa
   publishExited(telemetry);
 }
 
+/**
+ * Publish `sim.pauseChanged` (issue #1759) through the recording fake. The
+ * fake's handler type is this file's event; the engine's pause handler reads
+ * only `data`.
+ */
+function setPaused(to: boolean): void {
+  const event = { event: "sim.pauseChanged", timestamp: 0, telemetry: null, data: { from: !to, to } };
+
+  for (const handler of Array.from(handlers.get("sim.pauseChanged") ?? [])) {
+    handler(event as unknown as SimEventOf<"pitLane.exited">);
+  }
+}
+
 let masterEnabled = true;
 let cueEnabled = true;
 
@@ -139,7 +152,7 @@ describe("pit exit cue engine", () => {
       exitPitRoad();
 
       expect(logger.info).toHaveBeenCalledWith("Pit exit cue played");
-      expect(readPitExitCueDebugState()).toEqual({ registered: true, lastOutcome: "played" });
+      expect(readPitExitCueDebugState()).toEqual({ registered: true, lastOutcome: "played", simPaused: false });
     });
   });
 
@@ -280,11 +293,74 @@ describe("pit exit cue engine", () => {
     });
   });
 
+  // Issue #1759: the sim's clock stopped.
+  describe("a paused sim", () => {
+    it("stops the Cue channel on the pause edge, so a beep sounding then is cut", () => {
+      register();
+      exitPitRoad();
+
+      setPaused(true);
+
+      expect(hoisted.audio.stopChannel).toHaveBeenCalledExactlyOnceWith(AudioChannel.Cue);
+      expect(readPitExitCueDebugState().simPaused).toBe(true);
+    });
+
+    it("a pit exit while paused plays nothing and says why", () => {
+      register();
+      setPaused(true);
+
+      exitPitRoad();
+
+      expect(hoisted.audio.playOnChannel).not.toHaveBeenCalled();
+      expect(readPitExitCueDebugState().lastOutcome).toBe("sim-paused");
+      expect(logger.debug).toHaveBeenCalledWith("Pit exit cue skipped: the sim is paused");
+    });
+
+    it("plays again on the first pit exit after the resume", () => {
+      register();
+      setPaused(true);
+      setPaused(false);
+
+      exitPitRoad();
+
+      expect(hoisted.audio.playOnChannel).toHaveBeenCalledExactlyOnceWith(AudioChannel.Cue, PIT_EXIT_CLIP);
+      expect(readPitExitCueDebugState()).toEqual({ registered: true, lastOutcome: "played", simPaused: false });
+    });
+
+    it("a resume, or a repeated pause, stops nothing more", () => {
+      register();
+      setPaused(false);
+      setPaused(true);
+      setPaused(true);
+
+      expect(hoisted.audio.stopChannel).toHaveBeenCalledTimes(1);
+    });
+
+    it("a stop that throws does not escape the handler, and the cue stays paused", () => {
+      register();
+      hoisted.getAudio.mockImplementation(() => {
+        throw new Error("Audio service not initialized");
+      });
+
+      expect(() => setPaused(true)).not.toThrow();
+      expect(logger.debug).toHaveBeenCalledWith(expect.stringContaining("Pit exit cue stop failed"));
+      expect(readPitExitCueDebugState().simPaused).toBe(true);
+    });
+
+    it("a reset clears the flag", () => {
+      register();
+      setPaused(true);
+      _resetPitExitCueEngine();
+
+      expect(readPitExitCueDebugState().simPaused).toBe(false);
+    });
+  });
+
   describe("registration", () => {
-    it("subscribes to pitLane.exited only", () => {
+    it("subscribes to pitLane.exited and sim.pauseChanged only", () => {
       register();
 
-      expect([...handlers.keys()]).toEqual(["pitLane.exited"]);
+      expect([...handlers.keys()]).toEqual(["pitLane.exited", "sim.pauseChanged"]);
     });
 
     it("throws when re-registered with a different bus", () => {
@@ -304,13 +380,13 @@ describe("pit exit cue engine", () => {
     });
 
     it("reads as unregistered with no outcome before registration and after a reset", () => {
-      expect(readPitExitCueDebugState()).toEqual({ registered: false, lastOutcome: null });
+      expect(readPitExitCueDebugState()).toEqual({ registered: false, lastOutcome: null, simPaused: false });
 
       register();
       exitPitRoad();
       _resetPitExitCueEngine();
 
-      expect(readPitExitCueDebugState()).toEqual({ registered: false, lastOutcome: null });
+      expect(readPitExitCueDebugState()).toEqual({ registered: false, lastOutcome: null, simPaused: false });
     });
   });
 });

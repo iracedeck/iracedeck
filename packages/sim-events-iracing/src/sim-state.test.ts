@@ -10,6 +10,7 @@
 import { _resetEventBus, getEventBus, initializeEventBus, type SimEventOf } from "@iracedeck/event-bus";
 import {
   Flags,
+  initialPauseState,
   initialReplayState,
   IRSDK_UNLIMITED_LAPS,
   IRSDK_UNLIMITED_TIME,
@@ -97,6 +98,9 @@ function createMockController(): MockController {
     },
     getSessionInfo: () => sessionInfo,
     getReplayState: (nowMs: number = Date.now()) => replayState.read(nowMs),
+    // The translator's pause listener (#1759): registered, never told here.
+    onPauseChange: () => () => undefined,
+    getPauseState: () => ({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null }),
     noteReplayLeftForLive: (nowMs: number = Date.now()) => replayState.noteLeftForLive(nowMs),
   } as unknown as MockController;
 
@@ -272,6 +276,7 @@ function parts(overrides: Partial<SimStateParts> = {}): SimStateParts {
   return {
     telemetry: null,
     replay: initialReplayState(),
+    pause: initialPauseState(),
     fuel: fuelParts({ stats: { lastLap: null, avg: null, avgLapTime: null, samples: 0 } }),
     order: { positions: null, player: null, startingGrid: null, raceFinish: null },
     gaps: null,
@@ -290,6 +295,8 @@ function parts(overrides: Partial<SimStateParts> = {}): SimStateParts {
     state: createInitialState(),
     instance: {
       lastTickInReplay: false,
+      simPaused: false,
+      liveViewLeft: false,
       lastObservedSessionNum: null,
       lastObservedSubSessionId: null,
       firstOnTrackSeeded: false,
@@ -1649,7 +1656,13 @@ describe("simStateHeadline", () => {
       simStateHeadline({
         initialized: true,
         curatedError: "driver info is broken",
-        raw: { state: createInitialState(), instance: parts().instance, replay: null, replayRecorder: null },
+        raw: {
+          state: createInitialState(),
+          instance: parts().instance,
+          replay: null,
+          pause: null,
+          replayRecorder: null,
+        },
       }),
     ).toEqual([
       ["Sim state", "figures unavailable (driver info is broken); the raw state is in the JSON file"],

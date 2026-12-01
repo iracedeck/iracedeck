@@ -130,6 +130,7 @@ import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 
 import { getScenarioEngine, isAudioScenariosInitialized } from "../../interpreter.js";
 import type { DevelopmentFeature } from "../../reference/pack-reference.js";
+import { registerBackgroundTestPauseStop } from "./background-test.js";
 import {
   buildCautionContracts,
   type CautionEpisodeResolver,
@@ -1320,6 +1321,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
     getMasterEnabled: d.getRadarMasterEnabled,
     getLatestTelemetry: d.getLatestTelemetry,
     getSessionClass: d.getSessionClass,
+    logger,
   });
 
   registerPitSpeedingEngine(bus, {
@@ -1352,6 +1354,11 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
     getSessionClass: d.getSessionClass,
     logger,
   });
+
+  // The Background Test's built-in frame plays outside the engine, so it ends
+  // itself at the pause edge (#1759); its subscription, like the engines',
+  // lives as long as the process.
+  registerBackgroundTestPauseStop(bus);
 
   const engine = getScenarioEngine();
 

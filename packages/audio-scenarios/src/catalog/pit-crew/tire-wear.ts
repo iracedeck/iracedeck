@@ -342,6 +342,11 @@ const TIRE_WEAR_REPORT: ScenarioContract = {
   // The stint summary the driver pitted to hear, true until the next stop:
   // it waits out a busy exit rather than the engine's default (issue #1185).
   maxQueueWaitMs: 30_000,
+  // A finished result: the stint's readings, true until the next stop, so a
+  // report still waiting when the driver gets out of the car is kept through
+  // the live-view exit rather than dropped with the lines about the live car
+  // (issue #1759).
+  keepOnLiveViewExit: true,
   family: "tire-wear",
 };
 

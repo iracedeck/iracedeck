@@ -26,7 +26,9 @@
  * co-occur on one tick, so it is conservative — a pair the sim could never
  * produce together is still reported if its stages are in the wrong order —
  * and it cannot see inside one stage, so a stage that emits both events fails
- * closed. A `handleDisconnect` teardown is not a tick and is not listed.
+ * closed. A `handleDisconnect` teardown is not a tick and is not listed, and
+ * neither is `sim.pauseChanged` (#1759), which the translator publishes from
+ * the controller's pause listener, between ticks.
  */
 import type { SimEventName } from "@iracedeck/event-bus";
 
@@ -119,6 +121,16 @@ const TEARDOWN_EVENTS = [
  * nothing (`diffTireTemps`, `diffFuelLaps`) are not listed.
  */
 export const TICK_ORDER: readonly TickStage[] = [
+  // The live view left (#1759): first in its tick, on the tick the replay
+  // guard's entry runs, so a line a pre-guard event below fires on that tick
+  // queues after the scenario engine's live-view clear, and what reacts to
+  // the entry teardown already knows the view was left.
+  {
+    stage: "sim.liveViewChanged (live view left)",
+    source: "translator.ts",
+    via: "direct",
+    events: ["sim.liveViewChanged"],
+  },
   // Pre-guard, published directly.
   { stage: "session.changed (fresh connect)", source: "translator.ts", via: "direct", events: ["session.changed"] },
   // `resetPerSessionState` runs the teardown before the session-change publish.
@@ -131,12 +143,20 @@ export const TICK_ORDER: readonly TickStage[] = [
   { stage: "session.changed (session change)", source: "translator.ts", via: "direct", events: ["session.changed"] },
   { stage: "diffStartCountdown", source: "diff/start-lights.ts", via: "direct", events: START_COUNTDOWN_EVENTS },
   { stage: "diffFirstOnTrack", source: "translator.ts", via: "direct", events: ["driver.firstOnTrack"] },
-  // The replay guard's entry edge; the tick returns right after it.
+  // The replay guard's entry teardown; the tick returns right after it.
   {
     stage: "publishActiveStateTeardown (replay entry)",
     source: "translator.ts",
     via: "direct",
     events: TEARDOWN_EVENTS,
+  },
+  // The replay guard's exit edge (#1759): published at the exit wipe, on the
+  // first live tick, ahead of that tick's live batch.
+  {
+    stage: "sim.liveViewChanged (live view returned)",
+    source: "translator.ts",
+    via: "direct",
+    events: ["sim.liveViewChanged"],
   },
   // Live diffs: queued in `pending`, flushed in call order at the end of the tick.
   { stage: "diffLifecycle", source: "diff/lifecycle.ts", via: "pending", events: LIFECYCLE_EVENTS },

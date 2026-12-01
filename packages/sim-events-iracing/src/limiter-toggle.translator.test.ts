@@ -53,6 +53,9 @@ function createMockController(): MockController {
     },
     getSessionInfo: () => null,
     getReplayState: (nowMs: number = Date.now()) => replayState.read(nowMs),
+    // The translator's pause listener (#1759): registered, never told here.
+    onPauseChange: () => () => undefined,
+    getPauseState: () => ({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null }),
     noteReplayLeftForLive: (nowMs: number = Date.now()) => replayState.noteLeftForLive(nowMs),
   } as unknown as MockController;
 

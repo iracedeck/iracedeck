@@ -49,6 +49,19 @@
  * 1–10 s via the `spotterStillThereSeconds` global setting). It reads
  * `getTrackDirection()` to swap road (left/right) terminology for oval
  * (inside/outside) terminology.
+ *
+ * Two sim edges reach it on the bus (issue #1759). **A pause**
+ * (`sim.pauseChanged → true`) freezes the still-there loop and the → clear
+ * confirmation poll and keeps everything else: the state, the pending clear
+ * with the poll time it had counted, and the focus floor, since the car is
+ * still alongside on the frozen screen. Nothing fires while paused. The
+ * resume restarts the loop, its first reminder one interval later, when the
+ * state is not clear, and the poll where it stopped. **Leaving the live view**
+ * (`sim.liveViewChanged → true`, a replay opened or the driver out of the car)
+ * clears the spotter without a "Clear.": loop, poll and floor go, as at a
+ * pit-road suppression. The translator publishes that edge before its
+ * teardown's `radar.changed → clear`, which then finds the spotter clear and
+ * says nothing.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import type { IEventBus, RadarState, SessionClass, SimEventOf } from "@iracedeck/event-bus";
@@ -254,6 +267,11 @@ let registeredBus: IEventBus | null = null;
 /** The `pool:spotter/<base>` reference the next fire's `{{spotterClip}}` resolves to. */
 let pendingSpotterClip = "";
 const stillTherePick: BasePick = { bases: STILL_THERE_BASES, lastIndex: -1 };
+/**
+ * The sim's clock has stopped (issue #1759), from `sim.pauseChanged` alone:
+ * the two timers are frozen and no line fires while it is set.
+ */
+let simPaused = false;
 
 /** Permissive defaults until a plugin wires real accessors via registerSpotterEngine. */
 const DEFAULT_DEPS: SpotterDeps = {
@@ -409,14 +427,28 @@ function pickNoRepeat(pick: BasePick): string {
 
 // ─── Firing + focus + loop ───────────────────────────────────────────────────
 
+/**
+ * A paused sim fires nothing (issue #1759). The scheduler refuses every fire
+ * while paused too; this engine keeps its own flag rather than lean on that.
+ */
+function refusedWhilePaused(base: string): boolean {
+  if (simPaused) deps.logger?.debug(`Spotter line ${base} skipped: the sim is paused`);
+
+  return simPaused;
+}
+
 /** Fire a car-presence transition call at PROXIMITY — always heard, cuts anything (#867). */
 function fireCallClip(base: string): void {
+  if (refusedWhilePaused(base)) return;
+
   pendingSpotterClip = spotterRef(base);
   getScenarioEngine().fire(SPOTTER_CALL_SCENARIO_ID);
 }
 
 /** Fire an informational line ("Clear.", still-there) at SAFETY — never cuts a CRITICAL line. */
 function fireInfoClip(base: string): void {
+  if (refusedWhilePaused(base)) return;
+
   pendingSpotterClip = spotterRef(base);
   getScenarioEngine().fire(SPOTTER_INFO_SCENARIO_ID);
 }
@@ -465,8 +497,12 @@ function loopIntervalMs(): number {
   return Number.isFinite(ms) && ms > 0 ? ms : SPOTTER_STILL_THERE_DEFAULT_MS;
 }
 
+/** (Re)start the still-there loop, its first reminder one interval away; frozen while paused (#1759). */
 function startLoop(): void {
   resetLoopTimer();
+
+  if (simPaused) return;
+
   loopTimer = setTimeout(tick, loopIntervalMs());
 }
 
@@ -551,7 +587,7 @@ function clearPollTick(): void {
     return;
   }
 
-  clearPollTimer = setTimeout(clearPollTick, SPOTTER_CLEAR_POLL_MS);
+  startClearPoll();
 }
 
 /**
@@ -571,6 +607,15 @@ function beginPendingClear(): void {
 
   abandonPendingClear();
   pendingClear = { baselineGap: baseline, elapsedMs: 0 };
+  startClearPoll();
+}
+
+/** Schedule the next → clear poll; frozen while paused, the resume schedules it (#1759). */
+function startClearPoll(): void {
+  stopClearPoll();
+
+  if (simPaused) return;
+
   clearPollTimer = setTimeout(clearPollTick, SPOTTER_CLEAR_POLL_MS);
 }
 
@@ -682,6 +727,48 @@ function handleRadarChanged(ev: SimEventOf<"radar.changed">): void {
   state = to;
 }
 
+// ─── Sim edges (issue #1759) ─────────────────────────────────────────────────
+
+/**
+ * `sim.pauseChanged`. The pause freezes both timers and keeps the state, the
+ * pending clear (its `elapsedMs` is the poll time counted, so it resumes where
+ * it stopped) and the focus floor. The resume restarts the loop when a car is
+ * alongside, its first reminder one interval away, and the poll when a clear
+ * was pending; each re-checks the live suppression when it runs.
+ */
+function handlePauseChanged(ev: SimEventOf<"sim.pauseChanged">): void {
+  if (ev.data.to === simPaused) return;
+
+  simPaused = ev.data.to;
+
+  if (simPaused) {
+    resetLoopTimer();
+    stopClearPoll();
+
+    return;
+  }
+
+  if (pendingClear !== null) startClearPoll();
+
+  if (state !== "clear") startLoop();
+}
+
+/**
+ * `sim.liveViewChanged`. Leaving the live view clears the spotter without a
+ * "Clear." call, as a pit-road suppression does; the teardown's
+ * `radar.changed → clear` that follows then finds it clear. The return does
+ * nothing: the next `radar.changed` starts afresh.
+ */
+function handleLiveViewChanged(ev: SimEventOf<"sim.liveViewChanged">): void {
+  if (!ev.data.to) return;
+
+  if (state !== "clear" || pendingClear !== null) {
+    deps.logger?.debug("Spotter cleared without a call: the live view was left");
+  }
+
+  forceClear();
+}
+
 // ─── Public surface ──────────────────────────────────────────────────────────
 
 /**
@@ -725,6 +812,8 @@ export function registerSpotterEngine(bus: IEventBus, nextDeps: SpotterDeps): vo
 
   registeredBus = bus;
   bus.subscribe("radar.changed", handleRadarChanged);
+  bus.subscribe("sim.pauseChanged", handlePauseChanged);
+  bus.subscribe("sim.liveViewChanged", handleLiveViewChanged);
 }
 
 /** @internal Exported for test isolation only. */
@@ -735,6 +824,7 @@ export function _resetSpotterEngine(): void {
   registeredBus = null;
   pendingSpotterClip = "";
   stillTherePick.lastIndex = -1;
+  simPaused = false;
   deps = DEFAULT_DEPS;
 }
 
@@ -746,7 +836,8 @@ export function _resetSpotterEngine(): void {
  * `pool:spotter/<base>` reference as `pendingSpotterClip`, and the still-there
  * line pick by its last index alone (the take within a line is the pool
  * store's); `deps` is closures and is left out. The focus floor the spotter
- * holds is the engine's to report (`describeState`).
+ * holds is the engine's to report (`describeState`). `simPaused` is this
+ * engine's own view of `sim.pauseChanged` (issue #1759).
  */
 export function readSpotterDebugState(): {
   registered: boolean;
@@ -756,6 +847,7 @@ export function readSpotterDebugState(): {
   pendingClear: { baselineGap: number; elapsedMs: number } | null;
   pendingSpotterClip: string;
   stillTherePick: { lastIndex: number };
+  simPaused: boolean;
 } {
   return {
     registered: registeredBus !== null,
@@ -765,5 +857,6 @@ export function readSpotterDebugState(): {
     pendingClear,
     pendingSpotterClip,
     stillTherePick: { lastIndex: stillTherePick.lastIndex },
+    simPaused,
   };
 }

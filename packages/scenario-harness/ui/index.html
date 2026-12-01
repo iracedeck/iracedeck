@@ -25,6 +25,10 @@
         <button id="tick-once">Tick Now</button>
       </div>
       <div class="topbar-group">
+        <button id="sim-pause" title="Hold the mock's SessionTick while it keeps ticking, as a paused iRacing does. The real pause rule reads it as paused after 500 ms of ticks, so keep the tick loop running and the mock connected. Resume sim lets it advance again.">Pause sim</button>
+        <span class="sim-paused-status" id="sim-paused-status">sim running</span>
+      </div>
+      <div class="topbar-group">
         <span class="event-count">events: <span id="event-count">0</span></span>
         <button id="clear-log">Clear log</button>
         <button id="audio-refresh" title="Reprocess audio-assets through the radio filter and reload from disk. Use after re-cutting TTS clips.">Reload audio</button>

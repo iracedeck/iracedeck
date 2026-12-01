@@ -1,5 +1,6 @@
 import type { IEventBus } from "@iracedeck/event-bus";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
+import type { ILogger } from "@iracedeck/logger";
 import { classifySession } from "@iracedeck/sim-events-iracing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,6 +9,7 @@ import {
   getRadarVisualState,
   playRadarTest,
   type RadarDeps,
+  readRadarDebugState,
   registerRadarEngine,
   setRadarEnabled,
   subscribeRadarVisualState,
@@ -46,6 +48,14 @@ const hoisted = await vi.hoisted(async () => {
 
     for (const h of Array.from(set)) h({ event: "radar.changed", data: { from, to } });
   };
+  // `sim.pauseChanged` (issue #1759): `true` when the sim's clock stops.
+  const publishPause = (to: boolean): void => {
+    const set = busHandlers.get("sim.pauseChanged");
+
+    if (!set) return;
+
+    for (const h of Array.from(set)) h({ event: "sim.pauseChanged", data: { from: !to, to } });
+  };
 
   const getLatestTelemetry = vi.fn<() => { OnPitRoad?: boolean } | null>();
   const rawSessionType = vi.fn<() => string>();
@@ -60,6 +70,7 @@ const hoisted = await vi.hoisted(async () => {
     subscribe,
     bus,
     publishRadar,
+    publishPause,
     getLatestTelemetry,
     rawSessionType,
   };
@@ -85,6 +96,13 @@ function radarDeps(overrides: Partial<RadarDeps> = {}): RadarDeps {
 
 const RADAR_CHANNEL = 3;
 
+/**
+ * Runs the microtasks queued so far: the resume's restart (issue #1759) runs
+ * in one, once the publish that told it has finished. Fake timers leave
+ * `queueMicrotask` real.
+ */
+const flushMicrotasks = (): Promise<void> => Promise.resolve();
+
 beforeEach(() => {
   vi.useFakeTimers();
   hoisted.playOnChannel.mockClear();
@@ -96,6 +114,9 @@ beforeEach(() => {
   hoisted.getLatestTelemetry.mockReturnValue({ OnPitRoad: false });
   hoisted.rawSessionType.mockReset();
   hoisted.rawSessionType.mockReturnValue("Race");
+  // A case that takes the audio service down for its whole run sets its own
+  // implementation; every other case gets the fake back.
+  hoisted.getAudio.mockImplementation(() => hoisted.audio);
 });
 
 afterEach(() => {
@@ -104,12 +125,13 @@ afterEach(() => {
 });
 
 describe("registerRadarEngine", () => {
-  it("subscribes to radar.changed exactly once, even if called twice", () => {
+  it("subscribes to radar.changed and sim.pauseChanged exactly once each, even if called twice", () => {
     registerRadarEngine(hoisted.bus, radarDeps());
     registerRadarEngine(hoisted.bus, radarDeps());
 
-    expect(hoisted.subscribe).toHaveBeenCalledTimes(1);
+    expect(hoisted.subscribe).toHaveBeenCalledTimes(2);
     expect(hoisted.subscribe).toHaveBeenCalledWith("radar.changed", expect.any(Function));
+    expect(hoisted.subscribe).toHaveBeenCalledWith("sim.pauseChanged", expect.any(Function));
   });
 
   it("throws when re-registered with a different bus instance", () => {
@@ -133,7 +155,7 @@ describe("registerRadarEngine", () => {
     hoisted.publishRadar("left");
 
     expect(hoisted.playOnChannel).toHaveBeenCalledWith(RADAR_CHANNEL, "sfx/radar/IRD-radar-left.mp3");
-    expect(hoisted.subscribe).toHaveBeenCalledTimes(1);
+    expect(hoisted.subscribe).toHaveBeenCalledTimes(2);
   });
 
   it("a rejected different-bus registration leaves the deps as they were", () => {
@@ -595,5 +617,399 @@ describe("subscribeRadarVisualState", () => {
     hoisted.publishRadar("left", "left");
 
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Issue #1759: the sim's clock stopped. The pause silences the loop and any
+// test preview, the frozen state stays on the key, and the resume brings the
+// loop back for a state a fresh `radar.changed` would still sound.
+describe("sim.pauseChanged", () => {
+  it("a pause stops the loop and the channel and keeps visualState", () => {
+    registerRadarEngine(hoisted.bus, radarDeps());
+    setRadarEnabled(true);
+    hoisted.publishRadar("left");
+    const listener = vi.fn();
+    subscribeRadarVisualState(listener);
+
+    hoisted.publishPause(true);
+
+    expect(hoisted.stopChannel).toHaveBeenCalledWith(RADAR_CHANNEL);
+    expect(getRadarVisualState()).toBe("left");
+    expect(listener).not.toHaveBeenCalled();
+    expect(readRadarDebugState()).toMatchObject({ ticking: false, simPaused: true, visualState: "left" });
+
+    hoisted.playOnChannel.mockClear();
+    vi.advanceTimersByTime(5000);
+    expect(hoisted.playOnChannel).not.toHaveBeenCalled();
+  });
+
+  it("a pause before the audio service is up stops the loop and sets the flag, logging the failed stop at debug", () => {
+    const debug = vi.fn();
+    const logger = { debug } as unknown as ILogger;
+    registerRadarEngine(hoisted.bus, radarDeps({ logger }));
+    setRadarEnabled(true);
+    hoisted.publishRadar("left");
+    expect(readRadarDebugState().ticking).toBe(true);
+    hoisted.getAudio.mockImplementationOnce(() => {
+      throw new Error("audio service not initialised");
+    });
+
+    expect(() => hoisted.publishPause(true)).not.toThrow();
+
+    expect(readRadarDebugState()).toMatchObject({ ticking: false, simPaused: true, visualState: "left" });
+    expect(debug).toHaveBeenCalledWith("Radar stop on pause failed: Error: audio service not initialised");
+    hoisted.playOnChannel.mockClear();
+    vi.advanceTimersByTime(2000);
+    expect(hoisted.playOnChannel).not.toHaveBeenCalled();
+  });
+
+  it("a pause with the radar disabled still stops the channel and sets the flag", () => {
+    registerRadarEngine(hoisted.bus, radarDeps());
+
+    hoisted.publishPause(true);
+
+    expect(hoisted.stopChannel).toHaveBeenCalledWith(RADAR_CHANNEL);
+    expect(readRadarDebugState()).toMatchObject({ enabled: false, simPaused: true });
+  });
+
+  it("a pause aborts a running test preview, as a disable does", () => {
+    registerRadarEngine(hoisted.bus, radarDeps());
+    playRadarTest();
+    expect(hoisted.playOnChannel).toHaveBeenCalledTimes(1);
+    const firstClipDone = hoisted.onChannelComplete.mock.calls.at(-1)?.[1] as () => void;
+    const generation = readRadarDebugState().testSequenceGeneration;
+
+    hoisted.publishPause(true);
+
+    expect(hoisted.stopChannel).toHaveBeenCalledWith(RADAR_CHANNEL);
+    expect(readRadarDebugState()).toMatchObject({
+      testSequenceInFlight: false,
+      testSequenceGeneration: generation + 1,
+    });
+
+    // The aborted preview's completion is inert: no next clip.
+    firstClipDone();
+    vi.advanceTimersByTime(1000);
+    expect(hoisted.playOnChannel).toHaveBeenCalledTimes(1);
+  });
+
+  it("a Test press while paused plays, and its end does not restart the live loop", () => {
+    registerRadarEngine(hoisted.bus, radarDeps());
+    setRadarEnabled(true);
+    hoisted.publishRadar("left");
+    hoisted.publishPause(true);
+    hoisted.playOnChannel.mockClear();
+
+    playRadarTest();
+    expect(hoisted.playOnChannel).toHaveBeenCalledTimes(1);
+
+    for (let i = 0; i < 3; i++) {
+      const cb = hoisted.onChannelComplete.mock.calls.at(-1)?.[1] as () => void;
+      cb();
+      vi.advanceTimersByTime(250);
+    }
+
+    // The three preview clips, and no live tick after them.
+    expect(hoisted.playOnChannel).toHaveBeenCalledTimes(3);
+    vi.advanceTimersByTime(2000);
+    expect(hoisted.playOnChannel).toHaveBeenCalledTimes(3);
+  });
+
+  it("a radar.changed while paused updates the state and plays nothing", () => {
+    registerRadarEngine(hoisted.bus, radarDeps());
+    setRadarEnabled(true);
+    hoisted.publishPause(true);
+
+    hoisted.publishRadar("right");
+
+    expect(getRadarVisualState()).toBe("right");
+    vi.advanceTimersByTime(2000);
+    expect(hoisted.playOnChannel).not.toHaveBeenCalled();
+  });
+
+  it("the resume restarts the loop for a non-clear state, once the publish has finished", async () => {
+    registerRadarEngine(hoisted.bus, radarDeps());
+    setRadarEnabled(true);
+    hoisted.publishRadar("two-left");
+    hoisted.publishPause(true);
+    vi.advanceTimersByTime(3000);
+    hoisted.playOnChannel.mockClear();
+
+    hoisted.publishPause(false);
+    await flushMicrotasks();
+
+    expect(hoisted.playOnChannel).toHaveBeenCalledTimes(1);
+    expect(hoisted.playOnChannel).toHaveBeenCalledWith(RADAR_CHANNEL, "sfx/radar/IRD-radar-left.mp3");
+    vi.advanceTimersByTime(180);
+    expect(hoisted.playOnChannel).toHaveBeenCalledTimes(2);
+    expect(readRadarDebugState()).toMatchObject({ ticking: true, simPaused: false });
+  });
+
+  it("a disconnect while paused plays nothing: the teardown's clear in the same run wins over the resume", async () => {
+    // The controller tells "running" before `connection-lost`, and the
+    // translator's disconnect teardown then publishes `radar.changed → clear`,
+    // all in one synchronous run.
+    registerRadarEngine(hoisted.bus, radarDeps());
+    setRadarEnabled(true);
+    hoisted.publishRadar("left");
+    hoisted.publishPause(true);
+    hoisted.playOnChannel.mockClear();
+
+    hoisted.publishPause(false);
+    hoisted.publishRadar("clear", "left");
+    await flushMicrotasks();
+    vi.advanceTimersByTime(2000);
+
+    expect(hoisted.playOnChannel).not.toHaveBeenCalled();
+    expect(getRadarVisualState()).toBe("clear");
+    expect(readRadarDebugState()).toMatchObject({ ticking: false, simPaused: false });
+  });
+
+  it("a resume whose tick moves the car plays the new state once, not twice", async () => {
+    // The advancing tick's `radar.changed` comes after the resume, in the same
+    // run, and starts the loop itself.
+    registerRadarEngine(hoisted.bus, radarDeps());
+    setRadarEnabled(true);
+    hoisted.publishRadar("left");
+    hoisted.publishPause(true);
+    hoisted.playOnChannel.mockClear();
+
+    hoisted.publishPause(false);
+    hoisted.publishRadar("right", "left");
+    await flushMicrotasks();
+
+    expect(hoisted.playOnChannel.mock.calls).toEqual([[RADAR_CHANNEL, "sfx/radar/IRD-radar-right.mp3"]]);
+    vi.advanceTimersByTime(250);
+    expect(hoisted.playOnChannel).toHaveBeenCalledTimes(2);
+  });
+
+  it("a pause again in the same run leaves the resume's restart inert", async () => {
+    registerRadarEngine(hoisted.bus, radarDeps());
+    setRadarEnabled(true);
+    hoisted.publishRadar("left");
+    hoisted.publishPause(true);
+    hoisted.playOnChannel.mockClear();
+
+    hoisted.publishPause(false);
+    hoisted.publishPause(true);
+    await flushMicrotasks();
+    vi.advanceTimersByTime(2000);
+
+    expect(hoisted.playOnChannel).not.toHaveBeenCalled();
+    expect(readRadarDebugState()).toMatchObject({ ticking: false, simPaused: true });
+  });
+
+  it("a restart that fails before the audio service is up is caught and logged at debug", async () => {
+    const debug = vi.fn();
+    registerRadarEngine(hoisted.bus, radarDeps({ logger: { debug } as unknown as ILogger }));
+    setRadarEnabled(true);
+    hoisted.publishRadar("left");
+    hoisted.publishPause(true);
+    hoisted.getAudio.mockImplementationOnce(() => {
+      throw new Error("audio service not initialised");
+    });
+
+    hoisted.publishPause(false);
+    await flushMicrotasks();
+
+    expect(debug).toHaveBeenCalledWith("Radar restart on resume failed: Error: audio service not initialised");
+    expect(readRadarDebugState()).toMatchObject({ ticking: false, simPaused: false });
+  });
+
+  it("the resume starts the loop for a state that arrived during the pause", async () => {
+    registerRadarEngine(hoisted.bus, radarDeps());
+    setRadarEnabled(true);
+    hoisted.publishPause(true);
+    hoisted.publishRadar("both");
+
+    hoisted.publishPause(false);
+    await flushMicrotasks();
+
+    expect(hoisted.playOnChannel).toHaveBeenCalledWith(RADAR_CHANNEL, "sfx/radar/IRD-radar-both.mp3");
+  });
+
+  it("the resume plays nothing for a clear state", async () => {
+    registerRadarEngine(hoisted.bus, radarDeps());
+    setRadarEnabled(true);
+    hoisted.publishPause(true);
+
+    hoisted.publishPause(false);
+    await flushMicrotasks();
+    vi.advanceTimersByTime(2000);
+
+    expect(hoisted.playOnChannel).not.toHaveBeenCalled();
+  });
+
+  it("the resume does not restart the loop on pit road, and clears the state as a fresh radar.changed would", async () => {
+    registerRadarEngine(hoisted.bus, radarDeps());
+    setRadarEnabled(true);
+    hoisted.publishRadar("left");
+    hoisted.publishPause(true);
+    hoisted.playOnChannel.mockClear();
+
+    hoisted.getLatestTelemetry.mockReturnValue({ OnPitRoad: true });
+    hoisted.publishPause(false);
+    await flushMicrotasks();
+    vi.advanceTimersByTime(2000);
+
+    expect(hoisted.playOnChannel).not.toHaveBeenCalled();
+    expect(getRadarVisualState()).toBe("clear");
+  });
+
+  it("the resume does not restart the loop with the master off", async () => {
+    let masterOn = true;
+    registerRadarEngine(hoisted.bus, radarDeps({ getMasterEnabled: () => masterOn }));
+    setRadarEnabled(true);
+    hoisted.publishRadar("left");
+    hoisted.publishPause(true);
+    hoisted.playOnChannel.mockClear();
+
+    masterOn = false;
+    hoisted.publishPause(false);
+    await flushMicrotasks();
+    vi.advanceTimersByTime(2000);
+
+    expect(hoisted.playOnChannel).not.toHaveBeenCalled();
+    expect(getRadarVisualState()).toBe("clear");
+  });
+
+  it("the resume does not restart the loop in Lone Qualify", async () => {
+    registerRadarEngine(hoisted.bus, radarDeps());
+    setRadarEnabled(true);
+    hoisted.publishRadar("left");
+    hoisted.publishPause(true);
+    hoisted.playOnChannel.mockClear();
+
+    hoisted.rawSessionType.mockReturnValue("Lone Qualify");
+    hoisted.publishPause(false);
+    await flushMicrotasks();
+    vi.advanceTimersByTime(2000);
+
+    expect(hoisted.playOnChannel).not.toHaveBeenCalled();
+  });
+
+  it("the resume does not start a loop for a radar disabled during the pause", async () => {
+    registerRadarEngine(hoisted.bus, radarDeps());
+    setRadarEnabled(true);
+    hoisted.publishRadar("left");
+    hoisted.publishPause(true);
+    setRadarEnabled(false);
+    hoisted.playOnChannel.mockClear();
+
+    hoisted.publishPause(false);
+    await flushMicrotasks();
+    vi.advanceTimersByTime(2000);
+
+    expect(hoisted.playOnChannel).not.toHaveBeenCalled();
+  });
+
+  it("a resume while a Test preview plays leaves the live loop to the preview's end", async () => {
+    registerRadarEngine(hoisted.bus, radarDeps());
+    setRadarEnabled(true);
+    hoisted.publishRadar("right");
+    hoisted.publishPause(true);
+    playRadarTest();
+    hoisted.playOnChannel.mockClear();
+
+    hoisted.publishPause(false);
+    await flushMicrotasks();
+    // No live tick on top of the preview clip.
+    expect(hoisted.playOnChannel).not.toHaveBeenCalled();
+    expect(readRadarDebugState().ticking).toBe(false);
+
+    for (let i = 0; i < 3; i++) {
+      const cb = hoisted.onChannelComplete.mock.calls.at(-1)?.[1] as () => void;
+      cb();
+      vi.advanceTimersByTime(250);
+    }
+
+    // The preview's own second and third clips, then the live `right` its end
+    // restarts. The preview's `right` alone would not prove the restart.
+    expect(hoisted.playOnChannel.mock.calls).toEqual([
+      [RADAR_CHANNEL, "sfx/radar/IRD-radar-right.mp3"],
+      [RADAR_CHANNEL, "sfx/radar/IRD-radar-both.mp3"],
+      [RADAR_CHANNEL, "sfx/radar/IRD-radar-right.mp3"],
+    ]);
+    expect(readRadarDebugState()).toMatchObject({ ticking: true, testSequenceInFlight: false, visualState: "right" });
+    vi.advanceTimersByTime(250);
+    expect(hoisted.playOnChannel).toHaveBeenCalledTimes(4);
+  });
+
+  /** Where the car is when the sim resumes; `master` is the master gate the case's deps read. */
+  type ResumeWhere = { where: string; leave: (master: { on: boolean }) => void };
+
+  it.each<ResumeWhere>([
+    { where: "on pit road", leave: () => hoisted.getLatestTelemetry.mockReturnValue({ OnPitRoad: true }) },
+    { where: "in Lone Qualify", leave: () => hoisted.rawSessionType.mockReturnValue("Lone Qualify") },
+    {
+      where: "with the master off",
+      leave: (master) => {
+        master.on = false;
+      },
+    },
+  ])("a Test preview that ends after a resume $where plays no live loop and clears the state", async ({ leave }) => {
+    const master = { on: true };
+    registerRadarEngine(hoisted.bus, radarDeps({ getMasterEnabled: () => master.on }));
+    setRadarEnabled(true);
+    hoisted.publishRadar("left");
+    hoisted.publishPause(true);
+    playRadarTest();
+    hoisted.playOnChannel.mockClear();
+
+    leave(master);
+    hoisted.publishPause(false);
+    await flushMicrotasks();
+
+    for (let i = 0; i < 3; i++) {
+      const cb = hoisted.onChannelComplete.mock.calls.at(-1)?.[1] as () => void;
+      cb();
+      vi.advanceTimersByTime(250);
+    }
+
+    // Only the preview's own second and third clips: its end runs the live
+    // checks the resume could not, while the preview held the channel.
+    expect(hoisted.playOnChannel.mock.calls).toEqual([
+      [RADAR_CHANNEL, "sfx/radar/IRD-radar-right.mp3"],
+      [RADAR_CHANNEL, "sfx/radar/IRD-radar-both.mp3"],
+    ]);
+    vi.advanceTimersByTime(2000);
+    expect(hoisted.playOnChannel).toHaveBeenCalledTimes(2);
+    expect(readRadarDebugState()).toMatchObject({ ticking: false, testSequenceInFlight: false, visualState: "clear" });
+  });
+
+  it("a resume on pit road before the audio service is up still clears a state latched while paused", async () => {
+    const debug = vi.fn();
+    registerRadarEngine(hoisted.bus, radarDeps({ logger: { debug } as unknown as ILogger }));
+    setRadarEnabled(true);
+    const listener = vi.fn();
+    subscribeRadarVisualState(listener);
+    hoisted.getAudio.mockImplementation(() => {
+      throw new Error("audio service not initialised");
+    });
+
+    hoisted.publishPause(true);
+    hoisted.publishRadar("left");
+    expect(getRadarVisualState()).toBe("left");
+
+    hoisted.getLatestTelemetry.mockReturnValue({ OnPitRoad: true });
+    hoisted.publishPause(false);
+    await flushMicrotasks();
+
+    expect(getRadarVisualState()).toBe("clear");
+    expect(listener).toHaveBeenLastCalledWith("clear");
+    expect(debug).toHaveBeenCalledWith("Radar stop on clear failed: Error: audio service not initialised");
+    expect(debug).not.toHaveBeenCalledWith(expect.stringContaining("Radar restart on resume failed"));
+    expect(readRadarDebugState()).toMatchObject({ ticking: false, simPaused: false });
+  });
+
+  it("a repeated edge is ignored, and a reset clears the flag", () => {
+    registerRadarEngine(hoisted.bus, radarDeps());
+    hoisted.publishPause(true);
+    hoisted.publishPause(true);
+
+    expect(hoisted.stopChannel).toHaveBeenCalledTimes(1);
+
+    _resetRadarEngine();
+    expect(readRadarDebugState().simPaused).toBe(false);
   });
 });

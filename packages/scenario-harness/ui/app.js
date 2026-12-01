@@ -77,12 +77,28 @@ async function post(path, body) {
 
 // ── Render ────────────────────────────────────────────────────────────────
 
+/**
+ * Whether a Pause sim request is in flight (#1759): one at a time, since a
+ * second click before the answer would read the same `simClockPaused` and ask
+ * for the same state again. Read by `renderTopbar`, so a state broadcast that
+ * lands mid-request cannot enable the button early.
+ */
+let simPauseInFlight = false;
+/** Counts controller broadcasts, so a Pause sim reply older than one is not applied over it. */
+let controllerBroadcasts = 0;
+
 function renderTopbar() {
   if (!state.controller) return;
   $("connected-toggle").checked = state.controller.isConnected;
   $("tick-rate").value = state.controller.tickIntervalMs;
   $("tick-rate-value").textContent = `${state.controller.tickIntervalMs} ms`;
   $("tick-pause").textContent = state.controller.running ? "Pause" : "Resume";
+  // Pause sim (#1759): the button is the control's state, the status beside it
+  // the pause rule's verdict, which follows the control 500 ms of ticks later.
+  $("sim-pause").textContent = state.controller.simClockPaused ? "Resume sim" : "Pause sim";
+  $("sim-pause").disabled = state.controller.sessionClock !== true || simPauseInFlight;
+  $("sim-paused-status").textContent = state.controller.simPaused ? "sim paused" : "sim running";
+  $("sim-paused-status").classList.toggle("paused", state.controller.simPaused === true);
 }
 
 function renderTelemetry() {
@@ -671,6 +687,7 @@ function connectWebSocket() {
       updateAudio(msg);
     } else if (msg.kind === "state") {
       if (msg.section === "controller") {
+        controllerBroadcasts++;
         state.controller = msg.value;
         renderTopbar();
         renderTelemetry();
@@ -1055,6 +1072,31 @@ function wire() {
 
   $("tick-once").addEventListener("click", () => {
     post("/api/tick/once", {}).catch((err) => alert(err.message));
+  });
+
+  // One request at a time (`simPauseInFlight`). The reply sets only the clock
+  // state the button label reads: its `simPaused` is a snapshot from when the
+  // server handled the request, and a later broadcast may already carry the
+  // pause rule's newer verdict.
+  $("sim-pause").addEventListener("click", () => {
+    if (simPauseInFlight) return;
+
+    simPauseInFlight = true;
+    const broadcastsAtSend = controllerBroadcasts;
+    $("sim-pause").disabled = true;
+    post("/api/sim/pause", { paused: state.controller?.simClockPaused !== true })
+      .then((next) => {
+        // A broadcast since the send is newer than this reply: keep it. With no
+        // broadcast (the socket down), the reply is the newest word there is.
+        if (next && state.controller && controllerBroadcasts === broadcastsAtSend) {
+          state.controller = { ...state.controller, simClockPaused: next.simClockPaused };
+        }
+      })
+      .catch((err) => alert(err.message))
+      .finally(() => {
+        simPauseInFlight = false;
+        renderTopbar();
+      });
   });
 
   $("clear-log").addEventListener("click", () => {

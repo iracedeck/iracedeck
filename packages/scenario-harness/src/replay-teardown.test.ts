@@ -202,6 +202,16 @@ describe("a run that failed part-way leaves the next button a live translator (i
     tick: true,
   };
 
+  /**
+   * The live-view edges a replay-mode bracket publishes (issue #1759): leaving
+   * the live view on the tick that first reads the replay, before anything
+   * else that tick publishes, and coming back on the first live tick after the
+   * exit grace. They are the translator stating a fact, not a line the bracket
+   * let slip, so the silence below is everything but these two, in this order.
+   */
+  const LIVE_VIEW_LEFT: Published = { event: "sim.liveViewChanged", data: { from: false, to: true } };
+  const LIVE_VIEW_BACK: Published = { event: "sim.liveViewChanged", data: { from: true, to: false } };
+
   /** Every prefix of a bracketed shortcut's setup after which the mock is still in replay. */
   const IN_REPLAY = BRACKETED.flatMap((s) => {
     const steps = s.telemetrySequence ?? [];
@@ -251,7 +261,7 @@ describe("a run that failed part-way leaves the next button a live translator (i
   const SILENCE_PRESETS = ["hot-lap", "in-pit-stall"] as const;
 
   it.each(IN_REPLAY.flatMap((c) => SILENCE_PRESETS.map((preset) => ({ ...c, preset }))))(
-    "$id: a run that failed after step $prefix from the $preset preset, tick loop paused, announces nothing its bracket arranged",
+    "$id: a run that failed after step $prefix from the $preset preset, tick loop paused, announces nothing its bracket arranged but the live-view edges",
     ({ id, prefix, preset }) => {
       // With the loop paused only a step that asks for a tick is seen. The
       // opening step's tick puts the translator in the replay, so the failed
@@ -264,7 +274,7 @@ describe("a run that failed part-way leaves the next button a live translator (i
       post(controller, shortcut.failedRunTeardownSequence ?? []);
       postLive(controller, [LISTEN]);
 
-      expect(events).toEqual([]);
+      expect(events).toEqual([LIVE_VIEW_LEFT, LIVE_VIEW_BACK]);
     },
   );
 
@@ -363,7 +373,7 @@ describe("a run that failed part-way leaves the next button a live translator (i
       },
     );
 
-    it("after a run that went through, its teardown publishes nothing, and a second press plays the same", () => {
+    it("after a run that went through, its teardown publishes nothing but its bracket's live-view edges, and a second press plays the same", () => {
       const { controller, events } = startTranslator();
 
       postLive(controller, steps);
@@ -374,7 +384,9 @@ describe("a run that failed part-way leaves the next button a live translator (i
 
       postLive(controller, teardown);
 
-      expect(events.slice(run)).toEqual([]);
+      // The closing bracket leaves the live view and comes back (#1759);
+      // nothing a diff decides comes out of it.
+      expect(events.slice(run)).toEqual([LIVE_VIEW_LEFT, LIVE_VIEW_BACK]);
 
       const firstPress = events.splice(0);
 

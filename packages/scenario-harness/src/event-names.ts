@@ -538,6 +538,20 @@ export const EVENT_TEMPLATES = [
     description: "Pit road opened / closed for the player (issue #655) — to=true opened, to=false closed",
     data: { from: false, to: true },
   },
+
+  // ── Sim state (issue #1759) ──
+  {
+    name: "sim.pauseChanged",
+    description:
+      "The sim's clock stopped (to=true) or runs again (to=false), still connected (issue #1759). The translator publishes it from the controller's pause rule (no SessionTick advance for 500 ms); injected, it reaches every audio owner as a real pause would, while the mock's own pause state does not follow",
+    data: { from: false, to: true } satisfies SimEventMap["sim.pauseChanged"]["data"],
+  },
+  {
+    name: "sim.liveViewChanged",
+    description:
+      "The live view of the driver's own car left the screen (to=true: a replay opened, a saved replay loaded, out of the car) or came back (to=false) (issue #1759). The translator publishes it on its replay guard's edges; injected, the translator's own state does not follow",
+    data: { from: false, to: true } satisfies SimEventMap["sim.liveViewChanged"]["data"],
+  },
 ] as const satisfies readonly EventTemplate[];
 
 export const ALL_EVENT_NAMES: readonly SimEventName[] = EVENT_TEMPLATES.map((t) => t.name);

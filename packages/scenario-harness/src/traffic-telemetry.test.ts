@@ -57,15 +57,25 @@ type Loader = NonNullable<SimEventsIracingOptions["loadPitLaneLandmarks"]>;
 const LANDMARKS: Loader = () => trafficPitExitLandmarkSection() as unknown as ReturnType<Loader>;
 
 /**
+ * The sim-state family (issue #1759): `sim.liveViewChanged` on each replay-mode
+ * bracket's two edges, and `sim.pauseChanged`. Every bracket in this file is
+ * the setup's bookkeeping, not the traffic under test, so `events` leaves them
+ * out; `all` keeps them, and the live-view describe below asserts each bracket
+ * kind still publishes them.
+ */
+const isSimState = (event: string): boolean => event.startsWith("sim.");
+
+/**
  * A connected mock SDK in the given session preset (from boot telemetry, as a
  * fresh harness), the real translator over it, and every catalog event but
  * `driver.firstOnTrack` (whichever button first puts the car on track emits
- * that one-shot) recorded from the first seeding tick on.
+ * that one-shot) recorded from the first seeding tick on: in `all`, and in
+ * `events` without the sim-state family.
  */
 function startTranslator(
   sessionPreset: string,
   options: SimEventsIracingOptions = {},
-): { controller: MockSDKController; events: Published[] } {
+): { controller: MockSDKController; events: Published[]; all: Published[] } {
   const controller = new MockSDKController({ onSubscriberError: "rethrow" });
 
   controller.setSessionInfo(readSessionPreset(sessionPreset));
@@ -78,14 +88,21 @@ function startTranslator(
   controller.tickOnce();
 
   const events: Published[] = [];
+  const all: Published[] = [];
 
   for (const name of ALL_EVENT_NAMES) {
     if (name === "driver.firstOnTrack") continue;
 
-    getEventBus().subscribe(name, (ev) => events.push({ event: ev.event, data: ev.data }));
+    getEventBus().subscribe(name, (ev) => {
+      const published = { event: ev.event, data: ev.data };
+
+      all.push(published);
+
+      if (!isSimState(ev.event)) events.push(published);
+    });
   }
 
-  return { controller, events };
+  return { controller, events, all };
 }
 
 /** The steps as the UI runs them with the mock's timer going: patch, tick, then tick through the hold. */
@@ -417,5 +434,63 @@ describe("the pit-exit bus-event buttons (issue #1113)", () => {
     expect(shortcutOf(id).teardownSequence?.[0]).toEqual({ patch: {}, holdMs });
     expect(queueWait).toBeDefined();
     expect(holdMs).toBeGreaterThan(queueWait ?? Number.POSITIVE_INFINITY);
+  });
+});
+
+// Every run above opens with a replay-mode bracket and most hand the car back
+// through another, so `events` leaves the sim-state family out. This pins that
+// each kind of bracket here still publishes the live-view edges, in place:
+// leaving on the tick that opens it, before anything that tick publishes, and
+// back on the first live tick after the exit grace, before the run's own lines.
+describe("the replay-mode brackets publish the live-view edges (issue #1759)", () => {
+  const LEFT: Published = { event: "sim.liveViewChanged", data: { from: false, to: true } };
+  const BACK: Published = { event: "sim.liveViewChanged", data: { from: true, to: false } };
+  const simStateOf = (all: readonly Published[]): Published[] => all.filter((e) => isSimState(e.event));
+
+  it("the rejoin train's opening bracket: left and back, ahead of the bands", () => {
+    const { controller, events, all } = startTranslator("race");
+
+    runSequence(controller, TRAFFIC_REJOIN_SEQUENCE);
+
+    expect(all).toEqual([LEFT, BACK, ...events]);
+    expect(events).toHaveLength(4);
+  });
+
+  it("the rejoin train's closing bracket, its teardown: left and back, and nothing else", () => {
+    const { controller, all } = startTranslator("race");
+
+    runSequence(controller, TRAFFIC_REJOIN_SEQUENCE);
+    all.length = 0;
+    runSequence(controller, TRAFFIC_REJOIN_TEARDOWN);
+
+    expect(all).toEqual([LEFT, BACK]);
+  });
+
+  it("a pit-exit case's two brackets, opening and closing: left and back around the run, the leave ahead of the teardown it causes", () => {
+    const { controller, events, all } = startTranslator("race", { loadPitLaneLandmarks: LANDMARKS });
+
+    runSequence(controller, trafficPitExitSequence(-1));
+
+    expect(simStateOf(all)).toEqual([LEFT, BACK, LEFT, BACK]);
+    // The opening pair comes before the run's first event. The closing
+    // bracket's leave comes before the replay-entry teardown, which ends the
+    // exit episode (`traffic.pitExitEnded`), and the return after it.
+    expect(all.slice(0, 2)).toEqual([LEFT, BACK]);
+    expect(all.slice(-3)).toEqual([LEFT, { event: "traffic.pitExitEnded", data: {} }, BACK]);
+    expect(all.slice(2, -3)).toEqual(events.slice(0, -1));
+  });
+
+  it("a pit-exit bus-event button's setup and teardown brackets: left and back each, and nothing else", () => {
+    const shortcut = SCENARIO_SHORTCUTS.find((s) => s.id === "traffic-pit-exit-traffic");
+    const { controller, all } = startTranslator("race");
+
+    runSequence(controller, shortcut?.telemetrySequence ?? []);
+
+    expect(all).toEqual([LEFT, BACK]);
+
+    all.length = 0;
+    runSequence(controller, shortcut?.teardownSequence ?? []);
+
+    expect(all).toEqual([LEFT, BACK]);
   });
 });

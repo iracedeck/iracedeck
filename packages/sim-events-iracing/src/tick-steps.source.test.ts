@@ -45,12 +45,13 @@ const TRANSLATOR_TICK: readonly TickFunction[] = [
       resolveSessionType: 1,
       classifySessionType: 1,
       "self.logger.info": 4,
-      publish: 3,
-      "Date.now": 3,
+      publish: 5,
+      "Date.now": 5,
       readSessionIdentity: 1,
       resetPerSessionState: 1,
       advanceSessionIdentity: 1,
-      // F2: the replay guard's entry teardown and the wipes.
+      // F2: the replay guard's two live-view edges (#1759, one publish and one
+      // clock read each, counted in the totals above), its entry teardown and the wipes.
       publishActiveStateTeardown: 1,
       wipeStateForReplay: 2,
       // F3: the live half, whose own steps are checked below, inside the flush's `try`.

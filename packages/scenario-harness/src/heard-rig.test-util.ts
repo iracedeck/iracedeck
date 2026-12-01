@@ -131,15 +131,39 @@ export type HeardRig = {
    * The harness as a tester sets it up before pressing: a session preset
    * applied and the mock SDK connected, on its boot telemetry. `ticking: false`
    * is the tick loop paused, where the translator sees only the ticks a step
-   * asks for.
+   * asks for. `sessionInfo` rewrites the preset before the mock gets it, for a
+   * session fact no preset carries (a standing start).
    */
-  boot: (sessionPreset: string, options?: { ticking?: boolean }) => void;
+  boot: (
+    sessionPreset: string,
+    options?: { ticking?: boolean; sessionInfo?: (preset: SessionInfo) => SessionInfo },
+  ) => void;
   /** Steps as the UI posts them and `/api/telemetry` applies them, each held with the mock's timer running. */
   apply: (steps: readonly TelemetryStep[] | undefined) => void;
   /** One event as `/api/bus/publish` publishes it: the mock's current telemetry as the envelope. */
   publish: (event: SimEventName, data?: Record<string, unknown>) => void;
-  /** A press, in the UI's order: the setup sequence, the publish, the teardown — then a listen past the end. */
+  /**
+   * A press, in the UI's order: the setup sequence, the publish (any
+   * `precedingEvents` first, back to back with the event, as
+   * `/api/bus/publish` publishes a batch), the teardown — then a listen past
+   * the end.
+   */
   press: (id: string) => void;
+  /**
+   * The header's **Pause sim** / **Resume sim** (issue #1759): the mock's
+   * session clock held or let run, as `/api/sim/pause` does. The mock keeps
+   * ticking, so the real pause rule decides, on the tick loop's ticks. A
+   * pause still standing when the test ends is ended by the teardown, which
+   * resumes the clock and ticks once, so the engines that outlive the test
+   * are told it.
+   */
+  pauseSim: (paused: boolean) => void;
+  /** Every clip handed to `channel`, in order, named as {@link HeardRig.heard} names them. */
+  playedOn: (channel: AudioChannel) => string[];
+  /** Whether the stand-in device has a clip playing on `channel` right now. */
+  playingOn: (channel: AudioChannel) => boolean;
+  /** Every `stopChannel` call's channel since the last clear, in order. */
+  stopped: () => AudioChannel[];
   /** The Voice channel's clips in order, as paths under the voice's folder without the take number. */
   heard: () => string[];
   /**
@@ -190,6 +214,17 @@ export function useHeardRig(clipMs: ClipDurations): HeardRig {
   });
 
   afterEach(() => {
+    // A pause the test left standing (#1759): the engines and the scheduler
+    // outlive the test, and only a `sim.pauseChanged → false` clears their
+    // pause, which a fresh translator never publishes. So the clock runs
+    // again and one tick reads the advance, while this translator still
+    // listens and tells the resume. A pause still standing after Resume sim
+    // with the tick loop paused needs the same tick.
+    if (controller !== null && (controller.getState().simClockPaused || controller.getPauseState().paused)) {
+      controller.setSimClockPaused(false);
+      controller.tickOnce();
+    }
+
     controller?.stop();
     controller = null;
     _resetSimEventsIracing();
@@ -239,10 +274,14 @@ export function useHeardRig(clipMs: ClipDurations): HeardRig {
   const heard: HeardRig["heard"] = () => clipsOn(AudioChannel.Voice);
 
   return {
-    boot: (sessionPreset, { ticking = true } = {}) => {
-      controller = new MockSDKController({ onSubscriberError: "rethrow" });
+    boot: (sessionPreset, { ticking = true, sessionInfo = (preset: SessionInfo) => preset } = {}) => {
+      // The session clock `main.ts` runs (#1759): `SessionTick` advances on
+      // every tick, so the pause rule is on, and Pause sim can hold it.
+      controller = new MockSDKController({ onSubscriberError: "rethrow", sessionClock: true });
       controller.setSessionInfo(
-        JSON.parse(readFileSync(join(PRESETS_DIR, "session", `${sessionPreset}.json`), "utf8")) as SessionInfo,
+        sessionInfo(
+          JSON.parse(readFileSync(join(PRESETS_DIR, "session", `${sessionPreset}.json`), "utf8")) as SessionInfo,
+        ),
       );
       controller.setConnected(true);
       initializeSimEventsIracing(bus, controller, silentLogger, {
@@ -263,7 +302,11 @@ export function useHeardRig(clipMs: ClipDurations): HeardRig {
 
       apply(shortcut.telemetrySequence);
 
-      if (shortcut.event !== undefined) publish(shortcut.event, shortcut.data);
+      if (shortcut.event !== undefined) {
+        for (const preceding of shortcut.precedingEvents ?? []) publish(preceding.event, preceding.data);
+
+        publish(shortcut.event, shortcut.data);
+      }
 
       apply(shortcut.teardownSequence);
       // Past the end, so a line that only started late is still counted.
@@ -271,6 +314,10 @@ export function useHeardRig(clipMs: ClipDurations): HeardRig {
     },
     heard,
     radio: () => clipsOn(AudioChannel.SFX),
+    pauseSim: (paused) => running().setSimClockPaused(paused),
+    playedOn: clipsOn,
+    playingOn: (channel) => audio.isChannelPlaying(channel),
+    stopped: () => [...audio._stopped],
     heardAndCleared: () => {
       const clips = heard();
 

@@ -72,15 +72,24 @@ export type OfferInput<F> = {
 };
 
 /**
+ * The edge after which what was waiting for a bus is no longer about the sim
+ * on screen (issue #1759): a new session, the live car view leaving the
+ * screen, or the sim's clock stopping. Each names the cause in the log line
+ * of every fire its clear drops, and of a cut line it keeps from the stash.
+ */
+export type ContextChangeReason = "session changed" | "live view left" | "sim paused";
+
+/**
  * Why an entry left the queue without playing. `ended` is never produced by
  * the queue itself: the interpreter removes the fire and reports it so when
- * its contract's `endsOn` event arrives (issue #1407).
+ * its contract's `endsOn` event arrives (issue #1407). `cleared` carries the
+ * context change that emptied the queue (issue #1759).
  */
 export type QueueDropReason =
   | { kind: "superseded"; by: string }
   | { kind: "queue-full" }
   | { kind: "expired"; waitedMs: number; maxWaitMs: number }
-  | { kind: "cleared" }
+  | { kind: "cleared"; reason: ContextChangeReason }
   | { kind: "ended" };
 
 export type QueueDrop<F> = { entry: QueuedFire<F>; reason: QueueDropReason };
@@ -266,11 +275,25 @@ export class PendingQueue<F> {
     return drops;
   }
 
-  clear(): QueueDrop<F>[] {
-    const drops = this.ordered().map((entry) => ({ entry, reason: { kind: "cleared" } as const }));
-    this.entries = [];
+  /**
+   * Remove every waiting entry for a context change (issue #1759), each
+   * reported as `cleared` with `reason` — except those `keep` accepts, which
+   * stay where they are. A kept follower whose leader left becomes a root,
+   * like any follower whose leader leaves.
+   */
+  clear(reason: ContextChangeReason, keep: (e: QueuedFire<F>) => boolean = () => false): QueueDrop<F>[] {
+    const drops: QueueDrop<F>[] = this.ordered()
+      .filter((entry) => !keep(entry))
+      .map((entry) => ({ entry, reason: { kind: "cleared", reason } }));
+
+    for (const { entry } of drops) this.removeEntry(entry);
 
     return drops;
+  }
+
+  /** Empty the queue without reporting anything: the caller's reset is the reason (`stopAll`). */
+  discardAll(): void {
+    this.entries = [];
   }
 
   private expire(now: number): QueueDrop<F>[] {

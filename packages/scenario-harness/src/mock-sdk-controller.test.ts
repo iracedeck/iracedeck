@@ -1,6 +1,16 @@
-import { EngineWarnings, REPLAY_EXIT_GRACE_MS, type TelemetryData } from "@iracedeck/iracing-sdk";
-import type { ILogger } from "@iracedeck/logger";
-import type { TranslatorController } from "@iracedeck/sim-events-iracing";
+import { _resetEventBus, getEventBus, initializeEventBus } from "@iracedeck/event-bus";
+import {
+  EngineWarnings,
+  REPLAY_EXIT_GRACE_MS,
+  SIM_PAUSE_THRESHOLD_MS,
+  type TelemetryData,
+} from "@iracedeck/iracing-sdk";
+import { type ILogger, silentLogger } from "@iracedeck/logger";
+import {
+  _resetSimEventsIracing,
+  initializeSimEventsIracing,
+  type TranslatorController,
+} from "@iracedeck/sim-events-iracing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { isBitsPatch, MockSDKController, type TelemetryPatch } from "./mock-sdk-controller.js";
@@ -386,6 +396,517 @@ describe("MockSDKController", () => {
       expect(typeof controller.unsubscribe).toBe("function");
       expect(typeof controller.getSessionInfo).toBe("function");
       expect(typeof controller.getReplayState).toBe("function");
+      expect(typeof controller.onPauseChange).toBe("function");
+      expect(typeof controller.getPauseState).toBe("function");
+    });
+  });
+
+  // The translator publishes `sim.pauseChanged` from this (#1759), so the
+  // mock runs the SDK's own rule on its own ticks, in the real controller's
+  // order, and the harness's Pause control (frozen `SessionTick`) is decided
+  // by that rule rather than by a flag of the mock's.
+  describe("pause state (issue #1759)", () => {
+    type Entry = string;
+
+    /** A connected mock at `SessionTick` 1, with a pause listener and a subscriber logging into one list. */
+    function connected(options: ConstructorParameters<typeof MockSDKController>[0] = {}): {
+      controller: MockSDKController;
+      log: Entry[];
+      remove: () => void;
+    } {
+      vi.useFakeTimers();
+      const controller = new MockSDKController(options);
+      const log: Entry[] = [];
+
+      controller.mutateTelemetry({ SessionTick: 1 } as Partial<TelemetryData>);
+      const remove = controller.onPauseChange((paused) => log.push(paused ? "paused" : "running"));
+      controller.subscribe("sub", (telemetry, isConnected) =>
+        log.push(isConnected ? `tick ${String(telemetry?.SessionTick)}` : "disconnected"),
+      );
+      controller.setConnected(true);
+      log.length = 0;
+
+      return { controller, log, remove };
+    }
+
+    /** Ticks every 100 ms for `ms`, `SessionTick` held where it is. */
+    function holdFor(controller: MockSDKController, ms: number): void {
+      for (let t = 0; t < ms; t += 100) {
+        vi.advanceTimersByTime(100);
+        controller.tickOnce();
+      }
+    }
+
+    it("reads paused once SessionTick has stood still for the threshold, told once, before that tick's subscribers", () => {
+      const { controller, log } = connected();
+
+      holdFor(controller, SIM_PAUSE_THRESHOLD_MS - 100);
+      expect(controller.getPauseState().paused).toBe(false);
+      expect(log).not.toContain("paused");
+
+      vi.advanceTimersByTime(100);
+      controller.tickOnce();
+
+      expect(controller.getPauseState().paused).toBe(true);
+      expect(log.slice(-2)).toEqual(["paused", "tick 1"]);
+
+      holdFor(controller, 1_000);
+      expect(log.filter((e) => e === "paused")).toHaveLength(1);
+    });
+
+    it("tells the resume before the subscribers hear the advancing tick", () => {
+      const { controller, log } = connected();
+
+      holdFor(controller, SIM_PAUSE_THRESHOLD_MS);
+      log.length = 0;
+
+      controller.mutateTelemetry({ SessionTick: 2 } as Partial<TelemetryData>);
+      controller.tickOnce();
+
+      expect(log).toEqual(["running", "tick 2"]);
+      expect(controller.getPauseState().paused).toBe(false);
+    });
+
+    it("never pauses on the default snapshot, which carries no SessionTick", () => {
+      vi.useFakeTimers();
+      const controller = new MockSDKController();
+      const listener = vi.fn();
+
+      controller.onPauseChange(listener);
+      controller.setConnected(true);
+      holdFor(controller, 5 * SIM_PAUSE_THRESHOLD_MS);
+
+      expect(listener).not.toHaveBeenCalled();
+      expect(controller.getPauseState().paused).toBe(false);
+    });
+
+    it("a disconnect while paused tells running before the subscribers hear null, and resets the state", () => {
+      const { controller, log } = connected();
+
+      holdFor(controller, SIM_PAUSE_THRESHOLD_MS);
+      log.length = 0;
+
+      controller.setConnected(false);
+
+      expect(log).toEqual(["running", "disconnected"]);
+      expect(controller.getPauseState()).toMatchObject({ paused: false, lastTick: null, lastAdvanceAt: null });
+
+      // Reconnected at the same tick: the first read of a connection is an advance.
+      controller.setConnected(true);
+      holdFor(controller, SIM_PAUSE_THRESHOLD_MS - 100);
+      expect(log.filter((e) => e === "paused")).toEqual([]);
+    });
+
+    it("the subscribe-time read decides and records nothing: the next tick reads the advance, as the real controller's poll processes an off-poll read", () => {
+      const { controller, log } = connected();
+
+      holdFor(controller, SIM_PAUSE_THRESHOLD_MS - 100);
+      controller.mutateTelemetry({ SessionTick: 2 } as Partial<TelemetryData>);
+      const before = controller.getPauseState();
+      controller.subscribe("late", () => undefined);
+      expect(controller.getPauseState()).toBe(before);
+      log.length = 0;
+
+      holdFor(controller, SIM_PAUSE_THRESHOLD_MS - 100);
+
+      expect(controller.getPauseState()).toMatchObject({ lastTick: 2 });
+      expect(log).not.toContain("paused");
+    });
+
+    it("a removed listener is told nothing", () => {
+      const { controller, log, remove } = connected();
+
+      remove();
+      holdFor(controller, SIM_PAUSE_THRESHOLD_MS);
+
+      expect(log).not.toContain("paused");
+    });
+
+    it("isolates a throwing listener under its own id: the subscribers still hear the tick", () => {
+      const lines: string[] = [];
+      const at = (message: string): void => {
+        lines.push(message);
+      };
+      const logger = {
+        trace: at,
+        debug: at,
+        info: at,
+        warn: at,
+        error: at,
+        withLevel: () => logger,
+        createScope: () => logger,
+      } as unknown as ILogger;
+      const { controller, log } = connected({ logger });
+
+      controller.onPauseChange(() => {
+        throw new Error("listener boom");
+      });
+      holdFor(controller, SIM_PAUSE_THRESHOLD_MS);
+
+      expect(log.slice(-2)).toEqual(["paused", "tick 1"]);
+      expect(lines.some((line) => line.startsWith("controller:pause:1 threw: Error: listener boom"))).toBe(true);
+    });
+
+    it("under the rethrow policy calls every subscriber, then throws the listener's error", () => {
+      const { controller, log } = connected({ onSubscriberError: "rethrow" });
+      const boom = new Error("listener boom");
+
+      controller.onPauseChange(() => {
+        throw boom;
+      });
+      holdFor(controller, SIM_PAUSE_THRESHOLD_MS - 100);
+      vi.advanceTimersByTime(100);
+
+      expect(() => controller.tickOnce()).toThrow(boom);
+      expect(log.slice(-2)).toEqual(["paused", "tick 1"]);
+    });
+
+    describe("through the real translator", () => {
+      afterEach(() => {
+        _resetSimEventsIracing();
+        _resetEventBus();
+      });
+
+      it("a frozen SessionTick reaches the bus as sim.pauseChanged, and an advance as the resume before that tick's events", () => {
+        vi.useFakeTimers();
+        initializeEventBus(silentLogger);
+        const controller = new MockSDKController({ onSubscriberError: "rethrow" });
+        const seen: string[] = [];
+
+        initializeSimEventsIracing(getEventBus(), controller, silentLogger, { onStepError: "rethrow" });
+        getEventBus().subscribe("sim.pauseChanged", (ev) => seen.push(`pause ${String(ev.data.to)}`));
+        getEventBus().subscribe("radar.changed", (ev) => seen.push(`radar ${ev.data.to}`));
+        controller.mutateTelemetry({ SessionTick: 1, IsOnTrack: true } as Partial<TelemetryData>);
+        controller.setConnected(true);
+
+        holdFor(controller, SIM_PAUSE_THRESHOLD_MS);
+        expect(seen).toEqual(["pause true"]);
+
+        // Unpaused with a car alongside: the resume comes before the radar's edge on that tick.
+        controller.mutateTelemetry({ SessionTick: 2, CarLeftRight: 2 } as Partial<TelemetryData>);
+        controller.tickOnce();
+
+        expect(seen).toEqual(["pause true", "pause false", "radar left"]);
+      });
+    });
+  });
+
+  // The harness's Pause sim / Resume sim control (#1759): the mock is the
+  // sim's clock, and the control holds it while the mock keeps ticking, so
+  // the pause rule above decides, not a flag.
+  describe("session clock (issue #1759)", () => {
+    function clocked(): { controller: MockSDKController; log: string[] } {
+      vi.useFakeTimers();
+      const controller = new MockSDKController({ sessionClock: true });
+      const log: string[] = [];
+
+      controller.onPauseChange((paused) => log.push(paused ? "paused" : "running"));
+      controller.subscribe("sub", (telemetry) => log.push(`tick ${String(telemetry?.SessionTick)}`));
+      controller.setConnected(true);
+      log.length = 0;
+
+      return { controller, log };
+    }
+
+    /** Ticks every 100 ms for `ms`. */
+    function tickFor(controller: MockSDKController, ms: number): void {
+      for (let t = 0; t < ms; t += 100) {
+        vi.advanceTimersByTime(100);
+        controller.tickOnce();
+      }
+    }
+
+    it("advances SessionTick by one on every connected tick, so the rule never reads a pause however long between ticks", () => {
+      const { controller, log } = clocked();
+
+      controller.tickOnce();
+      vi.advanceTimersByTime(10 * SIM_PAUSE_THRESHOLD_MS);
+      controller.tickOnce();
+
+      expect(log).toEqual(["tick 2", "tick 3"]);
+      expect(controller.getPauseState().paused).toBe(false);
+    });
+
+    it("Pause sim holds SessionTick while the mock keeps ticking: paused on the tick that crosses the threshold, and no subscriber hears a frozen tick", () => {
+      const { controller, log } = clocked();
+
+      controller.setSimClockPaused(true);
+      tickFor(controller, SIM_PAUSE_THRESHOLD_MS - 100);
+
+      // Every tick repeats SessionTick 1, which the subscribers already heard.
+      expect(log).toEqual([]);
+      expect(controller.getState()).toMatchObject({ simClockPaused: true, simPaused: false });
+
+      tickFor(controller, 100);
+
+      // The pause state steps before the dedupe, as on the real controller.
+      expect(log).toEqual(["paused"]);
+      expect(controller.getState()).toMatchObject({ simClockPaused: true, simPaused: true });
+
+      tickFor(controller, 1_000);
+      expect(log).toEqual(["paused"]);
+    });
+
+    it("a patch made while Pause sim holds the clock reaches no subscriber until the clock runs again", () => {
+      const { controller, log } = clocked();
+      const seen: string[] = [];
+
+      controller.subscribe("watcher", (telemetry) =>
+        seen.push(`${String(telemetry?.SessionTick)}:${String(telemetry?.PitSvFlags)}`),
+      );
+      seen.length = 0;
+      controller.setSimClockPaused(true);
+      tickFor(controller, SIM_PAUSE_THRESHOLD_MS);
+
+      // An in-menu change while paused, a pit-service toggle.
+      controller.mutateTelemetry({ PitSvFlags: 0x10 } as Partial<TelemetryData>);
+      tickFor(controller, 1_000);
+
+      expect(seen).toEqual([]);
+
+      controller.setSimClockPaused(false);
+      controller.tickOnce();
+
+      expect(seen).toEqual(["2:16"]);
+      expect(log).toEqual(["paused", "running", "tick 2"]);
+    });
+
+    it("Resume sim lets the next tick advance it, which the rule reads as the resume before that tick's subscribers", () => {
+      const { controller, log } = clocked();
+
+      controller.setSimClockPaused(true);
+      tickFor(controller, SIM_PAUSE_THRESHOLD_MS);
+      log.length = 0;
+
+      controller.setSimClockPaused(false);
+
+      // Nothing ticks on the call itself: the next tick decides.
+      expect(log).toEqual([]);
+      expect(controller.getPauseState().paused).toBe(true);
+
+      controller.tickOnce();
+
+      expect(log).toEqual(["running", "tick 2"]);
+      expect(controller.getState()).toMatchObject({ simClockPaused: false, simPaused: false });
+    });
+
+    it("owns the field: a SessionTick a write leaves behind is overwritten before the rule reads the tick", () => {
+      // The UI's telemetry box posts back the SessionTick it last showed. Held,
+      // that stale value must not read as an advance; running, it must not
+      // read as a stop.
+      const { controller, log } = clocked();
+
+      controller.setSimClockPaused(true);
+      tickFor(controller, SIM_PAUSE_THRESHOLD_MS);
+      controller.mutateTelemetry({ SessionTick: 99 } as Partial<TelemetryData>);
+      controller.tickOnce();
+
+      expect(controller.getState().telemetry.SessionTick).toBe(1);
+      expect(controller.getPauseState().paused).toBe(true);
+      expect(log).not.toContain("running");
+    });
+
+    it("keeps its count through a telemetry snapshot replaced wholesale, which carries none", () => {
+      const { controller, log } = clocked();
+
+      controller.setTelemetry({ IsOnTrack: true } as unknown as TelemetryData);
+      controller.tickOnce();
+
+      expect(log).toEqual(["tick 2"]);
+    });
+
+    it("writes nothing while disconnected, and a reconnect's first tick is an advance", () => {
+      const { controller, log } = clocked();
+
+      controller.setSimClockPaused(true);
+      tickFor(controller, SIM_PAUSE_THRESHOLD_MS);
+      controller.setConnected(false);
+      tickFor(controller, 300);
+
+      expect(controller.getPauseState().paused).toBe(false);
+
+      controller.setConnected(true);
+
+      expect(controller.getPauseState().paused).toBe(false);
+      expect(controller.getState().telemetry.SessionTick).toBe(1);
+      // Delivered although SessionTick 1 was heard before the disconnect: the
+      // dedupe starts afresh with the connection, as the real controller's does.
+      expect(log.at(-1)).toBe("tick 1");
+    });
+
+    // Amended 2026-11-30: a garage load stalled SessionTick past the threshold
+    // and read as a pause. The mock steps the rule in the view its replay
+    // state reads, as the real controller does.
+    describe("out of the live view", () => {
+      it("Pause sim with the replay view on decides no pause, however long it holds the clock", () => {
+        const { controller, log } = clocked();
+
+        controller.mutateTelemetry({ IsReplayPlaying: true });
+        controller.tickOnce();
+        controller.setSimClockPaused(true);
+        tickFor(controller, 3 * SIM_PAUSE_THRESHOLD_MS);
+
+        expect(log).not.toContain("paused");
+        expect(controller.getState()).toMatchObject({ simClockPaused: true, simPaused: false });
+      });
+
+      it("a pause ends on a replay-view tick whose clock is still held, and the subscribers hear that frozen tick once, after it", () => {
+        const { controller, log } = clocked();
+        const flags: Array<boolean | undefined> = [];
+
+        controller.subscribe("flags", (telemetry) => flags.push(telemetry?.IsReplayPlaying));
+        controller.setSimClockPaused(true);
+        tickFor(controller, SIM_PAUSE_THRESHOLD_MS);
+        log.length = 0;
+        flags.length = 0;
+
+        controller.mutateTelemetry({ IsReplayPlaying: true });
+        controller.tickOnce();
+
+        // The real controller's dedupe bypass: the read that ends a pause by
+        // leaving the view reaches the translator, so it can publish the leave.
+        expect(log).toEqual(["running", "tick 1"]);
+        expect(flags).toEqual([true]);
+        expect(controller.getPauseState().paused).toBe(false);
+
+        // Still held: the dedupe holds again.
+        tickFor(controller, 1_000);
+        expect(log).toEqual(["running", "tick 1"]);
+      });
+
+      it("a held-clock tick that leaves the view while running reaches the subscribers once, as on the real controller", () => {
+        const { controller, log } = clocked();
+
+        controller.setSimClockPaused(true);
+        controller.mutateTelemetry({ IsReplayPlaying: true });
+        controller.tickOnce();
+
+        // The view changed on this tick: the translator must hear it now.
+        expect(log).toEqual(["tick 1"]);
+
+        // The same held tick in the same view is deduped again.
+        tickFor(controller, 1_000);
+        expect(log).toEqual(["tick 1"]);
+      });
+
+      it("a held-clock tick that returns to the live view reaches the subscribers once, after the exit grace", () => {
+        const { controller, log } = clocked();
+
+        controller.mutateTelemetry({ IsReplayPlaying: true });
+        controller.tickOnce();
+        controller.setSimClockPaused(true);
+        tickFor(controller, 1_000);
+        controller.mutateTelemetry({ IsReplayPlaying: false });
+        log.length = 0;
+
+        // Bounded, so a regressed exit fails here instead of spinning: the grace
+        // ends within REPLAY_EXIT_GRACE_MS, twice that is the most this waits.
+        for (let waited = 0; controller.getReplayState().inReplay && waited < 2 * REPLAY_EXIT_GRACE_MS; waited += 100) {
+          tickFor(controller, 100);
+        }
+
+        expect(controller.getReplayState().inReplay).toBe(false);
+        expect(log).toEqual(["tick 2"]);
+
+        tickFor(controller, SIM_PAUSE_THRESHOLD_MS - 100);
+        expect(log).toEqual(["tick 2"]);
+      });
+
+      it("control: a held-clock tick within one view reaches no subscriber", () => {
+        const { controller, log } = clocked();
+
+        controller.setSimClockPaused(true);
+        tickFor(controller, SIM_PAUSE_THRESHOLD_MS - 100);
+
+        expect(log).toEqual([]);
+      });
+
+      it("a subscribe-time read in the replay view decides nothing; the next tick steps the view and turns the rule off", () => {
+        const { controller, log } = clocked();
+
+        tickFor(controller, 200);
+        controller.mutateTelemetry({ IsReplayPlaying: true });
+        const before = controller.getPauseState();
+        controller.subscribe("late", () => undefined);
+        expect(controller.getPauseState()).toBe(before);
+
+        controller.tickOnce();
+
+        expect(controller.getPauseState()).toMatchObject({ paused: false, lastTick: null, lastAdvanceAt: null });
+        expect(log).not.toContain("paused");
+      });
+
+      it("a subscribe-time read in the replay view while paused: the next tick tells running, then the subscribers hear it past the dedupe", () => {
+        const { controller, log } = clocked();
+
+        controller.setSimClockPaused(true);
+        tickFor(controller, SIM_PAUSE_THRESHOLD_MS);
+        expect(log).toEqual(["paused"]);
+        log.length = 0;
+
+        controller.mutateTelemetry({ IsReplayPlaying: true });
+        controller.subscribe("late", () => undefined);
+        expect(log).toEqual([]);
+        expect(controller.getPauseState().paused).toBe(true);
+
+        controller.tickOnce();
+
+        expect(log).toEqual(["running", "tick 1"]);
+        expect(controller.getReplayState().inReplay).toBe(true);
+      });
+
+      it("back in the live view, the clock still held, the pause comes half a second after the view returns", () => {
+        const { controller, log } = clocked();
+
+        controller.mutateTelemetry({ IsReplayPlaying: true });
+        controller.tickOnce();
+        controller.setSimClockPaused(true);
+        tickFor(controller, 1_000);
+        controller.mutateTelemetry({ IsReplayPlaying: false });
+
+        // The replay state holds the view through its exit grace.
+        tickFor(controller, REPLAY_EXIT_GRACE_MS);
+        expect(controller.getReplayState().inReplay).toBe(false);
+        expect(log).not.toContain("paused");
+
+        tickFor(controller, SIM_PAUSE_THRESHOLD_MS - 100);
+        expect(log).not.toContain("paused");
+
+        tickFor(controller, 100);
+        // The tick that returned to the live view was heard once more, past the dedupe.
+        expect(log).toEqual(["tick 2", "tick 2", "paused"]);
+      });
+    });
+
+    it("a subscribe-time read touches no pause state, so a snapshot a write left without the clock's SessionTick cannot delay the pause", () => {
+      // A snapshot replaced wholesale carries no SessionTick until the next
+      // tick writes the clock's; read by the rule as it stood, it would turn
+      // the rule off and the first held tick would read as an advance.
+      const { controller, log } = clocked();
+      const connectedAt = Date.now();
+
+      controller.setTelemetry({ IsOnTrack: true } as unknown as TelemetryData);
+      controller.setSimClockPaused(true);
+      const before = controller.getPauseState();
+      controller.subscribe("late", () => undefined);
+
+      expect(controller.getPauseState()).toBe(before);
+      expect(controller.getPauseState()).toMatchObject({ lastTick: 1, lastAdvanceAt: connectedAt });
+
+      tickFor(controller, SIM_PAUSE_THRESHOLD_MS);
+      expect(log).toEqual(["paused"]);
+    });
+
+    it("control: without sessionClock the mock writes no SessionTick, and Pause sim refuses, naming why", () => {
+      vi.useFakeTimers();
+      const controller = new MockSDKController();
+
+      controller.setConnected(true);
+      controller.tickOnce();
+
+      expect(controller.getState().telemetry.SessionTick).toBeUndefined();
+      expect(controller.getState().sessionClock).toBe(false);
+      expect(() => controller.setSimClockPaused(true)).toThrow(/no session clock/);
     });
   });
 

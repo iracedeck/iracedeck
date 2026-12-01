@@ -9,9 +9,23 @@
  * on `AudioChannel.Radar`. Notifies listeners on visual-state transitions
  * so the pit-crew action can re-render its key icon without holding any
  * radar state itself.
+ *
+ * A paused sim (issue #1759, `sim.pauseChanged`) stops the tick loop and the
+ * channel and aborts a running test preview, whether or not the radar is
+ * enabled, and keeps `visualState`, so the state the resume restarts from is
+ * the one the frozen sim showed. Nothing live plays while paused; the Test button still does. The
+ * resume restarts the loop for a state that is not clear and still passes the
+ * live checks, as a fresh `radar.changed` would, in a microtask rather than
+ * inside the publish: a sim that disconnects while paused is told "running"
+ * before its connection is lost, and a driver who leaves the car while paused
+ * is told "running" before the translator hears that read, and in both the
+ * translator's teardown `radar.changed → clear` follows in the same
+ * synchronous run, so restarting inside the publish would beep once on the
+ * dead sim or over the paused garage.
  */
 import { AudioChannel, getAudio } from "@iracedeck/audio-service";
 import type { IEventBus, SessionClass, SimEventOf } from "@iracedeck/event-bus";
+import type { ILogger } from "@iracedeck/logger";
 import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 
 export type RadarVisualState = "clear" | "left" | "right" | "both" | "two-left" | "two-right";
@@ -61,6 +75,11 @@ let testSequenceInFlight = false;
 // that lands after a disable can't schedule the next preview step.
 let testSequenceGeneration = 0;
 const listeners = new Set<RadarListener>();
+/**
+ * The sim's clock has stopped (issue #1759): set and cleared by
+ * `sim.pauseChanged` alone, so it holds whether or not the radar is enabled.
+ */
+let simPaused = false;
 
 /** Plugin-supplied accessors the engine consults live on every event and tick (#1378). */
 export type RadarDeps = {
@@ -87,6 +106,11 @@ export type RadarDeps = {
    * it was never initialised.
    */
   getSessionClass: () => SessionClass | null;
+  /**
+   * For the debug line a failed pause stop leaves (issue #1759), as the cue
+   * engines take one; optional, and absent before a registration.
+   */
+  logger?: ILogger;
 };
 
 /** What the engine reads before (or without) a registration: the master on, no sim. */
@@ -111,6 +135,10 @@ function startTickLoop(state: ActiveState): void {
   const file = RADAR_AUDIO[state];
   const interval = RADAR_TICK_INTERVALS[state];
   const fire = (): void => {
+    // The pause handler clears the timer; this covers a tick that was already
+    // running when it did (issue #1759).
+    if (simPaused) return;
+
     // Master gate (issue #515): even if `enabled` is true and a tick is
     // already scheduled, refuse to fire when the plugin-wide master
     // toggle is off. Catches the narrow window where a tick was queued
@@ -161,7 +189,16 @@ function forceClear(): void {
   // "clear") visualState.
   if (!testSequenceInFlight) {
     stopTickLoop();
-    getAudio().stopChannel(AudioChannel.Radar);
+
+    // The state clears whatever the stop does (issue #1759): `getAudio()`
+    // throws before the audio service is initialised, and a state latched
+    // while paused before then would otherwise outlive the resume on pit road
+    // with no loop left to clear it. Logged at debug, as the pause's stop is.
+    try {
+      getAudio().stopChannel(AudioChannel.Radar);
+    } catch (err) {
+      deps.logger?.debug(`Radar stop on clear failed: ${String(err)}`);
+    }
   }
 
   setVisualState("clear");
@@ -206,8 +243,9 @@ function handleRadarChanged(ev: SimEventOf<"radar.changed">): void {
   // every live tick / stop to keep the left→right→both sequence from being
   // garbled. `visualState` still flips here so listeners stay current;
   // the preview's completion handler resumes the live loop with the
-  // post-test state.
-  if (!testSequenceInFlight) {
+  // post-test state. A paused sim plays nothing either (issue #1759): the
+  // state still flips, and the resume starts the loop from it.
+  if (!testSequenceInFlight && !simPaused) {
     if (next === "clear") {
       stopTickLoop();
       getAudio().stopChannel(AudioChannel.Radar);
@@ -217,6 +255,97 @@ function handleRadarChanged(ev: SimEventOf<"radar.changed">): void {
   }
 
   setVisualState(next);
+}
+
+/** Aborts a running test preview: its scheduled steps and completion callbacks become inert. */
+function abortTestSequence(): void {
+  testSequenceGeneration++;
+  testSequenceInFlight = false;
+}
+
+/**
+ * The live loop for the current state, as a fresh `radar.changed` carrying it
+ * would start it: when enabled, the master on, not in Lone Qualify and not on
+ * pit road. A master that is off clears the latched state, and Lone Qualify or
+ * pit road tears it down, as that event's handler does.
+ */
+function resumeLiveLoop(): void {
+  if (!enabled || visualState === "clear" || testSequenceInFlight) return;
+
+  if (!deps.getMasterEnabled()) {
+    setVisualState("clear");
+
+    return;
+  }
+
+  if (deps.getSessionClass()?.soloQualifying === true || isOnPitRoad()) {
+    forceClear();
+
+    return;
+  }
+
+  startTickLoop(visualState);
+}
+
+/**
+ * The resume's restart (issue #1759), run once the publish that told it has
+ * finished, so a teardown published in the same synchronous run wins. Two
+ * edges have that shape. The controller tells a disconnect while paused as
+ * "running" before its `connection-lost` (#1759's spec, decision 2), and the
+ * translator's disconnect teardown then publishes `radar.changed → clear`.
+ * And it tells a live-view exit while paused (the driver out of the car, the
+ * clock still frozen) as "running", then delivers that frozen-tick read past
+ * its `SessionTick` dedupe, so the translator publishes the live-view leave
+ * and its entry teardown's `radar.changed → clear`. Either leaves nothing
+ * here to restart. Still a resume "at once" for the driver: a
+ * microtask, not a timer. It re-reads everything when it runs: nothing while
+ * paused again, nothing when a `radar.changed` in that run has already
+ * started the loop for its own state (starting it again would play the clip
+ * twice), and `resumeLiveLoop`'s own checks against the state as it is then.
+ * Caught and logged at debug: it runs outside the bus's error boundary, and
+ * `getAudio()` throws before the audio service is initialised.
+ */
+function restartAfterResume(): void {
+  if (simPaused || tickTimer !== null) return;
+
+  try {
+    resumeLiveLoop();
+  } catch (err) {
+    deps.logger?.debug(`Radar restart on resume failed: ${String(err)}`);
+  }
+}
+
+/**
+ * `sim.pauseChanged` (issue #1759). The pause stops the loop and the channel
+ * and aborts a running test preview as `setRadarEnabled(false)` does, but
+ * keeps `visualState`; it runs whether or not the radar is enabled, since a
+ * preview plays either way. The resume restarts the loop when the state is
+ * not clear and still passes the live checks, in a microtask
+ * ({@link restartAfterResume}).
+ */
+function handlePauseChanged(ev: SimEventOf<"sim.pauseChanged">): void {
+  if (ev.data.to === simPaused) return;
+
+  simPaused = ev.data.to;
+
+  if (!simPaused) {
+    queueMicrotask(restartAfterResume);
+
+    return;
+  }
+
+  abortTestSequence();
+  stopTickLoop();
+
+  // Caught as the cue engines' pause stops are: `getAudio()` throws when the
+  // audio service is not initialised, and by then the flag is set, the loop
+  // stopped and any preview aborted, which is all a radar that never played
+  // is owed.
+  try {
+    getAudio().stopChannel(AudioChannel.Radar);
+  } catch (err) {
+    deps.logger?.debug(`Radar stop on pause failed: ${String(err)}`);
+  }
 }
 
 /**
@@ -251,6 +380,7 @@ export function registerRadarEngine(bus: IEventBus, nextDeps: RadarDeps): void {
   deps = nextDeps;
   registeredBus = bus;
   bus.subscribe("radar.changed", handleRadarChanged);
+  bus.subscribe("sim.pauseChanged", handlePauseChanged);
 }
 
 /**
@@ -270,8 +400,7 @@ export function setRadarEnabled(next: boolean): void {
   enabled = next;
 
   if (!enabled) {
-    testSequenceGeneration++;
-    testSequenceInFlight = false;
+    abortTestSequence();
     stopTickLoop();
     getAudio().stopChannel(AudioChannel.Radar);
     setVisualState("clear");
@@ -281,8 +410,10 @@ export function setRadarEnabled(next: boolean): void {
 /**
  * Plays the three-clip preview sequence (left → right → both) on the
  * radar channel with a 250 ms gap between clips. Used by the PI Test
- * button; works regardless of the master gate. Safe against double-press:
- * a second call while a sequence is in flight is a no-op.
+ * button; works regardless of the master gate, and while the sim is paused
+ * (issue #1759: a sound the driver starts is heard; only the pause edge cuts
+ * one already playing). Safe against double-press: a second call while a
+ * sequence is in flight is a no-op.
  */
 export function playRadarTest(): void {
   if (testSequenceInFlight) return;
@@ -300,12 +431,15 @@ export function playRadarTest(): void {
 
     testSequenceInFlight = false;
 
-    // Resume the live loop if the radar is still active. Events that
-    // arrived during the preview updated `visualState` without touching
-    // the audio channel, so this picks up the latest state.
-    if (enabled && visualState !== "clear") {
-      startTickLoop(visualState);
-    }
+    // Resume the live loop for the current state, through the live checks a
+    // resume runs: events that arrived during the preview updated
+    // `visualState` without touching the audio channel, and a sim resumed
+    // during the preview left its restart to here (its own returned while the
+    // preview held the channel), so the car may now be on pit road, in Lone
+    // Qualify or under a master that is off. The guard above is already
+    // cleared, or `resumeLiveLoop` would return at once. Not while the sim is
+    // paused: the resume starts it then (issue #1759).
+    if (!simPaused) resumeLiveLoop();
   };
 
   let idx = 0;
@@ -367,6 +501,7 @@ export function _resetRadarEngine(): void {
   registeredBus = null;
   testSequenceInFlight = false;
   testSequenceGeneration = 0;
+  simPaused = false;
   deps = DEFAULT_DEPS;
 }
 
@@ -375,6 +510,7 @@ export function _resetRadarEngine(): void {
  * read, and safe before `registerRadarEngine`. The tick timer is reported as
  * `ticking`, the bus as `registered` and the listeners as a count; the master
  * gate is a closure over the settings, which the snapshot carries itself.
+ * `simPaused` is this engine's own view of `sim.pauseChanged` (issue #1759).
  */
 export function readRadarDebugState(): {
   registered: boolean;
@@ -384,6 +520,7 @@ export function readRadarDebugState(): {
   testSequenceInFlight: boolean;
   testSequenceGeneration: number;
   listenerCount: number;
+  simPaused: boolean;
 } {
   return {
     registered: registeredBus !== null,
@@ -393,5 +530,6 @@ export function readRadarDebugState(): {
     testSequenceInFlight,
     testSequenceGeneration,
     listenerCount: listeners.size,
+    simPaused,
   };
 }

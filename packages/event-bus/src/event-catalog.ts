@@ -1773,6 +1773,46 @@ export type SimEventMap = {
    * involving `Unknown` (Unknown ↔ x) so subscribers only see real changes.
    */
   "track.wetness.changed": SimEvent<"track.wetness.changed", { from: TrackWetness; to: TrackWetness }>;
+
+  // ── Sim state (issue #1759) — what the sim and its screen are doing, on change ──
+  /**
+   * The sim's clock stopped or started again (issue #1759), with the sim still
+   * connected and the live view of the driver's car on screen. `to === true`
+   * once the clock has stood still long enough for the sim's translator to
+   * call it a pause (iRacing: no `SessionTick` advance for 500 ms in the live
+   * view); `to === false` on the first advance after it, before anything that
+   * advance publishes, when the live view leaves the screen, before the
+   * `sim.liveViewChanged` that reports it, and when the sim disconnects while
+   * paused. It is owed whenever the sim's clock has stopped advancing in the
+   * live view, whatever the cause, a hung sim included: an SDK pause flag alone
+   * does not meet this, since the imperative audio cues rely on this event as
+   * their only guard against sounding over a frozen game. A pause is decided
+   * only while the live car view is on screen: out of it (a replay, the
+   * garage, the session screen) a stalled clock is never a pause, since a
+   * view's own load can stall it with nothing frozen for the driver, and a
+   * stall that runs on past the return is counted from the return. Published
+   * on change only, never repeated. A sim whose clock cannot be observed never
+   * publishes it; consumers start out running.
+   */
+  "sim.pauseChanged": SimEvent<"sim.pauseChanged", { from: boolean; to: boolean }>;
+  /**
+   * The live view of the driver's own car left the screen or came back
+   * (issue #1759). `to === true` when the screen stops showing the car the
+   * driver is driving, live: a replay opened mid-session, a saved replay
+   * loaded, or the driver out of the car (the garage, the session screen,
+   * spectating). A sim publishes `to: true` for each of those, however it
+   * learns of it. Published on the first tick that reads it, first in that
+   * tick, before every other event of it (its teardown events included), so a
+   * line another event of that tick fires is one fired outside the live view;
+   * `to === false` on the first tick that shows the live car again, before
+   * that tick's live events. Published on change only.
+   * A connection lost while the live view was off does not count as a return:
+   * `to === false` comes on the first live tick after reconnecting, and a
+   * reconnect straight back to a view without the live car publishes nothing.
+   * A sim without the notion never publishes it; consumers start out
+   * with the live view on screen.
+   */
+  "sim.liveViewChanged": SimEvent<"sim.liveViewChanged", { from: boolean; to: boolean }>;
 };
 
 /** All event names the catalog supports. */

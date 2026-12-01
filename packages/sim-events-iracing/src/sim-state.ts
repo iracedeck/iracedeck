@@ -32,7 +32,7 @@
  *
  * Spec: `docs/superpowers/specs/2026-10-10-issue-1387-snapshot-plugin-state.md`.
  */
-import { isPostRace, type ReplayState, type TelemetryData } from "@iracedeck/iracing-sdk";
+import { isPostRace, type PauseState, type ReplayState, type TelemetryData } from "@iracedeck/iracing-sdk";
 
 import {
   estimateFuelLapsLeft,
@@ -114,6 +114,10 @@ export type SimFuelLapsLeftNow = FuelLapsLeftEstimate &
 /** The translator instance's own flags — the ones that live beside `TranslatorState`, not in it. */
 export type SimInstanceFlags = {
   lastTickInReplay: boolean;
+  /** The pause state the translator last published as `sim.pauseChanged` (issue #1759). */
+  simPaused: boolean;
+  /** The live-view state the translator last published as `sim.liveViewChanged` (issue #1759): `true` once it told the live car view left. */
+  liveViewLeft: boolean;
   lastObservedSessionNum: number | null;
   lastObservedSubSessionId: number | null;
   firstOnTrackSeeded: boolean;
@@ -176,15 +180,22 @@ export type SimSessionState = {
 
 /**
  * The uncurated half: the whole `TranslatorState`, the instance's own flags,
- * the controller's replay state, and the replay recorder's own state (issue
- * #1468: the recorders' members left `TranslatorState` for it) — `null` while
- * no recorder runs.
+ * the controller's replay state and pause state (issue #1759), and the replay
+ * recorder's own state (issue #1468: the recorders' members left
+ * `TranslatorState` for it) — `null` while no recorder runs.
  */
 export type SimRawState = {
   state: TranslatorState;
   instance: SimInstanceFlags;
   replay: ReplayState;
+  pause: PauseState;
   replayRecorder: ReplayRecorderSnapshot | null;
+};
+
+/** {@link SimRawState} as the degraded shape carries it: each controller read `null` when it did not complete. */
+export type SimDegradedRawState = Omit<SimRawState, "replay" | "pause"> & {
+  replay: ReplayState | null;
+  pause: PauseState | null;
 };
 
 /**
@@ -208,10 +219,11 @@ export type SimStateSnapshot =
        */
       curatedError: string;
       /**
-       * As in the full shape, except that `replay` is `null` when reading the
-       * controller's replay state is itself what threw.
+       * As in the full shape, except that `replay` and `pause` are `null` when
+       * the controller's read of either did not complete: the read that threw,
+       * or the pause read after a replay read that threw.
        */
-      raw: Omit<SimRawState, "replay"> & { replay: ReplayState | null };
+      raw: SimDegradedRawState;
     }
   | {
       initialized: true;
@@ -272,6 +284,8 @@ export type SimStateParts = {
   telemetry: TelemetryData | null;
   /** The controller's debounced replay state (#1324), read at the press. */
   replay: ReplayState;
+  /** The controller's pause state (issue #1759), read at the press. */
+  pause: PauseState;
   fuel: {
     windowLaps: number;
     /** `handleTick`'s own branch, which picks `diffFuelLapsLeft`'s and the reader's (issue #1702). */
@@ -456,10 +470,7 @@ function describeFailure(thrown: unknown): string {
  * state that would explain it. Cannot throw: it reads nothing but what it is
  * handed, and {@link describeFailure} is total.
  */
-export function buildDegradedSimState(
-  raw: Omit<SimRawState, "replay"> & { replay: ReplayState | null },
-  thrown: unknown,
-): SimStateSnapshot {
+export function buildDegradedSimState(raw: SimDegradedRawState, thrown: unknown): SimStateSnapshot {
   return { initialized: true, curatedError: describeFailure(thrown), raw };
 }
 
@@ -500,7 +511,13 @@ export function buildSimState(parts: SimStateParts): SimStateSnapshot {
     caution: parts.caution,
     rollingStart: parts.rollingStart,
     session: parts.session,
-    raw: { state, instance: parts.instance, replay: parts.replay, replayRecorder: parts.replayRecorder },
+    raw: {
+      state,
+      instance: parts.instance,
+      replay: parts.replay,
+      pause: parts.pause,
+      replayRecorder: parts.replayRecorder,
+    },
   };
 }
 

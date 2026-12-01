@@ -59,7 +59,7 @@ export type FireStart = Pick<
   | "sourceStart"
   | "prerollCount"
   | "event"
-  | "sessionGeneration"
+  | "contextGeneration"
   | "dueAt"
   | "cutTail"
   | "ended"
@@ -102,7 +102,7 @@ export class Playback {
       pauseTimer: null,
       usedChannels: collectUsedChannels(start.ops),
       event: start.event,
-      sessionGeneration: start.sessionGeneration,
+      contextGeneration: start.contextGeneration,
       dueAt: start.dueAt,
       cutTail: start.cutTail,
       ended: start.ended,
@@ -273,7 +273,7 @@ export class Playback {
       sourceStart: 0,
       prerollCount: 0,
       event: fire.event,
-      sessionGeneration: fire.sessionGeneration,
+      contextGeneration: fire.contextGeneration,
       // The same fire, so the same due time — though an ended tail is never stashed.
       dueAt: fire.dueAt,
       cutTail: [],

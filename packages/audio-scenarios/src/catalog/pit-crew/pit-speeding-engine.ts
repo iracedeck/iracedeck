@@ -31,9 +31,21 @@
  * unmuted when the Race Engineer master is off, the master check below is
  * load-bearing rather than defence in depth: without it the cue would keep
  * beeping with the engineer switched off.
+ *
+ * **A paused sim** (issue #1759) reaches the engine as `sim.pauseChanged`.
+ * The pause edge stops `AudioChannel.Radar` itself, since the radar engine's
+ * own stop is not this cue's to depend on (its `radar.changed` handler returns
+ * early while the radar is disabled, and it may not be registered at all).
+ * The loop keeps running and plays nothing while paused, the shape #912 chose
+ * for a frozen sim ("fall silent rather than stop"): the diff holds
+ * `pitSpeedingActive` and will not publish `started` again, so stopping would
+ * leave the rest of the episode unwarned. The first tick after the resume,
+ * within one interval, beeps again while the episode is live. This replaces
+ * #912's `simFrozen`, which compared `SessionTick` between two cue ticks: the
+ * controller now owns that rule for every audio owner at once.
  */
 import { AudioChannel, getAudio } from "@iracedeck/audio-service";
-import type { IEventBus } from "@iracedeck/event-bus";
+import type { IEventBus, SimEventOf } from "@iracedeck/event-bus";
 import type { ILogger } from "@iracedeck/logger";
 import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 
@@ -93,8 +105,8 @@ export const PIT_SPEEDING_CLIP = "sfx/IRD-pit-speed-warning.wav";
  *
  * **Before treating this as a matter of taste, know what else it sets.** The
  * interval doubles as the worst-case latency of every live check in the loop
- * below: a gate switched off, a driver leaving pit road, a frozen sim.
- * Cutting the cadence sharpened all three, and raising it would slow all three by
+ * below: a gate switched off, a driver leaving pit road, the resume after a
+ * paused sim. Cutting the cadence sharpened all three, and raising it would slow all three by
  * the same factor — so a request to make the beeping less frequent is a safety
  * change, not a comfort one, and wants the checks decoupled from the cadence
  * rather than a bigger number here.
@@ -107,15 +119,15 @@ export type PitSpeedingDeps = {
   /** `calloutEnabledPitSpeedingCue` — read live. */
   getCueEnabled: () => boolean;
   /**
-   * The latest telemetry tick, for the pit-road and `SessionTick` reads
-   * (#1378); `null` before the first tick. Default `() => null`, the
+   * The latest telemetry tick, for the pit-road read (#1378); `null` before
+   * the first tick. Default `() => null`, the
    * translator's own answer when it was never initialised.
    */
   getLatestTelemetry: () => TelemetryData | null;
   logger?: ILogger;
 };
 
-type Snapshot = { OnPitRoad?: boolean; SessionTick?: number } | null;
+type Snapshot = { OnPitRoad?: boolean } | null;
 
 const DEFAULT_DEPS: PitSpeedingDeps = {
   getMasterEnabled: () => true,
@@ -128,23 +140,22 @@ let tickTimer: ReturnType<typeof setTimeout> | null = null;
 let registeredBus: IEventBus | null = null;
 /** True between `pitSpeeding.started` and `pitSpeeding.ended`, gates aside. */
 let episodeActive = false;
-/** Last `SessionTick` this loop observed — see `simFrozen`. */
-let lastSessionTick: number | null = null;
+/** The sim's clock has stopped (issue #1759), from `sim.pauseChanged` alone. */
+let simPaused = false;
 
 function stopTickLoop(): void {
   if (tickTimer !== null) {
     clearTimeout(tickTimer);
     tickTimer = null;
   }
-
-  lastSessionTick = null;
 }
 
 /**
  * Second stop condition, and the reason this engine reads telemetry at all:
  * the diff ends the episode on every exit it can observe, and the translator's
  * teardowns cover the exits that stop ticks reaching the diff — but both of
- * those need the translator to still be running.
+ * those need the translator to still be running. (A paused sim stops it too,
+ * and is told apart by `sim.pauseChanged`: see the file header.)
  *
  * Checked as a POSITIVE `false`, never as "not true". Missing or unknown
  * telemetry keeps playing, following the precedent that unknown data must not
@@ -153,44 +164,6 @@ function stopTickLoop(): void {
  */
 function leftPitRoad(snapshot: Snapshot): boolean {
   return snapshot?.OnPitRoad === false;
-}
-
-/**
- * The hole that a positive `OnPitRoad === false` cannot close (found in the
- * #912 review). `SDKController` dedupes on `SessionTick`, so a paused or hung
- * sim notifies no subscribers: the diff stops running and can never publish
- * `ended`, no disconnect fires, and `getLatestTelemetry()` keeps returning the
- * frozen snapshot — which still says the driver is speeding on pit road. Every
- * stop path depends on something advancing, so a frozen sim defeats all of
- * them at once and the tick would beep over a paused game forever.
- *
- * iRacing advances `SessionTick` at ~60 Hz while this loop runs at ~3 Hz, so
- * a single unchanged reading between two cue ticks is already conclusive.
- *
- * The response is to fall SILENT rather than to stop: unpausing must resume
- * the warning, and the episode is still live — the driver is still speeding.
- * Stopping outright would leave the rest of the episode unwarned, because the
- * diff holds `pitSpeedingActive` and will not re-emit `started`.
- *
- * When the field is absent the guard disables itself, which is correct rather
- * than merely safe: `SDKController` only dedupes when `SessionTick` is
- * defined, so a build without it delivers every poll and the diff keeps
- * running normally.
- */
-function simFrozen(snapshot: Snapshot): boolean {
-  const tick = snapshot?.SessionTick;
-
-  if (typeof tick !== "number") {
-    lastSessionTick = null;
-
-    return false;
-  }
-
-  if (tick === lastSessionTick) return true;
-
-  lastSessionTick = tick;
-
-  return false;
 }
 
 function startTickLoop(): void {
@@ -215,7 +188,9 @@ function startTickLoop(): void {
     // leaving the rest of it silent.
     const gated = !deps.getMasterEnabled() || !deps.getCueEnabled();
 
-    if (!gated && !simFrozen(snapshot)) {
+    // Paused (issue #1759): silent, the loop kept, so the tick after the
+    // resume beeps while the episode is live.
+    if (!gated && !simPaused) {
       // A throw here would be an unhandled exception in a bare timer callback,
       // which ends the plugin process — `getAudio()` throws when the audio
       // service is not initialised, and the on-demand playback device (#849)
@@ -250,13 +225,37 @@ function handleStarted(): void {
  * Stop the loop. The in-flight clip is not cut — it finishes naturally, which
  * matches radar's master-gate contract and costs at most one short tick. It
  * also keeps this engine from calling `stopChannel` on a channel the radar
- * engine shares.
+ * engine shares; the one place it does is the pause edge (issue #1759), where
+ * every owner silences its own channels at once.
  */
 function handleEnded(): void {
   if (episodeActive) deps.logger?.info("Pit-speeding cue stopped");
 
   episodeActive = false;
   stopTickLoop();
+}
+
+/**
+ * `sim.pauseChanged` (issue #1759). The pause stops the channel this cue plays
+ * on, itself; the loop runs on, silent until the resume. Nothing else changes:
+ * the episode, its timer and its `ended` are as they were.
+ */
+function handlePauseChanged(ev: SimEventOf<"sim.pauseChanged">): void {
+  if (ev.data.to === simPaused) return;
+
+  simPaused = ev.data.to;
+
+  if (!simPaused) return;
+
+  if (episodeActive) deps.logger?.debug("Pit-speeding cue silenced: the sim is paused");
+
+  // Caught for the reason the tick's play is: `getAudio()` throws when the
+  // audio service is not initialised, and the flag is already set.
+  try {
+    getAudio().stopChannel(AudioChannel.Radar);
+  } catch (err) {
+    deps.logger?.debug(`Pit-speeding cue stop failed: ${String(err)}`);
+  }
 }
 
 export function registerPitSpeedingEngine(bus: IEventBus, nextDeps: PitSpeedingDeps): void {
@@ -276,6 +275,7 @@ export function registerPitSpeedingEngine(bus: IEventBus, nextDeps: PitSpeedingD
   registeredBus = bus;
   bus.subscribe("pitSpeeding.started", handleStarted);
   bus.subscribe("pitSpeeding.ended", handleEnded);
+  bus.subscribe("sim.pauseChanged", handlePauseChanged);
 }
 
 /** @internal Exported for test isolation only. */
@@ -284,24 +284,26 @@ export function _resetPitSpeedingEngine(): void {
   deps = DEFAULT_DEPS;
   registeredBus = null;
   episodeActive = false;
+  simPaused = false;
 }
 
 /**
  * This file's module state, for the Telemetry Snapshot (issue #1387). A pure
  * read, and safe before `registerPitSpeedingEngine`. The tick timer is
  * reported as `ticking` and the bus as `registered`; `deps` is closures and a
- * logger and is left out.
+ * logger and is left out. `simPaused` is this engine's own view of
+ * `sim.pauseChanged` (issue #1759).
  */
 export function readPitSpeedingDebugState(): {
   registered: boolean;
   ticking: boolean;
   episodeActive: boolean;
-  lastSessionTick: number | null;
+  simPaused: boolean;
 } {
   return {
     registered: registeredBus !== null,
     ticking: tickTimer !== null,
     episodeActive,
-    lastSessionTick,
+    simPaused,
   };
 }

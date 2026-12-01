@@ -14,6 +14,7 @@ export {
   type SimContextBoundary,
   type SimContextBoundaryListener,
   type SimContextBoundarySource,
+  type SimPauseSource,
   TELEMETRY_INTERVAL_MS,
   TelemetryCallback,
 } from "./SDKController.js";
@@ -205,12 +206,15 @@ export { decodePenaltyFlags, PENALTY_FLAG_MASK, type CarPenaltyFlags } from "./p
 // Telemetry feature detection (car-capability + session-phase helpers), and
 // the debounced replay state (#1324): the pure rule here, the holder that
 // sequences it (`ReplayStateTracker`) below — `SDKController` keeps the
-// production instance, the harness mock and the action tests' stand-in one each
+// production instance, the harness mock and the action tests' stand-in one each.
+// The pause state (#1759) has the same shape: the rule here, `PauseStateTracker`
+// below, one instance on `SDKController` and one on the harness mock
 export {
   getTireChangeGranularity,
   hasPitLimiter,
   hasVisor,
   hasWipers,
+  initialPauseState,
   initialReplayState,
   isLiveOnTrack,
   isPenaltyFlagActive,
@@ -218,7 +222,9 @@ export {
   isPostRace,
   isPreGreen,
   isReplayExitUnsettled,
+  nextPauseState,
   nextReplayState,
+  type PauseState,
   REPLAY_EXIT_GRACE_MS,
   REPLAY_LIVE_EDGE_MAX_FRAMES,
   replayLeftForLive,
@@ -227,8 +233,10 @@ export {
   type ReplayState,
   replayStateAt,
   resolveReplayFrame,
+  SIM_PAUSE_THRESHOLD_MS,
   type TireChangeGranularity,
 } from "./telemetry-features.js";
+export { type PauseEdge, PauseStateTracker } from "./pause-state-tracker.js";
 export { type ReplaySeekHold, ReplayStateTracker } from "./replay-state-tracker.js";
 
 // Session limits (#1109) — sentinel decoding and the whichever-ends-sooner

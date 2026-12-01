@@ -619,6 +619,15 @@ describe("the final-lap precondition against the running translator (issue #1702
 describe("Fuel → Countdown through the translator (issue #1702)", () => {
   const steps = runSteps();
 
+  /**
+   * The live-view edges of the run's replay-mode brackets (issue #1759): the
+   * opening one leaves the live view and comes back before the first lap, and
+   * the teardown's does again after the last. The translator stating a fact,
+   * not a line the bracket let slip.
+   */
+  const LIVE_VIEW_LEFT: Published = { event: "sim.liveViewChanged", data: { from: false, to: true } };
+  const LIVE_VIEW_BACK: Published = { event: "sim.liveViewChanged", data: { from: true, to: false } };
+
   it("drives the translator rather than publishing an event, in the Fuel category", () => {
     const run = SCENARIO_SHORTCUTS.find((s) => s.id === RUN_ID);
 
@@ -636,9 +645,12 @@ describe("Fuel → Countdown through the translator (issue #1702)", () => {
       runSequence(controller, steps);
 
       expect(countsOf(events)).toEqual(EXPECTED_COUNTS);
-      // Each count on its own lap, in the order the laps were driven.
-      expect(events.filter((e) => e.event !== "driver.firstOnTrack")).toEqual(
-        Array.from({ length: FUEL_RUN_LAPS + 1 }, (_, i) => [
+      // The opening bracket's two edges, then each count on its own lap, in
+      // the order the laps were driven.
+      expect(events.filter((e) => e.event !== "driver.firstOnTrack")).toEqual([
+        LIVE_VIEW_LEFT,
+        LIVE_VIEW_BACK,
+        ...Array.from({ length: FUEL_RUN_LAPS + 1 }, (_, i) => [
           ...(i >= 2
             ? [
                 {
@@ -649,7 +661,7 @@ describe("Fuel → Countdown through the translator (issue #1702)", () => {
             : []),
           { event: "lap.started", data: { lap: i + 2 } },
         ]).flat(),
-      );
+      ]);
     },
   );
 
@@ -776,7 +788,7 @@ describe("Fuel → Countdown through the translator (issue #1702)", () => {
       expect(events.map((e) => e.event)).not.toContain("flag.caution-waving.raised");
     });
 
-    it("after a run that went through, publishes nothing, and the next press counts the same", () => {
+    it("after a run that went through, publishes nothing but its bracket's live-view edges, and the next press counts the same", () => {
       const { controller, events } = startTranslator("testing");
 
       runSequence(controller, steps);
@@ -785,7 +797,7 @@ describe("Fuel → Countdown through the translator (issue #1702)", () => {
 
       runSequence(controller, served.teardownSequence ?? []);
 
-      expect(events.slice(countdown)).toEqual([]);
+      expect(events.slice(countdown)).toEqual([LIVE_VIEW_LEFT, LIVE_VIEW_BACK]);
 
       runSequence(controller, steps);
 

@@ -54,6 +54,8 @@ import {
 } from "@iracedeck/event-bus";
 import {
   CarLeftRight,
+  initialPauseState,
+  type PauseState,
   REPLAY_EXIT_GRACE_MS,
   ReplayStateTracker,
   SessionState,
@@ -107,6 +109,15 @@ class FakeSdkController implements TranslatorController {
 
   noteReplayLeftForLive(nowMs: number = Date.now()): void {
     this.replayState.noteLeftForLive(nowMs);
+  }
+
+  /** The translator's pause listener (#1759): registered, never told here. */
+  onPauseChange(): () => void {
+    return () => undefined;
+  }
+
+  getPauseState(): PauseState {
+    return initialPauseState();
   }
 
   /** One fresh read: the SDK's session info is current, the replay state steps, then every subscriber hears it. */

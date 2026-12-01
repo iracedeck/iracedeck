@@ -265,7 +265,45 @@ describe("PendingQueue (issue #1185)", () => {
     q.offer(input("damage", 50), 0);
     expect(q.remove("incident")?.id).toBe("incident");
     expect(q.ordered()[0].after).toBeNull();
-    expect(q.clear()).toEqual([{ entry: expect.objectContaining({ id: "damage" }), reason: { kind: "cleared" } }]);
+    expect(q.clear("session changed")).toEqual([
+      { entry: expect.objectContaining({ id: "damage" }), reason: { kind: "cleared", reason: "session changed" } },
+    ]);
+    expect(q.size).toBe(0);
+  });
+
+  it("clear() reports each drop with the context change that cleared it, in play order (issue #1759)", () => {
+    const q = new PendingQueue<string>(relations({}));
+    q.offer(input("light", 10), 0);
+    q.offer(input("heavy", 70), 0);
+
+    expect(q.clear("sim paused")).toEqual([
+      { entry: expect.objectContaining({ id: "heavy" }), reason: { kind: "cleared", reason: "sim paused" } },
+      { entry: expect.objectContaining({ id: "light" }), reason: { kind: "cleared", reason: "sim paused" } },
+    ]);
+    expect(q.size).toBe(0);
+  });
+
+  it("clear() leaves what keep accepts in place, and a kept follower of a dropped leader becomes a root (issue #1759)", () => {
+    const q = new PendingQueue<string>(relations({ result: ["lap"] }));
+    q.offer(input("lap", 50), 0);
+    q.offer(input("result", 10), 0);
+    q.offer(input("chatter", 20), 0);
+
+    const drops = q.clear("live view left", (e) => e.id === "result");
+
+    expect(drops.map((d) => [d.entry.id, d.reason])).toEqual([
+      ["lap", { kind: "cleared", reason: "live view left" }],
+      ["chatter", { kind: "cleared", reason: "live view left" }],
+    ]);
+    expect(ids(q)).toEqual(["result"]);
+    expect(q.ordered()[0].after).toBeNull();
+    expect(q.next(0).entry?.id).toBe("result");
+  });
+
+  it("discardAll() empties the queue and reports nothing", () => {
+    const q = new PendingQueue<string>(relations({}));
+    q.offer(input("a", 50), 0);
+    q.discardAll();
     expect(q.size).toBe(0);
   });
 
