@@ -1668,7 +1668,7 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
           `  };\n` +
           `}\n`;
         const NOTED = `      noteCameraKeyTap(settingKey);\n`;
-        const X_HOST = `    action: "x" as const,\n`;
+        const X_HOST = `    action: "x" as const, dial: "host" as const,\n`;
         const X = { "actions/x/mode.ts": mode("XIo"), "actions/x/types.ts": TYPES, "actions/x/surface.ts": SURFACE };
 
         it("judges the tap of the plumbing behind the io, and names the way there", () => {
@@ -1688,19 +1688,19 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
           ]);
         });
 
-        it("follows the io out of the send's folder: plumbing elsewhere without the note fails, whatever noted plumbing sits beside the send", () => {
+        it("judges a host of the io's own shape in another folder: without the note it fails, whatever noted plumbing sits beside the send", () => {
           // The io's real host lives in another folder and makes no note. Beside the send sits another action's
-          // noted plumbing, of a shape that cannot be this io's host: the folder rule judged that one, and passed.
+          // noted plumbing: the folder rule judged that one alone, and passed. Both are judged now.
           expect(
             judged({
               ...X,
               "shared/host.ts": host("Host", X_HOST, "", "../note.js"),
               "actions/x/decoy.ts": host("Decoy", `    action: "decoy" as const,\n`, NOTED),
             }),
-          ).toEqual(["shared/host.ts:6 tapBinding false"]);
+          ).toEqual(["actions/x/decoy.ts:7 tapBinding true", "shared/host.ts:6 tapBinding false"]);
         });
 
-        it("follows an io typed by its class to that class's plumbing alone, in another folder", () => {
+        it("judges the plumbing of an io typed by its class in whatever folder, and every wrapper of its shape beside the send", () => {
           const direct =
             `${WAITER_IMPORT}import { CAR_CYCLE_BINDING_KEYS } from "../../keys.js";\n` +
             `import type { Host } from "../../shared/host.js";\n` +
@@ -1714,29 +1714,30 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
               "shared/host.ts": host("Host", "", "", "../note.js"),
               "actions/x/decoy.ts": host("Decoy", "", NOTED),
             }),
-          ).toEqual(["shared/host.ts:5 tapBinding false"]);
+          ).toEqual(["actions/x/decoy.ts:6 tapBinding true", "shared/host.ts:5 tapBinding false"]);
           expect(
             judged({
               "actions/x/mode.ts": direct,
               "shared/host.ts": host("Host", "", NOTED, "../note.js"),
               "actions/x/other.ts": host("Other", "", ""),
             }),
-          ).toEqual(["shared/host.ts:6 tapBinding true"]);
+          ).toEqual(["actions/x/other.ts:5 tapBinding false", "shared/host.ts:6 tapBinding true"]);
         });
 
-        it("leaves alone a wrapper beside the send that cannot stand behind the io: another action's, without the note", () => {
-          // The folder rule judged every wrapper of the name in the folder, and failed this one.
+        it("leaves alone a wrapper beside the send whose shape is another's: another action's, without the note", () => {
+          // The folder rule judged every wrapper of the name in the folder, and failed this one: its `action` and
+          // `dial` are another's, so it is neither this io nor its host, nor a part of either.
           expect(
             judged({
               ...X,
               "actions/x/host.ts": host("Host", X_HOST, NOTED),
-              "actions/x/other.ts": host("Other", `    action: "other" as const,\n`, ""),
+              "actions/x/other.ts": host("Other", `    action: "other" as const, dial: "other" as const,\n`, ""),
               "actions/y/other.ts": host("Other", "", ""),
             }),
           ).toEqual(["actions/x/host.ts:7 tapBinding true"]);
         });
 
-        it("judges every plumbing that can stand behind an io typed by an interface, wherever it is: the scan cannot tell which it is", () => {
+        it("judges every plumbing of the host's own shape, wherever it is: the scan cannot tell which it is", () => {
           expect(
             judged({
               ...X,
@@ -1746,23 +1747,23 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
           ).toEqual(["actions/x/host.ts:7 tapBinding true", "actions/y/twin.ts:6 tapBinding false"]);
         });
 
-        it("judges plumbing whose object literal is only a part of the io: spread, merged or cast into it, its own shape says nothing", () => {
-          // Each literal holding the plumbing lacks the host's `action`, so by its own type it could not stand
-          // behind the host: an io assembled around it can. A noted host beside it keeps the send followed to a tap.
+        it("judges plumbing beside the send whose object literal is only a part of the io: spread, merged or cast into it", () => {
+          // Each literal holding the plumbing lacks the host's `action`, so by its own type it is not the host: an
+          // io assembled around it is. Beside the send it stands, since nothing in its shape is another's.
           const part = `{ tapBinding: (settingKey: string) => this.tapBinding(settingKey) }`;
           const built = (io: string, before = ""): string =>
             `export class Built {\n${before}  readonly io = ${io};\n}\n`;
           const judgedWith = (file: string): string[] =>
-            judged({ ...X, "actions/x/host.ts": host("Host", X_HOST, NOTED), "actions/y/built.ts": file });
+            judged({ ...X, "actions/x/host.ts": host("Host", X_HOST, NOTED), "actions/x/built.ts": file });
           const HOST = "actions/x/host.ts:7 tapBinding true";
 
           expect(judgedWith(built(`{ ...${part}, action: "x" as const }`))).toEqual([
+            "actions/x/built.ts:2 tapBinding false",
             HOST,
-            "actions/y/built.ts:2 tapBinding false",
           ]);
           expect(
             judgedWith(built(`{ ...this.base, action: "x" as const }`, `  private readonly base = ${part};\n`)),
-          ).toEqual([HOST, "actions/y/built.ts:2 tapBinding false"]);
+          ).toEqual(["actions/x/built.ts:2 tapBinding false", HOST]);
           expect(
             judgedWith(
               `export class Built {\n` +
@@ -1772,14 +1773,14 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
                 `  }\n` +
                 `}\n`,
             ),
-          ).toEqual([HOST, "actions/y/built.ts:3 tapBinding false"]);
+          ).toEqual(["actions/x/built.ts:3 tapBinding false", HOST]);
           expect(judgedWith(built(`Object.assign(${part}, { action: "x" as const })`))).toEqual([
+            "actions/x/built.ts:2 tapBinding false",
             HOST,
-            "actions/y/built.ts:2 tapBinding false",
           ]);
           expect(judgedWith(built(`${part} as unknown as XHost`))).toEqual([
+            "actions/x/built.ts:2 tapBinding false",
             HOST,
-            "actions/y/built.ts:2 tapBinding false",
           ]);
           expect(
             judgedWith(
@@ -1790,19 +1791,17 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
                 `  }\n` +
                 `}\n`,
             ),
-          ).toEqual([HOST, "actions/y/built.ts:3 tapBinding false"]);
-          // A const assertion changes no shape: a whole literal of another shape still cannot stand behind the host.
-          expect(judgedWith(built(`${part} as const`))).toEqual([HOST]);
+          ).toEqual(["actions/x/built.ts:3 tapBinding false", HOST]);
         });
 
-        it("judges plumbing whose literal reaches the io from where it is not written: returned, passed in, stored, then spread", () => {
+        it("judges plumbing beside the send whose literal reaches the io from where it is not written: returned, passed in, stored, then spread", () => {
           // The second read's shape (#1805): the literal with the plumbing is a function's result, an argument or a
           // constructor's, and what is spread is that call, parameter or field. Each use of a part is traced back
           // to the literals it can hold.
           const part = `{ tapBinding: (settingKey: string) => this.tapBinding(settingKey) }`;
           const BASE = `{ tapBinding(key: string): unknown }`;
           const judgedWith = (file: string): string[] =>
-            judged({ ...X, "actions/x/host.ts": host("Host", X_HOST, NOTED), "actions/y/built.ts": file });
+            judged({ ...X, "actions/x/host.ts": host("Host", X_HOST, NOTED), "actions/x/built.ts": file });
           const HOST = "actions/x/host.ts:7 tapBinding true";
           const returned =
             `export class Built {\n` +
@@ -1888,24 +1887,24 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
             defaulted: judgedWith(defaulted),
             outside: judgedWith(outside),
           }).toEqual({
-            returned: [HOST, "actions/y/built.ts:3 tapBinding false"],
-            throughConst: [HOST, "actions/y/built.ts:2 tapBinding false"],
-            passedIn: [HOST, "actions/y/built.ts:3 tapBinding false"],
-            stored: [HOST, "actions/y/built.ts:8 tapBinding false"],
-            assigned: [HOST, "actions/y/built.ts:13 tapBinding false"],
-            chosen: [HOST, "actions/y/built.ts:2 tapBinding false"],
-            assignedLater: [HOST, "actions/y/built.ts:4 tapBinding false"],
-            assignedIfUnset: [HOST, "actions/y/built.ts:4 tapBinding false"],
-            assignedInPattern: [HOST, "actions/y/built.ts:4 tapBinding false"],
-            assignedOverDefault: [HOST, "actions/y/built.ts:4 tapBinding false"],
-            defaulted: [HOST, "actions/y/built.ts:2 tapBinding false"],
-            outside: [HOST, "actions/y/built.ts:3 tapBinding false"],
+            returned: ["actions/x/built.ts:3 tapBinding false", HOST],
+            throughConst: ["actions/x/built.ts:2 tapBinding false", HOST],
+            passedIn: ["actions/x/built.ts:3 tapBinding false", HOST],
+            stored: ["actions/x/built.ts:8 tapBinding false", HOST],
+            assigned: ["actions/x/built.ts:13 tapBinding false", HOST],
+            chosen: ["actions/x/built.ts:2 tapBinding false", HOST],
+            assignedLater: ["actions/x/built.ts:4 tapBinding false", HOST],
+            assignedIfUnset: ["actions/x/built.ts:4 tapBinding false", HOST],
+            assignedInPattern: ["actions/x/built.ts:4 tapBinding false", HOST],
+            assignedOverDefault: ["actions/x/built.ts:4 tapBinding false", HOST],
+            defaulted: ["actions/x/built.ts:2 tapBinding false", HOST],
+            outside: ["actions/x/built.ts:3 tapBinding false", HOST],
           });
         });
 
-        it("leaves alone a literal of another shape that is passed in or returned whole, and never made a part of anything", () => {
+        it("leaves alone a literal of another shape beside the send, passed in and returned whole", () => {
           // The shape of every other action's dial host in the real sources: a constructor's argument, kept whole.
-          const whole = `{ action: "other" as const, tapBinding: (settingKey: string) => this.tapBinding(settingKey) }`;
+          const whole = `{ action: "other" as const, dial: "other" as const, tapBinding: (settingKey: string) => this.tapBinding(settingKey) }`;
           const kept =
             `class Surface {\n` +
             `  constructor(private readonly host: { readonly action: "other"; tapBinding(key: string): unknown }) {}\n` +
@@ -2011,7 +2010,7 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
             `  private readonly partial = { tapBinding: (settingKey: string) => this.tapBinding(settingKey) };\n` +
             `  readonly io = { ...this.partial, action: "x" as const };\n` +
             `}\n`;
-          const whole = `export class Whole {\n  readonly io = { other: true, tapBinding: (settingKey: string) => this.tapBinding(settingKey) };\n}\n`;
+          const whole = `export class Whole {\n  readonly io = { action: "other" as const, tapBinding: (settingKey: string) => this.tapBinding(settingKey) };\n}\n`;
 
           expect(
             judged({ "actions/x/mode.ts": direct, "actions/x/chost.ts": classHost, "actions/x/built.ts": built }),
@@ -2046,18 +2045,17 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
           ).toEqual(["actions/x/built.ts:13 tapBinding false", "actions/x/host.ts:7 tapBinding true"]);
         });
 
-        it("fails a host that hands the key to no key sender, though a compatible host elsewhere makes a noted tap", () => {
+        it("fails a host that hands the key to no key sender, though a compatible host beside it makes a noted tap", () => {
           // The io's host beside the send forwards the key through something that is no key sender, so where it
-          // goes is out of sight. Master refused it for want of plumbing in the folder; a twin's noted tap in
-          // another folder says nothing of it.
+          // goes is out of sight. A twin's noted tap beside it says nothing of it.
           const silent = (forward: string, head = ""): string =>
             `${head}export class Host {\n` +
             `  readonly io = {\n` +
-            `    action: "x" as const,\n` +
+            `    action: "x" as const, dial: "host" as const,\n` +
             `    tapBinding: (settingKey: string) => ${forward},\n` +
             `  };\n` +
             `}\n`;
-          const twin = { "actions/y/twin.ts": host("Twin", X_HOST, NOTED) };
+          const twin = { "actions/x/twin.ts": host("Twin", X_HOST, NOTED) };
           const why = (line: number): string =>
             `actions/x/host.ts:${line} tapBinding: it can stand behind host.tapBinding and hands the key to no key sender (reached from actions/x/mode.ts:6 → actions/x/surface.ts:4), so the note cannot be checked`;
           const emitted = { ...X, ...twin, "actions/x/host.ts": silent("this.emit({ key: settingKey })") };
@@ -2069,19 +2067,94 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
 
           expect(judged(emitted)).toEqual([
             "actions/x/host.ts:4 tapBinding false",
-            "actions/y/twin.ts:7 tapBinding true",
+            "actions/x/twin.ts:7 tapBinding true",
           ]);
           expect(unnoted(scanOf(emitted))).toEqual([why(4)]);
           expect(judged(called)).toEqual([
             "actions/x/host.ts:5 tapBinding false",
-            "actions/y/twin.ts:7 tapBinding true",
+            "actions/x/twin.ts:7 tapBinding true",
           ]);
           expect(unnoted(scanOf(called))).toEqual([why(5)]);
           // Two compatible hosts, each with a noted tap of its own: every route reaches a checked tap.
           expect(judged({ ...X, ...twin, "actions/x/host.ts": host("Host", X_HOST, NOTED) })).toEqual([
             "actions/x/host.ts:7 tapBinding true",
-            "actions/y/twin.ts:7 tapBinding true",
+            "actions/x/twin.ts:7 tapBinding true",
           ]);
+        });
+
+        it("holds a send to its own folder: a tap in another folder is judged and never answers for it", () => {
+          // Each shape passed while the following read every folder alike, a noted host elsewhere answering for
+          // the send; the folder rule before it refused them all (twin-probed against that scanner).
+          const elsewhere = { "actions/y/twin.ts": host("Twin", X_HOST, NOTED) };
+          const loop =
+            `export class Loop {\n` +
+            `  readonly io = {\n` +
+            `    action: "x" as const, dial: "host" as const,\n` +
+            `    tapBinding: (settingKey: string): Promise<boolean> => this.io.holdBinding(settingKey),\n` +
+            `    holdBinding: (settingKey: string): Promise<boolean> => this.io.tapBinding(settingKey),\n` +
+            `  };\n` +
+            `}\n`;
+          const superIo =
+            `import { noteCameraKeyTap } from "../../note.js";\n` +
+            `import type { XHost } from "./types.js";\n` +
+            `export class BaseIo {\n` +
+            `  readonly dial = "x" as const;\n` +
+            `  constructor(protected readonly host: XHost) {}\n` +
+            `  holdBinding(settingKey: string): Promise<boolean> {\n` +
+            `    return this.host.tapBinding(settingKey);\n` +
+            `  }\n` +
+            `}\n` +
+            `export class Io extends BaseIo {\n` +
+            `  tapBinding(settingKey: string): Promise<boolean> {\n` +
+            `    noteCameraKeyTap(settingKey);\n` +
+            `    return super.holdBinding(settingKey);\n` +
+            `  }\n` +
+            `}\n`;
+          const noTapBeside = expect.stringMatching(
+            /^actions\/x\/mode\.ts:6 turn: nothing in actions\/x that can stand behind io\.tapBinding taps a key on the action's own sender/,
+          );
+
+          // A host beside the send that only hands the key back to itself, and a noted twin elsewhere.
+          expect(unnoted(scanOf({ ...X, ...elsewhere, "actions/x/loop.ts": loop }))).toEqual([noTapBeside]);
+          // An io that notes and calls its scanned base's `super.holdBinding(…)`: the base's plumbing, followed to
+          // a host elsewhere that makes no note.
+          expect(
+            unnoted(scanOf({ ...X, "actions/x/surface.ts": superIo, "actions/y/host.ts": host("Host", X_HOST, "") })),
+          ).toEqual([noTapBeside, "actions/y/host.ts:6 tapBinding: no noteCameraKeyTap(…) in the same function body"]);
+          // The same io with its host beside it, noted: the tap is the host's, not the io's own `super` call.
+          expect(
+            judged({ ...X, "actions/x/surface.ts": superIo, "actions/x/host.ts": host("Host", X_HOST, NOTED) }),
+          ).toEqual(["actions/x/host.ts:7 tapBinding true"]);
+        });
+
+        it("judges a part of an io beside the send however it gets there: a callback's parameter, a destructuring, an array, a cast instance", () => {
+          // No trace of where a part goes: beside the send, plumbing stands unless its shape is another's.
+          const part = `{ tapBinding: (settingKey: string) => this.tapBinding(settingKey) }`;
+          const beside = (file: string): string[] =>
+            judged({ ...X, "actions/x/host.ts": host("Host", X_HOST, NOTED), "actions/x/built.ts": file });
+          const HOST = "actions/x/host.ts:7 tapBinding true";
+
+          expect({
+            callback: beside(
+              `export class Built {\n  readonly ios = [${part}].map((base) => ({ ...base, action: "x" as const }));\n}\n`,
+            ),
+            destructured: beside(
+              `export class Built {\n  make(): unknown {\n    const { base } = { base: ${part} };\n    return { ...base, action: "x" as const };\n  }\n}\n`,
+            ),
+            element: beside(
+              `export class Built {\n  make(): unknown {\n    const parts = [${part}];\n    return { ...parts[0], action: "x" as const };\n  }\n}\n`,
+            ),
+            instance: beside(
+              `declare function tapBinding(key: string): Promise<boolean>;\n` +
+                `class OtherIo {\n  tapBinding(settingKey: string): Promise<boolean> {\n    return tapBinding(settingKey);\n  }\n}\n` +
+                `export const cast = new OtherIo() as unknown;\n`,
+            ),
+          }).toEqual({
+            callback: ["actions/x/built.ts:2 tapBinding false", HOST],
+            destructured: ["actions/x/built.ts:3 tapBinding false", HOST],
+            element: ["actions/x/built.ts:3 tapBinding false", HOST],
+            instance: ["actions/x/built.ts:4 tapBinding false", HOST],
+          });
         });
 
         it("follows a call on the io itself: an object-literal method's this is the io, not the action", () => {
@@ -2111,10 +2184,11 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
 
         it("fails a route that hands the key to a port nothing scanned stands behind, though another route reaches a noted tap", () => {
           const twin =
-            `interface Port {\n  readonly remote: true;\n  tapBinding(key: string): Promise<boolean>;\n}\n` +
+            // A port of a shape nothing beside the send has: the host's and the io's `dial` are another's.
+            `interface Port {\n  readonly dial: "port";\n  tapBinding(key: string): Promise<boolean>;\n}\n` +
             `export class Twin {\n` +
             `  constructor(private readonly port: Port) {}\n` +
-            `  readonly io = { action: "x" as const, tapBinding: (settingKey: string) => this.port.tapBinding(settingKey) };\n` +
+            `  readonly io = { action: "x" as const, dial: "host" as const, tapBinding: (settingKey: string) => this.port.tapBinding(settingKey) };\n` +
             `}\n`;
           const files = { ...X, "actions/x/host.ts": host("Host", X_HOST, NOTED), "actions/y/twin.ts": twin };
 
@@ -2129,7 +2203,7 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
           expect(
             judged({
               ...files,
-              "actions/y/port.ts": host("Remote", `    remote: true as const,\n`, NOTED),
+              "actions/y/port.ts": host("Remote", `    dial: "port" as const,\n`, NOTED),
             }),
           ).toEqual(["actions/x/host.ts:7 tapBinding true", "actions/y/port.ts:7 tapBinding true"]);
         });
@@ -2147,19 +2221,22 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
             "Promise.resolve(settingKey.length > 0 && host !== undefined)",
           );
           const why = (through: string): string =>
-            `actions/x/mode.ts:6 turn: nothing that can stand behind io.tapBinding taps a key on the action's own sender${through}, so the note cannot be checked`;
+            `actions/x/mode.ts:6 turn: nothing in actions/x that can stand behind io.tapBinding taps a key on the action's own sender${through}, so the note cannot be checked`;
 
-          // No plumbing at all, another action's alone, the surface with no host behind it, a cycle, and a dead end.
+          // No plumbing at all, another action's alone beside it and a noted one of its shape in another folder, the
+          // surface with no host behind it, a cycle, and a dead end.
           expect(unnoted(scanOf({ "actions/x/mode.ts": mode("XIo"), "actions/x/types.ts": TYPES }))).toEqual([why("")]);
           expect(
             unnoted(
               scanOf({
                 "actions/x/mode.ts": mode("XIo"),
                 "actions/x/types.ts": TYPES,
-                "actions/x/other.ts": host("Other", "", NOTED),
+                "actions/x/other.ts": host("Other", `    dial: "other" as const,\n`, NOTED),
+                "actions/y/twin.ts": host("Twin", `    dial: "x" as const,\n`, NOTED),
               }),
             ),
-          ).toEqual([why("")]);
+            // The twin elsewhere is the io's shape and noted: followed and judged, it still does not answer for the send.
+          ).toEqual([why(" (followed through actions/y/twin.ts:5)")]);
           expect(unnoted(scanOf(X))).toEqual([why(" (followed through actions/x/surface.ts:4)")]);
           expect(unnoted(scanOf({ ...X, "actions/x/surface.ts": circular }))).toEqual([
             why(" (followed through actions/x/surface.ts:3)"),

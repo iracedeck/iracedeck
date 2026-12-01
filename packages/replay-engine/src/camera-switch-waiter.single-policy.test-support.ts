@@ -232,24 +232,19 @@ export interface CameraScan {
    * without one. A camera keystroke send made on `this` (or bare) is such a
    * tap itself. One made on another object (the dial's `io.tapBinding(key)`)
    * reaches the action's sender through plumbing, and is followed there
-   * (#1805): to each function that can stand behind the object — what the
-   * checker resolves the call to, and for an io typed by an interface every
-   * function of the name whose class or object literal is assignable to that
-   * type, in whatever folder — and through every key-sending call in it: one
-   * on `this` (or bare) is the tap, one on another object is followed in
-   * turn, as is one on a `this` that is the io itself (an object literal's
-   * method). A plumbing call nothing scanned stands behind, and a function
-   * behind one that makes no key-sending call, are reported whatever the
-   * other routes reach. Another action's io, of another shape, is not judged; one the scan
-   * cannot tell apart is, and so is one whose object literal is only a part
-   * of the io where it is written (spread, retyped by an assertion, handed
-   * to `Object.assign`), or reaches such a use from elsewhere: returned by
-   * the function whose result is spread, passed in as the parameter that
-   * is, stored in the field that is. An io put together out of that sight
-   * (through an anonymous callback's parameter, a destructuring or a
-   * container) is followed only as far as its type says.
-   * A send that reaches no tap is reported, never passed. Each tap must call the note with the same key, by its binding,
-   * before it on every path through the same function body.
+   * (#1805): to each function that can stand behind the object, and through
+   * every key-sending call in it. One on `this` (or bare) is the tap; one on
+   * another object is followed in turn, as is one on a `this` or `super`
+   * that is the io itself (an object literal's method, a class that declares
+   * the sender). Each action wires its dial io within its folder, so in the
+   * send's folder every function of the name stands unless its shape is
+   * another's (a member the receiver's type names, of another type), parts
+   * of an io included; in another folder only one whose type is the
+   * receiver's stands, and it is judged without answering for the send. A
+   * send with no tap in its own folder, a plumbing call nothing stands
+   * behind and a function behind one that makes no key-sending call are
+   * reported, never passed. Each tap must call the note with the same key,
+   * by its binding, before it on every path through the same function body.
    */
   readonly keyTaps: readonly CameraKeyTap[];
 }
@@ -2461,11 +2456,19 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
       const receiver = unwrap(callee.expression);
 
-      if (receiver.kind === ts.SyntaxKind.SuperKeyword) return true;
-
-      if (receiver.kind !== ts.SyntaxKind.ThisKeyword) return false;
+      if (receiver.kind !== ts.SyntaxKind.ThisKeyword && receiver.kind !== ts.SyntaxKind.SuperKeyword) return false;
 
       const binding = thisBindingOf(receiver);
+
+      // `super.holdBinding(…)` in an io that extends a scanned io: the base's own plumbing, to follow. A base the
+      // scan cannot see, or one that declares no such member, leaves it the action's sender.
+      if (receiver.kind === ts.SyntaxKind.SuperKeyword) {
+        if (binding.kind !== "member") return true;
+
+        const bases = basesOf(binding.cls);
+
+        return bases === "unknown" || !bases.some((base) => declaresMember(base, callee.name.text));
+      }
 
       // A class that declares the sender itself (an io written as a class, its `tapBinding` calling its own
       // `holdBinding`) is not known to be the action: the action's sender is its package base's, declared nowhere
@@ -2882,299 +2885,51 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
       }
     }
 
-    let partLiterals: Set<ts.ObjectLiteralExpression> | undefined;
+    const folderOf = (file: string): string => file.slice(0, Math.max(0, file.lastIndexOf("/")));
     /**
-     * The object literals that may be only a part of the object that is used
-     * (#1805): each expression some file spreads, retypes by an `as` or
-     * `<T>` assertion other than `as const`, or hands to `Object.assign`,
-     * traced back to the literals it can hold. A name is traced to what it
-     * was declared with and what it is assigned later (a destructuring's
-     * right side included), a parameter to its default and the arguments its function's calls
-     * pass it (a constructor's to its `new` and `super` calls), a member to
-     * what its declaration holds and what is assigned to it (by its symbol,
-     * by its name where the checker has none), a call to what its functions
-     * return, or to its arguments where the scan cannot see the function, and
-     * a conditional or `??` / `||` / `&&` to both sides. So a literal a
-     * function returns, or one passed in or stored, counts when that result,
-     * parameter or field is what gets spread. Out of its sight: a part that
-     * comes through an anonymous callback's parameter, a destructuring or a
-     * container (an array's element, a `Map`'s value).
+     * Whether an object of the type `source` can be, or be a part of, one of
+     * the type `target`: each member both name fits. A member `target` names
+     * and `source` lacks takes nothing away, since a part (a literal spread
+     * into the io, an instance merged or cast into it) has the rest added
+     * where it is put together; a member of another type (another action's
+     * `action: "other"`) is what tells two shapes apart.
      */
-    const findPartLiterals = (): Set<ts.ObjectLiteralExpression> => {
-      const literals = new Set<ts.ObjectLiteralExpression>();
-      const traced = new Set<ts.Node>();
-      const tracedSymbols = new Set<ts.Symbol>();
-      const tracedNames = new Set<string>();
-      const pending: ts.Node[] = [];
-      const news: ts.NewExpression[] = [];
-      const superCalls: ts.CallExpression[] = [];
-      /** What each member name is declared with or assigned: an initializer, a parameter property, an assigned value. */
-      const heldByName = new Map<string, { readonly value: ts.Node; readonly member?: ts.Node }[]>();
-      const collect = (node: ts.Node): void => {
-        if (ts.isSpreadAssignment(node) || ts.isSpreadElement(node)) pending.push(node.expression);
-        else if (
-          (ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) &&
-          !ts.isConstTypeReference(node.type)
-        ) {
-          pending.push(node.expression);
-        } else if (ts.isNewExpression(node)) news.push(node);
-        else if (ts.isCallExpression(node)) {
-          if (node.expression.kind === ts.SyntaxKind.SuperKeyword) superCalls.push(node);
-          else if (/^Object\s*\.\s*assign$/.test(textOf(unwrap(node.expression)))) pending.push(...node.arguments);
-        } else if (
-          (ts.isPropertyDeclaration(node) || ts.isPropertyAssignment(node)) &&
-          node.initializer !== undefined
-        ) {
-          const name = propertyNameText(node.name);
+    const fitsShape = (source: ts.Type, target: ts.Type): boolean =>
+      typeChecker.getPropertiesOfType(typeChecker.getNonNullableType(target)).every((member) => {
+        const own = source.getProperty(member.name);
 
-          if (name !== undefined) append(heldByName, name, { value: node.initializer });
-        } else if (ts.isShorthandPropertyAssignment(node)) append(heldByName, node.name.text, { value: node.name });
-        else if (ts.isParameter(node) && ts.isConstructorDeclaration(node.parent) && ts.isIdentifier(node.name)) {
-          if (ts.isParameterPropertyDeclaration(node, node.parent)) append(heldByName, node.name.text, { value: node });
-        } else if (
-          ts.isBinaryExpression(node) &&
-          node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
-          node.operatorToken.kind <= ts.SyntaxKind.LastAssignment &&
-          (ts.isPropertyAccessExpression(unwrap(node.left)) || ts.isElementAccessExpression(unwrap(node.left)))
-        ) {
-          const left = unwrap(node.left) as ts.PropertyAccessExpression | ts.ElementAccessExpression;
-          // `x.base = …`, and `x["base"] = …`, the same member.
-          const member = ts.isPropertyAccessExpression(left) ? left.name : unwrap(left.argumentExpression);
-
-          if (ts.isPropertyAccessExpression(left) || ts.isStringLiteralLike(member)) {
-            append(heldByName, (member as ts.MemberName | ts.StringLiteralLike).text, { value: node.right, member });
-          }
-        }
-
-        ts.forEachChild(node, collect);
-      };
-
-      for (const { file } of files) collect(file);
-
-      /** What each name is assigned after its declaration: the assignment's right side, and for a pattern its values. */
-      const assignedTo = new Map<ts.Symbol, ts.Node[]>();
-
-      for (const id of identifiers) {
-        if (!isWritten(id)) continue;
-
-        const named = valueSymbolOf(checker, id);
-
-        if (named === undefined) continue;
-
-        const symbol = importTargetOf(named) ?? named;
-
-        // Each assignment the name is a target of: `base = part`, and for `[base = undefined] = [part]` both the
-        // default and the destructuring around it, whose right side lists what the name may take.
-        for (let target: ts.Node = id; target.parent !== undefined; target = target.parent) {
-          const assignment = target.parent;
-
-          if (!ts.isBinaryExpression(assignment) || assignment.left !== target || !isWritten(target)) continue;
-
-          const right = unwrap(assignment.right);
-
-          append(assignedTo, symbol, right);
-
-          if (unwrap(assignment.left as ts.Expression) !== id) {
-            if (ts.isArrayLiteralExpression(right)) {
-              for (const element of right.elements) append(assignedTo, symbol, element);
-            }
-
-            if (ts.isObjectLiteralExpression(right)) {
-              for (const property of right.properties) {
-                if (ts.isPropertyAssignment(property)) append(assignedTo, symbol, property.initializer);
-                else if (ts.isShorthandPropertyAssignment(property)) append(assignedTo, symbol, property.name);
-              }
-            }
-          }
-
-          // A default inside a pattern is itself a target of the assignment around it; anything else ends here.
-          if (!isWritten(assignment)) break;
-        }
-      }
-
-      /** Whether `created` runs `cls`'s constructor: it names the class, or a subclass with no constructor of its own. */
-      const constructs = (created: ts.NewExpression, cls: ts.ClassLikeDeclaration): boolean => {
-        const callee = unwrap(created.expression);
-        const named = ts.isIdentifier(callee)
-          ? valueSymbolOf(checker, callee)
-          : ts.isPropertyAccessExpression(callee)
-            ? checker.getSymbolAtLocation(callee.name)
-            : undefined;
-        const symbol = named === undefined ? undefined : (importTargetOf(named) ?? named);
-        const declarations = symbol?.declarations ?? [];
-
-        // A class the checker cannot name: by its text, so the blind spot errs towards a part.
-        if (declarations.length === 0) return cls.name !== undefined && textOf(callee).endsWith(cls.name.text);
-
-        return declarations.some(
-          (declaration) =>
-            declaration === cls ||
-            (ts.isClassLike(declaration) &&
-              mayDerive(declaration, cls) &&
-              !declaration.members.some(ts.isConstructorDeclaration)),
+        return (
+          own === undefined ||
+          typeChecker.isTypeAssignableTo(typeChecker.getTypeOfSymbol(own), typeChecker.getTypeOfSymbol(member))
         );
-      };
-      const traceParameter = (parameter: ts.ParameterDeclaration): void => {
-        const fn = parameter.parent;
-        const index = fn.parameters.indexOf(parameter);
-        const argumentOf = (call: ts.CallExpression | ts.NewExpression): void => {
-          const argument = call.arguments?.[index];
-
-          if (argument !== undefined) pending.push(argument);
-        };
-
-        // What the parameter holds when a call passes nothing, or `undefined`.
-        if (parameter.initializer !== undefined) pending.push(parameter.initializer);
-
-        if (ts.isConstructorDeclaration(fn)) {
-          const cls = fn.parent;
-
-          for (const created of news) if (constructs(created, cls)) argumentOf(created);
-
-          for (const call of superCalls) {
-            let owner: ts.Node | undefined = call.parent;
-
-            while (owner !== undefined && !ts.isClassLike(owner)) owner = owner.parent;
-
-            if (owner !== undefined && owner !== cls && mayDerive(owner, cls)) argumentOf(call);
-          }
-        } else if (defOf.has(fn)) {
-          for (const call of callsOf(fn)) argumentOf(call);
-        }
-      };
-      const traceSymbol = (symbol: ts.Symbol): void => {
-        if (tracedSymbols.has(symbol)) return;
-
-        tracedSymbols.add(symbol);
-
-        for (const declaration of symbol.declarations ?? []) {
-          if (ts.isParameter(declaration)) traceParameter(declaration);
-          else if (ts.isShorthandPropertyAssignment(declaration)) pending.push(declaration.name);
-          else if (
-            (ts.isVariableDeclaration(declaration) ||
-              ts.isPropertyDeclaration(declaration) ||
-              ts.isPropertyAssignment(declaration)) &&
-            declaration.initializer !== undefined
-          ) {
-            pending.push(declaration.initializer);
-          }
-        }
-
-        pending.push(...(assignedTo.get(symbol) ?? []));
-      };
-      const traceMember = (name: ts.MemberName | undefined, text: string): void => {
-        const symbol = name === undefined ? undefined : checker.getSymbolAtLocation(name);
-        const declared = (symbol?.declarations ?? []).filter(
-          (declaration) =>
-            ts.isParameter(declaration) ||
-            ts.isPropertyDeclaration(declaration) ||
-            ts.isPropertyAssignment(declaration) ||
-            ts.isShorthandPropertyAssignment(declaration),
-        );
-
-        // A member the checker resolves to its declarations: those, and what is assigned to that same member.
-        if (symbol !== undefined && declared.length > 0 && declared.length === symbol.declarations?.length) {
-          traceSymbol(symbol);
-
-          for (const held of heldByName.get(text) ?? []) {
-            if (held.member === undefined) continue;
-
-            // A write the checker cannot name the member of counts, by its name.
-            const written = checker.getSymbolAtLocation(held.member);
-
-            if (written === undefined || written === symbol) pending.push(held.value);
-          }
-
-          return;
-        }
-
-        if (tracedNames.has(text)) return;
-
-        tracedNames.add(text);
-
-        for (const held of heldByName.get(text) ?? []) pending.push(held.value);
-      };
-
-      for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
-        if (traced.has(node)) continue;
-
-        traced.add(node);
-
-        if (ts.isParameter(node)) {
-          traceParameter(node);
-          continue;
-        }
-
-        const value = unwrap(node as ts.Expression);
-
-        if (ts.isObjectLiteralExpression(value)) literals.add(value);
-        else if (ts.isIdentifier(value)) {
-          const named = valueSymbolOf(checker, value);
-
-          if (named !== undefined) traceSymbol(importTargetOf(named) ?? named);
-        } else if (ts.isPropertyAccessExpression(value)) traceMember(value.name, value.name.text);
-        else if (ts.isElementAccessExpression(value)) {
-          const index = unwrap(value.argumentExpression);
-
-          if (ts.isStringLiteralLike(index)) traceMember(undefined, index.text);
-        } else if (ts.isCallExpression(value)) {
-          const defs = calleeDefs(value);
-
-          if (defs.length === 0) pending.push(...value.arguments);
-          else for (const def of defs) pending.push(...returnsOf(def));
-        } else if (ts.isConditionalExpression(value)) pending.push(value.whenTrue, value.whenFalse);
-        else if (ts.isBinaryExpression(value)) pending.push(value.left, value.right);
-        else if (ts.isAwaitExpression(value)) pending.push(value.expression);
-      }
-
-      return literals;
-    };
-    /** Whether an object literal may be only a part of the object that is used: its own type then says nothing. */
-    const mayBePart = (literal: ts.ObjectLiteralExpression): boolean => {
-      partLiterals ??= findPartLiterals();
-
-      return partLiterals.has(literal);
-    };
-
+      });
     /**
      * The functions that can stand behind a key-sending call on another
-     * object (`io.tapBinding(key)`): what the checker says the call can run
-     * ({@link calleeDefs}), less each member whose class or object literal
-     * cannot stand behind the receiver's type ({@link canStandBehind}). Where
-     * the checker resolves the member, that changes nothing. Where it falls
-     * back to every function of the name (an io typed by an interface), it
-     * leaves the ones an object of that type can hold: another action's io,
-     * of another shape, is not this one's. A function a field or property of
-     * the call's name holds (`tapBinding: this.forward`) is judged by that
-     * field's or property's owner, not its own. A member of the name in a
-     * literal that may be only a part is added whatever the call resolved
-     * to. Under type parameters, or
-     * behind `any`, every one stays; so does one whose object literal may be
-     * only a part of the io ({@link mayBePart}), and the receiver is read by
-     * its own type and by the type an assertion gives it, either way.
+     * object (`io.tapBinding(key)`), for a send in `folder` (#1805): every
+     * function of the call's name, and whatever the checker resolves the call
+     * to, whose class or object literal can stand behind the receiver's type.
+     * - In the send's own folder, where each action wires its dial io, that
+     *   is read widely ({@link fitsShape}): the io's plumbing and anything
+     *   that may be a part of it stand, and only a wrapper of another shape
+     *   (a member of the receiver's type, of another type) does not.
+     * - In any other folder it is read exactly: assignable to the receiver's
+     *   type ({@link canStandBehind}), or a literal with each member that
+     *   type names (the checker refuses a literal's excess member where it is
+     *   written, though handed on it is that type's). Such a one is judged,
+     *   and never answers for the send: see {@link tapsBehind}.
+     * A function a field or property of the name holds (`tapBinding:
+     * this.forward`) is judged by that field's or property's owner. Under
+     * type parameters, or behind `any`, every one stays; the receiver is
+     * read by its own type and by the type an assertion gives it.
      */
-    const standingDefs = (call: ts.CallExpression): readonly ts.SignatureDeclaration[] => {
+    const standingDefs = (call: ts.CallExpression, folder: string): readonly ts.SignatureDeclaration[] => {
       const callee = unwrap(call.expression);
-      const resolved = calleeDefs(call);
+      const inFolder = (node: ts.Node): boolean => folderOf(fileNameOf(node)) === folder;
 
-      if (!ts.isPropertyAccessExpression(callee)) return resolved;
+      if (!ts.isPropertyAccessExpression(callee)) return calleeDefs(call).filter(inFolder);
 
-      // A literal that may be only a part of the receiver ({@link mayBePart}) is a candidate whatever the checker
-      // resolved the call to: behind a receiver typed by a class it resolves to the class's own member and its
-      // stand-ins, none of which is a literal lacking the class's other members.
-      const partOf = (holder: ts.Node | undefined): boolean =>
-        holder?.parent !== undefined && ts.isObjectLiteralExpression(holder.parent) && mayBePart(holder.parent);
       const name = callee.name.text;
-      const defs = [
-        ...new Set([
-          ...resolved,
-          ...membersNamed(name).filter((def) => partOf(holderOf(def))),
-          ...aliasesNamed(name).filter(partOf).flatMap(aliasDefs),
-        ]),
-      ];
-
-      if (defs.length === 0 || inGenericContext(callee)) return defs;
-
+      const generic = inGenericContext(callee);
       // `(io as Other).tapBinding(key)`: the object is what `io` was, and the member read is `Other`'s.
       const receivers = [...new Set([callee.expression, unwrap(callee.expression)])].map((node) => {
         const type = typeChecker.getTypeAtLocation(node);
@@ -3186,41 +2941,48 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
       const standsBehind = (holder: ts.Node | undefined): boolean => {
         const owner = holder?.parent;
 
-        if (owner !== undefined && ts.isObjectLiteralExpression(owner)) {
-          if (mayBePart(owner)) return true;
+        if (generic || holder === undefined || owner === undefined) return true;
 
-          // The checker reads a literal where it is written as fresh, and refuses one with a member the receiver's
-          // type does not name (an io with a `holdBinding` beside its `tapBinding`). Handed on, it is that type's:
-          // so it also stands when it has each member the receiver's type names, of a type that fits.
+        if (receivers.some((receiver) => canStandBehind(holder, receiver))) return true;
+
+        if (!inFolder(holder)) {
+          if (!ts.isObjectLiteralExpression(owner)) return false;
+
           const literal = typeChecker.getTypeAtLocation(owner);
-          const hasEachMember = (receiver: ts.Type): boolean => {
-            const members = typeChecker.getPropertiesOfType(receiver);
+
+          return receivers.some((receiver) => {
+            const members = typeChecker.getPropertiesOfType(typeChecker.getNonNullableType(receiver));
 
             return (
               members.length > 0 &&
-              members.every((member) => {
-                const own = literal.getProperty(member.name);
-
-                if (own === undefined) return (member.flags & ts.SymbolFlags.Optional) !== 0;
-
-                return typeChecker.isTypeAssignableTo(
-                  typeChecker.getTypeOfSymbol(own),
-                  typeChecker.getTypeOfSymbol(member),
-                );
-              })
+              members.every(
+                (member) =>
+                  literal.getProperty(member.name) !== undefined || (member.flags & ts.SymbolFlags.Optional) !== 0,
+              ) &&
+              fitsShape(literal, receiver)
             );
-          };
-
-          if (receivers.some(hasEachMember)) return true;
+          });
         }
 
-        return receivers.some((receiver) => canStandBehind(holder, receiver));
-      };
-      const heldBy = aliasesNamed(callee.name.text).filter(standsBehind);
+        if (ts.isObjectLiteralExpression(owner)) {
+          const literal = typeChecker.getTypeAtLocation(owner);
 
-      return defs.filter(
-        (def) => standsBehind(holderOf(def)) || heldBy.some((alias) => aliasDefs(alias).includes(def)),
-      );
+          return receivers.some((receiver) => fitsShape(literal, receiver));
+        }
+
+        if (ts.isClassDeclaration(owner) && owner.name !== undefined) {
+          const symbol = checker.getSymbolAtLocation(owner.name);
+          const instance = symbol === undefined ? undefined : typeChecker.getDeclaredTypeOfSymbol(symbol);
+
+          return instance === undefined || receivers.some((receiver) => fitsShape(instance, receiver));
+        }
+
+        return false;
+      };
+      const held = new Set(aliasesNamed(name).filter(standsBehind).flatMap(aliasDefs));
+      const candidates = new Set([...calleeDefs(call), ...membersNamed(name), ...held]);
+
+      return [...candidates].filter((def) => held.has(def) || standsBehind(holderOf(def)));
     };
 
     /**
@@ -3231,7 +2993,9 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
      * with the way to it, the plumbing calls between, as `<file>:<line>`. A
      * plumbing call nothing scanned stands behind, and a function that can
      * stand behind one and makes no key-sending call, are kept apart from
-     * the taps: one route reaching a noted tap says nothing of those.
+     * the taps: one route reaching a noted tap says nothing of those. Only a
+     * tap in the send's own folder answers for the send: one in another
+     * folder is judged, and the send without one of its own is reported.
      */
     const tapsBehind = (
       send: ts.CallExpression,
@@ -3253,8 +3017,9 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
       const silent: { def: ts.SignatureDeclaration; behind: ts.CallExpression; via: readonly string[] }[] = [];
       const through: string[] = [];
       const followed = new Set<ts.Node>();
+      const folder = folderOf(fileNameOf(send));
       const follow = (call: ts.CallExpression, via: readonly string[]): void => {
-        const defs = standingDefs(call);
+        const defs = standingDefs(call, folder);
 
         if (defs.length === 0 && call !== send) unfollowed.push({ call, via: via.slice(0, -1) });
 
@@ -3299,7 +3064,16 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
       const { taps, unfollowed, silent, through } = tapsBehind(call);
 
-      if (taps.length === 0) {
+      const sendFolder = folderOf(fileNameOf(call));
+      const ownTaps = taps.filter((tap) => folderOf(fileNameOf(tap.call)) === sendFolder);
+
+      for (const tap of ownTaps.length === 0 ? taps : []) {
+        if (!judged.has(tap.call)) keyTaps.push(judgeTap(tap.call, tap.via.join(" → ")));
+
+        judged.add(tap.call);
+      }
+
+      if (ownTaps.length === 0) {
         const callee = unwrap(call.expression);
         const followedThrough = through.length === 0 ? "" : ` (followed through ${through.join(", ")})`;
 
@@ -3309,7 +3083,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
           detail: detailOf(call),
           context: nearestDefName(call),
           noted: false,
-          why: `nothing that can stand behind ${textOf(callee)} taps a key on the action's own sender${followedThrough}, so the note cannot be checked`,
+          why: `nothing in ${sendFolder || "(root)"} that can stand behind ${textOf(callee)} taps a key on the action's own sender${followedThrough}, so the note cannot be checked`,
         });
         continue;
       }
