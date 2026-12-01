@@ -254,6 +254,9 @@ describe("the startGrid slice through the translator", () => {
       getSessionInfo: () => sessionInfo,
       getReplayState: (nowMs: number = Date.now()) => replayState.read(nowMs),
       noteReplayLeftForLive: (nowMs: number = Date.now()) => replayState.noteLeftForLive(nowMs),
+      // The translator registers its pause listener at init (#1759).
+      onPauseChange: () => () => undefined,
+      getPauseState: () => ({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null }),
     } as unknown as MockController;
 
     controller.__tick = (telemetry) => {
