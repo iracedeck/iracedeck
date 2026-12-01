@@ -357,6 +357,200 @@ export function createCarProgressState(): CarProgressState {
 }
 
 /**
+ * The grid the field leaves from (issue #1758, `diff/start-grid.ts`): the
+ * canonical order on the last tick whose order source was the qualifying grid
+ * (`race-order.ts`'s `"grid"`), and which of its cars were starters on that
+ * tick. Written by `stepStartGrid` alone, once per live tick in
+ * `handleOrderSteps`, and only on a grid tick, so the last grid tick's record
+ * is the one kept and every tick after the green keeps it. Read through the
+ * view that step returns, never directly.
+ *
+ * Recreated with the state at a session change and a disconnect, and wiped
+ * whole at the replay wipe (not in `preservedAcrossReplay`), so a grid seen
+ * before a replay glance is not the one a later re-initialisation reads.
+ */
+export type StartGridState = {
+  /**
+   * The canonical order (1-based rank indexed by carIdx, `0` = not on the
+   * grid) on the last grid tick, the frozen array the order step resolved;
+   * `null` before any grid tick.
+   */
+  grid: readonly number[] | null;
+  /**
+   * Per car, by carIdx, on that same tick: whether it took the start — ranked
+   * on the grid, in the world (`carInWorld`), on the circuit
+   * (`isRacingSurface`) and not the pace car. Frozen, sized to `grid`; empty
+   * before any grid tick.
+   */
+  starters: readonly boolean[];
+};
+
+/** No grid recorded (issue #1758): the initial state. */
+export function createStartGridState(): StartGridState {
+  return { grid: null, starters: [] };
+}
+
+/**
+ * The overtake gain / loss detector's memory (issues #574, #1758,
+ * `diff/overtakes.ts`): the baselines it measures a position change from,
+ * the pending gain and loss it is holding for the sustainment window, the
+ * position it last announced, the grid-seed latch and the detection space.
+ * Written by `diffOvertakes` alone.
+ *
+ * Every position here is in the canonical order `handleOrderSteps` hands the
+ * diff (`race-positions.md`): overall positions are the order's ranks, class
+ * positions its class projection (`classPositionFromOrder`). The DETECTION
+ * space is the class projection in a multi-class race and the overall rank
+ * otherwise ({@link classSpace}).
+ *
+ * Recreated with the state at a session change and a disconnect, and wiped
+ * whole at the replay wipe (not in `preservedAcrossReplay`); the diff clears
+ * it in place (`Object.assign(slice, createOvertakesState())`) whenever the
+ * player leaves an eligible state (not a race, on pit road) and when the
+ * detection space changes.
+ */
+export type OvertakesState = {
+  /** Whether the baselines are seeded; `false` until the first eligible racing tick, and after every reset. */
+  initialized: boolean;
+  /**
+   * Set by the pre-green branch on a tick whose canonical order is the
+   * qualifying grid (order source `"grid"`), consumed by the seed (issue
+   * #1758): the next seed anchors to the player's starting slot among the
+   * cars that take the start (`startingSlot` over the start-grid view)
+   * instead of the live position. Only a race start sets it: a mid-race
+   * connect, a pit-lane start, the first tick after a stop or a tow and a
+   * replay glance all seed live. Cleared by the seed, by every reset and by a
+   * caution tick after the green, so a race that goes green under caution
+   * seeds live.
+   */
+  gridSeedArmed: boolean;
+  /**
+   * The detection space recorded at the seed (issue #1758): `true` when the
+   * baselines were seeded in class space (a multi-class race), `false` for
+   * overall. A tick in the other space resets the slice and seeds live, so a
+   * pending change or {@link lastCalledPosition} from one space is never
+   * compared against the other. Meaningful only while {@link initialized}.
+   */
+  classSpace: boolean;
+  /** The player's overall position on the last tick the diff completed; `-1` before seeding. */
+  lastPosition: number;
+  /**
+   * The player's class position (the order's class projection) on the last
+   * tick the diff completed; `0` = unknown, before seeding or while
+   * `CarIdxClass` cannot place the player.
+   */
+  lastClassPosition: number;
+  /**
+   * Last position actually announced via an overtake gain/loss callout
+   * (issue #597). A confirmed gain/loss is suppressed when the current
+   * position equals this value — i.e. a round-trip back to the called
+   * position (e.g. P10 → P9 → P10) where the intermediate position never
+   * sustained long enough to be announced. Updated only when a callout is
+   * emitted; seeded on the first eligible tick and rolled silently under
+   * caution and pre-green; compared in the detection space. `-1` before
+   * seeding.
+   */
+  lastCalledPosition: number;
+  /**
+   * Pending gain (issue #574): `-1` when none; otherwise the best position
+   * (in the detection space) observed since the gain began.
+   */
+  pendingGainPos: number;
+  /** When the pending gain opened (the tick's `now`); read only while {@link pendingGainPos} is set. */
+  pendingGainTime: number;
+  /**
+   * Pre-gain baselines captured when a pending gain opens (issue #574), so
+   * the eventual payload's `previousPosition` / `previousClassPosition`
+   * reflect the position right before the pass started, not whatever the
+   * baseline is when the hold settles. `0` when no pending gain is open.
+   */
+  pendingGainPrevPos: number;
+  pendingGainPrevClassPos: number;
+  /**
+   * Whether the pending gain was caused (at least in part) by the player
+   * crossing a car of their class held at its last place on track, or one
+   * released from that hold behind them (issues #603, #697, #1758). Captured when
+   * the gain opens and LATCHED to `true` on any held tick where the
+   * retirement condition holds, so a blended retire-plus-pass within one hold
+   * window is flagged conservatively. Emitted as
+   * `overtake.completed.fromRetirement`; the audio layer then plays the
+   * position readout without the "Nice pass" reaction. `false` when no
+   * pending gain is open.
+   */
+  pendingGainFromRetirement: boolean;
+  /**
+   * Pending loss (issue #574), the mirror of {@link pendingGainPos}: `-1`
+   * when none; otherwise the worst position observed since the loss began.
+   */
+  pendingLossPos: number;
+  pendingLossTime: number;
+  pendingLossPrevPos: number;
+  pendingLossPrevClassPos: number;
+  /**
+   * The car now directly behind the player (in the detection space) when the
+   * last gain was announced; `-1` = none known. Written on publish only.
+   */
+  lastConfirmedCarIdx: number;
+  /**
+   * The canonical order on the last tick the diff completed (issue #603,
+   * formerly `lastFrozenPositions`): not always the previous tick, since the
+   * diff returns early on a tick that does not rank the player, and a reset
+   * empties it. The retirement classifier reads it as "who was ahead of the
+   * player last tick", in the same frozen order detection reads, so it fires
+   * on the tick the player crosses a frozen car's anchor. `[]` until the
+   * first such tick. The array is the frozen canonical one, shared, never
+   * written.
+   */
+  previousOrder: readonly number[];
+};
+
+/** Nothing seeded, nothing pending (issue #1758): the initial state. */
+export function createOvertakesState(): OvertakesState {
+  return {
+    initialized: false,
+    gridSeedArmed: false,
+    classSpace: false,
+    lastPosition: -1,
+    lastClassPosition: 0,
+    lastCalledPosition: -1,
+    pendingGainPos: -1,
+    pendingGainTime: 0,
+    pendingGainPrevPos: 0,
+    pendingGainPrevClassPos: 0,
+    pendingGainFromRetirement: false,
+    pendingLossPos: -1,
+    pendingLossTime: 0,
+    pendingLossPrevPos: 0,
+    pendingLossPrevClassPos: 0,
+    lastConfirmedCarIdx: -1,
+    previousOrder: [],
+  };
+}
+
+/**
+ * The track length cache (issue #574): `SessionInfo.WeekendInfo.TrackLength`
+ * in meters, parsed once per track and session by the translator's
+ * `resolveTrackLengthMeters` and handed to every diff that needs it as a
+ * value. Recreated with the state at a session change and a disconnect, and
+ * wiped whole at the replay wipe, where it is re-parsed on the next live
+ * tick.
+ */
+export type TrackLengthState = {
+  /**
+   * The track length in meters; `null` until parsed, or when the field is
+   * absent or does not parse. Consumers treat `null` as "no gap data".
+   */
+  meters: number | null;
+  /** The `trackSessionKey` (`${TrackID}|${SessionNum}`) {@link meters} was parsed for; `""` before any. */
+  key: string;
+};
+
+/** Nothing parsed (issue #574): the initial state. */
+export function createTrackLengthState(): TrackLengthState {
+  return { meters: null, key: "" };
+}
+
+/**
  * Every car's line-progress memory on replay frames (issue #1682,
  * `diff/replay-progress.ts`): what lets the canonical order rank a replay
  * frame by each car's progress read through `readCarProgress` instead of the
@@ -2125,77 +2319,21 @@ export type TranslatorState = {
   damageHeldAt: number;
   damageHeldSawBurst: boolean;
 
-  // ── Overtakes ───────────────────────────────────────────────────────────
-  overtakeInitialized: boolean;
-  lastPosition: number;
-  pendingOvertakePos: number;
-  pendingOvertakeTime: number;
-  lastConfirmedOvertakeCarIdx: number;
-  /**
-   * Whether the pending gain currently being held was caused (at least in
-   * part) by a non-finished car ahead leaving the world — a retirement / DNF /
-   * disconnect (issue #603). Captured when the gain pending opens and LATCHED
-   * to `true` on any held tick where the retirement condition holds, so a
-   * blended retire-plus-pass within one hold window is flagged conservatively.
-   * Emitted as `overtake.completed.fromRetirement`; the audio layer then plays
-   * the position readout but suppresses the "Nice pass" reaction. Reset to
-   * `false` whenever the pending gain resets. Single-class detection only.
-   * `false` when no pending gain is open.
-   */
-  pendingOvertakeFromRetirement: boolean;
-  /**
-   * Last position actually announced via an overtake gain/loss callout
-   * (issue #597). A confirmed gain/loss is suppressed when the current
-   * position equals this value — i.e. a round-trip back to the called
-   * position (e.g. P10 → P9 → P10) where the intermediate position never
-   * sustained long enough to be announced. Updated only when a callout is
-   * emitted; seeded on the first eligible tick and rolled silently under
-   * caution; compared in the same effective space the detection uses
-   * (class position in multi-class per #588, overall otherwise). `-1`
-   * before seeding.
-   */
-  lastCalledPosition: number;
-  /**
-   * Pre-gain baseline captured at the moment a pending gain is opened
-   * (issue #574). Persists across ticks where the pending state is
-   * being held / deepened, so the eventual `overtake.completed` payload's
-   * `previousPosition` reflects the position right before the pass
-   * started — not whatever `lastPosition` happens to be when the hold
-   * window settles. `0` when no pending gain is open.
-   */
-  pendingOvertakePrevPos: number;
-  pendingOvertakePrevClassPos: number;
-  /**
-   * Last observed class position (1-indexed; 0 = unknown). Tracked
-   * across ticks so a position gain/loss can resolve `previousClassPosition`
-   * without re-reading session info. Sourced from
-   * `telemetry.PlayerCarClassPosition`.
-   */
-  lastClassPosition: number;
-  /**
-   * Pending position-loss tracker (issue #574). Mirrors `pendingOvertakePos`
-   * but for the loss direction. `-1` when stable; otherwise stores the worst
-   * (highest-number) position observed since the loss began. Emitted as
-   * `overtake.lost` once the hold and physical-gap gates both pass.
-   */
-  pendingLossPos: number;
-  pendingLossTime: number;
-  pendingLossPrevPos: number;
-  pendingLossPrevClassPos: number;
-  /**
-   * Track length in meters, parsed once per track/session from
-   * `SessionInfo.WeekendInfo.TrackLength` (issue #574). Used to convert
-   * `CarIdxLapDistPct` deltas into a physical gap so the overtake gates can
-   * reject "3-second-clean but still side-by-side" passes. `null` until
-   * parsed; consumers omit the gap from the event payload when null.
-   */
-  trackLengthMeters: number | null;
-  /** Cache key (`${TrackID}|${SessionNum}`) for invalidating `trackLengthMeters`. */
-  trackLengthKey: string;
+  // ── Overtakes (issue #574) ──────────────────────────────────────────────
+  /** See {@link OvertakesState}. Wiped with the rest of the state on a replay glance. */
+  overtakes: OvertakesState;
+
+  // ── Track length (issue #574) ───────────────────────────────────────────
+  /** See {@link TrackLengthState}. Wiped with the rest of the state on a replay glance. */
+  trackLength: TrackLengthState;
 
   // ── Car progress (issue #1572) ──────────────────────────────────────────
   /** See {@link CarProgressState}. Wiped with the rest of the state on a replay glance. */
   carProgress: CarProgressState;
+
+  // ── Start grid (issue #1758) ────────────────────────────────────────────
+  /** See {@link StartGridState}. Wiped with the rest of the state on a replay glance. */
+  startGrid: StartGridState;
 
   // ── Replay progress (issue #1682) ───────────────────────────────────────
   /**
@@ -2402,23 +2540,6 @@ export type TranslatorState = {
    * #603.
    */
   positionFrozen: Set<number>;
-  /**
-   * Previous-tick FROZEN race positions (`calculateFrozenRacePositions` output,
-   * with anchors applied), indexed by carIdx. Drives the overtake retirement
-   * classifier: a gain is `fromRetirement` when some car that was ranked ahead
-   * of the player in this snapshot is currently in {@link positionFrozen}.
-   *
-   * Using the frozen positions — not the raw `calculateRacePositions` — is what
-   * lets the classifier fire on the tick the player CROSSES a frozen car's
-   * anchor (which is when the rank actually changes in the production frozen
-   * path), not just on the tick the car vanished (which is when the raw rank
-   * shifts but the frozen rank is held by the anchor). Without this a finished
-   * car vanishing into the garage would, several ticks later, produce a phantom
-   * "Nice pass" because by then the raw `lastActivePositions` no longer
-   * remembers the frozen car was ever ahead. `[]` until the first tick.
-   * Issue #603.
-   */
-  lastFrozenPositions: readonly number[];
   /**
    * Per-car score (`lc + dp`) from the previous in-world tick (issue #697).
    * `updatePositionTracking` compares it against the current score to tell
@@ -2954,24 +3075,13 @@ export function createInitialState(): TranslatorState {
     damageHeldAt: 0,
     damageHeldSawBurst: false,
 
-    overtakeInitialized: false,
-    lastPosition: -1,
-    pendingOvertakePos: -1,
-    pendingOvertakeTime: 0,
-    lastConfirmedOvertakeCarIdx: -1,
-    pendingOvertakeFromRetirement: false,
-    lastCalledPosition: -1,
-    pendingOvertakePrevPos: 0,
-    pendingOvertakePrevClassPos: 0,
-    lastClassPosition: 0,
-    pendingLossPos: -1,
-    pendingLossTime: 0,
-    pendingLossPrevPos: 0,
-    pendingLossPrevClassPos: 0,
-    trackLengthMeters: null,
-    trackLengthKey: "",
+    overtakes: createOvertakesState(),
+
+    trackLength: createTrackLengthState(),
 
     carProgress: createCarProgressState(),
+
+    startGrid: createStartGridState(),
 
     replayProgress: createReplayProgressState(),
 
@@ -3019,7 +3129,6 @@ export function createInitialState(): TranslatorState {
 
     positionLastKnownScores: [],
     positionFrozen: new Set(),
-    lastFrozenPositions: [],
     positionPrevScore: [],
     positionJustReleased: new Set(),
 

@@ -3,8 +3,11 @@
  * opponent-pit (#622) and opponent-flag (#936, #1274) classifiers share, and
  * the class-space projection fastest-lap (#1571) reads too.
  *
- * It owns the class screen, the class-space-or-overall projection, the
- * player's standing and the same-lap test. Each caller keeps its own relation
+ * It owns the class screen ({@link classScreenMiss}, exported on its own since
+ * issue #1758 so a reader that needs only the screen applies this one), the
+ * class-space-or-overall projection, the player's standing, the same-lap test,
+ * and the player's starting slot over the start-grid step's view
+ * ({@link startingSlot}, issue #1758). Each caller keeps its own relation
  * policy on top — opponent-pit's leader exemption and ±2 window, opponent-
  * flags' 1–3 ahead / 1 behind window and race-gap range — because those
  * genuinely differ. A change to the class screen, the projection or the
@@ -19,6 +22,8 @@
  * `docs/superpowers/specs/2026-11-08-issue-950-shared-standings-classifier.md`.
  */
 import { classPositionFromOrder, type TelemetryData } from "@iracedeck/iracing-sdk";
+
+import type { StartGridView } from "./start-grid.js";
 
 /**
  * Lap-progress scores at least this far apart are on different laps.
@@ -109,6 +114,41 @@ export type StandingMiss =
   | "different-lap";
 
 /**
+ * The class screen (issues #950, #1274, #1758): whether a car's class keeps it
+ * from counting against the player, and why.
+ *
+ * - In a multi-class session an unreadable class — the car's or the player's
+ *   — is `class-unreadable`, since the class decides the class positions too.
+ * - In ANY session two readable classes that differ are `different-class`:
+ *   `isMultiClass` reads false while session info is missing, and a
+ *   single-class session's classes are all equal anyway, so a single-class
+ *   session without `CarIdxClass` still passes (#1274's rule).
+ *
+ * Readable means a number. The one statement of the screen:
+ * {@link resolveStanding} applies it first, and a reader that needs only the
+ * screen calls it directly, so a change to it is made here.
+ *
+ * @param carClasses - `CarIdxClass`
+ * @returns The miss, or `null` when the car passes the screen
+ */
+export function classScreenMiss(
+  carClasses: readonly number[] | undefined,
+  playerCarIdx: number,
+  carIdx: number,
+  isMultiClass: boolean,
+): Extract<StandingMiss, "class-unreadable" | "different-class"> | null {
+  const playerClass = carClasses?.[playerCarIdx];
+  const carClass = carClasses?.[carIdx];
+  const classesReadable = typeof playerClass === "number" && typeof carClass === "number";
+
+  if (isMultiClass && !classesReadable) return "class-unreadable";
+
+  if (classesReadable && playerClass !== carClass) return "different-class";
+
+  return null;
+}
+
+/**
  * A car's standing against the player. Placed (`reason: null`) with
  * `placesAhead = playerPos − carPos`, positive for a car ahead; or a miss with
  * the first check that failed. A miss carries both positions from the position
@@ -122,13 +162,8 @@ export type Standing =
  * Place a car against the player. The checks run in this order, and the
  * first that fails names the miss:
  *
- * 1. **Class.** In a multi-class session an unreadable class — the car's or
- *    the player's — is `class-unreadable`, since the class decides the class
- *    positions too. In ANY session two readable classes that differ are
- *    `different-class`: `isMultiClass` reads false while session info is
- *    missing, and a single-class session's classes are all equal anyway, so a
- *    single-class session without `CarIdxClass` still places (#1274's rule).
- *    Readable means a number.
+ * 1. **Class.** The class screen, {@link classScreenMiss}: `class-unreadable`
+ *    or `different-class`.
  * 2. **Positions.** A car or player position `≤ 0` is `position-unresolved`.
  * 3. **Player progress.** An unreadable player lap progress is
  *    `player-progress-unreadable` — nothing is known about the lap then.
@@ -149,13 +184,9 @@ export function resolveStanding(
   isMultiClass: boolean,
 ): Standing {
   const carClasses = telemetry.CarIdxClass;
-  const playerClass = carClasses?.[playerCarIdx];
-  const carClass = carClasses?.[carIdx];
-  const classesReadable = typeof playerClass === "number" && typeof carClass === "number";
+  const classMiss = classScreenMiss(carClasses, playerCarIdx, carIdx, isMultiClass);
 
-  if (isMultiClass && !classesReadable) return { reason: "class-unreadable", carPos: 0, playerPos: 0 };
-
-  if (classesReadable && playerClass !== carClass) return { reason: "different-class", carPos: 0, playerPos: 0 };
+  if (classMiss !== null) return { reason: classMiss, carPos: 0, playerPos: 0 };
 
   const carPos = standingPosition(positions, carClasses, carIdx, isMultiClass);
   const playerPos = player.pos;
@@ -171,4 +202,60 @@ export function resolveStanding(
   if (Math.abs(carProgress - player.progress) >= SAME_LAP_SPAN) return { reason: "different-lap", carPos, playerPos };
 
   return { reason: null, carPos, playerPos, placesAhead: playerPos - carPos };
+}
+
+/**
+ * The player's starting slot (issue #1758): where they start among the cars
+ * that take the start, overall and in their class.
+ *
+ * - `overall` is one plus the starters ranked ahead of the player on the grid.
+ * - `class` is `classPositionFromOrder` over the grid restricted to the
+ *   starters: one plus the starters of the player's class ranked ahead.
+ *
+ * Only starters count, so a no-show or a pit-lane starter listed ahead of the
+ * player is never counted, while a car that stalls on the grid is. Nothing is
+ * sorted: both are counts over the grid's ranks, which may have holes.
+ *
+ * `class` is `0` when it cannot be derived: `CarIdxClass` missing, without an
+ * entry for the player, or reading no class id for them (the sim's `-1` for a
+ * car with no class, which projected would rank the player first among the
+ * cars sharing it). The slot
+ * still answers then, because `overall` is known; what a `0` class means for a
+ * reader in class space is the reader's decision.
+ *
+ * @param view - The start-grid step's view this tick (`diff/start-grid.ts`); `null` before any grid tick
+ * @param carClasses - `CarIdxClass`
+ * @returns The slot, or `null` when there is no view or the player is not a starter
+ */
+/**
+ * The start grid restricted to its starters (issue #1758): the grid's ranks,
+ * by carIdx, with every car that did not take the start read as `0`, so a
+ * no-show or a pit-lane starter is not in it. The order the field leaves from;
+ * {@link startingSlot} counts in it, and the overtake seed hands it to the
+ * retirement classifier as the order before the first racing tick.
+ *
+ * @param view - The start-grid step's view this tick (`diff/start-grid.ts`)
+ * @returns A new array, ranks may have holes
+ */
+export function starterOrder(view: StartGridView): number[] {
+  return view.grid.map((rank, carIdx) => (view.starters[carIdx] === true ? rank : 0));
+}
+
+export function startingSlot(
+  view: StartGridView | null,
+  carClasses: number[] | undefined,
+  playerCarIdx: number,
+): { overall: number; class: number } | null {
+  if (view === null || view.starters[playerCarIdx] !== true) return null;
+
+  const playerRank = view.grid[playerCarIdx] ?? 0;
+  const starterGrid = starterOrder(view);
+  let ahead = 0;
+
+  for (const rank of starterGrid) if (rank > 0 && rank < playerRank) ahead++;
+
+  const playerClass = carClasses?.[playerCarIdx];
+  const classKnown = typeof playerClass === "number" && Number.isInteger(playerClass) && playerClass >= 0;
+
+  return { overall: ahead + 1, class: classKnown ? classPositionFromOrder(starterGrid, carClasses, playerCarIdx) : 0 };
 }

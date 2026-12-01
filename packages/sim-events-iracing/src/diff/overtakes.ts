@@ -1,5 +1,5 @@
 /**
- * Overtake gain / loss detection (issue #574).
+ * Overtake gain / loss detection (issues #574, #1758).
  *
  * Emits two paired events when the player's race position changes mid-race
  * and the new position holds for the sustainment window:
@@ -45,50 +45,103 @@
  *      known yet (YAML not parsed), the gap is treated as unknown and
  *      the emission proceeds without the gate (don't punish missing data).
  *
- * Class position is sourced from the LIVE `PlayerCarClassPosition` telemetry
- * field — overtakes fire mid-lap so the standings-first source used by
- * `lap.completed` (`ResultsPositions`) wouldn't help, and the live field is
- * accurate at the second-precision the hold window already gives us.
+ * **One order, one projection (issue #1758).** Every position the diff reads
+ * comes from the canonical order `handleOrderSteps` hands it
+ * (`race-positions.md`): the overall position is the order's rank, and the
+ * class position is its class projection (`classPositionFromOrder`), the one
+ * `getLivePosition()` speaks. No iRacing position counter is read: the
+ * official `PlayerCarClassPosition` refreshes at the start/finish line, so
+ * detecting on it heard a class pass up to a lap late and missed one made and
+ * lost within a lap. Nor is there an official fallback: a detector that
+ * switched source between ticks would read the switch as a position change.
  * `isMultiClass` is resolved by the translator from session info and passed
  * through; the diff doesn't poke at `DriverInfo.Drivers` itself.
  *
- * **Multi-class detection (issue #588).** In a multi-class race the player's
- * OVERALL position churns as other-class cars pass / pit / complete laps even
- * while the player holds station in their own class, which produced a stream of
- * phantom callouts. So change-detection runs on CLASS position when
- * `isMultiClass`, overall position otherwise — i.e. on whichever position the
- * Race Engineer actually speaks. The emitted payload still carries overall
- * `position` / `previousPosition` and class `classPosition` /
- * `previousClassPosition`; `isLeader` stays overall. The physical-gap gate is
- * skipped in multi-class (the class neighbour can't be found from the overall
- * `positions` array, and a sustained class change is already a real overtake).
+ * **The detection space (issues #588, #1758).** In a multi-class race the
+ * player's OVERALL position churns as other-class cars pass / pit / lap them
+ * even while the player holds station in their own class, so detection runs
+ * on the CLASS projection when `isMultiClass` is true and on the overall rank
+ * otherwise — `standingPosition` (`diff/standings.ts`), the projection the
+ * opponent and fastest-lap readers share. The class projection counts only
+ * cars of the player's class, so an other-class car moving past never changes
+ * it. A multi-class tick on which the projection cannot place the player
+ * (`CarIdxClass` missing, without the player, or reading no class id such as
+ * the sim's `-1`) is skipped like a tick the order does not rank the player
+ * on: nothing moves, a pending change is kept — except under caution or
+ * before the green (`standDownUnplaced`): a caution after the green resets
+ * the state so the player is seeded live once placed again, and before the
+ * green the pending changes are dropped while a grid tick still arms the
+ * race-start seed. The space is
+ * recorded at the seed; a tick in the other space (`isMultiClass` going from
+ * `null` to `true` once session info parses) resets the state and seeds live,
+ * silently. The payload carries overall `position` / `previousPosition` and
+ * the class projection as `classPosition` / `previousClassPosition` in every
+ * race (omitted at `0`); `isLeader` stays overall (#599: leading the race is
+ * overall P1).
  *
- * **Round-trip suppression (issue #597).** `state.lastCalledPosition` tracks the
- * position last *announced* by a callout. A confirmed gain/loss is suppressed
- * when the current position equals it — i.e. a round-trip back to the called
- * position (e.g. P10 → P9 → P10) where the intermediate position never
- * sustained long enough to be announced. Without this, only the down-leg of a
- * brief up-down flicker would be spoken ("you lost a position" right after a
- * gain to the same position). It's updated only when a callout is emitted,
- * rolled silently under caution, and compared in the same effective space the
- * detection uses. At a race start the first-tick seed anchors the baseline to
- * the player's announced starting grid slot (`startingGridPosition` — the same
- * value the race-start callout speaks, #568) so early-race gain/loss is
- * measured from the grid and a round-trip back to it is suppressed. The grid
- * slot is the EFFECTIVE slot (class in multi-class, overall otherwise, #599),
- * so the seed is applied in the matching detection space: the class baseline in
- * multi-class, the overall baseline in single-class. The transient multi-class
- * tick before the class position populates detects in overall space while the
- * grid value is a class slot, so it falls back to the live seed there. Without
- * a grid position it seeds to the live position.
+ * **The gap gate's neighbour.** In class space it is the class neighbour in the
+ * same order, `resolveClassNeighbors` (`gap-utils.ts`, the one the gap diff
+ * uses, the pace car excluded): `behindIdx` for a gain, `aheadIdx` for a loss.
+ * In overall space it is the car one rank behind or ahead
+ * ({@link findCarIdxAtPosition}), which needs no `CarIdxClass`.
+ *
+ * **Round-trip suppression (issue #597).** `slice.lastCalledPosition` tracks
+ * the position last *announced* by a callout. A confirmed gain/loss is
+ * suppressed when the current position equals it — i.e. a round-trip back to
+ * the called position (e.g. P10 → P9 → P10) where the intermediate position
+ * never sustained long enough to be announced. Without this, only the
+ * down-leg of a brief up-down flicker would be spoken ("you lost a position"
+ * right after a gain to the same position). It's updated only when a callout
+ * is emitted, rolled silently under caution and pre-green, and compared in the
+ * detection space.
+ *
+ * **The race-start seed (issues #599, #1758).** The pre-green branch arms
+ * `gridSeedArmed` on a tick whose order source is the qualifying grid; it
+ * runs only in a race, off pit road, with the player ranked. The seed
+ * consumes the latch and anchors both baselines to the player's starting
+ * slot (`startingSlot` over the start-grid view, `diff/start-grid.ts`): their
+ * place among the cars that take the start, so a no-show or a pit-lane
+ * starter listed ahead is never counted as a place gained after the green.
+ * `lastCalledPosition` takes the slot in the detection space, so an early
+ * round-trip back to it is suppressed. With no slot (no view, the player not
+ * a starter, or a `0` class slot in class space) it seeds live. Nothing else
+ * arms: a mid-race connect, a pit-lane start, the first tick after a stop or
+ * a tow, and a replay glance all seed from the live position, silently. A
+ * caution at the green disarms it, so a race that goes green under caution
+ * seeds live at the first green-flag racing tick, not from a grid slot the
+ * caution laps have overtaken.
+ *
+ * **Retirements (issues #603, #697, #1758).** A gain is `fromRetirement` when
+ * a car of the player's class ranked ahead last tick is now behind the player
+ * (or unranked) and is held at its last place on track (`positionFrozen`) or
+ * was released this tick (`positionJustReleased`): a place the player has
+ * crossed, never one held car still ahead. In a multi-class race #950's class
+ * screen (`classScreenMiss`) leaves other-class cars out; the pace car is left
+ * out by its index in every race.
  */
 import type { SimEventName } from "@iracedeck/event-bus";
-import { calculateRacePositions, Flags, hasFlag, isPreGreen, type TelemetryData } from "@iracedeck/iracing-sdk";
+import {
+  classPositionFromOrder,
+  Flags,
+  hasFlag,
+  isPreGreen,
+  resolveClassNeighbors,
+  type TelemetryData,
+} from "@iracedeck/iracing-sdk";
 
-import type { TranslatorState } from "../state.js";
+import type { CanonicalOrderSource } from "../race-order.js";
+import { createOvertakesState, type OvertakesState } from "../state.js";
+import { classScreenMiss, standingPosition, starterOrder, startingSlot } from "./standings.js";
+import type { StartGridView } from "./start-grid.js";
 import type { EmitFn } from "./types.js";
 
 export const OVERTAKE_HOLD_MS = 3000;
+/**
+ * The largest change in one tick read as a real gain or loss; a bigger jump is
+ * a teleport (rule 6 above). The `overtake.lost` catalog doc states this value
+ * in words ("more than three places"), since a sim-neutral contract cannot
+ * name an iRacing constant: change both together.
+ */
 export const OVERTAKE_MAX_JUMP = 3;
 /**
  * Minimum physical gap (meters) between the player and the relevant
@@ -102,8 +155,38 @@ export const OVERTAKE_MIN_GAP_M = 10;
 /** The events {@link diffOvertakes} emits (issue #1499): its emitter's type, and its row in `TICK_ORDER`. */
 export const OVERTAKES_EVENTS = ["overtake.completed", "overtake.lost"] as const satisfies readonly SimEventName[];
 
+/** What {@link diffOvertakes} reads besides its slice and the tick: other families' facts, as values (issue #1758). */
+export type OvertakeTickValues = {
+  /**
+   * Cars held at their last place on track this tick: `positionFrozen`,
+   * written by `updatePositionTracking` (`diff/race-finish.ts`) before the
+   * order is read.
+   */
+  positionFrozen: ReadonlySet<number>;
+  /** Cars released from that hold on this tick: `positionJustReleased`, by the same writer. */
+  positionJustReleased: ReadonlySet<number>;
+  /** The pace car's index (`resolvePaceCarIdx`), left out of the class neighbours; `null` when unknown. */
+  paceCarIdx: number | null;
+  /** Which source the tick's canonical order came from (`race-order.ts`); `"grid"` arms the race-start seed. */
+  orderSource: CanonicalOrderSource;
+  /**
+   * The start-grid step's view this tick (`stepStartGrid`, `diff/start-grid.ts`),
+   * read by the race-start seed; `null` before any grid tick and when the step
+   * threw. Valid for this tick only.
+   */
+  startGrid: StartGridView | null;
+};
+
+/**
+ * Detect a held position gain or loss and publish it.
+ *
+ * @param slice - The diff's own state, the `overtakes` slice
+ * @param isMultiClass - Whether the race has more than one class: `true` detects in class space, `false` or `null` overall
+ * @param trackLengthMeters - The track length (the `trackLength` slice's), `null` when unknown: the gap gate then lets the emission through
+ * @param positions - The tick's canonical order (`race-positions.md`), frozen and shared: never written, kept as `previousOrder`
+ */
 export function diffOvertakes(
-  state: TranslatorState,
+  slice: OvertakesState,
   telemetry: TelemetryData,
   playerCarIdx: number,
   isRaceSession: boolean,
@@ -111,36 +194,13 @@ export function diffOvertakes(
   trackLengthMeters: number | null,
   now: number,
   emit: EmitFn<(typeof OVERTAKES_EVENTS)[number]>,
-  /**
-   * The player's announced starting grid slot (1-indexed) — the same value the
-   * race-start callout speaks (`resolveStartingGridPosition`, #568). It's the
-   * EFFECTIVE slot: the CLASS slot in a multi-class race, overall otherwise
-   * (#599). When available, the first-tick seed anchors the overtake baseline
-   * to it in the matching detection space (class in multi-class, overall in
-   * single-class) so the first move off the grid is measured from the grid and
-   * an early round-trip back to it is suppressed (#597 follow-up). Optional and
-   * trailing so the diff's many call sites stay unchanged; only the translator
-   * passes it.
-   */
-  startingGridPosition: number | null = null,
-  /**
-   * Race positions with the self-managed corrections applied (issue #603) —
-   * `calculateFrozenRacePositions` output. A car blipped `NotInWorld`,
-   * teleported by a tow, or finished into the garage is kept counted at its
-   * last on-track anchor, so the player only "passes" it when their own score
-   * genuinely exceeds the anchor. Used for both gain/loss DETECTION and the
-   * retirement classifier (which compares against `state.lastFrozenPositions`
-   * from the previous tick). Optional and trailing; `null` means "compute live
-   * positions myself" (existing call sites / tests).
-   */
-  frozenPositions: readonly number[] | null = null,
+  positions: readonly number[],
+  values: OvertakeTickValues,
 ): void {
   const onPitRoad = telemetry.OnPitRoad ?? false;
 
   if (!isRaceSession || onPitRoad) {
-    if (state.overtakeInitialized) {
-      resetOvertakeState(state);
-    }
+    if (slice.initialized || slice.gridSeedArmed) resetOvertakeState(slice);
 
     return;
   }
@@ -161,112 +221,149 @@ export function diffOvertakes(
   // grid position agree on when racing has started.
   const preGreen = isPreGreen(telemetry);
 
-  // Detection uses the FROZEN positions (issue #603). The retirement classifier
-  // also reads frozen positions — `state.lastFrozenPositions` from the previous
-  // tick — so it fires on the tick the player crosses a frozen car's anchor
-  // (the moment the rank actually changes in the frozen path), not just on the
-  // tick the car vanished. Without that, a finished car going to the garage
-  // would, several ticks later, produce a phantom "Nice pass" because the raw
-  // active order no longer remembers the frozen car was ever ahead.
-  const positions = frozenPositions ?? calculateRacePositions(telemetry);
+  // Detection reads the canonical order (issue #603: towed / finished /
+  // left-world cars keep their rank), and the retirement classifier compares
+  // it against the order of the last tick the diff completed, so it fires on
+  // the tick the player crosses a frozen car's anchor, not just on the tick
+  // the car vanished.
   const overallPos = playerCarIdx >= 0 ? positions[playerCarIdx] : -1;
 
-  if (overallPos === undefined || overallPos <= 0) return;
+  if (overallPos === undefined || overallPos <= 0) {
+    standDownUnplaced(slice, underCaution, preGreen, false, values.orderSource);
 
-  const rawClassPos =
-    typeof telemetry.PlayerCarClassPosition === "number" && telemetry.PlayerCarClassPosition > 0
-      ? telemetry.PlayerCarClassPosition
-      : 0;
+    return;
+  }
 
-  // In a multi-class race the driver's OVERALL position churns constantly as
-  // faster- and slower-class cars pass, pit, and complete laps even while the
-  // driver holds station in their own class — which surfaced as a stream of
-  // phantom "lost / gained a position" callouts (issue #588). Detect on the
-  // position that's actually spoken: CLASS position in multi-class, overall
-  // otherwise. `position` / `previousPosition` in the payload stay overall and
-  // `classPosition` / `previousClassPosition` carry the class values (the
-  // consumer reads class in multi-class); `isLeader` stays overall because
-  // "leading the race" must mean overall P1, not class P1. The physical-gap
-  // gate is skipped in multi-class — the relevant neighbour is the class
-  // neighbour, which the overall `positions` array can't identify, and a class
-  // change held for the sustainment window is already a real class overtake.
-  const useClass = isMultiClass === true && rawClassPos > 0;
-  const currentPos = useClass ? rawClassPos : overallPos;
-  const lastEffective = useClass ? state.lastClassPosition : state.lastPosition;
+  const carClasses = telemetry.CarIdxClass as number[] | undefined;
+  const classSpace = isMultiClass === true;
+  // The player's class must be a class id to place them in their class: the
+  // sim reads -1 for a car with no class (the pace car, `traffic-arrival.ts`),
+  // and projected on -1 the player would rank among the cars that share it —
+  // none, so class P1 — with no pass made.
+  const playerClass = carClasses?.[playerCarIdx];
+  const playerClassKnown = typeof playerClass === "number" && Number.isInteger(playerClass) && playerClass >= 0;
+  // The detection position (issue #1758): the class projection in a
+  // multi-class race, the overall rank otherwise. A class projection that
+  // cannot place the player is a tick the order does not rank them on.
+  const currentPos =
+    classSpace && !playerClassKnown ? 0 : standingPosition(positions, carClasses, playerCarIdx, classSpace);
+
+  if (currentPos <= 0) {
+    standDownUnplaced(slice, underCaution, preGreen, true, values.orderSource);
+
+    return;
+  }
+
+  // The payload's class fields, in every race: the same projection of the
+  // same order (`0` when the player's class cannot place them; omitted then).
+  const classPos = playerClassKnown ? classPositionFromOrder(positions, carClasses, playerCarIdx) : 0;
+
+  // A change of detection space re-initialises silently (issue #1758): a
+  // pending change or a called position from one space must never be compared
+  // against the other. The seed below then runs on this tick, from the live
+  // position.
+  if (slice.initialized && slice.classSpace !== classSpace) resetOvertakeState(slice);
 
   if (underCaution || preGreen) {
     // Suppress + silently roll every baseline while the field is shuffling and
     // not racing — under caution (the caution recovery wave) OR pre-green (the
-    // grid / warmup / parade-lap formation, issue #647). Leaving
-    // `overtakeInitialized` untouched here means the first racing tick after
-    // green seeds cleanly from the settled green-flag order and emits nothing.
-    state.lastPosition = overallPos;
-    state.lastClassPosition = rawClassPos;
+    // grid / warmup / parade-lap formation, issue #647). Leaving `initialized`
+    // untouched here means the first racing tick after green seeds cleanly
+    // and emits nothing.
+    //
+    // A pre-green tick whose order is the qualifying grid arms the race-start
+    // seed (issue #1758): this branch runs only in a race, off pit road, with
+    // the player ranked, so only a start the player takes from the grid arms
+    // it. A caution tick after the green disarms it: the field reshuffles
+    // under the caution (cars pit, are towed), so by the green the grid slot
+    // is no longer where the player starts racing from, and the seed is live.
+    // A normal start consumes the latch on its first Racing tick, which
+    // carries no caution or yellow bit in any recorded start (the rolling and
+    // standing start fixtures in `__fixtures__/`).
+    //
+    // Every pre-green tick decides afresh: a later pre-green tick whose order
+    // is no longer the grid (`QualifyResultsInfo` stopped resolving) disarms
+    // it, since the start-grid record it would read was taken on a grid tick
+    // that is no longer the last one before the green; a grid tick after it
+    // re-arms.
+    slice.gridSeedArmed = preGreen && values.orderSource === "grid";
+
+    slice.lastPosition = overallPos;
+    slice.lastClassPosition = classPos;
     // Roll the called-position baseline silently too, so a position the field
     // shuffles into during the caution / pre-green doesn't surface as a phantom
     // gain/loss when green flies (issue #597 / #647).
-    state.lastCalledPosition = currentPos;
-    state.pendingOvertakePos = -1;
-    state.pendingLossPos = -1;
-    state.pendingOvertakeFromRetirement = false;
-    state.lastFrozenPositions = positions;
+    slice.lastCalledPosition = currentPos;
+    slice.pendingGainPos = -1;
+    slice.pendingLossPos = -1;
+    slice.pendingGainFromRetirement = false;
+    slice.previousOrder = positions;
 
     return;
   }
 
-  if (!state.overtakeInitialized) {
-    // Anchor the baseline to the announced starting grid slot when it's
-    // available (#597 follow-up / #568). Both the detection baseline and the
-    // suppression anchor (`lastCalledPosition`) start at the grid slot, so the
-    // first genuine move off the grid is announced and an early round-trip back
-    // to it is suppressed.
-    //
-    // `startingGridPosition` is the EFFECTIVE grid slot — the CLASS slot in a
-    // multi-class race, overall otherwise (#599) — so anchor in the SAME space
-    // the detection runs in: the class baseline when detecting in class space,
-    // the overall baseline when single-class. The transient multi-class window
-    // before the class position populates (`rawClassPos === 0`, so `useClass`
-    // is false) detects in OVERALL space while the grid value is a CLASS slot —
-    // a space mismatch, so fall back to the live seed rather than mis-anchor.
-    const haveGrid = startingGridPosition !== null && startingGridPosition > 0;
-    const seedInClassSpace = useClass && haveGrid;
-    const seedInOverallSpace = !useClass && isMultiClass !== true && haveGrid;
-    const gridValue = haveGrid ? startingGridPosition : 0; // narrowed to number; only read when a seed flag is set
+  if (!slice.initialized) {
+    // The race-start seed (issues #599, #1758): armed by a grid tick, it
+    // anchors both baselines to the player's starting slot among the cars that
+    // take the start, and the called position to the slot in the detection
+    // space, so the first move off the grid is measured from it and an early
+    // round-trip back to it is suppressed. Unarmed, or with no slot in the
+    // detection space, it seeds from the live position.
+    const slot = slice.gridSeedArmed ? startingSlot(values.startGrid, carClasses, playerCarIdx) : null;
+    const slotPos = slot === null ? 0 : classSpace ? slot.class : slot.overall;
 
-    state.lastPosition = seedInOverallSpace ? gridValue : overallPos;
-    state.lastClassPosition = seedInClassSpace ? gridValue : rawClassPos;
-    state.lastCalledPosition = (useClass ? seedInClassSpace : seedInOverallSpace) ? gridValue : currentPos;
-    state.lastFrozenPositions = positions;
-    state.overtakeInitialized = true;
+    if (slot !== null && slotPos > 0 && values.startGrid !== null) {
+      slice.lastPosition = slot.overall;
+      slice.lastClassPosition = slot.class;
+      slice.lastCalledPosition = slotPos;
+      // The order the baselines were taken from: the start grid's starters,
+      // not this tick's order. A starter that stopped racing ahead of the
+      // player before this first ranked tick, and is already behind them on
+      // it, is then still "ahead last tick" for the retirement classifier, so
+      // the opening gain past it is a retirement, not "Nice pass".
+      slice.previousOrder = starterOrder(values.startGrid);
+    } else {
+      slice.lastPosition = overallPos;
+      slice.lastClassPosition = classPos;
+      slice.lastCalledPosition = currentPos;
+      slice.previousOrder = positions;
+    }
+
+    slice.gridSeedArmed = false;
+    slice.classSpace = classSpace;
+    slice.initialized = true;
 
     return;
   }
 
-  // Retirement classification (issue #603, single-class only): latch the flag
-  // while a gain pending is open if some car ranked ahead of the player last
-  // tick is currently FROZEN (blinked NotInWorld / teleported / disconnected /
-  // finished into the garage) or was just released from the freeze this tick (a
-  // tow-released rival dropping back, #697). Re-evaluated each held tick so a
-  // real pass that's then deepened by a retirement ahead is also flagged.
-  if (
-    !useClass &&
-    state.pendingOvertakePos > 0 &&
+  const fromRetirement = (): boolean =>
     isRetirementGain(
-      state.lastFrozenPositions,
+      slice.previousOrder,
       positions,
       playerCarIdx,
-      state.positionFrozen,
-      state.positionJustReleased,
-    )
-  ) {
-    state.pendingOvertakeFromRetirement = true;
-  }
+      values.positionFrozen,
+      values.positionJustReleased,
+      carClasses,
+      classSpace,
+      values.paceCarIdx,
+    );
+
+  // Retirement classification (issues #603, #1758): latch the flag while a
+  // gain pending is open if some car of the player's class ranked ahead of the
+  // player last tick is now behind them and FROZEN (blinked NotInWorld /
+  // teleported / disconnected / finished into the garage) or just released
+  // from the freeze this tick (a tow-released rival, #697). Re-evaluated each
+  // held tick so a real pass that's then deepened by crossing a retired car's
+  // anchor is also flagged.
+  if (slice.pendingGainPos > 0 && fromRetirement()) slice.pendingGainFromRetirement = true;
 
   // ── Confirm pending GAIN ──────────────────────────────────────────────
-  if (state.pendingOvertakePos > 0) {
-    if (currentPos <= state.pendingOvertakePos) {
-      if (now - state.pendingOvertakeTime >= OVERTAKE_HOLD_MS) {
-        const carBehindIdx = useClass ? -1 : findCarIdxAtPosition(positions, currentPos + 1);
+  if (slice.pendingGainPos > 0) {
+    if (currentPos <= slice.pendingGainPos) {
+      if (now - slice.pendingGainTime >= OVERTAKE_HOLD_MS) {
+        const carBehindIdx = classSpace
+          ? resolveClassNeighbors(positions, carClasses, playerCarIdx, values.paceCarIdx).behindIdx
+          : findCarIdxAtPosition(positions, currentPos + 1);
         const gapBehindMeters = computeGapMeters(telemetry, playerCarIdx, carBehindIdx, trackLengthMeters);
 
         if (gapBehindMeters === undefined || gapBehindMeters >= OVERTAKE_MIN_GAP_M) {
@@ -276,7 +373,7 @@ export function diffOvertakes(
           // intermediate P9 never sustained long enough to be announced. Clear
           // the pending without emitting so a round-trip back to the called
           // position speaks neither a gain nor a loss.
-          if (currentPos !== state.lastCalledPosition) {
+          if (currentPos !== slice.lastCalledPosition) {
             const data: {
               carIdx: number;
               sustained: number;
@@ -290,69 +387,72 @@ export function diffOvertakes(
               fromRetirement?: boolean;
             } = {
               carIdx: playerCarIdx,
-              sustained: now - state.pendingOvertakeTime,
+              sustained: now - slice.pendingGainTime,
               position: overallPos,
-              previousPosition: state.pendingOvertakePrevPos,
+              previousPosition: slice.pendingGainPrevPos,
               isLeader: overallPos === 1,
             };
 
             if (gapBehindMeters !== undefined) data.gapBehindMeters = gapBehindMeters;
 
-            if (rawClassPos > 0) data.classPosition = rawClassPos;
+            if (classPos > 0) data.classPosition = classPos;
 
-            if (state.pendingOvertakePrevClassPos > 0) data.previousClassPosition = state.pendingOvertakePrevClassPos;
+            if (slice.pendingGainPrevClassPos > 0) data.previousClassPosition = slice.pendingGainPrevClassPos;
 
             if (isMultiClass !== null) data.isMultiClass = isMultiClass;
 
-            // The gain came (at least in part) from a non-finished car ahead
-            // leaving the world — readout only, no "Nice pass" (issue #603).
-            if (state.pendingOvertakeFromRetirement) data.fromRetirement = true;
+            // The gain came (at least in part) from a car of the player's
+            // class ahead leaving the race — readout only, no "Nice pass"
+            // (issue #603).
+            if (slice.pendingGainFromRetirement) data.fromRetirement = true;
 
             emit({ event: "overtake.completed", data });
 
-            state.lastCalledPosition = currentPos;
-            state.lastConfirmedOvertakeCarIdx = carBehindIdx;
+            slice.lastCalledPosition = currentPos;
+            slice.lastConfirmedCarIdx = carBehindIdx;
           }
 
-          state.pendingOvertakePos = -1;
-          state.pendingOvertakePrevPos = 0;
-          state.pendingOvertakePrevClassPos = 0;
-          state.pendingOvertakeFromRetirement = false;
+          slice.pendingGainPos = -1;
+          slice.pendingGainPrevPos = 0;
+          slice.pendingGainPrevClassPos = 0;
+          slice.pendingGainFromRetirement = false;
         }
         // Gap still too small — hold the pending state, re-check next tick.
       }
 
-      // Re-check pendingOvertakePos > 0 in case the emit above just reset it
+      // Re-check pendingGainPos > 0 in case the emit above just reset it
       // — `currentPos < -1` is naturally false for any valid position, so this
       // guard is belt-and-braces parallel to the loss side where the inverse
       // comparison would re-establish a phantom pending.
-      if (state.pendingOvertakePos > 0 && currentPos < state.pendingOvertakePos) {
+      if (slice.pendingGainPos > 0 && currentPos < slice.pendingGainPos) {
         // Player gained further (e.g. 5 → 4 → 3 within the same hold window).
         // Update the pending pos AND the "previous" baseline stays where it
         // was, so the emit's `previousPosition` still reflects pre-pass.
-        state.pendingOvertakePos = currentPos;
+        slice.pendingGainPos = currentPos;
       }
     } else {
       // Player gave the spot back — drop the pending gain.
-      state.pendingOvertakePos = -1;
-      state.pendingOvertakePrevPos = 0;
-      state.pendingOvertakePrevClassPos = 0;
-      state.pendingOvertakeFromRetirement = false;
+      slice.pendingGainPos = -1;
+      slice.pendingGainPrevPos = 0;
+      slice.pendingGainPrevClassPos = 0;
+      slice.pendingGainFromRetirement = false;
     }
   }
 
   // ── Confirm pending LOSS ──────────────────────────────────────────────
-  if (state.pendingLossPos > 0) {
-    if (currentPos >= state.pendingLossPos) {
-      if (now - state.pendingLossTime >= OVERTAKE_HOLD_MS) {
-        const carAheadIdx = useClass ? -1 : findCarIdxAtPosition(positions, currentPos - 1);
+  if (slice.pendingLossPos > 0) {
+    if (currentPos >= slice.pendingLossPos) {
+      if (now - slice.pendingLossTime >= OVERTAKE_HOLD_MS) {
+        const carAheadIdx = classSpace
+          ? resolveClassNeighbors(positions, carClasses, playerCarIdx, values.paceCarIdx).aheadIdx
+          : findCarIdxAtPosition(positions, currentPos - 1);
         const gapAheadMeters = computeGapMeters(telemetry, playerCarIdx, carAheadIdx, trackLengthMeters);
 
         if (gapAheadMeters === undefined || gapAheadMeters >= OVERTAKE_MIN_GAP_M) {
           // Round-trip suppression (issue #597) — mirror of the gain side: a
           // loss back to the last announced position is a no-op since the last
           // callout, so suppress it.
-          if (currentPos !== state.lastCalledPosition) {
+          if (currentPos !== slice.lastCalledPosition) {
             const data: {
               carIdx: number;
               sustained: number;
@@ -364,27 +464,27 @@ export function diffOvertakes(
               isMultiClass?: boolean;
             } = {
               carIdx: playerCarIdx,
-              sustained: now - state.pendingLossTime,
+              sustained: now - slice.pendingLossTime,
               position: overallPos,
-              previousPosition: state.pendingLossPrevPos,
+              previousPosition: slice.pendingLossPrevPos,
             };
 
             if (gapAheadMeters !== undefined) data.gapAheadMeters = gapAheadMeters;
 
-            if (rawClassPos > 0) data.classPosition = rawClassPos;
+            if (classPos > 0) data.classPosition = classPos;
 
-            if (state.pendingLossPrevClassPos > 0) data.previousClassPosition = state.pendingLossPrevClassPos;
+            if (slice.pendingLossPrevClassPos > 0) data.previousClassPosition = slice.pendingLossPrevClassPos;
 
             if (isMultiClass !== null) data.isMultiClass = isMultiClass;
 
             emit({ event: "overtake.lost", data });
 
-            state.lastCalledPosition = currentPos;
+            slice.lastCalledPosition = currentPos;
           }
 
-          state.pendingLossPos = -1;
-          state.pendingLossPrevPos = 0;
-          state.pendingLossPrevClassPos = 0;
+          slice.pendingLossPos = -1;
+          slice.pendingLossPrevPos = 0;
+          slice.pendingLossPrevClassPos = 0;
         }
         // Gap still too small — hold the pending state, re-check next tick.
       }
@@ -393,91 +493,106 @@ export function diffOvertakes(
       // `currentPos > -1` would otherwise re-establish a phantom pending on
       // the same tick (every valid position is > -1). Without the guard,
       // pendingLossPos rebounds to currentPos and the next tick re-emits.
-      if (state.pendingLossPos > 0 && currentPos > state.pendingLossPos) {
+      if (slice.pendingLossPos > 0 && currentPos > slice.pendingLossPos) {
         // Player lost further ground within the same hold window.
-        state.pendingLossPos = currentPos;
+        slice.pendingLossPos = currentPos;
       }
     } else {
       // Player won the spot back — drop the pending loss.
-      state.pendingLossPos = -1;
-      state.pendingLossPrevPos = 0;
-      state.pendingLossPrevClassPos = 0;
+      slice.pendingLossPos = -1;
+      slice.pendingLossPrevPos = 0;
+      slice.pendingLossPrevClassPos = 0;
     }
   }
 
   // ── Detect NEW gain ───────────────────────────────────────────────────
-  // Compare the EFFECTIVE position (class in multi-class) against its baseline,
-  // but record the overall + class "previous" values so the payload stays
-  // accurate in both spaces.
-  if (lastEffective > 0 && currentPos < lastEffective && state.pendingOvertakePos < 0) {
+  // Compare the detection position against its baseline, but record the
+  // overall + class "previous" values so the payload stays accurate in both
+  // spaces.
+  const lastEffective = classSpace ? slice.lastClassPosition : slice.lastPosition;
+
+  if (lastEffective > 0 && currentPos < lastEffective && slice.pendingGainPos < 0) {
     const jump = lastEffective - currentPos;
 
     if (jump <= OVERTAKE_MAX_JUMP) {
-      state.pendingOvertakePos = currentPos;
-      state.pendingOvertakeTime = now;
-      state.pendingOvertakePrevPos = state.lastPosition;
-      state.pendingOvertakePrevClassPos = state.lastClassPosition;
-      // Classify at open (issue #603, single-class): did a non-finished car
-      // ahead just leave the world — or get released from a tow this tick
+      slice.pendingGainPos = currentPos;
+      slice.pendingGainTime = now;
+      slice.pendingGainPrevPos = slice.lastPosition;
+      slice.pendingGainPrevClassPos = slice.lastClassPosition;
+      // Classify at open (issue #603): did the player just cross a car of
+      // their class held at its anchor, or one released from a tow this tick
       // (#697)? Latched true on later held ticks too.
-      state.pendingOvertakeFromRetirement =
-        !useClass &&
-        isRetirementGain(
-          state.lastFrozenPositions,
-          positions,
-          playerCarIdx,
-          state.positionFrozen,
-          state.positionJustReleased,
-        );
+      slice.pendingGainFromRetirement = fromRetirement();
     }
   }
 
   // ── Detect NEW loss ───────────────────────────────────────────────────
-  if (lastEffective > 0 && currentPos > lastEffective && state.pendingLossPos < 0) {
+  if (lastEffective > 0 && currentPos > lastEffective && slice.pendingLossPos < 0) {
     const jump = currentPos - lastEffective;
 
     if (jump <= OVERTAKE_MAX_JUMP) {
-      state.pendingLossPos = currentPos;
-      state.pendingLossTime = now;
-      state.pendingLossPrevPos = state.lastPosition;
-      state.pendingLossPrevClassPos = state.lastClassPosition;
+      slice.pendingLossPos = currentPos;
+      slice.pendingLossTime = now;
+      slice.pendingLossPrevPos = slice.lastPosition;
+      slice.pendingLossPrevClassPos = slice.lastClassPosition;
     }
   }
 
-  state.lastPosition = overallPos;
-  state.lastClassPosition = rawClassPos;
-  // Frozen-rank baseline for the next tick's retirement classifier (issue #603).
-  // Cached as the EFFECTIVE order the diff actually saw — `positions` already
-  // resolves to `frozenPositions ?? calculateRacePositions(telemetry)` upstream,
-  // so the classifier compares apples to apples on the next tick.
-  state.lastFrozenPositions = positions;
+  // The baselines, written last (#1559): this tick's positions, and the order
+  // the diff saw for the next tick's retirement classifier (issue #603).
+  slice.lastPosition = overallPos;
+  slice.lastClassPosition = classPos;
+  slice.previousOrder = positions;
 }
 
 /**
  * Whether a position gain was caused by a frozen car ahead being passed
  * (retirement / blink / tow / disconnect / finished into the garage) rather
- * than a genuine on-track pass (issue #603). True when at least one car ranked
- * ahead of the player in the previous tick's FROZEN positions is currently in
- * {@link TranslatorState.positionFrozen}, OR was released from it on THIS tick
- * ({@link TranslatorState.positionJustReleased}, issue #697) AND has now dropped
- * behind the player in `currentPositions` — a towed rival that resumes motion
- * falls back the instant it's released, handing the player a place that isn't a
- * real pass. A car released while still AHEAD is racing again, not a retirement,
- * so it's not counted — that keeps a genuine pass of a DIFFERENT car the same
- * tick from being mis-suppressed (CodeRabbit #698). Using the previous frozen
- * ordering — not the raw active one — is what lets the classifier fire on the
- * tick the player CROSSES a frozen car's anchor (which is when the rank actually
- * changes), not just on the tick the car vanished. Single-class only — the
- * caller gates on `!useClass`.
+ * than a genuine on-track pass (issues #603, #1758). True when at least one
+ * car of the player's class that was ranked ahead of the player in the
+ * previous tick's order is now behind the player in `currentPositions` (or
+ * unranked), AND is held at its last place on track (`positionFrozen`) or was
+ * released from that hold on THIS tick (`positionJustReleased`, issue #697: a
+ * towed rival that resumes motion falls back the instant it's released,
+ * handing the player a place that isn't a real pass).
+ *
+ * The crossing test applies to both, by #698's rule (CodeRabbit #698 put it on
+ * the released branch; #1758 decision 8 on the held one). A held or released
+ * car still AHEAD of the player did not give them this place, so a genuine
+ * pass of a DIFFERENT, live car the same tick is not mis-suppressed — before
+ * #1758 any held car ranked ahead counted, and a real pass lost its "Nice pass"
+ * while a retired car sat ahead. A gain opens on the tick the player's rank
+ * crosses the held car's anchor, so the gain is caught when it opens, and the
+ * caller's per-held-tick latch catches a retirement that deepens a pass inside
+ * the hold. Using the previous frozen ordering — not the raw active one — is
+ * what lets the classifier fire on the tick the player CROSSES a frozen car's
+ * anchor (which is when the rank actually changes), not just on the tick the
+ * car vanished.
+ *
+ * In a multi-class race the class screen (`classScreenMiss`, #950) applies to
+ * every car ahead: a car whose readable class differs from the player's never
+ * counts, and neither does one with an unreadable class. Within one class the
+ * overall order and the class order agree, so comparing overall ranks of
+ * same-class cars compares class positions. A single-class race has one class
+ * and takes no screen (#1758 decision 8, amended): a departed car whose
+ * `CarIdxClass` reads anything but the player's class (the sim reads −1 for a
+ * car with no class, as for the pace car) must still count, or crossing its
+ * held place would be "Nice pass". The pace car never counts, in any race,
+ * excluded by its index rather than left to its class id: the canonical order
+ * carries no pace-car filter, and a class-id convention is not a guarantee
+ * (#933), while it leaving the world is never a retirement.
  */
 function isRetirementGain(
-  prevFrozen: readonly number[],
+  prevOrder: readonly number[],
   currentPositions: readonly number[],
   playerCarIdx: number,
-  positionFrozen: Set<number>,
-  justReleased: Set<number>,
+  positionFrozen: ReadonlySet<number>,
+  justReleased: ReadonlySet<number>,
+  carClasses: readonly number[] | undefined,
+  isMultiClass: boolean,
+  paceCarIdx: number | null,
 ): boolean {
-  const prevPlayerRank = prevFrozen[playerCarIdx];
+  const prevPlayerRank = prevOrder[playerCarIdx];
   const currentPlayerRank = currentPositions[playerCarIdx];
 
   if (
@@ -489,53 +604,71 @@ function isRetirementGain(
     return false;
   }
 
-  // A gain is from a "retirement" iff at least one car ranked ahead of the
-  // player last tick is either still FROZEN (blinked NotInWorld / teleported /
-  // disconnected / finished into the garage), or was released from the freeze
-  // this tick AND has now dropped behind the player (a tow-released rival
-  // falling back, #697). A car released while still ahead is racing again, not a
-  // retirement. Single-class only — the caller gates on `!useClass`.
-  for (let i = 0; i < prevFrozen.length; i++) {
-    if (i === playerCarIdx) continue;
+  for (let i = 0; i < prevOrder.length; i++) {
+    if (i === playerCarIdx || i === paceCarIdx) continue;
 
-    const prevRank = prevFrozen[i];
+    const prevRank = prevOrder[i];
 
     if (typeof prevRank !== "number" || prevRank <= 0 || prevRank >= prevPlayerRank) continue;
 
-    if (positionFrozen.has(i)) return true;
+    if (isMultiClass && classScreenMiss(carClasses, playerCarIdx, i, true) !== null) continue;
+
+    if (!positionFrozen.has(i) && !justReleased.has(i)) continue;
 
     const currentRank = currentPositions[i];
 
-    if (
-      justReleased.has(i) &&
-      (typeof currentRank !== "number" || currentRank <= 0 || currentRank > currentPlayerRank)
-    ) {
-      return true;
-    }
+    // Crossed (#698's rule, both branches since #1758): now behind the player,
+    // or no longer ranked at all.
+    if (typeof currentRank !== "number" || currentRank <= 0 || currentRank > currentPlayerRank) return true;
   }
 
   return false;
 }
 
 /**
- * Reset all overtake tracking — used when the player leaves an eligible
- * state (race + on track + not in pit). Pulled out so the gain and loss
- * trackers can never drift out of sync on a state-exit transition.
+ * A tick the diff cannot place the player on (issue #1758): the order does not
+ * rank them, or in class space their class cannot be read. On a green-flag
+ * tick it moves nothing and keeps a pending change (decision 2), so the
+ * change can still confirm once the player is placed again. On the ticks the
+ * gates silence it does what the caution branch would have done, as far as
+ * the tick allows:
+ *
+ * - **A caution after the green** resets the slice: the pending changes and
+ *   the race-start seed go, and the next tick that places the player on a
+ *   green flag seeds live, silently. A baseline kept from before the caution
+ *   would otherwise measure the field's shuffle under it as a pass or a loss.
+ * - **Before the green** it drops the pending changes, and decides the
+ *   race-start seed afresh as every pre-green tick does: a grid tick still
+ *   arms it when the order ranks the player (`ranked`), since the seed reads
+ *   the starting slot, not this tick's class; any other tick disarms it.
  */
-function resetOvertakeState(state: TranslatorState): void {
-  state.overtakeInitialized = false;
-  state.lastPosition = -1;
-  state.lastClassPosition = 0;
-  state.lastCalledPosition = -1;
-  state.pendingOvertakePos = -1;
-  state.pendingOvertakePrevPos = 0;
-  state.pendingOvertakePrevClassPos = 0;
-  state.pendingOvertakeFromRetirement = false;
-  state.pendingLossPos = -1;
-  state.pendingLossPrevPos = 0;
-  state.pendingLossPrevClassPos = 0;
-  state.lastConfirmedOvertakeCarIdx = -1;
-  state.lastFrozenPositions = [];
+function standDownUnplaced(
+  slice: OvertakesState,
+  underCaution: boolean,
+  preGreen: boolean,
+  ranked: boolean,
+  orderSource: CanonicalOrderSource,
+): void {
+  if (preGreen) {
+    slice.pendingGainPos = -1;
+    slice.pendingLossPos = -1;
+    slice.pendingGainFromRetirement = false;
+
+    slice.gridSeedArmed = ranked && orderSource === "grid";
+  } else if (underCaution) {
+    resetOvertakeState(slice);
+  }
+}
+
+/**
+ * Reset all overtake tracking, in place — used when the player leaves an
+ * eligible state (race + on track + not in pit) and when the detection space
+ * changes. One reset for every field, so the gain and loss trackers, the
+ * grid-seed latch and the order baseline can never drift out of sync on a
+ * state-exit transition.
+ */
+function resetOvertakeState(slice: OvertakesState): void {
+  Object.assign(slice, createOvertakesState());
 }
 
 /**

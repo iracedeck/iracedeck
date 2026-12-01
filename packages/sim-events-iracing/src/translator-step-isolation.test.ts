@@ -123,6 +123,7 @@ vi.mock("./diff/opponent-pit.js", async (io) => harness.spy(await io(), { diffOp
 vi.mock("./diff/fastest-lap.js", async (io) => harness.spy(await io(), { diffFastestLap: 8 }));
 vi.mock("./diff/opponent-flags.js", async (io) => harness.spy(await io(), { diffOpponentFlags: 12 }));
 vi.mock("./diff/leader-white.js", async (io) => harness.spy(await io(), { diffLeaderWhite: 7 }));
+vi.mock("./diff/start-grid.js", async (io) => harness.spy(await io(), { stepStartGrid: null }));
 vi.mock("./diff/overtakes.js", async (io) => harness.spy(await io(), { diffOvertakes: 7 }));
 vi.mock("./diff/car-progress.js", async (io) => harness.spy(await io(), { stepCarProgress: null }));
 vi.mock("./diff/gaps.js", async (io) => harness.spy(await io(), { diffGaps: 7 }));
@@ -162,6 +163,7 @@ const ORDER_CONSUMERS = [
   "diffFastestLap",
   "diffOpponentFlags",
   "diffLeaderWhite",
+  "stepStartGrid",
   "diffOvertakes",
   "diffGaps",
   "diffSectorTimes",
@@ -719,6 +721,44 @@ describe("decision 3: a value that throws takes its last value this session", ()
     expect(argsOf("diffGaps")?.[2]).toBeNull();
   });
 
+  it("hands diffOvertakes no start-grid view when stepStartGrid throws, never the last tick's (#1758)", () => {
+    // A grid the order serves before the green: the player (car 0) second.
+    const info = {
+      ...raceSessionInfo(),
+      QualifyResultsInfo: {
+        Results: [
+          { CarIdx: 1, Position: 0 },
+          { CarIdx: 0, Position: 1 },
+        ],
+      },
+    };
+    const grid = (): TelemetryData =>
+      telemetry({
+        SessionState: SessionState.GetInCar,
+        CarIdxLapCompleted: [-1, -1],
+        CarIdxLapDistPct: [0.5, 0.6],
+        CarIdxTrackSurface: [TrkLoc.OnTrack, TrkLoc.OnTrack],
+      } as Partial<TelemetryData>);
+    const valuesOf = (): { orderSource: string; startGrid: unknown } =>
+      argsOf("diffOvertakes")?.[9] as { orderSource: string; startGrid: unknown };
+
+    start({}, info);
+    runTick(grid());
+    // The step ran before the overtake diff and handed it the view it returned.
+    expect(harness.calls.map((c) => c.stage).filter((s) => s === "stepStartGrid" || s === "diffOvertakes")).toEqual([
+      "stepStartGrid",
+      "diffOvertakes",
+    ]);
+    expect(valuesOf().orderSource).toBe("grid");
+    expect(valuesOf().startGrid).toMatchObject({ grid: [2, 1], starters: [true, true] });
+
+    harness.control.throwing.set("stepStartGrid", TRANSLATOR_ID);
+    runTick(grid());
+
+    expect(reported()).toEqual(["translator:stepStartGrid"]);
+    expect(valuesOf().startGrid).toBeNull();
+  });
+
   it("hands diffSectorTimes what the two steps before it returned, and nothing of a step that threw (#1572)", () => {
     const racing = (sessionTime: number, pct: number): TelemetryData =>
       telemetry({
@@ -792,7 +832,7 @@ describe("decision 3: a value that throws takes its last value this session", ()
   });
 
   it.each(["updatePositionTracking", "calculateCanonicalRacePositions"])(
-    "a failed order (%s) skips its six consumers, runs diffFuelLapsLeft with a leader closure that knows nothing, and calls all of them next tick",
+    "a failed order (%s) skips its consumers, runs diffFuelLapsLeft with a leader closure that knows nothing, and calls all of them next tick",
     (throwing) => {
       start();
       runTick();

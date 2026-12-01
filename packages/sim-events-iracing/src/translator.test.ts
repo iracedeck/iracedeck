@@ -44,9 +44,10 @@ import {
 import { DAMAGE_DEBOUNCE_MS } from "./diff/damage.js";
 import { YELLOW_CLEARED_HOLD_MS } from "./diff/flags.js";
 import { INCIDENT_BURST_QUIET_MS } from "./diff/incidents.js";
+import { OVERTAKE_HOLD_MS } from "./diff/overtakes.js";
 import { updatePositionTracking } from "./diff/race-finish.js";
 import { stepReplayProgress } from "./diff/replay-progress.js";
-import { calculateCanonicalRacePositions } from "./race-order.js";
+import { calculateCanonicalRacePositions, type CanonicalRaceOrder } from "./race-order.js";
 import type { TranslatorState } from "./state.js";
 import {
   _resetSimEventsIracing,
@@ -1192,13 +1193,13 @@ describe("sim-events-iracing translator", () => {
       // The leader check runs before the tracking update (#1278), so the order
       // step's is the second computation of the tick.
       expect(calculateSpy).toHaveBeenCalledTimes(2);
-      const leaderCheck = calculateSpy.mock.results[0]?.value as number[];
-      const orderStep = calculateSpy.mock.results[1]?.value as number[];
+      const leaderCheck = (calculateSpy.mock.results[0]?.value as CanonicalRaceOrder).positions;
+      const orderStep = (calculateSpy.mock.results[1]?.value as CanonicalRaceOrder).positions;
 
       expect(leaderCheck).not.toBe(orderStep);
       expect(getLiveRacePositions()).toBe(orderStep);
       // `diffOvertakes` keeps the array it was handed as its next baseline: the same object.
-      expect(translatorState().lastFrozenPositions).toBe(orderStep);
+      expect(translatorState().overtakes.previousOrder).toBe(orderStep);
 
       const snapshot = readSimState();
 
@@ -1216,7 +1217,7 @@ describe("sim-events-iracing translator", () => {
       // Car 0 passes car 2 and car 1, every car advancing less than a
       // teleport's jump in the tick, so nobody freezes.
       controller.__tick(raceTick([0.34, 0.33, 0.32, 0.51]));
-      const orderStep = calculateSpy.mock.results.at(-1)?.value as number[];
+      const orderStep = (calculateSpy.mock.results.at(-1)?.value as CanonicalRaceOrder).positions;
 
       expect(getLiveRacePositions()).toBe(orderStep);
       expect(getLiveRacePositions()).toEqual([1, 2, 3, 4]);
@@ -1326,7 +1327,7 @@ describe("sim-events-iracing translator", () => {
       expect(trackingSpy).toHaveBeenCalledTimes(2);
       expect(readsInSessionChanged).toEqual([[3, 1, 2, 4]]);
 
-      const fresh = realCalculate(translatorState(), sessionChange, RACE_INFO, true);
+      const fresh = realCalculate(translatorState(), sessionChange, RACE_INFO, true).positions;
 
       expect(fresh).toEqual([2, 4, 1, 3]);
       expect(getLiveRacePositions()).toEqual(fresh);
@@ -1442,7 +1443,7 @@ describe("sim-events-iracing translator", () => {
               if (!wasFrozen && state.positionFrozen.has(TOWED_CAR)) towedFrozenAt.push(tickIndex);
 
               expect(getLiveRacePositions(), `tick ${tickIndex}`).toEqual(
-                realCalculate(state, tick, sessionInfo, true),
+                realCalculate(state, tick, sessionInfo, true).positions,
               );
             }
           }
@@ -3436,6 +3437,130 @@ describe("sim-events-iracing translator", () => {
       // returns [5] / [4] from our synthetic payload; the key assertion is that
       // it never fires before the hold window elapses.
       expect(handler.mock.calls.length).toBeLessThanOrEqual(1);
+    });
+
+    describe("the canonical order's class projection (issue #1758)", () => {
+      /** The player (car 0) and car 1 in class 10; cars 2 and 3 in class 20. */
+      const CLASSES = [10, 10, 20, 20];
+      const TICK_MS = 500;
+      let ticker: MockController;
+
+      function sessionInfo(qualifying?: Array<{ CarIdx: number; Position: number }>): Record<string, unknown> {
+        return {
+          SessionInfo: { Sessions: [{ SessionNum: 0, SessionType: "Race" }] },
+          DriverInfo: {
+            DriverCarIdx: 0,
+            Drivers: CLASSES.map((CarClassID, CarIdx) => ({ CarIdx, CarClassID })),
+          },
+          ...(qualifying ? { QualifyResultsInfo: { Results: qualifying } } : {}),
+        };
+      }
+
+      /** A racing tick with every car at its lap progress (`laps + fraction`); `-1` = out of the world. */
+      function field(progress: readonly number[], overrides: Partial<TelemetryData> = {}): TelemetryData {
+        return telemetry({
+          SessionState: SessionState.Racing,
+          CarIdxLapCompleted: progress.map((p) => (p < 0 ? -1 : Math.floor(p))),
+          CarIdxLapDistPct: progress.map((p) => (p < 0 ? -1 : p - Math.floor(p))),
+          CarIdxTrackSurface: progress.map((p) => (p < 0 ? TrkLoc.NotInWorld : TrkLoc.OnTrack)),
+          CarIdxClass: CLASSES,
+          ...overrides,
+        });
+      }
+
+      /** Start the translator; every `overtake.completed` is recorded with `getLivePosition()` read as it is published. */
+      function start(info: Record<string, unknown>): Array<{ data: unknown; live: unknown }> {
+        const controller = createMockController();
+        const bus = getEventBus();
+        const completed: Array<{ data: unknown; live: unknown }> = [];
+
+        controller.__setSessionInfo(info);
+        initializeSimEventsIracing(bus, controller, createMockLogger(), { onStepError: "rethrow" });
+        bus.subscribe("overtake.completed", (ev) => completed.push({ data: ev.data, live: getLivePosition() }));
+        ticker = controller;
+
+        return completed;
+      }
+
+      it("publishes a class pass on the hold after the canonical crossing, in the class position the readout speaks", () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(1_000_000);
+
+        const completed = start(sessionInfo());
+        // Car 1 (the player's class) is 0.02 lap ahead and slower; the class-20
+        // cars run their own race either side. iRacing's own class counter
+        // reads 2 throughout: it moves only at the line, which nobody reaches.
+        const progress = [5.4, 5.42, 5.6, 5.3];
+        const step = [0.004, 0.001, 0.003, 0.003];
+        let crossingTick = -1;
+        let publishTick = -1;
+
+        for (let n = 0; n < 20; n++) {
+          if (n > 0) progress.forEach((p, i) => (progress[i] = p + step[i]!));
+
+          const before = completed.length;
+
+          ticker.__tick(field(progress, { PlayerCarClassPosition: 2 }));
+
+          if (crossingTick < 0 && progress[0]! > progress[1]!) crossingTick = n;
+
+          if (publishTick < 0 && completed.length > before) publishTick = n;
+
+          vi.advanceTimersByTime(TICK_MS);
+        }
+
+        expect(crossingTick).toBeGreaterThan(0);
+        // On the tick the 3 s hold completes after the crossing — not at a
+        // crossing of the line, which never comes.
+        expect(publishTick).toBe(crossingTick + OVERTAKE_HOLD_MS / TICK_MS);
+        expect(completed).toHaveLength(1);
+        expect(completed[0]!.data).toMatchObject({ classPosition: 1, previousClassPosition: 2, isMultiClass: true });
+        expect((completed[0]!.data as { classPosition: number }).classPosition).toBe(
+          (completed[0]!.live as { classPosition: number }).classPosition,
+        );
+      });
+
+      it("is silent after the green for a no-show on the grid", () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(1_000_000);
+
+        // Car 1 qualified first and never joins: out of the world on the grid
+        // and after the green. The player starts second on the grid.
+        const completed = start(
+          sessionInfo([
+            { CarIdx: 1, Position: 0 },
+            { CarIdx: 0, Position: 1 },
+            { CarIdx: 2, Position: 2 },
+            { CarIdx: 3, Position: 3 },
+          ]),
+        );
+
+        for (let n = 0; n < 4; n++) {
+          ticker.__tick(
+            field([0.9, -1, 0.89, 0.88], { SessionState: SessionState.GetInCar, CarIdxLapCompleted: [-1, -1, -1, -1] }),
+          );
+          vi.advanceTimersByTime(TICK_MS);
+        }
+
+        // The grid ranks the no-show ahead of the player.
+        expect(getLivePosition()).toMatchObject({ position: 2, classPosition: 2 });
+
+        const progress = [0.01, -1, 0.005, 0];
+
+        for (let n = 0; n < 20; n++) {
+          ticker.__tick(field(progress));
+
+          for (const i of [0, 2, 3]) progress[i] = progress[i]! + 0.003;
+
+          vi.advanceTimersByTime(TICK_MS);
+        }
+
+        // The player's first ranked position after the green is one better
+        // than the qualifying slot, because the car ahead on the grid never
+        // started: no place was gained.
+        expect(getLivePosition()).toMatchObject({ position: 1, classPosition: 1 });
+        expect(completed).toEqual([]);
+      });
     });
   });
 

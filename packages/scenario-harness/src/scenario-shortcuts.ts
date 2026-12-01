@@ -5081,6 +5081,25 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       fromRetirement: true,
     },
   }),
+  atRacingSpeed({
+    id: "overtake-gained-class-retirement",
+    category: "Overtakes",
+    label: "Gained in class — retirement (readout only)",
+    description:
+      'Multi-class: a same-class car ahead left the world or was towed, promoting the player class P6 → P5 (overall P15 → P14). Check the event log for the class fields and `fromRetirement: true`, and that no "Nice pass" plays. The position readout that follows in a race stays silent here, as for the single-class retirement button: it speaks the live position, which the harness has none of. Reachable in a multi-class race since #1758.',
+    event: "overtake.completed",
+    data: {
+      carIdx: 0,
+      sustained: 3000,
+      position: 14,
+      previousPosition: 15,
+      classPosition: 5,
+      previousClassPosition: 6,
+      isMultiClass: true,
+      isLeader: false,
+      fromRetirement: true,
+    },
+  }),
 
   // ── Pit Box (issue #600) ──
   // Fire each count-in mark directly so you hear the clip without driving

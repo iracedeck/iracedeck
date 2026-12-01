@@ -2,6 +2,7 @@ import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import { describe, expect, it } from "vitest";
 
 import {
+  classScreenMiss,
   lapProgress,
   type PlayerStanding,
   resolvePlayerStanding,
@@ -9,7 +10,10 @@ import {
   SAME_LAP_SPAN,
   type Standing,
   standingPosition,
+  starterOrder,
+  startingSlot,
 } from "./standings.js";
+import type { StartGridView } from "./start-grid.js";
 
 const PLAYER = 0;
 
@@ -325,5 +329,124 @@ describe("resolveStanding", () => {
       playerPos: 5,
       placesAhead: 1,
     });
+  });
+});
+
+describe("classScreenMiss", () => {
+  it.each([
+    {
+      name: "multi-class: the car's class unreadable",
+      classes: [100, undefined],
+      multi: true,
+      want: "class-unreadable",
+    },
+    {
+      name: "multi-class: the player's class unreadable",
+      classes: [undefined, 100],
+      multi: true,
+      want: "class-unreadable",
+    },
+    { name: "multi-class: no CarIdxClass at all", classes: undefined, multi: true, want: "class-unreadable" },
+    { name: "multi-class: a different class", classes: [100, 200], multi: true, want: "different-class" },
+    { name: "single-class: a readable different class", classes: [100, 200], multi: false, want: "different-class" },
+    { name: "multi-class: the same class passes", classes: [100, 100], multi: true, want: null },
+    { name: "single-class: the same class passes", classes: [100, 100], multi: false, want: null },
+    { name: "single-class: no CarIdxClass passes", classes: undefined, multi: false, want: null },
+    { name: "single-class: an unreadable class passes", classes: [100, undefined], multi: false, want: null },
+  ])("$name", ({ classes, multi, want }) => {
+    expect(classScreenMiss(classes as number[] | undefined, 0, 1, multi)).toBe(want);
+  });
+
+  it("is the screen resolveStanding applies, miss for miss", () => {
+    // Every class case resolveStanding names, read back through the screen alone.
+    for (const [classes, multi] of [
+      [MULTI_CLASSES, true],
+      [MULTI_CLASSES, false],
+      [[100, 200, undefined, 100, 200], true],
+      [null, true],
+      [null, false],
+    ] as const) {
+      const field = makeField(classes === null ? null : [...classes]);
+
+      for (let carIdx = 1; carIdx < POSITIONS.length; carIdx++) {
+        const miss = classScreenMiss(field.CarIdxClass as number[] | undefined, PLAYER, carIdx, multi);
+        const { reason } = standing(field, carIdx, multi);
+
+        if (miss !== null) expect(reason, `car ${carIdx}`).toBe(miss);
+        else expect(["class-unreadable", "different-class"], `car ${carIdx}`).not.toContain(reason);
+      }
+    }
+  });
+});
+
+describe("startingSlot", () => {
+  /**
+   * An eight-car grid, the player (carIdx 0) fifth: grid ranks by carIdx
+   * `[5, 1, 2, 3, 4, 6, 7, 8]`. Class 100 holds the player and carIdx 2, 4, 6;
+   * class 200 holds carIdx 1, 3, 5, 7.
+   */
+  const GRID = [5, 1, 2, 3, 4, 6, 7, 8];
+  const CLASSES = [100, 200, 100, 200, 100, 200, 100, 200];
+
+  function view(nonStarters: number[] = [], grid: number[] = GRID): StartGridView {
+    return { grid, starters: grid.map((rank, carIdx) => rank > 0 && !nonStarters.includes(carIdx)) };
+  }
+
+  it("starterOrder keeps the starters' grid ranks and reads every non-starter as 0", () => {
+    expect(starterOrder(view([2, 6]))).toEqual([5, 1, 0, 3, 4, 6, 0, 8]);
+  });
+
+  it("counts every car ahead when every car starts", () => {
+    expect(startingSlot(view(), CLASSES, PLAYER)).toEqual({ overall: 5, class: 3 });
+  });
+
+  it("does not count a same-class non-starter ahead, overall or in class", () => {
+    expect(startingSlot(view([2]), CLASSES, PLAYER)).toEqual({ overall: 4, class: 2 });
+  });
+
+  it("does not count an other-class non-starter ahead overall, and leaves the class slot alone", () => {
+    expect(startingSlot(view([3]), CLASSES, PLAYER)).toEqual({ overall: 4, class: 3 });
+  });
+
+  it("is unmoved by non-starters behind, of either class", () => {
+    expect(startingSlot(view([5, 6]), CLASSES, PLAYER)).toEqual({ overall: 5, class: 3 });
+  });
+
+  it("counts non-starters ahead and behind together", () => {
+    expect(startingSlot(view([1, 2, 6, 7]), CLASSES, PLAYER)).toEqual({ overall: 3, class: 2 });
+  });
+
+  it("reads class 0, keeping the overall slot, when the player's class is the sim's no-class -1", () => {
+    const classes = CLASSES.map((c, i) => (i === PLAYER ? -1 : c));
+
+    expect(startingSlot(view(), classes, PLAYER)).toEqual({ overall: 5, class: 0 });
+  });
+
+  it("counts starters, not ranks, across a hole in the grid", () => {
+    // carIdx 3's slot is empty (an unusable grid entry): the player is fourth.
+    const grid = [5, 1, 2, 0, 4, 6, 7, 8];
+
+    expect(startingSlot(view([], grid), CLASSES, PLAYER)).toEqual({ overall: 4, class: 3 });
+  });
+
+  it("is null for a player who does not start", () => {
+    expect(startingSlot(view([PLAYER]), CLASSES, PLAYER)).toBeNull();
+  });
+
+  it("is null for a player off the grid", () => {
+    expect(startingSlot(view(), CLASSES, 12)).toBeNull();
+    expect(startingSlot(view(), CLASSES, -1)).toBeNull();
+  });
+
+  it("is null without a view", () => {
+    expect(startingSlot(null, CLASSES, PLAYER)).toBeNull();
+  });
+
+  it("answers class 0, as classPositionFromOrder does, when classes are unreadable", () => {
+    expect(startingSlot(view([2]), undefined, PLAYER)).toEqual({ overall: 4, class: 0 });
+
+    const noPlayerClass = [undefined, ...CLASSES.slice(1)] as unknown as number[];
+
+    expect(startingSlot(view([2]), noPlayerClass, PLAYER)).toEqual({ overall: 4, class: 0 });
   });
 });

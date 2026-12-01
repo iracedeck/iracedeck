@@ -131,6 +131,7 @@ import { diffRollingStart } from "./diff/rolling-start.js";
 import { diffSectorStart } from "./diff/sector-start.js";
 import { diffSectorTimes } from "./diff/sector-times.js";
 import { updateStallVisit } from "./diff/stall-visit.js";
+import { stepStartGrid } from "./diff/start-grid.js";
 import { diffStartCountdown, diffStartLights } from "./diff/start-lights.js";
 import { diffTireTemps, readTireTempsLeavingCar } from "./diff/tire-temps.js";
 import { diffTireWear } from "./diff/tire-wear.js";
@@ -162,7 +163,7 @@ import {
   staysWithinLapAtChequered,
   UNKNOWN_LEADER_FINISH,
 } from "./leader-finish.js";
-import { calculateCanonicalRacePositions } from "./race-order.js";
+import { calculateCanonicalRacePositions, type CanonicalOrderSource } from "./race-order.js";
 import { type ReplayRecorder, startReplayRecorder } from "./replay-recorder.js";
 import {
   advanceSessionIdentity,
@@ -190,6 +191,7 @@ import {
   resetTrafficArrivalMotion,
   type RollingStartFormation,
   type SectorLap,
+  type TrackLengthState,
   type TrackSectorsState,
   type TranslatorState,
 } from "./state.js";
@@ -269,12 +271,17 @@ type TranslatorInstance = {
    * `stepReplayProgress` step (issue #1682), which sets the memo to `null`
    * right after it. Any other writer of the order's inputs must set the memo
    * to `null` too.
+   *
+   * The source the order came from is stored beside it (issue #1758), so the
+   * memo holds what {@link resolveCanonicalOrder} returned; the public
+   * readers return the positions alone.
    */
   canonicalOrderMemo: {
     telemetry: TelemetryData;
     sessionInfo: Record<string, unknown> | null;
     state: TranslatorState;
     positions: readonly number[];
+    source: CanonicalOrderSource;
   } | null;
   /**
    * The replay step's per-car progress (issue #1682,
@@ -1022,9 +1029,9 @@ export function getNearestCarGapMeters(): number | null {
   if (playerCarIdx < 0) return null;
 
   // Reuse the cached track-length parser (#574) — it memoizes per (TrackID,
-  // SessionNum) on TranslatorState, so the per-poll clear-buffer path doesn't
-  // re-parse the YAML string each tick.
-  const trackLengthMeters = resolveTrackLengthMeters(instance.state, sessionInfo, telemetry);
+  // SessionNum) on the `trackLength` slice, so the per-poll clear-buffer path
+  // doesn't re-parse the YAML string each tick.
+  const trackLengthMeters = resolveTrackLengthMeters(instance.state.trackLength, sessionInfo, telemetry);
 
   if (trackLengthMeters === null) return null;
 
@@ -1281,10 +1288,11 @@ export function getRaceStartConditions(): RaceStartConditions | null {
  * multi-class race, the overall qualifying slot otherwise. In multi-class a
  * driver cares about their position within their own class, not their overall
  * rank among faster/slower classes — consistent with the class-aware overtake
- * detection (#588) and the "we're currently P[n]" readout. Both consumers (the
- * race-start callout and the overtake baseline seed in `diffOvertakes`) read
- * this one function so they stay aligned by construction. See
- * {@link resolveStartingClassPosition} for how the class slot is computed.
+ * detection (#588) and the "we're currently P[n]" readout. The race-start
+ * callout reads it. The overtake baseline seed does not since issue #1758: it
+ * reads the player's slot among the cars that take the start, from the
+ * start-grid step (`startingSlot`), so a no-show listed ahead is not counted.
+ * See {@link resolveStartingClassPosition} for how the class slot is computed.
  *
  * The raw `Position` value is **0-indexed** (pole sitter reads `0`), matching
  * the `ResultsPositions.ClassPosition` convention elsewhere in iRacing's
@@ -1312,7 +1320,7 @@ function resolveStartingGridPosition(sessionInfo: Record<string, unknown>): numb
 /**
  * Compute BOTH the overall and class starting-grid slots (1-indexed) from the
  * qualifying results, in one lookup. {@link resolveStartingGridPosition} picks
- * the effective one for the race-start callout / overtake baseline; the Session
+ * the effective one for the race-start callout; the Session
  * Info position display ({@link getStartingGridPosition}) needs both because
  * the user can show either overall or class. The class slot falls back to the
  * overall slot when the player's class can't be resolved (issue #599).
@@ -1623,8 +1631,10 @@ export function getLiveRacePositions(): readonly number[] | null {
  * The canonical order for the latest telemetry and session info, through
  * {@link TranslatorInstance.canonicalOrderMemo} (#711): the memo on a match of
  * the telemetry, session-info and state objects, else a fresh
- * {@link resolveCanonicalOrder}, stored. The memo's one reader, behind every
- * public order accessor, which each check for telemetry first.
+ * {@link resolveCanonicalOrder}, stored with its source. The memo's one
+ * reader, behind every public order accessor, which each check for telemetry
+ * first; it returns the positions alone, since no reader between ticks asks
+ * for the source.
  */
 function readCanonicalOrder(
   self: TranslatorInstance,
@@ -1637,12 +1647,18 @@ function readCanonicalOrder(
     return memo.positions;
   }
 
-  const positions = resolveCanonicalOrder(self, telemetry, sessionInfo);
+  const { positions, source } = resolveCanonicalOrder(self, telemetry, sessionInfo);
 
-  self.canonicalOrderMemo = { telemetry, sessionInfo, state: self.state, positions };
+  self.canonicalOrderMemo = { telemetry, sessionInfo, state: self.state, positions, source };
 
   return positions;
 }
+
+/** The canonical order {@link resolveCanonicalOrder} returns: the frozen positions and the source they came from. */
+type ResolvedCanonicalOrder = {
+  readonly positions: readonly number[];
+  readonly source: CanonicalOrderSource;
+};
 
 /**
  * The canonical race order for this telemetry — the ONE place the translator
@@ -1655,25 +1671,26 @@ function readCanonicalOrder(
  * already derived it for the rest of the tick — deriving it twice would mean
  * re-reading and re-classifying the session YAML on every tick for no gain.
  *
- * The array is frozen (#711): the tick's order consumers, `diffOvertakes`'
- * next-tick baseline and every reader between ticks share it, so a write must
- * throw rather than corrupt the others.
+ * The positions are frozen (#711): the tick's order consumers, `diffOvertakes`'
+ * next-tick baseline and every reader between ticks share them, so a write
+ * must throw rather than corrupt the others. The source (issue #1758) is
+ * carried through as `race-order.ts` chose it.
  */
 function resolveCanonicalOrder(
   self: TranslatorInstance,
   telemetry: TelemetryData,
   sessionInfo: Record<string, unknown> | null,
   isRaceSession?: boolean,
-): readonly number[] {
-  return Object.freeze(
-    calculateCanonicalRacePositions(
-      self.state,
-      telemetry,
-      sessionInfo,
-      isRaceSession ?? resolveSessionType(sessionInfo, telemetry) === "Race",
-      replayProgressFor(self, telemetry),
-    ),
+): ResolvedCanonicalOrder {
+  const { positions, source } = calculateCanonicalRacePositions(
+    self.state,
+    telemetry,
+    sessionInfo,
+    isRaceSession ?? resolveSessionType(sessionInfo, telemetry) === "Race",
+    replayProgressFor(self, telemetry),
   );
+
+  return { positions: Object.freeze(positions), source };
 }
 
 /**
@@ -2019,7 +2036,7 @@ export function getCautionGap(): CautionGap | null {
       telemetry,
       sessionInfo,
       lineup,
-      resolveTrackLengthMeters(instance.state, sessionInfo, telemetry),
+      resolveTrackLengthMeters(instance.state.trackLength, sessionInfo, telemetry),
     );
     instance.cautionGapMemo = { telemetry, sessionInfo, measurement };
   }
@@ -2104,7 +2121,7 @@ function liveGapBetween(self: TranslatorInstance, aheadCarIdx: number, behindCar
     behindCarIdx,
     readCarProgress(baseline(behindCarIdx), behindLc!, behindPct!),
     sessionTime,
-    resolveTrackLengthMeters(self.state, sessionInfo, telemetry),
+    resolveTrackLengthMeters(self.state.trackLength, sessionInfo, telemetry),
   ).gapSeconds;
 }
 
@@ -2278,7 +2295,7 @@ function resolvePlayerIsLeader(
   isRaceSession: boolean,
 ): boolean {
   if (playerCarIdx >= 0) {
-    const positions = resolveCanonicalOrder(self, telemetry, sessionInfo, isRaceSession);
+    const { positions } = resolveCanonicalOrder(self, telemetry, sessionInfo, isRaceSession);
     const position = positions[playerCarIdx] ?? 0;
 
     if (position > 0) return position === 1;
@@ -3875,19 +3892,8 @@ function handleLiveSteps(
   // and lets emissions through without gating on gap. `isMultiClass` is the
   // same value passed to `diffLaps`; the overtake payload mirrors `lap.completed`
   // so multi-class consumers can branch on class vs overall.
-  const trackLengthMeters = steps.value("resolveTrackLengthMeters", values, self.state.trackLengthMeters, () =>
-    resolveTrackLengthMeters(self.state, sessionInfo, telemetry),
-  );
-  // Effective starting grid position (1-indexed) — the same value the
-  // race-start callout announces (`resolveStartingGridPosition`, #568). CLASS
-  // grid slot in a multi-class race, overall otherwise (#599). The overtake
-  // diff seeds its baseline to it at race start so early-race gain/loss is
-  // measured from the grid and a round-trip back to it is suppressed (#597
-  // follow-up); the diff applies the seed in the matching detection space
-  // (class in multi-class, overall otherwise). `null` until session info /
-  // qualifying results are parsed.
-  const startingGridPosition = steps.value<number | null>("resolveStartingGridPosition", values, null, () =>
-    sessionInfo ? (resolveStartingGridPosition(sessionInfo) ?? null) : null,
+  const trackLengthMeters = steps.value("resolveTrackLengthMeters", values, self.state.trackLength.meters, () =>
+    resolveTrackLengthMeters(self.state.trackLength, sessionInfo, telemetry),
   );
   // Self-managed running order (issue #603). iRacing zeroes a car's
   // lc/dp/ts to -1 the instant it's NotInWorld and teleports dp on a tow, so
@@ -3922,7 +3928,9 @@ function handleLiveSteps(
   // replaced `self.state`, so it is the state the order was computed from.
   // When the order or its tracking threw, no order is kept and a reader
   // recomputes, as it would without the memo.
-  self.canonicalOrderMemo = order.ok ? { telemetry, sessionInfo, state: self.state, positions: order.value } : null;
+  self.canonicalOrderMemo = order.ok
+    ? { telemetry, sessionInfo, state: self.state, positions: order.value.positions, source: order.value.source }
+    : null;
   // The track's sectors (issue #1573), resolved in every session type — not
   // gated on practice like the corner names — because this value is the one
   // place any feature reads them: the race sector timer in the order steps
@@ -3939,13 +3947,13 @@ function handleLiveSteps(
 
   if (order.ok) {
     handleOrderSteps(self, telemetry, sessionInfo, now, pending, emit, {
-      canonicalPositions: order.value,
+      canonicalPositions: order.value.positions,
+      orderSource: order.value.source,
       isRaceSession,
       playerCarIdx,
       paceCarIdx,
       isMultiClass,
       trackLengthMeters,
-      startingGridPosition,
       trackSectors,
     });
   }
@@ -4138,7 +4146,7 @@ function handleLiveSteps(
   // marker, and after diffLeaderWhite so the leader's chequered prediction
   // (#1405) reads a current post-expiry crossing marker. Without a canonical
   // order this tick the leader is unknown (#1559).
-  const leaderPositions = order.ok ? order.value : null;
+  const leaderPositions = order.ok ? order.value.positions : null;
   steps.live("diffFuelLapsLeft", pending, () =>
     diffFuelLapsLeft(
       self.state.fuelCallout,
@@ -4192,12 +4200,13 @@ function handleLiveSteps(
 /** What {@link handleOrderSteps} reads besides the tick: the values `handleLiveSteps` resolved. */
 type OrderStepValues = {
   canonicalPositions: readonly number[];
+  /** Which source `canonicalPositions` came from (`race-order.ts`, issue #1758). */
+  orderSource: CanonicalOrderSource;
   isRaceSession: boolean;
   playerCarIdx: number;
   paceCarIdx: number | null;
   isMultiClass: boolean | null;
   trackLengthMeters: number | null;
-  startingGridPosition: number | null;
   /** The track's sector starts this tick (`resolveTrackSectorsCached`); `null` = none. */
   trackSectors: readonly number[] | null;
 };
@@ -4219,12 +4228,12 @@ function handleOrderSteps(
   const steps = self.steps;
   const {
     canonicalPositions,
+    orderSource,
     isRaceSession,
     playerCarIdx,
     paceCarIdx,
     isMultiClass,
     trackLengthMeters,
-    startingGridPosition,
     trackSectors,
   } = values;
 
@@ -4380,9 +4389,26 @@ function handleOrderSteps(
     ),
   );
 
+  // The start grid (issue #1758): on a tick whose order is the qualifying
+  // grid, it records that order and the cars that take the start, and it
+  // returns a read-only view of the last grid tick's record on every tick,
+  // valid for this tick only. It runs ahead of `diffOvertakes`, whose
+  // race-start seed reads the player's starting slot from it. A throw hands
+  // on `null`, never a stale view; the seed then seeds live.
+  const startGrid = steps.fallbackValue("stepStartGrid", null, () =>
+    stepStartGrid(self.state.startGrid, telemetry, canonicalPositions, orderSource, paceCarIdx),
+  );
+
+  // Overtake gain / loss (issues #574, #1758): detected in the canonical
+  // order's class projection in a multi-class race and its overall rank
+  // otherwise, with the class neighbour (pace car excluded) for the gap gate
+  // in class space. The other families' facts arrive as values: the freeze
+  // sets `updatePositionTracking` wrote this tick (the retirement
+  // classifier), the order's source (a grid tick arms the race-start seed)
+  // and the start-grid view (the slot that seed reads).
   steps.live("diffOvertakes", pending, () =>
     diffOvertakes(
-      self.state,
+      self.state.overtakes,
       telemetry,
       playerCarIdx,
       isRaceSession,
@@ -4390,8 +4416,14 @@ function handleOrderSteps(
       trackLengthMeters,
       now,
       emit,
-      startingGridPosition,
       canonicalPositions,
+      {
+        positionFrozen: self.state.positionFrozen,
+        positionJustReleased: self.state.positionJustReleased,
+        paceCarIdx,
+        orderSource,
+        startGrid,
+      },
     ),
   );
   // Gap tracking (issue #933): crossing-time traces + class-neighbor live
@@ -4671,33 +4703,34 @@ export function trackSessionKey(sessionInfo: Record<string, unknown>, telemetry:
 
 /**
  * Read `SessionInfo.WeekendInfo.TrackLength` ("X.XXX km" or "X.XXX miles") in
- * meters and cache the result on `TranslatorState` keyed by {@link trackSessionKey}
- * (issue #574). Returns `null` when the YAML hasn't been seen yet, the field is
- * absent, or the format doesn't parse — the overtake diff treats null as "no
- * gap data" and lets emissions through without the physical-gap gate. Re-parses
- * automatically on track or session change since the cache key invalidates.
+ * meters and cache the result on the `trackLength` slice keyed by
+ * {@link trackSessionKey} (issue #574). Returns `null` when the YAML hasn't been
+ * seen yet, the field is absent, or the format doesn't parse — the overtake
+ * diff treats null as "no gap data" and lets emissions through without the
+ * physical-gap gate. Re-parses automatically on track or session change since
+ * the cache key invalidates.
  */
 function resolveTrackLengthMeters(
-  state: TranslatorState,
+  slice: TrackLengthState,
   sessionInfo: Record<string, unknown> | null,
   telemetry: TelemetryData,
 ): number | null {
-  if (!sessionInfo) return state.trackLengthMeters;
+  if (!sessionInfo) return slice.meters;
 
   const trackId = trackSessionKey(sessionInfo, telemetry);
 
-  if (trackId !== state.trackLengthKey) {
-    state.trackLengthKey = trackId;
-    state.trackLengthMeters = null;
-  } else if (state.trackLengthMeters !== null) {
-    return state.trackLengthMeters;
+  if (trackId !== slice.key) {
+    slice.key = trackId;
+    slice.meters = null;
+  } else if (slice.meters !== null) {
+    return slice.meters;
   }
 
   // The parse itself is `parseTrackLengthMeters` (`track-type.ts`), a pure
   // function of the session info; only the cache lives here.
-  state.trackLengthMeters = parseTrackLengthMeters(sessionInfo);
+  slice.meters = parseTrackLengthMeters(sessionInfo);
 
-  return state.trackLengthMeters;
+  return slice.meters;
 }
 
 /**
