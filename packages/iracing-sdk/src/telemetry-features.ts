@@ -480,23 +480,59 @@ export function nextReplayState(
 
   if (!tickReplayPlaying && !withinReplayGrace(stepped, nowMs) && !replayOnlySession) {
     // Left for the car: the grace has run out (or a live exit dropped it), so
-    // the sighting goes, and any pending live exit has now happened. A seek
-    // hold that stands survives only where there was no sighting to hold (a
-    // jump sent from the car, whose first replay tick it then extends); one
-    // that has ended goes with the sighting (#1429).
-    return replayStateAt(
-      {
-        ...stepped,
-        replaySeenAt: null,
-        replaySeenFrame: null,
-        liveExitAt: null,
-        ...(seekHoldStands(stepped, nowMs) ? {} : { seekHeldUntil: null, seekHoldMaxPastSightingMs: null }),
-      },
-      nowMs,
-    );
+    // the sighting goes, and any pending live exit has now happened.
+    return replayStateAt({ ...sightingDropped(stepped, nowMs), liveExitAt: null }, nowMs);
   }
 
   return replayStateAt(stepped, nowMs);
+}
+
+/**
+ * `state` with its replay sighting dropped at `nowMs`, as a tick that has
+ * left the replay drops it. A seek hold that stands survives only where there
+ * was no sighting to hold (a jump sent from the car, whose first replay tick
+ * it then extends); one that has ended goes with the sighting (#1429).
+ */
+function sightingDropped(state: ReplayState, nowMs: number): ReplayState {
+  return {
+    ...state,
+    replaySeenAt: null,
+    replaySeenFrame: null,
+    ...(seekHoldStands(state, nowMs) ? {} : { seekHeldUntil: null, seekHoldMaxPastSightingMs: null }),
+  };
+}
+
+/**
+ * The state with what the clock alone decided since the last tick committed
+ * (#1759 review): once the exit grace has run out after a tick that no longer
+ * showed the replay, outside a saved replay, the sighting it ran from is
+ * dropped, as the next tick that has left the replay would drop it. The
+ * answer read at `nowMs` is unchanged (it already reads live); what changes
+ * is that nothing can revive the sighting any more. Left in place, a seek
+ * hold set afterwards ({@link replaySeekHeld}) extends a sighting the clock
+ * has already let go, and the replay reads as open again with no tick having
+ * shown it. Nothing else changes: the tick's own fields stay, and so does a
+ * pending live exit of the plugin's own ({@link replayLeftForLive}), which
+ * only a tick that has left the replay clears, since one that still shows it
+ * is a tick from before iRacing applied the command.
+ *
+ * `SDKController` calls it on a poll that read nothing, before it commits the
+ * return to the live view that poll sees, so the view it tells its listeners
+ * and the state its subscribers read cannot part afterwards. Inside the
+ * grace, after a tick that shows the replay, or in a saved replay, the state
+ * comes back only re-evaluated at `nowMs`.
+ */
+export function replaySettledAt(state: ReplayState, nowMs: number): ReplayState {
+  if (
+    state.replaySeenAt === null ||
+    state.tickReplayPlaying ||
+    state.replayOnlySession ||
+    withinReplayGrace(state, nowMs)
+  ) {
+    return replayStateAt(state, nowMs);
+  }
+
+  return replayStateAt(sightingDropped(state, nowMs), nowMs);
 }
 
 /**

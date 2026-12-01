@@ -2413,6 +2413,192 @@ describe("SDKController pause state (#1759)", () => {
       expect(seen).toEqual(["replay-left", "sub:4", "pause:true"]);
       expect(Date.now() - returnedAt).toBe(SIM_PAUSE_THRESHOLD_MS);
     });
+
+    describe("a return to the live view that only null polls see (#1759 review)", () => {
+      /** Polls in the exit grace: the 100th poll after the last replay sighting is the one it runs out on. */
+      const GRACE_POLLS = REPLAY_EXIT_GRACE_MS / TELEMETRY_INTERVAL_MS;
+      let sightedAt: number;
+      let moments: Array<[string, number]>;
+      /** Each delivery's debounced view, read inside the delivery as the translator reads it. */
+      let views: boolean[];
+
+      const boundariesSeen = (): string[] =>
+        seen.filter((entry) => !entry.startsWith("sub:") && !entry.startsWith("pause:"));
+
+      /**
+       * From `connectLive`: the garage at tick 4, then one fresh read back in
+       * the car on the same frozen tick, which starts the exit grace from the
+       * garage read. Every poll after it reads null until a case says
+       * otherwise.
+       */
+      function returnFromTheGarage(): void {
+        connectLive();
+        controller.onContextBoundary((boundary, passedAtMs) => moments.push([boundary, passedAtMs]));
+        controller.subscribe("views", () => views.push(controller.getReplayState().inReplay));
+        poll(garage(4));
+        sightedAt = Date.now();
+        poll(live(4));
+        vi.mocked(mockSdk.getTelemetry).mockReturnValue(null);
+        seen.length = 0;
+        moments.length = 0;
+        views.length = 0;
+      }
+
+      beforeEach(() => {
+        moments = [];
+        views = [];
+      });
+
+      it("tells replay-left on the null poll the grace runs out on, then a pause 500 ms after that return, before the re-delivery", () => {
+        returnFromTheGarage();
+
+        poll(null, GRACE_POLLS - 2);
+        expect(boundariesSeen()).toEqual([]);
+        expect(views.every((inReplay) => inReplay)).toBe(true);
+        seen.length = 0;
+        views.length = 0;
+
+        // The grace runs out on this poll: the return is committed here, for
+        // the boundaries, the pause rule and the translator's read alike.
+        poll(null);
+        const returnedAt = Date.now();
+
+        expect(returnedAt - sightedAt).toBe(REPLAY_EXIT_GRACE_MS);
+        expect(seen).toEqual(["replay-left", "sub:4"]);
+        expect(moments).toEqual([["replay-left", sightedAt]]);
+        expect(views).toEqual([false]);
+        expect(controller.getPauseState()).toEqual({
+          paused: false,
+          sinceMs: null,
+          lastTick: 4,
+          lastAdvanceAt: returnedAt,
+        });
+
+        poll(null, POLLS_TO_PAUSE - 1);
+        expect(pauses()).toEqual([]);
+        expect(views.every((inReplay) => !inReplay)).toBe(true);
+        seen.length = 0;
+
+        poll(null);
+
+        expect(seen).toEqual(["pause:true", "sub:4"]);
+        expect(Date.now() - returnedAt).toBe(SIM_PAUSE_THRESHOLD_MS);
+        expect(views.every((inReplay) => !inReplay)).toBe(true);
+      });
+
+      it("a fresh read of the same frozen tick after that return is no advance: the pause still comes 500 ms after the return", () => {
+        returnFromTheGarage();
+        poll(null, GRACE_POLLS - 1);
+        const returnedAt = Date.now();
+        expect(moments).toEqual([["replay-left", sightedAt]]);
+
+        poll(live(4), 20);
+        poll(null, POLLS_TO_PAUSE - 21);
+        expect(pauses()).toEqual([]);
+
+        poll(null);
+
+        expect(pauses()).toEqual(["pause:true"]);
+        expect(Date.now() - returnedAt).toBe(SIM_PAUSE_THRESHOLD_MS);
+        expect(moments).toEqual([["replay-left", sightedAt]]);
+      });
+
+      it("commits a return the plugin's own goToEnd made on the next null poll, told with the time it was sent", () => {
+        returnFromTheGarage();
+        controller.noteReplayLeftForLive();
+        const sentAt = Date.now();
+
+        poll(null);
+
+        expect(seen).toEqual(["replay-left", "sub:4"]);
+        expect(moments).toEqual([["replay-left", sentAt]]);
+        expect(views).toEqual([false]);
+      });
+
+      it("a seek hold after that return revives no replay: the commit drops the sighting, as a step past the grace does", () => {
+        returnFromTheGarage();
+        poll(null, GRACE_POLLS - 1);
+        expect(moments).toEqual([["replay-left", sightedAt]]);
+        views.length = 0;
+
+        controller.noteReplaySeekHold({ remainingMs: 2000, maxPastSightingMs: 60_000 });
+
+        expect(controller.getReplayState().inReplay).toBe(false);
+        poll(null);
+        poll(live(4));
+        expect(moments).toEqual([["replay-left", sightedAt]]);
+        expect(views.every((inReplay) => !inReplay)).toBe(true);
+      });
+
+      it("a subscriber reads the view of its own poll, however long the delivery before it took", () => {
+        returnFromTheGarage();
+        let armed = false;
+        const slowViews: boolean[] = [];
+        controller.subscribe("slow", () => {
+          if (!armed) return;
+
+          armed = false;
+          // The deliveries before this one took 20 ms, past the grace's end.
+          vi.setSystemTime(Date.now() + 20);
+          slowViews.push(controller.getReplayState().inReplay);
+        });
+        poll(null, GRACE_POLLS - 3);
+        armed = true;
+
+        // The poll 10 ms before the grace runs out decides the replay view.
+        poll(null);
+
+        expect(slowViews).toEqual([true]);
+        expect(boundariesSeen()).toEqual([]);
+      });
+
+      it("control: the clock running again in the car tells no pause, through the grace and past it", () => {
+        returnFromTheGarage();
+
+        for (let i = 0; i < GRACE_POLLS + 3 * POLLS_TO_PAUSE; i++) poll(live(5 + i));
+
+        expect(boundariesSeen()).toEqual(["replay-left"]);
+        expect(pauses()).toEqual([]);
+      });
+
+      it("control: null polls through the grace, then the clock running in the car, tells no pause", () => {
+        returnFromTheGarage();
+        poll(null, GRACE_POLLS - 1);
+
+        for (let i = 0; i < 3 * POLLS_TO_PAUSE; i++) poll(live(5 + i));
+
+        expect(boundariesSeen()).toEqual(["replay-left"]);
+        expect(pauses()).toEqual([]);
+      });
+
+      it("control: null reads in a replay the last read still showed commit nothing, however long they last", () => {
+        connectLive();
+        poll(garage(4));
+        seen.length = 0;
+
+        poll(null, 3 * GRACE_POLLS);
+
+        expect(boundariesSeen()).toEqual([]);
+        expect(pauses()).toEqual([]);
+        expect(controller.getReplayState().inReplay).toBe(true);
+      });
+
+      it("control: null reads after a connect never pause, with no view to return to", () => {
+        vi.mocked(mockSdk.getTelemetry).mockReturnValue(null);
+        subscribe();
+
+        poll(null, 3 * POLLS_TO_PAUSE);
+
+        expect(pauses()).toEqual([]);
+        expect(boundariesSeen()).toEqual([]);
+        expect(controller.getPauseState()).toEqual({
+          paused: false,
+          sinceMs: null,
+          lastTick: null,
+          lastAdvanceAt: null,
+        });
+      });
+    });
   });
 
   it("the returned function removes the listener", () => {

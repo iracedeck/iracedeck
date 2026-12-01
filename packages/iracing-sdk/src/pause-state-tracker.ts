@@ -24,12 +24,15 @@ export class PauseStateTracker {
    * telemetry it read, or null when the read returned nothing, and `live`
    * whether the poll's debounced replay state reads live. Out of the live
    * view the rule decides no pause and ends one (amended 2026-11-30). The
-   * real controller steps on every poll of a connected SDK that reads, after
-   * stepping its replay state with a fresh read and with the view as last
-   * stepped for a null one, before its `SessionTick` dedupe and before it
-   * re-delivers an older read for a null one, and at the connect-time
-   * delivery. Returns the edge when the state changed, else null. `nowMs` is
-   * the poll's wall time.
+   * real controller steps on every poll of a connected SDK that reads, in the
+   * one view that poll commits: after stepping its replay state with a fresh
+   * read, and for a null one in the view as last committed, unless the exit
+   * grace has since run out, in which case the poll commits the return to the
+   * live view and steps with the last fresh read, as the first read back in
+   * the view, so the threshold counts from the return (#1759 review). Always
+   * before its `SessionTick` dedupe, before it re-delivers an older read for
+   * a null one, and at the connect-time delivery. Returns the edge when the
+   * state changed, else null. `nowMs` is the poll's wall time.
    */
   step(telemetry: TelemetryData | null, nowMs: number, live: boolean): PauseEdge | null {
     const wasPaused = this.state.paused;

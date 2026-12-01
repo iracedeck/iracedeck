@@ -111,6 +111,69 @@ describe("ReplayStateTracker (#1324)", () => {
     expect(tracker.read(50)).toMatchObject({ inReplay: false, frame: 900, seekHeldUntil: null });
   });
 
+  describe("settle (#1759 review)", () => {
+    it("drops a sighting the grace ran out on with no step to see it, as the step past the grace does", () => {
+      const tracker = new ReplayStateTracker();
+
+      tracker.step(replayTick(500), LIVE_SESSION, 0);
+      tracker.step(liveTick(900), LIVE_SESSION, 300);
+      tracker.settle(REPLAY_EXIT_GRACE_MS);
+
+      expect(tracker.lastShownAt()).toBeNull();
+      expect(tracker.read(REPLAY_EXIT_GRACE_MS)).toMatchObject({ inReplay: false, frame: 900, replaySeenAt: null });
+    });
+
+    it("so a seek hold after it revives nothing", () => {
+      const tracker = new ReplayStateTracker();
+
+      tracker.step(replayTick(500), LIVE_SESSION, 0);
+      tracker.step(liveTick(900), LIVE_SESSION, 300);
+      tracker.settle(REPLAY_EXIT_GRACE_MS + 50);
+      tracker.holdForSeek(hold(500), REPLAY_EXIT_GRACE_MS + 100);
+
+      expect(tracker.read(REPLAY_EXIT_GRACE_MS + 100)).toMatchObject({ inReplay: false, frame: 900 });
+    });
+
+    it("control: unsettled, the same hold revives the sighting the clock had let go", () => {
+      const tracker = new ReplayStateTracker();
+
+      tracker.step(replayTick(500), LIVE_SESSION, 0);
+      tracker.step(liveTick(900), LIVE_SESSION, 300);
+      expect(tracker.read(REPLAY_EXIT_GRACE_MS + 50).inReplay).toBe(false);
+      tracker.holdForSeek(hold(500), REPLAY_EXIT_GRACE_MS + 100);
+
+      expect(tracker.read(REPLAY_EXIT_GRACE_MS + 100)).toMatchObject({ inReplay: true, frame: 500 });
+    });
+
+    it.each([
+      ["inside the grace", liveTick(900), LIVE_SESSION, REPLAY_EXIT_GRACE_MS - 1],
+      ["on a replay tick", replayTick(600), LIVE_SESSION, 5_000],
+      ["in a saved replay", liveTick(900), SAVED_REPLAY, 5_000],
+    ])("leaves the sighting %s", (_label, last, session, settleAt) => {
+      const tracker = new ReplayStateTracker();
+
+      tracker.step(replayTick(500), session, 0);
+      tracker.step(last, session, 0);
+      const before = tracker.read(settleAt);
+      tracker.settle(settleAt);
+
+      expect(tracker.read(settleAt)).toEqual(before);
+      expect(tracker.lastShownAt()).toBe(0);
+    });
+
+    it("leaves a pending live exit of the plugin's own, which only a read that left the replay clears", () => {
+      const tracker = new ReplayStateTracker();
+
+      tracker.step(replayTick(500), LIVE_SESSION, 0);
+      tracker.step(liveTick(900), LIVE_SESSION, 100);
+      tracker.noteLeftForLive(200);
+      tracker.settle(300);
+
+      expect(tracker.read(300)).toMatchObject({ inReplay: false, liveExitAt: 200 });
+      expect(tracker.lastShownAt()).toBe(200);
+    });
+  });
+
   it("reset clears the seek hold with the sighting", () => {
     const tracker = new ReplayStateTracker();
 
