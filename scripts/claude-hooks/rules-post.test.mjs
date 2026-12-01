@@ -8,7 +8,7 @@ import {
   milestoneRemovedLine,
   setsMilestone,
 } from "./rules-post.mjs";
-import { programStart, trustedMask } from "./shell-lexer.mjs";
+import { powershellAsBash, programStart, trustedMask } from "./shell-lexer.mjs";
 
 // #1574: the milestone trigger's pure half. The rest of rules-post.mjs is
 // covered in rules-tools.test.mjs, where it was first tested.
@@ -126,5 +126,102 @@ describe("the post-hook's repository readers read every spelling of gh", () => {
     const at = programStart(command, text.indexOf("gh pr merge"));
     expect(at).toBe(command.indexOf('"C:'));
     expect(assignedGhRepo(command.slice(0, at), text.slice(0, at))).toBe("a/b");
+  });
+});
+
+// #1821: bash's `>|` is an output redirection, as `>` is: its `|` ends no
+// command, so a create's `-R` past one, or a `GH_REPO` ahead of one, is still
+// the create's. Read as a pipe, the default repository stood in, and a card of
+// the same number on this board could move.
+describe("the post-hook's repository readers read past a >| redirection (#1821)", () => {
+  const repos = (command) => issueCreateRepos(command, trustedMask(command));
+
+  it.each([">", ">|", "2>", "2>|"])("reads a create's -R past %s and its target", (op) => {
+    expect(repos(`gh issue create --title x ${op} out.log -R other/repo`)).toEqual(["other/repo"]);
+    expect(repos(`gh issue create --title x ${op}out.log --repo other/repo`)).toEqual(["other/repo"]);
+  });
+
+  it.each([">", ">|", "2>", "2>|"])("reads a GH_REPO ahead of %s as the create's", (op) => {
+    expect(repos(`GH_REPO=other/repo ${op} out.log gh issue create --title x`)).toEqual(["other/repo"]);
+    const command = `GH_REPO=other/repo ${op}out.log gh pr merge 7 --squash`;
+    const text = trustedMask(command);
+    const at = programStart(command, text.indexOf("gh pr merge"));
+    expect(assignedGhRepo(command.slice(0, at), text.slice(0, at))).toBe("other/repo");
+  });
+
+  it("still ends the create, and the assignment's command, at a pipe", () => {
+    expect(repos(`gh issue create --title x >| out.log | cat -R other/repo`)).toEqual([undefined]);
+    expect(repos(`GH_REPO=other/repo cat >| out.log | gh issue create --title x`)).toEqual([undefined]);
+    expect(repos(`GH_REPO=other/repo cat >|| gh issue create --title x`)).toEqual([undefined]);
+  });
+
+  // The second read on 93abba645: cmd.exe and PowerShell have no `>|`; the
+  // `|` after their escaped `>` is a pipe, so a `-R` past it in a create such
+  // a string runs is the next command's, as origin/master read it. Over a
+  // string a shell is fed the mask is set aside, so the create is found there.
+  it("ends a create a cmd.exe or pwsh string runs at the pipe after its escaped >", () => {
+    expect(repos(`cmd /c "gh issue create --title x ^>| y -R other/repo"`)).toEqual([undefined]);
+    expect(repos("pwsh -Command 'gh issue create --title x `>| y -R other/repo'")).toEqual([undefined]);
+  });
+
+  // CodeRabbit on PR #1898: a create bash runs reads its own `>|` as bash's,
+  // whatever else the command names; and what the post-hook hands over for
+  // the PowerShell tool (`powershellAsBash`) has `` `>| `` a pipe already.
+  it("reads a create bash runs past its >|, whatever shell the command names elsewhere", () => {
+    expect(repos(`pwsh -Command 'Write-Output ok'; gh issue create --title x >| out.log -R other/repo`)).toEqual([
+      "other/repo",
+    ]);
+    expect(repos(`cmd /c ver; gh issue create --title x 2>| err.log -R other/repo`)).toEqual(["other/repo"]);
+    expect(repos(`gh issue create --title x >| y -R other/repo; bash -c true`)).toEqual(["other/repo"]);
+    expect(repos(powershellAsBash("gh issue create --title x `>| y -R other/repo"))).toEqual([undefined]);
+  });
+
+  // The CodeRabbit CLI on 4601243c3: a create a shell's string runs ends at
+  // that string's close; the words after it are the shell's `$0` and
+  // positional parameters, never the create's.
+  it("ends a create a shell's string runs at the string's close, a -R inside it read", () => {
+    expect(repos(`bash -c 'gh issue create --title x --body y >| out.log' _ -R other/repo`)).toEqual([undefined]);
+    expect(repos(`bash -c 'gh issue create --title x' _ -R other/repo`)).toEqual([undefined]);
+    expect(repos(`bash -c 'gh issue create -R other/repo'`)).toEqual(["other/repo"]);
+    expect(repos(`bash -c 'gh issue create -R other/repo >| out.log' _ -R third/repo`)).toEqual(["other/repo"]);
+  });
+
+  // CodeRabbit on PR #1898 (acd2cfea9): a joining shell (pwsh -Command, cmd
+  // /c, watch, parallel) joins the words after its string into the command,
+  // so a create there reads on past the string's close, as origin/master did.
+  it("reads a create a joining shell runs past its string's close", () => {
+    expect(repos(`pwsh -Command 'gh issue create --title x' -R other/repo`)).toEqual(["other/repo"]);
+    expect(repos(`cmd /c "gh issue create --title x" -R other/repo`)).toEqual(["other/repo"]);
+  });
+
+  // CodeRabbit on PR #1898 (acd2cfea9): a redirection's operator and its
+  // target are no flags of the create, so `>| -Report` names no `eport`.
+  it.each([">|", ">", ">>", "2>|", "<"])("skips %s and its target before reading the create's -R", (op) => {
+    expect(repos(`gh issue create -R other/repo --title x ${op} -Report`)).toEqual(["other/repo"]);
+    expect(repos(`gh issue create -R other/repo --title x ${op}-Rx`)).toEqual(["other/repo"]);
+    expect(repos(`gh issue create --title x ${op} out -R other/repo`)).toEqual(["other/repo"]);
+  });
+
+  // The final CLI check on 58538a372: a redirection's own `&` (`2>&1`, `>&2`,
+  // `&>log`) ends no command, so neither a GH_REPO ahead of it nor a create's
+  // `-R` after it is cut off; a background `&` and a pipe still are.
+  const ahead = (command, program) => {
+    const text = trustedMask(command);
+    const at = programStart(command, text.indexOf(program));
+    return assignedGhRepo(command.slice(0, at), text.slice(0, at));
+  };
+  it.each(["> out.log", ">| out.log", "2>&1", ">&2", "&>log", ">| out.log 2>&1"])(
+    "reads the GH_REPO ahead of a merge or a create past %s, and a create's -R after it",
+    (r) => {
+      expect(ahead(`GH_REPO=other/repo ${r} gh pr merge 7 --squash`, "gh pr merge")).toBe("other/repo");
+      expect(repos(`GH_REPO=other/repo ${r} gh issue create --title x`)).toEqual(["other/repo"]);
+      expect(repos(`gh issue create --title x ${r} -R other/repo`)).toEqual(["other/repo"]);
+    },
+  );
+
+  it("still ends the assignment's command at a background & or a pipe", () => {
+    expect(ahead(`GH_REPO=other/repo sleep 1 & gh pr merge 7 --squash`, "gh pr merge")).toBeUndefined();
+    expect(ahead(`GH_REPO=other/repo x | gh pr merge 7 --squash`, "gh pr merge")).toBeUndefined();
+    expect(repos(`gh issue create --title x & echo -R other/repo`)).toEqual([undefined]);
   });
 });

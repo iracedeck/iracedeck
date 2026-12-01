@@ -6691,3 +6691,308 @@ describe("a line continuation is read as bash joins it (#1849)", () => {
     });
   });
 });
+
+// #1821: bash's noclobber-override output redirection `>|` (and `N>|`) is one
+// operator, read as `>` is. Its `|` once read as a pipe, so a here-string
+// beside it reached the command after it, not the shell, and the merge it
+// carried reached no gate.
+describe("bash's noclobber redirection `>|` is one output redirection (#1821)", () => {
+  const OWN = /Run `gh pr merge` as its own command/;
+
+  it.each([
+    [`bash >| out <<< 'gh pr merge 1 --admin'`, "from a here-string"],
+    [`bash 1>| out <<< 'gh pr merge 1 --admin'`, "from a here-string"],
+    [`bash 2>| out <<< 'gh pr merge 1 --admin'`, "from a here-string"],
+    [`bash >|out <<< 'gh pr merge 1 --admin'`, "from a here-string"],
+    [`bash -s >| out <<< 'gh pr merge 1 --admin'`, "from a here-string"],
+    [`bash >| out <<EOF\ngh pr merge 1 --admin\nEOF`, "from a heredoc"],
+    [`{ bash; } >| out <<< 'gh pr merge 1 --admin'`, "from a here-string"],
+    // Inside a string too, where the inner shell's reading once found a string inside a string instead.
+    [`bash -c 'bash >| out <<< ":"'`, "from a here-string"],
+    [`bash -c 'bash > out <<< ":"'`, "from a here-string"],
+  ])("refuses a shell fed beside a >| redirection, as beside >: %s", (command, form) =>
+    expect(stopped(command)).toContain(form),
+  );
+
+  it("reads >| as > for the shell's stdin: the last input redirection decides", () => {
+    passes(`bash <<< ':' >| out </dev/null`);
+    passes(`bash <<< ':' > out </dev/null`);
+  });
+
+  it("keeps every pipe that is no >|: |&, an escaped > and the operators bash ends before a |", () => {
+    expect(stopped(`echo x | bash`)).toContain("a printer piped into a shell");
+    expect(stopped(`a >|b | bash`)).toContain("from stdin");
+    expect(stopped(`echo x >| f | bash`)).toContain("a printer piped into a shell");
+    expect(stopped(`echo x > f | bash`)).toContain("a printer piped into a shell");
+    expect(stopped(`echo x |& bash`)).toContain("a printer piped into a shell");
+    expect(stopped(`echo x \\>| bash`)).toContain("a printer piped into a shell");
+    // Bash reads `>>|`, `>&|`, `&>|` and `<>|` as an operator and a pipe (a syntax error, measured).
+    for (const op of [">>|", ">&|", "&>|", "<>|"]) expect(stopped(`echo x ${op} bash`)).toMatch(STOPPED);
+    // `>||` is `>|` and then a pipe, as bash tokenizes it (also a syntax error,
+    // measured): read so, it errs to the refusal.
+    expect(stopped(`echo x >|| bash`)).toMatch(STOPPED);
+  });
+
+  it("reads an escaped backslash before >| as the operator it is", () => {
+    expect(stopped(`bash -s \\\\>| out <<< 'gh pr merge 1 --admin'`)).toContain("from a here-string");
+    passes(`bash -s \\>| out <<< 'gh pr merge 1 --admin'`);
+  });
+
+  // CodeRabbit on PR #1898 (5db7692dc): bash reads `true &&>| f cmd` as
+  // `true && >| f cmd` (measured: `bash -c 'true &&>| f1 echo ran'` writes
+  // `ran` to f1), so the `>` after `&&` starts a `>|`, and the command after
+  // its target is at command position.
+  it("reads the > after && as the start of >|, and the command after its target", () => {
+    expect(deny(`true &&>| f gh pr merge 7 --admin`)).toMatch(OWN);
+    expect(deny(`bash -c 'true &&>| f gh pr merge 7'`)).toMatch(/`gh pr merge`/);
+    expect(stopped(`true &&>| f bash <<< 'gh pr merge 7 --admin'`)).toContain("from a here-string");
+    expect(asks(`true &&>| f git push origin v1.2.3`)).toMatch(/release/);
+    expect(deny(`true &&> f gh pr merge 7 --admin`)).toMatch(OWN);
+    passes(`echo x &>| f`);
+  });
+
+  // CodeRabbit on PR #1898: an escaped `<`, `>` or `&` before the `>` forms
+  // no `>>`, `<>` or `&>`: it is an argument, and `>|` follows it.
+  it.each(["\\>>|", "\\<>|", "\\&>|"])(
+    "reads %s as an escaped character and >|, so a here-string beside it feeds bash",
+    (op) => expect(stopped(`bash -s ${op} out <<< 'gh pr merge 7 --admin'`)).toContain("from a here-string"),
+  );
+
+  it("keeps a live >>|, <>| or &>| an operator and a pipe, an even backslash run included", () => {
+    for (const op of [">>|", "<>|", "&>|", "\\\\>>|"])
+      expect(stopped(`echo 'gh pr merge 7 --admin' ${op} bash`), op).toMatch(STOPPED);
+  });
+
+  it("passes a plain >| redirection, its target no command", () => {
+    passes(`echo x >| f`);
+    passes(`echo x 2>| f`);
+    passes(`echo x >| gh pr merge 7`);
+    passes(`echo x > gh pr merge 7`);
+    passes(`bash -c 'x >| gh pr merge 7'`);
+  });
+
+  it("still reaches the merge gate past a >| redirection, as past >", () => {
+    expect(deny(`x >| f && gh pr merge 7 --admin`)).toMatch(OWN);
+    expect(deny(`x > f && gh pr merge 7 --admin`)).toMatch(OWN);
+    expect(deny(`gh pr merge 7 --squash >| out`)).toMatch(/Could not read the PR "7"/);
+    expect(deny(`gh pr merge 7 --squash > out`)).toMatch(/Could not read the PR "7"/);
+  });
+
+  it("reads an exec's >| as a redirection, so the stdin it sets reaches a later shell", () => {
+    expect(stopped(`exec <<< 'gh pr merge 7 --squash' >| f; bash`)).toContain("from a here-string");
+    expect(stopped(`exec <<< 'gh pr merge 7 --squash' > f; bash`)).toContain("from a here-string");
+    // A group redirected so is no pipeline stage: it runs in this shell, and so does its exec.
+    expect(stopped(`{ exec <<< 'gh pr merge 7 --squash'; } >| f; bash`)).toContain("from a here-string");
+    expect(stopped(`{ exec <<< 'gh pr merge 7 --squash'; } > f; bash`)).toContain("from a here-string");
+  });
+
+  // CodeRabbit on PR #1898 (acd2cfea9): the `|` of `>|` is no pipe between two
+  // execs, so a later `exec </dev/null` surely resets the stdin, as after `>`.
+  it("reads an exec's >| as no pipe between it and the exec that resets its stdin", () => {
+    for (const op of [">|", "2>|", ">", "2>"]) passes(`exec <<< ':' ${op} err.log; exec </dev/null; bash`);
+    passes(`exec <<< ':' | x; exec </dev/null; bash`);
+    expect(stopped(`exec <<< ':' 2>| err.log; bash`)).toContain("from a here-string");
+  });
+
+  // The exec reset is strict (PO, after qa's adversarial probe at 5ce9a36d5):
+  // an `exec` resets the earlier stdin only when its whole redirection list is
+  // one `</dev/null` (or `0</dev/null`), with nothing before the `exec` word but
+  // plain assignments. Bash undoes all of an exec's redirections when one fails
+  // (measured: `exec </dev/null >| /dev/null/no-file` and the other order both
+  // left the here-string for a later bash), a dup can point fd 0 back at the
+  // stream (`exec 3<&0 </dev/null 0>&3`), and the descriptor limit is unknown
+  // (`exec 3200>/dev/null`), so every other reset keeps the stream, by design.
+  it.each([
+    "exec >| /dev/null/no-file </dev/null",
+    "exec > /dev/null/no-file </dev/null",
+    "exec 2> /no/such/dir/x </dev/null",
+    "exec 3> x </dev/null",
+    "exec </dev/null >| /dev/null/no-file",
+    "exec 3>&4 </dev/null",
+    "exec <<< y </dev/null",
+    "> /dev/null/no-file exec </dev/null",
+    ">| /dev/null/no-file exec </dev/null",
+    "2>/no/dir/x exec </dev/null",
+    "X=1 >| /dev/null/no-file exec </dev/null",
+    "exec 1>&- 2>&1 </dev/null",
+    "exec 0<&- <&0 </dev/null",
+    "exec 2>x 1>&2 </dev/null",
+    "2>&- exec 1>&2 </dev/null",
+    "exec 3<&0 </dev/null 0>&3",
+    "3<&0 exec </dev/null 0>&3",
+    "5000>&1 exec </dev/null",
+    "exec 3200>/dev/null </dev/null",
+    // Sure in practice, refused by design: the reset is a bare `</dev/null`.
+    "exec >/dev/null </dev/null",
+    "exec 2>&1 </dev/null",
+    "exec >&2 </dev/null",
+    "exec 3>&- </dev/null",
+    "exec </dev/null 2>/dev/null",
+    ">/dev/null exec </dev/null",
+    "exec 2>/dev/null 1>&2 </dev/null",
+    "X=1 2>&1 exec </dev/null",
+    "command exec </dev/null",
+    "X=$Y exec </dev/null",
+    "exec <$N",
+  ])("keeps the earlier stdin past %s, which is no bare </dev/null", (reset) =>
+    expect(stopped(`exec <<< 'gh pr merge 7 --admin'; ${reset}; bash`)).toContain("from a here-string"),
+  );
+
+  it.each([
+    "exec </dev/null",
+    "exec 0</dev/null",
+    "exec</dev/null",
+    "X=1 exec </dev/null",
+    "exec </dev/null; exec </dev/null",
+  ])("resets the earlier stdin with the bare %s", (reset) =>
+    passes(`exec <<< 'gh pr merge 7 --admin'; ${reset}; bash`),
+  );
+
+  // CodeRabbit on 9b64234fa: a comment after the reset is no part of its
+  // command (a `#` that starts a word, where `commandOf` stops), while a `#`
+  // inside a word is text, so `/dev/null#x` is a file target.
+  it("ends a bare reset at its comment, and reads a # inside a word as text", () => {
+    passes(`exec <<< 'gh pr merge 7 --admin'; exec </dev/null # reset stdin\nbash`);
+    passes(`exec <<< 'gh pr merge 7 --admin'; exec </dev/null #\nbash`);
+    expect(stopped(`exec <<< 'gh pr merge 7 --admin'; exec </dev/null#x; bash`)).toContain("from a here-string");
+    expect(stopped(`exec <<< 'gh pr merge 7 --admin'; exec </dev/null 2>/dev/null # c\nbash`)).toContain(
+      "from a here-string",
+    );
+  });
+
+  it("reads a commit's pathspec past a >| redirection", () => {
+    const branch = ctx({ branch: () => "ir-1" });
+    deny("git commit --only -m x >| log -- docs/superpowers/specs/a.md", branch);
+    deny("git commit --only -m x > log -- docs/superpowers/specs/a.md", branch);
+  });
+
+  // Bash reads a `#` after `>|`, as after `>`, as a comment, leaving the
+  // operator no target: a syntax error (measured). The lexer reads the word
+  // after `>|` as it reads the one after `>`, a word at no command position.
+  it("reads the word after >| as the one after >", () => {
+    expect(deny(`x >|#; gh pr merge 1`)).toMatch(OWN);
+    expect(deny(`x >#; gh pr merge 1`)).toMatch(OWN);
+    const C = "\\\n";
+    passes(`echo "$(echo x >| case)" ${C} x`);
+    passes(`echo "$(echo x > case)" ${C} x`);
+  });
+
+  it("reads a gh issue edit's arguments past a bare >| and its target", () => {
+    for (const c of [`gh issue edit 5 >| log -m 3.8.0`, `gh issue edit 5 > log -m 3.8.0`])
+      expect([...issueEdits(c, MASTER)], c).toMatchObject([{ issues: ["5"], milestone: "3.8.0", readable: true }]);
+  });
+
+  it("reads no pipe after a pnpm into its >| redirection, and still the one after it", () => {
+    passes(`pnpm test >| out.log`);
+    passes(`sh -c 'pnpm test' >| out.log`);
+    passes(`pnpm test 2>&1 >| out.log`);
+    expect(deny(`pnpm test >| out.log | tail`)).toMatch(/hides its exit code/);
+    expect(deny(`sh -c 'pnpm test' >| out.log | tail`)).toMatch(/hides its exit code/);
+    expect(deny(`pnpm test >|| tail`)).toMatch(/hides its exit code/);
+  });
+
+  it("reads a push's or gh's arguments past a >| redirection", () => {
+    expect(asks(`git push >| push.log origin v1.2.3`)).toMatch(/release/);
+    expect(asks(`git push > push.log origin v1.2.3`)).toMatch(/release/);
+    expect(deny(`gh pr comment 5 >| log --body @-`)).toMatch(/--body @-/);
+    expect(deny(`git push >| push.log origin integration`)).toMatch(/`integration` branch is local/);
+    expect(deny(`git push > push.log origin integration`)).toMatch(/`integration` branch is local/);
+  });
+
+  // The /code-review (xhigh) on 5e657311b: rule shapes and command starts
+  // that still stopped at the `|` of `>|`, each passing where `>` denied.
+  it.each([">", ">|", "2>", "2>|"])("excuses a piped pnpm by the shell's own -o pipefail past %s", (op) => {
+    passes(`bash -o pipefail ${op} log -c 'pnpm build | tail'`);
+    passes(`bash -eo pipefail ${op}log -c 'pnpm test | tail -5'`);
+    expect(deny(`bash ${op} log -c 'pnpm build | tail'`)).toMatch(/hides its exit code/);
+  });
+
+  it.each([">", ">|", "2>", "2>|"])("reads each rule's arguments past %s and its target", (op) => {
+    expect(deny(`claude -p "/code-review xhigh x ${op} f --fix"`)).toMatch(/Never run \/code-review with --fix/);
+    expect(deny(`gh run list ${op} f --commit abc1234`)).toMatch(/FULL 40-char sha/);
+    expect(deny(`git show ${op} f origin/x:.claude/a`)).toMatch(/MSYS_NO_PATHCONV/);
+    expect(deny(`git diff ${op} f master..x`)).toMatch(/wrong question|diffs the two tips/);
+  });
+
+  it.each([">", ">|", "2>", "2>|"])("judges an unreadable env argument as an assignment past %s", (op) =>
+    expect(deny(`env FOO=1 $X ${op} f git commit -m x`)).toMatch(/judged as `GIT_DIR=\$X`/),
+  );
+
+  // The second read on 93abba645: `>|` is a POSIX shell's operator only.
+  // cmd.exe and PowerShell escape a `>` with `^` and a backtick, and the `|`
+  // after it is a pipe (measured in pwsh); fish pipes a descriptor with
+  // `N>|`; `su` and `parallel` run a shell the hook cannot name. Each is
+  // judged as origin/master judged it, in the reading with every `|` a pipe.
+  describe("a shell with no >| reads its | as a pipe", () => {
+    const PS = ctx({ shell: POWERSHELL });
+    const VITEST = /Run tests as `pnpm test <path>`/;
+    it.each([
+      [`cmd /c "echo x ^>|gh pr merge 7"`, OWN],
+      [`cmd //c "echo x ^>|gh pr merge 7 --admin"`, OWN],
+      [`cmd /c "echo x ^>|pnpm exec vitest"`, VITEST],
+      [`cmd /c "type nul ^>|bash"`, STOPPED],
+      [`pnpm exec cmd /c "echo x ^>|gh pr merge 7"`, OWN],
+      ["pwsh -Command 'echo x `>|gh pr merge 7'", OWN],
+      [`p"w"sh -Command 'echo x \`>|gh pr merge 7'`, OWN],
+      [`"C:/Program Files/PowerShell/7/pwsh.exe" -Command 'echo x \`>|gh pr merge 7'`, OWN],
+      [`fish -c 'echo x >|gh pr merge 7'`, OWN],
+      [`fish -c 'echo x 2>|gh pr merge 7'`, OWN],
+      [`su -c 'echo x >|gh pr merge 7'`, OWN],
+      [`parallel 'echo x >|gh pr merge 7' ::: a`, OWN],
+    ])("denies %s, typed to bash", (command, reason) => expect(deny(command)).toMatch(reason));
+
+    it.each([
+      [`cmd /c "echo x ^>|gh pr merge 7"`, OWN],
+      ["pwsh -Command 'echo x `>|gh pr merge 7'", OWN],
+      ["echo x `>|gh pr merge 7", OWN],
+      ["echo x >|gh pr merge 7", OWN],
+    ])("denies %s, typed to PowerShell", (command, reason) => expect(deny(command, PS)).toMatch(reason));
+
+    it("asks for a tag push after an escaped > in a cmd.exe string, under either tool", () => {
+      expect(asks(`cmd /c "echo x ^>|git push origin v1.2.3"`)).toMatch(/release/);
+      expect(asks(`cmd /c "echo x ^>|git push origin v1.2.3"`, PS)).toMatch(/release/);
+    });
+
+    it("keeps >| one operator where a POSIX shell reads it, and judges a mixed command both ways", () => {
+      for (const c of [
+        `bash -c 'echo x >|gh pr merge 7'`,
+        `sh -c 'echo x >|gh pr merge 7'`,
+        `watch 'echo x >|gh pr merge 7'`,
+        `echo x >| gh pr merge 7`,
+        `bash <<< ':' >| out </dev/null`,
+      ])
+        passes(c);
+      expect(stopped(`bash >| out <<< 'gh pr merge 1 --admin'`)).toContain("from a here-string");
+      // Read with every `|` a pipe, the here-string goes to `out`; read as bash reads it, to bash.
+      expect(stopped(`bash >| out <<< 'gh pr merge 1 --admin'; cmd /c ver`)).toContain("from a here-string");
+      expect(stopped(`bash -c 'bash >| out <<< "gh pr merge 1"'`, PS)).toMatch(STOPPED);
+    });
+
+    // A package script runs under cmd.exe on Windows, or a `script-shell` the
+    // hook cannot see, so its body is read with every `|` a pipe too, and the
+    // deck-host ask finds a relink after cmd's escaped `>` as origin/master did.
+    const withScripts = (scripts) => ctx({ scriptsAt: () => ({ dir: MASTER, scripts }) });
+    const RELINK = /`pnpm relink:mirabox` links, unlinks or relinks a deck host/;
+    it.each([
+      ["pnpm x", "echo x ^>|pnpm relink:mirabox"],
+      ["npm run x", "echo x ^>|pnpm relink:mirabox"],
+      ["pnpm x", "echo x >| pnpm relink:mirabox"],
+      ["pnpm x", `cmd /c "echo x ^>|pnpm relink:mirabox"`],
+      ["pnpm x", 'pwsh -Command "echo x `>|pnpm relink:mirabox"'],
+    ])("asks for %s whose script body relinks after a | a shell may read as a pipe: %s", (command, body) =>
+      expect(asks(command, withScripts({ x: body }))).toMatch(RELINK),
+    );
+
+    it("asks for a relink after an escaped > in a cmd.exe or pwsh string a command runs, under either tool", () => {
+      expect(asks(`cmd /c "echo x ^>|pnpm relink:mirabox"`)).toMatch(RELINK);
+      expect(asks(`cmd /c "echo x ^>|pnpm relink:mirabox"`, PS)).toMatch(RELINK);
+      expect(asks("pwsh -Command 'echo x `>|pnpm relink:mirabox'")).toMatch(RELINK);
+    });
+
+    it("adds no ask for a script body whose >| hides nothing in either reading", () => {
+      passes("pnpm x", withScripts({ x: "echo x >| log && pnpm build" }));
+      passes("pnpm x", withScripts({ x: "pnpm build 2>| err.log" }));
+      passes("pnpm x", withScripts({ x: "echo x ^>pnpm relink:mirabox" }));
+    });
+  });
+});

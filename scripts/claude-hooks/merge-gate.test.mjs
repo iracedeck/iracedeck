@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { createGitFixture } from "../lib/git-fixture.mjs";
-import { classifyCheck, DEPENDABOT_COMMIT_AUTHOR, GITHUB_COMMITTER } from "./merge-gate.mjs";
+import { classifyCheck, DEPENDABOT_COMMIT_AUTHOR, firstMerge, GITHUB_COMMITTER } from "./merge-gate.mjs";
 import { checkBash } from "./rules-bash.mjs";
 import { POWERSHELL } from "./shell-lexer.mjs";
 
@@ -1887,4 +1887,83 @@ if (path.basename(process.execPath).replace(/\\.exe$/i, "") === "gh") {
     // No reply for the read: gh fails, and the gate refuses.
     expect(fire(["ci-test"], { rules }).permissionDecisionReason).toMatch(/could not read the head's check runs/);
   });
+});
+
+// #1821: bash's `>|` is an output redirection, as `>` is: its `|` runs nothing
+// beside the merge, and a bare `>|` takes the next word as its target.
+describe("a merge with a >| redirection (#1821)", () => {
+  const head = "1111111111111111111111111111111111111111";
+  // Green only for PR 7, so a merge whose ref the gate misreads fails closed.
+  const green = (ref) =>
+    ref === "7"
+      ? {
+          number: 7,
+          url: "https://github.com/iracedeck/iracedeck/pull/7",
+          state: "OPEN",
+          headRefOid: head,
+          headRefName: "ir-7",
+          reviewDecision: "APPROVED",
+          mergeStateStatus: "CLEAN",
+          statusCheckRollup: [
+            { __typename: "CheckRun", name: "Tests", status: "COMPLETED", conclusion: "SUCCESS" },
+            { __typename: "StatusContext", context: "CodeRabbit", state: "SUCCESS" },
+          ],
+          reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", commit: { oid: head } }],
+        }
+      : undefined;
+  const pin = `--squash --match-head-commit ${head}`;
+
+  it.each([">", ">|", "2>", "2>|"])("reads the PR checks of a merge redirected with %s, as with >", (op) => {
+    passes(`gh pr merge 7 ${pin} ${op} out.log`, ctx({ prView: green }));
+    passes(`gh pr merge 7 ${pin} ${op}out.log`, ctx({ prView: green }));
+  });
+
+  it.each([">", ">|", "2>", "2>|"])("reads the PR after a bare %s and its target", (op) =>
+    passes(`gh pr merge ${op} out.log 7 ${pin}`, ctx({ prView: green })),
+  );
+
+  it("still refuses a pipe beside the merge, past a >| redirection", () => {
+    const OWN = /Run `gh pr merge` as its own command/;
+    expect(deny(`gh pr merge 7 ${pin} >| out.log | cat`, ctx({ prView: green }))).toMatch(OWN);
+    expect(deny(`gh pr merge 7 ${pin} >|| cat`, ctx({ prView: green }))).toMatch(OWN);
+    expect(deny(`gh pr merge 7 ${pin} \\>| cat`, ctx({ prView: green }))).toMatch(OWN);
+  });
+
+  // The /code-review (xhigh) on 5e657311b: the #1393 shapes stopped at the `|`
+  // of `>|`, so a flag ahead of `merge` or `pr` passed the gate outright.
+  it.each([">", ">|", "2>", "2>|"])("refuses a flag ahead of merge or pr past %s and its target", (op) => {
+    const AFTER = /with every flag after `merge`/;
+    expect(deny(`gh pr -R o/r ${op} out merge 1 --admin`)).toMatch(AFTER);
+    expect(deny(`gh -R o/r ${op} out pr merge 1 --admin`)).toMatch(AFTER);
+    expect(deny(`gh -R o/r pr ${op} out merge 1 --admin`)).toMatch(AFTER);
+  });
+
+  // The second read on 93abba645: a shell with no `>|` reads its `|` as a
+  // pipe, so the post-hook finds the merge a cmd.exe or PowerShell string
+  // runs after an escaped `>`, as origin/master did; bash's `>|` stays one.
+  it("finds the merge a shell with no >| runs after its escaped >, and none after bash's >|", () => {
+    expect(firstMerge(`cmd /c "echo x ^>|gh pr merge 7 --squash"`)).toMatchObject({ ref: "7" });
+    expect(firstMerge("pwsh -Command 'echo x `>|gh pr merge 7 --squash'")).toMatchObject({ ref: "7" });
+    expect(firstMerge(`echo x >| gh pr merge 7 --squash`)).toBeUndefined();
+  });
+
+  // The CodeRabbit CLI on 4601243c3: each merge is read in the reading of the
+  // shell that runs it, so a merge bash runs after its own `>|` is followed
+  // in a command that also names pwsh.
+  it("reads each merge in the reading of the shell that runs it", () => {
+    expect(firstMerge(">| /dev/null gh pr merge 7 --squash; pwsh -Command true")).toMatchObject({
+      ref: "7",
+      index: 13,
+    });
+    expect(firstMerge(`cmd /c ver; 2>| err.log gh pr merge 8 --squash`)).toMatchObject({ ref: "8" });
+    expect(firstMerge(`pwsh -Command 'echo x \`>|gh pr merge 9'; echo y >| gh pr merge 7`)).toMatchObject({ ref: "9" });
+  });
+
+  // The final CLI check on 58538a372: a redirection's own `&` (`2>&1`, `>&2`,
+  // `&>log`) ends no command, so a GH_REPO ahead of it still reaches the merge
+  // and the gate judges the repository gh merges in.
+  it.each(["> out.log", ">| out.log", "2>&1", ">&2", "&>log", ">| out.log 2>&1"])(
+    "keeps a merge's GH_REPO past %s",
+    (r) => expect(deny(`GH_REPO=other/repo ${r} gh pr merge 7 --squash`)).toMatch(/targets other\/repo, not /),
+  );
 });

@@ -12,16 +12,21 @@ import { FULL_SHA, rangeChain, readSummary } from "./coderabbit-summary.mjs";
 import { frontmatterChanged, hasConfigFrontmatter, isNoReviewPath, NO_REVIEW_PATHS } from "./no-review-paths.mjs";
 import { assignedGhRepo, HOME_REPO, isHomeRepo, mergeRepo, repoOfUrl } from "./rules-post.mjs";
 import {
+  BAR,
   cdsAhead,
   CHAIN_AND_BACKGROUND,
+  CLOBBER_BAR,
   cmd,
   COMMAND_LEAD,
   has,
+  inNonPosixString,
   literal,
   matchesAt,
+  pipeReading,
   plainValue,
   programStart,
   ranges,
+  readByNonPosixShell,
   segmentTokens,
   stringEnd,
   trustedIn,
@@ -47,10 +52,20 @@ export const coderabbitReviews = (reviews) =>
 export const GH_PR_MERGE = /\bgh\s+pr\s+merge\b/;
 /**
  * What runs a command beside the merge rather than before or after it: a pipe
- * (`|`, `|&`, not `||`), or a lone `&` that backgrounds one (not `&&`, nor a
+ * (`|`, `|&`, not `||`, nor the `|` of a `>|` redirection, #1821, whose `>||`
+ * is `>|` and a pipe), or a lone `&` that backgrounds one (not `&&`, nor a
  * redirect's `>&`, `<&` or `&>`).
  */
-const CONCURRENT = /(?<!\|)\|(?!\|)|(?<![<>&|])&(?![>&])/;
+const CONCURRENT = new RegExp(String.raw`(?<!${BAR})${BAR}(?!\|)|(?<![<>&|])&(?![>&])`);
+/** A character of one command's own text: no separator, and a `|` only as part of a `>|` redirection (#1821). */
+const OWN_CHAR = String.raw`(?:[^;&|\n]|${CLOBBER_BAR})`;
+/**
+ * A merge with a flag ahead of `merge` (`gh pr -R o/r merge`) or ahead of
+ * `pr` (`gh -R o/r pr merge`), which the gate's shape never reads (#1393);
+ * read past a `>|` redirection as past `>` (#1821).
+ */
+const FLAG_BEFORE_MERGE = cmd(new RegExp(String.raw`gh\s+pr\s+-${OWN_CHAR}*?\bmerge\b`));
+const FLAG_BEFORE_PR = cmd(new RegExp(String.raw`gh\s+-${OWN_CHAR}*?\bpr\b${OWN_CHAR}*?\bmerge\b`));
 /** The wrappers a merge's own prefix may carry, without options of their own. */
 const MERGE_PREFIX_WORDS = new Set(["!", "command", "env", "exec", "nohup", "time"]);
 
@@ -150,12 +165,31 @@ const MERGE_AT = cmd(/gh\s+pr\s+merge\b/);
  * `echo 'gh pr merge 5' | bash`). A mention as an argument is none: `echo gh
  * pr merge 1603`, a `git log -- gh pr merge 1603`, or a grep for it beside a
  * `bash $SCRIPT`, which used to move #1603's card.
+ *
+ * Each merge is read in the reading of the shell that runs it (#1821): one
+ * inside a string the command hands to a shell with no `>|` ({@link
+ * inNonPosixString}: `cmd /c "… ^>|gh pr merge 7"`) in the reading with
+ * every `|` a pipe ({@link pipeReading}), every other one in the typed
+ * reading, where bash's own `>|` is a redirection
+ * (`>| /dev/null gh pr merge 7; pwsh -c …`). The first merge either finds, by
+ * position, is the one; they never claim the same position. Reading the whole
+ * command in one of the two once lost the other's merges.
  */
-export function firstMerge(command) {
+export function firstMerge(typed) {
+  const pipes = readByNonPosixShell(typed) ? pipeReading(typed) : undefined;
+  const typedMerge = firstMergeIn(typed, (at) => pipes === undefined || !inNonPosixString(typed, at));
+  const pipeMerge = pipes === undefined ? undefined : firstMergeIn(pipes, (at) => inNonPosixString(typed, at));
+  if (!pipeMerge) return typedMerge;
+  return !typedMerge || pipeMerge.index < typedMerge.index ? pipeMerge : typedMerge;
+}
+
+/** The first `gh pr merge` of `command` whose program word starts at a view index `mine` accepts ({@link firstMerge}). */
+function firstMergeIn(command, mine) {
   const { text, flat } = view(command);
   for (const m of matchesAt(command, MERGE_AT)) {
     // From the start of the program word, so its raw text is read whole (#1606).
     const start = programStart(command, m.program);
+    if (!mine(start)) continue;
     const rest = text.slice(start).search(CHAIN_AND_BACKGROUND);
     let end = rest < 0 ? text.length : start + rest;
     // A merge inside a string a shell runs ends at that string's close (#1634).
@@ -262,8 +296,8 @@ export function parseMerge({ raw, flat, trusted }) {
     const t = tokens[k];
     if (t.word.startsWith("#")) break;
     if (/^\d*[<>]/.test(t.shape)) {
-      // A redirection; a bare operator takes the next word as its target.
-      if (/^\d*(?:[<>]{1,3}-?|[<>]&)$/.test(t.shape)) k++;
+      // A redirection; a bare operator, `>|` included (#1821), takes the next word as its target.
+      if (/^\d*(?:[<>]{1,3}-?|[<>]&|>\|)$/.test(t.shape)) k++;
       continue;
     }
     if (!t.shape.startsWith("-")) {
@@ -619,7 +653,7 @@ export function mergeGateVerdict(c, ctx) {
   // `--repo` / `-R` is a flag of `gh pr` itself, so cobra also takes it
   // ahead of `merge`, and even ahead of `pr`, where the shape below never
   // matches (#1393).
-  if (has(c, cmd(/gh\s+pr\s+-[^;&|\n]*?\bmerge\b/)) || has(c, cmd(/gh\s+-[^;&|\n]*?\bpr\b[^;&|\n]*?\bmerge\b/)))
+  if (has(c, FLAG_BEFORE_MERGE) || has(c, FLAG_BEFORE_PR))
     return "Write a merge as `gh pr merge <pr> …`, with every flag after `merge`: a flag between `gh` and `merge` hides the merge from this gate (#1393).";
   if (!has(c, MERGE_AT)) return null;
   // One merge per command, judged on its own words: the rule used to read

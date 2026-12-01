@@ -1328,6 +1328,93 @@ describe("commandWordsRaw stops at a limit (#1634)", () => {
   });
 });
 
+// #1821: bash's noclobber-override output redirection `>|` is one operator; its
+// `|` is no pipe to any reader of words or command ends.
+describe("the | of >| is a redirection's, never a pipe (#1821)", () => {
+  it.each([
+    ["a >| b", 3, true],
+    ["a 2>| b", 4, true],
+    ["a>|b", 2, true],
+    ["a \\\\>| b", 5, true],
+    ["a >|| b", 3, true],
+    ["a >|| b", 4, false],
+    ["a \\>| b", 4, false],
+    ["a >>| b", 4, false],
+    ["a <>| b", 4, false],
+    ["a &>| b", 4, false],
+    ["a >&| b", 4, false],
+    // CodeRabbit on PR #1898: an escaped `<`, `>` or `&` ends no operator.
+    ["a \\>>| b", 5, true],
+    ["a \\<>| b", 5, true],
+    ["a \\&>| b", 5, true],
+    // CodeRabbit on PR #1898 (5db7692dc): `&&` before the `>` is a separator,
+    // so `>|` starts there; an odd run of unescaped `&` ends in `&>`.
+    ["a &&>| b", 5, true],
+    ["a &&&>| b", 6, false],
+    ["a &&&&>| b", 7, true],
+    ["a \\&&>| b", 6, false],
+    ["a \\&&&>| b", 7, true],
+    ["a |&>| b", 5, false],
+    ["a \\\\\\>>| b", 7, true],
+    ["a \\\\>>| b", 6, false],
+    ["a | b", 2, false],
+    ["a |& b", 2, false],
+  ])("clobberBar(%j, %i) is %s", (text, i, yes) => expect(lexer.clobberBar(text, i)).toBe(yes));
+
+  it("keeps >| and its target in the command's words", () => {
+    expect(lexer.commandWordsRaw("bash >| out <<< 'x'", 0)).toEqual(["bash", ">|", "out", "<<<", "'x'"]);
+    expect(lexer.commandWordsRaw("bash 2>|out | cat", 0)).toEqual(["bash", "2>|out"]);
+    expect(lexer.commandWords("a >| b c; d", 0)).toEqual(["a", ">|", "b", "c"]);
+    expect(lexer.commandWords("a > b c; d", 0)).toEqual(["a", ">", "b", "c"]);
+    expect(lexer.commandWords("a >| b | c", 0)).toEqual(["a", ">|", "b"]);
+  });
+
+  it("ends a command at a pipe, never at the | of >|", () => {
+    expect(lexer.commandEnd("a >| b c; d", 0)).toBe(8);
+    expect(lexer.commandEnd("a >| b | c", 0)).toBe(7);
+    expect(lexer.ranges("a >| b && c | d", lexer.CHAIN_AND_BACKGROUND)).toEqual([
+      [0, 7],
+      [9, 12],
+      [13, 15],
+    ]);
+    expect(lexer.ranges("a >|| b", lexer.CHAIN_AND_BACKGROUND)).toEqual([
+      [0, 4],
+      [5, 7],
+    ]);
+  });
+
+  it("reads a shell beside >| reading its script from a here-string, as beside >", () => {
+    for (const op of [">", ">|", "1>|", "2>|"])
+      expect(lexer.refusedForms(`bash ${op} out <<< 'gh pr merge 7'`)[0]?.form).toBe(
+        "a shell reading its script from a here-string",
+      );
+    expect(lexer.refusedForms(`bash <<< ':' >| out </dev/null`)).toEqual([]);
+  });
+
+  // The second read on 93abba645: only a POSIX shell has `>|`.
+  it("blanks the > of every >| for the reading of a shell that has none, at the same length", () => {
+    expect(lexer.pipeReading("a >| b 2>|c >|| d")).toBe("a  | b 2 |c  || d");
+    expect(lexer.pipeReading("a >> | b \\>| c")).toBe("a >> | b \\>| c");
+    expect(lexer.pipeReading("a | b")).toBe("a | b");
+  });
+
+  it.each([
+    [`cmd /c "echo x ^>|gh pr merge 7"`, true],
+    [`CMD.EXE //c "echo x ^>|y"`, true],
+    ["pwsh -Command 'echo x `>|y'", true],
+    [`p"w"sh -Command 'echo x \`>|y'`, true],
+    [`"C:/Program Files/PowerShell/7/powershell.exe" -c 'x ^>|y'`, true],
+    [`fish -c 'x 2>|y'`, true],
+    [`su -c 'x >|y'`, true],
+    [`parallel 'x >|y' ::: a`, true],
+    [`bash -c 'x >|y'`, false],
+    [`sh -c 'x >|y'; zsh -c 'x >|y'; ksh -c 'x'; dash -c 'x'`, false],
+    [`watch 'x >|y'`, false],
+    [`cmd /c ver`, false],
+    [`echo x >| cmdline.txt`, false],
+  ])("readByNonPosixShell(%j) is %s", (command, yes) => expect(lexer.readByNonPosixShell(command)).toBe(yes));
+});
+
 // #1646: inside a shell-fed string the raw text was read one level deep, so a
 // lead assignment whose quoted value holds a blank (`X="a b" gh …`) or a `;`
 // ended early, and the program after it was never recorded. The text a shell

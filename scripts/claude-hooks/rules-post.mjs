@@ -3,6 +3,16 @@
  * next" or "what the model must be told". The entry points in
  * `post-edit.mjs` / `post-bash.mjs` execute them.
  */
+import {
+  BAR,
+  BOUNDARY_AMP,
+  inNonPosixString,
+  JOINING_SHELLS,
+  pipeReading,
+  REDIRECT_OPERATOR,
+  stringEnd,
+  stringShell,
+} from "./shell-lexer.mjs";
 
 /**
  * Generators whose committed output a freshness test guards. Editing the
@@ -195,6 +205,17 @@ export function pickCreated(found, ageOf) {
 }
 
 /**
+ * What ends the command before a `GH_REPO`'s command ({@link assignedGhRepo}):
+ * a `|` that is a pipe or half of `||`, never the `|` of a `>|` redirection
+ * ({@link BAR}), and a `&` that is a separator or a background, never a
+ * redirection's own in `2>&1`, `>&2` or `&>log` (`BOUNDARY_AMP`), whose
+ * command goes on to the merge or create after it (#1821).
+ */
+const COMMAND_BOUNDARY = new RegExp(String.raw`${BAR}|${BOUNDARY_AMP}`, "g");
+/** Where a `gh issue create`'s own arguments end ({@link issueCreateRepos}): a separator, a paren, a `|` that is no `>|`'s, or a `&` that is no redirection's (#1821). */
+const CREATE_END = new RegExp(String.raw`[;\n)]|${BAR}|${BOUNDARY_AMP}`);
+
+/**
  * The `GH_REPO` that reaches a command: the caller passes the text ahead of
  * the command, and its masked twin (`trustedMask`, same length) so an
  * assignment inside a quoted body is not one. Counted are a prefix of the
@@ -210,7 +231,9 @@ export function pickCreated(found, ageOf) {
 export function assignedGhRepo(command, masked = command) {
   const raw = String(command ?? "");
   const text = String(masked ?? "");
-  const ownStart = Math.max(...[";", "&", "|", "\n", "(", ")"].map((c) => text.lastIndexOf(c))) + 1;
+  // A pipe or a background `&` ends the command before it; a redirection's `|` or `&` does not (#1821).
+  const boundary = [...text.matchAll(COMMAND_BOUNDARY)].at(-1)?.index ?? -1;
+  const ownStart = Math.max(boundary, ...[";", "\n", "(", ")"].map((c) => text.lastIndexOf(c))) + 1;
   const bareExports = [...text.matchAll(/\b(?:export|(?:declare|typeset)\s+-x)\s+GH_REPO\b(?!\s*=)/g)];
   const exportedUpTo = bareExports.length ? bareExports.at(-1).index : -1;
   // Keyed by where the value starts, so `$env:GH_REPO=` matched by both forms counts once.
@@ -279,20 +302,67 @@ export function mergeRepo(merge, envRepo) {
  * the masked text (`trustedMask`, same length) so a flag inside a quoted body is
  * not the create's; values are read from the raw text. A create that prints no
  * URL (`--web`) is judged by this alone (#1527).
+ *
+ * A create's own `>|` is read as the shell that runs the create reads it
+ * (#1821). The mask blanks quoted text, so a create found at the typed level
+ * is the typed shell's: bash's on the Bash tool, whatever other shell the
+ * command names (`pwsh -c '…'; gh issue create … >| log -R o/r` names
+ * `o/r`); on the PowerShell tool the post-hook hands over `powershellAsBash`
+ * of the command, where `` `>| `` is already a pipe and a bare `>|` is a
+ * PowerShell parse error that runs nothing. Over a string a shell is fed the
+ * mask is set aside, so a create inside `cmd /c "…"` or `pwsh -Command '…'`
+ * is found too; that one is read with every `|` a pipe (`inNonPosixString`,
+ * `pipeReading`), as cmd.exe and PowerShell read the `|` after their escaped
+ * `^>` and `` `> ``.
+ *
+ * A create a bash-family shell's string runs ends at the string's close
+ * (`stringEnd`, as `firstMerge` ends a merge): the words after it are the
+ * shell's `$0` and positional parameters (`bash -c 'gh issue create …' _ -R
+ * o/r`), and a `-R` inside it is read up to that quote. A joining shell
+ * (`JOINING_SHELLS`: `pwsh -Command`, `cmd /c`, `watch`, `parallel`) joins the
+ * words after its string into the line it runs, so a create there reads on
+ * to its command's end. A redirection and its target (`>| -Report`, `2>|-Rx`)
+ * are no flags of the create ({@link withoutRedirections}).
  */
 export function issueCreateRepos(command, masked = command) {
-  const raw = String(command ?? "");
-  const text = String(masked ?? "");
-  return [...text.matchAll(/\bgh\s+issue\s+create\b/g)].map((m) => {
+  const typedRaw = String(command ?? "");
+  const typedText = String(masked ?? "");
+  return [...typedText.matchAll(/\bgh\s+issue\s+create\b/g)].map((m) => {
+    const pipes = inNonPosixString(typedRaw, m.index);
+    const joins = JOINING_SHELLS.has(stringShell(typedRaw, m.index));
+    const close = (!joins && stringEnd(typedRaw, m.index)) || typedRaw.length;
+    const raw = (pipes ? pipeReading(typedRaw) : typedRaw).slice(0, close);
+    const text = (pipes ? pipeReading(typedText) : typedText).slice(0, close);
     const start = m.index + m[0].length;
-    const stop = text.slice(start).search(/[;&|\n)]/);
+    const stop = text.slice(start).search(CREATE_END);
     const end = stop < 0 ? text.length : start + stop;
-    const flags = [...text.slice(start, end).matchAll(/(?:^|\s)(?:-R|--repo)(?:=|\s+)?(?=\S)/g)];
+    const own = withoutRedirections(text.slice(start, end));
+    const flags = [...own.matchAll(/(?:^|\s)(?:-R|--repo)(?:=|\s+)?(?=\S)/g)];
     const named = flags.length
       ? plainValueAt(raw, start + flags.at(-1).index + flags.at(-1)[0].length)
       : assignedGhRepo(raw.slice(0, m.index), text.slice(0, m.index));
     return named == null ? named : normalizeRepo(named);
   });
+}
+
+/**
+ * `args` with each redirection blanked at the same length ({@link
+ * issueCreateRepos}): a word that starts with a redirection operator
+ * (`REDIRECT_OPERATOR` in `shell-lexer.mjs`: `>`, `>>`, `>|`, `2>`, `&>`, `<`
+ * and the rest), and the word after one that is the operator alone, its
+ * target.
+ */
+function withoutRedirections(args) {
+  const out = args.split("");
+  const words = [...args.matchAll(/\S+/g)];
+  for (let k = 0; k < words.length; k++) {
+    const op = REDIRECT_OPERATOR.exec(words[k][0]);
+    if (!op) continue;
+    const blankWord = (w) => out.fill(" ", w.index, w.index + w[0].length);
+    blankWord(words[k]);
+    if (op[0].length === words[k][0].length && k + 1 < words.length) blankWord(words[++k]);
+  }
+  return out.join("");
 }
 
 /**
