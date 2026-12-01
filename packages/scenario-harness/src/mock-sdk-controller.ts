@@ -299,35 +299,14 @@ export class MockSDKController implements TranslatorController {
 
     this.subscribers.set(id, callback);
     // Mirror the real controller: deliver current state immediately so the
-    // translator's diff state seeds correctly. The pause state notes the read
-    // and decides nothing, as the real controller notes its subscribe-time
-    // read (#1759).
+    // translator's diff state seeds correctly. The pause state is not
+    // touched (#1759 review): the real controller's next poll processes its
+    // subscribe-time read as its own, and the mock's next tick reads the
+    // same snapshot, so it decides and tells in the same order, and no tick
+    // of the mock is ever deprived of the read.
     this.stepReplayState();
-    this.notePauseOnSubscribe();
 
     throwHeld(this.boundary.call(id, () => this.deliver(callback)));
-  }
-
-  /**
-   * The real controller's off-poll note of its subscribe-time read (#1759),
-   * while connected: recorded, nothing decided and nobody told. The read is
-   * the snapshot with the clock's `SessionTick` when the mock has one, which
-   * is what the next tick writes before the rule reads it, so a value a
-   * write left in the snapshot (or its absence after `setTelemetry`) is no
-   * advance and no rule switched off. It is noted in the view the mock now
-   * reads, as the real controller notes an off-poll read: out of the live
-   * view it turns the rule off until the next live advance.
-   */
-  private notePauseOnSubscribe(): void {
-    if (!this.isConnected) return;
-
-    const nowMs = Date.now();
-    const read = this.sessionClock
-      ? ({ ...this.telemetry, SessionTick: this.sessionTick } as TelemetryData)
-      : this.telemetry;
-    const live = !this.replayState.read(nowMs).inReplay && read.IsReplayPlaying !== true;
-
-    this.pauseState.noteRead(read, nowMs, live);
   }
 
   /** As on the real controller, flushes the id's unreported error counts and drops them. */
