@@ -141,7 +141,14 @@ const UNTOUCHED_FAMILIES = {
   opponentPit: { pendingNearby: null },
   pitExitCue: { registered: false, lastOutcome: null, simPaused: false },
   pitSpeeding: { registered: false, ticking: false, episodeActive: false, simPaused: false },
-  positionReadout: { lastPositionAnnouncedAt: 0, lastIntroAt: 0, lastSpokenPosition: 0, pendingIntro: null },
+  positionReadout: {
+    lastPositionAnnouncedAt: 0,
+    lastPositionAnnouncedPosition: null,
+    lastIntroAt: 0,
+    lastSpokenPosition: 0,
+    pendingIntro: null,
+    pendingPosition: null,
+  },
   qualifyingInvalidation: { lastAnnounced: null, approvedBurstTimestamp: null },
   radar: {
     registered: false,
@@ -639,8 +646,8 @@ describe("the family readers", () => {
     expect(readOpponentPitDebugState()).toEqual({ pendingNearby: { carIdx: 12, position: 4, isMultiClass: false } });
   });
 
-  it("position readout: the cooldown stamps, and a pending intro decision without the fire's context", () => {
-    tryClaimPositionAnnouncement(7000);
+  it("position readout: the window's time and number, and a pending stash without the fire's context", () => {
+    tryClaimPositionAnnouncement(7000, 6);
     commitIntroDecision({ spokeIntro: true, position: 5, at: 6500 });
 
     const vars = new Map<string, (ctx: ScenarioContext) => string | null>();
@@ -650,17 +657,23 @@ describe("the family readers", () => {
       classPosition: 3,
       isMultiClass: false,
     }));
-    vars.get("positionReadout.intro")?.({ event: null, now: 9000 } as ScenarioContext);
+    const fire = { event: null, now: 9000 } as ScenarioContext;
+
+    vars.get("positionReadout.intro")?.(fire);
+    vars.get("positionReadout.number")?.(fire);
 
     const state = readPositionReadoutDebugState();
 
     expect(state).toEqual({
       lastPositionAnnouncedAt: 7000,
+      lastPositionAnnouncedPosition: 6,
       lastIntroAt: 6500,
       lastSpokenPosition: 5,
       pendingIntro: { spokeIntro: true, position: 3, at: 9000 },
+      pendingPosition: 3,
     });
     expect(state.pendingIntro).not.toHaveProperty("ctx");
+    expect(JSON.stringify(state)).not.toContain("ctx");
   });
 
   it("qualifying invalidation: the lap latch and the approved burst, the per-fire stash left out", () => {

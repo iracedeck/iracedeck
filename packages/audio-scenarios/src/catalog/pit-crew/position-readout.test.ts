@@ -15,7 +15,7 @@ import type { IEventBus, SimEventMap, SimEventName, SimEventOf } from "@iracedec
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { NO_FRAME, type ScenarioContext, WEIGHT } from "../../dsl.js";
+import { NO_FRAME, type ScenarioContext, type SpeakGate, WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
 import { familyReferences } from "./family-references.test-util.js";
@@ -37,11 +37,15 @@ import {
   POSITION_READOUT_COOLDOWN_MS,
   POSITION_READOUT_PIT_ROAD_CLAUSE,
   POSITION_READOUT_SPEAK_GATE_DESCRIPTION,
+  type PositionWindowMode,
   REACTION_CHANCE,
   readPositionReadoutDebugState,
   registerPositionReadoutVocabulary,
   shouldReactToOvertake,
   shouldSpeakIntro,
+  stampPositionAnnouncement,
+  stashSpokenPosition,
+  takeReadoutStash,
   tryClaimPositionAnnouncement,
 } from "./position-readout.js";
 
@@ -201,8 +205,8 @@ describe("buildPositionReadoutSpeakGate — the one gate every position readout 
     expect(canAnnouncePosition()).toBe(true);
   });
 
-  it("claims nothing for a fire the contract says does not claim the window, and still refuses it on pit road", () => {
-    const gate = buildPositionReadoutSpeakGate(() => telemetry, { claimsWindow: () => false });
+  it("claims nothing for a fire the contract says takes no part in the window, and still refuses it on pit road", () => {
+    const gate = buildPositionReadoutSpeakGate(() => telemetry, { description: "No window.", window: () => "none" });
 
     expect(gate.admit(ctx())).toBe(true);
     expect(canAnnouncePosition()).toBe(true);
@@ -219,6 +223,389 @@ describe("buildPositionReadoutSpeakGate — the one gate every position readout 
     );
     expect(description.startsWith(POSITION_READOUT_PIT_ROAD_CLAUSE)).toBe(true);
     expect(description).toContain(lowerFirst(POSITION_READOUT_SPEAK_GATE_DESCRIPTION));
+  });
+});
+
+// ─── The numbered window, the stash and the gate's modes (issue #1861) ─────
+
+/** A fresh fire context; the stash keys on its identity, the vars read its `now`. */
+function fireCtx(now = Date.now()): ScenarioContext {
+  return { event: null, telemetry: null, data: null, now, vars: {} };
+}
+
+/** The window's two values, as the Telemetry Snapshot reads them. */
+function windowState(): { at: number; position: number | null } {
+  const state = readPositionReadoutDebugState();
+
+  return { at: state.lastPositionAnnouncedAt, position: state.lastPositionAnnouncedPosition };
+}
+
+/**
+ * The two readout vars, registered against a live position the test sets —
+ * the same resolvers the engine calls during an expansion, called by hand.
+ */
+function readoutVars(getLive: () => LivePosition | null): {
+  intro: (ctx: ScenarioContext) => unknown;
+  number: (ctx: ScenarioContext) => unknown;
+} {
+  const vars = new Map<string, (ctx: ScenarioContext) => unknown>();
+
+  registerPositionReadoutVocabulary({ defineVar: (name, resolver) => void vars.set(name, resolver) }, getLive);
+
+  const intro = vars.get("positionReadout.intro");
+  const number = vars.get("positionReadout.number");
+
+  if (!intro || !number) throw new Error("the readout vars were not registered");
+
+  return { intro, number };
+}
+
+describe("the shared window records a time and a number (issue #1861)", () => {
+  const T0 = 1_000_000;
+
+  beforeEach(() => _resetPositionReadoutCooldown());
+  afterEach(() => _resetPositionReadoutCooldown());
+
+  it("a claim records its time and number; one refused inside twenty seconds keeps them; one at twenty seconds records its own", () => {
+    expect(tryClaimPositionAnnouncement(T0, 6)).toBe(true);
+    expect(windowState()).toEqual({ at: T0, position: 6 });
+
+    expect(tryClaimPositionAnnouncement(T0 + 5000, 4)).toBe(false);
+    expect(windowState()).toEqual({ at: T0, position: 6 });
+
+    expect(tryClaimPositionAnnouncement(T0 + POSITION_READOUT_COOLDOWN_MS, 4)).toBe(true);
+    expect(windowState()).toEqual({ at: T0 + POSITION_READOUT_COOLDOWN_MS, position: 4 });
+  });
+
+  it("a claim with no number records null — a line that stated none the code could see", () => {
+    expect(tryClaimPositionAnnouncement(T0, null)).toBe(true);
+    expect(windowState()).toEqual({ at: T0, position: null });
+    expect(canAnnouncePosition(T0 + 1000)).toBe(false);
+  });
+
+  it("a stamp records its time and number with the window free", () => {
+    stampPositionAnnouncement(T0, 7);
+
+    expect(windowState()).toEqual({ at: T0, position: 7 });
+  });
+
+  it("a stamp records over a window another line holds, and the readouts in the next twenty seconds defer to it", () => {
+    expect(tryClaimPositionAnnouncement(T0, 6)).toBe(true);
+
+    stampPositionAnnouncement(T0 + 5000, 7);
+    expect(windowState()).toEqual({ at: T0 + 5000, position: 7 });
+
+    // Five seconds after the stamp: held.
+    expect(tryClaimPositionAnnouncement(T0 + 10_000, 5)).toBe(false);
+    expect(windowState()).toEqual({ at: T0 + 5000, position: 7 });
+
+    // Twenty seconds after the claim it replaced: still held, by the stamp.
+    expect(tryClaimPositionAnnouncement(T0 + POSITION_READOUT_COOLDOWN_MS, 5)).toBe(false);
+
+    expect(tryClaimPositionAnnouncement(T0 + 5000 + POSITION_READOUT_COOLDOWN_MS, 5)).toBe(true);
+    expect(windowState()).toEqual({ at: T0 + 5000 + POSITION_READOUT_COOLDOWN_MS, position: 5 });
+  });
+
+  it("reads time 0 and number null before any claim, and again after the reset", () => {
+    expect(windowState()).toEqual({ at: 0, position: null });
+
+    tryClaimPositionAnnouncement(T0, 6);
+    stashSpokenPosition(fireCtx(), 4);
+    _resetPositionReadoutCooldown();
+
+    expect(windowState()).toEqual({ at: 0, position: null });
+    expect(readPositionReadoutDebugState().pendingPosition).toBeNull();
+    expect(canAnnouncePosition(T0)).toBe(true);
+  });
+
+  it("the Snapshot reports the window's number and the stash's, without the fire's context", () => {
+    tryClaimPositionAnnouncement(T0, 6);
+    stashSpokenPosition(fireCtx(), 4);
+
+    const state = readPositionReadoutDebugState();
+
+    expect(state).toEqual({
+      lastPositionAnnouncedAt: T0,
+      lastPositionAnnouncedPosition: 6,
+      lastIntroAt: 0,
+      lastSpokenPosition: 0,
+      pendingIntro: null,
+      pendingPosition: 4,
+    });
+    expect(state).not.toHaveProperty("ctx");
+  });
+});
+
+describe("the per-fire stash — one record, two writers, one taker (issue #1861)", () => {
+  let live: LivePosition | null;
+  let vars: ReturnType<typeof readoutVars>;
+
+  beforeEach(() => {
+    _resetPositionReadoutCooldown();
+    live = { position: 6, classPosition: 6, isMultiClass: false };
+    vars = readoutVars(() => live);
+  });
+
+  afterEach(() => _resetPositionReadoutCooldown());
+
+  it("intro then number for one fire leaves one record with both halves", () => {
+    const ctx = fireCtx(9000);
+
+    vars.intro(ctx);
+    vars.number(ctx);
+
+    expect(takeReadoutStash(ctx)).toEqual({ intro: { spokeIntro: true, position: 6, at: 9000 }, position: 6 });
+  });
+
+  it("number then intro for one fire leaves the same record — the order the resolvers run in does not matter", () => {
+    const ctx = fireCtx(9000);
+
+    vars.number(ctx);
+    vars.intro(ctx);
+
+    expect(takeReadoutStash(ctx)).toEqual({ intro: { spokeIntro: true, position: 6, at: 9000 }, position: 6 });
+  });
+
+  it("a write for another fire replaces the record whole — the orphan an aborted expansion left is dropped", () => {
+    const aborted = fireCtx(9000);
+    const next = fireCtx(9500);
+
+    vars.intro(aborted);
+    vars.number(aborted);
+    stashSpokenPosition(next, 7);
+
+    expect(readPositionReadoutDebugState().pendingIntro).toBeNull();
+    expect(takeReadoutStash(next)).toEqual({ intro: null, position: 7 });
+  });
+
+  it("takeReadoutStash clears the slot: a second take, or one by another fire, finds both halves null", () => {
+    const ctx = fireCtx();
+
+    vars.intro(ctx);
+    vars.number(ctx);
+    expect(takeReadoutStash(ctx).position).toBe(6);
+    expect(takeReadoutStash(ctx)).toEqual({ intro: null, position: null });
+
+    // Another fire's take finds nothing of this one's, and clears it anyway.
+    const orphaned = fireCtx();
+
+    vars.number(orphaned);
+    expect(takeReadoutStash(fireCtx())).toEqual({ intro: null, position: null });
+    expect(readPositionReadoutDebugState().pendingPosition).toBeNull();
+    expect(takeReadoutStash(orphaned)).toEqual({ intro: null, position: null });
+  });
+
+  it("positionReadout.number stashes the number exactly when it returns a pool reference", () => {
+    expect(vars.number(fireCtx())).not.toBeNull();
+    expect(readPositionReadoutDebugState().pendingPosition).toBe(6);
+
+    _resetPositionReadoutCooldown();
+
+    for (const unknown of [null, { position: 0, classPosition: 0, isMultiClass: false }]) {
+      live = unknown;
+
+      expect(vars.number(fireCtx())).toBeNull();
+      expect(readPositionReadoutDebugState().pendingPosition).toBeNull();
+    }
+  });
+
+  it("positionReadout.number stashes the spoken projection — the class position in a multi-class race", () => {
+    live = { position: 14, classPosition: 3, isMultiClass: true };
+
+    const ctx = fireCtx();
+
+    vars.number(ctx);
+
+    expect(takeReadoutStash(ctx).position).toBe(3);
+  });
+
+  it("positionReadout.number stashes a number past the voice's clips — the expansion's abort leaves an orphan the next gate refuses", () => {
+    // The var resolves a reference whatever the voice ships (the manifest
+    // check is the engine's), so the stash holds 65; the expansion then
+    // aborts, and the next fire's take finds nothing of it (decision 3).
+    live = { position: 65, classPosition: 65, isMultiClass: false };
+
+    expect(vars.number(fireCtx())).not.toBeNull();
+    expect(readPositionReadoutDebugState().pendingPosition).toBe(65);
+    expect(takeReadoutStash(fireCtx())).toEqual({ intro: null, position: null });
+  });
+});
+
+describe("buildPositionReadoutSpeakGate — the window by mode (issue #1861)", () => {
+  const NOW = 2_000_000;
+
+  let telemetry: TelemetryData | null;
+  let live: LivePosition | null;
+  let vars: ReturnType<typeof readoutVars>;
+
+  /** One fire's expansion: the intro and number vars resolve for its context. */
+  function expanded(): ScenarioContext {
+    const ctx = fireCtx();
+
+    vars.intro(ctx);
+    vars.number(ctx);
+
+    return ctx;
+  }
+
+  /** A gate in `mode`, built the way a contract that names one must be: with its own sentence. */
+  function gateIn(mode: PositionWindowMode, refuses?: (ctx: ScenarioContext) => boolean): SpeakGate {
+    return buildPositionReadoutSpeakGate(() => telemetry, {
+      description: `Window: ${mode}.`,
+      window: () => mode,
+      refuses,
+    });
+  }
+
+  /** Another line took the window five seconds ago, at P3. */
+  function windowHeld(): void {
+    expect(tryClaimPositionAnnouncement(NOW - 5000, 3)).toBe(true);
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    _resetPositionReadoutCooldown();
+    telemetry = ON_TRACK;
+    live = { position: 6, classPosition: 6, isMultiClass: false };
+    vars = readoutVars(() => live);
+  });
+
+  afterEach(() => {
+    _resetPositionReadoutCooldown();
+    vi.useRealTimers();
+  });
+
+  describe('"claim" — the default', () => {
+    it("claims with the stashed number and commits the intro", () => {
+      expect(buildPositionReadoutSpeakGate(() => telemetry).admit(expanded())).toBe(true);
+
+      expect(windowState()).toEqual({ at: NOW, position: 6 });
+      expect(readPositionReadoutDebugState()).toMatchObject({ lastSpokenPosition: 6, lastIntroAt: NOW });
+    });
+
+    it("an explicit claim behaves exactly like the default", () => {
+      expect(gateIn("claim").admit(expanded())).toBe(true);
+
+      expect(windowState()).toEqual({ at: NOW, position: 6 });
+    });
+
+    it("refuses while the window is held, records nothing, commits no intro and leaves no stash", () => {
+      windowHeld();
+
+      expect(buildPositionReadoutSpeakGate(() => telemetry).admit(expanded())).toBe(false);
+
+      expect(windowState()).toEqual({ at: NOW - 5000, position: 3 });
+      expect(readPositionReadoutDebugState()).toMatchObject({
+        lastSpokenPosition: 0,
+        pendingIntro: null,
+        pendingPosition: null,
+      });
+    });
+
+    it("with no stashed number still claims, and records null — no readout's admission changes", () => {
+      expect(buildPositionReadoutSpeakGate(() => telemetry).admit(fireCtx())).toBe(true);
+
+      expect(windowState()).toEqual({ at: NOW, position: null });
+      expect(canAnnouncePosition()).toBe(false);
+    });
+  });
+
+  describe('"stamp"', () => {
+    it("admits over a held window and records the stashed number and the time", () => {
+      windowHeld();
+
+      expect(gateIn("stamp").admit(expanded())).toBe(true);
+
+      expect(windowState()).toEqual({ at: NOW, position: 6 });
+    });
+
+    it("with no stashed number admits and leaves both values exactly as they were — held or free", () => {
+      windowHeld();
+
+      expect(gateIn("stamp").admit(fireCtx())).toBe(true);
+      expect(windowState()).toEqual({ at: NOW - 5000, position: 3 });
+
+      _resetPositionReadoutCooldown();
+
+      expect(gateIn("stamp").admit(fireCtx())).toBe(true);
+      expect(windowState()).toEqual({ at: 0, position: null });
+    });
+  });
+
+  describe('"none"', () => {
+    it("admits over a held window and records nothing", () => {
+      windowHeld();
+
+      expect(gateIn("none").admit(expanded())).toBe(true);
+
+      expect(windowState()).toEqual({ at: NOW - 5000, position: 3 });
+    });
+
+    it("admits over a free window and leaves it free", () => {
+      expect(gateIn("none").admit(expanded())).toBe(true);
+
+      expect(windowState()).toEqual({ at: 0, position: null });
+      expect(canAnnouncePosition()).toBe(true);
+    });
+  });
+
+  describe.each<PositionWindowMode>(["claim", "stamp", "none"])('in every mode — "%s"', (mode) => {
+    const NOTHING_RECORDED = { lastSpokenPosition: 0, lastIntroAt: 0, pendingIntro: null, pendingPosition: null };
+
+    it("commits the intro half on admission", () => {
+      expect(gateIn(mode).admit(expanded())).toBe(true);
+
+      expect(readPositionReadoutDebugState()).toMatchObject({ lastSpokenPosition: 6, lastIntroAt: NOW });
+    });
+
+    it("a pit-road refusal records nothing, commits nothing and clears the stash", () => {
+      telemetry = { ...ON_TRACK, OnPitRoad: true };
+
+      expect(gateIn(mode).admit(expanded())).toBe(false);
+
+      expect(windowState()).toEqual({ at: 0, position: null });
+      expect(readPositionReadoutDebugState()).toMatchObject(NOTHING_RECORDED);
+    });
+
+    it("the contract's own refusal records nothing, commits nothing and clears the stash", () => {
+      expect(gateIn(mode, () => true).admit(expanded())).toBe(false);
+
+      expect(windowState()).toEqual({ at: 0, position: null });
+      expect(readPositionReadoutDebugState()).toMatchObject(NOTHING_RECORDED);
+    });
+
+    it("asks the mode only once both refusals have passed, of the fire it is admitting", () => {
+      const window = vi.fn((_ctx: ScenarioContext): PositionWindowMode => mode);
+      const refused = fireCtx();
+      const gate = buildPositionReadoutSpeakGate(() => telemetry, {
+        description: "Asked.",
+        window,
+        refuses: (ctx) => ctx === refused,
+      });
+
+      telemetry = { ...ON_TRACK, OnPitRoad: true };
+      expect(gate.admit(fireCtx())).toBe(false);
+
+      telemetry = ON_TRACK;
+      expect(gate.admit(refused)).toBe(false);
+      expect(window).not.toHaveBeenCalled();
+
+      const ctx = expanded();
+
+      expect(gate.admit(ctx)).toBe(true);
+      expect(window).toHaveBeenCalledTimes(1);
+      expect(window).toHaveBeenCalledWith(ctx);
+    });
+  });
+
+  it("a window mode needs its own sentence, since the default describes a claim (type level)", () => {
+    // @ts-expect-error — `window` requires `description`
+    const unstated = buildPositionReadoutSpeakGate(() => null, { window: () => "stamp" });
+    const stated = buildPositionReadoutSpeakGate(() => null, { window: () => "stamp", description: "Stamps." });
+
+    expect(unstated.description).toContain("twenty seconds");
+    expect(stated.description).toBe("Stamps.");
   });
 });
 
@@ -572,7 +959,7 @@ describe("the overtake position readouts through the real script (issue #1065)",
 
     // Another trigger's readout (a lap-completed one, in production) speaks
     // while this one waits behind the busier line, taking the shared window.
-    expect(tryClaimPositionAnnouncement()).toBe(true);
+    expect(tryClaimPositionAnnouncement(Date.now(), 3)).toBe(true);
 
     flush(audio);
 
@@ -589,7 +976,7 @@ describe("the overtake position readouts through the real script (issue #1065)",
     // window, one place away — speak a bare number with no "We're currently".
     startBlocker();
     publishGained(5);
-    expect(tryClaimPositionAnnouncement()).toBe(true); // another trigger takes the window
+    expect(tryClaimPositionAnnouncement(Date.now(), 3)).toBe(true); // another trigger takes the window
     flush(audio);
 
     expect(voicePaths()).toEqual(["test/blocker.mp3"]);
@@ -606,6 +993,80 @@ describe("the overtake position readouts through the real script (issue #1065)",
       `voice/${VOICE}/position-intro-worse/currently-01.mp3`,
       `voice/${VOICE}/position-number/4.mp3`,
     ]);
+  });
+
+  it("an admitted gained or lost readout leaves the window at the live number it spoke (issue #1861)", () => {
+    live = { position: 6, classPosition: 6, isMultiClass: false };
+    fireGained(6);
+
+    expect(voicePaths()).toEqual([
+      `voice/${VOICE}/position-intro-worse/currently-01.mp3`,
+      `voice/${VOICE}/position-number/6.mp3`,
+    ]);
+    expect(readPositionReadoutDebugState()).toMatchObject({
+      lastPositionAnnouncedAt: Date.now(),
+      lastPositionAnnouncedPosition: 6,
+      pendingPosition: null,
+    });
+
+    vi.advanceTimersByTime(POSITION_READOUT_COOLDOWN_MS);
+    live = { position: 7, classPosition: 7, isMultiClass: false };
+    fireLost(7);
+
+    expect(readPositionReadoutDebugState()).toMatchObject({
+      lastPositionAnnouncedAt: Date.now(),
+      lastPositionAnnouncedPosition: 7,
+      pendingPosition: null,
+    });
+  });
+
+  it("a readout admitted, cut and replayed whole records the window once, at its first admission (issue #1861)", () => {
+    // The replay re-expands and its number var stashes again, but a fire that
+    // already passed its gate is never asked again (`WaitingFire.admitted`),
+    // so that stash is an orphan no gate takes — the window keeps the number
+    // and time of the first admission (decision 3's second residual).
+    engine.defineScenario({
+      id: "test.cutter",
+      channel: AudioChannel.Voice,
+      bus: AudioBus.Voice,
+      weight: WEIGHT.CRITICAL,
+      interrupt: true,
+      frame: NO_FRAME,
+      sequence: ["test/blocker.mp3"],
+    });
+
+    const admittedAt = Date.now();
+
+    publishGained(5); // admitted at once on the idle bus: the window records P5
+    expect(readPositionReadoutDebugState()).toMatchObject({
+      lastPositionAnnouncedAt: admittedAt,
+      lastPositionAnnouncedPosition: 5,
+    });
+
+    engine.fire("test.cutter"); // cuts the readout; it is stashed for a whole replay
+    vi.advanceTimersByTime(2000);
+    live = { position: 4, classPosition: 4, isMultiClass: false };
+    flush(audio); // the cutter plays, then the readout replays whole and says the live P4
+
+    expect(voicePaths()).toContain("test/blocker.mp3");
+    expect(voicePaths().at(-1)).toBe(`voice/${VOICE}/position-number/4.mp3`);
+    expect(readPositionReadoutDebugState()).toMatchObject({
+      lastPositionAnnouncedAt: admittedAt,
+      lastPositionAnnouncedPosition: 5,
+      pendingPosition: 4, // the replay's orphan
+    });
+
+    // The next fire's expansion and gate replace and take the slot: the
+    // orphan's 4 is never recorded, and nothing is left behind.
+    vi.advanceTimersByTime(POSITION_READOUT_COOLDOWN_MS);
+    live = { position: 3, classPosition: 3, isMultiClass: false };
+    fireLost(3);
+
+    expect(readPositionReadoutDebugState()).toMatchObject({
+      lastPositionAnnouncedAt: Date.now(),
+      lastPositionAnnouncedPosition: 3,
+      pendingPosition: null,
+    });
   });
 
   it("a readout whose expansion aborts stamps no intro tracker either (issues #835/#1138)", () => {

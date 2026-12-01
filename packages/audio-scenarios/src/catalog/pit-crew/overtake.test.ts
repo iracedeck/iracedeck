@@ -297,14 +297,14 @@ describe("position-readout cooldown helper", () => {
 
   it("allows the first announcement, then suppresses within the window", () => {
     expect(canAnnouncePosition(T0)).toBe(true);
-    expect(tryClaimPositionAnnouncement(T0)).toBe(true);
-    expect(tryClaimPositionAnnouncement(T0 + 1000)).toBe(false);
-    expect(tryClaimPositionAnnouncement(T0 + POSITION_READOUT_COOLDOWN_MS - 1)).toBe(false);
+    expect(tryClaimPositionAnnouncement(T0, 5)).toBe(true);
+    expect(tryClaimPositionAnnouncement(T0 + 1000, 4)).toBe(false);
+    expect(tryClaimPositionAnnouncement(T0 + POSITION_READOUT_COOLDOWN_MS - 1, 4)).toBe(false);
   });
 
   it("allows again once the cooldown elapses", () => {
-    expect(tryClaimPositionAnnouncement(T0)).toBe(true);
-    expect(tryClaimPositionAnnouncement(T0 + POSITION_READOUT_COOLDOWN_MS)).toBe(true);
+    expect(tryClaimPositionAnnouncement(T0, 5)).toBe(true);
+    expect(tryClaimPositionAnnouncement(T0 + POSITION_READOUT_COOLDOWN_MS, 4)).toBe(true);
   });
 });
 

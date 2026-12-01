@@ -125,6 +125,7 @@ import {
   POSITION_READOUT_SPEAK_GATE_DESCRIPTION,
   POSITION_READOUT_SUPERSEDE_GROUP,
   selectLivePosition,
+  stashSpokenPosition,
 } from "./position-readout.js";
 
 /** Shared snapshot resolver type (same shape as lap-time / position). */
@@ -173,10 +174,16 @@ export function registerRaceStatusVocabulary(
   // `position-number` clips from #566.
   engine.defineVar(
     "raceStatus.number",
-    () => {
+    (ctx) => {
       const n = selectLivePosition(getLivePosition());
 
-      return n !== null ? poolRef(POSITION_GROUP_NUMBER, String(n)) : null;
+      if (n === null) return null;
+
+      // The position this line states, for the fire's gate to record in the
+      // shared window (issue #1861).
+      stashSpokenPosition(ctx, n);
+
+      return poolRef(POSITION_GROUP_NUMBER, String(n));
     },
     "The driver's live position as a spoken number — the class position in a multi-class race, the overall position otherwise. Draws from the position-number clip group; a position the voice has no clip for aborts the readout.",
   );
@@ -185,11 +192,16 @@ export function registerRaceStatusVocabulary(
   // driver holds P1 on the every-3 status tick. In a multi-class race "P1" is
   // the CLASS lead (the leader branch keys on `selectLivePosition`, which
   // returns class position in multi-class), so speak "still leading our class"
-  // rather than "still leading the race" (#599).
+  // rather than "still leading the race" (#599). Its words state P1 in the
+  // spoken projection, so it stashes 1 for the fire's gate to record in the
+  // shared window (issue #1861): no readout says "P1" in the twenty seconds
+  // after "We're still leading".
   engine.defineVar(
     "raceStatus.stillLeading",
-    () => {
+    (ctx) => {
       const suffix = getLivePosition()?.isMultiClass ? "still-leading-class" : "still-leading";
+
+      stashSpokenPosition(ctx, 1);
 
       return poolRef(RACE_STATUS_GROUP, suffix);
     },
@@ -210,11 +222,13 @@ export function registerRaceStatusVocabulary(
  * ({@link buildPositionReadoutSpeakGate}) with the full-course caution as
  * its extra refusal (issue #1171). The shared gate asks pit road first
  * (issue #1722), then the caution, and claims the shared cooldown only
- * after both — so neither refusal burns the window. It takes the fire's
- * intro decision before anything can refuse (issue #1138): the bundled
- * status script stashes none, but a pack may name `positionReadout.intro`
- * here, and a refusal that left the decision pending would hold it, with
- * this fire's context, until the next position gate cleared it.
+ * after both — so neither refusal burns the window — recording the number
+ * `raceStatus.number` stashed, or 1 from `raceStatus.stillLeading` (issue
+ * #1861). It takes the fire's stash before anything can refuse (issue
+ * #1138): the bundled status script stashes no intro decision, but a pack
+ * may name `positionReadout.intro` here, and a refusal that left the stash
+ * pending would hold it, with this fire's context, until the next position
+ * gate cleared it.
  */
 function raceStatusSpeakGate(
   getUnderFullCourseCaution: UnderCautionResolver,

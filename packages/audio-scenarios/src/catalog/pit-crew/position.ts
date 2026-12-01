@@ -125,6 +125,7 @@ import {
   POSITION_READOUT_SPEAK_GATE_DESCRIPTION,
   POSITION_READOUT_SUPERSEDE_GROUP,
   selectLivePosition,
+  stashSpokenPosition,
 } from "./position-readout.js";
 
 /**
@@ -377,11 +378,19 @@ export function registerPositionVocabulary(
       if (s.sessionType === "race") {
         const n = selectLivePosition(getLivePosition());
 
-        return n !== null ? poolRef(POSITION_GROUP_NUMBER, String(n)) : null;
+        if (n === null) return null;
+
+        // The race position this line states, for the fire's gate to record
+        // in the shared window (issue #1861).
+        stashSpokenPosition(ctx, n);
+
+        return poolRef(POSITION_GROUP_NUMBER, String(n));
       }
 
       // Qualifying: the "that puts us to / on pole" flow needs the before/after
-      // comparison, so it stays on the frozen lap snapshot.
+      // comparison, so it stays on the frozen lap snapshot. It stashes no
+      // position: it speaks the lap's frozen result, which the shared window
+      // never covers, and the gate consults no window here (issue #1861).
       const effective = selectEffectivePosition(s);
 
       return effective ? poolRef(POSITION_GROUP_NUMBER, String(effective.current)) : null;
@@ -552,16 +561,18 @@ export function buildPositionContract(
     //     (issue #1171): a readout queued under green that comes to speak
     //     behind the pace car is refused without burning the window, so the
     //     first readout after the green still speaks.
-    //   - The race branch alone claims the shared cooldown — the qualifying
-    //     path never consulted it, because the snapshot drives both the
+    //   - The race branch alone claims the shared cooldown, with the number
+    //     `position.number` stashed (issue #1861) — the qualifying path
+    //     never consulted it (`"none"`), because the snapshot drives both the
     //     decision and the readout there. Read from the fire's own event, the
     //     same field (and the same type) the `where:` reads; an imperative
-    //     `fire(id)` carries no event and so claims nothing, as it never did.
+    //     `fire(id)` carries no event and so records nothing, as it never did.
     //
-    // Whichever branch it takes, an admitted readout commits the intro
-    // decision its expansion stashed, and a refused one leaves nothing behind
-    // (issue #1138). The bundled script speaks through `position.intro`,
-    // which decides from the frozen lap payload and records nothing — but a
+    // Whichever branch it takes, the gate takes the fire's stash first; an
+    // admitted readout commits the intro decision its expansion stashed, and
+    // a refused one leaves nothing behind (issue #1138). The bundled script
+    // speaks through `position.intro`, which decides from the frozen lap
+    // payload and records nothing — but a
     // pack may name `positionReadout.intro` here instead, and its decision
     // must then be committed by whichever branch admits, the qualifying one
     // that consults no window included. The shared gate takes it before
@@ -571,7 +582,7 @@ export function buildPositionContract(
       // qualifying, where neither the caution nor the window is consulted.
       description: `${POSITION_READOUT_PIT_ROAD_CLAUSE}; in a race, no full-course caution is out and ${lowerFirst(POSITION_READOUT_SPEAK_GATE_DESCRIPTION)}`,
       refuses: (ctx) => isRaceFire(ctx) && getUnderFullCourseCaution(),
-      claimsWindow: isRaceFire,
+      window: (ctx) => (isRaceFire(ctx) ? "claim" : "none"),
     }),
     // Ended at pit entry (issue #1722): see `POSITION_READOUT_ENDS_ON`.
     endsOn: POSITION_READOUT_ENDS_ON,

@@ -561,9 +561,11 @@ export {
   type LivePositionResolver,
   playerOnPitRoadOrOutOfCar,
   POSITION_READOUT_COOLDOWN_MS,
+  type PositionWindowMode,
   REACTION_CHANCE,
   shouldReactToOvertake,
   shouldSpeakIntro,
+  stampPositionAnnouncement,
   tryClaimPositionAnnouncement,
 } from "./position-readout.js";
 export {

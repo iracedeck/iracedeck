@@ -263,12 +263,14 @@ import type { IScenarioEngine } from "../../interpreter.js";
 import { CAUTION_MAX_QUEUE_WAIT_MS, createLiveRaceCar, WAVING_FLAG_COOLDOWN_MS } from "./flag-alerts.js";
 import { createNamedCarMemory, type LastNamedCar } from "./named-car.js";
 import {
+  buildPositionReadoutSpeakGate,
   type LivePositionResolver,
   lowerFirst,
   playerOnPitRoadOrOutOfCar,
   POSITION_READOUT_ENDS_ON,
   POSITION_READOUT_PIT_ROAD_CLAUSE,
   selectLivePosition,
+  stashSpokenPosition,
 } from "./position-readout.js";
 
 /** iRacing's GreenHeld bit in the event's own telemetry — false when there is none to read. */
@@ -778,11 +780,18 @@ export function buildCautionContracts({
       // It says the race position, so it is silent on pit road and out of the
       // car like every position readout (#1722, spec 2026-11-18): asked at the
       // checkpoint, and first at speak time for a call that queued behind the
-      // one-to-go line while the driver turned into the pit lane.
-      speakGate: {
+      // one-to-go line while the driver turned into the pit lane. On the
+      // shared position gate since #1861, which asks pit road and then the
+      // family's still-out rule, the order this call always asked them in.
+      // It STAMPS the shared window with the number `caution.racePosition`
+      // stashed rather than claiming it: one-shot news, in a family nothing of
+      // which is dropped for a busy bus, so it is never refused on the window,
+      // yet the readouts in the twenty seconds after it defer to it.
+      speakGate: buildPositionReadoutSpeakGate(getLatestTelemetry, {
         description: `Re-checked at speak time: ${lowerFirst(POSITION_READOUT_PIT_ROAD_CLAUSE)} and ${STILL_OUT_CLAUSE}.`,
-        admit: (ctx) => !playerOnPitRoadOrOutOfCar(getLatestTelemetry()) && stillOut.admit(ctx),
-      },
+        refuses: (ctx) => !stillOut.admit(ctx),
+        window: () => "stamp",
+      }),
       // …and ended at pit entry like them, so a call cut and stashed on track
       // is dropped rather than replayed in the pit lane (#1722).
       endsOn: POSITION_READOUT_ENDS_ON,
@@ -970,7 +979,7 @@ export function registerCautionVocabulary(
 
   engine.defineVar(
     "caution.racePosition",
-    () => {
+    (ctx) => {
       // The canonical live order (`getLivePosition`), the same reader the
       // position-change and race-status calls speak from — in your class in a
       // multi-class race, as they do. Not the lineup: the 2026-09-19 snapshot
@@ -991,6 +1000,10 @@ export function registerCautionVocabulary(
 
         return null;
       }
+
+      // The race position this line states, for the fire's gate to stamp the
+      // shared window with (issue #1861) — only when there is a clip to say it.
+      stashSpokenPosition(ctx, position);
 
       return poolRef(POSITION_NUMBER_GROUP, String(position));
     },
