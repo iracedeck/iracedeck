@@ -1676,6 +1676,7 @@ export function readCommand(spec, next, forced = undefined) {
       const redirect = readRedirection(w, take, rest);
       if (!redirect) return w;
       const { input, target } = redirect;
+      if (!redirect.sure) out.unsureRedirection = true;
       if (input) Object.assign(out, { stdin: stdinFrom(input[1], target, out.stdin), stdinTarget: target });
       if (target === undefined) return undefined;
     }
@@ -1686,6 +1687,7 @@ export function readCommand(spec, next, forced = undefined) {
     const redirect = readRedirection(w, take, rest);
     if (redirect) {
       const { input, target } = redirect;
+      if (!redirect.sure) out.unsureRedirection = true;
       if (input) Object.assign(out, { stdin: stdinFrom(input[1], target, out.stdin), stdinTarget: target });
       if (target === undefined) break;
       continue;
@@ -1987,19 +1989,36 @@ function unglued(w, rest) {
  * the next unquoted operator, which goes back on `rest` to be read as a
  * redirection of its own (`>a>b`, `':'</dev/null`). The one reader of
  * redirections: {@link readCommand} and {@link envWords} both walk through it.
+ * `sure` says whether it cannot fail ({@link sureRedirection}).
  */
 function readRedirection(w, take, rest) {
   const input = INPUT_REDIRECT.exec(w);
   if (!input && !(REDIRECTION.test(w) && !PROCESS_SUBSTITUTION.test(w))) return undefined;
   const bare = input ? input[0].length === w.length : BARE_REDIRECTION.test(w);
-  let target = bare ? take() : w.slice((input ?? REDIRECT_OPERATOR.exec(w))?.[0].length ?? 0);
+  const op = (input ?? REDIRECT_OPERATOR.exec(w))?.[0] ?? "";
+  let target = bare ? take() : w.slice(op.length);
   // The target ends at the next unquoted operator: the last redirection wins.
   const end = target === undefined ? -1 : targetEnd(target);
   if (end >= 0) {
     rest.unshift(target.slice(end));
     target = target.slice(0, end);
   }
-  return { input, target };
+  return { input, target, sure: sureRedirection(op, target) };
+}
+
+/**
+ * Whether a redirection, its operator `op` and its `target`, cannot fail
+ * (#1821): a close (`N>&-`, `N<&-`), a duplication of fd 0, 1 or 2 (`2>&1`,
+ * `>&2`), or one whose target is `/dev/null` written literally. Any other
+ * target may fail to open, and any other duplication may name a closed
+ * descriptor, erring strict. Bash undoes every redirection of an `exec` when
+ * one fails, whichever comes first (measured), so an `exec </dev/null` resets
+ * an earlier stdin only when all of its redirections are sure (`stdinAround`).
+ */
+function sureRedirection(op, target) {
+  if (target === undefined) return false;
+  if (/&$/.test(op)) return target === "-" || /^[012]$/.test(target);
+  return isDevNull(target);
 }
 
 /**
@@ -2028,6 +2047,8 @@ function commandOf(spec, text, from, limit) {
     attached: r.attached,
     stdin: r.stdin,
     stdinTarget: r.stdinTarget,
+    // Every redirection it carries cannot fail ({@link sureRedirection}, #1821).
+    redirectionsSure: !r.unsureRedirection,
     script: r.script,
     scriptAt: at(r.dash ?? r.program),
     startup: r.startup,
@@ -3479,7 +3500,9 @@ function fedStarts(command, text, fed, programs) {
     // (`echo exec <<< x`) sets nothing and resets nothing (a judge on PR #1798).
     // And only `/dev/null`, written literally, resets: in bash's default mode
     // an `exec <file` that fails to open keeps the earlier stdin, and no
-    // other file is sure to open (CodeRabbit CLI on f62995d39).
+    // other file is sure to open (CodeRabbit CLI on f62995d39). And only when
+    // every other redirection on that `exec` is sure too: bash undoes them all
+    // when one fails, before or after the `</dev/null` (#1821, measured).
     let found;
     let after = 0;
     // Only an `exec` in the shell `p` runs in, or one that started it, sets its stdin.
@@ -3499,6 +3522,7 @@ function fedStarts(command, text, fed, programs) {
       } else if (
         found &&
         isDevNull(r.stdinTarget) &&
+        r.redirectionsSure &&
         !UNSURE_CHAIN.test(text.slice(after, at)) &&
         !/[|&]/.test(text[stop] ?? "")
       )

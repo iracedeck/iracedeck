@@ -6794,6 +6794,34 @@ describe("bash's noclobber redirection `>|` is one output redirection (#1821)", 
     expect(stopped(`exec <<< ':' 2>| err.log; bash`)).toContain("from a here-string");
   });
 
+  // CodeRabbit on PR #1898 (bc53c751f): an exec whose other redirection fails
+  // resets nothing. Bash undoes the exec's redirections when one fails, before
+  // or after its `</dev/null` (measured: `exec </dev/null >| /dev/null/no-file`
+  // and the other order both left the here-string for a later bash), so the
+  // reset counts only where every redirection on it is sure to succeed.
+  it.each([
+    "exec >| /dev/null/no-file </dev/null",
+    "exec > /dev/null/no-file </dev/null",
+    "exec 2> /no/such/dir/x </dev/null",
+    "exec 3> x </dev/null",
+    "exec </dev/null >| /dev/null/no-file",
+    "exec 3>&4 </dev/null",
+    "exec <<< y </dev/null",
+  ])("keeps the earlier stdin past %s, which may fail", (reset) =>
+    expect(stopped(`exec <<< 'gh pr merge 7 --admin'; ${reset}; bash`)).toContain("from a here-string"),
+  );
+
+  it.each([
+    "exec </dev/null",
+    "exec >/dev/null </dev/null",
+    "exec 2>&1 </dev/null",
+    "exec >&2 </dev/null",
+    "exec 3>&- </dev/null",
+    "exec </dev/null 2>/dev/null",
+  ])("resets the earlier stdin with %s, whose every redirection succeeds", (reset) =>
+    passes(`exec <<< 'gh pr merge 7 --admin'; ${reset}; bash`),
+  );
+
   it("reads a commit's pathspec past a >| redirection", () => {
     const branch = ctx({ branch: () => "ir-1" });
     deny("git commit --only -m x >| log -- docs/superpowers/specs/a.md", branch);
