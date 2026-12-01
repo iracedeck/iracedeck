@@ -1449,6 +1449,18 @@ function commandWordEnd(text, i) {
   return i > start ? { start, end: i } : undefined;
 }
 
+/**
+ * Where the words of the command from `from` of `text` end, no further than
+ * `limit` ({@link commandWordEnd}, the reader `commandOf` walks): at its end,
+ * or at a `#` that starts a word, the comment it does not run (#1821, the
+ * bare `exec` reset). A `#` inside a word (`/dev/null#x`) is text.
+ */
+function wordsEnd(text, from, limit) {
+  let i = from;
+  for (let w; (w = commandWordEnd(text, i)) && w.end <= limit;) i = w.end;
+  return i;
+}
+
 /** Whether the character at `i` of `t` is escaped: an odd run of backslashes before it. */
 function escapedAt(t, i) {
   let n = 0;
@@ -3510,7 +3522,7 @@ function fedStarts(command, text, fed, programs) {
         after = end;
       } else if (
         found &&
-        isDevNull(BARE_RESET.exec(text.slice(lead, stop))?.[1]) &&
+        isDevNull(BARE_RESET.exec(text.slice(lead, wordsEnd(text, lead, stop)))?.[1]) &&
         !UNSURE_CHAIN.test(text.slice(after, lead)) &&
         !/[|&]/.test(text[stop] ?? "")
       )

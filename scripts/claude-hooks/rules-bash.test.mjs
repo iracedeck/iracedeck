@@ -6848,6 +6848,18 @@ describe("bash's noclobber redirection `>|` is one output redirection (#1821)", 
     passes(`exec <<< 'gh pr merge 7 --admin'; ${reset}; bash`),
   );
 
+  // CodeRabbit on 9b64234fa: a comment after the reset is no part of its
+  // command (a `#` that starts a word, where `commandOf` stops), while a `#`
+  // inside a word is text, so `/dev/null#x` is a file target.
+  it("ends a bare reset at its comment, and reads a # inside a word as text", () => {
+    passes(`exec <<< 'gh pr merge 7 --admin'; exec </dev/null # reset stdin\nbash`);
+    passes(`exec <<< 'gh pr merge 7 --admin'; exec </dev/null #\nbash`);
+    expect(stopped(`exec <<< 'gh pr merge 7 --admin'; exec </dev/null#x; bash`)).toContain("from a here-string");
+    expect(stopped(`exec <<< 'gh pr merge 7 --admin'; exec </dev/null 2>/dev/null # c\nbash`)).toContain(
+      "from a here-string",
+    );
+  });
+
   it("reads a commit's pathspec past a >| redirection", () => {
     const branch = ctx({ branch: () => "ir-1" });
     deny("git commit --only -m x >| log -- docs/superpowers/specs/a.md", branch);
