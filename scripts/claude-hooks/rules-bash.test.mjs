@@ -6794,11 +6794,14 @@ describe("bash's noclobber redirection `>|` is one output redirection (#1821)", 
     expect(stopped(`exec <<< ':' 2>| err.log; bash`)).toContain("from a here-string");
   });
 
-  // CodeRabbit on PR #1898 (bc53c751f): an exec whose other redirection fails
-  // resets nothing. Bash undoes the exec's redirections when one fails, before
-  // or after its `</dev/null` (measured: `exec </dev/null >| /dev/null/no-file`
-  // and the other order both left the here-string for a later bash), so the
-  // reset counts only where every redirection on it is sure to succeed.
+  // The exec reset is strict (PO, after qa's adversarial probe at 5ce9a36d5):
+  // an `exec` resets the earlier stdin only when its whole redirection list is
+  // one `</dev/null` (or `0</dev/null`), with nothing before the `exec` word but
+  // plain assignments. Bash undoes all of an exec's redirections when one fails
+  // (measured: `exec </dev/null >| /dev/null/no-file` and the other order both
+  // left the here-string for a later bash), a dup can point fd 0 back at the
+  // stream (`exec 3<&0 </dev/null 0>&3`), and the descriptor limit is unknown
+  // (`exec 3200>/dev/null`), so every other reset keeps the stream, by design.
   it.each([
     "exec >| /dev/null/no-file </dev/null",
     "exec > /dev/null/no-file </dev/null",
@@ -6807,10 +6810,6 @@ describe("bash's noclobber redirection `>|` is one output redirection (#1821)", 
     "exec </dev/null >| /dev/null/no-file",
     "exec 3>&4 </dev/null",
     "exec <<< y </dev/null",
-    // CodeRabbit on a74f6ceec: a redirection ahead of `exec` is the exec's too
-    // (measured: `> /dev/null/no-file exec </dev/null` left the here-string),
-    // and a dup of a descriptor an earlier redirection closed or pointed at an
-    // unsure target fails (measured: `exec 1>&- 2>&1 </dev/null` left it).
     "> /dev/null/no-file exec </dev/null",
     ">| /dev/null/no-file exec </dev/null",
     "2>/no/dir/x exec </dev/null",
@@ -6819,12 +6818,11 @@ describe("bash's noclobber redirection `>|` is one output redirection (#1821)", 
     "exec 0<&- <&0 </dev/null",
     "exec 2>x 1>&2 </dev/null",
     "2>&- exec 1>&2 </dev/null",
-  ])("keeps the earlier stdin past %s, which may fail", (reset) =>
-    expect(stopped(`exec <<< 'gh pr merge 7 --admin'; ${reset}; bash`)).toContain("from a here-string"),
-  );
-
-  it.each([
-    "exec </dev/null",
+    "exec 3<&0 </dev/null 0>&3",
+    "3<&0 exec </dev/null 0>&3",
+    "5000>&1 exec </dev/null",
+    "exec 3200>/dev/null </dev/null",
+    // Sure in practice, refused by design: the reset is a bare `</dev/null`.
     "exec >/dev/null </dev/null",
     "exec 2>&1 </dev/null",
     "exec >&2 </dev/null",
@@ -6833,7 +6831,20 @@ describe("bash's noclobber redirection `>|` is one output redirection (#1821)", 
     ">/dev/null exec </dev/null",
     "exec 2>/dev/null 1>&2 </dev/null",
     "X=1 2>&1 exec </dev/null",
-  ])("resets the earlier stdin with %s, whose every redirection succeeds", (reset) =>
+    "command exec </dev/null",
+    "X=$Y exec </dev/null",
+    "exec <$N",
+  ])("keeps the earlier stdin past %s, which is no bare </dev/null", (reset) =>
+    expect(stopped(`exec <<< 'gh pr merge 7 --admin'; ${reset}; bash`)).toContain("from a here-string"),
+  );
+
+  it.each([
+    "exec </dev/null",
+    "exec 0</dev/null",
+    "exec</dev/null",
+    "X=1 exec </dev/null",
+    "exec </dev/null; exec </dev/null",
+  ])("resets the earlier stdin with the bare %s", (reset) =>
     passes(`exec <<< 'gh pr merge 7 --admin'; ${reset}; bash`),
   );
 
