@@ -130,6 +130,18 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
   private reconnectInterval: NodeJS.Timeout | null = null;
   private isConnected = false;
   private lastValidTelemetry: TelemetryData | null = null;
+  /**
+   * The newest read made off the poll (`getCurrentTelemetry`, `subscribe`'s
+   * first read) that no poll has processed yet, or null (#1759 review).
+   * iRacing hands each buffer to one read only, so the poll reads the buffer
+   * such a read took as null; the next poll that reads null processes this
+   * read in its place, exactly as a fresh read of its own (`processRead`): the
+   * replay state's step, the pause state's step in the view that step reads,
+   * the boundaries, the dedupe and the delivery. A poll that reads a buffer
+   * drops it, since that buffer is newer. Cleared at the connect-time
+   * delivery and in `resetConnection()`.
+   */
+  private pendingOffPollRead: TelemetryData | null = null;
   private reconnectEnabled = true;
   private templateContextDirty = true;
   private lastTemplateContext: TemplateContext | null = null;
@@ -165,7 +177,9 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
    * The one debounced replay state (#1324): whether a replay is on screen and
    * the frame it shows, held through the ~300 ms `IsReplayPlaying` blip after
    * every seek. Stepped on every poll that reads telemetry — in `update()`
-   * before the `SessionTick` dedupe, and at the connect-time delivery — so a
+   * before the `SessionTick` dedupe, with the off-poll read a null poll
+   * processes in its place (`pendingOffPollRead`), and at the connect-time
+   * delivery — so a
    * subscriber reads this tick's answer and a repeated tick still counts: in
    * a paused replay the flag's return after a seek's blip can arrive on a
    * deduped tick, and skipping it would let the grace run out on a replay
@@ -205,8 +219,9 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
    * both before the `SessionTick` dedupe, and at the connect-time delivery.
    * Out of the live view it decides no pause and ends one (amended
    * 2026-11-30). A read made off the poll (`getCurrentTelemetry`,
-   * `subscribe`'s first read) is only noted, in the view it shows, since the
-   * buffer it took is one the poll then reads as null (`notePauseOffPoll`).
+   * `subscribe`'s first read) steps nothing itself: the next poll that reads
+   * null processes it as its own fresh read (`pendingOffPollRead`), so it is
+   * stepped at the poll's time, in the view its own replay step reads.
    * Reset to running in `resetConnection()`.
    */
   private readonly pauseState = new PauseStateTracker();
@@ -257,20 +272,16 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
 
     // Immediately notify the new subscriber of current state. The read is the
     // controller's own work, so a throw from it is reported as the poll's
-    // would be, and the subscriber is still notified, with no telemetry. The
-    // replay state needs no step here: the connect-time delivery or the last
-    // poll has stepped it with a read as fresh as this one. The pause state
-    // notes it, since the poll will not see the buffer it took (#1759).
+    // would be, and the subscriber is still notified, with no telemetry. It
+    // steps nothing here: the poll will not see the buffer it took, so it is
+    // kept for the next poll to process as its own (#1759 review: the read
+    // that ends a pause by leaving the view must step the replay state and
+    // reach the translator before anything restarts on the resume).
     let telemetry = null as TelemetryData | null;
     const readHeld = this.boundary.run(UPDATE_ID, () => {
       telemetry = this.sdk.getTelemetry();
-      this.notePauseOffPoll(telemetry);
 
-      // Cached as `getCurrentTelemetry` caches its read: the poll will not see
-      // this buffer, so a null poll after it re-delivers this read rather than
-      // an older one (#1759: the read that ends a pause by leaving the view
-      // must reach the translator before anything restarts on the resume).
-      if (telemetry) this.lastValidTelemetry = telemetry;
+      if (telemetry) this.keepOffPollRead(telemetry);
 
       return undefined;
     });
@@ -372,7 +383,8 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
    * last subscriber leaving (`stop`), a connect attempt that finds iRacing
    * gone (`tryConnect`), the poll noticing the drop (`update`) and the app
    * monitor's exit (`setReconnectEnabled(false)`). Forgets the cached read and
-   * template context, resets the `SessionTick` dedupe so the next connection's
+   * template context and any off-poll read no poll processed, resets the
+   * `SessionTick` dedupe so the next connection's
    * first frame always notifies (#493), starts the replay state live with
    * nothing sighted (#1324) and the session unknown, and the pause state
    * running (#1759). Then it tells the pause listeners the sim runs again when
@@ -385,6 +397,7 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
 
     this.isConnected = false;
     this.lastValidTelemetry = null;
+    this.pendingOffPollRead = null;
     this.lastTemplateContext = null;
     this.templateContextDirty = true;
     this.lastSessionTick = -1;
@@ -439,7 +452,11 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
       // pause state in the view that step reads (#1759; the first read of a
       // connection is an advance, so this tells no change) and then the
       // boundaries (#1324, #1656). A null read steps the pause state alone.
+      // An off-poll read made before it belongs to no poll of this
+      // connection, and this read is as fresh, so it is dropped.
       const telemetry = this.sdk.getTelemetry();
+
+      this.pendingOffPollRead = null;
 
       if (connected) held = telemetry ? this.stepFreshRead(telemetry).held : this.stepPause(null, Date.now()).held;
 
@@ -493,8 +510,8 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
    * it. `getSessionInfo` is cached on the SDK by its update counter, so the
    * per-poll read costs a header check. Returns the first listener error held
    * under `"rethrow"`, and whether this read crossed a replay boundary
-   * (`replay-entered` or `replay-left`), which `update()` delivers past its
-   * dedupe.
+   * (`replay-entered` or `replay-left`), which `processRead` delivers past
+   * its dedupe.
    */
   private stepFreshRead(telemetry: TelemetryData): { held: HeldError; crossedView: boolean } {
     const nowMs = Date.now();
@@ -561,27 +578,21 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
   }
 
   /**
-   * Notes a read made off the poll in the pause state, while connected
-   * (#1759): iRacing hands each buffer to one read, so the poll reads the
-   * buffer such a read took as null. Decides nothing and tells nobody; the
-   * next poll does.
-   *
-   * The note carries the view the read shows: live only while the replay
-   * state was last stepped live and the read's own `IsReplayPlaying` is not
-   * set. Such a read steps no replay state, so when it takes the garage's
-   * first buffer and the load then stalls the clock, the null polls after
-   * it still decide in the live view; noted as live, its advance would read
-   * as a pause half a second later, the false pause the 2026-11-30 amendment
-   * removed. Noted out of the live view it turns the rule off until the next
-   * live advance instead, and a pause standing then ends on the next poll,
-   * which tells it.
+   * Keeps a read made off the poll (#1759 review): cached as the read a null
+   * poll re-delivers, and kept for the next poll that reads null to process
+   * as its own fresh read, the newest such read winning. iRacing hands each
+   * buffer to one read, so the poll reads the buffer such a read took as
+   * null; processed by that poll it steps the replay state, so a garage read
+   * taken here still moves the debounced view the translator reads and the
+   * pause rule decides in, and the pause state, at the poll's time, so a
+   * resume it shows is told before the subscribers hear it however late the
+   * poll comes. Steps nothing and tells nobody itself: within one poll
+   * interval nothing decides, and a pause or a boundary is only ever decided
+   * on a poll.
    */
-  private notePauseOffPoll(telemetry: TelemetryData | null): void {
-    if (!this.isConnected) return;
-
-    const live = !this.lastInReplay && telemetry?.IsReplayPlaying !== true;
-
-    this.pauseState.noteRead(telemetry, Date.now(), live);
+  private keepOffPollRead(telemetry: TelemetryData): void {
+    this.lastValidTelemetry = telemetry;
+    this.pendingOffPollRead = telemetry;
   }
 
   /**
@@ -627,27 +638,48 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
 
     // SDK is connected, get telemetry
     const telemetry = this.sdk.getTelemetry();
+    // A read made off the poll since the last one took the buffer this poll
+    // would have read (#1759 review). A poll that reads null processes it in
+    // its place; one that reads a buffer drops it, since that buffer is newer.
+    // Taken before anything runs, so an off-poll read a subscriber makes
+    // during this poll's delivery waits for the next poll.
+    const offPollRead = this.pendingOffPollRead;
 
-    // Check if telemetry is null (could happen during buffer update)
-    if (!telemetry) {
-      // A null read steps the pause state too (#1759), in the view the last
-      // fresh read stepped the replay state to, and a change is told before
-      // the re-delivery: a pause comes before this poll's re-delivery.
-      const pauseHeld = this.stepPause(null, Date.now()).held;
+    this.pendingOffPollRead = null;
 
-      // Use last valid telemetry if available to avoid blinking. The replay
-      // state is NOT stepped with it: that read was stepped when it was fresh.
-      if (this.lastValidTelemetry) {
-        // Fan out before combining, so under "rethrow" a held listener error
-        // never stops the subscribers from hearing the re-delivery.
-        const redelivered = this.notifySubscribers(this.lastValidTelemetry);
+    if (telemetry) return this.processRead(telemetry, false);
 
-        return pauseHeld ?? redelivered;
-      }
+    if (offPollRead) return this.processRead(offPollRead, true);
 
-      return pauseHeld;
+    // Check if telemetry is null (could happen during buffer update).
+    // A null read steps the pause state too (#1759), in the view the last
+    // fresh read stepped the replay state to, and a change is told before
+    // the re-delivery: a pause comes before this poll's re-delivery.
+    const pauseHeld = this.stepPause(null, Date.now()).held;
+
+    // Use last valid telemetry if available to avoid blinking. The replay
+    // state is NOT stepped with it: that read was stepped when it was fresh.
+    if (this.lastValidTelemetry) {
+      // Fan out before combining, so under "rethrow" a held listener error
+      // never stops the subscribers from hearing the re-delivery.
+      const redelivered = this.notifySubscribers(this.lastValidTelemetry);
+
+      return pauseHeld ?? redelivered;
     }
 
+    return pauseHeld;
+  }
+
+  /**
+   * One poll's fresh read: the one the poll read, or the off-poll read that
+   * took the buffer this poll read as null (`tookOffPoll`, #1759 review),
+   * processed alike. Steps the replay state, then the pause state in the view
+   * it reads, then tells the boundaries (`stepFreshRead`), then dedupes by
+   * `SessionTick` and delivers. The one difference is a repeated tick: a poll
+   * that read it delivers nothing, while a poll that read null re-delivers,
+   * as every null poll does, the read it holds, which is this one.
+   */
+  private processRead(telemetry: TelemetryData, tookOffPoll: boolean): HeldError {
     // Every fresh read steps the replay state, then the pause state in the
     // view it reads, then tells the boundaries, all before the dedupe below:
     // a repeated tick carries the flag and the frozen clock too (#1324,
@@ -678,7 +710,12 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
     const tick = telemetry.SessionTick;
 
     if (tick !== undefined && tick === this.lastSessionTick && !crossedView) {
-      return steppedHeld;
+      if (!tookOffPoll) return steppedHeld;
+
+      // Fan out before combining, as on the null poll's re-delivery.
+      const redelivered = this.notifySubscribers(telemetry);
+
+      return steppedHeld ?? redelivered;
     }
 
     this.lastSessionTick = tick ?? -1;
@@ -811,8 +848,9 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
     const telemetry = this.sdk.getTelemetry();
 
     if (telemetry) {
-      this.notePauseOffPoll(telemetry);
-      this.lastValidTelemetry = telemetry;
+      // The poll will not see this buffer: kept for the next poll to
+      // process as its own (#1759 review).
+      this.keepOffPollRead(telemetry);
 
       return telemetry;
     }

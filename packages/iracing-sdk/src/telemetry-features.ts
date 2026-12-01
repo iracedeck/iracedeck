@@ -623,9 +623,8 @@ export interface PauseState {
   /**
    * When a read last advanced `SessionTick`, or null: no read has since the
    * reset or the return to the live view, or the last read had no
-   * `SessionTick` field or was a read noted off the poll out of the live view,
-   * either of which turns the rule off. Never decided paused while null; a
-   * pause standing when an off-poll read clears it ends on the next poll.
+   * `SessionTick` field, which turns the rule off. Never decided paused while
+   * null.
    */
   readonly lastAdvanceAt: number | null;
 }
@@ -655,40 +654,18 @@ function pauseRuleTick(telemetry: TelemetryData): number | null {
 }
 
 /**
- * The state with one read recorded and nothing decided (#1759), `live`
- * whether the read was made in the live view. In the live view a read whose
- * `SessionTick` differs from the last one seen is an advance, stamped
- * `nowMs`. "Differs", not "is greater": a session change may restart the
- * counter. A read without the field turns the rule off until a read carries
- * it again, the first of which is an advance. A read out of the live view
- * turns the rule off as well, until the first read with the field back in
- * it: a stall that begins there is never measured. A null read, or a live
- * one repeating the last tick, changes nothing. `paused` and `sinceMs` are
- * left as they were; only {@link nextPauseState} decides them.
- *
- * The controller records with this alone a read made off its poll
- * (`getCurrentTelemetry`, `subscribe`'s first read), in the view that read
- * shows: iRacing hands each buffer to one read only, so a buffer such a read
- * took is one the poll reads as null, and without the record a plugin whose
- * keys read telemetry on every tick could take every buffer from the poll
- * and read a running sim as paused. The view matters because a null poll
- * decides in the view the last poll stepped: when the read the poll missed
- * was the first of the garage, and the garage load then stalls the clock,
- * every poll after it reads null in a view still live, and an advance
- * recorded from that read would be measured as a pause half a second later.
- * Turned off instead, the rule stays off until the next live advance; a
- * pause already standing then ends on the next poll, which tells it. The
- * next poll decides on it either way.
+ * The state with one live-view read recorded and nothing decided (#1759): a
+ * read whose `SessionTick` differs from the last one seen is an advance,
+ * stamped `nowMs`. "Differs", not "is greater": a session change may restart
+ * the counter. A read without the field turns the rule off until a read
+ * carries it again, the first of which is an advance. A null read, or one
+ * repeating the last tick, changes nothing. `paused` and `sinceMs` are left
+ * as they were; {@link nextPauseState} decides them.
  */
-export function pauseReadNoted(
-  prev: PauseState,
-  telemetry: TelemetryData | null,
-  nowMs: number,
-  live: boolean,
-): PauseState {
+function pauseReadRecorded(prev: PauseState, telemetry: TelemetryData | null, nowMs: number): PauseState {
   if (telemetry === null) return prev;
 
-  const tick = live ? pauseRuleTick(telemetry) : null;
+  const tick = pauseRuleTick(telemetry);
 
   if (tick === null) {
     return prev.lastTick === null && prev.lastAdvanceAt === null
@@ -705,8 +682,8 @@ export function pauseReadNoted(
  * The pause rule (#1759): the state after one poll that read, `telemetry`
  * being that read, or null when the read returned nothing, and `live` whether
  * the poll's debounced replay state reads live (`ReplayState.inReplay` false).
- * In the live view the read is recorded as {@link pauseReadNoted} does, and
- * the state is then paused when the last advance is
+ * In the live view the read is recorded (`pauseReadRecorded`), and the
+ * state is then paused when the last advance is
  * {@link SIM_PAUSE_THRESHOLD_MS} or more before `nowMs`, and running
  * otherwise, including while the rule is off (no advance to measure from:
  * before the first read with the field since the reset or the return to the
@@ -739,7 +716,7 @@ export function nextPauseState(
 ): PauseState {
   if (!live) return pauseRuleOutOfLiveView(prev, nowMs);
 
-  const noted = pauseReadNoted(prev, telemetry, nowMs, true);
+  const noted = pauseReadRecorded(prev, telemetry, nowMs);
   const paused = noted.lastAdvanceAt !== null && nowMs - noted.lastAdvanceAt >= SIM_PAUSE_THRESHOLD_MS;
 
   if (paused === noted.paused) return noted;

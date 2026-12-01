@@ -224,7 +224,6 @@ export {
   isReplayExitUnsettled,
   nextPauseState,
   nextReplayState,
-  pauseReadNoted,
   type PauseState,
   REPLAY_EXIT_GRACE_MS,
   REPLAY_LIVE_EDGE_MAX_FRAMES,

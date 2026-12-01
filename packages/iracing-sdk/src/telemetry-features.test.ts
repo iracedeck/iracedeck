@@ -15,7 +15,6 @@ import {
   isReplayExitUnsettled,
   nextPauseState,
   nextReplayState,
-  pauseReadNoted,
   type PauseState,
   REPLAY_EXIT_GRACE_MS,
   replayLastShownAt,
@@ -1107,73 +1106,6 @@ describe("the pause rule (#1759)", () => {
 
       expect(nextPauseState(off, read(1), 200, false)).toBe(off);
       expect(nextPauseState(off, null, 300, false)).toBe(off);
-    });
-  });
-
-  describe("pauseReadNoted, a read made off the poll", () => {
-    it("records an advance without deciding anything, so the next poll measures from it", () => {
-      const running = stepAll([[read(1), 0]]);
-      const noted = pauseReadNoted(running, read(2), 450, true);
-
-      expect(noted).toEqual({ paused: false, sinceMs: null, lastTick: 2, lastAdvanceAt: 450 });
-      // The poll reads null (the buffer went to the off-poll read): no pause at 500 ms from the first tick.
-      expect(nextPauseState(noted, null, 600, true).paused).toBe(false);
-    });
-
-    it("leaves a pause standing, for the next poll to end and tell", () => {
-      const paused = stepAll([
-        [read(1), 0],
-        [read(1), 600],
-      ]);
-      const noted = pauseReadNoted(paused, read(2), 700, true);
-
-      expect(noted).toMatchObject({ paused: true, sinceMs: 600, lastTick: 2, lastAdvanceAt: 700 });
-      expect(nextPauseState(noted, null, 710, true)).toMatchObject({ paused: false, sinceMs: 710 });
-    });
-
-    it("changes nothing for a null read or a repeated tick", () => {
-      const state = stepAll([[read(1), 0]]);
-
-      expect(pauseReadNoted(state, null, 100, true)).toBe(state);
-      expect(pauseReadNoted(state, null, 100, false)).toBe(state);
-      expect(pauseReadNoted(state, read(1), 100, true)).toBe(state);
-    });
-
-    it("turns the rule off for a read out of the live view, so null polls in a view still live decide no pause", () => {
-      // The garage's first read went to the off-poll read; the load stalls the clock.
-      const running = stepAll([[read(1), 0]]);
-      const noted = pauseReadNoted(running, read(2), 100, false);
-
-      expect(noted).toEqual({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null });
-      expect(nextPauseState(noted, null, 1000, true).paused).toBe(false);
-      // The next live advance turns it back on.
-      expect(nextPauseState(nextPauseState(noted, read(3), 1100, true), read(3), 1600, true).paused).toBe(true);
-    });
-
-    it("leaves a standing pause to the next poll when a read out of the live view turns the rule off", () => {
-      const paused = stepAll([
-        [read(1), 0],
-        [read(1), 600],
-      ]);
-      const noted = pauseReadNoted(paused, read(1), 700, false);
-
-      expect(noted).toEqual({ paused: true, sinceMs: 600, lastTick: null, lastAdvanceAt: null });
-      expect(nextPauseState(noted, null, 710, true)).toMatchObject({ paused: false, sinceMs: 710 });
-    });
-
-    it("returns the same object for a read out of the live view while the rule is already off", () => {
-      const off = initialPauseState();
-
-      expect(pauseReadNoted(off, read(5), 100, false)).toBe(off);
-    });
-
-    it("turns the rule off for a read without the field", () => {
-      const state = stepAll([[read(1), 0]]);
-
-      expect(pauseReadNoted(state, telemetry({ Speed: 1 }), 100, true)).toMatchObject({
-        lastTick: null,
-        lastAdvanceAt: null,
-      });
     });
   });
 });

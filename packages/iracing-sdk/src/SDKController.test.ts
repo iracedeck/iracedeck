@@ -1953,11 +1953,92 @@ describe("SDKController pause state (#1759)", () => {
       expect(seen).toEqual(["pause:false", "sub:3"]);
     });
 
-    it("is not noted while disconnected", () => {
-      vi.mocked(mockSdk.getTelemetry).mockReturnValue(tick(9));
+    it("tells the resume before the subscribers hear an advancing read it took, though no poll ran for 600 ms after it", () => {
+      // #1759 review: the poll processes the read it missed, at the poll's own
+      // time, so a stall between the two cannot measure the threshold from the
+      // read and re-deliver the advance with the pause still standing.
+      listen();
+      connectRunning();
+      pauseOnFrozenTick();
+      seen.length = 0;
+
+      vi.mocked(mockSdk.getTelemetry).mockReturnValueOnce(tick(3));
+      controller.getCurrentTelemetry();
+      // A main-thread stall: no poll runs for 600 ms after the read.
+      vi.setSystemTime(Date.now() + 600);
+      poll(null);
+
+      expect(seen).toEqual(["pause:false", "sub:3"]);
+      expect(controller.getPauseState()).toMatchObject({ paused: false, lastTick: 3, lastAdvanceAt: Date.now() });
+    });
+
+    it("tells the resume before the subscribers hear a new subscriber's advancing first read, though no poll ran for 600 ms after it", () => {
+      listen();
+      connectRunning();
+      pauseOnFrozenTick();
+      seen.length = 0;
+
+      vi.mocked(mockSdk.getTelemetry).mockReturnValueOnce(tick(3));
+      controller.subscribe("late", () => undefined);
+      vi.setSystemTime(Date.now() + 600);
+      poll(null);
+
+      expect(seen).toEqual(["pause:false", "sub:3"]);
+    });
+
+    it("decides and records nothing itself: the pause state is as the last poll left it", () => {
+      listen();
+      connectRunning();
+      const before = controller.getPauseState();
+
+      vi.mocked(mockSdk.getTelemetry).mockReturnValueOnce(tick(3));
       controller.getCurrentTelemetry();
 
+      expect(controller.getPauseState()).toBe(before);
+    });
+
+    it("control: is dropped when the poll reads a newer buffer, which alone is stepped and delivered", () => {
+      listen();
+      listenBoundaries();
+      connectRunning();
+      seen.length = 0;
+
+      vi.mocked(mockSdk.getTelemetry).mockReturnValueOnce(tick(3, { IsReplayPlaying: true }));
+      controller.getCurrentTelemetry();
+      poll(tick(4));
+      poll(null);
+
+      expect(seen).toEqual(["sub:4", "sub:4"]);
+      expect(controller.getReplayState().inReplay).toBe(false);
+    });
+
+    it("is forgotten with the connection: the poll after a reset does not process it", () => {
+      listenBoundaries();
+      connectRunning();
+
+      vi.mocked(mockSdk.getTelemetry).mockReturnValueOnce(tick(3, { IsReplayPlaying: true }));
+      controller.getCurrentTelemetry();
+      controller.setReconnectEnabled(false);
+      seen.length = 0;
+
+      // The SDK still reads connected, so the poll runs and reads null.
+      poll(null);
+
+      expect(seen).toEqual([]);
+      expect(controller.getReplayState().inReplay).toBe(false);
+    });
+
+    it("made while disconnected, is forgotten at the connect, whose own read is the one stepped", () => {
+      vi.mocked(mockSdk.getTelemetry).mockReturnValue(tick(9));
+      controller.getCurrentTelemetry();
       expect(controller.getPauseState()).toEqual({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null });
+
+      // The connect reads tick 1; the subscribe-time read and the poll read null.
+      vi.mocked(mockSdk.getTelemetry).mockReturnValueOnce(tick(1)).mockReturnValue(null);
+      subscribe();
+      poll(null);
+
+      expect(controller.getPauseState()).toMatchObject({ lastTick: 1 });
     });
   });
 
@@ -2181,20 +2262,23 @@ describe("SDKController pause state (#1759)", () => {
     });
 
     describe("a read made off the poll in the garage (#1759 review)", () => {
-      it("tells no pause when it took the garage read and the clock then stands still: null polls read the view as live", () => {
+      it("tells no pause when it took the first garage read and the clock then stands still: the next poll steps the view with it", () => {
         connectLive();
 
         // A key's read takes the first garage buffer; the load then stalls the
-        // clock, so the poll reads null and never steps into the garage view.
+        // clock, so every poll reads null. The first of them processes the
+        // read it missed, so the view is the garage's from then on.
         vi.mocked(mockSdk.getTelemetry).mockReturnValueOnce(garage(4));
         controller.getCurrentTelemetry();
         poll(null, 900 / TELEMETRY_INTERVAL_MS);
 
         expect(pauses()).toEqual([]);
+        expect(controller.getReplayState().inReplay).toBe(true);
+        expect(seen.filter((entry) => !entry.startsWith("sub:"))).toEqual(["replay-entered"]);
         expect(controller.getPauseState()).toMatchObject({ paused: false, lastTick: null, lastAdvanceAt: null });
       });
 
-      it("tells no pause when a new subscriber's first read is the garage read", () => {
+      it("tells no pause when a new subscriber's first read is the garage read, which the next poll steps", () => {
         connectLive();
 
         vi.mocked(mockSdk.getTelemetry).mockReturnValueOnce(garage(4));
@@ -2202,9 +2286,11 @@ describe("SDKController pause state (#1759)", () => {
         poll(null, 900 / TELEMETRY_INTERVAL_MS);
 
         expect(pauses()).toEqual([]);
+        expect(controller.getReplayState().inReplay).toBe(true);
+        expect(seen.filter((entry) => !entry.startsWith("sub:"))).toEqual(["replay-entered"]);
       });
 
-      it("decides and tells nothing itself: a standing pause ends on the next poll, which tells it", () => {
+      it("decides and tells nothing itself: the next poll steps it, telling running, then replay-entered, then the subscribers", () => {
         connectLive();
         poll(live(3), POLLS_TO_PAUSE);
         expect(pauses()).toEqual(["pause:true"]);
@@ -2214,12 +2300,33 @@ describe("SDKController pause state (#1759)", () => {
         controller.getCurrentTelemetry();
         expect(seen).toEqual([]);
         expect(controller.getPauseState().paused).toBe(true);
+        expect(controller.getReplayState().inReplay).toBe(false);
 
         poll(null);
-        expect(pauses()).toEqual(["pause:false"]);
+        expect(seen).toEqual(["pause:false", "replay-entered", "sub:3"]);
+        expect(controller.getReplayState().inReplay).toBe(true);
       });
 
-      it("caches a new subscriber's first read, so the null poll that ends a pause re-delivers that garage read, not the older live one", () => {
+      it("a new subscriber's first read in the garage, frozen tick, a pause standing: the next poll tells running, then replay-entered, then the subscribers", () => {
+        // #1759 review: the poll must step the replay state with the read it
+        // missed, or the translator (which reads the debounced view, not the
+        // read's own flag) publishes no live-view edge and no teardown, and the
+        // radar's restart on the resume runs over the garage.
+        connectLive();
+        poll(live(3), POLLS_TO_PAUSE);
+        expect(pauses()).toEqual(["pause:true"]);
+
+        vi.mocked(mockSdk.getTelemetry).mockReturnValueOnce(garage(3));
+        controller.subscribe("late", () => undefined);
+        seen.length = 0;
+
+        poll(null);
+
+        expect(seen).toEqual(["pause:false", "replay-entered", "sub:3"]);
+        expect(controller.getReplayState().inReplay).toBe(true);
+      });
+
+      it("caches a new subscriber's first read, so the null poll that ends a pause delivers that garage read, not the older live one", () => {
         connectLive();
         poll(live(3), POLLS_TO_PAUSE);
         expect(pauses()).toEqual(["pause:true"]);
@@ -2230,7 +2337,23 @@ describe("SDKController pause state (#1759)", () => {
         seen.length = 0;
 
         poll(null);
-        expect(seen).toEqual(["pause:false", "sub:4"]);
+        expect(seen).toEqual(["pause:false", "replay-entered", "sub:4"]);
+      });
+
+      it("a later null poll re-delivers the processed read without stepping it again: no second boundary, no second replay step", () => {
+        connectLive();
+        vi.mocked(mockSdk.getTelemetry).mockReturnValueOnce(garage(4));
+        controller.getCurrentTelemetry();
+        poll(null);
+        expect(seen).toEqual(["replay-entered", "sub:4"]);
+        // Every replay step reads the session info once; a re-delivery reads none.
+        const steps = vi.mocked(mockSdk.getSessionInfo).mock.calls.length;
+        seen.length = 0;
+
+        poll(null, 50);
+
+        expect(seen).toEqual(Array.from({ length: 50 }, () => "sub:4"));
+        expect(vi.mocked(mockSdk.getSessionInfo).mock.calls.length).toBe(steps);
       });
 
       it("control: back in the live view the rule counts from the next live advance", () => {
@@ -2238,10 +2361,22 @@ describe("SDKController pause state (#1759)", () => {
         vi.mocked(mockSdk.getTelemetry).mockReturnValueOnce(garage(4));
         controller.getCurrentTelemetry();
         poll(null, 10);
+        expect(controller.getReplayState().inReplay).toBe(true);
 
-        // The clock runs again in the live view, then stops: paused 500 ms after that advance.
-        poll(live(5));
+        // Back in the car at tick 5, the clock then standing still: the replay
+        // state holds the garage view for its exit grace, and the read that
+        // returns to the live view is the advance the half second counts from.
+        let polls = 0;
+
+        while (!seen.includes("replay-left")) {
+          poll(live(5));
+          polls++;
+
+          if (polls > 2 * (REPLAY_EXIT_GRACE_MS / TELEMETRY_INTERVAL_MS)) throw new Error("the replay was never left");
+        }
+
         const advancedAt = Date.now();
+        expect(pauses()).toEqual([]);
         poll(live(5), POLLS_TO_PAUSE);
 
         expect(pauses()).toEqual(["pause:true"]);
