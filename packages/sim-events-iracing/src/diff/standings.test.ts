@@ -10,6 +10,7 @@ import {
   SAME_LAP_SPAN,
   type Standing,
   standingPosition,
+  starterOrder,
   startingSlot,
 } from "./standings.js";
 import type { StartGridView } from "./start-grid.js";
@@ -390,6 +391,10 @@ describe("startingSlot", () => {
   function view(nonStarters: number[] = [], grid: number[] = GRID): StartGridView {
     return { grid, starters: grid.map((rank, carIdx) => rank > 0 && !nonStarters.includes(carIdx)) };
   }
+
+  it("starterOrder keeps the starters' grid ranks and reads every non-starter as 0", () => {
+    expect(starterOrder(view([2, 6]))).toEqual([5, 1, 0, 3, 4, 6, 0, 8]);
+  });
 
   it("counts every car ahead when every car starts", () => {
     expect(startingSlot(view(), CLASSES, PLAYER)).toEqual({ overall: 5, class: 3 });

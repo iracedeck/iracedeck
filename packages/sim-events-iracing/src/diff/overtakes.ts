@@ -131,7 +131,7 @@ import {
 
 import type { CanonicalOrderSource } from "../race-order.js";
 import { createOvertakesState, type OvertakesState } from "../state.js";
-import { classScreenMiss, standingPosition, startingSlot } from "./standings.js";
+import { classScreenMiss, standingPosition, starterOrder, startingSlot } from "./standings.js";
 import type { StartGridView } from "./start-grid.js";
 import type { EmitFn } from "./types.js";
 
@@ -312,19 +312,25 @@ export function diffOvertakes(
     const slot = slice.gridSeedArmed ? startingSlot(values.startGrid, carClasses, playerCarIdx) : null;
     const slotPos = slot === null ? 0 : classSpace ? slot.class : slot.overall;
 
-    if (slot !== null && slotPos > 0) {
+    if (slot !== null && slotPos > 0 && values.startGrid !== null) {
       slice.lastPosition = slot.overall;
       slice.lastClassPosition = slot.class;
       slice.lastCalledPosition = slotPos;
+      // The order the baselines were taken from: the start grid's starters,
+      // not this tick's order. A starter that stopped racing ahead of the
+      // player before this first ranked tick, and is already behind them on
+      // it, is then still "ahead last tick" for the retirement classifier, so
+      // the opening gain past it is a retirement, not "Nice pass".
+      slice.previousOrder = starterOrder(values.startGrid);
     } else {
       slice.lastPosition = overallPos;
       slice.lastClassPosition = classPos;
       slice.lastCalledPosition = currentPos;
+      slice.previousOrder = positions;
     }
 
     slice.gridSeedArmed = false;
     slice.classSpace = classSpace;
-    slice.previousOrder = positions;
     slice.initialized = true;
 
     return;

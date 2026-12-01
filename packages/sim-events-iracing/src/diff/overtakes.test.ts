@@ -1329,7 +1329,12 @@ describe("diffOvertakes — the race-start seed from the start grid (#599, #1758
       });
     };
 
-    const racing = (order: readonly number[], now: number, tickOpts: OrderTickOptions = {}): void => {
+    const racing = (
+      order: readonly number[],
+      now: number,
+      tickOpts: OrderTickOptions = {},
+      extra: Partial<OvertakeTickValues> = {},
+    ): void => {
       const t = orderTick(order, { classes, sessionState: SessionState.Racing, ...tickOpts });
       const positions = calculateRacePositions(t);
       const view = stepStartGrid(startGrid, t, positions, "live", null);
@@ -1337,6 +1342,7 @@ describe("diffOvertakes — the race-start seed from the start grid (#599, #1758
       diffOvertakes(state, t, PLAYER_IDX, true, isMultiClass, TRACK_LENGTH_M, now, emit, positions, {
         orderSource: "live",
         startGrid: view,
+        ...extra,
       });
     };
 
@@ -1640,6 +1646,25 @@ describe("diffOvertakes — the race-start seed from the start grid (#599, #1758
     again.preGreen(0, "live");
     again.preGreen(100);
     expect(again.state.overtakes.gridSeedArmed).toBe(true);
+  });
+
+  it("classifies the opening gain past a starter that stopped racing before the player was first ranked as a retirement", () => {
+    // Car 4, fourth on the grid just ahead of the player, stops racing off the
+    // line and is held at its anchor; by the player's first ranked tick they
+    // are already past it. The baselines come from the slot (fifth), so the
+    // gain opens on the next tick, and it is the held car that gave it.
+    const { events, preGreen, racing } = gridRace(GRID);
+    const past = [1, 2, 3, 0, 4, 5, 6, 7, 8, 9];
+    const held = { positionFrozen: new Set([4]) };
+
+    preGreen(0);
+    racing(past, 200, {}, held);
+    racing(past, 300, {}, held);
+    racing(past, 300 + OVERTAKE_HOLD_MS, {}, held);
+
+    const fires = overtakeEvents(events);
+    expect(fires).toHaveLength(1);
+    expect(fires[0]!.data).toMatchObject({ position: 4, previousPosition: 5, fromRetirement: true });
   });
 
   it("seeds live for a player who starts from the pit lane", () => {

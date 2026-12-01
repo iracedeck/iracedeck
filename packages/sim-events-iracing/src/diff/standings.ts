@@ -227,6 +227,20 @@ export function resolveStanding(
  * @param carClasses - `CarIdxClass`
  * @returns The slot, or `null` when there is no view or the player is not a starter
  */
+/**
+ * The start grid restricted to its starters (issue #1758): the grid's ranks,
+ * by carIdx, with every car that did not take the start read as `0`, so a
+ * no-show or a pit-lane starter is not in it. The order the field leaves from;
+ * {@link startingSlot} counts in it, and the overtake seed hands it to the
+ * retirement classifier as the order before the first racing tick.
+ *
+ * @param view - The start-grid step's view this tick (`diff/start-grid.ts`)
+ * @returns A new array, ranks may have holes
+ */
+export function starterOrder(view: StartGridView): number[] {
+  return view.grid.map((rank, carIdx) => (view.starters[carIdx] === true ? rank : 0));
+}
+
 export function startingSlot(
   view: StartGridView | null,
   carClasses: number[] | undefined,
@@ -235,7 +249,7 @@ export function startingSlot(
   if (view === null || view.starters[playerCarIdx] !== true) return null;
 
   const playerRank = view.grid[playerCarIdx] ?? 0;
-  const starterGrid = view.grid.map((rank, carIdx) => (view.starters[carIdx] === true ? rank : 0));
+  const starterGrid = starterOrder(view);
   let ahead = 0;
 
   for (const rank of starterGrid) if (rank > 0 && rank < playerRank) ahead++;
