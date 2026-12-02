@@ -116,11 +116,24 @@ function namesOtherFailure(error: string): boolean {
   return OTHER_FAILURE_MESSAGES.some((re) => re.test(error)) || OTHER_FAILURE_CODE.test(error) || readsAsEnglish(error);
 }
 
+/** A line that is a Windows path: the `.node` file libuv appends after its message. */
+const PATH_LINE = /^(?:\\\\|[A-Za-z]:[\\/])/;
+
+/** The error without the path lines after its first: a folder's name is no part of the message. */
+function withoutPathLines(error: string): string {
+  return error
+    .split(/\r?\n/)
+    .filter((line, index) => index === 0 || !PATH_LINE.test(line))
+    .join("\n");
+}
+
 /** The cause the text alone decides, or `undefined` when it takes Smart App Control's state. */
 export function textCause(error: string): NativeLoadFailureCause | undefined {
-  if (namesApplicationControl(error)) return "application-control";
+  const message = withoutPathLines(error);
 
-  return namesOtherFailure(error) ? "other" : undefined;
+  if (namesApplicationControl(message)) return "application-control";
+
+  return namesOtherFailure(message) ? "other" : undefined;
 }
 
 /**

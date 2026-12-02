@@ -139,6 +139,25 @@ describe("classifyNativeLoadFailure (#1694)", () => {
     expect(textCause(error)).toBe("other");
   });
 
+  // A folder may be named anything, so only the message decides, in either list.
+  it.each([
+    ["another failure's text", "Access is denied"],
+    ["the block's own text", "An Application Control policy has blocked this file"],
+  ])("does not read %s out of the appended path", (_name, folder) => {
+    const error = `Zugriff verweigert\r\n\\\\?\\C:\\Users\\${folder}\\AppData\\audio_native.node`;
+
+    expect(textCause(error)).toBeUndefined();
+    expect(classifyNativeLoadFailure(error, "not-enforcing")).toBe("other");
+  });
+
+  it("still reads a message's later lines that are not a path", () => {
+    expect(
+      textCause(
+        "Le module '\\\\?\\C:\\x.node'\nwas compiled against a different Node.js version using\nNODE_MODULE 127.",
+      ),
+    ).toBe("other");
+  });
+
   it.each([
     ["German 126", "Das angegebene Modul wurde nicht gefunden.\r\n\\\\?\\C:\\Users\\someone\\x.node"],
     ["German 4551", LOCALIZED],
