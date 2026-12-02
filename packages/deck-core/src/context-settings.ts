@@ -61,7 +61,9 @@
  * having no record, until an appear or receive of the current appearance
  * replaces it; either drops the writes parked with it, which are the ended
  * appearance's too. {@link get} still returns it, so a handler of the ended
- * appearance that is still running keeps reading its settings to draw.
+ * appearance that is still running keeps reading its settings to draw, until
+ * the next appearance takes the record or a teardown clears it: `get` answers
+ * for the context, never for the event that asks.
  *
  * Updaters must be pure: they may run again on newer settings. One that throws
  * on a re-run is logged and skipped, so the others still run.
@@ -143,6 +145,8 @@ export class ContextSettings {
    * The newest settings the plugin holds for `contextId`: what the host last
    * delivered or what the plugin last wrote, whichever came last;
    * `undefined` for a context that has not appeared or has disappeared.
+   * Not scoped to an event: a handler of an ended appearance that reads it
+   * after the next appearance took the record gets that appearance's settings.
    */
   get(contextId: string): Readonly<Record<string, unknown>> | undefined {
     return this.records.get(contextId);

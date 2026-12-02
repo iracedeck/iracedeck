@@ -1022,7 +1022,36 @@ describe("ContextSettings", () => {
         host.expectNoHandlerErrors();
       });
 
-      it("an adapter step's synthetic disappear, with no later willAppear, clears what appearance 1 parked", async () => {
+      it("an adapter step's synthetic disappear and re-appear clear a write still parked when the step runs, so a later settings change replays nothing", async () => {
+        const host = new OrderedHost();
+        const held = gate();
+        const parked = vi.fn(put("parked", 1));
+
+        host.appear("ctx", { mode: "key" }, async (ev) => {
+          await held.promise;
+          await host.settings.update(ev, parked);
+        });
+        // S1 overtakes the appear, so its write parks; S2, queued behind the
+        // step, overtakes S1, so S1 leaves the write parked for S2. The step
+        // runs between them, a boundary for what is parked (spec §1).
+        host.piWrite("ctx", { mode: "key", car: 1 });
+        host.promote("ctx");
+        host.piWrite("ctx", { mode: "key", car: 2 });
+        held.open();
+        await settle();
+
+        // The premise: the write was parked when the step ran.
+        expect(host.logger.debug).toHaveBeenCalledWith(
+          "Re-ran 0 parked settings write(s) for ctx on its new settings; 1 left parked for a newer settings event",
+        );
+        expect(parked).not.toHaveBeenCalled();
+        expect(host.sent).toEqual([]);
+        expect(host.settings.parkedCount).toBe(0);
+        expect(host.settings.get("ctx")).toEqual({ mode: "key", car: 2 });
+        host.expectNoHandlerErrors();
+      });
+
+      it("an adapter step's synthetic disappear, with no later willAppear, is not ignored, and the re-appear re-seeds the record", async () => {
         const host = new OrderedHost();
         const held = gate();
         const parked = vi.fn(put("parked", 1));
