@@ -85,13 +85,9 @@ export type SimContextBoundary = "connection-lost" | "session-changed" | "replay
  * before `passedAtMs` is behind the boundary, state recorded after it is not.
  * That is the time the controller saw it, except for `replay-left`, which the
  * debounced state reports only once the exit grace has run out: there it is
- * the first fresh read that no longer showed the replay (#1805), the first
- * one after the last replay sighting, after the end of a seek hold of the
- * plugin's own, or after the plugin's own exit to live. Something sent in the
- * rest of that last second, already live, is kept. Something sent between
- * the last moment the replay was on screen and that read, an interval of a
- * poll or a frame in which nobody knows which side of the exit it fell on, is
- * behind the boundary, on the listeners' rule for a doubt.
+ * the last moment the replay was on screen (the last replay sighting, or the
+ * end of a seek hold of the plugin's own, or the plugin's own exit to live),
+ * so something sent in that last second, already live, is kept.
  */
 export type SimContextBoundaryListener = (boundary: SimContextBoundary, passedAtMs: number) => void;
 
@@ -264,17 +260,6 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
   private readonly pauseListeners = new Map<string, (paused: boolean, atMs: number) => void>();
   private nextPauseListenerId = 0;
   /**
-   * When the first fresh read that no longer showed the replay was (#1805), or
-   * null while the reads show one: a read with the flag set, one in a saved
-   * replay, and one inside a seek hold of the plugin's own all show it. It is
-   * the moment a `replay-left` is told with ({@link replayLeftAt}): the
-   * replay is known to be off screen from here, and anything sent between the
-   * last moment it was on screen and this read is on an unknown side of the
-   * exit. Kept by every read stepped as fresh (`stepFreshRead`), an off-poll
-   * read a null poll processes included, at the poll's time.
-   */
-  private replayUnshownSince: number | null = null;
-  /**
    * The error boundary around every subscriber call and every piece of the
    * controller's own work (#1558), under the policy of
    * {@link SDKControllerOptions.onSubscriberError}.
@@ -323,13 +308,6 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
     // kept for the next poll to process as its own (#1759 review: the read
     // that ends a pause by leaving the view must step the replay state and
     // reach the translator before anything restarts on the resume).
-    // So the step #1805 weighed for this read is not taken here: the next
-    // poll tells any boundary it crosses, before its subscribers hear it,
-    // and until then `replayBoundaryPending()` and the reader's own look at
-    // the read cover a subscriber that acts on it at once.
-    // Every caller subscribes from a deck event or at startup, never inside
-    // a poll's dispatch; one that did would step nothing mid-dispatch
-    // either, its read waiting for the next poll like any other.
     let telemetry = null as TelemetryData | null;
     const readHeld = this.boundary.run(UPDATE_ID, () => {
       telemetry = this.sdk.getTelemetry();
@@ -458,7 +436,6 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
     this.lastSessionNum = null;
     this.lastInReplay = false;
     this.lastFreshRead = null;
-    this.replayUnshownSince = null;
 
     const pauseEdge = this.pauseState.reset(nowMs);
     const pauseHeld = pauseEdge ? this.notifyPause(pauseEdge) : undefined;
@@ -568,22 +545,17 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
    * type). The grace running out on a paused replay is seen on the next poll,
    * which steps whether or not the tick advanced, or, when that poll reads
    * nothing, commits the return there (`commitReturnByClock`). A leave is
-   * told with the first fresh read that no longer showed the replay
-   * ({@link replayLeftAt}, #1805), not with the last moment it was on screen:
-   * the real exit fell somewhere between the two. `getSessionInfo` is cached
-   * on the SDK by its update counter, so the per-poll read costs a header
-   * check. `nowMs` is the poll's
+   * told with the last moment the replay was on screen, read before the step
+   * that drops it. `getSessionInfo` is cached on the SDK by its update
+   * counter, so the per-poll read costs a header check. `nowMs` is the poll's
    * time. Returns the first listener error held under `"rethrow"`, and
    * whether this read crossed a replay boundary (`replay-entered` or
    * `replay-left`), which `processRead` delivers past its dedupe.
    */
   private stepFreshRead(telemetry: TelemetryData, nowMs: number): { held: HeldError; crossedView: boolean } {
-    // Read before the step: the one that sees the grace run out drops the
-    // sighting this is worked out from.
     const lastShownAt = this.replayState.lastShownAt();
 
     this.replayState.step(telemetry, this.sdk.getSessionInfo(), nowMs);
-    this.noteReplayShown(telemetry, lastShownAt, nowMs);
     this.lastFreshRead = telemetry;
 
     const crossed: Array<readonly [SimContextBoundary, number]> = [];
@@ -602,7 +574,7 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
 
     if (crossedView) {
       this.lastInReplay = inReplay;
-      crossed.push(inReplay ? ["replay-entered", nowMs] : ["replay-left", this.replayLeftAt(lastShownAt, nowMs)]);
+      crossed.push(inReplay ? ["replay-entered", nowMs] : ["replay-left", Math.min(lastShownAt ?? nowMs, nowMs)]);
     }
 
     const pause = this.stepPause(telemetry, nowMs);
@@ -615,48 +587,6 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
     }
 
     return { held, crossedView };
-  }
-
-  /**
-   * Keeps {@link replayUnshownSince} over one fresh read at `nowMs`, stepped
-   * already: `lastShownAt` is the last moment the replay could be taken to be
-   * on screen as of before that step. A read with the flag set shows the
-   * replay, as does any read in a saved replay (which has no live to leave
-   * for; the read that finds the session no longer one is the first that does
-   * not) and one inside a seek hold of the plugin's own, whose end is still
-   * ahead. The first read that shows none of these is the one recorded, and
-   * one recorded before a later hold's end is recorded anew, so the time is
-   * never before the last moment the replay was on screen.
-   */
-  private noteReplayShown(telemetry: TelemetryData, lastShownAt: number | null, nowMs: number): void {
-    const shown =
-      telemetry.IsReplayPlaying === true ||
-      this.replayState.read(nowMs).replayOnlySession ||
-      (lastShownAt !== null && nowMs < lastShownAt);
-
-    if (shown) {
-      this.replayUnshownSince = null;
-    } else if (this.replayUnshownSince === null || (lastShownAt !== null && this.replayUnshownSince < lastShownAt)) {
-      this.replayUnshownSince = nowMs;
-    }
-  }
-
-  /**
-   * The moment a `replay-left` committed at `nowMs` is told with (#1805): the
-   * first fresh read that no longer showed the replay, when there is one at or
-   * after `lastShownAt`, the last moment the replay could be taken to be on
-   * screen as of before the commit; else `nowMs`. A fresh read that tells the
-   * leave has just recorded itself or an earlier one. A null poll that commits
-   * a return by the clock (`commitReturnByClock`) has one too, since the
-   * clock only ends a sighting once a read stopped showing the replay, unless
-   * a seek hold set since that read ended later than it. Then the leave is
-   * told with the poll's own time, so whatever was sent up to now is behind
-   * the boundary.
-   */
-  private replayLeftAt(lastShownAt: number | null, nowMs: number): number {
-    const since = this.replayUnshownSince;
-
-    return since !== null && (lastShownAt === null || since >= lastShownAt) ? Math.min(since, nowMs) : nowMs;
   }
 
   /**
@@ -756,9 +686,9 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
    * it settles the replay state (the sighting the grace ran from is dropped,
    * as a step past the grace drops it, so no later seek hold revives it),
    * sets the view live, and returns the moment `replay-left` is told with,
-   * as `stepFreshRead` tells it (`replayLeftAt`, #1805): the first fresh read
-   * that no longer showed the replay, or this poll's time with none. Its
-   * caller steps the pause rule from the return and tells the boundary.
+   * the last moment the replay was on screen, read before the settle drops
+   * it, as `stepFreshRead` reads it. Its caller steps the pause rule from
+   * the return and tells the boundary.
    *
    * Only a return: a null poll never sees the view leave the live view.
    * Entering a replay takes a read that shows one, the clock only ever ends
@@ -776,7 +706,7 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
 
     this.lastInReplay = false;
 
-    return { passedAtMs: this.replayLeftAt(lastShownAt, nowMs) };
+    return { passedAtMs: Math.min(lastShownAt ?? nowMs, nowMs) };
   }
 
   /**
@@ -1078,24 +1008,6 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
    */
   getPauseState(): PauseState {
     return this.pauseState.read();
-  }
-
-  /**
-   * Whether the debounced replay state as of `nowMs` has entered or left a
-   * replay that the context-boundary listeners have not been told of yet
-   * (#1805). {@link getReplayState} runs the exit grace on wall time, while
-   * `replay-left` is told on the next poll (one that reads, or a null one,
-   * `commitReturnByClock`), so for up to a poll after the grace runs out, or
-   * for as long as the plugin's own thread keeps the poll waiting, the state
-   * reads live while a listener still holds what it recorded in the replay
-   * (the camera's director focus). A reader that acts on both the state and
-   * such a record waits while this is true: the next poll tells the boundary.
-   * Read on wall time by default, inside a poll too, where it says whether
-   * the view has moved on since that poll committed it. `nowMs` is injectable
-   * for tests.
-   */
-  replayBoundaryPending(nowMs: number = Date.now()): boolean {
-    return this.replayState.read(nowMs).inReplay !== this.lastInReplay;
   }
 
   /**

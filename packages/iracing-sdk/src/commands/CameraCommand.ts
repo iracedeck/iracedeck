@@ -46,10 +46,7 @@
  * again, and clears the record (a seek the plugin makes is held, and does
  * not). A boundary ends only a focus recorded at or before the moment it was
  * passed: the replay is reported left a second after the last replay tick
- * (the exit grace), and a Focus key pressed live in that second is kept. The
- * moment a leave is passed is the first fresh read that no longer showed the
- * replay, not the last replay tick (#1805): a focus sent in the poll or frame
- * between the two fell on an unknown side of the exit, and is cleared.
+ * (the exit grace), and a Focus key pressed live in that second is kept.
  *
  * The rule for a doubt, with both costs stated: a record wrongly kept takes
  * the car from the user (Auto Group's next send hands it back to the
@@ -116,8 +113,7 @@ export class CameraCommand extends BroadcastCommand {
   /**
    * When (`Date.now()`) the focus in {@link focusMode} was last sent, renewed
    * by every send of a focus, the same one included; null with none. A
-   * context boundary ends only a focus sent at or before it was passed. On
-   * the controller's clock (`Date.now()`), since the two are compared.
+   * context boundary ends only a focus sent at or before it was passed.
    */
   private focusSentAt: number | null = null;
 

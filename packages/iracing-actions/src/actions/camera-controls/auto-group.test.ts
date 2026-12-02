@@ -1,12 +1,9 @@
 import {
   CameraCommand,
   CameraFocusMode,
-  createSDK,
   type INativeSDK,
   initialReplayState,
   type ReplayState,
-  type SessionInfo,
-  TELEMETRY_INTERVAL_MS,
   type TelemetryCallback,
   type TelemetryData,
 } from "@iracedeck/iracing-sdk";
@@ -52,9 +49,6 @@ class FakeController {
   /** The debounced replay state's fields a test sets; live by default. */
   replay: Partial<ReplayState> = {};
   readonly getReplayState = vi.fn((): ReplayState => ({ ...initialReplayState(), ...this.replay }));
-  /** Whether the SDK has a replay boundary it has not told its listeners of yet (#1805); none by default. */
-  boundaryPending = false;
-  readonly replayBoundaryPending = vi.fn((): boolean => this.boundaryPending);
 
   /** Sets the camera without a tick, as iRacing does between two deliveries. */
   setCamera(car: number, group: number, extra: Partial<TelemetryData> = {}): void {
@@ -101,8 +95,6 @@ const { engine, fake, switchNum, switchPos, director } = vi.hoisted(() => {
     },
     fake: {
       controller: null as unknown as FakeController,
-      /** When set, `getController()` is this real `SDKController` rather than the stand-in. */
-      realController: null as unknown,
       /** When set, `getCommands().camera` is this real `CameraCommand` rather than the stand-in. */
       realCamera: null as unknown,
     },
@@ -115,7 +107,7 @@ const { engine, fake, switchNum, switchPos, director } = vi.hoisted(() => {
 
 vi.mock("@iracedeck/deck-iracing", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@iracedeck/deck-iracing")>()),
-  getController: () => fake.realController ?? fake.controller,
+  getController: () => fake.controller,
   getCommands: () => ({
     camera: fake.realCamera ?? {
       switchNum,
@@ -205,7 +197,6 @@ beforeEach(() => {
   switchPos.mockImplementation(() => true);
   director.focus = null;
   fake.realCamera = null;
-  fake.realController = null;
   fake.controller = new FakeController();
   fake.controller.sessionInfo = sessionInfo();
   fake.controller.setCamera(1, G.Nose);
@@ -1165,7 +1156,6 @@ describe("auto group under iRacing's director focus (#1656)", () => {
       vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
 
       fake.controller.replay = { inReplay: true, tickReplayPlaying: true };
-      fake.controller.setCamera(4, G.Nose, { IsReplayPlaying: true });
       vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
 
       expect(switchPos).toHaveBeenCalledExactlyOnceWith(FocusAtExiting, G.TV1, 0);
@@ -1177,7 +1167,7 @@ describe("auto group under iRacing's director focus (#1656)", () => {
       inExitGrace();
       start();
       landOn(4);
-      fake.controller.camera(5, G.Nose, { IsReplayPlaying: true });
+      fake.controller.camera(5, G.Nose);
       fake.controller.replay = { inReplay: true, tickReplayPlaying: true };
       vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
 
@@ -1191,129 +1181,6 @@ describe("auto group under iRacing's director focus (#1656)", () => {
       landOn(4);
 
       expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
-    });
-
-    describe("when the send's own read is ahead of the replay state (#1805)", () => {
-      /** The state's last stepped tick was a replay tick; the controller's poll has not read the next frame yet. */
-      function stateStillInReplay(): void {
-        fake.controller.replay = { inReplay: true, tickReplayPlaying: true };
-      }
-
-      it("holds a focus switch whose read shows the replay left, though the state still holds a replay tick", () => {
-        director.focus = FocusAtExiting;
-        stateStillInReplay();
-        start();
-        // The first frame after the exit, read by the send before any poll stepped it.
-        fake.controller.camera(4, G.Nose, { IsReplayPlaying: false });
-        vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
-
-        expect(switchPos).not.toHaveBeenCalled();
-        expect(switchNum).not.toHaveBeenCalled();
-        expect(logger.debug).toHaveBeenCalledWith(
-          "Auto group: the replay may just have been left, the switch waits for the replay state to settle",
-        );
-
-        // The poll steps the frame, the grace runs out, the leave ends the focus.
-        fake.controller.replay = {};
-        director.focus = null;
-        vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
-
-        expect(switchPos).not.toHaveBeenCalled();
-        expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
-      });
-
-      it("holds one whose read carries no replay flag at all", () => {
-        director.focus = FocusAtExiting;
-        stateStillInReplay();
-        start();
-        landOn(4);
-
-        expect(switchPos).not.toHaveBeenCalled();
-        expect(switchNum).not.toHaveBeenCalled();
-      });
-
-      it("sends the focus when the read shows the replay too", () => {
-        director.focus = FocusAtExiting;
-        stateStillInReplay();
-        start();
-        fake.controller.camera(4, G.Nose, { IsReplayPlaying: true });
-        vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
-
-        expect(switchPos).toHaveBeenCalledExactlyOnceWith(FocusAtExiting, G.TV1, 0);
-      });
-
-      it("does not hold one live, where the state holds no replay", () => {
-        director.focus = FocusAtExiting;
-        start();
-        fake.controller.camera(4, G.Nose, { IsReplayPlaying: false });
-        vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
-
-        expect(switchPos).toHaveBeenCalledExactlyOnceWith(FocusAtExiting, G.TV1, 0);
-      });
-
-      it("does not hold one in a saved replay, whose paused ticks read the flag false", () => {
-        director.focus = FocusAtExiting;
-        fake.controller.replay = { inReplay: true, tickReplayPlaying: true, replayOnlySession: true };
-        start();
-        fake.controller.camera(4, G.Nose, { IsReplayPlaying: false });
-        vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
-
-        expect(switchPos).toHaveBeenCalledExactlyOnceWith(FocusAtExiting, G.TV1, 0);
-      });
-
-      it("does not hold a switch that keeps the car", () => {
-        stateStillInReplay();
-        start();
-        fake.controller.camera(4, G.Nose, { IsReplayPlaying: false });
-        vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
-
-        expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
-      });
-    });
-
-    describe("once the grace has run out but the SDK has not told the leave yet (#1805)", () => {
-      /** The state reads live on wall time; `replay-left` waits for the controller's next poll. */
-      function leaveUntold(): void {
-        fake.controller.replay = {};
-        fake.controller.boundaryPending = true;
-      }
-
-      it("holds a focus switch: the replay's focus is still recorded, and must not go out live", () => {
-        director.focus = FocusAtExiting;
-        leaveUntold();
-        start();
-        landOn(4);
-        vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS * 3);
-
-        expect(switchPos).not.toHaveBeenCalled();
-        expect(switchNum).not.toHaveBeenCalled();
-        expect(logger.debug).toHaveBeenCalledWith(
-          "Auto group: the replay may just have been left, the switch waits for the replay state to settle",
-        );
-      });
-
-      it("names the car once the leave is told and has ended the focus", () => {
-        director.focus = FocusAtExiting;
-        leaveUntold();
-        start();
-        landOn(4);
-
-        // The controller's next poll tells replay-left, which ends the focus.
-        fake.controller.boundaryPending = false;
-        director.focus = null;
-        vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
-
-        expect(switchPos).not.toHaveBeenCalled();
-        expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
-      });
-
-      it("does not hold a switch that keeps the car", () => {
-        leaveUntold();
-        start();
-        landOn(4);
-
-        expect(switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
-      });
     });
 
     it("does not hold one in a saved replay, which has no live to leave for", () => {
@@ -1536,131 +1403,6 @@ describe("auto group under iRacing's director focus (#1656)", () => {
 
         expect(sends()).toEqual([["switchNum", 106, G.TV1, 0]]);
       });
-    });
-  });
-
-  describe("over the SDK's real controller and CameraCommand: a replay left for live (#1805)", () => {
-    /** What the SDK reads; null is a read that missed (a buffer update), which the controller does not step. */
-    let read: TelemetryData | null;
-    let sdkTick: number;
-    let camera: CameraCommand;
-
-    const replayTick = (car: number): TelemetryData =>
-      ({
-        SessionTick: sdkTick++,
-        IsReplayPlaying: true,
-        ReplayFrameNum: 500,
-        ReplayFrameNumEnd: 100,
-        CamCarIdx: car,
-        CamGroupNumber: G.Nose,
-      }) as TelemetryData;
-    const liveTick = (car: number): TelemetryData =>
-      ({
-        SessionTick: sdkTick++,
-        IsReplayPlaying: false,
-        ReplayFrameNum: 0,
-        ReplayFrameNumEnd: 1,
-        CamCarIdx: car,
-        CamGroupNumber: G.Nose,
-      }) as TelemetryData;
-
-    beforeEach(() => {
-      const bundle = createSDK();
-
-      sdkTick = 1;
-      read = replayTick(1);
-      vi.spyOn(bundle.sdk, "connect").mockReturnValue(true);
-      vi.spyOn(bundle.sdk, "isConnected").mockReturnValue(true);
-      vi.spyOn(bundle.sdk, "disconnect").mockImplementation(() => {});
-      vi.spyOn(bundle.sdk, "getTelemetry").mockImplementation(() => read);
-      vi.spyOn(bundle.sdk, "getSessionInfo").mockImplementation(() => sessionInfo() as SessionInfo);
-      camera = bundle.commands.camera;
-      vi.spyOn(camera, "switchPos");
-      vi.spyOn(camera, "switchNum");
-      fake.realController = bundle.controller;
-      fake.realCamera = camera;
-    });
-
-    afterEach(() => {
-      stopAutoGroup();
-    });
-
-    it("a switch whose own read is the first frame after the exit, ahead of the poll, does not send the focus live", () => {
-      // The switch waits in the engine, as behind a jump, and goes out between two polls.
-      engine.state.sendAtOnce = false;
-      start();
-      vi.advanceTimersByTime(TELEMETRY_INTERVAL_MS);
-      camera.focusOnLeader(G.Nose, 0);
-      read = replayTick(1);
-      vi.advanceTimersByTime(90);
-
-      // The director moves the camera to car 4, in the replay; the change settles.
-      read = replayTick(4);
-      vi.advanceTimersByTime(TELEMETRY_INTERVAL_MS + AUTO_GROUP_SETTLE_MS);
-      expect(engine.state.held).toHaveLength(1);
-      vi.mocked(camera.switchPos).mockClear();
-
-      // Left with iRacing's own control: the first live frame is written
-      // between two polls, and the send's own read takes it.
-      vi.advanceTimersByTime(TELEMETRY_INTERVAL_MS / 2);
-      read = liveTick(4);
-      engine.state.held[0].send();
-
-      expect(camera.switchPos).not.toHaveBeenCalled();
-      expect(camera.switchNum).not.toHaveBeenCalled();
-
-      // The polls step the exit, the grace runs out, the leave ends the focus:
-      // the switch that waited names the car.
-      engine.state.sendAtOnce = true;
-      vi.advanceTimersByTime(1_000 + 2 * AUTO_GROUP_SETTLE_MS);
-
-      expect(camera.focusModeInEffect()).toBeNull();
-      expect(camera.switchPos).not.toHaveBeenCalled();
-      expect(camera.switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
-    });
-
-    it("a switch landing between the grace's expiry and the poll that tells the leave does not send the focus live", () => {
-      // The switch waits in the engine, as behind a jump.
-      engine.state.sendAtOnce = false;
-      // In the replay, with Focus on Leader pressed there.
-      start();
-      vi.advanceTimersByTime(TELEMETRY_INTERVAL_MS);
-      camera.focusOnLeader(G.Nose, 0);
-      read = replayTick(1);
-      vi.advanceTimersByTime(90);
-      expect(camera.focusModeInEffect()).toBe(FocusAtLeader);
-
-      // Left with iRacing's own control: the ticks read live, the grace runs.
-      read = liveTick(1);
-      vi.advanceTimersByTime(500);
-
-      // The camera moves to car 4, live, and the change settles inside the grace.
-      read = liveTick(4);
-      vi.advanceTimersByTime(TELEMETRY_INTERVAL_MS + AUTO_GROUP_SETTLE_MS);
-      expect(engine.state.held).toHaveLength(1);
-      vi.mocked(camera.switchPos).mockClear();
-
-      // The plugin's own thread is kept busy past the grace's end, so no poll
-      // has run (a poll tells the leave whether it reads or not, #1759), and
-      // the waiting switch goes out first: the replay state, on wall time,
-      // already reads live, with the replay's focus still recorded.
-      vi.setSystemTime(Date.now() + 1_000);
-      expect(fake.realController).not.toBeNull();
-      engine.state.held[0].send();
-
-      expect(fake.controller.getReplayState).not.toHaveBeenCalled();
-      expect(camera.switchPos).not.toHaveBeenCalled();
-      expect(camera.switchNum).not.toHaveBeenCalled();
-      expect(camera.focusModeInEffect()).toBe(FocusAtLeader);
-
-      // The next poll tells replay-left, which ends the focus, and the switch
-      // that waited names the car.
-      engine.state.sendAtOnce = true;
-      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
-
-      expect(camera.focusModeInEffect()).toBeNull();
-      expect(camera.switchPos).not.toHaveBeenCalled();
-      expect(camera.switchNum).toHaveBeenCalledExactlyOnceWith(104, G.TV1, 0);
     });
   });
 });

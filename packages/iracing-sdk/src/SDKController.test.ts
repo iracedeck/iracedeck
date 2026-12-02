@@ -1,9 +1,6 @@
 import type { ILogger } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
-import { CameraCommand, endFocusAtContextBoundaries } from "./commands/CameraCommand.js";
-import { CameraFocusMode } from "./commands/constants.js";
-import type { INativeSDK } from "./interfaces.js";
 import type { IRacingSDK } from "./IRacingSDK.js";
 import { SDKController, type SimPauseSource, TELEMETRY_INTERVAL_MS, TelemetryCallback } from "./SDKController.js";
 import { REPLAY_EXIT_GRACE_MS, SIM_PAUSE_THRESHOLD_MS } from "./telemetry-features.js";
@@ -1618,71 +1615,35 @@ describe("SDKController context boundaries (#1656)", () => {
         controller.onContextBoundary((boundary, passedAtMs) => moments.push([boundary, passedAtMs]));
       });
 
-      /** The `replay-left` moments alone. */
-      const leaves = (): Array<[string, number]> => moments.filter(([boundary]) => boundary === "replay-left");
-
-      it("a leave as the grace runs out is told with the first read that no longer showed the replay (#1805)", () => {
+      it("a leave as the grace runs out is told with the last replay tick, a second earlier", () => {
         poll(replay(3, 500));
         const lastReplayTick = Date.now();
         poll(tick(4), 120);
 
         expect(moments).toEqual([
           ["replay-entered", lastReplayTick],
-          ["replay-left", lastReplayTick + TELEMETRY_INTERVAL_MS],
+          ["replay-left", lastReplayTick],
         ]);
       });
 
-      it("a blip that shows the replay again starts the interval over: the leave is dated after the last sighting", () => {
+      it("a leave after a seek hold of the plugin's own is told with the hold's end", () => {
         poll(replay(3, 500));
-        poll(tick(4), 30);
-        poll(replay(5, 800));
-        const lastReplayTick = Date.now();
-        poll(tick(6), 120);
-
-        expect(leaves()).toEqual([["replay-left", lastReplayTick + TELEMETRY_INTERVAL_MS]]);
-      });
-
-      it("a leave after a seek hold of the plugin's own is told with the first read after the hold's end", () => {
-        poll(replay(3, 500));
-        // Ends between two polls: the read 5 ms later is the first past it.
-        controller.noteReplaySeekHold({ remainingMs: 2005, maxPastSightingMs: 10_000 });
-        const firstReadAfterHold = Date.now() + 2010;
+        controller.noteReplaySeekHold({ remainingMs: 2000, maxPastSightingMs: 10_000 });
+        const holdEnd = Date.now() + 2000;
         poll(tick(4), 400);
 
-        expect(leaves()).toEqual([["replay-left", firstReadAfterHold]]);
+        expect(moments.filter(([boundary]) => boundary === "replay-left")).toEqual([["replay-left", holdEnd]]);
       });
 
-      it("a hold set after a read already showed no replay moves the leave past that hold", () => {
-        poll(replay(3, 500));
-        poll(tick(4), 5);
-        controller.noteReplaySeekHold({ remainingMs: 500, maxPastSightingMs: 10_000 });
-        const holdEnd = Date.now() + 500;
-        poll(tick(4), 200);
-
-        expect(leaves()).toEqual([["replay-left", holdEnd]]);
-      });
-
-      it("the plugin's own goToEnd is told with the first read that shows it applied, not the time it was sent", () => {
+      it("the plugin's own goToEnd is told with the time it was sent", () => {
         poll(replay(3, 500));
         poll(replay(4, 500));
         controller.noteReplayLeftForLive();
+        const sentAt = Date.now();
         poll(replay(5, 500));
         poll(tick(6));
 
-        expect(leaves()).toEqual([["replay-left", Date.now()]]);
-      });
-
-      it("a saved replay left for a live session is told with the read that found the session changed", () => {
-        vi.mocked(mockSdk.getSessionInfo).mockReturnValue({ WeekendInfo: { SimMode: "replay" } });
-        poll(replay(3, 500));
-        // Paused in the saved replay: the flag reads false for a long while.
-        poll(tick(4), 300);
-        expect(leaves()).toEqual([]);
-
-        vi.mocked(mockSdk.getSessionInfo).mockReturnValue({ WeekendInfo: { SimMode: "full" } });
-        poll(tick(5));
-
-        expect(leaves()).toEqual([["replay-left", Date.now()]]);
+        expect(moments.filter(([boundary]) => boundary === "replay-left")).toEqual([["replay-left", sentAt]]);
       });
 
       it("an enter, a session change and a connection loss are told with the time they were seen", () => {
@@ -1702,139 +1663,6 @@ describe("SDKController context boundaries (#1656)", () => {
       });
     });
 
-    describe("a boundary not told yet (#1805)", () => {
-      it("is pending from the moment the grace runs out until the next fresh read tells the leave", () => {
-        poll(replay(3, 500));
-        expect(controller.replayBoundaryPending()).toBe(false);
-
-        poll(tick(4), 50);
-        expect(controller.replayBoundaryPending()).toBe(false);
-        seen.length = 0;
-
-        // The grace runs out on wall time, between two polls.
-        vi.setSystemTime(Date.now() + 1000);
-        expect(controller.getReplayState().inReplay).toBe(false);
-        expect(boundaries()).toEqual([]);
-        expect(controller.replayBoundaryPending()).toBe(true);
-
-        poll(tick(4));
-        expect(boundaries()).toEqual(["replay-left"]);
-        expect(controller.replayBoundaryPending()).toBe(false);
-      });
-
-      it("is pending after the plugin's own exit to live drops a held replay, until the next read", () => {
-        poll(replay(3, 500));
-        poll(tick(4), 5);
-        seen.length = 0;
-
-        controller.noteReplayLeftForLive();
-        expect(controller.getReplayState().inReplay).toBe(false);
-        expect(controller.replayBoundaryPending()).toBe(true);
-
-        poll(tick(4));
-        expect(boundaries()).toEqual(["replay-left"]);
-        expect(controller.replayBoundaryPending()).toBe(false);
-      });
-
-      it("is never pending live, nor after a connection loss", () => {
-        expect(controller.replayBoundaryPending()).toBe(false);
-
-        poll(replay(3, 500));
-        controller.setReconnectEnabled(false);
-
-        expect(controller.replayBoundaryPending()).toBe(false);
-      });
-    });
-
-    describe("the director focus across an exit to live (#1805)", () => {
-      let camera: CameraCommand;
-
-      beforeEach(() => {
-        const native: INativeSDK = {
-          startup: vi.fn(),
-          shutdown: vi.fn(),
-          isConnected: vi.fn(),
-          getHeader: vi.fn(),
-          getData: vi.fn(),
-          waitForData: vi.fn(),
-          getSessionInfoStr: vi.fn(),
-          getVarHeaderEntry: vi.fn(),
-          varNameToIndex: vi.fn(),
-          broadcastMsg: vi.fn(),
-          sendChatMessage: vi.fn(),
-        };
-
-        camera = new CameraCommand(native);
-        endFocusAtContextBoundaries(camera, controller);
-        poll(replay(3, 500));
-      });
-
-      it("ends a focus sent between the last replay tick and the first read that shows the exit", () => {
-        // Half a poll after the last replay tick: in the replay or live, nobody knows.
-        vi.mocked(mockSdk.getTelemetry).mockReturnValue(tick(4));
-        vi.advanceTimersByTime(TELEMETRY_INTERVAL_MS / 2);
-        camera.focusOnLeader(1, 0);
-        vi.advanceTimersByTime(TELEMETRY_INTERVAL_MS / 2);
-        poll(tick(4), 120);
-
-        expect(boundaries()).toContain("replay-left");
-        expect(camera.focusModeInEffect()).toBeNull();
-      });
-
-      it("keeps a focus sent after a read showed the replay gone: a Focus key pressed live inside the grace", () => {
-        poll(tick(4));
-        vi.advanceTimersByTime(TELEMETRY_INTERVAL_MS / 2);
-        camera.focusOnLeader(1, 0);
-        vi.advanceTimersByTime(TELEMETRY_INTERVAL_MS / 2);
-        poll(tick(4), 120);
-
-        expect(boundaries()).toContain("replay-left");
-        expect(camera.focusModeInEffect()).toBe(CameraFocusMode.FocusAtLeader);
-      });
-
-      it("a subscriber arriving once the grace has run out is handed a read whose leave is untold, and can tell", () => {
-        camera.focusOnLeader(1, 0);
-        poll(tick(4), 50);
-        // The grace runs out between two polls, and a subscriber arrives first.
-        vi.setSystemTime(Date.now() + 1000);
-        vi.mocked(mockSdk.getTelemetry).mockReturnValue(tick(5));
-        let atFirstRead: { focus: CameraFocusMode | null; pending: boolean } | undefined;
-
-        controller.subscribe("late", () => {
-          atFirstRead ??= { focus: camera.focusModeInEffect(), pending: controller.replayBoundaryPending() };
-        });
-
-        // Its read steps nothing (#1759): the focus stands, and the leave reads as pending.
-        expect(atFirstRead).toEqual({ focus: CameraFocusMode.FocusAtLeader, pending: true });
-
-        // The next poll tells the leave, whether it reads or not.
-        poll(null);
-        expect(camera.focusModeInEffect()).toBeNull();
-        expect(controller.replayBoundaryPending()).toBe(false);
-      });
-
-      it("a null poll that commits the return after a seek hold no read outlasted tells it with its own time", () => {
-        const moments: number[] = [];
-
-        controller.onContextBoundary((boundary, passedAtMs) => {
-          if (boundary === "replay-left") moments.push(passedAtMs);
-        });
-        // One read without the replay, then a hold of the plugin's own, then
-        // nothing but null reads: no read came after the hold's end.
-        poll(tick(4));
-        controller.noteReplaySeekHold({ remainingMs: 500, maxPastSightingMs: 10_000 });
-        vi.mocked(mockSdk.getTelemetry).mockReturnValue(null);
-        vi.advanceTimersByTime(1000);
-        camera.focusOnLeader(1, 0);
-        poll(null, 60);
-
-        // The grace ran out 1500 ms after the hold was set, on a null poll.
-        expect(moments).toHaveLength(1);
-        expect(moments[0]).toBeGreaterThan(Date.now() - 600);
-        expect(camera.focusModeInEffect()).toBeNull();
-      });
-    });
-
     it("a replay open at a disconnect is no leave of its own: the connection loss covers it", () => {
       poll(replay(3, 500));
       seen.length = 0;
@@ -1842,92 +1670,6 @@ describe("SDKController context boundaries (#1656)", () => {
       controller.setReconnectEnabled(false);
 
       expect(boundaries()).toEqual(["connection-lost"]);
-    });
-  });
-
-  describe("subscribe's own first read steps nothing (#1759), and the next poll tells what it crossed (#1805)", () => {
-    beforeEach(() => {
-      vi.mocked(mockSdk.getTelemetry).mockReturnValue(tick(1, { SessionNum: 0 }));
-      listen();
-      subscribe();
-      poll(tick(2, { SessionNum: 0 }));
-      seen.length = 0;
-    });
-
-    /** Subscribes a second subscriber, recorded as `late:tick` / `late:null`. */
-    function subscribeLate(): void {
-      controller.subscribe("late", (telemetry) => seen.push(telemetry === null ? "late:null" : "late:tick"));
-    }
-
-    it("a session change it shows is told on the next poll, which read nothing, before any subscriber hears that poll", () => {
-      vi.mocked(mockSdk.getTelemetry).mockReturnValue(tick(3, { SessionNum: 1 }));
-      subscribeLate();
-
-      expect(seen).toEqual(["late:tick"]);
-
-      // It took the buffer: the poll reads null and processes it as its own.
-      poll(null);
-      expect(seen).toEqual(["late:tick", "session-changed", "sub:tick", "late:tick"]);
-
-      // The poll that reads the same session next tells it no second time.
-      poll(tick(4, { SessionNum: 1 }));
-      expect(seen.filter((entry) => entry === "session-changed")).toHaveLength(1);
-    });
-
-    it("a replay left whose grace ran out since the last poll is pending at that read, and told on the next poll", () => {
-      poll(tick(3, { IsReplayPlaying: true, ReplayFrameNum: 500, ReplayFrameNumEnd: 100 }));
-      poll(tick(4), 5);
-      seen.length = 0;
-      vi.setSystemTime(Date.now() + 1000);
-      vi.mocked(mockSdk.getTelemetry).mockReturnValue(tick(5));
-
-      subscribeLate();
-
-      expect(seen).toEqual(["late:tick"]);
-      expect(controller.replayBoundaryPending()).toBe(true);
-
-      poll(null);
-
-      expect(seen.slice(0, 2)).toEqual(["late:tick", "replay-left"]);
-      expect(controller.replayBoundaryPending()).toBe(false);
-    });
-
-    it("is not stepped with no telemetry, nor before the controller holds a connection", () => {
-      vi.mocked(mockSdk.getTelemetry).mockReturnValue(null);
-      subscribeLate();
-      expect(seen).toEqual(["late:null"]);
-
-      // A fresh controller whose connect fails: the SDK still hands out a read.
-      const offline = createMockSDK();
-      vi.mocked(offline.connect).mockReturnValue(false);
-      vi.mocked(offline.isConnected).mockReturnValue(false);
-      vi.mocked(offline.getTelemetry).mockReturnValue(
-        tick(1, { IsReplayPlaying: true, ReplayFrameNum: 500, ReplayFrameNumEnd: 100 }),
-      );
-      const unconnected = new SDKController(offline);
-      const told: string[] = [];
-
-      unconnected.onContextBoundary((boundary) => told.push(boundary));
-      unconnected.subscribe("sub", () => {});
-
-      expect(told).toEqual([]);
-      expect(unconnected.getReplayState().inReplay).toBe(false);
-      unconnected.unsubscribe("sub");
-    });
-
-    it('under "rethrow", a boundary listener cannot throw out of subscribe: that read tells no boundary', () => {
-      const rethrowing = new SDKController(mockSdk, createRecordingLogger().logger, { onSubscriberError: "rethrow" });
-      const heard = vi.fn();
-
-      vi.mocked(mockSdk.getTelemetry).mockReturnValue(tick(1, { SessionNum: 0 }));
-      rethrowing.subscribe("first", () => {});
-      rethrowing.onContextBoundary(() => {
-        throw new Error("listener failed");
-      });
-      vi.mocked(mockSdk.getTelemetry).mockReturnValue(tick(2, { SessionNum: 1 }));
-
-      expect(() => rethrowing.subscribe("second", heard)).not.toThrow();
-      expect(heard).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -2723,9 +2465,7 @@ describe("SDKController pause state (#1759)", () => {
 
         expect(returnedAt - sightedAt).toBe(REPLAY_EXIT_GRACE_MS);
         expect(seen).toEqual(["replay-left", "sub:4"]);
-        // Dated at the first read that no longer showed the garage, the one
-        // poll after the last that did (#1805), not at that sighting.
-        expect(moments).toEqual([["replay-left", sightedAt + TELEMETRY_INTERVAL_MS]]);
+        expect(moments).toEqual([["replay-left", sightedAt]]);
         expect(views).toEqual([false]);
         expect(controller.getPauseState()).toEqual({
           paused: false,
@@ -2750,7 +2490,7 @@ describe("SDKController pause state (#1759)", () => {
         returnFromTheGarage();
         poll(null, GRACE_POLLS - 1);
         const returnedAt = Date.now();
-        expect(moments).toEqual([["replay-left", sightedAt + TELEMETRY_INTERVAL_MS]]);
+        expect(moments).toEqual([["replay-left", sightedAt]]);
 
         poll(live(4), 20);
         poll(null, POLLS_TO_PAUSE - 21);
@@ -2760,7 +2500,7 @@ describe("SDKController pause state (#1759)", () => {
 
         expect(pauses()).toEqual(["pause:true"]);
         expect(Date.now() - returnedAt).toBe(SIM_PAUSE_THRESHOLD_MS);
-        expect(moments).toEqual([["replay-left", sightedAt + TELEMETRY_INTERVAL_MS]]);
+        expect(moments).toEqual([["replay-left", sightedAt]]);
       });
 
       it("commits a return the plugin's own goToEnd made on the next null poll, told with the time it was sent", () => {
@@ -2778,7 +2518,7 @@ describe("SDKController pause state (#1759)", () => {
       it("a seek hold after that return revives no replay: the commit drops the sighting, as a step past the grace does", () => {
         returnFromTheGarage();
         poll(null, GRACE_POLLS - 1);
-        expect(moments).toEqual([["replay-left", sightedAt + TELEMETRY_INTERVAL_MS]]);
+        expect(moments).toEqual([["replay-left", sightedAt]]);
         views.length = 0;
 
         controller.noteReplaySeekHold({ remainingMs: 2000, maxPastSightingMs: 60_000 });
@@ -2786,7 +2526,7 @@ describe("SDKController pause state (#1759)", () => {
         expect(controller.getReplayState().inReplay).toBe(false);
         poll(null);
         poll(live(4));
-        expect(moments).toEqual([["replay-left", sightedAt + TELEMETRY_INTERVAL_MS]]);
+        expect(moments).toEqual([["replay-left", sightedAt]]);
         expect(views.every((inReplay) => !inReplay)).toBe(true);
       });
 
