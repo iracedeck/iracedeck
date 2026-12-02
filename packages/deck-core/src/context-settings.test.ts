@@ -600,7 +600,10 @@ describe("ContextSettings", () => {
       const appeared = event(action, { mode: "a" }, () => overtaken);
 
       settings.appear(appeared);
-      await settings.update(appeared, (s) => ({ ...s, first: 1 }));
+      // Another event writes first, one without a probe: a write that moved the
+      // record's probe to its own event's would leave none, and the second write
+      // would not park.
+      await settings.update(event(action, {}), (s) => ({ ...s, first: 1 }));
       overtaken = true;
       await settings.update(appeared, (s) => ({ ...s, second: 2 }));
 
