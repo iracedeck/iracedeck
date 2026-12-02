@@ -10,8 +10,11 @@
  * - the global-settings listener, on every settings arrival, since
  *   `_warnings` is run-scoped and every producer re-asserts within the run;
  * - {@link NativeAddonWarnings.setOnSettle}, once, when the diagnosis settles,
- *   so the banner does not wait for the next arrival. `setWarning` skips an
- *   identical record, so the two never write twice.
+ *   so the banner does not wait for the next arrival.
+ *
+ * Both go through {@link raiseNativeAddonWarnings}: one block can fail several
+ * components, and a write per banner would each be a full persist and fan-out.
+ * It skips records already set, so the two never write twice.
  *
  * The settle write may land before the settings store is ready. That is safe:
  * `updateGlobalSettings` records a write made before ready as an early write,
@@ -23,10 +26,23 @@
  */
 import type { PiWarning } from "@iracedeck/app-constants";
 import type { ILogger } from "@iracedeck/logger";
-import { setWarning } from "@iracedeck/settings";
+import { reconcileWarnings } from "@iracedeck/settings";
 
 import { evaluateNativeAddonWarnings, type NativeAddonStatuses, type NativeLoadCauses } from "../../native-addons.js";
 import { type NativeLoadDiagnosis, whenNativeLoadDiagnosed } from "../../native-load-cause.js";
+
+/**
+ * Raise the banners in one write, whatever their number. Set-only: the scope is
+ * the ids being raised, so a component that loaded clears nothing.
+ */
+export function raiseNativeAddonWarnings(warnings: readonly PiWarning[]): void {
+  if (warnings.length === 0) return;
+
+  reconcileWarnings(
+    warnings.map(({ id }) => id),
+    warnings,
+  );
+}
 
 export interface NativeAddonWarnings {
   /** The banners for the failed loads: none while the diagnosis is out, none when nothing failed. */
@@ -63,7 +79,7 @@ export function createNativeAddonWarnings({
       whenNativeLoadDiagnosed(
         diagnosis,
         (causes) => {
-          for (const warning of evaluate(causes)) setWarning(warning.id, warning.level, warning.message);
+          raiseNativeAddonWarnings(evaluate(causes));
         },
         (err) => createLogger().error(`Could not raise the native components' banners: ${err}`),
       );

@@ -5,10 +5,11 @@
  * every producer owes again within a run.
  */
 import type { PiWarning } from "@iracedeck/app-constants";
-import { type GlobalSettings, migrateRaceEngineerVoiceId, setWarning } from "@iracedeck/settings";
+import { type GlobalSettings, migrateRaceEngineerVoiceId } from "@iracedeck/settings";
 
 import type { VoicePacks } from "../../types.js";
 import type { AudioDeviceSync } from "./audio-devices.js";
+import { raiseNativeAddonWarnings } from "./native-addon-warnings.js";
 import type { StoreReadyStep } from "./store-ready.js";
 
 /** The voice-pack phase's three deduped run-scoped pushes, in the order both listeners make them. */
@@ -48,11 +49,11 @@ export function createSettingsListener({
     voicePacks.reassertVoiceScriptWarning();
 
     // A failed native load is fixed for the run, but `_warnings` is run-scoped and
-    // every producer re-asserts within it (#1373). `setWarning` skips a record that
-    // is already identical, so this is free after the first arrival. Set-only: a
+    // every producer re-asserts within it (#1373). They go in one write, skipped when
+    // every record is already set, so this is free after the first arrival. Set-only: a
     // native, mock or disabled load raises nothing and clears nothing, and nor
     // does a failure whose cause is still being diagnosed (#1694).
-    for (const warning of nativeAddonWarnings()) setWarning(warning.id, warning.level, warning.message);
+    raiseNativeAddonWarnings(nativeAddonWarnings());
 
     audioDevices.applySaved(settings.audioOutputDevice);
   };

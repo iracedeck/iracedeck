@@ -1,3 +1,4 @@
+import type { PiWarning } from "@iracedeck/app-constants";
 import { VERSION_CHECK_STARTUP_GRACE_MS } from "@iracedeck/app-updates";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -260,9 +261,11 @@ describe("initSettings", () => {
       implement("getNativeLoadStatus", () => queue.shift());
     }
 
-    function recordSetWarning(): unknown[][] {
+    function recordBanners(): unknown[][] {
       const calls: unknown[][] = [];
-      implement("setWarning", (...args) => calls.push(args));
+      implement("reconcileWarnings", (_scope, warnings) => {
+        for (const w of warnings as PiWarning[]) calls.push([w.id, w.level, w.message]);
+      });
 
       return calls;
     }
@@ -282,9 +285,11 @@ describe("initSettings", () => {
       const { core, listeners, voicePacks } = boot();
       await settled(core);
       vi.spyOn(voicePacks, "reassertVoiceScriptWarning").mockImplementation(() => order.push("voice-script"));
-      implement("setWarning", (...args) => {
-        calls.push(args);
-        order.push(String(args[0]));
+      implement("reconcileWarnings", (_scope, warnings) => {
+        for (const w of warnings as PiWarning[]) {
+          calls.push([w.id, w.level, w.message]);
+          order.push(w.id);
+        }
       });
 
       listeners.at(-1)?.({});
@@ -306,7 +311,7 @@ describe("initSettings", () => {
       implementLoadStatuses({ kind: "native" }, { kind: "load-failed", error: "b" });
       const { core, listeners } = boot();
       await settled(core);
-      const calls = recordSetWarning();
+      const calls = recordBanners();
 
       listeners.at(-1)?.({});
 
@@ -316,7 +321,7 @@ describe("initSettings", () => {
     it("raises nothing on an arrival while the diagnosis is out", () => {
       implementLoadStatuses({ kind: "load-failed", error: "a" }, { kind: "native" });
       implement("readSmartAppControlState", () => new Promise(() => undefined));
-      const calls = recordSetWarning();
+      const calls = recordBanners();
       const { listeners } = boot();
       callLog.length = 0;
 
@@ -331,7 +336,7 @@ describe("initSettings", () => {
       implementLoadStatuses({ kind: "load-failed", error: "Zugriff verweigert" }, { kind: "native" });
       implement("getResvgLoadStatus", () => ({ kind: "load-failed", error: "error: 4551" }));
       implement("readSmartAppControlState", async () => "enforcing");
-      const calls = recordSetWarning();
+      const calls = recordBanners();
       const { core, listeners } = boot();
 
       expect(calls).toEqual([]);
@@ -349,7 +354,7 @@ describe("initSettings", () => {
 
     it("raises nothing and clears nothing for a native or mock load", async () => {
       implementLoadStatuses({ kind: "native" }, { kind: "mock", reason: "forced" });
-      const calls = recordSetWarning();
+      const calls = recordBanners();
       const { core, listeners } = boot();
       await settled(core);
       callLog.length = 0;

@@ -48,8 +48,7 @@ describe("the settings phase's listeners (#1377)", () => {
         "voicePacks.push.packList",
         "migrateRaceEngineerVoiceId",
         "voicePacks.reassertVoiceScriptWarning",
-        "setWarning",
-        "setWarning",
+        "reconcileWarnings",
         "audioDevices.applySaved",
       ]);
     });
@@ -57,7 +56,9 @@ describe("the settings phase's listeners (#1377)", () => {
     it("sets each native addon banner as computed, and the saved device from the arrival", () => {
       const banners: unknown[][] = [];
       const saved: unknown[] = [];
-      implement("setWarning", (...args) => banners.push(args));
+      implement("reconcileWarnings", (_scope, warnings) => {
+        for (const w of warnings as PiWarning[]) banners.push([w.id, w.level, w.message]);
+      });
       implement("audioDevices.applySaved", (value) => saved.push(value));
       const listener = listen();
 
@@ -75,7 +76,9 @@ describe("the settings phase's listeners (#1377)", () => {
 
     it("reads the banners at each arrival, so one the diagnosis settles later is set from then on (#1694)", () => {
       const banners: unknown[][] = [];
-      implement("setWarning", (...args) => banners.push(args));
+      implement("reconcileWarnings", (_scope, warnings) => {
+        for (const w of warnings as PiWarning[]) banners.push([w.id, w.level, w.message]);
+      });
       let current: readonly PiWarning[] = [];
       const listener = createSettingsListener({
         audioDevices: stub("audioDevices"),
@@ -95,7 +98,7 @@ describe("the settings phase's listeners (#1377)", () => {
     it("sets no banner when every addon loaded", () => {
       listen([])(GlobalSettingsSchema.parse({}));
 
-      expect(callLog).not.toContain("setWarning");
+      expect(callLog).not.toContain("reconcileWarnings");
       // Positive control: the tail still ran.
       expect(callLog.at(-1)).toBe("audioDevices.applySaved");
     });

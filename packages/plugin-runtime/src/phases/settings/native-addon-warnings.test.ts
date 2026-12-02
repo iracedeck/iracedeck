@@ -1,3 +1,4 @@
+import type { PiWarning } from "@iracedeck/app-constants";
 import { silentLogger } from "@iracedeck/logger";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -67,7 +68,12 @@ describe("createNativeAddonWarnings (#1373, #1694)", () => {
 
   it("sets each banner once the diagnosis settles, not before", async () => {
     const banners: unknown[][] = [];
-    implement("setWarning", (...args) => banners.push(args));
+    const scopes: unknown[] = [];
+    implement("reconcileWarnings", (scope, warnings) => {
+      scopes.push(scope);
+
+      for (const w of warnings as PiWarning[]) banners.push([w.id, w.level]);
+    });
     const { diagnosis, settle } = pendingDiagnosis();
 
     createNativeAddonWarnings({ statuses: FAILED, diagnosis, createLogger: () => silentLogger }).setOnSettle();
@@ -76,10 +82,12 @@ describe("createNativeAddonWarnings (#1373, #1694)", () => {
 
     await settle({ iracing: "application-control", rasterizer: "application-control" });
 
-    expect(banners.map(([id, level]) => [id, level])).toEqual([
+    expect(banners).toEqual([
       ["native-addon-iracing", "error"],
       ["native-addon-rasterizer", "error"],
     ]);
+    // One write for both, scoped to the ids raised: the audio id is not in it, so it is never cleared.
+    expect(scopes).toEqual([["native-addon-iracing", "native-addon-rasterizer"]]);
   });
 
   it("sets nothing on a healthy start", async () => {
@@ -92,11 +100,11 @@ describe("createNativeAddonWarnings (#1373, #1694)", () => {
     }).setOnSettle();
     await settle({});
 
-    expect(callLog).not.toContain("setWarning");
+    expect(callLog).not.toContain("reconcileWarnings");
   });
 
   it("logs a failed write instead of throwing it, and makes the logger only then", async () => {
-    implement("setWarning", () => {
+    implement("reconcileWarnings", () => {
       throw new Error("store broke");
     });
     const errors: string[] = [];
