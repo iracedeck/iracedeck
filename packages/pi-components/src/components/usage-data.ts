@@ -156,6 +156,18 @@ export class UsageData extends HTMLElement {
   private confirming = false;
   private container: HTMLDivElement | null = null;
 
+  // A host may keep a navigated-away page alive with this element still in it
+  // (#903): `pagehide` is then the only sign to stop on.
+  private pageHidden = false;
+  private readonly onPageHide = (): void => {
+    this.pageHidden = true;
+    this.stopPolling();
+  };
+  private readonly onPageShow = (): void => {
+    this.pageHidden = false;
+    this.resume();
+  };
+
   connectedCallback(): void {
     if (this.initialized) {
       // Removed before the page was parsed, the element's one start found it
@@ -182,6 +194,12 @@ export class UsageData extends HTMLElement {
   }
 
   disconnectedCallback(): void {
+    window.removeEventListener("pagehide", this.onPageHide);
+    window.removeEventListener("pageshow", this.onPageShow);
+    this.stopPolling();
+  }
+
+  private stopPolling(): void {
     if (this.timer !== undefined) clearInterval(this.timer);
 
     this.timer = undefined;
@@ -209,7 +227,13 @@ export class UsageData extends HTMLElement {
 
   /** (Re)arm the poll and ask at once; a no-op until {@link start} has run. */
   private resume(): void {
-    if (!this.container || this.timer !== undefined) return;
+    if (!this.container) return;
+
+    // A listener already there is not added twice.
+    window.addEventListener("pagehide", this.onPageHide);
+    window.addEventListener("pageshow", this.onPageShow);
+
+    if (this.pageHidden || this.timer !== undefined) return;
 
     this.timer = setInterval(() => void this.load(), PREVIEW_POLL_MS);
     void this.load();

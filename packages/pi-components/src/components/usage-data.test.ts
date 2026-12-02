@@ -432,6 +432,28 @@ describe("ird-usage-data", () => {
       });
     });
 
+    it("stops on pagehide, starts again on pageshow, and answers neither once removed", async () => {
+      vi.useFakeTimers();
+      const el = document.createElement("ird-usage-data");
+      document.body.appendChild(el);
+      await vi.advanceTimersByTimeAsync(0);
+
+      window.dispatchEvent(new Event("pagehide"));
+      fetchMock.mockClear();
+      await vi.advanceTimersByTimeAsync(PREVIEW_POLL_MS * 3);
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      window.dispatchEvent(new Event("pageshow"));
+      await vi.advanceTimersByTimeAsync(PREVIEW_POLL_MS);
+      expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(2);
+
+      el.remove();
+      fetchMock.mockClear();
+      window.dispatchEvent(new Event("pageshow"));
+      await vi.advanceTimersByTimeAsync(PREVIEW_POLL_MS * 2);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
     it("stops polling once removed", async () => {
       vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
       const el = await mount();

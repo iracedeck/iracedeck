@@ -185,6 +185,19 @@ describe("ird-usage-ask", () => {
       expect(el.textContent).toBe("Thanks. Usage data is on; see or change it under General → Usage data.");
     });
 
+    it("its thanks goes when sharing is turned off again, and the question does not come back", async () => {
+      const el = await mount();
+
+      push({ usageDataEnabled: true });
+      push({ usageDataEnabled: true, somethingElse: 1 });
+      expect(el.querySelector(".ird-usage-ask-done")).not.toBeNull();
+
+      push({ usageDataEnabled: false });
+
+      expect(el.querySelector(".ird-usage-ask-done")).toBeNull();
+      expect(byClass(el, "ird-usage-ask-yes")).toBeNull();
+    });
+
     it("No sends only that it was shown, enables nothing and goes for good", async () => {
       const el = await mount();
       send.mockClear();

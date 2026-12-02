@@ -158,6 +158,9 @@ export class UsageAsk extends HTMLElement {
     } else if (this.phase === "asking" && enabled) {
       // Yes landed (or the toggle below was ticked): say so where the question was.
       this.phase = "thanks";
+    } else if (this.phase === "thanks" && !enabled) {
+      // Turned off again below: the thanks says it is on. Not asked twice.
+      this.phase = "hidden";
     }
 
     // Only a change of phase repaints. A push that leaves the card asking (the
