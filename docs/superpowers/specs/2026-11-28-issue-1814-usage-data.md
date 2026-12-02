@@ -194,7 +194,7 @@ A path-scoped rule, `.claude/rules/usage-data.md`, states the type rule for whoe
 
 A UUID v4 from `crypto.randomUUID()`, derived from nothing about the user, the machine or the iRacing account. Minted on the first opt-in, never before.
 
-**Retired IDs (author's call).** An ID stops being used on opt-out, "Reset my ID" and "Delete my data"; the first two move it to a local `retiredIds` list (at most 10, each dropped 25 months after retirement, when the server's copy has expired anyway) for one purpose only: "Delete my data" erases every ID this install still remembers, so resetting or opting out never strands data the user can no longer delete. A retired ID is never sent with a report again, and the next opt-in or reset mints a new one, so a re-opt-in is not linked to the old rows.
+**Retired IDs (author's call).** An ID stops being used on opt-out, "Reset my ID" and "Delete my data"; the first two move it to a local `retiredIds` list (each dropped 25 months after retirement, when the server's copy has expired anyway; amended 2026-12-02: no count cap, since an eleventh reset stranded the oldest ID's rows and the Privacy page promises that Delete my data erases every ID) for one purpose only: "Delete my data" erases every ID this install still remembers, so resetting or opting out never strands data the user can no longer delete. A retired ID is never sent with a report again, and the next opt-in or reset mints a new one, so a re-opt-in is not linked to the old rows.
 
 Each deck host's plugin keeps its own usage file (section 5.2), so a PC running two hosts is two installs. Accepted and stated.
 
@@ -343,7 +343,7 @@ The accordion says what is pending: "Deletion requested: it will be sent when ir
 | `UsageSources` member | Filled by `initUsageData` from |
 | --- | --- |
 | `build` | `readBuildInfo(adapter)` |
-| `nativeAddons` | `Core.nativeAddons` kinds, plus the rasterizer's from `initInput`'s outcome; `blocked` from #1694's cause, mapped in `usageNativeAddons()` by whichever of #1694 and #1814 merges second |
+| `nativeAddons` | `Core.nativeAddons` kinds, the rasterizer's included, with #1694's `Core.nativeLoadDiagnosis` causes (amended 2026-12-02): a load failed by `application-control` is `blocked`, another failed load and a cause not settled yet are `load-failed`, mapped in `usageNativeAddons()`. A simulated block is left out, its banner too. `UsageSources.nativeAddons()` is a function read at seal, because causes settle late; `raisedWarnings()` beside it counts once, at start, the banners raised before the client listens |
 | `bindingKeys` | `iracing-actions`' `key-bindings.json` list |
 | `classifyVoice()` | the voice-pack service and catalog: `<pack>::<voice>`, `custom` or `none` |
 | `calloutIds`, `onCalloutStarted` | the registered catalog's contract ids and the scenario engine's observer |
@@ -361,12 +361,13 @@ A new phase, `initUsageData(core, sim, voicePacks)`, between `initRaceEngineer` 
 | `usageDataEnabled` | Schema field, `union(boolean, string)` → boolean, `.default(false).catch(false)` (#896) | The toggle |
 | `_usageDataAskedVersion` | Durable passthrough | The plugin version at which the user was asked; a version, never `true` (#1047, #1061) |
 | `_usageDataConsentScope` | Durable passthrough | The `USAGE_DATA_SCOPE` (`usage-data`) the user consented under |
+| `_usageDataOptOutPending` | Durable passthrough (amended 2026-12-02) | `true` while an opt-out is owed: sharing was turned off when the usage file could not be read or written, so the ID and queue could not be retired yet; applied at the next start that can, then removed |
 
-Named after `profileAutoSwitchEnabled` / `updateCheck` and `_firstRunVersion` (author's call); the names are `app-constants` constants the page and the plugin share, held equal to the schema by a test, as `PROFILE_AUTO_SWITCH_ENABLED_KEY` is. Neither passthrough key is run-scoped, and neither is kept by `readSettingsForSnapshot`.
+Named after `profileAutoSwitchEnabled` / `updateCheck` and `_firstRunVersion` (author's call); the names are `app-constants` constants the page and the plugin share, held equal to the schema by a test, as `PROFILE_AUTO_SWITCH_ENABLED_KEY` is. None of the passthrough keys is run-scoped, and none is kept by `readSettingsForSnapshot`.
 
 **The asked marker is stamped by the plugin, never the page:** whenever `usageDataEnabled` changes (toggle, Getting Started button, ask card), when the ask card reports that it was shown, and when the first-run check opened Getting Started. For the last, `runFirstRunCheck` reports its outcome rather than a bare "consumed" boolean, and the store-ready step stamps the marker after a successful open: a fresh install's Getting Started block is its ask, so nobody is asked twice.
 
-**The consent scope (author's call).** `USAGE_DATA_SCOPE` is 1 today. Adding a value to an existing field (a new action, a new setting, a new callout) is within the scope; a new category of data (a new report kind, a new kind of fact about the machine or the user) raises it. A build whose scope is higher than the stored one treats the stored consent as not given: it writes `usageDataEnabled = false`, clears the asked marker and so asks again on the next window open, saying what is new. That is the GDPR answer to "consent was for what was described at the time", decided now so that nobody widens collection under an old yes. The scope is stamped on every opt-in, whatever state the client is in; sharing that is on with no stored scope at all (a missed stamp) counts as a yes given now, while a stored scope lower than the build's still re-asks.
+**The consent scope (author's call).** `USAGE_DATA_SCOPE` is 1 today. Adding a value to an existing field (a new action, a new setting, a new callout) is within the scope; a new category of data (a new report kind, a new kind of fact about the machine or the user) raises it. A build whose scope is higher than the stored one treats the stored consent as not given: it writes `usageDataEnabled = false`, clears the asked marker and so asks again on the next window open, saying what is new. That is the GDPR answer to "consent was for what was described at the time", decided now so that nobody widens collection under an old yes. The scope is stamped on every opt-in, whatever state the client is in, and is this build's even over a higher one a newer build stored; sharing that is on with no stored scope at all (a missed stamp) counts as a yes given now, while a stored scope lower than the build's still re-asks.
 
 #### 6.2 Settings → General: the Usage data accordion
 
@@ -446,7 +447,7 @@ The function logs one line per request at most: the outcome and counts, never a 
 
 ### 9. BigQuery
 
-Dataset `usage` in `europe-west1`, `max_time_travel_hours = 48`; DDL committed in `packages/usage-endpoint/bigquery/` and applied by the maintainer with `bq` (author's call: the CI deploy identity never needs dataset-admin rights). Writes through the Storage Write API default stream.
+Dataset `usage` in `europe-west1`, `max_time_travel_hours = 48`; DDL committed in `packages/usage-endpoint/bigquery/` and applied by the maintainer with `bq query --location=europe-west1` (without the location the command can fail on an empty project; author's call: the CI deploy identity never needs dataset-admin rights). Writes through the Storage Write API default stream.
 
 | Table | Partitioned by | Clustered by | Expiry | Notes |
 | --- | --- | --- | --- | --- |
