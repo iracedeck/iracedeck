@@ -70,9 +70,9 @@
  * - **A focus switch's echo is no trigger.** A car change within
  *   {@link AUTO_GROUP_FOCUS_ECHO_MS} after the run's own
  *   `switchPos(<focus>, group, 0)` went out, with the focus still in effect,
- *   is recorded as the new car and arms nothing: if iRacing re-picks the car
- *   on that switch (measured not to under Most Exciting, unmeasured under
- *   Leader and Incident), it would otherwise retrigger the run every settle
+ *   is recorded as the new car and arms nothing: iRacing can move the camera
+ *   to another car on that switch (measured under Leader; measured not to
+ *   under Most Exciting), which would otherwise retrigger the run every settle
  *   time. A user's switch to a car in that second ends the focus, so it still
  *   triggers.
  * - **An unsettled replay exit holds a focus switch.** While the replay
@@ -83,6 +83,11 @@
  *   the same car change: a focus sent in the replay must not turn the
  *   director on live, and naming the car would stop a director still
  *   choosing in the replay.
+ * - **One monotonic clock** (#1805). Every time the run keeps (a read, a car
+ *   change, its focus switch) is `performance.now()`, so a wall-clock step
+ *   cannot stretch the echo window or misdate a trigger. Nothing here is
+ *   compared with a time of the SDK's, which are on `Date.now()`: the waiter
+ *   is given ages, and the replay state is asked for as of now.
  */
 import { getCommands, getController } from "@iracedeck/deck-iracing";
 import {
@@ -165,18 +170,18 @@ interface Run {
   lastCar: number | null;
   /** The name of the group picked last, for In order. */
   lastPicked: string | null;
-  /** When (`Date.now()`) the car change that armed the timer last was seen; null before the first. */
+  /** When ({@link now}) the car change that armed the timer last was seen; null before the first. */
   changedAt: number | null;
   /**
-   * The earliest that car change can have been (`Date.now()`): the last tick
+   * The earliest that car change can have been ({@link now}): the last tick
    * or fresh read that still showed the old car, whichever saw the change;
    * null before the first.
    */
   changedSince: number | null;
-  /** When (`Date.now()`) a tick or fresh read last showed a car; null until the first. */
+  /** When ({@link now}) a tick or fresh read last showed a car; null until the first. */
   lastSeenAt: number | null;
   /**
-   * When (`Date.now()`) the run last sent its switch as
+   * When ({@link now}) the run last sent its switch as
    * `switchPos(<focus>, group, 0)`; null until it does. A car change inside
    * {@link AUTO_GROUP_FOCUS_ECHO_MS} after it is that switch's echo.
    */
@@ -402,7 +407,7 @@ function observe(telemetry: TelemetryData | null): void {
 
   if (typeof car !== "number" || !Number.isInteger(car) || car < 0) return;
 
-  const at = Date.now();
+  const at = now();
   const previousSeenAt = run.lastSeenAt;
 
   run.lastSeenAt = at;
@@ -421,7 +426,7 @@ function observe(telemetry: TelemetryData | null): void {
 
   if (isFocusEcho(run, at)) {
     run.logger.debug(
-      `Auto group: car ${previousCar} -> ${car} ${at - (run.focusSentAt ?? at)} ms after its own focus switch, taken as that switch's echo, nothing armed`,
+      `Auto group: car ${previousCar} -> ${car} ${Math.round(at - (run.focusSentAt ?? at))} ms after its own focus switch, taken as that switch's echo, nothing armed`,
     );
 
     return;
@@ -607,15 +612,24 @@ function sendAuto(run: Run, trigger: number, car: number): void {
 
   if (success) run.lastPicked = target.groupName;
 
-  if (success && "focus" in keep) run.focusSentAt = Date.now();
+  if (success && "focus" in keep) run.focusSentAt = now();
 
   run.logger.info(success ? "Camera group switched automatically" : "Automatic camera group switch failed");
   run.logger.debug(`Result: ${success}, ${sent}, group: ${target.groupNum} (${target.groupName}), pick: ${run.pick}`);
 }
 
-/** How long ago (`Date.now()`) `at` was, never negative; undefined for no time. */
+/**
+ * The run's clock, in milliseconds: monotonic (#1805), so a wall-clock step
+ * while a run is on moves none of its windows or ages. Every time the run
+ * keeps is read here and compared only with another read here.
+ */
+function now(): number {
+  return performance.now();
+}
+
+/** How long ago ({@link now}) `at` was, never negative; undefined for no time. */
 function msAgo(at: number | null): number | undefined {
-  return at === null ? undefined : Math.max(0, Date.now() - at);
+  return at === null ? undefined : Math.max(0, now() - at);
 }
 
 function describeError(err: unknown): string {

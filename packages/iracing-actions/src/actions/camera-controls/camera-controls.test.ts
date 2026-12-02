@@ -5486,7 +5486,9 @@ describe("Auto Group on Car Change key (#1656)", () => {
 
       await press(action, ctx);
 
+      // Neither form: under a director focus the automation sends switchPos (#1805).
       expect(mockCamera.switchNum).not.toHaveBeenCalled();
+      expect(mockCamera.switchPos).not.toHaveBeenCalled();
     });
   });
 
@@ -5802,6 +5804,7 @@ describe("Auto Group on Car Change key (#1656)", () => {
       expect(keyState(action, "ag-1")).toBe("na");
       expect(vi.mocked(deckCore.resolveBorderSettings).mock.calls.at(-1)?.[3]).toBe(borderColorForState("na"));
       expect(mockCamera.switchNum).not.toHaveBeenCalled();
+      expect(mockCamera.switchPos).not.toHaveBeenCalled();
 
       await press(action, ctx);
 

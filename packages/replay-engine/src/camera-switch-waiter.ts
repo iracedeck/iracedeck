@@ -300,35 +300,45 @@ function droppedOf(options: CameraSwitchOptions): string {
   return yieldsOf(options) ? "automatic switch dropped" : "tap dropped";
 }
 
-/** Where on the engine clock a yielding switch's trigger was, from its `triggeredMsAgo`; null when it gave none. */
-function triggeredAtOf(options: CameraSwitchOptions): number | null {
+/** How long before the request a yielding switch's trigger was, from its `triggeredMsAgo`; null when it gave none it can use. */
+function triggerAgeOf(options: CameraSwitchOptions): number | null {
   const ago = options.triggeredMsAgo;
 
   if (!yieldsOf(options) || typeof ago !== "number" || !Number.isFinite(ago)) return null;
 
-  return now() - Math.max(0, ago);
+  return Math.max(0, ago);
 }
 
 /**
- * The earliest a yielding switch's trigger can have been, from its
- * `earliestTriggerMsAgo`: never after the trigger itself, and the trigger
- * when it gave no usable bound; null when it gave no trigger.
+ * The earliest a yielding switch's trigger can have been, `earliestTriggerMsAgo`
+ * before `at`: never after the trigger itself, and the trigger when it gave no
+ * usable bound.
  */
-function earliestTriggerAtOf(options: CameraSwitchOptions, triggeredAt: number | null): number | null {
-  if (triggeredAt === null) return null;
-
+function earliestTriggerAtOf(options: CameraSwitchOptions, triggeredAt: number, at: number): number {
   const ago = options.earliestTriggerMsAgo;
 
   if (typeof ago !== "number" || !Number.isFinite(ago)) return triggeredAt;
 
-  return Math.min(triggeredAt, now() - Math.max(0, ago));
+  return Math.min(triggeredAt, at - Math.max(0, ago));
 }
 
-/** One switch asked for, its trigger and earliest trigger read on the engine clock now. */
+/**
+ * One switch asked for, with its trigger and earliest trigger on the engine
+ * clock. The clock is read only for a switch with a trigger it can use, and
+ * then once for both moments (#1805): two ages measured from two reads would
+ * move the earliest moment by however far the clock moved between them. A
+ * switch with no trigger reads no clock here, so a clock that throws fails
+ * its wait, where the waiter logs and drops it, not its request.
+ */
 function requestOf(send: () => unknown, options: CameraSwitchOptions): CameraSwitchRequest {
-  const triggeredAt = triggeredAtOf(options);
+  const age = triggerAgeOf(options);
 
-  return { send, options, triggeredAt, earliestTriggerAt: earliestTriggerAtOf(options, triggeredAt) };
+  if (age === null) return { send, options, triggeredAt: null, earliestTriggerAt: null };
+
+  const at = now();
+  const triggeredAt = at - age;
+
+  return { send, options, triggeredAt, earliestTriggerAt: earliestTriggerAtOf(options, triggeredAt, at) };
 }
 
 /**

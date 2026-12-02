@@ -610,11 +610,31 @@ describe("auto group triggers", () => {
   it("measures the age when the timer fires, rather than taking the settle time", () => {
     start();
     fake.controller.camera(4, G.Nose);
-    // The clock runs on while the timer is late to fire.
-    vi.setSystemTime(Date.now() + 40);
+    // The run's clock runs on while the timer is late to fire.
+    const clock = performance.now.bind(performance);
+
+    vi.spyOn(performance, "now").mockImplementation(() => clock() + 40);
     vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
 
     expect(engine.requestCameraSwitch.mock.calls[0][1].triggeredMsAgo).toBe(AUTO_GROUP_SETTLE_MS + 40);
+  });
+
+  describe("a wall-clock step while a run is on (#1805)", () => {
+    it.each([
+      ["back", -3_600_000],
+      ["forward", 3_600_000],
+    ])("a step %s moves neither age of the car change: they are measured on a monotonic clock", (_name, step) => {
+      start();
+      vi.advanceTimersByTime(100);
+      fake.controller.camera(4, G.Nose);
+      vi.setSystemTime(Date.now() + step);
+      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS);
+
+      const options = engine.requestCameraSwitch.mock.calls[0][1];
+
+      expect(options.triggeredMsAgo).toBe(AUTO_GROUP_SETTLE_MS);
+      expect(options.earliestTriggerMsAgo).toBe(AUTO_GROUP_SETTLE_MS + 100);
+    });
   });
 
   it("asks once per settled change, however long the switch then waits in the engine", () => {
@@ -800,15 +820,17 @@ describe("auto group picking", () => {
 
     for (let car = 0; car < 9; car++) {
       const before = fake.controller.telemetry?.CamGroupNumber;
+      const sentBefore = switchNum.mock.calls.length;
 
       landOn(car === fake.controller.telemetry?.CamCarIdx ? car + 1 : car);
 
-      const after = switchNum.mock.lastCall?.[1];
-
-      if (after !== undefined) expect(after).not.toBe(before);
+      // Exactly one new switch per car change (#1805): none would pass a
+      // check of the last switch alone, and so would two.
+      expect(switchNum).toHaveBeenCalledTimes(sentBefore + 1);
+      expect(switchNum.mock.lastCall?.[1]).not.toBe(before);
     }
 
-    expect(switchNum.mock.calls.length).toBeGreaterThan(0);
+    expect(switchNum).toHaveBeenCalledTimes(9);
   });
 
   it("switches to the one candidate when the camera is elsewhere, and sends nothing when it is in it", () => {
@@ -1019,6 +1041,31 @@ describe("auto group under iRacing's director focus (#1656)", () => {
 
       expect(switchPos).toHaveBeenCalledTimes(1);
       expect(switchNum).toHaveBeenCalledExactlyOnceWith(105, G.TV2, 0);
+    });
+
+    it("a wall-clock step back does not stretch the window: a change a second on still triggers (#1805)", () => {
+      director.focus = FocusAtLeader;
+      start();
+      landOn(4);
+      // The system clock is set back an hour while the focus is in effect.
+      vi.setSystemTime(Date.now() - 3_600_000);
+      vi.advanceTimersByTime(AUTO_GROUP_FOCUS_ECHO_MS);
+      landOn(5);
+
+      expect(switchPos.mock.calls.map(([, group]) => GROUPS[group - 1])).toEqual(["TV1", "TV2"]);
+    });
+
+    it("a wall-clock step forward does not cut the window short: a re-pick inside it is still an echo (#1805)", () => {
+      director.focus = FocusAtLeader;
+      repickOnFocusSwitch(7);
+      start();
+      landOn(4);
+      vi.setSystemTime(Date.now() + 3_600_000);
+      vi.advanceTimersByTime(16);
+      fake.controller.tick();
+      vi.advanceTimersByTime(AUTO_GROUP_SETTLE_MS * 2);
+
+      expect(switchPos).toHaveBeenCalledTimes(1);
     });
 
     it("a switch that keeps the car by number opens no window", () => {

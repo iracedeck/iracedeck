@@ -16,11 +16,12 @@
  *   root call is `getCommands()` / `getSDK()` with no arguments, called bare
  *   under whatever name it is imported by, or as a member of anything: a
  *   namespace import (`di.getCommands()`) or any other object;
- * - a tap or hold of one of iRacing's camera key bindings (`tapBinding`,
- *   `holdBinding` or whatever names the caller passes), whose key is one of
- *   the camera binding names the caller passes, a `const` or a function's
- *   return worked out from one, or a parameter some caller of that function
- *   passes one in. Each call is followed to the functions the checker says it
+ * - a call of one of the key senders the caller names (`tapBinding`) whose
+ *   first argument is one of iRacing's camera key bindings: one of the camera
+ *   binding names the caller passes, a `const` or a function's return worked
+ *   out from one, or a parameter some caller of that function passes one in.
+ *   A sender that takes its key anywhere else is not covered: `holdBinding`
+ *   takes it second, so a held camera key is not seen (below). Each call is followed to the functions the checker says it
  *   can run, not to every function of its name (#1846): an import, or a
  *   namespace import's member (`keys.nextKey()`), to the module it names,
  *   `x.f(…)` to the `f` of `x`'s type. Where that `f` is a class member that
@@ -86,19 +87,42 @@
  *   `super` hook) is outside.
  *
  * **The tap note (#1656).** Given a `tapNote`, it also holds every camera
- * key tap to calling that note with the same key, as written, before it on
- * every path through the same function body: iRacing's Next / Previous Car
- * bindings pick the car past the SDK's camera commands, so the director focus
- * those record must hear of each tap. The note is the function the caller
- * names, exported by the file it names, called bare under its own name or a
- * named import's alias, never a member or another function of the name. "Every
- * path" is read conservatively: the note is a statement of its own in a
- * statement list and the tap is in a later statement of the same list, so an
- * early return before the note passes and a note under a condition fails.
+ * key tap to calling that note with the same key, as written and by what it
+ * reads, before it on every path through the same function body: iRacing's
+ * Next / Previous Car bindings pick the car past the SDK's camera commands, so
+ * the director focus those record must hear of each tap. The note is the
+ * function the caller names, exported by the file it names, called bare under
+ * its own name or a named import's alias, never a member or another function
+ * of the name. "Every path" is read conservatively: the note is a statement of
+ * its own in a statement list and the tap is in a later statement of the same
+ * list, so an early return before the note passes and a note under a condition fails. A
+ * loop that repeats the tap must repeat the note: one made once before the
+ * loop fails (#1805).
+ *
+ * "The same key" is the same text AND the same binding (#1805), so a key
+ * written the same that can read differently at the tap fails: a nested
+ * scope's own `const` of the name, a name assigned again anywhere or declared
+ * more than once, a member the same function body writes, and anything that
+ * is not a name or a member of one (a call's result, a conditional, a member
+ * read off `this`: read it into a `const` first). A member written by another
+ * function called in between, or read through a getter, is out of its sight.
  * Which call is the tap, and how a dial io's plumbing is judged, is in
  * {@link CameraScan.keyTaps}.
  *
- * **What it cannot see**, by design: a key that flows through an anonymous
+ * **It only ever tightens (#1805).** Both of those rules are further
+ * conditions on a note the #1656 rule already takes (the same text, in an
+ * earlier statement of the tap's own list), and which tap is judged, the dial
+ * io's included, is that rule unchanged. So every tap it refused is refused,
+ * by construction. Following a dial io to the plumbing behind it, and taking
+ * two texts of one binding for one key, were both tried in #1805 and taken
+ * out: each accepted shapes the rule refuses. The test's table of those
+ * shapes holds this; loosen nothing without it.
+ *
+ * **What it cannot see**: a key that is not the sender's first argument, so
+ * every hold (`holdBinding(actionId, settingKey)`) and every sequence
+ * (`tapBindingSequence([…])`); a key a local copies from a parameter (a `let`,
+ * a `const`, a `catch` variable, an arrow's parameter), and a `for…of`
+ * variable whatever it runs over; and, by design, a key that flows through an anonymous
  * callback's parameter, an object's property or a destructured binding
  * (`const { key } = …`), a method borrowed by a path that never reads its
  * name as a member (`Reflect.apply` on a computed name,
@@ -106,9 +130,10 @@
  * stays the class's, and a camera surface reached by anything but a call
  * named `getCommands` or `getSDK` (bare, or as a member as above) — a function
  * value of either held under another name (`const get = di.getCommands;
- * get()`), or a computed member name. Every
- * other blind spot errs towards reporting a send, so the test goes red rather
- * than green.
+ * get()`), or a computed member name. #1893 holds the open ones. Where the
+ * checker cannot say what a call runs, it takes every scanned function of the
+ * name, which errs towards reporting a send; with none of that name it has
+ * nothing to take, and reports nothing.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
@@ -191,7 +216,7 @@ export interface CameraKeyTap {
   readonly detail: string;
   /** The nearest named function around the tap, or `(top level)`. */
   readonly context: string;
-  /** Whether the note, with the same key, runs before the tap on every path through the same function body. */
+  /** Whether the note, with the same key by its text and its binding, runs before the tap on every path through the same function body. */
   readonly noted: boolean;
   /** For a tap not noted, why. */
   readonly why?: string;
@@ -220,7 +245,8 @@ export interface CameraScan {
    * every such plumbing tap in the send's action folder (each action wires its
    * dial io within its folder), and a send through an object with none there
    * is reported, never passed. Each tap must call the note with the same key,
-   * as written, before it on every path through the same function body.
+   * by its text and its binding, before it on every path through the same
+   * function body.
    */
   readonly keyTaps: readonly CameraKeyTap[];
 }
@@ -2456,6 +2482,206 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
     const namedNotes = calls.filter((call) => calleeName(call) === tapNote && call.arguments.length > 0);
     const notes = namedNotes.filter(isNoteCall);
     const keyText = (call: ts.CallExpression): string => textOf(unwrap(call.arguments[0]));
+
+    /**
+     * Whether `node` is written where it stands: assigned (`=`, `+=`, `++`,
+     * a destructuring's target, a `for…in` / `for…of` variable) or deleted.
+     */
+    const isWritten = (node: ts.Node): boolean => {
+      for (let current = outermost(node); ;) {
+        const parent = current.parent;
+
+        if (parent === undefined) return false;
+
+        if (ts.isBinaryExpression(parent)) {
+          const operator = parent.operatorToken.kind;
+
+          return (
+            parent.left === current &&
+            operator >= ts.SyntaxKind.FirstAssignment &&
+            operator <= ts.SyntaxKind.LastAssignment
+          );
+        }
+
+        if (ts.isPrefixUnaryExpression(parent) || ts.isPostfixUnaryExpression(parent)) {
+          return parent.operator === ts.SyntaxKind.PlusPlusToken || parent.operator === ts.SyntaxKind.MinusMinusToken;
+        }
+
+        if (ts.isDeleteExpression(parent)) return true;
+
+        if (ts.isForInStatement(parent) || ts.isForOfStatement(parent)) return parent.initializer === current;
+
+        // A destructuring assignment's pattern: the name is written when the pattern is.
+        const inPattern =
+          ts.isArrayLiteralExpression(parent) ||
+          ts.isObjectLiteralExpression(parent) ||
+          ts.isSpreadElement(parent) ||
+          ts.isSpreadAssignment(parent) ||
+          (ts.isShorthandPropertyAssignment(parent) && parent.name === current) ||
+          (ts.isPropertyAssignment(parent) && parent.initializer === current);
+
+        if (!inPattern) return false;
+
+        current = outermost(parent);
+      }
+    };
+    let assignedSymbols: Set<ts.Symbol> | undefined;
+    /** Whether a binding is assigned anywhere after its declaration: its value can then differ between two reads. */
+    const isAssignedAgain = (symbol: ts.Symbol): boolean => {
+      if (assignedSymbols === undefined) {
+        assignedSymbols = new Set();
+
+        for (const id of identifiers) {
+          if (!isWritten(id)) continue;
+
+          const written = valueSymbolOf(checker, id);
+
+          if (written !== undefined) assignedSymbols.add(written);
+        }
+      }
+
+      return assignedSymbols.has(symbol);
+    };
+    const memberWritesCache = new Map<ts.Node, { readonly names: ReadonlySet<string>; readonly computed: boolean }>();
+    /** The member names a function body writes, nested functions included, and whether it writes one by a computed name. */
+    const memberWritesIn = (body: ts.Node): { readonly names: ReadonlySet<string>; readonly computed: boolean } => {
+      const cached = memberWritesCache.get(body);
+
+      if (cached !== undefined) return cached;
+
+      const names = new Set<string>();
+      let computed = false;
+      const visit = (node: ts.Node): void => {
+        if (ts.isPropertyAccessExpression(node) && isWritten(node)) names.add(node.name.text);
+        else if (ts.isElementAccessExpression(node) && isWritten(node)) {
+          const index = unwrap(node.argumentExpression);
+
+          if (ts.isStringLiteralLike(index) || ts.isNumericLiteral(index)) names.add(index.text);
+          else computed = true;
+        }
+
+        ts.forEachChild(node, visit);
+      };
+
+      visit(body);
+
+      const writes = { names, computed };
+
+      memberWritesCache.set(body, writes);
+
+      return writes;
+    };
+
+    /** A key's binding: the name it is read from and the members read off it; or why the scan cannot say. */
+    type KeyBinding =
+      | { readonly members: readonly string[]; readonly computed: boolean; readonly id: string }
+      | { readonly unsure: string };
+    const UNFOLLOWED = "it is not a name or a member of one, so the scan cannot follow it";
+    const symbolIds = new Map<ts.Symbol, number>();
+    const idOf = (symbol: ts.Symbol): string => {
+      const id = symbolIds.get(symbol) ?? symbolIds.size;
+
+      symbolIds.set(symbol, id);
+
+      return `#${id}`;
+    };
+    /**
+     * The binding a key expression reads (#1805), so a note and a tap written
+     * the same are held to the same key by what they read:
+     * - a name is its declaration (an import the export it names), so a
+     *   block's own `const` of an outer name is another key. A name assigned
+     *   again anywhere, or declared more than once, can change between the
+     *   note and the tap, so the scan cannot say (`unsure`);
+     * - a member (`KEYS.next`, `KEYS["next"]`, `KEYS[direction]`) is its
+     *   object's binding and the member's name, or the index's binding;
+     * - anything else (a call, a conditional, a template) is `unsure`: two
+     *   evaluations of it need not give the same key.
+     */
+    const bindingOf = (expression: ts.Expression): KeyBinding => {
+      const value = unwrap(expression);
+
+      if (ts.isIdentifier(value)) {
+        const named = valueSymbolOf(checker, value);
+
+        if (named === undefined) return { unsure: UNFOLLOWED };
+
+        const symbol = importTargetOf(named) ?? named;
+
+        if (isAssignedAgain(symbol)) {
+          return { unsure: "it is assigned again, so its value can change between the two" };
+        }
+
+        // `var key = next; … var key = previous;`: the second declaration is an assignment by another name.
+        if ((symbol.declarations?.length ?? 0) > 1) {
+          return { unsure: "it is declared more than once, so its value can change between the two" };
+        }
+
+        return { members: [], computed: false, id: idOf(symbol) };
+      }
+
+      if (ts.isPropertyAccessExpression(value) || ts.isElementAccessExpression(value)) {
+        const object = bindingOf(value.expression);
+
+        if ("unsure" in object) return object;
+
+        let member: string;
+        let computed = object.computed;
+
+        if (ts.isPropertyAccessExpression(value)) member = value.name.text;
+        else {
+          const index = unwrap(value.argumentExpression);
+
+          if (ts.isStringLiteralLike(index) || ts.isNumericLiteral(index)) member = index.text;
+          else {
+            const indexed = bindingOf(index);
+
+            if ("unsure" in indexed) return indexed;
+
+            member = `[${indexed.id}]`;
+            computed = true;
+          }
+        }
+
+        return { members: [...object.members, member], computed, id: `${object.id}.${JSON.stringify(member)}` };
+      }
+
+      return { unsure: UNFOLLOWED };
+    };
+    /**
+     * A key's binding in `body`: {@link bindingOf}, and `unsure` for a
+     * member that body writes. A key read by a computed name
+     * (`keys[direction]`) can be any member, so any member that body writes
+     * may be the one it reads.
+     */
+    const keyBindingIn = (call: ts.CallExpression, body: ts.Node | undefined): KeyBinding => {
+      const binding = bindingOf(call.arguments[0]);
+
+      if ("unsure" in binding || binding.members.length === 0 || body === undefined) return binding;
+
+      const writes = memberWritesIn(body);
+      const written = binding.members.find((member) => writes.names.has(member));
+
+      if (written !== undefined) {
+        return {
+          unsure: `the same function body writes a member named ${written}, so its value can change between the two`,
+        };
+      }
+
+      if (writes.computed) {
+        return {
+          unsure: "the same function body writes a member by a computed name, so its value can change between the two",
+        };
+      }
+
+      if (binding.computed && writes.names.size > 0) {
+        return {
+          unsure:
+            "it is read by a computed name and the same function body writes a member, so its value can change between the two",
+        };
+      }
+
+      return binding;
+    };
     /** Statement lists whose statements run in order on entry: a block, a `case` clause, a module block, the file. */
     const isStatementList = (
       node: ts.Node,
@@ -2470,37 +2696,60 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
      * is a statement of its own (the call, under parentheses, `void` or
      * `await` only) directly in a statement list, and the tap sits in a later
      * statement of that same list. A note under a condition, a loop, a `try`
-     * or a short-circuit is not on every path, and fails.
+     * or a short-circuit is not on every path, and fails (`no`). So does a
+     * note that list makes once while a loop inside the later statement
+     * repeats the tap (`looped`, #1805): the second turn's tap has no note of
+     * its own, so the note must be inside every loop the tap is inside. A tap
+     * in a loop's own header (its condition or incrementor) is repeated by
+     * that loop as its body is.
      */
-    const dominates = (note: ts.CallExpression, tap: ts.CallExpression): boolean => {
+    const dominates = (note: ts.CallExpression, tap: ts.CallExpression): "yes" | "looped" | "no" => {
       let node: ts.Node = outermost(note);
 
       while (ts.isVoidExpression(node.parent) || ts.isAwaitExpression(node.parent)) node = outermost(node.parent);
 
       const statement = node.parent;
 
-      if (!ts.isExpressionStatement(statement) || !isStatementList(statement.parent)) return false;
+      if (!ts.isExpressionStatement(statement) || !isStatementList(statement.parent)) return "no";
 
       const list = statement.parent.statements as ts.NodeArray<ts.Statement>;
       const noteIndex = list.indexOf(statement);
+      let looped = false;
 
       for (let current: ts.Node = tap; current.parent !== undefined; current = current.parent) {
-        if (current.parent === statement.parent) return list.indexOf(current as ts.Statement) > noteIndex;
+        if (current.parent === statement.parent) {
+          if (list.indexOf(current as ts.Statement) <= noteIndex) return "no";
+
+          return looped ? "looped" : "yes";
+        }
+
+        // A loop between the tap and the note's list: it repeats the tap, and the note runs once before it.
+        if (ts.isIterationStatement(current.parent, false)) looped = true;
       }
 
-      return false;
+      return "no";
     };
     /**
-     * The tap judged: noted when the note, with the same key as written, runs
-     * before it on every path through the same function body ({@link dominates}).
+     * The tap judged: noted when the note, with the same key as written and by
+     * its binding ({@link bindingOf}), runs before it on every path through the
+     * same function body ({@link dominates}). A key whose binding the scan
+     * cannot say is the same at both is not noted. Each condition is added to
+     * the text's, never put in its place (the file header's invariant).
      */
     const judgeTap = (call: ts.CallExpression): CameraKeyTap => {
       const body = functionOf(call);
       const key = keyText(call);
       const inBody = (note: ts.CallExpression): boolean => body !== undefined && functionOf(note) === body;
       const sameBody = notes.filter(inBody);
-      const sameKey = sameBody.filter((note) => keyText(note) === key);
-      const noted = sameKey.some((note) => dominates(note, call));
+      const binding = keyBindingIn(call, body);
+      const sameText = sameBody.filter((note) => keyText(note) === key);
+      const sameKey = sameText.filter((note) => {
+        const noteBinding = keyBindingIn(note, body);
+
+        return !("unsure" in binding) && !("unsure" in noteBinding) && noteBinding.id === binding.id;
+      });
+      const verdicts = sameKey.map((note) => dominates(note, call));
+      const noted = verdicts.includes("yes");
       let why: string | undefined;
 
       if (!noted) {
@@ -2511,11 +2760,17 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
             ? impostor !== undefined
               ? `${detailOf(impostor)} is not the ${tapNote} exported by ${noteFile} (a member, a local function or another module's import)`
               : `no ${tapNote}(…) in the same function body`
-            : sameKey.length === 0
+            : sameText.length === 0
               ? `${tapNote}(…) there names another key than ${key}`
-              : sameKey.some((note) => note.getStart() < call.getStart())
-                ? `${tapNote}(${key}) does not run on every path to the tap (under a condition, a loop, a try or a short-circuit)`
-                : `${tapNote}(${key}) comes after the tap`;
+              : "unsure" in binding
+                ? `the scan cannot tell which key ${key} is at the tap and at ${tapNote}(…): ${binding.unsure}`
+                : sameKey.length === 0
+                  ? `${tapNote}(…) there names another key than ${key}, though written the same`
+                  : verdicts.includes("looped")
+                    ? `${tapNote}(${key}) runs once, outside a loop that repeats the tap`
+                    : sameKey.some((note) => note.getStart() < call.getStart())
+                      ? `${tapNote}(${key}) does not run on every path to the tap (under a condition, a loop, a try or a short-circuit)`
+                      : `${tapNote}(${key}) comes after the tap`;
       }
 
       return {

@@ -57,7 +57,10 @@ const STATE_METHODS: Readonly<Record<string, string>> = {
     "Clears that record when a Next / Previous Car key is tapped (#1656, shared/car-cycle-focus.ts): sends nothing; the tap beside it is the switch.",
 };
 
-/** The calls that send a key binding: a camera key sent through one is a camera switch. */
+/**
+ * The calls that send a key binding: a camera key sent through one is a camera switch. The scan reads the key from
+ * the first argument, which is `tapBinding`'s; `holdBinding`'s is its second, so a held camera key is not seen (#1893).
+ */
 const KEY_SENDERS = ["tapBinding", "holdBinding"];
 
 /**
@@ -1728,6 +1731,934 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
           `a.ts:20 guarded: ${why} (under a condition, a loop, a try or a short-circuit)`,
           `a.ts:24 shortCircuit: ${why} (under a condition, a loop, a try or a short-circuit)`,
         ]);
+      });
+
+      describe("a loop that repeats the tap must repeat the note (#1805)", () => {
+        /** Methods of one planted action, each called with a camera key from a waiter callback. */
+        const looped = (methods: Record<string, string>): string =>
+          action(
+            Object.entries(methods)
+              .map(
+                ([name, body]) => `  async ${name}(settingKey: string, turns: number[]): Promise<void> {\n${body}  }\n`,
+              )
+              .join("") +
+              `  press(): void {\n` +
+              Object.keys(methods)
+                .map(
+                  (name) =>
+                    `    void requestCameraSwitch(() => this.${name}(CAR_CYCLE_BINDING_KEYS.next, []), ${OPTS});\n`,
+                )
+                .join("") +
+              `  }\n`,
+          );
+        const judged = (methods: Record<string, string>): string[] =>
+          tapsOf({ "a.ts": looped(methods) }).map((tap) => `${tap.context}: ${tap.noted ? "noted" : tap.why}`);
+        const NOTE_LINE = `    noteCameraKeyTap(settingKey);\n`;
+        const why = "noteCameraKeyTap(settingKey) runs once, outside a loop that repeats the tap";
+
+        it("fails a note before the loop the tap is in: for-of, for, while, do-while, and a tap in the loop's own header", () => {
+          expect(
+            judged({
+              forOf: `${NOTE_LINE}    for (const _turn of turns) {\n      await this.tapBinding(settingKey);\n    }\n`,
+              forIn: `${NOTE_LINE}    for (const _turn in turns) await this.tapBinding(settingKey);\n`,
+              counted: `${NOTE_LINE}    for (let i = 0; i < turns.length; i++) {\n      await this.tapBinding(settingKey);\n    }\n`,
+              header: `${NOTE_LINE}    for (let i = 0; i < turns.length; i++, void this.tapBinding(settingKey)) {}\n`,
+              whilst: `${NOTE_LINE}    while (turns.pop() !== undefined) {\n      await this.tapBinding(settingKey);\n    }\n`,
+              condition: `${NOTE_LINE}    while (await this.tapBinding(settingKey)) {}\n`,
+              doWhile: `${NOTE_LINE}    do {\n      await this.tapBinding(settingKey);\n    } while (turns.pop() !== undefined);\n`,
+              deep: `${NOTE_LINE}    if (turns.length > 0) {\n      for (const _turn of turns) {\n        try {\n          await this.tapBinding(settingKey);\n        } catch {}\n      }\n    }\n`,
+            }),
+          ).toEqual([
+            `forOf: ${why}`,
+            `forIn: ${why}`,
+            `counted: ${why}`,
+            `header: ${why}`,
+            `whilst: ${why}`,
+            `condition: ${why}`,
+            `doWhile: ${why}`,
+            `deep: ${why}`,
+          ]);
+        });
+
+        it("fails a note an outer loop repeats when an inner loop repeats the tap", () => {
+          expect(
+            judged({
+              nested:
+                `    for (const _outer of turns) {\n` +
+                `  ${NOTE_LINE}` +
+                `      for (const _inner of turns) {\n` +
+                `        await this.tapBinding(settingKey);\n` +
+                `      }\n` +
+                `    }\n`,
+            }),
+          ).toEqual([`nested: ${why}`]);
+        });
+
+        it("fails a note the loop's body makes when the tap is in the loop's header, which that body does not come before", () => {
+          expect(
+            judged({
+              header: `    for (let i = 0; i < turns.length; i++, void this.tapBinding(settingKey)) {\n  ${NOTE_LINE}    }\n`,
+              condition: `    do {\n  ${NOTE_LINE}    } while (await this.tapBinding(settingKey));\n`,
+            }),
+          ).toEqual([
+            "header: noteCameraKeyTap(settingKey) comes after the tap",
+            "condition: noteCameraKeyTap(settingKey) does not run on every path to the tap (under a condition, a loop, a try or a short-circuit)",
+          ]);
+        });
+
+        it("passes a note each turn of the loop makes before its tap, and a note before a loop the tap is not in", () => {
+          expect(
+            judged({
+              inside: `    for (const _turn of turns) {\n  ${NOTE_LINE}      await this.tapBinding(settingKey);\n    }\n`,
+              insideNested:
+                `    while (turns.pop() !== undefined) {\n` +
+                `      for (const _turn of turns) {\n` +
+                `    ${NOTE_LINE}` +
+                `        if (turns.length > 0) await this.tapBinding(settingKey);\n` +
+                `      }\n` +
+                `    }\n`,
+              beside: `${NOTE_LINE}    for (const _turn of turns) void _turn;\n    await this.tapBinding(settingKey);\n`,
+            }),
+          ).toEqual(["inside: noted", "insideNested: noted", "beside: noted"]);
+        });
+      });
+
+      describe("the note names the tap's key by its binding too, not by its text alone (#1805)", () => {
+        /** Methods of one planted action, each called with a camera key from a waiter callback. */
+        const keyed = (methods: Record<string, string>, head = ""): string =>
+          `${HEAD}${head}export class Action {\n` +
+          Object.entries(methods)
+            .map(
+              ([name, body]) =>
+                `  ${name}(settingKey: string, direction: "next" | "previous"): Promise<boolean> {\n${body}  }\n`,
+            )
+            .join("") +
+          `  press(): void {\n` +
+          Object.keys(methods)
+            .map(
+              (name) =>
+                `    void requestCameraSwitch(() => this.${name}(CAR_CYCLE_BINDING_KEYS.next, "next"), ${OPTS});\n`,
+            )
+            .join("") +
+          `  }\n}\n`;
+        const judged = (methods: Record<string, string>, head = ""): string[] =>
+          tapsOf({ "a.ts": keyed(methods, head) }).map((tap) => `${tap.context}: ${tap.noted ? "noted" : tap.why}`);
+        const other = "noteCameraKeyTap(…) there names another key than";
+        const unsure = (key: string, reason: string): string =>
+          `the scan cannot tell which key ${key} is at the tap and at noteCameraKeyTap(…): ${reason}`;
+
+        it("fails a note of another binding written the same: a block's own const of the parameter's name", () => {
+          expect(
+            judged({
+              shadowed:
+                `    noteCameraKeyTap(settingKey);\n` +
+                `    {\n` +
+                `      const settingKey = CAR_CYCLE_BINDING_KEYS.previous;\n` +
+                `      return this.tapBinding(settingKey);\n` +
+                `    }\n`,
+            }),
+          ).toEqual([`shadowed: ${other} settingKey, though written the same`]);
+        });
+
+        it("fails a key assigned again: a parameter, a let, through a destructuring, a loop's variable or a closure", () => {
+          const reassigned = "it is assigned again, so its value can change between the two";
+
+          expect(
+            judged({
+              parameter:
+                `    noteCameraKeyTap(settingKey);\n` +
+                `    settingKey = CAR_CYCLE_BINDING_KEYS.previous;\n` +
+                `    return this.tapBinding(settingKey);\n`,
+              letKey:
+                `    let key: string = CAR_CYCLE_BINDING_KEYS.next;\n` +
+                `    noteCameraKeyTap(key);\n` +
+                `    key = CAR_CYCLE_BINDING_KEYS.previous;\n` +
+                `    return this.tapBinding(key);\n`,
+              destructured:
+                `    let key: string = CAR_CYCLE_BINDING_KEYS.next;\n` +
+                `    noteCameraKeyTap(key);\n` +
+                `    [key] = [CAR_CYCLE_BINDING_KEYS.previous];\n` +
+                `    return this.tapBinding(key);\n`,
+              shorthand:
+                `    let key: string = CAR_CYCLE_BINDING_KEYS.next;\n` +
+                `    noteCameraKeyTap(key);\n` +
+                `    ({ key } = { key: CAR_CYCLE_BINDING_KEYS.previous });\n` +
+                `    return this.tapBinding(key);\n`,
+              loopVariable:
+                `    let key: string = CAR_CYCLE_BINDING_KEYS.next;\n` +
+                `    noteCameraKeyTap(key);\n` +
+                `    for (key of [CAR_CYCLE_BINDING_KEYS.previous]);\n` +
+                `    return this.tapBinding(key);\n`,
+              closure:
+                `    let key: string = CAR_CYCLE_BINDING_KEYS.next;\n` +
+                `    const flip = (): void => {\n` +
+                `      key = CAR_CYCLE_BINDING_KEYS.previous;\n` +
+                `    };\n` +
+                `    noteCameraKeyTap(key);\n` +
+                `    flip();\n` +
+                `    return this.tapBinding(key);\n`,
+            }),
+          ).toEqual([
+            `parameter: ${unsure("settingKey", reassigned)}`,
+            `letKey: ${unsure("key", reassigned)}`,
+            `destructured: ${unsure("key", reassigned)}`,
+            `shorthand: ${unsure("key", reassigned)}`,
+            `loopVariable: ${unsure("key", reassigned)}`,
+            `closure: ${unsure("key", reassigned)}`,
+          ]);
+        });
+
+        it("fails a key written any other way: compounded, its index moved, an object or an array rest over its table", () => {
+          const reassigned = "it is assigned again, so its value can change between the two";
+          const list = `    const list: string[] = [CAR_CYCLE_BINDING_KEYS.next, CAR_CYCLE_BINDING_KEYS.previous];\n    void [settingKey, direction];\n`;
+
+          expect(
+            judged({
+              compound:
+                `    noteCameraKeyTap(settingKey);\n` +
+                `    settingKey ||= CAR_CYCLE_BINDING_KEYS.previous;\n` +
+                `    return this.tapBinding(settingKey);\n`,
+              incremented:
+                `${list}    let i = 0;\n` +
+                `    noteCameraKeyTap(list[i]);\n` +
+                `    i++;\n` +
+                `    return this.tapBinding(list[i]);\n`,
+              added:
+                `${list}    let i = 0;\n` +
+                `    noteCameraKeyTap(list[i]);\n` +
+                `    i += 1;\n` +
+                `    return this.tapBinding(list[i]);\n`,
+              indexAssigned:
+                `    noteCameraKeyTap(CAR_CYCLE_BINDING_KEYS[direction]);\n` +
+                `    direction = "previous";\n` +
+                `    return this.tapBinding(CAR_CYCLE_BINDING_KEYS[direction]);\n`,
+              objectRest:
+                `    let keys: Record<string, string> = { ...CAR_CYCLE_BINDING_KEYS };\n` +
+                `    noteCameraKeyTap(keys.next);\n` +
+                `    ({ ...keys } = { next: keys.previous });\n` +
+                `    return this.tapBinding(keys.next);\n`,
+              arrayRest:
+                `    let keys: string[] = [CAR_CYCLE_BINDING_KEYS.next, CAR_CYCLE_BINDING_KEYS.previous];\n` +
+                `    noteCameraKeyTap(keys[0]);\n` +
+                `    [...keys] = [keys[1], keys[0]];\n` +
+                `    return this.tapBinding(keys[0]);\n`,
+            }),
+          ).toEqual([
+            `compound: ${unsure("settingKey", reassigned)}`,
+            `incremented: ${unsure("list[i]", reassigned)}`,
+            `added: ${unsure("list[i]", reassigned)}`,
+            `indexAssigned: ${unsure("CAR_CYCLE_BINDING_KEYS[direction]", reassigned)}`,
+            `objectRest: ${unsure("keys.next", reassigned)}`,
+            `arrayRest: ${unsure("keys[0]", reassigned)}`,
+          ]);
+        });
+
+        it("fails an index of another binding written the same, and a let its own module assigns again", () => {
+          expect(
+            judged({
+              indexShadowed:
+                `    noteCameraKeyTap(CAR_CYCLE_BINDING_KEYS[direction]);\n` +
+                `    {\n` +
+                `      const direction = "previous" as const;\n` +
+                `      return this.tapBinding(CAR_CYCLE_BINDING_KEYS[direction]);\n` +
+                `    }\n`,
+            }),
+          ).toEqual([`indexShadowed: ${other} CAR_CYCLE_BINDING_KEYS[direction], though written the same`]);
+          const live =
+            `import { CAR_CYCLE_BINDING_KEYS } from "./keys.js";\n` +
+            `export let liveKey: string = CAR_CYCLE_BINDING_KEYS.next;\n` +
+            `export function swap(): void {\n  liveKey = CAR_CYCLE_BINDING_KEYS.previous;\n}\n`;
+          const using = keyed(
+            {
+              live: `    void [settingKey, direction];\n    noteCameraKeyTap(liveKey);\n    swap();\n    return this.tapBinding(liveKey);\n`,
+            },
+            `import { liveKey, swap } from "./live.js";\n`,
+          );
+
+          expect(
+            tapsOf({ "live.ts": live, "a.ts": using }).map((tap) => `${tap.context}: ${tap.noted ? "noted" : tap.why}`),
+          ).toEqual([
+            `live: ${unsure("liveKey", "it is assigned again, so its value can change between the two")}`,
+          ]);
+        });
+
+        it("fails a key read off a member the same body writes, by name, by index or by deleting it", () => {
+          const written = (name: string): string =>
+            `the same function body writes a member named ${name}, so its value can change between the two`;
+          const table = `    const keys: Record<string, string> = { ...CAR_CYCLE_BINDING_KEYS };\n    void settingKey;\n`;
+
+          expect(
+            judged({
+              member:
+                `${table}    noteCameraKeyTap(keys.next);\n` +
+                `    keys.next = keys.previous;\n` +
+                `    return this.tapBinding(keys.next);\n`,
+              quoted:
+                `${table}    noteCameraKeyTap(keys.next);\n` +
+                `    keys["next"] = keys.previous;\n` +
+                `    return this.tapBinding(keys.next);\n`,
+              indexed:
+                `${table}    noteCameraKeyTap(keys.next);\n` +
+                `    keys[direction] = keys.previous;\n` +
+                `    return this.tapBinding(keys.next);\n`,
+              computedRead:
+                `${table}    noteCameraKeyTap(keys[direction]);\n` +
+                `    keys.next = keys.previous;\n` +
+                `    return this.tapBinding(keys[direction]);\n`,
+              computedBoth:
+                `${table}    noteCameraKeyTap(keys[direction]);\n` +
+                `    keys[direction] = keys.previous;\n` +
+                `    return this.tapBinding(keys[direction]);\n`,
+              deleted:
+                `${table}    noteCameraKeyTap(keys.next);\n` +
+                `    delete keys.next;\n` +
+                `    return this.tapBinding(keys.next);\n`,
+              nested:
+                `${table}    noteCameraKeyTap(keys.next);\n` +
+                `    const flip = (): void => {\n` +
+                `      keys.next = keys.previous;\n` +
+                `    };\n` +
+                `    flip();\n` +
+                `    return this.tapBinding(keys.next);\n`,
+            }),
+          ).toEqual([
+            `member: ${unsure("keys.next", written("next"))}`,
+            `quoted: ${unsure("keys.next", written("next"))}`,
+            `indexed: ${unsure("keys.next", "the same function body writes a member by a computed name, so its value can change between the two")}`,
+            `computedRead: ${unsure("keys[direction]", "it is read by a computed name and the same function body writes a member, so its value can change between the two")}`,
+            `computedBoth: ${unsure("keys[direction]", "the same function body writes a member by a computed name, so its value can change between the two")}`,
+            `deleted: ${unsure("keys.next", written("next"))}`,
+            `nested: ${unsure("keys.next", written("next"))}`,
+          ]);
+        });
+
+        it("fails a var declared twice under one name, and passes one declared once", () => {
+          const names = `    void [settingKey, direction];\n`;
+
+          expect(
+            judged({
+              twice:
+                `${names}    var key: string = CAR_CYCLE_BINDING_KEYS.next;\n` +
+                `    noteCameraKeyTap(key);\n` +
+                `    var key: string = CAR_CYCLE_BINDING_KEYS.previous;\n` +
+                `    return this.tapBinding(key);\n`,
+              once: `${names}    var key = CAR_CYCLE_BINDING_KEYS.next;\n    noteCameraKeyTap(key);\n    return this.tapBinding(key);\n`,
+            }),
+          ).toEqual([
+            `twice: ${unsure("key", "it is declared more than once, so its value can change between the two")}`,
+            "once: noted",
+          ]);
+        });
+
+        it("fails a key a call works out, twice: the two calls need not return the same key", () => {
+          const computed = keyed({
+            computed:
+              `    void direction;\n` +
+              `    noteCameraKeyTap(this.keyFor(settingKey));\n` +
+              `    return this.tapBinding(this.keyFor(settingKey));\n`,
+          }).replace(
+            "  press(): void {",
+            "  private keyFor(key: string): string {\n    return CAR_CYCLE_BINDING_KEYS.next + key;\n  }\n  press(): void {",
+          );
+
+          expect(tapsOf({ "a.ts": computed }).map((tap) => `${tap.context}: ${tap.why}`)).toEqual([
+            `computed: ${unsure("this.keyFor(settingKey)", "it is not a name or a member of one, so the scan cannot follow it")}`,
+          ]);
+        });
+
+        it("still fails another member, another index or another table", () => {
+          expect(
+            judged({
+              member:
+                `    void [settingKey, direction];\n` +
+                `    noteCameraKeyTap(CAR_CYCLE_BINDING_KEYS.next);\n` +
+                `    return this.tapBinding(CAR_CYCLE_BINDING_KEYS.previous);\n`,
+              index:
+                `    const from: "next" | "previous" = direction;\n` +
+                `    void settingKey;\n` +
+                `    noteCameraKeyTap(CAR_CYCLE_BINDING_KEYS[from]);\n` +
+                `    return this.tapBinding(CAR_CYCLE_BINDING_KEYS[direction === "next" ? "previous" : from]);\n`,
+              table:
+                `    void [settingKey, direction];\n` +
+                `    noteCameraKeyTap(CAR_CYCLE_BINDING_KEYS.next);\n` +
+                `    return this.tapBinding(SUB_CAMERA_BINDING_KEYS.next);\n`,
+            }),
+          ).toEqual([
+            `member: ${other} CAR_CYCLE_BINDING_KEYS.previous`,
+            `index: ${other} CAR_CYCLE_BINDING_KEYS[direction === "next" ? "previous" : from]`,
+            `table: ${other} SUB_CAMERA_BINDING_KEYS.next`,
+          ]);
+        });
+
+        it("passes the same text reading the same binding: a name under a wrapper, an index, a const that read the key once", () => {
+          expect(
+            judged({
+              wrapped:
+                `    void direction;\n` +
+                `    noteCameraKeyTap(settingKey as string);\n` +
+                `    return this.tapBinding((settingKey)!);\n`,
+              indexed:
+                `    void settingKey;\n` +
+                `    noteCameraKeyTap(CAR_CYCLE_BINDING_KEYS[direction]);\n` +
+                `    return this.tapBinding(CAR_CYCLE_BINDING_KEYS[direction]);\n`,
+              indexedBesideAWrite:
+                `    const keys: Record<string, string> = { ...CAR_CYCLE_BINDING_KEYS };\n` +
+                `    let turns = settingKey.length;\n` +
+                `    noteCameraKeyTap(keys[direction]);\n` +
+                `    turns += 1;\n` +
+                `    void turns;\n` +
+                `    return this.tapBinding(keys[direction]);\n`,
+              snapshot:
+                `    void direction;\n` +
+                `    let key: string = CAR_CYCLE_BINDING_KEYS.next + settingKey;\n` +
+                `    const kept = key;\n` +
+                `    key = CAR_CYCLE_BINDING_KEYS.previous;\n` +
+                `    noteCameraKeyTap(kept);\n` +
+                `    void key;\n` +
+                `    return this.tapBinding(kept);\n`,
+            }),
+          ).toEqual([
+            "wrapped: noted",
+            "indexed: noted",
+            "indexedBesideAWrite: noted",
+            "snapshot: noted",
+          ]);
+        });
+
+        it("cannot see a member another function writes in between: only a write in the tap's own body is in sight", () => {
+          expect(
+            judged(
+              {
+                reads:
+                  `    void [settingKey, direction];\n` +
+                  `    noteCameraKeyTap(TABLE.next);\n` +
+                  `    swap();\n` +
+                  `    return this.tapBinding(TABLE.next);\n`,
+              },
+              `const TABLE: Record<string, string> = { ...CAR_CYCLE_BINDING_KEYS };\n` +
+                `function swap(): void {\n  TABLE.next = TABLE.previous;\n}\n`,
+            ),
+          ).toEqual(["reads: noted"]);
+        });
+      });
+
+      describe("it only ever tightens: every shape the #1656 rule refused is refused (#1805)", () => {
+        // Each row but the "more than the rule did" ones was run through that rule's scanner too, which refuses it. #1805 tried following a dial io to the
+        // plumbing behind it, and taking two texts of one binding for one key; each row passed under one version of
+        // that or stands beside one that did. A row that starts to pass is a loosening: do not delete it.
+        const refuses = (files: Record<string, string>): boolean =>
+          scanCameraSends(
+            new Map(Object.entries({ "keys.ts": KEYS, "note.ts": NOTE, ...files })),
+            PLANTED_NOTE_OPTIONS,
+          ).keyTaps.some((tap) => !tap.noted);
+
+        /** The Track Order turn: a camera key tapped on an io, imported from `types.ts` beside it. */
+        const MODE =
+          `${WAITER_IMPORT}import { CAR_CYCLE_BINDING_KEYS } from "../../keys.js";\n` +
+          `import type { XIo } from "./types.js";\n` +
+          `export function turn(io: XIo): void {\n` +
+          `  void requestCameraSwitch(() => io.tapBinding(CAR_CYCLE_BINDING_KEYS.next), ${OPTS});\n` +
+          `}\n`;
+        const TYPES =
+          `export interface XIo {\n  readonly dial: "x";\n  tapBinding(key: string): Promise<boolean>;\n}\n` +
+          `export interface XHost {\n  readonly action: "x";\n  tapBinding(key: string): Promise<boolean>;\n}\n`;
+        const SURFACE =
+          `import type { XHost, XIo } from "./types.js";\n` +
+          `export const makeIo = (host: XHost): XIo => ({\n` +
+          `  dial: "x",\n` +
+          `  tapBinding: (settingKey: string) => host.tapBinding(settingKey),\n` +
+          `});\n`;
+        const X = { "actions/x/mode.ts": MODE, "actions/x/types.ts": TYPES, "actions/x/surface.ts": SURFACE };
+        const NOTE_IMPORT = `import { noteCameraKeyTap } from "../../note.js";\n`;
+        const SHAPE = `action: "x" as const, dial: "host" as const,`;
+        const NOTED = `noteCameraKeyTap(settingKey); `;
+        const host = (note: string, members = SHAPE): string =>
+          `${NOTE_IMPORT}export class Host {\n` +
+          `  readonly io = { ${members} tapBinding: (settingKey: string) => { ${note}return this.tapBinding(settingKey); } };\n` +
+          `}\n`;
+        const PART = `{ tapBinding: (settingKey: string) => this.tapBinding(settingKey) }`;
+        const BASE = `{ tapBinding(key: string): unknown }`;
+        const FORWARD = `declare function forward(key: string): Promise<boolean>;\nconst FIXED = "ordinaryKey";\n`;
+        const BARE = `declare function tapBinding(key: string): Promise<boolean>;\n`;
+        const OWN_METHOD = `tapBinding(settingKey: string): Promise<boolean> { return tapBinding(settingKey); }`;
+        /** Beside a noted host in the send's folder, a file of its own. */
+        const beside = (file: string): Record<string, string> => ({
+          ...X,
+          "actions/x/host.ts": host(NOTED),
+          "actions/x/built.ts": file,
+        });
+        /** A noted twin in another folder, and a file in the send's own. */
+        const twinElsewhere = (file: string): Record<string, string> => ({
+          ...X,
+          "actions/y/twin.ts": host(NOTED),
+          "actions/x/host.ts": file,
+        });
+        const cls = (body: string): string => `export class Built {\n${body}}\n`;
+
+        it("keeps its controls: a noted host is taken, an un-noted one is not", () => {
+          expect(refuses({ ...X, "actions/x/host.ts": host(NOTED) })).toBe(false);
+          expect(refuses({ ...X, "actions/x/host.ts": host("") })).toBe(true);
+        });
+
+        it.each<[string, Record<string, string>]>([
+          ["nothing behind the io", X],
+          ["an un-noted host in another folder, nothing beside the send", { ...X, "actions/y/host.ts": host("") }],
+          ["a noted host in another folder, nothing beside the send", { ...X, "actions/y/host.ts": host(NOTED) }],
+          [
+            "another action's un-noted wrapper beside the send, of another shape",
+            beside(host("", `action: "other" as const, dial: "other" as const,`).replace("class Host", "class Other")),
+          ],
+          [
+            "another action's un-noted wrapper beside the send, whose shape fits the io alone",
+            beside(host("", `action: "other" as const, dial: "x" as const,`).replace("class Host", "class Other")),
+          ],
+          ["an un-noted twin beside the send", beside(host("").replace("class Host", "class Twin"))],
+          [
+            "an un-noted twin in a file after the noted host's",
+            {
+              ...X,
+              "actions/x/host.ts": host(NOTED),
+              "actions/x/zz-twin.ts": host("").replace("class Host", "class Twin"),
+            },
+          ],
+          [
+            "an un-noted sender that calls its base's, beside a noted host",
+            beside(
+              `import { Action } from "@iracedeck/deck-iracing";\nexport class Over extends Action {\n  tapBinding(key: string): Promise<boolean> { return super.tapBinding(key); }\n}\n`,
+            ),
+          ],
+          [
+            "an un-noted twin beside the send with a member its type does not name",
+            beside(host("", `${SHAPE} label: "twin",`).replace("class Host", "class Twin")),
+          ],
+          ["a part spread inline", beside(cls(`  readonly io = { ...${PART}, action: "x" as const };\n`))],
+          [
+            "a part spread from a field",
+            beside(
+              cls(`  private readonly base = ${PART};\n  readonly io = { ...this.base, action: "x" as const };\n`),
+            ),
+          ],
+          [
+            "a part spread from a const",
+            beside(
+              cls(
+                `  make(): unknown {\n    const base = ${PART};\n    return { ...base, action: "x" as const };\n  }\n`,
+              ),
+            ),
+          ],
+          [
+            "a part merged by Object.assign",
+            beside(cls(`  readonly io = Object.assign(${PART}, { action: "x" as const });\n`)),
+          ],
+          ["a part cast", beside(cls(`  readonly io = ${PART} as unknown;\n`))],
+          [
+            "a part a method returns, then spread",
+            beside(
+              cls(
+                `  private makeBase(): ${BASE} {\n    return ${PART};\n  }\n  readonly io = { ...this.makeBase(), action: "x" as const };\n`,
+              ),
+            ),
+          ],
+          [
+            "a part passed to a builder that spreads it",
+            beside(
+              `const build = (base: ${BASE}) => ({ ...base, action: "x" as const });\n${cls(`  readonly io = build(${PART});\n`)}`,
+            ),
+          ],
+          [
+            "a part that is a parameter's default",
+            beside(
+              cls(
+                `  private build(base: ${BASE} = ${PART}): unknown {\n    return { ...base, action: "x" as const };\n  }\n  readonly io = this.build();\n`,
+              ),
+            ),
+          ],
+          [
+            "a part assigned after its declaration",
+            beside(
+              cls(
+                `  make(): unknown {\n    let base: ${BASE} | undefined;\n    base = ${PART};\n    return { ...base, action: "x" as const };\n  }\n`,
+              ),
+            ),
+          ],
+          [
+            "a part assigned through a pattern with a default",
+            beside(
+              cls(
+                `  make(): unknown {\n    let base: ${BASE} | undefined;\n    [base = undefined] = [${PART}];\n    return { ...base, action: "x" as const };\n  }\n`,
+              ),
+            ),
+          ],
+          [
+            "a part stored by a bracket write",
+            beside(
+              `class Wrap {\n  private base: ${BASE} | undefined;\n  take(base: ${BASE}): void {\n    this["base"] = base;\n  }\n  io(): unknown {\n    return { ...this.base, action: "x" as const };\n  }\n}\n` +
+                cls(`  readonly wrap = new Wrap();\n  start(): void {\n    this.wrap.take(${PART});\n  }\n`),
+            ),
+          ],
+          [
+            "a part through a callback's parameter",
+            beside(cls(`  readonly ios = [${PART}].map((base) => ({ ...base, action: "x" as const }));\n`)),
+          ],
+          [
+            "a part through a destructuring",
+            beside(
+              cls(
+                `  make(): unknown {\n    const { base } = { base: ${PART} };\n    return { ...base, action: "x" as const };\n  }\n`,
+              ),
+            ),
+          ],
+          [
+            "a part through an array element",
+            beside(
+              cls(
+                `  make(): unknown {\n    const parts = [${PART}];\n    return { ...parts[0], action: "x" as const };\n  }\n`,
+              ),
+            ),
+          ],
+          [
+            "a part a helper elsewhere builds on, its literal beside the send",
+            {
+              ...beside(`import { build } from "../../shared/build.js";\n${cls(`  readonly io = build(${PART});\n`)}`),
+              "shared/build.ts": `export const build = (base: ${BASE}): unknown => ({ ...base, action: "x" as const });\n`,
+            },
+          ],
+          [
+            "a class instance cast in",
+            beside(`${BARE}class OtherIo { ${OWN_METHOD} }\nexport const cast = new OtherIo() as unknown;\n`),
+          ],
+          [
+            "a class expression's instance cast in",
+            beside(`${BARE}const OtherIo = class { ${OWN_METHOD} };\nexport const cast = new OtherIo() as unknown;\n`),
+          ],
+          [
+            "a part of an io typed by a class with a noted sender of its own",
+            {
+              "actions/x/mode.ts":
+                `${WAITER_IMPORT}import { CAR_CYCLE_BINDING_KEYS } from "../../keys.js";\n` +
+                `import type { CHost } from "./chost.js";\n` +
+                `export function turn(host: CHost): void {\n` +
+                `  void requestCameraSwitch(() => host.tapBinding(CAR_CYCLE_BINDING_KEYS.next), ${OPTS});\n` +
+                `}\n`,
+              "actions/x/chost.ts":
+                `import { Action } from "@iracedeck/deck-iracing";\n${NOTE_IMPORT}` +
+                `export class CHost extends Action {\n  readonly action = "x" as const;\n` +
+                `  tapBinding(key: string): Promise<boolean> { noteCameraKeyTap(key); return super.tapBinding(key); }\n}\n`,
+              "actions/x/built.ts": cls(
+                `  private readonly partial = ${PART};\n  readonly io = { ...this.partial, action: "x" as const };\n`,
+              ),
+            },
+          ],
+          [
+            "an object literal's method that calls itself on this",
+            beside(
+              `export const loop = { ${SHAPE} tapBinding(settingKey: string): Promise<boolean> { return this.tapBinding(settingKey); } };\n`,
+            ),
+          ],
+          [
+            "a class whose sender calls itself on this",
+            beside(
+              `export class Loop {\n  readonly action = "x" as const;\n  readonly dial = "host" as const;\n  tapBinding(key: string): Promise<boolean> { return this.tapBinding(key); }\n}\n`,
+            ),
+          ],
+          [
+            "an io and its class's sender that call each other",
+            beside(
+              `export class Loop {\n  readonly io = { ${SHAPE} tapBinding: (key: string): Promise<boolean> => this.tapBinding(key) };\n  tapBinding(key: string): Promise<boolean> { return this.io.tapBinding(key); }\n}\n`,
+            ),
+          ],
+          [
+            "a sender that calls itself, and sends the key out of sight",
+            beside(
+              `${FORWARD}export class Loop {\n  readonly action = "x" as const;\n  readonly dial = "host" as const;\n  retry = false;\n  tapBinding(key: string): Promise<boolean> { if (this.retry) return this.tapBinding(key); return forward(key); }\n}\n`,
+            ),
+          ],
+          [
+            "an io that hands the key back to itself, a noted twin in another folder",
+            twinElsewhere(
+              `export class Loop {\n  readonly io = { ${SHAPE} tapBinding: (key: string): Promise<boolean> => this.io.tapBinding(key) };\n}\n`,
+            ),
+          ],
+          [
+            "two senders that hand the key to each other, a noted twin in another folder",
+            twinElsewhere(
+              `export class Loop {\n  readonly io = { ${SHAPE} tapBinding: (key: string): Promise<boolean> => this.io.holdBinding(key), holdBinding: (key: string): Promise<boolean> => this.io.tapBinding(key) };\n}\n`,
+            ),
+          ],
+          [
+            "a host that emits the key, a noted twin in another folder",
+            twinElsewhere(
+              `export class Host {\n  readonly io = { ${SHAPE} tapBinding: (key: string) => this.emit({ key }) };\n}\n`,
+            ),
+          ],
+          [
+            "a host that hands the key to a function out of sight, a noted twin in another folder",
+            twinElsewhere(
+              `${FORWARD}export class Host {\n  readonly io = { ${SHAPE} tapBinding: (key: string) => forward(key) };\n}\n`,
+            ),
+          ],
+          [
+            "a host that sends the key out of sight and notes and holds another",
+            {
+              ...X,
+              "actions/x/host.ts": `${NOTE_IMPORT}${FORWARD}export class Host {\n  readonly io = { ${SHAPE} tapBinding: (key: string) => { void forward(key); noteCameraKeyTap(FIXED); return this.holdBinding(FIXED); } };\n}\n`,
+            },
+          ],
+          [
+            "a literal's method that sends the key out of sight and calls its own noted sender with another",
+            {
+              ...X,
+              "actions/x/host.ts": `${NOTE_IMPORT}${FORWARD}export class Host {\n  readonly io = { ${SHAPE}\n    tapBinding(key: string): Promise<boolean> { void forward(key); return this.holdBinding(FIXED); },\n    holdBinding: (key: string): Promise<boolean> => { noteCameraKeyTap(key); return this.tapBinding(key); },\n  };\n}\n`,
+            },
+          ],
+          [
+            "an io that sends the key out of sight and taps another through a noted override",
+            {
+              ...X,
+              "actions/x/host.ts": `${NOTE_IMPORT}${FORWARD}import { Action } from "@iracedeck/deck-iracing";\nexport class Host extends Action {\n  readonly io = { ${SHAPE} tapBinding: (key: string) => { void forward(key); return this.tapBinding(FIXED); } };\n  tapBinding(key: string): Promise<boolean> { noteCameraKeyTap(key); return super.tapBinding(key); }\n}\n`,
+            },
+          ],
+          [
+            "a class io that notes and calls its own other sender, over an un-noted host",
+            {
+              ...X,
+              "actions/x/host.ts": host(""),
+              "actions/x/surface.ts": `${NOTE_IMPORT}import type { XHost } from "./types.js";\nexport class Io {\n  readonly dial = "x" as const;\n  constructor(private readonly host: XHost) {}\n  tapBinding(key: string): Promise<boolean> { noteCameraKeyTap(key); return this.holdBinding(key); }\n  holdBinding(key: string): Promise<boolean> { return this.host.tapBinding(key); }\n}\n`,
+            },
+          ],
+          [
+            "an io that notes and calls its scanned base's sender, over an un-noted host",
+            {
+              ...X,
+              "actions/x/host.ts": host(""),
+              "actions/x/surface.ts": `${NOTE_IMPORT}import type { XHost } from "./types.js";\nexport class BaseIo {\n  readonly dial = "x" as const;\n  constructor(protected readonly host: XHost) {}\n  holdBinding(key: string): Promise<boolean> { return this.host.tapBinding(key); }\n}\nexport class Io extends BaseIo {\n  tapBinding(key: string): Promise<boolean> { noteCameraKeyTap(key); return super.holdBinding(key); }\n}\n`,
+            },
+          ],
+          [
+            "a noted host in a folder below the send's",
+            { ...X, "actions/x/sub/host.ts": host(NOTED).replace("../../note.js", "../../../note.js") },
+          ],
+          [
+            "only a noted plumbing of the other sender",
+            {
+              ...X,
+              "actions/x/host.ts": host(NOTED)
+                .replace("tapBinding: (", "holdBinding: (")
+                .replace("this.tapBinding(", "this.holdBinding("),
+            },
+          ],
+          [
+            "an un-noted call on a sender in parentheses, beside a noted host",
+            beside(cls(`  readonly io = { tapBinding: (key: string) => (this.tapBinding)(key) };\n`)),
+          ],
+          [
+            "an un-noted call on a sender asserted non-null, beside a noted host",
+            beside(cls(`  readonly io = { tapBinding: (key: string) => this.tapBinding!(key) };\n`)),
+          ],
+          [
+            "nothing behind the io, all in the scan's root",
+            { "mode.ts": MODE.replace("../../keys.js", "./keys.js"), "types.ts": TYPES },
+          ],
+          [
+            "plumbing that calls its host by a bracket, over an un-noted host",
+            {
+              ...X,
+              "actions/x/host.ts": host(""),
+              "actions/x/surface.ts": SURFACE.replace("host.tapBinding(", `host["tapBinding"](`),
+            },
+          ],
+        ])("a dial io: %s", (_name, files) => {
+          expect(refuses(files)).toBe(true);
+        });
+
+        it.each<[string, string]>([
+          [
+            "a const of the key, noted",
+            `    const key = settingKey;\n    noteCameraKeyTap(key);\n    return this.tapBinding(settingKey);\n`,
+          ],
+          [
+            "a quoted member",
+            `    noteCameraKeyTap(CAR_CYCLE_BINDING_KEYS["next"]);\n    return this.tapBinding(CAR_CYCLE_BINDING_KEYS.next);\n`,
+          ],
+          [
+            "a cast object",
+            `    noteCameraKeyTap((CAR_CYCLE_BINDING_KEYS as { next: string }).next);\n    return this.tapBinding(CAR_CYCLE_BINDING_KEYS.next);\n`,
+          ],
+          [
+            "another member",
+            `    noteCameraKeyTap(CAR_CYCLE_BINDING_KEYS.next);\n    return this.tapBinding(CAR_CYCLE_BINDING_KEYS.previous);\n`,
+          ],
+          [
+            "an indexed alias of the table",
+            `    const keys = CAR_CYCLE_BINDING_KEYS;\n    noteCameraKeyTap(keys.next);\n    return this.tapBinding(CAR_CYCLE_BINDING_KEYS.next);\n`,
+          ],
+          [
+            "a var declared twice",
+            `    const next = CAR_CYCLE_BINDING_KEYS.next;\n    var k: string = next;\n    noteCameraKeyTap(next);\n    var k: string = CAR_CYCLE_BINDING_KEYS.previous;\n    return this.tapBinding(k);\n`,
+          ],
+          [
+            "a var read before its initializer",
+            `    const next = CAR_CYCLE_BINDING_KEYS.next;\n    noteCameraKeyTap(next);\n    const sent = this.tapBinding(k);\n    var k = next;\n    return sent;\n`,
+          ],
+          [
+            "a const of a var the note read before its initializer, tapped",
+            `    noteCameraKeyTap(key!);\n    var key: string | undefined = CAR_CYCLE_BINDING_KEYS.next;\n    const k = key;\n    return this.tapBinding(k);\n`,
+          ],
+          [
+            "a const of a var read before its initializer, noted",
+            `    const k = key!;\n    var key: string | undefined = CAR_CYCLE_BINDING_KEYS.next;\n    noteCameraKeyTap(k);\n    return this.tapBinding(key);\n`,
+          ],
+          [
+            "a const of a var, noted, in correct code",
+            `    var key: string | undefined = CAR_CYCLE_BINDING_KEYS.next;\n    const k = key;\n    noteCameraKeyTap(k);\n    return this.tapBinding(key);\n`,
+          ],
+        ])("a key: %s", (_name, body) => {
+          const file =
+            `${HEAD}export class Action {\n` +
+            `  send(settingKey: string): Promise<boolean> {\n    void settingKey;\n${body}  }\n` +
+            `  press(): void {\n    void requestCameraSwitch(() => this.send(CAR_CYCLE_BINDING_KEYS.next), ${OPTS});\n  }\n}\n`;
+
+          expect(refuses({ "a.ts": file })).toBe(true);
+        });
+
+        /** One planted action over keys of its own, judged with its table of tables a camera key too. */
+        const planted = (body: string, { head = "", base = "" } = {}): Record<string, string> => ({
+          "keys.ts":
+            `export const CAR_CYCLE_BINDING_KEYS = { next: "a", previous: "b" } as const;\n` +
+            `export const SUB_CAMERA_BINDING_KEYS = { next: "e", previous: "f" } as const;\n` +
+            `export const LIST: readonly string[] = [CAR_CYCLE_BINDING_KEYS.next, CAR_CYCLE_BINDING_KEYS.previous];\n` +
+            `export const TABLES = { car: { next: "a", previous: "b" }, sub: { next: "c", previous: "d" } };\n`,
+          "a.ts":
+            `${WAITER_IMPORT}import { CAR_CYCLE_BINDING_KEYS, LIST, TABLES } from "./keys.js";\n` +
+            `import { noteCameraKeyTap } from "./note.js";\n${head}export class Action${base} {\n` +
+            `  async send(settingKey: string, direction: "next" | "previous", turns: number[]): Promise<unknown> {\n` +
+            `    void [settingKey, direction, turns, TABLES, LIST];\n${body}  }\n` +
+            `  press(): void {\n    void requestCameraSwitch(() => this.send(CAR_CYCLE_BINDING_KEYS.next, "next", []), ${OPTS});\n  }\n}\n`,
+        });
+        const TABLE_OPTIONS: CameraScanOptions = {
+          ...PLANTED_NOTE_OPTIONS,
+          cameraKeys: new Set([...PLANTED_NOTE_OPTIONS.cameraKeys, "LIST", "TABLES"]),
+        };
+        const refusesPlanted = (files: Record<string, string>): boolean =>
+          scanCameraSends(new Map(Object.entries({ "note.ts": NOTE, ...files })), TABLE_OPTIONS).keyTaps.some(
+            (tap) => !tap.noted,
+          );
+        const K = "CAR_CYCLE_BINDING_KEYS";
+        const note = (key: string): string => `    noteCameraKeyTap(${key});\n`;
+        const tap = (key: string): string => `    return this.tapBinding(${key});\n`;
+        /** The note and the tap of one key, with a statement between. */
+        const between = (key: string, statement: string, before = ""): Record<string, string> =>
+          planted(`${before}${note(key)}    ${statement}\n${tap(key)}`);
+
+        it("keeps its control: the note and the tap of one key in one planted action are taken", () => {
+          expect(refusesPlanted(planted(note("settingKey") + tap("settingKey")))).toBe(false);
+          expect(refusesPlanted(planted(tap("settingKey")))).toBe(true);
+        });
+
+        it.each<[string, Record<string, string>]>([
+          [
+            "sent on super, with no note",
+            planted("    return super.tapBinding(settingKey);\n", {
+              head: `import { Base } from "@iracedeck/deck-iracing";\n`,
+              base: " extends Base",
+            }),
+          ],
+          [
+            "sent bare, with no note",
+            planted("    return tapBinding(settingKey);\n", {
+              head: "declare function tapBinding(key: string): Promise<boolean>;\n",
+            }),
+          ],
+          [
+            "sent in a function expression the note is outside",
+            planted(
+              `${note("settingKey")}    const later = function (this: Action) { return this.tapBinding(settingKey); };\n    return later.call(this);\n`,
+            ),
+          ],
+          [
+            "noted in a conditional expression",
+            planted(`    turns.length ? noteCameraKeyTap(settingKey) : undefined;\n${tap("settingKey")}`),
+          ],
+          [
+            "noted as another call's argument",
+            planted(`    maybe(noteCameraKeyTap(settingKey));\n${tap("settingKey")}`, {
+              head: "declare function maybe(x: unknown): void;\n",
+            }),
+          ],
+          [
+            "noted as an optional call's argument",
+            planted(`    turns.at?.(noteCameraKeyTap(settingKey) as never);\n${tap("settingKey")}`),
+          ],
+          [
+            "noted in one case of a switch before the tap",
+            planted(
+              `    switch (direction) {\n      case "next":\n        noteCameraKeyTap(settingKey);\n        break;\n      default:\n    }\n${tap("settingKey")}`,
+            ),
+          ],
+          ["written with another quote", planted(note(`${K}["next"]`) + tap(`${K}['next']`))],
+          ["written with other white space", planted(note(`${K} .next`) + tap(`${K}.next`))],
+          ["written with an optional chain", planted(note(`${K}?.next`) + tap(`${K}.next`))],
+          ["written with a non-null assertion", planted(note(`${K}!.next`) + tap(`${K}.next`))],
+        ])("a tap: %s", (_name, files) => {
+          expect(refusesPlanted(files)).toBe(true);
+        });
+
+        // Not the #1656 rule's refusals, which took these: the loop's and the binding's own, pinned the same way.
+        it.each<[string, Record<string, string>]>([
+          [
+            "written through a renamed property of a pattern",
+            between("settingKey", `({ a: settingKey } = { a: ${K}.previous as string });`),
+          ],
+          ["written under a cast", between("settingKey", `(settingKey as string) = ${K}.previous;`)],
+          ["written under parentheses", between("settingKey", `(settingKey) = ${K}.previous;`)],
+          ["written by ??=", between("settingKey", `settingKey ??= ${K}.previous;`)],
+          ["written by a for-in", between("settingKey", "for (settingKey in { a: 1 }) void 0;")],
+          ["its index moved by a prefix ++", between("LIST[i]", "++i;", "    let i = 0;\n")],
+          ["its index moved by --", between("LIST[i]", "i--;", "    let i = 1;\n")],
+          ["an element of its list written by a number", between("LIST[0]", `(LIST as string[])[0] = ${K}.previous;`)],
+          ["deleted by a quoted index", between(`${K}.next`, `delete (${K} as { next?: string })["next"];`)],
+          [
+            "its table replaced in the table of tables",
+            between("TABLES.car.next", `TABLES.car = { next: "b", previous: "a" };`),
+          ],
+          [
+            "a table of tables read by a computed name, one written",
+            between(
+              "TABLES[kind].next",
+              `TABLES.sub = { next: "b", previous: "a" };`,
+              `    const kind = direction === "next" ? "car" : "sub";\n`,
+            ),
+          ],
+          ["a conditional, written the same twice", between(`(Math.random() > 0.5 ? ${K}.next : ${K}.previous)`, "")],
+          ["a template, written the same twice", between("`${" + K + ".next}`", "")],
+          [
+            "a block's own table of the name",
+            planted(
+              `${note(`${K}.next`)}    {\n      const ${K} = TABLES.sub;\n      return this.tapBinding(${K}.next);\n    }\n`,
+            ),
+          ],
+          [
+            "repeated by a labelled loop",
+            planted(
+              `${note("settingKey")}    spin: for (;;) {\n      if (await this.tapBinding(settingKey)) break spin;\n    }\n`,
+            ),
+          ],
+          [
+            "repeated by a for await",
+            planted(`${note("settingKey")}    for await (const _turn of turns) await this.tapBinding(settingKey);\n`),
+          ],
+        ])("more than the rule did: a key %s", (_name, files) => {
+          expect(refusesPlanted(files)).toBe(true);
+        });
+
+        it("a sender overridden with the note inside, sent on this", () => {
+          const file =
+            `${HEAD}import { Base } from "@iracedeck/deck-iracing";\nexport class Action extends Base {\n` +
+            `  tapBinding(key: string): Promise<boolean> {\n    noteCameraKeyTap(key);\n    return super.tapBinding(key);\n  }\n` +
+            `  press(): void {\n    void requestCameraSwitch(() => this.tapBinding(CAR_CYCLE_BINDING_KEYS.next), ${OPTS});\n  }\n}\n`;
+
+          expect(refuses({ "a.ts": file })).toBe(true);
+        });
       });
 
       it("takes only the exported note for the note: not a member, a local function or another module's import of the name", () => {

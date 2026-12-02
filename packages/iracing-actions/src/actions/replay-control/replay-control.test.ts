@@ -1484,6 +1484,7 @@ describe("ReplayControl", () => {
 
       await host?.tapBinding("cameraControlsSubCameraNext");
       expect(cameraFocus.noteCarKeyTapped).toHaveBeenCalledTimes(1);
+      expect(action["tapBinding"]).toHaveBeenLastCalledWith("cameraControlsSubCameraNext");
     });
 
     it("next-car does NOT consult telemetry for car selection", async () => {
