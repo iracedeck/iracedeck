@@ -69,6 +69,41 @@ function openerOverFakeTransport() {
 // INVALID_ARGUMENT: not one the managed writer retries.
 const NOT_RETRIED = 3;
 
+describe("closing the Storage Write appender", () => {
+  it("waits for the appends of other requests, and takes no further one", async () => {
+    const { opener, streams } = openerOverFakeTransport();
+    const appender = await opener.open("install_reports");
+    const first = appender.append([{ n: 1 }]);
+    const second = appender.append([{ n: 2 }]);
+    const failed = first.then(
+      () => null,
+      (error: unknown) => error,
+    );
+
+    streams[0].emit("data", { error: { code: 3, message: "refused" } });
+    expect(await failed).toBeInstanceOf(StorageWriteError);
+    // What the writer does with an appender whose append failed.
+    appender.close();
+
+    expect(streams[0].closed || streams[0].destroyed).toBe(false);
+    await expect(appender.append([{ n: 3 }])).rejects.toBeInstanceOf(StorageWriteError);
+
+    streams[0].emit("data", {});
+    await expect(second).resolves.toBeUndefined();
+    expect(streams[0].closed || streams[0].destroyed).toBe(true);
+  });
+
+  it("closes at once, and once, with no append on its way", async () => {
+    const { opener, streams } = openerOverFakeTransport();
+    const appender = await opener.open("install_reports");
+
+    appender.close();
+    appender.close();
+
+    expect(streams[0].closed || streams[0].destroyed).toBe(true);
+  });
+});
+
 describe("the Storage Write appender's connection errors", () => {
   it("an error while an append is on its way rejects that append, and nothing is thrown out of the stream", async () => {
     const { opener, streams } = openerOverFakeTransport();

@@ -81,6 +81,12 @@ export function createStorageWriteOpener(
     let broken: StorageWriteError | null = null;
     /** The appends on their way, each failed by a connection error. */
     const inFlight = new Set<(error: StorageWriteError) => void>();
+    let closing = false;
+
+    const closeNow = (): void => {
+      writer.close();
+      connection.close();
+    };
 
     // Before any append: an `error` with no listener throws out of the stream.
     connection.onConnectionError((error) => {
@@ -110,6 +116,14 @@ export function createStorageWriteOpener(
           result = await Promise.race([writer.appendRows(rows as JsonRows).getResult(), failed]);
         } finally {
           inFlight.delete(fail);
+
+          if (closing && inFlight.size === 0) {
+            try {
+              closeNow();
+            } catch {
+              // Closing a broken connection may throw; the append's own outcome is the one to report.
+            }
+          }
         }
 
         if (result.error) {
@@ -121,9 +135,17 @@ export function createStorageWriteOpener(
           throw new StorageWriteError(`append to ${table} refused ${result.rowErrors.length} row(s)`, undefined);
         }
       },
+      // The writer closes an appender whose append failed, and other requests
+      // may still have appends on it: it takes no further one, and the
+      // connection closes once those have their answer. Closed under them, they
+      // would wait out their request's timeout for rows that may be written.
       close() {
-        writer.close();
-        connection.close();
+        if (closing) return;
+
+        closing = true;
+        broken ??= new StorageWriteError(`the connection to ${table} was closed`, undefined);
+
+        if (inFlight.size === 0) closeNow();
       },
     };
 
