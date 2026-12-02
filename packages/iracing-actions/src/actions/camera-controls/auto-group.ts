@@ -69,16 +69,12 @@
  *   that answers it. The run reads none of the engine's state.
  * - **A focus switch's echo is no trigger.** A car change within
  *   {@link AUTO_GROUP_FOCUS_ECHO_MS} after the run's own
- *   `switchPos(<focus>, group, 0)` went out, with that same focus still in
- *   effect, is recorded as the new car and arms nothing: if iRacing re-picks
- *   the car on that switch (measured not to under Most Exciting; measured to
- *   under Leader, 5 of 5 within 50 ms with a hand-picked car on camera; under
- *   Incident 25 of 28 kept the car; which car either picks is unmeasured), it
- *   would otherwise retrigger the run every settle time. A user's switch to a
- *   car in that second ends the focus, and a user's press of another Focus key
- *   replaces it (#1805), so either still triggers. Two presses do not: one of
- *   the focus the switch named, and one that ends on it again by way of
- *   another (Leader, Incident, Leader inside the second).
+ *   `switchPos(<focus>, group, 0)` went out, with the focus still in effect,
+ *   is recorded as the new car and arms nothing: iRacing can move the camera
+ *   to another car on that switch (measured under Leader; measured not to
+ *   under Most Exciting), which would otherwise retrigger the run every settle
+ *   time. A user's switch to a car in that second ends the focus, so it still
+ *   triggers.
  * - **An unsettled replay exit holds a focus switch.** While the replay
  *   state holds a replay the tick no longer shows (`isReplayExitUnsettled`:
  *   a seek's blip, or the replay left with iRacing's own control, which the
@@ -185,12 +181,11 @@ interface Run {
   /** When ({@link now}) a tick or fresh read last showed a car; null until the first. */
   lastSeenAt: number | null;
   /**
-   * The run's last switch sent as `switchPos(<focus>, group, 0)`: the focus
-   * it named and when ({@link now}) it went out; null until one does. A car
-   * change inside {@link AUTO_GROUP_FOCUS_ECHO_MS} after it, with that focus
-   * still the one in effect, is that switch's echo.
+   * When ({@link now}) the run last sent its switch as
+   * `switchPos(<focus>, group, 0)`; null until it does. A car change inside
+   * {@link AUTO_GROUP_FOCUS_ECHO_MS} after it is that switch's echo.
    */
-  focusSent: { readonly focus: DirectorFocusMode; readonly at: number } | null;
+  focusSentAt: number | null;
   /**
    * Counts the car changes seen: a switch asked for at one count is the
    * answer to that change only, and is dropped once a later one arrives.
@@ -232,7 +227,7 @@ export function toggleAutoGroup(start: AutoGroupStart): AutoGroupToggleResult {
     changedAt: null,
     changedSince: null,
     lastSeenAt: null,
-    focusSent: null,
+    focusSentAt: null,
     trigger: 0,
     timer: null,
   };
@@ -431,7 +426,7 @@ function observe(telemetry: TelemetryData | null): void {
 
   if (isFocusEcho(run, at)) {
     run.logger.debug(
-      `Auto group: car ${previousCar} -> ${car} ${Math.round(at - (run.focusSent?.at ?? at))} ms after its own focus switch, taken as that switch's echo, nothing armed`,
+      `Auto group: car ${previousCar} -> ${car} ${Math.round(at - (run.focusSentAt ?? at))} ms after its own focus switch, taken as that switch's echo, nothing armed`,
     );
 
     return;
@@ -445,22 +440,14 @@ function observe(telemetry: TelemetryData | null): void {
 
 /**
  * Whether a car change seen at `at` is the echo of the run's own focus switch:
- * inside {@link AUTO_GROUP_FOCUS_ECHO_MS} after it, with the focus that
- * switch named still the one in effect. A switch to a car or a Next /
- * Previous Car tap since then has ended the focus, and a press of another
- * Focus key has replaced it (#1805: a Focus on Incident inside a second of an
- * automatic Focus on Leader switch), so the user's own pick in that second is
- * a trigger. Only the focus in effect now is compared, so a press of the very
- * focus the switch named cannot be told from the switch, nor can another Focus
- * key pressed and then that one again inside the second (A, B, A): their car
- * changes stay echoes.
+ * inside {@link AUTO_GROUP_FOCUS_ECHO_MS} after it, with the director focus
+ * still in effect. A switch to a car or a Next / Previous Car tap since then
+ * has ended the focus, so the user's own pick in that second is a trigger.
  */
 function isFocusEcho(run: Run, at: number): boolean {
-  const sent = run.focusSent;
+  if (run.focusSentAt === null || at - run.focusSentAt >= AUTO_GROUP_FOCUS_ECHO_MS) return false;
 
-  if (sent === null || at - sent.at >= AUTO_GROUP_FOCUS_ECHO_MS) return false;
-
-  return getCommands().camera.focusModeInEffect() === sent.focus;
+  return getCommands().camera.focusModeInEffect() !== null;
 }
 
 /**
@@ -625,14 +612,9 @@ function sendAuto(run: Run, trigger: number, car: number): void {
 
   if (success) run.lastPicked = target.groupName;
 
-  if (success && "focus" in keep) run.focusSent = { focus: keep.focus, at: now() };
+  if (success && "focus" in keep) run.focusSentAt = now();
 
-  // A failed broadcast is recoverable (the place in the list is kept and the
-  // next car change tries again), so it is a warn, not an info (#1805). No
-  // real broadcast reports one today: `BroadcastCommand` always returns true.
-  if (success) run.logger.info("Camera group switched automatically");
-  else run.logger.warn("Automatic camera group switch failed");
-
+  run.logger.info(success ? "Camera group switched automatically" : "Automatic camera group switch failed");
   run.logger.debug(`Result: ${success}, ${sent}, group: ${target.groupNum} (${target.groupName}), pick: ${run.pick}`);
 }
 
