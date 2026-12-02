@@ -2143,7 +2143,7 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
       });
 
       describe("it only ever tightens: every shape the #1656 rule refused is refused (#1805)", () => {
-        // Each row was run through that rule's scanner too, which refuses it. #1805 tried following a dial io to the
+        // Each row but the "more than the rule did" ones was run through that rule's scanner too, which refuses it. #1805 tried following a dial io to the
         // plumbing behind it, and taking two texts of one binding for one key; each row passed under one version of
         // that or stands beside one that did. A row that starts to pass is a loosening: do not delete it.
         const refuses = (files: Record<string, string>): boolean =>
@@ -2435,6 +2435,31 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
             },
           ],
           [
+            "a noted host in a folder below the send's",
+            { ...X, "actions/x/sub/host.ts": host(NOTED).replace("../../note.js", "../../../note.js") },
+          ],
+          [
+            "only a noted plumbing of the other sender",
+            {
+              ...X,
+              "actions/x/host.ts": host(NOTED)
+                .replace("tapBinding: (", "holdBinding: (")
+                .replace("this.tapBinding(", "this.holdBinding("),
+            },
+          ],
+          [
+            "an un-noted call on a sender in parentheses, beside a noted host",
+            beside(cls(`  readonly io = { tapBinding: (key: string) => (this.tapBinding)(key) };\n`)),
+          ],
+          [
+            "an un-noted call on a sender asserted non-null, beside a noted host",
+            beside(cls(`  readonly io = { tapBinding: (key: string) => this.tapBinding!(key) };\n`)),
+          ],
+          [
+            "nothing behind the io, all in the scan's root",
+            { "mode.ts": MODE.replace("../../keys.js", "./keys.js"), "types.ts": TYPES },
+          ],
+          [
             "plumbing that calls its host by a bracket, over an un-noted host",
             {
               ...X,
@@ -2494,6 +2519,136 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
             `  press(): void {\n    void requestCameraSwitch(() => this.send(CAR_CYCLE_BINDING_KEYS.next), ${OPTS});\n  }\n}\n`;
 
           expect(refuses({ "a.ts": file })).toBe(true);
+        });
+
+        /** One planted action over keys of its own, judged with its table of tables a camera key too. */
+        const planted = (body: string, { head = "", base = "" } = {}): Record<string, string> => ({
+          "keys.ts":
+            `export const CAR_CYCLE_BINDING_KEYS = { next: "a", previous: "b" } as const;\n` +
+            `export const SUB_CAMERA_BINDING_KEYS = { next: "e", previous: "f" } as const;\n` +
+            `export const LIST: readonly string[] = [CAR_CYCLE_BINDING_KEYS.next, CAR_CYCLE_BINDING_KEYS.previous];\n` +
+            `export const TABLES = { car: { next: "a", previous: "b" }, sub: { next: "c", previous: "d" } };\n`,
+          "a.ts":
+            `${WAITER_IMPORT}import { CAR_CYCLE_BINDING_KEYS, LIST, TABLES } from "./keys.js";\n` +
+            `import { noteCameraKeyTap } from "./note.js";\n${head}export class Action${base} {\n` +
+            `  async send(settingKey: string, direction: "next" | "previous", turns: number[]): Promise<unknown> {\n` +
+            `    void [settingKey, direction, turns, TABLES, LIST];\n${body}  }\n` +
+            `  press(): void {\n    void requestCameraSwitch(() => this.send(CAR_CYCLE_BINDING_KEYS.next, "next", []), ${OPTS});\n  }\n}\n`,
+        });
+        const TABLE_OPTIONS: CameraScanOptions = {
+          ...PLANTED_NOTE_OPTIONS,
+          cameraKeys: new Set([...PLANTED_NOTE_OPTIONS.cameraKeys, "LIST", "TABLES"]),
+        };
+        const refusesPlanted = (files: Record<string, string>): boolean =>
+          scanCameraSends(new Map(Object.entries({ "note.ts": NOTE, ...files })), TABLE_OPTIONS).keyTaps.some(
+            (tap) => !tap.noted,
+          );
+        const K = "CAR_CYCLE_BINDING_KEYS";
+        const note = (key: string): string => `    noteCameraKeyTap(${key});\n`;
+        const tap = (key: string): string => `    return this.tapBinding(${key});\n`;
+        /** The note and the tap of one key, with a statement between. */
+        const between = (key: string, statement: string, before = ""): Record<string, string> =>
+          planted(`${before}${note(key)}    ${statement}\n${tap(key)}`);
+
+        it("keeps its control: the note and the tap of one key in one planted action are taken", () => {
+          expect(refusesPlanted(planted(note("settingKey") + tap("settingKey")))).toBe(false);
+          expect(refusesPlanted(planted(tap("settingKey")))).toBe(true);
+        });
+
+        it.each<[string, Record<string, string>]>([
+          [
+            "sent on super, with no note",
+            planted("    return super.tapBinding(settingKey);\n", {
+              head: `import { Base } from "@iracedeck/deck-iracing";\n`,
+              base: " extends Base",
+            }),
+          ],
+          [
+            "sent bare, with no note",
+            planted("    return tapBinding(settingKey);\n", {
+              head: "declare function tapBinding(key: string): Promise<boolean>;\n",
+            }),
+          ],
+          [
+            "sent in a function expression the note is outside",
+            planted(
+              `${note("settingKey")}    const later = function (this: Action) { return this.tapBinding(settingKey); };\n    return later.call(this);\n`,
+            ),
+          ],
+          [
+            "noted in a conditional expression",
+            planted(`    turns.length ? noteCameraKeyTap(settingKey) : undefined;\n${tap("settingKey")}`),
+          ],
+          [
+            "noted as another call's argument",
+            planted(`    maybe(noteCameraKeyTap(settingKey));\n${tap("settingKey")}`, {
+              head: "declare function maybe(x: unknown): void;\n",
+            }),
+          ],
+          [
+            "noted as an optional call's argument",
+            planted(`    turns.at?.(noteCameraKeyTap(settingKey) as never);\n${tap("settingKey")}`),
+          ],
+          [
+            "noted in one case of a switch before the tap",
+            planted(
+              `    switch (direction) {\n      case "next":\n        noteCameraKeyTap(settingKey);\n        break;\n      default:\n    }\n${tap("settingKey")}`,
+            ),
+          ],
+          ["written with another quote", planted(note(`${K}["next"]`) + tap(`${K}['next']`))],
+          ["written with other white space", planted(note(`${K} .next`) + tap(`${K}.next`))],
+          ["written with an optional chain", planted(note(`${K}?.next`) + tap(`${K}.next`))],
+          ["written with a non-null assertion", planted(note(`${K}!.next`) + tap(`${K}.next`))],
+        ])("a tap: %s", (_name, files) => {
+          expect(refusesPlanted(files)).toBe(true);
+        });
+
+        // Not the #1656 rule's refusals, which took these: the loop's and the binding's own, pinned the same way.
+        it.each<[string, Record<string, string>]>([
+          [
+            "written through a renamed property of a pattern",
+            between("settingKey", `({ a: settingKey } = { a: ${K}.previous as string });`),
+          ],
+          ["written under a cast", between("settingKey", `(settingKey as string) = ${K}.previous;`)],
+          ["written under parentheses", between("settingKey", `(settingKey) = ${K}.previous;`)],
+          ["written by ??=", between("settingKey", `settingKey ??= ${K}.previous;`)],
+          ["written by a for-in", between("settingKey", "for (settingKey in { a: 1 }) void 0;")],
+          ["its index moved by a prefix ++", between("LIST[i]", "++i;", "    let i = 0;\n")],
+          ["its index moved by --", between("LIST[i]", "i--;", "    let i = 1;\n")],
+          ["an element of its list written by a number", between("LIST[0]", `(LIST as string[])[0] = ${K}.previous;`)],
+          ["deleted by a quoted index", between(`${K}.next`, `delete (${K} as { next?: string })["next"];`)],
+          [
+            "its table replaced in the table of tables",
+            between("TABLES.car.next", `TABLES.car = { next: "b", previous: "a" };`),
+          ],
+          [
+            "a table of tables read by a computed name, one written",
+            between(
+              "TABLES[kind].next",
+              `TABLES.sub = { next: "b", previous: "a" };`,
+              `    const kind = direction === "next" ? "car" : "sub";\n`,
+            ),
+          ],
+          ["a conditional, written the same twice", between(`(Math.random() > 0.5 ? ${K}.next : ${K}.previous)`, "")],
+          ["a template, written the same twice", between("`${" + K + ".next}`", "")],
+          [
+            "a block's own table of the name",
+            planted(
+              `${note(`${K}.next`)}    {\n      const ${K} = TABLES.sub;\n      return this.tapBinding(${K}.next);\n    }\n`,
+            ),
+          ],
+          [
+            "repeated by a labelled loop",
+            planted(
+              `${note("settingKey")}    spin: for (;;) {\n      if (await this.tapBinding(settingKey)) break spin;\n    }\n`,
+            ),
+          ],
+          [
+            "repeated by a for await",
+            planted(`${note("settingKey")}    for await (const _turn of turns) await this.tapBinding(settingKey);\n`),
+          ],
+        ])("more than the rule did: a key %s", (_name, files) => {
+          expect(refusesPlanted(files)).toBe(true);
         });
 
         it("a sender overridden with the note inside, sent on this", () => {
