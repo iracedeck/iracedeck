@@ -105,8 +105,9 @@
  * `const`, a member the same function body writes, and a key that is
  * neither (a call's result, a conditional, a member read off `this`) fail:
  * the scan cannot say the note and the tap read the same key, so a key held
- * on the action itself is read into a `const` first. A member written by another function
- * called in between, or read through a getter, is out of its sight.
+ * on the action itself is read into a `const` first. A member written by
+ * another function called in between, or read through a getter, is out of
+ * its sight.
  * Which call is the tap, and how a dial io is followed to its plumbing, is
  * in {@link CameraScan.keyTaps}.
  *
@@ -2869,7 +2870,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
       };
     };
 
-    /** The key-sending calls each named function makes, in the functions written inside it too. */
+    /** The key-sending calls by the nearest named function around each: one in a named function written inside another is the inner one's. */
     const senderCallsIn = new Map<ts.Node, ts.CallExpression[]>();
 
     for (const call of calls) {
