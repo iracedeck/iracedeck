@@ -49,9 +49,6 @@ export const USAGE_DATA_COLLISION_FILE_NAME = "usage-data.state.json";
 /** The usage file's format version. */
 export const USAGE_FILE_VERSION = 1;
 
-/** At most this many retired ids are remembered; the oldest goes first. */
-export const MAX_RETIRED_IDS = 10;
-
 /** A retired id is forgotten this many months after it was retired, when the server's copy has expired anyway. */
 export const RETIRED_ID_KEEP_MONTHS = 25;
 
@@ -86,7 +83,7 @@ export const UsageFileSchema = z
     version: z.literal(USAGE_FILE_VERSION),
     /** The current install id; null while usage data is off or before the first opt-in. */
     installId: InstallIdSchema.nullable(),
-    retiredIds: z.array(RetiredIdSchema).max(MAX_RETIRED_IDS),
+    retiredIds: z.array(RetiredIdSchema),
     /** The ids a Delete my data asked to erase, until the endpoint accepts it. Empty when none is pending. */
     pendingErase: z.array(InstallIdSchema),
     /** Today's aggregate; null while off. */
@@ -336,12 +333,11 @@ export function addMonths(date: string, months: number): string {
 
 /**
  * `retired` without the ids retired {@link RETIRED_ID_KEEP_MONTHS} months or
- * more before `today`, and at most the newest {@link MAX_RETIRED_IDS}. Pure.
+ * more before `today`. No other id is ever dropped: Delete my data promises to
+ * erase every id the server may still hold summaries under. Pure.
  */
 export function pruneRetiredIds(retired: readonly RetiredId[], today: string): RetiredId[] {
-  const kept = retired.filter((entry) => addMonths(entry.retiredOn, RETIRED_ID_KEEP_MONTHS) > today);
-
-  return kept.slice(Math.max(0, kept.length - MAX_RETIRED_IDS));
+  return retired.filter((entry) => addMonths(entry.retiredOn, RETIRED_ID_KEEP_MONTHS) > today);
 }
 
 /** `retired` with `id` retired on `today` (once), pruned. Pure. */

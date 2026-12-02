@@ -328,6 +328,27 @@ describe("consent and the install id (§5.1, §6.1)", () => {
     expect(h.usage.recorder.enabled).toBe(true);
   });
 
+  it("opting in under an older build records that build's scope, so a newer build asks again", async () => {
+    const h = harness({ settings: { ...OFF, [USAGE_DATA_CONSENT_SCOPE_KEY]: USAGE_DATA_SCOPE + 1 } });
+
+    await h.start();
+    h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: true });
+
+    expect(h.settings.values[USAGE_DATA_CONSENT_SCOPE_KEY]).toBe(USAGE_DATA_SCOPE);
+  });
+
+  it("a downgrade without a new opt-in keeps the higher stored scope", async () => {
+    const h = harness({
+      settings: { ...ON, [USAGE_DATA_CONSENT_SCOPE_KEY]: USAGE_DATA_SCOPE + 1 },
+      file: { installId: ID_A },
+    });
+
+    await h.start();
+
+    expect(h.settings.values[USAGE_DATA_CONSENT_SCOPE_KEY]).toBe(USAGE_DATA_SCOPE + 1);
+    expect(h.file().installId).toBe(ID_A);
+  });
+
   it("an opted-in start without an id mints one", async () => {
     const h = harness({ settings: ON });
 

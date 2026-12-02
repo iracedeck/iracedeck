@@ -5,7 +5,6 @@ import { createDayAggregate } from "./day-aggregate.js";
 import {
   addMonths,
   createUsageState,
-  MAX_RETIRED_IDS,
   parseUsageFile,
   pruneRetiredIds,
   resolveUsageDataPath,
@@ -324,13 +323,13 @@ describe("retired ids", () => {
     expect(parseUsageFile(file, TODAY)).toMatchObject({ kind: "ok", state: { retiredIds: [] } });
   });
 
-  it(`keeps at most ${MAX_RETIRED_IDS}, the newest`, () => {
+  it("keeps every id the server may still hold summaries under, however many", () => {
     let retired = pruneRetiredIds([], TODAY);
     const ids = Array.from({ length: 12 }, (_, i) => `3b241101-e2bb-4255-8caf-4136c566a9${String(i).padStart(2, "0")}`);
 
     for (const id of ids) retired = retireId(retired, id, TODAY);
 
-    expect(retired.map((entry) => entry.id)).toEqual(ids.slice(2));
+    expect(retired.map((entry) => entry.id)).toEqual(ids);
   });
 
   it("retires an id once", () => {

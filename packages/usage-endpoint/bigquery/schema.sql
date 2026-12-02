@@ -2,7 +2,7 @@
 -- (spec section 9). Applied by the maintainer, never by CI (the deploy identity
 -- holds no dataset-admin rights), from the repository root:
 --
---   bq query --project_id=<project> --use_legacy_sql=false < packages/usage-endpoint/bigquery/schema.sql
+--   bq query --project_id=<project> --location=europe-west1 --use_legacy_sql=false < packages/usage-endpoint/bigquery/schema.sql
 --
 -- Every statement is idempotent (IF NOT EXISTS / OR REPLACE), so the file can be
 -- re-applied. A column change is a new schema version (spec section 3): add the

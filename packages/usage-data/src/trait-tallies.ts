@@ -138,7 +138,11 @@ function raceLengthOf(report: SessionReportV1): keyof TraitDay["raceLength"] | n
   return null;
 }
 
-/** The days of `tallies` inside the window that ends on `asOf`, the rest dropped. Pure. */
+/**
+ * `tallies` without the days older than the window that ends on `asOf`. A day
+ * after `asOf` (a clock set back since) is kept for when the clock recovers;
+ * `deriveTraits` leaves it out of a report. Pure.
+ */
 export function pruneTraitTallies(tallies: TraitTallies, asOf: string): TraitTallies {
   const oldest = addDays(asOf, -(TRAIT_WINDOW_DAYS - 1));
 

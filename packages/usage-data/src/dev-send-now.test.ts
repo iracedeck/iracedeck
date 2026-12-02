@@ -69,6 +69,8 @@ describe("resolveDevSendNow", () => {
     "http://iracedeck.com",
     "https://www.iracedeck.com",
     "https://api.iracedeck.com",
+    "https://iracedeck.com.",
+    "https://www.iracedeck.com.",
   ])("is ignored beside the real endpoint's host (%s)", (endpoint) => {
     expect(resolveDevSendNow(DEV, { ...ON, [USAGE_ENDPOINT_ENV]: endpoint })).toMatchObject({
       kind: "ignored",

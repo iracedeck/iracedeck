@@ -37,7 +37,8 @@ const DEFAULT_HOST = new URL(DEFAULT_USAGE_ORIGIN).hostname;
 
 /** Whether `origin` is the real endpoint's host or one under it. */
 function isDefaultHost(origin: string): boolean {
-  const { hostname } = new URL(origin);
+  // A fully qualified name's trailing dot is kept by URL and names the same host.
+  const hostname = new URL(origin).hostname.replace(/\.+$/, "");
 
   return hostname === DEFAULT_HOST || hostname.endsWith(`.${DEFAULT_HOST}`);
 }

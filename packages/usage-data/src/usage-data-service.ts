@@ -791,7 +791,9 @@ class Service implements UsageDataService {
 
       // The scope records the yes itself, so it is written whatever the
       // phase: an opt-in during an inactive run must not read, at the next
-      // start, as consent under an older scope.
+      // start, as consent under an older scope. It is this build's scope even
+      // when a newer build stored a higher one: the yes was given to this
+      // build's description, so the newer build asks again.
       if (enabled) this.stampConsentScope();
 
       // Still loading: an off is remembered and applied to the state once it
@@ -825,13 +827,9 @@ class Service implements UsageDataService {
     this.askShown();
   }
 
-  /** Record the yes as given under this build's scope; a higher one (a newer build's) is kept. */
+  /** Record the yes as given under this build's scope. */
   private stampConsentScope(): void {
-    const scope = this.settings.read()[USAGE_DATA_CONSENT_SCOPE_KEY];
-
-    if (typeof scope !== "number" || !Number.isFinite(scope) || scope < USAGE_DATA_SCOPE) {
-      this.settings.update({ [USAGE_DATA_CONSENT_SCOPE_KEY]: USAGE_DATA_SCOPE });
-    }
+    this.settings.update({ [USAGE_DATA_CONSENT_SCOPE_KEY]: USAGE_DATA_SCOPE });
   }
 
   private optIn(): void {
