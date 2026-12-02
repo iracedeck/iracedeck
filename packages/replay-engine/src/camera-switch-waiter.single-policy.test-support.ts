@@ -16,11 +16,12 @@
  *   root call is `getCommands()` / `getSDK()` with no arguments, called bare
  *   under whatever name it is imported by, or as a member of anything: a
  *   namespace import (`di.getCommands()`) or any other object;
- * - a tap or hold of one of iRacing's camera key bindings (`tapBinding`,
- *   `holdBinding` or whatever names the caller passes), whose key is one of
- *   the camera binding names the caller passes, a `const` or a function's
- *   return worked out from one, or a parameter some caller of that function
- *   passes one in. Each call is followed to the functions the checker says it
+ * - a call of one of the key senders the caller names (`tapBinding`) whose
+ *   first argument is one of iRacing's camera key bindings: one of the camera
+ *   binding names the caller passes, a `const` or a function's return worked
+ *   out from one, or a parameter some caller of that function passes one in.
+ *   A sender that takes its key anywhere else is not covered: `holdBinding`
+ *   takes it second, so a held camera key is not seen (below). Each call is followed to the functions the checker says it
  *   can run, not to every function of its name (#1846): an import, or a
  *   namespace import's member (`keys.nextKey()`), to the module it names,
  *   `x.f(…)` to the `f` of `x`'s type. Where that `f` is a class member that
@@ -90,11 +91,11 @@
  * reads, before it on every path through the same function body: iRacing's
  * Next / Previous Car bindings pick the car past the SDK's camera commands, so
  * the director focus those record must hear of each tap. The note is the
- * function the caller names, exported by the file it names, called bare under its own name or a
- * named import's alias, never a member or another function of the name. "Every
- * path" is read conservatively: the note is a statement of its own in a
- * statement list and the tap is in a later statement of the same list, so an
- * early return before the note passes and a note under a condition fails. A
+ * function the caller names, exported by the file it names, called bare under
+ * its own name or a named import's alias, never a member or another function
+ * of the name. "Every path" is read conservatively: the note is a statement of
+ * its own in a statement list and the tap is in a later statement of the same
+ * list, so an early return before the note passes and a note under a condition fails. A
  * loop that repeats the tap must repeat the note: one made once before the
  * loop fails (#1805).
  *
@@ -117,7 +118,11 @@
  * out: each accepted shapes the rule refuses. The test's table of those
  * shapes holds this; loosen nothing without it.
  *
- * **What it cannot see**, by design: a key that flows through an anonymous
+ * **What it cannot see**: a key that is not the sender's first argument, so
+ * every hold (`holdBinding(actionId, settingKey)`) and every sequence
+ * (`tapBindingSequence([…])`); a key a local copies from a parameter (a `let`,
+ * a `const`, a `for…of` or `catch` variable, an arrow's parameter); and, by
+ * design, a key that flows through an anonymous
  * callback's parameter, an object's property or a destructured binding
  * (`const { key } = …`), a method borrowed by a path that never reads its
  * name as a member (`Reflect.apply` on a computed name,
@@ -125,9 +130,9 @@
  * stays the class's, and a camera surface reached by anything but a call
  * named `getCommands` or `getSDK` (bare, or as a member as above) — a function
  * value of either held under another name (`const get = di.getCommands;
- * get()`), or a computed member name. Every
- * other blind spot errs towards reporting a send, so the test goes red rather
- * than green.
+ * get()`), or a computed member name. #1893 holds the open ones. Where the
+ * checker cannot say what a call runs, it errs towards reporting a send, so
+ * the test goes red rather than green.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";

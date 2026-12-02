@@ -57,7 +57,10 @@ const STATE_METHODS: Readonly<Record<string, string>> = {
     "Clears that record when a Next / Previous Car key is tapped (#1656, shared/car-cycle-focus.ts): sends nothing; the tap beside it is the switch.",
 };
 
-/** The calls that send a key binding: a camera key sent through one is a camera switch. */
+/**
+ * The calls that send a key binding: a camera key sent through one is a camera switch. The scan reads the key from
+ * the first argument, which is `tapBinding`'s; `holdBinding`'s is its second, so a held camera key is not seen (#1893).
+ */
 const KEY_SENDERS = ["tapBinding", "holdBinding"];
 
 /**
