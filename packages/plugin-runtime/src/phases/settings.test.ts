@@ -1,3 +1,4 @@
+import type { PiWarning } from "@iracedeck/app-constants";
 import { VERSION_CHECK_STARTUP_GRACE_MS } from "@iracedeck/app-updates";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -35,6 +36,7 @@ vi.mock("@iracedeck/race-engineer-wiring", async () =>
   (await import("../test-support/module-mocks.js")).raceEngineerWiringMock(),
 );
 vi.mock("../actions.js", async () => (await import("../test-support/module-mocks.js")).actionsMock());
+vi.mock("../smart-app-control.js", async () => (await import("../test-support/module-mocks.js")).smartAppControlMock());
 
 const TRACK_DATA_DIR = "C:/data/Track Data";
 
@@ -57,7 +59,7 @@ function boot(extension?: PluginExtension) {
     { cameraCatalog: stub("cameraCatalog") },
   );
 
-  return { host, handlerDeps, listeners, settings, voicePacks, audio };
+  return { host, core, handlerDeps, listeners, settings, voicePacks, audio };
 }
 
 /**
@@ -252,31 +254,42 @@ describe("initSettings", () => {
     expect(callLog).not.toContain("armFeatureGateSync");
   });
 
-  describe("the native addon banners (#1373)", () => {
+  describe("the native addon banners (#1373, #1694)", () => {
     /** Each package's `getNativeLoadStatus` is recorded under the same name; initCore reads iRacing's first. */
     function implementLoadStatuses(...statuses: unknown[]): void {
       const queue = [...statuses];
       implement("getNativeLoadStatus", () => queue.shift());
     }
 
-    function recordSetWarning(): unknown[][] {
+    function recordBanners(): unknown[][] {
       const calls: unknown[][] = [];
-      implement("setWarning", (...args) => calls.push(args));
+      implement("reconcileWarnings", (_scope, warnings) => {
+        for (const w of warnings as PiWarning[]) calls.push([w.id, w.level, w.message]);
+      });
 
       return calls;
     }
 
-    it("raises one error banner per failed addon after the voice-script banner, on every settings arrival", () => {
+    /** Past the diagnosis initCore started, and the settle write chained on it. */
+    async function settled(core: { nativeLoadDiagnosis: { settled: Promise<unknown> } }): Promise<void> {
+      await core.nativeLoadDiagnosis.settled;
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+
+    it("raises one error banner per failed addon after the voice-script banner, on every settings arrival", async () => {
       implementLoadStatuses({ kind: "load-failed", error: "a" }, { kind: "load-failed", error: "b" });
       // Store not ready: the every-arrival tail alone runs, so this is not the store-ready block.
       implement("isSettingsStoreReady", () => false);
       const calls: unknown[][] = [];
       const order: string[] = [];
-      const { listeners, voicePacks } = boot();
+      const { core, listeners, voicePacks } = boot();
+      await settled(core);
       vi.spyOn(voicePacks, "reassertVoiceScriptWarning").mockImplementation(() => order.push("voice-script"));
-      implement("setWarning", (...args) => {
-        calls.push(args);
-        order.push(String(args[0]));
+      implement("reconcileWarnings", (_scope, warnings) => {
+        for (const w of warnings as PiWarning[]) {
+          calls.push([w.id, w.level, w.message]);
+          order.push(w.id);
+        }
       });
 
       listeners.at(-1)?.({});
@@ -288,25 +301,62 @@ describe("initSettings", () => {
         ["native-addon-iracing", "error"],
         ["native-addon-audio", "error"],
       ]);
+      // #1373's text: neither error names application control, and the registry answered nothing.
       expect(String(calls[0][2])).toMatch(/^iRaceDeck could not load its iRacing component/);
       expect(String(calls[1][2])).toMatch(/^iRaceDeck could not load its audio component/);
       expect(order.slice(0, 3)).toEqual(["voice-script", "native-addon-iracing", "native-addon-audio"]);
     });
 
-    it("raises only the failed addon's banner", () => {
+    it("raises only the failed addon's banner", async () => {
       implementLoadStatuses({ kind: "native" }, { kind: "load-failed", error: "b" });
-      const calls = recordSetWarning();
-      const { listeners } = boot();
+      const { core, listeners } = boot();
+      await settled(core);
+      const calls = recordBanners();
 
       listeners.at(-1)?.({});
 
       expect(calls.map(([id]) => id)).toEqual(["native-addon-audio"]);
     });
 
-    it("raises nothing and clears nothing for a native or mock load", () => {
-      implementLoadStatuses({ kind: "native" }, { kind: "mock", reason: "forced" });
-      const calls = recordSetWarning();
+    it("raises nothing on an arrival while the diagnosis is out", () => {
+      implementLoadStatuses({ kind: "load-failed", error: "a" }, { kind: "native" });
+      implement("readSmartAppControlState", () => new Promise(() => undefined));
+      const calls = recordBanners();
       const { listeners } = boot();
+      callLog.length = 0;
+
+      listeners.at(-1)?.({});
+
+      expect(calls).toEqual([]);
+      // Positive control: the every-arrival tail did run.
+      expect(callLog).toContain("migrateRaceEngineerVoiceId");
+    });
+
+    it("sets the banners once when the diagnosis settles, without waiting for an arrival", async () => {
+      implementLoadStatuses({ kind: "load-failed", error: "Zugriff verweigert" }, { kind: "native" });
+      implement("getResvgLoadStatus", () => ({ kind: "load-failed", error: "error: 4551" }));
+      implement("readSmartAppControlState", async () => "enforcing");
+      const calls = recordBanners();
+      const { core, listeners } = boot();
+
+      expect(calls).toEqual([]);
+      await settled(core);
+
+      expect(calls.map(([id, level]) => [id, level])).toEqual([
+        ["native-addon-iracing", "error"],
+        ["native-addon-rasterizer", "error"],
+      ]);
+      expect(String(calls[0][2])).toMatch(/^Windows blocked iRaceDeck's iRacing component/);
+      expect(String(calls[1][2])).toMatch(/^Windows blocked iRaceDeck's icon renderer/);
+      // No arrival made these: the listener was never called.
+      expect(listeners).toHaveLength(1);
+    });
+
+    it("raises nothing and clears nothing for a native or mock load", async () => {
+      implementLoadStatuses({ kind: "native" }, { kind: "mock", reason: "forced" });
+      const calls = recordBanners();
+      const { core, listeners } = boot();
+      await settled(core);
       callLog.length = 0;
 
       listeners.at(-1)?.({});

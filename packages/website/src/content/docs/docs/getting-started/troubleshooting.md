@@ -45,6 +45,27 @@ The usual causes are an antivirus that quarantined the file, or an install that 
 
 The banner goes away on the next start once the component loads. If it comes back, [capture the plugin log](#capturing-logs-for-support) and attach it to your report: the `NativeAddons` error line in it says which file failed and why.
 
+If the banner says **Windows blocked** the component instead, reinstalling will not help: see [the next section](#windows-blocked-iracedecks-iracing-component-or-audio-component-or-icon-renderer).
+
+## "Windows blocked iRaceDeck's iRacing component" (or "audio component", or "icon renderer")
+
+This banner means Windows itself refused to load one of the files iRaceDeck ships. On a home PC that is almost always **Smart App Control**, a Windows 11 protection that blocks a program file unless it is code-signed or Microsoft already trusts it, and iRaceDeck's components are not code-signed today. On a work PC it can be your organisation's application control policy doing the same. Windows can change its verdict on a file from one day to the next, so this can start on a day when nothing on your PC was updated, iRaceDeck included. Reinstalling will not help, because it puts back the same file.
+
+What stops working depends on which file was blocked:
+
+- **iRacing component:** every key behaves as if iRacing were not running, even while it is — no telemetry, and no button reaches iRacing.
+- **Audio component:** the Race Engineer and the radar are silent. Everything else works.
+- **Icon renderer:** your keys still work, but their icons are drawn by your deck software instead of by iRaceDeck, so some may look different.
+
+**To confirm:** open **Windows Security** and go to **App & browser control**. **Smart App Control settings** there show whether it is On. Windows records each file it blocked in **Event Viewer**, under **Applications and Services Logs → Microsoft → Windows → CodeIntegrity → Operational**: look for event 3077 naming a file in iRaceDeck's plugin folder.
+
+**What you can do:**
+
+- **On your own PC**, turn Smart App Control off on that same page. That lowers a Windows protection for every program on your PC, not only for iRaceDeck, so it is your call. Before you switch it off, check whether your Windows build lets you turn it back on later: recent Windows 11 updates allow it, but on older builds that needed a Windows reset.
+- **On a work PC** managed by an IT department, ask them to allow the file. The CodeIntegrity event above names which file it was.
+
+Then restart your deck software (Stream Deck, Stream Dock or Ulanzi Deck). The banner goes away once the component loads. If it is still there after that, [capture the plugin log](#capturing-logs-for-support) and attach it to your report.
+
 ## Keyboard shortcuts not working
 
 If an action uses keyboard shortcuts (like black box selection), make sure:

@@ -7,17 +7,20 @@
  * Since #1377 the body only sequences named steps from `./settings/`, each
  * handed what it needs as a parameter:
  *
- * 1. `createAudioDeviceSync` — the device-list push (deduped) and the saved-device apply.
- * 2. `createStartupNotices` — the serialised first-run + changelog run and its sim-exit handler,
+ * 1. `createNativeAddonWarnings` — the failed native components' banners (#1373), worded by
+ *    their diagnosed cause (#1694): read lazily by the listener, and set once more when the
+ *    diagnosis settles (the body arms that last, after the listener).
+ * 2. `createAudioDeviceSync` — the device-list push (deduped) and the saved-device apply.
+ * 3. `createStartupNotices` — the serialised first-run + changelog run and its sim-exit handler,
  *    which the body registers first.
- * 3. `initSettingsStore` — the file store and its exit flush, adjacent.
- * 4. `initSettingsWindow` — the channel publisher, the CPU profile capture, the update check,
+ * 4. `initSettingsStore` — the file store and its exit flush, adjacent.
+ * 5. `initSettingsWindow` — the channel publisher, the CPU profile capture, the update check,
  *    the controller and `openSettingsWindow`; it reads the store's path eagerly, and hands the
  *    window the track data folder (#1112) for its Open folder button and the sim phase's camera
  *    catalog (#1653) for the Camera groups card's Remove button.
- * 5. `createStoreReadyStep` — the one-shot block, which arms the notices with the window's opener,
+ * 6. `createStoreReadyStep` — the one-shot block, which arms the notices with the window's opener,
  *    publishes the settings file's and the track data folder's paths, and starts the window's server.
- * 6. `createSettingsListener` / `createPropertyInspectorAppearHandler` — the two listeners,
+ * 7. `createSettingsListener` / `createPropertyInspectorAppearHandler` — the two listeners,
  *    composed from the steps above.
  *
  * Each step's constructor is either free of side effects or makes exactly the
@@ -27,10 +30,10 @@
 import { onIRacingTerminated } from "@iracedeck/deck-iracing";
 import { onGlobalSettingsChange } from "@iracedeck/settings";
 
-import { evaluateNativeAddonWarnings } from "../native-addons.js";
 import type { Audio, Core, Settings, Sim, TrackData, VoicePacks } from "../types.js";
 import { createAudioDeviceSync } from "./settings/audio-devices.js";
 import { createPropertyInspectorAppearHandler, createSettingsListener } from "./settings/listeners.js";
+import { createNativeAddonWarnings } from "./settings/native-addon-warnings.js";
 import { initSettingsStore } from "./settings/settings-store.js";
 import { initSettingsWindow } from "./settings/settings-window.js";
 import { createStartupNotices } from "./settings/startup-notices.js";
@@ -43,10 +46,16 @@ export function initSettings(
   trackData: Pick<TrackData, "directory">,
   sim: Pick<Sim, "cameraCatalog">,
 ): Settings {
-  // A native addon that failed to load gets an error banner (#1373). The statuses
-  // are fixed for the run, so the records are computed once; the listener sets
-  // them again on every settings arrival, because `_warnings` is run-scoped.
-  const nativeAddonWarnings = evaluateNativeAddonWarnings(core.nativeAddons);
+  // A native component that failed to load gets an error banner (#1373), worded
+  // by its cause (#1694). The cause may still be being diagnosed, so the listener
+  // reads the records at each settings arrival — `_warnings` is run-scoped — and
+  // they are also set once when the diagnosis settles, so they do not wait for
+  // the next arrival.
+  const nativeAddonWarnings = createNativeAddonWarnings({
+    statuses: core.nativeAddons,
+    diagnosis: core.nativeLoadDiagnosis,
+    createLogger: () => core.adapter.createLogger("NativeAddons"),
+  });
   const audioDevices = createAudioDeviceSync();
   const notices = createStartupNotices({ core, logger: core.adapter.createLogger("VersionCheck") });
 
@@ -65,7 +74,10 @@ export function initSettings(
   });
   const storeReady = createStoreReadyStep({ audio, voicePacks, store, trackDataPath, settingsWindow, notices });
 
-  onGlobalSettingsChange(createSettingsListener({ audioDevices, storeReady, voicePacks, nativeAddonWarnings }));
+  onGlobalSettingsChange(
+    createSettingsListener({ audioDevices, storeReady, voicePacks, nativeAddonWarnings: nativeAddonWarnings.current }),
+  );
+  nativeAddonWarnings.setOnSettle();
   core.adapter.onPropertyInspectorDidAppear(createPropertyInspectorAppearHandler({ audioDevices, voicePacks }));
 
   return { store, openSettingsWindow: settingsWindow.openSettingsWindow };

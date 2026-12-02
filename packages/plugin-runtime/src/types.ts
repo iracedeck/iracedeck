@@ -24,6 +24,7 @@ import type { TrackStore } from "@iracedeck/track-store";
 import type { VoicePackInstaller, VoicePackLaunchStep, VoicePackService } from "@iracedeck/voice-packs";
 
 import type { NativeAddonStatuses } from "./native-addons.js";
+import type { NativeLoadDiagnosis } from "./native-load-cause.js";
 
 /**
  * One `adapter.registerAction` call: the UUID, the logger scope it always
@@ -107,8 +108,17 @@ export interface Core {
   readonly logLocation: LogLocation;
   readonly bus: IEventBus;
   readonly controller: ReturnType<typeof getController>;
-  /** How each native addon loaded (#1373), read once at startup; fixed for the run. */
+  /**
+   * How each native component loaded (#1373): the two addons and, since #1694,
+   * resvg (`disabled` when the build's `pngRasterization` flag is off). Read once
+   * at startup; fixed for the run.
+   */
   readonly nativeAddons: NativeAddonStatuses;
+  /**
+   * Why each of them failed (#1694), once the diagnosis `initCore` started has
+   * settled: `causes` is `undefined` until then, and `{}` when nothing failed.
+   */
+  readonly nativeLoadDiagnosis: NativeLoadDiagnosis;
   /**
    * This build's platform feature flags (`platform-features.json` merged with
    * any `feature-flags.local.json`), as `bin/config.json` carries them; `{}`

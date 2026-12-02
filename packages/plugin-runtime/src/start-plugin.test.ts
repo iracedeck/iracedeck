@@ -37,6 +37,7 @@ vi.mock("@iracedeck/race-engineer-wiring", async () =>
   (await import("./test-support/module-mocks.js")).raceEngineerWiringMock(),
 );
 vi.mock("./actions.js", async () => (await import("./test-support/module-mocks.js")).actionsMock());
+vi.mock("./smart-app-control.js", async () => (await import("./test-support/module-mocks.js")).smartAppControlMock());
 vi.mock("./phases/sim.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./phases/sim.js")>();
 

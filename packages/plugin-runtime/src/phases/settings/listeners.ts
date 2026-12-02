@@ -5,10 +5,11 @@
  * every producer owes again within a run.
  */
 import type { PiWarning } from "@iracedeck/app-constants";
-import { type GlobalSettings, migrateRaceEngineerVoiceId, setWarning } from "@iracedeck/settings";
+import { type GlobalSettings, migrateRaceEngineerVoiceId } from "@iracedeck/settings";
 
 import type { VoicePacks } from "../../types.js";
 import type { AudioDeviceSync } from "./audio-devices.js";
+import { raiseNativeAddonWarnings } from "./native-addon-warnings.js";
 import type { StoreReadyStep } from "./store-ready.js";
 
 /** The voice-pack phase's three deduped run-scoped pushes, in the order both listeners make them. */
@@ -22,8 +23,11 @@ export interface SettingsListenerDeps {
   readonly audioDevices: AudioDeviceSync;
   readonly storeReady: StoreReadyStep;
   readonly voicePacks: VoicePacks;
-  /** The failed native addons' banners (#1373), computed once: the statuses are fixed for the run. */
-  readonly nativeAddonWarnings: readonly PiWarning[];
+  /**
+   * The failed native components' banners (#1373), read at each arrival: none
+   * until the diagnosis of their causes settles (#1694), then fixed for the run.
+   */
+  readonly nativeAddonWarnings: () => readonly PiWarning[];
 }
 
 /** The listener the phase registers with `onGlobalSettingsChange`. */
@@ -45,10 +49,11 @@ export function createSettingsListener({
     voicePacks.reassertVoiceScriptWarning();
 
     // A failed native load is fixed for the run, but `_warnings` is run-scoped and
-    // every producer re-asserts within it (#1373). `setWarning` skips a record that
-    // is already identical, so this is free after the first arrival. Set-only: a
-    // native or mock load raises nothing and clears nothing.
-    for (const warning of nativeAddonWarnings) setWarning(warning.id, warning.level, warning.message);
+    // every producer re-asserts within it (#1373). They go in one write, skipped when
+    // every record is already set, so this is free after the first arrival. Set-only: a
+    // native, mock or disabled load raises nothing and clears nothing, and nor
+    // does a failure whose cause is still being diagnosed (#1694).
+    raiseNativeAddonWarnings(nativeAddonWarnings());
 
     audioDevices.applySaved(settings.audioOutputDevice);
   };

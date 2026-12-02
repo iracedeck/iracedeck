@@ -26,6 +26,7 @@ vi.mock("@iracedeck/race-engineer-wiring", async () =>
   (await import("../test-support/module-mocks.js")).raceEngineerWiringMock(),
 );
 vi.mock("../actions.js", async () => (await import("../test-support/module-mocks.js")).actionsMock());
+vi.mock("../smart-app-control.js", async () => (await import("../test-support/module-mocks.js")).smartAppControlMock());
 
 describe("initInput", () => {
   beforeEach(() => resetRecorder());
@@ -65,6 +66,29 @@ describe("initInput", () => {
     vi.stubGlobal("__FEATURE_PNG_RASTERIZATION__", true);
     callLog.length = 0;
     initInput(core);
+    expect(callLog).toContain("createSvgRasterizer");
+    expect(callLog).toContain("initializeRasterizer");
+  });
+
+  it("skips the rasterizer when resvg failed to load, which initCore already reported (#1694)", () => {
+    implement("getResvgLoadStatus", () => ({ kind: "load-failed", error: "error: 4551" }));
+    const host = createHost();
+    const core = initCore(host);
+    callLog.length = 0;
+    host.adapter.scopes.length = 0;
+
+    expect(() => initInput(core)).not.toThrow();
+
+    expect(callLog).toEqual(["new IRacingNative", "initializeKeyboard", "initializeClipboard"]);
+    // No Rasterizer logger either: the warn line is initCore's, under NativeAddons.
+    expect(host.adapter.scopes).toEqual(["Keyboard", "Clipboard"]);
+  });
+
+  it("tries the rasterizer when resvg loaded natively (#1694)", () => {
+    implement("getResvgLoadStatus", () => ({ kind: "native" }));
+
+    initInput(initCore(createHost()));
+
     expect(callLog).toContain("createSvgRasterizer");
     expect(callLog).toContain("initializeRasterizer");
   });

@@ -29,7 +29,7 @@ import {
 import { readSimState, simStateHeadline } from "@iracedeck/sim-events-iracing";
 
 import { readBuildInfo } from "./build-info.js";
-import { type NativeAddonSnapshot, snapshotNativeAddons } from "./native-addons.js";
+import { type NativeAddon, type NativeAddonSnapshot, snapshotNativeAddons } from "./native-addons.js";
 import type { Core } from "./types.js";
 
 /**
@@ -75,12 +75,15 @@ export type EnvironmentState = {
   /** How the cache was filled: "file", "host" (migrated from the deck host) or "fresh"; `null` until it is ready. */
   settingsStoreSource: SettingsStoreSource | null;
   /**
-   * How each native addon loaded (#1373): `native`, `mock` with its reason
-   * (`platform` or `forced`), or `load-failed` — which is why a snapshot from
-   * a broken install has no telemetry. Never the load error: it names the
-   * `.node` path.
+   * How each native component loaded (#1373): the two addons and, since #1694,
+   * the `rasterizer` (resvg). `native`, `mock` with its reason (`platform` or
+   * `forced`), `disabled` (the rasterizer in a build without PNG rasterization),
+   * or `load-failed` — which is why a snapshot from a broken install has no
+   * telemetry — with its `cause` (#1694): `application-control` when Windows
+   * refused the file, `other`, or `pending` while the diagnosis is out. Never
+   * the load error: it names the `.node` path.
    */
-  nativeAddons: { iracing: NativeAddonSnapshot; audio: NativeAddonSnapshot };
+  nativeAddons: Record<NativeAddon, NativeAddonSnapshot>;
 };
 
 /**
@@ -103,7 +106,7 @@ function readEnvironment(core: Core): EnvironmentState {
     elevationMismatch: hasElevationMismatch(),
     settingsStoreReady: isSettingsStoreReady(),
     settingsStoreSource: getSettingsStoreSource(),
-    nativeAddons: snapshotNativeAddons(core.nativeAddons),
+    nativeAddons: snapshotNativeAddons(core.nativeAddons, core.nativeLoadDiagnosis.causes),
   };
 }
 

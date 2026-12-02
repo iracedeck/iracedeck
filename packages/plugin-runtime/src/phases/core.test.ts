@@ -2,9 +2,10 @@ import { LogLevel } from "@iracedeck/logger";
 import { readFileSync, writeFileSync } from "node:fs";
 import { arch, release } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { formatBuildLine } from "../build-info.js";
+import type { SmartAppControlState } from "../smart-app-control.js";
 import { cleanupTempBinDirs, createFakeAdapter, createHost, FAKE_HOST_APPLICATION } from "../test-support/fake-host.js";
 import { callLog, implement, resetRecorder } from "../test-support/recorder.js";
 import { initCore } from "./core.js";
@@ -31,8 +32,28 @@ vi.mock("@iracedeck/race-engineer-wiring", async () =>
 );
 vi.mock("../actions.js", async () => (await import("../test-support/module-mocks.js")).actionsMock());
 
+vi.mock("../smart-app-control.js", async () => (await import("../test-support/module-mocks.js")).smartAppControlMock());
+
+/** What the registry reader answers (#1694), and how often it was asked; set per test. */
+const smartAppControl = { state: "unknown" as SmartAppControlState, reads: 0 };
+
+/** Past the diagnosis `initCore` started and the log lines chained on it. */
+async function settled(core: ReturnType<typeof initCore>): Promise<void> {
+  await core.nativeLoadDiagnosis.settled;
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 describe("initCore", () => {
-  beforeEach(() => resetRecorder());
+  beforeEach(() => {
+    resetRecorder();
+    smartAppControl.state = "unknown";
+    smartAppControl.reads = 0;
+    implement("readSmartAppControlState", async () => {
+      smartAppControl.reads += 1;
+
+      return smartAppControl.state;
+    });
+  });
   afterAll(() => cleanupTempBinDirs());
 
   it("runs config → log level → watchdog → resource monitor → Build line repeat → setup-warning check → SDK → bus, in that order", () => {
@@ -272,7 +293,7 @@ describe("initCore", () => {
       expect(build).toBeLessThan(callLog.indexOf("startMainThreadWatchdog"));
     });
 
-    it("writes it before a native addon's load error", () => {
+    it("writes it before a native addon's load error", async () => {
       implementPluginConfig();
       const statuses: unknown[] = [{ kind: "load-failed", error: "quarantined" }, { kind: "native" }];
       implement("getNativeLoadStatus", () => statuses.shift());
@@ -285,7 +306,7 @@ describe("initCore", () => {
         error: () => order.push(`${scope}.error`),
       });
 
-      initCore(host);
+      await settled(initCore(host));
 
       expect(order).toEqual(["Build.info", "NativeAddons.error"]);
     });
@@ -329,71 +350,295 @@ describe("initCore", () => {
     });
   });
 
-  describe("the native addons' load report (#1373)", () => {
+  describe("the native components' load report (#1373, #1694)", () => {
     /** Each package's `getNativeLoadStatus` is recorded under the same name; initCore reads iRacing's first. */
     function implementLoadStatuses(...statuses: unknown[]): void {
       const queue = [...statuses];
       implement("getNativeLoadStatus", () => queue.shift());
     }
 
-    /** A host whose logger records every error line under its scope. */
-    function hostRecordingErrors(): { host: ReturnType<typeof createHost>; errors: [string, string][] } {
+    /** A host whose logger records every error and warn line, with its scope and level. */
+    function hostRecordingLines(): { host: ReturnType<typeof createHost>; lines: [string, string, string][] } {
       const host = createHost();
-      const errors: [string, string][] = [];
+      const lines: [string, string, string][] = [];
       const createLogger = host.adapter.createLogger;
       host.adapter.createLogger = (scope: string) => ({
         ...createLogger(scope),
-        error: (message: string) => errors.push([scope, message]),
+        error: (message: string) => lines.push([scope, "error", message]),
+        warn: (message: string) => lines.push([scope, "warn", message]),
       });
 
-      return { host, errors };
+      return { host, lines };
     }
 
-    it("logs one error per failed addon, naming it and carrying its error, under NativeAddons", () => {
+    /** The issue's error (#1694), path included. */
+    const BLOCKED =
+      "An Application Control policy has blocked this file.\r\n\\\\?\\C:\\Users\\someone\\AppData\\Roaming\\Elgato\\StreamDeck\\Plugins\\com.iracedeck.sd.core.sdPlugin\\bin\\node_modules\\@iracedeck\\iracing-native\\build\\Release\\iracing_native.node";
+
+    it("logs one error per failed addon, naming it and carrying its error, under NativeAddons", async () => {
       implementLoadStatuses(
         { kind: "load-failed", error: "iracing_native.node is not a valid Win32 application." },
         { kind: "load-failed", error: "audio_native.node: The specified module could not be found." },
       );
-      const { host, errors } = hostRecordingErrors();
+      const { host, lines } = hostRecordingLines();
 
-      initCore(host);
+      await settled(initCore(host));
 
-      expect(errors).toHaveLength(2);
-      expect(errors[0][0]).toBe("NativeAddons");
-      expect(errors[0][1]).toMatch(/^iRacing native addon /);
-      expect(errors[0][1].endsWith(": iracing_native.node is not a valid Win32 application.")).toBe(true);
-      expect(errors[1][0]).toBe("NativeAddons");
-      expect(errors[1][1]).toMatch(/^Audio native addon /);
-      expect(errors[1][1].endsWith(": audio_native.node: The specified module could not be found.")).toBe(true);
+      // #1373's lines byte for byte: neither error names application control, and the registry knows nothing.
+      expect(lines).toEqual([
+        [
+          "NativeAddons",
+          "error",
+          "iRacing native addon (iracing_native.node) failed to load; iRacing will read as not running: iracing_native.node is not a valid Win32 application.",
+        ],
+        [
+          "NativeAddons",
+          "error",
+          "Audio native addon (audio_native.node) failed to load; the Race Engineer and the radar will be silent: audio_native.node: The specified module could not be found.",
+        ],
+      ]);
     });
 
-    it("logs only the addon that failed", () => {
+    it("logs only the addon that failed", async () => {
       implementLoadStatuses({ kind: "native" }, { kind: "load-failed", error: "quarantined" });
-      const { host, errors } = hostRecordingErrors();
+      const { host, lines } = hostRecordingLines();
 
-      initCore(host);
+      await settled(initCore(host));
 
-      expect(errors.map(([, message]) => message)).toEqual([
+      expect(lines.map(([, , message]) => message)).toEqual([
         expect.stringMatching(/^Audio native addon .*: quarantined$/),
       ]);
     });
 
-    it("logs nothing, and makes no logger, for a native or mock load", () => {
-      implementLoadStatuses({ kind: "native" }, { kind: "mock", reason: "forced" });
-      const { host, errors } = hostRecordingErrors();
+    it("names application control in the line, from the error text, without reading the registry", async () => {
+      implementLoadStatuses({ kind: "load-failed", error: BLOCKED }, { kind: "native" });
+      const { host, lines } = hostRecordingLines();
+
+      const core = initCore(host);
+      await settled(core);
+
+      expect(lines).toEqual([
+        [
+          "NativeAddons",
+          "error",
+          `iRacing native addon (iracing_native.node) failed to load (blocked by Windows application control); iRacing will read as not running: ${BLOCKED}`,
+        ],
+      ]);
+      expect(core.nativeLoadDiagnosis.causes).toEqual({ iracing: "application-control" });
+      expect(smartAppControl.reads).toBe(0);
+    });
+
+    it("writes the lines before it returns when the text decides every cause, so a later crash keeps them", () => {
+      implementLoadStatuses(
+        { kind: "load-failed", error: BLOCKED },
+        { kind: "load-failed", error: "audio_native.node: The specified module could not be found." },
+      );
+      const { host, lines } = hostRecordingLines();
 
       initCore(host);
 
-      expect(errors).toEqual([]);
+      // No await: both texts decided their causes, so nothing waited on a microtask.
+      expect(lines.map(([, level]) => level)).toEqual(["error", "error"]);
+      expect(smartAppControl.reads).toBe(0);
+    });
+
+    it("writes a line the text cannot decide at once, in #1373's wording, then one follow-up when Smart App Control enforces", async () => {
+      smartAppControl.state = "enforcing";
+      implementLoadStatuses({ kind: "native" }, { kind: "load-failed", error: "Zugriff verweigert" });
+      const { host, lines } = hostRecordingLines();
+
+      const core = initCore(host);
+
+      // Before any microtask: the line is there, worded as #1373's, while the read is still out.
+      expect(core.nativeLoadDiagnosis.causes).toBeUndefined();
+      expect(lines).toEqual([
+        [
+          "NativeAddons",
+          "error",
+          "Audio native addon (audio_native.node) failed to load; the Race Engineer and the radar will be silent: Zugriff verweigert",
+        ],
+      ]);
+
+      await settled(core);
+
+      expect(smartAppControl.reads).toBe(1);
+      expect(lines.slice(1)).toEqual([
+        [
+          "NativeAddons",
+          "error",
+          "Audio native addon (audio_native.node): Windows application control blocked it (Smart App Control is on); reinstalling will not help",
+        ],
+      ]);
+    });
+
+    it.each<[string, SmartAppControlState]>([
+      ["off or evaluating", "not-enforcing"],
+      ["unknown", "unknown"],
+    ])("writes no follow-up when Smart App Control reads %s", async (_name, state) => {
+      smartAppControl.state = state;
+      implementLoadStatuses({ kind: "native" }, { kind: "load-failed", error: "Zugriff verweigert" });
+      const { host, lines } = hostRecordingLines();
+
+      await settled(initCore(host));
+
+      expect(smartAppControl.reads).toBe(1);
+      expect(lines).toHaveLength(1);
+    });
+
+    it("writes a decided and an undecided failure's lines before it returns, the rest of the phase run", () => {
+      smartAppControl.state = "enforcing";
+      implementLoadStatuses({ kind: "load-failed", error: BLOCKED }, { kind: "load-failed", error: "quarantined" });
+      const { host, lines } = hostRecordingLines();
+
+      const core = initCore(host);
+
+      // The phase ran to its end with the read still out, and both lines are already written.
+      expect(callLog.at(-1)).toBe("registerStateSection");
+      expect(core.nativeLoadDiagnosis.causes).toBeUndefined();
+      expect(core.nativeLoadDiagnosis.textCauses).toEqual({ iracing: "application-control" });
+      expect(lines.map(([, , message]) => message)).toEqual([
+        `iRacing native addon (iracing_native.node) failed to load (blocked by Windows application control); iRacing will read as not running: ${BLOCKED}`,
+        "Audio native addon (audio_native.node) failed to load; the Race Engineer and the radar will be silent: quarantined",
+      ]);
+    });
+
+    it("writes the follow-up under the same logger, at the component's level", async () => {
+      smartAppControl.state = "enforcing";
+      implementLoadStatuses({ kind: "native" }, { kind: "native" });
+      implement("getResvgLoadStatus", () => ({ kind: "load-failed", error: "Zugriff verweigert" }));
+      const { host, lines } = hostRecordingLines();
+
+      await settled(initCore(host));
+
+      expect(lines.map(([scope, level]) => [scope, level])).toEqual([
+        ["NativeAddons", "warn"],
+        ["NativeAddons", "warn"],
+      ]);
+      expect(lines[1][2]).toBe(
+        "PNG rasterizer (resvg): Windows application control blocked it (Smart App Control is on); reinstalling will not help",
+      );
+      expect(host.adapter.scopes.filter((scope) => scope === "NativeAddons")).toHaveLength(1);
+    });
+
+    it("logs a rasterizer that failed to load at warn, saying keys go as SVG", async () => {
+      implementLoadStatuses({ kind: "native" }, { kind: "native" });
+      implement("getResvgLoadStatus", () => ({ kind: "load-failed", error: BLOCKED }));
+      const { host, lines } = hostRecordingLines();
+
+      await settled(initCore(host));
+
+      expect(lines).toEqual([
+        [
+          "NativeAddons",
+          "warn",
+          `PNG rasterizer (resvg) failed to load (blocked by Windows application control); PNG rasterization is off and keys are sent as SVG: ${BLOCKED}`,
+        ],
+      ]);
+    });
+
+    it("never asks for resvg when the build does not rasterize, and records it disabled", () => {
+      vi.stubGlobal("__FEATURE_PNG_RASTERIZATION__", false);
+
+      try {
+        implementLoadStatuses({ kind: "native" }, { kind: "native" });
+
+        expect(initCore(createHost()).nativeAddons.rasterizer).toEqual({ kind: "disabled" });
+        expect(callLog).not.toContain("getResvgLoadStatus");
+      } finally {
+        vi.unstubAllGlobals();
+      }
+
+      // Positive control: with the flag on, the same phase asks.
+      resetRecorder();
+      initCore(createHost());
+      expect(callLog).toContain("getResvgLoadStatus");
+    });
+
+    it("logs nothing, makes no logger and reads no registry for a native or mock load", async () => {
+      implementLoadStatuses({ kind: "native" }, { kind: "mock", reason: "forced" });
+      implement("getResvgLoadStatus", () => ({ kind: "native" }));
+      const { host, lines } = hostRecordingLines();
+
+      const core = initCore(host);
+      await settled(core);
+
+      expect(lines).toEqual([]);
       expect(host.adapter.scopes).not.toContain("NativeAddons");
+      expect(smartAppControl.reads).toBe(0);
+      expect(core.nativeLoadDiagnosis.causes).toEqual({});
     });
 
     it("hands the statuses on in Core, for the banners and the snapshot", () => {
       const iracing = { kind: "load-failed", error: "x" };
       const audio = { kind: "mock", reason: "platform" };
+      const rasterizer = { kind: "native" };
       implementLoadStatuses(iracing, audio);
+      implement("getResvgLoadStatus", () => rasterizer);
 
-      expect(initCore(createHost()).nativeAddons).toEqual({ iracing, audio });
+      expect(initCore(createHost()).nativeAddons).toEqual({ iracing, audio, rasterizer });
+    });
+
+    describe("IRACEDECK_SIMULATE_NATIVE_BLOCK (#1694)", () => {
+      afterEach(() => vi.unstubAllEnvs());
+
+      /** A healthy start of `version`, with the switch naming `value`. */
+      function bootWithSwitch(version: string, value: string) {
+        implement("getPluginVersion", () => version);
+        implementLoadStatuses({ kind: "native" }, { kind: "native" });
+        implement("getResvgLoadStatus", () => ({ kind: "native" }));
+        vi.stubEnv("IRACEDECK_SIMULATE_NATIVE_BLOCK", value);
+        const { host, lines } = hostRecordingLines();
+
+        return { core: initCore(host), lines };
+      }
+
+      it("marks the run with a warn, then logs the application-control line, without a registry read", async () => {
+        const { core, lines } = bootWithSwitch("3.11.0-dev.0", "iracing");
+
+        // Before any microtask: both lines are written, the mark first.
+        expect(lines).toEqual([
+          [
+            "NativeAddons",
+            "warn",
+            "IRACEDECK_SIMULATE_NATIVE_BLOCK is set in this pre-release build: simulating a Windows application control block of iracing; only the lines below marked [simulated] are not real",
+          ],
+          [
+            "NativeAddons",
+            "error",
+            "iRacing native addon (iracing_native.node) failed to load (blocked by Windows application control); iRacing will read as not running: [simulated] An Application Control policy has blocked this file.",
+          ],
+        ]);
+        expect(core.nativeAddons.iracing).toEqual({
+          kind: "load-failed",
+          error: "[simulated] An Application Control policy has blocked this file.",
+        });
+        expect(core.nativeLoadDiagnosis.causes).toEqual({ iracing: "application-control" });
+
+        await settled(core);
+        expect(smartAppControl.reads).toBe(0);
+        expect(lines).toHaveLength(2);
+      });
+
+      it("simulates the rasterizer too, at its warn level", () => {
+        const { core, lines } = bootWithSwitch("3.11.0-rc.1", "rasterizer");
+
+        expect(lines.map(([, level]) => level)).toEqual(["warn", "warn"]);
+        expect(core.nativeAddons.rasterizer.kind).toBe("load-failed");
+      });
+
+      it("does nothing and logs nothing in a release version", async () => {
+        const { core, lines } = bootWithSwitch("3.11.0", "iracing,audio,rasterizer");
+
+        await settled(core);
+
+        expect(lines).toEqual([]);
+        expect(core.nativeAddons).toEqual({
+          iracing: { kind: "native" },
+          audio: { kind: "native" },
+          rasterizer: { kind: "native" },
+        });
+        expect(smartAppControl.reads).toBe(0);
+      });
     });
   });
 
