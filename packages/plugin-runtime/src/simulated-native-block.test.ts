@@ -25,7 +25,14 @@ describe("isPreReleaseVersion (#1694)", () => {
     ["3.11.0-dev.0", true],
     ["3.11.0-rc.1", true],
     ["3.11.0", false],
+    // Build metadata is no pre-release, whatever it holds.
+    ["3.11.0+win-1", false],
+    ["3.11.0-dev.0+win-1", true],
+    ["v3.11.0", false],
+    ["3.11.0.0", false],
     ["", false],
+    ["-", false],
+    ["placeholder-version", false],
   ])("reads %s as %s", (version, expected) => {
     expect(isPreReleaseVersion(version)).toBe(expected);
   });
@@ -81,9 +88,9 @@ describe("applySimulatedNativeBlock (#1694)", () => {
     expect(result.statuses).toBe(REAL);
   });
 
-  it("replaces a real failure or a mock too, but leaves a disabled rasterizer alone", () => {
+  it("replaces a mock, but leaves a disabled rasterizer alone", () => {
     const statuses: NativeAddonStatuses = {
-      iracing: { kind: "load-failed", error: "real" },
+      iracing: { kind: "native" },
       audio: { kind: "mock", reason: "platform" },
       rasterizer: { kind: "disabled" },
     };
@@ -92,6 +99,17 @@ describe("applySimulatedNativeBlock (#1694)", () => {
       statuses: { iracing: BLOCKED, audio: BLOCKED, rasterizer: { kind: "disabled" } },
       simulated: ["iracing", "audio"],
     });
+  });
+
+  // A variable left set must never hide why a component really failed.
+  it("never replaces a real failure, and simulates the others", () => {
+    const statuses: NativeAddonStatuses = { ...REAL, iracing: { kind: "load-failed", error: "real" } };
+
+    expect(applySimulatedNativeBlock(statuses, "iracing,audio", DEV)).toEqual({
+      statuses: { ...statuses, audio: BLOCKED },
+      simulated: ["audio"],
+    });
+    expect(applySimulatedNativeBlock(statuses, "iracing", DEV)).toEqual({ statuses, simulated: [] });
   });
 
   it("never touches the statuses it was handed", () => {
@@ -109,9 +127,9 @@ describe("applySimulatedNativeBlock (#1694)", () => {
 });
 
 describe("simulatedNativeBlockLine (#1694)", () => {
-  it("names the variable and the simulated components, and says the failures are not real", () => {
+  it("names the variable and the simulated components, and says which lines are not real", () => {
     expect(simulatedNativeBlockLine(["iracing", "rasterizer"])).toBe(
-      `${SIMULATE_NATIVE_BLOCK_ENV} is set in this pre-release build: simulating a Windows application control block of iracing, rasterizer; the load failures below are simulated, not real`,
+      `${SIMULATE_NATIVE_BLOCK_ENV} is set in this pre-release build: simulating a Windows application control block of iracing, rasterizer; only the lines below marked [simulated] are not real`,
     );
   });
 });

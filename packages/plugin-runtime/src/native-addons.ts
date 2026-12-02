@@ -30,6 +30,7 @@ import type { NativeLoadStatus as IRacingNativeLoadStatus } from "@iracedeck/ira
 import type { ResvgLoadStatus } from "@iracedeck/rasterizer";
 
 import type { NativeLoadFailureCause } from "./native-load-cause.js";
+import { isSimulatedBlock } from "./simulated-native-block.js";
 
 /** The rasterizer's status: resvg's load, or `disabled` when the build's `pngRasterization` flag is off and resvg is never tried. */
 export type RasterizerLoadStatus = ResvgLoadStatus | { readonly kind: "disabled" };
@@ -202,13 +203,14 @@ export function evaluateNativeAddonWarnings(statuses: NativeAddonStatuses, cause
 
 /**
  * A load status as the Telemetry Snapshot records it: the kind, a mock's
- * reason, and a failed load's cause — `pending` while the diagnosis is out.
+ * reason, and a failed load's cause — `pending` while the diagnosis is out —
+ * with `simulated` when the manual-test switch made it up.
  */
 export type NativeAddonSnapshot =
   | { kind: "native" }
   | { kind: "mock"; reason: "platform" | "forced" }
   | { kind: "disabled" }
-  | { kind: "load-failed"; cause: NativeLoadFailureCause | "pending" };
+  | { kind: "load-failed"; cause: NativeLoadFailureCause | "pending"; simulated?: true };
 
 /**
  * The statuses for the snapshot's `environment` section. A failed load keeps
@@ -228,7 +230,11 @@ export function snapshotNativeAddons(
       case "mock":
         return { kind: "mock", reason: status.reason };
       case "load-failed":
-        return { kind: "load-failed", cause: causes === undefined ? "pending" : causeOf(causes, addon) };
+        return {
+          kind: "load-failed",
+          cause: causes === undefined ? "pending" : causeOf(causes, addon),
+          ...(isSimulatedBlock(status) ? { simulated: true as const } : {}),
+        };
       default:
         return { kind: status.kind };
     }

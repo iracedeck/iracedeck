@@ -10,6 +10,7 @@ import {
   nativeLoadLogLines,
   snapshotNativeAddons,
 } from "./native-addons.js";
+import { SIMULATED_BLOCK_ERROR } from "./simulated-native-block.js";
 
 const IRACING_ERROR = "\\\\?\\C:\\Users\\someone\\plugin\\bin\\iracing_native.node is not a valid Win32 application.";
 const AUDIO_ERROR = "The specified module could not be found.";
@@ -278,6 +279,23 @@ describe("snapshotNativeAddons (#1373, #1694)", () => {
     expect(snapshotNativeAddons(ADDONS_FAILED, undefined)).toEqual({
       iracing: { kind: "load-failed", cause: "pending" },
       audio: { kind: "load-failed", cause: "pending" },
+      rasterizer: { kind: "native" },
+    });
+  });
+});
+
+describe("snapshotNativeAddons of a simulated block (#1694)", () => {
+  it("marks a simulated failure, and never a real one", () => {
+    const failedWith = (error: string) => ({ kind: "load-failed", error }) as const;
+
+    expect(
+      snapshotNativeAddons(
+        { iracing: failedWith(SIMULATED_BLOCK_ERROR), audio: failedWith("real"), rasterizer: { kind: "native" } },
+        { iracing: "application-control", audio: "application-control" },
+      ),
+    ).toEqual({
+      iracing: { kind: "load-failed", cause: "application-control", simulated: true },
+      audio: { kind: "load-failed", cause: "application-control" },
       rasterizer: { kind: "native" },
     });
   });

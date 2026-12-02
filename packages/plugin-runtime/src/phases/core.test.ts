@@ -600,7 +600,7 @@ describe("initCore", () => {
           [
             "NativeAddons",
             "warn",
-            "IRACEDECK_SIMULATE_NATIVE_BLOCK is set in this pre-release build: simulating a Windows application control block of iracing; the load failures below are simulated, not real",
+            "IRACEDECK_SIMULATE_NATIVE_BLOCK is set in this pre-release build: simulating a Windows application control block of iracing; only the lines below marked [simulated] are not real",
           ],
           [
             "NativeAddons",

@@ -5,7 +5,7 @@
  * without a real block.
  *
  * - **Pre-release builds only.** It is honoured only when the plugin's own
- *   version has a `-` suffix (`3.11.0-dev.0`, `3.11.0-rc.1`). In a release
+ *   version has a pre-release part (`3.11.0-dev.0`, `3.11.0-rc.1`). In a release
  *   version it is ignored completely: nothing is simulated and nothing is
  *   logged, so no released build reacts to an environment variable a user may
  *   have left set (the rule #1814 applied to its own dev switch).
@@ -14,14 +14,16 @@
  * - **What it does.** Each named component's status is replaced, after the real
  *   one was read, by a `load-failed` whose error is the 4551 sentence marked
  *   `[simulated]`, so the text classifier decides `application-control` with
- *   no registry read. The real addon still loaded, so keys keep working; a
+ *   no registry read. A component that really failed is never replaced: its
+ *   own error is the only record of why. The real addon still loaded, so keys keep working; a
  *   simulated rasterizer does turn PNG rasterization off, since `initInput`
  *   skips it, which is what a real block does. A `disabled` rasterizer (a build
  *   without PNG rasterization) is left alone: there is nothing to block.
  *
  * Pure: the statuses, the variable's value and the version come in, and the
  * statuses to use come out, with what was simulated. `initCore` writes the
- * warn line that marks such a run, so its log is never mistaken for a real block.
+ * warn line that marks such a run and the snapshot marks each simulated failure,
+ * so neither is mistaken for a real block.
  */
 import type { NativeAddon, NativeAddonStatuses } from "./native-addons.js";
 
@@ -41,10 +43,18 @@ export interface SimulatedNativeBlock {
   readonly simulated: readonly NativeAddon[];
 }
 
-/** Whether a version is a pre-release: a `-` suffix (`-dev.0`, `-rc.1`), the semver mark of one. */
+/** A semver version with a pre-release part. Build metadata (`+…`) follows it and never counts, so a `-` in one is no pre-release. */
+const PRE_RELEASE_VERSION = /^[0-9]+[.][0-9]+[.][0-9]+-[0-9A-Za-z]/;
+
+/** Whether a version is a pre-release (`3.11.0-dev.0`, `3.11.0-rc.1`). Anything malformed is not. */
 export function isPreReleaseVersion(version: string): boolean {
   // `typeof`: a version that is not a string (a missing config) is never a pre-release.
-  return typeof version === "string" && version.includes("-");
+  return typeof version === "string" && PRE_RELEASE_VERSION.test(version);
+}
+
+/** Whether a status is this switch's, so nothing that records it can pass it off as a real block. */
+export function isSimulatedBlock(status: NativeAddonStatuses[NativeAddon]): boolean {
+  return status.kind === "load-failed" && status.error === SIMULATED_BLOCK_ERROR;
 }
 
 /** The known components a switch value names, in order, each once. */
@@ -57,7 +67,7 @@ function namedComponents(value: string): NativeAddon[] {
 /**
  * Apply the switch. Returns `statuses` unchanged, with nothing simulated, when
  * `envValue` is unset or empty, when `pluginVersion` is a release, or when it
- * names no known component.
+ * names no known component that loaded.
  */
 export function applySimulatedNativeBlock(
   statuses: NativeAddonStatuses,
@@ -68,7 +78,11 @@ export function applySimulatedNativeBlock(
     return { statuses, simulated: [] };
   }
 
-  const simulated = namedComponents(envValue).filter((component) => statuses[component].kind !== "disabled");
+  const simulated = namedComponents(envValue).filter((component) => {
+    const { kind } = statuses[component];
+
+    return kind !== "disabled" && kind !== "load-failed";
+  });
 
   if (simulated.length === 0) return { statuses, simulated };
 
@@ -81,5 +95,5 @@ export function applySimulatedNativeBlock(
 
 /** The warn line that marks a run with a simulated block, naming the components and the variable. */
 export function simulatedNativeBlockLine(simulated: readonly NativeAddon[]): string {
-  return `${SIMULATE_NATIVE_BLOCK_ENV} is set in this pre-release build: simulating a Windows application control block of ${simulated.join(", ")}; the load failures below are simulated, not real`;
+  return `${SIMULATE_NATIVE_BLOCK_ENV} is set in this pre-release build: simulating a Windows application control block of ${simulated.join(", ")}; only the lines below marked [simulated] are not real`;
 }
