@@ -57,7 +57,7 @@ What stops working depends on which file was blocked:
 - **Audio component:** the Race Engineer and the radar are silent. Everything else works.
 - **Icon renderer:** your keys still work, but their icons are drawn by your deck software instead of by iRaceDeck, so some may look different.
 
-**To confirm:** open **Windows Security** and go to **App & browser control**. **Smart App Control settings** there show whether it is On. Windows records each file it blocked in **Event Viewer**, under **Applications and Services Logs → Microsoft → Windows → CodeIntegrity → Operational**: look for event 3077 or 3033 naming a file in iRaceDeck's plugin folder.
+**To confirm:** open **Windows Security** and go to **App & browser control**. **Smart App Control settings** there show whether it is On. Windows records each file it blocked in **Event Viewer**, under **Applications and Services Logs → Microsoft → Windows → CodeIntegrity → Operational**: look for event 3077 naming a file in iRaceDeck's plugin folder.
 
 **What you can do:**
 
