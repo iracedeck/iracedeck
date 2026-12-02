@@ -1054,7 +1054,7 @@ describe("ContextSettings", () => {
         host.expectNoHandlerErrors();
       });
 
-      it("an adapter step's synthetic disappear, with no later willAppear, is not ignored, and the re-appear re-seeds the record", async () => {
+      it("an adapter step's synthetic disappear, with no later willAppear, clears the record before the re-appear re-seeds it", async () => {
         const host = new OrderedHost();
         const held = gate();
         const parked = vi.fn(put("parked", 1));
@@ -1066,7 +1066,13 @@ describe("ContextSettings", () => {
         // A settings change S overtakes the appear, so its write parks for S;
         // the promotion step follows S.
         host.piWrite("ctx", { mode: "key", car: 1 });
-        const disappear = vi.spyOn(host.settings, "disappear");
+        const original = host.settings.disappear.bind(host.settings);
+        const around: unknown[] = [];
+        const disappear = vi.spyOn(host.settings, "disappear").mockImplementation((ev) => {
+          around.push(host.settings.get("ctx"));
+          original(ev);
+          around.push(host.settings.get("ctx"));
+        });
         const appear = vi.spyOn(host.settings, "appear");
 
         host.promote("ctx");
@@ -1074,11 +1080,12 @@ describe("ContextSettings", () => {
         await settle();
 
         // S replayed the write onto its settings, and the host holds the
-        // result; the step cleared the record and re-seeded it from what the
-        // host holds, its disappear not ignored.
+        // result; the step cleared that record, its disappear not ignored, and
+        // re-seeded it from what the host holds.
         expect(parked).toHaveBeenCalledOnce();
         expect(host.sent).toEqual([{ mode: "key", car: 1, parked: 1 }]);
         expect(disappear).toHaveBeenCalledOnce();
+        expect(around).toEqual([{ mode: "key", car: 1, parked: 1 }, undefined]);
         expect(appear).toHaveBeenCalledOnce();
         expect(host.settings.get("ctx")).toEqual({ mode: "key", car: 1, parked: 1 });
         expect(host.settings.parkedCount).toBe(0);
