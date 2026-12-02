@@ -266,14 +266,14 @@ A manual-test switch, not a flag: the plugin process reads it at runtime from th
 
 **Honoured only in a pre-release build** — a plugin version with a `-` suffix (`-dev`, `-rc`), read as the `Build:` line reads it. A release version ignores it completely and logs nothing about it, so no shipped build reacts to a variable left set.
 
-```bat
+```powershell
 setx IRACEDECK_SIMULATE_NATIVE_BLOCK "iracing,rasterizer"
-rem then quit and restart the deck host from the Start menu, so it inherits the new environment
-setx IRACEDECK_SIMULATE_NATIVE_BLOCK ""
-rem clears it the same way: an empty value is ignored; restart the deck host again
+# then quit and restart the deck host from the Start menu, so it inherits the new environment
+[Environment]::SetEnvironmentVariable("IRACEDECK_SIMULATE_NATIVE_BLOCK", $null, "User")
+# removes it, in Windows PowerShell and PowerShell 7 alike; restart the deck host again
 ```
 
-Quote the value: unquoted, PowerShell passes `iracing,rasterizer` to `setx` as two arguments. `reg delete HKCU\Environment /v IRACEDECK_SIMULATE_NATIVE_BLOCK /f` removes the variable too, but unlike `setx` it does not tell Explorer the environment changed, so a deck host started from Explorer keeps seeing the old value until you sign out and back in.
+Quote the value: unquoted, PowerShell passes `iracing,rasterizer` to `setx` as two arguments. Do not clear it with `setx IRACEDECK_SIMULATE_NATIVE_BLOCK ""`: Windows PowerShell 5.1 drops the empty argument, so the variable stays set. `reg delete HKCU\Environment /v IRACEDECK_SIMULATE_NATIVE_BLOCK /f` removes the variable too, but unlike `setx` it does not tell Explorer the environment changed, so a deck host started from Explorer keeps seeing the old value until you sign out and back in.
 
 ## Related files
 
