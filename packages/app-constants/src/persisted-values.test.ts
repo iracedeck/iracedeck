@@ -28,6 +28,7 @@ import {
   USAGE_DATA_ASKED_VERSION_KEY,
   USAGE_DATA_CONSENT_SCOPE_KEY,
   USAGE_DATA_ENABLED_KEY,
+  USAGE_DATA_OPT_OUT_PENDING_KEY,
   VOICE_LABELS_KEY,
   VOICE_PACK_CATALOG_DEFAULT_BASE,
   VOICE_PACK_CATALOG_FILENAME,
@@ -61,6 +62,7 @@ describe("app-constants persisted and run-scoped values (spec #1351)", () => {
     expect(USAGE_DATA_ENABLED_KEY).toBe("usageDataEnabled");
     expect(USAGE_DATA_ASKED_VERSION_KEY).toBe("_usageDataAskedVersion");
     expect(USAGE_DATA_CONSENT_SCOPE_KEY).toBe("_usageDataConsentScope");
+    expect(USAGE_DATA_OPT_OUT_PENDING_KEY).toBe("_usageDataOptOutPending");
     expect(PRIVACY_PANE).toBe("privacy");
   });
 

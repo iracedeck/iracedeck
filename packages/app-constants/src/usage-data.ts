@@ -27,6 +27,14 @@ export const USAGE_DATA_ASKED_VERSION_KEY = "_usageDataAskedVersion";
  */
 export const USAGE_DATA_CONSENT_SCOPE_KEY = "_usageDataConsentScope";
 
+/**
+ * Durable passthrough key: usage data was switched off while the usage file
+ * could not be read, so the opt-out is still to be applied to what it holds
+ * (`true`; removed once the usage file with it applied is on disk). Never
+ * run-scoped, never kept by the diagnostics snapshot.
+ */
+export const USAGE_DATA_OPT_OUT_PENDING_KEY = "_usageDataOptOutPending";
+
 /** The settings-window pane that shows the privacy notice. */
 export const PRIVACY_PANE = "privacy";
 

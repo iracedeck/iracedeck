@@ -20,6 +20,7 @@ import {
   USAGE_DATA_ASKED_VERSION_KEY,
   USAGE_DATA_CONSENT_SCOPE_KEY,
   USAGE_DATA_ENABLED_KEY,
+  USAGE_DATA_OPT_OUT_PENDING_KEY,
 } from "@iracedeck/app-constants";
 import { closedValuesAt, MAX_REPORTABLE_NUMBER_RANGE, reportableValues } from "@iracedeck/usage-report";
 import { describe, expect, it } from "vitest";
@@ -389,17 +390,20 @@ describe("the usage-data passthrough keys (issue #1814, spec §6.1)", () => {
     [USAGE_DATA_ENABLED_KEY]: true,
     [USAGE_DATA_ASKED_VERSION_KEY]: "3.10.0",
     [USAGE_DATA_CONSENT_SCOPE_KEY]: 1,
+    [USAGE_DATA_OPT_OUT_PENDING_KEY]: true,
   };
 
-  it("are durable: neither is run-scoped, so both reach the settings file", () => {
+  it("are durable: none is run-scoped, so each reaches the settings file", () => {
     expect(RUN_SCOPED_SETTING_KEYS).not.toContain(USAGE_DATA_ASKED_VERSION_KEY);
     expect(RUN_SCOPED_SETTING_KEYS).not.toContain(USAGE_DATA_CONSENT_SCOPE_KEY);
+    expect(RUN_SCOPED_SETTING_KEYS).not.toContain(USAGE_DATA_OPT_OUT_PENDING_KEY);
     expect(stripRunScopedKeys(settings)).toEqual(settings);
   });
 
   it("are not kept by the diagnostics snapshot", () => {
     expect(SNAPSHOT_KEPT_INTERNAL_KEYS).not.toContain(USAGE_DATA_ASKED_VERSION_KEY);
     expect(SNAPSHOT_KEPT_INTERNAL_KEYS).not.toContain(USAGE_DATA_CONSENT_SCOPE_KEY);
+    expect(SNAPSHOT_KEPT_INTERNAL_KEYS).not.toContain(USAGE_DATA_OPT_OUT_PENDING_KEY);
     expect(readSettingsForSnapshot(settings)).toEqual({ [USAGE_DATA_ENABLED_KEY]: true });
   });
 
@@ -408,10 +412,12 @@ describe("the usage-data passthrough keys (issue #1814, spec §6.1)", () => {
 
     expect(shape).not.toContain(USAGE_DATA_ASKED_VERSION_KEY);
     expect(shape).not.toContain(USAGE_DATA_CONSENT_SCOPE_KEY);
+    expect(shape).not.toContain(USAGE_DATA_OPT_OUT_PENDING_KEY);
 
     const parsed = GlobalSettingsSchema.parse(settings) as Record<string, unknown>;
 
     expect(parsed[USAGE_DATA_ASKED_VERSION_KEY]).toBe("3.10.0");
     expect(parsed[USAGE_DATA_CONSENT_SCOPE_KEY]).toBe(1);
+    expect(parsed[USAGE_DATA_OPT_OUT_PENDING_KEY]).toBe(true);
   });
 });

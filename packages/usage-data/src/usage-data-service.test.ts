@@ -2,6 +2,7 @@ import {
   USAGE_DATA_ASKED_VERSION_KEY,
   USAGE_DATA_CONSENT_SCOPE_KEY,
   USAGE_DATA_ENABLED_KEY,
+  USAGE_DATA_OPT_OUT_PENDING_KEY,
 } from "@iracedeck/app-constants";
 import type { IDeckActionContext, IDeckActionHandler, IDeckEvent } from "@iracedeck/deck-core";
 import type { ILogger } from "@iracedeck/logger";
@@ -482,7 +483,7 @@ describe("consent and the install id (§5.1, §6.1)", () => {
       expect(file.queue.installReports).toEqual([]);
       expect(file.today?.minutes.plugin ?? 0).toBe(0);
       expect(h.usage.recorder.enabled).toBe(true);
-      expect(h.lines.some((line) => line.includes("switched off while the usage file loaded"))).toBe(true);
+      expect(h.lines.some((line) => line.includes("switched off before the usage file was read"))).toBe(true);
     });
 
     it("positive control: with no change during the load, the id and the data are kept", async () => {
@@ -548,6 +549,69 @@ describe("consent and the install id (§5.1, §6.1)", () => {
       expect(next.usage.recorder.enabled).toBe(true);
     },
   );
+
+  it.each([
+    [
+      "unreadable",
+      {
+        store: { ...createMemorySettingsStore(), load: () => Promise.reject(new Error("EBUSY")) },
+        loadAttempts: 1,
+      } as HarnessOptions,
+    ],
+    ["a newer build's", { rawFile: { version: 2, installId: ID_A } } as HarnessOptions],
+  ])(
+    "an off and on again while the usage file is %s is applied as an opt-out once it can be read",
+    async (_name, options) => {
+      const h = harness({ ...options, settings: ON });
+
+      await h.start();
+      h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: false });
+      h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: true });
+
+      const next = harness({
+        settings: h.settings.values,
+        file: { installId: ID_A, queue: { installReports: [aSealedReport(YESTERDAY, ID_A)], sessionReports: [] } },
+      });
+
+      await next.start();
+
+      expect(next.file().queue.installReports).toEqual([]);
+      expect(next.file().retiredIds.map((entry) => entry.id)).toEqual([ID_A]);
+      expect(next.file().installId).not.toBeNull();
+      expect(next.file().installId).not.toBe(ID_A);
+      expect(next.settings.values[USAGE_DATA_ENABLED_KEY]).toBe(true);
+      expect(USAGE_DATA_OPT_OUT_PENDING_KEY in next.settings.values).toBe(false);
+
+      // Applied once: the run after that keeps the new id.
+      const third = harness({ settings: next.settings.values, file: next.file() });
+
+      await third.start();
+      expect(third.file().installId).toBe(next.file().installId);
+    },
+  );
+
+  it("an unreadable usage file with no toggle change keeps the old state", async () => {
+    const store = { ...createMemorySettingsStore(), load: () => Promise.reject(new Error("EBUSY")) };
+    const h = harness({ settings: ON, store, loadAttempts: 1 });
+
+    await h.start();
+
+    const next = harness({ settings: h.settings.values, file: { installId: ID_A } });
+
+    await next.start();
+
+    expect(next.file().installId).toBe(ID_A);
+  });
+
+  it("the pending opt-out stays until the state with it applied is on disk", async () => {
+    const store = { ...createMemorySettingsStore(stateFile({ installId: ID_A })), flushSync: () => false };
+    const h = harness({ settings: { ...ON, [USAGE_DATA_OPT_OUT_PENDING_KEY]: true }, store });
+
+    await h.start();
+
+    expect(h.settings.values[USAGE_DATA_OPT_OUT_PENDING_KEY]).toBe(true);
+    expect(h.file().retiredIds.map((entry) => entry.id)).toEqual([ID_A]);
+  });
 
   describe("the asked marker", () => {
     it("is stamped when the toggle changes, either way", async () => {
@@ -2121,6 +2185,9 @@ describe("opt-out, reset and delete (§5.7)", () => {
 
       expect(h.fetch.requests).toHaveLength(0);
       expect(h.file().pendingErase).toEqual([ID_A]);
+      // Counting does not start again.
+      expect(h.usage.recorder.enabled).toBe(false);
+      expect(h.scheduler.armed()).toBe(0);
     });
   });
 });
@@ -2464,6 +2531,18 @@ describe("preview (§6.2)", () => {
 
       return h;
     }
+
+    it("never rejects: a source that throws leaves the status and what was last sent", async () => {
+      const h = await collecting();
+
+      h.sources.classifyVoice = () => {
+        throw new Error("no voice");
+      };
+
+      const preview = await h.usage.service.preview();
+
+      expect(preview).toMatchObject({ status: { state: "collecting" }, nextSend: null, today: null });
+    });
 
     it("two previews with nothing changed in between seal and pack once", async () => {
       const h = await collecting();

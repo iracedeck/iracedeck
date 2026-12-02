@@ -72,6 +72,7 @@ import {
   USAGE_DATA_ASKED_VERSION_KEY,
   USAGE_DATA_CONSENT_SCOPE_KEY,
   USAGE_DATA_ENABLED_KEY,
+  USAGE_DATA_OPT_OUT_PENDING_KEY,
   type UsageDataPreview,
   type UsageDataState,
   type UsageDataStatus,
@@ -324,12 +325,6 @@ class Service implements UsageDataService {
   private state: UsageState = createUsageState();
   /** The toggle as last seen; the listener acts on a change of it. */
   private enabledSetting = false;
-  /**
-   * The toggle went off while the usage file was still loading: the state
-   * read then held whatever was collected before, which the opt-out drops,
-   * even when the toggle is back on by the time the state is restored.
-   */
-  private offSeenWhileLoading = false;
   /** `stop()` was called: no timer, request or subscription is started after it. */
   private stopped = false;
   /** When the state was last written, on the {@link elapsed} clock. */
@@ -526,7 +521,11 @@ class Service implements UsageDataService {
     if (this.collecting()) this.countRaisedWarnings();
 
     this.armSendChecks();
-    this.persist();
+
+    // The marker of an opt-out just applied goes only once the state without
+    // the collected data is on disk; until then the next start applies it again.
+    if (this.settings.read()[USAGE_DATA_OPT_OUT_PENDING_KEY] === undefined) this.persist();
+    else if (this.landState()) this.settings.remove([USAGE_DATA_OPT_OUT_PENDING_KEY]);
   }
 
   /**
@@ -607,17 +606,16 @@ class Service implements UsageDataService {
    * user is asked again.
    */
   private reconcileConsent(): void {
-    // An off seen while the file loaded is applied first, to the state as
-    // loaded: the id and everything collected under it go, and an opt-in
+    const settings = this.settings.read();
+
+    // An off seen with no usage state to apply it to (this run's load, or an
+    // earlier run that could not read the file) is applied first, to the state
+    // as loaded: the id and everything collected under it go, and an opt-in
     // since then starts afresh below with a new id.
-    if (this.offSeenWhileLoading && this.hasCollectedState()) {
-      this.logger.debug("Usage data: switched off while the usage file loaded; that opt-out is applied first");
+    if (settings[USAGE_DATA_OPT_OUT_PENDING_KEY] !== undefined && this.hasCollectedState()) {
+      this.logger.debug("Usage data: switched off before the usage file was read; that opt-out is applied first");
       this.applyOptOut();
     }
-
-    this.offSeenWhileLoading = false;
-
-    const settings = this.settings.read();
 
     if (settings[USAGE_DATA_ENABLED_KEY] === true) {
       const scope = settings[USAGE_DATA_CONSENT_SCOPE_KEY];
@@ -701,7 +699,7 @@ class Service implements UsageDataService {
    * it while off, without describing it.
    */
   private applyCollecting(): void {
-    const on = this.collecting();
+    const on = this.collecting() && !this.stopped;
     const switchedOn = on && !this.recorder.enabled;
 
     this.recorder.enabled = on;
@@ -796,9 +794,11 @@ class Service implements UsageDataService {
       // build's description, so the newer build asks again.
       if (enabled) this.stampConsentScope();
 
-      // Still loading: an off is remembered and applied to the state once it
-      // is read (`reconcileConsent`), whatever the toggle says by then.
-      if (!enabled && this.phase === "starting") this.offSeenWhileLoading = true;
+      // No usage state to apply an off to: the file is still loading, or could
+      // not be read in this run. It is remembered in the settings and applied
+      // to the state once that is read (`reconcileConsent`), in this run or a
+      // later one, whatever the toggle says by then.
+      if (!enabled && this.phase !== "running") this.settings.update({ [USAGE_DATA_OPT_OUT_PENDING_KEY]: true });
 
       if (this.phase !== "running") return;
 
@@ -1292,11 +1292,21 @@ class Service implements UsageDataService {
       return { status, nextSend: null, today: null, lastSent };
     }
 
-    const inputs = readSealInputs(this.sources, this.sim, this.settings, {
-      installId: this.state.installId,
-      traits: this.recorder.traits,
-      logger: this.logger,
-    });
+    let inputs: SealInputs;
+
+    try {
+      inputs = readSealInputs(this.sources, this.sim, this.settings, {
+        installId: this.state.installId,
+        traits: this.recorder.traits,
+        logger: this.logger,
+      });
+    } catch (error: unknown) {
+      this.logger.debug(`Usage data: reading today's preview failed: ${describeError(error)}`);
+      this.previewCache = null;
+
+      return { status, nextSend: null, today: null, lastSent };
+    }
+
     const key: PreviewKey = {
       revision: this.recorder.revision,
       queue: this.state.queue,

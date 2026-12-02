@@ -706,9 +706,10 @@ export const GlobalSettingsSchema = z
      * turns it on. The key name is `USAGE_DATA_ENABLED_KEY` in
      * `@iracedeck/app-constants` (`usage-data.ts`), which the usage-data client
      * and the settings window read; a test holds the two equal. The asked
-     * marker and the consent scope beside it are durable passthrough keys
-     * (`USAGE_DATA_ASKED_VERSION_KEY`, `USAGE_DATA_CONSENT_SCOPE_KEY`), stamped
-     * by the plugin and never run-scoped. Spec:
+     * marker, the consent scope and the pending opt-out beside it are durable
+     * passthrough keys (`USAGE_DATA_ASKED_VERSION_KEY`,
+     * `USAGE_DATA_CONSENT_SCOPE_KEY`, `USAGE_DATA_OPT_OUT_PENDING_KEY`),
+     * stamped by the plugin and never run-scoped. Spec:
      * `docs/superpowers/specs/2026-11-28-issue-1814-usage-data.md` §6.1.
      *
      * `.catch(false)` like every plain-value field here: a malformed persisted
