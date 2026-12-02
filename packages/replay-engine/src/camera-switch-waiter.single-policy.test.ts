@@ -1908,6 +1908,80 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
           ]);
         });
 
+        it("fails a key written any other way: compounded, its index moved, an object or an array rest over its table", () => {
+          const reassigned = "it is assigned again, so its value can change between the two";
+          const list = `    const list: string[] = [CAR_CYCLE_BINDING_KEYS.next, CAR_CYCLE_BINDING_KEYS.previous];\n    void [settingKey, direction];\n`;
+
+          expect(
+            judged({
+              compound:
+                `    noteCameraKeyTap(settingKey);\n` +
+                `    settingKey ||= CAR_CYCLE_BINDING_KEYS.previous;\n` +
+                `    return this.tapBinding(settingKey);\n`,
+              incremented:
+                `${list}    let i = 0;\n` +
+                `    noteCameraKeyTap(list[i]);\n` +
+                `    i++;\n` +
+                `    return this.tapBinding(list[i]);\n`,
+              added:
+                `${list}    let i = 0;\n` +
+                `    noteCameraKeyTap(list[i]);\n` +
+                `    i += 1;\n` +
+                `    return this.tapBinding(list[i]);\n`,
+              indexAssigned:
+                `    noteCameraKeyTap(CAR_CYCLE_BINDING_KEYS[direction]);\n` +
+                `    direction = "previous";\n` +
+                `    return this.tapBinding(CAR_CYCLE_BINDING_KEYS[direction]);\n`,
+              objectRest:
+                `    let keys: Record<string, string> = { ...CAR_CYCLE_BINDING_KEYS };\n` +
+                `    noteCameraKeyTap(keys.next);\n` +
+                `    ({ ...keys } = { next: keys.previous });\n` +
+                `    return this.tapBinding(keys.next);\n`,
+              arrayRest:
+                `    let keys: string[] = [CAR_CYCLE_BINDING_KEYS.next, CAR_CYCLE_BINDING_KEYS.previous];\n` +
+                `    noteCameraKeyTap(keys[0]);\n` +
+                `    [...keys] = [keys[1], keys[0]];\n` +
+                `    return this.tapBinding(keys[0]);\n`,
+            }),
+          ).toEqual([
+            `compound: ${unsure("settingKey", reassigned)}`,
+            `incremented: ${unsure("list[i]", reassigned)}`,
+            `added: ${unsure("list[i]", reassigned)}`,
+            `indexAssigned: ${unsure("CAR_CYCLE_BINDING_KEYS[direction]", reassigned)}`,
+            `objectRest: ${unsure("keys.next", reassigned)}`,
+            `arrayRest: ${unsure("keys[0]", reassigned)}`,
+          ]);
+        });
+
+        it("fails an index of another binding written the same, and a let its own module assigns again", () => {
+          expect(
+            judged({
+              indexShadowed:
+                `    noteCameraKeyTap(CAR_CYCLE_BINDING_KEYS[direction]);\n` +
+                `    {\n` +
+                `      const direction = "previous" as const;\n` +
+                `      return this.tapBinding(CAR_CYCLE_BINDING_KEYS[direction]);\n` +
+                `    }\n`,
+            }),
+          ).toEqual([`indexShadowed: ${other} CAR_CYCLE_BINDING_KEYS[direction], though written the same`]);
+          const live =
+            `import { CAR_CYCLE_BINDING_KEYS } from "./keys.js";\n` +
+            `export let liveKey: string = CAR_CYCLE_BINDING_KEYS.next;\n` +
+            `export function swap(): void {\n  liveKey = CAR_CYCLE_BINDING_KEYS.previous;\n}\n`;
+          const using = keyed(
+            {
+              live: `    void [settingKey, direction];\n    noteCameraKeyTap(liveKey);\n    swap();\n    return this.tapBinding(liveKey);\n`,
+            },
+            `import { liveKey, swap } from "./live.js";\n`,
+          );
+
+          expect(
+            tapsOf({ "live.ts": live, "a.ts": using }).map((tap) => `${tap.context}: ${tap.noted ? "noted" : tap.why}`),
+          ).toEqual([
+            `live: ${unsure("liveKey", "it is assigned again, so its value can change between the two")}`,
+          ]);
+        });
+
         it("fails a key read off a member the same body writes, by name, by index or by deleting it", () => {
           const written = (name: string): string =>
             `the same function body writes a member named ${name}, so its value can change between the two`;
@@ -2139,6 +2213,20 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
             beside(host("", `action: "other" as const, dial: "x" as const,`).replace("class Host", "class Other")),
           ],
           ["an un-noted twin beside the send", beside(host("").replace("class Host", "class Twin"))],
+          [
+            "an un-noted twin in a file after the noted host's",
+            {
+              ...X,
+              "actions/x/host.ts": host(NOTED),
+              "actions/x/zz-twin.ts": host("").replace("class Host", "class Twin"),
+            },
+          ],
+          [
+            "an un-noted sender that calls its base's, beside a noted host",
+            beside(
+              `import { Action } from "@iracedeck/deck-iracing";\nexport class Over extends Action {\n  tapBinding(key: string): Promise<boolean> { return super.tapBinding(key); }\n}\n`,
+            ),
+          ],
           [
             "an un-noted twin beside the send with a member its type does not name",
             beside(host("", `${SHAPE} label: "twin",`).replace("class Host", "class Twin")),

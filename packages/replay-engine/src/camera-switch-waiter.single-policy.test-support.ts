@@ -121,8 +121,8 @@
  * **What it cannot see**: a key that is not the sender's first argument, so
  * every hold (`holdBinding(actionId, settingKey)`) and every sequence
  * (`tapBindingSequence([…])`); a key a local copies from a parameter (a `let`,
- * a `const`, a `for…of` or `catch` variable, an arrow's parameter); and, by
- * design, a key that flows through an anonymous
+ * a `const`, a `catch` variable, an arrow's parameter), and a `for…of`
+ * variable whatever it runs over; and, by design, a key that flows through an anonymous
  * callback's parameter, an object's property or a destructured binding
  * (`const { key } = …`), a method borrowed by a path that never reads its
  * name as a member (`Reflect.apply` on a computed name,
