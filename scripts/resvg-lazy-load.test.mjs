@@ -82,7 +82,10 @@ function workspaceSources(root) {
     .map((file) => path.relative(root, file).split(path.sep).join("/"));
 }
 
-/** Block and line comments, by raw regex: over-approximating, a `//` in a string is cut as well. */
+/**
+ * Block and line comments, by raw regex. A `//` in a string hides the rest of
+ * its line too: accepted, since this guards against an accident, not evasion.
+ */
 const COMMENTS = [/\/\*[\s\S]*?\*\//g, /\/\/.*$/gm];
 
 /**
@@ -93,8 +96,12 @@ const COMMENTS = [/\/\*[\s\S]*?\*\//g, /\/\/.*$/gm];
 const SANCTIONED_TYPE_IMPORT =
   /\bimport\s+type\s+(?:\{[^}]*\}|\*\s*as\s+[A-Za-z_$][\w$]*|(?!from\b)[A-Za-z_$][\w$]*)\s+from\s*["']@resvg\/resvg-js["']/g;
 
-/** The type query `typeof import("@resvg/resvg-js")`, which loads nothing. */
-const SANCTIONED_TYPE_QUERY = /\btypeof\s+import\(\s*["']@resvg\/resvg-js["']\s*\)/g;
+/**
+ * The type alias `type X = typeof import("@resvg/resvg-js")`, which loads
+ * nothing. Anchored to `type X =`: the same words in an expression are a real
+ * dynamic import, whose promise `typeof` then inspects.
+ */
+const SANCTIONED_TYPE_QUERY = /\btype\s+[A-Za-z_$][\w$]*\s*=\s*typeof\s+import\(\s*["']@resvg\/resvg-js["']\s*\)/g;
 
 /** The one lazy load. Not global: only the first is sanctioned, so a second is left to report. */
 const SANCTIONED_CREATE_REQUIRE = /\bcreateRequire\(\s*import\.meta\.url\s*\)\(\s*["']@resvg\/resvg-js["']\s*\)/;
@@ -225,6 +232,7 @@ describe("the scan's positive controls", () => {
     ["a module-scope dynamic import", 'const r = await import("@resvg/resvg-js");'],
     ["`import type from`, a value import of a default named type", 'import type from "@resvg/resvg-js";'],
     ["`import type, {…} from`, a value import", 'import type, { Resvg } from "@resvg/resvg-js";'],
+    ["`typeof import()` in an expression, a real import", 'const kind = typeof import("@resvg/resvg-js");'],
     ["a second createRequire call", 'const again = createRequire(import.meta.url)("@resvg/resvg-js");'],
     ["a require", 'const r = require("@resvg/resvg-js");'],
   ])("reports %s in the loader, beside its sanctioned forms", (_name, line) => {
