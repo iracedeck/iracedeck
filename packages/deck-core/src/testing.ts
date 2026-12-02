@@ -18,7 +18,9 @@
  *   writes settings through the real implementation of `updateSettings`.
  * - The REAL `ContextEventOrder` (#1761), for an action test that mocks the
  *   barrel and runs its events through the order an adapter runs them through,
- *   with each event's `isSuperseded` taken from its task's arrival token.
+ *   with each event's `isSuperseded` taken from its task's arrival token,
+ *   and the REAL `arrivalEventFields` (#1824), with which such a test puts each
+ *   event's `isSuperseded` and `hasAppearanceEnded` on it, as an adapter does.
  * - The REAL `CommonSettings` (#1850), for an action test that mocks the
  *   barrel but must parse its settings through real zod, as a test of what
  *   one invalid field does to the rest of a key's settings has to.
@@ -39,7 +41,7 @@ export {
   type ContextEventOrderScenario,
 } from "./context-event-order-scenarios.js";
 export { CommonSettings } from "./common-settings.js";
-export { ContextEventOrder } from "./context-event-order.js";
+export { arrivalEventFields, ContextEventOrder } from "./context-event-order.js";
 export { ContextSettings, type ContextSettingsUpdater } from "./context-settings.js";
 export { classifyDialRelease, createHoldPreview, NOOP_HOLD_PREVIEW } from "./dial-gesture.js";
 export { IconUpdateThrottle } from "./icon-update-throttle.js";

@@ -148,7 +148,12 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    * Each live context's newest raw settings, write-through (#1599, #1761):
    * set by `onWillAppear` and `onDidReceiveSettings` and by every
    * {@link updateSettings} write, dropped on `onWillDisappear`, with the
-   * writes parked behind a newer settings event.
+   * writes parked behind a newer settings event (#1824): a subclass may await
+   * before calling `super`, so an appear or settings change whose appearance
+   * has already ended is ignored, and a disappear is ignored only when the
+   * record belongs to a later appearance that is still current; a record an
+   * ended appearance left behind takes no write until the current
+   * appearance's appear or settings change replaces it.
    */
   private readonly contextSettings = new ContextSettings(() => this.logger);
 
@@ -388,20 +393,25 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    * event's own snapshot, and never over a newer change (#1761). Resolves to
    * `true` only when it wrote now; it never rejects for the write.
    *
-   * - A context with no record (never appeared, or disappeared) gets no write.
+   * - A context with no record (never appeared, or disappeared), or whose
+   *   record an ended appearance left behind (#1824), gets no write.
    * - `update` returns the whole new object, or `undefined` when the settings
    *   already hold the change, which writes nothing. It must be pure: it may
    *   run again later, on newer settings.
+   * - When the appearance `ev` belongs to has ended (`ev.hasAppearanceEnded`:
+   *   a `willDisappear` or `willAppear` of the context has arrived since), the
+   *   write is dropped, never parked (#1824): it was computed for an
+   *   appearance that is gone, and must not land on the next one.
    * - When a newer `willAppear`, `willDisappear` or `didReceiveSettings` of the
-   *   context has already arrived (`ev.isSuperseded`), nothing is written now:
-   *   `update` is parked and re-run on the newer settings when their
-   *   `onDidReceiveSettings` runs, right after this class records them, so a
-   *   subclass that calls `super.onDidReceiveSettings(ev)` first sees the
-   *   re-run done; a disappear or a re-appear drops it. A handler the event
-   *   order abandoned (still running 10 s after it started) can park after
-   *   the newer event has already run; its `update` then re-runs on the
-   *   context's next settings event, or is dropped at its next disappear or
-   *   appear, which is harmless because `update` is pure.
+   *   context has arrived (`ev.isSuperseded`) that the record has not yet
+   *   taken, nothing is written now: `update` is parked and re-run on the
+   *   newer settings when their `onDidReceiveSettings` runs, right after this
+   *   class records them, so a subclass that calls
+   *   `super.onDidReceiveSettings(ev)` first sees the re-run done; a disappear
+   *   or a re-appear drops it. A late write — from a handler the event order
+   *   abandoned (still running 10 s after it started), or a timer — whose
+   *   overtaking settings event has already run applies onto the newest
+   *   record at once instead (#1824).
    * - Otherwise the record becomes the new object at once, before the write
    *   is awaited, so a second write in the same handler merges onto the
    *   first; a failed write is logged at warn and the record kept.
@@ -412,7 +422,7 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    * `undefined`.
    *
    * @param ev - The event being handled: its context, its action to write
-   *   through, and its arrival's `isSuperseded`
+   *   through, and its arrival's `isSuperseded` and `hasAppearanceEnded`
    * @param update - Computes the new settings from the newest ones
    */
   protected updateSettings(ev: IDeckEvent<T>, update: ContextSettingsUpdater): Promise<boolean> {
@@ -909,7 +919,12 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
 
   /**
    * Called when the action disappears from the device.
-   * Cleans up stored context.
+   * Cleans up stored context. The context's settings record is dropped unless
+   * it already belongs to a later appearance that is still current (#1824): a
+   * disappear whose re-appear is only queued behind it still clears, while one
+   * reaching here after the next appearance's appear or settings change ran
+   * (its handler awaited before calling `super` and was abandoned) leaves that
+   * appearance's record alone.
    *
    * Subclasses should call `super.onWillDisappear(ev)` if they override this.
    */
@@ -920,7 +935,7 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     this.untrackTitleTemplateContext(ev.action.id);
     this.contexts.delete(ev.action.id);
     this.dialFrames.delete(ev.action.id);
-    this.contextSettings.disappear(ev.action.id);
+    this.contextSettings.disappear(ev);
     this.logger.debug(`onWillDisappear: removed context ${ev.action.id}, remaining=${this.contexts.size}`);
   }
 

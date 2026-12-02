@@ -1,8 +1,17 @@
-import type { ILogger } from "@iracedeck/logger";
-import { describe, expect, it, vi } from "vitest";
+import { type ILogger, silentLogger } from "@iracedeck/logger";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+  arrivalEventFields,
+  CONTEXT_EVENT_WAIT_LIMIT_MS,
+  type ContextEventArrival,
+  type ContextEventKind,
+  ContextEventOrder,
+} from "./context-event-order.js";
 import { ContextSettings, type ContextSettingsUpdater } from "./context-settings.js";
 import type { IDeckActionContext, IDeckEvent } from "./types.js";
+
+type Settings = Record<string, unknown>;
 
 type MockLogger = ILogger & { debug: ReturnType<typeof vi.fn>; warn: ReturnType<typeof vi.fn> };
 
@@ -52,6 +61,150 @@ function event(
 
 const addMarker: ContextSettingsUpdater = (s) => (s.marker === 1 ? undefined : { ...s, marker: 1 });
 
+/** An updater that sets `key` to `value`, or writes nothing when the record already has it. */
+function put(key: string, value: unknown): ContextSettingsUpdater {
+  return (s) => (s[key] === value ? undefined : { ...s, [key]: value });
+}
+
+function gate(): { promise: Promise<void>; open: () => void } {
+  let open: () => void = () => undefined;
+  const promise = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+
+  return { promise, open };
+}
+
+/** What a delivered event's handler runs after (appear, settings) or before (disappear) the record's own step. */
+type HandlerBody = (ev: IDeckEvent<Settings>) => Promise<void> | void;
+
+/**
+ * A deck host over the real `ContextEventOrder`, as an adapter wires it, with
+ * one `ContextSettings` driven the way `BaseAction` drives it: `appear` on a
+ * `willAppear`, `receive` on a `didReceiveSettings`, `disappear` on a
+ * `willDisappear`. Each event is built when its task runs, with the frame's
+ * settings and the arrival's fields (`arrivalEventFields`). The host stores
+ * each context's settings as one whole object and applies every plugin write
+ * the moment it is sent, in order; while {@link holdSends} is set, a send's
+ * promise does not settle until {@link releaseSends} (a send that hangs).
+ */
+class OrderedHost {
+  readonly logger = createLogger();
+  readonly settings = new ContextSettings(this.logger);
+  readonly stored = new Map<string, Settings>();
+  /** Every plugin write, in the order it was sent. */
+  readonly sent: Settings[] = [];
+  holdSends = false;
+  /**
+   * When set, the next delivered lifecycle event's handler awaits it before
+   * its `ContextSettings` call: an action that awaits before calling `super`
+   * (#1824).
+   */
+  holdNextBeforeRecord: Promise<void> | undefined;
+
+  private readonly order = new ContextEventOrder(silentLogger);
+  private readonly held: (() => void)[] = [];
+  private readonly handlerErrors: unknown[] = [];
+
+  /** The key appears with `settings` stored on it. */
+  appear(context: string, settings: Settings, body?: HandlerBody): void {
+    this.stored.set(context, structuredClone(settings));
+    this.deliver(context, "willAppear", body);
+  }
+
+  /** The Property Inspector writes its whole form: the host stores it and tells the plugin. */
+  piWrite(context: string, settings: Settings, body?: HandlerBody): void {
+    this.stored.set(context, structuredClone(settings));
+    this.deliver(context, "didReceiveSettings", body);
+  }
+
+  disappear(context: string, body?: HandlerBody): void {
+    this.deliver(context, "willDisappear", body);
+  }
+
+  /** A key press, whose handler is `body`. */
+  input(context: string, body: HandlerBody): void {
+    this.deliver(context, "keyDown", body);
+  }
+
+  /**
+   * Ulanzi's promotion: one `step:*` arrival whose task calls the handler's
+   * disappear and then its appear, both carrying the step's arrival fields.
+   * The appear carries the settings the host holds when the step runs, as the
+   * Ulanzi adapter re-delivers its cached settings for the context.
+   */
+  promote(context: string): void {
+    this.track(
+      this.order.enqueue(context, "step:promoteToEncoder", (arrival) => {
+        const settings = structuredClone(this.stored.get(context) ?? {});
+
+        this.settings.disappear(this.event(context, settings, arrival));
+        this.settings.appear(this.event(context, settings, arrival));
+      }),
+    );
+  }
+
+  /** Settle every held send. */
+  releaseSends(): void {
+    for (const release of this.held.splice(0)) release();
+  }
+
+  /** Fails the test on a handler that threw after the write it asserts. */
+  expectNoHandlerErrors(): void {
+    expect(this.handlerErrors).toEqual([]);
+  }
+
+  /** The handler errors so far, taken, for a test whose handler throws on purpose. */
+  takeHandlerErrors(): unknown[] {
+    return this.handlerErrors.splice(0);
+  }
+
+  private deliver(context: string, kind: ContextEventKind, body: HandlerBody | undefined): void {
+    // The frame's settings, as the host sends them at arrival.
+    const settings = structuredClone(this.stored.get(context) ?? {});
+    const before = this.holdNextBeforeRecord;
+
+    this.holdNextBeforeRecord = undefined;
+    this.track(
+      this.order.enqueue(context, kind, async (arrival) => {
+        const ev = this.event(context, settings, arrival);
+
+        if (before !== undefined) await before;
+
+        if (kind === "willAppear") this.settings.appear(ev);
+
+        if (kind === "didReceiveSettings") await this.settings.receive(ev);
+
+        await body?.(ev);
+
+        if (kind === "willDisappear") this.settings.disappear(ev);
+      }),
+    );
+  }
+
+  private event(context: string, settings: Settings, arrival: ContextEventArrival): IDeckEvent<Settings> {
+    return { action: this.actionFor(context), payload: { settings }, ...arrivalEventFields(arrival) };
+  }
+
+  private track(result: Promise<void> | undefined): void {
+    void result?.catch((error: unknown) => {
+      this.handlerErrors.push(error);
+    });
+  }
+
+  private actionFor(context: string): IDeckActionContext {
+    return {
+      ...fakeAction(context).action,
+      setSettings: async (settings) => {
+        this.stored.set(context, structuredClone(settings));
+        this.sent.push(structuredClone(settings));
+
+        if (this.holdSends) await new Promise<void>((resolve) => this.held.push(resolve));
+      },
+    };
+  }
+}
+
 describe("ContextSettings", () => {
   describe("the record", () => {
     it("starts at the appear's settings, is replaced by a settings change and dropped on disappear", async () => {
@@ -68,7 +221,7 @@ describe("ContextSettings", () => {
 
       expect(settings.get("ctx")).toEqual({ mode: "b" });
 
-      settings.disappear("ctx");
+      settings.disappear(event(action, {}));
 
       expect(settings.get("ctx")).toBeUndefined();
     });
@@ -78,7 +231,7 @@ describe("ContextSettings", () => {
 
       settings.appear(event(fakeAction("a").action, { mode: "a" }));
       settings.appear(event(fakeAction("b").action, { mode: "b" }));
-      settings.disappear("a");
+      settings.disappear(event(fakeAction("a").action, {}));
 
       expect(settings.get("a")).toBeUndefined();
       expect(settings.get("b")).toEqual({ mode: "b" });
@@ -140,7 +293,7 @@ describe("ContextSettings", () => {
         "has disappeared",
         (s: ContextSettings) => {
           s.appear(event(fakeAction("ctx").action, {}));
-          s.disappear("ctx");
+          s.disappear(event(fakeAction("ctx").action, {}));
 
           return s;
         },
@@ -208,12 +361,19 @@ describe("ContextSettings", () => {
   });
 
   describe("a superseded write", () => {
+    /**
+     * The record's own event is overtaken too: a newer settings event has
+     * arrived that the record has not yet taken, which is what parks a write
+     * (#1824). A hand-built appear without a probe counts as not superseded.
+     */
+    const overtaken = (): boolean => true;
+
     it("is parked, not written, and the record is left alone", async () => {
       const logger = createLogger();
       const settings = new ContextSettings(logger);
       const { action, setSettings } = fakeAction("ctx");
 
-      settings.appear(event(action, { mode: "a" }));
+      settings.appear(event(action, { mode: "a" }, overtaken));
 
       await expect(
         settings.update(
@@ -234,7 +394,7 @@ describe("ContextSettings", () => {
 
       // The record already holds the marker, but newer settings have arrived:
       // judging the stale record would read "no change" and drop the update.
-      settings.appear(event(action, { marker: 1 }));
+      settings.appear(event(action, { marker: 1 }, overtaken));
       await settings.update(
         event(action, {}, () => true),
         updater,
@@ -277,7 +437,7 @@ describe("ContextSettings", () => {
       const settings = new ContextSettings();
       const { action, setSettings } = fakeAction("ctx");
 
-      settings.appear(event(action, { mode: "a" }));
+      settings.appear(event(action, { mode: "a" }, overtaken));
       await settings.update(
         event(action, {}, () => true),
         (s) => ({ ...s, first: 1 }),
@@ -301,7 +461,7 @@ describe("ContextSettings", () => {
       const settings = new ContextSettings();
       const { action, setSettings } = fakeAction("ctx");
 
-      settings.appear(event(action, {}));
+      settings.appear(event(action, {}, overtaken));
       await settings.update(
         event(action, {}, () => true),
         addMarker,
@@ -316,7 +476,7 @@ describe("ContextSettings", () => {
       const settings = new ContextSettings();
       const { action, setSettings } = fakeAction("ctx");
 
-      settings.appear(event(action, {}));
+      settings.appear(event(action, {}, overtaken));
       await settings.update(
         event(action, {}, () => true),
         addMarker,
@@ -332,14 +492,14 @@ describe("ContextSettings", () => {
     });
 
     it.each([
-      ["a disappear", (s: ContextSettings, action: IDeckActionContext) => s.disappear(action.id)],
+      ["a disappear", (s: ContextSettings, action: IDeckActionContext) => s.disappear(event(action, {}))],
       ["a re-appear", (s: ContextSettings, action: IDeckActionContext) => s.appear(event(action, {}))],
     ])("is dropped by %s, never re-run on a later settings change", async (_case, drop) => {
       const settings = new ContextSettings();
       const { action, setSettings } = fakeAction("ctx");
       const updater = vi.fn(addMarker);
 
-      settings.appear(event(action, {}));
+      settings.appear(event(action, {}, overtaken));
       await settings.update(
         event(action, {}, () => true),
         updater,
@@ -361,7 +521,7 @@ describe("ContextSettings", () => {
       const first = fakeAction("a");
       const second = fakeAction("b");
 
-      settings.appear(event(first.action, {}));
+      settings.appear(event(first.action, {}, overtaken));
       settings.appear(event(second.action, {}));
       await settings.update(
         event(first.action, {}, () => true),
@@ -383,7 +543,7 @@ describe("ContextSettings", () => {
         throw new Error("bad updater");
       };
 
-      settings.appear(event(action, {}));
+      settings.appear(event(action, {}, overtaken));
       await settings.update(
         event(action, {}, () => true),
         throwsOnRerun,
@@ -397,6 +557,910 @@ describe("ContextSettings", () => {
       expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("A parked settings write for ctx failed"));
       expect(setSettings).toHaveBeenCalledExactlyOnceWith({ marker: 1 });
     });
+  });
+
+  describe("the record's probe (#1824)", () => {
+    it("an absent probe counts as not superseded: a write from a superseded event is written at once", async () => {
+      const settings = new ContextSettings();
+      const { action, setSettings } = fakeAction("ctx");
+
+      // A hand-built appear carries no isSuperseded.
+      settings.appear(event(action, { mode: "a" }));
+
+      await expect(
+        settings.update(
+          event(action, {}, () => true),
+          addMarker,
+        ),
+      ).resolves.toBe(true);
+      expect(setSettings).toHaveBeenCalledExactlyOnceWith({ mode: "a", marker: 1 });
+      expect(settings.parkedCount).toBe(0);
+    });
+
+    it("is the received event's, so a write from an event the received one overtook is written onto it at once", async () => {
+      const settings = new ContextSettings();
+      const { action, setSettings } = fakeAction("ctx");
+
+      settings.appear(event(action, { mode: "a" }, () => true));
+      await settings.receive(event(action, { mode: "b" }, () => false));
+
+      await expect(
+        settings.update(
+          event(action, {}, () => true),
+          addMarker,
+        ),
+      ).resolves.toBe(true);
+      expect(setSettings).toHaveBeenCalledExactlyOnceWith({ mode: "b", marker: 1 });
+    });
+
+    it("is not moved by a plugin write: the record still parks while its delivered event is overtaken", async () => {
+      const settings = new ContextSettings();
+      const { action, setSettings } = fakeAction("ctx");
+      let overtaken = false;
+      const appeared = event(action, { mode: "a" }, () => overtaken);
+
+      settings.appear(appeared);
+      // Another event writes first, one without a probe: a write that moved the
+      // record's probe to its own event's would leave none, and the second write
+      // would not park.
+      await settings.update(event(action, {}), (s) => ({ ...s, first: 1 }));
+      overtaken = true;
+      await settings.update(appeared, (s) => ({ ...s, second: 2 }));
+
+      expect(setSettings).toHaveBeenCalledExactlyOnceWith({ mode: "a", first: 1 });
+      expect(settings.parkedCount).toBe(1);
+    });
+
+    it("is dropped by a disappear, so a re-appear without one writes a superseded event's write at once", async () => {
+      const settings = new ContextSettings();
+      const { action, setSettings } = fakeAction("ctx");
+
+      settings.appear(event(action, {}, () => true));
+      settings.disappear(event(action, {}));
+      settings.appear(event(action, { mode: "b" }));
+
+      await expect(
+        settings.update(
+          event(action, {}, () => true),
+          addMarker,
+        ),
+      ).resolves.toBe(true);
+      expect(setSettings).toHaveBeenCalledExactlyOnceWith({ mode: "b", marker: 1 });
+    });
+  });
+
+  describe("a write from an ended appearance (#1824)", () => {
+    it("is dropped: nothing written, nothing parked, logged at debug, and it resolves false", async () => {
+      const logger = createLogger();
+      const settings = new ContextSettings(logger);
+      const { action, setSettings } = fakeAction("ctx");
+      const updater = vi.fn(addMarker);
+
+      settings.appear(event(action, { mode: "a" }, () => true));
+
+      await expect(
+        settings.update({ ...event(action, {}, () => true), hasAppearanceEnded: () => true }, updater),
+      ).resolves.toBe(false);
+      expect(updater).not.toHaveBeenCalled();
+      expect(setSettings).not.toHaveBeenCalled();
+      expect(settings.parkedCount).toBe(0);
+      expect(settings.get("ctx")).toEqual({ mode: "a" });
+      expect(logger.debug).toHaveBeenCalledWith(
+        "Settings write for ctx dropped: it comes from an appearance that has ended",
+      );
+    });
+
+    it("is written as usual when its hasAppearanceEnded says false", async () => {
+      const settings = new ContextSettings();
+      const { action, setSettings } = fakeAction("ctx");
+
+      settings.appear(event(action, {}));
+
+      await expect(settings.update({ ...event(action, {}), hasAppearanceEnded: () => false }, addMarker)).resolves.toBe(
+        true,
+      );
+      expect(setSettings).toHaveBeenCalledExactlyOnceWith({ marker: 1 });
+    });
+
+    it("finds no record first when the context has disappeared, and says so", async () => {
+      const logger = createLogger();
+      const settings = new ContextSettings(logger);
+      const { action } = fakeAction("ctx");
+
+      settings.appear(event(action, {}));
+      settings.disappear(event(action, {}));
+
+      await expect(settings.update({ ...event(action, {}), hasAppearanceEnded: () => true }, addMarker)).resolves.toBe(
+        false,
+      );
+      expect(logger.debug).toHaveBeenCalledExactlyOnceWith(
+        "Settings write for ctx skipped: it has no settings record (not live)",
+      );
+    });
+  });
+
+  describe("over the real event order (#1824)", () => {
+    beforeEach(() => {
+      // Fake timers that also fake `performance`, which the order measures its
+      // wait limit with: a handler is abandoned by advancing the clock, never by
+      // racing a real 10 s timer.
+      vi.useFakeTimers({
+        toFake: ["setTimeout", "clearTimeout", "setImmediate", "clearImmediate", "Date", "performance"],
+      });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** Let every delivered handler that can run, run. */
+    async function settle(): Promise<void> {
+      for (let round = 0; round < 5; round += 1) await vi.advanceTimersByTimeAsync(0);
+    }
+
+    it("(a) the issue's repro: an abandoned appear of appearance 1 that writes after a re-appear writes and parks nothing", async () => {
+      const host = new OrderedHost();
+      const held = gate();
+      const stamp = vi.fn(put("stamp", "one"));
+      let written: Promise<boolean> | undefined;
+
+      host.appear("ctx", { mode: "one" }, async (ev) => {
+        await held.promise;
+        written = host.settings.update(ev, stamp);
+        await written;
+      });
+      await settle();
+      host.disappear("ctx");
+      host.appear("ctx", { mode: "two" });
+      await vi.advanceTimersByTimeAsync(CONTEXT_EVENT_WAIT_LIMIT_MS);
+
+      // Appearance 1's appear was abandoned; the disappear and the re-appear ran.
+      expect(host.settings.get("ctx")).toEqual({ mode: "two" });
+
+      held.open();
+      await settle();
+
+      await expect(written).resolves.toBe(false);
+      expect(stamp).not.toHaveBeenCalled();
+      expect(host.settings.parkedCount).toBe(0);
+      expect(host.logger.debug).toHaveBeenCalledWith(
+        "Settings write for ctx dropped: it comes from an appearance that has ended",
+      );
+
+      // Appearance 2's next settings event replays nothing from appearance 1.
+      host.piWrite("ctx", { mode: "three" });
+      await settle();
+
+      expect(stamp).not.toHaveBeenCalled();
+      expect(host.sent).toEqual([]);
+      expect(host.stored.get("ctx")).toEqual({ mode: "three" });
+      expect(host.settings.get("ctx")).toEqual({ mode: "three" });
+      host.expectNoHandlerErrors();
+    });
+
+    it("(a) the same for an abandoned input of appearance 1", async () => {
+      const host = new OrderedHost();
+      const held = gate();
+      const pressed = vi.fn(put("pressed", 1));
+
+      host.appear("ctx", { mode: "one" });
+      host.input("ctx", async (ev) => {
+        await held.promise;
+        await host.settings.update(ev, pressed);
+      });
+      await settle();
+      host.disappear("ctx");
+      host.appear("ctx", { mode: "two" });
+      await vi.advanceTimersByTimeAsync(CONTEXT_EVENT_WAIT_LIMIT_MS);
+      held.open();
+      await settle();
+      host.piWrite("ctx", { mode: "three" });
+      await settle();
+
+      expect(pressed).not.toHaveBeenCalled();
+      expect(host.settings.parkedCount).toBe(0);
+      expect(host.sent).toEqual([]);
+      expect(host.stored.get("ctx")).toEqual({ mode: "three" });
+      host.expectNoHandlerErrors();
+    });
+
+    it("a didReceiveSettings does not end an appearance: an overtaken appear's write parks and re-runs on it", async () => {
+      const host = new OrderedHost();
+      const held = gate();
+      let appeared: IDeckEvent<Settings> | undefined;
+
+      host.appear("ctx", { mode: "a" }, async (ev) => {
+        appeared = ev;
+        await held.promise;
+        await host.settings.update(ev, put("marker", 1));
+      });
+      host.piWrite("ctx", { mode: "b" });
+      held.open();
+      await settle();
+
+      expect(appeared?.isSuperseded?.()).toBe(true);
+      expect(appeared?.hasAppearanceEnded?.()).toBe(false);
+      expect(host.sent).toEqual([{ mode: "b", marker: 1 }]);
+      expect(host.settings.parkedCount).toBe(0);
+      host.expectNoHandlerErrors();
+    });
+
+    it("an input that writes while a settings change is queued behind it parks, and the change's receive replays it", async () => {
+      const host = new OrderedHost();
+      const held = gate();
+
+      host.appear("ctx", { mode: "a" });
+      host.input("ctx", async (ev) => {
+        await held.promise;
+        await host.settings.update(ev, put("pressed", 1));
+      });
+      await settle();
+      host.piWrite("ctx", { mode: "b" });
+      held.open();
+      await settle();
+
+      // Never written onto { mode: "a" }, which the PI change had replaced.
+      expect(host.sent).toEqual([{ mode: "b", pressed: 1 }]);
+      expect(host.stored.get("ctx")).toEqual({ mode: "b", pressed: 1 });
+      host.expectNoHandlerErrors();
+    });
+
+    it.each(["willAppear", "keyDown"] as const)(
+      "a late write on behalf of a %s a settings change overtook, after that change ran, lands at once on its record",
+      async (kind) => {
+        const host = new OrderedHost();
+        let early: IDeckEvent<Settings> | undefined;
+        const keep = (ev: IDeckEvent<Settings>): void => {
+          early = ev;
+        };
+
+        host.appear("ctx", { mode: "a" }, kind === "willAppear" ? keep : undefined);
+
+        if (kind === "keyDown") host.input("ctx", keep);
+
+        await settle();
+        host.piWrite("ctx", { mode: "b" });
+        await settle();
+
+        expect(early?.isSuperseded?.()).toBe(true);
+        expect(early?.hasAppearanceEnded?.()).toBe(false);
+
+        // Its writer called after the change ran: a stand-in for a timer the
+        // event started (#1794). Nothing would ever replay it if it parked.
+        await expect(host.settings.update(early!, put("timer", 1))).resolves.toBe(true);
+        expect(host.sent).toEqual([{ mode: "b", timer: 1 }]);
+        expect(host.settings.parkedCount).toBe(0);
+        host.expectNoHandlerErrors();
+      },
+    );
+
+    it("a late write from before an adapter step still applies after the step's synthetic disappear and re-appear", async () => {
+      const host = new OrderedHost();
+      const held = gate();
+      const disappear = vi.spyOn(host.settings, "disappear");
+      const appear = vi.spyOn(host.settings, "appear");
+      let early: IDeckEvent<Settings> | undefined;
+
+      host.appear("ctx", { mode: "key" });
+      host.input("ctx", async (ev) => {
+        early = ev;
+        await held.promise;
+        await host.settings.update(ev, put("pressed", 1));
+      });
+      await settle();
+      // Ulanzi's promotion: one step arrival whose task calls the handler's
+      // disappear and appear, so ContextSettings is cleared and re-seeded.
+      host.promote("ctx");
+      await vi.advanceTimersByTimeAsync(CONTEXT_EVENT_WAIT_LIMIT_MS);
+
+      // The step re-seeded the record (the host appear, then the step's pair),
+      // and neither call was ignored.
+      expect(disappear).toHaveBeenCalledOnce();
+      expect(appear).toHaveBeenCalledTimes(2);
+      expect(host.logger.debug).not.toHaveBeenCalledWith(expect.stringContaining("ignored"));
+      expect(host.settings.get("ctx")).toEqual({ mode: "key" });
+
+      held.open();
+      await settle();
+
+      // The host never ended the appearance: the write lands on the promoted record.
+      expect(early?.hasAppearanceEnded?.()).toBe(false);
+      expect(host.sent).toEqual([{ mode: "key", pressed: 1 }]);
+      expect(host.settings.parkedCount).toBe(0);
+      host.expectNoHandlerErrors();
+    });
+
+    describe("a lifecycle call from an ended appearance (#1824)", () => {
+      const ignored = (call: string): string =>
+        `Settings ${call} for ctx ignored: it comes from an appearance that has ended`;
+      const disappearIgnored =
+        "Settings disappear for ctx ignored: the record belongs to a later appearance that is still current";
+
+      it("a late appear of appearance 1 leaves appearance 2's record and parked writes intact", async () => {
+        const host = new OrderedHost();
+        const beforeSuper = gate();
+        const pressed = gate();
+        const finished = gate();
+        const later = vi.fn(put("later", 1));
+
+        // Appearance 1's appear awaits before its record call, and is abandoned.
+        host.holdNextBeforeRecord = beforeSuper.promise;
+        host.appear("ctx", { mode: "one" });
+        await settle();
+        host.disappear("ctx");
+        host.appear("ctx", { mode: "two" });
+        await vi.advanceTimersByTimeAsync(CONTEXT_EVENT_WAIT_LIMIT_MS);
+        await settle();
+
+        // Appearance 2: an input writes while a settings change S2 is queued
+        // behind it, so the write parks for S2, and the input keeps running.
+        host.input("ctx", async (ev) => {
+          await pressed.promise;
+          void host.settings.update(ev, later);
+          await finished.promise;
+        });
+        host.piWrite("ctx", { mode: "two", car: 2 });
+        pressed.open();
+        await settle();
+
+        expect(host.settings.parkedCount).toBe(1);
+
+        beforeSuper.open();
+        await settle();
+
+        expect(host.logger.debug).toHaveBeenCalledWith(ignored("appear"));
+        expect(host.settings.get("ctx")).toEqual({ mode: "two" });
+        expect(host.settings.parkedCount).toBe(1);
+
+        // S2 runs and replays appearance 2's write onto its settings.
+        finished.open();
+        await settle();
+
+        expect(later).toHaveBeenCalledOnce();
+        expect(host.sent).toEqual([{ mode: "two", car: 2, later: 1 }]);
+        host.expectNoHandlerErrors();
+      });
+
+      it("a late receive of appearance 1 leaves appearance 2's record and probe intact", async () => {
+        const host = new OrderedHost();
+        const beforeSuper = gate();
+        let early: IDeckEvent<Settings> | undefined;
+
+        host.appear("ctx", { mode: "one" });
+        await settle();
+        // Appearance 1's settings change awaits before its record call, and is abandoned.
+        host.holdNextBeforeRecord = beforeSuper.promise;
+        host.piWrite("ctx", { mode: "one", car: 1 });
+        await settle();
+        host.disappear("ctx");
+        host.appear("ctx", { mode: "two" });
+        await vi.advanceTimersByTimeAsync(CONTEXT_EVENT_WAIT_LIMIT_MS);
+        await settle();
+
+        // Appearance 2: an input, then a settings change S2 that runs.
+        host.input("ctx", (ev) => {
+          early = ev;
+        });
+        host.piWrite("ctx", { mode: "two", car: 2 });
+        await settle();
+
+        beforeSuper.open();
+        await settle();
+
+        expect(host.logger.debug).toHaveBeenCalledWith(ignored("receive"));
+        expect(host.settings.get("ctx")).toEqual({ mode: "two", car: 2 });
+
+        // The probe is still S2's, which reads false: a late write on behalf of
+        // the input S2 overtook lands on S2's record at once.
+        expect(early?.isSuperseded?.()).toBe(true);
+        await expect(host.settings.update(early!, put("pressed", 1))).resolves.toBe(true);
+        expect(host.sent).toEqual([{ mode: "two", car: 2, pressed: 1 }]);
+        expect(host.settings.parkedCount).toBe(0);
+        host.expectNoHandlerErrors();
+      });
+
+      it("a late disappear of appearance 1 after the re-appear leaves appearance 2's record, and its writes go through", async () => {
+        const host = new OrderedHost();
+        const beforeSuper = gate();
+
+        host.appear("ctx", { mode: "one" });
+        await settle();
+        // The disappear awaits before its record call, and is abandoned.
+        host.holdNextBeforeRecord = beforeSuper.promise;
+        host.disappear("ctx");
+        host.appear("ctx", { mode: "two" });
+        await vi.advanceTimersByTimeAsync(CONTEXT_EVENT_WAIT_LIMIT_MS);
+        await settle();
+
+        expect(host.settings.get("ctx")).toEqual({ mode: "two" });
+
+        beforeSuper.open();
+        await settle();
+
+        expect(host.logger.debug).toHaveBeenCalledWith(disappearIgnored);
+        expect(host.settings.get("ctx")).toEqual({ mode: "two" });
+
+        host.input("ctx", async (ev) => {
+          await host.settings.update(ev, put("pressed", 1));
+        });
+        await settle();
+
+        expect(host.sent).toEqual([{ mode: "two", pressed: 1 }]);
+        host.expectNoHandlerErrors();
+      });
+
+      it("a disappear whose appearance has not ended still clears the record and the parked writes", async () => {
+        const host = new OrderedHost();
+        const held = gate();
+        const second = vi.fn(put("second", 2));
+
+        // The appear's two writes park behind S1; S1 replays the first, whose
+        // send hangs, so the second is still parked when the disappear runs.
+        host.appear("ctx", { mode: "one" }, async (ev) => {
+          await held.promise;
+          await host.settings.update(ev, put("first", 1));
+          await host.settings.update(ev, second);
+        });
+        host.piWrite("ctx", { mode: "one", car: 1 });
+        host.holdSends = true;
+        held.open();
+        await settle();
+        host.holdSends = false;
+
+        expect(host.settings.parkedCount).toBe(1);
+
+        host.disappear("ctx");
+        await vi.advanceTimersByTimeAsync(CONTEXT_EVENT_WAIT_LIMIT_MS);
+        await settle();
+
+        expect(host.settings.get("ctx")).toBeUndefined();
+        expect(host.settings.parkedCount).toBe(0);
+        expect(host.logger.debug).not.toHaveBeenCalledWith(disappearIgnored);
+
+        host.releaseSends();
+        await settle();
+
+        expect(second).not.toHaveBeenCalled();
+        expect(host.settings.get("ctx")).toBeUndefined();
+        host.expectNoHandlerErrors();
+      });
+
+      it("an adapter step's synthetic disappear and re-appear clear a write still parked when the step runs, so a later settings change replays nothing", async () => {
+        const host = new OrderedHost();
+        const held = gate();
+        const parked = vi.fn(put("parked", 1));
+
+        host.appear("ctx", { mode: "key" }, async (ev) => {
+          await held.promise;
+          await host.settings.update(ev, parked);
+        });
+        // S1 overtakes the appear, so its write parks; S2, queued behind the
+        // step, overtakes S1, so S1 leaves the write parked for S2. The step
+        // runs between them, a boundary for what is parked (spec §1).
+        host.piWrite("ctx", { mode: "key", car: 1 });
+        host.promote("ctx");
+        host.piWrite("ctx", { mode: "key", car: 2 });
+        held.open();
+        await settle();
+
+        // The premise: the write was parked when the step ran.
+        expect(host.logger.debug).toHaveBeenCalledWith(
+          "Re-ran 0 parked settings write(s) for ctx on its new settings; 1 left parked for a newer settings event",
+        );
+        expect(parked).not.toHaveBeenCalled();
+        expect(host.sent).toEqual([]);
+        expect(host.settings.parkedCount).toBe(0);
+        expect(host.settings.get("ctx")).toEqual({ mode: "key", car: 2 });
+        host.expectNoHandlerErrors();
+      });
+
+      it("an adapter step's synthetic disappear, with no later willAppear, clears the record before the re-appear re-seeds it", async () => {
+        const host = new OrderedHost();
+        const held = gate();
+        const parked = vi.fn(put("parked", 1));
+
+        host.appear("ctx", { mode: "key" }, async (ev) => {
+          await held.promise;
+          await host.settings.update(ev, parked);
+        });
+        // A settings change S overtakes the appear, so its write parks for S;
+        // the promotion step follows S.
+        host.piWrite("ctx", { mode: "key", car: 1 });
+        const original = host.settings.disappear.bind(host.settings);
+        const around: unknown[] = [];
+        const disappear = vi.spyOn(host.settings, "disappear").mockImplementation((ev) => {
+          around.push(host.settings.get("ctx"));
+          original(ev);
+          around.push(host.settings.get("ctx"));
+        });
+        const appear = vi.spyOn(host.settings, "appear");
+
+        host.promote("ctx");
+        held.open();
+        await settle();
+
+        // S replayed the write onto its settings, and the host holds the
+        // result; the step cleared that record, its disappear not ignored, and
+        // re-seeded it from what the host holds.
+        expect(parked).toHaveBeenCalledOnce();
+        expect(host.sent).toEqual([{ mode: "key", car: 1, parked: 1 }]);
+        expect(disappear).toHaveBeenCalledOnce();
+        expect(around).toEqual([{ mode: "key", car: 1, parked: 1 }, undefined]);
+        expect(appear).toHaveBeenCalledOnce();
+        expect(host.settings.get("ctx")).toEqual({ mode: "key", car: 1, parked: 1 });
+        expect(host.settings.parkedCount).toBe(0);
+        expect(host.logger.debug).not.toHaveBeenCalledWith(disappearIgnored);
+        expect(host.logger.debug).not.toHaveBeenCalledWith(ignored("appear"));
+        host.expectNoHandlerErrors();
+      });
+
+      it("an in-order disappear with a re-appear queued behind it clears the record before the re-appear runs", async () => {
+        const host = new OrderedHost();
+        const beforeSuper = gate();
+        const original = host.settings.disappear.bind(host.settings);
+        const afterDisappear: unknown[] = [];
+
+        vi.spyOn(host.settings, "disappear").mockImplementation((ev) => {
+          original(ev);
+          afterDisappear.push(host.settings.get("ctx"));
+        });
+
+        host.appear("ctx", { mode: "one" });
+        await settle();
+        // An ordinary page flip: the disappear awaits briefly before its base
+        // call (a binding release), and the re-appear arrives meanwhile, so
+        // the disappear's own token has ended by the time it reaches the base.
+        host.holdNextBeforeRecord = beforeSuper.promise;
+        host.disappear("ctx");
+        host.appear("ctx", { mode: "two" });
+        beforeSuper.open();
+        await settle();
+
+        expect(afterDisappear).toEqual([undefined]);
+        expect(host.logger.debug).not.toHaveBeenCalledWith(disappearIgnored);
+        expect(host.settings.get("ctx")).toEqual({ mode: "two" });
+        host.expectNoHandlerErrors();
+      });
+
+      it("with the re-appear abandoned before its base call, an input of appearance 2 sends nothing", async () => {
+        const host = new OrderedHost();
+        const appearHeld = gate();
+
+        host.appear("ctx", { mode: "one" });
+        await settle();
+        host.disappear("ctx");
+        // Appearance 2's appear awaits before its base call (a key-style seed)
+        // past the limit, so the input behind it runs first.
+        host.holdNextBeforeRecord = appearHeld.promise;
+        host.appear("ctx", { mode: "two" });
+        host.input("ctx", async (ev) => {
+          await host.settings.update(ev, put("pressed", 1));
+        });
+        await vi.advanceTimersByTimeAsync(CONTEXT_EVENT_WAIT_LIMIT_MS);
+        await settle();
+
+        expect(host.sent).toEqual([]);
+        expect(host.logger.debug).toHaveBeenCalledWith(
+          "Settings write for ctx skipped: it has no settings record (not live)",
+        );
+
+        // The appear reaches its base call at last; a later input writes onto it.
+        appearHeld.open();
+        await settle();
+        host.input("ctx", async (ev) => {
+          await host.settings.update(ev, put("pressed", 1));
+        });
+        await settle();
+
+        expect(host.sent).toEqual([{ mode: "two", pressed: 1 }]);
+        host.expectNoHandlerErrors();
+      });
+
+      it("a disappear that threw before its base call leaves an ended record no write uses, until a receive recovers it", async () => {
+        const host = new OrderedHost();
+        const appearHeld = gate();
+
+        host.appear("ctx", { mode: "one" });
+        await settle();
+        host.disappear("ctx", () => {
+          throw new Error("teardown failed");
+        });
+        host.holdNextBeforeRecord = appearHeld.promise;
+        host.appear("ctx", { mode: "two" });
+        host.input("ctx", async (ev) => {
+          await host.settings.update(ev, put("pressed", 1));
+        });
+        await vi.advanceTimersByTimeAsync(CONTEXT_EVENT_WAIT_LIMIT_MS);
+        await settle();
+
+        expect(host.takeHandlerErrors()).toEqual([new Error("teardown failed")]);
+        // The record is still appearance 1's: get still returns it, for a
+        // handler of that appearance still drawing, but no write uses it.
+        expect(host.settings.get("ctx")).toEqual({ mode: "one" });
+        expect(host.sent).toEqual([]);
+        expect(host.logger.debug).toHaveBeenCalledWith(
+          "Settings write for ctx skipped: its settings record is from an appearance that has ended (not live)",
+        );
+
+        // Appearance 2's PI change replaces the record, and a later write goes through.
+        host.piWrite("ctx", { mode: "two", car: 2 });
+        await settle();
+        host.input("ctx", async (ev) => {
+          await host.settings.update(ev, put("pressed", 1));
+        });
+        await settle();
+
+        expect(host.sent).toEqual([{ mode: "two", car: 2, pressed: 1 }]);
+        host.expectNoHandlerErrors();
+      });
+
+      it("a receive that recovers an ended appearance's record drops the writes parked with it, never re-running them", async () => {
+        const host = new OrderedHost();
+        const pressed = gate();
+        const finished = gate();
+        const appearHeld = gate();
+        const stale = vi.fn(put("stale", 1));
+
+        host.appear("ctx", { mode: "one" });
+        // Appearance 1: an input writes while a settings change S1 is queued
+        // behind it, so its write parks for S1, and the input keeps running.
+        host.input("ctx", async (ev) => {
+          await pressed.promise;
+          void host.settings.update(ev, stale);
+          await finished.promise;
+        });
+        await settle();
+        host.piWrite("ctx", { mode: "one", car: 1 });
+        pressed.open();
+        await settle();
+
+        expect(host.settings.parkedCount).toBe(1);
+
+        // The page flips: the disappear throws before its base call, so the
+        // record, its probes and the parked write survive, and appearance 2's
+        // appear awaits before its base call past the limit. S1, whose
+        // appearance has ended by the time it runs, is ignored.
+        host.disappear("ctx", () => {
+          throw new Error("teardown failed");
+        });
+        host.holdNextBeforeRecord = appearHeld.promise;
+        host.appear("ctx", { mode: "two" });
+        finished.open();
+        await settle();
+        await vi.advanceTimersByTimeAsync(CONTEXT_EVENT_WAIT_LIMIT_MS);
+        await settle();
+
+        expect(host.takeHandlerErrors()).toEqual([new Error("teardown failed")]);
+        expect(host.settings.parkedCount).toBe(1);
+
+        // Appearance 2's PI change recovers the record; appearance 1's parked
+        // write is dropped, not re-run onto appearance 2's settings.
+        host.piWrite("ctx", { mode: "two", car: 2 });
+        await settle();
+
+        expect(stale).not.toHaveBeenCalled();
+        expect(host.sent).toEqual([]);
+        expect(host.settings.parkedCount).toBe(0);
+        expect(host.settings.get("ctx")).toEqual({ mode: "two", car: 2 });
+        expect(host.logger.debug).toHaveBeenCalledWith(
+          "Settings receive for ctx dropped 1 parked write(s) of an appearance that has ended",
+        );
+        host.expectNoHandlerErrors();
+      });
+    });
+
+    describe("the replay (#1824)", () => {
+      /**
+       * Appearance 1's appear is held while a settings change S1 arrives, then
+       * writes three updaters, which park behind S1. S1's receive replays the
+       * first, whose send hangs; the other two are still parked.
+       */
+      async function hangFirstReplay(host: OrderedHost) {
+        const held = gate();
+        const first = vi.fn(put("first", 1));
+        const second = vi.fn(put("second", 2));
+        const third = vi.fn(put("third", 3));
+
+        host.appear("ctx", { mode: "one" }, async (ev) => {
+          await held.promise;
+
+          for (const updater of [first, second, third]) await host.settings.update(ev, updater);
+        });
+        host.piWrite("ctx", { mode: "one", car: 1 });
+        host.holdSends = true;
+        held.open();
+        await settle();
+        host.holdSends = false;
+
+        expect(host.sent).toEqual([{ mode: "one", car: 1, first: 1 }]);
+        expect(first).toHaveBeenCalledOnce();
+        expect(second).not.toHaveBeenCalled();
+        expect(host.settings.parkedCount).toBe(1);
+
+        return { first, second, third };
+      }
+
+      it("(b) a replay whose send never settles holds only itself: the next settings event replays the rest in order", async () => {
+        const host = new OrderedHost();
+        const { first, second, third } = await hangFirstReplay(host);
+
+        // A settings change S2 queues behind the hung S1, which the order abandons.
+        host.piWrite("ctx", { ...host.stored.get("ctx"), car: 2 });
+        await vi.advanceTimersByTimeAsync(CONTEXT_EVENT_WAIT_LIMIT_MS);
+        await settle();
+
+        expect(host.sent).toEqual([
+          { mode: "one", car: 1, first: 1 },
+          { mode: "one", car: 2, first: 1, second: 2 },
+          { mode: "one", car: 2, first: 1, second: 2, third: 3 },
+        ]);
+        expect(host.settings.parkedCount).toBe(0);
+
+        // The hung send settles at last: S1's receive, now superseded, writes nothing twice.
+        host.releaseSends();
+        await settle();
+
+        expect(host.sent).toHaveLength(3);
+        expect(first).toHaveBeenCalledOnce();
+        expect(second).toHaveBeenCalledOnce();
+        expect(third).toHaveBeenCalledOnce();
+        host.expectNoHandlerErrors();
+      });
+
+      it("(b) a receive a newer settings change overtakes mid-loop stops, and the newer one replays the rest in order", async () => {
+        const host = new OrderedHost();
+        const { second, third } = await hangFirstReplay(host);
+
+        // S2 arrives while S1's first replay is still in flight, then that send settles.
+        host.piWrite("ctx", { ...host.stored.get("ctx"), car: 2 });
+        host.releaseSends();
+        await settle();
+
+        expect(host.logger.debug).toHaveBeenCalledWith(
+          "Re-ran 1 parked settings write(s) for ctx on its new settings; 2 left parked for a newer settings event",
+        );
+        expect(host.logger.debug).toHaveBeenCalledWith(
+          "Re-ran 2 parked settings write(s) for ctx on its new settings; 0 left parked for a newer settings event",
+        );
+        expect(host.sent).toEqual([
+          { mode: "one", car: 1, first: 1 },
+          { mode: "one", car: 2, first: 1, second: 2 },
+          { mode: "one", car: 2, first: 1, second: 2, third: 3 },
+        ]);
+        expect(second).toHaveBeenCalledOnce();
+        expect(third).toHaveBeenCalledOnce();
+        expect(host.settings.parkedCount).toBe(0);
+        host.expectNoHandlerErrors();
+      });
+
+      it("(a) a receive of appearance 1 hung past the limit writes none of its tail into appearance 2", async () => {
+        const host = new OrderedHost();
+        const { second, third } = await hangFirstReplay(host);
+
+        host.disappear("ctx");
+        host.appear("ctx", { mode: "two" });
+        await vi.advanceTimersByTimeAsync(CONTEXT_EVENT_WAIT_LIMIT_MS);
+        await settle();
+
+        // S1's send settles after the re-appear, and S1's receive resumes.
+        host.releaseSends();
+        await settle();
+        host.piWrite("ctx", { mode: "two", car: 2 });
+        await settle();
+
+        expect(second).not.toHaveBeenCalled();
+        expect(third).not.toHaveBeenCalled();
+        expect(host.sent).toEqual([{ mode: "one", car: 1, first: 1 }]);
+        expect(host.stored.get("ctx")).toEqual({ mode: "two", car: 2 });
+        expect(host.settings.get("ctx")).toEqual({ mode: "two", car: 2 });
+        expect(host.settings.parkedCount).toBe(0);
+        host.expectNoHandlerErrors();
+      });
+
+      it("(a) the steal: appearance 1's resumed receive takes none of appearance 2's parked writes", async () => {
+        const host = new OrderedHost();
+        const { second, third } = await hangFirstReplay(host);
+        const pressed = gate();
+        const finished = gate();
+        const later = vi.fn(put("later", 1));
+
+        host.disappear("ctx");
+        host.appear("ctx", { mode: "two" });
+        await vi.advanceTimersByTimeAsync(CONTEXT_EVENT_WAIT_LIMIT_MS);
+        await settle();
+
+        // Appearance 2: an input writes while a settings change S2 is queued
+        // behind it, so its write parks for S2, and the input is still running.
+        host.input("ctx", async (ev) => {
+          await pressed.promise;
+          void host.settings.update(ev, later);
+          await finished.promise;
+        });
+        host.piWrite("ctx", { mode: "two", car: 2 });
+        pressed.open();
+        await settle();
+
+        expect(host.settings.parkedCount).toBe(1);
+
+        // S1's send settles and its receive resumes: it takes nothing.
+        host.releaseSends();
+        await settle();
+
+        expect(later).not.toHaveBeenCalled();
+        expect(host.settings.parkedCount).toBe(1);
+
+        // The input ends, S2 runs, and replays appearance 2's write onto S2.
+        finished.open();
+        await settle();
+
+        expect(later).toHaveBeenCalledOnce();
+        expect(second).not.toHaveBeenCalled();
+        expect(third).not.toHaveBeenCalled();
+        expect(host.sent).toEqual([
+          { mode: "one", car: 1, first: 1 },
+          { mode: "two", car: 2, later: 1 },
+        ]);
+        expect(host.settings.parkedCount).toBe(0);
+        host.expectNoHandlerErrors();
+      });
+    });
+  });
+
+  it("(b) a receive re-runs at most the writes parked when it started; one parked meanwhile waits for the next settings event", async () => {
+    // Hand-built tokens: they let a write park while a loop runs and its own
+    // event is not superseded, a schedule the real order makes only where the
+    // loop would stop anyway. The bound keeps the loop finite regardless.
+    const logger = createLogger();
+    const settings = new ContextSettings(logger);
+    let releaseFirst: () => void = () => undefined;
+    const setSettings = vi
+      .fn<SetSettings>(async () => undefined)
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            releaseFirst = resolve;
+          }),
+      );
+    const { action } = fakeAction("ctx", setSettings);
+    const meanwhile = vi.fn(put("meanwhile", 1));
+
+    settings.appear(event(action, { mode: "a" }, () => true));
+    await settings.update(
+      event(action, {}, () => true),
+      put("first", 1),
+    );
+    await settings.update(
+      event(action, {}, () => true),
+      put("second", 2),
+    );
+
+    // S1's receive starts with two parked; its first re-run's send hangs.
+    const replaying = settings.receive(event(action, { mode: "b" }, () => false));
+
+    // Meanwhile the record takes an overtaken settings event and a write parks behind it.
+    await settings.receive(event(action, { mode: "c" }, () => true));
+    await settings.update(
+      event(action, {}, () => true),
+      meanwhile,
+    );
+    releaseFirst();
+    await replaying;
+
+    expect(setSettings.mock.calls.map(([s]) => s)).toEqual([
+      { mode: "b", first: 1 },
+      { mode: "c", second: 2 },
+    ]);
+    expect(meanwhile).not.toHaveBeenCalled();
+    expect(settings.parkedCount).toBe(1);
+    expect(logger.debug).toHaveBeenCalledWith(
+      "Re-ran 2 parked settings write(s) for ctx on its new settings; 1 left parked for a newer settings event",
+    );
+
+    await settings.receive(event(action, { mode: "d" }, () => false));
+
+    expect(meanwhile).toHaveBeenCalledOnce();
+    expect(setSettings).toHaveBeenLastCalledWith({ mode: "d", meanwhile: 1 });
+    expect(settings.parkedCount).toBe(0);
   });
 
   it("reads the logger through a function at each line, for an owner whose logger is replaced", async () => {

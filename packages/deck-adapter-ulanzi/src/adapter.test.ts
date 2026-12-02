@@ -699,6 +699,54 @@ describe("UlanziPlatformAdapter", () => {
       expect(reappear.isSuperseded?.()).toBe(true);
     });
 
+    // The contract suite cannot drive the promotion, so this pins its
+    // obligation (#1824, registerAction's JSDoc): both synthetic handler calls
+    // carry the step's own arrival fields, and the step ends no appearance.
+    it("hands the teardown and the re-appear the step's arrival fields, and ends the appearance of no earlier event (#1824)", async () => {
+      const { handler } = recordingHandler();
+      adapter.registerAction(UUID, handler);
+
+      await appear();
+      await nonDial("keyDown");
+      await rotate(1);
+
+      const keypadAppear = handler.onWillAppear.mock.calls[0][0];
+      const press = handler.onKeyDown.mock.calls[0][0];
+      const teardown = handler.onWillDisappear.mock.calls[0][0];
+      const reappear = handler.onWillAppear.mock.calls[1][0];
+      const delivered = handler.onDialRotate.mock.calls[0][0];
+
+      // Both synthetic calls carry one arrival's two fields: the step's, which
+      // is neither the Keypad appear's nor the dial event's queued behind it.
+      expect(typeof teardown.isSuperseded).toBe("function");
+      expect(typeof teardown.hasAppearanceEnded).toBe("function");
+      expect(reappear.isSuperseded).toBe(teardown.isSuperseded);
+      expect(reappear.hasAppearanceEnded).toBe(teardown.hasAppearanceEnded);
+      expect(teardown.hasAppearanceEnded).not.toBe(keypadAppear.hasAppearanceEnded);
+      expect(teardown.hasAppearanceEnded).not.toBe(delivered.hasAppearanceEnded);
+      expect(teardown.isSuperseded).not.toBe(keypadAppear.isSuperseded);
+      expect(teardown.isSuperseded).not.toBe(delivered.isSuperseded);
+
+      const ended = (): Array<boolean | undefined> =>
+        [keypadAppear, press, teardown, reappear, delivered].map((ev) => ev.hasAppearanceEnded?.());
+
+      // The synthetic disappear and re-appear are handler calls inside one
+      // step, not arrivals: an event from before the promotion still belongs
+      // to the host's appearance.
+      expect(ended()).toEqual([false, false, false, false, false]);
+
+      // A settings change supersedes the step's events and ends nothing.
+      await nonDial("didReceiveSettings", { mode: "newer" });
+
+      expect(teardown.isSuperseded?.()).toBe(true);
+      expect(ended()).toEqual([false, false, false, false, false]);
+
+      // The host's disappear ends the appearance for every event before it.
+      await disappear();
+
+      expect(ended()).toEqual([true, true, true, true, true]);
+    });
+
     it("promotes only once: later dial input goes straight to the dial surface", async () => {
       const { handler, hooks } = recordingHandler();
       adapter.registerAction(UUID, handler);

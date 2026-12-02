@@ -7,6 +7,8 @@
  */
 import { type LogLocation } from "@iracedeck/app-constants";
 import {
+  arrivalEventFields,
+  type ContextEventArrival,
   ContextEventOrder,
   type DeckFeedbackPayload,
   type DeckTriggerDescription,
@@ -107,13 +109,15 @@ class VSDActionContext implements IDeckActionContext {
 
 /**
  * Create a deck-core event from a VSD event with full action context.
- * `isSuperseded` is the event's `ContextEventOrder` arrival's (#1761).
+ * `arrival` is the event's `ContextEventOrder` arrival, whose event fields
+ * (`isSuperseded`, `hasAppearanceEnded`) ride on the event through
+ * `arrivalEventFields` (#1761, #1824).
  */
 function wrapEvent<T>(
   client: VSDClient,
   data: VSDEvent & { context: string },
   controllerType: ControllerType,
-  isSuperseded: () => boolean,
+  arrival: ContextEventArrival,
 ): IDeckEvent<T> {
   const payload = data.payload as Record<string, unknown> | undefined;
   const coordinates = payload?.coordinates as { row: number; column: number } | undefined;
@@ -121,7 +125,7 @@ function wrapEvent<T>(
   return {
     action: new VSDActionContext(client, data.context, controllerType),
     payload: { settings: (payload?.settings ?? {}) as T, coordinates },
-    isSuperseded,
+    ...arrivalEventFields(arrival),
   };
 }
 
@@ -131,7 +135,7 @@ function wrapEvent<T>(
  */
 function wrapDisappearEvent<T>(
   data: VSDEvent & { context: string },
-  isSuperseded: () => boolean,
+  arrival: ContextEventArrival,
 ): IDeckWillDisappearEvent<T> {
   return {
     action: {
@@ -170,7 +174,7 @@ function wrapDisappearEvent<T>(
       },
     },
     payload: { settings: (data.payload?.settings ?? {}) as T },
-    isSuperseded,
+    ...arrivalEventFields(arrival),
   };
 }
 
@@ -181,7 +185,7 @@ function wrapDialRotateEvent<T>(
   client: VSDClient,
   data: VSDEvent & { context: string },
   controllerType: ControllerType,
-  isSuperseded: () => boolean,
+  arrival: ContextEventArrival,
 ): IDeckDialRotateEvent<T> {
   return {
     action: new VSDActionContext(client, data.context, controllerType),
@@ -192,7 +196,7 @@ function wrapDialRotateEvent<T>(
       // is native, not Elgato-only). Default false when the frame omits it.
       pressed: data.payload?.pressed ?? false,
     },
-    isSuperseded,
+    ...arrivalEventFields(arrival),
   };
 }
 
@@ -409,20 +413,20 @@ export class VSDPlatformAdapter implements IDeckPlatformAdapter {
           `Context ${event.context}: willAppear arrived while live, delivered as a settings change`,
         );
 
-        await this.order.enqueue(event.context, "didReceiveSettings", ({ isSuperseded }) =>
-          handler.onDidReceiveSettings?.(wrapEvent<T>(this.client, event, controllerOf(event.context), isSuperseded)),
+        await this.order.enqueue(event.context, "didReceiveSettings", (arrival) =>
+          handler.onDidReceiveSettings?.(wrapEvent<T>(this.client, event, controllerOf(event.context), arrival)),
         );
 
         return;
       }
 
-      await this.order.enqueue(event.context, "willAppear", ({ isSuperseded }) => {
+      await this.order.enqueue(event.context, "willAppear", (arrival) => {
         this.contextControllers.set(
           event.context,
           ((event.payload?.controller as string) ?? "Keypad") as ControllerType,
         );
 
-        return handler.onWillAppear?.(wrapEvent<T>(this.client, event, controllerOf(event.context), isSuperseded));
+        return handler.onWillAppear?.(wrapEvent<T>(this.client, event, controllerOf(event.context), arrival));
       });
     });
 
@@ -432,10 +436,10 @@ export class VSDPlatformAdapter implements IDeckPlatformAdapter {
 
       const event = data as VSDEvent & { context: string };
 
-      await this.order.enqueue(event.context, "willDisappear", ({ isSuperseded }) => {
+      await this.order.enqueue(event.context, "willDisappear", (arrival) => {
         this.contextControllers.delete(event.context);
 
-        return handler.onWillDisappear?.(wrapDisappearEvent<T>(event, isSuperseded));
+        return handler.onWillDisappear?.(wrapDisappearEvent<T>(event, arrival));
       });
     });
 
@@ -445,8 +449,8 @@ export class VSDPlatformAdapter implements IDeckPlatformAdapter {
 
       const event = data as VSDEvent & { context: string };
 
-      await this.order.enqueue(event.context, "didReceiveSettings", ({ isSuperseded }) =>
-        handler.onDidReceiveSettings?.(wrapEvent<T>(this.client, event, controllerOf(event.context), isSuperseded)),
+      await this.order.enqueue(event.context, "didReceiveSettings", (arrival) =>
+        handler.onDidReceiveSettings?.(wrapEvent<T>(this.client, event, controllerOf(event.context), arrival)),
       );
     });
 
@@ -459,8 +463,8 @@ export class VSDPlatformAdapter implements IDeckPlatformAdapter {
 
       if (this.order.isLive(event.context)) for (const cb of this.keyDownCallbacks) cb();
 
-      await this.order.enqueue(event.context, "keyDown", ({ isSuperseded }) =>
-        handler.onKeyDown?.(wrapEvent<T>(this.client, event, controllerOf(event.context), isSuperseded)),
+      await this.order.enqueue(event.context, "keyDown", (arrival) =>
+        handler.onKeyDown?.(wrapEvent<T>(this.client, event, controllerOf(event.context), arrival)),
       );
     });
 
@@ -470,8 +474,8 @@ export class VSDPlatformAdapter implements IDeckPlatformAdapter {
 
       const event = data as VSDEvent & { context: string };
 
-      await this.order.enqueue(event.context, "keyUp", ({ isSuperseded }) =>
-        handler.onKeyUp?.(wrapEvent<T>(this.client, event, controllerOf(event.context), isSuperseded)),
+      await this.order.enqueue(event.context, "keyUp", (arrival) =>
+        handler.onKeyUp?.(wrapEvent<T>(this.client, event, controllerOf(event.context), arrival)),
       );
     });
 
@@ -483,8 +487,8 @@ export class VSDPlatformAdapter implements IDeckPlatformAdapter {
 
       if (this.order.isLive(event.context)) for (const cb of this.dialRotateCallbacks) cb();
 
-      await this.order.enqueue(event.context, "dialRotate", ({ isSuperseded }) =>
-        handler.onDialRotate?.(wrapDialRotateEvent<T>(this.client, event, controllerOf(event.context), isSuperseded)),
+      await this.order.enqueue(event.context, "dialRotate", (arrival) =>
+        handler.onDialRotate?.(wrapDialRotateEvent<T>(this.client, event, controllerOf(event.context), arrival)),
       );
     });
 
@@ -502,7 +506,8 @@ export class VSDPlatformAdapter implements IDeckPlatformAdapter {
     //
     // The press is ONE input task in the order (#1597), so a disappear arriving
     // between the handler's down and up still runs after both: the atomic
-    // press stays atomic.
+    // press stays atomic. Both halves carry the task's one arrival (#1761,
+    // #1824): they are one host event.
 
     // dialDown — broadcast at arrival for a live context, then the handler's down and up
     this.client.onActionEvent(uuid, "dialDown", async (data) => {
@@ -512,9 +517,9 @@ export class VSDPlatformAdapter implements IDeckPlatformAdapter {
 
       if (this.order.isLive(event.context)) for (const cb of this.dialDownCallbacks) cb();
 
-      await this.order.enqueue(event.context, "dialDown", async ({ isSuperseded }) => {
-        await handler.onDialDown?.(wrapEvent<T>(this.client, event, controllerOf(event.context), isSuperseded));
-        await handler.onDialUp?.(wrapEvent<T>(this.client, event, controllerOf(event.context), isSuperseded));
+      await this.order.enqueue(event.context, "dialDown", async (arrival) => {
+        await handler.onDialDown?.(wrapEvent<T>(this.client, event, controllerOf(event.context), arrival));
+        await handler.onDialUp?.(wrapEvent<T>(this.client, event, controllerOf(event.context), arrival));
       });
     });
 

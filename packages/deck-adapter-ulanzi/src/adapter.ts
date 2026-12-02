@@ -12,6 +12,8 @@
  */
 import { type LogLocation } from "@iracedeck/app-constants";
 import {
+  arrivalEventFields,
+  type ContextEventArrival,
   ContextEventOrder,
   type DeckFeedbackPayload,
   type DeckTriggerDescription,
@@ -98,18 +100,20 @@ class UlanziActionContext implements IDeckActionContext {
 
 /**
  * Create a deck-core event from a Ulanzi event with full action context.
- * `isSuperseded` is the `ContextEventOrder` arrival's of the task building it (#1761).
+ * `arrival` is the `ContextEventOrder` arrival of the task building it, whose
+ * event fields (`isSuperseded`, `hasAppearanceEnded`) ride on the event through
+ * `arrivalEventFields` (#1761, #1824).
  */
 function wrapEvent<T>(
   client: UlanziClient,
   data: UlanziEvent & { context: string },
   controllerType: ControllerType,
-  isSuperseded: () => boolean,
+  arrival: ContextEventArrival,
 ): IDeckEvent<T> {
   return {
     action: new UlanziActionContext(client, data.context, controllerType),
     payload: { settings: (data.payload?.settings ?? {}) as T },
-    isSuperseded,
+    ...arrivalEventFields(arrival),
   };
 }
 
@@ -117,7 +121,7 @@ function wrapEvent<T>(
 function wrapDisappearEvent<T>(
   data: UlanziEvent & { context: string },
   controllerType: ControllerType,
-  isSuperseded: () => boolean,
+  arrival: ContextEventArrival,
 ): IDeckWillDisappearEvent<T> {
   return {
     action: {
@@ -156,7 +160,7 @@ function wrapDisappearEvent<T>(
       },
     },
     payload: { settings: (data.payload?.settings ?? {}) as T },
-    isSuperseded,
+    ...arrivalEventFields(arrival),
   };
 }
 
@@ -165,7 +169,7 @@ function wrapDialRotateEvent<T>(
   client: UlanziClient,
   data: UlanziEvent & { context: string },
   controllerType: ControllerType,
-  isSuperseded: () => boolean,
+  arrival: ContextEventArrival,
 ): IDeckDialRotateEvent<T> {
   return {
     action: new UlanziActionContext(client, data.context, controllerType),
@@ -175,7 +179,7 @@ function wrapDialRotateEvent<T>(
       // Default false when the frame omits it (rotate-while-pressed support).
       pressed: data.payload?.pressed ?? false,
     },
-    isSuperseded,
+    ...arrivalEventFields(arrival),
   };
 }
 
@@ -512,10 +516,10 @@ export class UlanziPlatformAdapter implements IDeckPlatformAdapter {
      * task, so a disappear queued behind it never deletes an entry this has
      * not set yet.
      */
-    const appear = (data: Frame, controller: ControllerType, isSuperseded: () => boolean): Promise<void> | void => {
+    const appear = (data: Frame, controller: ControllerType, arrival: ContextEventArrival): Promise<void> | void => {
       this.contextControllers.set(data.context, controller);
 
-      return handler.onWillAppear?.(wrapEvent<T>(this.client, data, controller, isSuperseded));
+      return handler.onWillAppear?.(wrapEvent<T>(this.client, data, controller, arrival));
     };
 
     /**
@@ -536,11 +540,14 @@ export class UlanziPlatformAdapter implements IDeckPlatformAdapter {
      * still delivered. Failing the step instead would leave the context a
      * Keypad whose every dial event re-runs the teardown.
      *
-     * Both events carry the step's own arrival token (#1761): a step
+     * Both events carry the step's own arrival fields (#1761, #1824): a step
      * supersedes nothing, but a settings change that arrives after it
-     * supersedes the re-appear's writes, which then wait for it.
+     * supersedes the re-appear's writes, which then wait for it. A step ends no
+     * appearance either: the teardown and re-appear are handler calls inside
+     * one step, not arrivals, so the host's appearance stays whole and a write
+     * from an event before the step still belongs to it.
      */
-    const promoteToEncoder = async (data: Frame, isSuperseded: () => boolean): Promise<void> => {
+    const promoteToEncoder = async (data: Frame, arrival: ContextEventArrival): Promise<void> => {
       const { context } = data;
       const previous = getControllerType(context);
       const settings = settingsNow(data);
@@ -554,15 +561,13 @@ export class UlanziPlatformAdapter implements IDeckPlatformAdapter {
       // keep cleaning up (unsubscribe by id) after their base disappear, and
       // that must not land after the dial appear has subscribed.
       try {
-        await handler.onWillDisappear?.(
-          wrapDisappearEvent<T>(withSettingsCopy("willDisappear"), previous, isSuperseded),
-        );
+        await handler.onWillDisappear?.(wrapDisappearEvent<T>(withSettingsCopy("willDisappear"), previous, arrival));
       } catch (error) {
         this.controllerLog.error(`Context ${context}: willDisappear as ${previous} failed while promoting: ${error}`);
       }
 
       try {
-        await appear(withSettingsCopy("willAppear"), "Encoder", isSuperseded);
+        await appear(withSettingsCopy("willAppear"), "Encoder", arrival);
       } catch (error) {
         this.controllerLog.error(`Context ${context}: willAppear as Encoder failed while promoting: ${error}`);
       }
@@ -583,9 +588,7 @@ export class UlanziPlatformAdapter implements IDeckPlatformAdapter {
 
         if (!this.knownEncoderContexts.has(context)) {
           this.knownEncoderContexts.add(context);
-          void this.order.enqueue(context, "step:promoteToEncoder", ({ isSuperseded }) =>
-            promoteToEncoder(data, isSuperseded),
-          );
+          void this.order.enqueue(context, "step:promoteToEncoder", (arrival) => promoteToEncoder(data, arrival));
         }
       }
     };
@@ -618,8 +621,8 @@ export class UlanziPlatformAdapter implements IDeckPlatformAdapter {
       if (this.order.isLive(context)) {
         this.controllerLog.debug(`Context ${context}: add arrived while live, delivered as a settings change`);
 
-        return this.order.enqueue(context, "didReceiveSettings", ({ isSuperseded }) =>
-          handler.onDidReceiveSettings?.(wrapEvent<T>(this.client, frame, getControllerType(context), isSuperseded)),
+        return this.order.enqueue(context, "didReceiveSettings", (arrival) =>
+          handler.onDidReceiveSettings?.(wrapEvent<T>(this.client, frame, getControllerType(context), arrival)),
         );
       }
 
@@ -629,7 +632,7 @@ export class UlanziPlatformAdapter implements IDeckPlatformAdapter {
 
       const controller = explicit ?? (this.knownEncoderContexts.has(context) ? "Encoder" : "Keypad");
 
-      return this.order.enqueue(context, "willAppear", ({ isSuperseded }) => appear(frame, controller, isSuperseded));
+      return this.order.enqueue(context, "willAppear", (arrival) => appear(frame, controller, arrival));
     });
 
     // willDisappear — the controller entry is read and dropped inside the task,
@@ -640,12 +643,12 @@ export class UlanziPlatformAdapter implements IDeckPlatformAdapter {
 
       const frame = data as Frame;
 
-      return this.order.enqueue(frame.context, "willDisappear", ({ isSuperseded }) => {
+      return this.order.enqueue(frame.context, "willDisappear", (arrival) => {
         const controller = getControllerType(frame.context);
 
         this.contextControllers.delete(frame.context);
 
-        return handler.onWillDisappear?.(wrapDisappearEvent<T>(frame, controller, isSuperseded));
+        return handler.onWillDisappear?.(wrapDisappearEvent<T>(frame, controller, arrival));
       });
     });
 
@@ -655,10 +658,8 @@ export class UlanziPlatformAdapter implements IDeckPlatformAdapter {
 
       const frame = data as Frame;
 
-      return this.order.enqueue(frame.context, "didReceiveSettings", ({ isSuperseded }) =>
-        handler.onDidReceiveSettings?.(
-          wrapEvent<T>(this.client, frame, getControllerType(frame.context), isSuperseded),
-        ),
+      return this.order.enqueue(frame.context, "didReceiveSettings", (arrival) =>
+        handler.onDidReceiveSettings?.(wrapEvent<T>(this.client, frame, getControllerType(frame.context), arrival)),
       );
     });
 
@@ -670,14 +671,9 @@ export class UlanziPlatformAdapter implements IDeckPlatformAdapter {
 
       if (this.order.isLive(frame.context)) for (const cb of this.keyDownCallbacks) cb();
 
-      return this.order.enqueue(frame.context, "keyDown", ({ isSuperseded }) =>
+      return this.order.enqueue(frame.context, "keyDown", (arrival) =>
         handler.onKeyDown?.(
-          wrapEvent<T>(
-            this.client,
-            withSettings(frame, settingsNow(frame)),
-            getControllerType(frame.context),
-            isSuperseded,
-          ),
+          wrapEvent<T>(this.client, withSettings(frame, settingsNow(frame)), getControllerType(frame.context), arrival),
         ),
       );
     });
@@ -688,14 +684,9 @@ export class UlanziPlatformAdapter implements IDeckPlatformAdapter {
 
       const frame = data as Frame;
 
-      return this.order.enqueue(frame.context, "keyUp", ({ isSuperseded }) =>
+      return this.order.enqueue(frame.context, "keyUp", (arrival) =>
         handler.onKeyUp?.(
-          wrapEvent<T>(
-            this.client,
-            withSettings(frame, settingsNow(frame)),
-            getControllerType(frame.context),
-            isSuperseded,
-          ),
+          wrapEvent<T>(this.client, withSettings(frame, settingsNow(frame)), getControllerType(frame.context), arrival),
         ),
       );
     });
@@ -708,13 +699,13 @@ export class UlanziPlatformAdapter implements IDeckPlatformAdapter {
 
       dialArrived(frame, this.dialRotateCallbacks);
 
-      return this.order.enqueue(frame.context, "dialRotate", ({ isSuperseded }) =>
+      return this.order.enqueue(frame.context, "dialRotate", (arrival) =>
         handler.onDialRotate?.(
           wrapDialRotateEvent<T>(
             this.client,
             withSettings(frame, settingsNow(frame)),
             getControllerType(frame.context),
-            isSuperseded,
+            arrival,
           ),
         ),
       );
@@ -728,14 +719,9 @@ export class UlanziPlatformAdapter implements IDeckPlatformAdapter {
 
       dialArrived(frame, this.dialDownCallbacks);
 
-      return this.order.enqueue(frame.context, "dialDown", ({ isSuperseded }) =>
+      return this.order.enqueue(frame.context, "dialDown", (arrival) =>
         handler.onDialDown?.(
-          wrapEvent<T>(
-            this.client,
-            withSettings(frame, settingsNow(frame)),
-            getControllerType(frame.context),
-            isSuperseded,
-          ),
+          wrapEvent<T>(this.client, withSettings(frame, settingsNow(frame)), getControllerType(frame.context), arrival),
         ),
       );
     });
@@ -748,14 +734,9 @@ export class UlanziPlatformAdapter implements IDeckPlatformAdapter {
 
       dialArrived(frame, []);
 
-      return this.order.enqueue(frame.context, "dialUp", ({ isSuperseded }) =>
+      return this.order.enqueue(frame.context, "dialUp", (arrival) =>
         handler.onDialUp?.(
-          wrapEvent<T>(
-            this.client,
-            withSettings(frame, settingsNow(frame)),
-            getControllerType(frame.context),
-            isSuperseded,
-          ),
+          wrapEvent<T>(this.client, withSettings(frame, settingsNow(frame)), getControllerType(frame.context), arrival),
         ),
       );
     });

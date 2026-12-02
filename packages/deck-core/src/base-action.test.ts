@@ -16,7 +16,7 @@ import { onGlobalSettingsChange } from "@iracedeck/settings";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BaseAction } from "./base-action.js";
-import { ContextEventOrder } from "./context-event-order.js";
+import { arrivalEventFields, CONTEXT_EVENT_WAIT_LIMIT_MS, ContextEventOrder } from "./context-event-order.js";
 import type { ContextSettingsUpdater } from "./context-settings.js";
 import {
   CORNER_BADGE_SCALE,
@@ -1426,7 +1426,7 @@ describe("BaseAction settings writes against the newest settings (#1761)", () =>
    * adapter wires it: it stores each context's settings as one whole object,
    * applying Property Inspector and plugin writes in the order they reach it,
    * and delivers each event through the order with the frame's settings and
-   * the arrival's `isSuperseded`.
+   * the arrival's event fields (`arrivalEventFields`).
    */
   class FakeSettingsHost {
     readonly stored = new Map<string, Settings>();
@@ -1482,8 +1482,12 @@ describe("BaseAction settings writes against the newest settings (#1761)", () =>
     private deliver(context: string, kind: LifecycleKind): void {
       // The frame's settings, as the host sends them at arrival.
       const settings = structuredClone(this.stored.get(context) ?? {});
-      const result = this.order.enqueue(context, kind, ({ isSuperseded }) => {
-        const ev: IDeckEvent<Settings> = { action: this.actionFor(context), payload: { settings }, isSuperseded };
+      const result = this.order.enqueue(context, kind, (arrival) => {
+        const ev: IDeckEvent<Settings> = {
+          action: this.actionFor(context),
+          payload: { settings },
+          ...arrivalEventFields(arrival),
+        };
 
         this.delivered.push(kind);
 
@@ -1542,6 +1546,22 @@ describe("BaseAction settings writes against the newest settings (#1761)", () =>
     appearGate: Promise<void> | undefined;
     disappearGate: Promise<void> | undefined;
     appearWrites: ContextSettingsUpdater[] = [];
+    /**
+     * When set, the next {@link updateSettings} call waits for it before it
+     * reaches the record: a write delayed past the event order's limit, as an
+     * abandoned handler's write is (#1824).
+     */
+    holdNextWrite: Promise<void> | undefined;
+
+    protected override updateSettings(ev: IDeckEvent<Settings>, update: ContextSettingsUpdater): Promise<boolean> {
+      const hold = this.holdNextWrite;
+
+      if (hold === undefined) return super.updateSettings(ev, update);
+
+      this.holdNextWrite = undefined;
+
+      return hold.then(() => super.updateSettings(ev, update));
+    }
 
     override async onWillAppear(ev: IDeckWillAppearEvent<Settings>): Promise<void> {
       await super.onWillAppear(ev);
@@ -1920,6 +1940,94 @@ describe("BaseAction settings writes against the newest settings (#1761)", () =>
 
       expect(host.pluginWrites).toEqual([{ mode: "focus", addedWithVersion: VERSION }]);
       expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("updater broke"));
+    });
+  });
+
+  describe("an abandoned appearance (#1824)", () => {
+    beforeEach(() => {
+      // Fake timers that also fake `performance`, which the event order
+      // measures its wait limit with: the first appear is abandoned by
+      // advancing the clock, never by racing a real 10 s timer.
+      vi.useFakeTimers({
+        toFake: ["setTimeout", "clearTimeout", "setImmediate", "clearImmediate", "Date", "performance"],
+      });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** Let every delivered handler that can run, run. */
+    async function run(): Promise<void> {
+      for (let round = 0; round < 5; round += 1) await vi.advanceTimersByTimeAsync(0);
+    }
+
+    it("its addedWithVersion stamp, written after a re-appear, is dropped, and the re-appear's own stamp stands", async () => {
+      initPluginConfig({ version: VERSION, platform: "stream-deck" });
+      const { action, host, logger } = setUp();
+      const stampHeld = gate();
+
+      // Appearance 1's stamp is held past the limit, so its appear is abandoned.
+      action.holdNextWrite = stampHeld.promise;
+      host.appear("ctx", { mode: "one" });
+      await run();
+      host.disappear("ctx");
+      host.appear("ctx", { mode: "two" });
+      await vi.advanceTimersByTimeAsync(CONTEXT_EVENT_WAIT_LIMIT_MS);
+      await run();
+
+      expect(host.pluginWrites).toEqual([{ mode: "two", addedWithVersion: VERSION }]);
+
+      // Appearance 1's stamp now reaches the record: it is dropped, not parked
+      // into appearance 2 for its next settings event to replay.
+      stampHeld.open();
+      await run();
+
+      expect(logger.debug).toHaveBeenCalledWith(
+        "Settings write for ctx dropped: it comes from an appearance that has ended",
+      );
+      expect(action["contextSettings"].parkedCount).toBe(0);
+      expect(host.pluginWrites).toEqual([{ mode: "two", addedWithVersion: VERSION }]);
+      expect(host.stored.get("ctx")).toEqual({ mode: "two", addedWithVersion: VERSION });
+      expect(action.settingsOf("ctx")).toEqual({ mode: "two", addedWithVersion: VERSION });
+
+      vi.useRealTimers();
+      await host.settle();
+    });
+
+    it("its disappear, reaching super after the re-appear, leaves the new appearance's settings record", async () => {
+      const { action, host, logger } = setUp();
+      const teardown = gate();
+
+      host.appear("ctx", { mode: "one" });
+      await run();
+
+      // The action awaits before super.onWillDisappear, and is abandoned.
+      action.disappearGate = teardown.promise;
+      host.disappear("ctx");
+      host.appear("ctx", { mode: "two" });
+      await vi.advanceTimersByTimeAsync(CONTEXT_EVENT_WAIT_LIMIT_MS);
+      await run();
+
+      expect(action.settingsOf("ctx")).toEqual({ mode: "two" });
+
+      teardown.open();
+      await run();
+
+      expect(logger.debug).toHaveBeenCalledWith(
+        "Settings disappear for ctx ignored: the record belongs to a later appearance that is still current",
+      );
+      expect(action.settingsOf("ctx")).toEqual({ mode: "two" });
+
+      // A PI change of appearance 2 replaces the record as usual.
+      action.disappearGate = undefined;
+      host.piWrite("ctx", { mode: "three" });
+      await run();
+
+      expect(action.settingsOf("ctx")).toEqual({ mode: "three" });
+
+      vi.useRealTimers();
+      await host.settle();
     });
   });
 });
@@ -2809,7 +2917,14 @@ describe("BaseAction dial deprecation badge: the dial record and redraw (#1813)"
 
     it("re-sends nothing for a write parked behind newer settings, and decides once they arrive", async () => {
       const action = withRules([DIAL_RULE]);
-      const dial = await dialOnScreen(action, "ctx-a", ON_NEW);
+      const dial = fakeContext("ctx-a", SD_PLUS_STRIP_CANVAS);
+
+      // The appear the record took is overtaken too: the newer settings have
+      // arrived and the record has not yet taken them, which is what parks a
+      // write (#1824).
+      await action.onWillAppear(event(dial, ON_NEW, () => true));
+      await action.drawDial(dial, FRAME);
+      vi.mocked(dial.setDialCanvas).mockClear();
 
       await action.writeSettings(
         event(dial, ON_NEW, () => true),

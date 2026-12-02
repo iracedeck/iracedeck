@@ -98,6 +98,6 @@ export class ContextSettingsActionBase {
 
   /** As `BaseAction.onWillDisappear`: drops the context's record and any parked write. */
   async onWillDisappear(ev: IDeckEvent<unknown>): Promise<void> {
-    this.contextSettings.disappear(ev.action.id);
+    this.contextSettings.disappear(ev);
   }
 }

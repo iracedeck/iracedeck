@@ -4,9 +4,11 @@ import {
   InTaskBroadcastReferenceAdapter,
   InTaskLivenessReferenceAdapter,
   LateAppearDropReferenceAdapter,
+  NoAppearanceTokenReferenceAdapter,
   NoArrivalTokenReferenceAdapter,
   OrderedReferenceAdapter,
   SerialReferenceAdapter,
+  SettingsEndsAppearanceReferenceAdapter,
   UnorderedReferenceAdapter,
 } from "./context-event-order-reference-adapters.test-support.js";
 import {
@@ -33,6 +35,8 @@ const FAILING_REFERENCES = {
   inTaskLiveness: () => new InTaskLivenessReferenceAdapter(),
   lateAppearDrop: () => new LateAppearDropReferenceAdapter(),
   noArrivalToken: () => new NoArrivalTokenReferenceAdapter(),
+  noAppearanceToken: () => new NoAppearanceTokenReferenceAdapter(),
+  settingsEndsAppearance: () => new SettingsEndsAppearanceReferenceAdapter(),
 } as const;
 
 type FailingReference = keyof typeof FAILING_REFERENCES;
@@ -51,6 +55,8 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     inTaskLiveness: pass,
     lateAppearDrop: pass,
     noArrivalToken: pass,
+    noAppearanceToken: pass,
+    settingsEndsAppearance: pass,
   },
   "no overtaking": {
     unordered: fail,
@@ -59,6 +65,8 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     inTaskLiveness: pass,
     lateAppearDrop: pass,
     noArrivalToken: pass,
+    noAppearanceToken: pass,
+    settingsEndsAppearance: pass,
   },
   "input after a disappear is dropped": {
     unordered: fail,
@@ -67,6 +75,8 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     inTaskLiveness: pass,
     lateAppearDrop: pass,
     noArrivalToken: pass,
+    noAppearanceToken: pass,
+    settingsEndsAppearance: pass,
   },
   "input before any appear is dropped": {
     unordered: fail,
@@ -75,6 +85,8 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     inTaskLiveness: pass,
     lateAppearDrop: pass,
     noArrivalToken: pass,
+    noAppearanceToken: pass,
+    settingsEndsAppearance: pass,
   },
   "two inputs run concurrently": {
     unordered: pass,
@@ -83,6 +95,8 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     inTaskLiveness: fail,
     lateAppearDrop: pass,
     noArrivalToken: pass,
+    noAppearanceToken: pass,
+    settingsEndsAppearance: pass,
   },
   "broadcasts fire only for a live context": {
     unordered: fail,
@@ -91,6 +105,8 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     inTaskLiveness: pass,
     lateAppearDrop: pass,
     noArrivalToken: pass,
+    noAppearanceToken: pass,
+    settingsEndsAppearance: pass,
   },
   // The unordered reference fires at arrival but also runs the input ahead of the appear, which the scenario sees.
   "a broadcast fires at the input's arrival": {
@@ -100,6 +116,8 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     inTaskLiveness: pass,
     lateAppearDrop: pass,
     noArrivalToken: pass,
+    noAppearanceToken: pass,
+    settingsEndsAppearance: pass,
   },
   "a disappear's arrival stops the broadcasts": {
     unordered: fail,
@@ -108,6 +126,8 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     inTaskLiveness: fail,
     lateAppearDrop: pass,
     noArrivalToken: pass,
+    noAppearanceToken: pass,
+    settingsEndsAppearance: pass,
   },
   "every supported input kind waits": {
     unordered: fail,
@@ -116,6 +136,8 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     inTaskLiveness: pass,
     lateAppearDrop: pass,
     noArrivalToken: pass,
+    noAppearanceToken: pass,
+    settingsEndsAppearance: pass,
   },
   "a settings change is exclusive": {
     unordered: fail,
@@ -124,6 +146,8 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     inTaskLiveness: pass,
     lateAppearDrop: pass,
     noArrivalToken: pass,
+    noAppearanceToken: pass,
+    settingsEndsAppearance: pass,
   },
   "a re-appear after a disappear": {
     unordered: fail,
@@ -132,6 +156,8 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     inTaskLiveness: pass,
     lateAppearDrop: pass,
     noArrivalToken: pass,
+    noAppearanceToken: pass,
+    settingsEndsAppearance: pass,
   },
   // The chain references deliver the second appear as an appear; the ordered one without the rule drops the settings.
   "a willAppear for a context that is already live": {
@@ -141,6 +167,8 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     inTaskLiveness: fail,
     lateAppearDrop: fail,
     noArrivalToken: pass,
+    noAppearanceToken: pass,
+    settingsEndsAppearance: pass,
   },
   // Only the references built on ContextEventOrder have a token to pass on; the one that drops it fails, and
   // so does the one that drops a late appear, whose settings change the scenario checks the token of.
@@ -151,6 +179,22 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     inTaskLiveness: fail,
     lateAppearDrop: fail,
     noArrivalToken: fail,
+    noAppearanceToken: pass,
+    settingsEndsAppearance: pass,
+  },
+  // The appearance token (#1824): the chain references carry no token, and the one that drops a late appear
+  // never delivers the settings change the scenario checks. The ordered reference without isSuperseded still
+  // carries hasAppearanceEnded and passes; the one without it fails, and so does the one that lets a settings
+  // change end an appearance.
+  "an event's hasAppearanceEnded stays false through a settings change": {
+    unordered: fail,
+    serial: fail,
+    inTaskBroadcast: fail,
+    inTaskLiveness: fail,
+    lateAppearDrop: fail,
+    noArrivalToken: pass,
+    noAppearanceToken: fail,
+    settingsEndsAppearance: fail,
   },
 };
 
@@ -178,7 +222,7 @@ describe("the ordering contract suite against the reference adapters", () => {
       Object.keys(EXPECTED).length,
     );
     expect(new Set(CONTEXT_EVENT_ORDER_SCENARIOS.map((s) => s.name)).size).toBe(CONTEXT_EVENT_ORDER_SCENARIOS.length);
-    expect(CONTEXT_EVENT_ORDER_SCENARIOS).toHaveLength(13);
+    expect(CONTEXT_EVENT_ORDER_SCENARIOS).toHaveLength(14);
   });
 
   it("every scenario fails on at least one reference, so none can pass vacuously", () => {
@@ -240,6 +284,30 @@ describe("the ordering contract suite against the reference adapters", () => {
     const deaf: ContextEventOrderHarness = { ...real, emit: () => undefined };
 
     await expect(token?.run(deaf)).rejects.toThrow(/never reached the handler/);
+  });
+
+  it("the appearance-token scenario names the missing hasAppearanceEnded when an adapter leaves it off", async () => {
+    const token = CONTEXT_EVENT_ORDER_SCENARIOS.find((s) => s.name.startsWith("an event's hasAppearanceEnded"));
+
+    await expect(token?.run(new NoAppearanceTokenReferenceAdapter().harness())).rejects.toThrow(
+      /only a disappear or an appear ends it \(#1824\): the willAppear while it runs alone carries no hasAppearanceEnded/,
+    );
+  });
+
+  it("the appearance-token scenario fails an adapter whose settings change ends an appearance, on that check", async () => {
+    const token = CONTEXT_EVENT_ORDER_SCENARIOS.find((s) => s.name.startsWith("an event's hasAppearanceEnded"));
+
+    await expect(token?.run(new SettingsEndsAppearanceReferenceAdapter().harness())).rejects.toThrow(
+      /expected the willAppear after a didReceiveSettings arrived to report hasAppearanceEnded\(\) false but it reported true/,
+    );
+  });
+
+  it("the appearance-token scenario fails a harness whose emit reaches nothing on delivery, not on the token", async () => {
+    const token = CONTEXT_EVENT_ORDER_SCENARIOS.find((s) => s.name.startsWith("an event's hasAppearanceEnded"));
+    const real = new OrderedReferenceAdapter().harness();
+    const deaf: ContextEventOrderHarness = { ...real, emit: () => undefined };
+
+    await expect(token?.run(deaf)).rejects.toThrow(/never reached the handler \(delivery check before a token check\)/);
   });
 
   it("the late-appear scenario names the missing settings call when the appear is dropped", async () => {

@@ -11,6 +11,7 @@ export type {
   HostApplication,
   IDeckActionContext,
   IDeckActionHandler,
+  IDeckArrivalFields,
   IDeckDialDownEvent,
   IDeckDialRotateEvent,
   IDeckDialUpEvent,
@@ -288,8 +289,10 @@ export {
   getDualPressDirections,
 } from "./dual-press.js";
 
-// Per-context ordering of lifecycle events, applied at each adapter's dispatch (issue #1597)
+// Per-context ordering of lifecycle events, applied at each adapter's dispatch (issue #1597),
+// and the arrival fields every event an adapter builds carries (issues #1761, #1824)
 export {
+  arrivalEventFields,
   CONTEXT_EVENT_WAIT_LIMIT_MS,
   type ContextEventArrival,
   ContextEventOrder,
