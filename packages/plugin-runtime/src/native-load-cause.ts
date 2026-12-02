@@ -77,8 +77,9 @@ const OTHER_FAILURE_CODE = /\berror: (?!4551\b)\d+\b/;
 /**
  * The other failures whose text holds the file's path: Node's own, and 193. A
  * folder may be named anything, the block's own sentence included, so these are
- * read before it. A block's message is its sentence alone, with the path on a
- * line of its own, so it is never one of them.
+ * read before it. A block's sentence ends its line and the path follows on the
+ * next, so a block is one of them only as libuv's bare code, which Node glues
+ * the path to, under a folder named after one of these.
  */
 const PATH_BEARING_FAILURES: readonly RegExp[] = [
   /^Cannot find module\b/,
