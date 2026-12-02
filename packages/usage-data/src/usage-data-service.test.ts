@@ -251,6 +251,61 @@ describe("construction", () => {
   });
 });
 
+describe("banners raised before the service listened", () => {
+  const warningCount = (h: ReturnType<typeof harness>): number =>
+    h.usage.recorder.aggregate.errors
+      .filter((entry) => entry.kind.startsWith("warning:"))
+      .reduce((sum, entry) => sum + entry.count, 0);
+
+  it("counts each banner standing at the start once, and each later raise as it comes", async () => {
+    const h = harness({ settings: ON, file: { installId: ID_A } });
+    h.sources.standing.push("a", "b", "a");
+
+    await h.start();
+
+    expect(warningCount(h)).toBe(2);
+
+    h.sources.raise("c");
+
+    expect(warningCount(h)).toBe(3);
+  });
+
+  it("hears a banner raised before the start only through the standing list, so it is never counted twice", async () => {
+    const h = harness({ settings: ON, file: { installId: ID_A } });
+
+    h.sources.raise("a");
+    h.sources.standing.push("a");
+    await h.start();
+
+    expect(warningCount(h)).toBe(1);
+  });
+
+  it("counts none while sharing is off, nor those that stood before a later opt-in", async () => {
+    const h = harness({ settings: OFF });
+    h.sources.standing.push("a");
+
+    await h.start();
+    h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: true });
+
+    expect(warningCount(h)).toBe(0);
+    // Control: it counts now.
+    h.sources.raise("b");
+    expect(warningCount(h)).toBe(1);
+  });
+
+  it("starts all the same when the standing banners cannot be read", async () => {
+    const h = harness({ settings: ON, file: { installId: ID_A } });
+    h.sources.raisedWarnings = () => {
+      throw new Error("no settings");
+    };
+
+    await h.start();
+
+    expect(h.usage.recorder.enabled).toBe(true);
+    expect(warningCount(h)).toBe(0);
+  });
+});
+
 describe("consent and the install id (§5.1, §6.1)", () => {
   it("never mints an id before the first opt-in", async () => {
     const h = harness({ settings: OFF });

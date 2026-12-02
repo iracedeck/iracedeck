@@ -23,6 +23,7 @@ import { CAMERA_CATALOG_REJECTED_WARNING_ID, ELEVATION_WARNING_ID } from "@irace
 import { observeBoundaryReports } from "@iracedeck/logger";
 import {
   onWarningRaised,
+  raisedWarningIds,
   resolveActiveRaceEngineerVoice,
   resolveSettingsStorePath,
   SETTINGS_FILE_REJECTED_WARNING_ID,
@@ -35,8 +36,8 @@ import { VOICE_SCRIPT_WARNING_ID } from "@iracedeck/voice-packs";
 
 import { BINDING_SETTING_KEYS } from "../actions.js";
 import { readBuildInfo, usageBuildInfo } from "../build-info.js";
-import { NATIVE_ADDON_WARNING_IDS, usageNativeAddons } from "../native-addons.js";
-import type { Core, Input, Sim, VoicePacks } from "../types.js";
+import { NATIVE_ADDON_WARNING_IDS, simulatedNativeAddons, usageNativeAddons } from "../native-addons.js";
+import type { Core, Sim, VoicePacks } from "../types.js";
 
 /**
  * The deck maker of each plugin platform (`getPluginPlatform()`): the `<host>`
@@ -107,14 +108,20 @@ export function classifyActiveVoice(voicePacks: Pick<VoicePacks, "state" | "serv
  * @internal
  */
 export function buildUsageSources(
-  core: Pick<Core, "adapter" | "nativeAddons">,
-  input: Pick<Input, "rasterizer">,
+  core: Pick<Core, "adapter" | "nativeAddons" | "nativeLoadDiagnosis">,
   voicePacks: VoicePacks,
 ): UsageSources {
+  // A simulated block (#1694's manual-test switch) raises real banners; they
+  // say nothing about this install, so they are never counted.
+  const simulatedWarnings = new Set(
+    simulatedNativeAddons(core.nativeAddons).map((addon) => NATIVE_ADDON_WARNING_IDS[addon]),
+  );
+  const isReal = (id: string): boolean => !simulatedWarnings.has(id);
+
   return {
     build: usageBuildInfo(readBuildInfo(core.adapter)),
     deviceHost: usageDeviceHostOf(getPluginPlatform()),
-    nativeAddons: usageNativeAddons(core.nativeAddons, input.rasterizer),
+    nativeAddons: () => usageNativeAddons(core.nativeAddons, core.nativeLoadDiagnosis.causes),
     bindingKeys: BINDING_SETTING_KEYS,
     classifyVoice: () => classifyActiveVoice(voicePacks),
     // The catalog the Race Engineer phase registered; read once, since
@@ -123,26 +130,24 @@ export function buildUsageSources(
     onCalloutStarted: (listener) => getScenarioEngine().onCalloutStarted(listener),
     onBoundaryReport: (listener) => observeBoundaryReports(listener),
     warningIds: USAGE_WARNING_IDS,
-    onWarningRaised: (listener) => onWarningRaised(listener),
+    raisedWarnings: () => raisedWarningIds().filter(isReal),
+    onWarningRaised: (listener) =>
+      onWarningRaised((id) => {
+        if (isReal(id)) listener(id);
+      }),
   };
 }
 
 /**
- * Construct the usage data client (#1814). `input` must be the input phase's
- * handoff (the rasterizer's outcome), `voicePacks` the voice-pack phase's (the
- * active voice's pack and provenance), and this phase runs after the Race
- * Engineer's, whose registered catalog is the callout id list. Its usage file
- * is `usage-data.json` beside the settings file, so `IRACEDECK_SETTINGS_PATH`
- * moves it too.
+ * Construct the usage data client (#1814). `voicePacks` must be the voice-pack
+ * phase's handoff (the active voice's pack and provenance), and this phase runs
+ * after the Race Engineer's, whose registered catalog is the callout id list.
+ * Its usage file is `usage-data.json` beside the settings file, so
+ * `IRACEDECK_SETTINGS_PATH` moves it too.
  */
-export function initUsageData(
-  core: Core,
-  input: Pick<Input, "rasterizer">,
-  sim: Pick<Sim, "usage">,
-  voicePacks: VoicePacks,
-): UsageData {
+export function initUsageData(core: Core, sim: Pick<Sim, "usage">, voicePacks: VoicePacks): UsageData {
   return createUsageData({
-    sources: buildUsageSources(core, input, voicePacks),
+    sources: buildUsageSources(core, voicePacks),
     sim: sim.usage,
     path: resolveUsageDataPath(resolveSettingsStorePath({ platform: getPluginPlatform(), env: process.env })),
     version: getPluginVersion(),

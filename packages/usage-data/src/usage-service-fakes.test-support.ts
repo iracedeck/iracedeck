@@ -144,15 +144,21 @@ export const BUILD = {
 
 export interface FakeSources extends UsageSources {
   callout(id: string): void;
+  /** The ids `raisedWarnings()` answers: the banners standing when asked. */
+  standing: string[];
+  /** Raise a banner now: heard by every `onWarningRaised` listener. */
+  raise(id: string): void;
+  warningIds: readonly string[];
 }
 
 export function createFakeSources(): FakeSources {
   const callouts = new Set<(id: string) => void>();
+  const warnings = new Set<(id: string) => void>();
 
-  return {
+  const sources: FakeSources = {
     build: { ...BUILD, host: { ...BUILD.host } },
     deviceHost: "elgato",
-    nativeAddons: [{ addon: "iracing-native", kind: "native" }],
+    nativeAddons: () => [{ addon: "iracing-native", kind: "native" }],
     bindingKeys: [],
     classifyVoice: () => "none",
     calloutIds: ["spotter.clear"],
@@ -165,9 +171,20 @@ export function createFakeSources(): FakeSources {
     },
     onBoundaryReport: () => () => {},
     warningIds: [],
-    onWarningRaised: () => () => {},
+    standing: [],
+    raisedWarnings: () => sources.standing,
+    onWarningRaised: (listener) => {
+      warnings.add(listener);
+
+      return () => {
+        warnings.delete(listener);
+      };
+    },
     callout: (id) => callouts.forEach((listener) => listener(id)),
+    raise: (id) => warnings.forEach((listener) => listener(id)),
   };
+
+  return sources;
 }
 
 /** A sealed install report of `date` under `installId`, with `presses` distinct press entries (size grows with them). */

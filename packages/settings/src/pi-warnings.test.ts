@@ -4,6 +4,7 @@ import {
   _resetWarningRaisedListeners,
   clearWarning,
   onWarningRaised,
+  raisedWarningIds,
   reconcileWarnings,
   setWarning,
 } from "./pi-warnings.js";
@@ -177,6 +178,25 @@ describe("reconcileWarnings", () => {
     reconcileWarnings([], []);
 
     expect(updateSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("raisedWarningIds (#1814)", () => {
+  beforeEach(() => {
+    store.current = {};
+  });
+
+  it("lists the standing banners' ids in stored order, and drops a cleared one", () => {
+    expect(raisedWarningIds()).toEqual([]);
+
+    setWarning("b", "warning", "B");
+    setWarning("a", "error", "A");
+
+    expect(raisedWarningIds()).toEqual(["b", "a"]);
+
+    clearWarning("b");
+
+    expect(raisedWarningIds()).toEqual(["a"]);
   });
 });
 

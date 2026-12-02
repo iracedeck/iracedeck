@@ -32,7 +32,7 @@ export function startPlugin(host: PluginHost): void {
 
   // Construct-only (#1814): after the Race Engineer, whose registered catalog
   // is its callout list; before the phases that take it.
-  const usage = initUsageData(core, input, sim, voicePacks);
+  const usage = initUsageData(core, sim, voicePacks);
   const settings = initSettings(core, audio, voicePacks, trackData, sim, usage);
 
   const replay = initReplay(core);

@@ -1,9 +1,11 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { NativeLoadCauses } from "../native-addons.js";
+import { SIMULATED_BLOCK_ERROR } from "../simulated-native-block.js";
 import { cleanupTempBinDirs, createFakeCore, FAKE_HOST_APPLICATION } from "../test-support/fake-host.js";
 import { MOCK_BINDING_SETTING_KEYS } from "../test-support/module-mocks.js";
 import { callLog, implement, resetRecorder } from "../test-support/recorder.js";
-import type { Input, Sim, VoicePacks } from "../types.js";
+import type { Sim, VoicePacks } from "../types.js";
 import {
   buildUsageSources,
   classifyActiveVoice,
@@ -44,8 +46,6 @@ function fakeVoicePacks(
   } as unknown as VoicePacks;
 }
 
-const fakeInput = (rasterizer: Input["rasterizer"] = { kind: "native" }): Pick<Input, "rasterizer"> => ({ rasterizer });
-
 const fakeSim = (): Pick<Sim, "usage"> => ({ usage: { name: "usage sim" } as unknown as Sim["usage"] });
 
 describe("initUsageData (#1814)", () => {
@@ -71,7 +71,7 @@ describe("initUsageData (#1814)", () => {
     const { core, adapter } = createFakeCore();
     const sim = fakeSim();
 
-    const usage = initUsageData(core, fakeInput({ kind: "disabled" }), sim, fakeVoicePacks());
+    const usage = initUsageData(core, sim, fakeVoicePacks());
 
     expect(usage).toBe(built);
     expect(options).toHaveLength(1);
@@ -79,10 +79,6 @@ describe("initUsageData (#1814)", () => {
     expect(options[0].sim).toBe(sim.usage);
     expect(options[0].path).toBe("C:/data/Settings/Mirabox/global-settings.json -> usage-data.json");
     expect(options[0].version).toBe("3.11.0");
-    expect((options[0].sources as { nativeAddons: unknown }).nativeAddons).toContainEqual({
-      addon: "rasterizer",
-      kind: "disabled",
-    });
     expect(adapter.scopes).toEqual(["UsageData"]);
     // Nothing subscribed, started or observed while building: only reads, the
     // path helpers and the factory.
@@ -103,7 +99,7 @@ describe("buildUsageSources (#1814)", () => {
 
   it("fills every member UsageSources declares", () => {
     const { core } = createFakeCore();
-    const sources = buildUsageSources(core, fakeInput(), fakeVoicePacks());
+    const sources = buildUsageSources(core, fakeVoicePacks());
 
     expect(Object.keys(sources).sort()).toEqual([
       "bindingKeys",
@@ -115,6 +111,7 @@ describe("buildUsageSources (#1814)", () => {
       "onBoundaryReport",
       "onCalloutStarted",
       "onWarningRaised",
+      "raisedWarnings",
       "warningIds",
     ]);
 
@@ -123,7 +120,7 @@ describe("buildUsageSources (#1814)", () => {
 
   it("maps the build facts onto the wire's build, a pre-release version on the prerelease channel", () => {
     const { core } = createFakeCore();
-    const { build } = buildUsageSources(core, fakeInput(), fakeVoicePacks());
+    const { build } = buildUsageSources(core, fakeVoicePacks());
 
     expect(build).toEqual(
       expect.objectContaining({
@@ -144,7 +141,7 @@ describe("buildUsageSources (#1814)", () => {
     implement("getPluginPlatform", () => platform);
     const { core } = createFakeCore();
 
-    expect(buildUsageSources(core, fakeInput(), fakeVoicePacks()).deviceHost).toBe(host);
+    expect(buildUsageSources(core, fakeVoicePacks()).deviceHost).toBe(host);
   });
 
   it("names every platform the plugins build for, and reports an unknown one under its own name", () => {
@@ -152,20 +149,71 @@ describe("buildUsageSources (#1814)", () => {
     expect(usageDeviceHostOf("future-deck")).toBe("future-deck");
   });
 
-  it("carries the native addons' kinds from the core, the rasterizer's from the input phase, and the binding keys", () => {
+  it("carries the native components' kinds and the binding keys", () => {
     const { core } = createFakeCore();
+    const sources = buildUsageSources(core, fakeVoicePacks());
+
+    expect(sources.nativeAddons()).toEqual([
+      { addon: "iracing", kind: "native" },
+      { addon: "audio", kind: "native" },
+      { addon: "rasterizer", kind: "native" },
+    ]);
+    expect(sources.bindingKeys).toBe(MOCK_BINDING_SETTING_KEYS);
+  });
+
+  it("reads the diagnosed causes each time it is asked, so a cause settled after startup reads blocked", () => {
+    const { core } = createFakeCore();
+    let causes: NativeLoadCauses | undefined;
     const sources = buildUsageSources(
-      { ...core, nativeAddons: { iracing: { kind: "load-failed", error: "C:/x.node" }, audio: { kind: "native" } } },
-      fakeInput({ kind: "load-failed", error: "fonts missing" }),
+      {
+        ...core,
+        nativeAddons: { ...core.nativeAddons, rasterizer: { kind: "load-failed", error: "C:/x.node" } },
+        nativeLoadDiagnosis: {
+          textCauses: {},
+          get causes() {
+            return causes;
+          },
+          settled: new Promise<NativeLoadCauses>(() => {}),
+        },
+      },
       fakeVoicePacks(),
     );
 
-    expect(sources.nativeAddons).toEqual([
-      { addon: "iracing", kind: "load-failed" },
-      { addon: "audio", kind: "native" },
-      { addon: "rasterizer", kind: "load-failed" },
-    ]);
-    expect(sources.bindingKeys).toBe(MOCK_BINDING_SETTING_KEYS);
+    expect(sources.nativeAddons()[2]).toEqual({ addon: "rasterizer", kind: "load-failed" });
+
+    causes = { rasterizer: "application-control" };
+
+    expect(sources.nativeAddons()[2]).toEqual({ addon: "rasterizer", kind: "blocked" });
+  });
+
+  it("lists the banners standing now, and hears later ones, but never a simulated block's", () => {
+    const listeners: ((id: string) => void)[] = [];
+    implement("raisedWarningIds", () => ["native-addon-iracing", "native-addon-audio", "elevation-mismatch"]);
+    implement("onWarningRaised", (listener) => {
+      listeners.push(listener as (id: string) => void);
+
+      return () => undefined;
+    });
+    const { core } = createFakeCore();
+    const simulated = {
+      ...core,
+      nativeAddons: {
+        ...core.nativeAddons,
+        iracing: { kind: "load-failed" as const, error: SIMULATED_BLOCK_ERROR },
+        audio: { kind: "load-failed" as const, error: "C:/audio_native.node" },
+      },
+    };
+    const sources = buildUsageSources(simulated, fakeVoicePacks());
+    const heard: string[] = [];
+
+    sources.onWarningRaised((id) => heard.push(id));
+
+    for (const id of ["native-addon-iracing", "native-addon-audio", "settings-window-open"]) listeners[0](id);
+
+    expect(sources.raisedWarnings()).toEqual(["native-addon-audio", "elevation-mismatch"]);
+    expect(heard).toEqual(["native-addon-audio", "settings-window-open"]);
+    // Control: with nothing simulated, all three are listed.
+    expect(buildUsageSources(core, fakeVoicePacks()).raisedWarnings()).toHaveLength(3);
   });
 
   it("lists the registered catalog's contract ids, and observes callouts through the scenario engine", () => {
@@ -178,7 +226,7 @@ describe("buildUsageSources (#1814)", () => {
       return off;
     });
     const { core } = createFakeCore();
-    const sources = buildUsageSources(core, fakeInput(), fakeVoicePacks());
+    const sources = buildUsageSources(core, fakeVoicePacks());
     const listener = (): void => undefined;
 
     expect(sources.calloutIds).toEqual(["fuel.low", "flag.yellow"]);
@@ -202,23 +250,23 @@ describe("buildUsageSources (#1814)", () => {
       return warningOff;
     });
     const { core } = createFakeCore();
-    const sources = buildUsageSources(core, fakeInput(), fakeVoicePacks());
+    const sources = buildUsageSources(core, fakeVoicePacks());
     const onBoundary = (): void => undefined;
-    const onWarning = (): void => undefined;
+    const heard: string[] = [];
 
     expect(seen).toEqual([]);
     expect(sources.onBoundaryReport(onBoundary)).toBe(boundaryOff);
-    expect(sources.onWarningRaised(onWarning)).toBe(warningOff);
-    expect(seen).toEqual([
-      ["boundary", onBoundary],
-      ["warning", onWarning],
-    ]);
+    expect(sources.onWarningRaised((id) => heard.push(id))).toBe(warningOff);
+    (seen[1][1] as (id: string) => void)("elevation-mismatch");
+    expect(heard).toEqual(["elevation-mismatch"]);
+    expect(seen[0]).toEqual(["boundary", onBoundary]);
+    expect(seen.map(([name]) => name)).toEqual(["boundary", "warning"]);
   });
 
   it("hands on the assembled warning ids", () => {
     const { core } = createFakeCore();
 
-    expect(buildUsageSources(core, fakeInput(), fakeVoicePacks()).warningIds).toBe(USAGE_WARNING_IDS);
+    expect(buildUsageSources(core, fakeVoicePacks()).warningIds).toBe(USAGE_WARNING_IDS);
   });
 });
 
@@ -230,6 +278,7 @@ describe("USAGE_WARNING_IDS (#1814)", () => {
         "elevation-mismatch",
         "native-addon-audio",
         "native-addon-iracing",
+        "native-addon-rasterizer",
         "settings-file-rejected",
         "settings-window-open",
         "settings-window-server",
@@ -316,7 +365,7 @@ describe("classifyActiveVoice (#1814)", () => {
     });
     const voicePacks = fakeVoicePacks(["default::shawn"]);
     const { core } = createFakeCore();
-    const sources = buildUsageSources(core, fakeInput(), voicePacks);
+    const sources = buildUsageSources(core, voicePacks);
 
     expect(asked).toEqual([]);
     expect(sources.classifyVoice()).toBe("none");

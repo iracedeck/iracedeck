@@ -245,26 +245,36 @@ export function snapshotNativeAddons(
 }
 
 /**
- * The usage report's kind of one native component's status: its own kind, but
- * a failed load whose cause is Windows application control reads `blocked`.
- * The seam #1694 plugs into: pass each failed load's classified cause here.
+ * The components whose status `IRACEDECK_SIMULATE_NATIVE_BLOCK` made up, in
+ * order. Their real status is gone, so usage data (#1814) leaves them out
+ * rather than report a block or a failure that did not happen.
  */
-export function usageAddonKind(
-  status: { readonly kind: "native" | "mock" | "load-failed" | "disabled" },
-  cause?: NativeLoadFailureCause,
-): NativeAddonKind {
-  return status.kind === "load-failed" && cause === "application-control" ? "blocked" : status.kind;
+export function simulatedNativeAddons(statuses: NativeAddonStatuses): NativeAddon[] {
+  return ADDONS.filter((addon) => isSimulatedBlock(statuses[addon]));
 }
 
 /**
  * The statuses as the usage data install report carries them (#1814): each
- * native addon under its name, then the rasterizer, with its kind only. Never
- * the mock's reason or a failed load's error, which names the `.node` path
- * under the Windows profile.
+ * component under its name with its kind only, a failed load diagnosed as
+ * application control (#1694) reading `blocked`. A failure whose cause is
+ * still being diagnosed (`causes` undefined) reads `load-failed`, so this is
+ * read at seal, long after the diagnosis settled. Never the mock's reason or a
+ * failed load's error, which names the `.node` path under the Windows profile.
+ * A simulated block is left out ({@link simulatedNativeAddons}).
  */
-export function usageNativeAddons(statuses: NativeAddonStatuses, rasterizer: RasterizerStatus): NativeAddonEntry[] {
-  return [
-    ...ADDONS.map((addon) => ({ addon, kind: usageAddonKind(statuses[addon]) })),
-    { addon: "rasterizer", kind: usageAddonKind(rasterizer) },
-  ];
+export function usageNativeAddons(
+  statuses: NativeAddonStatuses,
+  causes: NativeLoadCauses | undefined,
+): NativeAddonEntry[] {
+  return ADDONS.filter((addon) => !isSimulatedBlock(statuses[addon])).map((addon) => ({
+    addon,
+    kind: usageAddonKind(statuses[addon].kind, causes?.[addon]),
+  }));
+}
+
+function usageAddonKind(
+  kind: NativeAddonStatuses[NativeAddon]["kind"],
+  cause: NativeLoadFailureCause | undefined,
+): NativeAddonKind {
+  return kind === "load-failed" && cause === "application-control" ? "blocked" : kind;
 }

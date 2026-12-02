@@ -87,8 +87,12 @@ export interface UsageSources {
    * the deck maker.
    */
   readonly deviceHost: string;
-  /** How each native addon loaded (`Core.nativeAddons`, #1373). */
-  readonly nativeAddons: readonly NativeAddonEntry[];
+  /**
+   * How each native component loaded (`Core.nativeAddons`, #1373). Read at
+   * seal: a failed load's cause (#1694) may settle after startup, and only
+   * then does a Windows block read `blocked`.
+   */
+  nativeAddons(): readonly NativeAddonEntry[];
   /** The binding keys the settings window renders (`iracing-actions`' `key-bindings.json`). */
   readonly bindingKeys: readonly string[];
   /** The active Race Engineer voice: `<pack>::<voice>`, `custom` or `none`. Read at seal. */
@@ -101,6 +105,12 @@ export interface UsageSources {
   onBoundaryReport(listener: (name: string, subKey?: string) => void): () => void;
   /** Every producer's warning id; a raised warning outside it counts as `other`. */
   readonly warningIds: readonly string[];
+  /**
+   * The ids of the banners standing now. Most are raised while the global
+   * settings settle, before the service listens, so it counts these once at its
+   * start and {@link onWarningRaised} tells it the rest.
+   */
+  raisedWarnings(): readonly string[];
   /** `@iracedeck/settings`' `onWarningRaised`. */
   onWarningRaised(listener: (id: string) => void): () => void;
 }

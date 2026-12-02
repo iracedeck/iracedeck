@@ -192,6 +192,7 @@ export interface SealInputs {
   readonly voicePack: string;
   /** `UsageSim.getUnitSystem()` now; the day's own last seen units win over it. */
   readonly displayUnits: UnitSystem | null;
+  /** `UsageSources.nativeAddons()` at the moment of sealing. */
   readonly nativeAddons: readonly NativeAddonEntry[];
   readonly traits: TraitTallies;
   readonly logger?: ILogger;
@@ -215,7 +216,7 @@ export function readSealInputs(
     bindingKeys: sources.bindingKeys,
     voicePack: sources.classifyVoice(),
     displayUnits: sim.getUnitSystem(),
-    nativeAddons: sources.nativeAddons,
+    nativeAddons: sources.nativeAddons(),
     traits: state.traits,
     logger: state.logger,
   };

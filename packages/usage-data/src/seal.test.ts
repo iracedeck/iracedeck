@@ -425,9 +425,10 @@ describe("readSealInputs", () => {
   it("reads every seal input from the sources, the sim and the settings port at the moment it is called", () => {
     const classifyVoice = vi.fn(() => "custom");
     const readGlobalSettings = vi.fn(() => ({ a: 1 }));
+    const nativeAddons = vi.fn(() => inputs().nativeAddons);
     const sources = {
       build: inputs().build,
-      nativeAddons: inputs().nativeAddons,
+      nativeAddons,
       bindingKeys: ["k"],
       classifyVoice,
     } as unknown as UsageSources;
@@ -446,8 +447,10 @@ describe("readSealInputs", () => {
       globalSettings: { a: 1 },
       displayUnits: "imperial",
       bindingKeys: ["k"],
+      nativeAddons: inputs().nativeAddons,
       traits,
     });
+    expect(nativeAddons).toHaveBeenCalledTimes(1);
     expect(classifyVoice).toHaveBeenCalledTimes(1);
     expect(readGlobalSettings).toHaveBeenCalledTimes(1);
   });

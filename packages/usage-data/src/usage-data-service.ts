@@ -522,8 +522,25 @@ class Service implements UsageDataService {
     );
 
     this.applyCollecting();
+
+    if (this.collecting()) this.countRaisedWarnings();
+
     this.armSendChecks();
     this.persist();
+  }
+
+  /**
+   * The banners raised before the recorder listened (startup raises most of
+   * them as the settings settle), each counted once. Called in the same tick
+   * as `recorder.attach`, so none is counted twice or missed. Not on a later
+   * opt-in: a banner raised while sharing was off is not counted.
+   */
+  private countRaisedWarnings(): void {
+    try {
+      for (const id of new Set(this.sources.raisedWarnings())) this.recorder.warningRaised(id);
+    } catch (error: unknown) {
+      this.logger.debug(`Usage data: counting the standing warnings failed: ${describeError(error)}`);
+    }
   }
 
   private async readWithRetries(

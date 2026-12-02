@@ -100,6 +100,7 @@ export {
   clearWarning,
   reconcileWarnings,
   onWarningRaised,
+  raisedWarningIds,
   _resetWarningRaisedListeners,
 } from "./pi-warnings.js";
 // Settings keys that describe THIS RUN and are never persisted (#1014).

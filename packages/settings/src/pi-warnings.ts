@@ -74,6 +74,15 @@ function readWarnings(): PiWarning[] {
   return parseStoredWarnings(getGlobalSettings()[PI_WARNINGS_KEY]);
 }
 
+/**
+ * The ids of the banners standing now, in stored order: what a listener that
+ * starts after startup has missed ({@link onWarningRaised} tells only of later
+ * raises). Banners are run-scoped, so each was raised in this run.
+ */
+export function raisedWarningIds(): string[] {
+  return readWarnings().map((warning) => warning.id);
+}
+
 const raisedListeners = new Set<(id: string) => void>();
 
 /**
