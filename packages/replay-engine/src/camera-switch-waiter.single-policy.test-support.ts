@@ -131,8 +131,9 @@
  * named `getCommands` or `getSDK` (bare, or as a member as above) — a function
  * value of either held under another name (`const get = di.getCommands;
  * get()`), or a computed member name. #1893 holds the open ones. Where the
- * checker cannot say what a call runs, it errs towards reporting a send, so
- * the test goes red rather than green.
+ * checker cannot say what a call runs, it takes every scanned function of the
+ * name, which errs towards reporting a send; with none of that name it has
+ * nothing to take, and reports nothing.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";

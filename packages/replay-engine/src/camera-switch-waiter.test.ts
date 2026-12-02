@@ -1358,9 +1358,10 @@ describe("requestCameraSwitch", () => {
       });
 
       it("reads the engine clock once for both moments, so a clock that moves between reads keeps the window (#1805)", async () => {
-        // A clock that moves on by `step` ms at every read.
+        // A clock that moves on by `step` ms at every read, and counts its reads.
         let clock = 1_000_000;
         let step = 0;
+        let reads = 0;
 
         _configureReplayEngine({
           logger: engineRootLogger,
@@ -1368,6 +1369,7 @@ describe("requestCameraSwitch", () => {
             const at = clock;
 
             clock += step;
+            reads += 1;
 
             return at;
           },
@@ -1379,6 +1381,7 @@ describe("requestCameraSwitch", () => {
 
         clock = 1_000_400;
         step = 100;
+        reads = 0;
 
         const auto = vi.fn();
 
@@ -1387,6 +1390,8 @@ describe("requestCameraSwitch", () => {
           automatic({ jumps: quiet(), triggeredMsAgo: TRIGGERED_MS_AGO, earliestTriggerMsAgo: EARLIEST_MS_AGO }),
         );
 
+        // One read for both moments. The drop below alone would pass with two, the earliest moment's read first.
+        expect(reads).toBe(1);
         // Two reads 100 ms apart would move the earliest moment to +50, past the pick, and send it.
         expect(auto).not.toHaveBeenCalled();
         expect(debug).toHaveBeenCalledWith(
