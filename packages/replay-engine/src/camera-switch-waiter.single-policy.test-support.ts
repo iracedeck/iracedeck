@@ -86,30 +86,36 @@
  *   `super` hook) is outside.
  *
  * **The tap note (#1656).** Given a `tapNote`, it also holds every camera
- * key tap to calling that note with the same key before it on every path
- * through the same function body: iRacing's Next / Previous Car
- * bindings pick the car past the SDK's camera commands, so the director focus
- * those record must hear of each tap. The note is the function the caller
- * names, exported by the file it names, called bare under its own name or a
+ * key tap to calling that note with the same key, as written and by what it
+ * reads, before it on every path through the same function body: iRacing's
+ * Next / Previous Car bindings pick the car past the SDK's camera commands, so
+ * the director focus those record must hear of each tap. The note is the
+ * function the caller names, exported by the file it names, called bare under its own name or a
  * named import's alias, never a member or another function of the name. "Every
  * path" is read conservatively: the note is a statement of its own in a
  * statement list and the tap is in a later statement of the same list, so an
  * early return before the note passes and a note under a condition fails. A
  * loop that repeats the tap must repeat the note: one made once before the
- * loop fails (#1805). "The same key" is the same binding, not the same text
- * (#1805): a name is its declaration (a nested scope's own `const` of the
- * name is another key, a `const` holding a name is that name, an import's two
- * names are one), a member its object's binding and the member's name
- * (`KEYS.next`, `KEYS["next"]`, `KEYS[direction]`). A name assigned again
- * anywhere, an import from outside the scanned files nothing shows to be a
- * `const`, a member the same function body writes, and a key that is
- * neither (a call's result, a conditional, a member read off `this`) fail:
- * the scan cannot say the note and the tap read the same key, so a key held
- * on the action itself is read into a `const` first. A member written by
- * another function called in between, or read through a getter, is out of
- * its sight.
- * Which call is the tap, and how a dial io is followed to its plumbing, is
- * in {@link CameraScan.keyTaps}.
+ * loop fails (#1805).
+ *
+ * "The same key" is the same text AND the same binding (#1805), so a key
+ * written the same that can read differently at the tap fails: a nested
+ * scope's own `const` of the name, a name assigned again anywhere or declared
+ * more than once, a member the same function body writes, and anything that
+ * is not a name or a member of one (a call's result, a conditional, a member
+ * read off `this`: read it into a `const` first). A member written by another
+ * function called in between, or read through a getter, is out of its sight.
+ * Which call is the tap, and how a dial io's plumbing is judged, is in
+ * {@link CameraScan.keyTaps}.
+ *
+ * **It only ever tightens (#1805).** Both of those rules are further
+ * conditions on a note the #1656 rule already takes (the same text, in an
+ * earlier statement of the tap's own list), and which tap is judged, the dial
+ * io's included, is that rule unchanged. So every tap it refused is refused,
+ * by construction. Following a dial io to the plumbing behind it, and taking
+ * two texts of one binding for one key, were both tried in #1805 and taken
+ * out: each accepted shapes the rule refuses. The test's table of those
+ * shapes holds this; loosen nothing without it.
  *
  * **What it cannot see**, by design: a key that flows through an anonymous
  * callback's parameter, an object's property or a destructured binding
@@ -204,15 +210,10 @@ export interface CameraKeyTap {
   readonly detail: string;
   /** The nearest named function around the tap, or `(top level)`. */
   readonly context: string;
-  /** Whether the note, with the same key by its binding, runs before the tap on every path through the same function body. */
+  /** Whether the note, with the same key by its text and its binding, runs before the tap on every path through the same function body. */
   readonly noted: boolean;
   /** For a tap not noted, why. */
   readonly why?: string;
-  /**
-   * For a tap a send on another object reaches through plumbing: the send,
-   * then each plumbing call on the way, as `<file>:<line>` joined by ` → `.
-   */
-  readonly source?: string;
 }
 
 /** What one scan saw. */
@@ -232,20 +233,14 @@ export interface CameraScan {
    * tapped into the action's own key sender, in file and line order; empty
    * without one. A camera keystroke send made on `this` (or bare) is such a
    * tap itself. One made on another object (the dial's `io.tapBinding(key)`)
-   * reaches the action's sender through plumbing, and is followed there
-   * (#1805): to each function that can stand behind the object, and through
-   * every key-sending call in it. One on `this` (or bare) is the tap; one on
-   * another object is followed in turn, as is one on a `this` or `super`
-   * that is the io itself (an object literal's method, a class that declares
-   * the sender). Each action wires its dial io within its folder, so in the
-   * send's folder every function of the name stands unless its shape is
-   * another's (a member the receiver's type names, of another type), parts
-   * of an io included; in another folder only one whose type is the
-   * receiver's stands, and it is judged without answering for the send. A
-   * send with no tap in its own folder, a plumbing call nothing stands
-   * behind and a function behind one that makes no key-sending call are
-   * reported, never passed. Each tap must call the note with the same key,
-   * by its binding, before it on every path through the same function body.
+   * reaches the action's sender through plumbing, a function named like the
+   * sender that forwards its key, and the plumbing's own `this.<sender>(…)`
+   * call is the tap: the scan cannot tell which object that is, so it takes
+   * every such plumbing tap in the send's action folder (each action wires its
+   * dial io within its folder), and a send through an object with none there
+   * is reported, never passed. Each tap must call the note with the same key,
+   * by its text and its binding, before it on every path through the same
+   * function body.
    */
   readonly keyTaps: readonly CameraKeyTap[];
 }
@@ -2418,6 +2413,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
     const textOf = (node: ts.Node): string => node.getText(node.getSourceFile());
     const detailOf = (call: ts.CallExpression): string => textOf(call).split("\n")[0].slice(0, 80);
     const fileNameOf = (node: ts.Node): string => fileOf.get(node.getSourceFile()) ?? node.getSourceFile().fileName;
+    const folderOf = (file: string): string => file.slice(0, Math.max(0, file.lastIndexOf("/")));
     /** The nearest function around `node` that has a body: the body a note must share with its tap. */
     const functionOf = (node: ts.Node): ts.Node | undefined => {
       for (let current = node.parent; current !== undefined; current = current.parent) {
@@ -2426,55 +2422,16 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
       return undefined;
     };
-    /** Whether a class, or a scanned class it extends, declares a member of the name; unknown bases count as none. */
-    const declaresMember = (cls: ts.ClassLikeDeclaration, name: string, seen = new Set<ts.Node>()): boolean => {
-      if (seen.has(cls)) return false;
-
-      seen.add(cls);
-
-      if (cls.members.some((member) => member.name !== undefined && propertyNameText(member.name) === name))
-        return true;
-
-      const bases = basesOf(cls);
-
-      return bases !== "unknown" && bases.some((base) => declaresMember(base, name, seen));
-    };
-    /**
-     * Whether a key-sending call goes to the action's own sender: on `super`,
-     * bare, or on a `this` a class member binds (a method, a field's
-     * initializer, an arrow taking that `this`) in a class that does not
-     * declare the sender itself. A `this` anything else binds is another
-     * object: in an object literal's method it is the literal, the io itself.
-     * So is the `this` of a class with a sender of its own, an io written as
-     * a class. Either call is plumbing to follow (#1805).
-     */
+    /** Whether a key-sending call goes to the action's own sender: on `this` / `super`, or bare. */
     const isOwnSender = (call: ts.CallExpression): boolean => {
       const callee = unwrap(call.expression);
 
       if (ts.isIdentifier(callee)) return true;
 
-      if (!ts.isPropertyAccessExpression(callee)) return false;
-
-      const receiver = unwrap(callee.expression);
-
-      if (receiver.kind !== ts.SyntaxKind.ThisKeyword && receiver.kind !== ts.SyntaxKind.SuperKeyword) return false;
-
-      const binding = thisBindingOf(receiver);
-
-      // `super.holdBinding(…)` in an io that extends a scanned io: the base's own plumbing, to follow. A base the
-      // scan cannot see, or one that declares no such member, leaves it the action's sender.
-      if (receiver.kind === ts.SyntaxKind.SuperKeyword) {
-        if (binding.kind !== "member") return true;
-
-        const bases = basesOf(binding.cls);
-
-        return bases === "unknown" || !bases.some((base) => declaresMember(base, callee.name.text));
-      }
-
-      // A class that declares the sender itself (an io written as a class, its `tapBinding` calling its own
-      // `holdBinding`) is not known to be the action: the action's sender is its package base's, declared nowhere
-      // in the scanned files. That call is the class's own plumbing, to follow.
-      return binding.kind === "member" && !declaresMember(binding.cls, callee.name.text);
+      return (
+        ts.isPropertyAccessExpression(callee) &&
+        (callee.expression.kind === ts.SyntaxKind.ThisKeyword || callee.expression.kind === ts.SyntaxKind.SuperKeyword)
+      );
     };
     /** The note's own definition: the function of its name `noteFile` exports. A scan told of none is broken, so it throws. */
     const noteKeys = (exportedKeysByName.get(tapNote) ?? []).filter((defKey) => defKey.startsWith(`${noteFile}#`));
@@ -2623,42 +2580,18 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
       return `#${id}`;
     };
     /**
-     * Whether an import the scan cannot follow into a scanned file names
-     * something its module cannot assign again, by the checker: a `const`, a
-     * function, a class or an enum. One it cannot resolve at all (a
-     * package's) is not shown to be.
-     */
-    const isConstOutside = (alias: ts.Symbol): boolean => {
-      const declarations = checker.getAliasedSymbol(alias).declarations ?? [];
-
-      return (
-        declarations.length > 0 &&
-        declarations.every(
-          (declaration) =>
-            (ts.isVariableDeclaration(declaration) && (declaration.parent.flags & ts.NodeFlags.Const) !== 0) ||
-            ts.isFunctionDeclaration(declaration) ||
-            ts.isClassDeclaration(declaration) ||
-            ts.isEnumDeclaration(declaration),
-        )
-      );
-    };
-    /**
-     * The binding a key expression reads (#1805), so a note and a tap are
-     * held to the same key by what they read, not by how it is written:
-     * - a name is its declaration, an import the export it names, so a
-     *   block's own `const` of an outer name is another key and an import's
-     *   two names are one; a `const` or `let` holding a name
-     *   (`const key = settingKey`) is that name's binding, a `var` its own,
-     *   and a name declared more than once is `unsure`. A name assigned again anywhere can change
-     *   between the note and the tap, so the scan cannot say (`unsure`); so
-     *   can an import from outside the scanned files, unless the checker
-     *   shows it a `const` ({@link isConstOutside});
+     * The binding a key expression reads (#1805), so a note and a tap written
+     * the same are held to the same key by what they read:
+     * - a name is its declaration (an import the export it names), so a
+     *   block's own `const` of an outer name is another key. A name assigned
+     *   again anywhere, or declared more than once, can change between the
+     *   note and the tap, so the scan cannot say (`unsure`);
      * - a member (`KEYS.next`, `KEYS["next"]`, `KEYS[direction]`) is its
      *   object's binding and the member's name, or the index's binding;
      * - anything else (a call, a conditional, a template) is `unsure`: two
      *   evaluations of it need not give the same key.
      */
-    const bindingOf = (expression: ts.Expression, following = new Set<ts.Symbol>()): KeyBinding => {
+    const bindingOf = (expression: ts.Expression): KeyBinding => {
       const value = unwrap(expression);
 
       if (ts.isIdentifier(value)) {
@@ -2666,16 +2599,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
         if (named === undefined) return { unsure: UNFOLLOWED };
 
-        const target = importTargetOf(named);
-
-        // An import from outside the scanned files: a `let` its module assigns again reads as a plain name here.
-        if (target === undefined && (named.flags & ts.SymbolFlags.Alias) !== 0 && !isConstOutside(named)) {
-          return {
-            unsure: "it is imported from outside the scanned files, where nothing shows it is not assigned again",
-          };
-        }
-
-        const symbol = target ?? named;
+        const symbol = importTargetOf(named) ?? named;
 
         if (isAssignedAgain(symbol)) {
           return { unsure: "it is assigned again, so its value can change between the two" };
@@ -2686,31 +2610,11 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
           return { unsure: "it is declared more than once, so its value can change between the two" };
         }
 
-        const declaration = symbol.valueDeclaration;
-
-        if (
-          declaration !== undefined &&
-          ts.isVariableDeclaration(declaration) &&
-          ts.isIdentifier(declaration.name) &&
-          // A `var` can be read before its declaration runs, when it does not hold the name yet.
-          (declaration.parent.flags & ts.NodeFlags.BlockScoped) !== 0 &&
-          declaration.initializer !== undefined &&
-          ts.isIdentifier(unwrap(declaration.initializer)) &&
-          !following.has(symbol)
-        ) {
-          following.add(symbol);
-
-          const held = bindingOf(declaration.initializer, following);
-
-          // A name it cannot follow (assigned again) leaves the `const` its own binding: it holds what it read once.
-          if (!("unsure" in held)) return held;
-        }
-
         return { members: [], computed: false, id: idOf(symbol) };
       }
 
       if (ts.isPropertyAccessExpression(value) || ts.isElementAccessExpression(value)) {
-        const object = bindingOf(value.expression, following);
+        const object = bindingOf(value.expression);
 
         if ("unsure" in object) return object;
 
@@ -2723,7 +2627,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
           if (ts.isStringLiteralLike(index) || ts.isNumericLiteral(index)) member = index.text;
           else {
-            const indexed = bindingOf(index, following);
+            const indexed = bindingOf(index);
 
             if ("unsure" in indexed) return indexed;
 
@@ -2820,18 +2724,20 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
       return "no";
     };
     /**
-     * The tap judged: noted when the note, with the same key by its binding
-     * ({@link bindingOf}), runs before it on every path through the same
-     * function body ({@link dominates}). A key whose binding the scan cannot
-     * say is the same at both is not noted.
+     * The tap judged: noted when the note, with the same key as written and by
+     * its binding ({@link bindingOf}), runs before it on every path through the
+     * same function body ({@link dominates}). A key whose binding the scan
+     * cannot say is the same at both is not noted. Each condition is added to
+     * the text's, never put in its place (the file header's invariant).
      */
-    const judgeTap = (call: ts.CallExpression, source?: string): CameraKeyTap => {
+    const judgeTap = (call: ts.CallExpression): CameraKeyTap => {
       const body = functionOf(call);
       const key = keyText(call);
       const inBody = (note: ts.CallExpression): boolean => body !== undefined && functionOf(note) === body;
       const sameBody = notes.filter(inBody);
       const binding = keyBindingIn(call, body);
-      const sameKey = sameBody.filter((note) => {
+      const sameText = sameBody.filter((note) => keyText(note) === key);
+      const sameKey = sameText.filter((note) => {
         const noteBinding = keyBindingIn(note, body);
 
         return !("unsure" in binding) && !("unsure" in noteBinding) && noteBinding.id === binding.id;
@@ -2848,15 +2754,17 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
             ? impostor !== undefined
               ? `${detailOf(impostor)} is not the ${tapNote} exported by ${noteFile} (a member, a local function or another module's import)`
               : `no ${tapNote}(…) in the same function body`
-            : "unsure" in binding
-              ? `the scan cannot tell which key ${key} is at the tap and at ${tapNote}(…): ${binding.unsure}`
-              : sameKey.length === 0
-                ? `${tapNote}(…) there names another key than ${key}`
-                : verdicts.includes("looped")
-                  ? `${tapNote}(${key}) runs once, outside a loop that repeats the tap`
-                  : sameKey.some((note) => note.getStart() < call.getStart())
-                    ? `${tapNote}(${key}) does not run on every path to the tap (under a condition, a loop, a try or a short-circuit)`
-                    : `${tapNote}(${key}) comes after the tap`;
+            : sameText.length === 0
+              ? `${tapNote}(…) there names another key than ${key}`
+              : "unsure" in binding
+                ? `the scan cannot tell which key ${key} is at the tap and at ${tapNote}(…): ${binding.unsure}`
+                : sameKey.length === 0
+                  ? `${tapNote}(…) there names another key than ${key}, though written the same`
+                  : verdicts.includes("looped")
+                    ? `${tapNote}(${key}) runs once, outside a loop that repeats the tap`
+                    : sameKey.some((note) => note.getStart() < call.getStart())
+                      ? `${tapNote}(${key}) does not run on every path to the tap (under a condition, a loop, a try or a short-circuit)`
+                      : `${tapNote}(${key}) comes after the tap`;
       }
 
       return {
@@ -2866,188 +2774,25 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
         context: nearestDefName(call),
         noted,
         ...(why === undefined ? {} : { why }),
-        ...(source === undefined ? {} : { source }),
       };
     };
 
-    /** The key-sending calls by the nearest named function around each: one in a named function written inside another is the inner one's. */
-    const senderCallsIn = new Map<ts.Node, ts.CallExpression[]>();
+    /** The plumbing taps by `<folder>:<sender>`: an own-sender call inside a function named like the sender. */
+    const plumbingTaps = new Map<string, ts.CallExpression[]>();
 
     for (const call of calls) {
       const name = calleeName(call);
 
       if (name === undefined || !options.keySenders.has(name) || call.arguments[0] === undefined) continue;
 
-      for (let current = call.parent; current !== undefined; current = current.parent) {
-        if (defOf.has(current)) {
-          append(senderCallsIn, current, call);
-          break;
-        }
+      if (nearestDefName(call) === name && isOwnSender(call)) {
+        const key = `${folderOf(fileNameOf(call))}:${name}`;
+
+        append(plumbingTaps, key, call);
       }
     }
 
-    const folderOf = (file: string): string => file.slice(0, Math.max(0, file.lastIndexOf("/")));
-    /**
-     * Whether an object of the type `source` can be, or be a part of, one of
-     * the type `target`: each member both name fits. A member `target` names
-     * and `source` lacks takes nothing away, since a part (a literal spread
-     * into the io, an instance merged or cast into it) has the rest added
-     * where it is put together; a member of another type (another action's
-     * `action: "other"`) is what tells two shapes apart.
-     */
-    const fitsShape = (source: ts.Type, target: ts.Type): boolean =>
-      typeChecker.getPropertiesOfType(typeChecker.getNonNullableType(target)).every((member) => {
-        const own = source.getProperty(member.name);
-
-        return (
-          own === undefined ||
-          typeChecker.isTypeAssignableTo(typeChecker.getTypeOfSymbol(own), typeChecker.getTypeOfSymbol(member))
-        );
-      });
-    /**
-     * The functions that can stand behind a key-sending call on another
-     * object (`io.tapBinding(key)`), for a send in `folder` (#1805): every
-     * function of the call's name, and whatever the checker resolves the call
-     * to, whose class or object literal can stand behind the receiver's type.
-     * - In the send's own folder, where each action wires its dial io, that
-     *   is read widely ({@link fitsShape}): the io's plumbing and anything
-     *   that may be a part of it stand, and only a wrapper of another shape
-     *   (a member of the receiver's type, of another type) does not.
-     * - In any other folder it is read exactly: assignable to the receiver's
-     *   type ({@link canStandBehind}), or a literal with each member that
-     *   type names (the checker refuses a literal's excess member where it is
-     *   written, though handed on it is that type's). Such a one is judged,
-     *   and never answers for the send: see {@link tapsBehind}.
-     * A function a field or property of the name holds (`tapBinding:
-     * this.forward`) is judged by that field's or property's owner. Under
-     * type parameters, or behind `any`, every one stays; the receiver is
-     * read by its own type and by the type an assertion gives it.
-     */
-    const standingDefs = (call: ts.CallExpression, folder: string): readonly ts.SignatureDeclaration[] => {
-      const callee = unwrap(call.expression);
-      const inFolder = (node: ts.Node): boolean => folderOf(fileNameOf(node)) === folder;
-
-      if (!ts.isPropertyAccessExpression(callee)) return calleeDefs(call).filter(inFolder);
-
-      const name = callee.name.text;
-      const generic = inGenericContext(callee);
-      // `(io as Other).tapBinding(key)`: the object is what `io` was, and the member read is `Other`'s.
-      const receivers = [...new Set([callee.expression, unwrap(callee.expression)])].map((node) => {
-        const type = typeChecker.getTypeAtLocation(node);
-
-        return (type.flags & ts.TypeFlags.TypeParameter) !== 0
-          ? (typeChecker.getBaseConstraintOfType(type) ?? type)
-          : type;
-      });
-      const standsBehind = (holder: ts.Node | undefined): boolean => {
-        const owner = holder?.parent;
-
-        if (generic || holder === undefined || owner === undefined) return true;
-
-        if (receivers.some((receiver) => canStandBehind(holder, receiver))) return true;
-
-        if (!inFolder(holder)) {
-          if (!ts.isObjectLiteralExpression(owner)) return false;
-
-          const literal = typeChecker.getTypeAtLocation(owner);
-
-          return receivers.some((receiver) => {
-            const members = typeChecker.getPropertiesOfType(typeChecker.getNonNullableType(receiver));
-
-            return (
-              members.length > 0 &&
-              members.every(
-                (member) =>
-                  literal.getProperty(member.name) !== undefined || (member.flags & ts.SymbolFlags.Optional) !== 0,
-              ) &&
-              fitsShape(literal, receiver)
-            );
-          });
-        }
-
-        if (ts.isObjectLiteralExpression(owner)) {
-          const literal = typeChecker.getTypeAtLocation(owner);
-
-          return receivers.some((receiver) => fitsShape(literal, receiver));
-        }
-
-        if (ts.isClassDeclaration(owner) && owner.name !== undefined) {
-          const symbol = checker.getSymbolAtLocation(owner.name);
-          const instance = symbol === undefined ? undefined : typeChecker.getDeclaredTypeOfSymbol(symbol);
-
-          return instance === undefined || receivers.some((receiver) => fitsShape(instance, receiver));
-        }
-
-        return false;
-      };
-      const held = new Set(aliasesNamed(name).filter(standsBehind).flatMap(aliasDefs));
-      const candidates = new Set([...calleeDefs(call), ...membersNamed(name), ...held]);
-
-      return [...candidates].filter((def) => held.has(def) || standsBehind(holderOf(def)));
-    };
-
-    /**
-     * The taps a key-sending call on another object reaches (#1805): each
-     * function that can stand behind it ({@link standingDefs}) is plumbing,
-     * and every key-sending call in it is either a tap on the action's own
-     * sender, or a call on another object, followed in turn. Each tap comes
-     * with the way to it, the plumbing calls between, as `<file>:<line>`. A
-     * plumbing call nothing scanned stands behind, and a function that can
-     * stand behind one and makes no key-sending call, are kept apart from
-     * the taps: one route reaching a noted tap says nothing of those. Only a
-     * tap in the send's own folder answers for the send: one in another
-     * folder is judged, and the send without one of its own is reported.
-     */
-    const tapsBehind = (
-      send: ts.CallExpression,
-    ): {
-      readonly taps: readonly { call: ts.CallExpression; via: readonly string[] }[];
-      /** The plumbing calls nothing scanned stands behind: a route whose tap, if any, is out of sight. */
-      readonly unfollowed: readonly { call: ts.CallExpression; via: readonly string[] }[];
-      /**
-       * The functions that can stand behind a call on the way and make no
-       * key-sending call: where such a one hands the key (a helper that is
-       * no key sender, a callback from outside the scanned files) is out of
-       * sight, and so is its tap, if any.
-       */
-      readonly silent: readonly { def: ts.SignatureDeclaration; behind: ts.CallExpression; via: readonly string[] }[];
-      readonly through: string[];
-    } => {
-      const taps: { call: ts.CallExpression; via: readonly string[] }[] = [];
-      const unfollowed: { call: ts.CallExpression; via: readonly string[] }[] = [];
-      const silent: { def: ts.SignatureDeclaration; behind: ts.CallExpression; via: readonly string[] }[] = [];
-      const through: string[] = [];
-      const followed = new Set<ts.Node>();
-      const folder = folderOf(fileNameOf(send));
-      const follow = (call: ts.CallExpression, via: readonly string[]): void => {
-        const defs = standingDefs(call, folder);
-
-        if (defs.length === 0 && call !== send) unfollowed.push({ call, via: via.slice(0, -1) });
-
-        for (const def of defs) {
-          if (followed.has(def)) continue;
-
-          followed.add(def);
-          through.push(locationOf(def));
-
-          const inners = senderCallsIn.get(def) ?? [];
-
-          if (inners.length === 0) silent.push({ def, behind: call, via });
-
-          for (const inner of inners) {
-            if (isOwnSender(inner)) taps.push({ call: inner, via });
-            else follow(inner, [...via, locationOf(inner)]);
-          }
-        }
-      };
-
-      follow(send, [locationOf(send)]);
-
-      return { taps, unfollowed, silent, through };
-    };
-
     const judged = new Set<ts.CallExpression>();
-    const reportedSilent = new Set<ts.Node>();
 
     for (const call of calls) {
       const name = calleeName(call);
@@ -3063,66 +2808,25 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
         continue;
       }
 
-      const { taps, unfollowed, silent, through } = tapsBehind(call);
+      const folder = folderOf(fileNameOf(call));
+      const plumbing = plumbingTaps.get(`${folder}:${name}`) ?? [];
 
-      const sendFolder = folderOf(fileNameOf(call));
-      const ownTaps = taps.filter((tap) => folderOf(fileNameOf(tap.call)) === sendFolder);
-
-      for (const tap of ownTaps.length === 0 ? taps : []) {
-        if (!judged.has(tap.call)) keyTaps.push(judgeTap(tap.call, tap.via.join(" → ")));
-
-        judged.add(tap.call);
-      }
-
-      if (ownTaps.length === 0) {
-        const callee = unwrap(call.expression);
-        const followedThrough = through.length === 0 ? "" : ` (followed through ${through.join(", ")})`;
-
+      if (plumbing.length === 0) {
         keyTaps.push({
           file: fileNameOf(call),
           line: lineOf(call.getSourceFile(), call),
           detail: detailOf(call),
           context: nearestDefName(call),
           noted: false,
-          why: `nothing in ${sendFolder || "(root)"} that can stand behind ${textOf(callee)} taps a key on the action's own sender${followedThrough}, so the note cannot be checked`,
+          why: `no ${name} plumbing in ${folder || "(root)"} that taps the key on the action's own sender, so the note cannot be checked`,
         });
         continue;
       }
 
-      for (const tap of taps) {
-        if (!judged.has(tap.call)) keyTaps.push(judgeTap(tap.call, tap.via.join(" → ")));
+      for (const tap of plumbing) {
+        if (!judged.has(tap)) keyTaps.push(judgeTap(tap));
 
-        judged.add(tap.call);
-      }
-
-      // Another route reached a tap, and this one hands the key where the scan cannot follow: reported, never passed.
-      for (const lost of unfollowed) {
-        if (judged.has(lost.call)) continue;
-
-        judged.add(lost.call);
-        keyTaps.push({
-          file: fileNameOf(lost.call),
-          line: lineOf(lost.call.getSourceFile(), lost.call),
-          detail: detailOf(lost.call),
-          context: nearestDefName(lost.call),
-          noted: false,
-          why: `nothing that can stand behind ${textOf(unwrap(lost.call.expression))} taps a key on the action's own sender (reached from ${lost.via.join(" → ")}), so the note cannot be checked`,
-        });
-      }
-
-      // Likewise a function that can stand behind a call on the way and hands the key to no key sender.
-      for (const lost of silent) {
-        if (reportedSilent.has(lost.def)) continue;
-
-        reportedSilent.add(lost.def);
-        keyTaps.push({
-          file: fileNameOf(lost.def),
-          line: lineOf(lost.def.getSourceFile(), lost.def),
-          detail: textOf(lost.def).split("\n")[0].slice(0, 80),
-          context: defOf.get(lost.def)?.name ?? nearestDefName(lost.def),
-          noted: false,
-          why: `it can stand behind ${textOf(unwrap(lost.behind.expression))} and hands the key to no key sender (reached from ${lost.via.join(" → ")}), so the note cannot be checked`,
-        });
+        judged.add(tap);
       }
     }
 
