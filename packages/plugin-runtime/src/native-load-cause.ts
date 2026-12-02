@@ -57,8 +57,8 @@ const APPLICATION_CONTROL_CODE = /\berror: 4551\b/;
  * a localized Win32 text — so a text it can read as another failure never
  * reaches it, and keeps #1373's "reinstall" banner:
  *
- * - Node's own messages, always English: the file is missing, or built for
- *   another Node.
+ * - Node's own messages, always English ({@link PATH_BEARING_FAILURES}): the
+ *   file is missing, or built for another Node.
  * - The English Win32 texts of the other usual DLL-load failures (126 a missing
  *   dependency such as the VC++ runtime, 127, 193, 216, 1114, 5). libuv asked
  *   for English first, so an English text proves a 4551 would have been
@@ -66,17 +66,26 @@ const APPLICATION_CONTROL_CODE = /\berror: 4551\b/;
  * - libuv's bare-code fallback for any code but 4551.
  */
 const OTHER_FAILURE_MESSAGES: readonly RegExp[] = [
-  /^Cannot find module\b/,
-  /was compiled against a different Node\.js version/,
-  /Module did not self-register/,
   /The specified module could not be found/i,
   /The specified procedure could not be found/i,
-  /is not a valid Win32 application/i,
   /is not compatible with the version of Windows/i,
   /A dynamic link library \(DLL\) initialization routine failed/i,
   /Access is denied/i,
 ];
 const OTHER_FAILURE_CODE = /\berror: (?!4551\b)\d+\b/;
+
+/**
+ * The other failures whose text holds the file's path: Node's own, and 193. A
+ * folder may be named anything, the block's own sentence included, so these are
+ * read before it. A block's message is its sentence alone, with the path on a
+ * line of its own, so it is never one of them.
+ */
+const PATH_BEARING_FAILURES: readonly RegExp[] = [
+  /^Cannot find module\b/,
+  /was compiled against a different Node\.js version/,
+  /Module did not self-register/,
+  /is not a valid Win32 application/i,
+];
 
 /**
  * Words that mark a line as English: whole words, any case. Common enough that
@@ -130,6 +139,8 @@ function withoutPathLines(error: string): string {
 /** The cause the text alone decides, or `undefined` when it takes Smart App Control's state. */
 export function textCause(error: string): NativeLoadFailureCause | undefined {
   const message = withoutPathLines(error);
+
+  if (PATH_BEARING_FAILURES.some((re) => re.test(message))) return "other";
 
   if (namesApplicationControl(message)) return "application-control";
 

@@ -150,6 +150,26 @@ describe("classifyNativeLoadFailure (#1694)", () => {
     expect(classifyNativeLoadFailure(error, "not-enforcing")).toBe("other");
   });
 
+  // Four messages carry the path inside their text, where it cannot be cut off as a line.
+  it.each([
+    ["Node's missing file", (p: string) => `Cannot find module '${p}'\nRequire stack:\n- ${p}`],
+    ["a wrong Node build", (p: string) => `The module '${p}'\nwas compiled against a different Node.js version.`],
+    ["Node's self-register message", (p: string) => `Module did not self-register: '${p}'.`],
+    ["a wrong-architecture file (193)", (p: string) => `${p} is not a valid Win32 application.\r\n${p}`],
+  ])("never reads a block out of the path inside %s", (_name, message) => {
+    const folder = "\\\\?\\C:\\An Application Control policy has blocked this file\\x.node";
+
+    expect(textCause(message(folder))).toBe("other");
+  });
+
+  it("still reads a block whose appended path names another failure", () => {
+    expect(
+      textCause(
+        "An Application Control policy has blocked this file.\r\n\\\\?\\C:\\Module did not self-register\\is not a valid Win32 application\\x.node",
+      ),
+    ).toBe("application-control");
+  });
+
   it("still reads a message's later lines that are not a path", () => {
     expect(
       textCause(
