@@ -21,7 +21,7 @@ export const MAX_INSTALL_REPORTS = 8;
 /** The most session reports one envelope carries, and the client's queue cap. */
 export const MAX_SESSION_REPORTS = 100;
 
-/** The endpoint's body cap: a larger body is refused with `413` before it is parsed. */
+/** The endpoint's body cap: its handler refuses a larger body with `413` before it parses it. */
 export const MAX_ENVELOPE_BYTES = 256 * 1024;
 
 /**

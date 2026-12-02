@@ -603,6 +603,44 @@ describe("consent and the install id (§5.1, §6.1)", () => {
     expect(next.file().installId).toBe(ID_A);
   });
 
+  it("an off whose usage file cannot be written is remembered until it can, so an on again never keeps the old id", async () => {
+    const control = { failing: true };
+    const base = createMemorySettingsStore(stateFile({ installId: ID_A }));
+    const h = harness({ settings: ON, store: { ...base, flushSync: () => !control.failing } });
+
+    await h.start();
+    h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: false });
+    h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: true });
+    expect(h.settings.values[USAGE_DATA_OPT_OUT_PENDING_KEY]).toBe(true);
+
+    // A kill here: the next start reads the file as it was, and the marker.
+    const next = harness({
+      settings: { ...h.settings.values },
+      file: { installId: ID_A, queue: { installReports: [aSealedReport(YESTERDAY, ID_A)], sessionReports: [] } },
+    });
+
+    await next.start();
+    expect(next.file().installId).not.toBe(ID_A);
+    expect(next.file().queue.installReports).toEqual([]);
+    expect(next.file().retiredIds.map((entry) => entry.id)).toEqual([ID_A]);
+
+    // Or the file can be written again: the marker goes, and the new id is kept.
+    h.scheduler.advance(MINUTE_MS);
+    expect(h.settings.values[USAGE_DATA_OPT_OUT_PENDING_KEY]).toBe(true);
+    control.failing = false;
+    h.scheduler.advance(MINUTE_MS);
+    expect(USAGE_DATA_OPT_OUT_PENDING_KEY in h.settings.values).toBe(false);
+  });
+
+  it("an off whose usage file is written leaves no marker", async () => {
+    const h = harness({ settings: ON, file: { installId: ID_A } });
+
+    await h.start();
+    h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: false });
+
+    expect(h.settings.writes.some((w) => "update" in w && USAGE_DATA_OPT_OUT_PENDING_KEY in w.update)).toBe(false);
+  });
+
   it("the pending opt-out stays until the state with it applied is on disk", async () => {
     const store = { ...createMemorySettingsStore(stateFile({ installId: ID_A })), flushSync: () => false };
     const h = harness({ settings: { ...ON, [USAGE_DATA_OPT_OUT_PENDING_KEY]: true }, store });
@@ -2535,13 +2573,19 @@ describe("preview (§6.2)", () => {
     it("never rejects: a source that throws leaves the status and what was last sent", async () => {
       const h = await collecting();
 
+      await h.firstCheck();
       h.sources.classifyVoice = () => {
         throw new Error("no voice");
       };
 
       const preview = await h.usage.service.preview();
 
-      expect(preview).toMatchObject({ status: { state: "collecting" }, nextSend: null, today: null });
+      expect(preview).toMatchObject({
+        status: { state: "collecting", lastSentDate: TODAY },
+        nextSend: null,
+        today: null,
+        lastSent: { date: TODAY },
+      });
     });
 
     it("two previews with nothing changed in between seal and pack once", async () => {

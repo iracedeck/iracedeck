@@ -440,7 +440,7 @@ class Service implements UsageDataService {
 
       this.phase = "inactive";
       this.logger.debug(
-        "Usage data: the global settings could not be read; inactive for this run, usage file untouched",
+        "Usage data: the global settings could not be read; inactive for this run, usage file not written",
       );
 
       return;
@@ -524,8 +524,13 @@ class Service implements UsageDataService {
 
     // The marker of an opt-out just applied goes only once the state without
     // the collected data is on disk; until then the next start applies it again.
-    if (this.settings.read()[USAGE_DATA_OPT_OUT_PENDING_KEY] === undefined) this.persist();
-    else if (this.landState()) this.settings.remove([USAGE_DATA_OPT_OUT_PENDING_KEY]);
+    if (this.optOutPending()) this.landState();
+    else this.persist();
+  }
+
+  /** Whether an opt-out is recorded whose state is not known to be on disk. */
+  private optOutPending(): boolean {
+    return this.settings.read()[USAGE_DATA_OPT_OUT_PENDING_KEY] !== undefined;
   }
 
   /**
@@ -612,7 +617,7 @@ class Service implements UsageDataService {
     // earlier run that could not read the file) is applied first, to the state
     // as loaded: the id and everything collected under it go, and an opt-in
     // since then starts afresh below with a new id.
-    if (settings[USAGE_DATA_OPT_OUT_PENDING_KEY] !== undefined && this.hasCollectedState()) {
+    if (this.optOutPending() && this.hasCollectedState()) {
       this.logger.debug("Usage data: switched off before the usage file was read; that opt-out is applied first");
       this.applyOptOut();
     }
@@ -717,6 +722,9 @@ class Service implements UsageDataService {
   private minute(): void {
     try {
       if (!this.collecting()) return;
+
+      // The opt-out this run could not write yet.
+      if (this.optOutPending()) this.landState();
 
       const hadSession = this.capture.openSession !== null;
 
@@ -845,7 +853,11 @@ class Service implements UsageDataService {
   private optOut(): void {
     this.applyOptOut();
     this.logger.debug("Usage data: switched off; today's counts, the open session and the queue are dropped");
-    this.persist();
+
+    // A usage file that cannot be written still holds the old id and its queue.
+    // Switched on again before it can, the toggle alone would not tell the next
+    // start of this off: the settings remember it until the file is written.
+    if (!this.landState()) this.settings.update({ [USAGE_DATA_OPT_OUT_PENDING_KEY]: true });
   }
 
   /** Stop counting at once; drop today, the open session, the queue and the traits; retire the id. */
@@ -1391,13 +1403,17 @@ class Service implements UsageDataService {
    * went through and its synchronous flush reported the write landed (the
    * file store catches a failed write and answers `false`; a throw counts as
    * a failure too). Never throws. What an erase request waits for (see
-   * {@link erase}).
+   * {@link erase}), and what ends a pending opt-out, whose state it wrote.
    */
   private landState(): boolean {
     if (!this.persist() || this.store === null) return false;
 
     try {
-      if (this.store.flushSync()) return true;
+      if (this.store.flushSync()) {
+        if (this.optOutPending()) this.settings.remove([USAGE_DATA_OPT_OUT_PENDING_KEY]);
+
+        return true;
+      }
 
       this.logger.debug("Usage data: writing the usage file failed");
 

@@ -22,7 +22,7 @@ Opt-in usage data: a pseudonymous daily install report and an anonymous report p
 No stored row of one kind can be joined to a row of the other (spec §1). It is held by the shapes, not by review:
 
 - **The session report holds only what was raced**: no ID of any kind, no plugin version, no time finer than the ISO week, and **no press, dial or callout count**. Usage counts go to the install report only, keyed by the session length key; nothing is ever counted into a session.
-- **The install report names no track, car or event type at any depth**, and no individual session.
+- **The install report names no track, car or event type at any depth**, and no individual session. The one exception is the aggregate `traits`: the usual event type over 28 days.
 - **The endpoint keeps nothing that links them**: the address only as a salted in-memory hash, session rows built from the session report alone, shuffled and written apart from the install rows, no request id, no timestamp column.
 
 Tests walk both schemas and the DDL for this. A field that breaks it is a design change that needs a spec, never a schema edit.

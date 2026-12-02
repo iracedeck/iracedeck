@@ -68,7 +68,7 @@ export type FirstRunDecision = "open" | "record-silently" | "defer" | "skip";
  * - `open-failed` — a fresh install whose window could not be opened; nothing written.
  * - `opened` — Getting Started opened, then `_firstRunVersion` and `_lastSeenVersion` written.
  *
- * Only `opened` means the user was shown the page, which is what the
+ * Only `opened` means the page was opened, as far as the browser or host reports, which is what the
  * store-ready step needs to know to stamp the usage-data asked marker: a fresh
  * install's Getting Started block is its usage-data ask (#1814, spec §6.1).
  */
@@ -135,7 +135,7 @@ export function resolveFirstRunDecision(params: {
  *
  * @returns what it did ({@link FirstRunResult}): `consumed` tells the caller
  *   whether to skip its changelog check, and an `opened` outcome that the user
- *   was shown the page.
+ *   was shown the page, as far as the browser or host reports.
  */
 export async function runFirstRunCheck(opts: {
   currentVersion: string;

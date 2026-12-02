@@ -63,7 +63,8 @@ export interface SettingsStore {
    * Also for a caller that must know its state is on disk before it acts
    * (the usage data erase, #1814): `true` when nothing was pending or the
    * write landed, `false` when it failed. After `true` no older async write
-   * replaces what landed; after `false` the state stays pending and is retried
+   * replaces what landed, and one whose rename was already under way is written
+   * over again; after `false` the state stays pending and is retried
    * like any failed save. A shutdown caller may ignore the answer.
    */
   flushSync(): boolean;
