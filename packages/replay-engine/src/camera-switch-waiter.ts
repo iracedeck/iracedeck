@@ -397,17 +397,13 @@ function isUnderWay(options: CameraSwitchOptions): boolean {
   return !hasLeftReplay() && (jumpsOf(options).isUnderWay() || isHeld(yieldsOf(options)));
 }
 
-/** The longest a switch of this kind waits in all, from the start of its wait. */
-function maxWaitOf(yields: boolean): number {
-  return yields ? YIELDING_SWITCH_MAX_WAIT_MS : REPLAY_JUMP_MAX_WAIT_MS;
-}
-
 /**
  * Waits until nothing a switch waits for is under way: the plugin's holds
  * end, then the jumps settle, and again while a hold has begun meanwhile.
- * Bounded overall by `deadline` on the engine clock ({@link maxWaitOf} from
- * the start of the wait), each wait for the jumps inside it by
- * `REPLAY_JUMP_MAX_WAIT_MS` still; both only give up: every end is a read.
+ * Bounded overall by `REPLAY_JUMP_MAX_WAIT_MS` from the start, or for a
+ * yielding switch by {@link YIELDING_SWITCH_MAX_WAIT_MS}, each wait for the
+ * jumps inside it by `REPLAY_JUMP_MAX_WAIT_MS` still; both only give up:
+ * every end is a read.
  *
  * Ends early, `orphaned`, once `isCurrent()` is false: the wait was ended
  * under it (a switch that does not yield replacing a yielding one, a lap
@@ -422,8 +418,8 @@ async function waitUntilQuiet(
   jumps: CameraSwitchJumps,
   yields: boolean,
   isCurrent: () => boolean,
-  deadline: number,
 ): Promise<ReplaySettledOutcome | "orphaned"> {
+  const deadline = now() + (yields ? YIELDING_SWITCH_MAX_WAIT_MS : REPLAY_JUMP_MAX_WAIT_MS);
   const left = (): number => Math.max(0, deadline - now());
   const held = (): boolean => isHeld(yields);
 
@@ -494,37 +490,12 @@ async function send(request: CameraSwitchRequest): Promise<void> {
   }
 }
 
-/**
- * Waits for the jump under way, then makes whatever switch is waiting by then — or drops it.
- *
- * The wait reads the holds clear as its last step, but this resumes a
- * microtask after it, so the holds are read once more before the switch is
- * taken to go out (#1805). From that read to the send nothing awaits. A hold
- * found taken there is waited for as any hold that begins while a switch
- * waits: again, in the same wait and under the same ceiling, so a switch
- * asked for meanwhile still folds into it and a lap press still drops or
- * keeps it as it would mid-wait.
- */
+/** Waits for the jump under way, then makes whatever switch is waiting by then — or drops it. */
 async function switchWhenJumpsSettle(starter: CameraSwitchOptions, generation: number): Promise<void> {
-  const jumps = jumpsOf(starter);
-  const yields = yieldsOf(starter);
-  const isCurrent = (): boolean => waitGeneration === generation;
   let outcome: ReplaySettledOutcome | "orphaned";
 
   try {
-    // Read inside the try, as the wait's own reads are: a clock that throws fails the wait.
-    const deadline = now() + maxWaitOf(yields);
-
-    outcome = await waitUntilQuiet(jumps, yields, isCurrent, deadline);
-
-    while (outcome === "settled" && isCurrent() && isHeld(yields)) {
-      const { options } = waiting ?? { options: starter };
-
-      loggerOf(options).debug(
-        `${options.label}: the ${options.name} switch waits again, the replay was held again as it was going out`,
-      );
-      outcome = await waitUntilQuiet(jumps, yields, isCurrent, deadline);
-    }
+    outcome = await waitUntilQuiet(jumpsOf(starter), yieldsOf(starter), () => waitGeneration === generation);
   } catch (error) {
     // A wait that failed sends nothing, and leaves no switch waiting: the
     // next one asked for is one of its own.
