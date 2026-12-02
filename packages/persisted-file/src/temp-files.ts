@@ -38,14 +38,31 @@ function parseTempName(name: string): { file: string; pid: number; variant: Temp
  * `path`; on any failure unlink the temp (best effort) and rethrow. A reader
  * never sees a partial file. Uses `node:fs/promises` (the "plain" temp), for a
  * write that must not block the main thread.
+ *
+ * `shouldReplace` is asked once the temp is written: on `false` the temp is
+ * removed and the file left as it is, for a write overtaken meanwhile. Answers
+ * whether the file was replaced.
  */
-export async function writeFileAtomic(path: string, text: string, options: { pid?: number }): Promise<void> {
+export async function writeFileAtomic(
+  path: string,
+  text: string,
+  options: { pid?: number; shouldReplace?: () => boolean },
+): Promise<boolean> {
   const tmp = tempPathFor(path, options.pid ?? process.pid, "plain");
 
   try {
     await mkdir(dirname(path), { recursive: true });
     await writeFile(tmp, text, "utf-8");
+
+    if (options.shouldReplace?.() === false) {
+      await unlink(tmp);
+
+      return false;
+    }
+
     await rename(tmp, path);
+
+    return true;
   } catch (error: unknown) {
     // Never leave a half-written temp file behind for the user to find.
     await unlink(tmp).catch(() => undefined);
