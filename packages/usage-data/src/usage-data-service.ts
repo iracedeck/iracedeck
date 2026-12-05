@@ -330,6 +330,7 @@ class Service implements UsageDataService {
   /** When the state was last written, on the {@link elapsed} clock. */
   private lastPersistAt = 0;
   private loggedNoEndpoint = false;
+  private loggedIgnoredOverride = false;
   /** The last collecting preview and what it was built from (see {@link preview}). */
   private previewCache: { readonly key: PreviewKey; readonly preview: UsageDataPreview } | null = null;
   /**
@@ -1052,6 +1053,8 @@ class Service implements UsageDataService {
         return;
       }
 
+      this.noteIgnoredOverride();
+
       // A cap pass first: an item whose date or week has left the endpoint's
       // window since it was queued would only be skipped there.
       this.state.queue = applyQueueCaps(this.state.queue, this.today());
@@ -1227,6 +1230,14 @@ class Service implements UsageDataService {
    * batch stays pending for the next check, and the answer is false: nothing
    * else is sent this time. True otherwise, whatever the erase's outcome.
    */
+  /** One debug line per run when a release build's environment set an endpoint it does not read. */
+  private noteIgnoredOverride(): void {
+    if (this.endpoint.kind !== "endpoint" || this.endpoint.ignored === undefined || this.loggedIgnoredOverride) return;
+
+    this.loggedIgnoredOverride = true;
+    this.logger.debug(`Usage data: ${this.endpoint.ignored}; sending to ${this.endpoint.endpoint.report}`);
+  }
+
   private async sendPendingErase(): Promise<boolean> {
     while (this.state.pendingErase.length > 0) {
       if (this.stopped) {
@@ -1240,6 +1251,8 @@ class Service implements UsageDataService {
 
         return true;
       }
+
+      this.noteIgnoredOverride();
 
       if (!this.landState()) {
         this.logger.debug(ERASE_NOT_WRITTEN);

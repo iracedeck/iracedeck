@@ -34,18 +34,38 @@ describe("the endpoint URLs", () => {
   });
 
   it.each(["http://127.0.0.1:5760", "http://127.0.0.1:5760/", " http://127.0.0.1:5760/ "])(
-    "the override %j is an origin with the two paths appended, for any build",
+    "a development build reads the override %j as an origin with the two paths appended",
     (override) => {
-      const expected = {
+      expect(resolveUsageEndpoint("3.11.0-dev.0", { [USAGE_ENDPOINT_ENV]: override })).toEqual({
         kind: "endpoint",
         endpoint: {
           report: "http://127.0.0.1:5760/api/usage/report",
           erase: "http://127.0.0.1:5760/api/usage/erase",
         },
-      };
+      });
+    },
+  );
 
-      expect(resolveUsageEndpoint("3.11.0-dev.0", { [USAGE_ENDPOINT_ENV]: override })).toEqual(expected);
-      expect(resolveUsageEndpoint("3.11.0", { [USAGE_ENDPOINT_ENV]: override })).toEqual(expected);
+  it.each(["3.11.0", "3.11.0-rc.1"])(
+    "a %s build ignores the override and posts to iracedeck.com, saying why",
+    (version) => {
+      for (const override of ["http://127.0.0.1:5760", "https://usage.example.test", "not a url"]) {
+        expect(resolveUsageEndpoint(version, { [USAGE_ENDPOINT_ENV]: override })).toEqual({
+          kind: "endpoint",
+          endpoint: endpointAt(DEFAULT_USAGE_ORIGIN),
+          ignored: `${USAGE_ENDPOINT_ENV} is read only by a development build`,
+        });
+      }
+
+      // Control: with no override (or a blank one) there is nothing to say.
+      expect(resolveUsageEndpoint(version, {})).toEqual({
+        kind: "endpoint",
+        endpoint: endpointAt(DEFAULT_USAGE_ORIGIN),
+      });
+      expect(resolveUsageEndpoint(version, { [USAGE_ENDPOINT_ENV]: " " })).toEqual({
+        kind: "endpoint",
+        endpoint: endpointAt(DEFAULT_USAGE_ORIGIN),
+      });
     },
   );
 
@@ -59,9 +79,9 @@ describe("the endpoint URLs", () => {
     "http://user:pw@127.0.0.1:5760",
     "file:///C:/x",
     "not a url",
-  ])("refuses the override %j, and then posts nowhere, even from a release build", (override) => {
+  ])("refuses the override %j, and then a development build posts nowhere", (override) => {
     expect(parseEndpointOrigin(override)).toBeNull();
-    expect(resolveUsageEndpoint("3.11.0", { [USAGE_ENDPOINT_ENV]: override })).toMatchObject({ kind: "none" });
+    expect(resolveUsageEndpoint("3.11.0-dev.0", { [USAGE_ENDPOINT_ENV]: override })).toMatchObject({ kind: "none" });
   });
 
   it("an https origin with a port is kept as given", () => {

@@ -1200,8 +1200,11 @@ describe("sending (§5.6)", () => {
     expect(h.fetch.requests.map((r) => r.url)).toEqual(["http://127.0.0.1:5760/api/usage/report"]);
   });
 
-  it("an override that is no origin sends nothing, with one debug line", async () => {
-    const h = await withQueuedDay({ env: { [USAGE_ENDPOINT_ENV]: "http://127.0.0.1:5760/api/usage" } });
+  it("an override that is no origin sends nothing from a development build, with one debug line", async () => {
+    const h = await withQueuedDay({
+      version: "3.11.0-dev.0",
+      env: { [USAGE_ENDPOINT_ENV]: "http://127.0.0.1:5760/api/usage" },
+    });
 
     await h.firstCheck();
     await h.advance(DAY_MS);
@@ -1209,6 +1212,20 @@ describe("sending (§5.6)", () => {
     expect(h.fetch.requests).toHaveLength(0);
     expect(h.lines.filter((line) => line.includes("not an http(s) origin"))).toHaveLength(1);
   });
+
+  it.each(["3.11.0", "3.11.0-rc.1"])(
+    "a %s build ignores the override and sends to iracedeck.com, with one debug line",
+    async (version) => {
+      const h = await withQueuedDay({ version, env: { [USAGE_ENDPOINT_ENV]: "http://127.0.0.1:5760/" } });
+
+      await h.firstCheck();
+      await h.advance(DAY_MS);
+
+      expect(h.fetch.requests.length).toBeGreaterThan(0);
+      expect(h.fetch.requests.every((r) => r.url === "https://iracedeck.com/api/usage/report")).toBe(true);
+      expect(h.lines.filter((line) => line.includes("read only by a development build"))).toHaveLength(1);
+    },
+  );
 
   it("a next send found more than a day ahead (a clock that ran fast) is due", async () => {
     const far = harness({

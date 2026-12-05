@@ -3,11 +3,15 @@
  * envelope and an erase request, each one `POST` of JSON to the endpoint.
  *
  * - **Where.** `https://iracedeck.com/api/usage/report` and `/erase`. A
- *   development build (a `-dev` version) has no endpoint unless
- *   `IRACEDECK_USAGE_ENDPOINT` names another origin (`http://127.0.0.1:5760`,
- *   the endpoint's dev server), whose `/api/usage/…` paths are then used, by
- *   any build. An override that is not a bare `http(s)` origin is refused
- *   with one debug line and nothing is sent.
+ *   development build (a `-dev` version, `isDevVersion`) has no endpoint
+ *   unless `IRACEDECK_USAGE_ENDPOINT` names another origin
+ *   (`http://127.0.0.1:5760`, the endpoint's dev server), whose
+ *   `/api/usage/…` paths are then used; an override that is not a bare
+ *   `http(s)` origin is refused with one debug line and nothing is sent. Only
+ *   a development build reads the override: a release or release-candidate
+ *   build always posts to iracedeck.com, whatever its environment, so the
+ *   Privacy page's account of where reports go holds on every user's
+ *   computer (one debug line names an override it ignored).
  * - **How.** `fetch` (injected) with a 20-second deadline
  *   ({@link SEND_TIMEOUT_MS}, `abortAfter`), no cookies
  *   (`credentials: "omit"`), no redirect followed (`redirect: "error"`: a
@@ -46,9 +50,13 @@ export interface UsageEndpoint {
   readonly erase: string;
 }
 
-/** Where a build sends, or why it sends nowhere. */
+/**
+ * Where a build sends, or why it sends nowhere. `ignored` says why an
+ * override the environment set was not used (a release build's).
+ */
 export type EndpointResolution =
-  { readonly kind: "endpoint"; readonly endpoint: UsageEndpoint } | { readonly kind: "none"; readonly reason: string };
+  | { readonly kind: "endpoint"; readonly endpoint: UsageEndpoint; readonly ignored?: string }
+  | { readonly kind: "none"; readonly reason: string };
 
 /**
  * The origin of `value` when it is a bare `http(s)` origin (a trailing slash
@@ -81,31 +89,37 @@ export function endpointAt(origin: string): UsageEndpoint {
 }
 
 /**
- * Where a build of `version` sends, given the environment: the override's
- * origin when set and valid, nowhere when set and invalid, nowhere for a
- * development build without one, the default otherwise.
+ * Where a build of `version` sends, given the environment. A release or
+ * release-candidate build: the default, always, the override ignored. A
+ * development build: the override's origin when set and valid, nowhere when
+ * set and invalid or not set.
  */
 export function resolveUsageEndpoint(
   version: string,
   env: Readonly<Record<string, string | undefined>>,
 ): EndpointResolution {
   const override = env[USAGE_ENDPOINT_ENV];
+  const overridden = override !== undefined && override.trim() !== "";
 
-  if (override !== undefined && override.trim() !== "") {
-    const origin = parseEndpointOrigin(override);
+  if (!isDevVersion(version)) {
+    const endpoint = endpointAt(DEFAULT_USAGE_ORIGIN);
 
-    if (origin === null) {
-      return { kind: "none", reason: `${USAGE_ENDPOINT_ENV} is not an http(s) origin` };
-    }
-
-    return { kind: "endpoint", endpoint: endpointAt(origin) };
+    return overridden
+      ? { kind: "endpoint", endpoint, ignored: `${USAGE_ENDPOINT_ENV} is read only by a development build` }
+      : { kind: "endpoint", endpoint };
   }
 
-  if (isDevVersion(version)) {
+  if (!overridden) {
     return { kind: "none", reason: `a development build sends only when ${USAGE_ENDPOINT_ENV} names an endpoint` };
   }
 
-  return { kind: "endpoint", endpoint: endpointAt(DEFAULT_USAGE_ORIGIN) };
+  const origin = parseEndpointOrigin(override);
+
+  if (origin === null) {
+    return { kind: "none", reason: `${USAGE_ENDPOINT_ENV} is not an http(s) origin` };
+  }
+
+  return { kind: "endpoint", endpoint: endpointAt(origin) };
 }
 
 /** How a request ended. */
