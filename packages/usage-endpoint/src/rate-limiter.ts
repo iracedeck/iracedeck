@@ -10,7 +10,9 @@
  * they bound cost and noise, they never authenticate.
  *
  * The client key is a salted hash ({@link createClientKeyHasher}); the
- * limiter holds it only until its hour ends and never writes it anywhere.
+ * limiter holds it in memory only, never writes it anywhere, and drops it
+ * once its hour has ended: a later request's sweep removes the expired key,
+ * or the instance stops.
  * Both maps are swept of expired windows and capped at
  * {@link RATE_LIMITS.maxTrackedKeys}: when a map is full of live windows, a
  * new key evicts the oldest window rather than growing the instance's memory
