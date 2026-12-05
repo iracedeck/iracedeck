@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
-import { SessionReportV1Schema } from "./session-report.js";
+import { SessionReportV1Schema, SessionTrackSchema } from "./session-report.js";
 import { leafKeys, plainObjectsIn, schemaKeyPaths, validSessionReport } from "./test-fixtures.js";
 
 const parses = (report: unknown): boolean => SessionReportV1Schema.safeParse(report).success;
@@ -22,6 +23,38 @@ describe("SessionReportV1Schema", () => {
 
   it.each(["presses", "dialTicks", "callouts"])("refuses a session report carrying %s", (field) => {
     expect(parses(withField(field, []))).toBe(false);
+  });
+
+  describe("every key path, nested ones included", () => {
+    const EXPECTED_PATHS = [
+      "week",
+      "sim",
+      "eventType",
+      "kind",
+      "team",
+      "scheduled",
+      "driven",
+      "track",
+      "track.id",
+      "track.name",
+      "track.config",
+      "car",
+      "car.id",
+      "carClass",
+    ].sort();
+
+    it("holds exactly the 14 raced paths", () => {
+      expect(schemaKeyPaths(SessionReportV1Schema).sort()).toEqual(EXPECTED_PATHS);
+    });
+
+    it("fails the same comparison for a schema with a planted nested field (control)", () => {
+      const planted = SessionReportV1Schema.extend({
+        track: SessionTrackSchema.extend({ requestId: z.string() }),
+      });
+
+      expect(schemaKeyPaths(planted).sort()).not.toEqual(EXPECTED_PATHS);
+      expect(schemaKeyPaths(planted)).toContain("track.requestId");
+    });
   });
 
   it("holds no count, id or version field at any depth", () => {
