@@ -426,7 +426,7 @@ What the page covers, in this order (the wording is drafted and approved with th
 4. Where and how long: Google Cloud in the EU; reports deleted after 24 months; the IP address never stored, with the request-log measure of section 11 in one sentence; the two-day residual of *Approaches* in one sentence.
 5. Sharing: "We may publish or share aggregate statistics that cannot identify any individual install", only over groups of at least ten installs; "we never sell your data"; "if iRaceDeck changes hands, this data goes with it under the same terms".
 6. Your choices: opting out, resetting the ID, deleting data (and why session notes cannot be found to delete).
-7. The legal basis (consent), Google as processor under its Cloud data processing terms, and the rights of access (what the plugin shows is what was stored; a copy on request), erasure and withdrawal.
+7. The legal basis (consent), Google as processor under its Cloud data processing terms, and the rights of access (what the viewer shows under Last sent is what was stored, while Next send shows what is still waiting; a copy on request; amended 2026-12-05), erasure and withdrawal.
 8. The website's Google Analytics (#685): what it is, that it is the website's and not the plugin's.
 
 ### 8. The endpoint
