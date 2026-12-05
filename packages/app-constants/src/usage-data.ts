@@ -67,10 +67,12 @@ export const USAGE_PREVIEW_PATH = "/usage/preview";
 /**
  * What the usage-data client is doing, as the Usage data card words it:
  *
- * - `off`: sharing is off; nothing is counted, queued or sent.
+ * - `off`: sharing is off; nothing is counted, queued or sent, except a
+ *   pending Delete my data request (see `erasePending`).
  * - `collecting`: sharing is on and sending normally.
  * - `paused`: sharing is on, but iracedeck.com answered with its off switch,
- *   so nothing is collected or sent until the next update (§5.6).
+ *   so nothing is collected or sent until the next update (§5.6), except a
+ *   pending Delete my data request (see `erasePending`).
  */
 export type UsageDataState = "off" | "collecting" | "paused";
 
