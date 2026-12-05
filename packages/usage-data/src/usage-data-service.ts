@@ -1216,6 +1216,14 @@ class Service implements UsageDataService {
     this.applyCollecting();
   }
 
+  /** One debug line per run when a release build's environment set an endpoint it does not read. */
+  private noteIgnoredOverride(): void {
+    if (this.endpoint.kind !== "endpoint" || this.endpoint.ignored === undefined || this.loggedIgnoredOverride) return;
+
+    this.loggedIgnoredOverride = true;
+    this.logger.debug(`Usage data: ${this.endpoint.ignored}; sending to ${this.endpoint.endpoint.report}`);
+  }
+
   /**
    * Send the pending erase in requests of at most `MAX_ERASE_INSTALL_IDS` ids,
    * until one is not accepted. After `stop()` no further batch is sent; the
@@ -1230,14 +1238,6 @@ class Service implements UsageDataService {
    * batch stays pending for the next check, and the answer is false: nothing
    * else is sent this time. True otherwise, whatever the erase's outcome.
    */
-  /** One debug line per run when a release build's environment set an endpoint it does not read. */
-  private noteIgnoredOverride(): void {
-    if (this.endpoint.kind !== "endpoint" || this.endpoint.ignored === undefined || this.loggedIgnoredOverride) return;
-
-    this.loggedIgnoredOverride = true;
-    this.logger.debug(`Usage data: ${this.endpoint.ignored}; sending to ${this.endpoint.endpoint.report}`);
-  }
-
   private async sendPendingErase(): Promise<boolean> {
     while (this.state.pendingErase.length > 0) {
       if (this.stopped) {
