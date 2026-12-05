@@ -383,6 +383,10 @@ export class SessionCapture {
       // boundaries are the catalog's, never a change of description.
       session.descriptor = snapshotDescriptor(descriptor);
       this.recorder.sessionLength = this.lengthKey;
+      // Every sample, not only the opening one: a session that crosses UTC
+      // midnight marks the new day too, whose aggregate starts with no sim
+      // (`noteSim` rolls the day and writes only a change).
+      this.recorder.noteSim(descriptor.sim);
     }
   }
 

@@ -2,6 +2,8 @@ import type { SessionDescriptor } from "@iracedeck/event-bus";
 import { type SessionReportV1, SessionReportV1Schema } from "@iracedeck/usage-report";
 import { describe, expect, it } from "vitest";
 
+import type { DayAggregate } from "./day-aggregate.js";
+import type { UsageRecorderOptions } from "./recorder.js";
 import {
   finishSession,
   type OpenSession,
@@ -16,10 +18,10 @@ import { aDescriptor, createFakeClock, createFakeSim, createRecorder } from "./u
 
 const MINUTE = 60_000;
 
-function setup(start?: number) {
+function setup(start?: number, recorderOptions: Partial<UsageRecorderOptions> = {}) {
   const clock = createFakeClock(start);
   const sim = createFakeSim();
-  const recorder = createRecorder(clock);
+  const recorder = createRecorder(clock, recorderOptions);
   const reports: SessionReportV1[] = [];
   const capture = new SessionCapture({ sim, clock, recorder, onReport: (report) => reports.push(report) });
   const stop = capture.start();
@@ -279,6 +281,43 @@ describe("SessionCapture — sampling", () => {
 
     expect(recorder.aggregate.sim).toBe("iracing");
     expect(recorder.aggregate.displayUnits).toBe("imperial");
+  });
+
+  it("marks the next day's sim when a session crosses UTC midnight, so that day seals with it", () => {
+    const sealed: DayAggregate[] = [];
+    const { clock, recorder, open, drive } = setup(Date.parse("2026-11-30T23:58:00Z"), {
+      onDayEnded: (day) => sealed.push(day),
+    });
+
+    open();
+    drive(4 * MINUTE);
+
+    expect(sealed.map((day) => [day.date, day.sim])).toEqual([["2026-11-30", "iracing"]]);
+    expect(recorder.aggregate.date).toBe("2026-12-01");
+    expect(recorder.aggregate.sim).toBe("iracing");
+
+    // The next midnight seals the day the session ran into.
+    clock.advance(24 * 60 * MINUTE);
+    recorder.rollIfDayChanged();
+
+    expect(sealed.map((day) => [day.date, day.sim])).toEqual([
+      ["2026-11-30", "iracing"],
+      ["2026-12-01", "iracing"],
+    ]);
+  });
+
+  it("marks the day's sim when sharing is turned on while the sim is in a session", () => {
+    const { recorder, open, drive } = setup();
+
+    recorder.enabled = false;
+    open();
+    drive(5_000);
+    expect(recorder.aggregate.sim).toBeNull();
+
+    recorder.enabled = true;
+    drive(1_000);
+
+    expect(recorder.aggregate.sim).toBe("iracing");
   });
 });
 
