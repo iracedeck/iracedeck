@@ -13,7 +13,8 @@
  *    sent* tabs pretty-printing the JSON of `GET /usage/preview`; while
  *    sharing is off, the off note and, when something was sent, the last
  *    accepted request, so the install ID the Privacy page asks for stays
- *    readable after an opt-out;
+ *    readable after an opt-out when that request carried an install report
+ *    (one with session notes alone has no ID);
  *  - "Reset my ID" (no confirm, spec §6.2) and "Delete my data" (inline
  *    confirm), each one `sendToPlugin` frame naming only its event.
  *
@@ -428,8 +429,9 @@ export class UsageData extends HTMLElement {
       viewer.appendChild(note(USAGE_DATA_COPY.off));
 
       // The last accepted request outlives an opt-out, and its envelope is
-      // where the install ID shows: a user asking for a copy of their data
-      // reads it here, without switching sharing back on.
+      // where the install ID shows when it carried an install report (session
+      // notes alone carry none): a user asking for a copy of their data reads
+      // it here, without switching sharing back on.
       if (preview.lastSent !== null) viewer.appendChild(lastSentPanel(preview.lastSent));
 
       return viewer;
