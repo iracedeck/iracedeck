@@ -15,7 +15,7 @@ A few things work without usage data being on, because they need the internet to
 - **Voice packs.** When the plugin starts, and from time to time while it runs, iRaceDeck fetches the list of official voice packs from iracedeck.com, so it can install the Race Engineer's voice and keep it up to date. The voice packs themselves are downloaded from iRaceDeck's releases on GitHub: the default voice, and updates to packs you have installed, automatically; any other pack when you press Install.
 - **The What's New page after an update.** If you have asked for it on the **What's New** tab (it is off by default), your browser opens iracedeck.com's changelog page after iRaceDeck updates. The address it opens names your deck software and, on Stream Deck, the model of deck, so the page can greet you, and the website's Google Analytics counts that visit (see the last section).
 
-Each of these requests shows the server your computer's IP address, as every web request does. None of them carries anything else about you: no ID, no settings, nothing about how you use iRaceDeck. Apart from these, and links you click yourself, iRaceDeck talks only to programs on your own computer or network: your deck software, iRacing, and SimHub if you have set it up.
+Each of these requests shows the server your computer's IP address, as every web request does. Apart from what that last point describes, none of them carries anything else about you: no ID, no settings, nothing about how you use iRaceDeck. Apart from these, and links you click yourself, iRaceDeck talks only to programs on your own computer or network: your deck software, iRacing, and SimHub if you have set it up.
 
 ## Usage data: off unless you turn it on
 
@@ -109,7 +109,7 @@ Usage data is collected only with your consent, which is its legal basis under t
 
 You have the right to:
 
-- **Access your data.** What the plugin shows under **See exactly what's sent** is what was stored; for a copy of everything stored under your install ID, email niklas@iracedeck.com with the ID, which that viewer shows.
+- **Access your data.** What **See exactly what's sent** shows under **Last sent** is what was stored; for a copy of everything stored under your install ID, email niklas@iracedeck.com with the ID, which that viewer shows.
 - **Have it deleted**, with **Delete my data** or by email.
 - **Withdraw your consent**, by turning sharing off.
 - **Complain** to your country's data protection authority.

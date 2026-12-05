@@ -31,7 +31,7 @@
         },
         {
           "type": "paragraph",
-          "html": "Each of these requests shows the server your computer's IP address, as every web request does. None of them carries anything else about you: no ID, no settings, nothing about how you use iRaceDeck. Apart from these, and links you click yourself, iRaceDeck talks only to programs on your own computer or network: your deck software, iRacing, and SimHub if you have set it up."
+          "html": "Each of these requests shows the server your computer's IP address, as every web request does. Apart from what that last point describes, none of them carries anything else about you: no ID, no settings, nothing about how you use iRaceDeck. Apart from these, and links you click yourself, iRaceDeck talks only to programs on your own computer or network: your deck software, iRacing, and SimHub if you have set it up."
         }
       ]
     },
@@ -209,7 +209,7 @@
         {
           "type": "list",
           "items": [
-            "<strong>Access your data.</strong> What the plugin shows under <strong>See exactly what's sent</strong> is what was stored; for a copy of everything stored under your install ID, email niklas@iracedeck.com with the ID, which that viewer shows.",
+            "<strong>Access your data.</strong> What <strong>See exactly what's sent</strong> shows under <strong>Last sent</strong> is what was stored; for a copy of everything stored under your install ID, email niklas@iracedeck.com with the ID, which that viewer shows.",
             "<strong>Have it deleted</strong>, with <strong>Delete my data</strong> or by email.",
             "<strong>Withdraw your consent</strong>, by turning sharing off.",
             "<strong>Complain</strong> to your country's data protection authority."
