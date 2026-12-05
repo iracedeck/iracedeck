@@ -1,4 +1,4 @@
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { createDayAggregate } from "./day-aggregate.js";
@@ -39,7 +39,10 @@ describe("resolveUsageDataPath", () => {
   it("is usage-data.json beside the settings file", () => {
     const settings = join("C:", "Users", "x", "AppData", "Local", "iRaceDeck", "settings.json");
 
-    expect(resolveUsageDataPath(settings)).toBe(join(resolve(settings, ".."), "usage-data.json"));
+    // Built with join alone: resolve() would anchor this drive-letter path under the cwd on Linux.
+    expect(resolveUsageDataPath(settings)).toBe(
+      join("C:", "Users", "x", "AppData", "Local", "iRaceDeck", "usage-data.json"),
+    );
   });
 
   it("takes another name when the settings file itself is called usage-data.json", () => {
