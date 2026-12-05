@@ -30,7 +30,7 @@ It reads the rest of the plugin through two interfaces it declares, so it import
 - **Time is injected.** Nothing calls `Date.now()` but `systemClock`, nor `performance.now()` but `systemElapsedClock` (`ElapsedClock`, the service's `elapsed` option, for intervals only); the day is the UTC date, the week the ISO Monday of the UTC end date.
 - **A wall-clock deadline survives a clock correction.** Each one is checked against a jump: a `nextSendAt` more than a day ahead of now is due (it is never set further than the next UTC midnight, so it was set under a clock running fast; clamped on load and at each check), the capture samples at once when now is before `nextSampleAt` by more than one interval; the five-minute write is no deadline at all but an interval, measured on the monotonic `ElapsedClock`, so setting the wall clock neither holds it off nor hurries it. Held, a fast clock's `nextSendAt` would send nothing while the 8-day cap drops the queue, and a clock set back would stall sampling for the jump's length.
 - **Truncation precedes validation.** `sealDay` cuts every array and map to its `INSTALL_REPORT_CAPS` cap (highest counts kept, ties by key fields), then trims to `ENVELOPE_PACKING_BYTES` (lowest `actionSettings`, then `layout`, then `callouts`, `dialTicks`, `presses` only if still over), then validates; invalid is `null` with a debug line naming paths, never values.
-- **`reportedMinutes` is the one place the minute step (`REPORTED_MINUTES_STEP`, 5, half up, Niklas 2026-11-30) is applied.**
+- **`reportedMinutes` is the one place the minute step (`REPORTED_MINUTES_STEP`, 5, half up, Niklas 2026-11-30) is applied.** The constant is `usage-report`'s, whose `MinutesSchema` refuses any other value.
 
 ## Decisions the spec left to the client
 

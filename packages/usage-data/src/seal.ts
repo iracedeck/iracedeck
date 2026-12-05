@@ -47,6 +47,7 @@ import {
   PressEntrySchema,
   type ReportableValue,
   reportableValues,
+  REPORTED_MINUTES_STEP,
   SIM_ID_PATTERN,
   USAGE_SCHEMA_VERSION,
   VOICE_PACK_CUSTOM,
@@ -63,13 +64,10 @@ import type { UsageSim, UsageSources } from "./types.js";
 // Minutes
 // ---------------------------------------------------------------------------
 
-/** The step `minutes.plugin` and `minutes.sim` are rounded to (Niklas, 2026-11-30, spec §3). */
-export const REPORTED_MINUTES_STEP = 5;
-
 /**
  * A minute count as the report carries it: rounded to the nearest
- * {@link REPORTED_MINUTES_STEP} (half up), within a day. The one place the
- * step is applied.
+ * `REPORTED_MINUTES_STEP` (`usage-report`, whose schema refuses any other
+ * value; half up), within a day. The one place the step is applied.
  */
 export function reportedMinutes(minutes: number): number {
   if (!Number.isFinite(minutes) || minutes <= 0) return 0;

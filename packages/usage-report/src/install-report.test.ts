@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { INSTALL_REPORT_CAPS, InstallReportV1Schema, MINUTES_PER_DAY, SessionTalliesSchema } from "./install-report.js";
 import { SessionReportV1Schema } from "./session-report.js";
 import { leafKeys, plainObjectsIn, schemaKeyPaths, validInstallReport } from "./test-fixtures.js";
-import { NATIVE_ADDON_KINDS, SCHEDULED_LENGTHS, SESSION_KINDS } from "./vocabulary.js";
+import { NATIVE_ADDON_KINDS, REPORTED_MINUTES_STEP, SCHEDULED_LENGTHS, SESSION_KINDS } from "./vocabulary.js";
 
 const parses = (report: unknown): boolean => InstallReportV1Schema.safeParse(report).success;
 
@@ -102,9 +102,26 @@ describe("InstallReportV1Schema", () => {
     });
 
     it("caps minutes at a day", () => {
+      // Over the cap by one step, so the step alone would not refuse it.
+      const over = MINUTES_PER_DAY + REPORTED_MINUTES_STEP;
+
       expect(parses(withField("minutes", { plugin: MINUTES_PER_DAY, sim: MINUTES_PER_DAY }))).toBe(true);
-      expect(parses(withField("minutes", { plugin: MINUTES_PER_DAY + 1, sim: 0 }))).toBe(false);
-      expect(parses(withField("minutes", { plugin: 10, sim: MINUTES_PER_DAY + 1 }))).toBe(false);
+      expect(parses(withField("minutes", { plugin: over, sim: 0 }))).toBe(false);
+      expect(parses(withField("minutes", { plugin: 10, sim: over }))).toBe(false);
+    });
+
+    it.each([0, 120, 1440])("accepts %i minutes, a multiple of the reported step", (minutes) => {
+      expect(parses(withField("minutes", { plugin: minutes, sim: minutes }))).toBe(true);
+    });
+
+    it.each([
+      ["plugin", { plugin: 121, sim: 0 }],
+      ["sim", { plugin: 120, sim: 121 }],
+      ["plugin", { plugin: 1, sim: 0 }],
+      ["sim", { plugin: 120, sim: 1439 }],
+    ])("refuses %s minutes off the 5-minute step: %j", (_counter, minutes) => {
+      expect(REPORTED_MINUTES_STEP).toBe(5);
+      expect(parses(withField("minutes", minutes))).toBe(false);
     });
   });
 

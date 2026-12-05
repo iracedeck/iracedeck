@@ -130,6 +130,13 @@ export type ScheduledLength = (typeof SCHEDULED_LENGTHS)[number];
 /** The step the session report's scheduled minutes are rounded to (Niklas, 2026-11-30). */
 export const SCHEDULED_MINUTES_STEP = 5;
 
+/**
+ * The step the install report's `minutes.plugin` and `minutes.sim` are
+ * rounded to (Niklas, 2026-11-30, spec §3); the schema refuses any other
+ * value, as it does a scheduled length off {@link SCHEDULED_MINUTES_STEP}.
+ */
+export const REPORTED_MINUTES_STEP = 5;
+
 /** The smallest scheduled minutes a time-limited session reports: a positive limit never reads as 0. */
 export const MIN_SCHEDULED_MINUTES = SCHEDULED_MINUTES_STEP;
 

@@ -39,6 +39,7 @@ import {
   PLUGIN_VERSION_PATTERN,
   PRESS_SURFACES,
   RACE_LENGTH_TRAITS,
+  REPORTED_MINUTES_STEP,
   SCHEDULED_LENGTHS,
   SESSION_KINDS,
   SESSION_LENGTH_KEYS,
@@ -128,9 +129,12 @@ export const CalloutEntrySchema = z
   .object({ callout: SlugSchema, length: z.enum(SESSION_LENGTH_KEYS), count: CountSchema })
   .strict();
 
-/** Plugin process minutes and sim-connected minutes. */
+/** Plugin process minutes and sim-connected minutes, each a multiple of {@link REPORTED_MINUTES_STEP}. */
 export const MinutesSchema = z
-  .object({ plugin: CountSchema.max(MINUTES_PER_DAY), sim: CountSchema.max(MINUTES_PER_DAY) })
+  .object({
+    plugin: CountSchema.max(MINUTES_PER_DAY).multipleOf(REPORTED_MINUTES_STEP),
+    sim: CountSchema.max(MINUTES_PER_DAY).multipleOf(REPORTED_MINUTES_STEP),
+  })
   .strict();
 
 /**
