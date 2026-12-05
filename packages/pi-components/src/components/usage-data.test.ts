@@ -278,11 +278,31 @@ describe("ird-usage-data", () => {
       expect(text(panel(el))).toBe("Nothing sent yet");
     });
 
-    it("shows only the off note while sharing is off", async () => {
+    it("shows only the off note while sharing is off and nothing was sent", async () => {
       respondWith(OFF);
       const el = await openViewer();
 
       expect(text(el.querySelector(".ird-usage-viewer")!)).toBe("Nothing is collected while sharing is off.");
+      expect(el.querySelector(".ird-usage-tab")).toBeNull();
+      expect(el.querySelector(".ird-usage-json")).toBeNull();
+    });
+
+    it("shows the last sent request, install ID included, under the off note after an opt-out", async () => {
+      const envelope = { schema: 1, installId: "0b6f1c2e-4d3a-4f5b-9c8d-7e6f5a4b3c2d", install: [], sessions: [] };
+      respondWith({
+        ...OFF,
+        status: { ...OFF.status, lastSentDate: "2026-11-27", hasId: true },
+        lastSent: { date: "2026-11-27", envelope },
+      });
+      const el = await openViewer();
+      const viewer = el.querySelector(".ird-usage-viewer")!;
+
+      expect(text(viewer.querySelector(".ird-usage-note")!)).toBe("Nothing is collected while sharing is off.");
+      expect(viewer.firstElementChild?.className).toBe("ird-usage-note");
+      expect(text(panel(el).querySelector(".ird-usage-heading")!)).toBe("Sent 27 Nov 2026");
+      expect(blocks(el)).toEqual([envelope]);
+      expect(text(viewer)).toContain("0b6f1c2e-4d3a-4f5b-9c8d-7e6f5a4b3c2d");
+      // No Next send while off: nothing is collected or waiting.
       expect(el.querySelector(".ird-usage-tab")).toBeNull();
     });
 

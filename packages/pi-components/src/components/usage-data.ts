@@ -10,7 +10,10 @@
  *  - a status line: "Last sent: <date>", "Nothing sent yet", the paused note,
  *    and the pending-deletion note;
  *  - "See exactly what's sent", a read-only viewer with *Next send* and *Last
- *    sent* tabs pretty-printing the JSON of `GET /usage/preview`;
+ *    sent* tabs pretty-printing the JSON of `GET /usage/preview`; while
+ *    sharing is off, the off note and, when something was sent, the last
+ *    accepted request, so the install ID the Privacy page asks for stays
+ *    readable after an opt-out;
  *  - "Reset my ID" (no confirm, spec §6.2) and "Delete my data" (inline
  *    confirm), each one `sendToPlugin` frame naming only its event.
  *
@@ -303,7 +306,7 @@ export class UsageData extends HTMLElement {
       if (!preview) {
         viewer = this.loaded.kind;
       } else if (preview.status.state === "off") {
-        viewer = "off";
+        viewer = { tab: "off", lastSent: preview.lastSent };
       } else if (this.viewerTab === "next") {
         viewer = { tab: "next", nextSend: preview.nextSend, today: preview.today };
       } else {
@@ -424,6 +427,11 @@ export class UsageData extends HTMLElement {
     if (preview.status.state === "off") {
       viewer.appendChild(note(USAGE_DATA_COPY.off));
 
+      // The last accepted request outlives an opt-out, and its envelope is
+      // where the install ID shows: a user asking for a copy of their data
+      // reads it here, without switching sharing back on.
+      if (preview.lastSent !== null) viewer.appendChild(lastSentPanel(preview.lastSent));
+
       return viewer;
     }
 
@@ -460,10 +468,7 @@ export class UsageData extends HTMLElement {
     } else if (preview.lastSent === null) {
       panel.appendChild(note(USAGE_DATA_COPY.nothingSent));
     } else {
-      panel.append(
-        heading(USAGE_DATA_COPY.sentOn(formatUsageDate(preview.lastSent.date))),
-        json(preview.lastSent.envelope),
-      );
+      panel.append(...lastSentContent(preview.lastSent));
     }
 
     viewer.appendChild(panel);
@@ -523,6 +528,22 @@ function heading(text: string): HTMLHeadingElement {
   h.textContent = text;
 
   return h;
+}
+
+type LastSent = NonNullable<UsageDataPreview["lastSent"]>;
+
+/** The last accepted request: its date, then its envelope (which carries the install ID). */
+function lastSentContent(lastSent: LastSent): [HTMLHeadingElement, HTMLPreElement] {
+  return [heading(USAGE_DATA_COPY.sentOn(formatUsageDate(lastSent.date))), json(lastSent.envelope)];
+}
+
+/** {@link lastSentContent} in a panel of its own, for the off viewer, which has no tabs. */
+function lastSentPanel(lastSent: LastSent): HTMLDivElement {
+  const panel = document.createElement("div");
+  panel.className = "ird-usage-panel";
+  panel.append(...lastSentContent(lastSent));
+
+  return panel;
 }
 
 /** A read-only, pretty-printed JSON block; text only, never markup. */
