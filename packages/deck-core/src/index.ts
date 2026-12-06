@@ -38,8 +38,10 @@ export type {
 // Base action: the key-image funnel, flag overlay and disconnected look
 export { BaseAction } from "./base-action.js";
 
-// The per-context, write-through settings record BaseAction keeps (issue #1761)
-export { ContextSettings, type ContextSettingsUpdater } from "./context-settings.js";
+// The settings-write types an action and a dial surface name (#1761, #1794).
+// The per-context record itself, `ContextSettings`, is on
+// `@iracedeck/deck-core/testing` only: one record per context, kept by BaseAction.
+export type { ContextSettingsUpdater, SettingsWriter } from "./context-settings.js";
 
 // Common settings (shared by all actions)
 export {
@@ -56,6 +58,7 @@ export {
 
 // Settings migration helpers
 export { migrateLegacyActionToMode } from "./migrate-legacy-action.js";
+export { migrationUpdate, type SettingsMigration } from "./migration-update.js";
 
 // Title, border, and graphic settings (re-exports from icon-composer + global readers)
 export {
