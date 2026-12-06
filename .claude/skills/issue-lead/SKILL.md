@@ -25,6 +25,11 @@ Before running a command a hook will ask on (`hooks.md` lists the asks), send `#
 
 If the brief says resume, or `../ir-<n>` already exists: read `git -C <tree> status`, `git -C <tree> log --oneline origin/master..HEAD`, the PR if any (`gh pr view <branch> --json state,reviewDecision,statusCheckRollup,headRefOid`) and the issue's comments, then continue from the first step not done.
 
+## Epics and Work Items (#1920)
+
+- **An epic lead** (your brief says "epic lead") runs none of the steps below: follow `epic-lead.md` beside this skill.
+- **A Work Item lead** (your brief names the epic and the Work Item's kind) is an ordinary issue lead whose PO address is its epic lead. Send every report to the epic lead with `SendMessage`, in the same turn, since your end-of-turn note reaches the PO, which acts on it only as the epic lead relays it. You never message the PO or a sibling Work Item lead; anything for a sibling goes through the epic lead. Your kind changes two steps (`issue-workflow.md` *Epics*): step 6 writes a changelog fragment only for a complete slice or the Work Item that turns the flag on; and in step 8 groundwork and a flagged slice are verified by `qa` the way dev tooling is (its run and per-step evidence, no script for Niklas), while a complete slice or the flag's turn-on goes to Niklas as usual. A follow-up you find goes to the epic lead as `propose-issue`; it decides whether it belongs to the epic.
+
 ## 3. Worktree
 
 ```bash
