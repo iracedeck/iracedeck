@@ -26,9 +26,16 @@
  * does store a Mode keeps it: the
  * action records the Mode each dial resolved to (its stored one, else this
  * default) and reads that one for later settings that drop the Mode, never
- * this default over a Mode the dial had. Those settings are only read: nothing
- * writes the Mode back after the appearance, so overlapping settings events can
- * never land an older Mode after a newer one. A development build stamps `3.10.0-dev.N`,
+ * this default over a Mode the dial had. Those settings are only read: a
+ * settings event never writes the Mode back, so overlapping settings events can
+ * never land an older Mode after a newer one. The one write after the
+ * appearance is the stamp's (#1794): the base holds the stamp and re-writes it
+ * when a Property Inspector's whole-form write from an older view drops it,
+ * and the Mode rides with it, the newest Mode the dial was delivered, else its
+ * appearance's, and only onto settings that store none. That relaxes #1806's
+ * decision 5 for the re-written stamp alone, so an old dial is never left
+ * stamped with this release and no Mode; recorded in
+ * docs/superpowers/specs/2026-11-29-issue-1794-settings-writes-onto-newest.md. A development build stamps `3.10.0-dev.N`,
  * which semver orders before `3.10.0`: such a dial reads old when its
  * first-appearance write failed, which is intended — the threshold decides
  * only then, since a dial that appeared has its Mode stored.

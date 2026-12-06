@@ -1163,11 +1163,12 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
    * base stamped them — and since then the Mode of the newest settings that
    * stored one this build knows. A later write that drops the Mode (a Property
    * Inspector writing its whole form from an older view) then reads the Mode
-   * the dial had, never the default over a stored Track Order. It is read
-   * only: the Mode is written once, at the dial's appearance, while the
-   * settings store none (spec decision 5), so a settings event never writes
-   * it back — overlapping events could otherwise land an older Mode after a
-   * newer one.
+   * the dial had, never the default over a stored Track Order. A settings
+   * event never writes it back on its own (spec decision 5): the Mode is
+   * written at the dial's appearance while the settings store none, and
+   * again only with a re-written stamp (#1794, below
+   * {@link firstAppearanceUpdate}), onto the newest settings and only while
+   * they store none, so no older Mode lands after a newer one.
    */
   private dialModes = new Map<string, DialMode>();
 
@@ -1368,9 +1369,11 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
       // Settings that store a Mode are the dial's newest: recorded, and never
       // written over. Settings that dropped it — a Property Inspector writing
       // its whole form from an older view — read the Mode the dial had, and
-      // nothing is written: the Mode is persisted only at the dial's
-      // appearance (spec decision 5), since a write here could be parked
-      // behind newer settings and land an older Mode after a newer one. The
+      // this handler writes nothing (spec decision 5), since a write here
+      // could be parked behind newer settings and land an older Mode after a
+      // newer one. The one exception is the base's held stamp, re-written in
+      // super when such settings dropped it too: it carries the remembered
+      // Mode ({@link firstAppearanceUpdate}, #1794). The
       // Mode is read on its own, so a sibling field this build refuses never
       // records the schema's default over it; one this build does not know
       // keeps the Mode recorded before.
@@ -1532,16 +1535,24 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   }
 
   /**
-   * An unstamped dial's resolved Mode goes in the base's `addedWithVersion`
-   * stamp write itself (#1840): written apart, a host that took the stamp and
+   * An unstamped dial's Mode goes in the base's `addedWithVersion` stamp
+   * write itself (#1840): written apart, a host that took the stamp and
    * refused the Mode would leave an old dial stamped with this release and no
    * Mode, which its next appearance reads as new — Cycle Camera over its
-   * Cycle by Car #. Asked inside `super.onWillAppear`, so the Mode is judged,
-   * as {@link onWillAppear} judges it, from the settings the host delivered
-   * before the stamp, and the update is {@link persistDialDefault}'s own: only
-   * while the settings store no Mode, expired once a Mode has been delivered.
-   * A dial already stamped is left to {@link persistDialDefault}, and a key
-   * adds nothing.
+   * Cycle by Car #. Asked inside `super.onWillAppear`, so the appearance's
+   * Mode is judged, as {@link onWillAppear} judges it, from the settings the
+   * host delivered before the stamp. A dial already stamped is left to
+   * {@link persistDialDefault}, and a key adds nothing.
+   *
+   * The stamp is a held seed (#1794), re-written whenever a Property Inspector
+   * whole-form write from an older view drops it, and the Mode must ride with
+   * it every time, or the dial is left stamped with this release and no Mode
+   * again. So, unlike {@link persistDialDefault}'s write, this update never
+   * expires: run on settings that store no Mode, it writes the Mode the dial
+   * reads ({@link stampDialModeUpdate}), the newest one delivered since the
+   * appearance, else the appearance's own. This relaxes #1806's spec decision
+   * 5 (the Mode written only at the appearance) for the re-written stamp
+   * alone; the decision is recorded in docs/superpowers/specs/2026-11-29-issue-1794-settings-writes-onto-newest.md (§1).
    *
    * `dial.mode` is a declared fill (#1794): `isDialModeUnset` reads a
    * stored `""` or `null` as no Mode, as every reader of the key does, so
@@ -1554,8 +1565,28 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     if (!ev.action.isDial()) return undefined;
 
     return {
-      update: this.dialDefaultUpdate(ev.action.id, resolvedDialMode(ev.payload.settings)),
+      update: this.stampDialModeUpdate(ev.action.id, resolvedDialMode(ev.payload.settings)),
       fills: ["dial.mode"],
+    };
+  }
+
+  /**
+   * The Mode field of the stamp's write ({@link firstAppearanceUpdate}): the
+   * Mode the dial reads into `dial.mode` while the settings it runs on store
+   * none ({@link dialModeUpdate}). Once settings storing a Mode have reached
+   * the dial since its appearance ({@link dialModeDelivered}) that is the
+   * newest of them ({@link dialModes}); before, `appearanceMode`. Never
+   * expires, and writes only where the newest settings store no Mode, so it
+   * never lands over a Mode stored since. Reads state only, so it stays pure
+   * for the re-runs a held seed gets.
+   */
+  private stampDialModeUpdate(contextId: string, appearanceMode: DialMode): ContextSettingsUpdater {
+    return (current) => {
+      const mode = this.dialModeDelivered.has(contextId)
+        ? (this.dialModes.get(contextId) ?? appearanceMode)
+        : appearanceMode;
+
+      return dialModeUpdate(mode)(current);
     };
   }
 
