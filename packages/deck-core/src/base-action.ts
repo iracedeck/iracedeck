@@ -25,6 +25,7 @@ import { CORNER_BADGE_SCALE, DIAL_NAME_CARD, type DialCanvasProfile } from "./di
 import { IconUpdateThrottle } from "./icon-update-throttle.js";
 import { getPluginVersion, isPluginConfigInitialized } from "./plugin-config.js";
 import { getSimConnection, type OverlayFlag, type SimConnection } from "./sim-connection.js";
+import { stampSeed } from "./stamp-seed.js";
 import { resolveTitleTemplate, titleHasTemplate } from "./title-template.js";
 import type {
   IDeckActionContext,
@@ -128,7 +129,10 @@ interface ContextEntry {
  *   mode need the sim" reads that key's own settings rather than one value
  *   shared by every key of the action, and every write goes through
  *   {@link BaseAction.updateSettings}, which merges onto them and never
- *   writes over a newer change (#1761).
+ *   writes over a newer change (#1761), or, for a key it only adds, through
+ *   {@link BaseAction.seedSettings}, which also holds it for the rest of the
+ *   appearance and refuses a result that is not add-only (#1794). The
+ *   `addedWithVersion` stamp is such a seed.
  *
  * @template T - The settings type for this action
  */
@@ -147,8 +151,9 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
   /**
    * Each live context's newest raw settings, write-through (#1599, #1761):
    * set by `onWillAppear` and `onDidReceiveSettings` and by every
-   * {@link updateSettings} write, dropped on `onWillDisappear`, with the
-   * writes parked behind a newer settings event (#1824): a subclass may await
+   * {@link updateSettings} or {@link seedSettings} write, dropped on
+   * `onWillDisappear`, with the writes parked behind a newer settings event
+   * and the seeds held for the appearance (#1824, #1794): a subclass may await
    * before calling `super`, so an appear or settings change whose appearance
    * has already ended is ignored, and a disappear is ignored only when the
    * record belongs to a later appearance that is still current; a record an
@@ -436,6 +441,40 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     // `dial.setting`, Black Box Selector `dial.rotation`) calls `setSettings`
     // directly and bypasses the record, so its dial is not re-decided until
     // the next host settings event. #1794 moves those writers onto this method.
+    this.refreshDialDecorations(ev.action.id);
+
+    return written;
+  }
+
+  /**
+   * Write a **seed** for this context (#1794): `seed` adds keys the settings
+   * lack and returns `undefined` once they are present. Whether a seed applies
+   * is decided by the caller on the delivered payload (`ev.payload.settings`);
+   * the seed itself runs on the newest settings.
+   *
+   * - It is written as {@link updateSettings} writes, parking included.
+   * - Then it is **held** for the rest of the appearance: offered again after
+   *   every settings change whose event is not superseded, after the parked
+   *   re-runs, so a Property Inspector that writes its whole form from a view
+   *   older than the seed has it re-added. A superseded seed is parked and
+   *   held. Nothing is held from an appearance that has ended, a hold is
+   *   dropped once its appearance ends, and a disappear or re-appear drops it.
+   * - **Every result is checked add-only**: one that is not a deep superset of
+   *   the current settings with every existing value unchanged (objects
+   *   compared key by key, so a `dial.setting` seed onto a stored `dial`
+   *   passes) is refused, not written, and warned.
+   *
+   * The seed must be pure. Resolves to `true` only when it wrote now; it
+   * never rejects for the write.
+   *
+   * @param ev - The event being handled, as for {@link updateSettings}
+   * @param seed - Adds the missing keys to the newest settings, or `undefined`
+   */
+  protected seedSettings(ev: IDeckEvent<T>, seed: ContextSettingsUpdater): Promise<boolean> {
+    const written = this.contextSettings.seed(ev, seed);
+
+    // As in updateSettings: the record took the seed synchronously, which can
+    // change what the dial on screen should show (#1813).
     this.refreshDialDecorations(ev.action.id);
 
     return written;
@@ -782,12 +821,14 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     this.logDeprecationMatches(ev.action, settings);
 
     // Persist addedWithVersion on first appearance (missing = pre-existing
-    // instance), through the record (#1761): a later write in a subclass's
-    // appear merges onto the stamp rather than dropping it, and a stamp whose
-    // settings a newer PI change has already superseded is re-applied onto
-    // that change instead of reverting it. Whether the host echoes the write
-    // differs between hosts; an echo finds the stamp present and writes nothing.
-    // The record takes the stamp synchronously here; the write is awaited last.
+    // instance), as a seed through the record (#1761, #1794): a later write in
+    // a subclass's appear merges onto the stamp rather than dropping it, a
+    // stamp whose settings a newer PI change has already superseded is
+    // re-applied onto that change instead of reverting it, and the held stamp
+    // is re-added after a PI whole-form write that lacks it. Whether the host
+    // echoes the write differs between hosts; an echo finds the stamp present
+    // and writes nothing. The record takes the stamp and the hold is
+    // registered synchronously here; the write is awaited last.
     const stamp = isPluginConfigInitialized() ? this.stampAddedWithVersion(ev) : undefined;
 
     if (settings.flagsOverlay === true || settings.flagsOverlay === "true") {
@@ -801,20 +842,25 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
   }
 
   /**
-   * The first-appearance `addedWithVersion` stamp, written through
-   * {@link updateSettings}, with whatever {@link firstAppearanceUpdate} adds
-   * in the same write (#1840).
+   * The first-appearance `addedWithVersion` stamp, a seed built by
+   * {@link stampSeed} from the delivered settings and written through
+   * {@link seedSettings}, with whatever {@link firstAppearanceUpdate} adds in
+   * the same write (#1840, #1794). Nothing when the delivered settings are
+   * already stamped. Runs synchronously up to the write, so the hold is
+   * registered inside `onWillAppear`'s own step.
    */
   private async stampAddedWithVersion(ev: IDeckWillAppearEvent<T>): Promise<void> {
     const version = getPluginVersion();
     const extra = this.firstAppearanceExtra(ev);
-    const written = await this.updateSettings(ev, (current) => {
-      if (current.addedWithVersion) return undefined;
+    const seed = stampSeed(
+      ev.payload.settings,
+      version,
+      extra === undefined ? undefined : (stamped) => this.applyFirstAppearanceExtra(ev, extra, stamped),
+    );
 
-      const stamped = { ...current, addedWithVersion: version };
+    if (seed === null) return;
 
-      return extra === undefined ? stamped : this.applyFirstAppearanceExtra(ev, extra, stamped);
-    });
+    const written = await this.seedSettings(ev, seed);
 
     if (written) this.logger.debug(`Persisted addedWithVersion=${version} for context ${ev.action.id}`);
   }
@@ -837,10 +883,13 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    * subclass judges what it adds from `ev.payload.settings`, the settings the
    * host delivered before the stamp. The updater it returns is applied only
    * when the stamp is written: never to a context already stamped, whose
-   * subclass writes on its own. Like every updater it must be pure: a stamp
-   * parked behind newer settings re-runs it on them. A throw from this hook
-   * or from its updater costs only its fields: it is warned and the stamp is
-   * written alone.
+   * subclass writes on its own. The stamp is a held seed (#1794), so the
+   * updater is re-run whenever a re-offered stamp is written (a parked stamp,
+   * or one re-added after a Property Inspector whole-form write that lacked
+   * it); it must therefore be pure and add-only like any seed, and the
+   * add-only check refuses the whole write, stamp included, when its fields
+   * change or drop a stored value. A throw from this hook or from its updater
+   * costs only its fields: it is warned and the stamp is written alone.
    *
    * @param ev - The appearance being stamped
    */
