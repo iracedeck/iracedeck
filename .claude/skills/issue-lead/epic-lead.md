@@ -43,7 +43,7 @@ A follow-up a Work Item lead or you find becomes a new Work Item of this epic wh
 When the last Work Item of the feature has merged (a flag's clean-up Work Item excepted, which stays filed under the epic for the next milestone):
 
 1. With a flag, check the clean-up Work Item exists as a sub-issue; if it does not, propose it first. Its milestone is set as any issue's is, never by you.
-2. Close the epic: `gh issue close <epic> --reason completed --comment "<the Work Items that shipped it, and the clean-up Work Item if any>"`. Its board card follows the existing rules for an issue closed without a merged PR of its own (`build-and-commit.md` *The board*).
+2. Close the epic: `gh issue close <epic> --reason completed --comment "<the Work Items that shipped it, and the clean-up Work Item if any>"`. Leave its board card where it is: which lane a closed epic's card takes is undecided (the design record's *Out of scope*), so never move it, to `Dropped` or anywhere else.
 3. Report `#<epic> done` with the phased token table for your session and its subagents.
 
 The clean-up Work Item is then worked as a single issue: once the epic lead is gone, its lead reports to the PO.

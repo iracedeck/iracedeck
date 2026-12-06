@@ -34,8 +34,8 @@ You never:
 5. Read your sessions: load `mcp__ccd_session_mgmt__list_sessions` with ToolSearch, then call it with `{"linked": true}`. Map each session to its issue by its `ir-<n>` name.
 6. Reconcile, issue by issue:
    - live session → `SendMessage` asking for its state in the report vocabulary (below);
-   - `../ir-<n>` worktree or open PR but no live session → start a new issue lead whose brief says "resume" and names the branch and PR;
-   - an open epic (Type `Epic`) with no live epic lead → start a new epic lead whose brief says "resume"; it has no worktree to find, so read its sub-issues (`gh api repos/iracedeck/iracedeck/issues/<n>/sub_issues`) to see which Work Items are open;
+   - an open epic (Type `Epic`) with no live epic lead → start a new epic lead whose brief says "resume"; it has no worktree to find, so read its sub-issues (`gh api repos/iracedeck/iracedeck/issues/<n>/sub_issues`) to see which Work Items are open. Do this before the Work Items below, whose leads need its address;
+   - `../ir-<n>` worktree or open PR but no live session → start a new issue lead whose brief says "resume" and names the branch and PR; for a Work Item (`gh api repos/iracedeck/iracedeck/issues/<n>/parent` names an Epic), use the Work Item lead's prompt from *Epics*, with its epic lead's session as PO address;
    - neither → it is unstarted.
 7. Send Niklas the status report (format below) with the order you will work in.
 
