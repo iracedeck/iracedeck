@@ -1055,12 +1055,14 @@ describe("git worktree add", () => {
             },
           }),
         ));
-      it("still stays silent for a bug Work Item whose epic has no spec", () =>
+      it("stays silent for an exempt issue without reading its parent", () =>
         passes(
           "git worktree add ../ir-42 -b ir-42",
           wi({
             specFiles: () => [],
-            issueParent: () => epic(900),
+            issueParent: () => {
+              throw new Error("read the parent");
+            },
             issueLabels: () => ({ labels: [{ name: "bug" }] }),
           }),
         ));

@@ -640,19 +640,20 @@ export const rules = [
       const issue = issueFromWorktreePath(resolved);
       const specs = ctx.specFiles?.(dir) ?? [];
       if (!specExistsFor(specs, issue)) {
+        const labels = (ctx.issueLabels?.(issue, dir)?.labels ?? []).map((l) => l?.name ?? l);
+        if (labels.length && !labels.includes("enhancement")) return null;
         // A Work Item (#1920) is covered by its epic's spec: it writes one of
         // its own only when it decides something the epic's does not. Only a
         // parent of the Type "Epic" counts — a follow-up linked under an
         // ordinary feature is a single issue and still owes its own spec. The
-        // parent is read only on this path, and an unreadable one (no `gh`,
-        // offline, no parent) leaves the gate exactly as it was.
+        // parent is read only when the gate would otherwise ask, so an exempt
+        // issue costs no second `gh` call, and an unreadable one (no `gh`,
+        // offline, no parent) leaves the ask exactly as it was.
         const epic = workItemEpic(ctx.issueParent?.(issue, dir));
         if (epic !== undefined && specExistsFor(specs, epic)) return null;
-        const labels = (ctx.issueLabels?.(issue, dir)?.labels ?? []).map((l) => l?.name ?? l);
-        if (!labels.length || labels.includes("enhancement"))
-          return {
-            ask: `No spec on ${MAIN_BRANCH} for #${issue} (${SPEC_DIR}*-issue-${issue}-*.md)${epic === undefined ? "" : ` or for its epic #${epic}`}. A feature or enhancement gets its spec BEFORE its worktree, and a Work Item is covered by its epic's; a bug, docs fix, dependency bump or hygiene sweep is exempt — confirm to proceed. See .claude/rules/specs-and-plans.md.`,
-          };
+        return {
+          ask: `No spec on ${MAIN_BRANCH} for #${issue} (${SPEC_DIR}*-issue-${issue}-*.md)${epic === undefined ? "" : ` or for its epic #${epic}`}. A feature or enhancement gets its spec BEFORE its worktree, and a Work Item is covered by its epic's; a bug, docs fix, dependency bump or hygiene sweep is exempt — confirm to proceed. See .claude/rules/specs-and-plans.md.`,
+        };
       }
       return null;
     },
