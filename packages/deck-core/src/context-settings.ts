@@ -137,7 +137,7 @@ export type SeedOptions = {
    * the add-only check. Every other value, a declared path's included, must be
    * unchanged, and a declared path exempts neither its parents nor its
    * siblings. Declare a path only where every reader of that key already
-   * treats `null` and `""` as unset: the stamp's truthy test does for
+   * treats `null` and `""` as unset: the stamp's own test does for
    * `addedWithVersion`, Camera Controls' `isDialModeUnset` for `dial.mode`. A
    * key a user may clear on purpose (a text field) is never declared, or a
    * seed written as `!s.x` would overwrite the user's empty value.
@@ -199,9 +199,11 @@ function settingsValuesEqual(a: unknown, b: unknown): boolean {
  *
  * The one exemption is `fills` ({@link SeedOptions.fills}): at a path listed
  * there, a current value of exactly `null` or `""` may be replaced by any
- * value, though not dropped. A listed path holding any other value is checked
- * as every path is, and listing a path exempts neither its parents nor its
- * siblings. With no `fills`, the check is strictly add-only.
+ * value, though not dropped nor set to `undefined`. A path is matched by its
+ * segments, so a top-level key whose own name contains a dot is never taken
+ * for a nested one. A listed path holding any other value is checked as every
+ * path is, and listing a path exempts neither its parents nor its siblings.
+ * With no `fills`, the check is strictly add-only.
  *
  * @internal Exported for testing
  */
@@ -210,7 +212,17 @@ export function firstAddOnlyViolation(
   next: Readonly<Record<string, unknown>>,
   fills: readonly string[] = [],
 ): string | undefined {
-  return addOnlyViolationAt(current, next, new Set(fills), "");
+  return addOnlyViolationAt(current, next, new Set(fills.map((fill) => segmentsKey(fill.split(".")))), []);
+}
+
+/**
+ * One lookup key per key path, built from its segments rather than their
+ * dot-joined spelling, so a fill declared as `dial.mode` matches the key
+ * `mode` nested under `dial` and never a top-level key literally named
+ * `"dial.mode"`.
+ */
+function segmentsKey(segments: readonly string[]): string {
+  return JSON.stringify(segments);
 }
 
 /** Whether `value` is one a declared fill path may replace: exactly `null` or `""`. */
@@ -218,25 +230,27 @@ function isFillable(value: unknown): boolean {
   return value === null || value === "";
 }
 
-/** {@link firstAddOnlyViolation} under the key path `path`. */
+/** {@link firstAddOnlyViolation} under the key path `path`, given as its segments. */
 function addOnlyViolationAt(
   current: Readonly<Record<string, unknown>>,
   next: Readonly<Record<string, unknown>>,
   fills: ReadonlySet<string>,
-  path: string,
+  path: readonly string[],
 ): string | undefined {
   for (const key of Object.keys(current)) {
-    const keyPath = path === "" ? key : `${path}.${key}`;
+    const segments = [...path, key];
+    const keyPath = segments.join(".");
 
     if (!Object.prototype.hasOwnProperty.call(next, key)) return keyPath;
 
     const before = current[key];
     const after = next[key];
 
-    if (fills.has(keyPath) && isFillable(before)) continue;
+    // A fill replaces the empty value with one; `undefined` would drop the key once serialised.
+    if (fills.has(segmentsKey(segments)) && isFillable(before) && after !== undefined) continue;
 
     if (isSettingsObject(before) && isSettingsObject(after)) {
-      const nested = addOnlyViolationAt(before, after, fills, keyPath);
+      const nested = addOnlyViolationAt(before, after, fills, segments);
 
       if (nested !== undefined) return nested;
     } else if (!settingsValuesEqual(before, after)) {

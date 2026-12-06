@@ -750,6 +750,21 @@ describe("ContextSettings", () => {
         ["the parent of a declared path", { dial: { mode: "" } }, { dial: "camera" }, ["dial.mode"], "dial"],
         ["an empty parent of a declared path", { dial: "" }, { dial: { mode: "camera" } }, ["dial.mode"], "dial"],
         ["a top-level key of a nested declared path's name", { mode: "" }, { mode: "camera" }, ["dial.mode"], "mode"],
+        [
+          "a top-level key literally named as a nested declared path",
+          { "dial.mode": "" },
+          { "dial.mode": "camera" },
+          ["dial.mode"],
+          "dial.mode",
+        ],
+        ["a declared path's empty value set to undefined", { a: "" }, { a: undefined }, ["a"], "a"],
+        [
+          "a declared path's null set to undefined",
+          { dial: { mode: null } },
+          { dial: { mode: undefined } },
+          ["dial.mode"],
+          "dial.mode",
+        ],
       ])("names %s", (_case, current, next, fills, path) => {
         expect(firstAddOnlyViolation(current as Settings, next as Settings, fills)).toBe(path);
       });
