@@ -97,7 +97,7 @@
       "blocks": [
         {
           "type": "paragraph",
-          "html": "One per sim session you were in for at least two minutes. A session in which your car never went on track, such as spectating or sitting in the garage, sends no note. It holds:"
+          "html": "One per sim session you were in for at least two minutes. A live session in which your car never went on track, such as spectating or sitting in the garage, sends no note; watching a replay for at least two minutes does, with a driven length of &quot;none&quot;. It holds:"
         },
         {
           "type": "list",

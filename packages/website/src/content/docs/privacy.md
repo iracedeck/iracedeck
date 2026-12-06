@@ -52,7 +52,7 @@ One per day on which iRaceDeck ran with sharing on. It holds:
 
 ## The session note
 
-One per sim session you were in for at least two minutes. A session in which your car never went on track, such as spectating or sitting in the garage, sends no note. It holds:
+One per sim session you were in for at least two minutes. A live session in which your car never went on track, such as spectating or sitting in the garage, sends no note; watching a replay for at least two minutes does, with a driven length of "none". It holds:
 
 - **The week** (`week`): the Monday of the week the session ended in; never the day or the time.
 - **The sim** (`sim`).
