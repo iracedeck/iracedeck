@@ -2087,19 +2087,25 @@ describe("BaseAction settings writes against the newest settings (#1761)", () =>
       expect(host.pluginWrites).toHaveLength(3);
     });
 
-    it("a firstAppearanceUpdate that overwrites a stored value is refused with the stamp, and warned", async () => {
+    it("a firstAppearanceUpdate that overwrites a stored value costs only its fields: the stamp is written alone, warned", async () => {
       const { action, host, logger } = setUpSeeding();
 
-      action.extra = (s) => ({ ...s, mode: "forced" });
+      action.extra = (s) => ({ ...s, mode: "forced", extraKey: 1 });
       host.appear("ctx", { mode: "a" });
       host.releaseSends();
       await host.settle();
 
-      expect(host.pluginWrites).toEqual([]);
-      expect(host.stored.get("ctx")).toEqual({ mode: "a" });
-      expect(logger.warn).toHaveBeenCalledWith(
-        'Settings seed for ctx refused: it would change or drop "mode", and a seed may only add keys',
+      expect(host.pluginWrites).toEqual([{ mode: "a", addedWithVersion: VERSION }]);
+      expect(host.stored.get("ctx")).toEqual({ mode: "a", addedWithVersion: VERSION });
+      expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+        'First-appearance fields for context ctx would change or drop "mode"; stamping alone',
       );
+
+      // The held stamp re-added after a PI write that lacks it is re-added alone too.
+      host.piWrite("ctx", { mode: "b" });
+      await host.settle();
+
+      expect(host.pluginWrites.at(-1)).toEqual({ mode: "b", addedWithVersion: VERSION });
     });
 
     it("seedSettings writes once, and writes nothing once its keys are present", async () => {

@@ -483,6 +483,11 @@ export class ContextSettings {
    *   counts as `undefined`, so a seed that returns its input unchanged cannot
    *   start a write-and-echo loop.
    *
+   * Register a seed once per appearance, from the appear handler: its
+   * eligibility is decided on the delivered `willAppear` payload, and every
+   * call adds a hold of its own, so seeding again on each settings event
+   * would grow the holds for the rest of the appearance.
+   *
    * The seed must be pure. Resolves as {@link update} does: `true` only when
    * it wrote now.
    */
@@ -501,8 +506,15 @@ export class ContextSettings {
     return this.update(ev, checked);
   }
 
-  /** `seed` wrapped in the add-only check, refusing (warned) a result that changes or drops a value of the record. */
+  /**
+   * `seed` wrapped in the add-only check, refusing a result that changes or
+   * drops a value of the record: warned the first time, logged at debug on
+   * every later run of the same seed, so a held seed refused again on each
+   * settings event does not repeat its warning.
+   */
   private addOnly(contextId: string, seed: ContextSettingsUpdater): ContextSettingsUpdater {
+    let warned = false;
+
     return (current) => {
       const next = seed(current);
 
@@ -511,9 +523,12 @@ export class ContextSettings {
       const changed = firstAddOnlyViolation(current, next);
 
       if (changed !== undefined) {
-        this.logger().warn(
-          `Settings seed for ${contextId} refused: it would change or drop "${changed}", and a seed may only add keys`,
-        );
+        const line = `Settings seed for ${contextId} refused: it would change or drop "${changed}", and a seed may only add keys`;
+
+        if (warned) this.logger().debug(line);
+        else this.logger().warn(line);
+
+        warned = true;
 
         return undefined;
       }

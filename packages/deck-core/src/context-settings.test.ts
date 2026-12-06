@@ -878,6 +878,25 @@ describe("ContextSettings", () => {
         );
       });
 
+      it("warns a held seed's refusal once, and logs every later one at debug", async () => {
+        const logger = createLogger();
+        const settings = new ContextSettings(logger);
+        const { action, setSettings } = fakeAction("ctx");
+        const careless: ContextSettingsUpdater = (s) =>
+          s.keyStyle === "split" ? undefined : { ...s, keyStyle: "split" };
+        const line = 'Settings seed for ctx refused: it would change or drop "keyStyle", and a seed may only add keys';
+
+        settings.appear(event(action, { keyStyle: "legacy" }));
+        await settings.seed(event(action, { keyStyle: "legacy" }), careless);
+        await settings.receive(event(action, { keyStyle: "legacy", mode: "a" }));
+        await settings.receive(event(action, { keyStyle: "legacy", mode: "b" }));
+
+        expect(setSettings).not.toHaveBeenCalled();
+        expect(logger.warn).toHaveBeenCalledExactlyOnceWith(line);
+        expect(logger.debug).toHaveBeenCalledWith(line);
+        expect(vi.mocked(logger.debug).mock.calls.filter(([message]) => message === line)).toHaveLength(2);
+      });
+
       it("checks a parked re-run too", async () => {
         const logger = createLogger();
         const settings = new ContextSettings(logger);
@@ -891,7 +910,11 @@ describe("ContextSettings", () => {
 
         expect(setSettings).not.toHaveBeenCalled();
         expect(settings.get("ctx")).toEqual({ keyStyle: "legacy" });
-        expect(logger.warn).toHaveBeenCalledTimes(2);
+        // Refused on the parked re-run (warned) and again on the held re-offer (debug: the same seed).
+        expect(logger.warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('change or drop "keyStyle"'));
+        expect(logger.debug).toHaveBeenCalledWith(
+          expect.stringContaining('refused: it would change or drop "keyStyle"'),
+        );
       });
 
       it("writes nothing for a result that adds nothing, so it cannot start an echo loop", async () => {

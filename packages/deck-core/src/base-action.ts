@@ -20,7 +20,7 @@ import {
 import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { getGlobalSettings, onGlobalSettingsChange } from "@iracedeck/settings";
 
-import { ContextSettings, type ContextSettingsUpdater } from "./context-settings.js";
+import { ContextSettings, type ContextSettingsUpdater, firstAddOnlyViolation } from "./context-settings.js";
 import { CORNER_BADGE_SCALE, DIAL_NAME_CARD, type DialCanvasProfile } from "./dial-canvas.js";
 import { IconUpdateThrottle } from "./icon-update-throttle.js";
 import { getPluginVersion, isPluginConfigInitialized } from "./plugin-config.js";
@@ -464,8 +464,10 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    *   compared key by key, so a `dial.setting` seed onto a stored `dial`
    *   passes) is refused, not written, and warned.
    *
-   * The seed must be pure. Resolves to `true` only when it wrote now; it
-   * never rejects for the write.
+   * Call it once per appearance, from `onWillAppear` after `super`: a seed's
+   * eligibility is the delivered `willAppear` payload, and each call adds a
+   * hold of its own. The seed must be pure. Resolves to `true` only when it
+   * wrote now; it never rejects for the write.
    *
    * @param ev - The event being handled, as for {@link updateSettings}
    * @param seed - Adds the missing keys to the newest settings, or `undefined`
@@ -886,10 +888,10 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    * subclass writes on its own. The stamp is a held seed (#1794), so the
    * updater is re-run whenever a re-offered stamp is written (a parked stamp,
    * or one re-added after a Property Inspector whole-form write that lacked
-   * it); it must therefore be pure and add-only like any seed, and the
-   * add-only check refuses the whole write, stamp included, when its fields
-   * change or drop a stored value. A throw from this hook or from its updater
-   * costs only its fields: it is warned and the stamp is written alone.
+   * it); it must therefore be pure and add-only like any seed. A throw from
+   * this hook or from its updater, or an updater result that changes or drops
+   * a stored value, costs only its fields: it is warned and the stamp is
+   * written alone.
    *
    * @param ev - The appearance being stamped
    */
@@ -909,19 +911,36 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     }
   }
 
-  /** The stamped settings with `extra`'s fields; the stamped settings alone when it adds nothing or throws (warned). */
+  /**
+   * The stamped settings with `extra`'s fields; the stamped settings alone
+   * when it adds nothing, throws, or changes or drops a value of the stamped
+   * settings (both warned), so a faulty hook costs only its fields, never the
+   * stamp (#1840, #1794).
+   */
   private applyFirstAppearanceExtra(
     ev: IDeckWillAppearEvent<T>,
     extra: ContextSettingsUpdater,
     stamped: Record<string, unknown>,
   ): Record<string, unknown> {
+    let withFields: Record<string, unknown>;
+
     try {
-      return extra(stamped) ?? stamped;
+      withFields = extra(stamped) ?? stamped;
     } catch (err) {
       this.logger.warn(`First-appearance fields for context ${ev.action.id} failed; stamping alone: ${err}`);
 
       return stamped;
     }
+
+    const changed = firstAddOnlyViolation(stamped, withFields);
+
+    if (changed === undefined) return withFields;
+
+    this.logger.warn(
+      `First-appearance fields for context ${ev.action.id} would change or drop "${changed}"; stamping alone`,
+    );
+
+    return stamped;
   }
 
   /**
