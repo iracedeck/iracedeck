@@ -95,7 +95,11 @@ export class ContextSettingsActionBase {
 
     if (version === undefined) return;
 
-    const seed = stampSeed(ev.payload.settings, version, this.firstAppearanceUpdate(ev));
+    const seed = stampSeed(ev.payload.settings, version, this.firstAppearanceUpdate(ev), (fault) => {
+      (this as unknown as { logger: ILogger }).logger.warn(
+        `First-appearance fields for context ${ev.action.id} left out: ${fault.kind}`,
+      );
+    });
 
     if (seed !== null) await this.seedSettings(ev, seed);
   }

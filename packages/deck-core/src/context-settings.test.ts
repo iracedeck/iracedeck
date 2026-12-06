@@ -897,6 +897,32 @@ describe("ContextSettings", () => {
         expect(vi.mocked(logger.debug).mock.calls.filter(([message]) => message === line)).toHaveLength(2);
       });
 
+      it("warns a held seed's throw once, logs every later one at debug, and still offers the seeds behind it", async () => {
+        const logger = createLogger();
+        const settings = new ContextSettings(logger);
+        const { action, setSettings } = fakeAction("ctx");
+        let throws = false;
+        const fragile: ContextSettingsUpdater = (s) => {
+          if (throws) throw new Error("seed broke");
+
+          return s.a === undefined ? { ...s, a: 1 } : undefined;
+        };
+        const sturdy: ContextSettingsUpdater = (s) => (s.b === undefined ? { ...s, b: 2 } : undefined);
+        const line = "A held settings seed for ctx failed on its new settings: Error: seed broke";
+
+        settings.appear(event(action, {}));
+        await settings.seed(event(action, {}), fragile);
+        await settings.seed(event(action, {}), sturdy);
+        throws = true;
+        await settings.receive(event(action, { mode: "x" }));
+        await settings.receive(event(action, { mode: "y" }));
+
+        expect(logger.warn).toHaveBeenCalledExactlyOnceWith(line);
+        expect(vi.mocked(logger.debug).mock.calls.filter(([message]) => message === line)).toHaveLength(1);
+        // The sturdy seed behind it was still offered on both receives.
+        expect(setSettings).toHaveBeenLastCalledWith({ mode: "y", b: 2 });
+      });
+
       it("checks a parked re-run too", async () => {
         const logger = createLogger();
         const settings = new ContextSettings(logger);

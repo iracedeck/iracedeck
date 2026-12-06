@@ -66,11 +66,56 @@ describe("stampSeed (#1794)", () => {
     expect(record).toEqual({ mode: "a" });
   });
 
-  it("lets a throw from extra reach its caller: wrapping it is the caller's choice", () => {
+  it("writes the stamp alone when extra throws, and says why", () => {
+    const error = new Error("extra broke");
+    const onExtraFault = vi.fn();
+    const seed = stampSeed(
+      {},
+      "3.11.0",
+      () => {
+        throw error;
+      },
+      onExtraFault,
+    )!;
+
+    expect(seed({ mode: "a" })).toEqual({ mode: "a", addedWithVersion: "3.11.0" });
+    expect(onExtraFault).toHaveBeenCalledExactlyOnceWith({ kind: "threw", error });
+  });
+
+  it.each([
+    ["changes a stored value", { mode: "a" }, (s: Record<string, unknown>) => ({ ...s, mode: "forced", x: 1 }), "mode"],
+    [
+      "changes a nested value",
+      { dial: { mode: "orbit" } },
+      (s: Record<string, unknown>) => ({ ...s, dial: { mode: "camera" } }),
+      "dial.mode",
+    ],
+    ["drops a stored key", { mode: "a", keep: 1 }, (s: Record<string, unknown>) => ({ mode: s.mode }), "keep"],
+  ])(
+    "writes the stamp alone when extra %s, and names the path (#1840: only its fields are lost)",
+    (_case, record, extra, path) => {
+      const onExtraFault = vi.fn();
+      const seed = stampSeed({}, "3.11.0", extra as ContextSettingsUpdater, onExtraFault)!;
+
+      expect(seed(record)).toEqual({ ...record, addedWithVersion: "3.11.0" });
+      expect(onExtraFault).toHaveBeenCalledExactlyOnceWith({ kind: "changed", path });
+    },
+  );
+
+  it("tells nothing when extra only adds", () => {
+    const onExtraFault = vi.fn();
+    const seed = stampSeed({}, "3.11.0", (s) => ({ ...s, dial: { mode: "camera" } }), onExtraFault)!;
+
+    seed({ mode: "a" });
+
+    expect(onExtraFault).not.toHaveBeenCalled();
+  });
+
+  it("drops a faulty extra's fields without a callback too", () => {
     const seed = stampSeed({}, "3.11.0", () => {
       throw new Error("extra broke");
     })!;
 
-    expect(() => seed({})).toThrow("extra broke");
+    expect(seed({})).toEqual({ addedWithVersion: "3.11.0" });
   });
 });

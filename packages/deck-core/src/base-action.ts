@@ -20,7 +20,7 @@ import {
 import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { getGlobalSettings, onGlobalSettingsChange } from "@iracedeck/settings";
 
-import { ContextSettings, type ContextSettingsUpdater, firstAddOnlyViolation } from "./context-settings.js";
+import { ContextSettings, type ContextSettingsUpdater } from "./context-settings.js";
 import { CORNER_BADGE_SCALE, DIAL_NAME_CARD, type DialCanvasProfile } from "./dial-canvas.js";
 import { IconUpdateThrottle } from "./icon-update-throttle.js";
 import { getPluginVersion, isPluginConfigInitialized } from "./plugin-config.js";
@@ -854,11 +854,13 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
   private async stampAddedWithVersion(ev: IDeckWillAppearEvent<T>): Promise<void> {
     const version = getPluginVersion();
     const extra = this.firstAppearanceExtra(ev);
-    const seed = stampSeed(
-      ev.payload.settings,
-      version,
-      extra === undefined ? undefined : (stamped) => this.applyFirstAppearanceExtra(ev, extra, stamped),
-    );
+    const seed = stampSeed(ev.payload.settings, version, extra, (fault) => {
+      this.logger.warn(
+        fault.kind === "threw"
+          ? `First-appearance fields for context ${ev.action.id} failed; stamping alone: ${fault.error}`
+          : `First-appearance fields for context ${ev.action.id} would change or drop "${fault.path}"; stamping alone`,
+      );
+    });
 
     if (seed === null) return;
 
@@ -909,38 +911,6 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
 
       return undefined;
     }
-  }
-
-  /**
-   * The stamped settings with `extra`'s fields; the stamped settings alone
-   * when it adds nothing, throws, or changes or drops a value of the stamped
-   * settings (both warned), so a faulty hook costs only its fields, never the
-   * stamp (#1840, #1794).
-   */
-  private applyFirstAppearanceExtra(
-    ev: IDeckWillAppearEvent<T>,
-    extra: ContextSettingsUpdater,
-    stamped: Record<string, unknown>,
-  ): Record<string, unknown> {
-    let withFields: Record<string, unknown>;
-
-    try {
-      withFields = extra(stamped) ?? stamped;
-    } catch (err) {
-      this.logger.warn(`First-appearance fields for context ${ev.action.id} failed; stamping alone: ${err}`);
-
-      return stamped;
-    }
-
-    const changed = firstAddOnlyViolation(stamped, withFields);
-
-    if (changed === undefined) return withFields;
-
-    this.logger.warn(
-      `First-appearance fields for context ${ev.action.id} would change or drop "${changed}"; stamping alone`,
-    );
-
-    return stamped;
   }
 
   /**

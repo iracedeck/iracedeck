@@ -198,6 +198,8 @@ interface HeldSeed {
   readonly seed: ContextSettingsUpdater;
   /** The registering event's `hasAppearanceEnded`; absent counts as never ended. */
   readonly hasAppearanceEnded: (() => boolean) | undefined;
+  /** Whether a throw from this seed has been warned already; later throws are logged at debug. */
+  threwBefore: boolean;
 }
 
 /**
@@ -413,7 +415,13 @@ export class ContextSettings {
       try {
         await this.update(ev, hold.seed);
       } catch (err) {
-        this.logger().warn(`A held settings seed for ${contextId} failed on its new settings: ${err}`);
+        const line = `A held settings seed for ${contextId} failed on its new settings: ${err}`;
+
+        // Warned once per hold, like a refusal: a seed that throws keeps throwing on each settings event.
+        if (hold.threwBefore) this.logger().debug(line);
+        else this.logger().warn(line);
+
+        hold.threwBefore = true;
       }
     }
   }
@@ -496,7 +504,7 @@ export class ContextSettings {
     const checked = this.addOnly(contextId, seed);
 
     if (!this.fromEndedAppearance(ev) && this.records.has(contextId) && !this.recordFromEndedAppearance(contextId)) {
-      const hold: HeldSeed = { seed: checked, hasAppearanceEnded: ev.hasAppearanceEnded };
+      const hold: HeldSeed = { seed: checked, hasAppearanceEnded: ev.hasAppearanceEnded, threwBefore: false };
       const held = this.holds.get(contextId);
 
       if (held === undefined) this.holds.set(contextId, [hold]);
