@@ -48,12 +48,20 @@ Classify each real match:
 - **Title:** a plain statement of the problem or the outcome, with no `feat:`-style prefix.
 - **Body:** `## Problem`, `## Goal`, `## Tasks` (checkboxes, the first one `Spec on master` when a spec is due), and `## Affected artifacts`. Name every artifact the change touches, per `build-and-commit.md` *Issues*: all three plugins, the website and a changelog fragment for user-facing work, action docs, skills, rules and `CLAUDE.md` files, and the Architecture page when packages or seams change. Say "nothing user-facing" when that is true.
 - **Labels:** `bug` or `enhancement` when user-facing, otherwise one `kind:` (`hygiene`, `dev-experience`, `research`), plus exactly one `area:` for where the work lands (`build-and-commit.md` table), plus `discord` when the issue mirrors a Discord request or bug report, `documentation` when the work is documentation, `architecture-review` when it is a follow-up of a repo-wide review in `docs/architecture/reviews/` (not of the architect agent's review of one issue), and `breaking change` when it breaks a user's setup or a published contract. `gh issue create` applies no template labels, so name them all.
+- **Type** (GitHub's issue Type, a field apart from the labels): `Bug` for a `bug`, `Feature` for an `enhancement`, `Task` for a `kind:` issue with no `bug`, and `Epic` for an epic, whatever its labels.
 - **Never** a milestone or an assignee: the hook refuses both, and they are set when implementation starts. A milestone would also make the PO pick the issue up.
 - **Keep out:** private plans (the default-voice rename) and real third-party pack ids. Use neutral made-up ids in examples.
 
+### An epic and its Work Items
+
+Work that crosses more than one seam, or would give more than one thing to test, is proposed as an epic, decided at filing (`build-and-commit.md` *Epics*, design record `docs/superpowers/specs/2026-12-06-issue-1920-epics-and-work-items.md`); a bug or a small change stays a single issue.
+
+- **The epic** is drafted like any issue, Type `Epic`: the goal and what users and we get from it. Its spec is due (below), and its epic lead completes it with the Work Items, the interfaces and the order.
+- **A Work Item** is drafted like any issue and proposed for Niklas's approval like any issue, usually by the epic lead through the PO, all of an epic's at once. Its body opens with a line naming its epic and its kind: `Work Item of epic #<epic> (groundwork | complete slice | flagged slice).` and says whether it writes the changelog fragment. Its Type follows its own labels.
+
 ### Spec verdict
 
-A spec is due for every enhancement, however small, and for a bug whose fix involves a real design choice. Exempt are plain bugs, typo and docs fixes, dependency bumps, and sweeps (`specs-and-plans.md`). State the verdict with its reason.
+A spec is due for every enhancement, however small, for every epic, and for a bug whose fix involves a real design choice. Exempt are plain bugs, typo and docs fixes, dependency bumps, and sweeps (`specs-and-plans.md`). A Work Item needs one only when it decides something its epic's spec does not; otherwise its verdict is "covered by the epic spec", which the worktree spec gate accepts. State the verdict with its reason.
 
 ### Present
 
@@ -74,11 +82,21 @@ Only once the proposal is approved, as approved or with his edits.
 
 1. Write the body to a file in your scratchpad, then run `gh issue create --title "<title>" --label "<label>" … --body-file <file>`. Never `--body @-`, which the hook refuses.
 2. **Board:** the post-hook makes two moves, adding the card to the board and then setting it to `Backlog`, and reports both. Redo only the move it says failed, from the repo root: `node -e "import('./scripts/claude-hooks/lib.mjs').then(m=>console.log(m.addToBoard('<issue url>',process.cwd())))"` to add the card, then `node -e "import('./scripts/claude-hooks/lib.mjs').then(m=>console.log(m.setBoardStatus(<n>,'Backlog',process.cwd())))"` to set the lane. A card it added but left with no lane needs only the second.
-3. **Links:** for each related match, and for the closed issue a regressed bug comes back from, run `gh issue comment <match> --body "Related: #<new>"`, and make sure the new body names the match.
-4. **Spec**, when due:
+3. **Type:** `gh api -X PATCH repos/iracedeck/iracedeck/issues/<n> -f type=<Bug|Feature|Task|Epic>`, the Type from the draft. The response's `type.name` confirms it.
+4. **Work Items** of an epic, each filed by steps 1 to 3 first: link each to its epic as a sub-issue. The REST call takes the Work Item's numeric `id`, not its number:
+
+   ```bash
+   gh api repos/iracedeck/iracedeck/issues/<wi> --jq .id
+   gh api -X POST repos/iracedeck/iracedeck/issues/<epic>/sub_issues -F sub_issue_id=<that id>
+   ```
+
+   `-F` sends the id as an integer, which the endpoint requires. Check the link with `gh api repos/iracedeck/iracedeck/issues/<wi>/parent --jq .number`, which prints the epic's number.
+5. **Links:** for each related match, and for the closed issue a regressed bug comes back from, run `gh issue comment <match> --body "Related: #<new>"`, and make sure the new body names the match.
+6. **Spec**, when due:
    - Write `docs/superpowers/specs/YYYY-MM-DD-issue-<n>-<topic>.md` per `specs-and-plans.md`. It needs the header block (Issue, Supersedes, Superseded by, the point-in-time note), an Out of scope section and a Testing section; the commit hook refuses a new spec without them.
+   - An epic's spec holds what `specs-and-plans.md` *An epic's spec* lists. Written at filing, before its epic lead starts, it may leave the Work Items, the interfaces and the order to the epic lead, who adds them as an amendment.
    - Its content is a decided design and the alternatives it rejected. Never defer a decision to a capture that does not exist yet: decide the model and name the capture that would confirm it. A claim about the sim taken from old text is checked with Niklas first.
    - When it touches a seam (the list in the `issue-lead` skill, step 4), spawn the `architect` agent (`model: "opus"`) on the draft and fold its findings in. A seam it says gets worse gets the thorough fix in the spec, or a separate issue proposed through step 1.
-   - Commit it alone from the `master` checkout. A new spec is untracked, which `--only` cannot commit, so stage it first: `git add <spec path> && git commit --only -F <msgfile> -- <spec path>`, with the subject `docs(specs): <summary> (#<n>)`. Check that `git diff --stat origin/master...HEAD` lists only the spec, then `git push origin master` at once. Within the agent team only the PO does this; an issue lead sends the spec to the PO instead. A session Niklas drives directly, Discord triage included, commits it itself, but only from a clean, fast-forwarded checkout, and never leaves an unpushed commit there, since the PO's `git pull --ff-only` must keep working.
+   - Commit it alone from the `master` checkout. A new spec is untracked, which `--only` cannot commit, so stage it first: `git add <spec path> && git commit --only -F <msgfile> -- <spec path>`, with the subject `docs(specs): <summary> (#<n>)`. Check that `git diff --stat origin/master...HEAD` lists only the spec, then `git push origin master` at once. Within the agent team only the PO does this; an issue lead or epic lead sends the spec to the PO instead. A session Niklas drives directly, Discord triage included, commits it itself, but only from a clean, fast-forwarded checkout, and never leaves an unpushed commit there, since the PO's `git pull --ff-only` must keep working.
    - Comment on the issue with a `blob/master/…` link and what the spec decided beyond the issue.
-5. **Report:** the issue link, the spec link if any, the board result and the links added.
+7. **Report:** the issue link, its Type, the spec link if any, the board result, the links added and, for a Work Item, its epic link.

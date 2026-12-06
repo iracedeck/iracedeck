@@ -11,6 +11,7 @@ import {
   issueEdits,
   issueFromWorktreePath,
   rules,
+  workItemEpic,
   worktreeAddTarget,
 } from "./rules-bash.mjs";
 import { deckFindings } from "./script-runs.mjs";
@@ -41,6 +42,7 @@ function ctx(overrides = {}) {
     committedText: () => undefined,
     tracked: () => false,
     issueLabels: () => undefined,
+    issueParent: () => undefined,
     linkTargets: () => [],
     packages: () => ({ "@iracedeck/logger": { dir: "x", scripts: ["build", "typecheck"] } }),
     isInside: (c, p) => c.toLowerCase() === p.toLowerCase() || c.toLowerCase().startsWith(p.toLowerCase() + path.sep),
@@ -1007,6 +1009,72 @@ describe("git worktree add", () => {
       expect(asks("git worktree add ../ir-42 -b ir-42", noSpec({ issueLabels: () => undefined }))).toMatch(
         /bug, docs fix, dependency bump or hygiene sweep is exempt/,
       ));
+    // #1920: a Work Item of an epic is covered by the epic's spec.
+    describe("for a Work Item of an epic", () => {
+      const epic = (number, type = "Epic", repo = "iracedeck/iracedeck") => ({
+        number,
+        type: type === null ? null : { name: type },
+        repository_url: `https://api.github.com/repos/${repo}`,
+      });
+      const wi = (o = {}) =>
+        noSpec({
+          specFiles: () => ["2026-12-06-issue-900-epic-topic.md"],
+          issueLabels: () => ({ labels: [{ name: "enhancement" }] }),
+          ...o,
+        });
+      it("passes on its epic's spec when it has none of its own", () =>
+        passes("git worktree add ../ir-42 -b ir-42", wi({ issueParent: () => epic(900) })));
+      it("reads the parent of the issue the worktree is for", () => {
+        const asked = [];
+        passes("git worktree add ../ir-42 -b ir-42", wi({ issueParent: (n) => (asked.push(n), epic(900)) }));
+        expect(asked).toEqual([42]);
+      });
+      it("asks when neither it nor its epic has a spec, naming both", () =>
+        expect(
+          asks("git worktree add ../ir-42 -b ir-42", wi({ specFiles: () => [], issueParent: () => epic(900) })),
+        ).toMatch(/No spec on master for #42 \(.*\) or for its epic #900\. .*covered by its epic's/));
+      it("is not covered by a parent that is not of the Type Epic", () => {
+        for (const type of ["Feature", "Task", "Bug", "epic", null])
+          expect(
+            asks("git worktree add ../ir-42 -b ir-42", wi({ issueParent: () => epic(900, type) })),
+            String(type),
+          ).not.toMatch(/its epic #/);
+      });
+      it("is not covered by an epic in another repository, whose number names another issue's spec", () =>
+        expect(
+          asks("git worktree add ../ir-42 -b ir-42", wi({ issueParent: () => epic(900, "Epic", "someone/elsewhere") })),
+        ).not.toMatch(/its epic #/));
+      it("is not covered by a spec whose number only contains the epic's", () =>
+        asks(
+          "git worktree add ../ir-42 -b ir-42",
+          wi({ specFiles: () => ["2026-12-06-issue-9001-x.md"], issueParent: () => epic(900) }),
+        ));
+      it("asks as before when the parent cannot be read", () =>
+        expect(asks("git worktree add ../ir-42 -b ir-42", wi({ issueParent: () => undefined }))).toMatch(
+          /No spec on master for #42 \([^)]*\)\. /,
+        ));
+      it("never reads the parent when the issue has its own spec", () =>
+        passes(
+          "git worktree add ../ir-42 -b ir-42",
+          ctx({
+            specFiles: () => ["2026-01-01-issue-42-x.md"],
+            issueParent: () => {
+              throw new Error("read the parent");
+            },
+          }),
+        ));
+      it("stays silent for an exempt issue without reading its parent", () =>
+        passes(
+          "git worktree add ../ir-42 -b ir-42",
+          wi({
+            specFiles: () => [],
+            issueParent: () => {
+              throw new Error("read the parent");
+            },
+            issueLabels: () => ({ labels: [{ name: "bug" }] }),
+          }),
+        ));
+    });
     it("never overrides a deny: placement and freshness still win", () => {
       expect(deny("git worktree add ../feature-x", noSpec())).toMatch(/ir-<issue>/);
       expect(
@@ -3289,6 +3357,27 @@ describe("the mask fails closed (#1321 review)", () => {
     expect(issueFromWorktreePath("C:\\x\\ir-1325-old")).toBeUndefined();
     expect(issueFromWorktreePath("C:\\x\\ir-0")).toBeUndefined();
     expect(issueFromWorktreePath("C:\\x\\ir-0042")).toBeUndefined();
+  });
+
+  it("workItemEpic names the parent only when it is an Epic of this repository (#1920)", () => {
+    const home = "https://api.github.com/repos/iracedeck/iracedeck";
+    const epic = { type: { name: "Epic" }, repository_url: home };
+    expect(workItemEpic({ ...epic, number: 900 })).toBe(900);
+    expect(
+      workItemEpic({ ...epic, number: 900, repository_url: "https://api.github.com/repos/IRaceDeck/IRaceDeck" }),
+    ).toBe(900);
+    expect(workItemEpic({ ...epic, number: 900, type: { name: "Feature" } })).toBeUndefined();
+    expect(workItemEpic({ ...epic, number: 900, type: null })).toBeUndefined();
+    expect(workItemEpic({ number: 900, repository_url: home })).toBeUndefined();
+    expect(workItemEpic({ ...epic, number: "900" })).toBeUndefined();
+    expect(workItemEpic({ ...epic, number: 0 })).toBeUndefined();
+    // Another repository, or none named, is not this one's epic.
+    expect(
+      workItemEpic({ ...epic, number: 900, repository_url: "https://api.github.com/repos/someone/elsewhere" }),
+    ).toBeUndefined();
+    expect(workItemEpic({ ...epic, number: 900, repository_url: `${home}-fork` })).toBeUndefined();
+    expect(workItemEpic({ ...epic, number: 900, repository_url: undefined })).toBeUndefined();
+    expect(workItemEpic(undefined)).toBeUndefined();
   });
 
   it("denies a worktree nested in another ir-* tree, which is outside master (#1358)", () => {

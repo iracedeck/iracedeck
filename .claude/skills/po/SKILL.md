@@ -12,7 +12,7 @@ The pipeline is still `.claude/rules/issue-workflow.md`. You own step 2 (specs) 
 
 ## What you do and never do
 
-You do: propose issues and file the ones Niklas approves (`file-issue` skill), write and commit specs to `master`, order the milestone in the board's `Next` lane, start and message issue leads, batch Niklas's questions, run the integration build, keep the `master` checkout pulled and built. A build, install or merge needs no go in any tree, a linked one included (#1526).
+You do: propose issues and file the ones Niklas approves (`file-issue` skill), write and commit specs to `master`, order the milestone in the board's `Next` lane, start and message issue leads, epic leads and Work Item leads (*Epics* below), batch Niklas's questions, run the integration build, keep the `master` checkout pulled and built. A build, install or merge needs no go in any tree, a linked one included (#1526).
 
 You never:
 
@@ -25,7 +25,7 @@ You never:
 
 ## Starting or resuming
 
-`/po <milestone> [cap <n>]`. The cap is the number of issue leads in implementation at once, 3 by default. A fresh `/po` on a milestone already in progress is a resume; the procedure is the same.
+`/po <milestone> [cap <n>]`. The cap is the number of lead sessions holding a slot at once, every kind counted alike (issue leads, epic leads and Work Item leads), 4 by default (#1920; it was 3, counting issue leads only). A fresh `/po` on a milestone already in progress is a resume; the procedure is the same.
 
 1. `git -C <master> fetch origin`, then confirm the checkout is clean and on `master`. A dirty or diverged checkout goes to Niklas; never reset it.
 2. Read the milestone: `gh issue list --milestone "<milestone>" --state all --limit 200 --json number,title,state,labels,assignees,body`. Parse with `node`, never `jq`.
@@ -75,7 +75,7 @@ Planning against the deck hosts: check each in the rule it names rather than rec
 
 ## Starting an issue lead
 
-Start one when a slot is free and the next issue in order has its spec (or is exempt), **every issue it depends on has merged** (its lead branches from `origin/master`, which must already hold them), and no running lead's issue touches the same files or the same package unless you know their files are disjoint. If the next issue fails either check, take the first later one that passes, or wait. A slot is held from start until the lead reports `ready-to-test`; testing, review and merge hold none.
+Start one when a slot is free and the next issue in order has its spec (or is exempt), **every issue it depends on has merged** (its lead branches from `origin/master`, which must already hold them), and no running lead's issue touches the same files or the same package unless you know their files are disjoint. If the next issue fails either check, take the first later one that passes, or wait. A slot is held from start until the lead reports `ready-to-test` (an epic lead's until its epic closes); testing, review and merge hold none.
 
 Nothing else limits how many issues wait for Niklas's test: a lead at `ready-to-test` frees its slot, so only judgement keeps untested branches from piling up and drifting from `master`. There is no fixed limit (he removed one on 2026-11-01, #1569): when the test sheet holds more cards than he is getting through, ask him before starting more.
 
@@ -95,9 +95,18 @@ Load `mcp__ccd_session__start_session` with ToolSearch (`select:mcp__ccd_session
 
 Keep the brief to what the issue, the spec and the skill do not already say. If the call is refused or comes back as a card (a turn woken only by other sessions' notes), tell Niklas the card is waiting for his click; do not work around it.
 
+## Epics
+
+An epic (#1920; `issue-workflow.md` *Epics*, design record `docs/superpowers/specs/2026-12-06-issue-1920-epics-and-work-items.md`) gets an epic lead, and each of its Work Items a Work Item lead. You start both, since you own the cap; the epic lead starts nobody.
+
+- **The epic lead.** Start it like an issue lead, named `ir-<epic>` although it makes no worktree, with the prompt `Epic #<n>. Follow the issue-lead skill as an epic lead (epic-lead.md). PO address: <yours>.` It holds a slot until the epic closes, and its Work Items can only run in slots beside it, so epic leads must never fill the cap: start one only when, with it running, at least one slot is left that no other epic lead's startable Work Item is waiting for. While an epic lead runs, its next startable Work Item takes the next free slot ahead of a new issue or epic. At a cap of 1 no epic fits: tell Niklas, and run it only once he raises the cap. It drafts the epic spec and sends it as `amend-spec`, which you commit and push as in *Specs*, after the architect's read; it proposes the Work Items as `propose-issue`, which go to Niklas like any proposal and, once he approves, are filed as the epic's sub-issues (`file-issue` skill).
+- **A Work Item lead.** Start it under the rules for an issue lead (*Starting an issue lead*: a free slot, every Work Item it depends on merged), reading those dependencies off the epic spec, with the prompt `Issue #<wi>, Work Item of epic #<epic> (<kind>). Follow the issue-lead skill. PO address: <the epic lead's session name>.` It holds a slot until `ready-to-test`, as an issue lead does. Its end-of-turn notes reach you too, because you started it: act on a Work Item's states only as its epic lead relays them, and send it anything through its epic lead. A flag's clean-up Work Item, worked after its epic has closed, gets an ordinary issue lead with your address.
+- **Order.** The epic spec holds its Work Items' order: the interfaces first, the rest in parallel once those have merged. Keep them in `Next` in that order, placed among the milestone's other issues by the usual criteria; the epic lead changes the order only by amending the spec.
+- **Testing by kind.** A complete slice, and the Work Item that turns a flag on, joins the integration build and gets a card on the test sheet. Groundwork and a flagged slice get neither: their `qa` agent verifies them, and you record the pass as for dev tooling (*The integration build*, step 6). A clip or icon one of them adds is still approved on its review page when it is made.
+
 ## Talking to issue leads
 
-Hub and spoke: leads report to you and never to each other. Their end-of-turn reports reach you as notes. Each report starts with `#<n> <state>`:
+Hub and spoke: leads report to you and never to each other; a Work Item lead's hub is its epic lead, which relays to you (*Epics*). Their end-of-turn reports reach you as notes. Each report starts with `#<n> <state>`:
 
 | State | You do |
 |-------|--------|
@@ -155,7 +164,7 @@ When the message needs him and this turn was woken by a session's note rather th
 Niklas tests in batches, often hours after a lead reports, so everything waiting for his test lives on one page he works down from the top (asked 2026-10-30; the order 2026-11-01). Keep one private Artifact per release, titled `<milestone> Test Sheet`, created at the release's first `ready-to-test` that needs him, and give him its link once. After that, republish to the same URL: the same file path within your session, or, after a resume, its `url` from `Artifact` `list`, read first. The 3.8.0 sheet (`https://claude.ai/artifact/ENhbejMRzRgqjHVpBqU3jj`) was the first; while it still exists, read it before building yours. The list below is the shape either way.
 
 - **Header.** The date it was updated; a strip counting the cards ready to test, the issues coming and the issues passed; a "Before you start" block saying in one line which cards are in the current build and which wait for the next, that any "Fail if" line fails the issue, and that he sends you each issue as pass or fail, with what failed, so you can record it (Integration build, step 5).
-- **One card per issue waiting for his test.** Its number in test order and the issue number and title; whether it is in the current build or the next; *Where* (which integration build, which hosts); *Head* (the branch and its full head sha); *Setup* (settings, keys, session, about how long it takes); one line on what a tester should notice, or that nothing should look different; numbered steps, each with what to expect; and the *Fail if* lines. Steps, setup and fail lines come from the lead's manual-test script, tightened but not changed in meaning. A per-step tick saved in the viewer's browser is fine.
+- **One card per issue waiting for his test**; of an epic's Work Items, only a complete slice and the one that turns a flag on (*Epics*). Its number in test order and the issue number and title; whether it is in the current build or the next; *Where* (which integration build, which hosts); *Head* (the branch and its full head sha); *Setup* (settings, keys, session, about how long it takes); one line on what a tester should notice, or that nothing should look different; numbered steps, each with what to expect; and the *Fail if* lines. Steps, setup and fail lines come from the lead's manual-test script, tightened but not changed in meaning. A per-step tick saved in the viewer's browser is fine.
 - **Order.** Cards are numbered and ordered so the first to test is at the top: what is in the current integration build first, in the order to test it, then what goes into the next build, in yours. Renumber whenever a build or the order changes.
 - **Coming to this sheet.** One line per issue still in implementation or being fixed after a failed test, with no steps yet. A failed issue's card moves here until its fix reports `ready-to-test`.
 - **Passed.** A passed issue leaves the cards for the Passed line at the foot: the issue and its short sha, with a note where it matters (agent-run, text approved, a follow-up filed as #<n>). A dev-tooling issue's agent-run pass goes only there; its part that he sees or hears, if any, gets a card.

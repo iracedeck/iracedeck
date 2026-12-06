@@ -113,6 +113,10 @@ Shipping the feature takes three steps in one change, because the suite pins the
 
 Retiring the flag afterwards removes it from all of the above.
 
+### A flag that hides an unfinished epic (#1920)
+
+An epic's flagged slices merge to `master` behind a development flag of this kind, so every merge leaves `master` releasable (`docs/superpowers/specs/2026-12-06-issue-1920-epics-and-work-items.md`). Such a flag is the exception: an epic uses one only when its feature cannot ship in pieces, since groundwork and complete slices need none and every flag adds code paths and a clean-up. The epic spec names the flag; one Work Item turns it on, with the three steps above and the feature's one changelog fragment; and a clean-up Work Item, filed under the same epic and milestoned for the release after the one that turned it on, retires it.
+
 ## Runtime access (rare)
 
 Most code should use the compile-time constants. If a runtime check is genuinely needed — and it's the **only** option for `profiles`, since it has no compile-time constant:

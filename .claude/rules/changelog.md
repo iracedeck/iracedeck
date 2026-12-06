@@ -49,6 +49,7 @@ The changelog records **what users get in a release**, not the PR history:
 - A feature PR plus its follow-up fix/polish PRs, all in the **same** version → **one** `Features` fragment, never a feature fragment plus a fix fragment for it.
 - A later PR that refines a change still in development **edits that change's fragment** — its text or its weight — rather than adding a second one.
 - A **Bug Fixes** fragment is only for something that shipped in an **earlier** released version.
+- In an **epic**, only a Work Item a user can see writes a fragment (#1920): groundwork and flagged slices never touch `changelog.d/`, and the Work Item that turns a flag on writes the feature's one fragment.
 
 ## Checking a fragment, and the rest of the pipeline
 
