@@ -6,7 +6,12 @@
  *
  * Design record: docs/superpowers/specs/2026-11-29-issue-1794-settings-writes-onto-newest.md (§1).
  */
-import { type ContextSettingsUpdater, deliveredSettings, firstAddOnlyViolation } from "./context-settings.js";
+import {
+  type ContextSettingsUpdater,
+  deliveredSettings,
+  firstAddOnlyViolation,
+  type FirstAppearanceFields,
+} from "./context-settings.js";
 
 /**
  * Why `stampSeed` wrote the stamp without `extra`'s fields: `extra` threw, or
@@ -16,54 +21,64 @@ import { type ContextSettingsUpdater, deliveredSettings, firstAddOnlyViolation }
 export type StampExtraFault =
   { readonly kind: "threw"; readonly error: unknown } | { readonly kind: "changed"; readonly path: string };
 
+/** The key path the stamp itself fills where the record holds `null` or `""`. */
+const STAMP_PATH = "addedWithVersion";
+
 /**
- * The seed that stamps a context with the plugin version it was added under.
+ * The seed that stamps a context with the plugin version it was added under,
+ * and the key paths it may fill, both for `seedSettings(ev, update, { fills })`.
  *
  * Eligibility is decided once, on `delivered` (the event's `payload.settings`;
  * anything that is not a settings object counts as `{}`): `null` when it
  * already holds a truthy `addedWithVersion`, since a stamped context needs no
- * seed. Otherwise the updater, run on the newest record, returns `undefined`
- * while the record already holds a stamp, and else the record with
- * `addedWithVersion: version` added and `extra`'s fields applied in the same
- * write: `firstAppearanceUpdate`'s fields (#1840), which are therefore written
- * only with the stamp and re-run whenever a held stamp is re-written.
+ * seed; an `addedWithVersion` of `""` or `null` counts as none. Otherwise
+ * `update`, run on the newest record, returns `undefined` while the record
+ * holds a truthy stamp, and else the record with `addedWithVersion: version`
+ * set and `extra`'s fields applied in the same write: `firstAppearanceUpdate`'s
+ * fields (#1840), which are therefore written only with the stamp and re-run
+ * whenever a held stamp is re-written. `fills` is `addedWithVersion`, so a
+ * stored `""` or `null` stamp is replaced, followed by the paths `extra`
+ * declares.
  *
  * A faulty `extra` costs only its fields, never the stamp (#1840): when it
- * throws, or its result changes or drops a value of the stamped settings (a
- * seed may only add), the stamp is written alone and `onExtraFault` is told
- * why. Pure apart from that callback, and logs nothing itself.
+ * throws, or its result changes or drops a value of the stamped settings
+ * other than a `null` or `""` at a path it declares (a seed may only add), the
+ * stamp is written alone and `onExtraFault` is told why. Pure apart from that
+ * callback, and logs nothing itself.
  *
  * @param delivered - The settings the host delivered with the event
  * @param version - The `addedWithVersion` to stamp
- * @param extra - Fields to add in the stamp's own write, run onto the stamped settings
+ * @param extra - Fields to add in the stamp's own write, run onto the stamped settings, and the paths among them it may fill
  * @param onExtraFault - Told each time `extra`'s fields are left out, and why
  */
 export function stampSeed(
   delivered: unknown,
   version: string,
-  extra?: ContextSettingsUpdater,
+  extra?: FirstAppearanceFields,
   onExtraFault?: (fault: StampExtraFault) => void,
-): ContextSettingsUpdater | null {
+): { update: ContextSettingsUpdater; fills: readonly string[] } | null {
   if (deliveredSettings(delivered).addedWithVersion) return null;
 
-  return (current) => {
+  const extraFills = extra?.fills ?? [];
+
+  const update: ContextSettingsUpdater = (current) => {
     if (current.addedWithVersion) return undefined;
 
-    const stamped = { ...current, addedWithVersion: version };
+    const stamped = { ...current, [STAMP_PATH]: version };
 
     if (extra === undefined) return stamped;
 
     let withFields: Record<string, unknown>;
 
     try {
-      withFields = extra(stamped) ?? stamped;
+      withFields = extra.update(stamped) ?? stamped;
     } catch (error) {
       onExtraFault?.({ kind: "threw", error });
 
       return stamped;
     }
 
-    const path = firstAddOnlyViolation(stamped, withFields);
+    const path = firstAddOnlyViolation(stamped, withFields, extraFills);
 
     if (path === undefined) return withFields;
 
@@ -71,4 +86,6 @@ export function stampSeed(
 
     return stamped;
   };
+
+  return { update, fills: [STAMP_PATH, ...extraFills] };
 }

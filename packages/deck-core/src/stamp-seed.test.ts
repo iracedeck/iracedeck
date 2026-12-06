@@ -3,6 +3,15 @@ import { describe, expect, it, vi } from "vitest";
 import type { ContextSettingsUpdater } from "./context-settings.js";
 import { stampSeed } from "./stamp-seed.js";
 
+/** `stampSeed`'s updater for `delivered`, which the case says is eligible. */
+function stampUpdate(...args: Parameters<typeof stampSeed>): ContextSettingsUpdater {
+  const seed = stampSeed(...args);
+
+  if (seed === null) throw new Error("expected a stamp seed");
+
+  return seed.update;
+}
+
 describe("stampSeed (#1794)", () => {
   it.each([
     ["a stamped payload", { mode: "a", addedWithVersion: "1.0.0" }],
@@ -15,46 +24,73 @@ describe("stampSeed (#1794)", () => {
     ["an empty payload", {}],
     ["a payload without a stamp", { mode: "a" }],
     ["a payload with an empty stamp", { addedWithVersion: "" }],
+    ["a payload with a null stamp", { addedWithVersion: null }],
     ["undefined", undefined],
     ["null", null],
     ["an array", ["addedWithVersion"]],
     ["a primitive", "addedWithVersion"],
   ])("is a seed for %s", (_case, delivered) => {
-    expect(stampSeed(delivered, "3.11.0")).toBeTypeOf("function");
+    expect(stampSeed(delivered, "3.11.0")?.update).toBeTypeOf("function");
   });
 
   it("adds the stamp while the record lacks it, onto the record rather than the payload", () => {
-    const seed = stampSeed({ mode: "stale" }, "3.11.0")!;
+    const update = stampUpdate({ mode: "stale" }, "3.11.0");
 
-    expect(seed({ mode: "newer" })).toEqual({ mode: "newer", addedWithVersion: "3.11.0" });
+    expect(update({ mode: "newer" })).toEqual({ mode: "newer", addedWithVersion: "3.11.0" });
+  });
+
+  it.each([
+    ["an empty string", ""],
+    ["null", null],
+  ])("fills a record stamp of %s, which counts as none (#1927)", (_case, stored) => {
+    const update = stampUpdate({ addedWithVersion: stored }, "3.11.0");
+
+    expect(update({ mode: "a", addedWithVersion: stored })).toEqual({ mode: "a", addedWithVersion: "3.11.0" });
   });
 
   it("returns undefined once the record holds a stamp, whatever its version", () => {
-    const seed = stampSeed({}, "3.11.0")!;
+    const update = stampUpdate({}, "3.11.0");
 
-    expect(seed({ addedWithVersion: "3.11.0" })).toBeUndefined();
-    expect(seed({ addedWithVersion: "1.0.0" })).toBeUndefined();
+    expect(update({ addedWithVersion: "3.11.0" })).toBeUndefined();
+    expect(update({ addedWithVersion: "1.0.0" })).toBeUndefined();
+  });
+
+  describe("its fill paths (#1927)", () => {
+    it("declares addedWithVersion alone without extra", () => {
+      expect(stampSeed({}, "3.11.0")?.fills).toEqual(["addedWithVersion"]);
+    });
+
+    it("declares addedWithVersion alone for an extra that declares none", () => {
+      expect(stampSeed({}, "3.11.0", { update: () => undefined })?.fills).toEqual(["addedWithVersion"]);
+    });
+
+    it("declares addedWithVersion, then the paths extra declares", () => {
+      expect(stampSeed({}, "3.11.0", { update: () => undefined, fills: ["dial.mode"] })?.fills).toEqual([
+        "addedWithVersion",
+        "dial.mode",
+      ]);
+    });
   });
 
   it("applies extra's fields in the same write, onto the stamped settings", () => {
     const extra = vi.fn<ContextSettingsUpdater>((s) => ({ ...s, dial: { mode: "camera" } }));
-    const seed = stampSeed({}, "3.11.0", extra)!;
+    const update = stampUpdate({}, "3.11.0", { update: extra });
 
-    expect(seed({ mode: "a" })).toEqual({ mode: "a", addedWithVersion: "3.11.0", dial: { mode: "camera" } });
+    expect(update({ mode: "a" })).toEqual({ mode: "a", addedWithVersion: "3.11.0", dial: { mode: "camera" } });
     expect(extra).toHaveBeenCalledExactlyOnceWith({ mode: "a", addedWithVersion: "3.11.0" });
   });
 
   it("writes the stamp alone when extra adds nothing", () => {
-    const seed = stampSeed({}, "3.11.0", () => undefined)!;
+    const update = stampUpdate({}, "3.11.0", { update: () => undefined });
 
-    expect(seed({ mode: "a" })).toEqual({ mode: "a", addedWithVersion: "3.11.0" });
+    expect(update({ mode: "a" })).toEqual({ mode: "a", addedWithVersion: "3.11.0" });
   });
 
   it("runs extra only when the stamp is written", () => {
     const extra = vi.fn<ContextSettingsUpdater>(() => undefined);
-    const seed = stampSeed({}, "3.11.0", extra)!;
+    const update = stampUpdate({}, "3.11.0", { update: extra });
 
-    seed({ addedWithVersion: "3.11.0" });
+    update({ addedWithVersion: "3.11.0" });
 
     expect(extra).not.toHaveBeenCalled();
   });
@@ -62,23 +98,25 @@ describe("stampSeed (#1794)", () => {
   it("never mutates the record it is handed", () => {
     const record = Object.freeze({ mode: "a" });
 
-    expect(stampSeed({}, "3.11.0")!(record)).not.toBe(record);
+    expect(stampUpdate({}, "3.11.0")(record)).not.toBe(record);
     expect(record).toEqual({ mode: "a" });
   });
 
   it("writes the stamp alone when extra throws, and says why", () => {
     const error = new Error("extra broke");
     const onExtraFault = vi.fn();
-    const seed = stampSeed(
+    const update = stampUpdate(
       {},
       "3.11.0",
-      () => {
-        throw error;
+      {
+        update: () => {
+          throw error;
+        },
       },
       onExtraFault,
-    )!;
+    );
 
-    expect(seed({ mode: "a" })).toEqual({ mode: "a", addedWithVersion: "3.11.0" });
+    expect(update({ mode: "a" })).toEqual({ mode: "a", addedWithVersion: "3.11.0" });
     expect(onExtraFault).toHaveBeenCalledExactlyOnceWith({ kind: "threw", error });
   });
 
@@ -91,31 +129,76 @@ describe("stampSeed (#1794)", () => {
       "dial.mode",
     ],
     ["drops a stored key", { mode: "a", keep: 1 }, (s: Record<string, unknown>) => ({ mode: s.mode }), "keep"],
+    [
+      "fills an empty value at a path it does not declare",
+      { dial: { mode: "" } },
+      (s: Record<string, unknown>) => ({ ...s, dial: { mode: "camera" } }),
+      "dial.mode",
+    ],
   ])(
     "writes the stamp alone when extra %s, and names the path (#1840: only its fields are lost)",
     (_case, record, extra, path) => {
       const onExtraFault = vi.fn();
-      const seed = stampSeed({}, "3.11.0", extra as ContextSettingsUpdater, onExtraFault)!;
+      const update = stampUpdate({}, "3.11.0", { update: extra as ContextSettingsUpdater }, onExtraFault);
 
-      expect(seed(record)).toEqual({ ...record, addedWithVersion: "3.11.0" });
+      expect(update(record)).toEqual({ ...record, addedWithVersion: "3.11.0" });
       expect(onExtraFault).toHaveBeenCalledExactlyOnceWith({ kind: "changed", path });
     },
   );
 
+  it.each([
+    ["an empty string", ""],
+    ["null", null],
+  ])("applies extra's fields when they fill a declared path holding %s (#1927)", (_case, stored) => {
+    const onExtraFault = vi.fn();
+    const update = stampUpdate(
+      {},
+      "3.11.0",
+      { update: (s) => ({ ...s, dial: { mode: "camera" } }), fills: ["dial.mode"] },
+      onExtraFault,
+    );
+
+    expect(update({ dial: { mode: stored } })).toEqual({ addedWithVersion: "3.11.0", dial: { mode: "camera" } });
+    expect(onExtraFault).not.toHaveBeenCalled();
+  });
+
+  it("writes the stamp alone when extra overwrites a real value at a declared path (#1927)", () => {
+    const onExtraFault = vi.fn();
+    const update = stampUpdate(
+      {},
+      "3.11.0",
+      { update: (s) => ({ ...s, dial: { mode: "camera" } }), fills: ["dial.mode"] },
+      onExtraFault,
+    );
+
+    expect(update({ dial: { mode: "orbit" } })).toEqual({ addedWithVersion: "3.11.0", dial: { mode: "orbit" } });
+    expect(onExtraFault).toHaveBeenCalledExactlyOnceWith({ kind: "changed", path: "dial.mode" });
+  });
+
+  it("does not let extra rewrite the stamp it was run on, though the stamp's own path is a fill", () => {
+    const onExtraFault = vi.fn();
+    const update = stampUpdate({}, "3.11.0", { update: (s) => ({ ...s, addedWithVersion: "9.9.9" }) }, onExtraFault);
+
+    expect(update({ addedWithVersion: "" })).toEqual({ addedWithVersion: "3.11.0" });
+    expect(onExtraFault).toHaveBeenCalledExactlyOnceWith({ kind: "changed", path: "addedWithVersion" });
+  });
+
   it("tells nothing when extra only adds", () => {
     const onExtraFault = vi.fn();
-    const seed = stampSeed({}, "3.11.0", (s) => ({ ...s, dial: { mode: "camera" } }), onExtraFault)!;
+    const update = stampUpdate({}, "3.11.0", { update: (s) => ({ ...s, dial: { mode: "camera" } }) }, onExtraFault);
 
-    seed({ mode: "a" });
+    update({ mode: "a" });
 
     expect(onExtraFault).not.toHaveBeenCalled();
   });
 
   it("drops a faulty extra's fields without a callback too", () => {
-    const seed = stampSeed({}, "3.11.0", () => {
-      throw new Error("extra broke");
-    })!;
+    const update = stampUpdate({}, "3.11.0", {
+      update: () => {
+        throw new Error("extra broke");
+      },
+    });
 
-    expect(seed({})).toEqual({ addedWithVersion: "3.11.0" });
+    expect(update({})).toEqual({ addedWithVersion: "3.11.0" });
   });
 });

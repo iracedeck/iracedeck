@@ -41,7 +41,7 @@ export { BaseAction } from "./base-action.js";
 // The settings-write types an action and a dial surface name (#1761, #1794).
 // The per-context record itself, `ContextSettings`, is on
 // `@iracedeck/deck-core/testing` only: one record per context, kept by BaseAction.
-export type { ContextSettingsUpdater, SettingsWriter } from "./context-settings.js";
+export type { ContextSettingsUpdater, FirstAppearanceFields, SeedOptions, SettingsWriter } from "./context-settings.js";
 
 // Common settings (shared by all actions)
 export {

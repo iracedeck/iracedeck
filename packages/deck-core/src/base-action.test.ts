@@ -17,7 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BaseAction } from "./base-action.js";
 import { arrivalEventFields, CONTEXT_EVENT_WAIT_LIMIT_MS, ContextEventOrder } from "./context-event-order.js";
-import type { ContextSettingsUpdater } from "./context-settings.js";
+import type { ContextSettingsUpdater, FirstAppearanceFields, SeedOptions } from "./context-settings.js";
 import {
   CORNER_BADGE_SCALE,
   type DialCanvasProfile,
@@ -1582,14 +1582,18 @@ describe("BaseAction settings writes against the newest settings (#1761)", () =>
       return hold.then(() => super.updateSettings(ev, update));
     }
 
-    protected override seedSettings(ev: IDeckEvent<Settings>, seed: ContextSettingsUpdater): Promise<boolean> {
+    protected override seedSettings(
+      ev: IDeckEvent<Settings>,
+      seed: ContextSettingsUpdater,
+      options?: SeedOptions,
+    ): Promise<boolean> {
       const hold = this.holdNextWrite;
 
-      if (hold === undefined) return super.seedSettings(ev, seed);
+      if (hold === undefined) return super.seedSettings(ev, seed, options);
 
       this.holdNextWrite = undefined;
 
-      return hold.then(() => super.seedSettings(ev, seed));
+      return hold.then(() => super.seedSettings(ev, seed, options));
     }
 
     override async onWillAppear(ev: IDeckWillAppearEvent<Settings>): Promise<void> {
@@ -1837,12 +1841,12 @@ describe("BaseAction settings writes against the newest settings (#1761)", () =>
       extraThrows: Error | undefined;
       readonly asked: IDeckWillAppearEvent<Settings>[] = [];
 
-      protected override firstAppearanceUpdate(ev: IDeckWillAppearEvent<Settings>): ContextSettingsUpdater | undefined {
+      protected override firstAppearanceUpdate(ev: IDeckWillAppearEvent<Settings>): FirstAppearanceFields | undefined {
         this.asked.push(ev);
 
         if (this.extraThrows) throw this.extraThrows;
 
-        return this.extra;
+        return this.extra === undefined ? undefined : { update: this.extra };
       }
     }
 
@@ -1994,9 +1998,11 @@ describe("BaseAction settings writes against the newest settings (#1761)", () =>
 
     class SeedingAction extends WritingAction {
       extra: ContextSettingsUpdater | undefined;
+      /** The paths `extra` declares it may fill. */
+      extraFills: readonly string[] | undefined;
 
-      protected override firstAppearanceUpdate(): ContextSettingsUpdater | undefined {
-        return this.extra;
+      protected override firstAppearanceUpdate(): FirstAppearanceFields | undefined {
+        return this.extra === undefined ? undefined : { update: this.extra, fills: this.extraFills };
       }
     }
 
@@ -2085,6 +2091,84 @@ describe("BaseAction settings writes against the newest settings (#1761)", () =>
 
       expect(host.pluginWrites.at(-1)).toEqual({ mode: "x", addedWithVersion: VERSION, dial: { mode: "camera" } });
       expect(host.pluginWrites).toHaveLength(3);
+    });
+
+    // #1927's second read: Camera Controls reads a stored `dial.mode` of "" or
+    // null as unset and fills it, so the stamp's seed declares `dial.mode`;
+    // refused, the Mode would fall to a write of its own (#1840's hazard).
+    describe("declared fills (#1927)", () => {
+      /** Camera Controls' dial default as it reads `dial.mode`: unset when absent, `null` or `""`. */
+      const cameraDialDefault: ContextSettingsUpdater = (s) => {
+        const dial = (s.dial ?? {}) as Record<string, unknown>;
+
+        if (dial.mode !== undefined && dial.mode !== null && dial.mode !== "") return undefined;
+
+        return { ...s, dial: { ...dial, mode: "camera" } };
+      };
+
+      it.each([
+        ["an empty string", ""],
+        ["null", null],
+      ])(
+        "an unstamped dial storing dial.mode as %s gets the stamp and the Mode in one write",
+        async (_case, stored) => {
+          const { action, host, logger } = setUpSeeding();
+
+          action.extra = cameraDialDefault;
+          action.extraFills = ["dial.mode"];
+          host.appear("ctx", { dial: { mode: stored, reverseRotation: true } });
+          host.releaseSends();
+          await host.settle();
+
+          expect(host.pluginWrites).toEqual([
+            { addedWithVersion: VERSION, dial: { mode: "camera", reverseRotation: true } },
+          ]);
+          expect(logger.warn).not.toHaveBeenCalled();
+        },
+      );
+
+      it("an undeclared dial.mode stays strictly add-only: the Mode costs only itself, the stamp is written alone", async () => {
+        const { action, host, logger } = setUpSeeding();
+
+        action.extra = cameraDialDefault;
+        host.appear("ctx", { dial: { mode: "" } });
+        host.releaseSends();
+        await host.settle();
+
+        expect(host.pluginWrites).toEqual([{ addedWithVersion: VERSION, dial: { mode: "" } }]);
+        expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+          'First-appearance fields for context ctx would change or drop "dial.mode"; stamping alone',
+        );
+      });
+
+      it.each([
+        ["an empty string", ""],
+        ["null", null],
+      ])("a key storing addedWithVersion as %s is stamped", async (_case, stored) => {
+        const { host, logger } = setUpSeeding();
+
+        host.appear("ctx", { mode: "a", addedWithVersion: stored });
+        host.releaseSends();
+        await host.settle();
+
+        expect(host.pluginWrites).toEqual([{ mode: "a", addedWithVersion: VERSION }]);
+        expect(logger.warn).not.toHaveBeenCalled();
+      });
+
+      it("a declared path does not exempt its siblings: a fields update that also rewrites one costs only its fields", async () => {
+        const { action, host, logger } = setUpSeeding();
+
+        action.extra = (s) => ({ ...s, dial: { mode: "camera", reverseRotation: false } });
+        action.extraFills = ["dial.mode"];
+        host.appear("ctx", { dial: { mode: "", reverseRotation: true } });
+        host.releaseSends();
+        await host.settle();
+
+        expect(host.pluginWrites).toEqual([{ addedWithVersion: VERSION, dial: { mode: "", reverseRotation: true } }]);
+        expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+          'First-appearance fields for context ctx would change or drop "dial.reverseRotation"; stamping alone',
+        );
+      });
     });
 
     it("a firstAppearanceUpdate that overwrites a stored value costs only its fields: the stamp is written alone, warned", async () => {

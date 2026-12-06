@@ -20,7 +20,12 @@ import {
 import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { getGlobalSettings, onGlobalSettingsChange } from "@iracedeck/settings";
 
-import { ContextSettings, type ContextSettingsUpdater } from "./context-settings.js";
+import {
+  ContextSettings,
+  type ContextSettingsUpdater,
+  type FirstAppearanceFields,
+  type SeedOptions,
+} from "./context-settings.js";
 import { CORNER_BADGE_SCALE, DIAL_NAME_CARD, type DialCanvasProfile } from "./dial-canvas.js";
 import { IconUpdateThrottle } from "./icon-update-throttle.js";
 import { getPluginVersion, isPluginConfigInitialized } from "./plugin-config.js";
@@ -463,6 +468,14 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    *   the current settings with every existing value unchanged (objects
    *   compared key by key, so a `dial.setting` seed onto a stored `dial`
    *   passes) is refused, not written, and warned.
+   * - **Declared fills** (`options.fills`) are the one exemption: at a dotted
+   *   key path listed there (`addedWithVersion`, `dial.mode`), a current
+   *   `null` or `""` may be replaced. Every other path, and a listed one
+   *   holding any other value, stays strictly add-only. Declare a path only
+   *   where every reader of that key already treats `null` and `""` as
+   *   unset, as the stamp's truthy test does for `addedWithVersion` and
+   *   Camera Controls' `isDialModeUnset` for `dial.mode`; never for a key a
+   *   user may clear on purpose.
    *
    * Call it once per appearance, from `onWillAppear` after `super`: a seed's
    * eligibility is the delivered `willAppear` payload, and each call adds a
@@ -471,9 +484,10 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    *
    * @param ev - The event being handled, as for {@link updateSettings}
    * @param seed - Adds the missing keys to the newest settings, or `undefined`
+   * @param options - `fills`: the key paths where a stored `null` or `""` may be replaced
    */
-  protected seedSettings(ev: IDeckEvent<T>, seed: ContextSettingsUpdater): Promise<boolean> {
-    const written = this.contextSettings.seed(ev, seed);
+  protected seedSettings(ev: IDeckEvent<T>, seed: ContextSettingsUpdater, options?: SeedOptions): Promise<boolean> {
+    const written = this.contextSettings.seed(ev, seed, options);
 
     // As in updateSettings: the record took the seed synchronously, which can
     // change what the dial on screen should show (#1813).
@@ -847,8 +861,9 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    * The first-appearance `addedWithVersion` stamp, a seed built by
    * {@link stampSeed} from the delivered settings and written through
    * {@link seedSettings}, with whatever {@link firstAppearanceUpdate} adds in
-   * the same write (#1840, #1794). Nothing when the delivered settings are
-   * already stamped. Runs synchronously up to the write, so the hold is
+   * the same write (#1840, #1794), and with the stamp's fill paths declared
+   * (`addedWithVersion`, then those the subclass declares). Nothing when the
+   * delivered settings are already stamped (a truthy `addedWithVersion`). Runs synchronously up to the write, so the hold is
    * registered inside `onWillAppear`'s own step.
    */
   private async stampAddedWithVersion(ev: IDeckWillAppearEvent<T>): Promise<void> {
@@ -864,16 +879,18 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
 
     if (seed === null) return;
 
-    const written = await this.seedSettings(ev, seed);
+    const written = await this.seedSettings(ev, seed.update, { fills: seed.fills });
 
     if (written) this.logger.debug(`Persisted addedWithVersion=${version} for context ${ev.action.id}`);
   }
 
   /**
    * Fields a subclass persists in the first-appearance stamp's own write
-   * (#1840): an updater run onto the stamped settings, returning them with its
-   * fields added, or `undefined` to add nothing. `undefined` here (the
-   * default) adds nothing for every action.
+   * (#1840): `update`, run onto the stamped settings, returns them with its
+   * fields added, or `undefined` to add nothing; `fills` lists the dotted
+   * key paths among them where a stored `null` or `""` may be replaced
+   * (the rule for declaring one is {@link seedSettings}'). `undefined` here
+   * (the default) adds nothing for every action.
    *
    * For a field that must never be stored without the stamp, or the stamp
    * without it: a subclass that judges a context new or old by its stamp and
@@ -892,18 +909,19 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    * or one re-added after a Property Inspector whole-form write that lacked
    * it); it must therefore be pure and add-only like any seed. A throw from
    * this hook or from its updater, or an updater result that changes or drops
-   * a stored value, costs only its fields: it is warned and the stamp is
-   * written alone.
+   * a stored value (other than a `null` or `""` at a path it declares in
+   * `fills`), costs only its fields: it is warned and the stamp is written
+   * alone.
    *
    * @param ev - The appearance being stamped
    */
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  protected firstAppearanceUpdate(ev: IDeckWillAppearEvent<T>): ContextSettingsUpdater | undefined {
+  protected firstAppearanceUpdate(ev: IDeckWillAppearEvent<T>): FirstAppearanceFields | undefined {
     return undefined;
   }
 
-  /** {@link firstAppearanceUpdate}'s updater; `undefined`, warned, when the hook throws. */
-  private firstAppearanceExtra(ev: IDeckWillAppearEvent<T>): ContextSettingsUpdater | undefined {
+  /** {@link firstAppearanceUpdate}'s fields; `undefined`, warned, when the hook throws. */
+  private firstAppearanceExtra(ev: IDeckWillAppearEvent<T>): FirstAppearanceFields | undefined {
     try {
       return this.firstAppearanceUpdate(ev);
     } catch (err) {

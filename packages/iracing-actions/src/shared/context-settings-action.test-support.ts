@@ -35,7 +35,13 @@
  * held too and re-added after a PI whole-form write that lacks it.
  */
 import type { IDeckEvent } from "@iracedeck/deck-core";
-import { ContextSettings, type ContextSettingsUpdater, stampSeed } from "@iracedeck/deck-core/testing";
+import {
+  ContextSettings,
+  type ContextSettingsUpdater,
+  type FirstAppearanceFields,
+  type SeedOptions,
+  stampSeed,
+} from "@iracedeck/deck-core/testing";
 import type { ILogger } from "@iracedeck/logger";
 
 export class ContextSettingsActionBase {
@@ -65,18 +71,24 @@ export class ContextSettingsActionBase {
 
   /**
    * As `BaseAction.seedSettings` (#1794): a seed written like an update, then
-   * held for the appearance, every run checked add-only.
+   * held for the appearance, every run checked add-only but for a `null` or
+   * `""` at a path declared in `options.fills`.
    */
-  protected seedSettings(ev: IDeckEvent<unknown>, seed: ContextSettingsUpdater): Promise<boolean> {
-    return this.contextSettings.seed(ev, seed);
+  protected seedSettings(
+    ev: IDeckEvent<unknown>,
+    seed: ContextSettingsUpdater,
+    options?: SeedOptions,
+  ): Promise<boolean> {
+    return this.contextSettings.seed(ev, seed, options);
   }
 
   /**
    * As `BaseAction.firstAppearanceUpdate` (#1840): fields a subclass adds to
-   * the stamp's own write; none by default.
+   * the stamp's own write, and the paths among them it may fill; none by
+   * default.
    */
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  protected firstAppearanceUpdate(ev: IDeckEvent<unknown>): ContextSettingsUpdater | undefined {
+  protected firstAppearanceUpdate(ev: IDeckEvent<unknown>): FirstAppearanceFields | undefined {
     return undefined;
   }
 
@@ -85,7 +97,8 @@ export class ContextSettingsActionBase {
    * the stamp (when {@link stampVersion} is set) synchronously, as the seed
    * `stampSeed` builds from the delivered settings with the fields
    * {@link firstAppearanceUpdate} adds in the same write, through
-   * {@link seedSettings}, and awaits it last. Nothing when the delivered
+   * {@link seedSettings} with the fill paths `stampSeed` returns, and awaits
+   * it last. Nothing when the delivered
    * settings are already stamped.
    */
   async onWillAppear(ev: IDeckEvent<unknown>): Promise<void> {
@@ -101,7 +114,7 @@ export class ContextSettingsActionBase {
       );
     });
 
-    if (seed !== null) await this.seedSettings(ev, seed);
+    if (seed !== null) await this.seedSettings(ev, seed.update, { fills: seed.fills });
   }
 
   /**

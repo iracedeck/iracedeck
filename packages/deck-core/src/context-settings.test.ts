@@ -710,6 +710,50 @@ describe("ContextSettings", () => {
     it("names the first offending key in the record's own key order", () => {
       expect(firstAddOnlyViolation({ a: 1, b: { c: 1 }, d: 1 }, { a: 1, b: { c: 2 } })).toBe("b.c");
     });
+
+    // #1927's second read: a key that stores "" or null for unset may be
+    // filled at a path the seed declares, and nowhere else.
+    describe("declared fills (#1927)", () => {
+      it.each([
+        ["an empty string at a top-level path", { a: "" }, { a: "x" }, ["a"]],
+        ["null at a top-level path", { a: null }, { a: "x" }, ["a"]],
+        ["an empty string at a nested path", { dial: { mode: "" } }, { dial: { mode: "camera" } }, ["dial.mode"]],
+        ["null at a nested path", { dial: { mode: null } }, { dial: { mode: "camera" } }, ["dial.mode"]],
+        ["null replaced by an object", { dial: null }, { dial: { mode: "camera" } }, ["dial"]],
+        ["a declared path left as it is", { a: "" }, { a: "", b: 1 }, ["a"]],
+        ["a declared path the record lacks", { a: 1 }, { a: 1, b: "x" }, ["b"]],
+      ])("passes %s", (_case, current, next, fills) => {
+        expect(firstAddOnlyViolation(current, next, fills)).toBeUndefined();
+      });
+
+      it.each([
+        ["an empty string at an undeclared path", { a: "" }, { a: "x" }, [], "a"],
+        ["null at an undeclared path", { a: null }, { a: "x" }, ["b"], "a"],
+        ["a real value at a declared path", { a: "y" }, { a: "x" }, ["a"], "a"],
+        [
+          "a nested real value at a declared path",
+          { dial: { mode: "orbit" } },
+          { dial: { mode: "camera" } },
+          ["dial.mode"],
+          "dial.mode",
+        ],
+        ["zero at a declared path: only null and an empty string are fillable", { a: 0 }, { a: 1 }, ["a"], "a"],
+        ["false at a declared path", { a: false }, { a: true }, ["a"], "a"],
+        ["a declared path dropped rather than replaced", { a: "", b: 1 }, { b: 1 }, ["a"], "a"],
+        [
+          "a sibling of a declared path",
+          { dial: { mode: "", setting: "s" } },
+          { dial: { mode: "camera", setting: "t" } },
+          ["dial.mode"],
+          "dial.setting",
+        ],
+        ["the parent of a declared path", { dial: { mode: "" } }, { dial: "camera" }, ["dial.mode"], "dial"],
+        ["an empty parent of a declared path", { dial: "" }, { dial: { mode: "camera" } }, ["dial.mode"], "dial"],
+        ["a top-level key of a nested declared path's name", { mode: "" }, { mode: "camera" }, ["dial.mode"], "mode"],
+      ])("names %s", (_case, current, next, fills, path) => {
+        expect(firstAddOnlyViolation(current as Settings, next as Settings, fills)).toBe(path);
+      });
+    });
   });
 
   describe("seed (#1794)", () => {
@@ -842,6 +886,95 @@ describe("ContextSettings", () => {
         expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
           `Settings seed for ctx refused: it would change or drop "${path}", and a seed may only add keys`,
         );
+      });
+
+      describe("declared fills (#1927)", () => {
+        /** Fills `dial.mode` while it is absent, null or "": Camera Controls' reading of an unset Mode. */
+        const dialModeFill: ContextSettingsUpdater = (s) => {
+          const dial = (s.dial ?? {}) as Settings;
+
+          if (dial.mode !== undefined && dial.mode !== null && dial.mode !== "") return undefined;
+
+          return { ...s, dial: { ...dial, mode: "camera" } };
+        };
+
+        it.each([
+          ["an empty string", ""],
+          ["null", null],
+        ])("fills a declared path holding %s", async (_case, stored) => {
+          const logger = createLogger();
+          const settings = new ContextSettings(logger);
+          const { action, setSettings } = fakeAction("ctx");
+
+          settings.appear(event(action, { dial: { mode: stored, setting: "s" } }));
+
+          await expect(settings.seed(event(action, {}), dialModeFill, { fills: ["dial.mode"] })).resolves.toBe(true);
+          expect(setSettings).toHaveBeenCalledExactlyOnceWith({ dial: { mode: "camera", setting: "s" } });
+          expect(logger.warn).not.toHaveBeenCalled();
+        });
+
+        it.each([
+          ["no options", undefined],
+          ["no fills", {}],
+          ["another path declared", { fills: ["dial.setting"] }],
+        ])("refuses an empty string at an undeclared path (%s)", async (_case, options) => {
+          const logger = createLogger();
+          const settings = new ContextSettings(logger);
+          const { action, setSettings } = fakeAction("ctx");
+
+          settings.appear(event(action, { dial: { mode: "" } }));
+
+          await expect(settings.seed(event(action, {}), dialModeFill, options)).resolves.toBe(false);
+          expect(setSettings).not.toHaveBeenCalled();
+          expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+            'Settings seed for ctx refused: it would change or drop "dial.mode", and a seed may only add keys',
+          );
+        });
+
+        it("refuses a real value at a declared path", async () => {
+          const logger = createLogger();
+          const settings = new ContextSettings(logger);
+          const { action, setSettings } = fakeAction("ctx");
+          const forced: ContextSettingsUpdater = (s) => ({ ...s, dial: { mode: "camera" } });
+
+          settings.appear(event(action, { dial: { mode: "orbit" } }));
+
+          await expect(settings.seed(event(action, {}), forced, { fills: ["dial.mode"] })).resolves.toBe(false);
+          expect(setSettings).not.toHaveBeenCalled();
+          expect(settings.get("ctx")).toEqual({ dial: { mode: "orbit" } });
+          expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+            'Settings seed for ctx refused: it would change or drop "dial.mode", and a seed may only add keys',
+          );
+        });
+
+        it("refuses a sibling a seed rewrites beside its declared path", async () => {
+          const logger = createLogger();
+          const settings = new ContextSettings(logger);
+          const { action, setSettings } = fakeAction("ctx");
+          const overreach: ContextSettingsUpdater = (s) => ({ ...s, dial: { mode: "camera", setting: "t" } });
+
+          settings.appear(event(action, { dial: { mode: "", setting: "s" } }));
+
+          await expect(settings.seed(event(action, {}), overreach, { fills: ["dial.mode"] })).resolves.toBe(false);
+          expect(setSettings).not.toHaveBeenCalled();
+          expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+            'Settings seed for ctx refused: it would change or drop "dial.setting", and a seed may only add keys',
+          );
+        });
+
+        it("keeps its fills on the held re-offer: a PI write storing an empty Mode is filled again", async () => {
+          const settings = new ContextSettings();
+          const { action, setSettings } = fakeAction("ctx");
+
+          settings.appear(event(action, {}));
+          await settings.seed(event(action, {}), dialModeFill, { fills: ["dial.mode"] });
+          await settings.receive(event(action, { dial: { mode: "" }, other: 1 }));
+
+          expect(setSettings.mock.calls.map(([written]) => written)).toEqual([
+            { dial: { mode: "camera" } },
+            { dial: { mode: "camera" }, other: 1 },
+          ]);
+        });
       });
 
       it("passes a nested add: dial.setting onto a stored dial", async () => {

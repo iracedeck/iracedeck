@@ -49,7 +49,13 @@ export {
 } from "./context-event-order-scenarios.js";
 export { CommonSettings } from "./common-settings.js";
 export { arrivalEventFields, ContextEventOrder } from "./context-event-order.js";
-export { ContextSettings, type ContextSettingsUpdater, type SettingsWriter } from "./context-settings.js";
+export {
+  ContextSettings,
+  type ContextSettingsUpdater,
+  type FirstAppearanceFields,
+  type SeedOptions,
+  type SettingsWriter,
+} from "./context-settings.js";
 export { classifyDialRelease, createHoldPreview, NOOP_HOLD_PREVIEW } from "./dial-gesture.js";
 export { IconUpdateThrottle } from "./icon-update-throttle.js";
 export { type StampExtraFault, stampSeed } from "./stamp-seed.js";

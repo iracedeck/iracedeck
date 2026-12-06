@@ -6,6 +6,7 @@ import {
   type ContextSettingsUpdater,
   DIMMED_OPACITY,
   extractGraphicContent,
+  type FirstAppearanceFields,
   generateBorderParts,
   generateTitleText,
   getGlobalBorderSettings,
@@ -1541,13 +1542,21 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
    * while the settings store no Mode, expired once a Mode has been delivered.
    * A dial already stamped is left to {@link persistDialDefault}, and a key
    * adds nothing.
+   *
+   * `dial.mode` is a declared fill (#1794): `isDialModeUnset` reads a
+   * stored `""` or `null` as no Mode, as every reader of the key does, so
+   * the update fills one, and the stamp's add-only check must allow that or
+   * it would refuse the Mode and push it back to a write of its own.
    */
   protected override firstAppearanceUpdate(
     ev: IDeckWillAppearEvent<CameraControlsSettings>,
-  ): ContextSettingsUpdater | undefined {
+  ): FirstAppearanceFields | undefined {
     if (!ev.action.isDial()) return undefined;
 
-    return this.dialDefaultUpdate(ev.action.id, resolvedDialMode(ev.payload.settings));
+    return {
+      update: this.dialDefaultUpdate(ev.action.id, resolvedDialMode(ev.payload.settings)),
+      fills: ["dial.mode"],
+    };
   }
 
   /**

@@ -74,7 +74,8 @@
  * the seed re-added rather than lost. Add-only is enforced, not trusted:
  * every run of a seed (first, parked re-run, held re-offer) is checked against
  * the record, and a result that changes or drops an existing value is refused
- * and warned, never written. A hold follows #1824's appearance rules: it is
+ * and warned, never written; the one exemption is a `null` or `""` at a key
+ * path the seed declares in `fills`. A hold follows #1824's appearance rules: it is
  * never registered from an ended appearance, it keeps its event's
  * `hasAppearanceEnded` probe and is dropped once that reads true, and an
  * {@link appear} or {@link disappear} drops it with the parked writes.
@@ -113,6 +114,36 @@ export type ContextSettingsUpdater = (
  * originating event is not allowed.
  */
 export type SettingsWriter = (update: ContextSettingsUpdater) => Promise<boolean>;
+
+/**
+ * What `BaseAction.firstAppearanceUpdate` returns (#1840, #1794): the fields a
+ * subclass adds in the `addedWithVersion` stamp's own write, and the dotted key
+ * paths among them it may fill where the record holds `null` or `""` (see
+ * {@link SeedOptions.fills}). The stamp's seed is checked add-only with these
+ * paths declared, so a subclass whose key stores `null` or `""` for unset
+ * declares that path, and only where every reader of the key already reads
+ * those as unset.
+ */
+export type FirstAppearanceFields = {
+  readonly update: ContextSettingsUpdater;
+  readonly fills?: readonly string[];
+};
+
+/** Options for a seed ({@link ContextSettings.seed}, `BaseAction.seedSettings`). */
+export type SeedOptions = {
+  /**
+   * Dotted key paths (`addedWithVersion`, `dial.mode`) at which the seed may
+   * replace a current value of exactly `null` or `""`, the one exemption from
+   * the add-only check. Every other value, a declared path's included, must be
+   * unchanged, and a declared path exempts neither its parents nor its
+   * siblings. Declare a path only where every reader of that key already
+   * treats `null` and `""` as unset: the stamp's truthy test does for
+   * `addedWithVersion`, Camera Controls' `isDialModeUnset` for `dial.mode`. A
+   * key a user may clear on purpose (a text field) is never declared, or a
+   * seed written as `!s.x` would overwrite the user's empty value.
+   */
+  readonly fills?: readonly string[];
+};
 
 /** Whether `value` is a settings object: a non-null object that is not an array. */
 function isSettingsObject(value: unknown): value is Record<string, unknown> {
@@ -166,12 +197,33 @@ function settingsValuesEqual(a: unknown, b: unknown): boolean {
  * (`dial.mode`), that `next` changed or dropped, or `undefined` when `next`
  * only adds.
  *
+ * The one exemption is `fills` ({@link SeedOptions.fills}): at a path listed
+ * there, a current value of exactly `null` or `""` may be replaced by any
+ * value, though not dropped. A listed path holding any other value is checked
+ * as every path is, and listing a path exempts neither its parents nor its
+ * siblings. With no `fills`, the check is strictly add-only.
+ *
  * @internal Exported for testing
  */
 export function firstAddOnlyViolation(
   current: Readonly<Record<string, unknown>>,
   next: Readonly<Record<string, unknown>>,
-  path = "",
+  fills: readonly string[] = [],
+): string | undefined {
+  return addOnlyViolationAt(current, next, new Set(fills), "");
+}
+
+/** Whether `value` is one a declared fill path may replace: exactly `null` or `""`. */
+function isFillable(value: unknown): boolean {
+  return value === null || value === "";
+}
+
+/** {@link firstAddOnlyViolation} under the key path `path`. */
+function addOnlyViolationAt(
+  current: Readonly<Record<string, unknown>>,
+  next: Readonly<Record<string, unknown>>,
+  fills: ReadonlySet<string>,
+  path: string,
 ): string | undefined {
   for (const key of Object.keys(current)) {
     const keyPath = path === "" ? key : `${path}.${key}`;
@@ -181,8 +233,10 @@ export function firstAddOnlyViolation(
     const before = current[key];
     const after = next[key];
 
+    if (fills.has(keyPath) && isFillable(before)) continue;
+
     if (isSettingsObject(before) && isSettingsObject(after)) {
-      const nested = firstAddOnlyViolation(before, after, keyPath);
+      const nested = addOnlyViolationAt(before, after, fills, keyPath);
 
       if (nested !== undefined) return nested;
     } else if (!settingsValuesEqual(before, after)) {
@@ -490,6 +544,11 @@ export class ContextSettings {
    *   naming the context and the first key path. A result that adds nothing
    *   counts as `undefined`, so a seed that returns its input unchanged cannot
    *   start a write-and-echo loop.
+   * - **Declared fills** (`options.fills`, {@link SeedOptions.fills}) are the
+   *   one exemption: at a dotted key path listed there, a current `null` or
+   *   `""` may be replaced. Every other path, and a listed one holding any
+   *   other value, stays strictly add-only. Declare a path only where every
+   *   reader of that key already treats `null` and `""` as unset.
    *
    * Register a seed once per appearance, from the appear handler: its
    * eligibility is decided on the delivered `willAppear` payload, and every
@@ -499,9 +558,9 @@ export class ContextSettings {
    * The seed must be pure. Resolves as {@link update} does: `true` only when
    * it wrote now.
    */
-  seed(ev: IDeckEvent<unknown>, seed: ContextSettingsUpdater): Promise<boolean> {
+  seed(ev: IDeckEvent<unknown>, seed: ContextSettingsUpdater, options?: SeedOptions): Promise<boolean> {
     const contextId = ev.action.id;
-    const checked = this.addOnly(contextId, seed);
+    const checked = this.addOnly(contextId, seed, options?.fills ?? []);
 
     if (!this.fromEndedAppearance(ev) && this.records.has(contextId) && !this.recordFromEndedAppearance(contextId)) {
       const hold: HeldSeed = { seed: checked, hasAppearanceEnded: ev.hasAppearanceEnded, threwBefore: false };
@@ -515,12 +574,12 @@ export class ContextSettings {
   }
 
   /**
-   * `seed` wrapped in the add-only check, refusing a result that changes or
-   * drops a value of the record: warned the first time, logged at debug on
-   * every later run of the same seed, so a held seed refused again on each
-   * settings event does not repeat its warning.
+   * `seed` wrapped in the add-only check with its declared `fills`, refusing
+   * a result that changes or drops a value of the record: warned the first
+   * time, logged at debug on every later run of the same seed, so a held seed
+   * refused again on each settings event does not repeat its warning.
    */
-  private addOnly(contextId: string, seed: ContextSettingsUpdater): ContextSettingsUpdater {
+  private addOnly(contextId: string, seed: ContextSettingsUpdater, fills: readonly string[]): ContextSettingsUpdater {
     let warned = false;
 
     return (current) => {
@@ -528,7 +587,7 @@ export class ContextSettings {
 
       if (next === undefined) return undefined;
 
-      const changed = firstAddOnlyViolation(current, next);
+      const changed = firstAddOnlyViolation(current, next, fills);
 
       if (changed !== undefined) {
         const line = `Settings seed for ${contextId} refused: it would change or drop "${changed}", and a seed may only add keys`;

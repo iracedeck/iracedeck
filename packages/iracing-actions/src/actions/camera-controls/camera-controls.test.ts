@@ -6474,6 +6474,26 @@ describe("a Camera Controls dial that stores no Mode (#1806)", () => {
       });
     });
 
+    // #1927's second read: a stored `dial.mode` of "" or null reads as no Mode,
+    // so the stamp's seed declares `dial.mode` a fill; strictly add-only, the
+    // check would refuse the Mode and leave it to a write of its own.
+    it.each([
+      ["an empty Mode", { dial: { mode: "" } }],
+      ["a null Mode", { dial: { mode: null } }],
+      ["an empty Mode and an empty stamp", { addedWithVersion: "", dial: { mode: "" } }],
+      ["a null Mode and a null stamp", { addedWithVersion: null, dial: { mode: null } }],
+    ])("an unstamped dial storing %s is stamped and given its Mode in one write (#1927)", async (_case, stored) => {
+      const action = track(new CameraControls());
+      const spies = surfaceModes(action);
+      const { setSettings, event } = dialContext();
+
+      await action.onWillAppear(event(stored));
+
+      // Other stored keys and no stamp: an old dial, Cycle by Car #.
+      expect(setSettings).toHaveBeenCalledExactlyOnceWith({ addedWithVersion: "3.10.0", dial: { mode: "car-number" } });
+      expect(modeOf(spies.willAppear)).toBe("car-number");
+    });
+
     it("an old dial whose host takes the first write and refuses the next keeps Cycle by Car # on its next appearance", async () => {
       const action = track(new CameraControls());
       const spies = surfaceModes(action);
