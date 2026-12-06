@@ -25,7 +25,7 @@ It holds, as `specs-and-plans.md` *An epic's spec* lists: the goal, what users a
 
 ## 2. Propose the Work Items
 
-Send them to the PO together, but one `#<epic> propose-issue: <title>` per Work Item, so each is its own proposal with its own outcome comment on the epic and a resume refiles any approved one left unfiled (the PO's proposal record holds one issue per title). Each is drafted in the shape of the `file-issue` skill's step 1 (title, labels, the whole body, the matches its search found, the spec verdict), the body naming its epic and its kind. A Work Item's spec verdict is "covered by the epic spec" unless it decides something the epic's spec does not. Niklas approves them through the PO, and the PO files each as a sub-issue of the epic and tells you the numbers. With a flag, the clean-up Work Item is among them.
+Send them to the PO together, but one `#<epic> propose-issue: <title>` per Work Item, so each gets its own `Proposed follow-up:` record and outcome comment on the epic (the PO's record holds one issue per title), and after a resume only the ones still unanswered go back to Niklas. Each is drafted in the shape of the `file-issue` skill's step 1 (title, labels, the whole body, the matches its search found, the spec verdict), the body naming its epic and its kind. A Work Item's spec verdict is "covered by the epic spec" unless it decides something the epic's spec does not. Niklas approves them through the PO, and the PO files each as a sub-issue of the epic and tells you the numbers. With a flag, the clean-up Work Item is among them.
 
 ## 3. Run the Work Items
 
