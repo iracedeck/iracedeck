@@ -96,7 +96,7 @@ Frozen and retired cars keep their #603 / #697 handling (decision 1).
 
 ### 5. The bus event: `position.pittedCarsPassed`
 
-The event is a new catalog entry in `@iracedeck/event-bus`. It is a published contract, so it is reviewed at `xhigh`. It sits in the `position` namespace beside #1756's `position.pitStopSettled`, and the two use the same before/after field names.
+The event is a new catalog entry in `@iracedeck/event-bus`. It is a published contract, so it is reviewed at `xhigh`. It sits in the `position` namespace beside #1756's `position.pitStopSettled`, and the two use the catalog's existing names for the position before the change, `previousPosition` / `previousClassPosition`, as `position.changed` and `overtake.*` do (epic #1923, `2026-12-06-issue-1923-pit-cycle-position-changes.md`).
 
 ```typescript
 /**
@@ -117,11 +117,11 @@ The event is a new catalog entry in `@iracedeck/event-bus`. It is a published co
     /** Net places gained on pitted cars; class position in a multi-class race; at least 1. */
     places: number;
     /** Overall race position before the first of these gains (1-based). */
-    positionBefore: number;
+    previousPosition: number;
     /** Overall race position now (1-based). */
     position: number;
     /** Class position before the first of these gains, when class info is available. */
-    classPositionBefore?: number;
+    previousClassPosition?: number;
     /** Class position now, when class info is available. */
     classPosition?: number;
     /** True iff the current session has more than one car class on track. */
@@ -184,6 +184,8 @@ The readout is required and always said (Niklas, 2026-11-22). That holds even wh
 The shared position window, its number, the stash's number and the `window: (ctx) => "claim" | "stamp" | "none"` option are #1861's (`2026-11-30-issue-1861-numbered-position-window.md`); this line uses `window: () => "stamp"` and builds none of it.
 
 ### 8. Translator state
+
+Epic #1923 moves `isPitLaneSurface`, the shared surface tracker and opponent-pit's move onto it to its groundwork Work Item (`2026-12-06-issue-1923-pit-cycle-position-changes.md`).
 
 - The `overtakes` slice, the `trackLength` slice and the freeze-set values (`positionFrozen`, `positionJustReleased`) landed in #1758 decision 9, so this issue builds on them.
 - **The `pitCycle` slice.** The new concern is a slice of its own, `pitCycle: PitCycleState`, with `createPitCycleState()` in `state.ts`. It holds:

@@ -44,6 +44,8 @@ This issue adds exactly that line. The rest of #1722 stands:
 
 ### 1. The stop window opens at the pit lane
 
+Epic #1923 builds `playerInPitLane` and `isPitLaneSurface` in its groundwork Work Item (`2026-12-06-issue-1923-pit-cycle-position-changes.md`).
+
 The translator keeps a **stop window** in a new slice. It opens in a race, past the green (`isPreGreen` false), with the player in the car, on the first tick the player is in the pit lane after a tick driving on the racing surface.
 
 **In the pit lane** is a new helper, `playerInPitLane(telemetry)`, in `diff/track-surface.ts`:
@@ -154,13 +156,13 @@ The diff runs in `handleOrderSteps` because it reads the canonical order. So it 
 
 ### 7. The bus event: `position.pitStopSettled`
 
-The event is a new catalog entry in `@iracedeck/event-bus`. It is a published contract, reviewed at `xhigh`. It uses the same before/after field names as #943's `position.pittedCarsPassed`.
+The event is a new catalog entry in `@iracedeck/event-bus`. It is a published contract, reviewed at `xhigh`. It uses the same before/after field names as #943's `position.pittedCarsPassed`: the catalog's existing `previousPosition` / `previousClassPosition`, as `position.changed` and `overtake.*` do (epic #1923, `2026-12-06-issue-1923-pit-cycle-position-changes.md`).
 
 ```typescript
 /**
  * The player's position has settled after a pit stop in a race (issue #1756).
  * Published once per stop the car drove into its stall, ten seconds after the
- * car rejoined the circuit at the end of the pit exit lane. `positionBefore` is
+ * car rejoined the circuit at the end of the pit exit lane. `previousPosition` is
  * the position on the last tick on the circuit before the pit lane, `position`
  * the position now; the class fields carry class position in a multi-class
  * race. Published for a loss, a gain or no change alike. Never for a
@@ -172,11 +174,11 @@ The event is a new catalog entry in `@iracedeck/event-bus`. It is a published co
   "position.pitStopSettled",
   {
     /** Overall race position on the last tick on the circuit before the pit lane (1-based). */
-    positionBefore: number;
+    previousPosition: number;
     /** Overall race position ten seconds after rejoining (1-based). */
     position: number;
     /** Class position before the pit lane, when class info is available. */
-    classPositionBefore?: number;
+    previousClassPosition?: number;
     /** Class position ten seconds after rejoining, when class info is available. */
     classPosition?: number;
     /** True iff the current session has more than one car class on track. */
