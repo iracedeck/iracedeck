@@ -13,8 +13,11 @@
  * docs/superpowers/specs/2026-11-09-issue-1670-dial-screen-funnel.md, §4.
  *
  * What a use is, what is a declaration instead, and which files are tests are
- * decided in `scripts/lib/deck-image-funnel.mjs`, whose pure `scanSource` other
- * guards reuse. The positive controls plant sources in a temporary directory
+ * decided in `scripts/lib/member-use-scan.mjs`, which the settings write funnel
+ * (#1794) and the persisted-file funnel (#1741) share; the guard's own names and
+ * allow-list are in `scripts/lib/deck-image-funnel.mjs`, and the drift test
+ * holding the test-file shapes to `eslint.config.js` is
+ * `member-use-scan.test.mjs`. The positive controls plant sources in a temporary directory
  * (never under `packages/`, which is the pnpm workspace), as
  * `deck-adapter-order-contract.test.mjs` does: one per bypass shape, reported
  * exactly once; the same shapes at an allowed path, in a test file of each kind
@@ -22,22 +25,13 @@
  * not a test kind, reported — so the test-file exemption is no wider than
  * `eslint.config.js`'s `tests()`.
  */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import {
-  eslintTestShapes,
-  findFunnelBypasses,
-  findFunnelUses,
-  formatUse,
-  FUNNEL_FILE,
-  isTestFile,
-  scanSource,
-  SCRIPT_EXTENSIONS,
-  TEST_KINDS,
-} from "./lib/deck-image-funnel.mjs";
+import { findFunnelBypasses, findFunnelUses, FUNNEL_FILE, IMAGE_METHODS } from "./lib/deck-image-funnel.mjs";
+import { formatUse, isTestFile, scanSource, SCRIPT_EXTENSIONS, TEST_KINDS } from "./lib/member-use-scan.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
@@ -268,7 +262,9 @@ describe("deck image funnel guard — positive controls (planted sources)", () =
     for (const name of TEST_FILES) expect(files.has(`packages/demo/src/${name}`), name).toBe(false);
     // A test file is skipped by name, not because the scanner misses its shapes.
     for (const name of TEST_FILES) {
-      expect(scanSource(name, name.endsWith(".mjs") ? ALL_SHAPES_MJS : ALL_SHAPES), name).toHaveLength(4);
+      expect(scanSource(name, name.endsWith(".mjs") ? ALL_SHAPES_MJS : ALL_SHAPES, IMAGE_METHODS), name).toHaveLength(
+        4,
+      );
     }
   });
 
@@ -283,9 +279,9 @@ describe("deck image funnel guard — positive controls (planted sources)", () =
       findFunnelUses(fixtureRoot).bypasses.filter((use) => use.file === "packages/demo/src/declarations.ts"),
     ).toEqual([]);
     // ...yet reports an access in a declaration's value.
-    expect(scanSource("x.ts", "export const host = (ctx: any) => ({ setImage: ctx.setImage });\n")).toEqual([
-      { line: 1, name: "setImage", shape: "access" },
-    ]);
+    expect(
+      scanSource("x.ts", "export const host = (ctx: any) => ({ setImage: ctx.setImage });\n", IMAGE_METHODS),
+    ).toEqual([{ line: 1, name: "setImage", shape: "access" }]);
   });
 
   it("reports a destructured parameter of a function with a body, and an assignment to the method", () => {
@@ -295,7 +291,7 @@ describe("deck image funnel guard — positive controls (planted sources)", () =
       "export const wrap = (fake: any) => { fake.setFeedback = () => {}; };",
       "",
     ].join("\n");
-    expect(scanSource("x.ts", text)).toEqual([
+    expect(scanSource("x.ts", text, IMAGE_METHODS)).toEqual([
       { line: 1, name: "setImage", shape: "destructuring" },
       { line: 2, name: "setDialCanvas", shape: "destructuring" },
       { line: 3, name: "setFeedback", shape: "access" },
@@ -323,12 +319,6 @@ describe("deck image funnel guard — the real tree", () => {
   beforeAll(() => {
     tree = findFunnelUses(ROOT);
   }, 60_000);
-
-  it("mirrors the test-file kinds and extensions of eslint.config.js's tests()", () => {
-    const shapes = eslintTestShapes(readFileSync(path.join(ROOT, "eslint.config.js"), "utf-8"));
-    expect(shapes.extensions, "eslint.config.js's SCRIPT_EXTENSIONS").toEqual([...SCRIPT_EXTENSIONS]);
-    expect(shapes.kinds, "the kinds eslint.config.js passes to tests()").toEqual([...TEST_KINDS].sort());
-  });
 
   it("finds the funnel's own uses in base-action.ts, so a scanner that reads nothing fails", () => {
     const { scanned, allowed } = tree;
