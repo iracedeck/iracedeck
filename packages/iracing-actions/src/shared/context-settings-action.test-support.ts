@@ -1,12 +1,14 @@
 /**
  * The settings half of `BaseAction` for an action test's fake base class
- * (#1761): the REAL `ContextSettings` record from `@iracedeck/deck-core/testing`,
- * driven from the lifecycle handlers as `BaseAction` drives it, so an action
- * that writes through `updateSettings` runs the real semantics in its test —
- * the write merges onto the newest record, a superseded event parks its
- * updater for the next `didReceiveSettings`, an unchanged updater writes
- * nothing, a disappeared context writes nothing, and a rejected write is
- * warned and never thrown.
+ * (#1761, #1794): the REAL `ContextSettings` record from
+ * `@iracedeck/deck-core/testing`, driven from the lifecycle handlers as
+ * `BaseAction` drives it, so an action that writes through `updateSettings` or
+ * `seedSettings` runs the real semantics in its test — the write merges onto
+ * the newest record, a superseded event parks its updater for the next
+ * `didReceiveSettings`, an unchanged updater writes nothing, a disappeared
+ * context writes nothing, a rejected write is warned and never thrown, and a
+ * seed is held for the appearance, re-offered after every settings event that
+ * is not superseded, and refused (warned) when its result is not add-only.
  *
  * A test file that mocks `@iracedeck/deck-core` extends it from inside the
  * factory, by dynamic import, since the factory is hoisted above the file's
@@ -28,9 +30,12 @@
  * so a test's write assertions see only the action's own writes; a test of the
  * stamp's interplay with those writes turns it on with
  * {@link ContextSettingsActionBase.stampVersion} and turns it off afterwards.
+ * The stamp is built by deck-core's own `stampSeed` and written through
+ * `seedSettings`, as `BaseAction` writes it: one rule, not a copy, so it is
+ * held too and re-added after a PI whole-form write that lacks it.
  */
 import type { IDeckEvent } from "@iracedeck/deck-core";
-import { ContextSettings, type ContextSettingsUpdater } from "@iracedeck/deck-core/testing";
+import { ContextSettings, type ContextSettingsUpdater, stampSeed } from "@iracedeck/deck-core/testing";
 import type { ILogger } from "@iracedeck/logger";
 
 export class ContextSettingsActionBase {
@@ -59,6 +64,14 @@ export class ContextSettingsActionBase {
   }
 
   /**
+   * As `BaseAction.seedSettings` (#1794): a seed written like an update, then
+   * held for the appearance, every run checked add-only.
+   */
+  protected seedSettings(ev: IDeckEvent<unknown>, seed: ContextSettingsUpdater): Promise<boolean> {
+    return this.contextSettings.seed(ev, seed);
+  }
+
+  /**
    * As `BaseAction.firstAppearanceUpdate` (#1840): fields a subclass adds to
    * the stamp's own write; none by default.
    */
@@ -69,9 +82,11 @@ export class ContextSettingsActionBase {
 
   /**
    * As `BaseAction.onWillAppear`: records the delivered settings, then starts
-   * the stamp (when {@link stampVersion} is set) synchronously, with the
-   * fields {@link firstAppearanceUpdate} adds in the same write, and awaits it
-   * last.
+   * the stamp (when {@link stampVersion} is set) synchronously, as the seed
+   * `stampSeed` builds from the delivered settings with the fields
+   * {@link firstAppearanceUpdate} adds in the same write, through
+   * {@link seedSettings}, and awaits it last. Nothing when the delivered
+   * settings are already stamped.
    */
   async onWillAppear(ev: IDeckEvent<unknown>): Promise<void> {
     this.contextSettings.appear(ev);
@@ -80,23 +95,20 @@ export class ContextSettingsActionBase {
 
     if (version === undefined) return;
 
-    const extra = this.firstAppearanceUpdate(ev);
+    const seed = stampSeed(ev.payload.settings, version, this.firstAppearanceUpdate(ev));
 
-    await this.updateSettings(ev, (current) => {
-      if (current.addedWithVersion) return undefined;
-
-      const stamped = { ...current, addedWithVersion: version };
-
-      return extra?.(stamped) ?? stamped;
-    });
+    if (seed !== null) await this.seedSettings(ev, seed);
   }
 
-  /** As `BaseAction.onDidReceiveSettings`: records the new settings and re-runs any parked write. */
+  /**
+   * As `BaseAction.onDidReceiveSettings`: records the new settings, re-runs
+   * any parked write and offers the held seeds again.
+   */
   async onDidReceiveSettings(ev: IDeckEvent<unknown>): Promise<void> {
     await this.contextSettings.receive(ev);
   }
 
-  /** As `BaseAction.onWillDisappear`: drops the context's record and any parked write. */
+  /** As `BaseAction.onWillDisappear`: drops the context's record, any parked write and any held seed. */
   async onWillDisappear(ev: IDeckEvent<unknown>): Promise<void> {
     this.contextSettings.disappear(ev);
   }

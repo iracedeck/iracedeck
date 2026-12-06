@@ -1470,12 +1470,13 @@ describe("CameraControls", () => {
 
         // Only the stamp, sent before the change, ever carried Focus Pick Car;
         // nothing after the change wrote the old Mode back, and the host ends
-        // with the user's object.
+        // with the user's object. The PI wrote its whole form without the
+        // stamp, so the held stamp is re-added onto it (#1794).
         const writtenAfterChange = setSettings.mock.calls.slice(sentBeforeChange).map(([written]) => written);
 
         expect(writtenAfterChange.filter((written) => written.target === "focus-select-car")).toEqual([]);
-        expect(hostSettings).toEqual(changed);
-        expect(action["getContextSettings"]("ctx-1")).toEqual(changed);
+        expect(hostSettings).toEqual({ ...changed, addedWithVersion: "3.10.0" });
+        expect(action["getContextSettings"]("ctx-1")).toEqual({ ...changed, addedWithVersion: "3.10.0" });
       });
 
       it("judges the Mode from the newest record, not the event it is handed (#1761)", async () => {
