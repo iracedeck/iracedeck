@@ -239,7 +239,15 @@ describe("the fixed context", () => {
     expect(ctx.originFresh("C:/repo/ir-1")).toBeUndefined();
     expect(ctx.tracked("C:/repo/ir-1", "a.md")).toBe(false);
     expect(ctx.packages()).toEqual({});
-    for (const f of ["committedText", "issueLabels", "scriptsAt", "prView", "baseChangedSince", "prComments"])
+    for (const f of [
+      "committedText",
+      "issueLabels",
+      "issueParent",
+      "scriptsAt",
+      "prView",
+      "baseChangedSince",
+      "prComments",
+    ])
       expect(ctx[f]("a", "b", "c"), f).toBeUndefined();
     for (const f of ["replayRebase", "prChangedFiles", "requiredChecks"])
       expect(ctx[f]({ head: "a", base: "b", dir: "c" }), f).toMatchObject({ ok: false });

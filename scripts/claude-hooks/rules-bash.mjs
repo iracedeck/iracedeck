@@ -122,6 +122,20 @@ export function issueFromWorktreePath(p) {
   return m ? Number(m[1]) : undefined;
 }
 
+/** The GitHub issue Type that makes an issue an epic and its sub-issues Work Items (#1920). */
+export const EPIC_TYPE = "Epic";
+
+/**
+ * The epic a Work Item belongs to (#1920): the number of `parent` — GitHub's
+ * parent-issue read, `GET /repos/{owner}/{repo}/issues/{n}/parent` — when that
+ * parent is of the Type {@link EPIC_TYPE}, else `undefined`. A parent of any
+ * other Type, a missing Type, or no readable parent at all names no epic.
+ */
+export function workItemEpic(parent) {
+  if (parent?.type?.name !== EPIC_TYPE) return undefined;
+  return Number.isInteger(parent.number) && parent.number > 0 ? parent.number : undefined;
+}
+
 /**
  * The target of the `git worktree add` at command position, read from the raw
  * text: `null` when there is no such command, `undefined` when it names no
@@ -624,11 +638,20 @@ export const rules = [
       // stays silent for them; labels that cannot be read (no `gh`, offline)
       // ask, and the prompt names the exemption so it costs one keypress.
       const issue = issueFromWorktreePath(resolved);
-      if (!specExistsFor(ctx.specFiles?.(dir) ?? [], issue)) {
+      const specs = ctx.specFiles?.(dir) ?? [];
+      if (!specExistsFor(specs, issue)) {
+        // A Work Item (#1920) is covered by its epic's spec: it writes one of
+        // its own only when it decides something the epic's does not. Only a
+        // parent of the Type "Epic" counts — a follow-up linked under an
+        // ordinary feature is a single issue and still owes its own spec. The
+        // parent is read only on this path, and an unreadable one (no `gh`,
+        // offline, no parent) leaves the gate exactly as it was.
+        const epic = workItemEpic(ctx.issueParent?.(issue, dir));
+        if (epic !== undefined && specExistsFor(specs, epic)) return null;
         const labels = (ctx.issueLabels?.(issue, dir)?.labels ?? []).map((l) => l?.name ?? l);
         if (!labels.length || labels.includes("enhancement"))
           return {
-            ask: `No spec on ${MAIN_BRANCH} for #${issue} (${SPEC_DIR}*-issue-${issue}-*.md). A feature or enhancement gets its spec BEFORE its worktree; a bug, docs fix, dependency bump or hygiene sweep is exempt — confirm to proceed. See .claude/rules/specs-and-plans.md.`,
+            ask: `No spec on ${MAIN_BRANCH} for #${issue} (${SPEC_DIR}*-issue-${issue}-*.md)${epic === undefined ? "" : ` or for its epic #${epic}`}. A feature or enhancement gets its spec BEFORE its worktree, and a Work Item is covered by its epic's; a bug, docs fix, dependency bump or hygiene sweep is exempt — confirm to proceed. See .claude/rules/specs-and-plans.md.`,
           };
       }
       return null;

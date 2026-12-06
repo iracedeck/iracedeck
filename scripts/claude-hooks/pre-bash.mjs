@@ -85,6 +85,11 @@ if (typeof command === "string" && command.trim()) {
     // Already in HEAD means this commit AMENDS the spec rather than adding it.
     tracked: memo((dir, rel) => git(["cat-file", "-e", `HEAD:${rel}`], dir).ok),
     issueLabels: memo((issue, dir) => ghJson(["issue", "view", String(issue), "--json", "labels"], dir)),
+    // The issue's parent with its Type, so the spec gate can accept an epic's
+    // spec for its Work Item (#1920). `gh` answers 404 when there is no
+    // parent, which `ghJson` reads as `undefined`. `{owner}/{repo}` is filled
+    // in by `gh` from the checkout's remote.
+    issueParent: memo((issue, dir) => ghJson(["api", `repos/{owner}/{repo}/issues/${issue}/parent`], dir)),
     linkTargets: memo(() => linkTargets()),
     // The deck-linked-tree rule judges a script by the command line it runs
     // (#1520): the nearest package.json at or above a directory, and the
