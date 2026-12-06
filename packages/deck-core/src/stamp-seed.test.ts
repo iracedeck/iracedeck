@@ -16,6 +16,8 @@ describe("stampSeed (#1794)", () => {
   it.each([
     ["a stamped payload", { mode: "a", addedWithVersion: "1.0.0" }],
     ["a payload stamped with any truthy value", { addedWithVersion: 1 }],
+    ["a payload stamped with zero, which is no fill value (#1927)", { addedWithVersion: 0 }],
+    ["a payload stamped with false (#1927)", { addedWithVersion: false }],
   ])("is null for %s", (_case, delivered) => {
     expect(stampSeed(delivered, "3.11.0")).toBeNull();
   });
@@ -54,6 +56,18 @@ describe("stampSeed (#1794)", () => {
     expect(update({ addedWithVersion: "3.11.0" })).toBeUndefined();
     expect(update({ addedWithVersion: "1.0.0" })).toBeUndefined();
   });
+
+  it.each([
+    ["zero", 0],
+    ["false", false],
+  ])(
+    "returns undefined for a record stamp of %s, never stamping over a value it may not fill (#1927)",
+    (_c, stored) => {
+      const update = stampUpdate({}, "3.11.0");
+
+      expect(update({ mode: "a", addedWithVersion: stored })).toBeUndefined();
+    },
+  );
 
   describe("its fill paths (#1927)", () => {
     it("declares addedWithVersion alone without extra", () => {

@@ -473,7 +473,7 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    *   `null` or `""` may be replaced. Every other path, and a listed one
    *   holding any other value, stays strictly add-only. Declare a path only
    *   where every reader of that key already treats `null` and `""` as
-   *   unset, as the stamp's truthy test does for `addedWithVersion` and
+   *   unset, as the stamp's own test does for `addedWithVersion` and
    *   Camera Controls' `isDialModeUnset` for `dial.mode`; never for a key a
    *   user may clear on purpose.
    *
@@ -863,8 +863,9 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    * {@link seedSettings}, with whatever {@link firstAppearanceUpdate} adds in
    * the same write (#1840, #1794), and with the stamp's fill paths declared
    * (`addedWithVersion`, then those the subclass declares). Nothing when the
-   * delivered settings are already stamped (a truthy `addedWithVersion`). Runs synchronously up to the write, so the hold is
-   * registered inside `onWillAppear`'s own step.
+   * delivered settings are already stamped (an `addedWithVersion` other than
+   * unset, `null` or `""`). Runs synchronously up to the write, so the hold
+   * is registered inside `onWillAppear`'s own step.
    */
   private async stampAddedWithVersion(ev: IDeckWillAppearEvent<T>): Promise<void> {
     const version = getPluginVersion();

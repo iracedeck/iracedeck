@@ -25,15 +25,24 @@ export type StampExtraFault =
 const STAMP_PATH = "addedWithVersion";
 
 /**
+ * Whether `value` is a stamp: anything but `undefined`, `null` or `""`, the
+ * three a stamp fills. A stored `0` or `false` counts as one, so such a key is
+ * never stamped over and keeps reading as pre-existing.
+ */
+function isStamp(value: unknown): boolean {
+  return value !== undefined && value !== null && value !== "";
+}
+
+/**
  * The seed that stamps a context with the plugin version it was added under,
  * and the key paths it may fill, both for `seedSettings(ev, update, { fills })`.
  *
  * Eligibility is decided once, on `delivered` (the event's `payload.settings`;
  * anything that is not a settings object counts as `{}`): `null` when it
- * already holds a truthy `addedWithVersion`, since a stamped context needs no
- * seed; an `addedWithVersion` of `""` or `null` counts as none. Otherwise
- * `update`, run on the newest record, returns `undefined` while the record
- * holds a truthy stamp, and else the record with `addedWithVersion: version`
+ * already holds a stamp, since a stamped context needs no seed; an
+ * `addedWithVersion` of `""` or `null` counts as none, and any other value,
+ * `0` and `false` included, as a stamp. Otherwise `update`, run on the newest
+ * record, returns `undefined` while the record holds a stamp, and else the record with `addedWithVersion: version`
  * set and `extra`'s fields applied in the same write: `firstAppearanceUpdate`'s
  * fields (#1840), which are therefore written only with the stamp and re-run
  * whenever a held stamp is re-written. `fills` is `addedWithVersion`, so a
@@ -57,12 +66,12 @@ export function stampSeed(
   extra?: FirstAppearanceFields,
   onExtraFault?: (fault: StampExtraFault) => void,
 ): { update: ContextSettingsUpdater; fills: readonly string[] } | null {
-  if (deliveredSettings(delivered).addedWithVersion) return null;
+  if (isStamp(deliveredSettings(delivered).addedWithVersion)) return null;
 
   const extraFills = extra?.fills ?? [];
 
   const update: ContextSettingsUpdater = (current) => {
-    if (current.addedWithVersion) return undefined;
+    if (isStamp(current.addedWithVersion)) return undefined;
 
     const stamped = { ...current, [STAMP_PATH]: version };
 
