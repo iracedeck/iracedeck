@@ -17,12 +17,12 @@
     "@iracedeck/plugin-runtime": "workspace:*"
   },
   "devDependencies": {
-    "@elgato/cli": "1.10.5",
+    "@elgato/cli": "1.10.6",
     "@iracedeck/plugin-build": "workspace:*",
     "@tsconfig/node22": "22.0.7",
     "@types/node": "26.6.11",
     "rimraf": "6.1.4",
-    "rollup": "4.68.9",
+    "rollup": "4.70.0",
     "typescript": "6.0.3"
   },
   "license": "SEE LICENSE IN LICENSE"
