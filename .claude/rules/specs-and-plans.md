@@ -15,6 +15,8 @@ A spec ages well because it records a *decision*; a plan ages badly because it r
 
 Exempt: bug reports, documentation/typo fixes, dependency bumps, and batch or hygiene sweeps across many issues. A bug whose fix involves a genuine design choice gets one anyway.
 
+**An epic's spec** (#1920) holds the goal, what users and we get from it, the Work Items and the kind of each, the interfaces between them, which one makes the feature visible, and the flag, if any. A Work Item gets a spec of its own only when it decides something the epic's does not, and covers only its own design; otherwise the epic's spec covers it, and the worktree spec gate accepts that.
+
 This is required for **maintainer-authored** work. Outside contributors are never expected to produce a spec — don't ask for one in a review, and don't hold a PR on its absence. That is why this policy lives here and in `CLAUDE.md` rather than in a contributing guide.
 
 ## Order of operations

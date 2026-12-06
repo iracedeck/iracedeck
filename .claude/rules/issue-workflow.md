@@ -24,6 +24,18 @@ If you are picking up an issue, read this first. In the agent team (#1520) the P
 | 12  | Watch **all four** post-merge runs to completion           | a red result goes to the PO                     | below                                                   |
 | 13  | Remove the worktree                                        | —                                               | `@.claude/rules/build-and-commit.md`                    |
 
+## Epics (#1920)
+
+A big feature is an Epic whose Work Items (its sub-issues) each run this pipeline and merge to `master` on their own. Its epic lead (`issue-lead` skill, `epic-lead.md`) holds the order: the interfaces others build on merge first, the rest then run in parallel. The epic closes with its last Work Item. Each Work Item is one kind, which decides its hand test (step 8):
+
+| Kind | Hand test |
+| --- | --- |
+| Groundwork: nothing a user sees | none; agents verify it |
+| Complete slice: usable on its own | Niklas, once, on its own card |
+| Flagged slice: switched off until the feature is done | with the whole feature, when the flag turns on |
+
+Design record: `docs/superpowers/specs/2026-12-06-issue-1920-epics-and-work-items.md`.
+
 ## Why these gates exist
 
 ### Milestone and assignee wait for implementation (1)
