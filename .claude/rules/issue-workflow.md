@@ -26,7 +26,7 @@ If you are picking up an issue, read this first. In the agent team (#1520) the P
 
 ## Epics (#1920)
 
-A big feature is an Epic whose Work Items (its sub-issues) each run this pipeline and merge to `master` on their own. Its epic lead (`issue-lead` skill, `epic-lead.md`) holds the order: the interfaces others build on merge first, the rest then run in parallel. The epic closes with its last Work Item. Each Work Item is one kind, which decides its hand test (step 8):
+A big feature is an Epic whose Work Items (its sub-issues) each run this pipeline and merge to `master` on their own. Its epic lead (`issue-lead` skill, `epic-lead.md`) holds the order: the interfaces others build on merge first, the rest then run in parallel. The epic closes with its last Work Item; a flag's clean-up Work Item, due the release after, is worked after it closes. Each Work Item is one kind, which decides its hand test (step 8):
 
 | Kind | Hand test |
 | --- | --- |

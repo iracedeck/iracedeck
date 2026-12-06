@@ -19,7 +19,7 @@ It holds, as `specs-and-plans.md` *An epic's spec* lists: the goal, what users a
 - **One concern per Work Item**: one seam or one surface. Never size one by its line count.
 - **Interfaces are contracts.** A Work Item others build on (a data model, a format, an event, an API) is designed for any consumer, the way a public API is, never shaped by the first screen or callout that needs it.
 - **The kind of each** (`issue-workflow.md` *Epics*): groundwork, a complete slice or a flagged slice. Every merge must leave `master` releasable, and the kinds are what guarantee it.
-- **Order.** The interfaces first; a Work Item waits on another only for an interface not yet settled, so the rest run in parallel. The PO starts each Work Item lead off this order once the Work Items it depends on have merged.
+- **Order.** The interfaces first; a Work Item waits on another only for an interface not yet settled, so the rest run in parallel. The one exception: the Work Item that turns a flag on waits until every flagged slice has merged, since a slice merged after it would reach `master` switched on and miss the whole-feature test. The PO starts each Work Item lead off this order once the Work Items it depends on have merged.
 - **The flag** only when the feature cannot ship in pieces (`platform-feature-flags.md` *A flag that hides an unfinished epic*): name it, the Work Item that turns it on, and the clean-up Work Item that removes it in the milestone after the release that turned it on.
 - **The fragment.** Each complete slice writes its own; the Work Item that turns a flag on writes the feature's one; groundwork and flagged slices write none (`changelog.md`). Say which in each Work Item's body, so its lead knows.
 
@@ -32,6 +32,7 @@ Send them to the PO as one `#<epic> propose-issue: Work Items of epic #<epic>`, 
 - **Relay.** Each Work Item lead sends you its reports with `SendMessage`. Pass each to the PO at once, its first line unchanged (`#<wi> <state>: …`, the Work Item's number), adding only what the PO needs from the epic's side. Relay `waiting-prompt` and `red-run` before anything else.
 - **Answer what is yours.** A technical question about the epic's design (an interface, the order, who writes the fragment) you decide, taking the thorough option, and send an `amend-spec` when the answer changes the epic spec. A product question goes to the PO as `question`; a Work Item's own `amend-spec` you relay.
 - **Pass the PO's messages on.** A sibling merged and a lead should rebase, Niklas's verdict on a test, his answer to a question: they come to you, and you send each to the Work Item lead it is for, at the session its reports come from. Work Item leads never message each other; anything one needs from a sibling goes through you.
+- **Carry the flagged slices to the whole-feature test.** A flagged slice gets no hand test of its own, so when each one is verified, keep the user-visible steps its `qa` named (what a tester would see once the flag is on). Send them all to the lead of the Work Item that turns the flag on, which puts them in its manual-test script, so the one card Niklas tests covers every slice.
 - **Watch the seams.** When an interface's Work Item merges, tell the Work Item leads that consume it. When two running Work Items turn out to touch the same files, settle who changes what, or which waits, before either commits further.
 
 ## 4. Follow-ups
@@ -40,7 +41,7 @@ A follow-up a Work Item lead or you find becomes a new Work Item of this epic wh
 
 ## 5. Close the epic
 
-When the last Work Item of the feature has merged (a flag's clean-up Work Item excepted, which stays filed under the epic for the next milestone):
+When the last Work Item of the feature has merged (a flag's clean-up Work Item excepted, which stays filed under the epic for the next milestone), and every Work Item lead has reported `done`, so its post-merge runs are watched and any `red-run` has reached the PO through you:
 
 1. With a flag, check the clean-up Work Item exists as a sub-issue; if it does not, propose it first. Its milestone is set as any issue's is, never by you.
 2. Close the epic: `gh issue close <epic> --reason completed --comment "<the Work Items that shipped it, and the clean-up Work Item if any>"`. Leave its board card where it is: which lane a closed epic's card takes is undecided (the design record's *Out of scope*), so never move it, to `Dropped` or anywhere else.
