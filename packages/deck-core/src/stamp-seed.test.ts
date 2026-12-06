@@ -3,23 +3,58 @@ import { describe, expect, it, vi } from "vitest";
 import type { ContextSettingsUpdater } from "./context-settings.js";
 import { stampSeed } from "./stamp-seed.js";
 
-/** `stampSeed`'s updater for `delivered`, which the case says is eligible. */
+/** `stampSeed`'s updater. */
 function stampUpdate(...args: Parameters<typeof stampSeed>): ContextSettingsUpdater {
-  const seed = stampSeed(...args);
-
-  if (seed === null) throw new Error("expected a stamp seed");
-
-  return seed.update;
+  return stampSeed(...args).update;
 }
 
 describe("stampSeed (#1794)", () => {
-  it.each([
-    ["a stamped payload", { mode: "a", addedWithVersion: "1.0.0" }],
-    ["a payload stamped with any truthy value", { addedWithVersion: 1 }],
-    ["a payload stamped with zero, which is no fill value (#1927)", { addedWithVersion: 0 }],
-    ["a payload stamped with false (#1927)", { addedWithVersion: false }],
-  ])("is null for %s", (_case, delivered) => {
-    expect(stampSeed(delivered, "3.11.0")).toBeNull();
+  describe("a payload delivered with a stamp (#1927)", () => {
+    it.each([
+      ["a version string", "1.0.0"],
+      ["any other value", 1],
+      ["zero, which is no fill value", 0],
+      ["false", false],
+    ])(
+      "keeps a delivered stamp of %s: restored, never the current version, while the record lacks one",
+      (_c, stamp) => {
+        const update = stampUpdate({ mode: "a", addedWithVersion: stamp }, "3.11.0");
+
+        expect(update({ mode: "pi" })).toEqual({ mode: "pi", addedWithVersion: stamp });
+      },
+    );
+
+    it.each([
+      ["an empty string", ""],
+      ["null", null],
+    ])("fills a record stamp of %s with the delivered stamp", (_c, stored) => {
+      const update = stampUpdate({ addedWithVersion: "1.0.0" }, "3.11.0");
+
+      expect(update({ mode: "a", addedWithVersion: stored })).toEqual({ mode: "a", addedWithVersion: "1.0.0" });
+    });
+
+    it("writes nothing while the record still holds a stamp", () => {
+      const update = stampUpdate({ addedWithVersion: "1.0.0" }, "3.11.0");
+
+      expect(update({ mode: "a", addedWithVersion: "1.0.0" })).toBeUndefined();
+      expect(update({ addedWithVersion: 0 })).toBeUndefined();
+    });
+
+    it("declares addedWithVersion alone and never runs extra: a stamped context is not new", () => {
+      const extra = vi.fn<ContextSettingsUpdater>((s) => ({ ...s, dial: { mode: "camera" } }));
+      const onExtraFault = vi.fn();
+      const seed = stampSeed(
+        { addedWithVersion: "1.0.0" },
+        "3.11.0",
+        { update: extra, fills: ["dial.mode"] },
+        onExtraFault,
+      );
+
+      expect(seed.fills).toEqual(["addedWithVersion"]);
+      expect(seed.update({ dial: { mode: "" } })).toEqual({ dial: { mode: "" }, addedWithVersion: "1.0.0" });
+      expect(extra).not.toHaveBeenCalled();
+      expect(onExtraFault).not.toHaveBeenCalled();
+    });
   });
 
   it.each([
@@ -31,8 +66,8 @@ describe("stampSeed (#1794)", () => {
     ["null", null],
     ["an array", ["addedWithVersion"]],
     ["a primitive", "addedWithVersion"],
-  ])("is a seed for %s", (_case, delivered) => {
-    expect(stampSeed(delivered, "3.11.0")?.update).toBeTypeOf("function");
+  ])("stamps the current version for %s", (_case, delivered) => {
+    expect(stampSeed(delivered, "3.11.0").update({ mode: "a" })).toEqual({ mode: "a", addedWithVersion: "3.11.0" });
   });
 
   it("adds the stamp while the record lacks it, onto the record rather than the payload", () => {
@@ -71,15 +106,15 @@ describe("stampSeed (#1794)", () => {
 
   describe("its fill paths (#1927)", () => {
     it("declares addedWithVersion alone without extra", () => {
-      expect(stampSeed({}, "3.11.0")?.fills).toEqual(["addedWithVersion"]);
+      expect(stampSeed({}, "3.11.0").fills).toEqual(["addedWithVersion"]);
     });
 
     it("declares addedWithVersion alone for an extra that declares none", () => {
-      expect(stampSeed({}, "3.11.0", { update: () => undefined })?.fills).toEqual(["addedWithVersion"]);
+      expect(stampSeed({}, "3.11.0", { update: () => undefined }).fills).toEqual(["addedWithVersion"]);
     });
 
     it("declares addedWithVersion, then the paths extra declares", () => {
-      expect(stampSeed({}, "3.11.0", { update: () => undefined, fills: ["dial.mode"] })?.fills).toEqual([
+      expect(stampSeed({}, "3.11.0", { update: () => undefined, fills: ["dial.mode"] }).fills).toEqual([
         "addedWithVersion",
         "dial.mode",
       ]);

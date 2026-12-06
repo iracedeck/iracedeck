@@ -27,27 +27,37 @@ const STAMP_PATH = "addedWithVersion";
 /**
  * Whether `value` is a stamp: anything but `undefined`, `null` or `""`, the
  * three a stamp fills. A stored `0` or `false` counts as one, so such a key is
- * never stamped over and keeps reading as pre-existing.
+ * never stamped over with the current version and keeps reading as
+ * pre-existing.
  */
 function isStamp(value: unknown): boolean {
   return value !== undefined && value !== null && value !== "";
 }
 
 /**
- * The seed that stamps a context with the plugin version it was added under,
+ * The seed that holds a context's `addedWithVersion` stamp for the appearance,
  * and the key paths it may fill, both for `seedSettings(ev, update, { fills })`.
+ * Every appearance gets one, so a Property Inspector whole-form write from a
+ * view that lacks the stamp never leaves the key unstamped, to be stamped at a
+ * later appearance with a newer version and read as new (#1794).
  *
- * Eligibility is decided once, on `delivered` (the event's `payload.settings`;
- * anything that is not a settings object counts as `{}`): `null` when it
- * already holds a stamp, since a stamped context needs no seed; an
- * `addedWithVersion` of `""` or `null` counts as none, and any other value,
- * `0` and `false` included, as a stamp. Otherwise `update`, run on the newest
- * record, returns `undefined` while the record holds a stamp, and else the record with `addedWithVersion: version`
- * set and `extra`'s fields applied in the same write: `firstAppearanceUpdate`'s
- * fields (#1840), which are therefore written only with the stamp and re-run
- * whenever a held stamp is re-written. `fills` is `addedWithVersion`, so a
- * stored `""` or `null` stamp is replaced, followed by the paths `extra`
- * declares.
+ * Which stamp it holds is decided once, on `delivered` (the event's
+ * `payload.settings`; anything that is not a settings object counts as `{}`).
+ * An `addedWithVersion` of `undefined`, `null` or `""` is none; any other
+ * value, `0` and `false` included, is a stamp.
+ *
+ * - **`delivered` holds a stamp:** `update` restores that value, never
+ *   `version`, while the newest record lacks a stamp, and `extra` is not
+ *   used: a context already stamped is not new. `fills` is
+ *   `addedWithVersion`.
+ * - **`delivered` holds none:** `update` sets `addedWithVersion: version`
+ *   while the record lacks a stamp, with `extra`'s fields applied in the same
+ *   write: `firstAppearanceUpdate`'s fields (#1840), which are therefore
+ *   written only with the stamp and re-run whenever a held stamp is re-written.
+ *   `fills` is `addedWithVersion`, then the paths `extra` declares.
+ *
+ * Either way `update` returns `undefined` while the record holds a stamp,
+ * and `fills` lets a stored `""` or `null` stamp be replaced.
  *
  * A faulty `extra` costs only its fields, never the stamp (#1840): when it
  * throws, or its result changes or drops a value of the stamped settings
@@ -56,8 +66,8 @@ function isStamp(value: unknown): boolean {
  * callback, and logs nothing itself.
  *
  * @param delivered - The settings the host delivered with the event
- * @param version - The `addedWithVersion` to stamp
- * @param extra - Fields to add in the stamp's own write, run onto the stamped settings, and the paths among them it may fill
+ * @param version - The `addedWithVersion` to stamp a context that arrived without one
+ * @param extra - Fields to add in a new stamp's own write, run onto the stamped settings, and the paths among them it may fill
  * @param onExtraFault - Told each time `extra`'s fields are left out, and why
  */
 export function stampSeed(
@@ -65,8 +75,15 @@ export function stampSeed(
   version: string,
   extra?: FirstAppearanceFields,
   onExtraFault?: (fault: StampExtraFault) => void,
-): { update: ContextSettingsUpdater; fills: readonly string[] } | null {
-  if (isStamp(deliveredSettings(delivered).addedWithVersion)) return null;
+): { update: ContextSettingsUpdater; fills: readonly string[] } {
+  const deliveredStamp = deliveredSettings(delivered).addedWithVersion;
+
+  if (isStamp(deliveredStamp)) {
+    const keep: ContextSettingsUpdater = (current) =>
+      isStamp(current.addedWithVersion) ? undefined : { ...current, [STAMP_PATH]: deliveredStamp };
+
+    return { update: keep, fills: [STAMP_PATH] };
+  }
 
   const extraFills = extra?.fills ?? [];
 

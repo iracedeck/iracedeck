@@ -2056,17 +2056,25 @@ describe("BaseAction settings writes against the newest settings (#1761)", () =>
       expect(host.pluginWrites).toEqual([{ mode: "a", addedWithVersion: VERSION }]);
     });
 
-    it("a stamped delivery holds no stamp: a later PI write without it is not stamped", async () => {
+    it("a stamped delivery holds its own stamp: a later PI write without it gets the delivered stamp back, no fields (#1927)", async () => {
       const { action, host } = setUpSeeding();
 
+      action.extra = dialModeDefault;
       host.appear("ctx", { mode: "a", addedWithVersion: "1.0.0" });
       host.releaseSends();
       await host.settle();
+
+      // The record still holds the stamp: nothing to write, but the stamp is held.
+      expect(host.pluginWrites).toEqual([]);
+      expect(action["contextSettings"].heldCount("ctx")).toBe(1);
+
       host.piWrite("ctx", { mode: "b" });
+      host.releaseSends();
       await host.settle();
 
-      expect(host.pluginWrites).toEqual([]);
-      expect(action["contextSettings"].heldCount("ctx")).toBe(0);
+      // Never the current version, which would make the old key read as new.
+      expect(host.pluginWrites).toEqual([{ mode: "b", addedWithVersion: "1.0.0" }]);
+      expect(host.stored.get("ctx")).toEqual({ mode: "b", addedWithVersion: "1.0.0" });
     });
 
     it("Camera Controls' dial default rides with a re-written stamp only while dial.mode is unset", async () => {

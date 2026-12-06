@@ -858,14 +858,16 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
   }
 
   /**
-   * The first-appearance `addedWithVersion` stamp, a seed built by
-   * {@link stampSeed} from the delivered settings and written through
-   * {@link seedSettings}, with whatever {@link firstAppearanceUpdate} adds in
-   * the same write (#1840, #1794), and with the stamp's fill paths declared
-   * (`addedWithVersion`, then those the subclass declares). Nothing when the
-   * delivered settings are already stamped (an `addedWithVersion` other than
-   * unset, `null` or `""`). Runs synchronously up to the write, so the hold
-   * is registered inside `onWillAppear`'s own step.
+   * The `addedWithVersion` stamp, held for every appearance (#1794): a seed
+   * built by {@link stampSeed} from the delivered settings and written
+   * through {@link seedSettings} with the stamp's fill paths declared. A
+   * context delivered without a stamp (unset, `null` or `""`) is stamped
+   * with the plugin version, with whatever {@link firstAppearanceUpdate} adds
+   * in the same write (#1840); one delivered with a stamp keeps it, the seed
+   * restoring that delivered value whenever a Property Inspector whole-form
+   * write drops it, so the key never reads as new at a later appearance. Runs
+   * synchronously up to the write, so the hold is registered inside
+   * `onWillAppear`'s own step.
    */
   private async stampAddedWithVersion(ev: IDeckWillAppearEvent<T>): Promise<void> {
     const version = getPluginVersion();
@@ -878,11 +880,12 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
       );
     });
 
-    if (seed === null) return;
-
     const written = await this.seedSettings(ev, seed.update, { fills: seed.fills });
 
-    if (written) this.logger.debug(`Persisted addedWithVersion=${version} for context ${ev.action.id}`);
+    if (written) {
+      const stamp = this.contextSettings.get(ev.action.id)?.addedWithVersion;
+      this.logger.debug(`Persisted addedWithVersion=${String(stamp)} for context ${ev.action.id}`);
+    }
   }
 
   /**

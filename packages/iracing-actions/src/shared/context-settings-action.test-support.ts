@@ -98,8 +98,8 @@ export class ContextSettingsActionBase {
    * `stampSeed` builds from the delivered settings with the fields
    * {@link firstAppearanceUpdate} adds in the same write, through
    * {@link seedSettings} with the fill paths `stampSeed` returns, and awaits
-   * it last. Nothing when the delivered
-   * settings are already stamped.
+   * it last. A context delivered with a stamp gets the seed too, which keeps
+   * that stamp for the appearance.
    */
   async onWillAppear(ev: IDeckEvent<unknown>): Promise<void> {
     this.contextSettings.appear(ev);
@@ -114,7 +114,7 @@ export class ContextSettingsActionBase {
       );
     });
 
-    if (seed !== null) await this.seedSettings(ev, seed.update, { fills: seed.fills });
+    await this.seedSettings(ev, seed.update, { fills: seed.fills });
   }
 
   /**
