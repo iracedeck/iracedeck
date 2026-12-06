@@ -23,6 +23,7 @@ import path from "node:path";
 import { DEBUG_VALUE, ELGATO_MANIFEST, manifestDebug } from "../lib/debug-plugin.mjs";
 import { INTEGRATION_BRANCH, INTEGRATION_TREE, MAIN_BRANCH, SPEC_DIR } from "./lib.mjs";
 import { mergeGateVerdict } from "./merge-gate.mjs";
+import { isHomeRepo } from "./rules-post.mjs";
 import { findControlByte } from "./rules-tools.mjs";
 import { deckFindings } from "./script-runs.mjs";
 import {
@@ -128,11 +129,16 @@ export const EPIC_TYPE = "Epic";
 /**
  * The epic a Work Item belongs to (#1920): the number of `parent` — GitHub's
  * parent-issue read, `GET /repos/{owner}/{repo}/issues/{n}/parent` — when that
- * parent is of the Type {@link EPIC_TYPE}, else `undefined`. A parent of any
- * other Type, a missing Type, or no readable parent at all names no epic.
+ * parent is of the Type {@link EPIC_TYPE} and an issue of `HOME_REPO` (`rules-post.mjs`),
+ * else `undefined`. A parent of any other Type, a missing Type, or no readable
+ * parent at all names no epic; nor does one in another repository, since a
+ * sub-issue may have a parent anywhere and the spec its number is matched
+ * against is this repository's (the second read on #1920).
  */
 export function workItemEpic(parent) {
   if (parent?.type?.name !== EPIC_TYPE) return undefined;
+  const slug = /\/repos\/([^/]+\/[^/]+)$/.exec(String(parent.repository_url ?? ""))?.[1];
+  if (!isHomeRepo(slug)) return undefined;
   return Number.isInteger(parent.number) && parent.number > 0 ? parent.number : undefined;
 }
 

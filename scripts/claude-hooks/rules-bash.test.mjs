@@ -1011,7 +1011,11 @@ describe("git worktree add", () => {
       ));
     // #1920: a Work Item of an epic is covered by the epic's spec.
     describe("for a Work Item of an epic", () => {
-      const epic = (number, type = "Epic") => ({ number, type: type === null ? null : { name: type } });
+      const epic = (number, type = "Epic", repo = "iracedeck/iracedeck") => ({
+        number,
+        type: type === null ? null : { name: type },
+        repository_url: `https://api.github.com/repos/${repo}`,
+      });
       const wi = (o = {}) =>
         noSpec({
           specFiles: () => ["2026-12-06-issue-900-epic-topic.md"],
@@ -1036,6 +1040,10 @@ describe("git worktree add", () => {
             String(type),
           ).not.toMatch(/its epic #/);
       });
+      it("is not covered by an epic in another repository, whose number names another issue's spec", () =>
+        expect(
+          asks("git worktree add ../ir-42 -b ir-42", wi({ issueParent: () => epic(900, "Epic", "someone/elsewhere") })),
+        ).not.toMatch(/its epic #/));
       it("is not covered by a spec whose number only contains the epic's", () =>
         asks(
           "git worktree add ../ir-42 -b ir-42",
@@ -3351,13 +3359,24 @@ describe("the mask fails closed (#1321 review)", () => {
     expect(issueFromWorktreePath("C:\\x\\ir-0042")).toBeUndefined();
   });
 
-  it("workItemEpic names the parent only when it is of the Type Epic (#1920)", () => {
-    expect(workItemEpic({ number: 900, type: { name: "Epic" } })).toBe(900);
-    expect(workItemEpic({ number: 900, type: { name: "Feature" } })).toBeUndefined();
-    expect(workItemEpic({ number: 900, type: null })).toBeUndefined();
-    expect(workItemEpic({ number: 900 })).toBeUndefined();
-    expect(workItemEpic({ number: "900", type: { name: "Epic" } })).toBeUndefined();
-    expect(workItemEpic({ number: 0, type: { name: "Epic" } })).toBeUndefined();
+  it("workItemEpic names the parent only when it is an Epic of this repository (#1920)", () => {
+    const home = "https://api.github.com/repos/iracedeck/iracedeck";
+    const epic = { type: { name: "Epic" }, repository_url: home };
+    expect(workItemEpic({ ...epic, number: 900 })).toBe(900);
+    expect(
+      workItemEpic({ ...epic, number: 900, repository_url: "https://api.github.com/repos/IRaceDeck/IRaceDeck" }),
+    ).toBe(900);
+    expect(workItemEpic({ ...epic, number: 900, type: { name: "Feature" } })).toBeUndefined();
+    expect(workItemEpic({ ...epic, number: 900, type: null })).toBeUndefined();
+    expect(workItemEpic({ number: 900, repository_url: home })).toBeUndefined();
+    expect(workItemEpic({ ...epic, number: "900" })).toBeUndefined();
+    expect(workItemEpic({ ...epic, number: 0 })).toBeUndefined();
+    // Another repository, or none named, is not this one's epic.
+    expect(
+      workItemEpic({ ...epic, number: 900, repository_url: "https://api.github.com/repos/someone/elsewhere" }),
+    ).toBeUndefined();
+    expect(workItemEpic({ ...epic, number: 900, repository_url: `${home}-fork` })).toBeUndefined();
+    expect(workItemEpic({ ...epic, number: 900, repository_url: undefined })).toBeUndefined();
     expect(workItemEpic(undefined)).toBeUndefined();
   });
 
