@@ -91,7 +91,7 @@ At the fire point the diff compares two canonical orders: the grid side is `star
 
 The player's slots in the payload:
 
-- `positionBefore` and `classPositionBefore` are `startingSlot(view, telemetry.CarIdxClass, playerCarIdx)`'s `overall` and `class`, the starting slots among the starters;
+- `previousPosition` and `previousClassPosition` are `startingSlot(view, telemetry.CarIdxClass, playerCarIdx)`'s `overall` and `class`, the starting slots among the starters;
 - `position` and `classPosition` come from this tick's canonical order (`standingPosition`).
 
 With every starter still ranked, `places` equals the slot difference in the effective projection (class in a multi-class race, overall otherwise). The two differ only when a starter has dropped out of the live order altogether, which the per-car count leaves out and the starting slot still counts. Nothing fires when the player is unranked in the live order.
@@ -116,7 +116,7 @@ The issue's `SessionLapsTotal > 0 && < 32767` test is replaced by the shared sen
 
 A new catalog entry, a published contract reviewed at `xhigh`, in the `position` namespace. The translator publishes facts; the grading bands are the catalog's (decision 7), the #1572 split.
 
-It introduces the field names `positionBefore` and `classPositionBefore` rather than the catalog's `previousPosition` / `previousClassPosition`. Those name the player's previous **live** position, the one a readout last moved from; these name a **starting slot counted among the starters**, which no live order ever held (a no-show ahead on the grid is not in it), so reusing the older names would claim a fact the field does not carry. The pit-cycle siblings planned beside it (#943's `position.pittedCarsPassed`, #1756's `position.pitStopSettled`, neither on `master` yet) take the same before/after names, whichever lands first; the doc comment says why in one sentence.
+Its before and after fields use the catalog's existing names, `previousPosition` / `previousClassPosition` beside `position` / `classPosition`, as the three shipped events that carry the same pair do (`position.changed`, `overtake.completed`, `overtake.lost`). A second spelling of one fact in a published contract could only be undone through a migration. What differs here is what "previous" means, and the doc comment says it: for this event the previous position is the player's **starting slot counted among the starters**, which no live order ever held (a no-show ahead on the grid is not in it), never a previous live position. The pit-cycle siblings planned beside it (#943's `position.pittedCarsPassed`, #1756's `position.pitStopSettled`, neither on `master` yet) use the same names.
 
 ```typescript
 /**
@@ -128,8 +128,9 @@ It introduces the field names `positionBefore` and `classPositionBefore` rather 
  * racing surface, on the last tick before the green); negative for places
  * lost. Race sessions with a qualifying grid only.
  *
- * `positionBefore` / `classPositionBefore` are starting slots counted among
- * the starters, not a previous live position, hence not `previousPosition`.
+ * For this event `previousPosition` / `previousClassPosition` are the
+ * player's starting slots counted among the starters, never a previous live
+ * position.
  * The fraction belongs to the emitting translator, since where a start has
  * settled depends on that sim's grid and formation (iRacing's:
  * `START_SETTLED_LAP_FRACTION` in
@@ -141,9 +142,9 @@ It introduces the field names `positionBefore` and `classPositionBefore` rather 
     /** Net places gained since the grid, in class in a multi-class race; negative when places were lost. */
     places: number;
     /** Overall starting slot among the cars that took the start (1-based). */
-    positionBefore: number;
+    previousPosition: number;
     /** Class starting slot among the cars that took the start, when class info is available. */
-    classPositionBefore?: number;
+    previousClassPosition?: number;
     /** Overall race position now (1-based). */
     position: number;
     /** Class position now, when class info is available. */
@@ -284,6 +285,7 @@ With the opt-in off the event is still published; only the line is silent, so a 
 
 - **`resolveStartingGridPosition` as the baseline.** It counts every qualifying row, so each no-show ahead reads as a place gained by a driver who passed nobody, and it cannot see a pit-lane start or a late join. It also derives the class slot from `DriverInfo` while every live class position comes from `CarIdxClass` through the canonical order.
 - **A grid snapshot and starter set of this feature's own.** This spec's first draft kept one; #1758 needs the same fact for the overtake seed, and two copies of one start grid would drift. #1758's start-grid step is the one owner.
+- **`positionBefore` / `classPositionBefore` as the field names.** A draft of this spec used them to mark the starting slot as a different fact from a previous live position; the catalog already names the before side `previousPosition` / `previousClassPosition` in three shipped events, and a second spelling in a published contract could only be undone through a migration. The difference in meaning is carried by the doc comment instead.
 - **Grid slot minus live position.** Equal to the per-car count when everyone starts and stays ranked, and wrong otherwise.
 - **`Lap === 1` and a `LapDistPct` band.** Depends on how the lap counter moves through a formation and on where the grid sits relative to the line (Context).
 - **A generic sub-lap progress event on the bus.** One consumer; the fuel countdown and the lead-point sweeps each keep their own anchor, and a catalog-wide progress event is a published contract with no second reader.
@@ -364,7 +366,7 @@ WI 1 is verified by agents, with no hand test: the diff, state and order units b
 - **Unit, the diff** (`start-settled.test.ts`, called directly with explicit `now` and a hand-built start-grid view):
   - a standing start and a rolling start each publish once at 0.65 lap from the green, with the S/F wrap folded and the latch holding through the rest of the race;
   - `places` for a clean pass of two cars, a held position, two places lost;
-  - cars the view leaves out of the starters (two no-shows ahead on the grid, a pit-lane starter) are not counted, and `positionBefore` / `classPositionBefore` are `startingSlot`'s `overall` / `class`;
+  - cars the view leaves out of the starters (two no-shows ahead on the grid, a pit-lane starter) are not counted, and `previousPosition` / `previousClassPosition` are `startingSlot`'s `overall` / `class`;
   - a multi-class field counts only the cars `classScreenMiss` lets through;
   - a car frozen after a lap-one crash that the player drives past counts as gained;
   - a `null` view, or one for which `startingSlot` is `null` (the player not a starter), never arms, nor does a player out of the car on the green tick; a tick with a `null` view does nothing;
