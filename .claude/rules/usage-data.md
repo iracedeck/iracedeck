@@ -1,0 +1,55 @@
+---
+paths:
+  - "packages/usage-report/**"
+  - "packages/usage-data/**"
+  - "packages/usage-endpoint/**"
+  - "packages/app-constants/src/usage-data.ts"
+  - "packages/settings/src/global-settings.ts"
+  - "packages/settings/src/pi-warnings.ts"
+  - "packages/iracing-actions/src/actions/*/*.ts"
+  - "packages/iracing-actions/src/actions/usage-catalog.ts"
+  - "packages/plugin-runtime/src/actions.ts"
+  - "packages/plugin-runtime/src/phases/usage-data.ts"
+  - "packages/sim-events-iracing/src/session-descriptor*"
+---
+
+# Usage data (#1814)
+
+Opt-in usage data: a pseudonymous daily install report and an anonymous report per sim session, sent once a day to `iracedeck.com/api/usage`. Decided in `docs/superpowers/specs/2026-11-28-issue-1814-usage-data.md` (§1 the privacy model, §3 the schemas, §4 the type rule, §5 the client). The wire contract is `@iracedeck/usage-report`, the client `@iracedeck/usage-data`, the endpoint `@iracedeck/usage-endpoint`; each `CLAUDE.md` has its modules and invariants. The Privacy page (`packages/website/src/content/docs/privacy.md`) is a published promise about all of it, so a change that moves what is collected changes that page in the same PR.
+
+## The privacy invariant
+
+No stored row of one kind can be joined to a row of the other (spec §1). It is held by the shapes, not by review:
+
+- **The session report holds only what was raced**: no ID of any kind, no plugin version, no time finer than the ISO week, and **no press, dial or callout count**. Usage counts go to the install report only, keyed by the session length key; nothing is ever counted into a session.
+- **The install report names no track, car or event type at any depth**, and no individual session. The one exception is the aggregate `traits`: the usual event type over 28 days.
+- **The endpoint keeps nothing that links them**: the address only as a salted in-memory hash, session rows built from the session report alone, shuffled and written apart from the install rows, no request id, no timestamp column.
+
+Tests walk both schemas and the DDL for this. A field that breaks it is a design change that needs a spec, never a schema edit.
+
+## A setting is reportable only by its type
+
+`reportableValues(schema, parsed)` decides for `GlobalSettingsSchema` and every action schema alike: a boolean, a member of a closed enum, or a number bounded on both sides at most 10 000 apart. A string, literal, record, array, union, passthrough key, a transform from anything but a boolean, or a boolean or number piped from anything but its own type (a number from a `z.preprocess` into `z.coerce.number()`, a stored slider, aside) is never reported, so free text never is, and a new setting is safe by default without anyone listing it.
+
+- **Narrowing and widening go through `usageMeta`, never a hand list.** `.meta(usageMeta.never())` keeps out a field the rule would admit (an identifier-like bounded number); `.meta(usageMeta.closedOutput(VALUES))` admits a transform with a closed output (`focusIRacingWindow`), and then only a value in the list. Metadata can never admit a free string. Never add an allow-list or a deny-list of keys anywhere.
+- **Apply `.meta(usageMeta…)` last in a chain**, after `.strict()`, `.extend()`, `.partial()`, `.pick()`, `.omit()`, `.passthrough()` and an enum's `.exclude()` / `.extract()`: zod does not carry metadata through those derivations, so a directive written before them is silently dropped (`usage-report`'s `CLAUDE.md`).
+- `usage-catalog.test.ts` plants a sentinel in every string and wide number of every schema, with a positive control, and fails when one reaches a report. Never weaken it to pass a new field.
+
+## Slug or closed enum, and versioning
+
+A field whose values come from something open-ended (action key, mode, device model, sim, callout id, setting path, error kind, track or car id) is a slug or grammar-shaped: **a new value needs no new schema version**. A field whose values the spec enumerates (event type, session kind, the length buckets of the install report's tallies and session length key and of the session note's `driven`, traits, binding state, channel, units, native addon kinds) is a closed enum: **a new member is a new schema version**, added beside the old one as another member of the discriminated union on `schema`. A released version is never edited, the endpoint accepts every version it ever accepted, and it is deployed before the plugin that sends a new one is released.
+
+A number that reaches a report is coarsened where it could narrow a row: the session note's `scheduled` is the scheduled length in minutes rounded to the nearest 5 (or `laps-only` / `unlimited`), and the daily `minutes` round to the nearest 5. Changing a step changes what is sent, so it is a spec and Privacy page decision, not a constant to tune.
+
+A new **category** of data (a new report kind, a new kind of fact about the machine or the user) also raises `USAGE_DATA_SCOPE` in `usage-data`, which turns stored consent off and asks again; a new value in an existing field does not.
+
+## When you add something
+
+- **A new action** needs its usage descriptor: `ActionRegistration.usage` is required, so registration does not compile without one. Add it to `iracing-actions`' `src/actions/usage-catalog.ts`, keyed by `usageKeyOf(uuid)` (the UUID's last segment; a descriptor never declares a key), with `mode` / `dialMode` paths to closed enums in its schema (from the comms catalog where it names them), its `migrate` when the action migrates stored settings, and its settings schema exported. `usage-catalog.test.ts` holds every registration of the three plugins to a descriptor.
+- **A new warning producer** exports its id as a constant and adds it to `USAGE_WARNING_IDS` in `plugin-runtime`'s `src/phases/usage-data.ts`; an unlisted id counts as `warning:other`. `raisedWarnings()` (the banners standing when the service starts, most of them raised before it listens) and `onWarningRaised` see it with no other change, because every `_warnings` write goes through `pi-warnings.ts`' one `writeWarnings`.
+- **An id built at run time is never listed** (`voice-pack-remove:<packId>`, anything carrying a name, a path or a number): it counts as `other`. The same holds for an error boundary: its `name` is code-owned and its `classify` answers from the dispatcher's own tables, never from a callback id (`packages/logger/CLAUDE.md`).
+- **A new error boundary** passes its `name`; **a new callout** needs nothing, since its contract id comes from the registered catalog.
+
+## Never
+
+Anything the user typed, an iRacing identifier of a person or an event (customer, session, subsession, league, series IDs, iRating, licence, team name), a setup, or a time finer than a day. A send failure is one `debug` line, never a banner, `info` or `warn`. While usage data is off a count (press, dial turn, callout, error) costs one boolean read and the recorder records nothing; only the deck's contexts are tracked, undescribed, so an opt-in starts from the deck as it is.

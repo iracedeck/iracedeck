@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 
 import { startPlugin } from "./start-plugin.js";
 import { cleanupTempBinDirs, createFakeExtension, createHost } from "./test-support/fake-host.js";
+import { fakeUsageDescriptor } from "./test-support/module-mocks.js";
 import { callLog, describeFirstDifference, implement, resetRecorder } from "./test-support/recorder.js";
 import type { PluginExtensionContext, Sim } from "./types.js";
 
@@ -32,6 +33,7 @@ vi.mock("@iracedeck/audio-scenarios", async (io) =>
 );
 vi.mock("@iracedeck/iracing-native", async (io) => (await import("./test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/audio-native", async (io) => (await import("./test-support/module-mocks.js")).recordedModule(io));
+vi.mock("@iracedeck/usage-data", async (io) => (await import("./test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/rasterizer", async () => (await import("./test-support/module-mocks.js")).rasterizerMock());
 vi.mock("@iracedeck/race-engineer-wiring", async () =>
   (await import("./test-support/module-mocks.js")).raceEngineerWiringMock(),
@@ -76,7 +78,10 @@ vi.mock("./phases/sim.js", async (importOriginal) => {
  * catalog (#1653): the sim phase builds it and starts its load, and the
  * services phase subscribes its publisher to it and to the controller, after
  * the replay session subscriber. And so is the `Build:` line's session-start
- * subscription (#1678), beside the resource monitor.
+ * subscription (#1678), beside the resource monitor. And so is the usage data
+ * phase (#1814): its one recorded call is the client's construction, between
+ * the Race Engineer and the settings phases, and the services phase starts the
+ * service right after the voice-pack launch step.
  */
 function expectedOrder(withExtension: boolean): string[] {
   return [
@@ -132,7 +137,9 @@ function expectedOrder(withExtension: boolean): string[] {
     "initializeAudioScenarios",
     "wireRaceEngineer",
     "getScenarioEngine().setScripts",
-    // 8 initSettings
+    // 8 initUsageData (#1814): construct-only
+    "createUsageData",
+    // 9 initSettings
     "onIRacingTerminated",
     "createFileSettingsStore",
     "createSettingsChannelPublisher",
@@ -142,7 +149,7 @@ function expectedOrder(withExtension: boolean): string[] {
     "createSettingsWindowController",
     "onGlobalSettingsChange", // the big listener
     "adapter.onPropertyInspectorDidAppear",
-    // 9 initReplay
+    // 10 initReplay
     "configureReplayEngine",
     "initializeReplaySessionStore",
     "initializeEventBus().subscribe", // replay.lapStarted
@@ -150,16 +157,17 @@ function expectedOrder(withExtension: boolean): string[] {
     "initializeEventBus().subscribe", // replay.greenFlag
     "initializeEventBus().subscribe", // replay.sessionStarted
     "initializeEventBus().subscribe", // replay.incident
-    // 10 registerActions
+    // 11 registerActions
     "initWindowFocus",
     "initMousePointer",
     // no adapter focus listeners since #1654: withWindowFocus wraps every action instead
     "setReplayBusyIndicatorLogger",
     "initPressSounds", // #269
     "adapter.registerAction*",
-    // 11 startServices
+    // 12 startServices
     "initGlobalSettings",
     "createVoicePackLaunchStep().start",
+    "createUsageData().service.start", // #1814: after initGlobalSettings, whose settle it waits on
     "migrateGlobalSettingsKeys",
     "cleanupRetiredDisconnectedSetting", // #1599
     "migrateFuelMarginDefault", // #1679
@@ -174,7 +182,7 @@ function expectedOrder(withExtension: boolean): string[] {
     "getController().subscribe", // replay session
     "createCameraCatalogService().subscribe", // the catalog publisher (#1653)
     "getController().subscribe", // camera catalog
-    // 12 connect
+    // 13 connect
     "adapter.connect",
   ];
 }
@@ -272,7 +280,7 @@ describe("startPlugin (#1349)", () => {
     const first = host.adapter.scopes.indexOf("WindowFocus");
     expect(first).toBeGreaterThanOrEqual(0);
     expect(host.adapter.scopes.slice(first)).toEqual([
-      // 10 registerActions — the mocked action lists use each UUID as its scope
+      // 11 registerActions — the mocked action lists use each UUID as its scope
       "WindowFocus",
       "MousePointer",
       "ReplayBusy", // newer than that file (#1467)
@@ -280,7 +288,7 @@ describe("startPlugin (#1349)", () => {
       "shared.a",
       "shared.b",
       "sd.switch-profile",
-      // 11 startServices
+      // 12 startServices
       "GlobalSettings",
       "SettingsMigration",
       "SettingsMigration", // the retired-key cleanup (#1599)
@@ -323,6 +331,16 @@ describe("startPlugin (#1349)", () => {
 
       return wrapper;
     });
+    const counted: { countWraps: unknown; descriptor: unknown; recorder: unknown }[] = [];
+    const usageRecorder = { name: "usage recorder" };
+    implement("createUsageData", () => ({ recorder: usageRecorder, service: { start: () => Promise.resolve() } }));
+    implement("usageKeyOf", (uuid) => `key-of:${String(uuid)}`);
+    implement("withUsageCounting", (handler, descriptor, recorder) => {
+      const wrapper = { countWraps: handler, descriptor, recorder };
+      counted.push(wrapper);
+
+      return wrapper;
+    });
     const host = createHost(createFakeExtension(["sd.switch-profile"]));
     const registered: { uuid: string; handler: unknown }[] = [];
     const register = host.adapter.registerAction;
@@ -342,15 +360,23 @@ describe("startPlugin (#1349)", () => {
     expect(callLog).toEqual(["playPressSound"]);
 
     // Every handler, the shared list's and the host's extras alike, is
-    // registered as the window-focus wrapper around the press-sound wrapper
-    // around the handler its factory created (#1654): the focus outside, so a
-    // focus that blocks comes before the press sounds stamp the press.
+    // registered as the usage counting wrapper (#1814) around the window-focus
+    // wrapper around the press-sound wrapper around the handler its factory
+    // created (#1654): the focus outside the press sounds, so a focus that
+    // blocks comes before the press sounds stamp the press, and the counting
+    // outermost, so a press whose focus fails still counts. Each is keyed by
+    // `usageKeyOf` over its own UUID, with its registration's descriptor and
+    // the one recorder the usage data phase built.
     expect(registered.map((entry) => entry.uuid)).toEqual(["shared.a", "shared.b", "sd.switch-profile"]);
     expect(wrapped).toHaveLength(registered.length);
     expect(focusWrapped).toHaveLength(registered.length);
+    expect(counted).toHaveLength(registered.length);
     registered.forEach((entry, i) => {
-      expect(entry.handler).toBe(focusWrapped[i]);
+      expect(entry.handler).toBe(counted[i]);
+      expect(counted[i].countWraps).toBe(focusWrapped[i]);
       expect(focusWrapped[i].focusWraps).toBe(wrapped[i]);
+      expect(counted[i].descriptor).toEqual({ key: `key-of:${entry.uuid}`, ...fakeUsageDescriptor(entry.uuid) });
+      expect(counted[i].recorder).toBe(usageRecorder);
     });
     // Each wraps a handler of its own, the one its factory created.
     expect(new Set(wrapped.map((wrapper) => wrapper.wraps)).size).toBe(registered.length);
@@ -610,6 +636,66 @@ describe("startPlugin (#1349)", () => {
     expect(written.filter((partial) => "_trackDataPath" in partial)).toEqual([
       expect.objectContaining({ _trackDataPath: "C:/data/Track Data" }),
     ]);
+  });
+
+  it("builds the usage data client over the sim phase's usage sim and hands its one service to the window and the services phase, which starts it and flushes it on exit (#1814)", () => {
+    const options: Record<string, unknown>[] = [];
+    const calls: string[] = [];
+    const service = {
+      start: () => {
+        calls.push("start");
+
+        return Promise.resolve();
+      },
+      flushSync: () => calls.push("flushSync"),
+      askShown: () => calls.push("askShown"),
+      reset: () => {
+        calls.push("reset");
+
+        return Promise.resolve();
+      },
+      erase: () => {
+        calls.push("erase");
+
+        return Promise.resolve();
+      },
+      preview: () => Promise.resolve({}),
+      markAskedAfterFirstRun: () => calls.push("markAskedAfterFirstRun"),
+    };
+    const handlerDeps: Record<string, unknown>[] = [];
+    implement("createUsageData", (opts) => {
+      options.push(opts as Record<string, unknown>);
+
+      return { recorder: {}, service };
+    });
+    implement("createSettingsWindowCommandHandler", (deps) => handlerDeps.push(deps as Record<string, unknown>));
+    implement("initGlobalSettings", () => calls.push("initGlobalSettings"));
+
+    startPlugin(createHost());
+
+    expect(builtSims).toHaveLength(1);
+    expect(options).toHaveLength(1);
+    expect(options[0].sim).toBe(builtSims[0].usage);
+    // Started once, after the settings listener whose settle it waits on.
+    expect(calls).toEqual(["initGlobalSettings", "start"]);
+
+    // One of the exit flushes is the service's own.
+    const exitHandlers = vi
+      .mocked(process.on)
+      .mock.calls.filter(([event]) => event === "exit")
+      .map(([, handler]) => handler as () => void);
+    calls.length = 0;
+
+    for (const handler of exitHandlers) handler();
+
+    expect(calls).toEqual(["flushSync"]);
+
+    // The window's commands reach the same service.
+    calls.length = 0;
+    (handlerDeps[0].usageDataAskShown as () => void)();
+    (handlerDeps[0].usageDataReset as () => void)();
+    (handlerDeps[0].usageDataErase as () => void)();
+    expect(calls).toEqual(["askShown", "reset", "erase"]);
   });
 
   it("connects last", () => {

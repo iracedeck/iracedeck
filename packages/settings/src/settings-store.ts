@@ -60,8 +60,14 @@ export interface SettingsStore {
    * that cannot await — `process.on("exit")` runs handlers synchronously, and
    * the Mirabox/Ulanzi clients terminate via `process.exit(0)` on socket close
    * — where the async `flush()` would never get its turn on the event loop.
+   * Also for a caller that must know its state is on disk before it acts
+   * (the usage data erase, #1814): `true` when nothing was pending or the
+   * write landed, `false` when it failed. After `true` no older async write
+   * replaces what landed, and one whose rename was already under way is written
+   * over again; after `false` the state stays pending and is retried
+   * like any failed save. A shutdown caller may ignore the answer.
    */
-  flushSync(): void;
+  flushSync(): boolean;
 }
 
 export interface FileSettingsStoreOptions {
@@ -182,14 +188,31 @@ export function createFileSettingsStore(opts: FileSettingsStoreOptions): Setting
   let timer: ReturnType<typeof setTimeout> | undefined;
   let inFlight: Promise<void> = Promise.resolve();
   let retryAttempt = 0;
+  /**
+   * Counts the synchronous writes that landed. Each holds the newest state, so
+   * an async write handed out under an earlier count is superseded: it must not
+   * replace the file, nor be retried.
+   */
+  let syncGeneration = 0;
+  /** What the newest of them wrote. */
+  let lastSynced: Record<string, unknown> | undefined;
 
   const serialize = (settings: Record<string, unknown>): string => JSON.stringify(settings, null, 2) + "\n";
 
-  async function writeNow(settings: Record<string, unknown>): Promise<void> {
+  async function writeNow(settings: Record<string, unknown>, generation: number): Promise<void> {
+    const current = (): boolean => generation === syncGeneration;
+
+    if (!current()) return;
+
     // Temp `<path>.<pid>.tmp`, renamed over the file; a failure leaves no temp.
-    await writeFileAtomic(path, serialize(settings), {});
+    if (!(await writeFileAtomic(path, serialize(settings), { shouldReplace: current }))) return;
 
     logger.debug(`Settings saved: ${path}`);
+
+    // A rename already handed to the OS cannot be taken back: a synchronous
+    // write made meanwhile is written again, unless a newer save is already
+    // queued behind this one and will replace the file itself.
+    if (!current() && lastSynced !== undefined && inFlightPayload === undefined) enqueue(lastSynced);
   }
 
   /**
@@ -296,10 +319,30 @@ export function createFileSettingsStore(opts: FileSettingsStoreOptions): Setting
     }, delayMs);
   };
 
+  /** Keep a payload whose write failed pending, and retry it on the back-off schedule. */
+  function keepForRetry(payload: Record<string, unknown>): void {
+    pending = payload;
+    const delay = retryDelaysMs[retryAttempt];
+
+    if (delay === undefined) {
+      logger.error(
+        "Settings save keeps failing; the last change is kept in memory and retried on the next save or at shutdown",
+      );
+
+      return;
+    }
+
+    retryAttempt++;
+    logger.debug(`Retrying the settings save in ${delay} ms (attempt ${retryAttempt})`);
+    scheduleIn(delay);
+  }
+
   function enqueue(toWrite: Record<string, unknown>): void {
+    const generation = syncGeneration;
+
     inFlightPayload = toWrite;
     inFlight = inFlight
-      .then(() => writeNow(toWrite))
+      .then(() => writeNow(toWrite, generation))
       .then(
         () => {
           if (inFlightPayload === toWrite) inFlightPayload = undefined;
@@ -312,27 +355,14 @@ export function createFileSettingsStore(opts: FileSettingsStoreOptions): Setting
           if (inFlightPayload === toWrite) inFlightPayload = undefined;
 
           // Keep the payload unless a newer save has already superseded it —
-          // debounced in `pending`, or enqueued behind this one (then
-          // `inFlightPayload` is that newer payload, not ours): re-queuing the
-          // older snapshot would let its retry overwrite the newer write. Kept,
-          // it goes back to `pending`, where a later save() replaces it, the
-          // shutdown flushSync() lands it, and the retry timer below re-tries.
-          if (pending !== undefined || inFlightPayload !== undefined) return;
+          // written synchronously, debounced in `pending`, or enqueued behind
+          // this one (then `inFlightPayload` is that newer payload, not ours):
+          // re-queuing the older snapshot would let its retry overwrite the
+          // newer write. Kept, it goes back to `pending`, where a later save()
+          // replaces it and the shutdown flushSync() lands it.
+          if (generation !== syncGeneration || pending !== undefined || inFlightPayload !== undefined) return;
 
-          pending = toWrite;
-          const delay = retryDelaysMs[retryAttempt];
-
-          if (delay === undefined) {
-            logger.error(
-              "Settings save keeps failing; the last change is kept in memory and retried on the next save or at shutdown",
-            );
-
-            return;
-          }
-
-          retryAttempt++;
-          logger.debug(`Retrying the settings save in ${delay} ms (attempt ${retryAttempt})`);
-          scheduleIn(delay);
+          keepForRetry(toWrite);
         },
       );
   }
@@ -428,21 +458,34 @@ export function createFileSettingsStore(opts: FileSettingsStoreOptions): Setting
       // in-flight one; with nothing debounced, an async write that has not
       // confirmed yet is re-done synchronously — process.exit() would
       // otherwise abandon its rename mid-way and lose it.
-      const toWrite = takePending() ?? inFlightPayload;
+      const debounced = takePending();
+      const toWrite = debounced ?? inFlightPayload;
 
-      if (toWrite === undefined) return;
+      if (toWrite === undefined) return true;
 
       // Same atomic shape as writeNow(), synchronously: a shutdown must not be
       // the one write that can leave a half-written settings file behind. The
-      // only caller is process.on("exit"), where the async chain never gets
-      // another turn — so this sync write is the last one; an in-flight
-      // async rename either already landed (then this rewrites the same
-      // bytes) or never will. Temp `<path>.<pid>.sync.tmp`, removed on failure.
+      // usual caller is process.on("exit"), where the async chain never gets
+      // another turn — so this sync write is the last one. A caller that runs
+      // on gets the same promise: an older async write still on its way is
+      // superseded (`syncGeneration`). Temp `<path>.<pid>.sync.tmp`, removed on failure.
       try {
         writeFileAtomicSync(path, serialize(toWrite), { variant: "sync" });
-        logger.debug(`Settings flushed on shutdown: ${path}`);
+        syncGeneration++;
+        lastSynced = toWrite;
+        inFlightPayload = undefined;
+        retryAttempt = 0;
+        logger.debug(`Settings written synchronously: ${path}`);
+
+        return true;
       } catch (error: unknown) {
-        logger.error(`Settings shutdown flush failed: ${String(error)}`);
+        logger.error(`Settings synchronous write failed: ${String(error)}`);
+
+        // Taken out of `pending` above, so it goes back; an in-flight payload
+        // is still its own async write's to land or retry.
+        if (debounced !== undefined) keepForRetry(debounced);
+
+        return false;
       }
     },
   };
@@ -463,6 +506,6 @@ export function createMemorySettingsStore(
     },
     flush: async () => {},
     // save() records immediately, so there is never anything pending to land.
-    flushSync: () => {},
+    flushSync: () => true,
   };
 }

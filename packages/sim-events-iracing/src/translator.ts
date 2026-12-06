@@ -30,6 +30,7 @@ import type {
   RaceStartConditions,
   SessionCategory,
   SessionClass,
+  SessionDescriptor,
   SessionStartConditions,
   SimEventMap,
   SimEventName,
@@ -60,7 +61,7 @@ import {
   type TelemetryData,
   TrkLoc,
 } from "@iracedeck/iracing-sdk";
-import { createErrorBoundary, type ErrorPolicy, type ILogger, silentLogger } from "@iracedeck/logger";
+import { type ErrorPolicy, type ILogger, silentLogger } from "@iracedeck/logger";
 import {
   type CornerMarker,
   createPitLaneLandmarkLearner,
@@ -166,13 +167,14 @@ import {
 } from "./leader-finish.js";
 import { calculateCanonicalRacePositions, type CanonicalOrderSource } from "./race-order.js";
 import { type ReplayRecorder, startReplayRecorder } from "./replay-recorder.js";
+import { resolveSessionDescriptor, resolveSessionKind } from "./session-descriptor.js";
 import {
   advanceSessionIdentity,
   createSessionIdentityBaseline,
   readSessionIdentity,
   type SessionIdentityBaseline,
 } from "./session-identity.js";
-import { classifySessionKind, type SessionKind } from "./session-kind.js";
+import type { SessionKind } from "./session-kind.js";
 import { classifySession, resolveSessionType } from "./session-type.js";
 import { buildDegradedSimState, buildSimState, type SimStateSnapshot } from "./sim-state.js";
 import { resolveStandingStart } from "./start-lights.js";
@@ -196,7 +198,7 @@ import {
   type TrackSectorsState,
   type TranslatorState,
 } from "./state.js";
-import { TICK_STEP_KEYS_PER_ID, TickSteps, VALUE_UNAVAILABLE } from "./tick-steps.js";
+import { createTickStepBoundary, TICK_STEP_KEYS_PER_ID, TickSteps, VALUE_UNAVAILABLE } from "./tick-steps.js";
 import {
   isOvalTrack,
   parseTrackLengthMeters,
@@ -438,6 +440,21 @@ type TranslatorInstance = {
   trafficClassMemo: {
     sessionInfo: Record<string, unknown> | null;
     classes: TrafficClassInfo | null;
+  } | null;
+  /**
+   * The descriptor `getSessionDescriptor()` last built (issue #1814), keyed on
+   * the session-info object it read and the tick's `SessionNum`, as
+   * {@link TranslatorInstance.trafficClassMemo} is keyed on the object: the
+   * SDK hands back the same parsed object until the YAML changes, and the
+   * session number picks the current session's entry in it. So a reader that
+   * asks every second gets the same frozen object until either changes, and
+   * the driver list is walked once per change. Needs no reset: a new object
+   * or number re-reads it. `null` until first resolved.
+   */
+  sessionDescriptorMemo: {
+    sessionInfo: Record<string, unknown> | null;
+    sessionNum: number | undefined;
+    descriptor: SessionDescriptor | null;
   } | null;
   /** The store's loader the learner is seeded from (issue #1112); `null` when none was given (learn from empty). */
   loadPitLaneLandmarks: PitLaneLandmarksLoader | null;
@@ -713,8 +730,9 @@ export function initializeSimEventsIracing(
   // The step boundary (#1559, decision 7): per instance, never at module scope,
   // so two inits after `_resetSimEventsIracing` share no counts. It is the
   // translator's own reporter table, apart from the controller's, shared with
-  // the replay recorder below.
-  const boundary = createErrorBoundary({
+  // the replay recorder below. Named `translator-step`, each throw classified by
+  // its step (#1814).
+  const boundary = createTickStepBoundary({
     logger,
     policy: options.onStepError,
     now: options.errorClock,
@@ -747,6 +765,7 @@ export function initializeSimEventsIracing(
     pitLaneLearner: createPitLaneLandmarkLearner(),
     pitLaneTrackMemo: null,
     trafficClassMemo: null,
+    sessionDescriptorMemo: null,
     loadPitLaneLandmarks: options.loadPitLaneLandmarks ?? null,
     pitLaneLandmarkLogger: logger.createScope("PitLaneLandmarks"),
     trafficRejoin: options.trafficRejoin === true,
@@ -898,7 +917,8 @@ export function isPlayerFinalLapStarted(): boolean | null {
 
 /**
  * Returns the kind of the current session for profile switching (#1111): the
- * raw {@link getSessionType} classified by {@link classifySessionKind}, a saved
+ * raw {@link getSessionType} classified by `classifySessionKind` (through
+ * `resolveSessionKind`, which the session descriptor shares), a saved
  * replay (`WeekendInfo.SimMode === "replay"`, read through the SDK's
  * `isReplayOnlySession`) winning over the type. `null` when the translator has
  * no telemetry yet or the session type is not one the classifier knows.
@@ -908,10 +928,56 @@ export function getSessionKind(): SessionKind | null {
 
   const sessionInfo = instance.controller.getSessionInfo() as Record<string, unknown> | null;
 
-  return classifySessionKind(
-    resolveSessionType(sessionInfo, instance.latestTelemetry),
-    isReplayOnlySession(sessionInfo) ? "replay" : undefined,
-  );
+  return resolveSessionKind(sessionInfo, instance.latestTelemetry);
+}
+
+/**
+ * The current session described in the catalog's sim-neutral terms (issue
+ * #1814): its kind (the same answer as {@link getSessionKind}), event type,
+ * team flag, scheduled length, track, the player's car and class — built by
+ * `resolveSessionDescriptor` (`session-descriptor.ts`, whose header holds the
+ * rules). `null` when the translator has no telemetry yet (before the first
+ * tick, after a disconnect) or session info names no track. The same frozen
+ * object while the session info and the session number are unchanged
+ * (`sessionDescriptorMemo`). What usage data reads through `plugin-runtime`'s
+ * `UsageSim`; never published on the bus.
+ */
+export function getSessionDescriptor(): SessionDescriptor | null {
+  const telemetry = instance?.latestTelemetry ?? null;
+
+  if (!instance || !telemetry) return null;
+
+  const sessionInfo = instance.controller.getSessionInfo() as Record<string, unknown> | null;
+  const sessionNum = telemetry.SessionNum;
+  const memo = instance.sessionDescriptorMemo;
+
+  if (memo !== null && memo.sessionInfo === sessionInfo && memo.sessionNum === sessionNum) return memo.descriptor;
+
+  const descriptor = resolveSessionDescriptor(sessionInfo, telemetry);
+
+  instance.sessionDescriptorMemo = { sessionInfo, sessionNum, descriptor };
+
+  return descriptor;
+}
+
+/**
+ * Whether the player is driving their own car on track right now (issue
+ * #1814): the latest tick's `IsOnTrack`, outside any replay. "In a replay" is
+ * the controller's debounced replay state (#1324), the same read as the
+ * translator's own on-track gate (`diffFirstOnTrack`), never the raw
+ * `IsReplayPlaying`: it holds through the ~300 ms false blip after every
+ * replay seek, and is true throughout a saved replay (`WeekendInfo.SimMode`
+ * of `"replay"`) whatever the flag reads. `null` when the translator has no
+ * telemetry (before the first tick, after a disconnect). What usage data
+ * counts driven time by, and how it tells a session the player never drove
+ * (spectating, the garage) from one they did.
+ */
+export function isPlayerOnTrack(): boolean | null {
+  const telemetry = instance?.latestTelemetry ?? null;
+
+  if (!instance || !telemetry) return null;
+
+  return (telemetry.IsOnTrack ?? false) && !instance.controller.getReplayState().inReplay;
 }
 
 /**

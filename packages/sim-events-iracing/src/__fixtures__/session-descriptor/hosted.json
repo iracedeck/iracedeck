@@ -1,0 +1,65 @@
+{
+  "sessionNum": 1,
+  "sessionInfo": {
+    "WeekendInfo": {
+      "TrackID": 199,
+      "TrackName": "zolder gp",
+      "TrackDisplayName": "Zolder Circuit",
+      "TrackConfigName": "Grand Prix",
+      "EventType": "Race",
+      "SimMode": "full",
+      "Official": 0,
+      "LeagueID": 0,
+      "SubSessionID": 1000000,
+      "TeamRacing": 0
+    },
+    "SessionInfo": {
+      "Sessions": [
+        {
+          "SessionNum": 0,
+          "SessionType": "Open Qualify",
+          "SessionTime": "300.0000 sec",
+          "SessionLaps": "unlimited"
+        },
+        {
+          "SessionNum": 1,
+          "SessionType": "Race",
+          "SessionTime": "3300.0000 sec",
+          "SessionLaps": "unlimited"
+        }
+      ]
+    },
+    "DriverInfo": {
+      "DriverCarIdx": 1,
+      "Drivers": [
+        {
+          "CarIdx": 0,
+          "CarID": 188,
+          "CarScreenName": "McLaren 720S GT3 EVO",
+          "CarClassShortName": "GT3 Class",
+          "CarIsAI": 0,
+          "CarIsPaceCar": 0,
+          "IsSpectator": 0
+        },
+        {
+          "CarIdx": 1,
+          "CarID": 185,
+          "CarScreenName": "Ford Mustang GT3",
+          "CarClassShortName": "GT3 Class",
+          "CarIsAI": 0,
+          "CarIsPaceCar": 0,
+          "IsSpectator": 0
+        },
+        {
+          "CarIdx": 64,
+          "CarID": 32,
+          "CarScreenName": "safety pcfr500s",
+          "CarClassShortName": "",
+          "CarIsAI": 0,
+          "CarIsPaceCar": 1,
+          "IsSpectator": 0
+        }
+      ]
+    }
+  }
+}

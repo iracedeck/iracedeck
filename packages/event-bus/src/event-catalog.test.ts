@@ -7,6 +7,7 @@ import {
   TRAFFIC_REJOIN_RIGHT_BEHIND_S,
 } from "./index.js";
 import type {
+  CarIdentity,
   PitLaneLandmarkLearned,
   PitLaneLandmarkName,
   PitLaneLandmarkSample,
@@ -15,9 +16,12 @@ import type {
   QualifyingInvalidationSnapshot,
   SessionCategory,
   SessionClass,
+  SessionDescriptor,
+  SessionKind,
   SessionStartConditions,
   SimEventMap,
   SimEventName,
+  TrackIdentity,
   TrafficPitExit,
   TrafficPitExitMerge,
   TrafficPitExitVerdict,
@@ -52,6 +56,71 @@ describe("SessionCategory", () => {
       readonly soloQualifying: boolean;
       readonly testing: boolean;
     }>();
+  });
+});
+
+/**
+ * #1814: the session read types usage data reads through the translator. Each
+ * is pinned field by field, so changing what a reader is handed is a
+ * deliberate edit here too, and the pit-lane identity is pinned to extend the
+ * one track identity (type test: a mismatch fails `pnpm typecheck`).
+ */
+describe("SessionKind, TrackIdentity, CarIdentity and SessionDescriptor", () => {
+  it("SessionKind is the five kinds a profile or a usage count tells apart", () => {
+    expectTypeOf<SessionKind>().toEqualTypeOf<"test" | "practice" | "qualifying" | "race" | "replay">();
+  });
+
+  it("TrackIdentity is the sim, its id of the layout and its two names", () => {
+    expectTypeOf<TrackIdentity>().toEqualTypeOf<{
+      sim: string;
+      trackId: number;
+      trackName: string;
+      trackConfigName: string;
+    }>();
+  });
+
+  it("PitLaneTrackIdentity extends TrackIdentity with the version and the length", () => {
+    expectTypeOf<PitLaneTrackIdentity>().toExtend<TrackIdentity>();
+    expectTypeOf<Omit<PitLaneTrackIdentity, keyof TrackIdentity>>().toEqualTypeOf<{
+      trackVersion: string | null;
+      trackLength: string;
+      trackLengthM: number | null;
+    }>();
+    expectTypeOf<Pick<PitLaneTrackIdentity, keyof TrackIdentity>>().toEqualTypeOf<TrackIdentity>();
+  });
+
+  it("CarIdentity is the sim, its id of the car model and its name of it", () => {
+    expectTypeOf<CarIdentity>().toEqualTypeOf<{ sim: string; carId: number; carName: string }>();
+  });
+
+  it("SessionDescriptor carries raw values, null for unknown, and no identifier of the event", () => {
+    expectTypeOf<SessionDescriptor>().toEqualTypeOf<{
+      readonly sim: string;
+      readonly kind: SessionKind | null;
+      readonly eventType: "official" | "hosted" | "league" | "ai" | "test" | null;
+      readonly team: boolean;
+      readonly scheduledSeconds: number | null;
+      readonly scheduledLaps: number | null;
+      readonly track: Readonly<TrackIdentity>;
+      readonly trackDisplayName: string;
+      readonly car: Readonly<CarIdentity> | null;
+      readonly carClass: string;
+    }>();
+  });
+
+  it("SessionDescriptor's track and car cannot be written through it, as the translator freezes them", () => {
+    // Never called: the function exists for the compiler, which must refuse both writes.
+    const write = (descriptor: SessionDescriptor): void => {
+      // @ts-expect-error -- the track is read-only through the descriptor
+      descriptor.track.trackName = "renamed";
+
+      if (descriptor.car !== null) {
+        // @ts-expect-error -- the car is read-only through the descriptor
+        descriptor.car.carId = 1;
+      }
+    };
+
+    expect(write).toBeTypeOf("function");
   });
 });
 

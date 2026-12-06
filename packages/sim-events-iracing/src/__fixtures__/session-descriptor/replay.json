@@ -1,0 +1,80 @@
+{
+  "sessionNum": 2,
+  "sessionInfo": {
+    "WeekendInfo": {
+      "TrackID": 116,
+      "TrackName": "talladega",
+      "TrackDisplayName": "Talladega Super Speedway",
+      "TrackConfigName": "",
+      "EventType": "Race",
+      "SimMode": "replay",
+      "Official": 1,
+      "LeagueID": 0,
+      "SubSessionID": 1000000,
+      "TeamRacing": 0
+    },
+    "SessionInfo": {
+      "Sessions": [
+        {
+          "SessionNum": 0,
+          "SessionType": "Practice",
+          "SessionTime": "180.0000 sec",
+          "SessionLaps": "unlimited"
+        },
+        {
+          "SessionNum": 1,
+          "SessionType": "Lone Qualify",
+          "SessionTime": "300.0000 sec",
+          "SessionLaps": 2
+        },
+        {
+          "SessionNum": 2,
+          "SessionType": "Race",
+          "SessionTime": "unlimited",
+          "SessionLaps": 16
+        }
+      ]
+    },
+    "DriverInfo": {
+      "DriverCarIdx": 3,
+      "Drivers": [
+        {
+          "CarIdx": 0,
+          "CarID": 139,
+          "CarScreenName": "NASCAR Chevrolet Camaro ZL1",
+          "CarClassShortName": "",
+          "CarIsAI": 0,
+          "CarIsPaceCar": 0,
+          "IsSpectator": 0
+        },
+        {
+          "CarIdx": 1,
+          "CarID": 139,
+          "CarScreenName": "NASCAR Chevrolet Camaro ZL1",
+          "CarClassShortName": "",
+          "CarIsAI": 0,
+          "CarIsPaceCar": 0,
+          "IsSpectator": 0
+        },
+        {
+          "CarIdx": 3,
+          "CarID": 139,
+          "CarScreenName": "NASCAR Chevrolet Camaro ZL1",
+          "CarClassShortName": "",
+          "CarIsAI": 0,
+          "CarIsPaceCar": 0,
+          "IsSpectator": 0
+        },
+        {
+          "CarIdx": 64,
+          "CarID": 136,
+          "CarScreenName": "safety pcsedan",
+          "CarClassShortName": "",
+          "CarIsAI": 0,
+          "CarIsPaceCar": 1,
+          "IsSpectator": 0
+        }
+      ]
+    }
+  }
+}

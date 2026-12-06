@@ -216,6 +216,29 @@ describe("createSettingsWindowController.onStarted (#993)", () => {
   });
 });
 
+describe("createSettingsWindowController — the server's plugin-bound endpoints", () => {
+  it("hands the usage-data preview to the server it starts (#1814)", async () => {
+    const usagePreview = { get: vi.fn() };
+    const startServer = vi.fn((serverOptions: SettingsWindowServerOptions): Promise<SettingsWindowServer> =>
+      startSettingsWindowServer(serverOptions),
+    );
+    const controller = createSettingsWindowController({
+      renderPage: () => PAGE,
+      findBrowser: () => "C:/edge/msedge.exe",
+      spawnApp: vi.fn(),
+      openUrl: vi.fn(async (_url: string) => {}),
+      usagePreview,
+      startServer,
+      logger: silentLogger,
+    });
+    teardown = () => controller.close();
+
+    await controller.ensureStarted();
+
+    expect(startServer.mock.calls[0]?.[0].usagePreview).toBe(usagePreview);
+  });
+});
+
 describe("createSettingsWindowController — concurrent start dedup and failure handling (#993)", () => {
   it("starts exactly one server when ensureStarted() and open() race", async () => {
     const startServer = vi.fn((serverOptions: SettingsWindowServerOptions): Promise<SettingsWindowServer> =>

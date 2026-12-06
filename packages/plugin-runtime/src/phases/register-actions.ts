@@ -1,10 +1,11 @@
 /**
- * Phase 10 (#1349; 8 until #1467, 9 until #1112): window focus and the mouse
- * pointer, the replay busy indicator's logger, the press sound player, then
- * every action — the shared list, then the host's extras — each handed the
- * deprecation rules of its UUID (#1813), then wrapped for its press sounds
- * and, around that, its per-key window focus (#1654), so the focus comes
- * before the press sounds stamp the press.
+ * Phase 11 (#1349; 8 until #1467, 9 until #1112, 10 until #1814): window focus
+ * and the mouse pointer, the replay busy indicator's logger, the press sound
+ * player, then every action — the shared list, then the host's extras — each
+ * handed the deprecation rules of its UUID (#1813), then wrapped for its press
+ * sounds, around that its per-key window focus (#1654), so the focus comes
+ * before the press sounds stamp the press, and outermost its usage counting
+ * (#1814), so a press whose focus fails still counts.
  */
 import { DEPRECATIONS } from "@iracedeck/app-constants";
 import {
@@ -15,11 +16,12 @@ import {
   withWindowFocus,
 } from "@iracedeck/deck-core";
 import { hasElevationMismatch, isIRacingActive } from "@iracedeck/deck-iracing";
+import { type UsageData, usageKeyOf, withUsageCounting } from "@iracedeck/usage-data";
 
 import { playPressSound, setReplayBusyIndicatorLogger, SHARED_ACTIONS } from "../actions.js";
 import type { Core, Input } from "../types.js";
 
-export function registerActions(core: Core, input: Input): void {
+export function registerActions(core: Core, input: Input, usage: Pick<UsageData, "recorder">): void {
   const { adapter } = core;
   const { native } = input;
 
@@ -72,10 +74,24 @@ export function registerActions(core: Core, input: Input): void {
   // against them. Per instance, not per class: Camera Controls and its legacy
   // Camera Cycle registration are two instances of one class with different
   // rules. deck-core draws the badge; the registry stays out of it.
+  //
+  // Outermost, usage data counts the press (#1814): synchronously, in its own
+  // try/catch and at one boolean read while usage data is off, before it
+  // forwards, so a press whose focus fails still counts and the counting
+  // cannot move the press-sound timing above. The action is reported under
+  // the key its UUID derives (`usageKeyOf`), never a declared one, with the
+  // descriptor its registration must carry.
   for (const action of [...SHARED_ACTIONS, ...(core.host.extension?.extraActions ?? [])]) {
     const instance = action.create(adapter.createLogger(action.scope));
 
     instance.setDeprecations(DEPRECATIONS.filter((rule) => rule.actionUuids.includes(action.uuid)));
-    adapter.registerAction(action.uuid, withWindowFocus(withPressSounds(instance)));
+    adapter.registerAction(
+      action.uuid,
+      withUsageCounting(
+        withWindowFocus(withPressSounds(instance)),
+        { key: usageKeyOf(action.uuid), ...action.usage },
+        usage.recorder,
+      ),
+    );
   }
 }

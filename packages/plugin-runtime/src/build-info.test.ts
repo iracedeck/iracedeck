@@ -1,7 +1,7 @@
 import { arch, release } from "node:os";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type BuildInfo, formatBuildLine, readBuildInfo } from "./build-info.js";
+import { type BuildInfo, formatBuildLine, isPrereleaseVersion, readBuildInfo, usageBuildInfo } from "./build-info.js";
 
 // The plugin version and platform come from the bin dir's `config.json`
 // through deck-core; the rest is read live from Node.
@@ -97,5 +97,50 @@ describe("formatBuildLine (#1678)", () => {
     expect(formatBuildLine(readBuildInfo({ hostApplication: { name: "Stream Deck", version: "7.1.0" } }))).toBe(
       `iRaceDeck 3.10.0 (stream-deck), Stream Deck 7.1.0, Windows ${release()} ${arch()}, Node ${process.version}`,
     );
+  });
+});
+
+describe("isPrereleaseVersion (#1814)", () => {
+  it.each([
+    ["3.10.0", false],
+    ["3.10.0+build.5", false],
+    ["3.11.0-dev.0", true],
+    ["3.10.0-rc.1", true],
+    ["3.10.0-rc.1+build-5", true],
+  ])("%s → %s", (version, expected) => {
+    expect(isPrereleaseVersion(version)).toBe(expected);
+  });
+});
+
+describe("usageBuildInfo (#1814)", () => {
+  it("maps the build facts onto the install report's build, a stable version on the stable channel", () => {
+    expect(usageBuildInfo(info())).toEqual({
+      pluginVersion: "3.10.0",
+      channel: "stable",
+      platform: "stream-deck",
+      host: { name: "Stream Deck", version: "7.1.0" },
+      windows: "10.0.26300",
+      arch: "x64",
+    });
+  });
+
+  it("puts a pre-release version on the prerelease channel", () => {
+    expect(usageBuildInfo(info({ pluginVersion: "3.11.0-dev.0" })).channel).toBe("prerelease");
+  });
+
+  it("carries a host without a version, and null when the adapter names none", () => {
+    expect(usageBuildInfo(info({ hostApplication: { name: "UlanziStudio", version: null } })).host).toEqual({
+      name: "UlanziStudio",
+      version: null,
+    });
+    expect(usageBuildInfo(info({ hostApplication: null })).host).toBeNull();
+  });
+
+  it("validates against the wire's schema, and leaves the Node version out", async () => {
+    const { InstallReportV1Schema } = await import("@iracedeck/usage-report");
+    const build = usageBuildInfo(info());
+
+    expect(InstallReportV1Schema.shape.build.safeParse(build).success).toBe(true);
+    expect(Object.keys(build)).not.toContain("node");
   });
 });

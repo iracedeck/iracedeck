@@ -68,6 +68,7 @@ describe("initSettingsWindow (#1377)", () => {
       voicePacks: stub("voicePacks"),
       trackDataPath: TRACK_DATA_PATH,
       cameraCatalog: stub("cameraCatalog"),
+      usage: stub("usage"),
     });
 
     expect(callLog.filter((n) => n.startsWith("create") || n.startsWith("init"))).toEqual([
@@ -91,6 +92,7 @@ describe("initSettingsWindow (#1377)", () => {
       voicePacks: stub("voicePacks"),
       trackDataPath: TRACK_DATA_PATH,
       cameraCatalog: stub("cameraCatalog"),
+      usage: stub("usage"),
     });
 
     expect(handlerDeps[0].storePath).toBe("C:/settings.json");
@@ -108,6 +110,7 @@ describe("initSettingsWindow (#1377)", () => {
       voicePacks: stub("voicePacks"),
       trackDataPath: TRACK_DATA_PATH,
       cameraCatalog: stub("cameraCatalog"),
+      usage: stub("usage"),
     });
 
     expect(handlerDeps).toHaveLength(1);
@@ -124,6 +127,7 @@ describe("initSettingsWindow (#1377)", () => {
       voicePacks: stub("voicePacks"),
       trackDataPath: TRACK_DATA_PATH,
       cameraCatalog: { remove: (...args: unknown[]) => removed.push(args) > 0 },
+      usage: stub("usage"),
     });
 
     expect(handlerDeps).toHaveLength(1);
@@ -142,6 +146,7 @@ describe("initSettingsWindow (#1377)", () => {
       voicePacks: stub("voicePacks"),
       trackDataPath: TRACK_DATA_PATH,
       cameraCatalog: stub("cameraCatalog"),
+      usage: stub("usage"),
     });
     (controllerOptions[0].onStarted as (channel: unknown) => void)({ port: 2, token: "t" });
 
@@ -162,6 +167,7 @@ describe("initSettingsWindow (#1377)", () => {
       voicePacks: stub("voicePacks"),
       trackDataPath: TRACK_DATA_PATH,
       cameraCatalog: stub("cameraCatalog"),
+      usage: stub("usage"),
     });
     callLog.length = 0;
 
@@ -169,5 +175,50 @@ describe("initSettingsWindow (#1377)", () => {
 
     expect(callLog).toEqual(["voicePacks.refreshCatalog", "controller.open"]);
     expect(options).toEqual([{ pane: "getting-started" }]);
+  });
+
+  it("routes the Usage data card's commands to the usage data service and serves its preview (#1814)", async () => {
+    const { core } = createFakeCore();
+    const preview = { state: "off" };
+    const calls: string[] = [];
+    const usage = {
+      askShown: () => {
+        calls.push("askShown");
+      },
+      reset: () => {
+        calls.push("reset");
+
+        return Promise.resolve();
+      },
+      erase: () => {
+        calls.push("erase");
+
+        return Promise.resolve();
+      },
+      preview: () => {
+        calls.push("preview");
+
+        return Promise.resolve(preview as never);
+      },
+    };
+
+    initSettingsWindow({
+      core,
+      store: { path: "C:/settings.json" },
+      voicePacks: stub("voicePacks"),
+      trackDataPath: TRACK_DATA_PATH,
+      cameraCatalog: stub("cameraCatalog"),
+      usage,
+    });
+
+    expect(calls).toEqual([]);
+    (handlerDeps[0].usageDataAskShown as () => void)();
+    (handlerDeps[0].usageDataReset as () => void)();
+    (handlerDeps[0].usageDataErase as () => void)();
+    expect(calls).toEqual(["askShown", "reset", "erase"]);
+
+    const served = controllerOptions[0].usagePreview as { get(): Promise<unknown> };
+    await expect(served.get()).resolves.toBe(preview);
+    expect(calls).toEqual(["askShown", "reset", "erase", "preview"]);
   });
 });

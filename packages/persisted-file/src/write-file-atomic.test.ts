@@ -77,6 +77,26 @@ describe("writeFileAtomic (async, a real folder)", () => {
     expect(hooks.writtenPaths).toEqual([`${file}.${process.pid}.tmp`, `${file}.4242.tmp`]);
   });
 
+  it("asks `shouldReplace` once the temp is written, and answers whether the file was replaced", async () => {
+    const asked: string[][] = [];
+    const ask = (answer: boolean) => () => {
+      asked.push(readdirSync(join(dir, "sub")).sort());
+
+      return answer;
+    };
+
+    expect(await writeFileAtomic(file, OLD, { shouldReplace: ask(true) })).toBe(true);
+    expect(await writeFileAtomic(file, NEW, { shouldReplace: ask(false) })).toBe(false);
+
+    expect(asked).toEqual([
+      [`global-settings.json.${process.pid}.tmp`],
+      ["global-settings.json", `global-settings.json.${process.pid}.tmp`],
+    ]);
+    expect(readFileSync(file, "utf-8")).toBe(OLD);
+    expect(readdirSync(join(dir, "sub"))).toEqual(["global-settings.json"]);
+    expect(await writeFileAtomic(file, NEW, {})).toBe(true);
+  });
+
   it("never lets a reader see a partial file: the target holds the old text until the rename", async () => {
     await writeFileAtomic(file, OLD, {});
     const seen: string[] = [];

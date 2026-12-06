@@ -1,0 +1,38 @@
+<%#
+  The Settings window's Privacy page (issue #1814, spec §7).
+
+  Renders `privacy.json`, generated from the website's own Privacy page
+  (packages/website/src/content/docs/privacy.md) by `pnpm generate:privacy-data`:
+  one source for both surfaces, a committed artifact, and no network. A pane page
+  like Getting Started, laid out by the same shared body
+  (settings-window-pane-page.ejs); this partial owns only the artifact and the
+  action ids it renders.
+
+  An id the page carries with no entry in ACTIONS below fails the BUILD. No
+  sentence in the source may depend on a control, because the website renders
+  none of them.
+
+  Included by settings-window.ejs only; its styling lives with the rest of the
+  window's CSS on that page.
+%>
+<%
+  var __privacy = require('./data/privacy.json');
+
+  // id -> markup.
+  var ACTIONS = {
+    // To the General tab's Usage data card. A jump rather than a second
+    // `usageDataEnabled` control: two sdpi controls bound to one key on one
+    // page go stale against each other (settings-window.md rule 12).
+    // `data-jump-to` names the element the page scrolls to once the tab is
+    // open; the card is always open in the window, so showing it is opening it.
+    'open-usage-data-settings':
+      '<button class="sw-gs-jump" type="button" data-jump="general" data-jump-to="usage-data">Open the Usage data settings</button>',
+  };
+-%>
+<%- include('settings-window-pane-page', {
+  page: __privacy,
+  actions: ACTIONS,
+  artifact: 'privacy.json',
+  partial: 'settings-window-privacy.ejs',
+  source: 'privacy.md',
+}) %>

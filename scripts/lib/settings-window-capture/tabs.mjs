@@ -35,6 +35,7 @@ export const SETTINGS_WINDOW_TABS = [
   { pane: "updates", label: "What's New", file: "whats-new.png", elgatoOnly: false },
   { pane: "diagnostics", label: "Diagnostics", file: "diagnostics.png", elgatoOnly: false },
   { pane: "license", label: "License", file: "license.png", elgatoOnly: false },
+  { pane: "privacy", label: "Privacy", file: "privacy.png", elgatoOnly: false },
   { pane: "support", label: "Support iRaceDeck", file: "support.png", elgatoOnly: false },
 ];
 

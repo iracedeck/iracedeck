@@ -3,13 +3,10 @@ import path from "node:path";
 import url from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { GettingStartedParseError, parseGettingStarted } from "./getting-started-parse.mjs";
+import { PANE_PAGES } from "./pane-page-data.mjs";
+import { PanePageParseError, parsePanePage } from "./pane-page-parse.mjs";
 
-const __dirname = path.dirname(url.fileURLToPath(import.meta.url));
-const REAL_PAGE = path.resolve(
-  __dirname,
-  "../../packages/website/src/content/docs/docs/getting-started/first-steps.md",
-);
+const repoRoot = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), "../..");
 
 /** The Starlight frontmatter every real page carries, which the parser must skip. */
 const FRONTMATTER = `---
@@ -19,9 +16,9 @@ description: What to do first.
 
 `;
 
-describe("parseGettingStarted", () => {
+describe("parsePanePage", () => {
   it("skips the frontmatter and collects sections", () => {
-    const { sections } = parseGettingStarted(`${FRONTMATTER}## One
+    const { sections } = parsePanePage(`${FRONTMATTER}## One
 
 First paragraph.
 
@@ -35,13 +32,13 @@ Second paragraph.
   });
 
   it("parses a page with no frontmatter at all", () => {
-    const { sections } = parseGettingStarted("## Only\n\nText.\n");
+    const { sections } = parsePanePage("## Only\n\nText.\n");
 
     expect(sections).toHaveLength(1);
   });
 
   it("folds consecutive prose lines into one paragraph", () => {
-    const { sections } = parseGettingStarted(`## S
+    const { sections } = parsePanePage(`## S
 
 One line
 and its continuation.
@@ -56,7 +53,7 @@ A second paragraph.
   });
 
   it("collects consecutive bullets into one list", () => {
-    const { sections } = parseGettingStarted(`## S
+    const { sections } = parsePanePage(`## S
 
 - first
 - second
@@ -71,7 +68,7 @@ A second paragraph.
   });
 
   it("separates a list from prose that touches it, with no blank line between", () => {
-    const { sections } = parseGettingStarted(`## S
+    const { sections } = parsePanePage(`## S
 
 Intro:
 - first
@@ -86,7 +83,7 @@ More prose.
   });
 
   it("reads an action marker as its own block", () => {
-    const { sections } = parseGettingStarted(`## S
+    const { sections } = parsePanePage(`## S
 
 Prose.
 
@@ -99,7 +96,7 @@ More prose.
   });
 
   it("reads an action marker that directly abuts prose", () => {
-    const { sections } = parseGettingStarted("## S\n\nProse.\n<!-- ird:action enable-race-engineer -->\n");
+    const { sections } = parsePanePage("## S\n\nProse.\n<!-- ird:action enable-race-engineer -->\n");
 
     expect(sections[0].blocks).toEqual([
       { type: "paragraph", text: "Prose." },
@@ -123,11 +120,30 @@ More prose.
     ];
 
     it.each(cases)("%s", (_what, line) => {
-      expect(() => parseGettingStarted(`## S\n\n${line}\n`)).toThrow(GettingStartedParseError);
+      expect(() => parsePanePage(`## S\n\n${line}\n`)).toThrow(PanePageParseError);
     });
 
     it("names the line number", () => {
-      expect(() => parseGettingStarted("## S\n\nfine\n\n> quoted\n")).toThrow(/line 5/);
+      expect(() => parsePanePage("## S\n\nfine\n\n> quoted\n")).toThrow(/line 5/);
+    });
+
+    it("leads with the file name it is given, and carries it and the line", () => {
+      let thrown;
+
+      try {
+        parsePanePage("## S\n\n> quoted\n", "privacy.md");
+      } catch (error) {
+        thrown = error;
+      }
+
+      expect(thrown).toBeInstanceOf(PanePageParseError);
+      expect(thrown.message).toMatch(/^privacy\.md line 3: /);
+      expect(thrown.line).toBe(3);
+      expect(thrown.fileName).toBe("privacy.md");
+    });
+
+    it("names a generic file when given none", () => {
+      expect(() => parsePanePage("## S\n\n> quoted\n")).toThrow(/^pane page line 3: /);
     });
   });
 
@@ -136,7 +152,7 @@ More prose.
     // it would never be noticed. It is caught by the raw-HTML guard, which
     // covers every comment that is not a well-formed marker.
     expect(() =>
-      parseGettingStarted(`## S
+      parsePanePage(`## S
 
 <!-- ird:actoin oops -->
 `),
@@ -147,7 +163,7 @@ More prose.
     // Invisible on the website (it is a comment) and escaped into visible text
     // in the pane, so the control never renders and nobody finds out.
     expect(() =>
-      parseGettingStarted(`## S
+      parsePanePage(`## S
 
 text <!-- ird:action foo --> more
 `),
@@ -156,13 +172,13 @@ text <!-- ird:action foo --> more
 
   it("rejects raw HTML, which markdown renders and the pane escapes", () => {
     expect(() =>
-      parseGettingStarted(`## S
+      parsePanePage(`## S
 
 <div>hi</div>
 `),
     ).toThrow(/raw HTML/);
     expect(() =>
-      parseGettingStarted(`## S
+      parsePanePage(`## S
 
 some <b>bold</b> text
 `),
@@ -173,7 +189,7 @@ some <b>bold</b> text
     // Each of these renders one way on the website and another here, silently.
     it("rejects a nested bullet, which would flatten into one flat list", () => {
       expect(() =>
-        parseGettingStarted(`## S
+        parsePanePage(`## S
 
 - outer
   - nested
@@ -183,7 +199,7 @@ some <b>bold</b> text
 
     it("rejects a wrapped continuation, which folds into the bullet on the website", () => {
       expect(() =>
-        parseGettingStarted(`## S
+        parsePanePage(`## S
 
 - item one
   wrapped part
@@ -193,7 +209,7 @@ some <b>bold</b> text
 
     it("rejects indented code, which is a code block on the website", () => {
       expect(() =>
-        parseGettingStarted(`## S
+        parsePanePage(`## S
 
     const x = 1;
 `),
@@ -202,40 +218,40 @@ some <b>bold</b> text
   });
 
   it("rejects an action id that is not a plain slug", () => {
-    expect(() => parseGettingStarted("## S\n\n<!-- ird:action Open_Profiles -->\n")).toThrow(GettingStartedParseError);
+    expect(() => parsePanePage("## S\n\n<!-- ird:action Open_Profiles -->\n")).toThrow(PanePageParseError);
   });
 
   it("rejects content before the first heading", () => {
-    expect(() => parseGettingStarted(`${FRONTMATTER}Stray prose.\n\n## S\n\nText.\n`)).toThrow(
-      /content before the first/,
-    );
+    expect(() => parsePanePage(`${FRONTMATTER}Stray prose.\n\n## S\n\nText.\n`)).toThrow(/content before the first/);
   });
 
   it("rejects a page with no sections", () => {
-    expect(() => parseGettingStarted(FRONTMATTER)).toThrow(/no .*sections/);
+    expect(() => parsePanePage(FRONTMATTER)).toThrow(/no .*sections/);
   });
 
   it("rejects an empty section, wherever it sits", () => {
-    expect(() => parseGettingStarted("## Empty\n\n## Next\n\nText.\n")).toThrow(/section "Empty" has no content/);
-    expect(() => parseGettingStarted("## First\n\nText.\n\n## Empty\n")).toThrow(/section "Empty" has no content/);
+    expect(() => parsePanePage("## Empty\n\n## Next\n\nText.\n")).toThrow(/section "Empty" has no content/);
+    expect(() => parsePanePage("## First\n\nText.\n\n## Empty\n")).toThrow(/section "Empty" has no content/);
   });
 
   it("rejects frontmatter that is never closed", () => {
-    expect(() => parseGettingStarted("---\ntitle: x\n\n## S\n\nText.\n")).toThrow(/never closed/);
+    expect(() => parsePanePage("---\ntitle: x\n\n## S\n\nText.\n")).toThrow(/never closed/);
   });
 
   it("tolerates CRLF line endings", () => {
-    const { sections } = parseGettingStarted("## S\r\n\r\n- item\r\n");
+    const { sections } = parsePanePage("## S\r\n\r\n- item\r\n");
 
     expect(sections[0].blocks).toEqual([{ type: "list", items: ["item"] }]);
   });
 });
 
-describe("the real Getting Started page", () => {
+describe.each(PANE_PAGES.map((page) => [page.sourcePath, page]))("the real page %s", (_name, page) => {
+  const read = () => readFileSync(path.join(repoRoot, page.sourcePath), "utf-8");
+
   // The point of this test: it makes the grammar a build gate rather than a
   // convention, exactly as changelog-parse.test.mjs does for the changelog.
   it("parses, and every section has content", () => {
-    const { sections } = parseGettingStarted(readFileSync(REAL_PAGE, "utf-8"));
+    const { sections } = parsePanePage(read());
 
     expect(sections.length).toBeGreaterThan(0);
 
@@ -250,7 +266,7 @@ describe("the real Getting Started page", () => {
     // dangling promise to every website reader. The rule is that a marker is
     // garnish after a paragraph that stands alone; this pins it, because the
     // failure is invisible on the surface where it happens.
-    const { sections } = parseGettingStarted(readFileSync(REAL_PAGE, "utf-8"));
+    const { sections } = parsePanePage(read());
     const forwardReference = /\b(below|following|button below|here)\s*[:.]?\s*$/i;
 
     for (const section of sections) {

@@ -172,6 +172,8 @@ export class Scheduler implements PlaybackListener {
    * passes a focus floor while it is set (`belowFloor`).
    */
   private paused = false;
+  /** The `onCalloutStarted` listeners (#1814), told of each contract fire that starts on the Voice bus. */
+  private readonly calloutStartedListeners = new Set<(contractId: string) => void>();
 
   constructor(
     private readonly logger: ILogger,
@@ -221,6 +223,18 @@ export class Scheduler implements PlaybackListener {
   }
 
   // ── Runtime API ──
+
+  /**
+   * See `IScenarioEngine.onCalloutStarted` (#1814). The one place that
+   * counts is `executeFire`, for a fire that was never on the bus before.
+   */
+  onCalloutStarted(listener: (contractId: string) => void): () => void {
+    this.calloutStartedListeners.add(listener);
+
+    return () => {
+      this.calloutStartedListeners.delete(listener);
+    };
+  }
 
   /**
    * A disabled contract's fires, wherever they are (`setEnabled(false)`):
@@ -681,7 +695,7 @@ export class Scheduler implements PlaybackListener {
 
         if (!admitted) this.supersedeWaitingOfGroup(state, entry);
 
-        this.executeFire(entry, event, expanded, resume, dueAt);
+        this.executeFire(entry, event, expanded, resume, dueAt, admitted);
 
         return;
       }
@@ -723,7 +737,7 @@ export class Scheduler implements PlaybackListener {
 
     if (!admitted) this.supersedeWaitingOfGroup(state, entry);
 
-    this.executeFire(entry, event, expanded, resume, dueAt);
+    this.executeFire(entry, event, expanded, resume, dueAt, admitted);
   }
 
   /**
@@ -1144,6 +1158,8 @@ export class Scheduler implements PlaybackListener {
     prepared: PreparedFire,
     resume: ResumeState | undefined,
     dueAt: number,
+    /** `WaitingFire.admitted`: the fire was on the bus before, cut and stashed, so it has started already. */
+    admitted: boolean,
   ): void {
     const expanded = prepared.ops;
 
@@ -1187,6 +1203,13 @@ export class Scheduler implements PlaybackListener {
       ended: false,
     });
 
+    // A callout heard (#1814): told once per fire, the first time it takes
+    // the bus. A stash coming back (`admitted`, resumed or replayed whole)
+    // was told when it first started, so it is not told again. Before the
+    // first step, so a fire that finishes inside it and drains the next one
+    // is never told after that one.
+    if (!admitted && bus === AudioBus.Voice) this.notifyCalloutStarted(entry.raw.id);
+
     if (sourceStart > 0) {
       this.logger.info(`Resuming scenario "${entry.raw.id}"`);
       this.logger.debug(`Resumed at op ${sourceStart}/${expanded.length}`);
@@ -1197,6 +1220,21 @@ export class Scheduler implements PlaybackListener {
     this.logger.debug(`Ops (${ops.length}): ${ops.map(opLabel).join(" | ")}`);
 
     this.deps.playback.stepNext(bus);
+  }
+
+  /** Tell every `onCalloutStarted` listener; one that throws is contained and noted at debug. */
+  private notifyCalloutStarted(contractId: string): void {
+    if (this.calloutStartedListeners.size === 0) return;
+
+    for (const listener of [...this.calloutStartedListeners]) {
+      try {
+        listener(contractId);
+      } catch (err) {
+        this.logger.debug(
+          `onCalloutStarted listener threw for "${contractId}": ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    }
   }
 
   /** Cancel an armed pending-hold timer (no-op when none is armed). */

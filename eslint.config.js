@@ -61,6 +61,13 @@ export const SIM_NEUTRAL_PACKAGES = Object.freeze([
   'audio-assets',
   'track-data',
   'plugin-build',
+  // Opt-in usage data's wire contract, a zod-only leaf (#1814).
+  'usage-report',
+  // Opt-in usage data's client: counting, session capture, the queue and
+  // the sender, reading the sim only through UsageSim (#1814).
+  'usage-data',
+  // Opt-in usage data's endpoint, a Cloud Run function (#1814).
+  'usage-endpoint',
   // The icon gallery's relative reach into iracing-actions, which this block
   // cannot see, is held sim-free by the runtime-closure check in
   // scripts/cross-package-reach.test.mjs (#1662).

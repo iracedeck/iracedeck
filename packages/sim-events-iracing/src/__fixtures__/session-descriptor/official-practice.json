@@ -1,0 +1,59 @@
+{
+  "sessionNum": 0,
+  "sessionInfo": {
+    "WeekendInfo": {
+      "TrackID": 523,
+      "TrackName": "spa 2024 up",
+      "TrackDisplayName": "Circuit de Spa-Francorchamps",
+      "TrackConfigName": "Grand Prix",
+      "EventType": "Practice",
+      "SimMode": "full",
+      "Official": 1,
+      "LeagueID": 0,
+      "SubSessionID": 1000000,
+      "TeamRacing": 0
+    },
+    "SessionInfo": {
+      "Sessions": [
+        {
+          "SessionNum": 0,
+          "SessionType": "Practice",
+          "SessionTime": "7200.0000 sec",
+          "SessionLaps": "unlimited"
+        }
+      ]
+    },
+    "DriverInfo": {
+      "DriverCarIdx": 51,
+      "Drivers": [
+        {
+          "CarIdx": 0,
+          "CarID": 169,
+          "CarScreenName": "Porsche 911 GT3 R (992)",
+          "CarClassShortName": "GT3 Class",
+          "CarIsAI": 0,
+          "CarIsPaceCar": 0,
+          "IsSpectator": 0
+        },
+        {
+          "CarIdx": 1,
+          "CarID": 173,
+          "CarScreenName": "Ferrari 296 GT3",
+          "CarClassShortName": "GT3 Class",
+          "CarIsAI": 0,
+          "CarIsPaceCar": 0,
+          "IsSpectator": 0
+        },
+        {
+          "CarIdx": 51,
+          "CarID": 169,
+          "CarScreenName": "Porsche 911 GT3 R (992)",
+          "CarClassShortName": "GT3 Class",
+          "CarIsAI": 0,
+          "CarIsPaceCar": 0,
+          "IsSpectator": 0
+        }
+      ]
+    }
+  }
+}

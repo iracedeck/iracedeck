@@ -19,16 +19,31 @@ import type { TelemetryData } from "@iracedeck/iracing-sdk";
  * telemetry read without `SessionNum` is taken as session 0.
  */
 export function resolveSessionType(sessionInfo: Record<string, unknown> | null, telemetry: TelemetryData): string {
-  if (!sessionInfo) return "";
+  const sessionType = resolveCurrentSession(sessionInfo, telemetry)?.SessionType;
+
+  return typeof sessionType === "string" ? sessionType : "";
+}
+
+/**
+ * The `SessionInfo.Sessions[]` entry of the session `telemetry.SessionNum`
+ * names (session 0 when the read has no `SessionNum`), or `null` when session
+ * info is missing, does not list it, or lists something that is not an object
+ * there. The one lookup of the current session's entry, so its type
+ * ({@link resolveSessionType}) and its scheduled length (`session-descriptor.ts`,
+ * #1814) are always read from the same entry.
+ */
+export function resolveCurrentSession(
+  sessionInfo: Record<string, unknown> | null,
+  telemetry: TelemetryData,
+): Record<string, unknown> | null {
+  if (!sessionInfo) return null;
 
   const sessions = (sessionInfo.SessionInfo as Record<string, unknown> | undefined)?.Sessions as
-    Array<Record<string, unknown>> | undefined;
+    Array<unknown> | undefined;
   const sessionNum = telemetry.SessionNum ?? 0;
   const current = sessions?.[sessionNum as number];
 
-  const sessionType = current?.SessionType;
-
-  return typeof sessionType === "string" ? sessionType : "";
+  return current !== null && typeof current === "object" ? (current as Record<string, unknown>) : null;
 }
 
 const PRACTICE: SessionClass = Object.freeze({ category: "practice", soloQualifying: false, testing: false });

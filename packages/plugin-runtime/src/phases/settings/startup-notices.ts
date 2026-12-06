@@ -41,6 +41,13 @@ export interface StartupNoticesDeps {
   readonly core: Pick<Core, "host" | "adapter">;
   /** The `VersionCheck` logger both checks write to. */
   readonly logger: ILogger;
+  /**
+   * Called once the first-run check has opened Getting Started (outcome
+   * `opened`): a fresh install's Getting Started block is its usage-data ask,
+   * so the phase stamps the asked marker here and nobody is asked twice
+   * (#1814, spec §6.1). Never called for any other outcome.
+   */
+  readonly onGettingStartedOpened: () => void;
 }
 
 export interface StartupNotices {
@@ -56,7 +63,7 @@ export interface StartupNotices {
   onSimExited(): void;
 }
 
-export function createStartupNotices({ core, logger }: StartupNoticesDeps): StartupNotices {
+export function createStartupNotices({ core, logger, onGettingStartedOpened }: StartupNoticesDeps): StartupNotices {
   let openSettingsWindow: OpenSettingsWindow | undefined;
   let startupNoticesInFlight: Promise<void> | undefined;
 
@@ -99,20 +106,23 @@ export function createStartupNotices({ core, logger }: StartupNoticesDeps): Star
     // and the changelog check below is precisely what writes that key. It also
     // consumes the start while the settings migration is still pending, so the
     // key stays pristine until the store has settled.
-    if (
-      await runFirstRunCheck({
-        currentVersion: getPluginVersion(),
-        firstRunVersion: settings[FIRST_RUN_VERSION_KEY],
-        lastSeenVersion: settings._lastSeenVersion,
-        migrationPending: settings[MIGRATION_PENDING_KEY],
-        isSimRunning: isIRacingActive,
-        persist: (partial) => updateGlobalSettings(partial),
-        openGettingStarted: () => open({ pane: GETTING_STARTED_PANE }),
-        logger,
-      })
-    ) {
-      return;
-    }
+    const firstRun = await runFirstRunCheck({
+      currentVersion: getPluginVersion(),
+      firstRunVersion: settings[FIRST_RUN_VERSION_KEY],
+      lastSeenVersion: settings._lastSeenVersion,
+      migrationPending: settings[MIGRATION_PENDING_KEY],
+      isSimRunning: isIRacingActive,
+      persist: (partial) => updateGlobalSettings(partial),
+      openGettingStarted: () => open({ pane: GETTING_STARTED_PANE }),
+      logger,
+    });
+
+    // Getting Started was shown, which is the usage-data ask on a fresh
+    // install (#1814): stamp the asked marker so the window's one-time ask
+    // card never asks again. Only `opened` means the user saw the page.
+    if (firstRun.outcome === "opened") onGettingStartedOpened();
+
+    if (firstRun.consumed) return;
 
     await runVersionCheck({
       currentVersion: getPluginVersion(),

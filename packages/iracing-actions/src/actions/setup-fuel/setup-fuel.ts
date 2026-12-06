@@ -110,7 +110,13 @@ export const SETUP_FUEL_GLOBAL_KEYS: Record<string, string> = {
   "fcy-mode-toggle": "setupFuelFcyModeToggle",
 };
 
-const SetupFuelSettings = CommonSettings.extend({
+/**
+ * @internal Exported for the usage catalog (#1814)
+ *
+ * The schema a context's stored settings parse through; `usage-catalog.ts`
+ * hands it to usage data, which reports its leaves by the type rule.
+ */
+export const SetupFuelSettings = CommonSettings.extend({
   setting: z
     .enum([
       // View sub-modes.

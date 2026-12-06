@@ -7657,3 +7657,290 @@ describe("playback order (issue #1514)", () => {
     expect(paths()).toEqual([A, B]);
   });
 });
+
+// ─── Callouts heard (issue #1814) ───────────────────────────────────────────
+
+describe("onCalloutStarted — a fire that starts on the Voice bus (issue #1814)", () => {
+  const PREVIEW_HOLD_MS = 2500;
+  const startedManifest: AudioAssetsManifest = {
+    clips: [
+      "sfx/IRD-tick-open.mp3",
+      "sfx/IRD-tick-close.mp3",
+      "sfx/IRD-ambient-pit.mp3",
+      "voice/default/flags/green-01.mp3",
+      "voice/default/flags/blue-01.mp3",
+      "voice/default/flags/blue-02.mp3",
+    ],
+    ambientLoop: "sfx/IRD-ambient-pit.mp3",
+    ticks: { open: "sfx/IRD-tick-open.mp3", close: "sfx/IRD-tick-close.mp3" },
+  };
+  const GREEN = "voice/default/flags/green-01.mp3";
+  const BLUE = "voice/default/flags/blue-01.mp3";
+  const BLUE_2 = "voice/default/flags/blue-02.mp3";
+  const RADIO_FRAME = {
+    open: ["sfx/IRD-tick-open.mp3", { ambient: "start" as const }],
+    close: [{ ambient: "stop" as const }, "sfx/IRD-tick-close.mp3"],
+  };
+
+  let started: string[];
+
+  beforeEach(() => {
+    _resetAudioScenarios();
+    bus = createMockBus();
+    audio = createFakeAudio();
+    engine = initializeAudioScenarios(bus, audio, startedManifest, mockLogger as never, () => "default");
+    started = [];
+    engine.onCalloutStarted((id) => {
+      started.push(id);
+    });
+  });
+
+  function define(id: string, sequence: string[], overrides: Partial<Scenario> = {}): void {
+    engine.defineScenario({ id, channel: AudioChannel.Voice, bus: AudioBus.Voice, sequence, ...overrides });
+  }
+
+  /** The `default` voice's script: the radio frame and `test.green` saying the green line. */
+  function greenScript(): CalloutScript {
+    return { schema: 1, scenarios: { "test.green": { sequence: [GREEN] } }, frames: { radio: RADIO_FRAME }, pools: {} };
+  }
+
+  function voicePaths(): string[] {
+    return audio._played.filter((p) => p.channel === AudioChannel.Voice).map((p) => p.path);
+  }
+
+  it("tells the contract id of a fire from its event, once, as it takes the bus", () => {
+    engine.defineContract({
+      id: "test.green",
+      channel: AudioChannel.Voice,
+      bus: AudioBus.Voice,
+      frame: NO_FRAME,
+      when: { event: "flag.green.raised" },
+    });
+    engine.setScripts(new Map([["default", greenScript()]]));
+
+    bus.publishEvent("flag.green.raised");
+
+    // Told before the first clip ends: the fire has taken the bus.
+    expect(started).toEqual(["test.green"]);
+    flushVoiceAndSfx(audio);
+    expect(voicePaths()).toEqual([GREEN]);
+    expect(started).toEqual(["test.green"]);
+  });
+
+  it("tells a fire deferred behind a busy bus when it starts at the drain, not when it is deferred", () => {
+    define("test.playing", [BLUE]);
+    define("test.waiting", [GREEN], { queueable: true });
+
+    engine.fire("test.playing");
+    engine.fire("test.waiting");
+    expect(started).toEqual(["test.playing"]);
+
+    flushVoiceAndSfx(audio);
+    expect(voicePaths()).toEqual([BLUE, GREEN]);
+    expect(started).toEqual(["test.playing", "test.waiting"]);
+  });
+
+  it("does not tell a fire dropped on a busy bus, nor one its gate refuses", () => {
+    define("test.playing", [BLUE]);
+    define("test.dropped", [GREEN]);
+    define("test.gated", [BLUE_2], { speakGate: { description: "Never.", admit: () => false } });
+
+    engine.fire("test.playing");
+    engine.fire("test.dropped");
+    flushVoiceAndSfx(audio);
+    engine.fire("test.gated");
+    flushVoiceAndSfx(audio);
+
+    expect(voicePaths()).toEqual([BLUE]);
+    expect(started).toEqual(["test.playing"]);
+  });
+
+  it("tells a cut fire once: its resume is not a second start (positive control: the interrupter is told)", () => {
+    define("test.line", [BLUE, BLUE_2, GREEN], { weight: WEIGHT.CHATTER, queueable: true, resumable: true });
+    define("test.cutter", [GREEN], { weight: WEIGHT.NORMAL, interrupt: true });
+
+    engine.fire("test.line");
+    audio._triggerChannelEnd(AudioChannel.Voice); // blue-01 done, blue-02 in flight
+    engine.fire("test.cutter"); // cuts the line, which is stashed
+    flushVoiceAndSfx(audio);
+
+    // The line came back from the cut and finished...
+    expect(voicePaths()).toEqual([BLUE, BLUE_2, GREEN, BLUE_2, GREEN]);
+    // ...but it started once.
+    expect(started).toEqual(["test.line", "test.cutter"]);
+  });
+
+  it("tells a cut fire once when it replays whole", () => {
+    define("test.line", [BLUE, BLUE_2], { weight: WEIGHT.CHATTER, queueable: true });
+    define("test.cutter", [GREEN], { weight: WEIGHT.NORMAL, interrupt: true });
+
+    engine.fire("test.line");
+    engine.fire("test.cutter");
+    flushVoiceAndSfx(audio);
+
+    expect(voicePaths()).toEqual([BLUE, GREEN, BLUE, BLUE_2]);
+    expect(started).toEqual(["test.line", "test.cutter"]);
+  });
+
+  it("tells a fire again on its next, separate fire", () => {
+    define("test.line", [BLUE]);
+
+    engine.fire("test.line");
+    flushVoiceAndSfx(audio);
+    engine.fire("test.line");
+    flushVoiceAndSfx(audio);
+
+    expect(started).toEqual(["test.line", "test.line"]);
+  });
+
+  it("does not tell a fire on another bus (positive control: the same line on Voice is told)", () => {
+    define("test.alerts", [BLUE], { bus: AudioBus.Alerts });
+    define("test.voice", [BLUE]);
+
+    engine.fire("test.alerts");
+    flushVoiceAndSfx(audio);
+    expect(voicePaths()).toEqual([BLUE]);
+    expect(started).toEqual([]);
+
+    engine.fire("test.voice");
+    expect(started).toEqual(["test.voice"]);
+  });
+
+  it("does not tell playClips, a code-owned clip list (positive control: a contract fire after it is told)", () => {
+    define("test.line", [GREEN]);
+
+    expect(engine.playClips("pit-crew.radio-check", [BLUE], { weight: WEIGHT.NORMAL, whenBusy: "skip" })).toBe(
+      "playing",
+    );
+    flushVoiceAndSfx(audio);
+    expect(voicePaths()).toEqual([BLUE]);
+    expect(started).toEqual([]);
+
+    engine.fire("test.line");
+    expect(started).toEqual(["test.line"]);
+  });
+
+  it("does not tell the frame preview, and tells the callout that cuts it once", () => {
+    vi.useFakeTimers();
+
+    try {
+      engine.defineContract({ id: "test.green", channel: AudioChannel.Voice, bus: AudioBus.Voice });
+      engine.setScripts(new Map([["default", greenScript()]]));
+
+      expect(engine.playFramePreview(DEFAULT_FRAME, PREVIEW_HOLD_MS)).toBe("playing");
+      audio._triggerChannelEnd(AudioChannel.SFX); // the open tick done: the preview holds the bus
+      expect(started).toEqual([]);
+
+      engine.fire("test.green");
+      expect(started).toEqual(["test.green"]);
+      vi.advanceTimersByTime(PREVIEW_HOLD_MS);
+      flushVoiceAndSfx(audio);
+      expect(voicePaths()).toEqual([GREEN]);
+      expect(started).toEqual(["test.green"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("contains a listener that throws: the fire plays and the other listeners are told", () => {
+    engine.onCalloutStarted(() => {
+      throw new Error("listener failed");
+    });
+    const after = vi.fn();
+    engine.onCalloutStarted(after);
+    define("test.line", [BLUE]);
+
+    expect(() => engine.fire("test.line")).not.toThrow();
+
+    expect(voicePaths()).toEqual([BLUE]);
+    expect(started).toEqual(["test.line"]);
+    expect(after).toHaveBeenCalledExactlyOnceWith("test.line");
+    expect(mockLogger.debug).toHaveBeenCalledWith('onCalloutStarted listener threw for "test.line": listener failed');
+  });
+
+  it("stops telling a listener once its returned function is called", () => {
+    const listener = vi.fn();
+    const stop = engine.onCalloutStarted(listener);
+    define("test.line", [BLUE]);
+
+    engine.fire("test.line");
+    flushVoiceAndSfx(audio);
+    stop();
+    engine.fire("test.line");
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(started).toEqual(["test.line", "test.line"]);
+  });
+
+  // The context edges (#1759): a fire the pause refuses or a live-view exit
+  // drops was never heard; one the pause cuts was heard once, as it started.
+
+  it("does not tell a fire refused while the sim is paused (positive control: the same fire after the resume is told)", () => {
+    define("test.line", [BLUE]);
+
+    bus.publishEvent("sim.pauseChanged", { from: false, to: true });
+    engine.fire("test.line");
+    flushVoiceAndSfx(audio);
+    expect(voicePaths()).toEqual([]);
+    expect(started).toEqual([]);
+
+    bus.publishEvent("sim.pauseChanged", { from: true, to: false });
+    engine.fire("test.line");
+    expect(started).toEqual(["test.line"]);
+  });
+
+  it("tells a playsWhilePaused readout that plays while the sim is paused", () => {
+    define("test.readout", [GREEN], { playsWhilePaused: true });
+
+    bus.publishEvent("sim.pauseChanged", { from: false, to: true });
+    engine.fire("test.readout");
+    flushVoiceAndSfx(audio);
+
+    expect(voicePaths()).toEqual([GREEN]);
+    expect(started).toEqual(["test.readout"]);
+  });
+
+  it("tells a fire the pause cuts once, as it started, and never again: the cut is not replayed", () => {
+    define("test.line", [BLUE, BLUE_2], { weight: WEIGHT.CHATTER, queueable: true, resumable: true });
+
+    engine.fire("test.line");
+    expect(started).toEqual(["test.line"]);
+
+    bus.publishEvent("sim.pauseChanged", { from: false, to: true });
+    bus.publishEvent("sim.pauseChanged", { from: true, to: false });
+    flushVoiceAndSfx(audio);
+
+    expect(voicePaths()).toEqual([BLUE]);
+    expect(started).toEqual(["test.line"]);
+  });
+
+  it("does not tell a waiting fire a live-view exit drops (positive control: a kept one is told when it plays)", () => {
+    define("test.playing", [BLUE]);
+    define("test.dropped", [GREEN], { queueable: true });
+    define("test.kept", [BLUE_2], { queueable: true, keepOnLiveViewExit: true });
+
+    engine.fire("test.playing");
+    engine.fire("test.dropped");
+    engine.fire("test.kept");
+    bus.publishEvent("sim.liveViewChanged", { from: false, to: true });
+    flushVoiceAndSfx(audio);
+
+    expect(voicePaths()).toEqual([BLUE, BLUE_2]);
+    expect(started).toEqual(["test.playing", "test.kept"]);
+  });
+
+  it("tells a kept fire cut after a live-view exit once: its stash coming back is not a second start", () => {
+    define("test.kept", [BLUE, BLUE_2], { weight: WEIGHT.CHATTER, queueable: true, keepOnLiveViewExit: true });
+    define("test.cutter", [GREEN], { weight: WEIGHT.NORMAL, interrupt: true });
+
+    engine.fire("test.kept");
+    bus.publishEvent("sim.liveViewChanged", { from: false, to: true });
+    engine.fire("test.cutter");
+    flushVoiceAndSfx(audio);
+
+    // Stashed through the live-view bump, so it came back whole...
+    expect(voicePaths()).toEqual([BLUE, GREEN, BLUE, BLUE_2]);
+    // ...but it started once.
+    expect(started).toEqual(["test.kept", "test.cutter"]);
+  });
+});

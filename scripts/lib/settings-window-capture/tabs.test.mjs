@@ -61,6 +61,24 @@ describe("the first-run deep link's target", () => {
   });
 });
 
+describe("the Privacy pane's place (#1814)", () => {
+  it("is listed once, right before Support iRaceDeck, which stays last", () => {
+    // `@iracedeck/app-constants`' PRIVACY_PANE is this literal and the page's
+    // jumps to it are fail-soft, like the first-run link above.
+    const panes = SETTINGS_WINDOW_TABS.map((tab) => tab.pane);
+
+    expect(panes.filter((pane) => pane === "privacy")).toHaveLength(1);
+    expect(panes.indexOf("support")).toBe(panes.indexOf("privacy") + 1);
+    expect(panes.at(-1)).toBe("support");
+    expect(SETTINGS_WINDOW_TABS.find((tab) => tab.pane === "privacy")).toEqual({
+      pane: "privacy",
+      label: "Privacy",
+      file: "privacy.png",
+      elgatoOnly: false,
+    });
+  });
+});
+
 describe("the built Settings window page", () => {
   it("has exactly the tabs the docs document, in the same order", () => {
     if (!existsSync(builtPage)) {

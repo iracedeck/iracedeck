@@ -1,3 +1,4 @@
+import { USAGE_DATA_COMMANDS, USAGE_DATA_ENABLED_KEY } from "@iracedeck/app-constants";
 import { FEATURE_STARTUP_GATES } from "@iracedeck/settings";
 import { describe, expect, it, vi } from "vitest";
 
@@ -382,6 +383,73 @@ describe("createSettingsWindowCommandHandler", () => {
   });
 });
 
+describe("the usage-data commands (#1814)", () => {
+  const deps = () => ({
+    writeSettings: vi.fn(),
+    usageDataAskShown: vi.fn(),
+    usageDataReset: vi.fn(),
+    usageDataErase: vi.fn(),
+  });
+
+  it.each([
+    ["usageDataAskShown", "usageDataAskShown"],
+    ["usageDataReset", "usageDataReset"],
+    ["usageDataErase", "usageDataErase"],
+  ] as const)("routes %s to its own delegate and nothing else", (event, delegate) => {
+    const d = deps();
+
+    createSettingsWindowCommandHandler(d)({ event });
+
+    expect(d[delegate]).toHaveBeenCalledExactlyOnceWith();
+
+    for (const other of ["usageDataAskShown", "usageDataReset", "usageDataErase"] as const) {
+      if (other !== delegate) expect(d[other], other).not.toHaveBeenCalled();
+    }
+
+    expect(d.writeSettings).not.toHaveBeenCalled();
+  });
+
+  it("names the events from the shared constants the page sends", () => {
+    expect(Object.values(USAGE_DATA_COMMANDS)).toEqual(["usageDataAskShown", "usageDataReset", "usageDataErase"]);
+  });
+
+  it("passes nothing the page sends beside the event", () => {
+    const d = deps();
+    const handle = createSettingsWindowCommandHandler(d);
+
+    handle({ event: "usageDataErase", ids: ["someone-else"], path: "C:/Windows" });
+    handle({ event: "usageDataReset", id: "chosen-by-the-page" });
+    handle({ event: "usageDataAskShown", version: "9.9.9" });
+
+    expect(d.usageDataErase).toHaveBeenCalledExactlyOnceWith();
+    expect(d.usageDataReset).toHaveBeenCalledExactlyOnceWith();
+    expect(d.usageDataAskShown).toHaveBeenCalledExactlyOnceWith();
+    // The asked marker is the plugin's to stamp, never a page write.
+    expect(d.writeSettings).not.toHaveBeenCalled();
+  });
+
+  it("does nothing, and never throws, when no delegate is injected", () => {
+    const handle = createSettingsWindowCommandHandler({ writeSettings: vi.fn() });
+
+    for (const event of Object.values(USAGE_DATA_COMMANDS)) {
+      expect(() => handle({ event })).not.toThrow();
+    }
+  });
+
+  it("turns usage data on through enableFeature in one write and no preview", () => {
+    const writeSettings = vi.fn();
+    const previewAudio = vi.fn();
+
+    createSettingsWindowCommandHandler({ writeSettings, previewAudio })({
+      event: "enableFeature",
+      feature: "usage-data",
+    });
+
+    expect(writeSettings).toHaveBeenCalledExactlyOnceWith({ usageDataEnabled: true });
+    expect(previewAudio).not.toHaveBeenCalled();
+  });
+});
+
 describe("enableFeatureWrites", () => {
   it("moves the Race Engineer gate and its startup policy together", () => {
     // The load-bearing test of #1061's opt-in. Writing the gate alone turns the
@@ -420,6 +488,14 @@ describe("enableFeatureWrites", () => {
 
   it("turns on window focus by writing the Always mode (#977)", () => {
     expect(enableFeatureWrites("focus-iracing-window")).toEqual({ focusIRacingWindow: "always" });
+  });
+
+  it("opts usage data in by the toggle alone, never the plugin's own markers (#1814)", () => {
+    // The asked marker and the consent scope are stamped by the plugin when it
+    // sees the toggle change (spec §6.1); a page-originated write of either
+    // would let the page claim consent the plugin never recorded.
+    expect(enableFeatureWrites("usage-data")).toEqual({ [USAGE_DATA_ENABLED_KEY]: true });
+    expect(USAGE_DATA_ENABLED_KEY).toBe("usageDataEnabled");
   });
 
   it("knows nothing about a feature it was not taught", () => {

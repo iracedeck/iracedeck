@@ -10,9 +10,13 @@
  * own for testing and for replays, and no guess at all for a string it does
  * not know, so an unknown kind never moves the deck.
  */
+import type { SessionKind } from "@iracedeck/event-bus";
 
-/** The five session kinds a profile can be mapped to. */
-export type SessionKind = "test" | "practice" | "qualifying" | "race" | "replay";
+/**
+ * The five session kinds a profile can be mapped to: the catalog's own type
+ * since #1814, re-exported so no importer of this module changes.
+ */
+export type { SessionKind };
 
 const KIND_BY_SESSION_TYPE: ReadonlyMap<string, Exclude<SessionKind, "replay">> = new Map<
   string,

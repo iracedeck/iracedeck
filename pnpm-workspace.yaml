@@ -6,12 +6,16 @@ packages:
 saveExact: true
 
 # Every dependency with an install script is a decision (#1176, #1245); the
-# reasons are in .claude/rules/build-and-commit.md under "Dependency build scripts".
+# reasons are in .claude/rules/pnpm-and-dependencies.md under "Dependency build scripts".
 allowBuilds:
   ffmpeg-static: true
   esbuild: false
   protobufjs: false
   re2: false
+  # via firebase-admin (usage-endpoint): bakes FIREBASE_WEBAPP_CONFIG into the web SDK's autoinit; unused server-side.
+  '@firebase/util': false
+  # via @google-cloud/bigquery-storage (usage-endpoint): prints a funding banner only.
+  core-js: false
 
 # pnpm's own default, stated so it reads as a decision: a version published less
 # than a day ago does not resolve.

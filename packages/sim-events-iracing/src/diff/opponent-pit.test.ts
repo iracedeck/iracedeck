@@ -1,9 +1,9 @@
 import { TrkLoc } from "@iracedeck/iracing-sdk";
-import { createErrorBoundary, type ILogger, silentLogger } from "@iracedeck/logger";
+import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { createInitialState, type TranslatorState } from "../state.js";
-import { TickSteps } from "../tick-steps.js";
+import { createTickStepBoundary, TickSteps } from "../tick-steps.js";
 import { diffOpponentPit, OPPONENT_PIT_AGGREGATE_WINDOW_MS, OPPONENT_PIT_CAR_COOLDOWN_MS } from "./opponent-pit.js";
 import type { PendingEvent } from "./types.js";
 
@@ -545,7 +545,10 @@ describe("diffOpponentPit", () => {
           errors.push(message);
         },
       };
-      const steps = new TickSteps({ boundary: createErrorBoundary({ logger, now: () => 0 }), prefix: "translator:" });
+      const steps = new TickSteps({
+        boundary: createTickStepBoundary({ logger, now: () => 0 }),
+        prefix: "translator:",
+      });
       const pending: PendingEvent[] = [];
 
       steps.live("diffOpponentPit", pending, () =>

@@ -1,9 +1,9 @@
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
-import { createErrorBoundary, type ILogger, silentLogger } from "@iracedeck/logger";
+import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInitialReplayRecorderState, type ReplayRecorderState } from "../replay-recorder-state.js";
-import { TickSteps } from "../tick-steps.js";
+import { createTickStepBoundary, TickSteps } from "../tick-steps.js";
 import { diffReplayIncidents } from "./replay-incidents.js";
 import type { PendingEvent } from "./types.js";
 
@@ -342,7 +342,7 @@ describe("diffReplayIncidents", () => {
         },
       };
       const steps = new TickSteps({
-        boundary: createErrorBoundary({ logger, now: () => 0 }),
+        boundary: createTickStepBoundary({ logger, now: () => 0 }),
         prefix: "replay-recorder:",
       });
       const runGuarded = (telemetry: TelemetryData, info: Row): PendingEvent[] => {

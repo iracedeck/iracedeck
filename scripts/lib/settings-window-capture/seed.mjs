@@ -169,6 +169,14 @@ export function buildSeedSettings() {
     changelogNotification: "never",
     debugLogging: false,
 
+    // ── Usage data (#1814) ──
+    // Off, as it ships, so the General shot shows the unticked box every
+    // install starts with. The asked marker is seeded so the one-time ask card
+    // (spec §6.3), which renders above whichever pane is open, is in no shot:
+    // without it every capture would document the question instead of its tab.
+    usageDataEnabled: false,
+    _usageDataAskedVersion: "1.0.0",
+
     // ── A representative handful of key bindings ──
     // Enough for the Key Bindings table to show real chords in its first
     // screenful, including one SimHub-role binding so both binding types are

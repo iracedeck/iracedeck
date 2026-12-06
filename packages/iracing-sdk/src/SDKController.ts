@@ -272,6 +272,7 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
     // A subscriber that unsubscribes itself and then throws leaves no error
     // keys behind: its `unsubscribe` ran before the throw was reported.
     this.boundary = createErrorBoundary({
+      name: "sdk-controller",
       logger,
       now: options.now,
       policy: options.onSubscriberError,

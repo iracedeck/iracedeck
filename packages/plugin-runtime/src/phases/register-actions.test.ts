@@ -8,17 +8,18 @@ import type { IDeckActionHandler } from "@iracedeck/deck-core";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cleanupTempBinDirs, createFakeCore, createFakeExtension } from "../test-support/fake-host.js";
-import type { FakeActionInstance } from "../test-support/module-mocks.js";
+import { type FakeActionInstance, fakeUsageDescriptor } from "../test-support/module-mocks.js";
 import { implement, resetRecorder } from "../test-support/recorder.js";
 import type { Input } from "../types.js";
 import { registerActions } from "./register-actions.js";
 
 vi.mock("@iracedeck/deck-core", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/deck-iracing", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
+vi.mock("@iracedeck/usage-data", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("../actions.js", async () => {
-  const { ACTION_HOOKS, fakeActionInstance } = await import("../test-support/module-mocks.js");
+  const { ACTION_HOOKS, fakeActionInstance, fakeUsageDescriptor } = await import("../test-support/module-mocks.js");
   const { stub } = await import("../test-support/recorder.js");
-  const entry = (uuid: string) => ({ uuid, scope: uuid, create: fakeActionInstance });
+  const entry = (uuid: string) => ({ uuid, scope: uuid, create: fakeActionInstance, usage: fakeUsageDescriptor(uuid) });
 
   return {
     ...Object.fromEntries(ACTION_HOOKS.map((name) => [name, stub(name)])),
@@ -54,9 +55,10 @@ describe("registerActions: deprecation rules (#1813)", () => {
   beforeEach(() => {
     resetRecorder();
     registered = [];
-    // Pass the handler through both wrappers, so the adapter receives the instance itself.
+    // Pass the handler through every wrapper, so the adapter receives the instance itself.
     implement("withPressSounds", (handler) => handler);
     implement("withWindowFocus", (handler) => handler);
+    implement("withUsageCounting", (handler) => handler);
 
     const { core, adapter } = createFakeCore(createFakeExtension([EXTRA]));
     const register = adapter.registerAction;
@@ -66,7 +68,7 @@ describe("registerActions: deprecation rules (#1813)", () => {
       register(uuid, handler);
     };
 
-    registerActions(core, { native: {} } as unknown as Input);
+    registerActions(core, { native: {} } as unknown as Input, { recorder: {} as never });
   });
 
   it("hands every instance its rules before the adapter registers it, the host's extras too", () => {
@@ -114,5 +116,60 @@ describe("registerActions: deprecation rules (#1813)", () => {
 
     expect(replayControl.handedRules).toEqual([]);
     expect(extra.handedRules).toEqual([]);
+  });
+});
+
+describe("registerActions: usage counting (#1814)", () => {
+  afterAll(() => cleanupTempBinDirs());
+
+  it("registers every handler as the usage counting wrapper around the focus wrapper, keyed by usageKeyOf over its UUID", async () => {
+    resetRecorder();
+    const { usageKeyOf } = await vi.importActual<typeof import("@iracedeck/usage-data")>("@iracedeck/usage-data");
+    const recorder = { name: "recorder" };
+    const counted: { wraps: unknown; descriptor: Record<string, unknown>; recorder: unknown }[] = [];
+    const focused: { focusWraps: unknown }[] = [];
+    implement("withPressSounds", (handler) => ({ soundWraps: handler }));
+    implement("withWindowFocus", (handler) => {
+      const wrapper = { focusWraps: handler };
+      focused.push(wrapper);
+
+      return wrapper;
+    });
+    implement("usageKeyOf", (uuid) => usageKeyOf(uuid as string));
+    implement("withUsageCounting", (handler, descriptor, usageRecorder) => {
+      const wrapper = { wraps: handler, descriptor: descriptor as Record<string, unknown>, recorder: usageRecorder };
+      counted.push(wrapper);
+
+      return wrapper;
+    });
+    const { core, adapter } = createFakeCore(createFakeExtension([EXTRA]));
+    const handlers: [string, unknown][] = [];
+    adapter.registerAction = (uuid: string, handler: IDeckActionHandler) => {
+      handlers.push([uuid, handler]);
+    };
+
+    registerActions(core, { native: {} } as unknown as Input, { recorder: recorder as never });
+
+    expect(handlers.map(([uuid]) => uuid)).toEqual([
+      CAMERA_CONTROLS,
+      CAMERA_CYCLE_LEGACY,
+      REPLAY_TRANSPORT,
+      REPLAY_CONTROL,
+      EXTRA,
+    ]);
+    expect(counted).toHaveLength(handlers.length);
+    handlers.forEach(([uuid, handler], i) => {
+      expect(handler, uuid).toBe(counted[i]);
+      expect(counted[i].wraps, uuid).toBe(focused[i]);
+      expect(counted[i].recorder, uuid).toBe(recorder);
+      expect(counted[i].descriptor, uuid).toEqual({ key: usageKeyOf(uuid), ...fakeUsageDescriptor(uuid) });
+    });
+    expect(counted.map((wrapper) => wrapper.descriptor.key)).toEqual([
+      "camera-focus",
+      "camera-cycle",
+      "replay-transport",
+      "replay-control",
+      "switch-profile",
+    ]);
   });
 });

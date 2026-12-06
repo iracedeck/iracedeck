@@ -29,6 +29,7 @@
  * — so this module never touches the global-settings singleton, and every
  * edit made here lands in the plugin-owned store like any other write (#993).
  */
+import { USAGE_PREVIEW_PATH, type UsageDataPreview } from "@iracedeck/app-constants";
 import type { UpdateStatus } from "@iracedeck/app-updates";
 import { sameValue, stripRunScopedKeys } from "@iracedeck/settings";
 import { randomBytes } from "node:crypto";
@@ -89,6 +90,16 @@ export interface SettingsWindowServerOptions {
    * a verdict, it does not say where to look for one.
    */
   updates?: { get(): Promise<UpdateStatus> };
+  /**
+   * The usage-data client's preview (#1814, spec §6.2, §6.5), served at
+   * `GET /usage/preview` (`USAGE_PREVIEW_PATH`) for the Usage data card's
+   * "See exactly what's sent". Takes nothing from the request: the page asks
+   * what the plugin holds, it never names an ID, a day or a file. Behind the
+   * same guard as every route. Absent or throwing, the route answers
+   * {@link USAGE_PREVIEW_FALLBACK} with a non-2xx status, which the page reads
+   * as "unavailable" rather than as a state.
+   */
+  usagePreview?: { get(): Promise<UsageDataPreview> };
   /**
    * Called for every WebSocket upgrade with the guard's decision and the
    * request's Origin (a PI page shows up as "null" or a host-served origin,
@@ -229,10 +240,13 @@ function cookieOf(req: IncomingMessage, cookieName: string): string | undefined 
 function answerJson(res: ServerResponse, produce: () => Promise<unknown>, fallback: unknown): void {
   void (async () => {
     try {
-      const body = await produce();
+      // Serialised BEFORE the head is written, so a body that cannot be
+      // serialised (a cycle, a BigInt) takes the fallback path with its 500
+      // rather than a 200 carrying the fallback.
+      const body = JSON.stringify(await produce());
 
       res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
-      res.end(JSON.stringify(body));
+      res.end(body);
     } catch {
       if (!res.headersSent) res.writeHead(500, { "content-type": "application/json; charset=utf-8" });
 
@@ -240,6 +254,18 @@ function answerJson(res: ServerResponse, produce: () => Promise<unknown>, fallba
     }
   })();
 }
+
+/**
+ * The body `GET /usage/preview` answers when no preview is wired or the
+ * client throws: nothing collected, nothing to act on. It always travels with
+ * a non-2xx status, so the page never mistakes it for the client's answer.
+ */
+export const USAGE_PREVIEW_FALLBACK: UsageDataPreview = Object.freeze({
+  status: Object.freeze({ state: "off", lastSentDate: null, erasePending: false, hasId: false }),
+  nextSend: null,
+  today: null,
+  lastSent: null,
+});
 
 export async function startSettingsWindowServer(options: SettingsWindowServerOptions): Promise<SettingsWindowServer> {
   const token = randomBytes(24).toString("hex");
@@ -302,6 +328,24 @@ export async function startSettingsWindowServer(options: SettingsWindowServerOpt
       const updates = options.updates;
 
       answerJson(res, () => updates.get(), { state: "unavailable", installedVersion: "" });
+
+      return;
+    }
+
+    // Answered whether or not a preview is wired: the route belongs to the
+    // server, so an unwired one is a 503 with the safe body rather than a fall
+    // through to the asset folder.
+    if (pathname === USAGE_PREVIEW_PATH) {
+      const usagePreview = options.usagePreview;
+
+      if (!usagePreview) {
+        res.writeHead(503, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+        res.end(JSON.stringify(USAGE_PREVIEW_FALLBACK));
+
+        return;
+      }
+
+      answerJson(res, () => usagePreview.get(), USAGE_PREVIEW_FALLBACK);
 
       return;
     }

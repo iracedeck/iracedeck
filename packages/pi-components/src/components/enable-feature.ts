@@ -33,7 +33,7 @@
  * invariant belongs in TypeScript beside the gate table it depends on
  * (`enableFeatureWrites` in @iracedeck/settings-window), not in two independent controls here.
  */
-import { parseFocusIRacingMode } from "@iracedeck/app-constants";
+import { parseFocusIRacingMode, USAGE_DATA_ENABLED_KEY } from "@iracedeck/app-constants";
 
 import { sendToPlugin } from "./sdpi-client.js";
 
@@ -101,6 +101,15 @@ export const ENABLE_FEATURE_COPY: Readonly<Record<string, FeatureCopy>> = Object
     action: "Turn on Focus iRacing Window",
     done: "",
     hideWhenOn: true,
+  },
+  // Getting Started's "Help shape iRaceDeck" block, and the thanks line of the
+  // one-time ask (#1814). The plugin writes the toggle and stamps the asked
+  // marker when it sees it change; this control writes neither.
+  "usage-data": {
+    key: USAGE_DATA_ENABLED_KEY,
+    isOn: (value) => value === true || value === "true",
+    action: "Share usage data",
+    done: "Thanks. Usage data is on; see or change it under General → Usage data.",
   },
 });
 

@@ -79,7 +79,16 @@
 			.sw-header-links a { color: var(--sw-fg-dim); text-decoration: none; font-size: 9pt; }
 			.sw-header-links a:hover { color: var(--sw-fg); text-decoration: underline; }
 			.sw-version { color: var(--sw-fg-mute); font-size: 8pt; }
-			.sw-main { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: 0; }
+			/* Two rows in the content column (#1814): the one-time usage-data ask
+			   above whichever pane is open, then the pane. The nav spans both. The
+			   ask element is empty almost always, and an empty block row is 0px. */
+			.sw-main {
+				display: grid; grid-template-columns: 200px minmax(0, 1fr);
+				grid-template-rows: auto minmax(0, 1fr); min-height: 0;
+			}
+			.sw-main > .sw-nav { grid-column: 1; grid-row: 1 / 3; }
+			.sw-main > ird-usage-ask { grid-column: 2; grid-row: 1; display: block; min-width: 0; }
+			.sw-main > .sw-pane { grid-column: 2; grid-row: 2; }
 			.sw-nav {
 				background: var(--sw-bg-nav); border-right: 1px solid var(--sw-line);
 				padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto;
@@ -306,6 +315,57 @@
 			.sw-lic-p a, .sw-lic-table a { color: var(--sw-fg-dim); }
 			.sw-lic-p a:hover, .sw-lic-table a:hover { color: var(--sw-fg); }
 
+			/* Usage data (#1814): the one-time ask above the panes, and the General
+			   tab's card body. Shared web components, so `ird-` names, styled here
+			   like ird-enable-feature. */
+			.ird-usage-ask {
+				margin: 14px 24px 0; padding: 12px 16px; background: var(--sw-bg-alt);
+				border: 1px solid var(--sw-accent); border-left-width: 3px; border-radius: 6px;
+			}
+			.ird-usage-ask-title { font-size: 11pt; font-weight: 600; margin: 0 0 6px; color: var(--sw-fg); }
+			.ird-usage-ask-text { margin: 0 0 10px; line-height: 1.55; color: var(--sw-fg-dim); max-width: 90ch; }
+			.ird-usage-ask-done .ird-usage-ask-text { margin: 0; }
+			.ird-usage-ask-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+			.ird-usage-ask-yes, .ird-usage-confirm-delete {
+				background: var(--sw-accent); color: #fff; border: 0; border-radius: 4px;
+				padding: 7px 13px; font: inherit; cursor: pointer;
+			}
+			.ird-usage-ask-no, .ird-usage-buttons button, .ird-usage-confirm-cancel, .ird-usage-tab {
+				background: var(--sw-panel); color: var(--sw-fg-dim); border: 1px solid var(--sw-line);
+				border-radius: 4px; padding: 6px 12px; font: inherit; cursor: pointer;
+			}
+			.ird-usage-ask-yes:hover, .ird-usage-confirm-delete:hover { filter: brightness(1.1); }
+			.ird-usage-ask-no:hover, .ird-usage-buttons button:hover, .ird-usage-confirm-cancel:hover,
+			.ird-usage-tab:hover { color: var(--sw-fg); }
+			/* Links that are buttons, since they jump inside the window: dim white,
+			   never the brand red (see .sw-gs-p a). */
+			.ird-usage-ask-more, .ird-usage-link {
+				background: none; border: 0; padding: 0; font: inherit; color: var(--sw-fg-dim);
+				text-decoration: underline; cursor: pointer;
+			}
+			.ird-usage-ask-more:hover, .ird-usage-link:hover { color: var(--sw-fg); }
+			.ird-usage-status { margin: 4px 0; color: var(--sw-fg-dim); }
+			.ird-usage-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+			.ird-usage-confirm {
+				border: 1px solid var(--sw-line); border-radius: 4px; padding: 8px 10px; margin: 0 0 8px;
+				display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+			}
+			.ird-usage-confirm-text { flex-basis: 100%; margin: 0 0 4px; line-height: 1.5; color: var(--sw-fg-dim); }
+			.ird-usage-viewer { margin: 0 0 8px; }
+			.ird-usage-tabs { display: flex; gap: 4px; margin: 0 0 6px; }
+			.ird-usage-tab[aria-selected="true"] { color: var(--sw-fg); border-color: var(--sw-fg-mute); }
+			.ird-usage-heading {
+				font-size: 8pt; font-weight: 700; text-transform: uppercase; letter-spacing: .4px;
+				color: var(--sw-fg); margin: 10px 0 4px;
+			}
+			.ird-usage-note { color: var(--sw-fg-mute); margin: 6px 0; }
+			.ird-usage-json {
+				margin: 0; max-height: 320px; overflow: auto; white-space: pre;
+				background: var(--sw-panel); border: 1px solid var(--sw-line); border-radius: 3px; padding: 8px;
+				font-family: Consolas, "Courier New", monospace; font-size: 8pt; color: var(--sw-fg-dim);
+			}
+			.ird-usage-privacy { margin: 6px 0 8px; }
+
 			/* Support iRaceDeck (#1303) — prose again, left-aligned like Getting Started. */
 			.sw-support { max-width: 70ch; }
 			.sw-support-p { margin: 0 0 10px; line-height: 1.55; }
@@ -420,8 +480,15 @@
 				<button class="sw-nav-item" data-pane="updates" type="button" id="sw-nav-updates">What's New<span class="sw-badge"></span></button>
 				<button class="sw-nav-item" data-pane="diagnostics" type="button">Diagnostics</button>
 				<button class="sw-nav-item" data-pane="license" type="button">License</button>
+				<%# Privacy (#1814) sits after License (#1815), immediately before Support. %>
+				<button class="sw-nav-item" data-pane="privacy" type="button">Privacy</button>
 				<button class="sw-nav-item" data-pane="support" type="button">Support iRaceDeck</button>
 			</nav>
+
+			<%# The one-time usage-data ask (#1814, spec §6.3): a card above whichever
+			    pane opened, never a modal. It decides for itself whether to render,
+			    and renders nothing on a window opened on #getting-started. %>
+			<ird-usage-ask></ird-usage-ask>
 
 			<%# ---- Getting Started: the same page the website carries (#1061) ---- %>
 			<section class="sw-pane" id="pane-getting-started" hidden>
@@ -439,6 +506,7 @@
 					<%- include('accordion', { title: 'Mouse to Sim', content: include('global-common-mouse-pointer'), settingsWindow: true }) %>
 					<%- include('accordion', { title: 'Dual-Press', content: include('global-common-dual-press'), settingsWindow: true }) %>
 					<%- include('accordion', { title: 'Press Sounds', content: include('global-common-press-sounds'), settingsWindow: true }) %>
+					<%- include('accordion', { title: 'Usage data', content: include('global-common-usage-data'), settingsWindow: true }) %>
 				</div>
 				<%# The camera catalog (#1653): a long list on a broadcaster's machine, so a full-width card of its own. The flag goes to THIS include, which runs in the page's own scope. %>
 				<div class="sw-grid single">
@@ -581,6 +649,13 @@
 				<%- include('settings-window-license') %>
 			</section>
 
+			<%# ---- Privacy: the website's Privacy page, built in so it works offline (#1814) ---- %>
+			<section class="sw-pane" id="pane-privacy" hidden>
+				<h2>Privacy</h2>
+				<p class="sw-sub">What iRaceDeck sends, to whom, and your choices. The same page iracedeck.com carries, built in so it works offline.</p>
+				<%- include('settings-window-privacy') %>
+			</section>
+
 			<%# ---- Support iRaceDeck: the last tab, heading and copy all in the partial (#1303) ---- %>
 			<section class="sw-pane" id="pane-support" hidden>
 				<%- include('settings-window-support') %>
@@ -599,9 +674,14 @@
 					btn.addEventListener("click", function () { activate(btn.dataset.pane); });
 				});
 				// In-page jumps from Getting Started to the tab it is talking about (#1061).
+				// `data-jump-to` also names an element to bring into view on that tab
+				// (Privacy → the Usage data card, #1814), by id, never a selector.
 				document.addEventListener("click", function (ev) {
 					var jump = ev.target && ev.target.closest ? ev.target.closest("[data-jump]") : null;
-					if (jump) activate(jump.dataset.jump);
+					if (!jump) return;
+					activate(jump.dataset.jump);
+					var to = jump.dataset.jumpTo ? document.getElementById(jump.dataset.jumpTo) : null;
+					if (to) (to.closest(".ird-sw-card") || to).scrollIntoView({ block: "start" });
 				});
 				// Opened on a specific tab (#1061). The launcher appends `#<pane>`; a
 				// fragment is never sent to the server, so the token/Origin model is

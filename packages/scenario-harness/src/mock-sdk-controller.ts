@@ -281,6 +281,7 @@ export class MockSDKController implements TranslatorController {
     // As on the real controller: a subscriber or pause listener that
     // removes itself and then throws leaves no error keys behind.
     this.boundary = createErrorBoundary({
+      name: "harness-sdk-controller",
       logger: this.logger,
       now: options.now,
       policy: options.onSubscriberError,

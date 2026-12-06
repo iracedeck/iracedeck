@@ -36,6 +36,7 @@ import {
   DEFAULT_PRESS_SOUND_MODE,
   DEFAULT_REPLAY_JUMP_PLAYBACK,
   ENSURED_VOICE_PACK_ID,
+  FOCUS_IRACING_MODES,
   parseFocusIRacingMode,
   POINTER_ANCHORS_X,
   POINTER_ANCHORS_Y,
@@ -46,6 +47,7 @@ import {
 import { qualifiedVoiceId, qualifyVoiceId, stripTakeSuffix } from "@iracedeck/callout-script";
 import { CALLOUT_SETTING_KEYS, calloutDefault, type CalloutSettingKey } from "@iracedeck/callout-settings";
 import type { ILogger } from "@iracedeck/logger";
+import { usageMeta } from "@iracedeck/usage-report";
 import { gt, valid } from "semver";
 import { z } from "zod";
 
@@ -217,12 +219,17 @@ export const GlobalSettingsSchema = z
      * file. Recorded cost: a downgraded build reads `"always"` through its
      * boolean transform as not-`true` and turns focusing OFF — accepted, the old
      * build's checkbox restores it in one click.
+     *
+     * Usage data (#1814): the transform's output cannot be introspected, so the
+     * type rule would leave the mode out; `closedOutput` admits it, and only as
+     * one of the three modes. Applied last, as `usage-meta.ts` requires.
      */
     focusIRacingWindow: z
       .union([z.boolean(), z.string()])
       .transform(parseFocusIRacingMode)
       .default(DEFAULT_FOCUS_IRACING_MODE)
-      .catch(DEFAULT_FOCUS_IRACING_MODE),
+      .catch(DEFAULT_FOCUS_IRACING_MODE)
+      .meta(usageMeta.closedOutput(FOCUS_IRACING_MODES)),
     /**
      * Where the Mouse to Sim key parks the pointer inside the iRacing window
      * (issue #1029) — an anchor per axis plus an offset in percent of the client
@@ -693,6 +700,27 @@ export const GlobalSettingsSchema = z
       .transform((val) => val === true || val === "true")
       .default(true)
       .catch(true),
+    /**
+     * Whether the user has opted in to sending anonymous usage data (issue
+     * #1814). Off by default: nothing is collected or sent until the user
+     * turns it on. The key name is `USAGE_DATA_ENABLED_KEY` in
+     * `@iracedeck/app-constants` (`usage-data.ts`), which the usage-data client
+     * and the settings window read; a test holds the two equal. The asked
+     * marker, the consent scope and the pending opt-out beside it are durable
+     * passthrough keys (`USAGE_DATA_ASKED_VERSION_KEY`,
+     * `USAGE_DATA_CONSENT_SCOPE_KEY`, `USAGE_DATA_OPT_OUT_PENDING_KEY`),
+     * stamped by the plugin and never run-scoped. Spec:
+     * `docs/superpowers/specs/2026-11-28-issue-1814-usage-data.md` §6.1.
+     *
+     * `.catch(false)` like every plain-value field here: a malformed persisted
+     * value must fall back to the default rather than abort the whole parse
+     * (#896).
+     */
+    usageDataEnabled: z
+      .union([z.boolean(), z.string()])
+      .transform((val) => val === true || val === "true")
+      .default(false)
+      .catch(false),
     /**
      * Whether the Stream Deck plugin switches every deck to the bundled profile
      * mapped to the session kind iRacing enters, and back when iRacing exits

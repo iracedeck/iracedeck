@@ -42,6 +42,7 @@ src/
                                          # replay engine they drive is @iracedeck/replay-engine
                                          # (#1467)
     comms-catalog.ts                     # Authoritative per-(action, mode) comms source (#612)
+    usage-catalog.ts                     # Each action's usage descriptor: schema + mode paths (#1814)
     data/                                # Shared template data
       action-comms.json                  # GENERATED from comms-catalog.ts
       docs-urls.json
@@ -130,6 +131,10 @@ Dial PIs switch between keypad and dial views through `@iracedeck/pi-components`
 ## Comms Catalog (#612)
 
 `src/actions/comms-catalog.ts` (in this package) is the authoritative record of how every (action, mode) talks to iRacing — API, key binding, or chat. Editing it in a Claude Code session regenerates `data/action-comms.json` through the post-edit hook; run `pnpm generate:action-comms` from the repo root otherwise. A freshness test (`comms-catalog.test.ts`) fails when the committed JSON drifts from the catalog, and a cross-check verifies every keybind key exists in `key-bindings.json`. The full wiring (PI status line, icon overlay) is in `.claude/rules/stream-deck-actions.md` §"Per-Mode Communication Method & Binding Status".
+
+## Usage Catalog (#1814)
+
+`src/actions/usage-catalog.ts` gives every registered action its usage-data descriptor: its real zod settings schema and the dotted paths to its key and dial mode fields, keyed by `usageKeyOf(uuid)` (the legacy `camera-cycle` UUID shares Camera Controls'). Mode paths come from the comms catalog's `modeSetting` wherever it names the same field; a dial with no mode field carries `dialMode: null` and reports `-`. An action that migrates stored settings before parsing gives its descriptor that migration as `migrate` (Camera Controls, Race Admin), so legacy values report what the action reads. The keys are a literal union (`UsageCatalogKey`): a registration writes `usageDescriptor("<key>")`, and a misspelt key does not compile. The barrel carries `usageDescriptor`, `UsageCatalogKey` and `BINDING_SETTING_KEYS` only; the whole catalog and its lookups by registration (`USAGE_CATALOG`, `isUsageCatalogKey`, `usageDescriptorFor(uuid)`) are on `@iracedeck/iracing-actions/testing` (`src/testing.ts`), since only tests look a descriptor up by UUID, which keeps this package's production import of `@iracedeck/usage-data` type-only. A new action needs a row here, and a settings schema the catalog imports must be exported (`@internal`, as the setup actions' are). What an action's settings report is decided by `usage-report`'s type rule over that schema, never by a list: free text is a `string` and never leaves the machine; a field the rule would wrongly admit gets `.meta(usageMeta.never())`, applied last in its chain. `usage-catalog.test.ts` holds the registrations of all three manifests to the catalog both ways, every mode path to a closed enum, every comms mode to a member, and plants a sentinel in every free-text and wide-number leaf of every schema to prove none is reported.
 
 ## Build
 

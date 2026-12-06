@@ -125,7 +125,13 @@ export const SETUP_HYBRID_GLOBAL_KEYS: Record<string, string> = {
   "hys-no-boost": "setupHybridHysNoBoost",
 };
 
-const SetupHybridSettings = CommonSettings.extend({
+/**
+ * @internal Exported for the usage catalog (#1814)
+ *
+ * The schema a context's stored settings parse through; `usage-catalog.ts`
+ * hands it to usage data, which reports its leaves by the type rule.
+ */
+export const SetupHybridSettings = CommonSettings.extend({
   setting: z
     .enum([
       // View sub-modes.

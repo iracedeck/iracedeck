@@ -26,7 +26,7 @@
  * It is pristine ONLY until the changelog check writes it. So the first-run
  * check has to run BEFORE `runVersionCheck` on the same tick — that ordering is
  * a requirement of this design, not an incidental detail, and it is why
- * `runFirstRunCheck` reports whether it consumed the start.
+ * `runFirstRunCheck`'s result says whether it consumed the start.
  *
  * The unreadable-file path needs no handling here: it never becomes ready, so
  * the `isSettingsStoreReady()` gate every caller already has excludes it.
@@ -56,6 +56,45 @@ export const GETTING_STARTED_PANE = "getting-started";
  * - `skip` — already decided by an earlier start.
  */
 export type FirstRunDecision = "open" | "record-silently" | "defer" | "skip";
+
+/**
+ * What `runFirstRunCheck` did on this start: the decision, and for `open`
+ * whether the page actually opened.
+ *
+ * - `skipped` — already decided by an earlier start; nothing written.
+ * - `recorded-silently` — an existing install; `_firstRunVersion` written, nothing shown.
+ * - `deferred-migration` — the settings migration has not settled; nothing written.
+ * - `deferred-sim-running` — a fresh install, but iRacing is running (#870); nothing written.
+ * - `open-failed` — a fresh install whose window could not be opened; nothing written.
+ * - `opened` — Getting Started opened, then `_firstRunVersion` and `_lastSeenVersion` written.
+ *
+ * Only `opened` means the page was opened, as far as the browser or host reports, which is what the
+ * store-ready step needs to know to stamp the usage-data asked marker: a fresh
+ * install's Getting Started block is its usage-data ask (#1814, spec §6.1).
+ */
+export type FirstRunOutcome =
+  "skipped" | "recorded-silently" | "deferred-migration" | "deferred-sim-running" | "open-failed" | "opened";
+
+/**
+ * `runFirstRunCheck`'s result. `consumed` is fixed by the outcome: when true
+ * the caller must skip its changelog check, because either the page opened
+ * (release notes for a product never run are noise, and two windows at once
+ * are worse than either) or the decision is still open and `_lastSeenVersion`
+ * must stay untouched.
+ */
+export type FirstRunResult =
+  | { readonly outcome: "skipped" | "recorded-silently"; readonly consumed: false }
+  | {
+      readonly outcome: "deferred-migration" | "deferred-sim-running" | "open-failed" | "opened";
+      readonly consumed: true;
+    };
+
+/** Builds the result for an outcome, so `consumed` cannot disagree with it. */
+function resultOf(outcome: FirstRunOutcome): FirstRunResult {
+  return outcome === "skipped" || outcome === "recorded-silently"
+    ? { outcome, consumed: false }
+    : { outcome, consumed: true };
+}
 
 /** Whether a stored marker counts as set. Any non-empty value was written by us. */
 function isSet(value: unknown): boolean {
@@ -94,10 +133,9 @@ export function resolveFirstRunDecision(params: {
 /**
  * Run the first-run check, opening the Getting Started page when it is due.
  *
- * @returns whether this start was CONSUMED — when true the caller must skip its
- *   changelog check, because either the page opened (release notes for a
- *   product never run are noise, and two windows at once are worse than either)
- *   or the decision was deferred and `_lastSeenVersion` must stay untouched.
+ * @returns what it did ({@link FirstRunResult}): `consumed` tells the caller
+ *   whether to skip its changelog check, and an `opened` outcome that the user
+ *   was shown the page, as far as the browser or host reports.
  */
 export async function runFirstRunCheck(opts: {
   currentVersion: string;
@@ -119,33 +157,33 @@ export async function runFirstRunCheck(opts: {
   /** Opens the settings window on the Getting Started pane. */
   openGettingStarted: () => void | Promise<unknown>;
   logger: ILogger;
-}): Promise<boolean> {
+}): Promise<FirstRunResult> {
   const { logger } = opts;
   const decision = resolveFirstRunDecision(opts);
 
   if (decision === "skip") {
     logger.debug("Getting Started already resolved; nothing to do");
 
-    return false;
+    return resultOf("skipped");
   }
 
   if (decision === "defer") {
     logger.info("Getting Started deferred: the settings migration has not settled");
 
-    return true;
+    return resultOf("deferred-migration");
   }
 
   if (decision === "record-silently") {
     logger.debug("Existing installation; Getting Started not shown");
     opts.persist({ [FIRST_RUN_VERSION_KEY]: opts.currentVersion });
 
-    return false;
+    return resultOf("recorded-silently");
   }
 
   if (opts.isSimRunning?.()) {
     logger.info("Getting Started deferred while iRacing is running");
 
-    return true;
+    return resultOf("deferred-sim-running");
   }
 
   try {
@@ -159,7 +197,7 @@ export async function runFirstRunCheck(opts: {
     logger.warn("Getting Started could not be opened; it will be tried again on the next start");
     logger.debug(String(error));
 
-    return true;
+    return resultOf("open-failed");
   }
 
   logger.info("Getting Started opened for a new installation");
@@ -171,5 +209,5 @@ export async function runFirstRunCheck(opts: {
   // days from a page nobody saw.
   opts.persist({ [FIRST_RUN_VERSION_KEY]: opts.currentVersion, _lastSeenVersion: opts.currentVersion });
 
-  return true;
+  return resultOf("opened");
 }

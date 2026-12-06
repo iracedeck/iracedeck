@@ -5,7 +5,7 @@ import { cleanupTempBinDirs, createHost } from "../test-support/fake-host.js";
 import { callLog, implement, resetRecorder } from "../test-support/recorder.js";
 import type { TrackData } from "../types.js";
 import { initCore } from "./core.js";
-import { initSim } from "./sim.js";
+import { createUsageSim, initSim } from "./sim.js";
 
 vi.mock("@iracedeck/deck-core", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/diagnostics", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
@@ -173,6 +173,123 @@ describe("initSim", () => {
       expect(host.onSimTerminated(listener)).toBe(unsubscribe);
       expect(registered).toEqual([listener]);
       expect(callLog).toEqual(["onIRacingTerminated"]);
+    });
+  });
+
+  describe("the usage data client's sim (#1814)", () => {
+    it("is built with the rest and calls nothing until a member is used", () => {
+      const host = createHost();
+      const core = initCore(host);
+      callLog.length = 0;
+
+      const sim = initSim(core, trackData());
+
+      expect(Object.keys(sim.usage).sort()).toEqual([
+        "getSessionDescriptor",
+        "getUnitSystem",
+        "isConnected",
+        "isPlayerOnTrack",
+        "onSessionChanged",
+        "onSimTerminated",
+        "onTick",
+      ]);
+      expect(callLog.filter((n) => /Descriptor|OnTrack|Telemetry|Connection|session\.changed/.test(n))).toEqual([]);
+    });
+
+    it("reads the session descriptor and the on-track state from the translator", () => {
+      const descriptor = { sim: "iracing", kind: "race" };
+      implement("getSessionDescriptor", () => descriptor);
+      implement("isPlayerOnTrack", () => true);
+      const { usage } = initSim(initCore(createHost()), trackData());
+      callLog.length = 0;
+
+      expect(usage.getSessionDescriptor()).toBe(descriptor);
+      expect(usage.isPlayerOnTrack()).toBe(true);
+      expect(callLog).toEqual(["getSessionDescriptor", "isPlayerOnTrack"]);
+    });
+
+    it("answers the connection from the core's controller", () => {
+      const statuses = [true, false];
+      const sim = createUsageSim({
+        bus: undefined as never,
+        controller: { getConnectionStatus: () => statuses.shift() } as never,
+      });
+
+      expect([sim.isConnected(), sim.isConnected()]).toEqual([true, false]);
+    });
+
+    it("subscribes ticks through the translator's after-tick hook and exits through the app monitor", () => {
+      const tickOff = (): void => undefined;
+      const exitOff = (): void => undefined;
+      const ticks: unknown[] = [];
+      const exits: unknown[] = [];
+      implement("onTranslatorTick", (listener) => {
+        ticks.push(listener);
+
+        return tickOff;
+      });
+      implement("onIRacingTerminated", (listener) => {
+        exits.push(listener);
+
+        return exitOff;
+      });
+      const { usage } = initSim(initCore(createHost()), trackData());
+      const listener = (): void => undefined;
+
+      expect(usage.onTick(listener)).toBe(tickOff);
+      expect(usage.onSimTerminated(listener)).toBe(exitOff);
+      expect(ticks).toEqual([listener]);
+      expect(exits).toEqual([listener]);
+    });
+
+    it("follows the bus's session.changed, calling the listener with no payload, and hands back its unsubscribe", () => {
+      const off = (): void => undefined;
+      const subscriptions: [string, (event: unknown) => void][] = [];
+      const bus = {
+        subscribe: (name: string, handler: (event: unknown) => void) => {
+          subscriptions.push([name, handler]);
+
+          return off;
+        },
+      };
+      const sim = createUsageSim({ bus: bus as never, controller: undefined as never });
+      const calls: unknown[][] = [];
+
+      expect(sim.onSessionChanged((...args: unknown[]) => calls.push(args))).toBe(off);
+      expect(subscriptions.map(([name]) => name)).toEqual(["session.changed"]);
+      subscriptions[0][1]({ name: "session.changed", payload: { from: 1, to: 2 } });
+      expect(calls).toEqual([[]]);
+    });
+
+    it.each([
+      ["no telemetry yet", null, null],
+      ["telemetry without DisplayUnits", {}, null],
+      ["metric (1)", { DisplayUnits: 1 }, "metric"],
+      ["imperial (0)", { DisplayUnits: 0 }, "imperial"],
+    ])("maps the controller's current DisplayUnits through unitSystemOf: %s", async (_label, telemetry, expected) => {
+      const { unitSystemOf } =
+        await vi.importActual<typeof import("@iracedeck/deck-iracing")>("@iracedeck/deck-iracing");
+      implement("unitSystemOf", (units) => unitSystemOf(units as number));
+      const getCurrentTelemetry = vi.fn(() => telemetry);
+      const sim = createUsageSim({ bus: undefined as never, controller: { getCurrentTelemetry } as never });
+
+      expect(sim.getUnitSystem()).toBe(expected);
+      expect(getCurrentTelemetry).toHaveBeenCalledTimes(1);
+      // unitSystemOf is asked only when the sim has said.
+      expect(callLog.filter((n) => n === "unitSystemOf")).toHaveLength(expected === null ? 0 : 1);
+    });
+
+    it("initSim's sim reads the units from the core's controller, never the translator's latest telemetry", async () => {
+      const { unitSystemOf } =
+        await vi.importActual<typeof import("@iracedeck/deck-iracing")>("@iracedeck/deck-iracing");
+      implement("unitSystemOf", (units) => unitSystemOf(units as number));
+      implement("getLatestTelemetry", () => ({ DisplayUnits: 0 }));
+      implement("getController().getCurrentTelemetry", () => ({ DisplayUnits: 1 }));
+      const { usage } = initSim(initCore(createHost()), trackData());
+      callLog.length = 0;
+
+      expect(usage.getUnitSystem()).toBe("metric");
+      expect(callLog).toEqual(["getController().getCurrentTelemetry", "unitSystemOf"]);
     });
   });
 

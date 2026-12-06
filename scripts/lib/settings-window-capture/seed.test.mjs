@@ -52,6 +52,15 @@ describe("buildSeedSettings", () => {
     expect(voices).toContain(settings.raceEngineerVoice);
   });
 
+  // The one-time usage-data ask (#1814) renders above every pane while the
+  // toggle is off and this marker is absent; seeded, no shot shows it.
+  it("keeps the one-time usage-data ask out of every shot, with sharing off as it ships", () => {
+    const settings = buildSeedSettings();
+
+    expect(settings.usageDataEnabled).toBe(false);
+    expect(settings._usageDataAskedVersion).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+
   it("shows a fake settings path, never the capturing machine's own", () => {
     expect(buildSeedSettings()._settingsStorePath).toBe(SEED_STORE_PATH);
     expect(SEED_STORE_PATH).toContain("Driver");

@@ -1,11 +1,11 @@
 import { OpponentPenaltyFlag } from "@iracedeck/event-bus";
 import { Flags } from "@iracedeck/iracing-native";
 import { TrkLoc } from "@iracedeck/iracing-sdk";
-import { createErrorBoundary, type ILogger, silentLogger } from "@iracedeck/logger";
+import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInitialState, type TranslatorState } from "../state.js";
-import { TickSteps, type UnitRunner } from "../tick-steps.js";
+import { createTickStepBoundary, TickSteps, type UnitRunner } from "../tick-steps.js";
 import {
   diffOpponentFlags,
   OPPONENT_FLAG_BLACK_HOLD_MS,
@@ -1285,7 +1285,10 @@ describe("diffOpponentFlags", () => {
           errors.push(message);
         },
       };
-      const steps = new TickSteps({ boundary: createErrorBoundary({ logger, now: () => 0 }), prefix: "translator:" });
+      const steps = new TickSteps({
+        boundary: createTickStepBoundary({ logger, now: () => 0 }),
+        prefix: "translator:",
+      });
       const runGuarded = (t: MutableField, now: number, opts: RunOptions = {}): PendingEvent[] => {
         let events: PendingEvent[] = [];
 

@@ -22,6 +22,7 @@
  * timer callback, `subscribe`) ends with {@link throwHeld}. Under `"report"` every
  * held error is `undefined` and `throwHeld` does nothing.
  */
+import { notifyBoundaryReport } from "./boundary-observers.js";
 import {
   type BoundedErrorReporterOptions,
   createBoundedErrorReporter,
@@ -42,6 +43,22 @@ export function throwHeld(held: HeldError): void {
 }
 
 export interface ErrorBoundaryOptions extends Omit<BoundedErrorReporterOptions, "now"> {
+  /**
+   * The boundary's code-owned name, which every observer of caught throws receives
+   * (`observeBoundaryReports`, #1814): `"sdk-controller"`, `"event-bus"` and the like.
+   * A fixed literal, never built from a callback id, since an observer must never see
+   * a registration number or a function name.
+   */
+  name: string;
+  /**
+   * What a caught throw's id stands for, answered from the dispatcher's own tables (the
+   * event bus: the event name stored with the subscription), and handed to observers
+   * beside {@link name}. Asked for every caught throw, `run`'s ids included, and only
+   * when something observes. Its answer must be code-owned too; `undefined` means the
+   * throw is reported under the name alone. One that throws counts as `undefined`.
+   * Without it, every throw is reported under the name alone.
+   */
+  classify?: (id: string) => string | undefined;
   /**
    * What a caught throw does. `"report"`, the default, hands it to the reporter under
    * the id it was caught under, and the dispatch carries on: nothing a callback throws
@@ -100,11 +117,38 @@ export interface ErrorBoundary {
 
 /** Create a boundary. The ids are the caller's; a dispatcher prefixes its own work's ids. */
 export function createErrorBoundary(options: ErrorBoundaryOptions): ErrorBoundary {
-  const { policy: requested, now, isRegistered, ...reporterOptions } = options;
+  const { name, classify, policy: requested, now, isRegistered, ...reporterOptions } = options;
   const policy: ErrorPolicy = requested === "rethrow" ? "rethrow" : "report";
   const reporter = createBoundedErrorReporter({ ...reporterOptions, now: now ?? (() => Date.now()) });
 
+  /** {@link ErrorBoundaryOptions.classify}, kept from throwing. */
+  const subKeyOf = (id: string): string | undefined => {
+    if (classify === undefined) return undefined;
+
+    try {
+      return classify(id);
+    } catch {
+      return undefined;
+    }
+  };
+
+  /** A throwing observer is the observer's own fault: noted at debug, never reported as the callback's. */
+  const observerFailed = (error: unknown): void => {
+    reporterOptions.logger.debug(
+      `${name}: a boundary report observer threw: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  };
+
+  /**
+   * The boundary's single report point: every caught throw passes here, from `call`,
+   * `callEach` and `run` alike. Observers are told first and under either policy, since
+   * the throw happened whether it is reported or held; a test's `"rethrow"` sees what
+   * production's `"report"` would. They are told of every throw, not only the ones the
+   * reporter writes a line for: counting is theirs, and the log's rate limit is not.
+   */
   const caught = (id: string, error: unknown): HeldError => {
+    notifyBoundaryReport(name, () => subKeyOf(id), observerFailed);
+
     if (policy === "rethrow") return { error };
 
     reporter.report(id, error);

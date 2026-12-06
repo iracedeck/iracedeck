@@ -1,5 +1,5 @@
 import { TrkLoc } from "@iracedeck/iracing-sdk";
-import { createErrorBoundary, type ILogger, silentLogger } from "@iracedeck/logger";
+import { type ILogger, silentLogger } from "@iracedeck/logger";
 import {
   createPitLaneLandmarkLearner,
   foldSample,
@@ -18,7 +18,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { IRACING_SIM_ID } from "../sim-id.js";
 import { createPitLaneLandmarksState, type PitLaneLandmarksState } from "../state.js";
-import { TickSteps } from "../tick-steps.js";
+import { createTickStepBoundary, TickSteps } from "../tick-steps.js";
 import {
   diffPitLaneLandmarks,
   IRACING_SESSION_TICKS_PER_S,
@@ -797,7 +797,10 @@ describe("diffPitLaneLandmarks", () => {
           errors.push(message);
         },
       };
-      const steps = new TickSteps({ boundary: createErrorBoundary({ logger, now: () => 0 }), prefix: "translator:" });
+      const steps = new TickSteps({
+        boundary: createTickStepBoundary({ logger, now: () => 0 }),
+        prefix: "translator:",
+      });
       const slice = createPitLaneLandmarksState();
       const learner = loadedLearner();
       const fault = { on: true };
@@ -853,7 +856,7 @@ describe("diffPitLaneLandmarks", () => {
 
     it("learns no edge across a car's failed run once it recovers, and learns its next one-tick edge", () => {
       const steps = new TickSteps({
-        boundary: createErrorBoundary({ logger: silentLogger, now: () => 0 }),
+        boundary: createTickStepBoundary({ logger: silentLogger, now: () => 0 }),
         prefix: "translator:",
       });
       const slice = createPitLaneLandmarksState();

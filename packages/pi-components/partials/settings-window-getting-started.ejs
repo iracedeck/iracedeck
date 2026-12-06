@@ -20,18 +20,20 @@
       omission. A control that quietly failed to render would be invisible on
       both surfaces and nobody would ever learn it was missing.
     - No sentence in the source may depend on a control, because the website
-      renders none of them. `getting-started-parse.test.mjs` pins that against
-      the real page.
+      renders none of them. `scripts/lib/pane-page-parse.test.mjs` pins that
+      against the real page.
+
+  The layout is the shared pane-page body (settings-window-pane-page.ejs, which
+  Privacy renders through too); this partial owns the artifact and ACTIONS.
 
   Included by settings-window.ejs only; its styling lives with the rest of the
   window's CSS on that page.
 %>
 <%
   var __gs = require('./data/getting-started.json');
-  var __sections = __gs.sections || [];
   var __profiles = locals.platform?.features?.profiles !== false;
 
-  // id -> markup. A jump moves to another tab in this window; the three
+  // id -> markup. A jump moves to another tab in this window; the four
   // `ird-enable-feature` controls are one-press opt-ins that write settings and
   // then say so, rather than buttons that look the same before and after.
   var ACTIONS = {
@@ -56,36 +58,15 @@
     // the people it is for are long-standing users who reach this page by
     // opening the tab deliberately. Known and accepted; see the spec.
     'suggest-focus-iracing-window': '<ird-enable-feature feature="focus-iracing-window"></ird-enable-feature>',
+    // "Help shape iRaceDeck" (#1814). A fresh install's first-run open of this
+    // page is its usage-data ask, so the one-time ask card never shows on it.
+    'enable-usage-data': '<ird-enable-feature feature="usage-data"></ird-enable-feature>',
   };
 -%>
-<div class="sw-gs">
-<% __sections.forEach(function (section) { -%>
-	<section class="sw-gs-section">
-		<h3 class="sw-gs-title"><%= section.title %></h3>
-<% section.blocks.forEach(function (block) { -%>
-<% if (block.type === 'paragraph') { -%>
-		<p class="sw-gs-p"><%- block.html %></p>
-<% } else if (block.type === 'list') { -%>
-		<ul class="sw-gs-list">
-<% block.items.forEach(function (item) { -%>
-			<li><%- item %></li>
-<% }); -%>
-		</ul>
-<% } else if (block.type === 'action') { -%>
-<%
-  if (!(block.id in ACTIONS)) {
-    throw new Error(
-      'getting-started.json has an unknown action id "' + block.id + '". ' +
-      'Add it to ACTIONS in settings-window-getting-started.ejs, or remove the ' +
-      'marker from first-steps.md and regenerate.'
-    );
-  }
--%>
-<% if (ACTIONS[block.id]) { -%>
-		<div class="sw-gs-control"><%- ACTIONS[block.id] %></div>
-<% } -%>
-<% } -%>
-<% }); -%>
-	</section>
-<% }); -%>
-</div>
+<%- include('settings-window-pane-page', {
+  page: __gs,
+  actions: ACTIONS,
+  artifact: 'getting-started.json',
+  partial: 'settings-window-getting-started.ejs',
+  source: 'first-steps.md',
+}) %>

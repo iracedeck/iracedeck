@@ -1,0 +1,184 @@
+name: Deploy usage endpoint
+
+# The opt-in usage data endpoint (#1814, spec section 12): the `usage` Cloud Run
+# function behind iracedeck.com/api/usage, built from packages/usage-endpoint.
+#
+# - A push to master deploys it when it touches what the function bundles: the
+#   endpoint package and the wire contract it inlines (usage-report's sources
+#   and manifest). scripts/usage-endpoint-deploy-workflow.test.mjs holds these
+#   paths to the bundle's inputs.
+# - A dispatch deploys it from any ref, with an intake: `stop` is the
+#   server-side off switch (every report is answered with `stop` and nothing is
+#   stored), `open` undoes it.
+# - The USAGE_INTAKE repository variable is the off switch's source of truth
+#   for every run, a push or a dispatch: the intake deployed is `stop` when the
+#   variable or the dispatch says `stop`, else `open` (the variable unset reads
+#   as `open`). It must be, because the concurrency group below keeps only one
+#   pending run: a push merged while a deploy runs replaces a pending `stop`
+#   dispatch, and that push deploys the variable's value. So, to turn intake
+#   off, set USAGE_INTAKE to `stop`, then dispatch `stop`; to turn it back on,
+#   set it to `open`, then dispatch `open`. A dispatch of `open` while the
+#   variable says `stop` deploys `stop` with a warning; a dispatch of `stop`
+#   while it does not deploys `stop` with a warning that a later push would
+#   reopen intake.
+#
+# Until the maintainer's Google Cloud setup is done (the checklist in
+# packages/usage-endpoint/CLAUDE.md), the deploy secret or the project variable
+# is absent, and the run ends green with a notice saying it deployed nothing,
+# never red: a merge before the setup must not turn master red.
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'packages/usage-endpoint/**'
+      - 'packages/usage-report/src/**'
+      - 'packages/usage-report/package.json'
+  workflow_dispatch:
+    inputs:
+      intake:
+        description: "USAGE_INTAKE: open accepts reports, stop is the off switch"
+        type: choice
+        options: [open, stop]
+        default: open
+        required: true
+
+# The deploy reads the repository and talks to Google Cloud with its own key;
+# nothing here writes to GitHub.
+permissions:
+  contents: read
+
+# One deploy at a time; a newer one never cancels one in flight, but replaces
+# one still pending (GitHub keeps one pending run per group), which is why the
+# USAGE_INTAKE variable, not a dispatch, decides the intake.
+concurrency:
+  group: deploy-usage-endpoint
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # A stalled install, test or deploy must not hold the group (and a pending
+    # off switch behind it) for the runner's six-hour limit.
+    timeout-minutes: 20
+    steps:
+      # First, and needing no checkout, so an unconfigured repository spends
+      # nothing. Every later step runs only when this one says deploy=true.
+      - name: Check the deploy configuration
+        id: config
+        env:
+          DEPLOY_KEY: ${{ secrets.USAGE_DEPLOY_SA_KEY }}
+          PROJECT: ${{ vars.USAGE_FIREBASE_PROJECT }}
+          DISPATCHED_INTAKE: ${{ github.event_name == 'workflow_dispatch' && inputs.intake || '' }}
+          INTAKE_VARIABLE: ${{ vars.USAGE_INTAKE }}
+        run: |
+          set -euo pipefail
+          skip() {
+            echo "::notice title=Usage endpoint not deployed::$1 The usage endpoint was not deployed; see the maintainer checklist in packages/usage-endpoint/CLAUDE.md."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          if [ -z "${DEPLOY_KEY:-}" ]; then
+            skip "The USAGE_DEPLOY_SA_KEY secret is not set."
+          fi
+          if [ -z "${PROJECT:-}" ]; then
+            skip "The USAGE_FIREBASE_PROJECT repository variable is not set."
+          fi
+          if ! printf '%s' "$PROJECT" | grep -Eq '^[a-z][a-z0-9-]{4,28}[a-z0-9]$'; then
+            echo "::error::USAGE_FIREBASE_PROJECT is not a Google Cloud project id."
+            exit 1
+          fi
+          dispatched="${DISPATCHED_INTAKE:-}"
+          variable="${INTAKE_VARIABLE:-open}"
+          case "$dispatched" in
+            ''|open|stop) ;;
+            *)
+              echo "::error::The dispatched intake must be open or stop, not '$dispatched'."
+              exit 1
+              ;;
+          esac
+          # A dispatched stop is never refused, whatever the variable holds.
+          if [ "$dispatched" = "stop" ]; then
+            intake=stop
+            if [ "$variable" != "stop" ]; then
+              echo "::warning title=Set USAGE_INTAKE to stop::Intake is stopped by this dispatch, but the USAGE_INTAKE repository variable is '$variable', so the next push to master would open it again. Set USAGE_INTAKE to stop."
+            fi
+          else
+            case "$variable" in
+              open|stop) ;;
+              *)
+                echo "::error::The USAGE_INTAKE repository variable must be open or stop, not '$variable'."
+                exit 1
+                ;;
+            esac
+            intake="$variable"
+            if [ "$dispatched" = "open" ] && [ "$variable" = "stop" ]; then
+              echo "::warning title=Intake stays stopped::The USAGE_INTAKE repository variable is stop, so intake stays stopped. Set USAGE_INTAKE to open first, then dispatch open again."
+            fi
+          fi
+          echo "Deploying the usage endpoint to $PROJECT with intake $intake."
+          {
+            echo "deploy=true"
+            echo "project=$PROJECT"
+            echo "intake=$intake"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        if: steps.config.outputs.deploy == 'true'
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.config.outputs.deploy == 'true'
+        with:
+          version: 12.6.0
+
+      - uses: actions/setup-node@v7
+        if: steps.config.outputs.deploy == 'true'
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+
+      - name: Install
+        if: steps.config.outputs.deploy == 'true'
+        run: pnpm install
+
+      - name: Build the endpoint
+        if: steps.config.outputs.deploy == 'true'
+        run: pnpm exec turbo run build --filter=@iracedeck/usage-endpoint
+
+      - name: Test the endpoint and its contract
+        if: steps.config.outputs.deploy == 'true'
+        run: pnpm test packages/usage-endpoint/ packages/usage-report/
+
+      # The Firebase CLI loads the bundle to discover the function, so the
+      # bundle's own dependencies (dist/package.json, exact versions) are
+      # installed beside it; firebase.json leaves node_modules out of the upload.
+      - name: Install the bundle's runtime dependencies
+        if: steps.config.outputs.deploy == 'true'
+        working-directory: packages/usage-endpoint/dist
+        run: npm install --omit=dev --no-audit --no-fund
+
+      - name: Set the intake parameter
+        if: steps.config.outputs.deploy == 'true'
+        env:
+          INTAKE: ${{ steps.config.outputs.intake }}
+        run: printf 'USAGE_INTAKE=%s\n' "$INTAKE" > packages/usage-endpoint/dist/.env
+
+      # firebase-tools is the root package.json's exact version.
+      - name: Deploy
+        if: steps.config.outputs.deploy == 'true'
+        env:
+          DEPLOY_KEY: ${{ secrets.USAGE_DEPLOY_SA_KEY }}
+          PROJECT: ${{ steps.config.outputs.project }}
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/usage-deploy-key.json"
+          trap 'rm -f "$key"' EXIT
+          umask 077
+          printf '%s' "$DEPLOY_KEY" > "$key"
+          GOOGLE_APPLICATION_CREDENTIALS="$key" pnpm exec firebase deploy \
+            --only functions:usage \
+            --config packages/usage-endpoint/firebase.json \
+            --project "$PROJECT" \
+            --non-interactive \
+            --force

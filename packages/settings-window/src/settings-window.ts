@@ -69,6 +69,8 @@ export interface SettingsWindowControllerOptions {
   simHub?: { isReachable: () => boolean; getRoles: () => Promise<string[]> };
   /** The plugin's update check for the page's `/updates/status` endpoint (#1016). */
   updates?: SettingsWindowServerOptions["updates"];
+  /** The usage-data client's preview for the page's `/usage/preview` endpoint (#1814). */
+  usagePreview?: SettingsWindowServerOptions["usagePreview"];
   /**
    * Test seam (#993): overrides the server-start function. Defaults to
    * `startSettingsWindowServer`. Lets tests inject a controllable start
@@ -177,6 +179,7 @@ export function createSettingsWindowController(options: SettingsWindowController
       onSendToPlugin: options.onSendToPlugin,
       simHub: options.simHub,
       updates: options.updates,
+      usagePreview: options.usagePreview,
       onUpgradeDecision: (d) =>
         options.logger.debug(
           d.allowed

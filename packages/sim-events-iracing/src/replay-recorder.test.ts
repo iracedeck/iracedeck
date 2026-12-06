@@ -6,7 +6,7 @@
  */
 import type { IEventBus } from "@iracedeck/event-bus";
 import type { ReplayState, TelemetryCallback, TelemetryData } from "@iracedeck/iracing-sdk";
-import { createErrorBoundary, type ILogger, silentLogger } from "@iracedeck/logger";
+import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { REPLAY_LAPS_EVENTS } from "./diff/replay-laps.js";
@@ -14,6 +14,7 @@ import type { EmitFn } from "./diff/types.js";
 import type { ReplayRecorderState } from "./replay-recorder-state.js";
 import { createInitialReplayRecorderState, resetReplayRecorderBaselines } from "./replay-recorder-state.js";
 import { REPLAY_RECORDER_SUBSCRIPTION_ID, type ReplayRecorder, startReplayRecorder } from "./replay-recorder.js";
+import { createTickStepBoundary } from "./tick-steps.js";
 
 /** The lap recorder's emitter, typed by its own list as `diffReplayLaps` takes it (#1499). */
 type LapsEmit = EmitFn<(typeof REPLAY_LAPS_EVENTS)[number]>;
@@ -135,7 +136,7 @@ describe("startReplayRecorder", () => {
     bus = { publish } as unknown as IEventBus;
     logger = { ...silentLogger };
     fake = createController();
-    recorder = startReplayRecorder(bus, fake.controller, logger, createErrorBoundary({ logger, policy: "rethrow" }));
+    recorder = startReplayRecorder(bus, fake.controller, logger, createTickStepBoundary({ logger, policy: "rethrow" }));
   });
 
   afterEach(() => {
@@ -182,7 +183,7 @@ describe("startReplayRecorder", () => {
         bus,
         failing.controller,
         logger,
-        createErrorBoundary({ logger, policy: "rethrow" }),
+        createTickStepBoundary({ logger, policy: "rethrow" }),
       );
 
       expect(failing.controller.unsubscribe).not.toHaveBeenCalled();

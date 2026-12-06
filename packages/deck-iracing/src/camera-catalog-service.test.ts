@@ -244,7 +244,7 @@ describe("createCameraCatalogService over a temp dir (#1653)", () => {
         saved.push(settings);
       },
       flush: async () => {},
-      flushSync: () => {},
+      flushSync: () => true,
     };
     const service = fileService({ store, loadAttempts: 4 });
 
@@ -273,7 +273,7 @@ describe("createCameraCatalogService over a temp dir (#1653)", () => {
         saved.push(settings);
       },
       flush: async () => {},
-      flushSync: () => {},
+      flushSync: () => true,
     };
     const service = fileService({ store, loadAttempts: 6 });
 

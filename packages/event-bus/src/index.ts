@@ -15,6 +15,7 @@ export {
   isEventBusInitialized,
 } from "./event-bus.js";
 export type {
+  CarIdentity,
   CautionLine,
   CountedLapCompleted,
   EmptySimEventPayload,
@@ -39,6 +40,8 @@ export type {
   RefusedLapCompleted,
   SessionCategory,
   SessionClass,
+  SessionDescriptor,
+  SessionKind,
   SessionStartConditions,
   SessionStartSnapshot,
   SimEvent,
@@ -54,6 +57,7 @@ export type {
   TireCornerWear,
   TireWearReport,
   TireZone,
+  TrackIdentity,
   TrafficPitExit,
   TrafficPitExitMerge,
   TrafficPitExitVerdict,

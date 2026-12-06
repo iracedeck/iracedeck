@@ -22,6 +22,7 @@
  * vi.mock("@iracedeck/audio-scenarios", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
  * vi.mock("@iracedeck/iracing-native", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
  * vi.mock("@iracedeck/audio-native", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
+ * vi.mock("@iracedeck/usage-data", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
  * vi.mock("@iracedeck/rasterizer", async () => (await import("../test-support/module-mocks.js")).rasterizerMock());
  * vi.mock("@iracedeck/race-engineer-wiring", async () => (await import("../test-support/module-mocks.js")).raceEngineerWiringMock());
  * vi.mock("../actions.js", async () => (await import("../test-support/module-mocks.js")).actionsMock());
@@ -101,6 +102,9 @@ export const ACTION_HOOKS = [
   "syncFeatureGates",
 ] as const;
 
+/** `actionsMock()`'s `BINDING_SETTING_KEYS`: the usage data phase hands it on as `bindingKeys`. */
+export const MOCK_BINDING_SETTING_KEYS: readonly string[] = ["blackBoxFuel", "pitSpeedLimiter"];
+
 /** The UUIDs of `actionsMock()`'s `SHARED_ACTIONS`, in order. */
 export const MOCK_SHARED_ACTION_UUIDS = ["shared.a", "shared.b"] as const;
 
@@ -128,6 +132,15 @@ export function fakeActionInstance(): FakeActionInstance {
 }
 
 /**
+ * A registration's usage descriptor stand-in (#1814): never parsed in these
+ * tests, since `withUsageCounting` is recorded; it names its UUID so a test
+ * can tell which registration's descriptor reached the wrapper.
+ */
+export function fakeUsageDescriptor(uuid: string): { settings: never; mode: string } {
+  return { settings: undefined as never, mode: `mode-of:${uuid}` };
+}
+
+/**
  * `src/actions.ts`, so no test loads `@iracedeck/iracing-actions`: the hooks
  * recorded, the binding-default maps empty, and two short action lists whose
  * entries create a {@link fakeActionInstance}. Keep it in step with `actions.ts`'s
@@ -135,10 +148,11 @@ export function fakeActionInstance(): FakeActionInstance {
  * `No "X" export is defined on the "…" mock` at the first access.
  */
 export function actionsMock(): Record<string, unknown> {
-  const entry = (uuid: string) => ({ uuid, scope: uuid, create: fakeActionInstance });
+  const entry = (uuid: string) => ({ uuid, scope: uuid, create: fakeActionInstance, usage: fakeUsageDescriptor(uuid) });
 
   return {
     ...Object.fromEntries(ACTION_HOOKS.map((name) => [name, stub(name)])),
+    BINDING_SETTING_KEYS: MOCK_BINDING_SETTING_KEYS,
     CAR_CYCLE_BINDING_DEFAULTS: {},
     SETUP_CHASSIS_BINDING_KEY_RENAMES: {},
     SHARED_ACTIONS: MOCK_SHARED_ACTION_UUIDS.map(entry),

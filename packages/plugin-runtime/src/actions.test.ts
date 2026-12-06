@@ -1,6 +1,9 @@
 import { type Deprecation, DEPRECATIONS } from "@iracedeck/app-constants";
 import { CAMERA_CONTROLS_UUID, CameraControls, SWITCH_PROFILE_UUID } from "@iracedeck/iracing-actions";
+import { isUsageCatalogKey, USAGE_CATALOG } from "@iracedeck/iracing-actions/testing";
 import { silentLogger } from "@iracedeck/logger";
+import { usageKeyOf } from "@iracedeck/usage-data";
+import { SlugSchema } from "@iracedeck/usage-report";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -249,5 +252,42 @@ describe("the deprecation registry names registered actions (#1813)", () => {
         "planted: com.iracedeck.sd.core.replay-transport has no Encoder controller",
       ]);
     });
+  });
+});
+
+describe("usage data descriptors (#1814)", () => {
+  // Mirabox and Ulanzi register the shared list; Stream Deck the shared list
+  // and its extension's extras. Together, every registration of all three hosts.
+  const ALL = [...SHARED_ACTIONS, ...STREAM_DECK_ACTIONS];
+  const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+  it("derives a unique kebab-case key from every registration's UUID, the legacy camera-cycle among them", () => {
+    const keys = ALL.map((action) => usageKeyOf(action.uuid));
+
+    expect(keys).toHaveLength(ALL.length);
+    expect(new Set(keys).size).toBe(keys.length);
+
+    for (const key of keys) {
+      expect(key, key).toMatch(KEBAB);
+      expect(SlugSchema.safeParse(key).success, key).toBe(true);
+    }
+
+    expect(keys).toContain("camera-cycle");
+    expect(keys).toContain("camera-focus");
+  });
+
+  it("carries, on each registration, the catalog's descriptor for its derived key", () => {
+    for (const action of ALL) {
+      const key = usageKeyOf(action.uuid);
+
+      expect(isUsageCatalogKey(key), key).toBe(true);
+      expect(action.usage, key).toBe(USAGE_CATALOG[key as keyof typeof USAGE_CATALOG]);
+    }
+  });
+
+  it("registers every action the catalog describes", () => {
+    const registered = new Set(ALL.map((action) => usageKeyOf(action.uuid)));
+
+    expect(Object.keys(USAGE_CATALOG).filter((key) => !registered.has(key))).toEqual([]);
   });
 });

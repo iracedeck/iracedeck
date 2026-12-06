@@ -1,0 +1,101 @@
+import { InstallReportV1Schema, SessionReportV1Schema } from "@iracedeck/usage-report";
+import { describe, expect, it } from "vitest";
+
+import { toErasureRow, toInstallRow, toSessionRow } from "./rows.js";
+import { INSTALL_ID, installReport, sessionReport, YESTERDAY } from "./test-fixtures.js";
+
+describe("toInstallRow", () => {
+  it("maps every field of the install report onto its column", () => {
+    const report = InstallReportV1Schema.parse(installReport());
+
+    expect(toInstallRow(1, report)).toEqual({
+      schema: 1,
+      install_id: INSTALL_ID,
+      report_date: YESTERDAY,
+      build: {
+        plugin_version: "3.11.0",
+        channel: "stable",
+        platform: "stream-deck",
+        host: { name: "Stream Deck", version: "7.1.0" },
+        windows: "10.0.26300",
+        arch: "x64",
+      },
+      sim: "iracing",
+      devices: [{ model: "elgato:stream-deck-plus", decks: 1 }],
+      layout: [{ action: "fuel-service", mode: "add-fuel", surface: "key", contexts: 2 }],
+      presses: [
+        { action: "fuel-service", mode: "add-fuel", surface: "key", length: "3-6h", count: 40 },
+        { action: "fuel-service", mode: "add-fuel", surface: "key", length: "no-session", count: 2 },
+      ],
+      dial_ticks: [{ action: "black-box", mode: "-", length: "lt20m", ticks: 12 }],
+      callouts: [{ callout: "pit-crew.flag-blue", length: "20-45m", count: 3 }],
+      minutes: { plugin: 240, sim: 120 },
+      sessions: { by_kind: [{ kind: "race", count: 1 }], by_scheduled: [{ scheduled: "20-45m", count: 1 }] },
+      traits: { race_length: "sprint", event_mix: "official", team: "solo" },
+      settings: '{"usageDataEnabled":true,"pressSoundVolume":50}',
+      action_settings: '[{"action":"fuel-service","path":"amount","value":5,"contexts":1}]',
+      bindings: '{"blackBoxLapTiming":"keyboard"}',
+      voice_pack: "default::shawn",
+      display_units: "metric",
+      native_addons: [{ addon: "iracing", kind: "native" }],
+      errors: [{ kind: "sdk-controller", count: 1 }],
+    });
+  });
+
+  it("keeps a host the adapter could not name as null", () => {
+    const report = InstallReportV1Schema.parse(
+      installReport({
+        build: {
+          pluginVersion: "3.11.0",
+          channel: "stable",
+          platform: "mirabox",
+          host: null,
+          windows: "10",
+          arch: "x64",
+        },
+      }),
+    );
+
+    expect(toInstallRow(1, report).build.host).toBeNull();
+  });
+});
+
+describe("toSessionRow", () => {
+  it("maps the session report's fields and nothing else", () => {
+    expect(toSessionRow(1, SessionReportV1Schema.parse(sessionReport()))).toEqual({
+      schema: 1,
+      week: "2026-11-30",
+      sim: "iracing",
+      event_type: "official",
+      kind: "race",
+      team: false,
+      scheduled: "minutes",
+      scheduled_minutes: 30,
+      driven: "20-45m",
+      track_id: "341",
+      track_name: "Adelaide Street Circuit",
+      track_config: "",
+      car_id: "67",
+      car_class: "GT3",
+    });
+  });
+
+  it.each(["laps-only", "unlimited"] as const)(
+    "writes a session without a time limit as scheduled %s with null minutes",
+    (scheduled) => {
+      const row = toSessionRow(1, SessionReportV1Schema.parse(sessionReport({ scheduled })));
+
+      expect(row).toMatchObject({ scheduled, scheduled_minutes: null });
+    },
+  );
+
+  it("writes a car the sim did not name as a null car_id", () => {
+    expect(toSessionRow(1, SessionReportV1Schema.parse(sessionReport({ car: null }))).car_id).toBeNull();
+  });
+});
+
+describe("toErasureRow", () => {
+  it("is the id and the day", () => {
+    expect(toErasureRow(INSTALL_ID, "2026-12-02")).toEqual({ install_id: INSTALL_ID, requested_date: "2026-12-02" });
+  });
+});

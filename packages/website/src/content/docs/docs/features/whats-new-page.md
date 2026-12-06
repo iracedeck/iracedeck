@@ -32,4 +32,4 @@ The tab can also tell you a newer version exists. While the Settings window is o
 
 This is separate from the What's New page above, and the two never say the same thing: that page opens *after* you update, this one tells you *before*. It is also the only thing on the tab that needs the internet — when it cannot reach the site, or finds nothing newer, the tab is exactly the offline list described above.
 
-Turn it off with **Check for new versions** on the same tab. With it off, iRaceDeck never contacts this website on its own, and the [changelog](/changelog/) here is always the full archive.
+Turn it off with **Check for new versions** on the same tab. With it off, iRaceDeck stops asking about new versions, and the [changelog](/changelog/) here is always the full archive. The few other things iRaceDeck fetches without asking, such as voice-pack updates, are listed on the [Privacy](/privacy/) page.

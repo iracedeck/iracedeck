@@ -6,6 +6,7 @@ import {
   PROFILE_AUTO_SWITCH_ENABLED_KEY,
   PROFILE_FOR_SESSION_KIND_KEYS,
   PROFILE_SWITCH_SESSION_KINDS,
+  USAGE_DATA_ENABLED_KEY,
 } from "@iracedeck/app-constants";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -1152,6 +1153,35 @@ describe("profileAutoSwitchEnabled (issue #1111)", () => {
       const parsed = GlobalSettingsSchema.parse({ profileAutoSwitchEnabled: value, driverName: "nick" });
 
       expect(parsed.profileAutoSwitchEnabled).toBe(false);
+      expect(parsed.driverName).toBe("nick");
+    }
+  });
+});
+
+describe("usageDataEnabled (issue #1814)", () => {
+  it("is the key app-constants names", () => {
+    expect(Object.keys(GlobalSettingsSchema.shape)).toContain(USAGE_DATA_ENABLED_KEY);
+  });
+
+  it("defaults to off: nothing is sent until the user opts in", () => {
+    expect(GlobalSettingsSchema.parse({}).usageDataEnabled).toBe(false);
+  });
+
+  it("accepts the string form the settings window saves", () => {
+    expect(GlobalSettingsSchema.parse({ usageDataEnabled: "true" }).usageDataEnabled).toBe(true);
+    expect(GlobalSettingsSchema.parse({ usageDataEnabled: "false" }).usageDataEnabled).toBe(false);
+  });
+
+  it("accepts a real boolean", () => {
+    expect(GlobalSettingsSchema.parse({ usageDataEnabled: true }).usageDataEnabled).toBe(true);
+    expect(GlobalSettingsSchema.parse({ usageDataEnabled: false }).usageDataEnabled).toBe(false);
+  });
+
+  it("falls back to off on a malformed value rather than aborting the parse (issue #896)", () => {
+    for (const value of [1, "yes", { bogus: true }, null]) {
+      const parsed = GlobalSettingsSchema.parse({ usageDataEnabled: value, driverName: "nick" });
+
+      expect(parsed.usageDataEnabled).toBe(false);
       expect(parsed.driverName).toBe("nick");
     }
   });

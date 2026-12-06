@@ -13,11 +13,11 @@ import {
   type TelemetryData,
   TrkLoc,
 } from "@iracedeck/iracing-sdk";
-import { createErrorBoundary, type ILogger } from "@iracedeck/logger";
+import type { ILogger } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createStartGridState, type StartGridState } from "../state.js";
-import { TickSteps } from "../tick-steps.js";
+import { createTickStepBoundary, TickSteps } from "../tick-steps.js";
 import { _resetSimEventsIracing, initializeSimEventsIracing, readSimState } from "../translator.js";
 import { stepStartGrid } from "./start-grid.js";
 
@@ -211,7 +211,7 @@ describe("stepStartGrid — at the step boundary", () => {
 
   it("hands on null when the step throws, never the last tick's view", () => {
     const steps = new TickSteps({
-      boundary: createErrorBoundary({ logger: silentLogger(), now: () => 0 }),
+      boundary: createTickStepBoundary({ logger: silentLogger(), now: () => 0 }),
       prefix: "translator:",
     });
     const slice = createStartGridState();

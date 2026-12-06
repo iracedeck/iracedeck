@@ -492,7 +492,7 @@ describe("createFileSettingsStore", () => {
     store.save({ shutdown: "saved" });
 
     // No await anywhere: process.on("exit") can only run synchronous work.
-    store.flushSync();
+    expect(store.flushSync()).toBe(true);
 
     expect(JSON.parse(readFileSync(store.path, "utf-8"))).toEqual({ shutdown: "saved" });
     expect(readdirSync(join(dir, "sub")).filter((f) => f.endsWith(".tmp"))).toEqual([]);
@@ -509,10 +509,193 @@ describe("createFileSettingsStore", () => {
     expect(existsSync(store.path)).toBe(false);
   });
 
-  it("flushSync() with nothing pending writes nothing", () => {
-    store.flushSync();
+  it("flushSync() with nothing pending writes nothing, and reports nothing lost", () => {
+    expect(store.flushSync()).toBe(true);
 
     expect(existsSync(store.path)).toBe(false);
+  });
+
+  it("flushSync() reports a write that did not land, and leaves no temp file", () => {
+    const errors: string[] = [];
+    const debugs: string[] = [];
+    const failing = createFileSettingsStore({
+      path: store.path,
+      logger: {
+        ...silentLogger,
+        error: (message: string) => void errors.push(message),
+        debug: (message: string) => void debugs.push(message),
+      },
+      debounceMs: 10_000,
+    });
+
+    // The destination is a directory, so the rename fails.
+    mkdirSync(store.path, { recursive: true });
+    failing.save({ lost: true });
+
+    expect(failing.flushSync()).toBe(false);
+    expect(readdirSync(join(dir, "sub")).filter((f) => f.endsWith(".tmp"))).toEqual([]);
+    expect(errors).toHaveLength(1);
+    // Not a shutdown: a usage data erase lands its state through this too.
+    expect(errors[0]).toContain("Settings synchronous write failed");
+    expect(debugs.some((line) => line.includes("written synchronously"))).toBe(false);
+
+    // Lands the kept payload, so its retry timer does not outlive the test.
+    rmSync(store.path, { recursive: true, force: true });
+    expect(failing.flushSync()).toBe(true);
+  });
+
+  it("flushSync() keeps a payload whose write failed, so the next flushSync() lands it", () => {
+    const retrying = createFileSettingsStore({
+      path: store.path,
+      logger: silentLogger,
+      debounceMs: 10_000,
+      writeRetryDelaysMs: [10_000],
+    });
+
+    mkdirSync(store.path, { recursive: true }); // the rename fails
+    retrying.save({ kept: true });
+    expect(retrying.flushSync()).toBe(false);
+
+    rmSync(store.path, { recursive: true, force: true });
+
+    expect(retrying.flushSync()).toBe(true);
+    expect(JSON.parse(readFileSync(store.path, "utf-8"))).toEqual({ kept: true });
+  });
+
+  it("flushSync() retries a payload whose write failed on the back-off schedule", async () => {
+    const retrying = createFileSettingsStore({
+      path: store.path,
+      logger: silentLogger,
+      debounceMs: 10_000,
+      writeRetryDelaysMs: [20],
+    });
+
+    mkdirSync(store.path, { recursive: true });
+    retrying.save({ kept: true });
+    expect(retrying.flushSync()).toBe(false);
+    rmSync(store.path, { recursive: true, force: true });
+
+    await waitUntil(() => existsSync(store.path));
+
+    expect(JSON.parse(readFileSync(store.path, "utf-8"))).toEqual({ kept: true });
+    await retrying.flush();
+  });
+
+  it("an older async write never replaces what flushSync() landed, queued or already running", async () => {
+    store.save({ v: "running" });
+    const first = store.flush(); // handed to the async chain
+    store.save({ v: "queued" });
+    const second = store.flush(); // queued behind it
+    store.save({ v: "newest" });
+
+    expect(store.flushSync()).toBe(true);
+    await Promise.all([first, second]);
+    await store.flush();
+
+    expect(JSON.parse(readFileSync(store.path, "utf-8"))).toEqual({ v: "newest" });
+    expect(readdirSync(join(dir, "sub")).filter((f) => f.endsWith(".tmp"))).toEqual([]);
+  });
+
+  it("a second flushSync() does not bring back an older write still on its way", async () => {
+    store.save({ v: "older" });
+    const older = store.flush();
+    store.save({ v: "newest" });
+
+    expect(store.flushSync()).toBe(true);
+    expect(store.flushSync()).toBe(true); // nothing newer to write
+    expect(JSON.parse(readFileSync(store.path, "utf-8"))).toEqual({ v: "newest" });
+
+    await older;
+  });
+
+  it("an older async write that fails after flushSync() landed is not retried over it", async () => {
+    mkdirSync(join(dir, "sub"), { recursive: true });
+    // Its temp path is a directory, so the older write fails at its first I/O.
+    mkdirSync(`${store.path}.${process.pid}.tmp`);
+    const racing = createFileSettingsStore({
+      path: store.path,
+      logger: silentLogger,
+      debounceMs: 10_000,
+      writeRetryDelaysMs: [10],
+    });
+
+    racing.save({ v: "older" });
+    const older = racing.flush();
+    // Let the older write start, so it is the write that fails.
+    await Promise.resolve();
+    racing.save({ v: "newest" });
+    expect(racing.flushSync()).toBe(true);
+    await older;
+    rmSync(`${store.path}.${process.pid}.tmp`, { recursive: true });
+    await new Promise((resolve) => setTimeout(resolve, 60)); // past any retry
+
+    expect(JSON.parse(readFileSync(store.path, "utf-8"))).toEqual({ v: "newest" });
+  });
+
+  it("writes again what flushSync() landed when an older rename could no longer be stopped", async () => {
+    // The sync write happens between the older write's check and its rename.
+    let overtake: (() => void) | undefined;
+    await vi.doMock("node:fs/promises", async () => {
+      const actual = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+
+      return {
+        ...actual,
+        rename: async (from: string, to: string) => {
+          const run = overtake;
+
+          overtake = undefined;
+          run?.();
+          await actual.rename(from, to);
+        },
+      };
+    });
+    vi.resetModules();
+
+    try {
+      const { createFileSettingsStore: createStoreMocked } = await import("./settings-store.js");
+      const racing = createStoreMocked({ path: store.path, logger: silentLogger, debounceMs: 10_000 });
+      const landed: boolean[] = [];
+
+      overtake = () => {
+        racing.save({ v: "newest" });
+        landed.push(racing.flushSync());
+      };
+      racing.save({ v: "older" });
+      await racing.flush();
+      await racing.flush(); // the write that repairs it
+
+      expect(landed).toEqual([true]);
+      expect(JSON.parse(readFileSync(store.path, "utf-8"))).toEqual({ v: "newest" });
+    } finally {
+      vi.doUnmock("node:fs/promises");
+      vi.resetModules();
+    }
+  });
+
+  it("a save after flushSync() is written as before", async () => {
+    store.save({ v: "older" });
+    const older = store.flush();
+    store.save({ v: "synced" });
+    store.flushSync();
+    store.save({ v: "after" });
+    await older;
+    await store.flush();
+
+    expect(JSON.parse(readFileSync(store.path, "utf-8"))).toEqual({ v: "after" });
+  });
+
+  it("flushSync() logs a landed write without calling it a shutdown", () => {
+    const debugs: string[] = [];
+    const logged = createFileSettingsStore({
+      path: store.path,
+      logger: { ...silentLogger, debug: (message: string) => void debugs.push(message) },
+      debounceMs: 10_000,
+    });
+
+    logged.save({ landed: true });
+
+    expect(logged.flushSync()).toBe(true);
+    expect(debugs).toEqual([`Settings written synchronously: ${store.path}`]);
   });
 
   it("load() resolves to undefined when rename fails (copy fallback)", async () => {
@@ -818,7 +1001,8 @@ describe("createMemorySettingsStore", () => {
     expect(await store.load()).toEqual({ a: 1 });
     store.save({ a: 2 });
     await store.flush();
-    store.flushSync();
+    // Every save() is recorded at once, so nothing is ever pending: nothing to lose.
+    expect(store.flushSync()).toBe(true);
     expect(store.saved).toEqual([{ a: 2 }]);
   });
 

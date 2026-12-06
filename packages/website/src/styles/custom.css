@@ -443,6 +443,26 @@ starlight-theme-select label select {
   margin: 0.25rem 0;
 }
 
+/* ── Site footer: the Privacy link under Starlight's footer (src/components/Footer.astro, #1814) ── */
+
+.site-footer-links {
+  margin: 2rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--sl-color-gray-5);
+  text-align: center;
+  font-size: var(--sl-text-xs);
+}
+
+.site-footer-links a {
+  color: var(--sl-color-gray-3);
+  text-decoration: none;
+}
+
+.site-footer-links a:hover {
+  color: var(--sl-color-white);
+  text-decoration: underline;
+}
+
 /* ── Downloads page ── */
 
 .version-badge {
