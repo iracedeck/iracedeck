@@ -21,7 +21,7 @@ Both callouts keep their own specs (`2026-11-22-issue-943-pitted-car-gains.md`, 
 
 | Work Item | Kind | Concern | Changelog fragment |
 | --- | --- | --- | --- |
-| **WI 1: one reader for a car's pit-lane place** (to be filed) | groundwork | the pit-lane fact for every car, and the tracker that carries it across blinks | none |
+| **#1926 (WI 1): one reader for a car's pit-lane place** | groundwork | the pit-lane fact for every car, and the tracker that carries it across blinks | none |
 | **#943: gained on pitted cars** | complete slice | the overtake diff's crossing causes, the burst, `position.pittedCarsPassed` and its line | its own, `Features` |
 | **#1756: places lost in the pit stop** | complete slice | the stop window, the hold, `position.pitStopSettled` and its line | its own, `Features` |
 
