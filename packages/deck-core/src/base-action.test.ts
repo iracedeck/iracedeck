@@ -1453,6 +1453,11 @@ describe("BaseAction settings writes against the newest settings (#1761)", () =>
 
       for (const release of this.heldSends.splice(0)) release();
     }
+
+    /** How many plugin writes are stored but still waiting for {@link releaseSends}. */
+    get heldSendCount(): number {
+      return this.heldSends.length;
+    }
     private readonly handlerErrors: unknown[] = [];
 
     constructor(private readonly handler: IDeckActionHandler<Settings>) {}
@@ -2206,6 +2211,10 @@ describe("BaseAction settings writes against the newest settings (#1761)", () =>
 
       action.appearSeeds = [seed];
       host.appear("ctx", { mode: "a", addedWithVersion: "1.0.0" });
+      // The seed's write is reached after the base appear's await: let it be
+      // sent before releasing, so the deferred row holds it in flight.
+      await vi.waitFor(() => expect(host.pluginWrites).toHaveLength(1));
+      expect(host.heldSendCount).toBe(deferred ? 1 : 0);
       host.releaseSends();
       await host.settle();
 
