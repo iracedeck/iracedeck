@@ -15,7 +15,7 @@ The issue's technical section predates most of the catalog's current shape (#106
 
 ### Dependencies
 
-All three are hard dependencies: this issue is implemented after each has landed.
+All three are hard dependencies, and all three have merged to `master` (#1722 in 3.10.0, #1758 as `625b1f17b`, #1861 as `b51d7a6a5`), with the names below as this spec uses them: `stepStartGrid` and `StartGridView` in `diff/start-grid.ts`, `startingSlot` and `classScreenMiss` in `diff/standings.ts`, and the start-grid step running ahead of `diffOvertakes` in `handleOrderSteps`.
 
 - **#1722** (merged in 3.10.0). This spec uses its predicate `playerOnPitRoadOrOutOfCar`, its gate builder `buildPositionReadoutSpeakGate` and its end `POSITION_READOUT_ENDS_ON` (`pitLane.entered`).
 - **#1758** (spec: `docs/superpowers/specs/2026-11-29-issue-1758-overtakes-canonical-class-position.md`). It owns the start grid for the whole project, and this spec consumes it rather than keeping a second copy:
@@ -26,42 +26,68 @@ All three are hard dependencies: this issue is implemented after each has landed
   - its decision 7 moves the overtake diff's grid seed off `resolveStartingGridPosition` onto `startingSlot`, which fixes the no-show phantom gain at the green.
 - **#1861, the position-window issue.** The shared position window's redesign, first written as decision 7 of the #943 spec (`2026-11-22-issue-943-pitted-car-gains.md`), is an issue of its own (filed 2026-11-30), ordered before #943, #1756 and this one. This spec uses what it delivers: the window records the number it covers, and `buildPositionReadoutSpeakGate` takes `window: (ctx) => "claim" | "stamp" | "none"`. Nothing of it is built here.
 
+## The epic and its Work Items
+
+#623 is an epic (#1920): the work crosses two seams, the translator's bus catalog and the audio catalog, and the first of them is a published contract a later consumer can read without the callout. This section is the epic's part of the spec; the numbered decisions below are the design each Work Item builds, and neither Work Item needs a spec of its own.
+
+**Goal.** Once the opening shuffle has settled, the driver hears one line that grades the start against the grid and says where they are now, encouraging when it went badly.
+
+**What users get.** A "Start review" callout under the Race heading, on by default. **What we get.** A translator fact, `position.startSettled`, that says when a start has settled and how many places the player made among the cars that took it, ready for any later consumer (a start statistic on a key, a second sim's translator publishing the same event) without touching the callout.
+
+### Work Items
+
+| WI | Kind | Concern | Decisions it builds | Hand test | Fragment |
+|---|---|---|---|---|---|
+| 1. The start-settled event in the translator | Groundwork | The seam: `position.startSettled` in the bus catalog and the diff that publishes it | 1–6, 9 (the translator's half) | None: agents verify it (unit tests, the scenario harness template, the replay fixture once the capture exists) | None |
+| 2. The start review callout | Complete slice | The surface: the contract, vocabulary, clips, opt-in, harness shortcuts and docs | 7, 8, 9 (the audio half), 10 | Niklas, once, on its own card | The feature's one `Features` fragment |
+
+**WI 1 is the interface, and it is a contract** (`#1920` rule 2). Its payload carries facts only: places net of the starters of the player's class, the starting and current slots, the multi-class flag, and the laps the race will run after this one when that is known. The grading bands, the 20-lap tail cap, the position-window stamp and every word are WI 2's, so a consumer that wants a different verdict, or none, reads the same event. The type in decision 5 is the settled shape; WI 1 lands it in `@iracedeck/event-bus` with its doc comment and is reviewed at `xhigh` for it. Nothing a user sees changes when WI 1 merges: no contract consumes the event yet, its only outputs are the bus event, two log lines and a Telemetry Snapshot slice, so `master` stays releasable.
+
+**WI 2 makes the feature visible.** It is a complete slice: when it merges the callout is finished and on, so there is **no flag** and no clean-up Work Item.
+
+### Order
+
+WI 1 first, WI 2 after it. WI 2 consumes the event type WI 1 adds to the catalog, so its code waits for WI 1 to merge; settling the interface here is what lets it start the moment WI 1 lands rather than after a round of review. WI 2's long-lead step, Niklas's approval of the clip text (decision 8) and the clips themselves, touches only `@iracedeck/audio-assets` and needs nothing from WI 1, so its lead may be started before WI 1 merges to take the text through `audio-text` and the review page, and holds its code until the PO says WI 1 has merged.
+
+Neither waits on a release: WI 2 moves both packs' `minPluginVersion` to the release that ships the new vocabulary (decision 8), so a pack carrying the line is never installed by a plugin that cannot speak it, and WI 1 adds nothing a pack reads.
+
 ## Decisions
 
 ### 1. The grid baseline is #1758's start-grid view
 
-The review reads the baseline from #1758's start-grid view: the canonical order of the last tick whose order source was `"grid"`, and the starter set read on that same tick. It never reads `resolveStartingGridPosition`, never parses `QualifyResultsInfo`, and keeps no grid of its own (`race-positions.md`: consume, don't recompute).
+The start-settled diff reads the baseline from #1758's start-grid view: the canonical order of the last tick whose order source was `"grid"`, and the starter set read on that same tick. It never reads `resolveStartingGridPosition`, never parses `QualifyResultsInfo`, and keeps no grid of its own (`race-positions.md`: consume, don't recompute).
 
-The starter rule is #1758's, as this spec proposed it: a car is a starter when it is ranked on the grid, is in the world (`carInWorld`), is on the circuit (`isRacingSurface`, so neither `InPitStall` nor `AproachingPits`) and is not the pace car. The review arms only when `startingSlot(view, telemetry.CarIdxClass, playerCarIdx)` is not `null`, that is when the player is a starter, and when on the green tick itself the player is in the car and off pit road (`IsOnTrack`, not `OnPitRoad`), a check of the review's own.
+The starter rule is #1758's, as this spec proposed it: a car is a starter when it is ranked on the grid, is in the world (`carInWorld`), is on the circuit (`isRacingSurface`, so neither `InPitStall` nor `AproachingPits`) and is not the pace car. The diff arms only when `startingSlot(view, telemetry.CarIdxClass, playerCarIdx)` is not `null`, that is when the player is a starter, and when on the green tick itself the player is in the car and off pit road (`IsOnTrack`, not `OnPitRoad`), a check of the diff's own.
 
 The edges the issue lists as skips fall out of that without a rule each:
 
-- **Joined late, or a plugin started after the green**: no grid tick was seen, so the view is `null` and the review never arms.
+- **Joined late, or a plugin started after the green**: no grid tick was seen, so the view is `null` and the diff never arms.
 - **Pit-lane start**: the player sat in the pit lane on the last grid tick, so they are not a starter.
 - **In the garage at the green**: not in the world, so not a starter. **Spectating a teammate's stint**: not in the car on the green tick.
 - **No qualifying grid at all** (an AI race without one, a heat race, decision 9): the order source was never `"grid"`, so the view is `null`.
 
 ### 2. The trigger is distance driven since the green, not the lap counter
 
-The review arms on the green edge, the first tick on which `isPreGreen` stops holding in a race (the same edge for standing and rolling starts, #647), when the start-grid view says the player started. Arming needs this diff's own slice to have seen that edge. From the green tick on, the diff accrues the player's forward `LapDistPct` travel, folding the S/F wrap the way `diff/pace-laps.ts` does, and fires once the accrued distance reaches `START_REVIEW_LAP_FRACTION`, **0.65** of a lap. That is the middle of the issue's 60–75 % band, measured from the green rather than from the line: a car at the back of a rolling field or a standing grid behind the line reaches it a little earlier in lap-counter terms, which costs nothing, and the rule needs no assumption about where the grid sits relative to S/F or how `LapCompleted` moves through a formation.
+The diff arms on the green edge, the first tick on which `isPreGreen` stops holding in a race (the same edge for standing and rolling starts, #647), when the start-grid view says the player started. Arming needs this diff's own slice to have seen that edge. From the green tick on, the diff accrues the player's forward `LapDistPct` travel, folding the S/F wrap the way `diff/pace-laps.ts` does, and fires once the accrued distance reaches `START_SETTLED_LAP_FRACTION`, **0.65** of a lap. That is the middle of the issue's 60–75 % band, measured from the green rather than from the line: a car at the back of a rolling field or a standing grid behind the line reaches it a little earlier in lap-counter terms, which costs nothing, and the rule needs no assumption about where the grid sits relative to S/F or how `LapCompleted` moves through a formation.
 
-The review is latched per start: it fires at most once, and once abandoned it stays silent. It is **abandoned** on any tick between the green and the fire point on which:
+The settle is latched per start: it is published at most once, and once abandoned nothing is published for that start. It is **abandoned** on any tick between the green and the fire point on which the measurement stops being valid:
 
 - the player enters pit road or leaves the car (`OnPitRoad`, `IsOnTrack` false, `NotInWorld`), which covers a lap-one tow or reset;
 - the accrued distance jumps by more than 0.05 lap in one tick (the #603 teleport bound), a reset the surface reads missed;
-- a full-course caution is out (`Caution` or `CautionWaving`, the fact the caution diff already keeps, handed in as a value). The caution sequence owns the field from there, and a start verdict spoken over a crash caution would be tone-deaf;
 - the race is post-race (`isPostRace`), for a one-lap race whose leader finishes first.
 
-A pre-green tick after the green (an admin restart of the same session) resets this slice to waiting, and the next green edge arms it again against the grid #1758's step keeps for that start: a new start is a new review. A session change and a disconnect recreate the state. The replay wipe wipes this slice whole; since arming needs the slice to have seen the green edge, a replay glance on lap one means no review rather than a review measured against a broken accrual, whatever the start-grid view's own lifetime is.
+A full-course caution is **not** a reason to abandon. Whether a start verdict should be heard over a caution is speech policy, and policy belongs to the consumer (#1920 rule 2): the event says the start settled whatever the flag, and WI 2's contract refuses it under a caution at fire and at speak time (decision 7). A consumer that counts starts, rather than speaks about them, wants the settle under a caution too.
+
+A pre-green tick after the green (an admin restart of the same session) resets this slice to waiting, and the next green edge arms it again against the grid #1758's step keeps for that start: a new start is a new settle. A session change and a disconnect recreate the state. The replay wipe wipes this slice whole; since arming needs the slice to have seen the green edge, a replay glance on lap one means no event rather than one measured against a broken accrual, whatever the start-grid view's own lifetime is.
 
 ### 3. The net is counted car by car among the starters of the player's class
 
-At the fire point the diff compares two canonical orders, the start-grid view's grid and this tick's live order. For every starter `c` that is not the player, that `classScreenMiss(telemetry.CarIdxClass, playerCarIdx, c, isMultiClass)` lets through on this tick, and that is ranked in both orders:
+At the fire point the diff compares two canonical orders: the grid side is `starterOrder(view)` (`diff/standings.ts`), the start grid restricted to its starters, and the live side is this tick's canonical order. For every car `c` that is not the player, that `classScreenMiss(telemetry.CarIdxClass, playerCarIdx, c, isMultiClass)` lets through on this tick, and that is ranked in both orders (a non-starter reads `0` in `starterOrder`, so it is left out by that alone):
 
 - `c` counts as a place **gained** when it was ahead of the player on the grid and is behind now;
 - it counts as a place **lost** when it was behind on the grid and is ahead now.
 
-`places` is gained minus lost. Comparing two cars' ranks in the overall order gives the same answer as comparing their class positions, because a class position is a projection of that order, so nothing here ranks a car or computes a class position (`race-positions.md`). A car frozen after a lap-one crash (#603) keeps its anchor rank and counts like any other: the player who drove past where it stopped did gain that place, and the live position says so too.
+`places` is gained minus lost. Comparing two cars' ranks in the overall order gives the same answer as comparing their class positions, because a class position is a projection of that order, so nothing here ranks a car or computes a class position (`race-positions.md`). The diff adds no starter, rank or class logic of its own: who started is `starterOrder`'s, the class screen is `classScreenMiss`'s and the starting slots are `startingSlot`'s, all `diff/standings.ts`, the one home of a car's standing against the player (`sim-events-iracing/CLAUDE.md`). A car frozen after a lap-one crash (#603) keeps its anchor rank and counts like any other: the player who drove past where it stopped did gain that place, and the live position says so too.
 
 The player's slots in the payload:
 
@@ -82,23 +108,32 @@ The payload carries `lapsAfterThis`, the full laps after the current one. It is 
 
 The clock's lap estimate is the seconds left divided by the pace of the lap so far: seconds since the green over the accrued fraction. It is unknown when either is missing or not positive. A start lap is slower than racing pace, so this pace undercounts the time side, which only ever moves the verdict towards "the clock binds" and away from saying a count the race will not run.
 
-The shared timed-race-end model, `leader-finish.ts` (#1405), cannot serve here. It predicts the leader's chequered flag from the leader's lap time, and on lap one there is none worth using: `resolveLeaderLapTimeS` answers `null` before the green, and just after it the leader's last lap can be the parade lap, minutes long, which under-counts the clock's laps. So the estimate stays local to `diff/start-review.ts`, documented in its header as a one-off for the first lap that no other consumer should copy; past lap one, `leader-finish.ts` is the model.
+The shared timed-race-end model, `leader-finish.ts` (#1405), cannot serve here. It predicts the leader's chequered flag from the leader's lap time, and on lap one there is none worth using: `resolveLeaderLapTimeS` answers `null` before the green, and just after it the leader's last lap can be the parade lap, minutes long, which under-counts the clock's laps. So the estimate stays local to `diff/start-settled.ts`, documented in its header as a one-off for the first lap that no other consumer should copy; past lap one, `leader-finish.ts` is the model.
 
 The issue's `SessionLapsTotal > 0 && < 32767` test is replaced by the shared sentinel decoding.
 
 ### 5. The bus event: `position.startSettled`
 
-A new catalog entry, a published contract reviewed at `xhigh`, in the `position` namespace beside #943's `position.pittedCarsPassed` and #1756's `position.pitStopSettled`, with the same before and after field names. The translator publishes facts; the grading bands are the catalog's (decision 7), the #1572 split.
+A new catalog entry, a published contract reviewed at `xhigh`, in the `position` namespace. The translator publishes facts; the grading bands are the catalog's (decision 7), the #1572 split.
+
+It introduces the field names `positionBefore` and `classPositionBefore` rather than the catalog's `previousPosition` / `previousClassPosition`. Those name the player's previous **live** position, the one a readout last moved from; these name a **starting slot counted among the starters**, which no live order ever held (a no-show ahead on the grid is not in it), so reusing the older names would claim a fact the field does not carry. The pit-cycle siblings planned beside it (#943's `position.pittedCarsPassed`, #1756's `position.pitStopSettled`, neither on `master` yet) take the same before/after names, whichever lands first; the doc comment says why in one sentence.
 
 ```typescript
 /**
- * The race start has settled (issue #623): the player has driven
- * START_REVIEW_LAP_FRACTION of a lap since the green, in the car and off pit
- * road, with no full-course caution since the green. Published at most once
- * per start. `places` is the net number of places gained since the grid,
- * counted only against cars of the player's class that took the start from the
- * grid (in the world, on the racing surface, on the last tick before the
- * green); negative for places lost. Race sessions with a qualifying grid only.
+ * The race start has settled (issue #623): the player has driven a set
+ * fraction of a lap since the green, in the car and off pit road the whole
+ * way, whatever flag is out. Published at most once per start. `places` is the
+ * net number of places gained since the grid, counted only against cars of the
+ * player's class that took the start from the grid (in the world, on the
+ * racing surface, on the last tick before the green); negative for places
+ * lost. Race sessions with a qualifying grid only.
+ *
+ * `positionBefore` / `classPositionBefore` are starting slots counted among
+ * the starters, not a previous live position, hence not `previousPosition`.
+ * The fraction belongs to the emitting translator, since where a start has
+ * settled depends on that sim's grid and formation (iRacing's:
+ * `START_SETTLED_LAP_FRACTION` in
+ * `sim-events-iracing/src/diff/start-settled.ts`).
  */
 "position.startSettled": SimEvent<
   "position.startSettled",
@@ -128,15 +163,15 @@ It gets an `src/event-names.ts` template in the scenario harness.
 
 ### 6. Translator wiring
 
-- **The diff.** `diff/start-review.ts`, `diffStartReview`, exports `START_REVIEW_EVENTS`. It runs in `handleOrderSteps` as `steps.live("diffStartReview", …)` after #1758's start-grid step and after `diffOvertakes`. It takes as values the start-grid view, the canonical order, `isRaceSession`, `isMultiClass`, the full-course caution value and `now`, and writes its baseline last (#1559). It reads the view during the tick and never keeps it. The view is `null` before any grid tick and on a tick the start-grid step threw (`steps.fallbackValue(…, null)`); an armed review then does nothing that tick. Its row goes into `TICK_ORDER` at that position, and `TRANSLATOR_REPORTER_MAX_KEYS` grows by its step id. Its header documents the first-lap clock estimate as a one-off (decision 4).
-- **The slice.** `startReview: StartReviewState` in `state.ts`, with `createStartReviewState()`: the phase (`"waiting" | "armed" | "done"`), the green's `SessionTime`, the accrued distance and the last `LapDistPct`. It holds no grid and no starters, which are #1758's. Wiped whole at the replay wipe; a Telemetry Snapshot shows it under `raw.state.startReview`.
-- **Logging.** One info line when the review is published and one when it is abandoned (`Start review abandoned`), the reason and the numbers at debug, because a callout that fires once per race is only explained afterwards by the production log (the #1284 lesson).
+- **The diff.** `diff/start-settled.ts`, `diffStartSettled`, exports `START_SETTLED_EVENTS` and `START_SETTLED_LAP_FRACTION`. It runs in `handleOrderSteps` as `steps.live("diffStartSettled", …)` after #1758's start-grid step and after `diffOvertakes`. It takes as values the start-grid view, the canonical order, `isRaceSession`, `isMultiClass` and `now`, and writes its baseline last (#1559). It reads the view during the tick and never keeps it. The view is `null` before any grid tick and on a tick the start-grid step threw (`steps.fallbackValue(…, null)`); an armed settle then does nothing that tick. Its row goes into `TICK_ORDER` at that position, and `TRANSLATOR_REPORTER_MAX_KEYS` grows by its step id. Its header documents the first-lap clock estimate as a one-off (decision 4).
+- **The slice.** `startSettled: StartSettledState` in `state.ts`, with `createStartSettledState()`: the phase (`"waiting" | "armed" | "done"`), the green's `SessionTime`, the accrued distance and the last `LapDistPct`. It holds no grid and no starters, which are #1758's. Wiped whole at the replay wipe; a Telemetry Snapshot shows it under `raw.state.startSettled`.
+- **Logging.** One info line when the event is published (`Start settled`) and one when it is abandoned (`Start settle abandoned`), the reason and the numbers at debug, because a callout that fires once per race is only explained afterwards by the production log (the #1284 lesson).
 
 ### 7. The audio contract
 
 One contract, `pit-crew.race-start-review`, in `race-start.ts` beside the brief:
 
-- **Trigger.** `when: { event: "position.startSettled", where }`, admitting the event when the race is not finished for the player (`getRaceFinishedFired`), the player is in the car and off pit road (`playerOnPitRoadOrOutOfCar` on the latest tick, #1722) and no full-course caution is out (`getUnderFullCourseCaution`).
+- **Trigger.** `when: { event: "position.startSettled", where }`, admitting the event when the race is not finished for the player (`getRaceFinishedFired`), the player is in the car and off pit road (`playerOnPitRoadOrOutOfCar` on the latest tick, #1722) and no full-course caution is out (`getUnderFullCourseCaution`). This is the one place the caution policy lives: the event itself is published under a caution (decision 2), and a fire under one is refused, not queued.
 - **`speakGate`.** `buildPositionReadoutSpeakGate` with `window: () => "stamp"` (from #1861) and the caution as a further refusal: it re-asks pit road and the caution at speak time, never refuses on the window, and stamps it with the position the fire's stash holds: the number `positionReadout.number` wrote, or 1 from the grade on `heldLead`, so an overtake or lap readout in the next 20 s defers to this line.
 - **Scheduling.**
   - `weight: WEIGHT.NORMAL`, above the CHATTER position readouts, so a review waiting beside a lap-one overtake readout plays first and its stamp then refuses the readout.
@@ -144,7 +179,7 @@ One contract, `pit-crew.race-start-review`, in `race-start.ts` beside the brief:
   - `maxQueueWaitMs: 20_000`. The verdict stays true while it waits because it is re-graded at speak time (below), and the gate re-checks pit road and the caution; the #943 and caution-call precedent.
   - `dropWhenCut: true`, the start briefs' reason (#1681): a one-off summary cut by a spotter call is not replayed whole to a driver who half-heard it at the busiest moment. A review waiting its turn still plays.
   - `family: "race-start"`, the namespace #568 reserved for race-only openers. The brief has long finished by lap one, so the shared family preempts nothing in practice.
-  - `endsOn: POSITION_READOUT_ENDS_ON`. The trigger's stage (`diffStartReview`, in the order steps) runs after `diffPitLane`, so the pair takes an entry in `ends-on-order.test.ts`'s `TRIGGER_AFTER_END_EXEMPTIONS` (trigger stage `diffStartReview`, end stage `diffPitLane`), proved by a `start-review.test.ts` case: the diff publishes nothing on a tick `OnPitRoad` reads true, because it abandons on that tick.
+  - `endsOn: POSITION_READOUT_ENDS_ON`. The trigger's stage (`diffStartSettled`, in the order steps) runs after `diffPitLane`, so the pair takes an entry in `ends-on-order.test.ts`'s `TRIGGER_AFTER_END_EXEMPTIONS` (trigger stage `diffStartSettled`, end stage `diffPitLane`), proved by a `start-settled.test.ts` case: the diff publishes nothing on a tick `OnPitRoad` reads true, because it abandons on that tick.
   - No `cooldown` and no `supersedeGroup` beyond the default: the translator's latch is what makes it once per start.
 
 **Re-graded at speak time.** The fire carries the emit-time net and position; the grade is read when the line is spoken, as `places − (liveEffective − emitEffective)`, with the live effective position from `getLivePosition` in the payload's projection, and the payload's own net when the live read is unknown. So a review that waited while the driver lost two more places is graded on what the driver now hears in the readout, and the two can never contradict each other. That is the house rule that the freshness of the words comes from resolvers reading live state.
@@ -228,7 +263,8 @@ That is 29 clips per voice. Where a Short callouts line is the Default text exac
 
 - **Practice, qualifying, warmups.** The diff runs only where `isRaceSession` holds.
 - **Heat and consolation races.** The canonical order serves the grid only on the exact `"Race"` session type (`resolveCanonicalOrder`, `race-positions.md`), so a heat race has no start grid and the review never arms. Widening that is a change to the canonical order for every consumer, not this feature's (Out of scope).
-- **A full-course caution before the fire point, a lap-one pit stop, tow or reset**: abandoned (decision 2).
+- **A lap-one pit stop, tow or reset**: the settle is abandoned (decision 2).
+- **A full-course caution at the fire point or at speak time**: the event is published, and the contract refuses it (decision 7). A caution that came and went before the fire point does not silence it.
 
 ### 10. Opt-in
 
@@ -272,7 +308,7 @@ The capture that settles the first two is a `pnpm telemetry-watch` recording of 
 
 ## Decided by Niklas
 
-Niklas answered questions 2 to 6 on 2026-11-30 and took every recommendation. Question 1, the wording of each line, is settled at the lead's audio-text approval, before any clip is cut.
+Niklas answered questions 2 to 6 on 2026-11-30 and took every recommendation. Question 1, the wording of each line, is settled at WI 2's audio-text approval, before any clip is cut.
 
 1. **The wording of every line in both voices (decision 8).** Recommendation: approve the table as drafted; the Default lines are full sentences with an encouraging turn on the poor bands, the Short callouts lines the fact itself.
 2. **Should the line say how many places, as the issue's "we're up two"?** Recommendation: no. The grade plus "We're currently P8" states the fact without a new count clip group, and matches the shape Niklas chose for #943 and #1756.
@@ -283,21 +319,29 @@ Niklas answered questions 2 to 6 on 2026-11-30 and took every recommendation. Qu
 
 ## Affected artifacts
 
+### WI 1, the start-settled event
+
 - `@iracedeck/event-bus`: `position.startSettled` and its doc comment (`xhigh` review).
 - `@iracedeck/sim-events-iracing`:
-  - `diff/start-review.ts` (new, its header documenting the first-lap clock estimate) and its tests;
-  - `state.ts` (the `startReview` slice), `translator.ts` (`handleOrderSteps` hands it the start-grid view), `tick-order.ts` and `tick-order.test.ts`, `TRANSLATOR_REPORTER_MAX_KEYS`;
+  - `diff/start-settled.ts` (new, its header documenting the first-lap clock estimate) and its tests, including the case that proves nothing is published on a tick `OnPitRoad` turns true, which WI 2's `ends-on-order.test.ts` exemption cites;
+  - `state.ts` (the `startSettled` slice), `translator.ts` (`handleOrderSteps` hands it the start-grid view), `tick-order.ts` and `tick-order.test.ts`, `TRANSLATOR_REPORTER_MAX_KEYS`;
   - its `CLAUDE.md` if the step list it keeps names the order steps.
+- `@iracedeck/scenario-harness`: the `src/event-names.ts` template for `position.startSettled`, which its compile-time completeness check requires with any new bus event.
+- Rules: `race-positions.md` "Current consumers" gains the start-settled diff (`diff/start-settled.ts`: the per-car count over `starterOrder` and the live order); `sim-events-iracing/CLAUDE.md`'s start-grid entry, which says the start review "is to read it the same way", names the start-settled diff instead.
+- No changelog fragment, no website page: nothing a user sees changes.
+
+### WI 2, the start review callout
+
 - `@iracedeck/audio-scenarios`:
   - `race-start.ts` (the contract, the vocabulary, `START_REVIEW_BANDS`, `START_REVIEW_COUNTED_LAPS_MAX`, the clip sources);
   - `index.ts` (`SCENARIO_ID_TO_RACE_START_ID`), `CATALOG_FLOOR` in `bundled-scripts.test.ts`, `register-pit-crew.test.ts`, `callout-settings-coverage.test.ts`.
 - `@iracedeck/callout-settings`: `families/race-start.ts`, the Race group's description in `pi-groups.ts`.
 - `@iracedeck/settings`: the appended row in `__fixtures__/callout-settings-baseline.json` and its pin.
 - `@iracedeck/audio-assets`: the `start-review` group and script entries in both configs, the `start-review-tail` fragment, the regenerated `callouts.json`, clips after Niklas approves the text and hears them on a review page, both packs' `minPluginVersion` and versions, pack records and catalog entries.
-- `@iracedeck/race-engineer-wiring`: the `ends-on-order.test.ts` exemption.
-- `@iracedeck/scenario-harness`: the `src/event-names.ts` template and one shortcut per band under Race, wrapped in `inCarOnTrack` (`position-pit-road-shortcuts.test.ts`), including a poor start with 19 laps after this one and one in a timed race.
-- Website: a Start review section on the Pit Crew page (`docs/actions/audio-voice/pit-crew.md`) and its voice-coverage list, the regenerated pack reference, a `Features` changelog fragment.
-- Rules: a `race-engineer-callout-examples.md` entry; `race-positions.md` "Current consumers" gains the start review (the per-car count over #1758's start grid and the live order).
+- `@iracedeck/race-engineer-wiring`: the `ends-on-order.test.ts` exemption, citing WI 1's diff test.
+- `@iracedeck/scenario-harness`: one shortcut per band under Race, wrapped in `inCarOnTrack` (`position-pit-road-shortcuts.test.ts`), including a poor start with 19 laps after this one and one in a timed race.
+- Website: a Start review section on the Pit Crew page (`docs/actions/audio-voice/pit-crew.md`) and its voice-coverage list, the regenerated pack reference, the feature's one `Features` changelog fragment.
+- Rules: an entry file `docs/race-engineer-callout-examples/623-<slug>.md` and its line in the `race-engineer-callout-examples.md` index (the #1745 layout).
 
 ## Out of scope
 
@@ -309,32 +353,40 @@ Niklas answered questions 2 to 6 on 2026-11-30 and took every recommendation. Qu
 - Holding or summarising lap-one overtake calls.
 - A spoken count of places, and line variants beyond `-01`.
 - A review of a restart after a caution.
+- A feature flag: WI 2 is a complete slice, and WI 1 changes nothing a user sees.
 
 ## Testing
 
-- **Unit, the diff** (`start-review.test.ts`, called directly with explicit `now` and a hand-built start-grid view):
+WI 1 is verified by agents, with no hand test: the diff, state and order units below, the harness template firing the event in the scenario harness, and the replay fixture once the capture exists. WI 2 carries the audio units, the review page and Niklas's one manual test, which exercises WI 1's diff end to end in the sim.
+
+### WI 1
+
+- **Unit, the diff** (`start-settled.test.ts`, called directly with explicit `now` and a hand-built start-grid view):
   - a standing start and a rolling start each publish once at 0.65 lap from the green, with the S/F wrap folded and the latch holding through the rest of the race;
   - `places` for a clean pass of two cars, a held position, two places lost;
   - cars the view leaves out of the starters (two no-shows ahead on the grid, a pit-lane starter) are not counted, and `positionBefore` / `classPositionBefore` are `startingSlot`'s `overall` / `class`;
   - a multi-class field counts only the cars `classScreenMiss` lets through;
   - a car frozen after a lap-one crash that the player drives past counts as gained;
   - a `null` view, or one for which `startingSlot` is `null` (the player not a starter), never arms, nor does a player out of the car on the green tick; a tick with a `null` view does nothing;
-  - pit road, leaving the car, a teleport and a full-course caution before the fire point each abandon it for good; a pre-green tick after the green resets it and the next green arms it again;
+  - pit road, leaving the car and a teleport each abandon it for good; a full-course caution before the fire point does not, and the event is published under it; a pre-green tick after the green resets it and the next green arms it again;
   - `lapsAfterThis`: the lap side in a pure lap race; `null` with no lap cap; `null` in a dual-limit race whose clock estimate binds or cannot be made (no accrued distance yet); the lap side in a dual-limit race whose lap cap binds;
   - nothing is published on a tick `OnPitRoad` turns true (the exemption's proof);
   - a replay wipe on lap one leaves it silent, even with the start-grid view intact.
-- **Unit, state and order:** the slice guard passes with the new slice; `tick-order.test.ts` sees `position.startSettled` on the `diffStartReview` row; the source check counts the new step id.
+- **Unit, state and order:** the slice guard passes with the new slice; `tick-order.test.ts` sees `position.startSettled` on the `diffStartSettled` row; the source check counts the new step id.
+- **Replay fixture:** once the capture above exists, a fixture test replays it through the translator and asserts one `position.startSettled` with the no-show and the pit-lane starter left out of the count. Whichever Work Item is open when the capture arrives adds it; it is not a gate on either.
+
+### WI 2
+
 - **Unit, audio:**
   - each band's line for nets +6, +3, +1, 0, −1 and −4, and `heldLead` for a held pole;
   - a waiting fire re-graded at speak time after the live position moved, and the payload's net when the live read is unknown;
   - the tail: a count at 19 laps, "plenty" at 40 laps and with `lapsAfterThis: null`, and no tail on a good start;
-  - refused on pit road, out of the car, under a caution and after the race finished, at fire and at speak time;
+  - refused on pit road, out of the car, under a full-course caution and after the race finished, at fire and at speak time; a fire under a caution is refused, not queued;
   - it stamps the window, so a lap readout 5 s later is refused, and a readout spoken 5 s before does not refuse it;
   - a held pole stamps 1, so a lap readout 5 s later is refused;
   - dropped by `pitLane.entered` while waiting, dropped when cut;
   - the opt-in silences it;
   - `bundled-scripts.test.ts` passes with the raised `CATALOG_FLOOR` for both voices, and the `draws` of `startReview.lapsToFix` match the constant.
-- **Replay fixture:** once the capture above exists, a fixture test replays it through the translator and asserts one `position.startSettled` with the no-show and the pit-lane starter left out of the count.
 - **Harness, Niklas:** every band's shortcut plays its line in both voices on the review page before clips are committed.
 - **Manual (Stream Deck, AI race), Niklas:**
   - a standing start and a rolling start, gaining and losing places: one line about two thirds round the first lap, the grade matching what happened and the position matching the display;
