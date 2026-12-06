@@ -25,14 +25,14 @@ It holds, as `specs-and-plans.md` *An epic's spec* lists: the goal, what users a
 
 ## 2. Propose the Work Items
 
-Send them to the PO together, but one `#<epic> propose-issue: <title>` per Work Item, so each gets its own `Proposed follow-up:` record and outcome comment on the epic (the PO's record holds one issue per title), and after a resume only the ones still unanswered go back to Niklas. Each is drafted in the shape of the `file-issue` skill's step 1 (title, labels, the whole body, the matches its search found, the spec verdict), the body naming its epic and its kind. A Work Item's spec verdict is "covered by the epic spec" unless it decides something the epic's spec does not. Niklas approves them through the PO, and the PO files each as a sub-issue of the epic and tells you the numbers. With a flag, the clean-up Work Item is among them.
+Send them to the PO together, but one `#<epic> propose-issue: <title>` per Work Item, so each gets its own `Proposed follow-up:` record and outcome comment on the epic (the PO's record holds one issue per title). Each is drafted in the shape of the `file-issue` skill's step 1 (title, labels, the whole body, the matches its search found, the spec verdict), the body naming its epic and its kind. A Work Item's spec verdict is "covered by the epic spec" unless it decides something the epic's spec does not. Niklas approves them through the PO, and the PO files each as a sub-issue of the epic and tells you the numbers. With a flag, the clean-up Work Item is among them.
 
 ## 3. Run the Work Items
 
 - **Relay.** Each Work Item lead sends you its reports with `SendMessage`. Pass each to the PO at once, its first line unchanged (`#<wi> <state>: …`, the Work Item's number), adding only what the PO needs from the epic's side. Relay `waiting-prompt` and `red-run` before anything else.
 - **Answer what is yours.** A technical question about the epic's design (an interface, the order, who writes the fragment) you decide, taking the thorough option, and send an `amend-spec` when the answer changes the epic spec. A product question goes to the PO as `question`; a Work Item's own `amend-spec` you relay.
 - **Pass the PO's messages on.** A sibling merged and a lead should rebase, Niklas's verdict on a test, his answer to a question: they come to you, and you send each to the Work Item lead it is for, at the session its reports come from. Work Item leads never message each other; anything one needs from a sibling goes through you.
-- **Carry the flagged slices to the whole-feature test.** A flagged slice gets no hand test of its own, so its lead records the user-visible steps its `qa` named (what a tester would see once the flag is on) as a comment on its own issue that starts `Flag-on test steps:` — on GitHub, where you and any replacement of you find them, never in a scratchpad. Before the Work Item that turns the flag on writes its script, read that comment on every flagged slice and send them all to its lead, which puts them in its manual-test script, so the one card Niklas tests covers every slice.
+- **Carry the flagged slices to the whole-feature test.** A flagged slice gets no hand test of its own, so its lead sends you, with its `ready-to-test` report, the user-visible steps its `qa` named (what a tester would see once the flag is on). Before the Work Item that turns the flag on writes its script, send every flagged slice's steps to its lead, which puts them in its manual-test script, so the one card Niklas tests covers every slice.
 - **Watch the seams.** When an interface's Work Item merges, tell the Work Item leads that consume it. When two running Work Items turn out to touch the same files, settle who changes what, or which waits, before either commits further.
 
 ## 4. Follow-ups
@@ -47,4 +47,4 @@ When the last Work Item of the feature has merged (a flag's clean-up Work Item e
 2. Close the epic: `gh issue close <epic> --reason completed --comment "<the Work Items that shipped it, and the clean-up Work Item if any>"`. Leave its board card where it is: which lane a closed epic's card takes is undecided (the design record's *Out of scope*), so never move it, to `Dropped` or anywhere else.
 3. Report `#<epic> done` with the phased token table for your session and its subagents.
 
-The clean-up Work Item is then worked as a single issue: once the epic lead is gone, its lead reports to the PO.
+The clean-up Work Item is then worked as a single issue, its lead reporting to the PO.
