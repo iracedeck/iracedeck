@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@fastify/static": "11.0.0",
-    "@fastify/websocket": "11.3.7",
+    "@fastify/websocket": "11.3.8",
     "@iracedeck/audio-assets": "workspace:*",
     "@iracedeck/audio-native": "workspace:*",
     "@iracedeck/audio-scenarios": "workspace:*",
