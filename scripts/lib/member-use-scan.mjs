@@ -48,7 +48,7 @@
  * Which files are tests is decided by the same `<name>.<kind>.<ext>` shapes
  * `eslint.config.js`'s `tests()` builds; see {@link TEST_KINDS}.
  */
-import { globSync, readFileSync } from "node:fs";
+import { globSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 
@@ -109,8 +109,12 @@ const REFLECTIVE_READS = new Set([
   "Object.getOwnPropertyDescriptor",
 ]);
 
-/** `Reflect.get` for a `Reflect.get(…)` call's callee, or null for any other shape. */
-function reflectiveReadName(callee) {
+/**
+ * `Reflect.get` for a `Reflect.get(…)` call's callee, parenthesised or not
+ * (`(Reflect.get)(…)` reads the same member), or null for any other shape.
+ */
+function reflectiveReadName(node) {
+  const callee = ts.skipParentheses(node);
   if (!ts.isPropertyAccessExpression(callee) || !ts.isIdentifier(callee.expression)) return null;
   const name = `${callee.expression.text}.${callee.name.text}`;
 
@@ -253,6 +257,8 @@ export function scanSource(fileName, text, names) {
  * The non-test script sources under `<root>/packages/*\/src`, repo-relative with
  * `/` separators, sorted. Read from the file system rather than from git, so a
  * file not yet tracked is held too, and a planted fixture tree needs no repository.
+ * Files only: a directory whose name matches (`fixtures.ts/`) is not a source,
+ * though the files inside it are.
  *
  * @param {string} root
  * @returns {string[]}
@@ -262,7 +268,7 @@ export function scannedSources(root) {
 
   return globSync(patterns, { cwd: root })
     .map((file) => file.split(path.sep).join("/"))
-    .filter((file) => !isTestFile(file))
+    .filter((file) => !isTestFile(file) && statSync(path.join(root, file)).isFile())
     .sort();
 }
 
@@ -302,16 +308,25 @@ export function formatUse({ file, line, name, shape }) {
  * The test-file shapes `eslint.config.js` declares, read from its syntax tree:
  * the `SCRIPT_EXTENSIONS` array, and every kind passed to a `tests(stem, kinds)`
  * call. What {@link TEST_KINDS} and {@link SCRIPT_EXTENSIONS} are compared to.
+ * Only an array of string literals is read: a `SCRIPT_EXTENSIONS` holding
+ * anything else (a spread, a name) reads as `null`, and a `tests()` call whose
+ * kinds are not such an array is listed in `unresolved` by line, so a list
+ * ESLint receives in full can never be compared in part.
  *
  * @param {string} text The config's source.
- * @returns {{ extensions: string[] | null, kinds: string[] }}
+ * @returns {{ extensions: string[] | null, kinds: string[], unresolved: string[] }}
  */
 export function eslintTestShapes(text) {
   const sourceFile = ts.createSourceFile("eslint.config.js", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
-  const strings = (node) =>
-    node && ts.isArrayLiteralExpression(node) ? node.elements.map(literalName).filter((s) => s !== null) : null;
+  const strings = (node) => {
+    if (!node || !ts.isArrayLiteralExpression(node)) return null;
+    const names = node.elements.map(literalName);
+
+    return names.every((name) => name !== null) ? names : null;
+  };
   let extensions = null;
   const kinds = new Set();
+  const unresolved = [];
   const visit = (node) => {
     if (
       ts.isVariableDeclaration(node) &&
@@ -322,11 +337,17 @@ export function eslintTestShapes(text) {
       extensions = strings(node.initializer);
     }
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "tests") {
-      for (const kind of strings(node.arguments[1]) ?? []) kinds.add(kind);
+      const listed = strings(node.arguments[1]);
+      if (listed === null) {
+        const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
+        unresolved.push(`tests() at line ${line + 1}: its kinds are not an inline array of string literals`);
+      } else {
+        for (const kind of listed) kinds.add(kind);
+      }
     }
     ts.forEachChild(node, visit);
   };
   visit(sourceFile);
 
-  return { extensions, kinds: [...kinds].sort() };
+  return { extensions, kinds: [...kinds].sort(), unresolved };
 }

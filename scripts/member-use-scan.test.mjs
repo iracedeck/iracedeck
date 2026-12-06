@@ -8,12 +8,14 @@
  * `deck-image-funnel.test.mjs`, `persisted-file-funnel.test.mjs` and
  * `settings-write-funnel.test.mjs`.
  */
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
   eslintTestShapes,
+  findMemberUses,
   formatUse,
   isTestFile,
   scanSource,
@@ -28,6 +30,29 @@ describe("member-use-scan — the test-file shapes", () => {
     const shapes = eslintTestShapes(readFileSync(path.join(ROOT, "eslint.config.js"), "utf-8"));
     expect(shapes.extensions, "eslint.config.js's SCRIPT_EXTENSIONS").toEqual([...SCRIPT_EXTENSIONS]);
     expect(shapes.kinds, "the kinds eslint.config.js passes to tests()").toEqual([...TEST_KINDS].sort());
+    expect(shapes.unresolved, "tests() calls whose kinds cannot be read").toEqual([]);
+  });
+
+  it("reads a list it cannot resolve as unresolved, never as the literals it holds (#1927)", () => {
+    const config = [
+      "const EXTRA = ['ts'];",
+      "const SCRIPT_EXTENSIONS = ['mts', ...EXTRA];",
+      "const tests = (stem, kinds) => kinds;",
+      "const extraKinds = ['spec'];",
+      "export default [",
+      "  tests('src/**/*', ['test', ...extraKinds]),",
+      "  tests('lib/*', extraKinds),",
+      "  tests('scripts/*', ['test-util']),",
+      "];",
+      "",
+    ].join("\n");
+    const shapes = eslintTestShapes(config);
+    expect(shapes.extensions).toBeNull();
+    expect(shapes.kinds).toEqual(["test-util"]);
+    expect(shapes.unresolved).toEqual([
+      "tests() at line 6: its kinds are not an inline array of string literals",
+      "tests() at line 7: its kinds are not an inline array of string literals",
+    ]);
   });
 
   it("reads a drifted config as drifted, so the mirror check can fail", () => {
@@ -97,5 +122,32 @@ describe("member-use-scan — scanSource's names", () => {
     expect(formatUse({ file: "packages/a/src/b.ts", line: 7, name: "setSettings", shape: "access" })).toBe(
       "packages/a/src/b.ts:7 setSettings (access)",
     );
+  });
+});
+
+describe("member-use-scan — shapes the guards share (#1927)", () => {
+  it("reads a parenthesised reflective callee as the plain one", () => {
+    const text = ['export const a = (ctx: any) => (Reflect.get)(ctx, "setSettings");', ""].join("\n");
+
+    expect(scanSource("x.ts", text, ["setSettings"])).toEqual([{ line: 1, name: "setSettings", shape: "reflection" }]);
+  });
+
+  it("skips a directory named like a source and scans the files inside it", () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "member-use-scan-"));
+    try {
+      mkdirSync(path.join(root, "packages/demo/src/fixtures.ts"), { recursive: true });
+      writeFileSync(
+        path.join(root, "packages/demo/src/fixtures.ts/inner.ts"),
+        "export const f = (c: any) => c.setSettings;\n",
+      );
+      writeFileSync(path.join(root, "packages/demo/src/a.ts"), "export const a = 1;\n");
+
+      const result = findMemberUses(root, ["setSettings"], () => false);
+
+      expect(result.files).toEqual(["packages/demo/src/a.ts", "packages/demo/src/fixtures.ts/inner.ts"]);
+      expect(result.bypasses.map(formatUse)).toEqual(["packages/demo/src/fixtures.ts/inner.ts:1 setSettings (access)"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
