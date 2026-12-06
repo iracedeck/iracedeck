@@ -690,6 +690,8 @@ describe("ContextSettings", () => {
       ["an equal array", { tires: [1, 2] }, { tires: [1, 2], more: true }],
       ["an equal nested array", { dial: { list: ["a"] } }, { dial: { list: ["a"] } }],
       ["an unchanged result", { a: 1, dial: {} }, { a: 1, dial: {} }],
+      ["an add over a key held as undefined, which counts as absent (#1927)", { a: 1, b: undefined }, { a: 1, b: "x" }],
+      ["a key held as undefined, dropped", { a: 1, dial: { b: undefined } }, { a: 1, dial: {} }],
     ])("passes %s", (_case, current, next) => {
       expect(firstAddOnlyViolation(current, next)).toBeUndefined();
     });
@@ -765,6 +767,8 @@ describe("ContextSettings", () => {
           ["dial.mode"],
           "dial.mode",
         ],
+        ["a declared path's null swapped for an empty string", { a: null }, { a: "" }, ["a"], "a"],
+        ["a declared path's empty string swapped for null", { a: "" }, { a: null }, ["a"], "a"],
       ])("names %s", (_case, current, next, fills, path) => {
         expect(firstAddOnlyViolation(current as Settings, next as Settings, fills)).toBe(path);
       });

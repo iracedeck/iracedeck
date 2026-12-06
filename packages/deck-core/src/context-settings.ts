@@ -133,8 +133,8 @@ export type FirstAppearanceFields = {
 export type SeedOptions = {
   /**
    * Dotted key paths (`addedWithVersion`, `dial.mode`) at which the seed may
-   * replace a current value of exactly `null` or `""`, the one exemption from
-   * the add-only check. Every other value, a declared path's included, must be
+   * replace a current value of exactly `null` or `""` with a set one (neither of
+   * those nor `undefined`), the one exemption from the add-only check. Every other value, a declared path's included, must be
    * unchanged, and a declared path exempts neither its parents nor its
    * siblings. Declare a path only where every reader of that key already
    * treats `null` and `""` as unset: the stamp's own test does for
@@ -198,7 +198,8 @@ function definedKeys(settings: Readonly<Record<string, unknown>>): string[] {
 
 /**
  * The add-only check a seed's result must pass (#1794): `next` must be a deep
- * superset of `current`, every existing key present with its value unchanged.
+ * superset of `current`, every existing key present with its value unchanged;
+ * a key whose value is `undefined` counts as absent, as it is once serialised.
  * Plain objects are compared key by key, recursively, so a seed may add
  * `dial.setting` to a stored `dial`; any other value (an array, a primitive)
  * must be deeply equal. Returns the first key path, dot-joined from the top
@@ -206,8 +207,10 @@ function definedKeys(settings: Readonly<Record<string, unknown>>): string[] {
  * only adds.
  *
  * The one exemption is `fills` ({@link SeedOptions.fills}): at a path listed
- * there, a current value of exactly `null` or `""` may be replaced by any
- * value, though not dropped nor set to `undefined`. A path is matched by its
+ * there, a current value of exactly `null` or `""` may be replaced by a set
+ * value, though not dropped, nor set to `undefined` or the other unset value:
+ * two seeds filling one path could otherwise swap `null` and `""` on every
+ * echo. A path is matched by its
  * segments, so a top-level key whose own name contains a dot is never taken
  * for a nested one. A listed path holding any other value is checked as every
  * path is, and listing a path exempts neither its parents nor its siblings.
@@ -233,7 +236,7 @@ function segmentsKey(segments: readonly string[]): string {
   return JSON.stringify(segments);
 }
 
-/** Whether `value` is one a declared fill path may replace: exactly `null` or `""`. */
+/** Whether `value` is unset at a declared fill path: exactly `null` or `""`, the two a fill replaces. */
 function isFillable(value: unknown): boolean {
   return value === null || value === "";
 }
@@ -245,7 +248,7 @@ function addOnlyViolationAt(
   fills: ReadonlySet<string>,
   path: readonly string[],
 ): string | undefined {
-  for (const key of Object.keys(current)) {
+  for (const key of definedKeys(current)) {
     const segments = [...path, key];
     const keyPath = segments.join(".");
 
@@ -254,8 +257,8 @@ function addOnlyViolationAt(
     const before = current[key];
     const after = next[key];
 
-    // A fill replaces the empty value with one; `undefined` would drop the key once serialised.
-    if (fills.has(segmentsKey(segments)) && isFillable(before) && after !== undefined) continue;
+    // A fill replaces an unset value with a set one; `undefined` would drop the key once serialised.
+    if (fills.has(segmentsKey(segments)) && isFillable(before) && after !== undefined && !isFillable(after)) continue;
 
     if (isSettingsObject(before) && isSettingsObject(after)) {
       const nested = addOnlyViolationAt(before, after, fills, segments);
