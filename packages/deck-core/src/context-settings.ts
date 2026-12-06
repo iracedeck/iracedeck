@@ -165,7 +165,13 @@ function settingsOf(ev: IDeckEvent<unknown>): Record<string, unknown> {
   return deliveredSettings(ev.payload.settings);
 }
 
-/** Deep equality over settings values: plain objects key by key, arrays element by element, the rest by `Object.is`. */
+/**
+ * Deep equality over settings values: plain objects key by key, arrays
+ * element by element, the rest by `Object.is`. A key whose value is
+ * `undefined` counts as absent, as it is once the settings are serialised,
+ * so a seed that adds only such a key adds nothing and cannot start a write
+ * the host's echo would undo and the held seed redo.
+ */
 function settingsValuesEqual(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
 
@@ -180,12 +186,14 @@ function settingsValuesEqual(a: unknown, b: unknown): boolean {
 
   if (!isSettingsObject(a) || !isSettingsObject(b)) return false;
 
-  const keys = Object.keys(a);
+  const keys = definedKeys(a);
 
-  return (
-    keys.length === Object.keys(b).length &&
-    keys.every((key) => Object.prototype.hasOwnProperty.call(b, key) && settingsValuesEqual(a[key], b[key]))
-  );
+  return keys.length === definedKeys(b).length && keys.every((key) => settingsValuesEqual(a[key], b[key]));
+}
+
+/** The keys of `settings` whose value is not `undefined`. */
+function definedKeys(settings: Readonly<Record<string, unknown>>): string[] {
+  return Object.keys(settings).filter((key) => settings[key] !== undefined);
 }
 
 /**

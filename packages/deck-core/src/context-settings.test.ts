@@ -1102,6 +1102,43 @@ describe("ContextSettings", () => {
         ).resolves.toBe(false);
         expect(setSettings).not.toHaveBeenCalled();
       });
+
+      it("writes nothing for a result that adds only undefined values, which serialise to nothing (#1927)", async () => {
+        const settings = new ContextSettings();
+        const { action, setSettings } = fakeAction("ctx");
+
+        settings.appear(event(action, { mode: "a", dial: { mode: "x" } }));
+
+        await expect(
+          settings.seed(event(action, {}), (s) => ({
+            ...s,
+            hint: undefined,
+            dial: { ...(s.dial as Settings), extra: undefined },
+          })),
+        ).resolves.toBe(false);
+        expect(setSettings).not.toHaveBeenCalled();
+
+        // Re-offered after an echo of the record, it still writes nothing: no write-and-echo loop.
+        await settings.receive(event(action, { mode: "a", dial: { mode: "x" } }));
+        expect(setSettings).not.toHaveBeenCalled();
+      });
+
+      it("writes a defined addition beside an undefined one, then nothing once the echo lands (#1927)", async () => {
+        const settings = new ContextSettings();
+        const { action, setSettings } = fakeAction("ctx");
+
+        settings.appear(event(action, { mode: "a" }));
+
+        await expect(
+          settings.seed(event(action, {}), (s) =>
+            s.added === undefined ? { ...s, added: 1, hint: undefined } : undefined,
+          ),
+        ).resolves.toBe(true);
+        expect(setSettings).toHaveBeenCalledOnce();
+
+        await settings.receive(event(action, { mode: "a", added: 1 }));
+        expect(setSettings).toHaveBeenCalledOnce();
+      });
     });
 
     describe("the hold's appearance (#1824 applied to #1794)", () => {
