@@ -1,6 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
+import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
 import { COCKPIT_MISC_GLOBAL_KEYS, CockpitMisc, CockpitMiscSettings, generateCockpitMiscSvg } from "./cockpit-misc.js";
 
 const { mockTapBinding } = vi.hoisted(() => ({
@@ -38,7 +40,7 @@ vi.mock("@iracedeck/icons/cockpit-misc/in-lap-mode.svg", () => ({
   default: '<svg xmlns="http://www.w3.org/2000/svg">in-lap-mode {{mainLabel}} {{subLabel}}</svg>',
 }));
 
-vi.mock("@iracedeck/deck-core", () => ({
+vi.mock("@iracedeck/deck-core", async () => ({
   CommonSettings: {
     extend: (_fields: unknown) => {
       // Return a mock Zod-like schema
@@ -52,7 +54,11 @@ vi.mock("@iracedeck/deck-core", () => ({
     parse: (data: Record<string, unknown>) => ({ ...data }),
     safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
   },
-  ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+  // The settings half is the shared fake base, on the REAL ContextSettings
+  // (#1761, #1794): the action reads its context's settings from the record.
+  ConnectionStateAwareAction: class MockConnectionStateAwareAction
+    extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+  {
     setDialImage = passThroughDialFunnel().setDialImage;
     setDialNameCard = passThroughDialFunnel().setDialNameCard;
     logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -64,9 +70,6 @@ vi.mock("@iracedeck/deck-core", () => ({
     holdBinding = vi.fn().mockResolvedValue(undefined);
     releaseBinding = vi.fn().mockResolvedValue(undefined);
     isBindingMissing = vi.fn(() => false);
-    async onWillAppear() {}
-    async onDidReceiveSettings() {}
-    async onWillDisappear() {}
   },
   formatKeyBinding: vi.fn((b: { key: string; modifiers: string[] }) => {
     if (b.modifiers?.length) {
@@ -482,4 +485,37 @@ describe("CockpitMisc", () => {
   // `dial` settings root (#805); it is covered end-to-end through the real action
   // in cockpit-misc-dial-surface.test.ts (rotation, press/touch gestures,
   // telemetry readback, legacy migration, subscription lifecycle).
+});
+
+// #1794 WI 2: a keypad key writes nothing of its own; the action draws from the
+// record after the base's writes. Each case runs over a host whose sends settle
+// at once and one whose sends settle only when released.
+describe("settings writes onto the newest record (#1928)", () => {
+  const STAMP = "3.10.0";
+
+  afterEach(() => {
+    ContextSettingsActionBase.stampVersion = undefined;
+  });
+
+  describe.each([
+    ["settle at once", false],
+    ["settle only when released", true],
+  ] as const)("over a host whose sends %s", (_case, holdSends) => {
+    it("keeps the stamp and a PI change made during the appear, and draws the change", async () => {
+      ContextSettingsActionBase.stampVersion = STAMP;
+      const action = new CockpitMisc();
+      const host = new OrderedActionHost(action, { holdSends });
+
+      host.appear({ control: "dash-page-1", direction: "increase" });
+      host.piWrite({ control: "dash-page-2", direction: "increase" });
+      await host.drain();
+
+      expect(host.stored).toEqual({ control: "dash-page-2", direction: "increase", addedWithVersion: STAMP });
+      expect(host.sent.every((written) => written.addedWithVersion === STAMP)).toBe(true);
+      expect(decodeURIComponent(String(vi.mocked(action["setKeyImage"]).mock.lastCall?.[1]))).toContain(
+        "dash-2-increase",
+      );
+      host.expectNoHandlerErrors();
+    });
+  });
 });
