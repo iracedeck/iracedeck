@@ -427,7 +427,7 @@ export function registerPositionVocabulary(
     "position.pitStopLoss",
     resolvePitStopLoss,
     PIT_STOP_LOSS_KEYS,
-    "How many places the driver's own pit stop cost, from the position just before the pit lane to the position once the order settled after rejoining the track, in class positions in a multi-class race. Resolves only for the pit-stop callout; the case says nothing for a stop that lost no places.",
+    "How many places the driver's own pit stop cost, from the position just before the pit lane to the position once the order settled after the car is back on the track, in class positions in a multi-class race. Resolves only for the pit-stop callout; the case says nothing for a stop that lost no places.",
   );
 }
 
@@ -740,7 +740,7 @@ export function buildPositionPitStopLostContract(deps: PositionPitStopLostDeps =
   return {
     id: POSITION_PIT_STOP_LOST_ID,
     description:
-      "About ten seconds after you rejoin the track from a race pit stop you drove into, when the stop cost you places; never for a drive-through, a tow or a stop under a full-course caution.",
+      "About ten seconds after you are back on the track from a race pit stop you drove into, when the stop cost you places; never for a drive-through, a tow or a stop under a full-course caution.",
     when: {
       event: "position.pitStopSettled",
       where: (ev) => {
