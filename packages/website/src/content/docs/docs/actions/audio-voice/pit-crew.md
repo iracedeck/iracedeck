@@ -482,7 +482,7 @@ Mid-race position swaps fire as they happen, in **two parts**: a reaction, then 
 
 The position in that second part is read from **live telemetry at the moment it's spoken**, so it's accurate even if you've gained or lost another spot in the second or two since the pass settled. Every "We're currently P[n]" line works this way — the mid-race overtake readout, the per-lap position update, and the every-3-laps status all read your live position when they speak. **The position is announced on every overtake** — in a sustained battle you'll keep hearing where you are, even when the reaction catchphrase is throttled.
 
-None of these position lines play while you're on pit road — in the pit lane or in your pit stall — or out of the car, and the lap that takes you into the pits is never announced, even when its call would come after you have rejoined. A line already being said as you turn into the pit lane is cut short. The order is in flux during a stop, so a line still waiting to be said when you reach pit road is dropped rather than saved for later, and there is no separate call after the stop: once you're back on track, the next ordinary call — the position update after your next lap, or the next every-3-laps status — tells you where you are then.
+None of these position lines play while you're on pit road — in the pit lane or in your pit stall — or out of the car, and the lap that takes you into the pits is never announced, even when its call would come after you have rejoined. A line already being said as you turn into the pit lane is cut short. The order is in flux during a stop, so a line still waiting to be said when you reach pit road is dropped rather than saved for later. A stop that cost you places gets its own call once you're back on track — see [Places lost in a pit stop](#places-lost-in-a-pit-stop-races); otherwise the next ordinary call — the position update after your next lap, or the next every-3-laps status — tells you where you are then.
 
 The catchphrase itself ("Nice pass." / "Come on…") has its own **20-second per-direction cooldown** so it doesn't repeat on every pass — make three passes in quick succession and you'll hear "Nice pass." once, then just the position on the next two. Taking the lead is exempt: that line always plays. A separate 20-second cooldown stops the per-lap and every-3-laps position updates from piling on right after an overtake already told you where you are.
 
@@ -496,6 +496,25 @@ The engineer stays quiet about a swap that wasn't a clean racing move. The whole
 A 10 m physical-gap check on top of the three-second sustainment also filters the "clean but still side-by-side" case where the swap could easily reverse, and sim-glitch position jumps (more than three places in a single tick — a tow or teleport) are ignored.
 
 In multi-class series the engineer reads your class position, not the overall — including the leader line: taking your **class** lead plays *"Nice pass! We're now leading our class. Let's keep it that way!"* (the overall-leader wording is reserved for single-class races). The gain and loss callouts have independent opt-outs in the Settings window — disable one without affecting the other.
+
+## Places lost in a pit stop (races)
+
+When a pit stop costs you places in a race, the Race Engineer tells you once you're back up to speed. About ten seconds after you rejoin the track at the end of the pit exit lane, he says *"We lost a position during the pit."*, or *"We lost positions during the pit."* when it cost more than one, and then reads your position — *"We're currently pee eight."* **Shawn (Short callouts)** says *"Lost a place in the stop."* or *"Lost places in the stop."* before giving your position.
+
+The count covers the whole stop: from your last moment on the racing line before the pit lane to the call itself, so cars that pass you as you brake into the pit lane, while you're in your box and while you merge back onto the track all count. The position is read live when the line is spoken, like every *"We're currently P[n]"* line. In a multi-class race it is your class position, and a car of another class passing you changes nothing. A stop-and-go penalty, served in your box, counts like any other stop.
+
+From the moment you turn into the pit lane until that call, the [overtake](#overtakes-gained--lost-during-a-race) callouts stay quiet, so a car that passes you in the merge gets no *"Come on…"* line of its own: it is one of the places the stop cost. That stays true with this call switched off. If the [exit readback](#pit-service-readback) or the [tire wear report](#tire-wear-report) is still waiting to be said, it comes first. Like the overtake readout, this call keeps the per-lap and every-3-laps position updates from repeating your position straight after it.
+
+There is no call when:
+
+- **the stop cost you nothing** — you rejoined where you were, or ahead;
+- **you drove through** without stopping in your box, such as a drive-through penalty, or turned into the pit lane and back out onto the track;
+- **you were towed or reset to the pits**, since those places were lost to the incident, not the stop;
+- **you left the car during the stop**, or opened a replay while sitting in your box, which iRaceDeck can't tell apart from leaving it;
+- **a full-course caution was out** at any point during the stop — the caution's own [position call](#full-course-caution) on the last lap gives you your race position instead;
+- **the race has ended** for you.
+
+If you turn into the pits again before the call — to serve a drive-through straight after your stop, say — the two count as one visit, and a single call comes about ten seconds after you finally rejoin. Toggle the call from **Race Engineer Callouts → Position → Places lost in a pit stop**; it is on by default.
 
 ## Opponent pit entries (races)
 
@@ -827,9 +846,10 @@ Under **Lap Time**, three callouts are toggleable, all enabled by default (see [
 - **Every lap** (`calloutEnabledLapTimeEveryLap`) — every completed lap iRacing counts that no other lap-time call speaks for, in any session, read to the thousandth; out-laps and in-laps stay silent.
 - **Fastest lap of the race** (`calloutEnabledFastestLap`) — races only: a new fastest lap of the race in your class, whoever set it, from each car's third lap on. With it off, a fastest lap of the race you set yourself is read out by **New best lap** instead.
 
-Under **Position**, one callout is toggleable, enabled by default:
+Under **Position**, two callouts are toggleable, both enabled by default:
 
 - **Position changed** — the qualifying / race per-lap callout that fires when your effective position changes (improvement, worsening, or first-fix), plus the qualifying-only pole call, hold-position status and *"That lap didn't count."* line. Disabling this silences only the per-change announcement; the every-3-laps race-status callout below stays independent.
+- **Places lost in a pit stop** (`calloutEnabledPositionPitStopLost`) — races only: the *"We lost positions during the pit. We're currently pee eight."* call about ten seconds after you rejoin from a stop that cost you places (see [Places lost in a pit stop](#places-lost-in-a-pit-stop-races)). Disabling it silences only this call; the overtake callouts stay quiet through the stop either way.
 
 Under **Qualifying**, one callout is toggleable, enabled by default (see [Qualifying Lap Invalidation](#qualifying-lap-invalidation) above for the full behavior):
 
