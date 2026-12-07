@@ -250,7 +250,7 @@ The readout is required, as in #943's line. `POSITION_CLIP_SOURCES` gains the tw
 
 ### 9. Opt-in
 
-`POSITION_CALLOUTS` in `@iracedeck/callout-settings` gains `pitStopLost: { key: "calloutEnabledPositionPitStopLost", label: "Places lost in a pit stop" }`, with no `default`, since new Race Engineer functionality ships on. `SCENARIO_ID_TO_POSITION_ID` maps the contract to it.
+`POSITION_CALLOUTS` in `@iracedeck/callout-settings` gains `"pit-stop-lost": { key: "calloutEnabledPositionPitStopLost", label: "Places lost in a pit stop" }`, with no `default`, since new Race Engineer functionality ships on. `SCENARIO_ID_TO_POSITION_ID` maps the contract to it.
 
 With the opt-in off, the window still holds the overtake diff (decision 6), so a stop's places are never announced as overtakes. The hold is a translator rule, not an audio one.
 
