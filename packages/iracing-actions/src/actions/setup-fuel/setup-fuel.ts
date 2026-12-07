@@ -39,12 +39,13 @@ import {
   ADJUST_REPEAT_INTERVAL_MS,
   ADJUST_REPEAT_SAFETY_MS,
   adjustStyleSettingsFields,
+  freshKeyStyleSeed,
   hasPairedValueSource,
   pairedKeyNeedsTelemetry,
   renderPairedIconOrNull,
-  seedFreshKeyStyle,
   telemetryMemoValue,
 } from "../../shared/adjust-styles.js";
+import { legacyDialSettingSeed } from "../../shared/legacy-dial-seed.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
 import {
   generateSetupViewSvg,
@@ -239,19 +240,15 @@ export class SetupFuel extends SimIRacingAction<SetupFuelSettings> {
 
   override async onWillAppear(ev: IDeckWillAppearEvent<SetupFuelSettings>): Promise<void> {
     await super.onWillAppear(ev);
-    let settings = this.parseSettings(ev.payload.settings);
 
     if (ev.action.isDial()) {
       // #797 dial migration: a pre-dial-surface encoder placement drove the flat
       // keypad `setting` — carry a valid rotation value over to `dial.setting`.
-      const seededDial = seedDialFromLegacySetting(ev.payload.settings);
+      const seed = legacyDialSettingSeed(seedDialFromLegacySetting(ev.payload.settings));
 
-      if (seededDial) {
-        await ev.action.setSettings(seededDial);
-        settings = this.parseSettings(seededDial);
-      }
+      if (seed) await this.seedSettings(ev, seed);
 
-      await this.dialSurface.willAppear(ev.action, settings.dial);
+      await this.dialSurface.willAppear(ev.action, this.recordSettings(ev).dial);
       this.sdkController.subscribe(ev.action.id, (telemetry) => {
         this.dialSurface.onTelemetry(ev.action.id, telemetry);
       });
@@ -261,12 +258,11 @@ export class SetupFuel extends SimIRacingAction<SetupFuelSettings> {
 
     // One-shot default seeding (spec 2026-07-07): a never-configured keypad key
     // gets the modern `split` style; keys with any persisted settings stay legacy.
-    const seeded = seedFreshKeyStyle(ev.payload.settings);
+    const seed = freshKeyStyleSeed(ev.payload.settings);
 
-    if (seeded) {
-      await ev.action.setSettings(seeded);
-      settings = this.parseSettings(seeded);
-    }
+    if (seed) await this.seedSettings(ev, seed);
+
+    const settings = this.recordSettings(ev);
 
     this.activeContexts.set(ev.action.id, settings);
     await this.updateDisplay(ev, settings);
@@ -293,7 +289,8 @@ export class SetupFuel extends SimIRacingAction<SetupFuelSettings> {
 
   override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<SetupFuelSettings>): Promise<void> {
     await super.onDidReceiveSettings(ev);
-    const settings = this.parseSettings(ev.payload.settings);
+    // The record, after `super` re-ran any parked write and re-offered the held seeds (#1794).
+    const settings = this.recordSettings(ev);
 
     if (ev.action.isDial()) {
       await this.dialSurface.didReceiveSettings(ev.action, settings.dial);
@@ -424,6 +421,18 @@ export class SetupFuel extends SimIRacingAction<SetupFuelSettings> {
   override async onTouchTap(ev: IDeckTouchTapEvent<SetupFuelSettings>): Promise<void> {
     const settings = this.parseSettings(ev.payload.settings);
     await this.dialSurface.touchTap(ev.action, settings.dial, ev.payload.hold === true);
+  }
+
+  /**
+   * The context's settings after the lifecycle writes (#1794): the newest
+   * settings the plugin holds, the delivered ones with the stamp and the seeds
+   * written onto them, never the event's own payload, which lacks those
+   * writes; the payload only for a context with no record.
+   */
+  private recordSettings(
+    ev: IDeckWillAppearEvent<SetupFuelSettings> | IDeckDidReceiveSettingsEvent<SetupFuelSettings>,
+  ): SetupFuelSettings {
+    return this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
   }
 
   private parseSettings(settings: unknown): SetupFuelSettings {
