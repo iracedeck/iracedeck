@@ -219,6 +219,15 @@ export function starterOrder(view: StartGridView): number[] {
 }
 
 /**
+ * Whether a `CarIdxClass` reading is a class id: a non-negative integer. The
+ * sim reads `-1` for a car with no class; {@link playerClassPosition} places
+ * the player in class only on an id.
+ */
+export function isClassId(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+/**
  * The player's class position in an order (issues #1758, #1924): the class
  * projection (`classPositionFromOrder`) when the player's class is a class
  * id, `0` when it is not. The sim reads `-1` for a car with no class (the
@@ -237,10 +246,7 @@ export function playerClassPosition(
   carClasses: number[] | undefined,
   playerCarIdx: number,
 ): number {
-  const playerClass = carClasses?.[playerCarIdx];
-  const classKnown = typeof playerClass === "number" && Number.isInteger(playerClass) && playerClass >= 0;
-
-  return classKnown ? classPositionFromOrder(order, carClasses, playerCarIdx) : 0;
+  return isClassId(carClasses?.[playerCarIdx]) ? classPositionFromOrder(order, carClasses, playerCarIdx) : 0;
 }
 
 /**

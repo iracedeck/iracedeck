@@ -382,6 +382,17 @@ describe("diffStartSettled — places, counted car by car among the starters", (
     expect(run.events).toEqual([]);
   });
 
+  it("waits while a single-class race reads the player's class as no class id", () => {
+    // The class screen would read -1 as a class of its own and drop every car.
+    const run = createRun({ base: { CarIdxClass: [10, 10, -1, 10, 10, 10] } });
+
+    toTheBrink(run);
+    drive(run, 3);
+
+    expect(run.events).toEqual([]);
+    expect(run.slice.phase).toBe("armed");
+  });
+
   it("waits while a multi-class race cannot place the player in their class", () => {
     const run = createRun({ isMultiClass: true, base: { CarIdxClass: [10, 11, -1, 11, 10, 11] } });
 
@@ -536,6 +547,45 @@ describe("diffStartSettled — abandoning", () => {
     drive(run, 40);
 
     expect(run.events).toEqual([]);
+  });
+
+  it("takes an Invalid session state mid-race as no restart, so a published start is not published again", () => {
+    const run = createRun();
+
+    toTheBrink(run);
+    drive(run, 1);
+
+    expect(run.events).toHaveLength(1);
+
+    tick(run, { advance: 0, telemetry: { SessionState: SessionState.Invalid } });
+    drive(run, 60);
+
+    expect(run.events).toHaveLength(1);
+    expect(run.slice.phase).toBe("done");
+  });
+
+  it("leaves an armed start measuring through an Invalid session state", () => {
+    const run = createRun();
+
+    toTheBrink(run);
+    tick(run, { advance: 0, telemetry: { SessionState: SessionState.Invalid } });
+
+    expect(run.slice.phase).toBe("armed");
+
+    drive(run, 1);
+
+    expect(run.events).toHaveLength(1);
+  });
+
+  it("never arms on a green after only Invalid ticks (a connect mid-race)", () => {
+    const run = createRun();
+
+    tick(run, { advance: 0, telemetry: { SessionState: SessionState.Invalid } });
+    green(run);
+    drive(run, 40);
+
+    expect(run.events).toEqual([]);
+    expect(run.slice.phase).toBe("waiting");
   });
 
   it("re-arms for a restart: a pre-green tick after an abandoned start, then a new green", () => {

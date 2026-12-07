@@ -122,6 +122,7 @@ import {
   resolveBindingLimit,
   resolveLapsRemaining,
   resolveTimeRemainingS,
+  SessionState,
   type TelemetryData,
   TrkLoc,
 } from "@iracedeck/iracing-sdk";
@@ -129,7 +130,7 @@ import { type ILogger, silentLogger } from "@iracedeck/logger";
 
 import { createStartSettledState, type StartSettledState } from "../state.js";
 import { TELEPORT_THRESHOLD } from "./race-finish.js";
-import { classScreenMiss, playerLiveStanding, starterOrder, startingSlot } from "./standings.js";
+import { classScreenMiss, isClassId, playerLiveStanding, starterOrder, startingSlot } from "./standings.js";
 import type { StartGridView } from "./start-grid.js";
 import type { EmitFn } from "./types.js";
 
@@ -236,12 +237,17 @@ function countPlaces(
   if (slot === null) return null;
 
   // An unknown player class never places them in class (`playerClassPosition`),
-  // which in a multi-class race leaves them unranked: the class screen would
-  // otherwise drop every car and read as a held position.
+  // which in a multi-class race leaves them unranked. A class that reads as a
+  // number but is no class id (the sim's -1) leaves them unranked in any race:
+  // the class screen reads it as a class of its own and would drop every car,
+  // a held position that was never measured.
   const live = playerLiveStanding(canonicalPositions, carClasses, playerCarIdx, isMultiClass);
   const playerLive = live.overall;
+  const playerClass = carClasses?.[playerCarIdx];
 
   if (playerLive <= 0 || live.effective <= 0) return null;
+
+  if (typeof playerClass === "number" && !isClassId(playerClass)) return null;
 
   const grid = starterOrder(view);
   const playerGrid = grid[playerCarIdx] ?? 0;
@@ -307,6 +313,14 @@ export function diffStartSettled(
 
     return;
   }
+
+  // An `Invalid` session state claims nothing: telemetry settling after a
+  // connect, or a blip. `isPreGreen` counts it as pre-green, but taken as one
+  // here a mid-race blip would read as an admin restart, and the next racing
+  // tick as a green edge armed against the qualifying grid the start-grid step
+  // re-records on such a tick, publishing a "start" mid-race. The slice is
+  // left as it was, as the translator's fresh-connect gate does (#604).
+  if (telemetry.SessionState === SessionState.Invalid) return;
 
   // A pre-green tick: before the start, or an admin restart of this session
   // after its green. Either way a new start is coming; wait for its edge.

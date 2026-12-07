@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   classScreenMiss,
+  isClassId,
   lapProgress,
   playerClassPosition,
   playerLiveStanding,
@@ -496,5 +497,19 @@ describe("playerLiveStanding", () => {
   it("reads 0 for an unranked or unknown player", () => {
     expect(playerLiveStanding([0, 1, 2], classes, PLAYER, false)).toEqual({ overall: 0, class: 0, effective: 0 });
     expect(playerLiveStanding(order, classes, -1, false)).toEqual({ overall: 0, class: 0, effective: 0 });
+  });
+});
+
+describe("isClassId", () => {
+  it.each([
+    [0, true],
+    [10, true],
+    [-1, false],
+    [1.5, false],
+    [Number.NaN, false],
+    [undefined, false],
+    ["10", false],
+  ])("reads %s as %s", (value, expected) => {
+    expect(isClassId(value)).toBe(expected);
   });
 });
