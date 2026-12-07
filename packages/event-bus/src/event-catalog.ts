@@ -1472,8 +1472,9 @@ export type SimEventMap = {
    * track length or either car's lap position is unknown, or no car holds that
    * place. Nor is a loss published when every car that got past the player was
    * in the pit lane or its pit stall, or was a car the player had just gained a
-   * place on in the pits coming back past shortly after (issue #943): its places
-   * come off an open `position.pittedCarsPassed` instead.
+   * place on in the pits coming back past shortly after, while that
+   * `position.pittedCarsPassed` is still unpublished (issue #943): its places
+   * come off it instead.
    */
   "overtake.lost": SimEvent<
     "overtake.lost",
@@ -1686,8 +1687,8 @@ export type SimEventMap = {
    * been quiet). `places` is the net number of places gained on such cars, at
    * least 1, counted in class position in a multi-class race and in overall
    * position otherwise: places lost meanwhile to cars in the pit lane, or to a
-   * car just passed there coming back past, are taken off it, and those losses
-   * publish no `overtake.lost`. Never published for a gain that also passed a car racing
+   * car just passed there coming back past before it is published, are taken
+   * off it, and those losses publish no `overtake.lost`; it never waits for one. Never published for a gain that also passed a car racing
    * on the circuit, which stays an `overtake.completed`; a gain folded in here
    * publishes no `overtake.completed`. Race sessions only, never pre-green, never
    * under a caution, never while the player is on pit road or in their own pit
