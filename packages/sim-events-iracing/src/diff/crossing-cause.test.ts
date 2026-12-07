@@ -159,10 +159,10 @@ describe("detectCrossings (#943)", () => {
     // Every car out of the world, last seen in its stall and held, so the
     // classifier asks each one whether it was held before it left; car 2's
     // read throws.
-    const view = viewOf(null, "stall");
-
-    view.current.fill(null);
-    view.previous.fill("stall");
+    const view: CarPitPlaceTick = {
+      current: new Array<CarPitPlace | null>(8).fill(null),
+      previous: new Array<CarPitPlace | null>(8).fill("stall"),
+    };
     const breaksOnCar2 = facts({
       carPitPlaces: view,
       positionFrozen: new Set([1, 2, CAR]),
