@@ -3,6 +3,7 @@ import {
   assembleIcon,
   CommonSettings,
   computeGraphicArea,
+  type ContextSettingsUpdater,
   extractGraphicContent,
   generateBorderParts,
   generateIconText,
@@ -17,6 +18,7 @@ import {
   type IDeckWillAppearEvent,
   type IDeckWillDisappearEvent,
   migrateLegacyActionToMode,
+  migrationUpdate,
   renderIconTemplate,
   resolveBorderSettings,
   resolveGraphicSettings,
@@ -151,6 +153,60 @@ export function migrateTireSettings(raw: unknown): TireServiceSettings {
   }
 
   return data;
+}
+
+/** Whether `value` is a settings object: a non-null object that is not an array. */
+function isSettingsObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+ * @internal Exported for testing
+ *
+ * The defaults a key persists on its appearance so the PI shows the values the
+ * key acts on, as a seed onto the newest settings (#1794): `tires` and
+ * `toggleMode`, each only when `delivered` (the settings the host delivered
+ * with `willAppear`) lacks it; `null` when it lacks neither.
+ *
+ * - `tires` is the delivered settings' own set: their legacy `lf`/`rf`/`lr`/`rr`
+ *   booleans carried over, else all four (`migrateTireSettings`). A stored `[]`
+ *   (every box unticked) is present, so it is never seeded.
+ * - `toggleMode` keeps the legacy Toggle behaviour for a key that predates it:
+ *   one delivered with settings but no `addedWithVersion` stamp (absent, `null`
+ *   or `""`, as the stamp rule reads it) gets `toggle`, any other key `select`.
+ *   That is read from the delivered settings because the record the seed runs
+ *   on already holds the stamp the base wrote this appearance.
+ *
+ * The updater adds each of those keys only while the record lacks it, so a
+ * value the PI wrote meanwhile is kept, and returns `undefined` once both are
+ * present. A key is missing only when it is `undefined`: a stored `""` or
+ * `null` `toggleMode` is not filled, because no reader treats it as unset
+ * (the schema rejects it, so the whole settings parse to defaults) and nothing
+ * writes one (the PI's radio stores `select` or `toggle`).
+ */
+export function tireDefaultsSeed(delivered: unknown): ContextSettingsUpdater | null {
+  const raw = isSettingsObject(delivered) ? delivered : undefined;
+  const defaults: Record<string, unknown> = {};
+
+  if (raw?.tires === undefined) defaults.tires = migrateTireSettings(delivered).tires;
+
+  if (raw?.toggleMode === undefined) {
+    const stamp = raw?.addedWithVersion;
+    const isPreExisting = raw !== undefined && Object.keys(raw).length > 0 && (stamp == null || stamp === "");
+    defaults.toggleMode = isPreExisting ? "toggle" : "select";
+  }
+
+  const keys = Object.keys(defaults);
+
+  if (keys.length === 0) return null;
+
+  return (current) => {
+    const missing = keys.filter((key) => current[key] === undefined);
+
+    if (missing.length === 0) return undefined;
+
+    return { ...current, ...Object.fromEntries(missing.map((key) => [key, defaults[key]])) };
+  };
 }
 
 /**
@@ -588,37 +644,21 @@ export class TireService extends SimIRacingAction<TireServiceSettings> {
 
   override async onWillAppear(ev: IDeckWillAppearEvent<TireServiceSettings>): Promise<void> {
     await super.onWillAppear(ev);
-    const raw = ev.payload.settings as Record<string, unknown> | undefined;
-    const { migrated: rawWithMode, changed: actionMigrated } = migrateLegacyActionToMode(ev.payload.settings);
-    const settings = this.parseSettings(ev.payload.settings);
+
+    // The action -> mode rename for a legacy key, then the defaults the PI
+    // shows, each decided on the delivered settings and written onto the
+    // newest record (#1794): the rename as a migration, the defaults as a seed
+    // held for the appearance.
+    const migration = migrationUpdate(ev.payload.settings, migrateLegacyActionToMode);
+
+    if (migration) await this.updateSettings(ev, migration);
+
+    const seed = tireDefaultsSeed(ev.payload.settings);
+
+    if (seed) await this.seedSettings(ev, seed);
+
+    const settings = this.recordSettings(ev);
     this.activeContexts.set(ev.action.id, settings);
-
-    // Persist defaults on fresh instances so the PI sees correct values,
-    // and persist the action -> mode rename for legacy instances
-    const needsTires = !raw || raw.tires === undefined;
-    const needsToggleMode = !raw?.toggleMode;
-
-    if (needsTires || needsToggleMode || actionMigrated) {
-      const updates: Record<string, unknown> = { ...rawWithMode };
-
-      if (needsTires) updates.tires = settings.tires;
-
-      if (needsToggleMode) {
-        // Determine toggle mode default: raw settings without addedWithVersion
-        // means first appear after the feature was added. Check if other settings
-        // exist to distinguish pre-existing instances (have data) from new ones (empty).
-        const isPreExisting = raw && Object.keys(raw).length > 0 && !raw.addedWithVersion;
-        updates.toggleMode = isPreExisting ? "toggle" : "select";
-      }
-
-      try {
-        await ev.action.setSettings(updates);
-      } catch (error) {
-        this.logger.warn(
-          `Failed to persist default settings: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
-    }
 
     await this.updateDisplayWithEvent(ev, settings);
 
@@ -640,7 +680,8 @@ export class TireService extends SimIRacingAction<TireServiceSettings> {
 
   override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<TireServiceSettings>): Promise<void> {
     await super.onDidReceiveSettings(ev);
-    const settings = this.parseSettings(ev.payload.settings);
+    // The record, after `super` re-ran any parked write and re-offered the held seed (#1794).
+    const settings = this.recordSettings(ev);
     this.activeContexts.set(ev.action.id, settings);
 
     const telemetry = this.sdkController.getCurrentTelemetry();
@@ -669,6 +710,18 @@ export class TireService extends SimIRacingAction<TireServiceSettings> {
 
   private parseSettings(settings: unknown): TireServiceSettings {
     return migrateTireSettings(settings);
+  }
+
+  /**
+   * The context's settings after the lifecycle writes (#1794): the newest
+   * settings the plugin holds, the delivered ones with the stamp, the rename
+   * and the defaults written onto them, never the event's own payload, which
+   * lacks those writes; the payload only for a context with no record.
+   */
+  private recordSettings(
+    ev: IDeckWillAppearEvent<TireServiceSettings> | IDeckDidReceiveSettingsEvent<TireServiceSettings>,
+  ): TireServiceSettings {
+    return this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
   }
 
   private async updateDisplayWithEvent(

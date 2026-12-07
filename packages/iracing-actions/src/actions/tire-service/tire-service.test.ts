@@ -1,6 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { migrateLegacyActionToMode, migrationUpdate } from "@iracedeck/deck-core";
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
+import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
 import {
   areAllTiresOn,
   areLeftTiresOn,
@@ -17,6 +21,7 @@ import {
   isTireSelected,
   migrateTireSettings,
   resolveToggleMode,
+  tireDefaultsSeed,
   TireService,
   TireServiceSettings,
 } from "./tire-service.js";
@@ -79,7 +84,7 @@ vi.mock("@iracedeck/deck-iracing", async (importOriginal) => ({
   getSDK: vi.fn(() => ({ sdk: { getSessionInfo: mockGetSessionInfo } })),
 }));
 
-vi.mock("@iracedeck/deck-core", () => ({
+vi.mock("@iracedeck/deck-core", async (importOriginal) => ({
   CommonSettings: {
     extend: () => {
       const defaults = { mode: "change-all-tires", tires: ["lf", "rf", "lr", "rr"], addedWithVersion: "0.0.0" };
@@ -93,7 +98,11 @@ vi.mock("@iracedeck/deck-core", () => ({
     parse: (data: Record<string, unknown>) => ({ ...data }),
     safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
   },
-  ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+  // The base's settings half is the REAL per-context record (#1761, #1928):
+  // the rename and the defaults merge onto the newest settings.
+  ConnectionStateAwareAction: class MockConnectionStateAwareAction
+    extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+  {
     setDialImage = passThroughDialFunnel().setDialImage;
     setDialNameCard = passThroughDialFunnel().setDialNameCard;
     logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -106,23 +115,10 @@ vi.mock("@iracedeck/deck-core", () => ({
     setKeyImage = vi.fn();
     setRegenerateCallback = vi.fn();
     updateKeyImage = vi.fn();
-    async onWillAppear() {}
-    async onDidReceiveSettings() {}
-    async onWillDisappear() {}
   },
-  migrateLegacyActionToMode: (raw: unknown) => {
-    if (!raw || typeof raw !== "object") return { migrated: {}, changed: false };
-
-    const record = raw as Record<string, unknown>;
-
-    if (record.mode !== undefined || record.action === undefined) {
-      return { migrated: { ...record }, changed: false };
-    }
-
-    const { action, ...rest } = record;
-
-    return { migrated: { ...rest, mode: action }, changed: true };
-  },
+  // The REAL migration and its gate (#1794), which the action's rename writes through.
+  migrateLegacyActionToMode: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrateLegacyActionToMode,
+  migrationUpdate: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrationUpdate,
   applyGraphicTransform: vi.fn((_content: string) => _content),
   computeGraphicArea: vi.fn(() => ({ x: 8, y: 8, width: 128, height: 128 })),
   extractGraphicContent: vi.fn((svg: string) =>
@@ -1422,5 +1418,257 @@ describe("TireService", () => {
       expect(result.mode).toBe("toggle-tires");
       expect((result as Record<string, unknown>).action).toBeUndefined();
     });
+  });
+});
+
+// ── Settings writes onto the newest record (#1928) ──────────────────
+//
+// #1794 WI 2: the action -> mode rename goes through `migrationUpdate` and the
+// `tires` / `toggleMode` defaults through `seedSettings`, each decided on the
+// delivered payload and applied onto the newest record, and the action reads
+// the record after its writes. Each race runs over a host whose sends settle
+// at once and one whose sends settle only when released (the Mirabox and
+// Ulanzi websocket).
+
+/** The version the plugin stamps today: this package's own. */
+const CURRENT_VERSION = (
+  JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8")) as { version: string }
+).version;
+
+const ALL_FOUR = ["lf", "rf", "lr", "rr"];
+
+describe("tireDefaultsSeed (#1928)", () => {
+  it("is null when the delivered settings hold both tires and toggleMode", () => {
+    expect(tireDefaultsSeed({ tires: ["lf"], toggleMode: "toggle" })).toBeNull();
+    expect(tireDefaultsSeed({ tires: [], toggleMode: "select" })).toBeNull();
+  });
+
+  it("seeds both for a fresh key, all four tires and select", () => {
+    expect(tireDefaultsSeed({})?.({})).toEqual({ tires: ALL_FOUR, toggleMode: "select" });
+    expect(tireDefaultsSeed(undefined)?.({})).toEqual({ tires: ALL_FOUR, toggleMode: "select" });
+  });
+
+  it("carries a legacy key's boolean tires over", () => {
+    expect(
+      tireDefaultsSeed({ mode: "toggle-tires", lf: true, rf: false, lr: true, rr: false, toggleMode: "select" })?.({}),
+    ).toEqual({
+      tires: ["lf", "lr"],
+    });
+  });
+
+  it("gives toggle to a key delivered with data and no stamp, as the stamp rule reads one", () => {
+    for (const addedWithVersion of [undefined, null, ""]) {
+      expect(
+        tireDefaultsSeed({ mode: "toggle-tires", tires: ["lf"], addedWithVersion })?.({}),
+        String(addedWithVersion),
+      ).toEqual({
+        toggleMode: "toggle",
+      });
+    }
+
+    expect(tireDefaultsSeed({ mode: "toggle-tires", tires: ["lf"], addedWithVersion: "1.13.0" })?.({})).toEqual({
+      toggleMode: "select",
+    });
+  });
+
+  it("decides toggleMode on the delivered settings, not on the stamped record it runs on", () => {
+    expect(
+      tireDefaultsSeed({ mode: "toggle-tires", tires: ["lf"] })?.({
+        mode: "toggle-tires",
+        tires: ["lf"],
+        addedWithVersion: CURRENT_VERSION,
+      }),
+    ).toEqual({ mode: "toggle-tires", tires: ["lf"], addedWithVersion: CURRENT_VERSION, toggleMode: "toggle" });
+  });
+
+  it("adds only what the record lacks, and nothing once both are there", () => {
+    const seed = tireDefaultsSeed({});
+
+    expect(seed?.({ tires: [] })).toEqual({ tires: [], toggleMode: "select" });
+    expect(seed?.({ toggleMode: "toggle" })).toEqual({ toggleMode: "toggle", tires: ALL_FOUR });
+    expect(seed?.({ tires: [], toggleMode: "toggle" })).toBeUndefined();
+  });
+
+  it("never fills a stored empty or null toggleMode", () => {
+    expect(tireDefaultsSeed({ tires: ["lf"], toggleMode: "" })).toBeNull();
+    expect(tireDefaultsSeed({ tires: ["lf"], toggleMode: null })).toBeNull();
+    expect(tireDefaultsSeed({})?.({ tires: ["lf"], toggleMode: "" })).toBeUndefined();
+  });
+});
+
+describe("Tire Service writes onto the newest record (#1928)", () => {
+  afterEach(() => {
+    ContextSettingsActionBase.stampVersion = undefined;
+  });
+
+  /** The settings the key draws from: what the action last recorded for the context. */
+  function drawn(action: TireService, host: OrderedActionHost) {
+    return action["activeContexts"].get(host.context.id);
+  }
+
+  describe.each([
+    ["settle at once", false],
+    ["settle only when released", true],
+  ] as const)("over a host whose sends %s", (_case, holdSends) => {
+    it("gives a pre-stamp key with data toggle, although the record now holds the stamp", async () => {
+      ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+      const action = new TireService();
+      const host = new OrderedActionHost(action, { holdSends });
+
+      host.appear({ mode: "toggle-tires", tires: ["lf", "rf"] });
+      await host.drain();
+
+      expect(host.stored).toEqual({
+        mode: "toggle-tires",
+        tires: ["lf", "rf"],
+        addedWithVersion: CURRENT_VERSION,
+        toggleMode: "toggle",
+      });
+      expect(drawn(action, host)).toMatchObject({ toggleMode: "toggle" });
+      host.expectNoHandlerErrors();
+    });
+
+    it("gives a fresh key select and all four tires, keeping a PI change made during the appear", async () => {
+      ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+      const action = new TireService();
+      const host = new OrderedActionHost(action, { holdSends });
+
+      host.appear({});
+      host.piWrite({ mode: "toggle-tires", tires: ["lf", "rf"] });
+      await host.drain();
+
+      expect(host.stored).toEqual({
+        mode: "toggle-tires",
+        tires: ["lf", "rf"],
+        toggleMode: "select",
+        addedWithVersion: CURRENT_VERSION,
+      });
+      expect(action["getContextSettings"](host.context.id)).toEqual(host.stored);
+      // Drawn from the record: the PI's payload carried no toggleMode.
+      expect(drawn(action, host)).toMatchObject({ mode: "toggle-tires", tires: ["lf", "rf"], toggleMode: "select" });
+      host.expectNoHandlerErrors();
+    });
+
+    it("gives the defaults back to a PI whole-form write without them, after they were written", async () => {
+      const action = new TireService();
+      const host = new OrderedActionHost(action, { holdSends });
+
+      host.appear({});
+      await host.drain();
+
+      expect(host.sent).toEqual([{ tires: ALL_FOUR, toggleMode: "select" }]);
+
+      // The PI's view predates the seed.
+      host.piWrite({ mode: "change-compound" });
+      await host.drain();
+
+      expect(host.stored).toEqual({ mode: "change-compound", tires: ALL_FOUR, toggleMode: "select" });
+      expect(drawn(action, host)).toMatchObject({ mode: "change-compound", toggleMode: "select" });
+      host.expectNoHandlerErrors();
+    });
+
+    it("never re-seeds a stored tires: [], on its appearance or after the user unticks every box", async () => {
+      const action = new TireService();
+      const host = new OrderedActionHost(action, { holdSends });
+
+      host.appear({});
+      await host.drain();
+      // The user unticks every tire.
+      host.piWrite({ tires: [], toggleMode: "select" });
+      await host.drain();
+
+      expect(host.stored).toEqual({ tires: [], toggleMode: "select" });
+
+      host.disappear();
+      host.appear({ mode: "toggle-tires", tires: [], toggleMode: "select" });
+      host.piWrite({ mode: "toggle-tires", tires: [] });
+      await host.drain();
+
+      expect(host.sent).toEqual([{ tires: ALL_FOUR, toggleMode: "select" }]);
+      expect(host.stored).toEqual({ mode: "toggle-tires", tires: [] });
+      expect(drawn(action, host)?.tires).toEqual([]);
+      host.expectNoHandlerErrors();
+    });
+
+    it("lands the rename and the defaults of the old single write, keeping a PI change made during the appear", async () => {
+      ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+      const action = new TireService();
+      const host = new OrderedActionHost(action, { holdSends });
+      const legacy = { action: "toggle-tires", lf: true, rf: false, lr: true, rr: false };
+      const titleOverrides = { titleText: "MINE" };
+
+      // The PI writes its whole form from its own view: the legacy key, no stamp.
+      host.appear(legacy);
+      host.piWrite({ ...legacy, titleOverrides });
+      await host.drain();
+
+      expect(host.stored).toEqual({
+        mode: "toggle-tires",
+        lf: true,
+        rf: false,
+        lr: true,
+        rr: false,
+        titleOverrides,
+        tires: ["lf", "lr"],
+        toggleMode: "toggle",
+        addedWithVersion: CURRENT_VERSION,
+      });
+      expect(drawn(action, host)).toMatchObject({ mode: "toggle-tires", tires: ["lf", "lr"], toggleMode: "toggle" });
+      host.expectNoHandlerErrors();
+    });
+
+    it("writes nothing on a fully configured key, across its appearance and settings events", async () => {
+      ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+      const action = new TireService();
+      const host = new OrderedActionHost(action, { holdSends });
+      const stored = { mode: "toggle-tires", tires: ["rr"], toggleMode: "toggle", addedWithVersion: "1.20.0" };
+
+      host.appear(stored);
+      host.piWrite({ ...stored, tires: ["lr", "rr"] });
+      await host.drain();
+
+      expect(host.sent).toEqual([]);
+      expect(drawn(action, host)?.tires).toEqual(["lr", "rr"]);
+      host.expectNoHandlerErrors();
+    });
+  });
+
+  it("the rename never answers differently once the plugin's own writes are in the settings", () => {
+    /** `delivered` with the stamp at the current version and the seeded keys, each where it lacks them. */
+    function withPluginWrites(delivered: Record<string, unknown>): Record<string, unknown> {
+      const stamp = delivered.addedWithVersion;
+      const stamped =
+        stamp === undefined || stamp === null || stamp === ""
+          ? { ...delivered, addedWithVersion: CURRENT_VERSION }
+          : { ...delivered };
+      const seed = tireDefaultsSeed(delivered);
+
+      return seed?.(stamped) ?? stamped;
+    }
+
+    const fixtures: Record<string, unknown>[] = [
+      {},
+      { action: "toggle-tires" },
+      { action: "toggle-tires", lf: true, rf: false, lr: true, rr: false },
+      { action: "change-compound", tires: ["lf"], toggleMode: "select" },
+      { action: "toggle-tires", mode: "clear-tires" },
+      { mode: "toggle-tires", tires: [] },
+      { action: "toggle-tires", addedWithVersion: "1.12.0" },
+      { action: "toggle-tires", addedWithVersion: "" },
+    ];
+
+    for (const delivered of fixtures) {
+      expect(migrateLegacyActionToMode(withPluginWrites(delivered)).changed, JSON.stringify(delivered)).toBe(
+        migrateLegacyActionToMode(delivered).changed,
+      );
+    }
+  });
+
+  it("the rename never deletes a held seed's keys", () => {
+    const seeded = { tires: [], toggleMode: "toggle", addedWithVersion: CURRENT_VERSION };
+    const record = { action: "toggle-tires", lf: true, ...seeded };
+    const update = migrationUpdate(record, migrateLegacyActionToMode);
+
+    expect(update?.(record)).toEqual({ mode: "toggle-tires", lf: true, ...seeded });
   });
 });
