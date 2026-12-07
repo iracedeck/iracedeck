@@ -5521,6 +5521,30 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       fromRetirement: true,
     },
   }),
+  // Places gained on pitted cars (issue #943): the translator publishes one
+  // `position.pittedCarsPassed` per pass of the pits once the player is past
+  // the pit lane. The line ends on the live position, which the harness has
+  // none of, so the whole line aborts here: the log shows the fire attempt and
+  // which branch of `overtake.pittedCarsCount` it took. It reads no overtake
+  // gate, only pit road and the car, hence `inCarOnTrack`.
+  inCarOnTrack({
+    id: "overtake-pitted-car",
+    category: "Overtakes",
+    label: "Gained on a pitted car (P6 → P5)",
+    description:
+      'One place gained on a car in its pit box, announced once past the pit lane: "We gained a position by passing a pitted car. We\'re currently pee five." Silent here, since the harness has no live position for the readout half; check the event log.',
+    event: "position.pittedCarsPassed",
+    data: { places: 1, previousPosition: 6, position: 5, isMultiClass: false },
+  }),
+  inCarOnTrack({
+    id: "overtake-pitted-cars",
+    category: "Overtakes",
+    label: "Gained on pitted cars (P8 → P5)",
+    description:
+      'Three places gained on cars in their pit boxes or the pit lane on one pass of the pits: "We gained positions by passing pitted cars. We\'re currently pee five." Silent here, since the harness has no live position for the readout half; check the event log.',
+    event: "position.pittedCarsPassed",
+    data: { places: 3, previousPosition: 8, position: 5, isMultiClass: false },
+  }),
 
   // ── Pit Box (issue #600) ──
   // Fire each count-in mark directly so you hear the clip without driving
