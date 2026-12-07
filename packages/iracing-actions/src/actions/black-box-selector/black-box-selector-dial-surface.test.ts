@@ -2718,10 +2718,7 @@ describe("BlackBoxSelector dial surface", () => {
         expect(recordOf("w-superseded")).toEqual(switched(pi));
       });
 
-      // Turns red once #1928's onDidReceiveSettings hands the surface the record
-      // instead of the event's payload: then delete `.fails`. Until then the
-      // surface takes the PI's payload, which lacks the re-run patch.
-      it.fails("leaves the surface on the record's rotation after a superseded gesture's settings event", async () => {
+      it("leaves the surface on the record's rotation after a superseded gesture's settings event", async () => {
         const ctx = hostContext("w-superseded-ctx");
         let piArrived = false;
         const superseded = () => piArrived;

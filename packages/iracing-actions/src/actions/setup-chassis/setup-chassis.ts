@@ -493,7 +493,10 @@ export class SetupChassis extends SimIRacingAction<SetupChassisSettings> {
     const settings = this.parseSettings(ev.payload.settings);
 
     if (ev.action.isDial()) {
-      await this.dialSurface.didReceiveSettings(ev.action, settings.dial);
+      // The surface takes the record, not the payload: a gesture's write
+      // parked behind this event has just re-run onto it (#1929).
+      const stored = this.getContextSettings(ev.action.id) ?? ev.payload.settings;
+      await this.dialSurface.didReceiveSettings(ev.action, this.parseSettings(stored).dial);
 
       return;
     }

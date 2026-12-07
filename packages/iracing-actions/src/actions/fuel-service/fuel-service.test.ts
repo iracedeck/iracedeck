@@ -127,6 +127,8 @@ vi.mock("@iracedeck/deck-core", async () => {
       releaseBinding = vi.fn().mockResolvedValue(undefined);
       isBindingMissing = vi.fn(() => false);
       isBindingKeyboardBound = mockIsBindingKeyboardBound;
+      // No settings record here: a dial's settings event falls back to its payload (#1929).
+      getContextSettings = vi.fn((): Record<string, unknown> | undefined => undefined);
       async onWillAppear() {}
       async onDidReceiveSettings() {}
       async onWillDisappear() {}
