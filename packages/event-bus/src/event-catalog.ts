@@ -1673,6 +1673,36 @@ export type SimEventMap = {
     }
   >;
   /**
+   * The player gained places on cars that were in the pits, and is now past the
+   * pit lane (issue #943). One event per pass of the pits: every place gained on
+   * a car in its box or the pit lane since the first one is folded in, and the
+   * event is published once the player is past the pit lane (or the gains have
+   * been quiet). `places` is the net number of places gained on such cars, at
+   * least 1, counted in class position in a multi-class race and in overall
+   * position otherwise. Never published for a gain that also passed a car racing
+   * on the circuit, which stays an `overtake.completed`; a gain folded in here
+   * publishes no `overtake.completed`. Race sessions only, never pre-green, never
+   * under a caution, never while the player is on pit road or in their own pit
+   * stop.
+   */
+  "position.pittedCarsPassed": SimEvent<
+    "position.pittedCarsPassed",
+    {
+      /** Net places gained on pitted cars, in class in a multi-class race; at least 1. */
+      places: number;
+      /** Overall race position before the first of these gains (1-based). */
+      previousPosition: number;
+      /** Overall race position now (1-based). */
+      position: number;
+      /** Class position before the first of these gains, when class info is available. */
+      previousClassPosition?: number;
+      /** Class position now, when class info is available. */
+      classPosition?: number;
+      /** True iff the current session has more than one car class on track. */
+      isMultiClass?: boolean;
+    }
+  >;
+  /**
    * A RELEVANT gap development against a class-standings neighbor
    * (issue #933). Evaluated continuously — not at lap boundaries — from the
    * lap-scale gap rate: the gap against the gap at the same spot one lap
