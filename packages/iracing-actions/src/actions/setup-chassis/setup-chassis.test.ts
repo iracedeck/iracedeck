@@ -1070,6 +1070,7 @@ describe("settings writes onto the newest record (#1928)", () => {
   ] as const)("over a host whose sends %s", (_case, holdSends) => {
     describe("keypad keyStyle seed", () => {
       it("a fresh key with a PI change during the appear ends with the change plus split", async () => {
+        ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
         const action = new SetupChassis();
         const host = new OrderedActionHost(action, { holdSends });
         const change = { setting: "front-arb", direction: "decrease" };
@@ -1078,26 +1079,30 @@ describe("settings writes onto the newest record (#1928)", () => {
         host.piWrite(change);
         await host.drain();
 
-        expect(host.stored).toEqual({ ...change, keyStyle: "split" });
+        expect(host.stored).toEqual({ ...change, keyStyle: "split", addedWithVersion: CURRENT_VERSION });
         expect(action["getContextSettings"](host.context.id)).toEqual(host.stored);
         expect(drawn(action, host)).toMatchObject({ setting: "front-arb", direction: "decrease", keyStyle: "split" });
         host.expectNoHandlerErrors();
       });
 
       it("a PI whole-form write without the seed, after the seed was written, gets it back", async () => {
+        ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
         const action = new SetupChassis();
         const host = new OrderedActionHost(action, { holdSends });
 
         host.appear({});
         await host.drain();
 
-        expect(host.sent).toEqual([{ keyStyle: "split" }]);
+        expect(host.sent).toEqual([{ keyStyle: "split", addedWithVersion: CURRENT_VERSION }]);
 
         // The PI's view predates the seed.
         host.piWrite({ setting: "rear-arb" });
         await host.drain();
 
-        expect(host.sent).toEqual([{ keyStyle: "split" }, { setting: "rear-arb", keyStyle: "split" }]);
+        expect(host.sent).toEqual([
+          { keyStyle: "split", addedWithVersion: CURRENT_VERSION },
+          { setting: "rear-arb", keyStyle: "split", addedWithVersion: CURRENT_VERSION },
+        ]);
         expect(drawn(action, host)?.keyStyle).toBe("split");
         host.expectNoHandlerErrors();
       });

@@ -24,6 +24,7 @@ import {
   tireDefaultsSeed,
   TireService,
   TireServiceSettings,
+  tireToggleModeFields,
 } from "./tire-service.js";
 
 const {
@@ -849,18 +850,35 @@ describe("TireService", () => {
   describe("onWillAppear setSettings", () => {
     let action: TireService;
 
+    /** The version the base stamps, in the tests whose default rides the stamp's write (#1928). */
+    const STAMP = "9.9.9";
+
     beforeEach(() => {
       action = new TireService();
     });
 
+    afterEach(() => {
+      ContextSettingsActionBase.stampVersion = undefined;
+    });
+
     it("should default new instance to select mode (empty raw settings)", async () => {
+      ContextSettingsActionBase.stampVersion = STAMP;
       const ev = fakeEvent("a1", {});
       await action.onWillAppear(ev as any);
 
-      expect(ev.action.setSettings).toHaveBeenCalledOnce();
-      expect(ev.action.setSettings).toHaveBeenCalledWith(
-        expect.objectContaining({ tires: expect.anything(), toggleMode: "select" }),
-      );
+      // select rides the stamp's write; tires is a seed of its own.
+      expect(ev.action.setSettings.mock.calls).toEqual([
+        [{ addedWithVersion: STAMP, toggleMode: "select" }],
+        [{ addedWithVersion: STAMP, toggleMode: "select", tires: ["lf", "rf", "lr", "rr"] }],
+      ]);
+    });
+
+    it("should write no toggleMode for a new instance appearing without a stamp", async () => {
+      // Production always stamps; the default rides the stamp's write, so a key the base does not stamp gets none.
+      const ev = fakeEvent("a1", {});
+      await action.onWillAppear(ev as any);
+
+      expect(ev.action.setSettings.mock.calls).toEqual([[{ tires: ["lf", "rf", "lr", "rr"] }]]);
     });
 
     it("should not call setSettings when tires and toggleMode already exist", async () => {
@@ -871,11 +889,14 @@ describe("TireService", () => {
     });
 
     it("should default pre-existing instance to toggle mode (has settings but no addedWithVersion)", async () => {
+      ContextSettingsActionBase.stampVersion = STAMP;
       const ev = fakeEvent("a1", { mode: "toggle-tires", tires: ["lf", "rf"] });
       await action.onWillAppear(ev as any);
 
-      expect(ev.action.setSettings).toHaveBeenCalledOnce();
-      expect(ev.action.setSettings).toHaveBeenCalledWith(expect.objectContaining({ toggleMode: "toggle" }));
+      // In the stamp's own write (#1928).
+      expect(ev.action.setSettings.mock.calls).toEqual([
+        [{ mode: "toggle-tires", tires: ["lf", "rf"], addedWithVersion: STAMP, toggleMode: "toggle" }],
+      ]);
     });
 
     it("should default to select when addedWithVersion already exists", async () => {
@@ -1437,15 +1458,26 @@ const CURRENT_VERSION = (
 
 const ALL_FOUR = ["lf", "rf", "lr", "rr"];
 
-describe("tireDefaultsSeed (#1928)", () => {
+describe("tireDefaultsSeed and tireToggleModeFields (#1928)", () => {
+  /** A stamp the host delivered: the key was placed by a plugin that stamps. */
+  const STAMPED = { addedWithVersion: "1.13.0" };
+
   it("is null when the delivered settings hold both tires and toggleMode", () => {
     expect(tireDefaultsSeed({ tires: ["lf"], toggleMode: "toggle" })).toBeNull();
     expect(tireDefaultsSeed({ tires: [], toggleMode: "select" })).toBeNull();
+    expect(tireToggleModeFields({ tires: ["lf"], toggleMode: "toggle" })).toBeUndefined();
+    expect(tireToggleModeFields({ toggleMode: "select" })).toBeUndefined();
   });
 
-  it("seeds both for a fresh key, all four tires and select", () => {
-    expect(tireDefaultsSeed({})?.({})).toEqual({ tires: ALL_FOUR, toggleMode: "select" });
-    expect(tireDefaultsSeed(undefined)?.({})).toEqual({ tires: ALL_FOUR, toggleMode: "select" });
+  it("seeds a fresh key's four tires, and gives it select in the stamp's write", () => {
+    expect(tireDefaultsSeed({})?.({})).toEqual({ tires: ALL_FOUR });
+    expect(tireDefaultsSeed(undefined)?.({})).toEqual({ tires: ALL_FOUR });
+    expect(tireToggleModeFields({})?.update({})).toEqual({ toggleMode: "select" });
+    expect(tireToggleModeFields(undefined)?.update({})).toEqual({ toggleMode: "select" });
+  });
+
+  it("declares no fills: only an undefined toggleMode is filled", () => {
+    expect(tireToggleModeFields({})?.fills).toBeUndefined();
   });
 
   it("carries a legacy key's boolean tires over", () => {
@@ -1456,24 +1488,26 @@ describe("tireDefaultsSeed (#1928)", () => {
     });
   });
 
-  it("gives toggle to a key delivered with data and no stamp, as the stamp rule reads one", () => {
+  it("gives toggle in the stamp's write to a key delivered with data and no stamp, as the stamp rule reads one", () => {
     for (const addedWithVersion of [undefined, null, ""]) {
-      expect(
-        tireDefaultsSeed({ mode: "toggle-tires", tires: ["lf"], addedWithVersion })?.({}),
-        String(addedWithVersion),
-      ).toEqual({
-        toggleMode: "toggle",
-      });
-    }
+      const delivered = { mode: "toggle-tires", tires: ["lf"], addedWithVersion };
 
-    expect(tireDefaultsSeed({ mode: "toggle-tires", tires: ["lf"], addedWithVersion: "1.13.0" })?.({})).toEqual({
-      toggleMode: "select",
-    });
+      expect(tireToggleModeFields(delivered)?.update({}), String(addedWithVersion)).toEqual({ toggleMode: "toggle" });
+      // The plain seed leaves an unstamped key's toggleMode to the stamp's write.
+      expect(tireDefaultsSeed(delivered), String(addedWithVersion)).toBeNull();
+    }
+  });
+
+  it("gives select in the plain seed to a key delivered with a stamp, and nothing in the stamp's write", () => {
+    const delivered = { mode: "toggle-tires", tires: ["lf"], ...STAMPED };
+
+    expect(tireDefaultsSeed(delivered)?.({})).toEqual({ toggleMode: "select" });
+    expect(tireToggleModeFields(delivered)).toBeUndefined();
   });
 
   it("decides toggleMode on the delivered settings, not on the stamped record it runs on", () => {
     expect(
-      tireDefaultsSeed({ mode: "toggle-tires", tires: ["lf"] })?.({
+      tireToggleModeFields({ mode: "toggle-tires", tires: ["lf"] })?.update({
         mode: "toggle-tires",
         tires: ["lf"],
         addedWithVersion: CURRENT_VERSION,
@@ -1482,17 +1516,25 @@ describe("tireDefaultsSeed (#1928)", () => {
   });
 
   it("adds only what the record lacks, and nothing once both are there", () => {
-    const seed = tireDefaultsSeed({});
+    const seed = tireDefaultsSeed(STAMPED);
 
     expect(seed?.({ tires: [] })).toEqual({ tires: [], toggleMode: "select" });
     expect(seed?.({ toggleMode: "toggle" })).toEqual({ toggleMode: "toggle", tires: ALL_FOUR });
     expect(seed?.({ tires: [], toggleMode: "toggle" })).toBeUndefined();
+
+    const fields = tireToggleModeFields({ mode: "toggle-tires" });
+
+    expect(fields?.update({ toggleMode: "select" })).toBeUndefined();
   });
 
   it("never fills a stored empty or null toggleMode", () => {
     expect(tireDefaultsSeed({ tires: ["lf"], toggleMode: "" })).toBeNull();
     expect(tireDefaultsSeed({ tires: ["lf"], toggleMode: null })).toBeNull();
-    expect(tireDefaultsSeed({})?.({ tires: ["lf"], toggleMode: "" })).toBeUndefined();
+    expect(tireDefaultsSeed(STAMPED)?.({ tires: ["lf"], toggleMode: "" })).toBeUndefined();
+    expect(tireToggleModeFields({ toggleMode: "" })).toBeUndefined();
+    expect(tireToggleModeFields({ toggleMode: null })).toBeUndefined();
+    expect(tireToggleModeFields({})?.update({ toggleMode: "" })).toBeUndefined();
+    expect(tireToggleModeFields({})?.update({ toggleMode: null })).toBeUndefined();
   });
 });
 
@@ -1528,6 +1570,34 @@ describe("Tire Service writes onto the newest record (#1928)", () => {
       host.expectNoHandlerErrors();
     });
 
+    // #1928's second read: a toggleMode written apart from the stamp is
+    // dropped when the appearance ends while the stamp's send is awaited
+    // (#1824), and the next appearance reads the key as stamped.
+    it("stores toggle with the stamp when a pre-stamp key's appearance ends while the stamp's send is awaited", async () => {
+      ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+      const action = new TireService();
+      const host = new OrderedActionHost(action, { holdSends });
+
+      host.appear({ mode: "toggle-tires" });
+      // A page, folder or profile flip, before the stamp's send settles.
+      host.disappear();
+      await host.drain();
+
+      expect(host.stored).toEqual({ mode: "toggle-tires", addedWithVersion: CURRENT_VERSION, toggleMode: "toggle" });
+
+      host.appear(host.stored ?? {});
+      await host.drain();
+
+      expect(host.stored).toEqual({
+        mode: "toggle-tires",
+        addedWithVersion: CURRENT_VERSION,
+        toggleMode: "toggle",
+        tires: ALL_FOUR,
+      });
+      expect(drawn(action, host)).toMatchObject({ toggleMode: "toggle" });
+      host.expectNoHandlerErrors();
+    });
+
     it("gives a fresh key select and all four tires, keeping a PI change made during the appear", async () => {
       ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
       const action = new TireService();
@@ -1550,19 +1620,29 @@ describe("Tire Service writes onto the newest record (#1928)", () => {
     });
 
     it("gives the defaults back to a PI whole-form write without them, after they were written", async () => {
+      ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
       const action = new TireService();
       const host = new OrderedActionHost(action, { holdSends });
 
       host.appear({});
       await host.drain();
 
-      expect(host.sent).toEqual([{ tires: ALL_FOUR, toggleMode: "select" }]);
+      // select in the stamp's own write, then the tires seed.
+      expect(host.sent).toEqual([
+        { addedWithVersion: CURRENT_VERSION, toggleMode: "select" },
+        { addedWithVersion: CURRENT_VERSION, toggleMode: "select", tires: ALL_FOUR },
+      ]);
 
-      // The PI's view predates the seed.
+      // The PI's view predates the seed and the stamp.
       host.piWrite({ mode: "change-compound" });
       await host.drain();
 
-      expect(host.stored).toEqual({ mode: "change-compound", tires: ALL_FOUR, toggleMode: "select" });
+      expect(host.stored).toEqual({
+        mode: "change-compound",
+        tires: ALL_FOUR,
+        toggleMode: "select",
+        addedWithVersion: CURRENT_VERSION,
+      });
       expect(drawn(action, host)).toMatchObject({ mode: "change-compound", toggleMode: "select" });
       host.expectNoHandlerErrors();
     });
@@ -1584,7 +1664,8 @@ describe("Tire Service writes onto the newest record (#1928)", () => {
       host.piWrite({ mode: "toggle-tires", tires: [] });
       await host.drain();
 
-      expect(host.sent).toEqual([{ tires: ALL_FOUR, toggleMode: "select" }]);
+      // No stamp here, so no toggleMode: it rides the stamp's write (#1928).
+      expect(host.sent).toEqual([{ tires: ALL_FOUR }]);
       expect(host.stored).toEqual({ mode: "toggle-tires", tires: [] });
       expect(drawn(action, host)?.tires).toEqual([]);
       host.expectNoHandlerErrors();
@@ -1637,10 +1718,11 @@ describe("Tire Service writes onto the newest record (#1928)", () => {
     /** `delivered` with the stamp at the current version and the seeded keys, each where it lacks them. */
     function withPluginWrites(delivered: Record<string, unknown>): Record<string, unknown> {
       const stamp = delivered.addedWithVersion;
-      const stamped =
-        stamp === undefined || stamp === null || stamp === ""
-          ? { ...delivered, addedWithVersion: CURRENT_VERSION }
-          : { ...delivered };
+      const unstamped = stamp === undefined || stamp === null || stamp === "";
+      // The stamp's write carries tireToggleModeFields' toggleMode (#1928).
+      const fields = unstamped ? tireToggleModeFields(delivered) : undefined;
+      const bare = unstamped ? { ...delivered, addedWithVersion: CURRENT_VERSION } : { ...delivered };
+      const stamped = fields?.update(bare) ?? bare;
       const seed = tireDefaultsSeed(delivered);
 
       return seed?.(stamped) ?? stamped;

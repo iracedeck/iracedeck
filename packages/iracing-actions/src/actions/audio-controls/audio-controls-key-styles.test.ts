@@ -180,15 +180,22 @@ describe("fresh-key seed", () => {
     ContextSettingsActionBase.stampVersion = undefined;
   });
 
-  it("seeds a fresh keypad key with Split after the base's addedWithVersion stamp, onto the stamped settings", async () => {
+  it("seeds a fresh keypad key with Split in the base's addedWithVersion stamp's own write (#1928)", async () => {
     const action = new AudioControls();
     const key = keyAction();
     await action.onWillAppear(event(key, {}));
 
-    expect(key.setSettings.mock.calls).toEqual([
-      [{ addedWithVersion: STAMP }],
-      [{ addedWithVersion: STAMP, keyStyle: "split" }],
-    ]);
+    expect(key.setSettings.mock.calls).toEqual([[{ addedWithVersion: STAMP, keyStyle: "split" }]]);
+  });
+
+  it("writes no keyStyle for a fresh key appearing without a stamp", async () => {
+    // Production always stamps; the seed rides the stamp's write, so a key the base does not stamp gets none.
+    ContextSettingsActionBase.stampVersion = undefined;
+    const action = new AudioControls();
+    const key = keyAction();
+    await action.onWillAppear(event(key, {}));
+
+    expect(key.setSettings).not.toHaveBeenCalled();
   });
 
   it("does not seed a configured key", async () => {
@@ -446,6 +453,7 @@ describe("settings writes onto the newest record (#1928)", () => {
   ] as const)("over a host whose sends %s", (_case, holdSends) => {
     describe("keypad keyStyle seed", () => {
       it("a fresh key with a PI change during the appear ends with the change plus split", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
         const action = new AudioControls();
         const host = new OrderedActionHost(action, { holdSends });
 
@@ -453,7 +461,7 @@ describe("settings writes onto the newest record (#1928)", () => {
         host.piWrite(MASTER_UP);
         await host.drain();
 
-        expect(host.stored).toEqual({ ...MASTER_UP, keyStyle: "split" });
+        expect(host.stored).toEqual({ ...MASTER_UP, keyStyle: "split", addedWithVersion: STAMP });
         expect(action["getContextSettings"](host.context.id)).toEqual(host.stored);
         // Drawn from the record: the PI's payload carried no keyStyle.
         expect(lastDrawn(action)).toBe(drawnAs({ ...MASTER_UP, keyStyle: "split" }));
@@ -461,20 +469,24 @@ describe("settings writes onto the newest record (#1928)", () => {
       });
 
       it("a PI whole-form write without the seed, after the seed was written, gets it back", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
         const action = new AudioControls();
         const host = new OrderedActionHost(action, { holdSends });
 
         host.appear({});
         await host.drain();
 
-        expect(host.sent).toEqual([{ keyStyle: "split" }]);
+        expect(host.sent).toEqual([{ keyStyle: "split", addedWithVersion: STAMP }]);
 
         // The PI's view predates the seed.
         host.piWrite(MASTER_UP);
         await host.drain();
 
-        expect(host.sent).toEqual([{ keyStyle: "split" }, { ...MASTER_UP, keyStyle: "split" }]);
-        expect(host.stored).toEqual({ ...MASTER_UP, keyStyle: "split" });
+        expect(host.sent).toEqual([
+          { keyStyle: "split", addedWithVersion: STAMP },
+          { ...MASTER_UP, keyStyle: "split", addedWithVersion: STAMP },
+        ]);
+        expect(host.stored).toEqual({ ...MASTER_UP, keyStyle: "split", addedWithVersion: STAMP });
         expect(lastDrawn(action)).toBe(drawnAs({ ...MASTER_UP, keyStyle: "split" }));
         host.expectNoHandlerErrors();
       });
@@ -536,7 +548,7 @@ describe("settings writes onto the newest record (#1928)", () => {
         host.appear({});
         await host.drain();
 
-        expect(host.sent).toEqual([{ addedWithVersion: STAMP }, { addedWithVersion: STAMP, keyStyle: "split" }]);
+        expect(host.sent).toEqual([{ addedWithVersion: STAMP, keyStyle: "split" }]);
         expect(host.stored).toEqual({ addedWithVersion: STAMP, keyStyle: "split" });
         host.expectNoHandlerErrors();
       });

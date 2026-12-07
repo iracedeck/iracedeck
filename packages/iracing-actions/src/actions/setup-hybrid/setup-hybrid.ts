@@ -2,6 +2,7 @@ import {
   assembleIcon,
   CommonSettings,
   DualPressTracker,
+  type FirstAppearanceFields,
   getDualPressDirections,
   getDualPressThresholdMs,
   getGlobalBorderSettings,
@@ -41,7 +42,7 @@ import {
   ADJUST_REPEAT_INTERVAL_MS,
   ADJUST_REPEAT_SAFETY_MS,
   adjustStyleSettingsFields,
-  freshKeyStyleSeed,
+  freshKeyStyleFields,
   hasPairedValueSource,
   pairedKeyNeedsTelemetry,
   renderPairedIconOrNull,
@@ -267,6 +268,18 @@ export class SetupHybrid extends SimIRacingAction<SetupHybridSettings> {
   /** Keeps the dial strips' #612 missing-binding warning live while iRacing is offline (#796). */
   private readonly unsubscribeGlobalSettings = onGlobalSettingsChange(() => this.dialSurface.refreshAll());
 
+  /**
+   * A fresh key's Split style, in the `addedWithVersion` stamp's own write
+   * (#1928): written apart, it is lost when the appearance ends while the
+   * stamp's send is awaited, and the key stays Legacy for good
+   * (see `freshKeyStyleSeed`). A dial gets none.
+   */
+  protected override firstAppearanceUpdate(
+    ev: IDeckWillAppearEvent<SetupHybridSettings>,
+  ): FirstAppearanceFields | undefined {
+    return ev.action.isDial() ? undefined : freshKeyStyleFields(ev.payload.settings);
+  }
+
   override async onWillAppear(ev: IDeckWillAppearEvent<SetupHybridSettings>): Promise<void> {
     await super.onWillAppear(ev);
 
@@ -285,11 +298,7 @@ export class SetupHybrid extends SimIRacingAction<SetupHybridSettings> {
       return;
     }
 
-    // One-shot default seeding (spec 2026-07-07): a never-configured keypad key
-    // gets the modern `split` style; keys with any persisted settings stay legacy.
-    const seed = freshKeyStyleSeed(ev.payload.settings);
-
-    if (seed) await this.seedSettings(ev, seed);
+    // A fresh key's Split style went in the stamp's write (firstAppearanceUpdate).
 
     const settings = this.recordSettings(ev);
 

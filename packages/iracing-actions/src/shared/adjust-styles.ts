@@ -9,27 +9,26 @@
  * `adjustStyleSettingsFields`, route rendering through
  * `renderPairedIconOrNull`, gate their telemetry subscription with
  * `pairedKeyNeedsTelemetry` / `telemetryMemoValue`, and seed a fresh key's
- * style in `onWillAppear`, after `super`, onto the newest settings record
- * (#1794, spec 2026-11-29 §2):
+ * style in the `addedWithVersion` stamp's own write (#1794, spec 2026-11-29
+ * §1–§2), returning it from `firstAppearanceUpdate` for a key, never a dial:
  *
  * ```ts
- * const seed = freshKeyStyleSeed(ev.payload.settings);
- *
- * if (seed) await this.seedSettings(ev, seed);
- *
- * const settings = this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
+ * protected override firstAppearanceUpdate(ev: IDeckWillAppearEvent<S>): FirstAppearanceFields | undefined {
+ *   return ev.action.isDial() ? undefined : freshKeyStyleFields(ev.payload.settings);
+ * }
  * ```
  *
  * The delivered payload decides whether the key is fresh; the seed adds
  * `keyStyle` only while the newest record has none, so a style the user picked
- * in a PI change that arrived first is kept, and `seedSettings` holds it for
- * the appearance, so a PI whole-form write from an older view gets it back.
+ * in a PI change that arrived first is kept, and the stamp is held for the
+ * appearance, so a PI whole-form write from an older view gets both back.
  */
 import {
   applyBindingWarning,
   type BorderOverrides,
   type ColorSlots,
   type ContextSettingsUpdater,
+  type FirstAppearanceFields,
   generateBorderParts,
   generateTitleText,
   getGlobalBorderSettings,
@@ -84,14 +83,14 @@ function isFreshKeyPayload(raw: unknown): boolean {
 }
 
 /**
- * The fresh-key `keyStyle` seed (#1794, spec 2026-11-29 §2), for
- * `BaseAction.seedSettings`: `null` unless the delivered `willAppear` payload
- * is a fresh placement ({@link isFreshKeyPayload}, the 2026-07-07 rule);
- * otherwise an updater that adds `keyStyle: "split"` while the record it runs
- * on has no `keyStyle`, and returns `undefined` once it has one, whatever its
- * value. Pass `ev.payload.settings`, the settings the host delivered with the
- * appear, never the record: the record a parked or held seed re-runs on holds
- * the stamp and the PI's form, so it is never empty.
+ * The fresh-key `keyStyle` seed (#1794, spec 2026-11-29 §2): `null` unless the
+ * delivered `willAppear` payload is a fresh placement
+ * ({@link isFreshKeyPayload}, the 2026-07-07 rule); otherwise an updater that
+ * adds `keyStyle: "split"` while the record it runs on has no `keyStyle`, and
+ * returns `undefined` once it has one, whatever its value. Pass
+ * `ev.payload.settings`, the settings the host delivered with the appear,
+ * never the record: the record a parked or held seed re-runs on holds the
+ * stamp and the PI's form, so it is never empty.
  *
  * - Eligibility is decided once, on the delivered payload, so a key that
  *   predates the seed (a non-empty payload) is never seeded, and its missing
@@ -99,12 +98,31 @@ function isFreshKeyPayload(raw: unknown): boolean {
  * - The write is gated on the newest record, so a style the user picked in a
  *   PI change that arrived during the appear is kept.
  *
- * Pure and add-only, as `seedSettings` requires.
+ * Callers return it from `firstAppearanceUpdate` ({@link freshKeyStyleFields}),
+ * never through a `seedSettings` of its own: an empty payload is also what
+ * makes the base stamp the key, so eligibility is judged by the stamp. Written
+ * apart, after `super.onWillAppear`, the seed is dropped when the appearance
+ * ends while the stamp's send is awaited (#1824), the host keeps the stamp
+ * alone, and the next appearance is not fresh, so the key would stay Legacy
+ * for good (#1928). In the stamp's write the two land together.
+ *
+ * Pure and add-only, as the stamp's held seed requires.
  */
 export function freshKeyStyleSeed(delivered: unknown): ContextSettingsUpdater | null {
   if (!isFreshKeyPayload(delivered)) return null;
 
   return (current) => (current.keyStyle !== undefined ? undefined : { ...current, keyStyle: FRESH_KEY_STYLE });
+}
+
+/**
+ * {@link freshKeyStyleSeed} as the fields of the `addedWithVersion` stamp's
+ * write, for a key action's `firstAppearanceUpdate`: `undefined` for a key that
+ * is not fresh. No `fills`: a stored `keyStyle` of any value is kept.
+ */
+export function freshKeyStyleFields(delivered: unknown): FirstAppearanceFields | undefined {
+  const update = freshKeyStyleSeed(delivered);
+
+  return update ? { update } : undefined;
 }
 
 /**

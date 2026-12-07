@@ -2,6 +2,7 @@ import {
   assembleIcon,
   CommonSettings,
   ConnectionStateAwareAction,
+  type FirstAppearanceFields,
   getDualPressThresholdMs,
   getGlobalBorderSettings,
   getGlobalGraphicSettings,
@@ -32,7 +33,7 @@ import {
   ADJUST_REPEAT_INTERVAL_MS,
   ADJUST_REPEAT_SAFETY_MS,
   adjustStyleSettingsFields,
-  freshKeyStyleSeed,
+  freshKeyStyleFields,
 } from "../../shared/adjust-styles.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
 import { SPOTTER_CONTROLS, SPOTTER_GLOBAL_KEYS, type SpotterControl } from "../../shared/spotter-bindings.js";
@@ -184,16 +185,22 @@ export class AiSpotterControls extends ConnectionStateAwareAction<AiSpotterContr
   /** Hold-to-repeat for Spotter Louder / Quieter in a paired style (#1453); Legacy keys step once per press. */
   private readonly repeat = new RepeatController(this.logger);
 
+  /**
+   * A fresh key's Split style (#1453), in the `addedWithVersion` stamp's own
+   * write (#1928): written apart, it is lost when the appearance ends while
+   * the stamp's send is awaited, and the key stays Legacy for good (see
+   * `freshKeyStyleSeed`). The action is keypad-only.
+   */
+  protected override firstAppearanceUpdate(
+    ev: IDeckWillAppearEvent<AiSpotterControlsSettings>,
+  ): FirstAppearanceFields | undefined {
+    return freshKeyStyleFields(ev.payload.settings);
+  }
+
   override async onWillAppear(ev: IDeckWillAppearEvent<AiSpotterControlsSettings>): Promise<void> {
     await super.onWillAppear(ev);
 
-    // One-shot default seeding (#1453, spec 2026-07-07): a never-configured
-    // key gets the modern `split` style; keys with any persisted settings stay
-    // legacy. A seed onto the newest settings, held for the appearance (#1794).
-    const seed = freshKeyStyleSeed(ev.payload.settings);
-
-    if (seed) await this.seedSettings(ev, seed);
-
+    // A fresh key's Split style went in the stamp's write (firstAppearanceUpdate).
     await this.updateDisplay(ev, this.recordSettings(ev));
   }
 

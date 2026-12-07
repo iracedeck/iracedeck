@@ -683,6 +683,7 @@ describe("settings writes onto the newest record (#1928)", () => {
   ] as const)("over a host whose sends %s", (_case, holdSends) => {
     describe("keypad keyStyle seed", () => {
       it("a fresh key with a PI change during the appear ends with the change plus split", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
         const action = new SetupFuel();
         const host = new OrderedActionHost(action, { holdSends });
         const change = { setting: "fuel-cut-position", direction: "decrease" };
@@ -691,7 +692,7 @@ describe("settings writes onto the newest record (#1928)", () => {
         host.piWrite(change);
         await host.drain();
 
-        expect(host.stored).toEqual({ ...change, keyStyle: "split" });
+        expect(host.stored).toEqual({ ...change, keyStyle: "split", addedWithVersion: STAMP });
         expect(action["getContextSettings"](host.context.id)).toEqual(host.stored);
         // Drawn from the record: the PI's payload carried no keyStyle.
         expect(drawn(action, host)).toMatchObject({
@@ -703,20 +704,24 @@ describe("settings writes onto the newest record (#1928)", () => {
       });
 
       it("a PI whole-form write without the seed, after the seed was written, gets it back", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
         const action = new SetupFuel();
         const host = new OrderedActionHost(action, { holdSends });
 
         host.appear({});
         await host.drain();
 
-        expect(host.sent).toEqual([{ keyStyle: "split" }]);
+        expect(host.sent).toEqual([{ keyStyle: "split", addedWithVersion: STAMP }]);
 
         // The PI's view predates the seed.
         host.piWrite({ setting: "fuel-cut-position" });
         await host.drain();
 
-        expect(host.sent).toEqual([{ keyStyle: "split" }, { setting: "fuel-cut-position", keyStyle: "split" }]);
-        expect(host.stored).toEqual({ setting: "fuel-cut-position", keyStyle: "split" });
+        expect(host.sent).toEqual([
+          { keyStyle: "split", addedWithVersion: STAMP },
+          { setting: "fuel-cut-position", keyStyle: "split", addedWithVersion: STAMP },
+        ]);
+        expect(host.stored).toEqual({ setting: "fuel-cut-position", keyStyle: "split", addedWithVersion: STAMP });
         expect(drawn(action, host)?.keyStyle).toBe("split");
         host.expectNoHandlerErrors();
       });
@@ -778,7 +783,7 @@ describe("settings writes onto the newest record (#1928)", () => {
         host.appear({});
         await host.drain();
 
-        expect(host.sent).toEqual([{ addedWithVersion: STAMP }, { addedWithVersion: STAMP, keyStyle: "split" }]);
+        expect(host.sent).toEqual([{ addedWithVersion: STAMP, keyStyle: "split" }]);
         expect(host.stored).toEqual({ addedWithVersion: STAMP, keyStyle: "split" });
         expect(drawn(action, host)?.keyStyle).toBe("split");
         host.expectNoHandlerErrors();

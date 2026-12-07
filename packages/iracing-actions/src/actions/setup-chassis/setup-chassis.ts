@@ -2,6 +2,7 @@ import {
   assembleIcon,
   CommonSettings,
   DualPressTracker,
+  type FirstAppearanceFields,
   getDualPressDirections,
   getDualPressThresholdMs,
   getGlobalBorderSettings,
@@ -61,7 +62,7 @@ import {
   ADJUST_REPEAT_INTERVAL_MS,
   ADJUST_REPEAT_SAFETY_MS,
   adjustStyleSettingsFields,
-  freshKeyStyleSeed,
+  freshKeyStyleFields,
   hasPairedValueSource,
   pairedKeyNeedsTelemetry,
   renderPairedIconOrNull,
@@ -451,6 +452,18 @@ export class SetupChassis extends SimIRacingAction<SetupChassisSettings> {
   /** Keeps the dial strips' #612 missing-binding warning live while iRacing is offline (#800). */
   private readonly unsubscribeGlobalSettings = onGlobalSettingsChange(() => this.dialSurface.refreshAll());
 
+  /**
+   * A fresh key's Split style, in the `addedWithVersion` stamp's own write
+   * (#1928): written apart, it is lost when the appearance ends while the
+   * stamp's send is awaited, and the key stays Legacy for good
+   * (see `freshKeyStyleSeed`). A dial gets none.
+   */
+  protected override firstAppearanceUpdate(
+    ev: IDeckWillAppearEvent<SetupChassisSettings>,
+  ): FirstAppearanceFields | undefined {
+    return ev.action.isDial() ? undefined : freshKeyStyleFields(ev.payload.settings);
+  }
+
   override async onWillAppear(ev: IDeckWillAppearEvent<SetupChassisSettings>): Promise<void> {
     await super.onWillAppear(ev);
     // #953 rename migration first, so the PI sees the current ids; written back
@@ -477,12 +490,7 @@ export class SetupChassis extends SimIRacingAction<SetupChassisSettings> {
       return;
     }
 
-    // One-shot default seeding (spec 2026-07-07): a never-configured keypad key
-    // gets the modern `split` style; keys with any persisted settings stay
-    // legacy. A seed onto the newest settings, held for the appearance (#1794).
-    const seed = freshKeyStyleSeed(ev.payload.settings);
-
-    if (seed) await this.seedSettings(ev, seed);
+    // A fresh key's Split style went in the stamp's write (firstAppearanceUpdate).
 
     const settings = this.recordSettings(ev);
 

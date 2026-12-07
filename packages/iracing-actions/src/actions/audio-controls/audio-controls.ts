@@ -1,6 +1,7 @@
 import {
   assembleIcon,
   ConnectionStateAwareAction,
+  type FirstAppearanceFields,
   getDualPressThresholdMs,
   getGlobalBorderSettings,
   getGlobalGraphicSettings,
@@ -35,7 +36,7 @@ import voiceChatVolumeUpIconSvg from "@iracedeck/icons/audio-controls/voice-chat
 import { getGlobalColors } from "@iracedeck/settings";
 
 import { tickIRacingVolumeStep } from "../../audio/volume-tick.js";
-import { ADJUST_REPEAT_INTERVAL_MS, ADJUST_REPEAT_SAFETY_MS, freshKeyStyleSeed } from "../../shared/adjust-styles.js";
+import { ADJUST_REPEAT_INTERVAL_MS, ADJUST_REPEAT_SAFETY_MS, freshKeyStyleFields } from "../../shared/adjust-styles.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
 import {
   renderVolumeKeyIconOrNull,
@@ -298,21 +299,24 @@ export class AudioControls extends ConnectionStateAwareAction<AudioControlsSetti
     return !isInternalAudioCategory(this.parseSettings(settings).category);
   }
 
+  /**
+   * A fresh keypad key's Split style (#1453), in the `addedWithVersion`
+   * stamp's own write (#1928): written apart, it is lost when the appearance
+   * ends while the stamp's send is awaited, and the key stays Legacy for good
+   * (see `freshKeyStyleSeed`). A dial gets none. The seed and the #1015
+   * migration never both apply: an empty payload has nothing to migrate.
+   */
+  protected override firstAppearanceUpdate(
+    ev: IDeckWillAppearEvent<AudioControlsSettings>,
+  ): FirstAppearanceFields | undefined {
+    return ev.action.isDial() ? undefined : freshKeyStyleFields(ev.payload.settings);
+  }
+
   override async onWillAppear(ev: IDeckWillAppearEvent<AudioControlsSettings>): Promise<void> {
     await super.onWillAppear(ev);
     await this.migrateSettings(ev);
 
-    // One-shot default seeding (#1453, spec 2026-07-07): a never-configured
-    // keypad key gets the modern `split` style; keys with any persisted
-    // settings stay legacy. A seed onto the newest settings, held for the
-    // appearance (#1794). A seed and the migration never both apply: an empty
-    // payload has nothing to migrate.
-    if (!ev.action.isDial()) {
-      const seed = freshKeyStyleSeed(ev.payload.settings);
-
-      if (seed) await this.seedSettings(ev, seed);
-    }
-
+    // A fresh key's Split style went in the stamp's write (firstAppearanceUpdate).
     const settings = this.recordSettings(ev);
 
     if (ev.action.isDial()) {

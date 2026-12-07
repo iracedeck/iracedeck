@@ -586,6 +586,7 @@ describe("settings writes onto the newest record (#1928)", () => {
   ] as const)("over a host whose sends %s", (_case, holdSends) => {
     describe("keypad keyStyle seed", () => {
       it("a fresh key with a PI change during the appear ends with the change plus split", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
         const action = new SetupAero();
         const host = new OrderedActionHost(action, { holdSends });
         const change = { setting: "rear-wing", direction: "decrease" };
@@ -594,7 +595,7 @@ describe("settings writes onto the newest record (#1928)", () => {
         host.piWrite(change);
         await host.drain();
 
-        expect(host.stored).toEqual({ ...change, keyStyle: "split" });
+        expect(host.stored).toEqual({ ...change, keyStyle: "split", addedWithVersion: STAMP });
         expect(action["getContextSettings"](host.context.id)).toEqual(host.stored);
         // Drawn from the record: the PI's payload carried no keyStyle.
         expect(drawn(action, host)).toMatchObject({ setting: "rear-wing", direction: "decrease", keyStyle: "split" });
@@ -602,20 +603,24 @@ describe("settings writes onto the newest record (#1928)", () => {
       });
 
       it("a PI whole-form write without the seed, after the seed was written, gets it back", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
         const action = new SetupAero();
         const host = new OrderedActionHost(action, { holdSends });
 
         host.appear({});
         await host.drain();
 
-        expect(host.sent).toEqual([{ keyStyle: "split" }]);
+        expect(host.sent).toEqual([{ keyStyle: "split", addedWithVersion: STAMP }]);
 
         // The PI's view predates the seed.
         host.piWrite({ setting: "rear-wing" });
         await host.drain();
 
-        expect(host.sent).toEqual([{ keyStyle: "split" }, { setting: "rear-wing", keyStyle: "split" }]);
-        expect(host.stored).toEqual({ setting: "rear-wing", keyStyle: "split" });
+        expect(host.sent).toEqual([
+          { keyStyle: "split", addedWithVersion: STAMP },
+          { setting: "rear-wing", keyStyle: "split", addedWithVersion: STAMP },
+        ]);
+        expect(host.stored).toEqual({ setting: "rear-wing", keyStyle: "split", addedWithVersion: STAMP });
         expect(drawn(action, host)?.keyStyle).toBe("split");
         host.expectNoHandlerErrors();
       });
@@ -677,7 +682,7 @@ describe("settings writes onto the newest record (#1928)", () => {
         host.appear({});
         await host.drain();
 
-        expect(host.sent).toEqual([{ addedWithVersion: STAMP }, { addedWithVersion: STAMP, keyStyle: "split" }]);
+        expect(host.sent).toEqual([{ addedWithVersion: STAMP, keyStyle: "split" }]);
         expect(host.stored).toEqual({ addedWithVersion: STAMP, keyStyle: "split" });
         expect(drawn(action, host)?.keyStyle).toBe("split");
         host.expectNoHandlerErrors();
@@ -694,6 +699,55 @@ describe("settings writes onto the newest record (#1928)", () => {
 
         expect(host.stored).toEqual({ setting: "qualifying-tape", keyStyle: "split", addedWithVersion: STAMP });
         expect(drawn(action, host)).toMatchObject({ setting: "qualifying-tape", keyStyle: "split" });
+        host.expectNoHandlerErrors();
+      });
+
+      // #1928's second read: a seed written apart from the stamp is dropped
+      // when the appearance ends while the stamp's send is awaited (#1824),
+      // and the next appearance no longer reads the key as fresh.
+      it("stores split with the stamp when the appearance ends while the stamp's send is awaited", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
+        const action = new SetupAero();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({});
+        // A page, folder or profile flip, before the stamp's send settles.
+        host.disappear();
+        await host.drain();
+
+        expect(host.stored).toEqual({ addedWithVersion: STAMP, keyStyle: "split" });
+
+        host.appear(host.stored ?? {});
+        await host.drain();
+
+        expect(host.stored).toEqual({ addedWithVersion: STAMP, keyStyle: "split" });
+        expect(drawn(action, host)?.keyStyle).toBe("split");
+        host.expectNoHandlerErrors();
+      });
+
+      it("writes no keyStyle for a fresh key appearing without a stamp", async () => {
+        // Production always stamps; the seed rides the stamp's write, so a key the base does not stamp gets none.
+        const action = new SetupAero();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({});
+        await host.drain();
+
+        expect(host.sent).toEqual([]);
+        expect(drawn(action, host)?.keyStyle).toBe("legacy");
+        host.expectNoHandlerErrors();
+      });
+
+      it("never seeds a dial with a key style", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
+        const action = new SetupAero();
+        vi.spyOn(action["dialSurface"], "willAppear").mockResolvedValue(undefined);
+        const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+        host.appear({});
+        await host.drain();
+
+        expect(host.stored).toEqual({ addedWithVersion: STAMP });
         host.expectNoHandlerErrors();
       });
     });

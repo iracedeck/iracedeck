@@ -109,14 +109,20 @@ describe("fresh-key seed", () => {
     ContextSettingsActionBase.stampVersion = undefined;
   });
 
-  it("seeds a fresh key with Split after the base's addedWithVersion stamp, onto the stamped settings", async () => {
+  it("seeds a fresh key with Split in the base's addedWithVersion stamp's own write (#1928)", async () => {
     const key = keyAction();
     await new AiSpotterControls().onWillAppear(event(key, {}));
 
-    expect(key.setSettings.mock.calls).toEqual([
-      [{ addedWithVersion: STAMP }],
-      [{ addedWithVersion: STAMP, keyStyle: "split" }],
-    ]);
+    expect(key.setSettings.mock.calls).toEqual([[{ addedWithVersion: STAMP, keyStyle: "split" }]]);
+  });
+
+  it("writes no keyStyle for a fresh key appearing without a stamp", async () => {
+    // Production always stamps; the seed rides the stamp's write, so a key the base does not stamp gets none.
+    ContextSettingsActionBase.stampVersion = undefined;
+    const key = keyAction();
+    await new AiSpotterControls().onWillAppear(event(key, {}));
+
+    expect(key.setSettings).not.toHaveBeenCalled();
   });
 
   it("does not seed a configured key", async () => {
@@ -259,6 +265,7 @@ describe("settings writes onto the newest record (#1928)", () => {
     ["settle only when released", true],
   ] as const)("over a host whose sends %s", (_case, holdSends) => {
     it("a fresh key with a PI change during the appear ends with the change plus split", async () => {
+      ContextSettingsActionBase.stampVersion = STAMP;
       const action = new AiSpotterControls();
       const host = new OrderedActionHost(action, { holdSends });
 
@@ -266,7 +273,7 @@ describe("settings writes onto the newest record (#1928)", () => {
       host.piWrite({ control: "louder" });
       await host.drain();
 
-      expect(host.stored).toEqual({ control: "louder", keyStyle: "split" });
+      expect(host.stored).toEqual({ control: "louder", keyStyle: "split", addedWithVersion: STAMP });
       expect(action["getContextSettings"](host.context.id)).toEqual(host.stored);
       // Drawn from the record: the PI's payload carried no keyStyle.
       expect(lastDrawn(action)).toBe(drawnAs({ control: "louder", keyStyle: "split" }));
@@ -274,20 +281,24 @@ describe("settings writes onto the newest record (#1928)", () => {
     });
 
     it("a PI whole-form write without the seed, after the seed was written, gets it back", async () => {
+      ContextSettingsActionBase.stampVersion = STAMP;
       const action = new AiSpotterControls();
       const host = new OrderedActionHost(action, { holdSends });
 
       host.appear({});
       await host.drain();
 
-      expect(host.sent).toEqual([{ keyStyle: "split" }]);
+      expect(host.sent).toEqual([{ keyStyle: "split", addedWithVersion: STAMP }]);
 
       // The PI's view predates the seed.
       host.piWrite({ control: "louder" });
       await host.drain();
 
-      expect(host.sent).toEqual([{ keyStyle: "split" }, { control: "louder", keyStyle: "split" }]);
-      expect(host.stored).toEqual({ control: "louder", keyStyle: "split" });
+      expect(host.sent).toEqual([
+        { keyStyle: "split", addedWithVersion: STAMP },
+        { control: "louder", keyStyle: "split", addedWithVersion: STAMP },
+      ]);
+      expect(host.stored).toEqual({ control: "louder", keyStyle: "split", addedWithVersion: STAMP });
       expect(lastDrawn(action)).toBe(drawnAs({ control: "louder", keyStyle: "split" }));
       host.expectNoHandlerErrors();
     });
@@ -349,7 +360,7 @@ describe("settings writes onto the newest record (#1928)", () => {
       host.appear({});
       await host.drain();
 
-      expect(host.sent).toEqual([{ addedWithVersion: STAMP }, { addedWithVersion: STAMP, keyStyle: "split" }]);
+      expect(host.sent).toEqual([{ addedWithVersion: STAMP, keyStyle: "split" }]);
       expect(host.stored).toEqual({ addedWithVersion: STAMP, keyStyle: "split" });
       host.expectNoHandlerErrors();
     });
