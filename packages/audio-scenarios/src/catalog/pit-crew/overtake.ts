@@ -352,7 +352,8 @@ export const OVERTAKE_PITTED_CARS_MAX_QUEUE_WAIT_MS = 20_000;
  *   never refused on the shared window, which it stamps with the number its
  *   fire stashed, so the readouts within twenty seconds defer to it.
  * - **Scheduling:** `WEIGHT.CHATTER`, `queueable` (a one-shot edge, #923),
- *   {@link OVERTAKE_PITTED_CARS_MAX_QUEUE_WAIT_MS}; no `family` and the
+ *   {@link OVERTAKE_PITTED_CARS_MAX_QUEUE_WAIT_MS}, `dropWhenCut` (a cut line
+ *   is never replayed past a speak gate it is not asked again); no `family` and the
  *   default supersede group (module header); ended at pit entry by
  *   {@link POSITION_READOUT_ENDS_ON}, like every line that says the position.
  *
@@ -398,6 +399,11 @@ export function buildOvertakePittedCarsContract(
     base: "voice/{voice}",
     weight: WEIGHT.CHATTER,
     queueable: true,
+    // A cut line is dropped, never replayed (#1681): the speak gate is not
+    // asked again of a fire it admitted, so a replay could say it under a
+    // caution that came out meanwhile, and the driver has already heard the
+    // news. The next position call says where they are.
+    dropWhenCut: true,
     maxQueueWaitMs: OVERTAKE_PITTED_CARS_MAX_QUEUE_WAIT_MS,
   };
 }

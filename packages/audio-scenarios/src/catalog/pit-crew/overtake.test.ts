@@ -1113,6 +1113,10 @@ describe("places gained on pitted cars (issue #943)", () => {
     expect(c.speakGate?.description.length ?? 0).toBeGreaterThan(0);
   });
 
+  it("is dropped, never replayed, once cut: dropWhenCut (#1681)", () => {
+    expect(buildOvertakePittedCarsContract().dropWhenCut).toBe(true);
+  });
+
   it("its gate never refuses on the window, and stamps only a number its fire stashed", () => {
     const gate = buildOvertakePittedCarsContract().speakGate!;
     const ctx: ScenarioContext = { event: null, telemetry: null, data: null, now: Date.now(), vars: {} };
