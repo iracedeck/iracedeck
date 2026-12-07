@@ -120,18 +120,11 @@
  * out by its index in every race.
  */
 import type { SimEventName } from "@iracedeck/event-bus";
-import {
-  classPositionFromOrder,
-  Flags,
-  hasFlag,
-  isPreGreen,
-  resolveClassNeighbors,
-  type TelemetryData,
-} from "@iracedeck/iracing-sdk";
+import { Flags, hasFlag, isPreGreen, resolveClassNeighbors, type TelemetryData } from "@iracedeck/iracing-sdk";
 
 import type { CanonicalOrderSource } from "../race-order.js";
 import { createOvertakesState, type OvertakesState } from "../state.js";
-import { classScreenMiss, standingPosition, starterOrder, startingSlot } from "./standings.js";
+import { classScreenMiss, playerLiveStanding, starterOrder, startingSlot } from "./standings.js";
 import type { StartGridView } from "./start-grid.js";
 import type { EmitFn } from "./types.js";
 
@@ -236,17 +229,13 @@ export function diffOvertakes(
 
   const carClasses = telemetry.CarIdxClass as number[] | undefined;
   const classSpace = isMultiClass === true;
-  // The player's class must be a class id to place them in their class: the
-  // sim reads -1 for a car with no class (the pace car, `traffic-arrival.ts`),
-  // and projected on -1 the player would rank among the cars that share it —
-  // none, so class P1 — with no pass made.
-  const playerClass = carClasses?.[playerCarIdx];
-  const playerClassKnown = typeof playerClass === "number" && Number.isInteger(playerClass) && playerClass >= 0;
   // The detection position (issue #1758): the class projection in a
-  // multi-class race, the overall rank otherwise. A class projection that
-  // cannot place the player is a tick the order does not rank them on.
-  const currentPos =
-    classSpace && !playerClassKnown ? 0 : standingPosition(positions, carClasses, playerCarIdx, classSpace);
+  // multi-class race, the overall rank otherwise. A player whose class is not
+  // a class id is never placed in class (`playerClassPosition`,
+  // `diff/standings.ts`), so in a multi-class race the order does not rank
+  // them on that tick.
+  const live = playerLiveStanding(positions, carClasses, playerCarIdx, classSpace);
+  const currentPos = live.effective;
 
   if (currentPos <= 0) {
     standDownUnplaced(slice, underCaution, preGreen, true, values.orderSource);
@@ -256,7 +245,7 @@ export function diffOvertakes(
 
   // The payload's class fields, in every race: the same projection of the
   // same order (`0` when the player's class cannot place them; omitted then).
-  const classPos = playerClassKnown ? classPositionFromOrder(positions, carClasses, playerCarIdx) : 0;
+  const classPos = live.class;
 
   // A change of detection space re-initialises silently (issue #1758): a
   // pending change or a called position from one space must never be compared

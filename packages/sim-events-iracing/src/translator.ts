@@ -135,6 +135,7 @@ import { diffSectorTimes } from "./diff/sector-times.js";
 import { updateStallVisit } from "./diff/stall-visit.js";
 import { stepStartGrid } from "./diff/start-grid.js";
 import { diffStartCountdown, diffStartLights } from "./diff/start-lights.js";
+import { diffStartSettled } from "./diff/start-settled.js";
 import { diffTireTemps, readTireTempsLeavingCar } from "./diff/tire-temps.js";
 import { diffTireWear } from "./diff/tire-wear.js";
 import { diffToggles } from "./diff/toggles.js";
@@ -221,7 +222,7 @@ const SUBSCRIPTION_ID = "__sim-events-iracing__";
  * one step's first error. `tick-steps.source.test.ts` counts the ids in both
  * `handleTick`s and fails until this number matches; a new step changes it.
  */
-export const TRANSLATOR_REPORTER_MAX_KEYS = 69 * TICK_STEP_KEYS_PER_ID;
+export const TRANSLATOR_REPORTER_MAX_KEYS = 70 * TICK_STEP_KEYS_PER_ID;
 
 /** The step name every {@link onTranslatorTick} listener is called under: one id, `translator:onTranslatorTick`. */
 const TICK_LISTENER_STEP = "onTranslatorTick";
@@ -525,6 +526,8 @@ type TranslatorInstance = {
   opponentFlagResolvers: OpponentFlagResolvers;
   /** Scoped logger for the opponent-flag debug lines (issue #1273). */
   opponentFlagLogger: ILogger;
+  /** Scoped logger for the start-settled diff (issue #1924): its two info lines and the debug numbers behind them. */
+  startSettledLogger: ILogger;
   /**
    * The replay recorder (issue #1468), the controller subscriber started right
    * after the translator's own; `null` only between the translator's
@@ -787,6 +790,7 @@ export function initializeSimEventsIracing(
       getRangeSeconds: options.getOpponentFlagRangeSeconds ?? (() => OPPONENT_FLAG_DEFAULT_RANGE_SECONDS),
     },
     opponentFlagLogger: logger.createScope("OpponentFlags"),
+    startSettledLogger: logger.createScope("StartSettled"),
     replayRecorder: null,
     steps: new TickSteps({ boundary, prefix: "translator:" }),
   };
@@ -4598,6 +4602,31 @@ function handleOrderSteps(
         orderSource,
         startGrid,
       },
+    ),
+  );
+  // The race start settled (issue #1924, epic #623): once the player has
+  // driven `START_SETTLED_LAP_FRACTION` of a lap since the green, in the car
+  // and off pit road, `position.startSettled` counts the places made against
+  // the cars that took the start. It reads the start grid through the view
+  // the step above returned (`starterOrder`, `startingSlot`), during this
+  // tick only, and this tick's canonical order for the live side; a `null`
+  // view publishes nothing this tick. After `diffOvertakes` as the spec
+  // places it, so after `diffPitLane` too, whose `pitLane.entered` ends the
+  // start review (`endsOn`). That order is safe only because the diff abandons
+  // on the tick `OnPitRoad` reads true and never publishes on it, which
+  // `diff/start-settled.test.ts` proves for the `ends-on-order.test.ts`
+  // exemption.
+  steps.live("diffStartSettled", pending, () =>
+    diffStartSettled(
+      self.state.startSettled,
+      telemetry,
+      startGrid,
+      canonicalPositions,
+      isRaceSession,
+      isMultiClass === true,
+      playerCarIdx,
+      emit,
+      self.startSettledLogger,
     ),
   );
   // Gap tracking (issue #933): crossing-time traces + class-neighbor live

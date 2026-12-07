@@ -64,6 +64,7 @@ import { REPLAY_SESSIONS_EVENTS } from "./diff/replay-sessions.js";
 import { ROLLING_START_EVENTS } from "./diff/rolling-start.js";
 import { SECTOR_START_EVENTS } from "./diff/sector-start.js";
 import { START_COUNTDOWN_EVENTS, START_LIGHTS_EVENTS } from "./diff/start-lights.js";
+import { START_SETTLED_EVENTS } from "./diff/start-settled.js";
 import { TIRE_WEAR_EVENTS } from "./diff/tire-wear.js";
 import { TOGGLES_EVENTS } from "./diff/toggles.js";
 import { TRACK_WETNESS_EVENTS } from "./diff/track-wetness.js";
@@ -181,6 +182,7 @@ export const TICK_ORDER: readonly TickStage[] = [
   { stage: "diffOpponentFlags", source: "diff/opponent-flags.ts", via: "pending", events: OPPONENT_FLAGS_EVENTS },
   { stage: "diffLeaderWhite", source: "diff/leader-white.ts", via: "pending", events: LEADER_WHITE_EVENTS },
   { stage: "diffOvertakes", source: "diff/overtakes.ts", via: "pending", events: OVERTAKES_EVENTS },
+  { stage: "diffStartSettled", source: "diff/start-settled.ts", via: "pending", events: START_SETTLED_EVENTS },
   { stage: "diffGaps", source: "diff/gaps.ts", via: "pending", events: GAPS_EVENTS },
   {
     stage: "diffPitBoxCountdown",

@@ -125,6 +125,7 @@ vi.mock("./diff/opponent-flags.js", async (io) => harness.spy(await io(), { diff
 vi.mock("./diff/leader-white.js", async (io) => harness.spy(await io(), { diffLeaderWhite: 7 }));
 vi.mock("./diff/start-grid.js", async (io) => harness.spy(await io(), { stepStartGrid: null }));
 vi.mock("./diff/overtakes.js", async (io) => harness.spy(await io(), { diffOvertakes: 7 }));
+vi.mock("./diff/start-settled.js", async (io) => harness.spy(await io(), { diffStartSettled: 7 }));
 vi.mock("./diff/car-progress.js", async (io) => harness.spy(await io(), { stepCarProgress: null }));
 vi.mock("./diff/gaps.js", async (io) => harness.spy(await io(), { diffGaps: 7 }));
 vi.mock("./diff/sector-times.js", async (io) => harness.spy(await io(), { diffSectorTimes: null }));
@@ -165,6 +166,7 @@ const ORDER_CONSUMERS = [
   "diffLeaderWhite",
   "stepStartGrid",
   "diffOvertakes",
+  "diffStartSettled",
   "diffGaps",
   "diffSectorTimes",
 ];

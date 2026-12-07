@@ -434,6 +434,14 @@ export const EVENT_TEMPLATES = [
     data: { lap: 5, position: 4, previousPosition: 5 },
   },
   {
+    name: "position.startSettled",
+    description:
+      "The race start has settled part way round the first lap (issue #623): places net of the starters of the " +
+      "player's class, the starting slot among the starters and the position now, and the full laps after this one " +
+      "when the lap cap ends the race",
+    data: { places: 2, previousPosition: 8, position: 6, isMultiClass: false, lapsAfterThis: 14 },
+  },
+  {
     name: "gap.trendChanged",
     description: `Relevant gap development — a contact projection entered the horizon, or a breakaway (issue #933). ${OVERTAKE_GATE_NOTE}`,
     data: {
