@@ -9,6 +9,7 @@
 import {
   assembleIcon,
   CommonSettings,
+  type FirstAppearanceFields,
   getClipboard,
   getGlobalBorderSettings,
   getGlobalGraphicSettings,
@@ -74,6 +75,7 @@ import {
   isUnstampedLegacyKey,
   migrateUnstampedLegacyKey,
   migrateUseViewedCarToDriverTarget,
+  unstampedLegacyDriverTargetFields,
 } from "./migrate-use-viewed-car.js";
 import { buildAdminCommand, buildAdminCommandPrefix, resolveDriverTarget } from "./race-admin-commands.js";
 import { RACE_ADMIN_MODE_META, RACE_ADMIN_MODES, type RaceAdminMode } from "./race-admin-modes.js";
@@ -305,24 +307,32 @@ export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
    * appearance's stamp, which a pre-#491 stamp rule must not read as legacy,
    * and the PI never stores a `driverTarget`.
    *
-   * `unstampedLegacy` is the one case the stamp cannot decide, a key made
-   * before the stamp existed, judged by {@link isUnstampedLegacyKey} on the
-   * appearance's payload: the payload then chooses
-   * {@link migrateUnstampedLegacyKey}, which backfills `viewed-car` while
-   * neither `driverTarget` nor `useViewedCar` is decided, so a newer change
-   * that decides either wins.
+   * The one case the stamp cannot decide, a key made before the stamp
+   * existed, is not a migration: its `viewed-car` backfill rides the stamp's
+   * own write ({@link firstAppearanceUpdate}).
    */
   private async migrateSettings(
     ev: IDeckWillAppearEvent<RaceAdminSettings> | IDeckDidReceiveSettingsEvent<RaceAdminSettings>,
-    unstampedLegacy = false,
   ): Promise<void> {
-    const migrate = unstampedLegacy ? migrateUnstampedLegacyKey : migrateUseViewedCarToDriverTarget;
-    const update = migrationUpdate(ev.payload.settings, migrate);
+    const update = migrationUpdate(ev.payload.settings, migrateUseViewedCarToDriverTarget);
 
     if (update) await this.updateSettings(ev, update);
   }
 
   // ── Lifecycle ───────────────────────────────────────────────
+
+  /**
+   * A key made before the stamp existed gets its `driverTarget: "viewed-car"`
+   * backfill in the `addedWithVersion` stamp's own write (#1817, #1928,
+   * {@link unstampedLegacyDriverTargetFields}): it is judged by the stamp, so
+   * written apart it would be lost when the appearance ends during the
+   * stamp's send, and the stamped key would read Type in Chat for good.
+   */
+  protected override firstAppearanceUpdate(
+    ev: IDeckWillAppearEvent<RaceAdminSettings>,
+  ): FirstAppearanceFields | undefined {
+    return unstampedLegacyDriverTargetFields(ev.payload.settings);
+  }
 
   override async onWillAppear(ev: IDeckWillAppearEvent<RaceAdminSettings>): Promise<void> {
     // A select-car key appearing is the evidence that a Focus Car switch
@@ -337,13 +347,15 @@ export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
     // Judged on the payload before the base stamps the key (#1817).
     const unstampedLegacy = isUnstampedLegacyKey(ev.payload.settings);
 
+    // The base's stamp write carries the unstamped-legacy backfill
+    // (firstAppearanceUpdate); the rename is the only migration.
     await super.onWillAppear(ev);
-    await this.migrateSettings(ev, unstampedLegacy);
-    // The record, read through the backfill too: while that write is parked
-    // behind newer settings the record lacks it, and `parseSettings` cannot
-    // tell an unstamped legacy key from a new one. Read before the profile-list
-    // write below: it changes only `_deviceProfiles`, which this handler never
-    // reads (#1794).
+    await this.migrateSettings(ev);
+    // The record, read through the backfill too: while the stamp's write is
+    // parked behind newer settings the record lacks it, and `parseSettings`
+    // cannot tell an unstamped legacy key from a new one. Read before the
+    // profile-list write below: it changes only `_deviceProfiles`, which this
+    // handler never reads (#1794).
     const record = this.getContextSettings(ev.action.id) ?? ev.payload.settings;
     const settings = this.parseSettings(unstampedLegacy ? migrateUnstampedLegacyKey(record).migrated : record);
     this.activeContexts.set(ev.action.id, settings);

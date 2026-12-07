@@ -1,3 +1,4 @@
+import type { FirstAppearanceFields } from "@iracedeck/deck-core";
 import { lt, valid } from "semver";
 
 import { RACE_ADMIN_MODE_META } from "./race-admin-modes.js";
@@ -22,6 +23,35 @@ function predatesDriverTarget(addedWithVersion: unknown): boolean {
     typeof addedWithVersion === "string" &&
     valid(addedWithVersion) !== null &&
     lt(addedWithVersion, DRIVER_TARGET_INTRODUCED)
+  );
+}
+
+/**
+ * Whether the settings a key appeared with belong to a key made before the
+ * `addedWithVersion` stamp existed (1.3.0–1.12.x), under the old "Use Viewed
+ * Car" default (#1817): no stamp, no `driverTarget`, no `useViewedCar`, and a
+ * stored Mode that targets a driver.
+ *
+ * Only an appearance's payload is judged, before `BaseAction` stamps the key:
+ * afterwards the stamp is the current version and the key reads as new. A
+ * fresh key's first payload holds no stored Mode (the PI has not written yet),
+ * so it never matches; the Mode test is also what makes the backfill matter,
+ * since only a driver Mode reads `driverTarget`. The same rule as Tire
+ * Service's `isPreExisting` (settings present, no stamp).
+ */
+export function isUnstampedLegacyKey(raw: unknown): boolean {
+  if (!raw || typeof raw !== "object") return false;
+
+  const record = raw as Record<string, unknown>;
+
+  if (record.addedWithVersion || record.driverTarget !== undefined || record.useViewedCar !== undefined) return false;
+
+  const mode = record.mode;
+
+  return (
+    typeof mode === "string" &&
+    Object.hasOwn(RACE_ADMIN_MODE_META, mode) &&
+    RACE_ADMIN_MODE_META[mode as keyof typeof RACE_ADMIN_MODE_META].needsDriver
   );
 }
 
@@ -54,7 +84,9 @@ function predatesDriverTarget(addedWithVersion: unknown): boolean {
  * A key made before the stamp existed (1.3.0–1.12.x) is stamped with the
  * current version on its first appearance under a newer build, so this
  * function cannot tell it from a new key. {@link isUnstampedLegacyKey} judges
- * that case on the appearance's own payload, before the stamp.
+ * that case on the appearance's own payload, before the stamp, and
+ * {@link unstampedLegacyDriverTargetFields} backfills it in the stamp's own
+ * write, so this rename is the only migration Race Admin writes.
  *
  * Returns `{ migrated, changed }`, the shape deck-core's `migrationUpdate`
  * takes (#1794): it gates the write on the delivered settings and applies it
@@ -62,35 +94,6 @@ function predatesDriverTarget(addedWithVersion: unknown): boolean {
  *
  * Mirrors the pattern of `migrateLegacyActionToMode` in `@iracedeck/deck-core`.
  */
-/**
- * Whether the settings a key appeared with belong to a key made before the
- * `addedWithVersion` stamp existed (1.3.0–1.12.x), under the old "Use Viewed
- * Car" default (#1817): no stamp, no `driverTarget`, no `useViewedCar`, and a
- * stored Mode that targets a driver.
- *
- * Only an appearance's payload is judged, before `BaseAction` stamps the key:
- * afterwards the stamp is the current version and the key reads as new. A
- * fresh key's first payload holds no stored Mode (the PI has not written yet),
- * so it never matches; the Mode test is also what makes the backfill matter,
- * since only a driver Mode reads `driverTarget`. The same rule as Tire
- * Service's `isPreExisting` (settings present, no stamp).
- */
-export function isUnstampedLegacyKey(raw: unknown): boolean {
-  if (!raw || typeof raw !== "object") return false;
-
-  const record = raw as Record<string, unknown>;
-
-  if (record.addedWithVersion || record.driverTarget !== undefined || record.useViewedCar !== undefined) return false;
-
-  const mode = record.mode;
-
-  return (
-    typeof mode === "string" &&
-    Object.hasOwn(RACE_ADMIN_MODE_META, mode) &&
-    RACE_ADMIN_MODE_META[mode as keyof typeof RACE_ADMIN_MODE_META].needsDriver
-  );
-}
-
 export function migrateUseViewedCarToDriverTarget(raw: unknown): {
   migrated: Record<string, unknown>;
   changed: boolean;
@@ -131,14 +134,47 @@ export function migrateUseViewedCarToDriverTarget(raw: unknown): {
 }
 
 /**
- * The migration of a key {@link isUnstampedLegacyKey} judged legacy on its
- * appearance's payload (#1817, #1794): {@link migrateUseViewedCarToDriverTarget}
- * where that changes the settings, else a backfill of
+ * The `driverTarget: "viewed-car"` backfill of a key {@link isUnstampedLegacyKey}
+ * judged legacy on `delivered` (the settings the host delivered with
+ * `willAppear`), as the fields of the `addedWithVersion` stamp's own write
+ * (#1817, #1928), for `firstAppearanceUpdate`: `undefined` for any other key.
+ *
+ * It is not a migration but a stamp field. It only adds, so it is a seed in
+ * effect, and it is judged by the stamp: written apart, after
+ * `super.onWillAppear`, it is dropped when the appearance ends while the
+ * stamp's send is awaited (#1824), the host keeps the stamp alone, and the
+ * next appearance reads the key as new, so it would act on Type in Chat for
+ * good. In the stamp's write the two land together.
+ *
+ * The updater adds `driverTarget` only while the record's `driverTarget` and
+ * `useViewedCar` are both `undefined`, so a newer change that decides either
+ * wins (an explicit `useViewedCar` is the rename's to map); it declares no
+ * `fills`. Pure and add-only, as the stamp's held seed requires.
+ */
+export function unstampedLegacyDriverTargetFields(delivered: unknown): FirstAppearanceFields | undefined {
+  if (!isUnstampedLegacyKey(delivered)) return undefined;
+
+  return {
+    update: (current) =>
+      current.driverTarget === undefined && current.useViewedCar === undefined
+        ? { ...current, driverTarget: "viewed-car" }
+        : undefined,
+  };
+}
+
+/**
+ * The settings an unstamped legacy key reads as, for parsing only (#1817,
+ * #1928): {@link migrateUseViewedCarToDriverTarget} where that changes the
+ * settings, else {@link unstampedLegacyDriverTargetFields}' backfill of
  * `driverTarget: "viewed-car"` while neither `driverTarget` nor `useViewedCar`
  * is decided. It reads no stamp: the record it is applied to already holds
  * this appearance's, at the current version, which reads as a new key, so the
- * payload predicate is what chose it. A newer change that decides either key
- * wins. Pure, since `migrationUpdate` may re-run it on newer settings.
+ * payload predicate is what chose it.
+ *
+ * Never written: the backfill rides the stamp's write. Race Admin's
+ * `onWillAppear` parses through it because that write can be parked behind
+ * newer settings, leaving the record without the field while the handler
+ * reads it. Safe on non-object inputs.
  */
 export function migrateUnstampedLegacyKey(raw: unknown): {
   migrated: Record<string, unknown>;

@@ -1,4 +1,4 @@
-import { type KeyCombination, requestProfileSwitch } from "@iracedeck/deck-core";
+import { type KeyCombination, migrationUpdate, requestProfileSwitch } from "@iracedeck/deck-core";
 import { getCommands } from "@iracedeck/deck-iracing";
 import {
   buildTemplateContext,
@@ -30,11 +30,7 @@ import { ContextSettingsActionBase } from "../../shared/context-settings-action.
 import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
 import { availableProfilesForDevice } from "../../shared/profile-entries.js";
 import { engineOverDeck } from "../../shared/replay-engine-deck.test-support.js";
-import {
-  isUnstampedLegacyKey,
-  migrateUnstampedLegacyKey,
-  migrateUseViewedCarToDriverTarget,
-} from "./migrate-use-viewed-car.js";
+import { isUnstampedLegacyKey, migrateUseViewedCarToDriverTarget } from "./migrate-use-viewed-car.js";
 import { buildAdminCommand, buildAdminCommandPrefix, resolveDriverTarget } from "./race-admin-commands.js";
 import { getModesByOptgroup, RACE_ADMIN_MODE_META, RACE_ADMIN_MODES } from "./race-admin-modes.js";
 import { generateSelectorSvg, resolveSelectedCar, resolveSlotCar } from "./race-admin-selector.js";
@@ -1301,7 +1297,8 @@ describe("RaceAdmin", () => {
 
         await action.onWillAppear(event(legacy));
 
-        expect(written().at(-1)).toEqual({ ...legacy, addedWithVersion: "3.10.0", driverTarget: "viewed-car" });
+        // One write: the backfill rides the stamp's own (#1928).
+        expect(written()).toEqual([{ ...legacy, addedWithVersion: "3.10.0", driverTarget: "viewed-car" }]);
         expect(action["activeContexts"].get("ctx-sel")?.driverTarget).toBe("viewed-car");
 
         // Its next appearance carries the stored target and writes nothing more.
@@ -1997,14 +1994,16 @@ describe("Race Admin writes its driverTarget migration onto the newest settings 
   /**
    * `delivered` with the plugin's own writes added where it lacks them: the
    * `addedWithVersion` stamp at the current version (a stored `null` or `""`
-   * counts as no stamp, as the base's stamp rule reads it) and the device's
-   * profile list.
+   * counts as no stamp, as the base's stamp rule reads it), the device's
+   * profile list, and the seeded `driverTarget: "viewed-car"` the stamp's
+   * write carries for an unstamped legacy key (`firstAppearanceUpdate`).
    */
   function withPluginWrites(delivered: Record<string, unknown>): Record<string, unknown> {
     const stamp = delivered.addedWithVersion;
 
     return {
       _deviceProfiles: availableProfilesForDevice(2),
+      ...(isUnstampedLegacyKey(delivered) ? { driverTarget: "viewed-car" } : {}),
       ...delivered,
       ...(stamp === undefined || stamp === null || stamp === "" ? { addedWithVersion: CURRENT_VERSION } : {}),
     };
@@ -2054,7 +2053,35 @@ describe("Race Admin writes its driverTarget migration onto the newest settings 
       host.appear(legacy);
       await host.drain();
 
-      expect(host.stored).toEqual({ ...legacy, addedWithVersion: CURRENT_VERSION, driverTarget: "viewed-car" });
+      const backfilled = { ...legacy, addedWithVersion: CURRENT_VERSION, driverTarget: "viewed-car" };
+
+      // One write: the backfill rides the stamp's own.
+      expect(host.sent).toEqual([backfilled]);
+      expect(host.stored).toEqual(backfilled);
+      expect(action["activeContexts"].get(host.context.id)?.driverTarget).toBe("viewed-car");
+      host.expectNoHandlerErrors();
+    });
+
+    // #1928's second read: a backfill written apart from the stamp is dropped
+    // when the appearance ends while the stamp's send is awaited (#1824), and
+    // the next appearance reads the now-stamped key as new: Type in Chat.
+    it("stores viewed-car with the stamp when a pre-stamp key's appearance ends while the stamp's send is awaited", async () => {
+      const action = new RaceAdmin();
+      const host = new OrderedActionHost(action, { holdSends });
+
+      host.appear({ mode: "dq-driver" });
+      // A page, folder or profile flip, before the stamp's send settles.
+      host.disappear();
+      await host.drain();
+
+      const backfilled = { mode: "dq-driver", addedWithVersion: CURRENT_VERSION, driverTarget: "viewed-car" };
+
+      expect(host.stored).toEqual(backfilled);
+
+      host.appear(host.stored ?? {});
+      await host.drain();
+
+      expect(host.stored).toEqual(backfilled);
       expect(action["activeContexts"].get(host.context.id)?.driverTarget).toBe("viewed-car");
       host.expectNoHandlerErrors();
     });
@@ -2109,8 +2136,8 @@ describe("Race Admin writes its driverTarget migration onto the newest settings 
   });
 
   it("never answers differently once the plugin's own writes are in the settings", () => {
-    // migrate-use-viewed-car.test.ts' fixtures, with each migration the
-    // payload chooses: the unstamped-legacy one where isUnstampedLegacyKey holds.
+    // migrate-use-viewed-car.test.ts' fixtures. The rename is Race Admin's one
+    // migration: the unstamped-legacy backfill is a seed in the stamp's write.
     const fixtures: Record<string, unknown>[] = [
       { useViewedCar: true },
       { useViewedCar: false },
@@ -2130,10 +2157,42 @@ describe("Race Admin writes its driverTarget migration onto the newest settings 
       {},
     ];
 
-    for (const delivered of fixtures) {
-      const migrate = isUnstampedLegacyKey(delivered) ? migrateUnstampedLegacyKey : migrateUseViewedCarToDriverTarget;
+    // The seeded key is among the plugin's writes for some fixture.
+    expect(fixtures.some((delivered) => withPluginWrites(delivered).driverTarget !== delivered.driverTarget)).toBe(
+      true,
+    );
 
-      expect(migrate(withPluginWrites(delivered)).changed, JSON.stringify(delivered)).toBe(migrate(delivered).changed);
+    for (const delivered of fixtures) {
+      expect(migrateUseViewedCarToDriverTarget(withPluginWrites(delivered)).changed, JSON.stringify(delivered)).toBe(
+        migrateUseViewedCarToDriverTarget(delivered).changed,
+      );
+    }
+  });
+
+  it("the rename never deletes a held seed's keys", () => {
+    // driverTarget is seeded by the stamp's write for an unstamped legacy key.
+    const seeded = { driverTarget: "viewed-car", addedWithVersion: CURRENT_VERSION };
+
+    // Gated on a delivered legacy payload, applied to a newest record that
+    // already holds the seed (with or without a leftover useViewedCar).
+    for (const [delivered, record] of [
+      [
+        { mode: "dq-driver", useViewedCar: false },
+        { mode: "dq-driver", ...seeded },
+      ],
+      [
+        { mode: "dq-driver", useViewedCar: false },
+        { mode: "dq-driver", useViewedCar: false, ...seeded },
+      ],
+      [
+        { mode: "dq-driver", addedWithVersion: "1.14.0" },
+        { mode: "dq-driver", ...seeded },
+      ],
+    ]) {
+      const update = migrationUpdate(delivered, migrateUseViewedCarToDriverTarget);
+
+      expect(update, JSON.stringify(delivered)).not.toBeNull();
+      expect(update?.(record) ?? record, JSON.stringify(record)).toEqual(expect.objectContaining(seeded));
     }
   });
 });
