@@ -1151,7 +1151,8 @@ describe("places gained on pitted cars (issue #943)", () => {
 
     expect(entry, "no script entry").toBeDefined();
     expect(entry.comment?.length ?? 0).toBeGreaterThan(0);
-    expect(entry.test).toMatch(/^Harness → Overtakes → /);
+    // Mute in the harness by design (`MUTE_IN_HARNESS`): no live position for the readout it ends on.
+    expect(entry.test).toMatch(/^Harness: mute — Overtakes → /);
     expect(entry.sequence).toEqual([
       {
         case: "overtake.pittedCarsCount",

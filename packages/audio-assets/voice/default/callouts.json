@@ -1672,7 +1672,7 @@
     },
     "pit-crew.overtake-pitted-cars": {
       "comment": "Places gained on cars in their pit box or the pit lane, said once per pass of the pits after you are past the pit lane: \"We gained a position by passing a pitted car.\" for one place or \"We gained positions by passing pitted cars.\" for more, then \"We're currently\" and the live position, always said, even just after a lap call gave the same number. Never for a gain that also passed a car racing on track, which stays an overtake.",
-      "test": "Harness → Overtakes → Gained on a pitted car (P6 → P5) or Gained on pitted cars (P8 → P5) — both are MUTE in the harness, which has no live position for the readout to speak, so only the fire attempt shows in the log. In-sim: stay out in a race while other cars make their stops, pass them in their boxes or in the pit lane, and listen once you are past the pit exit.",
+      "test": "Harness: mute — Overtakes → Gained on a pitted car (P6 → P5) and Gained on pitted cars (P8 → P5) fire it, but the harness has no live position for its readout, so only the fire attempt shows in the log. In-sim: stay out in a race while other cars make their stops, pass them in their boxes or in the pit lane, and listen once you are past the pit exit.",
       "sequence": [
         {
           "case": "overtake.pittedCarsCount",
