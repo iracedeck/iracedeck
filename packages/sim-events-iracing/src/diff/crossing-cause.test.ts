@@ -1,0 +1,208 @@
+/**
+ * Unit tests for the crossing classifier (issue #943, decision 1): which cars
+ * cross the player between two canonical orders, and why.
+ */
+import { describe, expect, it } from "vitest";
+
+import type { CarPitPlace, CarPitPlaceTick } from "./car-pit-place.js";
+import { classifyCrossing, type CrossingFacts, type CrossingScreen, detectCrossings } from "./crossing-cause.js";
+
+const CAR = 3;
+
+/** A view over one car: its place this tick (`null` out of the world) and its last in-world place before it. */
+function viewOf(current: CarPitPlace | null, previous: CarPitPlace | null = current): CarPitPlaceTick {
+  const currentPlaces: (CarPitPlace | null)[] = new Array<CarPitPlace | null>(8).fill("circuit");
+  const previousPlaces: (CarPitPlace | null)[] = new Array<CarPitPlace | null>(8).fill("circuit");
+
+  currentPlaces[CAR] = current;
+  previousPlaces[CAR] = previous;
+
+  return { current: currentPlaces, previous: previousPlaces };
+}
+
+function facts(over: Partial<CrossingFacts> = {}): CrossingFacts {
+  return {
+    positionFrozen: new Set(),
+    positionJustReleased: new Set(),
+    carPitPlaces: viewOf("circuit"),
+    ...over,
+  };
+}
+
+describe("classifyCrossing (#943)", () => {
+  it("is pit for a car in its box", () => {
+    expect(classifyCrossing(CAR, facts({ carPitPlaces: viewOf("stall") }))).toBe("pit");
+  });
+
+  it("is pit for a car in the pit lane", () => {
+    expect(classifyCrossing(CAR, facts({ carPitPlaces: viewOf("pitLane") }))).toBe("pit");
+  });
+
+  it("is racing for a car on the circuit", () => {
+    expect(classifyCrossing(CAR, facts({ carPitPlaces: viewOf("circuit") }))).toBe("racing");
+  });
+
+  it("is pit by this tick's place, not the previous one: a car that just left the pit lane is racing", () => {
+    expect(classifyCrossing(CAR, facts({ carPitPlaces: viewOf("circuit", "pitLane") }))).toBe("racing");
+    expect(classifyCrossing(CAR, facts({ carPitPlaces: viewOf("pitLane", "circuit") }))).toBe("pit");
+  });
+
+  it("stays a retirement for a car frozen after a tow, sitting in its stall", () => {
+    const towed = facts({ carPitPlaces: viewOf("stall"), positionFrozen: new Set([CAR]) });
+
+    expect(classifyCrossing(CAR, towed)).toBe("retirement");
+    // The control: the same car, not held, is a pit crossing.
+    expect(classifyCrossing(CAR, { ...towed, positionFrozen: new Set() })).toBe("pit");
+  });
+
+  it("is pit for a car out of the world whose last in-world place was the pit lane, held as every such car is", () => {
+    const blinking = facts({ carPitPlaces: viewOf(null, "pitLane"), positionFrozen: new Set([CAR]) });
+
+    expect(classifyCrossing(CAR, blinking)).toBe("pit");
+    expect(classifyCrossing(CAR, { ...blinking, carPitPlaces: viewOf(null, "stall") })).toBe("pit");
+  });
+
+  it("is a retirement for a car out of the world whose last in-world place was the circuit", () => {
+    const gone = facts({ carPitPlaces: viewOf(null, "circuit"), positionFrozen: new Set([CAR]) });
+
+    expect(classifyCrossing(CAR, gone)).toBe("retirement");
+  });
+
+  it("is a retirement for a held car never seen in the world by the tracker", () => {
+    const unseen = facts({ carPitPlaces: viewOf(null, null), positionFrozen: new Set([CAR]) });
+
+    expect(classifyCrossing(CAR, unseen)).toBe("retirement");
+  });
+
+  it("is a retirement for a car released from the hold this tick", () => {
+    const released = facts({ carPitPlaces: viewOf("circuit"), positionJustReleased: new Set([CAR]) });
+
+    expect(classifyCrossing(CAR, released)).toBe("retirement");
+    expect(classifyCrossing(CAR, { ...released, positionJustReleased: new Set() })).toBe("racing");
+  });
+
+  it("is a retirement for a released car whatever its place reads", () => {
+    const released = facts({ carPitPlaces: viewOf("pitLane"), positionJustReleased: new Set([CAR]) });
+
+    expect(classifyCrossing(CAR, released)).toBe("retirement");
+  });
+
+  it("never answers pit without a view: racing, or a retirement for a held or released car", () => {
+    expect(classifyCrossing(CAR, facts({ carPitPlaces: null }))).toBe("racing");
+    expect(classifyCrossing(CAR, facts({ carPitPlaces: null, positionFrozen: new Set([CAR]) }))).toBe("retirement");
+    expect(classifyCrossing(CAR, facts({ carPitPlaces: null, positionJustReleased: new Set([CAR]) }))).toBe(
+      "retirement",
+    );
+  });
+
+  it("reads a car beyond the view's arrays as not in the pits", () => {
+    expect(classifyCrossing(40, facts({ carPitPlaces: viewOf("stall") }))).toBe("racing");
+  });
+});
+
+describe("detectCrossings (#943)", () => {
+  const PLAYER = 0;
+  const PACE = 7;
+  const screen: CrossingScreen = { paceCarIdx: null, carClasses: undefined, isMultiClass: false };
+
+  /** An order from the car indices in rank order; a car not listed is unranked (`0`). */
+  function order(...carsInRankOrder: number[]): number[] {
+    const ranks: number[] = new Array<number>(8).fill(0);
+
+    carsInRankOrder.forEach((carIdx, i) => {
+      ranks[carIdx] = i + 1;
+    });
+
+    return ranks;
+  }
+
+  it("finds a gained crossing: ahead on the previous order, behind on this one", () => {
+    const crossings = detectCrossings(order(1, CAR, PLAYER, 2), order(1, PLAYER, CAR, 2), PLAYER, screen, facts());
+
+    expect(crossings).toEqual([{ carIdx: CAR, direction: "gained", cause: "racing" }]);
+  });
+
+  it("finds a lost crossing the other way round", () => {
+    const crossings = detectCrossings(order(1, PLAYER, CAR, 2), order(1, CAR, PLAYER, 2), PLAYER, screen, facts());
+
+    expect(crossings).toEqual([{ carIdx: CAR, direction: "lost", cause: "racing" }]);
+  });
+
+  it("gives each crossing the classifier's cause", () => {
+    const pitted = facts({ carPitPlaces: viewOf("stall") });
+    const crossings = detectCrossings(order(1, 2, CAR, PLAYER), order(PLAYER, 1, 2, CAR), PLAYER, screen, pitted);
+
+    expect(crossings).toEqual([
+      { carIdx: 1, direction: "gained", cause: "racing" },
+      { carIdx: 2, direction: "gained", cause: "racing" },
+      { carIdx: CAR, direction: "gained", cause: "pit" },
+    ]);
+  });
+
+  it("finds nothing when the order around the player did not change", () => {
+    expect(detectCrossings(order(1, PLAYER, CAR), order(1, PLAYER, CAR), PLAYER, screen, facts())).toEqual([]);
+    // Two other cars swapping is not a crossing of the player.
+    expect(detectCrossings(order(1, 2, PLAYER, CAR), order(2, 1, PLAYER, CAR), PLAYER, screen, facts())).toEqual([]);
+  });
+
+  it("never counts the pace car", () => {
+    const previous = order(PACE, CAR, PLAYER);
+    const current = order(PLAYER, PACE, CAR);
+
+    expect(detectCrossings(previous, current, PLAYER, { ...screen, paceCarIdx: PACE }, facts())).toEqual([
+      { carIdx: CAR, direction: "gained", cause: "racing" },
+    ]);
+    // The control: without its index the pace car is a crossing like any car.
+    expect(detectCrossings(previous, current, PLAYER, screen, facts()).map((c) => c.carIdx)).toEqual([CAR, PACE]);
+  });
+
+  it("never counts a car unranked on either tick", () => {
+    // Ranked ahead, then gone from the order.
+    expect(detectCrossings(order(CAR, PLAYER, 1), order(PLAYER, 1), PLAYER, screen, facts())).toEqual([]);
+    // Not in the previous order, then ranked behind.
+    expect(detectCrossings(order(PLAYER, 1), order(PLAYER, CAR, 1), PLAYER, screen, facts())).toEqual([]);
+    // Ranked behind, then gone from the order: not a car that got past.
+    expect(detectCrossings(order(PLAYER, CAR, 1), order(PLAYER, 1), PLAYER, screen, facts())).toEqual([]);
+    // Not in the previous order, then ranked ahead.
+    expect(detectCrossings(order(PLAYER, 1), order(CAR, PLAYER, 1), PLAYER, screen, facts())).toEqual([]);
+  });
+
+  it("finds nothing while either order does not rank the player", () => {
+    expect(detectCrossings(order(CAR, 1), order(PLAYER, CAR, 1), PLAYER, screen, facts())).toEqual([]);
+    expect(detectCrossings(order(CAR, PLAYER, 1), order(CAR, 1), PLAYER, screen, facts())).toEqual([]);
+    expect(detectCrossings([], order(PLAYER, CAR), PLAYER, screen, facts())).toEqual([]);
+  });
+
+  it("leaves out a car of another class in a multi-class race, and one whose class cannot be read", () => {
+    const previous = order(1, 2, CAR, PLAYER);
+    const current = order(PLAYER, 1, 2, CAR);
+    const classes: number[] = new Array<number>(8).fill(10);
+
+    classes[1] = 20;
+    // A hole: the class of car 2 cannot be read.
+    delete classes[2];
+
+    const multi: CrossingScreen = { paceCarIdx: null, carClasses: classes, isMultiClass: true };
+
+    expect(detectCrossings(previous, current, PLAYER, multi, facts()).map((c) => c.carIdx)).toEqual([CAR]);
+  });
+
+  it("takes no class screen in a single-class race", () => {
+    const classes: number[] = new Array<number>(8).fill(10);
+
+    classes[1] = -1;
+
+    const single: CrossingScreen = { paceCarIdx: null, carClasses: classes, isMultiClass: false };
+    const crossings = detectCrossings(order(1, CAR, PLAYER), order(PLAYER, 1, CAR), PLAYER, single, facts());
+
+    expect(crossings.map((c) => c.carIdx)).toEqual([1, CAR]);
+  });
+
+  it("produces no crossing for a lapped car in its box as the player drives past it", () => {
+    // The order ranks lap progress: the lapped car is behind the player before
+    // and after, wherever it sits on the lap.
+    const pitted = facts({ carPitPlaces: viewOf("stall") });
+
+    expect(detectCrossings(order(1, PLAYER, 2, CAR), order(1, PLAYER, 2, CAR), PLAYER, screen, pitted)).toEqual([]);
+  });
+});
