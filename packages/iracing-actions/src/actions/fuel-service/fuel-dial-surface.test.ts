@@ -4288,6 +4288,26 @@ describe("FuelService dial surface", () => {
         expect(surfaceMode("w-superseded-ctx")).toBe("fill-to");
       });
 
+      it("a two-valued key is unaffected: a PI that picks the gesture's own Mode first ends on it", async () => {
+        const ctx = hostContext("w-same");
+        let piArrived = false;
+        const superseded = () => piArrived;
+        await action.onWillAppear(event(ctx, stored, superseded) as never);
+        await action.onDialDown(event(ctx, stored, superseded) as never);
+
+        // The PI's change arrives while the release is handled, so the
+        // gesture's write parks behind it.
+        piArrived = true;
+        await settle(action.onDialUp(event(ctx, stored, superseded) as never));
+        const pi = { ...stored, dial: { ...stored.dial, mode: "fill-to", stepSize: 5 } };
+        await settle(action.onDidReceiveSettings(event(ctx, pi) as never));
+
+        // The parked write yields: the host keeps the object the PI stored.
+        expect(ctx.setSettings).not.toHaveBeenCalled();
+        expect(recordOf("w-same")).toEqual(pi);
+        expect(surfaceMode("w-same")).toBe("fill-to");
+      });
+
       it("keeps both the gesture and a PI change made after the write", async () => {
         const ctx = hostContext("w-pi-after");
         await action.onWillAppear(event(ctx, stored) as never);

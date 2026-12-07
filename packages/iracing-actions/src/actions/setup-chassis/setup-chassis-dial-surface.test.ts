@@ -1232,6 +1232,26 @@ describe("SetupChassis dial surface", () => {
         expect(surfaceSide("w-superseded-ctx")).toBe("rr-spring");
       });
 
+      it("a PI's third value for the gesture's key, arriving before the write, wins", async () => {
+        const ctx = hostContext("w-third");
+        let piArrived = false;
+        const superseded = () => piArrived;
+        await action.onWillAppear(event(ctx, stored, superseded) as never);
+        await action.onDialDown(event(ctx, stored, superseded) as never);
+
+        // The PI's change arrives while the release is handled, so the
+        // gesture's write parks behind it.
+        piArrived = true;
+        await settle(action.onDialUp(event(ctx, stored, superseded) as never));
+        const pi = { ...stored, dial: { ...stored.dial, setting: "rear-arb" } };
+        await settle(action.onDidReceiveSettings(event(ctx, pi) as never));
+
+        // The parked write yields: the host keeps the object the PI stored.
+        expect(ctx.setSettings).not.toHaveBeenCalled();
+        expect(recordOf("w-third")).toEqual(pi);
+        expect(surfaceSide("w-third")).toBe("rear-arb");
+      });
+
       it("keeps both the gesture and a PI change made after the write", async () => {
         const ctx = hostContext("w-pi-after");
         await action.onWillAppear(event(ctx, stored) as never);

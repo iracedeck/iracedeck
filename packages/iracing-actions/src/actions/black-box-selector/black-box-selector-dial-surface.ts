@@ -693,7 +693,8 @@ export class BlackBoxSelectorDialSurface extends ReleaseDialSurfaceBase<BlackBox
    * cycles boxes.
    */
   private async switchRotation(ctx: BlackBoxDialContext, write: SettingsWriter): Promise<void> {
-    const next = SWITCHED_ROTATION[ctx.dial.rotation];
+    const previous = ctx.dial.rotation;
+    const next = SWITCHED_ROTATION[previous];
 
     if (!next) {
       this.host.logger.debug(`Switch Select / Adjust ignored: the dial turns ${ctx.dial.rotation}`);
@@ -737,7 +738,7 @@ export class BlackBoxSelectorDialSurface extends ReleaseDialSurfaceBase<BlackBox
 
     // The write goes onto the newest settings through the writer the action
     // bound to this input (#1929).
-    await write(dialPatchUpdate({ rotation: next }));
+    await write(dialPatchUpdate({ rotation: { from: previous, to: next } }));
   }
 
   /**

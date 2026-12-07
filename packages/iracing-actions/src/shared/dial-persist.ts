@@ -21,23 +21,50 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 }
 
 /**
- * The updater that merges `patch` over the `dial` half of the context's newest
- * RAW settings, so the keypad half and every key the user never set stay
- * exactly as stored: parsed settings would bank today's schema defaults into
- * them. A `dial` that is not an object counts as `{}`.
- *
- * It returns `undefined` when every key of `patch` already holds its value in
- * the record's `dial`, so a re-run on settings that carry the change (a parked
- * write meeting the host's echo) writes nothing.
+ * One key a gesture changes: the value it read from the surface's state before
+ * flipping (`from`) and the value it sets (`to`).
  */
-export function dialPatchUpdate(patch: Record<string, unknown>): ContextSettingsUpdater {
+export type DialKeyChange = { readonly from: unknown; readonly to: unknown };
+
+/** Whether `dial` holds nothing at `key`: absent, or `undefined`. */
+function isUnset(dial: Readonly<Record<string, unknown>>, key: string): boolean {
+  return !Object.hasOwn(dial, key) || dial[key] === undefined;
+}
+
+/**
+ * The updater that sets each key of `patch` to its `to` in the `dial` half of
+ * the context's newest RAW settings, so the keypad half and every key the user
+ * never set stay exactly as stored: parsed settings would bank today's schema
+ * defaults into them. A `dial` that is not an object counts as `{}`.
+ *
+ * It returns `undefined`, writing nothing, in two cases:
+ *
+ * - **Already present:** every patched key already holds its `to`, so a
+ *   re-run on settings that carry the change (a parked write meeting the
+ *   host's echo) writes nothing.
+ * - **A newer choice of the same key** (#1929): any patched key holds a value
+ *   other than unset, its `from` or its `to`. The gesture's write parked
+ *   behind a Property Inspector change that set that key to a third value,
+ *   and is re-running onto it; writing would overwrite the user's newer
+ *   choice with the gesture's, so the gesture yields to it. An unset key still
+ *   takes the patch. A two-valued key can never hold a third value, so this
+ *   never fires for one.
+ *
+ * Callers pass each key's `from` as they read it before flipping their state.
+ */
+export function dialPatchUpdate(patch: Readonly<Record<string, DialKeyChange>>): ContextSettingsUpdater {
   return (current) => {
     const dial = asRecord(current.dial) ?? {};
+    const changes = Object.entries(patch);
 
-    if (Object.entries(patch).every(([key, value]) => Object.hasOwn(dial, key) && Object.is(dial[key], value))) {
-      return undefined;
-    }
+    if (changes.every(([key, { to }]) => !isUnset(dial, key) && Object.is(dial[key], to))) return undefined;
 
-    return { ...current, dial: { ...dial, ...patch } };
+    const overtaken = changes.some(
+      ([key, { from, to }]) => !isUnset(dial, key) && !Object.is(dial[key], from) && !Object.is(dial[key], to),
+    );
+
+    if (overtaken) return undefined;
+
+    return { ...current, dial: { ...dial, ...Object.fromEntries(changes.map(([key, { to }]) => [key, to])) } };
   };
 }

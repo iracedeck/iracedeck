@@ -862,7 +862,8 @@ export class FuelDialSurface extends ReleaseDialSurfaceBase<FuelDialContext, Fue
    * dialed value for the new mode and re-renders.
    */
   private async switchMode(ctx: FuelDialContext, write: SettingsWriter): Promise<void> {
-    const next = ctx.settings.dial.mode === "fill-to" ? "add-amount" : "fill-to";
+    const previous = ctx.settings.dial.mode;
+    const next = previous === "fill-to" ? "add-amount" : "fill-to";
     this.host.logger.info(`Fuel dial switched mode to ${next}`);
 
     // ctx.settings is what the next gesture flips from: whether a host echoes
@@ -873,7 +874,7 @@ export class FuelDialSurface extends ReleaseDialSurfaceBase<FuelDialContext, Fue
     // writer the action bound to this input (#1929).
     ctx.settings = { ...ctx.settings, dial: { ...ctx.settings.dial, mode: next } };
     this.clearModeBaselines(ctx);
-    await write(dialPatchUpdate({ mode: next }));
+    await write(dialPatchUpdate({ mode: { from: previous, to: next } }));
     this.seedFromTelemetry(ctx, true);
     await this.applyTriggerDescription(ctx);
     await this.renderFeedback(ctx);

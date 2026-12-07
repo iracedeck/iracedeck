@@ -638,7 +638,8 @@ export class SetupChassisDialSurface extends ReleaseDialSurfaceBase<SetupChassis
     if (action === "toggle-spring-side") {
       // The same helper the hold preview reads, so what the strip promised
       // mid-hold is what the release actually selects.
-      const next = nextSpringSide(ctx.dial.setting);
+      const previous = ctx.dial.setting;
+      const next = nextSpringSide(previous);
       this.host.logger.info("Setup chassis dial switched spring side");
       this.host.logger.debug(`${ctx.dial.setting} -> ${next}`);
 
@@ -649,7 +650,7 @@ export class SetupChassisDialSurface extends ReleaseDialSurfaceBase<SetupChassis
       // repeating this one (#957). The write goes onto the newest settings
       // through the writer the action bound to this input (#1929).
       ctx.dial = { ...ctx.dial, setting: next };
-      await write(dialPatchUpdate({ setting: next }));
+      await write(dialPatchUpdate({ setting: { from: previous, to: next } }));
       ctx.lastRenderSig = null;
       await this.applyTriggerDescription(ctx);
       await this.renderFeedback(ctx);
