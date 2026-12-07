@@ -35,6 +35,7 @@ import {
   getNearestCarGapMeters,
   getOvertakeTelemetryGate,
   getPaceLineup,
+  getPlayerInPitLane,
   getQualifyingInvalidationSnapshot,
   getRaceStartConditions,
   getReadbackSnapshot,
@@ -110,6 +111,8 @@ export interface SimRuntime {
   isPitActionsAllowed(): boolean;
   /** Whether the player has started their own last lap of the session — true from that lap's start (which the session's chequered flag being out also implies) until the session changes; `null` before the first tick, with no translator, or while the session cannot be read and its chequered flag is not out — the flag answers `true` on its own (#1702). */
   isPlayerFinalLapStarted(): boolean | null;
+  /** Whether the player's car is in the pit lane on the latest tick (#1926): `OnPitRoad`, or a pit-lane surface (the stall or the approach lane), the one rule the translator states for the player; `null` before the first tick, with no translator, or once disconnected. The catalog's pit-road check reads it in place of raw track-surface values. */
+  isPlayerInPitLane(): boolean | null;
   /** Whether the race has finished for the player this session (#569). */
   isRaceFinished(): boolean;
   /** Whether the race starts from a standing grid rather than behind the pace car (#480); `false` when unknown. */
@@ -121,8 +124,9 @@ export interface SimRuntime {
 /**
  * The iRacing translator's getters, the one implementation of
  * {@link SimRuntime}. The translator itself is initialised by the caller
- * first. The one member whose translator name differs is `isStandingStart`,
- * over the translator's `getStandingStart`.
+ * first. Two members' translator names differ: `isStandingStart`, over the
+ * translator's `getStandingStart`, and `isPlayerInPitLane`, over its
+ * `getPlayerInPitLane`.
  */
 export function createIracingSimRuntime(): SimRuntime {
   return {
@@ -148,6 +152,7 @@ export function createIracingSimRuntime(): SimRuntime {
     isDamageRepairNeeded,
     isPitActionsAllowed,
     isPlayerFinalLapStarted,
+    isPlayerInPitLane: getPlayerInPitLane,
     isRaceFinished,
     isStandingStart: getStandingStart,
     isUnderFullCourseCaution,

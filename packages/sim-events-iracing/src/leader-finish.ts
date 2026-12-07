@@ -36,7 +36,9 @@
  *
  * Spec: `docs/superpowers/specs/2026-10-10-issue-1405-fuel-race-end-coverage.md`.
  */
-import { resolveTimeRemainingS, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { resolveTimeRemainingS, type TelemetryData } from "@iracedeck/iracing-sdk";
+
+import { isPitLaneSurface } from "./diff/track-surface.js";
 
 /**
  * The fixed part of the fuel estimate's near-tie tolerance (laps): about 3 s
@@ -321,7 +323,7 @@ export function predictLeaderChequered(
 
   const surface = telemetry.CarIdxTrackSurface?.[leaderIdx];
 
-  if (surface === TrkLoc.InPitStall || surface === TrkLoc.AproachingPits) return null;
+  if (isPitLaneSurface(surface)) return null;
 
   let crossings: number;
 

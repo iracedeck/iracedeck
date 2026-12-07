@@ -119,6 +119,7 @@ import {
   liveCurrentlyAnnounceable,
   type LivePositionResolver,
   lowerFirst,
+  type PlayerInPitLaneResolver,
   playerOnPitRoadOrOutOfCar,
   POSITION_READOUT_ENDS_ON,
   POSITION_READOUT_PIT_ROAD_CLAUSE,
@@ -467,8 +468,9 @@ function isRaceFire(ctx: ScenarioContext): boolean {
  * Default `() => false` preserves legacy behavior for tests / the harness
  * that don't supply a closure.
  *
- * `getLatestTelemetry` keeps the readout silent on pit road and out of the
- * car (spec 2026-11-18, issue #1722) — in qualifying too, and for an
+ * `getLatestTelemetry` and `getPlayerInPitLane` keep the readout silent on
+ * pit road and out of the car (spec 2026-11-18, issue #1722; the pit-lane
+ * read since #1926) — in qualifying too, and for an
  * imperative fire. On pit road the order is in flux: places lost to a stop
  * are mostly won back after it, and the driver is busy with the limiter, the
  * box and the exit. It is asked in the `where:`, so a fire on pit road
@@ -479,15 +481,15 @@ function isRaceFire(ctx: ScenarioContext): boolean {
  * a lap that crossed the line on pit road can be published after the car has
  * merged. Nothing catches up after the stop: the next lap completed on track
  * with a change, the out lap included, states the position as it then is.
- * Default
- * `() => null`, which never refuses; `registerPitCrew` passes
- * `PitCrewDeps.getLatestTelemetry`.
+ * Each defaults to `() => null`, which never refuses; `registerPitCrew`
+ * passes `PitCrewDeps.getLatestTelemetry` and `PitCrewDeps.getPlayerInPitLane`.
  */
 export function buildPositionContract(
   getRaceFinishedFired: () => boolean = () => false,
   getLivePosition: LivePositionResolver = () => null,
   getUnderFullCourseCaution: UnderCautionResolver = () => false,
   getLatestTelemetry: LatestTelemetryResolver = () => null,
+  getPlayerInPitLane: PlayerInPitLaneResolver = () => null,
 ): ScenarioContract {
   return {
     id: "pit-crew.position-change",
@@ -507,7 +509,7 @@ export function buildPositionContract(
         // On pit road or out of the car (issue #1722), in every session: the
         // order is in flux there. Refused here so the fire never enters the
         // queue; the gate asks again for a readout queued on track.
-        if (playerOnPitRoadOrOutOfCar(getLatestTelemetry())) return false;
+        if (playerOnPitRoadOrOutOfCar(getLatestTelemetry(), getPlayerInPitLane())) return false;
 
         const data = ev.data as SimEventOf<"lap.completed">["data"];
 
@@ -577,7 +579,7 @@ export function buildPositionContract(
     // must then be committed by whichever branch admits, the qualifying one
     // that consults no window included. The shared gate takes it before
     // anything can refuse.
-    speakGate: buildPositionReadoutSpeakGate(getLatestTelemetry, {
+    speakGate: buildPositionReadoutSpeakGate(getLatestTelemetry, getPlayerInPitLane, {
       // The shared clauses, qualified: this contract alone also fires in
       // qualifying, where neither the caution nor the window is consulted.
       description: `${POSITION_READOUT_PIT_ROAD_CLAUSE}; in a race, no full-course caution is out and ${lowerFirst(POSITION_READOUT_SPEAK_GATE_DESCRIPTION)}`,

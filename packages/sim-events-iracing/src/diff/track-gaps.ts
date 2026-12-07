@@ -30,6 +30,7 @@ import { appendProgressSample, findNearestCarOnTrack, type TelemetryData, TrkLoc
 import { classifySessionKind } from "../session-kind.js";
 import { createTrackGapsState, type GapNeighborState, type TrackGapSideState, type TrackGapsState } from "../state.js";
 import { classifyTrendChain, GAP_CHECKPOINT_STEP, readGapAt, resetTrendChain, updateTrendChain } from "./gaps.js";
+import { isPitLaneSurface } from "./track-surface.js";
 
 /**
  * A per-tick change in `CarIdxLapDistPct` of more than half a lap in either
@@ -69,11 +70,6 @@ export function isTrackGapSession(sessionType: string): boolean {
   const kind = classifySessionKind(sessionType, undefined);
 
   return kind === "test" || kind === "practice" || kind === "qualifying";
-}
-
-/** Whether a track surface is pit road (the stall or the approach), judged by `CarIdxTrackSurface`, never `CarIdxOnPitRoad`. */
-function isPitSurface(surface: number | undefined): boolean {
-  return surface === TrkLoc.InPitStall || surface === TrkLoc.AproachingPits;
 }
 
 /** A usable lap-distance fraction: finite and non-negative (`-1` = not in the world). */
@@ -176,7 +172,7 @@ export function diffTrackGaps(
   // player's pit-lane passage would be badly wrong; in the garage there is
   // no road position at all. Out of the car or on pit road clears at once;
   // out of the world is first given the absence grace, as any car is.
-  const playerCleared = !playerInRange || telemetry.IsOnTrack === false || isPitSurface(playerSurface);
+  const playerCleared = !playerInRange || telemetry.IsOnTrack === false || isPitLaneSurface(playerSurface);
 
   // 1) Advance every car's odometer and trace. Walk the array to its end —
   // a field can exceed 64 cars — and drop anything past it.
@@ -188,7 +184,12 @@ export function diffTrackGaps(
     const dist = pct[i];
     const carSurface = i === playerCarIdx ? playerSurface : surfaces?.[i];
 
-    if (isPitSurface(carSurface) || i === paceCarIdx || spectators.has(i) || (i === playerCarIdx && playerCleared)) {
+    if (
+      isPitLaneSurface(carSurface) ||
+      i === paceCarIdx ||
+      spectators.has(i) ||
+      (i === playerCarIdx && playerCleared)
+    ) {
       // Not traffic this tick: record nothing and forget the car at once, so
       // no sample ever bridges a pit-lane passage — which the trace's own
       // step guard would not catch for a car that rejoins at a plausible
@@ -265,7 +266,8 @@ export function diffTrackGaps(
   // anything on pit road skipped; an OffTrack car is still traffic. A side
   // whose neighbour is blinking inside the grace keeps it (the primitive
   // cannot return a car that is out of the world) and is held for the tick.
-  const skipIdx = (idx: number): boolean => idx === paceCarIdx || spectators.has(idx) || isPitSurface(surfaces?.[idx]);
+  const skipIdx = (idx: number): boolean =>
+    idx === paceCarIdx || spectators.has(idx) || isPitLaneSurface(surfaces?.[idx]);
   const holdAhead = store.ahead.carIdx >= 0 && inAbsenceGrace(store, store.ahead.carIdx);
   const holdBehind = store.behind.carIdx >= 0 && inAbsenceGrace(store, store.behind.carIdx);
 

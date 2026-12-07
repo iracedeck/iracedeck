@@ -1131,6 +1131,15 @@ export type PitCrewDeps = {
   // translator, or while the session cannot be read and its chequered flag is
   // not out; the gate admits on it.
   getPlayerFinalLapStarted?: () => boolean | null;
+  // Whether the player's car is in the pit lane on the latest tick (#1926):
+  // the translator's one rule for it (`OnPitRoad`, or the stall or approach
+  // lane surface), which the pit-road check every position line asks
+  // (`playerOnPitRoadOrOutOfCar`: the caution's position call, the position
+  // change, the two overtake readouts and the race status) reads in place of
+  // raw track-surface values. Default `() => null`, the translator's own
+  // answer before its first tick or with no translator, which the check
+  // reads as not in the pit lane, as it read missing telemetry before.
+  getPlayerInPitLane?: () => boolean | null;
   // The sector comparison (#1572): the track's sector count and, for the
   // player and the class leader, the car ahead and the car behind, each car's
   // recorded laps with their sector times, its number and its live gap.
@@ -1198,6 +1207,7 @@ const DEFAULT_DEPS: Readonly<ResolvedPitCrewDeps> = {
   getStandingStart: () => false,
   getDamageRepairNeeded: () => null,
   getPlayerFinalLapStarted: () => null,
+  getPlayerInPitLane: () => null,
   getSectorComparison: () => null,
   getTrafficRejoinAvailable: () => false,
 };
@@ -1524,6 +1534,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
     getCautionGap: d.getCautionGap,
     getSessionClass: d.getSessionClass,
     getLatestTelemetry: d.getLatestTelemetry,
+    getPlayerInPitLane: d.getPlayerInPitLane,
   })) {
     engine.defineContract(
       wrapWithMaster(
@@ -2072,14 +2083,16 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
         // (issue #1127) — the frozen order catching up to official positions
         // is not a position change, and the caution sequence's own position
         // call, a third of the way into the last caution lap, reads the race
-        // position out. The latest telemetry keeps it silent on pit road and
-        // out of the car (issue #1722), at event and at speak time: the order
+        // position out. The latest telemetry and the pit-lane read (#1926)
+        // keep it silent on pit road and out of the car (issue #1722), at
+        // event and at speak time: the order
         // is in flux there, and a readout queued before pit entry is dropped.
         buildPositionContract(
           d.getRaceFinishedFired,
           d.getLivePosition,
           d.getUnderFullCourseCaution,
           d.getLatestTelemetry,
+          d.getPlayerInPitLane,
         ),
         SCENARIO_ID_TO_POSITION_ID,
         getPositionCalloutEnabled,
@@ -2101,13 +2114,14 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
         // The caution resolver silences the update while a full-course
         // caution is out (issue #1171), at event time and again at speak
         // time: the order is frozen behind the pace car. The latest
-        // telemetry silences it on pit road and out of the car (issue #1722),
-        // in the same two places.
+        // telemetry and the pit-lane read (#1926) silence it on pit road and
+        // out of the car (issue #1722), in the same two places.
         buildRaceStatusContract(
           d.getRaceFinishedFired,
           d.getLivePosition,
           d.getUnderFullCourseCaution,
           d.getLatestTelemetry,
+          d.getPlayerInPitLane,
         ),
         SCENARIO_ID_TO_RACE_STATUS_ID,
         getRaceStatusCalloutEnabled,
@@ -2209,20 +2223,23 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   }
 
   for (const c of [
-    // The latest telemetry keeps both readouts silent on pit road and out of
-    // the car at speak time too (issue #1722), so one queued behind its
-    // reaction is dropped if the car reaches pit road while it waits.
+    // The latest telemetry and the pit-lane read (#1926) keep both readouts
+    // silent on pit road and out of the car at speak time too (issue #1722),
+    // so one queued behind its reaction is dropped if the car reaches pit
+    // road while it waits.
     buildOvertakeGainedPositionContract(
       d.getLivePosition,
       d.getRaceFinishedFired,
       d.getOvertakeGate,
       d.getLatestTelemetry,
+      d.getPlayerInPitLane,
     ),
     buildOvertakeLostPositionContract(
       d.getLivePosition,
       d.getRaceFinishedFired,
       d.getOvertakeGate,
       d.getLatestTelemetry,
+      d.getPlayerInPitLane,
     ),
   ]) {
     engine.defineContract(

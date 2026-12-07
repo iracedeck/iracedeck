@@ -47,10 +47,11 @@
  * non-`ParadeLaps` tick, so the next session's formation re-arms cleanly.
  */
 import type { SimEventName } from "@iracedeck/event-bus";
-import { Flags, hasFlag, SessionState, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { Flags, hasFlag, SessionState, type TelemetryData } from "@iracedeck/iracing-sdk";
 
 import { resolveStandingStart } from "../start-lights.js";
 import type { TranslatorState } from "../state.js";
+import { isPitLaneSurface } from "./track-surface.js";
 import type { EmitFn } from "./types.js";
 
 /**
@@ -161,7 +162,7 @@ export function diffPaceLaps(
     state.paceLapPaceCarIdx !== null && Array.isArray(telemetry.CarIdxTrackSurface)
       ? telemetry.CarIdxTrackSurface[state.paceLapPaceCarIdx]
       : undefined;
-  const paceInPits = paceSurface === TrkLoc.InPitStall || paceSurface === TrkLoc.AproachingPits;
+  const paceInPits = isPitLaneSurface(paceSurface);
   const paceUsable = isValidDist(paceDist) && !paceInPits;
 
   // Desired source this tick — the pace car whenever usable, the player

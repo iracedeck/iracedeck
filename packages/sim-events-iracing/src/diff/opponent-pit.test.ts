@@ -2,8 +2,14 @@ import { TrkLoc } from "@iracedeck/iracing-sdk";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { createInitialState, type TranslatorState } from "../state.js";
+import {
+  createInitialState,
+  type OpponentPitState,
+  resetOpponentPitForReplay,
+  type TranslatorState,
+} from "../state.js";
 import { createTickStepBoundary, TickSteps } from "../tick-steps.js";
+import { stepCarPitPlaces } from "./car-pit-place.js";
 import { diffOpponentPit, OPPONENT_PIT_AGGREGATE_WINDOW_MS, OPPONENT_PIT_CAR_COOLDOWN_MS } from "./opponent-pit.js";
 import type { PendingEvent } from "./types.js";
 
@@ -47,8 +53,10 @@ function run(
 ): PendingEvent[] {
   const out: PendingEvent[] = [];
 
+  // The translator's order (#1926): the pit-place tracker's step, then the diff on its view.
   diffOpponentPit(
-    state,
+    state.opponentPit,
+    stepCarPitPlaces(state.carPitPlace, telemetry as never),
     telemetry as never,
     opts.player ?? PLAYER,
     opts.pace ?? null,
@@ -76,7 +84,7 @@ describe("diffOpponentPit", () => {
     t.CarIdxTrackSurface[3] = TrkLoc.AproachingPits;
 
     expect(run(state, t, 1000)).toEqual([]);
-    expect(state.opponentPitInitialized).toBe(true);
+    expect(state.carPitPlace.seeded).toBe(true);
 
     // Still no emission on the next tick — the car was already approaching at seed.
     expect(run(state, t, 2000)).toEqual([]);
@@ -439,8 +447,8 @@ describe("diffOpponentPit", () => {
     // Quiet tick past the window — episode ends.
     const quietAt = 4000 + OPPONENT_PIT_AGGREGATE_WINDOW_MS + 1000;
     run(state, makeField(), quietAt);
-    expect(state.opponentPitRecentEntries).toEqual([]);
-    expect(state.opponentPitAggregateAnnounced).toBe(false);
+    expect(state.opponentPit.recentEntries).toEqual([]);
+    expect(state.opponentPit.aggregateAnnounced).toBe(false);
 
     // New entry announces individually again (cooldown for carIdx 5 is fresh).
     const e = makeField();
@@ -502,7 +510,7 @@ describe("diffOpponentPit", () => {
     late.CarIdxTrackSurface[5] = TrkLoc.AproachingPits;
 
     expect(run(state, late, 15_000)).toEqual([]);
-    expect(state.opponentPitAggregateAnnounced).toBe(true);
+    expect(state.opponentPit.aggregateAnnounced).toBe(true);
   });
 
   it("orders the leader's emission before others in the same tick", () => {
@@ -529,7 +537,7 @@ describe("diffOpponentPit", () => {
     const bare = {} as MutableField;
 
     expect(run(state, bare, 1000)).toEqual([]);
-    expect(state.opponentPitInitialized).toBe(false);
+    expect(state.carPitPlace.seeded).toBe(false);
   });
 
   describe("one car's throw costs that car only (#1559)", () => {
@@ -551,9 +559,12 @@ describe("diffOpponentPit", () => {
       });
       const pending: PendingEvent[] = [];
 
+      const view = steps.fallbackValue("stepCarPitPlaces", null, () => stepCarPitPlaces(state.carPitPlace, t as never));
+
       steps.live("diffOpponentPit", pending, () =>
         diffOpponentPit(
-          state,
+          state.opponentPit,
+          view,
           t as never,
           PLAYER,
           null,
@@ -605,9 +616,11 @@ describe("diffOpponentPit", () => {
       ]);
       expect(faulted.errors).toHaveLength(1);
       expect(faulted.errors[0]).toContain("translator:diffOpponentPit");
-      // The failing car's baseline stays on track; the announced car's moves on.
-      expect(state.opponentPitLastSurface[3]).toBe(TrkLoc.OnTrack);
-      expect(state.opponentPitLastSurface[4]).toBe(TrkLoc.AproachingPits);
+      // The shared baseline moves on for both cars (#1926); the failing car's
+      // edge waits in the pending-edge list, the announced car's is spent.
+      expect(state.carPitPlace.places[3]).toBe("pitLane");
+      expect(state.carPitPlace.places[4]).toBe("pitLane");
+      expect(state.opponentPit.pendingEdges).toEqual([3]);
 
       fault.on = false;
 
@@ -629,5 +642,239 @@ describe("diffOpponentPit", () => {
 
       expect(() => run(state, t, 2000, { positions })).toThrow("odd position row");
     });
+
+    describe("the pending-edge list carries a missed entry to the next tick (#1926)", () => {
+      const AHEAD_3 = {
+        event: "opponentPit.entered",
+        data: { relation: "ahead", carIdx: 3, position: 3, isMultiClass: false },
+      };
+
+      /** Seeds, then car 3 turns in on a tick its classification throws: the edge is left pending. */
+      function missEntry(fault: { on: boolean }, positions: number[]): MutableField {
+        runGuarded(makeField(), 1000, positions);
+        const t = makeField();
+        t.CarIdxTrackSurface[3] = TrkLoc.AproachingPits;
+
+        expect(runGuarded(t, 2000, positions).events).toEqual([]);
+        expect(state.opponentPit.pendingEdges).toEqual([3]);
+
+        return t;
+      }
+
+      it("announces a car whose unit threw on its entry tick on the next tick, then forgets it", () => {
+        const fault = { on: true };
+        const positions = faultyPositions(3, fault);
+        const t = missEntry(fault, positions);
+
+        fault.on = false;
+
+        expect(runGuarded(t, 2100, positions).events).toEqual([AHEAD_3]);
+        expect(state.opponentPit.pendingEdges).toEqual([]);
+        expect(runGuarded(t, 2200, positions).events).toEqual([]);
+      });
+
+      it("positive control: without the list the shared baseline has moved on, and the call is lost", () => {
+        const fault = { on: true };
+        const positions = faultyPositions(3, fault);
+        const t = missEntry(fault, positions);
+
+        state.opponentPit.pendingEdges = [];
+        fault.on = false;
+
+        expect(runGuarded(t, 2100, positions).events).toEqual([]);
+      });
+
+      it("keeps retrying while the unit keeps throwing", () => {
+        const fault = { on: true };
+        const positions = faultyPositions(3, fault);
+        const t = missEntry(fault, positions);
+
+        expect(runGuarded(t, 2100, positions).events).toEqual([]);
+        expect(state.opponentPit.pendingEdges).toEqual([3]);
+
+        fault.on = false;
+
+        expect(runGuarded(t, 2200, positions).events).toEqual([AHEAD_3]);
+      });
+
+      it("keeps the edge through a NotInWorld blink and judges it once the car is back in the pit lane", () => {
+        const fault = { on: true };
+        const positions = faultyPositions(3, fault);
+        const t = missEntry(fault, positions);
+        const blink = makeField();
+        blink.CarIdxTrackSurface[3] = TrkLoc.NotInWorld;
+
+        fault.on = false;
+
+        expect(runGuarded(blink, 2100, positions).events).toEqual([]);
+        expect(state.opponentPit.pendingEdges).toEqual([3]);
+        expect(runGuarded(t, 2200, positions).events).toEqual([AHEAD_3]);
+      });
+
+      it("drops the edge once the car is anywhere but the pit lane it arrived in", () => {
+        for (const away of [TrkLoc.InPitStall, TrkLoc.OnTrack]) {
+          state = createInitialState();
+          const fault = { on: true };
+          const positions = faultyPositions(3, fault);
+          const t = missEntry(fault, positions);
+          const moved = makeField();
+          moved.CarIdxTrackSurface[3] = away;
+
+          fault.on = false;
+
+          expect(runGuarded(moved, 2100, positions).events).toEqual([]);
+          expect(state.opponentPit.pendingEdges).toEqual([]);
+          // Back in the lane: from the stall it is the drive out, from the
+          // circuit a fresh entry the tracker reads itself.
+          const back = runGuarded(t, 2200, positions).events;
+
+          expect(back).toEqual(away === TrkLoc.OnTrack ? [AHEAD_3] : []);
+        }
+      });
+
+      it("drops the edge after an unreadable surface, as the private baseline lost it", () => {
+        const fault = { on: true };
+        const positions = faultyPositions(3, fault);
+        const t = missEntry(fault, positions);
+        const unreadable = makeField();
+        unreadable.CarIdxTrackSurface[3] = 42;
+
+        fault.on = false;
+
+        expect(runGuarded(unreadable, 2100, positions).events).toEqual([]);
+        expect(runGuarded(t, 2200, positions).events).toEqual([]);
+        expect(state.opponentPit.pendingEdges).toEqual([]);
+      });
+
+      it("drops the edge on a gated tick, absorbed like any gated entry", () => {
+        const fault = { on: true };
+        const positions = faultyPositions(3, fault);
+        const t = missEntry(fault, positions);
+
+        fault.on = false;
+
+        expect(run(state, t, 2100, { positions, postRace: true })).toEqual([]);
+        expect(state.opponentPit.pendingEdges).toEqual([]);
+        expect(runGuarded(t, 2200, positions).events).toEqual([]);
+      });
+
+      it("keeps the edge through a gated tick the car spends out of the world, as the private baseline did", () => {
+        const fault = { on: true };
+        const positions = faultyPositions(3, fault);
+        const t = missEntry(fault, positions);
+        const blink = makeField();
+        blink.CarIdxTrackSurface[3] = TrkLoc.NotInWorld;
+
+        fault.on = false;
+
+        expect(run(state, blink, 2100, { positions, player: -1 })).toEqual([]);
+        expect(state.opponentPit.pendingEdges).toEqual([3]);
+        expect(runGuarded(t, 2200, positions).events).toEqual([AHEAD_3]);
+      });
+
+      it("positive control: a gated tick the car spends in the pit lane absorbs the edge", () => {
+        const fault = { on: true };
+        const positions = faultyPositions(3, fault);
+        const t = missEntry(fault, positions);
+
+        fault.on = false;
+
+        expect(run(state, t, 2100, { positions, player: -1 })).toEqual([]);
+        expect(state.opponentPit.pendingEdges).toEqual([]);
+        expect(runGuarded(t, 2200, positions).events).toEqual([]);
+      });
+
+      it("keeps the edge across a tick with no view, since the tracker's baseline did not move", () => {
+        const fault = { on: true };
+        const positions = faultyPositions(3, fault);
+        const t = missEntry(fault, positions);
+
+        fault.on = false;
+
+        expect(run(state, {} as MutableField, 2100, { positions })).toEqual([]);
+        expect(state.opponentPit.pendingEdges).toEqual([3]);
+        expect(runGuarded(t, 2200, positions).events).toEqual([AHEAD_3]);
+      });
+
+      it("retries every edge of a tick on which the step itself threw", () => {
+        const fault = { on: true };
+        const positions = faultyPositions(3, fault);
+
+        run(state, makeField(), 1000, { positions });
+        const t = makeField();
+        t.CarIdxTrackSurface[3] = TrkLoc.AproachingPits; // its unit throws, out of the step
+        t.CarIdxTrackSurface[4] = TrkLoc.AproachingPits; // never reached
+
+        expect(() => run(state, t, 2000, { positions })).toThrow("odd position row");
+        expect(state.opponentPit.pendingEdges).toEqual([3, 4]);
+
+        fault.on = false;
+
+        expect(run(state, t, 2100, { positions })).toEqual([
+          AHEAD_3,
+          { event: "opponentPit.entered", data: { relation: "behind", carIdx: 4, position: 5, isMultiClass: false } },
+        ]);
+      });
+
+      it("retries the tick's edges when the step throws before its units, in the window's prune", () => {
+        run(state, makeField(), 1000);
+        const t = makeField();
+        t.CarIdxTrackSurface[3] = TrkLoc.AproachingPits;
+        const window = state.opponentPit.recentEntries;
+        state.opponentPit.recentEntries = Object.assign([500], {
+          filter: (): number[] => {
+            throw new Error("corrupt window");
+          },
+        });
+
+        expect(() => run(state, t, 2000)).toThrow("corrupt window");
+        expect(state.opponentPit.pendingEdges, "settled before the prune").toEqual([3]);
+
+        state.opponentPit.recentEntries = window;
+
+        expect(run(state, t, 2100)).toEqual([AHEAD_3]);
+      });
+    });
+  });
+});
+
+describe("resetOpponentPitForReplay (issues #622, #1926)", () => {
+  it("keeps the window, the aggregate flag and the cooldowns, and drops the pending-edge list", () => {
+    const slice: OpponentPitState = {
+      carCooldownUntil: [0, 31_000],
+      recentEntries: [1000, 2000, 3000],
+      aggregateAnnounced: true,
+      pendingEdges: [3],
+    };
+
+    expect(resetOpponentPitForReplay(slice)).toEqual({
+      carCooldownUntil: [0, 31_000],
+      recentEntries: [1000, 2000, 3000],
+      aggregateAnnounced: true,
+      pendingEdges: [],
+    });
+  });
+
+  it("keeps a glance mid-pit-train from re-announcing anyone the aggregate covered", () => {
+    const state = createInitialState();
+
+    run(state, makeField(), 1000);
+    const t = makeField();
+    t.CarIdxTrackSurface[3] = TrkLoc.AproachingPits;
+    run(state, t, 2000);
+    t.CarIdxTrackSurface[4] = TrkLoc.AproachingPits;
+    run(state, t, 3000);
+    t.CarIdxTrackSurface[2] = TrkLoc.AproachingPits;
+    expect(run(state, t, 4000)).toEqual([{ event: "opponentPit.entered", data: { relation: "others" } }]);
+
+    // The replay wipe: the episode is kept, the tracker re-seeds.
+    const kept = resetOpponentPitForReplay(state.opponentPit);
+    const wiped = createInitialState();
+    wiped.opponentPit = kept;
+
+    run(wiped, t, 5000); // the re-seed tick
+    t.CarIdxTrackSurface[5] = TrkLoc.AproachingPits;
+
+    expect(run(wiped, t, 6000)).toEqual([]);
   });
 });

@@ -49,6 +49,7 @@ export {
   getTrackDirection,
   initializeSimEventsIracing,
   isDamageRepairNeeded,
+  getPlayerInPitLane,
   isPlayerFinalLapStarted,
   isPitActionsAllowed,
   isPlayerOnTrack,

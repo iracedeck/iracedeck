@@ -64,6 +64,7 @@ import {
   getLivePosition,
   getLiveRacePositions,
   getPaceLineup,
+  getPlayerInPitLane,
   getQualifyingInvalidationSnapshot,
   getRaceFinishResult,
   getRaceStartConditions,
@@ -649,6 +650,85 @@ describe("sim-events-iracing translator", () => {
       expect(lines[0]).toContain("Opponent flag announced");
       expect(lines[0]).toContain("carNumber=07");
       expect(scoped.info).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("opponent pit entries across a replay glance (issues #622, #1926)", () => {
+    const SEVEN_CARS: Record<string, unknown> = {
+      DriverInfo: {
+        DriverCarIdx: 0,
+        Drivers: Array.from({ length: 7 }, (_, carIdx) => ({ CarIdx: carIdx, CarNumber: String(carIdx + 10) })),
+      },
+      SessionInfo: { Sessions: [{ SessionNum: 0, SessionType: "Race" }] },
+    };
+    /** The field's lap fractions: car1 leads, car2 P2, car3 P3, the player P4, car4 P5, car5 P6, car6 P7. */
+    const BASE_PCT = [0.5, 0.7, 0.65, 0.6, 0.45, 0.4, 0.35];
+
+    /**
+     * A green race on 250 ms ticks, the cars in `pits` in the pit lane; runs
+     * the pit train `before` one car a tick, a replay glance, the exit grace,
+     * then `after` turning in. Returns the relation of every
+     * `opponentPit.entered` published.
+     */
+    function trainAcrossGlance(before: readonly number[], after: number): string[] {
+      vi.useFakeTimers();
+      const controller = createMockController();
+      const bus = getEventBus();
+      const relations: string[] = [];
+      bus.subscribe("opponentPit.entered", (event) => {
+        relations.push((event.data as { relation: string }).relation);
+      });
+      controller.__setSessionInfo(SEVEN_CARS);
+      initializeSimEventsIracing(bus, controller, createMockLogger(), { onStepError: "rethrow" });
+
+      const start = Date.UTC(2026, 11, 7, 12);
+      const pits = new Set<number>();
+      let k = 0;
+      const tickAt = (replay = false): void => {
+        vi.setSystemTime(start + k * 250);
+        controller.__tick(
+          telemetry({
+            SessionState: SessionState.Racing,
+            SessionTime: 100 + k * 0.25,
+            IsReplayPlaying: replay,
+            CarIdxLapCompleted: Array<number>(7).fill(5),
+            CarIdxLapDistPct: BASE_PCT.map((pct) => pct + 0.001 * k),
+            CarIdxTrackSurface: BASE_PCT.map((_, carIdx) =>
+              pits.has(carIdx) ? TrkLoc.AproachingPits : TrkLoc.OnTrack,
+            ),
+            CarIdxClass: Array<number>(7).fill(0),
+          }),
+        );
+        k++;
+      };
+
+      for (let n = 0; n < 4; n++) tickAt();
+
+      for (const carIdx of before) {
+        pits.add(carIdx);
+        tickAt();
+      }
+
+      // The glance, then the ticks inside the exit grace (#1324), still the replay's.
+      tickAt(true);
+      tickAt(true);
+
+      for (let n = 0; n <= REPLAY_EXIT_GRACE_MS / 250 + 2; n++) tickAt();
+
+      pits.add(after);
+
+      for (let n = 0; n < 3; n++) tickAt();
+
+      return relations;
+    }
+
+    it("re-announces nobody the aggregate covered: a car still streaming in after the glance stays silent", () => {
+      // car2 (P2), car3 (P3) and car4 (P5) enter: the third collapses to the aggregate.
+      expect(trainAcrossGlance([2, 3, 4], 5)).toEqual(["nearby", "ahead", "others"]);
+    });
+
+    it("positive control: before the aggregate fired, the same entry after the glance announces individually", () => {
+      expect(trainAcrossGlance([2], 5)).toEqual(["nearby", "nearby"]);
     });
   });
 
@@ -1650,6 +1730,39 @@ describe("sim-events-iracing translator", () => {
       controller.__tick(null, false);
 
       expect(getSessionKind()).toBeNull();
+    });
+  });
+
+  describe("getPlayerInPitLane (issue #1926)", () => {
+    it("is null with no translator, before the first tick and after a disconnect", () => {
+      expect(getPlayerInPitLane()).toBeNull();
+
+      const controller = createMockController();
+      initializeSimEventsIracing(getEventBus(), controller, createMockLogger(), { onStepError: "rethrow" });
+      expect(getPlayerInPitLane()).toBeNull();
+
+      controller.__tick(telemetry({ OnPitRoad: true }));
+      expect(getPlayerInPitLane()).toBe(true);
+
+      controller.__tick(null, false);
+      expect(getPlayerInPitLane()).toBeNull();
+    });
+
+    it("answers playerInPitLane over the latest tick", () => {
+      const controller = createMockController();
+      initializeSimEventsIracing(getEventBus(), controller, createMockLogger(), { onStepError: "rethrow" });
+
+      controller.__tick(telemetry());
+      expect(getPlayerInPitLane()).toBe(false);
+
+      controller.__tick(telemetry({ PlayerTrackSurface: TrkLoc.AproachingPits }));
+      expect(getPlayerInPitLane(), "the approach lane, before OnPitRoad").toBe(true);
+
+      controller.__tick(telemetry({ OnPitRoad: true, PlayerTrackSurface: TrkLoc.InPitStall }));
+      expect(getPlayerInPitLane()).toBe(true);
+
+      controller.__tick(telemetry({ PlayerTrackSurface: TrkLoc.NotInWorld }));
+      expect(getPlayerInPitLane()).toBe(false);
     });
   });
 

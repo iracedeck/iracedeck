@@ -20,6 +20,7 @@ import {
   type RaceStartSnapshot,
   type SessionStartSnapshot,
 } from "@iracedeck/event-bus";
+import { TrkLoc } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
 import {
   _resetGlobalSettings,
@@ -28,10 +29,12 @@ import {
   updateGlobalSettings,
   whenSettingsStoreSettled,
 } from "@iracedeck/settings";
+import { _resetSimEventsIracing, getPlayerInPitLane, initializeSimEventsIracing } from "@iracedeck/sim-events-iracing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getAudioAssetsManifest, seedGlobalSettings } from "./bootstrap-settings.js";
 import { MockPlatformAdapter } from "./mock-platform-adapter.js";
+import { MockSDKController } from "./mock-sdk-controller.js";
 import { setHarnessQualifyingInvalidationSnapshot } from "./qualifying-invalidation-snapshot.js";
 import { applyMergedManifest, type HarnessVoiceState, wireHarnessRaceEngineer } from "./race-engineer-wiring.js";
 import { setHarnessRaceStartSnapshot } from "./race-start-snapshot.js";
@@ -50,11 +53,12 @@ vi.mock("@iracedeck/audio-scenarios/pit-crew", async (importOriginal) => ({
 describe("the harness's Race Engineer wiring", () => {
   let voices: HarnessVoiceState;
   let passed: Readonly<PitCrewDeps>;
+  let bus: ReturnType<typeof initializeEventBus>;
 
   beforeEach(async () => {
     vi.clearAllMocks();
 
-    const bus = initializeEventBus(silentLogger);
+    bus = initializeEventBus(silentLogger);
     const adapter = new MockPlatformAdapter(silentLogger);
     voices = seedGlobalSettings(adapter);
 
@@ -72,7 +76,28 @@ describe("the harness's Race Engineer wiring", () => {
     setHarnessRaceStartSnapshot(null);
     setHarnessQualifyingInvalidationSnapshot(null);
     _resetGlobalSettings();
+    _resetSimEventsIracing();
     _resetEventBus();
+  });
+
+  it("reads the player's pit lane from the running translator, so the harness's pit-road shortcuts silence the position lines (#1926)", () => {
+    // Nothing answers before the translator runs: the position lines speak.
+    expect(passed.getPlayerInPitLane?.()).toBeNull();
+
+    const controller = new MockSDKController({ onSubscriberError: "rethrow" });
+
+    controller.setConnected(true);
+    initializeSimEventsIracing(bus, controller, silentLogger, { onStepError: "rethrow" });
+
+    controller.mutateTelemetry({ IsOnTrack: true, OnPitRoad: false, PlayerTrackSurface: TrkLoc.OnTrack });
+    controller.tickOnce();
+    expect(passed.getPlayerInPitLane?.()).toBe(false);
+
+    // What a pit-road shortcut step does: the translator's own rule answers.
+    controller.mutateTelemetry({ OnPitRoad: true });
+    controller.tickOnce();
+    expect(passed.getPlayerInPitLane?.()).toBe(true);
+    expect(passed.getPlayerInPitLane?.()).toBe(getPlayerInPitLane());
   });
 
   it("carries the rejoin warnings, which a release build keeps behind the trafficRejoin flag (#1113)", () => {

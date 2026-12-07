@@ -42,6 +42,8 @@ import {
  * "Car progress (issue #1572)" (`carProgress`),
  * "Start grid (issue #1758)" (`startGrid`),
  * "Start settled (issue #1924)" (`startSettled`),
+ * "Car pit places (issue #1926)" (`carPitPlace`),
+ * "Opponent pit entries (issue #622)" (`opponentPit`),
  * "Overtakes (issue #574)" (`overtakes`),
  * "Track length (issue #574)" (`trackLength`),
  * "Replay progress (issue #1682)" (`replayProgress`),
@@ -266,15 +268,6 @@ const LEGACY_FLAT_MEMBERS: FlatMemberPin = {
   ],
   // Partial replay keep; #1559 has just restructured the diff into per-car
   // units, so a move now would only collide with it.
-  "Opponent pit entries (issue #622)": [
-    "opponentPitInitialized",
-    "opponentPitLastSurface",
-    "opponentPitCarCooldownUntil",
-    "opponentPitRecentEntries",
-    "opponentPitAggregateAnnounced",
-  ],
-  // Partial replay keep; #1559 has just restructured the diff into per-car
-  // units, so a move now would only collide with it.
   "Opponent penalty flags (issue #936)": [
     "opponentFlagsInitialized",
     "opponentFlagSeededAt",
@@ -342,7 +335,6 @@ const WHOLE_STATE_DIFF_MODULES: readonly string[] = [
   "lifecycle.ts",
   "limiter.ts",
   "opponent-flags.ts",
-  "opponent-pit.ts",
   "pace-laps.ts",
   "pit-box-countdown.ts",
   "pit-lane.ts",
@@ -384,6 +376,8 @@ const SLICE_KEYS = [
   "carProgress",
   "startGrid",
   "startSettled",
+  "carPitPlace",
+  "opponentPit",
   "overtakes",
   "trackLength",
   "replayProgress",
