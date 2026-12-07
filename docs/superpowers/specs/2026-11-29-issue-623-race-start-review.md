@@ -260,7 +260,7 @@ One new group, `start-review`, in `default.voice.json` and `shawn.voice.json`. T
 | `laps-to-fix-<n>-01`, n = 2…20 | We've still got <n> laps to fix it. (the number spelled out: "nineteen") | <N> laps to fix it. ("Nineteen laps to fix it.") |
 | `plenty-left-01` | There's still plenty of racing left. Stay patient and it will come. | Plenty of time to fix it. |
 
-That is 29 clips per voice. Where a Short callouts line is the Default text exactly, the generator copies Default's take with no paid call (#1643); none does here. Variants are clip additions later (`-02`), with no code change. Every first-party script names new vocabulary, so both packs' `minPluginVersion` moves to the release that ships it, and each released pack takes a version bump with the regenerated pack record.
+That is 28 clips per voice: seven grades, twenty laps-to-fix lines and plenty-left. Where a Short callouts line is the Default text exactly, the generator copies Default's take with no paid call (#1643); none does here. Variants are clip additions later (`-02`), with no code change. Every first-party script names new vocabulary, so both packs' `minPluginVersion` moves to the release that ships it, and each released pack takes a version bump with the regenerated pack record.
 
 ### 9. Where it is silent by design
 
