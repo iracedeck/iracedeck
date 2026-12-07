@@ -6,8 +6,11 @@
  * voice's real `callouts.json` narrowed to the entries a case needs, so the
  * `position.pitStopLoss` case, the live `positionReadout.number`, the
  * `where:`, the speak-time gate, the queue and the end all run the production
- * path. The opt-in case registers the whole catalog through `registerPitCrew`,
- * as the plugins do, since the wrapper is the catalog's.
+ * path. The cases that check what the line says, when it refuses, its wait,
+ * its end and its opt-in register the whole catalog through `registerPitCrew`
+ * (`setUpRegistered`), as the plugins do, so the catalog's own wiring of the
+ * contract is what they run; the cases that swap in stand-ins or alter the
+ * contract register it alone (`setUp`).
  *
  * Coverage (the spec's "Unit, audio" list):
  *   - one place and three places lost, singular and plural, in the overall and
@@ -207,6 +210,35 @@ function setUp(
   engine.setScripts(new Map([[VOICE, narrowed([POSITION_PIT_STOP_LOST_ID, ...extraIds])]]));
 }
 
+/** Whether the pit-stop line's opt-in is on for {@link setUpRegistered}'s engine. */
+let pitStopLostEnabled = true;
+
+/**
+ * A fresh engine with the whole catalog registered through `registerPitCrew`
+ * and the bundled script set after it, as the plugins do, the opt-in read
+ * from {@link pitStopLostEnabled}.
+ */
+function setUpRegistered(): void {
+  _resetAudioScenarios();
+  bus = createMockBus();
+  audio = createFakeAudio();
+  engine = initializeAudioScenarios(bus, audio, manifest, mockLogger as never, () => VOICE);
+  registerPitCrew(bus, {
+    logger: mockLogger as never,
+    getSessionClass: () => classifySession("Race"),
+    getStandingStart: () => false,
+    isCalloutEnabled: (key) =>
+      familyGate(LAP_TIME_CALLOUTS, () => false)(key) &&
+      familyGate(POSITION_CALLOUTS, (id) => id !== "pit-stop-lost" || pitStopLostEnabled)(key),
+    getRaceFinishedFired: () => raceFinished,
+    getLivePosition: () => live,
+    getUnderFullCourseCaution: () => underCaution,
+    getLatestTelemetry: () => telemetry,
+    getPlayerInPitLane: () => inPitLane,
+  });
+  engine.setScripts(new Map([[VOICE, SCRIPT]]));
+}
+
 function settled(data: Settled): void {
   bus.publishEvent("position.pitStopSettled", data as unknown as Record<string, unknown>);
 }
@@ -229,6 +261,7 @@ function holdTheBus(): void {
 }
 
 beforeEach(() => {
+  pitStopLostEnabled = true;
   raceFinished = false;
   underCaution = false;
   telemetry = ON_TRACK;
@@ -239,6 +272,11 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  _resetRadarEngine();
+  _resetSpotterEngine();
+  _resetPitSpeedingEngine();
+  _resetPitExitCueEngine();
+  _resetLimiterCueEngine();
   _resetAudioScenarios();
   _resetPositionReadoutCooldown();
   vi.useRealTimers();
@@ -346,6 +384,8 @@ describe("the contract's scheduling (spec decision 8)", () => {
 });
 
 describe("what it says", () => {
+  beforeEach(() => setUpRegistered());
+
   it("one place lost: the singular line, then We're currently and the live position", () => {
     settled({ previousPosition: 7, position: 8, isMultiClass: false });
     flush(audio);
@@ -397,6 +437,8 @@ describe("what it says", () => {
 });
 
 describe("when it refuses", () => {
+  beforeEach(() => setUpRegistered());
+
   const LOSS: Settled = { previousPosition: 5, position: 8, isMultiClass: false };
 
   it.each([
@@ -509,7 +551,7 @@ describe("the twenty-second wait (maxQueueWaitMs)", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
-    setUp();
+    setUpRegistered();
   });
 
   it("still speaks after fifteen seconds in the queue, past the engine's default", () => {
@@ -616,6 +658,8 @@ describe("stamps the shared position window with the number it says (#1861)", ()
 });
 
 describe("ended at pit entry (POSITION_READOUT_ENDS_ON)", () => {
+  beforeEach(() => setUpRegistered());
+
   it("a fire waiting for the bus is dropped by pitLane.entered", () => {
     holdTheBus();
     settled({ previousPosition: 5, position: 8, isMultiClass: false });
@@ -637,36 +681,9 @@ describe("ended at pit entry (POSITION_READOUT_ENDS_ON)", () => {
 // The catalog's per-callout opt-in wrapper is `registerPitCrew`'s, so this
 // case registers the whole catalog, as the plugins do.
 describe("the opt-in (spec decision 9)", () => {
-  let pitStopLostEnabled: boolean;
-
   beforeEach(() => {
-    _resetAudioScenarios();
     pitStopLostEnabled = true;
-    bus = createMockBus();
-    audio = createFakeAudio();
-    engine = initializeAudioScenarios(bus, audio, manifest, mockLogger as never, () => VOICE);
-    registerPitCrew(bus, {
-      logger: mockLogger as never,
-      getSessionClass: () => classifySession("Race"),
-      getStandingStart: () => false,
-      isCalloutEnabled: (key) =>
-        familyGate(LAP_TIME_CALLOUTS, () => false)(key) &&
-        familyGate(POSITION_CALLOUTS, (id) => id !== "pit-stop-lost" || pitStopLostEnabled)(key),
-      getRaceFinishedFired: () => raceFinished,
-      getLivePosition: () => live,
-      getUnderFullCourseCaution: () => underCaution,
-      getLatestTelemetry: () => telemetry,
-      getPlayerInPitLane: () => inPitLane,
-    });
-    engine.setScripts(new Map([[VOICE, SCRIPT]]));
-  });
-
-  afterEach(() => {
-    _resetRadarEngine();
-    _resetSpotterEngine();
-    _resetPitSpeedingEngine();
-    _resetPitExitCueEngine();
-    _resetLimiterCueEngine();
+    setUpRegistered();
   });
 
   it("speaks through the real registration with the opt-in on", () => {
