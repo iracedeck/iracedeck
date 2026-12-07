@@ -87,6 +87,7 @@ function diffOvertakes(
       paceCarIdx: null,
       orderSource: "live",
       startGrid: null,
+      heldForPitStop: false,
       ...values,
     },
   );
@@ -712,6 +713,121 @@ describe("diffOvertakes — the pit-entry tick (the endsOn order, #1722)", () =>
       }
     },
   );
+});
+
+describe("diffOvertakes — held for the player's pit stop (#1756)", () => {
+  // `diffPitStopPosition` returns `heldForPitStop` from the pit-lane entry to
+  // the reading ten seconds after the rejoin; the overtake diff then takes the
+  // pit-road path, off pit road too (the approach lane, the exit lane and the
+  // merge), so the stop's places are `position.pitStopSettled`'s alone.
+
+  it("publishes nothing while held, even for a hold that completes, and seeds silently on the tick the hold turns false", () => {
+    const { state } = seedAt(5);
+    const { events, emit } = collect();
+
+    // A gain pending before the hold, completing while held.
+    diffOvertakes(state, tick({ playerPosition: 4 }), PLAYER_IDX, true, null, TRACK_LENGTH_M, 100, emit);
+    diffOvertakes(
+      state,
+      tick({ playerPosition: 4, carBehindPct: 0.4 }),
+      PLAYER_IDX,
+      true,
+      null,
+      TRACK_LENGTH_M,
+      100 + OVERTAKE_HOLD_MS,
+      emit,
+      null,
+      { heldForPitStop: true },
+    );
+
+    expect(overtakeEvents(events)).toEqual([]);
+    expect(state.overtakes.initialized).toBe(false);
+
+    // The hold lifts at P7: that tick seeds there, and P7 held past the
+    // sustainment window is no change.
+    diffOvertakes(
+      state,
+      tick({ playerPosition: 7 }),
+      PLAYER_IDX,
+      true,
+      null,
+      TRACK_LENGTH_M,
+      200 + OVERTAKE_HOLD_MS,
+      emit,
+    );
+    expect(state.overtakes.initialized).toBe(true);
+    expect(state.overtakes.lastPosition).toBe(7);
+
+    diffOvertakes(
+      state,
+      tick({ playerPosition: 7, carAheadPct: 0.6 }),
+      PLAYER_IDX,
+      true,
+      null,
+      TRACK_LENGTH_M,
+      300 + 2 * OVERTAKE_HOLD_MS,
+      emit,
+    );
+    expect(overtakeEvents(events)).toEqual([]);
+  });
+
+  it("publishes no overtake.lost for a car that passes in the merge", () => {
+    const { state } = seedAt(5);
+    const { events, emit } = collect();
+
+    // Off pit road, in the exit lane and the merge, held: a car passes and
+    // stays ahead well past the sustainment window.
+    for (let k = 0; k <= 4; k++) {
+      diffOvertakes(
+        state,
+        tick({ playerPosition: 6, carAheadPct: 0.6 }),
+        PLAYER_IDX,
+        true,
+        null,
+        TRACK_LENGTH_M,
+        100 + k * OVERTAKE_HOLD_MS,
+        emit,
+        null,
+        { heldForPitStop: true },
+      );
+    }
+
+    // The hold lifts with the car still ahead.
+    for (let k = 5; k <= 7; k++) {
+      diffOvertakes(
+        state,
+        tick({ playerPosition: 6, carAheadPct: 0.6 }),
+        PLAYER_IDX,
+        true,
+        null,
+        TRACK_LENGTH_M,
+        100 + k * OVERTAKE_HOLD_MS,
+        emit,
+      );
+    }
+
+    expect(overtakeEvents(events)).toEqual([]);
+  });
+
+  it("is the control: the same pass unheld publishes overtake.lost", () => {
+    const { state } = seedAt(5);
+    const { events, emit } = collect();
+
+    for (let k = 0; k <= 2; k++) {
+      diffOvertakes(
+        state,
+        tick({ playerPosition: 6, carAheadPct: 0.6 }),
+        PLAYER_IDX,
+        true,
+        null,
+        TRACK_LENGTH_M,
+        100 + k * OVERTAKE_HOLD_MS,
+        emit,
+      );
+    }
+
+    expect(overtakeEvents(events).map((e) => e.event)).toEqual(["overtake.lost"]);
+  });
 });
 
 describe("diffOvertakes — pre-green gate (#647)", () => {

@@ -126,6 +126,7 @@ import { diffPitLane } from "./diff/pit-lane.js";
 import { buildSnapshot as buildReadbackSnapshot, diffPitReadback } from "./diff/pit-readback.js";
 import { diffPitSpeeding } from "./diff/pit-speeding.js";
 import { diffPitStatus } from "./diff/pit-status.js";
+import { diffPitStopPosition } from "./diff/pit-stop-position.js";
 import { diffPitsOpen } from "./diff/pits-open.js";
 import { updatePositionTracking } from "./diff/race-finish.js";
 import { diffRadar, resolveRadarState } from "./diff/radar.js";
@@ -133,7 +134,7 @@ import { stepReplayProgress } from "./diff/replay-progress.js";
 import { diffRollingStart } from "./diff/rolling-start.js";
 import { diffSectorStart } from "./diff/sector-start.js";
 import { diffSectorTimes } from "./diff/sector-times.js";
-import { updateStallVisit } from "./diff/stall-visit.js";
+import { type StallVisit, updateStallVisit } from "./diff/stall-visit.js";
 import { stepStartGrid } from "./diff/start-grid.js";
 import { diffStartCountdown, diffStartLights } from "./diff/start-lights.js";
 import { diffStartSettled } from "./diff/start-settled.js";
@@ -194,6 +195,7 @@ import {
   resetFastestLapBaselines,
   resetFuelCalloutBaselines,
   resetOpponentPitForReplay,
+  resetPitStopPositionForReplay,
   resetSectorTimesForReplay,
   resetTrafficArrivalMotion,
   type RollingStartFormation,
@@ -225,7 +227,7 @@ const SUBSCRIPTION_ID = "__sim-events-iracing__";
  * one step's first error. `tick-steps.source.test.ts` counts the ids in both
  * `handleTick`s and fails until this number matches; a new step changes it.
  */
-export const TRANSLATOR_REPORTER_MAX_KEYS = 71 * TICK_STEP_KEYS_PER_ID;
+export const TRANSLATOR_REPORTER_MAX_KEYS = 72 * TICK_STEP_KEYS_PER_ID;
 
 /** The step name every {@link onTranslatorTick} listener is called under: one id, `translator:onTranslatorTick`. */
 const TICK_LISTENER_STEP = "onTranslatorTick";
@@ -531,6 +533,8 @@ type TranslatorInstance = {
   opponentFlagLogger: ILogger;
   /** Scoped logger for the start-settled diff (issue #1924): its two info lines and the debug numbers behind them. */
   startSettledLogger: ILogger;
+  /** Scoped logger for the pit-stop position diff (issue #1756): its two info lines and the debug numbers behind them. */
+  pitStopPositionLogger: ILogger;
   /**
    * The replay recorder (issue #1468), the controller subscriber started right
    * after the translator's own; `null` only between the translator's
@@ -794,6 +798,7 @@ export function initializeSimEventsIracing(
     },
     opponentFlagLogger: logger.createScope("OpponentFlags"),
     startSettledLogger: logger.createScope("StartSettled"),
+    pitStopPositionLogger: logger.createScope("PitStopPosition"),
     replayRecorder: null,
     steps: new TickSteps({ boundary, prefix: "translator:" }),
   };
@@ -3328,6 +3333,13 @@ function wipeStateForReplay(self: TranslatorInstance): void {
     // already run, so they survive the glance; the laps in progress, the
     // previous readings and the targets do not (`resetSectorTimesForReplay`).
     sectorTimes: resetSectorTimesForReplay(self.state.sectorTimes),
+    // The player's pit-stop window (issue #1756): its entry position, its
+    // `stopped` latch and its rejoin edge survive the glance, the #771
+    // precedent for a pending one-shot, and the slice is marked so the first
+    // live tick back tells a glance (the car still moving) from leaving the car
+    // (placed back in its box by the garage's "Drive"), which abandons it;
+    // which part, and why, is `resetPitStopPositionForReplay`'s.
+    pitStopPosition: resetPitStopPositionForReplay(self.state.pitStopPosition),
     // The gap diff's restart mark (issue #1171) is the one piece of gap state
     // kept: it is a point in the live race's distance, one lap past where the
     // player was when the caution ended, and the lap up to it is kept out of
@@ -4156,6 +4168,7 @@ function handleLiveSteps(
       isMultiClass,
       trackLengthMeters,
       trackSectors,
+      stallVisit: stallVisit.ok ? stallVisit.value : null,
     });
   }
 
@@ -4410,6 +4423,8 @@ type OrderStepValues = {
   trackLengthMeters: number | null;
   /** The track's sector starts this tick (`resolveTrackSectorsCached`); `null` = none. */
   trackSectors: readonly number[] | null;
+  /** This tick's stall visit (`updateStallVisit`), read by the pit-stop position diff; `null` when that value threw. */
+  stallVisit: StallVisit | null;
 };
 
 /**
@@ -4436,6 +4451,7 @@ function handleOrderSteps(
     isMultiClass,
     trackLengthMeters,
     trackSectors,
+    stallVisit,
   } = values;
 
   // The full-course caution sequence (issue #1127). MUST run AFTER
@@ -4616,13 +4632,43 @@ function handleOrderSteps(
     stepStartGrid(self.state.startGrid, telemetry, canonicalPositions, orderSource, paceCarIdx),
   );
 
+  // The player's pit stop (issue #1756): the stop window opens on the
+  // pit-lane entry, latches a stall visit the car drove into, and reads the
+  // canonical order ten seconds after the rejoin for `position.pitStopSettled`.
+  // Its return is the hold `diffOvertakes` takes below, a same-tick flag one
+  // step hands another (#1559): while the window is open every place that
+  // changes hands is the stop's, never an overtake. A throw leaves it `false`,
+  // the behaviour before #1756 (the overtake diff seeds at the `OnPitRoad`
+  // falling edge). It runs after `diffPitLane`, whose `pitLane.entered` ends
+  // the stop's line (`endsOn`); that order is safe only because the diff never
+  // publishes on a tick the player is in the pit lane, which
+  // `diff/pit-stop-position.test.ts` proves for the `ends-on-order.test.ts`
+  // exemption.
+  let heldForPitStop = false;
+
+  steps.live("diffPitStopPosition", pending, () => {
+    heldForPitStop = diffPitStopPosition(
+      self.state.pitStopPosition,
+      telemetry,
+      stallVisit,
+      canonicalPositions,
+      isRaceSession,
+      isMultiClass === true,
+      playerCarIdx,
+      now,
+      emit,
+      self.pitStopPositionLogger,
+    );
+  });
+
   // Overtake gain / loss (issues #574, #1758): detected in the canonical
   // order's class projection in a multi-class race and its overall rank
   // otherwise, with the class neighbour (pace car excluded) for the gap gate
   // in class space. The other families' facts arrive as values: the freeze
   // sets `updatePositionTracking` wrote this tick (the retirement
   // classifier), the order's source (a grid tick arms the race-start seed)
-  // and the start-grid view (the slot that seed reads).
+  // and the start-grid view (the slot that seed reads). The pit-stop hold
+  // above (issue #1756) puts it on its pit-road path for the whole window.
   steps.live("diffOvertakes", pending, () =>
     diffOvertakes(
       self.state.overtakes,
@@ -4640,6 +4686,7 @@ function handleOrderSteps(
         paceCarIdx,
         orderSource,
         startGrid,
+        heldForPitStop,
       },
     ),
   );

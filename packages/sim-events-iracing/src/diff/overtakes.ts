@@ -14,7 +14,11 @@
  *   1. **Race-only.** Practice / qualifying / replay → no emission, state
  *      reset on entry to those modes so a later race seeds cleanly.
  *   2. **Not on pit road.** Pit entry/exit fires phantom position swings
- *      against cars completing laps at racing speed — gate everything.
+ *      against cars completing laps at racing speed — gate everything. The
+ *      player's own pit stop extends this (issue #1756): while
+ *      `heldForPitStop` is true, from the pit-lane entry to ten seconds after
+ *      the rejoin, the same path runs, since `position.pitStopSettled` carries
+ *      every place that changed hands in the stop.
  *   2b. **Not pre-green (issue #647).** Grid / warmup / parade-lap shuffling
  *      isn't a caution, so it leaked phantom "Nice pass" / "we lost a
  *      position" callouts before the green flag. Suppress during the
@@ -168,6 +172,15 @@ export type OvertakeTickValues = {
    * threw. Valid for this tick only.
    */
   startGrid: StartGridView | null;
+  /**
+   * Whether the player's pit-stop window is open this tick (issue #1756):
+   * `diffPitStopPosition`'s return (`diff/pit-stop-position.ts`), from the
+   * pit-lane entry to the reading ten seconds after the rejoin. While it is
+   * true the diff takes the pit-road path (rule 2): it resets and returns, so
+   * every place that changes hands in the stop is the stop's, never an
+   * overtake, and the first tick after it seeds silently.
+   */
+  heldForPitStop: boolean;
 };
 
 /**
@@ -192,7 +205,7 @@ export function diffOvertakes(
 ): void {
   const onPitRoad = telemetry.OnPitRoad ?? false;
 
-  if (!isRaceSession || onPitRoad) {
+  if (!isRaceSession || onPitRoad || values.heldForPitStop) {
     if (slice.initialized || slice.gridSeedArmed) resetOvertakeState(slice);
 
     return;

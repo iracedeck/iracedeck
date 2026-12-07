@@ -125,6 +125,7 @@ vi.mock("./diff/fastest-lap.js", async (io) => harness.spy(await io(), { diffFas
 vi.mock("./diff/opponent-flags.js", async (io) => harness.spy(await io(), { diffOpponentFlags: 12 }));
 vi.mock("./diff/leader-white.js", async (io) => harness.spy(await io(), { diffLeaderWhite: 7 }));
 vi.mock("./diff/start-grid.js", async (io) => harness.spy(await io(), { stepStartGrid: null }));
+vi.mock("./diff/pit-stop-position.js", async (io) => harness.spy(await io(), { diffPitStopPosition: 8 }));
 vi.mock("./diff/overtakes.js", async (io) => harness.spy(await io(), { diffOvertakes: 7 }));
 vi.mock("./diff/start-settled.js", async (io) => harness.spy(await io(), { diffStartSettled: 7 }));
 vi.mock("./diff/car-progress.js", async (io) => harness.spy(await io(), { stepCarProgress: null }));
@@ -167,6 +168,7 @@ const ORDER_CONSUMERS = [
   "diffOpponentFlags",
   "diffLeaderWhite",
   "stepStartGrid",
+  "diffPitStopPosition",
   "diffOvertakes",
   "diffStartSettled",
   "diffGaps",
@@ -788,6 +790,42 @@ describe("decision 3: a value that throws takes its last value this session", ()
 
     expect(reported()).toEqual(["translator:stepCarPitPlaces"]);
     expect(argsOf("diffOpponentPit")?.[1]).toBeNull();
+  });
+
+  it("hands diffOvertakes the hold diffPitStopPosition returned, and false when it threw (#1756)", () => {
+    const heldOf = (): unknown => (argsOf("diffOvertakes")?.[9] as { heldForPitStop: unknown }).heldForPitStop;
+
+    start();
+    runTick();
+    // The step ran directly before the overtake diff and handed it its return.
+    expect(
+      harness.calls.map((c) => c.stage).filter((s) => s === "diffPitStopPosition" || s === "diffOvertakes"),
+    ).toEqual(["diffPitStopPosition", "diffOvertakes"]);
+    expect(heldOf()).toBe(false);
+
+    harness.control.overrides.set("diffPitStopPosition", () => true);
+    runTick();
+    expect(heldOf()).toBe(true);
+
+    // It throws after answering true: the hold is false, never the answer the
+    // throw cut short nor the last tick's.
+    harness.control.throwing.set("diffPitStopPosition", TRANSLATOR_ID);
+    runTick();
+
+    expect(reported()).toEqual(["translator:diffPitStopPosition"]);
+    expect(heldOf()).toBe(false);
+  });
+
+  it("hands diffPitStopPosition the tick's stall visit, and null when updateStallVisit threw (#1756)", () => {
+    start();
+    runTick();
+    expect(argsOf("diffPitStopPosition")?.[2]).toEqual({ driveIn: false, departed: false });
+
+    harness.control.throwing.set("updateStallVisit", TRANSLATOR_ID);
+    runTick();
+
+    expect(reported()).toEqual(["translator:updateStallVisit"]);
+    expect(argsOf("diffPitStopPosition")?.[2]).toBeNull();
   });
 
   it("hands diffSectorTimes what the two steps before it returned, and nothing of a step that threw (#1572)", () => {
