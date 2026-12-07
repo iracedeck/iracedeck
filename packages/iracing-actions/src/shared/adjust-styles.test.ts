@@ -1,5 +1,6 @@
 import { dataUriToSvg } from "@iracedeck/deck-core";
 import { ContextSettings } from "@iracedeck/deck-core/testing";
+import { silentLogger } from "@iracedeck/logger";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -111,7 +112,7 @@ describe("freshKeyStyleSeed (#1794)", () => {
   });
 
   it("passes the record's add-only check, written once and then held without writing again", async () => {
-    const logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    const logger = { ...silentLogger, warn: vi.fn() };
     const contextSettings = new ContextSettings(logger);
     const setSettings = vi.fn(async (_settings: Record<string, unknown>) => {});
     const action = { id: "ctx", setSettings };
