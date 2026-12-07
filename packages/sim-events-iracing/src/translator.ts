@@ -74,6 +74,7 @@ import {
   resolvePitLaneLandmarks,
 } from "@iracedeck/track-data";
 
+import { stepCarPitPlaces } from "./diff/car-pit-place.js";
 import { confirmedLastProgress, readCarProgress, stepCarProgress, withinCorrectionSpan } from "./diff/car-progress.js";
 import { type CautionGapMeasurement, measureCautionGap } from "./diff/caution-gap.js";
 import { CATCH_UP_CLEAR_MULTIPLE, type CatchUpBlock, diffCaution, resolveCatchUpBlocks } from "./diff/caution.js";
@@ -192,6 +193,7 @@ import {
   type RaceFinishResult,
   resetFastestLapBaselines,
   resetFuelCalloutBaselines,
+  resetOpponentPitForReplay,
   resetSectorTimesForReplay,
   resetTrafficArrivalMotion,
   type RollingStartFormation,
@@ -223,7 +225,7 @@ const SUBSCRIPTION_ID = "__sim-events-iracing__";
  * one step's first error. `tick-steps.source.test.ts` counts the ids in both
  * `handleTick`s and fails until this number matches; a new step changes it.
  */
-export const TRANSLATOR_REPORTER_MAX_KEYS = 70 * TICK_STEP_KEYS_PER_ID;
+export const TRANSLATOR_REPORTER_MAX_KEYS = 71 * TICK_STEP_KEYS_PER_ID;
 
 /** The step name every {@link onTranslatorTick} listener is called under: one id, `translator:onTranslatorTick`. */
 const TICK_LISTENER_STEP = "onTranslatorTick";
@@ -3193,12 +3195,12 @@ function wipeStateForReplay(self: TranslatorInstance): void {
     // replay mid-caution-pit-train must not reset the aggregation window,
     // the once-per-episode aggregate flag, or the per-car cooldowns — the
     // wipe would make cars still streaming into the pits re-announce
-    // individually after the aggregate already covered them. The surface
-    // baseline (`opponentPitLastSurface` / `opponentPitInitialized`)
-    // deliberately re-seeds — replay-timeline surface values are meaningless.
-    opponentPitRecentEntries: self.state.opponentPitRecentEntries,
-    opponentPitAggregateAnnounced: self.state.opponentPitAggregateAnnounced,
-    opponentPitCarCooldownUntil: self.state.opponentPitCarCooldownUntil,
+    // individually after the aggregate already covered them. Which part, and
+    // why, is `resetOpponentPitForReplay`'s (issue #1926, under #1588's
+    // convention). The pit-place tracker it reads (`carPitPlace`) is not
+    // kept: it deliberately re-seeds — replay-timeline surface values are
+    // meaningless.
+    opponentPit: resetOpponentPitForReplay(self.state.opponentPit),
     // The opponent-flag episode state (issue #936) — the #622
     // rationale, verbatim-adapted: glancing at the replay mid-burst must not
     // reset the aggregation window, the once-per-episode aggregate flag, the
@@ -4486,8 +4488,23 @@ function handleOrderSteps(
     diffCaution(self.state, telemetry, sessionInfo, canonicalPositions, emit, { now, trackLengthMeters }),
   );
 
+  // The pit-place tracker (issue #1926): every car's place relative to the pit
+  // lane this tick, and its last in-world place, handed on as a value valid
+  // for this tick. It needs no order, and it sits here rather than at the head
+  // of the live steps because its readers are all order consumers: beside
+  // them, a tick on which the order threw is skipped by the tracker and its
+  // readers alike, so an edge on that tick is seen on the next one. Run
+  // earlier, its baseline would advance on a tick its readers never saw, and
+  // that edge would be lost. Directly before `diffOpponentPit`, its first
+  // reader. Its seed tick and a throw hand on `null`, never a stale view; a
+  // throw leaves the baseline for the next tick, which then sees the edge.
+  const carPitPlaces = steps.fallbackValue("stepCarPitPlaces", null, () =>
+    stepCarPitPlaces(self.state.carPitPlace, telemetry),
+  );
+
   // Opponent pit entries (issue #622) — consumes the same canonical frozen
-  // order as diffOvertakes on the same tick. Race-only gating is diff-side
+  // order as diffOvertakes on the same tick, and the tracker's view above for
+  // the arrival edge. Race-only gating is diff-side
   // (the diffPitsOpen precedent) plus pre-green (#647 — grid/formation
   // positions are meaningless) and post-race (the whole field pits after the
   // checkered) gates; the pace car drives into the pits when picking up the
@@ -4495,7 +4512,8 @@ function handleOrderSteps(
   // a unit of its own (#1559), so one car with an odd row cannot silence the field.
   steps.live("diffOpponentPit", pending, () =>
     diffOpponentPit(
-      self.state,
+      self.state.opponentPit,
+      carPitPlaces,
       telemetry,
       playerCarIdx,
       paceCarIdx,

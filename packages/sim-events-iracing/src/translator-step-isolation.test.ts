@@ -119,7 +119,8 @@ vi.mock("./diff/damage.js", async (io) => harness.spy(await io(), { diffDamage: 
 vi.mock("./diff/race-finish.js", async (io) => harness.spy(await io(), { updatePositionTracking: null }));
 vi.mock("./race-order.js", async (io) => harness.spy(await io(), { calculateCanonicalRacePositions: null }));
 vi.mock("./diff/caution.js", async (io) => harness.spy(await io(), { diffCaution: 4 }));
-vi.mock("./diff/opponent-pit.js", async (io) => harness.spy(await io(), { diffOpponentPit: 10 }));
+vi.mock("./diff/car-pit-place.js", async (io) => harness.spy(await io(), { stepCarPitPlaces: null }));
+vi.mock("./diff/opponent-pit.js", async (io) => harness.spy(await io(), { diffOpponentPit: 11 }));
 vi.mock("./diff/fastest-lap.js", async (io) => harness.spy(await io(), { diffFastestLap: 8 }));
 vi.mock("./diff/opponent-flags.js", async (io) => harness.spy(await io(), { diffOpponentFlags: 12 }));
 vi.mock("./diff/leader-white.js", async (io) => harness.spy(await io(), { diffLeaderWhite: 7 }));
@@ -160,6 +161,7 @@ const MODULE_STAGES = CONTROLLER_TICK_ORDER.filter(isModuleStage).map((s) => s.s
 /** The steps that consume the canonical order, skipped on a tick it cannot be resolved (decision 3). */
 const ORDER_CONSUMERS = [
   "diffCaution",
+  "stepCarPitPlaces",
   "diffOpponentPit",
   "diffFastestLap",
   "diffOpponentFlags",
@@ -530,7 +532,7 @@ describe("decision 2: a step is all or nothing", () => {
   it.each([
     { stage: "diffReplayLaps", emitIndex: 4, runUnitIndex: 5, id: "replay-recorder:diffReplayLaps" },
     { stage: "diffReplayIncidents", emitIndex: 4, runUnitIndex: 5, id: "replay-recorder:diffReplayIncidents" },
-    { stage: "diffOpponentPit", emitIndex: 10, runUnitIndex: 11, id: "translator:diffOpponentPit" },
+    { stage: "diffOpponentPit", emitIndex: 11, runUnitIndex: 12, id: "translator:diffOpponentPit" },
     { stage: "diffOpponentFlags", emitIndex: 12, runUnitIndex: 14, id: "translator:diffOpponentFlags" },
   ])(
     "$stage runs its cars through the step's units: one car's throw costs that car only",
@@ -594,7 +596,7 @@ describe("decision 3: a value that throws takes its last value this session", ()
   const multiClassSeen = (): unknown[] => [
     argsOf("diffLaps")?.[3],
     argsOf("diffOvertakes")?.[4],
-    argsOf("diffOpponentPit")?.[7],
+    argsOf("diffOpponentPit")?.[8],
     argsOf("diffOpponentFlags")?.[8],
     argsOf("diffFastestLap")?.[6],
   ];
@@ -762,6 +764,30 @@ describe("decision 3: a value that throws takes its last value this session", ()
 
     expect(reported()).toEqual(["translator:stepStartGrid"]);
     expect(valuesOf().startGrid).toBeNull();
+  });
+
+  it("hands diffOpponentPit no pit-place view when stepCarPitPlaces throws, never the last tick's (#1926)", () => {
+    const field = (): TelemetryData =>
+      telemetry({
+        CarIdxLapCompleted: [3, 3],
+        CarIdxLapDistPct: [0.5, 0.6],
+        CarIdxTrackSurface: [TrkLoc.OnTrack, TrkLoc.AproachingPits],
+      } as Partial<TelemetryData>);
+
+    start();
+    runTick(field()); // the seed tick: no view
+    runTick(field());
+    // The step ran directly before the opponent-pit diff and handed it the view it returned.
+    expect(
+      harness.calls.map((c) => c.stage).filter((s) => s === "stepCarPitPlaces" || s === "diffOpponentPit"),
+    ).toEqual(["stepCarPitPlaces", "diffOpponentPit"]);
+    expect(argsOf("diffOpponentPit")?.[1]).toMatchObject({ current: ["circuit", "pitLane"] });
+
+    harness.control.throwing.set("stepCarPitPlaces", TRANSLATOR_ID);
+    runTick(field());
+
+    expect(reported()).toEqual(["translator:stepCarPitPlaces"]);
+    expect(argsOf("diffOpponentPit")?.[1]).toBeNull();
   });
 
   it("hands diffSectorTimes what the two steps before it returned, and nothing of a step that threw (#1572)", () => {

@@ -10,14 +10,17 @@
  *
  * **Arrivals only (#1212).** iRacing reports the pit lane as `AproachingPits`
  * on the way OUT as well as in, so a car leaving its stall makes an
- * `InPitStall → AproachingPits` edge that is not a pit entry. The per-car
- * baseline therefore holds each car's last IN-WORLD surface — a `NotInWorld`
- * tick never overwrites it — so a remote car blinking out between its stall
- * and the exit, or mid pit lane, still reads as on pit road, and a car towed
- * to its stall (`OnTrack → NotInWorld → InPitStall`) is never announced on
- * the drive out. A car whose last in-world surface is unknown (never seen, or
+ * `InPitStall → AproachingPits` edge that is not a pit entry. The arrival is
+ * the pit-place tracker's `enteredPitLane` (`car-pit-place.ts`, #1926), whose
+ * baseline holds each car's last IN-WORLD place — a `NotInWorld` tick never
+ * overwrites it — so a remote car blinking out between its stall and the
+ * exit, or mid pit lane, still reads as on pit road, and a car towed to its
+ * stall (`OnTrack → NotInWorld → InPitStall`) is never announced on the drive
+ * out. A car whose last in-world place is unknown (never seen, or
  * `NotInWorld` since the seed) was placed rather than driven in, and stays
- * silent too.
+ * silent too. The tracker's step runs directly before this diff and hands its
+ * view in; a `null` view (its seed tick, a tick without the surface array, or
+ * a throw in the step) is a tick with no arrivals.
  *
  * **Effective positions.** Ranks come from the canonical frozen order
  * (`calculateFrozenRacePositions`, threaded in by the translator — the
@@ -33,7 +36,7 @@
  * While the aggregate hasn't fired this episode, entries below the threshold
  * announce individually; the entry that reaches the threshold emits one
  * `"others"` aggregate, and every later non-leader entry stays silent until
- * the window has been quiet for 12 s (the `opponentPitAggregateAnnounced`
+ * the window has been quiet for 12 s (the `aggregateAnnounced`
  * flag, NOT the live window count, gates the silence — pruning old entries
  * below the threshold mid-episode must not resume enumeration). The leader
  * always announces individually and still counts toward the window total;
@@ -45,8 +48,9 @@
  * field pits after the checkered — announcing that is noise), and an
  * unresolved player carIdx suppresses everything (classification is relative
  * to the player; with `-1` the player's own car could classify as an
- * opponent). Baselines advance every tick so a gated transition is absorbed,
- * never replayed when the gate opens. No replay term: a replay tick, a saved
+ * opponent). The tracker advances every tick, gated or not, and a gated tick
+ * drops the pending edges, so a gated transition is absorbed, never replayed
+ * when the gate opens. No replay term: a replay tick, a saved
  * replay included, never reaches this diff since #1324 (the translator's guard
  * reads the controller's debounced replay state), so the `replayOnlySession`
  * gate it carried from #604 went.
@@ -54,18 +58,24 @@
  * **Each car's detection and classification is a unit** (#1559), run through
  * the `runUnit` the translator hands in: a car whose classification throws
  * (one odd telemetry row) is left out of the tick and the rest of the field
- * still announces. The emit loop, the aggregation and the baseline advance
- * after it are field-wide and stay in the step. The advance skips a car whose
- * unit threw, so its entry is detected again on the next tick; and since the
- * baselines advance after the loops, a throw in the step is retried as well.
+ * still announces. The emit loop and the aggregation are field-wide and stay
+ * in the step. The tracker's baseline has already moved past this tick's
+ * edges, so the slice's pending-edge list carries a missed one to the next
+ * tick: before the units run it holds every car at an edge this tick, and
+ * after the emit loop only the cars whose unit threw. So a car whose unit
+ * threw is judged again on the next tick, and a throw in the step itself
+ * retries every edge of the tick, as the private baseline this replaced did by
+ * advancing last. A pending car is judged while it is still in the pit lane it
+ * arrived in (its previous and current place both "pitLane"), is kept through
+ * a `NotInWorld` blink, and is dropped once it is anywhere else.
  */
 import type { SimEventName } from "@iracedeck/event-bus";
-import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import type { TelemetryData } from "@iracedeck/iracing-sdk";
 
-import type { TranslatorState } from "../state.js";
+import type { OpponentPitState } from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
+import { type CarPitPlaceTick, enteredPitLane } from "./car-pit-place.js";
 import { type PlayerStanding, resolvePlayerStanding, resolveStanding } from "./standings.js";
-import { isRacingSurface } from "./track-surface.js";
 import type { EmitFn } from "./types.js";
 
 /** Rolling window for counting near-simultaneous eligible pit entries. */
@@ -124,10 +134,31 @@ function classify(
 export const OPPONENT_PIT_EVENTS = ["opponentPit.entered"] as const satisfies readonly SimEventName[];
 
 /**
+ * Whether a pending car (one whose edge a throw left unjudged) is still at the
+ * edge it had: the pit lane it arrived in, before this tick and on it.
+ */
+function stillAtPendingEdge(view: CarPitPlaceTick, carIdx: number): boolean {
+  return view.previous[carIdx] === "pitLane" && view.current[carIdx] === "pitLane";
+}
+
+/**
+ * Whether a pending car blinked out of the world this tick with the pit lane
+ * as its last place: its edge is kept for the tick it is back. An unreadable
+ * surface reads the same here, and the tracker clears its place for the next
+ * tick, so {@link stillAtPendingEdge} drops it then.
+ */
+function pendingEdgeBlinked(view: CarPitPlaceTick, carIdx: number): boolean {
+  return view.previous[carIdx] === "pitLane" && view.current[carIdx] === null;
+}
+
+/**
+ * @param slice - The diff's own slice, `TranslatorState.opponentPit`
+ * @param view - The pit-place tracker's view of this tick (`stepCarPitPlaces`); `null` = no arrivals this tick
  * @param runUnit - Runs each car's detection and classification as a unit (#1559): the translator's step runner, so one car's throw costs that car only. Defaults to {@link runUnitsDirectly}, which catches nothing
  */
 export function diffOpponentPit(
-  state: TranslatorState,
+  slice: OpponentPitState,
+  view: CarPitPlaceTick | null,
   telemetry: TelemetryData,
   playerCarIdx: number,
   paceCarIdx: number | null,
@@ -141,110 +172,124 @@ export function diffOpponentPit(
   runUnit: UnitRunner = runUnitsDirectly,
 ): void {
   // Prune the aggregation window every tick; a quiet window ends the episode.
-  if (state.opponentPitRecentEntries.length > 0) {
-    state.opponentPitRecentEntries = state.opponentPitRecentEntries.filter(
-      (t) => now - t <= OPPONENT_PIT_AGGREGATE_WINDOW_MS,
-    );
+  if (slice.recentEntries.length > 0) {
+    slice.recentEntries = slice.recentEntries.filter((t) => now - t <= OPPONENT_PIT_AGGREGATE_WINDOW_MS);
 
-    if (state.opponentPitRecentEntries.length === 0) {
-      state.opponentPitAggregateAnnounced = false;
+    if (slice.recentEntries.length === 0) {
+      slice.aggregateAnnounced = false;
     }
   }
 
-  const ts = telemetry.CarIdxTrackSurface as number[] | undefined;
+  // No view: the tracker seeded, had no surface array, or threw. No arrivals,
+  // and the pending edges wait, since the tracker's baseline did not move.
+  if (view === null) return;
 
-  if (!ts) return;
+  const gated = !isRaceSession || preGreen || postRace || playerCarIdx < 0;
 
-  // First tick — seed the per-car baseline without firing.
-  if (!state.opponentPitInitialized) {
-    state.opponentPitInitialized = true;
-    state.opponentPitLastSurface = ts.slice();
+  if (gated) {
+    // Absorbed, never replayed once the gate opens: the tracker moved past
+    // this tick's edges, and the pending ones go with them.
+    if (slice.pendingEdges.length > 0) slice.pendingEdges = [];
 
     return;
   }
 
-  const prev = state.opponentPitLastSurface;
-  const gated = !isRaceSession || preGreen || postRace || playerCarIdx < 0;
-  // The cars whose unit threw this tick: their baselines stay put, so the entry
-  // is detected again next tick. `null` (no allocation) on a tick nothing threw.
+  // The pending cars from the last tick: those still at their edge are judged
+  // again below, those that blinked out of the world keep it, the rest drop.
+  // `null` (no allocation) on the usual tick, when nothing is pending.
+  let retry: number[] | null = null;
+  let kept: number[] | null = null;
+
+  for (const carIdx of slice.pendingEdges) {
+    if (stillAtPendingEdge(view, carIdx)) (retry ??= []).push(carIdx);
+    else if (pendingEdgeBlinked(view, carIdx)) (kept ??= []).push(carIdx);
+  }
+
+  // The cars at an arrival edge this tick: a fresh one off the tracker, or a
+  // pending one. The player and the pace car never qualify.
+  const count = view.current.length;
+  let edges: number[] | null = null;
+
+  for (let carIdx = 0; carIdx < count; carIdx++) {
+    if (carIdx === playerCarIdx || carIdx === paceCarIdx) continue;
+
+    if (enteredPitLane(view, carIdx) || (retry !== null && retry.includes(carIdx))) (edges ??= []).push(carIdx);
+  }
+
+  // Until the tick completes, every edge of it is pending, so a throw in the
+  // step retries them all on the next tick. Written only when it changes.
+  if (edges !== null || kept !== null || slice.pendingEdges.length > 0) {
+    slice.pendingEdges = [...(kept ?? []), ...(edges ?? [])];
+  }
+
+  if (edges === null) return;
+
+  const lc = telemetry.CarIdxLapCompleted;
+  const dp = telemetry.CarIdxLapDistPct;
+  const qualifying: Array<{ carIdx: number; c: Classification }> = [];
+  // The cars whose unit threw this tick: pending again on the next tick.
+  // `null` (no allocation) on a tick nothing threw.
   let failed: number[] | null = null;
+  // The player's standing, the same for every car this tick: resolved at
+  // most once, and only on a tick with a qualifying pit entry. A unit that
+  // throws before the assignment leaves it for the next car to retry.
+  let player: PlayerStanding | null = null;
+  // The car the unit below reads, set by the loop: one closure per tick rather
+  // than one per car. The unit emits nothing; it qualifies the car or not.
+  let i = 0;
+  const detect = (): void => {
+    // In-world test (the race-finish.ts shape) — blipped/vanished cars skip.
+    if ((lc?.[i] ?? -1) < 0 || (dp?.[i] ?? -1) < 0) return;
 
-  if (!gated) {
-    const lc = telemetry.CarIdxLapCompleted;
-    const dp = telemetry.CarIdxLapDistPct;
-    const qualifying: Array<{ carIdx: number; c: Classification }> = [];
-    // The player's standing, the same for every car this tick: resolved at
-    // most once, and only on a tick with a qualifying pit entry. A unit that
-    // throws before the assignment leaves it for the next car to retry.
-    let player: PlayerStanding | null = null;
-    // The car the unit below reads, set by the loop: one closure per tick rather
-    // than one per car. The unit emits nothing; it qualifies the car or not.
-    let i = 0;
-    const detect = (): void => {
-      if (i === playerCarIdx || i === paceCarIdx) return;
+    if (now < (slice.carCooldownUntil[i] ?? 0)) return;
 
-      // Off pit road and in the world — the only surface a pit entry starts from (#1212).
-      if (ts[i] !== TrkLoc.AproachingPits || !isRacingSurface(prev[i])) return;
+    player ??= resolvePlayerStanding(telemetry, frozenPositions, playerCarIdx, isMultiClass);
 
-      // In-world test (the race-finish.ts shape) — blipped/vanished cars skip.
-      if ((lc?.[i] ?? -1) < 0 || (dp?.[i] ?? -1) < 0) return;
+    const c = classify(telemetry, frozenPositions, player, playerCarIdx, i, isMultiClass);
 
-      if (now < (state.opponentPitCarCooldownUntil[i] ?? 0)) return;
+    if (c) qualifying.push({ carIdx: i, c });
+  };
 
-      player ??= resolvePlayerStanding(telemetry, frozenPositions, playerCarIdx, isMultiClass);
+  for (const carIdx of edges) {
+    i = carIdx;
 
-      const c = classify(telemetry, frozenPositions, player, playerCarIdx, i, isMultiClass);
+    if (!runUnit(emit, detect)) (failed ??= []).push(carIdx);
+  }
 
-      if (c) qualifying.push({ carIdx: i, c });
-    };
+  // Leader-first within the tick — the leader's individual line must never
+  // trail a same-tick aggregate (the docs' promised ordering).
+  if (qualifying.length > 1) {
+    qualifying.sort((a, b) => Number(b.c.relation === "leader") - Number(a.c.relation === "leader"));
+  }
 
-    for (i = 0; i < ts.length; i++) {
-      if (!runUnit(emit, detect)) (failed ??= []).push(i);
+  for (const { carIdx, c } of qualifying) {
+    slice.carCooldownUntil[carIdx] = now + OPPONENT_PIT_CAR_COOLDOWN_MS;
+    slice.recentEntries.push(now);
+
+    if (c.relation === "leader") {
+      // Leader-first: always individual, even mid-aggregation.
+      emit({
+        event: "opponentPit.entered",
+        data: { relation: "leader", carIdx, position: c.position, isMultiClass },
+      });
+      continue;
     }
 
-    // Leader-first within the tick — the leader's individual line must never
-    // trail a same-tick aggregate (the docs' promised ordering).
-    if (qualifying.length > 1) {
-      qualifying.sort((a, b) => Number(b.c.relation === "leader") - Number(a.c.relation === "leader"));
-    }
+    if (slice.aggregateAnnounced) continue;
 
-    for (const { carIdx, c } of qualifying) {
-      state.opponentPitCarCooldownUntil[carIdx] = now + OPPONENT_PIT_CAR_COOLDOWN_MS;
-      state.opponentPitRecentEntries.push(now);
-
-      if (c.relation === "leader") {
-        // Leader-first: always individual, even mid-aggregation.
-        emit({
-          event: "opponentPit.entered",
-          data: { relation: "leader", carIdx, position: c.position, isMultiClass },
-        });
-        continue;
-      }
-
-      if (state.opponentPitAggregateAnnounced) continue;
-
-      if (state.opponentPitRecentEntries.length < OPPONENT_PIT_AGGREGATE_THRESHOLD) {
-        emit({
-          event: "opponentPit.entered",
-          data: { relation: c.relation, carIdx, position: c.position, isMultiClass },
-        });
-      } else {
-        // Threshold reached: collapse to the aggregate tail, once per episode.
-        state.opponentPitAggregateAnnounced = true;
-        emit({ event: "opponentPit.entered", data: { relation: "others" } });
-      }
+    if (slice.recentEntries.length < OPPONENT_PIT_AGGREGATE_THRESHOLD) {
+      emit({
+        event: "opponentPit.entered",
+        data: { relation: c.relation, carIdx, position: c.position, isMultiClass },
+      });
+    } else {
+      // Threshold reached: collapse to the aggregate tail, once per episode.
+      slice.aggregateAnnounced = true;
+      emit({ event: "opponentPit.entered", data: { relation: "others" } });
     }
   }
 
-  // Advance the baseline in place every tick — even when gated, so a
-  // transition during a non-race / pre-green / post-race window
-  // never replays once the gate opens. Element-wise copy, no per-tick
-  // allocation (the other diffs' baseline convention). A `NotInWorld` tick
-  // leaves the car's last in-world surface in place (#1212), and so does a car
-  // whose unit threw (#1559).
-  for (let i = 0; i < ts.length; i++) {
-    if (ts[i] !== TrkLoc.NotInWorld && (failed === null || !failed.includes(i))) prev[i] = ts[i];
-  }
-
-  prev.length = ts.length;
+  // The tick completed: only the cars whose unit threw, and the blinking ones,
+  // stay pending.
+  slice.pendingEdges = [...(kept ?? []), ...(failed ?? [])];
 }

@@ -17,6 +17,7 @@ import {
 import { type GapTrendDirection, type ProgressTrace, TrkLoc } from "@iracedeck/iracing-sdk";
 import type { CornerMarker } from "@iracedeck/track-data";
 
+import type { CarPitPlace } from "./diff/car-pit-place.js";
 import { createPitLapLatch, type PitLapFacts, type PitLapLatch } from "./diff/pit-lap.js";
 import type { TrafficReferenceSourceName } from "./diff/traffic-arrival.js";
 
@@ -432,6 +433,93 @@ export type StartSettledState = {
 /** Waiting for a start, nothing measured (issue #1924): the initial state. */
 export function createStartSettledState(): StartSettledState {
   return { phase: "waiting", lastTickPreGreen: false, greenSessionTime: null, accrued: 0, lastLapDistPct: null };
+}
+
+/**
+ * The pit-place tracker's baseline (issue #1926, `diff/car-pit-place.ts`):
+ * every car's last in-world place relative to the pit lane, read from
+ * `CarIdxTrackSurface`. Written by `stepCarPitPlaces` alone, once per live
+ * tick in `handleOrderSteps`, gated or not; read through the
+ * `CarPitPlaceTick` view that step returns, never directly.
+ *
+ * Recreated with the state at a session change and a disconnect, and wiped
+ * whole at the replay wipe (not in `preservedAcrossReplay`), so it re-seeds
+ * on the first live tick back: replay-timeline surfaces are meaningless.
+ */
+export type CarPitPlaceState = {
+  /**
+   * Per car, by carIdx: its last in-world place, as of the last tick the step
+   * completed. A `NotInWorld` tick leaves it; an unreadable surface clears it
+   * to `null`; `null` too for a car not seen in the world since the seed.
+   * Sized to the last tick's `CarIdxTrackSurface`.
+   */
+  places: (CarPitPlace | null)[];
+  /** Whether the step has seeded {@link places}; its first tick seeds and reads no edge. */
+  seeded: boolean;
+};
+
+/** Nothing seen (issue #1926): the initial state, and the replay wipe's. */
+export function createCarPitPlaceState(): CarPitPlaceState {
+  return { places: [], seeded: false };
+}
+
+/**
+ * The opponent pit-entry diff's memory (issues #622, #1926,
+ * `diff/opponent-pit.ts`): the per-car cooldowns, the aggregation window, the
+ * episode's aggregate flag and the pending-edge list. Written by
+ * `diffOpponentPit` alone. Where each car is comes from the pit-place
+ * tracker's view (`CarPitPlaceState`), not from here.
+ *
+ * Recreated with the state at a session change and a disconnect; a replay
+ * glance keeps the episode ({@link resetOpponentPitForReplay}).
+ */
+export type OpponentPitState = {
+  /**
+   * Per-car re-announce cooldown deadlines (epoch ms), indexed by carIdx — a
+   * car crawling back and forth across the pit-entry boundary can't
+   * re-announce (the #650 `<x>CooldownUntil` pattern, per car).
+   */
+  carCooldownUntil: number[];
+  /**
+   * Timestamps (epoch ms) of eligible pit entries inside the rolling
+   * aggregation window (the incident-burst shape). Pruned every tick; 12 s of
+   * quiet ends the episode.
+   */
+  recentEntries: number[];
+  /** Whether the aggregate tail already fired for the current episode. */
+  aggregateAnnounced: boolean;
+  /**
+   * The cars (carIdx) whose arrival edge is still to be judged on the next
+   * tick: those whose unit threw on it (#1559), and while the diff runs, every
+   * car at an edge this tick, so a throw in the step itself retries them all.
+   * The tracker's baseline has already moved past such an edge, so this list
+   * is what lets the next tick see it again: a listed car is judged while its
+   * place is still the pit lane it arrived in, kept through a `NotInWorld`
+   * blink, and dropped once it is anywhere else or the diff is gated.
+   */
+  pendingEdges: number[];
+};
+
+/** No entry seen and nothing pending (issue #622): the initial state. */
+export function createOpponentPitState(): OpponentPitState {
+  return { carCooldownUntil: [], recentEntries: [], aggregateAnnounced: false, pendingEdges: [] };
+}
+
+/**
+ * The part of an {@link OpponentPitState} a replay glance keeps (issue #622,
+ * as #1926 moves it here from the translator's wipe): the aggregation window,
+ * the episode's aggregate flag and the per-car cooldowns survive, so glancing
+ * at the incident replay mid-pit-train never makes a car the aggregate
+ * already covered re-announce individually. The pending-edge list goes: the
+ * tracker it pairs with re-seeds, so the edges it names are gone too.
+ */
+export function resetOpponentPitForReplay(slice: OpponentPitState): OpponentPitState {
+  return {
+    ...createOpponentPitState(),
+    carCooldownUntil: slice.carCooldownUntil,
+    recentEntries: slice.recentEntries,
+    aggregateAnnounced: slice.aggregateAnnounced,
+  };
 }
 
 /**
@@ -2382,6 +2470,9 @@ export type TranslatorState = {
   // ── Start settled (issue #1924) ─────────────────────────────────────────
   /** See {@link StartSettledState}. Wiped with the rest of the state on a replay glance. */
   startSettled: StartSettledState;
+  // ── Car pit places (issue #1926) ────────────────────────────────────────
+  /** See {@link CarPitPlaceState}. Wiped with the rest of the state on a replay glance, so it re-seeds. */
+  carPitPlace: CarPitPlaceState;
 
   // ── Replay progress (issue #1682) ───────────────────────────────────────
   /**
@@ -2619,27 +2710,8 @@ export type TranslatorState = {
   fastestLap: FastestLapState;
 
   // ── Opponent pit entries (issue #622) ─────────────────────────────────
-  /** First eligible tick seeds the per-car surface baseline silently. */
-  opponentPitInitialized: boolean;
-  /**
-   * Last IN-WORLD `CarIdxTrackSurface` per carIdx — a `NotInWorld` tick does
-   * not overwrite it, so a blink on pit road still reads as pit road (#1212).
-   */
-  opponentPitLastSurface: number[];
-  /**
-   * Per-car re-announce cooldown deadlines (epoch ms), indexed by carIdx —
-   * a car crawling back and forth across the pit-entry boundary can't
-   * re-announce (the #650 `<x>CooldownUntil` pattern, per car).
-   */
-  opponentPitCarCooldownUntil: number[];
-  /**
-   * Timestamps (epoch ms) of eligible pit entries inside the rolling
-   * aggregation window (the incident-burst shape). Pruned every tick; 12 s
-   * of quiet ends the episode.
-   */
-  opponentPitRecentEntries: number[];
-  /** Whether the aggregate tail already fired for the current episode. */
-  opponentPitAggregateAnnounced: boolean;
+  /** See {@link OpponentPitState}. A replay glance keeps the episode ({@link resetOpponentPitForReplay}). */
+  opponentPit: OpponentPitState;
 
   // ── Opponent penalty flags (issue #936) ───────────────────────────────
   /** First tick seeds the per-car penalty-bit store silently. */
@@ -3130,6 +3202,7 @@ export function createInitialState(): TranslatorState {
     carProgress: createCarProgressState(),
 
     startGrid: createStartGridState(),
+    carPitPlace: createCarPitPlaceState(),
 
     startSettled: createStartSettledState(),
 
@@ -3184,11 +3257,7 @@ export function createInitialState(): TranslatorState {
 
     fastestLap: createFastestLapState(),
 
-    opponentPitInitialized: false,
-    opponentPitLastSurface: [],
-    opponentPitCarCooldownUntil: [],
-    opponentPitRecentEntries: [],
-    opponentPitAggregateAnnounced: false,
+    opponentPit: createOpponentPitState(),
 
     opponentFlagsInitialized: false,
     opponentFlagSeededAt: 0,
