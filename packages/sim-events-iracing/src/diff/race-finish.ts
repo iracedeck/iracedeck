@@ -52,6 +52,7 @@
 import { calculateRacePositions, rankRaceScores, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 
 import type { TranslatorState } from "../state.js";
+import { isPitLaneSurface } from "./track-surface.js";
 
 /**
  * Maximum allowed change in a car's score (`lc + dp`) since its last-known
@@ -163,7 +164,7 @@ export function updatePositionTracking(state: TranslatorState, telemetry: Teleme
       // past its anchor). Flag the release for this tick so the overtake
       // retirement classifier doesn't read the player's resulting gain as a real
       // on-track pass.
-      const onPitRoad = ts?.[i] === TrkLoc.InPitStall || ts?.[i] === TrkLoc.AproachingPits;
+      const onPitRoad = isPitLaneSurface(ts?.[i]);
 
       if (movingNormally && !onPitRoad) {
         state.positionFrozen.delete(i);

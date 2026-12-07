@@ -1,14 +1,22 @@
 /**
- * The one statement of "this car is on the circuit, not in the pits" that the
- * diffs share: its `CarIdxTrackSurface` reads `OnTrack` or `OffTrack`.
+ * The one statement of where a car is relative to the pits that the diffs
+ * share, read from its `CarIdxTrackSurface`: on the circuit
+ * ({@link isRacingSurface}, `OnTrack` or `OffTrack`) or in the pit lane
+ * ({@link isPitLaneSurface}, `InPitStall` or `AproachingPits`), plus the
+ * player's own pit-lane rule ({@link playerInPitLane}).
  *
- * Three diffs ask it, and each used to carry a private copy — the opponent-pit
- * diff for the surface a pit entry starts from (#1212), the caution diff for
- * the pace car reaching and leaving the road (#1127), and the caution-gap
- * measurement for which cars count towards a spacing (#1168). The last two
- * are the same question about the same car: `paceCar.off` and the catch-up
- * call standing down for a pace car that has left must never be decided by
- * two tests that could drift apart.
+ * The circuit test is asked by the caution diff for the pace car reaching and
+ * leaving the road (#1127), the caution-gap measurement for which cars count
+ * towards a spacing (#1168), the start grid's starter set, the traffic diffs
+ * and the pit-place tracker (`car-pit-place.ts`) for the circuit side of a pit
+ * entry (#1212). The caution pair is the same question about the same car:
+ * `paceCar.off` and the catch-up call standing down for a pace car that has
+ * left must never be decided by two tests that could drift apart.
+ *
+ * The pit-lane test is asked by the opponent-flag and track-gap screens, the
+ * #697 release gate in `race-finish.ts`, the pace car's test in
+ * `pace-laps.ts`, the leader's in `leader-finish.ts` and the pit-place
+ * tracker (#1926); each of the first five used to carry a private copy.
  *
  * Per-car pit state comes from here and never from `CarIdxOnPitRoad`, which
  * real telemetry shows reading true for cars on the racing surface and for

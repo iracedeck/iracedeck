@@ -212,7 +212,6 @@ import {
   getCarNumberFromSessionInfo,
   PENALTY_FLAG_MASK,
   type TelemetryData,
-  TrkLoc,
 } from "@iracedeck/iracing-sdk";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
 
@@ -220,6 +219,7 @@ import type { TranslatorState } from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
 import { coerceSettingNumber } from "./setting-number.js";
 import { type PlayerStanding, resolvePlayerStanding, resolveStanding, type StandingMiss } from "./standings.js";
+import { isPitLaneSurface } from "./track-surface.js";
 import type { EmitFn } from "./types.js";
 
 /** Rolling window for counting recently-announced flagged cars. */
@@ -390,22 +390,13 @@ function unqualified(reason: HeldBackReason): NotQualified {
 }
 
 /**
- * A track surface that puts a car in the pits: its stall, or the pit lane
- * (iRacing reports the whole lane, in and out, as `AproachingPits` — see
- * `opponent-pit.ts`). A missing reading is not in the pits.
- */
-function isPitSurface(surface: number | undefined): boolean {
-  return surface === TrkLoc.InPitStall || surface === TrkLoc.AproachingPits;
-}
-
-/**
  * Whether a car is in the pits, judged from `CarIdxTrackSurface` alone —
  * never `CarIdxOnPitRoad`, which real telemetry shows reading true for cars on
  * track and false for cars in their box (see the header of `race-finish.ts`).
  * Missing data keeps the car eligible.
  */
 function isCarInPits(telemetry: TelemetryData, carIdx: number): boolean {
-  return isPitSurface((telemetry.CarIdxTrackSurface as Array<number | undefined> | undefined)?.[carIdx]);
+  return isPitLaneSurface((telemetry.CarIdxTrackSurface as Array<number | undefined> | undefined)?.[carIdx]);
 }
 
 /**
@@ -420,7 +411,7 @@ function isPlayerInPits(telemetry: TelemetryData, playerCarIdx: number): boolean
     telemetry.PlayerTrackSurface ??
     (telemetry.CarIdxTrackSurface as Array<number | undefined> | undefined)?.[playerCarIdx];
 
-  return isPitSurface(surface);
+  return isPitLaneSurface(surface);
 }
 
 /**
