@@ -11,7 +11,9 @@
  *   (the same edge for a standing and a rolling start, #647). It arms only when
  *   the player is a starter (`startingSlot` over the start-grid view is not
  *   `null`, `diff/standings.ts`) and, on that green tick, is in the car and off
- *   pit road (`IsOnTrack`, not `OnPitRoad`). A green it does not arm on leaves
+ *   pit road (`IsOnTrack`, not `OnPitRoad`), with a readable `LapDistPct` to
+ *   measure from: armed without one, the first readable tick would count no
+ *   travel and the settle would land late, past the give-up point unseen. A green it does not arm on leaves
  *   it waiting with no edge to arm on until the next pre-green tick, so a late
  *   join, a pit-lane start, a garage start, a spectated stint and a race with
  *   no qualifying grid (no view) never publish (the spec's decision 1).
@@ -358,7 +360,9 @@ function armOnGreen(
         ? "the player is not in the car"
         : telemetry.OnPitRoad === true
           ? "the player is on pit road"
-          : null;
+          : !isValidDist(telemetry.LapDistPct)
+            ? "the player's lap distance is unreadable"
+            : null;
 
   if (notArmed !== null) {
     logger.debug(`green: not armed, ${notArmed}`);

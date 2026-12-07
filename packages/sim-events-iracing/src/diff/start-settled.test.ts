@@ -460,6 +460,17 @@ describe("diffStartSettled — arming", () => {
     expect(run.events).toEqual([]);
   });
 
+  it("never arms when the player's lap distance is unreadable on the green tick", () => {
+    const run = createRun();
+
+    preGreen(run);
+    green(run, { LapDistPct: -1 });
+    drive(run, 40);
+
+    expect(run.events).toEqual([]);
+    expect(run.slice.phase).toBe("waiting");
+  });
+
   it("never arms without a pre-green tick of its own (connected after the green)", () => {
     const run = createRun();
 
