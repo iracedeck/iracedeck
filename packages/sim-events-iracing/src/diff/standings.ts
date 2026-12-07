@@ -223,7 +223,7 @@ export function starterOrder(view: StartGridView): number[] {
  * projection (`classPositionFromOrder`) when the player's class is a class
  * id, `0` when it is not. The sim reads `-1` for a car with no class (the
  * pace car, `traffic-arrival.ts`), and projected on `-1` the player would
- * rank first among the cars sharing it, a class P1 with nothing done;
+ * be ranked among the classless cars, a class position with no meaning;
  * `CarIdxClass` missing, or without an entry for the player, reads `0` too.
  * The one statement of that guard: overtakes, the start-settled diff and
  * {@link startingSlot} all place the player in class through it.

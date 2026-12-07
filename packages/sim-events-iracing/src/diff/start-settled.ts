@@ -50,8 +50,13 @@
  * the accrual nor an abandon check reads the view: keeping the reading lets
  * the next tick fold its travel correctly, and stopping the abandon checks
  * would let a pit visit on such a tick pass unseen. The fire waits for the
- * next tick that has a view. (The spec's "an armed settle then does nothing
- * that tick", read as: publishes nothing that tick.)
+ * next tick that has a view, up to {@link START_SETTLED_GIVE_UP_FRACTION}.
+ * (The spec's "an armed settle then does nothing that tick", read as:
+ * publishes nothing that tick.) A view missing on the green tick itself
+ * reads as "not a starter" and that start goes unmeasured: an accepted edge,
+ * since from the view alone a step that threw once is not told apart from a
+ * race with no qualifying grid, and arming without the starter check would
+ * log an abandoned start in every race without one.
  *
  * **The count** (decision 3). At the fire point the grid side is
  * `starterOrder(view)`, the start grid restricted to its starters, and the
@@ -73,7 +78,9 @@
  * order does not rank the player, overall, or in a multi-class race in their
  * class (an unreadable class would screen every car out and read as a held
  * position); the slice stays armed, keeps measuring and fires on the first
- * tick that ranks them, the abandon checks still holding meanwhile.
+ * tick that ranks them, the abandon checks still holding meanwhile. It waits
+ * only until {@link START_SETTLED_GIVE_UP_FRACTION}: a settle counted later
+ * than that would not be the start's, so the start is abandoned there.
  *
  * **`lapsAfterThis`, and the first-lap clock estimate** (decision 4). The full
  * laps the race will run after the current one: the lap side is
@@ -134,8 +141,19 @@ import type { EmitFn } from "./types.js";
 export const START_SETTLED_LAP_FRACTION = 0.65;
 
 /**
- * A backward step in `LapDistPct` of at least half a lap is the S/F line (the
- * fraction wrapping from near 1 to near 0), `diff/pace-laps.ts`'s threshold.
+ * How far past the green a settle that could not be counted is waited for
+ * (the player unranked, or no start-grid view), in laps: one full lap. A
+ * count taken later would describe the race, not the start, so the start is
+ * abandoned there rather than published laps late.
+ */
+export const START_SETTLED_GIVE_UP_FRACTION = 1;
+
+/**
+ * A step in `LapDistPct` of at least half a lap is the S/F line: backward,
+ * the fraction wrapping from near 1 to near 0 as the car crosses it
+ * (`diff/pace-laps.ts`'s threshold); forward, a car jittering back across it
+ * (near 0 to near 1), which folds to a small backward step and counts as no
+ * travel.
  *
  * @internal Exported for testing.
  */
@@ -145,7 +163,7 @@ export const START_SETTLED_SF_WRAP_THRESHOLD = 0.5;
 export const START_SETTLED_EVENTS = ["position.startSettled"] as const satisfies readonly SimEventName[];
 
 /** Why an armed settle was abandoned; logged at debug. */
-type AbandonReason = "pit-road" | "out-of-car" | "not-in-world" | "jump" | "post-race";
+type AbandonReason = "pit-road" | "out-of-car" | "not-in-world" | "jump" | "post-race" | "not-counted";
 
 /** A usable lap-distance fraction: finite and non-negative (`-1` = invalid). */
 function isValidDist(value: unknown): value is number {
@@ -369,6 +387,7 @@ function measureArmed(
     step = reading - slice.lastLapDistPct;
 
     if (step <= -START_SETTLED_SF_WRAP_THRESHOLD) step += 1;
+    else if (step >= START_SETTLED_SF_WRAP_THRESHOLD) step -= 1;
   }
 
   const abandon: AbandonReason | null = isPostRace(telemetry)
@@ -384,17 +403,15 @@ function measureArmed(
             : null;
 
   if (abandon !== null) {
-    logger.info("Start settle abandoned");
-    logger.debug(
-      `abandoned: ${abandon} (accrued=${slice.accrued.toFixed(4)}, step=${step.toFixed(4)}, lapDistPct=${reading ?? "unreadable"})`,
-    );
-    Object.assign(slice, createStartSettledState(), { phase: "done" });
+    abandonStart(slice, abandon, slice.accrued, step, reading, logger);
 
     return;
   }
 
-  // An unreadable reading keeps the last one, so the next readable tick folds
-  // the whole travel between them.
+  // An unreadable reading keeps the last one, so the next readable tick's step
+  // spans the whole gap; a gap longer than `TELEPORT_THRESHOLD` abandons the
+  // start as a jump above, since the measurement cannot vouch for travel it
+  // did not see.
   const accrued = slice.accrued + Math.max(0, step);
   const lastLapDistPct = reading ?? slice.lastLapDistPct;
 
@@ -420,6 +437,28 @@ function measureArmed(
     // line here, which would repeat on every tick it lasts.
   }
 
+  if (accrued >= START_SETTLED_GIVE_UP_FRACTION) {
+    abandonStart(slice, "not-counted", accrued, step, reading, logger);
+
+    return;
+  }
+
   slice.accrued = accrued;
   slice.lastLapDistPct = lastLapDistPct;
+}
+
+/** End this start without publishing: one info line, the reason and the numbers at debug. */
+function abandonStart(
+  slice: StartSettledState,
+  reason: AbandonReason,
+  accrued: number,
+  step: number,
+  reading: number | null,
+  logger: ILogger,
+): void {
+  logger.info("Start settle abandoned");
+  logger.debug(
+    `abandoned: ${reason} (accrued=${accrued.toFixed(4)}, step=${step.toFixed(4)}, lapDistPct=${reading ?? "unreadable"})`,
+  );
+  Object.assign(slice, createStartSettledState(), { phase: "done" });
 }

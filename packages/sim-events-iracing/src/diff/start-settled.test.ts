@@ -29,6 +29,7 @@ import {
   diffStartSettled,
   resolveLapsAfterThis,
   START_SETTLED_EVENTS,
+  START_SETTLED_GIVE_UP_FRACTION,
   START_SETTLED_LAP_FRACTION,
 } from "./start-settled.js";
 import type { PendingEvent } from "./types.js";
@@ -226,6 +227,28 @@ describe("diffStartSettled — the settle point", () => {
 
     expect(run.events).toHaveLength(1);
   });
+
+  it("counts a jitter back across the S/F line as no travel, not as a jump", () => {
+    const run = createRun();
+
+    preGreen(run);
+    green(run);
+    // Across the line: 31/32 → 0.
+    drive(run, 1);
+    // A nudge back over it: 0 → 63/64, a +0.98 step unfolded.
+    tick(run, { advance: -1 / 64 });
+
+    expect(run.slice.phase).toBe("armed");
+    expect(run.slice.accrued).toBe(STEP);
+
+    drive(run, STEPS_TO_SETTLE - 2);
+
+    expect(run.events).toEqual([]);
+
+    drive(run, 1);
+
+    expect(run.events).toHaveLength(1);
+  });
 });
 
 describe("diffStartSettled — places, counted car by car among the starters", () => {
@@ -321,6 +344,42 @@ describe("diffStartSettled — places, counted car by car among the starters", (
     drive(run, 1);
 
     expect(only(run).position).toBe(3);
+  });
+
+  it("gives the start up, unpublished, once a full lap has passed with the player still unranked", () => {
+    expect(START_SETTLED_GIVE_UP_FRACTION).toBe(1);
+
+    const run = createRun({ order: [1, 2, 0, 3, 4, 5] });
+
+    toTheBrink(run);
+    // 20 steps so far; the 32nd since the green completes the lap.
+    drive(run, 11);
+
+    expect(run.slice.phase).toBe("armed");
+
+    drive(run, 1);
+
+    expect(run.slice.phase).toBe("done");
+
+    run.order = [1, 2, 3, 4, 5, 6];
+    drive(run, 40);
+
+    expect(run.events).toEqual([]);
+  });
+
+  it("gives the start up once a full lap has passed without a start-grid view", () => {
+    const run = createRun();
+
+    toTheBrink(run);
+    run.view = null;
+    drive(run, 12);
+
+    expect(run.slice.phase).toBe("done");
+
+    run.view = view();
+    drive(run, 40);
+
+    expect(run.events).toEqual([]);
   });
 
   it("waits while a multi-class race cannot place the player in their class", () => {
