@@ -14,7 +14,6 @@ import {
   noValueFormOf,
   pairedKeyNeedsTelemetry,
   resolvePairPosition,
-  seedFreshKeyStyle,
   stripUnit,
   styleShowsValue,
   telemetryMemoValue,
@@ -48,23 +47,6 @@ describe("adjustStyleSettingsFields", () => {
       keyStyle: "legacy",
       pairPosition: "auto",
     });
-  });
-});
-
-describe("seedFreshKeyStyle", () => {
-  it("stamps split on an empty settings object", () => {
-    expect(seedFreshKeyStyle({})).toEqual({ keyStyle: "split" });
-    expect(seedFreshKeyStyle(undefined)).toEqual({ keyStyle: "split" });
-  });
-
-  it("returns null for configured keys (any persisted field)", () => {
-    expect(seedFreshKeyStyle({ setting: "brake-bias" })).toBeNull();
-    expect(seedFreshKeyStyle({ keyStyle: "legacy" })).toBeNull();
-  });
-
-  it("returns null for non-object garbage", () => {
-    expect(seedFreshKeyStyle("nope")).toBeNull();
-    expect(seedFreshKeyStyle([1])).toBeNull();
   });
 });
 

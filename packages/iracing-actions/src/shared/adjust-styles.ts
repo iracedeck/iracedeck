@@ -34,7 +34,6 @@ import {
   generateTitleText,
   getGlobalBorderSettings,
   getGlobalTitleSettings,
-  type IDeckWillAppearEvent,
   renderIconTemplate,
   resolveBorderSettings,
   type ResolvedTitleSettings,
@@ -44,7 +43,6 @@ import {
   type TitleOverrides,
 } from "@iracedeck/deck-core";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
-import type { ILogger } from "@iracedeck/logger";
 import { getGlobalColors } from "@iracedeck/settings";
 
 import adjustStyleTemplate from "../../icons/adjust-style.svg";
@@ -107,51 +105,6 @@ export function freshKeyStyleSeed(delivered: unknown): ContextSettingsUpdater | 
   if (!isFreshKeyPayload(delivered)) return null;
 
   return (current) => (current.keyStyle !== undefined ? undefined : { ...current, keyStyle: FRESH_KEY_STYLE });
-}
-
-/**
- * One-shot default seeding as a whole settings object: `{ keyStyle: "split" }`
- * for a fresh placement ({@link isFreshKeyPayload}), else `null`.
- *
- * @deprecated Write the seed through `seedSettings` with
- * {@link freshKeyStyleSeed} (#1794): an object written whole replaces the
- * newest settings, dropping the stamp and any PI change made meanwhile.
- */
-export function seedFreshKeyStyle(raw: unknown): Record<string, unknown> | null {
-  if (!isFreshKeyPayload(raw)) return null;
-
-  return { keyStyle: FRESH_KEY_STYLE };
-}
-
-/**
- * Persist {@link seedFreshKeyStyle}'s seed for a freshly placed key and hand
- * the seeded object on as `ev.payload.settings` (#1453). Called BEFORE
- * `super.onWillAppear`: the base class stamps a missing `addedWithVersion`
- * through `updateSettings`, onto a record taken from this seeded payload, so
- * the stamp write lands last and carries the seed. When a PI change has
- * arrived in the meantime, the stamp is instead re-applied onto that change
- * (#1761), which may lack the seed; the key then draws Legacy until a style
- * is picked (#1794). Logs and swallows a failed persist: the key then draws
- * Legacy until the next write.
- *
- * @deprecated Call `seedSettings(ev, freshKeyStyleSeed(ev.payload.settings))`
- * after `super.onWillAppear` instead (#1794, {@link freshKeyStyleSeed}): this
- * writes past the settings record and assigns `ev.payload.settings`.
- */
-export async function persistFreshKeyStyleSeed<T>(ev: IDeckWillAppearEvent<T>, logger: ILogger): Promise<void> {
-  const seeded = seedFreshKeyStyle(ev.payload.settings);
-
-  if (!seeded) return;
-
-  try {
-    await ev.action.setSettings(seeded);
-  } catch (err) {
-    logger.warn(`Failed to persist the seeded key style: ${err instanceof Error ? err.message : err}`);
-
-    return;
-  }
-
-  ev.payload.settings = seeded as T;
 }
 
 /**
