@@ -45,6 +45,7 @@ import {
 import { _resetSelectIntents, getSelectIntent } from "../../shared/car-select-intent.js";
 import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
+import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
 import { describePressShapeRouting } from "../../shared/press-shape.test-support.js";
 import { engineOverDeck } from "../../shared/replay-engine-deck.test-support.js";
 import keyBindings from "../data/key-bindings.json" with { type: "json" };
@@ -7077,146 +7078,92 @@ describe("Camera Controls writes its focus-on-exiting migration onto the newest 
     };
   }
 
-  /**
-   * One key on a fake host: one stored object per context, replaced whole by
-   * each plugin write and each Property Inspector change; `setSettings`
-   * resolves at once or, deferred, only when `settle` releases it (the
-   * Mirabox and Ulanzi websocket). Events run through the REAL
-   * `ContextEventOrder`, as an adapter dispatches them.
-   */
-  function settingsHost(action: CameraControls, deferred: boolean) {
-    const order = new ContextEventOrder(silentLogger);
-    let stored: Record<string, unknown> | undefined;
-    const inFlight: Array<() => void> = [];
-    const setSettings = vi.fn<(settings: Record<string, unknown>) => Promise<void>>((next) => {
-      stored = next;
-
-      return deferred ? new Promise<void>((resolve) => inFlight.push(resolve)) : Promise.resolve();
-    });
-    const context = {
-      id: "ctx-1",
-      deviceId: "dev-1",
-      deviceType: 2,
-      isKey: () => true,
-      isDial: () => false,
-      setSettings,
-      setTitle: vi.fn(async () => {}),
-    };
-
-    return {
-      setSettings,
-      stored: () => stored,
-      /** The host stores `settings`, then delivers them as a `kind` event. */
-      deliver(kind: "willAppear" | "didReceiveSettings", settings: Record<string, unknown>): Promise<void> {
-        stored = settings;
-
-        return (
-          order.enqueue(context.id, kind, (arrival) => {
-            const ev = { action: context, payload: { settings }, ...arrivalEventFields(arrival) } as never;
-
-            return kind === "willAppear" ? action.onWillAppear(ev) : action.onDidReceiveSettings(ev);
-          }) ?? Promise.resolve()
-        );
-      },
-      /** Releases the host's writes as they go out, until every task has finished. */
-      async settle(...tasks: Promise<void>[]): Promise<void> {
-        let done = false;
-        const all = Promise.all(tasks).finally(() => {
-          done = true;
-        });
-
-        while (!done) {
-          for (const release of inFlight.splice(0)) release();
-
-          await new Promise<void>((resolve) => setTimeout(resolve, 0));
-        }
-
-        await all;
-      },
-    };
-  }
-
   afterEach(() => {
     ContextSettingsActionBase.stampVersion = undefined;
   });
 
   describe.each([
-    { host: "resolving its writes at once", deferred: false },
-    { host: "resolving its writes only when released", deferred: true },
-  ])("on a host $host", ({ deferred }) => {
+    ["settle at once", false],
+    ["settle only when released", true],
+  ] as const)("over a host whose sends %s", (_case, holdSends) => {
     it("writes nothing for a fresh key, on its appearance or a later settings event", async () => {
-      const host = settingsHost(track(new CameraControls()), deferred);
+      const host = new OrderedActionHost(track(new CameraControls()), { holdSends });
 
-      await host.settle(host.deliver("willAppear", {}));
-      await host.settle(host.deliver("didReceiveSettings", { target: "focus-on-leader" }));
+      host.appear({});
+      await host.drain();
+      host.piWrite({ target: "focus-on-leader" });
+      await host.drain();
 
-      expect(host.setSettings).not.toHaveBeenCalled();
+      expect(host.sent).toEqual([]);
+      host.expectNoHandlerErrors();
     });
 
     it("keeps both the stamp and the migration through one appearance (#1243)", async () => {
       ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
-      const host = settingsHost(track(new CameraControls()), deferred);
+      const host = new OrderedActionHost(track(new CameraControls()), { holdSends });
 
-      await host.settle(host.deliver("willAppear", { target: "focus-on-exiting", direction: "next" }));
+      host.appear({ target: "focus-on-exiting", direction: "next" });
+      await host.drain();
 
-      expect(host.stored()).toEqual({
+      expect(host.stored).toEqual({
         target: "focus-on-most-exciting",
         direction: "next",
         addedWithVersion: CURRENT_VERSION,
       });
+      host.expectNoHandlerErrors();
     });
 
     it("re-applies the migration onto a Property Inspector change made during the appearance, keeping the change", async () => {
       ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
       const action = track(new CameraControls());
-      const host = settingsHost(action, deferred);
+      const host = new OrderedActionHost(action, { holdSends });
 
       // The key appears; while its handler runs, the user changes the
       // direction. The PI writes its whole form from its own view: the legacy
       // target, no stamp.
-      const appeared = host.deliver("willAppear", { target: "focus-on-exiting", direction: "next" });
-      const sentBeforeChange = host.setSettings.mock.calls.length;
-      const received = host.deliver("didReceiveSettings", { target: "focus-on-exiting", direction: "previous" });
-
-      await host.settle(appeared, received);
+      host.appear({ target: "focus-on-exiting", direction: "next" });
+      const sentBeforeChange = host.sent.length;
+      host.piWrite({ target: "focus-on-exiting", direction: "previous" });
+      await host.drain();
 
       const expected = { target: "focus-on-most-exciting", direction: "previous", addedWithVersion: CURRENT_VERSION };
-      const writtenAfterChange = host.setSettings.mock.calls.slice(sentBeforeChange).map(([written]) => written);
 
-      expect(writtenAfterChange.filter((written) => written.direction === "next")).toEqual([]);
-      expect(host.stored()).toEqual(expected);
-      expect(action["getContextSettings"]("ctx-1")).toEqual(expected);
+      expect(host.sent.slice(sentBeforeChange).filter((written) => written.direction === "next")).toEqual([]);
+      expect(host.stored).toEqual(expected);
+      expect(action["getContextSettings"](host.context.id)).toEqual(expected);
       // The key shows the record, not a payload it was handed.
-      expect(action["activeContexts"].get("ctx-1")).toMatchObject({
+      expect(action["activeContexts"].get(host.context.id)).toMatchObject({
         target: "focus-on-most-exciting",
         direction: "previous",
       });
+      host.expectNoHandlerErrors();
     });
 
     it("never reverts a target the Property Inspector picked during the appearance", async () => {
       ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
-      const action = track(new CameraControls());
-      const host = settingsHost(action, deferred);
-      const appeared = host.deliver("willAppear", { target: "focus-on-exiting" });
-      const sentBeforeChange = host.setSettings.mock.calls.length;
-      const received = host.deliver("didReceiveSettings", { target: "focus-on-leader" });
+      const host = new OrderedActionHost(track(new CameraControls()), { holdSends });
 
-      await host.settle(appeared, received);
+      host.appear({ target: "focus-on-exiting" });
+      const sentBeforeChange = host.sent.length;
+      host.piWrite({ target: "focus-on-leader" });
+      await host.drain();
 
-      const writtenAfterChange = host.setSettings.mock.calls.slice(sentBeforeChange).map(([written]) => written);
-
-      expect(writtenAfterChange.filter((written) => written.target !== "focus-on-leader")).toEqual([]);
-      expect(host.stored()).toEqual({ target: "focus-on-leader", addedWithVersion: CURRENT_VERSION });
+      expect(host.sent.slice(sentBeforeChange).filter((written) => written.target !== "focus-on-leader")).toEqual([]);
+      expect(host.stored).toEqual({ target: "focus-on-leader", addedWithVersion: CURRENT_VERSION });
+      host.expectNoHandlerErrors();
     });
 
     it("migrates a legacy target a later settings event delivers, onto the stamped record", async () => {
       ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
-      const host = settingsHost(track(new CameraControls()), deferred);
+      const host = new OrderedActionHost(track(new CameraControls()), { holdSends });
 
-      await host.settle(host.deliver("willAppear", { target: "focus-on-leader" }));
-      await host.settle(host.deliver("didReceiveSettings", { target: "focus-on-exiting" }));
+      host.appear({ target: "focus-on-leader" });
+      await host.drain();
+      host.piWrite({ target: "focus-on-exiting" });
+      await host.drain();
 
-      expect(host.stored()).toEqual({ target: "focus-on-most-exciting", addedWithVersion: CURRENT_VERSION });
+      expect(host.stored).toEqual({ target: "focus-on-most-exciting", addedWithVersion: CURRENT_VERSION });
+      host.expectNoHandlerErrors();
     });
   });
 

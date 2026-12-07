@@ -1,11 +1,10 @@
-import { arrivalEventFields, ContextEventOrder } from "@iracedeck/deck-core/testing";
 import { buildTemplateContext, type TemplateContext, templateContextFromMaps } from "@iracedeck/iracing-sdk";
-import { silentLogger } from "@iracedeck/logger";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
+import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
 import {
   Chat,
   CHAT_GLOBAL_KEYS,
@@ -896,140 +895,93 @@ describe("Chat", () => {
 
 // ── Settings writes onto the newest record (#1928) ──────────────────
 
-/** The version the plugin stamps today: this package's own. */
-const CURRENT_VERSION = (
-  JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8")) as { version: string }
-).version;
-
-/**
- * `delivered` with the plugin's own writes added where it lacks them: the
- * `addedWithVersion` stamp at the current version (a stored `null` or `""`
- * counts as no stamp, as the base's stamp rule reads it). Chat seeds nothing.
- */
-function withPluginWrites(delivered: Record<string, unknown>): Record<string, unknown> {
-  const unstamped =
-    delivered.addedWithVersion === undefined ||
-    delivered.addedWithVersion === null ||
-    delivered.addedWithVersion === "";
-
-  return unstamped ? { ...delivered, addedWithVersion: CURRENT_VERSION } : { ...delivered };
-}
-
-/**
- * One Chat key on a fake host (#1928). The host stores one object per
- * context, replaced whole by each plugin write and each Property Inspector
- * change; its `setSettings` resolves at once or, deferred, only when `settle`
- * releases it: the Mirabox and Ulanzi websocket, where a PI change arrives
- * while the plugin's write is still in flight. Events run through the REAL
- * `ContextEventOrder`, enqueued at arrival and built when their task runs, as
- * an adapter dispatches them, so each carries the order's own arrival token.
- */
-function chatHost(action: Chat, deferred: boolean) {
-  const order = new ContextEventOrder(silentLogger);
-  let stored: Record<string, unknown> | undefined;
-  const inFlight: Array<() => void> = [];
-  const setSettings = vi.fn<(settings: Record<string, unknown>) => Promise<void>>((next) => {
-    stored = next;
-
-    return deferred ? new Promise<void>((resolve) => inFlight.push(resolve)) : Promise.resolve();
-  });
-  const context = { id: "ctx-1", setSettings, setTitle: vi.fn(async () => {}), setImage: vi.fn(async () => {}) };
-
-  return {
-    setSettings,
-    /** What the host stores for the context now. */
-    stored: () => stored,
-    /** The host stores `settings`, then delivers them as a `kind` event. */
-    deliver(kind: "willAppear" | "didReceiveSettings", settings: Record<string, unknown>): Promise<void> {
-      stored = settings;
-
-      return (
-        order.enqueue(context.id, kind, (arrival) => {
-          const ev = { action: context, payload: { settings }, ...arrivalEventFields(arrival) } as never;
-
-          return kind === "willAppear" ? action.onWillAppear(ev) : action.onDidReceiveSettings(ev);
-        }) ?? Promise.resolve()
-      );
-    },
-    /** Releases the host's writes as they go out, until every task has finished. */
-    async settle(...tasks: Promise<void>[]): Promise<void> {
-      let done = false;
-      const all = Promise.all(tasks).finally(() => {
-        done = true;
-      });
-
-      while (!done) {
-        for (const release of inFlight.splice(0)) release();
-
-        await new Promise<void>((resolve) => setTimeout(resolve, 0));
-      }
-
-      await all;
-    },
-  };
-}
-
 describe("Chat writes its migration onto the newest settings (#1928)", () => {
+  /** The version the plugin stamps today: this package's own. */
+  const CURRENT_VERSION = (
+    JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8")) as { version: string }
+  ).version;
+
+  /**
+   * `delivered` with the plugin's own writes added where it lacks them: the
+   * `addedWithVersion` stamp at the current version (a stored `null` or `""`
+   * counts as no stamp, as the base's stamp rule reads it). Chat seeds nothing.
+   */
+  function withPluginWrites(delivered: Record<string, unknown>): Record<string, unknown> {
+    const stamp = delivered.addedWithVersion;
+
+    return {
+      ...delivered,
+      ...(stamp === undefined || stamp === null || stamp === "" ? { addedWithVersion: CURRENT_VERSION } : {}),
+    };
+  }
+
   afterEach(() => {
     ContextSettingsActionBase.stampVersion = undefined;
   });
 
   describe.each([
-    { host: "resolving its writes at once", deferred: false },
-    { host: "resolving its writes only when released", deferred: true },
-  ])("on a host $host", ({ deferred }) => {
+    ["settle at once", false],
+    ["settle only when released", true],
+  ] as const)("over a host whose sends %s", (_case, holdSends) => {
     it("writes nothing for a fresh key, on its appearance or a later settings event", async () => {
-      const host = chatHost(new Chat(), deferred);
+      const host = new OrderedActionHost(new Chat(), { holdSends });
 
-      await host.settle(host.deliver("willAppear", {}));
-      await host.settle(host.deliver("didReceiveSettings", { mode: "reply" }));
+      host.appear({});
+      await host.drain();
+      host.piWrite({ mode: "reply" });
+      await host.drain();
 
-      expect(host.setSettings).not.toHaveBeenCalled();
+      expect(host.sent).toEqual([]);
+      host.expectNoHandlerErrors();
     });
 
     it("keeps both the stamp and the migration through one appearance (#1243)", async () => {
       ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
-      const host = chatHost(new Chat(), deferred);
+      const host = new OrderedActionHost(new Chat(), { holdSends });
 
-      await host.settle(host.deliver("willAppear", { mode: "respond-pm", message: "gg" }));
+      host.appear({ mode: "respond-pm", message: "gg" });
+      await host.drain();
 
-      expect(host.stored()).toEqual({ mode: "reply", message: "gg", addedWithVersion: CURRENT_VERSION });
+      expect(host.stored).toEqual({ mode: "reply", message: "gg", addedWithVersion: CURRENT_VERSION });
+      host.expectNoHandlerErrors();
     });
 
     it("re-applies the migration onto a Property Inspector change made during the appearance, keeping the change", async () => {
       // End to end through the real event order, as Camera Controls' #1761 test.
       ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
       const action = new Chat();
-      const host = chatHost(action, deferred);
+      const host = new OrderedActionHost(action, { holdSends });
 
       // The key appears; while its handler runs, the user edits the message.
       // The PI writes its whole form from its own view: the legacy Mode, no stamp.
-      const appeared = host.deliver("willAppear", { mode: "respond-pm", message: "gg" });
-      const sentBeforeChange = host.setSettings.mock.calls.length;
-      const received = host.deliver("didReceiveSettings", { mode: "respond-pm", message: "good race" });
-
-      await host.settle(appeared, received);
+      host.appear({ mode: "respond-pm", message: "gg" });
+      const sentBeforeChange = host.sent.length;
+      host.piWrite({ mode: "respond-pm", message: "good race" });
+      await host.drain();
 
       const expected = { mode: "reply", message: "good race", addedWithVersion: CURRENT_VERSION };
-      const writtenAfterChange = host.setSettings.mock.calls.slice(sentBeforeChange).map(([written]) => written);
 
       // Nothing written after the change carries the old message back.
-      expect(writtenAfterChange.filter((written) => written.message === "gg")).toEqual([]);
-      expect(host.stored()).toEqual(expected);
-      expect(action["getContextSettings"]("ctx-1")).toEqual(expected);
+      expect(host.sent.slice(sentBeforeChange).filter((written) => written.message === "gg")).toEqual([]);
+      expect(host.stored).toEqual(expected);
+      expect(action["getContextSettings"](host.context.id)).toEqual(expected);
       // The key shows the record, not a payload it was handed.
-      expect(action["activeContexts"].get("ctx-1")).toMatchObject({ mode: "reply", message: "good race" });
+      expect(action["activeContexts"].get(host.context.id)).toMatchObject({ mode: "reply", message: "good race" });
+      host.expectNoHandlerErrors();
     });
 
     it("migrates a legacy Mode a later settings event delivers, onto the stamped record", async () => {
       ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
-      const host = chatHost(new Chat(), deferred);
+      const host = new OrderedActionHost(new Chat(), { holdSends });
 
-      await host.settle(host.deliver("willAppear", { mode: "reply", message: "gg" }));
+      host.appear({ mode: "reply", message: "gg" });
+      await host.drain();
       // A PI whole-form write from an old view: the legacy Mode, and no stamp.
-      await host.settle(host.deliver("didReceiveSettings", { mode: "respond-pm", message: "gg" }));
+      host.piWrite({ mode: "respond-pm", message: "gg" });
+      await host.drain();
 
-      expect(host.stored()).toEqual({ mode: "reply", message: "gg", addedWithVersion: CURRENT_VERSION });
+      expect(host.stored).toEqual({ mode: "reply", message: "gg", addedWithVersion: CURRENT_VERSION });
+      host.expectNoHandlerErrors();
     });
   });
 

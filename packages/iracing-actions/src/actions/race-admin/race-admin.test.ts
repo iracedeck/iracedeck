@@ -1,5 +1,4 @@
 import { type KeyCombination, requestProfileSwitch } from "@iracedeck/deck-core";
-import { arrivalEventFields, ContextEventOrder } from "@iracedeck/deck-core/testing";
 import { getCommands } from "@iracedeck/deck-iracing";
 import {
   buildTemplateContext,
@@ -28,6 +27,7 @@ import {
   setSelectIntent,
 } from "../../shared/car-select-intent.js";
 import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
+import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
 import { availableProfilesForDevice } from "../../shared/profile-entries.js";
 import { engineOverDeck } from "../../shared/replay-engine-deck.test-support.js";
 import {
@@ -2010,62 +2010,6 @@ describe("Race Admin writes its driverTarget migration onto the newest settings 
     };
   }
 
-  /**
-   * One key on a fake host: one stored object per context, replaced whole by
-   * each plugin write and each Property Inspector change; `setSettings`
-   * resolves at once or, deferred, only when `settle` releases it (the
-   * Mirabox and Ulanzi websocket). Events run through the REAL
-   * `ContextEventOrder`, as an adapter dispatches them.
-   */
-  function settingsHost(action: RaceAdmin, deferred: boolean) {
-    const order = new ContextEventOrder(silentLogger);
-    let stored: Record<string, unknown> | undefined;
-    const inFlight: Array<() => void> = [];
-    const setSettings = vi.fn<(settings: Record<string, unknown>) => Promise<void>>((next) => {
-      stored = next;
-
-      return deferred ? new Promise<void>((resolve) => inFlight.push(resolve)) : Promise.resolve();
-    });
-    const context = { id: "ctx-1", deviceId: "dev-1", deviceType: 2, setSettings };
-
-    return {
-      setSettings,
-      stored: () => stored,
-      written: () => setSettings.mock.calls.map(([written]) => written),
-      /** The host stores `settings`, then delivers them as a `kind` event. */
-      deliver(kind: "willAppear" | "didReceiveSettings", settings: Record<string, unknown>): Promise<void> {
-        stored = settings;
-
-        return (
-          order.enqueue(context.id, kind, (arrival) => {
-            const ev = {
-              action: context,
-              payload: { settings, coordinates: { column: 1, row: 0 } },
-              ...arrivalEventFields(arrival),
-            } as never;
-
-            return kind === "willAppear" ? action.onWillAppear(ev) : action.onDidReceiveSettings(ev);
-          }) ?? Promise.resolve()
-        );
-      },
-      /** Releases the host's writes as they go out, until every task has finished. */
-      async settle(...tasks: Promise<void>[]): Promise<void> {
-        let done = false;
-        const all = Promise.all(tasks).finally(() => {
-          done = true;
-        });
-
-        while (!done) {
-          for (const release of inFlight.splice(0)) release();
-
-          await new Promise<void>((resolve) => setTimeout(resolve, 0));
-        }
-
-        await all;
-      },
-    };
-  }
-
   beforeEach(() => {
     ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
   });
@@ -2075,50 +2019,54 @@ describe("Race Admin writes its driverTarget migration onto the newest settings 
   });
 
   describe.each([
-    { host: "resolving its writes at once", deferred: false },
-    { host: "resolving its writes only when released", deferred: true },
-  ])("on a host $host", ({ deferred }) => {
+    ["settle at once", false],
+    ["settle only when released", true],
+  ] as const)("over a host whose sends %s", (_case, holdSends) => {
     it("never writes a driverTarget on a fresh key, on its appearance or any later event", async () => {
       const action = new RaceAdmin();
       // This file mocks the settings schema, so an empty payload parses to no
       // Mode and cannot be drawn; what this tests is the writes.
       vi.spyOn(action as unknown as { updateDisplay: () => Promise<void> }, "updateDisplay").mockResolvedValue();
-      const host = settingsHost(action, deferred);
+      const host = new OrderedActionHost(action, { holdSends });
       const stamped = { addedWithVersion: CURRENT_VERSION };
-      const picked = { ...stamped, mode: "dq-driver" };
 
-      // A fresh key: the empty payload, the host's echo of the stamp, the
-      // user picking a driver Mode (the PI never stores the driverTarget
-      // default), and the key's next appearance.
-      await host.settle(host.deliver("willAppear", {}));
-      await host.settle(host.deliver("didReceiveSettings", stamped));
-      await host.settle(host.deliver("didReceiveSettings", picked));
-      await host.settle(host.deliver("willAppear", picked));
+      // A fresh key: the empty payload; the user picking a driver Mode (the PI
+      // never stores the driverTarget default) from a view that has the stamp;
+      // and the key's next appearance.
+      host.appear({});
+      await host.drain();
+      host.piWrite({ ...stamped, mode: "dq-driver" });
+      await host.drain();
+      host.disappear();
+      host.appear({ ...stamped, mode: "dq-driver" });
+      await host.drain();
 
-      expect(host.written()).toEqual([stamped]);
-      expect(action["getContextSettings"]("ctx-1")).not.toHaveProperty("driverTarget");
+      expect(host.sent).toEqual([stamped]);
+      expect(action["getContextSettings"](host.context.id)).not.toHaveProperty("driverTarget");
+      host.expectNoHandlerErrors();
     });
 
     it("still backfills viewed-car on a key made before the stamp existed (#1817)", async () => {
       const action = new RaceAdmin();
-      const host = settingsHost(action, deferred);
+      const host = new OrderedActionHost(action, { holdSends });
       const legacy = { mode: "dq-driver", carNumber: "", penaltyValue: "30" };
 
-      await host.settle(host.deliver("willAppear", legacy));
+      host.appear(legacy);
+      await host.drain();
 
-      expect(host.stored()).toEqual({ ...legacy, addedWithVersion: CURRENT_VERSION, driverTarget: "viewed-car" });
-      expect(action["activeContexts"].get("ctx-1")?.driverTarget).toBe("viewed-car");
+      expect(host.stored).toEqual({ ...legacy, addedWithVersion: CURRENT_VERSION, driverTarget: "viewed-car" });
+      expect(action["activeContexts"].get(host.context.id)?.driverTarget).toBe("viewed-car");
+      host.expectNoHandlerErrors();
     });
 
     it("re-applies the backfill onto a Property Inspector change made during the appearance", async () => {
       const action = new RaceAdmin();
-      const host = settingsHost(action, deferred);
+      const host = new OrderedActionHost(action, { holdSends });
 
       // The PI writes its whole form from its own view: no stamp, no driverTarget.
-      const appeared = host.deliver("willAppear", { mode: "dq-driver" });
-      const received = host.deliver("didReceiveSettings", { mode: "dq-driver", penaltyValue: "60" });
-
-      await host.settle(appeared, received);
+      host.appear({ mode: "dq-driver" });
+      host.piWrite({ mode: "dq-driver", penaltyValue: "60" });
+      await host.drain();
 
       const expected = {
         mode: "dq-driver",
@@ -2127,36 +2075,36 @@ describe("Race Admin writes its driverTarget migration onto the newest settings 
         driverTarget: "viewed-car",
       };
 
-      expect(host.stored()).toEqual(expected);
-      expect(action["getContextSettings"]("ctx-1")).toEqual(expected);
+      expect(host.stored).toEqual(expected);
+      expect(action["getContextSettings"](host.context.id)).toEqual(expected);
+      host.expectNoHandlerErrors();
     });
 
     it("keeps a newer driverTarget over the backfill", async () => {
       const action = new RaceAdmin();
-      const host = settingsHost(action, deferred);
-      const appeared = host.deliver("willAppear", { mode: "dq-driver" });
-      const sentBeforeChange = host.setSettings.mock.calls.length;
-      const received = host.deliver("didReceiveSettings", { mode: "dq-driver", driverTarget: "specific" });
+      const host = new OrderedActionHost(action, { holdSends });
 
-      await host.settle(appeared, received);
+      host.appear({ mode: "dq-driver" });
+      const sentBeforeChange = host.sent.length;
+      host.piWrite({ mode: "dq-driver", driverTarget: "specific" });
+      await host.drain();
 
-      expect(host.written().slice(sentBeforeChange)).not.toContainEqual(
+      expect(host.sent.slice(sentBeforeChange)).not.toContainEqual(
         expect.objectContaining({ driverTarget: "viewed-car" }),
       );
-      expect(host.stored()).toEqual({ mode: "dq-driver", driverTarget: "specific", addedWithVersion: CURRENT_VERSION });
-      expect(action["activeContexts"].get("ctx-1")?.driverTarget).toBe("specific");
+      expect(host.stored).toEqual({ mode: "dq-driver", driverTarget: "specific", addedWithVersion: CURRENT_VERSION });
+      expect(action["activeContexts"].get(host.context.id)?.driverTarget).toBe("specific");
+      host.expectNoHandlerErrors();
     });
 
     it("keeps both the stamp and an explicit useViewedCar migration through one appearance (#1243)", async () => {
-      const host = settingsHost(new RaceAdmin(), deferred);
+      const host = new OrderedActionHost(new RaceAdmin(), { holdSends });
 
-      await host.settle(host.deliver("willAppear", { mode: "dq-driver", useViewedCar: true }));
+      host.appear({ mode: "dq-driver", useViewedCar: true });
+      await host.drain();
 
-      expect(host.stored()).toEqual({
-        mode: "dq-driver",
-        driverTarget: "viewed-car",
-        addedWithVersion: CURRENT_VERSION,
-      });
+      expect(host.stored).toEqual({ mode: "dq-driver", driverTarget: "viewed-car", addedWithVersion: CURRENT_VERSION });
+      host.expectNoHandlerErrors();
     });
   });
 
