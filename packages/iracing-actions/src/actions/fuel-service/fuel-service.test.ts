@@ -108,7 +108,11 @@ vi.mock("@iracedeck/deck-core", async () => {
     CommonSettings: {
       extend: (shape: never) => z.object(shape).passthrough(),
     },
-    ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+    // The settings half is the shared fake base, on the REAL ContextSettings
+    // (#1761, #1794): the unit seed merges onto the newest record.
+    ConnectionStateAwareAction: class MockConnectionStateAwareAction
+      extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+    {
       setDialImage = passThroughDialFunnel().setDialImage;
       setDialNameCard = passThroughDialFunnel().setDialNameCard;
       logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -127,11 +131,6 @@ vi.mock("@iracedeck/deck-core", async () => {
       releaseBinding = vi.fn().mockResolvedValue(undefined);
       isBindingMissing = vi.fn(() => false);
       isBindingKeyboardBound = mockIsBindingKeyboardBound;
-      // No settings record here: a dial's settings event falls back to its payload (#1929).
-      getContextSettings = vi.fn((): Record<string, unknown> | undefined => undefined);
-      async onWillAppear() {}
-      async onDidReceiveSettings() {}
-      async onWillDisappear() {}
     },
     formatKeyBinding: vi.fn((b: { key: string; modifiers: string[] }) => {
       if (b.modifiers?.length) {
