@@ -52,7 +52,7 @@ At confirmation, after the existing hold (`OVERTAKE_HOLD_MS`, 3 s), physical-gap
 - **Ordinary pass.** A gain with any `racing` crossing. `overtake.completed` is published exactly as today, `fromRetirement` included, and the readout that follows states the live position, the pitted car's place with it. A gain that carries no crossing at all is also published as today, so a gap in the record can only fall back to the status quo.
 - **Pit-cycle loss.** A confirmed loss is one when every crossing in it is either:
   - a `pit` crossing (a car in the pit lane got past a slow player), or
-  - a car this feature counted into a pit-cycle gain less than `PIT_CYCLE_RECROSS_MS` (15 s) earlier. This is the car the player passed in the exit lane at the pit speed limit, coming back past on fresh tires.
+  - a car this feature counted into the burst that is still open, less than `PIT_CYCLE_RECROSS_MS` (15 s) after it was counted. This is the car the player passed in the exit lane at the pit speed limit, coming back past on fresh tires before the burst closes. Once the burst has announced, a car coming back past is an ordinary loss (decision 3).
 
   A pit-cycle loss publishes no `overtake.lost`. While a burst is open, it subtracts its places from the burst.
 
@@ -78,7 +78,7 @@ The burst closes on the first tick on which no pending gain or loss is open and 
 - **Quiet (fallback).** Without that landmark pair, `PIT_CYCLE_QUIET_MS` (10 s) have passed since the burst's last pit-cycle gain. Ten seconds covers the far ends of a long pit lane at racing speed. The landmark rule makes the call sooner wherever the pit lane is learned.
 - **Cap.** `PIT_CYCLE_MAX_OPEN_MS` (60 s) after the burst opened, whatever else holds, so a burst can never stay open indefinitely. If a gain or loss is still pending at the cap, the burst announces, and sets `lastCalledPosition`, from the settled position (that pending change's previous positions), not the live one.
 
-On close, a burst whose net places are at least one publishes `position.pittedCarsPassed` (decision 5) and sets `lastCalledPosition`. A burst that netted nothing closes silently.
+On close, a burst whose net places are at least one publishes `position.pittedCarsPassed` (decision 5) and sets `lastCalledPosition`. A burst that netted nothing closes silently. The line is said promptly and corrected after if need be (Niklas, 2026-12-07: "Say it promptly, correct after"). The close does not wait out `PIT_CYCLE_RECROSS_MS`, so a car counted into the burst that re-passes after the line, within 15 s or not, is an ordinary `overtake.lost` ("Don't give up positions like that. We're currently P6."). With landmarks this is the usual shape of the exit-lane re-pass: that car rejoins the circuit at `blendEnd`, which is where the player's own close falls.
 
 The settling window Niklas asked about in the issue is therefore "until the player is past the pit lane", with a timed fallback, rather than a fixed couple of seconds. A fixed window either splits a long pit lane into two calls or waits needlessly on a short one.
 
@@ -304,7 +304,7 @@ The capture that confirms all three is a `pnpm telemetry-watch` recording of an 
   - two pit-cycle gains on one pass of the pits publish one `position.pittedCarsPassed` with `places: 2`, on the tick the player leaves the learned pit-lane span;
   - the same without landmarks closes 10 s after the last gain, and the 60 s cap holds;
   - a mixed gain (a pit crossing and a racing crossing) publishes `overtake.completed` and nothing else;
-  - a car passed in the exit lane that re-passes within 15 s nets the burst to zero and publishes neither `overtake.lost` nor the burst; the same re-pass after 15 s is an ordinary `overtake.lost`;
+  - a car counted into the burst that re-passes within 15 s while the burst is still open (inside the span, or within the no-landmark quiet window) nets the burst to zero and publishes neither `overtake.lost` nor the burst; a re-pass after the burst has announced, within 15 s or not, is an ordinary `overtake.lost`, and so is a re-pass after 15 s while the burst is open;
   - a caution, the player's pit entry, and `heldForPitStop` each drop an open burst silently;
   - a lapped car in its box produces no crossing, and an other-class pitted car in a multi-class race is not counted;
   - `lastCalledPosition` moves only on publish;
