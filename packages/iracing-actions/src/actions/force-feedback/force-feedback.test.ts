@@ -1,11 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
+import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
+import { ROTATION_SETTINGS, seedDialFromLegacySetting } from "./force-feedback-dial-surface.js";
 import {
   FORCE_FEEDBACK_GLOBAL_KEYS,
   ForceFeedback,
   ForceFeedbackSettings,
   generateForceFeedbackSvg,
 } from "./force-feedback.js";
+import { migrateLfeIntensityModes } from "./migrate-lfe-intensity.js";
 
 const { mockTapBinding } = vi.hoisted(() => ({
   mockTapBinding: vi.fn().mockResolvedValue(undefined),
@@ -32,7 +36,9 @@ vi.mock("@iracedeck/icons/force-feedback/bass-shaker-lfe-increase.svg", () => ({
 vi.mock("@iracedeck/icons/force-feedback/bass-shaker-lfe-decrease.svg", () => ({
   default: '<svg xmlns="http://www.w3.org/2000/svg">bass-shaker-decrease</svg>',
 }));
-vi.mock("@iracedeck/deck-core", () => ({
+vi.mock("@iracedeck/deck-core", async (importOriginal) => ({
+  // The REAL migration gate (#1794), which the action's migration writes through.
+  migrationUpdate: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrationUpdate,
   CommonSettings: {
     extend: (_fields: unknown) => {
       const schema = {
@@ -45,7 +51,11 @@ vi.mock("@iracedeck/deck-core", () => ({
     parse: (data: Record<string, unknown>) => ({ ...data }),
     safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
   },
-  ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+  // The settings half is the shared fake base, on the REAL ContextSettings
+  // (#1761, #1794): the action reads its context's settings from the record.
+  ConnectionStateAwareAction: class MockConnectionStateAwareAction
+    extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+  {
     logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     sdkController = { subscribe: vi.fn(), unsubscribe: vi.fn(), getCurrentTelemetry: vi.fn() };
     setKeyImage = vi.fn();
@@ -55,9 +65,6 @@ vi.mock("@iracedeck/deck-core", () => ({
     holdBinding = vi.fn().mockResolvedValue(undefined);
     releaseBinding = vi.fn().mockResolvedValue(undefined);
     isBindingMissing = vi.fn(() => false);
-    async onWillAppear() {}
-    async onDidReceiveSettings() {}
-    async onWillDisappear() {}
   },
   formatKeyBinding: vi.fn((b: { key: string; modifiers: string[] }) => {
     if (b.modifiers?.length) {
@@ -329,5 +336,145 @@ describe("ForceFeedback", () => {
       await action.onWillAppear(ev as any);
       expect(ev.action.setSettings).not.toHaveBeenCalled();
     });
+  });
+});
+
+// #1794 WI 2: the #848 intensity-mode migration is written through
+// `migrationUpdate` onto the newest record, split from the #802 dial seed it
+// used to share one write with, and the action reads the record after its
+// writes. Each race case runs over a host whose sends settle at once and one
+// whose sends settle only when released (the Mirabox and Ulanzi websocket).
+describe("ForceFeedback writes its migration onto the newest settings (#1928)", () => {
+  const STAMP = "3.10.0";
+
+  afterEach(() => {
+    ContextSettingsActionBase.stampVersion = undefined;
+  });
+
+  describe.each([
+    ["settle at once", false],
+    ["settle only when released", true],
+  ] as const)("over a host whose sends %s", (_case, holdSends) => {
+    it("writes no migration for a fresh key, on its appearance or a later settings event", async () => {
+      const host = new OrderedActionHost(new ForceFeedback(), { holdSends });
+
+      host.appear({});
+      await host.drain();
+      host.piWrite({ mode: "wheel-lfe", direction: "decrease" });
+      await host.drain();
+
+      expect(host.sent).toEqual([]);
+      expect(host.stored).toEqual({ mode: "wheel-lfe", direction: "decrease" });
+      host.expectNoHandlerErrors();
+    });
+
+    it("re-applies the migration onto a newer settings event during the appear, keeping the PI change", async () => {
+      ContextSettingsActionBase.stampVersion = STAMP;
+      const action = new ForceFeedback();
+      const host = new OrderedActionHost(action, { holdSends });
+
+      // The key appears with a retired Mode; while its handler runs, the user
+      // flips the direction. The PI writes its whole form from its own view:
+      // the retired Mode, no stamp.
+      host.appear({ mode: "wheel-lfe-intensity", direction: "increase" });
+      const sentBeforeChange = host.sent.length;
+      host.piWrite({ mode: "wheel-lfe-intensity", direction: "decrease" });
+      await host.drain();
+
+      const expected = { mode: "wheel-lfe", direction: "decrease", addedWithVersion: STAMP };
+
+      expect(host.stored).toEqual(expected);
+      expect(action["getContextSettings"](host.context.id)).toEqual(expected);
+      // Nothing the plugin wrote after the change carries the old direction back.
+      expect(host.sent.slice(sentBeforeChange).filter((written) => written.direction === "increase")).toEqual([]);
+      host.expectNoHandlerErrors();
+    });
+
+    it("keeps both the stamp and the migration through one appearance", async () => {
+      ContextSettingsActionBase.stampVersion = STAMP;
+      const host = new OrderedActionHost(new ForceFeedback(), { holdSends });
+
+      host.appear({ mode: "haptic-lfe-intensity", direction: "increase" });
+      await host.drain();
+
+      expect(host.stored).toEqual({ mode: "bass-shaker-lfe", direction: "increase", addedWithVersion: STAMP });
+      host.expectNoHandlerErrors();
+    });
+
+    it("migrates a retired Mode a later settings event delivers, onto the stamped record", async () => {
+      ContextSettingsActionBase.stampVersion = STAMP;
+      const host = new OrderedActionHost(new ForceFeedback(), { holdSends });
+
+      host.appear({ mode: "wheel-lfe", direction: "increase" });
+      await host.drain();
+      // A PI whole-form write from an old view: the retired Mode, and no stamp.
+      host.piWrite({ mode: "haptic-lfe-intensity", direction: "increase" });
+      await host.drain();
+
+      expect(host.stored).toEqual({ mode: "bass-shaker-lfe", direction: "increase", addedWithVersion: STAMP });
+      host.expectNoHandlerErrors();
+    });
+  });
+
+  /** `migrate-lfe-intensity.test.ts`' fixtures, plus stamped and blank-stamp keys. */
+  const FIXTURES: Record<string, unknown>[] = [
+    { mode: "wheel-lfe-intensity", direction: "increase", flagsOverlay: true },
+    { mode: "haptic-lfe-intensity", direction: "decrease" },
+    ...["auto-compute-ffb-force", "ffb-force", "wheel-lfe", "bass-shaker-lfe"].map((mode) => ({
+      mode,
+      direction: "increase",
+    })),
+    { direction: "decrease" },
+    { mode: "wheel-lfe", dial: { setting: "haptic-lfe-intensity", pressAction: "auto-ffb", borderColor: "#123456" } },
+    { mode: "wheel-lfe-intensity", dial: { setting: "wheel-lfe-intensity" } },
+    { dial: { setting: "ffb-force" } },
+    {},
+    { mode: "wheel-lfe-intensity", addedWithVersion: "1.10.0" },
+    { mode: "wheel-lfe", addedWithVersion: "1.10.0" },
+    { mode: "haptic-lfe-intensity", addedWithVersion: "" },
+  ];
+
+  /**
+   * `delivered` with each plugin write added where it lacks it: the stamp, and
+   * the `dial.setting` seed — the value the action's builder seeds, or any
+   * other rotation value a seed can write.
+   */
+  function withPluginWrites(delivered: Record<string, unknown>, dialSetting: string): Record<string, unknown> {
+    const written: Record<string, unknown> = { addedWithVersion: STAMP, ...delivered };
+
+    if (written.dial === undefined) written.dial = { setting: dialSetting };
+
+    return written;
+  }
+
+  /** The `dial.setting` values a seed may write for `delivered`: the builder's, then every rotation value. */
+  function seedValues(delivered: Record<string, unknown>): string[] {
+    const seeded = seedDialFromLegacySetting(migrateLfeIntensityModes(delivered).migrated);
+    const built = (seeded?.dial as { setting?: string } | undefined)?.setting;
+
+    return [...(built === undefined ? [] : [built]), ...ROTATION_SETTINGS];
+  }
+
+  it("never answers differently once the plugin's own writes are in the settings", () => {
+    for (const delivered of FIXTURES) {
+      for (const dialSetting of seedValues(delivered)) {
+        expect(
+          migrateLfeIntensityModes(withPluginWrites(delivered, dialSetting)).changed,
+          `${JSON.stringify(delivered)} + dial.setting ${dialSetting}`,
+        ).toBe(migrateLfeIntensityModes(delivered).changed);
+      }
+    }
+  });
+
+  it("never deletes or rewrites a held seed's keys", () => {
+    for (const delivered of FIXTURES.filter((fixture) => fixture.dial === undefined)) {
+      for (const dialSetting of seedValues(delivered)) {
+        const { migrated } = migrateLfeIntensityModes({ ...delivered, dial: { setting: dialSetting } });
+
+        expect(migrated.dial, `${JSON.stringify(delivered)} + dial.setting ${dialSetting}`).toEqual({
+          setting: dialSetting,
+        });
+      }
+    }
   });
 });
