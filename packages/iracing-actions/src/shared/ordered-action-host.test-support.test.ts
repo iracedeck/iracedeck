@@ -139,4 +139,28 @@ describe("OrderedActionHost (#1794)", () => {
 
     expect(resolved).toHaveBeenCalledTimes(2);
   });
+
+  it("drains a handler of many sequential held writes to the end", async () => {
+    const host = new OrderedActionHost(
+      recordingAction(async (ev) => {
+        for (let n = 1; n <= 20; n += 1) await ev.action.setSettings({ n });
+      }),
+      { holdSends: true },
+    );
+
+    host.appear({});
+    await host.drain();
+
+    expect(host.sent).toHaveLength(20);
+    expect(host.stored).toEqual({ n: 20 });
+    host.expectNoHandlerErrors();
+  });
+
+  it("throws from drain rather than return while a handler is still blocked", async () => {
+    const host = new OrderedActionHost(recordingAction(() => new Promise<void>(() => {})));
+
+    host.appear({});
+
+    await expect(host.drain()).rejects.toThrow("1 handler(s) still running");
+  });
 });

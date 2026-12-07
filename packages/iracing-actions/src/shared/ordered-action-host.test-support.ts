@@ -59,8 +59,8 @@ export interface OrderedActionHostOptions {
 
 type LifecycleKind = "willAppear" | "didReceiveSettings" | "willDisappear";
 
-/** Rounds of release-and-settle {@link OrderedActionHost.drain} runs. */
-const DRAIN_ROUNDS = 10;
+/** The most rounds of release-and-settle {@link OrderedActionHost.drain} runs before it gives up. */
+const DRAIN_ROUND_LIMIT = 100;
 
 /** Lets every pending promise chain and immediate callback run. */
 function settle(): Promise<void> {
@@ -88,6 +88,8 @@ export class OrderedActionHost {
 
   private readonly order = new ContextEventOrder(silentLogger);
   private readonly held: (() => void)[] = [];
+  /** The handlers delivered and not yet settled. */
+  private readonly running = new Set<Promise<unknown>>();
   private readonly holdSends: boolean;
 
   constructor(
@@ -136,12 +138,23 @@ export class OrderedActionHost {
     for (const release of this.held.splice(0)) release();
   }
 
-  /** Lets everything run, releasing each held send in turn. */
+  /**
+   * Lets everything run, releasing each held send in turn, until every
+   * delivered handler has settled and no send is held. Throws when they have
+   * not after {@link DRAIN_ROUND_LIMIT} rounds, so a handler left blocked never
+   * reads as one that finished.
+   */
   async drain(): Promise<void> {
-    for (let round = 0; round < DRAIN_ROUNDS; round += 1) {
+    for (let round = 0; round < DRAIN_ROUND_LIMIT; round += 1) {
       this.releaseSends();
       await settle();
+
+      if (this.running.size === 0 && this.held.length === 0) return;
     }
+
+    throw new Error(
+      `drain: ${this.running.size} handler(s) still running and ${this.held.length} send(s) held after ${DRAIN_ROUND_LIMIT} rounds`,
+    );
   }
 
   /** Throws when a handler rejected, naming the errors. */
@@ -164,8 +177,13 @@ export class OrderedActionHost {
       return this.action.onWillDisappear(ev);
     });
 
-    void result?.catch((error: unknown) => {
-      this.handlerErrors.push(error);
-    });
+    if (!result) return;
+
+    this.running.add(result);
+    void result
+      .catch((error: unknown) => {
+        this.handlerErrors.push(error);
+      })
+      .finally(() => this.running.delete(result));
   }
 }
