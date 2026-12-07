@@ -94,50 +94,91 @@ describe("lowerFirst — composing the shared gate sentence onto a qualifier", (
 /** A tick of the player's car, out on track and driving (issue #1722). */
 const ON_TRACK = { IsOnTrack: true, OnPitRoad: false, PlayerTrackSurface: TrkLoc.OnTrack } as TelemetryData;
 
-/** Each state in which no position readout starts (issue #1722), named for the test titles. */
-const PIT_ROAD_STATES: ReadonlyArray<readonly [string, TelemetryData]> = [
+/**
+ * The ticks that read the pit lane, each by one of its reads (issue #1722):
+ * the translator answers `true` for every one of them (`playerInPitLane`,
+ * #1926), and the catalog no longer reads them itself.
+ */
+const PIT_LANE_TICKS: ReadonlyArray<readonly [string, TelemetryData]> = [
   ["OnPitRoad", { ...ON_TRACK, OnPitRoad: true }],
   ["the pit-stall surface", { ...ON_TRACK, PlayerTrackSurface: TrkLoc.InPitStall }],
   ["the pit-lane surface (AproachingPits)", { ...ON_TRACK, PlayerTrackSurface: TrkLoc.AproachingPits }],
-  ["out of the car (IsOnTrack: false)", { ...ON_TRACK, IsOnTrack: false }],
-  ["the tow or reset tick (NotInWorld, IsOnTrack still true)", { ...ON_TRACK, PlayerTrackSurface: TrkLoc.NotInWorld }],
+];
+
+/**
+ * Each state in which no position readout starts (issue #1722), named for the
+ * test titles: the tick, and the translator's pit-lane answer for it
+ * (`PitCrewDeps.getPlayerInPitLane`, #1926) — `true` on the three pit-lane
+ * ticks, `false` out of the car, where only the tick refuses.
+ */
+const PIT_ROAD_STATES: ReadonlyArray<readonly [string, TelemetryData, boolean]> = [
+  ...PIT_LANE_TICKS.map(([name, tick]) => [name, tick, true] as const),
+  ["out of the car (IsOnTrack: false)", { ...ON_TRACK, IsOnTrack: false }, false],
+  [
+    "the tow or reset tick (NotInWorld, IsOnTrack still true)",
+    { ...ON_TRACK, PlayerTrackSurface: TrkLoc.NotInWorld },
+    false,
+  ],
 ];
 
 describe("playerOnPitRoadOrOutOfCar — the state no position readout starts in (issue #1722)", () => {
-  it("is false with no telemetry — missing data never silences a readout", () => {
-    expect(playerOnPitRoadOrOutOfCar(null)).toBe(false);
+  it("is false with no telemetry and no pit-lane answer — missing data never silences a readout", () => {
+    expect(playerOnPitRoadOrOutOfCar(null, null)).toBe(false);
   });
 
   it("is false for a tick that carries none of the fields it reads", () => {
-    expect(playerOnPitRoadOrOutOfCar({} as TelemetryData)).toBe(false);
+    expect(playerOnPitRoadOrOutOfCar({} as TelemetryData, null)).toBe(false);
   });
 
   it("is false out on track, and off the racing surface", () => {
-    expect(playerOnPitRoadOrOutOfCar(ON_TRACK)).toBe(false);
-    expect(playerOnPitRoadOrOutOfCar({ ...ON_TRACK, PlayerTrackSurface: TrkLoc.OffTrack })).toBe(false);
+    expect(playerOnPitRoadOrOutOfCar(ON_TRACK, false)).toBe(false);
+    expect(playerOnPitRoadOrOutOfCar({ ...ON_TRACK, PlayerTrackSurface: TrkLoc.OffTrack }, false)).toBe(false);
   });
 
-  it.each(PIT_ROAD_STATES)("is true on %s", (_name, telemetry) => {
-    expect(playerOnPitRoadOrOutOfCar(telemetry)).toBe(true);
+  it.each(PIT_ROAD_STATES)("is true on %s", (_name, telemetry, inPitLane) => {
+    expect(playerOnPitRoadOrOutOfCar(telemetry, inPitLane)).toBe(true);
   });
 
-  it("reads each field on its own — any one refusing state is enough, the others missing", () => {
-    expect(playerOnPitRoadOrOutOfCar({ OnPitRoad: true } as TelemetryData)).toBe(true);
-    expect(playerOnPitRoadOrOutOfCar({ IsOnTrack: false } as TelemetryData)).toBe(true);
-    expect(playerOnPitRoadOrOutOfCar({ PlayerTrackSurface: TrkLoc.InPitStall } as TelemetryData)).toBe(true);
-    expect(playerOnPitRoadOrOutOfCar({ PlayerTrackSurface: TrkLoc.AproachingPits } as TelemetryData)).toBe(true);
-    expect(playerOnPitRoadOrOutOfCar({ PlayerTrackSurface: TrkLoc.NotInWorld } as TelemetryData)).toBe(true);
+  it("refuses on the pit-lane answer `true` alone, whatever the tick reads or with no tick (#1926)", () => {
+    expect(playerOnPitRoadOrOutOfCar(ON_TRACK, true)).toBe(true);
+    expect(playerOnPitRoadOrOutOfCar({} as TelemetryData, true)).toBe(true);
+    expect(playerOnPitRoadOrOutOfCar(null, true)).toBe(true);
+  });
+
+  // The raw read is gone (#1926): a tick that reads the pit lane admits while
+  // the translator's answer says otherwise, so the answer is the one rule.
+  it.each(PIT_LANE_TICKS)(
+    "admits a tick reading %s when the pit-lane answer is false or null (#1926)",
+    (_name, tick) => {
+      expect(playerOnPitRoadOrOutOfCar(tick, false)).toBe(false);
+      expect(playerOnPitRoadOrOutOfCar(tick, null)).toBe(false);
+    },
+  );
+
+  it("refuses out of the car on its own half, whatever the pit-lane answer", () => {
+    for (const inPitLane of [false, null]) {
+      expect(playerOnPitRoadOrOutOfCar({ ...ON_TRACK, IsOnTrack: false }, inPitLane)).toBe(true);
+      expect(playerOnPitRoadOrOutOfCar({ ...ON_TRACK, PlayerTrackSurface: TrkLoc.NotInWorld }, inPitLane)).toBe(true);
+    }
+  });
+
+  it("reads each out-of-car field on its own — either one is enough, the others missing", () => {
+    expect(playerOnPitRoadOrOutOfCar({ IsOnTrack: false } as TelemetryData, null)).toBe(true);
+    expect(playerOnPitRoadOrOutOfCar({ PlayerTrackSurface: TrkLoc.NotInWorld } as TelemetryData, null)).toBe(true);
   });
 
   it("refuses the tow or reset tick, which keeps IsOnTrack true — but a surface it was not given still admits", () => {
     expect(
-      playerOnPitRoadOrOutOfCar({
-        IsOnTrack: true,
-        OnPitRoad: false,
-        PlayerTrackSurface: TrkLoc.NotInWorld,
-      } as TelemetryData),
+      playerOnPitRoadOrOutOfCar(
+        {
+          IsOnTrack: true,
+          OnPitRoad: false,
+          PlayerTrackSurface: TrkLoc.NotInWorld,
+        } as TelemetryData,
+        false,
+      ),
     ).toBe(true);
-    expect(playerOnPitRoadOrOutOfCar({ IsOnTrack: true, OnPitRoad: false } as TelemetryData)).toBe(false);
+    expect(playerOnPitRoadOrOutOfCar({ IsOnTrack: true, OnPitRoad: false } as TelemetryData, false)).toBe(false);
   });
 });
 
@@ -157,6 +198,8 @@ describe("lapEnteredPitRoad — the in lap no lap-completed readout speaks for (
 
 describe("buildPositionReadoutSpeakGate — the one gate every position readout is built on (issue #1722)", () => {
   let telemetry: TelemetryData | null;
+  /** The translator's pit-lane answer (`PitCrewDeps.getPlayerInPitLane`, #1926). */
+  let inPitLane: boolean | null;
 
   /** A fire context for the gate; it reads nothing of it but the intro stash's identity. */
   function ctx(): ScenarioContext {
@@ -166,57 +209,102 @@ describe("buildPositionReadoutSpeakGate — the one gate every position readout 
   beforeEach(() => {
     _resetPositionReadoutCooldown();
     telemetry = ON_TRACK;
+    inPitLane = false;
   });
 
   afterEach(() => _resetPositionReadoutCooldown());
 
   it("admits on track and claims the shared window", () => {
-    const gate = buildPositionReadoutSpeakGate(() => telemetry);
+    const gate = buildPositionReadoutSpeakGate(
+      () => telemetry,
+      () => inPitLane,
+    );
 
     expect(gate.admit(ctx())).toBe(true);
     expect(canAnnouncePosition()).toBe(false);
   });
 
-  it.each(PIT_ROAD_STATES)("refuses on %s WITHOUT claiming the shared window", (_name, state) => {
-    const gate = buildPositionReadoutSpeakGate(() => telemetry);
+  it.each(PIT_ROAD_STATES)("refuses on %s WITHOUT claiming the shared window", (_name, state, answer) => {
+    const gate = buildPositionReadoutSpeakGate(
+      () => telemetry,
+      () => inPitLane,
+    );
 
     telemetry = state;
+    inPitLane = answer;
     expect(gate.admit(ctx())).toBe(false);
     expect(canAnnouncePosition()).toBe(true);
   });
 
-  it("admits with no telemetry — the default resolver's answer", () => {
-    telemetry = null;
+  it("reads the pit lane from its pit-lane resolver, not from the tick (#1926)", () => {
+    const gate = buildPositionReadoutSpeakGate(
+      () => telemetry,
+      () => inPitLane,
+    );
 
-    expect(buildPositionReadoutSpeakGate(() => telemetry).admit(ctx())).toBe(true);
+    // A track tick the translator places in the pit lane refuses…
+    inPitLane = true;
+    expect(gate.admit(ctx())).toBe(false);
+    expect(canAnnouncePosition()).toBe(true);
+
+    // …and a pit-lane tick it does not admits.
+    telemetry = { ...ON_TRACK, OnPitRoad: true, PlayerTrackSurface: TrkLoc.InPitStall };
+    inPitLane = false;
+    expect(gate.admit(ctx())).toBe(true);
+  });
+
+  it("admits with no telemetry and no pit-lane answer — the default resolvers' answers", () => {
+    telemetry = null;
+    inPitLane = null;
+
+    expect(
+      buildPositionReadoutSpeakGate(
+        () => telemetry,
+        () => inPitLane,
+      ).admit(ctx()),
+    ).toBe(true);
   });
 
   it("asks pit road before the contract's own refusal, and that refusal before the claim", () => {
     const refuses = vi.fn(() => true);
-    const gate = buildPositionReadoutSpeakGate(() => telemetry, { refuses });
+    const gate = buildPositionReadoutSpeakGate(
+      () => telemetry,
+      () => inPitLane,
+      { refuses },
+    );
 
     telemetry = { ...ON_TRACK, OnPitRoad: true };
+    inPitLane = true;
     expect(gate.admit(ctx())).toBe(false);
     expect(refuses).not.toHaveBeenCalled();
 
     telemetry = ON_TRACK;
+    inPitLane = false;
     expect(gate.admit(ctx())).toBe(false);
     expect(refuses).toHaveBeenCalledTimes(1);
     expect(canAnnouncePosition()).toBe(true);
   });
 
   it("claims nothing for a fire the contract says takes no part in the window, and still refuses it on pit road", () => {
-    const gate = buildPositionReadoutSpeakGate(() => telemetry, { description: "No window.", window: () => "none" });
+    const gate = buildPositionReadoutSpeakGate(
+      () => telemetry,
+      () => inPitLane,
+      { description: "No window.", window: () => "none" },
+    );
 
     expect(gate.admit(ctx())).toBe(true);
     expect(canAnnouncePosition()).toBe(true);
 
     telemetry = { ...ON_TRACK, PlayerTrackSurface: TrkLoc.InPitStall };
+    inPitLane = true;
     expect(gate.admit(ctx())).toBe(false);
   });
 
   it("publishes the pit-road clause and the shared window as one sentence by default", () => {
-    const { description } = buildPositionReadoutSpeakGate(() => null);
+    const { description } = buildPositionReadoutSpeakGate(
+      () => null,
+      () => null,
+    );
 
     expect(description).toBe(
       "The driver is in the car and off pit road, and no other position readout has spoken in the last twenty seconds; speaking this one starts that window.",
@@ -435,6 +523,8 @@ describe("buildPositionReadoutSpeakGate — the window by mode (issue #1861)", (
   const NOW = 2_000_000;
 
   let telemetry: TelemetryData | null;
+  /** The translator's pit-lane answer (#1926). */
+  let inPitLane: boolean | null;
   let live: LivePosition | null;
   let vars: ReturnType<typeof readoutVars>;
 
@@ -450,11 +540,15 @@ describe("buildPositionReadoutSpeakGate — the window by mode (issue #1861)", (
 
   /** A gate in `mode`, built the way a contract that names one must be: with its own sentence. */
   function gateIn(mode: PositionWindowMode, refuses?: (ctx: ScenarioContext) => boolean): SpeakGate {
-    return buildPositionReadoutSpeakGate(() => telemetry, {
-      description: `Window: ${mode}.`,
-      window: () => mode,
-      refuses,
-    });
+    return buildPositionReadoutSpeakGate(
+      () => telemetry,
+      () => inPitLane,
+      {
+        description: `Window: ${mode}.`,
+        window: () => mode,
+        refuses,
+      },
+    );
   }
 
   /** Another line took the window five seconds ago, at P3. */
@@ -467,6 +561,7 @@ describe("buildPositionReadoutSpeakGate — the window by mode (issue #1861)", (
     vi.setSystemTime(NOW);
     _resetPositionReadoutCooldown();
     telemetry = ON_TRACK;
+    inPitLane = false;
     live = { position: 6, classPosition: 6, isMultiClass: false };
     vars = readoutVars(() => live);
   });
@@ -478,7 +573,12 @@ describe("buildPositionReadoutSpeakGate — the window by mode (issue #1861)", (
 
   describe('"claim" — the default', () => {
     it("claims with the stashed number and commits the intro", () => {
-      expect(buildPositionReadoutSpeakGate(() => telemetry).admit(expanded())).toBe(true);
+      expect(
+        buildPositionReadoutSpeakGate(
+          () => telemetry,
+          () => inPitLane,
+        ).admit(expanded()),
+      ).toBe(true);
 
       expect(windowState()).toEqual({ at: NOW, position: 6 });
       expect(readPositionReadoutDebugState()).toMatchObject({ lastSpokenPosition: 6, lastIntroAt: NOW });
@@ -493,7 +593,12 @@ describe("buildPositionReadoutSpeakGate — the window by mode (issue #1861)", (
     it("refuses while the window is held, records nothing, commits no intro and leaves no stash", () => {
       windowHeld();
 
-      expect(buildPositionReadoutSpeakGate(() => telemetry).admit(expanded())).toBe(false);
+      expect(
+        buildPositionReadoutSpeakGate(
+          () => telemetry,
+          () => inPitLane,
+        ).admit(expanded()),
+      ).toBe(false);
 
       expect(windowState()).toEqual({ at: NOW - 5000, position: 3 });
       expect(readPositionReadoutDebugState()).toMatchObject({
@@ -504,7 +609,12 @@ describe("buildPositionReadoutSpeakGate — the window by mode (issue #1861)", (
     });
 
     it("with no stashed number still claims, and records null — no readout's admission changes", () => {
-      expect(buildPositionReadoutSpeakGate(() => telemetry).admit(fireCtx())).toBe(true);
+      expect(
+        buildPositionReadoutSpeakGate(
+          () => telemetry,
+          () => inPitLane,
+        ).admit(fireCtx()),
+      ).toBe(true);
 
       expect(windowState()).toEqual({ at: NOW, position: null });
       expect(canAnnouncePosition()).toBe(false);
@@ -561,6 +671,7 @@ describe("buildPositionReadoutSpeakGate — the window by mode (issue #1861)", (
 
     it("a pit-road refusal records nothing, commits nothing and clears the stash", () => {
       telemetry = { ...ON_TRACK, OnPitRoad: true };
+      inPitLane = true;
 
       expect(gateIn(mode).admit(expanded())).toBe(false);
 
@@ -578,16 +689,22 @@ describe("buildPositionReadoutSpeakGate — the window by mode (issue #1861)", (
     it("asks the mode only once both refusals have passed, of the fire it is admitting", () => {
       const window = vi.fn((_ctx: ScenarioContext): PositionWindowMode => mode);
       const refused = fireCtx();
-      const gate = buildPositionReadoutSpeakGate(() => telemetry, {
-        description: "Asked.",
-        window,
-        refuses: (ctx) => ctx === refused,
-      });
+      const gate = buildPositionReadoutSpeakGate(
+        () => telemetry,
+        () => inPitLane,
+        {
+          description: "Asked.",
+          window,
+          refuses: (ctx) => ctx === refused,
+        },
+      );
 
       telemetry = { ...ON_TRACK, OnPitRoad: true };
+      inPitLane = true;
       expect(gate.admit(fireCtx())).toBe(false);
 
       telemetry = ON_TRACK;
+      inPitLane = false;
       expect(gate.admit(refused)).toBe(false);
       expect(window).not.toHaveBeenCalled();
 
@@ -600,9 +717,10 @@ describe("buildPositionReadoutSpeakGate — the window by mode (issue #1861)", (
   });
 
   it("a window mode needs its own sentence, since the default describes a claim (type level)", () => {
+    const none = (): null => null;
     // @ts-expect-error — `window` requires `description`
-    const unstated = buildPositionReadoutSpeakGate(() => null, { window: () => "stamp" });
-    const stated = buildPositionReadoutSpeakGate(() => null, { window: () => "stamp", description: "Stamps." });
+    const unstated = buildPositionReadoutSpeakGate(none, none, { window: () => "stamp" });
+    const stated = buildPositionReadoutSpeakGate(none, none, { window: () => "stamp", description: "Stamps." });
 
     expect(unstated.description).toContain("twenty seconds");
     expect(stated.description).toBe("Stamps.");
@@ -757,6 +875,8 @@ describe("the overtake position readouts through the real script (issue #1065)",
   let live: LivePosition | null;
   /** The player's live tick the readouts' pit-road check reads (issue #1722). */
   let telemetry: TelemetryData | null;
+  /** The translator's pit-lane answer (#1926). */
+  let inPitLane: boolean | null;
 
   function voicePaths(): string[] {
     return audio._played.filter((p) => p.channel === AudioChannel.Voice).map((p) => p.path);
@@ -830,6 +950,7 @@ describe("the overtake position readouts through the real script (issue #1065)",
     _resetPositionReadoutCooldown();
     live = { position: 5, classPosition: 5, isMultiClass: false };
     telemetry = ON_TRACK;
+    inPitLane = false;
     bus = createMockBus();
     audio = createFakeAudio();
     engine = initializeAudioScenarios(bus, audio, manifest, mockLogger as never, () => VOICE);
@@ -841,6 +962,7 @@ describe("the overtake position readouts through the real script (issue #1065)",
         () => false,
         () => PERMISSIVE_OVERTAKE_GATE,
         () => telemetry,
+        () => inPitLane,
       ),
     );
     engine.defineContract(
@@ -849,6 +971,7 @@ describe("the overtake position readouts through the real script (issue #1065)",
         () => false,
         () => PERMISSIVE_OVERTAKE_GATE,
         () => telemetry,
+        () => inPitLane,
       ),
     );
     engine.setScripts(new Map([[VOICE, READOUT_SCRIPT]]));
@@ -1218,22 +1341,28 @@ describe("the overtake position readouts through the real script (issue #1065)",
       expect(voicePaths()).toEqual(READOUT_P5);
     });
 
-    it.each(PIT_ROAD_STATES)("neither readout fires on %s, and neither claims the shared window", (_name, state) => {
-      telemetry = state;
-      fireGained(5);
-      fireLost(5);
+    it.each(PIT_ROAD_STATES)(
+      "neither readout fires on %s, and neither claims the shared window",
+      (_name, state, answer) => {
+        telemetry = state;
+        inPitLane = answer;
+        fireGained(5);
+        fireLost(5);
 
-      expect(voicePaths()).toEqual([]);
-      expect(canAnnouncePosition()).toBe(true);
-    });
+        expect(voicePaths()).toEqual([]);
+        expect(canAnnouncePosition()).toBe(true);
+      },
+    );
 
     it("a refusal does not burn the window — the next readout on track, inside twenty seconds, speaks", () => {
       telemetry = { ...ON_TRACK, OnPitRoad: true };
+      inPitLane = true;
       fireGained(5);
       expect(voicePaths()).toEqual([]);
 
       vi.advanceTimersByTime(1000);
       telemetry = ON_TRACK;
+      inPitLane = false;
       fireLost(5);
 
       expect(voicePaths()).toEqual(READOUT_P5);
@@ -1246,6 +1375,7 @@ describe("the overtake position readouts through the real script (issue #1065)",
       // The car turns into the pit lane while the readout waits behind the
       // busier line: the gate drops it when the bus idles.
       telemetry = { ...ON_TRACK, OnPitRoad: true, PlayerTrackSurface: TrkLoc.AproachingPits };
+      inPitLane = true;
       flush(audio);
 
       expect(voicePaths()).toEqual(["test/blocker.mp3"]);
@@ -1256,6 +1386,7 @@ describe("the overtake position readouts through the real script (issue #1065)",
 
       // Back on track after the stop: nothing replays — dropped, not held.
       telemetry = ON_TRACK;
+      inPitLane = false;
       flush(audio);
 
       expect(voicePaths()).toEqual(["test/blocker.mp3"]);

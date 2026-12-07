@@ -93,6 +93,8 @@ const mockSessionType = vi.fn(() => "Race");
 const mockStandingStart = vi.fn(() => false);
 /** The translator's latest tick, as a speak-time gate reads it — none unless a case sets one. */
 const mockLatestTelemetry = vi.fn((): unknown => null);
+/** The translator's answer to "is the player in the pit lane" (#1926) — none unless a case sets one. */
+const mockPlayerInPitLane = vi.fn((): boolean | null => null);
 
 // The sim reads every build and registration below is handed (#1378), over
 // the stubs above. The translator's PURE lineup resolver is the real one, so
@@ -102,6 +104,7 @@ const SIM_READS = {
   getSessionClass: () => classifySession(mockSessionType()),
   getStandingStart: () => mockStandingStart(),
   getLatestTelemetry: () => mockLatestTelemetry() as TelemetryData | null,
+  getPlayerInPitLane: () => mockPlayerInPitLane(),
 };
 
 /** The flag family's contracts, built over the same reads — the caution's shared gates are checked against them. */
@@ -1018,25 +1021,33 @@ describe("the position call beside the one-to-go line", () => {
     /** The player's own car, out on track: the latest tick the call's two checks read. */
     const ON_TRACK = { ...IN_CAR, OnPitRoad: false, PlayerTrackSurface: TrkLoc.OnTrack };
 
-    /** Each state in which no position call starts, named for the test titles. */
+    /**
+     * Each state in which no position call starts, named for the test titles:
+     * the tick, and the translator's pit-lane answer for it (#1926) — `true`
+     * on the three pit-lane ticks, `false` out of the car.
+     */
     const PIT_ROAD_STATES = [
-      ["OnPitRoad", { ...ON_TRACK, OnPitRoad: true }],
-      ["the pit-stall surface", { ...ON_TRACK, PlayerTrackSurface: TrkLoc.InPitStall }],
-      ["the pit-lane surface (AproachingPits)", { ...ON_TRACK, PlayerTrackSurface: TrkLoc.AproachingPits }],
-      ["out of the car (IsOnTrack: false)", { ...ON_TRACK, IsOnTrack: false }],
+      ["OnPitRoad", { ...ON_TRACK, OnPitRoad: true }, true],
+      ["the pit-stall surface", { ...ON_TRACK, PlayerTrackSurface: TrkLoc.InPitStall }, true],
+      ["the pit-lane surface (AproachingPits)", { ...ON_TRACK, PlayerTrackSurface: TrkLoc.AproachingPits }, true],
+      ["out of the car (IsOnTrack: false)", { ...ON_TRACK, IsOnTrack: false }, false],
       [
         "the tow or reset tick (NotInWorld, IsOnTrack still true)",
         { ...ON_TRACK, PlayerTrackSurface: TrkLoc.NotInWorld },
+        false,
       ],
     ] as const;
 
     beforeEach(() => {
       mockLatestTelemetry.mockReturnValue(ON_TRACK);
+      mockPlayerInPitLane.mockReturnValue(false);
     });
 
     afterEach(() => {
       mockLatestTelemetry.mockReset();
       mockLatestTelemetry.mockReturnValue(null);
+      mockPlayerInPitLane.mockReset();
+      mockPlayerInPitLane.mockReturnValue(null);
     });
 
     it("fires at the checkpoint on track, and its gate admits there — the positive control", () => {
@@ -1046,14 +1057,16 @@ describe("the position call beside the one-to-go line", () => {
       expect(contract("position").speakGate?.admit({} as never)).toBe(true);
     });
 
-    it.each(PIT_ROAD_STATES)("is refused at the checkpoint on %s", (_name, state) => {
+    it.each(PIT_ROAD_STATES)("is refused at the checkpoint on %s", (_name, state, answer) => {
       mockLatestTelemetry.mockReturnValue(state);
+      mockPlayerInPitLane.mockReturnValue(answer);
 
       expect(fires("position")).toBe(false);
     });
 
-    it.each(PIT_ROAD_STATES)("is refused at speak time on %s, the caution still out", (_name, state) => {
+    it.each(PIT_ROAD_STATES)("is refused at speak time on %s, the caution still out", (_name, state, answer) => {
       mockLatestTelemetry.mockReturnValue(state);
+      mockPlayerInPitLane.mockReturnValue(answer);
       cautionPhase = "one-to-go";
 
       expect(contract("position").speakGate?.admit({} as never)).toBe(false);
@@ -1065,6 +1078,7 @@ describe("the position call beside the one-to-go line", () => {
       // and every publish of the tick reads that tick (the translator's own
       // test), so this where: refuses it and no fire starts for the end to miss.
       mockLatestTelemetry.mockReturnValue({ ...ON_TRACK, OnPitRoad: true, PlayerTrackSurface: TrkLoc.AproachingPits });
+      mockPlayerInPitLane.mockReturnValue(true);
 
       expect(fires("position")).toBe(false);
       expect(contract("position").endsOn?.event).toBe("pitLane.entered");
@@ -1089,12 +1103,14 @@ describe("the position call beside the one-to-go line", () => {
 
       // The driver turns into the pit lane while the one-to-go line plays.
       mockLatestTelemetry.mockReturnValue({ ...ON_TRACK, OnPitRoad: true, PlayerTrackSurface: TrkLoc.AproachingPits });
+      mockPlayerInPitLane.mockReturnValue(true);
       flush();
 
       expect(played()).toEqual([ONE_TO_GO_CLIP]);
 
       // Back on track, nothing replays: dropped, not held.
       mockLatestTelemetry.mockReturnValue(ON_TRACK);
+      mockPlayerInPitLane.mockReturnValue(false);
       flush();
 
       expect(played()).toEqual([ONE_TO_GO_CLIP]);
@@ -3418,6 +3434,8 @@ describe("the position call stamps the shared position window (#1861)", () => {
     _resetPositionReadoutCooldown();
     mockLatestTelemetry.mockReset();
     mockLatestTelemetry.mockReturnValue(null);
+    mockPlayerInPitLane.mockReset();
+    mockPlayerInPitLane.mockReturnValue(null);
   });
 
   it("caution.racePosition stashes the number exactly when it returns a pool reference", () => {
@@ -3447,6 +3465,7 @@ describe("the position call stamps the shared position window (#1861)", () => {
 
     resolveRacePosition(ctx, 7);
     mockLatestTelemetry.mockReturnValue({ ...IN_CAR, OnPitRoad: true });
+    mockPlayerInPitLane.mockReturnValue(true);
 
     expect(contract("position").speakGate?.admit(ctx)).toBe(false);
     expect(windowState()).toEqual({ at: NOW - 5000, position: 6 });

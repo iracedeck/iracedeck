@@ -17,8 +17,9 @@
  *
  * And pit road (issue #1722): refused in `where:` and, first, in the
  * speak-time gate, so an update queued on track and still waiting when the
- * car reaches pit road is dropped rather than held. The telemetry reaches
- * the contract through `registerPitCrew`'s `getLatestTelemetry`, so these
+ * car reaches pit road is dropped rather than held. The telemetry and the
+ * translator's pit-lane answer (#1926) reach the contract through
+ * `registerPitCrew`'s `getLatestTelemetry` and `getPlayerInPitLane`, so these
  * tests also prove the wiring.
  */
 import manifestJson from "@iracedeck/audio-assets/manifest.json" with { type: "json" };
@@ -170,6 +171,8 @@ let raceStatusEnabled: boolean;
 let underCaution: boolean;
 /** The player's live tick the pit-road check reads (issue #1722); on track unless a test moves it. */
 let telemetry: TelemetryData | null;
+/** The translator's pit-lane answer the pit-road check reads (#1926); `false` unless a test moves the car into the pit lane. */
+let inPitLane: boolean | null;
 
 /** A tick of the player's car, out on track and driving. */
 const ON_TRACK = { IsOnTrack: true, OnPitRoad: false, PlayerTrackSurface: TrkLoc.OnTrack } as TelemetryData;
@@ -212,6 +215,7 @@ beforeEach(() => {
   raceStatusEnabled = true;
   underCaution = false;
   telemetry = ON_TRACK;
+  inPitLane = false;
   _resetPositionReadoutCooldown();
   bus = createMockBus();
   audio = createFakeAudio();
@@ -225,6 +229,7 @@ beforeEach(() => {
     getLivePosition: () => currentLive,
     getUnderFullCourseCaution: () => underCaution,
     getLatestTelemetry: () => telemetry,
+    getPlayerInPitLane: () => inPitLane,
   });
   // After the registration, as the plugins do: the update's body is looked
   // up in the active voice's compiled script at fire time (issue #1065).
@@ -607,15 +612,20 @@ describe("race-status on pit road and out of the car (issue #1722)", () => {
   const STILL_LEADING = `voice/${VOICE}/race-status/still-leading-01.mp3`;
   const BLOCKER = "test/blocker.mp3";
 
-  /** Each state in which no position readout starts, named for the test titles. */
-  const PIT_ROAD_STATES: ReadonlyArray<readonly [string, TelemetryData]> = [
-    ["OnPitRoad", { ...ON_TRACK, OnPitRoad: true }],
-    ["the pit-stall surface", { ...ON_TRACK, PlayerTrackSurface: TrkLoc.InPitStall }],
-    ["the pit-lane surface (AproachingPits)", { ...ON_TRACK, PlayerTrackSurface: TrkLoc.AproachingPits }],
-    ["out of the car (IsOnTrack: false)", { ...ON_TRACK, IsOnTrack: false }],
+  /**
+   * Each state in which no position readout starts, named for the test
+   * titles: the tick, and the translator's pit-lane answer for it (#1926) —
+   * `true` on the three pit-lane ticks, `false` out of the car.
+   */
+  const PIT_ROAD_STATES: ReadonlyArray<readonly [string, TelemetryData, boolean]> = [
+    ["OnPitRoad", { ...ON_TRACK, OnPitRoad: true }, true],
+    ["the pit-stall surface", { ...ON_TRACK, PlayerTrackSurface: TrkLoc.InPitStall }, true],
+    ["the pit-lane surface (AproachingPits)", { ...ON_TRACK, PlayerTrackSurface: TrkLoc.AproachingPits }, true],
+    ["out of the car (IsOnTrack: false)", { ...ON_TRACK, IsOnTrack: false }, false],
     [
       "the tow or reset tick (NotInWorld, IsOnTrack still true)",
       { ...ON_TRACK, PlayerTrackSurface: TrkLoc.NotInWorld },
+      false,
     ],
   ];
 
@@ -653,6 +663,7 @@ describe("race-status on pit road and out of the car (issue #1722)", () => {
       () => currentLive,
       () => underCaution,
       () => telemetry,
+      () => inPitLane,
     );
   }
 
@@ -662,8 +673,9 @@ describe("race-status on pit road and out of the car (issue #1722)", () => {
     expect(voicePaths()).toEqual([STILL_LEADING]);
   });
 
-  it.each(PIT_ROAD_STATES)("is silent on a cadence lap completed on %s and claims nothing", (_name, state) => {
+  it.each(PIT_ROAD_STATES)("is silent on a cadence lap completed on %s and claims nothing", (_name, state, answer) => {
     telemetry = state;
+    inPitLane = answer;
     fireStatus();
 
     expect(voicePaths()).toEqual([]);
@@ -672,10 +684,13 @@ describe("race-status on pit road and out of the car (issue #1722)", () => {
 
   it("a refusal does not burn the window — the next cadence lap on track, inside twenty seconds, speaks", () => {
     telemetry = { ...ON_TRACK, OnPitRoad: true };
+    inPitLane = true;
     fireStatus();
     expect(voicePaths()).toEqual([]);
 
     telemetry = ON_TRACK;
+
+    inPitLane = false;
     fireStatus();
 
     expect(voicePaths()).toEqual([STILL_LEADING]);
@@ -686,6 +701,8 @@ describe("race-status on pit road and out of the car (issue #1722)", () => {
     publishStatus();
 
     telemetry = { ...ON_TRACK, OnPitRoad: true, PlayerTrackSurface: TrkLoc.AproachingPits };
+
+    inPitLane = true;
     flush(audio);
 
     expect(voicePaths()).toEqual([BLOCKER]);
@@ -693,6 +710,7 @@ describe("race-status on pit road and out of the car (issue #1722)", () => {
 
     // Back on track after the stop: nothing replays — dropped, not held.
     telemetry = ON_TRACK;
+    inPitLane = false;
     flush(audio);
 
     expect(voicePaths()).toEqual([BLOCKER]);
@@ -706,12 +724,15 @@ describe("race-status on pit road and out of the car (issue #1722)", () => {
   it("where: refuses on pit road, and takes the lap again on track", () => {
     const where = build().when!.where! as (ev: SimEventOf<"lap.completed">) => boolean;
 
-    for (const [, state] of PIT_ROAD_STATES) {
+    for (const [, state, answer] of PIT_ROAD_STATES) {
       telemetry = state;
+      inPitLane = answer;
       expect(where(lapEvent(cadenceLap))).toBe(false);
     }
 
     telemetry = ON_TRACK;
+
+    inPitLane = false;
     expect(where(lapEvent(cadenceLap))).toBe(true);
   });
 
@@ -720,6 +741,7 @@ describe("race-status on pit road and out of the car (issue #1722)", () => {
 
     underCaution = true;
     telemetry = { ...ON_TRACK, PlayerTrackSurface: TrkLoc.InPitStall };
+    inPitLane = true;
     expect(admit(gateCtx(cadenceLap))).toBe(false);
     expect(canAnnouncePosition()).toBe(true);
 
@@ -728,6 +750,8 @@ describe("race-status on pit road and out of the car (issue #1722)", () => {
     expect(canAnnouncePosition()).toBe(true);
 
     telemetry = ON_TRACK;
+
+    inPitLane = false;
     expect(admit(gateCtx(cadenceLap))).toBe(true);
     expect(canAnnouncePosition()).toBe(false);
   });

@@ -45,7 +45,9 @@
  *      it — and the driver is busy with the limiter, the box and the exit. So
  *      no position call is heard between pit entry and the end of the exit
  *      lane. No position readout STARTS while the player is on pit road or
- *      out of the car ({@link playerOnPitRoadOrOutOfCar}). Every readout asks
+ *      out of the car ({@link playerOnPitRoadOrOutOfCar}, whose pit-lane half
+ *      is the translator's own rule, `PitCrewDeps.getPlayerInPitLane`, issue
+ *      #1926). Every readout asks
  *      it twice, the #1171 caution pattern: in its `where:`, so a fire on pit
  *      road never enters the bus's queue, and first in its `speakGate`
  *      ({@link buildPositionReadoutSpeakGate}), so a readout queued on track
@@ -60,9 +62,9 @@
  *      refusal is asked before the cooldown claim, so it never burns the
  *      shared window.
  *
- *      One residual: the end fires on `OnPitRoad`'s edge, and the surface can
- *      read the pit lane (`AproachingPits`) a little before it. A readout cut
- *      and stashed on track whose replay lands in that gap still plays.
+ *      One residual: the end fires on `OnPitRoad`'s edge, and the pit-lane
+ *      read turns true on the approach lane a little before it. A readout
+ *      cut and stashed on track whose replay lands in that gap still plays.
  *
  * The two overtake readout contracts live here (the reaction lines stay in
  * overtake.ts); the race position-change and race-status contracts import the
@@ -330,35 +332,42 @@ export const POSITION_READOUT_ENDS_ON: EndsOn = {
 export type LatestTelemetryResolver = () => TelemetryData | null;
 
 /**
- * Whether the player is on pit road or out of the car — the state in which
- * no position readout starts (spec 2026-11-18, issue #1722): the player is
- * not in the car (`IsOnTrack: false` — the garage, the menus), the car is out
- * of the world (`PlayerTrackSurface` `NotInWorld`), `OnPitRoad` reads true,
- * or the surface reads the pit stall or the pit lane (`AproachingPits`,
- * iRacing's spelling). The surface is asked beside `OnPitRoad`, so either
- * read of the pit lane is enough on its own.
- *
- * `NotInWorld` is asked on its own because `IsOnTrack` does not cover a tow
- * or a reset: both keep it true and pass a tick out of the world, with
- * `OnPitRoad` false, before the car lands in its stall (the captures cited in
- * `sim-events-iracing`'s `diff/limiter-toggle.ts`).
- *
- * Missing telemetry, or a missing field, never refuses: a read the sim did
- * not give is no evidence the car is in the pits, and refusing on it would
- * silence every readout wherever telemetry is not wired (the scenario
- * harness, a test). PURE — no logging, no state — so the `where:` and the
- * speak-time gate can both ask it.
+ * Whether the player's car is in the pit lane on the latest tick
+ * (`PitCrewDeps.getPlayerInPitLane`, issue #1926): the translator's one rule
+ * for it, read through the sim seam. `null` with no translator or no tick.
  */
-export function playerOnPitRoadOrOutOfCar(telemetry: TelemetryData | null): boolean {
+export type PlayerInPitLaneResolver = () => boolean | null;
+
+/**
+ * Whether the player is on pit road or out of the car — the state in which
+ * no position readout starts (spec 2026-11-18, issue #1722). Two halves:
+ *
+ * - **The pit lane** is `inPitLane`, the translator's answer
+ *   (`PitCrewDeps.getPlayerInPitLane`, issue #1926), `true` meaning in it.
+ *   The catalog states no pit-lane rule of its own: the one the translator
+ *   applies for the player is the one every reader of the sim uses.
+ * - **Out of the car** is read here: the player is not in the car
+ *   (`IsOnTrack: false` — the garage, the menus), or the car is out of the
+ *   world (`PlayerTrackSurface` `NotInWorld`). `NotInWorld` is asked on its
+ *   own because `IsOnTrack` does not cover a tow or a reset: both keep it
+ *   true and pass a tick out of the world, with `OnPitRoad` false, before the
+ *   car lands in its stall (the captures cited in `sim-events-iracing`'s
+ *   `diff/limiter-toggle.ts`).
+ *
+ * Neither missing telemetry, a missing field nor a `null` pit-lane answer
+ * ever refuses: a read the sim did not give is no evidence the car is in the
+ * pits, and refusing on it would silence every readout wherever the sim is
+ * not wired (the scenario harness before a tick, a test). PURE — no logging,
+ * no state — so the `where:` and the speak-time gate can both ask it.
+ */
+export function playerOnPitRoadOrOutOfCar(telemetry: TelemetryData | null, inPitLane: boolean | null): boolean {
+  if (inPitLane === true) return true;
+
   if (telemetry === null || telemetry === undefined) return false;
 
   if (telemetry.IsOnTrack === false) return true;
 
-  if (telemetry.OnPitRoad === true) return true;
-
-  const surface = telemetry.PlayerTrackSurface;
-
-  return surface === TrkLoc.NotInWorld || surface === TrkLoc.InPitStall || surface === TrkLoc.AproachingPits;
+  return telemetry.PlayerTrackSurface === TrkLoc.NotInWorld;
 }
 
 /**
@@ -458,7 +467,8 @@ export type PositionReadoutSpeakGateOptions =
  *      behind for the next one to inherit, and its intro decision is
  *      committed only once the fire is admitted.
  *   2. **Refuse on pit road or out of the car** (issue #1722,
- *      {@link playerOnPitRoadOrOutOfCar} on the live tick), so a readout
+ *      {@link playerOnPitRoadOrOutOfCar} on the live tick and the live
+ *      pit-lane read, issue #1926), so a readout
  *      queued on track and still waiting when the car reaches pit road is
  *      dropped, never held for the exit. In every session and for an
  *      imperative fire too.
@@ -476,6 +486,7 @@ export type PositionReadoutSpeakGateOptions =
  */
 export function buildPositionReadoutSpeakGate(
   getLatestTelemetry: LatestTelemetryResolver,
+  getPlayerInPitLane: PlayerInPitLaneResolver,
   options: PositionReadoutSpeakGateOptions = {},
 ): SpeakGate {
   const {
@@ -491,7 +502,7 @@ export function buildPositionReadoutSpeakGate(
       // committed or recorded — and nothing is left pending for the next fire.
       const stash = takeReadoutStash(ctx);
 
-      if (playerOnPitRoadOrOutOfCar(getLatestTelemetry())) return false;
+      if (playerOnPitRoadOrOutOfCar(getLatestTelemetry(), getPlayerInPitLane())) return false;
 
       if (refuses(ctx)) return false;
 
@@ -806,18 +817,21 @@ export function registerPositionReadoutVocabulary(
  * Suppressed after the race ends and whenever {@link overtakeContextAllows}
  * fails (cars alongside, off-track, crawling, pit road, recent incident).
  *
- * `getLatestTelemetry` keeps it silent on pit road and out of the car (spec
- * 2026-11-18, issue #1722) — in the `where:` and again, first, in the
- * speak-time gate, so a readout queued on track and still waiting when the
- * car reaches pit road is dropped rather than held (module header, point 3).
- * Default `() => null`, which never refuses, for a caller that wires no
- * telemetry; `registerPitCrew` passes `PitCrewDeps.getLatestTelemetry`.
+ * `getLatestTelemetry` and `getPlayerInPitLane` keep it silent on pit road
+ * and out of the car (spec 2026-11-18, issue #1722; the pit-lane read since
+ * #1926) — in the `where:` and again, first, in the speak-time gate, so a
+ * readout queued on track and still waiting when the car reaches pit road is
+ * dropped rather than held (module header, point 3). Each defaults to
+ * `() => null`, which never refuses, for a caller that wires no sim;
+ * `registerPitCrew` passes `PitCrewDeps.getLatestTelemetry` and
+ * `PitCrewDeps.getPlayerInPitLane`.
  */
 export function buildOvertakeGainedPositionContract(
   getLivePosition: LivePositionResolver,
   getRaceFinishedFired: () => boolean = () => false,
   getGate: OvertakeGateResolver = () => null,
   getLatestTelemetry: LatestTelemetryResolver = () => null,
+  getPlayerInPitLane: PlayerInPitLaneResolver = () => null,
 ): ScenarioContract {
   return {
     id: "pit-crew.overtake-gained-position",
@@ -849,7 +863,7 @@ export function buildOvertakeGainedPositionContract(
         // overtake gate's own pit-road read is the swap's, this one the
         // readout's, and the speak-time gate asks it again for a readout
         // still queued when the car reaches pit road.
-        if (playerOnPitRoadOrOutOfCar(getLatestTelemetry())) return false;
+        if (playerOnPitRoadOrOutOfCar(getLatestTelemetry(), getPlayerInPitLane())) return false;
 
         if (!liveCurrentlyAnnounceable(getLivePosition())) return false;
 
@@ -862,7 +876,7 @@ export function buildOvertakeGainedPositionContract(
         return canAnnouncePosition();
       },
     },
-    speakGate: buildPositionReadoutSpeakGate(getLatestTelemetry),
+    speakGate: buildPositionReadoutSpeakGate(getLatestTelemetry, getPlayerInPitLane),
     endsOn: POSITION_READOUT_ENDS_ON,
     channel: AudioChannel.Voice,
     bus: AudioBus.Voice,
@@ -884,6 +898,7 @@ export function buildOvertakeLostPositionContract(
   getRaceFinishedFired: () => boolean = () => false,
   getGate: OvertakeGateResolver = () => null,
   getLatestTelemetry: LatestTelemetryResolver = () => null,
+  getPlayerInPitLane: PlayerInPitLaneResolver = () => null,
 ): ScenarioContract {
   return {
     id: "pit-crew.overtake-lost-position",
@@ -902,7 +917,7 @@ export function buildOvertakeLostPositionContract(
         // overtake gate's own pit-road read is the swap's, this one the
         // readout's, and the speak-time gate asks it again for a readout
         // still queued when the car reaches pit road.
-        if (playerOnPitRoadOrOutOfCar(getLatestTelemetry())) return false;
+        if (playerOnPitRoadOrOutOfCar(getLatestTelemetry(), getPlayerInPitLane())) return false;
 
         if (!liveCurrentlyAnnounceable(getLivePosition())) return false;
 
@@ -913,7 +928,7 @@ export function buildOvertakeLostPositionContract(
         return canAnnouncePosition();
       },
     },
-    speakGate: buildPositionReadoutSpeakGate(getLatestTelemetry),
+    speakGate: buildPositionReadoutSpeakGate(getLatestTelemetry, getPlayerInPitLane),
     endsOn: POSITION_READOUT_ENDS_ON,
     channel: AudioChannel.Voice,
     bus: AudioBus.Voice,

@@ -3,11 +3,13 @@
  *
  * No position readout starts while the player is on pit road or out of the
  * car: each one asks in `where:` and again at speak time, reading the
- * translator's latest tick. The mock boots out of the car (`IsOnTrack: false`),
- * so every shortcut whose publish reaches a position readout puts the car on
- * track first — `inCarOnTrack` for the position-change and race-status
- * buttons, while the overtake buttons' `atRacingSpeed` already does. This
- * file pins:
+ * translator's latest tick and its pit-lane answer (`getPlayerInPitLane`,
+ * #1926), which is what the harness's wiring hands the catalog; the check
+ * below is asked of both, as the readouts ask it. The mock boots out of the
+ * car (`IsOnTrack: false`), so every shortcut whose publish reaches a
+ * position readout puts the car on track first — `inCarOnTrack` for the
+ * position-change and race-status buttons, while the overtake buttons'
+ * `atRacingSpeed` already does. This file pins:
  *
  * - WHICH shortcuts need it, derived rather than listed: the catalog is
  *   registered for real and the four position readouts' own `where:` is asked
@@ -28,7 +30,12 @@ import { createFakeAudio } from "@iracedeck/audio-service/testing";
 import { _resetEventBus, getEventBus, initializeEventBus, type SimEventOf } from "@iracedeck/event-bus";
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
-import { _resetSimEventsIracing, getLatestTelemetry, initializeSimEventsIracing } from "@iracedeck/sim-events-iracing";
+import {
+  _resetSimEventsIracing,
+  getLatestTelemetry,
+  getPlayerInPitLane,
+  initializeSimEventsIracing,
+} from "@iracedeck/sim-events-iracing";
 import type { FastifyInstance } from "fastify";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -182,7 +189,7 @@ describe("inCarOnTrack", () => {
   it("adds no precondition: with no tick held the check admits, so a disconnected press is heard", () => {
     expect(inCarOnTrack(base).requires).toBeUndefined();
     expect(inCarOnTrack({ ...base, requires: ["player-car-index"] }).requires).toEqual(["player-car-index"]);
-    expect(playerOnPitRoadOrOutOfCar(null)).toBe(false);
+    expect(playerOnPitRoadOrOutOfCar(null, null)).toBe(false);
   });
 
   it("appends its note to a description, and is the whole description when there is none", () => {
@@ -242,25 +249,25 @@ describe("the in-car step, run the way the UI runs it", () => {
 
   it("the mock's boot telemetry is out of the car, which silences every position readout", () => {
     expect(getLatestTelemetry()).not.toBeNull();
-    expect(playerOnPitRoadOrOutOfCar(getLatestTelemetry())).toBe(true);
+    expect(playerOnPitRoadOrOutOfCar(getLatestTelemetry(), getPlayerInPitLane())).toBe(true);
   });
 
   it("would leave the check refusing before the publish if the step did not ask for a tick", async () => {
     await postSteps([{ patch: IN_CAR_ON_TRACK.patch, holdMs: 100 }]);
 
-    expect(playerOnPitRoadOrOutOfCar(getLatestTelemetry())).toBe(true);
+    expect(playerOnPitRoadOrOutOfCar(getLatestTelemetry(), getPlayerInPitLane())).toBe(true);
   });
 
   it.each(IN_CAR_WRAPPED.map((s) => s.id))("%s puts the car on track before its publish", async (id) => {
     await postSteps(SCENARIO_SHORTCUTS.find((s) => s.id === id)?.telemetrySequence ?? []);
 
-    expect(playerOnPitRoadOrOutOfCar(getLatestTelemetry())).toBe(false);
+    expect(playerOnPitRoadOrOutOfCar(getLatestTelemetry(), getPlayerInPitLane())).toBe(false);
   });
 
   it("still refuses with the car parked on pit road — the step leaves OnPitRoad alone", async () => {
     await postSteps([{ patch: { OnPitRoad: true }, tick: true }, IN_CAR_ON_TRACK]);
 
-    expect(playerOnPitRoadOrOutOfCar(getLatestTelemetry())).toBe(true);
+    expect(playerOnPitRoadOrOutOfCar(getLatestTelemetry(), getPlayerInPitLane())).toBe(true);
   });
 
   it("gets there publishing nothing but the first-on-track event no callout consumes", async () => {

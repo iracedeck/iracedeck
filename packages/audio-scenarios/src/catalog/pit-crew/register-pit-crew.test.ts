@@ -98,6 +98,9 @@ const mockSessionType = vi.fn(() => "Race");
 // top-level `beforeEach` (`vi.clearAllMocks()` clears calls, not implementations).
 // Both are handed to the registration as its sim reads (#1378).
 const mockLatestTelemetry = vi.fn((): unknown => null);
+// The translator's answer to "is the player in the pit lane" (#1926), which
+// the position lines' pit-road check reads; none unless a case sets one.
+const mockPlayerInPitLane = vi.fn((): boolean | null => null);
 
 // Race-formation + start-light scenarios gate on `isLiveOnTrack` (issue #480
 // follow-up), so published events carry in-car telemetry by default.
@@ -587,6 +590,7 @@ beforeEach(() => {
   voiceMasterEnabled = true;
   mockSessionType.mockReturnValue("Race");
   mockLatestTelemetry.mockReturnValue(null);
+  mockPlayerInPitLane.mockReturnValue(null);
   bus = createMockBus();
   audio = createFakeAudio();
   const engine = initializeAudioScenarios(bus, audio, manifest, mockLogger as never, () => VOICE);
@@ -627,6 +631,7 @@ beforeEach(() => {
     getSessionClass: () => classifySession(mockSessionType()),
     getStandingStart: () => false,
     getLatestTelemetry: () => mockLatestTelemetry() as TelemetryData | null,
+    getPlayerInPitLane: () => mockPlayerInPitLane(),
     getDamageRepairNeeded: () => null,
     getTrafficRejoinAvailable: () => trafficRejoinAvailable,
   });
@@ -2988,11 +2993,13 @@ describe("gap callouts fire end-to-end (issue #933)", () => {
 });
 
 // Issue #1722: every position readout is silent on pit road and out of the
-// car, reading the live tick through `registerPitCrew`'s `getLatestTelemetry`.
-// The builders default the reader to `() => null`, which never refuses, so a
-// call site that forgot to pass it would still compile and every family test
-// that builds the contract itself would still pass. This is the check that
-// reads the contracts the real registration made.
+// car, reading the live tick through `registerPitCrew`'s `getLatestTelemetry`
+// and, since #1926, the pit lane through its `getPlayerInPitLane` — the tick
+// alone no longer refuses in the pit lane. The builders default both readers
+// to `() => null`, which never refuses, so a call site that forgot to pass one
+// would still compile and every family test that builds the contract itself
+// would still pass. This is the check that reads the contracts the real
+// registration made.
 describe("the position readouts read the registration's live telemetry (issue #1722)", () => {
   const POSITION_READOUT_IDS = [
     "pit-crew.position-change",
@@ -3040,10 +3047,12 @@ describe("the position readouts read the registration's live telemetry (issue #1
       expect(gate, `${id} has no speak-time gate`).toBeDefined();
 
       mockLatestTelemetry.mockReturnValue(IN_PIT_LANE);
+      mockPlayerInPitLane.mockReturnValue(true);
       expect(gate!.admit(raceLapCtx())).toBe(false);
       expect(canAnnouncePosition()).toBe(true);
 
       mockLatestTelemetry.mockReturnValue(ON_TRACK);
+      mockPlayerInPitLane.mockReturnValue(false);
       expect(gate!.admit(raceLapCtx())).toBe(true);
       expect(canAnnouncePosition()).toBe(false);
     },

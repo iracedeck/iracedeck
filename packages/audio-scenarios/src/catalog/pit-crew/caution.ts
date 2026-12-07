@@ -346,9 +346,11 @@ export type CautionGapResolver = () => { readonly warranted: boolean } | null;
  * episode that scopes that record; the live opt-in, which the change call
  * asks of the follow call before anything is named (module header, finding
  * 2); the gap to the car ahead, which the two catch-up calls ask at speak
- * time; and two sim reads (#1378) — the classified session (#1587), for the flag family's
- * live-race gate every contract carries, and the latest telemetry tick, for
- * the pace-car-off call's speak-time GreenHeld check.
+ * time; and three sim reads (#1378) — the classified session (#1587), for the flag family's
+ * live-race gate every contract carries; the latest telemetry tick, for
+ * the pace-car-off call's speak-time GreenHeld check and the position call's
+ * out-of-car check; and whether the player is in the pit lane (#1926), the
+ * position call's pit-road check.
  */
 export type CautionContractDeps = {
   getCautionPhase: CautionPhaseResolver;
@@ -358,6 +360,7 @@ export type CautionContractDeps = {
   getCautionGap: CautionGapResolver;
   getSessionClass: () => SessionClass | null;
   getLatestTelemetry: () => TelemetryData | null;
+  getPlayerInPitLane: () => boolean | null;
 };
 
 /** The clip group every car number is spoken from (issue #1127) — `09` and `9` are different clips. */
@@ -526,6 +529,7 @@ export function buildCautionContracts({
   getCautionGap,
   getSessionClass,
   getLatestTelemetry,
+  getPlayerInPitLane,
 }: CautionContractDeps): readonly ScenarioContract[] {
   /** The flag family's live-race gate, over the classified-session read this build was handed (#1378, #1587). */
   const liveRaceCar = createLiveRaceCar(getSessionClass);
@@ -787,7 +791,7 @@ export function buildCautionContracts({
       // stashed rather than claiming it: one-shot news, in a family nothing of
       // which is dropped for a busy bus, so it is never refused on the window,
       // yet the readouts in the twenty seconds after it defer to it.
-      speakGate: buildPositionReadoutSpeakGate(getLatestTelemetry, {
+      speakGate: buildPositionReadoutSpeakGate(getLatestTelemetry, getPlayerInPitLane, {
         description: `Re-checked at speak time: ${lowerFirst(POSITION_READOUT_PIT_ROAD_CLAUSE)} and ${STILL_OUT_CLAUSE}.`,
         refuses: (ctx) => !stillOut.admit(ctx),
         window: () => "stamp",
@@ -799,7 +803,7 @@ export function buildCautionContracts({
         "About a third of the way into the last caution lap, off pit road — the one-to-go flag is up and your lap distance passes 35% — your race position from the live order, the number your display shows.",
       when: {
         event: "caution.lastLapCheckpoint",
-        where: (e) => liveRaceCar(e) && !playerOnPitRoadOrOutOfCar(getLatestTelemetry()),
+        where: (e) => liveRaceCar(e) && !playerOnPitRoadOrOutOfCar(getLatestTelemetry(), getPlayerInPitLane()),
       },
     },
     {
@@ -867,6 +871,7 @@ export const CAUTION_SCENARIO_IDS: readonly string[] = buildCautionContracts({
   getCautionGap: () => null,
   getSessionClass: () => null,
   getLatestTelemetry: () => null,
+  getPlayerInPitLane: () => null,
 }).map((c) => c.id);
 
 /**

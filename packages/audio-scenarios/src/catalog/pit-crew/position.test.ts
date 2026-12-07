@@ -189,6 +189,8 @@ let raceFinished: boolean;
 let underCaution: boolean;
 /** The player's live tick the pit-road check reads (issue #1722); on track unless a test moves it. */
 let telemetry: TelemetryData | null;
+/** The translator's pit-lane answer the pit-road check reads (#1926); `false` unless a test moves the car into the pit lane. */
+let inPitLane: boolean | null;
 
 /** A tick of the player's car, out on track and driving. */
 const ON_TRACK = { IsOnTrack: true, OnPitRoad: false, PlayerTrackSurface: TrkLoc.OnTrack } as TelemetryData;
@@ -231,6 +233,7 @@ beforeEach(() => {
   raceFinished = false;
   underCaution = false;
   telemetry = ON_TRACK;
+  inPitLane = false;
   _resetPositionReadoutCooldown();
   bus = createMockBus();
   audio = createFakeAudio();
@@ -245,6 +248,7 @@ beforeEach(() => {
       liveFromSnapshot,
       () => underCaution,
       () => telemetry,
+      () => inPitLane,
     ),
   );
   engine.setScripts(new Map([[VOICE, POSITION_SCRIPT]]));
@@ -733,15 +737,20 @@ describe("position-change contract — silent on pit road and out of the car (is
   const P3 = `voice/${VOICE}/position-number/3.mp3`;
   const raceLap = (): LapPayload => snap({ position: 3, previousPosition: 5, sessionType: "race" });
 
-  /** Each state in which no position readout starts, named for the test titles. */
-  const PIT_ROAD_STATES: ReadonlyArray<readonly [string, TelemetryData]> = [
-    ["OnPitRoad", { ...ON_TRACK, OnPitRoad: true }],
-    ["the pit-stall surface", { ...ON_TRACK, PlayerTrackSurface: TrkLoc.InPitStall }],
-    ["the pit-lane surface (AproachingPits)", { ...ON_TRACK, PlayerTrackSurface: TrkLoc.AproachingPits }],
-    ["out of the car (IsOnTrack: false)", { ...ON_TRACK, IsOnTrack: false }],
+  /**
+   * Each state in which no position readout starts, named for the test
+   * titles: the tick, and the translator's pit-lane answer for it (#1926) —
+   * `true` on the three pit-lane ticks, `false` out of the car.
+   */
+  const PIT_ROAD_STATES: ReadonlyArray<readonly [string, TelemetryData, boolean]> = [
+    ["OnPitRoad", { ...ON_TRACK, OnPitRoad: true }, true],
+    ["the pit-stall surface", { ...ON_TRACK, PlayerTrackSurface: TrkLoc.InPitStall }, true],
+    ["the pit-lane surface (AproachingPits)", { ...ON_TRACK, PlayerTrackSurface: TrkLoc.AproachingPits }, true],
+    ["out of the car (IsOnTrack: false)", { ...ON_TRACK, IsOnTrack: false }, false],
     [
       "the tow or reset tick (NotInWorld, IsOnTrack still true)",
       { ...ON_TRACK, PlayerTrackSurface: TrkLoc.NotInWorld },
+      false,
     ],
   ];
 
@@ -781,6 +790,7 @@ describe("position-change contract — silent on pit road and out of the car (is
       liveFromSnapshot,
       () => false,
       () => telemetry,
+      () => inPitLane,
     );
   }
 
@@ -790,8 +800,9 @@ describe("position-change contract — silent on pit road and out of the car (is
     expect(voicePaths()).toEqual([CURRENTLY, P3]);
   });
 
-  it.each(PIT_ROAD_STATES)("a race lap completed on %s is silent and claims nothing", (_name, state) => {
+  it.each(PIT_ROAD_STATES)("a race lap completed on %s is silent and claims nothing", (_name, state, answer) => {
     telemetry = state;
+    inPitLane = answer;
     fire(raceLap());
 
     expect(voicePaths()).toEqual([]);
@@ -800,8 +811,9 @@ describe("position-change contract — silent on pit road and out of the car (is
 
   it.each(PIT_ROAD_STATES)(
     "a qualifying lap completed on %s is silent too, a refused one included — the rule holds in every session",
-    (_name, state) => {
+    (_name, state, answer) => {
       telemetry = state;
+      inPitLane = answer;
       fire(snap({ position: 3, previousPosition: 5 }));
       fire(refused({ position: 3, previousPosition: 3 }));
 
@@ -811,10 +823,13 @@ describe("position-change contract — silent on pit road and out of the car (is
 
   it("a refusal does not burn the window — the next lap on track, inside twenty seconds, speaks", () => {
     telemetry = { ...ON_TRACK, OnPitRoad: true };
+    inPitLane = true;
     fire(raceLap());
     expect(voicePaths()).toEqual([]);
 
     telemetry = ON_TRACK;
+
+    inPitLane = false;
     fire(raceLap());
 
     expect(voicePaths()).toEqual([CURRENTLY, P3]);
@@ -825,13 +840,16 @@ describe("position-change contract — silent on pit road and out of the car (is
     // The live position the race branch reads is the lap's own here.
     lastSnapshot = raceLap();
 
-    for (const [, state] of PIT_ROAD_STATES) {
+    for (const [, state, answer] of PIT_ROAD_STATES) {
       telemetry = state;
+      inPitLane = answer;
       expect(where(lapEvent(raceLap()))).toBe(false);
       expect(where(lapEvent(snap({ position: 3, previousPosition: 5 })))).toBe(false);
     }
 
     telemetry = ON_TRACK;
+
+    inPitLane = false;
     expect(where(lapEvent(raceLap()))).toBe(true);
     expect(where(lapEvent(snap({ position: 3, previousPosition: 5 })))).toBe(true);
   });
@@ -839,8 +857,9 @@ describe("position-change contract — silent on pit road and out of the car (is
   it("the gate refuses on pit road in every session and for an imperative fire, WITHOUT claiming the window", () => {
     const { admit } = build().speakGate!;
 
-    for (const [, state] of PIT_ROAD_STATES) {
+    for (const [, state, answer] of PIT_ROAD_STATES) {
       telemetry = state;
+      inPitLane = answer;
       expect(admit(gateCtx(raceLap()))).toBe(false);
       expect(admit(gateCtx(snap({ position: 3, previousPosition: 5 })))).toBe(false);
       expect(admit(gateCtx(null))).toBe(false);
@@ -849,6 +868,8 @@ describe("position-change contract — silent on pit road and out of the car (is
     expect(canAnnouncePosition()).toBe(true);
 
     telemetry = ON_TRACK;
+
+    inPitLane = false;
     expect(admit(gateCtx(null))).toBe(true);
     expect(admit(gateCtx(raceLap()))).toBe(true);
     expect(canAnnouncePosition()).toBe(false);
@@ -860,6 +881,7 @@ describe("position-change contract — silent on pit road and out of the car (is
 
     // Into the pit lane while the readout waits: dropped when the bus idles.
     telemetry = { ...ON_TRACK, OnPitRoad: true, PlayerTrackSurface: TrkLoc.AproachingPits };
+    inPitLane = true;
     flush(audio);
 
     expect(voicePaths()).toEqual([BLOCKER]);
@@ -867,6 +889,7 @@ describe("position-change contract — silent on pit road and out of the car (is
 
     // Out of the box and back on track: nothing replays — dropped, not held.
     telemetry = ON_TRACK;
+    inPitLane = false;
     flush(audio);
 
     expect(voicePaths()).toEqual([BLOCKER]);
@@ -876,6 +899,7 @@ describe("position-change contract — silent on pit road and out of the car (is
     holdBus();
     publish(raceLap());
     telemetry = { ...ON_TRACK, OnPitRoad: true };
+    inPitLane = true;
     flush(audio);
 
     // The lap that ends in the pit lane, places lost to the stop: silent.
@@ -884,6 +908,7 @@ describe("position-change contract — silent on pit road and out of the car (is
 
     // The next lap, completed on track with a change: one ordinary readout.
     telemetry = ON_TRACK;
+    inPitLane = false;
     fire(snap({ position: 9, previousPosition: 8, sessionType: "race" }));
 
     expect(voicePaths()).toEqual([BLOCKER, CURRENTLY, `voice/${VOICE}/position-number/9.mp3`]);
@@ -910,6 +935,8 @@ describe("position-change contract — silent on pit road and out of the car (is
     publish(raceLap());
 
     telemetry = { ...ON_TRACK, PlayerTrackSurface: TrkLoc.InPitStall };
+
+    inPitLane = true;
     flush(audio);
 
     expect(voicePaths()).toEqual([BLOCKER]);
@@ -986,6 +1013,7 @@ describe("position-change contract — silent on pit road and out of the car (is
       // Into the pit lane while the cut readout waits for its replay: the
       // gate, which admitted it already, is never asked again; the end is.
       telemetry = { ...ON_TRACK, OnPitRoad: true };
+      inPitLane = true;
       bus.publishEvent("pitLane.entered", {});
       flush(audio);
 
@@ -1005,6 +1033,8 @@ describe("position-change contract — silent on pit road and out of the car (is
       expect(voicePaths()).toEqual([CURRENTLY]);
 
       telemetry = { ...ON_TRACK, OnPitRoad: true };
+
+      inPitLane = true;
       bus.publishEvent("pitLane.entered", {});
       flush(audio);
 
@@ -1042,6 +1072,7 @@ describe("position-change contract — the catalog's opt-in wrapper", () => {
       getLivePosition: liveFromSnapshot,
       getUnderFullCourseCaution: () => underCaution,
       getLatestTelemetry: () => telemetry,
+      getPlayerInPitLane: () => inPitLane,
     });
     engine.setScripts(new Map([[VOICE, SCRIPT]]));
   });
@@ -1069,11 +1100,14 @@ describe("position-change contract — the catalog's opt-in wrapper", () => {
 
   it("reads the registration's live telemetry: a lap that ends on pit road is silent (issue #1722)", () => {
     telemetry = { ...ON_TRACK, OnPitRoad: true };
+    inPitLane = true;
     fire(snap({ position: 3, previousPosition: 5 }));
 
     expect(voicePaths()).toEqual([]);
 
     telemetry = ON_TRACK;
+
+    inPitLane = false;
     fire(snap({ position: 3, previousPosition: 5 }));
 
     expect(hasClip("/position-number/3.mp3")).toBe(true);

@@ -119,6 +119,7 @@ import {
   liveCurrentlyAnnounceable,
   type LivePositionResolver,
   lowerFirst,
+  type PlayerInPitLaneResolver,
   playerOnPitRoadOrOutOfCar,
   POSITION_READOUT_ENDS_ON,
   POSITION_READOUT_PIT_ROAD_CLAUSE,
@@ -233,8 +234,9 @@ export function registerRaceStatusVocabulary(
 function raceStatusSpeakGate(
   getUnderFullCourseCaution: UnderCautionResolver,
   getLatestTelemetry: LatestTelemetryResolver,
+  getPlayerInPitLane: PlayerInPitLaneResolver,
 ): SpeakGate {
-  return buildPositionReadoutSpeakGate(getLatestTelemetry, {
+  return buildPositionReadoutSpeakGate(getLatestTelemetry, getPlayerInPitLane, {
     // The shared clauses, qualified — as `position.ts` qualifies them for its
     // race branch — so the readouts cannot describe one rule two ways.
     description: `${POSITION_READOUT_PIT_ROAD_CLAUSE}, no full-course caution is out and ${lowerFirst(POSITION_READOUT_SPEAK_GATE_DESCRIPTION)}`,
@@ -256,17 +258,20 @@ function raceStatusSpeakGate(
  * `speakGate` — see the header for why both. Default `() => false` preserves
  * the behavior of a test that supplies no closure.
  *
- * `getLatestTelemetry` silences it on pit road and out of the car (spec
- * 2026-11-18, issue #1722), the same two places and for the same reason: an
- * update queued on track and still waiting when the car reaches pit road is
- * dropped, never held for the exit. Default `() => null`, which never
- * refuses; `registerPitCrew` passes `PitCrewDeps.getLatestTelemetry`.
+ * `getLatestTelemetry` and `getPlayerInPitLane` silence it on pit road and
+ * out of the car (spec 2026-11-18, issue #1722; the pit-lane read since
+ * #1926), the same two places and for the same reason: an update queued on
+ * track and still waiting when the car reaches pit road is dropped, never
+ * held for the exit. Each defaults to `() => null`, which never refuses;
+ * `registerPitCrew` passes `PitCrewDeps.getLatestTelemetry` and
+ * `PitCrewDeps.getPlayerInPitLane`.
  */
 export function buildRaceStatusContract(
   getRaceFinishedFired: () => boolean,
   getLivePosition: LivePositionResolver = () => null,
   getUnderFullCourseCaution: UnderCautionResolver = () => false,
   getLatestTelemetry: LatestTelemetryResolver = () => null,
+  getPlayerInPitLane: PlayerInPitLaneResolver = () => null,
 ): ScenarioContract {
   return {
     id: "pit-crew.race-status",
@@ -297,7 +302,7 @@ export function buildRaceStatusContract(
         // On pit road or out of the car (issue #1722): the order is in flux
         // there. Refused here so the fire never enters the queue; the gate
         // asks again for an update queued on track.
-        if (playerOnPitRoadOrOutOfCar(getLatestTelemetry())) return false;
+        if (playerOnPitRoadOrOutOfCar(getLatestTelemetry(), getPlayerInPitLane())) return false;
 
         // …and an in lap, even one published after the car merged
         // (`lapEnteredPitRoad`): the cadence hit that lands on it is not said.
@@ -316,7 +321,7 @@ export function buildRaceStatusContract(
         return canAnnouncePosition();
       },
     },
-    speakGate: raceStatusSpeakGate(getUnderFullCourseCaution, getLatestTelemetry),
+    speakGate: raceStatusSpeakGate(getUnderFullCourseCaution, getLatestTelemetry, getPlayerInPitLane),
     // Ended at pit entry (issue #1722): see `POSITION_READOUT_ENDS_ON`.
     endsOn: POSITION_READOUT_ENDS_ON,
     channel: AudioChannel.Voice,

@@ -699,6 +699,7 @@ describe("the family readers", () => {
         getCautionGap: () => null,
         getSessionClass: () => classifySession("Race"),
         getLatestTelemetry: () => null,
+        getPlayerInPitLane: () => null,
       });
 
       expect(readCautionDebugState()).toEqual({ lastNamed: null, lastCatchUp: null });
@@ -725,6 +726,7 @@ describe("the family readers", () => {
       getCautionGap: () => ({ warranted: true }),
       getSessionClass: () => classifySession("Race"),
       getLatestTelemetry: () => null,
+      getPlayerInPitLane: () => null,
     });
     const catchUp = contracts.find((c) => c.id === "pit-crew.caution-catch-up");
 
