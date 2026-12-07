@@ -164,6 +164,7 @@
  */
 import type { SimEventName } from "@iracedeck/event-bus";
 import { Flags, hasFlag, isPreGreen, resolveClassNeighbors, type TelemetryData } from "@iracedeck/iracing-sdk";
+import { normalizePitLanePct, type PitLaneResolvedLandmark } from "@iracedeck/track-data";
 
 import type { CanonicalOrderSource } from "../race-order.js";
 import { createOvertakesState, type OvertakesState, type PitCycleState } from "../state.js";
@@ -212,8 +213,12 @@ export const OVERTAKES_EVENTS = [
   "position.pittedCarsPassed",
 ] as const satisfies readonly SimEventName[];
 
-/** One learned pit-lane landmark as the burst reads it: where it is, and whether it predates a track rebuild. */
-export type PitCycleLandmark = { readonly pct: number; readonly source: "current" | "previous" };
+/**
+ * One learned pit-lane landmark as the burst reads it: where it is, and whether
+ * it predates a track rebuild. The learner's own type, narrowed to what the
+ * burst reads, so a change to its shape reaches this reader too.
+ */
+export type PitCycleLandmark = Pick<PitLaneResolvedLandmark, "pct" | "source">;
 
 /**
  * The two pit-lane landmarks whose forward span holds every pitted car the
@@ -955,9 +960,9 @@ function inForwardSpan(pct: number, span: { start: number; end: number }): boole
   return forwardFraction(span.start, pct) <= forwardFraction(span.start, span.end);
 }
 
-/** The lap fraction driven forward from `from` to `to`, in [0, 1). */
+/** The lap fraction driven forward from `from` to `to`, in [0, 1): the learner's own wrap (`traffic-pit-exit.ts` reads it the same way). */
 function forwardFraction(from: number, to: number): number {
-  return (((to - from) % 1) + 1) % 1;
+  return normalizePitLanePct(to - from);
 }
 
 /**
