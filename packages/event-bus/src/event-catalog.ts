@@ -1631,6 +1631,38 @@ export type SimEventMap = {
     }
   >;
   /**
+   * The player's position has settled after a pit stop in a race (issue #1756).
+   * Published once per stop the car drove into its stall, a settle time after
+   * the car rejoined the circuit at the end of the pit exit lane.
+   * `previousPosition` is the position on the last tick on the circuit before
+   * the pit lane, `position` the position now; the class fields carry class
+   * position in a multi-class race. Published for a loss, a gain or no change
+   * alike: the event carries facts, and whether to speak is the consumer's.
+   * Never for a drive-through, an aborted pit entry or a tow or reset to the
+   * pits, never when a full-course caution was out during the stop, never
+   * pre-green. Positions are the canonical live order; class positions come
+   * from that same order.
+   *
+   * The settle time belongs to the emitting translator (iRacing's:
+   * `PIT_STOP_POSITION_SETTLE_MS` in
+   * `sim-events-iracing/src/diff/pit-stop-position.ts`).
+   */
+  "position.pitStopSettled": SimEvent<
+    "position.pitStopSettled",
+    {
+      /** Overall race position on the last tick on the circuit before the pit lane (1-based). */
+      previousPosition: number;
+      /** Overall race position once the order has settled after rejoining (1-based). */
+      position: number;
+      /** Class position before the pit lane, when class info is available. */
+      previousClassPosition?: number;
+      /** Class position once the order has settled after rejoining, when class info is available. */
+      classPosition?: number;
+      /** True iff the current session has more than one car class on track. */
+      isMultiClass?: boolean;
+    }
+  >;
+  /**
    * A RELEVANT gap development against a class-standings neighbor
    * (issue #933). Evaluated continuously — not at lap boundaries — from the
    * lap-scale gap rate: the gap against the gap at the same spot one lap

@@ -442,6 +442,13 @@ export const EVENT_TEMPLATES = [
     data: { places: 2, previousPosition: 8, position: 6, isMultiClass: false, lapsAfterThis: 14 },
   },
   {
+    name: "position.pitStopSettled",
+    description:
+      "The player's position has settled after a pit stop they drove into (issue #1756): the position on the " +
+      "last circuit tick before the pit lane and the position a settle time after rejoining",
+    data: { previousPosition: 5, position: 8, isMultiClass: false },
+  },
+  {
     name: "gap.trendChanged",
     description: `Relevant gap development — a contact projection entered the horizon, or a breakaway (issue #933). ${OVERTAKE_GATE_NOTE}`,
     data: {
