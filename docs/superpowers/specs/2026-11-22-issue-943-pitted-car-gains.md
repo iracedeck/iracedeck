@@ -34,7 +34,7 @@ A pure classifier, `classifyCrossing`, in a new module `diff/crossing-cause.ts`,
 
 - **`pit`**: either of these holds:
   - the car is in the world, not frozen, and its `CarIdxTrackSurface` this tick passes `isPitLaneSurface` (decision 8), meaning it is in the box or anywhere in the pit lane from the approach to the blend line;
-  - the car is out of the world (`NotInWorld`, a remote blink) and its last in-world surface passed `isPitLaneSurface`.
+  - the car is out of the world (`NotInWorld`, a remote blink), its last in-world surface passed `isPitLaneSurface`, and it was not already frozen when it was last in the world. A car towed to its box and then gone from the world is held at its crash-site anchor, so a crossing there stays a `retirement`.
 - **`retirement`**: the car is frozen in the self-managed order for any other reason (a tow or teleport freeze, a disconnect, a finisher), or it was released from the freeze on this tick (`positionJustReleased`, #697). A car towed to its box is frozen at its pre-tow anchor on the circuit. The player crosses it where it crashed, not at the pits, so it stays a retirement.
 - **`racing`**: anything else.
 
@@ -58,7 +58,7 @@ At confirmation, after the existing hold (`OVERTAKE_HOLD_MS`, 3 s), physical-gap
 
 `lastCalledPosition` (#597) moves only when something is published. When the burst is announced it moves to the burst's final position. A withheld gain or loss moves nothing. A burst given back to nothing is then a round trip, and a later return to the last announced position stays silent, as #597 intends.
 
-While a burst is open, the round-trip rule compares an ordinary gain or loss against the position the burst will announce — the last called position less the burst's net places, overall and in class — rather than the last called position itself, since the burst's places are already owed a line. A racing loss that gives back a place gained on a pitted car is therefore announced as an ordinary `overtake.lost`, and the burst's line follows when it closes; a burst a pit-cycle loss has netted to zero leaves the baseline at the last called position.
+While a burst will announce (its net places are at least one), the round-trip rule compares an ordinary gain or loss against the position the burst's withheld places imply: the last called position less the places the burst has withheld since the last publish, overall and in class. Places an ordinary publish has already spoken, since its live position includes them, are not subtracted again, and a burst at net zero or below leaves the baseline at the last called position. A racing loss that gives back a place gained on a pitted car is therefore announced as an ordinary `overtake.lost`, and the burst's line follows when it closes.
 
 `diffOvertakes` returns the crossings that this tick's confirmation consumed, with their direction and cause (`readonly ConsumedCrossing[]`, empty on a tick with no confirmation), as a value valid for that tick only. It runs as `let consumedCrossings: readonly ConsumedCrossing[] = []; steps.live("diffOvertakes", pending, () => { consumedCrossings = diffOvertakes(...); })`, so a throw hands on an empty list. `handleOrderSteps` hands that value to #942's diff when #942 lands (decision 10).
 
@@ -69,14 +69,14 @@ The first pit-cycle gain opens a **burst**. The burst records the overall and cl
 - every later pit-cycle gain adds its places (the effective delta the overtake event would have carried);
 - every pit-cycle loss subtracts its places.
 
-The burst closes on the first tick on which no pending gain is open and one of these holds:
+The burst closes on the first tick on which no pending gain or loss is open and one of these holds:
 
 - **Past the pit lane (preferred).** The pit-lane landmarks are known for this track, and the player's `LapDistPct` lies outside the forward span from `approachStart` to `blendEnd`.
   - The landmarks are `approachStart` and `blendEnd` from #1112's learner. They are handed to the diff as a value read through `resolvePitLaneLandmarks(self.pitLaneLearner)`, the same reader the traffic pit-exit detector uses.
   - A landmark kept from before a track rebuild (`source: "previous"`) does not count.
   - Every pitted car the player can pass sits inside that span, since its surface reads `AproachingPits` or `InPitStall` only there. Once the player is outside the span, the burst is complete.
 - **Quiet (fallback).** Without that landmark pair, `PIT_CYCLE_QUIET_MS` (10 s) have passed since the burst's last pit-cycle gain. Ten seconds covers the far ends of a long pit lane at racing speed. The landmark rule makes the call sooner wherever the pit lane is learned.
-- **Cap.** `PIT_CYCLE_MAX_OPEN_MS` (60 s) after the burst opened, whatever else holds, so a burst can never stay open indefinitely.
+- **Cap.** `PIT_CYCLE_MAX_OPEN_MS` (60 s) after the burst opened, whatever else holds, so a burst can never stay open indefinitely. If a gain or loss is still pending at the cap, the burst announces, and sets `lastCalledPosition`, from the settled position (that pending change's previous positions), not the live one.
 
 On close, a burst whose net places are at least one publishes `position.pittedCarsPassed` (decision 5) and sets `lastCalledPosition`. A burst that netted nothing closes silently.
 
