@@ -66,7 +66,7 @@
  * computes a class position: the starter set, the class screen and the slots
  * are all `diff/standings.ts`'s. `previousPosition` / `previousClassPosition`
  * are `startingSlot`'s `overall` / `class`; `position` / `classPosition` come
- * from this tick's order (`standingPosition`). A class field is omitted when
+ * from this tick's order (`playerLiveStanding`). A class field is omitted when
  * it is `0` (cannot be resolved), as `overtake.*` omit theirs.
  *
  * **The player unranked at the fire point.** Nothing fires while the live
@@ -110,7 +110,6 @@
  */
 import type { SimEventMap, SimEventName } from "@iracedeck/event-bus";
 import {
-  classPositionFromOrder,
   isPostRace,
   isPreGreen,
   resolveBindingLimit,
@@ -123,7 +122,7 @@ import { type ILogger, silentLogger } from "@iracedeck/logger";
 
 import { createStartSettledState, type StartSettledState } from "../state.js";
 import { TELEPORT_THRESHOLD } from "./race-finish.js";
-import { classScreenMiss, standingPosition, starterOrder, startingSlot } from "./standings.js";
+import { classScreenMiss, playerLiveStanding, starterOrder, startingSlot } from "./standings.js";
 import type { StartGridView } from "./start-grid.js";
 import type { EmitFn } from "./types.js";
 
@@ -218,18 +217,13 @@ function countPlaces(
 
   if (slot === null) return null;
 
-  // The player's class must be a class id to place them in it: the sim reads
-  // -1 for a car with no class, and projected on -1 the player would rank
-  // first among the cars sharing it (overtakes.ts reads it the same way).
-  const playerClass = carClasses?.[playerCarIdx];
-  const playerClassKnown = typeof playerClass === "number" && Number.isInteger(playerClass) && playerClass >= 0;
-  const playerLive = canonicalPositions[playerCarIdx] ?? 0;
-  const effective =
-    isMultiClass && !playerClassKnown
-      ? 0
-      : standingPosition(canonicalPositions, carClasses, playerCarIdx, isMultiClass);
+  // An unknown player class never places them in class (`playerClassPosition`),
+  // which in a multi-class race leaves them unranked: the class screen would
+  // otherwise drop every car and read as a held position.
+  const live = playerLiveStanding(canonicalPositions, carClasses, playerCarIdx, isMultiClass);
+  const playerLive = live.overall;
 
-  if (playerLive <= 0 || effective <= 0) return null;
+  if (playerLive <= 0 || live.effective <= 0) return null;
 
   const grid = starterOrder(view);
   const playerGrid = grid[playerCarIdx] ?? 0;
@@ -251,7 +245,7 @@ function countPlaces(
     else if (gridRank > playerGrid && liveRank < playerLive) lost++;
   }
 
-  const classPosition = playerClassKnown ? classPositionFromOrder(canonicalPositions, carClasses, playerCarIdx) : 0;
+  const classPosition = live.class;
   const data: SimEventMap["position.startSettled"]["data"] = {
     places: gained - lost,
     previousPosition: slot.overall,

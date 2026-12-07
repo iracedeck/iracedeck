@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import {
   classScreenMiss,
   lapProgress,
+  playerClassPosition,
+  playerLiveStanding,
   type PlayerStanding,
   resolvePlayerStanding,
   resolveStanding,
@@ -448,5 +450,51 @@ describe("startingSlot", () => {
     const noPlayerClass = [undefined, ...CLASSES.slice(1)] as unknown as number[];
 
     expect(startingSlot(view([2]), noPlayerClass, PLAYER)).toEqual({ overall: 4, class: 0 });
+  });
+});
+
+describe("playerClassPosition", () => {
+  // Overall ranks by carIdx: player (0) P3, carIdx 1 P1, carIdx 2 P2.
+  const order = [3, 1, 2];
+
+  it("projects the order into the player's class when the class is a class id", () => {
+    // carIdx 2 shares the player's class and is ahead of them.
+    expect(playerClassPosition(order, [100, 200, 100], PLAYER)).toBe(2);
+  });
+
+  it.each([
+    ["the sim's -1 for no class", [-1, 200, -1]],
+    ["a fractional class", [1.5, 200, 100]],
+    ["no entry for the player", [undefined as unknown as number, 200, 100]],
+  ])("reads 0 for %s", (_label, classes) => {
+    expect(playerClassPosition(order, classes, PLAYER)).toBe(0);
+  });
+
+  it("reads 0 when CarIdxClass is missing", () => {
+    expect(playerClassPosition(order, undefined, PLAYER)).toBe(0);
+  });
+});
+
+describe("playerLiveStanding", () => {
+  const order = [3, 1, 2];
+  const classes = [100, 200, 100];
+
+  it("is the overall rank in a single-class race, the class position beside it", () => {
+    expect(playerLiveStanding(order, classes, PLAYER, false)).toEqual({ overall: 3, class: 2, effective: 3 });
+  });
+
+  it("is the class position in a multi-class race", () => {
+    expect(playerLiveStanding(order, classes, PLAYER, true)).toEqual({ overall: 3, class: 2, effective: 2 });
+  });
+
+  it("never places the player in a class they have no id for", () => {
+    expect(playerLiveStanding(order, [-1, 200, 100], PLAYER, true)).toEqual({ overall: 3, class: 0, effective: 0 });
+    // The raw projection ranks the player first among the cars on -1, a false class P1.
+    expect(standingPosition(order, [-1, 200, 100], PLAYER, true)).toBe(1);
+  });
+
+  it("reads 0 for an unranked or unknown player", () => {
+    expect(playerLiveStanding([0, 1, 2], classes, PLAYER, false)).toEqual({ overall: 0, class: 0, effective: 0 });
+    expect(playerLiveStanding(order, classes, -1, false)).toEqual({ overall: 0, class: 0, effective: 0 });
   });
 });

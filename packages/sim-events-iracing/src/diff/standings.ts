@@ -205,6 +205,69 @@ export function resolveStanding(
 }
 
 /**
+ * The start grid restricted to its starters (issue #1758): the grid's ranks,
+ * by carIdx, with every car that did not take the start read as `0`, so a
+ * no-show or a pit-lane starter is not in it. The order the field leaves from;
+ * {@link startingSlot} counts in it, and the overtake seed hands it to the
+ * retirement classifier as the order before the first racing tick.
+ *
+ * @param view - The start-grid step's view this tick (`diff/start-grid.ts`)
+ * @returns A new array, ranks may have holes
+ */
+export function starterOrder(view: StartGridView): number[] {
+  return view.grid.map((rank, carIdx) => (view.starters[carIdx] === true ? rank : 0));
+}
+
+/**
+ * The player's class position in an order (issues #1758, #1924): the class
+ * projection (`classPositionFromOrder`) when the player's class is a class
+ * id, `0` when it is not. The sim reads `-1` for a car with no class (the
+ * pace car, `traffic-arrival.ts`), and projected on `-1` the player would
+ * rank first among the cars sharing it, a class P1 with nothing done;
+ * `CarIdxClass` missing, or without an entry for the player, reads `0` too.
+ * The one statement of that guard: overtakes, the start-settled diff and
+ * {@link startingSlot} all place the player in class through it.
+ *
+ * @param order - 1-based ranks indexed by carIdx (`0` unranked): the canonical order, or the start grid's starters
+ * @param carClasses - `CarIdxClass`
+ * @returns The class position, or `0` when it cannot be derived
+ */
+export function playerClassPosition(
+  order: readonly number[],
+  carClasses: number[] | undefined,
+  playerCarIdx: number,
+): number {
+  const playerClass = carClasses?.[playerCarIdx];
+  const classKnown = typeof playerClass === "number" && Number.isInteger(playerClass) && playerClass >= 0;
+
+  return classKnown ? classPositionFromOrder(order, carClasses, playerCarIdx) : 0;
+}
+
+/**
+ * The player's place in this tick's canonical order (issue #1924): the overall
+ * rank, the class position ({@link playerClassPosition}, so an unknown class
+ * reads `0`), and the effective one a position is detected and counted in,
+ * the class position in a multi-class race and the overall rank otherwise.
+ * Unlike {@link standingPosition} it never places the player in a class they
+ * have no id for.
+ *
+ * @param positions - The canonical order, 1-based ranks indexed by carIdx (`0` unranked)
+ * @param carClasses - `CarIdxClass`
+ * @returns Each position, `0` when it cannot be resolved
+ */
+export function playerLiveStanding(
+  positions: readonly number[],
+  carClasses: number[] | undefined,
+  playerCarIdx: number,
+  isMultiClass: boolean,
+): { overall: number; class: number; effective: number } {
+  const overall = playerCarIdx >= 0 ? (positions[playerCarIdx] ?? 0) : 0;
+  const cls = playerClassPosition(positions, carClasses, playerCarIdx);
+
+  return { overall, class: cls, effective: isMultiClass ? cls : overall };
+}
+
+/**
  * The player's starting slot (issue #1758): where they start among the cars
  * that take the start, overall and in their class.
  *
@@ -227,20 +290,6 @@ export function resolveStanding(
  * @param carClasses - `CarIdxClass`
  * @returns The slot, or `null` when there is no view or the player is not a starter
  */
-/**
- * The start grid restricted to its starters (issue #1758): the grid's ranks,
- * by carIdx, with every car that did not take the start read as `0`, so a
- * no-show or a pit-lane starter is not in it. The order the field leaves from;
- * {@link startingSlot} counts in it, and the overtake seed hands it to the
- * retirement classifier as the order before the first racing tick.
- *
- * @param view - The start-grid step's view this tick (`diff/start-grid.ts`)
- * @returns A new array, ranks may have holes
- */
-export function starterOrder(view: StartGridView): number[] {
-  return view.grid.map((rank, carIdx) => (view.starters[carIdx] === true ? rank : 0));
-}
-
 export function startingSlot(
   view: StartGridView | null,
   carClasses: number[] | undefined,
@@ -254,8 +303,5 @@ export function startingSlot(
 
   for (const rank of starterGrid) if (rank > 0 && rank < playerRank) ahead++;
 
-  const playerClass = carClasses?.[playerCarIdx];
-  const classKnown = typeof playerClass === "number" && Number.isInteger(playerClass) && playerClass >= 0;
-
-  return { overall: ahead + 1, class: classKnown ? classPositionFromOrder(starterGrid, carClasses, playerCarIdx) : 0 };
+  return { overall: ahead + 1, class: playerClassPosition(starterGrid, carClasses, playerCarIdx) };
 }
