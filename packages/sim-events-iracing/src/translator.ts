@@ -4658,7 +4658,7 @@ function handleOrderSteps(
       stallVisit,
       canonicalPositions,
       isRaceSession,
-      isMultiClass === true,
+      isMultiClass,
       playerCarIdx,
       now,
       emit,

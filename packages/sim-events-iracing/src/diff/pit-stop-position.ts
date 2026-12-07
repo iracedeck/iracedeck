@@ -63,7 +63,8 @@
  * pit-road edge by a tick (#1201) and a car can appear in the approach zone
  * straight out of the garage. A car moving on the circuit or in the pit lane
  * only glanced at a replay, and the window continues. A missing `Speed` never
- * reads as standing still (#574). The wipe also recreates the stall-visit
+ * reads as standing still (#574), nor as moving: the window continues but
+ * marks nothing, so the stall it reaches next reads as no drive-in. The wipe also recreates the stall-visit
  * latch, so a window that comes back still moving in the pit lane before its
  * stop marks itself (`stallAfterReplay`) and latches `stopped` on
  * `PlayerCarInPitStall` alone: it saw the car drive down the lane, and a
@@ -100,7 +101,10 @@
  * does not close an open window as a pre-green tick would, nor take the
  * reading: a reading due on one waits for the next valid tick, so the
  * published position never comes from a settling order. An open window
- * otherwise runs through it as on any tick.
+ * otherwise runs through it as on any tick. A reading due while session info
+ * cannot say whether the race is multi-class (`isMultiClass` `null`) waits
+ * the same way, so the payload never names the overall projection for a
+ * multi-class race.
  *
  * **The hold** is the return value: true from the opening tick to the closing
  * tick, both included, for every window, stopped or not. While it is true the
@@ -160,11 +164,25 @@ type CloseReason =
  */
 const PLACED_AT_REST_SPEED_MPS = 0.5;
 
-/** The car stands still; a missing `Speed` never does, so absent telemetry cannot abandon a window (#574). */
-function standsStill(telemetry: TelemetryData): boolean {
+/** This tick's `Speed`, or `null` when the sim gave none to read. */
+function speedOf(telemetry: TelemetryData): number | null {
   const speed = telemetry.Speed;
 
-  return typeof speed === "number" && Number.isFinite(speed) && Math.abs(speed) <= PLACED_AT_REST_SPEED_MPS;
+  return typeof speed === "number" && Number.isFinite(speed) ? Math.abs(speed) : null;
+}
+
+/** The car stands still; a missing `Speed` never does, so absent telemetry cannot abandon a window (#574). */
+function standsStill(telemetry: TelemetryData): boolean {
+  const speed = speedOf(telemetry);
+
+  return speed !== null && speed <= PLACED_AT_REST_SPEED_MPS;
+}
+
+/** The car moves; a missing `Speed` never does, so absent telemetry cannot stand in for a drive down the lane. */
+function moves(telemetry: TelemetryData): boolean {
+  const speed = speedOf(telemetry);
+
+  return speed !== null && speed > PLACED_AT_REST_SPEED_MPS;
 }
 
 /** A full-course caution: the overtake diff's full-course bits, without the local yellows. */
@@ -218,7 +236,7 @@ function closeReasonOf(
  * @param stallVisit - This tick's stall visit (`updateStallVisit`, `diff/stall-visit.ts`), `null` when that step threw: nothing is latched then
  * @param canonicalPositions - This tick's canonical order (`race-positions.md`), 1-based ranks by carIdx
  * @param isRaceSession - Whether the session is a race; outside one the slice is cleared and nothing opens
- * @param isMultiClass - Whether the race has more than one class; carried on the payload
+ * @param isMultiClass - Whether the race has more than one class, carried on the payload; `null` when session info cannot say, and a reading then waits
  * @param playerCarIdx - The player's car index
  * @param now - The translator's tick clock (ms)
  * @param logger - The translator's `PitStopPosition` scope
@@ -230,7 +248,7 @@ export function diffPitStopPosition(
   stallVisit: StallVisit | null,
   canonicalPositions: readonly number[],
   isRaceSession: boolean,
-  isMultiClass: boolean,
+  isMultiClass: boolean | null,
   playerCarIdx: number,
   now: number,
   emit: EmitFn<(typeof PIT_STOP_POSITION_EVENTS)[number]>,
@@ -248,7 +266,7 @@ export function diffPitStopPosition(
 
   const invalid = telemetry.SessionState === SessionState.Invalid;
   const racingTick = !invalid && !isPreGreen(telemetry) && isOnRacingSurface(telemetry);
-  const standing = playerLiveStanding(canonicalPositions, telemetry.CarIdxClass, playerCarIdx, isMultiClass);
+  const standing = playerLiveStanding(canonicalPositions, telemetry.CarIdxClass, playerCarIdx, isMultiClass === true);
   const next: PitStopPositionState = { ...slice, firstTickAfterReplay: false };
 
   // An `Invalid` tick claims nothing: it neither is nor breaks a run of racing
@@ -294,7 +312,9 @@ export function diffPitStopPosition(
   // Back from a replay stretch still moving in the pit lane before the stop:
   // the wipe recreated the stall-visit latch, so the stall reached next reads
   // as no drive-in although this window saw the car drive down the lane to it.
-  if (slice.firstTickAfterReplay && !next.stopped && playerInPitLane(telemetry)) next.stallAfterReplay = true;
+  if (slice.firstTickAfterReplay && !next.stopped && playerInPitLane(telemetry) && moves(telemetry)) {
+    next.stallAfterReplay = true;
+  }
 
   if (stallVisit?.driveIn === true || (next.stallAfterReplay && telemetry.PlayerCarInPitStall === true)) {
     next.stopped = true;
@@ -320,7 +340,12 @@ export function diffPitStopPosition(
     logger.debug("rejoined the circuit after a stop");
   }
 
-  if (!invalid && next.rejoinedAt !== null && now - next.rejoinedAt >= PIT_STOP_POSITION_SETTLE_MS) {
+  if (
+    !invalid &&
+    isMultiClass !== null &&
+    next.rejoinedAt !== null &&
+    now - next.rejoinedAt >= PIT_STOP_POSITION_SETTLE_MS
+  ) {
     const entry = { overall: next.entryPosition, class: next.entryClassPosition };
 
     if (entry.overall <= 0 || standing.overall <= 0) {

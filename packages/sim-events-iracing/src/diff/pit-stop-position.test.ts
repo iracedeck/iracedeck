@@ -80,7 +80,8 @@ type StepOptions = {
   /** This tick's stall visit; defaults to {@link visitAt}. `null` = its step threw. */
   visit?: StallVisit | null;
   isRaceSession?: boolean;
-  isMultiClass?: boolean;
+  /** `null` = session info could not say; defaults to `false`. */
+  isMultiClass?: boolean | null;
 };
 
 /** One driven race: the slice, the clock, what each tick returned and published. */
@@ -101,7 +102,7 @@ class Race {
       options.visit === undefined ? visitAt(place) : options.visit,
       options.positions ?? order(this.position),
       options.isRaceSession ?? true,
-      options.isMultiClass ?? false,
+      options.isMultiClass === undefined ? false : options.isMultiClass,
       PLAYER,
       this.now,
       (event) => this.events.push({ tick: tickIndex, event, inPitLane: playerInPitLane(t) }),
@@ -594,6 +595,19 @@ describe("diffPitStopPosition: the session", () => {
     expect(race.published).toEqual([{ previousPosition: 5, position: 8, isMultiClass: false }]);
   });
 
+  it("takes no reading while session info cannot say whether the race is multi-class: it waits for an answer", () => {
+    const race = new Race();
+
+    driveStopToBlendLine(race, 8);
+    race.run(SETTLE_TICKS - 1, "circuit");
+    expect(race.step("circuit", { isMultiClass: null })).toBe(true);
+    expect(race.events).toEqual([]);
+    expect(race.slice.open).toBe(true);
+    race.step("circuit", { isMultiClass: false });
+
+    expect(race.published).toEqual([{ previousPosition: 5, position: 8, isMultiClass: false }]);
+  });
+
   it("closes with no event when the canonical order does not rank the player at the reading", () => {
     const race = new Race();
 
@@ -704,7 +718,7 @@ describe("diffPitStopPosition: the first live tick after a replay stretch (the g
 
     // Back on pit road, still rolling to the box; the stall visit was wiped,
     // so the stop it reaches reads as no drive-in.
-    race.run(2, "pitRoad", { visit: { driveIn: false, departed: false } });
+    race.run(2, "pitRoad", { visit: { driveIn: false, departed: false } }, { Speed: 14 });
     race.run(4, "stall", { visit: { driveIn: false, departed: false } });
     race.run(2, "pitRoad");
     race.run(2, "exit");
@@ -777,6 +791,25 @@ describe("diffPitStopPosition: the first live tick after a replay stretch (the g
     race.run(SETTLE_TICKS + 1, "circuit");
 
     expect(race.published).toEqual([{ previousPosition: 5, position: 8, isMultiClass: false }]);
+  });
+
+  it("never reads a missing Speed as a drive down the lane: the stall reached next is no stop", () => {
+    const race = new Race();
+    const noDriveIn = { visit: { driveIn: false, departed: false } };
+
+    race.run(3, "circuit");
+    race.run(2, "approach");
+    replayStretch(race);
+    race.step("approach", noDriveIn);
+    expect(race.slice.open).toBe(true);
+    expect(race.slice.stallAfterReplay).toBe(false);
+    race.run(3, "stall", noDriveIn);
+    race.run(2, "pitRoad");
+    race.run(2, "exit");
+    race.position = 8;
+    race.run(SETTLE_TICKS + 1, "circuit");
+
+    expect(race.events).toEqual([]);
   });
 
   it("never reads a missing or non-finite Speed as standing still (#574)", () => {
