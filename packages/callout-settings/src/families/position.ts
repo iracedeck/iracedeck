@@ -16,5 +16,15 @@ export const POSITION_CALLOUTS = defineCalloutFamily({
      * without cutting an in-flight clip. Canonical id↔key mapping in this family.
      */
     change: { key: "calloutEnabledPositionChange", label: "Position changed" },
+    /**
+     * Opt-in for the places-lost-in-a-pit-stop line (issue #1756): about ten
+     * seconds after the player rejoins the circuit from a stop the car drove
+     * into, the engineer says the stop cost places, then the current
+     * position. Races only; silent when the stop lost nothing. Ships on (no
+     * `default`). Switching it off silences the line only: the translator still
+     * holds the overtake calls through the stop, so its places are never
+     * announced as overtakes.
+     */
+    "pit-stop-lost": { key: "calloutEnabledPositionPitStopLost", label: "Places lost in a pit stop" },
   },
 });
