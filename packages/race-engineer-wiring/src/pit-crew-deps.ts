@@ -174,6 +174,9 @@ export function buildPitCrewDeps(
     // Whether the player's own last lap has started (#1702), which the fuel
     // contracts ask again when a queued count reaches the radio.
     getPlayerFinalLapStarted: () => sim.isPlayerFinalLapStarted(),
+    // Whether the player is in the pit lane (#1926), the translator's one rule
+    // for it, which every position line's pit-road check asks.
+    getPlayerInPitLane: () => sim.isPlayerInPitLane(),
     // The rejoin warnings' development flag (#1113), fixed for the run.
     getTrafficRejoinAvailable: () => trafficRejoin,
   };

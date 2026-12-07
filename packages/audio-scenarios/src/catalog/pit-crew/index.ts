@@ -1131,6 +1131,15 @@ export type PitCrewDeps = {
   // translator, or while the session cannot be read and its chequered flag is
   // not out; the gate admits on it.
   getPlayerFinalLapStarted?: () => boolean | null;
+  // Whether the player's car is in the pit lane on the latest tick (#1926):
+  // the translator's one rule for it (`OnPitRoad`, or the stall or approach
+  // lane surface), which the pit-road check every position line asks
+  // (`playerOnPitRoadOrOutOfCar`: the caution's position call, the position
+  // change, the two overtake readouts and the race status) reads in place of
+  // raw track-surface values. Default `() => null`, the translator's own
+  // answer before its first tick or with no translator, which the check
+  // reads as not in the pit lane, as it read missing telemetry before.
+  getPlayerInPitLane?: () => boolean | null;
   // The sector comparison (#1572): the track's sector count and, for the
   // player and the class leader, the car ahead and the car behind, each car's
   // recorded laps with their sector times, its number and its live gap.
@@ -1198,6 +1207,7 @@ const DEFAULT_DEPS: Readonly<ResolvedPitCrewDeps> = {
   getStandingStart: () => false,
   getDamageRepairNeeded: () => null,
   getPlayerFinalLapStarted: () => null,
+  getPlayerInPitLane: () => null,
   getSectorComparison: () => null,
   getTrafficRejoinAvailable: () => false,
 };
