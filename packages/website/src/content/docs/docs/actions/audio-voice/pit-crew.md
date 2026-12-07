@@ -503,7 +503,7 @@ When a pit stop costs you places in a race, the Race Engineer tells you once you
 
 The count covers the whole stop: from your last moment on the racing line before the pit lane to the call itself, so cars that pass you as you brake into the pit lane, while you're in your box and while you merge back onto the track all count. The position is read live when the line is spoken, like every *"We're currently P[n]"* line. In a multi-class race it is your class position, and a car of another class passing you changes nothing. A stop-and-go penalty, served in your box, counts like any other stop.
 
-From the moment you turn into the pit lane until that call, the [overtake](#overtakes-gained--lost-during-a-race) callouts stay quiet, so a car that passes you in the merge gets no *"Come on…"* line of its own: it is one of the places the stop cost. That stays true with this call switched off. If the [exit readback](#pit-service-readback) or the [tire wear report](#tire-wear-report) is still waiting to be said, it comes first. Like the overtake readout, this call keeps the per-lap and every-3-laps position updates from repeating your position straight after it.
+From the moment you turn into the pit lane until that call, the [overtake](#overtakes-gained--lost-during-a-race) callouts stay quiet, so a car that passes you in the merge gets no *"Come on…"* line of its own: it is one of the places the stop cost. That stays true with this call switched off. If the [exit readback](#pit-service-readback) or the [tire wear report](#tire-wear-report) is still waiting to be said, it comes first. Like the other position calls, it holds the next twenty seconds: a pass straight after it can still get its reaction, but not a second position call.
 
 There is no call when:
 
