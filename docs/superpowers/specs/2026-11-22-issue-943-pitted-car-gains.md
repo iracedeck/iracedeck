@@ -58,6 +58,8 @@ At confirmation, after the existing hold (`OVERTAKE_HOLD_MS`, 3 s), physical-gap
 
 `lastCalledPosition` (#597) moves only when something is published. When the burst is announced it moves to the burst's final position. A withheld gain or loss moves nothing. A burst given back to nothing is then a round trip, and a later return to the last announced position stays silent, as #597 intends.
 
+While a burst is open, the round-trip rule compares an ordinary gain or loss against the position the burst will announce — the last called position less the burst's net places, overall and in class — rather than the last called position itself, since the burst's places are already owed a line. A racing loss that gives back a place gained on a pitted car is therefore announced as an ordinary `overtake.lost`, and the burst's line follows when it closes; a burst a pit-cycle loss has netted to zero leaves the baseline at the last called position.
+
 `diffOvertakes` returns the crossings that this tick's confirmation consumed, with their direction and cause (`readonly ConsumedCrossing[]`, empty on a tick with no confirmation), as a value valid for that tick only. It runs as `let consumedCrossings: readonly ConsumedCrossing[] = []; steps.live("diffOvertakes", pending, () => { consumedCrossings = diffOvertakes(...); })`, so a throw hands on an empty list. `handleOrderSteps` hands that value to #942's diff when #942 lands (decision 10).
 
 ### 3. One burst per pass of the pits, closed once the player is past the pit lane
