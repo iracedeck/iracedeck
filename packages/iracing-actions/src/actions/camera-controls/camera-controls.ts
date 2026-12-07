@@ -1331,6 +1331,8 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     }
 
     await this.migrateSettings(ev);
+    // Read before the profile-list write below: it changes only
+    // `_deviceProfiles`, which this handler never reads (#1794).
     const settings = this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
     this.activeContexts.set(ev.action.id, settings);
     await this.pushDeviceProfiles(ev);
@@ -1419,6 +1421,8 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     }
 
     await this.migrateSettings(ev);
+    // Read before the profile-list write below: it changes only
+    // `_deviceProfiles`, which this handler never reads (#1794).
     const settings = this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
     this.activeContexts.set(ev.action.id, settings);
 

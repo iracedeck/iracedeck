@@ -1974,7 +1974,7 @@ describe("RaceAdmin", () => {
       // Brand-new button — addedWithVersion is missing on first appear, so we
       // fall through to the schema default ("type-in-chat") without writing.
       // (Note: base-action's own onWillAppear may persist addedWithVersion, but
-      // race-admin's persistMigratedSettings does not.)
+      // race-admin's migrateSettings does not.)
       const action = new RaceAdmin();
       const ev = makeWillAppearEvent({ mode: "yellow" });
 

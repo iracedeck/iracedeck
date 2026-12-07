@@ -341,7 +341,9 @@ export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
     await this.migrateSettings(ev, unstampedLegacy);
     // The record, read through the backfill too: while that write is parked
     // behind newer settings the record lacks it, and `parseSettings` cannot
-    // tell an unstamped legacy key from a new one.
+    // tell an unstamped legacy key from a new one. Read before the profile-list
+    // write below: it changes only `_deviceProfiles`, which this handler never
+    // reads (#1794).
     const record = this.getContextSettings(ev.action.id) ?? ev.payload.settings;
     const settings = this.parseSettings(unstampedLegacy ? migrateUnstampedLegacyKey(record).migrated : record);
     this.activeContexts.set(ev.action.id, settings);
@@ -382,6 +384,8 @@ export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
   override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<RaceAdminSettings>): Promise<void> {
     await super.onDidReceiveSettings(ev);
     await this.migrateSettings(ev);
+    // Read before the profile-list write below: it changes only
+    // `_deviceProfiles`, which this handler never reads (#1794).
     const settings = this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
     this.activeContexts.set(ev.action.id, settings);
     this.rememberContext(ev, settings);
