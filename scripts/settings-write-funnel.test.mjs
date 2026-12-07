@@ -54,24 +54,6 @@ const ROOT = path.resolve(import.meta.dirname, "..");
  * last deletes the list.
  */
 const PENDING_1794 = Object.freeze({
-  "packages/iracing-actions/src/actions/audio-controls/audio-controls.ts": 1,
-  "packages/iracing-actions/src/actions/camera-editor-adjustments/camera-editor-adjustments.ts": 1,
-  "packages/iracing-actions/src/actions/chat/chat.ts": 1,
-  "packages/iracing-actions/src/actions/cockpit-misc/cockpit-misc.ts": 1,
-  "packages/iracing-actions/src/actions/force-feedback/force-feedback.ts": 2,
-  "packages/iracing-actions/src/actions/fuel-service/fuel-service.ts": 1,
-  "packages/iracing-actions/src/actions/media-capture/media-capture.ts": 1,
-  "packages/iracing-actions/src/actions/pit-quick-actions/pit-quick-actions.ts": 1,
-  "packages/iracing-actions/src/actions/setup-brakes/setup-brakes.ts": 2,
-  "packages/iracing-actions/src/actions/setup-chassis/setup-chassis.ts": 2,
-  "packages/iracing-actions/src/actions/setup-engine/setup-engine.ts": 2,
-  "packages/iracing-actions/src/actions/setup-fuel/setup-fuel.ts": 2,
-  "packages/iracing-actions/src/actions/setup-hybrid/setup-hybrid.ts": 2,
-  "packages/iracing-actions/src/actions/setup-traction/setup-traction.ts": 2,
-  "packages/iracing-actions/src/actions/telemetry-control/telemetry-control.ts": 1,
-  "packages/iracing-actions/src/actions/tire-service/tire-service.ts": 1,
-  "packages/iracing-actions/src/actions/view-adjustment/view-adjustment.ts": 1,
-  "packages/iracing-actions/src/shared/adjust-styles.ts": 1,
 });
 
 /**
