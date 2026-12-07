@@ -47,11 +47,11 @@ import {
 const ROOT = path.resolve(import.meta.dirname, "..");
 
 /**
- * Every `setSettings` use outside the funnel on WI 1's base (#1927), as file →
- * number of uses: 28 in 20 files of `packages/iracing-actions/src`, the
- * inventory in the spec's *Context*. It may only shrink. WI 3 (#1929) has
- * removed `shared/dial-persist.ts`, leaving 27 in 19; WI 2 removes the rest;
- * whichever merges last deletes the list.
+ * Every `setSettings` use still outside the funnel, as file → number of uses.
+ * On WI 1's base (#1927) it held 28 in 20 files of `packages/iracing-actions/src`,
+ * the inventory in the spec's *Context*; it may only shrink. WI 2 removes every
+ * entry but `shared/dial-persist.ts`; WI 3 removes that one; whichever merges
+ * last deletes the list.
  */
 const PENDING_1794 = Object.freeze({
   "packages/iracing-actions/src/actions/audio-controls/audio-controls.ts": 1,
@@ -62,7 +62,6 @@ const PENDING_1794 = Object.freeze({
   "packages/iracing-actions/src/actions/fuel-service/fuel-service.ts": 1,
   "packages/iracing-actions/src/actions/media-capture/media-capture.ts": 1,
   "packages/iracing-actions/src/actions/pit-quick-actions/pit-quick-actions.ts": 1,
-  "packages/iracing-actions/src/actions/setup-aero/setup-aero.ts": 2,
   "packages/iracing-actions/src/actions/setup-brakes/setup-brakes.ts": 2,
   "packages/iracing-actions/src/actions/setup-chassis/setup-chassis.ts": 2,
   "packages/iracing-actions/src/actions/setup-engine/setup-engine.ts": 2,
