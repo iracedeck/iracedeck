@@ -3326,6 +3326,37 @@ describe("diffOvertakes — ordinary changes while a burst is open (#943, #597)"
     ]);
   });
 
+  it('announces a second real pass inside a burst: P10 said, burst +1, "Nice pass, P8", then P7', () => {
+    // Twelve cars: the player (0) P10 behind cars 1 to 9.
+    const behind = (ahead: number): number[] => [
+      ...Array.from({ length: ahead }, (_, i) => i + 1),
+      PLAYER_IDX,
+      ...Array.from({ length: 11 - ahead }, (_, i) => ahead + i + 1),
+    ];
+    const race = pitCycleRace(behind(9), { classes: new Array<number>(12).fill(CLASS_A) });
+
+    // Past car 9 in its stall: P9, withheld in the burst.
+    race.at(behind(8), PASS_AT, { stall: [9] });
+    race.at(behind(8), CONFIRM_AT, { stall: [9] });
+
+    expect(race.events).toEqual([]);
+    expect(race.state.pitCycle.burst?.places).toBe(1);
+
+    // Car 8, racing: "Nice pass", P8.
+    race.at(behind(7), 5000, { stall: [9] });
+    race.at(behind(7), 5000 + OVERTAKE_HOLD_MS, { stall: [9] });
+
+    expect(race.events.map((e) => e.event)).toEqual(["overtake.completed"]);
+    expect(race.events[0]?.data).toMatchObject({ position: 8, previousPosition: 9 });
+
+    // Car 7, racing: P7 is a place up on the P8 just said, and is announced.
+    race.at(behind(6), 9000, { stall: [9] });
+    race.at(behind(6), 9000 + OVERTAKE_HOLD_MS, { stall: [9] });
+
+    expect(race.events.map((e) => e.event)).toEqual(["overtake.completed", "overtake.completed"]);
+    expect(race.events[1]?.data).toMatchObject({ position: 7, previousPosition: 8 });
+  });
+
   it("measures a racing pass back from a loss said while the burst is open from that loss's position", () => {
     // P4 said; the burst holds the gain to P3.
     const race = raceWithOpenBurst();
