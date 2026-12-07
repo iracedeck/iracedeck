@@ -145,13 +145,14 @@
  *
  * While a burst is open, the round-trip rule (#597) measures an ordinary gain
  * or loss from the position the burst will announce, `lastCalledPosition`
- * less the burst's net places ({@link roundTripBaseline}), not from the last
- * position said: with P8 said and a pit-cycle gain to P7 in the burst, a
- * racing car back past to P8 is published as `overtake.lost` (and moves
- * `lastCalledPosition` as usual), and the burst still publishes its own
- * places when it closes. A burst netted back to zero leaves that position
- * equal to the last one said, so the rule is then unchanged, as it is with
- * no burst open.
+ * less the burst's places counted since it was said ({@link roundTripBaseline}),
+ * not from the last position said: with P8 said and a pit-cycle gain to P7 in
+ * the burst, a racing car back past to P8 is published as `overtake.lost`
+ * (and moves `lastCalledPosition` as usual), and the burst still publishes
+ * its own places when it closes. That publish said the live position, so the
+ * places before it are no longer owed; a burst netted to zero or below
+ * announces nothing, so the rule is then unchanged, as it is with no burst
+ * open.
  *
  * `lastCalledPosition` moves only on a publish, the burst's included. Pit
  * road, a caution, the time before the green and every reset drop the

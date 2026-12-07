@@ -1700,11 +1700,11 @@ export type SimEventMap = {
       places: number;
       /** Overall race position before the first of these gains (1-based). */
       previousPosition: number;
-      /** Overall race position now (1-based). */
+      /** Overall race position when published, a change still in its hold left out (1-based). */
       position: number;
       /** Class position before the first of these gains, when class info is available. */
       previousClassPosition?: number;
-      /** Class position now, when class info is available. */
+      /** Class position when published, as `position`, when class info is available. */
       classPosition?: number;
       /** True iff the current session has more than one car class on track. */
       isMultiClass?: boolean;
