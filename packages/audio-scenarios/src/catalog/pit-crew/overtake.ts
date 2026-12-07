@@ -388,7 +388,7 @@ export function buildOvertakePittedCarsContract(
       },
     },
     speakGate: buildPositionReadoutSpeakGate(getLatestTelemetry, getPlayerInPitLane, {
-      description: `${POSITION_READOUT_PIT_ROAD_CLAUSE}, the race is not finished and no full-course caution is out; it never waits on another position readout, and the readouts in the next twenty seconds defer to it.`,
+      description: `${POSITION_READOUT_PIT_ROAD_CLAUSE}, the race is not over and no full-course caution is out; it never waits on another position readout, and readouts in the next twenty seconds defer to it.`,
       refuses: () => getRaceFinishedFired() || getUnderFullCourseCaution(),
       window: () => "stamp",
     }),
