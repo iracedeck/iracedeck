@@ -1444,8 +1444,9 @@ describe("TireService", () => {
 
 // ── Settings writes onto the newest record (#1928) ──────────────────
 //
-// #1794 WI 2: the action -> mode rename goes through `migrationUpdate` and the
-// `tires` / `toggleMode` defaults through `seedSettings`, each decided on the
+// #1794 WI 2: the action -> mode rename goes through `migrationUpdate`, an
+// unstamped key's `toggleMode` rides the stamp's write (`firstAppearanceUpdate`)
+// and the other defaults go through `seedSettings`, each decided on the
 // delivered payload and applied onto the newest record, and the action reads
 // the record after its writes. Each race runs over a host whose sends settle
 // at once and one whose sends settle only when released (the Mirabox and

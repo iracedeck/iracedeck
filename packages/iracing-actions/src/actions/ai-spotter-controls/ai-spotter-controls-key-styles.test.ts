@@ -238,9 +238,9 @@ describe("hold to repeat", () => {
   });
 });
 
-// #1794 WI 2: the keyStyle seed is written through `seedSettings` after
-// `super.onWillAppear`, onto the newest record, and the action reads the
-// record after its writes. Each case runs over a host whose sends settle at
+// #1794 WI 2: a fresh key's keyStyle rides the `addedWithVersion` stamp's
+// own write (`firstAppearanceUpdate`, #1928), so the two land together, and
+// the action reads the record after its writes. Each case runs over a host whose sends settle at
 // once and one whose sends settle only when released (the Mirabox and Ulanzi
 // websocket).
 describe("settings writes onto the newest record (#1928)", () => {

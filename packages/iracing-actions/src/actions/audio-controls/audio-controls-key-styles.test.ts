@@ -411,10 +411,10 @@ describe("hold to repeat", () => {
   });
 });
 
-// #1794 WI 2: the keypad keyStyle seed and the #1015 migration are written
-// after `super.onWillAppear`, onto the newest record (`seedSettings`,
-// `migrationUpdate` + `updateSettings`), and both surfaces read the record
-// after the writes. Each race runs over a host whose sends settle at once and
+// #1794 WI 2: a fresh keypad key's keyStyle rides the stamp's write
+// (`firstAppearanceUpdate`, #1928), the #1015 migration is written after
+// `super.onWillAppear` onto the newest record (`migrationUpdate` +
+// `updateSettings`), and both surfaces read the record after the writes. Each race runs over a host whose sends settle at once and
 // one whose sends settle only when released (the Mirabox and Ulanzi websocket).
 describe("settings writes onto the newest record (#1928)", () => {
   const LEGACY_DIAL = { category: "spotter", pressAction: "mute-unmute" };

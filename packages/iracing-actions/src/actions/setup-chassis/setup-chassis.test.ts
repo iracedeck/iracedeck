@@ -1033,9 +1033,10 @@ describe("SetupChassis", () => {
   });
 });
 
-// #1794 WI 2: the #953 spring-id rename goes through `migrationUpdate`, and the
-// keyStyle and dial.setting seeds through `seedSettings`, each decided on the
-// delivered payload and applied onto the newest record; the action reads the
+// #1794 WI 2: the #953 spring-id rename goes through `migrationUpdate`, a fresh
+// key's keyStyle rides the stamp's write (`firstAppearanceUpdate`) and the
+// dial.setting seed goes through `seedSettings`, each decided on the delivered
+// payload and applied onto the newest record; the action reads the
 // record after its writes. Each race runs over a host whose sends settle at
 // once and one whose sends settle only when released (the Mirabox and Ulanzi
 // websocket).

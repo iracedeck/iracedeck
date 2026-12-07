@@ -752,8 +752,9 @@ describe("SetupHybrid key press shape (#269)", () => {
   });
 });
 
-// #1794 WI 2: the keyStyle and dial.setting seeds are written through
-// `seedSettings` onto the newest record, and the action reads the record after
+// #1794 WI 2: a fresh key's keyStyle rides the stamp's write
+// (`firstAppearanceUpdate`, #1928) and the dial.setting seed goes through
+// `seedSettings` onto the newest record; the action reads the record after
 // its writes. Each case runs over a host whose sends settle at once and one
 // whose sends settle only when released (the Mirabox and Ulanzi websocket).
 describe("settings writes onto the newest record (#1928)", () => {
