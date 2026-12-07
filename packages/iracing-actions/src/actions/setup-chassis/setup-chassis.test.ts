@@ -1,11 +1,18 @@
-import { getDualPressDirections } from "@iracedeck/deck-core";
+import { getDualPressDirections, migrationUpdate } from "@iracedeck/deck-core";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { freshKeyStyleSeed } from "../../shared/adjust-styles.js";
+import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
+import { legacyDialSettingSeed } from "../../shared/legacy-dial-seed.js";
+import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
+import { seedDialFromLegacySetting } from "./setup-chassis-dial-surface.js";
 import {
   blackBoxForSetting,
   generateSetupChassisSvg,
   migrateLegacySpringIds,
+  migrateLegacySpringIdsUpdate,
   parseSetupChassisSettings,
   SETUP_CHASSIS_GLOBAL_KEYS,
   SetupChassis,
@@ -103,7 +110,7 @@ vi.mock("@iracedeck/icons/setup-chassis/rr-shock-increase.svg", () => ({
   default: '<svg xmlns="http://www.w3.org/2000/svg">rr-shock-increase {{mainLabel}} {{subLabel}}</svg>',
 }));
 
-vi.mock("@iracedeck/deck-core", async () => {
+vi.mock("@iracedeck/deck-core", async (importOriginal) => {
   const { z } = await import("zod");
   // The dial surface builds a real hold preview per context (#1120).
   const dialGesture = await import("@iracedeck/deck-core/testing");
@@ -128,7 +135,11 @@ vi.mock("@iracedeck/deck-core", async () => {
       // CommonSettings base fields are absent.
       extend: (shape: never) => z.object(shape).passthrough(),
     },
-    ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+    // The settings half is the shared fake base, on the REAL ContextSettings
+    // (#1761, #1794): the writes under test merge onto the newest record.
+    ConnectionStateAwareAction: class MockConnectionStateAwareAction
+      extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+    {
       logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
       sdkController = { subscribe: vi.fn(), unsubscribe: vi.fn(), getCurrentTelemetry: vi.fn() };
       setKeyImage = vi.fn();
@@ -140,10 +151,9 @@ vi.mock("@iracedeck/deck-core", async () => {
       releaseBinding = vi.fn().mockResolvedValue(undefined);
       isBindingMissing = vi.fn(() => false);
       isBindingKeyboardBound = mockIsBindingKeyboardBound;
-      async onWillAppear() {}
-      async onDidReceiveSettings() {}
-      async onWillDisappear() {}
     },
+    // The REAL gate (#1794), which the #953 rename writes through.
+    migrationUpdate: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrationUpdate,
     DualPressTracker: class MockDualPressTracker {
       recordKeyDown = vi.fn();
       computeOutcome = vi.fn(() => undefined);
@@ -1019,6 +1029,299 @@ describe("SetupChassis", () => {
       expect(mockTapBinding).toHaveBeenCalledTimes(1);
 
       vi.useRealTimers();
+    });
+  });
+});
+
+// #1794 WI 2: the #953 spring-id rename goes through `migrationUpdate`, and the
+// keyStyle and dial.setting seeds through `seedSettings`, each decided on the
+// delivered payload and applied onto the newest record; the action reads the
+// record after its writes. Each race runs over a host whose sends settle at
+// once and one whose sends settle only when released (the Mirabox and Ulanzi
+// websocket).
+describe("settings writes onto the newest record (#1928)", () => {
+  /** The version the plugin stamps today: this package's own. */
+  const CURRENT_VERSION = (
+    JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8")) as { version: string }
+  ).version;
+
+  afterEach(() => {
+    ContextSettingsActionBase.stampVersion = undefined;
+  });
+
+  /** The settings the keypad draws from: what the action last recorded for the context. */
+  function drawn(action: SetupChassis, host: OrderedActionHost) {
+    return action["activeContexts"].get(host.context.id);
+  }
+
+  /** The dial surface, its lifecycle members spied (they draw through the host, which the mock base lacks). */
+  function spyDialSurface(action: SetupChassis) {
+    const surface = action["dialSurface"];
+
+    return {
+      willAppear: vi.spyOn(surface, "willAppear").mockResolvedValue(undefined),
+      didReceiveSettings: vi.spyOn(surface, "didReceiveSettings").mockResolvedValue(undefined),
+    };
+  }
+
+  describe.each([
+    ["settle at once", false],
+    ["settle only when released", true],
+  ] as const)("over a host whose sends %s", (_case, holdSends) => {
+    describe("keypad keyStyle seed", () => {
+      it("a fresh key with a PI change during the appear ends with the change plus split", async () => {
+        const action = new SetupChassis();
+        const host = new OrderedActionHost(action, { holdSends });
+        const change = { setting: "front-arb", direction: "decrease" };
+
+        host.appear({});
+        host.piWrite(change);
+        await host.drain();
+
+        expect(host.stored).toEqual({ ...change, keyStyle: "split" });
+        expect(action["getContextSettings"](host.context.id)).toEqual(host.stored);
+        expect(drawn(action, host)).toMatchObject({ setting: "front-arb", direction: "decrease", keyStyle: "split" });
+        host.expectNoHandlerErrors();
+      });
+
+      it("a PI whole-form write without the seed, after the seed was written, gets it back", async () => {
+        const action = new SetupChassis();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({});
+        await host.drain();
+
+        expect(host.sent).toEqual([{ keyStyle: "split" }]);
+
+        // The PI's view predates the seed.
+        host.piWrite({ setting: "rear-arb" });
+        await host.drain();
+
+        expect(host.sent).toEqual([{ keyStyle: "split" }, { setting: "rear-arb", keyStyle: "split" }]);
+        expect(drawn(action, host)?.keyStyle).toBe("split");
+        host.expectNoHandlerErrors();
+      });
+
+      it("never seeds a key delivered with settings but no keyStyle, across appearances and settings events", async () => {
+        const action = new SetupChassis();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({ setting: "front-arb" });
+        await host.drain();
+        host.piWrite({ setting: "rear-arb" });
+        await host.drain();
+        host.disappear();
+        host.appear({ setting: "rear-arb" });
+        host.piWrite({ setting: "rear-arb", direction: "decrease" });
+        await host.drain();
+
+        expect(host.sent).toEqual([]);
+        expect(drawn(action, host)?.keyStyle).toBe("legacy");
+        host.expectNoHandlerErrors();
+      });
+
+      it("never overwrites a stored keyStyle, and keeps one the PI picked during a fresh key's appear", async () => {
+        const action = new SetupChassis();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({});
+        host.piWrite({ keyStyle: "legacy" });
+        await host.drain();
+
+        expect(host.sent).toEqual([]);
+        expect(drawn(action, host)?.keyStyle).toBe("legacy");
+        host.expectNoHandlerErrors();
+      });
+
+      it("keeps the stamp, the seed and a PI change made during the appear", async () => {
+        ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+        const action = new SetupChassis();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({});
+        host.piWrite({ setting: "power-steering" });
+        await host.drain();
+
+        expect(host.stored).toEqual({
+          setting: "power-steering",
+          keyStyle: "split",
+          addedWithVersion: CURRENT_VERSION,
+        });
+        expect(drawn(action, host)).toMatchObject({ setting: "power-steering", keyStyle: "split" });
+        host.expectNoHandlerErrors();
+      });
+    });
+
+    describe("keypad spring-id rename", () => {
+      it("writes no rename for a key whose ids are current, on its appearance or a later settings event", async () => {
+        const action = new SetupChassis();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({ setting: "lr-spring", keyStyle: "legacy" });
+        host.piWrite({ setting: "rr-spring", keyStyle: "legacy" });
+        await host.drain();
+
+        expect(host.sent).toEqual([]);
+        host.expectNoHandlerErrors();
+      });
+
+      it("keeps the stamp and the rename, and re-applies it onto a PI change made during the appear", async () => {
+        ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+        const action = new SetupChassis();
+        const host = new OrderedActionHost(action, { holdSends });
+        const legacy = { setting: "left-spring", direction: "increase" };
+        const titleOverrides = { titleText: "MINE" };
+
+        // The PI writes its whole form from its own view: the legacy id, no stamp.
+        host.appear(legacy);
+        host.piWrite({ ...legacy, titleOverrides });
+        await host.drain();
+
+        expect(host.stored).toEqual({
+          setting: "lr-spring",
+          direction: "increase",
+          titleOverrides,
+          addedWithVersion: CURRENT_VERSION,
+        });
+        expect(drawn(action, host)).toMatchObject({ setting: "lr-spring", titleOverrides });
+        host.expectNoHandlerErrors();
+      });
+    });
+
+    describe("dial: the rename and the dial.setting seed", () => {
+      it("lands the rename and the seed of the old single write, keeping a PI change made during the appear", async () => {
+        ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+        const action = new SetupChassis();
+        const surface = spyDialSurface(action);
+        const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+        host.appear({ setting: "left-spring" });
+        host.piWrite({ setting: "left-spring", dial: { pressAction: "toggle-spring-side" } });
+        await host.drain();
+
+        expect(host.stored).toEqual({
+          setting: "lr-spring",
+          dial: { pressAction: "toggle-spring-side", setting: "lr-spring" },
+          addedWithVersion: CURRENT_VERSION,
+        });
+        // The surface is handed the record, not the PI's payload (which would parse to the default setting).
+        expect(surface.didReceiveSettings).toHaveBeenLastCalledWith(
+          host.context,
+          expect.objectContaining({ setting: "lr-spring", pressAction: "toggle-spring-side" }),
+        );
+        host.expectNoHandlerErrors();
+      });
+
+      it("seeds the dial from a current flat setting with no rename", async () => {
+        const action = new SetupChassis();
+        const surface = spyDialSurface(action);
+        const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+        host.appear({ setting: "rear-arb" });
+        await host.drain();
+
+        expect(host.sent).toEqual([{ setting: "rear-arb", dial: { setting: "rear-arb" } }]);
+        expect(surface.willAppear).toHaveBeenCalledExactlyOnceWith(
+          host.context,
+          expect.objectContaining({ setting: "rear-arb" }),
+        );
+        host.expectNoHandlerErrors();
+      });
+
+      it("keeps a stored dial's own setting, from a PI change during the appear", async () => {
+        const action = new SetupChassis();
+        const surface = spyDialSurface(action);
+        const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+        host.appear({ setting: "rear-arb" });
+        host.piWrite({ setting: "rear-arb", dial: { setting: "lf-shock" } });
+        await host.drain();
+
+        expect(host.sent).toEqual([]);
+        expect(host.stored).toEqual({ setting: "rear-arb", dial: { setting: "lf-shock" } });
+        expect(surface.didReceiveSettings).toHaveBeenLastCalledWith(
+          host.context,
+          expect.objectContaining({ setting: "lf-shock" }),
+        );
+        host.expectNoHandlerErrors();
+      });
+
+      it("hands the dial surface the record after a PI write that dropped the seed and the stamp", async () => {
+        ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+        const action = new SetupChassis();
+        const surface = spyDialSurface(action);
+        const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+        host.appear({ setting: "front-arb" });
+        await host.drain();
+        // A PI whole-form write from a view older than the seed and the stamp.
+        host.piWrite({ setting: "front-arb" });
+        await host.drain();
+
+        expect(host.stored).toEqual({
+          setting: "front-arb",
+          dial: { setting: "front-arb" },
+          addedWithVersion: CURRENT_VERSION,
+        });
+        expect(surface.didReceiveSettings).toHaveBeenLastCalledWith(
+          host.context,
+          expect.objectContaining({ setting: "front-arb" }),
+        );
+        host.expectNoHandlerErrors();
+      });
+    });
+  });
+
+  it("the rename never answers differently once the plugin's own writes are in the settings", () => {
+    /** `delivered` with the stamp, keyStyle and dial.setting seeds added where it lacks them. */
+    function withPluginWrites(delivered: Record<string, unknown>): Record<string, unknown> {
+      const stamp = delivered.addedWithVersion;
+      let written: Record<string, unknown> =
+        stamp === undefined || stamp === null || stamp === ""
+          ? { ...delivered, addedWithVersion: CURRENT_VERSION }
+          : { ...delivered };
+
+      for (const seed of [
+        freshKeyStyleSeed(delivered),
+        legacyDialSettingSeed(seedDialFromLegacySetting(migrateLegacySpringIds(delivered) ?? delivered)),
+      ]) {
+        written = seed?.(written) ?? written;
+      }
+
+      return written;
+    }
+
+    const fixtures: Record<string, unknown>[] = [
+      {},
+      { setting: "left-spring" },
+      { setting: "right-spring", direction: "decrease", keyStyle: "split" },
+      { dial: { setting: "right-spring", pressAction: "none" } },
+      { setting: "left-spring", dial: { setting: "lf-shock" } },
+      { setting: "lr-spring" },
+      { setting: "front-arb", addedWithVersion: "1.20.0" },
+      { setting: "left-spring", addedWithVersion: "" },
+    ];
+
+    for (const delivered of fixtures) {
+      expect(migrateLegacySpringIdsUpdate(withPluginWrites(delivered)).changed, JSON.stringify(delivered)).toBe(
+        migrateLegacySpringIdsUpdate(delivered).changed,
+      );
+    }
+  });
+
+  it("the rename never deletes a held seed's keys", () => {
+    const record = {
+      setting: "left-spring",
+      keyStyle: "split",
+      dial: { setting: "lr-spring", pressAction: "toggle-spring-side" },
+      addedWithVersion: CURRENT_VERSION,
+    };
+    const update = migrationUpdate(record, migrateLegacySpringIdsUpdate);
+
+    expect(update?.(record)).toEqual({ ...record, setting: "lr-spring" });
+    expect(migrateLegacySpringIdsUpdate({ dial: { setting: "right-spring" }, keyStyle: "edge-chevrons" })).toEqual({
+      migrated: { dial: { setting: "rr-spring" }, keyStyle: "edge-chevrons" },
+      changed: true,
     });
   });
 });
