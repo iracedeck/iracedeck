@@ -110,7 +110,7 @@ The window closes with no event in these cases:
 - **Placed back in the box.** The car is in its box without having driven there: `PlayerCarInPitStall` with the stall-visit placement signature, a visit that is not a drive-in. The driver left the car and came back through the garage, so the window is abandoned.
 - **Still moving.** The car is in the world and moving on the circuit or in the pit lane. The driver only glanced at a replay, so the window continues where it was.
 
-A replay glance taken while the car sits still in its box reads the same as the first case on the first live tick back (in the box, not driven there), so it also abandons the window: the stop gets no line, never a wrong one. A capture of both, named in the module header, would show whether any field the replay guard sees tells them apart.
+A replay glance taken while the car stands still in its box or in the pit lane reads the same as the first case on the first live tick back, so it also abandons the window: the stop gets no line, never a wrong one. A car standing still in the pit lane on that tick counts as placed because the garage's Drive can show the box signal a tick late. A window open at a replay while the order holds a disconnected or towed car also closes at the wipe, since the wipe recreates the order's memory of that car. A capture of a glance and of a garage exit, named in the module header, would show whether any field the replay guard sees tells them apart.
 
 A **second pit entry** before the reading does not open a new window. This covers a stop followed straight away by a drive-through penalty, or a missed box and a second lap of the pit lane.
 
