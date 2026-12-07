@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { describeLateInput } from "../../shared/dial-late-input.test-support.js";
+import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
 import { actionPressShapes, describePressShapes } from "../../shared/press-shape.test-support.js";
 import {
   buildTriggerDescription,
@@ -39,7 +41,11 @@ vi.mock("@iracedeck/deck-core", async () => {
     CommonSettings: {
       extend: (shape: never) => z.object(shape).passthrough(),
     },
-    ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+    // The settings half is the shared fake base, on the REAL ContextSettings
+    // (#1761, #1794): the action reads its context's settings from the record.
+    ConnectionStateAwareAction: class MockConnectionStateAwareAction
+      extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+    {
       setDialImage = passThroughDialFunnel().setDialImage;
       setDialNameCard = passThroughDialFunnel().setDialNameCard;
       logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -54,9 +60,6 @@ vi.mock("@iracedeck/deck-core", async () => {
       updateKeyImage = vi.fn().mockResolvedValue(false);
       tapBinding = mockTapBinding;
       isBindingMissing = mockIsBindingMissing;
-      async onWillAppear() {}
-      async onDidReceiveSettings() {}
-      async onWillDisappear() {}
     },
     getDualPressThresholdMs: () => mockDualPressThreshold.value,
     classifyDialRelease: (args: {
@@ -692,6 +695,126 @@ describe("ViewAdjustment dial surface", () => {
       await action.onWillDisappear(basicEvent(ctx, dialSettings({ setting: "fov" })) as never);
 
       expect(sdk.unsubscribe).toHaveBeenCalledWith("s1");
+    });
+  });
+});
+
+// #1794 WI 2: the #806 legacy `dial.setting` seed is written through
+// `seedSettings` onto the newest record, and the action reads the record after
+// its writes. Each case runs over a host whose sends settle at once and one
+// whose sends settle only when released (the Mirabox and Ulanzi websocket).
+describe("settings writes onto the newest record (#1928)", () => {
+  const STAMP = "3.10.0";
+
+  afterEach(() => {
+    ContextSettingsActionBase.stampVersion = undefined;
+  });
+
+  /** The dial surface, its lifecycle members spied (they draw through the host, which the mock base lacks). */
+  function spyDialSurface(action: ViewAdjustment) {
+    const surface = action["dialSurface"];
+
+    return {
+      willAppear: vi.spyOn(surface, "willAppear").mockResolvedValue(undefined),
+      didReceiveSettings: vi.spyOn(surface, "didReceiveSettings").mockResolvedValue(undefined),
+    };
+  }
+
+  describe.each([
+    ["settle at once", false],
+    ["settle only when released", true],
+  ] as const)("over a host whose sends %s", (_case, holdSends) => {
+    it("lands the seed and keeps a PI change made during the appear", async () => {
+      const action = new ViewAdjustment();
+      const surface = spyDialSurface(action);
+      const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+      host.appear({ adjustment: "horizon" });
+      host.piWrite({ adjustment: "horizon", dial: { pressAction: "mouse-to-sim" } });
+      await host.drain();
+
+      expect(host.stored).toEqual({ adjustment: "horizon", dial: { pressAction: "mouse-to-sim", setting: "horizon" } });
+      expect(action["getContextSettings"](host.context.id)).toEqual(host.stored);
+      // The surface is handed the record, not the PI's payload (which carries no dial setting).
+      expect(surface.didReceiveSettings).toHaveBeenLastCalledWith(
+        host.context,
+        expect.objectContaining({ setting: "horizon", pressAction: "mouse-to-sim" }),
+      );
+      host.expectNoHandlerErrors();
+    });
+
+    it("keeps a dial setting the user chose in a PI change during the appear", async () => {
+      const action = new ViewAdjustment();
+      const surface = spyDialSurface(action);
+      const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+      host.appear({ adjustment: "horizon" });
+      host.piWrite({ adjustment: "horizon", dial: { setting: "fov" } });
+      await host.drain();
+
+      expect(host.sent).toEqual([]);
+      expect(host.stored).toEqual({ adjustment: "horizon", dial: { setting: "fov" } });
+      expect(surface.didReceiveSettings).toHaveBeenLastCalledWith(
+        host.context,
+        expect.objectContaining({ setting: "fov" }),
+      );
+      host.expectNoHandlerErrors();
+    });
+
+    it("never seeds a dial delivered with a dial stored", async () => {
+      const action = new ViewAdjustment();
+      const surface = spyDialSurface(action);
+      const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+      host.appear({ adjustment: "horizon", dial: { setting: "fov" } });
+      host.piWrite({ adjustment: "horizon" });
+      await host.drain();
+
+      expect(host.sent).toEqual([]);
+      expect(surface.willAppear).toHaveBeenCalledWith(host.context, expect.objectContaining({ setting: "fov" }));
+      host.expectNoHandlerErrors();
+    });
+
+    it("never seeds a dial whose legacy value is not a rotation value", async () => {
+      const action = new ViewAdjustment();
+      spyDialSurface(action);
+      const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+      host.appear({ adjustment: "recenter-vr" });
+      await host.drain();
+      host.piWrite({ adjustment: "recenter-vr" });
+      await host.drain();
+
+      expect(host.sent).toEqual([]);
+      expect(host.stored).toEqual({ adjustment: "recenter-vr" });
+      host.expectNoHandlerErrors();
+    });
+
+    it("keeps the stamp and the seed through one appearance, and gives the seed back after a PI write without it", async () => {
+      ContextSettingsActionBase.stampVersion = STAMP;
+      const action = new ViewAdjustment();
+      const surface = spyDialSurface(action);
+      const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+      host.appear({ adjustment: "horizon" });
+      await host.drain();
+
+      expect(host.stored).toEqual({ adjustment: "horizon", addedWithVersion: STAMP, dial: { setting: "horizon" } });
+      expect(surface.willAppear).toHaveBeenCalledExactlyOnceWith(
+        host.context,
+        expect.objectContaining({ setting: "horizon" }),
+      );
+
+      // A PI whole-form write from a view older than the seed and the stamp.
+      host.piWrite({ adjustment: "horizon" });
+      await host.drain();
+
+      expect(host.stored).toEqual({ adjustment: "horizon", dial: { setting: "horizon" }, addedWithVersion: STAMP });
+      expect(surface.didReceiveSettings).toHaveBeenLastCalledWith(
+        host.context,
+        expect.objectContaining({ setting: "horizon" }),
+      );
+      host.expectNoHandlerErrors();
     });
   });
 });
