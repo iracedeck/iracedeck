@@ -131,6 +131,19 @@ const TRIGGER_AFTER_END_EXEMPTIONS: readonly TriggerAfterEndExemption[] = [
     proof:
       '@iracedeck/sim-events-iracing translator.test.ts: "publishes pitLane.entered with that tick already the latest telemetry, so a later stage\'s publish on it reads OnPitRoad true (the endsOn order, #1722)"; @iracedeck/audio-scenarios catalog/pit-crew/caution.test.ts: "refuses a checkpoint published on the pitLane.entered tick, whose latest tick reads OnPitRoad true (the endsOn order, #1722)"',
   },
+  {
+    // #1756: the places-lost-in-a-pit-stop line ends at pit entry, and the
+    // pit-stop diff runs after the pit-lane diff. It never publishes on a tick
+    // the player is in the pit lane — a second entry continues the open
+    // window and clears its rejoin edge — and `pitLane.entered` fires only on
+    // such a tick, so no reading follows the end on one tick.
+    trigger: "position.pitStopSettled",
+    end: "pitLane.entered",
+    triggerStage: "diffPitStopPosition",
+    endStage: "diffPitLane",
+    proof:
+      '@iracedeck/sim-events-iracing diff/pit-stop-position.test.ts: "publishes nothing on a tick the player is in the pit lane"',
+  },
 ];
 
 /** The exemptions a check applies, one list per kind of violation they may excuse. */
