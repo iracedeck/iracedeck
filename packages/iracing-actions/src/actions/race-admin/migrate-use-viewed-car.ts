@@ -56,8 +56,9 @@ function predatesDriverTarget(addedWithVersion: unknown): boolean {
  * function cannot tell it from a new key. {@link isUnstampedLegacyKey} judges
  * that case on the appearance's own payload, before the stamp.
  *
- * Returns `{ migrated, changed }` so callers can decide whether to persist via
- * `ev.action.setSettings(migrated)`. Safe on non-object inputs.
+ * Returns `{ migrated, changed }`, the shape deck-core's `migrationUpdate`
+ * takes (#1794): it gates the write on the delivered settings and applies it
+ * onto the newest record, so this stays pure. Safe on non-object inputs.
  *
  * Mirrors the pattern of `migrateLegacyActionToMode` in `@iracedeck/deck-core`.
  */
@@ -127,4 +128,29 @@ export function migrateUseViewedCarToDriverTarget(raw: unknown): {
 
   // Fresh or post-#491 button — let Zod's default apply.
   return { migrated: { ...record }, changed: false };
+}
+
+/**
+ * The migration of a key {@link isUnstampedLegacyKey} judged legacy on its
+ * appearance's payload (#1817, #1794): {@link migrateUseViewedCarToDriverTarget}
+ * where that changes the settings, else a backfill of
+ * `driverTarget: "viewed-car"` while neither `driverTarget` nor `useViewedCar`
+ * is decided. It reads no stamp: the record it is applied to already holds
+ * this appearance's, at the current version, which reads as a new key, so the
+ * payload predicate is what chose it. A newer change that decides either key
+ * wins. Pure, since `migrationUpdate` may re-run it on newer settings.
+ */
+export function migrateUnstampedLegacyKey(raw: unknown): {
+  migrated: Record<string, unknown>;
+  changed: boolean;
+} {
+  const result = migrateUseViewedCarToDriverTarget(raw);
+
+  if (result.changed || !raw || typeof raw !== "object") return result;
+
+  const record = raw as Record<string, unknown>;
+
+  if (record.driverTarget !== undefined || record.useViewedCar !== undefined) return result;
+
+  return { migrated: { ...record, driverTarget: "viewed-car" }, changed: true };
 }

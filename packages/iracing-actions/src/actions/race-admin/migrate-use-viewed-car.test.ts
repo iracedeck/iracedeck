@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { isUnstampedLegacyKey, migrateUseViewedCarToDriverTarget } from "./migrate-use-viewed-car.js";
+import {
+  isUnstampedLegacyKey,
+  migrateUnstampedLegacyKey,
+  migrateUseViewedCarToDriverTarget,
+} from "./migrate-use-viewed-car.js";
 
 describe("migrateUseViewedCarToDriverTarget", () => {
   it("maps useViewedCar=true to driverTarget=viewed-car and drops the legacy key", () => {
@@ -226,5 +230,37 @@ describe("migrateUseViewedCarToDriverTarget", () => {
     expect(migrateUseViewedCarToDriverTarget("string").changed).toBe(false);
     expect(migrateUseViewedCarToDriverTarget(42).changed).toBe(false);
     expect(migrateUseViewedCarToDriverTarget(true).changed).toBe(false);
+  });
+});
+
+describe("migrateUnstampedLegacyKey (#1794)", () => {
+  it("backfills viewed-car while neither driverTarget nor useViewedCar is decided, whatever the stamp", () => {
+    // The record it runs on holds this appearance's current-version stamp.
+    for (const raw of [{ mode: "dq-driver" }, { mode: "dq-driver", addedWithVersion: "3.10.0" }]) {
+      expect(migrateUnstampedLegacyKey(raw)).toEqual({
+        migrated: { ...raw, driverTarget: "viewed-car" },
+        changed: true,
+      });
+    }
+  });
+
+  it("keeps a decided driverTarget", () => {
+    expect(migrateUnstampedLegacyKey({ mode: "dq-driver", driverTarget: "specific" })).toEqual({
+      migrated: { mode: "dq-driver", driverTarget: "specific" },
+      changed: false,
+    });
+  });
+
+  it("maps an explicit useViewedCar as the plain migration does", () => {
+    expect(migrateUnstampedLegacyKey({ mode: "dq-driver", useViewedCar: false })).toEqual({
+      migrated: { mode: "dq-driver", driverTarget: "specific" },
+      changed: true,
+    });
+  });
+
+  it("changes nothing on non-object settings", () => {
+    for (const raw of [null, undefined, "string", 42]) {
+      expect(migrateUnstampedLegacyKey(raw)).toEqual({ migrated: {}, changed: false });
+    }
   });
 });

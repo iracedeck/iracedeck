@@ -21,6 +21,7 @@ import {
   type IDeckKeyDownEvent,
   type IDeckWillAppearEvent,
   type IDeckWillDisappearEvent,
+  migrationUpdate,
   requestProfileSwitch,
   resolveBorderSettings,
   resolveGraphicSettings,
@@ -69,7 +70,11 @@ import z from "zod";
 
 import { confirmSelectIntent, getSelectIntent } from "../../shared/car-select-intent.js";
 import { availableProfilesForDevice, deviceProfilesUpdate } from "../../shared/profile-entries.js";
-import { isUnstampedLegacyKey, migrateUseViewedCarToDriverTarget } from "./migrate-use-viewed-car.js";
+import {
+  isUnstampedLegacyKey,
+  migrateUnstampedLegacyKey,
+  migrateUseViewedCarToDriverTarget,
+} from "./migrate-use-viewed-car.js";
 import { buildAdminCommand, buildAdminCommandPrefix, resolveDriverTarget } from "./race-admin-commands.js";
 import { RACE_ADMIN_MODE_META, RACE_ADMIN_MODES, type RaceAdminMode } from "./race-admin-modes.js";
 import {
@@ -286,45 +291,35 @@ export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
   }
 
   /**
-   * Detect a legacy `useViewedCar` setting and persist the migrated shape to
-   * Stream Deck storage so the legacy key is permanently dropped. Written
-   * through `updateSettings` (#1761), so the migration applies to the
-   * context's newest settings and the profile-list write after it merges onto
-   * the migrated record instead of restoring `useViewedCar`. A failed persist
-   * is warned there and never thrown — the runtime always reads via
-   * `parseSettings`, so it doesn't block functionality.
+   * Persist the `useViewedCar` → `driverTarget` migration (#491), so the
+   * legacy key is permanently dropped, through `migrationUpdate` (#1794):
+   * whether it applies is decided on the settings this event delivered, and
+   * the result is applied onto the context's newest record, so it keeps the
+   * stamp, the profile-list write after it merges onto the migrated record,
+   * and a newer change is never reverted. A failed write is warned by
+   * `updateSettings` and never thrown: the runtime always reads through
+   * `parseSettings`, which migrates too.
    *
-   * Whether the key needs migrating is judged first on the settings the host
-   * delivered, then applied to the record, which by now also holds this
-   * appearance's `addedWithVersion` stamp from `BaseAction`. A stamp alone
-   * does not make a key implicit legacy; only one from before #491 does (#1817).
-   * So a new key keeps the `type-in-chat` default on every later event too —
-   * the host's echo of the stamp, a PI change, its next appearance — although
-   * the PI never stores a `driverTarget`.
+   * Deciding on the delivered settings is what keeps a new key on the
+   * `type-in-chat` default (#1817): the record already holds this
+   * appearance's stamp, which a pre-#491 stamp rule must not read as legacy,
+   * and the PI never stores a `driverTarget`.
    *
-   * `unstampedLegacy` carries the one case the stamp cannot decide: a key made
+   * `unstampedLegacy` is the one case the stamp cannot decide, a key made
    * before the stamp existed, judged by {@link isUnstampedLegacyKey} on the
-   * appearance's payload. The record already holds the new stamp, so the
-   * backfill is applied to it directly, unless a newer change has set
-   * `driverTarget` or `useViewedCar` meanwhile.
+   * appearance's payload: the payload then chooses
+   * {@link migrateUnstampedLegacyKey}, which backfills `viewed-car` while
+   * neither `driverTarget` nor `useViewedCar` is decided, so a newer change
+   * that decides either wins.
    */
-  private async persistMigratedSettings(
+  private async migrateSettings(
     ev: IDeckWillAppearEvent<RaceAdminSettings> | IDeckDidReceiveSettingsEvent<RaceAdminSettings>,
     unstampedLegacy = false,
   ): Promise<void> {
-    if (!unstampedLegacy && !migrateUseViewedCarToDriverTarget(ev.payload.settings).changed) return;
+    const migrate = unstampedLegacy ? migrateUnstampedLegacyKey : migrateUseViewedCarToDriverTarget;
+    const update = migrationUpdate(ev.payload.settings, migrate);
 
-    await this.updateSettings(ev, (current) => {
-      const { migrated, changed } = migrateUseViewedCarToDriverTarget(current);
-
-      if (changed) return migrated;
-
-      if (unstampedLegacy && current.driverTarget === undefined && current.useViewedCar === undefined) {
-        return { ...current, driverTarget: "viewed-car" };
-      }
-
-      return undefined;
-    });
+    if (update) await this.updateSettings(ev, update);
   }
 
   // ── Lifecycle ───────────────────────────────────────────────
@@ -343,10 +338,12 @@ export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
     const unstampedLegacy = isUnstampedLegacyKey(ev.payload.settings);
 
     await super.onWillAppear(ev);
-    await this.persistMigratedSettings(ev, unstampedLegacy);
-    const settings = this.parseSettings(
-      unstampedLegacy ? { ...ev.payload.settings, driverTarget: "viewed-car" } : ev.payload.settings,
-    );
+    await this.migrateSettings(ev, unstampedLegacy);
+    // The record, read through the backfill too: while that write is parked
+    // behind newer settings the record lacks it, and `parseSettings` cannot
+    // tell an unstamped legacy key from a new one.
+    const record = this.getContextSettings(ev.action.id) ?? ev.payload.settings;
+    const settings = this.parseSettings(unstampedLegacy ? migrateUnstampedLegacyKey(record).migrated : record);
     this.activeContexts.set(ev.action.id, settings);
     this.rememberContext(ev, settings);
     await this.pushDeviceProfiles(ev);
@@ -384,8 +381,8 @@ export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
 
   override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<RaceAdminSettings>): Promise<void> {
     await super.onDidReceiveSettings(ev);
-    await this.persistMigratedSettings(ev);
-    const settings = this.parseSettings(ev.payload.settings);
+    await this.migrateSettings(ev);
+    const settings = this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
     this.activeContexts.set(ev.action.id, settings);
     this.rememberContext(ev, settings);
     await this.pushDeviceProfiles(ev);
