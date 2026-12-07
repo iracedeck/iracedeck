@@ -4801,6 +4801,22 @@
         "text": "That lap didn't count."
       }
     ],
+    "position-pit-stop": [
+      {
+        "name": "lost-a-position-01",
+        "text": "Lost a place in the stop.",
+        "next_request_ids": [
+          "position-intro-worse/currently-01"
+        ]
+      },
+      {
+        "name": "lost-positions-01",
+        "text": "Lost places in the stop.",
+        "next_request_ids": [
+          "position-intro-worse/currently-01"
+        ]
+      }
+    ],
     "position-intro-better": [
       {
         "name": "that-puts-us-to-01",
@@ -31907,6 +31923,25 @@
             "standard": ["{{position.intro}}", "{{position.number}}"]
           }
         }
+      ]
+    },
+    "pit-crew.position-pit-stop-lost": {
+      "comment": "What a race pit stop you drove into cost, once the order has settled about ten seconds after you rejoin the track: \"Lost a place in the stop.\" for one place, \"Lost places in the stop.\" for more, then \"We're currently\" and the position, read live. Silent when the stop lost no places.",
+      "test": "Harness → Position → Pit stop lost one (5 → 6) or Pit stop lost three (5 → 8); Pit stop gained one (silent) says nothing. Both loss buttons are MUTE in the harness, which has no live position for the readout to speak, so only the fire attempt shows in the log. In-sim: in a race, drive into your pit box and let cars pass while you stop; about ten seconds after you rejoin the track the line plays.",
+      "sequence": [
+        {
+          "case": "position.pitStopLoss",
+          "of": {
+            "one": [
+              "pool:position-pit-stop/lost-a-position"
+            ],
+            "several": [
+              "pool:position-pit-stop/lost-positions"
+            ]
+          }
+        },
+        "pool:position-intro-worse/currently",
+        "{{positionReadout.number}}"
       ]
     },
     "pit-crew.overtake-gained": {

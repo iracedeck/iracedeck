@@ -79248,6 +79248,58 @@
       "textPreview": "Come on, Sander.",
       "generatedAt": "2026-12-20T19:16:19.845Z",
       "requestId": "5Wyv5qavVOI1CelWViNx"
+    },
+    "voice/default/position-pit-stop/lost-a-position-01.mp3": {
+      "hash": "e6dcae9ef197b803",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We lost a position during the pit.",
+      "generatedAt": "2026-12-07T18:40:43.247Z",
+      "requestId": "JYQH1FQOAMCFP0IHr5sf",
+      "conditionedOn": {
+        "next": [
+          "YWX4O6bo2LMJpBnSGl7S"
+        ]
+      }
+    },
+    "voice/default/position-pit-stop/lost-positions-01.mp3": {
+      "hash": "275eaee553d9dd95",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We lost positions during the pit.",
+      "generatedAt": "2026-12-07T18:40:44.132Z",
+      "requestId": "yxl7EG9galPT9YtPM4Yi",
+      "conditionedOn": {
+        "next": [
+          "YWX4O6bo2LMJpBnSGl7S"
+        ]
+      }
+    },
+    "voice/shawn/position-pit-stop/lost-a-position-01.mp3": {
+      "hash": "3cbbb843d7563846",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Lost a place in the stop.",
+      "generatedAt": "2026-12-07T18:40:45.004Z",
+      "requestId": "xQBdemMOEeE3tZUzpPdJ",
+      "conditionedOn": {
+        "next": [
+          "YWX4O6bo2LMJpBnSGl7S"
+        ]
+      }
+    },
+    "voice/shawn/position-pit-stop/lost-positions-01.mp3": {
+      "hash": "222e3322ef28098a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Lost places in the stop.",
+      "generatedAt": "2026-12-07T18:40:45.964Z",
+      "requestId": "3gOSVJUqK31yadup7iVW",
+      "conditionedOn": {
+        "next": [
+          "YWX4O6bo2LMJpBnSGl7S"
+        ]
+      }
     }
   }
 }
