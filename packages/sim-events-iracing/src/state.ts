@@ -391,6 +391,50 @@ export function createStartGridState(): StartGridState {
 }
 
 /**
+ * Where the start-settled diff is in the current start (issue #1924,
+ * `diff/start-settled.ts`): waiting for a green edge, armed and measuring the
+ * distance driven since it, or done with this start (published, or
+ * abandoned).
+ */
+export type StartSettledPhase = "waiting" | "armed" | "done";
+
+/**
+ * The start-settled diff's memory (issue #1924, epic #623,
+ * `diff/start-settled.ts`): the phase of the current start, whether the last
+ * tick it saw was before the green, and, while armed, the green's session
+ * time and the distance driven since it. Written by `diffStartSettled` alone.
+ * It holds no grid and no starters: those are the start-grid step's
+ * (`startGrid`), read through its view on the tick that needs them.
+ *
+ * Recreated with the state at a session change and a disconnect, and wiped
+ * whole at the replay wipe (not in `preservedAcrossReplay`). Arming needs the
+ * slice itself to have seen a pre-green tick ({@link lastTickPreGreen}), so a
+ * replay glance on lap one leaves the start unmeasured rather than measured
+ * against a broken accrual, whatever the start grid's own lifetime.
+ */
+export type StartSettledState = {
+  /** See {@link StartSettledPhase}; `"waiting"` initially, and after a pre-green tick (an admin restart). */
+  phase: StartSettledPhase;
+  /**
+   * Whether the last tick the diff ran on, in a race, was before the green
+   * (`isPreGreen`). The green edge is a tick that is not, after one that was;
+   * `false` initially, so a slice that never saw the grid never arms.
+   */
+  lastTickPreGreen: boolean;
+  /** `SessionTime` on the green tick (seconds); `null` while not armed, or when the green tick had none. */
+  greenSessionTime: number | null;
+  /** Forward `LapDistPct` travel since the green (laps), the S/F wrap folded; `0` while not armed. */
+  accrued: number;
+  /** The player's `LapDistPct` on the last tick it was read while armed; `null` while not armed or before a usable reading. */
+  lastLapDistPct: number | null;
+};
+
+/** Waiting for a start, nothing measured (issue #1924): the initial state. */
+export function createStartSettledState(): StartSettledState {
+  return { phase: "waiting", lastTickPreGreen: false, greenSessionTime: null, accrued: 0, lastLapDistPct: null };
+}
+
+/**
  * The overtake gain / loss detector's memory (issues #574, #1758,
  * `diff/overtakes.ts`): the baselines it measures a position change from,
  * the pending gain and loss it is holding for the sustainment window, the
@@ -2335,6 +2379,10 @@ export type TranslatorState = {
   /** See {@link StartGridState}. Wiped with the rest of the state on a replay glance. */
   startGrid: StartGridState;
 
+  // ── Start settled (issue #1924) ─────────────────────────────────────────
+  /** See {@link StartSettledState}. Wiped with the rest of the state on a replay glance. */
+  startSettled: StartSettledState;
+
   // ── Replay progress (issue #1682) ───────────────────────────────────────
   /**
    * See {@link ReplayProgressState}. Written on replay frames only, and wiped
@@ -3082,6 +3130,8 @@ export function createInitialState(): TranslatorState {
     carProgress: createCarProgressState(),
 
     startGrid: createStartGridState(),
+
+    startSettled: createStartSettledState(),
 
     replayProgress: createReplayProgressState(),
 
