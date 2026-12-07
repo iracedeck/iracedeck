@@ -904,6 +904,14 @@ export type PitCycleBurst = {
   lastGainAt: number;
   /** Net places gained on pitted cars, in the detection space: gains added, pit-cycle losses subtracted. */
   places: number;
+  /**
+   * The part of {@link places} counted since the last position published: the
+   * burst's opening, or an ordinary `overtake.completed` / `overtake.lost`
+   * while it is open, whose readout already said the places before it. Set to
+   * `0` by such a publish, and added to and subtracted from with `places`
+   * otherwise; read by the round-trip baseline (#597).
+   */
+  withheld: number;
   /** The player's overall position before the first of the gains. */
   previousPosition: number;
   /** The player's class position before the first of the gains; `0` = unknown. */

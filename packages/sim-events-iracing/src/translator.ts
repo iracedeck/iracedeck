@@ -128,7 +128,7 @@ import { diffPitSpeeding } from "./diff/pit-speeding.js";
 import { diffPitStatus } from "./diff/pit-status.js";
 import { diffPitStopPosition, keepPitStopPositionAcrossReplay } from "./diff/pit-stop-position.js";
 import { diffPitsOpen } from "./diff/pits-open.js";
-import { updatePositionTracking } from "./diff/race-finish.js";
+import { heldBeforeLeavingWorld, updatePositionTracking } from "./diff/race-finish.js";
 import { diffRadar, resolveRadarState } from "./diff/radar.js";
 import { stepReplayProgress } from "./diff/replay-progress.js";
 import { diffRollingStart } from "./diff/rolling-start.js";
@@ -4710,6 +4710,7 @@ function handleOrderSteps(
         startGrid,
         heldForPitStop,
         carPitPlaces,
+        heldBeforeLeavingWorld: (carIdx) => heldBeforeLeavingWorld(self.state, carIdx),
         readPitLaneLandmarks: () => resolvePitLaneLandmarks(self.pitLaneLearner),
       },
     );

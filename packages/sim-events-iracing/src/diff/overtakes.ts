@@ -271,6 +271,12 @@ export type OvertakeTickValues = {
    */
   carPitPlaces: CarPitPlaceTick | null;
   /**
+   * Whether a held car was already held on its last tick in the world
+   * (`heldBeforeLeavingWorld`, `diff/race-finish.ts`), read by the crossing
+   * classifier (issue #943) for a car out of the world.
+   */
+  heldBeforeLeavingWorld: (carIdx: number) => boolean;
+  /**
    * Reads the learned pit-lane landmarks (issue #943): `null` when the track
    * has none, a `null` member when that landmark is not learned. Called only
    * on a tick a burst is open and could close, as the traffic pit-exit
@@ -524,10 +530,12 @@ export function diffOvertakes(
                 openedAt: now,
                 lastGainAt: now,
                 places: 0,
+                withheld: 0,
                 previousPosition: slice.pendingGainPrevPos,
                 previousClassPosition: slice.pendingGainPrevClassPos,
               };
               pitCycle.burst.places += previousEffective - currentPos;
+              pitCycle.burst.withheld += previousEffective - currentPos;
               pitCycle.burst.lastGainAt = now;
 
               for (const crossing of gained) rememberMember(pitCycle, crossing.carIdx, now);
@@ -572,6 +580,9 @@ export function diffOvertakes(
 
             slice.lastCalledPosition = currentPos;
             slice.lastConfirmedCarIdx = carBehindIdx;
+
+            // Its readout says the live position, the burst's places with it.
+            if (pitCycle.burst !== null) pitCycle.burst.withheld = 0;
           }
 
           // The pending closes: its crossings are consumed, and handed on as
@@ -624,6 +635,7 @@ export function diffOvertakes(
               const previousEffective = classSpace ? slice.pendingLossPrevClassPos : slice.pendingLossPrevPos;
 
               pitCycle.burst.places -= currentPos - previousEffective;
+              pitCycle.burst.withheld -= currentPos - previousEffective;
             }
           } else if (currentPos !== roundTripBaseline(slice, pitCycle)) {
             // An ordinary loss, measured like the gain side: P8 said, a
@@ -656,6 +668,8 @@ export function diffOvertakes(
             emit({ event: "overtake.lost", data });
 
             slice.lastCalledPosition = currentPos;
+
+            if (pitCycle.burst !== null) pitCycle.burst.withheld = 0;
           }
 
           consumed = consumed.concat(lost.map(({ carIdx, direction, cause }) => ({ carIdx, direction, cause })));
@@ -735,6 +749,7 @@ export function diffOvertakes(
         classPos,
         currentPos,
         isMultiClass,
+        classSpace,
       },
     );
   }
@@ -750,14 +765,20 @@ export function diffOvertakes(
 
 /**
  * The position an ordinary gain or loss is a round trip back to (#597), in
- * the detection space: the last position said, or, while a burst is open
- * (issue #943), the position that burst will announce, which is the last one
- * said less the burst's net places. The burst's places are withheld, not
- * unsaid: the driver hears them when it closes, so a change is measured from
- * where they will have been told they are.
+ * the detection space: the last position said, or, while a burst is open that
+ * will announce (issue #943, net places at least one), the position it will
+ * announce: the last one said less the places counted since it was said
+ * (`withheld`). The burst's places are withheld, not unsaid: the driver hears
+ * them when it closes, so a change is measured from where they will have been
+ * told they are. An ordinary change published while the burst is open said
+ * the live position, those places included, so only the places after it are
+ * owed; a burst netted to nothing or below announces nothing, so the last
+ * position said stands.
  */
 function roundTripBaseline(slice: OvertakesState, pitCycle: PitCycleState): number {
-  return pitCycle.burst === null ? slice.lastCalledPosition : slice.lastCalledPosition - pitCycle.burst.places;
+  const burst = pitCycle.burst;
+
+  return burst === null || burst.places < 1 ? slice.lastCalledPosition : slice.lastCalledPosition - burst.withheld;
 }
 
 /** A confirmed gain with a pit crossing and no racing one (issue #943, decision 2); a retirement crossing rides along. */
@@ -876,9 +897,11 @@ function dropPitCycle(pitCycle: PitCycleState): void {
  * Close the open burst once the player is past the pits (issue #943, decision
  * 3), and publish it when it netted at least one place.
  *
- * It closes {@link PIT_CYCLE_MAX_OPEN_MS} after it opened whatever else holds.
- * Before that it stays open while a pending gain is open (the gain may still
- * join it), and then closes on the first tick that:
+ * It closes {@link PIT_CYCLE_MAX_OPEN_MS} after it opened whatever else holds,
+ * and then announces the position before any change still pending, which is
+ * judged against it once it confirms. Before that it stays open while a
+ * pending gain or loss is open (either may still join it, and the position it
+ * announces is a settled one), and then closes on the first tick that:
  *
  * - with both landmarks learned under the track's current geometry, the
  *   player's `CarIdxLapDistPct` lies outside the forward span from
@@ -901,10 +924,10 @@ function closeBurstWhenDue(
   now: number,
   readPitLaneLandmarks: () => PitCycleLandmarks | null,
   emit: EmitFn<(typeof OVERTAKES_EVENTS)[number]>,
-  live: { overallPos: number; classPos: number; currentPos: number; isMultiClass: boolean | null },
+  live: { overallPos: number; classPos: number; currentPos: number; isMultiClass: boolean | null; classSpace: boolean },
 ): void {
   if (now - burst.openedAt < PIT_CYCLE_MAX_OPEN_MS) {
-    if (slice.pendingGainPos > 0) return;
+    if (slice.pendingGainPos > 0 || slice.pendingLossPos > 0) return;
 
     const span = usablePitLaneSpan(readPitLaneLandmarks());
 
@@ -921,6 +944,7 @@ function closeBurstWhenDue(
 
   if (burst.places < 1) return;
 
+  const settled = settledPosition(slice, live);
   const data: {
     places: number;
     previousPosition: number;
@@ -928,17 +952,40 @@ function closeBurstWhenDue(
     previousClassPosition?: number;
     classPosition?: number;
     isMultiClass?: boolean;
-  } = { places: burst.places, previousPosition: burst.previousPosition, position: live.overallPos };
+  } = { places: burst.places, previousPosition: burst.previousPosition, position: settled.overallPos };
 
   if (burst.previousClassPosition > 0) data.previousClassPosition = burst.previousClassPosition;
 
-  if (live.classPos > 0) data.classPosition = live.classPos;
+  if (settled.classPos > 0) data.classPosition = settled.classPos;
 
   if (live.isMultiClass !== null) data.isMultiClass = live.isMultiClass;
 
   emit({ event: "position.pittedCarsPassed", data });
 
-  slice.lastCalledPosition = live.currentPos;
+  slice.lastCalledPosition = settled.currentPos;
+}
+
+/** A position a closing burst announces: overall, in class (`0` unknown), and in the detection space. */
+type BurstPosition = { overallPos: number; classPos: number; currentPos: number };
+
+/**
+ * The position a closing burst announces (issue #943): the live one, or, with
+ * a gain or loss still pending (only at the cap), the position before it, so
+ * that change is judged against what was said once it confirms rather than
+ * folded into the line unconfirmed.
+ */
+function settledPosition(slice: OvertakesState, live: BurstPosition & { classSpace: boolean }): BurstPosition {
+  const before = (overallPos: number, classPos: number): BurstPosition => ({
+    overallPos,
+    classPos,
+    currentPos: live.classSpace ? classPos : overallPos,
+  });
+
+  if (slice.pendingGainPos > 0) return before(slice.pendingGainPrevPos, slice.pendingGainPrevClassPos);
+
+  if (slice.pendingLossPos > 0) return before(slice.pendingLossPrevPos, slice.pendingLossPrevClassPos);
+
+  return live;
 }
 
 /** The forward span from `approachStart` to `blendEnd`, as lap fractions; `null` unless both are learned under the current geometry. */

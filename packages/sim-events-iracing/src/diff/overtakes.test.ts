@@ -97,6 +97,7 @@ function diffOvertakes(
       startGrid: null,
       heldForPitStop: false,
       carPitPlaces: null,
+      heldBeforeLeavingWorld: () => false,
       readPitLaneLandmarks: () => null,
       ...values,
     },
@@ -2689,7 +2690,7 @@ describe("diffOvertakes — the pitted-cars burst (#943)", () => {
     expect(race.events.map((e) => e.data)).toMatchObject([{ places: 1, position: 3 }]);
   });
 
-  it("closes at the cap even while a pending gain is open", () => {
+  it("closes at the cap even while a pending gain is open, announcing the position before it", () => {
     const race = raceWithOpenBurst(PIT_LANE);
     const cap = CONFIRM_AT + PIT_CYCLE_MAX_OPEN_MS;
 
@@ -2701,8 +2702,34 @@ describe("diffOvertakes — the pitted-cars burst (#943)", () => {
 
     race.at(P2, cap, { stall: [3, 2], landmarks: PIT_LANE });
 
-    // The one confirmed place; the position is the live one.
-    expect(race.events.map((e) => e.data)).toMatchObject([{ places: 1, previousPosition: 4, position: 2 }]);
+    // The one confirmed place, and the position it leaves the player in: the
+    // pending gain is not folded into the line unconfirmed.
+    expect(race.events.map((e) => e.data)).toMatchObject([{ places: 1, previousPosition: 4, position: 3 }]);
+    expect(race.state.overtakes.lastCalledPosition).toBe(3);
+
+    // The pending gain confirms against that: a pit-cycle gain off P3, so it opens a burst of its own.
+    race.at(P2, cap - 1000 + OVERTAKE_HOLD_MS, { stall: [3, 2], landmarks: PIT_LANE });
+
+    expect(race.state.pitCycle.burst).toMatchObject({ places: 1, previousPosition: 3 });
+  });
+
+  it("stays open outside the pit lane while a pending loss is open, and publishes that loss before it closes", () => {
+    const race = raceWithOpenBurst(PIT_LANE);
+    const behindCar4 = [1, 2, 4, PLAYER_IDX, 3, 5];
+
+    // Car 4, racing, gets past just as the player leaves the pit lane.
+    race.at(behindCar4, 5000, { stall: [3], landmarks: PIT_LANE, shift: PAST_THE_PITS });
+
+    expect(race.state.overtakes.pendingLossPos).toBe(4);
+    expect(race.state.pitCycle.burst).not.toBeNull();
+    expect(race.events).toEqual([]);
+
+    race.at(behindCar4, 5000 + OVERTAKE_HOLD_MS, { stall: [3], landmarks: PIT_LANE, shift: PAST_THE_PITS });
+
+    // The loss is measured from P3, the position the burst would have said, and
+    // is said; then the burst, with the position the player is really in.
+    expect(race.events.map((e) => e.event)).toEqual(["overtake.lost", "position.pittedCarsPassed"]);
+    expect(race.events[1]?.data).toMatchObject({ places: 1, position: 4 });
   });
 
   it("moves lastCalledPosition only when the burst is published, to the position it closes at", () => {
@@ -3246,7 +3273,7 @@ describe("diffOvertakes — ordinary changes while a burst is open (#943, #597)"
     expect(race.state.overtakes.lastCalledPosition).toBe(4);
   });
 
-  it("publishes overtake.completed for a racing pass back to the last position said while a burst is open", () => {
+  it("suppresses a racing pass back to the last position said while a burst netted below zero is open: it will announce nothing", () => {
     const race = raceWithOpenBurst();
     const p5 = [1, 2, 4, 5, PLAYER_IDX, 3];
     const p4 = [1, 2, 4, PLAYER_IDX, 5, 3];
@@ -3262,8 +3289,57 @@ describe("diffOvertakes — ordinary changes while a burst is open (#943, #597)"
     race.at(p4, 9000, { stall: [3] });
     race.at(p4, 9000 + OVERTAKE_HOLD_MS, { stall: [3] });
 
+    expect(race.events).toEqual([]);
+
+    // The burst closes silently: P4 said, P4 now.
+    race.at(p4, CONFIRM_AT + PIT_CYCLE_QUIET_MS, { stall: [3] });
+
+    expect(race.state.pitCycle.burst).toBeNull();
+    expect(race.events).toEqual([]);
+  });
+
+  it("measures a second ordinary pass from the position the first one said, not less the burst's places again", () => {
+    // P4 said; the burst holds the gain to P3.
+    const race = raceWithOpenBurst();
+    const p1 = [PLAYER_IDX, 1, 2, 3, 4, 5];
+
+    // Car 2, racing, is passed: P2, said, its readout the burst's place included.
+    race.at(P2, 5000, { stall: [3] });
+    race.at(P2, 5000 + OVERTAKE_HOLD_MS, { stall: [3] });
+
     expect(race.events.map((e) => e.event)).toEqual(["overtake.completed"]);
-    expect(race.events[0]?.data).toMatchObject({ position: 4, previousPosition: 5 });
+    expect(race.state.overtakes.lastCalledPosition).toBe(2);
+
+    // Car 1, racing, is passed: P1, a place up on P2, said.
+    race.at(p1, 10_000, { stall: [3] });
+    race.at(p1, 10_000 + OVERTAKE_HOLD_MS, { stall: [3] });
+
+    expect(race.events.map((e) => e.event)).toEqual(["overtake.completed", "overtake.completed"]);
+    expect(race.events[1]?.data).toMatchObject({ position: 1, previousPosition: 2 });
+
+    race.at(p1, 10_000 + OVERTAKE_HOLD_MS + PIT_CYCLE_QUIET_MS, { stall: [3] });
+
+    expect(race.events.map((e) => e.event)).toEqual([
+      "overtake.completed",
+      "overtake.completed",
+      "position.pittedCarsPassed",
+    ]);
+  });
+
+  it("measures a racing pass back from a loss said while the burst is open from that loss's position", () => {
+    // P4 said; the burst holds the gain to P3.
+    const race = raceWithOpenBurst();
+    const behindCar4 = [1, 2, 4, PLAYER_IDX, 3, 5];
+
+    // Car 4, racing, gets past: P4, said.
+    race.at(behindCar4, 5000, { stall: [3] });
+    race.at(behindCar4, 5000 + OVERTAKE_HOLD_MS, { stall: [3] });
+    // And is passed back on the road: P3, a place up on the P4 just said.
+    race.at(P3, 9000, { stall: [3] });
+    race.at(P3, 9000 + OVERTAKE_HOLD_MS, { stall: [3] });
+
+    expect(race.events.map((e) => e.event)).toEqual(["overtake.lost", "overtake.completed"]);
+    expect(race.events[1]?.data).toMatchObject({ position: 3, previousPosition: 4 });
   });
 
   it("suppresses that same pass as a round trip when no burst is open (the control)", () => {

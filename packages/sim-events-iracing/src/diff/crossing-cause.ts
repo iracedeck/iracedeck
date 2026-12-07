@@ -17,14 +17,16 @@
  *
  * - `pit`: the car is in the pit lane or its stall. In the world, that is its
  *   place this tick and it is not held in the self-managed order; out of the
- *   world (a remote blink), it is the place it was last seen in. Per-car pit
- *   state comes from the pit-place tracker's view (`car-pit-place.ts`, over
- *   `CarIdxTrackSurface`), never from `CarIdxOnPitRoad`.
+ *   world (a remote blink), it is the place it was last seen in, unless it was
+ *   already held there. Per-car pit state comes from the pit-place tracker's
+ *   view (`car-pit-place.ts`, over `CarIdxTrackSurface`), never from
+ *   `CarIdxOnPitRoad`.
  * - `retirement`: the car is held in the self-managed order for any other
  *   reason (a tow or teleport, a disconnect, a finisher), or was released from
  *   the hold on this tick (#697). A car towed to its box is held at its
  *   pre-tow place on the circuit: the player crosses it where it crashed, not
- *   at the pits, so it stays a retirement.
+ *   at the pits, so it stays a retirement, in its box and after it leaves the
+ *   world from there (`heldBeforeLeavingWorld`, `race-finish.ts`).
  * - `racing`: anything else.
  *
  * With no view (the tracker's seed tick, or a throw) no crossing is `pit`, so
@@ -62,6 +64,12 @@ export type CrossingFacts = {
   readonly positionJustReleased: ReadonlySet<number>;
   /** The pit-place tracker's view this tick; `null` on its seed tick and when it threw. */
   readonly carPitPlaces: CarPitPlaceTick | null;
+  /**
+   * Whether a held car was already held on its last tick in the world
+   * (`heldBeforeLeavingWorld`, `diff/race-finish.ts`): a car towed to its box
+   * before it left, whose place in the order is where it was towed from.
+   */
+  readonly heldBeforeLeavingWorld: (carIdx: number) => boolean;
 };
 
 /** Which cars can be a crossing at all. */
@@ -79,8 +87,9 @@ export type CrossingScreen = {
  *
  * A car released this tick is back on the circuit by the release rule, so it
  * is decided first. A car out of the world is always held, so its pit-lane
- * test comes before the hold; a car in the world and held is a tow in its box
- * (or a car that blinked and has not yet rejoined), whatever surface it reads.
+ * test comes before the hold, and asks whether it was held before it left; a
+ * car in the world and held is a tow in its box (or a car that blinked and has
+ * not yet rejoined), whatever surface it reads.
  */
 export function classifyCrossing(carIdx: number, facts: CrossingFacts): CrossingCause {
   if (facts.positionJustReleased.has(carIdx)) return "retirement";
@@ -100,7 +109,7 @@ export function classifyCrossing(carIdx: number, facts: CrossingFacts): Crossing
     return inPits ? "pit" : "racing";
   }
 
-  if (inPits) return "pit";
+  if (inPits && !facts.heldBeforeLeavingWorld(carIdx)) return "pit";
 
   return frozen ? "retirement" : "racing";
 }

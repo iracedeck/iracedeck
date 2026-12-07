@@ -874,6 +874,31 @@ describe("decision 3: a value that throws takes its last value this session", ()
     expect(valuesOf().carPitPlaces).toBeNull();
   });
 
+  it("hands diffOvertakes a reader of whether a held car was already held when it left the world, over this tick's tracking (#943)", () => {
+    const field = (pct: number, surface: TrkLoc): TelemetryData =>
+      telemetry({
+        CarIdxLapCompleted: [3, 3],
+        CarIdxLapDistPct: [0.5, pct],
+        CarIdxTrackSurface: [TrkLoc.OnTrack, surface],
+      } as Partial<TelemetryData>);
+    const held = (carIdx: number): boolean =>
+      (argsOf("diffOvertakes")?.[10] as { heldBeforeLeavingWorld: (carIdx: number) => boolean }).heldBeforeLeavingWorld(
+        carIdx,
+      );
+
+    start();
+    runTick(field(0.2, TrkLoc.OnTrack));
+    runTick(field(0.2, TrkLoc.OnTrack));
+
+    expect(held(1)).toBe(false);
+
+    // Car 1 is towed: it jumps into its box, held at the place it was towed from.
+    runTick(field(0.9, TrkLoc.InPitStall));
+
+    expect(held(1)).toBe(true);
+    expect(held(0)).toBe(false);
+  });
+
   it("hands diffSectorTimes what the two steps before it returned, and nothing of a step that threw (#1572)", () => {
     const racing = (sessionTime: number, pct: number): TelemetryData =>
       telemetry({

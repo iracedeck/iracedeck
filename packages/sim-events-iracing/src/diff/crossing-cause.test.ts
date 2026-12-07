@@ -25,6 +25,7 @@ function facts(over: Partial<CrossingFacts> = {}): CrossingFacts {
     positionFrozen: new Set(),
     positionJustReleased: new Set(),
     carPitPlaces: viewOf("circuit"),
+    heldBeforeLeavingWorld: () => false,
     ...over,
   };
 }
@@ -60,6 +61,18 @@ describe("classifyCrossing (#943)", () => {
 
     expect(classifyCrossing(CAR, blinking)).toBe("pit");
     expect(classifyCrossing(CAR, { ...blinking, carPitPlaces: viewOf(null, "stall") })).toBe("pit");
+  });
+
+  it("stays a retirement for a car towed to its stall that then left the world, held where it was towed from", () => {
+    const towedThenGone = facts({
+      carPitPlaces: viewOf(null, "stall"),
+      positionFrozen: new Set([CAR]),
+      heldBeforeLeavingWorld: (carIdx) => carIdx === CAR,
+    });
+
+    expect(classifyCrossing(CAR, towedThenGone)).toBe("retirement");
+    // The control: the same car, rolling when it left the world (a remote blink in its box), is a pit crossing.
+    expect(classifyCrossing(CAR, { ...towedThenGone, heldBeforeLeavingWorld: () => false })).toBe("pit");
   });
 
   it("is a retirement for a car out of the world whose last in-world place was the circuit", () => {
