@@ -510,7 +510,8 @@ There is no call when:
 - **the stop cost you nothing** — you rejoined where you were, or ahead;
 - **you drove through** without stopping in your box, such as a drive-through penalty, or turned into the pit lane and back out onto the track;
 - **you were towed or reset to the pits**, since those places were lost to the incident, not the stop;
-- **you left the car during the stop**, or opened a replay while sitting in your box, which iRaceDeck can't tell apart from leaving it;
+- **you left the car during the stop**, or opened a replay while standing still in your box or the pit lane, which iRaceDeck can't tell apart from leaving it;
+- **you opened a replay during the stop while a car had dropped out of the running order** — disconnected, or towed while the stop was under way — since iRaceDeck can't place that car the same way before and after the replay;
 - **a full-course caution was out** at any point during the stop — the caution's own [position call](#full-course-caution) on the last lap gives you your race position instead;
 - **the race has ended** for you.
 
