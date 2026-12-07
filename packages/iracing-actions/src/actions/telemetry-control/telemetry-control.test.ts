@@ -1,8 +1,13 @@
+import { migrateLegacyActionToMode } from "@iracedeck/deck-core";
+import { arrivalEventFields, ContextEventOrder } from "@iracedeck/deck-core/testing";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
+import { silentLogger } from "@iracedeck/logger";
+import { readFileSync } from "node:fs";
 import { homedir as osHomedir } from "node:os";
 import { sep as pathSep } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import {
   CAPTURE_PROFILE_RESULT_HOLD_MS,
   captureProfileStatusTitle,
@@ -131,7 +136,7 @@ vi.mock("@iracedeck/deck-iracing", async (importOriginal) => ({
   })),
 }));
 
-vi.mock("@iracedeck/deck-core", () => ({
+vi.mock("@iracedeck/deck-core", async (importOriginal) => ({
   CommonSettings: {
     extend: (_fields: unknown) => {
       // Return a mock Zod-like schema
@@ -145,7 +150,10 @@ vi.mock("@iracedeck/deck-core", () => ({
     parse: (data: Record<string, unknown>) => ({ ...data }),
     safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
   },
-  ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+  // The base's settings half is the REAL per-context record (#1761, #1928).
+  ConnectionStateAwareAction: class MockConnectionStateAwareAction
+    extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+  {
     logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     sdkController = {
       subscribe: vi.fn(),
@@ -160,9 +168,6 @@ vi.mock("@iracedeck/deck-core", () => ({
     tapBinding = mockTapBinding;
     holdBinding = vi.fn().mockResolvedValue(undefined);
     releaseBinding = vi.fn().mockResolvedValue(undefined);
-    async onWillAppear() {}
-    async onDidReceiveSettings() {}
-    async onWillDisappear() {}
   },
   formatKeyBinding: vi.fn((b: { key: string; modifiers: string[] }) => {
     if (b.modifiers?.length) {
@@ -171,19 +176,9 @@ vi.mock("@iracedeck/deck-core", () => ({
 
     return b.key;
   }),
-  migrateLegacyActionToMode: (raw: unknown) => {
-    if (!raw || typeof raw !== "object") return { migrated: {}, changed: false };
-
-    const record = raw as Record<string, unknown>;
-
-    if (record.mode !== undefined || record.action === undefined) {
-      return { migrated: { ...record }, changed: false };
-    }
-
-    const { action, ...rest } = record;
-
-    return { migrated: { ...rest, mode: action }, changed: true };
-  },
+  // The REAL migration and its gate (#1794), which the action's migration writes through.
+  migrateLegacyActionToMode: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrateLegacyActionToMode,
+  migrationUpdate: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrationUpdate,
   generateBorderParts: vi.fn(() => ({ defs: "", rects: "" })),
   getGlobalBorderSettings: vi.fn(() => ({})),
   getGlobalGraphicSettings: vi.fn(() => ({})),
@@ -1069,5 +1064,176 @@ describe("TelemetryControl", () => {
       expect(captureFake.service.capture).not.toHaveBeenCalled();
       expect(internals(action).logger.warn).toHaveBeenCalledWith("CPU profile capture is not available in this plugin");
     });
+  });
+});
+
+// ── Settings writes onto the newest record (#1928) ──────────────────
+
+/** The version the plugin stamps today: this package's own. */
+const CURRENT_VERSION = (
+  JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8")) as { version: string }
+).version;
+
+/**
+ * `delivered` with the plugin's own writes added where it lacks them: the
+ * `addedWithVersion` stamp at the current version (a stored `null` or `""`
+ * counts as no stamp, as the base's stamp rule reads it). Telemetry Control seeds
+ * nothing.
+ */
+function withPluginWrites(delivered: Record<string, unknown>): Record<string, unknown> {
+  const stamp = delivered.addedWithVersion;
+
+  return stamp === undefined || stamp === null || stamp === ""
+    ? { ...delivered, addedWithVersion: CURRENT_VERSION }
+    : { ...delivered };
+}
+
+/**
+ * One Telemetry Control key on a fake host (#1928). The host stores one object per
+ * context, replaced whole by each plugin write and each Property Inspector
+ * change; its `setSettings` resolves at once or, deferred, only when `settle`
+ * releases it: the Mirabox and Ulanzi websocket, where a PI change arrives
+ * while the plugin's write is still in flight. Events run through the REAL
+ * `ContextEventOrder`, as an adapter dispatches them.
+ */
+function settingsHost(action: TelemetryControl, deferred: boolean) {
+  const order = new ContextEventOrder(silentLogger);
+  let stored: Record<string, unknown> | undefined;
+  const inFlight: Array<() => void> = [];
+  const setSettings = vi.fn<(settings: Record<string, unknown>) => Promise<void>>((next) => {
+    stored = next;
+
+    return deferred ? new Promise<void>((resolve) => inFlight.push(resolve)) : Promise.resolve();
+  });
+  const context = {
+    id: "ctx-1",
+    isKey: () => true,
+    isDial: () => false,
+    setSettings,
+    setTitle: vi.fn(async () => {}),
+    setImage: vi.fn(async () => {}),
+  };
+
+  return {
+    setSettings,
+    /** What the host stores for the context now. */
+    stored: () => stored,
+    /** The host stores `settings`, then delivers them as a `kind` event. */
+    deliver(kind: "willAppear" | "didReceiveSettings", settings: Record<string, unknown>): Promise<void> {
+      stored = settings;
+
+      return (
+        order.enqueue(context.id, kind, (arrival) => {
+          const ev = { action: context, payload: { settings }, ...arrivalEventFields(arrival) } as never;
+
+          return kind === "willAppear" ? action.onWillAppear(ev) : action.onDidReceiveSettings(ev);
+        }) ?? Promise.resolve()
+      );
+    },
+    /** Releases the host's writes as they go out, until every task has finished. */
+    async settle(...tasks: Promise<void>[]): Promise<void> {
+      let done = false;
+      const all = Promise.all(tasks).finally(() => {
+        done = true;
+      });
+
+      while (!done) {
+        for (const release of inFlight.splice(0)) release();
+
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      }
+
+      await all;
+    },
+  };
+}
+
+describe("Telemetry Control writes its action-to-mode migration onto the newest settings (#1928)", () => {
+  afterEach(() => {
+    ContextSettingsActionBase.stampVersion = undefined;
+  });
+
+  describe.each([
+    { host: "resolving its writes at once", deferred: false },
+    { host: "resolving its writes only when released", deferred: true },
+  ])("on a host $host", ({ deferred }) => {
+    it("writes nothing for a fresh key, on its appearance or a later settings event", async () => {
+      const host = settingsHost(new TelemetryControl(), deferred);
+
+      await host.settle(host.deliver("willAppear", {}));
+      await host.settle(host.deliver("didReceiveSettings", { mode: "toggle-logging" }));
+
+      expect(host.setSettings).not.toHaveBeenCalled();
+    });
+
+    it("keeps both the stamp and the migration through one appearance (#1243)", async () => {
+      ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+      const host = settingsHost(new TelemetryControl(), deferred);
+
+      await host.settle(host.deliver("willAppear", { action: "mark-event" }));
+
+      expect(host.stored()).toEqual({ mode: "mark-event", addedWithVersion: CURRENT_VERSION });
+    });
+
+    it("re-applies the migration onto a Property Inspector change made during the appearance, keeping the change", async () => {
+      ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+      const action = new TelemetryControl();
+      const host = settingsHost(action, deferred);
+      const titleOverrides = { titleText: "MINE" };
+
+      // The key appears; while its handler runs, the user edits the title.
+      // The PI writes its whole form from its own view: the legacy key, no stamp.
+      const appeared = host.deliver("willAppear", { action: "mark-event" });
+      const sentBeforeChange = host.setSettings.mock.calls.length;
+      const received = host.deliver("didReceiveSettings", { action: "mark-event", titleOverrides });
+
+      await host.settle(appeared, received);
+
+      const expected = { mode: "mark-event", titleOverrides, addedWithVersion: CURRENT_VERSION };
+      const writtenAfterChange = host.setSettings.mock.calls.slice(sentBeforeChange).map(([written]) => written);
+
+      // Nothing written after the change drops it again.
+      expect(writtenAfterChange.filter((written) => written.titleOverrides === undefined)).toEqual([]);
+      expect(host.stored()).toEqual(expected);
+      expect(action["getContextSettings"]("ctx-1")).toEqual(expected);
+    });
+
+    it("never reverts a Mode the Property Inspector picked during the appearance", async () => {
+      ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+      const action = new TelemetryControl();
+      const host = settingsHost(action, deferred);
+      const appeared = host.deliver("willAppear", { action: "mark-event" });
+      const sentBeforeChange = host.setSettings.mock.calls.length;
+      // The PI keeps the legacy key it was handed and adds the Mode picked.
+      const received = host.deliver("didReceiveSettings", { action: "mark-event", mode: "toggle-logging" });
+
+      await host.settle(appeared, received);
+
+      const writtenAfterChange = host.setSettings.mock.calls.slice(sentBeforeChange).map(([written]) => written);
+
+      expect(writtenAfterChange.filter((written) => written.mode !== "toggle-logging")).toEqual([]);
+      expect(action["getContextSettings"]("ctx-1")).toMatchObject({ mode: "toggle-logging" });
+      expect(host.stored()).toMatchObject({ mode: "toggle-logging" });
+    });
+  });
+
+  it("never answers differently once the plugin's own writes are in the settings", () => {
+    // deck-core's migrate-legacy-action fixtures, plus stamped and blank-stamp keys.
+    const fixtures: Record<string, unknown>[] = [
+      { action: "mark-event" },
+      { action: "mark-event", titleOverrides: { titleText: "X" } },
+      { action: "mark-event", mode: "toggle-logging" },
+      { mode: "toggle-logging" },
+      {},
+      { action: "mark-event", addedWithVersion: "1.10.0" },
+      { mode: "toggle-logging", addedWithVersion: "1.10.0" },
+      { action: "mark-event", addedWithVersion: "" },
+    ];
+
+    for (const delivered of fixtures) {
+      expect(migrateLegacyActionToMode(withPluginWrites(delivered)).changed, JSON.stringify(delivered)).toBe(
+        migrateLegacyActionToMode(delivered).changed,
+      );
+    }
   });
 });
