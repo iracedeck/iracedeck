@@ -497,6 +497,10 @@ export function diffOvertakes(
   let consumed: readonly ConsumedCrossing[] = NO_CROSSINGS;
   let gainConfirmed = false;
   let lossConfirmed = false;
+  // The position a pending gain given back on this tick was measured from:
+  // a loss opening on the same tick starts at the given-back position, which
+  // nothing counted, and a pit-cycle loss takes its places only from here.
+  let givenBackFrom = 0;
 
   // ── Confirm pending GAIN ──────────────────────────────────────────────
   if (slice.pendingGainPos > 0) {
@@ -607,6 +611,7 @@ export function diffOvertakes(
       }
     } else {
       // Player gave the spot back — drop the pending gain, its crossings with it.
+      givenBackFrom = classSpace ? slice.pendingGainPrevClassPos : slice.pendingGainPrevPos;
       clearPendingGain(slice, pitCycle);
     }
   }
@@ -631,12 +636,19 @@ export function diffOvertakes(
           // open burst.
           const lost = pitCycle.pendingLossCrossings;
 
+          const previousEffective = classSpace ? slice.pendingLossPrevClassPos : slice.pendingLossPrevPos;
+          // The places this loss takes off a burst, counted from the settled
+          // position: a loss that opened on a gain given back gives back first
+          // the places nothing counted (`pendingLossFloor`). A mixed loss is an
+          // ordinary one, but its places lost to cars in the pit lane, or to a
+          // member coming back past, still come off the burst's count.
+          const settledPlaces = Math.max(0, currentPos - Math.max(previousEffective, pitCycle.pendingLossFloor));
+          const pitPart = Math.min(pitCycleCrossingCount(lost), settledPlaces);
+
           if (isPitCycleLoss(lost)) {
             if (pitCycle.burst !== null) {
-              const previousEffective = classSpace ? slice.pendingLossPrevClassPos : slice.pendingLossPrevPos;
-
-              pitCycle.burst.places -= currentPos - previousEffective;
-              pitCycle.burst.withheld -= currentPos - previousEffective;
+              pitCycle.burst.places -= settledPlaces;
+              pitCycle.burst.withheld -= settledPlaces;
             }
           } else if (currentPos !== roundTripBaseline(slice, pitCycle)) {
             // An ordinary loss, measured like the gain side: P8 said, a
@@ -670,7 +682,15 @@ export function diffOvertakes(
 
             slice.lastCalledPosition = currentPos;
 
-            if (pitCycle.burst !== null) pitCycle.burst.withheld = 0;
+            // Its readout says the live position, so nothing the burst holds is owed.
+            if (pitCycle.burst !== null) {
+              pitCycle.burst.places -= pitPart;
+              pitCycle.burst.withheld = 0;
+            }
+          } else if (pitCycle.burst !== null) {
+            // A round trip, said nothing: its pit-cycle places still come off.
+            pitCycle.burst.places -= pitPart;
+            pitCycle.burst.withheld -= pitPart;
           }
 
           consumed = consumed.concat(lost.map(({ carIdx, direction, cause }) => ({ carIdx, direction, cause })));
@@ -730,6 +750,7 @@ export function diffOvertakes(
       slice.pendingLossPrevPos = slice.lastPosition;
       slice.pendingLossPrevClassPos = slice.lastClassPosition;
       pitCycle.pendingLossCrossings.length = 0;
+      pitCycle.pendingLossFloor = givenBackFrom;
       collectLost(pitCycle, crossings);
     }
   }
@@ -802,7 +823,17 @@ function isPitCycleGain(gained: readonly Crossing[]): boolean {
  * record falls back to `overtake.lost`.
  */
 function isPitCycleLoss(lost: PitCycleState["pendingLossCrossings"]): boolean {
-  return lost.length > 0 && lost.every((crossing) => crossing.cause === "pit" || crossing.recross);
+  return lost.length > 0 && lost.every(isPitCycleLossCrossing);
+}
+
+/** A lost crossing a pit-cycle loss is made of: a car in the pit lane, or a recent member coming back past. */
+function isPitCycleLossCrossing(crossing: PitCycleState["pendingLossCrossings"][number]): boolean {
+  return crossing.cause === "pit" || crossing.recross;
+}
+
+/** How many of a loss's crossings are pit-cycle ones, each a place. */
+function pitCycleCrossingCount(lost: PitCycleState["pendingLossCrossings"]): number {
+  return lost.filter(isPitCycleLossCrossing).length;
 }
 
 /**
@@ -880,6 +911,7 @@ function clearPendingLoss(slice: OvertakesState, pitCycle: PitCycleState): void 
   slice.pendingLossPrevPos = 0;
   slice.pendingLossPrevClassPos = 0;
   pitCycle.pendingLossCrossings.length = 0;
+  pitCycle.pendingLossFloor = 0;
 }
 
 /**
@@ -890,6 +922,7 @@ function clearPendingLoss(slice: OvertakesState, pitCycle: PitCycleState): void 
 function dropPitCycle(pitCycle: PitCycleState): void {
   pitCycle.pendingGainCrossings.length = 0;
   pitCycle.pendingLossCrossings.length = 0;
+  pitCycle.pendingLossFloor = 0;
   pitCycle.recentMembers.length = 0;
   pitCycle.burst = null;
 }

@@ -2907,6 +2907,50 @@ describe("diffOvertakes — a pit-cycle loss (#943)", () => {
   });
 });
 
+describe("diffOvertakes — a loss inside a burst counts only what the burst counted (#943)", () => {
+  it("takes nothing off the burst for a pit-lane car that gets by while a gain on a pitted car is still in its hold", () => {
+    // P4 said; the gain on car 3 in its stall to P3 is in the burst.
+    const race = raceWithOpenBurst();
+
+    // Past car 2 in its stall: P2, pending.
+    race.at(P2, 5000, { stall: [3, 2] });
+    // Inside its hold, car 4 comes down the pit lane past: P3 again, the P2 gain given back.
+    const pitLaneCar4Ahead = [1, 4, PLAYER_IDX, 2, 3, 5];
+
+    race.at(pitLaneCar4Ahead, 6000, { stall: [3, 2], lane: [4] });
+    race.at(pitLaneCar4Ahead, 6000 + OVERTAKE_HOLD_MS, { stall: [3, 2], lane: [4] });
+
+    // The loss only gave back the uncounted P2: the burst still holds its place.
+    expect(race.state.pitCycle.burst?.places).toBe(1);
+
+    race.at(pitLaneCar4Ahead, CONFIRM_AT + PIT_CYCLE_QUIET_MS, { stall: [3, 2] });
+
+    expect(race.events.map((e) => e.data)).toMatchObject([{ places: 1, previousPosition: 4, position: 3 }]);
+    expect(race.state.overtakes.lastCalledPosition).toBe(3);
+  });
+
+  it("takes a member's re-pass off the burst when it comes inside a loss with a racing car", () => {
+    // P4 said; the gain on car 3 in its stall to P3 is in the burst.
+    const race = raceWithOpenBurst();
+
+    // Car 4, racing, gets past: P4, pending.
+    race.at([1, 2, 4, PLAYER_IDX, 3, 5], 5000);
+    // Inside its hold, car 3, back on the circuit, comes back past: P5.
+    race.at([1, 2, 4, 3, PLAYER_IDX, 5], 6000);
+    race.at([1, 2, 4, 3, PLAYER_IDX, 5], 5000 + OVERTAKE_HOLD_MS);
+
+    // A loss with a racing car in it is said; car 3's place comes off the burst.
+    expect(race.events.map((e) => e.event)).toEqual(["overtake.lost"]);
+    expect(race.events[0]?.data).toMatchObject({ position: 5 });
+    expect(race.state.pitCycle.burst?.places).toBe(0);
+
+    race.at([1, 2, 4, 3, PLAYER_IDX, 5], CONFIRM_AT + PIT_CYCLE_QUIET_MS);
+
+    // Netted to nothing: no pitted-cars line.
+    expect(race.events.map((e) => e.event)).toEqual(["overtake.lost"]);
+  });
+});
+
 describe("diffOvertakes — where no pit cycle is counted (#943)", () => {
   const drops: { name: string; tick: PitCycleTick }[] = [
     { name: "a caution", tick: { sessionFlags: Flags.Caution } },
@@ -3393,6 +3437,7 @@ describe("the pitCycle slice (#943)", () => {
     expect(createInitialState().pitCycle).toEqual({
       pendingGainCrossings: [],
       pendingLossCrossings: [],
+      pendingLossFloor: 0,
       recentMembers: [],
       burst: null,
     });

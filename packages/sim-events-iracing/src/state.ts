@@ -940,6 +940,13 @@ export type PitCycleState = {
   /** The lost crossings of the open pending loss, the mirror of {@link pendingGainCrossings}. */
   pendingLossCrossings: PendingLostCrossing[];
   /**
+   * The effective position a pit-cycle loss takes its places from at least:
+   * the position a pending gain given back on the tick the loss opened was
+   * measured from, so the given-back places, which nothing counted, are not
+   * taken off the burst. `0` when the loss opened otherwise or none is open.
+   */
+  pendingLossFloor: number;
+  /**
    * The cars counted into a pit-cycle gain less than `PIT_CYCLE_RECROSS_MS`
    * ago, with the time the gain confirmed, for the re-cross rule; older
    * entries are pruned on every tick the diff runs past its gates.
@@ -951,7 +958,7 @@ export type PitCycleState = {
 
 /** Nothing collected, no burst (issue #943): the initial state, and the replay wipe's. */
 export function createPitCycleState(): PitCycleState {
-  return { pendingGainCrossings: [], pendingLossCrossings: [], recentMembers: [], burst: null };
+  return { pendingGainCrossings: [], pendingLossCrossings: [], pendingLossFloor: 0, recentMembers: [], burst: null };
 }
 
 /**
