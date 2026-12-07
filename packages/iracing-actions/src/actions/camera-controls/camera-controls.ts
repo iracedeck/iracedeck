@@ -1168,7 +1168,12 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
    * written at the dial's appearance while the settings store none, and
    * again only with a re-written stamp (#1794, below
    * {@link firstAppearanceUpdate}), onto the newest settings and only while
-   * they store none, so no older Mode lands after a newer one.
+   * they store none, so no older Mode lands after a newer one. Recorded as
+   * each event arrives, before the base re-runs the writes parked behind it,
+   * together with {@link dialModeDelivered}: a held stamp re-run on later
+   * settings then never reads a Mode older than the flag says, and a handler
+   * that resumes after the event order's wait limit (#1824) never records its
+   * older Mode over a newer one.
    */
   private dialModes = new Map<string, DialMode>();
 
@@ -1295,7 +1300,14 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     // delivered with it.
     this.dialModeDelivered.delete(ev.action.id);
 
-    if (ev.action.isDial()) this.noteDeliveredDialMode(ev.action.id, ev.payload.settings);
+    if (dialMode !== undefined) {
+      // The default for a dial storing no Mode; the stored Mode otherwise.
+      // Recorded before super, with the delivery flag ({@link dialModes}): a
+      // settings event that arrives while the appearance is still awaiting
+      // then records its newer Mode over this one, never the reverse.
+      this.dialModes.set(ev.action.id, dialMode);
+      this.noteDeliveredDialMode(ev.action.id, ev.payload.settings);
+    }
 
     await super.onWillAppear(ev);
 
@@ -1306,11 +1318,7 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
       // already went in the stamp's write ({@link firstAppearanceUpdate},
       // #1840), so this writes only where the base wrote no stamp now: a
       // dial stamped before.
-      if (dialMode !== undefined) {
-        // The default for a dial storing no Mode; the stored Mode otherwise.
-        this.dialModes.set(ev.action.id, dialMode);
-        await this.persistDialDefault(ev);
-      }
+      await this.persistDialDefault(ev);
 
       const settings = this.parseSettings(ev.payload.settings, ev.action.id);
       await this.dialSurface.willAppear(ev.action, settings.dial);
@@ -1361,28 +1369,33 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     // Before super, which re-runs the writes parked behind these settings: a
     // Mode they store expires the appearance's default for every later run,
     // even when this event is itself superseded and the write parks again.
-    if (ev.action.isDial()) this.noteDeliveredDialMode(ev.action.id, ev.payload.settings);
-
-    await super.onDidReceiveSettings(ev);
-
+    // Settings that store a Mode are the dial's newest: recorded, and never
+    // written over. Recorded here, as the event arrives, with the delivery
+    // flag ({@link dialModes}): a held stamp the base re-runs on these or later
+    // settings reads this Mode, and a handler resuming after the event order's
+    // wait limit cannot record an older one after it. Settings that dropped it
+    // — a Property Inspector writing its whole form from an older view — read
+    // the Mode the dial had, and this handler writes nothing (spec decision
+    // 5), since a write here could be parked behind newer settings and land an
+    // older Mode after a newer one. The one exception is the base's held
+    // stamp, re-written in super when such settings dropped it too: it carries
+    // the remembered Mode ({@link firstAppearanceUpdate}, #1794). The Mode is
+    // read on its own, so a sibling field this build refuses never records the
+    // schema's default over it; one this build does not know keeps the Mode
+    // recorded before.
     if (ev.action.isDial()) {
-      // Settings that store a Mode are the dial's newest: recorded, and never
-      // written over. Settings that dropped it — a Property Inspector writing
-      // its whole form from an older view — read the Mode the dial had, and
-      // this handler writes nothing (spec decision 5), since a write here
-      // could be parked behind newer settings and land an older Mode after a
-      // newer one. The one exception is the base's held stamp, re-written in
-      // super when such settings dropped it too: it carries the remembered
-      // Mode ({@link firstAppearanceUpdate}, #1794). The
-      // Mode is read on its own, so a sibling field this build refuses never
-      // records the schema's default over it; one this build does not know
-      // keeps the Mode recorded before.
       const stored = storedDialMode(ev.payload.settings);
 
       if (this.dialModes.has(ev.action.id) && stored !== undefined) {
         this.dialModes.set(ev.action.id, stored);
       }
 
+      this.noteDeliveredDialMode(ev.action.id, ev.payload.settings);
+    }
+
+    await super.onDidReceiveSettings(ev);
+
+    if (ev.action.isDial()) {
       const settings = this.parseSettings(ev.payload.settings, ev.action.id);
 
       // The running automation's own dial: its edited list and pick order
