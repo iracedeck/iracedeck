@@ -52,6 +52,7 @@ import yawIncreaseIconSvg from "@iracedeck/icons/camera-editor-adjustments/yaw-i
 import { getGlobalColors, onGlobalSettingsChange } from "@iracedeck/settings";
 import z from "zod";
 
+import { legacyDialSettingSeed } from "../../shared/legacy-dial-seed.js";
 import {
   CameraEditorDialSurface,
   DialSettings,
@@ -238,19 +239,16 @@ export class CameraEditorAdjustments extends SimIRacingAction<CameraEditorAdjust
 
   override async onWillAppear(ev: IDeckWillAppearEvent<CameraEditorAdjustmentsSettings>): Promise<void> {
     await super.onWillAppear(ev);
-    let settings = this.parseSettings(ev.payload.settings);
 
     if (ev.action.isDial()) {
       // #804 dial migration: a pre-dial-surface encoder placement drove the flat
-      // keypad `adjustment` — carry a valid rotation value over to `dial.setting`.
-      const seededDial = seedDialFromLegacySetting(ev.payload.settings);
+      // keypad `adjustment` — carry a valid rotation value over to `dial.setting`,
+      // as a seed onto the newest settings (#1794).
+      const seed = legacyDialSettingSeed(seedDialFromLegacySetting(ev.payload.settings));
 
-      if (seededDial) {
-        await ev.action.setSettings(seededDial);
-        settings = this.parseSettings(seededDial);
-      }
+      if (seed) await this.seedSettings(ev, seed);
 
-      await this.dialSurface.willAppear(ev.action, settings.dial);
+      await this.dialSurface.willAppear(ev.action, this.recordSettings(ev).dial);
       this.sdkController.subscribe(ev.action.id, (telemetry) => {
         this.dialSurface.onTelemetry(ev.action.id, telemetry);
       });
@@ -258,7 +256,7 @@ export class CameraEditorAdjustments extends SimIRacingAction<CameraEditorAdjust
       return;
     }
 
-    await this.updateDisplay(ev, settings);
+    await this.updateDisplay(ev, this.recordSettings(ev));
   }
 
   override async onWillDisappear(ev: IDeckWillDisappearEvent<CameraEditorAdjustmentsSettings>): Promise<void> {
@@ -271,7 +269,8 @@ export class CameraEditorAdjustments extends SimIRacingAction<CameraEditorAdjust
     ev: IDeckDidReceiveSettingsEvent<CameraEditorAdjustmentsSettings>,
   ): Promise<void> {
     await super.onDidReceiveSettings(ev);
-    const settings = this.parseSettings(ev.payload.settings);
+    // The record, after `super` re-ran any parked write and re-offered the held seeds (#1794).
+    const settings = this.recordSettings(ev);
 
     if (ev.action.isDial()) {
       await this.dialSurface.didReceiveSettings(ev.action, settings.dial);
@@ -322,6 +321,20 @@ export class CameraEditorAdjustments extends SimIRacingAction<CameraEditorAdjust
   override async onTouchTap(ev: IDeckTouchTapEvent<CameraEditorAdjustmentsSettings>): Promise<void> {
     const settings = this.parseSettings(ev.payload.settings);
     await this.dialSurface.touchTap(ev.action, settings.dial, ev.payload.hold === true);
+  }
+
+  /**
+   * The context's settings after the lifecycle writes (#1794): the newest
+   * settings the plugin holds, the delivered ones with the stamp and the seed
+   * written onto them, never the event's own payload, which lacks those
+   * writes; the payload only for a context with no record.
+   */
+  private recordSettings(
+    ev:
+      | IDeckWillAppearEvent<CameraEditorAdjustmentsSettings>
+      | IDeckDidReceiveSettingsEvent<CameraEditorAdjustmentsSettings>,
+  ): CameraEditorAdjustmentsSettings {
+    return this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
   }
 
   private parseSettings(settings: unknown): CameraEditorAdjustmentsSettings {
