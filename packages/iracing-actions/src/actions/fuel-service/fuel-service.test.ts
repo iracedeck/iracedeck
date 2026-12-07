@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
+import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
 import {
   amountToLiters,
   formatFuelFillAmount,
@@ -12,6 +14,7 @@ import {
   getFuelServiceLabels,
   readFuelKgPerLtr,
   resolveKeypadUnit,
+  unitSeed,
 } from "./fuel-service.js";
 
 const {
@@ -1861,6 +1864,197 @@ describe("FuelService", () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+  });
+});
+
+// #1794 WI 2: the keypad `unit` seed is written through `seedSettings` onto the
+// newest record, decided on the delivered payload, and the action reads the
+// record after its writes. Each race runs over a host whose sends settle at
+// once and one whose sends settle only when released (the Mirabox and Ulanzi
+// websocket).
+describe("settings writes onto the newest record (#1928)", () => {
+  const STAMP = "3.10.0";
+
+  afterEach(() => {
+    ContextSettingsActionBase.stampVersion = undefined;
+  });
+
+  /** The settings the keypad draws from: what the action last recorded for the context. */
+  function drawn(action: FuelService, host: OrderedActionHost) {
+    return action["activeContexts"].get(host.context.id);
+  }
+
+  describe("unitSeed", () => {
+    it("is null for a payload that is not a settings object", () => {
+      expect(unitSeed(undefined)).toBeNull();
+      expect(unitSeed(null)).toBeNull();
+      expect(unitSeed("auto")).toBeNull();
+      expect(unitSeed([])).toBeNull();
+    });
+
+    it("is null for a payload that stores a unit, an empty string included", () => {
+      expect(unitSeed({ unit: "g" })).toBeNull();
+      expect(unitSeed({ mode: "add-fuel", unit: "" })).toBeNull();
+    });
+
+    it("adds auto for a payload with no mode and l for one with a mode, keeping the record's keys", () => {
+      expect(unitSeed({})?.({ flagsOverlay: true })).toEqual({ flagsOverlay: true, unit: "auto" });
+      expect(unitSeed({ mode: "add-fuel" })?.({ mode: "add-fuel", amount: 5 })).toEqual({
+        mode: "add-fuel",
+        amount: 5,
+        unit: "l",
+      });
+    });
+
+    it("takes its value from the payload, never from the record it runs on", () => {
+      expect(unitSeed({})?.({ mode: "add-fuel" })).toEqual({ mode: "add-fuel", unit: "auto" });
+      expect(unitSeed({ mode: "add-fuel" })?.({})).toEqual({ unit: "l" });
+    });
+
+    it("writes nothing once the record stores a unit", () => {
+      expect(unitSeed({})?.({ unit: "k" })).toBeUndefined();
+      expect(unitSeed({ mode: "add-fuel" })?.({ unit: "" })).toBeUndefined();
+    });
+  });
+
+  describe.each([
+    ["settle at once", false],
+    ["settle only when released", true],
+  ] as const)("over a host whose sends %s", (_case, holdSends) => {
+    describe("keypad unit seed", () => {
+      it("a fresh key whose PI sets a Mode during the appear gets auto, not l", async () => {
+        const action = new FuelService();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({});
+        host.piWrite({ mode: "add-fuel" });
+        await host.drain();
+
+        expect(host.stored).toEqual({ mode: "add-fuel", unit: "auto" });
+        expect(action["getContextSettings"](host.context.id)).toEqual(host.stored);
+        // Drawn from the record: the PI's payload carried no unit, which with
+        // a Mode would parse to the legacy liters.
+        expect(drawn(action, host)).toMatchObject({ mode: "add-fuel", unit: "auto" });
+        host.expectNoHandlerErrors();
+      });
+
+      it("a legacy key (a Mode, no unit) keeps liters", async () => {
+        const action = new FuelService();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({ mode: "add-fuel", amount: 5 });
+        await host.drain();
+
+        expect(host.sent).toEqual([{ mode: "add-fuel", amount: 5, unit: "l" }]);
+        expect(drawn(action, host)?.unit).toBe("l");
+        host.expectNoHandlerErrors();
+      });
+
+      it("a PI whole-form write without the seed, after the seed was written, gets it back", async () => {
+        const action = new FuelService();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({});
+        await host.drain();
+
+        expect(host.sent).toEqual([{ unit: "auto" }]);
+
+        // The PI's view predates the seed.
+        host.piWrite({ mode: "set-fuel-amount", amount: 20 });
+        await host.drain();
+
+        expect(host.sent).toEqual([{ unit: "auto" }, { mode: "set-fuel-amount", amount: 20, unit: "auto" }]);
+        expect(host.stored).toEqual({ mode: "set-fuel-amount", amount: 20, unit: "auto" });
+        expect(drawn(action, host)?.unit).toBe("auto");
+        host.expectNoHandlerErrors();
+      });
+
+      it("never overwrites a stored unit, and keeps one the PI picked during the appear", async () => {
+        const action = new FuelService();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({});
+        host.piWrite({ mode: "add-fuel", unit: "g" });
+        await host.drain();
+
+        expect(host.sent).toEqual([]);
+        expect(host.stored).toEqual({ mode: "add-fuel", unit: "g" });
+        expect(drawn(action, host)?.unit).toBe("g");
+
+        host.disappear();
+        host.appear({ mode: "add-fuel", unit: "k" });
+        await host.drain();
+
+        expect(host.sent).toEqual([]);
+        expect(drawn(action, host)?.unit).toBe("k");
+        host.expectNoHandlerErrors();
+      });
+
+      it("keeps the stamp, the seed and a PI change made during the appear", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
+        const action = new FuelService();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({});
+        host.piWrite({ mode: "add-fuel", amount: 3 });
+        await host.drain();
+
+        expect(host.stored).toEqual({ mode: "add-fuel", amount: 3, unit: "auto", addedWithVersion: STAMP });
+        expect(drawn(action, host)).toMatchObject({ mode: "add-fuel", amount: 3, unit: "auto" });
+        expect(internals(action).logger.warn).not.toHaveBeenCalled();
+        host.expectNoHandlerErrors();
+      });
+    });
+
+    describe("dial", () => {
+      /** The dial surface, its lifecycle members spied (they draw through the host, which the mock base lacks). */
+      function spyDialSurface(action: FuelService) {
+        const surface = action["dialSurface"];
+
+        return {
+          willAppear: vi.spyOn(surface, "willAppear").mockResolvedValue(undefined),
+          didReceiveSettings: vi.spyOn(surface, "didReceiveSettings").mockResolvedValue(undefined),
+        };
+      }
+
+      it("seeds no unit on a dial", async () => {
+        const action = new FuelService();
+        spyDialSurface(action);
+        const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+        host.appear({});
+        await host.drain();
+
+        expect(host.sent).toEqual([]);
+        host.expectNoHandlerErrors();
+      });
+
+      it("hands the dial surface the record, which holds the stamp the PI's payload lacks", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
+        const action = new FuelService();
+        const surface = spyDialSurface(action);
+        const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+        host.appear({ dial: { mode: "add-amount" } });
+        await host.drain();
+
+        expect(surface.willAppear).toHaveBeenCalledExactlyOnceWith(
+          host.context,
+          expect.objectContaining({ addedWithVersion: STAMP }),
+        );
+
+        // A PI whole-form write from a view older than the stamp.
+        host.piWrite({ dial: { mode: "fill-to" } });
+        await host.drain();
+
+        expect(host.stored).toEqual({ dial: { mode: "fill-to" }, addedWithVersion: STAMP });
+        expect(surface.didReceiveSettings).toHaveBeenLastCalledWith(
+          host.context,
+          expect.objectContaining({ addedWithVersion: STAMP, dial: expect.objectContaining({ mode: "fill-to" }) }),
+        );
+        host.expectNoHandlerErrors();
+      });
     });
   });
 });
