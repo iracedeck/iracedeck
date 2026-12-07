@@ -1418,7 +1418,10 @@ export type SimEventMap = {
    * behind in that position, whatever lap each is on, at the emission tick;
    * omitted when the track length or either car's lap position is unknown, or
    * no car holds that place. `isLeader` is `position === 1`: the overall lead,
-   * in a multi-class race too.
+   * in a multi-class race too. A gain made only on cars that were in the pit
+   * lane or their pit stall when the player went past (no car racing on the
+   * circuit among those passed) is not published: it is counted into
+   * `position.pittedCarsPassed` instead (issue #943).
    */
   "overtake.completed": SimEvent<
     "overtake.completed",
@@ -1467,7 +1470,10 @@ export type SimEventMap = {
    * round the lap between the player and the car now one place ahead in that
    * position, whatever lap each is on, at the emission tick; omitted when the
    * track length or either car's lap position is unknown, or no car holds that
-   * place.
+   * place. Nor is a loss published when every car that got past the player was
+   * in the pit lane or its pit stall, or was a car the player had just gained a
+   * place on in the pits coming back past shortly after (issue #943): its places
+   * come off an open `position.pittedCarsPassed` instead.
    */
   "overtake.lost": SimEvent<
     "overtake.lost",
@@ -1679,7 +1685,9 @@ export type SimEventMap = {
    * event is published once the player is past the pit lane (or the gains have
    * been quiet). `places` is the net number of places gained on such cars, at
    * least 1, counted in class position in a multi-class race and in overall
-   * position otherwise. Never published for a gain that also passed a car racing
+   * position otherwise: places lost meanwhile to cars in the pit lane, or to a
+   * car just passed there coming back past, are taken off it, and those losses
+   * publish no `overtake.lost`. Never published for a gain that also passed a car racing
    * on the circuit, which stays an `overtake.completed`; a gain folded in here
    * publishes no `overtake.completed`. Race sessions only, never pre-green, never
    * under a caution, never while the player is on pit road or in their own pit
