@@ -4499,7 +4499,7 @@ function handleOrderSteps(
   // reader. Its seed tick and a throw hand on `null`, never a stale view; a
   // throw leaves the baseline for the next tick, which then sees the edge.
   const carPitPlaces = steps.fallbackValue("stepCarPitPlaces", null, () =>
-    stepCarPitPlaces(self.state.carPitPlace, telemetry),
+    stepCarPitPlaces(self.state.carPitPlace, telemetry, steps.runUnit),
   );
 
   // Opponent pit entries (issue #622) — consumes the same canonical frozen

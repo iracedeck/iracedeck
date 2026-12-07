@@ -22,6 +22,7 @@
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 
 import type { CarPitPlaceState } from "../state.js";
+import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
 import { isPitLaneSurface, isRacingSurface } from "./track-surface.js";
 
 /** Where a car is relative to the pit lane, read from `CarIdxTrackSurface` alone. */
@@ -58,6 +59,9 @@ function placeOf(surface: unknown): CarPitPlace | null {
   return null;
 }
 
+/** A unit's emit: the tracker publishes nothing. */
+const noEmit = (): void => {};
+
 /** Where the car was last seen in the world, this tick included: `current` when in the world, else `previous`. */
 export function lastSeenPitPlace(view: CarPitPlaceTick, carIdx: number): CarPitPlace | null {
   return view.current[carIdx] ?? view.previous[carIdx] ?? null;
@@ -82,10 +86,19 @@ export function enteredPitLane(view: CarPitPlaceTick, carIdx: number): boolean {
  * translator's fallback) and leaves the baseline for the next tick, which then
  * sees the edge.
  *
+ * Each car is read as a unit (`runUnit`): a car whose read throws has no place
+ * this tick (`current` is `null`) and keeps its baseline, so its edge is seen
+ * on the next tick, while every other car is read and advanced as usual.
+ *
  * @param slice - The tracker's own slice, `TranslatorState.carPitPlace`
+ * @param runUnit - The translator hands `steps.runUnit`; the default catches nothing, so these tests stay loud
  * @returns The tick's view, or `null` on the seed tick and on a tick without the surface array
  */
-export function stepCarPitPlaces(slice: CarPitPlaceState, telemetry: TelemetryData): CarPitPlaceTick | null {
+export function stepCarPitPlaces(
+  slice: CarPitPlaceState,
+  telemetry: TelemetryData,
+  runUnit: UnitRunner = runUnitsDirectly,
+): CarPitPlaceTick | null {
   const surfaces = telemetry.CarIdxTrackSurface as readonly unknown[] | undefined;
 
   if (!Array.isArray(surfaces)) return null;
@@ -96,13 +109,20 @@ export function stepCarPitPlaces(slice: CarPitPlaceState, telemetry: TelemetryDa
   const next = new Array<CarPitPlace | null>(count);
 
   for (let carIdx = 0; carIdx < count; carIdx++) {
-    const surface: unknown = surfaces[carIdx];
-    const place = placeOf(surface);
+    // Until the unit completes the car has no place this tick and keeps its
+    // baseline, so a car whose read throws is judged again on the next tick.
+    current[carIdx] = null;
+    next[carIdx] = before[carIdx] ?? null;
 
-    current[carIdx] = place;
-    // A `NotInWorld` tick keeps the last in-world place; any other surface,
-    // an unreadable one included (which clears it), replaces it.
-    next[carIdx] = surface === TrkLoc.NotInWorld ? (before[carIdx] ?? null) : place;
+    runUnit<never>(noEmit, () => {
+      const surface: unknown = surfaces[carIdx];
+      const place = placeOf(surface);
+
+      current[carIdx] = place;
+      // A `NotInWorld` tick keeps the last in-world place; any other surface,
+      // an unreadable one included (which clears it), replaces it.
+      next[carIdx] = surface === TrkLoc.NotInWorld ? (before[carIdx] ?? null) : place;
+    });
   }
 
   if (!slice.seeded) {

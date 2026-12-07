@@ -174,6 +174,35 @@ describe("stepCarPitPlaces (#1926)", () => {
       expect(enteredPitLane(step([OnTrack, AproachingPits]), 1)).toBe(true);
     });
 
+    it("in one car's read costs that car only under the translator's unit runner, whose baseline it keeps", () => {
+      const steps = new TickSteps({
+        boundary: createTickStepBoundary({ logger: silentLogger, now: () => 0 }),
+        prefix: "translator:",
+      });
+      const fault = { on: true };
+
+      seed([OnTrack, OnTrack, AproachingPits]);
+
+      const view = steps.fallbackValue("stepCarPitPlaces", null, () =>
+        stepCarPitPlaces(slice, tick(faulty([AproachingPits, AproachingPits, OnTrack], 1, fault)), steps.runUnit),
+      );
+
+      // The other cars are read and advanced: car 0's entry is seen this tick.
+      expect(view).not.toBeNull();
+      expect(view!.current).toEqual(["pitLane", null, "circuit"]);
+      expect(enteredPitLane(view!, 0)).toBe(true);
+      expect(enteredPitLane(view!, 1)).toBe(false);
+      // The failed car keeps its baseline, so its entry is seen on the next tick.
+      expect(slice.places).toEqual(["pitLane", "circuit", "circuit"]);
+
+      fault.on = false;
+
+      const next = step([AproachingPits, AproachingPits, OnTrack]);
+
+      expect(enteredPitLane(next, 1)).toBe(true);
+      expect(enteredPitLane(next, 0)).toBe(false);
+    });
+
     it("on the seed tick leaves the tracker unseeded", () => {
       expect(() => stepCarPitPlaces(slice, tick(faulty([OnTrack, OnTrack], 0, { on: true })))).toThrow(
         "odd surface row",
