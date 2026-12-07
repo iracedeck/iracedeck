@@ -1590,6 +1590,45 @@ export type SimEventMap = {
     }
   >;
   /**
+   * The race start has settled (issue #623): the player has driven a set
+   * fraction of a lap since the green, in the car and off pit road the whole
+   * way, whatever flag is out. Published at most once per start. `places` is the
+   * net number of places gained since the grid, counted only against cars of the
+   * player's class that took the start from the grid (in the world, on the
+   * racing surface, on the last tick before the green); negative for places
+   * lost. Race sessions with a qualifying grid only.
+   *
+   * For this event `previousPosition` / `previousClassPosition` are the
+   * player's starting slots counted among the starters, never a previous live
+   * position.
+   * The fraction belongs to the emitting translator, since where a start has
+   * settled depends on that sim's grid and formation (iRacing's:
+   * `START_SETTLED_LAP_FRACTION` in
+   * `sim-events-iracing/src/diff/start-settled.ts`).
+   */
+  "position.startSettled": SimEvent<
+    "position.startSettled",
+    {
+      /** Net places gained since the grid, in class in a multi-class race; negative when places were lost. */
+      places: number;
+      /** Overall starting slot among the cars that took the start (1-based). */
+      previousPosition: number;
+      /** Class starting slot among the cars that took the start, when class info is available. */
+      previousClassPosition?: number;
+      /** Overall race position now (1-based). */
+      position: number;
+      /** Class position now, when class info is available. */
+      classPosition?: number;
+      /** True iff the current session has more than one car class on track. */
+      isMultiClass?: boolean;
+      /**
+       * Full laps after the current one. Null when the race has no lap cap, or
+       * when the clock's lap estimate is unknown or ends the race first.
+       */
+      lapsAfterThis: number | null;
+    }
+  >;
+  /**
    * A RELEVANT gap development against a class-standings neighbor
    * (issue #933). Evaluated continuously — not at lap boundaries — from the
    * lap-scale gap rate: the gap against the gap at the same spot one lap
