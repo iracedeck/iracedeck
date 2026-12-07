@@ -436,6 +436,81 @@ export function createStartSettledState(): StartSettledState {
 }
 
 /**
+ * The pit-stop position diff's memory (issue #1756, `diff/pit-stop-position.ts`):
+ * the player's position on the last tick on the circuit, and the stop window
+ * that is open from the pit-lane entry until the reading ten seconds after
+ * the rejoin. Written by `diffPitStopPosition` alone. Positions are the
+ * canonical order's (`race-positions.md`), `0` when it did not rank the
+ * player.
+ *
+ * Recreated with the state at a session change and a disconnect. Kept across
+ * the replay wipe by {@link resetPitStopPositionForReplay}: a glance at the
+ * replay mid-stop must neither lose the entry position and the `stopped`
+ * latch nor re-open a window, and only the first live tick back can tell a
+ * glance from leaving the car (#1756 decisions 4 and 5).
+ */
+export type PitStopPositionState = {
+  /** Whether a stop window is open: from the opening tick to the closing tick, both included, the diff holds the overtake diff. */
+  open: boolean;
+  /**
+   * Whether the last tick the diff ran on, in a race past the green, had the
+   * player in the car on the racing surface (`isRacingSurface`, `OnPitRoad`
+   * false). A window opens on a pit-lane tick after one; `false` initially
+   * and after a replay stretch.
+   */
+  lastTickRacing: boolean;
+  /** Overall position on the last racing-surface tick; `0` when unranked or none seen. */
+  lastRacingPosition: number;
+  /** Class position (`playerClassPosition`) on the last racing-surface tick; `0` when unplaced or none seen. */
+  lastRacingClassPosition: number;
+  /** The open window's entry position, overall: {@link lastRacingPosition} copied when it opened; `0` while closed. */
+  entryPosition: number;
+  /** The open window's entry class position; `0` while closed or unplaced. */
+  entryClassPosition: number;
+  /** Whether the open window saw a stall visit the car drove into (`StallVisit.driveIn`); `false` while closed. */
+  stopped: boolean;
+  /** Tick clock (`now`, ms) of the open window's rejoin edge, the blend line; `null` before it and after a second pit entry. */
+  rejoinedAt: number | null;
+  /**
+   * Set by the replay wipe ({@link resetPitStopPositionForReplay}) and cleared
+   * by the next tick the diff runs on: that tick is the first live one after a
+   * replay stretch, on which an open window is abandoned when the car is in
+   * its box without having driven there (the garage exit, decision 4).
+   */
+  firstTickAfterReplay: boolean;
+};
+
+/** No window open and no position recorded (issue #1756): the initial state. */
+export function createPitStopPositionState(): PitStopPositionState {
+  return {
+    open: false,
+    lastTickRacing: false,
+    lastRacingPosition: 0,
+    lastRacingClassPosition: 0,
+    entryPosition: 0,
+    entryClassPosition: 0,
+    stopped: false,
+    rejoinedAt: null,
+    firstTickAfterReplay: false,
+  };
+}
+
+/**
+ * What the pit-stop position slice keeps across the replay wipe (issue
+ * #1756): every field, the open window with its entry position, `stopped`
+ * latch and rejoin edge included (decision 5, the #771 precedent for a
+ * pending one-shot), with two changes. {@link PitStopPositionState.firstTickAfterReplay}
+ * is set, so the first live tick back decides between a glance and the
+ * garage; and {@link PitStopPositionState.lastTickRacing} is cleared, since
+ * the live tick before the replay is not the tick before the next live one:
+ * a car placed in its box by the garage's "Drive" must never read as one that
+ * drove into the pit lane from the circuit.
+ */
+export function resetPitStopPositionForReplay(slice: PitStopPositionState): PitStopPositionState {
+  return { ...slice, lastTickRacing: false, firstTickAfterReplay: true };
+}
+
+/**
  * The pit-place tracker's baseline (issue #1926, `diff/car-pit-place.ts`):
  * every car's last in-world place relative to the pit lane, read from
  * `CarIdxTrackSurface`. Written by `stepCarPitPlaces` alone, once per live
@@ -2471,6 +2546,10 @@ export type TranslatorState = {
   // ── Start settled (issue #1924) ─────────────────────────────────────────
   /** See {@link StartSettledState}. Wiped with the rest of the state on a replay glance. */
   startSettled: StartSettledState;
+
+  // ── Pit-stop position (issue #1756) ─────────────────────────────────────
+  /** See {@link PitStopPositionState}. Kept across a replay glance by `resetPitStopPositionForReplay`. */
+  pitStopPosition: PitStopPositionState;
   // ── Car pit places (issue #1926) ────────────────────────────────────────
   /** See {@link CarPitPlaceState}. Wiped with the rest of the state on a replay glance, so it re-seeds. */
   carPitPlace: CarPitPlaceState;
@@ -3206,6 +3285,8 @@ export function createInitialState(): TranslatorState {
     carPitPlace: createCarPitPlaceState(),
 
     startSettled: createStartSettledState(),
+
+    pitStopPosition: createPitStopPositionState(),
 
     replayProgress: createReplayProgressState(),
 
