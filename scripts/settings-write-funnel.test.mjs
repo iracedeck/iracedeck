@@ -15,20 +15,16 @@
  * production code is refused by `testing-entries-test-only.test.mjs` instead.
  *
  * The guard landed (#1927, Work Item 1 of epic #1794) before the writers moved,
- * so every writer still outside the funnel is named on {@link PENDING_1794}
- * with its number of uses. A use in a file not listed, a listed file over its
- * count, and an entry whose count no longer matches each fail, so a moved
- * writer leaves the list in the same change. WI 2 (#1928, the lifecycle
- * writers) and WI 3 (#1929, the dial gesture writers) each remove their
- * entries; whichever merges last deletes the list, and from then on any use
- * fails.
+ * with a pending list of the writers still outside the funnel. WI 2 (#1928,
+ * the lifecycle writers) and WI 3 (#1929, the dial gesture writers) moved
+ * them all, and the list is gone: any use outside the allowed files fails.
  *
  * What a use is, what is a declaration instead, and which files are tests are
  * decided in `scripts/lib/member-use-scan.mjs`; the names, the allow-list and
- * the pending check are in `scripts/lib/settings-write-funnel.mjs`. The
+ * the bypass report are in `scripts/lib/settings-write-funnel.mjs`. The
  * positive controls plant sources in a temporary directory (never under
  * `packages/`, which is the pnpm workspace), as `deck-image-funnel.test.mjs`
- * does, and feed the pure pending check synthetic uses and lists.
+ * does, and feed the pure bypass report synthetic uses.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -37,24 +33,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { formatUse, isTestFile, scanSource, SCRIPT_EXTENSIONS, TEST_KINDS } from "./lib/member-use-scan.mjs";
 import {
+  bypassProblems,
   findSettingsWriteBypasses,
   findSettingsWriteUses,
   FUNNEL_FILE,
-  pendingProblems,
   SETTINGS_WRITE_METHODS,
 } from "./lib/settings-write-funnel.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-
-/**
- * Every `setSettings` use still outside the funnel, as file → number of uses.
- * On WI 1's base (#1927) it held 28 in 20 files of `packages/iracing-actions/src`,
- * the inventory in the spec's *Context*; it may only shrink. WI 2 removes every
- * entry but `shared/dial-persist.ts`; WI 3 removes that one; whichever merges
- * last deletes the list.
- */
-const PENDING_1794 = Object.freeze({
-});
 
 /**
  * One planted source per bypass shape, each with exactly one use: its shape
@@ -268,68 +254,34 @@ describe("settings write funnel guard — positive controls (planted sources)", 
   it("formats a bypass as file:line name (shape)", () => {
     expect(findSettingsWriteBypasses(fixtureRoot)).toContain("packages/demo/src/bypass/call.ts:4 setSettings (access)");
   });
+
+  it("fails the real tree's check on a tree with a planted writer (positive control)", () => {
+    const problems = bypassProblems(findSettingsWriteUses(fixtureRoot).bypasses);
+    expect(problems).toContainEqual(
+      expect.stringContaining("packages/demo/src/bypass/call.ts: setSettings outside the funnel at line 4"),
+    );
+  });
 });
 
-describe("settings write funnel guard — the pending check (synthetic uses)", () => {
+describe("settings write funnel guard — the bypass report (synthetic uses)", () => {
   const A = "packages/iracing-actions/src/actions/a/a.ts";
   const B = "packages/iracing-actions/src/shared/b.ts";
-  const pending = Object.freeze({ [A]: 2, [B]: 1 });
-  const matching = [use(A, 10), use(A, 20), use(B, 5, "destructuring")];
 
-  it("passes when the uses match the list exactly", () => {
-    expect(pendingProblems(matching, pending)).toEqual([]);
-    expect(pendingProblems([], {})).toEqual([]);
+  it("reports nothing when there is no bypass", () => {
+    expect(bypassProblems([])).toEqual([]);
   });
 
-  it("fails a use in a file not listed, naming the file, the line and what to do", () => {
-    const planted = "packages/iracing-actions/src/actions/new/new.ts";
-    const problems = pendingProblems([...matching, use(planted, 42)], pending);
-    expect(problems).toEqual([
-      expect.stringContaining(`${planted}: setSettings outside the funnel at line 42 (access)`),
-    ]);
-    expect(problems[0]).toContain("not on PENDING_1794");
+  it("fails a use, naming the file, the line and what to do", () => {
+    const problems = bypassProblems([use(A, 42)]);
+    expect(problems).toEqual([expect.stringContaining(`${A}: setSettings outside the funnel at line 42 (access)`)]);
     expect(problems[0]).toContain("updateSettings, seedSettings or migrationUpdate");
     expect(problems[0]).toContain("SettingsWriter");
   });
 
-  it("fails a listed file one over its count", () => {
-    const problems = pendingProblems([...matching, use(B, 9)], pending);
-    expect(problems).toEqual([
-      expect.stringContaining(`${B}: 2 setSettings uses outside the funnel (lines 5 (destructuring), 9 (access))`),
-    ]);
-    expect(problems[0]).toContain("PENDING_1794 allows 1");
-  });
-
-  it("fails a stale entry whose count went down, saying what to shrink it to", () => {
-    const problems = pendingProblems([use(A, 20), use(B, 5)], pending);
-    expect(problems).toEqual([
-      expect.stringContaining(`${A}: PENDING_1794 lists 2 setSettings uses, but the file has 1`),
-    ]);
-    expect(problems[0]).toContain("shrink the entry to 1 (left at line 20 (access))");
-    expect(problems[0]).toContain("whichever merges last deletes the list");
-  });
-
-  it("fails a stale entry whose file has none left, saying to delete it", () => {
-    const problems = pendingProblems([use(A, 10), use(A, 20)], pending);
-    expect(problems).toEqual([
-      expect.stringContaining(`${B}: PENDING_1794 lists 1 setSettings uses, but the file has 0`),
-    ]);
-    expect(problems[0]).toContain("delete the entry");
-  });
-
-  it("fails an entry that is not a positive whole number", () => {
-    for (const count of [0, -1, 1.5, "1", null]) {
-      expect(pendingProblems([use(A, 10)], { [A]: count }), String(count)).toEqual([
-        expect.stringContaining(
-          `${A}: PENDING_1794 lists ${JSON.stringify(count)}, which is not a positive whole number`,
-        ),
-      ]);
-    }
-  });
-
-  it("reports one line per file, sorted by file", () => {
-    const problems = pendingProblems([use(B, 1), use(B, 2), use("packages/z/src/z.ts", 3)], pending);
-    expect(problems.map((problem) => problem.split(":")[0])).toEqual([A, B, "packages/z/src/z.ts"]);
+  it("reports one line per file, sorted by file, with every line of it", () => {
+    const problems = bypassProblems([use(B, 9), use(A, 10), use(B, 5, "destructuring")]);
+    expect(problems.map((problem) => problem.split(":")[0])).toEqual([A, B]);
+    expect(problems[1]).toContain("lines 9 (access), 5 (destructuring)");
   });
 });
 
@@ -355,23 +307,8 @@ describe("settings write funnel guard — the real tree", () => {
     );
   });
 
-  it("has no setSettings outside the funnel and the deck adapters but the writers on PENDING_1794", () => {
+  it("has no setSettings outside the funnel and the deck adapters", () => {
     // Write through BaseAction's updateSettings / seedSettings / migrationUpdate, or a dial surface's SettingsWriter.
-    expect(pendingProblems(tree.bypasses, PENDING_1794)).toEqual([]);
-  });
-
-  it("is red against the tree with PENDING_1794 emptied, naming each writer (positive control)", () => {
-    const problems = pendingProblems(tree.bypasses, {});
-    const named = problems.map((problem) => problem.slice(0, problem.indexOf(":")));
-    expect(named).toEqual(Object.keys(PENDING_1794).sort());
-    for (const problem of problems) expect(problem).toContain("not on PENDING_1794");
-  });
-
-  it("keeps PENDING_1794 to sources the guard scans, outside the funnel", () => {
-    for (const file of Object.keys(PENDING_1794)) {
-      expect(tree.files, file).toContain(file);
-      expect(isTestFile(file), file).toBe(false);
-      expect(file === FUNNEL_FILE || /^packages\/deck-adapter-/.test(file), file).toBe(false);
-    }
+    expect(bypassProblems(tree.bypasses)).toEqual([]);
   });
 });
