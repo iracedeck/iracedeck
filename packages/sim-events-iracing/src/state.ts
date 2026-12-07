@@ -495,7 +495,8 @@ export type OpponentPitState = {
    * The tracker's baseline has already moved past such an edge, so this list
    * is what lets the next tick see it again: a listed car is judged while its
    * place is still the pit lane it arrived in, kept through a `NotInWorld`
-   * blink, and dropped once it is anywhere else or the diff is gated.
+   * blink (gated or not), and dropped once it is anywhere else or on a gated
+   * tick in the world.
    */
   pendingEdges: number[];
 };

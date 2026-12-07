@@ -49,8 +49,9 @@
  * unresolved player carIdx suppresses everything (classification is relative
  * to the player; with `-1` the player's own car could classify as an
  * opponent). The tracker advances every tick, gated or not, and a gated tick
- * drops the pending edges, so a gated transition is absorbed, never replayed
- * when the gate opens. No replay term: a replay tick, a saved
+ * drops every pending edge of a car in the world, so a gated transition is
+ * absorbed, never replayed when the gate opens; a pending car out of the
+ * world on that tick keeps its edge, as its last in-world surface did. No replay term: a replay tick, a saved
  * replay included, never reaches this diff since #1324 (the translator's guard
  * reads the controller's debounced replay state), so the `replayOnlySession`
  * gate it carried from #604 went.
@@ -61,13 +62,15 @@
  * still announces. The emit loop and the aggregation are field-wide and stay
  * in the step. The tracker's baseline has already moved past this tick's
  * edges, so the slice's pending-edge list carries a missed one to the next
- * tick: before the units run it holds every car at an edge this tick, and
- * after the emit loop only the cars whose unit threw. So a car whose unit
+ * tick: settled first, before anything else in the step can throw, it holds
+ * every car at an edge this tick, and after the emit loop only the cars whose
+ * unit threw. So a car whose unit
  * threw is judged again on the next tick, and a throw in the step itself
  * retries every edge of the tick, as the private baseline this replaced did by
  * advancing last. A pending car is judged while it is still in the pit lane it
  * arrived in (its previous and current place both "pitLane"), is kept through
- * a `NotInWorld` blink, and is dropped once it is anywhere else.
+ * a `NotInWorld` blink (a gated one included), and is dropped once it is
+ * anywhere else.
  */
 import type { SimEventName } from "@iracedeck/event-bus";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
@@ -171,6 +174,53 @@ export function diffOpponentPit(
   emit: EmitFn<(typeof OPPONENT_PIT_EVENTS)[number]>,
   runUnit: UnitRunner = runUnitsDirectly,
 ): void {
+  const gated = !isRaceSession || preGreen || postRace || playerCarIdx < 0;
+  // The cars at an arrival edge this tick, to judge below: a fresh one off the
+  // tracker, or a pending one still at its edge. `null` (no allocation) on the
+  // usual tick, and on every tick with no view or a closed gate.
+  let edges: number[] | null = null;
+  // The pending cars that blinked out of the world this tick: they keep their
+  // edge for the tick they are back, gated or not.
+  let kept: number[] | null = null;
+
+  // No view: the tracker seeded, had no surface array, or threw. No arrivals,
+  // and the pending edges wait, since the tracker's baseline did not move.
+  //
+  // With one, the pending list is settled FIRST, before anything below can
+  // throw, so a throw anywhere in the rest of the step retries this tick's
+  // edges on the next one, as the private baseline this replaced did by
+  // advancing last.
+  if (view !== null) {
+    // The pending cars from the last tick: those still at their edge are
+    // judged again, those that blinked out of the world keep it, the rest drop.
+    let retry: number[] | null = null;
+
+    for (const carIdx of slice.pendingEdges) {
+      if (stillAtPendingEdge(view, carIdx)) (retry ??= []).push(carIdx);
+      else if (pendingEdgeBlinked(view, carIdx)) (kept ??= []).push(carIdx);
+    }
+
+    // A gated tick absorbs every edge in the world, fresh or pending, never to
+    // be replayed once the gate opens; a pending car out of the world keeps its
+    // edge through it, as its last in-world surface did in the private baseline.
+    if (!gated) {
+      // The player and the pace car never qualify.
+      const count = view.current.length;
+
+      for (let carIdx = 0; carIdx < count; carIdx++) {
+        if (carIdx === playerCarIdx || carIdx === paceCarIdx) continue;
+
+        if (enteredPitLane(view, carIdx) || (retry !== null && retry.includes(carIdx))) (edges ??= []).push(carIdx);
+      }
+    }
+
+    // Until the tick completes, every edge of it is pending, so a throw in the
+    // step retries them all on the next tick. Written only when it changes.
+    if (edges !== null || kept !== null || slice.pendingEdges.length > 0) {
+      slice.pendingEdges = [...(kept ?? []), ...(edges ?? [])];
+    }
+  }
+
   // Prune the aggregation window every tick; a quiet window ends the episode.
   if (slice.recentEntries.length > 0) {
     slice.recentEntries = slice.recentEntries.filter((t) => now - t <= OPPONENT_PIT_AGGREGATE_WINDOW_MS);
@@ -178,48 +228,6 @@ export function diffOpponentPit(
     if (slice.recentEntries.length === 0) {
       slice.aggregateAnnounced = false;
     }
-  }
-
-  // No view: the tracker seeded, had no surface array, or threw. No arrivals,
-  // and the pending edges wait, since the tracker's baseline did not move.
-  if (view === null) return;
-
-  const gated = !isRaceSession || preGreen || postRace || playerCarIdx < 0;
-
-  if (gated) {
-    // Absorbed, never replayed once the gate opens: the tracker moved past
-    // this tick's edges, and the pending ones go with them.
-    if (slice.pendingEdges.length > 0) slice.pendingEdges = [];
-
-    return;
-  }
-
-  // The pending cars from the last tick: those still at their edge are judged
-  // again below, those that blinked out of the world keep it, the rest drop.
-  // `null` (no allocation) on the usual tick, when nothing is pending.
-  let retry: number[] | null = null;
-  let kept: number[] | null = null;
-
-  for (const carIdx of slice.pendingEdges) {
-    if (stillAtPendingEdge(view, carIdx)) (retry ??= []).push(carIdx);
-    else if (pendingEdgeBlinked(view, carIdx)) (kept ??= []).push(carIdx);
-  }
-
-  // The cars at an arrival edge this tick: a fresh one off the tracker, or a
-  // pending one. The player and the pace car never qualify.
-  const count = view.current.length;
-  let edges: number[] | null = null;
-
-  for (let carIdx = 0; carIdx < count; carIdx++) {
-    if (carIdx === playerCarIdx || carIdx === paceCarIdx) continue;
-
-    if (enteredPitLane(view, carIdx) || (retry !== null && retry.includes(carIdx))) (edges ??= []).push(carIdx);
-  }
-
-  // Until the tick completes, every edge of it is pending, so a throw in the
-  // step retries them all on the next tick. Written only when it changes.
-  if (edges !== null || kept !== null || slice.pendingEdges.length > 0) {
-    slice.pendingEdges = [...(kept ?? []), ...(edges ?? [])];
   }
 
   if (edges === null) return;

@@ -758,6 +758,32 @@ describe("diffOpponentPit", () => {
         expect(runGuarded(t, 2200, positions).events).toEqual([]);
       });
 
+      it("keeps the edge through a gated tick the car spends out of the world, as the private baseline did", () => {
+        const fault = { on: true };
+        const positions = faultyPositions(3, fault);
+        const t = missEntry(fault, positions);
+        const blink = makeField();
+        blink.CarIdxTrackSurface[3] = TrkLoc.NotInWorld;
+
+        fault.on = false;
+
+        expect(run(state, blink, 2100, { positions, player: -1 })).toEqual([]);
+        expect(state.opponentPit.pendingEdges).toEqual([3]);
+        expect(runGuarded(t, 2200, positions).events).toEqual([AHEAD_3]);
+      });
+
+      it("positive control: a gated tick the car spends in the pit lane absorbs the edge", () => {
+        const fault = { on: true };
+        const positions = faultyPositions(3, fault);
+        const t = missEntry(fault, positions);
+
+        fault.on = false;
+
+        expect(run(state, t, 2100, { positions, player: -1 })).toEqual([]);
+        expect(state.opponentPit.pendingEdges).toEqual([]);
+        expect(runGuarded(t, 2200, positions).events).toEqual([]);
+      });
+
       it("keeps the edge across a tick with no view, since the tracker's baseline did not move", () => {
         const fault = { on: true };
         const positions = faultyPositions(3, fault);
@@ -788,6 +814,25 @@ describe("diffOpponentPit", () => {
           AHEAD_3,
           { event: "opponentPit.entered", data: { relation: "behind", carIdx: 4, position: 5, isMultiClass: false } },
         ]);
+      });
+
+      it("retries the tick's edges when the step throws before its units, in the window's prune", () => {
+        run(state, makeField(), 1000);
+        const t = makeField();
+        t.CarIdxTrackSurface[3] = TrkLoc.AproachingPits;
+        const window = state.opponentPit.recentEntries;
+        state.opponentPit.recentEntries = Object.assign([500], {
+          filter: (): number[] => {
+            throw new Error("corrupt window");
+          },
+        });
+
+        expect(() => run(state, t, 2000)).toThrow("corrupt window");
+        expect(state.opponentPit.pendingEdges, "settled before the prune").toEqual([3]);
+
+        state.opponentPit.recentEntries = window;
+
+        expect(run(state, t, 2100)).toEqual([AHEAD_3]);
       });
     });
   });
