@@ -57,16 +57,29 @@
  * translator's guard swallows, so this diff never sees the ticks out of the
  * car. The replay wipe keeps the slice (`resetPitStopPositionForReplay`) and
  * marks it, and the first tick this diff runs on after that is the first live
- * tick back: a car then in its box (`PlayerCarInPitStall`) without a drive-in
- * stall visit was placed there by the garage's "Drive", and the window is
- * abandoned; a car moving on the circuit or in the pit lane only glanced at a
- * replay, and the window continues. The wipe also recreates the stall-visit
+ * tick back: a car then in its box without a drive-in stall visit was placed
+ * there by the garage's "Drive", and the window is abandoned; so is a car
+ * standing still anywhere in the pit lane, since the box signals can lag the
+ * pit-road edge by a tick (#1201) and a car can appear in the approach zone
+ * straight out of the garage. A car moving on the circuit or in the pit lane
+ * only glanced at a replay, and the window continues. A missing `Speed` never
+ * reads as standing still (#574). The wipe also recreates the stall-visit
  * latch, so a window that comes back still moving in the pit lane before its
  * stop marks itself (`stallAfterReplay`) and latches `stopped` on
  * `PlayerCarInPitStall` alone: it saw the car drive down the lane, and a
  * garage exit before the box would be caught by the next first live tick.
  * The box is read by the stall visit's placement signature,
  * `PlayerCarInPitStall` or a `PlayerTrackSurface` of `InPitStall`.
+ *
+ * **A replay stretch while the order holds a car** closes an open window with
+ * no event (`keepPitStopPositionAcrossReplay`). The canonical order ranks a
+ * disconnected or towed car at its last known score (`positionFrozen`,
+ * `diff/race-finish.ts`), and the replay wipe recreates that memory, so after
+ * the stretch such a car is ranked anew or left out: the entry position and
+ * the reading would come from two different orders (decision 5 counts a car
+ * that retires during the stop the same way at both). A car towed while the
+ * replay is on screen is the one case the wipe cannot see: its tow is in the
+ * swallowed ticks, and the order after the stretch seeds it at its box.
  *
  * **A replay glance from the box is an accepted edge** (epic #1923's ruling).
  * The stall-visit latch is itself wiped at the replay, so a car that sat still
@@ -109,7 +122,7 @@ import type { SimEventMap, SimEventName } from "@iracedeck/event-bus";
 import { Flags, hasFlag, isPreGreen, SessionState, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
 
-import { createPitStopPositionState, type PitStopPositionState } from "../state.js";
+import { createPitStopPositionState, type PitStopPositionState, resetPitStopPositionForReplay } from "../state.js";
 import type { StallVisit } from "./stall-visit.js";
 import { playerLiveStanding } from "./standings.js";
 import { isRacingSurface, playerInPitLane } from "./track-surface.js";
@@ -127,7 +140,30 @@ export const PIT_STOP_POSITION_EVENTS = ["position.pitStopSettled"] as const sat
 
 /** Why a window closed without publishing; logged at debug. */
 type CloseReason =
-  "not-race" | "pre-green" | "out-of-car" | "not-in-world" | "caution" | "placed-in-box" | "not-stopped" | "unranked";
+  | "not-race"
+  | "pre-green"
+  | "out-of-car"
+  | "not-in-world"
+  | "caution"
+  | "placed"
+  | "order-rebased"
+  | "not-stopped"
+  | "unranked";
+
+/**
+ * At or below this speed (m/s) the car stands still for the garage check on
+ * the first live tick after a replay stretch: the garage's "Drive" places the
+ * car at rest, and a car the driver is moving down the pit lane is well above
+ * it.
+ */
+const PLACED_AT_REST_SPEED_MPS = 0.5;
+
+/** The car stands still; a missing `Speed` never does, so absent telemetry cannot abandon a window (#574). */
+function standsStill(telemetry: TelemetryData): boolean {
+  const speed = telemetry.Speed;
+
+  return typeof speed === "number" && Number.isFinite(speed) && Math.abs(speed) <= PLACED_AT_REST_SPEED_MPS;
+}
 
 /** A full-course caution: the overtake diff's full-course bits, without the local yellows. */
 function isFullCourseCaution(telemetry: TelemetryData): boolean {
@@ -159,11 +195,14 @@ function closeReasonOf(
 
   if (isFullCourseCaution(telemetry)) return "caution";
 
-  // The stall visit's own placement signature (`updateStallVisit`, step 2):
-  // either read alone puts the car in its box.
+  // The garage's "Drive" places the car at rest in its box. The box is the
+  // stall visit's own placement signature (`updateStallVisit`, step 2), either
+  // read alone; and since those can lag the pit-road edge (#1201), a car
+  // standing still anywhere in the pit lane counts as placed too.
   const inBox = telemetry.PlayerCarInPitStall === true || telemetry.PlayerTrackSurface === TrkLoc.InPitStall;
+  const placed = inBox || (playerInPitLane(telemetry) && standsStill(telemetry));
 
-  if (firstTickAfterReplay && inBox && stallVisit?.driveIn !== true) return "placed-in-box";
+  if (firstTickAfterReplay && placed && stallVisit?.driveIn !== true) return "placed";
 
   return null;
 }
@@ -311,6 +350,32 @@ export function diffPitStopPosition(
   Object.assign(slice, next);
 
   return true;
+}
+
+/**
+ * The slice as the replay wipe keeps it (issue #1756): what
+ * {@link resetPitStopPositionForReplay} keeps, unless a window is open while
+ * the canonical order holds a car at its last known score (`orderHoldsCars`,
+ * the translator's `positionFrozen` before the wipe). The wipe recreates that
+ * memory, so the entry position and the reading would compare two orders: the
+ * window closes with no event instead (the module header).
+ *
+ * @param slice - The `pitStopPosition` slice before the wipe
+ * @param orderHoldsCars - Whether the canonical order holds any car at its last known score
+ * @param logger - The translator's `PitStopPosition` scope
+ */
+export function keepPitStopPositionAcrossReplay(
+  slice: PitStopPositionState,
+  orderHoldsCars: boolean,
+  logger: ILogger = silentLogger,
+): PitStopPositionState {
+  if (slice.open && orderHoldsCars) {
+    logClose(slice, "order-rebased", logger);
+
+    return createPitStopPositionState();
+  }
+
+  return resetPitStopPositionForReplay(slice);
 }
 
 /** The slice with its window closed, keeping the racing-tick record. */

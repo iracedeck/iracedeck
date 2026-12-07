@@ -11,7 +11,12 @@ import { Flags, SessionState, type TelemetryData, TrkLoc } from "@iracedeck/irac
 import { describe, expect, it } from "vitest";
 
 import { createPitStopPositionState, type PitStopPositionState, resetPitStopPositionForReplay } from "../state.js";
-import { diffPitStopPosition, PIT_STOP_POSITION_EVENTS, PIT_STOP_POSITION_SETTLE_MS } from "./pit-stop-position.js";
+import {
+  diffPitStopPosition,
+  keepPitStopPositionAcrossReplay,
+  PIT_STOP_POSITION_EVENTS,
+  PIT_STOP_POSITION_SETTLE_MS,
+} from "./pit-stop-position.js";
 import type { StallVisit } from "./stall-visit.js";
 import { playerInPitLane } from "./track-surface.js";
 import type { PendingEvent } from "./types.js";
@@ -695,6 +700,86 @@ describe("diffPitStopPosition: the first live tick after a replay stretch (the g
     expect(race.published).toEqual([{ previousPosition: 5, position: 8, isMultiClass: false }]);
   });
 
+  it("abandons it when the car stands still on pit road outside its box: the box signals lag the pit-road edge (#1201)", () => {
+    const race = new Race();
+    const noDriveIn = { visit: { driveIn: false, departed: false } };
+
+    race.run(3, "circuit");
+    race.run(2, "pitRoad");
+    race.run(3, "stall");
+    replayStretch(race);
+
+    // "Drive": at rest on pit road, neither box signal raised yet; the next tick raises them.
+    expect(race.step("pitRoad", noDriveIn, { Speed: 0 })).toBe(true);
+    const closing = race.holds.length - 1;
+
+    expect(race.slice.open).toBe(false);
+    race.run(3, "stall", noDriveIn, { Speed: 0 });
+    race.run(2, "pitRoad");
+    race.run(2, "exit");
+    race.position = 8;
+    race.run(SETTLE_TICKS + 1, "circuit");
+
+    expect(race.events).toEqual([]);
+    expect(race.holds.slice(closing + 1).some(Boolean)).toBe(false);
+  });
+
+  it("never turns a car placed at rest in the approach zone before its stop into a stop", () => {
+    const race = new Race();
+    const noDriveIn = { visit: { driveIn: false, departed: false } };
+
+    race.run(3, "circuit");
+    race.run(2, "approach");
+    replayStretch(race);
+
+    // Straight out of the garage into the approach zone, at rest.
+    race.step("approach", noDriveIn, { Speed: 0 });
+    expect(race.slice.open).toBe(false);
+    expect(race.slice.stallAfterReplay).toBe(false);
+    race.run(3, "stall", noDriveIn, { Speed: 0 });
+    race.run(2, "pitRoad");
+    race.run(2, "exit");
+    race.position = 8;
+    race.run(SETTLE_TICKS + 1, "circuit");
+
+    expect(race.events).toEqual([]);
+  });
+
+  it("continues a window whose car rolls down pit road at pit speed, and latches the stop it reaches", () => {
+    const race = new Race();
+    const noDriveIn = { visit: { driveIn: false, departed: false } };
+
+    race.run(3, "circuit");
+    race.run(2, "approach");
+    race.step("pitRoad");
+    replayStretch(race);
+    race.step("pitRoad", noDriveIn, { Speed: 16 });
+    expect(race.slice.open).toBe(true);
+    race.step("pitRoad", noDriveIn, { Speed: 12 });
+    race.run(4, "stall", noDriveIn, { Speed: 0 });
+    race.run(2, "pitRoad");
+    race.run(2, "exit");
+    race.position = 8;
+    race.run(SETTLE_TICKS + 1, "circuit");
+
+    expect(race.published).toEqual([{ previousPosition: 5, position: 8, isMultiClass: false }]);
+  });
+
+  it("never reads a missing or non-finite Speed as standing still (#574)", () => {
+    for (const speed of [undefined, Number.NaN]) {
+      const race = new Race();
+
+      race.run(3, "circuit");
+      race.run(2, "pitRoad");
+      race.run(3, "stall");
+      race.step("pitRoad");
+      replayStretch(race);
+      race.step("pitRoad", {}, { Speed: speed });
+
+      expect(race.slice.open).toBe(true);
+    }
+  });
+
   it("still never counts a drive-through back from a glance on pit road: it never reaches the box", () => {
     const race = new Race();
 
@@ -812,6 +897,36 @@ describe("diffPitStopPosition: the first live tick after a replay stretch (the g
       lastTickRacing: false,
       firstTickAfterReplay: true,
     });
+  });
+});
+
+describe("keepPitStopPositionAcrossReplay", () => {
+  const open: PitStopPositionState = {
+    ...createPitStopPositionState(),
+    open: true,
+    lastTickRacing: true,
+    lastRacingPosition: 8,
+    entryPosition: 5,
+    stopped: true,
+    rejoinedAt: 123,
+  };
+
+  it("closes an open window when the order holds a car at its last known score: the wipe recreates that memory", () => {
+    expect(keepPitStopPositionAcrossReplay(open, true)).toEqual(createPitStopPositionState());
+  });
+
+  it("keeps an open window as the wipe does when the order holds none", () => {
+    expect(keepPitStopPositionAcrossReplay(open, false)).toEqual(resetPitStopPositionForReplay(open));
+  });
+
+  it("keeps a closed slice as the wipe does, whatever the order holds", () => {
+    const closed: PitStopPositionState = {
+      ...createPitStopPositionState(),
+      lastTickRacing: true,
+      lastRacingPosition: 4,
+    };
+
+    expect(keepPitStopPositionAcrossReplay(closed, true)).toEqual(resetPitStopPositionForReplay(closed));
   });
 });
 

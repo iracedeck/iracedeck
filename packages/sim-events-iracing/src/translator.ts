@@ -126,7 +126,7 @@ import { diffPitLane } from "./diff/pit-lane.js";
 import { buildSnapshot as buildReadbackSnapshot, diffPitReadback } from "./diff/pit-readback.js";
 import { diffPitSpeeding } from "./diff/pit-speeding.js";
 import { diffPitStatus } from "./diff/pit-status.js";
-import { diffPitStopPosition } from "./diff/pit-stop-position.js";
+import { diffPitStopPosition, keepPitStopPositionAcrossReplay } from "./diff/pit-stop-position.js";
 import { diffPitsOpen } from "./diff/pits-open.js";
 import { updatePositionTracking } from "./diff/race-finish.js";
 import { diffRadar, resolveRadarState } from "./diff/radar.js";
@@ -195,7 +195,6 @@ import {
   resetFastestLapBaselines,
   resetFuelCalloutBaselines,
   resetOpponentPitForReplay,
-  resetPitStopPositionForReplay,
   resetSectorTimesForReplay,
   resetTrafficArrivalMotion,
   type RollingStartFormation,
@@ -3338,8 +3337,14 @@ function wipeStateForReplay(self: TranslatorInstance): void {
     // precedent for a pending one-shot, and the slice is marked so the first
     // live tick back tells a glance (the car still moving) from leaving the car
     // (placed back in its box by the garage's "Drive"), which abandons it;
-    // which part, and why, is `resetPitStopPositionForReplay`'s.
-    pitStopPosition: resetPitStopPositionForReplay(self.state.pitStopPosition),
+    // which part, and why, is `resetPitStopPositionForReplay`'s. A window open
+    // while the order holds a car at its last known score closes instead: the
+    // wipe below recreates that memory (`keepPitStopPositionAcrossReplay`).
+    pitStopPosition: keepPitStopPositionAcrossReplay(
+      self.state.pitStopPosition,
+      self.state.positionFrozen.size > 0,
+      self.pitStopPositionLogger,
+    ),
     // The gap diff's restart mark (issue #1171) is the one piece of gap state
     // kept: it is a point in the live race's distance, one lap past where the
     // player was when the caution ended, and the lap up to it is kept out of

@@ -246,6 +246,26 @@ describe("position.pitStopSettled through handleTick (issue #1756)", () => {
     expect(slice().open).toBe(false);
   });
 
+  it("closes the window with no event when a replay stretch comes while the order holds a disconnected car", () => {
+    // Car 1, ahead of the player, leaves the world after the stop: the order
+    // holds it at its last known score, a memory the replay wipe recreates.
+    const carOneGone = {
+      CarIdxTrackSurface: Array.from({ length: CARS }, (_, i) => (i === 1 ? TrkLoc.NotInWorld : TrkLoc.OnTrack)),
+    };
+
+    driveIntoStall();
+    driveOutToBlendLine();
+    field.run(2, "circuit", carOneGone);
+    expect(slice().open).toBe(true);
+
+    field.replayStretch(4, "circuit");
+    expect(slice().open).toBe(false);
+
+    field.run(SETTLE_TICKS + 10, "circuit", carOneGone);
+
+    expect(settled).toEqual([]);
+  });
+
   it("continues the window when the first live tick after a replay stretch finds the car moving on the circuit, and publishes on time", () => {
     driveIntoStall();
     const blend = driveOutToBlendLine();

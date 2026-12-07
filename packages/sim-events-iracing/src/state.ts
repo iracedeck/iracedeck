@@ -474,8 +474,9 @@ export type PitStopPositionState = {
   /**
    * Set by the replay wipe ({@link resetPitStopPositionForReplay}) and cleared
    * by the next tick the diff runs on: that tick is the first live one after a
-   * replay stretch, on which an open window is abandoned when the car is in
-   * its box without having driven there (the garage exit, decision 4).
+   * replay stretch, on which an open window is abandoned when the car was
+   * placed: in its box without having driven there, or standing still in the
+   * pit lane (the garage exit, decision 4; `diff/pit-stop-position.ts`).
    */
   firstTickAfterReplay: boolean;
   /**
@@ -513,7 +514,9 @@ export function createPitStopPositionState(): PitStopPositionState {
  * garage; and {@link PitStopPositionState.lastTickRacing} is cleared, since
  * the live tick before the replay is not the tick before the next live one:
  * a car placed in its box by the garage's "Drive" must never read as one that
- * drove into the pit lane from the circuit.
+ * drove into the pit lane from the circuit. The translator calls it through
+ * `keepPitStopPositionAcrossReplay` (`diff/pit-stop-position.ts`), which
+ * closes the window instead when the canonical order holds a car.
  */
 export function resetPitStopPositionForReplay(slice: PitStopPositionState): PitStopPositionState {
   return { ...slice, lastTickRacing: false, firstTickAfterReplay: true };
