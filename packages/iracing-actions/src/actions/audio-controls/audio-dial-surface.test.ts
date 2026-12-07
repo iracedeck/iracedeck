@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { describeLateInput } from "../../shared/dial-late-input.test-support.js";
 import { AudioControls } from "./audio-controls.js";
@@ -72,16 +73,22 @@ vi.mock("@iracedeck/icons/audio-controls/master-volume-down.svg", () => ({ defau
 vi.mock("@iracedeck/icons/audio-controls/master-mute.svg", () => ({ default: MOCK_SVG }));
 vi.mock("@iracedeck/icons/audio-controls/push-to-talk.svg", () => ({ default: MOCK_SVG }));
 
-vi.mock("@iracedeck/deck-core", async () => {
+vi.mock("@iracedeck/deck-core", async (importOriginal) => {
   const { z } = await import("zod");
 
   return {
+    // The REAL migration gate (#1794), which the action's #1015 migration writes through.
+    migrationUpdate: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrationUpdate,
     // REAL zod semantics for the extended settings schema (defaults + the
     // `dial` prefault) — only the CommonSettings base fields are absent.
     CommonSettings: {
       extend: (shape: never) => z.object(shape).passthrough(),
     },
-    ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+    // The settings half is the shared fake base, on the REAL ContextSettings
+    // (#1761, #1794): the action reads its context's settings from the record.
+    ConnectionStateAwareAction: class MockConnectionStateAwareAction
+      extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+    {
       setDialImage = passThroughDialFunnel().setDialImage;
       setDialNameCard = passThroughDialFunnel().setDialNameCard;
       logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -93,9 +100,6 @@ vi.mock("@iracedeck/deck-core", async () => {
       holdBinding = mockHoldBinding;
       releaseBinding = mockReleaseBinding;
       isBindingMissing = mockIsBindingMissing;
-      async onWillAppear() {}
-      async onDidReceiveSettings() {}
-      async onWillDisappear() {}
     },
     svgToDataUri: vi.fn((svg: string) => `data:image/svg+xml,${svg}`),
     applyBindingWarning: vi.fn((content: string) => `<g opacity="0.35">${content}</g><binding-warning/>`),
@@ -694,16 +698,8 @@ describe("AudioDialSurface (through AudioControls)", () => {
       expect(ctx.setSettings).not.toHaveBeenCalled();
     });
 
-    it("migrates before the base class stamps addedWithVersion, so the stamp write lands last and keeps the migration", async () => {
-      // Stand in for BaseAction.onWillAppear: stamp a missing addedWithVersion
-      // with a setSettings built from the payload it is handed.
-      type StampEvent = { action: { setSettings(s: unknown): Promise<void> }; payload: { settings: object } };
-      const base = Object.getPrototypeOf(AudioControls.prototype) as { onWillAppear(e: StampEvent): Promise<void> };
-      const stamp = vi.spyOn(base, "onWillAppear").mockImplementation(async (e: StampEvent) => {
-        const settings = e.payload.settings as Record<string, unknown>;
-
-        if (!settings.addedWithVersion) await e.action.setSettings({ ...settings, addedWithVersion: "3.4.0" });
-      });
+    it("migrates after the base class stamps addedWithVersion, onto the stamped record, keeping both (#1794)", async () => {
+      ContextSettingsActionBase.stampVersion = "3.4.0";
 
       try {
         const ctx = dialAction();
@@ -711,13 +707,14 @@ describe("AudioDialSurface (through AudioControls)", () => {
         await action.onWillAppear(event as never);
         await flush();
 
-        expect(stamp).toHaveBeenCalledTimes(1);
-        expect(ctx.setSettings).toHaveBeenCalledTimes(2);
-        expect(ctx.setSettings.mock.calls[0][0]).toEqual(migrated);
-        expect(ctx.setSettings.mock.calls[1][0]).toEqual({ ...migrated, addedWithVersion: "3.4.0" });
-        expect(event.payload.settings).toEqual(migrated);
+        expect(ctx.setSettings.mock.calls).toEqual([
+          [{ ...legacy(), addedWithVersion: "3.4.0" }],
+          [{ ...migrated, addedWithVersion: "3.4.0" }],
+        ]);
+        // The event's payload is never rewritten: the record carries the writes.
+        expect(event.payload.settings).toEqual(legacy());
       } finally {
-        stamp.mockRestore();
+        ContextSettingsActionBase.stampVersion = undefined;
       }
     });
 

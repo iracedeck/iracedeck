@@ -85,7 +85,9 @@ vi.mock("@iracedeck/icons/audio-controls/push-to-talk.svg", () => ({
   default: '<svg xmlns="http://www.w3.org/2000/svg">push-to-talk</svg>',
 }));
 
-vi.mock("@iracedeck/deck-core", () => ({
+vi.mock("@iracedeck/deck-core", async (importOriginal) => ({
+  // The REAL migration gate (#1794), which the action's #1015 migration writes through.
+  migrationUpdate: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrationUpdate,
   CommonSettings: {
     extend: (_fields: unknown) => {
       // Return a mock Zod-like schema
@@ -99,7 +101,11 @@ vi.mock("@iracedeck/deck-core", () => ({
     parse: (data: Record<string, unknown>) => ({ ...data }),
     safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
   },
-  ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+  // The settings half is the shared fake base, on the REAL ContextSettings
+  // (#1761, #1794): the action reads its context's settings from the record.
+  ConnectionStateAwareAction: class MockConnectionStateAwareAction
+    extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+  {
     logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     sdkController = { subscribe: vi.fn(), unsubscribe: vi.fn(), getCurrentTelemetry: vi.fn() };
     setKeyImage = vi.fn();
@@ -109,9 +115,6 @@ vi.mock("@iracedeck/deck-core", () => ({
     holdBinding = mockHoldBinding;
     releaseBinding = mockReleaseBinding;
     isBindingMissing = vi.fn(() => false);
-    async onWillAppear() {}
-    async onDidReceiveSettings() {}
-    async onWillDisappear() {}
   },
   getSimConnection: () => ({ isConnected: tick.isConnected }),
   formatKeyBinding: vi.fn((b: { key: string; modifiers: string[] }) => {

@@ -8,7 +8,9 @@
 import { dataUriToSvg } from "@iracedeck/deck-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
+import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
 import { parseAudioControlsSettings } from "./audio-controls-settings.js";
 import {
   AudioControls,
@@ -16,6 +18,7 @@ import {
   generateAudioControlsSvg,
   renderAudioControlsIcon,
 } from "./audio-controls.js";
+import { migrateSpotterMuteToSkipCall } from "./migrate-spotter-mute-to-skip-call.js";
 
 const { mockTapBinding, mockIsBindingMissing, levels, enabled, mockStepBy } = vi.hoisted(() => {
   const levels = { "race-engineer": 50, radar: 50 };
@@ -72,7 +75,13 @@ vi.mock("@iracedeck/deck-core", async (importOriginal) => {
     ...actual,
     // REAL zod semantics for the action's own fields; the CommonSettings base fields are absent.
     CommonSettings: { extend: (shape: never) => z.object(shape).passthrough() },
-    ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+    // The settings half is the shared fake base, on the REAL ContextSettings
+    // (#1761, #1794): the seed and the migration under test merge onto the
+    // newest record, and the base's addedWithVersion stamp is written as
+    // BaseAction writes it.
+    ConnectionStateAwareAction: class MockConnectionStateAwareAction
+      extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+    {
       setDialImage = passThroughDialFunnel().setDialImage;
       setDialNameCard = passThroughDialFunnel().setDialNameCard;
       logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -83,17 +92,6 @@ vi.mock("@iracedeck/deck-core", async (importOriginal) => {
       holdBinding = vi.fn().mockResolvedValue(undefined);
       releaseBinding = vi.fn().mockResolvedValue(undefined);
       isBindingMissing = mockIsBindingMissing;
-      // The base's addedWithVersion stamp: it writes `{...payload, addedWithVersion}`.
-      async onWillAppear(ev: {
-        action: { setSettings: (s: unknown) => Promise<void> };
-        payload: { settings: Record<string, unknown> };
-      }) {
-        if (!ev.payload.settings.addedWithVersion) {
-          await ev.action.setSettings({ ...ev.payload.settings, addedWithVersion: "9.9.9" });
-        }
-      }
-      async onDidReceiveSettings() {}
-      async onWillDisappear() {}
     },
     getDualPressThresholdMs: () => 500,
     getGlobalTitleSettings: () => ({}),
@@ -174,14 +172,22 @@ describe("settings", () => {
 });
 
 describe("fresh-key seed", () => {
-  it("seeds a fresh keypad key with Split, and the addedWithVersion stamp written after it keeps it", async () => {
+  beforeEach(() => {
+    ContextSettingsActionBase.stampVersion = STAMP;
+  });
+
+  afterEach(() => {
+    ContextSettingsActionBase.stampVersion = undefined;
+  });
+
+  it("seeds a fresh keypad key with Split after the base's addedWithVersion stamp, onto the stamped settings", async () => {
     const action = new AudioControls();
     const key = keyAction();
     await action.onWillAppear(event(key, {}));
 
     expect(key.setSettings.mock.calls).toEqual([
-      [{ keyStyle: "split" }],
-      [{ keyStyle: "split", addedWithVersion: STAMP }],
+      [{ addedWithVersion: STAMP }],
+      [{ addedWithVersion: STAMP, keyStyle: "split" }],
     ]);
   });
 
@@ -203,13 +209,13 @@ describe("fresh-key seed", () => {
     expect(dial.setSettings.mock.calls).toEqual([[{ addedWithVersion: STAMP }]]);
   });
 
-  it("still runs the #1015 migration before the stamp", async () => {
+  it("still runs the #1015 migration, after the stamp and onto it", async () => {
     const action = new AudioControls();
     const dial = dialAction();
     await action.onWillAppear(event(dial, { dial: { category: "spotter", pressAction: "mute-unmute" } }));
 
     expect(dial.setSettings.mock.calls).toEqual([
-      [{ dial: { category: "spotter", pressAction: "skip-call" } }],
+      [{ dial: { category: "spotter", pressAction: "mute-unmute" }, addedWithVersion: STAMP }],
       [{ dial: { category: "spotter", pressAction: "skip-call" }, addedWithVersion: STAMP }],
     ]);
   });
@@ -395,5 +401,342 @@ describe("hold to repeat", () => {
     const calls = mockTapBinding.mock.calls.length;
     await vi.advanceTimersByTimeAsync(2000);
     expect(mockTapBinding).toHaveBeenCalledTimes(calls);
+  });
+});
+
+// #1794 WI 2: the keypad keyStyle seed and the #1015 migration are written
+// after `super.onWillAppear`, onto the newest record (`seedSettings`,
+// `migrationUpdate` + `updateSettings`), and both surfaces read the record
+// after the writes. Each race runs over a host whose sends settle at once and
+// one whose sends settle only when released (the Mirabox and Ulanzi websocket).
+describe("settings writes onto the newest record (#1928)", () => {
+  const LEGACY_DIAL = { category: "spotter", pressAction: "mute-unmute" };
+  const MIGRATED_DIAL = { category: "spotter", pressAction: "skip-call" };
+  const MASTER_UP = { category: "master", action: "volume-up" };
+
+  afterEach(() => {
+    ContextSettingsActionBase.stampVersion = undefined;
+  });
+
+  /** The image the key last drew: a Master volume key draws its key style, so the image tells the styles apart. */
+  function lastDrawn(action: AudioControls): string {
+    return vi.mocked(action["setKeyImage"]).mock.lastCall?.[1] as string;
+  }
+
+  const drawnAs = (raw: Record<string, unknown>) => renderAudioControlsIcon(settings(raw));
+
+  /** The dial surface, its lifecycle members spied (they draw through the host, which the mock base lacks). */
+  function spyDialSurface(action: AudioControls) {
+    const surface = action["dialSurface"];
+
+    return {
+      willAppear: vi.spyOn(surface, "willAppear").mockResolvedValue(undefined),
+      didReceiveSettings: vi.spyOn(surface, "didReceiveSettings").mockResolvedValue(undefined),
+    };
+  }
+
+  it("draws a Master volume key's styles apart, so the image assertions below can tell them apart", () => {
+    expect(drawnAs({ ...MASTER_UP, keyStyle: "split" })).not.toBe(drawnAs(MASTER_UP));
+    expect(drawnAs({ ...MASTER_UP, keyStyle: "edge-chevrons" })).not.toBe(drawnAs(MASTER_UP));
+  });
+
+  describe.each([
+    ["settle at once", false],
+    ["settle only when released", true],
+  ] as const)("over a host whose sends %s", (_case, holdSends) => {
+    describe("keypad keyStyle seed", () => {
+      it("a fresh key with a PI change during the appear ends with the change plus split", async () => {
+        const action = new AudioControls();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({});
+        host.piWrite(MASTER_UP);
+        await host.drain();
+
+        expect(host.stored).toEqual({ ...MASTER_UP, keyStyle: "split" });
+        expect(action["getContextSettings"](host.context.id)).toEqual(host.stored);
+        // Drawn from the record: the PI's payload carried no keyStyle.
+        expect(lastDrawn(action)).toBe(drawnAs({ ...MASTER_UP, keyStyle: "split" }));
+        host.expectNoHandlerErrors();
+      });
+
+      it("a PI whole-form write without the seed, after the seed was written, gets it back", async () => {
+        const action = new AudioControls();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({});
+        await host.drain();
+
+        expect(host.sent).toEqual([{ keyStyle: "split" }]);
+
+        // The PI's view predates the seed.
+        host.piWrite(MASTER_UP);
+        await host.drain();
+
+        expect(host.sent).toEqual([{ keyStyle: "split" }, { ...MASTER_UP, keyStyle: "split" }]);
+        expect(host.stored).toEqual({ ...MASTER_UP, keyStyle: "split" });
+        expect(lastDrawn(action)).toBe(drawnAs({ ...MASTER_UP, keyStyle: "split" }));
+        host.expectNoHandlerErrors();
+      });
+
+      it("never seeds a key delivered with settings but no keyStyle, across appearances and settings events", async () => {
+        const action = new AudioControls();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({ category: "radar", action: "volume-down" });
+        await host.drain();
+        host.piWrite(MASTER_UP);
+        await host.drain();
+        host.disappear();
+        host.appear(MASTER_UP);
+        host.piWrite({ ...MASTER_UP, pairPosition: "top" });
+        await host.drain();
+
+        expect(host.sent).toEqual([]);
+        expect(host.stored).toEqual({ ...MASTER_UP, pairPosition: "top" });
+        expect(lastDrawn(action)).toBe(drawnAs({ ...MASTER_UP, pairPosition: "top" }));
+        host.expectNoHandlerErrors();
+      });
+
+      it("never overwrites a stored keyStyle", async () => {
+        const action = new AudioControls();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({ ...MASTER_UP, keyStyle: "legacy" });
+        host.piWrite({ ...MASTER_UP, keyStyle: "edge-chevrons" });
+        await host.drain();
+
+        expect(host.sent).toEqual([]);
+        expect(lastDrawn(action)).toBe(drawnAs({ ...MASTER_UP, keyStyle: "edge-chevrons" }));
+        host.expectNoHandlerErrors();
+      });
+
+      it("keeps a style the user picked in a PI change during a fresh key's appear", async () => {
+        const action = new AudioControls();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({});
+        host.piWrite({ keyStyle: "legacy" });
+        await host.drain();
+        // A later whole-form write keeps the user's pick too.
+        host.piWrite({ keyStyle: "legacy", ...MASTER_UP });
+        await host.drain();
+
+        expect(host.sent).toEqual([]);
+        expect(host.stored).toEqual({ keyStyle: "legacy", ...MASTER_UP });
+        expect(lastDrawn(action)).toBe(drawnAs({ ...MASTER_UP, keyStyle: "legacy" }));
+        host.expectNoHandlerErrors();
+      });
+
+      it("keeps both the stamp and the seed through one appearance", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
+        const action = new AudioControls();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({});
+        await host.drain();
+
+        expect(host.sent).toEqual([{ addedWithVersion: STAMP }, { addedWithVersion: STAMP, keyStyle: "split" }]);
+        expect(host.stored).toEqual({ addedWithVersion: STAMP, keyStyle: "split" });
+        host.expectNoHandlerErrors();
+      });
+
+      it("keeps the stamp, the seed and a PI change made during the appear", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
+        const action = new AudioControls();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({});
+        host.piWrite(MASTER_UP);
+        await host.drain();
+
+        expect(host.stored).toEqual({ ...MASTER_UP, keyStyle: "split", addedWithVersion: STAMP });
+        expect(lastDrawn(action)).toBe(drawnAs({ ...MASTER_UP, keyStyle: "split" }));
+        host.expectNoHandlerErrors();
+      });
+
+      it("never seeds a fresh dial", async () => {
+        const action = new AudioControls();
+        const surface = spyDialSurface(action);
+        const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+        host.appear({});
+        await host.drain();
+
+        expect(host.sent).toEqual([]);
+        expect(surface.willAppear).toHaveBeenCalledExactlyOnceWith(host.context, settings({}));
+        host.expectNoHandlerErrors();
+      });
+    });
+
+    describe("#1015 spotter Mute / Unmute migration", () => {
+      it("writes no migration for a fresh dial, nor for the transient pair a later settings event carries", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
+        const action = new AudioControls();
+        spyDialSurface(action);
+        const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+        host.appear({});
+        await host.drain();
+
+        expect(host.sent).toEqual([{ addedWithVersion: STAMP }]);
+
+        // A Mode switch in the PI saves `dial.category` first: the legacy pair
+        // arrives for a moment, from a view older than the stamp.
+        host.piWrite({ dial: LEGACY_DIAL });
+        await host.drain();
+
+        // The held stamp comes back; the pair is left for the PI to move on.
+        expect(host.sent).toEqual([{ addedWithVersion: STAMP }, { dial: LEGACY_DIAL, addedWithVersion: STAMP }]);
+        expect(host.stored).toEqual({ dial: LEGACY_DIAL, addedWithVersion: STAMP });
+        host.expectNoHandlerErrors();
+      });
+
+      it("keeps both the stamp and the migration through one appearance (#1243)", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
+        const action = new AudioControls();
+        const surface = spyDialSurface(action);
+        const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+        host.appear({ category: "voice-chat", dial: LEGACY_DIAL });
+        await host.drain();
+
+        expect(host.stored).toEqual({ category: "voice-chat", dial: MIGRATED_DIAL, addedWithVersion: STAMP });
+        // The surface is handed the record: the payload carried no stamp.
+        expect(surface.willAppear).toHaveBeenCalledExactlyOnceWith(
+          host.context,
+          expect.objectContaining({ addedWithVersion: STAMP, dial: MIGRATED_DIAL }),
+        );
+        host.expectNoHandlerErrors();
+      });
+
+      it("re-applies the migration onto a PI change made during the appear, keeping the change", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
+        const action = new AudioControls();
+        const surface = spyDialSurface(action);
+        const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+        // The PI writes its whole form from its own view: the legacy pair, no stamp.
+        host.appear({ category: "voice-chat", dial: LEGACY_DIAL });
+        const sentBeforeChange = host.sent.length;
+        host.piWrite({ category: "master", dial: LEGACY_DIAL });
+        await host.drain();
+
+        const expected = { category: "master", dial: MIGRATED_DIAL, addedWithVersion: STAMP };
+
+        expect(host.stored).toEqual(expected);
+        expect(action["getContextSettings"](host.context.id)).toEqual(expected);
+        // No write after the change carries the appear's older object back.
+        expect(host.sent.slice(sentBeforeChange).filter((written) => written.category !== "master")).toEqual([]);
+        expect(host.sent.at(-1)).toEqual(expected);
+        expect(surface.didReceiveSettings).toHaveBeenLastCalledWith(
+          host.context,
+          expect.objectContaining({ category: "master", addedWithVersion: STAMP, dial: MIGRATED_DIAL }),
+        );
+        host.expectNoHandlerErrors();
+      });
+
+      it("a parked appear migration re-run on a PI object whose pair changed writes nothing", async () => {
+        const action = new AudioControls();
+        spyDialSurface(action);
+        const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+        const moved = { dial: { category: "voice-chat", pressAction: "mute-unmute" } };
+
+        host.appear({ dial: LEGACY_DIAL });
+        host.piWrite(moved);
+        await host.drain();
+
+        expect(host.sent).toEqual([]);
+        expect(host.stored).toEqual(moved);
+        host.expectNoHandlerErrors();
+      });
+
+      it("never migrates the legacy pair a settings event carries on an appeared dial", async () => {
+        const action = new AudioControls();
+        spyDialSurface(action);
+        const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+        host.appear({ dial: { category: "voice-chat", pressAction: "mute-unmute" } });
+        await host.drain();
+        host.piWrite({ dial: LEGACY_DIAL });
+        await host.drain();
+
+        expect(host.sent).toEqual([]);
+        expect(host.stored).toEqual({ dial: LEGACY_DIAL });
+        host.expectNoHandlerErrors();
+      });
+
+      it("migrates a keypad instance's stored dial half, keeping the stamp, and seeds nothing", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
+        const action = new AudioControls();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({ ...MASTER_UP, dial: LEGACY_DIAL });
+        await host.drain();
+
+        expect(host.stored).toEqual({ ...MASTER_UP, dial: MIGRATED_DIAL, addedWithVersion: STAMP });
+        expect(lastDrawn(action)).toBe(drawnAs(MASTER_UP));
+        host.expectNoHandlerErrors();
+      });
+    });
+  });
+
+  /** The migration's own fixtures (`migrate-spotter-mute-to-skip-call.test.ts`), plus stamped and styled keys. */
+  const FIXTURES: Record<string, unknown>[] = [
+    { dial: LEGACY_DIAL },
+    {
+      category: "voice-chat",
+      action: "mute",
+      futureRootKey: { nested: true },
+      dial: { ...LEGACY_DIAL, futureDialKey: 7 },
+    },
+    ...["voice-chat", "master", "race-engineer", "radar"].map((category) => ({
+      dial: { category, pressAction: "mute-unmute" },
+    })),
+    ...["push-to-talk", "mute-driver", "skip-call", "none"].map((pressAction) => ({
+      dial: { category: "spotter", pressAction },
+    })),
+    { category: "voice-chat", action: "mute" },
+    { category: "spotter", pressAction: "mute-unmute" },
+    { dial: "spotter" },
+    {},
+    { dial: LEGACY_DIAL, addedWithVersion: "3.3.0" },
+    { dial: LEGACY_DIAL, addedWithVersion: "" },
+    { dial: LEGACY_DIAL, addedWithVersion: null },
+    { dial: LEGACY_DIAL, keyStyle: "legacy" },
+  ];
+
+  /**
+   * `delivered` with the plugin's own writes added where it lacks them: the
+   * `addedWithVersion` stamp at the current version (a stored `null` or `""`
+   * counts as no stamp) and the keypad's `keyStyle` seed.
+   */
+  function withPluginWrites(delivered: Record<string, unknown>): Record<string, unknown> {
+    const stamp = delivered.addedWithVersion;
+
+    return {
+      keyStyle: "split",
+      ...delivered,
+      ...(stamp === undefined || stamp === null || stamp === "" ? { addedWithVersion: STAMP } : {}),
+    };
+  }
+
+  it("a plugin write never changes the migration's answer", () => {
+    for (const delivered of FIXTURES) {
+      expect(migrateSpotterMuteToSkipCall(withPluginWrites(delivered)).changed, JSON.stringify(delivered)).toBe(
+        migrateSpotterMuteToSkipCall(delivered).changed,
+      );
+    }
+  });
+
+  it("the migration never deletes a held seed's keys", () => {
+    for (const delivered of FIXTURES) {
+      const held = { ...delivered, keyStyle: "split", addedWithVersion: STAMP };
+
+      expect(migrateSpotterMuteToSkipCall(held).migrated, JSON.stringify(delivered)).toMatchObject({
+        keyStyle: "split",
+        addedWithVersion: STAMP,
+      });
+    }
   });
 });
