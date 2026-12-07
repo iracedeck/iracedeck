@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 
+import type { UnitRunner } from "../tick-steps.js";
 import type { CarPitPlace, CarPitPlaceTick } from "./car-pit-place.js";
 import { classifyCrossing, type CrossingFacts, type CrossingScreen, detectCrossings } from "./crossing-cause.js";
 
@@ -139,6 +140,47 @@ describe("detectCrossings (#943)", () => {
     const crossings = detectCrossings(order(1, PLAYER, CAR, 2), order(1, CAR, PLAYER, 2), PLAYER, screen, facts());
 
     expect(crossings).toEqual([{ carIdx: CAR, direction: "lost", cause: "racing" }]);
+  });
+
+  it("reads each car as a unit: a car whose read throws is no crossing, and the others still are", () => {
+    const thrown: unknown[] = [];
+    // A runner that catches, as the translator's step runner does.
+    const catching: UnitRunner = (emit, unit) => {
+      try {
+        unit(emit);
+
+        return true;
+      } catch (error) {
+        thrown.push(error);
+
+        return false;
+      }
+    };
+    // Every car out of the world, last seen in its stall and held, so the
+    // classifier asks each one whether it was held before it left; car 2's
+    // read throws.
+    const view = viewOf(null, "stall");
+
+    view.current.fill(null);
+    view.previous.fill("stall");
+    const breaksOnCar2 = facts({
+      carPitPlaces: view,
+      positionFrozen: new Set([1, 2, CAR]),
+      heldBeforeLeavingWorld: (carIdx) => {
+        if (carIdx === 2) throw new Error("car 2 broke");
+
+        return false;
+      },
+    });
+    const previous = order(1, 2, CAR, PLAYER);
+    const current = order(PLAYER, 1, 2, CAR);
+
+    const crossings = detectCrossings(previous, current, PLAYER, screen, breaksOnCar2, catching);
+
+    expect(crossings.map((c) => c.carIdx)).toEqual([1, CAR]);
+    expect(thrown).toHaveLength(1);
+    // The default runner catches nothing, so the throw surfaces in a test.
+    expect(() => detectCrossings(previous, current, PLAYER, screen, breaksOnCar2)).toThrow("car 2 broke");
   });
 
   it("gives each crossing the classifier's cause", () => {

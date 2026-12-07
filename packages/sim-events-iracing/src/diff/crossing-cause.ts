@@ -34,6 +34,7 @@
  * crawling car) is #942's to add here. Decision record:
  * `docs/superpowers/specs/2026-11-22-issue-943-pitted-car-gains.md`, decision 1.
  */
+import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
 import { type CarPitPlaceTick, lastSeenPitPlace } from "./car-pit-place.js";
 import { classScreenMiss } from "./standings.js";
 
@@ -116,10 +117,13 @@ export function classifyCrossing(carIdx: number, facts: CrossingFacts): Crossing
 
 /**
  * Every car that crossed the player between two canonical orders, each with
- * its cause. Empty when either order does not rank the player.
+ * its cause. Empty when either order does not rank the player. Each car is
+ * read as a unit (`runUnit`): a car whose read throws is no crossing this
+ * tick, and the others still are.
  *
  * @param previousOrder - The order on the last tick the caller completed (1-based rank by carIdx, `0` unranked)
  * @param order - This tick's order, same shape
+ * @param runUnit - The translator hands `steps.runUnit`; the default catches nothing, so these tests stay loud
  */
 export function detectCrossings(
   previousOrder: readonly number[],
@@ -127,6 +131,7 @@ export function detectCrossings(
   playerCarIdx: number,
   screen: CrossingScreen,
   facts: CrossingFacts,
+  runUnit: UnitRunner = runUnitsDirectly,
 ): Crossing[] {
   const crossings: Crossing[] = [];
   const previousPlayerRank = previousOrder[playerCarIdx];
@@ -139,23 +144,28 @@ export function detectCrossings(
   for (let carIdx = 0; carIdx < count; carIdx++) {
     if (carIdx === playerCarIdx || carIdx === screen.paceCarIdx) continue;
 
-    const previousRank = previousOrder[carIdx];
-    const rank = order[carIdx];
+    runUnit<never>(noEmit, () => {
+      const previousRank = previousOrder[carIdx];
+      const rank = order[carIdx];
 
-    if (!isRanked(previousRank) || !isRanked(rank)) continue;
+      if (!isRanked(previousRank) || !isRanked(rank)) return;
 
-    const wasAhead = previousRank < previousPlayerRank;
-    const isAhead = rank < playerRank;
+      const wasAhead = previousRank < previousPlayerRank;
+      const isAhead = rank < playerRank;
 
-    if (wasAhead === isAhead) continue;
+      if (wasAhead === isAhead) return;
 
-    if (screen.isMultiClass && classScreenMiss(screen.carClasses, playerCarIdx, carIdx, true) !== null) continue;
+      if (screen.isMultiClass && classScreenMiss(screen.carClasses, playerCarIdx, carIdx, true) !== null) return;
 
-    crossings.push({ carIdx, direction: wasAhead ? "gained" : "lost", cause: classifyCrossing(carIdx, facts) });
+      crossings.push({ carIdx, direction: wasAhead ? "gained" : "lost", cause: classifyCrossing(carIdx, facts) });
+    });
   }
 
   return crossings;
 }
+
+/** The units here publish nothing. */
+const noEmit = (): void => {};
 
 function isRanked(rank: number | undefined): rank is number {
   return typeof rank === "number" && rank > 0;

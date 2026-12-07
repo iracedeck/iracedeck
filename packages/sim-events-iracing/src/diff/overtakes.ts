@@ -171,6 +171,7 @@ import { normalizePitLanePct, type PitLaneResolvedLandmark } from "@iracedeck/tr
 
 import type { CanonicalOrderSource } from "../race-order.js";
 import { createOvertakesState, type OvertakesState, type PitCycleState } from "../state.js";
+import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
 import type { CarPitPlaceTick } from "./car-pit-place.js";
 import { type ConsumedCrossing, type Crossing, detectCrossings } from "./crossing-cause.js";
 import { classScreenMiss, playerLiveStanding, starterOrder, startingSlot } from "./standings.js";
@@ -298,6 +299,7 @@ export type OvertakeTickValues = {
  * @param isMultiClass - Whether the race has more than one class: `true` detects in class space, `false` or `null` overall
  * @param trackLengthMeters - The track length (the `trackLength` slice's), `null` when unknown: the gap gate then lets the emission through
  * @param positions - The tick's canonical order (`race-positions.md`), frozen and shared: never written, kept as `previousOrder`
+ * @param runUnit - Runs each car's crossing check as a unit (#1559): the translator hands `steps.runUnit`, so one car's throw costs that car's crossing only. Defaults to {@link runUnitsDirectly}, which catches nothing
  * @returns The crossings a confirmation on this tick was decided from, with direction and cause; empty on a tick with no confirmation. Valid for this tick only
  */
 export function diffOvertakes(
@@ -312,6 +314,7 @@ export function diffOvertakes(
   emit: EmitFn<(typeof OVERTAKES_EVENTS)[number]>,
   positions: readonly number[],
   values: OvertakeTickValues,
+  runUnit: UnitRunner = runUnitsDirectly,
 ): readonly ConsumedCrossing[] {
   const onPitRoad = telemetry.OnPitRoad ?? false;
 
@@ -492,6 +495,7 @@ export function diffOvertakes(
     playerCarIdx,
     { paceCarIdx: values.paceCarIdx, carClasses, isMultiClass: classSpace },
     values,
+    runUnit,
   );
 
   if (slice.pendingGainPos > 0) collectGained(pitCycle, crossings);

@@ -539,6 +539,7 @@ describe("decision 2: a step is all or nothing", () => {
     { stage: "diffReplayIncidents", emitIndex: 4, runUnitIndex: 5, id: "replay-recorder:diffReplayIncidents" },
     { stage: "diffOpponentPit", emitIndex: 11, runUnitIndex: 12, id: "translator:diffOpponentPit" },
     { stage: "diffOpponentFlags", emitIndex: 12, runUnitIndex: 14, id: "translator:diffOpponentFlags" },
+    { stage: "diffOvertakes", emitIndex: 8, runUnitIndex: 11, id: "translator:diffOvertakes" },
   ])(
     "$stage runs its cars through the step's units: one car's throw costs that car only",
     ({ stage, emitIndex, runUnitIndex, id }) => {

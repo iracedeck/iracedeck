@@ -4713,6 +4713,7 @@ function handleOrderSteps(
         heldBeforeLeavingWorld: (carIdx) => heldBeforeLeavingWorld(self.state, carIdx),
         readPitLaneLandmarks: () => resolvePitLaneLandmarks(self.pitLaneLearner),
       },
+      steps.runUnit,
     );
   });
   // The race start settled (issue #1924, epic #623): once the player has
