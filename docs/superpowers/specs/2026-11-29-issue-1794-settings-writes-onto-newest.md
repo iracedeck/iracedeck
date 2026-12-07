@@ -59,7 +59,8 @@ Every migration and seed in *Context* moves onto WI 1's interface.
 
 - `packages/iracing-actions`:
   - every migration through `migrationUpdate`, Camera Controls and Race Admin included; the three migrations with another result shape (`migrateLegacySpringIds`, `migrateLegacyUnit`, `migrateTireSettings`) are adapted to `{ migrated, changed }` at the call site;
-  - every seed through `seedSettings`: the eleven `dial.setting` seeds, `freshKeyStyleSeed` (§2), Fuel Service's `unit`, Tire Service's `tires` / `toggleMode`;
+  - every seed through `seedSettings`: the eleven `dial.setting` seeds, Fuel Service's `unit` and Tire Service's `tires`;
+  - the two seeds judged by the stamp ride the stamp's own write through `firstAppearanceUpdate`: `freshKeyStyleSeed` (§2) in the seven Setup actions, AI Spotter Controls and Audio Controls, and Tire Service's `toggleMode` default;
   - a write that today carries a migration and seeds at once (Setup Chassis' two, Tire Service's `updates`) is split into one `migrationUpdate` and its seeds;
   - AI Spotter Controls and Audio Controls write after `super`;
   - every action reads the record after its writes, the settings it hands its dial surface included.
@@ -141,6 +142,7 @@ Every plugin-side write is classified before it is moved:
 
   #1927's `qa` found the second case. It is pre-existing, but it contradicts the epic's goal, so it is fixed here.
 - **`firstAppearanceUpdate`'s fields are part of the stamp's seed** (#1840). They are written only in a write that adds the stamp, as today, so they are held with it and re-run whenever a re-offered stamp is written. A subclass's updater must therefore be add-only like any seed, and the check above enforces it. `firstAppearanceUpdate` returns `FirstAppearanceFields`, `{ update, fills? }`, so a subclass whose key stores `""` or `null` for unset declares that path. Camera Controls' stamp field writes `dial.mode` only while it is unset, which includes a stored `""` or `null`. So Camera Controls returns `{ update, fills: ["dial.mode"] }`, and with that it is add-only under the check.
+- **A seed judged by whether the key is new rides the stamp's write (#1928's second read).** A seed written apart from the stamp, after `super.onWillAppear`, is dropped when a `willDisappear` arrives while the stamp's send is awaited (#1824: its appearance has ended). The host then keeps the stamp without the seed, and the next appearance no longer reads the key as new, so the seed never comes. A fresh Setup key would stay Legacy for good. `master`'s unconditional `setSettings` never lost it, so this window would be new. deck-core's `firstAppearanceUpdate` doc names the remedy: write the answer in the stamp's own write. So `freshKeyStyleSeed` (the seven Setup actions, AI Spotter Controls, Audio Controls) and Tire Service's `toggleMode` default are returned from `firstAppearanceUpdate`, like Camera Controls' dial Mode, and have no separate `seedSettings` call. A seed not judged by whether the key is new (`tires`, `unit`, `dial.setting`) stays a plain `seedSettings` seed: its condition reads the payload again at the next appearance, so a dropped write comes back.
 - **The stamp's fields never expire while the stamp is held (CodeRabbit on #1934).** A held stamp is re-written whenever a stale PI view drops it, so if its fields can decline, the stamp is written alone. Camera Controls' dial default declined once a Mode had been delivered. Then an old, unstamped dial that got the stamp and `car-number` together, and then lost both to a stale PI write, was re-stamped without its Mode. Its next appearance read the current-version stamp as a new dial and moved it to Cycle Camera, breaking #1840's rule that the stamp and the Mode travel together. So Camera Controls' stamp field writes the dial's remembered Mode whenever the record it runs on stores no Mode. That is the newest Mode the dial stored, else the appearance's default, which is the Mode the action already reads for such settings. This relaxes #1806 decision 5, "the Mode is written only at the appearance": the Mode now rides every re-written stamp. The race that rule guarded, an older Mode landing after a newer one, cannot happen here. The field writes only while the newest record stores no Mode, and a write on superseded settings is parked and re-run on the newer settings (#1761). `persistDialDefault`'s separate write, for a dial that arrived stamped, keeps its expiry. A key that arrived stamped gets its delivered stamp back and no fields, and that stamp still gives the right default.
 - **Every write happens after `super.onWillAppear`,** because the record is created there. AI Spotter Controls and Audio Controls move their pre-`super` seed and migration after it, and the "before super, so the stamp carries it" comments go.
 - **After its writes, an action reads the record, not the payload.** It parses `this.getContextSettings(ev.action.id) ?? ev.payload.settings` in `onWillAppear` after its writes, and in `onDidReceiveSettings` after `super`. It never assigns `ev.payload.settings`, and the settings it hands its dial surface come from the record too.
@@ -152,10 +154,10 @@ Every plugin-side write is classified before it is moved:
 | `addedWithVersion` | every action (`BaseAction`) | none; plugin-written only |
 | `dial.mode` | Camera Controls dial (`firstAppearanceUpdate`, #1840) | the dial PI's Mode `sdpi-select` |
 | `dial.setting` | Camera Editor Adjustments, Cockpit Misc, Force Feedback, the seven Setup actions, View Adjustment (`seedDialFromLegacySetting`) | the dial PI's Mode `sdpi-select` |
-| `keyStyle` | seven Setup actions, AI Spotter Controls, Audio Controls | `sdpi-select` (`pi-components/partials/adjust-style.ejs`) |
+| `keyStyle` | seven Setup actions, AI Spotter Controls, Audio Controls (`firstAppearanceUpdate`) | `sdpi-select` (`pi-components/partials/adjust-style.ejs`) |
 | `unit` | Fuel Service | `sdpi-select` |
 | `tires` | Tire Service | `sdpi-checkbox-list`; unticking every box stores `[]`, which is present, so it is never re-seeded |
-| `toggleMode` | Tire Service | `sdpi-radio` |
+| `toggleMode` | Tire Service (`firstAppearanceUpdate`) | `sdpi-radio` |
 
 A new seed must add its row here and its key to that action's no-deletion test (Testing).
 
@@ -166,7 +168,7 @@ The issue's lead asked for a choice between "seed when `keyStyle` is absent" and
 - **Eligibility is "the delivered `willAppear` payload was empty"**, the 2026-07-07 rule.
 - **The write is "`keyStyle` is absent in the newest record"**, so a style the user picked in a PI change that arrived first is kept.
 
-`freshKeyStyleSeed(delivered)` in `shared/adjust-styles.ts` returns the updater, or `null` for a key that is not fresh. It replaces `seedFreshKeyStyle` and `persistFreshKeyStyleSeed`, and every caller passes it to `seedSettings`.
+`freshKeyStyleSeed(delivered)` in `shared/adjust-styles.ts` returns the updater, or `null` for a key that is not fresh. It replaces `seedFreshKeyStyle` and `persistFreshKeyStyleSeed`, and every caller returns it from `firstAppearanceUpdate`, so it rides the stamp's write (§1).
 
 **Rejected:**
 
@@ -311,6 +313,7 @@ Every race test uses the real `ContextSettings` through `shared/context-settings
   - A stored `keyStyle` is never overwritten, and a stored `dial` keeps its own `setting`.
   - Fuel Service: a fresh key whose PI sets `mode` during the handler gets `"auto"`, not `"l"`.
   - Tire Service: a pre-stamp key with data gets `"toggle"` although the record now holds the stamp, and a stored `tires: []` is never re-seeded.
+  - A fresh Setup key whose appearance ends (a `willDisappear` arrives) while the stamp's send is awaited still stores Split with its stamp; the same for a pre-stamp Tire Service key's `toggleMode`.
   - Setup Chassis and Tire Service: the migration and the seeds of the old single write all land, and a PI change during the handler is kept.
 - **End to end:** one action per family through the real `ContextEventOrder`, as `camera-controls` does for #1761: a Setup key (seed), Chat (migration).
 - **Guard:** WI 2's entries are gone from `PENDING_1794` (or the list, if WI 3 merged first), and the guard passes.
