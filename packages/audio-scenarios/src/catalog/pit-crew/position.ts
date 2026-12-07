@@ -763,8 +763,9 @@ export function buildPositionPitStopLostContract(deps: PositionPitStopLostDeps =
       },
     },
     speakGate: buildPositionReadoutSpeakGate(getLatestTelemetry, getPlayerInPitLane, {
-      description: `${POSITION_READOUT_PIT_ROAD_CLAUSE} and no full-course caution is out; speaking it starts the twenty seconds in which no other position readout speaks.`,
-      refuses: () => getUnderFullCourseCaution(),
+      description: `${POSITION_READOUT_PIT_ROAD_CLAUSE}, no full-course caution is out and the race has not finished for the driver; speaking it starts the twenty seconds in which no other position readout speaks.`,
+      // A line that waited behind the stop's own lines can outlast the race.
+      refuses: () => getUnderFullCourseCaution() || getRaceFinishedFired(),
       window: () => "stamp",
     }),
     endsOn: POSITION_READOUT_ENDS_ON,

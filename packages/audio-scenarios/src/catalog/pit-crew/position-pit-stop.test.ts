@@ -336,6 +336,7 @@ describe("the contract's scheduling (spec decision 8)", () => {
     expect(c.endsOn).toBe(POSITION_READOUT_ENDS_ON);
     expect(c.speakGate?.description.startsWith(POSITION_READOUT_PIT_ROAD_CLAUSE)).toBe(true);
     expect(c.speakGate?.description).toContain("full-course caution");
+    expect(c.speakGate?.description).toContain("race has not finished");
   });
 
   it("maps to the position family's pit-stop-lost opt-in", () => {
@@ -423,6 +424,7 @@ describe("when it refuses", () => {
     ["the car reaches pit road", () => void (inPitLane = true)],
     ["the driver leaves the car", () => void (telemetry = { ...ON_TRACK, IsOnTrack: false })],
     ["a full-course caution comes out", () => void (underCaution = true)],
+    ["the race finishes for the player", () => void (raceFinished = true)],
   ])("drops a fire waiting in the queue when %s before it speaks, without stamping the window", (_, arrange) => {
     holdTheBus();
     settled(LOSS);

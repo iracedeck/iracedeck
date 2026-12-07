@@ -3411,7 +3411,7 @@
       "weightBand": "CHATTER",
       "queueable": true,
       "interrupt": false,
-      "speakGate": "The driver is in the car and off pit road and no full-course caution is out; speaking it starts the twenty seconds in which no other position readout speaks.",
+      "speakGate": "The driver is in the car and off pit road, no full-course caution is out and the race has not finished for the driver; speaking it starts the twenty seconds in which no other position readout speaks.",
       "endsOn": "You enter pit road while the position call is waiting or still being spoken.",
       "base": "voice/{voice}",
       "comment": "What a race pit stop you drove into cost, once the order has settled about ten seconds after you are back on the track: \"We lost a position during the pit.\" for one place, \"We lost positions during the pit.\" for more, then \"We're currently\" and the position, read live. Silent when the stop lost no places.",
