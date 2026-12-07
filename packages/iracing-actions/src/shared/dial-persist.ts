@@ -22,9 +22,15 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 
 /**
  * One key a gesture changes: the value it read from the surface's state before
- * flipping (`from`) and the value it sets (`to`).
+ * flipping (`from`), the value it sets (`to`), and every value the dial accepts
+ * for that key (`accepts`), taken from the schema's own enum source, never a
+ * hand-copied list.
  */
-export type DialKeyChange = { readonly from: unknown; readonly to: unknown };
+export type DialKeyChange = {
+  readonly from: unknown;
+  readonly to: unknown;
+  readonly accepts: readonly unknown[];
+};
 
 /** Whether `dial` holds nothing at `key`: absent, or `undefined`. */
 function isUnset(dial: Readonly<Record<string, unknown>>, key: string): boolean {
@@ -43,12 +49,17 @@ function isUnset(dial: Readonly<Record<string, unknown>>, key: string): boolean 
  *   re-run on settings that carry the change (a parked write meeting the
  *   host's echo) writes nothing.
  * - **A newer choice of the same key** (#1929): any patched key holds a value
- *   other than unset, its `from` or its `to`. The gesture's write parked
- *   behind a Property Inspector change that set that key to a third value,
- *   and is re-running onto it; writing would overwrite the user's newer
- *   choice with the gesture's, so the gesture yields to it. An unset key still
- *   takes the patch. A two-valued key can never hold a third value, so this
- *   never fires for one.
+ *   the dial accepts for it (a member of its `accepts`) other than its `from`
+ *   or its `to`. The gesture's write parked behind a Property Inspector change
+ *   that set that key to a third value, and is re-running onto it; writing
+ *   would overwrite the user's newer choice with the gesture's, so the gesture
+ *   yields to it. A two-valued key can never hold a third value, so this never
+ *   fires for one.
+ *
+ * Anything the dial does not accept takes the patch: absent, `undefined`,
+ * `null`, `""`, or a value this build does not know. The surface parses those
+ * as the key's default, so the gesture's `from` is that default, and yielding
+ * to them would make every gesture on that dial yield forever.
  *
  * Callers pass each key's `from` as they read it before flipping their state.
  */
@@ -60,7 +71,8 @@ export function dialPatchUpdate(patch: Readonly<Record<string, DialKeyChange>>):
     if (changes.every(([key, { to }]) => !isUnset(dial, key) && Object.is(dial[key], to))) return undefined;
 
     const overtaken = changes.some(
-      ([key, { from, to }]) => !isUnset(dial, key) && !Object.is(dial[key], from) && !Object.is(dial[key], to),
+      ([key, { from, to, accepts }]) =>
+        accepts.includes(dial[key]) && !Object.is(dial[key], from) && !Object.is(dial[key], to),
     );
 
     if (overtaken) return undefined;

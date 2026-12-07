@@ -650,7 +650,7 @@ export class SetupChassisDialSurface extends ReleaseDialSurfaceBase<SetupChassis
       // repeating this one (#957). The write goes onto the newest settings
       // through the writer the action bound to this input (#1929).
       ctx.dial = { ...ctx.dial, setting: next };
-      await write(dialPatchUpdate({ setting: { from: previous, to: next } }));
+      await write(dialPatchUpdate({ setting: { from: previous, to: next, accepts: ROTATION_SETTINGS } }));
       ctx.lastRenderSig = null;
       await this.applyTriggerDescription(ctx);
       await this.renderFeedback(ctx);

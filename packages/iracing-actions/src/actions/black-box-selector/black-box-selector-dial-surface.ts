@@ -738,7 +738,7 @@ export class BlackBoxSelectorDialSurface extends ReleaseDialSurfaceBase<BlackBox
 
     // The write goes onto the newest settings through the writer the action
     // bound to this input (#1929).
-    await write(dialPatchUpdate({ rotation: { from: previous, to: next } }));
+    await write(dialPatchUpdate({ rotation: { from: previous, to: next, accepts: ROTATIONS } }));
   }
 
   /**

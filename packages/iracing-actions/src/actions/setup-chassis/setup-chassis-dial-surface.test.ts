@@ -1252,6 +1252,26 @@ describe("SetupChassis dial surface", () => {
         expect(surfaceSide("w-third")).toBe("rear-arb");
       });
 
+      it("writes over a value the dial does not know, arriving before the write", async () => {
+        const ctx = hostContext("w-unknown");
+        let piArrived = false;
+        const superseded = () => piArrived;
+        await action.onWillAppear(event(ctx, stored, superseded) as never);
+        await action.onDialDown(event(ctx, stored, superseded) as never);
+
+        // A settings change carrying a Mode this build does not know (a newer
+        // version's) arrives while the release is handled; the write parks.
+        piArrived = true;
+        await settle(action.onDialUp(event(ctx, stored, superseded) as never));
+        const newer = { ...stored, dial: { ...stored.dial, setting: "lf-mystery" } };
+        await settle(action.onDidReceiveSettings(event(ctx, newer) as never));
+
+        // Not a choice the dial accepts, so the gesture does not yield to it.
+        expect(ctx.setSettings.mock.calls).toEqual([[switched(newer)]]);
+        expect(recordOf("w-unknown")).toEqual(switched(newer));
+        expect(surfaceSide("w-unknown")).toBe("rr-spring");
+      });
+
       it("keeps both the gesture and a PI change made after the write", async () => {
         const ctx = hostContext("w-pi-after");
         await action.onWillAppear(event(ctx, stored) as never);

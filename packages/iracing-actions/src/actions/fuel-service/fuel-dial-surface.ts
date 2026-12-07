@@ -54,7 +54,7 @@ import {
 import type { FuelPipeline } from "./fuel-pipeline.js";
 import {
   type DialGestureSlot,
-  type DialSettings,
+  DialSettings,
   type FuelServiceSettings,
   LAP_MARGIN_DECREASE_KEY,
   LAP_MARGIN_INCREASE_KEY,
@@ -76,6 +76,9 @@ type PushTurnMember = "fill-full" | "no-fuel";
  * `switchMode` with the input's writer, #1929), plus the push+turn members.
  */
 type GestureAction = Exclude<DialGestureSlot, "none" | "switch-mode"> | PushTurnMember;
+
+/** Every manual dial mode the schema accepts, read from the schema itself. */
+const DIAL_MODES: readonly string[] = DialSettings.unwrap().shape.mode.unwrap().options;
 
 /**
  * Trailing-throttle window for coalescing rapid rotations into a single
@@ -874,7 +877,7 @@ export class FuelDialSurface extends ReleaseDialSurfaceBase<FuelDialContext, Fue
     // writer the action bound to this input (#1929).
     ctx.settings = { ...ctx.settings, dial: { ...ctx.settings.dial, mode: next } };
     this.clearModeBaselines(ctx);
-    await write(dialPatchUpdate({ mode: { from: previous, to: next } }));
+    await write(dialPatchUpdate({ mode: { from: previous, to: next, accepts: DIAL_MODES } }));
     this.seedFromTelemetry(ctx, true);
     await this.applyTriggerDescription(ctx);
     await this.renderFeedback(ctx);
