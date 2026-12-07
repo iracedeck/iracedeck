@@ -626,6 +626,34 @@ describe("diffPitStopPosition: the first live tick after a replay stretch (the g
     expect(race.holds.slice(closing + 1).some(Boolean)).toBe(false);
   });
 
+  it("accepted edge: a replay glance while sitting still in the box mid-stop abandons the window silently", () => {
+    // Nothing on the first live tick back tells this glance from a garage exit
+    // and "Drive" (the test above): the car is in its box and the wiped stall
+    // visit reads no drive-in. Accepted by the epic lead (#1923): the stop
+    // gets no line, never a wrong one. The module header names the capture
+    // that could later tell the two apart.
+    const race = new Race();
+
+    race.run(3, "circuit");
+    race.run(2, "pitRoad");
+    race.run(3, "stall");
+    expect(race.slice.stopped).toBe(true);
+    replayStretch(race);
+
+    // Back from the glance, still stationary in the box.
+    expect(race.step("stall", { visit: { driveIn: false, departed: false } })).toBe(true);
+    const closing = race.holds.length - 1;
+
+    expect(race.slice.open).toBe(false);
+    race.run(3, "stall", { visit: { driveIn: false, departed: false } });
+    race.run(2, "pitRoad");
+    race.run(2, "exit");
+    race.run(SETTLE_TICKS + 1, "circuit");
+
+    expect(race.events).toEqual([]);
+    expect(race.holds.slice(closing + 1).some(Boolean)).toBe(false);
+  });
+
   it("abandons it when the stall visit cannot be read on that tick either", () => {
     const race = new Race();
 

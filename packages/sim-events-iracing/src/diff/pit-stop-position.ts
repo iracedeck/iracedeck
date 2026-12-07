@@ -60,10 +60,21 @@
  * tick back: a car then in its box (`PlayerCarInPitStall`) without a drive-in
  * stall visit was placed there by the garage's "Drive", and the window is
  * abandoned; a car moving on the circuit or in the pit lane only glanced at a
- * replay, and the window continues. The stall-visit latch is itself wiped at
- * the replay, so a car that was sitting in its box mid-stop when the replay
- * opened reads as placed there too, and that window is abandoned: silence,
- * never a wrong reading.
+ * replay, and the window continues.
+ *
+ * **A replay glance from the box is an accepted edge** (epic #1923's ruling).
+ * The stall-visit latch is itself wiped at the replay, so a car that sat still
+ * in its box mid-stop while the driver glanced at a replay reads, on the first
+ * live tick back, exactly as a garage exit and "Drive" do: in the box, not
+ * driven there. That window is abandoned too: the stop gets no line, never a
+ * wrong one (counting it would announce places the spec gives to leaving the
+ * car). The swallowed replay ticks are where the two could differ. The capture
+ * that would show it is a `pnpm telemetry-watch` recording of (i) a replay
+ * glance while stationary in the box mid-stop and (ii) a garage exit plus
+ * "Drive" mid-stop, keeping `IsReplayPlaying`, `IsOnTrack`,
+ * `PlayerCarInPitStall`, `PlayerTrackSurface` and the player's
+ * `CarIdxTrackSurface`, `SessionTime` and `PlayerCarPitSvStatus`. If the two
+ * differ on a field the replay guard could record, a later issue can carry it.
  *
  * **An `Invalid` session state** (telemetry settling after a connect, or a
  * blip; `isPreGreen` counts it) opens nothing and records no position, and it
