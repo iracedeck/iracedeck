@@ -15,7 +15,14 @@
  *   than by a relative path into this package's `src/`.
  * - The REAL `ContextSettings` (#1761), the per-context write-through settings
  *   record `BaseAction` keeps, for an action-test double of `BaseAction` that
- *   writes settings through the real implementation of `updateSettings`.
+ *   writes settings through the real implementation of `updateSettings` and
+ *   `seedSettings`. It is here only, not on the main barrel (#1794): one
+ *   record per context is the invariant, and production code never builds a
+ *   second.
+ * - The REAL `stampSeed` (#1794), the `addedWithVersion` stamp rule
+ *   `BaseAction` writes through `seedSettings`, so such a double stamps by the
+ *   same rule rather than a copy of it. Not on the main barrel either: only
+ *   `BaseAction` stamps.
  * - The REAL `ContextEventOrder` (#1761), for an action test that mocks the
  *   barrel and runs its events through the order an adapter runs them through,
  *   with each event's `isSuperseded` taken from its task's arrival token,
@@ -42,6 +49,13 @@ export {
 } from "./context-event-order-scenarios.js";
 export { CommonSettings } from "./common-settings.js";
 export { arrivalEventFields, ContextEventOrder } from "./context-event-order.js";
-export { ContextSettings, type ContextSettingsUpdater } from "./context-settings.js";
+export {
+  ContextSettings,
+  type ContextSettingsUpdater,
+  type FirstAppearanceFields,
+  type SeedOptions,
+  type SettingsWriter,
+} from "./context-settings.js";
 export { classifyDialRelease, createHoldPreview, NOOP_HOLD_PREVIEW } from "./dial-gesture.js";
 export { IconUpdateThrottle } from "./icon-update-throttle.js";
+export { type StampExtraFault, stampSeed } from "./stamp-seed.js";

@@ -17,7 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BaseAction } from "./base-action.js";
 import { arrivalEventFields, CONTEXT_EVENT_WAIT_LIMIT_MS, ContextEventOrder } from "./context-event-order.js";
-import type { ContextSettingsUpdater } from "./context-settings.js";
+import type { ContextSettingsUpdater, FirstAppearanceFields, SeedOptions } from "./context-settings.js";
 import {
   CORNER_BADGE_SCALE,
   type DialCanvasProfile,
@@ -1436,9 +1436,28 @@ describe("BaseAction settings writes against the newest settings (#1761)", () =>
     echo = false;
     /** When set, the next plugin write rejects with it and stores nothing. */
     failNext: Error | null = null;
+    /**
+     * When true, a plugin write is stored at once but its promise settles only
+     * at {@link releaseSends}: the Mirabox and Ulanzi websocket, where a PI
+     * change arrives while the plugin's write is still in flight (#1794).
+     */
+    deferSends = false;
 
     private readonly order = new ContextEventOrder(silentLogger);
     private readonly pending: Promise<unknown>[] = [];
+    private readonly heldSends: (() => void)[] = [];
+
+    /** Settle every deferred send, and send at once from here on. */
+    releaseSends(): void {
+      this.deferSends = false;
+
+      for (const release of this.heldSends.splice(0)) release();
+    }
+
+    /** How many plugin writes are stored but still waiting for {@link releaseSends}. */
+    get heldSendCount(): number {
+      return this.heldSends.length;
+    }
     private readonly handlerErrors: unknown[] = [];
 
     constructor(private readonly handler: IDeckActionHandler<Settings>) {}
@@ -1527,6 +1546,8 @@ describe("BaseAction settings writes against the newest settings (#1761)", () =>
           this.pluginWrites.push(structuredClone(settings));
 
           if (this.echo) this.deliver(context, "didReceiveSettings");
+
+          if (this.deferSends) await new Promise<void>((resolve) => this.heldSends.push(resolve));
         },
         setFeedback: async () => undefined,
         setFeedbackLayout: async () => undefined,
@@ -1546,10 +1567,13 @@ describe("BaseAction settings writes against the newest settings (#1761)", () =>
     appearGate: Promise<void> | undefined;
     disappearGate: Promise<void> | undefined;
     appearWrites: ContextSettingsUpdater[] = [];
+    /** Seeds the appear writes through {@link seedSettings} after {@link appearWrites} (#1794). */
+    appearSeeds: ContextSettingsUpdater[] = [];
     /**
-     * When set, the next {@link updateSettings} call waits for it before it
-     * reaches the record: a write delayed past the event order's limit, as an
-     * abandoned handler's write is (#1824).
+     * When set, the next {@link updateSettings} or {@link seedSettings} call
+     * (the stamp is a seed since #1794) waits for it before it reaches the
+     * record: a write delayed past the event order's limit, as an abandoned
+     * handler's write is (#1824).
      */
     holdNextWrite: Promise<void> | undefined;
 
@@ -1563,12 +1587,28 @@ describe("BaseAction settings writes against the newest settings (#1761)", () =>
       return hold.then(() => super.updateSettings(ev, update));
     }
 
+    protected override seedSettings(
+      ev: IDeckEvent<Settings>,
+      seed: ContextSettingsUpdater,
+      options?: SeedOptions,
+    ): Promise<boolean> {
+      const hold = this.holdNextWrite;
+
+      if (hold === undefined) return super.seedSettings(ev, seed, options);
+
+      this.holdNextWrite = undefined;
+
+      return hold.then(() => super.seedSettings(ev, seed, options));
+    }
+
     override async onWillAppear(ev: IDeckWillAppearEvent<Settings>): Promise<void> {
       await super.onWillAppear(ev);
 
       if (this.appearGate) await this.appearGate;
 
       for (const update of this.appearWrites) await this.updateSettings(ev, update);
+
+      for (const seed of this.appearSeeds) await this.seedSettings(ev, seed);
     }
 
     override async onWillDisappear(ev: IDeckWillDisappearEvent<Settings>): Promise<void> {
@@ -1806,12 +1846,12 @@ describe("BaseAction settings writes against the newest settings (#1761)", () =>
       extraThrows: Error | undefined;
       readonly asked: IDeckWillAppearEvent<Settings>[] = [];
 
-      protected override firstAppearanceUpdate(ev: IDeckWillAppearEvent<Settings>): ContextSettingsUpdater | undefined {
+      protected override firstAppearanceUpdate(ev: IDeckWillAppearEvent<Settings>): FirstAppearanceFields | undefined {
         this.asked.push(ev);
 
         if (this.extraThrows) throw this.extraThrows;
 
-        return this.extra;
+        return this.extra === undefined ? undefined : { update: this.extra };
       }
     }
 
@@ -1943,6 +1983,286 @@ describe("BaseAction settings writes against the newest settings (#1761)", () =>
     });
   });
 
+  // #1794: the stamp is a held seed, and seedSettings is the write an action
+  // seeds through. Each runs over a host whose sends settle at once, and over
+  // one whose sends settle only when released (Mirabox, Ulanzi).
+  describe.each([
+    ["settle at once", false],
+    ["settle only when released", true],
+  ] as const)("seeds through the record (#1794), over a host whose sends %s", (_case, deferred) => {
+    /** Adds `keyStyle: "split"` while the settings have none: an add-only seed. */
+    const keyStyleSeed: ContextSettingsUpdater = (s) =>
+      s.keyStyle === undefined ? { ...s, keyStyle: "split" } : undefined;
+
+    /** Camera Controls' dial default (#1840): `dial.mode` only while it is unset. */
+    const dialModeDefault: ContextSettingsUpdater = (s) => {
+      const dial = (s.dial ?? {}) as Record<string, unknown>;
+
+      return dial.mode === undefined ? { ...s, dial: { ...dial, mode: "camera" } } : undefined;
+    };
+
+    class SeedingAction extends WritingAction {
+      extra: ContextSettingsUpdater | undefined;
+      /** The paths `extra` declares it may fill. */
+      extraFills: readonly string[] | undefined;
+
+      protected override firstAppearanceUpdate(): FirstAppearanceFields | undefined {
+        return this.extra === undefined ? undefined : { update: this.extra, fills: this.extraFills };
+      }
+    }
+
+    function setUpSeeding() {
+      const logger = createLogger();
+      const action = new SeedingAction(logger as unknown as ConstructorParameters<typeof SeedingAction>[0]);
+      const host = new FakeSettingsHost(action);
+
+      host.deferSends = deferred;
+
+      return { action, host, logger };
+    }
+
+    beforeEach(() => {
+      initPluginConfig({ version: VERSION, platform: "stream-deck" });
+    });
+
+    it("the stamp survives a PI whole-form write that lacks it: the held stamp is re-added", async () => {
+      const { action, host } = setUpSeeding();
+
+      host.appear("ctx", { mode: "a" });
+      // A PI writing its whole form from a view older than the stamp, while
+      // the stamp's send may still be in flight.
+      host.piWrite("ctx", { mode: "b" });
+      host.releaseSends();
+      await host.settle();
+
+      expect(host.pluginWrites).toEqual([
+        { mode: "a", addedWithVersion: VERSION },
+        { mode: "b", addedWithVersion: VERSION },
+      ]);
+
+      // And again later in the appearance.
+      host.piWrite("ctx", { mode: "c" });
+      await host.settle();
+
+      expect(host.pluginWrites.at(-1)).toEqual({ mode: "c", addedWithVersion: VERSION });
+      expect(host.stored.get("ctx")).toEqual({ mode: "c", addedWithVersion: VERSION });
+      expect(action.settingsOf("ctx")).toEqual(host.stored.get("ctx"));
+    });
+
+    it("a PI write that keeps the stamp gets no write: the held stamp finds it present", async () => {
+      const { host } = setUpSeeding();
+
+      host.appear("ctx", { mode: "a" });
+      host.releaseSends();
+      await host.settle();
+      host.piWrite("ctx", { mode: "b", addedWithVersion: VERSION });
+      await host.settle();
+
+      expect(host.pluginWrites).toEqual([{ mode: "a", addedWithVersion: VERSION }]);
+    });
+
+    it("a stamped delivery holds its own stamp: a later PI write without it gets the delivered stamp back, no fields (#1927)", async () => {
+      const { action, host } = setUpSeeding();
+
+      action.extra = dialModeDefault;
+      host.appear("ctx", { mode: "a", addedWithVersion: "1.0.0" });
+      host.releaseSends();
+      await host.settle();
+
+      // The record still holds the stamp: nothing to write, but the stamp is held.
+      expect(host.pluginWrites).toEqual([]);
+      expect(action["contextSettings"].heldCount("ctx")).toBe(1);
+
+      host.piWrite("ctx", { mode: "b" });
+      host.releaseSends();
+      await host.settle();
+
+      // Never the current version, which would make the old key read as new.
+      expect(host.pluginWrites).toEqual([{ mode: "b", addedWithVersion: "1.0.0" }]);
+      expect(host.stored.get("ctx")).toEqual({ mode: "b", addedWithVersion: "1.0.0" });
+    });
+
+    it("Camera Controls' dial default rides with a re-written stamp only while dial.mode is unset", async () => {
+      const { action, host } = setUpSeeding();
+
+      action.extra = dialModeDefault;
+      host.appear("ctx", {});
+      host.releaseSends();
+      await host.settle();
+
+      expect(host.pluginWrites).toEqual([{ addedWithVersion: VERSION, dial: { mode: "camera" } }]);
+
+      // A PI write without the stamp but with a dial Mode: the stamp alone is re-added.
+      host.piWrite("ctx", { dial: { mode: "orbit" } });
+      await host.settle();
+
+      expect(host.pluginWrites.at(-1)).toEqual({ dial: { mode: "orbit" }, addedWithVersion: VERSION });
+
+      // A PI write without either: the stamp is re-added with the default.
+      host.piWrite("ctx", { mode: "x" });
+      await host.settle();
+
+      expect(host.pluginWrites.at(-1)).toEqual({ mode: "x", addedWithVersion: VERSION, dial: { mode: "camera" } });
+      expect(host.pluginWrites).toHaveLength(3);
+    });
+
+    // #1927's second read: Camera Controls reads a stored `dial.mode` of "" or
+    // null as unset and fills it, so the stamp's seed declares `dial.mode`;
+    // refused, the Mode would fall to a write of its own (#1840's hazard).
+    describe("declared fills (#1927)", () => {
+      /** Camera Controls' dial default as it reads `dial.mode`: unset when absent, `null` or `""`. */
+      const cameraDialDefault: ContextSettingsUpdater = (s) => {
+        const dial = (s.dial ?? {}) as Record<string, unknown>;
+
+        if (dial.mode !== undefined && dial.mode !== null && dial.mode !== "") return undefined;
+
+        return { ...s, dial: { ...dial, mode: "camera" } };
+      };
+
+      it.each([
+        ["an empty string", ""],
+        ["null", null],
+      ])(
+        "an unstamped dial storing dial.mode as %s gets the stamp and the Mode in one write",
+        async (_case, stored) => {
+          const { action, host, logger } = setUpSeeding();
+
+          action.extra = cameraDialDefault;
+          action.extraFills = ["dial.mode"];
+          host.appear("ctx", { dial: { mode: stored, reverseRotation: true } });
+          host.releaseSends();
+          await host.settle();
+
+          expect(host.pluginWrites).toEqual([
+            { addedWithVersion: VERSION, dial: { mode: "camera", reverseRotation: true } },
+          ]);
+          expect(logger.warn).not.toHaveBeenCalled();
+        },
+      );
+
+      it("an undeclared dial.mode stays strictly add-only: the Mode costs only itself, the stamp is written alone", async () => {
+        const { action, host, logger } = setUpSeeding();
+
+        action.extra = cameraDialDefault;
+        host.appear("ctx", { dial: { mode: "" } });
+        host.releaseSends();
+        await host.settle();
+
+        expect(host.pluginWrites).toEqual([{ addedWithVersion: VERSION, dial: { mode: "" } }]);
+        expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+          'First-appearance fields for context ctx would change or drop "dial.mode"; stamping alone',
+        );
+      });
+
+      it.each([
+        ["an empty string", ""],
+        ["null", null],
+      ])("a key storing addedWithVersion as %s is stamped", async (_case, stored) => {
+        const { host, logger } = setUpSeeding();
+
+        host.appear("ctx", { mode: "a", addedWithVersion: stored });
+        host.releaseSends();
+        await host.settle();
+
+        expect(host.pluginWrites).toEqual([{ mode: "a", addedWithVersion: VERSION }]);
+        expect(logger.warn).not.toHaveBeenCalled();
+      });
+
+      it("a declared path does not exempt its siblings: a fields update that also rewrites one costs only its fields", async () => {
+        const { action, host, logger } = setUpSeeding();
+
+        action.extra = (s) => ({ ...s, dial: { mode: "camera", reverseRotation: false } });
+        action.extraFills = ["dial.mode"];
+        host.appear("ctx", { dial: { mode: "", reverseRotation: true } });
+        host.releaseSends();
+        await host.settle();
+
+        expect(host.pluginWrites).toEqual([{ addedWithVersion: VERSION, dial: { mode: "", reverseRotation: true } }]);
+        expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+          'First-appearance fields for context ctx would change or drop "dial.reverseRotation"; stamping alone',
+        );
+      });
+    });
+
+    it("a firstAppearanceUpdate that overwrites a stored value costs only its fields: the stamp is written alone, warned", async () => {
+      const { action, host, logger } = setUpSeeding();
+
+      action.extra = (s) => ({ ...s, mode: "forced", extraKey: 1 });
+      host.appear("ctx", { mode: "a" });
+      host.releaseSends();
+      await host.settle();
+
+      expect(host.pluginWrites).toEqual([{ mode: "a", addedWithVersion: VERSION }]);
+      expect(host.stored.get("ctx")).toEqual({ mode: "a", addedWithVersion: VERSION });
+      expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+        'First-appearance fields for context ctx would change or drop "mode"; stamping alone',
+      );
+
+      // The held stamp re-added after a PI write that lacks it is re-added alone too.
+      host.piWrite("ctx", { mode: "b" });
+      await host.settle();
+
+      expect(host.pluginWrites.at(-1)).toEqual({ mode: "b", addedWithVersion: VERSION });
+    });
+
+    it("seedSettings writes once, and writes nothing once its keys are present", async () => {
+      const { action, host } = setUpSeeding();
+      const seed = vi.fn(keyStyleSeed);
+
+      action.appearSeeds = [seed];
+      host.appear("ctx", { mode: "a", addedWithVersion: "1.0.0" });
+      // The seed's write is reached after the base appear's await: let it be
+      // sent before releasing, so the deferred row holds it in flight.
+      await vi.waitFor(() => expect(host.pluginWrites).toHaveLength(1));
+      expect(host.heldSendCount).toBe(deferred ? 1 : 0);
+      host.releaseSends();
+      await host.settle();
+
+      expect(host.pluginWrites).toEqual([{ mode: "a", addedWithVersion: "1.0.0", keyStyle: "split" }]);
+
+      host.piWrite("ctx", { mode: "b", addedWithVersion: "1.0.0", keyStyle: "legacy" });
+      await host.settle();
+
+      // Offered again, found present (the user's own style), and nothing written.
+      expect(seed).toHaveBeenCalledTimes(2);
+      expect(host.pluginWrites).toHaveLength(1);
+      expect(host.stored.get("ctx")).toEqual({ mode: "b", addedWithVersion: "1.0.0", keyStyle: "legacy" });
+    });
+
+    it("a seed superseded by a PI change lands onto it, and the PI's change is kept", async () => {
+      const { action, host } = setUpSeeding();
+      const appear = gate();
+
+      action.appearGate = appear.promise;
+      action.appearSeeds = [keyStyleSeed];
+      host.appear("ctx", { mode: "a" });
+      host.piWrite("ctx", { mode: "b" });
+      appear.open();
+      host.releaseSends();
+      await host.settle();
+
+      expect(host.stored.get("ctx")).toEqual({ mode: "b", addedWithVersion: VERSION, keyStyle: "split" });
+      expect(action.settingsOf("ctx")).toEqual(host.stored.get("ctx"));
+    });
+
+    it("with a host that echoes every write, the stamp and a seed converge with no loop", async () => {
+      const { action, host } = setUpSeeding();
+
+      host.echo = true;
+      action.appearSeeds = [keyStyleSeed];
+      host.appear("ctx", { mode: "a" });
+      host.releaseSends();
+      await host.settle();
+
+      expect(host.pluginWrites).toEqual([
+        { mode: "a", addedWithVersion: VERSION },
+        { mode: "a", addedWithVersion: VERSION, keyStyle: "split" },
+      ]);
+      expect(host.delivered).toEqual(["willAppear", "didReceiveSettings", "didReceiveSettings"]);
+      expect(action.settingsOf("ctx")).toEqual(host.stored.get("ctx"));
+    });
+  });
+
   describe("an abandoned appearance (#1824)", () => {
     beforeEach(() => {
       // Fake timers that also fake `performance`, which the event order
@@ -1987,6 +2307,8 @@ describe("BaseAction settings writes against the newest settings (#1761)", () =>
         "Settings write for ctx dropped: it comes from an appearance that has ended",
       );
       expect(action["contextSettings"].parkedCount).toBe(0);
+      // Nor is it held (#1794): only the re-appear's own stamp is.
+      expect(action["contextSettings"].heldCount("ctx")).toBe(1);
       expect(host.pluginWrites).toEqual([{ mode: "two", addedWithVersion: VERSION }]);
       expect(host.stored.get("ctx")).toEqual({ mode: "two", addedWithVersion: VERSION });
       expect(action.settingsOf("ctx")).toEqual({ mode: "two", addedWithVersion: VERSION });

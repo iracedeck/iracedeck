@@ -65,10 +65,26 @@
  * the next appearance takes the record or a teardown clears it: `get` answers
  * for the context, never for the event that asks.
  *
+ * A **seed** ({@link ContextSettings.seed}, #1794) is an updater that only
+ * adds keys the record lacks, and returns `undefined` once they are present.
+ * It is written like any update, parking included, and then **held** for the
+ * rest of its appearance: offered again after every settings event whose
+ * `receive` is not superseded, after the parked re-runs, so a Property
+ * Inspector that writes its whole form from a view older than the seed has
+ * the seed re-added rather than lost. Add-only is enforced, not trusted:
+ * every run of a seed (first, parked re-run, held re-offer) is checked against
+ * the record, and a result that changes or drops an existing value is refused
+ * and warned, never written; the one exemption is a `null` or `""` at a key
+ * path the seed declares in `fills`. A hold follows #1824's appearance rules: it is
+ * never registered from an ended appearance, it keeps its event's
+ * `hasAppearanceEnded` probe and is dropped once that reads true, and an
+ * {@link appear} or {@link disappear} drops it with the parked writes.
+ *
  * Updaters must be pure: they may run again on newer settings. One that throws
  * on a re-run is logged and skipped, so the others still run.
  *
- * Design record: docs/superpowers/specs/2026-11-28-issue-1761-settings-writes-against-newest.md.
+ * Design records: docs/superpowers/specs/2026-11-28-issue-1761-settings-writes-against-newest.md,
+ * docs/superpowers/specs/2026-11-29-issue-1794-settings-writes-onto-newest.md.
  */
 import { type ILogger, silentLogger } from "@iracedeck/logger";
 
@@ -85,27 +101,202 @@ export type ContextSettingsUpdater = (
   current: Readonly<Record<string, unknown>>,
 ) => Record<string, unknown> | undefined;
 
-/** The settings a host event carries, as an object; anything else counts as none. */
-function settingsOf(ev: IDeckEvent<unknown>): Record<string, unknown> {
-  const settings = ev.payload.settings;
+/**
+ * A settings write bound to one event (#1794): it computes the context's new
+ * settings with `update` from the newest record, and carries that event's
+ * arrival tokens, so it parks behind a newer settings event and is dropped
+ * once the event's appearance has ended. Resolves to `true` only when it
+ * wrote now. An action builds it from the event it handles as
+ * `(update) => this.updateSettings(ev, update)` and hands it to whatever
+ * writes on that event's behalf (a dial surface's input member). A write made
+ * later, from a timer, goes through the writer of the event that started the
+ * timer, whose tokens answer for it however late it fires; a write with no
+ * originating event is not allowed.
+ */
+export type SettingsWriter = (update: ContextSettingsUpdater) => Promise<boolean>;
 
-  return settings !== null && typeof settings === "object" && !Array.isArray(settings)
-    ? (settings as Record<string, unknown>)
-    : {};
+/**
+ * What `BaseAction.firstAppearanceUpdate` returns (#1840, #1794): the fields a
+ * subclass adds in the `addedWithVersion` stamp's own write, and the dotted key
+ * paths among them it may fill where the record holds `null` or `""` (see
+ * {@link SeedOptions.fills}). The stamp's seed is checked add-only with these
+ * paths declared, so a subclass whose key stores `null` or `""` for unset
+ * declares that path, and only where every reader of the key already reads
+ * those as unset.
+ */
+export type FirstAppearanceFields = {
+  readonly update: ContextSettingsUpdater;
+  readonly fills?: readonly string[];
+};
+
+/** Options for a seed ({@link ContextSettings.seed}, `BaseAction.seedSettings`). */
+export type SeedOptions = {
+  /**
+   * Dotted key paths (`addedWithVersion`, `dial.mode`) at which the seed may
+   * replace a current value of exactly `null` or `""` with a set one (neither of
+   * those nor `undefined`), the one exemption from the add-only check. Every other value, a declared path's included, must be
+   * unchanged, and a declared path exempts neither its parents nor its
+   * siblings. Declare a path only where every reader of that key already
+   * treats `null` and `""` as unset: the stamp's own test does for
+   * `addedWithVersion`, Camera Controls' `isDialModeUnset` for `dial.mode`. A
+   * key a user may clear on purpose (a text field) is never declared, or a
+   * seed written as `!s.x` would overwrite the user's empty value.
+   */
+  readonly fills?: readonly string[];
+};
+
+/** Whether `value` is a settings object: a non-null object that is not an array. */
+function isSettingsObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 /**
- * One action's settings record per live context, and the writes parked behind
- * a newer settings event. `BaseAction` keeps one and drives it from its
- * lifecycle handlers; a test double of an action can keep the real one the
- * same way (it is on `@iracedeck/deck-core/testing` as well as the barrel):
+ * The settings `delivered` carries, as an object: a payload that is not a
+ * settings object (`undefined`, `null`, an array, a primitive) counts as none.
+ *
+ * @internal
+ */
+export function deliveredSettings(delivered: unknown): Record<string, unknown> {
+  return isSettingsObject(delivered) ? delivered : {};
+}
+
+/** The settings a host event carries, as an object; anything else counts as none. */
+function settingsOf(ev: IDeckEvent<unknown>): Record<string, unknown> {
+  return deliveredSettings(ev.payload.settings);
+}
+
+/**
+ * Deep equality over settings values: plain objects key by key, arrays
+ * element by element, the rest by `Object.is`. A key whose value is
+ * `undefined` counts as absent, as it is once the settings are serialised,
+ * so a seed that adds only such a key adds nothing and cannot start a write
+ * the host's echo would undo and the held seed redo.
+ */
+function settingsValuesEqual(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return (
+      Array.isArray(a) &&
+      Array.isArray(b) &&
+      a.length === b.length &&
+      a.every((item, index) => settingsValuesEqual(item, b[index]))
+    );
+  }
+
+  if (!isSettingsObject(a) || !isSettingsObject(b)) return false;
+
+  const keys = definedKeys(a);
+
+  return keys.length === definedKeys(b).length && keys.every((key) => settingsValuesEqual(a[key], b[key]));
+}
+
+/** The keys of `settings` whose value is not `undefined`. */
+function definedKeys(settings: Readonly<Record<string, unknown>>): string[] {
+  return Object.keys(settings).filter((key) => settings[key] !== undefined);
+}
+
+/**
+ * The add-only check a seed's result must pass (#1794): `next` must be a deep
+ * superset of `current`, every existing key present with its value unchanged;
+ * a key whose value is `undefined` counts as absent, as it is once serialised.
+ * Plain objects are compared key by key, recursively, so a seed may add
+ * `dial.setting` to a stored `dial`; any other value (an array, a primitive)
+ * must be deeply equal. Returns the first key path, dot-joined from the top
+ * (`dial.mode`), that `next` changed or dropped, or `undefined` when `next`
+ * only adds.
+ *
+ * The one exemption is `fills` ({@link SeedOptions.fills}): at a path listed
+ * there, a current value of exactly `null` or `""` may be replaced by a set
+ * value, though not dropped, nor set to `undefined` or the other unset value:
+ * two seeds filling one path could otherwise swap `null` and `""` on every
+ * echo. A path is matched by its
+ * segments, so a top-level key whose own name contains a dot is never taken
+ * for a nested one. A listed path holding any other value is checked as every
+ * path is, and listing a path exempts neither its parents nor its siblings.
+ * With no `fills`, the check is strictly add-only.
+ *
+ * @internal Exported for testing
+ */
+export function firstAddOnlyViolation(
+  current: Readonly<Record<string, unknown>>,
+  next: Readonly<Record<string, unknown>>,
+  fills: readonly string[] = [],
+): string | undefined {
+  return addOnlyViolationAt(current, next, new Set(fills.map((fill) => segmentsKey(fill.split(".")))), []);
+}
+
+/**
+ * One lookup key per key path, built from its segments rather than their
+ * dot-joined spelling, so a fill declared as `dial.mode` matches the key
+ * `mode` nested under `dial` and never a top-level key literally named
+ * `"dial.mode"`.
+ */
+function segmentsKey(segments: readonly string[]): string {
+  return JSON.stringify(segments);
+}
+
+/** Whether `value` is unset at a declared fill path: exactly `null` or `""`, the two a fill replaces. */
+function isFillable(value: unknown): boolean {
+  return value === null || value === "";
+}
+
+/** {@link firstAddOnlyViolation} under the key path `path`, given as its segments. */
+function addOnlyViolationAt(
+  current: Readonly<Record<string, unknown>>,
+  next: Readonly<Record<string, unknown>>,
+  fills: ReadonlySet<string>,
+  path: readonly string[],
+): string | undefined {
+  for (const key of definedKeys(current)) {
+    const segments = [...path, key];
+    const keyPath = segments.join(".");
+
+    if (!Object.prototype.hasOwnProperty.call(next, key)) return keyPath;
+
+    const before = current[key];
+    const after = next[key];
+
+    // A fill replaces an unset value with a set one; `undefined` would drop the key once serialised.
+    if (fills.has(segmentsKey(segments)) && isFillable(before) && after !== undefined && !isFillable(after)) continue;
+
+    if (isSettingsObject(before) && isSettingsObject(after)) {
+      const nested = addOnlyViolationAt(before, after, fills, segments);
+
+      if (nested !== undefined) return nested;
+    } else if (!settingsValuesEqual(before, after)) {
+      return keyPath;
+    }
+  }
+
+  return undefined;
+}
+
+/** A seed held for the rest of its appearance (#1794), with the probe that says when that appearance ended. */
+interface HeldSeed {
+  readonly seed: ContextSettingsUpdater;
+  /** The registering event's `hasAppearanceEnded`; absent counts as never ended. */
+  readonly hasAppearanceEnded: (() => boolean) | undefined;
+  /** Whether a throw from this seed has been warned already; later throws are logged at debug. */
+  threwBefore: boolean;
+}
+
+/**
+ * One action's settings record per live context, the writes parked behind a
+ * newer settings event, and the seeds held for the rest of their appearance.
+ * `BaseAction` keeps one and drives it from its lifecycle handlers; a test
+ * double of an action can keep the real one the same way. It is on
+ * `@iracedeck/deck-core/testing` only, not the main barrel (#1794): one record
+ * per context is the invariant, and a second record built in an action would
+ * let that action write around it.
  *
  * ```ts
  * const settings = new ContextSettings(logger);
  * settings.appear(ev);                 // onWillAppear, first
  * await settings.receive(ev);          // onDidReceiveSettings, first
  * settings.disappear(ev);              // onWillDisappear
- * await settings.update(ev, (s) => (s.addedWithVersion ? undefined : { ...s, addedWithVersion: "1.0.0" }));
+ * await settings.update(ev, (s) => (s.mode === "a" ? undefined : { ...s, mode: "a" }));
+ * await settings.seed(ev, (s) => (s.addedWithVersion ? undefined : { ...s, addedWithVersion: "1.0.0" }));
  * ```
  */
 export class ContextSettings {
@@ -130,6 +321,12 @@ export class ContextSettings {
    */
   private readonly appearanceProbes = new Map<string, () => boolean>();
   private readonly parked = new Map<string, ContextSettingsUpdater[]>();
+  /**
+   * Per context, the seeds held for the rest of their appearance (#1794), in
+   * the order they were registered, each already wrapped in the add-only
+   * check. Dropped with the parked writes.
+   */
+  private readonly holds = new Map<string, HeldSeed[]>();
   private readonly logger: () => ILogger;
 
   /**
@@ -155,27 +352,32 @@ export class ContextSettings {
   /**
    * The context appeared: its record starts as the settings the host
    * delivered, with `ev`'s `isSuperseded` and `hasAppearanceEnded` as its
-   * probes, and any write still
-   * parked for it is dropped, since it was computed for an earlier
-   * appearance. A write an abandoned handler of that earlier appearance makes
-   * after this call is dropped by {@link update}, never parked (#1824).
+   * probes, and any write still parked for it and any seed still held for it
+   * are dropped, since they were computed for an earlier appearance. A write
+   * an abandoned handler of that earlier appearance makes after this call is
+   * dropped by {@link update}, never parked (#1824), and a seed it makes is
+   * never held ({@link seed}).
    *
    * Ignored, logged at debug, when `ev`'s appearance has already ended (an
    * abandoned appear reaching here after its disappear): it leaves the record,
-   * the probe and the parked writes as they are.
+   * the probe, the parked writes and the holds as they are.
    */
   appear(ev: IDeckEvent<unknown>): void {
     if (this.ignoredAsEnded("appear", ev)) return;
 
     this.take(ev);
     this.parked.delete(ev.action.id);
+    this.holds.delete(ev.action.id);
   }
 
   /**
    * The host delivered new settings: they replace the record, with `ev`'s
-   * `isSuperseded` and `hasAppearanceEnded` as its probes, then the writes
-   * parked for the context are re-run against them through {@link update}
-   * with `ev`, one at a time, in the order they were parked (#1824):
+   * `isSuperseded` and `hasAppearanceEnded` as its probes; then the writes
+   * parked for the context are re-run against them, and then, while `ev` is
+   * not superseded, the seeds held for it are offered again (#1794).
+   *
+   * The parked writes run through {@link update} with `ev`, one at a time, in
+   * the order they were parked (#1824):
    *
    * - Each is taken off the queue only as it runs, so a re-run whose write
    *   never settles holds only itself: the record has already taken its
@@ -188,14 +390,24 @@ export class ContextSettings {
    * - It runs at most as many re-runs as were parked when it started; a write
    *   parked meanwhile waits for the next settings event.
    *
-   * A re-run that throws is warned and the next one still runs. Resolves when
-   * the re-runs have been sent; never rejects.
+   * The held seeds are offered after the parked re-runs, through
+   * {@link update} with `ev`, one at a time, in the order they were
+   * registered, and only while `ev` is not superseded: the newer settings
+   * event's own `receive` offers them instead (#1824 §4). A hold whose
+   * appearance has ended (its probe reads true) is deleted rather than
+   * offered. A hold registered or dropped while the loop runs is left to the
+   * next settings event. A seed whose keys are present returns `undefined`
+   * and writes nothing, so a host that echoes the plugin's writes converges.
+   *
+   * A re-run or re-offer that throws is warned and the next one still runs.
+   * Resolves when they have been sent; never rejects.
    *
    * Ignored, logged at debug, when `ev`'s appearance has already ended: it
    * neither replaces the record nor its probes, and re-runs nothing. When the
    * record it replaces is an ended appearance's (its disappear never reached
-   * the base), the writes parked with it are that appearance's too: they are
-   * dropped first, logged at debug, never re-run on the current one.
+   * the base), the writes parked with it and the seeds held with it are that
+   * appearance's too: they are dropped first, logged at debug, never re-run
+   * on the current one.
    */
   async receive(ev: IDeckEvent<unknown>): Promise<void> {
     const contextId = ev.action.id;
@@ -204,18 +416,32 @@ export class ContextSettings {
 
     if (this.recordFromEndedAppearance(contextId)) {
       const dropped = this.parked.get(contextId)?.length ?? 0;
+      const released = this.holds.get(contextId)?.length ?? 0;
 
       this.parked.delete(contextId);
+      this.holds.delete(contextId);
 
       if (dropped > 0) {
         this.logger().debug(
           `Settings receive for ${contextId} dropped ${dropped} parked write(s) of an appearance that has ended`,
         );
       }
+
+      if (released > 0) {
+        this.logger().debug(
+          `Settings receive for ${contextId} dropped ${released} held seed(s) of an appearance that has ended`,
+        );
+      }
     }
 
     this.take(ev);
+    await this.rerunParked(ev);
+    await this.offerHeld(ev);
+  }
 
+  /** {@link receive}'s re-run of the writes parked for `ev`'s context. */
+  private async rerunParked(ev: IDeckEvent<unknown>): Promise<void> {
+    const contextId = ev.action.id;
     const count = this.parked.get(contextId)?.length ?? 0;
 
     if (count === 0) return;
@@ -244,8 +470,56 @@ export class ContextSettings {
   }
 
   /**
+   * {@link receive}'s re-offer of the seeds held for `ev`'s context, after
+   * the parked re-runs: in registration order, one at a time, while `ev` is
+   * not superseded; a hold whose appearance has ended is deleted, not offered.
+   */
+  private async offerHeld(ev: IDeckEvent<unknown>): Promise<void> {
+    const contextId = ev.action.id;
+    const offered = [...(this.holds.get(contextId) ?? [])];
+
+    for (const hold of offered) {
+      if (ev.isSuperseded?.() === true) return;
+
+      // Dropped meanwhile (an appear or a disappear ran while an earlier offer's write was awaited).
+      if (!(this.holds.get(contextId)?.includes(hold) ?? false)) continue;
+
+      if (hold.hasAppearanceEnded?.() === true) {
+        this.release(contextId, hold);
+        this.logger().debug(`Held settings seed for ${contextId} dropped: its appearance has ended`);
+
+        continue;
+      }
+
+      try {
+        await this.update(ev, hold.seed);
+      } catch (err) {
+        const line = `A held settings seed for ${contextId} failed on its new settings: ${err}`;
+
+        // Warned once per hold, like a refusal: a seed that throws keeps throwing on each settings event.
+        if (hold.threwBefore) this.logger().debug(line);
+        else this.logger().warn(line);
+
+        hold.threwBefore = true;
+      }
+    }
+  }
+
+  /** Deletes `hold` from the seeds held for `contextId`. */
+  private release(contextId: string, hold: HeldSeed): void {
+    const held = this.holds.get(contextId);
+
+    if (held === undefined) return;
+
+    const remaining = held.filter((other) => other !== hold);
+
+    if (remaining.length === 0) this.holds.delete(contextId);
+    else this.holds.set(contextId, remaining);
+  }
+
+  /**
    * The context disappeared (`ev` is its `willDisappear`): its record, both
-   * probes and any parked write are dropped.
+   * probes, any parked write and any held seed are dropped.
    *
    * Ignored, logged at debug, only when `ev`'s appearance has ended **and**
    * the record belongs to a later appearance that is still current: the
@@ -269,6 +543,90 @@ export class ContextSettings {
     this.probes.delete(contextId);
     this.appearanceProbes.delete(contextId);
     this.parked.delete(contextId);
+    this.holds.delete(contextId);
+  }
+
+  /**
+   * Write a **seed** (#1794): an updater that only adds keys the record
+   * lacks, returning `undefined` once they are present. It is written exactly
+   * as {@link update} writes, parking included, and then held for the rest of
+   * its appearance, offered again by every {@link receive} whose event is not
+   * superseded, after the parked re-runs. A superseded seed is therefore
+   * parked and held: the parked re-run writes it, and the re-offer finds its
+   * keys present.
+   *
+   * - **The hold** is registered in the same synchronous step as #1824's
+   *   ended-appearance check, before any await, and keeps `ev`'s
+   *   `hasAppearanceEnded` as its probe; it is deleted once that reads true.
+   *   Nothing is held when `ev`'s appearance has ended or the context has no
+   *   live record (it never appeared, has disappeared, or holds an ended
+   *   appearance's record): the write is then dropped or skipped as
+   *   {@link update} says. An {@link appear} or {@link disappear} drops it.
+   * - **Add-only is enforced.** Every run, first, parked or held, is checked
+   *   against the record it ran on ({@link firstAddOnlyViolation}): a result
+   *   that changes or drops an existing value, top-level or nested, is
+   *   refused, nothing is written and the record is unchanged, with a warning
+   *   naming the context and the first key path. A result that adds nothing
+   *   counts as `undefined`, so a seed that returns its input unchanged cannot
+   *   start a write-and-echo loop.
+   * - **Declared fills** (`options.fills`, {@link SeedOptions.fills}) are the
+   *   one exemption: at a dotted key path listed there, a current `null` or
+   *   `""` may be replaced. Every other path, and a listed one holding any
+   *   other value, stays strictly add-only. Declare a path only where every
+   *   reader of that key already treats `null` and `""` as unset.
+   *
+   * Register a seed once per appearance, from the appear handler: its
+   * eligibility is decided on the delivered `willAppear` payload, and every
+   * call adds a hold of its own, so seeding again on each settings event
+   * would grow the holds for the rest of the appearance.
+   *
+   * The seed must be pure. Resolves as {@link update} does: `true` only when
+   * it wrote now.
+   */
+  seed(ev: IDeckEvent<unknown>, seed: ContextSettingsUpdater, options?: SeedOptions): Promise<boolean> {
+    const contextId = ev.action.id;
+    const checked = this.addOnly(contextId, seed, options?.fills ?? []);
+
+    if (!this.fromEndedAppearance(ev) && this.records.has(contextId) && !this.recordFromEndedAppearance(contextId)) {
+      const hold: HeldSeed = { seed: checked, hasAppearanceEnded: ev.hasAppearanceEnded, threwBefore: false };
+      const held = this.holds.get(contextId);
+
+      if (held === undefined) this.holds.set(contextId, [hold]);
+      else held.push(hold);
+    }
+
+    return this.update(ev, checked);
+  }
+
+  /**
+   * `seed` wrapped in the add-only check with its declared `fills`, refusing
+   * a result that changes or drops a value of the record: warned the first
+   * time, logged at debug on every later run of the same seed, so a held seed
+   * refused again on each settings event does not repeat its warning.
+   */
+  private addOnly(contextId: string, seed: ContextSettingsUpdater, fills: readonly string[]): ContextSettingsUpdater {
+    let warned = false;
+
+    return (current) => {
+      const next = seed(current);
+
+      if (next === undefined) return undefined;
+
+      const changed = firstAddOnlyViolation(current, next, fills);
+
+      if (changed !== undefined) {
+        const line = `Settings seed for ${contextId} refused: it would change or drop "${changed}", and a seed may only add keys`;
+
+        if (warned) this.logger().debug(line);
+        else this.logger().warn(line);
+
+        warned = true;
+
+        return undefined;
+      }
+
+      return settingsValuesEqual(current, next) ? undefined : next;
+    };
   }
 
   /**
@@ -368,10 +726,10 @@ export class ContextSettings {
 
   /**
    * Whether `ev` belongs to an appearance of its context that has ended
-   * (#1824): a write or a lifecycle call on its behalf has no home. The one
-   * place this rule is read, so a hold #1794 adds applies it exactly as
-   * {@link update} and the lifecycle calls do. An event without the token is
-   * never from an ended appearance.
+   * (#1824): a write, a hold or a lifecycle call on its behalf has no home.
+   * The one place this rule is read, so {@link seed}'s hold (#1794) applies it
+   * exactly as {@link update} and the lifecycle calls do. An event without the
+   * token is never from an ended appearance.
    */
   private fromEndedAppearance(ev: IDeckEvent<unknown>): boolean {
     return ev.hasAppearanceEnded?.() === true;
@@ -427,5 +785,14 @@ export class ContextSettings {
    */
   get parkedCount(): number {
     return this.parked.size;
+  }
+
+  /**
+   * The number of seeds held for `contextId` (#1794).
+   *
+   * @internal
+   */
+  heldCount(contextId: string): number {
+    return this.holds.get(contextId)?.length ?? 0;
   }
 }

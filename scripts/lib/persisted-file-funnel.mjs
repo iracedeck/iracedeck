@@ -10,10 +10,12 @@
  * (`packages/*`, the one glob `pnpm-workspace.yaml` names) whose `package.json`
  * lists the leaf in `dependencies`, `devDependencies` or `peerDependencies`,
  * the leaf itself excepted. Of each, the non-test script sources under its
- * `src/` are read — the same set `scripts/lib/deck-image-funnel.mjs` scans
- * (`.ts`, `.mts`, `.mjs`; a test file is `<name>.<kind>.<ext>` by
- * `eslint.config.js`'s `tests()` kinds), so the two guards agree on what a test
- * file is and the funnel guard's check against `eslint.config.js` covers both.
+ * `src/` are read — the extensions and test files of
+ * `scripts/lib/member-use-scan.mjs`, which the deck image and settings write
+ * funnels scan by (`.ts`, `.mts`, `.mjs`; a test file is `<name>.<kind>.<ext>`
+ * by `eslint.config.js`'s `tests()` kinds), so the guards agree on what a test
+ * file is and `member-use-scan.test.mjs`'s check against `eslint.config.js`
+ * covers them all. The import scanner below is this guard's own.
  *
  * A source is read with TypeScript's parser, syntax only, so a mention in a
  * comment or a string is never a use. Under the specifiers {@link FS_SPECIFIERS}
@@ -59,7 +61,7 @@ import { existsSync, globSync, readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 
-import { isTestFile, SCRIPT_EXTENSIONS } from "./deck-image-funnel.mjs";
+import { isTestFile, SCRIPT_EXTENSIONS } from "./member-use-scan.mjs";
 
 /** The package whose primitives every consumer goes through. */
 export const LEAF_PACKAGE = "@iracedeck/persisted-file";

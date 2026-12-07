@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 import * as barrel from "./index.js";
 import * as testing from "./testing.js";
@@ -9,9 +9,12 @@ import * as testing from "./testing.js";
  * suite and its harness types, which no production source may import — an
  * adapter imports `ContextEventOrder` from the barrel and runs the suite from
  * its tests. It also re-exports the real dial-gesture helpers and icon
- * throttle (#1375), the real `ContextSettings` and `ContextEventOrder`
- * (#1761), the real `CommonSettings` (#1850) and the real `arrivalEventFields`
- * (#1824), for tests that mock the barrel. This file holds the two surfaces
+ * throttle (#1375), the real `ContextEventOrder` (#1761), the real
+ * `CommonSettings` (#1850) and the real `arrivalEventFields` (#1824), for
+ * tests that mock the barrel, and two real implementations the barrel does
+ * not carry at all: `ContextSettings` (#1761, off the barrel since #1794, so
+ * no action builds a second record) and `stampSeed` (#1794, the stamp rule
+ * only `BaseAction` writes). This file holds the two surfaces
  * apart; that no production source imports the entry is the root guard's,
  * `scripts/testing-entries-test-only.test.mjs`, which holds every
  * package's `./testing` entry to it (#1375).
@@ -22,16 +25,19 @@ const REAL_IMPLEMENTATIONS = [
   "arrivalEventFields",
   "CommonSettings",
   "ContextEventOrder",
-  "ContextSettings",
   "IconUpdateThrottle",
   "NOOP_HOLD_PREVIEW",
   "classifyDialRelease",
   "createHoldPreview",
 ] as const;
 
+/** The real implementations only the testing entry carries: the barrel must not (#1794). */
+const TESTING_ONLY_IMPLEMENTATIONS = ["ContextSettings", "stampSeed"] as const;
+
 describe("deck-core's testing entry (#1597)", () => {
   it("carries the suite and its harness types, and the barrel carries none of them", () => {
-    const suite = Object.keys(testing).filter((name) => !(REAL_IMPLEMENTATIONS as readonly string[]).includes(name));
+    const reals: readonly string[] = [...REAL_IMPLEMENTATIONS, ...TESTING_ONLY_IMPLEMENTATIONS];
+    const suite = Object.keys(testing).filter((name) => !reals.includes(name));
 
     expect(suite.sort()).toEqual([
       "CONTEXT_EVENT_ORDER_ACTION_UUID",
@@ -65,6 +71,21 @@ describe("deck-core's testing entry (#1597)", () => {
       expect(testing, name).toHaveProperty(name);
       expect(testing[name], name).toBe(barrel[name]);
     }
+  });
+
+  it("carries the settings record and the stamp rule, which the barrel does not (#1794)", () => {
+    for (const name of TESTING_ONLY_IMPLEMENTATIONS) {
+      expect(typeof testing[name], name).toBe("function");
+      expect(barrel, name).not.toHaveProperty(name);
+    }
+  });
+
+  it("the barrel exports the settings-write surface an action uses (#1794)", () => {
+    expect(typeof barrel.migrationUpdate).toBe("function");
+    // Types: these lines fail the type gate if either name leaves the barrel or changes shape.
+    expectTypeOf<barrel.ContextSettingsUpdater>().toEqualTypeOf<testing.ContextSettingsUpdater>();
+    expectTypeOf<barrel.SettingsWriter>().toEqualTypeOf<(update: barrel.ContextSettingsUpdater) => Promise<boolean>>();
+    expectTypeOf<testing.SettingsWriter>().toEqualTypeOf<barrel.SettingsWriter>();
   });
 
   it("the barrel exports the primitive the adapters build on", () => {

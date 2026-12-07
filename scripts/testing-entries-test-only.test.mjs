@@ -403,4 +403,24 @@ describe("the check itself (positive controls)", () => {
       expect.stringContaining(`${file} imports @iracedeck/deck-core/testing`),
     ]);
   });
+
+  // One record per context (#1794 §5): `ContextSettings` is on deck-core's
+  // testing entry only, so a production source building a second record of its
+  // own, to write around the funnel, is refused here. A second record's own
+  // `setSettings` call is refused by `settings-write-funnel.test.mjs`.
+  it("refuses a second ContextSettings built from the deck-core testing entry in a real production source", () => {
+    const { file, source } = read("packages/iracing-actions/src/actions/tire-service/tire-service.ts");
+    const planted = [
+      'import { ContextSettings } from "@iracedeck/deck-core/testing";',
+      "const secondRecord = new ContextSettings();",
+      source,
+    ].join("\n");
+
+    expect(productionTestingImports({ files: [{ file, source }], entrySources: ENTRY_SOURCES })).toEqual([]);
+    expect(productionTestingImports({ files: [{ file, source: planted }], entrySources: ENTRY_SOURCES })).toEqual([
+      `${file} imports @iracedeck/deck-core/testing, a testing entry, from production code: import the package's ` +
+        `main entry, or name the file as test support (*.test-support.ts or a test-support/ folder) if only tests ` +
+        `load it`,
+    ]);
+  });
 });

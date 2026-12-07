@@ -33,9 +33,11 @@ import { describe, expect, it } from "vitest";
  * It reads source text. `scanSource` blanks comments, and the contents of
  * strings, template literals and regex literals, so brackets inside them do
  * not count; what it does not handle is listed there. (It is this file's own
- * masker, not `scripts/lib/deck-image-funnel.mjs`'s `scanSource` of the same
- * name, which parses a source with TypeScript and lists only its uses of the
- * three image methods, so it cannot see a `super` call or a field's order.)
+ * masker, not the `scanSource` of the same name in
+ * `scripts/lib/member-use-scan.mjs`, the member-use scanner the source guards
+ * share, which parses a source with TypeScript and lists only the uses of the
+ * member names a guard passes it, so it cannot see a `super` call or a
+ * field's order.)
  */
 
 const ACTIONS_DIR = import.meta.dirname;

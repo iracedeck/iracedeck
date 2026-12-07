@@ -1470,12 +1470,13 @@ describe("CameraControls", () => {
 
         // Only the stamp, sent before the change, ever carried Focus Pick Car;
         // nothing after the change wrote the old Mode back, and the host ends
-        // with the user's object.
+        // with the user's object. The PI wrote its whole form without the
+        // stamp, so the held stamp is re-added onto it (#1794).
         const writtenAfterChange = setSettings.mock.calls.slice(sentBeforeChange).map(([written]) => written);
 
         expect(writtenAfterChange.filter((written) => written.target === "focus-select-car")).toEqual([]);
-        expect(hostSettings).toEqual(changed);
-        expect(action["getContextSettings"]("ctx-1")).toEqual(changed);
+        expect(hostSettings).toEqual({ ...changed, addedWithVersion: "3.10.0" });
+        expect(action["getContextSettings"]("ctx-1")).toEqual({ ...changed, addedWithVersion: "3.10.0" });
       });
 
       it("judges the Mode from the newest record, not the event it is handed (#1761)", async () => {
@@ -6473,6 +6474,26 @@ describe("a Camera Controls dial that stores no Mode (#1806)", () => {
       });
     });
 
+    // #1927's second read: a stored `dial.mode` of "" or null reads as no Mode,
+    // so the stamp's seed declares `dial.mode` a fill; strictly add-only, the
+    // check would refuse the Mode and leave it to a write of its own.
+    it.each([
+      ["an empty Mode", { dial: { mode: "" } }],
+      ["a null Mode", { dial: { mode: null } }],
+      ["an empty Mode and an empty stamp", { addedWithVersion: "", dial: { mode: "" } }],
+      ["a null Mode and a null stamp", { addedWithVersion: null, dial: { mode: null } }],
+    ])("an unstamped dial storing %s is stamped and given its Mode in one write (#1927)", async (_case, stored) => {
+      const action = track(new CameraControls());
+      const spies = surfaceModes(action);
+      const { setSettings, event } = dialContext();
+
+      await action.onWillAppear(event(stored));
+
+      // Other stored keys and no stamp: an old dial, Cycle by Car #.
+      expect(setSettings).toHaveBeenCalledExactlyOnceWith({ addedWithVersion: "3.10.0", dial: { mode: "car-number" } });
+      expect(modeOf(spies.willAppear)).toBe("car-number");
+    });
+
     it("an old dial whose host takes the first write and refuses the next keeps Cycle by Car # on its next appearance", async () => {
       const action = track(new CameraControls());
       const spies = surfaceModes(action);
@@ -6494,6 +6515,128 @@ describe("a Camera Controls dial that stores no Mode (#1806)", () => {
 
       expect(hostStored).toEqual({ addedWithVersion: "3.10.0", dial: { reverseRotation: true, mode: "car-number" } });
       expect(modeOf(spies.willAppear)).toBe("car-number");
+    });
+
+    // #1934 review: the stamp is a held seed (#1794), re-written when a stale
+    // whole-form write drops it. The Mode must ride with it every time, or the
+    // dial is left stamped with this release and no Mode, which reads new.
+    describe("a re-written stamp carries the Mode the dial reads (#1794)", () => {
+      /** A host that stores what the plugin writes. */
+      function hostFor(setSettings: ReturnType<typeof dialContext>["setSettings"], initial: Record<string, unknown>) {
+        const host = { stored: initial };
+
+        setSettings.mockImplementation(async (written) => {
+          host.stored = written;
+        });
+
+        return host;
+      }
+
+      it("an old dial whose Mode was echoed, then dropped with the stamp by a stale snapshot, keeps Cycle by Car #", async () => {
+        const action = track(new CameraControls());
+        const spies = surfaceModes(action);
+        const { setSettings, event } = dialContext();
+        const host = hostFor(setSettings, { dial: { reverseRotation: true } });
+
+        await action.onWillAppear(event(host.stored));
+        expect(host.stored).toEqual({
+          addedWithVersion: "3.10.0",
+          dial: { reverseRotation: true, mode: "car-number" },
+        });
+
+        // The echo stores the Mode, which expires the appearance's own default write.
+        await action.onDidReceiveSettings(event(host.stored));
+        // A stale Property Inspector view writes its whole form without the Mode or the stamp.
+        host.stored = { dial: { reverseRotation: true } };
+        await action.onDidReceiveSettings(event(host.stored));
+
+        expect(host.stored).toEqual({
+          addedWithVersion: "3.10.0",
+          dial: { reverseRotation: true, mode: "car-number" },
+        });
+        expect(setSettings).toHaveBeenCalledTimes(2);
+
+        await action.onWillDisappear(event(host.stored));
+        await action.onWillAppear(event(host.stored));
+
+        expect(modeOf(spies.willAppear)).toBe("car-number");
+        expect(setSettings).toHaveBeenCalledTimes(2);
+      });
+
+      it("writes back the Mode the user stored since, not the appearance's default", async () => {
+        const action = track(new CameraControls());
+        const spies = surfaceModes(action);
+        const { setSettings, event } = dialContext();
+        const host = hostFor(setSettings, { dial: { reverseRotation: true } });
+
+        await action.onWillAppear(event(host.stored));
+        await action.onDidReceiveSettings(event(host.stored));
+        // The user picks Driving.
+        host.stored = { addedWithVersion: "3.10.0", dial: { reverseRotation: true, mode: "driving" } };
+        await action.onDidReceiveSettings(event(host.stored));
+        // A stale view drops both the Mode and the stamp.
+        host.stored = { dial: { reverseRotation: true } };
+        await action.onDidReceiveSettings(event(host.stored));
+
+        expect(host.stored).toEqual({ addedWithVersion: "3.10.0", dial: { reverseRotation: true, mode: "driving" } });
+
+        await action.onWillDisappear(event(host.stored));
+        await action.onWillAppear(event(host.stored));
+
+        expect(modeOf(spies.willAppear)).toBe("driving");
+      });
+
+      it("a Mode is recorded as its settings arrive: a stamp re-written while that handler still awaits writes it, not the older one", async () => {
+        const action = track(new CameraControls());
+        const { setSettings, event } = dialContext();
+        const host = hostFor(setSettings, { dial: { reverseRotation: true } });
+
+        await action.onWillAppear(event(host.stored));
+        expect(host.stored).toEqual({
+          addedWithVersion: "3.10.0",
+          dial: { reverseRotation: true, mode: "car-number" },
+        });
+
+        // The user picks Driving from a view without the stamp; the stamp's
+        // re-write for it stays in flight, as a send past the event order's
+        // wait limit does (#1824).
+        let releaseSend: () => void = () => undefined;
+
+        setSettings.mockImplementationOnce(async (written) => {
+          host.stored = written;
+          await new Promise<void>((resolve) => {
+            releaseSend = resolve;
+          });
+        });
+        host.stored = { dial: { reverseRotation: true, mode: "driving" } };
+        const driving = action.onDidReceiveSettings(event(host.stored));
+
+        await vi.waitFor(() => expect(setSettings).toHaveBeenCalledTimes(2));
+
+        // A stale view then drops both the Mode and the stamp.
+        host.stored = { dial: { reverseRotation: true } };
+        await action.onDidReceiveSettings(event(host.stored));
+
+        expect(host.stored).toEqual({ addedWithVersion: "3.10.0", dial: { reverseRotation: true, mode: "driving" } });
+
+        releaseSend();
+        await driving;
+      });
+
+      it("a stale snapshot that keeps the stamp gets no Mode written: the dial reads the one it remembers", async () => {
+        const action = track(new CameraControls());
+        const spies = surfaceModes(action);
+        const { setSettings, event } = dialContext();
+        const host = hostFor(setSettings, { dial: { reverseRotation: true } });
+
+        await action.onWillAppear(event(host.stored));
+        await action.onDidReceiveSettings(event(host.stored));
+        host.stored = { addedWithVersion: "3.10.0", dial: { reverseRotation: true } };
+        await action.onDidReceiveSettings(event(host.stored));
+
+        expect(setSettings).toHaveBeenCalledOnce();
+        expect(modeOf(spies.didReceiveSettings)).toBe("car-number");
+      });
     });
 
     it("a dial that stores a Mode is stamped alone", async () => {

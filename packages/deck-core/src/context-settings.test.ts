@@ -8,7 +8,7 @@ import {
   type ContextEventKind,
   ContextEventOrder,
 } from "./context-event-order.js";
-import { ContextSettings, type ContextSettingsUpdater } from "./context-settings.js";
+import { ContextSettings, type ContextSettingsUpdater, firstAddOnlyViolation } from "./context-settings.js";
 import type { IDeckActionContext, IDeckEvent } from "./types.js";
 
 type Settings = Record<string, unknown>;
@@ -95,6 +95,8 @@ class OrderedHost {
   /** Every plugin write, in the order it was sent. */
   readonly sent: Settings[] = [];
   holdSends = false;
+  /** When true, every plugin write comes back as a `didReceiveSettings` carrying it (#1794). */
+  echo = false;
   /**
    * When set, the next delivered lifecycle event's handler awaits it before
    * its `ContextSettings` call: an action that awaits before calling `super`
@@ -198,6 +200,8 @@ class OrderedHost {
       setSettings: async (settings) => {
         this.stored.set(context, structuredClone(settings));
         this.sent.push(structuredClone(settings));
+
+        if (this.echo) this.deliver(context, "didReceiveSettings", undefined);
 
         if (this.holdSends) await new Promise<void>((resolve) => this.held.push(resolve));
       },
@@ -679,6 +683,647 @@ describe("ContextSettings", () => {
     });
   });
 
+  describe("the add-only check (#1794)", () => {
+    it.each([
+      ["a top-level add", { a: 1 }, { a: 1, b: 2 }],
+      ["a nested add onto a stored object", { dial: { mode: "x" } }, { dial: { mode: "x", setting: "y" } }],
+      ["an equal array", { tires: [1, 2] }, { tires: [1, 2], more: true }],
+      ["an equal nested array", { dial: { list: ["a"] } }, { dial: { list: ["a"] } }],
+      ["an unchanged result", { a: 1, dial: {} }, { a: 1, dial: {} }],
+      ["an add over a key held as undefined, which counts as absent (#1927)", { a: 1, b: undefined }, { a: 1, b: "x" }],
+      ["a key held as undefined, dropped", { a: 1, dial: { b: undefined } }, { a: 1, dial: {} }],
+    ])("passes %s", (_case, current, next) => {
+      expect(firstAddOnlyViolation(current, next)).toBeUndefined();
+    });
+
+    it.each([
+      ["a changed top-level value", { a: 1, b: 2 }, { a: 1, b: 3 }, "b"],
+      ["a dropped top-level key", { a: 1, b: 2 }, { a: 1 }, "b"],
+      ["a changed nested value", { dial: { mode: "x" } }, { dial: { mode: "y" } }, "dial.mode"],
+      ["a dropped nested key", { dial: { mode: "x", setting: "s" } }, { dial: { mode: "x" } }, "dial.setting"],
+      ["a changed array", { tires: [1, 2] }, { tires: [1] }, "tires"],
+      ["an object replaced by a primitive", { dial: { mode: "x" } }, { dial: "x" }, "dial"],
+      ["a primitive replaced by an object", { dial: "x" }, { dial: { mode: "x" } }, "dial"],
+      ["a value turned undefined", { a: 1 }, { a: undefined }, "a"],
+    ])("names the first key path of %s", (_case, current, next, path) => {
+      expect(firstAddOnlyViolation(current, next as Settings)).toBe(path);
+    });
+
+    it("names the first offending key in the record's own key order", () => {
+      expect(firstAddOnlyViolation({ a: 1, b: { c: 1 }, d: 1 }, { a: 1, b: { c: 2 } })).toBe("b.c");
+    });
+
+    // #1927's second read: a key that stores "" or null for unset may be
+    // filled at a path the seed declares, and nowhere else.
+    describe("declared fills (#1927)", () => {
+      it.each([
+        ["an empty string at a top-level path", { a: "" }, { a: "x" }, ["a"]],
+        ["null at a top-level path", { a: null }, { a: "x" }, ["a"]],
+        ["an empty string at a nested path", { dial: { mode: "" } }, { dial: { mode: "camera" } }, ["dial.mode"]],
+        ["null at a nested path", { dial: { mode: null } }, { dial: { mode: "camera" } }, ["dial.mode"]],
+        ["null replaced by an object", { dial: null }, { dial: { mode: "camera" } }, ["dial"]],
+        ["a declared path left as it is", { a: "" }, { a: "", b: 1 }, ["a"]],
+        ["a declared path the record lacks", { a: 1 }, { a: 1, b: "x" }, ["b"]],
+      ])("passes %s", (_case, current, next, fills) => {
+        expect(firstAddOnlyViolation(current, next, fills)).toBeUndefined();
+      });
+
+      it.each([
+        ["an empty string at an undeclared path", { a: "" }, { a: "x" }, [], "a"],
+        ["null at an undeclared path", { a: null }, { a: "x" }, ["b"], "a"],
+        ["a real value at a declared path", { a: "y" }, { a: "x" }, ["a"], "a"],
+        [
+          "a nested real value at a declared path",
+          { dial: { mode: "orbit" } },
+          { dial: { mode: "camera" } },
+          ["dial.mode"],
+          "dial.mode",
+        ],
+        ["zero at a declared path: only null and an empty string are fillable", { a: 0 }, { a: 1 }, ["a"], "a"],
+        ["false at a declared path", { a: false }, { a: true }, ["a"], "a"],
+        ["a declared path dropped rather than replaced", { a: "", b: 1 }, { b: 1 }, ["a"], "a"],
+        [
+          "a sibling of a declared path",
+          { dial: { mode: "", setting: "s" } },
+          { dial: { mode: "camera", setting: "t" } },
+          ["dial.mode"],
+          "dial.setting",
+        ],
+        ["the parent of a declared path", { dial: { mode: "" } }, { dial: "camera" }, ["dial.mode"], "dial"],
+        ["an empty parent of a declared path", { dial: "" }, { dial: { mode: "camera" } }, ["dial.mode"], "dial"],
+        ["a top-level key of a nested declared path's name", { mode: "" }, { mode: "camera" }, ["dial.mode"], "mode"],
+        [
+          "a top-level key literally named as a nested declared path",
+          { "dial.mode": "" },
+          { "dial.mode": "camera" },
+          ["dial.mode"],
+          "dial.mode",
+        ],
+        ["a declared path's empty value set to undefined", { a: "" }, { a: undefined }, ["a"], "a"],
+        [
+          "a declared path's null set to undefined",
+          { dial: { mode: null } },
+          { dial: { mode: undefined } },
+          ["dial.mode"],
+          "dial.mode",
+        ],
+        ["a declared path's null swapped for an empty string", { a: null }, { a: "" }, ["a"], "a"],
+        ["a declared path's empty string swapped for null", { a: "" }, { a: null }, ["a"], "a"],
+      ])("names %s", (_case, current, next, fills, path) => {
+        expect(firstAddOnlyViolation(current as Settings, next as Settings, fills)).toBe(path);
+      });
+    });
+  });
+
+  describe("seed (#1794)", () => {
+    const keyStyle: ContextSettingsUpdater = (s) =>
+      s.keyStyle === undefined ? { ...s, keyStyle: "split" } : undefined;
+    const overtaken = (): boolean => true;
+
+    it("writes once, holds the seed, and writes nothing on a re-offer that finds its keys present", async () => {
+      const settings = new ContextSettings();
+      const { action, setSettings } = fakeAction("ctx");
+      const seed = vi.fn(keyStyle);
+
+      settings.appear(event(action, { mode: "a" }));
+
+      await expect(settings.seed(event(action, { mode: "a" }), seed)).resolves.toBe(true);
+      expect(setSettings).toHaveBeenCalledExactlyOnceWith({ mode: "a", keyStyle: "split" });
+      expect(settings.heldCount("ctx")).toBe(1);
+
+      await settings.receive(event(action, { mode: "b", keyStyle: "legacy" }));
+
+      expect(seed).toHaveBeenCalledTimes(2);
+      expect(setSettings).toHaveBeenCalledOnce();
+      expect(settings.get("ctx")).toEqual({ mode: "b", keyStyle: "legacy" });
+    });
+
+    it("re-adds its keys on every settings event that is not superseded and lacks them", async () => {
+      const settings = new ContextSettings();
+      const { action, setSettings } = fakeAction("ctx");
+
+      settings.appear(event(action, {}));
+      await settings.seed(event(action, {}), keyStyle);
+      await settings.receive(event(action, { mode: "b" }));
+      await settings.receive(event(action, { mode: "c" }));
+
+      expect(setSettings.mock.calls.map(([s]) => s)).toEqual([
+        { keyStyle: "split" },
+        { mode: "b", keyStyle: "split" },
+        { mode: "c", keyStyle: "split" },
+      ]);
+    });
+
+    it("is not offered by a superseded settings event: the newer one offers it", async () => {
+      const settings = new ContextSettings();
+      const { action, setSettings } = fakeAction("ctx");
+      const seed = vi.fn(keyStyle);
+
+      settings.appear(event(action, {}));
+      await settings.seed(event(action, {}), seed);
+      seed.mockClear();
+      await settings.receive(event(action, { mode: "b" }, () => true));
+
+      expect(seed).not.toHaveBeenCalled();
+      expect(setSettings).toHaveBeenCalledOnce();
+
+      await settings.receive(event(action, { mode: "c" }, () => false));
+
+      expect(seed).toHaveBeenCalledOnce();
+      expect(setSettings).toHaveBeenLastCalledWith({ mode: "c", keyStyle: "split" });
+    });
+
+    it("offers the held seeds after the parked re-runs, in the order they were registered", async () => {
+      const settings = new ContextSettings();
+      const { action } = fakeAction("ctx");
+      const order: string[] = [];
+      const tracked =
+        (name: string, updater: ContextSettingsUpdater): ContextSettingsUpdater =>
+        (s) => {
+          order.push(name);
+
+          return updater(s);
+        };
+
+      settings.appear(event(action, {}));
+      await settings.seed(event(action, {}), tracked("first seed", put("one", 1)));
+      await settings.seed(event(action, {}), tracked("second seed", put("two", 2)));
+      // A write parked behind a settings event the record has not yet taken.
+      settings.appear(event(action, {}, overtaken));
+      await settings.seed(event(action, {}, overtaken), tracked("first seed", put("one", 1)));
+      await settings.seed(event(action, {}, overtaken), tracked("second seed", put("two", 2)));
+      await settings.update(event(action, {}, overtaken), tracked("parked", put("parked", 1)));
+      order.length = 0;
+
+      await settings.receive(event(action, { mode: "b" }));
+
+      expect(order).toEqual(["first seed", "second seed", "parked", "first seed", "second seed"]);
+      expect(settings.get("ctx")).toEqual({ mode: "b", one: 1, two: 2, parked: 1 });
+    });
+
+    it("a superseded seed parks and is held: the parked re-run writes it, the re-offer finds it present", async () => {
+      const settings = new ContextSettings();
+      const { action, setSettings } = fakeAction("ctx");
+      const seed = vi.fn(keyStyle);
+
+      settings.appear(event(action, { mode: "a" }, overtaken));
+
+      await expect(settings.seed(event(action, {}, overtaken), seed)).resolves.toBe(false);
+      expect(seed).not.toHaveBeenCalled();
+      expect(settings.parkedCount).toBe(1);
+      expect(settings.heldCount("ctx")).toBe(1);
+
+      await settings.receive(event(action, { mode: "b" }));
+
+      expect(setSettings).toHaveBeenCalledExactlyOnceWith({ mode: "b", keyStyle: "split" });
+      expect(seed).toHaveBeenCalledTimes(2);
+      expect(settings.parkedCount).toBe(0);
+      expect(settings.heldCount("ctx")).toBe(1);
+    });
+
+    describe("the add-only check, enforced", () => {
+      it.each([
+        ["changes a top-level value", { mode: "a" }, (s: Settings) => ({ ...s, mode: "b" }), "mode"],
+        ["drops a top-level key", { mode: "a", car: 1 }, (s: Settings) => ({ mode: s.mode }), "car"],
+        [
+          "changes a nested value",
+          { dial: { mode: "x" } },
+          (s: Settings) => ({ ...s, dial: { mode: "y", setting: "z" } }),
+          "dial.mode",
+        ],
+        ["drops a nested key", { dial: { mode: "x", setting: "s" } }, () => ({ dial: { mode: "x" } }), "dial.setting"],
+      ])("refuses a seed that %s: nothing written, the record unchanged, warned", async (_case, stored, seed, path) => {
+        const logger = createLogger();
+        const settings = new ContextSettings(logger);
+        const { action, setSettings } = fakeAction("ctx");
+
+        settings.appear(event(action, stored));
+
+        await expect(settings.seed(event(action, stored), seed as ContextSettingsUpdater)).resolves.toBe(false);
+        expect(setSettings).not.toHaveBeenCalled();
+        expect(settings.get("ctx")).toEqual(stored);
+        expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+          `Settings seed for ctx refused: it would change or drop "${path}", and a seed may only add keys`,
+        );
+      });
+
+      describe("declared fills (#1927)", () => {
+        /** Fills `dial.mode` while it is absent, null or "": Camera Controls' reading of an unset Mode. */
+        const dialModeFill: ContextSettingsUpdater = (s) => {
+          const dial = (s.dial ?? {}) as Settings;
+
+          if (dial.mode !== undefined && dial.mode !== null && dial.mode !== "") return undefined;
+
+          return { ...s, dial: { ...dial, mode: "camera" } };
+        };
+
+        it.each([
+          ["an empty string", ""],
+          ["null", null],
+        ])("fills a declared path holding %s", async (_case, stored) => {
+          const logger = createLogger();
+          const settings = new ContextSettings(logger);
+          const { action, setSettings } = fakeAction("ctx");
+
+          settings.appear(event(action, { dial: { mode: stored, setting: "s" } }));
+
+          await expect(settings.seed(event(action, {}), dialModeFill, { fills: ["dial.mode"] })).resolves.toBe(true);
+          expect(setSettings).toHaveBeenCalledExactlyOnceWith({ dial: { mode: "camera", setting: "s" } });
+          expect(logger.warn).not.toHaveBeenCalled();
+        });
+
+        it.each([
+          ["no options", undefined],
+          ["no fills", {}],
+          ["another path declared", { fills: ["dial.setting"] }],
+        ])("refuses an empty string at an undeclared path (%s)", async (_case, options) => {
+          const logger = createLogger();
+          const settings = new ContextSettings(logger);
+          const { action, setSettings } = fakeAction("ctx");
+
+          settings.appear(event(action, { dial: { mode: "" } }));
+
+          await expect(settings.seed(event(action, {}), dialModeFill, options)).resolves.toBe(false);
+          expect(setSettings).not.toHaveBeenCalled();
+          expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+            'Settings seed for ctx refused: it would change or drop "dial.mode", and a seed may only add keys',
+          );
+        });
+
+        it("refuses a real value at a declared path", async () => {
+          const logger = createLogger();
+          const settings = new ContextSettings(logger);
+          const { action, setSettings } = fakeAction("ctx");
+          const forced: ContextSettingsUpdater = (s) => ({ ...s, dial: { mode: "camera" } });
+
+          settings.appear(event(action, { dial: { mode: "orbit" } }));
+
+          await expect(settings.seed(event(action, {}), forced, { fills: ["dial.mode"] })).resolves.toBe(false);
+          expect(setSettings).not.toHaveBeenCalled();
+          expect(settings.get("ctx")).toEqual({ dial: { mode: "orbit" } });
+          expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+            'Settings seed for ctx refused: it would change or drop "dial.mode", and a seed may only add keys',
+          );
+        });
+
+        it("refuses a sibling a seed rewrites beside its declared path", async () => {
+          const logger = createLogger();
+          const settings = new ContextSettings(logger);
+          const { action, setSettings } = fakeAction("ctx");
+          const overreach: ContextSettingsUpdater = (s) => ({ ...s, dial: { mode: "camera", setting: "t" } });
+
+          settings.appear(event(action, { dial: { mode: "", setting: "s" } }));
+
+          await expect(settings.seed(event(action, {}), overreach, { fills: ["dial.mode"] })).resolves.toBe(false);
+          expect(setSettings).not.toHaveBeenCalled();
+          expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+            'Settings seed for ctx refused: it would change or drop "dial.setting", and a seed may only add keys',
+          );
+        });
+
+        it("keeps its fills on the held re-offer: a PI write storing an empty Mode is filled again", async () => {
+          const settings = new ContextSettings();
+          const { action, setSettings } = fakeAction("ctx");
+
+          settings.appear(event(action, {}));
+          await settings.seed(event(action, {}), dialModeFill, { fills: ["dial.mode"] });
+          await settings.receive(event(action, { dial: { mode: "" }, other: 1 }));
+
+          expect(setSettings.mock.calls.map(([written]) => written)).toEqual([
+            { dial: { mode: "camera" } },
+            { dial: { mode: "camera" }, other: 1 },
+          ]);
+        });
+      });
+
+      it("passes a nested add: dial.setting onto a stored dial", async () => {
+        const settings = new ContextSettings();
+        const { action, setSettings } = fakeAction("ctx");
+        const dialSetting: ContextSettingsUpdater = (s) => {
+          const dial = (s.dial ?? {}) as Settings;
+
+          return dial.setting === undefined ? { ...s, dial: { ...dial, setting: "front" } } : undefined;
+        };
+
+        settings.appear(event(action, { dial: { mode: "adjust" } }));
+
+        await expect(settings.seed(event(action, {}), dialSetting)).resolves.toBe(true);
+        expect(setSettings).toHaveBeenCalledExactlyOnceWith({ dial: { mode: "adjust", setting: "front" } });
+      });
+
+      it("checks the held re-offer too: a seed its author did not foresee overwriting a value is refused there", async () => {
+        const logger = createLogger();
+        const settings = new ContextSettings(logger);
+        const { action, setSettings } = fakeAction("ctx");
+        // Writes `keyStyle: "split"` whenever it is not "split": add-only on a fresh key only.
+        const careless: ContextSettingsUpdater = (s) =>
+          s.keyStyle === "split" ? undefined : { ...s, keyStyle: "split" };
+
+        settings.appear(event(action, {}));
+        await settings.seed(event(action, {}), careless);
+        await settings.receive(event(action, { keyStyle: "legacy" }));
+
+        expect(setSettings).toHaveBeenCalledExactlyOnceWith({ keyStyle: "split" });
+        expect(settings.get("ctx")).toEqual({ keyStyle: "legacy" });
+        expect(logger.warn).toHaveBeenCalledWith(
+          expect.stringContaining('refused: it would change or drop "keyStyle"'),
+        );
+      });
+
+      it("warns a held seed's refusal once, and logs every later one at debug", async () => {
+        const logger = createLogger();
+        const settings = new ContextSettings(logger);
+        const { action, setSettings } = fakeAction("ctx");
+        const careless: ContextSettingsUpdater = (s) =>
+          s.keyStyle === "split" ? undefined : { ...s, keyStyle: "split" };
+        const line = 'Settings seed for ctx refused: it would change or drop "keyStyle", and a seed may only add keys';
+
+        settings.appear(event(action, { keyStyle: "legacy" }));
+        await settings.seed(event(action, { keyStyle: "legacy" }), careless);
+        await settings.receive(event(action, { keyStyle: "legacy", mode: "a" }));
+        await settings.receive(event(action, { keyStyle: "legacy", mode: "b" }));
+
+        expect(setSettings).not.toHaveBeenCalled();
+        expect(logger.warn).toHaveBeenCalledExactlyOnceWith(line);
+        expect(logger.debug).toHaveBeenCalledWith(line);
+        expect(vi.mocked(logger.debug).mock.calls.filter(([message]) => message === line)).toHaveLength(2);
+      });
+
+      it("warns a held seed's throw once, logs every later one at debug, and still offers the seeds behind it", async () => {
+        const logger = createLogger();
+        const settings = new ContextSettings(logger);
+        const { action, setSettings } = fakeAction("ctx");
+        let throws = false;
+        const fragile: ContextSettingsUpdater = (s) => {
+          if (throws) throw new Error("seed broke");
+
+          return s.a === undefined ? { ...s, a: 1 } : undefined;
+        };
+        const sturdy: ContextSettingsUpdater = (s) => (s.b === undefined ? { ...s, b: 2 } : undefined);
+        const line = "A held settings seed for ctx failed on its new settings: Error: seed broke";
+
+        settings.appear(event(action, {}));
+        await settings.seed(event(action, {}), fragile);
+        await settings.seed(event(action, {}), sturdy);
+        throws = true;
+        await settings.receive(event(action, { mode: "x" }));
+        await settings.receive(event(action, { mode: "y" }));
+
+        expect(logger.warn).toHaveBeenCalledExactlyOnceWith(line);
+        expect(vi.mocked(logger.debug).mock.calls.filter(([message]) => message === line)).toHaveLength(1);
+        // The sturdy seed behind it was still offered on both receives.
+        expect(setSettings).toHaveBeenLastCalledWith({ mode: "y", b: 2 });
+      });
+
+      it("checks a parked re-run too", async () => {
+        const logger = createLogger();
+        const settings = new ContextSettings(logger);
+        const { action, setSettings } = fakeAction("ctx");
+        const careless: ContextSettingsUpdater = (s) =>
+          s.keyStyle === "split" ? undefined : { ...s, keyStyle: "split" };
+
+        settings.appear(event(action, {}, overtaken));
+        await settings.seed(event(action, {}, overtaken), careless);
+        await settings.receive(event(action, { keyStyle: "legacy" }));
+
+        expect(setSettings).not.toHaveBeenCalled();
+        expect(settings.get("ctx")).toEqual({ keyStyle: "legacy" });
+        // Refused on the parked re-run (warned) and again on the held re-offer (debug: the same seed).
+        expect(logger.warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('change or drop "keyStyle"'));
+        expect(logger.debug).toHaveBeenCalledWith(
+          expect.stringContaining('refused: it would change or drop "keyStyle"'),
+        );
+      });
+
+      it("writes nothing for a result that adds nothing, so it cannot start an echo loop", async () => {
+        const settings = new ContextSettings();
+        const { action, setSettings } = fakeAction("ctx");
+
+        settings.appear(event(action, { mode: "a", dial: { mode: "x" } }));
+
+        await expect(
+          settings.seed(event(action, {}), (s) => ({ ...s, dial: { ...(s.dial as Settings) } })),
+        ).resolves.toBe(false);
+        expect(setSettings).not.toHaveBeenCalled();
+      });
+
+      it("writes nothing for a result that adds only undefined values, which serialise to nothing (#1927)", async () => {
+        const settings = new ContextSettings();
+        const { action, setSettings } = fakeAction("ctx");
+
+        settings.appear(event(action, { mode: "a", dial: { mode: "x" } }));
+
+        await expect(
+          settings.seed(event(action, {}), (s) => ({
+            ...s,
+            hint: undefined,
+            dial: { ...(s.dial as Settings), extra: undefined },
+          })),
+        ).resolves.toBe(false);
+        expect(setSettings).not.toHaveBeenCalled();
+
+        // Re-offered after an echo of the record, it still writes nothing: no write-and-echo loop.
+        await settings.receive(event(action, { mode: "a", dial: { mode: "x" } }));
+        expect(setSettings).not.toHaveBeenCalled();
+      });
+
+      it("writes a defined addition beside an undefined one, then nothing once the echo lands (#1927)", async () => {
+        const settings = new ContextSettings();
+        const { action, setSettings } = fakeAction("ctx");
+
+        settings.appear(event(action, { mode: "a" }));
+
+        await expect(
+          settings.seed(event(action, {}), (s) =>
+            s.added === undefined ? { ...s, added: 1, hint: undefined } : undefined,
+          ),
+        ).resolves.toBe(true);
+        expect(setSettings).toHaveBeenCalledOnce();
+
+        await settings.receive(event(action, { mode: "a", added: 1 }));
+        expect(setSettings).toHaveBeenCalledOnce();
+      });
+    });
+
+    describe("the hold's appearance (#1824 applied to #1794)", () => {
+      it("is never registered from an ended appearance, and nothing is written", async () => {
+        const settings = new ContextSettings();
+        const { action, setSettings } = fakeAction("ctx");
+
+        settings.appear(event(action, {}));
+
+        await expect(settings.seed({ ...event(action, {}), hasAppearanceEnded: () => true }, keyStyle)).resolves.toBe(
+          false,
+        );
+        expect(settings.heldCount("ctx")).toBe(0);
+
+        await settings.receive(event(action, { mode: "b" }));
+
+        expect(setSettings).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ["a context that never appeared", (_s: ContextSettings, _a: IDeckActionContext) => undefined],
+        [
+          "a context that disappeared",
+          (s: ContextSettings, a: IDeckActionContext) => {
+            s.appear(event(a, {}));
+            s.disappear(event(a, {}));
+          },
+        ],
+        [
+          "a record an ended appearance left (its disappear never reached the record)",
+          (s: ContextSettings, a: IDeckActionContext) => {
+            let ended = false;
+
+            s.appear({ ...event(a, {}), hasAppearanceEnded: () => ended });
+            ended = true;
+          },
+        ],
+      ])("is never registered for %s", async (_case, prepare) => {
+        const settings = new ContextSettings();
+        const { action, setSettings } = fakeAction("ctx");
+
+        prepare(settings, action);
+
+        await expect(settings.seed(event(action, {}), keyStyle)).resolves.toBe(false);
+        expect(settings.heldCount("ctx")).toBe(0);
+        expect(setSettings).not.toHaveBeenCalled();
+      });
+
+      it("is dropped, not offered, once its own appearance has ended", async () => {
+        const logger = createLogger();
+        const settings = new ContextSettings(logger);
+        const { action, setSettings } = fakeAction("ctx");
+        const seed = vi.fn(keyStyle);
+        let ended = false;
+
+        // The record's own event carries no appearance probe; the seed's event does.
+        settings.appear(event(action, {}));
+        await settings.seed({ ...event(action, {}), hasAppearanceEnded: () => ended }, seed);
+        seed.mockClear();
+        ended = true;
+        await settings.receive(event(action, { mode: "b" }));
+
+        expect(seed).not.toHaveBeenCalled();
+        expect(setSettings).toHaveBeenCalledOnce();
+        expect(settings.heldCount("ctx")).toBe(0);
+        expect(logger.debug).toHaveBeenCalledWith("Held settings seed for ctx dropped: its appearance has ended");
+      });
+
+      it.each([
+        ["an appear", (s: ContextSettings, a: IDeckActionContext) => s.appear(event(a, {}))],
+        ["a disappear", (s: ContextSettings, a: IDeckActionContext) => s.disappear(event(a, {}))],
+      ])("is dropped by %s", async (_case, drop) => {
+        const settings = new ContextSettings();
+        const { action, setSettings } = fakeAction("ctx");
+        const seed = vi.fn(keyStyle);
+
+        settings.appear(event(action, {}));
+        await settings.seed(event(action, {}), seed);
+        drop(settings, action);
+
+        expect(settings.heldCount("ctx")).toBe(0);
+
+        seed.mockClear();
+        settings.appear(event(action, {}));
+        await settings.receive(event(action, { mode: "b" }));
+
+        expect(seed).not.toHaveBeenCalled();
+        expect(setSettings).toHaveBeenCalledOnce();
+      });
+
+      it("is left in place by a disappear that is ignored", async () => {
+        const settings = new ContextSettings();
+        const { action } = fakeAction("ctx");
+
+        settings.appear(event(action, {}));
+        await settings.seed(event(action, {}), keyStyle);
+        settings.disappear({ ...event(action, {}), hasAppearanceEnded: () => true });
+
+        expect(settings.heldCount("ctx")).toBe(1);
+      });
+
+      it("is dropped with the record by a receive that recovers an ended appearance's record", async () => {
+        const logger = createLogger();
+        const settings = new ContextSettings(logger);
+        const { action, setSettings } = fakeAction("ctx");
+        const seed = vi.fn(keyStyle);
+        let ended = false;
+
+        settings.appear({ ...event(action, {}), hasAppearanceEnded: () => ended });
+        await settings.seed({ ...event(action, {}), hasAppearanceEnded: () => ended }, seed);
+        seed.mockClear();
+        ended = true;
+        await settings.receive(event(action, { mode: "two" }));
+
+        expect(seed).not.toHaveBeenCalled();
+        expect(setSettings).toHaveBeenCalledOnce();
+        expect(settings.heldCount("ctx")).toBe(0);
+        expect(logger.debug).toHaveBeenCalledWith(
+          "Settings receive for ctx dropped 1 held seed(s) of an appearance that has ended",
+        );
+      });
+    });
+
+    it("a held seed that throws is warned, and the next one still runs", async () => {
+      const logger = createLogger();
+      const settings = new ContextSettings(logger);
+      const { action, setSettings } = fakeAction("ctx");
+      let throwNow = false;
+
+      settings.appear(event(action, {}));
+      await settings.seed(event(action, {}), () => {
+        if (throwNow) throw new Error("bad seed");
+
+        return undefined;
+      });
+      await settings.seed(event(action, {}), keyStyle);
+      setSettings.mockClear();
+      throwNow = true;
+
+      await expect(settings.receive(event(action, { mode: "b" }))).resolves.toBeUndefined();
+      expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("A held settings seed for ctx failed"));
+      expect(setSettings).toHaveBeenCalledExactlyOnceWith({ mode: "b", keyStyle: "split" });
+    });
+
+    it("a hold registered while a receive offers its seeds waits for the next settings event", async () => {
+      const settings = new ContextSettings();
+      let release: () => void = () => undefined;
+      const setSettings = vi
+        .fn<SetSettings>(async () => undefined)
+        .mockImplementationOnce(async () => undefined)
+        .mockImplementationOnce(
+          () =>
+            new Promise<void>((resolve) => {
+              release = resolve;
+            }),
+        );
+      const { action } = fakeAction("ctx", setSettings);
+      const late = vi.fn(put("late", 1));
+
+      settings.appear(event(action, {}));
+      await settings.seed(event(action, {}), keyStyle);
+
+      // The re-offer's send hangs; meanwhile a new seed is registered and written.
+      const offering = settings.receive(event(action, { mode: "b" }));
+
+      await vi.waitFor(() => expect(setSettings).toHaveBeenCalledTimes(2));
+      await settings.seed(event(action, {}), late);
+      release();
+      await offering;
+
+      // Run by its own seed only: the loop offered the holds it started with.
+      expect(late).toHaveBeenCalledOnce();
+      expect(settings.heldCount("ctx")).toBe(2);
+
+      await settings.receive(event(action, { mode: "c" }));
+
+      expect(late).toHaveBeenCalledTimes(2);
+      expect(setSettings).toHaveBeenLastCalledWith({ mode: "c", keyStyle: "split", late: 1 });
+    });
+  });
+
   describe("over the real event order (#1824)", () => {
     beforeEach(() => {
       // Fake timers that also fake `performance`, which the order measures its
@@ -868,6 +1513,100 @@ describe("ContextSettings", () => {
       expect(host.sent).toEqual([{ mode: "key", pressed: 1 }]);
       expect(host.settings.parkedCount).toBe(0);
       host.expectNoHandlerErrors();
+    });
+
+    describe.each([
+      ["settle at once", false],
+      ["settle only when released", true],
+    ] as const)("seeds over a host whose sends %s (#1794)", (_case, deferred) => {
+      const stamp: ContextSettingsUpdater = (s) => (s.stamp ? undefined : { ...s, stamp: "v1" });
+      const keyStyle: ContextSettingsUpdater = (s) => (s.keyStyle ? undefined : { ...s, keyStyle: "split" });
+
+      /** Let everything run, releasing each deferred send in turn. */
+      async function drain(host: OrderedHost): Promise<void> {
+        for (let round = 0; round < 10; round += 1) {
+          host.releaseSends();
+          await settle();
+        }
+      }
+
+      it("with an echoing host, holds and parked writes converge with no loop", async () => {
+        const host = new OrderedHost();
+
+        host.echo = true;
+        host.holdSends = deferred;
+        host.appear("ctx", { mode: "a" }, async (ev) => {
+          await host.settings.seed(ev, stamp);
+          await host.settings.update(ev, put("x", 1));
+          await host.settings.seed(ev, keyStyle);
+        });
+        await drain(host);
+
+        expect(host.sent).toEqual([
+          { mode: "a", stamp: "v1" },
+          { mode: "a", stamp: "v1", x: 1 },
+          { mode: "a", stamp: "v1", x: 1, keyStyle: "split" },
+        ]);
+        expect(host.settings.parkedCount).toBe(0);
+        expect(host.settings.heldCount("ctx")).toBe(2);
+
+        // A PI whole-form write from an older view: each seed comes back once,
+        // the second on the first's echo (which overtook the PI's event), and
+        // the echoes stop there.
+        host.piWrite("ctx", { mode: "b" });
+        await drain(host);
+
+        expect(host.sent.slice(3)).toEqual([
+          { mode: "b", stamp: "v1" },
+          { mode: "b", stamp: "v1", keyStyle: "split" },
+        ]);
+        expect(host.stored.get("ctx")).toEqual({ mode: "b", stamp: "v1", keyStyle: "split" });
+        expect(host.settings.get("ctx")).toEqual(host.stored.get("ctx"));
+        host.expectNoHandlerErrors();
+      });
+
+      it("a PI change during the appear keeps its value and gains the seed", async () => {
+        const host = new OrderedHost();
+        const held = gate();
+
+        host.holdSends = deferred;
+        host.appear("ctx", { mode: "a" }, async (ev) => {
+          await held.promise;
+          await host.settings.seed(ev, keyStyle);
+        });
+        host.piWrite("ctx", { mode: "b" });
+        held.open();
+        await drain(host);
+
+        expect(host.sent).toEqual([{ mode: "b", keyStyle: "split" }]);
+        expect(host.stored.get("ctx")).toEqual({ mode: "b", keyStyle: "split" });
+        host.expectNoHandlerErrors();
+      });
+
+      it("a seed of an appearance that ended while it waited is neither written nor held into the next", async () => {
+        const host = new OrderedHost();
+        const held = gate();
+        const seed = vi.fn(keyStyle);
+
+        host.holdSends = deferred;
+        host.appear("ctx", { mode: "one" }, async (ev) => {
+          await held.promise;
+          await host.settings.seed(ev, seed);
+        });
+        await settle();
+        host.disappear("ctx");
+        host.appear("ctx", { mode: "two" });
+        await vi.advanceTimersByTimeAsync(CONTEXT_EVENT_WAIT_LIMIT_MS);
+        held.open();
+        await drain(host);
+        host.piWrite("ctx", { mode: "three" });
+        await drain(host);
+
+        expect(seed).not.toHaveBeenCalled();
+        expect(host.settings.heldCount("ctx")).toBe(0);
+        expect(host.sent).toEqual([]);
+        host.expectNoHandlerErrors();
+      });
     });
 
     describe("a lifecycle call from an ended appearance (#1824)", () => {
