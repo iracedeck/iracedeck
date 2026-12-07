@@ -138,10 +138,12 @@
  *     (#597).
  *   - A gain with any `racing` crossing, or with none recorded, is published
  *     as before.
- *   - A loss whose every crossing is a `pit` one, or a car counted into a
- *     pit-cycle gain less than {@link PIT_CYCLE_RECROSS_MS} before it
- *     crossed back, is a **pit-cycle loss**: no `overtake.lost`, and its
- *     places come off an open burst.
+ *   - A loss whose every crossing is a `pit` one, or a car counted into the
+ *     open burst less than {@link PIT_CYCLE_RECROSS_MS} before it crossed
+ *     back, is a **pit-cycle loss**: no `overtake.lost`, and its places come
+ *     off an open burst. The burst never waits for a re-cross: once it has
+ *     closed, a counted car coming back past is an ordinary `overtake.lost`,
+ *     however soon.
  *
  * While a burst is open, the round-trip rule (#597) measures an ordinary gain
  * or loss from the position the burst will announce, `lastCalledPosition`
@@ -196,6 +198,8 @@ export const OVERTAKE_MIN_GAP_M = 10;
  * How long after a car was counted into a pit-cycle gain its crossing back
  * past the player is still part of the pit cycle (issue #943): the car passed
  * in the exit lane at the pit speed limit, coming back past on fresh tires.
+ * Only while the burst it was counted into is open: the burst closes when the
+ * player is past the pits, and a re-pass after its line is said is a loss.
  */
 export const PIT_CYCLE_RECROSS_MS = 15_000;
 /**
@@ -904,6 +908,24 @@ function forgetRecrossedMembers(pitCycle: PitCycleState, lost: PitCycleState["pe
   }
 }
 
+/**
+ * End the re-cross rule with the burst it belongs to (issue #943): forget the
+ * members, and mark no crossing a pending loss holds as a re-cross, so a loss
+ * still pending when the burst closed at its cap is judged as an ordinary one
+ * against the position the burst said.
+ */
+function endRecrossWindow(pitCycle: PitCycleState): void {
+  pitCycle.recentMembers.length = 0;
+
+  const lost = pitCycle.pendingLossCrossings;
+
+  for (let i = 0; i < lost.length; i++) {
+    const crossing = lost[i];
+
+    if (crossing?.recross) lost[i] = { ...crossing, recross: false };
+  }
+}
+
 /** Record a car counted into a pit-cycle gain at `now`, for the re-cross rule; one entry per car, the latest. */
 function rememberMember(pitCycle: PitCycleState, carIdx: number, now: number): void {
   const member = pitCycle.recentMembers.find((held) => held.carIdx === carIdx);
@@ -978,7 +1000,8 @@ function dropPitCycle(pitCycle: PitCycleState): void {
  *
  * `position.pittedCarsPassed` is the burst's one publish, and moves
  * `lastCalledPosition` to the position it closes at (#597). A burst that
- * netted nothing closes silently and moves nothing.
+ * netted nothing closes silently and moves nothing. Either way the re-cross
+ * window ends with it ({@link endRecrossWindow}).
  */
 function closeBurstWhenDue(
   slice: OvertakesState,
@@ -1006,6 +1029,7 @@ function closeBurstWhenDue(
   }
 
   pitCycle.burst = null;
+  endRecrossWindow(pitCycle);
 
   if (burst.places < 1) return;
 

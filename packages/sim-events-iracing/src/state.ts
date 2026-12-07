@@ -889,9 +889,9 @@ export function createOvertakesState(): OvertakesState {
 /** A lost crossing held by the pending loss: the crossing, and whether it is a re-cross of a pit-cycle member. */
 export type PendingLostCrossing = Crossing & {
   /**
-   * Whether, on the tick of the crossing, the car had been counted into a
-   * pit-cycle gain less than `PIT_CYCLE_RECROSS_MS` earlier: the car passed in
-   * the exit lane coming back past.
+   * Whether, on the tick of the crossing, the car had been counted into the
+   * open burst less than `PIT_CYCLE_RECROSS_MS` earlier: the car passed in
+   * the exit lane coming back past. Cleared when the burst closes.
    */
   readonly recross: boolean;
 };
@@ -947,9 +947,10 @@ export type PitCycleState = {
    */
   pendingLossFloor: number;
   /**
-   * The cars counted into a pit-cycle gain less than `PIT_CYCLE_RECROSS_MS`
+   * The cars counted into the open burst less than `PIT_CYCLE_RECROSS_MS`
    * ago, with the time the gain confirmed, for the re-cross rule; older
-   * entries are pruned on every tick the diff runs past its gates.
+   * entries are pruned on every tick the diff runs past its gates, and all of
+   * them are forgotten when the burst closes.
    */
   recentMembers: { carIdx: number; time: number }[];
   /** The open burst; `null` when none is. */

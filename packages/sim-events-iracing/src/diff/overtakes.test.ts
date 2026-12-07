@@ -2870,40 +2870,92 @@ describe("diffOvertakes — a pit-cycle loss (#943)", () => {
     expect(race.state.overtakes.lastCalledPosition).toBe(4);
   });
 
-  it("nets the burst to zero when the car passed in the pits re-passes within fifteen seconds, publishing neither a loss nor the burst", () => {
-    const race = raceWithOpenBurst();
+  it.each([
+    { name: "inside the learned pit lane", landmarks: PIT_LANE },
+    { name: "without landmarks, inside the quiet window", landmarks: null },
+  ] satisfies { name: string; landmarks: PitCycleLandmarks | null }[])(
+    "nets the burst to zero when the car passed in the pits re-passes while it is open, $name: neither line is said",
+    ({ landmarks }) => {
+      const race = raceWithOpenBurst(landmarks);
 
-    // Car 3, out of its stall and back on the circuit, comes back past.
-    race.at(P4, 6000);
-    race.at(P4, 6000 + OVERTAKE_HOLD_MS);
+      // Car 3, out of its stall and back on the circuit, comes back past; the player is still in the pits stretch.
+      race.at(P4, 6000, { landmarks });
+      race.at(P4, 6000 + OVERTAKE_HOLD_MS, { landmarks });
 
-    expect(race.state.pitCycle.burst?.places).toBe(0);
+      expect(race.state.pitCycle.burst?.places).toBe(0);
 
-    race.at(P4, CONFIRM_AT + PIT_CYCLE_QUIET_MS);
-    race.at(P4, CONFIRM_AT + PIT_CYCLE_MAX_OPEN_MS);
+      race.at(P4, CONFIRM_AT + PIT_CYCLE_QUIET_MS, { landmarks, shift: PAST_THE_PITS });
+      race.at(P4, CONFIRM_AT + PIT_CYCLE_MAX_OPEN_MS, { landmarks, shift: PAST_THE_PITS });
 
-    expect(race.events).toEqual([]);
-    expect(race.state.overtakes.lastCalledPosition).toBe(4);
-  });
+      expect(race.events).toEqual([]);
+      expect(race.state.pitCycle.burst).toBeNull();
+      expect(race.state.overtakes.lastCalledPosition).toBe(4);
+    },
+  );
+
+  it.each([
+    { name: "past the learned pit lane", landmarks: PIT_LANE, closeAt: 5000 },
+    { name: "on the quiet rule", landmarks: null, closeAt: CONFIRM_AT + PIT_CYCLE_QUIET_MS },
+  ] satisfies { name: string; landmarks: PitCycleLandmarks | null; closeAt: number }[])(
+    "publishes overtake.lost for a re-pass after the burst announced $name, inside fifteen seconds",
+    ({ landmarks, closeAt }) => {
+      const race = raceWithOpenBurst(landmarks);
+      const past = { landmarks, shift: PAST_THE_PITS };
+
+      // The burst closes and is published: P3.
+      race.at(P3, closeAt, past);
+
+      expect(race.events.map((e) => e.event)).toEqual(["position.pittedCarsPassed"]);
+      expect(race.state.overtakes.lastCalledPosition).toBe(3);
+
+      // Car 3 comes back past, still inside fifteen seconds of its count.
+      race.at(P4, closeAt + 1000, past);
+      race.at(P4, closeAt + 1000 + OVERTAKE_HOLD_MS, past);
+
+      expect(closeAt + 1000 - CONFIRM_AT).toBeLessThan(PIT_CYCLE_RECROSS_MS);
+      expect(overtakeEvents(race.events).map((e) => e.event)).toEqual(["overtake.lost"]);
+      expect(overtakeEvents(race.events)[0]?.data).toMatchObject({ position: 4, previousPosition: 3 });
+      expect(race.state.overtakes.lastCalledPosition).toBe(4);
+    },
+  );
 
   it.each([
     { name: "just inside fifteen seconds is still the pit cycle", after: PIT_CYCLE_RECROSS_MS - 1, lost: false },
     { name: "at fifteen seconds it is an ordinary overtake.lost", after: PIT_CYCLE_RECROSS_MS, lost: true },
-  ])("re-pass by the car passed in the pits: $name", ({ after, lost }) => {
-    const race = raceWithOpenBurst();
-
-    // The burst closes on the quiet rule and is published: P3.
-    race.at(P3, CONFIRM_AT + PIT_CYCLE_QUIET_MS);
-
-    expect(race.events.map((e) => e.event)).toEqual(["position.pittedCarsPassed"]);
+  ])("re-pass by the car passed in the pits, the burst still open: $name", ({ after, lost }) => {
+    // The player stays inside the learned pit lane, so the burst stays open.
+    const race = raceWithOpenBurst(PIT_LANE);
+    const lane = { landmarks: PIT_LANE };
 
     // Car 3 comes back past `after` ms after it was counted into the gain.
-    race.at(P4, CONFIRM_AT + after);
-    race.at(P4, CONFIRM_AT + after + OVERTAKE_HOLD_MS);
+    race.at(P4, CONFIRM_AT + after, lane);
+    race.at(P4, CONFIRM_AT + after + OVERTAKE_HOLD_MS, lane);
 
+    expect(race.state.pitCycle.burst).not.toBeNull();
     expect(overtakeEvents(race.events).map((e) => e.event)).toEqual(lost ? ["overtake.lost"] : []);
+    expect(race.state.pitCycle.burst?.places).toBe(lost ? 1 : 0);
 
     if (lost) expect(overtakeEvents(race.events)[0]?.data).toMatchObject({ position: 4, previousPosition: 3 });
+  });
+
+  it("judges a loss still pending when the burst closes at its cap as an ordinary one", () => {
+    // The player stays inside the learned pit lane, so only the cap closes the burst.
+    const race = raceWithOpenBurst(PIT_LANE);
+    const lane = { landmarks: PIT_LANE };
+    const capAt = CONFIRM_AT + PIT_CYCLE_MAX_OPEN_MS;
+
+    // Car 3 counted into the burst a second before (as by a second pass of it in its box), and then back past: a re-cross, pending.
+    race.state.pitCycle.recentMembers.push({ carIdx: 3, time: capAt - 1000 });
+    race.at(P4, capAt - 500, lane);
+    race.at(P4, capAt, lane);
+
+    // The cap announces the position before the pending loss: P3.
+    expect(race.events.map((e) => e.event)).toEqual(["position.pittedCarsPassed"]);
+    expect(race.state.pitCycle.pendingLossCrossings.map((c) => c.recross)).toEqual([false]);
+
+    race.at(P4, capAt - 500 + OVERTAKE_HOLD_MS, lane);
+
+    expect(overtakeEvents(race.events).map((e) => e.event)).toEqual(["overtake.lost"]);
   });
 });
 
