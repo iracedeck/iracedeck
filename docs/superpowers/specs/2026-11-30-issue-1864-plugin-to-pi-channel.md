@@ -103,17 +103,17 @@ interface IDeckActionHandler<T = unknown> {
   - The context built for `willDisappear` gets a no-op send.
 - **Mirabox.**
   - `VSDClient.sendToPropertyInspector(action, context, payload)` sends the v1 frame. A closed socket drops it, as `send()` drops every frame.
-  - The adapter registers `onActionEvent(uuid, "sendToPlugin", …)` in each `registerAction` and enqueues it.
+  - The adapter registers `onActionEvent(uuid, "sendToPlugin", …)` in each `registerAction` and enqueues it. The registration enqueues synchronously and returns without handing the enqueue promise to `routeEvent`, logging a rejection itself. `routeEvent` awaits every per-action handler before it runs the global ones, so a returned promise would hold the `openSettings` handler behind that key's running appearance, up to the 10 s limit. An adapter test holds it: an `openSettings` frame arriving while that key's appear task is pending reaches its listener at once.
   - The global `sendToPlugin` handler behind `onOpenSettingsRequest` is untouched.
   - The disappear stub context gets a no-op send.
 - **Ulanzi.**
   - `normalizeFrame` routes any `sendToPlugin` that carries a context and whose payload is a plain object other than the adapter's own markers (the PI-appear, `openUrl` and `openSettings` markers). It becomes an action-routed `sendToPlugin` event with the payload as `message`. This needs no new marker and no app vocabulary in the client.
   - The outbound frame is `{ cmd: "sendToPropertyInspector", uuid, key, actionid, payload }`.
   - Before implementation, the team settles whether UlanziStudio relays that frame from the plugin socket to the PI socket. The SDK simulator's `server/clients.js` comes first; a read-only two-socket probe is used only if that does not settle it, and never with a global-settings write.
-  - If the host does not relay it, `UlanziActionContext.sendToPropertyInspector` is a no-op that logs at debug, and the PI keeps drawing as it does today.
+  - If the host does not relay it, `UlanziActionContext.sendToPropertyInspector` is a no-op that logs at debug, `normalizeFrame` routes no per-action `sendToPlugin` either (the markers keep their routes), the harness declares `"none"`, and the PI keeps drawing as it does today.
   - The disappear stub context gets a no-op send.
   - No user sees a difference yet either way: the Ulanzi manifest declares no Encoder controllers, so no Camera Controls dial exists there.
-- **A host with no route** implements the send as a no-op, never a throw, and declares `piMessages: "none"` to the contract suite (decision 4). The PI then never gets an answer and falls back to its own drawing (decision 7). A required member with a stated no-op keeps the capability in one form, the one `switchToProfile` uses, instead of adding a sixth way to express it to the five the 2026-10-09 architecture review counted.
+- **A host with no route** implements the send as a no-op, never a throw, and declares `piMessages: "none"` to the contract suite (decision 4). `"none"` means no route in either direction: such an adapter also delivers no PI message to an action, since a request it can never answer has no use, and `piSendResolves` holds it to that. The PI then never gets an answer and falls back to its own drawing (decision 7). A required member with a stated no-op keeps the capability in one form, the one `switchToProfile` uses, instead of adding a sixth way to express it to the five the 2026-10-09 architecture review counted.
 
 ### 4. PI messages go through the per-context order, and the contract suite holds every adapter to it
 
@@ -141,7 +141,7 @@ Every adapter routes a PI message through `order.enqueue(context, "sendToPlugin"
 - **One new reference adapter, `NoPiMessageReferenceAdapter`.** It is the ordered reference, declares `piMessages: "routed"` and never calls `onSendToPlugin`. It is pinned to fail `piMessagesOrdered` and `piMessagesDroppedWhenNotLive` (their delivery checks) and nothing else.
 - **The pinned matrix and the scenario count.** `context-event-order-scenarios.test.ts` and the "thirteen since #1761" line in deck-core's `CLAUDE.md` are edited by both #1824 (fourteen) and this change (seventeen, with one more reference adapter). Whichever lands second rebases onto the other's rows. #1824 lands first, so this change adds its three columns and one row onto #1824's table.
 
-`withPressSounds` and `withWindowFocus` are typed against every `IDeckActionHandler` member, so neither compiles until it forwards `onSendToPlugin`. Both forward it unchanged, outside any focus scope and with no press sound: a PI message is not a press.
+`withPressSounds`, `withWindowFocus` and `@iracedeck/usage-data`'s `withUsageCounting` are typed against every `IDeckActionHandler` member, so none compiles until it forwards `onSendToPlugin`. All three forward it unchanged, outside any focus scope, with no press sound, no count and no `ensureKnown`: a PI message is not a press. `with-usage-counting.test.ts`'s forwarding test covers the new member. `iracing-actions/src/shared/dial-funnel.test-support.test.ts` builds whole `IDeckActionContext` literals (`fakeDial` and one more), which gain a no-op `sendToPropertyInspector`. The shared fake base `ContextSettingsActionBase` (`iracing-actions/src/shared/context-settings-action.test-support.ts`), which `action-tests.md` names as the base that does it all, gains `onSendToPlugin`, `publishEffectiveSettings` and the `effectiveSettings` hook backed by the real `EffectiveSettingsChannel`, and calls `appear` / `disappear` from its lifecycle members.
 
 ### 5. The message: effective settings, versioned like the camera catalog view
 
@@ -270,8 +270,9 @@ No persisted setting, schema, action UUID or manifest entry changes.
   - each adapter's contract-suite harness gains `piMessages`;
   - each adapter's `CLAUDE.md` gets a short entry, and Ulanzi's frame table gains a row for a per-action `sendToPlugin` plus the probe's answer.
 - **`app-constants`:** `effective-settings.ts`, exported from the barrel, and its `CLAUDE.md`.
+- **`usage-data`:** `with-usage-counting.ts` forwards `onSendToPlugin`, and its forwarding test covers it.
 - **`pi-components`:** `effective-settings.ts` and its install, and `hide-moved-options.ts`.
-- **`iracing-actions`:** `camera-controls.ts` and `camera-focus/camera-focus.ejs`. Replay Control's PI needs no change.
+- **`iracing-actions`:** `camera-controls.ts` and `camera-focus/camera-focus.ejs`; the test supports `context-settings-action.test-support.ts` and `dial-funnel.test-support.test.ts` (decision 4). Replay Control's PI needs no change.
 - **Rules:**
   - `stream-deck-actions.md`: an action whose reads can diverge from its stored settings reports them through `effectiveSettings`; the `irdEffectiveSettings` helper goes beside `irdHideMovedOptions`.
   - `settings-window.md` rule 7 is rewritten: only a command the **adapter** answers (such as `openSettings`) needs a marker in Ulanzi's `normalizeFrame`. A per-action PI message needs none, since every non-marker object payload with a context reaches its action as `sendToPlugin`. The same sentence in `deck-adapter-ulanzi/CLAUDE.md` changes with it.
@@ -279,6 +280,19 @@ No persisted setting, schema, action UUID or manifest entry changes.
   - `encoders-and-touchscreen.md`: the Camera Controls dial line.
 - **The Architecture page** (decision 8).
 - **A changelog fragment,** `changelog.d/1864-dial-pi-shows-used-mode.md`, Improvements, weight 40: "**Camera Controls** dials: the settings panel now always shows the Mode the dial is turning in, even after the stored Mode was lost or was saved by a newer version."
+
+## The epic and its Work Items
+
+Niklas split #1864 into an epic on 2026-12-07 (#1920's rules), because it crosses the deck seam and the PI and gives one thing to test by hand only once a consumer exists. Users get a Camera Controls dial PI that shows the Mode the dial turns in; we get a per-context PI channel any later action can opt into.
+
+| Work Item | Kind | What it carries |
+| --- | --- | --- |
+| 1. The per-context PI channel | Groundwork, `qa`-verified, no fragment, reviewed at `xhigh` | Decisions 1 to 5; decision 6 except its Camera Controls paragraph; decision 7's `irdEffectiveSettings` helper and its install; decision 8; the Ulanzi relay answer; `withUsageCounting` and the two test supports (decision 4); the `CLAUDE.md` pointers, `settings-window.md` rule 7, `action-tests.md`, and `stream-deck-actions.md`'s `effectiveSettings` convention and `irdEffectiveSettings` entry |
+| 2. Camera Controls opts in | Complete slice, Niklas's hand test, the feature's fragment | Decision 6's Camera Controls paragraph; decision 7's `camera-focus.ejs` precedence and the `irdHideMovedOptions` change; `encoders-and-touchscreen.md`'s Camera Controls line; the fragment. No website page changes: the Camera Focus page describes the Modes and the moved ones, not how the PI draws a Mode the store lost, and the fragment carries the change |
+
+**The interface between them** is what Work Item 1 merges and Work Item 2 only consumes: `BaseAction`'s `effectiveSettings(contextId)` hook (returning `{}` by default) and `publishEffectiveSettings(ev)`; the `EffectiveSettingsChannel` on `@iracedeck/deck-core/testing`; the extended `ContextSettingsActionBase` that Camera Controls' tests run on; and `window.irdEffectiveSettings(onValues)` in `pi-components`. Work Item 1 changes no action and no PI page, so nothing a user sees changes when it merges, and no flag is needed.
+
+**Order.** Work Item 1 first; Work Item 2 starts once it has merged. Work Item 2 makes the feature visible and writes its one changelog line. Its hand test is the one in *Testing* below. Mirabox's relay can only be learned there, since agents have no VSD Craft. If VSD Craft does not relay, Work Item 2's branch makes the Mirabox route `"none"` in both directions (decision 3): `deck-adapter-mirabox/src/adapter.ts` and its harness, the Mirabox `CLAUDE.md` entry and the Architecture page's per-host text, which Work Item 1 wrote as routed, and its Goal and fragment narrowed to Stream Deck. That branch is then reviewed at `xhigh`, since it changes an adapter's side of a published contract.
 
 ## Out of scope
 
