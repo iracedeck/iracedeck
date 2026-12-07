@@ -694,6 +694,7 @@ export function diffOvertakes(
           }
 
           consumed = consumed.concat(lost.map(({ carIdx, direction, cause }) => ({ carIdx, direction, cause })));
+          forgetRecrossedMembers(pitCycle, lost);
           lossConfirmed = true;
           clearPendingLoss(slice, pitCycle);
         }
@@ -841,11 +842,19 @@ function pitCycleCrossingCount(lost: PitCycleState["pendingLossCrossings"]): num
  * in it is not added again, so a tick the diff runs twice against one
  * baseline (a throw before the baselines were written, #1559) collects each
  * crossing once; a later racing crossing of the same car replaces a milder
- * cause, since one racing crossing makes the gain a pass.
+ * cause, since one racing crossing makes the gain a pass. A car in the list
+ * that crosses back ahead of the player is taken out of it: the gain no
+ * longer includes it, so it cannot make the gain a pass or a pit-cycle one.
+ * (A pending gain and a pending loss are never open together: a loss opens
+ * only above the last position, which is at or above the pending gain's,
+ * and a position above the pending gain gives the gain back.)
  */
 function collectGained(pitCycle: PitCycleState, crossings: readonly Crossing[]): void {
   for (const crossing of crossings) {
-    if (crossing.direction !== "gained") continue;
+    if (crossing.direction !== "gained") {
+      dropCrossing(pitCycle.pendingGainCrossings, crossing.carIdx);
+      continue;
+    }
 
     const at = pitCycle.pendingGainCrossings.findIndex((held) => held.carIdx === crossing.carIdx);
 
@@ -856,20 +865,42 @@ function collectGained(pitCycle: PitCycleState, crossings: readonly Crossing[]):
 
 /**
  * Add this tick's lost crossings to the pending loss's list, the mirror of
- * {@link collectGained}. Whether a crossing is a re-cross is decided here, on
+ * {@link collectGained}, a car that crosses back behind the player taken out
+ * of it the same way. Whether a crossing is a re-cross is decided here, on
  * the tick of the crossing: the car was counted into a pit-cycle gain less
  * than {@link PIT_CYCLE_RECROSS_MS} ago ({@link pruneRecentMembers} has
  * already dropped the older ones on this tick).
  */
 function collectLost(pitCycle: PitCycleState, crossings: readonly Crossing[]): void {
   for (const crossing of crossings) {
-    if (crossing.direction !== "lost") continue;
+    if (crossing.direction !== "lost") {
+      dropCrossing(pitCycle.pendingLossCrossings, crossing.carIdx);
+      continue;
+    }
 
     const recross = pitCycle.recentMembers.some((member) => member.carIdx === crossing.carIdx);
     const at = pitCycle.pendingLossCrossings.findIndex((held) => held.carIdx === crossing.carIdx);
 
     if (at < 0) pitCycle.pendingLossCrossings.push({ ...crossing, recross });
     else if (crossing.cause === "racing" && !recross) pitCycle.pendingLossCrossings[at] = { ...crossing, recross };
+  }
+}
+
+/** Take a car out of a pending crossing list, in place. */
+function dropCrossing(list: Array<{ readonly carIdx: number }>, carIdx: number): void {
+  const at = list.findIndex((held) => held.carIdx === carIdx);
+
+  if (at >= 0) list.splice(at, 1);
+}
+
+/**
+ * Forget the members a confirmed loss re-crossed: the car came back past and
+ * that place has been taken off, so a later pass by it is a pass, not a
+ * second re-cross of the same pit cycle.
+ */
+function forgetRecrossedMembers(pitCycle: PitCycleState, lost: PitCycleState["pendingLossCrossings"]): void {
+  for (const crossing of lost) {
+    if (crossing.recross) dropCrossing(pitCycle.recentMembers, crossing.carIdx);
   }
 }
 

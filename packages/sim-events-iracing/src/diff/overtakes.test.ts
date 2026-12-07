@@ -3125,6 +3125,66 @@ describe("diffOvertakes — pit-cycle edges (#943)", () => {
     expect(race.state.pitCycle.burst).toBeNull();
   });
 
+  it("takes a car that crosses back out of the pending gain: a pitted car is all the gain is left with", () => {
+    const race = pitCycleRace(P4);
+
+    // The player passes car 3, racing.
+    race.at(P3, PASS_AT);
+    // Inside the hold, car 3 comes back past, and the player passes car 2 in its stall: still P3.
+    const car3BackCar2Passed = [1, 3, PLAYER_IDX, 2, 4, 5];
+
+    race.at(car3BackCar2Passed, PASS_AT + 1000, { stall: [2] });
+
+    expect(race.state.pitCycle.pendingGainCrossings.map((c) => c.carIdx)).toEqual([2]);
+
+    race.at(car3BackCar2Passed, CONFIRM_AT, { stall: [2] });
+
+    // The gain is the pitted car alone: no "Nice pass".
+    expect(overtakeEvents(race.events)).toEqual([]);
+    expect(race.state.pitCycle.burst?.places).toBe(1);
+  });
+
+  it("takes a car that drops back out of the pending loss: a car in the pit lane is all the loss is left with", () => {
+    const race = pitCycleRace(P3);
+
+    // Car 3 passes the player, racing.
+    race.at(P4, PASS_AT);
+    // Inside the hold, car 3 drops back behind, and car 4 comes down the pit lane past: still P4.
+    const car3BackCar4Ahead = [1, 2, 4, PLAYER_IDX, 3, 5];
+
+    race.at(car3BackCar4Ahead, PASS_AT + 1000, { lane: [4] });
+
+    expect(race.state.pitCycle.pendingLossCrossings.map((c) => c.carIdx)).toEqual([4]);
+
+    race.at(car3BackCar4Ahead, CONFIRM_AT, { lane: [4] });
+
+    // Lost to a car in the pit lane only: no overtake.lost.
+    expect(overtakeEvents(race.events)).toEqual([]);
+  });
+
+  it("forgets a member once its re-pass is taken off: the same car passing again is an overtake.lost", () => {
+    // P4 said; the gain on car 3 in its stall to P3 is in the burst (counted at CONFIRM_AT).
+    const race = raceWithOpenBurst();
+
+    // Car 3, back on the circuit, re-passes: the burst nets to nothing, said nothing.
+    race.at(P4, 5000);
+    race.at(P4, 5000 + OVERTAKE_HOLD_MS);
+
+    expect(race.events).toEqual([]);
+
+    // The player passes car 3 on the circuit: a pass.
+    race.at(P3, 9000);
+    race.at(P3, 9000 + OVERTAKE_HOLD_MS);
+
+    // Car 3 passes again, still inside fifteen seconds of its count: a racing pass, said.
+    race.at(P4, 13_000);
+    race.at(P4, 13_000 + OVERTAKE_HOLD_MS);
+
+    expect(13_000 - CONFIRM_AT).toBeLessThan(PIT_CYCLE_RECROSS_MS);
+    expect(overtakeEvents(race.events).map((e) => e.event)).toEqual(["overtake.completed", "overtake.lost"]);
+    expect(race.state.overtakes.lastCalledPosition).toBe(4);
+  });
+
   it("counts a loss that deepens on its confirmation tick once", () => {
     const race = raceWithOpenBurst();
     const behind4 = [1, 2, 4, PLAYER_IDX, 3, 5];
