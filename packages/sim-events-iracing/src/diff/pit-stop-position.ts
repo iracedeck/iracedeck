@@ -97,7 +97,9 @@
  *
  * **An `Invalid` session state** (telemetry settling after a connect, or a
  * blip; `isPreGreen` counts it) opens nothing and records no position, and it
- * does not close an open window as a pre-green tick would; an open window
+ * does not close an open window as a pre-green tick would, nor take the
+ * reading: a reading due on one waits for the next valid tick, so the
+ * published position never comes from a settling order. An open window
  * otherwise runs through it as on any tick.
  *
  * **The hold** is the return value: true from the opening tick to the closing
@@ -318,7 +320,7 @@ export function diffPitStopPosition(
     logger.debug("rejoined the circuit after a stop");
   }
 
-  if (next.rejoinedAt !== null && now - next.rejoinedAt >= PIT_STOP_POSITION_SETTLE_MS) {
+  if (!invalid && next.rejoinedAt !== null && now - next.rejoinedAt >= PIT_STOP_POSITION_SETTLE_MS) {
     const entry = { overall: next.entryPosition, class: next.entryClassPosition };
 
     if (entry.overall <= 0 || standing.overall <= 0) {

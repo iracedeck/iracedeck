@@ -580,6 +580,20 @@ describe("diffPitStopPosition: the session", () => {
     expect(race.published).toEqual([{ previousPosition: 5, position: 6, isMultiClass: false }]);
   });
 
+  it("takes no reading on an Invalid tick: a reading due then waits for the next valid tick", () => {
+    const race = new Race();
+
+    driveStopToBlendLine(race, 8);
+    race.run(SETTLE_TICKS - 1, "circuit");
+    // Due now, but the order is settling: neither published nor closed.
+    expect(race.step("circuit", { positions: order(5) }, { SessionState: SessionState.Invalid })).toBe(true);
+    expect(race.events).toEqual([]);
+    expect(race.slice.open).toBe(true);
+    race.step("circuit");
+
+    expect(race.published).toEqual([{ previousPosition: 5, position: 8, isMultiClass: false }]);
+  });
+
   it("closes with no event when the canonical order does not rank the player at the reading", () => {
     const race = new Race();
 
