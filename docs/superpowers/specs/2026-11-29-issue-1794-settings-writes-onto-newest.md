@@ -76,6 +76,7 @@ The three dial gesture writers move onto a `SettingsWriter`.
   - the three surfaces' input members (`up`, `touchTap`) take a `SettingsWriter` instead of `rawSettings`;
   - `dialPatchUpdate(patch)` replaces `persistDialPatch` in `shared/dial-persist.ts`;
   - the #957 empty-settings refusal is removed, and the "host never echoes" comments are corrected (§3);
+  - the dial branch of `onDidReceiveSettings` in Fuel Service, Setup Chassis and Black Box Selector hands the surface the record (`getContextSettings`, falling back to the payload) rather than the payload, so the surface's context matches the record after a parked gesture re-runs (#1929's second read; the same §1 rule WI 2 applies to the rest of those handlers);
   - because the gesture now writes the record, the dial's deprecation badge (#1813, `BaseAction.showsDeprecation`, which reads the record) follows a gesture's write at the next redraw.
 - `PENDING_1794`: removes the `shared/dial-persist.ts` entry; if WI 2 has merged first, deletes the list.
 - Docs: `.claude/rules/encoders-and-touchscreen.md` rule 10 (§3), `packages/iracing-actions/CLAUDE.md` (`dial-persist.ts`).
@@ -84,7 +85,7 @@ The three dial gesture writers move onto a `SettingsWriter`.
 
 ### Shared files between WI 2 and WI 3
 
-Three actions have both a lifecycle writer or record read (WI 2) and a gesture writer (WI 3): `fuel-service`, `setup-chassis` and `black-box-selector`. WI 2 changes their lifecycle handlers and what they hand the surface; WI 3 changes the surface files and the one line in each action that builds the `SettingsWriter` for an input. The epic lead settles any overlap before either commits further, and whichever merges second rebases onto the other; neither waits.
+Three actions have both a lifecycle writer or record read (WI 2) and a gesture writer (WI 3): `fuel-service`, `setup-chassis` and `black-box-selector`. WI 2 changes their lifecycle handlers and what they hand the surface; WI 3 changes the surface files, the one line in each action that builds the `SettingsWriter` for an input, and the dial branch of `onDidReceiveSettings`, which hands the surface the record. The epic lead settles any overlap before either commits further, and whichever merges second rebases onto the other; neither waits.
 
 ### Interfaces between them
 
@@ -177,6 +178,8 @@ The issue's lead asked for a choice between "seed when `keyStyle` is absent" and
 ### 3. Dial gesture writes: a writer bound to the event, and `persistDialPatch` goes
 
 `persistDialPatch(action, rawSettings, patch)` becomes a pure `dialPatchUpdate(patch)` in `shared/dial-persist.ts`. It merges the patch over the `dial` half of the newest **raw** record, never the parsed settings, so unset keys still follow future schema defaults. It returns `undefined` when the record already holds the patch.
+
+**A gesture never overrides a newer choice of the same key (#1929's second read).** A gesture's patch is fixed when it is made, from the surface's state: each patched key's value the gesture read (its `from`) and the value it sets (its `to`). Its write parks behind a PI change that arrives before the write is made, and re-runs onto the PI's object. If that change set the same key to a third value, the patch would overwrite the user's newer choice with the gesture's: Setup Chassis' dial Mode moved from `lf-spring` to `rear-arb` in the PI would come back as `rr-spring`. `master` loses the PI's change here as well. So `dialPatchUpdate` also takes each key's `from`, and the update yields (returns `undefined`, writing nothing) when any patched key in the record's `dial` holds a value other than unset, its `from` or its `to`. The surface then follows the PI's choice, because `onDidReceiveSettings` hands it the record (WI 3). A two-valued key (Fuel Service's Mode, Black Box Selector's select / adjust) can never hold a third value, so this never fires for it. An unset key still takes the patch.
 
 The surfaces' input members (`up`, `touchTap`) stop taking `rawSettings` and take a `SettingsWriter` instead. That is `(update: ContextSettingsUpdater) => Promise<boolean>`, declared in deck-core beside `ContextSettingsUpdater` and exported from the barrel. The owning action builds it from its event as `(update) => this.updateSettings(ev, update)`, so the write carries that event's arrival token. The surface never reads a payload at input, which tightens rule 10's "stored settings only from the lifecycle events". Because the write goes through the record, everything that reads the record after a gesture sees it, the dial's deprecation badge (#1813) included.
 
@@ -322,6 +325,7 @@ Every race test uses the real `ContextSettings` through `shared/context-settings
 - **Dial writes:**
   - A superseded gesture applies its patch onto the newer settings, and the surface's context after `didReceiveSettings` matches the record.
   - A PI change after the write keeps both.
+  - A PI change that sets the gesture's key to a third value before the gesture's write is made wins: the parked write yields, and the record, the host and the surface all hold the PI's value.
   - A dial input event whose payload is `{}`, while the record holds full settings, writes the patch onto the full record.
   - A second quick gesture flips back (the #957 test).
   - After a gesture, `showsDeprecation` reads the written value.
