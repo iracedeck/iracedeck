@@ -709,6 +709,10 @@ describe("diffStartSettled — lapsAfterThis", () => {
     expect(settleWith({ SessionLapsRemainEx: 30, SessionTimeRemain: 600 })).toBeNull();
   });
 
+  it("is null in a dual-limit race whose clock has already expired", () => {
+    expect(settleWith({ SessionLapsRemainEx: 5, SessionTimeRemain: -1 })).toBeNull();
+  });
+
   it("is the lap side in a dual-limit race whose lap cap ends it first", () => {
     expect(settleWith({ SessionLapsRemainEx: 5, SessionTimeRemain: 600 })).toBe(4);
   });

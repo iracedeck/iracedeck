@@ -88,7 +88,7 @@
  * laps the race will run after the current one: the lap side is
  * `resolveLapsRemaining − 1` (`SessionLapsRemainEx` is leader-relative and
  * counts the lap in progress, and on lap one the player is on the leader's
- * lap); `null` with no lap cap. With the clock known (`resolveTimeRemainingS`)
+ * lap); `null` with no lap cap. With the clock known (`resolveShownTimeRemainingS`, an expired clock a 0)
  * the time side is estimated here and the two compared by the shared
  * whichever-ends-sooner rule (`resolveBindingLimit`, the verdict companion of
  * `bindingLapsToGo`, `session-limit.ts`): `null` when the time side binds or
@@ -123,7 +123,7 @@ import {
   isPreGreen,
   resolveBindingLimit,
   resolveLapsRemaining,
-  resolveTimeRemainingS,
+  resolveShownTimeRemainingS,
   SessionState,
   type TelemetryData,
   TrkLoc,
@@ -202,7 +202,9 @@ export function resolveLapsAfterThis(
   if (lapsRemaining === null) return null;
 
   const lapSide = Math.max(0, lapsRemaining - 1);
-  const timeLeft = resolveTimeRemainingS(telemetry);
+  // An expired clock reads 0, not unknown (`resolveShownTimeRemainingS`): the
+  // race then ends after the leader's next crossing, so the clock binds.
+  const timeLeft = resolveShownTimeRemainingS(telemetry);
 
   if (timeLeft === null) return lapSide;
 
