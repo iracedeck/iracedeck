@@ -239,6 +239,7 @@ export type PitCycleLandmarks = {
 
 /** No crossing consumed: what {@link diffOvertakes} returns on a tick without a confirmation. Shared and frozen. */
 const NO_CROSSINGS: readonly ConsumedCrossing[] = Object.freeze([]);
+const NO_CARS: readonly number[] = Object.freeze([]);
 
 /** What {@link diffOvertakes} reads besides its slice and the tick: other families' facts, as values (issue #1758). */
 export type OvertakeTickValues = {
@@ -498,6 +499,10 @@ export function diffOvertakes(
     runUnit,
   );
 
+  // The cars of the open pending gain before this tick's crossings net it:
+  // if the gain is given back on this tick, they are the cars that returned it.
+  const openGainCars = slice.pendingGainPos > 0 ? pitCycle.pendingGainCrossings.map((c) => c.carIdx) : NO_CARS;
+
   if (slice.pendingGainPos > 0) collectGained(pitCycle, crossings);
 
   if (slice.pendingLossPos > 0) collectLost(pitCycle, crossings);
@@ -509,6 +514,7 @@ export function diffOvertakes(
   // a loss opening on the same tick starts at the given-back position, which
   // nothing counted, and a pit-cycle loss takes its places only from here.
   let givenBackFrom = 0;
+  let givenBackCars: readonly number[] = NO_CARS;
 
   // ── Confirm pending GAIN ──────────────────────────────────────────────
   if (slice.pendingGainPos > 0) {
@@ -620,6 +626,7 @@ export function diffOvertakes(
     } else {
       // Player gave the spot back — drop the pending gain, its crossings with it.
       givenBackFrom = classSpace ? slice.pendingGainPrevClassPos : slice.pendingGainPrevPos;
+      givenBackCars = openGainCars;
       clearPendingGain(slice, pitCycle);
     }
   }
@@ -760,6 +767,7 @@ export function diffOvertakes(
       slice.pendingLossPrevClassPos = slice.lastClassPosition;
       pitCycle.pendingLossCrossings.length = 0;
       pitCycle.pendingLossFloor = givenBackFrom;
+      pitCycle.pendingLossReturnedCars = [...givenBackCars];
       collectLost(pitCycle, crossings);
     }
   }
@@ -874,7 +882,9 @@ function collectGained(pitCycle: PitCycleState, crossings: readonly Crossing[]):
 /**
  * Add this tick's lost crossings to the pending loss's list, the mirror of
  * {@link collectGained}, a car that crosses back behind the player taken out
- * of it the same way. Whether a crossing is a re-cross is decided here, on
+ * of it the same way. A car that returned a gain given back on the tick the
+ * loss opened (`pendingLossReturnedCars`) is skipped: the place it took back
+ * was never counted. Whether a crossing is a re-cross is decided here, on
  * the tick of the crossing: the car was counted into a pit-cycle gain less
  * than {@link PIT_CYCLE_RECROSS_MS} ago ({@link pruneRecentMembers} has
  * already dropped the older ones on this tick).
@@ -885,6 +895,8 @@ function collectLost(pitCycle: PitCycleState, crossings: readonly Crossing[]): v
       dropCrossing(pitCycle.pendingLossCrossings, crossing.carIdx);
       continue;
     }
+
+    if (pitCycle.pendingLossReturnedCars.includes(crossing.carIdx)) continue;
 
     const recross = pitCycle.recentMembers.some((member) => member.carIdx === crossing.carIdx);
     const at = pitCycle.pendingLossCrossings.findIndex((held) => held.carIdx === crossing.carIdx);
@@ -969,6 +981,7 @@ function clearPendingLoss(slice: OvertakesState, pitCycle: PitCycleState): void 
   slice.pendingLossPrevClassPos = 0;
   pitCycle.pendingLossCrossings.length = 0;
   pitCycle.pendingLossFloor = 0;
+  pitCycle.pendingLossReturnedCars = [];
 }
 
 /**
@@ -980,6 +993,7 @@ function dropPitCycle(pitCycle: PitCycleState): void {
   pitCycle.pendingGainCrossings.length = 0;
   pitCycle.pendingLossCrossings.length = 0;
   pitCycle.pendingLossFloor = 0;
+  pitCycle.pendingLossReturnedCars = [];
   pitCycle.recentMembers.length = 0;
   pitCycle.burst = null;
 }

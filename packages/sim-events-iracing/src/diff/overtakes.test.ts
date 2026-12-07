@@ -2981,6 +2981,26 @@ describe("diffOvertakes — a loss inside a burst counts only what the burst cou
     expect(race.state.overtakes.lastCalledPosition).toBe(3);
   });
 
+  it("leaves a racing car that took back an unconfirmed gain out of the loss: the pit-lane car alone takes the settled place", () => {
+    // P4 said; the gain on car 3 in its stall to P3 is in the burst.
+    const race = raceWithOpenBurst();
+
+    // The player passes car 2, racing: P2, pending.
+    race.at(P2, 5000, { stall: [3] });
+    // Inside its hold, car 2 takes it back and car 4 comes down the pit lane past on the same tick: P4.
+    const car2BackCar4Ahead = [1, 2, 4, PLAYER_IDX, 3, 5];
+
+    race.at(car2BackCar4Ahead, 6000, { stall: [3], lane: [4] });
+
+    expect(race.state.pitCycle.pendingLossCrossings.map((c) => c.carIdx)).toEqual([4]);
+
+    race.at(car2BackCar4Ahead, 6000 + OVERTAKE_HOLD_MS, { stall: [3], lane: [4] });
+
+    // Lost to a car in the pit lane: no overtake.lost, and the burst gives its place back.
+    expect(overtakeEvents(race.events)).toEqual([]);
+    expect(race.state.pitCycle.burst?.places).toBe(0);
+  });
+
   it("takes a member's re-pass off the burst when it comes inside a loss with a racing car", () => {
     // P4 said; the gain on car 3 in its stall to P3 is in the burst.
     const race = raceWithOpenBurst();
@@ -3550,6 +3570,7 @@ describe("the pitCycle slice (#943)", () => {
       pendingGainCrossings: [],
       pendingLossCrossings: [],
       pendingLossFloor: 0,
+      pendingLossReturnedCars: [],
       recentMembers: [],
       burst: null,
     });

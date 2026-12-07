@@ -947,6 +947,13 @@ export type PitCycleState = {
    */
   pendingLossFloor: number;
   /**
+   * The cars of a pending gain given back on the tick the open loss opened:
+   * one of them coming back past the player returns a place nothing counted,
+   * so its crossing is no part of the loss and cannot make a pit-lane loss an
+   * `overtake.lost`. Empty when the loss opened otherwise or none is open.
+   */
+  pendingLossReturnedCars: number[];
+  /**
    * The cars counted into the open burst less than `PIT_CYCLE_RECROSS_MS`
    * ago, with the time the gain confirmed, for the re-cross rule; older
    * entries are pruned on every tick the diff runs past its gates, and all of
@@ -959,7 +966,14 @@ export type PitCycleState = {
 
 /** Nothing collected, no burst (issue #943): the initial state, and the replay wipe's. */
 export function createPitCycleState(): PitCycleState {
-  return { pendingGainCrossings: [], pendingLossCrossings: [], pendingLossFloor: 0, recentMembers: [], burst: null };
+  return {
+    pendingGainCrossings: [],
+    pendingLossCrossings: [],
+    pendingLossFloor: 0,
+    pendingLossReturnedCars: [],
+    recentMembers: [],
+    burst: null,
+  };
 }
 
 /**
