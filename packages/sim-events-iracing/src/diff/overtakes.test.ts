@@ -35,15 +35,22 @@ import { describe, expect, it } from "vitest";
 import {
   createInitialState,
   createOvertakesState,
+  createPitCycleState,
   createStartGridState,
   type StartGridState,
   type TranslatorState,
 } from "../state.js";
+import type { CarPitPlace, CarPitPlaceTick } from "./car-pit-place.js";
+import type { ConsumedCrossing } from "./crossing-cause.js";
 import {
   diffOvertakes as diffOvertakesOnSlice,
   OVERTAKE_HOLD_MS,
   OVERTAKE_MAX_JUMP,
   type OvertakeTickValues,
+  PIT_CYCLE_MAX_OPEN_MS,
+  PIT_CYCLE_QUIET_MS,
+  PIT_CYCLE_RECROSS_MS,
+  type PitCycleLandmarks,
 } from "./overtakes.js";
 import { calculateFrozenRacePositions, updatePositionTracking } from "./race-finish.js";
 import { type StartGridView, stepStartGrid } from "./start-grid.js";
@@ -70,9 +77,10 @@ function diffOvertakes(
   emit: (event: PendingEvent) => void,
   frozenPositions: readonly number[] | null = null,
   values: Partial<OvertakeTickValues> = {},
-): void {
-  diffOvertakesOnSlice(
+): readonly ConsumedCrossing[] {
+  return diffOvertakesOnSlice(
     state.overtakes,
+    state.pitCycle,
     telemetry,
     playerCarIdx,
     isRaceSession,
@@ -88,6 +96,8 @@ function diffOvertakes(
       orderSource: "live",
       startGrid: null,
       heldForPitStop: false,
+      carPitPlaces: null,
+      readPitLaneLandmarks: () => null,
       ...values,
     },
   );
@@ -2269,4 +2279,848 @@ describe("diffOvertakes — finished / retired cars (#603)", () => {
       expect(result.fromRetirement).toBe(flagged ? true : undefined);
     },
   );
+});
+
+// ── Pit cycles (issue #943) ──────────────────────────────────────────────
+
+/** Six cars, one class: the player (0) and cars 1 to 5. */
+const ONE_CLASS: readonly number[] = new Array<number>(6).fill(CLASS_A);
+/** The player P4, behind cars 1, 2 and 3. */
+const P4 = [1, 2, 3, PLAYER_IDX, 4, 5] as const;
+/** The player P3: past car 3. */
+const P3 = [1, 2, PLAYER_IDX, 3, 4, 5] as const;
+/** The player P2: past cars 3 and 2. */
+const P2 = [1, PLAYER_IDX, 2, 3, 4, 5] as const;
+/** The player P5: car 4 got past. */
+const P5 = [1, 2, 3, 4, PLAYER_IDX, 5] as const;
+
+/**
+ * A pit lane learned from 0.60 to 0.90 of the lap. `orderTick` puts the
+ * leader at 0.95 and each car 0.05 behind, so the player is inside it from P2
+ * (0.90) to P7, and outside it once the field is shifted back half a lap.
+ */
+const PIT_LANE: PitCycleLandmarks = {
+  approachStart: { pct: 0.6, source: "current" },
+  blendEnd: { pct: 0.9, source: "current" },
+};
+/** The shift that takes every car of a six-car field out of {@link PIT_LANE}. */
+const PAST_THE_PITS = -0.5;
+
+type PitCycleTick = {
+  /** Cars in their stall this tick. */
+  stall?: readonly number[];
+  /** Cars in the pit lane this tick. */
+  lane?: readonly number[];
+  /** `null`: the tracker handed no view this tick. */
+  view?: null;
+  /** The learned landmarks; default none. */
+  landmarks?: PitCycleLandmarks | null;
+  /** Added to every car's lap fraction, so the order holds while the field moves. */
+  shift?: number;
+  onPitRoad?: boolean;
+  sessionFlags?: number;
+  sessionState?: number;
+  isRace?: boolean;
+  /** A last edit to the tick's telemetry. */
+  mutate?: (t: TelemetryData) => void;
+};
+
+function pitView(carCount: number, stall: readonly number[], lane: readonly number[]): CarPitPlaceTick {
+  const places = Array.from({ length: carCount }, (_, carIdx): CarPitPlace =>
+    stall.includes(carIdx) ? "stall" : lane.includes(carIdx) ? "pitLane" : "circuit",
+  );
+
+  return { current: places, previous: [...places] };
+}
+
+/**
+ * A race seeded silently on `seedOrder` at time 0, and `at`, which ticks it on
+ * an order with the cars in the pits named, and returns what the diff
+ * returned.
+ */
+function pitCycleRace(
+  seedOrder: readonly number[],
+  opts: { classes?: readonly number[]; isMultiClass?: boolean; seed?: PitCycleTick } = {},
+): {
+  state: TranslatorState;
+  events: PendingEvent[];
+  at: (order: readonly number[], now: number, tick?: PitCycleTick) => readonly ConsumedCrossing[];
+} {
+  const state = createInitialState();
+  const { events, emit } = collect();
+  const classes = opts.classes ?? ONE_CLASS;
+  const at = (order: readonly number[], now: number, o: PitCycleTick = {}): readonly ConsumedCrossing[] => {
+    const shift = o.shift;
+    const telemetry = orderTick(order, {
+      classes,
+      ...(shift !== undefined
+        ? { pct: Object.fromEntries(order.map((carIdx, slot) => [carIdx, 0.95 - 0.05 * slot + shift])) }
+        : {}),
+      onPitRoad: o.onPitRoad,
+      sessionFlags: o.sessionFlags,
+      sessionState: o.sessionState,
+    });
+
+    o.mutate?.(telemetry);
+
+    return diffOvertakes(
+      state,
+      telemetry,
+      PLAYER_IDX,
+      o.isRace ?? true,
+      opts.isMultiClass ?? false,
+      TRACK_LENGTH_M,
+      now,
+      emit,
+      null,
+      {
+        carPitPlaces: o.view === null ? null : pitView(classes.length, o.stall ?? [], o.lane ?? []),
+        readPitLaneLandmarks: () => o.landmarks ?? null,
+      },
+    );
+  };
+
+  at(seedOrder, 0, opts.seed);
+
+  return { state, events, at };
+}
+
+function pittedEvents(events: PendingEvent[]): PendingEvent[] {
+  return events.filter((e) => e.event === "position.pittedCarsPassed");
+}
+
+/** When the player drives past car 3, and when that gain's hold completes. */
+const PASS_AT = 1000;
+const CONFIRM_AT = PASS_AT + OVERTAKE_HOLD_MS;
+
+/** A race with one pit-cycle gain confirmed at {@link CONFIRM_AT}: the player P3, past car 3 in its stall. */
+function raceWithOpenBurst(landmarks: PitCycleLandmarks | null = null): ReturnType<typeof pitCycleRace> {
+  const race = pitCycleRace(P4);
+
+  race.at(P3, PASS_AT, { stall: [3], landmarks });
+  race.at(P3, CONFIRM_AT, { stall: [3], landmarks });
+
+  return race;
+}
+
+describe("diffOvertakes — a pit-cycle gain (#943)", () => {
+  it("publishes no overtake.completed for a gain on a car in its stall, and does for the same gain on the circuit", () => {
+    for (const pitted of [true, false]) {
+      const race = pitCycleRace(P4);
+      const pits = pitted ? { stall: [3] } : {};
+
+      race.at(P3, PASS_AT, pits);
+      race.at(P3, CONFIRM_AT, pits);
+
+      expect(
+        overtakeEvents(race.events).map((e) => e.event),
+        pitted ? "the car in its stall" : "the control, the car on the circuit",
+      ).toEqual(pitted ? [] : ["overtake.completed"]);
+      expect(race.state.pitCycle.burst !== null).toBe(pitted);
+    }
+  });
+
+  it("counts a car in the pit lane as it counts one in its stall", () => {
+    const race = pitCycleRace(P4);
+
+    race.at(P3, PASS_AT, { lane: [3] });
+    race.at(P3, CONFIRM_AT, { lane: [3] });
+
+    expect(race.events).toEqual([]);
+    expect(race.state.pitCycle.burst?.places).toBe(1);
+  });
+
+  it("is an ordinary pass without the tracker's view", () => {
+    const race = pitCycleRace(P4);
+
+    race.at(P3, PASS_AT, { view: null });
+    race.at(P3, CONFIRM_AT, { view: null });
+
+    expect(race.events.map((e) => e.event)).toEqual(["overtake.completed"]);
+    expect(race.state.pitCycle.burst).toBeNull();
+  });
+
+  it("decides the cause on the tick of the crossing, not by where the car is when the gain confirms", () => {
+    const race = pitCycleRace(P4);
+
+    race.at(P3, PASS_AT, { stall: [3] });
+    // Car 3 has left its stall by the time the hold completes.
+    race.at(P3, CONFIRM_AT);
+
+    expect(overtakeEvents(race.events)).toEqual([]);
+    expect(race.state.pitCycle.burst?.places).toBe(1);
+  });
+
+  it("publishes overtake.completed and nothing else for a gain on a pitted car and a racing car together", () => {
+    const race = pitCycleRace(P4);
+
+    // Cars 2 and 3 are crossed on one tick: 3 in its stall, 2 on the circuit.
+    race.at(P2, PASS_AT, { stall: [3] });
+    race.at(P2, CONFIRM_AT, { stall: [3] });
+    race.at(P2, CONFIRM_AT + 30_000, { stall: [3] });
+    race.at(P2, CONFIRM_AT + 90_000, { stall: [3] });
+
+    expect(race.events.map((e) => e.event)).toEqual(["overtake.completed"]);
+    expect(race.events[0]?.data).toMatchObject({ position: 2, previousPosition: 4 });
+    expect(race.state.overtakes.lastCalledPosition).toBe(2);
+  });
+
+  it("lets a retirement crossing ride along with a pit crossing", () => {
+    const race = pitCycleRace(P4);
+
+    // Car 2 is held at its last place on track; car 3 is in its stall.
+    race.state.positionFrozen.add(2);
+    race.at(P2, PASS_AT, { stall: [3] });
+    race.at(P2, CONFIRM_AT, { stall: [3] });
+
+    expect(overtakeEvents(race.events)).toEqual([]);
+    expect(race.state.pitCycle.burst?.places).toBe(2);
+
+    race.at(P2, CONFIRM_AT + PIT_CYCLE_QUIET_MS, { stall: [3] });
+
+    expect(race.events.map((e) => e.event)).toEqual(["position.pittedCarsPassed"]);
+  });
+
+  it("publishes a gain with no crossing recorded as before: the car ahead left the order", () => {
+    const race = pitCycleRace(P4);
+    const without3 = [1, 2, PLAYER_IDX, 4, 5];
+
+    // Car 3 is unranked on the tick the player gains its place, so there is no
+    // crossing to give a cause, whatever the view says about the car.
+    race.at(without3, PASS_AT, { stall: [3] });
+    race.at(without3, CONFIRM_AT, { stall: [3] });
+
+    expect(race.events.map((e) => e.event)).toEqual(["overtake.completed"]);
+    expect(race.state.pitCycle.burst).toBeNull();
+  });
+
+  it("discards a pending gain's crossings when the place is given back", () => {
+    const race = pitCycleRace(P4);
+
+    // A racing pass of car 3 that does not hold.
+    race.at(P3, 1000);
+    race.at(P4, 2000);
+    race.at(P4, 2000 + OVERTAKE_HOLD_MS);
+    // Car 3 then pits, and the player drives past its stall.
+    race.at(P3, 10_000, { stall: [3] });
+    race.at(P3, 10_000 + OVERTAKE_HOLD_MS, { stall: [3] });
+
+    // The racing crossing went with the first pending, so this gain is a pit cycle.
+    expect(overtakeEvents(race.events)).toEqual([]);
+    expect(race.state.pitCycle.burst?.places).toBe(1);
+  });
+
+  it("counts a gain that deepens on its confirmation tick once", () => {
+    const race = pitCycleRace(P4);
+
+    race.at(P3, PASS_AT, { stall: [3] });
+    // On the tick the hold completes the player is past car 2's stall as well.
+    race.at(P2, CONFIRM_AT, { stall: [3, 2] });
+
+    expect(race.state.pitCycle.burst?.places).toBe(2);
+    expect(race.state.overtakes.pendingGainPos).toBe(-1);
+
+    race.at(P2, CONFIRM_AT + OVERTAKE_HOLD_MS, { stall: [3, 2] });
+    race.at(P2, CONFIRM_AT + PIT_CYCLE_QUIET_MS, { stall: [3, 2] });
+
+    expect(race.events.map((e) => e.event)).toEqual(["position.pittedCarsPassed"]);
+    expect(race.events[0]?.data).toMatchObject({ places: 2, previousPosition: 4, position: 2 });
+  });
+
+  it("opens no burst for a pit-cycle gain back to the last announced position (#597)", () => {
+    const race = pitCycleRace(P4);
+
+    // Car 4, in the pit lane, gets past: a pit-cycle loss, withheld, P4 still the last position said.
+    race.at(P5, 1000, { lane: [4] });
+    race.at(P5, 1000 + OVERTAKE_HOLD_MS, { lane: [4] });
+    // The player drives past it in its stall: back to P4.
+    race.at(P4, 6000, { stall: [4] });
+    race.at(P4, 6000 + OVERTAKE_HOLD_MS, { stall: [4] });
+
+    expect(race.state.pitCycle.burst).toBeNull();
+
+    race.at(P4, 6000 + OVERTAKE_HOLD_MS + PIT_CYCLE_QUIET_MS, { stall: [4] });
+    race.at(P4, 6000 + OVERTAKE_HOLD_MS + PIT_CYCLE_MAX_OPEN_MS, { stall: [4] });
+
+    expect(race.events).toEqual([]);
+  });
+});
+
+describe("diffOvertakes — the pitted-cars burst (#943)", () => {
+  it("publishes one position.pittedCarsPassed for two gains on one pass of the pits, on the tick the player leaves the learned pit lane", () => {
+    const race = pitCycleRace(P4);
+    const lane = { landmarks: PIT_LANE };
+
+    race.at(P3, PASS_AT, { stall: [3], ...lane });
+    race.at(P3, CONFIRM_AT, { stall: [3], ...lane });
+    race.at(P2, 5000, { stall: [3, 2], ...lane });
+    race.at(P2, 5000 + OVERTAKE_HOLD_MS, { stall: [3, 2], ...lane });
+    // Still inside the pit lane's span, long after both gains.
+    race.at(P2, 30_000, { stall: [3, 2], ...lane });
+
+    expect(race.events).toEqual([]);
+
+    race.at(P2, 30_001, { stall: [3, 2], ...lane, shift: PAST_THE_PITS });
+
+    expect(race.events).toEqual([
+      {
+        event: "position.pittedCarsPassed",
+        data: {
+          places: 2,
+          previousPosition: 4,
+          position: 2,
+          previousClassPosition: 4,
+          classPosition: 2,
+          isMultiClass: false,
+        },
+      },
+    ]);
+    expect(race.state.pitCycle.burst).toBeNull();
+
+    // One event per pass of the pits: nothing more afterwards.
+    race.at(P2, 31_000, { stall: [3, 2], ...lane, shift: PAST_THE_PITS });
+    race.at(P2, 120_000, { stall: [3, 2], ...lane, shift: PAST_THE_PITS });
+
+    expect(race.events).toHaveLength(1);
+  });
+
+  it("closes on the confirmation tick when the player is already past the pit lane", () => {
+    const race = pitCycleRace(P4);
+
+    race.at(P3, PASS_AT, { stall: [3], landmarks: PIT_LANE });
+    race.at(P3, CONFIRM_AT, { stall: [3], landmarks: PIT_LANE, shift: PAST_THE_PITS });
+
+    expect(pittedEvents(race.events).map((e) => e.data)).toMatchObject([{ places: 1, position: 3 }]);
+  });
+
+  it("reads the pit lane's span forward across start/finish", () => {
+    // Approach at 0.84, blend line at 0.10: the player at 0.85 (P3) is inside it.
+    const acrossTheLine: PitCycleLandmarks = {
+      approachStart: { pct: 0.84, source: "current" },
+      blendEnd: { pct: 0.1, source: "current" },
+    };
+    const race = pitCycleRace(P4);
+
+    race.at(P3, PASS_AT, { stall: [3], landmarks: acrossTheLine });
+    race.at(P3, CONFIRM_AT, { stall: [3], landmarks: acrossTheLine });
+    // The field moved on past start/finish: the player at 0.05, short of the blend line.
+    race.at(P3, 5000, { stall: [3], landmarks: acrossTheLine, shift: -0.8 });
+
+    expect(race.events).toEqual([]);
+
+    // 0.35: past it.
+    race.at(P3, 6000, { stall: [3], landmarks: acrossTheLine, shift: PAST_THE_PITS });
+
+    expect(pittedEvents(race.events)).toHaveLength(1);
+  });
+
+  it("stays open outside the pit lane while a pending gain is open, and takes that gain in", () => {
+    const race = pitCycleRace(P4);
+    const lane = { landmarks: PIT_LANE };
+
+    race.at(P3, PASS_AT, { stall: [3], ...lane });
+    race.at(P3, CONFIRM_AT, { stall: [3], ...lane });
+    // Past the pit lane, with the gain on car 2 still inside its hold.
+    race.at(P2, 5000, { stall: [3, 2], ...lane, shift: PAST_THE_PITS });
+    race.at(P2, 6000, { stall: [3, 2], ...lane, shift: PAST_THE_PITS });
+
+    expect(race.events).toEqual([]);
+
+    race.at(P2, 5000 + OVERTAKE_HOLD_MS, { stall: [3, 2], ...lane, shift: PAST_THE_PITS });
+
+    expect(race.events.map((e) => e.data)).toMatchObject([{ places: 2, position: 2 }]);
+  });
+
+  it.each([
+    { name: "no landmarks", landmarks: null },
+    { name: "no approachStart", landmarks: { approachStart: null, blendEnd: PIT_LANE.blendEnd } },
+    { name: "no blendEnd", landmarks: { approachStart: PIT_LANE.approachStart, blendEnd: null } },
+    {
+      name: "an approachStart kept from before a track rebuild",
+      landmarks: { approachStart: { pct: 0.6, source: "previous" }, blendEnd: PIT_LANE.blendEnd },
+    },
+    {
+      name: "a blendEnd kept from before a track rebuild",
+      landmarks: { approachStart: PIT_LANE.approachStart, blendEnd: { pct: 0.9, source: "previous" } },
+    },
+  ] satisfies { name: string; landmarks: PitCycleLandmarks | null }[])(
+    "with $name it closes ten seconds after the last gain, wherever the player is",
+    ({ landmarks }) => {
+      const race = pitCycleRace(P4);
+      const lastGainAt = 5000 + OVERTAKE_HOLD_MS;
+
+      race.at(P3, PASS_AT, { stall: [3], landmarks });
+      race.at(P3, CONFIRM_AT, { stall: [3], landmarks });
+      race.at(P2, 5000, { stall: [3, 2], landmarks });
+      race.at(P2, lastGainAt, { stall: [3, 2], landmarks });
+      // Outside the span the unusable landmarks describe: they do not count.
+      race.at(P2, lastGainAt + 1, { stall: [3, 2], landmarks, shift: PAST_THE_PITS });
+      // Ten seconds after the FIRST gain is not it.
+      race.at(P2, CONFIRM_AT + PIT_CYCLE_QUIET_MS, { stall: [3, 2], landmarks, shift: PAST_THE_PITS });
+      race.at(P2, lastGainAt + PIT_CYCLE_QUIET_MS - 1, { stall: [3, 2], landmarks, shift: PAST_THE_PITS });
+
+      expect(race.events).toEqual([]);
+
+      race.at(P2, lastGainAt + PIT_CYCLE_QUIET_MS, { stall: [3, 2], landmarks, shift: PAST_THE_PITS });
+
+      expect(race.events.map((e) => e.data)).toMatchObject([{ places: 2 }]);
+    },
+  );
+
+  it("does not close on the quiet rule where the pit lane is learned: the player still inside it", () => {
+    const race = raceWithOpenBurst(PIT_LANE);
+
+    race.at(P3, CONFIRM_AT + PIT_CYCLE_QUIET_MS, { stall: [3], landmarks: PIT_LANE });
+    race.at(P3, CONFIRM_AT + 3 * PIT_CYCLE_QUIET_MS, { stall: [3], landmarks: PIT_LANE });
+
+    expect(race.events).toEqual([]);
+    expect(race.state.pitCycle.burst).not.toBeNull();
+  });
+
+  it("closes sixty seconds after it opened, the player still inside the pit lane", () => {
+    const race = raceWithOpenBurst(PIT_LANE);
+
+    race.at(P3, CONFIRM_AT + PIT_CYCLE_MAX_OPEN_MS - 1, { stall: [3], landmarks: PIT_LANE });
+
+    expect(race.events).toEqual([]);
+
+    race.at(P3, CONFIRM_AT + PIT_CYCLE_MAX_OPEN_MS, { stall: [3], landmarks: PIT_LANE });
+
+    expect(race.events.map((e) => e.data)).toMatchObject([{ places: 1, position: 3 }]);
+  });
+
+  it("closes at the cap even while a pending gain is open", () => {
+    const race = raceWithOpenBurst(PIT_LANE);
+    const cap = CONFIRM_AT + PIT_CYCLE_MAX_OPEN_MS;
+
+    race.at(P3, cap - 1001, { stall: [3], landmarks: PIT_LANE });
+    race.at(P2, cap - 1000, { stall: [3, 2], landmarks: PIT_LANE });
+
+    expect(race.state.overtakes.pendingGainPos).toBe(2);
+    expect(race.events).toEqual([]);
+
+    race.at(P2, cap, { stall: [3, 2], landmarks: PIT_LANE });
+
+    // The one confirmed place; the position is the live one.
+    expect(race.events.map((e) => e.data)).toMatchObject([{ places: 1, previousPosition: 4, position: 2 }]);
+  });
+
+  it("moves lastCalledPosition only when the burst is published, to the position it closes at", () => {
+    const race = pitCycleRace(P4);
+
+    race.at(P3, PASS_AT, { stall: [3] });
+    race.at(P3, CONFIRM_AT, { stall: [3] });
+
+    // The gain is withheld: the last position said is still P4.
+    expect(race.state.overtakes.lastCalledPosition).toBe(4);
+
+    race.at(P2, 5000, { stall: [3, 2] });
+    race.at(P2, 5000 + OVERTAKE_HOLD_MS, { stall: [3, 2] });
+
+    expect(race.state.overtakes.lastCalledPosition).toBe(4);
+
+    race.at(P2, 5000 + OVERTAKE_HOLD_MS + PIT_CYCLE_QUIET_MS, { stall: [3, 2] });
+
+    expect(pittedEvents(race.events)).toHaveLength(1);
+    expect(race.state.overtakes.lastCalledPosition).toBe(2);
+  });
+
+  it("counts places in class in a multi-class race, and leaves out a crossing of another class", () => {
+    // Even cars are the player's class. The player is P3 overall and P2 in
+    // class, behind car 2 (their class) and car 1 (the other class).
+    const race = pitCycleRace([2, 1, PLAYER_IDX, 4, 3, 5], { classes: TWO_CLASSES.slice(0, 6), isMultiClass: true });
+    const past = [PLAYER_IDX, 2, 1, 4, 3, 5];
+
+    // One tick takes the player past both: car 2 in its stall, car 1 racing.
+    // Counted, car 1's racing crossing would make this an ordinary pass.
+    race.at(past, PASS_AT, { stall: [2] });
+    race.at(past, CONFIRM_AT, { stall: [2] });
+
+    expect(overtakeEvents(race.events)).toEqual([]);
+
+    race.at(past, CONFIRM_AT + PIT_CYCLE_QUIET_MS, { stall: [2] });
+
+    expect(race.events).toEqual([
+      {
+        event: "position.pittedCarsPassed",
+        data: {
+          places: 1,
+          previousPosition: 3,
+          position: 1,
+          previousClassPosition: 2,
+          classPosition: 1,
+          isMultiClass: true,
+        },
+      },
+    ]);
+    expect(race.state.overtakes.lastCalledPosition).toBe(1);
+  });
+
+  it("counts nothing for a pitted car of another class in a multi-class race", () => {
+    const race = pitCycleRace([2, 1, PLAYER_IDX, 4, 3, 5], { classes: TWO_CLASSES.slice(0, 6), isMultiClass: true });
+    const past = [2, PLAYER_IDX, 1, 4, 3, 5];
+
+    race.at(past, PASS_AT, { stall: [1] });
+    race.at(past, CONFIRM_AT, { stall: [1] });
+    race.at(past, CONFIRM_AT + PIT_CYCLE_QUIET_MS, { stall: [1] });
+    race.at(past, CONFIRM_AT + PIT_CYCLE_MAX_OPEN_MS, { stall: [1] });
+
+    expect(race.events).toEqual([]);
+    expect(race.state.pitCycle).toEqual(createPitCycleState());
+  });
+
+  it("produces no crossing for a lapped car in its stall, and one for the same car on the player's lap", () => {
+    for (const lapped of [true, false]) {
+      // Car 5 sits in its stall at 0.82, just ahead of the player on the road
+      // (P4 at 0.80), then behind them at 0.78.
+      const car5 =
+        (pct: number) =>
+        (t: TelemetryData): void => {
+          (t.CarIdxLapDistPct as number[])[5] = pct;
+          (t.CarIdxLapCompleted as number[])[5] = lapped ? 4 : 5;
+        };
+      const before = lapped ? P4 : [1, 2, 3, 5, PLAYER_IDX, 4];
+      const race = pitCycleRace(before, { seed: { stall: [5], mutate: car5(0.82) } });
+
+      race.at(before, 500, { stall: [5], mutate: car5(0.82) });
+      race.at(P4, PASS_AT, { stall: [5], mutate: car5(0.78) });
+      race.at(P4, CONFIRM_AT, { stall: [5], mutate: car5(0.78) });
+      race.at(P4, CONFIRM_AT + PIT_CYCLE_QUIET_MS, { stall: [5], mutate: car5(0.78) });
+
+      expect(
+        race.events.map((e) => e.event),
+        lapped ? "the lapped car" : "the control, the car on the player's lap",
+      ).toEqual(lapped ? [] : ["position.pittedCarsPassed"]);
+    }
+  });
+});
+
+describe("diffOvertakes — a pit-cycle loss (#943)", () => {
+  it("publishes no overtake.lost when a car in the pit lane gets past, and does when that car is on the circuit", () => {
+    for (const pitted of [true, false]) {
+      const race = pitCycleRace(P4);
+      const pits = pitted ? { lane: [4] } : {};
+
+      race.at(P5, 1000, pits);
+      race.at(P5, 1000 + OVERTAKE_HOLD_MS, pits);
+
+      expect(
+        race.events.map((e) => e.event),
+        pitted ? "the car in the pit lane" : "the control, the car on the circuit",
+      ).toEqual(pitted ? [] : ["overtake.lost"]);
+      // Withheld: nothing was said, so the last position said has not moved.
+      expect(race.state.overtakes.lastCalledPosition).toBe(pitted ? 4 : 5);
+    }
+  });
+
+  it("publishes overtake.lost when one of the cars that got past was racing", () => {
+    const race = pitCycleRace(P4);
+    const p6 = [1, 2, 3, 4, 5, PLAYER_IDX];
+
+    race.at(p6, 1000, { lane: [4] });
+    race.at(p6, 1000 + OVERTAKE_HOLD_MS, { lane: [4] });
+
+    expect(race.events.map((e) => e.event)).toEqual(["overtake.lost"]);
+    expect(race.events[0]?.data).toMatchObject({ position: 6, previousPosition: 4 });
+  });
+
+  it("takes its places off an open burst", () => {
+    const race = raceWithOpenBurst();
+    const behindCar4 = [1, 2, 4, PLAYER_IDX, 3, 5];
+
+    // Car 4 comes down the pit lane past the player.
+    race.at(behindCar4, 5000, { stall: [3], lane: [4] });
+    race.at(behindCar4, 5000 + OVERTAKE_HOLD_MS, { stall: [3], lane: [4] });
+
+    expect(race.state.pitCycle.burst?.places).toBe(0);
+
+    race.at(behindCar4, CONFIRM_AT + PIT_CYCLE_QUIET_MS, { stall: [3], lane: [4] });
+    race.at(behindCar4, CONFIRM_AT + PIT_CYCLE_MAX_OPEN_MS, { stall: [3], lane: [4] });
+
+    // The burst netted nothing: it closed silently.
+    expect(race.events).toEqual([]);
+    expect(race.state.pitCycle.burst).toBeNull();
+    expect(race.state.overtakes.lastCalledPosition).toBe(4);
+  });
+
+  it("nets the burst to zero when the car passed in the pits re-passes within fifteen seconds, publishing neither a loss nor the burst", () => {
+    const race = raceWithOpenBurst();
+
+    // Car 3, out of its stall and back on the circuit, comes back past.
+    race.at(P4, 6000);
+    race.at(P4, 6000 + OVERTAKE_HOLD_MS);
+
+    expect(race.state.pitCycle.burst?.places).toBe(0);
+
+    race.at(P4, CONFIRM_AT + PIT_CYCLE_QUIET_MS);
+    race.at(P4, CONFIRM_AT + PIT_CYCLE_MAX_OPEN_MS);
+
+    expect(race.events).toEqual([]);
+    expect(race.state.overtakes.lastCalledPosition).toBe(4);
+  });
+
+  it.each([
+    { name: "just inside fifteen seconds is still the pit cycle", after: PIT_CYCLE_RECROSS_MS - 1, lost: false },
+    { name: "at fifteen seconds it is an ordinary overtake.lost", after: PIT_CYCLE_RECROSS_MS, lost: true },
+  ])("re-pass by the car passed in the pits: $name", ({ after, lost }) => {
+    const race = raceWithOpenBurst();
+
+    // The burst closes on the quiet rule and is published: P3.
+    race.at(P3, CONFIRM_AT + PIT_CYCLE_QUIET_MS);
+
+    expect(race.events.map((e) => e.event)).toEqual(["position.pittedCarsPassed"]);
+
+    // Car 3 comes back past `after` ms after it was counted into the gain.
+    race.at(P4, CONFIRM_AT + after);
+    race.at(P4, CONFIRM_AT + after + OVERTAKE_HOLD_MS);
+
+    expect(overtakeEvents(race.events).map((e) => e.event)).toEqual(lost ? ["overtake.lost"] : []);
+
+    if (lost) expect(overtakeEvents(race.events)[0]?.data).toMatchObject({ position: 4, previousPosition: 3 });
+  });
+});
+
+describe("diffOvertakes — where no pit cycle is counted (#943)", () => {
+  const drops: { name: string; tick: PitCycleTick }[] = [
+    { name: "a caution", tick: { sessionFlags: Flags.Caution } },
+    { name: "a waving yellow", tick: { sessionFlags: Flags.YellowWaving } },
+    { name: "the player's pit entry", tick: { onPitRoad: true } },
+    { name: "a tick before the green", tick: { sessionState: SessionState.ParadeLaps } },
+    { name: "a tick outside a race", tick: { isRace: false } },
+  ];
+
+  it.each(drops)("$name drops an open burst silently", ({ tick }) => {
+    const race = raceWithOpenBurst();
+
+    expect(race.state.pitCycle.burst).not.toBeNull();
+    expect(race.state.pitCycle.recentMembers).toHaveLength(1);
+
+    race.at(P3, 5000, { stall: [3], ...tick });
+
+    expect(race.state.pitCycle).toEqual(createPitCycleState());
+
+    race.at(P3, 6000, { stall: [3] });
+    race.at(P3, CONFIRM_AT + PIT_CYCLE_QUIET_MS, { stall: [3] });
+    race.at(P3, CONFIRM_AT + PIT_CYCLE_MAX_OPEN_MS, { stall: [3] });
+
+    expect(race.events).toEqual([]);
+  });
+
+  it("publishes that burst when nothing drops it (the control)", () => {
+    const race = raceWithOpenBurst();
+
+    race.at(P3, 5000, { stall: [3] });
+    race.at(P3, 6000, { stall: [3] });
+    race.at(P3, CONFIRM_AT + PIT_CYCLE_QUIET_MS, { stall: [3] });
+
+    expect(race.events.map((e) => e.event)).toEqual(["position.pittedCarsPassed"]);
+  });
+
+  it.each(drops)("$name drops a pending gain's crossings", ({ tick }) => {
+    const race = pitCycleRace(P4);
+
+    race.at(P3, PASS_AT, { stall: [3] });
+
+    expect(race.state.pitCycle.pendingGainCrossings).toEqual([{ carIdx: 3, direction: "gained", cause: "pit" }]);
+
+    race.at(P3, 2000, { stall: [3], ...tick });
+
+    expect(race.state.pitCycle).toEqual(createPitCycleState());
+  });
+
+  it("drops the burst when the detection space changes", () => {
+    const state = createInitialState();
+    const { events, emit } = collect();
+    const at = (
+      order: readonly number[],
+      now: number,
+      isMultiClass: boolean | null,
+      stall: readonly number[],
+    ): readonly ConsumedCrossing[] =>
+      diffOvertakes(
+        state,
+        orderTick(order, { classes: ONE_CLASS }),
+        PLAYER_IDX,
+        true,
+        isMultiClass,
+        TRACK_LENGTH_M,
+        now,
+        emit,
+        null,
+        { carPitPlaces: pitView(6, stall, []) },
+      );
+
+    at(P4, 0, null, []);
+    at(P3, PASS_AT, null, [3]);
+    at(P3, CONFIRM_AT, null, [3]);
+
+    expect(state.pitCycle.burst).not.toBeNull();
+
+    // Session info parses: the race is multi-class after all.
+    at(P3, 5000, true, [3]);
+
+    expect(state.pitCycle).toEqual(createPitCycleState());
+
+    at(P3, CONFIRM_AT + PIT_CYCLE_QUIET_MS, true, [3]);
+
+    expect(events).toEqual([]);
+  });
+
+  // The `ends-on-order.test.ts` exemption for `position.pittedCarsPassed` /
+  // `pitLane.entered` cites this case by name: `diffPitLane` publishes
+  // `pitLane.entered` on the tick `OnPitRoad` turns true, before this stage
+  // runs, so the order holds only because this stage publishes nothing on it.
+  it("publishes no position.pittedCarsPassed on the tick OnPitRoad turns true (#943)", () => {
+    for (const onPitRoad of [false, true]) {
+      const race = raceWithOpenBurst();
+
+      // The burst is due: ten quiet seconds have passed since its gain.
+      race.at(P3, CONFIRM_AT + PIT_CYCLE_QUIET_MS, { stall: [3], onPitRoad });
+
+      expect(
+        race.events.map((e) => e.event),
+        onPitRoad ? "on the pit-entry tick" : "the control, off pit road",
+      ).toEqual(onPitRoad ? [] : ["position.pittedCarsPassed"]);
+    }
+  });
+});
+
+describe("diffOvertakes — the crossings it returns (#943)", () => {
+  it("returns a pit-cycle gain's crossings on the confirmation tick, and nothing on any other", () => {
+    const race = pitCycleRace(P4);
+
+    expect(race.at(P4, 500)).toEqual([]);
+    expect(race.at(P3, PASS_AT, { stall: [3] })).toEqual([]);
+    expect(race.at(P3, PASS_AT + 1, { stall: [3] })).toEqual([]);
+    expect(race.at(P3, CONFIRM_AT, { stall: [3] })).toStrictEqual([{ carIdx: 3, direction: "gained", cause: "pit" }]);
+    expect(race.at(P3, CONFIRM_AT + 1, { stall: [3] })).toEqual([]);
+    expect(race.at(P3, CONFIRM_AT + PIT_CYCLE_QUIET_MS, { stall: [3] })).toEqual([]);
+  });
+
+  it("returns an ordinary pass's crossing on the tick overtake.completed is published", () => {
+    const race = pitCycleRace(P4);
+
+    expect(race.at(P3, PASS_AT)).toEqual([]);
+    expect(race.events).toEqual([]);
+    expect(race.at(P3, CONFIRM_AT)).toStrictEqual([{ carIdx: 3, direction: "gained", cause: "racing" }]);
+    expect(race.events.map((e) => e.event)).toEqual(["overtake.completed"]);
+  });
+
+  it("returns every crossing of a gain past two cars, each with its own cause", () => {
+    const race = pitCycleRace(P4);
+
+    race.state.positionFrozen.add(2);
+    race.at(P2, PASS_AT, { stall: [3] });
+
+    expect(race.at(P2, CONFIRM_AT, { stall: [3] })).toStrictEqual([
+      { carIdx: 2, direction: "gained", cause: "retirement" },
+      { carIdx: 3, direction: "gained", cause: "pit" },
+    ]);
+  });
+
+  it("returns a loss's crossings on its confirmation tick", () => {
+    const race = pitCycleRace(P4);
+
+    expect(race.at(P5, 1000, { lane: [4] })).toEqual([]);
+    expect(race.at(P5, 1000 + OVERTAKE_HOLD_MS, { lane: [4] })).toStrictEqual([
+      { carIdx: 4, direction: "lost", cause: "pit" },
+    ]);
+  });
+
+  it("returns nothing on a tick the diff stands down", () => {
+    const race = pitCycleRace(P4);
+
+    race.at(P3, PASS_AT, { stall: [3] });
+
+    expect(race.at(P3, CONFIRM_AT, { stall: [3], onPitRoad: true })).toEqual([]);
+    expect(race.at(P3, CONFIRM_AT + 1, { stall: [3], sessionFlags: Flags.Caution })).toEqual([]);
+  });
+});
+
+describe("diffOvertakes — pit-cycle edges (#943)", () => {
+  it("takes a deeper tick's crossings into the pending gain: a racing pass on top of a pitted car is a pass", () => {
+    const race = pitCycleRace(P4);
+
+    race.at(P3, PASS_AT, { stall: [3] });
+    // Inside the hold the player also passes car 2, which is racing.
+    race.at(P2, PASS_AT + 1000, { stall: [3] });
+
+    expect(race.state.pitCycle.pendingGainCrossings.map((c) => c.cause)).toEqual(["pit", "racing"]);
+
+    race.at(P2, CONFIRM_AT, { stall: [3] });
+
+    expect(race.events.map((e) => e.event)).toEqual(["overtake.completed"]);
+    expect(race.events[0]?.data).toMatchObject({ position: 2, previousPosition: 4 });
+    expect(race.state.pitCycle.burst).toBeNull();
+  });
+
+  it("counts a loss that deepens on its confirmation tick once", () => {
+    const race = raceWithOpenBurst();
+    const behind4 = [1, 2, 4, PLAYER_IDX, 3, 5];
+    const behind4And5 = [1, 2, 4, 5, PLAYER_IDX, 3];
+
+    // Three places in the burst, so what the loss takes off it can be read.
+    race.state.pitCycle.burst!.places = 3;
+    race.at(behind4, 5000, { stall: [3], lane: [4] });
+    // On the tick the hold completes car 5 has come down the pit lane past them too.
+    race.at(behind4And5, 5000 + OVERTAKE_HOLD_MS, { stall: [3], lane: [4, 5] });
+
+    expect(race.state.pitCycle.burst?.places).toBe(1);
+    expect(race.state.overtakes.pendingLossPos).toBe(-1);
+
+    race.at(behind4And5, 5000 + 2 * OVERTAKE_HOLD_MS, { stall: [3], lane: [4, 5] });
+
+    // Still one: no second pending counted the same two places again.
+    expect(race.state.pitCycle.burst?.places).toBe(1);
+  });
+
+  it("publishes a loss with no crossing recorded as before: a car that joined the order ahead", () => {
+    const race = pitCycleRace([1, 2, 3, PLAYER_IDX, 4]);
+    const with5 = [1, 2, 3, 5, PLAYER_IDX, 4];
+
+    // Car 5 was unranked on the previous tick, so it is no crossing, whatever the view says.
+    race.at(with5, 1000, { lane: [5] });
+    race.at(with5, 1000 + OVERTAKE_HOLD_MS, { lane: [5] });
+
+    expect(race.events.map((e) => e.event)).toEqual(["overtake.lost"]);
+  });
+
+  it.each([
+    { name: "under a caution", tick: { sessionFlags: Flags.Caution } },
+    { name: "before the green", tick: { sessionState: SessionState.ParadeLaps } },
+  ] satisfies { name: string; tick: PitCycleTick }[])(
+    "a tick that does not rank the player $name drops the burst",
+    ({ tick }) => {
+      const race = raceWithOpenBurst();
+      const withoutPlayer = [1, 2, 3, 4, 5];
+
+      race.at(withoutPlayer, 5000, { stall: [3], ...tick });
+
+      expect(race.state.pitCycle).toEqual(createPitCycleState());
+    },
+  );
+
+  it("keeps the burst over a green-flag tick that does not rank the player", () => {
+    const race = raceWithOpenBurst();
+
+    race.at([1, 2, 3, 4, 5], 5000, { stall: [3] });
+
+    expect(race.state.pitCycle.burst?.places).toBe(1);
+
+    race.at(P3, CONFIRM_AT + PIT_CYCLE_QUIET_MS, { stall: [3] });
+
+    expect(race.events.map((e) => e.event)).toEqual(["position.pittedCarsPassed"]);
+  });
+});
+
+describe("the pitCycle slice (#943)", () => {
+  it("starts empty, as the replay wipe's fresh state does", () => {
+    expect(createInitialState().pitCycle).toEqual({
+      pendingGainCrossings: [],
+      pendingLossCrossings: [],
+      recentMembers: [],
+      burst: null,
+    });
+    expect(createInitialState().pitCycle).toEqual(createPitCycleState());
+  });
 });

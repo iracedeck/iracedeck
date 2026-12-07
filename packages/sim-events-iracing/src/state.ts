@@ -18,6 +18,7 @@ import { type GapTrendDirection, type ProgressTrace, TrkLoc } from "@iracedeck/i
 import type { CornerMarker } from "@iracedeck/track-data";
 
 import type { CarPitPlace } from "./diff/car-pit-place.js";
+import type { Crossing } from "./diff/crossing-cause.js";
 import { createPitLapLatch, type PitLapFacts, type PitLapLatch } from "./diff/pit-lap.js";
 import type { TrafficReferenceSourceName } from "./diff/traffic-arrival.js";
 
@@ -883,6 +884,66 @@ export function createOvertakesState(): OvertakesState {
     lastConfirmedCarIdx: -1,
     previousOrder: [],
   };
+}
+
+/** A lost crossing held by the pending loss: the crossing, and whether it is a re-cross of a pit-cycle member. */
+export type PendingLostCrossing = Crossing & {
+  /**
+   * Whether, on the tick of the crossing, the car had been counted into a
+   * pit-cycle gain less than `PIT_CYCLE_RECROSS_MS` earlier: the car passed in
+   * the exit lane coming back past.
+   */
+  readonly recross: boolean;
+};
+
+/** One pass of the pits (issue #943, decision 3): the pit-cycle gains since the first, netted. */
+export type PitCycleBurst = {
+  /** When the first pit-cycle gain confirmed (the tick's `now`): the 60 s cap counts from here. */
+  openedAt: number;
+  /** When the last pit-cycle gain confirmed: the quiet fallback counts from here. */
+  lastGainAt: number;
+  /** Net places gained on pitted cars, in the detection space: gains added, pit-cycle losses subtracted. */
+  places: number;
+  /** The player's overall position before the first of the gains. */
+  previousPosition: number;
+  /** The player's class position before the first of the gains; `0` = unknown. */
+  previousClassPosition: number;
+};
+
+/**
+ * Places gained by passing pitted cars (issue #943, `diff/overtakes.ts`):
+ * what the overtake diff keeps beside its `overtakes` slice to tell a pit
+ * cycle from a pass. Written by `diffOvertakes` alone.
+ *
+ * Recreated with the state at a session change and a disconnect, and wiped
+ * whole at the replay wipe (not in `preservedAcrossReplay`): a burst is a run
+ * of live facts a replay glance breaks, as the traffic episodes are. The diff
+ * clears it in place wherever it resets or silently rolls the `overtakes`
+ * slice (not a race, on pit road, a caution, before the green, a change of
+ * detection space), so nothing is counted there (decision 4).
+ */
+export type PitCycleState = {
+  /**
+   * The gained crossings of the open pending gain (`OvertakesState.pendingGainPos`),
+   * from the tick it opened; empty when none is open. Consumed when the gain
+   * confirms, discarded when the place is given back.
+   */
+  pendingGainCrossings: Crossing[];
+  /** The lost crossings of the open pending loss, the mirror of {@link pendingGainCrossings}. */
+  pendingLossCrossings: PendingLostCrossing[];
+  /**
+   * The cars counted into a pit-cycle gain less than `PIT_CYCLE_RECROSS_MS`
+   * ago, with the time the gain confirmed, for the re-cross rule; older
+   * entries are pruned on every tick the diff runs past its gates.
+   */
+  recentMembers: { carIdx: number; time: number }[];
+  /** The open burst; `null` when none is. */
+  burst: PitCycleBurst | null;
+};
+
+/** Nothing collected, no burst (issue #943): the initial state, and the replay wipe's. */
+export function createPitCycleState(): PitCycleState {
+  return { pendingGainCrossings: [], pendingLossCrossings: [], recentMembers: [], burst: null };
 }
 
 /**
@@ -2670,6 +2731,10 @@ export type TranslatorState = {
   /** See {@link OvertakesState}. Wiped with the rest of the state on a replay glance. */
   overtakes: OvertakesState;
 
+  // ── Pit-cycle gains (issue #943) ────────────────────────────────────────
+  /** See {@link PitCycleState}. Wiped with the rest of the state on a replay glance. */
+  pitCycle: PitCycleState;
+
   // ── Track length (issue #574) ───────────────────────────────────────────
   /** See {@link TrackLengthState}. Wiped with the rest of the state on a replay glance. */
   trackLength: TrackLengthState;
@@ -3414,6 +3479,8 @@ export function createInitialState(): TranslatorState {
     damageHeldSawBurst: false,
 
     overtakes: createOvertakesState(),
+
+    pitCycle: createPitCycleState(),
 
     trackLength: createTrackLengthState(),
 

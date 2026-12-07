@@ -4684,9 +4684,16 @@ function handleOrderSteps(
   // classifier), the order's source (a grid tick arms the race-start seed)
   // and the start-grid view (the slot that seed reads). The pit-stop hold
   // above (issue #1756) puts it on its pit-road path for the whole window.
-  steps.live("diffOvertakes", pending, () =>
+  //
+  // Pit cycles (issue #943): the pit-place tracker's view above gives each
+  // crossing of the player its cause, and the learned pit-lane landmarks say
+  // when the player is past the pits, read only while a burst is open. The
+  // diff returns the crossings a confirmation consumed, valid for this tick;
+  // nothing reads them until #942's diff takes them from here.
+  steps.live("diffOvertakes", pending, () => {
     diffOvertakes(
       self.state.overtakes,
+      self.state.pitCycle,
       telemetry,
       playerCarIdx,
       isRaceSession,
@@ -4702,9 +4709,11 @@ function handleOrderSteps(
         orderSource,
         startGrid,
         heldForPitStop,
+        carPitPlaces,
+        readPitLaneLandmarks: () => resolvePitLaneLandmarks(self.pitLaneLearner),
       },
-    ),
-  );
+    );
+  });
   // The race start settled (issue #1924, epic #623): once the player has
   // driven `START_SETTLED_LAP_FRACTION` of a lap since the green, in the car
   // and off pit road, `position.startSettled` counts the places made against

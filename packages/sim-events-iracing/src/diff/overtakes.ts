@@ -122,12 +122,43 @@
  * crossed, never one held car still ahead. In a multi-class race #950's class
  * screen (`classScreenMiss`) leaves other-class cars out; the pace car is left
  * out by its index in every race.
+ *
+ * **Pit cycles (issue #943).** Every car that crosses the player in the order
+ * gets a cause from `classifyCrossing` (`diff/crossing-cause.ts`): `pit`,
+ * `retirement` or `racing`. A pending gain or loss collects the crossings in
+ * its direction from the tick it opens (the `pitCycle` slice), and the
+ * confirmation is decided from them:
+ *
+ *   - A gain with a `pit` crossing and no `racing` one is a **pit-cycle
+ *     gain**: no `overtake.completed`. The first opens a **burst**, which
+ *     nets the places of every pit-cycle gain and loss until the player is
+ *     past the pit lane, and then publishes one `position.pittedCarsPassed`
+ *     when the net is at least one place ({@link closeBurstWhenDue}). A
+ *     pit-cycle gain back to the last announced position opens no burst
+ *     (#597).
+ *   - A gain with any `racing` crossing, or with none recorded, is published
+ *     as before.
+ *   - A loss whose every crossing is a `pit` one, or a car counted into a
+ *     pit-cycle gain less than {@link PIT_CYCLE_RECROSS_MS} before it
+ *     crossed back, is a **pit-cycle loss**: no `overtake.lost`, and its
+ *     places come off an open burst.
+ *
+ * `lastCalledPosition` moves only on a publish, the burst's included. Pit
+ * road, a caution, the time before the green and every reset drop the
+ * collected crossings and the burst silently. The diff returns the crossings
+ * a confirmation on this tick consumed, for #942. A pending change opens on a
+ * tick only when none in its direction confirmed on it: the confirmation has
+ * already carried that tick's places, and a second pending for them would
+ * count them into the burst twice. Decision record:
+ * `docs/superpowers/specs/2026-11-22-issue-943-pitted-car-gains.md`.
  */
 import type { SimEventName } from "@iracedeck/event-bus";
 import { Flags, hasFlag, isPreGreen, resolveClassNeighbors, type TelemetryData } from "@iracedeck/iracing-sdk";
 
 import type { CanonicalOrderSource } from "../race-order.js";
-import { createOvertakesState, type OvertakesState } from "../state.js";
+import { createOvertakesState, type OvertakesState, type PitCycleState } from "../state.js";
+import type { CarPitPlaceTick } from "./car-pit-place.js";
+import { type ConsumedCrossing, type Crossing, detectCrossings } from "./crossing-cause.js";
 import { classScreenMiss, playerLiveStanding, starterOrder, startingSlot } from "./standings.js";
 import type { StartGridView } from "./start-grid.js";
 import type { EmitFn } from "./types.js";
@@ -149,8 +180,44 @@ export const OVERTAKE_MAX_JUMP = 3;
  */
 export const OVERTAKE_MIN_GAP_M = 10;
 
+/**
+ * How long after a car was counted into a pit-cycle gain its crossing back
+ * past the player is still part of the pit cycle (issue #943): the car passed
+ * in the exit lane at the pit speed limit, coming back past on fresh tires.
+ */
+export const PIT_CYCLE_RECROSS_MS = 15_000;
+/**
+ * Without learned pit-lane landmarks, how long after its last pit-cycle gain a
+ * burst closes (issue #943). Ten seconds covers the far ends of a long pit
+ * lane at racing speed.
+ */
+export const PIT_CYCLE_QUIET_MS = 10_000;
+/** A burst closes this long after it opened, whatever else holds (issue #943), so none stays open indefinitely. */
+export const PIT_CYCLE_MAX_OPEN_MS = 60_000;
+
 /** The events {@link diffOvertakes} emits (issue #1499): its emitter's type, and its row in `TICK_ORDER`. */
-export const OVERTAKES_EVENTS = ["overtake.completed", "overtake.lost"] as const satisfies readonly SimEventName[];
+export const OVERTAKES_EVENTS = [
+  "overtake.completed",
+  "overtake.lost",
+  "position.pittedCarsPassed",
+] as const satisfies readonly SimEventName[];
+
+/** One learned pit-lane landmark as the burst reads it: where it is, and whether it predates a track rebuild. */
+export type PitCycleLandmark = { readonly pct: number; readonly source: "current" | "previous" };
+
+/**
+ * The two pit-lane landmarks whose forward span holds every pitted car the
+ * player can pass (issue #943): a remote car reads `AproachingPits` or
+ * `InPitStall` only from `approachStart` to `blendEnd`. The learner's whole
+ * answer (`resolvePitLaneLandmarks`) fits this shape.
+ */
+export type PitCycleLandmarks = {
+  readonly approachStart: PitCycleLandmark | null;
+  readonly blendEnd: PitCycleLandmark | null;
+};
+
+/** No crossing consumed: what {@link diffOvertakes} returns on a tick without a confirmation. Shared and frozen. */
+const NO_CROSSINGS: readonly ConsumedCrossing[] = Object.freeze([]);
 
 /** What {@link diffOvertakes} reads besides its slice and the tick: other families' facts, as values (issue #1758). */
 export type OvertakeTickValues = {
@@ -181,18 +248,35 @@ export type OvertakeTickValues = {
    * overtake, and the first tick after it seeds silently.
    */
   heldForPitStop: boolean;
+  /**
+   * The pit-place tracker's view this tick (`stepCarPitPlaces`,
+   * `diff/car-pit-place.ts`), read by the crossing classifier (issue #943);
+   * `null` on the tracker's seed tick and when it threw, and no crossing is a
+   * pit crossing then. Valid for this tick only.
+   */
+  carPitPlaces: CarPitPlaceTick | null;
+  /**
+   * Reads the learned pit-lane landmarks (issue #943): `null` when the track
+   * has none, a `null` member when that landmark is not learned. Called only
+   * on a tick a burst is open and could close, as the traffic pit-exit
+   * detector reads its own.
+   */
+  readPitLaneLandmarks: () => PitCycleLandmarks | null;
 };
 
 /**
  * Detect a held position gain or loss and publish it.
  *
  * @param slice - The diff's own state, the `overtakes` slice
+ * @param pitCycle - Its pit-cycle state (issue #943), the `pitCycle` slice: dropped wherever `slice` is reset or silently rolled
  * @param isMultiClass - Whether the race has more than one class: `true` detects in class space, `false` or `null` overall
  * @param trackLengthMeters - The track length (the `trackLength` slice's), `null` when unknown: the gap gate then lets the emission through
  * @param positions - The tick's canonical order (`race-positions.md`), frozen and shared: never written, kept as `previousOrder`
+ * @returns The crossings a confirmation on this tick was decided from, with direction and cause; empty on a tick with no confirmation. Valid for this tick only
  */
 export function diffOvertakes(
   slice: OvertakesState,
+  pitCycle: PitCycleState,
   telemetry: TelemetryData,
   playerCarIdx: number,
   isRaceSession: boolean,
@@ -202,13 +286,18 @@ export function diffOvertakes(
   emit: EmitFn<(typeof OVERTAKES_EVENTS)[number]>,
   positions: readonly number[],
   values: OvertakeTickValues,
-): void {
+): readonly ConsumedCrossing[] {
   const onPitRoad = telemetry.OnPitRoad ?? false;
 
   if (!isRaceSession || onPitRoad || values.heldForPitStop) {
     if (slice.initialized || slice.gridSeedArmed) resetOvertakeState(slice);
 
-    return;
+    // The collected crossings and an open burst go with the reset itself
+    // (issue #943, decision 4), on every tick of this branch: whatever sends
+    // a tick here drops them, with no test of its own.
+    dropPitCycle(pitCycle);
+
+    return NO_CROSSINGS;
   }
 
   const sessionFlags = telemetry.SessionFlags ?? 0;
@@ -235,9 +324,9 @@ export function diffOvertakes(
   const overallPos = playerCarIdx >= 0 ? positions[playerCarIdx] : -1;
 
   if (overallPos === undefined || overallPos <= 0) {
-    standDownUnplaced(slice, underCaution, preGreen, false, values.orderSource);
+    standDownUnplaced(slice, pitCycle, underCaution, preGreen, false, values.orderSource);
 
-    return;
+    return NO_CROSSINGS;
   }
 
   const carClasses = telemetry.CarIdxClass as number[] | undefined;
@@ -251,9 +340,9 @@ export function diffOvertakes(
   const currentPos = live.effective;
 
   if (currentPos <= 0) {
-    standDownUnplaced(slice, underCaution, preGreen, true, values.orderSource);
+    standDownUnplaced(slice, pitCycle, underCaution, preGreen, true, values.orderSource);
 
-    return;
+    return NO_CROSSINGS;
   }
 
   // The payload's class fields, in every race: the same projection of the
@@ -264,7 +353,10 @@ export function diffOvertakes(
   // pending change or a called position from one space must never be compared
   // against the other. The seed below then runs on this tick, from the live
   // position.
-  if (slice.initialized && slice.classSpace !== classSpace) resetOvertakeState(slice);
+  if (slice.initialized && slice.classSpace !== classSpace) {
+    resetOvertakeState(slice);
+    dropPitCycle(pitCycle);
+  }
 
   if (underCaution || preGreen) {
     // Suppress + silently roll every baseline while the field is shuffling and
@@ -300,8 +392,11 @@ export function diffOvertakes(
     slice.pendingLossPos = -1;
     slice.pendingGainFromRetirement = false;
     slice.previousOrder = positions;
+    // Nothing is counted under a caution or before the green (issue #943,
+    // decision 4): the crossings and an open burst go silently.
+    dropPitCycle(pitCycle);
 
-    return;
+    return NO_CROSSINGS;
   }
 
   if (!slice.initialized) {
@@ -335,7 +430,7 @@ export function diffOvertakes(
     slice.classSpace = classSpace;
     slice.initialized = true;
 
-    return;
+    return NO_CROSSINGS;
   }
 
   const fromRetirement = (): boolean =>
@@ -359,6 +454,28 @@ export function diffOvertakes(
   // anchor is also flagged.
   if (slice.pendingGainPos > 0 && fromRetirement()) slice.pendingGainFromRetirement = true;
 
+  // Crossings (issue #943): every car that crossed the player since the last
+  // tick the diff completed, each with its cause. An open pending change
+  // takes the ones in its direction before it is judged below, so a gain that
+  // deepens on its confirmation tick is decided with that tick's crossings.
+  pruneRecentMembers(pitCycle, now);
+
+  const crossings = detectCrossings(
+    slice.previousOrder,
+    positions,
+    playerCarIdx,
+    { paceCarIdx: values.paceCarIdx, carClasses, isMultiClass: classSpace },
+    values,
+  );
+
+  if (slice.pendingGainPos > 0) collectGained(pitCycle, crossings);
+
+  if (slice.pendingLossPos > 0) collectLost(pitCycle, crossings);
+
+  let consumed: readonly ConsumedCrossing[] = NO_CROSSINGS;
+  let gainConfirmed = false;
+  let lossConfirmed = false;
+
   // ── Confirm pending GAIN ──────────────────────────────────────────────
   if (slice.pendingGainPos > 0) {
     if (currentPos <= slice.pendingGainPos) {
@@ -375,7 +492,32 @@ export function diffOvertakes(
           // intermediate P9 never sustained long enough to be announced. Clear
           // the pending without emitting so a round-trip back to the called
           // position speaks neither a gain nor a loss.
-          if (currentPos !== slice.lastCalledPosition) {
+          //
+          // The gain is decided from its own crossings (issue #943): with a
+          // pit crossing and no racing one it is a pit-cycle gain, which is
+          // counted into the burst and never published as a pass. A
+          // retirement crossing rides along. With a burst open it counts
+          // whatever the position, as the pit-cycle losses do; the one that
+          // would open a burst obeys the round-trip rule first.
+          const gained = pitCycle.pendingGainCrossings;
+
+          if (isPitCycleGain(gained)) {
+            if (pitCycle.burst !== null || currentPos !== slice.lastCalledPosition) {
+              const previousEffective = classSpace ? slice.pendingGainPrevClassPos : slice.pendingGainPrevPos;
+
+              pitCycle.burst ??= {
+                openedAt: now,
+                lastGainAt: now,
+                places: 0,
+                previousPosition: slice.pendingGainPrevPos,
+                previousClassPosition: slice.pendingGainPrevClassPos,
+              };
+              pitCycle.burst.places += previousEffective - currentPos;
+              pitCycle.burst.lastGainAt = now;
+
+              for (const crossing of gained) rememberMember(pitCycle, crossing.carIdx, now);
+            }
+          } else if (currentPos !== slice.lastCalledPosition) {
             const data: {
               carIdx: number;
               sustained: number;
@@ -414,10 +556,11 @@ export function diffOvertakes(
             slice.lastConfirmedCarIdx = carBehindIdx;
           }
 
-          slice.pendingGainPos = -1;
-          slice.pendingGainPrevPos = 0;
-          slice.pendingGainPrevClassPos = 0;
-          slice.pendingGainFromRetirement = false;
+          // The pending closes: its crossings are consumed, and handed on as
+          // this tick's value.
+          consumed = gained.slice();
+          gainConfirmed = true;
+          clearPendingGain(slice, pitCycle);
         }
         // Gap still too small — hold the pending state, re-check next tick.
       }
@@ -433,11 +576,8 @@ export function diffOvertakes(
         slice.pendingGainPos = currentPos;
       }
     } else {
-      // Player gave the spot back — drop the pending gain.
-      slice.pendingGainPos = -1;
-      slice.pendingGainPrevPos = 0;
-      slice.pendingGainPrevClassPos = 0;
-      slice.pendingGainFromRetirement = false;
+      // Player gave the spot back — drop the pending gain, its crossings with it.
+      clearPendingGain(slice, pitCycle);
     }
   }
 
@@ -454,7 +594,20 @@ export function diffOvertakes(
           // Round-trip suppression (issue #597) — mirror of the gain side: a
           // loss back to the last announced position is a no-op since the last
           // callout, so suppress it.
-          if (currentPos !== slice.lastCalledPosition) {
+          //
+          // A pit-cycle loss (issue #943): every crossing in it is a car in
+          // the pit lane getting past, or a car just counted into a pit-cycle
+          // gain coming back past. Never published; its places come off an
+          // open burst.
+          const lost = pitCycle.pendingLossCrossings;
+
+          if (isPitCycleLoss(lost)) {
+            if (pitCycle.burst !== null) {
+              const previousEffective = classSpace ? slice.pendingLossPrevClassPos : slice.pendingLossPrevPos;
+
+              pitCycle.burst.places -= currentPos - previousEffective;
+            }
+          } else if (currentPos !== slice.lastCalledPosition) {
             const data: {
               carIdx: number;
               sustained: number;
@@ -484,9 +637,9 @@ export function diffOvertakes(
             slice.lastCalledPosition = currentPos;
           }
 
-          slice.pendingLossPos = -1;
-          slice.pendingLossPrevPos = 0;
-          slice.pendingLossPrevClassPos = 0;
+          consumed = consumed.concat(lost.map(({ carIdx, direction, cause }) => ({ carIdx, direction, cause })));
+          lossConfirmed = true;
+          clearPendingLoss(slice, pitCycle);
         }
         // Gap still too small — hold the pending state, re-check next tick.
       }
@@ -500,10 +653,8 @@ export function diffOvertakes(
         slice.pendingLossPos = currentPos;
       }
     } else {
-      // Player won the spot back — drop the pending loss.
-      slice.pendingLossPos = -1;
-      slice.pendingLossPrevPos = 0;
-      slice.pendingLossPrevClassPos = 0;
+      // Player won the spot back — drop the pending loss, its crossings with it.
+      clearPendingLoss(slice, pitCycle);
     }
   }
 
@@ -513,7 +664,10 @@ export function diffOvertakes(
   // spaces.
   const lastEffective = classSpace ? slice.lastClassPosition : slice.lastPosition;
 
-  if (lastEffective > 0 && currentPos < lastEffective && slice.pendingGainPos < 0) {
+  // Not on a tick a gain confirmed (issue #943): the confirmation carried
+  // this tick's places and consumed its crossings, and a second pending for
+  // the same places would count them again. The loss side mirrors it.
+  if (lastEffective > 0 && currentPos < lastEffective && slice.pendingGainPos < 0 && !gainConfirmed) {
     const jump = lastEffective - currentPos;
 
     if (jump <= OVERTAKE_MAX_JUMP) {
@@ -525,11 +679,13 @@ export function diffOvertakes(
       // their class held at its anchor, or one released from a tow this tick
       // (#697)? Latched true on later held ticks too.
       slice.pendingGainFromRetirement = fromRetirement();
+      pitCycle.pendingGainCrossings.length = 0;
+      collectGained(pitCycle, crossings);
     }
   }
 
   // ── Detect NEW loss ───────────────────────────────────────────────────
-  if (lastEffective > 0 && currentPos > lastEffective && slice.pendingLossPos < 0) {
+  if (lastEffective > 0 && currentPos > lastEffective && slice.pendingLossPos < 0 && !lossConfirmed) {
     const jump = currentPos - lastEffective;
 
     if (jump <= OVERTAKE_MAX_JUMP) {
@@ -537,7 +693,29 @@ export function diffOvertakes(
       slice.pendingLossTime = now;
       slice.pendingLossPrevPos = slice.lastPosition;
       slice.pendingLossPrevClassPos = slice.lastClassPosition;
+      pitCycle.pendingLossCrossings.length = 0;
+      collectLost(pitCycle, crossings);
     }
+  }
+
+  // ── Close the burst ───────────────────────────────────────────────────
+  if (pitCycle.burst !== null) {
+    closeBurstWhenDue(
+      slice,
+      pitCycle,
+      pitCycle.burst,
+      telemetry,
+      playerCarIdx,
+      now,
+      values.readPitLaneLandmarks,
+      emit,
+      {
+        overallPos,
+        classPos,
+        currentPos,
+        isMultiClass,
+      },
+    );
   }
 
   // The baselines, written last (#1559): this tick's positions, and the order
@@ -545,6 +723,213 @@ export function diffOvertakes(
   slice.lastPosition = overallPos;
   slice.lastClassPosition = classPos;
   slice.previousOrder = positions;
+
+  return consumed;
+}
+
+/** A confirmed gain with a pit crossing and no racing one (issue #943, decision 2); a retirement crossing rides along. */
+function isPitCycleGain(gained: readonly Crossing[]): boolean {
+  let pit = false;
+
+  for (const crossing of gained) {
+    if (crossing.cause === "racing") return false;
+
+    if (crossing.cause === "pit") pit = true;
+  }
+
+  return pit;
+}
+
+/**
+ * A confirmed loss whose every crossing is a car in the pit lane, or a car
+ * counted into a pit-cycle gain shortly before it crossed back (issue #943,
+ * decision 2). A loss with no crossing recorded is never one, so a gap in the
+ * record falls back to `overtake.lost`.
+ */
+function isPitCycleLoss(lost: PitCycleState["pendingLossCrossings"]): boolean {
+  return lost.length > 0 && lost.every((crossing) => crossing.cause === "pit" || crossing.recross);
+}
+
+/**
+ * Add this tick's gained crossings to the pending gain's list. A car already
+ * in it is not added again, so a tick the diff runs twice against one
+ * baseline (a throw before the baselines were written, #1559) collects each
+ * crossing once; a later racing crossing of the same car replaces a milder
+ * cause, since one racing crossing makes the gain a pass.
+ */
+function collectGained(pitCycle: PitCycleState, crossings: readonly Crossing[]): void {
+  for (const crossing of crossings) {
+    if (crossing.direction !== "gained") continue;
+
+    const at = pitCycle.pendingGainCrossings.findIndex((held) => held.carIdx === crossing.carIdx);
+
+    if (at < 0) pitCycle.pendingGainCrossings.push(crossing);
+    else if (crossing.cause === "racing") pitCycle.pendingGainCrossings[at] = crossing;
+  }
+}
+
+/**
+ * Add this tick's lost crossings to the pending loss's list, the mirror of
+ * {@link collectGained}. Whether a crossing is a re-cross is decided here, on
+ * the tick of the crossing: the car was counted into a pit-cycle gain less
+ * than {@link PIT_CYCLE_RECROSS_MS} ago ({@link pruneRecentMembers} has
+ * already dropped the older ones on this tick).
+ */
+function collectLost(pitCycle: PitCycleState, crossings: readonly Crossing[]): void {
+  for (const crossing of crossings) {
+    if (crossing.direction !== "lost") continue;
+
+    const recross = pitCycle.recentMembers.some((member) => member.carIdx === crossing.carIdx);
+    const at = pitCycle.pendingLossCrossings.findIndex((held) => held.carIdx === crossing.carIdx);
+
+    if (at < 0) pitCycle.pendingLossCrossings.push({ ...crossing, recross });
+    else if (crossing.cause === "racing" && !recross) pitCycle.pendingLossCrossings[at] = { ...crossing, recross };
+  }
+}
+
+/** Record a car counted into a pit-cycle gain at `now`, for the re-cross rule; one entry per car, the latest. */
+function rememberMember(pitCycle: PitCycleState, carIdx: number, now: number): void {
+  const member = pitCycle.recentMembers.find((held) => held.carIdx === carIdx);
+
+  if (member) member.time = now;
+  else pitCycle.recentMembers.push({ carIdx, time: now });
+}
+
+/** Drop the members counted {@link PIT_CYCLE_RECROSS_MS} or longer ago, in place. */
+function pruneRecentMembers(pitCycle: PitCycleState, now: number): void {
+  const members = pitCycle.recentMembers;
+
+  if (members.length === 0) return;
+
+  let kept = 0;
+
+  for (const member of members) {
+    if (now - member.time < PIT_CYCLE_RECROSS_MS) members[kept++] = member;
+  }
+
+  members.length = kept;
+}
+
+/** Close the pending gain, with its crossing list. */
+function clearPendingGain(slice: OvertakesState, pitCycle: PitCycleState): void {
+  slice.pendingGainPos = -1;
+  slice.pendingGainPrevPos = 0;
+  slice.pendingGainPrevClassPos = 0;
+  slice.pendingGainFromRetirement = false;
+  pitCycle.pendingGainCrossings.length = 0;
+}
+
+/** Close the pending loss, with its crossing list. */
+function clearPendingLoss(slice: OvertakesState, pitCycle: PitCycleState): void {
+  slice.pendingLossPos = -1;
+  slice.pendingLossPrevPos = 0;
+  slice.pendingLossPrevClassPos = 0;
+  pitCycle.pendingLossCrossings.length = 0;
+}
+
+/**
+ * Drop everything the pit cycle holds, in place and silently (issue #943,
+ * decision 4): the pending crossing lists, the recent members and an open
+ * burst. Nothing is published for a dropped burst.
+ */
+function dropPitCycle(pitCycle: PitCycleState): void {
+  pitCycle.pendingGainCrossings.length = 0;
+  pitCycle.pendingLossCrossings.length = 0;
+  pitCycle.recentMembers.length = 0;
+  pitCycle.burst = null;
+}
+
+/**
+ * Close the open burst once the player is past the pits (issue #943, decision
+ * 3), and publish it when it netted at least one place.
+ *
+ * It closes {@link PIT_CYCLE_MAX_OPEN_MS} after it opened whatever else holds.
+ * Before that it stays open while a pending gain is open (the gain may still
+ * join it), and then closes on the first tick that:
+ *
+ * - with both landmarks learned under the track's current geometry, the
+ *   player's `CarIdxLapDistPct` lies outside the forward span from
+ *   `approachStart` to `blendEnd`: every pitted car the player can pass sits
+ *   inside it. A landmark kept from before a track rebuild (`source:
+ *   "previous"`) does not count;
+ * - without that pair, {@link PIT_CYCLE_QUIET_MS} have passed since the
+ *   burst's last pit-cycle gain.
+ *
+ * `position.pittedCarsPassed` is the burst's one publish, and moves
+ * `lastCalledPosition` to the position it closes at (#597). A burst that
+ * netted nothing closes silently and moves nothing.
+ */
+function closeBurstWhenDue(
+  slice: OvertakesState,
+  pitCycle: PitCycleState,
+  burst: NonNullable<PitCycleState["burst"]>,
+  telemetry: TelemetryData,
+  playerCarIdx: number,
+  now: number,
+  readPitLaneLandmarks: () => PitCycleLandmarks | null,
+  emit: EmitFn<(typeof OVERTAKES_EVENTS)[number]>,
+  live: { overallPos: number; classPos: number; currentPos: number; isMultiClass: boolean | null },
+): void {
+  if (now - burst.openedAt < PIT_CYCLE_MAX_OPEN_MS) {
+    if (slice.pendingGainPos > 0) return;
+
+    const span = usablePitLaneSpan(readPitLaneLandmarks());
+
+    if (span === null) {
+      if (now - burst.lastGainAt < PIT_CYCLE_QUIET_MS) return;
+    } else {
+      const playerPct = (telemetry.CarIdxLapDistPct as readonly unknown[] | undefined)?.[playerCarIdx];
+
+      if (typeof playerPct !== "number" || !(playerPct >= 0) || inForwardSpan(playerPct, span)) return;
+    }
+  }
+
+  pitCycle.burst = null;
+
+  if (burst.places < 1) return;
+
+  const data: {
+    places: number;
+    previousPosition: number;
+    position: number;
+    previousClassPosition?: number;
+    classPosition?: number;
+    isMultiClass?: boolean;
+  } = { places: burst.places, previousPosition: burst.previousPosition, position: live.overallPos };
+
+  if (burst.previousClassPosition > 0) data.previousClassPosition = burst.previousClassPosition;
+
+  if (live.classPos > 0) data.classPosition = live.classPos;
+
+  if (live.isMultiClass !== null) data.isMultiClass = live.isMultiClass;
+
+  emit({ event: "position.pittedCarsPassed", data });
+
+  slice.lastCalledPosition = live.currentPos;
+}
+
+/** The forward span from `approachStart` to `blendEnd`, as lap fractions; `null` unless both are learned under the current geometry. */
+function usablePitLaneSpan(landmarks: PitCycleLandmarks | null): { start: number; end: number } | null {
+  const approachStart = landmarks?.approachStart ?? null;
+  const blendEnd = landmarks?.blendEnd ?? null;
+
+  if (approachStart === null || blendEnd === null) return null;
+
+  if (approachStart.source === "previous" || blendEnd.source === "previous") return null;
+
+  if (!Number.isFinite(approachStart.pct) || !Number.isFinite(blendEnd.pct)) return null;
+
+  return { start: approachStart.pct, end: blendEnd.pct };
+}
+
+/** Whether `pct` lies on the forward stretch from `span.start` to `span.end`, the ends included, across start/finish. */
+function inForwardSpan(pct: number, span: { start: number; end: number }): boolean {
+  return forwardFraction(span.start, pct) <= forwardFraction(span.start, span.end);
+}
+
+/** The lap fraction driven forward from `from` to `to`, in [0, 1). */
+function forwardFraction(from: number, to: number): number {
+  return (((to - from) % 1) + 1) % 1;
 }
 
 /**
@@ -635,17 +1020,19 @@ function isRetirementGain(
  * gates silence it does what the caution branch would have done, as far as
  * the tick allows:
  *
- * - **A caution after the green** resets the slice: the pending changes and
+ * - **A caution after the green** resets the slice and drops the pit cycle
+ *   (issue #943): the pending changes and
  *   the race-start seed go, and the next tick that places the player on a
  *   green flag seeds live, silently. A baseline kept from before the caution
  *   would otherwise measure the field's shuffle under it as a pass or a loss.
- * - **Before the green** it drops the pending changes, and decides the
+ * - **Before the green** it drops the pending changes and the pit cycle, and decides the
  *   race-start seed afresh as every pre-green tick does: a grid tick still
  *   arms it when the order ranks the player (`ranked`), since the seed reads
  *   the starting slot, not this tick's class; any other tick disarms it.
  */
 function standDownUnplaced(
   slice: OvertakesState,
+  pitCycle: PitCycleState,
   underCaution: boolean,
   preGreen: boolean,
   ranked: boolean,
@@ -657,8 +1044,10 @@ function standDownUnplaced(
     slice.pendingGainFromRetirement = false;
 
     slice.gridSeedArmed = ranked && orderSource === "grid";
+    dropPitCycle(pitCycle);
   } else if (underCaution) {
     resetOvertakeState(slice);
+    dropPitCycle(pitCycle);
   }
 }
 

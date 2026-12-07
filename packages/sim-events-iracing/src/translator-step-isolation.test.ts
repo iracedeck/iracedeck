@@ -24,10 +24,12 @@ import type { ILogger } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type LeaderFinish, UNKNOWN_LEADER_FINISH } from "./leader-finish.js";
+import { createPitCycleState } from "./state.js";
 import { CONTROLLER_TICK_ORDER, REPLAY_RECORDER_ORDER, type TickStage } from "./tick-order.js";
 import type { UnitRunner } from "./tick-steps.js";
 import {
   _resetSimEventsIracing,
+  getPitLaneLandmarks,
   initializeSimEventsIracing,
   onTranslatorTick,
   readSimState,
@@ -127,7 +129,7 @@ vi.mock("./diff/opponent-flags.js", async (io) => harness.spy(await io(), { diff
 vi.mock("./diff/leader-white.js", async (io) => harness.spy(await io(), { diffLeaderWhite: 7 }));
 vi.mock("./diff/start-grid.js", async (io) => harness.spy(await io(), { stepStartGrid: null }));
 vi.mock("./diff/pit-stop-position.js", async (io) => harness.spy(await io(), { diffPitStopPosition: 10 }));
-vi.mock("./diff/overtakes.js", async (io) => harness.spy(await io(), { diffOvertakes: 7 }));
+vi.mock("./diff/overtakes.js", async (io) => harness.spy(await io(), { diffOvertakes: 8 }));
 vi.mock("./diff/start-settled.js", async (io) => harness.spy(await io(), { diffStartSettled: 7 }));
 vi.mock("./diff/car-progress.js", async (io) => harness.spy(await io(), { stepCarProgress: null }));
 vi.mock("./diff/gaps.js", async (io) => harness.spy(await io(), { diffGaps: 7 }));
@@ -598,7 +600,7 @@ describe("decision 3: a value that throws takes its last value this session", ()
   const faultyDrivers = (): unknown[] => [...(raceSessionInfo().DriverInfo as { Drivers: unknown[] }).Drivers, null];
   const multiClassSeen = (): unknown[] => [
     argsOf("diffLaps")?.[3],
-    argsOf("diffOvertakes")?.[4],
+    argsOf("diffOvertakes")?.[5],
     argsOf("diffOpponentPit")?.[8],
     argsOf("diffOpponentFlags")?.[8],
     argsOf("diffFastestLap")?.[6],
@@ -644,7 +646,7 @@ describe("decision 3: a value that throws takes its last value this session", ()
     try {
       live();
       live();
-      expect(argsOf("diffOvertakes")?.[4]).toBe(true);
+      expect(argsOf("diffOvertakes")?.[5]).toBe(true);
 
       // A session change.
       controller.setSessionInfo(raceSessionInfo());
@@ -654,7 +656,7 @@ describe("decision 3: a value that throws takes its last value this session", ()
         SessionInfo: { Sessions: [{ SessionNum: 1, SessionType: "Race" }] },
       });
       runTick(telemetry({ SessionNum: 1 }));
-      expect(argsOf("diffOvertakes")?.[4]).toBeNull();
+      expect(argsOf("diffOvertakes")?.[5]).toBeNull();
 
       // A disconnect, after a good tick of the new session.
       controller.setSessionInfo({
@@ -662,14 +664,14 @@ describe("decision 3: a value that throws takes its last value this session", ()
         SessionInfo: { Sessions: [{ SessionNum: 1, SessionType: "Race" }] },
       });
       runTick(telemetry({ SessionNum: 1 }));
-      expect(argsOf("diffOvertakes")?.[4]).toBe(true);
+      expect(argsOf("diffOvertakes")?.[5]).toBe(true);
       controller.tick(null, false);
       controller.setSessionInfo({
         ...raceSessionInfo(faultyDrivers()),
         SessionInfo: { Sessions: [{ SessionNum: 1, SessionType: "Race" }] },
       });
       runTick(telemetry({ SessionNum: 1 }));
-      expect(argsOf("diffOvertakes")?.[4]).toBeNull();
+      expect(argsOf("diffOvertakes")?.[5]).toBeNull();
     } finally {
       vi.useRealTimers();
     }
@@ -750,7 +752,7 @@ describe("decision 3: a value that throws takes its last value this session", ()
         CarIdxTrackSurface: [TrkLoc.OnTrack, TrkLoc.OnTrack],
       } as Partial<TelemetryData>);
     const valuesOf = (): { orderSource: string; startGrid: unknown } =>
-      argsOf("diffOvertakes")?.[9] as { orderSource: string; startGrid: unknown };
+      argsOf("diffOvertakes")?.[10] as { orderSource: string; startGrid: unknown };
 
     start({}, info);
     runTick(grid());
@@ -794,7 +796,7 @@ describe("decision 3: a value that throws takes its last value this session", ()
   });
 
   it("hands diffOvertakes the hold diffPitStopPosition returned, and false when it threw (#1756)", () => {
-    const heldOf = (): unknown => (argsOf("diffOvertakes")?.[9] as { heldForPitStop: unknown }).heldForPitStop;
+    const heldOf = (): unknown => (argsOf("diffOvertakes")?.[10] as { heldForPitStop: unknown }).heldForPitStop;
 
     start();
     runTick();
@@ -842,6 +844,34 @@ describe("decision 3: a value that throws takes its last value this session", ()
 
     expect(args?.[4]).toBe(snapshot.raw.state.positionFrozen);
     expect(args?.[5]).toBe(info);
+  });
+
+  it("hands diffOvertakes the pitCycle slice, the tick's pit-place view and a landmark reader, and no view when the tracker throws (#943)", () => {
+    const field = (): TelemetryData =>
+      telemetry({
+        CarIdxLapCompleted: [3, 3],
+        CarIdxLapDistPct: [0.5, 0.6],
+        CarIdxTrackSurface: [TrkLoc.OnTrack, TrkLoc.InPitStall],
+      } as Partial<TelemetryData>);
+    const valuesOf = (): { carPitPlaces: unknown; readPitLaneLandmarks: () => unknown } =>
+      argsOf("diffOvertakes")?.[10] as { carPitPlaces: unknown; readPitLaneLandmarks: () => unknown };
+
+    start();
+    runTick(field()); // the tracker's seed tick: no view
+    expect(valuesOf().carPitPlaces).toBeNull();
+
+    runTick(field());
+    // The same view the opponent-pit diff was handed on this tick.
+    expect(valuesOf().carPitPlaces).toMatchObject({ current: ["circuit", "stall"] });
+    expect(valuesOf().carPitPlaces).toBe(argsOf("diffOpponentPit")?.[1]);
+    expect(argsOf("diffOvertakes")?.[1]).toEqual(createPitCycleState());
+    // The reader answers what `getPitLaneLandmarks()` answers: the learner's landmarks.
+    expect(valuesOf().readPitLaneLandmarks()).toEqual(getPitLaneLandmarks());
+
+    harness.control.throwing.set("stepCarPitPlaces", TRANSLATOR_ID);
+    runTick(field());
+
+    expect(valuesOf().carPitPlaces).toBeNull();
   });
 
   it("hands diffSectorTimes what the two steps before it returned, and nothing of a step that threw (#1572)", () => {
