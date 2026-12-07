@@ -87,7 +87,7 @@ describe("the harness's Race Engineer wiring", () => {
     const controller = new MockSDKController({ onSubscriberError: "rethrow" });
 
     controller.setConnected(true);
-    initializeSimEventsIracing(bus, controller, silentLogger);
+    initializeSimEventsIracing(bus, controller, silentLogger, { onStepError: "rethrow" });
 
     controller.mutateTelemetry({ IsOnTrack: true, OnPitRoad: false, PlayerTrackSurface: TrkLoc.OnTrack });
     controller.tickOnce();
