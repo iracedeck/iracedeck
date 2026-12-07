@@ -126,7 +126,9 @@ Its before and after fields use the catalog's existing names, `previousPosition`
  * net number of places gained since the grid, counted only against cars of the
  * player's class that took the start from the grid (in the world, on the
  * racing surface, on the last tick before the green); negative for places
- * lost. Race sessions with a qualifying grid only.
+ * lost. Published only for a start whose starting grid the emitting
+ * translator knows (iRacing's: a `Race` session with a qualifying grid, so
+ * heat and consolation races are silent).
  *
  * For this event `previousPosition` / `previousClassPosition` are the
  * player's starting slots counted among the starters, never a previous live
