@@ -209,7 +209,7 @@ Epic #1923 moves `isPitLaneSurface`, the shared surface tracker and opponent-pit
 
 ### 9. Opt-in
 
-`OVERTAKE_CALLOUTS` in `@iracedeck/callout-settings` gains `pittedCars: { key: "calloutEnabledOvertakePittedCars", label: "Gained on cars in the pits" }`, with no `default`, since new Race Engineer functionality ships on. `SCENARIO_ID_TO_OVERTAKE_ID` maps the contract to it, and `OVERTAKE_SCENARIO_IDS` lists it.
+`OVERTAKE_CALLOUTS` in `@iracedeck/callout-settings` gains `"pitted-cars": { key: "calloutEnabledOvertakePittedCars", label: "Gained on cars in the pits" }`, with no `default`, since new Race Engineer functionality ships on. `SCENARIO_ID_TO_OVERTAKE_ID` maps the contract to it, and `OVERTAKE_SCENARIO_IDS` lists it.
 
 With the opt-in off, a pit-cycle gain is silent. The translator withholds `overtake.completed` whatever the audio settings, so the gain is never announced as a pass, which is the ruling.
 
