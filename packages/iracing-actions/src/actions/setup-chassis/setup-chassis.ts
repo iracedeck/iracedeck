@@ -642,12 +642,16 @@ export class SetupChassis extends SimIRacingAction<SetupChassisSettings> {
   }
 
   override async onDialUp(ev: IDeckDialUpEvent<SetupChassisSettings>): Promise<void> {
-    await this.dialSurface.up(ev.action.id, ev.payload.settings);
+    // A persisting gesture writes through this event's writer onto the newest
+    // settings, never over this event's payload (#1929).
+    await this.dialSurface.up(ev.action.id, (update) => this.updateSettings(ev, update));
   }
 
   override async onTouchTap(ev: IDeckTouchTapEvent<SetupChassisSettings>): Promise<void> {
     const settings = this.parseSettings(ev.payload.settings);
-    await this.dialSurface.touchTap(ev.action, settings.dial, ev.payload.hold === true, ev.payload.settings);
+    await this.dialSurface.touchTap(ev.action, settings.dial, ev.payload.hold === true, (update) =>
+      this.updateSettings(ev, update),
+    );
   }
 
   private parseSettings(settings: unknown): SetupChassisSettings {

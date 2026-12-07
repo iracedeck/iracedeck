@@ -612,14 +612,17 @@ export class FuelService extends SimIRacingAction<FuelServiceSettings> {
   }
 
   override async onDialUp(ev: IDeckDialUpEvent<FuelServiceSettings>): Promise<void> {
-    // The raw payload is only the merge base for a persisting gesture; the
-    // surface reads the gesture itself from its context (#957).
-    await this.dialSurface.up(ev.action.id, ev.payload.settings);
+    // The surface reads the gesture from its context (#957); a persisting
+    // gesture writes through this event's writer onto the newest settings,
+    // never over this event's payload (#1929).
+    await this.dialSurface.up(ev.action.id, (update) => this.updateSettings(ev, update));
   }
 
   override async onTouchTap(ev: IDeckTouchTapEvent<FuelServiceSettings>): Promise<void> {
     const settings = this.parseSettings(ev.payload.settings);
-    await this.dialSurface.touchTap(ev.action, settings, ev.payload.hold === true, ev.payload.settings);
+    await this.dialSurface.touchTap(ev.action, settings, ev.payload.hold === true, (update) =>
+      this.updateSettings(ev, update),
+    );
   }
 
   private parseSettings(settings: unknown): FuelServiceSettings {

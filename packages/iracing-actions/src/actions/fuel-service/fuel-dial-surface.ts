@@ -23,6 +23,7 @@ import {
   type IDeckActionContext,
   NOOP_HOLD_PREVIEW,
   resolvePairedAction,
+  type SettingsWriter,
   svgToDataUri,
 } from "@iracedeck/deck-core";
 import {
@@ -39,7 +40,7 @@ import type { ILogger } from "@iracedeck/logger";
 
 import { borderColorForState } from "../../icons/status-bar.js";
 import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
-import { persistDialPatch } from "../../shared/dial-persist.js";
+import { dialPatchUpdate } from "../../shared/dial-persist.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";
 import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
 import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
@@ -69,8 +70,12 @@ import { type FuelStepper, type FuelStepResult, readPitSvFuel, readPlayerCarPath
  */
 type PushTurnMember = "fill-full" | "no-fuel";
 
-/** Anything {@link FuelDialSurface.doPress} can run (gesture slots minus "none", plus push+turn members). */
-type GestureAction = Exclude<DialGestureSlot, "none"> | PushTurnMember;
+/**
+ * Anything {@link FuelDialSurface.doPress} can run: the gesture slots minus
+ * "none" and "switch-mode" (which writes settings, so it runs through
+ * `switchMode` with the input's writer, #1929), plus the push+turn members.
+ */
+type GestureAction = Exclude<DialGestureSlot, "none" | "switch-mode"> | PushTurnMember;
 
 /**
  * Trailing-throttle window for coalescing rapid rotations into a single
@@ -128,7 +133,7 @@ const BANK_EPSILON_LTR = 0.01;
  * dispatch goes through the shared {@link resolvePairedAction}. "none" maps to
  * `null` (no dispatch).
  */
-const PUSH_TURN_PAIRS: Record<DialSettings["pushTurnAction"], DirectionalPair<GestureAction> | null> = {
+const PUSH_TURN_PAIRS: Record<DialSettings["pushTurnAction"], DirectionalPair<PushTurnMember> | null> = {
   none: null,
   // Press + turn: clockwise fills the tank to full, counter-clockwise empties it (no fuel).
   "full-empty": { cw: "fill-full", ccw: "no-fuel" },
@@ -766,7 +771,7 @@ export class FuelDialSurface extends ReleaseDialSurfaceBase<FuelDialContext, Fue
     ctx.holdPreview.down();
   }
 
-  async up(actionId: string, rawSettings?: unknown): Promise<void> {
+  async up(actionId: string, write: SettingsWriter): Promise<void> {
     const ctx = this.contextsState.get(actionId);
 
     if (!ctx) return;
@@ -805,14 +810,14 @@ export class FuelDialSurface extends ReleaseDialSurfaceBase<FuelDialContext, Fue
     if (gesture === "none") return;
 
     this.host.logger.info(kind === "long" ? "Fuel dial long-pressed" : "Fuel dial pressed");
-    await this.doPress(gesture, ctx, rawSettings);
+    await this.doGesture(gesture, ctx, write);
   }
 
   async touchTap(
     action: IDeckActionContext,
     settings: FuelServiceSettings,
     hold: boolean,
-    rawSettings?: unknown,
+    write: SettingsWriter,
   ): Promise<void> {
     if (!__FEATURE_DIAL_EXTENDED_GESTURES__) return;
 
@@ -828,7 +833,50 @@ export class FuelDialSurface extends ReleaseDialSurfaceBase<FuelDialContext, Fue
     if (gesture === "none") return;
 
     this.host.logger.info(hold ? "Fuel dial long touch" : "Fuel dial tap");
-    await this.doPress(gesture, ctx, rawSettings);
+    await this.doGesture(gesture, ctx, write);
+  }
+
+  /**
+   * Runs a release or touch gesture: Switch Mode writes through `write`, the
+   * writer the action bound to the input event (#1929); every other gesture
+   * runs as a press. A push+turn member never writes, so it goes to
+   * {@link doPress} directly and carries no writer.
+   */
+  private async doGesture(
+    gesture: Exclude<DialGestureSlot, "none">,
+    ctx: FuelDialContext,
+    write: SettingsWriter,
+  ): Promise<void> {
+    if (gesture === "switch-mode") {
+      await this.switchMode(ctx, write);
+
+      return;
+    }
+
+    await this.doPress(gesture, ctx);
+  }
+
+  /**
+   * Switches the manual dial mode between Add Amount and Target Amount.
+   * Persists so it sticks and the Property Inspector reflects it; re-seeds the
+   * dialed value for the new mode and re-renders.
+   */
+  private async switchMode(ctx: FuelDialContext, write: SettingsWriter): Promise<void> {
+    const next = ctx.settings.dial.mode === "fill-to" ? "add-amount" : "fill-to";
+    this.host.logger.info(`Fuel dial switched mode to ${next}`);
+
+    // ctx.settings is what the next gesture flips from: whether a host echoes
+    // the write back as didReceiveSettings differs between hosts, and nothing
+    // depends on it. It flips BEFORE the write is awaited, so a second press
+    // landing while the write is in flight flips back rather than repeating
+    // this one (#957). The write goes onto the newest settings through the
+    // writer the action bound to this input (#1929).
+    ctx.settings = { ...ctx.settings, dial: { ...ctx.settings.dial, mode: next } };
+    this.clearModeBaselines(ctx);
+    await write(dialPatchUpdate({ mode: next }));
+    this.seedFromTelemetry(ctx, true);
+    await this.applyTriggerDescription(ctx);
+    await this.renderFeedback(ctx);
   }
 
   /**
@@ -836,35 +884,13 @@ export class FuelDialSurface extends ReleaseDialSurfaceBase<FuelDialContext, Fue
    * re-renders. Toggle reads the real checkbox each time so it correctly
    * alternates between requesting fuel and clearing it.
    */
-  private async doPress(gesture: GestureAction, ctx: FuelDialContext, rawSettings?: unknown): Promise<void> {
+  private async doPress(gesture: GestureAction, ctx: FuelDialContext): Promise<void> {
     // Toggle autofuel mode: flip iRacing's autofuel via its key binding. The dial
     // re-derives manual vs autofuel from the resulting dpFuelAutoFillActive
     // telemetry, so there is no local mode flag to keep in sync.
     if (gesture === "toggle-autofuel-mode") {
       this.host.logger.info("Fuel dial toggled autofuel");
       await this.host.tapBinding(TOGGLE_AUTOFUEL_KEY);
-      await this.renderFeedback(ctx);
-
-      return;
-    }
-
-    // Switch the manual dial mode between Add Amount and Target Amount. Persists
-    // so it sticks and the Property Inspector reflects it; re-seeds the dialed
-    // value for the new mode and re-renders.
-    if (gesture === "switch-mode") {
-      const next = ctx.settings.dial.mode === "fill-to" ? "add-amount" : "fill-to";
-      this.host.logger.info(`Fuel dial switched mode to ${next}`);
-
-      // The host never echoes a plugin-side setSettings back as
-      // didReceiveSettings, so ctx.settings is what the next gesture flips
-      // from — and it flips BEFORE the write is awaited, so a second press
-      // landing while the write is in flight flips back rather than repeating
-      // this one (#957).
-      ctx.settings = { ...ctx.settings, dial: { ...ctx.settings.dial, mode: next } };
-      this.clearModeBaselines(ctx);
-      await persistDialPatch(ctx.action, rawSettings, { mode: next }, this.host.logger, "mode switch");
-      this.seedFromTelemetry(ctx, true);
-      await this.applyTriggerDescription(ctx);
       await this.renderFeedback(ctx);
 
       return;
@@ -1298,8 +1324,10 @@ export class FuelDialSurface extends ReleaseDialSurfaceBase<FuelDialContext, Fue
    * flow in through `willAppear` / `didReceiveSettings`, which assign
    * `ctx.settings` explicitly. Event payloads must not refresh it: hosts with
    * per-context settings caches can deliver stale settings in dial events,
-   * which would silently undo the `switch-mode` gesture's plugin-side
-   * setSettings (#957, the #953 model). So only the action is refreshed.
+   * which would silently undo the `switch-mode` gesture's write (#957, the
+   * #953 model). Whether a host echoes that write back as `didReceiveSettings`
+   * differs between hosts, and nothing depends on it. So only the action is
+   * refreshed.
    */
   protected override refreshContext(
     ctx: FuelDialContext,
