@@ -84,7 +84,7 @@ import { NO_LIMITER_CLIP_SOURCES } from "./no-limiter.js";
 import { _resetPitExitCueEngine } from "./pit-exit-cue-engine.js";
 import { LIMITER_MISSING_DELAY_MS, LIMITER_ON_TRACK_DELAY_MS, PIT_LIMITER_CLIP_SOURCES } from "./pit-limiter.js";
 import { _resetPitSpeedingEngine } from "./pit-speeding-engine.js";
-import { POSITION_READOUT_ENDS_ON, readPositionReadoutDebugState } from "./position-readout.js";
+import { POSITION_READOUT_ENDS_ON, readPositionReadoutDebugState, stashSpokenPosition } from "./position-readout.js";
 import { _resetRadarEngine } from "./radar-engine.js";
 import { _resetSpotterEngine } from "./spotter-engine.js";
 import { TELEMETRY_READOUT_CLIP_SOURCES } from "./telemetry-readout.js";
@@ -3032,7 +3032,7 @@ describe("the position readouts read the registration's live telemetry (issue #1
 
   afterEach(() => _resetPositionReadoutCooldown());
 
-  it.each([...POSITION_READOUT_IDS, "pit-crew.caution-position"])(
+  it.each([...POSITION_READOUT_IDS, "pit-crew.caution-position", "pit-crew.position-pit-stop-lost"])(
     "%s is ended at pit entry as registered, with the one shared end (issue #1722)",
     (id) => {
       expect(registered(id).endsOn).toBe(POSITION_READOUT_ENDS_ON);
@@ -3057,6 +3057,42 @@ describe("the position readouts read the registration's live telemetry (issue #1
       expect(canAnnouncePosition()).toBe(false);
     },
   );
+
+  // The places-lost-in-a-pit-stop line (issue #1756) STAMPS the window with
+  // the number its expansion stashed rather than claiming it, so it is asked
+  // with a fire whose stash holds one.
+  it("pit-crew.position-pit-stop-lost is refused at speak time while the live tick reads pit road, and stamps on track", () => {
+    const gate = registered("pit-crew.position-pit-stop-lost").speakGate;
+
+    /** A pit-stop fire whose expansion stashed the number it says, as `positionReadout.number` does. */
+    function stashedFire(): ScenarioContext {
+      const data = { previousPosition: 5, position: 8, isMultiClass: false };
+      const event = {
+        event: "position.pitStopSettled",
+        timestamp: 0,
+        telemetry: {},
+        data,
+      } as SimEventOf<"position.pitStopSettled">;
+      const ctx: ScenarioContext = { event, telemetry: event.telemetry, data: event.data, now: Date.now(), vars: {} };
+
+      stashSpokenPosition(ctx, 8);
+
+      return ctx;
+    }
+
+    expect(gate, "no speak-time gate").toBeDefined();
+
+    mockLatestTelemetry.mockReturnValue(IN_PIT_LANE);
+    mockPlayerInPitLane.mockReturnValue(true);
+    expect(gate!.admit(stashedFire())).toBe(false);
+    expect(canAnnouncePosition()).toBe(true);
+
+    mockLatestTelemetry.mockReturnValue(ON_TRACK);
+    mockPlayerInPitLane.mockReturnValue(false);
+    expect(gate!.admit(stashedFire())).toBe(true);
+    expect(canAnnouncePosition()).toBe(false);
+    expect(readPositionReadoutDebugState().lastPositionAnnouncedPosition).toBe(8);
+  });
 });
 
 // Issue #466: the telemetry readouts are gated by the Race Engineer master and

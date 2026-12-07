@@ -1,0 +1,723 @@
+/**
+ * Places lost in the player's own pit stop (issue #1756, spec 2026-11-22
+ * decisions 8 and 9): `pit-crew.position-pit-stop-lost`.
+ *
+ * Drives the contract through the real scenario engine with the bundled
+ * voice's real `callouts.json` narrowed to the entries a case needs, so the
+ * `position.pitStopLoss` case, the live `positionReadout.number`, the
+ * `where:`, the speak-time gate, the queue and the end all run the production
+ * path. The opt-in case registers the whole catalog through `registerPitCrew`,
+ * as the plugins do, since the wrapper is the catalog's.
+ *
+ * Coverage (the spec's "Unit, audio" list):
+ *   - one place and three places lost, singular and plural, in the overall and
+ *     the class projection
+ *   - silent on no change, on a gain and on positions it cannot read
+ *   - refused on pit road, out of the car, under a caution and after the
+ *     race finished — at the event and, for a fire waiting in the queue, at
+ *     speak time
+ *   - waits behind a still-waiting exit readback and tire-wear report
+ *   - stamps the shared window with the number it says, even while another
+ *     line holds it, so an overtake readout five seconds later is refused
+ *   - dropped by `pitLane.entered` while waiting
+ *   - the opt-in silences it
+ */
+import defaultScript from "@iracedeck/audio-assets/voice/default/callouts.json" with { type: "json" };
+import shawnScript from "@iracedeck/audio-assets/voice/shawn/callouts.json" with { type: "json" };
+import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
+import { createFakeAudio, type FakeAudio } from "@iracedeck/audio-service/testing";
+import { type CalloutScript } from "@iracedeck/callout-script";
+import { LAP_TIME_CALLOUTS, POSITION_CALLOUTS } from "@iracedeck/callout-settings";
+import type { IEventBus, SimEventName, SimEventOf } from "@iracedeck/event-bus";
+import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { classifySession } from "@iracedeck/sim-events-iracing";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { NO_FRAME, WEIGHT } from "../../dsl.js";
+import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
+import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
+import { _resetAudioScenarios, initializeAudioScenarios } from "../../interpreter.js";
+import { familyGate } from "./callout-gate.test-util.js";
+import { familyReferences } from "./family-references.test-util.js";
+import { registerPitCrew } from "./index.js";
+import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
+import { PERMISSIVE_OVERTAKE_GATE } from "./overtake-gate.js";
+import { _resetPitExitCueEngine } from "./pit-exit-cue-engine.js";
+import { _resetPitSpeedingEngine } from "./pit-speeding-engine.js";
+import {
+  _resetPositionReadoutCooldown,
+  buildOvertakeLostPositionContract,
+  canAnnouncePosition,
+  type LivePosition,
+  POSITION_READOUT_ENDS_ON,
+  POSITION_READOUT_PIT_ROAD_CLAUSE,
+  readPositionReadoutDebugState,
+  registerPositionReadoutVocabulary,
+  tryClaimPositionAnnouncement,
+} from "./position-readout.js";
+import {
+  buildPositionPitStopLostContract,
+  PIT_STOP_LOSS_KEYS,
+  placesLostInPitStop,
+  POSITION_PIT_STOP_LOST_ID,
+  type PositionPitStopLostDeps,
+  registerPositionVocabulary,
+  resolvePitStopLoss,
+  SCENARIO_ID_TO_POSITION_ID,
+} from "./position.js";
+import { _resetRadarEngine } from "./radar-engine.js";
+import { _resetSpotterEngine } from "./spotter-engine.js";
+
+const mockLogger = {
+  trace: vi.fn(),
+  debug: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  createScope: vi.fn(),
+  withLevel: vi.fn(),
+};
+
+function createMockBus(): IEventBus & {
+  publishEvent: (name: SimEventName, data: Record<string, unknown>) => void;
+} {
+  const handlers = new Map<SimEventName, Set<(e: SimEventOf<SimEventName>) => void>>();
+
+  return {
+    subscribe: <T extends SimEventName>(name: T, handler: (e: SimEventOf<T>) => void) => {
+      let set = handlers.get(name);
+
+      if (!set) {
+        set = new Set();
+        handlers.set(name, set);
+      }
+
+      set.add(handler as (e: SimEventOf<SimEventName>) => void);
+
+      return () => {
+        handlers.get(name)?.delete(handler as (e: SimEventOf<SimEventName>) => void);
+      };
+    },
+    unsubscribe: <T extends SimEventName>(name: T, handler: (e: SimEventOf<T>) => void) => {
+      handlers.get(name)?.delete(handler as (e: SimEventOf<SimEventName>) => void);
+    },
+    publish: (event: SimEventOf<SimEventName>) => {
+      for (const handler of Array.from(handlers.get(event.event as SimEventName) ?? [])) handler(event);
+    },
+    publishEvent(name: SimEventName, data: Record<string, unknown>) {
+      this.publish({
+        event: name,
+        timestamp: Date.now(),
+        telemetry: null,
+        data: data as never,
+      } as SimEventOf<SimEventName>);
+    },
+  };
+}
+
+function flush(audio: FakeAudio, iterations = 20): void {
+  for (let i = 0; i < iterations; i++) {
+    audio._triggerChannelEnd(AudioChannel.Voice);
+    audio._triggerChannelEnd(AudioChannel.SFX);
+  }
+}
+
+const VOICE = "default";
+
+const LOST_ONE = `voice/${VOICE}/position-pit-stop/lost-a-position-01.mp3`;
+const LOST_MANY = `voice/${VOICE}/position-pit-stop/lost-positions-01.mp3`;
+const CURRENTLY = `voice/${VOICE}/position-intro-worse/currently-01.mp3`;
+const BLOCKER = "test/blocker.mp3";
+const READBACK = "test/readback-exit.mp3";
+const TIRE_WEAR = "test/tire-wear-report.mp3";
+
+function number(n: number): string {
+  return `voice/${VOICE}/position-number/${n}.mp3`;
+}
+
+const manifest: AudioAssetsManifest = {
+  clips: [
+    "sfx/IRD-tick-open.mp3",
+    "sfx/IRD-tick-close.mp3",
+    "sfx/IRD-ambient-pit.mp3",
+    LOST_ONE,
+    LOST_MANY,
+    CURRENTLY,
+    ...Array.from({ length: 64 }, (_, i) => number(i + 1)),
+    BLOCKER,
+    READBACK,
+    TIRE_WEAR,
+  ],
+  ambientLoop: "sfx/IRD-ambient-pit.mp3",
+  ticks: { open: "sfx/IRD-tick-open.mp3", close: "sfx/IRD-tick-close.mp3" },
+};
+
+const SCRIPT = defaultScript as CalloutScript;
+
+/** The bundled script narrowed to `ids` (F7-trap i): only their entries compile. */
+function narrowed(ids: readonly string[]): CalloutScript {
+  return { ...SCRIPT, scenarios: Object.fromEntries(ids.map((id) => [id, SCRIPT.scenarios[id]])), fragments: {} };
+}
+
+/** The player's car out on track and driving. */
+const ON_TRACK = { IsOnTrack: true, OnPitRoad: false, PlayerTrackSurface: TrkLoc.OnTrack } as TelemetryData;
+
+type Settled = SimEventOf<"position.pitStopSettled">["data"];
+
+let bus: ReturnType<typeof createMockBus>;
+let audio: FakeAudio;
+let engine: IScenarioEngine;
+let raceFinished: boolean;
+let underCaution: boolean;
+let telemetry: TelemetryData | null;
+let inPitLane: boolean | null;
+/** The live position `positionReadout.number` speaks — the canonical order's, at speak time. */
+let live: LivePosition | null;
+
+const deps: Required<PositionPitStopLostDeps> = {
+  getRaceFinishedFired: () => raceFinished,
+  getUnderFullCourseCaution: () => underCaution,
+  getLatestTelemetry: () => telemetry,
+  getPlayerInPitLane: () => inPitLane,
+};
+
+/**
+ * A fresh engine with the pit-stop line registered ALONE (its vocabulary and
+ * the readout family's beside it) plus whatever `extra` registers, in the
+ * production order: vocabulary, contracts, the script.
+ */
+function setUp(
+  contract: ScenarioContract = buildPositionPitStopLostContract(deps),
+  extra: (e: IScenarioEngine) => readonly string[] = () => [],
+): void {
+  _resetAudioScenarios();
+  bus = createMockBus();
+  audio = createFakeAudio();
+  engine = initializeAudioScenarios(bus, audio, manifest, mockLogger as never, () => VOICE);
+  registerPositionVocabulary(
+    engine,
+    () => null,
+    () => live,
+  );
+  registerPositionReadoutVocabulary(engine, () => live);
+  engine.defineContract(contract);
+
+  const extraIds = extra(engine);
+
+  engine.setScripts(new Map([[VOICE, narrowed([POSITION_PIT_STOP_LOST_ID, ...extraIds])]]));
+}
+
+function settled(data: Settled): void {
+  bus.publishEvent("position.pitStopSettled", data as unknown as Record<string, unknown>);
+}
+
+function voicePaths(): string[] {
+  return audio._played.filter((p) => p.channel === AudioChannel.Voice).map((p) => p.path);
+}
+
+/** A line on the Voice bus that holds it above everything here, so a fire waits in the queue. */
+function holdTheBus(): void {
+  engine.defineScenario({
+    id: "test.blocker",
+    channel: AudioChannel.Voice,
+    bus: AudioBus.Voice,
+    weight: WEIGHT.CRITICAL,
+    frame: NO_FRAME,
+    sequence: [BLOCKER],
+  });
+  engine.fire("test.blocker");
+}
+
+beforeEach(() => {
+  raceFinished = false;
+  underCaution = false;
+  telemetry = ON_TRACK;
+  inPitLane = false;
+  live = { position: 8, classPosition: 8, isMultiClass: false };
+  _resetPositionReadoutCooldown();
+  setUp();
+});
+
+afterEach(() => {
+  _resetAudioScenarios();
+  _resetPositionReadoutCooldown();
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
+
+describe("placesLostInPitStop — the payload's own projection", () => {
+  it("counts overall places in a single-class race", () => {
+    expect(placesLostInPitStop({ previousPosition: 5, position: 8 })).toBe(3);
+    expect(placesLostInPitStop({ previousPosition: 5, position: 5 })).toBe(0);
+    expect(placesLostInPitStop({ previousPosition: 6, position: 5 })).toBe(-1);
+  });
+
+  it("counts class places in a multi-class race, whatever the overall order did", () => {
+    expect(
+      placesLostInPitStop({
+        previousPosition: 10,
+        position: 14,
+        previousClassPosition: 3,
+        classPosition: 4,
+        isMultiClass: true,
+      }),
+    ).toBe(1);
+  });
+
+  it("is null when a position in that projection is missing or not a real position", () => {
+    expect(placesLostInPitStop({ previousPosition: 5, position: 8, isMultiClass: true })).toBeNull();
+    expect(placesLostInPitStop({ previousPosition: 0, position: 8 })).toBeNull();
+    expect(placesLostInPitStop({ previousPosition: 5, position: 0 })).toBeNull();
+  });
+});
+
+describe("position.pitStopLoss — resolved from the fire's own payload", () => {
+  function ctx(event: string | null, data: unknown): Pick<ScenarioContext, "event" | "data"> {
+    return {
+      event: event === null ? null : ({ event, timestamp: 0, telemetry: null, data } as never),
+      data: data as never,
+    };
+  }
+
+  it("says one or several for a stop that lost places", () => {
+    expect(resolvePitStopLoss(ctx("position.pitStopSettled", { previousPosition: 5, position: 6 }))).toBe("one");
+    expect(resolvePitStopLoss(ctx("position.pitStopSettled", { previousPosition: 5, position: 8 }))).toBe("several");
+    expect(resolvePitStopLoss(ctx("position.pitStopSettled", { previousPosition: 5, position: 7 }))).toBe("several");
+  });
+
+  it("is null for no change, a gain, unknown positions, another event and an imperative fire", () => {
+    expect(resolvePitStopLoss(ctx("position.pitStopSettled", { previousPosition: 5, position: 5 }))).toBeNull();
+    expect(resolvePitStopLoss(ctx("position.pitStopSettled", { previousPosition: 6, position: 5 }))).toBeNull();
+    expect(
+      resolvePitStopLoss(ctx("position.pitStopSettled", { previousPosition: 5, position: 8, isMultiClass: true })),
+    ).toBeNull();
+    expect(resolvePitStopLoss(ctx("lap.completed", { previousPosition: 5, position: 8 }))).toBeNull();
+    expect(resolvePitStopLoss(ctx(null, null))).toBeNull();
+  });
+
+  it("returns only declared keys, and publishes the case with a description for a pack author", () => {
+    const reachable = new Set<string>();
+
+    for (let before = 1; before <= 6; before++) {
+      for (let after = 1; after <= 6; after++) {
+        const key = resolvePitStopLoss(ctx("position.pitStopSettled", { previousPosition: before, position: after }));
+
+        if (key !== null) reachable.add(key);
+      }
+    }
+
+    expect([...reachable].sort()).toEqual(Object.keys(PIT_STOP_LOSS_KEYS).sort());
+
+    const declared = engine.vocabulary().cases.find((c) => c.name === "position.pitStopLoss");
+
+    expect(declared?.keys).toEqual(PIT_STOP_LOSS_KEYS);
+    expect(declared?.description).toMatch(/pit stop/);
+  });
+});
+
+describe("the contract's scheduling (spec decision 8)", () => {
+  const c = buildPositionPitStopLostContract(deps);
+
+  it("fires on position.pitStopSettled at chatter weight, queueable for up to twenty seconds", () => {
+    expect(c.id).toBe("pit-crew.position-pit-stop-lost");
+    expect(c.when?.event).toBe("position.pitStopSettled");
+    expect(c.weight).toBe(WEIGHT.CHATTER);
+    expect(c.queueable).toBe(true);
+    expect(c.maxQueueWaitMs).toBe(20_000);
+  });
+
+  it("waits behind the stop's own lines, with no family and its own supersede group", () => {
+    expect(c.queueBehind).toEqual(["pit-crew.pit-readback-exit", "pit-crew.tire-wear-report"]);
+    expect(c.family).toBeUndefined();
+    expect(c.supersedeGroup).toBeUndefined();
+  });
+
+  it("is ended at pit entry with the shared end, and re-checks pit road and the caution at speak time", () => {
+    expect(c.endsOn).toBe(POSITION_READOUT_ENDS_ON);
+    expect(c.speakGate?.description.startsWith(POSITION_READOUT_PIT_ROAD_CLAUSE)).toBe(true);
+    expect(c.speakGate?.description).toContain("full-course caution");
+  });
+
+  it("maps to the position family's pit-stop-lost opt-in", () => {
+    expect(SCENARIO_ID_TO_POSITION_ID[POSITION_PIT_STOP_LOST_ID]).toBe("pit-stop-lost");
+    expect(POSITION_CALLOUTS.callouts["pit-stop-lost"].key).toBe("calloutEnabledPositionPitStopLost");
+  });
+});
+
+describe("what it says", () => {
+  it("one place lost: the singular line, then We're currently and the live position", () => {
+    settled({ previousPosition: 7, position: 8, isMultiClass: false });
+    flush(audio);
+
+    expect(voicePaths()).toEqual([LOST_ONE, CURRENTLY, number(8)]);
+  });
+
+  it("three places lost: the plural line", () => {
+    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    flush(audio);
+
+    expect(voicePaths()).toEqual([LOST_MANY, CURRENTLY, number(8)]);
+  });
+
+  it("in a multi-class race counts class places — one in class though three overall is the singular line", () => {
+    live = { position: 14, classPosition: 4, isMultiClass: true };
+    settled({ previousPosition: 11, position: 14, previousClassPosition: 3, classPosition: 4, isMultiClass: true });
+    flush(audio);
+
+    expect(voicePaths()).toEqual([LOST_ONE, CURRENTLY, number(4)]);
+  });
+
+  it("in a multi-class race counts class places — three in class though one overall is the plural line", () => {
+    live = { position: 12, classPosition: 6, isMultiClass: true };
+    settled({ previousPosition: 11, position: 12, previousClassPosition: 3, classPosition: 6, isMultiClass: true });
+    flush(audio);
+
+    expect(voicePaths()).toEqual([LOST_MANY, CURRENTLY, number(6)]);
+  });
+
+  it("is silent when the stop lost nothing, gained, or left no position to compare", () => {
+    settled({ previousPosition: 5, position: 5, isMultiClass: false });
+    settled({ previousPosition: 6, position: 4, isMultiClass: false });
+    settled({ previousPosition: 11, position: 14, isMultiClass: true });
+    // Overall lost three, but the class — the projection a multi-class race speaks — gained one.
+    settled({ previousPosition: 11, position: 14, previousClassPosition: 4, classPosition: 3, isMultiClass: true });
+    flush(audio);
+
+    expect(voicePaths()).toEqual([]);
+  });
+
+  it("is silent with no live position to say — the number is required", () => {
+    live = null;
+    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    flush(audio);
+
+    expect(voicePaths()).toEqual([]);
+  });
+});
+
+describe("when it refuses", () => {
+  const LOSS: Settled = { previousPosition: 5, position: 8, isMultiClass: false };
+
+  it.each([
+    ["on pit road", () => void (inPitLane = true)],
+    ["out of the car", () => void (telemetry = { ...ON_TRACK, IsOnTrack: false })],
+    ["with the car out of the world", () => void (telemetry = { ...ON_TRACK, PlayerTrackSurface: TrkLoc.NotInWorld })],
+    ["under a full-course caution", () => void (underCaution = true)],
+    ["after the race finished for the player", () => void (raceFinished = true)],
+  ])("refuses the event %s", (_, arrange) => {
+    arrange();
+    settled(LOSS);
+    flush(audio);
+
+    expect(voicePaths()).toEqual([]);
+  });
+
+  it("plays the same event on track, under green, mid-race — the positive control", () => {
+    settled(LOSS);
+    flush(audio);
+
+    expect(voicePaths()).toEqual([LOST_MANY, CURRENTLY, number(8)]);
+  });
+
+  it.each([
+    ["the car reaches pit road", () => void (inPitLane = true)],
+    ["the driver leaves the car", () => void (telemetry = { ...ON_TRACK, IsOnTrack: false })],
+    ["a full-course caution comes out", () => void (underCaution = true)],
+  ])("drops a fire waiting in the queue when %s before it speaks, without stamping the window", (_, arrange) => {
+    holdTheBus();
+    settled(LOSS);
+    arrange();
+    flush(audio);
+
+    expect(voicePaths()).toEqual([BLOCKER]);
+    expect(canAnnouncePosition()).toBe(true);
+  });
+
+  it("a waiting fire speaks when nothing changed while it waited — the positive control", () => {
+    holdTheBus();
+    settled(LOSS);
+    flush(audio);
+
+    expect(voicePaths()).toEqual([BLOCKER, LOST_MANY, CURRENTLY, number(8)]);
+  });
+});
+
+describe("waits behind the stop's own lines (queueBehind)", () => {
+  /**
+   * Stand-ins for the exit readback and the tire-wear report under their real
+   * ids — `queueBehind` matches by id — at a weight BELOW this line's, so the
+   * queue's own order (heaviest first) would play this line ahead of them;
+   * only `queueBehind` puts it after.
+   */
+  function standIns(e: IScenarioEngine): readonly string[] {
+    for (const [id, clip] of [
+      ["pit-crew.pit-readback-exit", READBACK],
+      ["pit-crew.tire-wear-report", TIRE_WEAR],
+    ] as const) {
+      e.defineScenario({
+        id,
+        channel: AudioChannel.Voice,
+        bus: AudioBus.Voice,
+        weight: WEIGHT.TRANSIENT,
+        queueable: true,
+        frame: NO_FRAME,
+        sequence: [clip],
+      });
+    }
+
+    return [];
+  }
+
+  function run(): string[] {
+    holdTheBus();
+    engine.fire("pit-crew.pit-readback-exit");
+    engine.fire("pit-crew.tire-wear-report");
+    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    flush(audio);
+
+    return voicePaths();
+  }
+
+  it("plays after a waiting exit readback and tire-wear report", () => {
+    setUp(buildPositionPitStopLostContract(deps), standIns);
+
+    expect(run()).toEqual([BLOCKER, READBACK, TIRE_WEAR, LOST_MANY, CURRENTLY, number(8)]);
+  });
+
+  it("would play ahead of them with no queueBehind — the positive control", () => {
+    setUp({ ...buildPositionPitStopLostContract(deps), queueBehind: undefined }, standIns);
+
+    expect(run()).toEqual([BLOCKER, LOST_MANY, CURRENTLY, number(8), READBACK, TIRE_WEAR]);
+  });
+
+  it("a waiting exit readback alone still goes first", () => {
+    setUp(buildPositionPitStopLostContract(deps), standIns);
+    holdTheBus();
+    engine.fire("pit-crew.pit-readback-exit");
+    settled({ previousPosition: 5, position: 6, isMultiClass: false });
+    flush(audio);
+
+    expect(voicePaths()).toEqual([BLOCKER, READBACK, LOST_ONE, CURRENTLY, number(8)]);
+  });
+});
+
+describe("the twenty-second wait (maxQueueWaitMs)", () => {
+  const NOW = 5_000_000;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    setUp();
+  });
+
+  it("still speaks after fifteen seconds in the queue, past the engine's default", () => {
+    holdTheBus();
+    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    vi.setSystemTime(NOW + 15_000);
+    flush(audio);
+
+    expect(voicePaths()).toEqual([BLOCKER, LOST_MANY, CURRENTLY, number(8)]);
+  });
+
+  it("is dropped once it has waited more than twenty seconds", () => {
+    holdTheBus();
+    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    vi.setSystemTime(NOW + 20_001);
+    flush(audio);
+
+    expect(voicePaths()).toEqual([BLOCKER]);
+  });
+});
+
+describe("stamps the shared position window with the number it says (#1861)", () => {
+  const NOW = 7_000_000;
+
+  /** The window's two values, as the Telemetry Snapshot reads them. */
+  function windowState(): { at: number; position: number | null } {
+    const state = readPositionReadoutDebugState();
+
+    return { at: state.lastPositionAnnouncedAt, position: state.lastPositionAnnouncedPosition };
+  }
+
+  /** The overtake-lost readout beside the pit-stop line, as `registerPitCrew` registers it. */
+  function withOvertakeReadout(e: IScenarioEngine): readonly string[] {
+    e.defineContract(
+      buildOvertakeLostPositionContract(
+        () => live,
+        () => raceFinished,
+        () => PERMISSIVE_OVERTAKE_GATE,
+        () => telemetry,
+        () => inPitLane,
+      ),
+    );
+
+    return ["pit-crew.overtake-lost-position"];
+  }
+
+  function overtakeLost(): void {
+    bus.publishEvent("overtake.lost", { position: 8, previousPosition: 7, isMultiClass: false });
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    setUp(buildPositionPitStopLostContract(deps), withOvertakeReadout);
+  });
+
+  it("records the time and the number it said", () => {
+    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    flush(audio);
+
+    expect(voicePaths()).toEqual([LOST_MANY, CURRENTLY, number(8)]);
+    expect(windowState()).toEqual({ at: NOW, position: 8 });
+    expect(readPositionReadoutDebugState().pendingPosition).toBeNull();
+  });
+
+  it("speaks while another line holds the window, and restarts it with its own number", () => {
+    expect(tryClaimPositionAnnouncement(NOW - 5000, 7)).toBe(true);
+
+    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    flush(audio);
+
+    expect(voicePaths()).toEqual([LOST_MANY, CURRENTLY, number(8)]);
+    expect(windowState()).toEqual({ at: NOW, position: 8 });
+  });
+
+  it("refuses an overtake readout five seconds later", () => {
+    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    flush(audio);
+    audio._played.length = 0;
+
+    vi.setSystemTime(NOW + 5000);
+    overtakeLost();
+    flush(audio);
+
+    expect(voicePaths()).toEqual([]);
+    expect(windowState()).toEqual({ at: NOW, position: 8 });
+  });
+
+  it("the same overtake readout speaks with no pit-stop line before it — the positive control", () => {
+    vi.setSystemTime(NOW + 5000);
+    overtakeLost();
+    flush(audio);
+
+    expect(voicePaths()).toContain(number(8));
+  });
+
+  it("a refused line stamps nothing", () => {
+    underCaution = true;
+    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    flush(audio);
+
+    expect(windowState()).toEqual({ at: 0, position: null });
+  });
+});
+
+describe("ended at pit entry (POSITION_READOUT_ENDS_ON)", () => {
+  it("a fire waiting for the bus is dropped by pitLane.entered", () => {
+    holdTheBus();
+    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    bus.publishEvent("pitLane.entered", {});
+    flush(audio);
+
+    expect(voicePaths()).toEqual([BLOCKER]);
+  });
+
+  it("the same wait with no pit entry speaks — the positive control", () => {
+    holdTheBus();
+    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    flush(audio);
+
+    expect(voicePaths()).toEqual([BLOCKER, LOST_MANY, CURRENTLY, number(8)]);
+  });
+});
+
+// The catalog's per-callout opt-in wrapper is `registerPitCrew`'s, so this
+// case registers the whole catalog, as the plugins do.
+describe("the opt-in (spec decision 9)", () => {
+  let pitStopLostEnabled: boolean;
+
+  beforeEach(() => {
+    _resetAudioScenarios();
+    pitStopLostEnabled = true;
+    bus = createMockBus();
+    audio = createFakeAudio();
+    engine = initializeAudioScenarios(bus, audio, manifest, mockLogger as never, () => VOICE);
+    registerPitCrew(bus, {
+      logger: mockLogger as never,
+      getSessionClass: () => classifySession("Race"),
+      getStandingStart: () => false,
+      isCalloutEnabled: (key) =>
+        familyGate(LAP_TIME_CALLOUTS, () => false)(key) &&
+        familyGate(POSITION_CALLOUTS, (id) => id !== "pit-stop-lost" || pitStopLostEnabled)(key),
+      getRaceFinishedFired: () => raceFinished,
+      getLivePosition: () => live,
+      getUnderFullCourseCaution: () => underCaution,
+      getLatestTelemetry: () => telemetry,
+      getPlayerInPitLane: () => inPitLane,
+    });
+    engine.setScripts(new Map([[VOICE, SCRIPT]]));
+  });
+
+  afterEach(() => {
+    _resetRadarEngine();
+    _resetSpotterEngine();
+    _resetPitSpeedingEngine();
+    _resetPitExitCueEngine();
+    _resetLimiterCueEngine();
+  });
+
+  it("speaks through the real registration with the opt-in on", () => {
+    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    flush(audio);
+
+    expect(voicePaths()).toEqual([LOST_MANY, CURRENTLY, number(8)]);
+  });
+
+  it("is silent with the opt-in off, and stamps nothing", () => {
+    pitStopLostEnabled = false;
+    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    flush(audio);
+
+    expect(voicePaths()).toEqual([]);
+    expect(canAnnouncePosition()).toBe(true);
+  });
+});
+
+describe("the bundled scripts' entry (spec decision 8)", () => {
+  const SEQUENCE = [
+    {
+      case: "position.pitStopLoss",
+      of: {
+        one: ["pool:position-pit-stop/lost-a-position"],
+        several: ["pool:position-pit-stop/lost-positions"],
+      },
+    },
+    "pool:position-intro-worse/currently",
+    "{{positionReadout.number}}",
+  ];
+
+  it.each([
+    ["default", defaultScript as CalloutScript],
+    ["shawn", shawnScript as CalloutScript],
+  ])("voice %s: the case over the two openers, then the We're currently clip and the live number", (_, script) => {
+    const entry = script.scenarios[POSITION_PIT_STOP_LOST_ID];
+
+    expect(entry, "no script entry").toBeDefined();
+    expect(entry.comment?.length ?? 0).toBeGreaterThan(0);
+    expect(entry.test).toMatch(/^Harness → Position → /);
+    expect(entry.skip).toBeUndefined();
+    expect(entry.frame).toBeUndefined();
+    expect(entry.sequence).toEqual(SEQUENCE);
+  });
+
+  it("references the declared case keys and the readout's number, and compiles with nothing skipped", () => {
+    const refs = familyReferences(narrowed([POSITION_PIT_STOP_LOST_ID]));
+
+    expect(refs.cases).toEqual([{ name: "position.pitStopLoss", keys: ["one", "several"] }]);
+    expect(refs.vars).toEqual(["positionReadout.number"]);
+    expect(refs.conds).toEqual([]);
+    expect(mockLogger.warn).not.toHaveBeenCalled();
+    expect(mockLogger.error).not.toHaveBeenCalled();
+  });
+});
