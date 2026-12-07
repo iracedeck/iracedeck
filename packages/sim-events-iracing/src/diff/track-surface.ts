@@ -42,9 +42,9 @@ export function isRacingSurface(surface: unknown): boolean {
  *
  * The one statement of the predicate every per-car pit reader asks (epic
  * #1923, #1926): the opponent-flag and track-gap screens, the #697 release
- * gate in `race-finish.ts`, the pace car's test in `pace-laps.ts`, the
- * leader's in `leader-finish.ts`, and the pit-place tracker
- * (`car-pit-place.ts`) each used to carry a private copy.
+ * gate in `race-finish.ts`, the pace car's test in `pace-laps.ts` and the
+ * leader's in `leader-finish.ts` each used to carry a private copy, and the
+ * pit-place tracker (`car-pit-place.ts`) reads it for every car.
  */
 export function isPitLaneSurface(surface: unknown): boolean {
   return surface === TrkLoc.InPitStall || surface === TrkLoc.AproachingPits;
