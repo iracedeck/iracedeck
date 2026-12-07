@@ -7,6 +7,8 @@
 import { dataUriToSvg } from "@iracedeck/deck-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
+import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
 import {
   AiSpotterControls,
   AiSpotterControlsSettings,
@@ -36,23 +38,17 @@ vi.mock("@iracedeck/deck-core", async (importOriginal) => {
     ...actual,
     // REAL zod semantics for the action's own fields; the CommonSettings base fields are absent.
     CommonSettings: { extend: (shape: never) => z.object(shape).passthrough() },
-    ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+    // The settings half is the shared fake base, on the REAL ContextSettings
+    // (#1761, #1794): the seed under test merges onto the newest record, and
+    // the base's addedWithVersion stamp is written as BaseAction writes it.
+    ConnectionStateAwareAction: class MockConnectionStateAwareAction
+      extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+    {
       logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
       setKeyImage = vi.fn().mockResolvedValue(undefined);
       setRegenerateCallback = vi.fn();
       tapBinding = mockTapBinding;
       isBindingMissing = mockIsBindingMissing;
-      // The base's addedWithVersion stamp: it writes `{...payload, addedWithVersion}`.
-      async onWillAppear(ev: {
-        action: { setSettings: (s: unknown) => Promise<void> };
-        payload: { settings: Record<string, unknown> };
-      }) {
-        if (!ev.payload.settings.addedWithVersion) {
-          await ev.action.setSettings({ ...ev.payload.settings, addedWithVersion: "9.9.9" });
-        }
-      }
-      async onDidReceiveSettings() {}
-      async onWillDisappear() {}
     },
     getDualPressThresholdMs: () => 500,
     getGlobalTitleSettings: () => ({}),
@@ -105,13 +101,21 @@ describe("settings", () => {
 });
 
 describe("fresh-key seed", () => {
-  it("seeds a fresh key with Split, and the addedWithVersion stamp written after it keeps it", async () => {
+  beforeEach(() => {
+    ContextSettingsActionBase.stampVersion = STAMP;
+  });
+
+  afterEach(() => {
+    ContextSettingsActionBase.stampVersion = undefined;
+  });
+
+  it("seeds a fresh key with Split after the base's addedWithVersion stamp, onto the stamped settings", async () => {
     const key = keyAction();
     await new AiSpotterControls().onWillAppear(event(key, {}));
 
     expect(key.setSettings.mock.calls).toEqual([
-      [{ keyStyle: "split" }],
-      [{ keyStyle: "split", addedWithVersion: STAMP }],
+      [{ addedWithVersion: STAMP }],
+      [{ addedWithVersion: STAMP, keyStyle: "split" }],
     ]);
   });
 
@@ -225,5 +229,158 @@ describe("hold to repeat", () => {
   it("a held report key taps once, whatever its stored style", async () => {
     await press({ control: "damage-report", keyStyle: "split" }, 1000);
     expect(mockTapBinding).toHaveBeenCalledTimes(1);
+  });
+});
+
+// #1794 WI 2: the keyStyle seed is written through `seedSettings` after
+// `super.onWillAppear`, onto the newest record, and the action reads the
+// record after its writes. Each case runs over a host whose sends settle at
+// once and one whose sends settle only when released (the Mirabox and Ulanzi
+// websocket).
+describe("settings writes onto the newest record (#1928)", () => {
+  afterEach(() => {
+    ContextSettingsActionBase.stampVersion = undefined;
+  });
+
+  /** The image the key last drew: Spotter Louder draws its key style, so the image tells the styles apart. */
+  function lastDrawn(action: AiSpotterControls): string {
+    return vi.mocked(action["setKeyImage"]).mock.lastCall?.[1] as string;
+  }
+
+  const drawnAs = (raw: Record<string, unknown>) => renderAiSpotterControlsIcon(settings(raw));
+
+  it("draws Spotter Louder's styles apart, so the image assertions below can tell them apart", () => {
+    expect(drawnAs({ control: "louder", keyStyle: "split" })).not.toBe(drawnAs({ control: "louder" }));
+    expect(drawnAs({ control: "louder", keyStyle: "edge-chevrons" })).not.toBe(drawnAs({ control: "louder" }));
+  });
+
+  describe.each([
+    ["settle at once", false],
+    ["settle only when released", true],
+  ] as const)("over a host whose sends %s", (_case, holdSends) => {
+    it("a fresh key with a PI change during the appear ends with the change plus split", async () => {
+      const action = new AiSpotterControls();
+      const host = new OrderedActionHost(action, { holdSends });
+
+      host.appear({});
+      host.piWrite({ control: "louder" });
+      await host.drain();
+
+      expect(host.stored).toEqual({ control: "louder", keyStyle: "split" });
+      expect(action["getContextSettings"](host.context.id)).toEqual(host.stored);
+      // Drawn from the record: the PI's payload carried no keyStyle.
+      expect(lastDrawn(action)).toBe(drawnAs({ control: "louder", keyStyle: "split" }));
+      host.expectNoHandlerErrors();
+    });
+
+    it("a PI whole-form write without the seed, after the seed was written, gets it back", async () => {
+      const action = new AiSpotterControls();
+      const host = new OrderedActionHost(action, { holdSends });
+
+      host.appear({});
+      await host.drain();
+
+      expect(host.sent).toEqual([{ keyStyle: "split" }]);
+
+      // The PI's view predates the seed.
+      host.piWrite({ control: "louder" });
+      await host.drain();
+
+      expect(host.sent).toEqual([{ keyStyle: "split" }, { control: "louder", keyStyle: "split" }]);
+      expect(host.stored).toEqual({ control: "louder", keyStyle: "split" });
+      expect(lastDrawn(action)).toBe(drawnAs({ control: "louder", keyStyle: "split" }));
+      host.expectNoHandlerErrors();
+    });
+
+    it("never seeds a key delivered with settings but no keyStyle, across appearances and settings events", async () => {
+      const action = new AiSpotterControls();
+      const host = new OrderedActionHost(action, { holdSends });
+
+      host.appear({ control: "quieter" });
+      await host.drain();
+      host.piWrite({ control: "louder" });
+      await host.drain();
+      host.disappear();
+      host.appear({ control: "louder" });
+      host.piWrite({ control: "louder", pairPosition: "top" });
+      await host.drain();
+
+      expect(host.sent).toEqual([]);
+      expect(host.stored).toEqual({ control: "louder", pairPosition: "top" });
+      expect(lastDrawn(action)).toBe(drawnAs({ control: "louder", pairPosition: "top" }));
+      host.expectNoHandlerErrors();
+    });
+
+    it("never overwrites a stored keyStyle", async () => {
+      const action = new AiSpotterControls();
+      const host = new OrderedActionHost(action, { holdSends });
+
+      host.appear({ control: "louder", keyStyle: "legacy" });
+      host.piWrite({ control: "louder", keyStyle: "edge-chevrons" });
+      await host.drain();
+
+      expect(host.sent).toEqual([]);
+      expect(lastDrawn(action)).toBe(drawnAs({ control: "louder", keyStyle: "edge-chevrons" }));
+      host.expectNoHandlerErrors();
+    });
+
+    it("keeps a style the user picked in a PI change during a fresh key's appear", async () => {
+      const action = new AiSpotterControls();
+      const host = new OrderedActionHost(action, { holdSends });
+
+      host.appear({});
+      host.piWrite({ keyStyle: "legacy" });
+      await host.drain();
+      // A later whole-form write keeps the user's pick too.
+      host.piWrite({ keyStyle: "legacy", control: "louder" });
+      await host.drain();
+
+      expect(host.sent).toEqual([]);
+      expect(host.stored).toEqual({ keyStyle: "legacy", control: "louder" });
+      expect(lastDrawn(action)).toBe(drawnAs({ control: "louder", keyStyle: "legacy" }));
+      host.expectNoHandlerErrors();
+    });
+
+    it("keeps both the stamp and the seed through one appearance", async () => {
+      ContextSettingsActionBase.stampVersion = STAMP;
+      const action = new AiSpotterControls();
+      const host = new OrderedActionHost(action, { holdSends });
+
+      host.appear({});
+      await host.drain();
+
+      expect(host.sent).toEqual([{ addedWithVersion: STAMP }, { addedWithVersion: STAMP, keyStyle: "split" }]);
+      expect(host.stored).toEqual({ addedWithVersion: STAMP, keyStyle: "split" });
+      host.expectNoHandlerErrors();
+    });
+
+    it("keeps the stamp, the seed and a PI change made during the appear", async () => {
+      ContextSettingsActionBase.stampVersion = STAMP;
+      const action = new AiSpotterControls();
+      const host = new OrderedActionHost(action, { holdSends });
+
+      host.appear({});
+      host.piWrite({ control: "louder" });
+      await host.drain();
+
+      expect(host.stored).toEqual({ control: "louder", keyStyle: "split", addedWithVersion: STAMP });
+      expect(lastDrawn(action)).toBe(drawnAs({ control: "louder", keyStyle: "split" }));
+      host.expectNoHandlerErrors();
+    });
+
+    it("keeps the stamp and the seed after a PI whole-form write that lacks both", async () => {
+      ContextSettingsActionBase.stampVersion = STAMP;
+      const action = new AiSpotterControls();
+      const host = new OrderedActionHost(action, { holdSends });
+
+      host.appear({});
+      await host.drain();
+      host.piWrite({ control: "louder" });
+      await host.drain();
+
+      expect(host.stored).toEqual({ control: "louder", keyStyle: "split", addedWithVersion: STAMP });
+      expect(lastDrawn(action)).toBe(drawnAs({ control: "louder", keyStyle: "split" }));
+      host.expectNoHandlerErrors();
+    });
   });
 });

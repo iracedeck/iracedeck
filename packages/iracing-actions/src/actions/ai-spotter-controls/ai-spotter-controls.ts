@@ -32,7 +32,7 @@ import {
   ADJUST_REPEAT_INTERVAL_MS,
   ADJUST_REPEAT_SAFETY_MS,
   adjustStyleSettingsFields,
-  persistFreshKeyStyleSeed,
+  freshKeyStyleSeed,
 } from "../../shared/adjust-styles.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
 import { SPOTTER_CONTROLS, SPOTTER_GLOBAL_KEYS, type SpotterControl } from "../../shared/spotter-bindings.js";
@@ -185,20 +185,22 @@ export class AiSpotterControls extends ConnectionStateAwareAction<AiSpotterContr
   private readonly repeat = new RepeatController(this.logger);
 
   override async onWillAppear(ev: IDeckWillAppearEvent<AiSpotterControlsSettings>): Promise<void> {
-    // BEFORE super (#1453): the base stamps a missing `addedWithVersion`
-    // through updateSettings, onto a record taken from the payload. Seeding
-    // first, and handing the base the seeded payload, makes that stamp write
-    // land last AND carry the seeded style — unless a PI change has arrived
-    // meanwhile, when the stamp goes onto that change instead (#1761, #1794).
-    await persistFreshKeyStyleSeed(ev, this.logger);
     await super.onWillAppear(ev);
-    const settings = this.parseSettings(ev.payload.settings);
-    await this.updateDisplay(ev, settings);
+
+    // One-shot default seeding (#1453, spec 2026-07-07): a never-configured
+    // key gets the modern `split` style; keys with any persisted settings stay
+    // legacy. A seed onto the newest settings, held for the appearance (#1794).
+    const seed = freshKeyStyleSeed(ev.payload.settings);
+
+    if (seed) await this.seedSettings(ev, seed);
+
+    await this.updateDisplay(ev, this.recordSettings(ev));
   }
 
   override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<AiSpotterControlsSettings>): Promise<void> {
     await super.onDidReceiveSettings(ev);
-    const settings = this.parseSettings(ev.payload.settings);
+    // The record, after `super` re-ran any parked write and re-offered the held seeds (#1794).
+    const settings = this.recordSettings(ev);
     this.repeat.clear(ev.action.id);
     await this.updateDisplay(ev, settings);
   }
@@ -272,6 +274,18 @@ export class AiSpotterControls extends ConnectionStateAwareAction<AiSpotterContr
     const parsed = AiSpotterControlsSettings.safeParse(settings);
 
     return parsed.success ? parsed.data : AiSpotterControlsSettings.parse({});
+  }
+
+  /**
+   * The context's settings after the lifecycle writes (#1794): the newest
+   * settings the plugin holds, the delivered ones with the stamp and the seed
+   * written onto them, never the event's own payload, which lacks those
+   * writes; the payload only for a context with no record.
+   */
+  private recordSettings(
+    ev: IDeckWillAppearEvent<AiSpotterControlsSettings> | IDeckDidReceiveSettingsEvent<AiSpotterControlsSettings>,
+  ): AiSpotterControlsSettings {
+    return this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
   }
 
   private async updateDisplay(
