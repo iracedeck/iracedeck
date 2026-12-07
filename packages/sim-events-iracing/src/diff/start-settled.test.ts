@@ -367,6 +367,22 @@ describe("diffStartSettled — places, counted car by car among the starters", (
     expect(run.events).toEqual([]);
   });
 
+  it("does not publish on the tick that first ranks the player if it is past the give-up point", () => {
+    const run = createRun({ order: [1, 2, 0, 3, 4, 5] });
+
+    toTheBrink(run);
+    // 31 steps since the green: 31/32, one short of the full lap.
+    drive(run, 11);
+
+    expect(run.slice.phase).toBe("armed");
+
+    run.order = [1, 2, 3, 4, 5, 6];
+    drive(run, 1);
+
+    expect(run.events).toEqual([]);
+    expect(run.slice.phase).toBe("done");
+  });
+
   it("gives the start up once a full lap has passed without a start-grid view", () => {
     const run = createRun();
 

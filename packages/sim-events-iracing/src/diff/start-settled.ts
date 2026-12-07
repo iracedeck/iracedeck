@@ -429,6 +429,14 @@ function measureArmed(
   const accrued = slice.accrued + Math.max(0, step);
   const lastLapDistPct = reading ?? slice.lastLapDistPct;
 
+  // Past the give-up point nothing is counted, even on the tick that first
+  // ranks the player: a count taken there would describe the race.
+  if (accrued >= START_SETTLED_GIVE_UP_FRACTION) {
+    abandonStart(slice, "not-counted", accrued, step, reading, logger);
+
+    return;
+  }
+
   if (accrued >= START_SETTLED_LAP_FRACTION && startGrid !== null && reading !== null) {
     const lapsAfterThis = resolveLapsAfterThis(telemetry, slice.greenSessionTime, accrued, reading);
     const counted = countPlaces(telemetry, startGrid, canonicalPositions, isMultiClass, playerCarIdx, lapsAfterThis);
@@ -449,12 +457,6 @@ function measureArmed(
     }
     // The player unranked this tick: stay armed and retry on the next. No
     // line here, which would repeat on every tick it lasts.
-  }
-
-  if (accrued >= START_SETTLED_GIVE_UP_FRACTION) {
-    abandonStart(slice, "not-counted", accrued, step, reading, logger);
-
-    return;
   }
 
   slice.accrued = accrued;
