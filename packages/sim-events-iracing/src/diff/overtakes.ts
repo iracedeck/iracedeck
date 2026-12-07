@@ -143,6 +143,16 @@
  *     crossed back, is a **pit-cycle loss**: no `overtake.lost`, and its
  *     places come off an open burst.
  *
+ * While a burst is open, the round-trip rule (#597) measures an ordinary gain
+ * or loss from the position the burst will announce, `lastCalledPosition`
+ * less the burst's net places ({@link roundTripBaseline}), not from the last
+ * position said: with P8 said and a pit-cycle gain to P7 in the burst, a
+ * racing car back past to P8 is published as `overtake.lost` (and moves
+ * `lastCalledPosition` as usual), and the burst still publishes its own
+ * places when it closes. A burst netted back to zero leaves that position
+ * equal to the last one said, so the rule is then unchanged, as it is with
+ * no burst open.
+ *
  * `lastCalledPosition` moves only on a publish, the burst's included. Pit
  * road, a caution, the time before the green and every reset drop the
  * collected crossings and the burst silently. The diff returns the crossings
@@ -517,7 +527,10 @@ export function diffOvertakes(
 
               for (const crossing of gained) rememberMember(pitCycle, crossing.carIdx, now);
             }
-          } else if (currentPos !== slice.lastCalledPosition) {
+          } else if (currentPos !== roundTripBaseline(slice, pitCycle)) {
+            // An ordinary pass. With a burst open the round trip is measured
+            // from the position the burst will announce, not from the last
+            // one said ({@link roundTripBaseline}).
             const data: {
               carIdx: number;
               sustained: number;
@@ -607,7 +620,10 @@ export function diffOvertakes(
 
               pitCycle.burst.places -= currentPos - previousEffective;
             }
-          } else if (currentPos !== slice.lastCalledPosition) {
+          } else if (currentPos !== roundTripBaseline(slice, pitCycle)) {
+            // An ordinary loss, measured like the gain side: P8 said, a
+            // pit-cycle gain to P7 withheld in the burst, and a racing car
+            // back past to P8 is a place lost from P7, published as one.
             const data: {
               carIdx: number;
               sustained: number;
@@ -725,6 +741,18 @@ export function diffOvertakes(
   slice.previousOrder = positions;
 
   return consumed;
+}
+
+/**
+ * The position an ordinary gain or loss is a round trip back to (#597), in
+ * the detection space: the last position said, or, while a burst is open
+ * (issue #943), the position that burst will announce, which is the last one
+ * said less the burst's net places. The burst's places are withheld, not
+ * unsaid: the driver hears them when it closes, so a change is measured from
+ * where they will have been told they are.
+ */
+function roundTripBaseline(slice: OvertakesState, pitCycle: PitCycleState): number {
+  return pitCycle.burst === null ? slice.lastCalledPosition : slice.lastCalledPosition - pitCycle.burst.places;
 }
 
 /** A confirmed gain with a pit crossing and no racing one (issue #943, decision 2); a retirement crossing rides along. */
