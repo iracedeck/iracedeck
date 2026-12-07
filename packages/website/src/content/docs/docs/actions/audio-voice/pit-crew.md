@@ -499,7 +499,7 @@ In multi-class series the engineer reads your class position, not the overall �
 
 ## Places lost in a pit stop (races)
 
-When a pit stop costs you places in a race, the Race Engineer tells you once you're back up to speed. Shortly after you rejoin the track at the end of the pit exit lane, he says *"We lost a position during the pit."*, or *"We lost positions during the pit."* when it cost more than one, and then reads your position — *"We're currently P8."* **Shawn (Short callouts)** says *"Lost a place in the stop."* or *"Lost places in the stop."* before giving your position.
+When a pit stop costs you places in a race, the Race Engineer tells you once you're back up to speed. Shortly after you rejoin the track at the end of the pit exit lane, he says *"We lost a position during the pit."*, or *"We lost positions during the pit."* when it cost more than one, and then reads your position — *"We're currently pee eight."* **Shawn (Short callouts)** says *"Lost a place in the stop."* or *"Lost places in the stop."* before giving your position.
 
 The count covers the whole stop: from your last moment on the racing line before the pit lane until the engineer reads the order, shortly after you rejoin, so cars that pass you as you brake into the pit lane, while you're in your box and while you merge back onto the track all count. If the call has to wait its turn, a place won or lost after that reading doesn't change the count, but the position is read live when the line is spoken, like every *"We're currently P[n]"* line. In a multi-class race it is your class position, and a car of another class passing you changes nothing. A stop-and-go penalty, served in your box, counts like any other stop.
 
@@ -850,7 +850,7 @@ Under **Lap Time**, three callouts are toggleable, all enabled by default (see [
 Under **Position**, two callouts are toggleable, both enabled by default:
 
 - **Position changed** — the qualifying / race per-lap callout that fires when your effective position changes (improvement, worsening, or first-fix), plus the qualifying-only pole call, hold-position status and *"That lap didn't count."* line. Disabling this silences only the per-change announcement; the every-3-laps race-status callout below stays independent.
-- **Places lost in a pit stop** (`calloutEnabledPositionPitStopLost`) — races only: the *"We lost positions during the pit. We're currently P8."* call shortly after you rejoin from a stop that cost you places (see [Places lost in a pit stop](#places-lost-in-a-pit-stop-races)). Disabling it silences only this call; the overtake callouts stay quiet through the stop either way.
+- **Places lost in a pit stop** (`calloutEnabledPositionPitStopLost`) — races only: the *"We lost positions during the pit. We're currently pee eight."* call shortly after you rejoin from a stop that cost you places (see [Places lost in a pit stop](#places-lost-in-a-pit-stop-races)). Disabling it silences only this call; the overtake callouts stay quiet through the stop either way.
 
 Under **Qualifying**, one callout is toggleable, enabled by default (see [Qualifying Lap Invalidation](#qualifying-lap-invalidation) above for the full behavior):
 
