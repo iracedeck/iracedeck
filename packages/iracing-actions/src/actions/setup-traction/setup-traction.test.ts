@@ -4,9 +4,11 @@ import { getDualPressDirections } from "@iracedeck/deck-core";
 // ---------------------------------------------------------------------------
 import { renderIconTemplate, resolveBorderSettings } from "@iracedeck/deck-core";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
+import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
 import {
   generateSetupTractionSvg,
   parseSetupTractionSettings,
@@ -76,7 +78,11 @@ vi.mock("@iracedeck/deck-core", async () => {
       // CommonSettings base fields are absent.
       extend: (shape: never) => z.object(shape).passthrough(),
     },
-    ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+    // The settings half is the shared fake base, on the REAL ContextSettings
+    // (#1761, #1794): the writes under test merge onto the newest record.
+    ConnectionStateAwareAction: class MockConnectionStateAwareAction
+      extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+    {
       setDialImage = passThroughDialFunnel().setDialImage;
       setDialNameCard = passThroughDialFunnel().setDialNameCard;
       logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -88,9 +94,6 @@ vi.mock("@iracedeck/deck-core", async () => {
       holdBinding = vi.fn().mockResolvedValue(undefined);
       releaseBinding = vi.fn().mockResolvedValue(undefined);
       isBindingMissing = vi.fn(() => false);
-      async onWillAppear() {}
-      async onDidReceiveSettings() {}
-      async onWillDisappear() {}
     },
     DualPressTracker: class MockDualPressTracker {
       recordKeyDown = vi.fn();
@@ -692,5 +695,236 @@ describe("generateTcToggleSvg", () => {
 
     expect(call?.[1]?.iconContent).toContain(">OFF</text>");
     expect(call?.[1]?.iconContent).toContain("<warn/>");
+  });
+});
+
+// #1794 WI 2: the keyStyle and dial.setting seeds are written through
+// `seedSettings` onto the newest record, and the action reads the record after
+// its writes. Each case runs over a host whose sends settle at once and one
+// whose sends settle only when released (the Mirabox and Ulanzi websocket).
+describe("settings writes onto the newest record (#1928)", () => {
+  const STAMP = "3.10.0";
+
+  afterEach(() => {
+    ContextSettingsActionBase.stampVersion = undefined;
+  });
+
+  /** The settings the keypad draws from: what the action last recorded for the context. */
+  function drawn(action: SetupTraction, host: OrderedActionHost) {
+    return action["activeContexts"].get(host.context.id);
+  }
+
+  describe.each([
+    ["settle at once", false],
+    ["settle only when released", true],
+  ] as const)("over a host whose sends %s", (_case, holdSends) => {
+    describe("keypad keyStyle seed", () => {
+      it("a fresh key with a PI change during the appear ends with the change plus split", async () => {
+        const action = new SetupTraction();
+        const host = new OrderedActionHost(action, { holdSends });
+        const change = { setting: "tc-slot-2", direction: "decrease" };
+
+        host.appear({});
+        host.piWrite(change);
+        await host.drain();
+
+        expect(host.stored).toEqual({ ...change, keyStyle: "split" });
+        expect(action["getContextSettings"](host.context.id)).toEqual(host.stored);
+        // Drawn from the record: the PI's payload carried no keyStyle.
+        expect(drawn(action, host)).toMatchObject({ setting: "tc-slot-2", direction: "decrease", keyStyle: "split" });
+        host.expectNoHandlerErrors();
+      });
+
+      it("a PI whole-form write without the seed, after the seed was written, gets it back", async () => {
+        const action = new SetupTraction();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({});
+        await host.drain();
+
+        expect(host.sent).toEqual([{ keyStyle: "split" }]);
+
+        // The PI's view predates the seed.
+        host.piWrite({ setting: "tc-slot-2" });
+        await host.drain();
+
+        expect(host.sent).toEqual([{ keyStyle: "split" }, { setting: "tc-slot-2", keyStyle: "split" }]);
+        expect(host.stored).toEqual({ setting: "tc-slot-2", keyStyle: "split" });
+        expect(drawn(action, host)?.keyStyle).toBe("split");
+        host.expectNoHandlerErrors();
+      });
+
+      it("never seeds a key delivered with settings but no keyStyle, across appearances and settings events", async () => {
+        const action = new SetupTraction();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({ setting: "tc-slot-1" });
+        await host.drain();
+        host.piWrite({ setting: "tc-slot-2" });
+        await host.drain();
+        host.disappear();
+        host.appear({ setting: "tc-slot-2" });
+        host.piWrite({ setting: "tc-slot-2", direction: "decrease" });
+        await host.drain();
+
+        expect(host.sent).toEqual([]);
+        expect(host.stored).toEqual({ setting: "tc-slot-2", direction: "decrease" });
+        expect(drawn(action, host)?.keyStyle).toBe("legacy");
+        host.expectNoHandlerErrors();
+      });
+
+      it("never overwrites a stored keyStyle", async () => {
+        const action = new SetupTraction();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({ setting: "tc-slot-2", keyStyle: "legacy" });
+        host.piWrite({ setting: "tc-slot-2", keyStyle: "edge-chevrons" });
+        await host.drain();
+
+        expect(host.sent).toEqual([]);
+        expect(drawn(action, host)?.keyStyle).toBe("edge-chevrons");
+        host.expectNoHandlerErrors();
+      });
+
+      it("keeps a style the user picked in a PI change during a fresh key's appear", async () => {
+        const action = new SetupTraction();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({});
+        host.piWrite({ keyStyle: "legacy" });
+        await host.drain();
+        // A later whole-form write keeps the user's pick too.
+        host.piWrite({ keyStyle: "legacy", setting: "tc-slot-2" });
+        await host.drain();
+
+        expect(host.sent).toEqual([]);
+        expect(host.stored).toEqual({ keyStyle: "legacy", setting: "tc-slot-2" });
+        expect(drawn(action, host)?.keyStyle).toBe("legacy");
+        host.expectNoHandlerErrors();
+      });
+
+      it("keeps both the stamp and the seed through one appearance", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
+        const action = new SetupTraction();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({});
+        await host.drain();
+
+        expect(host.sent).toEqual([{ addedWithVersion: STAMP }, { addedWithVersion: STAMP, keyStyle: "split" }]);
+        expect(host.stored).toEqual({ addedWithVersion: STAMP, keyStyle: "split" });
+        expect(drawn(action, host)?.keyStyle).toBe("split");
+        host.expectNoHandlerErrors();
+      });
+
+      it("keeps the stamp, the seed and a PI change made during the appear", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
+        const action = new SetupTraction();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({});
+        host.piWrite({ setting: "tc-slot-3" });
+        await host.drain();
+
+        expect(host.stored).toEqual({ setting: "tc-slot-3", keyStyle: "split", addedWithVersion: STAMP });
+        expect(drawn(action, host)).toMatchObject({ setting: "tc-slot-3", keyStyle: "split" });
+        host.expectNoHandlerErrors();
+      });
+    });
+
+    describe("dial dial.setting seed", () => {
+      /** The dial surface, its lifecycle members spied (they draw through the host, which the mock base lacks). */
+      function spyDialSurface(action: SetupTraction) {
+        const surface = action["dialSurface"];
+
+        return {
+          willAppear: vi.spyOn(surface, "willAppear").mockResolvedValue(undefined),
+          didReceiveSettings: vi.spyOn(surface, "didReceiveSettings").mockResolvedValue(undefined),
+        };
+      }
+
+      it("lands the seed and keeps a PI change made during the appear", async () => {
+        const action = new SetupTraction();
+        const surface = spyDialSurface(action);
+        const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+        host.appear({ setting: "tc-slot-2" });
+        host.piWrite({ setting: "tc-slot-2", dial: { pressAction: "toggle-tc" } });
+        await host.drain();
+
+        expect(host.stored).toEqual({
+          setting: "tc-slot-2",
+          dial: { pressAction: "toggle-tc", setting: "tc-slot-2" },
+        });
+        // The surface is handed the record, not the PI's payload (which would parse to tc-slot-1).
+        expect(surface.didReceiveSettings).toHaveBeenLastCalledWith(
+          host.context,
+          expect.objectContaining({ setting: "tc-slot-2", pressAction: "toggle-tc" }),
+        );
+        host.expectNoHandlerErrors();
+      });
+
+      it("keeps a stored dial's own setting, from a PI change during the appear", async () => {
+        const action = new SetupTraction();
+        const surface = spyDialSurface(action);
+        const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+        host.appear({ setting: "tc-slot-2" });
+        host.piWrite({ setting: "tc-slot-2", dial: { setting: "tc-slot-3" } });
+        await host.drain();
+
+        expect(host.sent).toEqual([]);
+        expect(host.stored).toEqual({ setting: "tc-slot-2", dial: { setting: "tc-slot-3" } });
+        expect(surface.didReceiveSettings).toHaveBeenLastCalledWith(
+          host.context,
+          expect.objectContaining({ setting: "tc-slot-3" }),
+        );
+        host.expectNoHandlerErrors();
+      });
+
+      it("never seeds a dial delivered with a dial stored", async () => {
+        const action = new SetupTraction();
+        const surface = spyDialSurface(action);
+        const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+        host.appear({ setting: "tc-slot-2", dial: { setting: "tc-slot-1" } });
+        host.piWrite({ setting: "tc-slot-2" });
+        await host.drain();
+
+        expect(host.sent).toEqual([]);
+        expect(surface.willAppear).toHaveBeenCalledWith(
+          host.context,
+          expect.objectContaining({ setting: "tc-slot-1" }),
+        );
+        host.expectNoHandlerErrors();
+      });
+
+      it("hands the dial surface the record on appear and after a PI write that dropped the seed", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
+        const action = new SetupTraction();
+        const surface = spyDialSurface(action);
+        const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+        host.appear({ setting: "tc-slot-2" });
+        await host.drain();
+
+        expect(host.stored).toEqual({ setting: "tc-slot-2", addedWithVersion: STAMP, dial: { setting: "tc-slot-2" } });
+        expect(surface.willAppear).toHaveBeenCalledExactlyOnceWith(
+          host.context,
+          expect.objectContaining({ setting: "tc-slot-2" }),
+        );
+
+        // A PI whole-form write from a view older than the seed and the stamp.
+        host.piWrite({ setting: "tc-slot-2" });
+        await host.drain();
+
+        expect(host.stored).toEqual({ setting: "tc-slot-2", dial: { setting: "tc-slot-2" }, addedWithVersion: STAMP });
+        expect(surface.didReceiveSettings).toHaveBeenLastCalledWith(
+          host.context,
+          expect.objectContaining({ setting: "tc-slot-2" }),
+        );
+        host.expectNoHandlerErrors();
+      });
+    });
   });
 });
