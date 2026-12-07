@@ -347,7 +347,8 @@ export const OVERTAKE_PITTED_CARS_MAX_QUEUE_WAIT_MS = 20_000;
  *   deliberately not asked: the gain is not a racing move, so a car alongside
  *   or a recent incident does not make the news less true.
  * - **`speakGate`** is the shared position gate with `window: () => "stamp"`:
- *   pit road and out of the car, then the caution, asked again at speak time;
+ *   pit road and out of the car, then the race finish and the caution, asked
+ *   again at speak time;
  *   never refused on the shared window, which it stamps with the number its
  *   fire stashed, so the readouts within twenty seconds defer to it.
  * - **Scheduling:** `WEIGHT.CHATTER`, `queueable` (a one-shot edge, #923),
@@ -387,8 +388,8 @@ export function buildOvertakePittedCarsContract(
       },
     },
     speakGate: buildPositionReadoutSpeakGate(getLatestTelemetry, getPlayerInPitLane, {
-      description: `${POSITION_READOUT_PIT_ROAD_CLAUSE} and no full-course caution is out; it never waits on another position readout, and the readouts in the next twenty seconds defer to it.`,
-      refuses: () => getUnderFullCourseCaution(),
+      description: `${POSITION_READOUT_PIT_ROAD_CLAUSE}, the race is not finished and no full-course caution is out; it never waits on another position readout, and the readouts in the next twenty seconds defer to it.`,
+      refuses: () => getRaceFinishedFired() || getUnderFullCourseCaution(),
       window: () => "stamp",
     }),
     endsOn: POSITION_READOUT_ENDS_ON,

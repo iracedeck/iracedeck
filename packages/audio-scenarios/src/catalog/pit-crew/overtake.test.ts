@@ -1011,7 +1011,17 @@ describe("places gained on pitted cars (issue #943)", () => {
     expect(voicePaths()).toEqual([LEADER]);
   });
 
-  it("waits behind a heavier line and then plays whole — the control for the two refusals above and the end below", () => {
+  it("asks the race finish again at speak time: a line waiting when the checkered falls is dropped", () => {
+    holdTheBusWithTheLeaderLine();
+    currentLive = { position: 4, classPosition: 4, isMultiClass: false };
+    publishPitted({ position: 4 });
+    raceFinished = true;
+    flush(audio);
+
+    expect(voicePaths()).toEqual([LEADER]);
+  });
+
+  it("waits behind a heavier line and then plays whole — the control for the three refusals above and the end below", () => {
     holdTheBusWithTheLeaderLine();
     currentLive = { position: 4, classPosition: 4, isMultiClass: false };
     publishPitted({ position: 4 });
