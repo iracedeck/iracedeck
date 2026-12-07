@@ -140,6 +140,7 @@ import { diffTireTemps, readTireTempsLeavingCar } from "./diff/tire-temps.js";
 import { diffTireWear } from "./diff/tire-wear.js";
 import { diffToggles } from "./diff/toggles.js";
 import { diffTrackGaps } from "./diff/track-gaps.js";
+import { playerInPitLane } from "./diff/track-surface.js";
 import { diffTrackWetness, resolveReportedTrackWetness } from "./diff/track-wetness.js";
 import {
   resolveTrafficClassInfo,
@@ -917,6 +918,26 @@ export function isPlayerFinalLapStarted(): boolean | null {
     telemetry,
     resolveFuelFinalLapStarted(branch === "race", instance.state.playerFinalLapStarted, telemetry),
   );
+}
+
+/**
+ * Whether the player's car is in the pit lane on the latest tick:
+ * `playerInPitLane` (`diff/track-surface.ts`) over the telemetry the
+ * translator last processed, the same tick {@link getLatestTelemetry} returns.
+ * `null` with no translator, before its first tick, and after a disconnect.
+ *
+ * The one rule for the player's pit lane on both sides of the sim seam (epic
+ * #1923, #1926): what the Race Engineer catalog reads through
+ * `SimRuntime.isPlayerInPitLane` in place of its own read of raw `TrkLoc`
+ * (`playerOnPitRoadOrOutOfCar`), the route #1702 took for
+ * {@link isPlayerFinalLapStarted}.
+ */
+export function getPlayerInPitLane(): boolean | null {
+  const telemetry = instance?.latestTelemetry ?? null;
+
+  if (!telemetry) return null;
+
+  return playerInPitLane(telemetry);
 }
 
 /**

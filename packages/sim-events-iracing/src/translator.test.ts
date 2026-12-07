@@ -64,6 +64,7 @@ import {
   getLivePosition,
   getLiveRacePositions,
   getPaceLineup,
+  getPlayerInPitLane,
   getQualifyingInvalidationSnapshot,
   getRaceFinishResult,
   getRaceStartConditions,
@@ -1650,6 +1651,39 @@ describe("sim-events-iracing translator", () => {
       controller.__tick(null, false);
 
       expect(getSessionKind()).toBeNull();
+    });
+  });
+
+  describe("getPlayerInPitLane (issue #1926)", () => {
+    it("is null with no translator, before the first tick and after a disconnect", () => {
+      expect(getPlayerInPitLane()).toBeNull();
+
+      const controller = createMockController();
+      initializeSimEventsIracing(getEventBus(), controller, createMockLogger(), { onStepError: "rethrow" });
+      expect(getPlayerInPitLane()).toBeNull();
+
+      controller.__tick(telemetry({ OnPitRoad: true }));
+      expect(getPlayerInPitLane()).toBe(true);
+
+      controller.__tick(null, false);
+      expect(getPlayerInPitLane()).toBeNull();
+    });
+
+    it("answers playerInPitLane over the latest tick", () => {
+      const controller = createMockController();
+      initializeSimEventsIracing(getEventBus(), controller, createMockLogger(), { onStepError: "rethrow" });
+
+      controller.__tick(telemetry());
+      expect(getPlayerInPitLane()).toBe(false);
+
+      controller.__tick(telemetry({ PlayerTrackSurface: TrkLoc.AproachingPits }));
+      expect(getPlayerInPitLane(), "the approach lane, before OnPitRoad").toBe(true);
+
+      controller.__tick(telemetry({ OnPitRoad: true, PlayerTrackSurface: TrkLoc.InPitStall }));
+      expect(getPlayerInPitLane()).toBe(true);
+
+      controller.__tick(telemetry({ PlayerTrackSurface: TrkLoc.NotInWorld }));
+      expect(getPlayerInPitLane()).toBe(false);
     });
   });
 
