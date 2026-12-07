@@ -39,6 +39,16 @@
  * - **A full-course caution does not abandon it.** Whether a start verdict is
  *   heard over a caution is the consumer's policy (#1920 rule 2); a consumer
  *   counting starts wants the settle under a caution too.
+ * - **An `Invalid` session state** leaves the slice as it was (it is neither
+ *   a restart nor a racing tick), except that an armed start still abandons
+ *   on one that shows the player on pit road, out of the car or out of the
+ *   world: the next racing tick's step spans the `Invalid` ticks, so a visit
+ *   seen only there would otherwise count as travel.
+ *   One edge is accepted here and fixed at its root in a follow-up: the
+ *   start-grid step still re-records the grid on an `Invalid` tick (the
+ *   grid phase counts it as pre-green, `race-order.ts`), so a starter out of
+ *   the world on that tick drops out of an armed start's baseline, and its
+ *   `previousPosition` and count with it.
  * - **A pre-green tick after the green** (an admin restart of the same
  *   session) returns the slice to `waiting`, from `armed` or `done`, and the
  *   next green edge arms it against the grid the start-grid step keeps for
@@ -323,8 +333,19 @@ export function diffStartSettled(
   // here a mid-race blip would read as an admin restart, and the next racing
   // tick as a green edge armed against the qualifying grid the start-grid step
   // re-records on such a tick, publishing a "start" mid-race. The slice is
-  // left as it was, as the translator's fresh-connect gate does (#604).
-  if (telemetry.SessionState === SessionState.Invalid) return;
+  // left as it was, as the translator's fresh-connect gate does (#604), with
+  // one exception: an armed start still watches the car. The next racing
+  // tick measures its step from the last racing reading, so a pit visit (or
+  // the player out of the car or the world) seen only on `Invalid` ticks
+  // would otherwise count as travel; an `Invalid` tick showing one abandons
+  // the start.
+  if (telemetry.SessionState === SessionState.Invalid) {
+    const unseen = slice.phase === "armed" ? carAbandonReason(telemetry) : null;
+
+    if (unseen !== null) abandonStart(slice, unseen, slice.accrued, 0, null, logger);
+
+    return;
+  }
 
   // A pre-green tick: before the start, or an admin restart of this session
   // after its green. Either way a new start is coming; wait for its edge.
@@ -412,15 +433,7 @@ function measureArmed(
 
   const abandon: AbandonReason | null = isPostRace(telemetry)
     ? "post-race"
-    : telemetry.OnPitRoad === true
-      ? "pit-road"
-      : telemetry.IsOnTrack !== true
-        ? "out-of-car"
-        : telemetry.PlayerTrackSurface === TrkLoc.NotInWorld
-          ? "not-in-world"
-          : Math.abs(step) > TELEPORT_THRESHOLD
-            ? "jump"
-            : null;
+    : (carAbandonReason(telemetry) ?? (Math.abs(step) > TELEPORT_THRESHOLD ? "jump" : null));
 
   if (abandon !== null) {
     abandonStart(slice, abandon, slice.accrued, step, reading, logger);
@@ -467,6 +480,17 @@ function measureArmed(
 
   slice.accrued = accrued;
   slice.lastLapDistPct = lastLapDistPct;
+}
+
+/** Why the car's own state ends an armed start (pit road, out of the car, out of the world), or `null` when it does not. */
+function carAbandonReason(telemetry: TelemetryData): AbandonReason | null {
+  if (telemetry.OnPitRoad === true) return "pit-road";
+
+  if (telemetry.IsOnTrack !== true) return "out-of-car";
+
+  if (telemetry.PlayerTrackSurface === TrkLoc.NotInWorld) return "not-in-world";
+
+  return null;
 }
 
 /** End this start without publishing: one info line, the reason and the numbers at debug. */

@@ -604,6 +604,34 @@ describe("diffStartSettled — abandoning", () => {
     expect(run.events).toHaveLength(1);
   });
 
+  it.each([
+    ["pit road", { OnPitRoad: true }],
+    ["the player out of the car", { IsOnTrack: false }],
+    ["the player out of the world", { PlayerTrackSurface: TrkLoc.NotInWorld }],
+  ])("abandons an armed start on an Invalid session state showing %s", (_name, car) => {
+    // The next racing tick's step spans the Invalid ticks, so a visit seen
+    // only there would otherwise count as travel.
+    const run = createRun();
+
+    toTheBrink(run);
+    tick(run, { advance: 0, telemetry: { SessionState: SessionState.Invalid, ...car } });
+
+    expect(run.slice.phase).toBe("done");
+
+    drive(run, 40);
+
+    expect(run.events).toEqual([]);
+  });
+
+  it("leaves a waiting slice as it was on an Invalid session state showing pit road", () => {
+    const run = createRun();
+
+    preGreen(run);
+    tick(run, { advance: 0, telemetry: { SessionState: SessionState.Invalid, OnPitRoad: true } });
+
+    expect(run.slice).toEqual({ ...createStartSettledState(), lastTickPreGreen: true });
+  });
+
   it("never arms on a green after only Invalid ticks (a connect mid-race)", () => {
     const run = createRun();
 
