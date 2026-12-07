@@ -654,6 +654,62 @@ describe("diffPitStopPosition: the first live tick after a replay stretch (the g
     expect(race.holds.slice(closing + 1).some(Boolean)).toBe(false);
   });
 
+  it("abandons it when only the surface puts the car in its box (the stall visit's placement signature)", () => {
+    const race = new Race();
+
+    race.run(3, "circuit");
+    race.run(2, "pitRoad");
+    race.run(3, "stall");
+    replayStretch(race);
+
+    // "Drive": the surface reads the stall a tick before PlayerCarInPitStall does.
+    expect(race.step("stall", { visit: { driveIn: false, departed: false } }, { PlayerCarInPitStall: false })).toBe(
+      true,
+    );
+    expect(race.slice.open).toBe(false);
+    race.run(3, "stall", { visit: { driveIn: false, departed: false } });
+    race.run(2, "pitRoad");
+    race.run(2, "exit");
+    race.run(SETTLE_TICKS + 1, "circuit");
+
+    expect(race.events).toEqual([]);
+  });
+
+  it("latches the stop of a window back from a glance while moving down pit road, though the wiped stall visit reads no drive-in", () => {
+    const race = new Race();
+
+    race.run(3, "circuit");
+    race.run(2, "approach");
+    race.step("pitRoad");
+    replayStretch(race);
+
+    // Back on pit road, still rolling to the box; the stall visit was wiped,
+    // so the stop it reaches reads as no drive-in.
+    race.run(2, "pitRoad", { visit: { driveIn: false, departed: false } });
+    race.run(4, "stall", { visit: { driveIn: false, departed: false } });
+    race.run(2, "pitRoad");
+    race.run(2, "exit");
+    race.position = 8;
+    race.run(SETTLE_TICKS + 1, "circuit");
+
+    expect(race.published).toEqual([{ previousPosition: 5, position: 8, isMultiClass: false }]);
+  });
+
+  it("still never counts a drive-through back from a glance on pit road: it never reaches the box", () => {
+    const race = new Race();
+
+    race.run(3, "circuit");
+    race.run(2, "approach");
+    race.step("pitRoad");
+    replayStretch(race);
+    race.run(6, "pitRoad", { visit: { driveIn: false, departed: false } });
+    race.run(2, "exit");
+    race.position = 8;
+    race.run(SETTLE_TICKS + 1, "circuit");
+
+    expect(race.events).toEqual([]);
+  });
+
   it("abandons it when the stall visit cannot be read on that tick either", () => {
     const race = new Race();
 
@@ -748,6 +804,7 @@ describe("diffPitStopPosition: the first live tick after a replay stretch (the g
       stopped: true,
       rejoinedAt: 123,
       firstTickAfterReplay: false,
+      stallAfterReplay: true,
     };
 
     expect(resetPitStopPositionForReplay(slice)).toEqual({

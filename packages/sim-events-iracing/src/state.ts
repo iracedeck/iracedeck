@@ -478,6 +478,14 @@ export type PitStopPositionState = {
    * its box without having driven there (the garage exit, decision 4).
    */
   firstTickAfterReplay: boolean;
+  /**
+   * The open window came back from a replay stretch with the car still moving
+   * in the pit lane before it had stopped. The replay wipe recreates the
+   * stall-visit latch, so the stall the car then drives into reads as no
+   * drive-in; this window latches `stopped` on `PlayerCarInPitStall` instead.
+   * `false` while closed.
+   */
+  stallAfterReplay: boolean;
 };
 
 /** No window open and no position recorded (issue #1756): the initial state. */
@@ -492,6 +500,7 @@ export function createPitStopPositionState(): PitStopPositionState {
     stopped: false,
     rejoinedAt: null,
     firstTickAfterReplay: false,
+    stallAfterReplay: false,
   };
 }
 

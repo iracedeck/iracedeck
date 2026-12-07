@@ -60,7 +60,13 @@
  * tick back: a car then in its box (`PlayerCarInPitStall`) without a drive-in
  * stall visit was placed there by the garage's "Drive", and the window is
  * abandoned; a car moving on the circuit or in the pit lane only glanced at a
- * replay, and the window continues.
+ * replay, and the window continues. The wipe also recreates the stall-visit
+ * latch, so a window that comes back still moving in the pit lane before its
+ * stop marks itself (`stallAfterReplay`) and latches `stopped` on
+ * `PlayerCarInPitStall` alone: it saw the car drive down the lane, and a
+ * garage exit before the box would be caught by the next first live tick.
+ * The box is read by the stall visit's placement signature,
+ * `PlayerCarInPitStall` or a `PlayerTrackSurface` of `InPitStall`.
  *
  * **A replay glance from the box is an accepted edge** (epic #1923's ruling).
  * The stall-visit latch is itself wiped at the replay, so a car that sat still
@@ -153,9 +159,11 @@ function closeReasonOf(
 
   if (isFullCourseCaution(telemetry)) return "caution";
 
-  if (firstTickAfterReplay && telemetry.PlayerCarInPitStall === true && stallVisit?.driveIn !== true) {
-    return "placed-in-box";
-  }
+  // The stall visit's own placement signature (`updateStallVisit`, step 2):
+  // either read alone puts the car in its box.
+  const inBox = telemetry.PlayerCarInPitStall === true || telemetry.PlayerTrackSurface === TrkLoc.InPitStall;
+
+  if (firstTickAfterReplay && inBox && stallVisit?.driveIn !== true) return "placed-in-box";
 
   return null;
 }
@@ -242,7 +250,14 @@ export function diffPitStopPosition(
     return true;
   }
 
-  if (stallVisit?.driveIn === true) next.stopped = true;
+  // Back from a replay stretch still moving in the pit lane before the stop:
+  // the wipe recreated the stall-visit latch, so the stall reached next reads
+  // as no drive-in although this window saw the car drive down the lane to it.
+  if (slice.firstTickAfterReplay && !next.stopped && playerInPitLane(telemetry)) next.stallAfterReplay = true;
+
+  if (stallVisit?.driveIn === true || (next.stallAfterReplay && telemetry.PlayerCarInPitStall === true)) {
+    next.stopped = true;
+  }
 
   // A tick in the pit lane is never read on: a second entry before the reading
   // continues the window and clears its rejoin edge.
