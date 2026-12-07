@@ -4811,6 +4811,40 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       lapIsValid: false,
     },
   }),
+  // Places lost in the player's own pit stop (issue #1756). The event is the
+  // translator's reading once the order has settled after the rejoin,
+  // published here past the translator. The two loss buttons put the car on
+  // track first, since the line is silent on pit road and out of the car
+  // (#1722); they are still MUTE in the harness, which ranks nobody and so has
+  // no live position for the readout's number, so only the fire attempt shows
+  // in the log. The gain button stays unwrapped: it reaches no position line.
+  inCarOnTrack({
+    id: "position-pit-stop-lost-one",
+    category: "Position",
+    label: "Pit stop lost one (5 → 6)",
+    description:
+      'The race order settled after a pit stop that cost one place, P5 → P6 — engineer says "We lost a position during the pit. We\'re currently pee six." with the live position. Mute in the harness, which has no live position.',
+    event: "position.pitStopSettled",
+    data: { previousPosition: 5, position: 6, isMultiClass: false },
+  }),
+  inCarOnTrack({
+    id: "position-pit-stop-lost-three",
+    category: "Position",
+    label: "Pit stop lost three (5 → 8)",
+    description:
+      'The race order settled after a pit stop that cost three places, P5 → P8 — engineer says "We lost positions during the pit. We\'re currently pee eight." with the live position. Mute in the harness, which has no live position.',
+    event: "position.pitStopSettled",
+    data: { previousPosition: 5, position: 8, isMultiClass: false },
+  }),
+  {
+    id: "position-pit-stop-gained-silent",
+    category: "Position",
+    label: "Pit stop gained one (silent)",
+    description:
+      "The race order settled after a pit stop that gained a place, P6 → P5 — the pit-stop line speaks only a loss, so nothing is said.",
+    event: "position.pitStopSettled",
+    data: { previousPosition: 6, position: 5, isMultiClass: false },
+  },
   // Race-status (issue #569). Fires when lapsSincePositionChange > 0 && % 3 === 0
   // in a race session. Each shortcut sets the cadence-hit value directly so the
   // scenario reads as if the diff had anchored or reset position several laps
