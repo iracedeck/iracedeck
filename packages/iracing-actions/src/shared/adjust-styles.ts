@@ -6,14 +6,30 @@
  * catalog, the shared Zod settings fields, fresh-key seeding, value-source
  * gating (via the VIEW_DEFS registry), unit-less value formatting, and (from
  * Tasks 2–3) the SVG renderer. Actions stay thin: they spread
- * `adjustStyleSettingsFields`, call `seedFreshKeyStyle` on first appear, route
- * rendering through `renderPairedIconOrNull`, and gate their telemetry
- * subscription with `pairedKeyNeedsTelemetry` / `telemetryMemoValue`.
+ * `adjustStyleSettingsFields`, route rendering through
+ * `renderPairedIconOrNull`, gate their telemetry subscription with
+ * `pairedKeyNeedsTelemetry` / `telemetryMemoValue`, and seed a fresh key's
+ * style in `onWillAppear`, after `super`, onto the newest settings record
+ * (#1794, spec 2026-11-29 §2):
+ *
+ * ```ts
+ * const seed = freshKeyStyleSeed(ev.payload.settings);
+ *
+ * if (seed) await this.seedSettings(ev, seed);
+ *
+ * const settings = this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
+ * ```
+ *
+ * The delivered payload decides whether the key is fresh; the seed adds
+ * `keyStyle` only while the newest record has none, so a style the user picked
+ * in a PI change that arrived first is kept, and `seedSettings` holds it for
+ * the appearance, so a PI whole-form write from an older view gets it back.
  */
 import {
   applyBindingWarning,
   type BorderOverrides,
   type ColorSlots,
+  type ContextSettingsUpdater,
   generateBorderParts,
   generateTitleText,
   getGlobalBorderSettings,
@@ -50,22 +66,61 @@ export const ADJUST_REPEAT_INTERVAL_MS = 150;
 /** Safety cap for a held paired key — catches dropped keyUp events. */
 export const ADJUST_REPEAT_SAFETY_MS = 15_000;
 
+/** The style a freshly placed key is seeded with (spec 2026-07-07). */
+const FRESH_KEY_STYLE = "split";
+
 /**
- * One-shot default seeding: a key that appears with NO persisted settings at
- * all is a fresh placement and gets the modern default (`split`); any
- * persisted field means the key predates this feature (or was configured) and
+ * Whether a delivered `willAppear` payload is a fresh placement: NO persisted
+ * settings at all (`undefined`, `null` or an empty object). Any persisted
+ * field means the key predates the paired styles (or was configured) and
  * stays on the schema default `legacy`. Note: a pre-existing key whose PI was
  * never opened also has empty settings and therefore also seeds to `split` —
  * accepted in the design (its user accepted defaults; the default changed).
  */
+function isFreshKeyPayload(raw: unknown): boolean {
+  if (raw === null || raw === undefined) return true;
+
+  if (typeof raw !== "object" || Array.isArray(raw)) return false;
+
+  return Object.keys(raw).length === 0;
+}
+
+/**
+ * The fresh-key `keyStyle` seed (#1794, spec 2026-11-29 §2), for
+ * `BaseAction.seedSettings`: `null` unless the delivered `willAppear` payload
+ * is a fresh placement ({@link isFreshKeyPayload}, the 2026-07-07 rule);
+ * otherwise an updater that adds `keyStyle: "split"` while the record it runs
+ * on has no `keyStyle`, and returns `undefined` once it has one, whatever its
+ * value. Pass `ev.payload.settings`, the settings the host delivered with the
+ * appear, never the record: the record a parked or held seed re-runs on holds
+ * the stamp and the PI's form, so it is never empty.
+ *
+ * - Eligibility is decided once, on the delivered payload, so a key that
+ *   predates the seed (a non-empty payload) is never seeded, and its missing
+ *   `keyStyle` keeps meaning Legacy.
+ * - The write is gated on the newest record, so a style the user picked in a
+ *   PI change that arrived during the appear is kept.
+ *
+ * Pure and add-only, as `seedSettings` requires.
+ */
+export function freshKeyStyleSeed(delivered: unknown): ContextSettingsUpdater | null {
+  if (!isFreshKeyPayload(delivered)) return null;
+
+  return (current) => (current.keyStyle !== undefined ? undefined : { ...current, keyStyle: FRESH_KEY_STYLE });
+}
+
+/**
+ * One-shot default seeding as a whole settings object: `{ keyStyle: "split" }`
+ * for a fresh placement ({@link isFreshKeyPayload}), else `null`.
+ *
+ * @deprecated Write the seed through `seedSettings` with
+ * {@link freshKeyStyleSeed} (#1794): an object written whole replaces the
+ * newest settings, dropping the stamp and any PI change made meanwhile.
+ */
 export function seedFreshKeyStyle(raw: unknown): Record<string, unknown> | null {
-  if (raw !== null && raw !== undefined && (typeof raw !== "object" || Array.isArray(raw))) return null;
+  if (!isFreshKeyPayload(raw)) return null;
 
-  const obj = (raw ?? {}) as Record<string, unknown>;
-
-  if (Object.keys(obj).length > 0) return null;
-
-  return { keyStyle: "split" };
+  return { keyStyle: FRESH_KEY_STYLE };
 }
 
 /**
@@ -78,6 +133,10 @@ export function seedFreshKeyStyle(raw: unknown): Record<string, unknown> | null 
  * (#1761), which may lack the seed; the key then draws Legacy until a style
  * is picked (#1794). Logs and swallows a failed persist: the key then draws
  * Legacy until the next write.
+ *
+ * @deprecated Call `seedSettings(ev, freshKeyStyleSeed(ev.payload.settings))`
+ * after `super.onWillAppear` instead (#1794, {@link freshKeyStyleSeed}): this
+ * writes past the settings record and assigns `ev.payload.settings`.
  */
 export async function persistFreshKeyStyleSeed<T>(ev: IDeckWillAppearEvent<T>, logger: ILogger): Promise<void> {
   const seeded = seedFreshKeyStyle(ev.payload.settings);
