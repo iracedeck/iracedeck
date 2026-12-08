@@ -8,28 +8,6 @@
     "clone_strength": 0
   },
   "groups": {
-    "acknowledgment": [
-      {
-        "name": "acknowledgment-01",
-        "text": "Okay."
-      },
-      {
-        "name": "acknowledgment-02",
-        "text": "Got it."
-      },
-      {
-        "name": "acknowledgment-03",
-        "text": "Roger that."
-      },
-      {
-        "name": "acknowledgment-04",
-        "text": "Copy that."
-      },
-      {
-        "name": "acknowledgment-05",
-        "text": "We got that."
-      }
-    ],
     "radio": [
       {
         "name": "never-mind-01",
@@ -42,54 +20,6 @@
       {
         "name": "never-mind-03",
         "text": "Forget it."
-      }
-    ],
-    "units": [
-      {
-        "name": "km",
-        "text": "kilometers per hour"
-      },
-      {
-        "name": "mph",
-        "text": "miles per hour"
-      },
-      {
-        "name": "kg",
-        "text": "kilograms"
-      },
-      {
-        "name": "litres",
-        "text": "litres"
-      },
-      {
-        "name": "seconds",
-        "text": "seconds"
-      },
-      {
-        "name": "minutes",
-        "text": "minutes"
-      },
-      {
-        "name": "hours",
-        "text": "hours"
-      }
-    ],
-    "openers": [
-      {
-        "name": "alright",
-        "text": "Alright"
-      },
-      {
-        "name": "hi",
-        "text": "Hi"
-      },
-      {
-        "name": "right",
-        "text": "Right"
-      },
-      {
-        "name": "so",
-        "text": "So"
       }
     ],
     "flags": [
@@ -1768,10 +1698,6 @@
       }
     ],
     "welcome": [
-      {
-        "name": "hello",
-        "text": "Hello"
-      },
       {
         "name": "greeting-01",
         "text": "Nice to meet you. I'm your Race Engineer. Are you ready to race? Let's win some races together."
@@ -31835,7 +31761,7 @@
       ]
     },
     "pit-crew.toggle-fuel-on": {
-      "comment": "The driver queued fuel for the next stop — a short acknowledgment (got it / roger that / copy that) then the confirmation, the shape every toggle confirmation in this family shares. The acknowledgment is pit-actions/acknowledgment, a different pool from the generic acknowledgment/acknowledgment: a smaller set tuned for this register, with its own no-repeat tracker by virtue of being a different group and base, so no named pool is needed for the two to stay independent. Silent for a few seconds after leaving the pit lane, when the sim resets the queue on its own.",
+      "comment": "The driver queued fuel for the next stop — a short acknowledgment (got it / roger that / copy that) then the confirmation, the shape every toggle confirmation in this family shares. The acknowledgment is the pit-actions/acknowledgment pool, a small set tuned for this register. Silent for a few seconds after leaving the pit lane, when the sim resets the queue on its own.",
       "test": "Harness → Pit Service → Fuel ON, not within about 4.5 s of Exited Pit Lane (the pit-action cooldown). In-sim: press the fuel toggle in the pit black box, or on a Fuel Service key.",
       "sequence": ["pool:pit-actions/acknowledgment", "pool:pit-actions/fuel-on"]
     },

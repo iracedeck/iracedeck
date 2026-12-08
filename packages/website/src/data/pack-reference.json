@@ -4879,7 +4879,7 @@
       "speakGate": null,
       "endsOn": null,
       "base": "voice/{voice}",
-      "comment": "The driver queued fuel for the next stop — a short acknowledgment (got it / roger that / copy that) then the confirmation, the shape every toggle confirmation in this family shares. The acknowledgment is pit-actions/acknowledgment, a different pool from the generic acknowledgment/acknowledgment: a smaller set tuned for this register, with its own no-repeat tracker by virtue of being a different group and base, so no named pool is needed for the two to stay independent. Silent for a few seconds after leaving the pit lane, when the sim resets the queue on its own.",
+      "comment": "The driver queued fuel for the next stop — a short acknowledgment (got it / roger that / copy that) then the confirmation, the shape every toggle confirmation in this family shares. The acknowledgment is the pit-actions/acknowledgment pool, a small set tuned for this register. Silent for a few seconds after leaving the pit lane, when the sim resets the queue on its own.",
       "test": "Harness → Pit Service → Fuel ON, not within about 4.5 s of Exited Pit Lane (the pit-action cooldown). In-sim: press the fuel toggle in the pit black box, or on a Fuel Service key.",
       "skip": false,
       "references": {
@@ -6413,25 +6413,6 @@
     ]
   },
   "recordingScript": [
-    {
-      "group": "acknowledgment",
-      "lines": [
-        {
-          "base": "acknowledgment",
-          "texts": [
-            "Okay.",
-            "Got it.",
-            "Roger that.",
-            "Copy that.",
-            "We got that."
-          ],
-          "takes": 5,
-          "usedBy": [],
-          "viaVar": [],
-          "playedBy": null
-        }
-      ]
-    },
     {
       "group": "car-number",
       "lines": [
@@ -62341,51 +62322,6 @@
       ]
     },
     {
-      "group": "openers",
-      "lines": [
-        {
-          "base": "alright",
-          "texts": [
-            "Alright"
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [],
-          "playedBy": null
-        },
-        {
-          "base": "hi",
-          "texts": [
-            "Hi"
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [],
-          "playedBy": null
-        },
-        {
-          "base": "right",
-          "texts": [
-            "Right"
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [],
-          "playedBy": null
-        },
-        {
-          "base": "so",
-          "texts": [
-            "So"
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [],
-          "playedBy": null
-        }
-      ]
-    },
-    {
       "group": "opponent-flags",
       "lines": [
         {
@@ -73447,81 +73383,6 @@
       ]
     },
     {
-      "group": "units",
-      "lines": [
-        {
-          "base": "hours",
-          "texts": [
-            "hours"
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [],
-          "playedBy": null
-        },
-        {
-          "base": "kg",
-          "texts": [
-            "kilograms"
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [],
-          "playedBy": null
-        },
-        {
-          "base": "km",
-          "texts": [
-            "kilometers per hour"
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [],
-          "playedBy": null
-        },
-        {
-          "base": "litres",
-          "texts": [
-            "litres"
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [],
-          "playedBy": null
-        },
-        {
-          "base": "minutes",
-          "texts": [
-            "minutes"
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [],
-          "playedBy": null
-        },
-        {
-          "base": "mph",
-          "texts": [
-            "miles per hour"
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [],
-          "playedBy": null
-        },
-        {
-          "base": "seconds",
-          "texts": [
-            "seconds"
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [],
-          "playedBy": null
-        }
-      ]
-    },
-    {
       "group": "welcome",
       "lines": [
         {
@@ -73533,16 +73394,6 @@
           "usedBy": [],
           "viaVar": [],
           "playedBy": "Played by the plugin itself, outside the script: what the Race Engineer Test button in iRaceDeck Settings plays, as welcome/greeting-01 after the driver's name. The button plays names/<driver> first and stops at the first clip it cannot find, so a pack that wants the Test button voiced records a names/ clip for the name it is set to as well."
-        },
-        {
-          "base": "hello",
-          "texts": [
-            "Hello"
-          ],
-          "takes": 1,
-          "usedBy": [],
-          "viaVar": [],
-          "playedBy": null
         }
       ]
     }

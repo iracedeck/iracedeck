@@ -642,9 +642,9 @@ describe("the bundled script's toggle-confirmation entries (issue #1065)", () =>
   });
 
   it("addresses exactly the published clip sources — the slashed form throughout, no named pool for the acknowledgment — and every one has a clip in the bundled voice", () => {
-    // `pit-actions/acknowledgment` is a different `(group, base)` from the
-    // generic `acknowledgment/acknowledgment`, so its no-repeat tracker is its
-    // own by construction: the alias the old registry named for that purpose
+    // `pit-actions/acknowledgment` is its own `(group, base)`, so its
+    // no-repeat tracker is its own by construction: the alias the old registry
+    // named for that purpose
     // has no decision left to carry, and the script's `pools` stays empty.
     const sources = [
       "pit-actions/acknowledgment",
