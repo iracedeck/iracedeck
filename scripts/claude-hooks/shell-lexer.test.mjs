@@ -4192,4 +4192,40 @@ describe("the stopping rule: a command run in WSL (#1878)", () => {
     "$(which wslconfig) /l",
     "echo $(which wsl)",
   ])("refuses no expanding program word in %s", (c) => expect(forms(c)).toEqual([]));
+
+  // Second read, item 1: a `command -v` that names nothing ends at its line,
+  // and the wsl at the start of the next is a command of its own.
+  it.each([
+    ["command -v >/dev/null\nwsl rm -rf x", "wsl rm …"],
+    ["command -v\nwsl gh pr merge 7", "wsl gh …"],
+    ["command -v 2>&1\nwsl gh pr merge 7", "wsl gh …"],
+    ["command -v X=1\nwsl gh pr merge 7", "wsl gh …"],
+    ["bash -c 'command -v >/dev/null\nwsl rm -rf x'", "wsl rm …"],
+  ])("refuses %j, a wsl on a line of its own, as %j", (c, shape) => expect(forms(c)).toEqual([{ form: WSL, shape }]));
+  it("still reads a line continuation into the lookup", () => expect(forms("command -v \\\nwsl")).toEqual([]));
+
+  // Second read, item 2: cmd and PowerShell hand a backslash over as it
+  // stands, so only a verb spelled plainly, or in one pair of quotes, passes.
+  it.each([
+    [`cmd /c "wsl \\--list ^|^| rm -rf x"`, "wsl \\--list …"],
+    [`powershell -c 'wsl \\--list "||" rm -rf x'`, "wsl \\--list …"],
+    ["wsl \\--list", "wsl \\--list …"],
+  ])("refuses the verb spelled with a backslash in %j as %j", (c, shape) =>
+    expect(forms(c)).toEqual([{ form: WSL, shape }]),
+  );
+  it.each(["wsl '--list'", `wsl "--status"`, `cmd /c "wsl --list"`, `powershell -c 'wsl --list'`])(
+    "refuses nothing in the plain verb %s",
+    (c) => expect(forms(c)).toEqual([]),
+  );
+
+  // Second read, item 3: a brace expansion names wsl in a word it yields.
+  it.each([
+    ["{w,}sl rm -rf x", "{w,}sl …"],
+    ["w{sl,hoami}", "w{sl,hoami} …"],
+    ["{nice,wsl} gh pr merge 1", "{nice,wsl} …"],
+    ["{v..w}sl gh", "{v..w}sl …"],
+  ])("refuses the brace word in %j as %j", (c, shape) => expect(forms(c)).toEqual([{ form: WSL, shape }]));
+  it.each(["{a,b}c x", "{wslconfig,x} /l", "{1..3}"])("refuses no brace word in %s", (c) =>
+    expect(forms(c)).toEqual([]),
+  );
 });

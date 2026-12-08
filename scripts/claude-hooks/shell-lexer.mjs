@@ -5581,17 +5581,18 @@ function wslAt(command) {
   const v = view(command);
   // The texts `matchesAt` reads, each with its program words as their shell
   // reads them (`w"sl"`, `w$'s'l`, `WSL.EXE`): a raw quick check misses those.
-  if (!WSL_NAMED.test(v.text) && !levelsOf(v).some((L) => WSL_NAMED.test(L.plain ?? L.text))) return undefined;
+  const named = WSL_NAMED.test(v.text) || levelsOf(v).some((L) => WSL_NAMED.test(L.plain ?? L.text));
   // Its word ends at a blank, a redirection, a separator, a string's close or the end.
   WSL_AT ??= cmd(/wslg?(?![^\s<>;|&()\x60'"])/);
-  for (const m of matchesAt(command, WSL_AT)) {
+  for (const m of named ? matchesAt(command, WSL_AT) : []) {
     excuseDecodedHit(command, WSL_AT, m.occurrence);
     if (lookedUp(v, m.program)) continue;
     const text = m.decoded ?? command;
     const shape = wslLaunches(text, m.decoded === undefined ? programStart(command, m.program) : 0);
     if (shape) return shape;
   }
-  const unread = v.unreadable.find(({ word }) => WSL_WORD.test(word));
+  // A brace expansion is read in the words it yields (`{w,}sl`, `w{sl,x}`).
+  const unread = v.unreadable.find(({ word }) => braceWords(word).some((w) => WSL_WORD.test(w)));
   return unread ? `${clip(unread.word)} …` : undefined;
 }
 
@@ -5599,6 +5600,52 @@ function wslAt(command) {
 const WSL_NAMED = /wsl/i;
 /** wsl or wslg named as a word of its own inside an unreadable program word (`$(which wsl.exe)`), never `$WSL_DISTRO_NAME` or `wslconfig` ({@link wslAt}). */
 const WSL_WORD = /\bwslg?\b/i;
+/** A verb as every shell hands it to wsl alike: bare, or in one pair of quotes ({@link wslLaunches}). */
+const PLAIN_VERB = /^(["']?)-[A-Za-z-]+\1$/;
+
+/** The most words {@link braceWords} yields before it stops expanding. */
+const BRACE_CAP = 64;
+
+/**
+ * The words a brace expansion in `word` yields, innermost group first: a
+ * comma list (`{w,}sl` → `wsl`, `sl`) or a range of letters or numbers
+ * (`{v..w}sl`), at most {@link BRACE_CAP} of them; a word with no such group,
+ * or one past the cap, as far as it got ({@link wslAt}). Quoting is not read:
+ * the words only feed a test for wsl's name.
+ */
+function braceWords(word) {
+  let words = [word];
+  for (let round = 0; round < BRACE_CAP; round++) {
+    let grew = false;
+    const next = [];
+    for (const w of words) {
+      const m = /\{([^{}]*)\}/.exec(w);
+      const alts = m && braceAlternatives(m[1]);
+      if (!alts) next.push(w);
+      else {
+        grew = true;
+        for (const a of alts) next.push(w.slice(0, m.index) + a + w.slice(m.index + m[0].length));
+      }
+    }
+    if (!grew || next.length > BRACE_CAP) return words;
+    words = next;
+  }
+  return words;
+}
+
+/** The alternatives of one brace group's inside, or `null` when it is no expansion ({@link braceWords}). */
+function braceAlternatives(inner) {
+  if (inner.includes(",")) return inner.split(",");
+  const r = /^(?:(-?\d+)\.\.(-?\d+)|([A-Za-z])\.\.([A-Za-z]))$/.exec(inner);
+  if (!r) return null;
+  const numeric = r[1] !== undefined;
+  const [a, b] = numeric ? [Number(r[1]), Number(r[2])] : [r[3].charCodeAt(0), r[4].charCodeAt(0)];
+  if (Math.abs(b - a) >= BRACE_CAP) return null;
+  const step = a <= b ? 1 : -1;
+  const out = [];
+  for (let k = a; k !== b + step; k += step) out.push(numeric ? String(k) : String.fromCharCode(k));
+  return out;
+}
 
 /** Each level of the view `v` once ({@link level}), however many positions it holds. */
 function levelsOf(v) {
@@ -5642,6 +5689,8 @@ function positionsIn(v, L) {
  * command's own.
  */
 function looksUp(text, p, known) {
+  // A wsl that starts a command of its own (`command -v⏎wsl …`) is no lead's.
+  if (commandStartsAt(text, p)) return false;
   for (let q = p - 1; q >= 0; q--) {
     const start = commandStartsAt(text, q);
     if ((start || known(q)) && leadLooksUp(text, q, p)) return true;
@@ -5693,7 +5742,10 @@ function wslLaunches(text, from) {
   if (!first) return program;
   if (expands(first.raw)) return `${program} ${clip(first.raw)} …`;
   const value = wordValue(first.raw);
-  return WSL_VERBS.has(value) ? undefined : `${program} ${clip(value)} …`;
+  if (!WSL_VERBS.has(value)) return `${program} ${clip(value)} …`;
+  // cmd and PowerShell hand a backslash over as it stands (`\--list` is no
+  // verb to wsl), so a verb passes only spelled plainly or in one pair of quotes.
+  return PLAIN_VERB.test(first.raw) ? undefined : `${program} ${clip(first.raw)} …`;
 }
 
 /**
