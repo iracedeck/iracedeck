@@ -4134,4 +4134,62 @@ describe("the stopping rule: a command run in WSL (#1878)", () => {
     "wslconfig /l",
     "mywsl gh pr merge 1",
   ])("refuses nothing in %s", (c) => expect(lexer.refusedForms(c)).toEqual([]));
+
+  // Code review, item 1: the view decodes ANSI-C and locale pieces of a
+  // program word, so the quick check reads the view's text, not the raw one.
+  // An escape inside one (`w$'\x73'l`) the view does not decode: that word is
+  // unreadable, judged by the stand-ins as `$W` is.
+  it.each([
+    [`w$'s'l gh pr merge 1`, "wsl gh …"],
+    [`w$"s"l gh pr merge 1`, "wsl gh …"],
+    [`W$'S'L.exe gh pr merge 1`, "wsl gh …"],
+    [`bash -c 'w$"s"l gh pr merge 1'`, "wsl gh …"],
+  ])("refuses the decoded name %j as %j", (c, shape) => expect(forms(c)).toEqual([{ form: WSL, shape }]));
+
+  // Code review, item 2: `command -v` or `-V` in the lead looks the name up.
+  it.each([
+    "command -v wsl",
+    "command -V wsl",
+    "command -pv wsl",
+    "command -Vp wsl",
+    `command "-v" wsl`,
+    String.raw`command \-v wsl`,
+    "command -p -v wsl gh",
+    "command -v wsl >/dev/null && echo yes",
+    "true; command -v wsl",
+    "if command -v wsl; then :; fi",
+    "x=$(command -v wsl)",
+    "FOO=1 command -v wsl",
+    "2>/dev/null command -v wsl",
+    "nice command -v wsl",
+    "sudo command -v wsl",
+    "bash -c 'command -v wsl'",
+    "bash -c 'true; nice command -v wsl'",
+  ])("refuses no lookup: %s", (c) => expect(forms(c)).toEqual([]));
+
+  it.each([
+    ["command wsl gh pr merge 1", "wsl gh …"],
+    ["command -p wsl gh pr merge 1", "wsl gh …"],
+    ["command -- wsl gh pr merge 1", "wsl gh …"],
+    ["env -u command -v wsl gh pr merge 1", "wsl gh …"],
+    ["exec -a command -v wsl gh pr merge 1", "wsl gh …"],
+    ["command -v wsl; wsl gh pr merge 1", "wsl gh …"],
+    ["bash -c 'command -v wsl; wsl gh pr merge 1'", "wsl gh …"],
+  ])("refuses %j, which runs wsl, as %j", (c, shape) => expect(forms(c)).toEqual([{ form: WSL, shape }]));
+
+  // Code review, item 3: a program word that expands and names wsl.
+  it.each([
+    ["$(which wsl) echo '1;' gh pr merge 2", "$(which wsl) …"],
+    [`"$(command -v wsl)" echo '1;' gh pr merge 2`, `"$(command -v wsl)" …`],
+    ["`which WSLG` gh", "`which WSLG` …"],
+    ["nice $(which wsl.exe) gh", "$(which wsl.exe) …"],
+    ["$WSL gh", "$WSL …"],
+  ])("refuses the expanding program word in %j as %j", (c, shape) => expect(forms(c)).toEqual([{ form: WSL, shape }]));
+  it.each([
+    "$EDITOR notes.md",
+    `"$(command -v node)" --version`,
+    "$WSL_DISTRO_NAME ls",
+    "$(which wslconfig) /l",
+    "echo $(which wsl)",
+  ])("refuses no expanding program word in %s", (c) => expect(forms(c)).toEqual([]));
 });

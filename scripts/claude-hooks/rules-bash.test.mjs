@@ -7864,4 +7864,57 @@ describe("wsl runs a command the hook cannot read (#1878)", () => {
     "passes %s from PowerShell",
     (c) => passes(c, PS()),
   );
+
+  // Code review, item 1: a name the view decodes from ANSI-C or locale pieces,
+  // which no text with its quotes stripped spells.
+  it.each([`w$'s'l gh pr merge 1`, `w$"s"l gh pr merge 1`, `W$'S'L.exe gh pr merge 1`])(
+    "refuses the decoded name %s",
+    (c) => expect(stopped(c)).toContain(WSL),
+  );
+  it.each([`bash -c 'w$"s"l gh pr merge 1'`, `bash -c "w\\$'s'l gh pr merge 1"`])(
+    "refuses the decoded name in a string: %s",
+    (c) => stopped(c),
+  );
+
+  // Code review, item 2: `command -v` and `-V` look the name up and run nothing.
+  it.each([
+    "command -v wsl",
+    "command -V wsl",
+    "command -v wsl >/dev/null && echo yes",
+    "command -v wsl.exe || echo missing",
+    "command -pv wsl",
+    "command -Vp wsl",
+    `command "-v" wsl`,
+    "command -p -v wsl",
+    "if command -v wsl >/dev/null; then echo y; fi",
+    "x=$(command -v wsl)",
+    "nice command -v wsl",
+    "bash -c 'command -v wsl'",
+    "time command -v wsl",
+  ])("passes the lookup %s", (c) => passes(c));
+
+  it.each([
+    "command wsl gh pr merge 1",
+    "command -p wsl gh pr merge 1",
+    "command -- wsl gh pr merge 1",
+    // env takes `command` as -u's value, and `-v` is env's own option.
+    "env -u command -v wsl gh pr merge 1",
+    "command -v wsl && wsl gh pr merge 1",
+    "command -v wsl; wsl gh pr merge 1",
+    "bash -c 'command -v wsl && wsl gh pr merge 1'",
+  ])("refuses %s, which runs wsl", (c) => expect(stopped(c)).toContain(WSL));
+
+  // Code review, item 3: a program word that expands, whose own text names wsl.
+  it.each([
+    "$(which wsl) echo '1;' gh pr merge 2",
+    `"$(command -v wsl)" echo '1;' gh pr merge 2`,
+    "`which wsl` gh pr merge 1",
+    "nice $(which wsl) gh pr merge 1",
+    `"$(where wslg.exe)" gh pr merge 1`,
+  ])("refuses the expanding program word in %s", (c) => expect(stopped(c)).toContain(WSL));
+
+  it.each(["$EDITOR notes.md", "$PAGER git log", `"$(command -v node)" --version`, "$WSL_DISTRO_NAME ls"])(
+    "passes the expanding program word in %s",
+    (c) => passes(c),
+  );
 });

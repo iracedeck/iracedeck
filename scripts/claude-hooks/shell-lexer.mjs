@@ -4628,22 +4628,31 @@ export function trustedIn(command, a, b) {
  */
 function* programPositions(text) {
   for (let p = 0; p <= text.length; p++) {
-    // Bash 5.3's `${ …; }` opens a command list as a `(` does (#1659).
-    if (p > 0 && !"\n|;&()\x60".includes(text[p - 1]) && !funsubAt(text, p - 2)) continue;
-    // The `|` of `>|` is a redirection's, and its target no program (#1821).
-    if (clobberBar(text, p - 1)) continue;
-    // A redirect's own `&` (`2>&1`, `&>log`) ends no command; the second `&`
-    // of `&&` does, a `>` after it included (`true &&>| f gh …`, #1821).
-    if (text[p - 1] === "&" && (text[p] === ">" || /[<>]/.test(text[p - 2] ?? "")) && !closesAndAnd(text, p - 1))
-      continue;
-    // Nor does an escaped one (`\(`, `\;`, a line continuation): in the raw
-    // text a shell is handed, a jq `\(.name)` once read as a program word, its
-    // case folded, which a command read in a substitution then differed by
-    // (#1659).
-    if (p > 0 && escapedAt(text, p - 1)) continue;
+    if (!commandStartsAt(text, p)) continue;
     const { end, env } = leadEnd(text, p);
     yield { start: end, env };
   }
+}
+
+/**
+ * Whether a command, its lead first, may start at `p` of `text` ({@link
+ * programPositions}, {@link looksUp}): at the start, or after a newline,
+ * `|`, `;`, `&`, `(`, `)` or a backtick that ends or opens a command list.
+ */
+function commandStartsAt(text, p) {
+  // Bash 5.3's `${ …; }` opens a command list as a `(` does (#1659).
+  if (p > 0 && !"\n|;&()\x60".includes(text[p - 1]) && !funsubAt(text, p - 2)) return false;
+  // The `|` of `>|` is a redirection's, and its target no program (#1821).
+  if (clobberBar(text, p - 1)) return false;
+  // A redirect's own `&` (`2>&1`, `&>log`) ends no command; the second `&`
+  // of `&&` does, a `>` after it included (`true &&>| f gh …`, #1821).
+  if (text[p - 1] === "&" && (text[p] === ">" || /[<>]/.test(text[p - 2] ?? "")) && !closesAndAnd(text, p - 1))
+    return false;
+  // Nor does an escaped one (`\(`, `\;`, a line continuation): in the raw
+  // text a shell is handed, a jq `\(.name)` once read as a program word, its
+  // case folded, which a command read in a substitution then differed by
+  // (#1659).
+  return !(p > 0 && escapedAt(text, p - 1));
 }
 
 /** An option word that can be written back where it stands without changing how the text splits ({@link normalisePrograms}). */
@@ -5562,20 +5571,108 @@ const WSL_VERBS = new Set([
  * distribution user's login shell, bash, zsh or fish, which the hook cannot
  * know; `-e` runs no shell, but one refusal for every launch keeps one rule,
  * and nobody here types either. The match is judged here whole, so its
- * decoded hit is excused.
+ * decoded hit is excused. A `wsl` that `command -v` or `-V` only looks up
+ * runs nothing ({@link looksUp}). A program word that expands or globs and
+ * names wsl in its own text (`$(which wsl) …`) is refused too, as the
+ * launch it most likely is; a bare `$W` is not, since it cannot be told
+ * from `$EDITOR`.
  */
 function wslAt(command) {
-  // A quote or escape may split the name it runs as (`w"sl"`, `ws\l`, PowerShell's `` w`sl ``, cmd's `w^sl`).
-  if (!/wsl/i.test(command.replace(/['"\\\x60^]/g, ""))) return undefined;
+  const v = view(command);
+  // The texts `matchesAt` reads, each with its program words as their shell
+  // reads them (`w"sl"`, `w$'s'l`, `WSL.EXE`): a raw quick check misses those.
+  if (!WSL_NAMED.test(v.text) && !levelsOf(v).some((L) => WSL_NAMED.test(L.plain ?? L.text))) return undefined;
   // Its word ends at a blank, a redirection, a separator, a string's close or the end.
   WSL_AT ??= cmd(/wslg?(?![^\s<>;|&()\x60'"])/);
   for (const m of matchesAt(command, WSL_AT)) {
     excuseDecodedHit(command, WSL_AT, m.occurrence);
+    if (lookedUp(v, m.program)) continue;
     const text = m.decoded ?? command;
     const shape = wslLaunches(text, m.decoded === undefined ? programStart(command, m.program) : 0);
     if (shape) return shape;
   }
-  return undefined;
+  const unread = v.unreadable.find(({ word }) => WSL_WORD.test(word));
+  return unread ? `${clip(unread.word)} …` : undefined;
+}
+
+/** A text that may name wsl anywhere, the quick check of {@link wslAt}. */
+const WSL_NAMED = /wsl/i;
+/** wsl or wslg named as a word of its own inside an unreadable program word (`$(which wsl.exe)`), never `$WSL_DISTRO_NAME` or `wslconfig` ({@link wslAt}). */
+const WSL_WORD = /\bwslg?\b/i;
+
+/** Each level of the view `v` once ({@link level}), however many positions it holds. */
+function levelsOf(v) {
+  return [...new Set(v.decoded.map(([, L]) => L))];
+}
+
+/**
+ * Whether the program word whose name starts at the view index `p` is one a
+ * `command -v` or `-V` ahead of it only looks up ({@link looksUp}), read in
+ * the text its shell reads: the level of a string a shell runs, or the
+ * view's own text.
+ */
+function lookedUp(v, p) {
+  const read = levelCommand(v, p) ?? levelCommand(v, wordStartOf(v, p));
+  if (!read) return looksUp(v.text, p, (q) => v.byName.has(q) || v.starts.has(q));
+  return looksUp(read.L.plain ?? read.L.text, read.d, (q) => positionsIn(v, read.L).has(q));
+}
+
+/** The positions read in the level `L` of the view `v`, by their index there, built once per level ({@link lookedUp}). */
+const POSITIONS_IN = new WeakMap();
+function positionsIn(v, L) {
+  if (!POSITIONS_IN.has(L)) {
+    const byLevel = new Map();
+    for (const [, X, d] of v.decoded) {
+      if (!byLevel.has(X)) byLevel.set(X, new Set());
+      byLevel.get(X).add(d);
+    }
+    for (const [X, ds] of byLevel) POSITIONS_IN.set(X, ds);
+  }
+  return POSITIONS_IN.get(L) ?? new Set();
+}
+
+/**
+ * Whether the program word at `p` of `text` is one a `command` with `-v` or
+ * `-V` in its lead only looks up (#1878 review): bash's `command -v wsl`
+ * prints where wsl is and runs nothing. The lead is read forward with
+ * {@link leadStep}, from where its command starts ({@link commandStartsAt})
+ * or from a program word `known` says is one (`nice command -v wsl`), and
+ * must end at `p`, so a `command` that is an option's value (`env -u
+ * command -v wsl`) is no lead of it. No start is looked for past the
+ * command's own.
+ */
+function looksUp(text, p, known) {
+  for (let q = p - 1; q >= 0; q--) {
+    const start = commandStartsAt(text, q);
+    if ((start || known(q)) && leadLooksUp(text, q, p)) return true;
+    if (start) return false;
+  }
+  return false;
+}
+
+/** Whether the lead read from `q` of `text` ends at `p` and holds a `command` given `-v` or `-V` ({@link looksUp}). */
+function leadLooksUp(text, q, p) {
+  let lookup = false;
+  let k = blanksFrom(text, q);
+  for (let s; k < p && (s = leadStep(text, k)); k = s.end)
+    if (s.wrapper === "command" && commandLookup(text, k, s.end)) lookup = true;
+  return lookup && k === p;
+}
+
+/**
+ * Whether the `command` token `[from, to)` of `text` ({@link leadStep}) is
+ * given `-v` or `-V`, alone or in a cluster (`-pv`), each word decoded as
+ * bash hands it over (`"-v"`, `\-v`), before any `--`. An option bash's
+ * `command` does not take makes it fail, which runs nothing either.
+ */
+function commandLookup(text, from, to) {
+  let w = commandWordEnd(text, from);
+  for (w = w && commandWordEnd(text, w.end); w && w.end <= to; w = commandWordEnd(text, w.end)) {
+    const value = wordValue(text.slice(w.start, w.end));
+    if (value === "--") return false;
+    if (/^-[^-]*[vV]/.test(value)) return true;
+  }
+  return false;
 }
 
 /**
