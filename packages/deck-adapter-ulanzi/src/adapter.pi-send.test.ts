@@ -75,7 +75,7 @@ async function appeared(): Promise<{
 
   lastSocket = undefined;
   adapter.registerAction(ACTION_UUID, {
-    onWillAppear: (ev) => {
+    onWillAppear: async (ev) => {
       action = ev.action;
     },
   });
