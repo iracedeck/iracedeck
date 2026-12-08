@@ -3,6 +3,7 @@
  * bridge. No DOM dependencies, so it is unit-tested in a plain Node environment;
  * the WebSocket / bootstrap glue that consumes it lives in `index.ts`.
  */
+import { isPlainJsonObject } from "@iracedeck/app-constants";
 
 /** Identity of a PI instance, read from the page URL query params. */
 export interface BridgeIdentity {
@@ -67,7 +68,8 @@ function settingsOf(frame: Record<string, unknown>): Record<string, unknown> {
 /**
  * Translate an sdpi-components (Elgato) outbound frame into a Ulanzi `cmd` frame,
  * or `null` to swallow it. sdpi's Elgato registration frame swallows to null —
- * the bridge sends the Ulanzi `connected` handshake itself on socket open.
+ * the bridge sends the Ulanzi `connected` handshake itself on socket open — and
+ * so does a `sendToPlugin` whose payload is not a plain object.
  */
 export function elgatoToUlanzi(
   frame: Record<string, unknown>,
@@ -93,7 +95,11 @@ export function elgatoToUlanzi(
     case "setSettings":
       return { cmd: "setSettings", ...base, settings: asRecord(frame.payload) ?? {} };
     case "sendToPlugin":
-      return { cmd: "sendToPlugin", ...base, payload: asRecord(frame.payload) ?? {} };
+      // A PI message reaches the action only as a plain object (#1940): the
+      // adapters drop any other payload with this same predicate, so one is
+      // dropped here rather than rewritten to `{}`, which the action would
+      // then receive as a message nobody sent.
+      return isPlainJsonObject(frame.payload) ? { cmd: "sendToPlugin", ...base, payload: frame.payload } : null;
     case "openUrl":
       // Relayed out the plugin socket as a sendToPlugin marker: UlanziStudio
       // ignores `openurl` sent on the PI socket but honours it from the plugin

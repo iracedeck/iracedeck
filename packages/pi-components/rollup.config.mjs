@@ -60,7 +60,9 @@ export default [
       sourcemap: false,
     },
     onLog,
-    plugins: [tsBundle("./tsconfig.ulanzi.json"), terserPlugin],
+    // Resolves `@iracedeck/app-constants` for the PI-message predicate its
+    // translation shares with the adapters (#1940), behind the same guard.
+    plugins: [tsBundle("./tsconfig.ulanzi.json"), ...resolveBrowserImports(), terserPlugin],
   },
   {
     input: "src/settings-window-bridge/index.ts",

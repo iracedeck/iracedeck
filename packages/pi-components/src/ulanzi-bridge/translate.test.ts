@@ -157,6 +157,44 @@ describe("elgatoToUlanzi", () => {
     });
   });
 
+  it("passes a plain-object sendToPlugin payload through unchanged (#1940)", () => {
+    const payload = { event: "effectiveSettingsRequest", version: 1, nested: { a: [1, 2] } };
+
+    expect(elgatoToUlanzi({ event: "sendToPlugin", payload }, identity)).toEqual({
+      cmd: "sendToPlugin",
+      uuid: identity.uuid,
+      key: "5",
+      actionid: "abc",
+      payload: { event: "effectiveSettingsRequest", version: 1, nested: { a: [1, 2] } },
+    });
+    // A null-prototype object is what a JSON parse may hand over too: still a plain object.
+    expect(elgatoToUlanzi({ event: "sendToPlugin", payload: Object.create(null) }, identity)).toEqual({
+      cmd: "sendToPlugin",
+      uuid: identity.uuid,
+      key: "5",
+      actionid: "abc",
+      payload: {},
+    });
+  });
+
+  // The adapters drop a PI message whose payload is not a plain object (the
+  // `onSendToPlugin` contract); rewriting one to `{}` here would hand the
+  // action a message the PI never sent, so the frame goes nowhere.
+  it.each([
+    ["an array", ["openSettings"]],
+    ["a string", "openSettings"],
+    ["a number", 42],
+    ["null", null],
+    ["undefined", undefined],
+    ["a Date", new Date(0)],
+  ])("drops a sendToPlugin whose payload is %s (#1940)", (_what, payload) => {
+    expect(elgatoToUlanzi({ event: "sendToPlugin", payload }, identity)).toBeNull();
+  });
+
+  it("drops a sendToPlugin that carries no payload field at all (#1940)", () => {
+    expect(elgatoToUlanzi({ event: "sendToPlugin" }, identity)).toBeNull();
+  });
+
   it("swallows the Elgato registration frame (and anything unmapped)", () => {
     expect(elgatoToUlanzi({ event: "registerPropertyInspector", uuid: context }, identity)).toBeNull();
     expect(elgatoToUlanzi({ event: "somethingElse" }, identity)).toBeNull();
