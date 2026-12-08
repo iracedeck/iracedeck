@@ -81,10 +81,11 @@ Tests that mock `@iracedeck/deck-core` or `@iracedeck/settings` — every action
 
 ## Tests that stay green under full-suite load (#1818)
 
-The full `pnpm test` runs ~880 files in parallel, often beside other sessions' builds, so a test that passes alone can still time out there. Three rules, decided in `docs/superpowers/specs/2026-11-29-issue-1818-tests-robust-under-load.md`:
+The full `pnpm test` runs ~880 files in parallel, often beside other sessions' builds, so a test that passes alone can still time out there. Four rules, the first three decided in `docs/superpowers/specs/2026-11-29-issue-1818-tests-robust-under-load.md`:
 
 - **Whole-tree work runs once, in a `beforeAll` with its own timeout** (60 s), and the tests assert against the stored result — a positive control's planted variant included, when it walks the whole tree. Module and `describe` scope are fine too; never inside an `it`.
 - **A git fixture is built once and copied per test** with `scripts/lib/git-fixture.mjs`: history in one `git fast-import`, maintenance and gc off, then `copyRepo`. On Windows every git spawn costs tens of milliseconds, and several times that under load.
 - **An order the code derives from elapsed time is asserted on a fake clock** (fake `performance` and timers, advanced explicitly), never by a `setTimeout(0)` flush racing a real timer. A wait through `node:timers/promises`, which Vitest's fake timers do not patch, gets an injected `sleep` beside the injected `now` instead (`scripts/lib/probe-lock.mjs`, #1865).
+- **A complexity claim is asserted on a work count, never a clock** (#1891): `scripts/lib/work-count.mjs` counts V8 block executions and regex work at `n` and `2n`. Call `startCounting()` before a dynamic `import()` of the code under test. An exponential-backtracking guard runs in `probeInChild` at a size such a pattern never finishes.
 
 A bigger bound is honest only for work that is the test's own subject and cannot be shared (a spawned generator), sized from that work's own timeout. Never reach for `retry`.
