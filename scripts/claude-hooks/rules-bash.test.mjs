@@ -5048,7 +5048,20 @@ describe("a carried merge or tag push behind a quoted lead value (#1646)", () =>
   // The level-1 string's own words are read as its shell reads them: a cmd.exe
   // join a raw-argument rule would read mis-sliced is refused (#1646).
   it("refuses what a raw-argument rule would pass on mis-sliced arguments", () =>
-    expect(deny(`cmd /c "gh issue" create --title x`)).toMatch(/reads its words differently/));
+    expect(deny(`cmd /c "git worktree" remove ../ir-9`)).toMatch(/reads its words differently/));
+
+  // The create rule reads the joined words as cmd.exe hands them to gh, whose
+  // split has no `'` quoting (#1877 second read).
+  it.each([
+    `cmd /c "gh issue" create --title x -a me`,
+    `cmd /c "gh issue create --title 'x -a me'"`,
+    `cmd /c gh issue create --title 'x -a me'`,
+  ])("refuses an owner a cmd.exe create names: %s", (c) => expect(deny(c)).toMatch(/milestone and assignee/));
+
+  it.each([`cmd /c "gh issue" create --title x`, `cmd /c "gh issue create --title x"`])(
+    "passes a cmd.exe create that names no owner: %s",
+    (c) => passes(c),
+  );
 
   it("reads a push's refspecs past git's own options in a plain string, not at the first `push` in them", () => {
     passes(`bash -c "git -c 'test.push=x integration y' push origin main"`);
@@ -7334,6 +7347,101 @@ describe("every spelling of a verb, a subcommand or a flag reaches the guards th
       same(`streamdeck "link" x`, "streamdeck link x");
       same(`streamdeck 'unlink' x`, "streamdeck unlink x");
     });
+  });
+
+  // The second read on #1877: a word read off the view, where a quoted word is
+  // its token right-aligned, is read from the raw word's start; a short flag
+  // is read as its command's flag parser reads it; and a `--dry-run` that is
+  // another option's value excuses no tag push.
+  describe("a quoted pathspec, a short flag cluster and an option's value", () => {
+    const SPEC = "docs/superpowers/specs/x.md";
+    const forms = (p) => [`git commit -m x -- ${p}`, `git commit -F - -- ${p} <<'EOF'\nmsg\nEOF`];
+    const spelled = (p) => [`"${p}"`, `'${p}'`, `${p.slice(0, 4)}"${p.slice(4)}"`];
+
+    it.each(spelled(SPEC))("the spec commit reads the pathspec %s, a heredoc or not", (p) => {
+      const onBranch = ctx({ branch: () => "fix/5-x", staged: () => [] });
+      for (const [c, plain] of forms(p).map((c, k) => [c, forms(SPEC)[k]])) same(c, plain, onBranch);
+    });
+
+    it.each(spelled("package.json"))("the lockfile rule reads the pathspec %s, a heredoc or not", (p) => {
+      const dirty = ctx({ modified: () => ["package.json", "pnpm-lock.yaml"] });
+      for (const [c, plain] of forms(p).map((c, k) => [c, forms("package.json")[k]])) same(c, plain, dirty);
+    });
+
+    it.each(spelled(ELGATO_MANIFEST))("the manifest rule reads the pathspec %s, a heredoc or not", (p) => {
+      const debug = ctx({
+        toplevel: () => MASTER,
+        modified: () => [ELGATO_MANIFEST],
+        committedText: (_d, f) => (f === ELGATO_MANIFEST ? `{"Nodejs":{"Debug":"${DEBUG_VALUE}"}}` : undefined),
+      });
+      for (const [c, plain] of forms(p).map((c, k) => [c, forms(ELGATO_MANIFEST)[k]])) same(c, plain, debug);
+    });
+
+    // gh's flag parser: `-a` and `-m` take a value, attached or in the next
+    // word, and may end a cluster of the switches `-e` and `-w`; any other
+    // value flag takes the rest of its cluster or the next word as its value.
+    it.each([
+      "-a me",
+      `-a"me"`,
+      "-ame",
+      "-a=me",
+      `"-a" me`,
+      "-wa me",
+      "-ewa me",
+      "--assignee me",
+      "--assignee=me",
+      `"--assignee=me"`,
+      "-m 3.9",
+      `-m"3.9"`,
+      "-m3.9",
+      "-wm 3.9",
+      `'-m' 3.9`,
+      "--milestone 3.9",
+      `--milestone="3.9"`,
+      "-t x -a me",
+    ])("gh issue create --title x %s names an assignee or a milestone", (f) =>
+      expect(deny(`gh issue create --title x ${f}`)).toMatch(/milestone and assignee/),
+    );
+
+    it.each([
+      "-t ma",
+      "-tma",
+      `-t "-a me"`,
+      "--title -m",
+      `--body "set the milestone with -m or --milestone later"`,
+      "-b -a",
+      "-l -m",
+      "--label=-a",
+      "-pa x",
+      "-w",
+      "> -a.log",
+    ])("gh issue create %s names neither", (f) => passes(`gh issue create ${f}`));
+
+    it("reads the create's own words, never another command's", () => {
+      passes("gh issue create --title x && echo -a");
+      expect(deny("echo x && gh issue create --title x -m 3.9")).toMatch(/milestone and assignee/);
+      expect(deny(`bash -c 'gh issue create --title x -wa me'`)).toMatch(/milestone and assignee/);
+    });
+
+    // git push's parser: `-o`, `--push-option`, `--repo`, `--receive-pack`,
+    // `--exec` and `--recurse-submodules` take the next word as their value.
+    it.each([
+      "-o --dry-run",
+      `-o "--dry-run"`,
+      "-o -n",
+      "-on",
+      "--push-option --dry-run",
+      "--push-option=--dry-run",
+      `--push-o "--dry-run"`,
+      "--repo --dry-run",
+      "--receive-pack --dry-run",
+      "--no-dry-run",
+    ])("git push --tags %s still asks", (f) => expect(asks(`git push --tags ${f}`)).toMatch(/release/));
+
+    it.each(["--dry-run", "-n", `"--dry-run"`, "-fn", "--dry", "-o x --dry-run", "--push-option=x -n"])(
+      "git push --tags %s pushes nothing",
+      (f) => passes(`git push --tags ${f}`),
+    );
   });
 
   it("a mention of a quoted word is still no command", () => {

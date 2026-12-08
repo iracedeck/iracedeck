@@ -52,6 +52,7 @@ import {
   powershellContinued,
   programStart,
   ranges,
+  rawWordStart,
   readByNonPosixShell,
   readContinuations,
   refusedForms,
@@ -59,6 +60,7 @@ import {
   respelledPrograms,
   runnerSpec,
   segmentTokens,
+  shellWordPairs,
   stringBounds,
   stringEnd,
   takeDecodedHits,
@@ -346,6 +348,62 @@ export function parseIssueEdit({ raw, flat, trusted }) {
 /** Where a `gh issue edit` is, anywhere in the trusted-masked text: the post-hook's trigger, unanchored as its others are. */
 export const GH_ISSUE_EDIT = /\bgh\s+issue\s+edit\b/;
 
+/** A `gh issue create` at program position. */
+const GH_ISSUE_CREATE = cmd(/gh\s+issue\s+create\b/);
+/**
+ * `gh issue create`'s flags that take a value (`gh issue create --help`, gh
+ * 2.92, with the inherited `-R` / `--repo`), short and long; its switches are
+ * `-e` / `--editor`, `-w` / `--web` and `-h` / `--help`.
+ */
+const CREATE_VALUE_SHORT = "abFlmpRTt";
+const CREATE_VALUE_LONG = new Set([
+  "--assignee",
+  "--body",
+  "--body-file",
+  "--label",
+  "--milestone",
+  "--project",
+  "--recover",
+  "--repo",
+  "--template",
+  "--title",
+]);
+
+/**
+ * Whether a `gh issue create`'s words (`{ raw, word }`, {@link shellWordPairs})
+ * name an assignee or a milestone, read as gh's flag parser (pflag) reads
+ * them (#1877 second read): `--assignee` / `--milestone`, bare or with `=`,
+ * or a short cluster whose switches end in `-a` or `-m` (`-a me`, `-ame`,
+ * `-a=me`, `-wa me`). Any other value flag takes the rest of its cluster or
+ * the next word, whatever it starts with, so `-t ma`, `-tma` and `--title -m`
+ * are titles. A redirection and its target are the shell's; a comment and
+ * `--` end the flags.
+ */
+function createNamesOwner(words) {
+  for (let i = 0; i < words.length; i++) {
+    const { raw, word } = words[i];
+    if (raw.startsWith("#") || word === "--") return false;
+    if (/^\d*(?:[<>]|&>)/.test(raw)) {
+      if (BARE_REDIRECT.test(raw)) i++;
+      continue;
+    }
+    if (word.startsWith("--")) {
+      const name = word.split("=")[0];
+      if (name === "--assignee" || name === "--milestone") return true;
+      if (!word.includes("=") && CREATE_VALUE_LONG.has(name)) i++;
+    } else if (/^-[^-]/.test(word)) {
+      for (let k = 1; k < word.length; k++) {
+        if (word[k] === "a" || word[k] === "m") return true;
+        if (CREATE_VALUE_SHORT.includes(word[k])) {
+          if (k === word.length - 1) i++;
+          break;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 /** A milestone flag anywhere in a word list's raw text — not `--remove-milestone` — for an edit the hook cannot read whole. */
 const MILESTONE_FLAG = /(?:^|[\s"'(=])(?:--milestone\b|-m)/;
 
@@ -436,7 +494,7 @@ export const rules = [
         let comment = -1;
         for (let i = 0; i < own.length && comment < 0; i++) if (own[i] === "#" && top[i] === " ") comment = i;
         const live = comment < 0 ? own : own.slice(0, comment);
-        const tag = !/--dry-run\b/.test(code) && TAG_PUSH.test(live);
+        const tag = !pushesNothing(live, code) && TAG_PUSH.test(live);
         if (m.decoded !== undefined) excuseDecodedHit(c, GIT_PUSH, m.occurrence);
         return tag;
       });
@@ -729,12 +787,28 @@ export const rules = [
     },
   },
   {
+    // Each create's own words, read as gh's flag parser reads them (#1877
+    // second read): `-a"me"`, `-wa me` and `-m3.9` name one, a title `-t ma`
+    // or a body that mentions `--milestone` does not.
     name: "gh issue create: no milestone or assignee at filing",
-    test: (c) =>
-      has(c, cmd(/gh\s+issue\s+create\b/)) &&
-      // A quoted flag is the flag it spells (#1877).
-      /\s(--milestone|--assignee|-a)\b/.test(argumentText(c)) &&
-      "An issue gets its milestone and assignee when implementation STARTS, never at filing (.claude/rules/issue-workflow.md).",
+    test: (c, ctx) => {
+      if (!has(c, GH_ISSUE_CREATE)) return null;
+      for (const { args, decoded, occurrence, via } of chainCommands(c, ctx.cwd, GH_ISSUE_CREATE, ctx.shell)) {
+        // A create its shell reads differently from the text here is read as it reads it (#1646).
+        let read = args;
+        if (decoded !== undefined) {
+          const verb = new RegExp(GH_ISSUE_CREATE.inner.source, "y").exec(decoded);
+          read = verb ? decoded.slice(verb[0].length) : decoded;
+        }
+        // cmd.exe hands gh its line as typed, and gh splits it with no `'`
+        // quoting: `cmd /c "gh issue create -t 'x -a me'"` names an assignee.
+        if (via === "cmd") read = read.replace(/'/g, "\\'");
+        if (createNamesOwner(shellWordPairs(read)))
+          return "An issue gets its milestone and assignee when implementation STARTS, never at filing (.claude/rules/issue-workflow.md).";
+        if (decoded !== undefined) excuseDecodedHit(c, GH_ISSUE_CREATE, occurrence);
+      }
+      return null;
+    },
   },
   {
     name: "never rewrite the board's Status options",
@@ -1097,9 +1171,11 @@ function argTokens(command, from) {
   }
   const [ownFlat, ownText] = own.sure ? [own.flat, own.masked] : [flat.slice(from, end), text.slice(from, end)];
   const out = [];
+  const ownRaw = command.slice(from, end);
   for (const m of ownFlat.matchAll(/\S+/g)) {
-    const a = from + m.index;
-    const raw = command.slice(a, a + m[0].length);
+    // From the raw word's start: the view writes a quoted word as its token
+    // right-aligned (#1877), so `"docs/x.md"` is read whole, never `ocs/x.md"`.
+    const raw = ownRaw.slice(rawWordStart(ownFlat, ownRaw, m.index), m.index + m[0].length);
     const masked = ownText.slice(m.index, m.index + m[0].length);
     // A `$` or backtick outside single quotes expands at run time: `"$P"`, `$(…)`, `${x}`.
     const expands = /[$`]/.test(raw.replace(/'[^']*'/g, ""));
@@ -1203,6 +1279,60 @@ const BARE_REDIRECT = /^\d*(?:<<-?|<<<|<>|<&|>&|>>|>\||&>>?|<|>)$/;
 
 /** `git push` options whose value is the next word when not attached with `=`. */
 const PUSH_VALUE = new Set(["--repo", "-o", "--push-option", "--receive-pack", "--exec"]);
+
+/** How {@link gitArgs} reads `git push`'s options (`git push -h`, git 2.56). */
+const PUSH_VALUE_LONG = ["--repo", "--push-option", "--receive-pack", "--exec", "--recurse-submodules"];
+const PUSH_OPTIONS = {
+  valueShort: "o",
+  attachedShort: "",
+  valueLong: new Set(PUSH_VALUE_LONG),
+  long: new Set([
+    ...PUSH_VALUE_LONG,
+    "--verbose",
+    "--quiet",
+    "--all",
+    "--branches",
+    "--mirror",
+    "--delete",
+    "--tags",
+    "--dry-run",
+    "--porcelain",
+    "--force",
+    "--force-with-lease",
+    "--force-if-includes",
+    "--thin",
+    "--set-upstream",
+    "--progress",
+    "--prune",
+    "--no-verify",
+    "--verify",
+    "--follow-tags",
+    "--signed",
+    "--atomic",
+    "--ipv4",
+    "--ipv6",
+  ]),
+};
+const PUSH_VERB = new RegExp(String.raw`^\S*${GIT_GLOBALS}push\b`);
+
+/**
+ * Whether the push whose own text is `live` (its masked twin `code`, same
+ * length) is a dry run (#1877 second read): `--dry-run` or `-n` as an option
+ * of the push, read with git push's own options ({@link gitArgs}), never as
+ * another option's value (`-o --dry-run`, `--push-option "--dry-run"`). Not
+ * when an option or a word it cannot read comes first, which may take it as
+ * its value; nor when the verb cannot be placed.
+ */
+function pushesNothing(live, code) {
+  const verb = PUSH_VERB.exec(code);
+  if (!verb) return false;
+  const tokens = shellWordPairs(live.slice(verb[0].length)).map(({ raw, word }) => ({
+    value: word,
+    known: !/[$\x60]/.test(raw.replace(/'[^']*'/g, "")),
+  }));
+  const args = gitArgs(tokens, PUSH_OPTIONS);
+  return !args.unknown && (args.long.has("--dry-run") || args.short.has("n"));
+}
 
 /**
  * Whether a `git push` with these words would push the integration branch

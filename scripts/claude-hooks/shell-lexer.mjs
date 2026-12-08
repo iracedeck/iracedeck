@@ -6633,15 +6633,24 @@ export function words(command) {
  */
 export function segmentTokens({ raw, flat, trusted }) {
   return trusted
-    ? [...flat.matchAll(/\S+/g)].map((m) => {
-        // A rewritten word's name or token is right-aligned in its span (#1606,
-        // #1877): its raw text starts where the pad does, a blank of the flat
-        // text over a character of the raw one.
-        let s = m.index;
-        while (s > 0 && /\s/.test(flat[s - 1]) && !/\s/.test(raw[s - 1])) s--;
-        return { word: raw.slice(s, m.index + m[0].length), shape: m[0] };
-      })
+    ? [...flat.matchAll(/\S+/g)].map((m) => ({
+        word: raw.slice(rawWordStart(flat, raw, m.index), m.index + m[0].length),
+        shape: m[0],
+      }))
     : words(raw).map((w) => ({ word: w, shape: w }));
+}
+
+/**
+ * Where the raw word starts whose word in the view's `flat` (or `text`) starts
+ * at `s`, the two aligned: a rewritten program name or argument token is
+ * right-aligned in its word's span (#1606, #1877), so its raw word starts
+ * where the pad does, a blank of the view over a character of the raw text.
+ * A reader that walks the view's words and slices the raw text at their
+ * index starts here, or it reads `ocs/x.md` of `"docs/x.md"`.
+ */
+export function rawWordStart(flat, raw, s) {
+  while (s > 0 && /\s/.test(flat[s - 1]) && !/\s/.test(raw[s - 1])) s--;
+  return s;
 }
 
 /** Whether a {@link segmentTokens} word is a plain literal: its raw text is its flat shape. */
@@ -6953,13 +6962,23 @@ export function commandWordsRaw(text, from, limit = text.length) {
  * ({@link powershellAsBash}).
  */
 export function shellWords(command) {
-  return [...command.matchAll(/(?:"(?:[^"\\]|\\[\s\S])*"|'[^']*'|\\[\s\S]?|[^\s"'\\]+|["'])+/g)].map((m) =>
-    m[0].replace(
+  return shellWordPairs(command).map((w) => w.word);
+}
+
+/**
+ * {@link shellWords} with each word's typed text beside it, `{ raw, word }`:
+ * for a reader that must tell a typed operator from a quoted word that decodes
+ * to one (`>` is a redirection, `">"` an argument).
+ */
+export function shellWordPairs(command) {
+  return [...command.matchAll(/(?:"(?:[^"\\]|\\[\s\S])*"|'[^']*'|\\[\s\S]?|[^\s"'\\]+|["'])+/g)].map((m) => ({
+    raw: m[0],
+    word: m[0].replace(
       /"((?:[^"\\]|\\[\s\S])*)"|'([^']*)'|\\([\s\S]?)/g,
       (_, d, s, e) =>
         d?.replace(/\\([$\x60"\\\n])/g, (_m, c) => (c === "\n" ? "" : c)) ?? s ?? (e === "\n" ? "" : e || "\\"),
     ),
-  );
+  }));
 }
 
 /**
