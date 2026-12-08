@@ -653,7 +653,7 @@ describe("ElgatoPlatformAdapter Property Inspector channel (#1864)", () => {
     expect(onWillDisappear).toHaveBeenCalledOnce();
   });
 
-  it("holds nothing for a send made after the context's willDisappear arrived, so a later appearance never shows it", async () => {
+  it("holds nothing for a send made after the context's willDisappear arrived and before it appeared again, so the later appearance never shows it", async () => {
     const held = gate();
     const { fake } = setup({
       onSendToPlugin: async (ev) => {
@@ -676,6 +676,36 @@ describe("ElgatoPlatformAdapter Property Inspector channel (#1864)", () => {
     expect(fake.log.debug).toHaveBeenCalledWith(
       "Dropped a Property Inspector payload for ctx-1: the context is not live",
     );
+  });
+
+  it("holds a send from an ended appearance's PI message that runs once the context has appeared again", async () => {
+    // The route cannot tell which appearance a send came from: the answer an
+    // ended appearance's request sends is held for the new one (#1940).
+    const settling = gate();
+    let endedAtSend: boolean | undefined;
+    const { fake } = setup({
+      onDidReceiveSettings: () => settling.promise,
+      onSendToPlugin: async (ev) => {
+        endedAtSend = ev.hasAppearanceEnded?.();
+        await ev.action.sendToPropertyInspector({ value: "ended-appearance" });
+      },
+    });
+
+    fake.emit("willAppear", "ctx-1");
+    fake.emit("didReceiveSettings", "ctx-1");
+    fake.emit("sendToPlugin", "ctx-1", { message: { event: "request" } });
+    fake.emit("willDisappear", "ctx-1");
+    fake.emit("willAppear", "ctx-1");
+    settling.open();
+    await settle();
+
+    expect(endedAtSend).toBe(true);
+    expect(fake.sent).toEqual([]);
+
+    fake.piAppear("ctx-1");
+    await settle();
+
+    expect(fake.sent).toEqual([{ context: "ctx-1", payload: { value: "ended-appearance" } }]);
   });
 
   it("gives the willDisappear's context a send that does nothing, even with its PI visible", async () => {
