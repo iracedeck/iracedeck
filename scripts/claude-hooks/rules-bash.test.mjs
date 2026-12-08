@@ -7613,6 +7613,8 @@ describe("every spelling of a verb, a subcommand or a flag reaches the guards th
       `git push -n origin -o "\${!OPT@}" --tags`,
       "git push -n origin ?-no-dry-run --tags",
       "git push -n origin --tags *",
+      // An attached value that splits, on an option the reader does not model too (CodeRabbit on PR #1946).
+      "OPT='refs/heads/main --no-dry-run'; git push origin --tags -n --force-with-lease=$OPT",
     ])("%s is no dry run, and asks", (c) => expect(asks(c)).toMatch(/release/));
 
     it.each([
@@ -7631,6 +7633,8 @@ describe("every spelling of a verb, a subcommand or a flag reaches the guards th
       `git push -n -o "\${OPTS[0]}" origin --tags`,
       `git push -n -o "$*" origin --tags`,
       `git push -n origin 'v*' --tags`,
+      `git push origin --tags -n --force-with-lease=main`,
+      `git push origin --tags -n --force-with-lease="$OPT"`,
     ])("%s is a dry run", (c) => passes(c));
 
     it.each([
@@ -7718,6 +7722,8 @@ describe("every spelling of a verb, a subcommand or a flag reaches the guards th
       "gh issue create -t x -b y -w=false",
       "gh issue create -t x -b y -w=am",
       "gh issue create -t x -b y -ew=false",
+      "gh issue create -t x -b y --web=false",
+      `V='false --milestone 3'; gh issue create -t x -b y --web="$V"`,
     ])("passes a create whose switch takes an attached value: %s", (c) => passes(c));
 
     it.each([
@@ -7725,6 +7731,7 @@ describe("every spelling of a verb, a subcommand or a flag reaches the guards th
       "gh issue create -t x -wa=me",
       // A switch's attached value that splits may carry an owner flag (CodeRabbit on PR #1946).
       "V='false --milestone 3'; gh issue create -t x -b y -w=$V",
+      "V='false --milestone 3'; gh issue create -t x -b y --web=$V",
     ])("still refuses an owner beside a switch with a value: %s", (c) =>
       expect(deny(c)).toMatch(/milestone and assignee/),
     );

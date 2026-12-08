@@ -1494,9 +1494,10 @@ function gitArgs(tokens, { valueShort = "", attachedShort = "", valueLong = new 
       else {
         res.long.add(name);
         res.seq.push(name);
-        if (w.includes("=")) {
-          if (valueLong.has(name)) takeValue(tokens[i]);
-        } else if (valueLong.has(name)) takeValue(tokens[++i]);
+        // An attached value splits whatever the option is, one the reader
+        // does not list included (`--force-with-lease=$OPT`; CodeRabbit on PR #1946).
+        if (w.includes("=")) takeValue(tokens[i]);
+        else if (valueLong.has(name)) takeValue(tokens[++i]);
       }
     } else if (/^-[^-]/.test(w)) {
       for (let k = 1; k < w.length; k++) {

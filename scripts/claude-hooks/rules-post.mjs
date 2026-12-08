@@ -446,7 +446,10 @@ export function* ghFlags(words, flags) {
       const eq = word.indexOf("=");
       const flag = eq < 0 ? word : word.slice(0, eq);
       if (expands(flag)) yield { word: w, expands: true };
-      else if (!flags.valueLong.has(flag)) yield { word: w, flag };
+      // A switch's attached value (`--web=$V`) is a value too, so its owner
+      // check sees it (CodeRabbit on PR #1946).
+      else if (!flags.valueLong.has(flag))
+        yield eq < 0 ? { word: w, flag } : { word: w, flag, value: { word: w, text: word.slice(eq + 1) } };
       else yield { word: w, flag, value: eq < 0 ? next() : { word: w, text: word.slice(eq + 1) } };
     } else if (/^-[^-]/.test(word)) {
       for (let k = 1; k < word.length; k++) {
