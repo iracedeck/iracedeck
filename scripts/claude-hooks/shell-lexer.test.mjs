@@ -4247,6 +4247,20 @@ describe("the stopping rule: a command run in WSL (#1878)", () => {
     (c) => expect(forms(c)).toEqual([]),
   );
 
+  // PR #1947 review, round 2: each word a brace yields is read as bash hands
+  // it over, quotes and escapes removed, and only its last path segment names
+  // the program.
+  it.each([
+    [`w{s,x}"l" ls`, `w{s,x}"l" …`],
+    [`"w"{s,}l ls`, `"w"{s,}l …`],
+    [String.raw`w{s,x}\l ls`, String.raw`w{s,x}\l …`],
+    ["/c/Windows/System32/{w,x}sl.exe ls", "/c/Windows/System32/{w,x}sl.exe …"],
+  ])("refuses the quoted brace word in %j as %j", (c, shape) => expect(forms(c)).toEqual([{ form: WSL, shape }]));
+  it.each(["./wsl/*.sh ls", "/mnt/wsl/{a,b}.sh x", "$(dirname wsl)/run.sh x"])(
+    "refuses no word whose directory names wsl: %s",
+    (c) => expect(forms(c)).toEqual([]),
+  );
+
   // CodeRabbit CLI, run 2: a mention in a quoted string the typed text holds,
   // shown as a program word by a raw view another element widens.
   it.each([

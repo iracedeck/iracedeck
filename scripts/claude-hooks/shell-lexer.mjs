@@ -5602,7 +5602,7 @@ function wslAt(command) {
   const unread = v.unreadable.find(({ start, word }) => {
     const words = braceWords(word);
     return (
-      (words === null || words.some((w) => WSL_WORD.test(w))) &&
+      (words === null || words.some(namesWsl)) &&
       !(typedAt(v, start) && mentionAt(command, (lex ??= maskInert(command)), start))
     );
   });
@@ -5613,6 +5613,23 @@ function wslAt(command) {
 const WSL_NAMED = /wsl/i;
 /** wsl or wslg named as a word of its own inside an unreadable program word (`$(which wsl.exe)`), never `$WSL_DISTRO_NAME` or `wslconfig` ({@link wslAt}). */
 const WSL_WORD = /\bwslg?\b/i;
+/**
+ * Whether a word an unreadable program word yields ({@link braceWords}) names
+ * wsl in its last path segment, never a directory (`./wsl/*.sh`): as typed
+ * (`$(which wsl)`, whose decoding keeps no text of the substitution) or as
+ * bash hands it over, quotes and escapes removed (`w{s,x}"l"` → `wsl`)
+ * ({@link wslAt}).
+ */
+function namesWsl(w) {
+  const decoded = decodeWord(w)
+    .map((x) => x.c)
+    .join("");
+  return (
+    WSL_WORD.test(w.slice(Math.max(w.lastIndexOf("/"), w.lastIndexOf("\\")) + 1)) ||
+    WSL_WORD.test(decoded.slice(decoded.lastIndexOf("/") + 1))
+  );
+}
+
 /** A verb as every shell hands it to wsl alike: bare, or in one pair of quotes ({@link wslLaunches}). */
 const PLAIN_VERB = /^(["']?)-[A-Za-z-]+\1$/;
 
