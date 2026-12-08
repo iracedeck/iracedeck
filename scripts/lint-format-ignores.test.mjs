@@ -35,14 +35,37 @@ const NATIVE_OUTPUT = [
   "packages/audio-native/build/Release/obj/audio_native.ts",
 ];
 
+// The same kind of path outside a build/ root, which must NOT be ignored: the
+// control that makes a `true` for NATIVE_OUTPUT come from the ignore pattern.
+const OUTSIDE_BUILD = "packages/iracing-native/src/config.ts";
+
 // Loading eslint.config.js (typescript-eslint, the Astro parser) and Prettier's
 // ignore machinery is a one-time cold cost: about 0.7 s and 0.5 s alone, up to
 // 2.6 s each inside a full `pnpm test`, and 9.3 s once under load (#1588),
-// against vitest's 5 s per test. A fresh ESLint per test paid it inside the
-// first ESLint test (#1647). So each tool's cost is paid once, in a hook of its
-// own block, under a timeout of about three times the slowest load seen; its
-// tests then read warm caches, and a tool that fails to load fails only its own.
-const WARM_UP_TIMEOUT_MS = 30_000;
+// against vitest's 5 s per test. The walk over every tracked build/ file is
+// whole-tree work too, and run inside an `it` it timed out under full-suite load
+// (#1892). So each tool loads and answers every path once, in a hook of its own
+// block under its own bound (#1818), and its tests only read the stored answers;
+// a tool that fails to load fails only its own block.
+const TOOL_TIMEOUT_MS = 60_000;
+
+// Asks `isIgnored` about each repo-relative path, one at a time as the tools
+// were always asked, and returns the answers keyed by that path.
+async function ignoredAnswers(files, isIgnored) {
+  const answers = new Map();
+
+  for (const file of files) answers.set(file, await isIgnored(join(repoRoot, file)));
+
+  return answers;
+}
+
+// The stored answer for `file`. A path the hook never asked about throws rather
+// than reading as "not ignored", which would pass the build/ checks vacuously.
+function answerFor(answers, file) {
+  if (!answers.has(file)) throw new Error(`no stored answer for ${file}`);
+
+  return answers.get(file);
+}
 
 describe("lint and format ignores", () => {
   // A discovery that finds nothing would pass every assertion below vacuously.
@@ -51,58 +74,50 @@ describe("lint and format ignores", () => {
   });
 
   describe("ESLint", () => {
-    let eslint;
+    const linted = trackedUnderBuild.filter((file) => LINTED.test(file));
+    let answers;
 
     beforeAll(async () => {
-      eslint = new ESLint({ cwd: repoRoot });
-      await eslint.isPathIgnored(join(repoRoot, "eslint.config.js"));
-    }, WARM_UP_TIMEOUT_MS);
+      const eslint = new ESLint({ cwd: repoRoot });
 
-    // The control for the node-gyp check below: the same kind of path outside a
-    // build/ root is NOT ignored, so a `true` there comes from the ignore pattern.
-    it("does not ignore a .ts path outside a build/ root", async () => {
-      expect(await eslint.isPathIgnored(join(repoRoot, "packages/iracing-native/src/config.ts"))).toBe(false);
+      answers = await ignoredAnswers([OUTSIDE_BUILD, ...linted, ...NATIVE_OUTPUT], (path) =>
+        eslint.isPathIgnored(path),
+      );
+    }, TOOL_TIMEOUT_MS);
+
+    it("does not ignore a .ts path outside a build/ root", () => {
+      expect(answerFor(answers, OUTSIDE_BUILD)).toBe(false);
     });
 
-    it("does not ignore tracked source under a build/ directory", async () => {
-      const files = trackedUnderBuild.filter((file) => LINTED.test(file));
-      const ignored = [];
-
-      for (const file of files) {
-        if (await eslint.isPathIgnored(join(repoRoot, file))) ignored.push(file);
-      }
-
-      expect(ignored).toEqual([]);
+    it("does not ignore tracked source under a build/ directory", () => {
+      expect(linted.filter((file) => answerFor(answers, file))).toEqual([]);
     });
 
-    it("still ignores node-gyp's build output", async () => {
-      for (const file of NATIVE_OUTPUT) {
-        expect(await eslint.isPathIgnored(join(repoRoot, file)), file).toBe(true);
-      }
+    it("still ignores node-gyp's build output", () => {
+      for (const file of NATIVE_OUTPUT) expect(answerFor(answers, file), file).toBe(true);
     });
   });
 
   describe("Prettier", () => {
-    const fileInfo = (file) => prettier.getFileInfo(join(repoRoot, file), { ignorePath: PRETTIER_IGNORE_FILES });
+    let answers;
 
     beforeAll(async () => {
-      await fileInfo("eslint.config.js");
-    }, WARM_UP_TIMEOUT_MS);
+      answers = await ignoredAnswers(
+        [OUTSIDE_BUILD, ...trackedUnderBuild, ...NATIVE_OUTPUT],
+        async (path) => (await prettier.getFileInfo(path, { ignorePath: PRETTIER_IGNORE_FILES })).ignored,
+      );
+    }, TOOL_TIMEOUT_MS);
 
-    it("does not ignore tracked source under a build/ directory", async () => {
-      const ignored = [];
-
-      for (const file of trackedUnderBuild) {
-        if ((await fileInfo(file)).ignored) ignored.push(file);
-      }
-
-      expect(ignored).toEqual([]);
+    it("does not ignore a .ts path outside a build/ root", () => {
+      expect(answerFor(answers, OUTSIDE_BUILD)).toBe(false);
     });
 
-    it("still ignores node-gyp's build output", async () => {
-      for (const file of NATIVE_OUTPUT) {
-        expect((await fileInfo(file)).ignored, file).toBe(true);
-      }
+    it("does not ignore tracked source under a build/ directory", () => {
+      expect(trackedUnderBuild.filter((file) => answerFor(answers, file))).toEqual([]);
+    });
+
+    it("still ignores node-gyp's build output", () => {
+      for (const file of NATIVE_OUTPUT) expect(answerFor(answers, file), file).toBe(true);
     });
   });
 });
