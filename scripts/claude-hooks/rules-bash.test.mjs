@@ -7423,6 +7423,58 @@ describe("every spelling of a verb, a subcommand or a flag reaches the guards th
       expect(deny(`bash -c 'gh issue create --title x -wa me'`)).toMatch(/milestone and assignee/);
     });
 
+    // Filing and milestoning in one command defeats the rule as surely as a
+    // create's own flag does: an edit in a command that also files an issue
+    // may not set a milestone or an assignee (#1877 second read; the replay's
+    // six real shapes first).
+    it.each([
+      `n=$(gh issue create --title "Audio stops" --label "bug" --label "area: race-engineer" --body-file "C:/s/issue.md" | grep -o '[0-9]*$') && echo "#$n" && gh issue edit $n --milestone "3.11.0" >/dev/null && gh issue comment 912 --body "Related: #$n" >/dev/null && echo done`,
+      `cd /c/Users/x/master && n=$(gh issue create --title "Audio stops" --label "bug" --body-file "C:/s/issue.md" | grep -o '[0-9]*$') && echo "#$n" && gh issue edit $n --milestone "3.11.0" >/dev/null && echo done`,
+      'cd /c/x/master; D=/c/s/issues\nmk() { f="$1"; t="$2"; ms="$5"; url=$(gh issue create --title "$t" --label "$3" --body-file "$D/$f") || { echo "FAIL $f"; return; }; n=${url##*/}; if [ -n "$ms" ]; then gh issue edit "$n" --milestone "$ms" >/dev/null && echo "  milestone $ms set"; fi; echo "#$n"; }\nmk 01.md "Race Admin" "bug" "area: actions" "3.10.0"',
+      'cd C:/x/master && P="C:/s/AB-issue.md" && URL=$(gh issue create --title "The spotter says \\"Clear.\\" when it drops" --label bug --body-file "$P") && echo "$URL" && N=${URL##*/} && gh issue edit "$N" --milestone 3.13.0 >/dev/null && gh api -X PATCH "repos/o/r/issues/$N" -f type=Bug -q \'.type.name\'',
+      'cd /c/x/master; P="C:/s/prop"; url=$(gh issue create --title "Usage data" --label bug --body-file "$P/AO-issue.md"); echo "$url"; n=${url##*/}; gh issue edit $n --milestone 3.12.0 >/dev/null && echo milestoned',
+      'cd C:/x/master && U=$(gh issue create --title "Pit stops" --label enhancement --body-file "C:/s/epic.md") && echo $U && N=${U##*/} && for s in 943 1756; do id=$(gh api repos/o/r/issues/$s --jq .id); gh api -X POST repos/o/r/issues/$N/sub_issues -F sub_issue_id=$id --jq \'.number\' ; done && gh issue edit $N --milestone "3.11.0" >/dev/null',
+    ])("refuses a milestone an edit sets in the command that files the issue: %s", (c) =>
+      expect(deny(c)).toMatch(/milestone and assignee/),
+    );
+
+    it.each([
+      "--milestone 3.9",
+      "-m 3.9",
+      "-m3.9",
+      `-m"3.9"`,
+      `"--milestone" 3.9`,
+      `'-m' 3.9`,
+      "--milestone=3.9",
+      "--add-assignee @me",
+      "--add-assignee=@me",
+      `"--add-assignee" me`,
+      "--add-label x -m 3.9",
+    ])("refuses an edit %s beside a create", (f) =>
+      expect(deny(`n=$(gh issue create -t x) && gh issue edit $n ${f}`)).toMatch(/milestone and assignee/),
+    );
+
+    it("refuses one in any order or level of the command", () => {
+      expect(deny("gh issue edit 5 -m 3.9 && gh issue create -t x")).toMatch(/milestone and assignee/);
+      expect(deny(`bash -c 'gh issue create -t x; gh issue edit 5 -m 3.9'`)).toMatch(/milestone and assignee/);
+      expect(deny(`gh issue create -t x && bash -c 'gh issue edit 5 --add-assignee me'`)).toMatch(
+        /milestone and assignee/,
+      );
+    });
+
+    it.each([
+      "gh issue edit 5 --milestone 3.9",
+      "gh issue edit $n -m 3.9 --add-assignee @me",
+      "n=$(gh issue create -t x) && gh issue edit $n --add-label bug",
+      "n=$(gh issue create -t x) && gh issue edit $n --remove-milestone",
+      "n=$(gh issue create -t x) && gh issue edit $n --remove-assignee me",
+      `n=$(gh issue create -t x) && gh issue edit $n --body "set --milestone later"`,
+      `n=$(gh issue create -t x) && gh issue edit $n -t "-m x"`,
+      `n=$(gh issue create -t x) && gh issue edit $n -b -m`,
+      `gh issue create -t x --body "then gh issue edit 5 --milestone 3.9"`,
+      "gh issue create -t x && echo gh issue edit 5 -m 3.9",
+    ])("passes an edit that sets no owner, or one with no create beside it: %s", (c) => passes(c));
+
     // git push's parser: `-o`, `--push-option`, `--repo`, `--receive-pack`,
     // `--exec` and `--recurse-submodules` take the next word as their value.
     it.each([

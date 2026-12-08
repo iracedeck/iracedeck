@@ -350,36 +350,66 @@ export const GH_ISSUE_EDIT = /\bgh\s+issue\s+edit\b/;
 
 /** A `gh issue create` at program position. */
 const GH_ISSUE_CREATE = cmd(/gh\s+issue\s+create\b/);
+/** A `gh issue edit` at program position. */
+const GH_ISSUE_EDIT_CMD = cmd(/gh\s+issue\s+edit\b/);
 /**
- * `gh issue create`'s flags that take a value (`gh issue create --help`, gh
- * 2.92, with the inherited `-R` / `--repo`), short and long; its switches are
- * `-e` / `--editor`, `-w` / `--web` and `-h` / `--help`.
+ * `gh issue create`'s flags (`gh issue create --help`, gh 2.92, with the
+ * inherited `-R` / `--repo`): those that take a value, short and long, and
+ * those that set an owner; its switches are `-e` / `--editor`, `-w` /
+ * `--web` and `-h` / `--help`.
  */
-const CREATE_VALUE_SHORT = "abFlmpRTt";
-const CREATE_VALUE_LONG = new Set([
-  "--assignee",
-  "--body",
-  "--body-file",
-  "--label",
-  "--milestone",
-  "--project",
-  "--recover",
-  "--repo",
-  "--template",
-  "--title",
-]);
+const CREATE_FLAGS = {
+  valueShort: "abFlmpRTt",
+  ownerShort: "am",
+  valueLong: new Set([
+    "--assignee",
+    "--body",
+    "--body-file",
+    "--label",
+    "--milestone",
+    "--project",
+    "--recover",
+    "--repo",
+    "--template",
+    "--title",
+  ]),
+  ownerLong: new Set(["--assignee", "--milestone"]),
+};
+/**
+ * `gh issue edit`'s (`gh issue edit --help`, gh 2.92, with `-R` / `--repo`):
+ * it has no `-a`, adds an assignee by `--add-assignee` only, and its other
+ * switches (`--remove-milestone`, `-h`) take no value.
+ */
+const EDIT_FLAGS = {
+  valueShort: "bFmRt",
+  ownerShort: "m",
+  valueLong: new Set([
+    "--add-assignee",
+    "--add-label",
+    "--add-project",
+    "--body",
+    "--body-file",
+    "--milestone",
+    "--remove-assignee",
+    "--remove-label",
+    "--remove-project",
+    "--repo",
+    "--title",
+  ]),
+  ownerLong: new Set(["--add-assignee", "--milestone"]),
+};
 
 /**
- * Whether a `gh issue create`'s words (`{ raw, word }`, {@link shellWordPairs})
- * name an assignee or a milestone, read as gh's flag parser (pflag) reads
- * them (#1877 second read): `--assignee` / `--milestone`, bare or with `=`,
- * or a short cluster whose switches end in `-a` or `-m` (`-a me`, `-ame`,
- * `-a=me`, `-wa me`). Any other value flag takes the rest of its cluster or
- * the next word, whatever it starts with, so `-t ma`, `-tma` and `--title -m`
- * are titles. A redirection and its target are the shell's; a comment and
- * `--` end the flags.
+ * Whether a `gh issue create`'s or `edit`'s words (`{ raw, word }`, {@link
+ * shellWordPairs}) name an assignee or a milestone, read as gh's flag parser
+ * (pflag) reads them with that command's `flags` (#1877 second read): an
+ * owner long flag, bare or with `=`, or a short cluster whose switches end in
+ * an owner letter (`-a me`, `-ame`, `-a=me`, `-wa me`). Any other value
+ * flag takes the rest of its cluster or the next word, whatever it starts
+ * with, so `-t ma`, `-tma` and `--title -m` are titles. A redirection and
+ * its target are the shell's; a comment and `--` end the flags.
  */
-function createNamesOwner(words) {
+function namesOwner(words, flags) {
   for (let i = 0; i < words.length; i++) {
     const { raw, word } = words[i];
     if (raw.startsWith("#") || word === "--") return false;
@@ -389,17 +419,39 @@ function createNamesOwner(words) {
     }
     if (word.startsWith("--")) {
       const name = word.split("=")[0];
-      if (name === "--assignee" || name === "--milestone") return true;
-      if (!word.includes("=") && CREATE_VALUE_LONG.has(name)) i++;
+      if (flags.ownerLong.has(name)) return true;
+      if (!word.includes("=") && flags.valueLong.has(name)) i++;
     } else if (/^-[^-]/.test(word)) {
       for (let k = 1; k < word.length; k++) {
-        if (word[k] === "a" || word[k] === "m") return true;
-        if (CREATE_VALUE_SHORT.includes(word[k])) {
+        if (flags.ownerShort.includes(word[k])) return true;
+        if (flags.valueShort.includes(word[k])) {
           if (k === word.length - 1) i++;
           break;
         }
       }
     }
+  }
+  return false;
+}
+
+/**
+ * Whether any command of `c` that `re` finds names an assignee or a
+ * milestone, its words read by {@link namesOwner} with `flags`. One its shell
+ * reads differently from the text here is read as it reads it (#1646), and
+ * its decoded hit is excused once judged. cmd.exe hands gh its line as typed,
+ * and gh splits it with no `'` quoting, so `cmd /c "gh issue create -t 'x -a
+ * me'"` names an assignee.
+ */
+function anyNamesOwner(c, ctx, re, flags) {
+  for (const { args, decoded, occurrence, via } of chainCommands(c, ctx.cwd, re, ctx.shell)) {
+    let read = args;
+    if (decoded !== undefined) {
+      const verb = new RegExp(re.inner.source, "y").exec(decoded);
+      read = verb ? decoded.slice(verb[0].length) : decoded;
+    }
+    if (via === "cmd") read = read.replace(/'/g, "\\'");
+    if (namesOwner(shellWordPairs(read), flags)) return true;
+    if (decoded !== undefined) excuseDecodedHit(c, re, occurrence);
   }
   return false;
 }
@@ -789,24 +841,17 @@ export const rules = [
   {
     // Each create's own words, read as gh's flag parser reads them (#1877
     // second read): `-a"me"`, `-wa me` and `-m3.9` name one, a title `-t ma`
-    // or a body that mentions `--milestone` does not.
+    // or a body that mentions `--milestone` does not. A command that files an
+    // issue may not set them through a `gh issue edit` either (`n=$(gh issue
+    // create …) && gh issue edit $n --milestone x`), in any order or level of
+    // it; an edit alone may, which is how a milestone is set when work starts.
     name: "gh issue create: no milestone or assignee at filing",
     test: (c, ctx) => {
       if (!has(c, GH_ISSUE_CREATE)) return null;
-      for (const { args, decoded, occurrence, via } of chainCommands(c, ctx.cwd, GH_ISSUE_CREATE, ctx.shell)) {
-        // A create its shell reads differently from the text here is read as it reads it (#1646).
-        let read = args;
-        if (decoded !== undefined) {
-          const verb = new RegExp(GH_ISSUE_CREATE.inner.source, "y").exec(decoded);
-          read = verb ? decoded.slice(verb[0].length) : decoded;
-        }
-        // cmd.exe hands gh its line as typed, and gh splits it with no `'`
-        // quoting: `cmd /c "gh issue create -t 'x -a me'"` names an assignee.
-        if (via === "cmd") read = read.replace(/'/g, "\\'");
-        if (createNamesOwner(shellWordPairs(read)))
-          return "An issue gets its milestone and assignee when implementation STARTS, never at filing (.claude/rules/issue-workflow.md).";
-        if (decoded !== undefined) excuseDecodedHit(c, GH_ISSUE_CREATE, occurrence);
-      }
+      if (anyNamesOwner(c, ctx, GH_ISSUE_CREATE, CREATE_FLAGS))
+        return "An issue gets its milestone and assignee when implementation STARTS, never at filing (.claude/rules/issue-workflow.md).";
+      if (has(c, GH_ISSUE_EDIT_CMD) && anyNamesOwner(c, ctx, GH_ISSUE_EDIT_CMD, EDIT_FLAGS))
+        return "An issue gets its milestone and assignee when implementation STARTS, never at filing (.claude/rules/issue-workflow.md): this command files an issue and has a `gh issue edit` set one. File it on its own; the milestone and assignee go on when its work starts.";
       return null;
     },
   },
