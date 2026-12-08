@@ -3189,9 +3189,12 @@ describe("the mask fails closed (#1321 review)", () => {
       for (const command of [
         `gh pr merge 7 --squash --match-head-commit ${head} --body="Merges the gate fix.\n--admin is not needed for this one."`,
         `gh pr merge 7 --squash --match-head-commit ${head} --body "Fixes the \\"gate\\";\n--admin is not used here"`,
-        `gh pr merge 7 --squash --match-head-commit ${head} "--admin"`,
       ])
         expect(deny(command, unpure), command).toMatch(/no CodeRabbit review at head/);
+      // A quoted `--admin` is the flag gh reads, judged as the plain one is (#1877).
+      expect(asks(`gh pr merge 7 --squash --match-head-commit ${head} "--admin"`, unpure)).toBe(
+        asks(`gh pr merge 7 --squash --match-head-commit ${head} --admin`, unpure),
+      );
       // A pin only in the body is no pin: the gate reads the merge's own flags.
       expect(deny(`gh pr merge 7 --squash --body="x\n--match-head-commit ${head}"`, c)).toMatch(/not pinned/);
     });
@@ -7083,5 +7086,195 @@ describe("bash's noclobber redirection `>|` is one output redirection (#1821)", 
       passes("pnpm x", withScripts({ x: "pnpm build 2>| err.log" }));
       passes("pnpm x", withScripts({ x: "echo x ^>pnpm relink:mirabox" }));
     });
+  });
+});
+
+// #1877: the guards keyed on a verb or a subcommand read the program word in
+// any spelling (#1606), and the words after it raw: `gh pr "merge" 1`, `git
+// "push" --tags` and `gh 'issue' create --milestone x` passed every guard.
+describe("every spelling of a verb, a subcommand or a flag reaches the guards that name it (#1877)", () => {
+  const head = "1111111111111111111111111111111111111111";
+  const green = () => ({
+    number: 7,
+    url: "https://github.com/iracedeck/iracedeck/pull/7",
+    state: "OPEN",
+    headRefOid: head,
+    headRefName: "ir-7",
+    reviewDecision: "APPROVED",
+    mergeStateStatus: "CLEAN",
+    statusCheckRollup: [{ __typename: "CheckRun", name: "Tests", status: "COMPLETED", conclusion: "SUCCESS" }],
+    reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", commit: { oid: head } }],
+  });
+  const unapproved = () => ({ ...green(), reviewDecision: "REVIEW_REQUIRED" });
+  const PS = (o = {}) => ctx({ shell: POWERSHELL, ...o });
+  /** The spellings bash reads as the word `w`: quoted whole, in single quotes, spliced, escaped. */
+  const spellings = (w, k = Math.ceil(w.length / 2)) => [
+    `"${w}"`,
+    `'${w}'`,
+    `${w.slice(0, k)}"${w.slice(k)}"`,
+    `${w.slice(0, -1)}\\${w.at(-1)}`,
+  ];
+  /**
+   * The verdict on `spelled` is the verdict on `plain`, and that one is no
+   * pass: a guard reads the spelling as it reads the plain word.
+   */
+  const same = (spelled, plain, c = ctx()) => {
+    const want = checkBash(plain, c);
+    expect(want, `the plain control passes: ${plain}`).not.toBeNull();
+    expect(checkBash(spelled, c), spelled).toEqual(want);
+  };
+
+  it.each(spellings("merge"))("the merge gate reads gh pr %s", (merge) => {
+    passes(`gh pr ${merge} 7 --squash --match-head-commit ${head}`, ctx({ prView: green }));
+    expect(deny(`gh pr ${merge} 7 --squash`, ctx({ prView: unapproved }))).toMatch(/REVIEW_REQUIRED/);
+    expect(deny(`gh pr ${merge} 7 --squash`)).toMatch(/refusing to merge blind/);
+    expect(deny(`gh pr ${merge} 7 --squash && gh pr merge 8 --squash`, ctx({ prView: green }))).toMatch(
+      /One `gh pr merge` per command/,
+    );
+    expect(deny(`gh pr --repo x/y ${merge} 7 --squash`, ctx({ prView: green }))).toMatch(
+      /flag between `gh` and `merge`/,
+    );
+  });
+
+  it.each(spellings("pr"))("the merge gate reads gh %s merge", (pr) => {
+    expect(deny(`gh ${pr} merge 7 --squash`, ctx({ prView: unapproved }))).toMatch(/REVIEW_REQUIRED/);
+    expect(deny(`gh ${pr} merge 7 --squash`)).toMatch(/refusing to merge blind/);
+    expect(deny(`gh -R x/y ${pr} merge 7 --squash`)).toMatch(/flag between `gh` and `merge`/);
+  });
+
+  it("the merge gate reads a quoted flag as the flag it is", () => {
+    passes(`gh pr merge 7 "--squash" --match-head-commit ${head}`, ctx({ prView: green }));
+    passes(`gh pr merge 7 '-s' --match-head-commit ${head}`, ctx({ prView: green }));
+    same(`gh pr merge 7 --squash "--admin"`, "gh pr merge 7 --squash --admin", ctx({ prView: unapproved }));
+  });
+
+  it("keeps a quoted PR and a quoted pin unreadable, as before", () => {
+    expect(deny(`gh pr merge "7" --squash`, ctx({ prView: green }))).toMatch(/Could not read this `gh pr merge`'s own/);
+    expect(deny(`gh pr "merge" "7" --squash`, ctx({ prView: green }))).toMatch(/own arguments/);
+    same(`gh pr merge 7 --squash --match-head-commit "${head}"`, "gh pr merge 7 --squash", ctx({ prView: green }));
+  });
+
+  it.each(spellings("push"))("the tag-push ask and the integration push read git %s", (push) => {
+    expect(asks(`git ${push} --tags`)).toMatch(/release/);
+    expect(asks(`git ${push} origin v3.2.0`)).toMatch(/release/);
+    expect(deny(`git ${push} origin integration`)).toMatch(/never pushed/);
+    expect(deny(`git -C ../ir-5 ${push} origin integration`)).toMatch(/never pushed/);
+  });
+
+  it.each(spellings("commit"))("the spec commit reads git %s", (commit) => {
+    const onBranch = ctx({ branch: () => "fix/5-x", staged: () => ["docs/superpowers/specs/a.md"] });
+    expect(deny(`git ${commit} -m x`, onBranch)).toMatch(/never on a feature branch/);
+  });
+
+  it.each([...spellings("issue"), ...spellings("create")])("the issue-create deny reads %s", (word) => {
+    const command = /iss/.test(word) ? `gh ${word} create --milestone x` : `gh issue ${word} --milestone x`;
+    expect(deny(command)).toMatch(/milestone and assignee/);
+  });
+
+  it("the issue-create deny reads a quoted flag", () => {
+    expect(deny(`gh issue create "--milestone" x`)).toMatch(/milestone and assignee/);
+    expect(deny(`gh issue create '--assignee' me`)).toMatch(/milestone and assignee/);
+  });
+
+  it.each([...spellings("project"), `item-ed"it"`, `"item-edit"`])("the item-edit deny reads %s", (word) => {
+    const command = /proj/.test(word) ? `gh ${word} item-edit --id x` : `gh project ${word} --id x`;
+    expect(deny(command)).toMatch(/helpers/);
+  });
+
+  it.each(spellings("api"))("the board-mutation deny reads gh %s", (api) =>
+    expect(deny(`gh ${api} graphql -f query='mutation { updateProjectV2ItemFieldValue }'`)).toMatch(/helpers/),
+  );
+
+  it.each(spellings("create"))("the PR title check reads gh pr %s", (create) => {
+    expect(deny(`gh pr ${create} --title "thing (#12)"`)).toMatch(/must be/);
+    passes(`gh pr ${create} --title "feat(x): thing (#12)" --body-file -`);
+  });
+
+  it.each(spellings("comment"))("the --body @- trap reads gh issue %s", (comment) =>
+    expect(deny(`gh issue ${comment} 5 --body @-`)).toMatch(/--body-file/),
+  );
+
+  it.each([
+    ...spellings("worktree").map((w) => [w, "worktree"]),
+    ...spellings("add").map((w) => [w, "add"]),
+  ])("the worktree guards read %s", (word, plain) => {
+    const at = (w) => (plain === "worktree" ? `git ${w} add` : `git worktree ${w}`);
+    same(`${at(word)} .worktrees/x -b fix/5-x`, `${at(plain)} .worktrees/x -b fix/5-x`);
+    expect(worktreeAddTarget(`${at(word)} ../ir-5 -b fix/5-x`)).toBe("../ir-5");
+  });
+
+  it("reads a quoted worktree target whole, as before", () => {
+    expect(worktreeAddTarget(`git worktree add "../ir-5" -b fix/5-x`)).toBe("../ir-5");
+    expect(worktreeAddTarget(`git "worktree" 'add' "../ir-5"`)).toBe("../ir-5");
+    same(`git worktree add ".worktrees/x"`, "git worktree add .worktrees/x");
+  });
+
+  it.each([...spellings("build"), `"--force"`])("the pnpm build --force deny reads %s", (word) => {
+    const command = word.includes("force") ? `pnpm build ${word}` : `pnpm ${word} --force`;
+    expect(deny(command)).toMatch(/build:force/);
+  });
+
+  it("reads a quoted -C value and a quoted cd target whole, as before", () => {
+    expect(deny(`git -C "../ir-5" "push" origin integration`)).toMatch(/never pushed/);
+    expect(gitCwd(`git -C "../ir-5" "status"`, MASTER, cmd(/git\s+-C\s+\S+\s+status\b/))).toBe(tree("ir-5"));
+    expect(gitCwd(`cd "../ir-5" && git "status"`, MASTER, cmd(/git\s+status\b/))).toBe(tree("ir-5"));
+  });
+
+  describe("inside a string a shell runs", () => {
+    it.each([
+      [`bash -c 'gh pr "merge" 7 --squash'`, `bash -c 'gh pr merge 7 --squash'`],
+      [`bash -c "gh pr \\"merge\\" 7 --squash"`, `bash -c "gh pr merge 7 --squash"`],
+      [`bash -c 'gh "pr" merge 7 --squash'`, `bash -c 'gh pr merge 7 --squash'`],
+      [`sh -c "gh pr 'merge' 7 --squash"`, `sh -c "gh pr merge 7 --squash"`],
+      [`bash -c "gh pr merg\\e 7 --squash"`, `bash -c "gh pr merge 7 --squash"`],
+      [`bash -c 'ls; gh pr "merge" 7 --squash'`, `bash -c 'ls; gh pr merge 7 --squash'`],
+      [`pwsh -Command "gh pr 'merge' 7 --squash"`, `pwsh -Command "gh pr merge 7 --squash"`],
+      [`bash -c 'gh "issue" create --milestone x'`, `bash -c 'gh issue create --milestone x'`],
+      [`bash -c "gh \\"issue\\" create --milestone x"`, `bash -c "gh issue create --milestone x"`],
+    ])("refuses %s as it refuses the plain spelling", (c, plain) => same(c, plain, ctx({ prView: green })));
+
+    // A push its shell reads differently from the text here is judged as it
+    // reads it (#1646): the ask stands where the text spells the token, and
+    // the command is refused unread where it does not.
+    it("asks for a tag push its string spells in quotes, or refuses it unread", () => {
+      expect(asks(`bash -c 'git "push" --tags'`)).toMatch(/release/);
+      expect(asks(`sh -c 'git push "--tags"'`)).toMatch(/release/);
+      expect(checkBash(`bash -c "git \\"push\\" --tags"`, ctx())).not.toBeNull();
+    });
+  });
+
+  describe("in a PowerShell command", () => {
+    // PowerShell's backtick escapes a plain character (`` `g ``) as itself,
+    // but `` `r `` is a carriage return: ``me`rge`` is no merge there.
+    it.each([
+      `gh pr "merge" 7 --squash`,
+      "gh pr mer`ge 7 --squash",
+      `& 'gh' pr 'merge' 7 --squash`,
+      'g`h pr "merge" 7 --squash',
+    ])("the merge gate reads %s", (c) => expect(deny(c, PS({ prView: unapproved }))).toMatch(/REVIEW_REQUIRED/));
+
+    it("reads a quoted push and a quoted issue create", () => {
+      expect(asks(`git "push" --tags`, PS())).toMatch(/release/);
+      expect(deny(`gh 'issue' create --milestone x`, PS())).toMatch(/milestone and assignee/);
+    });
+  });
+
+  it("the post-hook's merge trigger reads every spelling", () => {
+    for (const merge of spellings("merge"))
+      expect(firstMerge(`gh pr ${merge} 7 --squash`), merge).toMatchObject({ ref: "7", readable: true });
+    expect(firstMerge(`gh "pr" merge 7 "--squash"`)).toMatchObject({ ref: "7", readable: true });
+    expect(firstMerge(`gh pr merge 7 "--squash"`).flags.has("--squash")).toBe(true);
+  });
+
+  it("a mention of a quoted word is still no command", () => {
+    for (const command of [
+      `echo gh pr "merge" 5`,
+      `git commit -m "merge" -- notes.md`,
+      `grep -n "push" notes.md`,
+      `echo "gh" "pr" "merge" 5`,
+      `gh pr view 5 --json "title"`,
+      `git log --format="%H" -1`,
+    ])
+      passes(command, ctx({ prView: green }));
   });
 });

@@ -27,6 +27,7 @@ import { isHomeRepo } from "./rules-post.mjs";
 import { findControlByte } from "./rules-tools.mjs";
 import { deckFindings } from "./script-runs.mjs";
 import {
+  argumentText,
   BAR,
   BASH,
   CHAIN_AND_BACKGROUND,
@@ -419,7 +420,9 @@ export const rules = [
         const [, b] = segments.find(([s, e]) => s <= m.program && m.program < e);
         // From the raw word's start, not its rewritten name's: `"git" push` begins at the quote (CodeRabbit on #1634).
         // A push its shell reads differently from the text here is judged as it reads it (#1646).
-        const own = m.decoded ?? c.slice(programStart(c, m.program), Math.min(b, stringEnd(c, m.program) ?? b));
+        // Each argument word read as its plain token (#1877): `git "push" --tags`, `git push "--dry-run"`.
+        const own =
+          m.decoded ?? argumentText(c).slice(programStart(c, m.program), Math.min(b, stringEnd(c, m.program) ?? b));
         // Its inert text blanked, a comment included, which the raw text of a fed span keeps.
         // The comment starts at the `#` the lexer's top-level text blanks to a space: a quoted
         // `#` is `_` there (`git -c 'user.name=CI #1' push …`), never a comment (CodeRabbit CLI on #1634).
@@ -720,7 +723,8 @@ export const rules = [
     name: "gh issue create: no milestone or assignee at filing",
     test: (c) =>
       has(c, cmd(/gh\s+issue\s+create\b/)) &&
-      has(c, /\s(--milestone|--assignee|-a)\b/) &&
+      // A quoted flag is the flag it spells (#1877).
+      /\s(--milestone|--assignee|-a)\b/.test(argumentText(c)) &&
       "An issue gets its milestone and assignee when implementation STARTS, never at filing (.claude/rules/issue-workflow.md).",
   },
   {

@@ -3357,7 +3357,7 @@ function fedStarts(command, text, fed, programs) {
     return WRAPPER_NAMES.has(name) || runnerName(name) !== undefined || name === "find" || name === ".";
   };
   if (!fed.length && ![...byName.keys()].some(named))
-    return { starts, words, decoded, quotes, quoteKinds, unclosed, unsureJoin, refused };
+    return { starts, words, decoded, quotes, quoteKinds, unclosed, unsureJoin, refused, args: [], strings: [] };
   const wordStarts = wordStartsOf(programs, text.length);
   // Each view index inside a word a fed reading rewrote, to that word's span:
   // a string the view hands over is read from the command, with these laid
@@ -3605,6 +3605,30 @@ function fedStarts(command, text, fed, programs) {
       return leads(L, r.program, { how: "wrapper", via: "watch" });
     if (feedsText(name, r)) refuse(REFUSED.nested, `${L.via} … ${name} …`);
   };
+  // The argument words of a string's commands that its shell reads as a plain
+  // token other than their text (#1877, {@link argumentsIn}).
+  const levelArgs = [];
+  // The words after the program word ending at `from` of the level `L`, to
+  // the end of its command there (#1877): each its shell decodes to a plain
+  // token other than its text (`"merge"`, `'pr'`, `me"rge"`) is listed, read
+  // as the program word of a string is ({@link levelChars}), with the span its
+  // raw text has in the view and whether that raw text is the level's own
+  // (`same`), so the view may show the token where the level does. A word
+  // read once is not read again: a wrapper's program reads on where the
+  // wrapper's words did, so a level of n words is read once.
+  const argumentsIn = (L, from, end) => {
+    const read = (L.argsRead ??= new Uint8Array(L.text.length + 1));
+    for (const [k, e] of argumentWords(L.text, from, end)) {
+      if (read[k]) return;
+      read[k] = 1;
+      const raw = L.text.slice(k, e);
+      const token = plainToken(levelChars(raw, L.via, (x) => L.live?.[k + x] === 1));
+      if (token === undefined || token === raw) continue;
+      const word = levelWord(L, k, e);
+      const same = word.contiguous && command.slice(word.start, word.end) === raw;
+      levelArgs.push({ L, k, e, token, start: word.start, end: word.end, same });
+    }
+  };
   // `d` of the level `L`, and the position after each lead token from it, up
   // to the end of its command there. Each is recorded at its raw word's
   // start, which a rewritten word's pad hides from the position (`nice
@@ -3632,7 +3656,10 @@ function fedStarts(command, text, fed, programs) {
       const step = leadStep(L.text, d);
       if (!step || step.end > end) {
         if (L.at && L.via !== "cmd" && e < 0) unclosed = true;
-        if (L.at && e > d) inLevel(L, d, e);
+        if (L.at && e > d) {
+          inLevel(L, d, e);
+          argumentsIn(L, e, end);
+        }
         return;
       }
       d = step.end;
@@ -3899,7 +3926,39 @@ function fedStarts(command, text, fed, programs) {
     }
   }
   for (const [L, d, kind] of jobs) leads(L, d, kind);
-  return { starts, words, decoded, quotes, quoteKinds, unclosed, unsureJoin, refused };
+  // A listed argument word that is a lead token or a program word of its
+  // level (`nice "gh" …`, which nice's words listed before its program was
+  // read) is the program word's to read, never an argument's (#1877).
+  const leadAt = new Set(decoded.map(([, L, d]) => `${L.id}:${d}`));
+  const args = levelArgs.filter((a) => !starts.has(a.start) && !leadAt.has(`${a.L.id}:${a.k}`));
+  // Each string's text with those words written as the token its shell reads,
+  // right-aligned at the same length ({@link found}, {@link levelCommand}).
+  const byLevel = new Map();
+  for (const a of args) {
+    if (!byLevel.has(a.L)) byLevel.set(a.L, []);
+    byLevel.get(a.L).push(a);
+  }
+  for (const [L, list] of byLevel) {
+    let plain = "";
+    let at = 0;
+    for (const a of list.sort((x, y) => x.k - y.k)) {
+      plain += L.text.slice(at, a.k) + a.token.padStart(a.e - a.k);
+      at = a.e;
+    }
+    L.plain = plain + L.text.slice(at);
+  }
+  return {
+    starts,
+    words,
+    decoded,
+    quotes,
+    quoteKinds,
+    unclosed,
+    unsureJoin,
+    refused,
+    args: args.map(({ start, end, token, same }) => ({ start, end, token, same })),
+    strings: levels.map((N) => [N.from, N.to]),
+  };
 }
 
 /** An assignment to `npm_config_call` where the text is live ({@link writesNpmCall}). */
@@ -4336,10 +4395,17 @@ export function view(command) {
     }
     const { fed, out } = built;
     const byName = programsByName(out.text, out.programs);
+    // The words after each program word that the shell reads as a plain token
+    // other than their text, written as that token (#1877, {@link plainArguments}).
+    const args = plainArguments(command, masked, out, fed, found);
+    const argSpans = spansOf(args, command.length);
     view.last = command;
     view.out = {
-      text: out.text,
-      flat: out.flat,
+      text: rewriteAll(out.text, args),
+      flat: rewriteAll(out.flat, args),
+      args: args.map(([s, e]) => [s, e]),
+      argSpans,
+      argumentText: rewriteAll(command, args),
       trusted: fed.length === 0,
       sure,
       fed,
@@ -4364,6 +4430,128 @@ export function view(command) {
     };
   }
   return view.out;
+}
+
+/**
+ * The argument words of `command` the view writes as the plain token its
+ * shell reads (#1877): `[start, end, token]` each, sorted, disjoint. The
+ * program word is read in any spelling (#1606); so is every word after it in
+ * its command, where it decodes to a {@link PLAIN_TOKEN} other than its own
+ * text, so a guard keyed on a verb, a subcommand or a flag reads `gh pr
+ * "merge"`, `git 'push'`, `gh pr me"rge"` and `gh issue create "--milestone"`
+ * as it reads the plain word. A word that is not one plain token (`--body "a
+ * b"`, `"$X"`, `"*.md"`) stays as the mask or the raw text has it.
+ *
+ * At the typed level the words after each program word `out` read (not one in
+ * a string a shell runs) are read from the command with the one word reader
+ * ({@link argumentWords}), up to the next program word or position the view
+ * recorded: a wrapper's words are read up to the program it runs, which reads
+ * its own. A word a string a shell runs is handed in (`found.strings`), a word
+ * the program rewrite wrote already (an option or env's assignment), an
+ * assignment and a word that is not {@link selfContained} are left alone. In
+ * a string a shell runs, the words its own shell reads so ({@link fedStarts}'
+ * `args`) are written where the raw text spells exactly what that shell reads
+ * (`same`); where it does not (`bash -c "gh pr \"merge\" 1"`) the view keeps
+ * the raw text, and the string's level, which holds the token (`plain`),
+ * differs from it there: a rule matching that command matches it as its
+ * shell reads it, and no rule passes on it unread ({@link found}'s decoded
+ * hits, {@link takeDecodedHits}).
+ */
+function plainArguments(command, masked, out, fed, found) {
+  const n = command.length;
+  const inString = new Uint8Array(n + 1);
+  for (const [a, b] of found.strings) inString.fill(1, a, b);
+  const stop = new Uint8Array(n + 1);
+  for (const [s] of out.programs) stop[s] = 1;
+  for (const s of found.starts.keys()) stop[s] = 1;
+  const inFed = new Uint8Array(n + 1);
+  for (const [a, b] of fed) inFed.fill(1, a, b);
+  const edits = [];
+  const taken = new Set();
+  // Each word read once: a walk that meets one read already stops there.
+  const read = new Uint8Array(n + 1);
+  for (const [s, e, cut] of out.programs) {
+    // A shell's words are its options and the strings it runs, read in their
+    // own levels or refused (`eval "x"`), never an argument a guard keys on.
+    if (inString[s] || SHELL_NAMES.has(out.text.slice(cut, e).trim())) continue;
+    for (const [k, w] of argumentWords(command, e, n)) {
+      if (stop[k] || read[k]) break;
+      read[k] = 1;
+      if (inString[k] || inString[w - 1]) continue;
+      const word = command.slice(k, w);
+      // A word the program rewrite wrote already stays as it wrote it.
+      if (out.text.slice(k, w) !== (inFed[k] ? command : masked).slice(k, w)) continue;
+      if (!selfContained(word) || ASSIGNMENT.test(word)) continue;
+      const token = plainToken(decodeWord(word));
+      if (token === undefined || token === word) continue;
+      taken.add(k);
+      edits.push([k, w, token]);
+    }
+  }
+  for (const { start, end, token, same } of found.args)
+    if (same && !taken.has(start) && selfContained(command.slice(start, end))) {
+      taken.add(start);
+      edits.push([start, end, token]);
+    }
+  return edits.sort((x, y) => x[0] - y[0]);
+}
+
+/** `text` with each `[start, end, token]` of `edits` (sorted, disjoint) written right-aligned in its span (#1877). */
+function rewriteAll(text, edits) {
+  if (!edits.length) return text;
+  let out = "";
+  let at = 0;
+  for (const [s, e, token] of edits) {
+    out += text.slice(at, s) + token.padStart(e - s);
+    at = e;
+  }
+  return out + text.slice(at);
+}
+
+/**
+ * For each index of a text of length `n` inside one of the spans `edits`,
+ * where that span starts and ends (`start`, `end`, `-1` elsewhere); `null`
+ * for no span (#1877, {@link rawSpan}).
+ */
+function spansOf(edits, n) {
+  if (!edits.length) return null;
+  const start = new Int32Array(n + 1).fill(-1);
+  const end = new Int32Array(n + 1).fill(-1);
+  for (const [s, e] of edits) {
+    start.fill(s, s, e);
+    end.fill(e, s, e);
+  }
+  return { start, end };
+}
+
+/**
+ * `[a, b)` of the view of `command`, widened to the raw text of each argument
+ * word the view rewrote that it cuts into (#1877): the token is right-aligned
+ * in its word's span, so a group read at its index would slice the raw word
+ * from its middle (`./ir-5"` of `"../ir-5"`). A group starting in such a
+ * word starts where its raw text does, and one ending in it ends where its raw
+ * text does, so a rule reads the raw word whole, quotes and all, as it did
+ * before the view showed the token.
+ */
+export function rawSpan(command, a, b) {
+  return widen(view(command), a, b);
+}
+
+/**
+ * The raw `command` with each argument word the view rewrote written as its
+ * token, right-aligned at the same length (#1877): for a rule that reads the
+ * raw text rather than the view's, a quote kept, so `git "push" --tags` is a
+ * tag push and `gh issue create "--milestone" x` names a milestone there too.
+ */
+export const argumentText = (command) => view(command).argumentText;
+
+/** {@link rawSpan} over a view. */
+function widen(v, a, b) {
+  const spans = v.argSpans;
+  if (!spans || a >= b) return [a, b];
+  if (spans.start[a] >= 0 && spans.start[a] < a) a = spans.start[a];
+  if (b > 0 && spans.end[b - 1] > b) b = spans.end[b - 1];
+  return [a, b];
 }
 
 /**
@@ -4748,6 +4936,61 @@ function respelledIn(fedWord, word, start, end, out) {
     // (`"C:\\tools\\gh.exe"` is `gh` read raw, `C:toolsgh.exe` to its shell).
     const own = selfContained(word) ? programName(decodeWord(word)) : null;
     out.respelled.push({ start, end, word, name: read.name, rawName: own?.name ?? read.name });
+  }
+}
+
+/**
+ * What an argument word may decode to and still be written back in its place
+ * (#1877): one plain token, no blank, quote, escape, expansion, glob, brace,
+ * `~`, `#` or operator in it, so the rewritten text splits, expands and
+ * comments exactly as the raw text does.
+ */
+const PLAIN_TOKEN = /^[\w@%+=:,./-]+$/;
+
+/**
+ * The plain token the decoded characters `chars` ({@link decodeWord}) spell,
+ * or `undefined` when one of them is live or the token is not {@link
+ * PLAIN_TOKEN}'s (#1877).
+ */
+function plainToken(chars) {
+  if (!chars.length || chars.some((x) => x.live)) return undefined;
+  const token = chars.map((x) => x.c).join("");
+  return PLAIN_TOKEN.test(token) && !ASSIGNMENT_SHAPE.test(token) ? token : undefined;
+}
+
+/**
+ * A token spelled as an assignment (`GIT_DIR=x`), which stays as the mask has
+ * it (#1877): the readers of the environment a command reaches take one
+ * anywhere in its live text, and a quoted one is how a mention says it is
+ * none (`echo "GIT_DIR=x"`, `git commit -m "GIT_DIR=x"`). env's own are read
+ * by the program rewrite.
+ */
+const ASSIGNMENT_SHAPE = /^[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])?\+?=/;
+
+/**
+ * The words of a command's arguments in `t`, from `k` up to `end`, as
+ * `[start, end]` pairs (#1877): read with the one word reader ({@link
+ * wordEnd}), so a quoted run or a substitution is part of its word, and
+ * stopping where the command ends, at a word that starts a comment, and at a
+ * word whose quote never closes. A redirection's operator and its target are
+ * no arguments, and are stepped over.
+ */
+function* argumentWords(t, k, end) {
+  const blanks = () => {
+    while (k < end && (t[k] === " " || t[k] === "\t")) k++;
+  };
+  for (;;) {
+    blanks();
+    if (k >= end || t[k] === "#" || endsCommand(t, k)) return;
+    const redirect = REDIRECT_OPERATOR.exec(t.slice(k, k + 8));
+    if (redirect) {
+      k += redirect[0].length;
+      blanks();
+    }
+    const e = wordEnd(t, k);
+    if (e <= k) return;
+    if (!redirect) yield [k, Math.min(e, end)];
+    k = e;
   }
 }
 
@@ -5584,14 +5827,14 @@ function* found(command, re, a, b) {
     const occurrence = occurrenceOf(p, L, d);
     if (yielded.has(occurrence)) continue;
     inner.lastIndex = d;
-    const m = inner.exec(L.text);
+    const m = inner.exec(L.plain ?? L.text);
     if (!m || m.index !== d || !m[0]) continue;
     const viewOf = (s, e) => [L.at[s] ?? L.to, e > s ? L.end[e - 1] : (L.at[s] ?? L.to)];
     const [at, end] = viewOf(d, d + m[0].length);
     // Where the view reads the same text, the passes above read it as it is;
     // where they matched at this index already, they read one occurrence, and
     // another is judged here unless it is the same command.
-    const own = L.text.slice(d, L.ends[d]);
+    const own = (L.plain ?? L.text).slice(d, L.ends[d]);
     if (end > b) continue;
     if (readAt.has(p) ? readAt.get(p) === own : text.slice(at, end) === asWritten(text, L, d, d + m[0].length))
       continue;
@@ -5605,7 +5848,7 @@ function* found(command, re, a, b) {
       kind,
       program: p,
       occurrence,
-      decoded: L.text.slice(d, L.ends[d]),
+      decoded: (L.plain ?? L.text).slice(d, L.ends[d]),
       sep: L.text.slice(L.ends[d], L.ends[d] + 2),
       before: levelLead(L, d),
       shell: L.via,
@@ -5635,7 +5878,7 @@ function levelCommand(v, p) {
   if (decoded[lo]?.[0] === p) {
     const [, L, d] = decoded[lo];
     const e = Math.max(L.ends[d], d + 1);
-    const text = L.text.slice(d, e);
+    const text = (L.plain ?? L.text).slice(d, e);
     out = {
       text,
       divergent: v.text.slice(L.at[d], L.end[e - 1]) !== asWritten(v.text, L, d, e),
@@ -5680,7 +5923,7 @@ function asWritten(viewText, L, d, e) {
     if (L.live?.[k] === 1) {
       out += viewText.slice(L.at[k], L.end[k]);
       while (k + 1 < e && L.live[k + 1] === 1 && L.at[k + 1] === L.at[k]) k++;
-    } else out += L.text[k];
+    } else out += (L.plain ?? L.text)[k];
   return out;
 }
 
@@ -5780,7 +6023,9 @@ function innerStart(text, m, re, known = () => false) {
 
 /** A {@link matchesAt} result: the groups read from the raw command, with the match's facts. */
 function rawMatch(command, { at, indices, kind, program, occurrence, decoded, sep, before, shell }) {
-  const raw = indices.map((r) => r && command.slice(r[0], r[1]));
+  // A group cutting into an argument word the view rewrote reads its raw text whole (#1877).
+  const v = view(command);
+  const raw = indices.map((r) => r && command.slice(...widen(v, r[0], r[1])));
   raw.index = at;
   raw.program = program;
   raw.occurrence = occurrence;
@@ -6010,7 +6255,11 @@ export function resolveDir(base, dir, { shell = BASH, platform = process.platfor
 function argIn(command, text, a, b, re) {
   const m = re.exec(text.slice(a, b));
   const at = m?.indices[2] ?? m?.indices[3] ?? m?.indices[4];
-  return at && command.slice(a + at[0], a + at[1]);
+  if (!at) return at;
+  // An argument the view wrote as its token (#1877) is that token, as a
+  // quoted one is its text between the quotes.
+  const [s, e] = rawSpan(command, a + at[0], a + at[1]);
+  return s < a + at[0] ? text.slice(a + at[0], a + at[1]) : command.slice(s, e);
 }
 
 /**
@@ -6238,7 +6487,7 @@ export function gitGlobals(command, from) {
     const name = m[1] ?? m[3];
     const at = m.indices[2] ?? m.indices[4];
     if (!name || !at) continue;
-    const raw = command.slice(at[0], at[1]);
+    const raw = command.slice(...rawSpan(command, at[0], at[1]));
     const chars = decodeWord(raw);
     const value = chars.some((x) => x.live) ? raw.replace(/["']/g, "") : chars.map((x) => x.c).join("");
     if (name === "-C") {
@@ -6365,7 +6614,14 @@ export function words(command) {
  */
 export function segmentTokens({ raw, flat, trusted }) {
   return trusted
-    ? [...flat.matchAll(/\S+/g)].map((m) => ({ word: raw.slice(m.index, m.index + m[0].length), shape: m[0] }))
+    ? [...flat.matchAll(/\S+/g)].map((m) => {
+        // A rewritten word's name or token is right-aligned in its span (#1606,
+        // #1877): its raw text starts where the pad does, a blank of the flat
+        // text over a character of the raw one.
+        let s = m.index;
+        while (s > 0 && /\s/.test(flat[s - 1]) && !/\s/.test(raw[s - 1])) s--;
+        return { word: raw.slice(s, m.index + m[0].length), shape: m[0] };
+      })
     : words(raw).map((w) => ({ word: w, shape: w }));
 }
 
