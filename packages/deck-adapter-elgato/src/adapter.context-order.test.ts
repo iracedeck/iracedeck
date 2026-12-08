@@ -13,9 +13,17 @@
  * has no action store: the real SDK drops input for a context missing from
  * it, but then the suite would measure the SDK and not the adapter, whose own
  * `ContextEventOrder` gate is what the contract requires.
+ *
+ * Its `ui` models the SDK's `UIController` (`ui.js`, #1864): `ui.onSendToPlugin`,
+ * `ui.onDidAppear` and `ui.onDidDisappear` on the same emitter (the per-action
+ * `sendToPlugin` route is `route(ui.onSendToPlugin, …)`), and `ui.action`,
+ * kept by a listener registered before anything else, as the SDK's `ui`
+ * singleton registers its own when the module loads, with the SDK's
+ * appearance count. `ui.sendToPropertyInspector` records a send to `ui.action`
+ * and drops one while no PI is visible, as the SDK does.
  */
 import type StreamDeck from "@elgato/streamdeck";
-import { type IDeckActionHandler } from "@iracedeck/deck-core";
+import { type IDeckActionContext, type IDeckActionHandler, type IDeckSendToPluginEvent } from "@iracedeck/deck-core";
 import {
   CONTEXT_EVENT_ORDER_ACTION_UUID,
   CONTEXT_EVENT_ORDER_HOST_EVENTS,
@@ -30,14 +38,18 @@ import { ElgatoPlatformAdapter } from "./adapter.js";
 
 type Controller = "Keypad" | "Encoder" | "Neo";
 
+/** What the fake host sends: the suite's events and the PI's visibility. */
+type FakeHostEvent = ContextEventOrderHostEvent | "propertyInspectorDidAppear" | "propertyInspectorDidDisappear";
+
 /** A host message as the SDK's connection emits it. */
 interface Frame {
-  readonly event: ContextEventOrderHostEvent;
+  readonly event: FakeHostEvent;
   /** The manifest id (UUID) of the action. */
   readonly action: string;
   readonly context: string;
   readonly device: string;
-  readonly payload: Record<string, unknown>;
+  /** A PI's `sendToPlugin` carries its message here as is, which need not be an object. */
+  readonly payload: unknown;
 }
 
 type ConnectionListener = (frame: Frame) => unknown;
@@ -45,27 +57,34 @@ type ConnectionListener = (frame: Frame) => unknown;
 /** What the SDK hands a listener: `new ActionEvent(action, frame)`. */
 interface SdkActionEvent {
   readonly type: string;
-  readonly action: Record<string, unknown> & { readonly id: string; readonly manifestId: string };
-  readonly payload: Record<string, unknown>;
+  readonly action: Record<string, unknown> & {
+    readonly id: string;
+    readonly manifestId: string;
+    readonly device: { readonly id: string; readonly type?: number };
+  };
+  readonly payload: unknown;
 }
 
 type SdkListener = (ev: SdkActionEvent) => unknown;
 
 /** The SDK's per-action route order (`actions/service.js` `registerAction`), for the events the suite drives. */
-const ROUTES: ReadonlyArray<readonly [ContextEventOrderHostEvent, string]> = [
+const ROUTES: ReadonlyArray<readonly [FakeHostEvent, string]> = [
   ["dialDown", "onDialDown"],
   ["dialUp", "onDialUp"],
   ["dialRotate", "onDialRotate"],
+  ["sendToPlugin", "onSendToPlugin"],
   ["didReceiveSettings", "onDidReceiveSettings"],
   ["keyDown", "onKeyDown"],
   ["keyUp", "onKeyUp"],
+  ["propertyInspectorDidAppear", "onPropertyInspectorDidAppear"],
+  ["propertyInspectorDidDisappear", "onPropertyInspectorDidDisappear"],
   ["touchTap", "onTouchTap"],
   ["willAppear", "onWillAppear"],
   ["willDisappear", "onWillDisappear"],
 ];
 
-const KEY_EVENTS: ReadonlySet<ContextEventOrderHostEvent> = new Set(["keyDown", "keyUp"]);
-const DIAL_EVENTS: ReadonlySet<ContextEventOrderHostEvent> = new Set(["dialDown", "dialUp", "dialRotate", "touchTap"]);
+const KEY_EVENTS: ReadonlySet<FakeHostEvent> = new Set(["keyDown", "keyUp"]);
+const DIAL_EVENTS: ReadonlySet<FakeHostEvent> = new Set(["dialDown", "dialUp", "dialRotate", "touchTap"]);
 
 /** A `KeyAction` / `DialAction` / `NeoInfobarAction` as far as the adapter reads one. */
 function sdkAction(frame: Frame, controller: Controller): SdkActionEvent["action"] {
@@ -103,6 +122,8 @@ function createFakeSdk() {
   const controllers = new Map<string, Controller>();
   const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), trace: vi.fn() };
   const scopes: string[] = [];
+  /** What reached a PI: `ui.sendToPropertyInspector` while `ui.action` was set, in call order. */
+  const sent: Array<{ readonly context: string; readonly payload: unknown }> = [];
 
   const on = (event: string, listener: ConnectionListener): void => {
     const list = listeners.get(event) ?? [];
@@ -127,9 +148,49 @@ function createFakeSdk() {
   };
 
   const sdkWide =
-    (event: ContextEventOrderHostEvent) =>
+    (event: FakeHostEvent) =>
     (listener: SdkListener): void =>
       on(event, (frame) => listener(actionEvent(frame)));
+
+  // The SDK's `UIController` constructor: the PI's action, tracked before any
+  // other listener exists, so it is set when every later listener runs.
+  let uiAction: SdkActionEvent["action"] | undefined;
+  let appearanceStackCount = 0;
+  const isCurrent = (action: SdkActionEvent["action"]): boolean =>
+    uiAction?.id === action.id && uiAction.manifestId === action.manifestId && uiAction.device.id === action.device.id;
+
+  on("propertyInspectorDidAppear", (frame) => {
+    const { action } = actionEvent(frame);
+
+    if (isCurrent(action)) {
+      appearanceStackCount++;
+    } else {
+      appearanceStackCount = 1;
+      uiAction = action;
+    }
+  });
+  on("propertyInspectorDidDisappear", (frame) => {
+    const { action } = actionEvent(frame);
+
+    if (isCurrent(action)) {
+      appearanceStackCount--;
+
+      if (appearanceStackCount <= 0) uiAction = undefined;
+    }
+  });
+
+  const ui = {
+    get action(): SdkActionEvent["action"] | undefined {
+      return uiAction;
+    },
+    onDidAppear: sdkWide("propertyInspectorDidAppear"),
+    onDidDisappear: sdkWide("propertyInspectorDidDisappear"),
+    onSendToPlugin: sdkWide("sendToPlugin"),
+    // The SDK reads `ui.action` synchronously, then awaits the connection.
+    sendToPropertyInspector: vi.fn(async (payload: unknown): Promise<void> => {
+      if (uiAction) sent.push({ context: uiAction.id, payload });
+    }),
+  };
 
   const scopeLogger = { ...log, createScope: () => scopeLogger, setLevel: vi.fn() };
 
@@ -142,7 +203,7 @@ function createFakeSdk() {
       },
       setLevel: vi.fn(),
     },
-    ui: { onSendToPlugin: vi.fn() },
+    ui,
     actions: {
       onKeyDown: sdkWide("keyDown"),
       onDialDown: sdkWide("dialDown"),
@@ -170,11 +231,19 @@ function createFakeSdk() {
    * order, awaiting none, as the SDK's emitter does; returns what each listener
    * returned (the SDK discards it), so a test can see a route's rejection.
    */
-  const deliver = (
-    event: ContextEventOrderHostEvent,
-    context: string,
-    payload: ContextEventOrderPayload,
-  ): unknown[] => {
+  const deliver = (event: FakeHostEvent, context: string, payload: ContextEventOrderPayload): unknown[] => {
+    // A PI's message is the frame's payload as the PI sent it; the visibility frames carry none.
+    if (
+      event === "sendToPlugin" ||
+      event === "propertyInspectorDidAppear" ||
+      event === "propertyInspectorDidDisappear"
+    ) {
+      const body = event === "sendToPlugin" ? ("message" in payload ? payload.message : {}) : undefined;
+      const frame: Frame = { event, action: CONTEXT_EVENT_ORDER_ACTION_UUID, context, device: "dev-1", payload: body };
+
+      return [...(listeners.get(event) ?? [])].map((listener) => listener(frame));
+    }
+
     const body: Record<string, unknown> = {
       settings: payload.settings ?? {},
       coordinates: { row: 0, column: 0 },
@@ -213,10 +282,32 @@ function createFakeSdk() {
     deliver("willAppear", context, {});
   };
 
-  /** How many listeners the host event has: one per bridge route plus one per SDK-wide subscriber. */
-  const listenerCount = (event: ContextEventOrderHostEvent): number => listeners.get(event)?.length ?? 0;
+  /** The user selects `context`'s key in the Stream Deck app: its PI becomes visible. */
+  const piAppear = (context: string): void => {
+    deliver("propertyInspectorDidAppear", context, {});
+  };
 
-  return { sd: sd as unknown as typeof StreamDeck, emit, deliver, appearAs, listenerCount, log, scopes };
+  /** The user selects something else: `context`'s PI is no longer visible. */
+  const piDisappear = (context: string): void => {
+    deliver("propertyInspectorDidDisappear", context, {});
+  };
+
+  /** How many listeners the host event has: one per bridge route plus one per SDK-wide subscriber. */
+  const listenerCount = (event: FakeHostEvent): number => listeners.get(event)?.length ?? 0;
+
+  return {
+    sd: sd as unknown as typeof StreamDeck,
+    emit,
+    deliver,
+    appearAs,
+    piAppear,
+    piDisappear,
+    listenerCount,
+    log,
+    scopes,
+    sent,
+    ui,
+  };
 }
 
 function createHarness(): ContextEventOrderHarness {
@@ -225,8 +316,8 @@ function createHarness(): ContextEventOrderHarness {
   return {
     adapter: new ElgatoPlatformAdapter(fake.sd),
     hostEvents: CONTEXT_EVENT_ORDER_HOST_EVENTS,
-    // #1940: no PI route yet; routed in its adapter task
-    piMessages: "none",
+    // The fake SDK's per-action `sendToPlugin` route is the real dispatch.
+    piMessages: "routed",
     emit: fake.emit,
   };
 }
@@ -302,17 +393,24 @@ describe("ElgatoPlatformAdapter per-context ordering, Elgato specifics (#1597)",
     expect(calls).toEqual(["willAppear", "keyDown"]);
   });
 
-  it("never makes a Neo Infobar context live: its settings and disappear never reach the handler, and nothing is warned", async () => {
-    const handler = { onWillAppear: vi.fn(), onDidReceiveSettings: vi.fn(), onWillDisappear: vi.fn() };
+  it("never makes a Neo Infobar context live: its settings, PI messages and disappear never reach the handler, and nothing is warned", async () => {
+    const handler = {
+      onWillAppear: vi.fn(),
+      onDidReceiveSettings: vi.fn(),
+      onSendToPlugin: vi.fn(),
+      onWillDisappear: vi.fn(),
+    };
     const { fake } = setup(handler);
 
     fake.appearAs("ctx-infobar", "Neo");
     fake.emit("didReceiveSettings", "ctx-infobar");
+    fake.emit("sendToPlugin", "ctx-infobar", { message: { event: "probe" } });
     fake.emit("willDisappear", "ctx-infobar");
     await Promise.resolve();
 
     expect(handler.onWillAppear).not.toHaveBeenCalled();
     expect(handler.onDidReceiveSettings).not.toHaveBeenCalled();
+    expect(handler.onSendToPlugin).not.toHaveBeenCalled();
     expect(handler.onWillDisappear).not.toHaveBeenCalled();
     expect(fake.log.warn).not.toHaveBeenCalled();
   });
@@ -381,5 +479,275 @@ describe("ElgatoPlatformAdapter per-context ordering, Elgato specifics (#1597)",
     fake.emit("keyDown", "ctx-live");
 
     expect(broadcast).toHaveBeenCalledOnce();
+  });
+});
+
+describe("ElgatoPlatformAdapter Property Inspector channel (#1864)", () => {
+  const UUID = CONTEXT_EVENT_ORDER_ACTION_UUID;
+
+  /** Let every queued task and its promise chain settle. */
+  const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+  /** A promise the test opens by hand, to hold a handler mid-run. */
+  function gate(): { readonly promise: Promise<void>; open(): void } {
+    let open!: () => void;
+    const promise = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+
+    return { promise, open };
+  }
+
+  /**
+   * An adapter over the fake SDK with a handler that records the context
+   * handle of every event it is given, by kind and context, so a test can send
+   * through the handle an action would hold.
+   */
+  function setup(overrides: Partial<IDeckActionHandler> = {}) {
+    const fake = createFakeSdk();
+    const adapter = new ElgatoPlatformAdapter(fake.sd);
+    const handles = new Map<string, IDeckActionContext>();
+    const keep =
+      (kind: string) =>
+      async (ev: { action: IDeckActionContext }): Promise<void> => {
+        handles.set(`${kind}:${ev.action.id}`, ev.action);
+      };
+    const handler: IDeckActionHandler = {
+      onWillAppear: keep("willAppear"),
+      onWillDisappear: keep("willDisappear"),
+      onSendToPlugin: keep("sendToPlugin"),
+      ...overrides,
+    };
+
+    adapter.registerAction(UUID, handler);
+
+    /** The handle the last `kind` event for `context` carried. */
+    const handle = (kind: string, context: string): IDeckActionContext => {
+      const found = handles.get(`${kind}:${context}`);
+
+      if (found === undefined) throw new Error(`no ${kind} reached the handler for ${context}`);
+
+      return found;
+    };
+
+    return { fake, adapter, handle };
+  }
+
+  it("sends at once while the SDK's ui.action is the context", async () => {
+    const { fake, handle } = setup();
+
+    fake.emit("willAppear", "ctx-1");
+    fake.piAppear("ctx-1");
+    await handle("willAppear", "ctx-1").sendToPropertyInspector({ event: "now" });
+
+    expect(fake.sent).toEqual([{ context: "ctx-1", payload: { event: "now" } }]);
+  });
+
+  it("holds the latest payload while no PI is visible, each new one replacing the last, and sends it once that PI appears", async () => {
+    const { fake, handle } = setup();
+
+    fake.emit("willAppear", "ctx-1");
+    const action = handle("willAppear", "ctx-1");
+
+    await expect(action.sendToPropertyInspector({ value: 1 })).resolves.toBeUndefined();
+    await action.sendToPropertyInspector({ value: 2 });
+
+    expect(fake.sent).toEqual([]);
+    expect(fake.ui.sendToPropertyInspector).not.toHaveBeenCalled();
+
+    fake.piAppear("ctx-1");
+    await settle();
+
+    expect(fake.sent).toEqual([{ context: "ctx-1", payload: { value: 2 } }]);
+
+    // Sent once: the next appearance of the same PI finds nothing held.
+    fake.piDisappear("ctx-1");
+    fake.piAppear("ctx-1");
+    await settle();
+
+    expect(fake.sent).toHaveLength(1);
+  });
+
+  it("never hands one context's payload to another context's visible PI, and flushes it only on its own PI's appearance", async () => {
+    const { fake, handle } = setup();
+
+    fake.emit("willAppear", "ctx-1");
+    fake.emit("willAppear", "ctx-2");
+    fake.piAppear("ctx-2");
+    await handle("willAppear", "ctx-1").sendToPropertyInspector({ for: "ctx-1" });
+
+    expect(fake.sent).toEqual([]);
+
+    fake.piDisappear("ctx-2");
+    fake.piAppear("ctx-2");
+    await settle();
+
+    expect(fake.sent).toEqual([]);
+
+    fake.piDisappear("ctx-2");
+    fake.piAppear("ctx-1");
+    await settle();
+
+    expect(fake.sent).toEqual([{ context: "ctx-1", payload: { for: "ctx-1" } }]);
+  });
+
+  it("answers a request that arrives before propertyInspectorDidAppear once the PI appears", async () => {
+    const { fake } = setup({
+      // What BaseAction's effective-settings channel does: answer through the event's own context.
+      onSendToPlugin: async (ev) => {
+        if (ev.message.event === "request") await ev.action.sendToPropertyInspector({ event: "answer" });
+      },
+    });
+
+    fake.emit("willAppear", "ctx-1");
+    fake.emit("sendToPlugin", "ctx-1", { message: { event: "request" } });
+    await settle();
+
+    expect(fake.sent).toEqual([]);
+
+    fake.piAppear("ctx-1");
+    await settle();
+
+    expect(fake.sent).toEqual([{ context: "ctx-1", payload: { event: "answer" } }]);
+  });
+
+  it("drops the held payload at the arrival of the context's willDisappear, before its teardown runs", async () => {
+    const held = gate();
+    const onWillDisappear = vi.fn(async () => undefined);
+    const { fake, handle } = setup({ onSendToPlugin: () => held.promise, onWillDisappear });
+
+    fake.emit("willAppear", "ctx-1");
+    await handle("willAppear", "ctx-1").sendToPropertyInspector({ value: "stale" });
+
+    // A PI message in flight keeps the disappear queued behind it.
+    fake.emit("sendToPlugin", "ctx-1", { message: { event: "slow" } });
+    fake.emit("willDisappear", "ctx-1");
+    await settle();
+
+    expect(onWillDisappear).not.toHaveBeenCalled();
+
+    fake.piAppear("ctx-1");
+    await settle();
+
+    expect(fake.sent).toEqual([]);
+
+    held.open();
+    await settle();
+
+    expect(onWillDisappear).toHaveBeenCalledOnce();
+  });
+
+  it("holds nothing for a send made after the context's willDisappear arrived, so a later appearance never shows it", async () => {
+    const held = gate();
+    const { fake } = setup({
+      onSendToPlugin: async (ev) => {
+        await held.promise;
+        await ev.action.sendToPropertyInspector({ value: "after-disappear" });
+      },
+    });
+
+    fake.emit("willAppear", "ctx-1");
+    fake.emit("sendToPlugin", "ctx-1", { message: { event: "request" } });
+    fake.emit("willDisappear", "ctx-1");
+    held.open();
+    await settle();
+
+    fake.emit("willAppear", "ctx-1");
+    fake.piAppear("ctx-1");
+    await settle();
+
+    expect(fake.sent).toEqual([]);
+    expect(fake.log.debug).toHaveBeenCalledWith(
+      "Dropped a Property Inspector payload for ctx-1: the context is not live",
+    );
+  });
+
+  it("gives the willDisappear's context a send that does nothing, even with its PI visible", async () => {
+    const { fake, handle } = setup();
+
+    fake.emit("willAppear", "ctx-1");
+    fake.piAppear("ctx-1");
+    fake.emit("willDisappear", "ctx-1");
+    await settle();
+
+    await expect(handle("willDisappear", "ctx-1").sendToPropertyInspector({ value: 1 })).resolves.toBeUndefined();
+    expect(fake.ui.sendToPropertyInspector).not.toHaveBeenCalled();
+
+    fake.emit("willAppear", "ctx-1");
+    fake.piDisappear("ctx-1");
+    fake.piAppear("ctx-1");
+    await settle();
+
+    expect(fake.sent).toEqual([]);
+  });
+
+  it("delivers a plain-object payload, carrying its arrival fields, and never one that is not a plain object", async () => {
+    const onSendToPlugin = vi.fn(async () => undefined);
+    const { fake } = setup({ onSendToPlugin });
+
+    fake.emit("willAppear", "ctx-1");
+
+    for (const message of [["openSettings"], "openSettings", 42, null, true]) {
+      fake.emit("sendToPlugin", "ctx-1", { message });
+    }
+
+    await settle();
+
+    expect(onSendToPlugin).not.toHaveBeenCalled();
+    expect(fake.log.warn).not.toHaveBeenCalled();
+
+    fake.emit("sendToPlugin", "ctx-1", { message: { event: "request" } });
+    await settle();
+
+    expect(onSendToPlugin).toHaveBeenCalledOnce();
+    const [ev] = onSendToPlugin.mock.calls[0] as unknown as [IDeckSendToPluginEvent];
+
+    expect(ev.action.id).toBe("ctx-1");
+    expect(ev.message).toEqual({ event: "request" });
+    expect(ev.isSuperseded?.()).toBe(false);
+    expect(ev.hasAppearanceEnded?.()).toBe(false);
+  });
+
+  it("lets the adapter's own SDK-wide listener and the action's route both see a command frame", async () => {
+    const onSendToPlugin = vi.fn(async () => undefined);
+    const { fake, adapter } = setup({ onSendToPlugin });
+    const openSettings = vi.fn();
+
+    adapter.onOpenSettingsRequest(openSettings);
+    fake.emit("willAppear", "ctx-1");
+    fake.emit("sendToPlugin", "ctx-1", { message: { event: "openSettings" } });
+    await settle();
+
+    expect(openSettings).toHaveBeenCalledOnce();
+    expect(onSendToPlugin).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [
+      "throws",
+      () => {
+        throw new Error("socket closed");
+      },
+    ],
+    ["rejects", () => Promise.reject(new Error("socket closed"))],
+  ])("resolves and logs at debug when the SDK's send %s", async (_how, failure) => {
+    const { fake, handle } = setup();
+
+    fake.emit("willAppear", "ctx-1");
+    fake.piAppear("ctx-1");
+    fake.ui.sendToPropertyInspector.mockImplementationOnce(failure as () => Promise<void>);
+
+    await expect(handle("willAppear", "ctx-1").sendToPropertyInspector({ value: 1 })).resolves.toBeUndefined();
+    expect(fake.scopes).toContain("PropertyInspector");
+    expect(fake.log.debug).toHaveBeenCalledWith("Property Inspector send for ctx-1 failed: Error: socket closed");
+  });
+
+  it("logs nothing and creates no logger scope until the channel has something to say", () => {
+    const fake = createFakeSdk();
+
+    new ElgatoPlatformAdapter(fake.sd);
+    fake.piAppear("ctx-1");
+
+    expect(fake.scopes).toEqual([]);
   });
 });
