@@ -401,13 +401,15 @@ const EDIT_FLAGS = {
  * the replay corpus held dozens, all passed by origin/master. Only a command
  * that takes operands (`flags.operands`: an edit's issue numbers) reads such
  * a word as one, when it holds no command substitution (`$n`, `"$N"`,
- * `${url##*}`).
+ * `${url##*}`) and does not split beside a spelled owner flag (`gh issue
+ * edit 123 $OPTS` with `OPTS=' --milestone 3.9'`, PR #1946).
  */
 function namesOwner(words, flags, mentioned = true) {
   for (const f of ghFlags(words, flags)) {
     if (f.expands) return true;
     if (f.flag === undefined) {
-      if (f.word.known === false && !(flags.operands && !/\x60|\$\(/.test(f.word.raw))) return true;
+      const issue = flags.operands && !/\x60|\$\(/.test(f.word.raw) && !(mentioned && splitsUnquoted(f.word.raw));
+      if (f.word.known === false && !issue) return true;
       continue;
     }
     if (f.flag.startsWith("--") ? flags.ownerLong.has(f.flag) : flags.ownerShort.includes(f.flag[1])) return true;

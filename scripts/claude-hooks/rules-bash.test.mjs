@@ -7468,7 +7468,6 @@ describe("every spelling of a verb, a subcommand or a flag reaches the guards th
       "n=$(gh issue create -t x) && gh issue edit $n --add-label bug",
       "n=$(gh issue create -t x) && gh issue edit $n --remove-milestone",
       "n=$(gh issue create -t x) && gh issue edit $n --remove-assignee me",
-      `n=$(gh issue create -t x) && gh issue edit $n --body "set --milestone later"`,
       `n=$(gh issue create -t x) && gh issue edit $n -t "-m x"`,
       `n=$(gh issue create -t x) && gh issue edit $n -b -m`,
       `gh issue create -t x --body "then gh issue edit 5 --milestone 3.9"`,
@@ -7729,6 +7728,21 @@ describe("every spelling of a verb, a subcommand or a flag reaches the guards th
     ])("still refuses an owner beside a switch with a value: %s", (c) =>
       expect(deny(c)).toMatch(/milestone and assignee/),
     );
+
+    // An edit operand that splits is no issue number where the command spells
+    // an owner flag (CodeRabbit CLI on PR #1946), a mention in quoted text
+    // included, as origin/master refuses it; `$n` alone still is one.
+    it.each([
+      "OPTS=' --milestone 3.9'; gh issue create --title x --body x && gh issue edit 123 $OPTS",
+      `n=$(gh issue create -t x) && gh issue edit $n --body "set --milestone later"`,
+    ])("refuses an edit operand that may split into an owner flag: %s", (c) =>
+      expect(deny(c)).toMatch(/milestone and assignee/),
+    );
+
+    it.each([
+      `n=$(gh issue create -t x) && gh issue edit $n --add-label x`,
+      `n=$(gh issue create -t x) && gh issue edit "$n" --add-label x`,
+    ])("passes an edit whose operand is an issue number: %s", (c) => passes(c));
 
     // A quoted argument is never an assignment, wherever its `NAME=` falls: the
     // readers of the environment a command reaches read the text as it was
