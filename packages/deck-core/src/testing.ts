@@ -31,9 +31,12 @@
  * - The REAL `CommonSettings` (#1850), for an action test that mocks the
  *   barrel but must parse its settings through real zod, as a test of what
  *   one invalid field does to the rest of a key's settings has to.
- * - The REAL `EffectiveSettingsChannel` (#1864), for an action-test double of
- *   `BaseAction` that exposes `onSendToPlugin` or `publishEffectiveSettings`
- *   and backs them with the real channel rather than a copy of it.
+ * - The REAL `EffectiveSettingsChannel` (#1864) and its `EffectiveSettingsReader`
+ *   type, for an action-test double of `BaseAction` that exposes
+ *   `onSendToPlugin` or `publishEffectiveSettings` and backs them with the real
+ *   channel rather than a copy of it. Here only, not on the main barrel: the
+ *   channel is composed into `BaseAction`, and production code never builds a
+ *   second one; the barrel carries the hook's types.
  *
  * Nothing here imports `vitest`, so deck-core's published code takes no test
  * dependency; the main barrel (`index.ts`) carries what production imports and
@@ -60,6 +63,6 @@ export {
   type SettingsWriter,
 } from "./context-settings.js";
 export { classifyDialRelease, createHoldPreview, NOOP_HOLD_PREVIEW } from "./dial-gesture.js";
-export { EffectiveSettingsChannel } from "./effective-settings-channel.js";
+export { EffectiveSettingsChannel, type EffectiveSettingsReader } from "./effective-settings-channel.js";
 export { IconUpdateThrottle } from "./icon-update-throttle.js";
 export { type StampExtraFault, stampSeed } from "./stamp-seed.js";
