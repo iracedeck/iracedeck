@@ -9,6 +9,7 @@ import {
   NoPiMessageReferenceAdapter,
   NoPiSendReferenceAdapter,
   OrderedReferenceAdapter,
+  PiBehindAppearOnlyReferenceAdapter,
   SerialReferenceAdapter,
   SettingsEndsAppearanceReferenceAdapter,
   UnorderedReferenceAdapter,
@@ -64,6 +65,7 @@ const FAILING_REFERENCES = {
   settingsEndsAppearance: () => new SettingsEndsAppearanceReferenceAdapter().harness(),
   noPiMessage: () => new NoPiMessageReferenceAdapter().harness(),
   noPiSend: () => new NoPiSendReferenceAdapter().harness(),
+  piBehindAppearOnly: () => new PiBehindAppearOnlyReferenceAdapter().harness(),
   rejectingSend: () =>
     new OrderedReferenceAdapter({ send: () => Promise.reject(new Error("the socket is closed")) }).harness(),
   noneButDelivers: noneButDeliversHarness,
@@ -89,6 +91,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     settingsEndsAppearance: pass,
     noPiMessage: pass,
     noPiSend: pass,
+    piBehindAppearOnly: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -103,6 +106,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     settingsEndsAppearance: pass,
     noPiMessage: pass,
     noPiSend: pass,
+    piBehindAppearOnly: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -117,6 +121,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     settingsEndsAppearance: pass,
     noPiMessage: pass,
     noPiSend: pass,
+    piBehindAppearOnly: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -131,6 +136,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     settingsEndsAppearance: pass,
     noPiMessage: pass,
     noPiSend: pass,
+    piBehindAppearOnly: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -145,6 +151,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     settingsEndsAppearance: pass,
     noPiMessage: pass,
     noPiSend: pass,
+    piBehindAppearOnly: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -159,6 +166,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     settingsEndsAppearance: pass,
     noPiMessage: pass,
     noPiSend: pass,
+    piBehindAppearOnly: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -174,6 +182,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     settingsEndsAppearance: pass,
     noPiMessage: pass,
     noPiSend: pass,
+    piBehindAppearOnly: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -188,6 +197,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     settingsEndsAppearance: pass,
     noPiMessage: pass,
     noPiSend: pass,
+    piBehindAppearOnly: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -202,6 +212,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     settingsEndsAppearance: pass,
     noPiMessage: pass,
     noPiSend: pass,
+    piBehindAppearOnly: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -216,6 +227,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     settingsEndsAppearance: pass,
     noPiMessage: pass,
     noPiSend: pass,
+    piBehindAppearOnly: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -230,6 +242,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     settingsEndsAppearance: pass,
     noPiMessage: pass,
     noPiSend: pass,
+    piBehindAppearOnly: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -245,6 +258,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     settingsEndsAppearance: pass,
     noPiMessage: pass,
     noPiSend: pass,
+    piBehindAppearOnly: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -261,6 +275,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     settingsEndsAppearance: pass,
     noPiMessage: pass,
     noPiSend: pass,
+    piBehindAppearOnly: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -279,13 +294,15 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     settingsEndsAppearance: fail,
     noPiMessage: pass,
     noPiSend: pass,
+    piBehindAppearOnly: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
   // The PI channel (#1864). The unordered reference delivers a message at arrival, ahead of the appear; the
   // chain references hold it behind a press in flight; the reference that routes none fails the delivery
-  // check. The two harness variants are routed-only skips here.
-  "a PI message waits for an appear in flight": {
+  // check, and the one that holds a message behind the appear only lets it overtake a settings change in
+  // flight. The two harness variants are routed-only skips here.
+  "a PI message waits for an appear or a settings change in flight": {
     unordered: fail,
     serial: fail,
     inTaskBroadcast: fail,
@@ -296,6 +313,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     settingsEndsAppearance: pass,
     noPiMessage: fail,
     noPiSend: pass,
+    piBehindAppearOnly: fail,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -313,6 +331,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     settingsEndsAppearance: pass,
     noPiMessage: fail,
     noPiSend: pass,
+    piBehindAppearOnly: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -329,6 +348,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     settingsEndsAppearance: pass,
     noPiMessage: pass,
     noPiSend: pass,
+    piBehindAppearOnly: pass,
     rejectingSend: fail,
     noneButDelivers: fail,
   },
@@ -346,6 +366,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     settingsEndsAppearance: pass,
     noPiMessage: pass,
     noPiSend: fail,
+    piBehindAppearOnly: pass,
     rejectingSend: fail,
     noneButDelivers: pass,
   },
@@ -680,6 +701,23 @@ describe("the ordering contract suite against the reference adapters", () => {
     await expect(ordered?.run(new SerialReferenceAdapter().harness())).rejects.toThrow(
       /expected handler calls \[keyDown, sendToPlugin, sendToPlugin:done\] but saw \[keyDown\]/,
     );
+  });
+
+  it("the reference that holds a PI message behind the appear only fails exactly the PI ordering scenario, on the settings change it overtook", async () => {
+    const failed: string[] = [];
+
+    for (const scenario of CONTEXT_EVENT_ORDER_SCENARIOS) {
+      try {
+        await scenario.run(new PiBehindAppearOnlyReferenceAdapter().harness());
+      } catch (error) {
+        failed.push(scenario.name);
+        expect(String(error), scenario.name).toMatch(
+          /never waits for it \(#1864\): expected handler calls \[didReceiveSettings\] but saw \[didReceiveSettings, sendToPlugin\]/,
+        );
+      }
+    }
+
+    expect(failed).toEqual([CONTEXT_EVENT_ORDER_SCENARIOS.find((s) => s.name.startsWith("a PI message waits"))?.name]);
   });
 
   it("the PI ordering scenario fails a harness whose emit reaches nothing on delivery", async () => {

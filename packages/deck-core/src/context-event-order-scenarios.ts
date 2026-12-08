@@ -20,11 +20,11 @@
  * calls handlers at arrival, one that serialises everything, one that fires
  * broadcasts inside the task, one that decides liveness there, ordered ones
  * that each break one rule of the late appear or the arrival fields, one that
- * routes no PI message although its harness says `"routed"`, and one whose
- * sends reach no PI — asserting
- * scenario by scenario which reference each fails on, so no scenario can pass
- * vacuously, and against one built on `ContextEventOrder` on which every
- * scenario passes.
+ * routes no PI message although its harness says `"routed"`, one that holds a
+ * PI message behind the appear only, and one whose sends reach no PI —
+ * asserting scenario by scenario which reference each fails on, so no scenario
+ * can pass vacuously, and against one built on `ContextEventOrder` on which
+ * every scenario passes.
  *
  * Two rules hold on every host and are checked here: input, a settings change
  * or a step for a context the host never appeared is dropped (no adapter
@@ -45,13 +45,13 @@
  * Since #1864 the suite also holds the Property Inspector channel. A harness
  * states `piMessages`: `"routed"` when its adapter delivers a PI's
  * `sendToPlugin` to the action, ordered as the `sendToPlugin` kind (it waits
- * for an appear in flight, never for input, is dropped for a context that is
- * not live or a payload that is not a plain object, and its event carries the
- * arrival fields), and a payload a live context sends through
- * `sendToPropertyInspector` reaches that context's PI once, unchanged, and no
- * other's, which the harness reports through `piSent`; or `"none"` when its
- * host has no PI route, which then delivers no PI message at all. Either way
- * every context's `sendToPropertyInspector` resolves with no PI open. A
+ * for an appear or a settings change in flight, never for input, is dropped
+ * for a context that is not live or a payload that is not a plain object, and
+ * its event carries the arrival fields), and a payload a live context sends
+ * through `sendToPropertyInspector` reaches that context's PI once, unchanged,
+ * and no other's, which the harness reports through `piSent`; or `"none"` when
+ * its host has no PI route, which then delivers no PI message at all. Either
+ * way every context's `sendToPropertyInspector` resolves with no PI open. A
  * `"none"` harness is never asked to emit `sendToPlugin` unless it lists it in
  * `hostEvents`, and its `piSent` and `showPropertyInspector` are never called.
  */
@@ -1310,7 +1310,7 @@ async function provePiDelivery(
 }
 
 const piMessagesOrdered: ContextEventOrderScenario = {
-  name: "a PI message waits for an appear in flight, never for input, and input never waits for it (routed hosts)",
+  name: "a PI message waits for an appear or a settings change in flight, never for input, and input never waits for it (routed hosts)",
   async run(harness) {
     if (harness.piMessages !== "routed") return;
 
@@ -1319,7 +1319,7 @@ const piMessagesOrdered: ContextEventOrderScenario = {
     const recording = record(gates);
     const { calls } = recording;
     const rule =
-      "a PI message (sendToPlugin) waits for every earlier lifecycle event of its context, never for input, and input never waits for it (#1864)";
+      "a PI message (sendToPlugin) waits for every earlier appear, settings change and disappear of its context, never for input, and input never waits for it (#1864)";
 
     harness.adapter.registerAction(CONTEXT_EVENT_ORDER_ACTION_UUID, recording.handler);
 
@@ -1359,10 +1359,54 @@ const piMessagesOrdered: ContextEventOrderScenario = {
 
     expectCalls(rule, calls.slice(from), ["keyDown", "sendToPlugin", "sendToPlugin:done", "keyDown:done"]);
 
+    // A settings change in flight: a request arriving meanwhile is answered
+    // after it, from the settings it applied, and a press arriving once the
+    // message runs still does not wait for it.
+    const settings = gate();
+    const answering = gate();
+
+    delete gates.keyDown;
+    gates.didReceiveSettings = settings;
+    gates.sendToPlugin = answering;
+    from = calls.length;
+    emit("didReceiveSettings", "ctx-1");
+    emit("sendToPlugin", "ctx-1", { message: probe("behind-settings") });
+    await settle();
+
+    expectCalls(rule, calls.slice(from), ["didReceiveSettings"]);
+
+    settings.open();
+    await settle();
+
+    expectCalls(rule, calls.slice(from), ["didReceiveSettings", "didReceiveSettings:done", "sendToPlugin"]);
+
+    emit("keyDown", "ctx-1");
+    await settle();
+
+    expectCalls(rule, calls.slice(from), [
+      "didReceiveSettings",
+      "didReceiveSettings:done",
+      "sendToPlugin",
+      "keyDown",
+      "keyDown:done",
+    ]);
+
+    answering.open();
+    await settle();
+
+    expectCalls(rule, calls.slice(from), [
+      "didReceiveSettings",
+      "didReceiveSettings:done",
+      "sendToPlugin",
+      "keyDown",
+      "keyDown:done",
+      "sendToPlugin:done",
+    ]);
+
     // A PI message in flight: a press runs at once, and a disappear waits for the message.
     const message = gate();
 
-    delete gates.keyDown;
+    delete gates.didReceiveSettings;
     gates.sendToPlugin = message;
     from = calls.length;
     emit("sendToPlugin", "ctx-1", { message: probe("held") });

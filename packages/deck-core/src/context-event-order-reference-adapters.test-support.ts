@@ -39,6 +39,10 @@
  *   `piMessages: "routed"` and never calls `onSendToPlugin` (#1864). The two
  *   routed PI scenarios must fail on it, on their delivery checks, and nothing
  *   else.
+ * - {@link PiBehindAppearOnlyReferenceAdapter} is the ordered one that holds a
+ *   PI message behind its context's appear only, so it overtakes a settings
+ *   change in flight (#1864). The PI ordering scenario must fail on it, and
+ *   nothing else.
  * - {@link NoPiSendReferenceAdapter} is the ordered one that routes PI messages
  *   in but whose contexts' `sendToPropertyInspector` resolves without
  *   delivering anything (#1864): routed inbound only. The PI delivery scenario
@@ -516,6 +520,82 @@ export class NoPiMessageReferenceAdapter extends OrderedReferenceAdapter {
     if (event === "sendToPlugin") return;
 
     super.emit(handler, event, context, payload);
+  }
+}
+
+/**
+ * The ordered reference that holds a PI message behind its context's appear
+ * and nothing else (#1864). The order still takes the message at arrival — its
+ * liveness drop, its arrival token, and every later exclusive event waiting
+ * for it until the handler has finished — but the handler is called as soon as
+ * the context's latest appear has settled, ahead of a settings change still in
+ * flight. The PI ordering scenario must fail on it, on that settings change,
+ * and nothing else.
+ */
+export class PiBehindAppearOnlyReferenceAdapter extends OrderedReferenceAdapter {
+  /** Each context's latest appear task, settled either way: all a PI message here waits for. */
+  private readonly appears = new Map<string, Promise<void>>();
+
+  protected override emit(
+    handler: IDeckActionHandler,
+    event: ContextEventOrderHostEvent,
+    context: string,
+    payload: ContextEventOrderPayload,
+  ): void {
+    if (event === "willAppear" && !this.order.isLive(context)) {
+      const appear = this.order.enqueue(context, event, (arrival) =>
+        this.call(handler, event, context, payload, this.fields(arrival)),
+      );
+
+      this.appears.set(
+        context,
+        (appear ?? Promise.resolve()).catch(() => undefined),
+      );
+
+      return;
+    }
+
+    if (event !== "sendToPlugin") {
+      super.emit(handler, event, context, payload);
+
+      return;
+    }
+
+    let arrival: ContextEventArrival | undefined;
+    let finished: () => void = () => undefined;
+    const handled = new Promise<void>((resolve) => {
+      finished = resolve;
+    });
+
+    // The order's own task only takes the arrival when the order releases it,
+    // and holds the context's later exclusive events until the handler below
+    // has finished.
+    const accepted = this.order.enqueue(context, event, (given) => {
+      arrival = given;
+
+      return handled;
+    });
+
+    if (accepted === undefined) return;
+
+    // Read through to that arrival. The handler can run before the release
+    // (behind a settings change in flight, which is the rule this breaks),
+    // where no scenario reads a token, so a read before it throws rather than
+    // answering for an arrival it has not seen.
+    const released = (): ContextEventArrival => {
+      if (arrival === undefined) throw new Error("a PI message's token was read before the order released it");
+
+      return arrival;
+    };
+    const fields: IDeckArrivalFields = {
+      isSuperseded: () => released().isSuperseded(),
+      hasAppearanceEnded: () => released().hasAppearanceEnded(),
+    };
+
+    void (this.appears.get(context) ?? Promise.resolve())
+      .then(() => this.call(handler, event, context, payload, fields))
+      .catch(() => undefined)
+      .finally(finished);
   }
 }
 

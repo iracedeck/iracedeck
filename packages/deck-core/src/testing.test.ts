@@ -61,6 +61,7 @@ describe("deck-core's testing entry (#1597)", () => {
       "NoAppearanceTokenReferenceAdapter",
       "SettingsEndsAppearanceReferenceAdapter",
       "NoPiMessageReferenceAdapter",
+      "PiBehindAppearOnlyReferenceAdapter",
       "NoPiSendReferenceAdapter",
       "OrderedReferenceAdapter",
     ]) {
