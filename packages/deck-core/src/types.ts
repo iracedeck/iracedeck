@@ -84,6 +84,18 @@ export interface IDeckActionContext {
    * that would otherwise be silent no-ops (e.g. the #747 AI-target guard).
    */
   showAlert?(): Promise<void>;
+  /**
+   * Send a JSON object to this context's Property Inspector (#1864). Best
+   * effort: a host with no route drops it; a host that can tell no PI is open
+   * may hold the latest payload until one appears, or drop it. Resolving means
+   * handed to the host, held or dropped; no host confirms delivery. Never
+   * rejects for a missing route, a closed PI or a closed socket. Required, so
+   * every adapter decides what its host does with it: one with no route
+   * implements it as a no-op and declares `piMessages: "none"` to the ordering
+   * contract suite. An action sends through `BaseAction`'s effective-settings
+   * channel, not by calling it directly.
+   */
+  sendToPropertyInspector(payload: Readonly<Record<string, unknown>>): Promise<void>;
 }
 
 /**
@@ -135,6 +147,19 @@ export interface IDeckArrivalFields {
 export interface IDeckEvent<T> extends IDeckArrivalFields {
   action: IDeckActionContext;
   payload: { settings: T; coordinates?: { row: number; column: number } };
+}
+
+/**
+ * A message from this context's Property Inspector (#1864), delivered to
+ * {@link IDeckActionHandler.onSendToPlugin}. It carries the arrival fields
+ * every event an adapter builds carries, and no settings: no host sends them
+ * with a PI message, and a cached copy would be stale, so a handler that needs
+ * them reads `BaseAction.getContextSettings`.
+ */
+export interface IDeckSendToPluginEvent extends IDeckArrivalFields {
+  action: IDeckActionContext;
+  /** The PI's `sendToPlugin` payload, a plain JSON object. */
+  message: Readonly<Record<string, unknown>>;
 }
 
 /** Fired when the action becomes visible on the device */
@@ -249,6 +274,19 @@ export interface IDeckActionHandler<T = unknown> {
   onDialDown?(ev: IDeckDialDownEvent<T>): Promise<void>;
   onDialUp?(ev: IDeckDialUpEvent<T>): Promise<void>;
   onTouchTap?(ev: IDeckTouchTapEvent<T>): Promise<void>;
+  /**
+   * A message from this context's Property Inspector (#1864). The adapter
+   * delivers every PI message for the context whose payload is a plain object,
+   * and drops any other payload (an array, a string, `null`). It may also
+   * deliver the adapter's own commands (`switchToProfile`, `openSettings`:
+   * Elgato and Mirabox do, Ulanzi does not), so a handler acts on the messages
+   * it knows, ignores everything else, and relies on neither the presence nor
+   * the absence of an adapter command. Ordered as the `sendToPlugin` kind of
+   * `ContextEventOrder`: it waits for earlier lifecycle events of its context,
+   * never for input, and is dropped for a context that is not live. Not a
+   * press: no window focus, press sound or usage count.
+   */
+  onSendToPlugin?(ev: IDeckSendToPluginEvent): Promise<void>;
 }
 
 /**
@@ -329,6 +367,20 @@ export interface IDeckPlatformAdapter extends SettingsHost {
    * spreading the arrival itself. The contract suite drives only what every
    * host shares, so a host-specific synthetic path needs its own adapter test
    * that its events carry them.
+   *
+   * **Property Inspector messages (#1864).** A PI's `sendToPlugin` for a
+   * context goes through the same order as the `sendToPlugin` kind, enqueued
+   * inside the host callback before any await, its event built as
+   * `{ action, message, ...arrivalEventFields(arrival) }`: it waits for every
+   * earlier lifecycle event of its context, never for input (nor input for
+   * it), and is dropped for a context that is not live. The adapter delivers
+   * only a payload that is a plain object (`isPropertyInspectorMessage`) and
+   * drops any other. The handler acts on the messages it knows and ignores the
+   * rest, relying on neither the presence nor the absence of the adapter's own
+   * commands among them ({@link IDeckActionHandler.onSendToPlugin}). An adapter
+   * whose host has no PI route delivers none either, implements
+   * `IDeckActionContext.sendToPropertyInspector` as a no-op, and declares
+   * `piMessages: "none"` to the contract suite, which holds it to both.
    */
   registerAction(uuid: string, handler: IDeckActionHandler): void;
   /**

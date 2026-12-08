@@ -21,6 +21,7 @@ import type {
   IDeckDialRotateEvent,
   IDeckEvent,
   IDeckKeyDownEvent,
+  IDeckSendToPluginEvent,
   IDeckTouchTapEvent,
   PressShape,
 } from "./types.js";
@@ -963,6 +964,7 @@ describe("withPressSounds — forwarding every IDeckActionHandler member", () =>
     "onDialDown",
     "onDialUp",
     "onTouchTap",
+    "onSendToPlugin",
   ] as const satisfies readonly Member[];
 
   it("lists every member of the interface (a member added later fails this typecheck)", () => {
@@ -1025,6 +1027,9 @@ describe("withPressSounds — forwarding every IDeckActionHandler member", () =>
       async onTouchTap(): Promise<void> {
         thisSeen.onTouchTap = this;
       }
+      async onSendToPlugin(): Promise<void> {
+        thisSeen.onSendToPlugin = this;
+      }
     }
 
     const handler = new Handler();
@@ -1050,6 +1055,10 @@ describe("withPressSounds — forwarding every IDeckActionHandler member", () =>
     await wrapped.onDialUp!(e);
     await wrapped.onTouchTap!(touch);
 
+    const message: IDeckSendToPluginEvent = { action: context("ctx-1"), message: { event: "x" } };
+
+    await wrapped.onSendToPlugin!(message);
+
     for (const member of MEMBERS) {
       expect(spies[member], member).toHaveBeenCalledTimes(1);
       expect(thisSeen[member], member).toBe(handler);
@@ -1061,6 +1070,7 @@ describe("withPressSounds — forwarding every IDeckActionHandler member", () =>
     expect(spies.keyPressShape).toHaveBeenCalledWith(e);
     expect(spies.dialPressShape).toHaveBeenCalledWith(e);
     expect(spies.touchPressShape).toHaveBeenCalledWith(touch);
+    expect(spies.onSendToPlugin).toHaveBeenCalledWith(message);
   });
 
   it("a member the handler lacks stays undefined, except the ones that end a press", async () => {
@@ -1073,6 +1083,7 @@ describe("withPressSounds — forwarding every IDeckActionHandler member", () =>
     expect(wrapped.onKeyDown).toBeUndefined();
     expect(wrapped.onDialDown).toBeUndefined();
     expect(wrapped.onTouchTap).toBeUndefined();
+    expect(wrapped.onSendToPlugin).toBeUndefined();
 
     // Defined and harmless: forwarding through optional chaining.
     await expect(wrapped.onKeyUp!(ev())).resolves.toBeUndefined();
@@ -1080,6 +1091,42 @@ describe("withPressSounds — forwarding every IDeckActionHandler member", () =>
     await expect(wrapped.onDialRotate!(rotateEv(true))).resolves.toBeUndefined();
     await expect(wrapped.onWillDisappear!(ev())).resolves.toBeUndefined();
     await expect(wrapped.onDidReceiveSettings!(ev())).resolves.toBeUndefined();
+  });
+});
+
+describe("withPressSounds — a Property Inspector message (#1864)", () => {
+  it("is forwarded unchanged, plays no sound and asks no shape", async () => {
+    const onSendToPlugin = vi.fn(async (_ev: IDeckSendToPluginEvent) => {});
+    const handler = { ...makeHandler({ kind: "tap" }), onSendToPlugin };
+    const wrapped = withPressSounds(handler);
+    const message: IDeckSendToPluginEvent = {
+      action: context("ctx-1"),
+      message: { event: "effectiveSettingsRequest" },
+    };
+
+    await wrapped.onSendToPlugin!(message);
+
+    expect(onSendToPlugin.mock.calls).toEqual([[message]]);
+    expect(play).not.toHaveBeenCalled();
+    expectNoShapeAsked(handler);
+  });
+
+  it("does not end a press in flight: the long sound still plays at the threshold", async () => {
+    const handler = { ...makeHandler({ kind: "hold", thresholdMs: THRESHOLD }), onSendToPlugin: async () => {} };
+    const wrapped = withPressSounds(handler);
+
+    await wrapped.onKeyDown!(ev());
+    await wrapped.onSendToPlugin!({ action: context("ctx-1"), message: {} });
+    vi.advanceTimersByTime(THRESHOLD);
+
+    expect(played).toEqual(["tap", "long"]);
+  });
+
+  it("passes the handler's rejection through", async () => {
+    const failure = new Error("no answer");
+    const wrapped = withPressSounds({ onSendToPlugin: () => Promise.reject(failure) });
+
+    await expect(wrapped.onSendToPlugin!({ action: context("ctx-1"), message: {} })).rejects.toBe(failure);
   });
 });
 

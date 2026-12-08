@@ -61,6 +61,8 @@ function createHarness(): ContextEventOrderHarness {
   return {
     adapter,
     hostEvents: ULANZI_HOST_EVENTS,
+    // #1940: no PI route yet; routed in its adapter task
+    piMessages: "none",
     emit(event, context, payload = {}) {
       // The real client's `routeEvent` awaits every registration matching a
       // frame in turn, so only the first is reached synchronously. Each

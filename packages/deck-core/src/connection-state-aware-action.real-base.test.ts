@@ -100,6 +100,7 @@ function keyEvent(contextId: string, settings: Record<string, unknown> = {}): Ke
     setTriggerDescription: vi.fn().mockResolvedValue(undefined),
     dialCanvas: () => null,
     setDialCanvas: vi.fn().mockResolvedValue(undefined),
+    sendToPropertyInspector: vi.fn().mockResolvedValue(undefined),
   };
 
   return { action, payload: { settings } } as KeyEvent;

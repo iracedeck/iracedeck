@@ -96,6 +96,9 @@ class UlanziActionContext implements IDeckActionContext {
   }
 
   async setDialCanvas(_dataUri: string): Promise<void> {}
+
+  // #1940: routed in its adapter task
+  async sendToPropertyInspector(): Promise<void> {}
 }
 
 /**
@@ -158,6 +161,8 @@ function wrapDisappearEvent<T>(
       async setDialCanvas() {
         /* no-op: action is disappearing */
       },
+      // #1940: routed in its adapter task
+      async sendToPropertyInspector() {},
     },
     payload: { settings: (data.payload?.settings ?? {}) as T },
     ...arrivalEventFields(arrival),

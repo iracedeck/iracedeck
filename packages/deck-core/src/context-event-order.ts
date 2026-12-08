@@ -18,6 +18,17 @@
  * - **Input kinds** — `keyDown`, `keyUp`, `dialDown`, `dialUp`, `dialRotate`,
  *   `touchTap` — wait for earlier exclusive events only, never for earlier
  *   input, so two presses still run concurrently.
+ * - **The `sendToPlugin` kind** (#1864), a message from the context's
+ *   Property Inspector, is neither exclusive nor input. It waits for every
+ *   earlier exclusive event of its context, so a request that arrives while
+ *   the appearance is still running is answered from what that appearance
+ *   recorded; every later exclusive event waits for it, as for any event. It
+ *   never waits for input, input never waits for it, and it takes no part in
+ *   the input spacing rule below, which protects a press's hold time and has
+ *   nothing to measure here. It is dropped at arrival for a context that is
+ *   not live, with the same log lines input gets. It supersedes nothing and
+ *   ends no appearance; its own arrival's answers turn true on a later
+ *   lifecycle arrival like any other event's.
  * - **An input that waited keeps the spacing it arrived with.** Two inputs
  *   released together by one exclusive event would otherwise run back to
  *   back, and a hold measured between them (`withPressSounds`, the dial
@@ -32,13 +43,14 @@
  *   so an event that overlaps nothing reaches the handler at exactly the moment
  *   it does today.
  * - **Liveness** is decided at arrival: a context is live from the arrival of
- *   its `willAppear` to the arrival of its `willDisappear`. Input, a settings
- *   change, a step or a second `willDisappear` for a context that is not live
- *   is dropped at arrival and logged, and so is a `willAppear` for a context
- *   that is already live — a safety net: every adapter checks `isLive` at
- *   arrival first and delivers that appear as a `didReceiveSettings` with the
- *   frame's settings. A re-appear after a disappear stays on the same chain, so
- *   it runs after the teardown it follows.
+ *   its `willAppear` to the arrival of its `willDisappear`. Input, a PI
+ *   message, a settings change, a step or a second `willDisappear` for a
+ *   context that is not live is dropped at arrival and logged, and so is a
+ *   `willAppear` for a context that is already live — a safety net: every
+ *   adapter checks `isLive` at arrival first and delivers that appear as a
+ *   `didReceiveSettings` with the frame's settings. A re-appear after a
+ *   disappear stays on the same chain, so it runs after the teardown it
+ *   follows.
  * - A task that **throws** settles like any other: the events behind it run,
  *   and the promise returned to the caller rejects with the handler's error.
  * - Every arrival is numbered, and each task is handed an
@@ -62,8 +74,9 @@
  * It imports only the `ILogger` type and deck-core's own event field types, so
  * it is host-neutral and sim-neutral.
  * Design records: docs/superpowers/specs/2026-11-02-issue-1597-lifecycle-event-ordering.md,
- * docs/superpowers/specs/2026-11-28-issue-1761-settings-writes-against-newest.md and
- * docs/superpowers/specs/2026-11-30-issue-1824-ended-appearance-writes.md.
+ * docs/superpowers/specs/2026-11-28-issue-1761-settings-writes-against-newest.md,
+ * docs/superpowers/specs/2026-11-30-issue-1824-ended-appearance-writes.md and
+ * docs/superpowers/specs/2026-11-30-issue-1864-plugin-to-pi-channel.md (decision 4).
  */
 import type { ILogger } from "@iracedeck/logger";
 
@@ -87,7 +100,8 @@ export type ContextHandlerEventKind =
   | "dialDown"
   | "dialUp"
   | "dialRotate"
-  | "touchTap";
+  | "touchTap"
+  | "sendToPlugin";
 
 /**
  * An adapter's own exclusive step for a context, named after the colon so the
@@ -172,6 +186,16 @@ export function isExclusiveContextEventKind(kind: ContextEventKind): boolean {
 }
 
 /**
+ * Whether `kind` is input: a press, release, rotation or touch, which waits
+ * for earlier exclusive events only and keeps the spacing it arrived with.
+ * Neither an exclusive kind nor `sendToPlugin` (#1864), which waits like input
+ * but is outside the spacing rule.
+ */
+function isInputKind(kind: ContextEventKind): boolean {
+  return !isExclusiveContextEventKind(kind) && kind !== "sendToPlugin";
+}
+
+/**
  * Whether the arrival of `kind` supersedes every earlier event of its context
  * (#1761): the three lifecycle events, each of which carries or ends the
  * context's settings. Input and an adapter step carry nothing newer.
@@ -193,6 +217,8 @@ function endsAppearance(kind: ContextEventKind): boolean {
 interface Entry {
   readonly kind: ContextEventKind;
   readonly exclusive: boolean;
+  /** Whether it is input, the kinds the spacing rule applies to (never `sendToPlugin`). */
+  readonly input: boolean;
   /** `performance.now()` at the enqueue. */
   readonly arrivedAt: number;
   /**
@@ -282,11 +308,21 @@ function handled<T>(promise: Promise<T>): Promise<T> {
  * await this.order.enqueue(context, "willAppear", () => handler.onWillAppear?.(wrapEvent(data)));
  * ```
  *
- * Input, a settings change or a step for a context the host never appeared is
- * dropped on every host, with the once-per-context warn line: an adapter never
- * synthesises an appear for it, since no host hands it the context's settings
- * with the input, and an appear with empty settings would let the action's
- * first-appearance write wipe the key's stored settings.
+ * Input, a PI message, a settings change or a step for a context the host
+ * never appeared is dropped on every host, with the once-per-context warn
+ * line: an adapter never synthesises an appear for it, since no host hands it
+ * the context's settings with the input, and an appear with empty settings
+ * would let the action's first-appearance write wipe the key's stored
+ * settings.
+ *
+ * A PI message (#1864) is enqueued the same way, its event built when it runs:
+ *
+ * ```ts
+ * if (!isPropertyInspectorMessage(payload)) return;
+ * await this.order.enqueue(context, "sendToPlugin", (arrival) =>
+ *   handler.onSendToPlugin?.({ action: wrapContext(data), message: payload, ...arrivalEventFields(arrival) }),
+ * );
+ * ```
  *
  * `enqueue` returns the task's own promise, so a host's dispatch logging sees
  * the handler's error as before; it returns `undefined` when the event was
@@ -384,6 +420,9 @@ export class ContextEventOrder {
     };
 
     const exclusive = isExclusiveContextEventKind(kind);
+    const input = isInputKind(kind);
+    // An exclusive event waits for everything pending; input and a PI message
+    // wait for exclusive events only, so neither ever waits for the other.
     const ahead = record.pending.filter((entry) => exclusive || entry.exclusive);
 
     let release: () => void = noop;
@@ -393,10 +432,11 @@ export class ContextEventOrder {
     const entry: Entry = {
       kind,
       exclusive,
+      input,
       arrivedAt: performance.now(),
-      previousInput: exclusive ? undefined : record.lastInput,
+      previousInput: input ? record.lastInput : undefined,
       previousPendingAtArrival:
-        !exclusive && record.lastInput !== undefined && !record.lastInput.settled && !record.lastInput.abandoned,
+        input && record.lastInput !== undefined && !record.lastInput.settled && !record.lastInput.abandoned,
       done,
       release,
       startAt: undefined,
@@ -407,7 +447,7 @@ export class ContextEventOrder {
 
     record.pending.push(entry);
 
-    if (!exclusive) record.lastInput = entry;
+    if (input) record.lastInput = entry;
 
     const settle = (): void => {
       entry.settled = true;
@@ -558,7 +598,7 @@ export class ContextEventOrder {
 
     const line = `Dropped ${kind} for ${context}: it never appeared (the host sent no willAppear for it)`;
 
-    // The once-per-context warn is for input, a settings change or a step: the
+    // The once-per-context warn is for input, a PI message, a settings change or a step: the
     // visible failure of the appear-before-input assumption. A stray disappear
     // for a context never seen is not that, and must not spend the warn.
     if (kind === "willDisappear" || this.warnedNeverAppeared.has(context)) {

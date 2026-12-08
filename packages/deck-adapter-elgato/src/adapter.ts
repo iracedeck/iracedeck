@@ -172,6 +172,9 @@ class ElgatoActionContext implements IDeckActionContext {
     await this.setFeedback({ [DIAL_CANVAS_KEY]: dataUri });
   }
 
+  // #1940: routed in its adapter task
+  async sendToPropertyInspector(): Promise<void> {}
+
   async showAlert(): Promise<void> {
     await this.sdAction.showAlert?.();
   }
@@ -262,6 +265,8 @@ function wrapDisappearEvent<T>(
       async setDialCanvas() {
         /* no-op: action is disappearing */
       },
+      // #1940: routed in its adapter task
+      async sendToPropertyInspector() {},
     },
     payload: ev.payload as { settings: T },
     ...arrivalEventFields(arrival),

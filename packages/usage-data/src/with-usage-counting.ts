@@ -23,6 +23,8 @@
  *   to the recorder, so a press counts under the context as last seen; one it
  *   does not know (its description threw) is registered from the press's own
  *   event first.
+ * - `onSendToPlugin`, a Property Inspector's message (#1864), records nothing:
+ *   it is no press, and it neither registers nor re-describes the context.
  * - While usage data is off, a press, a dial turn or a touch costs one read of
  *   `recorder.enabled`, and nothing else is touched. An appear, a settings
  *   change and a disappear are rare (a page or profile switch) and cost a map
@@ -31,9 +33,9 @@
  * The seven members that record are always defined, so an event is counted
  * whether or not the handler has that member; where it has none, the wrapper
  * resolves at once (the adapters call every member through optional chaining,
- * so a defined member changes nothing for them). The shape members, `onKeyUp`
- * and `onDialUp` stay `undefined` where the handler lacks them, as in
- * `withPressSounds`.
+ * so a defined member changes nothing for them). The shape members, `onKeyUp`,
+ * `onDialUp` and `onSendToPlugin` stay `undefined` where the handler lacks
+ * them, as in `withPressSounds`.
  *
  * `plugin-runtime`'s `registerActions` wraps outermost, so a press whose focus
  * fails still counts.
@@ -260,6 +262,8 @@ export function withUsageCounting<T>(
 
       return handler.onTouchTap ? handler.onTouchTap(ev) : Promise.resolve();
     },
+
+    onSendToPlugin: handler.onSendToPlugin ? (ev) => handler.onSendToPlugin!(ev) : undefined,
   };
 
   return wrapped;

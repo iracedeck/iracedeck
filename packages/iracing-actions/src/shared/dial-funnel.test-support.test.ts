@@ -43,6 +43,7 @@ function fakeDial(canvas: DialCanvasProfile | null): IDeckActionContext {
     setTriggerDescription: vi.fn().mockResolvedValue(undefined),
     dialCanvas: () => canvas,
     setDialCanvas: vi.fn().mockResolvedValue(undefined),
+    sendToPropertyInspector: async () => undefined,
   };
 }
 

@@ -225,6 +225,8 @@ function createHarness(): ContextEventOrderHarness {
   return {
     adapter: new ElgatoPlatformAdapter(fake.sd),
     hostEvents: CONTEXT_EVENT_ORDER_HOST_EVENTS,
+    // #1940: no PI route yet; routed in its adapter task
+    piMessages: "none",
     emit: fake.emit,
   };
 }

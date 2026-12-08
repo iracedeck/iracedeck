@@ -93,6 +93,9 @@ class VSDActionContext implements IDeckActionContext {
     await this.sendImage(dataUri, { width: canvas.width, height: canvas.height });
   }
 
+  // #1940: routed in its adapter task
+  async sendToPropertyInspector(): Promise<void> {}
+
   /**
    * Rasterizes for the device and sends it with `setImage`, keyed by this
    * context — the one path for key images and the knob's live drawing.
@@ -172,6 +175,8 @@ function wrapDisappearEvent<T>(
       async setDialCanvas() {
         /* no-op: action is disappearing */
       },
+      // #1940: routed in its adapter task
+      async sendToPropertyInspector() {},
     },
     payload: { settings: (data.payload?.settings ?? {}) as T },
     ...arrivalEventFields(arrival),

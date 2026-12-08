@@ -27,6 +27,11 @@ import {
   type SeedOptions,
 } from "./context-settings.js";
 import { CORNER_BADGE_SCALE, DIAL_NAME_CARD, type DialCanvasProfile } from "./dial-canvas.js";
+import {
+  EffectiveSettingsChannel,
+  type EffectiveSettingsPublishEvent,
+  type EffectiveSettingsValues,
+} from "./effective-settings-channel.js";
 import { IconUpdateThrottle } from "./icon-update-throttle.js";
 import { getPluginVersion, isPluginConfigInitialized } from "./plugin-config.js";
 import { getSimConnection, type OverlayFlag, type SimConnection } from "./sim-connection.js";
@@ -42,6 +47,7 @@ import type {
   IDeckEvent,
   IDeckKeyDownEvent,
   IDeckKeyUpEvent,
+  IDeckSendToPluginEvent,
   IDeckTouchTapEvent,
   IDeckWillAppearEvent,
   IDeckWillDisappearEvent,
@@ -166,6 +172,17 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
    * appearance's appear or settings change replaces it.
    */
   private readonly contextSettings = new ContextSettings(() => this.logger);
+
+  /**
+   * The effective-settings exchange with each context's Property Inspector
+   * (#1864): it answers a PI's request from {@link effectiveSettings} and
+   * pushes a change through {@link publishEffectiveSettings}; reset on
+   * `onWillAppear`, dropped on `onWillDisappear`.
+   */
+  private readonly effectiveSettingsChannel = new EffectiveSettingsChannel(
+    () => this.logger,
+    (contextId) => this.effectiveSettings(contextId),
+  );
 
   /** The deprecation rules of this instance's action UUID (#1813); empty until {@link setDeprecations}. */
   private deprecations: readonly Deprecation[] = [];
@@ -384,6 +401,38 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     if (!getGlobalSettings().showDeprecationBadges) return false;
 
     return matchDeprecations(this.deprecations, surface, this.getContextSettings(contextId)).length > 0;
+  }
+
+  /**
+   * The settings this action actually uses for `contextId`, for the paths
+   * where they can differ from what the host stores (#1864): setting path, as
+   * an sdpi `setting` attribute spells it, to the value used. Its Property
+   * Inspector asks for them once it is listening, and
+   * {@link publishEffectiveSettings} pushes them when they change. `{}` here,
+   * for every action that reads only its stored settings; an action that
+   * remembers or resolves a value per context overrides it, reading its own
+   * per-context state and {@link getContextSettings}. It must be pure, like an
+   * {@link updateSettings} updater. Design:
+   * docs/superpowers/specs/2026-11-30-issue-1864-plugin-to-pi-channel.md.
+   *
+   * @param contextId - The context whose values are read
+   */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  protected effectiveSettings(contextId: string): EffectiveSettingsValues {
+    return {};
+  }
+
+  /**
+   * Push the context's {@link effectiveSettings} to its Property Inspector when
+   * they differ from what it was last sent (#1864), on behalf of `ev`, the
+   * event of the handler that may have changed them; nothing when `ev`'s
+   * appearance has ended. Called at the end of the handlers where the values
+   * can change. Never rejects: a failed send is logged at debug.
+   *
+   * @param ev - The event of the handler that may have changed the values
+   */
+  protected publishEffectiveSettings(ev: EffectiveSettingsPublishEvent): Promise<void> {
+    return this.effectiveSettingsChannel.publish(ev);
   }
 
   /**
@@ -834,6 +883,7 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     const settings = ev.payload.settings as Record<string, unknown>;
 
     this.contextSettings.appear(ev);
+    this.effectiveSettingsChannel.appear(ev.action.id);
     this.logDeprecationMatches(ev.action, settings);
 
     // Persist addedWithVersion on first appearance (missing = pre-existing
@@ -996,6 +1046,7 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     this.contexts.delete(ev.action.id);
     this.dialFrames.delete(ev.action.id);
     this.contextSettings.disappear(ev);
+    this.effectiveSettingsChannel.disappear(ev.action.id);
     this.logger.debug(`onWillDisappear: removed context ${ev.action.id}, remaining=${this.contexts.size}`);
   }
 
@@ -1016,6 +1067,17 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   async onTouchTap(ev: IDeckTouchTapEvent<T>): Promise<void> {}
+
+  /**
+   * A message from the context's Property Inspector (#1864): an
+   * effective-settings request is answered from {@link effectiveSettings};
+   * every other message, an adapter's own commands included, is ignored. A
+   * subclass that ever needs a PI message of its own overrides it, calling
+   * `super` first.
+   */
+  onSendToPlugin(ev: IDeckSendToPluginEvent): Promise<void> {
+    return this.effectiveSettingsChannel.handle(ev);
+  }
 
   /**
    * Generate an SVG for a flag overlay. Most flags use a solid color;

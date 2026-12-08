@@ -285,6 +285,9 @@ export function withPressSounds<T>(handler: IDeckActionHandler<T>): IDeckActionH
 
     onWillAppear: handler.onWillAppear ? (ev) => handler.onWillAppear!(ev) : undefined,
 
+    // A PI message (#1864) is not a press: no sound, and a press in flight is not forgotten.
+    onSendToPlugin: handler.onSendToPlugin ? (ev) => handler.onSendToPlugin!(ev) : undefined,
+
     async onWillDisappear(ev) {
       forget(ev.action.id);
       await handler.onWillDisappear?.(ev);

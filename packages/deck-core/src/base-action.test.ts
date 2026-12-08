@@ -217,6 +217,7 @@ function appearWithFlagOverlay(
     setTriggerDescription: vi.fn().mockResolvedValue(undefined),
     dialCanvas: () => null,
     setDialCanvas: vi.fn().mockResolvedValue(undefined),
+    sendToPropertyInspector: vi.fn().mockResolvedValue(undefined),
   };
 
   const willAppear = {
@@ -440,6 +441,7 @@ describe("BaseAction regenerate-callback reconciliation (issue #642)", () => {
       setTriggerDescription: vi.fn().mockResolvedValue(undefined),
       dialCanvas: () => null,
       setDialCanvas: vi.fn().mockResolvedValue(undefined),
+      sendToPropertyInspector: vi.fn().mockResolvedValue(undefined),
     };
 
     return { action, fakeAction, setImageSpy };
@@ -565,6 +567,7 @@ describe("BaseAction title template live updates (issue #899)", () => {
       setTriggerDescription: vi.fn().mockResolvedValue(undefined),
       dialCanvas: () => null,
       setDialCanvas: vi.fn().mockResolvedValue(undefined),
+      sendToPropertyInspector: vi.fn().mockResolvedValue(undefined),
     };
     const willAppear = {
       action: fakeAction,
@@ -847,6 +850,7 @@ describe("BaseAction image store and overlays", () => {
       setTriggerDescription: vi.fn().mockResolvedValue(undefined),
       dialCanvas: () => null,
       setDialCanvas: vi.fn().mockResolvedValue(undefined),
+      sendToPropertyInspector: vi.fn().mockResolvedValue(undefined),
     };
 
     return { action, payload: { settings } };
@@ -1167,6 +1171,7 @@ describe("BaseAction disconnected look: the one image funnel (#1599)", () => {
       setTriggerDescription: vi.fn().mockResolvedValue(undefined),
       dialCanvas: () => null,
       setDialCanvas: vi.fn().mockResolvedValue(undefined),
+      sendToPropertyInspector: vi.fn().mockResolvedValue(undefined),
     };
   }
 
@@ -1554,6 +1559,7 @@ describe("BaseAction settings writes against the newest settings (#1761)", () =>
         setTriggerDescription: async () => undefined,
         dialCanvas: () => null,
         setDialCanvas: async () => undefined,
+        sendToPropertyInspector: async () => undefined,
       };
     }
   }
@@ -2373,6 +2379,7 @@ describe("BaseAction dial-screen funnel (#1670)", () => {
       setTriggerDescription: vi.fn().mockResolvedValue(undefined),
       dialCanvas: () => canvas,
       setDialCanvas: vi.fn().mockResolvedValue(undefined),
+      sendToPropertyInspector: vi.fn().mockResolvedValue(undefined),
     };
   }
 
@@ -2502,6 +2509,7 @@ describe("BaseAction deprecation badge: decided in the one image funnel (#1813)"
       setTriggerDescription: vi.fn().mockResolvedValue(undefined),
       dialCanvas: () => null,
       setDialCanvas: vi.fn().mockResolvedValue(undefined),
+      sendToPropertyInspector: vi.fn().mockResolvedValue(undefined),
     };
   }
 
@@ -2913,6 +2921,7 @@ describe("BaseAction dial deprecation badge: the dial record and redraw (#1813)"
       setTriggerDescription: vi.fn().mockResolvedValue(undefined),
       dialCanvas: () => canvas,
       setDialCanvas: vi.fn().mockResolvedValue(undefined),
+      sendToPropertyInspector: vi.fn().mockResolvedValue(undefined),
     };
   }
 
@@ -3498,5 +3507,132 @@ describe("BaseAction dial deprecation badge: the dial record and redraw (#1813)"
       onChange();
       expect(sends(dial)).toHaveLength(2);
     });
+  });
+});
+
+describe("BaseAction effective settings for the Property Inspector (#1864)", () => {
+  type Values = Record<string, string | number | boolean>;
+
+  /** An action that reports `values[contextId]` as its effective settings, and exposes the push. */
+  class EffectiveAction extends BaseAction {
+    readonly values = new Map<string, Values>();
+
+    protected override effectiveSettings(contextId: string): Values {
+      return this.values.get(contextId) ?? {};
+    }
+
+    publish(action: IDeckActionContext): Promise<void> {
+      return this.publishEffectiveSettings({ action });
+    }
+  }
+
+  /** A key context whose PI sends are recorded. */
+  function piContext(contextId: string): { action: IDeckActionContext; sent: unknown[] } {
+    const sent: unknown[] = [];
+    const action: IDeckActionContext = {
+      id: contextId,
+      isKey: () => true,
+      isDial: () => false,
+      setImage: vi.fn().mockResolvedValue(undefined),
+      setTitle: vi.fn().mockResolvedValue(undefined),
+      setSettings: vi.fn().mockResolvedValue(undefined),
+      setFeedback: vi.fn().mockResolvedValue(undefined),
+      setFeedbackLayout: vi.fn().mockResolvedValue(undefined),
+      setTriggerDescription: vi.fn().mockResolvedValue(undefined),
+      dialCanvas: () => null,
+      setDialCanvas: vi.fn().mockResolvedValue(undefined),
+      sendToPropertyInspector: async (payload) => {
+        sent.push(payload);
+      },
+    };
+
+    return { action, sent };
+  }
+
+  const REQUEST = { event: "effectiveSettingsRequest", version: 1 };
+  const answer = (values: Values) => ({ event: "effectiveSettings", version: 1, values });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetGlobalSettings.mockReturnValue({});
+  });
+
+  it("answers a request with no values when the action declares none", async () => {
+    const action = new (class extends BaseAction {})();
+    const { action: context, sent } = piContext("ctx-1");
+
+    await action.onSendToPlugin({ action: context, message: REQUEST });
+
+    expect(sent).toEqual([answer({})]);
+  });
+
+  it("answers a request from the subclass's effectiveSettings, per context", async () => {
+    const action = new EffectiveAction();
+    action.values.set("ctx-1", { focusMode: "always" });
+    action.values.set("ctx-2", { focusMode: "never" });
+    const one = piContext("ctx-1");
+    const two = piContext("ctx-2");
+
+    await action.onSendToPlugin({ action: one.action, message: REQUEST });
+    await action.onSendToPlugin({ action: two.action, message: REQUEST });
+
+    expect(one.sent).toEqual([answer({ focusMode: "always" })]);
+    expect(two.sent).toEqual([answer({ focusMode: "never" })]);
+  });
+
+  it("ignores a PI message that is not the request", async () => {
+    const action = new EffectiveAction();
+    const { action: context, sent } = piContext("ctx-1");
+
+    await action.onSendToPlugin({ action: context, message: { event: "somethingElse" } });
+
+    expect(sent).toEqual([]);
+  });
+
+  it("pushes a change through publishEffectiveSettings, and nothing when unchanged", async () => {
+    const action = new EffectiveAction();
+    action.values.set("ctx-1", { focusMode: "always" });
+    const { action: context, sent } = piContext("ctx-1");
+
+    await action.onSendToPlugin({ action: context, message: REQUEST });
+    await action.publish(context);
+    action.values.set("ctx-1", { focusMode: "never" });
+    await action.publish(context);
+
+    expect(sent).toEqual([answer({ focusMode: "always" }), answer({ focusMode: "never" })]);
+  });
+
+  it("forgets what it sent when the context appears again, so the next push goes out", async () => {
+    const action = new EffectiveAction();
+    action.values.set("ctx-1", { focusMode: "always" });
+    const { action: context, sent } = piContext("ctx-1");
+
+    await action.onSendToPlugin({ action: context, message: REQUEST });
+    await action.onWillAppear({ action: context, payload: { settings: {} } });
+    await action.publish(context);
+
+    expect(sent).toEqual([answer({ focusMode: "always" }), answer({ focusMode: "always" })]);
+  });
+
+  it("forgets what it sent when the context disappears", async () => {
+    const action = new EffectiveAction();
+    action.values.set("ctx-1", { focusMode: "always" });
+    const { action: context, sent } = piContext("ctx-1");
+
+    await action.onSendToPlugin({ action: context, message: REQUEST });
+    await action.onWillDisappear({ action: context, payload: { settings: {} } });
+    await action.publish(context);
+
+    expect(sent).toEqual([answer({ focusMode: "always" }), answer({ focusMode: "always" })]);
+  });
+
+  it("pushes nothing to an appearance that has ended", async () => {
+    const action = new EffectiveAction();
+    action.values.set("ctx-1", { focusMode: "always" });
+    const { action: context, sent } = piContext("ctx-1");
+
+    await action["publishEffectiveSettings"]({ action: context, hasAppearanceEnded: () => true });
+
+    expect(sent).toEqual([]);
   });
 });

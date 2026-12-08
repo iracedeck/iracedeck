@@ -82,7 +82,9 @@ function focusAtPress(override: WindowFocusOverride): void {
  *   press-time focus and then the handler.
  * - `onKeyUp`, `onDialUp`: the handler inside the key's scope, no focus.
  * - `onTouchTap`: the handler inside the key's scope, no press-time focus.
- * - Everything else: forwarded unchanged, outside any scope.
+ * - Everything else, a Property Inspector message (`onSendToPlugin`, #1864)
+ *   included: forwarded unchanged, outside any scope. A PI message is not a
+ *   press.
  *
  * The value is read per event, from the settings that event carries, so a
  * change in the Property Inspector applies from the next press.
@@ -100,6 +102,8 @@ export function withWindowFocus<T>(handler: IDeckActionHandler<T>): IDeckActionH
     onWillDisappear: handler.onWillDisappear ? (ev) => handler.onWillDisappear!(ev) : undefined,
 
     onDidReceiveSettings: handler.onDidReceiveSettings ? (ev) => handler.onDidReceiveSettings!(ev) : undefined,
+
+    onSendToPlugin: handler.onSendToPlugin ? (ev) => handler.onSendToPlugin!(ev) : undefined,
 
     onKeyDown: handler.onKeyDown
       ? (ev) => {

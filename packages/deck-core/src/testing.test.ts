@@ -10,14 +10,14 @@ import * as testing from "./testing.js";
  * adapter imports `ContextEventOrder` from the barrel and runs the suite from
  * its tests. It also re-exports the real dial-gesture helpers and icon
  * throttle (#1375), the real `ContextEventOrder` (#1761), the real
- * `CommonSettings` (#1850) and the real `arrivalEventFields` (#1824), for
- * tests that mock the barrel, and two real implementations the barrel does
- * not carry at all: `ContextSettings` (#1761, off the barrel since #1794, so
- * no action builds a second record) and `stampSeed` (#1794, the stamp rule
- * only `BaseAction` writes). This file holds the two surfaces
- * apart; that no production source imports the entry is the root guard's,
- * `scripts/testing-entries-test-only.test.mjs`, which holds every
- * package's `./testing` entry to it (#1375).
+ * `CommonSettings` (#1850), the real `arrivalEventFields` (#1824) and the real
+ * `EffectiveSettingsChannel` (#1864), for tests that mock the barrel, and two
+ * real implementations the barrel does not carry at all: `ContextSettings`
+ * (#1761, off the barrel since #1794, so no action builds a second record) and
+ * `stampSeed` (#1794, the stamp rule only `BaseAction` writes). This file
+ * holds the two surfaces apart; that no production source imports the entry
+ * is the root guard's, `scripts/testing-entries-test-only.test.mjs`, which
+ * holds every package's `./testing` entry to it (#1375).
  */
 
 /** The real implementations the entry re-exports for tests that mock the barrel (#1375). */
@@ -25,6 +25,7 @@ const REAL_IMPLEMENTATIONS = [
   "arrivalEventFields",
   "CommonSettings",
   "ContextEventOrder",
+  "EffectiveSettingsChannel",
   "IconUpdateThrottle",
   "NOOP_HOLD_PREVIEW",
   "classifyDialRelease",
@@ -59,6 +60,7 @@ describe("deck-core's testing entry (#1597)", () => {
       "NoArrivalTokenReferenceAdapter",
       "NoAppearanceTokenReferenceAdapter",
       "SettingsEndsAppearanceReferenceAdapter",
+      "NoPiMessageReferenceAdapter",
       "OrderedReferenceAdapter",
     ]) {
       expect(barrel).not.toHaveProperty(name);
