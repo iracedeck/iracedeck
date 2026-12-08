@@ -253,11 +253,12 @@ const mergeMentions = (command) =>
  *
  * With a trusted mask the words are the `flat` text's: a quoted value is one
  * word however many newlines, `;` or `--admin` it carries, and only a word
- * whose raw text equals its flat shape — a plain literal — is taken as a flag,
- * the PR or the pin. A quoted or substituted PR is unreadable, and the gate
- * refuses it rather than judging the current branch's PR in its place; a
- * quoted pin reads as no pin, and a quoted flag as no flag, both of which
- * refuse or check more, never less. Without a trusted mask the raw segment is
+ * whose raw text equals its flat shape — a plain literal — is taken as the PR
+ * or the pin. A quoted or substituted PR is unreadable, and the gate refuses
+ * it rather than judging the current branch's PR in its place; a quoted pin
+ * reads as no pin, which checks more, never less. A flag is read by its
+ * shape, which for a quoted plain word is the token the shell hands gh
+ * (`"--admin"` is `--admin`, #1877). Without a trusted mask the raw segment is
  * split by `words` in `shell-lexer.mjs`, as before #1321.
  *
  * `repo` is the `--repo` / `-R` value (the last one), for the post-hook's
