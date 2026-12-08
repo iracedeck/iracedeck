@@ -22,31 +22,64 @@ import type { VSDEvent, VSDEventHandler } from "./vsd-client.js";
 // Store mock instances so tests can inspect them
 const mockInstances: Array<Record<string, ReturnType<typeof vi.fn>>> = [];
 
-// Mock VSDClient — factory must not reference variables defined after vi.mock
-vi.mock("./vsd-client.js", () => ({
-  parseConnectionParams: () => ({
-    port: "12345",
-    pluginUuid: "com.test",
-    registerEvent: "register",
-    hostVersion: "3.2.1",
-  }),
-  VSDClient: class {
-    onActionEvent = vi.fn();
-    onGlobalEvent = vi.fn();
-    connect = vi.fn();
-    requestGlobalSettings = vi.fn();
-    onHostReady = vi.fn();
-    setGlobalSettings = vi.fn();
-    openUrl = vi.fn();
-    setImage = vi.fn();
-    setTitle = vi.fn();
-    sendToPropertyInspector = vi.fn();
+/**
+ * Every frame a mocked client's `sendToPropertyInspector` wrote to the socket
+ * (#1864), parsed back as VSD Craft reads it, with the client that wrote it.
+ */
+const mockPiFrames: Array<{ readonly client: object; readonly frame: Record<string, unknown> }> = [];
 
-    constructor() {
-      mockInstances.push(this as unknown as Record<string, ReturnType<typeof vi.fn>>);
-    }
-  },
-}));
+// Mock VSDClient — factory must not reference variables defined after vi.mock
+vi.mock("./vsd-client.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./vsd-client.js")>();
+  /** The real client's PI method and the private `send` it writes through. */
+  const real = actual.VSDClient.prototype as unknown as {
+    send(message: Record<string, unknown>): void;
+    sendToPropertyInspector(action: string, context: string, payload: Readonly<Record<string, unknown>>): void;
+  };
+
+  return {
+    parseConnectionParams: () => ({
+      port: "12345",
+      pluginUuid: "com.test",
+      registerEvent: "register",
+      hostVersion: "3.2.1",
+    }),
+    VSDClient: class {
+      onActionEvent = vi.fn();
+      onGlobalEvent = vi.fn();
+      connect = vi.fn();
+      requestGlobalSettings = vi.fn();
+      onHostReady = vi.fn();
+      setGlobalSettings = vi.fn();
+      openUrl = vi.fn();
+      setImage = vi.fn();
+      setTitle = vi.fn();
+      // The real method and the real `send`, over an open socket stand-in that
+      // records each frame, so the contract suite reads the frame VSD Craft gets.
+      sendToPropertyInspector = vi.fn(
+        (action: string, context: string, payload: Readonly<Record<string, unknown>>): void => {
+          const socket = {
+            readyState: 1,
+            send: (data: string): void => {
+              mockPiFrames.push({ client: this, frame: JSON.parse(data) as Record<string, unknown> });
+            },
+          };
+
+          real.sendToPropertyInspector.call(
+            { ws: socket, logger: { error: () => undefined }, send: real.send },
+            action,
+            context,
+            payload,
+          );
+        },
+      );
+
+      constructor() {
+        mockInstances.push(this as unknown as Record<string, ReturnType<typeof vi.fn>>);
+      }
+    },
+  };
+});
 
 describe("VSDPlatformAdapter", () => {
   let adapter: VSDPlatformAdapter;
@@ -121,6 +154,7 @@ describe("VSDPlatformAdapter", () => {
 
     function createHarness(): { harness: ContextEventOrderHarness; errors: unknown[] } {
       mockInstances.length = 0;
+      mockPiFrames.length = 0;
 
       const orderedAdapter = new VSDPlatformAdapter();
       const orderedClient = mockInstances[0];
@@ -131,8 +165,23 @@ describe("VSDPlatformAdapter", () => {
         hostEvents: MIRABOX_HOST_EVENTS,
         // A PI's `sendToPlugin` frame carries `action` and `context`, so the
         // real client routes it to the per-action handler `registerAction`
-        // registered for it (#1864, decision 3).
+        // registered for it (#1864, decision 3); out, a context's send writes
+        // a `sendToPropertyInspector` frame naming its action and context.
         piMessages: "routed",
+        // The payloads of the frames this client wrote for the suite's action
+        // and `context`, as VSD Craft parses them.
+        piSent: (context) =>
+          mockPiFrames
+            .filter(
+              ({ client, frame }) =>
+                client === orderedClient &&
+                frame.event === "sendToPropertyInspector" &&
+                frame.action === CONTEXT_EVENT_ORDER_ACTION_UUID &&
+                frame.context === context,
+            )
+            .map(({ frame }) => frame.payload),
+        // The frame goes out at the send, whether or not a PI is open.
+        showPropertyInspector: () => undefined,
         emit(event, context, payload = {}) {
           // The real client's `routeEvent` awaits every registration matching a
           // frame in turn, so only the first is reached synchronously. Each

@@ -39,13 +39,21 @@
  *   `piMessages: "routed"` and never calls `onSendToPlugin` (#1864). The two
  *   routed PI scenarios must fail on it, on their delivery checks, and nothing
  *   else.
+ * - {@link NoPiSendReferenceAdapter} is the ordered one that routes PI messages
+ *   in but whose contexts' `sendToPropertyInspector` resolves without
+ *   delivering anything (#1864): routed inbound only. The PI delivery scenario
+ *   must fail on it, and nothing else.
  *
  * Each dispatches a PI message (`sendToPlugin`, #1864) by its own discipline:
  * at arrival (unordered), on the context's chain (the serial ones) or through
  * `ContextEventOrder` (the ordered ones), dropping a payload that is not a
  * plain object as every adapter must. Their harnesses declare
- * `piMessages: "routed"`. {@link ReferenceOptions} lets the suite's own test
- * build an ordered reference whose sends reject or never settle, or which
+ * `piMessages: "routed"`. A context's `sendToPropertyInspector` delivers its
+ * payload to that context's PI at once, as a WebSocket host's frame goes out
+ * at the send, and the harness's `piSent` reads what each context's PI got;
+ * `showPropertyInspector` is a no-op. A subclass varies both through
+ * `deliverToPi` and `showPi`. {@link ReferenceOptions} lets the suite's own
+ * test build an ordered reference whose sends reject or never settle, or which
  * delivers any payload, to prove the send and payload checks bite.
  *
  * They implement {@link ContextEventOrderAdapter}, the slice of the platform
@@ -87,16 +95,20 @@ type Controller = "Keypad" | "Encoder";
 
 /** How the suite's own test varies a reference beyond the rule its class breaks. */
 export interface ReferenceOptions {
-  /** Every context's `sendToPropertyInspector`; an async no-op by default, as a host with no PI open. */
+  /**
+   * Every context's `sendToPropertyInspector`, in place of the default, which
+   * hands the payload to the reference's `deliverToPi` and resolves. A send
+   * given here delivers nothing.
+   */
   readonly send?: (payload: Readonly<Record<string, unknown>>) => Promise<void>;
   /** Deliver a PI message whatever its payload, instead of dropping one that is not a plain object. */
   readonly unfilteredPiMessages?: boolean;
 }
 
-const sendNothing = async (): Promise<void> => undefined;
+type Send = (payload: Readonly<Record<string, unknown>>) => Promise<void>;
 
-/** A fake action context: an id, the controller it appeared as, and every method a no-op. */
-function fakeContext(id: string, controller: Controller, options: ReferenceOptions = {}): IDeckActionContext {
+/** A fake action context: an id, the controller it appeared as, its PI send, and every other method a no-op. */
+function fakeContext(id: string, controller: Controller, send: Send): IDeckActionContext {
   return {
     id,
     setImage: async () => undefined,
@@ -109,7 +121,7 @@ function fakeContext(id: string, controller: Controller, options: ReferenceOptio
     setTriggerDescription: async () => undefined,
     dialCanvas: () => null,
     setDialCanvas: async () => undefined,
-    sendToPropertyInspector: options.send ?? sendNothing,
+    sendToPropertyInspector: send,
   };
 }
 
@@ -125,8 +137,9 @@ function dispatch(
   payload: ContextEventOrderPayload,
   fields: IDeckArrivalFields,
   options: ReferenceOptions,
+  send: Send,
 ): Promise<void> | void {
-  const action = fakeContext(context, controller, options);
+  const action = fakeContext(context, controller, send);
   const base: IDeckEvent<unknown> = {
     action,
     payload: { settings: payload.settings ?? {} },
@@ -178,6 +191,8 @@ abstract class ReferenceAdapter implements ContextEventOrderAdapter {
   protected readonly keyDownCallbacks: Array<() => void> = [];
   protected readonly dialDownCallbacks: Array<() => void> = [];
   protected readonly dialRotateCallbacks: Array<() => void> = [];
+  /** What each context's PI has been handed, in order: the harness's `piSent`. */
+  protected readonly piDelivered = new Map<string, unknown[]>();
 
   registerAction(uuid: string, handler: IDeckActionHandler): void {
     this.handlers.set(uuid, handler);
@@ -197,7 +212,8 @@ abstract class ReferenceAdapter implements ContextEventOrderAdapter {
 
   /**
    * The harness the suite runs over this adapter: every lifecycle and input
-   * host event, PI messages routed, events to every registered handler.
+   * host event, PI messages routed both ways, events to every registered
+   * handler.
    */
   harness(): ContextEventOrderHarness {
     return {
@@ -211,7 +227,32 @@ abstract class ReferenceAdapter implements ContextEventOrderAdapter {
 
         for (const handler of this.handlers.values()) this.emit(handler, event, context, payload);
       },
+      piSent: (context) => [...(this.piDelivered.get(context) ?? [])],
+      showPropertyInspector: (context) => this.showPi(context),
     };
+  }
+
+  /** Hand `payload` to `context`'s PI: recorded at once, as a WebSocket host's frame goes out at the send. */
+  protected deliverToPi(context: string, payload: Readonly<Record<string, unknown>>): void {
+    const delivered = this.piDelivered.get(context) ?? [];
+
+    delivered.push(payload);
+    this.piDelivered.set(context, delivered);
+  }
+
+  /** The host shows `context`'s PI; nothing to do for a reference that delivers at the send. */
+  protected showPi(_context: string): void {
+    // Delivered at the send already.
+  }
+
+  /** A context's `sendToPropertyInspector`: the option's, or one that delivers through `deliverToPi`. */
+  private sendFor(context: string): Send {
+    return (
+      this.options.send ??
+      (async (payload) => {
+        this.deliverToPi(context, payload);
+      })
+    );
   }
 
   protected broadcast(event: ContextEventOrderHostEvent): void {
@@ -238,7 +279,16 @@ abstract class ReferenceAdapter implements ContextEventOrderAdapter {
     payload: ContextEventOrderPayload,
     fields: IDeckArrivalFields = {},
   ): Promise<void> | void {
-    return dispatch(handler, event, context, this.controllers.get(context) ?? "Keypad", payload, fields, this.options);
+    return dispatch(
+      handler,
+      event,
+      context,
+      this.controllers.get(context) ?? "Keypad",
+      payload,
+      fields,
+      this.options,
+      this.sendFor(context),
+    );
   }
 
   /** One host event at arrival, synchronous: what each reference does with it is the difference between them. */
@@ -466,5 +516,17 @@ export class NoPiMessageReferenceAdapter extends OrderedReferenceAdapter {
     if (event === "sendToPlugin") return;
 
     super.emit(handler, event, context, payload);
+  }
+}
+
+/**
+ * The ordered reference that routes PI messages in, but whose contexts'
+ * `sendToPropertyInspector` resolves without reaching any PI (#1864): a host
+ * routed inbound only, the gap `piSendResolves` alone cannot see. The PI
+ * delivery scenario must fail on it, and nothing else.
+ */
+export class NoPiSendReferenceAdapter extends OrderedReferenceAdapter {
+  protected override deliverToPi(): void {
+    // Nothing reaches a PI.
   }
 }

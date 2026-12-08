@@ -312,13 +312,29 @@ function createFakeSdk() {
 
 function createHarness(): ContextEventOrderHarness {
   const fake = createFakeSdk();
+  /** The context whose PI the user has selected, as the host tracks it. */
+  let shown: string | undefined;
 
   return {
     adapter: new ElgatoPlatformAdapter(fake.sd),
     hostEvents: CONTEXT_EVENT_ORDER_HOST_EVENTS,
-    // The fake SDK's per-action `sendToPlugin` route is the real dispatch.
+    // The fake SDK's per-action `sendToPlugin` route is the real dispatch in,
+    // and its `ui.sendToPropertyInspector` the real path out.
     piMessages: "routed",
     emit: fake.emit,
+    // What the SDK handed the PI `ui.action` named at the send: a payload the
+    // adapter's route still holds is not in it.
+    piSent: (context) => fake.sent.filter((entry) => entry.context === context).map((entry) => entry.payload),
+    // Selecting a key: the host closes the PI on view and shows this one, and
+    // a PI already on view does not appear again.
+    showPropertyInspector: (context) => {
+      if (shown === context) return;
+
+      if (shown !== undefined) fake.piDisappear(shown);
+
+      shown = context;
+      fake.piAppear(context);
+    },
   };
 }
 

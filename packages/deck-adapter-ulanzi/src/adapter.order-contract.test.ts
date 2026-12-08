@@ -9,6 +9,11 @@
  * as the raw frame UlanziStudio relays and put through the real
  * `normalizeFrame`, so the suite's drop checks reach the client's own filter
  * as well as the adapter's.
+ *
+ * Out, a context's `sendToPropertyInspector` runs the client's real method and
+ * its real `send` over an open socket stand-in, so the suite's `piSent` reads
+ * the `cmd` frames UlanziStudio would relay, addressed by the triple the real
+ * `decodeContext` makes of the context.
  */
 import {
   CONTEXT_EVENT_ORDER_ACTION_UUID,
@@ -19,19 +24,34 @@ import {
 import { describe, it, vi } from "vitest";
 
 import { UlanziPlatformAdapter } from "./adapter.js";
-import { encodeContext, normalizeFrame, type UlanziEvent, type UlanziEventHandler } from "./ulanzi-client.js";
+import {
+  decodeContext,
+  encodeContext,
+  normalizeFrame,
+  type UlanziEvent,
+  type UlanziEventHandler,
+} from "./ulanzi-client.js";
 
 type Registration = [uuid: string, event: string, handler: UlanziEventHandler];
 
 const registrations: Registration[] = [];
 
+/** Every frame the client's real outbound path wrote for a PI (#1864), parsed back as UlanziStudio reads it. */
+const piFrames: Array<Record<string, unknown>> = [];
+
 vi.mock("./ulanzi-client.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./ulanzi-client.js")>();
+  /** The real client's PI method and the private `send` it writes through. */
+  const real = actual.UlanziClient.prototype as unknown as {
+    send(message: Record<string, unknown>): boolean;
+    sendToPropertyInspector(context: string, payload: Readonly<Record<string, unknown>>): void;
+  };
 
   return {
     // The pure frame translation stays real: the harness drives a PI's raw frame through it.
     normalizeFrame: actual.normalizeFrame,
     encodeContext: actual.encodeContext,
+    decodeContext: actual.decodeContext,
     parseConnectionParams: () => ({ address: "127.0.0.1", port: "3906", language: "en" }),
     PLUGIN_UUID: "com.iracedeck.sd.core",
     UlanziClient: class {
@@ -46,7 +66,21 @@ vi.mock("./ulanzi-client.js", async (importOriginal) => {
       openUrl = vi.fn();
       setImage = vi.fn();
       setSettings = vi.fn();
-      sendToPropertyInspector = vi.fn();
+      // The real method and the real `send`, over an open socket stand-in that records each frame.
+      sendToPropertyInspector = (context: string, payload: Readonly<Record<string, unknown>>): void => {
+        const socket = {
+          readyState: 1,
+          send: (data: string): void => {
+            piFrames.push(JSON.parse(data) as Record<string, unknown>);
+          },
+        };
+
+        real.sendToPropertyInspector.call(
+          { ws: socket, logger: { debug: () => undefined }, send: real.send },
+          context,
+          payload,
+        );
+      };
       // No cache: the adapter falls back to the frame's settings, as the client
       // backfills them before routing.
       cachedSettings = vi.fn();
@@ -71,14 +105,32 @@ const ULANZI_HOST_EVENTS: readonly ContextEventOrderHostEvent[] = [
 
 function createHarness(): ContextEventOrderHarness {
   registrations.length = 0;
+  piFrames.length = 0;
 
   const adapter = new UlanziPlatformAdapter();
 
   return {
     adapter,
     hostEvents: ULANZI_HOST_EVENTS,
-    // UlanziStudio relays a PI's sendToPlugin to the main service (#1940).
+    // UlanziStudio relays a PI's sendToPlugin to the main service (#1940), and a
+    // `sendToPropertyInspector` written on that socket to the PI with its triple.
     piMessages: "routed",
+    // The payloads of the `cmd` frames addressed to `context`'s uuid, key and actionid.
+    piSent: (context) => {
+      const { uuid, key, actionid } = decodeContext(context);
+
+      return piFrames
+        .filter(
+          (frame) =>
+            frame.cmd === "sendToPropertyInspector" &&
+            frame.uuid === uuid &&
+            frame.key === key &&
+            frame.actionid === actionid,
+        )
+        .map((frame) => frame.payload);
+    },
+    // The frame goes out at the send, whether or not a PI is open.
+    showPropertyInspector: () => undefined,
     emit(event, context, payload = {}) {
       if (event === "sendToPlugin") {
         emitPiMessage(context, payload.message === undefined ? {} : payload.message);

@@ -7,6 +7,7 @@ import {
   NoAppearanceTokenReferenceAdapter,
   NoArrivalTokenReferenceAdapter,
   NoPiMessageReferenceAdapter,
+  NoPiSendReferenceAdapter,
   OrderedReferenceAdapter,
   SerialReferenceAdapter,
   SettingsEndsAppearanceReferenceAdapter,
@@ -49,7 +50,8 @@ function noneButDeliversHarness(): ContextEventOrderHarness {
  * The references a scenario may fail on, each breaking one rule, as the
  * harness the suite runs over them. The last two are harness variants over the
  * ordered reference rather than reference classes: one whose contexts' send
- * rejects, and a `"none"` harness whose adapter still delivers PI messages.
+ * rejects (and so reaches no PI either), and a `"none"` harness whose adapter
+ * still delivers PI messages.
  */
 const FAILING_REFERENCES = {
   unordered: () => new UnorderedReferenceAdapter().harness(),
@@ -61,6 +63,7 @@ const FAILING_REFERENCES = {
   noAppearanceToken: () => new NoAppearanceTokenReferenceAdapter().harness(),
   settingsEndsAppearance: () => new SettingsEndsAppearanceReferenceAdapter().harness(),
   noPiMessage: () => new NoPiMessageReferenceAdapter().harness(),
+  noPiSend: () => new NoPiSendReferenceAdapter().harness(),
   rejectingSend: () =>
     new OrderedReferenceAdapter({ send: () => Promise.reject(new Error("the socket is closed")) }).harness(),
   noneButDelivers: noneButDeliversHarness,
@@ -85,6 +88,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     noAppearanceToken: pass,
     settingsEndsAppearance: pass,
     noPiMessage: pass,
+    noPiSend: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -98,6 +102,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     noAppearanceToken: pass,
     settingsEndsAppearance: pass,
     noPiMessage: pass,
+    noPiSend: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -111,6 +116,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     noAppearanceToken: pass,
     settingsEndsAppearance: pass,
     noPiMessage: pass,
+    noPiSend: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -124,6 +130,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     noAppearanceToken: pass,
     settingsEndsAppearance: pass,
     noPiMessage: pass,
+    noPiSend: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -137,6 +144,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     noAppearanceToken: pass,
     settingsEndsAppearance: pass,
     noPiMessage: pass,
+    noPiSend: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -150,6 +158,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     noAppearanceToken: pass,
     settingsEndsAppearance: pass,
     noPiMessage: pass,
+    noPiSend: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -164,6 +173,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     noAppearanceToken: pass,
     settingsEndsAppearance: pass,
     noPiMessage: pass,
+    noPiSend: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -177,6 +187,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     noAppearanceToken: pass,
     settingsEndsAppearance: pass,
     noPiMessage: pass,
+    noPiSend: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -190,6 +201,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     noAppearanceToken: pass,
     settingsEndsAppearance: pass,
     noPiMessage: pass,
+    noPiSend: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -203,6 +215,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     noAppearanceToken: pass,
     settingsEndsAppearance: pass,
     noPiMessage: pass,
+    noPiSend: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -216,6 +229,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     noAppearanceToken: pass,
     settingsEndsAppearance: pass,
     noPiMessage: pass,
+    noPiSend: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -230,6 +244,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     noAppearanceToken: pass,
     settingsEndsAppearance: pass,
     noPiMessage: pass,
+    noPiSend: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -245,6 +260,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     noAppearanceToken: pass,
     settingsEndsAppearance: pass,
     noPiMessage: pass,
+    noPiSend: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -262,6 +278,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     noAppearanceToken: fail,
     settingsEndsAppearance: fail,
     noPiMessage: pass,
+    noPiSend: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -278,6 +295,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     noAppearanceToken: pass,
     settingsEndsAppearance: pass,
     noPiMessage: fail,
+    noPiSend: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -294,6 +312,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     noAppearanceToken: pass,
     settingsEndsAppearance: pass,
     noPiMessage: fail,
+    noPiSend: pass,
     rejectingSend: pass,
     noneButDelivers: pass,
   },
@@ -309,8 +328,26 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     noAppearanceToken: pass,
     settingsEndsAppearance: pass,
     noPiMessage: pass,
+    noPiSend: pass,
     rejectingSend: fail,
     noneButDelivers: fail,
+  },
+  // Every reference delivers a send to its own context's PI at once but the one whose sends reach no PI, and
+  // the variant whose send rejects, which delivers nothing either. The reference that routes no PI message
+  // still delivers through its appear handles, and the "none" harness is a routed-only skip.
+  "a payload a live context sends to its Property Inspector": {
+    unordered: pass,
+    serial: pass,
+    inTaskBroadcast: pass,
+    inTaskLiveness: pass,
+    lateAppearDrop: pass,
+    noArrivalToken: pass,
+    noAppearanceToken: pass,
+    settingsEndsAppearance: pass,
+    noPiMessage: pass,
+    noPiSend: fail,
+    rejectingSend: fail,
+    noneButDelivers: pass,
   },
 };
 
@@ -338,7 +375,7 @@ describe("the ordering contract suite against the reference adapters", () => {
       Object.keys(EXPECTED).length,
     );
     expect(new Set(CONTEXT_EVENT_ORDER_SCENARIOS.map((s) => s.name)).size).toBe(CONTEXT_EVENT_ORDER_SCENARIOS.length);
-    expect(CONTEXT_EVENT_ORDER_SCENARIOS).toHaveLength(17);
+    expect(CONTEXT_EVENT_ORDER_SCENARIOS).toHaveLength(18);
   });
 
   it("every scenario fails on at least one reference, so none can pass vacuously", () => {
@@ -444,7 +481,7 @@ describe("the ordering contract suite against the reference adapters", () => {
     ]);
   });
 
-  it('a "none" harness over the ordered reference passes every scenario and is never asked to emit a PI message', async () => {
+  it('a "none" harness over the ordered reference passes every scenario, is never asked to emit a PI message and is never asked what reached a PI', async () => {
     const emitted: ContextEventOrderHostEvent[] = [];
 
     for (const scenario of CONTEXT_EVENT_ORDER_SCENARIOS) {
@@ -456,6 +493,12 @@ describe("the ordering contract suite against the reference adapters", () => {
           emitted.push(event);
           real.emit(event, context, payload);
         },
+        piSent: () => {
+          throw new Error('piSent consulted on a "none" harness');
+        },
+        showPropertyInspector: () => {
+          throw new Error('showPropertyInspector called on a "none" harness');
+        },
       };
 
       await expect(scenario.run(none), scenario.name).resolves.toBeUndefined();
@@ -463,6 +506,164 @@ describe("the ordering contract suite against the reference adapters", () => {
 
     expect(emitted.length).toBeGreaterThan(0);
     expect(emitted).not.toContain("sendToPlugin");
+  });
+
+  it("the reference whose sends reach no PI fails exactly the PI delivery scenario, on the first delivery", async () => {
+    const failed: string[] = [];
+
+    for (const scenario of CONTEXT_EVENT_ORDER_SCENARIOS) {
+      try {
+        await scenario.run(new NoPiSendReferenceAdapter().harness());
+      } catch (error) {
+        failed.push(scenario.name);
+        expect(String(error), scenario.name).toMatch(
+          /sent through ctx-1's willAppear handle \(send, then show\), reached ctx-1's PI 0 time\(s\), expected once; piSent\("ctx-1"\) is \[\]/,
+        );
+      }
+    }
+
+    expect(failed).toEqual([
+      CONTEXT_EVENT_ORDER_SCENARIOS.find((s) => s.name.startsWith("a payload a live context sends"))?.name,
+    ]);
+  });
+
+  describe("the PI delivery scenario bites on each way a delivery can go wrong", () => {
+    const delivers = (): ContextEventOrderScenario => {
+      const found = CONTEXT_EVENT_ORDER_SCENARIOS.find((s) => s.name.startsWith("a payload a live context sends"));
+
+      if (found === undefined) throw new Error("no PI delivery scenario");
+
+      return found;
+    };
+
+    /**
+     * The ordered reference over a host that, like Elgato's SDK, sends only to
+     * the one PI it has seen appear and holds each other context's latest
+     * payload until its PI appears; `flushOnShow: false` never sends a held one.
+     */
+    class HoldingReference extends OrderedReferenceAdapter {
+      private visible: string | undefined;
+      private readonly held = new Map<string, Readonly<Record<string, unknown>>>();
+
+      constructor(private readonly flushOnShow = true) {
+        super();
+      }
+
+      protected override deliverToPi(context: string, payload: Readonly<Record<string, unknown>>): void {
+        if (this.visible === context) {
+          super.deliverToPi(context, payload);
+        } else {
+          this.held.set(context, payload);
+        }
+      }
+
+      protected override showPi(context: string): void {
+        this.visible = context;
+
+        const payload = this.held.get(context);
+
+        if (payload === undefined || !this.flushOnShow) return;
+
+        this.held.delete(context);
+        super.deliverToPi(context, payload);
+      }
+    }
+
+    it("passes on a host that holds a payload until its PI is shown, in both orders", async () => {
+      await expect(delivers().run(new HoldingReference().harness())).resolves.toBeUndefined();
+    });
+
+    it("a payload held and never delivered when its PI is shown", async () => {
+      await expect(delivers().run(new HoldingReference(false).harness())).rejects.toThrow(
+        /"label":"held"\}, sent through ctx-1's willAppear handle \(send, then show\), reached ctx-1's PI 0 time\(s\)/,
+      );
+    });
+
+    it("a payload delivered twice", async () => {
+      class Twice extends OrderedReferenceAdapter {
+        protected override deliverToPi(context: string, payload: Readonly<Record<string, unknown>>): void {
+          super.deliverToPi(context, payload);
+          super.deliverToPi(context, payload);
+        }
+      }
+
+      await expect(delivers().run(new Twice().harness())).rejects.toThrow(
+        /reached ctx-1's PI 2 time\(s\), expected once/,
+      );
+    });
+
+    it("a payload delivered changed", async () => {
+      class Rewrites extends OrderedReferenceAdapter {
+        protected override deliverToPi(context: string, payload: Readonly<Record<string, unknown>>): void {
+          super.deliverToPi(context, { ...payload, wrapped: true });
+        }
+      }
+
+      await expect(delivers().run(new Rewrites().harness())).rejects.toThrow(
+        /reached ctx-1's PI 0 time\(s\), expected once; piSent\("ctx-1"\) is \[\{"event":"contextEventOrderProbe","label":"held","wrapped":true\}\]/,
+      );
+    });
+
+    it("the payload object the action handed over, changed in place", async () => {
+      class Stamps extends OrderedReferenceAdapter {
+        protected override deliverToPi(context: string, payload: Readonly<Record<string, unknown>>): void {
+          super.deliverToPi(context, { ...payload });
+          (payload as Record<string, unknown>).sentAt = 1;
+        }
+      }
+
+      await expect(delivers().run(new Stamps().harness())).rejects.toThrow(
+        /the adapter changed the payload it was handed, from \{"event":"contextEventOrderProbe","label":"held"\} to/,
+      );
+    });
+
+    it("a payload that reaches another context's PI as well", async () => {
+      class Leaks extends OrderedReferenceAdapter {
+        protected override deliverToPi(context: string, payload: Readonly<Record<string, unknown>>): void {
+          super.deliverToPi(context, payload);
+
+          if (context === "ctx-1") super.deliverToPi("ctx-2", payload);
+        }
+      }
+
+      await expect(delivers().run(new Leaks().harness())).rejects.toThrow(
+        /ctx-1's payloads \[\{"event":"contextEventOrderProbe","label":"held"\},.*\] reached ctx-2's PI too/,
+      );
+    });
+
+    it("an answer through a PI message's own handle that reaches no PI", async () => {
+      /** Delivers through the appear handles only: a send from the context a PI message carries reaches nothing. */
+      class SilentAnswers extends OrderedReferenceAdapter {
+        private answering = false;
+
+        protected override emit(
+          handler: IDeckActionHandler,
+          event: ContextEventOrderHostEvent,
+          context: string,
+          payload: ContextEventOrderPayload,
+        ): void {
+          if (event === "sendToPlugin") this.answering = true;
+
+          super.emit(handler, event, context, payload);
+        }
+
+        protected override deliverToPi(context: string, payload: Readonly<Record<string, unknown>>): void {
+          if (!this.answering) super.deliverToPi(context, payload);
+        }
+      }
+
+      await expect(delivers().run(new SilentAnswers().harness())).rejects.toThrow(
+        /"label":"answer"\}, sent through ctx-1's sendToPlugin handle \(send, then show\), reached ctx-1's PI 0 time\(s\)/,
+      );
+    });
+
+    it("a harness whose emit reaches nothing, on delivery", async () => {
+      const real = new OrderedReferenceAdapter().harness();
+
+      await expect(delivers().run({ ...real, emit: () => undefined })).rejects.toThrow(
+        /ctx-1's willAppear handle never reached the handler \(delivery check before a PI send check\)/,
+      );
+    });
   });
 
   it("the PI ordering scenario fails the unordered reference on the message that overtook the appear", async () => {

@@ -61,6 +61,7 @@ describe("deck-core's testing entry (#1597)", () => {
       "NoAppearanceTokenReferenceAdapter",
       "SettingsEndsAppearanceReferenceAdapter",
       "NoPiMessageReferenceAdapter",
+      "NoPiSendReferenceAdapter",
       "OrderedReferenceAdapter",
     ]) {
       expect(barrel).not.toHaveProperty(name);
