@@ -18,6 +18,7 @@ import {
   CLOBBER_BAR,
   cmd,
   COMMAND_LEAD,
+  envMask,
   has,
   inNonPosixString,
   literal,
@@ -693,7 +694,8 @@ export function mergeGateVerdict(c, ctx) {
   // The repository in gh's order — a PR URL, then `--repo` / `-R`, then a
   // `GH_REPO` — refused before gh is asked when it is not HOME_REPO or
   // cannot be read.
-  const named = mergeRepo(merge, assignedGhRepo(c.slice(0, at), masked.slice(0, at)));
+  // Before the argument rewrite, so a quoted mention is no assignment ({@link envMask}).
+  const named = mergeRepo(merge, assignedGhRepo(c.slice(0, at), envMask(c).slice(0, at)));
   if (named === null)
     return `Could not read the repository this \`gh pr merge\` names (a \`--repo\` / \`-R\` or \`GH_REPO\` that is not a plain value); the merge gate judges ${HOME_REPO} PRs only, so name it as a plain word or leave it out.`;
   if (named && !isHomeRepo(named))

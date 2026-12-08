@@ -28,6 +28,7 @@ import { findControlByte } from "./rules-tools.mjs";
 import { deckFindings } from "./script-runs.mjs";
 import {
   argumentText,
+  argumentWordPairs,
   BAR,
   BASH,
   CHAIN_AND_BACKGROUND,
@@ -60,7 +61,6 @@ import {
   respelledPrograms,
   runnerSpec,
   segmentTokens,
-  shellWordPairs,
   stringBounds,
   stringEnd,
   takeDecodedHits,
@@ -450,20 +450,19 @@ function namesOwner(words, flags) {
 
 /**
  * The words of one command's own text, `{ raw, word, known }` each (CodeRabbit
- * CLI on #1877): lexed on its own, so a quoted run or a `$( … )` or backtick
- * substitution, a heredoc inside one included, is one word ({@link
- * segmentTokens}, as `issueEdits` reads an edit); `word` is it decoded ({@link
- * shellWordPairs}), and `known` false where an expansion outside single quotes
- * leaves its value to run time. `undefined` when the lex is unsure of the text.
+ * CLI on #1877): lexed on its own and split as bash splits them ({@link
+ * argumentWordPairs}), so a quoted run or a `$( … )` or backtick
+ * substitution, a heredoc inside one included, is one word, and a redirection
+ * and its target, glued to a word or not (`-w>"$LOG"`), are none; `word` is it
+ * decoded, and `known` false where an expansion outside single quotes leaves
+ * its value to run time. `undefined` when the lex is unsure of the text.
  */
 function ownWords(text) {
   const own = maskInert(text);
   if (!own.sure) return undefined;
-  return segmentTokens({ raw: text, flat: own.flat, trusted: true }).map(({ word: raw }) => ({
+  return argumentWordPairs(text, own.masked).map(({ raw, word }) => ({
     raw,
-    word: shellWordPairs(raw)
-      .map((p) => p.word)
-      .join(" "),
+    word,
     known: !/[$\x60]/.test(raw.replace(/'[^']*'/g, "")),
   }));
 }
@@ -1410,7 +1409,9 @@ const PUSH_VERB = new RegExp(String.raw`^\S*${GIT_GLOBALS}push\b`);
 function pushesNothing(live, code) {
   const verb = PUSH_VERB.exec(code);
   if (!verb) return false;
-  const tokens = shellWordPairs(live.slice(verb[0].length)).map(({ raw, word }) => ({
+  // Its words as bash splits them: a redirection glued to one (`--dry-run>push.log`) is none of them.
+  const n = verb[0].length;
+  const tokens = argumentWordPairs(live.slice(n), code.slice(n)).map(({ raw, word }) => ({
     value: word,
     known: !/[$\x60]/.test(raw.replace(/'[^']*'/g, "")),
   }));

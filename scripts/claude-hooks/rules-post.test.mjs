@@ -137,6 +137,19 @@ describe("the post-hook's repository readers read every spelling of gh", () => {
     expect(issueCreateRepos(fed, trustedMask(fed))).toEqual(["Other/Repo"]);
   });
 
+  // A quoted argument is never an assignment, wherever its `NAME=` falls, so
+  // the rewrite that writes it as its token must not make it one (CodeRabbit
+  // CLI on #1877).
+  it.each([
+    [`echo "note:GH_REPO=o/r"; gh issue create --web`, [undefined]],
+    [`timeout "5:GH_REPO=o/r" gh issue create --web`, [undefined]],
+    [`timeout '5:GH_REPO=o/r' gh issue create --web`, [undefined]],
+    [`export GH_REPO=o/r; gh issue create --web`, ["o/r"]],
+    [`GH_REPO=o/r gh issue create --web`, ["o/r"]],
+  ])("issueCreateRepos reads the GH_REPO of %s as an assignment only", (command, repos) =>
+    expect(issueCreateRepos(command, trustedMask(command))).toEqual(repos),
+  );
+
   it("assignedGhRepo reads the GH_REPO ahead of a merge spelled with a path", () => {
     const command = `GH_REPO=a/b "C:/Program Files/GitHub CLI/gh.exe" pr merge 7 --squash`;
     const text = trustedMask(command);

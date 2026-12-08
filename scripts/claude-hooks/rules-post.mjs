@@ -7,6 +7,7 @@ import {
   argumentText,
   BAR,
   BOUNDARY_AMP,
+  envMask,
   inNonPosixString,
   JOINING_SHELLS,
   pipeReading,
@@ -224,9 +225,10 @@ const CREATE_END = new RegExp(String.raw`[;\n)]|${BAR}|${BOUNDARY_AMP}`);
 
 /**
  * The `GH_REPO` that reaches a command: the caller passes the text ahead of
- * the command, and its masked twin (`trustedMask`, same length) so an
- * assignment inside a quoted body is not one. Counted are a prefix of the
- * command's own simple command (`GH_REPO=o/r gh pr merge 7`, `env GH_REPO=…`)
+ * the command, and its masked twin (`envMask`, same length: the mask before
+ * its argument rewrite, #1877) so an assignment inside a quoted body is not
+ * one, nor a quoted word that only mentions one (`"note:GH_REPO=o/r"`).
+ * Counted are a prefix of the command's own simple command (`GH_REPO=o/r gh pr merge 7`, `env GH_REPO=…`)
  * and an environment write earlier in the chain (`export GH_REPO=…`,
  * `declare -x` / `typeset -x`, PowerShell's `$env:GH_REPO = …` in any case);
  * an assignment ahead of a bare `export GH_REPO` is exported by it. A prefix
@@ -338,6 +340,8 @@ export function issueCreateRepos(command, masked = command) {
   // a value the mask finds there is read as that token ({@link argumentText}):
   // the raw text at its index is the word cut (`ther/Repo"` of `"Other/Repo"`).
   const typedValues = typedText === typedRaw ? typedRaw : argumentText(typedRaw);
+  // A `GH_REPO` is read before the argument rewrite, so a quoted mention is no assignment ({@link envMask}).
+  const typedEnv = typedText === typedRaw ? typedRaw : envMask(typedRaw);
   return [...typedText.matchAll(/\bgh\s+issue\s+create\b/g)].map((m) => {
     const pipes = inNonPosixString(typedRaw, m.index);
     const joins = JOINING_SHELLS.has(stringShell(typedRaw, m.index));
@@ -345,6 +349,7 @@ export function issueCreateRepos(command, masked = command) {
     const raw = (pipes ? pipeReading(typedRaw) : typedRaw).slice(0, close);
     const values = (pipes ? pipeReading(typedValues) : typedValues).slice(0, close);
     const text = (pipes ? pipeReading(typedText) : typedText).slice(0, close);
+    const env = (pipes ? pipeReading(typedEnv) : typedEnv).slice(0, close);
     const start = m.index + m[0].length;
     const stop = text.slice(start).search(CREATE_END);
     const end = stop < 0 ? text.length : start + stop;
@@ -352,7 +357,7 @@ export function issueCreateRepos(command, masked = command) {
     const flags = [...own.matchAll(/(?:^|\s)(?:-R|--repo)(?:=|\s+)?(?=\S)/g)];
     const named = flags.length
       ? plainValueAt(values, start + flags.at(-1).index + flags.at(-1)[0].length)
-      : assignedGhRepo(raw.slice(0, m.index), text.slice(0, m.index));
+      : assignedGhRepo(raw.slice(0, m.index), env.slice(0, m.index));
     return named == null ? named : normalizeRepo(named);
   });
 }

@@ -7557,6 +7557,64 @@ describe("every spelling of a verb, a subcommand or a flag reaches the guards th
 
     it("refuses a milestone after a substitution holding a separator", () =>
       expect(deny(`gh issue create -t "$(printf 'a;b')" -m 3.9`)).toMatch(/milestone and assignee/));
+
+    // Bash splits an unquoted redirection out of the word it is glued to
+    // (`--dry-run>push.log` is `--dry-run` and `>push.log`), so the option
+    // stands and the target is no word of the command (CodeRabbit CLI on #1877).
+    it.each([
+      "--dry-run>push.log origin",
+      "-n>push.log",
+      "--dry-run>>push.log",
+      "--dry-run>|push.log",
+      "--dry-run&>push.log",
+      "--dry-run 2>err.log",
+      `--dry-run>"$LOG"`,
+      // A quoted `>` is an argument, here `-o`'s value, never a redirection.
+      `-o ">x" --dry-run`,
+    ])("git push --tags %s is a dry run", (f) => passes(`git push --tags ${f}`));
+
+    it.each([
+      "-o --dry-run>push.log",
+      `-o "--dry-run">push.log`,
+      // A redirection between an option and the word after it is no value: `-o` takes `--dry-run`.
+      "-o >x --dry-run",
+      "-o &>x --dry-run",
+      String.raw`--dry-run\>push.log`,
+    ])("git push --tags %s is no dry run, and asks", (f) => expect(asks(`git push --tags ${f}`)).toMatch(/release/));
+
+    it.each([
+      `gh issue create -t x -w>"$LOG"`,
+      `gh issue create -t x>"$LOG"`,
+      `gh issue create -t x 2>-a.log`,
+      `n=$(gh issue create -t x) && gh issue edit $n --add-label y>"$LOG"`,
+    ])("passes a create or its edit whose glued redirection names no owner: %s", (c) => passes(c));
+
+    it.each([
+      `gh issue create -t x>a.log -a me`,
+      `gh issue create -t x -m>a.log 3`,
+      `gh issue create -t x -w>"$LOG" -m 3`,
+    ])("refuses an owner past a glued redirection: %s", (c) => expect(deny(c)).toMatch(/milestone and assignee/));
+
+    // A quoted argument is never an assignment, wherever its `NAME=` falls: the
+    // readers of the environment a command reaches read the text as it was
+    // before the argument rewrite (CodeRabbit CLI on #1877).
+    it.each([
+      `echo "note:GIT_DIR=x"; git commit -m fix`,
+      `echo 'a:GIT_WORK_TREE=y'; git commit -m fix`,
+      `echo "x:GIT_INDEX_FILE=i" && git commit -m fix`,
+      `printf "%s" "k:GIT_CONFIG_PARAMETERS=z"; git commit -m fix`,
+      `timeout "5:GIT_DIR=x" git commit -m fix`,
+    ])("passes a commit after a quoted word that only mentions a git variable: %s", (c) => passes(c));
+
+    it.each([
+      "GIT_DIR=x git commit -m fix",
+      "export GIT_DIR=x; git commit -m fix",
+      "env GIT_DIR=x git commit -m fix",
+      "GIT_INDEX_FILE=i git commit -m fix",
+      `echo hi; GIT_WORK_TREE="y" git commit -m fix`,
+    ])("still refuses a commit a git variable reaches: %s", (c) =>
+      expect(deny(c)).toMatch(/names its repository, work tree or index/),
+    );
   });
 
   it("a mention of a quoted word is still no command", () => {

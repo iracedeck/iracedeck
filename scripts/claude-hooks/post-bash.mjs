@@ -49,6 +49,7 @@ import {
   crlfAsLf,
   CURLY_QUOTE,
   cwdAt,
+  envMask,
   gitCwd,
   joinContinuations,
   POWERSHELL,
@@ -138,7 +139,8 @@ if (typeof raw === "string") {
     // Ahead of the worktree step, so a chain that does both ends in In progress
     // whichever order it ran them in: Planned is a lane In progress may follow.
     for (const edit of issueEdits(command, cwd, shell)) {
-      const envRepo = assignedGhRepo(command.slice(0, edit.start), text.slice(0, edit.start));
+      // Before the argument rewrite, so a quoted mention is no assignment (`envMask`).
+      const envRepo = assignedGhRepo(command.slice(0, edit.start), envMask(command).slice(0, edit.start));
       if (setsMilestone(edit)) notes.push(...afterMilestone(edit, envRepo, cwd));
       else if (edit.removesMilestone) {
         const line = milestoneRemovedLine(edit, envRepo);
@@ -164,7 +166,8 @@ if (typeof raw === "string") {
  * the merge is gone by now, so the read-back then runs in the session's.
  */
 function afterMerge(merge, command, cwd, shell) {
-  const text = trustedMask(command);
+  // Before the argument rewrite, so a quoted mention is no assignment (`envMask`).
+  const text = envMask(command);
   // From where the program word of the merge `firstMerge` found starts (#1606, #1607).
   const at = merge.index;
   const named = mergeRepo(merge, assignedGhRepo(command.slice(0, at), text.slice(0, at)));

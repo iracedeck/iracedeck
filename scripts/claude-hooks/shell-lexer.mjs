@@ -2260,7 +2260,8 @@ function argumentWordEnd(t, d) {
       i = closeAt(t, i + 2, "(");
       continue;
     }
-    if (/[<>]/.test(t[i]) || endsCommand(t, i)) break;
+    // A redirection ends the word it is glued to, `&>` and `&>>` too (`--dry-run&>log`).
+    if (/[<>]/.test(t[i]) || (t[i] === "&" && t[i + 1] === ">") || endsCommand(t, i)) break;
     const e = pieceEnd(t, i);
     if (e < 0) return -1;
     i = e;
@@ -4432,6 +4433,8 @@ export function view(command) {
       args: args.map(([s, e]) => [s, e]),
       argSpans: spansOf(allArgs, command.length),
       argumentText: rewriteAll(command, allArgs),
+      // The text before the argument rewrite, which the environment readers read ({@link envMask}).
+      envText: out.text,
       trusted: fed.length === 0,
       sure,
       fed,
@@ -5035,6 +5038,27 @@ function* argumentWords(t, k, end) {
     if (!redirect) yield [k, Math.min(e, end)];
     k = e;
   }
+}
+
+/**
+ * The argument words of one command's own text, `{ raw, word }` each (#1877):
+ * found by {@link argumentWords} in `spans` (`text` with its inert text
+ * masked, same length), so a redirection and its target are no word, glued
+ * to the word before it or not (`--dry-run>push.log`, `-w>"$LOG"`), as bash
+ * splits them; `raw` is the word's text in `text` and `word` it decoded
+ * ({@link shellWordPairs}). The walk stops where {@link argumentWords} does: at
+ * the command's end, a comment, and a quote that never closes.
+ */
+export function argumentWordPairs(text, spans = text) {
+  return [...argumentWords(spans, 0, Math.min(text.length, spans.length))].map(([k, e]) => {
+    const raw = text.slice(k, e);
+    return {
+      raw,
+      word: shellWordPairs(raw)
+        .map((p) => p.word)
+        .join(" "),
+    };
+  });
 }
 
 /** A word starting at `at` in raw text, found without the lexer: quotes, escapes and simple substitutions kept whole. */
@@ -5700,6 +5724,16 @@ export function powershellStatementEvals(text) {
 
 /** The command with its inert text masked where the mask stands, and raw where it is set aside ({@link view}). */
 export const trustedMask = (command) => view(command).text;
+
+/**
+ * {@link trustedMask} before its argument rewrite (#1877): the program words
+ * rewritten, every argument word as the mask has it. What a reader of the
+ * environment a command reaches reads — an assignment, an `export`, a
+ * prefix: a quoted argument is never an assignment, wherever its `NAME=`
+ * falls, and the rewrite that writes `"note:GIT_DIR=x"` as its token would
+ * make the mention one. Same length as the command.
+ */
+export const envMask = (command) => view(command).envText;
 
 /** `[start, end)` ranges of `text` between the separators `sep` finds in it. */
 export function ranges(text, sep) {
@@ -6518,7 +6552,8 @@ export function gitPlaceAt(command, start, base, shell = BASH, end = command.len
   const options = gitGlobals(command, word.index + word[0].length);
   let dir = base;
   for (const d of options.dirs) dir = resolveDir(dir, d, { shell });
-  const env = envMoves(command, text, word.index);
+  // Read before the argument rewrite, so a quoted mention is no assignment ({@link envMask}).
+  const env = envMoves(command, envMask(command), word.index);
   return {
     dir,
     movesRepo: options.gitDir !== undefined || options.dirUnknown || env.has("repo"),
