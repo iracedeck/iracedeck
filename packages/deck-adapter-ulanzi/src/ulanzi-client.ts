@@ -625,11 +625,23 @@ export class UlanziClient {
    * action's uuid, never the plugin's — and drops it silently when no PI for
    * that context is open (its SDK simulator's `forwardMsg`). Best effort: a
    * closed socket drops it too, logged at debug, since nothing waits for it.
+   * Nothing here throws, as on Mirabox's client: a payload `JSON.stringify`
+   * cannot serialise (a `BigInt`, a cycle) is logged at debug and dropped, so
+   * the context's `sendToPropertyInspector` always resolves.
    */
   sendToPropertyInspector(context: string, payload: Readonly<Record<string, unknown>>): void {
     const { uuid, key, actionid } = decodeContext(context);
+    let sent: boolean;
 
-    if (!this.send({ cmd: "sendToPropertyInspector", uuid, key, actionid, payload })) {
+    try {
+      sent = this.send({ cmd: "sendToPropertyInspector", uuid, key, actionid, payload });
+    } catch (error) {
+      this.logger.debug(`sendToPropertyInspector for ${context} dropped: ${error}`);
+
+      return;
+    }
+
+    if (!sent) {
       this.logger.debug(`sendToPropertyInspector for ${context} dropped: socket not open`);
     }
   }

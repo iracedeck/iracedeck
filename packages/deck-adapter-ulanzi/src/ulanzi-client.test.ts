@@ -852,6 +852,28 @@ describe("UlanziClient outbound commands", () => {
     expect(lastSocket.sent).toEqual([]);
   });
 
+  it("sendToPropertyInspector logs and drops a payload JSON cannot serialise rather than throwing (#1940)", async () => {
+    const debug = vi.fn();
+    const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug, createScope: vi.fn() };
+    const client = new UlanziClient(params, logger as never, () => {});
+    await client.connect();
+    lastSocket.emit("open");
+    lastSocket.sent.length = 0;
+    debug.mockClear();
+
+    const cyclic: Record<string, unknown> = { event: "cyclic" };
+    cyclic.self = cyclic;
+
+    expect(() => client.sendToPropertyInspector("com.x.action___5___a", { big: 1n })).not.toThrow();
+    expect(() => client.sendToPropertyInspector("com.x.action___5___b", cyclic)).not.toThrow();
+
+    expect(lastSocket.sent).toEqual([]);
+    expect(debug.mock.calls.map(([line]) => line)).toEqual([
+      expect.stringMatching(/^sendToPropertyInspector for com\.x\.action___5___a dropped: TypeError/),
+      expect.stringMatching(/^sendToPropertyInspector for com\.x\.action___5___b dropped: TypeError/),
+    ]);
+  });
+
   it("setGlobalSettings sends a setGlobalSettings frame for the plugin", async () => {
     const client = await connected();
     client.setGlobalSettings({ debugLogging: true });
