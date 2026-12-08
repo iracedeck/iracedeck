@@ -397,6 +397,7 @@ const EDIT_FLAGS = {
     "--title",
   ]),
   ownerLong: new Set(["--add-assignee", "--milestone"]),
+  operands: true,
 };
 
 /**
@@ -408,21 +409,34 @@ const EDIT_FLAGS = {
  * flag takes the rest of its cluster or the next word, whatever it starts
  * with, so `-t ma`, `-tma` and `--title -m` are titles. A redirection and
  * its target are the shell's; a comment and `--` end the flags.
+ *
+ * A word whose value is left to run time (`known` false: `$EXTRA`, `$(cat
+ * flags)`) where a flag may stand may expand to one, so it counts as naming
+ * an owner (CodeRabbit CLI on #1877), and so does a flag's name or cluster
+ * letter that expands. Only a command that takes operands (`flags.operands`:
+ * an edit's issue numbers) reads such a word as one, when it holds no command
+ * substitution (`$n`, `"$N"`, `${url##*}`).
  */
 function namesOwner(words, flags) {
   for (let i = 0; i < words.length; i++) {
-    const { raw, word } = words[i];
+    const { raw, word, known = true } = words[i];
     if (raw.startsWith("#") || word === "--") return false;
     if (/^\d*(?:[<>]|&>)/.test(raw)) {
       if (BARE_REDIRECT.test(raw)) i++;
       continue;
     }
+    if (!known && !raw.startsWith("-")) {
+      if (flags.operands && !/\x60|\$\(/.test(raw)) continue;
+      return true;
+    }
     if (word.startsWith("--")) {
       const name = word.split("=")[0];
+      if (!known && /[$\x60]/.test(name)) return true;
       if (flags.ownerLong.has(name)) return true;
       if (!word.includes("=") && flags.valueLong.has(name)) i++;
     } else if (/^-[^-]/.test(word)) {
       for (let k = 1; k < word.length; k++) {
+        if (!known && /[$\x60]/.test(word[k])) return true;
         if (flags.ownerShort.includes(word[k])) return true;
         if (flags.valueShort.includes(word[k])) {
           if (k === word.length - 1) i++;
@@ -435,22 +449,45 @@ function namesOwner(words, flags) {
 }
 
 /**
+ * The words of one command's own text, `{ raw, word, known }` each (CodeRabbit
+ * CLI on #1877): lexed on its own, so a quoted run or a `$( … )` or backtick
+ * substitution, a heredoc inside one included, is one word ({@link
+ * segmentTokens}, as `issueEdits` reads an edit); `word` is it decoded ({@link
+ * shellWordPairs}), and `known` false where an expansion outside single quotes
+ * leaves its value to run time. `undefined` when the lex is unsure of the text.
+ */
+function ownWords(text) {
+  const own = maskInert(text);
+  if (!own.sure) return undefined;
+  return segmentTokens({ raw: text, flat: own.flat, trusted: true }).map(({ word: raw }) => ({
+    raw,
+    word: shellWordPairs(raw)
+      .map((p) => p.word)
+      .join(" "),
+    known: !/[$\x60]/.test(raw.replace(/'[^']*'/g, "")),
+  }));
+}
+
+/**
  * Whether any command of `c` that `re` finds names an assignee or a
  * milestone, its words read by {@link namesOwner} with `flags`. One its shell
  * reads differently from the text here is read as it reads it (#1646), and
  * its decoded hit is excused once judged. cmd.exe hands gh its line as typed,
  * and gh splits it with no `'` quoting, so `cmd /c "gh issue create -t 'x -a
- * me'"` names an assignee.
+ * me'"` names an assignee. Its words run to its own end, past a substitution
+ * among them (`end`, {@link ownWords}), so `--title "$(date)" -m 3.9` names a
+ * milestone; words the lexer is unsure of count as naming one.
  */
 function anyNamesOwner(c, ctx, re, flags) {
-  for (const { args, decoded, occurrence, via } of chainCommands(c, ctx.cwd, re, ctx.shell)) {
-    let read = args;
+  for (const { at, end, decoded, occurrence, via } of chainCommands(c, ctx.cwd, re, ctx.shell)) {
+    let read = c.slice(at, end);
     if (decoded !== undefined) {
       const verb = new RegExp(re.inner.source, "y").exec(decoded);
       read = verb ? decoded.slice(verb[0].length) : decoded;
     }
     if (via === "cmd") read = read.replace(/'/g, "\\'");
-    if (namesOwner(shellWordPairs(read), flags)) return true;
+    const words = ownWords(read);
+    if (!words || namesOwner(words, flags)) return true;
     if (decoded !== undefined) excuseDecodedHit(c, re, occurrence);
   }
   return false;
@@ -1364,7 +1401,9 @@ const PUSH_VERB = new RegExp(String.raw`^\S*${GIT_GLOBALS}push\b`);
  * Whether the push whose own text is `live` (its masked twin `code`, same
  * length) is a dry run (#1877 second read): `--dry-run` or `-n` as an option
  * of the push, read with git push's own options ({@link gitArgs}), never as
- * another option's value (`-o --dry-run`, `--push-option "--dry-run"`). Not
+ * another option's value (`-o --dry-run`, `--push-option "--dry-run"`), and
+ * as git applies them, in order with the last winning, so `-n --no-dry-run`
+ * pushes and `--no-dry-run -n` does not (CodeRabbit CLI on #1877). Not
  * when an option or a word it cannot read comes first, which may take it as
  * its value; nor when the verb cannot be placed.
  */
@@ -1376,7 +1415,11 @@ function pushesNothing(live, code) {
     known: !/[$\x60]/.test(raw.replace(/'[^']*'/g, "")),
   }));
   const args = gitArgs(tokens, PUSH_OPTIONS);
-  return !args.unknown && (args.long.has("--dry-run") || args.short.has("n"));
+  let dry = false;
+  for (const name of args.seq)
+    if (name === "--dry-run" || name === "-n") dry = true;
+    else if (name === "--no-dry-run") dry = false;
+  return !args.unknown && dry;
 }
 
 /**
@@ -1427,8 +1470,9 @@ function pushReachesIntegration(tokens, fromIntegration) {
  * pathspec operands, read with the command's `options` ({@link COMMIT_OPTIONS},
  * {@link ADD_OPTIONS}): `long` and `short` hold the option names seen (a short
  * cluster's letters one by one, a long one as git resolves an abbreviation,
- * {@link longName}), an option's value is skipped, and every word after `--` is
- * an operand. A redirection and its target are the shell's, before `--` or
+ * {@link longName}), and `seq` the same names in the order they stand, for an
+ * option a later one overrides (`-n --no-dry-run`); an option's value is
+ * skipped, and every word after `--` is an operand. A redirection and its target are the shell's, before `--` or
  * after it, whatever the target expands to: `2>$null` or `>"$f"` read as an
  * operand made every selection unreadable (#1594 second read). `unknown` is set
  * when a word that is not an option's value carries a substitution — it could
@@ -1436,7 +1480,7 @@ function pushReachesIntegration(tokens, fromIntegration) {
  * since one the hook does not model might take the next word as its value.
  */
 function gitArgs(tokens, { valueShort = "", attachedShort = "", valueLong = new Set(), long } = {}) {
-  const res = { long: new Set(), short: new Set(), operands: [], unknown: false };
+  const res = { long: new Set(), short: new Set(), seq: [], operands: [], unknown: false };
   let dashed = false;
   for (let i = 0; i < tokens.length; i++) {
     const { value: w, known } = tokens[i];
@@ -1451,11 +1495,13 @@ function gitArgs(tokens, { valueShort = "", attachedShort = "", valueLong = new 
       if (name === undefined) res.unknown = true;
       else {
         res.long.add(name);
+        res.seq.push(name);
         if (!w.includes("=") && valueLong.has(name)) i++;
       }
     } else if (/^-[^-]/.test(w)) {
       for (let k = 1; k < w.length; k++) {
         res.short.add(w[k]);
+        res.seq.push(`-${w[k]}`);
         if (attachedShort.includes(w[k])) break;
         if (valueShort.includes(w[k])) {
           if (k === w.length - 1) i++;

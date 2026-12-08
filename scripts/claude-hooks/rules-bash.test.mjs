@@ -7494,6 +7494,69 @@ describe("every spelling of a verb, a subcommand or a flag reaches the guards th
       "git push --tags %s pushes nothing",
       (f) => passes(`git push --tags ${f}`),
     );
+
+    // git applies the dry-run options in order, the last one winning
+    // (CodeRabbit CLI on #1877): `--no-dry-run` after `-n` pushes.
+    it.each([
+      "-n --no-dry-run",
+      "--dry-run --no-dry-run",
+      "-fn --no-dry-run",
+      "--dry-run --no-dry",
+      "-n --no-dry-run -o x",
+    ])("git push --tags %s pushes, and asks", (f) => expect(asks(`git push --tags ${f}`)).toMatch(/release/));
+
+    it.each(["--no-dry-run -n", "--no-dry-run --dry-run", "--no-dry-run -fn", "-n --no-dry-run --dry"])(
+      "git push --tags %s ends in a dry run",
+      (f) => passes(`git push --tags ${f}`),
+    );
+
+    // A substitution among a create's or an edit's words is one word, and the
+    // flags after it are read (CodeRabbit CLI on #1877); a word that may
+    // expand to flags where a flag may stand is refused.
+    it.each([
+      `gh issue create --title "$(printf x)" --milestone 3.9`,
+      `gh issue create --title "$(printf x)" -a me`,
+      "gh issue create --title `printf x` -m 3.9",
+      `gh issue create --title $(printf x) --milestone 3.9`,
+      `gh issue create --body "$(cat <<'EOF'\nline\nEOF\n)" --milestone 3.9`,
+      `bash -c 'gh issue create --title "$(printf x)" -m 3.9'`,
+      `n=$(gh issue create -t "$(date)") && gh issue edit $n --milestone 3.9`,
+      `n=$(gh issue create -t x) && gh issue edit $n --body "$(cat f)" -m 3.9`,
+      `n=$(gh issue create -t x) && gh issue edit "$(echo 5)" --add-assignee me`,
+      "gh issue create -t x $(cat flags)",
+      "gh issue create -t x $EXTRA",
+      `gh issue create -t x "$EXTRA"`,
+      `n=$(gh issue create -t x) && gh issue edit $n $(cat flags)`,
+    ])("refuses a create or its edit with flags past a substitution, or flags it cannot read: %s", (c) =>
+      expect(deny(c)).toMatch(/milestone and assignee/),
+    );
+
+    it.each([
+      `gh issue create --title "$(printf x)" --body y`,
+      `gh issue create --title "$(printf x)" --body "$(cat <<'EOF'\nuse --milestone later\nEOF\n)"`,
+      `n=$(gh issue create -t "$(date)") && gh issue edit "$n" --add-label bug`,
+      `n=$(gh issue create -t x) && gh issue edit \${n##*/} --remove-milestone`,
+    ])("passes a create or its edit that names no owner past a substitution: %s", (c) => passes(c));
+
+    // A process substitution is part of the word it is glued to, as bash
+    // reads it (`x<(true)` is `x/dev/fd/63`), so the verb after it is read
+    // in any spelling (CodeRabbit CLI on #1877).
+    it.each([
+      `git -c core.pager=<(true) "push" --tags`,
+      `git -c core.pager=>(cat) 'push' --tags`,
+      `git -c core.pager=<(echo "a b") pu"sh" --tags`,
+      `git -c core.pager=$(echo x) "push" --tags`,
+      `git -c core.pager=\${X:-y} "push" --tags`,
+      `git -c core.pager=<(echo "a b") push --tags`,
+      `git -c core.pager=>(cat) push --tags`,
+      `git -c x=\${a:-b c} push --tags`,
+      `git -c x=\${a:-b c} "push" --tags`,
+      `git -c x=$[1 + 2] push --tags`,
+      `git -c x=$[1 + 2] "push" --tags`,
+    ])("asks on a tag push past a glued substitution: %s", (c) => expect(asks(c)).toMatch(/release/));
+
+    it("refuses a milestone after a substitution holding a separator", () =>
+      expect(deny(`gh issue create -t "$(printf 'a;b')" -m 3.9`)).toMatch(/milestone and assignee/));
   });
 
   it("a mention of a quoted word is still no command", () => {

@@ -2242,6 +2242,32 @@ function wordEnd(t, d, angles = false) {
   return i;
 }
 
+/**
+ * Where an argument word at `d` of `t` ends ({@link argumentWords}): as {@link
+ * wordEnd} reads it, with a process substitution (`<( … )`, `>( … )`) or an
+ * extglob group (`@( … )`, `!( … )`, `+( … )`, `*( … )`, `?( … )`) read as a
+ * piece of the word rather than its end (CodeRabbit CLI on #1877). Bash reads
+ * `core.pager=<(true)` as one word, `core.pager=/dev/fd/63`, so a reader that
+ * stopped at its `(` never reached the verb after it (`git -c
+ * core.pager=<(true) "push" --tags`). An extglob group is part of its word
+ * where `extglob` is on and a syntax error where it is off, so reading on
+ * reads no command that runs as less.
+ */
+function argumentWordEnd(t, d) {
+  let i = d;
+  while (i < t.length && !/\s/.test(t[i])) {
+    if (/[<>@!+*?]/.test(t[i]) && t[i + 1] === "(") {
+      i = closeAt(t, i + 2, "(");
+      continue;
+    }
+    if (/[<>]/.test(t[i]) || endsCommand(t, i)) break;
+    const e = pieceEnd(t, i);
+    if (e < 0) return -1;
+    i = e;
+  }
+  return i;
+}
+
 /** Past the blanks (newlines too, as `\s` reads them) from `i` of `t`. */
 function blanksFrom(t, i) {
   while (i < t.length && /\s/.test(t[i])) i++;
@@ -4397,14 +4423,15 @@ export function view(command) {
     const byName = programsByName(out.text, out.programs);
     // The words after each program word that the shell reads as a plain token
     // other than their text, written as that token (#1877, {@link plainArguments}).
-    const args = plainArguments(command, masked, out, fed, found);
+    const { edits: args, argOnly } = plainArguments(command, masked, out, fed, found);
+    const allArgs = [...args, ...argOnly].sort((x, y) => x[0] - y[0]);
     view.last = command;
     view.out = {
       text: rewriteAll(out.text, args),
       flat: rewriteAll(out.flat, args),
       args: args.map(([s, e]) => [s, e]),
-      argSpans: spansOf(args, command.length),
-      argumentText: rewriteAll(command, args),
+      argSpans: spansOf(allArgs, command.length),
+      argumentText: rewriteAll(command, allArgs),
       trusted: fed.length === 0,
       sure,
       fed,
@@ -4466,6 +4493,7 @@ function plainArguments(command, masked, out, fed, found) {
   const inFed = new Uint8Array(n + 1);
   for (const [a, b] of fed) inFed.fill(1, a, b);
   const edits = [];
+  const argOnly = [];
   const taken = new Set();
   // Each word read once: a walk that meets one read already stops there.
   const read = new Uint8Array(n + 1);
@@ -4473,16 +4501,30 @@ function plainArguments(command, masked, out, fed, found) {
     // A shell's words are its options and the strings it runs, read in their
     // own levels or refused (`eval "x"`), never an argument a guard keys on.
     if (inString[s] || SHELL_NAMES.has(out.text.slice(cut, e).trim())) continue;
+    let prev = e;
     for (const [k, w] of argumentWords(command, e, n)) {
-      if (stop[k] || read[k]) break;
+      if (read[k]) break;
+      // A program position the view reads after a `)` or a backtick that
+      // closed a substitution inside the word before (`core.pager=<(true)
+      // "push"`, `-c x=$(echo y) "push"`) is no boundary bash sees: the walk
+      // reads on, and the word keeps the program rewrite in the view while
+      // `argumentText` holds its token (CodeRabbit CLI on #1877). Any other
+      // program word is where this command's words end.
+      const overRead = stop[k] && /[)\x60]/.test(command[prev - 1] ?? "");
+      if (stop[k] && !overRead) break;
       read[k] = 1;
+      prev = w;
       if (inString[k] || inString[w - 1]) continue;
       const word = command.slice(k, w);
       // A word the program rewrite wrote already stays as it wrote it.
-      if (out.text.slice(k, w) !== (inFed[k] ? command : masked).slice(k, w)) continue;
+      if (!overRead && out.text.slice(k, w) !== (inFed[k] ? command : masked).slice(k, w)) continue;
       if (!selfContained(word) || ASSIGNMENT.test(word)) continue;
       const token = plainToken(decodeWord(word));
       if (token === undefined || token === word) continue;
+      if (overRead) {
+        argOnly.push([k, w, token]);
+        continue;
+      }
       taken.add(k);
       edits.push([k, w, token]);
     }
@@ -4492,7 +4534,8 @@ function plainArguments(command, masked, out, fed, found) {
       taken.add(start);
       edits.push([start, end, token]);
     }
-  return edits.sort((x, y) => x[0] - y[0]);
+  const order = (x, y) => x[0] - y[0];
+  return { edits: edits.sort(order), argOnly: argOnly.sort(order) };
 }
 
 /** `text` with each `[start, end, token]` of `edits` (sorted, disjoint) written right-aligned in its span (#1877). */
@@ -4969,10 +5012,11 @@ const ASSIGNMENT_SHAPE = /^[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])?\+?=/;
 /**
  * The words of a command's arguments in `t`, from `k` up to `end`, as
  * `[start, end]` pairs (#1877): read with the one word reader ({@link
- * wordEnd}), so a quoted run or a substitution is part of its word, and
- * stopping where the command ends, at a word that starts a comment, and at a
- * word whose quote never closes. A redirection's operator and its target are
- * no arguments, and are stepped over.
+ * argumentWordEnd}), so a quoted run, a substitution, a process substitution
+ * or an extglob group is part of its word, and stopping where the command
+ * ends, at a word that starts a comment, and at a word whose quote never
+ * closes. A redirection's operator and its target are no arguments, and are
+ * stepped over; a process substitution is a word, not a redirection.
  */
 function* argumentWords(t, k, end) {
   const blanks = () => {
@@ -4981,12 +5025,12 @@ function* argumentWords(t, k, end) {
   for (;;) {
     blanks();
     if (k >= end || t[k] === "#" || endsCommand(t, k)) return;
-    const redirect = REDIRECT_OPERATOR.exec(t.slice(k, k + 8));
+    const redirect = !PROCESS_SUBSTITUTION.test(t.slice(k, k + 2)) && REDIRECT_OPERATOR.exec(t.slice(k, k + 8));
     if (redirect) {
       k += redirect[0].length;
       blanks();
     }
-    const e = wordEnd(t, k);
+    const e = argumentWordEnd(t, k);
     if (e <= k) return;
     if (!redirect) yield [k, Math.min(e, end)];
     k = e;
@@ -6554,7 +6598,9 @@ export function cdsAhead(command, re, cwd, shell = BASH) {
  * `2>&1` or `&>log`, ends nothing). `at` is where `args` begins in `command`,
  * and `cut` the character that ended them before the chain separator, if one
  * did: a `(` or a backtick there means a substitution the shell computes, so
- * the command has words `args` does not hold. Where {@link gitCwd} judges the
+ * the command has words `args` does not hold; `end` is then where those words
+ * end ({@link commandEnd}, its string's close at the latest), and otherwise
+ * where `args` does. Where {@link gitCwd} judges the
  * first match, this judges each one, so a harmless first command cannot shield
  * a later one. The command's own `-C` is the caller's to read, since git and
  * pnpm spell it differently ({@link gitPlaceAt}). `start` is where `head`
@@ -6598,11 +6644,17 @@ export function* chainCommands(command, cwd, re, shell = BASH) {
         to = close;
         cut = undefined;
       }
+      // Where its own words end, a `$( … )` or backtick among them included,
+      // which `args` stops at (`--title "$(date)" -m 3.9`): the command's end
+      // past them, its string's close at the latest (CodeRabbit CLI on #1877).
+      const inTick = (text.slice(0, start).match(/\x60/g)?.length ?? 0) % 2 === 1;
+      const end = cut === "(" || cut === "\x60" ? Math.min(commandEnd(text, from, inTick), close ?? Infinity) : to;
       yield {
         base: lead ?? base,
         start,
         head: command.slice(start, from),
         args: command.slice(from, to),
+        end,
         at: from,
         cut,
         how: f.kind.how,
@@ -6726,11 +6778,18 @@ export const COMMAND_LEAD = String.raw`(?:${leadToken("(?:")})*`;
 /**
  * One character run of a git option's value: a quoted run (`"___"` in the
  * masked text), an escape or a command substitution stays whole, so
- * `git -c x=$(echo a b) commit` is still a commit (#1606, CodeRabbit on PR #1628).
+ * `git -c x=$(echo a b) commit` is still a commit (#1606, CodeRabbit on PR #1628),
+ * and so do a process substitution, a `${ … }` and a `$[ … ]`, which bash
+ * reads as part of the word, blanks inside included (`git -c
+ * core.pager=<(echo a b) push`, CodeRabbit CLI on #1877); a `<` or `>` before
+ * a `(`, and a `$` before a `{` or `[`, is never a plain character, so each
+ * value has one parse.
  */
-const GIT_VALUE_PART = String.raw`(?:"[^"]*"|${ANSI_C}|'[^']*'|\\[\s\S]|${SUBSTITUTION}|\$(?![('])|[^\s\\"'$\x60])`;
+const PROCESS_SUB = String.raw`[<>]\((?:${SUBST_ATOM}|\((?:${SUBST_ATOM}|\((?:${SUBST_ATOM})*\))*\))*\)`;
+const BRACED_EXPANSION = String.raw`\$\{[^}]*\}|\$\[[^\]]*\]`;
+const GIT_VALUE_PART = String.raw`(?:"[^"]*"|${ANSI_C}|'[^']*'|\\[\s\S]|${SUBSTITUTION}|${PROCESS_SUB}|${BRACED_EXPANSION}|\$(?![('{[])|(?![<>]\()[^\s\\"'$\x60])`;
 /** A git option's value in the next word, which never starts with `-` (the {@link COMMAND_LEAD} rule: one parse per token). */
-const GIT_VALUE = String.raw`(?:"[^"]*"|${ANSI_C}|'[^']*'|\\[\s\S]|${SUBSTITUTION}|\$(?![('])|[^\s\\"'$\x60-])${GIT_VALUE_PART}*`;
+const GIT_VALUE = String.raw`(?:"[^"]*"|${ANSI_C}|'[^']*'|\\[\s\S]|${SUBSTITUTION}|${PROCESS_SUB}|${BRACED_EXPANSION}|\$(?![('{[])|(?![<>]\()[^\s\\"'$\x60-])${GIT_VALUE_PART}*`;
 /** git's global options that take a value in the next word. */
 const GIT_VALUE_OPTIONS = String.raw`-C|-c|--git-dir|--work-tree|--namespace|--config-env|--super-prefix|--attr-source`;
 /** git's global options that take a value after `=`. */
