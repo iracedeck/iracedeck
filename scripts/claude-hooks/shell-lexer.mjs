@@ -2601,6 +2601,22 @@ function readLevel(parent, d, join, bash = false) {
   });
 }
 
+/**
+ * The first index in `[0, n)` where `before` is false, for a `before` that
+ * holds on a prefix of the range and nowhere after it: a binary search, so a
+ * lookup in a sorted array costs a log rather than a scan (#1891).
+ */
+function partitionPoint(n, before) {
+  let lo = 0;
+  let hi = n;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (before(mid)) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
 /** The index in `L` (a {@link level}) of its first character written at view index `p` or later. */
 function levelIndex(L, p) {
   if (!L.at) return p;
@@ -3441,8 +3457,17 @@ function fedStarts(command, text, fed, programs) {
   // CLI round 2).
   // A runner's program is read in every reading of its options (#1819 second
   // read), so the walk follows each: a stack of `[k, found]`, bounded overall.
+  // `base.commands` is ascending (the lexer pushes each command start past the
+  // last), so the start of `p`'s command is a binary search: a scan back per
+  // shell word made a chain of n shell strings n² (#1891).
+  const commandStartBefore = (p) => {
+    const { commands } = base;
+    const k = partitionPoint(commands.length, (i) => commands[i] <= p) - 1;
+    return k >= 0 ? commands[k] : 0;
+  };
   const xargsBefore = (p) => {
-    const todo = [[base.commands.findLast((c) => c <= p) ?? 0, undefined]];
+    const start = commandStartBefore(p);
+    const todo = [[start, undefined]];
     for (let steps = 0; todo.length && steps < SCANNED_WORDS; steps++) {
       let [k, found] = todo.pop();
       k = blanksFrom(text, k);
@@ -3474,7 +3499,6 @@ function fedStarts(command, text, fed, programs) {
     }
     // Past the cap with a path still open, an xargs met on it or ahead of `p`
     // may fill the shell: its string is not known (CodeRabbit CLI round 4).
-    const start = base.commands.findLast((c) => c <= p) ?? 0;
     if (todo.length && (todo.some(([, f]) => f) || /(?:^|[\s;&|(])xargs(?=\s)/.test(text.slice(start, p))))
       return { by: "xargs", unknown: true };
     return undefined;
@@ -3769,6 +3793,8 @@ function fedStarts(command, text, fed, programs) {
   const sources = [];
   // The command's lex, once: what it masks is no command ({@link mentionAt}).
   const lex = maskInert(command);
+  // The program words' positions, ascending, for each fed span to find its own (#1891).
+  const programPositions = [...byName.keys()].sort((x, y) => x - y);
   for (const [a, b] of fed) {
     const own = pipelinesOf(command, a, b);
     quotes.push(...own.quotes);
@@ -3793,8 +3819,13 @@ function fedStarts(command, text, fed, programs) {
     };
     // The shell words among the program words of the span ({@link SHELL_NAMES}:
     // a rewritten program word spells its plain name), inside a string too.
-    for (const p of byName.keys()) {
-      if (p < a || p >= b) continue;
+    // Only the span's own words are walked, from a binary search in the sorted
+    // positions: a walk of every word per span made a chain of n fed strings
+    // n² (#1891). The order they are met in is free, since `sources` is run
+    // sorted by position.
+    const first = partitionPoint(programPositions.length, (i) => programPositions[i] < a);
+    for (let k = first; k < programPositions.length && programPositions[k] < b; k++) {
+      const p = programPositions[k];
       PROGRAM_WORD.lastIndex = p;
       const via = PROGRAM_WORD.exec(text)?.[0];
       if (!SHELL_NAMES.has(via)) continue;
@@ -4144,19 +4175,42 @@ const COMMAND_PREFIX = new Set(["if", "then", "elif", "else", "while", "until", 
  * NAME { … }`) is not modelled.
  */
 function structure(top, heredocs) {
+  // Each heredoc is looked up through a table built once, never a scan of
+  // every heredoc per newline or word, so a chain of n heredocs stays linear
+  // (#1891). `lastToken[q]`: the last index at or before `q` that is neither
+  // blank nor in a heredoc's body or terminator line (`[start, resume)`), or
+  // -1, built on the first newline; `bodiesAt`: the first heredoc, in order,
+  // whose body starts at an index and runs past it; `resumes`: where each
+  // heredoc's commands resume.
+  let lastToken;
+  const lastTokens = () => {
+    const covered = new Int32Array(top.length + 1);
+    for (const { start, resume } of heredocs)
+      if (start < resume) {
+        covered[start]++;
+        covered[Math.min(resume, top.length)]--;
+      }
+    const last = new Int32Array(top.length);
+    for (let q = 0, depth = 0, at = -1; q < top.length; q++) {
+      depth += covered[q];
+      if (depth === 0 && !/\s/.test(top[q])) at = q;
+      last[q] = at;
+    }
+    return last;
+  };
+  const bodiesAt = new Map();
+  for (const h of heredocs) if (h.resume > h.start && !bodiesAt.has(h.start)) bodiesAt.set(h.start, h);
+  const resumes = new Set(heredocs.map((h) => h.resume));
   const seps = [];
   for (let i = 0; i < top.length; i++) {
     const c = top[i];
     if (c === "\n") {
       // The last token before it, past blanks, comments and heredoc bodies.
-      let q = i - 1;
-      for (let h; q >= 0; q--) {
-        if ((h = heredocs.find((x) => x.start <= q && q < x.resume))) q = h.start;
-        else if (!/\s/.test(top[q])) break;
-      }
+      lastToken ??= lastTokens();
+      const q = i > 0 ? lastToken[i - 1] : -1;
       if (top[q] === "|" || (top[q] === "&" && /[&|]/.test(top[q - 1] ?? ""))) continue;
       let end = i + 1;
-      for (let h; (h = heredocs.find((x) => x.start === end && x.resume > end));) end = h.resume;
+      for (let h; (h = bodiesAt.get(end));) end = h.resume;
       seps.push({ at: i, end, kind: "sep" });
       i = end - 1;
     } else if (c === ";") seps.push({ at: i, end: i + 1, kind: "sep" });
@@ -4179,7 +4233,7 @@ function structure(top, heredocs) {
     let q = words[k].index - 1;
     while (q >= 0 && (top[q] === " " || top[q] === "\t")) q--;
     let yes = false;
-    if (q < 0 || "\n;|()".includes(top[q]) || heredocs.some((h) => h.resume === q + 1)) yes = true;
+    if (q < 0 || "\n;|()".includes(top[q]) || resumes.has(q + 1)) yes = true;
     else if (top[q] === "&") yes = !/[<>]/.test(top[q - 1] ?? "");
     else if (k > 0 && adjacent(k - 1)) {
       let p = k - 1;
@@ -4223,6 +4277,36 @@ function structure(top, heredocs) {
 }
 
 /**
+ * For each index of a text `length` long, the index in `heredocs` of the
+ * first heredoc whose body (`[start, end)`) holds it, or -1 for none: what
+ * `heredocs.find` answers for that index, for every index at once (#1891).
+ * The heredocs paint their bodies in order, each only where none before it
+ * has painted, and `next` skips what is painted already, so every index is
+ * painted once and the table costs time linear in the text, nested bodies
+ * included, rather than a scan of every heredoc per lookup.
+ */
+function firstHolders(heredocs, length) {
+  const holders = new Int32Array(length + 1).fill(-1);
+  // An index at or after `k` that no body has painted, read with path halving.
+  const next = new Int32Array(length + 2).map((_, k) => k);
+  const free = (k) => {
+    while (next[k] !== k) {
+      next[k] = next[next[k]];
+      k = next[k];
+    }
+    return k;
+  };
+  heredocs.forEach(({ start, end }, i) => {
+    // A body ends inside the text; the bound only keeps the walk in the table.
+    for (let k = free(start), stop = Math.min(end, length + 1); k < stop; k = free(k + 1)) {
+      holders[k] = i;
+      next[k] = k + 1;
+    }
+  });
+  return holders;
+}
+
+/**
  * The `[start, end)` spans of a command where a shell is fed (#1607): for
  * each {@link SHELL_FED} word in `text` (the masked, program-normalised
  * command), the top-level list element that holds it ({@link structure}) —
@@ -4239,21 +4323,48 @@ function fedSpans(command, text, top, heredocs) {
   const spans = [];
   // The elements whose word interprets shell text, not just runs a program.
   const interpreted = [];
+  // Each match's lookups cost a log, so a chain of n fed strings stays linear
+  // (#1891): the body holding an index is read off a table built once, the
+  // element off a binary search in the boundaries, and an element several
+  // words feed is built and listed once, since a span or an interpreted
+  // element listed again changes neither the merge below nor {@link
+  // feedsAcross}.
+  let holders;
+  // The heredocs by where their operator stands, for an element to find its own.
+  const byOp = heredocs.map((_, i) => i).sort((x, y) => heredocs[x].op - heredocs[y].op);
+  const elements = new Map();
+  const interpretedKeys = new Set();
   for (const m of text.matchAll(SHELL_FED)) {
     let anchor = m.index;
-    for (let h; (h = heredocs.find((x) => x.start <= anchor && anchor < x.end));) anchor = h.op;
-    let start = 0;
-    let end = text.length;
-    for (const b of boundaries) {
-      if (b.end <= anchor) start = b.end;
-      else if (b.at >= anchor) {
-        end = b.at;
-        break;
-      }
+    if (heredocs.length) {
+      holders ??= firstHolders(heredocs, text.length);
+      for (let h; (h = holders[anchor]) >= 0;) anchor = heredocs[h].op;
     }
-    const element = [[start, end], ...heredocs.filter((h) => h.op >= start && h.op < end).map((h) => [h.start, h.end])];
-    spans.push(...element);
-    if (!SUDO.test(m[0]) || sudoRunsShell(text, m.index + m[0].length)) interpreted.push(...element);
+    // {@link structure}'s boundaries are in order and disjoint, so both their
+    // starts and their ends ascend: the element runs from the end of the last
+    // boundary ending at or before the anchor to the start of the first one
+    // starting at or after it. A boundary the anchor stands inside (a heredoc
+    // terminator line a newline reaches over) bounds neither side.
+    const before = partitionPoint(boundaries.length, (i) => boundaries[i].end <= anchor);
+    const start = before > 0 ? boundaries[before - 1].end : 0;
+    const after = partitionPoint(boundaries.length, (i) => boundaries[i].at < anchor);
+    const end = after < boundaries.length ? boundaries[after].at : text.length;
+    const key = `${start},${end}`;
+    let element = elements.get(key);
+    if (!element) {
+      // The heredocs whose `<<` is in the element, in the order of `heredocs`.
+      const from = partitionPoint(byOp.length, (i) => heredocs[byOp[i]].op < start);
+      const to = partitionPoint(byOp.length, (i) => heredocs[byOp[i]].op < end);
+      const own = byOp.slice(from, to).sort((x, y) => x - y);
+      element = [[start, end], ...own.map((i) => [heredocs[i].start, heredocs[i].end])];
+      elements.set(key, element);
+      spans.push(...element);
+    }
+    if (interpretedKeys.has(key)) continue;
+    if (!SUDO.test(m[0]) || sudoRunsShell(text, m.index + m[0].length)) {
+      interpretedKeys.add(key);
+      interpreted.push(...element);
+    }
   }
   spans.sort((x, y) => x[0] - y[0]);
   const merged = [];
@@ -4388,7 +4499,14 @@ export function view(command) {
         }
         return r + s.slice(at);
       };
-      const raw = (p) => fed.some(([a, b]) => a <= p && p < b);
+      // `fed` is sorted and disjoint ({@link fedSpans} merges the spans that
+      // touch), so the one span that can hold `p` is the last to start at or
+      // before it: a binary search, where a scan per position made a chain of
+      // n fed strings n² (#1891).
+      const raw = (p) => {
+        const k = partitionPoint(fed.length, (i) => fed[i][0] <= p) - 1;
+        return k >= 0 && p < fed[k][1];
+      };
       return { fed, out: normalisePrograms(command, restore(masked), restore(flat), wordEnds, raw, starts, fedWords) };
     };
     // The first word of each string a shell runs, and the word a wrapper runs,
