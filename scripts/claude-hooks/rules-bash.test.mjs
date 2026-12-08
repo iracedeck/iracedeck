@@ -7635,6 +7635,33 @@ describe("every spelling of a verb, a subcommand or a flag reaches the guards th
       `gh issue create -t x -w>"$LOG" -m 3`,
     ])("refuses an owner past a glued redirection: %s", (c) => expect(deny(c)).toMatch(/milestone and assignee/));
 
+    // An unquoted expansion as a flag's value is split by bash into words, any
+    // of which may be an owner flag (`-t $TITLE` with `TITLE='x --milestone
+    // 3.9'`); a double-quoted one stays the one value (CodeRabbit on PR #1946).
+    it.each([
+      `TITLE='x --milestone 3.9'; gh issue create -t $TITLE --body x`,
+      `gh issue create -t $(echo x --milestone 3.9) --body x`,
+      "gh issue create -t `echo x --milestone 3.9` --body x",
+      `gh issue create --title $(printf x -a me) --body x`,
+      `gh issue create --body $(echo b --assignee me) -t x`,
+      `gh issue create --title=$T --body x`,
+      `gh issue create -t$T --body x`,
+      `gh issue create -wt $T`,
+      `gh issue create -t \${T} --body x`,
+      `n=$(gh issue create -t x) && gh issue edit $n --title $T`,
+    ])("refuses a create whose flag value may split into an owner flag: %s", (c) =>
+      expect(deny(c)).toMatch(/milestone and assignee/),
+    );
+
+    it.each([
+      `TITLE='x --milestone 3.9'; gh issue create -t "$TITLE" --body x`,
+      `gh issue create -t "$(echo x --milestone 3.9)" --body x`,
+      `gh issue create --title="$T" --body x`,
+      `gh issue create -t"$T" --body "$(cat body.md)"`,
+      `gh issue create -t 'x $T' --body x`,
+      `n=$(gh issue create -t x) && gh issue edit $n --title "$T"`,
+    ])("passes a create whose flag value is one quoted word: %s", (c) => passes(c));
+
     // A quoted argument is never an assignment, wherever its `NAME=` falls: the
     // readers of the environment a command reaches read the text as it was
     // before the argument rewrite (CodeRabbit CLI on #1877).

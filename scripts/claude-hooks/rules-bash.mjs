@@ -23,7 +23,7 @@ import path from "node:path";
 import { DEBUG_VALUE, ELGATO_MANIFEST, manifestDebug } from "../lib/debug-plugin.mjs";
 import { INTEGRATION_BRANCH, INTEGRATION_TREE, MAIN_BRANCH, SPEC_DIR } from "./lib.mjs";
 import { mergeGateVerdict } from "./merge-gate.mjs";
-import { isHomeRepo } from "./rules-post.mjs";
+import { CREATE_FLAGS, ghFlags, isHomeRepo } from "./rules-post.mjs";
 import { findControlByte } from "./rules-tools.mjs";
 import { deckFindings } from "./script-runs.mjs";
 import {
@@ -353,29 +353,6 @@ const GH_ISSUE_CREATE = cmd(/gh\s+issue\s+create\b/);
 /** A `gh issue edit` at program position. */
 const GH_ISSUE_EDIT_CMD = cmd(/gh\s+issue\s+edit\b/);
 /**
- * `gh issue create`'s flags (`gh issue create --help`, gh 2.92, with the
- * inherited `-R` / `--repo`): those that take a value, short and long, and
- * those that set an owner; its switches are `-e` / `--editor`, `-w` /
- * `--web` and `-h` / `--help`.
- */
-const CREATE_FLAGS = {
-  valueShort: "abFlmpRTt",
-  ownerShort: "am",
-  valueLong: new Set([
-    "--assignee",
-    "--body",
-    "--body-file",
-    "--label",
-    "--milestone",
-    "--project",
-    "--recover",
-    "--repo",
-    "--template",
-    "--title",
-  ]),
-  ownerLong: new Set(["--assignee", "--milestone"]),
-};
-/**
  * `gh issue edit`'s (`gh issue edit --help`, gh 2.92, with `-R` / `--repo`):
  * it has no `-a`, adds an assignee by `--add-assignee` only, and its other
  * switches (`--remove-milestone`, `-h`) take no value.
@@ -401,49 +378,36 @@ const EDIT_FLAGS = {
 };
 
 /**
- * Whether a `gh issue create`'s or `edit`'s words (`{ raw, word }`, {@link
- * shellWordPairs}) name an assignee or a milestone, read as gh's flag parser
- * (pflag) reads them with that command's `flags` (#1877 second read): an
+ * Whether a `gh issue create`'s or `edit`'s words (`{ raw, word, known }`,
+ * {@link ownWords}) name an assignee or a milestone, read as gh's flag parser
+ * (pflag) reads them with that command's `flags` (#1877 second read; `ghFlags`
+ * in `rules-post.mjs`, which reads a create's `-R` the same way): an
  * owner long flag, bare or with `=`, or a short cluster whose switches end in
  * an owner letter (`-a me`, `-ame`, `-a=me`, `-wa me`). Any other value
  * flag takes the rest of its cluster or the next word, whatever it starts
- * with, so `-t ma`, `-tma` and `--title -m` are titles. A redirection and
- * its target are the shell's; a comment and `--` end the flags.
+ * with, so `-t ma`, `-tma` and `--title -m` are titles. `--` ends the flags.
  *
  * A word whose value is left to run time (`known` false: `$EXTRA`, `$(cat
  * flags)`) where a flag may stand may expand to one, so it counts as naming
  * an owner (CodeRabbit CLI on #1877), and so does a flag's name or cluster
- * letter that expands. Only a command that takes operands (`flags.operands`:
+ * letter that expands, and a flag's value, attached or the next word, that
+ * expands or globs outside its quotes (`-t $TITLE`, `--title=$(…)`), which
+ * bash splits into words that may be one (PR #1946); `-t "$TITLE"` is one
+ * value. Only a command that takes operands (`flags.operands`:
  * an edit's issue numbers) reads such a word as one, when it holds no command
  * substitution (`$n`, `"$N"`, `${url##*}`).
  */
 function namesOwner(words, flags) {
-  for (let i = 0; i < words.length; i++) {
-    const { raw, word, known = true } = words[i];
-    if (raw.startsWith("#") || word === "--") return false;
-    if (/^\d*(?:[<>]|&>)/.test(raw)) {
-      if (BARE_REDIRECT.test(raw)) i++;
+  for (const f of ghFlags(words, flags)) {
+    if (f.expands) return true;
+    if (f.flag === undefined) {
+      if (f.word.known === false && !(flags.operands && !/\x60|\$\(/.test(f.word.raw))) return true;
       continue;
     }
-    if (!known && !raw.startsWith("-")) {
-      if (flags.operands && !/\x60|\$\(/.test(raw)) continue;
-      return true;
-    }
-    if (word.startsWith("--")) {
-      const name = word.split("=")[0];
-      if (!known && /[$\x60]/.test(name)) return true;
-      if (flags.ownerLong.has(name)) return true;
-      if (!word.includes("=") && flags.valueLong.has(name)) i++;
-    } else if (/^-[^-]/.test(word)) {
-      for (let k = 1; k < word.length; k++) {
-        if (!known && /[$\x60]/.test(word[k])) return true;
-        if (flags.ownerShort.includes(word[k])) return true;
-        if (flags.valueShort.includes(word[k])) {
-          if (k === word.length - 1) i++;
-          break;
-        }
-      }
-    }
+    if (f.flag.startsWith("--") ? flags.ownerLong.has(f.flag) : flags.ownerShort.includes(f.flag[1])) return true;
+    // A value the shell may split into more words, any of them an owner flag
+    // (`-t $TITLE`, `TITLE='x --milestone 3.9'`; {@link splitsUnquoted}).
+    if (f.value && splitsUnquoted(f.value.word.raw)) return true;
   }
   return false;
 }
