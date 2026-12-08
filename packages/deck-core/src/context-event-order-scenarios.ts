@@ -1312,6 +1312,8 @@ async function provePiDelivery(
   // filters on the request event's shape fails here rather than skipping the
   // token checks, whose probes carry none either.
   const message = { probe: `delivery-${context}-${recording.messagesReceived.length}` };
+  // Taken before the emit, so an adapter that changes the object in place and hands it on is caught.
+  const sentJson = canonical(message);
   const from = recording.calls.length;
 
   harness.emit("sendToPlugin", context, { message });
@@ -1323,8 +1325,8 @@ async function provePiDelivery(
 
   const received = recording.messagesReceived.at(-1);
 
-  if (canonical(received) !== canonical(message)) {
-    throw new Error(`${rule}: expected the message ${JSON.stringify(message)} but saw ${JSON.stringify(received)}`);
+  if (canonical(received) !== sentJson) {
+    throw new Error(`${rule}: expected the message ${sentJson} but saw ${JSON.stringify(received)}`);
   }
 
   const receivedBy = recording.actions.findLast((entry) => entry.kind === "sendToPlugin")?.action.id;
@@ -1664,9 +1666,17 @@ async function expectDeliveredOnce(
   }
 
   const json = canonical(payload);
+  let outcome: SendOutcome = { state: "pending" };
   const send = (): void => {
     try {
-      action.sendToPropertyInspector(payload).catch(() => undefined);
+      action.sendToPropertyInspector(payload).then(
+        () => {
+          outcome = { state: "resolved" };
+        },
+        (error: unknown) => {
+          outcome = { state: "rejected", error };
+        },
+      );
     } catch (error) {
       throw new Error(`${rule}: ${what}'s sendToPropertyInspector threw (${String(error)})`, { cause: error });
     }
@@ -1696,6 +1706,16 @@ async function expectDeliveredOnce(
   if (canonical(payload) !== json) {
     throw new Error(
       `${rule}: the adapter changed the payload it was handed, from ${json} to ${JSON.stringify(payload)}`,
+    );
+  }
+
+  // Set by the callbacks above, which the compiler's narrowing cannot see. Read once the PI has been shown, so
+  // a send a host settles only then is not taken for a hung one.
+  const settled = outcome as SendOutcome;
+
+  if (settled.state !== "resolved") {
+    throw new Error(
+      `${rule}: ${json}, sent through ${what} (${order}), was delivered but its sendToPropertyInspector ${settled.state === "rejected" ? `rejected (${String(settled.error)})` : "did not resolve"}; it must resolve`,
     );
   }
 }

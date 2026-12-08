@@ -665,6 +665,20 @@ describe("the ordering contract suite against the reference adapters", () => {
       await expect(delivers().run(new Reorders().harness())).resolves.toBeUndefined();
     });
 
+    it("a send that delivers but then rejects", async () => {
+      class DeliversThenRejects extends OrderedReferenceAdapter {
+        protected override deliverToPi(context: string, payload: Readonly<Record<string, unknown>>): void {
+          super.deliverToPi(context, payload);
+
+          throw new Error("acknowledgement lost");
+        }
+      }
+
+      await expect(delivers().run(new DeliversThenRejects().harness())).rejects.toThrow(
+        /was delivered but its sendToPropertyInspector rejected \(Error: acknowledgement lost\); it must resolve/,
+      );
+    });
+
     it("a payload delivered alongside an altered copy", async () => {
       class AddsCopy extends OrderedReferenceAdapter {
         protected override deliverToPi(context: string, payload: Readonly<Record<string, unknown>>): void {
@@ -787,6 +801,31 @@ describe("the ordering contract suite against the reference adapters", () => {
         /a PI message reaches onSendToPlugin on a "routed" harness \(delivery check before a PI check\)/,
       );
     }
+  });
+
+  it("a reference that changes a PI message in place before handing it on fails the delivery check", async () => {
+    class Stamps extends OrderedReferenceAdapter {
+      protected override emit(
+        handler: IDeckActionHandler,
+        event: ContextEventOrderHostEvent,
+        context: string,
+        payload: ContextEventOrderPayload,
+      ): void {
+        const message = (payload as { message?: unknown }).message;
+
+        if (event === "sendToPlugin" && message !== null && typeof message === "object") {
+          (message as Record<string, unknown>).stamped = true;
+        }
+
+        super.emit(handler, event, context, payload);
+      }
+    }
+
+    const ordered = CONTEXT_EVENT_ORDER_SCENARIOS.find((s) => s.name.startsWith("a PI message waits"));
+
+    await expect(ordered?.run(new Stamps().harness())).rejects.toThrow(
+      /expected the message \{"probe":"delivery-ctx-delivery-0"\} but saw \{"probe":"delivery-ctx-delivery-0","stamped":true\}/,
+    );
   });
 
   it("the PI ordering scenario fails the unordered reference on the message that overtook the appear", async () => {
