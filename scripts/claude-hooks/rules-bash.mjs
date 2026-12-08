@@ -1499,7 +1499,9 @@ function gitArgs(tokens, { valueShort = "", attachedShort = "", valueLong = new 
       }
     } else res.operands.push(tokens[i]);
   }
-  if (res.operands.some((t) => !t.known)) res.unknown = true;
+  // An operand that may split or glob (`?-no-dry-run`, a file named like an
+  // option) may be any options at all (CodeRabbit CLI on PR #1946).
+  if (res.operands.some((t) => !t.known || t.splits)) res.unknown = true;
   return res;
 }
 
@@ -1518,8 +1520,12 @@ function expandsAt(s, known) {
  * Whether the typed word `raw` holds an expansion or a glob outside its quotes
  * (`$OPT`, `${X}`, `$( … )`, a backtick, `*`), which the shell may split into
  * several words or none ({@link gitArgs}' `splits`); `"$OPT"` stays one word.
+ * An array or positional expansion (`"${OPTS[@]}"`, `"$@"`, `"${@:2}"`,
+ * `"${!OPT@}"`) is one word per element quoted or not, so it splits wherever
+ * it stands outside single quotes (CodeRabbit CLI on PR #1946).
  */
 function splitsUnquoted(raw) {
+  if (/\$(?:@|\{(?:@|[^}]*(?:\[@\]|@\})))/.test(raw.replace(/'[^']*'/g, ""))) return true;
   return /[$\x60*?[]/.test(raw.replace(/"(?:[^"\\]|\\[\s\S])*"|'[^']*'|\\[\s\S]/g, ""));
 }
 

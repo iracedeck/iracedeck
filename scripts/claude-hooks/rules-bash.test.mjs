@@ -7605,6 +7605,15 @@ describe("every spelling of a verb, a subcommand or a flag reaches the guards th
       "git push --tags -n -o $(opts)",
       "git push --tags -n -o `opts`",
       "git push --tags -n -o x*",
+      // A quoted array or positional expansion is several words all the same
+      // (`OPTS=(x --no-dry-run)`), and an unquoted glob as an operand may be a
+      // file named like an option (CodeRabbit CLI on PR #1946).
+      `git push -n origin -o "\${OPTS[@]}" --tags`,
+      `git push -n origin -o "$@" --tags`,
+      `git push -n origin --push-option="\${@:2}" --tags`,
+      `git push -n origin -o "\${!OPT@}" --tags`,
+      "git push -n origin ?-no-dry-run --tags",
+      "git push -n origin --tags *",
     ])("%s is no dry run, and asks", (c) => expect(asks(c)).toMatch(/release/));
 
     it.each([
@@ -7620,6 +7629,9 @@ describe("every spelling of a verb, a subcommand or a flag reaches the guards th
       `git push -n --push-option "$OPT" origin --tags`,
       `git push -n -o "$(opts)" origin --tags`,
       `git push -n -o 'x*' origin --tags`,
+      `git push -n -o "\${OPTS[0]}" origin --tags`,
+      `git push -n -o "$*" origin --tags`,
+      `git push -n origin 'v*' --tags`,
     ])("%s is a dry run", (c) => passes(c));
 
     it.each([
@@ -7661,6 +7673,25 @@ describe("every spelling of a verb, a subcommand or a flag reaches the guards th
       `gh issue create -t 'x $T' --body x`,
       `n=$(gh issue create -t x) && gh issue edit $n --title "$T"`,
     ])("passes a create whose flag value is one quoted word: %s", (c) => passes(c));
+
+    // `"${ARGS[@]}"` is one word per element, quoted or not.
+    it.each([`gh issue create --title "\${ARGS[@]}" --body y`, `gh issue create -t "$@" --body y`])(
+      "refuses a create whose quoted flag value expands to several words: %s",
+      (c) => expect(deny(c)).toMatch(/milestone and assignee/),
+    );
+
+    // pflag takes `=` after a switch in a cluster as that switch's value, so
+    // the rest of the word is no further flags (CodeRabbit CLI on PR #1946).
+    it.each([
+      "gh issue create -t x -b y -w=false",
+      "gh issue create -t x -b y -w=am",
+      "gh issue create -t x -b y -ew=false",
+    ])("passes a create whose switch takes an attached value: %s", (c) => passes(c));
+
+    it.each(["gh issue create -t x -b y -we=false -a me", "gh issue create -t x -wa=me"])(
+      "still refuses an owner beside a switch with a value: %s",
+      (c) => expect(deny(c)).toMatch(/milestone and assignee/),
+    );
 
     // A quoted argument is never an assignment, wherever its `NAME=` falls: the
     // readers of the environment a command reaches read the text as it was

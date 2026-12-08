@@ -453,6 +453,8 @@ export function* ghFlags(words, flags) {
         const flag = `-${word[k]}`;
         if (!flags.valueShort.includes(word[k])) {
           yield { word: w, flag };
+          // pflag reads `=` after a switch as its value (`-w=false`), not more flags.
+          if (word[k + 1] === "=") break;
           continue;
         }
         // pflag drops one `=` ahead of a shorthand's attached value (`-R=o/r`).
