@@ -147,12 +147,14 @@ export function workItemEpic(parent) {
  * The target of the `git worktree add` at command position, read from the raw
  * text: `null` when there is no such command, `undefined` when it names no
  * target. Shared by the pre-hook rule and the post-hook's board move, so the
- * card that moves is always the tree the rule judged (#1321 review).
+ * card that moves is always the tree the rule judged (#1321 review). A path,
+ * so its words are read as typed (`typed`, #1877): `C:\repo\ir-5` keeps its
+ * backslashes, and {@link words} strips a quote that holds a word whole.
  */
 export function worktreeAddTarget(command) {
   const m = matchAt(command, GIT_WORKTREE_ADD);
   if (!m) return null;
-  const args = words(m[1]);
+  const args = words(m.typed[1]);
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "-b" || args[i] === "-B" || args[i] === "--reason") i++;
     else if (!args[i].startsWith("-")) return args[i];
@@ -205,9 +207,13 @@ const LAST_COMMAND = new RegExp(String.raw`(?:[^\n;&|()\x60]|${CLOBBER_BAR})*$`)
 const OWN_END = new RegExp(String.raw`[;&\n()\x60]|${BAR}`);
 /** A code-review invocation carrying `--fix`, its arguments read past a `>|` redirection (#1821). */
 const CODE_REVIEW_FIX = new RegExp(String.raw`code-review(?:[^\n|;&]|${CLOBBER_BAR})*--fix\b`);
-/** A `gh run list` with a `--commit`, its arguments read past a `>|` redirection (#1821). */
+/**
+ * A `gh run list` with a `--commit`, its arguments read past a `>|` redirection
+ * (#1821). Any run of blanks before the value: a quoted one is written as its
+ * token right-aligned, a pad ahead of it (#1877).
+ */
 const RUN_LIST_COMMIT = cmd(
-  new RegExp(String.raw`gh\s+run\s+list\b(?:[^|&;]|${CLOBBER_BAR})*--commit[= ]([0-9a-f]+)\b`),
+  new RegExp(String.raw`gh\s+run\s+list\b(?:[^|&;]|${CLOBBER_BAR})*--commit(?:=|\s+)([0-9a-f]+)\b`),
 );
 /** The pnpm commands whose exit code a pipe hides ({@link pipedPnpm}). */
 const PIPED_PNPM_RE = cmd(/pnpm\s+(?:run\s+)?(?:build|test|typecheck|lint|format)\b/);
@@ -491,13 +497,15 @@ export const rules = [
       const create = matchAt(c, cmd(/gh\s+pr\s+create\b/));
       if (!create) return null;
       // The flag is found in the masked text, after the create, so a `-t` inside
-      // a body is not it; its quoted value is then read from the raw text.
+      // a body is not it; its quoted value is then read from the raw text, where
+      // a word the view wrote as its token is that token (#1877): the masked
+      // text's `\s+` ends at the token, inside the raw word (`ad"` of `"bad"`).
       const flag = /\s(?:--title|-t)\s+/g;
       flag.lastIndex = create.index;
       const f = flag.exec(trustedMask(c));
       const value = /"([^"]*)"|'([^']*)'|(\S+)/y;
       value.lastIndex = f ? f.index + f[0].length : 0;
-      const title = f && value.exec(c);
+      const title = f && value.exec(argumentText(c));
       const t = title?.[1] ?? title?.[2] ?? title?.[3];
       if (t !== undefined && !TITLE_RE.test(t))
         return `PR title "${t}" must be \`<type>(<scope>): <description> (#<issue>)\` — it becomes the squash commit and drives the release notes (.claude/rules/build-and-commit.md).`;
@@ -672,7 +680,8 @@ export const rules = [
     test: (c, ctx) => {
       const m = matchAt(c, GIT_WORKTREE_REMOVE);
       if (!m) return null;
-      const target = words(m[1]).find((w) => !w.startsWith("-"));
+      // A path, read as typed (#1877): `C:\repo\ir-1` keeps its backslashes.
+      const target = words(m.typed[1]).find((w) => !w.startsWith("-"));
       if (!target) return null;
       const place = gitPlace(c, ctx.cwd, GIT_WORKTREE_REMOVE, ctx.shell);
       const resolved = resolveDir(place.dir, target, { shell: ctx.shell });

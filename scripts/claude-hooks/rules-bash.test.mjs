@@ -7266,6 +7266,76 @@ describe("every spelling of a verb, a subcommand or a flag reaches the guards th
     expect(firstMerge(`gh pr merge 7 "--squash"`).flags.has("--squash")).toBe(true);
   });
 
+  // A guard's group read inside a rewritten word is its token, as the plain
+  // spelling's is (#1877 review): the raw word kept its quotes, so a quoted
+  // package was "no workspace package", and a value read at the token's index
+  // was cut (`PR title "ad""`).
+  describe("a value read from a quoted word is the plain word's", () => {
+    const pkgs = ctx({
+      packages: () => ({
+        "@iracedeck/logger": { dir: "x", scripts: ["build", "test"] },
+        "@iracedeck/iracing-plugin-stream-deck": { dir: "y", scripts: ["build"] },
+      }),
+    });
+
+    it.each([`"@iracedeck/logger"`, `'@iracedeck/logger'`, `@iracedeck/"logger"`, `@iracedeck/logge\\r`])(
+      "pnpm --filter %s test passes as the plain spelling does",
+      (pkg) => {
+        passes("pnpm --filter @iracedeck/logger test", pkgs);
+        passes(`pnpm --filter ${pkg} test`, pkgs);
+        passes(`pnpm --filter ${pkg} "test"`, pkgs);
+      },
+    );
+
+    it.each([
+      [`pnpm --filter "@iracedeck/iracing-plugin-stream-deck" "link"`, /has no "link" script/],
+      [`pnpm --filter '@iracedeck/iracing-plugin-stream-deck' lint`, /has no "lint" script/],
+      [`pnpm --filter "@iracedeck/nope" build`, /No workspace package named @iracedeck\/nope\./],
+    ])("%s is judged as its plain spelling", (c, why) => {
+      expect(deny(c, pkgs)).toMatch(why);
+      same(c, c.replace(/["']/g, ""), pkgs);
+    });
+
+    it.each([`"bad"`, `'bad'`, `b"ad"`])("gh pr create --title %s names the title the shell reads", (title) => {
+      expect(deny(`gh pr create --title ${title}`)).toMatch(/^PR title "bad" must be/);
+      same(`gh pr create --title ${title}`, "gh pr create --title bad");
+      same(`gh pr create "--title" ${title}`, "gh pr create --title bad");
+    });
+
+    it.each([`"37de46c02"`, `'37de46c02'`, `37de4"6c02"`, `="37de46c02"`, `='37de46c02'`, `  37de46c02`])(
+      "gh run list --commit%s is a short sha as the plain spelling is",
+      (sha) => {
+        const spelled = `gh run list --commit${sha.startsWith("=") ? "" : " "}${sha}`;
+        same(spelled, "gh run list --commit 37de46c02");
+        same(`gh run list "--commit" ${sha.replace(/^=/, "")}`, "gh run list --commit 37de46c02");
+      },
+    );
+
+    it("a quoted full sha still passes", () => {
+      const full = "37de46c0260a574bfc71c166df09204c42392064";
+      passes(`gh run list --commit "${full}"`);
+      passes(`gh run list --commit='${full}'`);
+    });
+
+    // A path keeps the hook's own reading, as before #1877: an unquoted
+    // backslash is the Windows separator the agent typed, not bash's escape.
+    it("reads a typed path as typed, its backslashes kept", () => {
+      const p = String.raw`C:\repo\ir-5`;
+      expect(worktreeAddTarget(`git worktree add ${p} -b fix/5-x`)).toBe(p);
+      expect(worktreeAddTarget(`git "worktree" add "${p}" -b fix/5-x`)).toBe(p);
+      expect(matchAt(`git worktree remove ${p}`, GIT_WORKTREE_REMOVE).typed[1]).toBe(` ${p}`);
+      const at = (c) => gitCwd(c, MASTER, cmd(/git\s+status\b/));
+      expect(at(`cd ${p} && git status`)).toBe(at(`cd "${p}" && git status`));
+      expect(at(`cd ${p} && git status`)).not.toBe(at(`cd C:repoir-5 && git status`));
+      expect(at(`cd '../ir-5' && git status`)).toBe(tree("ir-5"));
+    });
+
+    it("names the Stream Deck CLI command as the plain spelling does", () => {
+      same(`streamdeck "link" x`, "streamdeck link x");
+      same(`streamdeck 'unlink' x`, "streamdeck unlink x");
+    });
+  });
+
   it("a mention of a quoted word is still no command", () => {
     for (const command of [
       `echo gh pr "merge" 5`,

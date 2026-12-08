@@ -3956,13 +3956,30 @@ describe("an argument word is read as the plain token its shell reads (#1877)", 
     expect(m?.shell).toBe("bash");
   });
 
-  it("widens a group cutting into a rewritten word to its raw text", () => {
-    const command = `git worktree add "../ir-5" -b x`;
-    const at = command.indexOf("../ir-5");
-    expect(lexer.rawSpan(command, at, at + "../ir-5".length)).toEqual([at - 1, at + "../ir-5".length + 1]);
-    expect(lexer.rawSpan(command, 0, 3)).toEqual([0, 3]);
-    expect(lexer.matchAt(command, cmd(/git\s+worktree\s+add\s+(\S+)/))[1]).toBe(`"../ir-5"`);
-    expect(lexer.argumentText(command)).toBe(`git worktree add   ../ir-5 -b x`);
+  // A group a rule reads from a rewritten word is the token the shell hands
+  // the program, as the plain spelling's group is (#1877 review): the raw
+  // word would carry its quotes into a comparison (`"@iracedeck/logger"` is
+  // no package), and a slice at the token's index would cut it (`ad"`).
+  it("reads a group inside a rewritten word as its token, and raw text elsewhere", () => {
+    const command = `git worktree add "../ir-5" -b "x y"`;
+    expect(lexer.argumentText(command)).toBe(`git worktree add   ../ir-5 -b "x y"`);
+    expect(lexer.matchAt(command, cmd(/git\s+worktree\s+add\s+(\S+)/))[1]).toBe("../ir-5");
+    expect(lexer.matchAt(command, cmd(/git\s+worktree\s+add\b(.*)$/))[1]).toBe(`   ../ir-5 -b "x y"`);
+    const filter = cmd(/pnpm\s+--filter\s+(@iracedeck\/[\w-]+)\s+(?:run\s+)?([\w:-]+)/);
+    for (const spelled of [`"@iracedeck/logger" "test"`, `'@iracedeck/logger' 'test'`, `@iracedeck/"logger" te"st"`]) {
+      const m = lexer.matchAt(`pnpm --filter ${spelled}`, filter);
+      expect([m[1], m[2]], spelled).toEqual(["@iracedeck/logger", "test"]);
+    }
+    expect("rawSpan" in lexer).toBe(false);
+  });
+
+  it("reads a quoted git option value as the value, never the option's whole word", () => {
+    for (const c of [`git --git-dir="../x" status`, `git --git-dir='../x' status`, `git "--git-dir=../x" status`])
+      expect(lexer.gitGlobals(c, 3).gitDir, c).toBe("../x");
+    expect(lexer.gitGlobals(`git -C "../ir-5" -c "core.worktree=x" status`, 3)).toMatchObject({
+      dirs: ["../ir-5"],
+      config: ["core.worktree"],
+    });
   });
 
   // Each word of each command spelled every way bash reads it: the command

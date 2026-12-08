@@ -120,6 +120,23 @@ describe("the post-hook's repository readers read every spelling of gh", () => {
     },
   );
 
+  // #1877: the mask writes a quoted plain word as its token right-aligned, so a
+  // value is read where the mask finds it, as that token, never cut mid-word.
+  it.each([
+    `-R "Other/Repo"`,
+    `-R 'Other/Repo'`,
+    `--repo "Other/Repo"`,
+    `-R="Other/Repo"`,
+    `--repo='Other/Repo'`,
+    `"-R" Other/Repo`,
+    `-R Other/"Repo"`,
+  ])("issueCreateRepos reads %s as the plain spelling", (flag) => {
+    const command = `gh issue create --title x ${flag} && gh "issue" create --title y ${flag}`;
+    expect(issueCreateRepos(command, trustedMask(command))).toEqual(["Other/Repo", "Other/Repo"]);
+    const fed = `bash -c 'gh issue create ${flag.replace(/'/g, '"')}'`;
+    expect(issueCreateRepos(fed, trustedMask(fed))).toEqual(["Other/Repo"]);
+  });
+
   it("assignedGhRepo reads the GH_REPO ahead of a merge spelled with a path", () => {
     const command = `GH_REPO=a/b "C:/Program Files/GitHub CLI/gh.exe" pr merge 7 --squash`;
     const text = trustedMask(command);

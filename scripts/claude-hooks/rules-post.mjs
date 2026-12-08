@@ -4,6 +4,7 @@
  * `post-edit.mjs` / `post-bash.mjs` execute them.
  */
 import {
+  argumentText,
   BAR,
   BOUNDARY_AMP,
   inNonPosixString,
@@ -333,11 +334,16 @@ export function mergeRepo(merge, envRepo) {
 export function issueCreateRepos(command, masked = command) {
   const typedRaw = String(command ?? "");
   const typedText = String(masked ?? "");
+  // The mask writes a quoted plain word as its token right-aligned (#1877), so
+  // a value the mask finds there is read as that token ({@link argumentText}):
+  // the raw text at its index is the word cut (`ther/Repo"` of `"Other/Repo"`).
+  const typedValues = typedText === typedRaw ? typedRaw : argumentText(typedRaw);
   return [...typedText.matchAll(/\bgh\s+issue\s+create\b/g)].map((m) => {
     const pipes = inNonPosixString(typedRaw, m.index);
     const joins = JOINING_SHELLS.has(stringShell(typedRaw, m.index));
     const close = (!joins && stringEnd(typedRaw, m.index)) || typedRaw.length;
     const raw = (pipes ? pipeReading(typedRaw) : typedRaw).slice(0, close);
+    const values = (pipes ? pipeReading(typedValues) : typedValues).slice(0, close);
     const text = (pipes ? pipeReading(typedText) : typedText).slice(0, close);
     const start = m.index + m[0].length;
     const stop = text.slice(start).search(CREATE_END);
@@ -345,7 +351,7 @@ export function issueCreateRepos(command, masked = command) {
     const own = withoutRedirections(text.slice(start, end));
     const flags = [...own.matchAll(/(?:^|\s)(?:-R|--repo)(?:=|\s+)?(?=\S)/g)];
     const named = flags.length
-      ? plainValueAt(raw, start + flags.at(-1).index + flags.at(-1)[0].length)
+      ? plainValueAt(values, start + flags.at(-1).index + flags.at(-1)[0].length)
       : assignedGhRepo(raw.slice(0, m.index), text.slice(0, m.index));
     return named == null ? named : normalizeRepo(named);
   });

@@ -4398,13 +4398,12 @@ export function view(command) {
     // The words after each program word that the shell reads as a plain token
     // other than their text, written as that token (#1877, {@link plainArguments}).
     const args = plainArguments(command, masked, out, fed, found);
-    const argSpans = spansOf(args, command.length);
     view.last = command;
     view.out = {
       text: rewriteAll(out.text, args),
       flat: rewriteAll(out.flat, args),
       args: args.map(([s, e]) => [s, e]),
-      argSpans,
+      argSpans: spansOf(args, command.length),
       argumentText: rewriteAll(command, args),
       trusted: fed.length === 0,
       sure,
@@ -4509,9 +4508,22 @@ function rewriteAll(text, edits) {
 }
 
 /**
+ * The raw `command` with each argument word the view rewrote written as its
+ * token, right-aligned at the same length (#1877): what a rule reads where it
+ * reads the raw text at the view's indices, so `git "push" --tags` is a tag
+ * push, `gh issue create "--milestone" x` names a milestone, and a group or a
+ * value read inside such a word is the token the shell hands the program
+ * ({@link matchesAt}, {@link gitGlobals}, which decodes a value as bash
+ * does), never the word cut at the token's index (`ad"` of `"bad"`) or whole
+ * with its quotes; a reader of a path takes the typed word instead ({@link
+ * widen}). Every other character, a quote kept, is the raw text's.
+ */
+export const argumentText = (command) => view(command).argumentText;
+
+/**
  * For each index of a text of length `n` inside one of the spans `edits`,
  * where that span starts and ends (`start`, `end`, `-1` elsewhere); `null`
- * for no span (#1877, {@link rawSpan}).
+ * for no span ({@link widen}).
  */
 function spansOf(edits, n) {
   if (!edits.length) return null;
@@ -4525,27 +4537,14 @@ function spansOf(edits, n) {
 }
 
 /**
- * `[a, b)` of the view of `command`, widened to the raw text of each argument
- * word the view rewrote that it cuts into (#1877): the token is right-aligned
- * in its word's span, so a group read at its index would slice the raw word
- * from its middle (`./ir-5"` of `"../ir-5"`). A group starting in such a
- * word starts where its raw text does, and one ending in it ends where its raw
- * text does, so a rule reads the raw word whole, quotes and all, as it did
- * before the view showed the token.
+ * `[a, b)` of the view `v`, widened to the typed text of each argument word
+ * the view rewrote that it cuts into (#1877): the token is right-aligned in
+ * its word's span, so a group read at its index would cut the typed word
+ * (`./ir-5"` of `"../ir-5"`). For a reader of a path, which keeps an
+ * unquoted backslash as the Windows separator the agent typed rather than
+ * the escape bash reads (`C:\repo\ir-1`), and strips simple quotes itself
+ * ({@link words}, `argIn`): the typed groups of {@link matchesAt}.
  */
-export function rawSpan(command, a, b) {
-  return widen(view(command), a, b);
-}
-
-/**
- * The raw `command` with each argument word the view rewrote written as its
- * token, right-aligned at the same length (#1877): for a rule that reads the
- * raw text rather than the view's, a quote kept, so `git "push" --tags` is a
- * tag push and `gh issue create "--milestone" x` names a milestone there too.
- */
-export const argumentText = (command) => view(command).argumentText;
-
-/** {@link rawSpan} over a view. */
 function widen(v, a, b) {
   const spans = v.argSpans;
   if (!spans || a >= b) return [a, b];
@@ -5686,7 +5685,14 @@ const COMMAND_END = /[()\x60]|(?<![<>])&(?!>)/;
  * Every match of `re` in the trusted-masked text, with its capture groups read
  * from the RAW command at the same indices: the mask decides WHERE a command
  * is, the raw text says what its arguments are (a quoted path stays readable).
- * Each result is the array of raw groups, with `index` set, in the order the
+ * An argument word the view wrote as its plain token (#1877) is read as that
+ * token, right-aligned as the view has it ({@link argumentText}): the shell
+ * hands `"@iracedeck/logger"` to pnpm as `@iracedeck/logger`, so a group is
+ * what the plain spelling's would be. A rule that reads a path takes `typed`
+ * instead, the same groups with each such word whole as typed ({@link widen}):
+ * a path keeps an unquoted backslash as the Windows separator the agent
+ * typed, where bash's escape would make `C:\repo\ir-1` `C:repoir-1`. Each
+ * result is the array of raw groups, with `index` set, in the order the
  * command runs them.
  *
  * For a {@link cmd} regex the matches are the anchored ones — a command after
@@ -6023,9 +6029,12 @@ function innerStart(text, m, re, known = () => false) {
 
 /** A {@link matchesAt} result: the groups read from the raw command, with the match's facts. */
 function rawMatch(command, { at, indices, kind, program, occurrence, decoded, sep, before, shell }) {
-  // A group cutting into an argument word the view rewrote reads its raw text whole (#1877).
+  // A group in an argument word the view rewrote reads the token its shell
+  // hands the program, as the plain spelling's group does; `typed` reads such
+  // a word whole as typed, for a reader of a path (#1877, {@link widen}).
   const v = view(command);
-  const raw = indices.map((r) => r && command.slice(...widen(v, r[0], r[1])));
+  const raw = indices.map((r) => r && v.argumentText.slice(r[0], r[1]));
+  raw.typed = indices.map((r) => r && command.slice(...widen(v, r[0], r[1])));
   raw.index = at;
   raw.program = program;
   raw.occurrence = occurrence;
@@ -6251,15 +6260,22 @@ export function resolveDir(base, dir, { shell = BASH, platform = process.platfor
   return flavour.resolve(base, drive ? `${drive[1].toUpperCase()}:${dir.slice(drive[0].length) || "/"}` : dir);
 }
 
-/** The argument `re` (a {@link QUOTED_ARG} regex) finds in `text[a, b)`, read from the raw `command`. */
+/**
+ * The directory `re` (a {@link QUOTED_ARG} regex) finds in `text[a, b)`, read
+ * from the raw `command`. A word the view wrote as its token (#1877) is read
+ * whole as typed ({@link widen}), as the mask's `"___"` once let a quoted one
+ * be: its text between the quotes when the quotes hold it all, and otherwise
+ * the word, an unquoted backslash kept as the Windows separator it is typed as.
+ */
 function argIn(command, text, a, b, re) {
   const m = re.exec(text.slice(a, b));
   const at = m?.indices[2] ?? m?.indices[3] ?? m?.indices[4];
   if (!at) return at;
-  // An argument the view wrote as its token (#1877) is that token, as a
-  // quoted one is its text between the quotes.
-  const [s, e] = rawSpan(command, a + at[0], a + at[1]);
-  return s < a + at[0] ? text.slice(a + at[0], a + at[1]) : command.slice(s, e);
+  const [s, e] = widen(view(command), a + at[0], a + at[1]);
+  const word = command.slice(s, e);
+  if (s === a + at[0]) return word;
+  const quoted = /^(?:"([^"]*)"|'([^']*)')$/.exec(word);
+  return quoted ? (quoted[1] ?? quoted[2]) : word;
 }
 
 /**
@@ -6480,6 +6496,9 @@ export function gitPlaceAt(command, start, base, shell = BASH, end = command.len
  */
 export function gitGlobals(command, from) {
   const text = trustedMask(command);
+  // A value in a word the view wrote as its token (#1877) is read as that token:
+  // `--git-dir="../x"` is `../x`, never the whole word.
+  const args = view(command).argumentText;
   const option = new RegExp(String.raw`\s+${GIT_OPTION}`, "yd");
   const out = { dirs: [], gitDir: undefined, workTree: undefined, config: [], dirUnknown: false };
   option.lastIndex = from;
@@ -6487,7 +6506,7 @@ export function gitGlobals(command, from) {
     const name = m[1] ?? m[3];
     const at = m.indices[2] ?? m.indices[4];
     if (!name || !at) continue;
-    const raw = command.slice(...rawSpan(command, at[0], at[1]));
+    const raw = args.slice(at[0], at[1]);
     const chars = decodeWord(raw);
     const value = chars.some((x) => x.live) ? raw.replace(/["']/g, "") : chars.map((x) => x.c).join("");
     if (name === "-C") {
