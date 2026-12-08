@@ -49,13 +49,27 @@ export interface EffectiveSettingsMessage {
   values: Record<string, string | number | boolean>;
 }
 
-/** A non-null, non-array object whose prototype is `Object.prototype` or `null`: what `JSON.parse` makes of `{…}`. */
-function isPlainObject(value: unknown): value is Record<string, unknown> {
+/**
+ * Whether `value` is a plain object: not `null`, not an array, and with
+ * `Object.prototype` or `null` as its prototype, which is what `JSON.parse`
+ * makes of a `{…}`. A `Map`, a `Date` or a class instance is not one. Never
+ * throws: a proxy whose `getPrototypeOf` trap throws is no plain object.
+ *
+ * The one test of a JSON object payload on both sides of the Property
+ * Inspector channel (#1864): these readers, and deck-core's
+ * `isPropertyInspectorMessage`, which every adapter asks before delivering a
+ * PI's `sendToPlugin`.
+ */
+export function isPlainJsonObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
 
-  const prototype: unknown = Object.getPrototypeOf(value);
+  try {
+    const prototype: unknown = Object.getPrototypeOf(value);
 
-  return prototype === Object.prototype || prototype === null;
+    return prototype === Object.prototype || prototype === null;
+  } catch {
+    return false;
+  }
 }
 
 /** A value `values` may carry: a string, a finite number or a boolean. */
@@ -74,7 +88,7 @@ function isEffectiveValue(value: unknown): value is string | number | boolean {
 export function isEffectiveSettingsRequest(message: unknown): message is EffectiveSettingsRequest {
   try {
     return (
-      isPlainObject(message) &&
+      isPlainJsonObject(message) &&
       message.event === EFFECTIVE_SETTINGS_REQUEST_EVENT &&
       message.version === EFFECTIVE_SETTINGS_VERSION
     );
@@ -92,13 +106,13 @@ export function isEffectiveSettingsRequest(message: unknown): message is Effecti
  */
 export function parseEffectiveSettingsMessage(payload: unknown): Record<string, string | number | boolean> | null {
   try {
-    if (!isPlainObject(payload)) return null;
+    if (!isPlainJsonObject(payload)) return null;
 
     if (payload.event !== EFFECTIVE_SETTINGS_EVENT || payload.version !== EFFECTIVE_SETTINGS_VERSION) return null;
 
     const values = payload.values;
 
-    if (!isPlainObject(values)) return null;
+    if (!isPlainJsonObject(values)) return null;
 
     // `Object.fromEntries` defines each key as an own property, so a `__proto__`
     // path stays a path rather than reaching the prototype.

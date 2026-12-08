@@ -42,6 +42,7 @@ export {
   type EffectiveSettingsMessage,
   type EffectiveSettingsRequest,
   isEffectiveSettingsRequest,
+  isPlainJsonObject,
   parseEffectiveSettingsMessage,
 } from "./effective-settings.js";
 

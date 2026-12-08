@@ -5,6 +5,7 @@ import {
   EFFECTIVE_SETTINGS_REQUEST_EVENT,
   EFFECTIVE_SETTINGS_VERSION,
   isEffectiveSettingsRequest,
+  isPlainJsonObject,
   parseEffectiveSettingsMessage,
 } from "./effective-settings.js";
 
@@ -23,6 +24,40 @@ describe("the effective-settings vocabulary (#1864)", () => {
     expect(EFFECTIVE_SETTINGS_REQUEST_EVENT).toBe("effectiveSettingsRequest");
     expect(EFFECTIVE_SETTINGS_EVENT).toBe("effectiveSettings");
     expect(EFFECTIVE_SETTINGS_VERSION).toBe(1);
+  });
+});
+
+describe("isPlainJsonObject (#1864)", () => {
+  it("accepts a plain object, one parsed from JSON and one with a null prototype", () => {
+    expect(isPlainJsonObject({})).toBe(true);
+    expect(isPlainJsonObject({ event: "effectiveSettingsRequest", version: 1 })).toBe(true);
+    expect(isPlainJsonObject(JSON.parse('{"event":"openSettings"}'))).toBe(true);
+    expect(isPlainJsonObject(Object.create(null))).toBe(true);
+  });
+
+  it("refuses every value that is not a plain object", () => {
+    for (const value of [null, undefined, "openSettings", 0, 1, true, [], [{ event: "x" }], () => undefined]) {
+      expect(isPlainJsonObject(value), String(value)).toBe(false);
+    }
+
+    expect(isPlainJsonObject(new Map())).toBe(false);
+    expect(isPlainJsonObject(new Date())).toBe(false);
+    expect(isPlainJsonObject(new (class Message {})())).toBe(false);
+    expect(isPlainJsonObject(Object.create({ inherited: true }))).toBe(false);
+  });
+
+  it("refuses, without throwing, a proxy whose prototype read throws", () => {
+    const hostile = new Proxy(
+      {},
+      {
+        getPrototypeOf(): never {
+          throw new Error("boom");
+        },
+      },
+    );
+
+    expect(() => isPlainJsonObject(hostile)).not.toThrow();
+    expect(isPlainJsonObject(hostile)).toBe(false);
   });
 });
 

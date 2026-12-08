@@ -5,8 +5,13 @@
  * drops any other (an array, a string, `null`), so every adapter asks this one
  * predicate rather than each writing its own.
  *
+ * The test itself is `@iracedeck/app-constants`' `isPlainJsonObject`, which the
+ * effective-settings readers on both sides of the channel use too, so the
+ * adapters and those readers cannot disagree on what a plain object is.
+ *
  * Design: docs/superpowers/specs/2026-11-30-issue-1864-plugin-to-pi-channel.md (decision 2).
  */
+import { isPlainJsonObject } from "@iracedeck/app-constants";
 
 /**
  * Whether `payload` is a plain object: not `null`, not an array, and with
@@ -14,14 +19,5 @@
  * makes of a `{…}`. Never throws.
  */
 export function isPropertyInspectorMessage(payload: unknown): payload is Record<string, unknown> {
-  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) return false;
-
-  try {
-    const prototype: unknown = Object.getPrototypeOf(payload);
-
-    return prototype === Object.prototype || prototype === null;
-  } catch {
-    // A proxy whose `getPrototypeOf` trap throws is no plain object.
-    return false;
-  }
+  return isPlainJsonObject(payload);
 }
