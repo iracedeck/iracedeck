@@ -7721,9 +7721,13 @@ describe("every spelling of a verb, a subcommand or a flag reaches the guards th
       "gh issue create -t x -b y -ew=false",
     ])("passes a create whose switch takes an attached value: %s", (c) => passes(c));
 
-    it.each(["gh issue create -t x -b y -we=false -a me", "gh issue create -t x -wa=me"])(
-      "still refuses an owner beside a switch with a value: %s",
-      (c) => expect(deny(c)).toMatch(/milestone and assignee/),
+    it.each([
+      "gh issue create -t x -b y -we=false -a me",
+      "gh issue create -t x -wa=me",
+      // A switch's attached value that splits may carry an owner flag (CodeRabbit on PR #1946).
+      "V='false --milestone 3'; gh issue create -t x -b y -w=$V",
+    ])("still refuses an owner beside a switch with a value: %s", (c) =>
+      expect(deny(c)).toMatch(/milestone and assignee/),
     );
 
     // A quoted argument is never an assignment, wherever its `NAME=` falls: the

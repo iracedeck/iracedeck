@@ -163,6 +163,9 @@ describe("the post-hook's repository readers read every spelling of gh", () => {
     // A comment is no flag (CodeRabbit CLI on PR #1946).
     [`gh issue create --title x # -R o/r`, [undefined]],
     [`gh issue create --title "a #b" -R o/r`, ["o/r"]],
+    // A value read at the wrong quoting level is no repository (CodeRabbit on PR #1946).
+    [String.raw`bash -c "gh issue create --title x -R \"iracedeck/iracedeck\""`, [null]],
+    [`bash -c 'gh issue create --title x -R "o/r"'`, ["o/r"]],
   ])("issueCreateRepos reads the repository of %s from a flag position only", (command, repos) =>
     expect(issueCreateRepos(command, trustedMask(command))).toEqual(repos),
   );

@@ -376,8 +376,11 @@ export function issueCreateRepos(command, masked = command) {
     let repo;
     for (const f of ghFlags(words, CREATE_FLAGS))
       if ((f.flag === "-R" || f.flag === "--repo") && f.value && f.value.text !== "") repo = f.value;
+    // A repository holds no quote or backslash: one left in its value was read
+    // at the wrong quoting level (an escaped `\"o/r\"` inside `bash -c "…"`), so
+    // it is unreadable, as an expanding one is (PR #1946).
     const named = repo
-      ? repo.word.known
+      ? repo.word.known && !/["'\\]/.test(repo.text)
         ? repo.text
         : null
       : assignedGhRepo(raw.slice(0, m.index), env.slice(0, m.index));
@@ -417,7 +420,8 @@ export const CREATE_FLAGS = {
  * read as gh's flag parser (pflag) reads them with that command's `flags`
  * (#1877, PR #1946), one entry per flag or other word, in order:
  * - `{ word, flag }` for a switch, `flag` its name (`--web`, `-w`; a short
- *   cluster gives one per letter);
+ *   cluster gives one per letter), with `value` too when a `=` follows it in
+ *   its cluster (`-w=false`), which ends the cluster;
  * - `{ word, flag, value }` for a flag that takes a value, `value` being
  *   `{ word, text }`: the word that holds it (the flag's own when it is
  *   attached, `--title=x`, `-tx`, `-R=o/r`, else the next word, whatever it
@@ -452,9 +456,14 @@ export function* ghFlags(words, flags) {
         }
         const flag = `-${word[k]}`;
         if (!flags.valueShort.includes(word[k])) {
+          // pflag reads `=` after a switch as its value (`-w=false`), not more
+          // flags; the value is yielded, since one that splits (`-w=$V`) may
+          // still carry an owner flag (PR #1946).
+          if (word[k + 1] === "=") {
+            yield { word: w, flag, value: { word: w, text: word.slice(k + 2) } };
+            break;
+          }
           yield { word: w, flag };
-          // pflag reads `=` after a switch as its value (`-w=false`), not more flags.
-          if (word[k + 1] === "=") break;
           continue;
         }
         // pflag drops one `=` ahead of a shorthand's attached value (`-R=o/r`).
