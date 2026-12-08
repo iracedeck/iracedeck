@@ -61,6 +61,7 @@ import {
   respelledPrograms,
   runnerSpec,
   segmentTokens,
+  splitsUnquoted,
   stringBounds,
   stringEnd,
   takeDecodedHits,
@@ -1514,19 +1515,6 @@ function gitArgs(tokens, { valueShort = "", attachedShort = "", valueLong = new 
  */
 function expandsAt(s, known) {
   return (!known && /[$\x60]/.test(s)) || /[*?[]/.test(s);
-}
-
-/**
- * Whether the typed word `raw` holds an expansion or a glob outside its quotes
- * (`$OPT`, `${X}`, `$( … )`, a backtick, `*`), which the shell may split into
- * several words or none ({@link gitArgs}' `splits`); `"$OPT"` stays one word.
- * An array or positional expansion (`"${OPTS[@]}"`, `"$@"`, `"${@:2}"`,
- * `"${!OPT@}"`) is one word per element quoted or not, so it splits wherever
- * it stands outside single quotes (CodeRabbit CLI on PR #1946).
- */
-function splitsUnquoted(raw) {
-  if (/\$(?:@|\{(?:@|[^}]*(?:\[@\]|@\})))/.test(raw.replace(/'[^']*'/g, ""))) return true;
-  return /[$\x60*?[]/.test(raw.replace(/"(?:[^"\\]|\\[\s\S])*"|'[^']*'|\\[\s\S]/g, ""));
 }
 
 /**

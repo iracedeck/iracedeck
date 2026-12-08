@@ -7672,6 +7672,10 @@ describe("every spelling of a verb, a subcommand or a flag reaches the guards th
       `gh issue create -t"$T" --body "$(cat body.md)"`,
       `gh issue create -t 'x $T' --body x`,
       `n=$(gh issue create -t x) && gh issue edit $n --title "$T"`,
+      // A quote inside the substitution is the substitution's own, so its
+      // text is no unquoted expansion (CodeRabbit CLI on PR #1946).
+      'gh issue create --title x --body "$(cat <<\'EOF\'\nSee "run `pnpm test`" for details\nEOF\n)"',
+      'gh issue create --title x --body "$(cat <<\'EOF\'\nIt\'s "a *b* [c]" and "$HOME"\nEOF\n)"',
     ])("passes a create whose flag value is one quoted word: %s", (c) => passes(c));
 
     // `"${ARGS[@]}"` is one word per element, quoted or not.

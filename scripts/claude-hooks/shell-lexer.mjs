@@ -5061,6 +5061,54 @@ export function argumentWordPairs(text, spans = text) {
   });
 }
 
+/**
+ * Whether the typed word `raw` may become several words or none when bash
+ * expands it (PR #1946): an expansion or a glob outside its quotes (`$OPT`,
+ * `${X}`, `$( … )`, a backtick, `*`, `?`, `[`), or an array or positional
+ * expansion inside double quotes (`"${OPTS[@]}"`, `"$@"`, `"${@:2}"`,
+ * `"${!OPT@}"`), which is one word per element quoted or not; `"$OPT"` and
+ * `"$*"` stay one word. The word is walked piece by piece as bash reads it
+ * ({@link pieceEnd}) over its {@link maskInert} mask, which blanks a quoted
+ * heredoc's body, so a quote inside a substitution inside double quotes
+ * (`"$(cat <<'EOF' … It's "run `x`" … )"`) is the substitution's own, where a
+ * flat regex paired it with the outer quotes and read the text between as
+ * unquoted. A word the lexer is unsure of, or a quote that never closes,
+ * counts as splitting.
+ */
+export function splitsUnquoted(raw) {
+  const { masked: m, sure } = maskInert(raw);
+  if (!sure) return true;
+  for (let i = 0; i < raw.length;) {
+    const c = raw[i];
+    const e = pieceEnd(m, i);
+    if (e < 0) return true;
+    if (c === '"') {
+      if (quotedSplits(raw, m, i + 1, e - 1)) return true;
+    } else if (c !== "'" && c !== "\\" && !(c === "$" && raw[i + 1] === "'") && /[$\x60*?[]/.test(c)) return true;
+    i = e;
+  }
+  return false;
+}
+
+/** An array or positional expansion at the start of the text: `$@`, `${@…}`, `${name[@]…}`, `${!prefix@}`. */
+const ARRAY_EXPANSION = /^\$(?:@|\{(?:@|[^}]*\[@\]|!\w*@\}))/;
+
+/**
+ * Whether the double-quoted text `[from, to)` of `t` holds an {@link
+ * ARRAY_EXPANSION} of its own, the substitutions in it skipped whole, their
+ * ends read on `m`, its mask: what runs inside a `$( … )` or a backtick is
+ * that command's.
+ */
+function quotedSplits(t, m, from, to) {
+  for (let k = from; k < to; k++) {
+    if (t[k] === "\\") k++;
+    else if (t[k] === "$" && ARRAY_EXPANSION.test(t.slice(k, to))) return true;
+    else if (t[k] === "$" && t[k + 1] === "(") k = closeAt(m, k + 2, "(") - 1;
+    else if (t[k] === "\x60") k = tickEnd(m, k) - 1;
+  }
+  return false;
+}
+
 /** A word starting at `at` in raw text, found without the lexer: quotes, escapes and simple substitutions kept whole. */
 const CRUDE_WORD =
   /(?:"(?:[^"\\]|\\[\s\S])*"|'[^']*'|\\[\s\S]|\$\((?:[^()]|\([^()]*\))*\)|\$\{[^}]*\}|\x60[^\x60]*\x60|[^\s;&|()<>"'\\\x60])+/y;

@@ -4021,3 +4021,36 @@ describe("an argument word is read as the plain token its shell reads (#1877)", 
     },
   );
 });
+
+describe("splitsUnquoted reads a word's quotes as bash does (PR #1946)", () => {
+  it.each([
+    "$OPT",
+    "${OPT}",
+    "$(opts)",
+    "`opts`",
+    "x*",
+    "?-no-dry-run",
+    "a[b]",
+    'a"b"$C',
+    '"${OPTS[@]}"',
+    '"$@"',
+    '"${@:2}"',
+    '"${!OPT@}"',
+    '"x ${A[@]:1} y"',
+    '"never closes',
+  ])("%s may split", (w) => expect(lexer.splitsUnquoted(w)).toBe(true));
+
+  it.each([
+    "plain",
+    '"$OPT"',
+    '"$(echo x --milestone 3.9)"',
+    "'$@ *'",
+    "$'a*'",
+    String.raw`\*`,
+    String.raw`"a\"$b"`,
+    '"${OPTS[0]}"',
+    '"$*"',
+    '"$(cat <<\'EOF\'\nSee "run `pnpm test`" for details\nEOF\n)"',
+    '"$(cat <<\'EOF\'\nIt\'s "a *b* [c]" and "$HOME"\nEOF\n)"',
+  ])("%s is one word", (w) => expect(lexer.splitsUnquoted(w)).toBe(false));
+});
