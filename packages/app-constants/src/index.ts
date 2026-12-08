@@ -34,6 +34,17 @@ export {
   type UnitSystem,
 } from "./display-units.js";
 
+// The effective-settings messages between an action and its Property Inspector (issue #1864)
+export {
+  EFFECTIVE_SETTINGS_EVENT,
+  EFFECTIVE_SETTINGS_REQUEST_EVENT,
+  EFFECTIVE_SETTINGS_VERSION,
+  type EffectiveSettingsMessage,
+  type EffectiveSettingsRequest,
+  isEffectiveSettingsRequest,
+  parseEffectiveSettingsMessage,
+} from "./effective-settings.js";
+
 // Focus iRacing Window mode (issue #977)
 export {
   DEFAULT_FOCUS_IRACING_MODE,
