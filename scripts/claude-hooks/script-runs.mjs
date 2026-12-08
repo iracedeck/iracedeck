@@ -953,7 +953,12 @@ function deckReach(c, cwd, ctx, shell, trail, lostDir = false) {
     const shape = m.decoded === undefined ? null : shapeAt(STREAMDECK_CLI, m.decoded);
     if (m.decoded !== undefined && !shape) continue;
     // The match starts at the operator ahead of the command (`&& streamdeck link`).
-    const text = (shape ? shape[0] : m[0]).replace(/^[\s|;&()`]+/, "").trim();
+    // A quoted verb is read as its token right-aligned, a pad ahead of it
+    // (`streamdeck "link"`, #1877): named as the plain spelling names it.
+    const text = (shape ? shape[0] : m[0])
+      .replace(/^[\s|;&()`]+/, "")
+      .trim()
+      .replace(/\s+/g, " ");
     const kind = STREAMDECK_KIND[text.split(/\s+/).pop()];
     finding(`\`${text}\` ${FINDING_KINDS[kind]}`, kind, again(at, via));
     if (shape) excuseDecodedHit(c, STREAMDECK_CLI, m.occurrence);

@@ -120,6 +120,69 @@ describe("the post-hook's repository readers read every spelling of gh", () => {
     },
   );
 
+  // #1877: the mask writes a quoted plain word as its token right-aligned, so a
+  // value is read where the mask finds it, as that token, never cut mid-word.
+  it.each([
+    `-R "Other/Repo"`,
+    `-R 'Other/Repo'`,
+    `--repo "Other/Repo"`,
+    `-R="Other/Repo"`,
+    `--repo='Other/Repo'`,
+    `"-R" Other/Repo`,
+    `-R Other/"Repo"`,
+  ])("issueCreateRepos reads %s as the plain spelling", (flag) => {
+    const command = `gh issue create --title x ${flag} && gh "issue" create --title y ${flag}`;
+    expect(issueCreateRepos(command, trustedMask(command))).toEqual(["Other/Repo", "Other/Repo"]);
+    const fed = `bash -c 'gh issue create ${flag.replace(/'/g, '"')}'`;
+    expect(issueCreateRepos(fed, trustedMask(fed))).toEqual(["Other/Repo"]);
+  });
+
+  // `-R` / `--repo` is read only where gh reads a flag: another flag's value
+  // (`--title "-R"`, `--body "--repo=o/r"`) names no repository, quoted or not
+  // (CodeRabbit on PR #1946).
+  it.each([
+    [`gh issue create --title "-R" --body x`, [undefined]],
+    [`gh issue create --title '-R' --body x`, [undefined]],
+    [`gh issue create --title -R --body x`, [undefined]],
+    [`gh issue create -t "-R" -b x`, [undefined]],
+    [`gh issue create --title "-Rfoo" --body x`, [undefined]],
+    [`gh issue create --title "--repo" --body x`, [undefined]],
+    [`gh issue create --body "--repo=o/r" --title x`, [undefined]],
+    [`gh issue create -t-R -b x`, [undefined]],
+    [`gh issue create --title "fix -R flag" --body x`, [undefined]],
+    [`gh issue create --title x --body x -R iracedeck/iracedeck`, ["iracedeck/iracedeck"]],
+    [`gh issue create --title "-R" -R o/r`, ["o/r"]],
+    [`gh issue create -R o/r --title x`, ["o/r"]],
+    [`gh issue create --repo=o/r --title x`, ["o/r"]],
+    [`gh issue create -R=o/r --title x`, ["o/r"]],
+    [`gh issue create -Ro/r --title x`, ["o/r"]],
+    [`gh issue create -wR o/r`, ["o/r"]],
+    [`gh issue create "--repo=o/r" --title x`, ["o/r"]],
+    [`gh issue create -R "$REPO" --title x`, [null]],
+    [`gh issue create --title x -- -R o/r`, [undefined]],
+    // A comment is no flag (CodeRabbit CLI on PR #1946).
+    [`gh issue create --title x # -R o/r`, [undefined]],
+    [`gh issue create --title "a #b" -R o/r`, ["o/r"]],
+    // A value read at the wrong quoting level is no repository (CodeRabbit on PR #1946).
+    [String.raw`bash -c "gh issue create --title x -R \"iracedeck/iracedeck\""`, [null]],
+    [`bash -c 'gh issue create --title x -R "o/r"'`, ["o/r"]],
+  ])("issueCreateRepos reads the repository of %s from a flag position only", (command, repos) =>
+    expect(issueCreateRepos(command, trustedMask(command))).toEqual(repos),
+  );
+
+  // A quoted argument is never an assignment, wherever its `NAME=` falls, so
+  // the rewrite that writes it as its token must not make it one (CodeRabbit
+  // CLI on #1877).
+  it.each([
+    [`echo "note:GH_REPO=o/r"; gh issue create --web`, [undefined]],
+    [`timeout "5:GH_REPO=o/r" gh issue create --web`, [undefined]],
+    [`timeout '5:GH_REPO=o/r' gh issue create --web`, [undefined]],
+    [`export GH_REPO=o/r; gh issue create --web`, ["o/r"]],
+    [`GH_REPO=o/r gh issue create --web`, ["o/r"]],
+  ])("issueCreateRepos reads the GH_REPO of %s as an assignment only", (command, repos) =>
+    expect(issueCreateRepos(command, trustedMask(command))).toEqual(repos),
+  );
+
   it("assignedGhRepo reads the GH_REPO ahead of a merge spelled with a path", () => {
     const command = `GH_REPO=a/b "C:/Program Files/GitHub CLI/gh.exe" pr merge 7 --squash`;
     const text = trustedMask(command);

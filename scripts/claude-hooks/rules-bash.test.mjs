@@ -3189,9 +3189,12 @@ describe("the mask fails closed (#1321 review)", () => {
       for (const command of [
         `gh pr merge 7 --squash --match-head-commit ${head} --body="Merges the gate fix.\n--admin is not needed for this one."`,
         `gh pr merge 7 --squash --match-head-commit ${head} --body "Fixes the \\"gate\\";\n--admin is not used here"`,
-        `gh pr merge 7 --squash --match-head-commit ${head} "--admin"`,
       ])
         expect(deny(command, unpure), command).toMatch(/no CodeRabbit review at head/);
+      // A quoted `--admin` is the flag gh reads, judged as the plain one is (#1877).
+      expect(asks(`gh pr merge 7 --squash --match-head-commit ${head} "--admin"`, unpure)).toBe(
+        asks(`gh pr merge 7 --squash --match-head-commit ${head} --admin`, unpure),
+      );
       // A pin only in the body is no pin: the gate reads the merge's own flags.
       expect(deny(`gh pr merge 7 --squash --body="x\n--match-head-commit ${head}"`, c)).toMatch(/not pinned/);
     });
@@ -5045,7 +5048,20 @@ describe("a carried merge or tag push behind a quoted lead value (#1646)", () =>
   // The level-1 string's own words are read as its shell reads them: a cmd.exe
   // join a raw-argument rule would read mis-sliced is refused (#1646).
   it("refuses what a raw-argument rule would pass on mis-sliced arguments", () =>
-    expect(deny(`cmd /c "gh issue" create --title x`)).toMatch(/reads its words differently/));
+    expect(deny(`cmd /c "git worktree" remove ../ir-9`)).toMatch(/reads its words differently/));
+
+  // The create rule reads the joined words as cmd.exe hands them to gh, whose
+  // split has no `'` quoting (#1877 second read).
+  it.each([
+    `cmd /c "gh issue" create --title x -a me`,
+    `cmd /c "gh issue create --title 'x -a me'"`,
+    `cmd /c gh issue create --title 'x -a me'`,
+  ])("refuses an owner a cmd.exe create names: %s", (c) => expect(deny(c)).toMatch(/milestone and assignee/));
+
+  it.each([`cmd /c "gh issue" create --title x`, `cmd /c "gh issue create --title x"`])(
+    "passes a cmd.exe create that names no owner: %s",
+    (c) => passes(c),
+  );
 
   it("reads a push's refspecs past git's own options in a plain string, not at the first `push` in them", () => {
     passes(`bash -c "git -c 'test.push=x integration y' push origin main"`);
@@ -7083,5 +7099,689 @@ describe("bash's noclobber redirection `>|` is one output redirection (#1821)", 
       passes("pnpm x", withScripts({ x: "pnpm build 2>| err.log" }));
       passes("pnpm x", withScripts({ x: "echo x ^>pnpm relink:mirabox" }));
     });
+  });
+});
+
+// #1877: the guards keyed on a verb or a subcommand read the program word in
+// any spelling (#1606), and the words after it raw: `gh pr "merge" 1`, `git
+// "push" --tags` and `gh 'issue' create --milestone x` passed every guard.
+describe("every spelling of a verb, a subcommand or a flag reaches the guards that name it (#1877)", () => {
+  const head = "1111111111111111111111111111111111111111";
+  const green = () => ({
+    number: 7,
+    url: "https://github.com/iracedeck/iracedeck/pull/7",
+    state: "OPEN",
+    headRefOid: head,
+    headRefName: "ir-7",
+    reviewDecision: "APPROVED",
+    mergeStateStatus: "CLEAN",
+    statusCheckRollup: [{ __typename: "CheckRun", name: "Tests", status: "COMPLETED", conclusion: "SUCCESS" }],
+    reviews: [{ author: { login: "coderabbitai" }, state: "APPROVED", commit: { oid: head } }],
+  });
+  const unapproved = () => ({ ...green(), reviewDecision: "REVIEW_REQUIRED" });
+  const PS = (o = {}) => ctx({ shell: POWERSHELL, ...o });
+  /** The spellings bash reads as the word `w`: quoted whole, in single quotes, spliced, escaped. */
+  const spellings = (w, k = Math.ceil(w.length / 2)) => [
+    `"${w}"`,
+    `'${w}'`,
+    `${w.slice(0, k)}"${w.slice(k)}"`,
+    `${w.slice(0, -1)}\\${w.at(-1)}`,
+  ];
+  /**
+   * The verdict on `spelled` is the verdict on `plain`, and that one is no
+   * pass: a guard reads the spelling as it reads the plain word.
+   */
+  const same = (spelled, plain, c = ctx()) => {
+    const want = checkBash(plain, c);
+    expect(want, `the plain control passes: ${plain}`).not.toBeNull();
+    expect(checkBash(spelled, c), spelled).toEqual(want);
+  };
+
+  it.each(spellings("merge"))("the merge gate reads gh pr %s", (merge) => {
+    passes(`gh pr ${merge} 7 --squash --match-head-commit ${head}`, ctx({ prView: green }));
+    expect(deny(`gh pr ${merge} 7 --squash`, ctx({ prView: unapproved }))).toMatch(/REVIEW_REQUIRED/);
+    expect(deny(`gh pr ${merge} 7 --squash`)).toMatch(/refusing to merge blind/);
+    expect(deny(`gh pr ${merge} 7 --squash && gh pr merge 8 --squash`, ctx({ prView: green }))).toMatch(
+      /One `gh pr merge` per command/,
+    );
+    expect(deny(`gh pr --repo x/y ${merge} 7 --squash`, ctx({ prView: green }))).toMatch(
+      /flag between `gh` and `merge`/,
+    );
+  });
+
+  it.each(spellings("pr"))("the merge gate reads gh %s merge", (pr) => {
+    expect(deny(`gh ${pr} merge 7 --squash`, ctx({ prView: unapproved }))).toMatch(/REVIEW_REQUIRED/);
+    expect(deny(`gh ${pr} merge 7 --squash`)).toMatch(/refusing to merge blind/);
+    expect(deny(`gh -R x/y ${pr} merge 7 --squash`)).toMatch(/flag between `gh` and `merge`/);
+  });
+
+  it("the merge gate reads a quoted flag as the flag it is", () => {
+    passes(`gh pr merge 7 "--squash" --match-head-commit ${head}`, ctx({ prView: green }));
+    passes(`gh pr merge 7 '-s' --match-head-commit ${head}`, ctx({ prView: green }));
+    same(`gh pr merge 7 --squash "--admin"`, "gh pr merge 7 --squash --admin", ctx({ prView: unapproved }));
+  });
+
+  it("keeps a quoted PR and a quoted pin unreadable, as before", () => {
+    expect(deny(`gh pr merge "7" --squash`, ctx({ prView: green }))).toMatch(/Could not read this `gh pr merge`'s own/);
+    expect(deny(`gh pr "merge" "7" --squash`, ctx({ prView: green }))).toMatch(/own arguments/);
+    same(`gh pr merge 7 --squash --match-head-commit "${head}"`, "gh pr merge 7 --squash", ctx({ prView: green }));
+  });
+
+  it.each(spellings("push"))("the tag-push ask and the integration push read git %s", (push) => {
+    expect(asks(`git ${push} --tags`)).toMatch(/release/);
+    expect(asks(`git ${push} origin v3.2.0`)).toMatch(/release/);
+    expect(deny(`git ${push} origin integration`)).toMatch(/never pushed/);
+    expect(deny(`git -C ../ir-5 ${push} origin integration`)).toMatch(/never pushed/);
+  });
+
+  it.each(spellings("commit"))("the spec commit reads git %s", (commit) => {
+    const onBranch = ctx({ branch: () => "fix/5-x", staged: () => ["docs/superpowers/specs/a.md"] });
+    expect(deny(`git ${commit} -m x`, onBranch)).toMatch(/never on a feature branch/);
+  });
+
+  it.each([...spellings("issue"), ...spellings("create")])("the issue-create deny reads %s", (word) => {
+    const command = /iss/.test(word) ? `gh ${word} create --milestone x` : `gh issue ${word} --milestone x`;
+    expect(deny(command)).toMatch(/milestone and assignee/);
+  });
+
+  it("the issue-create deny reads a quoted flag", () => {
+    expect(deny(`gh issue create "--milestone" x`)).toMatch(/milestone and assignee/);
+    expect(deny(`gh issue create '--assignee' me`)).toMatch(/milestone and assignee/);
+  });
+
+  it.each([...spellings("project"), `item-ed"it"`, `"item-edit"`])("the item-edit deny reads %s", (word) => {
+    const command = /proj/.test(word) ? `gh ${word} item-edit --id x` : `gh project ${word} --id x`;
+    expect(deny(command)).toMatch(/helpers/);
+  });
+
+  it.each(spellings("api"))("the board-mutation deny reads gh %s", (api) =>
+    expect(deny(`gh ${api} graphql -f query='mutation { updateProjectV2ItemFieldValue }'`)).toMatch(/helpers/),
+  );
+
+  it.each(spellings("create"))("the PR title check reads gh pr %s", (create) => {
+    expect(deny(`gh pr ${create} --title "thing (#12)"`)).toMatch(/must be/);
+    passes(`gh pr ${create} --title "feat(x): thing (#12)" --body-file -`);
+  });
+
+  it.each(spellings("comment"))("the --body @- trap reads gh issue %s", (comment) =>
+    expect(deny(`gh issue ${comment} 5 --body @-`)).toMatch(/--body-file/),
+  );
+
+  it.each([
+    ...spellings("worktree").map((w) => [w, "worktree"]),
+    ...spellings("add").map((w) => [w, "add"]),
+  ])("the worktree guards read %s", (word, plain) => {
+    const at = (w) => (plain === "worktree" ? `git ${w} add` : `git worktree ${w}`);
+    same(`${at(word)} .worktrees/x -b fix/5-x`, `${at(plain)} .worktrees/x -b fix/5-x`);
+    expect(worktreeAddTarget(`${at(word)} ../ir-5 -b fix/5-x`)).toBe("../ir-5");
+  });
+
+  it("reads a quoted worktree target whole, as before", () => {
+    expect(worktreeAddTarget(`git worktree add "../ir-5" -b fix/5-x`)).toBe("../ir-5");
+    expect(worktreeAddTarget(`git "worktree" 'add' "../ir-5"`)).toBe("../ir-5");
+    same(`git worktree add ".worktrees/x"`, "git worktree add .worktrees/x");
+  });
+
+  it.each([...spellings("build"), `"--force"`])("the pnpm build --force deny reads %s", (word) => {
+    const command = word.includes("force") ? `pnpm build ${word}` : `pnpm ${word} --force`;
+    expect(deny(command)).toMatch(/build:force/);
+  });
+
+  it("reads a quoted -C value and a quoted cd target whole, as before", () => {
+    expect(deny(`git -C "../ir-5" "push" origin integration`)).toMatch(/never pushed/);
+    expect(gitCwd(`git -C "../ir-5" "status"`, MASTER, cmd(/git\s+-C\s+\S+\s+status\b/))).toBe(tree("ir-5"));
+    expect(gitCwd(`cd "../ir-5" && git "status"`, MASTER, cmd(/git\s+status\b/))).toBe(tree("ir-5"));
+  });
+
+  describe("inside a string a shell runs", () => {
+    it.each([
+      [`bash -c 'gh pr "merge" 7 --squash'`, `bash -c 'gh pr merge 7 --squash'`],
+      [`bash -c "gh pr \\"merge\\" 7 --squash"`, `bash -c "gh pr merge 7 --squash"`],
+      [`bash -c 'gh "pr" merge 7 --squash'`, `bash -c 'gh pr merge 7 --squash'`],
+      [`sh -c "gh pr 'merge' 7 --squash"`, `sh -c "gh pr merge 7 --squash"`],
+      [`bash -c "gh pr merg\\e 7 --squash"`, `bash -c "gh pr merge 7 --squash"`],
+      [`bash -c 'ls; gh pr "merge" 7 --squash'`, `bash -c 'ls; gh pr merge 7 --squash'`],
+      [`pwsh -Command "gh pr 'merge' 7 --squash"`, `pwsh -Command "gh pr merge 7 --squash"`],
+      [`bash -c 'gh "issue" create --milestone x'`, `bash -c 'gh issue create --milestone x'`],
+      [`bash -c "gh \\"issue\\" create --milestone x"`, `bash -c "gh issue create --milestone x"`],
+    ])("refuses %s as it refuses the plain spelling", (c, plain) => same(c, plain, ctx({ prView: green })));
+
+    // A push its shell reads differently from the text here is judged as it
+    // reads it (#1646): the ask stands where the text spells the token, and
+    // the command is refused unread where it does not.
+    it("asks for a tag push its string spells in quotes, or refuses it unread", () => {
+      expect(asks(`bash -c 'git "push" --tags'`)).toMatch(/release/);
+      expect(asks(`sh -c 'git push "--tags"'`)).toMatch(/release/);
+      expect(checkBash(`bash -c "git \\"push\\" --tags"`, ctx())).not.toBeNull();
+    });
+  });
+
+  describe("in a PowerShell command", () => {
+    // PowerShell's backtick escapes a plain character (`` `g ``) as itself,
+    // but `` `r `` is a carriage return: ``me`rge`` is no merge there.
+    it.each([
+      `gh pr "merge" 7 --squash`,
+      "gh pr mer`ge 7 --squash",
+      `& 'gh' pr 'merge' 7 --squash`,
+      'g`h pr "merge" 7 --squash',
+    ])("the merge gate reads %s", (c) => expect(deny(c, PS({ prView: unapproved }))).toMatch(/REVIEW_REQUIRED/));
+
+    it("reads a quoted push and a quoted issue create", () => {
+      expect(asks(`git "push" --tags`, PS())).toMatch(/release/);
+      expect(deny(`gh 'issue' create --milestone x`, PS())).toMatch(/milestone and assignee/);
+    });
+  });
+
+  it("the post-hook's merge trigger reads every spelling", () => {
+    for (const merge of spellings("merge"))
+      expect(firstMerge(`gh pr ${merge} 7 --squash`), merge).toMatchObject({ ref: "7", readable: true });
+    expect(firstMerge(`gh "pr" merge 7 "--squash"`)).toMatchObject({ ref: "7", readable: true });
+    expect(firstMerge(`gh pr merge 7 "--squash"`).flags.has("--squash")).toBe(true);
+  });
+
+  // A guard's group read inside a rewritten word is its token, as the plain
+  // spelling's is (#1877 review): the raw word kept its quotes, so a quoted
+  // package was "no workspace package", and a value read at the token's index
+  // was cut (`PR title "ad""`).
+  describe("a value read from a quoted word is the plain word's", () => {
+    const pkgs = ctx({
+      packages: () => ({
+        "@iracedeck/logger": { dir: "x", scripts: ["build", "test"] },
+        "@iracedeck/iracing-plugin-stream-deck": { dir: "y", scripts: ["build"] },
+      }),
+    });
+
+    it.each([`"@iracedeck/logger"`, `'@iracedeck/logger'`, `@iracedeck/"logger"`, `@iracedeck/logge\\r`])(
+      "pnpm --filter %s test passes as the plain spelling does",
+      (pkg) => {
+        passes("pnpm --filter @iracedeck/logger test", pkgs);
+        passes(`pnpm --filter ${pkg} test`, pkgs);
+        passes(`pnpm --filter ${pkg} "test"`, pkgs);
+      },
+    );
+
+    it.each([
+      [`pnpm --filter "@iracedeck/iracing-plugin-stream-deck" "link"`, /has no "link" script/],
+      [`pnpm --filter '@iracedeck/iracing-plugin-stream-deck' lint`, /has no "lint" script/],
+      [`pnpm --filter "@iracedeck/nope" build`, /No workspace package named @iracedeck\/nope\./],
+    ])("%s is judged as its plain spelling", (c, why) => {
+      expect(deny(c, pkgs)).toMatch(why);
+      same(c, c.replace(/["']/g, ""), pkgs);
+    });
+
+    it.each([`"bad"`, `'bad'`, `b"ad"`])("gh pr create --title %s names the title the shell reads", (title) => {
+      expect(deny(`gh pr create --title ${title}`)).toMatch(/^PR title "bad" must be/);
+      same(`gh pr create --title ${title}`, "gh pr create --title bad");
+      same(`gh pr create "--title" ${title}`, "gh pr create --title bad");
+    });
+
+    it.each([`"37de46c02"`, `'37de46c02'`, `37de4"6c02"`, `="37de46c02"`, `='37de46c02'`, `  37de46c02`])(
+      "gh run list --commit%s is a short sha as the plain spelling is",
+      (sha) => {
+        const spelled = `gh run list --commit${sha.startsWith("=") ? "" : " "}${sha}`;
+        same(spelled, "gh run list --commit 37de46c02");
+        same(`gh run list "--commit" ${sha.replace(/^=/, "")}`, "gh run list --commit 37de46c02");
+      },
+    );
+
+    it("a quoted full sha still passes", () => {
+      const full = "37de46c0260a574bfc71c166df09204c42392064";
+      passes(`gh run list --commit "${full}"`);
+      passes(`gh run list --commit='${full}'`);
+    });
+
+    // A path keeps the hook's own reading, as before #1877: an unquoted
+    // backslash is the Windows separator the agent typed, not bash's escape.
+    it("reads a typed path as typed, its backslashes kept", () => {
+      const p = String.raw`C:\repo\ir-5`;
+      expect(worktreeAddTarget(`git worktree add ${p} -b fix/5-x`)).toBe(p);
+      expect(worktreeAddTarget(`git "worktree" add "${p}" -b fix/5-x`)).toBe(p);
+      expect(matchAt(`git worktree remove ${p}`, GIT_WORKTREE_REMOVE).typed[1]).toBe(` ${p}`);
+      const at = (c) => gitCwd(c, MASTER, cmd(/git\s+status\b/));
+      expect(at(`cd ${p} && git status`)).toBe(at(`cd "${p}" && git status`));
+      expect(at(`cd ${p} && git status`)).not.toBe(at(`cd C:repoir-5 && git status`));
+      expect(at(`cd '../ir-5' && git status`)).toBe(tree("ir-5"));
+    });
+
+    it("names the Stream Deck CLI command as the plain spelling does", () => {
+      same(`streamdeck "link" x`, "streamdeck link x");
+      same(`streamdeck 'unlink' x`, "streamdeck unlink x");
+    });
+  });
+
+  // The second read on #1877: a word read off the view, where a quoted word is
+  // its token right-aligned, is read from the raw word's start; a short flag
+  // is read as its command's flag parser reads it; and a `--dry-run` that is
+  // another option's value excuses no tag push.
+  describe("a quoted pathspec, a short flag cluster and an option's value", () => {
+    const SPEC = "docs/superpowers/specs/x.md";
+    const forms = (p) => [`git commit -m x -- ${p}`, `git commit -F - -- ${p} <<'EOF'\nmsg\nEOF`];
+    const spelled = (p) => [`"${p}"`, `'${p}'`, `${p.slice(0, 4)}"${p.slice(4)}"`];
+
+    it.each(spelled(SPEC))("the spec commit reads the pathspec %s, a heredoc or not", (p) => {
+      const onBranch = ctx({ branch: () => "fix/5-x", staged: () => [] });
+      for (const [c, plain] of forms(p).map((c, k) => [c, forms(SPEC)[k]])) same(c, plain, onBranch);
+    });
+
+    it.each(spelled("package.json"))("the lockfile rule reads the pathspec %s, a heredoc or not", (p) => {
+      const dirty = ctx({ modified: () => ["package.json", "pnpm-lock.yaml"] });
+      for (const [c, plain] of forms(p).map((c, k) => [c, forms("package.json")[k]])) same(c, plain, dirty);
+    });
+
+    it.each(spelled(ELGATO_MANIFEST))("the manifest rule reads the pathspec %s, a heredoc or not", (p) => {
+      const debug = ctx({
+        toplevel: () => MASTER,
+        modified: () => [ELGATO_MANIFEST],
+        committedText: (_d, f) => (f === ELGATO_MANIFEST ? `{"Nodejs":{"Debug":"${DEBUG_VALUE}"}}` : undefined),
+      });
+      for (const [c, plain] of forms(p).map((c, k) => [c, forms(ELGATO_MANIFEST)[k]])) same(c, plain, debug);
+    });
+
+    // gh's flag parser: `-a` and `-m` take a value, attached or in the next
+    // word, and may end a cluster of the switches `-e` and `-w`; any other
+    // value flag takes the rest of its cluster or the next word as its value.
+    it.each([
+      "-a me",
+      `-a"me"`,
+      "-ame",
+      "-a=me",
+      `"-a" me`,
+      "-wa me",
+      "-ewa me",
+      "--assignee me",
+      "--assignee=me",
+      `"--assignee=me"`,
+      "-m 3.9",
+      `-m"3.9"`,
+      "-m3.9",
+      "-wm 3.9",
+      `'-m' 3.9`,
+      "--milestone 3.9",
+      `--milestone="3.9"`,
+      "-t x -a me",
+    ])("gh issue create --title x %s names an assignee or a milestone", (f) =>
+      expect(deny(`gh issue create --title x ${f}`)).toMatch(/milestone and assignee/),
+    );
+
+    it.each([
+      "-t ma",
+      "-tma",
+      `-t "-a me"`,
+      "--title -m",
+      `--body "set the milestone with -m or --milestone later"`,
+      "-b -a",
+      "-l -m",
+      "--label=-a",
+      "-pa x",
+      "-w",
+      "> -a.log",
+    ])("gh issue create %s names neither", (f) => passes(`gh issue create ${f}`));
+
+    it("reads the create's own words, never another command's", () => {
+      passes("gh issue create --title x && echo -a");
+      expect(deny("echo x && gh issue create --title x -m 3.9")).toMatch(/milestone and assignee/);
+      expect(deny(`bash -c 'gh issue create --title x -wa me'`)).toMatch(/milestone and assignee/);
+    });
+
+    // Filing and milestoning in one command defeats the rule as surely as a
+    // create's own flag does: an edit in a command that also files an issue
+    // may not set a milestone or an assignee (#1877 second read; the replay's
+    // six real shapes first).
+    it.each([
+      `n=$(gh issue create --title "Audio stops" --label "bug" --label "area: race-engineer" --body-file "C:/s/issue.md" | grep -o '[0-9]*$') && echo "#$n" && gh issue edit $n --milestone "3.11.0" >/dev/null && gh issue comment 912 --body "Related: #$n" >/dev/null && echo done`,
+      `cd /c/Users/x/master && n=$(gh issue create --title "Audio stops" --label "bug" --body-file "C:/s/issue.md" | grep -o '[0-9]*$') && echo "#$n" && gh issue edit $n --milestone "3.11.0" >/dev/null && echo done`,
+      'cd /c/x/master; D=/c/s/issues\nmk() { f="$1"; t="$2"; ms="$5"; url=$(gh issue create --title "$t" --label "$3" --body-file "$D/$f") || { echo "FAIL $f"; return; }; n=${url##*/}; if [ -n "$ms" ]; then gh issue edit "$n" --milestone "$ms" >/dev/null && echo "  milestone $ms set"; fi; echo "#$n"; }\nmk 01.md "Race Admin" "bug" "area: actions" "3.10.0"',
+      'cd C:/x/master && P="C:/s/AB-issue.md" && URL=$(gh issue create --title "The spotter says \\"Clear.\\" when it drops" --label bug --body-file "$P") && echo "$URL" && N=${URL##*/} && gh issue edit "$N" --milestone 3.13.0 >/dev/null && gh api -X PATCH "repos/o/r/issues/$N" -f type=Bug -q \'.type.name\'',
+      'cd /c/x/master; P="C:/s/prop"; url=$(gh issue create --title "Usage data" --label bug --body-file "$P/AO-issue.md"); echo "$url"; n=${url##*/}; gh issue edit $n --milestone 3.12.0 >/dev/null && echo milestoned',
+      'cd C:/x/master && U=$(gh issue create --title "Pit stops" --label enhancement --body-file "C:/s/epic.md") && echo $U && N=${U##*/} && for s in 943 1756; do id=$(gh api repos/o/r/issues/$s --jq .id); gh api -X POST repos/o/r/issues/$N/sub_issues -F sub_issue_id=$id --jq \'.number\' ; done && gh issue edit $N --milestone "3.11.0" >/dev/null',
+    ])("refuses a milestone an edit sets in the command that files the issue: %s", (c) =>
+      expect(deny(c)).toMatch(/milestone and assignee/),
+    );
+
+    it.each([
+      "--milestone 3.9",
+      "-m 3.9",
+      "-m3.9",
+      `-m"3.9"`,
+      `"--milestone" 3.9`,
+      `'-m' 3.9`,
+      "--milestone=3.9",
+      "--add-assignee @me",
+      "--add-assignee=@me",
+      `"--add-assignee" me`,
+      "--add-label x -m 3.9",
+    ])("refuses an edit %s beside a create", (f) =>
+      expect(deny(`n=$(gh issue create -t x) && gh issue edit $n ${f}`)).toMatch(/milestone and assignee/),
+    );
+
+    it("refuses one in any order or level of the command", () => {
+      expect(deny("gh issue edit 5 -m 3.9 && gh issue create -t x")).toMatch(/milestone and assignee/);
+      expect(deny(`bash -c 'gh issue create -t x; gh issue edit 5 -m 3.9'`)).toMatch(/milestone and assignee/);
+      expect(deny(`gh issue create -t x && bash -c 'gh issue edit 5 --add-assignee me'`)).toMatch(
+        /milestone and assignee/,
+      );
+    });
+
+    it.each([
+      "gh issue edit 5 --milestone 3.9",
+      "gh issue edit $n -m 3.9 --add-assignee @me",
+      "n=$(gh issue create -t x) && gh issue edit $n --add-label bug",
+      "n=$(gh issue create -t x) && gh issue edit $n --remove-milestone",
+      "n=$(gh issue create -t x) && gh issue edit $n --remove-assignee me",
+      `n=$(gh issue create -t x) && gh issue edit $n -t "-m x"`,
+      `n=$(gh issue create -t x) && gh issue edit $n -b -m`,
+      `gh issue create -t x --body "then gh issue edit 5 --milestone 3.9"`,
+      "gh issue create -t x && echo gh issue edit 5 -m 3.9",
+    ])("passes an edit that sets no owner, or one with no create beside it: %s", (c) => passes(c));
+
+    // git push's parser: `-o`, `--push-option`, `--repo`, `--receive-pack`,
+    // `--exec` and `--recurse-submodules` take the next word as their value.
+    it.each([
+      "-o --dry-run",
+      `-o "--dry-run"`,
+      "-o -n",
+      "-on",
+      "--push-option --dry-run",
+      "--push-option=--dry-run",
+      `--push-o "--dry-run"`,
+      "--repo --dry-run",
+      "--receive-pack --dry-run",
+      "--no-dry-run",
+    ])("git push --tags %s still asks", (f) => expect(asks(`git push --tags ${f}`)).toMatch(/release/));
+
+    it.each(["--dry-run", "-n", `"--dry-run"`, "-fn", "--dry", "-o x --dry-run", "--push-option=x -n"])(
+      "git push --tags %s pushes nothing",
+      (f) => passes(`git push --tags ${f}`),
+    );
+
+    // git applies the dry-run options in order, the last one winning
+    // (CodeRabbit CLI on #1877): `--no-dry-run` after `-n` pushes.
+    it.each([
+      "-n --no-dry-run",
+      "--dry-run --no-dry-run",
+      "-fn --no-dry-run",
+      "--dry-run --no-dry",
+      "-n --no-dry-run -o x",
+    ])("git push --tags %s pushes, and asks", (f) => expect(asks(`git push --tags ${f}`)).toMatch(/release/));
+
+    it.each(["--no-dry-run -n", "--no-dry-run --dry-run", "--no-dry-run -fn", "-n --no-dry-run --dry"])(
+      "git push --tags %s ends in a dry run",
+      (f) => passes(`git push --tags ${f}`),
+    );
+
+    // A substitution among a create's or an edit's words is one word, and the
+    // flags after it are read (CodeRabbit CLI on #1877); a word that may
+    // expand to flags where a flag may stand is refused.
+    it.each([
+      `gh issue create --title "$(printf x)" --milestone 3.9`,
+      `gh issue create --title "$(printf x)" -a me`,
+      "gh issue create --title `printf x` -m 3.9",
+      `gh issue create --title $(printf x) --milestone 3.9`,
+      `gh issue create --body "$(cat <<'EOF'\nline\nEOF\n)" --milestone 3.9`,
+      `bash -c 'gh issue create --title "$(printf x)" -m 3.9'`,
+      `n=$(gh issue create -t "$(date)") && gh issue edit $n --milestone 3.9`,
+      `n=$(gh issue create -t x) && gh issue edit $n --body "$(cat f)" -m 3.9`,
+      `n=$(gh issue create -t x) && gh issue edit "$(echo 5)" --add-assignee me`,
+      "gh issue create -t x $(cat flags)",
+      "gh issue create -t x $EXTRA",
+      `gh issue create -t x "$EXTRA"`,
+      `n=$(gh issue create -t x) && gh issue edit $n $(cat flags)`,
+    ])("refuses a create or its edit with flags past a substitution, or flags it cannot read: %s", (c) =>
+      expect(deny(c)).toMatch(/milestone and assignee/),
+    );
+
+    it.each([
+      `gh issue create --title "$(printf x)" --body y`,
+      `gh issue create --title "$(printf x)" --body "$(cat <<'EOF'\nuse --milestone later\nEOF\n)"`,
+      `n=$(gh issue create -t "$(date)") && gh issue edit "$n" --add-label bug`,
+      `n=$(gh issue create -t x) && gh issue edit \${n##*/} --remove-milestone`,
+    ])("passes a create or its edit that names no owner past a substitution: %s", (c) => passes(c));
+
+    // A process substitution is part of the word it is glued to, as bash
+    // reads it (`x<(true)` is `x/dev/fd/63`), so the verb after it is read
+    // in any spelling (CodeRabbit CLI on #1877).
+    it.each([
+      `git -c core.pager=<(true) "push" --tags`,
+      `git -c core.pager=>(cat) 'push' --tags`,
+      `git -c core.pager=<(echo "a b") pu"sh" --tags`,
+      `git -c core.pager=$(echo x) "push" --tags`,
+      `git -c core.pager=\${X:-y} "push" --tags`,
+      `git -c core.pager=<(echo "a b") push --tags`,
+      `git -c core.pager=>(cat) push --tags`,
+      `git -c x=\${a:-b c} push --tags`,
+      `git -c x=\${a:-b c} "push" --tags`,
+      `git -c x=$[1 + 2] push --tags`,
+      `git -c x=$[1 + 2] "push" --tags`,
+    ])("asks on a tag push past a glued substitution: %s", (c) => expect(asks(c)).toMatch(/release/));
+
+    it("refuses a milestone after a substitution holding a separator", () =>
+      expect(deny(`gh issue create -t "$(printf 'a;b')" -m 3.9`)).toMatch(/milestone and assignee/));
+
+    // Bash splits an unquoted redirection out of the word it is glued to
+    // (`--dry-run>push.log` is `--dry-run` and `>push.log`), so the option
+    // stands and the target is no word of the command (CodeRabbit CLI on #1877).
+    it.each([
+      "--dry-run>push.log origin",
+      "-n>push.log",
+      "--dry-run>>push.log",
+      "--dry-run>|push.log",
+      "--dry-run&>push.log",
+      "--dry-run 2>err.log",
+      `--dry-run>"$LOG"`,
+      // A quoted `>` is an argument, here `-o`'s value, never a redirection.
+      `-o ">x" --dry-run`,
+    ])("git push --tags %s is a dry run", (f) => passes(`git push --tags ${f}`));
+
+    it.each([
+      "-o --dry-run>push.log",
+      `-o "--dry-run">push.log`,
+      // A redirection between an option and the word after it is no value: `-o` takes `--dry-run`.
+      "-o >x --dry-run",
+      "-o &>x --dry-run",
+      String.raw`--dry-run\>push.log`,
+    ])("git push --tags %s is no dry run, and asks", (f) => expect(asks(`git push --tags ${f}`)).toMatch(/release/));
+
+    // An option word that expands or globs may be any options at all
+    // (`$REST` may be ` --no-dry-run`), so it excuses nothing and a dry run
+    // ahead of it no longer counts (CodeRabbit CLI on #1877).
+    it.each([
+      "git push -n$REST origin --tags",
+      `REST=' --no-dry-run'; git push -n$REST origin --tags`,
+      'git push -n"$REST" origin --tags',
+      "git push -fn$REST origin --tags",
+      "git push -n`cat f` origin --tags",
+      "git push -n* origin --tags",
+      "git push --dry-run$REST origin --tags",
+      "git push --dry-run origin --tags --no-dry-run$X",
+      "git push --dry-run origin --tags -f$X",
+      // An unquoted expansion as an option's value may split into more words
+      // (`OPT='x --no-dry-run'`), so it excuses nothing (CodeRabbit on PR #1946).
+      "git push --tags -n -o $OPT",
+      "git push --tags -n -o$OPT",
+      "git push --tags -n --push-option=$OPT",
+      "git push --tags -n --push-option $OPT",
+      "git push --tags -n -o ${OPT}",
+      "git push --tags -n -o $(opts)",
+      "git push --tags -n -o `opts`",
+      "git push --tags -n -o x*",
+      // A quoted array or positional expansion is several words all the same
+      // (`OPTS=(x --no-dry-run)`), and an unquoted glob as an operand may be a
+      // file named like an option (CodeRabbit CLI on PR #1946).
+      `git push -n origin -o "\${OPTS[@]}" --tags`,
+      `git push -n origin -o "$@" --tags`,
+      `git push -n origin --push-option="\${@:2}" --tags`,
+      `git push -n origin -o "\${!OPT@}" --tags`,
+      "git push -n origin ?-no-dry-run --tags",
+      "git push -n origin --tags *",
+      // An attached value that splits, on an option the reader does not model too (CodeRabbit on PR #1946).
+      "OPT='refs/heads/main --no-dry-run'; git push origin --tags -n --force-with-lease=$OPT",
+    ])("%s is no dry run, and asks", (c) => expect(asks(c)).toMatch(/release/));
+
+    it.each([
+      "git push -n origin --tags",
+      "git push -fn origin --tags",
+      "git push --dry-run origin --tags",
+      "git push --no-dry-run -n origin --tags",
+      `git push "-n" origin --tags`,
+      `git push '-n' origin --tags`,
+      `git push -n --push-option="$OPT" origin --tags`,
+      `git push -n -o "$OPT" origin --tags`,
+      `git push -n -o"$OPT" origin --tags`,
+      `git push -n --push-option "$OPT" origin --tags`,
+      `git push -n -o "$(opts)" origin --tags`,
+      `git push -n -o 'x*' origin --tags`,
+      `git push -n -o "\${OPTS[0]}" origin --tags`,
+      `git push -n -o "$*" origin --tags`,
+      `git push -n origin 'v*' --tags`,
+      `git push origin --tags -n --force-with-lease=main`,
+      `git push origin --tags -n --force-with-lease="$OPT"`,
+    ])("%s is a dry run", (c) => passes(c));
+
+    it.each([
+      `gh issue create -t x -w>"$LOG"`,
+      `gh issue create -t x>"$LOG"`,
+      `gh issue create -t x 2>-a.log`,
+      `n=$(gh issue create -t x) && gh issue edit $n --add-label y>"$LOG"`,
+    ])("passes a create or its edit whose glued redirection names no owner: %s", (c) => passes(c));
+
+    it.each([
+      `gh issue create -t x>a.log -a me`,
+      `gh issue create -t x -m>a.log 3`,
+      `gh issue create -t x -w>"$LOG" -m 3`,
+    ])("refuses an owner past a glued redirection: %s", (c) => expect(deny(c)).toMatch(/milestone and assignee/));
+
+    // An unquoted expansion as a flag's value is split by bash into words, any
+    // of which may be an owner flag (`-t $TITLE` with `TITLE='x --milestone
+    // 3.9'`), where the command spells one somewhere; a double-quoted one
+    // stays the one value (CodeRabbit on PR #1946).
+    it.each([
+      `TITLE='x --milestone 3.9'; gh issue create -t $TITLE --body x`,
+      `gh issue create -t $(echo x --milestone 3.9) --body x`,
+      "gh issue create -t `echo x --milestone 3.9` --body x",
+      `gh issue create --title $(printf x -a me) --body x`,
+      `gh issue create --body $(echo b --assignee me) -t x`,
+      `T='x -a me'; gh issue create --title=$T --body x`,
+      `T='x -a me'; gh issue create -t$T --body x`,
+      `T='x --assignee me'; gh issue create -wt $T`,
+      `T='x --milestone 3'; gh issue create -t \${T} --body x`,
+      `T='x --milestone 3'; n=$(gh issue create -t x) && gh issue edit $n --title $T`,
+      `ARGS=(x --milestone 3.9); gh issue create --title "\${ARGS[@]}" --body y`,
+      `set -- x -a me; gh issue create -t "$@" --body y`,
+    ])("refuses a create whose flag value may split into an owner flag: %s", (c) =>
+      expect(deny(c)).toMatch(/milestone and assignee/),
+    );
+
+    // With no owner flag spelled anywhere, a value that splits is read as the
+    // file or text it names, as origin/master reads it: the everyday filing
+    // (`--body-file $S/issue.md`) held dozens of replayed commands (PR #1946).
+    it.each([
+      `gh issue create --title=$T --body x`,
+      `gh issue create -t$T --body x`,
+      `gh issue create -wt $T`,
+      `gh issue create -t \${T} --body x`,
+      `n=$(gh issue create -t x) && gh issue edit $n --title $T`,
+      `gh issue create --title "\${ARGS[@]}" --body y`,
+      `S=/c/tmp; gh issue create --title "t" --label "area: platform" --body-file $S/issue.md`,
+      `gh issue create --title "t" --body-file $S/issue-x.md --label enhancement`,
+    ])("passes a create whose splitting value has no owner flag in sight: %s", (c) => passes(c));
+
+    // A `case` argument changes no quoting, and a comment is no word
+    // (CodeRabbit CLI on PR #1946).
+    it.each([
+      "gh issue create --title case --body details",
+      "gh issue create --title Fix --body Details # $NOTE",
+      "gh issue create --title Fix --body Details # $(cat flags)",
+    ])("passes a create the lexer reads surely: %s", (c) => passes(c));
+
+    // An escaped backtick in an earlier command opens no substitution, so
+    // the create's words still run to its end (CodeRabbit CLI on PR #1946).
+    it.each([
+      "echo \\` ; gh issue create -t `date` -a me",
+      "echo \\` ; gh issue create -t `date` --milestone 3",
+      "echo \\` ; n=$(gh issue create -t x) && gh issue edit $n --title `date` --milestone 3",
+    ])("refuses an owner after a backtick substitution past an escaped one: %s", (c) =>
+      expect(deny(c)).toMatch(/milestone and assignee/),
+    );
+
+    it.each([
+      `TITLE='x --milestone 3.9'; gh issue create -t "$TITLE" --body x`,
+      `gh issue create -t "$(echo x --milestone 3.9)" --body x`,
+      `gh issue create --title="$T" --body x`,
+      `gh issue create -t"$T" --body "$(cat body.md)"`,
+      `gh issue create -t 'x $T' --body x`,
+      `n=$(gh issue create -t x) && gh issue edit $n --title "$T"`,
+      // A quote inside the substitution is the substitution's own, so its
+      // text is no unquoted expansion (CodeRabbit CLI on PR #1946).
+      'gh issue create --title x --body "$(cat <<\'EOF\'\nSee "run `pnpm test`" for details\nEOF\n)"',
+      'gh issue create --title x --body "$(cat <<\'EOF\'\nIt\'s "a *b* [c]" and "$HOME"\nEOF\n)"',
+    ])("passes a create whose flag value is one quoted word: %s", (c) => passes(c));
+
+    // pflag takes `=` after a switch in a cluster as that switch's value, so
+    // the rest of the word is no further flags (CodeRabbit CLI on PR #1946).
+    it.each([
+      "gh issue create -t x -b y -w=false",
+      "gh issue create -t x -b y -w=am",
+      "gh issue create -t x -b y -ew=false",
+      "gh issue create -t x -b y --web=false",
+      `V='false --milestone 3'; gh issue create -t x -b y --web="$V"`,
+    ])("passes a create whose switch takes an attached value: %s", (c) => passes(c));
+
+    it.each([
+      "gh issue create -t x -b y -we=false -a me",
+      "gh issue create -t x -wa=me",
+      // A switch's attached value that splits may carry an owner flag (CodeRabbit on PR #1946).
+      "V='false --milestone 3'; gh issue create -t x -b y -w=$V",
+      "V='false --milestone 3'; gh issue create -t x -b y --web=$V",
+    ])("still refuses an owner beside a switch with a value: %s", (c) =>
+      expect(deny(c)).toMatch(/milestone and assignee/),
+    );
+
+    // An edit operand that splits is no issue number where the command spells
+    // an owner flag (CodeRabbit CLI on PR #1946), a mention in quoted text
+    // included, as origin/master refuses it; `$n` alone still is one.
+    it.each([
+      "OPTS=' --milestone 3.9'; gh issue create --title x --body x && gh issue edit 123 $OPTS",
+      `n=$(gh issue create -t x) && gh issue edit $n --body "set --milestone later"`,
+    ])("refuses an edit operand that may split into an owner flag: %s", (c) =>
+      expect(deny(c)).toMatch(/milestone and assignee/),
+    );
+
+    it.each([
+      `n=$(gh issue create -t x) && gh issue edit $n --add-label x`,
+      `n=$(gh issue create -t x) && gh issue edit "$n" --add-label x`,
+    ])("passes an edit whose operand is an issue number: %s", (c) => passes(c));
+
+    // A quoted argument is never an assignment, wherever its `NAME=` falls: the
+    // readers of the environment a command reaches read the text as it was
+    // before the argument rewrite (CodeRabbit CLI on #1877).
+    it.each([
+      `echo "note:GIT_DIR=x"; git commit -m fix`,
+      `echo 'a:GIT_WORK_TREE=y'; git commit -m fix`,
+      `echo "x:GIT_INDEX_FILE=i" && git commit -m fix`,
+      `printf "%s" "k:GIT_CONFIG_PARAMETERS=z"; git commit -m fix`,
+      `timeout "5:GIT_DIR=x" git commit -m fix`,
+    ])("passes a commit after a quoted word that only mentions a git variable: %s", (c) => passes(c));
+
+    it.each([
+      "GIT_DIR=x git commit -m fix",
+      "export GIT_DIR=x; git commit -m fix",
+      "env GIT_DIR=x git commit -m fix",
+      "GIT_INDEX_FILE=i git commit -m fix",
+      `echo hi; GIT_WORK_TREE="y" git commit -m fix`,
+    ])("still refuses a commit a git variable reaches: %s", (c) =>
+      expect(deny(c)).toMatch(/names its repository, work tree or index/),
+    );
+  });
+
+  it("a mention of a quoted word is still no command", () => {
+    for (const command of [
+      `echo gh pr "merge" 5`,
+      `git commit -m "merge" -- notes.md`,
+      `grep -n "push" notes.md`,
+      `echo "gh" "pr" "merge" 5`,
+      `gh pr view 5 --json "title"`,
+      `git log --format="%H" -1`,
+    ])
+      passes(command, ctx({ prView: green }));
   });
 });

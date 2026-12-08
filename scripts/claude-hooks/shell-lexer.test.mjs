@@ -634,12 +634,23 @@ describe("the program-word rewrite's second read (#1606)", () => {
   // Since #1607 the raw text is read only over the element that feeds a shell;
   // elsewhere a boundary inside a quote is masked, as in a trusted view.
   it.each(UNTRUSTED)("keeps every command the raw text exposes: %s", (command) => {
-    const { text, trusted, fed } = view(command);
+    const { text, trusted, fed, args } = view(command);
     const { masked } = maskInert(command);
     expect(trusted).toBe(false);
     expect(text).toHaveLength(command.length);
+    // An argument word written as its plain token (#1877) is that token,
+    // right-aligned in its span: its quotes go, and it holds no boundary.
+    const inArg = (i) => args.some(([s, e]) => s <= i && i < e);
+    for (const [s, e] of args) {
+      const token = lexer
+        .decodeWord(command.slice(s, e))
+        .map((x) => x.c)
+        .join("");
+      expect(text.slice(s, e), command.slice(s, e)).toBe(token.padStart(e - s));
+      expect(command.slice(s, e)).not.toMatch(/[\n|;&()\x60]/);
+    }
     for (let i = 0; i < command.length; i++) {
-      if (!"\n|;&()\x60\"'".includes(command[i])) continue;
+      if (!"\n|;&()\x60\"'".includes(command[i]) || inArg(i)) continue;
       const raw = fed.some(([a, b]) => a <= i && i < b);
       expect(text[i], `${command[i]} at ${i}`).toBe(raw ? command[i] : masked[i]);
     }
@@ -3885,4 +3896,161 @@ describe("joinContinuations reads a backslash-newline as bash does (#1849)", () 
         expect(lexer.readContinuations(`echo "$(${lead}case a in a) x ;; esac)" ${C}y`).unsure, lead).toBe(true);
     });
   });
+});
+
+// #1877: the program word is read in any spelling (#1606), and so is every
+// word after it that decodes to one plain token: a guard keyed on a verb, a
+// subcommand or a flag read the raw word, so `gh pr "merge" 1` reached none.
+describe("an argument word is read as the plain token its shell reads (#1877)", () => {
+  const MERGE = cmd(/gh\s+pr\s+merge\b/);
+  const PUSH = cmd(/git\s+push\b/);
+  const SHAPES = [
+    MERGE,
+    PUSH,
+    cmd(/gh\s+issue\s+create\b/),
+    cmd(/gh\s+project\s+item-edit\b/),
+    cmd(/git\s+worktree\s+add\b/),
+  ];
+
+  it.each([
+    [`gh pr "merge" 1`, `gh pr   merge 1`],
+    [`gh 'pr' merge 1`, `gh   pr merge 1`],
+    [`gh pr me"rge" 1`, `gh pr   merge 1`],
+    [`gh pr merg\\e 1`, `gh pr  merge 1`],
+    [`git "push" --tags`, `git   push --tags`],
+    [`gh pr merge 7 "--squash"`, `gh pr merge 7   --squash`],
+    [`git worktree add "../ir-5"`, `git worktree add   ../ir-5`],
+  ])("writes %s as %s", (command, text) => {
+    expect(trustedMask(command)).toBe(text);
+    expect(view(command).flat).toBe(text);
+  });
+
+  it.each([
+    `git commit -m "a b"`,
+    `gh pr merge 7 --body "x"y" z"`,
+    `echo "$HOME"`,
+    `ls "*.md"`,
+    `echo "~/x"`,
+    `echo "#1877"`,
+    `echo "a;b"`,
+    `echo "{a,b}"`,
+    `echo "GIT_DIR=x"`,
+    `X="1" gh pr view 5`,
+    `echo ""`,
+  ])("leaves a word that is no plain token, or an assignment, as the mask has it: %s", (command) =>
+    expect(view(command).args).toEqual([]),
+  );
+
+  it("leaves the words of a shell, and the string it runs, to the string's reading", () => {
+    expect(view(`eval "x"`).args).toEqual([]);
+    expect(view(`bash -c 'ls'`).args).toEqual([]);
+    expect(trustedMask(`bash -c 'ls'`)).toBe(`bash -c 'ls'`);
+    expect(trustedMask(`bash -c 'gh pr "merge" 1'`)).toBe(`bash -c 'gh pr   merge 1'`);
+  });
+
+  it("reads a word a string's shell decodes but its raw text does not spell in the string's level", () => {
+    const command = `bash -c "gh pr \\"merge\\" 1"`;
+    expect(trustedMask(command)).toBe(command);
+    const m = lexer.matchAt(command, MERGE);
+    expect(m?.decoded).toBe("gh pr   merge 1");
+    expect(m?.shell).toBe("bash");
+  });
+
+  // A group a rule reads from a rewritten word is the token the shell hands
+  // the program, as the plain spelling's group is (#1877 review): the raw
+  // word would carry its quotes into a comparison (`"@iracedeck/logger"` is
+  // no package), and a slice at the token's index would cut it (`ad"`).
+  it("reads a group inside a rewritten word as its token, and raw text elsewhere", () => {
+    const command = `git worktree add "../ir-5" -b "x y"`;
+    expect(lexer.argumentText(command)).toBe(`git worktree add   ../ir-5 -b "x y"`);
+    expect(lexer.matchAt(command, cmd(/git\s+worktree\s+add\s+(\S+)/))[1]).toBe("../ir-5");
+    expect(lexer.matchAt(command, cmd(/git\s+worktree\s+add\b(.*)$/))[1]).toBe(`   ../ir-5 -b "x y"`);
+    const filter = cmd(/pnpm\s+--filter\s+(@iracedeck\/[\w-]+)\s+(?:run\s+)?([\w:-]+)/);
+    for (const spelled of [`"@iracedeck/logger" "test"`, `'@iracedeck/logger' 'test'`, `@iracedeck/"logger" te"st"`]) {
+      const m = lexer.matchAt(`pnpm --filter ${spelled}`, filter);
+      expect([m[1], m[2]], spelled).toEqual(["@iracedeck/logger", "test"]);
+    }
+    expect("rawSpan" in lexer).toBe(false);
+  });
+
+  it("reads a quoted git option value as the value, never the option's whole word", () => {
+    for (const c of [`git --git-dir="../x" status`, `git --git-dir='../x' status`, `git "--git-dir=../x" status`])
+      expect(lexer.gitGlobals(c, 3).gitDir, c).toBe("../x");
+    expect(lexer.gitGlobals(`git -C "../ir-5" -c "core.worktree=x" status`, 3)).toMatchObject({
+      dirs: ["../ir-5"],
+      config: ["core.worktree"],
+    });
+  });
+
+  // Each word of each command spelled every way bash reads it: the command
+  // reads as the plain one does — the same shapes found, every boundary where
+  // it was, each rewritten word its token right-aligned.
+  describe("every spelling of every argument word", () => {
+    const PLAIN = [
+      "gh pr merge 7 --squash",
+      "git push origin v3.2.0 && git worktree add ../ir-5 -b fix/5-x",
+      "cd ../ir-5 ; gh issue create --milestone x | cat",
+      "gh project item-edit --id x ; git -C ../ir-5 push --tags",
+    ];
+    const spell = [(w) => `"${w}"`, (w) => `'${w}'`, (w) => `${w.slice(0, 1)}"${w.slice(1)}"`, (w) => `\\${w}`];
+    const variants = PLAIN.flatMap((plain) => {
+      const parts = plain.split(" ");
+      return parts.flatMap((w, k) =>
+        k === 0 || /^[;&|]/.test(w) || /^[;&|]/.test(parts[k - 1] ?? "")
+          ? []
+          : spell.map((f) => [plain, parts.map((x, j) => (j === k ? f(x) : x)).join(" ")]),
+      );
+    });
+    it.each(variants)("%s spelled %s", (plain, command) => {
+      for (const re of SHAPES) expect(lexer.has(command, re), String(re)).toBe(lexer.has(plain, re));
+      const { text, args } = view(command);
+      expect(text).toHaveLength(command.length);
+      expect(text.replace(/\s+/g, " ")).toBe(trustedMask(plain).replace(/\s+/g, " "));
+      for (let i = 0; i < command.length; i++)
+        if ("\n|;&()".includes(command[i]) && !args.some(([s, e]) => s <= i && i < e)) expect(text[i]).toBe(command[i]);
+    });
+  });
+
+  it(
+    "reads a chain of quoted verbs, and of strings holding them, in time linear in its length",
+    { timeout: TIMING_TIMEOUT_MS },
+    () => {
+      readsLinearly((n) => `${'git "log" "--oneline"; '.repeat(n)}true`, 1000, PUSH, false);
+      readsLinearly((n) => `${"bash -c 'git \"log\" x'; ".repeat(n)}true`, 500, PUSH, false);
+      readsLinearly((n) => `gh pr "merge" 7 ${'"--x" '.repeat(n)}`, 1000, MERGE, true);
+    },
+  );
+});
+
+describe("splitsUnquoted reads a word's quotes as bash does (PR #1946)", () => {
+  it.each([
+    "$OPT",
+    "${OPT}",
+    "$(opts)",
+    "`opts`",
+    "x*",
+    "?-no-dry-run",
+    "a[b]",
+    'a"b"$C',
+    '"${OPTS[@]}"',
+    '"$@"',
+    '"${@:2}"',
+    '"${!OPT@}"',
+    '"x ${A[@]:1} y"',
+    '"never closes',
+  ])("%s may split", (w) => expect(lexer.splitsUnquoted(w)).toBe(true));
+
+  it.each([
+    "plain",
+    '"$OPT"',
+    '"$(echo x --milestone 3.9)"',
+    "'$@ *'",
+    "$'a*'",
+    String.raw`\*`,
+    String.raw`"a\"$b"`,
+    '"${OPTS[0]}"',
+    '"$*"',
+    '"$(cat <<\'EOF\'\nSee "run `pnpm test`" for details\nEOF\n)"',
+    '"$(cat <<\'EOF\'\nIt\'s "a *b* [c]" and "$HOME"\nEOF\n)"',
+  ])("%s is one word", (w) => expect(lexer.splitsUnquoted(w)).toBe(false));
 });

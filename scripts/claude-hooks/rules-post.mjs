@@ -4,12 +4,15 @@
  * `post-edit.mjs` / `post-bash.mjs` execute them.
  */
 import {
+  argumentText,
+  argumentWordPairs,
   BAR,
   BOUNDARY_AMP,
+  envMask,
   inNonPosixString,
   JOINING_SHELLS,
+  maskInert,
   pipeReading,
-  REDIRECT_OPERATOR,
   stringEnd,
   stringShell,
 } from "./shell-lexer.mjs";
@@ -223,9 +226,10 @@ const CREATE_END = new RegExp(String.raw`[;\n)]|${BAR}|${BOUNDARY_AMP}`);
 
 /**
  * The `GH_REPO` that reaches a command: the caller passes the text ahead of
- * the command, and its masked twin (`trustedMask`, same length) so an
- * assignment inside a quoted body is not one. Counted are a prefix of the
- * command's own simple command (`GH_REPO=o/r gh pr merge 7`, `env GH_REPO=…`)
+ * the command, and its masked twin (`envMask`, same length: the mask before
+ * its argument rewrite, #1877) so an assignment inside a quoted body is not
+ * one, nor a quoted word that only mentions one (`"note:GH_REPO=o/r"`).
+ * Counted are a prefix of the command's own simple command (`GH_REPO=o/r gh pr merge 7`, `env GH_REPO=…`)
  * and an environment write earlier in the chain (`export GH_REPO=…`,
  * `declare -x` / `typeset -x`, PowerShell's `$env:GH_REPO = …` in any case);
  * an assignment ahead of a bare `export GH_REPO` is exported by it. A prefix
@@ -328,47 +332,150 @@ export function mergeRepo(merge, envRepo) {
  * (`JOINING_SHELLS`: `pwsh -Command`, `cmd /c`, `watch`, `parallel`) joins the
  * words after its string into the line it runs, so a create there reads on
  * to its command's end. A redirection and its target (`>| -Report`, `2>|-Rx`)
- * are no flags of the create ({@link withoutRedirections}).
+ * are no flags of the create.
+ *
+ * The create's own words are read as bash splits them (`argumentWordPairs`)
+ * and as gh's flag parser reads them ({@link ghFlags}, PR #1946): `-R` /
+ * `--repo` counts only in a flag position, quoted or not (`"--repo=o/r"`),
+ * never as another flag's value (`--title "-R"`, `--body "--repo=o/r"`), nor
+ * after `--`. The last one wins, as in gh; a value that expands is `null`.
  */
 export function issueCreateRepos(command, masked = command) {
   const typedRaw = String(command ?? "");
   const typedText = String(masked ?? "");
+  // The mask writes a quoted plain word as its token right-aligned (#1877), so
+  // a value the mask finds there is read as that token ({@link argumentText}):
+  // the raw text at its index is the word cut (`ther/Repo"` of `"Other/Repo"`).
+  const typedValues = typedText === typedRaw ? typedRaw : argumentText(typedRaw);
+  // A `GH_REPO` is read before the argument rewrite, so a quoted mention is no assignment ({@link envMask}).
+  const typedEnv = typedText === typedRaw ? typedRaw : envMask(typedRaw);
   return [...typedText.matchAll(/\bgh\s+issue\s+create\b/g)].map((m) => {
     const pipes = inNonPosixString(typedRaw, m.index);
     const joins = JOINING_SHELLS.has(stringShell(typedRaw, m.index));
     const close = (!joins && stringEnd(typedRaw, m.index)) || typedRaw.length;
     const raw = (pipes ? pipeReading(typedRaw) : typedRaw).slice(0, close);
+    const values = (pipes ? pipeReading(typedValues) : typedValues).slice(0, close);
     const text = (pipes ? pipeReading(typedText) : typedText).slice(0, close);
+    const env = (pipes ? pipeReading(typedEnv) : typedEnv).slice(0, close);
     const start = m.index + m[0].length;
     const stop = text.slice(start).search(CREATE_END);
     const end = stop < 0 ? text.length : start + stop;
-    const own = withoutRedirections(text.slice(start, end));
-    const flags = [...own.matchAll(/(?:^|\s)(?:-R|--repo)(?:=|\s+)?(?=\S)/g)];
-    const named = flags.length
-      ? plainValueAt(raw, start + flags.at(-1).index + flags.at(-1)[0].length)
-      : assignedGhRepo(raw.slice(0, m.index), text.slice(0, m.index));
+    // Its words from the text with each plain word as its token, so a quoted
+    // flag reads as the flag (`"-R"`), and a fed string's level as its shell reads it.
+    let own = values.slice(start, end);
+    // A joining shell runs its string and the words after it as one line, so
+    // the string's closing quote is no quote of the create's.
+    const joined = joins ? stringEnd(typedRaw, m.index) : undefined;
+    if (joined !== undefined && joined >= start && joined < end)
+      own = `${own.slice(0, joined - start)} ${own.slice(joined - start + 1)}`;
+    const words = argumentWordPairs(own, maskInert(own).masked).map(({ raw: r, word }) => ({
+      raw: r,
+      word,
+      known: !EXPANDS.test(r.replace(/'[^']*'/g, "")),
+    }));
+    let repo;
+    for (const f of ghFlags(words, CREATE_FLAGS))
+      if ((f.flag === "-R" || f.flag === "--repo") && f.value && f.value.text !== "") repo = f.value;
+    // A repository holds no quote or backslash: one left in its value was read
+    // at the wrong quoting level (an escaped `\"o/r\"` inside `bash -c "…"`), so
+    // it is unreadable, as an expanding one is (PR #1946).
+    const named = repo
+      ? repo.word.known && !/["'\\]/.test(repo.text)
+        ? repo.text
+        : null
+      : assignedGhRepo(raw.slice(0, m.index), env.slice(0, m.index));
     return named == null ? named : normalizeRepo(named);
   });
 }
 
+/** A `$` or backtick: an expansion, where it stands outside single quotes. */
+const EXPANDS = /[$\x60]/;
+
 /**
- * `args` with each redirection blanked at the same length ({@link
- * issueCreateRepos}): a word that starts with a redirection operator
- * (`REDIRECT_OPERATOR` in `shell-lexer.mjs`: `>`, `>>`, `>|`, `2>`, `&>`, `<`
- * and the rest), and the word after one that is the operator alone, its
- * target.
+ * `gh issue create`'s flags (`gh issue create --help`, gh 2.92, with the
+ * inherited `-R` / `--repo`): those that take a value, short and long, and
+ * those that set an owner; its switches are `-e` / `--editor`, `-w` /
+ * `--web` and `-h` / `--help`.
  */
-function withoutRedirections(args) {
-  const out = args.split("");
-  const words = [...args.matchAll(/\S+/g)];
-  for (let k = 0; k < words.length; k++) {
-    const op = REDIRECT_OPERATOR.exec(words[k][0]);
-    if (!op) continue;
-    const blankWord = (w) => out.fill(" ", w.index, w.index + w[0].length);
-    blankWord(words[k]);
-    if (op[0].length === words[k][0].length && k + 1 < words.length) blankWord(words[++k]);
+export const CREATE_FLAGS = {
+  valueShort: "abFlmpRTt",
+  ownerShort: "am",
+  valueLong: new Set([
+    "--assignee",
+    "--body",
+    "--body-file",
+    "--label",
+    "--milestone",
+    "--project",
+    "--recover",
+    "--repo",
+    "--template",
+    "--title",
+  ]),
+  ownerLong: new Set(["--assignee", "--milestone"]),
+};
+
+/**
+ * A gh command's words (`{ raw, word, known }`, split as bash splits them)
+ * read as gh's flag parser (pflag) reads them with that command's `flags`
+ * (#1877, PR #1946), one entry per flag or other word, in order:
+ * - `{ word, flag }` for a switch, `flag` its name (`--web`, `-w`; a short
+ *   cluster gives one per letter), with `value` too when a `=` follows it in
+ *   its cluster (`-w=false`), which ends the cluster;
+ * - `{ word, flag, value }` for a flag that takes a value, `value` being
+ *   `{ word, text }`: the word that holds it (the flag's own when it is
+ *   attached, `--title=x`, `-tx`, `-R=o/r`, else the next word, whatever it
+ *   starts with) and its text, or `undefined` when the words end;
+ * - `{ word, expands: true }` for a flag whose name or cluster letter
+ *   expands (`--$X`, `-n$X`), which may be any flags at all; the rest of its
+ *   cluster is not read;
+ * - `{ word }` for any other word, an operand.
+ * `--` ends the flags, and the walk.
+ */
+export function* ghFlags(words, flags) {
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    const { word } = w;
+    const expands = (s) => w.known === false && EXPANDS.test(s);
+    const next = () => {
+      const v = words[++i];
+      return v && { word: v, text: v.word };
+    };
+    if (word === "--") return;
+    if (word.startsWith("--")) {
+      const eq = word.indexOf("=");
+      const flag = eq < 0 ? word : word.slice(0, eq);
+      if (expands(flag)) yield { word: w, expands: true };
+      // A switch's attached value (`--web=$V`) is a value too, so its owner
+      // check sees it (CodeRabbit on PR #1946).
+      else if (!flags.valueLong.has(flag))
+        yield eq < 0 ? { word: w, flag } : { word: w, flag, value: { word: w, text: word.slice(eq + 1) } };
+      else yield { word: w, flag, value: eq < 0 ? next() : { word: w, text: word.slice(eq + 1) } };
+    } else if (/^-[^-]/.test(word)) {
+      for (let k = 1; k < word.length; k++) {
+        if (expands(word[k])) {
+          yield { word: w, expands: true };
+          break;
+        }
+        const flag = `-${word[k]}`;
+        if (!flags.valueShort.includes(word[k])) {
+          // pflag reads `=` after a switch as its value (`-w=false`), not more
+          // flags; the value is yielded, since one that splits (`-w=$V`) may
+          // still carry an owner flag (PR #1946).
+          if (word[k + 1] === "=") {
+            yield { word: w, flag, value: { word: w, text: word.slice(k + 2) } };
+            break;
+          }
+          yield { word: w, flag };
+          continue;
+        }
+        // pflag drops one `=` ahead of a shorthand's attached value (`-R=o/r`).
+        const value = k < word.length - 1 ? { word: w, text: word.slice(k + 1).replace(/^=/, "") } : next();
+        yield { word: w, flag, value };
+        break;
+      }
+    } else yield { word: w };
   }
-  return out.join("");
 }
 
 /**

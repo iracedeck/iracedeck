@@ -23,10 +23,12 @@ import path from "node:path";
 import { DEBUG_VALUE, ELGATO_MANIFEST, manifestDebug } from "../lib/debug-plugin.mjs";
 import { INTEGRATION_BRANCH, INTEGRATION_TREE, MAIN_BRANCH, SPEC_DIR } from "./lib.mjs";
 import { mergeGateVerdict } from "./merge-gate.mjs";
-import { isHomeRepo } from "./rules-post.mjs";
+import { CREATE_FLAGS, ghFlags, isHomeRepo } from "./rules-post.mjs";
 import { findControlByte } from "./rules-tools.mjs";
 import { deckFindings } from "./script-runs.mjs";
 import {
+  argumentText,
+  argumentWordPairs,
   BAR,
   BASH,
   CHAIN_AND_BACKGROUND,
@@ -51,6 +53,7 @@ import {
   powershellContinued,
   programStart,
   ranges,
+  rawWordStart,
   readByNonPosixShell,
   readContinuations,
   refusedForms,
@@ -58,6 +61,7 @@ import {
   respelledPrograms,
   runnerSpec,
   segmentTokens,
+  splitsUnquoted,
   stringBounds,
   stringEnd,
   takeDecodedHits,
@@ -146,12 +150,14 @@ export function workItemEpic(parent) {
  * The target of the `git worktree add` at command position, read from the raw
  * text: `null` when there is no such command, `undefined` when it names no
  * target. Shared by the pre-hook rule and the post-hook's board move, so the
- * card that moves is always the tree the rule judged (#1321 review).
+ * card that moves is always the tree the rule judged (#1321 review). A path,
+ * so its words are read as typed (`typed`, #1877): `C:\repo\ir-5` keeps its
+ * backslashes, and {@link words} strips a quote that holds a word whole.
  */
 export function worktreeAddTarget(command) {
   const m = matchAt(command, GIT_WORKTREE_ADD);
   if (!m) return null;
-  const args = words(m[1]);
+  const args = words(m.typed[1]);
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "-b" || args[i] === "-B" || args[i] === "--reason") i++;
     else if (!args[i].startsWith("-")) return args[i];
@@ -204,9 +210,13 @@ const LAST_COMMAND = new RegExp(String.raw`(?:[^\n;&|()\x60]|${CLOBBER_BAR})*$`)
 const OWN_END = new RegExp(String.raw`[;&\n()\x60]|${BAR}`);
 /** A code-review invocation carrying `--fix`, its arguments read past a `>|` redirection (#1821). */
 const CODE_REVIEW_FIX = new RegExp(String.raw`code-review(?:[^\n|;&]|${CLOBBER_BAR})*--fix\b`);
-/** A `gh run list` with a `--commit`, its arguments read past a `>|` redirection (#1821). */
+/**
+ * A `gh run list` with a `--commit`, its arguments read past a `>|` redirection
+ * (#1821). Any run of blanks before the value: a quoted one is written as its
+ * token right-aligned, a pad ahead of it (#1877).
+ */
 const RUN_LIST_COMMIT = cmd(
-  new RegExp(String.raw`gh\s+run\s+list\b(?:[^|&;]|${CLOBBER_BAR})*--commit[= ]([0-9a-f]+)\b`),
+  new RegExp(String.raw`gh\s+run\s+list\b(?:[^|&;]|${CLOBBER_BAR})*--commit(?:=|\s+)([0-9a-f]+)\b`),
 );
 /** The pnpm commands whose exit code a pipe hides ({@link pipedPnpm}). */
 const PIPED_PNPM_RE = cmd(/pnpm\s+(?:run\s+)?(?:build|test|typecheck|lint|format)\b/);
@@ -339,6 +349,132 @@ export function parseIssueEdit({ raw, flat, trusted }) {
 /** Where a `gh issue edit` is, anywhere in the trusted-masked text: the post-hook's trigger, unanchored as its others are. */
 export const GH_ISSUE_EDIT = /\bgh\s+issue\s+edit\b/;
 
+/** A `gh issue create` at program position. */
+const GH_ISSUE_CREATE = cmd(/gh\s+issue\s+create\b/);
+/** A `gh issue edit` at program position. */
+const GH_ISSUE_EDIT_CMD = cmd(/gh\s+issue\s+edit\b/);
+/**
+ * `gh issue edit`'s (`gh issue edit --help`, gh 2.92, with `-R` / `--repo`):
+ * it has no `-a`, adds an assignee by `--add-assignee` only, and its other
+ * switches (`--remove-milestone`, `-h`) take no value.
+ */
+const EDIT_FLAGS = {
+  valueShort: "bFmRt",
+  ownerShort: "m",
+  valueLong: new Set([
+    "--add-assignee",
+    "--add-label",
+    "--add-project",
+    "--body",
+    "--body-file",
+    "--milestone",
+    "--remove-assignee",
+    "--remove-label",
+    "--remove-project",
+    "--repo",
+    "--title",
+  ]),
+  ownerLong: new Set(["--add-assignee", "--milestone"]),
+  operands: true,
+};
+
+/**
+ * Whether a `gh issue create`'s or `edit`'s words (`{ raw, word, known }`,
+ * {@link ownWords}) name an assignee or a milestone, read as gh's flag parser
+ * (pflag) reads them with that command's `flags` (#1877 second read; `ghFlags`
+ * in `rules-post.mjs`, which reads a create's `-R` the same way): an
+ * owner long flag, bare or with `=`, or a short cluster whose switches end in
+ * an owner letter (`-a me`, `-ame`, `-a=me`, `-wa me`). Any other value
+ * flag takes the rest of its cluster or the next word, whatever it starts
+ * with, so `-t ma`, `-tma` and `--title -m` are titles. `--` ends the flags.
+ *
+ * A word whose value is left to run time (`known` false: `$EXTRA`, `$(cat
+ * flags)`) where a flag may stand may expand to one, so it counts as naming
+ * an owner (CodeRabbit CLI on #1877), and so does a flag's name or cluster
+ * letter that expands, and a flag's value, attached or the next word, that
+ * expands or globs outside its quotes (`-t $TITLE`, `--title=$(…)`), which
+ * bash splits into words that may be one (PR #1946), when `mentioned` says
+ * the command's text spells an owner flag somewhere ({@link OWNER_MENTION}),
+ * as in `TITLE='x --milestone 3.9'; … -t $TITLE`; `-t "$TITLE"` is one
+ * value. A value that splits with no owner flag in sight (`--body-file
+ * $S/issue.md`, the everyday filing) is read as the file or text it names:
+ * the replay corpus held dozens, all passed by origin/master. Only a command
+ * that takes operands (`flags.operands`: an edit's issue numbers) reads such
+ * a word as one, when it holds no command substitution (`$n`, `"$N"`,
+ * `${url##*}`) and does not split beside a spelled owner flag (`gh issue
+ * edit 123 $OPTS` with `OPTS=' --milestone 3.9'`, PR #1946).
+ */
+function namesOwner(words, flags, mentioned = true) {
+  for (const f of ghFlags(words, flags)) {
+    if (f.expands) return true;
+    if (f.flag === undefined) {
+      const issue = flags.operands && !/\x60|\$\(/.test(f.word.raw) && !(mentioned && splitsUnquoted(f.word.raw));
+      if (f.word.known === false && !issue) return true;
+      continue;
+    }
+    if (f.flag.startsWith("--") ? flags.ownerLong.has(f.flag) : flags.ownerShort.includes(f.flag[1])) return true;
+    // A value the shell may split into more words, any of them an owner flag
+    // (`-t $TITLE`, `TITLE='x --milestone 3.9'`; {@link splitsUnquoted}).
+    if (mentioned && f.value && splitsUnquoted(f.value.word.raw)) return true;
+  }
+  return false;
+}
+
+/**
+ * An owner flag spelled anywhere in a command's text, the signal origin/master
+ * read alone for `gh issue create` (PR #1946): what a value the shell splits
+ * ({@link namesOwner}) may carry into the create's words.
+ */
+const OWNER_MENTION = /\s(--milestone|--assignee|-a)\b/;
+
+/**
+ * The words of one command's own text, `{ raw, word, known }` each (CodeRabbit
+ * CLI on #1877): lexed on its own and split as bash splits them ({@link
+ * argumentWordPairs}), so a quoted run or a `$( … )` or backtick
+ * substitution, a heredoc inside one included, is one word, and a redirection
+ * and its target, glued to a word or not (`-w>"$LOG"`), are none; `word` is it
+ * decoded, and `known` false where an expansion outside single quotes leaves
+ * its value to run time. `undefined` when the lex may have misread the
+ * quoting (`joinSureTo` short of the end: a quote that never closes, a `case`
+ * pattern inside a `$( … )`); a cause that changes no quoting, such as a
+ * `case` argument (`--title case`), leaves the words readable (PR #1946).
+ */
+function ownWords(text) {
+  const own = maskInert(text);
+  if (own.joinSureTo < text.length) return undefined;
+  return argumentWordPairs(text, own.masked).map(({ raw, word }) => ({
+    raw,
+    word,
+    known: !/[$\x60]/.test(raw.replace(/'[^']*'/g, "")),
+  }));
+}
+
+/**
+ * Whether any command of `c` that `re` finds names an assignee or a
+ * milestone, its words read by {@link namesOwner} with `flags`. One its shell
+ * reads differently from the text here is read as it reads it (#1646), and
+ * its decoded hit is excused once judged. cmd.exe hands gh its line as typed,
+ * and gh splits it with no `'` quoting, so `cmd /c "gh issue create -t 'x -a
+ * me'"` names an assignee. Its words run to its own end, past a substitution
+ * among them (`end`, {@link ownWords}), so `--title "$(date)" -m 3.9` names a
+ * milestone; words the lexer is unsure of count as naming one.
+ */
+function anyNamesOwner(c, ctx, re, flags) {
+  const mentioned = has(c, OWNER_MENTION);
+  for (const { at, end, decoded, occurrence, via } of chainCommands(c, ctx.cwd, re, ctx.shell)) {
+    let read = c.slice(at, end);
+    if (decoded !== undefined) {
+      const verb = new RegExp(re.inner.source, "y").exec(decoded);
+      read = verb ? decoded.slice(verb[0].length) : decoded;
+    }
+    if (via === "cmd") read = read.replace(/'/g, "\\'");
+    const words = ownWords(read);
+    if (!words || namesOwner(words, flags, mentioned)) return true;
+    if (decoded !== undefined) excuseDecodedHit(c, re, occurrence);
+  }
+  return false;
+}
+
 /** A milestone flag anywhere in a word list's raw text — not `--remove-milestone` — for an edit the hook cannot read whole. */
 const MILESTONE_FLAG = /(?:^|[\s"'(=])(?:--milestone\b|-m)/;
 
@@ -419,7 +555,9 @@ export const rules = [
         const [, b] = segments.find(([s, e]) => s <= m.program && m.program < e);
         // From the raw word's start, not its rewritten name's: `"git" push` begins at the quote (CodeRabbit on #1634).
         // A push its shell reads differently from the text here is judged as it reads it (#1646).
-        const own = m.decoded ?? c.slice(programStart(c, m.program), Math.min(b, stringEnd(c, m.program) ?? b));
+        // Each argument word read as its plain token (#1877): `git "push" --tags`, `git push "--dry-run"`.
+        const own =
+          m.decoded ?? argumentText(c).slice(programStart(c, m.program), Math.min(b, stringEnd(c, m.program) ?? b));
         // Its inert text blanked, a comment included, which the raw text of a fed span keeps.
         // The comment starts at the `#` the lexer's top-level text blanks to a space: a quoted
         // `#` is `_` there (`git -c 'user.name=CI #1' push …`), never a comment (CodeRabbit CLI on #1634).
@@ -427,7 +565,7 @@ export const rules = [
         let comment = -1;
         for (let i = 0; i < own.length && comment < 0; i++) if (own[i] === "#" && top[i] === " ") comment = i;
         const live = comment < 0 ? own : own.slice(0, comment);
-        const tag = !/--dry-run\b/.test(code) && TAG_PUSH.test(live);
+        const tag = !pushesNothing(live, code) && TAG_PUSH.test(live);
         if (m.decoded !== undefined) excuseDecodedHit(c, GIT_PUSH, m.occurrence);
         return tag;
       });
@@ -488,13 +626,15 @@ export const rules = [
       const create = matchAt(c, cmd(/gh\s+pr\s+create\b/));
       if (!create) return null;
       // The flag is found in the masked text, after the create, so a `-t` inside
-      // a body is not it; its quoted value is then read from the raw text.
+      // a body is not it; its quoted value is then read from the raw text, where
+      // a word the view wrote as its token is that token (#1877): the masked
+      // text's `\s+` ends at the token, inside the raw word (`ad"` of `"bad"`).
       const flag = /\s(?:--title|-t)\s+/g;
       flag.lastIndex = create.index;
       const f = flag.exec(trustedMask(c));
       const value = /"([^"]*)"|'([^']*)'|(\S+)/y;
       value.lastIndex = f ? f.index + f[0].length : 0;
-      const title = f && value.exec(c);
+      const title = f && value.exec(argumentText(c));
       const t = title?.[1] ?? title?.[2] ?? title?.[3];
       if (t !== undefined && !TITLE_RE.test(t))
         return `PR title "${t}" must be \`<type>(<scope>): <description> (#<issue>)\` — it becomes the squash commit and drives the release notes (.claude/rules/build-and-commit.md).`;
@@ -669,7 +809,8 @@ export const rules = [
     test: (c, ctx) => {
       const m = matchAt(c, GIT_WORKTREE_REMOVE);
       if (!m) return null;
-      const target = words(m[1]).find((w) => !w.startsWith("-"));
+      // A path, read as typed (#1877): `C:\repo\ir-1` keeps its backslashes.
+      const target = words(m.typed[1]).find((w) => !w.startsWith("-"));
       if (!target) return null;
       const place = gitPlace(c, ctx.cwd, GIT_WORKTREE_REMOVE, ctx.shell);
       const resolved = resolveDir(place.dir, target, { shell: ctx.shell });
@@ -717,11 +858,21 @@ export const rules = [
     },
   },
   {
+    // Each create's own words, read as gh's flag parser reads them (#1877
+    // second read): `-a"me"`, `-wa me` and `-m3.9` name one, a title `-t ma`
+    // or a body that mentions `--milestone` does not. A command that files an
+    // issue may not set them through a `gh issue edit` either (`n=$(gh issue
+    // create …) && gh issue edit $n --milestone x`), in any order or level of
+    // it; an edit alone may, which is how a milestone is set when work starts.
     name: "gh issue create: no milestone or assignee at filing",
-    test: (c) =>
-      has(c, cmd(/gh\s+issue\s+create\b/)) &&
-      has(c, /\s(--milestone|--assignee|-a)\b/) &&
-      "An issue gets its milestone and assignee when implementation STARTS, never at filing (.claude/rules/issue-workflow.md).",
+    test: (c, ctx) => {
+      if (!has(c, GH_ISSUE_CREATE)) return null;
+      if (anyNamesOwner(c, ctx, GH_ISSUE_CREATE, CREATE_FLAGS))
+        return "An issue gets its milestone and assignee when implementation STARTS, never at filing (.claude/rules/issue-workflow.md).";
+      if (has(c, GH_ISSUE_EDIT_CMD) && anyNamesOwner(c, ctx, GH_ISSUE_EDIT_CMD, EDIT_FLAGS))
+        return "An issue gets its milestone and assignee when implementation STARTS, never at filing (.claude/rules/issue-workflow.md): this command files an issue and has a `gh issue edit` set one. File it on its own; the milestone and assignee go on when its work starts.";
+      return null;
+    },
   },
   {
     name: "never rewrite the board's Status options",
@@ -1084,9 +1235,11 @@ function argTokens(command, from) {
   }
   const [ownFlat, ownText] = own.sure ? [own.flat, own.masked] : [flat.slice(from, end), text.slice(from, end)];
   const out = [];
+  const ownRaw = command.slice(from, end);
   for (const m of ownFlat.matchAll(/\S+/g)) {
-    const a = from + m.index;
-    const raw = command.slice(a, a + m[0].length);
+    // From the raw word's start: the view writes a quoted word as its token
+    // right-aligned (#1877), so `"docs/x.md"` is read whole, never `ocs/x.md"`.
+    const raw = ownRaw.slice(rawWordStart(ownFlat, ownRaw, m.index), m.index + m[0].length);
     const masked = ownText.slice(m.index, m.index + m[0].length);
     // A `$` or backtick outside single quotes expands at run time: `"$P"`, `$(…)`, `${x}`.
     const expands = /[$`]/.test(raw.replace(/'[^']*'/g, ""));
@@ -1191,6 +1344,69 @@ const BARE_REDIRECT = /^\d*(?:<<-?|<<<|<>|<&|>&|>>|>\||&>>?|<|>)$/;
 /** `git push` options whose value is the next word when not attached with `=`. */
 const PUSH_VALUE = new Set(["--repo", "-o", "--push-option", "--receive-pack", "--exec"]);
 
+/** How {@link gitArgs} reads `git push`'s options (`git push -h`, git 2.56). */
+const PUSH_VALUE_LONG = ["--repo", "--push-option", "--receive-pack", "--exec", "--recurse-submodules"];
+const PUSH_OPTIONS = {
+  valueShort: "o",
+  attachedShort: "",
+  valueLong: new Set(PUSH_VALUE_LONG),
+  long: new Set([
+    ...PUSH_VALUE_LONG,
+    "--verbose",
+    "--quiet",
+    "--all",
+    "--branches",
+    "--mirror",
+    "--delete",
+    "--tags",
+    "--dry-run",
+    "--porcelain",
+    "--force",
+    "--force-with-lease",
+    "--force-if-includes",
+    "--thin",
+    "--set-upstream",
+    "--progress",
+    "--prune",
+    "--no-verify",
+    "--verify",
+    "--follow-tags",
+    "--signed",
+    "--atomic",
+    "--ipv4",
+    "--ipv6",
+  ]),
+};
+const PUSH_VERB = new RegExp(String.raw`^\S*${GIT_GLOBALS}push\b`);
+
+/**
+ * Whether the push whose own text is `live` (its masked twin `code`, same
+ * length) is a dry run (#1877 second read): `--dry-run` or `-n` as an option
+ * of the push, read with git push's own options ({@link gitArgs}), never as
+ * another option's value (`-o --dry-run`, `--push-option "--dry-run"`), and
+ * as git applies them, in order with the last winning, so `-n --no-dry-run`
+ * pushes and `--no-dry-run -n` does not (CodeRabbit CLI on #1877). Not
+ * when an option or a word it cannot read comes first, which may take it as
+ * its value; nor when the verb cannot be placed.
+ */
+function pushesNothing(live, code) {
+  const verb = PUSH_VERB.exec(code);
+  if (!verb) return false;
+  // Its words as bash splits them: a redirection glued to one (`--dry-run>push.log`) is none of them.
+  const n = verb[0].length;
+  const tokens = argumentWordPairs(live.slice(n), code.slice(n)).map(({ raw, word }) => ({
+    value: word,
+    known: !/[$\x60]/.test(raw.replace(/'[^']*'/g, "")),
+    splits: splitsUnquoted(raw),
+  }));
+  const args = gitArgs(tokens, PUSH_OPTIONS);
+  let dry = false;
+  for (const name of args.seq)
+    if (name === "--dry-run" || name === "-n") dry = true;
+    else if (name === "--no-dry-run") dry = false;
+  return !args.unknown && dry;
+}
+
 /**
  * Whether a `git push` with these words would push the integration branch
  * (#1520): a refspec naming it on either side (`+`, `refs/heads/` allowed),
@@ -1239,17 +1455,30 @@ function pushReachesIntegration(tokens, fromIntegration) {
  * pathspec operands, read with the command's `options` ({@link COMMIT_OPTIONS},
  * {@link ADD_OPTIONS}): `long` and `short` hold the option names seen (a short
  * cluster's letters one by one, a long one as git resolves an abbreviation,
- * {@link longName}), an option's value is skipped, and every word after `--` is
- * an operand. A redirection and its target are the shell's, before `--` or
+ * {@link longName}), and `seq` the same names in the order they stand, for an
+ * option a later one overrides (`-n --no-dry-run`); an option's value is
+ * skipped, and every word after `--` is an operand. A redirection and its target are the shell's, before `--` or
  * after it, whatever the target expands to: `2>$null` or `>"$f"` read as an
  * operand made every selection unreadable (#1594 second read). `unknown` is set
  * when a word that is not an option's value carries a substitution — it could
- * be anything — and for a long option git would refuse as unknown or ambiguous,
- * since one the hook does not model might take the next word as its value.
+ * be anything — for a long option git would refuse as unknown or ambiguous,
+ * since one the hook does not model might take the next word as its value,
+ * and for an option whose name or cluster letters expand or glob ahead of its
+ * value ({@link expandsAt}: `-n$REST`, `--dry-run$X`); the letters before one
+ * are still read. It is set too for an option's value, attached or the next
+ * word, that a token marks `splits` ({@link splitsUnquoted}: `-o $OPT` may be
+ * `-o x --no-dry-run`). Only the push's reader ({@link pushesNothing}) marks
+ * it; the commit and add readers' tokens carry no `splits`, and read as before
+ * (PR #1946).
  */
 function gitArgs(tokens, { valueShort = "", attachedShort = "", valueLong = new Set(), long } = {}) {
-  const res = { long: new Set(), short: new Set(), operands: [], unknown: false };
+  const res = { long: new Set(), short: new Set(), seq: [], operands: [], unknown: false };
   let dashed = false;
+  // An option's value that the shell may split into more words (`-o $OPT`,
+  // `OPT='x --no-dry-run'`) may hold any options at all.
+  const takeValue = (t) => {
+    if (t?.splits) res.unknown = true;
+  };
   for (let i = 0; i < tokens.length; i++) {
     const { value: w, known } = tokens[i];
     if (/^(?:\d*[<>]|&>)/.test(w)) {
@@ -1259,25 +1488,52 @@ function gitArgs(tokens, { valueShort = "", attachedShort = "", valueLong = new 
     else if (!known && !w.startsWith("-")) res.unknown = true;
     else if (w === "--") dashed = true;
     else if (w.startsWith("--")) {
-      const name = longName(w.split("=")[0], long);
+      const raw = w.split("=")[0];
+      const name = expandsAt(raw, known) ? undefined : longName(raw, long);
       if (name === undefined) res.unknown = true;
       else {
         res.long.add(name);
-        if (!w.includes("=") && valueLong.has(name)) i++;
+        res.seq.push(name);
+        // An attached value splits whatever the option is, one the reader
+        // does not list included (`--force-with-lease=$OPT`; CodeRabbit on PR #1946).
+        if (w.includes("=")) takeValue(tokens[i]);
+        else if (valueLong.has(name)) takeValue(tokens[++i]);
       }
     } else if (/^-[^-]/.test(w)) {
       for (let k = 1; k < w.length; k++) {
+        // A letter that expands or globs may stand for any options (`-n$REST`, `$REST` being ` --no-dry-run`).
+        if (expandsAt(w[k], known)) {
+          res.unknown = true;
+          break;
+        }
         res.short.add(w[k]);
-        if (attachedShort.includes(w[k])) break;
+        res.seq.push(`-${w[k]}`);
+        if (attachedShort.includes(w[k])) {
+          if (k < w.length - 1) takeValue(tokens[i]);
+          break;
+        }
         if (valueShort.includes(w[k])) {
-          if (k === w.length - 1) i++;
+          takeValue(k === w.length - 1 ? tokens[++i] : tokens[i]);
           break;
         }
       }
     } else res.operands.push(tokens[i]);
   }
-  if (res.operands.some((t) => !t.known)) res.unknown = true;
+  // An operand that may split or glob (`?-no-dry-run`, a file named like an
+  // option) may be any options at all (CodeRabbit CLI on PR #1946).
+  if (res.operands.some((t) => !t.known || t.splits)) res.unknown = true;
   return res;
+}
+
+/**
+ * Whether the option text `s` (a long option's name, or one letter of a short
+ * cluster, ahead of any value) of a word `known` or not ({@link gitArgs})
+ * expands or globs: a `$` or backtick where the word expands, or a glob
+ * character. Such an option may be any options at all, so the word is unknown
+ * (CodeRabbit CLI on #1877).
+ */
+function expandsAt(s, known) {
+  return (!known && /[$\x60]/.test(s)) || /[*?[]/.test(s);
 }
 
 /**
