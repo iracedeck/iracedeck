@@ -2792,7 +2792,8 @@ describe("the stopping rule: PowerShell's eval where PowerShell runs it (#1659 C
     `bash -c 'iex -S mix'`,
     `bash -c 'ls; iex -S mix'`,
     `bash -c '{ iex; }'`,
-    `wsl -- bash -c 'iex -S mix'`,
+    // `wsl -- bash -c 'iex -S mix'` was here; since #1878 it is refused as a
+    // command run in WSL, and never as an eval (the #1878 describe below).
     `Write-Host '{ iex x }'`,
     `git commit -m "a; iex b"`,
     `Get-Help iex`,
@@ -4053,4 +4054,84 @@ describe("splitsUnquoted reads a word's quotes as bash does (PR #1946)", () => {
     '"$(cat <<\'EOF\'\nSee "run `pnpm test`" for details\nEOF\n)"',
     '"$(cat <<\'EOF\'\nIt\'s "a *b* [c]" and "$HOME"\nEOF\n)"',
   ])("%s is one word", (w) => expect(lexer.splitsUnquoted(w)).toBe(false));
+});
+
+// #1878: every launch of `wsl` (and `wslg`) at a program position is refused
+// by the stopping rule; a management verb that runs nothing is not.
+describe("the stopping rule: a command run in WSL (#1878)", () => {
+  const WSL = "a command run in WSL";
+  const forms = (c, shell) => lexer.refusedForms(c, shell).filter((r) => r.form === WSL);
+
+  it("is a form the replay labels", () => expect(lexer.REFUSED_FORMS.has(WSL)).toBe(true));
+
+  it.each([
+    ["wsl gh pr merge 1", "wsl gh …"],
+    ["wsl -- gh pr merge 1", "wsl -- …"],
+    ["wsl -e gh pr merge 1", "wsl -e …"],
+    ["wsl", "wsl"],
+    ["wsl ;", "wsl"],
+    ["wsl\nls", "wsl"],
+    ["echo x | wsl", "wsl"],
+    ["wsl >log", "wsl"],
+    ["wsl>log gh pr merge 1", "wsl gh …"],
+    ["wsl 2>&1 gh pr merge 1", "wsl gh …"],
+    ["wsl '--exec' gh pr merge 1", "wsl --exec …"],
+    [String.raw`wsl \-e gh pr merge 1`, "wsl -e …"],
+    ["wsl $X", "wsl $X …"],
+    [`wsl "$X"`, `wsl "$X" …`],
+    ["wslg gh pr merge 1", "wslg gh …"],
+    ["wsl.exe gh pr merge 1", "wsl gh …"],
+    [`w"sl" gh pr merge 1`, "wsl gh …"],
+    [String.raw`ws\l gh pr merge 1`, "wsl gh …"],
+    ["nice -n 5 wsl gh pr merge 1", "wsl gh …"],
+    ["bash -c 'wsl gh pr merge 1'", "wsl gh …"],
+    [`bash -c "wsl 'gh' pr merge 1"`, "wsl gh …"],
+    [`wsl ${"x".repeat(60)}`, `wsl ${"x".repeat(40)}… …`],
+  ])("refuses %j as %j", (c, shape) => expect(forms(c)).toEqual([{ form: WSL, shape }]));
+
+  it("refuses a launch from PowerShell", () => {
+    const ps = (c) => forms(lexer.powershellAsBash(c), lexer.POWERSHELL);
+    expect(ps(String.raw`& "C:\Windows\System32\wsl.exe" gh pr merge 1`)).toEqual([{ form: WSL, shape: "wsl gh …" }]);
+    expect(ps("wsl -- gh pr merge 1")).toEqual([{ form: WSL, shape: "wsl -- …" }]);
+    // A bash string it hands on is still no PowerShell eval (#1659 CLI check).
+    expect(lexer.refusedForms(lexer.powershellAsBash(`wsl -- bash -c 'iex -S mix'`), lexer.POWERSHELL)).toEqual([
+      { form: WSL, shape: "wsl -- …" },
+    ]);
+  });
+
+  it.each([
+    "--list",
+    "-l",
+    "--status",
+    "--version",
+    "-v",
+    "--help",
+    "--shutdown",
+    "--terminate",
+    "-t",
+    "--update",
+    "--set-default",
+    "-s",
+    "--set-version",
+    "--set-default-version",
+    "--export",
+    "--import",
+    "--import-in-place",
+    "--unregister",
+    "--mount",
+    "--unmount",
+    "--manage",
+    "--uninstall",
+  ])("refuses nothing for the management verb %s", (verb) => expect(lexer.refusedForms(`wsl ${verb} x`)).toEqual([]));
+
+  it.each([
+    "wsl '--list'",
+    "wsl >log --status",
+    "echo wsl gh pr merge 1",
+    "grep -n wsl notes.md",
+    "where wsl",
+    "ls wsl-notes",
+    "wslconfig /l",
+    "mywsl gh pr merge 1",
+  ])("refuses nothing in %s", (c) => expect(lexer.refusedForms(c)).toEqual([]));
 });

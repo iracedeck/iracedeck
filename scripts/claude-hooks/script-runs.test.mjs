@@ -580,3 +580,15 @@ describe("a shell wrapper's string is read with its line continuations joined (#
     expect(kinds(`bash -c 'echo "$(case a in a) x ;; esac)"; pnpm dev:voices'`)).not.toContain("unread");
   });
 });
+
+// #1878: a package script that runs a command in WSL runs what the hook
+// cannot read, so the deck-host reader names it unread.
+describe("a script that runs a command in WSL (#1878)", () => {
+  const kinds = (x) => deckFindings("pnpm x", ROOT, ctx({ x }), BASH).map((f) => f.kind);
+
+  it.each(["wsl pnpm relink:stream-deck", "wsl -e sh -c 'pnpm relink:stream-deck'", "wsl"])("names %s unread", (body) =>
+    expect(kinds(body)).toContain("unread"),
+  );
+
+  it("names no management verb unread", () => expect(kinds("wsl --list --verbose")).toEqual([]));
+});

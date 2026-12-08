@@ -1998,7 +1998,7 @@ function unglued(w, rest) {
  * one `take()` hands over for a bare operator, else the rest of `w`, cut at
  * the next unquoted operator, which goes back on `rest` to be read as a
  * redirection of its own (`>a>b`, `':'</dev/null`). The one reader of
- * redirections: {@link readCommand} and {@link envWords} both walk through it.
+ * redirections: {@link readCommand} and {@link handedWords} both walk through it.
  */
 function readRedirection(w, take, rest) {
   const input = INPUT_REDIRECT.exec(w);
@@ -2679,6 +2679,9 @@ const REFUSED = Object.freeze({
   // word the program would be, so where the program is is not known.
   runnerOptions: "a package runner whose options the hook cannot read",
   envSplit: "env splitting a string into a command",
+  // #1878: wsl hands the rest of its command line, re-quoted into a Windows
+  // command line, to the distro user's login shell, which the hook cannot see.
+  wsl: "a command run in WSL",
 });
 /** Every form the stopping rule refuses, by its name ({@link REFUSED}): the replay labels a deny only with one of these. */
 export const REFUSED_FORMS = Object.freeze(new Set(Object.values(REFUSED)));
@@ -5418,7 +5421,7 @@ function envSplits(text, from) {
   for (let hops = 0; hops < SCANNED_WORDS; hops++) {
     const own = commandWordEnd(text, i);
     if (!own) return false;
-    const words = envWords(text, own);
+    const words = handedWords(text, own);
     // Each word as bash hands it to env, so a quoted or escaped `-S` is one (#1819 review).
     let k = 0;
     const r = readCommand(ENV_OPTIONS, () => (k < words.length ? wordValue(words[k++].raw) : undefined));
@@ -5436,7 +5439,7 @@ function envSplits(text, from) {
 }
 
 /**
- * The first of an `env`'s `words` ({@link envWords}) that may expand to
+ * The first of an `env`'s `words` ({@link handedWords}) that may expand to
  * `-S` or `--split-string` (#1819 review), or `undefined`: an
  * option word whose option part expands or substitutes (`env "$O" …`, `env
  * -"$X" …`, `env -i"$X" …`), never the value a valued option takes, in the
@@ -5476,14 +5479,15 @@ function envExpands(words) {
 }
 
 /**
- * The words the `env` whose word is `own` (a {@link commandWordEnd} span of
+ * The words the program whose word is `own` (a {@link commandWordEnd} span of
  * `text`) is handed, as `{ raw, start, end }`, to the end of its command: its
- * redirections and their targets taken out, glued to env's word, standalone
- * or chained (`env>a> -u -S …` hands env `-S …`, PR #1853), through the one
- * reader of redirections, {@link readRedirection}. A word is handed over
- * whole, so its span is the word's own.
+ * redirections and their targets taken out, glued to the program's word,
+ * standalone or chained (`env>a> -u -S …` hands env `-S …`, PR #1853),
+ * through the one reader of redirections, {@link readRedirection}. A word is
+ * handed over whole, so its span is the word's own. Read for `env`
+ * ({@link envSplits}) and `wsl` ({@link wslLaunches}).
  */
-function envWords(text, own) {
+function handedWords(text, own) {
   const word = text.slice(own.start, own.end);
   // A redirection glued to env's name starts at its first operator character.
   const glued = word.search(/&>|[<>]/);
@@ -5511,6 +5515,90 @@ function envWords(text, own) {
   return words;
 }
 
+/** A `wsl` or `wslg` at a program position, its word ending there ({@link wslAt}). */
+// Built on first use: `cmd` reads `COMMAND_LEAD`, which is declared further down.
+let WSL_AT;
+
+/**
+ * wsl's first words that run nothing in a distro (#1878): its management
+ * verbs, which list, report, stop, configure, move or remove distributions.
+ * `--install` is not one, since it may launch the distribution it installs,
+ * nor `--debug-shell`, a shell.
+ */
+const WSL_VERBS = new Set([
+  "--list",
+  "-l",
+  "--status",
+  "--version",
+  "-v",
+  "--help",
+  "--shutdown",
+  "--terminate",
+  "-t",
+  "--update",
+  "--set-default",
+  "-s",
+  "--set-version",
+  "--set-default-version",
+  "--export",
+  "--import",
+  "--import-in-place",
+  "--unregister",
+  "--mount",
+  "--unmount",
+  "--manage",
+  "--uninstall",
+]);
+
+/**
+ * The shape of the first `wsl` or `wslg` in `command` that runs a command in
+ * a distribution (#1878, {@link REFUSED}`.wsl`), or `undefined`: one at any
+ * program position — typed in any spelling of its name (`wsl.exe`, a path,
+ * PowerShell's `& "…\wsl.exe"`), run by a wrapper or a package runner, or a
+ * command of a string a shell runs, read in that shell's text where it reads
+ * it differently ({@link matchesAt}) — unless its first word is one of the
+ * {@link WSL_VERBS} ({@link wslLaunches}). Plain `wsl … <cmdline>` hands its
+ * Windows command line, re-quoted from the typed shell's argv, to the
+ * distribution user's login shell, bash, zsh or fish, which the hook cannot
+ * know; `-e` runs no shell, but one refusal for every launch keeps one rule,
+ * and nobody here types either. The match is judged here whole, so its
+ * decoded hit is excused.
+ */
+function wslAt(command) {
+  // A quote or escape may split the name it runs as (`w"sl"`, `ws\l`, PowerShell's `` w`sl ``, cmd's `w^sl`).
+  if (!/wsl/i.test(command.replace(/['"\\\x60^]/g, ""))) return undefined;
+  // Its word ends at a blank, a redirection, a separator, a string's close or the end.
+  WSL_AT ??= cmd(/wslg?(?![^\s<>;|&()\x60'"])/);
+  for (const m of matchesAt(command, WSL_AT)) {
+    excuseDecodedHit(command, WSL_AT, m.occurrence);
+    const text = m.decoded ?? command;
+    const shape = wslLaunches(text, m.decoded === undefined ? programStart(command, m.program) : 0);
+    if (shape) return shape;
+  }
+  return undefined;
+}
+
+/**
+ * Whether the `wsl` whose word starts at `from` of `text` launches anything
+ * ({@link wslAt}): its words past its redirections ({@link handedWords}), the
+ * first decoded as bash hands it over, so a quoted or escaped `-e` is `-e`.
+ * Only a first word that is plainly one of the {@link WSL_VERBS} runs
+ * nothing; with no word wsl starts an interactive shell reading stdin. The
+ * shape refused (`wsl`, `wsl -e …`, the expanding word as typed), or
+ * `undefined`.
+ */
+function wslLaunches(text, from) {
+  const own = commandWordEnd(text, from);
+  if (!own) return "wsl";
+  const name = programName(decodeWord(text.slice(own.start, own.end).replace(/(?:&>|[<>]).*$/s, "")))?.name;
+  const program = name === "wslg" ? "wslg" : "wsl";
+  const [first] = handedWords(text, own);
+  if (!first) return program;
+  if (expands(first.raw)) return `${program} ${clip(first.raw)} …`;
+  const value = wordValue(first.raw);
+  return WSL_VERBS.has(value) ? undefined : `${program} ${clip(value)} …`;
+}
+
 /**
  * The forms in `command` that hand text to a shell in a way the hook refuses
  * rather than reads (#1659, {@link REFUSED}), each `{ form, shape }`, in the
@@ -5523,13 +5611,16 @@ function envWords(text, own) {
  * of a script block or subexpression, which bash's reading holds no position
  * for (`ls | % { iex $_ }`), in that typed text and in each PowerShell string
  * ({@link powershellStatementEvals}). An `env` splitting a string into a
- * command (`env -S`, {@link envSplitAt}, #1819) is listed last.
+ * command (`env -S`, {@link envSplitAt}, #1819), then a command run in WSL
+ * ({@link wslAt}, #1878), are listed last.
  */
 export function refusedForms(command, shell = BASH) {
   const v = view(command);
   const out = [...v.refused];
   const split = envSplitAt(command);
   if (split) out.push({ form: REFUSED.envSplit, shape: split });
+  const launch = wslAt(command);
+  if (launch) out.push({ form: REFUSED.wsl, shape: launch });
   const evals = [];
   if (shell === POWERSHELL) {
     const inString = new Set(v.decoded.map(([p]) => p));
