@@ -3,6 +3,7 @@ import {
   DEFAULT_KEY_IMAGE_SIZE,
   type IDeckActionHandler,
   type IDeckEvent,
+  type IDeckSendToPluginEvent,
   initializeRasterizer,
   svgToDataUri,
 } from "@iracedeck/deck-core";
@@ -39,6 +40,7 @@ vi.mock("./vsd-client.js", () => ({
     openUrl = vi.fn();
     setImage = vi.fn();
     setTitle = vi.fn();
+    sendToPropertyInspector = vi.fn();
 
     constructor() {
       mockInstances.push(this as unknown as Record<string, ReturnType<typeof vi.fn>>);
@@ -127,8 +129,10 @@ describe("VSDPlatformAdapter", () => {
       const harness: ContextEventOrderHarness = {
         adapter: orderedAdapter,
         hostEvents: MIRABOX_HOST_EVENTS,
-        // #1940: no PI route yet; routed in its adapter task
-        piMessages: "none",
+        // A PI's `sendToPlugin` frame carries `action` and `context`, so the
+        // real client routes it to the per-action handler `registerAction`
+        // registered for it (#1864, decision 3).
+        piMessages: "routed",
         emit(event, context, payload = {}) {
           // The real client's `routeEvent` awaits every registration matching a
           // frame in turn, so only the first is reached synchronously. Each
@@ -145,16 +149,27 @@ describe("VSDPlatformAdapter", () => {
 
           const registration = matching[0];
 
-          const frame: VSDEvent = {
-            event,
-            action: CONTEXT_EVENT_ORDER_ACTION_UUID,
-            context,
-            payload: {
-              settings: payload.settings ?? {},
-              ...(event === "willAppear" ? { controller: payload.controller ?? "Keypad" } : {}),
-              ...(event === "dialRotate" ? { ticks: payload.ticks ?? 1, pressed: payload.pressed ?? false } : {}),
-            },
-          };
+          // A PI message's frame carries the PI's payload as its own, exactly
+          // as given — the suite passes non-objects, `null` included, to see
+          // them dropped — and `{}` only when the scenario passed none.
+          const frame: VSDEvent =
+            event === "sendToPlugin"
+              ? {
+                  event,
+                  action: CONTEXT_EVENT_ORDER_ACTION_UUID,
+                  context,
+                  payload: ("message" in payload ? payload.message : {}) as VSDEvent["payload"],
+                }
+              : {
+                  event,
+                  action: CONTEXT_EVENT_ORDER_ACTION_UUID,
+                  context,
+                  payload: {
+                    settings: payload.settings ?? {},
+                    ...(event === "willAppear" ? { controller: payload.controller ?? "Keypad" } : {}),
+                    ...(event === "dialRotate" ? { ticks: payload.ticks ?? 1, pressed: payload.pressed ?? false } : {}),
+                  },
+                };
 
           // Not awaited: the host hands the frame over and moves on. A
           // rejection is what `routeEvent` would log; the test fails on one.
@@ -331,11 +346,11 @@ describe("VSDPlatformAdapter", () => {
   });
 
   describe("registerAction", () => {
-    it("should register all 8 event handlers on the client", () => {
+    it("should register all 9 event handlers on the client", () => {
       const handler: IDeckActionHandler = {};
       adapter.registerAction("com.test.action", handler);
 
-      expect(client.onActionEvent).toHaveBeenCalledTimes(8);
+      expect(client.onActionEvent).toHaveBeenCalledTimes(9);
 
       const registeredEvents = actionEventCalls().map((call) => call[1]);
       expect(registeredEvents).toContain("willAppear");
@@ -346,6 +361,7 @@ describe("VSDPlatformAdapter", () => {
       expect(registeredEvents).toContain("dialRotate");
       expect(registeredEvents).toContain("dialDown");
       expect(registeredEvents).toContain("dialUp");
+      expect(registeredEvents).toContain("sendToPlugin");
     });
 
     it("should pass correct UUID to all event registrations", () => {
@@ -559,6 +575,154 @@ describe("VSDPlatformAdapter", () => {
       await ev.action.setTitle("test");
       expect(client.setImage).not.toHaveBeenCalled();
       expect(client.setTitle).not.toHaveBeenCalled();
+
+      // The PI send is a no-op too (#1864), and still resolves.
+      await expect(ev.action.sendToPropertyInspector({ event: "probe" })).resolves.toBeUndefined();
+      expect(client.sendToPropertyInspector).not.toHaveBeenCalled();
+    });
+  });
+
+  // The per-context Property Inspector channel (#1864, decision 3). The
+  // ordering itself is the contract suite's; these hold what is this host's.
+  describe("Property Inspector messages (#1864)", () => {
+    const piFrame = (context: string | undefined, payload: unknown): VSDEvent => ({
+      event: "sendToPlugin",
+      action: "com.test.action",
+      ...(context === undefined ? {} : { context }),
+      payload: payload as VSDEvent["payload"],
+    });
+
+    it("a context's sendToPropertyInspector hands its action UUID, context and payload to the client, and resolves", async () => {
+      const handler = { onWillAppear: vi.fn<(ev: IDeckEvent<unknown>) => Promise<void>>(async () => {}) };
+      adapter.registerAction("com.test.action", handler);
+      await appear("ctx-pi");
+
+      const ev = handler.onWillAppear.mock.calls[0][0];
+
+      await expect(ev.action.sendToPropertyInspector({ event: "probe", n: 1 })).resolves.toBeUndefined();
+      expect(client.sendToPropertyInspector).toHaveBeenCalledExactlyOnceWith("com.test.action", "ctx-pi", {
+        event: "probe",
+        n: 1,
+      });
+    });
+
+    it("delivers a plain-object payload to onSendToPlugin with the message, the key's context and the arrival fields", async () => {
+      const events: IDeckSendToPluginEvent[] = [];
+      adapter.registerAction("com.test.action", {
+        onSendToPlugin: async (ev) => {
+          events.push(ev);
+        },
+      });
+      await appear("ctx-knob", "Knob");
+
+      actionEventHandler("sendToPlugin")(piFrame("ctx-knob", { event: "probe", version: 1 }));
+
+      expect(events).toHaveLength(1);
+
+      const [ev] = events;
+
+      expect(ev.message).toEqual({ event: "probe", version: 1 });
+      expect(ev.action.id).toBe("ctx-knob");
+      // Built with the controller the context appeared as.
+      expect(ev.action.isDial()).toBe(true);
+      expect(ev.isSuperseded?.()).toBe(false);
+      expect(ev.hasAppearanceEnded?.()).toBe(false);
+
+      await ev.action.sendToPropertyInspector({ event: "answer" });
+
+      expect(client.sendToPropertyInspector).toHaveBeenCalledExactlyOnceWith("com.test.action", "ctx-knob", {
+        event: "answer",
+      });
+    });
+
+    it("never delivers a payload that is not a plain object, nor a frame without a context", async () => {
+      const onSendToPlugin = vi.fn(async () => {});
+      adapter.registerAction("com.test.action", { onSendToPlugin });
+      await appear("ctx-pi");
+
+      const sendToPlugin = actionEventHandler("sendToPlugin");
+
+      for (const payload of [["openSettings"], "openSettings", 42, null, undefined]) {
+        sendToPlugin(piFrame("ctx-pi", payload));
+      }
+
+      sendToPlugin(piFrame(undefined, { event: "probe" }));
+      await Promise.resolve();
+
+      expect(onSendToPlugin).not.toHaveBeenCalled();
+
+      // Positive control: the same route delivers a plain object.
+      sendToPlugin(piFrame("ctx-pi", { event: "probe" }));
+
+      expect(onSendToPlugin).toHaveBeenCalledOnce();
+    });
+
+    it("returns at once rather than the order's promise, so routeEvent is never held behind a running appear", async () => {
+      let releaseAppear!: () => void;
+      const onSendToPlugin = vi.fn(async () => {});
+      adapter.registerAction("com.test.action", {
+        onWillAppear: () =>
+          new Promise<void>((resolve) => {
+            releaseAppear = resolve;
+          }),
+        onSendToPlugin,
+      });
+
+      const appearing = actionEventHandler("willAppear")({
+        event: "willAppear",
+        action: "com.test.action",
+        context: "ctx-slow",
+        payload: { settings: {}, controller: "Keypad" },
+      });
+
+      const returned = actionEventHandler("sendToPlugin")(piFrame("ctx-slow", { event: "probe" }));
+
+      expect(returned).toBeUndefined();
+      // The message itself still waits for the appearance (the sendToPlugin kind).
+      expect(onSendToPlugin).not.toHaveBeenCalled();
+
+      releaseAppear();
+      await appearing;
+      await vi.waitFor(() => expect(onSendToPlugin).toHaveBeenCalledOnce());
+    });
+
+    it("logs a failing onSendToPlugin on the PropertyInspector scope instead of rejecting", async () => {
+      const error = vi.fn();
+      const scopes: string[] = [];
+      const scoped = {
+        error,
+        warn: vi.fn(),
+        debug: vi.fn(),
+        createScope: (scope: string) => {
+          scopes.push(scope);
+
+          return scoped;
+        },
+      } as unknown as ILogger;
+      mockInstances.length = 0;
+      const logged = new VSDPlatformAdapter(scoped);
+      const loggedClient = mockInstances[0];
+      logged.registerAction("com.test.action", {
+        onSendToPlugin: async () => {
+          throw new Error("boom");
+        },
+      });
+
+      const handlerFor = (event: string): VSDEventHandler | undefined =>
+        (loggedClient.onActionEvent.mock.calls as ActionEventCall[]).find((c) => c[1] === event)?.[2];
+
+      await handlerFor("willAppear")?.({
+        event: "willAppear",
+        action: "com.test.action",
+        context: "ctx-fail",
+        payload: { settings: {}, controller: "Keypad" },
+      });
+
+      expect(() => handlerFor("sendToPlugin")?.(piFrame("ctx-fail", { event: "probe" }))).not.toThrow();
+      await vi.waitFor(() => expect(error).toHaveBeenCalledOnce());
+
+      expect(scopes).toContain("PropertyInspector");
+      expect(error.mock.calls[0][0]).toBe("Error dispatching sendToPlugin for com.test.action: Error: boom");
     });
   });
 

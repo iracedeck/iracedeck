@@ -424,6 +424,26 @@ export class VSDClient {
   }
 
   /**
+   * Send a JSON object to one context's Property Inspector (#1864): the Elgato
+   * v1 frame `{ event: "sendToPropertyInspector", action, context, payload }`,
+   * since VSD Craft mimics that protocol. Whether VSD Craft relays it to the PI
+   * is learned in #1941's hand test; agents have no VSD Craft.
+   *
+   * Best effort, like every frame: a closed socket drops it, as `send()` drops
+   * every frame, and nothing here throws — a payload `JSON.stringify` cannot
+   * serialise (a `BigInt`, a cycle) is logged and dropped, so the context's
+   * `sendToPropertyInspector` always resolves.
+   * Design: docs/superpowers/specs/2026-11-30-issue-1864-plugin-to-pi-channel.md (decision 3).
+   */
+  sendToPropertyInspector(action: string, context: string, payload: Readonly<Record<string, unknown>>): void {
+    try {
+      this.send({ event: "sendToPropertyInspector", action, context, payload });
+    } catch (error) {
+      this.logger.error(`Failed to send sendToPropertyInspector for ${context}: ${error}`);
+    }
+  }
+
+  /**
    * Open a URL in the user's default browser. Best-effort: the VSD Craft protocol
    * mirrors Elgato's event names, so this is harmless if the Stream Dock host
    * ignores the `openUrl` event.
