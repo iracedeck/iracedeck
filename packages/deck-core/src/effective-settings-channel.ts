@@ -48,8 +48,12 @@ function canonicalJson(values: EffectiveSettingsValues): string {
 }
 
 export class EffectiveSettingsChannel {
-  /** Per context, the canonical JSON of the values last sent to its PI in this appearance. */
-  private readonly lastSent = new Map<string, string>();
+  /**
+   * Per context, the canonical JSON of the values last sent to its PI in this
+   * appearance. Each send that records one gets its own entry, so a failed
+   * send forgets only the record it made, never a later send's of the same JSON.
+   */
+  private readonly lastSent = new Map<string, { readonly json: string }>();
   private readonly logger: () => ILogger;
 
   /**
@@ -86,9 +90,11 @@ export class EffectiveSettingsChannel {
 
     // A request handled after its appearance ended (an abandoned task) is
     // still answered, but records nothing the next appearance would read.
-    if (!ev.hasAppearanceEnded?.()) this.lastSent.set(context, json);
+    const entry = ev.hasAppearanceEnded?.() ? undefined : { json };
 
-    await this.send(ev.action, values, json, `Answered effective settings for ${context}: ${json}`);
+    if (entry !== undefined) this.lastSent.set(context, entry);
+
+    await this.send(ev.action, values, entry, `Answered effective settings for ${context}: ${json}`);
   }
 
   /**
@@ -107,10 +113,12 @@ export class EffectiveSettingsChannel {
 
     const json = canonicalJson(values);
 
-    if (this.lastSent.get(context) === json) return;
+    if (this.lastSent.get(context)?.json === json) return;
 
-    this.lastSent.set(context, json);
-    await this.send(ev.action, values, json, `Pushed effective settings to ${context}: ${json}`);
+    const entry = { json };
+
+    this.lastSent.set(context, entry);
+    await this.send(ev.action, values, entry, `Pushed effective settings to ${context}: ${json}`);
   }
 
   /** A new appearance of `contextId`: its PI has been sent nothing yet. */
@@ -138,12 +146,13 @@ export class EffectiveSettingsChannel {
    * Send `values` as a version-1 message, logging `line` at debug once handed
    * to the host. A rejected send is logged at debug, never thrown — no host
    * confirms delivery, so a missed push cannot be an error — and forgets the
-   * "last sent" it recorded, if still current, so the next publish tries again.
+   * "last sent" entry it recorded, if no later send has replaced it, so the
+   * next publish tries again. An answer that recorded nothing forgets nothing.
    */
   private async send(
     action: IDeckActionContext,
     values: EffectiveSettingsValues,
-    json: string,
+    entry: { readonly json: string } | undefined,
     line: string,
   ): Promise<void> {
     const message = {
@@ -156,7 +165,7 @@ export class EffectiveSettingsChannel {
       await action.sendToPropertyInspector(message);
       this.logger().debug(line);
     } catch (error) {
-      if (this.lastSent.get(action.id) === json) this.lastSent.delete(action.id);
+      if (entry !== undefined && this.lastSent.get(action.id) === entry) this.lastSent.delete(action.id);
 
       this.logger().debug(`Could not send effective settings to ${action.id}: ${String(error)}`);
     }

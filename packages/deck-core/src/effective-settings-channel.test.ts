@@ -330,6 +330,46 @@ describe("EffectiveSettingsChannel (#1864)", () => {
       expect(action.send).toHaveBeenCalledTimes(2);
     });
 
+    it("a push that rejects late forgets only its own record, never a later send's of the same values", async () => {
+      const { channel, values } = setUp({ "ctx-1": { a: 1 } });
+      let rejectFirst!: (error: Error) => void;
+      const sends: Send[] = [
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            rejectFirst = reject;
+          }),
+      ];
+      const action = context("ctx-1", (payload) => (sends.shift() ?? (async () => undefined))(payload));
+
+      const first = channel.publish(request(action));
+
+      values.set("ctx-1", { a: 2 });
+      await channel.publish(request(action));
+      values.set("ctx-1", { a: 1 });
+      await channel.publish(request(action));
+      rejectFirst(new Error("socket closed"));
+      await first;
+      await channel.publish(request(action));
+
+      expect(action.send).toHaveBeenCalledTimes(3);
+    });
+
+    it("a rejected answer to an ended appearance's request forgets no record it did not make", async () => {
+      const { channel } = setUp({ "ctx-1": { a: 1 } });
+      let fail = false;
+      const action = context("ctx-1", async () => {
+        if (fail) throw new Error("socket closed");
+      });
+
+      await channel.publish(request(action));
+      fail = true;
+      await channel.handle(request(action, REQUEST, true));
+      fail = false;
+      await channel.publish(request(action));
+
+      expect(action.send).toHaveBeenCalledTimes(2);
+    });
+
     it("a reader that throws is warned, sends nothing and does not throw", async () => {
       const logger = createLogger();
       const channel = new EffectiveSettingsChannel(logger, () => {
