@@ -131,15 +131,17 @@ Every adapter routes a PI message through `order.enqueue(context, "sendToPlugin"
 **The suite must fail an adapter that skips PI messages.** The changes to the suite:
 
 - **A required harness field, `piMessages: "routed" | "none"`.** An adapter cannot leave it out, so whether it routes PI messages is a statement, never an omission.
+- **Two required harness members for the outbound side.** `piSent(context): readonly unknown[]` returns the payloads the fake host delivered to that context's PI, and `showPropertyInspector(context)` is the host's PI-appear: the fake SDK's ui appear on Elgato, a no-op on the socket hosts. Without them a routed adapter whose send does nothing passes every scenario, and the PI just never gets an answer (architect review, 2026-12-08).
 - **`ContextEventOrderPayload` gains `message?: Record<string, unknown>`.** `emit("sendToPlugin", context, { message })` delivers one PI message through the adapter's real dispatch: the fake SDK's per-action route on Elgato, and the routed frame on Mirabox and Ulanzi. `ContextEventOrderHostEvent` gains `"sendToPlugin"`.
-- **Three new scenarios.**
+- **Four new scenarios.**
   - `piMessagesOrdered` (routed only): a PI message arriving while an appearance runs waits for it; it does not wait behind input, and input does not wait behind it; a delivery check comes first, so a harness whose `emit` reaches nothing fails.
   - `piMessagesDroppedWhenNotLive` (routed only): a message for a never-appeared or a disappeared context, or with a non-object payload, never reaches `onSendToPlugin`; each check follows a delivery check.
   - `piSendResolves` (both modes): on a live context, `ev.action.sendToPropertyInspector({...})` resolves and does not throw, with no PI open. Under `"none"` the scenario also asserts that `onSendToPlugin` is never called while the suite emits every host event the harness lists.
+  - `piSendDelivers` (routed only): after `showPropertyInspector`, a probe sent on a live context reaches `piSent(context)` exactly once and unchanged, and never another context's.
 - **No separate token scenario.** `sendToPlugin` is added as one more kind to the existing arrival-token scenario (#1761) and to #1824's fourteenth scenario: a PI message's event carries `isSuperseded` and `hasAppearanceEnded`, with the same truth table as input.
 - **The reference adapters** in `context-event-order-reference-adapters.test-support.ts` each gain a `sendToPlugin` dispatch that follows their own discipline. The unordered one delivers at arrival, so it fails `piMessagesOrdered`. This includes #1824's `NoAppearanceTokenReferenceAdapter` and `SettingsEndsAppearanceReferenceAdapter`, whose dispatch leaves the token off or passes it as #1824 says.
-- **One new reference adapter, `NoPiMessageReferenceAdapter`.** It is the ordered reference, declares `piMessages: "routed"` and never calls `onSendToPlugin`. It is pinned to fail `piMessagesOrdered` and `piMessagesDroppedWhenNotLive` (their delivery checks) and nothing else.
-- **The pinned matrix and the scenario count.** `context-event-order-scenarios.test.ts` and the "thirteen since #1761" line in deck-core's `CLAUDE.md` are edited by both #1824 (fourteen) and this change (seventeen, with one more reference adapter). Whichever lands second rebases onto the other's rows. #1824 lands first, so this change adds its three columns and one row onto #1824's table.
+- **Two new reference adapters.** `NoPiMessageReferenceAdapter` is the ordered reference, declares `piMessages: "routed"` and never calls `onSendToPlugin`. It is pinned to fail `piMessagesOrdered` and `piMessagesDroppedWhenNotLive` (their delivery checks) and nothing else. `NoPiSendReferenceAdapter` routes inbound messages as the ordered reference does but sends nothing, and is pinned to fail exactly `piSendDelivers`.
+- **The pinned matrix and the scenario count.** `context-event-order-scenarios.test.ts` and the "thirteen since #1761" line in deck-core's `CLAUDE.md` are edited by both #1824 (fourteen) and this change (eighteen, with two more reference adapters). Whichever lands second rebases onto the other's rows. #1824 lands first, so this change adds its four columns and two rows onto #1824's table.
 
 `withPressSounds`, `withWindowFocus` and `@iracedeck/usage-data`'s `withUsageCounting` are typed against every `IDeckActionHandler` member, so none compiles until it forwards `onSendToPlugin`. All three forward it unchanged, outside any focus scope, with no press sound, no count and no `ensureKnown`: a PI message is not a press. `with-usage-counting.test.ts`'s forwarding test covers the new member. `iracing-actions/src/shared/dial-funnel.test-support.test.ts` builds whole `IDeckActionContext` literals (`fakeDial` and one more), which gain a no-op `sendToPropertyInspector`. The shared fake base `ContextSettingsActionBase` (`iracing-actions/src/shared/context-settings-action.test-support.ts`), which `action-tests.md` names as the base that does it all, gains `onSendToPlugin`, `publishEffectiveSettings` and the `effectiveSettings` hook backed by the real `EffectiveSettingsChannel`, and calls `appear` / `disappear` from its lifecycle members.
 
@@ -184,7 +186,7 @@ The message is generic rather than "the dial's Mode": a map from setting paths t
 
 ### 6. Where the plugin decides: a deck-core module, composed into `BaseAction`
 
-The protocol lives in its own deck-core module, `effective-settings-channel.ts`. Its class `EffectiveSettingsChannel` is composed into `BaseAction` the way `ContextSettings` is. It is exported on the main barrel and on `./testing`, so a test that mocks the base can back it with the real one (`action-tests.md`). It is constructed with the action's logger and a reader, `(contextId) => values`, and it owns all of the following:
+The protocol lives in its own deck-core module, `effective-settings-channel.ts`. Its class `EffectiveSettingsChannel` is composed into `BaseAction` the way `ContextSettings` is. It and its `EffectiveSettingsReader` type are exported on `./testing` only, so a test that mocks the base can back it with the real one (`action-tests.md`); the main barrel carries `EffectiveSettingsValues` and `EffectiveSettingsPublishEvent`. A public class would invite an action to build a second channel, whose "last sent" `BaseAction`'s appear and disappear never reset; `ContextSettings` is kept to `./testing` for the same reason (architect review, 2026-12-08). It is constructed with the action's logger and a reader, `(contextId) => values`, and it owns all of the following:
 
 - **The version check and the answer.** `handle(ev: IDeckSendToPluginEvent)` answers a message `isEffectiveSettingsRequest` accepts with `{ event: EFFECTIVE_SETTINGS_EVENT, version: 1, values }` through `ev.action.sendToPropertyInspector`, and ignores every other message. An answer is always sent, and it becomes the context's "last sent", so a reopened PI always gets one.
 - **The change check and the push.** `publish(ev)` takes the event of the handler that may have changed the value. It skips when `ev.hasAppearanceEnded?.()` is true: the PI belongs to the context's current appearance, which pushes for itself. Otherwise it sends when the values' JSON differs from the context's last sent.
@@ -250,7 +252,7 @@ Three changes to `packages/website/src/content/docs/docs/development/architectur
 All of these are reviewed at `xhigh` (`code-review.md`: `IDeckPlatformAdapter` and the seam's types are published contracts):
 
 - `IDeckActionContext` gains `sendToPropertyInspector` (required). `IDeckActionHandler` gains `onSendToPlugin?`, with the contract in decision 2. `IDeckSendToPluginEvent` is new, and so is `IDeckArrivalFields`, if #1824 has not named it.
-- `ContextEventOrder` gains the `sendToPlugin` kind. With it grow `IDeckPlatformAdapter.registerAction`'s ordering contract, `CONTEXT_EVENT_ORDER_SCENARIOS` (three new scenarios, plus the kind in two existing ones), the harness (`piMessages`, required), `ContextEventOrderPayload` (`message`) and `ContextEventOrderHostEvent`.
+- `ContextEventOrder` gains the `sendToPlugin` kind. With it grow `IDeckPlatformAdapter.registerAction`'s ordering contract, `CONTEXT_EVENT_ORDER_SCENARIOS` (four new scenarios, plus the kind in two existing ones), the harness (`piMessages`, `piSent` and `showPropertyInspector`, all required), `ContextEventOrderPayload` (`message`) and `ContextEventOrderHostEvent`.
 - A new PI-plugin message contract in `@iracedeck/app-constants`: `EffectiveSettingsRequest` and `EffectiveSettingsMessage`, version 1, under the forward-compatibility rule in decision 5.
 - Ulanzi's `normalizeFrame` routes every non-marker object `sendToPlugin` to its action.
 
@@ -312,8 +314,9 @@ Niklas split #1864 into an epic on 2026-12-07 (#1920's rules), because it crosse
 - **`deck-core`:**
   - `context-event-order.test.ts`: the `sendToPlugin` kind waits for a running exclusive event and never for input; input never waits for it; it is outside the spacing rule; it is dropped for a context that is not live; it supersedes nothing and ends no appearance; and its token behaves as above.
   - `context-event-order-scenarios.test.ts`:
-    - the three new scenarios and the kind added to the #1761 and #1824 token scenarios run against every reference adapter, with the pinned matrix updated;
+    - the four new scenarios and the kind added to the #1761 and #1824 token scenarios run against every reference adapter, with the pinned matrix updated;
     - `NoPiMessageReferenceAdapter` fails exactly `piMessagesOrdered` and `piMessagesDroppedWhenNotLive`;
+    - `NoPiSendReferenceAdapter` fails exactly `piSendDelivers`;
     - the unordered reference fails `piMessagesOrdered`;
     - the ordered reference passes all;
     - a `"none"` harness over an ordered reference passes `piSendResolves` and is never offered the routed scenarios.
