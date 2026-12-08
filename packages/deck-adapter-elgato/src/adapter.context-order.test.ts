@@ -23,6 +23,7 @@
  * and drops one while no PI is visible, as the SDK does.
  */
 import type StreamDeck from "@elgato/streamdeck";
+import { EFFECTIVE_SETTINGS_REQUEST_EVENT } from "@iracedeck/app-constants";
 import { type IDeckActionContext, type IDeckActionHandler, type IDeckSendToPluginEvent } from "@iracedeck/deck-core";
 import {
   CONTEXT_EVENT_ORDER_ACTION_UUID,
@@ -31,7 +32,9 @@ import {
   type ContextEventOrderHarness,
   type ContextEventOrderHostEvent,
   type ContextEventOrderPayload,
+  EffectiveSettingsChannel,
 } from "@iracedeck/deck-core/testing";
+import { silentLogger } from "@iracedeck/logger";
 import { describe, expect, it, vi } from "vitest";
 
 import { ElgatoPlatformAdapter } from "./adapter.js";
@@ -678,34 +681,37 @@ describe("ElgatoPlatformAdapter Property Inspector channel (#1864)", () => {
     );
   });
 
-  it("holds a send from an ended appearance's PI message that runs once the context has appeared again", async () => {
-    // The route cannot tell which appearance a send came from: the answer an
-    // ended appearance's request sends is held for the new one (#1940).
+  it("an ended appearance's request, run once the context has appeared again, gets no answer for the new appearance to show", async () => {
+    // The route cannot tell which appearance a send came from; the channel
+    // answers no request whose appearance has ended (#1940), so nothing the
+    // old appearance would send outlives its disappear.
     const settling = gate();
-    let endedAtSend: boolean | undefined;
+    const request = { event: EFFECTIVE_SETTINGS_REQUEST_EVENT, version: 1 };
+    const channel = new EffectiveSettingsChannel(silentLogger, () => ({ "dial.mode": "old" }));
     const { fake } = setup({
       onDidReceiveSettings: () => settling.promise,
-      onSendToPlugin: async (ev) => {
-        endedAtSend = ev.hasAppearanceEnded?.();
-        await ev.action.sendToPropertyInspector({ value: "ended-appearance" });
-      },
+      onSendToPlugin: (ev) => channel.handle(ev),
     });
 
     fake.emit("willAppear", "ctx-1");
     fake.emit("didReceiveSettings", "ctx-1");
-    fake.emit("sendToPlugin", "ctx-1", { message: { event: "request" } });
+    fake.emit("sendToPlugin", "ctx-1", { message: request });
     fake.emit("willDisappear", "ctx-1");
     fake.emit("willAppear", "ctx-1");
     settling.open();
     await settle();
-
-    expect(endedAtSend).toBe(true);
-    expect(fake.sent).toEqual([]);
-
     fake.piAppear("ctx-1");
     await settle();
 
-    expect(fake.sent).toEqual([{ context: "ctx-1", payload: { value: "ended-appearance" } }]);
+    expect(fake.sent).toEqual([]);
+
+    // The new appearance's own request is answered.
+    fake.emit("sendToPlugin", "ctx-1", { message: request });
+    await settle();
+
+    expect(fake.sent).toEqual([
+      { context: "ctx-1", payload: { event: "effectiveSettings", version: 1, values: { "dial.mode": "old" } } },
+    ]);
   });
 
   it("gives the willDisappear's context a send that does nothing, even with its PI visible", async () => {

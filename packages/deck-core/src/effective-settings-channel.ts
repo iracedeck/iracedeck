@@ -73,13 +73,16 @@ export class EffectiveSettingsChannel {
    * Answer a PI's request: a message `isEffectiveSettingsRequest` accepts gets
    * `{ event: EFFECTIVE_SETTINGS_EVENT, version: 1, values }` through the
    * event's own context handle; every other message is ignored, an adapter's
-   * own commands included. The answer is sent even when the values have not
-   * changed, since a reopened PI is a new page that knows nothing, and it
-   * becomes the context's "last sent" while its appearance lasts. Never
-   * rejects.
+   * own commands included. A live appearance's request is answered even when
+   * the values have not changed, since a reopened PI is a new page that knows
+   * nothing, and the answer becomes the context's "last sent" while its
+   * appearance lasts. A request handled after its appearance ended (a task
+   * queued behind a disappear) gets no answer and reads nothing, as a publish
+   * does not: nothing an ended appearance sends may outlive its disappear. A PI
+   * still open asks again, or gets the new appearance's push. Never rejects.
    */
   async handle(ev: IDeckSendToPluginEvent): Promise<void> {
-    if (!isEffectiveSettingsRequest(ev.message)) return;
+    if (!isEffectiveSettingsRequest(ev.message) || ev.hasAppearanceEnded?.()) return;
 
     const context = ev.action.id;
     const values = this.readValues(context);
@@ -87,12 +90,9 @@ export class EffectiveSettingsChannel {
     if (values === undefined) return;
 
     const json = canonicalJson(values);
+    const entry = { json };
 
-    // A request handled after its appearance ended (an abandoned task) is
-    // still answered, but records nothing the next appearance would read.
-    const entry = ev.hasAppearanceEnded?.() ? undefined : { json };
-
-    if (entry !== undefined) this.lastSent.set(context, entry);
+    this.lastSent.set(context, entry);
 
     await this.send(ev.action, values, entry, `Answered effective settings for ${context}: ${json}`);
   }
@@ -147,12 +147,12 @@ export class EffectiveSettingsChannel {
    * to the host. A rejected send is logged at debug, never thrown — no host
    * confirms delivery, so a missed push cannot be an error — and forgets the
    * "last sent" entry it recorded, if no later send has replaced it, so the
-   * next publish tries again. An answer that recorded nothing forgets nothing.
+   * next publish tries again.
    */
   private async send(
     action: IDeckActionContext,
     values: EffectiveSettingsValues,
-    entry: { readonly json: string } | undefined,
+    entry: { readonly json: string },
     line: string,
   ): Promise<void> {
     const message = {
@@ -165,7 +165,7 @@ export class EffectiveSettingsChannel {
       await action.sendToPropertyInspector(message);
       this.logger().debug(line);
     } catch (error) {
-      if (entry !== undefined && this.lastSent.get(action.id) === entry) this.lastSent.delete(action.id);
+      if (this.lastSent.get(action.id) === entry) this.lastSent.delete(action.id);
 
       this.logger().debug(`Could not send effective settings to ${action.id}: ${String(error)}`);
     }

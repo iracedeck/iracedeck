@@ -15,14 +15,13 @@
  *
  * A payload is held only for a context the adapter's `ContextEventOrder` holds
  * live, and the adapter drops it at the arrival of the context's
- * `willDisappear`, so the map holds at most one payload per live context, and a
- * send made while its context is gone is dropped rather than shown by a later
- * appearance. The route cannot tell which appearance a send came from: a PI
- * request queued behind an exclusive task can run once its context has
- * disappeared and appeared again, and its answer, which the channel always
- * sends (spec decision 6), carries the ended appearance's values and is held
- * for the new one like any other payload, until a push from the new
- * appearance replaces it.
+ * `willDisappear`, so the map holds at most one payload per live context, and
+ * nothing an ended appearance sends outlives its disappear. The route cannot
+ * tell which appearance a send came from, so the other half of that promise is
+ * the sender's: `EffectiveSettingsChannel` sends nothing on behalf of an event
+ * whose appearance has ended, neither a push nor the answer to a PI request
+ * that ran once its context had disappeared and appeared again (spec
+ * decision 6).
  *
  * Design: docs/superpowers/specs/2026-11-30-issue-1864-plugin-to-pi-channel.md (decision 3).
  */

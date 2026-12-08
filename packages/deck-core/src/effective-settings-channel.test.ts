@@ -143,17 +143,18 @@ describe("EffectiveSettingsChannel (#1864)", () => {
       expect(action.send.mock.calls.at(-1)).toEqual([answer({ a: 2 })]);
     });
 
-    it("answers a request whose appearance has ended, but records nothing for the next appearance", async () => {
-      const { channel } = setUp({ "ctx-1": { a: 1 } });
+    it("does not answer a request whose appearance has ended, reads nothing and records nothing", async () => {
+      const { channel, read } = setUp({ "ctx-1": { a: 1 } });
       const action = context("ctx-1");
 
       await channel.handle(request(action, REQUEST, true));
 
-      expect(action.send).toHaveBeenCalledTimes(1);
+      expect(action.send).not.toHaveBeenCalled();
+      expect(read).not.toHaveBeenCalled();
 
       await channel.publish(request(action));
 
-      expect(action.send).toHaveBeenCalledTimes(2);
+      expect(action.send).toHaveBeenCalledTimes(1);
     });
 
     it("logs the answer at debug, values included", async () => {
@@ -352,22 +353,6 @@ describe("EffectiveSettingsChannel (#1864)", () => {
       await channel.publish(request(action));
 
       expect(action.send).toHaveBeenCalledTimes(3);
-    });
-
-    it("a rejected answer to an ended appearance's request forgets no record it did not make", async () => {
-      const { channel } = setUp({ "ctx-1": { a: 1 } });
-      let fail = false;
-      const action = context("ctx-1", async () => {
-        if (fail) throw new Error("socket closed");
-      });
-
-      await channel.publish(request(action));
-      fail = true;
-      await channel.handle(request(action, REQUEST, true));
-      fail = false;
-      await channel.publish(request(action));
-
-      expect(action.send).toHaveBeenCalledTimes(2);
     });
 
     it("a reader that throws is warned, sends nothing and does not throw", async () => {
