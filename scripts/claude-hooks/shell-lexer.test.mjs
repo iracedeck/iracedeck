@@ -4228,4 +4228,23 @@ describe("the stopping rule: a command run in WSL (#1878)", () => {
   it.each(["{a,b}c x", "{wslconfig,x} /l", "{1..3}"])("refuses no brace word in %s", (c) =>
     expect(forms(c)).toEqual([]),
   );
+
+  // CodeRabbit CLI, run 2: a range past 2^53 once never ended.
+  it("ends a range whose numbers are past 2^53", () =>
+    expect(forms("{9007199254740992..9007199254740994} --version")).toEqual([]));
+  it("reads a descending range", () => expect(forms("{x..v}sl gh")).toEqual([{ form: WSL, shape: "{x..v}sl …" }]));
+
+  // CodeRabbit CLI, run 2: a mention in a quoted string the typed text holds,
+  // shown as a program word by a raw view another element widens.
+  it.each([
+    "printf '%s\\n' 'example; wsl ls' > example.txt; bash -c true",
+    `echo "x; wsl ls" > f; sh -c true`,
+    "printf '%s' 'x; {w,}sl ls' > f; bash -c true",
+  ])("refuses no mention in %j", (c) => expect(forms(c)).toEqual([]));
+  it.each([
+    [`"wsl" gh pr merge 1; bash -c true`, "wsl gh …"],
+    [`printf x > f; bash -c 'wsl ls'`, "wsl ls …"],
+    [`echo "$(wsl ls)" > f; bash -c true`, "wsl ls …"],
+    ["printf x > f; bash -c '{w,}sl ls'", "{w,}sl …"],
+  ])("still refuses %j as %j", (c, shape) => expect(forms(c)).toEqual([{ form: WSL, shape }]));
 });

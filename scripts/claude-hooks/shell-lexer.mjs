@@ -5584,15 +5584,25 @@ function wslAt(command) {
   const named = WSL_NAMED.test(v.text) || levelsOf(v).some((L) => WSL_NAMED.test(L.plain ?? L.text));
   // Its word ends at a blank, a redirection, a separator, a string's close or the end.
   WSL_AT ??= cmd(/wslg?(?![^\s<>;|&()\x60'"])/);
+  let lex;
   for (const m of named ? matchesAt(command, WSL_AT) : []) {
     excuseDecodedHit(command, WSL_AT, m.occurrence);
+    // At the typed level, a word inside a quoted string no shell is handed is
+    // a mention, which a raw view widened by another element shows as a
+    // program word (`printf '…; wsl ls' > f; bash -c true`), as {@link
+    // fedStarts} reads it ({@link mentionAt}).
+    if (typedAt(v, m.program) && mentionAt(command, (lex ??= maskInert(command)), wordStartOf(v, m.program))) continue;
     if (lookedUp(v, m.program)) continue;
     const text = m.decoded ?? command;
     const shape = wslLaunches(text, m.decoded === undefined ? programStart(command, m.program) : 0);
     if (shape) return shape;
   }
   // A brace expansion is read in the words it yields (`{w,}sl`, `w{sl,x}`).
-  const unread = v.unreadable.find(({ word }) => braceWords(word).some((w) => WSL_WORD.test(w)));
+  const unread = v.unreadable.find(
+    ({ start, word }) =>
+      braceWords(word).some((w) => WSL_WORD.test(w)) &&
+      !(typedAt(v, start) && mentionAt(command, (lex ??= maskInert(command)), start)),
+  );
   return unread ? `${clip(unread.word)} …` : undefined;
 }
 
@@ -5640,11 +5650,21 @@ function braceAlternatives(inner) {
   if (!r) return null;
   const numeric = r[1] !== undefined;
   const [a, b] = numeric ? [Number(r[1]), Number(r[2])] : [r[3].charCodeAt(0), r[4].charCodeAt(0)];
-  if (Math.abs(b - a) >= BRACE_CAP) return null;
+  // Past 2^53 a step of one no longer moves a number: no such range is read.
+  if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b) || Math.abs(b - a) >= BRACE_CAP) return null;
   const step = a <= b ? 1 : -1;
   const out = [];
-  for (let k = a; k !== b + step; k += step) out.push(numeric ? String(k) : String.fromCharCode(k));
+  // Counted, never compared against `b`, so the loop ends whatever `a` and `b` are.
+  for (let i = 0; i <= Math.abs(b - a); i++) {
+    const k = a + i * step;
+    out.push(numeric ? String(k) : String.fromCharCode(k));
+  }
   return out;
+}
+
+/** Whether the program word at the view index `p` is read in the typed text, no string a shell is handed holding it ({@link wslAt}, as {@link lookedUp} tells them apart). */
+function typedAt(v, p) {
+  return !levelCommand(v, p) && !levelCommand(v, wordStartOf(v, p));
 }
 
 /** Each level of the view `v` once ({@link level}), however many positions it holds. */
