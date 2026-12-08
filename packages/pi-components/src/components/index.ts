@@ -2,6 +2,8 @@
 import { installCameraGroupHelpers } from "./camera-groups-install.js";
 // Digits-only text field - the filter behind window.irdDigitsOnly (issue #1353)
 import { installDigitsOnlyField } from "./digits-only-field.js";
+// Effective settings - the listener behind window.irdEffectiveSettings (issue #1864)
+import { installEffectiveSettings } from "./effective-settings.js";
 // External links - reroute external http(s) PI link clicks to the OS default browser
 import { installExternalLinkHandler } from "./external-links.js";
 // Hide moved options - the helper behind window.irdHideMovedOptions (issue #1806)
@@ -167,6 +169,14 @@ export { effectiveValue, hideMovedOptions, installHideMovedOptions, MOVED_ATTRIB
 // inline PI scripts put on a select whose modes moved to another action
 // (Camera Controls' car picks, moved to Replay Control, issue #1806).
 installHideMovedOptions();
+
+// Effective settings - the values an action actually uses, as its plugin answers and pushes them (issue #1864)
+export { installEffectiveSettings, listenForEffectiveSettings } from "./effective-settings.js";
+
+// Side effect on bundle load: expose window.irdEffectiveSettings — the listener
+// a PI's inline script asks the plugin through for the values its action uses
+// where they can differ from the stored settings (a dial's remembered Mode).
+installEffectiveSettings();
 
 // Camera group helpers - the view rules behind camera-focus.ejs' Cycle Camera grids (issue #1653)
 export { installCameraGroupHelpers } from "./camera-groups-install.js";
