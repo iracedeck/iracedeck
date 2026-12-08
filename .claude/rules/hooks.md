@@ -36,7 +36,7 @@ A **deny** refuses the call and tells the model why. An **ask** forces the permi
 | `git worktree add` anywhere but a sibling of the main checkout, not named `ir-<issue>` or `ir-integration`, or from a stale `origin/master` | deny | sibling worktrees; verify the base commit |
 | `git worktree remove` while a deck host's plugin link points into that tree | deny | never relink on your own — leave the link and the tree, and tell the maintainer |
 | a link, unlink or relink, `switch-test-env`, a restart a watch or loop repeats; `dev:voices` in a linked tree; a script by what it runs | ask | nothing relinks a deck host without Niklas's go (#1520); a restart, stop or start waits for his go in chat, not a prompt (#1737) |
-| `gh issue create --milestone/--assignee` | deny | both are set when implementation starts |
+| `gh issue create --milestone/--assignee`, or a `gh issue edit` setting either in the same command | deny | both are set when implementation starts |
 | `updateProjectV2Field` | deny | rewriting the Status options wipes every card's lane |
 | `gh project item-edit`, or a raw write to a Projects v2 item's field or position it can read (the gaps: `hook-internals.md`) | deny, naming the `lib.mjs` helpers | lanes move only through the helpers (`roadmap-board.md`, #1574) |
 | `--fix` on a code-review invocation | deny | report only |
