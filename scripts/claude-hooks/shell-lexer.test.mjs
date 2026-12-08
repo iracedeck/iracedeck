@@ -1,20 +1,16 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
-import * as lexer from "./shell-lexer.mjs";
-import {
-  cmd,
-  gitCwd,
-  maskInert,
-  POWERSHELL,
-  powershellAsBash,
-  resolveDir,
-  shellWords,
-  trustedMask,
-  view,
-  words,
-} from "./shell-lexer.mjs";
+import { countWork, overBound, probeInChild, startCounting } from "../lib/work-count.mjs";
+
+// Counting starts before the lexer loads, so each of its functions compiles
+// with its block counters (#1891): a static import would load it first.
+startCounting();
+const LEXER = new URL("./shell-lexer.mjs", import.meta.url);
+const lexer = await import(LEXER.href);
+const { cmd, gitCwd, maskInert, POWERSHELL, powershellAsBash, resolveDir, shellWords, trustedMask, view, words } =
+  lexer;
 
 // Built through `path`, not written as Windows literals: CI runs on Linux, where
 // `C:\repo\master` is a RELATIVE path and every resolve lands under the runner's cwd.
@@ -23,59 +19,107 @@ const MASTER = path.join(REPO, "master");
 const tree = (...parts) => path.join(REPO, ...parts);
 
 /**
- * Asserts the command `make(n)` is read in time linear in `n`: `read` (by
- * default `has` with `re`) is timed over a fresh view (the view memoises the
- * last command) at `n` and at `2n`, three runs each, interleaved, and the
- * fastest run at `2n` may take at most three times the fastest at `n`, plus
- * 25 ms. Self-relative, so it holds on a loaded machine and on CI's runners
- * as it does idle — an absolute bound did not (#1634 review) — while a
- * quadratic pass takes four times as long, which fails once the run at `n`
- * is past 25 ms (the sizes the callers pick put each pass's known quadratic
- * well past it), and an exponential one thousands of times.
- *
- * A failed comparison takes three more runs at each size, up to `ATTEMPTS`
- * rounds in all, and compares the fastest of every run so far. Load only ever
- * slows a run, so a busy machine can push one round past the bound (87 ms
- * against 84.9 ms in a full `pnpm test`, #1647); more runs can only lower
- * each fastest time, and the one at `n` is what sets the bound, so a slowed
- * round can never loosen it, while a super-linear read stays over it. Returns
- * the two timings.
+ * How many times a read's work may grow when its input doubles. Every linear
+ * read here grows ×1.98 to ×2.03 in each measure, and the quadratic shapes
+ * these tests were written against ×2.9 to ×3.3 at the sizes their callers
+ * pick (#1891).
+ */
+const LINEAR_GROWTH = 2.25;
+
+/**
+ * Asserts the command `make(n)` is read in work linear in `n` (#1891): `read`
+ * (by default `has` with `re`) runs once over a fresh view (the view memoises
+ * the last command) at `n` and once at `2n`, and neither the lexer's blocks
+ * run, nor its regex runs, nor the text those scan may grow more than
+ * {@link LINEAR_GROWTH} times. It counts work rather than timing it: a
+ * wall-clock ratio, even the fastest of several runs, missed its bound by half
+ * a millisecond under full-suite load, while a count is the same on a busy
+ * machine as on an idle one. A quadratic pass doubles its count twice over; an
+ * exponential one never finishes, so a read that could be one runs in a child
+ * instead ({@link probeLinearReads}). Returns the two counts.
  */
 function readsLinearly(make, n, re, found, read = (c) => lexer.has(c, re)) {
-  const time = (size) => {
+  const count = (size) => {
     const command = make(size);
     lexer.view.last = undefined;
     maskInert.last = undefined;
-    const started = performance.now();
-    expect(read(command), command.slice(0, 40)).toBe(found);
-    return performance.now() - started;
+    const work = countWork(() => read(command), { modules: [LEXER] });
+    expect(work.result, command.slice(0, 40)).toBe(found);
+    return work;
   };
-  const runs = [[], []];
-  const fastest = () => runs.map((r) => Math.min(...r));
-  let rounds = 0;
-  do {
-    for (let k = 0; k < 3; k++) {
-      runs[0].push(time(n));
-      runs[1].push(time(2 * n));
-    }
-    rounds++;
-  } while (rounds < ATTEMPTS && fastest()[1] > 3 * fastest()[0] + 25);
-  const [t1, t2] = fastest();
-  const label = `${make(1).slice(0, 40)}: ${t1.toFixed(1)} ms at ${n}, ${t2.toFixed(1)} ms at ${2 * n}, fastest of ${3 * rounds} runs each`;
-  expect(t2, label).toBeLessThanOrEqual(3 * t1 + 25);
-  return [t1, t2];
+  const small = count(n);
+  const large = count(2 * n);
+  const label = `${make(1).slice(0, 40)} at ${n} and ${2 * n}`;
+  // Not vacuous: a counter that saw nothing would read as linear.
+  expect(small.blocks, `${label}: blocks`).toBeGreaterThan(10 * n);
+  expect(overBound(small, large, LINEAR_GROWTH), label).toEqual([]);
+  return [small, large];
 }
 
-/** How many rounds of three runs per size `readsLinearly` takes before a comparison over its bound fails. */
-const ATTEMPTS = 3;
+/**
+ * The timeout of an `it` made of `readsLinearly` cases. Counting keeps the
+ * lexer unoptimised, so such an `it` takes up to about 1.5 s idle; about ten
+ * times that, so only a hang fails, never a slow machine.
+ */
+const COUNTED_TIMEOUT_MS = 20_000;
+
+/** How long a child reading the cases of {@link probeLinearReads} may take: well past a linear read's second or so under load, far short of an exponential's. */
+const CHILD_TIMEOUT_MS = 30_000;
 
 /**
- * The timeout of an `it` made of `readsLinearly` cases. Each such `it` took 0.4
- * to 1.5 s in a full `pnpm test`, one round per case; a loaded run can take
- * every case to `ATTEMPTS` rounds, so up to three times that, past vitest's 5 s
- * default (#1647). About four times that worst case, so only a hang fails.
+ * Reads each case in one child process, killed after {@link CHILD_TIMEOUT_MS},
+ * and returns what {@link probeInChild} returns: `value` holds each case's
+ * counts at its two sizes. A case is a command `prefix + unit × n + suffix`
+ * and a `read` of it: `has` with `cmd(re)`, `test` of the regex `re` on the
+ * command, or `masked`, that test on its trusted mask; `re` travels as its
+ * `source` and `flags`. For the reads an exponential or polynomial
+ * backtracking pattern could hang, whose cost inside one regex run no count
+ * sees: at the sizes the callers pick such a read never finishes, so it fails
+ * by the timeout instead of hanging the worker. Called once, in a `beforeAll`
+ * with its own timeout (#1818).
  */
-const TIMING_TIMEOUT_MS = 20_000;
+function probeLinearReads(cases) {
+  return probeInChild(
+    ({ countWork, lexer, data }) =>
+      data.cases.map(({ prefix, unit, suffix, sizes, read, source, flags }) => {
+        const re = new RegExp(source, flags);
+        const matcher = read === "has" ? lexer.cmd(re) : re;
+        const reads = {
+          has: (c) => lexer.has(c, matcher),
+          test: (c) => matcher.test(c),
+          masked: (c) => matcher.test(lexer.trustedMask(c)),
+        };
+        return sizes.map((n) => {
+          const command = prefix + unit.repeat(n) + suffix;
+          lexer.view.last = undefined;
+          lexer.maskInert.last = undefined;
+          return countWork(() => reads[read](command), { modules: [data.lexer] });
+        });
+      }),
+    {
+      imports: { lexer: LEXER },
+      data: { lexer: LEXER.href, cases: cases.map(({ re, ...c }) => ({ ...c, source: re.source, flags: re.flags })) },
+      timeoutMs: CHILD_TIMEOUT_MS,
+    },
+  );
+}
+
+/**
+ * Asserts each case `probeLinearReads` read returned `found` at both sizes,
+ * finished in time, and did work linear in its size, as `readsLinearly` does.
+ */
+function expectLinearReads(probe, cases) {
+  expect(probe.timedOut, "a read outlived the child's timeout: is a pattern backtracking?").toBe(false);
+  cases.forEach(({ prefix, unit, sizes: [n], read, found }, i) => {
+    const [small, large] = probe.value[i];
+    const label = `${prefix}${unit}… (${read}) at ${n} and ${2 * n}`;
+    expect([small.result, large.result], label).toEqual([found, found]);
+    // Not vacuous: a pure regex test runs no lexer block, but scans the whole command.
+    if (read === "test") expect(small.chars, `${label}: chars`).toBeGreaterThan(n);
+    else expect(small.blocks, `${label}: blocks`).toBeGreaterThan(10 * n);
+    expect(overBound(small, large, LINEAR_GROWTH), label).toEqual([]);
+  });
+}
 
 describe("helpers", () => {
   it("gitCwd honours -C", () => {
@@ -495,14 +539,24 @@ describe("git's global options (#1606)", () => {
         .forEach((line, k) => expect(drift.test(line), `${f}:${k + 1}: ${line.trim()}`).toBe(false));
   });
 
-  it("reads a long run of options in linear time", () => {
-    for (const n of [30, 4000])
-      for (const unit of ["-c a=b ", "--no-pager ", "-C x "]) {
-        const command = `git ${unit.repeat(n)}status`;
-        const started = Date.now();
-        expect(verb("commit").test(command)).toBe(false);
-        expect(Date.now() - started, `${n} × "${unit}"`).toBeLessThan(200);
-      }
+  // One regex run, whose backtracking no count sees: in a child, at a size
+  // where a pattern that backtracks per option, exponentially or in the
+  // square of the text, would not finish (#1891).
+  describe("reads a long run of options in linear time", () => {
+    const cases = ["-c a=b ", "--no-pager ", "-C x "].map((unit) => ({
+      prefix: "git ",
+      unit,
+      suffix: "status",
+      sizes: [40_000, 80_000],
+      read: "test",
+      re: verb("commit"),
+      found: false,
+    }));
+    let probe;
+    beforeAll(() => {
+      probe = probeLinearReads(cases);
+    }, 60_000);
+    it("in a child, in time and in work", () => expectLinearReads(probe, cases));
   });
 });
 
@@ -574,14 +628,24 @@ describe("the program-word rewrite's review round (#1606)", () => {
     expect(cmd(/gh\s+pr\b/).test(trustedMask("echo x & gh pr"))).toBe(true);
   });
 
-  it("steps over a long run of redirections in linear time", () => {
-    for (const n of [30, 4000])
-      for (const unit of ["2>/dev/null ", "> x ", "2>&1 ", "<<<x "]) {
-        const command = `${unit.repeat(n)}echo done`;
-        const started = Date.now();
-        expect(cmd(/gh\s+pr\b/).test(trustedMask(command))).toBe(false);
-        expect(Date.now() - started, `${n} × "${unit}"`).toBeLessThan(200);
-      }
+  // The mask is the lexer's work, counted; the anchor's walk over the
+  // redirections is one regex run, which no count sees: in a child, at a size
+  // where a pattern that backtracks per redirection would not finish (#1891).
+  describe("steps over a long run of redirections in linear time", () => {
+    const cases = ["2>/dev/null ", "> x ", "2>&1 ", "<<<x "].map((unit) => ({
+      prefix: "",
+      unit,
+      suffix: "echo done",
+      sizes: [20_000, 40_000],
+      read: "masked",
+      re: cmd(/gh\s+pr\b/),
+      found: false,
+    }));
+    let probe;
+    beforeAll(() => {
+      probe = probeLinearReads(cases);
+    }, 60_000);
+    it("in a child, in time and in work", () => expectLinearReads(probe, cases));
   });
 
   it('decodes bash\'s locale string `$"…"` as a double-quoted one', () => {
@@ -992,22 +1056,40 @@ describe("the first word of a shell-fed string is at command position (#1634)", 
 
   it(
     "reads a long fed string, a long lead and a long run of options in time linear in their length",
-    { timeout: TIMING_TIMEOUT_MS },
+    { timeout: COUNTED_TIMEOUT_MS },
     () => {
-      readsLinearly((n) => `bash -c '${"gh pr merge 7 ".repeat(n)}'`, 2000, MERGE, true);
-      readsLinearly((n) => `echo ${"-x gh pr merge 7 ".repeat(n)}`, 2000, MERGE, false);
-      readsLinearly((n) => `sudo ${"-E ".repeat(n)}gh pr merge 7`, 2000, MERGE, true);
-      readsLinearly((n) => `bash -c '${"A=1 ".repeat(n)}gh pr merge 7'`, 2000, MERGE, true);
-      readsLinearly((n) => `echo '${"gh pr merge 7; ".repeat(n)}' | bash`, 2000, MERGE, true);
-      readsLinearly((n) => `echo '${"x gh pr merge 7 ".repeat(n)}' | bash`, 2000, MERGE, false);
-      // A lead token whose option value were free to be another option (the one
-      // parse per token COMMAND_LEAD keeps) would backtrack here, where the lead
-      // fails at the string's close or the text's end, in time that grows as the
-      // Fibonacci numbers do: trivial at 20 options, a second at 40.
-      readsLinearly((n) => `bash -c 'env ${"-u ".repeat(n)}-u'`, 20, MERGE, false);
-      readsLinearly((n) => `env ${"-u ".repeat(n)}-u`, 20, MERGE, false);
+      readsLinearly((n) => `bash -c '${"gh pr merge 7 ".repeat(n)}'`, 1000, MERGE, true);
+      readsLinearly((n) => `echo ${"-x gh pr merge 7 ".repeat(n)}`, 1000, MERGE, false);
+      readsLinearly((n) => `sudo ${"-E ".repeat(n)}gh pr merge 7`, 1000, MERGE, true);
+      readsLinearly((n) => `bash -c '${"A=1 ".repeat(n)}gh pr merge 7'`, 1000, MERGE, true);
+      readsLinearly((n) => `echo '${"gh pr merge 7; ".repeat(n)}' | bash`, 1000, MERGE, true);
+      readsLinearly((n) => `echo '${"x gh pr merge 7 ".repeat(n)}' | bash`, 1000, MERGE, false);
     },
   );
+
+  // A lead token whose option value were free to be another option (the one
+  // parse per token COMMAND_LEAD keeps) would backtrack here, where the lead
+  // fails at the string's close or the text's end, in time that grows as the
+  // Fibonacci numbers do: trivial at 20 options, a second at 40. That is inside
+  // one regex run, which no count sees, so these read in a child at a size
+  // such a pattern would never finish, and fail by its timeout (#1891).
+  describe("reads a long lead that fails at the string's close or the text's end in linear time", () => {
+    const lead = (prefix, suffix) => ({
+      prefix,
+      unit: "-u ",
+      suffix,
+      sizes: [20_000, 40_000],
+      read: "has",
+      re: MERGE.inner,
+      found: false,
+    });
+    const cases = [lead("bash -c 'env ", "-u'"), lead("env ", "-u")];
+    let probe;
+    beforeAll(() => {
+      probe = probeLinearReads(cases);
+    }, 60_000);
+    it("in a child, in time and in work", () => expectLinearReads(probe, cases));
+  });
 });
 
 // The #1634 /code-review round: a shell word's value options ended the walk
@@ -1134,29 +1216,67 @@ describe("the #1634 review round: options, cuts and program positions", () => {
   it("has no fedCommandStart export: programKind says how a word is the program", () =>
     expect(lexer.fedCommandStart).toBeUndefined());
 
-  it("answers has() and reads every match in time linear in a long chain", { timeout: TIMING_TIMEOUT_MS }, () => {
-    readsLinearly((n) => "gh pr merge 7; ".repeat(n), 4000, MERGE, true);
-    // No timing case for a chain of rewritten program words (`gh.exe pr merge
-    // 7; ` × n): the merge of their edits no longer scans every earlier one
-    // (#1634), but at a size where the old scan crossed the bound the new code
-    // kept only about 1.7× headroom under it, too close for CI's slower and
-    // noisier runners, and the merge has no seam a count could reach.
-    readsLinearly((n) => `sudo ${"-u me ".repeat(n)}gh pr merge 7`, 2000, MERGE, true);
-    readsLinearly((n) => `echo ${"-x gh pr merge 7 ".repeat(n)}`, 2000, MERGE, false);
-    // A pipeline of n stages into a shell: the stdin pass once asked every later stage for its reader, per stage.
-    readsLinearly((n) => `${"echo x | ".repeat(n)}bash -c 'gh pr merge 7'`, 1000, MERGE, true);
-    // Every match of the chain, each placed in its program word: a lookup per match, never a walk of them all.
+  it("answers has() and reads every match in time linear in a long chain", { timeout: COUNTED_TIMEOUT_MS }, () => {
+    readsLinearly((n) => "gh pr merge 7; ".repeat(n), 1000, MERGE, true);
+    // A chain of rewritten program words: the merge of their edits no longer
+    // scans every earlier one (#1634). A clock left too little headroom to time
+    // it on CI's runners; a count has none to lose (#1891).
+    readsLinearly((n) => "gh.exe pr merge 7; ".repeat(n), 1000, MERGE, true);
     readsLinearly(
-      (n) => "gh pr merge 7; ".repeat(n),
-      4000,
+      (n) => "gh.exe pr merge 7; ".repeat(n),
+      1000,
       MERGE,
       true,
       (c) => [...lexer.matchesAt(c, MERGE)].length > 1,
     );
-    // No timing case for a chain of quoted shell strings: building the view for
-    // that shape is super-linear on master too (#1607's per-element fed spans),
-    // and failed the bound on CI's runner; the read count below pins the lookup.
+    readsLinearly((n) => `sudo ${"-u me ".repeat(n)}gh pr merge 7`, 1000, MERGE, true);
+    readsLinearly((n) => `echo ${"-x gh pr merge 7 ".repeat(n)}`, 1000, MERGE, false);
+    // A pipeline of n stages into a shell: the stdin pass once asked every later stage for its reader, per stage.
+    readsLinearly((n) => `${"echo x | ".repeat(n)}bash -c 'gh pr merge 7'`, 500, MERGE, true);
+    // Every match of the chain, each placed in its program word: a lookup per match, never a walk of them all.
+    readsLinearly(
+      (n) => "gh pr merge 7; ".repeat(n),
+      1000,
+      MERGE,
+      true,
+      (c) => [...lexer.matchesAt(c, MERGE)].length > 1,
+    );
+    // A chain of quoted shell strings: building its view walked every fed span
+    // per element (#1607's per-element fed spans), quadratic until #1891, and
+    // read ×3.2 per doubling then; the read count below pins the lookup too.
+    readsLinearly((n) => "bash -c 'gh pr merge 7'; ".repeat(n), 500, MERGE, true);
+    readsLinearly(
+      (n) => "bash -c 'gh pr merge 7'; ".repeat(n),
+      500,
+      MERGE,
+      true,
+      (c) => [...lexer.matchesAt(c, MERGE)].length > 1,
+    );
   });
+
+  // Quadratic until #1891, found by a count where no clock had looked (×3.6
+  // to ×4.0 per doubling): a chain of heredocs (one a shell reads now grows
+  // ×2.07 at every size, the log2 of its binary searches), a long run of
+  // comment lines, and of blank lines, at top level and in a fed string.
+  // Their neighbours, runs of separators and comment lines in a fed string,
+  // read linear before and after and are pinned beside them.
+  it(
+    "reads a long chain of heredocs, and a long run of blank lines or separators, in work linear in its length",
+    { timeout: COUNTED_TIMEOUT_MS },
+    () => {
+      readsLinearly((n) => "cat <<A\nx\nA\n".repeat(n), 500, MERGE, false);
+      readsLinearly((n) => "bash <<A\nx\nA\n".repeat(n), 500, MERGE, false);
+      readsLinearly((n) => `${" \n".repeat(n)}gh pr merge 7`, 1000, MERGE, true);
+      readsLinearly((n) => `${"\n".repeat(n)}gh pr merge 7`, 1000, MERGE, true);
+      readsLinearly((n) => `bash -c '${" \n".repeat(n)}gh pr merge 7'`, 1000, MERGE, true);
+      readsLinearly((n) => `bash -c '${"\n".repeat(n)}gh pr merge 7'`, 1000, MERGE, true);
+      readsLinearly((n) => `${"; ".repeat(n)}gh pr merge 7`, 1000, MERGE, true);
+      readsLinearly((n) => `true${";".repeat(n)} gh pr merge 7`, 1000, MERGE, true);
+      readsLinearly((n) => `${"# x\n".repeat(n)}gh pr merge 7`, 1000, MERGE, true);
+      readsLinearly((n) => `bash -c '${"# x\n".repeat(n)}gh pr merge 7'`, 1000, MERGE, true);
+      readsLinearly((n) => `bash -c '${"; ".repeat(n)}gh pr merge 7'`, 1000, MERGE, true);
+    },
+  );
 
   // The string around a word is found by a binary search over the sorted
   // quotes, never a scan of them all (CodeRabbit on PR #1637): counted, so no
@@ -1543,17 +1663,37 @@ describe("a lead's quoted value inside a shell-fed string (#1646)", () => {
 
   it(
     "reads a long run of quoted values, wrappers and strings in time linear in their length",
-    { timeout: TIMING_TIMEOUT_MS },
+    { timeout: COUNTED_TIMEOUT_MS },
     () => {
-      readsLinearly((n) => `bash -c '${'X="a b" '.repeat(n)}gh pr merge 7'`, 2000, MERGE, true);
-      readsLinearly((n) => `bash -c "${'X=\\"a b\\" '.repeat(n)}gh pr merge 7"`, 2000, MERGE, true);
-      readsLinearly((n) => `bash -c 'nice env ${'X="a;b" '.repeat(n)}gh pr merge 7'`, 2000, MERGE, true);
+      readsLinearly((n) => `bash -c '${'X="a b" '.repeat(n)}gh pr merge 7'`, 1000, MERGE, true);
+      readsLinearly((n) => `bash -c "${'X=\\"a b\\" '.repeat(n)}gh pr merge 7"`, 1000, MERGE, true);
+      readsLinearly((n) => `bash -c 'nice env ${'X="a;b" '.repeat(n)}gh pr merge 7'`, 1000, MERGE, true);
       readsLinearly((n) => `${"bash -c 'X=\"a b\" true'; ".repeat(n)}echo`, 500, MERGE, false);
-      // An unclosed quote in a lead: the value's pieces are each one parse, so
-      // a failed token backtracks once per piece, never exponentially.
-      readsLinearly((n) => `bash -c 'X=${'"a"'.repeat(n)}"b gh pr merge 7'`, 2000, MERGE, false);
     },
   );
+
+  // An unclosed quote in a lead: the value's pieces are each one parse, so a
+  // failed token backtracks once per piece, never exponentially. That is one
+  // regex run, which no count sees: in a child, at a size an exponential
+  // backtrack would never finish (#1891).
+  describe("reads a lead with an unclosed quote in linear time", () => {
+    const cases = [
+      {
+        prefix: "bash -c 'X=",
+        unit: '"a"',
+        suffix: `"b gh pr merge 7'`,
+        sizes: [20_000, 40_000],
+        read: "has",
+        re: MERGE.inner,
+        found: false,
+      },
+    ];
+    let probe;
+    beforeAll(() => {
+      probe = probeLinearReads(cases);
+    }, 60_000);
+    it("in a child, in time and in work", () => expectLinearReads(probe, cases));
+  });
 
   // A program word a fed string's shell expands is one the hook cannot read,
   // as at top level: listed, so `checkBash` judges it as gh and as git. A
@@ -1756,9 +1896,9 @@ describe("a lead's quoted value inside a shell-fed string (#1646)", () => {
 
   it(
     "reads the whole words of a long cmd.exe join in time linear in their count",
-    { timeout: TIMING_TIMEOUT_MS },
+    { timeout: COUNTED_TIMEOUT_MS },
     () => {
-      readsLinearly((n) => `cmd /c ${'"echo ready" '.repeat(n)}`, 1500, MERGE, false);
+      readsLinearly((n) => `cmd /c ${'"echo ready" '.repeat(n)}`, 1000, MERGE, false);
     },
   );
 
@@ -2654,10 +2794,10 @@ describe("the stopping rule: a shell word inside a quoted argument (#1659 PR rev
 // start by a search over every start, quadratic in a long chain of them.
 describe("the stopping rule: startup assignments in time linear in their number (#1659 PR review)", () => {
   const MERGE = cmd(/gh\s+pr\s+merge\b/);
-  it("reads a long chain of ENV assignments in time linear in its length", { timeout: TIMING_TIMEOUT_MS }, () =>
+  it("reads a long chain of ENV assignments in time linear in its length", { timeout: COUNTED_TIMEOUT_MS }, () =>
     readsLinearly(
       (n) => `${"ENV=x;".repeat(n)}bash -c true`,
-      20000,
+      5000,
       MERGE,
       false,
       (c) => (lexer.refusedForms(c).length > 0 ? "refused" : false),
@@ -3035,12 +3175,15 @@ describe("the stopping rule: startup-file assignments through every lead (#1659 
     `nice grep BASH_ENV=/dev/stdin x`,
     `A+=1 grep BASH_ENV=/dev/stdin x`,
   ])("reads and refuses nothing in %s", (c) => expect(lexer.refusedForms(c)).toEqual([]));
-  it("reads a long run of assignments in time linear in their number", () => {
-    const c = `${"A=1 ".repeat(20000)}BASH_ENV=<(echo x) bash -c true`;
-    const t = Date.now();
-    expect(lexer.refusedForms(c).map((r) => r.form)).toContain(STARTUP);
-    expect(Date.now() - t).toBeLessThan(3000);
-  });
+  it("reads a long run of assignments in work linear in their number", { timeout: COUNTED_TIMEOUT_MS }, () =>
+    readsLinearly(
+      (n) => `${"A=1 ".repeat(n)}BASH_ENV=<(echo x) bash -c true`,
+      5000,
+      undefined,
+      true,
+      (c) => lexer.refusedForms(c).some((r) => r.form === STARTUP),
+    ),
+  );
 });
 
 // A judge on 15ce351a1: an `exec` sets the stdin of the shell it runs in, from
@@ -3104,14 +3247,18 @@ describe("the stopping rule: PowerShell's eval after an assignment (#1659 PR rev
 // CodeRabbit on 164de4f80: each `ENV` in one long word walked back to the
 // word's start, so a word holding many took time quadratic in its length.
 describe("the stopping rule: startup names in one long word (#1659 PR review)", () => {
-  it("reads them in time linear in the word's length", () => {
-    const c = `echo ${"ENV".repeat(40000)} x; BASH_ENV=<(echo y) bash -c true`;
-    const t = Date.now();
-    expect(lexer.refusedForms(c).map((r) => r.form)).toContain(
-      "a shell startup file read from stdin, a descriptor or a process substitution",
-    );
-    expect(Date.now() - t).toBeLessThan(3000);
-  });
+  it("reads them in work linear in the word's length", { timeout: COUNTED_TIMEOUT_MS }, () =>
+    readsLinearly(
+      (n) => `echo ${"ENV".repeat(n)} x; BASH_ENV=<(echo y) bash -c true`,
+      10_000,
+      undefined,
+      true,
+      (c) =>
+        lexer
+          .refusedForms(c)
+          .some((r) => r.form === "a shell startup file read from stdin, a descriptor or a process substitution"),
+    ),
+  );
 });
 
 // CodeRabbit on 8863760d7: bash 5.3 runs a `${ …; }` or `${| …; }` in the
@@ -4014,7 +4161,7 @@ describe("an argument word is read as the plain token its shell reads (#1877)", 
 
   it(
     "reads a chain of quoted verbs, and of strings holding them, in time linear in its length",
-    { timeout: TIMING_TIMEOUT_MS },
+    { timeout: COUNTED_TIMEOUT_MS },
     () => {
       readsLinearly((n) => `${'git "log" "--oneline"; '.repeat(n)}true`, 1000, PUSH, false);
       readsLinearly((n) => `${"bash -c 'git \"log\" x'; ".repeat(n)}true`, 500, PUSH, false);

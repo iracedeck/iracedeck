@@ -1,7 +1,9 @@
+import { readdirSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { DEBUG_VALUE, ELGATO_MANIFEST } from "../lib/debug-plugin.mjs";
+import { overBound, probeInChild } from "../lib/work-count.mjs";
 import { isInside } from "./lib.mjs";
 import { firstMerge } from "./merge-gate.mjs";
 import {
@@ -3327,14 +3329,62 @@ describe("the mask fails closed (#1321 review)", () => {
     passes(`export MSYS_NO_PATHCONV=1; git show origin/master:.claude/x.md`);
   });
 
-  it("judges a long run of `2>&1` in linear time — the old pipefail regex backtracked exponentially", () => {
-    // The short run first: the old regex takes over a second on 26 of them and
-    // fails here, where 4000 would hang the suite.
-    for (const n of [26, 4000]) {
-      const started = Date.now();
-      passes(`pnpm build ${"2>&1 ".repeat(n)}x`);
-      expect(Date.now() - started, `${n} × 2>&1`).toBeLessThan(200);
-    }
+  // The old pipefail regex backtracked exponentially: over a second on 26 of
+  // them. Backtracking inside one regex run is work no count sees, so the run
+  // is judged in a child, at sizes such a pattern would never finish, killed
+  // by a timeout rather than hanging this worker; there the hook modules'
+  // blocks, regex runs and the text they scan are counted, and may grow at
+  // most ×2.25 when the run doubles (a linear judgement grows ×2.0) (#1891).
+  describe("judges a long run of `2>&1` in linear time — the old pipefail regex backtracked exponentially", () => {
+    const SIZES = [20_000, 40_000];
+    const CHILD_TIMEOUT_MS = 30_000;
+    let probe;
+    beforeAll(() => {
+      const dir = import.meta.dirname;
+      const modules = readdirSync(dir)
+        .filter((f) => f.endsWith(".mjs") && !f.endsWith(".test.mjs"))
+        .map((f) => path.join(dir, f));
+      probe = probeInChild(
+        ({ countWork, rules, data }) => {
+          const repo = data.master;
+          const ctx = {
+            cwd: repo,
+            branch: () => "master",
+            staged: () => [],
+            modified: () => [],
+            untracked: () => [],
+            mainRoot: () => repo,
+            originFresh: () => ({ fresh: true }),
+            specFiles: () => [],
+            committedText: () => undefined,
+            tracked: () => false,
+            issueLabels: () => undefined,
+            issueParent: () => undefined,
+            linkTargets: () => [],
+            packages: () => ({}),
+            isInside: () => false,
+            prView: () => undefined,
+          };
+          return data.sizes.map((n) =>
+            countWork(() => rules.checkBash(`pnpm build ${"2>&1 ".repeat(n)}x`, ctx), { modules: data.modules }),
+          );
+        },
+        {
+          imports: { rules: new URL("./rules-bash.mjs", import.meta.url) },
+          data: { master: MASTER, sizes: SIZES, modules },
+          timeoutMs: CHILD_TIMEOUT_MS,
+        },
+      );
+    }, 60_000);
+
+    it("judges it in time, and in work linear in its length", () => {
+      expect(probe.timedOut, "the judgement outlived the child's timeout: is a pattern backtracking?").toBe(false);
+      const [small, large] = probe.value;
+      expect([small.result, large.result]).toEqual([null, null]);
+      // Not vacuous: a counter that saw nothing would read as linear.
+      expect(small.blocks).toBeGreaterThan(10 * SIZES[0]);
+      expect(overBound(small, large, 2.25)).toEqual([]);
+    });
   });
 
   it("finding 15: the post-hook's worktree target is the add the rule judged", () => {
