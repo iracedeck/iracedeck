@@ -1307,6 +1307,12 @@ async function provePiDelivery(
   if (JSON.stringify(received) !== JSON.stringify(message)) {
     throw new Error(`${rule}: expected the message ${JSON.stringify(message)} but saw ${JSON.stringify(received)}`);
   }
+
+  const receivedBy = recording.actions.findLast((entry) => entry.kind === "sendToPlugin")?.action.id;
+
+  if (receivedBy !== context) {
+    throw new Error(`${rule}: the message emitted for ${context} reached the handler as ${String(receivedBy)}'s`);
+  }
 }
 
 const piMessagesOrdered: ContextEventOrderScenario = {
@@ -1688,26 +1694,38 @@ const piSendDelivers: ContextEventOrderScenario = {
     // Sent for another context while ctx-1's PI is the one shown: it must not land there.
     await deliver("ctx-2", "ctx-2's willAppear handle", actionOf("willAppear", "ctx-2"), "other", "send, then show");
 
-    // The handle an action answers a PI's request through. Whether a PI message arrives at all is
-    // the PI scenarios' check; the handle of one that did must deliver too.
+    // The handle an action answers a PI's request through: a "routed" harness must route the
+    // message to its own context's handler, and that handle must deliver too.
     harness.emit("sendToPlugin", "ctx-1", { message: probe("request") });
     await settle();
 
-    const fromMessage = actionOf("sendToPlugin", "ctx-1");
+    await deliver(
+      "ctx-1",
+      "ctx-1's sendToPlugin handle",
+      actionOf("sendToPlugin", "ctx-1"),
+      "answer",
+      "send, then show",
+    );
 
-    if (fromMessage !== undefined) {
-      await deliver("ctx-1", "ctx-1's sendToPlugin handle", fromMessage, "answer", "send, then show");
-    }
-
+    // After the last send and show, each PI holds exactly its own payloads, each once: no extra or
+    // altered copy, no late duplicate, and none of the other context's.
     for (const [context, other] of [
       ["ctx-1", "ctx-2"],
       ["ctx-2", "ctx-1"],
     ] as const) {
       const own = sentBy.get(context) ?? [];
-      const strays = harness.piSent(other).filter((entry) => own.includes(JSON.stringify(entry)));
+      const theirs = sentBy.get(other) ?? [];
+      const received = harness.piSent(context).map((entry) => JSON.stringify(entry));
+      const strays = received.filter((entry) => theirs.includes(entry));
 
       if (strays.length > 0) {
-        throw new Error(`${rule}: ${context}'s payloads ${JSON.stringify(strays)} reached ${other}'s PI too`);
+        throw new Error(`${rule}: ${other}'s payloads [${strays.join(",")}] reached ${context}'s PI too`);
+      }
+
+      if (JSON.stringify([...received].sort()) !== JSON.stringify([...own].sort())) {
+        throw new Error(
+          `${rule}: ${context}'s PI received [${received.join(", ")}], expected exactly its own payloads [${own.join(", ")}], each once`,
+        );
       }
     }
   },

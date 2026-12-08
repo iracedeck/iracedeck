@@ -22,7 +22,7 @@ import {
   type ContextEventOrderPayload,
   type ContextEventOrderScenario,
 } from "./testing.js";
-import type { IDeckActionHandler } from "./types.js";
+import type { IDeckActionHandler, IDeckArrivalFields } from "./types.js";
 
 /**
  * The suite's lasting positive controls (#1597, decision 6): every scenario is
@@ -354,7 +354,8 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
   },
   // Every reference delivers a send to its own context's PI at once but the one whose sends reach no PI, and
   // the variant whose send rejects, which delivers nothing either. The reference that routes no PI message
-  // still delivers through its appear handles, and the "none" harness is a routed-only skip.
+  // delivers through its appear handles but has no PI message's handle to answer through, which a routed
+  // host must give, and the "none" harness is a routed-only skip.
   "a payload a live context sends to its Property Inspector": {
     unordered: pass,
     serial: pass,
@@ -364,7 +365,7 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     noArrivalToken: pass,
     noAppearanceToken: pass,
     settingsEndsAppearance: pass,
-    noPiMessage: pass,
+    noPiMessage: fail,
     noPiSend: fail,
     piBehindAppearOnly: pass,
     rejectingSend: fail,
@@ -484,7 +485,7 @@ describe("the ordering contract suite against the reference adapters", () => {
     await expect(token?.run(deaf)).rejects.toThrow(/never reached the handler \(delivery check before a token check\)/);
   });
 
-  it("the reference that routes no PI message fails exactly the two routed PI scenarios, on their delivery checks", async () => {
+  it("the reference that routes no PI message fails exactly the three routed PI scenarios, on their delivery checks", async () => {
     const failed: string[] = [];
 
     for (const scenario of CONTEXT_EVENT_ORDER_SCENARIOS) {
@@ -492,13 +493,14 @@ describe("the ordering contract suite against the reference adapters", () => {
         await scenario.run(new NoPiMessageReferenceAdapter().harness());
       } catch (error) {
         failed.push(scenario.name);
-        expect(String(error), scenario.name).toMatch(/delivery check before a PI check/);
+        expect(String(error), scenario.name).toMatch(/delivery check before a PI (send )?check/);
       }
     }
 
     expect(failed).toEqual([
       CONTEXT_EVENT_ORDER_SCENARIOS.find((s) => s.name.startsWith("a PI message waits"))?.name,
       CONTEXT_EVENT_ORDER_SCENARIOS.find((s) => s.name.startsWith("a PI message for a context"))?.name,
+      CONTEXT_EVENT_ORDER_SCENARIOS.find((s) => s.name.startsWith("a payload a live context sends"))?.name,
     ]);
   });
 
@@ -652,6 +654,44 @@ describe("the ordering contract suite against the reference adapters", () => {
       );
     });
 
+    it("a payload delivered alongside an altered copy", async () => {
+      class AddsCopy extends OrderedReferenceAdapter {
+        protected override deliverToPi(context: string, payload: Readonly<Record<string, unknown>>): void {
+          super.deliverToPi(context, payload);
+          super.deliverToPi(context, { ...payload, copy: true });
+        }
+      }
+
+      await expect(delivers().run(new AddsCopy().harness())).rejects.toThrow(
+        /ctx-1's PI received \[.*"copy":true.*\], expected exactly its own payloads/,
+      );
+    });
+
+    it("an earlier payload delivered again after its own check", async () => {
+      /** From a context's second show on, re-sends the first payload that context was ever sent. */
+      class Replays extends OrderedReferenceAdapter {
+        private readonly sent = new Map<string, Array<Readonly<Record<string, unknown>>>>();
+        private readonly shown = new Set<string>();
+
+        protected override deliverToPi(context: string, payload: Readonly<Record<string, unknown>>): void {
+          super.deliverToPi(context, payload);
+          this.sent.set(context, [...(this.sent.get(context) ?? []), payload]);
+        }
+
+        protected override showPi(context: string): void {
+          const first = this.sent.get(context)?.[0];
+
+          if (this.shown.has(context) && first !== undefined) super.deliverToPi(context, first);
+
+          this.shown.add(context);
+        }
+      }
+
+      await expect(delivers().run(new Replays().harness())).rejects.toThrow(
+        /ctx-1's PI received \[.*\], expected exactly its own payloads \[.*\], each once/,
+      );
+    });
+
     it("an answer through a PI message's own handle that reaches no PI", async () => {
       /** Delivers through the appear handles only: a send from the context a PI message carries reaches nothing. */
       class SilentAnswers extends OrderedReferenceAdapter {
@@ -685,6 +725,31 @@ describe("the ordering contract suite against the reference adapters", () => {
         /ctx-1's willAppear handle never reached the handler \(delivery check before a PI send check\)/,
       );
     });
+  });
+
+  it("a reference that queues a PI message on its context but hands the handler another context's handle fails every routed PI scenario", async () => {
+    /** Orders a PI message on the right context, then builds its event for another. */
+    class Misaddressed extends OrderedReferenceAdapter {
+      protected override call(
+        handler: IDeckActionHandler,
+        event: ContextEventOrderHostEvent,
+        context: string,
+        payload: ContextEventOrderPayload,
+        fields: IDeckArrivalFields = {},
+      ): Promise<void> | void {
+        return super.call(handler, event, event === "sendToPlugin" ? "ctx-elsewhere" : context, payload, fields);
+      }
+    }
+
+    const ordered = CONTEXT_EVENT_ORDER_SCENARIOS.find((s) => s.name.startsWith("a PI message waits"));
+    const delivers = CONTEXT_EVENT_ORDER_SCENARIOS.find((s) => s.name.startsWith("a payload a live context sends"));
+
+    await expect(ordered?.run(new Misaddressed().harness())).rejects.toThrow(
+      /the message emitted for ctx-delivery reached the handler as ctx-elsewhere's/,
+    );
+    await expect(delivers?.run(new Misaddressed().harness())).rejects.toThrow(
+      /ctx-1's sendToPlugin handle never reached the handler/,
+    );
   });
 
   it("the PI ordering scenario fails the unordered reference on the message that overtook the appear", async () => {
