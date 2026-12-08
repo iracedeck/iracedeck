@@ -7582,6 +7582,32 @@ describe("every spelling of a verb, a subcommand or a flag reaches the guards th
       String.raw`--dry-run\>push.log`,
     ])("git push --tags %s is no dry run, and asks", (f) => expect(asks(`git push --tags ${f}`)).toMatch(/release/));
 
+    // An option word that expands or globs may be any options at all
+    // (`$REST` may be ` --no-dry-run`), so it excuses nothing and a dry run
+    // ahead of it no longer counts (CodeRabbit CLI on #1877).
+    it.each([
+      "git push -n$REST origin --tags",
+      `REST=' --no-dry-run'; git push -n$REST origin --tags`,
+      'git push -n"$REST" origin --tags',
+      "git push -fn$REST origin --tags",
+      "git push -n`cat f` origin --tags",
+      "git push -n* origin --tags",
+      "git push --dry-run$REST origin --tags",
+      "git push --dry-run origin --tags --no-dry-run$X",
+      "git push --dry-run origin --tags -f$X",
+    ])("%s is no dry run, and asks", (c) => expect(asks(c)).toMatch(/release/));
+
+    it.each([
+      "git push -n origin --tags",
+      "git push -fn origin --tags",
+      "git push --dry-run origin --tags",
+      "git push --no-dry-run -n origin --tags",
+      `git push "-n" origin --tags`,
+      `git push '-n' origin --tags`,
+      `git push -n --push-option="$OPT" origin --tags`,
+      `git push -n -o "$OPT" origin --tags`,
+    ])("%s is a dry run", (c) => passes(c));
+
     it.each([
       `gh issue create -t x -w>"$LOG"`,
       `gh issue create -t x>"$LOG"`,

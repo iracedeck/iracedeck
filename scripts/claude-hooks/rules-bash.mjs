@@ -1477,8 +1477,11 @@ function pushReachesIntegration(tokens, fromIntegration) {
  * after it, whatever the target expands to: `2>$null` or `>"$f"` read as an
  * operand made every selection unreadable (#1594 second read). `unknown` is set
  * when a word that is not an option's value carries a substitution — it could
- * be anything — and for a long option git would refuse as unknown or ambiguous,
- * since one the hook does not model might take the next word as its value.
+ * be anything — for a long option git would refuse as unknown or ambiguous,
+ * since one the hook does not model might take the next word as its value,
+ * and for an option whose name or cluster letters expand or glob ahead of its
+ * value ({@link expandsAt}: `-n$REST`, `--dry-run$X`); the letters before one
+ * are still read.
  */
 function gitArgs(tokens, { valueShort = "", attachedShort = "", valueLong = new Set(), long } = {}) {
   const res = { long: new Set(), short: new Set(), seq: [], operands: [], unknown: false };
@@ -1492,7 +1495,8 @@ function gitArgs(tokens, { valueShort = "", attachedShort = "", valueLong = new 
     else if (!known && !w.startsWith("-")) res.unknown = true;
     else if (w === "--") dashed = true;
     else if (w.startsWith("--")) {
-      const name = longName(w.split("=")[0], long);
+      const raw = w.split("=")[0];
+      const name = expandsAt(raw, known) ? undefined : longName(raw, long);
       if (name === undefined) res.unknown = true;
       else {
         res.long.add(name);
@@ -1501,6 +1505,11 @@ function gitArgs(tokens, { valueShort = "", attachedShort = "", valueLong = new 
       }
     } else if (/^-[^-]/.test(w)) {
       for (let k = 1; k < w.length; k++) {
+        // A letter that expands or globs may stand for any options (`-n$REST`, `$REST` being ` --no-dry-run`).
+        if (expandsAt(w[k], known)) {
+          res.unknown = true;
+          break;
+        }
         res.short.add(w[k]);
         res.seq.push(`-${w[k]}`);
         if (attachedShort.includes(w[k])) break;
@@ -1513,6 +1522,17 @@ function gitArgs(tokens, { valueShort = "", attachedShort = "", valueLong = new 
   }
   if (res.operands.some((t) => !t.known)) res.unknown = true;
   return res;
+}
+
+/**
+ * Whether the option text `s` (a long option's name, or one letter of a short
+ * cluster, ahead of any value) of a word `known` or not ({@link gitArgs})
+ * expands or globs: a `$` or backtick where the word expands, or a glob
+ * character. Such an option may be any options at all, so the word is unknown
+ * (CodeRabbit CLI on #1877).
+ */
+function expandsAt(s, known) {
+  return (!known && /[$\x60]/.test(s)) || /[*?[]/.test(s);
 }
 
 /**
