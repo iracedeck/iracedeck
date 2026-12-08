@@ -2792,7 +2792,8 @@ describe("the stopping rule: PowerShell's eval where PowerShell runs it (#1659 C
     `bash -c 'iex -S mix'`,
     `bash -c 'ls; iex -S mix'`,
     `bash -c '{ iex; }'`,
-    `wsl -- bash -c 'iex -S mix'`,
+    // `wsl -- bash -c 'iex -S mix'` was here; since #1878 it is refused as a
+    // command run in WSL, and never as an eval (the #1878 describe below).
     `Write-Host '{ iex x }'`,
     `git commit -m "a; iex b"`,
     `Get-Help iex`,
@@ -4053,4 +4054,224 @@ describe("splitsUnquoted reads a word's quotes as bash does (PR #1946)", () => {
     '"$(cat <<\'EOF\'\nSee "run `pnpm test`" for details\nEOF\n)"',
     '"$(cat <<\'EOF\'\nIt\'s "a *b* [c]" and "$HOME"\nEOF\n)"',
   ])("%s is one word", (w) => expect(lexer.splitsUnquoted(w)).toBe(false));
+});
+
+// #1878: every launch of `wsl` (and `wslg`) at a program position is refused
+// by the stopping rule; a management verb that runs nothing is not.
+describe("the stopping rule: a command run in WSL (#1878)", () => {
+  const WSL = "a command run in WSL";
+  const forms = (c, shell) => lexer.refusedForms(c, shell).filter((r) => r.form === WSL);
+
+  it("is a form the replay labels", () => expect(lexer.REFUSED_FORMS.has(WSL)).toBe(true));
+
+  it.each([
+    ["wsl gh pr merge 1", "wsl gh …"],
+    ["wsl -- gh pr merge 1", "wsl -- …"],
+    ["wsl -e gh pr merge 1", "wsl -e …"],
+    ["wsl", "wsl"],
+    ["wsl ;", "wsl"],
+    ["wsl\nls", "wsl"],
+    ["echo x | wsl", "wsl"],
+    ["wsl >log", "wsl"],
+    ["wsl>log gh pr merge 1", "wsl gh …"],
+    ["wsl 2>&1 gh pr merge 1", "wsl gh …"],
+    ["wsl '--exec' gh pr merge 1", "wsl --exec …"],
+    [String.raw`wsl \-e gh pr merge 1`, "wsl -e …"],
+    ["wsl $X", "wsl $X …"],
+    [`wsl "$X"`, `wsl "$X" …`],
+    ["wslg gh pr merge 1", "wslg gh …"],
+    ["wsl.exe gh pr merge 1", "wsl gh …"],
+    [`w"sl" gh pr merge 1`, "wsl gh …"],
+    [String.raw`ws\l gh pr merge 1`, "wsl gh …"],
+    ["nice -n 5 wsl gh pr merge 1", "wsl gh …"],
+    ["bash -c 'wsl gh pr merge 1'", "wsl gh …"],
+    [`bash -c "wsl 'gh' pr merge 1"`, "wsl gh …"],
+    [`wsl ${"x".repeat(60)}`, `wsl ${"x".repeat(40)}… …`],
+  ])("refuses %j as %j", (c, shape) => expect(forms(c)).toEqual([{ form: WSL, shape }]));
+
+  it("refuses a launch from PowerShell", () => {
+    const ps = (c) => forms(lexer.powershellAsBash(c), lexer.POWERSHELL);
+    expect(ps(String.raw`& "C:\Windows\System32\wsl.exe" gh pr merge 1`)).toEqual([{ form: WSL, shape: "wsl gh …" }]);
+    expect(ps("wsl -- gh pr merge 1")).toEqual([{ form: WSL, shape: "wsl -- …" }]);
+    // A bash string it hands on is still no PowerShell eval (#1659 CLI check).
+    expect(lexer.refusedForms(lexer.powershellAsBash(`wsl -- bash -c 'iex -S mix'`), lexer.POWERSHELL)).toEqual([
+      { form: WSL, shape: "wsl -- …" },
+    ]);
+  });
+
+  it.each([
+    "--list",
+    "-l",
+    "--status",
+    "--version",
+    "-v",
+    "--help",
+    "--shutdown",
+    "--terminate",
+    "-t",
+    "--update",
+    "--set-default",
+    "-s",
+    "--set-version",
+    "--set-default-version",
+    "--export",
+    "--import",
+    "--import-in-place",
+    "--unregister",
+    "--mount",
+    "--unmount",
+    "--manage",
+    "--uninstall",
+  ])("refuses nothing for the management verb %s", (verb) => expect(lexer.refusedForms(`wsl ${verb} x`)).toEqual([]));
+
+  it.each([
+    "wsl '--list'",
+    "wsl >log --status",
+    "echo wsl gh pr merge 1",
+    "grep -n wsl notes.md",
+    "where wsl",
+    "ls wsl-notes",
+    "wslconfig /l",
+    "mywsl gh pr merge 1",
+  ])("refuses nothing in %s", (c) => expect(lexer.refusedForms(c)).toEqual([]));
+
+  // Code review, item 1: the view decodes ANSI-C and locale pieces of a
+  // program word, so the quick check reads the view's text, not the raw one.
+  // An escape inside one (`w$'\x73'l`) the view does not decode: that word is
+  // unreadable, judged by the stand-ins as `$W` is.
+  it.each([
+    [`w$'s'l gh pr merge 1`, "wsl gh …"],
+    [`w$"s"l gh pr merge 1`, "wsl gh …"],
+    [`W$'S'L.exe gh pr merge 1`, "wsl gh …"],
+    [`bash -c 'w$"s"l gh pr merge 1'`, "wsl gh …"],
+  ])("refuses the decoded name %j as %j", (c, shape) => expect(forms(c)).toEqual([{ form: WSL, shape }]));
+
+  // Code review, item 2: `command -v` or `-V` in the lead looks the name up.
+  it.each([
+    "command -v wsl",
+    "command -V wsl",
+    "command -pv wsl",
+    "command -Vp wsl",
+    `command "-v" wsl`,
+    String.raw`command \-v wsl`,
+    "command -p -v wsl gh",
+    "command -v wsl >/dev/null && echo yes",
+    "true; command -v wsl",
+    "if command -v wsl; then :; fi",
+    "x=$(command -v wsl)",
+    "FOO=1 command -v wsl",
+    "2>/dev/null command -v wsl",
+    "nice command -v wsl",
+    "sudo command -v wsl",
+    "bash -c 'command -v wsl'",
+    "bash -c 'true; nice command -v wsl'",
+  ])("refuses no lookup: %s", (c) => expect(forms(c)).toEqual([]));
+
+  it.each([
+    ["command wsl gh pr merge 1", "wsl gh …"],
+    ["command -p wsl gh pr merge 1", "wsl gh …"],
+    ["command -- wsl gh pr merge 1", "wsl gh …"],
+    ["env -u command -v wsl gh pr merge 1", "wsl gh …"],
+    ["exec -a command -v wsl gh pr merge 1", "wsl gh …"],
+    ["command -v wsl; wsl gh pr merge 1", "wsl gh …"],
+    ["bash -c 'command -v wsl; wsl gh pr merge 1'", "wsl gh …"],
+  ])("refuses %j, which runs wsl, as %j", (c, shape) => expect(forms(c)).toEqual([{ form: WSL, shape }]));
+
+  // Code review, item 3: a program word that expands and names wsl.
+  it.each([
+    ["$(which wsl) echo '1;' gh pr merge 2", "$(which wsl) …"],
+    [`"$(command -v wsl)" echo '1;' gh pr merge 2`, `"$(command -v wsl)" …`],
+    ["`which WSLG` gh", "`which WSLG` …"],
+    ["nice $(which wsl.exe) gh", "$(which wsl.exe) …"],
+    ["$WSL gh", "$WSL …"],
+  ])("refuses the expanding program word in %j as %j", (c, shape) => expect(forms(c)).toEqual([{ form: WSL, shape }]));
+  it.each([
+    "$EDITOR notes.md",
+    `"$(command -v node)" --version`,
+    "$WSL_DISTRO_NAME ls",
+    "$(which wslconfig) /l",
+    "echo $(which wsl)",
+  ])("refuses no expanding program word in %s", (c) => expect(forms(c)).toEqual([]));
+
+  // Second read, item 1: a `command -v` that names nothing ends at its line,
+  // and the wsl at the start of the next is a command of its own.
+  it.each([
+    ["command -v >/dev/null\nwsl rm -rf x", "wsl rm …"],
+    ["command -v\nwsl gh pr merge 7", "wsl gh …"],
+    ["command -v 2>&1\nwsl gh pr merge 7", "wsl gh …"],
+    ["command -v X=1\nwsl gh pr merge 7", "wsl gh …"],
+    ["bash -c 'command -v >/dev/null\nwsl rm -rf x'", "wsl rm …"],
+  ])("refuses %j, a wsl on a line of its own, as %j", (c, shape) => expect(forms(c)).toEqual([{ form: WSL, shape }]));
+  it("still reads a line continuation into the lookup", () => expect(forms("command -v \\\nwsl")).toEqual([]));
+
+  // Second read, item 2: cmd and PowerShell hand a backslash over as it
+  // stands, so only a verb spelled plainly, or in one pair of quotes, passes.
+  it.each([
+    [`cmd /c "wsl \\--list ^|^| rm -rf x"`, "wsl \\--list …"],
+    [`powershell -c 'wsl \\--list "||" rm -rf x'`, "wsl \\--list …"],
+    ["wsl \\--list", "wsl \\--list …"],
+  ])("refuses the verb spelled with a backslash in %j as %j", (c, shape) =>
+    expect(forms(c)).toEqual([{ form: WSL, shape }]),
+  );
+  it.each(["wsl '--list'", `wsl "--status"`, `cmd /c "wsl --list"`, `powershell -c 'wsl --list'`])(
+    "refuses nothing in the plain verb %s",
+    (c) => expect(forms(c)).toEqual([]),
+  );
+
+  // Second read, item 3: a brace expansion names wsl in a word it yields.
+  it.each([
+    ["{w,}sl rm -rf x", "{w,}sl …"],
+    ["w{sl,hoami}", "w{sl,hoami} …"],
+    ["{nice,wsl} gh pr merge 1", "{nice,wsl} …"],
+    ["{v..w}sl gh", "{v..w}sl …"],
+  ])("refuses the brace word in %j as %j", (c, shape) => expect(forms(c)).toEqual([{ form: WSL, shape }]));
+  it.each(["{a,b}c x", "{wslconfig,x} /l", "{1..3}"])("refuses no brace word in %s", (c) =>
+    expect(forms(c)).toEqual([]),
+  );
+
+  // CodeRabbit CLI, run 2: a range past 2^53 once never ended.
+  it("ends a range whose numbers are past 2^53", () =>
+    expect(forms("{9007199254740992..9007199254740994} --version")).toEqual([]));
+  it("reads a descending range", () => expect(forms("{x..v}sl gh")).toEqual([{ form: WSL, shape: "{x..v}sl …" }]));
+
+  // PR #1947 review: a brace product past the cap is refused, never read in
+  // part, and a range with an increment is read.
+  it.each([
+    ["w{s,a,b,c,d,e,f,g,h}{l,a,b,c,d,e,f,g,h} ls", "w{s,a,b,c,d,e,f,g,h}{l,a,b,c,d,e,f,g,h} …"],
+    ["w{s..s..1}l ls", "w{s..s..1}l …"],
+    ["{w..x..2}sl ls", "{w..x..2}sl …"],
+    ["w{a..z..18}l ls", "w{a..z..18}l …"],
+  ])("refuses the brace word in %j as %j", (c, shape) => expect(forms(c)).toEqual([{ form: WSL, shape }]));
+  it.each(["{1..100} x", "{1..1000000..3} x", "x{a..z..2} y", "{a,b}{c,d}{e,f} x"])(
+    "refuses no brace word in %s",
+    (c) => expect(forms(c)).toEqual([]),
+  );
+
+  // PR #1947 review, round 2: each word a brace yields is read as bash hands
+  // it over, quotes and escapes removed, and only its last path segment names
+  // the program.
+  it.each([
+    [`w{s,x}"l" ls`, `w{s,x}"l" …`],
+    [`"w"{s,}l ls`, `"w"{s,}l …`],
+    [String.raw`w{s,x}\l ls`, String.raw`w{s,x}\l …`],
+    ["/c/Windows/System32/{w,x}sl.exe ls", "/c/Windows/System32/{w,x}sl.exe …"],
+  ])("refuses the quoted brace word in %j as %j", (c, shape) => expect(forms(c)).toEqual([{ form: WSL, shape }]));
+  it.each(["./wsl/*.sh ls", "/mnt/wsl/{a,b}.sh x", "$(dirname wsl)/run.sh x"])(
+    "refuses no word whose directory names wsl: %s",
+    (c) => expect(forms(c)).toEqual([]),
+  );
+
+  // CodeRabbit CLI, run 2: a mention in a quoted string the typed text holds,
+  // shown as a program word by a raw view another element widens.
+  it.each([
+    "printf '%s\\n' 'example; wsl ls' > example.txt; bash -c true",
+    `echo "x; wsl ls" > f; sh -c true`,
+    "printf '%s' 'x; {w,}sl ls' > f; bash -c true",
+  ])("refuses no mention in %j", (c) => expect(forms(c)).toEqual([]));
+  it.each([
+    [`"wsl" gh pr merge 1; bash -c true`, "wsl gh …"],
+    [`printf x > f; bash -c 'wsl ls'`, "wsl ls …"],
+    [`echo "$(wsl ls)" > f; bash -c true`, "wsl ls …"],
+    ["printf x > f; bash -c '{w,}sl ls'", "{w,}sl …"],
+  ])("still refuses %j as %j", (c, shape) => expect(forms(c)).toEqual([{ form: WSL, shape }]));
 });

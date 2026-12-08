@@ -1998,7 +1998,7 @@ function unglued(w, rest) {
  * one `take()` hands over for a bare operator, else the rest of `w`, cut at
  * the next unquoted operator, which goes back on `rest` to be read as a
  * redirection of its own (`>a>b`, `':'</dev/null`). The one reader of
- * redirections: {@link readCommand} and {@link envWords} both walk through it.
+ * redirections: {@link readCommand} and {@link handedWords} both walk through it.
  */
 function readRedirection(w, take, rest) {
   const input = INPUT_REDIRECT.exec(w);
@@ -2679,6 +2679,9 @@ const REFUSED = Object.freeze({
   // word the program would be, so where the program is is not known.
   runnerOptions: "a package runner whose options the hook cannot read",
   envSplit: "env splitting a string into a command",
+  // #1878: wsl hands the rest of its command line, re-quoted into a Windows
+  // command line, to the distro user's login shell, which the hook cannot see.
+  wsl: "a command run in WSL",
 });
 /** Every form the stopping rule refuses, by its name ({@link REFUSED}): the replay labels a deny only with one of these. */
 export const REFUSED_FORMS = Object.freeze(new Set(Object.values(REFUSED)));
@@ -4625,22 +4628,31 @@ export function trustedIn(command, a, b) {
  */
 function* programPositions(text) {
   for (let p = 0; p <= text.length; p++) {
-    // Bash 5.3's `${ …; }` opens a command list as a `(` does (#1659).
-    if (p > 0 && !"\n|;&()\x60".includes(text[p - 1]) && !funsubAt(text, p - 2)) continue;
-    // The `|` of `>|` is a redirection's, and its target no program (#1821).
-    if (clobberBar(text, p - 1)) continue;
-    // A redirect's own `&` (`2>&1`, `&>log`) ends no command; the second `&`
-    // of `&&` does, a `>` after it included (`true &&>| f gh …`, #1821).
-    if (text[p - 1] === "&" && (text[p] === ">" || /[<>]/.test(text[p - 2] ?? "")) && !closesAndAnd(text, p - 1))
-      continue;
-    // Nor does an escaped one (`\(`, `\;`, a line continuation): in the raw
-    // text a shell is handed, a jq `\(.name)` once read as a program word, its
-    // case folded, which a command read in a substitution then differed by
-    // (#1659).
-    if (p > 0 && escapedAt(text, p - 1)) continue;
+    if (!commandStartsAt(text, p)) continue;
     const { end, env } = leadEnd(text, p);
     yield { start: end, env };
   }
+}
+
+/**
+ * Whether a command, its lead first, may start at `p` of `text` ({@link
+ * programPositions}, {@link looksUp}): at the start, or after a newline,
+ * `|`, `;`, `&`, `(`, `)` or a backtick that ends or opens a command list.
+ */
+function commandStartsAt(text, p) {
+  // Bash 5.3's `${ …; }` opens a command list as a `(` does (#1659).
+  if (p > 0 && !"\n|;&()\x60".includes(text[p - 1]) && !funsubAt(text, p - 2)) return false;
+  // The `|` of `>|` is a redirection's, and its target no program (#1821).
+  if (clobberBar(text, p - 1)) return false;
+  // A redirect's own `&` (`2>&1`, `&>log`) ends no command; the second `&`
+  // of `&&` does, a `>` after it included (`true &&>| f gh …`, #1821).
+  if (text[p - 1] === "&" && (text[p] === ">" || /[<>]/.test(text[p - 2] ?? "")) && !closesAndAnd(text, p - 1))
+    return false;
+  // Nor does an escaped one (`\(`, `\;`, a line continuation): in the raw
+  // text a shell is handed, a jq `\(.name)` once read as a program word, its
+  // case folded, which a command read in a substitution then differed by
+  // (#1659).
+  return !(p > 0 && escapedAt(text, p - 1));
 }
 
 /** An option word that can be written back where it stands without changing how the text splits ({@link normalisePrograms}). */
@@ -5418,7 +5430,7 @@ function envSplits(text, from) {
   for (let hops = 0; hops < SCANNED_WORDS; hops++) {
     const own = commandWordEnd(text, i);
     if (!own) return false;
-    const words = envWords(text, own);
+    const words = handedWords(text, own);
     // Each word as bash hands it to env, so a quoted or escaped `-S` is one (#1819 review).
     let k = 0;
     const r = readCommand(ENV_OPTIONS, () => (k < words.length ? wordValue(words[k++].raw) : undefined));
@@ -5436,7 +5448,7 @@ function envSplits(text, from) {
 }
 
 /**
- * The first of an `env`'s `words` ({@link envWords}) that may expand to
+ * The first of an `env`'s `words` ({@link handedWords}) that may expand to
  * `-S` or `--split-string` (#1819 review), or `undefined`: an
  * option word whose option part expands or substitutes (`env "$O" …`, `env
  * -"$X" …`, `env -i"$X" …`), never the value a valued option takes, in the
@@ -5476,14 +5488,15 @@ function envExpands(words) {
 }
 
 /**
- * The words the `env` whose word is `own` (a {@link commandWordEnd} span of
+ * The words the program whose word is `own` (a {@link commandWordEnd} span of
  * `text`) is handed, as `{ raw, start, end }`, to the end of its command: its
- * redirections and their targets taken out, glued to env's word, standalone
- * or chained (`env>a> -u -S …` hands env `-S …`, PR #1853), through the one
- * reader of redirections, {@link readRedirection}. A word is handed over
- * whole, so its span is the word's own.
+ * redirections and their targets taken out, glued to the program's word,
+ * standalone or chained (`env>a> -u -S …` hands env `-S …`, PR #1853),
+ * through the one reader of redirections, {@link readRedirection}. A word is
+ * handed over whole, so its span is the word's own. Read for `env`
+ * ({@link envSplits}) and `wsl` ({@link wslLaunches}).
  */
-function envWords(text, own) {
+function handedWords(text, own) {
   const word = text.slice(own.start, own.end);
   // A redirection glued to env's name starts at its first operator character.
   const glued = word.search(/&>|[<>]/);
@@ -5511,6 +5524,283 @@ function envWords(text, own) {
   return words;
 }
 
+/** A `wsl` or `wslg` at a program position, its word ending there ({@link wslAt}). */
+// Built on first use: `cmd` reads `COMMAND_LEAD`, which is declared further down.
+let WSL_AT;
+
+/**
+ * wsl's first words that run nothing in a distro (#1878): its management
+ * verbs, which list, report, stop, configure, move or remove distributions.
+ * `--install` is not one, since it may launch the distribution it installs,
+ * nor `--debug-shell`, a shell.
+ */
+const WSL_VERBS = new Set([
+  "--list",
+  "-l",
+  "--status",
+  "--version",
+  "-v",
+  "--help",
+  "--shutdown",
+  "--terminate",
+  "-t",
+  "--update",
+  "--set-default",
+  "-s",
+  "--set-version",
+  "--set-default-version",
+  "--export",
+  "--import",
+  "--import-in-place",
+  "--unregister",
+  "--mount",
+  "--unmount",
+  "--manage",
+  "--uninstall",
+]);
+
+/**
+ * The shape of the first `wsl` or `wslg` in `command` that runs a command in
+ * a distribution (#1878, {@link REFUSED}`.wsl`), or `undefined`: one at any
+ * program position — typed in any spelling of its name (`wsl.exe`, a path,
+ * PowerShell's `& "…\wsl.exe"`), run by a wrapper or a package runner, or a
+ * command of a string a shell runs, read in that shell's text where it reads
+ * it differently ({@link matchesAt}) — unless its first word is one of the
+ * {@link WSL_VERBS} ({@link wslLaunches}). Plain `wsl … <cmdline>` hands its
+ * Windows command line, re-quoted from the typed shell's argv, to the
+ * distribution user's login shell, bash, zsh or fish, which the hook cannot
+ * know; `-e` runs no shell, but one refusal for every launch keeps one rule,
+ * and nobody here types either. The match is judged here whole, so its
+ * decoded hit is excused. A `wsl` that `command -v` or `-V` only looks up
+ * runs nothing ({@link looksUp}). A program word that expands or globs and
+ * names wsl in its own text (`$(which wsl) …`) is refused too, as the
+ * launch it most likely is; a bare `$W` is not, since it cannot be told
+ * from `$EDITOR`.
+ */
+function wslAt(command) {
+  const v = view(command);
+  // The texts `matchesAt` reads, each with its program words as their shell
+  // reads them (`w"sl"`, `w$'s'l`, `WSL.EXE`): a raw quick check misses those.
+  const named = WSL_NAMED.test(v.text) || levelsOf(v).some((L) => WSL_NAMED.test(L.plain ?? L.text));
+  // Its word ends at a blank, a redirection, a separator, a string's close or the end.
+  WSL_AT ??= cmd(/wslg?(?![^\s<>;|&()\x60'"])/);
+  let lex;
+  for (const m of named ? matchesAt(command, WSL_AT) : []) {
+    excuseDecodedHit(command, WSL_AT, m.occurrence);
+    // At the typed level, a word inside a quoted string no shell is handed is
+    // a mention, which a raw view widened by another element shows as a
+    // program word (`printf '…; wsl ls' > f; bash -c true`), as {@link
+    // fedStarts} reads it ({@link mentionAt}).
+    if (typedAt(v, m.program) && mentionAt(command, (lex ??= maskInert(command)), wordStartOf(v, m.program))) continue;
+    if (lookedUp(v, m.program)) continue;
+    const text = m.decoded ?? command;
+    const shape = wslLaunches(text, m.decoded === undefined ? programStart(command, m.program) : 0);
+    if (shape) return shape;
+  }
+  // A brace expansion is read in the words it yields (`{w,}sl`, `w{sl,x}`);
+  // one too large to read whole may hide wsl, and is refused.
+  const unread = v.unreadable.find(({ start, word }) => {
+    const words = braceWords(word);
+    return (
+      (words === null || words.some(namesWsl)) &&
+      !(typedAt(v, start) && mentionAt(command, (lex ??= maskInert(command)), start))
+    );
+  });
+  return unread ? `${clip(unread.word)} …` : undefined;
+}
+
+/** A text that may name wsl anywhere, the quick check of {@link wslAt}. */
+const WSL_NAMED = /wsl/i;
+/** wsl or wslg named as a word of its own inside an unreadable program word (`$(which wsl.exe)`), never `$WSL_DISTRO_NAME` or `wslconfig` ({@link wslAt}). */
+const WSL_WORD = /\bwslg?\b/i;
+/**
+ * Whether a word an unreadable program word yields ({@link braceWords}) names
+ * wsl in its last path segment, never a directory (`./wsl/*.sh`): as typed
+ * (`$(which wsl)`, whose decoding keeps no text of the substitution) or as
+ * bash hands it over, quotes and escapes removed (`w{s,x}"l"` → `wsl`)
+ * ({@link wslAt}).
+ */
+function namesWsl(w) {
+  const decoded = decodeWord(w)
+    .map((x) => x.c)
+    .join("");
+  return (
+    WSL_WORD.test(w.slice(Math.max(w.lastIndexOf("/"), w.lastIndexOf("\\")) + 1)) ||
+    WSL_WORD.test(decoded.slice(decoded.lastIndexOf("/") + 1))
+  );
+}
+
+/** A verb as every shell hands it to wsl alike: bare, or in one pair of quotes ({@link wslLaunches}). */
+const PLAIN_VERB = /^(["']?)-[A-Za-z-]+\1$/;
+
+/** The most words {@link braceWords} yields before it stops expanding. */
+const BRACE_CAP = 64;
+
+/**
+ * The words a brace expansion in `word` yields, innermost group first: a
+ * comma list (`{w,}sl` → `wsl`, `sl`) or a range of letters or numbers, with
+ * or without an increment (`{v..w}sl`, `w{a..z..18}l`); `word` alone when it
+ * has no such group; `null` when it yields more than {@link BRACE_CAP} words,
+ * which are never read in part, since a prefix of them can miss the one that
+ * is wsl ({@link wslAt}). Quoting is not read: the words only feed a test for
+ * wsl's name.
+ */
+function braceWords(word) {
+  let words = [word];
+  for (;;) {
+    let grew = false;
+    const next = [];
+    for (const w of words) {
+      const group = expandableGroup(w);
+      if (!group) next.push(w);
+      else {
+        grew = true;
+        for (const a of group.alts) next.push(w.slice(0, group.index) + a + w.slice(group.index + group.length));
+      }
+      if (next.length > BRACE_CAP) return null;
+    }
+    // Each round expands a group of every word that has one, so the rounds
+    // end: a word's groups only shrink, and the cap bounds the words.
+    if (!grew) return words;
+    words = next;
+  }
+}
+
+/** The first innermost brace group of `w` that expands ({@link braceAlternatives}), `{ index, length, alts }`, or `undefined`. */
+function expandableGroup(w) {
+  for (const m of w.matchAll(/\{([^{}]*)\}/g)) {
+    const alts = braceAlternatives(m[1]);
+    if (alts) return { index: m.index, length: m[0].length, alts };
+  }
+  return undefined;
+}
+
+/** The alternatives of one brace group's inside, or `null` when it is no expansion ({@link braceWords}). */
+function braceAlternatives(inner) {
+  if (inner.includes(",")) return inner.split(",");
+  const r = /^(?:(-?\d+)\.\.(-?\d+)|([A-Za-z])\.\.([A-Za-z]))(?:\.\.(-?\d+))?$/.exec(inner);
+  if (!r) return null;
+  // A numeric range yields digits and a sign, never a letter of a program's
+  // name: one digit stands for them all, however many or large (a range past
+  // 2^53 once never ended).
+  if (r[1] !== undefined) return ["0"];
+  const a = r[3].charCodeAt(0);
+  const b = r[4].charCodeAt(0);
+  // Bash steps by the increment's size, its sign ignored, zero read as one.
+  const by = Math.abs(Number(r[5] ?? 1)) || 1;
+  const step = a <= b ? by : -by;
+  const out = [];
+  // Counted, never compared against `b`; a letter range holds at most 58.
+  for (let i = 0; i <= Math.floor(Math.abs(b - a) / by); i++) out.push(String.fromCharCode(a + i * step));
+  return out;
+}
+
+/** Whether the program word at the view index `p` is read in the typed text, no string a shell is handed holding it ({@link wslAt}, as {@link lookedUp} tells them apart). */
+function typedAt(v, p) {
+  return !levelCommand(v, p) && !levelCommand(v, wordStartOf(v, p));
+}
+
+/** Each level of the view `v` once ({@link level}), however many positions it holds. */
+function levelsOf(v) {
+  return [...new Set(v.decoded.map(([, L]) => L))];
+}
+
+/**
+ * Whether the program word whose name starts at the view index `p` is one a
+ * `command -v` or `-V` ahead of it only looks up ({@link looksUp}), read in
+ * the text its shell reads: the level of a string a shell runs, or the
+ * view's own text.
+ */
+function lookedUp(v, p) {
+  const read = levelCommand(v, p) ?? levelCommand(v, wordStartOf(v, p));
+  if (!read) return looksUp(v.text, p, (q) => v.byName.has(q) || v.starts.has(q));
+  return looksUp(read.L.plain ?? read.L.text, read.d, (q) => positionsIn(v, read.L).has(q));
+}
+
+/** The positions read in the level `L` of the view `v`, by their index there, built once per level ({@link lookedUp}). */
+const POSITIONS_IN = new WeakMap();
+function positionsIn(v, L) {
+  if (!POSITIONS_IN.has(L)) {
+    const byLevel = new Map();
+    for (const [, X, d] of v.decoded) {
+      if (!byLevel.has(X)) byLevel.set(X, new Set());
+      byLevel.get(X).add(d);
+    }
+    for (const [X, ds] of byLevel) POSITIONS_IN.set(X, ds);
+  }
+  return POSITIONS_IN.get(L) ?? new Set();
+}
+
+/**
+ * Whether the program word at `p` of `text` is one a `command` with `-v` or
+ * `-V` in its lead only looks up (#1878 review): bash's `command -v wsl`
+ * prints where wsl is and runs nothing. The lead is read forward with
+ * {@link leadStep}, from where its command starts ({@link commandStartsAt})
+ * or from a program word `known` says is one (`nice command -v wsl`), and
+ * must end at `p`, so a `command` that is an option's value (`env -u
+ * command -v wsl`) is no lead of it. No start is looked for past the
+ * command's own.
+ */
+function looksUp(text, p, known) {
+  // A wsl that starts a command of its own (`command -v⏎wsl …`) is no lead's.
+  if (commandStartsAt(text, p)) return false;
+  for (let q = p - 1; q >= 0; q--) {
+    const start = commandStartsAt(text, q);
+    if ((start || known(q)) && leadLooksUp(text, q, p)) return true;
+    if (start) return false;
+  }
+  return false;
+}
+
+/** Whether the lead read from `q` of `text` ends at `p` and holds a `command` given `-v` or `-V` ({@link looksUp}). */
+function leadLooksUp(text, q, p) {
+  let lookup = false;
+  let k = blanksFrom(text, q);
+  for (let s; k < p && (s = leadStep(text, k)); k = s.end)
+    if (s.wrapper === "command" && commandLookup(text, k, s.end)) lookup = true;
+  return lookup && k === p;
+}
+
+/**
+ * Whether the `command` token `[from, to)` of `text` ({@link leadStep}) is
+ * given `-v` or `-V`, alone or in a cluster (`-pv`), each word decoded as
+ * bash hands it over (`"-v"`, `\-v`), before any `--`. An option bash's
+ * `command` does not take makes it fail, which runs nothing either.
+ */
+function commandLookup(text, from, to) {
+  let w = commandWordEnd(text, from);
+  for (w = w && commandWordEnd(text, w.end); w && w.end <= to; w = commandWordEnd(text, w.end)) {
+    const value = wordValue(text.slice(w.start, w.end));
+    if (value === "--") return false;
+    if (/^-[^-]*[vV]/.test(value)) return true;
+  }
+  return false;
+}
+
+/**
+ * Whether the `wsl` whose word starts at `from` of `text` launches anything
+ * ({@link wslAt}): its words past its redirections ({@link handedWords}), the
+ * first decoded as bash hands it over, so a quoted or escaped `-e` is `-e`.
+ * Only a first word that is plainly one of the {@link WSL_VERBS} runs
+ * nothing; with no word wsl starts an interactive shell reading stdin. The
+ * shape refused (`wsl`, `wsl -e …`, the expanding word as typed), or
+ * `undefined`.
+ */
+function wslLaunches(text, from) {
+  const own = commandWordEnd(text, from);
+  if (!own) return "wsl";
+  const name = programName(decodeWord(text.slice(own.start, own.end).replace(/(?:&>|[<>]).*$/s, "")))?.name;
+  const program = name === "wslg" ? "wslg" : "wsl";
+  const [first] = handedWords(text, own);
+  if (!first) return program;
+  if (expands(first.raw)) return `${program} ${clip(first.raw)} …`;
+  const value = wordValue(first.raw);
+  if (!WSL_VERBS.has(value)) return `${program} ${clip(value)} …`;
+  // cmd and PowerShell hand a backslash over as it stands (`\--list` is no
+  // verb to wsl), so a verb passes only spelled plainly or in one pair of quotes.
+  return PLAIN_VERB.test(first.raw) ? undefined : `${program} ${clip(first.raw)} …`;
+}
+
 /**
  * The forms in `command` that hand text to a shell in a way the hook refuses
  * rather than reads (#1659, {@link REFUSED}), each `{ form, shape }`, in the
@@ -5523,13 +5813,16 @@ function envWords(text, own) {
  * of a script block or subexpression, which bash's reading holds no position
  * for (`ls | % { iex $_ }`), in that typed text and in each PowerShell string
  * ({@link powershellStatementEvals}). An `env` splitting a string into a
- * command (`env -S`, {@link envSplitAt}, #1819) is listed last.
+ * command (`env -S`, {@link envSplitAt}, #1819), then a command run in WSL
+ * ({@link wslAt}, #1878), are listed last.
  */
 export function refusedForms(command, shell = BASH) {
   const v = view(command);
   const out = [...v.refused];
   const split = envSplitAt(command);
   if (split) out.push({ form: REFUSED.envSplit, shape: split });
+  const launch = wslAt(command);
+  if (launch) out.push({ form: REFUSED.wsl, shape: launch });
   const evals = [];
   if (shell === POWERSHELL) {
     const inString = new Set(v.decoded.map(([p]) => p));

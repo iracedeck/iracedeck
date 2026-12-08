@@ -7785,3 +7785,136 @@ describe("every spelling of a verb, a subcommand or a flag reaches the guards th
       passes(command, ctx({ prView: green }));
   });
 });
+
+// #1878: `wsl` hands the rest of its command line to the distro user's login
+// shell, re-quoted into a Windows command line first, so the stopping rule
+// refuses every launch rather than reading it; a management verb that runs
+// nothing passes, as does a mention.
+describe("wsl runs a command the hook cannot read (#1878)", () => {
+  const WSL = "(a command run in WSL)";
+  const PS = () => ctx({ shell: POWERSHELL });
+
+  it.each([
+    "wsl gh pr merge 1",
+    "wsl -- gh pr merge 1",
+    "wsl.exe gh pr merge 1",
+    "wsl -e gh pr merge 1",
+    "wsl --exec gh pr merge 1",
+    "wsl --shell-type none gh pr merge 1",
+    "wsl bash -c 'gh pr merge 1'",
+    "wsl -- sh -c 'gh pr merge 1'",
+    "wsl -d Ubuntu -u root --cd ~ gh pr merge 1",
+    "WSL.EXE gh pr merge 1",
+    "/c/Windows/System32/wsl.exe gh pr merge 1",
+    "nice wsl gh pr merge 1",
+    "timeout 5 wsl gh pr merge 1",
+    "pnpm exec wsl gh pr merge 1",
+    "bash -c 'wsl gh pr merge 1'",
+    "cmd /c wsl gh pr merge 1",
+    "wslg gh pr merge 1",
+    "wsl",
+    "wsl;",
+    "echo 'gh pr merge 1' | wsl",
+    "wsl>log gh pr merge 1",
+    "wsl ls",
+    "wsl --install",
+    "wsl --debug-shell",
+    `wsl "$X"`,
+    "wsl $X",
+    "true && wsl gh pr merge 1",
+    // The name quoted or escaped, which no literal `wsl` in the text spells.
+    `w"sl" gh pr merge 1`,
+    String.raw`ws\l gh pr merge 1`,
+    `"wsl" '-e' gh pr merge 1`,
+  ])("refuses %s from Bash", (c) => expect(stopped(c)).toContain(WSL));
+
+  it.each([
+    "wsl gh pr merge 1",
+    "wsl.exe gh pr merge 1",
+    String.raw`& "C:\Windows\System32\wsl.exe" gh pr merge 1`,
+    "wsl -- gh pr merge 1",
+    "w`sl gh pr merge 1",
+  ])("refuses %s from PowerShell", (c) => expect(stopped(c, PS())).toContain(WSL));
+
+  it("names the launch in the refusal", () => {
+    expect(stopped("wsl gh pr merge 1")).toContain("`wsl gh …`");
+    expect(stopped("wsl")).toContain("`wsl`");
+    expect(stopped("wsl -e gh pr merge 1")).toContain("`wsl -e …`");
+  });
+
+  it.each([
+    "wsl --list --verbose",
+    "wsl -l -v",
+    "wsl --status",
+    "wsl --shutdown",
+    "wsl --version",
+    "wsl --help",
+    "wsl --terminate Ubuntu",
+    "wsl --set-default Ubuntu",
+    "wsl --export Ubuntu out.tar",
+    "wsl.exe --list",
+    "wsl >log --list",
+    "echo wsl gh pr merge 1",
+    "grep -n wsl notes.md",
+    `gh search issues "wsl" --repo x/y`,
+    "where wsl",
+  ])("passes %s from Bash", (c) => passes(c));
+
+  it.each(["wsl --list --verbose", "wsl -l -v", "wsl --status", "wsl.exe --list", "Get-Command wsl", "where.exe wsl"])(
+    "passes %s from PowerShell",
+    (c) => passes(c, PS()),
+  );
+
+  // Code review, item 1: a name the view decodes from ANSI-C or locale pieces,
+  // which no text with its quotes stripped spells.
+  it.each([`w$'s'l gh pr merge 1`, `w$"s"l gh pr merge 1`, `W$'S'L.exe gh pr merge 1`])(
+    "refuses the decoded name %s",
+    (c) => expect(stopped(c)).toContain(WSL),
+  );
+  it.each([`bash -c 'w$"s"l gh pr merge 1'`, `bash -c "w\\$'s'l gh pr merge 1"`])(
+    "refuses the decoded name in a string: %s",
+    (c) => stopped(c),
+  );
+
+  // Code review, item 2: `command -v` and `-V` look the name up and run nothing.
+  it.each([
+    "command -v wsl",
+    "command -V wsl",
+    "command -v wsl >/dev/null && echo yes",
+    "command -v wsl.exe || echo missing",
+    "command -pv wsl",
+    "command -Vp wsl",
+    `command "-v" wsl`,
+    "command -p -v wsl",
+    "if command -v wsl >/dev/null; then echo y; fi",
+    "x=$(command -v wsl)",
+    "nice command -v wsl",
+    "bash -c 'command -v wsl'",
+    "time command -v wsl",
+  ])("passes the lookup %s", (c) => passes(c));
+
+  it.each([
+    "command wsl gh pr merge 1",
+    "command -p wsl gh pr merge 1",
+    "command -- wsl gh pr merge 1",
+    // env takes `command` as -u's value, and `-v` is env's own option.
+    "env -u command -v wsl gh pr merge 1",
+    "command -v wsl && wsl gh pr merge 1",
+    "command -v wsl; wsl gh pr merge 1",
+    "bash -c 'command -v wsl && wsl gh pr merge 1'",
+  ])("refuses %s, which runs wsl", (c) => expect(stopped(c)).toContain(WSL));
+
+  // Code review, item 3: a program word that expands, whose own text names wsl.
+  it.each([
+    "$(which wsl) echo '1;' gh pr merge 2",
+    `"$(command -v wsl)" echo '1;' gh pr merge 2`,
+    "`which wsl` gh pr merge 1",
+    "nice $(which wsl) gh pr merge 1",
+    `"$(where wslg.exe)" gh pr merge 1`,
+  ])("refuses the expanding program word in %s", (c) => expect(stopped(c)).toContain(WSL));
+
+  it.each(["$EDITOR notes.md", "$PAGER git log", `"$(command -v node)" --version`, "$WSL_DISTRO_NAME ls"])(
+    "passes the expanding program word in %s",
+    (c) => passes(c),
+  );
+});
