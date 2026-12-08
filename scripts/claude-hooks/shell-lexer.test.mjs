@@ -4234,6 +4234,19 @@ describe("the stopping rule: a command run in WSL (#1878)", () => {
     expect(forms("{9007199254740992..9007199254740994} --version")).toEqual([]));
   it("reads a descending range", () => expect(forms("{x..v}sl gh")).toEqual([{ form: WSL, shape: "{x..v}sl …" }]));
 
+  // PR #1947 review: a brace product past the cap is refused, never read in
+  // part, and a range with an increment is read.
+  it.each([
+    ["w{s,a,b,c,d,e,f,g,h}{l,a,b,c,d,e,f,g,h} ls", "w{s,a,b,c,d,e,f,g,h}{l,a,b,c,d,e,f,g,h} …"],
+    ["w{s..s..1}l ls", "w{s..s..1}l …"],
+    ["{w..x..2}sl ls", "{w..x..2}sl …"],
+    ["w{a..z..18}l ls", "w{a..z..18}l …"],
+  ])("refuses the brace word in %j as %j", (c, shape) => expect(forms(c)).toEqual([{ form: WSL, shape }]));
+  it.each(["{1..100} x", "{1..1000000..3} x", "x{a..z..2} y", "{a,b}{c,d}{e,f} x"])(
+    "refuses no brace word in %s",
+    (c) => expect(forms(c)).toEqual([]),
+  );
+
   // CodeRabbit CLI, run 2: a mention in a quoted string the typed text holds,
   // shown as a program word by a raw view another element widens.
   it.each([

@@ -5597,12 +5597,15 @@ function wslAt(command) {
     const shape = wslLaunches(text, m.decoded === undefined ? programStart(command, m.program) : 0);
     if (shape) return shape;
   }
-  // A brace expansion is read in the words it yields (`{w,}sl`, `w{sl,x}`).
-  const unread = v.unreadable.find(
-    ({ start, word }) =>
-      braceWords(word).some((w) => WSL_WORD.test(w)) &&
-      !(typedAt(v, start) && mentionAt(command, (lex ??= maskInert(command)), start)),
-  );
+  // A brace expansion is read in the words it yields (`{w,}sl`, `w{sl,x}`);
+  // one too large to read whole may hide wsl, and is refused.
+  const unread = v.unreadable.find(({ start, word }) => {
+    const words = braceWords(word);
+    return (
+      (words === null || words.some((w) => WSL_WORD.test(w))) &&
+      !(typedAt(v, start) && mentionAt(command, (lex ??= maskInert(command)), start))
+    );
+  });
   return unread ? `${clip(unread.word)} …` : undefined;
 }
 
@@ -5618,47 +5621,60 @@ const BRACE_CAP = 64;
 
 /**
  * The words a brace expansion in `word` yields, innermost group first: a
- * comma list (`{w,}sl` → `wsl`, `sl`) or a range of letters or numbers
- * (`{v..w}sl`), at most {@link BRACE_CAP} of them; a word with no such group,
- * or one past the cap, as far as it got ({@link wslAt}). Quoting is not read:
- * the words only feed a test for wsl's name.
+ * comma list (`{w,}sl` → `wsl`, `sl`) or a range of letters or numbers, with
+ * or without an increment (`{v..w}sl`, `w{a..z..18}l`); `word` alone when it
+ * has no such group; `null` when it yields more than {@link BRACE_CAP} words,
+ * which are never read in part, since a prefix of them can miss the one that
+ * is wsl ({@link wslAt}). Quoting is not read: the words only feed a test for
+ * wsl's name.
  */
 function braceWords(word) {
   let words = [word];
-  for (let round = 0; round < BRACE_CAP; round++) {
+  for (;;) {
     let grew = false;
     const next = [];
     for (const w of words) {
-      const m = /\{([^{}]*)\}/.exec(w);
-      const alts = m && braceAlternatives(m[1]);
-      if (!alts) next.push(w);
+      const group = expandableGroup(w);
+      if (!group) next.push(w);
       else {
         grew = true;
-        for (const a of alts) next.push(w.slice(0, m.index) + a + w.slice(m.index + m[0].length));
+        for (const a of group.alts) next.push(w.slice(0, group.index) + a + w.slice(group.index + group.length));
       }
+      if (next.length > BRACE_CAP) return null;
     }
-    if (!grew || next.length > BRACE_CAP) return words;
+    // Each round expands a group of every word that has one, so the rounds
+    // end: a word's groups only shrink, and the cap bounds the words.
+    if (!grew) return words;
     words = next;
   }
-  return words;
+}
+
+/** The first innermost brace group of `w` that expands ({@link braceAlternatives}), `{ index, length, alts }`, or `undefined`. */
+function expandableGroup(w) {
+  for (const m of w.matchAll(/\{([^{}]*)\}/g)) {
+    const alts = braceAlternatives(m[1]);
+    if (alts) return { index: m.index, length: m[0].length, alts };
+  }
+  return undefined;
 }
 
 /** The alternatives of one brace group's inside, or `null` when it is no expansion ({@link braceWords}). */
 function braceAlternatives(inner) {
   if (inner.includes(",")) return inner.split(",");
-  const r = /^(?:(-?\d+)\.\.(-?\d+)|([A-Za-z])\.\.([A-Za-z]))$/.exec(inner);
+  const r = /^(?:(-?\d+)\.\.(-?\d+)|([A-Za-z])\.\.([A-Za-z]))(?:\.\.(-?\d+))?$/.exec(inner);
   if (!r) return null;
-  const numeric = r[1] !== undefined;
-  const [a, b] = numeric ? [Number(r[1]), Number(r[2])] : [r[3].charCodeAt(0), r[4].charCodeAt(0)];
-  // Past 2^53 a step of one no longer moves a number: no such range is read.
-  if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b) || Math.abs(b - a) >= BRACE_CAP) return null;
-  const step = a <= b ? 1 : -1;
+  // A numeric range yields digits and a sign, never a letter of a program's
+  // name: one digit stands for them all, however many or large (a range past
+  // 2^53 once never ended).
+  if (r[1] !== undefined) return ["0"];
+  const a = r[3].charCodeAt(0);
+  const b = r[4].charCodeAt(0);
+  // Bash steps by the increment's size, its sign ignored, zero read as one.
+  const by = Math.abs(Number(r[5] ?? 1)) || 1;
+  const step = a <= b ? by : -by;
   const out = [];
-  // Counted, never compared against `b`, so the loop ends whatever `a` and `b` are.
-  for (let i = 0; i <= Math.abs(b - a); i++) {
-    const k = a + i * step;
-    out.push(numeric ? String(k) : String.fromCharCode(k));
-  }
+  // Counted, never compared against `b`; a letter range holds at most 58.
+  for (let i = 0; i <= Math.floor(Math.abs(b - a) / by); i++) out.push(String.fromCharCode(a + i * step));
   return out;
 }
 
