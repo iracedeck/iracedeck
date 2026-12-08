@@ -10,14 +10,15 @@ import * as testing from "./testing.js";
  * adapter imports `ContextEventOrder` from the barrel and runs the suite from
  * its tests. It also re-exports the real dial-gesture helpers and icon
  * throttle (#1375), the real `ContextEventOrder` (#1761), the real
- * `CommonSettings` (#1850) and the real `arrivalEventFields` (#1824), for
- * tests that mock the barrel, and two real implementations the barrel does
- * not carry at all: `ContextSettings` (#1761, off the barrel since #1794, so
- * no action builds a second record) and `stampSeed` (#1794, the stamp rule
- * only `BaseAction` writes). This file holds the two surfaces
- * apart; that no production source imports the entry is the root guard's,
- * `scripts/testing-entries-test-only.test.mjs`, which holds every
- * package's `./testing` entry to it (#1375).
+ * `CommonSettings` (#1850) and the real `arrivalEventFields` (#1824), for tests
+ * that mock the barrel, and three real implementations the barrel does not
+ * carry at all: `ContextSettings` (#1761, off the barrel since #1794, so no
+ * action builds a second record), `stampSeed` (#1794, the stamp rule only
+ * `BaseAction` writes) and `EffectiveSettingsChannel` (#1864, composed into
+ * `BaseAction`, so no production code builds a second one). This file
+ * holds the two surfaces apart; that no production source imports the entry
+ * is the root guard's, `scripts/testing-entries-test-only.test.mjs`, which
+ * holds every package's `./testing` entry to it (#1375).
  */
 
 /** The real implementations the entry re-exports for tests that mock the barrel (#1375). */
@@ -32,7 +33,7 @@ const REAL_IMPLEMENTATIONS = [
 ] as const;
 
 /** The real implementations only the testing entry carries: the barrel must not (#1794). */
-const TESTING_ONLY_IMPLEMENTATIONS = ["ContextSettings", "stampSeed"] as const;
+const TESTING_ONLY_IMPLEMENTATIONS = ["ContextSettings", "EffectiveSettingsChannel", "stampSeed"] as const;
 
 describe("deck-core's testing entry (#1597)", () => {
   it("carries the suite and its harness types, and the barrel carries none of them", () => {
@@ -59,6 +60,9 @@ describe("deck-core's testing entry (#1597)", () => {
       "NoArrivalTokenReferenceAdapter",
       "NoAppearanceTokenReferenceAdapter",
       "SettingsEndsAppearanceReferenceAdapter",
+      "NoPiMessageReferenceAdapter",
+      "PiBehindAppearOnlyReferenceAdapter",
+      "NoPiSendReferenceAdapter",
       "OrderedReferenceAdapter",
     ]) {
       expect(barrel).not.toHaveProperty(name);
@@ -73,7 +77,7 @@ describe("deck-core's testing entry (#1597)", () => {
     }
   });
 
-  it("carries the settings record and the stamp rule, which the barrel does not (#1794)", () => {
+  it("carries the settings record, the stamp rule and the effective-settings channel, which the barrel does not (#1794, #1864)", () => {
     for (const name of TESTING_ONLY_IMPLEMENTATIONS) {
       expect(typeof testing[name], name).toBe("function");
       expect(barrel, name).not.toHaveProperty(name);
@@ -86,6 +90,17 @@ describe("deck-core's testing entry (#1597)", () => {
     expectTypeOf<barrel.ContextSettingsUpdater>().toEqualTypeOf<testing.ContextSettingsUpdater>();
     expectTypeOf<barrel.SettingsWriter>().toEqualTypeOf<(update: barrel.ContextSettingsUpdater) => Promise<boolean>>();
     expectTypeOf<testing.SettingsWriter>().toEqualTypeOf<barrel.SettingsWriter>();
+  });
+
+  it("the barrel exports the effective-settings hook's types, and the channel's reader type is the entry's alone (#1864)", () => {
+    // Types: these lines fail the type gate if a name leaves its entry or changes shape.
+    expectTypeOf<barrel.EffectiveSettingsValues>().toEqualTypeOf<Readonly<Record<string, string | number | boolean>>>();
+    expectTypeOf<barrel.EffectiveSettingsPublishEvent>().not.toBeAny();
+    expectTypeOf<testing.EffectiveSettingsReader>().toEqualTypeOf<
+      (contextId: string) => barrel.EffectiveSettingsValues
+    >();
+    // @ts-expect-error the reader type is on the testing entry only
+    expectTypeOf<barrel.EffectiveSettingsReader>().not.toBeAny();
   });
 
   it("the barrel exports the primitive the adapters build on", () => {

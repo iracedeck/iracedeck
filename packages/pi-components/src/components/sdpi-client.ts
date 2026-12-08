@@ -18,6 +18,19 @@ export interface StreamDeckClientLike {
    * a test double, or a host build without it, may leave it out.
    */
   getConnectionInfo?(): Promise<unknown>;
+  /**
+   * The event sdpi dispatches each inbound `sendToPropertyInspector` frame on,
+   * the whole frame as the argument (its `payload` is what the plugin sent).
+   * Its dispatcher calls the handlers in turn with no try/catch and replays
+   * nothing to a late subscriber. Optional for the same reason as above.
+   */
+  sendToPropertyInspector?: PluginMessageEventLike;
+}
+
+/** The part of sdpi's event manager a listener uses (`subscribe` / `unsubscribe`). */
+export interface PluginMessageEventLike {
+  subscribe(handler: (message: unknown) => void): void;
+  unsubscribe?(handler: (message: unknown) => void): void;
 }
 
 /**

@@ -18,11 +18,13 @@
  * deck-core's own test runs the list against reference adapters kept beside
  * it (`context-event-order-reference-adapters.test-support.ts`) — one that
  * calls handlers at arrival, one that serialises everything, one that fires
- * broadcasts inside the task, one that decides liveness there, and ordered ones
- * that each break one rule of the late appear or the arrival fields — asserting
- * scenario by scenario which reference each fails on, so no scenario can pass
- * vacuously, and against one built on `ContextEventOrder` on which every
- * scenario passes.
+ * broadcasts inside the task, one that decides liveness there, ordered ones
+ * that each break one rule of the late appear or the arrival fields, one that
+ * routes no PI message although its harness says `"routed"`, one that holds a
+ * PI message behind the appear only, and one whose sends reach no PI —
+ * asserting scenario by scenario which reference each fails on, so no scenario
+ * can pass vacuously, and against one built on `ContextEventOrder` on which
+ * every scenario passes.
  *
  * Two rules hold on every host and are checked here: input, a settings change
  * or a step for a context the host never appeared is dropped (no adapter
@@ -39,20 +41,41 @@
  * included) and turns true once a disappear or a re-appear arrives, so a write
  * from an appearance that has ended is never applied to the next one. An
  * adapter puts both through `arrivalEventFields`.
+ *
+ * Since #1864 the suite also holds the Property Inspector channel. A harness
+ * states `piMessages`: `"routed"` when its adapter delivers a PI's
+ * `sendToPlugin` to the action, ordered as the `sendToPlugin` kind (it waits
+ * for an appear or a settings change in flight, never for input, is dropped
+ * for a context that is not live or a payload that is not a plain object, and
+ * its event carries the arrival fields), and a payload a live context sends
+ * through `sendToPropertyInspector` reaches that context's PI once, unchanged,
+ * and no other's, which the harness reports through `piSent`; or `"none"` when
+ * its host has no PI route, which then delivers no PI message at all. Either
+ * way every context's `sendToPropertyInspector` resolves with no PI open. A
+ * `"none"` harness is never asked to emit `sendToPlugin` unless it lists it in
+ * `hostEvents`, and its `piSent` and `showPropertyInspector` are never called.
  */
 import type { ContextHandlerEventKind } from "./context-event-order.js";
 import type {
+  IDeckActionContext,
   IDeckActionHandler,
+  IDeckArrivalFields,
   IDeckDialRotateEvent,
   IDeckEvent,
   IDeckPlatformAdapter,
+  IDeckSendToPluginEvent,
   IDeckTouchTapEvent,
 } from "./types.js";
 
 /** The action UUID the suite registers its handler under; a harness routes this UUID's events. */
 export const CONTEXT_EVENT_ORDER_ACTION_UUID = "com.iracedeck.testing.context-event-order";
 
-/** A host event the harness delivers, named as the handler events are. */
+/**
+ * A host event the harness delivers, named as the handler events are.
+ * `sendToPlugin` is a Property Inspector's message (#1864): the suite emits it
+ * on a harness whose `piMessages` is `"routed"`, and on a `"none"` one only
+ * when its `hostEvents` lists it.
+ */
 export type ContextEventOrderHostEvent = ContextHandlerEventKind;
 
 /** The input host events, in the order the suite drives them. */
@@ -65,7 +88,11 @@ export const CONTEXT_EVENT_ORDER_INPUT_EVENTS: readonly ContextEventOrderHostEve
   "touchTap",
 ];
 
-/** Every host event, for a harness whose host sends them all (Elgato). */
+/**
+ * Every lifecycle and input host event, for a harness whose host sends them
+ * all (Elgato). A PI's `sendToPlugin` is not among them: whether the suite
+ * drives it is the harness's `piMessages`.
+ */
 export const CONTEXT_EVENT_ORDER_HOST_EVENTS: readonly ContextEventOrderHostEvent[] = [
   "willAppear",
   "willDisappear",
@@ -92,6 +119,13 @@ export interface ContextEventOrderPayload {
   readonly ticks?: number;
   /** `dialRotate` only. */
   readonly pressed?: boolean;
+  /**
+   * `sendToPlugin` only: the PI's payload, put on the host frame exactly as
+   * given; the harness fills `{}` when it is absent. Normally a plain object;
+   * the suite also passes an array, a string, a number and `null` to check the
+   * adapter drops them, which is why it is typed `unknown`.
+   */
+  readonly message?: unknown;
 }
 
 /**
@@ -117,16 +151,59 @@ export interface ContextEventOrderHarness {
    * adapter dispatches and no other. Elgato sends them all
    * ({@link CONTEXT_EVENT_ORDER_HOST_EVENTS}); Mirabox has no `dialUp` or
    * `touchTap` host event, since its `dialDown` runs the handler's down and
-   * up. Must include the three lifecycle events and `keyDown`.
+   * up. Must include the three lifecycle events and `keyDown`. A `"none"`
+   * harness whose host does send PI frames may list `sendToPlugin` too, so the
+   * suite shows the adapter drops them; a `"routed"` one need not.
    */
   readonly hostEvents: readonly ContextEventOrderHostEvent[];
+  /**
+   * Whether the adapter routes Property Inspector messages (#1864), stated,
+   * never omitted. `"routed"` holds both directions: a PI's `sendToPlugin` for
+   * a context reaches the action's `onSendToPlugin`, ordered as the
+   * `sendToPlugin` kind, and `emit` delivers one through the host's real
+   * dispatch; and a payload a live context sends through
+   * `sendToPropertyInspector` reaches that context's PI, which
+   * {@link piSent} reports. `"none"`: the host has no PI route, so the adapter
+   * delivers no PI message and its contexts' `sendToPropertyInspector` is a
+   * no-op; the routed scenarios then pass without driving anything.
+   */
+  readonly piMessages: "routed" | "none";
+  /**
+   * The payloads the fake host has delivered to `context`'s Property
+   * Inspector so far, in delivery order (#1864): what left the adapter
+   * through the host's real outbound path, read where the harness can see it,
+   * such as the fake SDK's `ui.sendToPropertyInspector` record on Elgato (the
+   * context the SDK's `ui.action` named at the send) or the
+   * `sendToPropertyInspector` frames a WebSocket host's client wrote for that
+   * context. A payload the adapter still holds, or dropped, is not in it. Each
+   * entry is the payload as the PI would see it; the suite compares by JSON,
+   * so a wire copy is fine.
+   *
+   * Required on every harness, so delivery is stated, never omitted; only
+   * consulted when `piMessages` is `"routed"`, so a `"none"` harness may
+   * return `[]`.
+   */
+  piSent(context: string): readonly unknown[];
+  /**
+   * The host shows `context`'s Property Inspector, as when the user selects
+   * its key (#1864): the fake SDK's `propertyInspectorDidAppear` on Elgato,
+   * whose SDK addresses only the PI it saw appear, so a payload sent before
+   * that is held until now. A no-op on a WebSocket host, whose frame goes out
+   * at the send whether or not a PI is open. Synchronous or not; the suite
+   * settles after it either way.
+   *
+   * Required on every harness, like {@link piSent}; only called when
+   * `piMessages` is `"routed"`, so a `"none"` harness may make it a no-op.
+   */
+  showPropertyInspector(context: string): void | Promise<void>;
   /**
    * Deliver one host event for `context` **synchronously**, through the
    * adapter's real dispatch — a fake SDK emitting to the registered
    * `BridgeAction` on Elgato, the client's routed action event on a WebSocket
    * host — exactly as the host would, and return without awaiting what the
    * dispatch started. The event is for {@link CONTEXT_EVENT_ORDER_ACTION_UUID}.
-   * Only called with an event in `hostEvents`.
+   * Only called with an event in `hostEvents`, or with `sendToPlugin` when
+   * `piMessages` is `"routed"`.
    */
   emit(event: ContextEventOrderHostEvent, context: string, payload?: ContextEventOrderPayload): void;
 }
@@ -169,6 +246,10 @@ interface Recording {
   readonly subscriptions: Set<string>;
   /** The settings each `onDidReceiveSettings` call carried, in call order. */
   readonly settingsReceived: unknown[];
+  /** The message each `onSendToPlugin` call carried, in call order (#1864). */
+  readonly messagesReceived: unknown[];
+  /** The context handle each handler call carried, in call order. */
+  readonly actions: Array<{ readonly kind: ContextHandlerEventKind; readonly action: IDeckActionContext }>;
   readonly handler: IDeckActionHandler;
 }
 
@@ -183,9 +264,12 @@ function record(gates: Partial<Record<ContextHandlerEventKind, Gate>> = {}): Rec
   const calls: string[] = [];
   const subscriptions = new Set<string>();
   const settingsReceived: unknown[] = [];
+  const messagesReceived: unknown[] = [];
+  const actions: Recording["actions"] = [];
 
   const step = async (event: ContextHandlerEventKind, ev: IDeckEvent<unknown>): Promise<void> => {
     calls.push(event);
+    actions.push({ kind: event, action: ev.action });
 
     if (event === "didReceiveSettings") settingsReceived.push(ev.payload.settings);
 
@@ -210,9 +294,20 @@ function record(gates: Partial<Record<ContextHandlerEventKind, Gate>> = {}): Rec
     onDialUp: (ev) => step("dialUp", ev),
     onDialRotate: (ev: IDeckDialRotateEvent<unknown>) => step("dialRotate", ev),
     onTouchTap: (ev: IDeckTouchTapEvent<unknown>) => step("touchTap", ev),
+    onSendToPlugin: async (ev: IDeckSendToPluginEvent) => {
+      calls.push("sendToPlugin");
+      actions.push({ kind: "sendToPlugin", action: ev.action });
+      messagesReceived.push(ev.message);
+
+      const open = gates.sendToPlugin;
+
+      if (open) await open.promise;
+
+      calls.push("sendToPlugin:done");
+    },
   };
 
-  return { calls, subscriptions, settingsReceived, handler };
+  return { calls, subscriptions, settingsReceived, messagesReceived, actions, handler };
 }
 
 function same(actual: readonly string[], expected: readonly string[]): boolean {
@@ -611,11 +706,14 @@ function expectFired(rule: string, when: string, fired: Fired, expected: Fired):
   expectCount(rule, `the dial-rotate broadcast ${when}`, fired.dialRotate, expected.dialRotate);
 }
 
+/** What the token scenarios keep of an event: its context handle and its arrival fields. */
+type TokenEvent = IDeckArrivalFields & { readonly action: IDeckActionContext };
+
 /**
  * Throws unless `ev` carries an `isSuperseded` that answers `expected` now.
  * `what` names the event and the moment, for the message.
  */
-function expectSuperseded(rule: string, what: string, ev: IDeckEvent<unknown> | undefined, expected: boolean): void {
+function expectSuperseded(rule: string, what: string, ev: TokenEvent | undefined, expected: boolean): void {
   if (ev === undefined) {
     throw new Error(`${rule}: ${what} never reached the handler (delivery check before a token check)`);
   }
@@ -640,12 +738,12 @@ const arrivalTokenOnEveryEvent: ContextEventOrderScenario = {
     const rule = "every event carries its arrival's isSuperseded (#1761)";
     // Swapped per phase, and read when a call starts, as in the input-kind scenario.
     const gates: Partial<Record<ContextHandlerEventKind, Gate>> = {};
-    const seen = new Map<string, IDeckEvent<unknown>>();
-    const all: Array<{ readonly kind: ContextHandlerEventKind; readonly ev: IDeckEvent<unknown> }> = [];
-    const last = (context: string, kind: ContextHandlerEventKind): IDeckEvent<unknown> | undefined =>
+    const seen = new Map<string, TokenEvent>();
+    const all: Array<{ readonly kind: ContextHandlerEventKind; readonly ev: TokenEvent }> = [];
+    const last = (context: string, kind: ContextHandlerEventKind): TokenEvent | undefined =>
       seen.get(`${context}:${kind}`);
 
-    const step = async (kind: ContextHandlerEventKind, ev: IDeckEvent<unknown>): Promise<void> => {
+    const step = async (kind: ContextHandlerEventKind, ev: TokenEvent): Promise<void> => {
       seen.set(`${ev.action.id}:${kind}`, ev);
       all.push({ kind, ev });
 
@@ -664,6 +762,7 @@ const arrivalTokenOnEveryEvent: ContextEventOrderScenario = {
       onDialUp: (ev) => step("dialUp", ev),
       onDialRotate: (ev: IDeckDialRotateEvent<unknown>) => step("dialRotate", ev),
       onTouchTap: (ev: IDeckTouchTapEvent<unknown>) => step("touchTap", ev),
+      onSendToPlugin: (ev) => step("sendToPlugin", ev),
     };
     const clearGates = (): void => {
       for (const key of Object.keys(gates) as ContextHandlerEventKind[]) delete gates[key];
@@ -779,6 +878,39 @@ const arrivalTokenOnEveryEvent: ContextEventOrderScenario = {
       await settle();
     }
 
+    // A PI message (#1864), on a host that routes them, with the truth table of input.
+    if (harness.piMessages === "routed") {
+      const context = "ctx-token-sendToPlugin";
+      const message = gate();
+
+      clearGates();
+      emit("willAppear", context);
+      await settle();
+
+      gates.sendToPlugin = message;
+      emit("sendToPlugin", context, { message: { probe: "arrival-token" } });
+      await settle();
+
+      // Whether one arrives at all is the PI scenarios' check, whose delivery probe carries no `event`
+      // either; this one checks the token of one that did.
+      if (last(context, "sendToPlugin") !== undefined) {
+        expectSuperseded(rule, "the sendToPlugin while it runs alone", last(context, "sendToPlugin"), false);
+
+        emit("didReceiveSettings", context);
+        await settle();
+
+        expectSuperseded(
+          rule,
+          "the sendToPlugin after a didReceiveSettings arrived",
+          last(context, "sendToPlugin"),
+          true,
+        );
+      }
+
+      message.open();
+      await settle();
+    }
+
     // And every other event the adapter built on the way: a release a host
     // event makes alongside its press (Mirabox's knob) included.
     for (const { kind, ev } of all) {
@@ -793,12 +925,7 @@ const arrivalTokenOnEveryEvent: ContextEventOrderScenario = {
  * Throws unless `ev` carries a `hasAppearanceEnded` that answers `expected`
  * now (#1824). `what` names the event and the moment, for the message.
  */
-function expectAppearanceEnded(
-  rule: string,
-  what: string,
-  ev: IDeckEvent<unknown> | undefined,
-  expected: boolean,
-): void {
+function expectAppearanceEnded(rule: string, what: string, ev: TokenEvent | undefined, expected: boolean): void {
   if (ev === undefined) {
     throw new Error(`${rule}: ${what} never reached the handler (delivery check before a token check)`);
   }
@@ -824,12 +951,12 @@ const appearanceTokenOnEveryEvent: ContextEventOrderScenario = {
       "every event carries its arrival's hasAppearanceEnded, and only a disappear or an appear ends it (#1824)";
     // Swapped per phase, and read when a call starts, as in the arrival-token scenario.
     const gates: Partial<Record<ContextHandlerEventKind, Gate>> = {};
-    const seen = new Map<string, IDeckEvent<unknown>>();
-    const all: Array<{ readonly kind: ContextHandlerEventKind; readonly ev: IDeckEvent<unknown> }> = [];
-    const last = (context: string, kind: ContextHandlerEventKind): IDeckEvent<unknown> | undefined =>
+    const seen = new Map<string, TokenEvent>();
+    const all: Array<{ readonly kind: ContextHandlerEventKind; readonly ev: TokenEvent }> = [];
+    const last = (context: string, kind: ContextHandlerEventKind): TokenEvent | undefined =>
       seen.get(`${context}:${kind}`);
 
-    const step = async (kind: ContextHandlerEventKind, ev: IDeckEvent<unknown>): Promise<void> => {
+    const step = async (kind: ContextHandlerEventKind, ev: TokenEvent): Promise<void> => {
       seen.set(`${ev.action.id}:${kind}`, ev);
       all.push({ kind, ev });
 
@@ -848,6 +975,7 @@ const appearanceTokenOnEveryEvent: ContextEventOrderScenario = {
       onDialUp: (ev) => step("dialUp", ev),
       onDialRotate: (ev: IDeckDialRotateEvent<unknown>) => step("dialRotate", ev),
       onTouchTap: (ev: IDeckTouchTapEvent<unknown>) => step("touchTap", ev),
+      onSendToPlugin: (ev) => step("sendToPlugin", ev),
     };
     const clearGates = (): void => {
       for (const key of Object.keys(gates) as ContextHandlerEventKind[]) delete gates[key];
@@ -979,6 +1107,49 @@ const appearanceTokenOnEveryEvent: ContextEventOrderScenario = {
       await settle();
     }
 
+    // A PI message (#1864), on a host that routes them, with the truth table of input.
+    if (harness.piMessages === "routed") {
+      const context = "ctx-appearance-sendToPlugin";
+      const message = gate();
+
+      clearGates();
+      emit("willAppear", context);
+      await settle();
+
+      gates.sendToPlugin = message;
+      emit("sendToPlugin", context, { message: { probe: "appearance-token" } });
+      await settle();
+
+      // Whether one arrives at all is the PI scenarios' check, whose delivery probe carries no `event`
+      // either; this one checks the token of one that did.
+      if (last(context, "sendToPlugin") !== undefined) {
+        expectAppearanceEnded(rule, "the sendToPlugin while it runs alone", last(context, "sendToPlugin"), false);
+
+        emit("didReceiveSettings", context);
+        await settle();
+
+        expectAppearanceEnded(
+          rule,
+          "the sendToPlugin after a didReceiveSettings arrived",
+          last(context, "sendToPlugin"),
+          false,
+        );
+
+        emit("willDisappear", context);
+        await settle();
+
+        expectAppearanceEnded(
+          rule,
+          "the sendToPlugin after a willDisappear arrived",
+          last(context, "sendToPlugin"),
+          true,
+        );
+      }
+
+      message.open();
+      await settle();
+    }
+
     // And every other event the adapter built on the way: a release a host
     // event makes alongside its press (Mirabox's knob) included.
     for (const { kind, ev } of all) {
@@ -1100,6 +1271,532 @@ const disappearArrivalStopsBroadcasts: ContextEventOrderScenario = {
   },
 };
 
+/** A PI message the suite sends, distinct per call so a delivery check can tell its own apart. */
+function probe(label: string): Record<string, unknown> {
+  return { event: "contextEventOrderProbe", label };
+}
+
+/**
+ * `value` as JSON with every object's keys sorted and array order kept, so a
+ * host that rebuilds a payload with its members in another order is still
+ * delivering the same payload, while a changed value, a dropped or added
+ * member, or a reordered array is not.
+ */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, member: unknown) =>
+    member !== null && typeof member === "object" && !Array.isArray(member)
+      ? Object.fromEntries(Object.entries(member).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : member,
+  );
+}
+
+/**
+ * Deliver one PI message to `context` and check it reached the handler,
+ * settled, carrying the payload given: the delivery check before a PI drop
+ * check, and before an ordering check that would otherwise pass on a harness
+ * whose `emit("sendToPlugin")` reaches nothing. Appears the context first when
+ * `appear` is set.
+ */
+async function provePiDelivery(
+  harness: ContextEventOrderHarness,
+  recording: Recording,
+  context: string,
+  { appear }: { readonly appear: boolean },
+): Promise<void> {
+  if (appear) {
+    harness.emit("willAppear", context);
+    await settle();
+  }
+
+  // No `event` member: a routed host delivers any plain object, so one that
+  // filters on the request event's shape fails here rather than skipping the
+  // token checks, whose probes carry none either.
+  const message = { probe: `delivery-${context}-${recording.messagesReceived.length}` };
+  // Taken before the emit, so an adapter that changes the object in place and hands it on is caught.
+  const sentJson = canonical(message);
+  const from = recording.calls.length;
+
+  harness.emit("sendToPlugin", context, { message });
+  await settle();
+
+  const rule = 'a PI message reaches onSendToPlugin on a "routed" harness (delivery check before a PI check)';
+
+  expectCalls(rule, recording.calls.slice(from), ["sendToPlugin", "sendToPlugin:done"]);
+
+  const received = recording.messagesReceived.at(-1);
+
+  if (canonical(received) !== sentJson) {
+    throw new Error(`${rule}: expected the message ${sentJson} but saw ${JSON.stringify(received)}`);
+  }
+
+  const receivedBy = recording.actions.findLast((entry) => entry.kind === "sendToPlugin")?.action.id;
+
+  if (receivedBy !== context) {
+    throw new Error(`${rule}: the message emitted for ${context} reached the handler as ${String(receivedBy)}'s`);
+  }
+}
+
+const piMessagesOrdered: ContextEventOrderScenario = {
+  name: "a PI message waits for an appear or a settings change in flight, never for input, and input never waits for it (routed hosts)",
+  async run(harness) {
+    if (harness.piMessages !== "routed") return;
+
+    const { emit } = harness;
+    const gates: Partial<Record<ContextHandlerEventKind, Gate>> = {};
+    const recording = record(gates);
+    const { calls } = recording;
+    const rule =
+      "a PI message (sendToPlugin) waits for every earlier appear, settings change and disappear of its context, never for input, and input never waits for it (#1864)";
+
+    harness.adapter.registerAction(CONTEXT_EVENT_ORDER_ACTION_UUID, recording.handler);
+
+    await provePiDelivery(harness, recording, "ctx-delivery", { appear: true });
+
+    // A request arriving while the appear still runs is answered after it.
+    const appear = gate();
+    let from = calls.length;
+
+    gates.willAppear = appear;
+    emit("willAppear", "ctx-1");
+    emit("sendToPlugin", "ctx-1", { message: probe("behind-appear") });
+    await settle();
+
+    expectCalls(rule, calls.slice(from), ["willAppear"]);
+
+    appear.open();
+    await settle();
+
+    expectCalls(rule, calls.slice(from), ["willAppear", "willAppear:done", "sendToPlugin", "sendToPlugin:done"]);
+
+    // A press in flight: the PI message runs at once.
+    const press = gate();
+
+    delete gates.willAppear;
+    gates.keyDown = press;
+    from = calls.length;
+    emit("keyDown", "ctx-1");
+    await settle();
+    emit("sendToPlugin", "ctx-1", { message: probe("beside-press") });
+    await settle();
+
+    expectCalls(rule, calls.slice(from), ["keyDown", "sendToPlugin", "sendToPlugin:done"]);
+
+    press.open();
+    await settle();
+
+    expectCalls(rule, calls.slice(from), ["keyDown", "sendToPlugin", "sendToPlugin:done", "keyDown:done"]);
+
+    // A settings change in flight: a request arriving meanwhile is answered
+    // after it, from the settings it applied, and a press arriving once the
+    // message runs still does not wait for it.
+    const settings = gate();
+    const answering = gate();
+
+    delete gates.keyDown;
+    gates.didReceiveSettings = settings;
+    gates.sendToPlugin = answering;
+    from = calls.length;
+    emit("didReceiveSettings", "ctx-1");
+    emit("sendToPlugin", "ctx-1", { message: probe("behind-settings") });
+    await settle();
+
+    expectCalls(rule, calls.slice(from), ["didReceiveSettings"]);
+
+    settings.open();
+    await settle();
+
+    expectCalls(rule, calls.slice(from), ["didReceiveSettings", "didReceiveSettings:done", "sendToPlugin"]);
+
+    emit("keyDown", "ctx-1");
+    await settle();
+
+    expectCalls(rule, calls.slice(from), [
+      "didReceiveSettings",
+      "didReceiveSettings:done",
+      "sendToPlugin",
+      "keyDown",
+      "keyDown:done",
+    ]);
+
+    answering.open();
+    await settle();
+
+    expectCalls(rule, calls.slice(from), [
+      "didReceiveSettings",
+      "didReceiveSettings:done",
+      "sendToPlugin",
+      "keyDown",
+      "keyDown:done",
+      "sendToPlugin:done",
+    ]);
+
+    // A PI message in flight: a press runs at once, and a disappear waits for the message.
+    const message = gate();
+
+    delete gates.didReceiveSettings;
+    gates.sendToPlugin = message;
+    from = calls.length;
+    emit("sendToPlugin", "ctx-1", { message: probe("held") });
+    await settle();
+    emit("keyDown", "ctx-1");
+    emit("willDisappear", "ctx-1");
+    await settle();
+
+    expectCalls(rule, calls.slice(from), ["sendToPlugin", "keyDown", "keyDown:done"]);
+
+    message.open();
+    await settle();
+
+    expectCalls(rule, calls.slice(from), [
+      "sendToPlugin",
+      "keyDown",
+      "keyDown:done",
+      "sendToPlugin:done",
+      "willDisappear",
+      "willDisappear:done",
+    ]);
+  },
+};
+
+const piMessagesDroppedWhenNotLive: ContextEventOrderScenario = {
+  name: "a PI message for a context that is not live, or whose payload is not a plain object, is dropped (routed hosts)",
+  async run(harness) {
+    if (harness.piMessages !== "routed") return;
+
+    const gates: Partial<Record<ContextHandlerEventKind, Gate>> = {};
+    const recording = record(gates);
+    const { calls } = recording;
+    const rule = "a PI message reaches onSendToPlugin only for a live context and a plain-object payload (#1864)";
+    const expectDropped = async (what: string, context: string, message: unknown): Promise<void> => {
+      const from = calls.length;
+
+      harness.emit("sendToPlugin", context, { message });
+      await settle();
+
+      expectCalls(`${rule}: ${what}`, calls.slice(from), []);
+    };
+
+    harness.adapter.registerAction(CONTEXT_EVENT_ORDER_ACTION_UUID, recording.handler);
+
+    // Never appeared.
+    await provePiDelivery(harness, recording, "ctx-live", { appear: true });
+    await expectDropped("for a context the host never appeared", "ctx-never", probe("never-appeared"));
+
+    // Disappeared.
+    await provePiDelivery(harness, recording, "ctx-gone", { appear: true });
+    harness.emit("willDisappear", "ctx-gone");
+    await settle();
+    await expectDropped("for a context whose willDisappear has arrived", "ctx-gone", probe("disappeared"));
+
+    // Disappearing: the willDisappear has arrived but its teardown has not run, held behind a
+    // settings change still in flight. Liveness ends at the arrival, so the message is dropped then.
+    await provePiDelivery(harness, recording, "ctx-closing", { appear: true });
+
+    const settling = gate();
+
+    gates.didReceiveSettings = settling;
+    harness.emit("didReceiveSettings", "ctx-closing");
+    await settle();
+    harness.emit("willDisappear", "ctx-closing");
+    await settle();
+
+    const from = calls.length;
+
+    harness.emit("sendToPlugin", "ctx-closing", { message: probe("disappearing") });
+    await settle();
+    settling.open();
+    await settle();
+    delete gates.didReceiveSettings;
+
+    expectCalls(
+      `${rule}: for a context whose willDisappear has arrived while its teardown waits behind a settings change`,
+      calls.slice(from),
+      ["didReceiveSettings:done", "willDisappear", "willDisappear:done"],
+    );
+
+    // A payload that is not a plain object, on a live context.
+    for (const payload of [["openSettings"], "openSettings", 42, null]) {
+      await provePiDelivery(harness, recording, "ctx-live", { appear: false });
+      await expectDropped(`with the payload ${JSON.stringify(payload)}`, "ctx-live", payload);
+    }
+  },
+};
+
+/** Where a send stands after the suite's settle. */
+type SendOutcome =
+  | { readonly state: "pending" }
+  | { readonly state: "resolved" }
+  | { readonly state: "rejected"; readonly error: unknown };
+
+/**
+ * Throws unless `action.sendToPropertyInspector` resolves within the suite's
+ * settle, without a synchronous throw or a rejection. `what` names the
+ * context handle, for the message.
+ */
+async function expectSendResolves(rule: string, what: string, action: IDeckActionContext | undefined): Promise<void> {
+  if (action === undefined) {
+    throw new Error(`${rule}: ${what} never reached the handler (delivery check before a send check)`);
+  }
+
+  if (typeof action.sendToPropertyInspector !== "function") {
+    throw new Error(`${rule}: ${what} has no sendToPropertyInspector; every context an adapter builds needs one`);
+  }
+
+  let outcome: SendOutcome = { state: "pending" };
+
+  try {
+    action.sendToPropertyInspector({ event: "contextEventOrderProbe", what }).then(
+      () => {
+        outcome = { state: "resolved" };
+      },
+      (error: unknown) => {
+        outcome = { state: "rejected", error };
+      },
+    );
+  } catch (error) {
+    throw new Error(`${rule}: ${what}'s sendToPropertyInspector threw (${String(error)}); it must resolve`, {
+      cause: error,
+    });
+  }
+
+  await settle();
+
+  // Set by the callbacks above, which the compiler's narrowing cannot see.
+  const settled = outcome as SendOutcome;
+
+  if (settled.state === "rejected") {
+    throw new Error(`${rule}: ${what}'s sendToPropertyInspector rejected (${String(settled.error)}); it must resolve`);
+  }
+
+  if (settled.state === "pending") {
+    throw new Error(
+      `${rule}: ${what}'s sendToPropertyInspector did not resolve; with no PI open it must still resolve`,
+    );
+  }
+}
+
+const piSendResolves: ContextEventOrderScenario = {
+  name: "a context's sendToPropertyInspector resolves with no PI open, and a host with no PI route delivers no PI message",
+  async run(harness) {
+    const recording = record();
+    const { calls, actions } = recording;
+    const rule = "sendToPropertyInspector resolves and never throws, whatever the host does with it (#1864)";
+    const actionOf = (kind: ContextHandlerEventKind, context: string): IDeckActionContext | undefined =>
+      actions.findLast((entry) => entry.kind === kind && entry.action.id === context)?.action;
+
+    harness.adapter.registerAction(CONTEXT_EVENT_ORDER_ACTION_UUID, recording.handler);
+
+    harness.emit("willAppear", "ctx-1");
+    await settle();
+
+    await expectSendResolves(rule, "the willAppear's context", actionOf("willAppear", "ctx-1"));
+
+    if (harness.piMessages === "routed") {
+      harness.emit("sendToPlugin", "ctx-1", { message: probe("send") });
+      await settle();
+
+      // Whether it arrives at all is the PI scenarios' check; the handle of one that did must send too.
+      const fromMessage = actionOf("sendToPlugin", "ctx-1");
+
+      if (fromMessage !== undefined) await expectSendResolves(rule, "the sendToPlugin's context", fromMessage);
+    }
+
+    harness.emit("willDisappear", "ctx-1");
+    await settle();
+
+    await expectSendResolves(rule, "the willDisappear's context", actionOf("willDisappear", "ctx-1"));
+
+    if (harness.piMessages !== "none") return;
+
+    // No PI route: every host event the harness lists reaches the handler, never as a PI message.
+    const noRoute = 'a "none" harness delivers no PI message, whatever host event it emits (#1864)';
+
+    for (const kind of supportedInputs(harness)) {
+      const context = `ctx-none-${kind}`;
+
+      harness.emit("willAppear", context, { controller: controllerFor(kind) });
+      await settle();
+      emitInput(harness, kind, context);
+      harness.emit("didReceiveSettings", context);
+      harness.emit("willDisappear", context);
+      await settle();
+    }
+
+    if (harness.hostEvents.includes("sendToPlugin")) {
+      harness.emit("willAppear", "ctx-none-pi");
+      await settle();
+
+      for (const message of [probe("no-route"), {}, ["openSettings"], "openSettings", null]) {
+        harness.emit("sendToPlugin", "ctx-none-pi", { message });
+      }
+
+      await settle();
+      harness.emit("willDisappear", "ctx-none-pi");
+      await settle();
+    }
+
+    if (calls.includes("sendToPlugin")) {
+      throw new Error(`${noRoute}: onSendToPlugin was called with ${JSON.stringify(recording.messagesReceived)}`);
+    }
+  },
+};
+
+/** How a delivery check orders the send and the PI's appearance. */
+type ShowOrder = "send, then show" | "show, then send";
+
+/**
+ * Send `payload` through `action` (the handle `context`'s handler was given),
+ * in `order` with `harness.showPropertyInspector(context)`, settled, and throw
+ * unless `harness.piSent(context)` then holds it exactly once, unchanged, and
+ * the caller's object is unchanged too. Never awaits the send itself, so a send
+ * that never settles fails here rather than hanging the suite; whether the send
+ * resolves is `piSendResolves`' check.
+ */
+async function expectDeliveredOnce(
+  harness: ContextEventOrderHarness,
+  rule: string,
+  context: string,
+  what: string,
+  action: IDeckActionContext | undefined,
+  payload: Record<string, unknown>,
+  order: ShowOrder,
+): Promise<void> {
+  if (action === undefined) {
+    throw new Error(`${rule}: ${what} never reached the handler (delivery check before a PI send check)`);
+  }
+
+  const json = canonical(payload);
+  let outcome: SendOutcome = { state: "pending" };
+  const send = (): void => {
+    try {
+      action.sendToPropertyInspector(payload).then(
+        () => {
+          outcome = { state: "resolved" };
+        },
+        (error: unknown) => {
+          outcome = { state: "rejected", error };
+        },
+      );
+    } catch (error) {
+      throw new Error(`${rule}: ${what}'s sendToPropertyInspector threw (${String(error)})`, { cause: error });
+    }
+  };
+
+  if (order === "show, then send") {
+    await harness.showPropertyInspector(context);
+    await settle();
+    send();
+    await settle();
+  } else {
+    send();
+    await settle();
+    await harness.showPropertyInspector(context);
+    await settle();
+  }
+
+  const sent = harness.piSent(context);
+  const copies = sent.filter((entry) => canonical(entry) === json).length;
+
+  if (copies !== 1) {
+    throw new Error(
+      `${rule}: ${json}, sent through ${what} (${order}), reached ${context}'s PI ${copies} time(s), expected once; piSent("${context}") is ${JSON.stringify(sent)}`,
+    );
+  }
+
+  if (canonical(payload) !== json) {
+    throw new Error(
+      `${rule}: the adapter changed the payload it was handed, from ${json} to ${JSON.stringify(payload)}`,
+    );
+  }
+
+  // Set by the callbacks above, which the compiler's narrowing cannot see. Read once the PI has been shown, so
+  // a send a host settles only then is not taken for a hung one.
+  const settled = outcome as SendOutcome;
+
+  if (settled.state !== "resolved") {
+    throw new Error(
+      `${rule}: ${json}, sent through ${what} (${order}), was delivered but its sendToPropertyInspector ${settled.state === "rejected" ? `rejected (${String(settled.error)})` : "did not resolve"}; it must resolve`,
+    );
+  }
+}
+
+const piSendDelivers: ContextEventOrderScenario = {
+  name: "a payload a live context sends to its Property Inspector reaches that PI once, unchanged, and no other context's (routed hosts)",
+  async run(harness) {
+    if (harness.piMessages !== "routed") return;
+
+    const recording = record();
+    const { actions } = recording;
+    const rule =
+      "a live context's sendToPropertyInspector delivers to that context's PI, once and unchanged, whether the PI is shown before or after the send, and never to another context's PI (#1864)";
+    const actionOf = (kind: ContextHandlerEventKind, context: string): IDeckActionContext | undefined =>
+      actions.findLast((entry) => entry.kind === kind && entry.action.id === context)?.action;
+    const sentBy = new Map<string, string[]>([
+      ["ctx-1", []],
+      ["ctx-2", []],
+    ]);
+    const deliver = async (
+      context: "ctx-1" | "ctx-2",
+      what: string,
+      action: IDeckActionContext | undefined,
+      label: string,
+      order: ShowOrder,
+    ): Promise<void> => {
+      const payload = probe(label);
+
+      await expectDeliveredOnce(harness, rule, context, what, action, payload, order);
+      sentBy.get(context)?.push(canonical(payload));
+    };
+
+    harness.adapter.registerAction(CONTEXT_EVENT_ORDER_ACTION_UUID, recording.handler);
+    harness.emit("willAppear", "ctx-1");
+    harness.emit("willAppear", "ctx-2");
+    await settle();
+
+    // Sent while no PI is shown: a host that holds a payload until its PI appears (Elgato) delivers it then.
+    await deliver("ctx-1", "ctx-1's willAppear handle", actionOf("willAppear", "ctx-1"), "held", "send, then show");
+    // Sent while that PI is shown.
+    await deliver("ctx-1", "ctx-1's willAppear handle", actionOf("willAppear", "ctx-1"), "shown", "show, then send");
+    // Sent for another context while ctx-1's PI is the one shown: it must not land there.
+    await deliver("ctx-2", "ctx-2's willAppear handle", actionOf("willAppear", "ctx-2"), "other", "send, then show");
+
+    // The handle an action answers a PI's request through: a "routed" harness must route the
+    // message to its own context's handler, and that handle must deliver too.
+    harness.emit("sendToPlugin", "ctx-1", { message: probe("request") });
+    await settle();
+
+    await deliver(
+      "ctx-1",
+      "ctx-1's sendToPlugin handle",
+      actionOf("sendToPlugin", "ctx-1"),
+      "answer",
+      "send, then show",
+    );
+
+    // After the last send and show, each PI holds exactly its own payloads, each once: no extra or
+    // altered copy, no late duplicate, and none of the other context's.
+    for (const [context, other] of [
+      ["ctx-1", "ctx-2"],
+      ["ctx-2", "ctx-1"],
+    ] as const) {
+      const own = sentBy.get(context) ?? [];
+      const theirs = sentBy.get(other) ?? [];
+      const received = harness.piSent(context).map((entry) => canonical(entry));
+      const strays = received.filter((entry) => theirs.includes(entry));
+
+      if (strays.length > 0) {
+        throw new Error(`${rule}: ${other}'s payloads [${strays.join(",")}] reached ${context}'s PI too`);
+      }
+
+      if (JSON.stringify([...received].sort()) !== JSON.stringify([...own].sort())) {
+        throw new Error(
+          `${rule}: ${context}'s PI received [${received.join(", ")}], expected exactly its own payloads [${own.join(", ")}], each once`,
+        );
+      }
+    }
+  },
+};
+
 /**
  * The contract suite, in the order the spec lists its rules, then the checks
  * the review added. Run each against a fresh harness; every scenario throws on
@@ -1120,4 +1817,8 @@ export const CONTEXT_EVENT_ORDER_SCENARIOS: readonly ContextEventOrderScenario[]
   lateAppearForLiveContext,
   arrivalTokenOnEveryEvent,
   appearanceTokenOnEveryEvent,
+  piMessagesOrdered,
+  piMessagesDroppedWhenNotLive,
+  piSendResolves,
+  piSendDelivers,
 ];

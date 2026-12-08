@@ -41,6 +41,7 @@ function fakeAction(id: string, setSettings = vi.fn<SetSettings>(async () => und
     setTriggerDescription: async () => undefined,
     dialCanvas: () => null,
     setDialCanvas: async () => undefined,
+    sendToPropertyInspector: async () => undefined,
   };
 
   return { action, setSettings };

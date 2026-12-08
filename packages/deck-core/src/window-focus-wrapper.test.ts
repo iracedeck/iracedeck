@@ -12,6 +12,7 @@ import type {
   IDeckActionHandler,
   IDeckDialRotateEvent,
   IDeckEvent,
+  IDeckSendToPluginEvent,
   IDeckTouchTapEvent,
   PressShape,
 } from "./types.js";
@@ -559,8 +560,15 @@ describe("withWindowFocus (issue #1654)", () => {
         async onTouchTap(): Promise<void> {
           seen.push(`onTouchTap:${this.name}`);
         }
+        async onSendToPlugin(e: IDeckSendToPluginEvent): Promise<void> {
+          seen.push(`onSendToPlugin:${this.name}:${e === piEvent}`);
+        }
       }
 
+      const piEvent: IDeckSendToPluginEvent = {
+        action: context("ctx-1"),
+        message: { event: "effectiveSettingsRequest" },
+      };
       const wrapped = withWindowFocus(new Action());
 
       expect(wrapped.keyPressShape!(event)).toBe(shape);
@@ -575,6 +583,7 @@ describe("withWindowFocus (issue #1654)", () => {
       await wrapped.onDialUp!(event);
       await wrapped.onDialRotate!(rotateEv("focus"));
       await wrapped.onTouchTap!(touchEv("focus"));
+      await wrapped.onSendToPlugin!(piEvent);
 
       expect(seen).toEqual([
         "keyPressShape:the-action:true",
@@ -589,6 +598,7 @@ describe("withWindowFocus (issue #1654)", () => {
         "onDialUp:the-action:true",
         "onDialRotate:the-action",
         "onTouchTap:the-action",
+        "onSendToPlugin:the-action:true",
       ]);
     });
 
@@ -609,6 +619,7 @@ describe("withWindowFocus (issue #1654)", () => {
           "onDialUp",
           "onDialRotate",
           "onTouchTap",
+          "onSendToPlugin",
         ].sort(),
       );
 
@@ -634,6 +645,32 @@ describe("withWindowFocus (issue #1654)", () => {
       await wrapped.onKeyDown!(ev("no-focus"));
 
       expect(scopes).toEqual([undefined, undefined, undefined, "no-focus"]);
+    });
+
+    // Under `always`, where any press would focus first: a PI message is no press.
+    it("runs a Property Inspector message (#1864) outside any scope, focusing nothing", async () => {
+      arrange();
+      const scopes: unknown[] = [];
+      const wrapped = withWindowFocus<unknown>({
+        onSendToPlugin: async () => {
+          scopes.push(getWindowFocusScope());
+          log.push("handler:onSendToPlugin");
+        },
+      });
+
+      await wrapped.onSendToPlugin!({ action: context("ctx-1"), message: { event: "effectiveSettingsRequest" } });
+
+      expect(scopes).toEqual([undefined]);
+      expect(log).toEqual(["handler:onSendToPlugin"]);
+    });
+
+    it("passes a Property Inspector message's rejection through unchanged", async () => {
+      arrange();
+      const failure = new Error("pi handler failed");
+      const wrapped = withWindowFocus<unknown>({ onSendToPlugin: () => Promise.reject(failure) });
+
+      await expect(wrapped.onSendToPlugin!({ action: context("ctx-1"), message: {} })).rejects.toBe(failure);
+      expect(log).toEqual([]);
     });
   });
 

@@ -468,6 +468,7 @@ function createSdMock() {
     // The settings window names a device explicitly; its type is looked up here (#992).
     devices: { getDeviceById: vi.fn((id: string) => (id === "dev-xl" ? { type: 2 } : undefined)) },
     ui: {
+      onDidAppear: vi.fn(),
       onSendToPlugin: vi.fn((listener: (ev: unknown) => void) => {
         sendToPluginListener = listener;
       }),
@@ -682,7 +683,7 @@ describe("ElgatoPlatformAdapter global settings read (#1208)", () => {
         getGlobalSettings: vi.fn(read),
         setGlobalSettings: vi.fn(),
       },
-      ui: { onSendToPlugin: vi.fn() },
+      ui: { onDidAppear: vi.fn(), onSendToPlugin: vi.fn() },
     };
 
     return {
@@ -775,7 +776,7 @@ describe("Elgato fresh-install migration through the SDK 3.0 read path (#1208)",
         getGlobalSettings: vi.fn(() => Promise.resolve({ ...hostSettings })),
         setGlobalSettings: vi.fn(),
       },
-      ui: { onSendToPlugin: vi.fn() },
+      ui: { onDidAppear: vi.fn(), onSendToPlugin: vi.fn() },
     };
     const adapter = new ElgatoPlatformAdapter(sd as unknown as typeof StreamDeck);
     const info = vi.fn();
@@ -830,7 +831,7 @@ function createSdkModel() {
       getGlobalSettings: vi.fn(() => new Promise<unknown>((resolve) => pending.push(resolve))),
       setGlobalSettings: vi.fn(),
     },
-    ui: { onSendToPlugin: vi.fn() },
+    ui: { onDidAppear: vi.fn(), onSendToPlugin: vi.fn() },
   };
 
   function frame(settings: unknown, hasRequestId: boolean): void {

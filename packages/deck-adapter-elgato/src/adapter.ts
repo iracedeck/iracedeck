@@ -14,12 +14,13 @@ import {
   type FeedbackPayload,
   type KeyDownEvent,
   type KeyUpEvent,
+  type SendToPluginEvent,
   SingletonAction,
   type TouchTapEvent,
   type WillAppearEvent,
   type WillDisappearEvent,
 } from "@elgato/streamdeck";
-import type { JsonObject } from "@elgato/utils";
+import type { JsonObject, JsonValue } from "@elgato/utils";
 import { type LogLocation } from "@iracedeck/app-constants";
 import {
   arrivalEventFields,
@@ -41,10 +42,12 @@ import {
   type IDeckKeyDownEvent,
   type IDeckKeyUpEvent,
   type IDeckPlatformAdapter,
+  type IDeckSendToPluginEvent,
   type IDeckTouchTapEvent,
   type IDeckWillAppearEvent,
   type IDeckWillDisappearEvent,
   isDataUri,
+  isPropertyInspectorMessage,
   keyImageSizeForDevice,
   requestProfileSwitch,
   SD_PLUS_STRIP_CANVAS,
@@ -54,6 +57,7 @@ import {
 import { type ILogger, LogLevel } from "@iracedeck/logger";
 
 import { elgatoPluginLogFile } from "./log-file.js";
+import { PropertyInspectorRoute } from "./property-inspector-route.js";
 import { createLogWriteFailures, createSDLogger } from "./sd-logger.js";
 
 /**
@@ -80,6 +84,7 @@ class ElgatoActionContext implements IDeckActionContext {
       /** Present on KeyAction only (dials have no warning indicator). */
       showAlert?(): Promise<void>;
     },
+    private readonly piRoute: PropertyInspectorRoute,
   ) {}
 
   get id(): string {
@@ -172,6 +177,14 @@ class ElgatoActionContext implements IDeckActionContext {
     await this.setFeedback({ [DIAL_CANVAS_KEY]: dataUri });
   }
 
+  /**
+   * Sent while this context's PI is the visible one, else held as its latest
+   * payload until that PI appears (#1864); see {@link PropertyInspectorRoute}.
+   */
+  sendToPropertyInspector(payload: Readonly<Record<string, unknown>>): Promise<void> {
+    return this.piRoute.send(this.id, payload);
+  }
+
   async showAlert(): Promise<void> {
     await this.sdAction.showAlert?.();
   }
@@ -206,9 +219,10 @@ function wrapEvent<T>(
     payload: { settings: T; coordinates?: { row: number; column: number } };
   },
   arrival: ContextEventArrival,
+  piRoute: PropertyInspectorRoute,
 ): IDeckEvent<T> {
   return {
-    action: new ElgatoActionContext(ev.action),
+    action: new ElgatoActionContext(ev.action, piRoute),
     payload: ev.payload,
     ...arrivalEventFields(arrival),
   };
@@ -262,6 +276,9 @@ function wrapDisappearEvent<T>(
       async setDialCanvas() {
         /* no-op: action is disappearing */
       },
+      async sendToPropertyInspector() {
+        /* no-op: action is disappearing; its held PI payload went at this event's arrival */
+      },
     },
     payload: ev.payload as { settings: T },
     ...arrivalEventFields(arrival),
@@ -274,9 +291,10 @@ function wrapDisappearEvent<T>(
 function wrapDialRotateEvent<T>(
   ev: DialRotateEvent<T & JsonObject>,
   arrival: ContextEventArrival,
+  piRoute: PropertyInspectorRoute,
 ): IDeckDialRotateEvent<T> {
   return {
-    action: new ElgatoActionContext(ev.action),
+    action: new ElgatoActionContext(ev.action, piRoute),
     payload: {
       settings: ev.payload.settings as T,
       ticks: ev.payload.ticks,
@@ -289,15 +307,36 @@ function wrapDialRotateEvent<T>(
 /**
  * Wrap an Elgato encoder touch-tap event (Stream Deck+ touchscreen).
  */
-function wrapTouchTapEvent<T>(ev: TouchTapEvent<T & JsonObject>, arrival: ContextEventArrival): IDeckTouchTapEvent<T> {
+function wrapTouchTapEvent<T>(
+  ev: TouchTapEvent<T & JsonObject>,
+  arrival: ContextEventArrival,
+  piRoute: PropertyInspectorRoute,
+): IDeckTouchTapEvent<T> {
   return {
-    action: new ElgatoActionContext(ev.action),
+    action: new ElgatoActionContext(ev.action, piRoute),
     payload: {
       settings: ev.payload.settings as T,
       tapPos: ev.payload.tapPos,
       hold: ev.payload.hold,
       coordinates: ev.payload.coordinates,
     },
+    ...arrivalEventFields(arrival),
+  };
+}
+
+/**
+ * Wrap a Property Inspector message for its context (#1864). It carries no
+ * settings, unlike the other events: no host sends them with a PI message.
+ */
+function wrapSendToPluginEvent(
+  action: ConstructorParameters<typeof ElgatoActionContext>[0],
+  message: Readonly<Record<string, unknown>>,
+  arrival: ContextEventArrival,
+  piRoute: PropertyInspectorRoute,
+): IDeckSendToPluginEvent {
+  return {
+    action: new ElgatoActionContext(action, piRoute),
+    message,
     ...arrivalEventFields(arrival),
   };
 }
@@ -345,6 +384,13 @@ export class ElgatoPlatformAdapter implements IDeckPlatformAdapter {
    * writes successfully (#1630); see {@link createSDLogger}.
    */
   private readonly logWriteFailures = createLogWriteFailures();
+  /**
+   * What every context's `sendToPropertyInspector` goes through: the visible
+   * PI's context sends, any other live context's latest payload is held until
+   * its PI appears (#1864). Per adapter, since the context objects are rebuilt
+   * per event and cannot hold it.
+   */
+  private readonly piRoute: PropertyInspectorRoute;
 
   /**
    * The file the SDK's own logger writes, `<cwd>/logs/<plugin UUID>.0.log`
@@ -375,6 +421,12 @@ export class ElgatoPlatformAdapter implements IDeckPlatformAdapter {
   }
 
   constructor(private readonly sd: typeof StreamDeck) {
+    this.piRoute = new PropertyInspectorRoute(
+      this.sd.ui,
+      (context) => this.order.isLive(context),
+      () => this.createLogger("PropertyInspector"),
+    );
+
     // Route "Stream Deck Profiles" settings-accordion button presses — sent from
     // the Property Inspector via `sendToPlugin` — to `switchToProfile`, targeting
     // the device whose PI is open (`ev.action.device.id`). Profiles are
@@ -382,6 +434,13 @@ export class ElgatoPlatformAdapter implements IDeckPlatformAdapter {
     // implement `switchToProfile` as a no-op and never receive this message.
     this.sd.ui.onSendToPlugin((ev) => {
       this.handleSendToPlugin(ev.action.device.id, ev.action.device.type, ev.payload);
+    });
+
+    // A context's PI appeared: send what was held for it (#1864). The SDK's own
+    // listener, which sets `ui.action` to that context, ran first: it was
+    // registered when the SDK's `ui` was created, before any adapter existed.
+    this.sd.ui.onDidAppear((ev) => {
+      this.piRoute.appeared(ev.action.id);
     });
   }
 
@@ -580,6 +639,13 @@ export class ElgatoPlatformAdapter implements IDeckPlatformAdapter {
    * inside the SDK callback, as before. An event the order drops (a context
    * that is not live) resolves to nothing.
    *
+   * A Property Inspector's message (`onSendToPlugin`, #1864) is enqueued as
+   * the `sendToPlugin` kind when its payload is a plain object, and dropped
+   * otherwise. Every context the tasks build sends to its PI through
+   * {@link piRoute}, which holds a payload until that context's PI appears;
+   * a `willDisappear` drops the held payload at its arrival, before its task
+   * is enqueued.
+   *
    * A `willAppear` for a context that is already live at arrival is not a
    * second appear: it is enqueued as an exclusive `didReceiveSettings`
    * carrying that frame's settings, and logged at debug on the `Lifecycle`
@@ -594,9 +660,10 @@ export class ElgatoPlatformAdapter implements IDeckPlatformAdapter {
    * context on the one shared order, where the second `willAppear` of a live
    * context would reach the handler as a settings change.
    *
-   * The adapter keeps no per-context state of its own: the SDK's action store
-   * carries the controller and the settings, and the event wraps the SDK's
-   * action object, so there is no bookkeeping to move into the tasks.
+   * Apart from the held PI payloads, the adapter keeps no per-context state of
+   * its own: the SDK's action store carries the controller and the settings,
+   * and the event wraps the SDK's action object, so there is no bookkeeping to
+   * move into the tasks.
    */
   registerAction<T>(uuid: string, handler: IDeckActionHandler<T>): void {
     const alreadyBridged = this.handlers.has(uuid);
@@ -606,6 +673,7 @@ export class ElgatoPlatformAdapter implements IDeckPlatformAdapter {
     if (alreadyBridged) return;
 
     const order = this.order;
+    const piRoute = this.piRoute;
     const handlers = this.handlers;
     /** The handler registered for `uuid` when an event arrives. */
     const current = (): IDeckActionHandler<T> => handlers.get(uuid) as IDeckActionHandler<T>;
@@ -637,17 +705,23 @@ export class ElgatoPlatformAdapter implements IDeckPlatformAdapter {
           lifecycleLog().debug(`Context ${action.id}: willAppear arrived while live, delivered as a settings change`);
 
           return order.enqueue(action.id, "didReceiveSettings", (arrival) =>
-            handler.onDidReceiveSettings?.(wrapEvent({ action, payload }, arrival) as IDeckDidReceiveSettingsEvent<T>),
+            handler.onDidReceiveSettings?.(
+              wrapEvent({ action, payload }, arrival, piRoute) as IDeckDidReceiveSettingsEvent<T>,
+            ),
           );
         }
 
         return order.enqueue(action.id, "willAppear", (arrival) =>
-          handler.onWillAppear?.(wrapEvent({ action, payload }, arrival) as IDeckWillAppearEvent<T>),
+          handler.onWillAppear?.(wrapEvent({ action, payload }, arrival, piRoute) as IDeckWillAppearEvent<T>),
         );
       }
 
       override onWillDisappear(ev: WillDisappearEvent<T & JsonObject>): Promise<void> | undefined {
         if (ev.action.controllerType === "Neo") return undefined;
+
+        // At the arrival, not when the teardown runs: a payload sent after this
+        // point is for an appearance that has ended (#1864).
+        piRoute.forget(ev.action.id);
 
         const handler = current();
 
@@ -665,7 +739,9 @@ export class ElgatoPlatformAdapter implements IDeckPlatformAdapter {
         const handler = current();
 
         return order.enqueue(action.id, "didReceiveSettings", (arrival) =>
-          handler.onDidReceiveSettings?.(wrapEvent({ action, payload }, arrival) as IDeckDidReceiveSettingsEvent<T>),
+          handler.onDidReceiveSettings?.(
+            wrapEvent({ action, payload }, arrival, piRoute) as IDeckDidReceiveSettingsEvent<T>,
+          ),
         );
       }
 
@@ -673,7 +749,7 @@ export class ElgatoPlatformAdapter implements IDeckPlatformAdapter {
         const handler = current();
 
         return order.enqueue(ev.action.id, "keyDown", (arrival) =>
-          handler.onKeyDown?.(wrapEvent(ev, arrival) as IDeckKeyDownEvent<T>),
+          handler.onKeyDown?.(wrapEvent(ev, arrival, piRoute) as IDeckKeyDownEvent<T>),
         );
       }
 
@@ -681,7 +757,7 @@ export class ElgatoPlatformAdapter implements IDeckPlatformAdapter {
         const handler = current();
 
         return order.enqueue(ev.action.id, "keyUp", (arrival) =>
-          handler.onKeyUp?.(wrapEvent(ev, arrival) as IDeckKeyUpEvent<T>),
+          handler.onKeyUp?.(wrapEvent(ev, arrival, piRoute) as IDeckKeyUpEvent<T>),
         );
       }
 
@@ -689,7 +765,7 @@ export class ElgatoPlatformAdapter implements IDeckPlatformAdapter {
         const handler = current();
 
         return order.enqueue(ev.action.id, "dialRotate", (arrival) =>
-          handler.onDialRotate?.(wrapDialRotateEvent<T>(ev, arrival)),
+          handler.onDialRotate?.(wrapDialRotateEvent<T>(ev, arrival, piRoute)),
         );
       }
 
@@ -697,7 +773,7 @@ export class ElgatoPlatformAdapter implements IDeckPlatformAdapter {
         const handler = current();
 
         return order.enqueue(ev.action.id, "dialDown", (arrival) =>
-          handler.onDialDown?.(wrapEvent(ev, arrival) as IDeckDialDownEvent<T>),
+          handler.onDialDown?.(wrapEvent(ev, arrival, piRoute) as IDeckDialDownEvent<T>),
         );
       }
 
@@ -705,7 +781,7 @@ export class ElgatoPlatformAdapter implements IDeckPlatformAdapter {
         const handler = current();
 
         return order.enqueue(ev.action.id, "dialUp", (arrival) =>
-          handler.onDialUp?.(wrapEvent(ev, arrival) as IDeckDialUpEvent<T>),
+          handler.onDialUp?.(wrapEvent(ev, arrival, piRoute) as IDeckDialUpEvent<T>),
         );
       }
 
@@ -713,7 +789,27 @@ export class ElgatoPlatformAdapter implements IDeckPlatformAdapter {
         const handler = current();
 
         return order.enqueue(ev.action.id, "touchTap", (arrival) =>
-          handler.onTouchTap?.(wrapTouchTapEvent<T>(ev, arrival)),
+          handler.onTouchTap?.(wrapTouchTapEvent<T>(ev, arrival, piRoute)),
+        );
+      }
+
+      // A message from this context's PI (#1864). The SDK routes every frame to
+      // this method and to the adapter's SDK-wide `ui.onSendToPlugin` (the
+      // `switchToProfile` / `openSettings` commands) alike, so the handler may
+      // see those commands too, as `onSendToPlugin`'s contract allows. A
+      // payload that is not a plain object never reaches the handler.
+      override onSendToPlugin(ev: SendToPluginEvent<JsonValue, T & JsonObject>): Promise<void> | undefined {
+        if (ev.action.isNeoInfobar()) return undefined;
+
+        const action = ev.action;
+        const message = ev.payload;
+
+        if (!isPropertyInspectorMessage(message)) return undefined;
+
+        const handler = current();
+
+        return order.enqueue(action.id, "sendToPlugin", (arrival) =>
+          handler.onSendToPlugin?.(wrapSendToPluginEvent(action, message, arrival, piRoute)),
         );
       }
     }

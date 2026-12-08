@@ -194,7 +194,7 @@ describe("normalizeFrame", () => {
     expect(ev.context).toBeUndefined();
   });
 
-  it("surfaces `sendToPlugin` only for known PI markers", () => {
+  it("surfaces the `sendToPlugin` PI-appear marker as a global propertyInspectorDidAppear event", () => {
     const marker = normalizeFrame({
       cmd: "sendToPlugin",
       uuid: "u",
@@ -202,10 +202,63 @@ describe("normalizeFrame", () => {
       actionid: "a",
       payload: { event: "propertyInspectorDidAppear" },
     });
-    expect(marker[0].event).toBe("propertyInspectorDidAppear");
 
-    const other = normalizeFrame({ cmd: "sendToPlugin", uuid: "u", key: "5", actionid: "a", payload: { foo: 1 } });
-    expect(other).toEqual([]);
+    expect(marker).toEqual([{ event: "propertyInspectorDidAppear", action: "u", context: "u___5___a" }]);
+  });
+
+  describe("per-action `sendToPlugin` (#1940)", () => {
+    it("routes any other plain-object payload to its action, the payload as `message`", () => {
+      const message = { event: "effectiveSettingsRequest", version: 1, nested: { a: [1, 2] } };
+      const events = normalizeFrame({
+        cmd: "sendToPlugin",
+        uuid: "com.x.action",
+        key: "5",
+        actionid: "a",
+        payload: message,
+      });
+
+      expect(events).toEqual([
+        { event: "sendToPlugin", action: "com.x.action", context: "com.x.action___5___a", payload: { message } },
+      ]);
+    });
+
+    it("routes a payload with no `event` field, and an empty one", () => {
+      for (const message of [{ foo: 1 }, {}]) {
+        expect(normalizeFrame({ cmd: "sendToPlugin", uuid: "u", key: "5", actionid: "a", payload: message })).toEqual([
+          { event: "sendToPlugin", action: "u", context: "u___5___a", payload: { message } },
+        ]);
+      }
+    });
+
+    it("keeps the adapter's three markers on their global events, never the action's", () => {
+      const markers = [
+        { event: "propertyInspectorDidAppear" },
+        { event: "openUrl", url: "https://iracedeck.com/" },
+        { event: "openSettings" },
+      ];
+
+      const events = markers.flatMap((payload) =>
+        normalizeFrame({ cmd: "sendToPlugin", uuid: "u", key: "5", actionid: "a", payload }),
+      );
+
+      expect(events.map((ev) => ev.event)).toEqual(["propertyInspectorDidAppear", "openUrl", "openSettings"]);
+    });
+
+    it("drops a malformed openUrl marker rather than handing it to the action", () => {
+      expect(
+        normalizeFrame({ cmd: "sendToPlugin", uuid: "u", key: "5", actionid: "a", payload: { event: "openUrl" } }),
+      ).toEqual([]);
+    });
+
+    it("drops a payload that is not a plain object", () => {
+      for (const payload of [["openSettings"], "openSettings", 42, true, null, undefined]) {
+        expect(normalizeFrame({ cmd: "sendToPlugin", uuid: "u", key: "5", actionid: "a", payload })).toEqual([]);
+      }
+    });
+
+    it("drops a frame that names no action", () => {
+      expect(normalizeFrame({ cmd: "sendToPlugin", key: "5", actionid: "a", payload: { event: "x" } })).toEqual([]);
+    });
   });
 
   it("surfaces the `sendToPlugin` openUrl marker as a global openUrl event carrying the url", () => {
@@ -345,6 +398,57 @@ describe("UlanziClient routing + settings cache", () => {
     lastSocket.emit("message", JSON.stringify({ cmd: "keydown", uuid: "com.x.action", key: "5", actionid: "a" }));
 
     expect((keyDown.mock.calls[0][0] as UlanziEvent).payload?.settings).toEqual({ mode: "previous" });
+  });
+
+  it("routes a PI's sendToPlugin to the action with its payload as `message` and no settings backfill (#1940)", async () => {
+    const client = await connected();
+    const sendToPlugin = vi.fn();
+    client.onActionEvent("com.x.action", "sendToPlugin", sendToPlugin);
+
+    // A cached entry exists, so a backfill would show here.
+    lastSocket.emit(
+      "message",
+      JSON.stringify({ cmd: "add", uuid: "com.x.action", key: "5", actionid: "a", param: { mode: "next" } }),
+    );
+    lastSocket.emit(
+      "message",
+      JSON.stringify({
+        cmd: "sendToPlugin",
+        uuid: "com.x.action",
+        key: "5",
+        actionid: "a",
+        payload: { event: "effectiveSettingsRequest", version: 1 },
+      }),
+    );
+
+    expect(sendToPlugin).toHaveBeenCalledExactlyOnceWith({
+      event: "sendToPlugin",
+      action: "com.x.action",
+      context: "com.x.action___5___a",
+      payload: { message: { event: "effectiveSettingsRequest", version: 1 } },
+    });
+  });
+
+  it("delivers the openSettings marker to its global handler and not to the action's sendToPlugin (#1940)", async () => {
+    const client = await connected();
+    const sendToPlugin = vi.fn();
+    const openSettings = vi.fn();
+    client.onActionEvent("com.x.action", "sendToPlugin", sendToPlugin);
+    client.onGlobalEvent("openSettings", openSettings);
+
+    lastSocket.emit(
+      "message",
+      JSON.stringify({
+        cmd: "sendToPlugin",
+        uuid: "com.x.action",
+        key: "5",
+        actionid: "a",
+        payload: { event: "openSettings" },
+      }),
+    );
+
+    expect(openSettings).toHaveBeenCalledOnce();
+    expect(sendToPlugin).not.toHaveBeenCalled();
   });
 
   it("drops the cache for a context on clear", async () => {
@@ -725,6 +829,49 @@ describe("UlanziClient outbound commands", () => {
       actionid: "a",
       settings: { mode: "next" },
     });
+  });
+
+  it("sendToPropertyInspector sends the cmd frame addressed by the action's own uuid, key and actionid (#1940)", async () => {
+    const client = await connected();
+    const payload = { event: "effectiveSettings", version: 1, values: { "dial.mode": "cycle-driving" } };
+
+    client.sendToPropertyInspector("com.x.action___5___a", payload);
+
+    // Exactly this frame: UlanziStudio routes it by the exact triple, so the
+    // uuid is the action's (never PLUGIN_UUID) and nothing else rides along.
+    expect(sentMessages()).toEqual([
+      { cmd: "sendToPropertyInspector", uuid: "com.x.action", key: "5", actionid: "a", payload },
+    ]);
+  });
+
+  it("sendToPropertyInspector on a closed socket sends nothing and does not throw (#1940)", async () => {
+    const client = await connected();
+    lastSocket.readyState = 3;
+
+    expect(() => client.sendToPropertyInspector("com.x.action___5___a", { event: "x" })).not.toThrow();
+    expect(lastSocket.sent).toEqual([]);
+  });
+
+  it("sendToPropertyInspector logs and drops a payload JSON cannot serialise rather than throwing (#1940)", async () => {
+    const debug = vi.fn();
+    const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug, createScope: vi.fn() };
+    const client = new UlanziClient(params, logger as never, () => {});
+    await client.connect();
+    lastSocket.emit("open");
+    lastSocket.sent.length = 0;
+    debug.mockClear();
+
+    const cyclic: Record<string, unknown> = { event: "cyclic" };
+    cyclic.self = cyclic;
+
+    expect(() => client.sendToPropertyInspector("com.x.action___5___a", { big: 1n })).not.toThrow();
+    expect(() => client.sendToPropertyInspector("com.x.action___5___b", cyclic)).not.toThrow();
+
+    expect(lastSocket.sent).toEqual([]);
+    expect(debug.mock.calls.map(([line]) => line)).toEqual([
+      expect.stringMatching(/^sendToPropertyInspector for com\.x\.action___5___a dropped: TypeError/),
+      expect.stringMatching(/^sendToPropertyInspector for com\.x\.action___5___b dropped: TypeError/),
+    ]);
   });
 
   it("setGlobalSettings sends a setGlobalSettings frame for the plugin", async () => {

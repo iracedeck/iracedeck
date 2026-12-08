@@ -3,6 +3,7 @@ import type {
   IDeckActionHandler,
   IDeckDialRotateEvent,
   IDeckEvent,
+  IDeckSendToPluginEvent,
   IDeckTouchTapEvent,
   PressShape,
 } from "@iracedeck/deck-core";
@@ -54,6 +55,11 @@ const touchEv = (id = "ctx-1"): IDeckTouchTapEvent<unknown> => ({
   payload: { settings: {}, tapPos: [0, 0], hold: false },
 });
 
+const piEv = (id = "ctx-1"): IDeckSendToPluginEvent => ({
+  action: context(id),
+  message: { event: "effectiveSettingsRequest", version: 1 },
+});
+
 /** A wrapped no-op handler over a real recorder. */
 function setup() {
   const clock = createFakeClock();
@@ -79,6 +85,7 @@ describe("withUsageCounting — forwarding every IDeckActionHandler member", () 
     "onDialDown",
     "onDialUp",
     "onTouchTap",
+    "onSendToPlugin",
   ] as const satisfies readonly Member[];
 
   it("lists every member of the interface (a member added later fails this typecheck)", () => {
@@ -161,6 +168,11 @@ describe("withUsageCounting — forwarding every IDeckActionHandler member", () 
 
         return results.onTouchTap;
       }
+      onSendToPlugin(): Promise<void> {
+        thisSeen.onSendToPlugin = this;
+
+        return results.onSendToPlugin;
+      }
     }
 
     const handler = new Handler();
@@ -172,6 +184,7 @@ describe("withUsageCounting — forwarding every IDeckActionHandler member", () 
     const e = ev();
     const rotate = rotateEv(3);
     const touch = touchEv();
+    const pi = piEv();
 
     expect(wrapped.keyPressShape!(e)).toBe(keyShape);
     expect(wrapped.dialPressShape!(e)).toBe(dialShape);
@@ -185,6 +198,7 @@ describe("withUsageCounting — forwarding every IDeckActionHandler member", () 
     expect(wrapped.onDialUp!(e)).toBe(results.onDialUp);
     expect(wrapped.onTouchTap!(touch)).toBe(results.onTouchTap);
     expect(wrapped.onWillDisappear!(e)).toBe(results.onWillDisappear);
+    expect(wrapped.onSendToPlugin!(pi)).toBe(results.onSendToPlugin);
 
     for (const member of MEMBERS) {
       expect(spies[member], member).toHaveBeenCalledTimes(1);
@@ -195,6 +209,7 @@ describe("withUsageCounting — forwarding every IDeckActionHandler member", () 
     expect(spies.onTouchTap).toHaveBeenCalledWith(touch);
     expect(spies.onKeyDown).toHaveBeenCalledWith(e);
     expect(spies.onWillAppear).toHaveBeenCalledWith(e);
+    expect(spies.onSendToPlugin).toHaveBeenCalledWith(pi);
   });
 
   it("a synchronous throw of the handler reaches the caller unchanged, after the press is counted", () => {
@@ -222,6 +237,7 @@ describe("withUsageCounting — forwarding every IDeckActionHandler member", () 
     expect(wrapped.touchPressShape).toBeUndefined();
     expect(wrapped.onKeyUp).toBeUndefined();
     expect(wrapped.onDialUp).toBeUndefined();
+    expect(wrapped.onSendToPlugin).toBeUndefined();
 
     await expect(wrapped.onWillAppear!(ev())).resolves.toBeUndefined();
     await expect(wrapped.onDidReceiveSettings!(ev())).resolves.toBeUndefined();
@@ -274,6 +290,26 @@ describe("withUsageCounting — counting", () => {
     expect(recorder.knowsContext("late")).toBe(true);
     expect(recorder.aggregate.presses[0]).toMatchObject({ mode: "clear-fuel", count: 1 });
     expect(recorder.aggregate.layout).toHaveLength(1);
+  });
+
+  it("a Property Inspector message (#1864) counts nothing and registers no context", async () => {
+    const clock = createFakeClock();
+    const recorder = createRecorder(clock);
+    const onSendToPlugin = vi.fn(async () => {});
+    const wrapped = withUsageCounting<unknown>({ onSendToPlugin }, DESCRIPTOR, recorder);
+
+    await wrapped.onSendToPlugin!(piEv("pi-only"));
+
+    expect(onSendToPlugin).toHaveBeenCalledTimes(1);
+    expect(recorder.knowsContext("pi-only")).toBe(false);
+    expect(recorder.aggregate.presses).toEqual([]);
+    expect(recorder.aggregate.layout).toEqual([]);
+
+    // The positive control: a press on the same context does register and count.
+    void wrapped.onKeyDown!(ev("pi-only"));
+
+    expect(recorder.knowsContext("pi-only")).toBe(true);
+    expect(recorder.aggregate.presses).toHaveLength(1);
   });
 
   it("re-registers on onDidReceiveSettings, so a later press counts under the new mode", () => {

@@ -22,6 +22,7 @@ import {
   type IDeckEvent,
   type IDeckPlatformAdapter,
   type IDeckWillDisappearEvent,
+  isPropertyInspectorMessage,
   STREAM_DOCK_KNOB_CANVAS,
   toDeviceImage,
 } from "@iracedeck/deck-core";
@@ -41,6 +42,8 @@ type ControllerType = "Keypad" | "Encoder" | "Knob" | "Information";
 class VSDActionContext implements IDeckActionContext {
   constructor(
     private readonly client: VSDClient,
+    /** The action UUID the context belongs to; the PI frame names it (#1864). */
+    private readonly action: string,
     readonly id: string,
     private readonly controllerType: ControllerType,
   ) {}
@@ -94,6 +97,15 @@ class VSDActionContext implements IDeckActionContext {
   }
 
   /**
+   * The Elgato v1 `sendToPropertyInspector` frame for this context (#1864).
+   * Resolves once handed to the client, which drops it on a closed socket and
+   * never throws, so this never rejects.
+   */
+  async sendToPropertyInspector(payload: Readonly<Record<string, unknown>>): Promise<void> {
+    this.client.sendToPropertyInspector(this.action, this.id, payload);
+  }
+
+  /**
    * Rasterizes for the device and sends it with `setImage`, keyed by this
    * context — the one path for key images and the knob's live drawing.
    */
@@ -115,6 +127,7 @@ class VSDActionContext implements IDeckActionContext {
  */
 function wrapEvent<T>(
   client: VSDClient,
+  uuid: string,
   data: VSDEvent & { context: string },
   controllerType: ControllerType,
   arrival: ContextEventArrival,
@@ -123,7 +136,7 @@ function wrapEvent<T>(
   const coordinates = payload?.coordinates as { row: number; column: number } | undefined;
 
   return {
-    action: new VSDActionContext(client, data.context, controllerType),
+    action: new VSDActionContext(client, uuid, data.context, controllerType),
     payload: { settings: (payload?.settings ?? {}) as T, coordinates },
     ...arrivalEventFields(arrival),
   };
@@ -172,6 +185,9 @@ function wrapDisappearEvent<T>(
       async setDialCanvas() {
         /* no-op: action is disappearing */
       },
+      async sendToPropertyInspector() {
+        /* no-op: action is disappearing */
+      },
     },
     payload: { settings: (data.payload?.settings ?? {}) as T },
     ...arrivalEventFields(arrival),
@@ -183,12 +199,13 @@ function wrapDisappearEvent<T>(
  */
 function wrapDialRotateEvent<T>(
   client: VSDClient,
+  uuid: string,
   data: VSDEvent & { context: string },
   controllerType: ControllerType,
   arrival: ContextEventArrival,
 ): IDeckDialRotateEvent<T> {
   return {
-    action: new VSDActionContext(client, data.context, controllerType),
+    action: new VSDActionContext(client, uuid, data.context, controllerType),
     payload: {
       settings: (data.payload?.settings ?? {}) as T,
       ticks: data.payload?.ticks ?? 0,
@@ -262,6 +279,9 @@ export class VSDPlatformAdapter implements IDeckPlatformAdapter {
   /** Scope for lifecycle normalisation (a `willAppear` for a live context). */
   private readonly lifecycleLogger: ILogger;
 
+  /** Scope for a Property Inspector message whose handler failed (#1864). */
+  private readonly piLogger: ILogger;
+
   constructor(logger?: ILogger, logDir?: string) {
     this.fileSink = logDir ? new FileSink(logDir, "VSD") : null;
     this.logLocation = logDir ? { kind: "daily", dir: logDir } : undefined;
@@ -271,6 +291,7 @@ export class VSDPlatformAdapter implements IDeckPlatformAdapter {
     this.client = new VSDClient(params, log.createScope("WebSocket"));
     this.dialLogger = log.createScope("Dial");
     this.lifecycleLogger = log.createScope("Lifecycle");
+    this.piLogger = log.createScope("PropertyInspector");
     this.order = new ContextEventOrder(log.createScope("EventOrder"));
   }
 
@@ -387,9 +408,12 @@ export class VSDPlatformAdapter implements IDeckPlatformAdapter {
    * deck-core event and calls the handler when it runs, which is synchronously
    * inside the `enqueue` when nothing is ahead of it — today's moment. The
    * client's `routeEvent` awaits the returned promise and logs a handler's
-   * error, as before. Input for a context that never appeared (or has
-   * disappeared) is dropped by the order and logged on the `EventOrder` scope;
-   * it no longer reaches the handler with a defaulted `Keypad` controller.
+   * error, as before — except a Property Inspector's `sendToPlugin` (#1864),
+   * whose registration returns at once and logs its own error, so the global
+   * `openSettings` listener is never held behind the key's appearance. Input
+   * for a context that never appeared (or has disappeared) is dropped by the
+   * order and logged on the `EventOrder` scope; it no longer reaches the
+   * handler with a defaulted `Keypad` controller.
    */
   registerAction<T>(uuid: string, handler: IDeckActionHandler<T>): void {
     // A task of any kind but the appear runs after its context's appear task
@@ -414,7 +438,7 @@ export class VSDPlatformAdapter implements IDeckPlatformAdapter {
         );
 
         await this.order.enqueue(event.context, "didReceiveSettings", (arrival) =>
-          handler.onDidReceiveSettings?.(wrapEvent<T>(this.client, event, controllerOf(event.context), arrival)),
+          handler.onDidReceiveSettings?.(wrapEvent<T>(this.client, uuid, event, controllerOf(event.context), arrival)),
         );
 
         return;
@@ -426,7 +450,7 @@ export class VSDPlatformAdapter implements IDeckPlatformAdapter {
           ((event.payload?.controller as string) ?? "Keypad") as ControllerType,
         );
 
-        return handler.onWillAppear?.(wrapEvent<T>(this.client, event, controllerOf(event.context), arrival));
+        return handler.onWillAppear?.(wrapEvent<T>(this.client, uuid, event, controllerOf(event.context), arrival));
       });
     });
 
@@ -450,7 +474,7 @@ export class VSDPlatformAdapter implements IDeckPlatformAdapter {
       const event = data as VSDEvent & { context: string };
 
       await this.order.enqueue(event.context, "didReceiveSettings", (arrival) =>
-        handler.onDidReceiveSettings?.(wrapEvent<T>(this.client, event, controllerOf(event.context), arrival)),
+        handler.onDidReceiveSettings?.(wrapEvent<T>(this.client, uuid, event, controllerOf(event.context), arrival)),
       );
     });
 
@@ -464,7 +488,7 @@ export class VSDPlatformAdapter implements IDeckPlatformAdapter {
       if (this.order.isLive(event.context)) for (const cb of this.keyDownCallbacks) cb();
 
       await this.order.enqueue(event.context, "keyDown", (arrival) =>
-        handler.onKeyDown?.(wrapEvent<T>(this.client, event, controllerOf(event.context), arrival)),
+        handler.onKeyDown?.(wrapEvent<T>(this.client, uuid, event, controllerOf(event.context), arrival)),
       );
     });
 
@@ -475,7 +499,7 @@ export class VSDPlatformAdapter implements IDeckPlatformAdapter {
       const event = data as VSDEvent & { context: string };
 
       await this.order.enqueue(event.context, "keyUp", (arrival) =>
-        handler.onKeyUp?.(wrapEvent<T>(this.client, event, controllerOf(event.context), arrival)),
+        handler.onKeyUp?.(wrapEvent<T>(this.client, uuid, event, controllerOf(event.context), arrival)),
       );
     });
 
@@ -488,7 +512,7 @@ export class VSDPlatformAdapter implements IDeckPlatformAdapter {
       if (this.order.isLive(event.context)) for (const cb of this.dialRotateCallbacks) cb();
 
       await this.order.enqueue(event.context, "dialRotate", (arrival) =>
-        handler.onDialRotate?.(wrapDialRotateEvent<T>(this.client, event, controllerOf(event.context), arrival)),
+        handler.onDialRotate?.(wrapDialRotateEvent<T>(this.client, uuid, event, controllerOf(event.context), arrival)),
       );
     });
 
@@ -518,8 +542,8 @@ export class VSDPlatformAdapter implements IDeckPlatformAdapter {
       if (this.order.isLive(event.context)) for (const cb of this.dialDownCallbacks) cb();
 
       await this.order.enqueue(event.context, "dialDown", async (arrival) => {
-        await handler.onDialDown?.(wrapEvent<T>(this.client, event, controllerOf(event.context), arrival));
-        await handler.onDialUp?.(wrapEvent<T>(this.client, event, controllerOf(event.context), arrival));
+        await handler.onDialDown?.(wrapEvent<T>(this.client, uuid, event, controllerOf(event.context), arrival));
+        await handler.onDialUp?.(wrapEvent<T>(this.client, uuid, event, controllerOf(event.context), arrival));
       });
     });
 
@@ -528,6 +552,36 @@ export class VSDPlatformAdapter implements IDeckPlatformAdapter {
       this.dialLogger.debug(
         `Dropped host dialUp for ${data.context ?? "(no context)"}: the knob press was delivered atomically at dialDown`,
       );
+    });
+
+    // sendToPlugin — a message from this context's Property Inspector (#1864),
+    // delivered only when its payload is a plain object and ordered as the
+    // `sendToPlugin` kind. Deliberately NOT async and NOT returning the
+    // enqueue's promise: `routeEvent` awaits every per-action handler before
+    // it runs the global ones, so a returned promise would hold the
+    // `onOpenSettingsRequest` listener (a global `sendToPlugin` handler) behind
+    // this key's running appearance, up to the order's 10 s limit. The task's
+    // error is logged here instead, as `routeEvent` would have.
+    this.client.onActionEvent(uuid, "sendToPlugin", (data) => {
+      if (!data.context) return;
+
+      const message: unknown = data.payload;
+
+      if (!isPropertyInspectorMessage(message)) return;
+
+      const context = data.context;
+
+      this.order
+        .enqueue(context, "sendToPlugin", (arrival) =>
+          handler.onSendToPlugin?.({
+            action: new VSDActionContext(this.client, uuid, context, controllerOf(context)),
+            message,
+            ...arrivalEventFields(arrival),
+          }),
+        )
+        ?.catch((error: unknown) => {
+          this.piLogger.error(`Error dispatching sendToPlugin for ${uuid}: ${error}`);
+        });
     });
   }
 

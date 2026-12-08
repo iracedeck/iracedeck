@@ -20,6 +20,7 @@ export type {
   IDeckKeyDownEvent,
   IDeckKeyUpEvent,
   IDeckPlatformAdapter,
+  IDeckSendToPluginEvent,
   IDeckTouchTapEvent,
   IDeckWillAppearEvent,
   IDeckWillDisappearEvent,
@@ -37,6 +38,13 @@ export type {
 
 // Base action: the key-image funnel, flag overlay and disconnected look
 export { BaseAction } from "./base-action.js";
+
+// The types of the effective-settings hook an action overrides (issue #1864), and
+// the one test of whether an adapter delivers a PI's payload to an action. The
+// channel itself is composed into BaseAction and is on `./testing` only: no
+// production code builds a second one.
+export { type EffectiveSettingsPublishEvent, type EffectiveSettingsValues } from "./effective-settings-channel.js";
+export { isPropertyInspectorMessage } from "./property-inspector-message.js";
 
 // The settings-write types an action and a dial surface name (#1761, #1794).
 // The per-context record itself, `ContextSettings`, is on

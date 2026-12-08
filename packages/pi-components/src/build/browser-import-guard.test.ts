@@ -161,9 +161,11 @@ describe("rollup.config.mjs wiring", () => {
     expect(names.indexOf(BROWSER_IMPORT_GUARD)).toBeLessThan(resolver);
   });
 
-  it("guards the components bundle, the one that resolves packages", () => {
-    const components = bundles.find((options) => options.input === "src/components/index.ts");
+  // The components bundle, and the Ulanzi bridge, whose translation imports
+  // app-constants' PI-message predicate (#1940): the two that resolve packages.
+  it.each(["src/components/index.ts", "src/ulanzi-bridge/index.ts"])("guards %s, which resolves packages", (input) => {
+    const found = bundles.find((options) => options.input === input);
 
-    expect(pluginNames(components?.plugins)).toEqual(expect.arrayContaining([BROWSER_IMPORT_GUARD, "node-resolve"]));
+    expect(pluginNames(found?.plugins)).toEqual(expect.arrayContaining([BROWSER_IMPORT_GUARD, "node-resolve"]));
   });
 });

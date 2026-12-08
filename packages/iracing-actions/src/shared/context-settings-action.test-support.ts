@@ -33,11 +33,23 @@
  * The stamp is built by deck-core's own `stampSeed` and written through
  * `seedSettings`, as `BaseAction` writes it: one rule, not a copy, so it is
  * held too and re-added after a PI whole-form write that lacks it.
+ *
+ * The effective-settings channel (#1864) is `BaseAction`'s too: the REAL
+ * `EffectiveSettingsChannel`, reset on appear and disappear as `BaseAction`
+ * resets it, so an action that overrides {@link ContextSettingsActionBase.effectiveSettings}
+ * answers its Property Inspector's request through `onSendToPlugin` and pushes
+ * a change through `publishEffectiveSettings` with the real semantics.
  */
-import type { IDeckEvent } from "@iracedeck/deck-core";
+import type {
+  EffectiveSettingsPublishEvent,
+  EffectiveSettingsValues,
+  IDeckEvent,
+  IDeckSendToPluginEvent,
+} from "@iracedeck/deck-core";
 import {
   ContextSettings,
   type ContextSettingsUpdater,
+  EffectiveSettingsChannel,
   type FirstAppearanceFields,
   type SeedOptions,
   stampSeed,
@@ -58,6 +70,28 @@ export class ContextSettingsActionBase {
    * `debug` and `warn`, which every fake's logger carries.
    */
   private readonly contextSettings = new ContextSettings(() => (this as unknown as { logger: ILogger }).logger);
+
+  /** The channel, over the same logger and this action's {@link effectiveSettings}, as `BaseAction` holds it. */
+  private readonly effectiveSettingsChannel = new EffectiveSettingsChannel(
+    () => (this as unknown as { logger: ILogger }).logger,
+    (contextId) => this.effectiveSettings(contextId),
+  );
+
+  /** As `BaseAction.effectiveSettings` (#1864): the values the context uses, for its PI; none by default. */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  protected effectiveSettings(contextId: string): EffectiveSettingsValues {
+    return {};
+  }
+
+  /** As `BaseAction.publishEffectiveSettings` (#1864): push the values when they changed. */
+  protected publishEffectiveSettings(ev: EffectiveSettingsPublishEvent): Promise<void> {
+    return this.effectiveSettingsChannel.publish(ev);
+  }
+
+  /** As `BaseAction.onSendToPlugin` (#1864): answer an effective-settings request, ignore anything else. */
+  onSendToPlugin(ev: IDeckSendToPluginEvent): Promise<void> {
+    return this.effectiveSettingsChannel.handle(ev);
+  }
 
   /** As `BaseAction.getContextSettings`: the newest settings the plugin holds for the context. */
   protected getContextSettings(contextId: string): Readonly<Record<string, unknown>> | undefined {
@@ -93,8 +127,9 @@ export class ContextSettingsActionBase {
   }
 
   /**
-   * As `BaseAction.onWillAppear`: records the delivered settings, then starts
-   * the stamp (when {@link stampVersion} is set) synchronously, as the seed
+   * As `BaseAction.onWillAppear`: records the delivered settings, forgets
+   * what the context's PI was last sent, then starts the stamp (when
+   * {@link stampVersion} is set) synchronously, as the seed
    * `stampSeed` builds from the delivered settings with the fields
    * {@link firstAppearanceUpdate} adds in the same write, through
    * {@link seedSettings} with the fill paths `stampSeed` returns, and awaits
@@ -103,6 +138,7 @@ export class ContextSettingsActionBase {
    */
   async onWillAppear(ev: IDeckEvent<unknown>): Promise<void> {
     this.contextSettings.appear(ev);
+    this.effectiveSettingsChannel.appear(ev.action.id);
 
     const version = ContextSettingsActionBase.stampVersion;
 
@@ -125,8 +161,12 @@ export class ContextSettingsActionBase {
     await this.contextSettings.receive(ev);
   }
 
-  /** As `BaseAction.onWillDisappear`: drops the context's record, any parked write and any held seed. */
+  /**
+   * As `BaseAction.onWillDisappear`: drops the context's record, any parked
+   * write and any held seed, and what its PI was last sent.
+   */
   async onWillDisappear(ev: IDeckEvent<unknown>): Promise<void> {
     this.contextSettings.disappear(ev);
+    this.effectiveSettingsChannel.disappear(ev.action.id);
   }
 }

@@ -72,6 +72,58 @@ describe("VSDClient.openUrl", () => {
   });
 });
 
+describe("VSDClient.sendToPropertyInspector (#1864)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("sends the Elgato v1 frame naming the action and the context, with the payload as given", async () => {
+    const client = new VSDClient(params, undefined, () => {});
+    await client.connect();
+    lastSocket.emit("open");
+    lastSocket.sent.length = 0;
+
+    client.sendToPropertyInspector("com.test.action", "ctx-1", { event: "effectiveSettings", version: 1 });
+
+    expect(sentMessages()).toEqual([
+      {
+        event: "sendToPropertyInspector",
+        action: "com.test.action",
+        context: "ctx-1",
+        payload: { event: "effectiveSettings", version: 1 },
+      },
+    ]);
+  });
+
+  it("drops the frame on a socket that is not open, as send() drops every frame, without throwing", async () => {
+    const client = new VSDClient(params, undefined, () => {});
+
+    // No socket yet.
+    expect(() => client.sendToPropertyInspector("com.test.action", "ctx-1", { event: "probe" })).not.toThrow();
+
+    await client.connect();
+    lastSocket.readyState = 3; // CLOSED
+
+    expect(() => client.sendToPropertyInspector("com.test.action", "ctx-1", { event: "probe" })).not.toThrow();
+    expect(lastSocket.sent).toEqual([]);
+  });
+
+  it("logs and drops a payload JSON cannot serialise rather than throwing", async () => {
+    const error = vi.fn();
+    const logger = { info: vi.fn(), warn: vi.fn(), error, debug: vi.fn(), createScope: vi.fn() };
+    const client = new VSDClient(params, logger as never, () => {});
+    await client.connect();
+    lastSocket.emit("open");
+    lastSocket.sent.length = 0;
+
+    expect(() => client.sendToPropertyInspector("com.test.action", "ctx-1", { big: 1n })).not.toThrow();
+
+    expect(lastSocket.sent).toEqual([]);
+    expect(error).toHaveBeenCalledOnce();
+    expect(error.mock.calls[0][0]).toMatch(/^Failed to send sendToPropertyInspector for ctx-1: TypeError/);
+  });
+});
+
 describe("VSDClient.setGlobalSettings before the socket is open (#993)", () => {
   beforeEach(() => {
     vi.clearAllMocks();

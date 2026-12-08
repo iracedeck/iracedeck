@@ -26,7 +26,7 @@ function createSd(info: unknown = REGISTRATION_INFO) {
   const setLevel = vi.fn();
   const sd = {
     logger: { setLevel, createScope: vi.fn() },
-    ui: { onSendToPlugin: vi.fn() },
+    ui: { onDidAppear: vi.fn(), onSendToPlugin: vi.fn() },
     get info(): unknown {
       return typeof info === "function" ? info() : info;
     },

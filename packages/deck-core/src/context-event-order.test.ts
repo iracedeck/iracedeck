@@ -1,5 +1,5 @@
 import type { ILogger } from "@iracedeck/logger";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import {
   arrivalEventFields,
@@ -9,6 +9,7 @@ import {
   ContextEventOrder,
   isExclusiveContextEventKind,
 } from "./context-event-order.js";
+import type { IDeckArrivalFields, IDeckSendToPluginEvent } from "./types.js";
 
 type MockLogger = ILogger & { debug: ReturnType<typeof vi.fn>; warn: ReturnType<typeof vi.fn> };
 
@@ -97,6 +98,10 @@ describe("ContextEventOrder", () => {
       for (const kind of ["keyDown", "keyUp", "dialDown", "dialUp", "dialRotate", "touchTap"] as const) {
         expect(isExclusiveContextEventKind(kind)).toBe(false);
       }
+    });
+
+    it("a PI message (#1864) is not exclusive", () => {
+      expect(isExclusiveContextEventKind("sendToPlugin")).toBe(false);
     });
   });
 
@@ -1524,6 +1529,307 @@ describe("ContextEventOrder", () => {
 
       expect(fields?.hasAppearanceEnded()).toBe(true);
       expect(fields?.isSuperseded()).toBe(true);
+    });
+
+    it("returns exactly the fields every deck event carries, so a member it gains reaches both event types (#1864)", () => {
+      // Fails the type gate if the helper returns a field IDeckArrivalFields does
+      // not name, or names one IDeckArrivalFields types differently.
+      expectTypeOf<ReturnType<typeof arrivalEventFields>>().toMatchTypeOf<IDeckArrivalFields>();
+      expectTypeOf<ReturnType<typeof arrivalEventFields>>().toEqualTypeOf<Required<IDeckArrivalFields>>();
+      expectTypeOf<ReturnType<typeof arrivalEventFields>>().toMatchTypeOf<
+        Pick<IDeckSendToPluginEvent, keyof IDeckArrivalFields>
+      >();
+    });
+  });
+
+  describe("the sendToPlugin kind (#1864)", () => {
+    it("waits for an appear in flight, so a request is answered from what the appear recorded", async () => {
+      const { calls, enqueue } = createRecorder();
+      const appear = gate();
+
+      enqueue("ctx", "willAppear", { gate: appear.promise });
+      enqueue("ctx", "sendToPlugin");
+
+      expect(calls).toEqual(["willAppear"]);
+
+      appear.open();
+      await flush();
+
+      expect(calls).toEqual(["willAppear", "willAppear:done", "sendToPlugin", "sendToPlugin:done"]);
+    });
+
+    it("waits for a settings change in flight", async () => {
+      const { calls, enqueue } = createRecorder();
+      const settings = gate();
+
+      enqueue("ctx", "willAppear");
+      enqueue("ctx", "didReceiveSettings", { gate: settings.promise });
+      enqueue("ctx", "sendToPlugin");
+
+      expect(calls).toEqual(["willAppear", "willAppear:done", "didReceiveSettings"]);
+
+      settings.open();
+      await flush();
+
+      expect(calls.slice(-2)).toEqual(["sendToPlugin", "sendToPlugin:done"]);
+    });
+
+    it("holds a later lifecycle event, as every event does", async () => {
+      const { calls, enqueue } = createRecorder();
+      const message = gate();
+
+      enqueue("ctx", "willAppear");
+      enqueue("ctx", "sendToPlugin", { gate: message.promise });
+      enqueue("ctx", "didReceiveSettings");
+      enqueue("ctx", "willDisappear");
+
+      expect(calls).toEqual(["willAppear", "willAppear:done", "sendToPlugin"]);
+
+      message.open();
+      await flush();
+
+      expect(calls).toEqual([
+        "willAppear",
+        "willAppear:done",
+        "sendToPlugin",
+        "sendToPlugin:done",
+        "didReceiveSettings",
+        "didReceiveSettings:done",
+        "willDisappear",
+        "willDisappear:done",
+      ]);
+    });
+
+    it("never waits for input in flight", async () => {
+      const { calls, enqueue } = createRecorder();
+      const press = gate();
+
+      enqueue("ctx", "willAppear");
+      enqueue("ctx", "keyDown", { gate: press.promise });
+      enqueue("ctx", "sendToPlugin");
+
+      expect(calls).toEqual(["willAppear", "willAppear:done", "keyDown", "sendToPlugin", "sendToPlugin:done"]);
+
+      press.open();
+      await flush();
+    });
+
+    it("input never waits for a PI message in flight", async () => {
+      const { calls, enqueue } = createRecorder();
+      const message = gate();
+
+      enqueue("ctx", "willAppear");
+      enqueue("ctx", "sendToPlugin", { gate: message.promise });
+
+      for (const kind of ["keyDown", "keyUp", "dialDown", "dialUp", "dialRotate", "touchTap"] as const) {
+        enqueue("ctx", kind);
+      }
+
+      expect(calls).toEqual([
+        "willAppear",
+        "willAppear:done",
+        "sendToPlugin",
+        "keyDown",
+        "keyDown:done",
+        "keyUp",
+        "keyUp:done",
+        "dialDown",
+        "dialDown:done",
+        "dialUp",
+        "dialUp:done",
+        "dialRotate",
+        "dialRotate:done",
+        "touchTap",
+        "touchTap:done",
+      ]);
+
+      message.open();
+      await flush();
+    });
+
+    it("two PI messages do not wait for each other", async () => {
+      const { calls, enqueue } = createRecorder();
+      const first = gate();
+
+      enqueue("ctx", "willAppear");
+      enqueue("ctx", "sendToPlugin", { gate: first.promise, label: "first" });
+      enqueue("ctx", "sendToPlugin", { label: "second" });
+
+      expect(calls).toEqual(["willAppear", "willAppear:done", "first", "second", "second:done"]);
+
+      first.open();
+      await flush();
+    });
+
+    it("is outside the input spacing rule: released with the presses, it starts at once and moves no press", async () => {
+      useFakeClock();
+      const { order } = createRecorder();
+      const t0 = performance.now();
+      const ran: Array<[string, number]> = [];
+      const task = (label: string, hold?: Promise<void>) => (): Promise<void> | void => {
+        ran.push([label, performance.now() - t0]);
+
+        return hold;
+      };
+      const appear = gate();
+
+      order.enqueue("ctx", "willAppear", task("willAppear", appear.promise));
+      await vi.advanceTimersByTimeAsync(100);
+      order.enqueue("ctx", "keyDown", task("keyDown"));
+      await vi.advanceTimersByTimeAsync(400);
+      order.enqueue("ctx", "sendToPlugin", task("sendToPlugin"));
+      await vi.advanceTimersByTimeAsync(400);
+      order.enqueue("ctx", "keyUp", task("keyUp"));
+      await vi.advanceTimersByTimeAsync(1100);
+
+      appear.open();
+      await vi.advanceTimersByTimeAsync(0);
+
+      // The PI message starts with the press, not 400 ms after it; the release
+      // keeps its 800 ms hold from the press, not a spacing from the PI message.
+      expect(ran).toEqual([
+        ["willAppear", 0],
+        ["keyDown", 2000],
+        ["sendToPlugin", 2000],
+      ]);
+
+      await vi.advanceTimersByTimeAsync(800);
+
+      expect(ran.at(-1)).toEqual(["keyUp", 2800]);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("a PI message behind an appear, with no input around it, starts the moment the appear settles", async () => {
+      useFakeClock();
+      const { order } = createRecorder();
+      const appear = gate();
+      const started: number[] = [];
+      const t0 = performance.now();
+
+      order.enqueue("ctx", "willAppear", () => appear.promise);
+      await vi.advanceTimersByTimeAsync(300);
+      order.enqueue("ctx", "sendToPlugin", () => {
+        started.push(performance.now() - t0);
+      });
+      await vi.advanceTimersByTimeAsync(700);
+
+      appear.open();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(started).toEqual([1000]);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("is dropped for a context that never appeared, with the input warn once and then debug", () => {
+      const { logger, calls, enqueue } = createRecorder();
+      const line = "Dropped sendToPlugin for ctx: it never appeared (the host sent no willAppear for it)";
+
+      expect(enqueue("ctx", "sendToPlugin")).toBeUndefined();
+      expect(enqueue("ctx", "sendToPlugin")).toBeUndefined();
+
+      expect(calls).toEqual([]);
+      expect(logger.warn.mock.calls).toEqual([[line]]);
+      expect(logger.debug.mock.calls).toEqual([[line]]);
+    });
+
+    it("is dropped after a disappear, at debug, while the teardown still waits", async () => {
+      const { order, logger, calls, enqueue } = createRecorder();
+      const appear = gate();
+
+      enqueue("ctx", "willAppear", { gate: appear.promise });
+      enqueue("ctx", "willDisappear");
+
+      expect(enqueue("ctx", "sendToPlugin")).toBeUndefined();
+
+      appear.open();
+      await flush();
+
+      expect(order.isLive("ctx")).toBe(false);
+      expect(calls).toEqual(["willAppear", "willAppear:done", "willDisappear", "willDisappear:done"]);
+      expect(logger.debug.mock.calls.map(([line]) => line)).toContain(
+        "Dropped sendToPlugin for ctx: it has disappeared",
+      );
+      expect(logger.warn).not.toHaveBeenCalled();
+    });
+
+    it("supersedes nothing and ends no appearance", async () => {
+      const { order } = createRecorder();
+      const appear = gate();
+      const press = gate();
+      let appearArrival: ContextEventArrival | undefined;
+      let pressArrival: ContextEventArrival | undefined;
+
+      void order.enqueue("ctx", "willAppear", async (arrival) => {
+        appearArrival = arrival;
+        await appear.promise;
+      });
+      void order.enqueue("ctx", "sendToPlugin", () => undefined);
+
+      expect(appearArrival?.isSuperseded()).toBe(false);
+      expect(appearArrival?.hasAppearanceEnded()).toBe(false);
+
+      appear.open();
+      await flush();
+
+      void order.enqueue("ctx", "keyDown", async (arrival) => {
+        pressArrival = arrival;
+        await press.promise;
+      });
+      void order.enqueue("ctx", "sendToPlugin", () => undefined);
+
+      expect(pressArrival?.isSuperseded()).toBe(false);
+      expect(pressArrival?.hasAppearanceEnded()).toBe(false);
+
+      press.open();
+      await flush();
+    });
+
+    it("its own token is false alone, superseded by a later settings change, and ended by a later disappear", async () => {
+      const { order } = createRecorder();
+      const message = gate();
+      let seen: ContextEventArrival | undefined;
+
+      void order.enqueue("ctx", "willAppear", () => undefined);
+      void order.enqueue("ctx", "sendToPlugin", async (arrival) => {
+        seen = arrival;
+        await message.promise;
+      });
+
+      expect(seen?.isSuperseded()).toBe(false);
+      expect(seen?.hasAppearanceEnded()).toBe(false);
+
+      void order.enqueue("ctx", "keyDown", () => undefined);
+
+      expect(seen?.isSuperseded()).toBe(false);
+
+      void order.enqueue("ctx", "didReceiveSettings", () => undefined);
+
+      expect(seen?.isSuperseded()).toBe(true);
+      expect(seen?.hasAppearanceEnded()).toBe(false);
+
+      void order.enqueue("ctx", "willDisappear", () => undefined);
+
+      expect(seen?.isSuperseded()).toBe(true);
+      expect(seen?.hasAppearanceEnded()).toBe(true);
+
+      message.open();
+      await flush();
+    });
+
+    it("keeps no record behind once its context has disappeared and it has settled", async () => {
+      const { order, enqueue } = createRecorder();
+      const message = gate();
+
+      enqueue("ctx", "willAppear");
+      enqueue("ctx", "sendToPlugin", { gate: message.promise });
+      enqueue("ctx", "willDisappear");
+
+      expect(order.size).toBe(1);
+
+      message.open();
+      await flush();
+
+      expect(order.size).toBe(0);
     });
   });
 });
