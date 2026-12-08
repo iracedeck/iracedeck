@@ -65,6 +65,9 @@ export function listenForEffectiveSettings(onValues: EffectiveValuesCallback): S
   // sdpi's dispatcher has no try/catch, so a throw here would starve the
   // handlers after this one: nothing escapes.
   const handler = (message: unknown): void => {
+    // An event without `unsubscribe` keeps calling a stopped listener.
+    if (!listening) return;
+
     try {
       const values = parseEffectiveSettingsMessage(payloadOf(message));
 

@@ -236,6 +236,21 @@ describe("listenForEffectiveSettings (#1864)", () => {
     expect(fake.client.sendToPropertyInspector.unsubscribe).toHaveBeenCalledTimes(1);
   });
 
+  it("stops delivering once stopped on an event that cannot unsubscribe", () => {
+    const fake = fakeClient();
+    const onValues = vi.fn();
+
+    (fake.client.sendToPropertyInspector as { unsubscribe?: unknown }).unsubscribe = undefined;
+
+    const stop = listenForEffectiveSettings(onValues);
+
+    stop();
+    fake.dispatch(answer({ "dial.mode": "cycle-driving" }));
+
+    expect(fake.handlerCount()).toBe(1);
+    expect(onValues).not.toHaveBeenCalled();
+  });
+
   it("does nothing without an sdpi client", async () => {
     const stop = listenForEffectiveSettings(vi.fn());
 
