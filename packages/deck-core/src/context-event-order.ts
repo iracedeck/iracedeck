@@ -324,6 +324,12 @@ function handled<T>(promise: Promise<T>): Promise<T> {
  * );
  * ```
  *
+ * On a host whose dispatch awaits the per-action callback before it runs its
+ * global listeners (Mirabox's `routeEvent`), catch this promise instead of
+ * returning it, or a global command such as `openSettings` arriving while the
+ * context's queue is busy waits for that queue; a dispatcher that runs nothing
+ * after the callback may await it and so see the handler's error.
+ *
  * `enqueue` returns the task's own promise, so a host's dispatch logging sees
  * the handler's error as before; it returns `undefined` when the event was
  * dropped at arrival. **Await or catch the result; a discarded one is safe but
