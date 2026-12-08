@@ -180,11 +180,14 @@ export function countWork(fn, { modules }) {
     post("Profiler.takePreciseCoverage");
     RegExp.prototype.exec = function (s) {
       runs++;
-      const text = String(s);
-      const from = this.global || this.sticky ? this.lastIndex : 0;
+      // Converted once, as the native `exec` converts it, so the text counted is the text matched.
+      const text = `${s}`;
+      // Where the native `exec` starts: `lastIndex` as a length (NaN and below zero are 0), for a global or sticky pattern only.
+      const last = Math.trunc(Number(this.lastIndex));
+      const from = (this.global || this.sticky) && last > 0 ? last : 0;
       // A `v` class may nest another, which the source reader does not follow: such a pattern counts as unanchored, the larger count.
       const anchored = this.sticky || (!this.multiline && !this.unicodeSets && anchoredSource(this.source));
-      const found = exec.call(this, s);
+      const found = exec.call(this, text);
       const span = anchored ? (found?.[0].length ?? 0) : (found ? found.index + found[0].length : text.length) - from;
       chars += Math.max(1, span);
       return found;
@@ -195,8 +198,11 @@ export function countWork(fn, { modules }) {
     } finally {
       RegExp.prototype.exec = exec;
     }
-    if (typeof result?.then === "function")
+    if (typeof result?.then === "function") {
+      // Its rejection, if it rejects, is this misuse's too: handled here, so only the error below is reported.
+      result.then(undefined, () => {});
       throw new Error("countWork counts a synchronous call: `fn` returned a promise");
+    }
     const { result: scripts } = post("Profiler.takePreciseCoverage");
     let blocks = 0;
     for (const script of scripts)
@@ -230,28 +236,31 @@ export function overBound(small, large, bound, measures = MEASURES) {
 
 /**
  * Runs `probe` in a fresh `node` child, killed after `timeoutMs`, and returns
- * `{ timedOut: false, value }` with what it returned, or `{ timedOut: true }`
- * when it did not finish in time. A child that fails otherwise throws, with
- * its stderr.
+ * `{ timedOut: false, value }` with what it returned, or `{ timedOut: true,
+ * stderr }` when it did not finish in time, with what it wrote to stderr
+ * first: a probe that calls `mark(text)` (a synchronous write to stderr)
+ * just before its slow step shows the timeout came there, not in the child's
+ * start. A child that fails otherwise throws, with its stderr.
  *
  * `probe` travels as source, so it must be self-contained: it closes over
  * nothing and reaches everything through its one argument, which holds this
- * module's exports (`countWork`, `overBound`, …), each module of `imports` (a
- * name to a file URL or path) under its name, and `data`, any JSON value. The
- * child starts counting before it imports them, so `countWork` sees every
- * block of the `imports`. `probe` may be async; its value must be JSON. `data`
- * and `imports` go through stdin, so neither is bound by the command line's
- * length.
+ * module's exports (`countWork`, `overBound`, …), `mark`, each module of
+ * `imports` (a name to a file URL or path) under its name, and `data`, any
+ * JSON value. It cannot `import()` for itself: Vite rewrites a test file's
+ * `import()` to a helper the child does not have. The child starts counting
+ * before it imports them, so `countWork` sees every block of the `imports`.
+ * `probe` may be async; its value must be JSON. `data` and `imports` go
+ * through stdin, so neither is bound by the command line's length.
  */
 export function probeInChild(probe, { imports = {}, data = null, timeoutMs }) {
   if (!(timeoutMs > 0)) throw new Error("probeInChild needs a positive timeoutMs");
   const script = `
-    import { readFileSync } from "node:fs";
+    import { readFileSync, writeSync } from "node:fs";
     import { pathToFileURL } from "node:url";
     const workCount = await import(${JSON.stringify(import.meta.url)});
     workCount.startCounting();
     const { imports, data } = JSON.parse(readFileSync(0, "utf8"));
-    const arg = { ...workCount, data };
+    const arg = { ...workCount, data, mark: (text) => writeSync(2, String(text)) };
     for (const [name, id] of Object.entries(imports))
       arg[name] = await import(id.startsWith("file:") ? id : pathToFileURL(id).href);
     const value = await (${probe})(arg);
@@ -265,7 +274,7 @@ export function probeInChild(probe, { imports = {}, data = null, timeoutMs }) {
     killSignal: "SIGKILL",
     maxBuffer: 64 * 1024 * 1024,
   });
-  if (r.error?.code === "ETIMEDOUT") return { timedOut: true };
+  if (r.error?.code === "ETIMEDOUT") return { timedOut: true, stderr: r.stderr ?? "" };
   if (r.error) throw r.error;
   if (r.status !== 0) throw new Error(`the probe exited with ${r.status ?? r.signal}: ${r.stderr}`);
   return { timedOut: false, value: JSON.parse(r.stdout) };

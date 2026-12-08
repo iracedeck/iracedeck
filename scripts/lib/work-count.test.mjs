@@ -120,8 +120,45 @@ describe("countWork", () => {
     for (const re of [/^y|z/, /^y|^z|w/, /(^y)|^z/, /^y|^z/m, /y/]) expect(chars(re), String(re)).toBe(1000);
   });
 
-  it("refuses an async call and a nested count", () => {
+  it("starts a global run's count where the native exec starts: lastIndex as a length", () => {
+    const text = `x${"-".repeat(999)}`;
+    const from = (lastIndex) => {
+      const re = /y/g;
+      re.lastIndex = lastIndex;
+      return countWork(() => re.test(text), { modules: [] }).chars;
+    };
+    // NaN and below zero are 0: a whole failed scan, never a NaN that overBound would pass over.
+    expect([from(Number.NaN), from(-5), from(0)]).toEqual([1000, 1000, 1000]);
+    expect([from(400), from(400.7)]).toEqual([600, 600]);
+  });
+
+  it("converts the text once, as the native exec does, and matches what it counted", () => {
+    let conversions = 0;
+    const flip = { toString: () => (conversions++ ? "b" : "a") };
+    const work = countWork(() => /a/.exec(flip), { modules: [] });
+    expect(work.result?.[0]).toBe("a");
+    expect([conversions, work.chars]).toEqual([1, 1]);
+  });
+
+  it("refuses an async call, leaving no unhandled rejection behind, and a nested count", async () => {
     expect(() => countWork(async () => 1, { modules: [] })).toThrow(/synchronous/);
+    const unhandled = [];
+    const record = (reason) => unhandled.push(reason);
+    process.on("unhandledRejection", record);
+    try {
+      expect(() =>
+        countWork(
+          async () => {
+            throw new Error("late");
+          },
+          { modules: [] },
+        ),
+      ).toThrow(/synchronous/);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    } finally {
+      process.off("unhandledRejection", record);
+    }
+    expect(unhandled).toEqual([]);
     expect(() => countWork(() => countWork(() => 1, { modules: [] }), { modules: [] })).toThrow(/does not nest/);
     // Neither left a count running: the next one starts.
     expect(countWork(() => 2, { modules: [] }).result).toBe(2);
@@ -185,11 +222,16 @@ describe("probeInChild", () => {
   let counted;
   let failed;
   beforeAll(() => {
-    // A planted catastrophic pattern: 2^40 ways to split the a's, none of which matches.
-    catastrophic = probeInChild(({ data }) => /^(a+)+$/.test(`${"a".repeat(data)}!`), {
-      data: 40,
-      timeoutMs: 3_000,
-    });
+    // A planted catastrophic pattern: 2^40 ways to split the a's, none of which matches. It marks
+    // stderr first, so a timeout spent starting the child is not taken for one spent in the pattern;
+    // 10 s is far past a start under load, and the pattern never finishes in any deadline.
+    catastrophic = probeInChild(
+      ({ data, mark }) => {
+        mark("matching\n");
+        return /^(a+)+$/.test(`${"a".repeat(data)}!`);
+      },
+      { data: 40, timeoutMs: 10_000 },
+    );
     benign = probeInChild(({ data }) => /^a+$/.test(`${"a".repeat(data)}!`), { data: 40, timeoutMs: 30_000 });
     // A path, not a URL, to show `imports` takes either.
     counted = probeInChild(
@@ -212,8 +254,8 @@ describe("probeInChild", () => {
     }
   }, 60_000);
 
-  it("returns the timeout marker for a pattern that cannot finish", () =>
-    expect(catastrophic).toEqual({ timedOut: true }));
+  it("returns the timeout marker for a pattern that cannot finish, timed out in the pattern", () =>
+    expect(catastrophic).toEqual({ timedOut: true, stderr: "matching\n" }));
   it("returns the probe's value when it finishes", () => expect(benign).toEqual({ timedOut: false, value: false }));
   it("counts in the child, every block of the modules it imports", () => {
     expect(counted.timedOut).toBe(false);
