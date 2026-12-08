@@ -5047,9 +5047,14 @@ function* argumentWords(t, k, end) {
  * to the word before it or not (`--dry-run>push.log`, `-w>"$LOG"`), as bash
  * splits them; `raw` is the word's text in `text` and `word` it decoded
  * ({@link shellWordPairs}). The walk stops where {@link argumentWords} does: at
- * the command's end, a comment, and a quote that never closes.
+ * the command's end, a comment, and a quote that never closes. A mask blanks
+ * a comment's `#` with its text, so the `#` that starts a word outside the
+ * masked text is put back first (`--body x # $NOTE` ends at the `#`, PR
+ * #1946); one inside a quote or a heredoc body follows a blanked character.
  */
 export function argumentWordPairs(text, spans = text) {
+  if (spans !== text)
+    spans = spans.replace(/_/g, (u, i) => (text[i] === "#" && (i === 0 || /\s/.test(spans[i - 1])) ? "#" : u));
   return [...argumentWords(spans, 0, Math.min(text.length, spans.length))].map(([k, e]) => {
     const raw = text.slice(k, e);
     return {
@@ -6730,7 +6735,13 @@ export function* chainCommands(command, cwd, re, shell = BASH) {
       // Where its own words end, a `$( … )` or backtick among them included,
       // which `args` stops at (`--title "$(date)" -m 3.9`): the command's end
       // past them, its string's close at the latest (CodeRabbit CLI on #1877).
-      const inTick = (text.slice(0, start).match(/\x60/g)?.length ?? 0) % 2 === 1;
+      // Live backticks only: an escaped one (`echo \``) opens nothing (PR #1946).
+      const ticks =
+        text
+          .slice(0, start)
+          .replace(/\\[\s\S]/g, "")
+          .match(/\x60/g)?.length ?? 0;
+      const inTick = ticks % 2 === 1;
       const end = cut === "(" || cut === "\x60" ? Math.min(commandEnd(text, from, inTick), close ?? Infinity) : to;
       yield {
         base: lead ?? base,

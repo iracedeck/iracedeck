@@ -393,12 +393,17 @@ const EDIT_FLAGS = {
  * an owner (CodeRabbit CLI on #1877), and so does a flag's name or cluster
  * letter that expands, and a flag's value, attached or the next word, that
  * expands or globs outside its quotes (`-t $TITLE`, `--title=$(…)`), which
- * bash splits into words that may be one (PR #1946); `-t "$TITLE"` is one
- * value. Only a command that takes operands (`flags.operands`:
- * an edit's issue numbers) reads such a word as one, when it holds no command
- * substitution (`$n`, `"$N"`, `${url##*}`).
+ * bash splits into words that may be one (PR #1946), when `mentioned` says
+ * the command's text spells an owner flag somewhere ({@link OWNER_MENTION}),
+ * as in `TITLE='x --milestone 3.9'; … -t $TITLE`; `-t "$TITLE"` is one
+ * value. A value that splits with no owner flag in sight (`--body-file
+ * $S/issue.md`, the everyday filing) is read as the file or text it names:
+ * the replay corpus held dozens, all passed by origin/master. Only a command
+ * that takes operands (`flags.operands`: an edit's issue numbers) reads such
+ * a word as one, when it holds no command substitution (`$n`, `"$N"`,
+ * `${url##*}`).
  */
-function namesOwner(words, flags) {
+function namesOwner(words, flags, mentioned = true) {
   for (const f of ghFlags(words, flags)) {
     if (f.expands) return true;
     if (f.flag === undefined) {
@@ -408,10 +413,17 @@ function namesOwner(words, flags) {
     if (f.flag.startsWith("--") ? flags.ownerLong.has(f.flag) : flags.ownerShort.includes(f.flag[1])) return true;
     // A value the shell may split into more words, any of them an owner flag
     // (`-t $TITLE`, `TITLE='x --milestone 3.9'`; {@link splitsUnquoted}).
-    if (f.value && splitsUnquoted(f.value.word.raw)) return true;
+    if (mentioned && f.value && splitsUnquoted(f.value.word.raw)) return true;
   }
   return false;
 }
+
+/**
+ * An owner flag spelled anywhere in a command's text, the signal origin/master
+ * read alone for `gh issue create` (PR #1946): what a value the shell splits
+ * ({@link namesOwner}) may carry into the create's words.
+ */
+const OWNER_MENTION = /\s(--milestone|--assignee|-a)\b/;
 
 /**
  * The words of one command's own text, `{ raw, word, known }` each (CodeRabbit
@@ -420,11 +432,14 @@ function namesOwner(words, flags) {
  * substitution, a heredoc inside one included, is one word, and a redirection
  * and its target, glued to a word or not (`-w>"$LOG"`), are none; `word` is it
  * decoded, and `known` false where an expansion outside single quotes leaves
- * its value to run time. `undefined` when the lex is unsure of the text.
+ * its value to run time. `undefined` when the lex may have misread the
+ * quoting (`joinSureTo` short of the end: a quote that never closes, a `case`
+ * pattern inside a `$( … )`); a cause that changes no quoting, such as a
+ * `case` argument (`--title case`), leaves the words readable (PR #1946).
  */
 function ownWords(text) {
   const own = maskInert(text);
-  if (!own.sure) return undefined;
+  if (own.joinSureTo < text.length) return undefined;
   return argumentWordPairs(text, own.masked).map(({ raw, word }) => ({
     raw,
     word,
@@ -443,6 +458,7 @@ function ownWords(text) {
  * milestone; words the lexer is unsure of count as naming one.
  */
 function anyNamesOwner(c, ctx, re, flags) {
+  const mentioned = has(c, OWNER_MENTION);
   for (const { at, end, decoded, occurrence, via } of chainCommands(c, ctx.cwd, re, ctx.shell)) {
     let read = c.slice(at, end);
     if (decoded !== undefined) {
@@ -451,7 +467,7 @@ function anyNamesOwner(c, ctx, re, flags) {
     }
     if (via === "cmd") read = read.replace(/'/g, "\\'");
     const words = ownWords(read);
-    if (!words || namesOwner(words, flags)) return true;
+    if (!words || namesOwner(words, flags, mentioned)) return true;
     if (decoded !== undefined) excuseDecodedHit(c, re, occurrence);
   }
   return false;

@@ -7649,19 +7649,54 @@ describe("every spelling of a verb, a subcommand or a flag reaches the guards th
 
     // An unquoted expansion as a flag's value is split by bash into words, any
     // of which may be an owner flag (`-t $TITLE` with `TITLE='x --milestone
-    // 3.9'`); a double-quoted one stays the one value (CodeRabbit on PR #1946).
+    // 3.9'`), where the command spells one somewhere; a double-quoted one
+    // stays the one value (CodeRabbit on PR #1946).
     it.each([
       `TITLE='x --milestone 3.9'; gh issue create -t $TITLE --body x`,
       `gh issue create -t $(echo x --milestone 3.9) --body x`,
       "gh issue create -t `echo x --milestone 3.9` --body x",
       `gh issue create --title $(printf x -a me) --body x`,
       `gh issue create --body $(echo b --assignee me) -t x`,
+      `T='x -a me'; gh issue create --title=$T --body x`,
+      `T='x -a me'; gh issue create -t$T --body x`,
+      `T='x --assignee me'; gh issue create -wt $T`,
+      `T='x --milestone 3'; gh issue create -t \${T} --body x`,
+      `T='x --milestone 3'; n=$(gh issue create -t x) && gh issue edit $n --title $T`,
+      `ARGS=(x --milestone 3.9); gh issue create --title "\${ARGS[@]}" --body y`,
+      `set -- x -a me; gh issue create -t "$@" --body y`,
+    ])("refuses a create whose flag value may split into an owner flag: %s", (c) =>
+      expect(deny(c)).toMatch(/milestone and assignee/),
+    );
+
+    // With no owner flag spelled anywhere, a value that splits is read as the
+    // file or text it names, as origin/master reads it: the everyday filing
+    // (`--body-file $S/issue.md`) held dozens of replayed commands (PR #1946).
+    it.each([
       `gh issue create --title=$T --body x`,
       `gh issue create -t$T --body x`,
       `gh issue create -wt $T`,
       `gh issue create -t \${T} --body x`,
       `n=$(gh issue create -t x) && gh issue edit $n --title $T`,
-    ])("refuses a create whose flag value may split into an owner flag: %s", (c) =>
+      `gh issue create --title "\${ARGS[@]}" --body y`,
+      `S=/c/tmp; gh issue create --title "t" --label "area: platform" --body-file $S/issue.md`,
+      `gh issue create --title "t" --body-file $S/issue-x.md --label enhancement`,
+    ])("passes a create whose splitting value has no owner flag in sight: %s", (c) => passes(c));
+
+    // A `case` argument changes no quoting, and a comment is no word
+    // (CodeRabbit CLI on PR #1946).
+    it.each([
+      "gh issue create --title case --body details",
+      "gh issue create --title Fix --body Details # $NOTE",
+      "gh issue create --title Fix --body Details # $(cat flags)",
+    ])("passes a create the lexer reads surely: %s", (c) => passes(c));
+
+    // An escaped backtick in an earlier command opens no substitution, so
+    // the create's words still run to its end (CodeRabbit CLI on PR #1946).
+    it.each([
+      "echo \\` ; gh issue create -t `date` -a me",
+      "echo \\` ; gh issue create -t `date` --milestone 3",
+      "echo \\` ; n=$(gh issue create -t x) && gh issue edit $n --title `date` --milestone 3",
+    ])("refuses an owner after a backtick substitution past an escaped one: %s", (c) =>
       expect(deny(c)).toMatch(/milestone and assignee/),
     );
 
@@ -7677,12 +7712,6 @@ describe("every spelling of a verb, a subcommand or a flag reaches the guards th
       'gh issue create --title x --body "$(cat <<\'EOF\'\nSee "run `pnpm test`" for details\nEOF\n)"',
       'gh issue create --title x --body "$(cat <<\'EOF\'\nIt\'s "a *b* [c]" and "$HOME"\nEOF\n)"',
     ])("passes a create whose flag value is one quoted word: %s", (c) => passes(c));
-
-    // `"${ARGS[@]}"` is one word per element, quoted or not.
-    it.each([`gh issue create --title "\${ARGS[@]}" --body y`, `gh issue create -t "$@" --body y`])(
-      "refuses a create whose quoted flag value expands to several words: %s",
-      (c) => expect(deny(c)).toMatch(/milestone and assignee/),
-    );
 
     // pflag takes `=` after a switch in a cluster as that switch's value, so
     // the rest of the word is no further flags (CodeRabbit CLI on PR #1946).
