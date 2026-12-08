@@ -17,16 +17,22 @@
  *   `matchAll`) is one run, and the text it scans is counted as the
  *   merge-gate test counts it (#1820): from where it starts to the end of its
  *   match, or to the end of the input when it fails, and only its match (at
- *   least one character) when it is anchored where it starts (sticky, or a
- *   leading `^` without `m`). A loop that runs an unanchored regex over the
- *   rest of the text once per token is linear in `runs` and quadratic in
- *   `chars`.
+ *   least one character) when it is anchored where it starts: sticky, or,
+ *   without `m`, a `^` leading every top-level alternative (`/^a|^b/`, not
+ *   `/^a|b/`, whose second alternative searches the rest of the text). A loop
+ *   that runs an unanchored regex over the rest of the text once per token is
+ *   linear in `runs` and quadratic in `chars`.
  *
- * What none of them sees is one regex run's own backtracking, inside the
- * engine. A guard against an exponential (or polynomial) pattern therefore
- * runs in a child process at a size such a pattern could never finish, killed
- * by a timeout ({@link probeInChild}), so a regression fails by the timeout
- * instead of hanging the test worker.
+ * What none of them sees is work inside the engine that is not a regex run's
+ * scan. One regex run's own backtracking: a guard against an exponential (or
+ * polynomial) pattern therefore runs in a child process at a size such a
+ * pattern could never finish, killed by a timeout ({@link probeInChild}), so a
+ * regression fails by the timeout instead of hanging the test worker. And a
+ * builtin search (`indexOf`, `lastIndexOf`, `includes` of a string or an
+ * array): a loop that calls `text.indexOf(x, i)` once per token runs one
+ * block per token and no regex, so it reads as linear however far each call
+ * scans. Code held to a count walks its text in its own loops or in regex
+ * runs.
  *
  * **Call {@link startCounting} before the modules it counts are loaded.** V8
  * gives a function block counters only when it compiles the function while
@@ -109,6 +115,39 @@ export function startCounting() {
   post("Profiler.startPreciseCoverage", { callCount: true, detailed: true });
 }
 
+/** {@link anchoredSource}'s answer per regex source: the counted code runs the same few patterns millions of times. */
+const anchoredSources = new Map();
+
+/**
+ * Whether every top-level alternative of a regex `source` starts with `^`, so
+ * that without `m` the pattern can only match where a run starts: `^a|^b` and
+ * `^(?:a|b)` are, `^a|b` is not. A `|` escaped, in a class or in a group
+ * separates no top-level alternative.
+ */
+function anchoredSource(source) {
+  let answer = anchoredSources.get(source);
+  if (answer !== undefined) return answer;
+  let depth = 0;
+  let inClass = false;
+  let atAlternative = true;
+  answer = true;
+  for (let i = 0; i < source.length && answer; i++) {
+    const c = source[i];
+    if (atAlternative) {
+      answer = c === "^";
+      atAlternative = false;
+    }
+    if (c === "\\") i++;
+    else if (inClass) inClass = c !== "]";
+    else if (c === "[") inClass = true;
+    else if (c === "(") depth++;
+    else if (c === ")") depth--;
+    else if (c === "|" && depth === 0) atAlternative = true;
+  }
+  anchoredSources.set(source, answer);
+  return answer;
+}
+
 /** Set while a `countWork` call runs: two at once would share the counters and stack their `exec` patches. */
 let counting = false;
 
@@ -140,7 +179,8 @@ export function countWork(fn, { modules }) {
       runs++;
       const text = String(s);
       const from = this.global || this.sticky ? this.lastIndex : 0;
-      const anchored = this.sticky || (this.source.startsWith("^") && !this.multiline);
+      // A `v` class may nest another, which the source reader does not follow: such a pattern counts as unanchored, the larger count.
+      const anchored = this.sticky || (!this.multiline && !this.unicodeSets && anchoredSource(this.source));
       const found = exec.call(this, s);
       const span = anchored ? (found?.[0].length ?? 0) : (found ? found.index + found[0].length : text.length) - from;
       chars += Math.max(1, span);

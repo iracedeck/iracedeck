@@ -95,6 +95,16 @@ describe("countWork", () => {
     expect(RegExp.prototype.exec).toBe(exec);
   });
 
+  it("counts only the match of a pattern anchored in every alternative, and a whole failed scan otherwise", () => {
+    // Nothing matches anywhere: an anchored run fails at once (1), an unanchored one searches the whole text.
+    const text = `x${"-".repeat(999)}`;
+    const chars = (re) => countWork(() => re.test(text), { modules: [] }).chars;
+    for (const re of [/^y|^z/, /^(?:y|z)/, /^y[|]z/, /^y\|z/, /^y(z|w)|^w/, /y/y])
+      expect(chars(re), String(re)).toBe(1);
+    // The second alternative of `^y|z` searches the rest of the text; so does every `^` under `m`.
+    for (const re of [/^y|z/, /^y|^z|w/, /(^y)|^z/, /^y|^z/m, /y/]) expect(chars(re), String(re)).toBe(1000);
+  });
+
   it("refuses an async call and a nested count", () => {
     expect(() => countWork(async () => 1, { modules: [] })).toThrow(/synchronous/);
     expect(() => countWork(() => countWork(() => 1, { modules: [] }), { modules: [] })).toThrow(/does not nest/);

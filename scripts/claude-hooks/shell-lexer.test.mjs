@@ -19,10 +19,12 @@ const MASTER = path.join(REPO, "master");
 const tree = (...parts) => path.join(REPO, ...parts);
 
 /**
- * How many times a read's work may grow when its input doubles. Every linear
- * read here grows ×1.98 to ×2.03 in each measure, and the quadratic shapes
- * these tests were written against ×2.9 to ×3.3 at the sizes their callers
- * pick (#1891).
+ * How many times a read's work may grow when its input doubles. Every read
+ * here grows ×1.98 to ×2.07 in each measure: the worst, a chain of heredocs
+ * (`bash <<A`), is n log n in its blocks through the lexer's binary searches,
+ * a growth that falls toward ×2 as n grows. The quadratic shapes these tests
+ * were written against grow ×2.9 to ×3.3 at the sizes their callers pick
+ * (#1891).
  */
 const LINEAR_GROWTH = 2.25;
 
