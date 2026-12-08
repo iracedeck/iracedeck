@@ -1,4 +1,7 @@
 import { spawnSync } from "node:child_process";
+import os from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { countWork, growth, moduleKey, overBound, probeInChild, startCounting } from "./work-count.mjs";
@@ -23,10 +26,22 @@ function read(command) {
 describe("moduleKey", () => {
   it("reads a path, a file URL, a URL object and a Vite /@fs/ id of one file as one key", () => {
     const file = LEXER.href;
-    const keys = [file, new URL(file), `${file}?v=123`, `${file}#x`, `/@fs/${moduleKey(file)}`, moduleKey(file)].map(
-      moduleKey,
-    );
+    const keys = [
+      file,
+      new URL(file),
+      `${file}?v=123`,
+      `${file}#x`,
+      `/@fs/${moduleKey(file)}`,
+      `/@fs/${moduleKey(file)}?v=123`,
+      moduleKey(file),
+    ].map(moduleKey);
     expect(new Set(keys).size).toBe(1);
+  });
+  it("keeps a # in a plain path: a checkout at ir#1891 is the key of its file URL", () => {
+    const file = path.join(os.tmpdir(), "ir#1891", "x.mjs");
+    expect(moduleKey(file)).toMatch(/ir#1891\/x\.mjs$/i);
+    expect(moduleKey(pathToFileURL(file))).toBe(moduleKey(file));
+    expect(moduleKey(pathToFileURL(file).href)).toBe(moduleKey(file));
   });
   it("tells two files apart", () => expect(moduleKey(LEXER)).not.toBe(moduleKey(RULES)));
 });

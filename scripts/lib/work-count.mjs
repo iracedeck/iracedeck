@@ -62,14 +62,17 @@ export const MEASURES = Object.freeze(["blocks", "runs", "chars"]);
 
 /**
  * A module named as a path or a URL, or a script URL as V8 reports it, reduced
- * to one comparable form: a filesystem path without query or hash, a Vite
- * `/@fs/` prefix or a leading slash before a drive letter, with forward
- * slashes, and in lower case on Windows, whose paths ignore case.
+ * to one comparable form: a filesystem path without a URL's query or hash or a
+ * Vite id's `/@fs/` prefix and `?` query, or a leading slash before a drive
+ * letter, with forward slashes, and in lower case on Windows, whose paths
+ * ignore case. A plain path keeps every character, so a checkout at
+ * `ir#1891` is the same key as its file URL's `ir%231891`.
  */
 export function moduleKey(id) {
-  let s = String(id instanceof URL ? id.href : id).replace(/[?#].*$/s, "");
+  let s = String(id instanceof URL ? id.href : id);
+  // A file URL's path is its pathname alone: the query and hash fall away.
   if (s.startsWith("file:")) s = fileURLToPath(s);
-  else if (s.startsWith("/@fs/")) s = s.slice("/@fs".length);
+  else if (s.startsWith("/@fs/")) s = s.slice("/@fs".length).replace(/\?.*$/s, "");
   if (/^\/[A-Za-z]:[\\/]/.test(s)) s = s.slice(1);
   s = path.resolve(s).replaceAll("\\", "/");
   return process.platform === "win32" ? s.toLowerCase() : s;
