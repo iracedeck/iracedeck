@@ -29,6 +29,7 @@ vi.mock("./ulanzi-client.js", () => ({
     openUrl = vi.fn();
     setImage = vi.fn();
     setSettings = vi.fn();
+    sendToPropertyInspector = vi.fn();
     // No cache by default: the adapter then falls back to the event's settings.
     cachedSettings = vi.fn();
 
@@ -330,11 +331,11 @@ describe("UlanziPlatformAdapter", () => {
   });
 
   describe("registerAction", () => {
-    it("should register all 8 event handlers on the client", () => {
+    it("should register all 9 event handlers on the client", () => {
       const handler: IDeckActionHandler = {};
       adapter.registerAction("com.test.action", handler);
 
-      expect(client.onActionEvent).toHaveBeenCalledTimes(8);
+      expect(client.onActionEvent).toHaveBeenCalledTimes(9);
 
       const registeredEvents = actionEventCalls().map((call) => call[1]);
       expect(registeredEvents).toContain("willAppear");
@@ -345,6 +346,7 @@ describe("UlanziPlatformAdapter", () => {
       expect(registeredEvents).toContain("dialRotate");
       expect(registeredEvents).toContain("dialDown");
       expect(registeredEvents).toContain("dialUp");
+      expect(registeredEvents).toContain("sendToPlugin");
     });
 
     it("should pass correct UUID to all event registrations", () => {
@@ -471,6 +473,9 @@ describe("UlanziPlatformAdapter", () => {
       await ev.action.setImage("test");
       await ev.action.setTitle("test");
       expect(client.setImage).not.toHaveBeenCalled();
+      // So is the PI send (#1940): the context is going, so is its PI.
+      await expect(ev.action.sendToPropertyInspector({ event: "probe" })).resolves.toBeUndefined();
+      expect(client.sendToPropertyInspector).not.toHaveBeenCalled();
     });
 
     it("reflects the tracked controller type in willDisappear isKey()", async () => {
@@ -534,6 +539,106 @@ describe("UlanziPlatformAdapter", () => {
   // ContextEventOrder, which also drops input for a context the host never
   // sent an `add` for. The generic ordering rules are the contract suite in
   // adapter.order-contract.test.ts; what is here is Ulanzi's own.
+  describe("PI messages (#1940)", () => {
+    const CONTEXT = "com.test.action___5___a";
+
+    const appear = async (handler: IDeckActionHandler): Promise<void> => {
+      adapter.registerAction("com.test.action", handler);
+
+      await actionEventHandler("willAppear")({
+        event: "willAppear",
+        action: "com.test.action",
+        context: CONTEXT,
+        payload: { settings: { mode: "next" } },
+      });
+    };
+
+    const piMessage = (message: unknown, context = CONTEXT) =>
+      actionEventHandler("sendToPlugin")({
+        event: "sendToPlugin",
+        action: "com.test.action",
+        context,
+        payload: { message } as Record<string, unknown>,
+      });
+
+    it("delivers a live context's PI message to onSendToPlugin with its handle and arrival fields, and no settings", async () => {
+      const onSendToPlugin = vi.fn(async () => {});
+
+      await appear({ onWillAppear: vi.fn(), onSendToPlugin });
+      await piMessage({ event: "effectiveSettingsRequest", version: 1 });
+
+      expect(onSendToPlugin).toHaveBeenCalledOnce();
+
+      const [ev] = onSendToPlugin.mock.calls[0] as unknown as [Record<string, unknown>];
+
+      expect(ev.message).toEqual({ event: "effectiveSettingsRequest", version: 1 });
+      expect((ev.action as { id: string }).id).toBe(CONTEXT);
+      expect(typeof ev.isSuperseded).toBe("function");
+      expect(typeof ev.hasAppearanceEnded).toBe("function");
+      expect(ev).not.toHaveProperty("payload");
+
+      // The handle it carries sends to that context's PI.
+      await (
+        ev.action as { sendToPropertyInspector(p: Record<string, unknown>): Promise<void> }
+      ).sendToPropertyInspector({
+        event: "answer",
+      });
+      expect(client.sendToPropertyInspector).toHaveBeenCalledWith(CONTEXT, { event: "answer" });
+    });
+
+    it("carries the controller the context has when the task runs", async () => {
+      const onSendToPlugin = vi.fn(async () => {});
+
+      adapter.registerAction("com.test.action", { onWillAppear: vi.fn(), onSendToPlugin });
+      await actionEventHandler("willAppear")({
+        event: "willAppear",
+        action: "com.test.action",
+        context: CONTEXT,
+        payload: { settings: {}, controller: "Encoder" },
+      });
+      await piMessage({ event: "probe" });
+
+      const [ev] = onSendToPlugin.mock.calls[0] as unknown as [{ action: { isDial(): boolean } }];
+
+      expect(ev.action.isDial()).toBe(true);
+    });
+
+    it.each([
+      ["array", ["openSettings"]],
+      ["string", "openSettings"],
+      ["number", 42],
+      ["null", null],
+      ["absent", undefined],
+    ])("drops a %s payload at the adapter too", async (_kind, message) => {
+      const onSendToPlugin = vi.fn(async () => {});
+
+      await appear({ onWillAppear: vi.fn(), onSendToPlugin });
+      await piMessage(message);
+
+      expect(onSendToPlugin).not.toHaveBeenCalled();
+    });
+
+    it("drops a PI message for a context that never appeared", async () => {
+      const onSendToPlugin = vi.fn(async () => {});
+
+      await appear({ onWillAppear: vi.fn(), onSendToPlugin });
+      await piMessage({ event: "probe" }, "com.test.action___9___never");
+
+      expect(onSendToPlugin).not.toHaveBeenCalled();
+    });
+
+    it("returns the enqueue promise to the client, which runs each frame's dispatch on its own", async () => {
+      // The client's routeEvent is discarded per frame (`void this.routeEvent`),
+      // so returning the promise holds no other frame; it only lets the
+      // client log a handler's rejection, as for every other event.
+      const failure = new Error("boom");
+
+      await appear({ onWillAppear: vi.fn(), onSendToPlugin: vi.fn(async () => Promise.reject(failure)) });
+
+      await expect(piMessage({ event: "probe" })).rejects.toBe(failure);
+    });
+  });
+
   describe("controller from dial input (#1530)", () => {
     const UUID = "com.test.action";
     const CTX = "com.test.action___3___abc";
@@ -1368,6 +1473,17 @@ describe("UlanziPlatformAdapter", () => {
       await ev.action.setSettings({ mode: "next" });
 
       expect(client.setSettings).toHaveBeenCalledWith("ctx-set", { mode: "next" });
+    });
+
+    it("delegates sendToPropertyInspector to the client with its own context, and resolves (#1940)", async () => {
+      const ev = await fireWillAppear("com.test.action___5___a");
+
+      await expect(ev.action.sendToPropertyInspector({ event: "probe", n: 1 })).resolves.toBeUndefined();
+
+      expect(client.sendToPropertyInspector).toHaveBeenCalledExactlyOnceWith("com.test.action___5___a", {
+        event: "probe",
+        n: 1,
+      });
     });
 
     it("should return isKey=true for the default (Keypad) controller", async () => {

@@ -14,6 +14,7 @@
  *   argv[3] = port    (default 3906)
  *   argv[4] = language
  */
+import { isPropertyInspectorMessage } from "@iracedeck/deck-core";
 import type { ILogger } from "@iracedeck/logger";
 import { silentLogger } from "@iracedeck/logger";
 import { type WebSocket as WSType } from "ws";
@@ -71,6 +72,8 @@ export interface UlanziEvent {
     /** Whether the dial button was held while rotating (rotate-while-pressed). */
     pressed?: boolean;
     controller?: string;
+    /** `sendToPlugin` only: the PI's payload, a plain object (#1940). */
+    message?: Record<string, unknown>;
     [key: string]: unknown;
   };
 }
@@ -189,9 +192,10 @@ function pressedFromRotate(rotateEvent: unknown): boolean {
 /**
  * Normalize a raw Ulanzi wire frame (keyed by `cmd`) into zero or more
  * Elgato-style {@link UlanziEvent}s. Most frames map 1:1; `clear` fans out to
- * one disappear event per item in its `param` array; `sendToPlugin` is surfaced
- * only for the known PI markers (PI-appear, openUrl); unused frames (`run`,
- * `setactive`, command acks) normalize to nothing.
+ * one disappear event per item in its `param` array; `sendToPlugin` becomes the
+ * adapter's global marker events (PI-appear, openUrl, openSettings) or, for any
+ * other plain-object payload, an action-routed `sendToPlugin` (#1940); unused
+ * frames (`run`, `setactive`, command acks) normalize to nothing.
  *
  * Pure and side-effect-free: settings backfill for press/dial events (which
  * carry no `param` on the wire) is the stateful client's responsibility.
@@ -236,23 +240,48 @@ export function normalizeFrame(frame: Record<string, unknown>): UlanziEvent[] {
       // Deliberately no `context`: the per-context settings cache in
       // handleFrame must not backfill global frames.
       return [{ event: "didReceiveGlobalSettings", action, payload: { settings: globalSettingsOf(frame) } }];
-    case "sendToPlugin": {
-      const payload = asRecord(frame.payload);
-
-      if (payload?.event === PI_APPEAR_MARKER) return [{ event: "propertyInspectorDidAppear", action, context }];
-
-      // Pass the url through only when it is already a string — no coercion, so
-      // a malformed marker normalizes to nothing (the adapter validates further).
-      if (payload?.event === PI_OPEN_URL_MARKER && typeof payload.url === "string") {
-        return [{ event: "openUrl", action, context, payload: { url: payload.url } }];
-      }
-
-      if (payload?.event === PI_OPEN_SETTINGS_MARKER) return [{ event: "openSettings", action, context }];
-
-      return [];
-    }
+    case "sendToPlugin":
+      return normalizeSendToPlugin(frame, action, context);
     default:
       return [];
+  }
+}
+
+/**
+ * Normalize a PI's `sendToPlugin`. The adapter's own markers keep their global
+ * routes: the PI-appear marker, the openUrl relay (#845) and the settings-window
+ * button (#992). Every other payload that is a plain object
+ * (`isPropertyInspectorMessage`) and names an action becomes an action-routed
+ * `sendToPlugin` event carrying the payload as `message`, for the action's
+ * `onSendToPlugin` (#1864, #1940). So a new per-action PI message needs no
+ * marker here and the client learns no app vocabulary; only a command the
+ * adapter itself answers does. Any other payload (an array, a string, `null`)
+ * normalizes to nothing.
+ *
+ * UlanziStudio relays the frame from the PI socket to the main service with
+ * the PI's `uuid` / `key` / `actionid` and the payload untouched (its SDK
+ * simulator's `forwardMsg`), so the context is built exactly as an `add`'s.
+ */
+function normalizeSendToPlugin(frame: Record<string, unknown>, action: string, context: string): UlanziEvent[] {
+  const payload = frame.payload;
+
+  if (!isPropertyInspectorMessage(payload)) return [];
+
+  switch (payload.event) {
+    case PI_APPEAR_MARKER:
+      return [{ event: "propertyInspectorDidAppear", action, context }];
+    case PI_OPEN_URL_MARKER:
+      // Pass the url through only when it is already a string — no coercion, so
+      // a malformed marker normalizes to nothing (the adapter validates further).
+      // Still the adapter's marker, so never handed to the action either.
+      return typeof payload.url === "string"
+        ? [{ event: "openUrl", action, context, payload: { url: payload.url } }]
+        : [];
+    case PI_OPEN_SETTINGS_MARKER:
+      return [{ event: "openSettings", action, context }];
+    default:
+      // Routing is by the action's uuid; a frame without one reaches no action.
+      return action ? [{ event: "sendToPlugin", action, context, payload: { message: payload } }] : [];
   }
 }
 
@@ -428,7 +457,10 @@ export class UlanziClient {
     for (const ev of normalizeFrame(frame)) {
       const ctx = ev.context;
 
-      if (ctx && ev.payload) {
+      // A PI message carries no settings and gets none (#1940): its event has
+      // no settings field, and a cached copy would be stale by the time the
+      // ordered task runs.
+      if (ctx && ev.payload && ev.event !== "sendToPlugin") {
         if (ev.event === "willAppear" || ev.event === "didReceiveSettings") {
           // These frames carry fresh settings — cache them. The cache holds its
           // own copies, in and out, so a handler mutating its payload can
@@ -582,6 +614,23 @@ export class UlanziClient {
       this.contextSettings.set(context, structuredClone(settings));
     } else {
       this.logger.debug(`setSettings for uncached context ${context}: sent, cache not updated`);
+    }
+  }
+
+  /**
+   * Send a JSON object to a context's Property Inspector (#1940). UlanziStudio
+   * relays a `sendToPropertyInspector` written on the main-service socket to
+   * the PI socket registered with exactly this `uuid` / `key` / `actionid`, the
+   * payload untouched — the same triple the context was built from, so the
+   * action's uuid, never the plugin's — and drops it silently when no PI for
+   * that context is open (its SDK simulator's `forwardMsg`). Best effort: a
+   * closed socket drops it too, logged at debug, since nothing waits for it.
+   */
+  sendToPropertyInspector(context: string, payload: Readonly<Record<string, unknown>>): void {
+    const { uuid, key, actionid } = decodeContext(context);
+
+    if (!this.send({ cmd: "sendToPropertyInspector", uuid, key, actionid, payload })) {
+      this.logger.debug(`sendToPropertyInspector for ${context} dropped: socket not open`);
     }
   }
 

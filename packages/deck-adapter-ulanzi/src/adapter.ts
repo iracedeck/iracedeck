@@ -26,6 +26,7 @@ import {
   type IDeckEvent,
   type IDeckPlatformAdapter,
   type IDeckWillDisappearEvent,
+  isPropertyInspectorMessage,
   toDeviceImage,
 } from "@iracedeck/deck-core";
 import type { ILogger } from "@iracedeck/logger";
@@ -97,8 +98,16 @@ class UlanziActionContext implements IDeckActionContext {
 
   async setDialCanvas(_dataUri: string): Promise<void> {}
 
-  // #1940: routed in its adapter task
-  async sendToPropertyInspector(): Promise<void> {}
+  /**
+   * Send to this context's Property Inspector (#1940): a `sendToPropertyInspector`
+   * cmd frame from the main-service socket, addressed by this context's own
+   * `uuid` / `key` / `actionid`, which UlanziStudio relays to the PI registered
+   * with that triple. Resolves whatever the host does with it: no open PI and a
+   * closed socket both drop it.
+   */
+  async sendToPropertyInspector(payload: Readonly<Record<string, unknown>>): Promise<void> {
+    this.client.sendToPropertyInspector(this.id, payload);
+  }
 }
 
 /**
@@ -161,8 +170,9 @@ function wrapDisappearEvent<T>(
       async setDialCanvas() {
         /* no-op: action is disappearing */
       },
-      // #1940: routed in its adapter task
-      async sendToPropertyInspector() {},
+      async sendToPropertyInspector() {
+        /* no-op: action is disappearing */
+      },
     },
     payload: { settings: (data.payload?.settings ?? {}) as T },
     ...arrivalEventFields(arrival),
@@ -491,6 +501,10 @@ export class UlanziPlatformAdapter implements IDeckPlatformAdapter {
    *   settings change keep the frame's own settings.
    * - **Broadcasts fire at arrival, for a live context only**, like Elgato's
    *   SDK-wide listeners.
+   * - **A PI message is the client's action-routed `sendToPlugin`** (#1940):
+   *   `normalizeFrame` routes every plain-object payload but the adapter's own
+   *   markers, which keep their global events, so `onSendToPlugin` never sees
+   *   `openSettings` here.
    */
   registerAction<T>(uuid: string, handler: IDeckActionHandler<T>): void {
     type Frame = UlanziEvent & { context: string };
@@ -743,6 +757,32 @@ export class UlanziPlatformAdapter implements IDeckPlatformAdapter {
         handler.onDialUp?.(
           wrapEvent<T>(this.client, withSettings(frame, settingsNow(frame)), getControllerType(frame.context), arrival),
         ),
+      );
+    });
+
+    // sendToPlugin — a Property Inspector's message for this context (#1940),
+    // ordered as the `sendToPlugin` kind: it waits for the context's earlier
+    // lifecycle events, never for input. The handle is built when the task
+    // runs, so it carries the controller after the events ahead of it. The
+    // enqueue promise goes back to the client like every other event's, which
+    // holds no other frame: each frame's dispatch is its own discarded
+    // `routeEvent`, and no global handler listens on `sendToPlugin` for this
+    // one to delay.
+    this.client.onActionEvent(uuid, "sendToPlugin", (data) => {
+      const message = data.payload?.message;
+
+      // `normalizeFrame` routes only a plain object; checked again here because
+      // this is the contract's edge (`IDeckActionHandler.onSendToPlugin`).
+      if (!data.context || !isPropertyInspectorMessage(message)) return;
+
+      const { context } = data;
+
+      return this.order.enqueue(context, "sendToPlugin", (arrival) =>
+        handler.onSendToPlugin?.({
+          action: new UlanziActionContext(this.client, context, getControllerType(context)),
+          message,
+          ...arrivalEventFields(arrival),
+        }),
       );
     });
   }
