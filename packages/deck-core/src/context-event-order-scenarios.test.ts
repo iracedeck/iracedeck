@@ -318,13 +318,14 @@ const EXPECTED: Record<string, ExpectedOutcomes> = {
     noneButDelivers: pass,
   },
   // The unordered reference delivers for a context that never appeared; the one that routes none fails the
-  // delivery check. The chain references decide liveness at arrival (the in-task one once the teardown ran,
-  // which the scenario settles for), and every reference drops a payload that is not a plain object.
+  // delivery check. The chain references decide liveness at arrival, but the in-task one ends it only once
+  // the teardown ran, so it delivers a message arriving while that teardown waits; every reference drops a
+  // payload that is not a plain object.
   "a PI message for a context that is not live": {
     unordered: fail,
     serial: pass,
     inTaskBroadcast: pass,
-    inTaskLiveness: pass,
+    inTaskLiveness: fail,
     lateAppearDrop: pass,
     noArrivalToken: pass,
     noAppearanceToken: pass,
@@ -654,6 +655,16 @@ describe("the ordering contract suite against the reference adapters", () => {
       );
     });
 
+    it("passes on a host that rebuilds a payload with its members in another order", async () => {
+      class Reorders extends OrderedReferenceAdapter {
+        protected override deliverToPi(context: string, payload: Readonly<Record<string, unknown>>): void {
+          super.deliverToPi(context, Object.fromEntries(Object.entries(payload).reverse()));
+        }
+      }
+
+      await expect(delivers().run(new Reorders().harness())).resolves.toBeUndefined();
+    });
+
     it("a payload delivered alongside an altered copy", async () => {
       class AddsCopy extends OrderedReferenceAdapter {
         protected override deliverToPi(context: string, payload: Readonly<Record<string, unknown>>): void {
@@ -752,6 +763,32 @@ describe("the ordering contract suite against the reference adapters", () => {
     );
   });
 
+  it("a reference that routes only a PI message carrying an event fails every routed PI scenario on its delivery check", async () => {
+    /** Drops a plain-object PI message with no string `event`, which the handler contract accepts. */
+    class RequiresEvent extends OrderedReferenceAdapter {
+      protected override emit(
+        handler: IDeckActionHandler,
+        event: ContextEventOrderHostEvent,
+        context: string,
+        payload: ContextEventOrderPayload,
+      ): void {
+        const message = (payload as { message?: unknown }).message;
+
+        if (event === "sendToPlugin" && typeof (message as { event?: unknown } | null)?.event !== "string") return;
+
+        super.emit(handler, event, context, payload);
+      }
+    }
+
+    for (const prefix of ["a PI message waits", "a PI message for a context"]) {
+      const scenario = CONTEXT_EVENT_ORDER_SCENARIOS.find((s) => s.name.startsWith(prefix));
+
+      await expect(scenario?.run(new RequiresEvent().harness()), prefix).rejects.toThrow(
+        /a PI message reaches onSendToPlugin on a "routed" harness \(delivery check before a PI check\)/,
+      );
+    }
+  });
+
   it("the PI ordering scenario fails the unordered reference on the message that overtook the appear", async () => {
     const ordered = CONTEXT_EVENT_ORDER_SCENARIOS.find((s) => s.name.startsWith("a PI message waits"));
 
@@ -805,6 +842,12 @@ describe("the ordering contract suite against the reference adapters", () => {
     it("for a context that never appeared", async () => {
       await expect(dropped().run(new UnorderedReferenceAdapter().harness())).rejects.toThrow(
         /for a context the host never appeared: expected handler calls \[\] but saw \[sendToPlugin, sendToPlugin:done\]/,
+      );
+    });
+
+    it("for a context whose willDisappear arrived while its teardown waits", async () => {
+      await expect(dropped().run(new InTaskLivenessReferenceAdapter().harness())).rejects.toThrow(
+        /while its teardown waits behind a settings change: expected handler calls \[didReceiveSettings:done, willDisappear, willDisappear:done\] but saw \[.*sendToPlugin.*\]/,
       );
     });
 

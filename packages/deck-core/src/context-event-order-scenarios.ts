@@ -891,7 +891,8 @@ const arrivalTokenOnEveryEvent: ContextEventOrderScenario = {
       emit("sendToPlugin", context, { message: { probe: "arrival-token" } });
       await settle();
 
-      // Whether it arrives at all is the PI scenarios' check; this one checks the token of one that did.
+      // Whether one arrives at all is the PI scenarios' check, whose delivery probe carries no `event`
+      // either; this one checks the token of one that did.
       if (last(context, "sendToPlugin") !== undefined) {
         expectSuperseded(rule, "the sendToPlugin while it runs alone", last(context, "sendToPlugin"), false);
 
@@ -1119,7 +1120,8 @@ const appearanceTokenOnEveryEvent: ContextEventOrderScenario = {
       emit("sendToPlugin", context, { message: { probe: "appearance-token" } });
       await settle();
 
-      // Whether it arrives at all is the PI scenarios' check; this one checks the token of one that did.
+      // Whether one arrives at all is the PI scenarios' check, whose delivery probe carries no `event`
+      // either; this one checks the token of one that did.
       if (last(context, "sendToPlugin") !== undefined) {
         expectAppearanceEnded(rule, "the sendToPlugin while it runs alone", last(context, "sendToPlugin"), false);
 
@@ -1275,6 +1277,20 @@ function probe(label: string): Record<string, unknown> {
 }
 
 /**
+ * `value` as JSON with every object's keys sorted and array order kept, so a
+ * host that rebuilds a payload with its members in another order is still
+ * delivering the same payload, while a changed value, a dropped or added
+ * member, or a reordered array is not.
+ */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, member: unknown) =>
+    member !== null && typeof member === "object" && !Array.isArray(member)
+      ? Object.fromEntries(Object.entries(member).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : member,
+  );
+}
+
+/**
  * Deliver one PI message to `context` and check it reached the handler,
  * settled, carrying the payload given: the delivery check before a PI drop
  * check, and before an ordering check that would otherwise pass on a harness
@@ -1292,7 +1308,10 @@ async function provePiDelivery(
     await settle();
   }
 
-  const message = probe(`delivery-${context}-${recording.messagesReceived.length}`);
+  // No `event` member: a routed host delivers any plain object, so one that
+  // filters on the request event's shape fails here rather than skipping the
+  // token checks, whose probes carry none either.
+  const message = { probe: `delivery-${context}-${recording.messagesReceived.length}` };
   const from = recording.calls.length;
 
   harness.emit("sendToPlugin", context, { message });
@@ -1304,7 +1323,7 @@ async function provePiDelivery(
 
   const received = recording.messagesReceived.at(-1);
 
-  if (JSON.stringify(received) !== JSON.stringify(message)) {
+  if (canonical(received) !== canonical(message)) {
     throw new Error(`${rule}: expected the message ${JSON.stringify(message)} but saw ${JSON.stringify(received)}`);
   }
 
@@ -1442,7 +1461,8 @@ const piMessagesDroppedWhenNotLive: ContextEventOrderScenario = {
   async run(harness) {
     if (harness.piMessages !== "routed") return;
 
-    const recording = record();
+    const gates: Partial<Record<ContextHandlerEventKind, Gate>> = {};
+    const recording = record(gates);
     const { calls } = recording;
     const rule = "a PI message reaches onSendToPlugin only for a live context and a plain-object payload (#1864)";
     const expectDropped = async (what: string, context: string, message: unknown): Promise<void> => {
@@ -1465,6 +1485,32 @@ const piMessagesDroppedWhenNotLive: ContextEventOrderScenario = {
     harness.emit("willDisappear", "ctx-gone");
     await settle();
     await expectDropped("for a context whose willDisappear has arrived", "ctx-gone", probe("disappeared"));
+
+    // Disappearing: the willDisappear has arrived but its teardown has not run, held behind a
+    // settings change still in flight. Liveness ends at the arrival, so the message is dropped then.
+    await provePiDelivery(harness, recording, "ctx-closing", { appear: true });
+
+    const settling = gate();
+
+    gates.didReceiveSettings = settling;
+    harness.emit("didReceiveSettings", "ctx-closing");
+    await settle();
+    harness.emit("willDisappear", "ctx-closing");
+    await settle();
+
+    const from = calls.length;
+
+    harness.emit("sendToPlugin", "ctx-closing", { message: probe("disappearing") });
+    await settle();
+    settling.open();
+    await settle();
+    delete gates.didReceiveSettings;
+
+    expectCalls(
+      `${rule}: for a context whose willDisappear has arrived while its teardown waits behind a settings change`,
+      calls.slice(from),
+      ["didReceiveSettings:done", "willDisappear", "willDisappear:done"],
+    );
 
     // A payload that is not a plain object, on a live context.
     for (const payload of [["openSettings"], "openSettings", 42, null]) {
@@ -1617,7 +1663,7 @@ async function expectDeliveredOnce(
     throw new Error(`${rule}: ${what} never reached the handler (delivery check before a PI send check)`);
   }
 
-  const json = JSON.stringify(payload);
+  const json = canonical(payload);
   const send = (): void => {
     try {
       action.sendToPropertyInspector(payload).catch(() => undefined);
@@ -1639,7 +1685,7 @@ async function expectDeliveredOnce(
   }
 
   const sent = harness.piSent(context);
-  const copies = sent.filter((entry) => JSON.stringify(entry) === json).length;
+  const copies = sent.filter((entry) => canonical(entry) === json).length;
 
   if (copies !== 1) {
     throw new Error(
@@ -1647,7 +1693,7 @@ async function expectDeliveredOnce(
     );
   }
 
-  if (JSON.stringify(payload) !== json) {
+  if (canonical(payload) !== json) {
     throw new Error(
       `${rule}: the adapter changed the payload it was handed, from ${json} to ${JSON.stringify(payload)}`,
     );
@@ -1679,7 +1725,7 @@ const piSendDelivers: ContextEventOrderScenario = {
       const payload = probe(label);
 
       await expectDeliveredOnce(harness, rule, context, what, action, payload, order);
-      sentBy.get(context)?.push(JSON.stringify(payload));
+      sentBy.get(context)?.push(canonical(payload));
     };
 
     harness.adapter.registerAction(CONTEXT_EVENT_ORDER_ACTION_UUID, recording.handler);
@@ -1715,7 +1761,7 @@ const piSendDelivers: ContextEventOrderScenario = {
     ] as const) {
       const own = sentBy.get(context) ?? [];
       const theirs = sentBy.get(other) ?? [];
-      const received = harness.piSent(context).map((entry) => JSON.stringify(entry));
+      const received = harness.piSent(context).map((entry) => canonical(entry));
       const strays = received.filter((entry) => theirs.includes(entry));
 
       if (strays.length > 0) {
