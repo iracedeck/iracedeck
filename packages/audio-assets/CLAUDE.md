@@ -121,7 +121,7 @@ pnpm --filter @iracedeck/audio-assets generate --group <group-name>
 pnpm --filter @iracedeck/audio-assets generate:dry-run --group <group-name>
 
 # Scope to a single voice when several exist:
-pnpm --filter @iracedeck/audio-assets generate --voice default --group acknowledgment
+pnpm --filter @iracedeck/audio-assets generate --voice default --group pit-actions
 
 # Cut a SLICE of one large group — entry names, matched in the groups iterated.
 # Added for #1127 so 21 of the 1,110 car numbers could be auditioned before the
