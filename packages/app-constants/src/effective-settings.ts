@@ -53,7 +53,8 @@ export interface EffectiveSettingsMessage {
  * Whether `value` is a plain object: not `null`, not an array, and with
  * `Object.prototype` or `null` as its prototype, which is what `JSON.parse`
  * makes of a `{…}`. A `Map`, a `Date` or a class instance is not one. Never
- * throws: a proxy whose `getPrototypeOf` trap throws is no plain object.
+ * throws: a revoked proxy, or one whose `getPrototypeOf` trap throws, is no
+ * plain object.
  *
  * The one test of a JSON object payload on both sides of the Property
  * Inspector channel (#1864): these readers, and deck-core's
@@ -61,9 +62,12 @@ export interface EffectiveSettingsMessage {
  * PI's `sendToPlugin`.
  */
 export function isPlainJsonObject(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  if (typeof value !== "object" || value === null) return false;
 
   try {
+    // Inside the guard: `Array.isArray` throws on a revoked proxy.
+    if (Array.isArray(value)) return false;
+
     const prototype: unknown = Object.getPrototypeOf(value);
 
     return prototype === Object.prototype || prototype === null;

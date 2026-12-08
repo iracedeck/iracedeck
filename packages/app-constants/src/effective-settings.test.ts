@@ -59,6 +59,16 @@ describe("isPlainJsonObject (#1864)", () => {
     expect(() => isPlainJsonObject(hostile)).not.toThrow();
     expect(isPlainJsonObject(hostile)).toBe(false);
   });
+
+  it("refuses, without throwing, a revoked proxy, on which Array.isArray itself throws", () => {
+    const { proxy, revoke } = Proxy.revocable({}, {});
+
+    revoke();
+
+    expect(() => Array.isArray(proxy)).toThrow(TypeError);
+    expect(() => isPlainJsonObject(proxy)).not.toThrow();
+    expect(isPlainJsonObject(proxy)).toBe(false);
+  });
 });
 
 describe("isEffectiveSettingsRequest", () => {
