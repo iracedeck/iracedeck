@@ -7595,6 +7595,16 @@ describe("every spelling of a verb, a subcommand or a flag reaches the guards th
       "git push --dry-run$REST origin --tags",
       "git push --dry-run origin --tags --no-dry-run$X",
       "git push --dry-run origin --tags -f$X",
+      // An unquoted expansion as an option's value may split into more words
+      // (`OPT='x --no-dry-run'`), so it excuses nothing (CodeRabbit on PR #1946).
+      "git push --tags -n -o $OPT",
+      "git push --tags -n -o$OPT",
+      "git push --tags -n --push-option=$OPT",
+      "git push --tags -n --push-option $OPT",
+      "git push --tags -n -o ${OPT}",
+      "git push --tags -n -o $(opts)",
+      "git push --tags -n -o `opts`",
+      "git push --tags -n -o x*",
     ])("%s is no dry run, and asks", (c) => expect(asks(c)).toMatch(/release/));
 
     it.each([
@@ -7606,6 +7616,10 @@ describe("every spelling of a verb, a subcommand or a flag reaches the guards th
       `git push '-n' origin --tags`,
       `git push -n --push-option="$OPT" origin --tags`,
       `git push -n -o "$OPT" origin --tags`,
+      `git push -n -o"$OPT" origin --tags`,
+      `git push -n --push-option "$OPT" origin --tags`,
+      `git push -n -o "$(opts)" origin --tags`,
+      `git push -n -o 'x*' origin --tags`,
     ])("%s is a dry run", (c) => passes(c));
 
     it.each([

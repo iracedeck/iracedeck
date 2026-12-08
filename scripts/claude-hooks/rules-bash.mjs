@@ -1414,6 +1414,7 @@ function pushesNothing(live, code) {
   const tokens = argumentWordPairs(live.slice(n), code.slice(n)).map(({ raw, word }) => ({
     value: word,
     known: !/[$\x60]/.test(raw.replace(/'[^']*'/g, "")),
+    splits: splitsUnquoted(raw),
   }));
   const args = gitArgs(tokens, PUSH_OPTIONS);
   let dry = false;
@@ -1481,11 +1482,20 @@ function pushReachesIntegration(tokens, fromIntegration) {
  * since one the hook does not model might take the next word as its value,
  * and for an option whose name or cluster letters expand or glob ahead of its
  * value ({@link expandsAt}: `-n$REST`, `--dry-run$X`); the letters before one
- * are still read.
+ * are still read. It is set too for an option's value, attached or the next
+ * word, that a token marks `splits` ({@link splitsUnquoted}: `-o $OPT` may be
+ * `-o x --no-dry-run`). Only the push's reader ({@link pushesNothing}) marks
+ * it; the commit and add readers' tokens carry no `splits`, and read as before
+ * (PR #1946).
  */
 function gitArgs(tokens, { valueShort = "", attachedShort = "", valueLong = new Set(), long } = {}) {
   const res = { long: new Set(), short: new Set(), seq: [], operands: [], unknown: false };
   let dashed = false;
+  // An option's value that the shell may split into more words (`-o $OPT`,
+  // `OPT='x --no-dry-run'`) may hold any options at all.
+  const takeValue = (t) => {
+    if (t?.splits) res.unknown = true;
+  };
   for (let i = 0; i < tokens.length; i++) {
     const { value: w, known } = tokens[i];
     if (/^(?:\d*[<>]|&>)/.test(w)) {
@@ -1501,7 +1511,9 @@ function gitArgs(tokens, { valueShort = "", attachedShort = "", valueLong = new 
       else {
         res.long.add(name);
         res.seq.push(name);
-        if (!w.includes("=") && valueLong.has(name)) i++;
+        if (w.includes("=")) {
+          if (valueLong.has(name)) takeValue(tokens[i]);
+        } else if (valueLong.has(name)) takeValue(tokens[++i]);
       }
     } else if (/^-[^-]/.test(w)) {
       for (let k = 1; k < w.length; k++) {
@@ -1512,9 +1524,12 @@ function gitArgs(tokens, { valueShort = "", attachedShort = "", valueLong = new 
         }
         res.short.add(w[k]);
         res.seq.push(`-${w[k]}`);
-        if (attachedShort.includes(w[k])) break;
+        if (attachedShort.includes(w[k])) {
+          if (k < w.length - 1) takeValue(tokens[i]);
+          break;
+        }
         if (valueShort.includes(w[k])) {
-          if (k === w.length - 1) i++;
+          takeValue(k === w.length - 1 ? tokens[++i] : tokens[i]);
           break;
         }
       }
@@ -1533,6 +1548,15 @@ function gitArgs(tokens, { valueShort = "", attachedShort = "", valueLong = new 
  */
 function expandsAt(s, known) {
   return (!known && /[$\x60]/.test(s)) || /[*?[]/.test(s);
+}
+
+/**
+ * Whether the typed word `raw` holds an expansion or a glob outside its quotes
+ * (`$OPT`, `${X}`, `$( … )`, a backtick, `*`), which the shell may split into
+ * several words or none ({@link gitArgs}' `splits`); `"$OPT"` stays one word.
+ */
+function splitsUnquoted(raw) {
+  return /[$\x60*?[]/.test(raw.replace(/"(?:[^"\\]|\\[\s\S])*"|'[^']*'|\\[\s\S]/g, ""));
 }
 
 /**
