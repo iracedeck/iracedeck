@@ -4745,10 +4745,22 @@ export function trustedIn(command, a, b) {
  * its program.
  */
 function* programPositions(text) {
+  // Every newline of a run of blank lines starts a command, and each one's
+  // lead is read past the same blanks to the same word: the run `[from, to]`
+  // and the lead read past it are kept, so a run of n blank lines is walked
+  // once rather than n times (#1891). {@link leadEnd} steps over the blanks
+  // before it reads anything, so every start in the run reads the same lead.
+  let from = -1;
+  let to = -1;
+  let lead;
   for (let p = 0; p <= text.length; p++) {
     if (!commandStartsAt(text, p)) continue;
-    const { end, env } = leadEnd(text, p);
-    yield { start: end, env };
+    if (p < from || p > to) {
+      from = p;
+      to = blanksFrom(text, p);
+      lead = leadEnd(text, to);
+    }
+    yield { start: lead.end, env: lead.env };
   }
 }
 
