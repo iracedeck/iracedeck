@@ -54,7 +54,8 @@ export const ANY_BASE = "*";
  * The exemption is per CLIP: the plugin plays each of these by its exact
  * name (`toggle/radio-check-01.mp3` — the `-01` take, not the pool), so a
  * misspelled sibling in the same group (`toggle/radio-chek`) is the orphan it
- * is, and `welcome/hello` — which nothing plays — is one too. `names/` is the
+ * is, and any other base in `welcome/` beside the greeting gets no exemption:
+ * it is an orphan unless the script references it. `names/` is the
  * one group played whole: one clip per driver name, the name chosen at
  * runtime, so every base of it is heard. `lint-pack-run.test.mjs` holds every
  * exact entry to a clip in the bundled manifest.

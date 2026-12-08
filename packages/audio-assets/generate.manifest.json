@@ -65,94 +65,6 @@
       "generatedAt": "2026-11-15T16:32:17.554Z",
       "requestId": "DqcDlnH9lc9e5xYtfjQ3"
     },
-    "voice/default/openers/alright.mp3": {
-      "hash": "1aa38dfcedb4afeb",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Alright",
-      "generatedAt": "2026-11-15T16:31:55.869Z",
-      "requestId": "S7GiueUskjLyBbvxAasz"
-    },
-    "voice/default/openers/hi.mp3": {
-      "hash": "7dc7878ee2363b31",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Hi",
-      "generatedAt": "2026-11-15T16:31:56.372Z",
-      "requestId": "176xvpbFQJGH1Slxl82T"
-    },
-    "voice/default/openers/so.mp3": {
-      "hash": "43dff9f9b4750067",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "So",
-      "generatedAt": "2026-11-15T16:31:57.480Z",
-      "requestId": "JO8i3WV2DydyX0pN13gW"
-    },
-    "voice/default/openers/right.mp3": {
-      "hash": "4d638f4cda240eab",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Right",
-      "generatedAt": "2026-11-15T16:31:56.918Z",
-      "requestId": "vEOo0FJDxLTRVZrJU3DC"
-    },
-    "voice/default/units/km.mp3": {
-      "hash": "90ae96850b39f147",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "kilometers per hour",
-      "generatedAt": "2026-11-15T16:31:51.670Z",
-      "requestId": "qYX1SV4WwSIQqQYDaM5j"
-    },
-    "voice/default/units/mph.mp3": {
-      "hash": "4887c5d5f1b53622",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "miles per hour",
-      "generatedAt": "2026-11-15T16:31:52.344Z",
-      "requestId": "odDtr3uIaeUkAtiWeU06"
-    },
-    "voice/default/units/kg.mp3": {
-      "hash": "3321f022f8ccd419",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "kilograms",
-      "generatedAt": "2026-11-15T16:31:53.015Z",
-      "requestId": "CfMKiW4ucMBauR1gUEqf"
-    },
-    "voice/default/units/litres.mp3": {
-      "hash": "786428c2251d4ce2",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "litres",
-      "generatedAt": "2026-11-15T16:31:53.560Z",
-      "requestId": "o6aNAJGCMS0dPeTwJ4NR"
-    },
-    "voice/default/units/seconds.mp3": {
-      "hash": "e612e0d804dd173f",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "seconds",
-      "generatedAt": "2026-11-15T16:31:54.125Z",
-      "requestId": "Es3H2V7gCYQbkMKxzhKj"
-    },
-    "voice/default/units/minutes.mp3": {
-      "hash": "43dce7742a66ae6f",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "minutes",
-      "generatedAt": "2026-11-15T16:31:54.721Z",
-      "requestId": "9QzdX3IXOz1zwNzkbhUI"
-    },
-    "voice/default/units/hours.mp3": {
-      "hash": "60fea646aea57b1c",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "hours",
-      "generatedAt": "2026-11-15T16:31:55.323Z",
-      "requestId": "CJ3NrN5BzXe3YfK3mVJ4"
-    },
     "voice/default/flags/blue-02.mp3": {
       "hash": "42e299f9239979b1",
       "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
@@ -888,14 +800,6 @@
       "textPreview": "The track might be slippery here. Focus.",
       "generatedAt": "2026-11-15T16:32:07.137Z",
       "requestId": "5dWEll9ozCdDXsAiBV1M"
-    },
-    "voice/default/welcome/hello.mp3": {
-      "hash": "94362dca2f65f013",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Hello",
-      "generatedAt": "2026-11-15T16:37:15.432Z",
-      "requestId": "USrlamcRhQd1RHQHU6dY"
     },
     "voice/default/welcome/greeting-01.mp3": {
       "hash": "977c509195024749",
@@ -6432,46 +6336,6 @@
       "textPreview": "Come on, Shamoy.",
       "generatedAt": "2026-11-15T16:47:53.007Z",
       "requestId": "cQ03r9ZCY7uY6jnHW2eG"
-    },
-    "voice/default/acknowledgment/acknowledgment-01.mp3": {
-      "hash": "362eb0312ab4b7e8",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Okay.",
-      "generatedAt": "2026-11-15T16:31:46.598Z",
-      "requestId": "uKEoHQ9SSLRCbIbm1t0l"
-    },
-    "voice/default/acknowledgment/acknowledgment-02.mp3": {
-      "hash": "f2480b2581e25bee",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Got it.",
-      "generatedAt": "2026-11-15T16:31:47.117Z",
-      "requestId": "xe47s72YW5ijayI3PE0D"
-    },
-    "voice/default/acknowledgment/acknowledgment-03.mp3": {
-      "hash": "a9c7dc36d06ef76b",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Roger that.",
-      "generatedAt": "2026-11-15T16:31:47.744Z",
-      "requestId": "t5oO85rmKhaARtnEDrzw"
-    },
-    "voice/default/acknowledgment/acknowledgment-04.mp3": {
-      "hash": "0282c98526fbc373",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Copy that.",
-      "generatedAt": "2026-11-15T16:31:48.301Z",
-      "requestId": "JaA0KUVC5xu3rCUhgU8j"
-    },
-    "voice/default/acknowledgment/acknowledgment-05.mp3": {
-      "hash": "3a8896dc9afffb35",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "We got that.",
-      "generatedAt": "2026-11-15T16:31:48.987Z",
-      "requestId": "hIP01Q50x88kCCpSrVzg"
     },
     "voice/default/pit-actions/acknowledgment-01.mp3": {
       "hash": "f2480b2581e25bee",

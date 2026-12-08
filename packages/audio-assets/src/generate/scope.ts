@@ -56,8 +56,8 @@ function splitValue(flag: FlagName, raw: string): string[] {
 /**
  * Parse `--voice` / `--group` / `--entry` flags out of argv. Both forms are
  * accepted:
- *   --group acknowledgment        (value as next token)
- *   --group=acknowledgment        (equals form)
+ *   --group pit-actions           (value as next token)
+ *   --group=pit-actions           (equals form)
  * Values may be comma-separated and the flag may repeat; the union of all
  * values is returned, deduped while preserving first-seen order.
  *

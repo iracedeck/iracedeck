@@ -108,7 +108,7 @@
  * Usage (from repo root):
  *   pnpm --filter @iracedeck/audio-assets generate
  *   pnpm --filter @iracedeck/audio-assets generate:dry-run
- *   pnpm --filter @iracedeck/audio-assets generate --group acknowledgment
+ *   pnpm --filter @iracedeck/audio-assets generate --group pit-actions
  *   pnpm --filter @iracedeck/audio-assets generate --voice default --group numbers
  *   pnpm --filter @iracedeck/audio-assets generate --voice default --group car-number --entry 0,1,2
  */

@@ -13,13 +13,11 @@
  * voice's `radio` frame by the engine (issue #1064). The pit-action
  * acknowledgment (got it / roger that / copy that) preserves the
  * walkie-talkie feel where the engineer confirms the request before echoing
- * the state change. It is a different `(group, base)` from the generic
- * `acknowledgment/acknowledgment` pool — a deliberate subset (no "Okay." /
- * "We got that.") tuned for the pit-service confirmation register — so the
- * two pools' no-repeat trackers are independent by construction: the user
- * hears variety on a toggle burst even if a generic acknowledgment just
- * played for an unrelated cue. Under direct `pool:<group>/<base>` addressing
- * that independence needs no named pool, so the script names none. No
+ * the state change. It is its own `(group, base)`, tuned for the
+ * pit-service confirmation register, so its no-repeat tracker belongs to it
+ * alone: a pack that also records a generic acknowledgment pool (neither
+ * first-party voice does since #1131) keeps the two trackers independent by
+ * construction, with no named pool, so the script names none. No
  * vocabulary is registered here — a confirmation branches on nothing.
  *
  * Registered contracts:
