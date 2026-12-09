@@ -9,6 +9,14 @@
  * option was simply dropped would read as the default mode, and picking that
  * would save nothing.
  *
+ * The value compared is the one the component draws (issue #1864, decision 7):
+ * the stored value with an alias mapped to its option, and the `default`
+ * attribute both for nothing stored and for a value that matches no option of
+ * the select, counting the moved options while they are out of the DOM. So a
+ * dial storing a Mode from a newer build, whose PI sets the `default` to the
+ * Mode the plugin reports, keeps that Mode's moved option when it is the one
+ * reported.
+ *
  * Three facts of the vendored `sdpi-select` (`browser/sdpi-components.js`,
  * v4.0.1) decide the shape:
  *
@@ -81,19 +89,23 @@ function isUnset(value: unknown): boolean {
 }
 
 /**
- * The value the select shows for `stored`: an alias mapped to its option, and
- * nothing stored read as the `default` attribute at this moment.
+ * The value the select shows for `stored`, as the vendored `sdpi-select` draws
+ * it: an alias mapped to its option, and the `default` attribute at this moment
+ * for nothing stored or, when `optionValues` is given, for a value (after
+ * aliases) that matches none of them.
  */
 export function effectiveValue(
   stored: unknown,
   defaultValue: string | null,
   aliases: Record<string, string> = {},
+  optionValues?: ReadonlySet<string>,
 ): string | null {
   if (isUnset(stored)) return defaultValue;
 
-  const value = String(stored);
+  const raw = String(stored);
+  const value = Object.prototype.hasOwnProperty.call(aliases, raw) ? aliases[raw] : raw;
 
-  return Object.prototype.hasOwnProperty.call(aliases, value) ? aliases[value] : value;
+  return optionValues === undefined || optionValues.has(value) ? value : defaultValue;
 }
 
 /**
@@ -137,8 +149,17 @@ export function hideMovedOptions(
     schedule();
   });
 
+  /** Every option value of the select: those in the DOM, and the moved ones while they are out. */
+  function optionValues(): Set<string> {
+    const values = new Set(Array.from(select.querySelectorAll("option"), (option) => option.value));
+
+    for (const { option } of moved) values.add(option.value);
+
+    return values;
+  }
+
   function apply(stored: unknown): void {
-    const shown = effectiveValue(stored, select.getAttribute("default"), aliases);
+    const shown = effectiveValue(stored, select.getAttribute("default"), aliases, optionValues());
     let restored = false;
     let changed = false;
 
