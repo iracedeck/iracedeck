@@ -293,7 +293,10 @@ export class BlackBoxSelector extends ConnectionStateAwareAction<BlackBoxSelecto
     this.repeat.clear(ev.action.id);
 
     if (ev.action.isDial()) {
-      await this.dialSurface.didReceiveSettings(ev.action, settings.dial);
+      // The surface takes the record, not the payload: a gesture's write
+      // parked behind this event has just re-run onto it (#1929).
+      const stored = this.getContextSettings(ev.action.id) ?? ev.payload.settings;
+      await this.dialSurface.didReceiveSettings(ev.action, this.parseSettings(stored).dial);
 
       return;
     }
@@ -390,13 +393,15 @@ export class BlackBoxSelector extends ConnectionStateAwareAction<BlackBoxSelecto
   }
 
   override async onDialUp(ev: IDeckDialUpEvent<BlackBoxSelectorSettings>): Promise<void> {
-    // The raw settings ride along for the Switch Select / Adjust gesture, which
-    // persists over them rather than over the parsed ones (rule 10).
-    await this.dialSurface.up(ev.action.id, ev.payload.settings);
+    // The Switch Select / Adjust gesture writes through this event's writer
+    // onto the newest raw settings, never over this event's payload (#1929).
+    await this.dialSurface.up(ev.action.id, (update) => this.updateSettings(ev, update));
   }
 
   override async onTouchTap(ev: IDeckTouchTapEvent<BlackBoxSelectorSettings>): Promise<void> {
     const settings = this.parseSettings(ev.payload.settings);
-    await this.dialSurface.touchTap(ev.action, settings.dial, ev.payload.hold === true, ev.payload.settings);
+    await this.dialSurface.touchTap(ev.action, settings.dial, ev.payload.hold === true, (update) =>
+      this.updateSettings(ev, update),
+    );
   }
 }

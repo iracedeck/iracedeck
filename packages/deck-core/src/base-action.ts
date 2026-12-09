@@ -489,12 +489,11 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
 
     // The record took the new object synchronously, or nothing changed. A
     // write through here can change what the dial on screen should show
-    // (#1813); it is re-sent only if it does. Only a write through here: a
-    // dial gesture that persists through `persistDialPatch` (iracing-actions'
-    // `shared/dial-persist.ts`: Fuel Service `dial.mode`, Setup Chassis
-    // `dial.setting`, Black Box Selector `dial.rotation`) calls `setSettings`
-    // directly and bypasses the record, so its dial is not re-decided until
-    // the next host settings event. #1794 moves those writers onto this method.
+    // (#1813); it is re-sent only if it does. The dial gestures that persist
+    // settings write through here too (Fuel Service `dial.mode`, Setup
+    // Chassis `dial.setting`, Black Box Selector `dial.rotation`, each through
+    // the `SettingsWriter` its action binds to the input event, #1929), so
+    // their dial is re-decided at once.
     this.refreshDialDecorations(ev.action.id);
 
     return written;

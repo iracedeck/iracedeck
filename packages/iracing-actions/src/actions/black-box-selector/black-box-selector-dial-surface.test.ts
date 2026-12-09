@@ -1,3 +1,4 @@
+import { matchDeprecations } from "@iracedeck/app-constants";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resolveDialBoxColors } from "../../shared/dial-box.js";
@@ -24,7 +25,7 @@ import {
   resolveGestures,
   ROTATION_GESTURE_DEFAULTS,
 } from "./black-box-selector-dial-surface.js";
-import { BlackBoxSelector, BlackBoxSelectorSettings } from "./black-box-selector.js";
+import { BLACK_BOX_SELECTOR_UUID, BlackBoxSelector, BlackBoxSelectorSettings } from "./black-box-selector.js";
 
 const { mockTapBinding, mockIsBindingMissing, mockDualPressThreshold, mockRotatedClassifier, globalListeners } =
   vi.hoisted(() => ({
@@ -48,7 +49,11 @@ vi.mock("@iracedeck/deck-core", async () => {
     CommonSettings: {
       extend: (shape: never) => z.object(shape).passthrough(),
     },
-    ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+    // The base's settings half is the REAL per-context record, so a dial
+    // gesture's write runs its real semantics (#1929).
+    ConnectionStateAwareAction: class MockConnectionStateAwareAction
+      extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+    {
       setDialImage = passThroughDialFunnel().setDialImage;
       setDialNameCard = passThroughDialFunnel().setDialNameCard;
       logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -57,9 +62,6 @@ vi.mock("@iracedeck/deck-core", async () => {
       setRegenerateCallback = vi.fn();
       tapBinding = mockTapBinding;
       isBindingMissing = mockIsBindingMissing;
-      async onWillAppear() {}
-      async onDidReceiveSettings() {}
-      async onWillDisappear() {}
     },
     getDualPressThresholdMs: () => mockDualPressThreshold.value,
     classifyDialRelease: (args: {
@@ -88,6 +90,8 @@ vi.mock("@iracedeck/deck-core", async () => {
 });
 
 vi.mock("@iracedeck/settings", () => ({
+  // Read by deck-core's real showsDeprecation in the #1929 badge test.
+  getGlobalSettings: vi.fn(() => ({})),
   onGlobalSettingsChange: vi.fn((listener: () => void) => {
     globalListeners.push(listener);
 
@@ -1290,18 +1294,34 @@ describe("BlackBoxSelector dial surface", () => {
       expect(action.touchPressShape(touchEvent(ctx, settings, false) as never)).toEqual({ kind: "tap" });
     });
 
-    it("switches in memory but writes nothing, with a warning, when the release carries no settings", async () => {
+    it("writes the switch onto the full stored settings when the release's payload is {} (#1929)", async () => {
       const ctx = dialContext("sw-empty");
       const settings = stored({ rotation: "select-control", pressAction: "switch-rotation" });
       await appear(ctx, settings);
       mockTapBinding.mockClear();
 
-      await action.onDialDown(eventFor(ctx, settings) as never);
+      // A host that backfills input payloads from a cache with no entry for the context.
+      await action.onDialDown(eventFor(ctx, {}) as never);
       await action.onDialUp(eventFor(ctx, {}) as never);
+      flushFrames();
 
-      expect(ctx.setSettings).not.toHaveBeenCalled();
-      expect(action["logger"].warn).toHaveBeenCalledWith(expect.stringContaining("rotation switch not persisted"));
+      expect(ctx.setSettings.mock.calls).toEqual([
+        [stored({ rotation: "adjust-control", pressAction: "switch-rotation" })],
+      ]);
+      expect(action["logger"].warn).not.toHaveBeenCalled();
       expect(arrowDirections(lastCanvas(ctx))).toEqual(ARROWS["adjust-control"]);
+    });
+
+    it("never merges over the release's payload: a stale one is not the base of the write (#1929)", async () => {
+      const ctx = dialContext("sw-stale-payload");
+      const settings = stored({ rotation: "select-control", pressAction: "switch-rotation" });
+      await appear(ctx, settings);
+
+      await press(ctx, { ...settings, blackBox: "tires", flagsOverlay: false });
+
+      expect(ctx.setSettings.mock.calls).toEqual([
+        [stored({ rotation: "adjust-control", pressAction: "switch-rotation" })],
+      ]);
     });
 
     it.each(["setDialCanvas", "setTriggerDescription"] as const)(
@@ -2604,6 +2624,215 @@ describe("BlackBoxSelector dial surface", () => {
       await action.onDialUp(eventFor(ctx, settings) as never);
 
       expect(mockTapBinding).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("dial gesture writes (#1929)", () => {
+    // Switch Select / Adjust writes `dial.rotation` through the writer the
+    // action binds to the input event, onto the context's newest settings
+    // record, never over the input's payload. Every case runs on the REAL record.
+    const stored = {
+      mode: "next",
+      blackBox: "fuel",
+      dial: { rotation: "select-control", pressAction: "switch-rotation" },
+    };
+    const switched = (settings: typeof stored, rotation = "adjust-control") => ({
+      ...settings,
+      dial: { ...settings.dial, rotation },
+    });
+
+    function event(ctx: DialContext, settings: Record<string, unknown>, superseded = () => false) {
+      return { action: ctx, payload: { settings }, isSuperseded: superseded };
+    }
+
+    function surfaceRotation(id: string): string | undefined {
+      const contexts = action["dialSurface"]["contextsState"] as ReadonlyMap<string, { dial: { rotation: string } }>;
+
+      return contexts.get(id)?.dial.rotation;
+    }
+
+    function recordOf(id: string) {
+      return action["getContextSettings"](id);
+    }
+
+    describe.each(["immediate", "deferred"] as const)("over a host whose write resolves %s", (host) => {
+      // The deferred host resolves each write only when the test releases it,
+      // as the Mirabox and Ulanzi websocket does: a Property Inspector change
+      // can arrive while the plugin's write is still in flight.
+      let held: Array<() => void> = [];
+
+      function hostContext(id: string) {
+        const ctx = dialContext(id);
+        held = [];
+
+        if (host === "deferred") {
+          ctx.setSettings.mockImplementation(() => new Promise<void>((resolve) => held.push(resolve)));
+        }
+
+        return ctx;
+      }
+
+      /** Lets `work` run, releasing every write it holds, until it settles. */
+      async function settle<T>(work: Promise<T>): Promise<T> {
+        let done = false;
+        const tracked = work.finally(() => {
+          done = true;
+        });
+
+        for (let turn = 0; turn < 200 && !done; turn++) {
+          for (const release of held.splice(0)) release();
+
+          await Promise.resolve();
+        }
+
+        return tracked;
+      }
+
+      async function flush(): Promise<void> {
+        for (let turn = 0; turn < 20; turn++) await Promise.resolve();
+      }
+
+      async function press(ctx: DialContext, settings: Record<string, unknown>) {
+        await action.onDialDown(event(ctx, settings) as never);
+
+        return action.onDialUp(event(ctx, settings) as never);
+      }
+
+      it("applies a superseded gesture's patch onto the newer settings", async () => {
+        const ctx = hostContext("w-superseded");
+        let piArrived = false;
+        const superseded = () => piArrived;
+        await action.onWillAppear(event(ctx, stored, superseded) as never);
+        await action.onDialDown(event(ctx, stored, superseded) as never);
+
+        // The PI's change arrives while the release is handled, queued behind it.
+        piArrived = true;
+        await settle(action.onDialUp(event(ctx, stored, superseded) as never));
+
+        // Not written over the older settings: parked for the newer ones.
+        expect(ctx.setSettings).not.toHaveBeenCalled();
+
+        const pi = { ...stored, blackBox: "tires", dial: { ...stored.dial, pressBox: "standings" } };
+        await settle(action.onDidReceiveSettings(event(ctx, pi) as never));
+
+        expect(ctx.setSettings.mock.calls).toEqual([[switched(pi)]]);
+        expect(recordOf("w-superseded")).toEqual(switched(pi));
+      });
+
+      it("leaves the surface on the record's rotation after a superseded gesture's settings event", async () => {
+        const ctx = hostContext("w-superseded-ctx");
+        let piArrived = false;
+        const superseded = () => piArrived;
+        await action.onWillAppear(event(ctx, stored, superseded) as never);
+        await action.onDialDown(event(ctx, stored, superseded) as never);
+        piArrived = true;
+        await settle(action.onDialUp(event(ctx, stored, superseded) as never));
+        const pi = { ...stored, blackBox: "tires" };
+        await settle(action.onDidReceiveSettings(event(ctx, pi) as never));
+
+        expect(surfaceRotation("w-superseded-ctx")).toBe("adjust-control");
+      });
+
+      it("a PI's third value for the gesture's key, arriving before the write, wins", async () => {
+        const ctx = hostContext("w-third");
+        let piArrived = false;
+        const superseded = () => piArrived;
+        await action.onWillAppear(event(ctx, stored, superseded) as never);
+        await action.onDialDown(event(ctx, stored, superseded) as never);
+
+        // The PI's change arrives while the release is handled, so the
+        // gesture's write parks behind it.
+        piArrived = true;
+        await settle(action.onDialUp(event(ctx, stored, superseded) as never));
+        const pi = { ...stored, dial: { ...stored.dial, rotation: "boxes" } };
+        await settle(action.onDidReceiveSettings(event(ctx, pi) as never));
+
+        // The parked write yields: the host keeps the object the PI stored.
+        expect(ctx.setSettings).not.toHaveBeenCalled();
+        expect(recordOf("w-third")).toEqual(pi);
+        expect(surfaceRotation("w-third")).toBe("boxes");
+      });
+
+      it("keeps both the gesture and a PI change made after the write", async () => {
+        const ctx = hostContext("w-pi-after");
+        await action.onWillAppear(event(ctx, stored) as never);
+
+        const up = press(ctx, stored);
+        await flush();
+
+        // The write is sent at once (and, on the deferred host, still in flight).
+        expect(ctx.setSettings.mock.calls).toEqual([[switched(stored)]]);
+
+        // The PI, refreshed by that write, changes the keypad's box. The context's
+        // events run one at a time, so its settings event lands after the gesture.
+        await settle(up);
+        const pi = { ...switched(stored), blackBox: "tires" };
+        await settle(action.onDidReceiveSettings(event(ctx, pi) as never));
+
+        expect(ctx.setSettings).toHaveBeenCalledTimes(1);
+        expect(recordOf("w-pi-after")).toEqual(pi);
+        expect(surfaceRotation("w-pi-after")).toBe("adjust-control");
+
+        // The next press flips from the PI's object and keeps its change.
+        await settle(press(ctx, pi));
+
+        expect(ctx.setSettings.mock.calls.at(-1)).toEqual([switched(pi, "select-control")]);
+      });
+
+      it("writes the patch onto the full record when the input's payload is {}", async () => {
+        const ctx = hostContext("w-empty");
+        await action.onWillAppear(event(ctx, stored) as never);
+
+        await settle(press(ctx, {}));
+
+        expect(ctx.setSettings.mock.calls).toEqual([[switched(stored)]]);
+        expect(recordOf("w-empty")).toEqual(switched(stored));
+        expect(vi.mocked(action["logger"].warn)).not.toHaveBeenCalled();
+      });
+
+      it("a second press while the first write is in flight flips back (#957)", async () => {
+        const ctx = hostContext("w-double");
+        await action.onWillAppear(event(ctx, stored) as never);
+
+        // The first write is in flight (on the deferred host) when the second press lands.
+        const first = press(ctx, stored);
+        await flush();
+        const second = press(ctx, stored);
+        await settle(Promise.all([first, second]));
+
+        expect(ctx.setSettings.mock.calls.map(([written]) => written.dial.rotation)).toEqual([
+          "adjust-control",
+          "select-control",
+        ]);
+        expect(recordOf("w-double")).toEqual(stored);
+      });
+
+      it("the deprecation badge reads the written rotation at once", async () => {
+        // The badge decision BaseAction.showsDeprecation makes (#1813), with
+        // badges on: the rules matched over the context's newest record.
+        const rule = {
+          id: "test-black-box-dial-adjust",
+          actionUuids: [BLACK_BOX_SELECTOR_UUID],
+          deprecatedIn: "3.12.0",
+          setting: { surface: "dial", paths: ["dial.rotation"], unsetValue: "boxes", values: ["adjust-control"] },
+          replacement: { actionUuid: "com.iracedeck.sd.core.test", actionName: "Test" },
+        } as const;
+        const showsDeprecation = (id: string) => matchDeprecations([rule], "dial", recordOf(id)).length > 0;
+        const ctx = hostContext("w-badge");
+        await action.onWillAppear(event(ctx, stored) as never);
+
+        expect(showsDeprecation("w-badge")).toBe(false);
+
+        const up = press(ctx, stored);
+        await flush();
+
+        // Decided on the record, which took the write before it was awaited.
+        expect(showsDeprecation("w-badge")).toBe(true);
+
+        await settle(up);
+
+        expect(showsDeprecation("w-badge")).toBe(true);
+      });
     });
   });
 });

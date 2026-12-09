@@ -21,6 +21,7 @@ import {
   type IDeckActionContext,
   isSimHubReachable,
   NOOP_HOLD_PREVIEW,
+  type SettingsWriter,
   svgToDataUri,
 } from "@iracedeck/deck-core";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
@@ -30,7 +31,7 @@ import z from "zod";
 import { showBlackBox } from "../../shared/black-box.js";
 import { dialAppearanceFields, renderDialBox, resolveDialBoxColors } from "../../shared/dial-box.js";
 import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
-import { persistDialPatch } from "../../shared/dial-persist.js";
+import { dialPatchUpdate } from "../../shared/dial-persist.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";
 import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
 import { type DialGestures, gestureSlots, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
@@ -435,7 +436,7 @@ export class SetupChassisDialSurface extends ReleaseDialSurfaceBase<SetupChassis
     ctx.holdPreview.down();
   }
 
-  async up(actionId: string, rawSettings?: unknown): Promise<void> {
+  async up(actionId: string, write: SettingsWriter): Promise<void> {
     const ctx = this.contextsState.get(actionId);
 
     if (!ctx) return;
@@ -466,10 +467,10 @@ export class SetupChassisDialSurface extends ReleaseDialSurfaceBase<SetupChassis
     if (action === "none") return;
 
     this.host.logger.info(kind === "long" ? "Setup chassis dial long-pressed" : "Setup chassis dial pressed");
-    await this.doGesture(action, ctx, rawSettings);
+    await this.doGesture(action, ctx, write);
   }
 
-  async touchTap(action: IDeckActionContext, dial: DialSettings, hold: boolean, rawSettings?: unknown): Promise<void> {
+  async touchTap(action: IDeckActionContext, dial: DialSettings, hold: boolean, write: SettingsWriter): Promise<void> {
     if (!__FEATURE_DIAL_EXTENDED_GESTURES__) return;
 
     // Read the gesture from ctx.dial, not the event payload — the same
@@ -483,7 +484,7 @@ export class SetupChassisDialSurface extends ReleaseDialSurfaceBase<SetupChassis
     if (gesture === "none") return;
 
     this.host.logger.info(hold ? "Setup chassis dial long touch" : "Setup chassis dial tap");
-    await this.doGesture(gesture, ctx, rawSettings);
+    await this.doGesture(gesture, ctx, write);
   }
 
   onTelemetry(actionId: string, _telemetry: TelemetryData | null): void {
@@ -538,8 +539,9 @@ export class SetupChassisDialSurface extends ReleaseDialSurfaceBase<SetupChassis
    * in through `willAppear` / `didReceiveSettings` (which assign `ctx.dial`
    * explicitly). Event payloads must not refresh it: hosts with per-context
    * settings caches can deliver stale settings in dial events, which would
-   * silently undo the `toggle-spring-side` gesture's plugin-side setSettings
-   * (#953).
+   * silently undo the `toggle-spring-side` gesture's write (#953). Whether a
+   * host echoes that write back as `didReceiveSettings` differs between hosts,
+   * and nothing depends on it.
    */
   protected override refreshContext(
     ctx: SetupChassisDialContext,
@@ -616,7 +618,7 @@ export class SetupChassisDialSurface extends ReleaseDialSurfaceBase<SetupChassis
     await this.host.tapBinding(key);
   }
 
-  private async doGesture(action: GestureSlot, ctx: SetupChassisDialContext, rawSettings?: unknown): Promise<void> {
+  private async doGesture(action: GestureSlot, ctx: SetupChassisDialContext, write: SettingsWriter): Promise<void> {
     if (action === "none") return;
 
     if (action === "show-pit-stop-black-box") {
@@ -636,16 +638,19 @@ export class SetupChassisDialSurface extends ReleaseDialSurfaceBase<SetupChassis
     if (action === "toggle-spring-side") {
       // The same helper the hold preview reads, so what the strip promised
       // mid-hold is what the release actually selects.
-      const next = nextSpringSide(ctx.dial.setting);
+      const previous = ctx.dial.setting;
+      const next = nextSpringSide(previous);
       this.host.logger.info("Setup chassis dial switched spring side");
       this.host.logger.debug(`${ctx.dial.setting} -> ${next}`);
 
-      // The host never echoes plugin-side setSettings back as
-      // didReceiveSettings, so the local dial state and the strip are updated
-      // here — BEFORE the write is awaited, so a second press landing while it
-      // is in flight flips back rather than repeating this one (#957).
+      // The local dial state and the strip are updated here: whether a host
+      // echoes the write back as didReceiveSettings differs between hosts, and
+      // nothing depends on it. The state flips BEFORE the write is awaited, so
+      // a second press landing while it is in flight flips back rather than
+      // repeating this one (#957). The write goes onto the newest settings
+      // through the writer the action bound to this input (#1929).
       ctx.dial = { ...ctx.dial, setting: next };
-      await persistDialPatch(ctx.action, rawSettings, { setting: next }, this.host.logger, "spring-side flip");
+      await write(dialPatchUpdate({ setting: { from: previous, to: next, accepts: ROTATION_SETTINGS } }));
       ctx.lastRenderSig = null;
       await this.applyTriggerDescription(ctx);
       await this.renderFeedback(ctx);

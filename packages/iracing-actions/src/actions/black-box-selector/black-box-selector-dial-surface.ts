@@ -69,6 +69,7 @@ import {
   IconUpdateThrottle,
   type IDeckActionContext,
   NOOP_HOLD_PREVIEW,
+  type SettingsWriter,
   svgToDataUri,
 } from "@iracedeck/deck-core";
 import type { ILogger } from "@iracedeck/logger";
@@ -77,7 +78,7 @@ import z from "zod";
 import { BLACK_BOX_CONTROL_KEYS, BLACK_BOX_GLOBAL_KEYS, type BlackBoxId } from "../../shared/black-box.js";
 import { dialAppearanceFields, resolveDialBoxColors } from "../../shared/dial-box.js";
 import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
-import { persistDialPatch } from "../../shared/dial-persist.js";
+import { dialPatchUpdate } from "../../shared/dial-persist.js";
 import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
 import { type DialGestures, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
 import { renderBlackBoxFor } from "./black-box-selector-dial-render.js";
@@ -478,7 +479,7 @@ export class BlackBoxSelectorDialSurface extends ReleaseDialSurfaceBase<BlackBox
     ctx.holdPreview.down();
   }
 
-  async up(actionId: string, rawSettings?: unknown): Promise<void> {
+  async up(actionId: string, write: SettingsWriter): Promise<void> {
     const ctx = this.contextsState.get(actionId);
 
     if (!ctx) return;
@@ -505,10 +506,10 @@ export class BlackBoxSelectorDialSurface extends ReleaseDialSurfaceBase<BlackBox
     if (release.gesture === "none") return;
 
     this.host.logger.info(release.kind === "long" ? "Black box dial long-pressed" : "Black box dial pressed");
-    await this.doGesture(ctx, release.gesture, rawSettings);
+    await this.doGesture(ctx, release.gesture, write);
   }
 
-  async touchTap(action: IDeckActionContext, dial: DialSettings, hold: boolean, rawSettings?: unknown): Promise<void> {
+  async touchTap(action: IDeckActionContext, dial: DialSettings, hold: boolean, write: SettingsWriter): Promise<void> {
     if (!__FEATURE_DIAL_EXTENDED_GESTURES__) return;
 
     // The gesture is read from the context, not the event payload — the same
@@ -523,7 +524,7 @@ export class BlackBoxSelectorDialSurface extends ReleaseDialSurfaceBase<BlackBox
     if (gesture === "none") return;
 
     this.host.logger.info(hold ? "Black box dial long touch" : "Black box dial tap");
-    await this.doGesture(ctx, gesture, rawSettings);
+    await this.doGesture(ctx, gesture, write);
   }
 
   refreshAll(): void {
@@ -570,10 +571,11 @@ export class BlackBoxSelectorDialSurface extends ReleaseDialSurfaceBase<BlackBox
    * An EXISTING context keeps its `dial` settings (rule 10): they change only
    * through `willAppear` / `didReceiveSettings`, which assign `ctx.dial`
    * explicitly, and through the Switch Select / Adjust gesture. An input event's
-   * payload must not refresh them: the host never echoes the gesture's
-   * plugin-side setSettings back, and a host that fills event payloads from a
+   * payload must not refresh them: a host that fills event payloads from a
    * per-context cache could hand back the rotation from before the switch,
-   * silently undoing it. So only the action is refreshed.
+   * silently undoing it. Whether a host echoes the gesture's write back as
+   * `didReceiveSettings` differs between hosts, and nothing depends on it. So
+   * only the action is refreshed.
    */
   protected override refreshContext(ctx: BlackBoxDialContext, action: IDeckActionContext, _dial: DialSettings): void {
     ctx.action = action;
@@ -640,7 +642,7 @@ export class BlackBoxSelectorDialSurface extends ReleaseDialSurfaceBase<BlackBox
    * press), never a #818 prime sequence — or the Select / Adjust switch, which
    * sends nothing to the sim. Exhaustive over {@link GESTURE_ACTIONS}.
    */
-  private async doGesture(ctx: BlackBoxDialContext, gesture: GestureSlot, rawSettings?: unknown): Promise<void> {
+  private async doGesture(ctx: BlackBoxDialContext, gesture: GestureSlot, write: SettingsWriter): Promise<void> {
     switch (gesture) {
       case "none":
         return;
@@ -672,7 +674,7 @@ export class BlackBoxSelectorDialSurface extends ReleaseDialSurfaceBase<BlackBox
 
         return;
       case "switch-rotation":
-        await this.switchRotation(ctx, rawSettings);
+        await this.switchRotation(ctx, write);
 
         return;
       default: {
@@ -690,8 +692,9 @@ export class BlackBoxSelectorDialSurface extends ReleaseDialSurfaceBase<BlackBox
    * restart and the Property Inspector's Mode shows it. Nothing on a dial that
    * cycles boxes.
    */
-  private async switchRotation(ctx: BlackBoxDialContext, rawSettings: unknown): Promise<void> {
-    const next = SWITCHED_ROTATION[ctx.dial.rotation];
+  private async switchRotation(ctx: BlackBoxDialContext, write: SettingsWriter): Promise<void> {
+    const previous = ctx.dial.rotation;
+    const next = SWITCHED_ROTATION[previous];
 
     if (!next) {
       this.host.logger.debug(`Switch Select / Adjust ignored: the dial turns ${ctx.dial.rotation}`);
@@ -702,11 +705,11 @@ export class BlackBoxSelectorDialSurface extends ReleaseDialSurfaceBase<BlackBox
     this.host.logger.info("Black box dial switched rotation");
     this.host.logger.debug(`Switch Select / Adjust: ${ctx.dial.rotation} → ${next}`);
 
-    // The host never echoes a plugin-side setSettings back as
-    // didReceiveSettings, so ctx.dial is what the next turn taps and the next
-    // gesture flips from — and it flips BEFORE anything is awaited, so a second
-    // press landing while the write is in flight flips back rather than
-    // repeating this one (rule 10).
+    // ctx.dial is what the next turn taps and the next gesture flips from:
+    // whether a host echoes the write back as didReceiveSettings differs
+    // between hosts, and nothing depends on it. It flips BEFORE anything is
+    // awaited, so a second press landing while the write is in flight flips
+    // back rather than repeating this one (rule 10).
     ctx.dial = { ...ctx.dial, rotation: next };
 
     // A long press still held (a Tap or Long Touch switched mid-hold) releases
@@ -733,7 +736,9 @@ export class BlackBoxSelectorDialSurface extends ReleaseDialSurfaceBase<BlackBox
 
     this.scheduleRender(ctx, false);
 
-    await persistDialPatch(ctx.action, rawSettings, { rotation: next }, this.host.logger, "rotation switch");
+    // The write goes onto the newest settings through the writer the action
+    // bound to this input (#1929).
+    await write(dialPatchUpdate({ rotation: { from: previous, to: next, accepts: ROTATIONS } }));
   }
 
   /**
