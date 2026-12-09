@@ -482,14 +482,16 @@ describe("the shared capture service (#1338)", () => {
  * from source. A child, so the profiler and the busy loop never share a thread
  * with the test runner.
  *
- * The child runs `--jitless` so the summary can name the busy function however
- * few samples a loaded machine lets the sampler take (#1951). The loop starts
- * before `Profiler.start`, and with the JIT on, samples taken in code compiled
- * before then were credited to its caller: measured on Node 24, the function's
- * self time was 0 % of samples with this loop and about 12 % with a clock read
- * per iteration, where only those reads' share kept it. Interpreted, it holds
- * about 83 % at either. The inner loop keeps the clock reads, which are frames
- * of their own, a negligible share.
+ * The summary must name the busy function however few samples a loaded machine
+ * lets the sampler take (#1951), so the function has to own most of them, and
+ * with the JIT on that depends on how V8 compiled the loop before
+ * `Profiler.start`. Measured on Node 24, its share of samples was about 99 %
+ * with this loop, 0 % with a 20 000-iteration inner loop (every sample went to
+ * its caller, yet about 85 % when the loop started after `Profiler.start`), and
+ * about 12 % with a clock read per iteration. V8 compiles on a background
+ * thread, which load slows, so the child runs `--jitless`: interpreted, this
+ * loop holds about 83 % (the clock-read-per-iteration loop about 25 %, the
+ * clock reads being frames of their own).
  */
 function runCaptureChild(
   moduleUrl: string,
