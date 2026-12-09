@@ -168,12 +168,36 @@ function isUnstamped(raw: Record<string, unknown> | undefined): boolean {
   return stamp === undefined || stamp === null || stamp === "";
 }
 
-/** An updater that adds each of `defaults`' keys only while the record it runs on lacks it (`undefined`). */
-function addMissing(defaults: Record<string, unknown>): ContextSettingsUpdater {
+/**
+ * Whether a stored `toggleMode` is unset: absent, `null` or `""`. Every reader
+ * treats those as unset: `resolveToggleMode` reads a falsy value as none, and
+ * the schema's enum refuses `null` and `""` outright, so `migrateTireSettings`
+ * would fall back to empty settings and a Toggle Tires press would send the
+ * change-all macro. Nothing writes one (the PI's radio stores `select` or
+ * `toggle`); `master`'s appear handler repaired one all the same.
+ */
+function isToggleModeUnset(value: unknown): boolean {
+  return value === undefined || value === null || value === "";
+}
+
+/**
+ * The key paths the `toggleMode` defaults may fill where the record holds
+ * `null` or `""` (#1928, spec 2026-11-29 "Declared fills"), declared because
+ * every reader treats those as unset ({@link isToggleModeUnset}).
+ */
+const TOGGLE_MODE_FILLS: readonly string[] = ["toggleMode"];
+
+/**
+ * An updater that adds each of `defaults`' keys only while the record it runs
+ * on lacks it: `undefined`, or `null` or `""` at a key named in `fills`.
+ */
+function addMissing(defaults: Record<string, unknown>, fills: readonly string[] = []): ContextSettingsUpdater {
   const keys = Object.keys(defaults);
 
   return (current) => {
-    const missing = keys.filter((key) => current[key] === undefined);
+    const missing = keys.filter(
+      (key) => current[key] === undefined || (fills.includes(key) && (current[key] === null || current[key] === "")),
+    );
 
     if (missing.length === 0) return undefined;
 
@@ -187,7 +211,8 @@ function addMissing(defaults: Record<string, unknown>): ContextSettingsUpdater {
  * The `toggleMode` default of a key the base stamps this appearance, as the
  * fields of the `addedWithVersion` stamp's own write (#1928), for
  * `firstAppearanceUpdate`: `undefined` when `delivered` (the settings the host
- * delivered with `willAppear`) holds a `toggleMode` or a stamp.
+ * delivered with `willAppear`) holds a set `toggleMode` or a stamp. A delivered
+ * `toggleMode` of `null` or `""` counts as unset ({@link isToggleModeUnset}).
  *
  * - A key delivered with settings but no stamp predates `toggleMode`, so it
  *   keeps the legacy Toggle behaviour: `toggle`.
@@ -203,56 +228,73 @@ function addMissing(defaults: Record<string, unknown>): ContextSettingsUpdater {
  * `firstAppearanceUpdate` returns one `FirstAppearanceFields`: a second field
  * of the stamp's write would be composed into this one updater.
  *
- * The updater adds `toggleMode` only while the record's is `undefined`, the
- * rule {@link tireDefaultsSeed} states, so no `fills` are declared.
+ * The updater adds `toggleMode` only while the record's is unset, the rule
+ * {@link tireDefaultsSeed} states, so a `select` or `toggle` the PI wrote
+ * meanwhile is kept; it fills a stored `null` or `""`, so it declares
+ * `toggleMode` in `fills`.
  */
 export function tireToggleModeFields(delivered: unknown): FirstAppearanceFields | undefined {
   const raw = isSettingsObject(delivered) ? delivered : undefined;
 
-  if (raw?.toggleMode !== undefined || !isUnstamped(raw)) return undefined;
+  if (!isToggleModeUnset(raw?.toggleMode) || !isUnstamped(raw)) return undefined;
 
   const hasData = raw !== undefined && Object.keys(raw).length > 0;
 
-  return { update: addMissing({ toggleMode: hasData ? "toggle" : "select" }) };
+  return {
+    update: addMissing({ toggleMode: hasData ? "toggle" : "select" }, TOGGLE_MODE_FILLS),
+    fills: TOGGLE_MODE_FILLS,
+  };
 }
 
 /**
  * @internal Exported for testing
  *
+ * {@link tireDefaultsSeed}'s seed, and the key paths it may fill, for
+ * `seedSettings(ev, update, { fills })`.
+ */
+export type TireDefaultsSeed = {
+  readonly update: ContextSettingsUpdater;
+  readonly fills: readonly string[];
+};
+
+/**
+ * @internal Exported for testing
+ *
  * The defaults a key persists on its appearance so the PI shows the values the
- * key acts on, as a seed onto the newest settings (#1794), each only when
- * `delivered` (the settings the host delivered with `willAppear`) lacks it;
- * `null` when there is none.
+ * key acts on, as a seed onto the newest settings (#1794) with the paths it
+ * may fill, each only when `delivered` (the settings the host delivered with
+ * `willAppear`) lacks it; `null` when there is none.
  *
  * - `tires` is the delivered settings' own set: their legacy `lf`/`rf`/`lr`/`rr`
  *   booleans carried over, else all four (`migrateTireSettings`). A stored `[]`
  *   (every box unticked) is present, so it is never seeded.
  * - `toggleMode` is `select` for a key delivered with an `addedWithVersion`
- *   stamp. A key delivered without one gets its `toggleMode` in the stamp's
- *   own write ({@link tireToggleModeFields}), since that default is judged by
- *   the stamp (#1928).
+ *   stamp and an unset `toggleMode` (absent, `null` or `""`). A key delivered
+ *   without a stamp gets its `toggleMode` in the stamp's own write
+ *   ({@link tireToggleModeFields}), since that default is judged by the stamp
+ *   (#1928).
  *
  * Neither condition reads the stamp the base writes this appearance, so a
  * dropped write is decided the same way at the next appearance and comes back.
  *
  * The updater adds each of those keys only while the record lacks it, so a
  * value the PI wrote meanwhile is kept, and returns `undefined` once all are
- * present. A key is missing only when it is `undefined`: a stored `""` or
- * `null` `toggleMode` is not filled, because no reader treats it as unset
- * (the schema rejects it, so the whole settings parse to defaults) and nothing
- * writes one (the PI's radio stores `select` or `toggle`).
+ * present. `tires` is missing only when it is `undefined`: a stored `[]` is a
+ * choice. `toggleMode` is missing when it is unset, `null` and `""` included,
+ * since every reader treats those as unset ({@link isToggleModeUnset}), so it
+ * is declared in `fills`, as `master`'s appear handler repaired such a value.
  */
-export function tireDefaultsSeed(delivered: unknown): ContextSettingsUpdater | null {
+export function tireDefaultsSeed(delivered: unknown): TireDefaultsSeed | null {
   const raw = isSettingsObject(delivered) ? delivered : undefined;
   const defaults: Record<string, unknown> = {};
 
   if (raw?.tires === undefined) defaults.tires = migrateTireSettings(delivered).tires;
 
-  if (raw?.toggleMode === undefined && !isUnstamped(raw)) defaults.toggleMode = "select";
+  if (isToggleModeUnset(raw?.toggleMode) && !isUnstamped(raw)) defaults.toggleMode = "select";
 
   if (Object.keys(defaults).length === 0) return null;
 
-  return addMissing(defaults);
+  return { update: addMissing(defaults, TOGGLE_MODE_FILLS), fills: TOGGLE_MODE_FILLS };
 }
 
 /**
@@ -712,7 +754,7 @@ export class TireService extends SimIRacingAction<TireServiceSettings> {
 
     const seed = tireDefaultsSeed(ev.payload.settings);
 
-    if (seed) await this.seedSettings(ev, seed);
+    if (seed) await this.seedSettings(ev, seed.update, { fills: seed.fills });
 
     const settings = this.recordSettings(ev);
     this.activeContexts.set(ev.action.id, settings);
