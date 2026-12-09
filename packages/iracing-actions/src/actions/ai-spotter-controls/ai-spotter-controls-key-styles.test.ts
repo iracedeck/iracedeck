@@ -304,6 +304,7 @@ describe("settings writes onto the newest record (#1928)", () => {
     });
 
     it("never seeds a key delivered with settings but no keyStyle, across appearances and settings events", async () => {
+      ContextSettingsActionBase.stampVersion = STAMP;
       const action = new AiSpotterControls();
       const host = new OrderedActionHost(action, { holdSends });
 
@@ -316,13 +317,22 @@ describe("settings writes onto the newest record (#1928)", () => {
       host.piWrite({ control: "louder", pairPosition: "top" });
       await host.drain();
 
-      expect(host.sent).toEqual([]);
-      expect(host.stored).toEqual({ control: "louder", pairPosition: "top" });
+      // Every write only stamps what the host delivered or the PI wrote: none adds a keyStyle.
+      expect(host.sent).toEqual([
+        { control: "quieter", addedWithVersion: STAMP },
+        { control: "louder", addedWithVersion: STAMP },
+        // The second appearance waits behind the disappear; its stamp lands on the PI change that arrived meanwhile.
+        { control: "louder", pairPosition: "top", addedWithVersion: STAMP },
+      ]);
+      expect(host.stored).toEqual({ control: "louder", pairPosition: "top", addedWithVersion: STAMP });
       expect(lastDrawn(action)).toBe(drawnAs({ control: "louder", pairPosition: "top" }));
+      // The stamp's write kept its first-appearance fields: no seed tried to change a stored keyStyle.
+      expect(action["logger"].warn).not.toHaveBeenCalled();
       host.expectNoHandlerErrors();
     });
 
     it("never overwrites a stored keyStyle", async () => {
+      ContextSettingsActionBase.stampVersion = STAMP;
       const action = new AiSpotterControls();
       const host = new OrderedActionHost(action, { holdSends });
 
@@ -330,12 +340,19 @@ describe("settings writes onto the newest record (#1928)", () => {
       host.piWrite({ control: "louder", keyStyle: "edge-chevrons" });
       await host.drain();
 
-      expect(host.sent).toEqual([]);
+      expect(host.sent).toEqual([
+        { control: "louder", keyStyle: "legacy", addedWithVersion: STAMP },
+        { control: "louder", keyStyle: "edge-chevrons", addedWithVersion: STAMP },
+      ]);
+      expect(host.stored).toEqual({ control: "louder", keyStyle: "edge-chevrons", addedWithVersion: STAMP });
       expect(lastDrawn(action)).toBe(drawnAs({ control: "louder", keyStyle: "edge-chevrons" }));
+      // The stamp's write kept its first-appearance fields: no seed tried to change a stored keyStyle.
+      expect(action["logger"].warn).not.toHaveBeenCalled();
       host.expectNoHandlerErrors();
     });
 
     it("keeps a style the user picked in a PI change during a fresh key's appear", async () => {
+      ContextSettingsActionBase.stampVersion = STAMP;
       const action = new AiSpotterControls();
       const host = new OrderedActionHost(action, { holdSends });
 
@@ -346,9 +363,16 @@ describe("settings writes onto the newest record (#1928)", () => {
       host.piWrite({ keyStyle: "legacy", control: "louder" });
       await host.drain();
 
-      expect(host.sent).toEqual([]);
-      expect(host.stored).toEqual({ keyStyle: "legacy", control: "louder" });
+      expect(host.sent).toEqual([
+        // The appear runs before the PI change arrives, so the fresh key is seeded first; the user's pick replaces it.
+        { addedWithVersion: STAMP, keyStyle: "split" },
+        { keyStyle: "legacy", addedWithVersion: STAMP },
+        { keyStyle: "legacy", control: "louder", addedWithVersion: STAMP },
+      ]);
+      expect(host.stored).toEqual({ keyStyle: "legacy", control: "louder", addedWithVersion: STAMP });
       expect(lastDrawn(action)).toBe(drawnAs({ control: "louder", keyStyle: "legacy" }));
+      // The stamp's write kept its first-appearance fields: no seed tried to change a stored keyStyle.
+      expect(action["logger"].warn).not.toHaveBeenCalled();
       host.expectNoHandlerErrors();
     });
 

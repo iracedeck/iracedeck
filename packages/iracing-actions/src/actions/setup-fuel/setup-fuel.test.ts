@@ -728,6 +728,7 @@ describe("settings writes onto the newest record (#1928)", () => {
       });
 
       it("never seeds a key delivered with settings but no keyStyle, across appearances and settings events", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
         const action = new SetupFuel();
         const host = new OrderedActionHost(action, { holdSends });
 
@@ -740,13 +741,22 @@ describe("settings writes onto the newest record (#1928)", () => {
         host.piWrite({ setting: "fuel-cut-position", direction: "decrease" });
         await host.drain();
 
-        expect(host.sent).toEqual([]);
-        expect(host.stored).toEqual({ setting: "fuel-cut-position", direction: "decrease" });
+        // Every write only stamps what the host delivered or the PI wrote: none adds a keyStyle.
+        expect(host.sent).toEqual([
+          { setting: "fuel-mixture", addedWithVersion: STAMP },
+          { setting: "fuel-cut-position", addedWithVersion: STAMP },
+          // The second appearance waits behind the disappear; its stamp lands on the PI change that arrived meanwhile.
+          { setting: "fuel-cut-position", direction: "decrease", addedWithVersion: STAMP },
+        ]);
+        expect(host.stored).toEqual({ setting: "fuel-cut-position", direction: "decrease", addedWithVersion: STAMP });
         expect(drawn(action, host)?.keyStyle).toBe("legacy");
+        // The stamp's write kept its first-appearance fields: no seed tried to change a stored keyStyle.
+        expect(action["logger"].warn).not.toHaveBeenCalled();
         host.expectNoHandlerErrors();
       });
 
       it("never overwrites a stored keyStyle", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
         const action = new SetupFuel();
         const host = new OrderedActionHost(action, { holdSends });
 
@@ -754,12 +764,23 @@ describe("settings writes onto the newest record (#1928)", () => {
         host.piWrite({ setting: "fuel-cut-position", keyStyle: "edge-chevrons" });
         await host.drain();
 
-        expect(host.sent).toEqual([]);
+        expect(host.sent).toEqual([
+          { setting: "fuel-cut-position", keyStyle: "legacy", addedWithVersion: STAMP },
+          { setting: "fuel-cut-position", keyStyle: "edge-chevrons", addedWithVersion: STAMP },
+        ]);
+        expect(host.stored).toEqual({
+          setting: "fuel-cut-position",
+          keyStyle: "edge-chevrons",
+          addedWithVersion: STAMP,
+        });
         expect(drawn(action, host)?.keyStyle).toBe("edge-chevrons");
+        // The stamp's write kept its first-appearance fields: no seed tried to change a stored keyStyle.
+        expect(action["logger"].warn).not.toHaveBeenCalled();
         host.expectNoHandlerErrors();
       });
 
       it("keeps a style the user picked in a PI change during a fresh key's appear", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
         const action = new SetupFuel();
         const host = new OrderedActionHost(action, { holdSends });
 
@@ -770,9 +791,16 @@ describe("settings writes onto the newest record (#1928)", () => {
         host.piWrite({ keyStyle: "legacy", setting: "fuel-cut-position" });
         await host.drain();
 
-        expect(host.sent).toEqual([]);
-        expect(host.stored).toEqual({ keyStyle: "legacy", setting: "fuel-cut-position" });
+        expect(host.sent).toEqual([
+          // The appear runs before the PI change arrives, so the fresh key is seeded first; the user's pick replaces it.
+          { addedWithVersion: STAMP, keyStyle: "split" },
+          { keyStyle: "legacy", addedWithVersion: STAMP },
+          { keyStyle: "legacy", setting: "fuel-cut-position", addedWithVersion: STAMP },
+        ]);
+        expect(host.stored).toEqual({ keyStyle: "legacy", setting: "fuel-cut-position", addedWithVersion: STAMP });
         expect(drawn(action, host)?.keyStyle).toBe("legacy");
+        // The stamp's write kept its first-appearance fields: no seed tried to change a stored keyStyle.
+        expect(action["logger"].warn).not.toHaveBeenCalled();
         host.expectNoHandlerErrors();
       });
 

@@ -875,6 +875,7 @@ describe("settings writes onto the newest record (#1928)", () => {
       });
 
       it("never seeds a key delivered with settings but no keyStyle, across appearances and settings events", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
         const action = new SetupBrakes();
         const host = new OrderedActionHost(action, { holdSends });
 
@@ -887,13 +888,22 @@ describe("settings writes onto the newest record (#1928)", () => {
         host.piWrite({ setting: "brake-bias-fine", direction: "decrease" });
         await host.drain();
 
-        expect(host.sent).toEqual([]);
-        expect(host.stored).toEqual({ setting: "brake-bias-fine", direction: "decrease" });
+        // Every write only stamps what the host delivered or the PI wrote: none adds a keyStyle.
+        expect(host.sent).toEqual([
+          { setting: "brake-bias", addedWithVersion: STAMP },
+          { setting: "brake-bias-fine", addedWithVersion: STAMP },
+          // The second appearance waits behind the disappear; its stamp lands on the PI change that arrived meanwhile.
+          { setting: "brake-bias-fine", direction: "decrease", addedWithVersion: STAMP },
+        ]);
+        expect(host.stored).toEqual({ setting: "brake-bias-fine", direction: "decrease", addedWithVersion: STAMP });
         expect(drawn(action, host)?.keyStyle).toBe("legacy");
+        // The stamp's write kept its first-appearance fields: no seed tried to change a stored keyStyle.
+        expect(action["logger"].warn).not.toHaveBeenCalled();
         host.expectNoHandlerErrors();
       });
 
       it("never overwrites a stored keyStyle", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
         const action = new SetupBrakes();
         const host = new OrderedActionHost(action, { holdSends });
 
@@ -901,12 +911,19 @@ describe("settings writes onto the newest record (#1928)", () => {
         host.piWrite({ setting: "brake-bias-fine", keyStyle: "edge-chevrons" });
         await host.drain();
 
-        expect(host.sent).toEqual([]);
+        expect(host.sent).toEqual([
+          { setting: "brake-bias-fine", keyStyle: "legacy", addedWithVersion: STAMP },
+          { setting: "brake-bias-fine", keyStyle: "edge-chevrons", addedWithVersion: STAMP },
+        ]);
+        expect(host.stored).toEqual({ setting: "brake-bias-fine", keyStyle: "edge-chevrons", addedWithVersion: STAMP });
         expect(drawn(action, host)?.keyStyle).toBe("edge-chevrons");
+        // The stamp's write kept its first-appearance fields: no seed tried to change a stored keyStyle.
+        expect(action["logger"].warn).not.toHaveBeenCalled();
         host.expectNoHandlerErrors();
       });
 
       it("keeps a style the user picked in a PI change during a fresh key's appear", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
         const action = new SetupBrakes();
         const host = new OrderedActionHost(action, { holdSends });
 
@@ -917,9 +934,16 @@ describe("settings writes onto the newest record (#1928)", () => {
         host.piWrite({ keyStyle: "legacy", setting: "brake-bias-fine" });
         await host.drain();
 
-        expect(host.sent).toEqual([]);
-        expect(host.stored).toEqual({ keyStyle: "legacy", setting: "brake-bias-fine" });
+        expect(host.sent).toEqual([
+          // The appear runs before the PI change arrives, so the fresh key is seeded first; the user's pick replaces it.
+          { addedWithVersion: STAMP, keyStyle: "split" },
+          { keyStyle: "legacy", addedWithVersion: STAMP },
+          { keyStyle: "legacy", setting: "brake-bias-fine", addedWithVersion: STAMP },
+        ]);
+        expect(host.stored).toEqual({ keyStyle: "legacy", setting: "brake-bias-fine", addedWithVersion: STAMP });
         expect(drawn(action, host)?.keyStyle).toBe("legacy");
+        // The stamp's write kept its first-appearance fields: no seed tried to change a stored keyStyle.
+        expect(action["logger"].warn).not.toHaveBeenCalled();
         host.expectNoHandlerErrors();
       });
 

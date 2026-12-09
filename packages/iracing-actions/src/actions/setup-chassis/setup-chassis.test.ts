@@ -1109,6 +1109,7 @@ describe("settings writes onto the newest record (#1928)", () => {
       });
 
       it("never seeds a key delivered with settings but no keyStyle, across appearances and settings events", async () => {
+        ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
         const action = new SetupChassis();
         const host = new OrderedActionHost(action, { holdSends });
 
@@ -1121,12 +1122,46 @@ describe("settings writes onto the newest record (#1928)", () => {
         host.piWrite({ setting: "rear-arb", direction: "decrease" });
         await host.drain();
 
-        expect(host.sent).toEqual([]);
+        // Every write only stamps what the host delivered or the PI wrote: none adds a keyStyle.
+        expect(host.sent).toEqual([
+          { setting: "front-arb", addedWithVersion: CURRENT_VERSION },
+          { setting: "rear-arb", addedWithVersion: CURRENT_VERSION },
+          // The second appearance waits behind the disappear; its stamp lands on the PI change that arrived meanwhile.
+          { setting: "rear-arb", direction: "decrease", addedWithVersion: CURRENT_VERSION },
+        ]);
+        expect(host.stored).toEqual({ setting: "rear-arb", direction: "decrease", addedWithVersion: CURRENT_VERSION });
         expect(drawn(action, host)?.keyStyle).toBe("legacy");
+        // The stamp's write kept its first-appearance fields: no seed tried to change a stored keyStyle.
+        expect(action["logger"].warn).not.toHaveBeenCalled();
         host.expectNoHandlerErrors();
       });
 
-      it("never overwrites a stored keyStyle, and keeps one the PI picked during a fresh key's appear", async () => {
+      it("never overwrites a stored keyStyle", async () => {
+        ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+        const action = new SetupChassis();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({ setting: "rear-arb", keyStyle: "legacy" });
+        host.piWrite({ setting: "rear-arb", keyStyle: "edge-chevrons" });
+        await host.drain();
+
+        expect(host.sent).toEqual([
+          { setting: "rear-arb", keyStyle: "legacy", addedWithVersion: CURRENT_VERSION },
+          { setting: "rear-arb", keyStyle: "edge-chevrons", addedWithVersion: CURRENT_VERSION },
+        ]);
+        expect(host.stored).toEqual({
+          setting: "rear-arb",
+          keyStyle: "edge-chevrons",
+          addedWithVersion: CURRENT_VERSION,
+        });
+        expect(drawn(action, host)?.keyStyle).toBe("edge-chevrons");
+        // The stamp's write kept its first-appearance fields: no seed tried to change a stored keyStyle.
+        expect(action["logger"].warn).not.toHaveBeenCalled();
+        host.expectNoHandlerErrors();
+      });
+
+      it("keeps a style the user picked in a PI change during a fresh key's appear", async () => {
+        ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
         const action = new SetupChassis();
         const host = new OrderedActionHost(action, { holdSends });
 
@@ -1134,8 +1169,15 @@ describe("settings writes onto the newest record (#1928)", () => {
         host.piWrite({ keyStyle: "legacy" });
         await host.drain();
 
-        expect(host.sent).toEqual([]);
+        expect(host.sent).toEqual([
+          // The appear runs before the PI change arrives, so the fresh key is seeded first; the user's pick replaces it.
+          { addedWithVersion: CURRENT_VERSION, keyStyle: "split" },
+          { keyStyle: "legacy", addedWithVersion: CURRENT_VERSION },
+        ]);
+        expect(host.stored).toEqual({ keyStyle: "legacy", addedWithVersion: CURRENT_VERSION });
         expect(drawn(action, host)?.keyStyle).toBe("legacy");
+        // The stamp's write kept its first-appearance fields: no seed tried to change a stored keyStyle.
+        expect(action["logger"].warn).not.toHaveBeenCalled();
         host.expectNoHandlerErrors();
       });
 
