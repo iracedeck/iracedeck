@@ -547,8 +547,7 @@ export class FuelService extends SimIRacingAction<FuelServiceSettings> {
     if (ev.action.isDial()) {
       // The surface takes the record, not the payload: a gesture's write
       // parked behind this event has just re-run onto it (#1929).
-      const stored = this.getContextSettings(ev.action.id) ?? ev.payload.settings;
-      await this.dialSurface.didReceiveSettings(ev.action, this.parseSettings(stored));
+      await this.dialSurface.didReceiveSettings(ev.action, settings);
 
       return;
     }
