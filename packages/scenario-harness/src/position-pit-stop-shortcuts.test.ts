@@ -1,0 +1,202 @@
+/**
+ * The three pit-stop position buttons (issue #1756), HEARD.
+ *
+ * The pit-stop line says "We lost a position during the pit." or "We lost
+ * positions during the pit." and then "We're currently" and the LIVE position,
+ * read through the translator's canonical race order when the line is
+ * expanded. The harness's telemetry ranks nobody, so each button seeds a race
+ * order with the player at the payload's position and deletes it again in its
+ * teardown. An event on the bus is not a line on the radio: a line whose
+ * number resolves to nothing is never spoken, so this runs the harness's whole
+ * stack (`heard-rig.test-util.ts`) and asserts the clips handed to the device.
+ */
+import { getEventBus } from "@iracedeck/event-bus";
+import { getLatestTelemetry, getLivePosition } from "@iracedeck/sim-events-iracing";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+import { ALL_EVENT_NAMES } from "./event-names.js";
+import { type ClipDurations, shortcutOf, useHeardRig } from "./heard-rig.test-util.js";
+import {
+  failedRunTeardown,
+  IN_CAR_ON_TRACK,
+  pitStopListenMs,
+  pitStopRaceOrder,
+  RACE_PRESET_FIELD_SIZE,
+  RACE_PRESET_PLAYER_CAR_IDX,
+} from "./scenario-shortcuts.js";
+
+const SESSION_PRESETS = join(dirname(fileURLToPath(import.meta.url)), "..", "presets", "session");
+
+/**
+ * Each clip is held long enough that the next one never cuts it; the lap-time
+ * clips long enough that a best lap keeps the Voice bus busy for 12 s.
+ */
+const CLIP_MS: ClipDurations = [
+  [/\/lap-time-/, 4000],
+  [/./, 1500],
+];
+
+/** A best lap, "That was your best lap yet. One twenty three point four five six.", to queue the line behind. */
+const BEST_LAP = {
+  lap: 5,
+  lapTime: 83.456,
+  isBest: true,
+  isFirstValid: false,
+  bestLapTime: 83.456,
+  previousBestLapTime: 85.012,
+  sessionType: "race",
+};
+const BEST_LAP_HEARD = ["lap-time-intro/best-lap-yet", "lap-time-clock/1m23", "lap-time-thousandths/456"];
+
+const LOST_ONE = ["position-pit-stop/lost-a-position", "position-intro-worse/currently", "position-number/6"];
+const LOST_THREE = ["position-pit-stop/lost-positions", "position-intro-worse/currently", "position-number/8"];
+
+/** The pit-stop buttons, with the position each seeds. */
+const BUTTONS = [
+  ["position-pit-stop-lost-one", 6],
+  ["position-pit-stop-lost-three", 8],
+  ["position-pit-stop-gained-silent", 5],
+] as const;
+
+describe("pitStopRaceOrder", () => {
+  it.each(["race", "race-oval"])("is indexed for the %s preset's roster", (preset) => {
+    const info = JSON.parse(readFileSync(join(SESSION_PRESETS, `${preset}.json`), "utf8")) as {
+      DriverInfo: { DriverCarIdx: number; PaceCarIdx: number; Drivers: unknown[] };
+    };
+
+    expect(info.DriverInfo.DriverCarIdx).toBe(RACE_PRESET_PLAYER_CAR_IDX);
+    expect(info.DriverInfo.PaceCarIdx).toBe(0);
+    expect(info.DriverInfo.Drivers).toHaveLength(RACE_PRESET_FIELD_SIZE);
+  });
+
+  it("refuses a position outside the field", () => {
+    expect(() => pitStopRaceOrder(0)).toThrow();
+    expect(() => pitStopRaceOrder(RACE_PRESET_FIELD_SIZE)).toThrow();
+    expect(() => pitStopRaceOrder(1.5)).toThrow();
+  });
+});
+
+describe("the pit-stop buttons' setup", () => {
+  it.each(BUTTONS)("%s puts the car on track, then seeds the player at P%i, ticked", (id, position) => {
+    const shortcut = shortcutOf(id);
+
+    expect(shortcut.telemetrySequence).toEqual([IN_CAR_ON_TRACK, { patch: pitStopRaceOrder(position), tick: true }]);
+  });
+
+  it.each(BUTTONS)("%s listens through the line's queue wait, then deletes the order, ticked", (id) => {
+    const teardown = shortcutOf(id).teardownSequence ?? [];
+
+    expect(teardown).toEqual([
+      { patch: {}, holdMs: pitStopListenMs() },
+      { patch: { CarIdxLapCompleted: null, CarIdxLapDistPct: null }, tick: true },
+    ]);
+    expect(pitStopListenMs()).toBeGreaterThan(20_000);
+    // After a failed run only the delete matters: the listening hold goes.
+    expect(failedRunTeardown(teardown).every((step) => step.holdMs === undefined)).toBe(true);
+  });
+});
+
+describe("what the pit-stop buttons are heard to do (issue #1756)", () => {
+  const { boot, apply, publish, press, heard } = useHeardRig(CLIP_MS);
+
+  it.each(["race", "race-oval"])("lost one is heard at its live position, P6, on the %s preset", (preset) => {
+    boot(preset, { ticking: false });
+    press("position-pit-stop-lost-one");
+
+    expect(heard()).toEqual(LOST_ONE);
+  });
+
+  it.each(["race", "race-oval"])("lost three is heard at its live position, P8, on the %s preset", (preset) => {
+    boot(preset, { ticking: false });
+    press("position-pit-stop-lost-three");
+
+    expect(heard()).toEqual(LOST_THREE);
+  });
+
+  it("lost three is heard with the tick loop running too", () => {
+    boot("race");
+    press("position-pit-stop-lost-three");
+
+    expect(heard()).toEqual(LOST_THREE);
+  });
+
+  it("lost three pressed while another line plays is heard after it, still at P8 — the order outlasts the queue", () => {
+    // The line reads its number when it leaves the queue, 12 s after the
+    // publish here, so the teardown's listening hold is what keeps it.
+    boot("race", { ticking: false });
+    publish("lap.completed", BEST_LAP);
+    press("position-pit-stop-lost-three");
+
+    expect(heard()).toEqual([...BEST_LAP_HEARD, ...LOST_THREE]);
+  });
+
+  it("gained one stays silent with the order seeded — the live position the line would say is readable", () => {
+    boot("race", { ticking: false });
+
+    const shortcut = shortcutOf("position-pit-stop-gained-silent");
+
+    apply(shortcut.telemetrySequence);
+
+    // The setup the loss buttons are heard on: what is left is the loss-only rule.
+    expect(getLivePosition()?.position).toBe(5);
+
+    press("position-pit-stop-gained-silent");
+
+    expect(heard()).toEqual([]);
+  });
+
+  it("control: without the seeded order a loss button says nothing — the number is the line's", () => {
+    boot("race", { ticking: false });
+
+    const shortcut = shortcutOf("position-pit-stop-lost-one");
+
+    apply(shortcut.telemetrySequence?.filter((step) => step === IN_CAR_ON_TRACK));
+    expect(getLivePosition()).toBeNull();
+
+    // The publish as the press makes it, with the order never seeded.
+    getEventBus().publish({
+      event: "position.pitStopSettled",
+      timestamp: Date.now(),
+      telemetry: null,
+      data: shortcut.data,
+    } as never);
+    apply([{ patch: {}, holdMs: 30_000 }]);
+
+    expect(heard()).toEqual([]);
+  });
+
+  it.each(BUTTONS)("%s leaves no race order behind, in the mock or the translator", (id) => {
+    boot("race", { ticking: false });
+    press(id);
+
+    const telemetry = getLatestTelemetry();
+
+    expect(telemetry).not.toBeNull();
+    expect(telemetry).not.toHaveProperty("CarIdxLapCompleted");
+    expect(telemetry).not.toHaveProperty("CarIdxLapDistPct");
+    expect(getLivePosition()).toBeNull();
+  });
+
+  it("seeding and deleting the order publishes nothing but the first-on-track event no callout consumes", () => {
+    boot("race", { ticking: false });
+
+    const events: string[] = [];
+    const unsubscribes = ALL_EVENT_NAMES.map((name) => getEventBus().subscribe(name, (ev) => events.push(ev.event)));
+
+    try {
+      for (const [id] of BUTTONS) {
+        const shortcut = shortcutOf(id);
+
+        apply(shortcut.telemetrySequence);
+        apply(shortcut.teardownSequence);
+      }
+    } finally {
+      for (const unsubscribe of unsubscribes) unsubscribe();
+    }
+
+    expect(events.filter((name) => name !== "driver.firstOnTrack")).toEqual([]);
+  });
+});

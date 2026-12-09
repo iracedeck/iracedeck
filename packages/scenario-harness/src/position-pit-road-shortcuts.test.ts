@@ -72,6 +72,15 @@ const POSITION_READOUT_IDS = [
 /** The shortcuts `inCarOnTrack` wrapped: their first step is the shared in-car step. */
 const IN_CAR_WRAPPED = SCENARIO_SHORTCUTS.filter((s) => s.telemetrySequence?.[0] === IN_CAR_ON_TRACK);
 
+/**
+ * Wrapped shortcuts that reach no readout by design: a silent control given a
+ * loss button's whole setup, so its silence is the readout's own rule and not
+ * missing data — the pit-stop gain (#1756), which the loss-only `where:`
+ * refuses. Each is checked below to reach no readout, so a control cannot
+ * hide a button that needs the wrap.
+ */
+const SILENT_CONTROLS = ["position-pit-stop-gained-silent"];
+
 /** The shortcuts `atRacingSpeed` wrapped, which put the car on track too. */
 const AT_SPEED_WRAPPED = new Set(
   SCENARIO_SHORTCUTS.filter((s) => s.telemetrySequence?.[0] === AT_RACING_SPEED).map((s) => s.id),
@@ -166,7 +175,18 @@ describe("which shortcuts reach a position readout", () => {
   it("puts the car on track first for exactly the shortcuts reaching a readout the overtake setup does not cover", () => {
     const needsIt = [...reached.keys()].filter((id) => !AT_SPEED_WRAPPED.has(id)).sort();
 
-    expect(IN_CAR_WRAPPED.map((s) => s.id).sort()).toEqual(needsIt);
+    expect(
+      IN_CAR_WRAPPED.map((s) => s.id)
+        .filter((id) => !SILENT_CONTROLS.includes(id))
+        .sort(),
+    ).toEqual(needsIt);
+  });
+
+  it("wraps each silent control, which reaches no position readout", () => {
+    for (const id of SILENT_CONTROLS) {
+      expect(IN_CAR_WRAPPED.map((s) => s.id)).toContain(id);
+      expect(reached.has(id)).toBe(false);
+    }
   });
 
   it("leaves no shortcut that reaches a position readout without a step putting the car on track", () => {
