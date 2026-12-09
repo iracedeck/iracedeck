@@ -251,6 +251,8 @@ describe("createCpuProfileCapture (injected session)", () => {
       profileFile: join(profilesDir, "cpu-2026-10-04T12-30-05-123Z.cpuprofile"),
       summaryFile: join(profilesDir, "cpu-2026-10-04T12-30-05-123Z.txt"),
     });
+    // The one pin on the 1 ms interval: the real-process test cannot hold the
+    // sample count to it on a loaded machine (#1951).
     expect(calls).toEqual([
       "connect",
       "Profiler.enable",
@@ -479,6 +481,15 @@ describe("the shared capture service (#1338)", () => {
  * The real capture in a child Node process, importing the module transpiled
  * from source. A child, so the profiler and the busy loop never share a thread
  * with the test runner.
+ *
+ * The child runs `--jitless` so the summary can name the busy function however
+ * few samples a loaded machine lets the sampler take (#1951). The loop starts
+ * before `Profiler.start`, and with the JIT on, samples taken in code compiled
+ * before then were credited to its caller: measured on Node 24, the function's
+ * self time was 0 % of samples with this loop and about 12 % with a clock read
+ * per iteration, where only those reads' share kept it. Interpreted, it holds
+ * about 83 % at either. The inner loop keeps the clock reads, which are frames
+ * of their own, a negligible share.
  */
 function runCaptureChild(
   moduleUrl: string,
@@ -497,7 +508,7 @@ function runCaptureChild(
     function busyFunctionForTheProfiler() {
       const end = performance.now() + 20;
       let n = 0;
-      while (performance.now() < end) n += Math.sqrt(n + 1);
+      while (performance.now() < end) for (let i = 0; i < 1000; i++) n += Math.sqrt(n + i);
       return n;
     }
     const tick = () => {
@@ -523,7 +534,7 @@ function runCaptureChild(
   return new Promise((resolve, reject) => {
     execFile(
       process.execPath,
-      ["--no-warnings", "--input-type=module", "-e", script],
+      ["--no-warnings", "--jitless", "--input-type=module", "-e", script],
       { timeout: 20000 },
       (err, stdout, stderr) => (err ? reject(new Error(`${String(err)}\n${stderr}`)) : resolve(JSON.parse(stdout))),
     );
@@ -560,9 +571,16 @@ describe("createCpuProfileCapture in a real process", () => {
 
     const profile = JSON.parse(readFileSync(profileFile, "utf-8")) as CpuProfile;
 
-    expect(Array.isArray(profile.nodes)).toBe(true);
-    expect(profile.nodes.length).toBeGreaterThan(0);
-    expect(profile.samples?.length).toBeGreaterThan(500);
+    // What DevTools reads: every sample names a node and has its time delta.
+    // No sample-count floor: how many samples fit in the 2 s is the sampler
+    // thread's share of a loaded machine, not the capture's doing (#1951). The
+    // 1 ms interval the capture asks for is pinned by the injected-session test.
+    const nodeIds = new Set(profile.nodes.map((node) => node.id));
+
+    expect(nodeIds.size).toBeGreaterThan(0);
+    expect(profile.samples?.length).toBeGreaterThan(0);
+    expect(profile.timeDeltas).toHaveLength(profile.samples?.length ?? -1);
+    expect(profile.samples?.filter((id) => !nodeIds.has(id))).toEqual([]);
     expect(profile.endTime - profile.startTime).toBeGreaterThanOrEqual(1_900_000);
 
     const text = readFileSync(summaryFile, "utf-8");
