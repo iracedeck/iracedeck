@@ -1391,7 +1391,7 @@ describe("camera-focus PI dial Mode default (#1806)", () => {
   /** The PI's copy of the action's judgement, read out of the template and run. */
   const block = script.match(/\/\/ --- the dial default: [\s\S]*?\/\/ --- end of the dial default ---/)?.[0] ?? "";
   const piCopy = new Function(
-    `${block}\nreturn { CAMERA_DIAL_DEFAULT_SINCE, DIAL_MODES, defaultDialMode, storedDialMode, reportedDialMode, drawnDialDefault };`,
+    `${block}\nreturn { CAMERA_DIAL_DEFAULT_SINCE, DIAL_MODES, defaultDialMode, storedDialMode, reportedDialMode, drawnDialDefault, drawnDialMode };`,
   )() as {
     CAMERA_DIAL_DEFAULT_SINCE: string;
     DIAL_MODES: string[];
@@ -1399,7 +1399,20 @@ describe("camera-focus PI dial Mode default (#1806)", () => {
     storedDialMode(settings: unknown): string | undefined;
     reportedDialMode(values: unknown): string | undefined;
     drawnDialDefault(settings: unknown, remembered?: string, reported?: unknown): string;
+    drawnDialMode(value: unknown, defaultValue: string): string;
   };
+
+  describe("the Mode the select draws for its value (#1864)", () => {
+    it.each([
+      ["a Mode it has an option for", "driving", "driving"],
+      ["nothing", "", "camera"],
+      ["the legacy car", "car", "camera"],
+      ["a Mode from a newer build", "future-mode", "camera"],
+      ["no value at all", undefined, "camera"],
+    ])("draws %s (%s) as %s", (_name, value, expected) => {
+      expect(piCopy.drawnDialMode(value, "camera")).toBe(expected);
+    });
+  });
 
   it("keeps the action's threshold", () => {
     expect(piCopy.CAMERA_DIAL_DEFAULT_SINCE).toBe(CAMERA_DIAL_DEFAULT_SINCE);
@@ -1850,6 +1863,27 @@ describe("camera-focus PI dial Mode default (#1806)", () => {
 
         expect(modeSelect().getAttribute("default")).toBe("car-number");
         expect(groupsShown()).toBe(false);
+      });
+
+      it("shows the camera groups when a dial storing a newer build's Mode reports Cycle Camera", async () => {
+        await open({ addedWithVersion: "3.9.0", dial: { mode: "future-mode" } });
+
+        // sdpi keeps the stored value it has no option for as the select's value.
+        modeSelect().value = "future-mode";
+        poll();
+
+        expect(modeSelect().getAttribute("default")).toBe("car-number");
+        expect(groupsShown()).toBe(false);
+
+        report({ "dial.mode": "camera" });
+
+        expect(modeSelect().getAttribute("default")).toBe("camera");
+        expect(groupsShown()).toBe(true);
+
+        // The poll reads the drawn Mode too, so it does not hide them again.
+        poll();
+
+        expect(groupsShown()).toBe(true);
       });
 
       it("leaves a stored Mode the select has an option for to its value", async () => {

@@ -453,6 +453,15 @@
 					return DIAL_MODES.indexOf(mode) >= 0 ? mode : undefined;
 				}
 
+				// The Mode the dial Mode select draws for its value: the value when the select
+				// has an option for it, else its default. sdpi keeps a stored value with no
+				// option (the legacy "car", a Mode from a newer build) as the select's value
+				// while it draws the default, so what depends on the Mode reads this, never
+				// the raw value (#1864).
+				function drawnDialMode(value, defaultValue) {
+					return DIAL_MODES.indexOf(value) >= 0 ? value : defaultValue;
+				}
+
 				// Whether the settings store no dial Mode, as isDialModeUnset reads it.
 				function dialModeUnset(settings) {
 					var raw = settings !== null && typeof settings === "object" && !Array.isArray(settings) ? settings : {};
@@ -1109,7 +1118,7 @@
 							var mode = drawnDialDefault(lastDialSettings, lastDialMode, lastReportedDialMode);
 							if (defaultModeSelect.getAttribute("default") === mode) return;
 							defaultModeSelect.setAttribute("default", mode);
-							updateDialVisibility(defaultModeSelect.value || mode);
+							updateDialVisibility(drawnDialMode(defaultModeSelect.value, mode));
 						};
 						var applyDialDefault = function (payload) {
 							if (!payload || typeof payload !== "object") return;
@@ -1199,12 +1208,13 @@
 						});
 					}
 
-					// Dial mode visibility. A dial that stores no Mode shows the select's
-					// default, which the script above resolves (#1806).
+					// Dial mode visibility. A dial that stores no Mode, or one the select has
+					// no option for, shows the select's default, which the script above
+					// resolves (#1806, #1864).
 					var dialModeSelect = document.getElementById("dial-mode-select");
 					if (dialModeSelect) {
 						var shownDialMode = function (value) {
-							return value || dialModeSelect.getAttribute("default") || "car-number";
+							return drawnDialMode(value, dialModeSelect.getAttribute("default") || "car-number");
 						};
 						updateDialVisibility(shownDialMode(dialModeSelect.value));
 
