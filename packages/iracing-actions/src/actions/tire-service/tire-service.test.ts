@@ -1445,12 +1445,14 @@ describe("TireService", () => {
 // ── Settings writes onto the newest record (#1928) ──────────────────
 //
 // #1794 WI 2: the action -> mode rename goes through `migrationUpdate`, an
-// unstamped key's `toggleMode` rides the stamp's write (`firstAppearanceUpdate`)
-// and the other defaults go through `seedSettings`, each decided on the
-// delivered payload and applied onto the newest record, and the action reads
-// the record after its writes. Each race runs over a host whose sends settle
-// at once and one whose sends settle only when released (the Mirabox and
-// Ulanzi websocket).
+// unstamped key's `toggleMode` rides the stamp's write
+// (`firstAppearanceUpdate`) and the other defaults go through `seedSettings`,
+// each decided on the delivered payload and applied onto the newest record, and
+// the action reads the record after its writes. Each race runs over a host
+// whose sends settle at once and one whose sends settle only when released: a
+// synthetic delayed settlement, which keeps the handler parked in its awaited
+// write while newer events queue behind it, so a PI change can arrive before
+// the plugin's write is reflected.
 
 /** The version the plugin stamps today: this package's own. */
 const CURRENT_VERSION = (

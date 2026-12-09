@@ -238,11 +238,13 @@ describe("hold to repeat", () => {
   });
 });
 
-// #1794 WI 2: a fresh key's keyStyle rides the `addedWithVersion` stamp's
-// own write (`firstAppearanceUpdate`, #1928), so the two land together, and
-// the action reads the record after its writes. Each case runs over a host whose sends settle at
-// once and one whose sends settle only when released (the Mirabox and Ulanzi
-// websocket).
+// #1794 WI 2: a fresh key's keyStyle rides the `addedWithVersion` stamp's own
+// write (`firstAppearanceUpdate`, #1928), so the two land together, and the
+// action reads the record after its writes. Each case runs over a host whose
+// sends settle at once and one whose sends settle only when released: a
+// synthetic delayed settlement, which keeps the handler parked in its awaited
+// write while newer events queue behind it, so a PI change can arrive before
+// the plugin's write is reflected.
 describe("settings writes onto the newest record (#1928)", () => {
   afterEach(() => {
     ContextSettingsActionBase.stampVersion = undefined;

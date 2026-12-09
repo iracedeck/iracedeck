@@ -1036,10 +1036,11 @@ describe("SetupChassis", () => {
 // #1794 WI 2: the #953 spring-id rename goes through `migrationUpdate`, a fresh
 // key's keyStyle rides the stamp's write (`firstAppearanceUpdate`) and the
 // dial.setting seed goes through `seedSettings`, each decided on the delivered
-// payload and applied onto the newest record; the action reads the
-// record after its writes. Each race runs over a host whose sends settle at
-// once and one whose sends settle only when released (the Mirabox and Ulanzi
-// websocket).
+// payload and applied onto the newest record; the action reads the record after
+// its writes. Each race runs over a host whose sends settle at once and one
+// whose sends settle only when released: a synthetic delayed settlement, which
+// keeps the handler parked in its awaited write while newer events queue behind
+// it, so a PI change can arrive before the plugin's write is reflected.
 describe("settings writes onto the newest record (#1928)", () => {
   /** The version the plugin stamps today: this package's own. */
   const CURRENT_VERSION = (

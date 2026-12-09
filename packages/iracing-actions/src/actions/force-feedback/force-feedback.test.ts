@@ -343,7 +343,9 @@ describe("ForceFeedback", () => {
 // `migrationUpdate` onto the newest record, split from the #802 dial seed it
 // used to share one write with, and the action reads the record after its
 // writes. Each race case runs over a host whose sends settle at once and one
-// whose sends settle only when released (the Mirabox and Ulanzi websocket).
+// whose sends settle only when released: a synthetic delayed settlement, which
+// keeps the handler parked in its awaited write while newer events queue behind
+// it, so a PI change can arrive before the plugin's write is reflected.
 describe("ForceFeedback writes its migration onto the newest settings (#1928)", () => {
   const STAMP = "3.10.0";
 

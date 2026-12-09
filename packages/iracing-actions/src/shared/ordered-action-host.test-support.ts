@@ -12,10 +12,13 @@
  * plugin write the moment it is sent and by each Property Inspector change
  * ({@link OrderedActionHost.piWrite}). It never echoes a plugin write back.
  * With `holdSends`, a send's promise settles only when the test releases it
- * ({@link OrderedActionHost.releaseSends}, {@link OrderedActionHost.drain}),
- * which models the Mirabox and Ulanzi websocket, where a PI change arrives
- * while the plugin's write is still in flight; without it every send settles
- * at once. A test runs its cases over both:
+ * ({@link OrderedActionHost.releaseSends}, {@link OrderedActionHost.drain}): a
+ * synthetic delayed settlement, not a model of any adapter (none holds the
+ * promise; the Mirabox and Ulanzi `setSettings` return without awaiting an
+ * acknowledgement). It keeps the handler parked in its awaited write while
+ * newer events queue behind it, which is where a PI change can arrive before
+ * the plugin's write is reflected. Without it every send settles at once. A
+ * test runs its cases over both:
  *
  * ```ts
  * describe.each([
@@ -53,7 +56,11 @@ export interface OrderedActionHostOptions {
   readonly contextId?: string;
   /** A key (the default) or a dial context: what `isKey` / `isDial` answer. */
   readonly surface?: "key" | "dial";
-  /** Whether each send settles only when the test releases it. */
+  /**
+   * Whether each send settles only when the test releases it: a synthetic
+   * delayed settlement that keeps the handler parked in its awaited write
+   * while newer events queue behind it.
+   */
   readonly holdSends?: boolean;
 }
 

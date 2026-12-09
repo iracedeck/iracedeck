@@ -700,9 +700,11 @@ describe("generateTcToggleSvg", () => {
 
 // #1794 WI 2: a fresh key's keyStyle rides the stamp's write
 // (`firstAppearanceUpdate`, #1928) and the dial.setting seed goes through
-// `seedSettings` onto the newest record; the action reads the record after
-// its writes. Each case runs over a host whose sends settle at once and one
-// whose sends settle only when released (the Mirabox and Ulanzi websocket).
+// `seedSettings` onto the newest record; the action reads the record after its
+// writes. Each case runs over a host whose sends settle at once and one whose
+// sends settle only when released: a synthetic delayed settlement, which keeps
+// the handler parked in its awaited write while newer events queue behind it,
+// so a PI change can arrive before the plugin's write is reflected.
 describe("settings writes onto the newest record (#1928)", () => {
   const STAMP = "3.10.0";
 
