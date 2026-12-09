@@ -462,14 +462,31 @@
 					return dial.mode === undefined || dial.mode === null || dial.mode === "";
 				}
 
-				// The default the dial Mode select draws. The select has no option for the
-				// legacy "car", which the plugin reads as Cycle by Car # (camera-dial-surface.ts),
-				// so a dial storing it would show the default; that default is Cycle by Car #.
-				// Settings that store no Mode draw `remembered`, the last Mode this PI has
-				// seen the dial store, when there is one: the plugin keeps reading that Mode
-				// for settings that drop it, never the default (camera-controls.ts). The
-				// version stamp's default applies only to a dial the PI has seen store none.
-				function drawnDialDefault(settings, remembered) {
+				// The dial Mode the plugin reports it uses (#1864, decision 7), from the
+				// values irdEffectiveSettings delivers: a Mode this build knows, or none
+				// (undefined) for anything else, which leaves the drawing as it was.
+				function reportedDialMode(values) {
+					if (values === null || typeof values !== "object" || Array.isArray(values)) return undefined;
+					var mode = values["dial.mode"];
+					return typeof mode === "string" && DIAL_MODES.indexOf(mode) >= 0 ? mode : undefined;
+				}
+
+				// The default the dial Mode select draws. It shows only while the stored
+				// value has no option: a stored Mode the select has an option for is shown
+				// by value, whatever the default says. Otherwise, in order:
+				// 1. `reported`, the Mode the plugin reports it uses (#1864): it is what the
+				//    dial turns in, whether the settings dropped the Mode, store the legacy
+				//    "car" or a Mode from a newer build. Only a known Mode counts.
+				// 2. Cycle by Car # for the legacy "car", which the select has no option
+				//    for and the plugin reads as Cycle by Car # (camera-dial-surface.ts).
+				// 3. `remembered`, the last Mode this PI has seen the dial store, for
+				//    settings that store no Mode: the plugin keeps reading that Mode for
+				//    settings that drop it, never the default (camera-controls.ts).
+				// 4. The version stamp's default.
+				// Steps 2 to 4 are the PI's own reading, the fallback for a host that never
+				// answers the request.
+				function drawnDialDefault(settings, remembered, reported) {
+					if (typeof reported === "string" && DIAL_MODES.indexOf(reported) >= 0) return reported;
 					var raw = settings !== null && typeof settings === "object" && !Array.isArray(settings) ? settings : {};
 					var dial = raw.dial;
 					if (dial !== null && typeof dial === "object" && !Array.isArray(dial) && dial.mode === "car") {
@@ -1054,23 +1071,30 @@
 					var positionField = document.getElementById("position-field");
 					if (positionField) window.irdDigitsOnly(positionField);
 
-					// A dial that stores no Mode shows the one it resolves to (#1806): set as
-					// the select's default, from the whole settings as they arrive, since the
-					// judgement reads the stamp and whether anything else is stored. The
-					// moved-options helper re-decides on the attribute change by itself. A dial
-					// storing the legacy "car" gets Cycle by Car # as that default
-					// (drawnDialDefault); only the attribute is set, never the select's value.
-					// A key storing the legacy "focus-on-exiting" draws Focus on Most Exciting
-					// the same way (drawnTargetDefault), and Change Camera otherwise.
-					// Settings that drop dial.mode after the PI has seen the dial store one
-					// draw that Mode (lastDialMode): the plugin keeps running the Mode it last
-					// stored, and the version stamp's default could name another. Render-only:
-					// nothing here saves.
+					// A dial whose stored Mode has no option shows the default the select draws
+					// (#1806), set here from what the PI knows: once the plugin reports the
+					// Mode the dial actually turns in (#1864, decision 7), that Mode, since
+					// only the plugin knows it, whether the settings dropped the Mode, store
+					// the legacy "car" or a Mode from a newer build. Until a report arrives,
+					// or on a host that never answers, the PI's own reading stands, from the
+					// whole settings as they arrive (drawnDialDefault): Cycle by Car # for the
+					// legacy "car"; for settings that drop dial.mode after the PI has seen the
+					// dial store one, that Mode (lastDialMode), since the plugin keeps running
+					// the Mode it last stored; otherwise the version stamp's default. A report
+					// re-draws over the latest settings the PI has seen, and a settings event
+					// keeps the latest report. The moved-options helper re-decides on the
+					// attribute change by itself. A key storing the legacy "focus-on-exiting"
+					// draws Focus on Most Exciting the same way (drawnTargetDefault), and
+					// Change Camera otherwise. Only the attributes are set, never a select's
+					// value: render-only, nothing here saves.
 					var defaultModeSelect = document.getElementById("dial-mode-select");
 					var defaultTargetSelect = document.getElementById("target-select");
 					var settingsClient = window.SDPIComponents && window.SDPIComponents.streamDeckClient;
 					if ((defaultModeSelect || defaultTargetSelect) && settingsClient) {
 						var lastDialMode;
+						// The Mode the plugin last reported, and the settings the PI last saw.
+						var lastReportedDialMode;
+						var lastDialSettings;
 						var settingsPushed = false;
 						if (defaultModeSelect) {
 							// The user's own pick is stored by sdpi with no push back to the PI.
@@ -1081,10 +1105,17 @@
 							defaultModeSelect.addEventListener("change", rememberPicked);
 							defaultModeSelect.addEventListener("input", rememberPicked);
 						}
+						var drawDialDefault = function () {
+							var mode = drawnDialDefault(lastDialSettings, lastDialMode, lastReportedDialMode);
+							if (defaultModeSelect.getAttribute("default") === mode) return;
+							defaultModeSelect.setAttribute("default", mode);
+							updateDialVisibility(defaultModeSelect.value || mode);
+						};
 						var applyDialDefault = function (payload) {
 							if (!payload || typeof payload !== "object") return;
 							var stored = storedDialMode(payload.settings);
 							if (stored !== undefined) lastDialMode = stored;
+							lastDialSettings = payload.settings;
 							if (defaultTargetSelect) {
 								var target = drawnTargetDefault(payload.settings);
 								if (defaultTargetSelect.getAttribute("default") !== target) {
@@ -1092,12 +1123,18 @@
 									updateVisibility(defaultTargetSelect.value || target);
 								}
 							}
-							if (!defaultModeSelect) return;
-							var mode = drawnDialDefault(payload.settings, lastDialMode);
-							if (defaultModeSelect.getAttribute("default") === mode) return;
-							defaultModeSelect.setAttribute("default", mode);
-							updateDialVisibility(defaultModeSelect.value || mode);
+							if (defaultModeSelect) drawDialDefault();
 						};
+						// The plugin's report and every later push; a key's report names no
+						// dial Mode and is ignored, as is anything this build does not know.
+						if (defaultModeSelect && typeof window.irdEffectiveSettings === "function") {
+							window.irdEffectiveSettings(function (values) {
+								var reported = reportedDialMode(values);
+								if (reported === undefined) return;
+								lastReportedDialMode = reported;
+								drawDialDefault();
+							});
+						}
 						if (settingsClient.didReceiveSettings && settingsClient.didReceiveSettings.subscribe) {
 							settingsClient.didReceiveSettings.subscribe(function (ev) {
 								settingsPushed = true;
