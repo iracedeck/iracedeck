@@ -3415,7 +3415,7 @@
       "endsOn": "You enter pit road while the position call is waiting or still being spoken.",
       "base": "voice/{voice}",
       "comment": "What a race pit stop you drove into cost, once the order has settled about ten seconds after you are back on the track: \"We lost a position during the pit.\" for one place, \"We lost positions during the pit.\" for more, then \"We're currently\" and the position, read live. Silent when the stop lost no places.",
-      "test": "Harness → Position → Pit stop lost one (5 → 6) or Pit stop lost three (5 → 8); Pit stop gained one (silent) says nothing. Both loss buttons are MUTE in the harness, which has no live position for the readout to speak, so only the fire attempt shows in the log. In-sim: in a race, drive into your pit box and let cars pass while you stop; about ten seconds after you are back on the track the line plays.",
+      "test": "Harness → Position → Pit stop lost one (5 → 6) or Pit stop lost three (5 → 8); Pit stop gained one (silent) says nothing. With the race or race-oval preset applied, the loss buttons are heard at their live position, P6 and P8. In-sim: in a race, drive into your pit box and let cars pass while you stop; about ten seconds after you are back on the track the line plays.",
       "skip": false,
       "references": {
         "pools": [
