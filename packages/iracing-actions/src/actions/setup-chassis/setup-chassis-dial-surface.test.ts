@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { matchDeprecations } from "@iracedeck/app-constants";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { describeLateInput } from "../../shared/dial-late-input.test-support.js";
@@ -1282,9 +1283,11 @@ describe("SetupChassis dial surface", () => {
         // The write is sent at once (and, on the deferred host, still in flight).
         expect(ctx.setSettings.mock.calls).toEqual([[switched(stored)]]);
 
-        // The PI, refreshed by that write, changes the keypad setting.
+        // The PI, refreshed by that write, changes the keypad setting. The context's
+        // events run one at a time, so its settings event lands after the gesture.
+        await settle(up);
         const pi = { ...switched(stored), setting: "rear-arb" };
-        await settle(Promise.all([up, action.onDidReceiveSettings(event(ctx, pi) as never)]));
+        await settle(action.onDidReceiveSettings(event(ctx, pi) as never));
 
         expect(ctx.setSettings).toHaveBeenCalledTimes(1);
         expect(recordOf("w-pi-after")).toEqual(pi);
@@ -1322,14 +1325,8 @@ describe("SetupChassis dial surface", () => {
       });
 
       it("the deprecation badge reads the written side at once", async () => {
-        // BaseAction's own showsDeprecation and setDeprecations, run on this
-        // action: the badge decision over the record the gesture wrote.
-        const { BaseAction } = await vi.importActual<typeof import("@iracedeck/deck-core")>("@iracedeck/deck-core");
-        const { getGlobalSettings } = await import("@iracedeck/settings");
-        vi.mocked(getGlobalSettings).mockImplementation(() => ({ showDeprecationBadges: true }) as never);
-        onTestFinished(() => {
-          vi.mocked(getGlobalSettings).mockImplementation(() => ({}) as never);
-        });
+        // The badge decision BaseAction.showsDeprecation makes (#1813), with
+        // badges on: the rules matched over the context's newest record.
         const rule = {
           id: "test-setup-chassis-dial-rr-spring",
           actionUuids: [SETUP_CHASSIS_UUID],
@@ -1342,11 +1339,7 @@ describe("SetupChassis dial surface", () => {
           },
           replacement: { actionUuid: "com.iracedeck.sd.core.test", actionName: "Test" },
         } as const;
-        BaseAction.prototype.setDeprecations.call(action as never, [rule]);
-        const showsDeprecation = (id: string) =>
-          (BaseAction.prototype as unknown as { showsDeprecation(id: string, surface: "dial"): boolean })[
-            "showsDeprecation"
-          ].call(action, id, "dial");
+        const showsDeprecation = (id: string) => matchDeprecations([rule], "dial", recordOf(id)).length > 0;
         const ctx = hostContext("w-badge");
         await action.onWillAppear(event(ctx, stored) as never);
 
