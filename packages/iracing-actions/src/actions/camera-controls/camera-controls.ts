@@ -20,6 +20,7 @@ import {
   type IDeckTouchTapEvent,
   type IDeckWillAppearEvent,
   type IDeckWillDisappearEvent,
+  migrationUpdate,
   parseSvgViewBox,
   type PressShape,
   renderIconTemplate,
@@ -1320,7 +1321,7 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
       // dial stamped before.
       await this.persistDialDefault(ev);
 
-      const settings = this.parseSettings(ev.payload.settings, ev.action.id);
+      const settings = this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings, ev.action.id);
       await this.dialSurface.willAppear(ev.action, settings.dial);
       this.sdkController.subscribe(ev.action.id, (telemetry) => {
         this.dialSurface.onTelemetry(ev.action.id, telemetry);
@@ -1329,8 +1330,10 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
       return;
     }
 
-    await this.persistMigratedSettings(ev);
-    const settings = this.parseSettings(ev.payload.settings);
+    await this.migrateSettings(ev);
+    // Read before the profile-list write below: it changes only
+    // `_deviceProfiles`, which this handler never reads (#1794).
+    const settings = this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
     this.activeContexts.set(ev.action.id, settings);
     await this.pushDeviceProfiles(ev);
 
@@ -1396,7 +1399,7 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     await super.onDidReceiveSettings(ev);
 
     if (ev.action.isDial()) {
-      const settings = this.parseSettings(ev.payload.settings, ev.action.id);
+      const settings = this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings, ev.action.id);
 
       // The running automation's own dial: its edited list and pick order
       // apply at once (spec decision 2); any other dial's edit is ignored. An
@@ -1417,8 +1420,10 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
       return;
     }
 
-    await this.persistMigratedSettings(ev);
-    const settings = this.parseSettings(ev.payload.settings);
+    await this.migrateSettings(ev);
+    // Read before the profile-list write below: it changes only
+    // `_deviceProfiles`, which this handler never reads (#1794).
+    const settings = this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
     this.activeContexts.set(ev.action.id, settings);
 
     // The running automation's own key: its edited list and pick order apply
@@ -1509,7 +1514,7 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
    * not know — never turns the dial to Cycle by Car #. The raw settings are
    * never written. A key's read is untouched.
    *
-   * @param settings - The context's settings as delivered
+   * @param settings - The context's settings: its newest record, or as delivered
    * @param dialContextId - The dial's context, when read for a dial
    */
   private parseSettings(settings: unknown, dialContextId?: string): CameraControlsSettings {
@@ -1621,22 +1626,21 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   }
 
   /**
-   * Detect a legacy `target: "focus-on-exiting"` setting and persist the
-   * migrated shape (`target: "focus-on-most-exciting"`) so the legacy value
-   * is permanently dropped. Written through `updateSettings` (#1761), so it
-   * migrates the context's newest settings and a later write in the same
-   * handler merges onto the migrated record. A failed persist is warned there
-   * and never thrown — the runtime always reads via `parseSettings`, so it
-   * doesn't block functionality.
+   * Rewrite a legacy `target: "focus-on-exiting"` to
+   * `target: "focus-on-most-exciting"` in the stored settings, so the legacy
+   * value is permanently dropped (#1794). Whether it applies is decided on the
+   * settings this event delivered; the rewrite is applied onto the context's
+   * newest record, so it keeps the stamp and any newer Property Inspector
+   * change, and the profile-list write after it merges onto the migrated
+   * record. A failed write is warned by `updateSettings` and never thrown: the
+   * runtime always reads through `parseSettings`, which migrates too.
    */
-  private async persistMigratedSettings(
+  private async migrateSettings(
     ev: IDeckWillAppearEvent<CameraControlsSettings> | IDeckDidReceiveSettingsEvent<CameraControlsSettings>,
   ): Promise<void> {
-    await this.updateSettings(ev, (current) => {
-      const { migrated, changed } = migrateFocusOnExitingToMostExciting(current);
+    const update = migrationUpdate(ev.payload.settings, migrateFocusOnExitingToMostExciting);
 
-      return changed ? migrated : undefined;
-    });
+    if (update) await this.updateSettings(ev, update);
   }
 
   /** A key's ask for a camera switch: its context, and how the waiter's log names the press. */

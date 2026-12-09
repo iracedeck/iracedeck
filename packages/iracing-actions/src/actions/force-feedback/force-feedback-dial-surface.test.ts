@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { describeLateInput } from "../../shared/dial-late-input.test-support.js";
+import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
 import { actionPressShapes, describePressShapes } from "../../shared/press-shape.test-support.js";
 import { buildTriggerDescription, DialSettings, formatDialValue } from "./force-feedback-dial-surface.js";
 import { ForceFeedback } from "./force-feedback.js";
@@ -17,16 +19,22 @@ const { mockGetCurrentTelemetry, mockTapBinding, mockIsBindingMissing, mockDualP
     globalListeners: [] as Array<() => void>,
   }));
 
-vi.mock("@iracedeck/deck-core", async () => {
+vi.mock("@iracedeck/deck-core", async (importOriginal) => {
   // REAL zod semantics for the extended settings schema (defaults, the `dial`
   // prefault, enum validation) — only the CommonSettings base fields are absent.
   const { z } = await import("zod");
 
   return {
+    // The REAL migration gate (#1794), which the action's migration writes through.
+    migrationUpdate: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrationUpdate,
     CommonSettings: {
       extend: (shape: never) => z.object(shape).passthrough(),
     },
-    ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+    // The settings half is the shared fake base, on the REAL ContextSettings
+    // (#1761, #1794): the action reads its context's settings from the record.
+    ConnectionStateAwareAction: class MockConnectionStateAwareAction
+      extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+    {
       setDialImage = passThroughDialFunnel().setDialImage;
       setDialNameCard = passThroughDialFunnel().setDialNameCard;
       logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -41,9 +49,6 @@ vi.mock("@iracedeck/deck-core", async () => {
       updateKeyImage = vi.fn().mockResolvedValue(false);
       tapBinding = mockTapBinding;
       isBindingMissing = mockIsBindingMissing;
-      async onWillAppear() {}
-      async onDidReceiveSettings() {}
-      async onWillDisappear() {}
     },
     getDualPressThresholdMs: () => mockDualPressThreshold.value,
     classifyDialRelease: (args: {
@@ -713,6 +718,191 @@ describe("ForceFeedback dial surface", () => {
       await action.onWillDisappear(basicEvent(ctx, dialSettings({ setting: "ffb-force" })) as never);
 
       expect(sdk.unsubscribe).toHaveBeenCalledWith("s1");
+    });
+  });
+});
+
+// #1794 WI 2: the #802 legacy `dial.setting` seed is written through
+// `seedSettings` onto the newest record, and the action reads the record after
+// its writes. Each case runs over a host whose sends settle at once and one
+// whose sends settle only when released (the Mirabox and Ulanzi websocket).
+describe("settings writes onto the newest record (#1928)", () => {
+  const STAMP = "3.10.0";
+
+  afterEach(() => {
+    ContextSettingsActionBase.stampVersion = undefined;
+  });
+
+  /** The dial surface, its lifecycle members spied (they draw through the host, which the mock base lacks). */
+  function spyDialSurface(action: ForceFeedback) {
+    const surface = action["dialSurface"];
+
+    return {
+      willAppear: vi.spyOn(surface, "willAppear").mockResolvedValue(undefined),
+      didReceiveSettings: vi.spyOn(surface, "didReceiveSettings").mockResolvedValue(undefined),
+    };
+  }
+
+  describe.each([
+    ["settle at once", false],
+    ["settle only when released", true],
+  ] as const)("over a host whose sends %s", (_case, holdSends) => {
+    it("lands the seed and keeps a PI change made during the appear", async () => {
+      const action = new ForceFeedback();
+      const surface = spyDialSurface(action);
+      const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+      host.appear({ mode: "wheel-lfe" });
+      host.piWrite({ mode: "wheel-lfe", dial: { pressAction: "auto-ffb" } });
+      await host.drain();
+
+      expect(host.stored).toEqual({ mode: "wheel-lfe", dial: { pressAction: "auto-ffb", setting: "wheel-lfe" } });
+      expect(action["getContextSettings"](host.context.id)).toEqual(host.stored);
+      // The surface is handed the record, not the PI's payload (which carries no dial setting).
+      expect(surface.didReceiveSettings).toHaveBeenLastCalledWith(
+        host.context,
+        expect.objectContaining({ setting: "wheel-lfe", pressAction: "auto-ffb" }),
+      );
+      host.expectNoHandlerErrors();
+    });
+
+    it("keeps a dial setting the user chose in a PI change during the appear", async () => {
+      const action = new ForceFeedback();
+      const surface = spyDialSurface(action);
+      const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+      host.appear({ mode: "wheel-lfe" });
+      host.piWrite({ mode: "wheel-lfe", dial: { setting: "ffb-force" } });
+      await host.drain();
+
+      expect(host.sent).toEqual([]);
+      expect(host.stored).toEqual({ mode: "wheel-lfe", dial: { setting: "ffb-force" } });
+      expect(surface.didReceiveSettings).toHaveBeenLastCalledWith(
+        host.context,
+        expect.objectContaining({ setting: "ffb-force" }),
+      );
+      host.expectNoHandlerErrors();
+    });
+
+    it("never seeds a dial delivered with a dial stored", async () => {
+      const action = new ForceFeedback();
+      const surface = spyDialSurface(action);
+      const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+      host.appear({ mode: "wheel-lfe", dial: { setting: "ffb-force" } });
+      host.piWrite({ mode: "wheel-lfe" });
+      await host.drain();
+
+      expect(host.sent).toEqual([]);
+      expect(surface.willAppear).toHaveBeenCalledWith(host.context, expect.objectContaining({ setting: "ffb-force" }));
+      host.expectNoHandlerErrors();
+    });
+
+    it("never seeds a dial whose legacy value is not a rotation value", async () => {
+      const action = new ForceFeedback();
+      spyDialSurface(action);
+      const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+      host.appear({ mode: "auto-compute-ffb-force" });
+      await host.drain();
+      host.piWrite({ mode: "auto-compute-ffb-force" });
+      await host.drain();
+
+      expect(host.sent).toEqual([]);
+      expect(host.stored).toEqual({ mode: "auto-compute-ffb-force" });
+      host.expectNoHandlerErrors();
+    });
+
+    it("keeps the stamp and the seed through one appearance, and gives the seed back after a PI write without it", async () => {
+      ContextSettingsActionBase.stampVersion = STAMP;
+      const action = new ForceFeedback();
+      const surface = spyDialSurface(action);
+      const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+      host.appear({ mode: "wheel-lfe" });
+      await host.drain();
+
+      expect(host.stored).toEqual({ mode: "wheel-lfe", addedWithVersion: STAMP, dial: { setting: "wheel-lfe" } });
+      expect(surface.willAppear).toHaveBeenCalledExactlyOnceWith(
+        host.context,
+        expect.objectContaining({ setting: "wheel-lfe" }),
+      );
+
+      // A PI whole-form write from a view older than the seed and the stamp.
+      host.piWrite({ mode: "wheel-lfe" });
+      await host.drain();
+
+      expect(host.stored).toEqual({ mode: "wheel-lfe", dial: { setting: "wheel-lfe" }, addedWithVersion: STAMP });
+      expect(surface.didReceiveSettings).toHaveBeenLastCalledWith(
+        host.context,
+        expect.objectContaining({ setting: "wheel-lfe" }),
+      );
+      host.expectNoHandlerErrors();
+    });
+
+    // The #848 migration and the #802 seed used to share one write; split, each
+    // lands onto the newest record (#1794).
+    it("seeds the canonical dial setting from a retired Mode, migrates the Mode and keeps a PI change during the appear", async () => {
+      const action = new ForceFeedback();
+      const surface = spyDialSurface(action);
+      const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+      host.appear({ mode: "wheel-lfe-intensity", direction: "decrease" });
+      host.piWrite({ mode: "wheel-lfe-intensity", direction: "decrease", dial: { pressAction: "auto-ffb" } });
+      await host.drain();
+
+      expect(host.stored).toEqual({
+        mode: "wheel-lfe",
+        direction: "decrease",
+        dial: { pressAction: "auto-ffb", setting: "wheel-lfe" },
+      });
+      expect(surface.didReceiveSettings).toHaveBeenLastCalledWith(
+        host.context,
+        expect.objectContaining({ setting: "wheel-lfe", pressAction: "auto-ffb" }),
+      );
+      host.expectNoHandlerErrors();
+    });
+
+    it("keeps the stamp, the migration and the seed through one appearance", async () => {
+      ContextSettingsActionBase.stampVersion = STAMP;
+      const action = new ForceFeedback();
+      const surface = spyDialSurface(action);
+      const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+      host.appear({ mode: "haptic-lfe-intensity" });
+      await host.drain();
+
+      expect(host.stored).toEqual({
+        mode: "bass-shaker-lfe",
+        addedWithVersion: STAMP,
+        dial: { setting: "bass-shaker-lfe" },
+      });
+      expect(surface.willAppear).toHaveBeenCalledExactlyOnceWith(
+        host.context,
+        expect.objectContaining({ setting: "bass-shaker-lfe" }),
+      );
+      host.expectNoHandlerErrors();
+    });
+
+    it("migrates a retired dial setting a PI change delivers, and hands the surface the migrated record", async () => {
+      const action = new ForceFeedback();
+      const surface = spyDialSurface(action);
+      const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+      host.appear({ mode: "wheel-lfe", dial: { setting: "ffb-force" } });
+      await host.drain();
+      host.piWrite({ mode: "wheel-lfe", dial: { setting: "haptic-lfe-intensity", pressAction: "auto-ffb" } });
+      await host.drain();
+
+      expect(host.stored).toEqual({
+        mode: "wheel-lfe",
+        dial: { setting: "bass-shaker-lfe", pressAction: "auto-ffb" },
+      });
+      expect(surface.didReceiveSettings).toHaveBeenLastCalledWith(
+        host.context,
+        expect.objectContaining({ setting: "bass-shaker-lfe", pressAction: "auto-ffb" }),
+      );
+      host.expectNoHandlerErrors();
     });
   });
 });

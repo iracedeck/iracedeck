@@ -1,6 +1,7 @@
 import {
   assembleIcon,
   ConnectionStateAwareAction,
+  type FirstAppearanceFields,
   getDualPressThresholdMs,
   getGlobalBorderSettings,
   getGlobalGraphicSettings,
@@ -13,6 +14,7 @@ import {
   type IDeckKeyUpEvent,
   type IDeckWillAppearEvent,
   type IDeckWillDisappearEvent,
+  migrationUpdate,
   type PressShape,
   resolveBorderSettings,
   resolveGraphicSettings,
@@ -34,11 +36,7 @@ import voiceChatVolumeUpIconSvg from "@iracedeck/icons/audio-controls/voice-chat
 import { getGlobalColors } from "@iracedeck/settings";
 
 import { tickIRacingVolumeStep } from "../../audio/volume-tick.js";
-import {
-  ADJUST_REPEAT_INTERVAL_MS,
-  ADJUST_REPEAT_SAFETY_MS,
-  persistFreshKeyStyleSeed,
-} from "../../shared/adjust-styles.js";
+import { ADJUST_REPEAT_INTERVAL_MS, ADJUST_REPEAT_SAFETY_MS, freshKeyStyleFields } from "../../shared/adjust-styles.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
 import {
   renderVolumeKeyIconOrNull,
@@ -301,22 +299,25 @@ export class AudioControls extends ConnectionStateAwareAction<AudioControlsSetti
     return !isInternalAudioCategory(this.parseSettings(settings).category);
   }
 
+  /**
+   * A fresh keypad key's Split style (#1453), in the `addedWithVersion`
+   * stamp's own write (#1928): written apart, it is lost when the appearance
+   * ends while the stamp's send is awaited, and the key stays Legacy for good
+   * (see `freshKeyStyleSeed`). A dial gets none. The seed and the #1015
+   * migration never both apply: an empty payload has nothing to migrate.
+   */
+  protected override firstAppearanceUpdate(
+    ev: IDeckWillAppearEvent<AudioControlsSettings>,
+  ): FirstAppearanceFields | undefined {
+    return ev.action.isDial() ? undefined : freshKeyStyleFields(ev.payload.settings);
+  }
+
   override async onWillAppear(ev: IDeckWillAppearEvent<AudioControlsSettings>): Promise<void> {
-    // BEFORE super: the base stamps a missing `addedWithVersion` through
-    // updateSettings, onto a record taken from the payload. Migrating first
-    // (and handing the base the migrated payload) makes that stamp write land
-    // last AND carry the migrated dial — the other order would drop the stamp.
-    // When a PI change has arrived meanwhile, the stamp goes onto that change
-    // instead (#1761); moving these writes onto updateSettings is #1794.
-    await this.persistMigratedSettings(ev);
-
-    // The fresh-key seed (#1453) joins the same pre-super step, for the same
-    // reason: the stamp then carries the seeded style. A seed and the
-    // migration never both apply — an empty payload has nothing to migrate.
-    if (!ev.action.isDial()) await persistFreshKeyStyleSeed(ev, this.logger);
-
     await super.onWillAppear(ev);
-    const settings = this.parseSettings(ev.payload.settings);
+    await this.migrateSettings(ev);
+
+    // A fresh key's Split style went in the stamp's write (firstAppearanceUpdate).
+    const settings = this.recordSettings(ev);
 
     if (ev.action.isDial()) {
       await this.dialSurface.willAppear(ev.action, settings);
@@ -329,9 +330,10 @@ export class AudioControls extends ConnectionStateAwareAction<AudioControlsSetti
 
   override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<AudioControlsSettings>): Promise<void> {
     await super.onDidReceiveSettings(ev);
-    // No persistMigratedSettings here — see its doc comment. parseSettings
-    // still migrates the read, which is harmless for a transient pair.
-    const settings = this.parseSettings(ev.payload.settings);
+    // No migrateSettings here: see its doc comment. The read is the record,
+    // after `super` re-ran any parked write and re-offered the held seed
+    // (#1794); parseSettings still migrates it, harmless for a transient pair.
+    const settings = this.recordSettings(ev);
 
     if (ev.action.isDial()) {
       await this.dialSurface.didReceiveSettings(ev.action, settings);
@@ -447,38 +449,48 @@ export class AudioControls extends ConnectionStateAwareAction<AudioControlsSetti
   }
 
   /**
-   * Persist the #1015 migration (a legacy spotter `mute-unmute` press becomes
-   * `skip-call`) so the legacy pair is dropped from the stored settings before
-   * the PI can open on this instance — its "unavailable press falls back to
-   * None" rule would otherwise overwrite the user's choice — and hand the
-   * migrated object on as `ev.payload.settings`, so the base class's
-   * `addedWithVersion` stamp (which writes from the payload) keeps it.
-   *
-   * willAppear ONLY, never didReceiveSettings. The PI cannot open before
-   * willAppear, so this one point catches every stored legacy dial; and the PI
-   * itself produces the legacy pair transiently during an ordinary Mode switch
-   * (e.g. Voice Chat + Mute / Unmute → Spotter: sdpi saves `dial.category`
-   * first, and the press falls back to None up to one poll tick later).
-   * Persisting on that echo would rewrite it to a Skip Spotter Call the user
-   * never chose.
-   *
-   * Logs and swallows a failed persist: {@link parseSettings} migrates every
-   * read, so dispatch stays right either way.
+   * The context's settings after the lifecycle writes (#1794): the newest
+   * settings the plugin holds, the delivered ones with the stamp, the
+   * migration and the seed written onto them, never the event's own payload,
+   * which lacks those writes; the payload only for a context with no record.
+   * Both surfaces read it, the dial surface included.
    */
-  private async persistMigratedSettings(ev: IDeckWillAppearEvent<AudioControlsSettings>): Promise<void> {
-    const { migrated, changed } = migrateSpotterMuteToSkipCall(ev.payload.settings);
+  private recordSettings(
+    ev: IDeckWillAppearEvent<AudioControlsSettings> | IDeckDidReceiveSettingsEvent<AudioControlsSettings>,
+  ): AudioControlsSettings {
+    return this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
+  }
 
-    if (!changed) return;
+  /**
+   * Write the #1015 migration (a legacy spotter `mute-unmute` press becomes
+   * `skip-call`), so the legacy pair is dropped from the stored settings
+   * before the PI can open on this instance: its "unavailable press falls
+   * back to None" rule would otherwise overwrite the user's choice. Whether
+   * it applies is decided on the settings this appearance delivered; the
+   * rewrite is applied onto the context's newest record, so it keeps the
+   * stamp and any Property Inspector change, and a write parked behind a
+   * newer settings event re-runs onto that one (`migrationUpdate`, #1794).
+   *
+   * willAppear ONLY, never didReceiveSettings: the migration is gated on the
+   * appearance's delivered payload, never on a settings event's (#1243). The
+   * PI cannot open before willAppear, so this one point catches every stored
+   * legacy dial; and the PI itself produces the legacy pair transiently during
+   * an ordinary Mode switch (e.g. Voice Chat + Mute / Unmute → Spotter: sdpi
+   * saves `dial.category` first, and the press falls back to None up to one
+   * poll tick later). Gating on that settings event would rewrite it to a
+   * Skip Spotter Call the user never chose. A parked re-run of the
+   * appearance's migration on a newer PI object writes nothing once the PI
+   * has moved the pair off Spotter + Mute / Unmute, since `migrate` finds
+   * nothing to change there.
+   *
+   * A failed write is warned by `updateSettings` and never thrown:
+   * {@link parseSettings} migrates every read, so dispatch stays right either
+   * way.
+   */
+  private async migrateSettings(ev: IDeckWillAppearEvent<AudioControlsSettings>): Promise<void> {
+    const update = migrationUpdate(ev.payload.settings, migrateSpotterMuteToSkipCall);
 
-    try {
-      await ev.action.setSettings(migrated);
-    } catch (err) {
-      this.logger.warn(
-        `Failed to persist migrated audio-controls settings: ${err instanceof Error ? err.message : err}`,
-      );
-    }
-
-    ev.payload.settings = migrated as AudioControlsSettings;
+    if (update) await this.updateSettings(ev, update);
   }
 
   /**

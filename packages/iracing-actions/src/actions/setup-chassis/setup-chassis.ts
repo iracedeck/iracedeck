@@ -2,6 +2,7 @@ import {
   assembleIcon,
   CommonSettings,
   DualPressTracker,
+  type FirstAppearanceFields,
   getDualPressDirections,
   getDualPressThresholdMs,
   getGlobalBorderSettings,
@@ -18,11 +19,13 @@ import {
   type IDeckWillAppearEvent,
   type IDeckWillDisappearEvent,
   isSimHubReachable,
+  migrationUpdate,
   type PressShape,
   resolveBorderSettings,
   resolveGraphicSettings,
   resolveIconColors,
   resolveTitleSettings,
+  type SettingsMigration,
 } from "@iracedeck/deck-core";
 import { SimIRacingAction } from "@iracedeck/deck-iracing";
 import differentialEntryDecreaseIconSvg from "@iracedeck/icons/setup-chassis/differential-entry-decrease.svg";
@@ -59,13 +62,14 @@ import {
   ADJUST_REPEAT_INTERVAL_MS,
   ADJUST_REPEAT_SAFETY_MS,
   adjustStyleSettingsFields,
+  freshKeyStyleFields,
   hasPairedValueSource,
   pairedKeyNeedsTelemetry,
   renderPairedIconOrNull,
-  seedFreshKeyStyle,
   telemetryMemoValue,
 } from "../../shared/adjust-styles.js";
 import { type BlackBoxId, showBlackBox } from "../../shared/black-box.js";
+import { legacyDialSettingSeed } from "../../shared/legacy-dial-seed.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
 import {
   generateSetupViewSvg,
@@ -285,8 +289,9 @@ const LEGACY_SPRING_IDS: Record<string, string> = {
  *
  * Maps pre-#953 spring ids (`left-spring`/`right-spring`) to their renamed
  * `lr-spring`/`rr-spring` values in both the keypad `setting` and the nested
- * `dial.setting`. Returns the migrated object (for a `setSettings` write-back,
- * so the PI selects show the stored value) or `null` when nothing is legacy.
+ * `dial.setting`. Returns the migrated object (written back through
+ * {@link migrateLegacySpringIdsUpdate}, so the PI selects show the stored
+ * value) or `null` when nothing is legacy.
  * Must run before Zod parsing — an unknown enum value would otherwise fail the
  * whole parse and reset the key to defaults.
  */
@@ -316,6 +321,23 @@ export function migrateLegacySpringIds(raw: unknown): Record<string, unknown> | 
 
   return migrated;
 }
+
+/**
+ * @internal Exported for testing
+ *
+ * {@link migrateLegacySpringIds} in the `{ migrated, changed }` shape
+ * `migrationUpdate` gates and applies (#1794). It reads only `setting` and
+ * `dial.setting`, so a plugin write (the stamp, `keyStyle`, a seeded
+ * `dial.setting`, which is always a current id) never changes its answer, and
+ * it rewrites those two values without deleting any key.
+ */
+export const migrateLegacySpringIdsUpdate: SettingsMigration = (raw) => {
+  const migrated = migrateLegacySpringIds(raw);
+
+  if (migrated) return { migrated, changed: true };
+
+  return { migrated: raw && typeof raw === "object" && !Array.isArray(raw) ? { ...raw } : {}, changed: false };
+};
 
 /**
  * Modes whose value lives in iRacing's F7 Pit Stop Adjustments box — the
@@ -430,25 +452,37 @@ export class SetupChassis extends SimIRacingAction<SetupChassisSettings> {
   /** Keeps the dial strips' #612 missing-binding warning live while iRacing is offline (#800). */
   private readonly unsubscribeGlobalSettings = onGlobalSettingsChange(() => this.dialSurface.refreshAll());
 
+  /**
+   * A fresh key's Split style, in the `addedWithVersion` stamp's own write
+   * (#1928): written apart, it is lost when the appearance ends while the
+   * stamp's send is awaited, and the key stays Legacy for good
+   * (see `freshKeyStyleSeed`). A dial gets none.
+   */
+  protected override firstAppearanceUpdate(
+    ev: IDeckWillAppearEvent<SetupChassisSettings>,
+  ): FirstAppearanceFields | undefined {
+    return ev.action.isDial() ? undefined : freshKeyStyleFields(ev.payload.settings);
+  }
+
   override async onWillAppear(ev: IDeckWillAppearEvent<SetupChassisSettings>): Promise<void> {
     await super.onWillAppear(ev);
-    // #953 rename migration first, so the later seeds and the PI see the
-    // current ids; write back so the stored settings converge.
-    const migrated = migrateLegacySpringIds(ev.payload.settings);
-    const rawSettings = migrated ?? ev.payload.settings;
-    let settings = this.parseSettings(rawSettings);
+    // #953 rename migration first, so the PI sees the current ids; written back
+    // onto the newest settings so the stored settings converge (#1794).
+    const migration = migrationUpdate(ev.payload.settings, migrateLegacySpringIdsUpdate);
+
+    if (migration) await this.updateSettings(ev, migration);
 
     if (ev.action.isDial()) {
       // #800 dial migration: a pre-dial-surface encoder placement drove the flat
-      // keypad `setting` — carry a valid rotation value over to `dial.setting`.
-      const seededDial = seedDialFromLegacySetting(rawSettings) ?? migrated;
+      // keypad `setting` — carry a valid rotation value over to `dial.setting`,
+      // as a seed onto the newest settings (#1794). It reads the delivered
+      // settings with the #953 rename applied, so it seeds a current id.
+      const delivered = migrateLegacySpringIds(ev.payload.settings) ?? ev.payload.settings;
+      const seed = legacyDialSettingSeed(seedDialFromLegacySetting(delivered));
 
-      if (seededDial) {
-        await ev.action.setSettings(seededDial);
-        settings = this.parseSettings(seededDial);
-      }
+      if (seed) await this.seedSettings(ev, seed);
 
-      await this.dialSurface.willAppear(ev.action, settings.dial);
+      await this.dialSurface.willAppear(ev.action, this.recordSettings(ev).dial);
       this.sdkController.subscribe(ev.action.id, (telemetry) => {
         this.dialSurface.onTelemetry(ev.action.id, telemetry);
       });
@@ -456,14 +490,9 @@ export class SetupChassis extends SimIRacingAction<SetupChassisSettings> {
       return;
     }
 
-    // One-shot default seeding (spec 2026-07-07): a never-configured keypad key
-    // gets the modern `split` style; keys with any persisted settings stay legacy.
-    const seeded = seedFreshKeyStyle(rawSettings) ?? migrated;
+    // A fresh key's Split style went in the stamp's write (firstAppearanceUpdate).
 
-    if (seeded) {
-      await ev.action.setSettings(seeded);
-      settings = this.parseSettings(seeded);
-    }
+    const settings = this.recordSettings(ev);
 
     this.activeContexts.set(ev.action.id, settings);
     await this.updateDisplay(ev, settings);
@@ -490,7 +519,8 @@ export class SetupChassis extends SimIRacingAction<SetupChassisSettings> {
 
   override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<SetupChassisSettings>): Promise<void> {
     await super.onDidReceiveSettings(ev);
-    const settings = this.parseSettings(ev.payload.settings);
+    // The record, after `super` re-ran any parked write and re-offered the held seeds (#1794).
+    const settings = this.recordSettings(ev);
 
     if (ev.action.isDial()) {
       // The surface takes the record, not the payload: a gesture's write
@@ -659,6 +689,18 @@ export class SetupChassis extends SimIRacingAction<SetupChassisSettings> {
 
   private parseSettings(settings: unknown): SetupChassisSettings {
     return parseSetupChassisSettings(settings);
+  }
+
+  /**
+   * The context's settings after the lifecycle writes (#1794): the newest
+   * settings the plugin holds, the delivered ones with the stamp, the #953
+   * rename and the seeds written onto them, never the event's own payload,
+   * which lacks those writes; the payload only for a context with no record.
+   */
+  private recordSettings(
+    ev: IDeckWillAppearEvent<SetupChassisSettings> | IDeckDidReceiveSettingsEvent<SetupChassisSettings>,
+  ): SetupChassisSettings {
+    return this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
   }
 
   private async executeSetting(setting: string, direction: DirectionType): Promise<void> {

@@ -13,6 +13,7 @@ import {
   type IDeckKeyDownEvent,
   type IDeckWillAppearEvent,
   type IDeckWillDisappearEvent,
+  migrationUpdate,
   renderIconTemplate,
   resolveBorderSettings,
   resolveGraphicSettings,
@@ -294,8 +295,8 @@ export class Chat extends SimIRacingAction<ChatSettings> {
 
   override async onWillAppear(ev: IDeckWillAppearEvent<ChatSettings>): Promise<void> {
     await super.onWillAppear(ev);
-    await this.persistMigratedSettings(ev);
-    const settings = this.parseSettings(ev.payload.settings);
+    await this.migrateSettings(ev);
+    const settings = this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
     this.activeContexts.set(ev.action.id, settings);
     await this.updateDisplay(ev, settings);
 
@@ -323,8 +324,8 @@ export class Chat extends SimIRacingAction<ChatSettings> {
 
   override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<ChatSettings>): Promise<void> {
     await super.onDidReceiveSettings(ev);
-    await this.persistMigratedSettings(ev);
-    const settings = this.parseSettings(ev.payload.settings);
+    await this.migrateSettings(ev);
+    const settings = this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
     this.activeContexts.set(ev.action.id, settings);
     this.lastRenderedIcon.delete(ev.action.id);
     await this.updateDisplay(ev, settings);
@@ -354,24 +355,20 @@ export class Chat extends SimIRacingAction<ChatSettings> {
   }
 
   /**
-   * Detect a legacy `mode: "respond-pm"` setting and persist the migrated
-   * shape (`mode: "reply"`) to Stream Deck storage so the legacy value is
-   * permanently dropped. Logs and swallows persist failures — the runtime
-   * always reads via `parseSettings`, so a failed persist doesn't block
-   * functionality.
+   * Rewrite a legacy `mode: "respond-pm"` to `mode: "reply"` in the stored
+   * settings, so the legacy value is permanently dropped (#1794). Whether it
+   * applies is decided on the settings this event delivered; the rewrite is
+   * applied onto the context's newest record, so it keeps the
+   * `addedWithVersion` stamp and any newer Property Inspector change. A failed
+   * write is warned by `updateSettings` and never thrown: the runtime always
+   * reads through `parseSettings`, which migrates too.
    */
-  private async persistMigratedSettings(
+  private async migrateSettings(
     ev: IDeckWillAppearEvent<ChatSettings> | IDeckDidReceiveSettingsEvent<ChatSettings>,
   ): Promise<void> {
-    const { migrated, changed } = migrateRespondPmToReply(ev.payload.settings);
+    const update = migrationUpdate(ev.payload.settings, migrateRespondPmToReply);
 
-    if (!changed) return;
-
-    try {
-      await ev.action.setSettings(migrated);
-    } catch (err) {
-      this.logger.warn(`Failed to persist migrated chat settings: ${err instanceof Error ? err.message : err}`);
-    }
+    if (update) await this.updateSettings(ev, update);
   }
 
   private async executeMode(mode: ChatMode, settings: ChatSettings): Promise<void> {

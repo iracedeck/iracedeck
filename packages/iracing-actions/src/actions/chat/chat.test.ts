@@ -1,7 +1,10 @@
 import { buildTemplateContext, type TemplateContext, templateContextFromMaps } from "@iracedeck/iracing-sdk";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
+import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
 import {
   Chat,
   CHAT_GLOBAL_KEYS,
@@ -11,6 +14,7 @@ import {
   generateSendMessageSvg,
   hasTemplateVars,
 } from "./chat.js";
+import { migrateRespondPmToReply } from "./migrate-respond-pm.js";
 
 const {
   mockBeginChat,
@@ -75,10 +79,12 @@ vi.mock("@iracedeck/deck-iracing", async (importOriginal) => ({
   getCommands: mockGetCommands,
 }));
 
-vi.mock("@iracedeck/deck-core", async () => ({
+vi.mock("@iracedeck/deck-core", async (importOriginal) => ({
   // The REAL throttle: the refresh tests drive its
   // leading/trailing window with fake timers.
   IconUpdateThrottle: (await import("@iracedeck/deck-core/testing")).IconUpdateThrottle,
+  // The REAL migration gate (#1794), which the action's migration writes through.
+  migrationUpdate: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrationUpdate,
   CommonSettings: {
     extend: () => {
       const defaults = {
@@ -99,7 +105,10 @@ vi.mock("@iracedeck/deck-core", async () => ({
     parse: (data: Record<string, unknown>) => ({ ...data }),
     safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
   },
-  ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+  // The base's settings half is the REAL per-context record (#1761, #1928).
+  ConnectionStateAwareAction: class MockConnectionStateAwareAction
+    extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+  {
     setDialImage = passThroughDialFunnel().setDialImage;
     setDialNameCard = passThroughDialFunnel().setDialNameCard;
     logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -116,9 +125,6 @@ vi.mock("@iracedeck/deck-core", async () => ({
     holdBinding = vi.fn().mockResolvedValue(undefined);
     releaseBinding = vi.fn().mockResolvedValue(undefined);
     isBindingMissing = vi.fn(() => false);
-    async onWillAppear() {}
-    async onDidReceiveSettings() {}
-    async onWillDisappear() {}
   },
   formatKeyBinding: vi.fn((b: { key: string; modifiers: string[] }) => {
     if (b.modifiers?.length) {
@@ -884,5 +890,119 @@ describe("Chat", () => {
       expect(image).toContain("P {{= self.position + }}");
       expect(buildTemplateContext).not.toHaveBeenCalled();
     });
+  });
+});
+
+// ── Settings writes onto the newest record (#1928) ──────────────────
+
+describe("Chat writes its migration onto the newest settings (#1928)", () => {
+  /** The version the plugin stamps today: this package's own. */
+  const CURRENT_VERSION = (
+    JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8")) as { version: string }
+  ).version;
+
+  /**
+   * `delivered` with the plugin's own writes added where it lacks them: the
+   * `addedWithVersion` stamp at the current version (a stored `null` or `""`
+   * counts as no stamp, as the base's stamp rule reads it). Chat seeds nothing.
+   */
+  function withPluginWrites(delivered: Record<string, unknown>): Record<string, unknown> {
+    const stamp = delivered.addedWithVersion;
+
+    return {
+      ...delivered,
+      ...(stamp === undefined || stamp === null || stamp === "" ? { addedWithVersion: CURRENT_VERSION } : {}),
+    };
+  }
+
+  afterEach(() => {
+    ContextSettingsActionBase.stampVersion = undefined;
+  });
+
+  describe.each([
+    ["settle at once", false],
+    ["settle only when released", true],
+  ] as const)("over a host whose sends %s", (_case, holdSends) => {
+    it("writes nothing for a fresh key, on its appearance or a later settings event", async () => {
+      const host = new OrderedActionHost(new Chat(), { holdSends });
+
+      host.appear({});
+      await host.drain();
+      host.piWrite({ mode: "reply" });
+      await host.drain();
+
+      expect(host.sent).toEqual([]);
+      host.expectNoHandlerErrors();
+    });
+
+    it("keeps both the stamp and the migration through one appearance (#1243)", async () => {
+      ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+      const host = new OrderedActionHost(new Chat(), { holdSends });
+
+      host.appear({ mode: "respond-pm", message: "gg" });
+      await host.drain();
+
+      expect(host.stored).toEqual({ mode: "reply", message: "gg", addedWithVersion: CURRENT_VERSION });
+      host.expectNoHandlerErrors();
+    });
+
+    it("re-applies the migration onto a Property Inspector change made during the appearance, keeping the change", async () => {
+      // End to end through the real event order, as Camera Controls' #1761 test.
+      ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+      const action = new Chat();
+      const host = new OrderedActionHost(action, { holdSends });
+
+      // The key appears; while its handler runs, the user edits the message.
+      // The PI writes its whole form from its own view: the legacy Mode, no stamp.
+      host.appear({ mode: "respond-pm", message: "gg" });
+      const sentBeforeChange = host.sent.length;
+      host.piWrite({ mode: "respond-pm", message: "good race" });
+      await host.drain();
+
+      const expected = { mode: "reply", message: "good race", addedWithVersion: CURRENT_VERSION };
+
+      // Nothing written after the change carries the old message back.
+      expect(host.sent.slice(sentBeforeChange).filter((written) => written.message === "gg")).toEqual([]);
+      expect(host.stored).toEqual(expected);
+      expect(action["getContextSettings"](host.context.id)).toEqual(expected);
+      // The key shows the record, not a payload it was handed.
+      expect(action["activeContexts"].get(host.context.id)).toMatchObject({ mode: "reply", message: "good race" });
+      host.expectNoHandlerErrors();
+    });
+
+    it("migrates a legacy Mode a later settings event delivers, onto the stamped record", async () => {
+      ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+      const host = new OrderedActionHost(new Chat(), { holdSends });
+
+      host.appear({ mode: "reply", message: "gg" });
+      await host.drain();
+      // A PI whole-form write from an old view: the legacy Mode, and no stamp.
+      host.piWrite({ mode: "respond-pm", message: "gg" });
+      await host.drain();
+
+      expect(host.stored).toEqual({ mode: "reply", message: "gg", addedWithVersion: CURRENT_VERSION });
+      host.expectNoHandlerErrors();
+    });
+  });
+
+  it("never answers differently once the plugin's own writes are in the settings", () => {
+    // migrate-respond-pm.test.ts' fixtures, plus stamped and blank-stamp keys.
+    const fixtures: Record<string, unknown>[] = [
+      { mode: "respond-pm" },
+      { mode: "respond-pm", message: "hi", macroNumber: 3, keyText: "REPLY" },
+      { mode: "reply" },
+      { mode: "send-message", message: "hello" },
+      { message: "hi" },
+      {},
+      { mode: "respond-pm", addedWithVersion: "1.10.0" },
+      { mode: "reply", addedWithVersion: "1.10.0" },
+      { mode: "respond-pm", addedWithVersion: "" },
+    ];
+
+    for (const delivered of fixtures) {
+      expect(migrateRespondPmToReply(withPluginWrites(delivered)).changed, JSON.stringify(delivered)).toBe(
+        migrateRespondPmToReply(delivered).changed,
+      );
+    }
   });
 });

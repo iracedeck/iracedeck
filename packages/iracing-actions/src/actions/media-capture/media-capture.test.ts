@@ -1,6 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { migrateLegacyActionToMode } from "@iracedeck/deck-core";
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { generateMediaCaptureSvg, MEDIA_CAPTURE_GLOBAL_KEYS, MediaCaptureSettings } from "./media-capture.js";
+import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
+import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
+import {
+  generateMediaCaptureSvg,
+  MEDIA_CAPTURE_GLOBAL_KEYS,
+  MediaCapture,
+  MediaCaptureSettings,
+} from "./media-capture.js";
 
 vi.mock("@iracedeck/icons/media-capture/start-stop-video.svg", () => ({
   default: '<svg xmlns="http://www.w3.org/2000/svg">{{mainLabel}} {{subLabel}}</svg>',
@@ -42,7 +51,7 @@ vi.mock("@iracedeck/deck-iracing", async (importOriginal) => ({
   })),
 }));
 
-vi.mock("@iracedeck/deck-core", () => ({
+vi.mock("@iracedeck/deck-core", async (importOriginal) => ({
   CommonSettings: {
     extend: (_fields: unknown) => {
       // Return a mock Zod-like schema
@@ -56,7 +65,10 @@ vi.mock("@iracedeck/deck-core", () => ({
     parse: (data: Record<string, unknown>) => ({ ...data }),
     safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
   },
-  ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+  // The base's settings half is the REAL per-context record (#1761, #1928).
+  ConnectionStateAwareAction: class MockConnectionStateAwareAction
+    extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+  {
     logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     sdkController = { subscribe: vi.fn(), unsubscribe: vi.fn(), getCurrentTelemetry: vi.fn() };
     setKeyImage = vi.fn();
@@ -70,19 +82,9 @@ vi.mock("@iracedeck/deck-core", () => ({
 
     return b.key;
   }),
-  migrateLegacyActionToMode: (raw: unknown) => {
-    if (!raw || typeof raw !== "object") return { migrated: {}, changed: false };
-
-    const record = raw as Record<string, unknown>;
-
-    if (record.mode !== undefined || record.action === undefined) {
-      return { migrated: { ...record }, changed: false };
-    }
-
-    const { action, ...rest } = record;
-
-    return { migrated: { ...rest, mode: action }, changed: true };
-  },
+  // The REAL migration and its gate (#1794), which the action's migration writes through.
+  migrateLegacyActionToMode: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrateLegacyActionToMode,
+  migrationUpdate: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrationUpdate,
   generateBorderParts: vi.fn(() => ({ defs: "", rects: "" })),
   getGlobalBorderSettings: vi.fn(() => ({})),
   getGlobalGraphicSettings: vi.fn(() => ({})),
@@ -232,5 +234,120 @@ describe("MediaCapture", () => {
         expect(decoded).toContain(labels.subLabel);
       }
     });
+  });
+});
+
+// ── Settings writes onto the newest record (#1928) ──────────────────
+
+describe("Media Capture writes its action-to-mode migration onto the newest settings (#1928)", () => {
+  /** The version the plugin stamps today: this package's own. */
+  const CURRENT_VERSION = (
+    JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8")) as { version: string }
+  ).version;
+
+  /**
+   * `delivered` with the plugin's own writes added where it lacks them: the
+   * `addedWithVersion` stamp at the current version (a stored `null` or `""`
+   * counts as no stamp, as the base's stamp rule reads it). Media Capture seeds
+   * nothing.
+   */
+  function withPluginWrites(delivered: Record<string, unknown>): Record<string, unknown> {
+    const stamp = delivered.addedWithVersion;
+
+    return {
+      ...delivered,
+      ...(stamp === undefined || stamp === null || stamp === "" ? { addedWithVersion: CURRENT_VERSION } : {}),
+    };
+  }
+
+  afterEach(() => {
+    ContextSettingsActionBase.stampVersion = undefined;
+  });
+
+  describe.each([
+    ["settle at once", false],
+    ["settle only when released", true],
+  ] as const)("over a host whose sends %s", (_case, holdSends) => {
+    it("writes nothing for a fresh key, on its appearance or a later settings event", async () => {
+      const host = new OrderedActionHost(new MediaCapture(), { holdSends });
+
+      host.appear({});
+      await host.drain();
+      host.piWrite({ mode: "start-stop-video" });
+      await host.drain();
+
+      expect(host.sent).toEqual([]);
+      host.expectNoHandlerErrors();
+    });
+
+    it("keeps both the stamp and the migration through one appearance (#1243)", async () => {
+      ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+      const host = new OrderedActionHost(new MediaCapture(), { holdSends });
+
+      host.appear({ action: "take-screenshot" });
+      await host.drain();
+
+      expect(host.stored).toEqual({ mode: "take-screenshot", addedWithVersion: CURRENT_VERSION });
+      host.expectNoHandlerErrors();
+    });
+
+    it("re-applies the migration onto a Property Inspector change made during the appearance, keeping the change", async () => {
+      ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+      const action = new MediaCapture();
+      const host = new OrderedActionHost(action, { holdSends });
+      const titleOverrides = { titleText: "MINE" };
+
+      // The key appears; while its handler runs, the user edits the title.
+      // The PI writes its whole form from its own view: the legacy key, no stamp.
+      host.appear({ action: "take-screenshot" });
+      const sentBeforeChange = host.sent.length;
+      host.piWrite({ action: "take-screenshot", titleOverrides });
+      await host.drain();
+
+      const expected = { mode: "take-screenshot", titleOverrides, addedWithVersion: CURRENT_VERSION };
+
+      // Nothing written after the change drops it again.
+      expect(host.sent.slice(sentBeforeChange).filter((written) => written.titleOverrides === undefined)).toEqual([]);
+      expect(host.stored).toEqual(expected);
+      expect(action["getContextSettings"](host.context.id)).toEqual(expected);
+      host.expectNoHandlerErrors();
+    });
+
+    it("never reverts a Mode the Property Inspector picked during the appearance", async () => {
+      ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+      const action = new MediaCapture();
+      const host = new OrderedActionHost(action, { holdSends });
+
+      host.appear({ action: "take-screenshot" });
+      const sentBeforeChange = host.sent.length;
+      // The PI keeps the legacy key it was handed and adds the Mode picked.
+      host.piWrite({ action: "take-screenshot", mode: "start-stop-video" });
+      await host.drain();
+
+      expect(host.sent.slice(sentBeforeChange).filter((written) => written.mode !== "start-stop-video")).toEqual([]);
+      expect(action["getContextSettings"](host.context.id)).toMatchObject({ mode: "start-stop-video" });
+      expect(host.stored).toMatchObject({ mode: "start-stop-video" });
+      host.expectNoHandlerErrors();
+    });
+  });
+
+  it("never answers differently once the plugin's own writes are in the settings", () => {
+    // deck-core's migrate-legacy-action fixtures, plus stamped and blank-stamp keys.
+    const fixtures: Record<string, unknown>[] = [
+      { action: "take-screenshot" },
+      { action: "take-screenshot", titleOverrides: { titleText: "X" } },
+      { action: "take-screenshot", mode: "start-stop-video" },
+      { mode: "start-stop-video" },
+      {},
+      { action: "take-screenshot", addedWithVersion: "1.10.0" },
+      { mode: "start-stop-video", addedWithVersion: "1.10.0" },
+      { action: "take-screenshot", addedWithVersion: "" },
+    ];
+
+    for (const delivered of fixtures) {
+      expect(migrateLegacyActionToMode(withPluginWrites(delivered)).changed, JSON.stringify(delivered)).toBe(
+        migrateLegacyActionToMode(delivered).changed,
+      );
+    }
   });
 });

@@ -270,7 +270,8 @@ export class BlackBoxSelector extends ConnectionStateAwareAction<BlackBoxSelecto
 
   override async onWillAppear(ev: IDeckWillAppearEvent<BlackBoxSelectorSettings>): Promise<void> {
     await super.onWillAppear(ev);
-    const settings = this.parseSettings(ev.payload.settings);
+    // The record, with the base's stamp written onto it (#1794).
+    const settings = this.recordSettings(ev);
 
     if (ev.action.isDial()) {
       await this.dialSurface.willAppear(ev.action, settings.dial);
@@ -289,7 +290,8 @@ export class BlackBoxSelector extends ConnectionStateAwareAction<BlackBoxSelecto
 
   override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<BlackBoxSelectorSettings>): Promise<void> {
     await super.onDidReceiveSettings(ev);
-    const settings = this.parseSettings(ev.payload.settings);
+    // The record, after `super` re-ran any parked write and re-offered the held seeds (#1794).
+    const settings = this.recordSettings(ev);
     this.repeat.clear(ev.action.id);
 
     if (ev.action.isDial()) {
@@ -348,6 +350,18 @@ export class BlackBoxSelector extends ConnectionStateAwareAction<BlackBoxSelecto
     const parsed = BlackBoxSelectorSettings.safeParse(settings);
 
     return parsed.success ? parsed.data : BlackBoxSelectorSettings.parse({});
+  }
+
+  /**
+   * The context's settings as the plugin holds them (#1794): the newest
+   * settings, the delivered ones with the base's stamp and any held seed
+   * written onto them, never the event's own payload, which lacks those
+   * writes; the payload only for a context with no record.
+   */
+  private recordSettings(
+    ev: IDeckWillAppearEvent<BlackBoxSelectorSettings> | IDeckDidReceiveSettingsEvent<BlackBoxSelectorSettings>,
+  ): BlackBoxSelectorSettings {
+    return this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
   }
 
   private async updateDisplay(

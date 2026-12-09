@@ -2,6 +2,7 @@ import { gallonsToLiters } from "@iracedeck/app-constants";
 import {
   applyBindingWarning,
   assembleIcon,
+  type ContextSettingsUpdater,
   generateBorderParts,
   generateTitleText,
   getGlobalBorderSettings,
@@ -174,6 +175,43 @@ export function resolveKeypadUnit(unit: FuelUnit, displayUnits: number | undefin
   if (unit !== "auto") return unit;
 
   return displayUnits === DisplayUnits.English ? "g" : "l";
+}
+
+/**
+ * @internal Exported for testing
+ *
+ * The keypad's one-shot `unit` seed (#759), as a seed onto the newest settings
+ * (#1794): `null` unless `delivered` (the settings the host delivered with
+ * `willAppear`) is an object with no `unit`.
+ *
+ * The value is decided on `delivered` too. A pre-#759 key (a persisted `mode`)
+ * keeps liters, the old default its amounts used; any other key gets the new
+ * `auto` default. Persisting a unit on every key closes the ambiguous "mode
+ * set, unit absent" shape: the PI persists a control's value only once it is
+ * touched, so a post-#759 key whose user picks a mode but never opens the Unit
+ * dropdown would otherwise read as a legacy key on a later parse and be coerced
+ * to liters (`migrateLegacyUnit`). A fresh key is delivered before its PI can
+ * persist anything, so its `auto` is banked before a `mode` can ever be stored
+ * alone, and a Mode the PI writes while the key appears must not turn that
+ * into `l`: the record the seed runs on may already hold that Mode, which is
+ * why the value is not read from it.
+ *
+ * The updater adds only `unit`, so untouched fields keep tracking future
+ * schema defaults, and only while the record has none; a unit the user picked
+ * meanwhile is kept, and once one is present it returns `undefined`. A stored
+ * `""` is not unset here (the schema reads it as `auto`), so it is never
+ * replaced.
+ */
+export function unitSeed(delivered: unknown): ContextSettingsUpdater | null {
+  if (!delivered || typeof delivered !== "object" || Array.isArray(delivered)) return null;
+
+  const raw = delivered as Record<string, unknown>;
+
+  if (raw.unit !== undefined) return null;
+
+  const unit: FuelUnit = raw.mode !== undefined ? "l" : "auto";
+
+  return (current) => (current.unit !== undefined ? undefined : { ...current, unit });
 }
 
 /**
@@ -458,10 +496,9 @@ export class FuelService extends SimIRacingAction<FuelServiceSettings> {
 
   override async onWillAppear(ev: IDeckWillAppearEvent<FuelServiceSettings>): Promise<void> {
     await super.onWillAppear(ev);
-    const settings = this.parseSettings(ev.payload.settings);
 
     if (ev.action.isDial()) {
-      await this.dialSurface.willAppear(ev.action, settings);
+      await this.dialSurface.willAppear(ev.action, this.recordSettings(ev));
       this.sdkController.subscribe(ev.action.id, (telemetry) => {
         this.dialSurface.onTelemetry(ev.action.id, telemetry);
       });
@@ -469,23 +506,17 @@ export class FuelService extends SimIRacingAction<FuelServiceSettings> {
       return;
     }
 
-    // Persist the effective unit the first time a keypad instance appears
-    // without one (#759, one-shot): a pre-#759 instance (a persisted `mode`
-    // exists) keeps liters — the old default its amounts used — while a fresh
-    // instance persists the new `auto` default. Persisting BOTH closes the
-    // ambiguous "mode set, unit absent" shape: the PI only persists a control's
-    // value once touched, so a post-#759 instance whose user picks a mode but
-    // never opens the Unit dropdown would otherwise be indistinguishable from a
-    // legacy instance on a later parse and wrongly coerced to liters. Because
-    // willAppear runs before the PI can be opened, a fresh instance always has
-    // `unit: "auto"` banked before `mode` can ever be persisted alone. Only the
-    // unit key is written so untouched fields keep tracking future schema
-    // defaults; the next appear sees `unit` set and writes nothing.
-    const raw = ev.payload.settings as Record<string, unknown> | undefined;
+    // Persist the effective unit the first time a keypad key appears without
+    // one (#759, one-shot): legacy keys keep liters, every other key banks
+    // `auto` (see `unitSeed`). Decided on the delivered settings and written
+    // onto the newest record as a seed held for the appearance (#1794), so a
+    // PI change made while the key appears is kept and never flips the unit;
+    // the next appear sees `unit` stored and writes nothing.
+    const seed = unitSeed(ev.payload.settings);
 
-    if (raw && typeof raw === "object" && !Array.isArray(raw) && raw.unit === undefined) {
-      await ev.action.setSettings({ ...raw, unit: raw.mode !== undefined ? "l" : "auto" });
-    }
+    if (seed) await this.seedSettings(ev, seed);
+
+    const settings = this.recordSettings(ev);
 
     this.activeContexts.set(ev.action.id, settings);
     await this.updateDisplay(ev, settings);
@@ -510,7 +541,8 @@ export class FuelService extends SimIRacingAction<FuelServiceSettings> {
 
   override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<FuelServiceSettings>): Promise<void> {
     await super.onDidReceiveSettings(ev);
-    const settings = this.parseSettings(ev.payload.settings);
+    // The record, after `super` re-ran any parked write and re-offered the held seeds (#1794).
+    const settings = this.recordSettings(ev);
 
     if (ev.action.isDial()) {
       // The surface takes the record, not the payload: a gesture's write
@@ -630,6 +662,18 @@ export class FuelService extends SimIRacingAction<FuelServiceSettings> {
 
   private parseSettings(settings: unknown): FuelServiceSettings {
     return parseFuelServiceSettings(settings);
+  }
+
+  /**
+   * The context's settings after the lifecycle writes (#1794): the newest
+   * settings the plugin holds, the delivered ones with the stamp and the seed
+   * written onto them, never the event's own payload, which lacks those
+   * writes; the payload only for a context with no record.
+   */
+  private recordSettings(
+    ev: IDeckWillAppearEvent<FuelServiceSettings> | IDeckDidReceiveSettingsEvent<FuelServiceSettings>,
+  ): FuelServiceSettings {
+    return this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
   }
 
   private async executeMode(mode: FuelServiceMode, settings: FuelServiceSettings): Promise<void> {

@@ -1,7 +1,9 @@
 import { getDualPressDirections } from "@iracedeck/deck-core";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
+import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
 import {
   generateSetupHybridSvg,
   parseSetupHybridSettings,
@@ -68,7 +70,11 @@ vi.mock("@iracedeck/deck-core", async () => {
       // CommonSettings base fields are absent.
       extend: (shape: never) => z.object(shape).passthrough(),
     },
-    ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+    // The settings half is the shared fake base, on the REAL ContextSettings
+    // (#1761, #1794): the writes under test merge onto the newest record.
+    ConnectionStateAwareAction: class MockConnectionStateAwareAction
+      extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+    {
       logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
       sdkController = { subscribe: vi.fn(), unsubscribe: vi.fn(), getCurrentTelemetry: vi.fn() };
       setKeyImage = vi.fn();
@@ -78,9 +84,6 @@ vi.mock("@iracedeck/deck-core", async () => {
       holdBinding = mockHoldBinding;
       releaseBinding = mockReleaseBinding;
       isBindingMissing = vi.fn(() => false);
-      async onWillAppear() {}
-      async onDidReceiveSettings() {}
-      async onWillDisappear() {}
     },
     DualPressTracker: class MockDualPressTracker {
       recordKeyDown = vi.fn();
@@ -746,5 +749,254 @@ describe("SetupHybrid key press shape (#269)", () => {
     await action.onKeyDown(fakeEvent("ps-3", settings) as never);
 
     expect(shape.kind === "hold").toBe(mockHoldBinding.mock.calls.length > 0);
+  });
+});
+
+// #1794 WI 2: a fresh key's keyStyle rides the stamp's write
+// (`firstAppearanceUpdate`, #1928) and the dial.setting seed goes through
+// `seedSettings` onto the newest record; the action reads the record after
+// its writes. Each case runs over a host whose sends settle at once and one
+// whose sends settle only when released (the Mirabox and Ulanzi websocket).
+describe("settings writes onto the newest record (#1928)", () => {
+  const STAMP = "3.10.0";
+
+  afterEach(() => {
+    ContextSettingsActionBase.stampVersion = undefined;
+  });
+
+  /** The settings the keypad draws from: what the action last recorded for the context. */
+  function drawn(action: SetupHybrid, host: OrderedActionHost) {
+    return action["activeContexts"].get(host.context.id);
+  }
+
+  describe.each([
+    ["settle at once", false],
+    ["settle only when released", true],
+  ] as const)("over a host whose sends %s", (_case, holdSends) => {
+    describe("keypad keyStyle seed", () => {
+      it("a fresh key with a PI change during the appear ends with the change plus split", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
+        const action = new SetupHybrid();
+        const host = new OrderedActionHost(action, { holdSends });
+        const change = { setting: "mguk-regen-gain", direction: "decrease" };
+
+        host.appear({});
+        host.piWrite(change);
+        await host.drain();
+
+        expect(host.stored).toEqual({ ...change, keyStyle: "split", addedWithVersion: STAMP });
+        expect(action["getContextSettings"](host.context.id)).toEqual(host.stored);
+        // Drawn from the record: the PI's payload carried no keyStyle.
+        expect(drawn(action, host)).toMatchObject({
+          setting: "mguk-regen-gain",
+          direction: "decrease",
+          keyStyle: "split",
+        });
+        host.expectNoHandlerErrors();
+      });
+
+      it("a PI whole-form write without the seed, after the seed was written, gets it back", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
+        const action = new SetupHybrid();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({});
+        await host.drain();
+
+        expect(host.sent).toEqual([{ keyStyle: "split", addedWithVersion: STAMP }]);
+
+        // The PI's view predates the seed.
+        host.piWrite({ setting: "mguk-regen-gain" });
+        await host.drain();
+
+        expect(host.sent).toEqual([
+          { keyStyle: "split", addedWithVersion: STAMP },
+          { setting: "mguk-regen-gain", keyStyle: "split", addedWithVersion: STAMP },
+        ]);
+        expect(host.stored).toEqual({ setting: "mguk-regen-gain", keyStyle: "split", addedWithVersion: STAMP });
+        expect(drawn(action, host)?.keyStyle).toBe("split");
+        host.expectNoHandlerErrors();
+      });
+
+      it("never seeds a key delivered with settings but no keyStyle, across appearances and settings events", async () => {
+        const action = new SetupHybrid();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({ setting: "mguk-deploy-mode" });
+        await host.drain();
+        host.piWrite({ setting: "mguk-regen-gain" });
+        await host.drain();
+        host.disappear();
+        host.appear({ setting: "mguk-regen-gain" });
+        host.piWrite({ setting: "mguk-regen-gain", direction: "decrease" });
+        await host.drain();
+
+        expect(host.sent).toEqual([]);
+        expect(host.stored).toEqual({ setting: "mguk-regen-gain", direction: "decrease" });
+        expect(drawn(action, host)?.keyStyle).toBe("legacy");
+        host.expectNoHandlerErrors();
+      });
+
+      it("never overwrites a stored keyStyle", async () => {
+        const action = new SetupHybrid();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({ setting: "mguk-regen-gain", keyStyle: "legacy" });
+        host.piWrite({ setting: "mguk-regen-gain", keyStyle: "edge-chevrons" });
+        await host.drain();
+
+        expect(host.sent).toEqual([]);
+        expect(drawn(action, host)?.keyStyle).toBe("edge-chevrons");
+        host.expectNoHandlerErrors();
+      });
+
+      it("keeps a style the user picked in a PI change during a fresh key's appear", async () => {
+        const action = new SetupHybrid();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({});
+        host.piWrite({ keyStyle: "legacy" });
+        await host.drain();
+        // A later whole-form write keeps the user's pick too.
+        host.piWrite({ keyStyle: "legacy", setting: "mguk-regen-gain" });
+        await host.drain();
+
+        expect(host.sent).toEqual([]);
+        expect(host.stored).toEqual({ keyStyle: "legacy", setting: "mguk-regen-gain" });
+        expect(drawn(action, host)?.keyStyle).toBe("legacy");
+        host.expectNoHandlerErrors();
+      });
+
+      it("keeps both the stamp and the seed through one appearance", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
+        const action = new SetupHybrid();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({});
+        await host.drain();
+
+        expect(host.sent).toEqual([{ addedWithVersion: STAMP, keyStyle: "split" }]);
+        expect(host.stored).toEqual({ addedWithVersion: STAMP, keyStyle: "split" });
+        expect(drawn(action, host)?.keyStyle).toBe("split");
+        host.expectNoHandlerErrors();
+      });
+
+      it("keeps the stamp, the seed and a PI change made during the appear", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
+        const action = new SetupHybrid();
+        const host = new OrderedActionHost(action, { holdSends });
+
+        host.appear({});
+        host.piWrite({ setting: "mguk-fixed-deploy" });
+        await host.drain();
+
+        expect(host.stored).toEqual({ setting: "mguk-fixed-deploy", keyStyle: "split", addedWithVersion: STAMP });
+        expect(drawn(action, host)).toMatchObject({ setting: "mguk-fixed-deploy", keyStyle: "split" });
+        host.expectNoHandlerErrors();
+      });
+    });
+
+    describe("dial dial.setting seed", () => {
+      /** The dial surface, its lifecycle members spied (they draw through the host, which the mock base lacks). */
+      function spyDialSurface(action: SetupHybrid) {
+        const surface = action["dialSurface"];
+
+        return {
+          willAppear: vi.spyOn(surface, "willAppear").mockResolvedValue(undefined),
+          didReceiveSettings: vi.spyOn(surface, "didReceiveSettings").mockResolvedValue(undefined),
+        };
+      }
+
+      it("lands the seed and keeps a PI change made during the appear", async () => {
+        const action = new SetupHybrid();
+        const surface = spyDialSurface(action);
+        const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+        host.appear({ setting: "mguk-regen-gain" });
+        host.piWrite({ setting: "mguk-regen-gain", dial: { pressAction: "none" } });
+        await host.drain();
+
+        expect(host.stored).toEqual({
+          setting: "mguk-regen-gain",
+          dial: { pressAction: "none", setting: "mguk-regen-gain" },
+        });
+        // The surface is handed the record, not the PI's payload (which would parse to mguk-deploy-mode).
+        expect(surface.didReceiveSettings).toHaveBeenLastCalledWith(
+          host.context,
+          expect.objectContaining({ setting: "mguk-regen-gain", pressAction: "none" }),
+        );
+        host.expectNoHandlerErrors();
+      });
+
+      it("keeps a stored dial's own setting, from a PI change during the appear", async () => {
+        const action = new SetupHybrid();
+        const surface = spyDialSurface(action);
+        const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+        host.appear({ setting: "mguk-regen-gain" });
+        host.piWrite({ setting: "mguk-regen-gain", dial: { setting: "mguk-fixed-deploy" } });
+        await host.drain();
+
+        expect(host.sent).toEqual([]);
+        expect(host.stored).toEqual({ setting: "mguk-regen-gain", dial: { setting: "mguk-fixed-deploy" } });
+        expect(surface.didReceiveSettings).toHaveBeenLastCalledWith(
+          host.context,
+          expect.objectContaining({ setting: "mguk-fixed-deploy" }),
+        );
+        host.expectNoHandlerErrors();
+      });
+
+      it("never seeds a dial delivered with a dial stored", async () => {
+        const action = new SetupHybrid();
+        const surface = spyDialSurface(action);
+        const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+        host.appear({ setting: "mguk-regen-gain", dial: { setting: "mguk-deploy-mode" } });
+        host.piWrite({ setting: "mguk-regen-gain" });
+        await host.drain();
+
+        expect(host.sent).toEqual([]);
+        expect(surface.willAppear).toHaveBeenCalledWith(
+          host.context,
+          expect.objectContaining({ setting: "mguk-deploy-mode" }),
+        );
+        host.expectNoHandlerErrors();
+      });
+
+      it("hands the dial surface the record on appear and after a PI write that dropped the seed", async () => {
+        ContextSettingsActionBase.stampVersion = STAMP;
+        const action = new SetupHybrid();
+        const surface = spyDialSurface(action);
+        const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+        host.appear({ setting: "mguk-regen-gain" });
+        await host.drain();
+
+        expect(host.stored).toEqual({
+          setting: "mguk-regen-gain",
+          addedWithVersion: STAMP,
+          dial: { setting: "mguk-regen-gain" },
+        });
+        expect(surface.willAppear).toHaveBeenCalledExactlyOnceWith(
+          host.context,
+          expect.objectContaining({ setting: "mguk-regen-gain" }),
+        );
+
+        // A PI whole-form write from a view older than the seed and the stamp.
+        host.piWrite({ setting: "mguk-regen-gain" });
+        await host.drain();
+
+        expect(host.stored).toEqual({
+          setting: "mguk-regen-gain",
+          dial: { setting: "mguk-regen-gain" },
+          addedWithVersion: STAMP,
+        });
+        expect(surface.didReceiveSettings).toHaveBeenLastCalledWith(
+          host.context,
+          expect.objectContaining({ setting: "mguk-regen-gain" }),
+        );
+        host.expectNoHandlerErrors();
+      });
+    });
   });
 });

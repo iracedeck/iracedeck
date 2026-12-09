@@ -1,7 +1,11 @@
+import { migrateLegacyActionToMode } from "@iracedeck/deck-core";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
+import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
 import {
   generatePitQuickActionsSvg,
   isFastRepairAvailable,
@@ -61,7 +65,7 @@ vi.mock("@iracedeck/deck-iracing", async (importOriginal) => ({
   getCommands: mockGetCommands,
 }));
 
-vi.mock("@iracedeck/deck-core", () => ({
+vi.mock("@iracedeck/deck-core", async (importOriginal) => ({
   CommonSettings: {
     extend: () => {
       const defaults = { mode: "clear-all-checkboxes" };
@@ -75,7 +79,10 @@ vi.mock("@iracedeck/deck-core", () => ({
     parse: (data: Record<string, unknown>) => ({ ...data }),
     safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
   },
-  ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+  // The base's settings half is the REAL per-context record (#1761, #1928).
+  ConnectionStateAwareAction: class MockConnectionStateAwareAction
+    extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+  {
     setDialImage = passThroughDialFunnel().setDialImage;
     setDialNameCard = passThroughDialFunnel().setDialNameCard;
     logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -83,23 +90,10 @@ vi.mock("@iracedeck/deck-core", () => ({
     updateKeyImage = vi.fn();
     setKeyImage = vi.fn();
     setRegenerateCallback = vi.fn();
-    async onWillAppear() {}
-    async onDidReceiveSettings() {}
-    async onWillDisappear() {}
   },
-  migrateLegacyActionToMode: (raw: unknown) => {
-    if (!raw || typeof raw !== "object") return { migrated: {}, changed: false };
-
-    const record = raw as Record<string, unknown>;
-
-    if (record.mode !== undefined || record.action === undefined) {
-      return { migrated: { ...record }, changed: false };
-    }
-
-    const { action, ...rest } = record;
-
-    return { migrated: { ...rest, mode: action }, changed: true };
-  },
+  // The REAL migration and its gate (#1794), which the action's migration writes through.
+  migrateLegacyActionToMode: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrateLegacyActionToMode,
+  migrationUpdate: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrationUpdate,
   generateBorderParts: vi.fn(() => ({ defs: "", rects: "" })),
   getGlobalBorderSettings: vi.fn(() => ({})),
   getGlobalGraphicSettings: vi.fn(() => ({})),
@@ -467,5 +461,120 @@ describe("PitQuickActions", () => {
 
       expect(setSettings).toHaveBeenCalledWith({ mode: "windshield-tearoff" });
     });
+  });
+});
+
+// ── Settings writes onto the newest record (#1928) ──────────────────
+
+describe("Pit Quick Actions writes its action-to-mode migration onto the newest settings (#1928)", () => {
+  /** The version the plugin stamps today: this package's own. */
+  const CURRENT_VERSION = (
+    JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8")) as { version: string }
+  ).version;
+
+  /**
+   * `delivered` with the plugin's own writes added where it lacks them: the
+   * `addedWithVersion` stamp at the current version (a stored `null` or `""`
+   * counts as no stamp, as the base's stamp rule reads it). Pit Quick Actions seeds
+   * nothing.
+   */
+  function withPluginWrites(delivered: Record<string, unknown>): Record<string, unknown> {
+    const stamp = delivered.addedWithVersion;
+
+    return {
+      ...delivered,
+      ...(stamp === undefined || stamp === null || stamp === "" ? { addedWithVersion: CURRENT_VERSION } : {}),
+    };
+  }
+
+  afterEach(() => {
+    ContextSettingsActionBase.stampVersion = undefined;
+  });
+
+  describe.each([
+    ["settle at once", false],
+    ["settle only when released", true],
+  ] as const)("over a host whose sends %s", (_case, holdSends) => {
+    it("writes nothing for a fresh key, on its appearance or a later settings event", async () => {
+      const host = new OrderedActionHost(new PitQuickActions(), { holdSends });
+
+      host.appear({});
+      await host.drain();
+      host.piWrite({ mode: "request-fast-repair" });
+      await host.drain();
+
+      expect(host.sent).toEqual([]);
+      host.expectNoHandlerErrors();
+    });
+
+    it("keeps both the stamp and the migration through one appearance (#1243)", async () => {
+      ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+      const host = new OrderedActionHost(new PitQuickActions(), { holdSends });
+
+      host.appear({ action: "windshield-tearoff" });
+      await host.drain();
+
+      expect(host.stored).toEqual({ mode: "windshield-tearoff", addedWithVersion: CURRENT_VERSION });
+      host.expectNoHandlerErrors();
+    });
+
+    it("re-applies the migration onto a Property Inspector change made during the appearance, keeping the change", async () => {
+      ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+      const action = new PitQuickActions();
+      const host = new OrderedActionHost(action, { holdSends });
+      const titleOverrides = { titleText: "MINE" };
+
+      // The key appears; while its handler runs, the user edits the title.
+      // The PI writes its whole form from its own view: the legacy key, no stamp.
+      host.appear({ action: "windshield-tearoff" });
+      const sentBeforeChange = host.sent.length;
+      host.piWrite({ action: "windshield-tearoff", titleOverrides });
+      await host.drain();
+
+      const expected = { mode: "windshield-tearoff", titleOverrides, addedWithVersion: CURRENT_VERSION };
+
+      // Nothing written after the change drops it again.
+      expect(host.sent.slice(sentBeforeChange).filter((written) => written.titleOverrides === undefined)).toEqual([]);
+      expect(host.stored).toEqual(expected);
+      expect(action["getContextSettings"](host.context.id)).toEqual(expected);
+      host.expectNoHandlerErrors();
+    });
+
+    it("never reverts a Mode the Property Inspector picked during the appearance", async () => {
+      ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+      const action = new PitQuickActions();
+      const host = new OrderedActionHost(action, { holdSends });
+
+      host.appear({ action: "windshield-tearoff" });
+      const sentBeforeChange = host.sent.length;
+      // The PI keeps the legacy key it was handed and adds the Mode picked.
+      host.piWrite({ action: "windshield-tearoff", mode: "request-fast-repair" });
+      await host.drain();
+
+      expect(host.sent.slice(sentBeforeChange).filter((written) => written.mode !== "request-fast-repair")).toEqual([]);
+      expect(action["getContextSettings"](host.context.id)).toMatchObject({ mode: "request-fast-repair" });
+      expect(host.stored).toMatchObject({ mode: "request-fast-repair" });
+      host.expectNoHandlerErrors();
+    });
+  });
+
+  it("never answers differently once the plugin's own writes are in the settings", () => {
+    // deck-core's migrate-legacy-action fixtures, plus stamped and blank-stamp keys.
+    const fixtures: Record<string, unknown>[] = [
+      { action: "windshield-tearoff" },
+      { action: "windshield-tearoff", titleOverrides: { titleText: "X" } },
+      { action: "windshield-tearoff", mode: "request-fast-repair" },
+      { mode: "request-fast-repair" },
+      {},
+      { action: "windshield-tearoff", addedWithVersion: "1.10.0" },
+      { mode: "request-fast-repair", addedWithVersion: "1.10.0" },
+      { action: "windshield-tearoff", addedWithVersion: "" },
+    ];
+
+    for (const delivered of fixtures) {
+      expect(migrateLegacyActionToMode(withPluginWrites(delivered)).changed, JSON.stringify(delivered)).toBe(
+        migrateLegacyActionToMode(delivered).changed,
+      );
+    }
   });
 });

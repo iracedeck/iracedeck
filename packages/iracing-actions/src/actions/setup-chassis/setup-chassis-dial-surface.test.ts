@@ -85,6 +85,8 @@ vi.mock("@iracedeck/deck-core", async () => {
     getDualPressDirections: vi.fn(() => "tap-increases"),
     getDualPressThresholdMs: () => mockDualPressThreshold.value,
     isSimHubReachable: mockIsSimHubReachable,
+    migrationUpdate: (await vi.importActual<typeof import("@iracedeck/deck-core")>("@iracedeck/deck-core"))
+      .migrationUpdate,
     classifyDialRelease: (args: {
       pressStartMs: number;
       nowMs: number;
@@ -468,6 +470,25 @@ describe("SetupChassis dial surface", () => {
 
       const sides = ctx.setSettings.mock.calls.map((call) => (call[0] as { dial: { setting: string } }).dial.setting);
       expect(sides).toEqual(["rr-spring", "lr-spring"]);
+    });
+
+    it("keeps the migrated spring ids when a flip lands before the next appearance (#1928)", async () => {
+      const ctx = dialContext("d-legacy");
+      const legacy = { setting: "left-spring", dial: { setting: "left-spring", pressAction: "toggle-spring-side" } };
+      await appear(ctx, legacy);
+      expect(ctx.setSettings.mock.calls).toEqual([
+        [{ setting: "lr-spring", dial: { setting: "lr-spring", pressAction: "toggle-spring-side" } }],
+      ]);
+      ctx.setSettings.mockClear();
+
+      // The press carries what the host held before it stored the rename: the
+      // flip is written onto the record, so neither id goes back to its old name.
+      await action.onDialDown(basicEvent(ctx, legacy) as never);
+      await action.onDialUp(basicEvent(ctx, legacy) as never);
+
+      expect(ctx.setSettings.mock.calls).toEqual([
+        [{ setting: "lr-spring", dial: { setting: "rr-spring", pressAction: "toggle-spring-side" } }],
+      ]);
     });
   });
 

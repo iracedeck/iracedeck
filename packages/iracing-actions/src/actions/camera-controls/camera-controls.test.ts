@@ -27,6 +27,7 @@ import {
   FASTEST_LAP_WALK_OWNER,
   steppedReplayState,
 } from "@iracedeck/replay-engine/testing";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import z from "zod";
 
@@ -44,6 +45,7 @@ import {
 import { _resetSelectIntents, getSelectIntent } from "../../shared/car-select-intent.js";
 import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
+import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
 import { describePressShapeRouting } from "../../shared/press-shape.test-support.js";
 import { engineOverDeck } from "../../shared/replay-engine-deck.test-support.js";
 import keyBindings from "../data/key-bindings.json" with { type: "json" };
@@ -289,7 +291,9 @@ vi.mock("@iracedeck/deck-iracing", async (importOriginal) => {
   };
 });
 
-vi.mock("@iracedeck/deck-core", async () => ({
+vi.mock("@iracedeck/deck-core", async (importOriginal) => ({
+  // The REAL migration gate (#1794), which the action's migration writes through.
+  migrationUpdate: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrationUpdate,
   // The base's settings half is the REAL per-context record (#1761).
   ConnectionStateAwareAction: class MockConnectionStateAwareAction
     extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
@@ -7046,5 +7050,141 @@ describe("a Camera Controls dial that stores no Mode (#1806)", () => {
     await action.onDidReceiveSettings(keyEvent({ target: "cycle-camera" }));
 
     expect(setSettings).not.toHaveBeenCalled();
+  });
+});
+
+// ── Settings writes onto the newest record (#1928) ──────────────────
+
+describe("Camera Controls writes its focus-on-exiting migration onto the newest settings (#1928)", () => {
+  /** The version the plugin stamps today: this package's own. */
+  const CURRENT_VERSION = (
+    JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8")) as { version: string }
+  ).version;
+
+  /**
+   * `delivered` with the plugin's own writes added where it lacks them: the
+   * `addedWithVersion` stamp at the current version (a stored `null` or `""`
+   * counts as no stamp), the device's profile list, and a dial's Mode (#1840).
+   */
+  function withPluginWrites(delivered: Record<string, unknown>): Record<string, unknown> {
+    const stamp = delivered.addedWithVersion;
+    const dial = (delivered.dial ?? {}) as Record<string, unknown>;
+
+    return {
+      _deviceProfiles: [{ name: "iRaceDeck Car Selector XL", label: "iRaceDeck Car Selector" }],
+      ...delivered,
+      dial: { mode: "cycle-camera", ...dial },
+      ...(stamp === undefined || stamp === null || stamp === "" ? { addedWithVersion: CURRENT_VERSION } : {}),
+    };
+  }
+
+  afterEach(() => {
+    ContextSettingsActionBase.stampVersion = undefined;
+  });
+
+  describe.each([
+    ["settle at once", false],
+    ["settle only when released", true],
+  ] as const)("over a host whose sends %s", (_case, holdSends) => {
+    it("writes nothing for a fresh key, on its appearance or a later settings event", async () => {
+      const host = new OrderedActionHost(track(new CameraControls()), { holdSends });
+
+      host.appear({});
+      await host.drain();
+      host.piWrite({ target: "focus-on-leader" });
+      await host.drain();
+
+      expect(host.sent).toEqual([]);
+      host.expectNoHandlerErrors();
+    });
+
+    it("keeps both the stamp and the migration through one appearance (#1243)", async () => {
+      ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+      const host = new OrderedActionHost(track(new CameraControls()), { holdSends });
+
+      host.appear({ target: "focus-on-exiting", direction: "next" });
+      await host.drain();
+
+      expect(host.stored).toEqual({
+        target: "focus-on-most-exciting",
+        direction: "next",
+        addedWithVersion: CURRENT_VERSION,
+      });
+      host.expectNoHandlerErrors();
+    });
+
+    it("re-applies the migration onto a Property Inspector change made during the appearance, keeping the change", async () => {
+      ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+      const action = track(new CameraControls());
+      const host = new OrderedActionHost(action, { holdSends });
+
+      // The key appears; while its handler runs, the user changes the
+      // direction. The PI writes its whole form from its own view: the legacy
+      // target, no stamp.
+      host.appear({ target: "focus-on-exiting", direction: "next" });
+      const sentBeforeChange = host.sent.length;
+      host.piWrite({ target: "focus-on-exiting", direction: "previous" });
+      await host.drain();
+
+      const expected = { target: "focus-on-most-exciting", direction: "previous", addedWithVersion: CURRENT_VERSION };
+
+      expect(host.sent.slice(sentBeforeChange).filter((written) => written.direction === "next")).toEqual([]);
+      expect(host.stored).toEqual(expected);
+      expect(action["getContextSettings"](host.context.id)).toEqual(expected);
+      // The key shows the record, not a payload it was handed.
+      expect(action["activeContexts"].get(host.context.id)).toMatchObject({
+        target: "focus-on-most-exciting",
+        direction: "previous",
+      });
+      host.expectNoHandlerErrors();
+    });
+
+    it("never reverts a target the Property Inspector picked during the appearance", async () => {
+      ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+      const host = new OrderedActionHost(track(new CameraControls()), { holdSends });
+
+      host.appear({ target: "focus-on-exiting" });
+      const sentBeforeChange = host.sent.length;
+      host.piWrite({ target: "focus-on-leader" });
+      await host.drain();
+
+      expect(host.sent.slice(sentBeforeChange).filter((written) => written.target !== "focus-on-leader")).toEqual([]);
+      expect(host.stored).toEqual({ target: "focus-on-leader", addedWithVersion: CURRENT_VERSION });
+      host.expectNoHandlerErrors();
+    });
+
+    it("migrates a legacy target a later settings event delivers, onto the stamped record", async () => {
+      ContextSettingsActionBase.stampVersion = CURRENT_VERSION;
+      const host = new OrderedActionHost(track(new CameraControls()), { holdSends });
+
+      host.appear({ target: "focus-on-leader" });
+      await host.drain();
+      host.piWrite({ target: "focus-on-exiting" });
+      await host.drain();
+
+      expect(host.stored).toEqual({ target: "focus-on-most-exciting", addedWithVersion: CURRENT_VERSION });
+      host.expectNoHandlerErrors();
+    });
+  });
+
+  it("never answers differently once the plugin's own writes are in the settings", () => {
+    // migrate-focus-on-exiting.test.ts' fixtures, plus stamped, blank-stamp and dial keys.
+    const fixtures: Record<string, unknown>[] = [
+      { target: "focus-on-exiting" },
+      { target: "focus-on-exiting", direction: "next", position: 3, carNumber: 0, cameraState: 0, cameraGroup: 9 },
+      { target: "focus-on-most-exciting" },
+      { target: "focus-on-leader", position: 1 },
+      { direction: "next" },
+      {},
+      { target: "focus-on-exiting", addedWithVersion: "1.10.0" },
+      { target: "focus-on-exiting", addedWithVersion: "" },
+      { target: "focus-on-exiting", dial: { mode: "car-number" } },
+    ];
+
+    for (const delivered of fixtures) {
+      expect(migrateFocusOnExitingToMostExciting(withPluginWrites(delivered)).changed, JSON.stringify(delivered)).toBe(
+        migrateFocusOnExitingToMostExciting(delivered).changed,
+      );
+    }
   });
 });
