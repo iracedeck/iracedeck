@@ -1,4 +1,10 @@
-import { DEPRECATIONS, matchDeprecations } from "@iracedeck/app-constants";
+import {
+  DEPRECATIONS,
+  EFFECTIVE_SETTINGS_EVENT,
+  EFFECTIVE_SETTINGS_REQUEST_EVENT,
+  EFFECTIVE_SETTINGS_VERSION,
+  matchDeprecations,
+} from "@iracedeck/app-constants";
 import { requestProfileSwitch, resolveProfileNameForDevice } from "@iracedeck/deck-core";
 import * as deckCore from "@iracedeck/deck-core";
 import { arrivalEventFields, ContextEventOrder } from "@iracedeck/deck-core/testing";
@@ -7186,5 +7192,155 @@ describe("Camera Controls writes its focus-on-exiting migration onto the newest 
         migrateFocusOnExitingToMostExciting(delivered).changed,
       );
     }
+  });
+});
+
+describe("Camera Controls tells its Property Inspector the dial Mode it uses (#1864 decision 6)", () => {
+  /** One context, all its events sending to the same `sendToPropertyInspector`. */
+  function piContext(id: string, dial: boolean) {
+    const sendToPropertyInspector = vi.fn<(payload: unknown) => Promise<void>>(async () => {});
+    const action = {
+      id,
+      deviceId: "dev-1",
+      deviceType: dial ? 7 : 2,
+      isKey: () => !dial,
+      isDial: () => dial,
+      dialCanvas: () => ({ id: "sd-plus-strip", width: 200, height: 100 }) as const,
+      setDialCanvas: vi.fn(async () => {}),
+      setImage: vi.fn(async () => {}),
+      setTitle: vi.fn(async () => {}),
+      setSettings: vi.fn(async () => {}),
+      setFeedback: vi.fn(async () => {}),
+      setTriggerDescription: vi.fn(async () => {}),
+      sendToPropertyInspector,
+    };
+    const event = (settings: Record<string, unknown>) =>
+      ({ action, payload: { settings }, isSuperseded: () => false }) as never;
+    const request = () =>
+      ({
+        action,
+        message: { event: EFFECTIVE_SETTINGS_REQUEST_EVENT, version: EFFECTIVE_SETTINGS_VERSION },
+      }) as never;
+
+    return { sendToPropertyInspector, event, request };
+  }
+
+  const answer = (values: Record<string, unknown>) => ({
+    event: EFFECTIVE_SETTINGS_EVENT,
+    version: EFFECTIVE_SETTINGS_VERSION,
+    values,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("pins the wire values these tests assert against", () => {
+    expect([EFFECTIVE_SETTINGS_REQUEST_EVENT, EFFECTIVE_SETTINGS_EVENT, EFFECTIVE_SETTINGS_VERSION]).toEqual([
+      "effectiveSettingsRequest",
+      "effectiveSettings",
+      1,
+    ]);
+  });
+
+  it("pushes the appearance's Mode once, after the dial is set up", async () => {
+    const action = track(new CameraControls());
+    const { sendToPropertyInspector, event } = piContext("dial-1", true);
+    const willAppear = vi.spyOn(action["dialSurface"], "willAppear");
+
+    await action.onWillAppear(event({ dial: { mode: "driving" } }));
+
+    expect(sendToPropertyInspector).toHaveBeenCalledExactlyOnceWith(answer({ "dial.mode": "driving" }));
+    expect(willAppear.mock.invocationCallOrder[0]).toBeLessThan(sendToPropertyInspector.mock.invocationCallOrder[0]!);
+  });
+
+  it("pushes the Mode a dial storing none resolved to", async () => {
+    const action = track(new CameraControls());
+    const { sendToPropertyInspector, event } = piContext("dial-new", true);
+
+    await action.onWillAppear(event({}));
+
+    expect(sendToPropertyInspector).toHaveBeenCalledExactlyOnceWith(answer({ "dial.mode": "camera" }));
+  });
+
+  it("answers a request after settings that dropped the Mode with the remembered one, not the default", async () => {
+    const action = track(new CameraControls());
+    const { sendToPropertyInspector, event, request } = piContext("dial-1", true);
+
+    await action.onWillAppear(event({ dial: { mode: "driving" } }));
+    // A PI writing its whole form from an older view: the Mode is gone, and
+    // these settings alone would read as an old dial's Cycle by Car #.
+    await action.onDidReceiveSettings(event({ dial: { reverseRotation: true } }));
+
+    // The Mode did not move, so the settings event pushed nothing.
+    expect(sendToPropertyInspector).toHaveBeenCalledOnce();
+
+    sendToPropertyInspector.mockClear();
+    await action.onSendToPlugin(request());
+
+    expect(sendToPropertyInspector).toHaveBeenCalledExactlyOnceWith(answer({ "dial.mode": "driving" }));
+  });
+
+  it("answers a key's request with no values", async () => {
+    const action = track(new CameraControls());
+    const { sendToPropertyInspector, event, request } = piContext("key-1", false);
+
+    await action.onWillAppear(event({ target: "cycle-camera" }));
+
+    // A key pushes nothing at its appearance: it reports no values.
+    expect(sendToPropertyInspector).not.toHaveBeenCalled();
+
+    await action.onSendToPlugin(request());
+
+    expect(sendToPropertyInspector).toHaveBeenCalledExactlyOnceWith(answer({}));
+  });
+
+  it("pushes once when settings store a new Mode, and nothing for the same Mode again", async () => {
+    const action = track(new CameraControls());
+    const { sendToPropertyInspector, event } = piContext("dial-1", true);
+
+    await action.onWillAppear(event({ dial: { mode: "driving" } }));
+    sendToPropertyInspector.mockClear();
+
+    await action.onDidReceiveSettings(event({ dial: { mode: "track-order" } }));
+
+    expect(sendToPropertyInspector).toHaveBeenCalledExactlyOnceWith(answer({ "dial.mode": "track-order" }));
+
+    await action.onDidReceiveSettings(event({ dial: { mode: "track-order", reverseRotation: true } }));
+
+    expect(sendToPropertyInspector).toHaveBeenCalledOnce();
+  });
+
+  it("reports the remembered Mode over a Mode a newer build saved", async () => {
+    const action = track(new CameraControls());
+    const { sendToPropertyInspector, event, request } = piContext("dial-1", true);
+
+    await action.onWillAppear(event({ dial: { mode: "driving" } }));
+    await action.onDidReceiveSettings(event({ dial: { mode: "a-mode-from-a-newer-build" } }));
+
+    expect(sendToPropertyInspector).toHaveBeenCalledOnce();
+
+    sendToPropertyInspector.mockClear();
+    await action.onSendToPlugin(request());
+
+    expect(sendToPropertyInspector).toHaveBeenCalledExactlyOnceWith(answer({ "dial.mode": "driving" }));
+  });
+
+  it("answers no values once the dial has disappeared, and pushes its Mode again at the next appearance", async () => {
+    const action = track(new CameraControls());
+    const { sendToPropertyInspector, event, request } = piContext("dial-1", true);
+
+    await action.onWillAppear(event({ dial: { mode: "driving" } }));
+    await action.onWillDisappear(event({ dial: { mode: "driving" } }));
+    sendToPropertyInspector.mockClear();
+
+    await action.onSendToPlugin(request());
+
+    expect(sendToPropertyInspector).toHaveBeenCalledExactlyOnceWith(answer({}));
+
+    sendToPropertyInspector.mockClear();
+    await action.onWillAppear(event({ dial: { mode: "driving" } }));
+
+    expect(sendToPropertyInspector).toHaveBeenCalledExactlyOnceWith(answer({ "dial.mode": "driving" }));
   });
 });

@@ -5,6 +5,7 @@ import {
   computeGraphicArea,
   type ContextSettingsUpdater,
   DIMMED_OPACITY,
+  type EffectiveSettingsValues,
   extractGraphicContent,
   type FirstAppearanceFields,
   generateBorderParts,
@@ -1327,6 +1328,10 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
         this.dialSurface.onTelemetry(ev.action.id, telemetry);
       });
 
+      // Last, once the dial's Mode is settled (#1864 decision 6): a PI that
+      // stayed open across the appearance is told the Mode this one uses.
+      await this.publishEffectiveSettings(ev);
+
       return;
     }
 
@@ -1417,6 +1422,11 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
 
       await this.dialSurface.didReceiveSettings(ev.action, settings.dial);
 
+      // Last, as at the appearance (#1864 decision 6): settings that stored a
+      // new Mode moved the one the dial uses; settings that dropped it leave
+      // it, and the channel then sends nothing.
+      await this.publishEffectiveSettings(ev);
+
       return;
     }
 
@@ -1501,6 +1511,23 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   override async onTouchTap(ev: IDeckTouchTapEvent<CameraControlsSettings>): Promise<void> {
     const settings = this.parseSettings(ev.payload.settings, ev.action.id);
     await this.dialSurface.touchTap(ev.action, settings.dial, ev.payload.hold === true);
+  }
+
+  /**
+   * What a context uses where its Property Inspector cannot tell from the
+   * stored settings (#1864, spec decision 6): for a dial on screen, the Mode
+   * it rotates by, {@link readDialMode} over its newest settings and the Mode
+   * it remembers ({@link dialModes}) — the remembered one when settings
+   * dropped `dial.mode` or store one this build does not know, where the PI
+   * would draw the default. Nothing for a key, nor for a dial that has not
+   * appeared. Pure: the channel reads it on every answer and every push.
+   */
+  protected override effectiveSettings(contextId: string): EffectiveSettingsValues {
+    const remembered = this.dialModes.get(contextId);
+
+    if (remembered === undefined) return {};
+
+    return { "dial.mode": readDialMode(this.getContextSettings(contextId), remembered) };
   }
 
   /**
