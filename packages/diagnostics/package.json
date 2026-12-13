@@ -23,8 +23,8 @@
     "@iracedeck/logger": "workspace:*"
   },
   "devDependencies": {
-    "@tsconfig/node22": "22.0.7",
-    "@types/node": "26.6.11",
+    "@tsconfig/node22": "22.0.8",
+    "@types/node": "26.6.12",
     "rimraf": "6.1.4",
     "typescript": "6.0.3"
   }
