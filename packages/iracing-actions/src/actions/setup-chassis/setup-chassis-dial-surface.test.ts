@@ -85,8 +85,7 @@ vi.mock("@iracedeck/deck-core", async () => {
     getDualPressDirections: vi.fn(() => "tap-increases"),
     getDualPressThresholdMs: () => mockDualPressThreshold.value,
     isSimHubReachable: mockIsSimHubReachable,
-    migrationUpdate: (await vi.importActual<typeof import("@iracedeck/deck-core")>("@iracedeck/deck-core"))
-      .migrationUpdate,
+    migrationUpdate: (await import("@iracedeck/deck-core/testing")).migrationUpdate,
     classifyDialRelease: (args: {
       pressStartMs: number;
       nowMs: number;

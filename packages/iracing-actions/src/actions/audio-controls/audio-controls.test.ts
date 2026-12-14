@@ -85,9 +85,9 @@ vi.mock("@iracedeck/icons/audio-controls/push-to-talk.svg", () => ({
   default: '<svg xmlns="http://www.w3.org/2000/svg">push-to-talk</svg>',
 }));
 
-vi.mock("@iracedeck/deck-core", async (importOriginal) => ({
+vi.mock("@iracedeck/deck-core", async () => ({
   // The REAL migration gate (#1794), which the action's #1015 migration writes through.
-  migrationUpdate: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrationUpdate,
+  migrationUpdate: (await import("@iracedeck/deck-core/testing")).migrationUpdate,
   CommonSettings: {
     extend: (_fields: unknown) => {
       // Return a mock Zod-like schema

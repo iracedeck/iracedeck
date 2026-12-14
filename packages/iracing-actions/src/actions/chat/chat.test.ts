@@ -79,12 +79,12 @@ vi.mock("@iracedeck/deck-iracing", async (importOriginal) => ({
   getCommands: mockGetCommands,
 }));
 
-vi.mock("@iracedeck/deck-core", async (importOriginal) => ({
+vi.mock("@iracedeck/deck-core", async () => ({
   // The REAL throttle: the refresh tests drive its
   // leading/trailing window with fake timers.
   IconUpdateThrottle: (await import("@iracedeck/deck-core/testing")).IconUpdateThrottle,
   // The REAL migration gate (#1794), which the action's migration writes through.
-  migrationUpdate: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrationUpdate,
+  migrationUpdate: (await import("@iracedeck/deck-core/testing")).migrationUpdate,
   CommonSettings: {
     extend: () => {
       const defaults = {

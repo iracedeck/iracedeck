@@ -73,12 +73,12 @@ vi.mock("@iracedeck/icons/audio-controls/master-volume-down.svg", () => ({ defau
 vi.mock("@iracedeck/icons/audio-controls/master-mute.svg", () => ({ default: MOCK_SVG }));
 vi.mock("@iracedeck/icons/audio-controls/push-to-talk.svg", () => ({ default: MOCK_SVG }));
 
-vi.mock("@iracedeck/deck-core", async (importOriginal) => {
+vi.mock("@iracedeck/deck-core", async () => {
   const { z } = await import("zod");
 
   return {
     // The REAL migration gate (#1794), which the action's #1015 migration writes through.
-    migrationUpdate: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrationUpdate,
+    migrationUpdate: (await import("@iracedeck/deck-core/testing")).migrationUpdate,
     // REAL zod semantics for the extended settings schema (defaults + the
     // `dial` prefault) — only the CommonSettings base fields are absent.
     CommonSettings: {

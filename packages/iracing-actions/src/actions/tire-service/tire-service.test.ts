@@ -85,7 +85,7 @@ vi.mock("@iracedeck/deck-iracing", async (importOriginal) => ({
   getSDK: vi.fn(() => ({ sdk: { getSessionInfo: mockGetSessionInfo } })),
 }));
 
-vi.mock("@iracedeck/deck-core", async (importOriginal) => ({
+vi.mock("@iracedeck/deck-core", async () => ({
   CommonSettings: {
     extend: () => {
       const defaults = { mode: "change-all-tires", tires: ["lf", "rf", "lr", "rr"], addedWithVersion: "0.0.0" };
@@ -118,8 +118,8 @@ vi.mock("@iracedeck/deck-core", async (importOriginal) => ({
     updateKeyImage = vi.fn();
   },
   // The REAL migration and its gate (#1794), which the action's rename writes through.
-  migrateLegacyActionToMode: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrateLegacyActionToMode,
-  migrationUpdate: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrationUpdate,
+  migrateLegacyActionToMode: (await import("@iracedeck/deck-core/testing")).migrateLegacyActionToMode,
+  migrationUpdate: (await import("@iracedeck/deck-core/testing")).migrationUpdate,
   applyGraphicTransform: vi.fn((_content: string) => _content),
   computeGraphicArea: vi.fn(() => ({ x: 8, y: 8, width: 128, height: 128 })),
   extractGraphicContent: vi.fn((svg: string) =>

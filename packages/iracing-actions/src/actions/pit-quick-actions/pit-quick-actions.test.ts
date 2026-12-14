@@ -65,7 +65,7 @@ vi.mock("@iracedeck/deck-iracing", async (importOriginal) => ({
   getCommands: mockGetCommands,
 }));
 
-vi.mock("@iracedeck/deck-core", async (importOriginal) => ({
+vi.mock("@iracedeck/deck-core", async () => ({
   CommonSettings: {
     extend: () => {
       const defaults = { mode: "clear-all-checkboxes" };
@@ -92,8 +92,8 @@ vi.mock("@iracedeck/deck-core", async (importOriginal) => ({
     setRegenerateCallback = vi.fn();
   },
   // The REAL migration and its gate (#1794), which the action's migration writes through.
-  migrateLegacyActionToMode: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrateLegacyActionToMode,
-  migrationUpdate: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrationUpdate,
+  migrateLegacyActionToMode: (await import("@iracedeck/deck-core/testing")).migrateLegacyActionToMode,
+  migrationUpdate: (await import("@iracedeck/deck-core/testing")).migrationUpdate,
   generateBorderParts: vi.fn(() => ({ defs: "", rects: "" })),
   getGlobalBorderSettings: vi.fn(() => ({})),
   getGlobalGraphicSettings: vi.fn(() => ({})),

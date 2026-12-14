@@ -110,7 +110,7 @@ vi.mock("@iracedeck/icons/setup-chassis/rr-shock-increase.svg", () => ({
   default: '<svg xmlns="http://www.w3.org/2000/svg">rr-shock-increase {{mainLabel}} {{subLabel}}</svg>',
 }));
 
-vi.mock("@iracedeck/deck-core", async (importOriginal) => {
+vi.mock("@iracedeck/deck-core", async () => {
   const { z } = await import("zod");
   // The dial surface builds a real hold preview per context (#1120).
   const dialGesture = await import("@iracedeck/deck-core/testing");
@@ -153,7 +153,7 @@ vi.mock("@iracedeck/deck-core", async (importOriginal) => {
       isBindingKeyboardBound = mockIsBindingKeyboardBound;
     },
     // The REAL gate (#1794), which the #953 rename writes through.
-    migrationUpdate: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrationUpdate,
+    migrationUpdate: (await import("@iracedeck/deck-core/testing")).migrationUpdate,
     DualPressTracker: class MockDualPressTracker {
       recordKeyDown = vi.fn();
       computeOutcome = vi.fn(() => undefined);

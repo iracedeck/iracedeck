@@ -19,14 +19,14 @@ const { mockGetCurrentTelemetry, mockTapBinding, mockIsBindingMissing, mockDualP
     globalListeners: [] as Array<() => void>,
   }));
 
-vi.mock("@iracedeck/deck-core", async (importOriginal) => {
+vi.mock("@iracedeck/deck-core", async () => {
   // REAL zod semantics for the extended settings schema (defaults, the `dial`
   // prefault, enum validation) — only the CommonSettings base fields are absent.
   const { z } = await import("zod");
 
   return {
     // The REAL migration gate (#1794), which the action's migration writes through.
-    migrationUpdate: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrationUpdate,
+    migrationUpdate: (await import("@iracedeck/deck-core/testing")).migrationUpdate,
     CommonSettings: {
       extend: (shape: never) => z.object(shape).passthrough(),
     },

@@ -209,9 +209,9 @@ const { mockGetGlobalSettings } = vi.hoisted(() => ({
   mockGetGlobalSettings: vi.fn((): Record<string, unknown> => ({ chatOpenToPasteDelayMs: 10 })),
 }));
 
-vi.mock("@iracedeck/deck-core", async (importOriginal) => ({
+vi.mock("@iracedeck/deck-core", async () => ({
   // The REAL migration gate (#1794), which the action's migration writes through.
-  migrationUpdate: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrationUpdate,
+  migrationUpdate: (await import("@iracedeck/deck-core/testing")).migrationUpdate,
   IconUpdateThrottle: class {
     schedule(_id: string, render: () => unknown): void {
       try {

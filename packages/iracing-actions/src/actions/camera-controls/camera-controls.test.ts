@@ -291,9 +291,9 @@ vi.mock("@iracedeck/deck-iracing", async (importOriginal) => {
   };
 });
 
-vi.mock("@iracedeck/deck-core", async (importOriginal) => ({
+vi.mock("@iracedeck/deck-core", async () => ({
   // The REAL migration gate (#1794), which the action's migration writes through.
-  migrationUpdate: (await importOriginal<typeof import("@iracedeck/deck-core")>()).migrationUpdate,
+  migrationUpdate: (await import("@iracedeck/deck-core/testing")).migrationUpdate,
   // The base's settings half is the REAL per-context record (#1761).
   ConnectionStateAwareAction: class MockConnectionStateAwareAction
     extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase

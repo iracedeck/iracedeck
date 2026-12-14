@@ -37,6 +37,9 @@
  *   channel rather than a copy of it. Here only, not on the main barrel: the
  *   channel is composed into `BaseAction`, and production code never builds a
  *   second one; the barrel carries the hook's types.
+ * - The REAL `migrateLegacyActionToMode` and `migrationUpdate` (#1928), for an
+ *   action test that mocks the barrel while the settings migration an action
+ *   writes is what it tests. Both are on the main barrel for production too.
  *
  * Nothing here imports `vitest`, so deck-core's published code takes no test
  * dependency; the main barrel (`index.ts`) carries what production imports and
@@ -65,4 +68,6 @@ export {
 export { classifyDialRelease, createHoldPreview, NOOP_HOLD_PREVIEW } from "./dial-gesture.js";
 export { EffectiveSettingsChannel, type EffectiveSettingsReader } from "./effective-settings-channel.js";
 export { IconUpdateThrottle } from "./icon-update-throttle.js";
+export { migrateLegacyActionToMode } from "./migrate-legacy-action.js";
+export { migrationUpdate } from "./migration-update.js";
 export { type StampExtraFault, stampSeed } from "./stamp-seed.js";

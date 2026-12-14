@@ -10,8 +10,8 @@ import * as testing from "./testing.js";
  * adapter imports `ContextEventOrder` from the barrel and runs the suite from
  * its tests. It also re-exports the real dial-gesture helpers and icon
  * throttle (#1375), the real `ContextEventOrder` (#1761), the real
- * `CommonSettings` (#1850) and the real `arrivalEventFields` (#1824), for tests
- * that mock the barrel, and three real implementations the barrel does not
+ * `CommonSettings` (#1850), the real `arrivalEventFields` (#1824) and the real
+ * settings-migration helpers (#1928), for tests that mock the barrel, and three real implementations the barrel does not
  * carry at all: `ContextSettings` (#1761, off the barrel since #1794, so no
  * action builds a second record), `stampSeed` (#1794, the stamp rule only
  * `BaseAction` writes) and `EffectiveSettingsChannel` (#1864, composed into
@@ -30,6 +30,8 @@ const REAL_IMPLEMENTATIONS = [
   "NOOP_HOLD_PREVIEW",
   "classifyDialRelease",
   "createHoldPreview",
+  "migrateLegacyActionToMode",
+  "migrationUpdate",
 ] as const;
 
 /** The real implementations only the testing entry carries: the barrel must not (#1794). */
