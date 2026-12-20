@@ -67,7 +67,10 @@ OPTIONS (
 -- One row per reported sim session: anonymous. Only what was raced, by ISO week.
 -- A session_reports created before #1933 (string driven, no driven_minutes or
 -- scheduled_laps) held only test rows and is dropped, then created again by
--- re-applying this file: IF NOT EXISTS keeps an old table as it is.
+-- re-applying this file: IF NOT EXISTS keeps an old table as it is. Do it with
+-- intake stopped across the deploy (usage-endpoint CLAUDE.md, checklist step
+-- 3): an endpoint writing to a table of the other shape stores its rows
+-- without an error.
 --
 --   DROP TABLE usage.session_reports
 CREATE TABLE IF NOT EXISTS `usage.session_reports` (
