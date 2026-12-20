@@ -39,9 +39,27 @@ import {
   type CarProgressPolicy,
   type CarProgressTickContext,
   LIVE_CAR_PROGRESS_POLICY,
+  type ProgressReadings,
   readCarLineProgress,
   withinCorrectionSpan,
 } from "./car-progress.js";
+
+/** Which line-progress step read a tick's readings: the live step or the replay step. */
+export type LineProgressSource = "live" | "replay";
+
+/**
+ * One tick's line-progress readings and the step that read them, as the
+ * canonical order takes them (`race-order.ts`): the replay step's are ranked
+ * as a replay frame, the live step's go through the freeze. The translator
+ * pairs them with the telemetry object they were read from and hands them
+ * only for that telemetry.
+ */
+export type LineProgressReadings = {
+  /** The step that read them. */
+  readonly source: LineProgressSource;
+  /** Each car's progress, by carIdx ({@link ProgressReadings}). */
+  readonly progress: ProgressReadings;
+};
 
 /**
  * The replay step's policy (issue #1682), and why each choice is what it is:

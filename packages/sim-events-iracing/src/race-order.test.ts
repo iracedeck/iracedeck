@@ -257,7 +257,12 @@ describe("calculateCanonicalRacePositions — a replay frame's progress (#1682)"
   }
 
   it("ranks by the replay readings, as the replay source, when it is handed them", () => {
-    expect(calculateCanonicalRacePositions(createInitialState(), racing(), null, true, [7.0, 7.5, 7.2])).toEqual({
+    expect(
+      calculateCanonicalRacePositions(createInitialState(), racing(), null, true, {
+        source: "replay",
+        progress: [7.0, 7.5, 7.2],
+      }),
+    ).toEqual({
       positions: [3, 1, 2],
       source: "replay",
     });
@@ -276,7 +281,10 @@ describe("calculateCanonicalRacePositions — a replay frame's progress (#1682)"
 
   it("leaves a car with no reading out of the order", () => {
     expect(
-      calculateCanonicalRacePositions(createInitialState(), racing(), null, true, [null, 7.5, 7.2]).positions,
+      calculateCanonicalRacePositions(createInitialState(), racing(), null, true, {
+        source: "replay",
+        progress: [null, 7.5, 7.2],
+      }).positions,
     ).toEqual([0, 1, 2]);
   });
 
@@ -286,7 +294,7 @@ describe("calculateCanonicalRacePositions — a replay frame's progress (#1682)"
       paradeLapTelemetry(),
       PARADE_GRID,
       true,
-      new Array<number>(21).fill(1),
+      { source: "replay", progress: new Array<number>(21).fill(1) },
     );
 
     expect(source).toBe("grid");
@@ -308,14 +316,19 @@ describe("calculateCanonicalRacePositions — the live step's progress (#1742)",
   const LIVE_READINGS = [6.9999, 7.5, 7.2];
 
   it("ranks by the live readings, as the live source, when it is handed them", () => {
-    expect(calculateCanonicalRacePositions(createInitialState(), racing(), null, true, null, LIVE_READINGS)).toEqual({
+    expect(
+      calculateCanonicalRacePositions(createInitialState(), racing(), null, true, {
+        source: "live",
+        progress: LIVE_READINGS,
+      }),
+    ).toEqual({
       positions: [3, 1, 2],
       source: "live",
     });
   });
 
   it("positive control: without them the live source ranks the plain sum", () => {
-    expect(calculateCanonicalRacePositions(createInitialState(), racing(), null, true, null, null)).toEqual({
+    expect(calculateCanonicalRacePositions(createInitialState(), racing(), null, true, null)).toEqual({
       positions: [1, 2, 3],
       source: "live",
     });
@@ -339,16 +352,39 @@ describe("calculateCanonicalRacePositions — the live step's progress (#1742)",
     updatePositionTracking(state, towed, [7.41, 7.51, 7.9]);
 
     expect(state.positionFrozen.has(2)).toBe(true);
-    expect(calculateCanonicalRacePositions(state, towed, null, true, null, [7.41, 7.51, 7.9])).toEqual({
+    expect(
+      calculateCanonicalRacePositions(state, towed, null, true, { source: "live", progress: [7.41, 7.51, 7.9] }),
+    ).toEqual({
       positions: [2, 1, 3],
       source: "live",
     });
   });
 
-  it("a replay frame never reads them: the replay readings rank it", () => {
-    expect(
-      calculateCanonicalRacePositions(createInitialState(), racing(), null, true, [7.0, 7.1, 7.2], LIVE_READINGS),
-    ).toEqual({ positions: [3, 2, 1], source: "replay" });
+  it("chooses by the readings' source: the same progress ranks raw as a replay frame, through the freeze as live", () => {
+    const state = createInitialState();
+    const seen = {
+      ...racing(),
+      CarIdxLapDistPct: [0.4, 0.5, 0.2],
+    } as unknown as TelemetryData;
+    // Car 2 is towed into its box: its reading jumps from 7.2 to 7.9.
+    const towed = {
+      ...racing(),
+      CarIdxLapDistPct: [0.41, 0.51, 0.9],
+      CarIdxTrackSurface: [TrkLoc.OnTrack, TrkLoc.OnTrack, TrkLoc.InPitStall],
+    } as unknown as TelemetryData;
+    const progress = [7.41, 7.51, 7.9];
+
+    updatePositionTracking(state, seen, [7.4, 7.5, 7.2]);
+    updatePositionTracking(state, towed, progress);
+
+    expect(calculateCanonicalRacePositions(state, towed, null, true, { source: "live", progress })).toEqual({
+      positions: [2, 1, 3],
+      source: "live",
+    });
+    expect(calculateCanonicalRacePositions(state, towed, null, true, { source: "replay", progress })).toEqual({
+      positions: [3, 2, 1],
+      source: "replay",
+    });
   });
 
   it("serves the qualifying grid, as the grid source, before the green all the same", () => {
@@ -357,8 +393,7 @@ describe("calculateCanonicalRacePositions — the live step's progress (#1742)",
       paradeLapTelemetry(),
       PARADE_GRID,
       true,
-      null,
-      new Array<number>(21).fill(1),
+      { source: "live", progress: new Array<number>(21).fill(1) },
     );
 
     expect(source).toBe("grid");

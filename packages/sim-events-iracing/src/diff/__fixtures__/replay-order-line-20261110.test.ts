@@ -88,7 +88,13 @@ function replayOrders(policy: CarProgressPolicy = REPLAY_CAR_PROGRESS_POLICY): n
       const telemetry = telemetryOf(tick);
       const progress = stepReplayProgress(state.replayProgress, telemetry, runUnitsDirectly, policy);
 
-      return calculateCanonicalRacePositions(state, telemetry, null, true, progress).positions;
+      return calculateCanonicalRacePositions(
+        state,
+        telemetry,
+        null,
+        true,
+        progress === null ? null : { source: "replay", progress },
+      ).positions;
     }),
   );
 }
