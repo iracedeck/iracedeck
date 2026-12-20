@@ -5,9 +5,11 @@
  * seconds after the blend-line tick, with no overtake line for the cars that
  * passed in the stop, the merge included. A stop keeps its window while the
  * driver is away from the car, through the garage, a replay and "Drive"
- * (Niklas's ruling of 2026-12-20), and counts its places car by car, leaving
- * out the cars a replay wipe makes it unable to place. The rules themselves
- * are pinned in `diff/pit-stop-position.test.ts`.
+ * (Niklas's ruling of 2026-12-20), and through a glance from the rejoin tail,
+ * and counts its places car by car, leaving out the cars a replay wipe makes
+ * it unable to place: a car towed to its box during a replay is left out, one
+ * that was in the pit lane before it is kept. The rules themselves are pinned
+ * in `diff/pit-stop-position.test.ts`.
  */
 import { _resetEventBus, getEventBus, initializeEventBus, type SimEventOf } from "@iracedeck/event-bus";
 import {
@@ -359,6 +361,38 @@ describe("position.pitStopSettled through handleTick (issue #1756)", () => {
     ]);
   });
 
+  it("keeps a car in the pit lane before the replay and in its box after, and a car in the pit lane after, while leaving out one towed from the circuit", () => {
+    driveIntoStall(6);
+    // Car 1 (ahead) turns into the pit lane while the player is in the box,
+    // so the tracker last sees it there before the replay.
+    field.surface[1] = TrkLoc.AproachingPits;
+    field.step[1] = 0.002;
+    field.run(4, "stall");
+
+    // During the replay car 1 reaches its box, car 2 (ahead) turns into the
+    // pit lane, and car 4 (ahead), last seen on the circuit, is in its box:
+    // towed, or driven in unseen, which reads the same.
+    field.replayStretch(40, "stall", () => {
+      field.place(1, -0.5, TrkLoc.InPitStall, 0);
+      field.place(2, -0.3, TrkLoc.AproachingPits, 0.002);
+      field.place(4, 0.1, TrkLoc.InPitStall, 0);
+    });
+    field.tick("stall");
+    expect(slice().open).toBe(true);
+    expect(slice().excludedCars).toEqual([4]);
+    expect(slice().entryPlacesBeforeReplay).toBeNull();
+
+    field.run(5, "stall");
+    driveOutToBlendLine();
+    field.run(SETTLE_TICKS + 5, "circuit");
+
+    // Cars 5, 6 and 7 passed; car 4 is ranked behind the player yet counts no
+    // gain; cars 1 and 2 stay ahead and count nothing either way.
+    expect(settled.map((s) => s.data)).toEqual([
+      settledData(3, 7),
+    ]);
+  });
+
   it("leaves out a slot a joiner takes over during the stop", () => {
     driveIntoStall(10);
     // Car 6 (behind at entry) is a new driver in the same slot by the reading.
@@ -372,22 +406,61 @@ describe("position.pitStopSettled through handleTick (issue #1756)", () => {
     ]);
   });
 
-  it("closes the window with no event on a replay stretch begun in the rejoin tail: a tow or reset", () => {
-    // Was "continues the window when the first live tick after a replay
-    // stretch finds the car moving on the circuit, and publishes on time".
+  it("keeps the window through a glance from the rejoin tail that comes back on the circuit, and publishes on time", () => {
+    // Was "closes the window with no event on a replay stretch begun in the
+    // rejoin tail: a tow or reset".
+    driveIntoStall();
+    const blend = driveOutToBlendLine();
+
+    field.run(2, "circuit");
+    field.replayStretch(4, "circuit");
+    const back = field.tick("circuit");
+
+    expect(slice().open).toBe(true);
+    field.run(SETTLE_TICKS + 10, "circuit");
+
+    // Every tick advances the clock by one tick's worth, and the replay's exit
+    // grace by its own on top: the reading falls due that much sooner.
+    const due = blend + Math.ceil((PIT_STOP_POSITION_SETTLE_MS - REPLAY_EXIT_GRACE_MS) / TICK_MS);
+
+    expect(due).toBeGreaterThan(back);
+    expect(settled).toEqual([{ tick: due, data: settledData(3, 8) }]);
+  });
+
+  it("publishes on the first live tick back when a glance from the rejoin tail outlasts the settle time", () => {
     driveIntoStall();
     driveOutToBlendLine();
     field.run(2, "circuit");
-    expect(slice().open).toBe(true);
+    field.replayStretch(SETTLE_TICKS * 2, "circuit");
+    const back = field.tick("circuit");
 
-    field.replayStretch(4, "circuit");
-    field.tick("circuit");
-    expect(slice().open).toBe(false);
+    field.run(5, "circuit");
 
-    field.run(SETTLE_TICKS + 10, "circuit");
-
-    expect(settled).toEqual([]);
+    expect(settled).toEqual([{ tick: back, data: settledData(3, 8) }]);
   });
+
+  it.each([
+    { label: "in its box", place: "stall" as const },
+    { label: "in the pit lane", place: "pitRoad" as const },
+  ])(
+    "closes the window with no event when a replay stretch begun in the rejoin tail comes back $label: a tow or reset",
+    ({ place }) => {
+      driveIntoStall();
+      driveOutToBlendLine();
+      field.run(2, "circuit");
+      expect(slice().open).toBe(true);
+
+      field.replayStretch(4, place);
+      field.tick(place);
+      expect(slice().open).toBe(false);
+
+      field.run(4, "stall");
+      driveOutToBlendLine();
+      field.run(SETTLE_TICKS + 10, "circuit");
+
+      expect(settled).toEqual([]);
+    },
+  );
 
   it("closes the window with no event when the car leaves the world from the rejoin tail", () => {
     driveIntoStall();

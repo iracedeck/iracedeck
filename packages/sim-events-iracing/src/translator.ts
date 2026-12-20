@@ -3339,10 +3339,14 @@ function wipeStateForReplay(self: TranslatorInstance): void {
     // one-shot; which part, and why, is `resetPitStopPositionForReplay`'s. The
     // wipe below recreates the order's memory of the cars it holds at their
     // last known score, so an open window first leaves those cars out of its
-    // car-by-car count (`keepPitStopPositionAcrossReplay`).
+    // car-by-car count, and recreates the pit-place tracker, so it records
+    // where each entry car was last seen first, to tell a car towed to its
+    // stall during the stretch from one that drove in
+    // (`keepPitStopPositionAcrossReplay`).
     pitStopPosition: keepPitStopPositionAcrossReplay(
       self.state.pitStopPosition,
       self.state.positionFrozen,
+      self.state.carPitPlace,
       self.pitStopPositionLogger,
     ),
     // The gap diff's restart mark (issue #1171) is the one piece of gap state

@@ -82,9 +82,15 @@
  *   `PlayerCarInPitStall`: the stall visit cannot read that stop as a
  *   drive-in, since a replay wipe recreates its latch and a car placed in its
  *   box is no drive-in, but the car is served from its box all the same.
- * - **The circuit: a tow or reset** from the rejoin tail, and the window
- *   closes with no event (`towed`). The window opens in the pit lane, so only
- *   the rejoin tail leaves from the circuit.
+ * - **The circuit: the rejoin tail.** The window opens in the pit lane, so
+ *   only the rejoin tail leaves from the circuit. Live ticks away from the car
+ *   there are a tow or a reset: the first of them closes the window with no
+ *   event (`towed`). A replay stretch is judged on the first live tick after
+ *   it, by where the car is then. Back in the car on the circuit, it was a
+ *   glance: the window goes on with its rejoin edge, so the reading is taken
+ *   on time, on that very tick when it fell due during the stretch. In the box
+ *   or the pit lane, or out of the car or the world, it was a tow or a reset,
+ *   and the window closes (`towed`).
  *
  * No time limit closes the window, however long the stop takes; only the
  * rejoin tail is timed.
@@ -95,10 +101,20 @@
  * its frozen cars (`positionFrozen`, `diff/race-finish.ts`), so a car the
  * order held at a wipe in the window is left out, its rank after it coming
  * from a fresh anchor. And on the first live tick after the stretch, a car
- * the order holds then, or that is not on the circuit (out of the world, or
- * in the pit lane where a tow during the stretch would have put it), is left
- * out too: the order seeds such a car where it finds it, never where it was.
- * Every other car is ranked by its live lap progress on both ticks.
+ * the order holds then, a car out of the world and a car in its stall that
+ * was last seen on the circuit before the stretch are left out too: the order
+ * seeds such a car where it finds it, never where it was, and a tow during
+ * the stretch (`OnTrack → NotInWorld → InPitStall`) lands a car in its stall
+ * without driving the pit lane. Where each entry car was last seen comes from
+ * the pit-place tracker's baseline (`diff/car-pit-place.ts`), recorded by the
+ * stretch's first wipe (`entryPlacesBeforeReplay`, `state.ts`); the wipe at
+ * its far edge finds the record pending and keeps it, since the tracker was
+ * recreated at the first edge and has not stepped since. A car in the pit
+ * lane on that tick drove there and is kept, as is a car in its stall last
+ * seen in the pit lane or the stall. A car that entered the pits and reached
+ * its stall during the stretch reads like a tow and is left out: a place can
+ * be missed, never invented. Every other car is ranked by its live lap
+ * progress on both ticks.
  *
  * **Closing with no event** (decision 4): a full-course caution (`Caution` or
  * `CautionWaving`, the overtake diff's full-course bits, never the local
@@ -140,12 +156,14 @@ import { Flags, hasFlag, isPreGreen, SessionState, type TelemetryData, TrkLoc } 
 import { type ILogger, silentLogger } from "@iracedeck/logger";
 
 import {
+  type CarPitPlaceState,
   createPitStopPositionState,
   type PitStopEntryCar,
   type PitStopPlace,
   type PitStopPositionState,
   resetPitStopPositionForReplay,
 } from "../state.js";
+import type { CarPitPlace } from "./car-pit-place.js";
 import type { StallVisit } from "./stall-visit.js";
 import { classScreenMiss, playerLiveStanding } from "./standings.js";
 import { isRacingSurface, playerInPitLane } from "./track-surface.js";
@@ -288,10 +306,26 @@ function countPlacesLost(
 }
 
 /**
+ * Whether the window can still place an entry car on the first live tick after
+ * a replay stretch by its surface then (decision 5a): on the circuit or in the
+ * pit lane, which it drove to, yes; in its stall only when it was last seen in
+ * the pit lane or the stall before the stretch, since a car towed there from
+ * the circuit (or last seen nowhere) lands without driving the pit lane; out
+ * of the world, or with a surface that cannot be read, no.
+ */
+function placedAcrossReplay(surface: unknown, placeBefore: CarPitPlace | null): boolean {
+  if (isRacingSurface(surface) || surface === TrkLoc.AproachingPits) return true;
+
+  if (surface === TrkLoc.InPitStall) return placeBefore === "pitLane" || placeBefore === "stall";
+
+  return false;
+}
+
+/**
  * The entry cars the window can no longer place on the first live tick after
- * a replay stretch (decision 5a): those the order holds now, or that are not
- * on the circuit, out of the world or in the pit lane, where the order seeds
- * them where it finds them. Added to the ones already left out.
+ * a replay stretch (decision 5a): those the order holds now, and those
+ * {@link placedAcrossReplay} refuses, read against the places the stretch's
+ * first wipe recorded. Added to the ones already left out.
  */
 function excludeUnseenAcrossReplay(
   window: PitStopPositionState,
@@ -299,11 +333,16 @@ function excludeUnseenAcrossReplay(
   positionFrozen: ReadonlySet<number>,
 ): readonly number[] {
   const surfaces = telemetry.CarIdxTrackSurface as readonly number[] | undefined;
+  const placesBefore = window.entryPlacesBeforeReplay;
   const excluded = new Set(window.excludedCars);
 
-  for (const car of window.entryCars) {
-    if (positionFrozen.has(car.carIdx) || !isRacingSurface(surfaces?.[car.carIdx])) excluded.add(car.carIdx);
-  }
+  window.entryCars.forEach((car, index) => {
+    const placeBefore = placesBefore?.[index] ?? null;
+
+    if (positionFrozen.has(car.carIdx) || !placedAcrossReplay(surfaces?.[car.carIdx], placeBefore)) {
+      excluded.add(car.carIdx);
+    }
+  });
 
   return excluded.size === window.excludedCars.length ? window.excludedCars : [...excluded].sort((a, b) => a - b);
 }
@@ -420,8 +459,12 @@ export function diffPitStopPosition(
   }
 
   // The first live tick after a replay stretch: leave out the cars the
-  // window can no longer place (decision 5a).
-  if (slice.firstTickAfterReplay) next.excludedCars = excludeUnseenAcrossReplay(next, telemetry, positionFrozen);
+  // window can no longer place (decision 5a). The places the stretch's first
+  // wipe recorded are spent here.
+  if (slice.firstTickAfterReplay) {
+    next.excludedCars = excludeUnseenAcrossReplay(next, telemetry, positionFrozen);
+    next.entryPlacesBeforeReplay = null;
+  }
 
   // Away from the car (decision 4): judged by the last place recorded before.
   if (!isInCarInWorld(telemetry)) {
@@ -458,16 +501,21 @@ export function diffPitStopPosition(
   const place = placeOf(telemetry);
 
   if (backFromAway) {
-    // A replay stretch begun in the rejoin tail is a tow or reset too.
     if (next.lastPlace === "circuit") {
-      closeWindow(slice, next, "towed", logger);
+      // A replay stretch begun in the rejoin tail (live ticks away from the
+      // car there have closed the window already): back on the circuit it was
+      // a glance and the window goes on, rejoin edge and all; back in the box
+      // or the pit lane it was a tow or a reset.
+      if (place !== "circuit") {
+        closeWindow(slice, next, "towed", logger);
 
-      return true;
+        return true;
+      }
+    } else if (!next.stopped) {
+      // Begun before the stop: the stop that follows is no drive-in to the
+      // stall visit, but this window saw the car come down the pit lane.
+      next.stallAfterAway = true;
     }
-
-    // Begun before the stop: the stop that follows is no drive-in to the
-    // stall visit, but this window saw the car come down the pit lane.
-    if (!next.stopped) next.stallAfterAway = true;
 
     logger.debug(`back in the car (place: ${place}, stopped=${next.stopped})`);
   }
@@ -547,32 +595,52 @@ export function diffPitStopPosition(
 }
 
 /**
- * The slice as the replay wipe keeps it (issue #1756): an open window first
+ * The slice as the replay wipe keeps it (issue #1756). An open window first
  * leaves out every car the canonical order holds at its last known score
  * (`positionFrozen`, the translator's before the wipe), since the wipe
  * recreates that memory and such a car's rank after it comes from a fresh
- * anchor (decision 5a); then what {@link resetPitStopPositionForReplay} keeps.
+ * anchor (decision 5a), and records where each entry car was last seen in the
+ * world (`entryPlacesBeforeReplay`), from the pit-place tracker's baseline
+ * before the wipe recreates it; then what {@link resetPitStopPositionForReplay}
+ * keeps.
+ *
  * The wipe runs at both edges of a replay stretch, so the cars left out
- * accumulate.
+ * accumulate, while the places are recorded once: only when none are pending,
+ * which is the stretch's first edge. At the far edge the tracker is the one
+ * the first edge recreated, never stepped since (the guard swallows the
+ * replay's ticks before it), so the record taken at the first edge is kept;
+ * it is spent on the first live tick after. A tracker that has not seeded
+ * records nothing for any car (`null`), which leaves out a car in its stall.
  *
  * @param slice - The `pitStopPosition` slice before the wipe
  * @param positionFrozen - The cars the canonical order holds at their last known score
+ * @param carPitPlace - The pit-place tracker's slice before the wipe (`diff/car-pit-place.ts`)
  * @param logger - The translator's `PitStopPosition` scope
  */
 export function keepPitStopPositionAcrossReplay(
   slice: PitStopPositionState,
   positionFrozen: ReadonlySet<number>,
+  carPitPlace: CarPitPlaceState,
   logger: ILogger = silentLogger,
 ): PitStopPositionState {
-  if (!slice.open || positionFrozen.size === 0) return resetPitStopPositionForReplay(slice);
+  if (!slice.open) return resetPitStopPositionForReplay(slice);
 
-  const excluded = new Set(slice.excludedCars);
+  let excludedCars = slice.excludedCars;
 
-  for (const carIdx of positionFrozen) excluded.add(carIdx);
+  if (positionFrozen.size > 0) {
+    const excluded = new Set(excludedCars);
 
-  logger.debug(`replay stretch: window kept, ${positionFrozen.size} held cars left out of the count`);
+    for (const carIdx of positionFrozen) excluded.add(carIdx);
 
-  return resetPitStopPositionForReplay({ ...slice, excludedCars: [...excluded].sort((a, b) => a - b) });
+    excludedCars = [...excluded].sort((a, b) => a - b);
+    logger.debug(`replay stretch: window kept, ${positionFrozen.size} held cars left out of the count`);
+  }
+
+  const entryPlacesBeforeReplay =
+    slice.entryPlacesBeforeReplay ??
+    slice.entryCars.map((car) => (carPitPlace.seeded ? (carPitPlace.places[car.carIdx] ?? null) : null));
+
+  return resetPitStopPositionForReplay({ ...slice, excludedCars, entryPlacesBeforeReplay });
 }
 
 /** The slice with its window closed, keeping the racing-tick record. */

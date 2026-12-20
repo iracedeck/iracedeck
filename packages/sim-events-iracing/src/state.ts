@@ -510,10 +510,25 @@ export type PitStopPositionState = {
   /**
    * Cars the open window leaves out of its count (decision 5a), by carIdx: a
    * car the order held at its last known score (`positionFrozen`) at a replay
-   * wipe in the window, and a car that was not seen on the circuit on the
-   * first live tick after such a wipe. Empty while closed.
+   * wipe in the window, and, on the first live tick after a replay stretch, a
+   * car the order holds then, a car out of the world and a car in its stall
+   * that {@link entryPlacesBeforeReplay} does not put in the pit lane or the
+   * stall before the stretch. Empty while closed.
    */
   excludedCars: readonly number[];
+  /**
+   * Where each entry car was last seen in the world before the replay stretch
+   * now pending, aligned with {@link entryCars} (index for index): the
+   * pit-place tracker's baseline (`CarPitPlaceState.places`), recorded by the
+   * stretch's first wipe (`keepPitStopPositionAcrossReplay`), `null` for a car
+   * the tracker had not seen. It tells a car towed to its stall during the
+   * stretch (last seen on the circuit) from one that drove in (last seen in
+   * the pit lane or the stall). The wipe at the stretch's far edge finds it
+   * pending and keeps it, since the tracker it would read was recreated at
+   * the first edge and has not stepped since. Applied and cleared by the next
+   * tick the diff runs on; `null` while none is pending and while closed.
+   */
+  entryPlacesBeforeReplay: readonly (CarPitPlace | null)[] | null;
   /** Whether the open window saw a stall visit the car drove into (`StallVisit.driveIn`); `false` while closed. */
   stopped: boolean;
   /** Tick clock (`now`, ms) of the open window's rejoin edge, the blend line; `null` before it and after a second pit entry. */
@@ -536,7 +551,8 @@ export type PitStopPositionState = {
    * Set by the replay wipe ({@link resetPitStopPositionForReplay}) and cleared
    * by the next tick the diff runs on: on that tick, the first live one after
    * a replay stretch, an open window leaves out the cars it can no longer
-   * place (decision 5a).
+   * place (decision 5a), and judges a stretch begun on the circuit by where
+   * the car is then (decision 4).
    */
   firstTickAfterReplay: boolean;
   /**
@@ -561,6 +577,7 @@ export function createPitStopPositionState(): PitStopPositionState {
     entryClassPosition: 0,
     entryCars: [],
     excludedCars: [],
+    entryPlacesBeforeReplay: null,
     stopped: false,
     rejoinedAt: null,
     lastPlace: "circuit",
@@ -587,7 +604,9 @@ export function createPitStopPositionState(): PitStopPositionState {
  *   drove into the pit lane from the circuit.
  *
  * The translator calls it through `keepPitStopPositionAcrossReplay`
- * (`diff/pit-stop-position.ts`), which first marks the cars the order holds.
+ * (`diff/pit-stop-position.ts`), which first marks the cars the order holds
+ * and records where each entry car was last seen
+ * ({@link PitStopPositionState.entryPlacesBeforeReplay}).
  */
 export function resetPitStopPositionForReplay(slice: PitStopPositionState): PitStopPositionState {
   return {
