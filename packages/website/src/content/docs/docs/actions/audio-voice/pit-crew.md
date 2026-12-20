@@ -501,7 +501,9 @@ In multi-class series the engineer reads your class position, not the overall �
 
 When a pit stop costs you places in a race, the Race Engineer tells you once you're back up to speed. Shortly after you rejoin the track at the end of the pit exit lane, he says *"We lost a position during the pit."*, or *"We lost positions during the pit."* when it cost more than one, and then reads your position — *"We're currently pee eight."* **Shawn (Short callouts)** says *"Lost a place in the stop."* or *"Lost places in the stop."* before giving your position.
 
-The count covers the whole stop: from your last moment on the racing line before the pit lane until the engineer reads the order, shortly after you rejoin, so cars that pass you as you brake into the pit lane, while you're in your box and while you merge back onto the track all count. If the call has to wait its turn, a place won or lost after that reading doesn't change the count, but the position is read live when the line is spoken, like every *"We're currently P[n]"* line. In a multi-class race it is your class position, and a car of another class passing you changes nothing. A stop-and-go penalty, served in your box, counts like any other stop.
+The count covers the whole stop: from your last moment on the racing line before the pit lane until the engineer reads the order, shortly after you rejoin. He counts car by car: the cars that were behind you and are now ahead, less any you got back ahead of. Cars that pass you as you brake into the pit lane, while you're in your box and while you merge back onto the track all count. A car that joins or leaves the race during your stop doesn't. If the call has to wait its turn, a place won or lost after that reading doesn't change the count, but the position is read live when the line is spoken, like every *"We're currently P[n]"* line. So the position he gives isn't always exactly the count away from where you started. In a multi-class race only cars of your class count, and the position is your class position. A stop-and-go penalty, served in your box, counts like any other stop.
+
+A long stop keeps its call. You can leave the car while the crew repairs it, or watch a replay while you wait in your box or roll down the pit lane, and the call still comes once you rejoin. If you watch a replay during the stop, a car that disconnects or is towed to the pits in that time isn't counted, because iRaceDeck can't place it the same way before and after the replay.
 
 From the moment you turn into the pit lane until he reads the order, the [overtake](#overtakes-gained--lost-during-a-race) callouts stay quiet, so a car that passes you in the merge gets no *"Come on…"* line of its own: it is one of the places the stop cost. That stays true with this call switched off. If the [exit readback](#pit-service-readback) or the [tire wear report](#tire-wear-report) is still waiting to be said, it comes first.
 
@@ -510,8 +512,6 @@ There is no call when:
 - **the stop cost you nothing** — you rejoined where you were, or ahead;
 - **you drove through** without stopping in your box, such as a drive-through penalty, or turned into the pit lane and back out onto the track;
 - **you were towed or reset to the pits**, since those places were lost to the incident, not the stop;
-- **you left the car during the stop**, or opened a replay while standing still in your box or the pit lane, which iRaceDeck can't tell apart from leaving it;
-- **you opened a replay during the stop after a car had dropped out of the running order** — disconnected, or towed to the pits — since iRaceDeck can't place that car the same way before and after the replay;
 - **a full-course caution was out** at any point during the stop — the caution's own [position call](#full-course-caution) on the last lap gives you your race position instead;
 - **the race has ended** for you.
 
