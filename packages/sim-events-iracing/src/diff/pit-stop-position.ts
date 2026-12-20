@@ -118,7 +118,9 @@
  *
  * **Closing with no event** (decision 4): a full-course caution (`Caution` or
  * `CautionWaving`, the overtake diff's full-course bits, never the local
- * yellows) on a live tick in the car and in the world; a tow from the rejoin
+ * yellows) on any live tick, away from the car included (a replay stretch's
+ * ticks are never seen, so a caution that comes and goes inside one cannot
+ * close it); a tow from the rejoin
  * tail; a pre-green tick in the car and in the world (an admin restart: the
  * stop's positions and the grid's are not one race); the session leaving
  * race. A session change and a disconnect recreate the state.
@@ -470,6 +472,14 @@ export function diffPitStopPosition(
   if (!isInCarInWorld(telemetry)) {
     if (next.lastPlace === "circuit") {
       closeWindow(slice, next, "towed", logger);
+
+      return true;
+    }
+
+    // A caution is the session's, not the car's: its flags are live on these
+    // ticks, and Niklas's ruling holds for any tick of the window.
+    if (isFullCourseCaution(telemetry)) {
+      closeWindow(slice, next, "caution", logger);
 
       return true;
     }

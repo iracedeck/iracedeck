@@ -967,11 +967,10 @@ describe("diffPitStopPosition: away from the car, begun in the pit lane or the s
     expect(race.published).toEqual([payload(8, 3)]);
   });
 
-  it("lets nothing the stretch shows close it: a caution and a pre-green tick while away", () => {
+  it("lets a pre-green tick while away not close it", () => {
     const race = new Race();
 
     driveIntoStall(race);
-    race.step("stall", { visit: NO_DRIVE_IN }, { IsOnTrack: false, SessionFlags: Flags.Caution });
     race.step("stall", { visit: NO_DRIVE_IN }, { IsOnTrack: false, SessionState: SessionState.GetInCar });
     expect(race.slice.open).toBe(true);
     race.run(3, "stall", { visit: NO_DRIVE_IN });
@@ -979,6 +978,27 @@ describe("diffPitStopPosition: away from the car, begun in the pit lane or the s
 
     expect(race.published).toEqual([payload(8, 3)]);
   });
+
+  it.each([
+    ["out of the car", { IsOnTrack: false }],
+    ["out of the world", {}],
+  ] as const)(
+    "closes on a full-course caution seen while %s, though it ends before the driver is back",
+    (_label, away) => {
+      const race = new Race();
+      const place = "IsOnTrack" in away ? "stall" : "notInWorld";
+
+      driveIntoStall(race);
+      race.run(2, place, { visit: NO_DRIVE_IN }, away);
+      expect(race.step(place, { visit: NO_DRIVE_IN }, { ...away, SessionFlags: Flags.CautionWaving })).toBe(true);
+      expect(race.slice.open).toBe(false);
+      race.run(3, place, { visit: NO_DRIVE_IN }, away);
+      race.run(3, "stall", { visit: NO_DRIVE_IN });
+      driveOutAndSettle(race, 8);
+
+      expect(race.events).toEqual([]);
+    },
+  );
 
   it("still closes on a caution out on the first live tick back", () => {
     const race = new Race();
