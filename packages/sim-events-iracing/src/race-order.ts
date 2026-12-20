@@ -24,6 +24,13 @@
  * reading instead, and the translator hands those readings in as a value for
  * the very telemetry they were taken from; this module only chooses them.
  *
+ * **The live source reads the live step's readings (issue #1742).** The
+ * live order is the same line scale: the translator's live line-progress
+ * step reads every car through the same core, and its readings, paired with
+ * their telemetry the same way, are handed through to the freeze's ranking
+ * (`calculateFrozenRacePositions`). Without them that ranking reads the plain
+ * sum through the same core.
+ *
  * **Why not rank by lap distance pre-green.** A parade lap is double-file, so
  * within every row the outside car sits marginally further round the lap.
  * Ordering the formation by `CarIdxLapDistPct` swaps every single grid pair —
@@ -111,7 +118,9 @@ export type CanonicalRaceOrder = {
  * Any other tick — every live tick, and a replay tick the step did not
  * complete — gets `null` and the lap-progress order with its tow/finish
  * freeze (`calculateFrozenRacePositions`), which on a replay frame has no
- * anchors and ranks raw.
+ * anchors and ranks raw. That ranking reads the live line-progress step's
+ * readings (`liveProgress`, issue #1742) when the caller hands them in for
+ * this telemetry, and the plain sum through the same core when it does not.
  *
  * At the green the order rolls to live lap progress. Every car listed on the
  * grid keeps its slot even when it is not in the world yet (a driver still in
@@ -133,6 +142,15 @@ export function calculateCanonicalRacePositions(
    * it with its telemetry; this function trusts the pairing.
    */
   replayProgress: readonly (number | null)[] | null = null,
+  /**
+   * The live line-progress step's per-car progress for THIS telemetry (`null`
+   * = none: a replay tick, or a live tick the step threw on, where the live
+   * source ranks the plain sum). Handed to `calculateFrozenRacePositions` on
+   * the live source only; the grid and a replay frame never read it. The
+   * caller pairs it with its telemetry, as it does `replayProgress`, and
+   * hands at most one of the two.
+   */
+  liveProgress: readonly (number | null)[] | null = null,
 ): CanonicalRaceOrder {
   if (isQualifyingGridPhase(telemetry, isRaceSession)) {
     const results = extractQualifyResults(sessionInfo);
@@ -143,5 +161,5 @@ export function calculateCanonicalRacePositions(
 
   if (replayProgress !== null) return { positions: rankRaceScores(replayProgress), source: "replay" };
 
-  return { positions: calculateFrozenRacePositions(state, telemetry), source: "live" };
+  return { positions: calculateFrozenRacePositions(state, telemetry, liveProgress), source: "live" };
 }
