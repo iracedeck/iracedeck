@@ -18,6 +18,9 @@
  *   - the correction reads only against a confirmed last progress, so a first
  *     reading taken on a disagreeing tick is replaced by the next true one and
  *     never carried on (the player's own first crossing at the race start)
+ *   - the line-progress core (#1682, #1742): the span, the confirmation rule
+ *     and its run length, the live policy, a car's memory before its first
+ *     crossing, and the plain sum every reader falls back to
  */
 import {
   GAP_TRACE_MAX_STEP,
@@ -25,12 +28,12 @@ import {
   readLapFraction,
   SessionState,
   type TelemetryData,
+  TrkLoc,
 } from "@iracedeck/iracing-sdk";
 import { describe, expect, it } from "vitest";
 
 import { type CarProgressState, createCarProgressState } from "../state.js";
 import {
-  CAR_PROGRESS_CONFIRM_RUN,
   CAR_PROGRESS_LINE_GUARD_PCT,
   CAR_PROGRESS_LINE_MAX_SPAN_S,
   CAR_PROGRESS_LINE_MAX_TICK_STEP,
@@ -39,6 +42,7 @@ import {
   confirmedLastProgress,
   confirmsCarProgress,
   LIVE_CAR_PROGRESS_POLICY,
+  plainCarProgress,
   readCarLineProgress,
   readCarProgress,
   stepCarProgress,
@@ -1128,12 +1132,18 @@ describe("stepCarProgress — a last progress is corrected against only once it 
 });
 
 /**
- * The line-progress core (issue #1682): the span check, the confirmation
- * predicate and the per-car reading every progress step applies, under the
- * live policy and under a replay-shaped one (both directions, confirmed by a
- * run, a fraction a hair below zero read as the line).
+ * The line-progress core (issues #1682, #1742): the span check, the
+ * confirmation predicate and the per-car reading every progress step applies,
+ * under the live policy and under a replay-shaped one (both directions).
  */
-const BOTH_WAYS_POLICY: CarProgressPolicy = { span: "both", confirmByRun: true, readLapFraction };
+const BOTH_WAYS_POLICY: CarProgressPolicy = { span: "both", confirmRun: 3, readLapFraction };
+
+/** The live policy before #1742, for positive controls: no run, and a `>= 0` fraction. */
+const OLD_LIVE_POLICY: CarProgressPolicy = {
+  span: "forward",
+  confirmRun: 0,
+  readLapFraction: (value) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null),
+};
 
 const NONE: CarProgressMemory = { progress: undefined, confirmed: false, run: 0 };
 const IN_SPAN = { inSpan: true, distinctSessionTime: true };
@@ -1173,11 +1183,30 @@ describe("confirmsCarProgress — the one confirmation rule (#1682)", () => {
     }
   });
 
-  it("confirms inside the band by a run only under a policy that counts it, from the third continuing reading", () => {
-    expect(CAR_PROGRESS_CONFIRM_RUN).toBe(3);
-    expect(confirmsCarProgress(true, false, INSIDE_BAND, CAR_PROGRESS_CONFIRM_RUN - 1, BOTH_WAYS_POLICY)).toBe(false);
-    expect(confirmsCarProgress(true, false, INSIDE_BAND, CAR_PROGRESS_CONFIRM_RUN, BOTH_WAYS_POLICY)).toBe(true);
-    expect(confirmsCarProgress(true, false, INSIDE_BAND, 100, LIVE_CAR_PROGRESS_POLICY)).toBe(false);
+  it("confirms inside the band by a run of the policy's length, either way, from the third continuing reading under both policies", () => {
+    for (const policy of [LIVE_CAR_PROGRESS_POLICY, BOTH_WAYS_POLICY]) {
+      expect(policy.confirmRun).toBe(3);
+      expect(confirmsCarProgress(true, false, INSIDE_BAND, 2, policy)).toBe(false);
+      expect(confirmsCarProgress(true, false, INSIDE_BAND, 3, policy)).toBe(true);
+      expect(confirmsCarProgress(true, false, INSIDE_BAND, -3, policy)).toBe(true);
+    }
+  });
+
+  it("honours the run length the policy names: a run of 2 confirms under confirmRun 2 and not under 3", () => {
+    const two: CarProgressPolicy = { ...LIVE_CAR_PROGRESS_POLICY, confirmRun: 2 };
+    const three: CarProgressPolicy = { ...LIVE_CAR_PROGRESS_POLICY, confirmRun: 3 };
+
+    expect(confirmsCarProgress(true, false, INSIDE_BAND, 2, two)).toBe(true);
+    expect(confirmsCarProgress(true, false, INSIDE_BAND, 2, three)).toBe(false);
+    expect(confirmsCarProgress(true, false, INSIDE_BAND, 1, two)).toBe(false);
+  });
+
+  it("never confirms by a run under confirmRun 0, however long", () => {
+    const none: CarProgressPolicy = { ...LIVE_CAR_PROGRESS_POLICY, confirmRun: 0 };
+
+    expect(confirmsCarProgress(true, false, INSIDE_BAND, 0, none)).toBe(false);
+    expect(confirmsCarProgress(true, false, INSIDE_BAND, 100, none)).toBe(false);
+    expect(confirmsCarProgress(true, false, INSIDE_BAND, -100, none)).toBe(false);
   });
 
   it("takes a fraction a hair below zero as inside the band", () => {
@@ -1200,9 +1229,14 @@ describe("readCarLineProgress — the one per-car reading (#1682)", () => {
     }
   });
 
-  it("reads a fraction a hair below zero by the policy: no reading live, the line on a replay", () => {
-    expect(readCarLineProgress(7, -0.00004, NONE, IN_SPAN, LIVE_CAR_PROGRESS_POLICY)).toBeNull();
-    expect(readCarLineProgress(7, -0.00004, NONE, IN_SPAN, BOTH_WAYS_POLICY)!.progress).toBeCloseTo(6.99996, 10);
+  it("reads a fraction a hair below zero as the line under the live policy and the replay one, and -1 as no reading", () => {
+    for (const policy of [LIVE_CAR_PROGRESS_POLICY, BOTH_WAYS_POLICY]) {
+      expect(readCarLineProgress(7, -0.00004, NONE, IN_SPAN, policy)!.progress).toBeCloseTo(6.99996, 10);
+      expect(readCarLineProgress(7, -1, NONE, IN_SPAN, policy)).toBeNull();
+    }
+
+    // Positive control: the live >= 0 test before #1742 read the hair below zero as no reading.
+    expect(readCarLineProgress(7, -0.00004, NONE, IN_SPAN, OLD_LIVE_POLICY)).toBeNull();
   });
 
   it("takes a first reading as it stands: uncorrected, unconfirmed, no run", () => {
@@ -1210,6 +1244,7 @@ describe("readCarLineProgress — the one per-car reading (#1682)", () => {
       progress: 8,
       confirmed: false,
       run: 0,
+      beforeFirstCrossing: false,
     });
   });
 
@@ -1230,10 +1265,11 @@ describe("readCarLineProgress — the one per-car reading (#1682)", () => {
       progress: 8,
       confirmed: false,
       run: 0,
+      beforeFirstCrossing: false,
     });
     expect(
       readCarLineProgress(7, 1.0, confirmed, { inSpan: false, distinctSessionTime: true }, BOTH_WAYS_POLICY),
-    ).toEqual({ progress: 8, confirmed: false, run: 0 });
+    ).toEqual({ progress: 8, confirmed: false, run: 0, beforeFirstCrossing: false });
   });
 
   it("grows the run only at a distinct SessionTime, and confirms at the third continuing reading", () => {
@@ -1256,23 +1292,162 @@ describe("readCarLineProgress — the one per-car reading (#1682)", () => {
     expect(reads.map((r) => r.confirmed)).toEqual([false, false, false, false, false, true]);
   });
 
-  it("under the live policy keeps the band-exit rule: a run inside the band never confirms", () => {
-    let last: CarProgressMemory = NONE;
+  it("under the live policy confirms a run inside the band at its third continuing reading; under confirmRun 0 never", () => {
+    const run = (policy: CarProgressPolicy): boolean[] => {
+      let last: CarProgressMemory = NONE;
 
-    for (let k = 0; k < 10; k++) {
-      last = readCarLineProgress(6, 0.97 + k * 0.001, last, IN_SPAN, LIVE_CAR_PROGRESS_POLICY)!;
-    }
+      return Array.from({ length: 10 }, (_, k) => {
+        last = readCarLineProgress(6, 0.97 + k * 0.001, last, IN_SPAN, policy)!;
 
-    expect(last.confirmed).toBe(false);
+        return last.confirmed;
+      });
+    };
+
+    expect(run(LIVE_CAR_PROGRESS_POLICY).indexOf(true)).toBe(3);
+    // Positive control: the band-exit rule alone, the live policy before #1742.
+    expect(run(OLD_LIVE_POLICY)).toEqual(new Array(10).fill(false));
     expect(
-      readCarLineProgress(6, 0.5, { progress: 6.49, confirmed: false, run: 0 }, IN_SPAN, LIVE_CAR_PROGRESS_POLICY)!
-        .confirmed,
+      readCarLineProgress(6, 0.5, { progress: 6.49, confirmed: false, run: 0 }, IN_SPAN, OLD_LIVE_POLICY)!.confirmed,
     ).toBe(true);
   });
 
   it("starts the run again at a reading that does not continue the last", () => {
     const reading = readCarLineProgress(7, 0.5, { progress: 6.0, confirmed: true, run: 9 }, IN_SPAN, BOTH_WAYS_POLICY)!;
 
-    expect(reading).toEqual({ progress: 7.5, confirmed: false, run: 0 });
+    expect(reading).toEqual({ progress: 7.5, confirmed: false, run: 0, beforeFirstCrossing: false });
+  });
+});
+
+describe("LIVE_CAR_PROGRESS_POLICY (#1742)", () => {
+  it("is forward, confirmed by a run of three, with a fraction a hair below zero read as the line", () => {
+    expect(LIVE_CAR_PROGRESS_POLICY.span).toBe("forward");
+    expect(LIVE_CAR_PROGRESS_POLICY.confirmRun).toBe(3);
+    expect(LIVE_CAR_PROGRESS_POLICY.readLapFraction(-0.00004)).toBe(-0.00004);
+    expect(LIVE_CAR_PROGRESS_POLICY.readLapFraction(-1)).toBeNull();
+    expect(LIVE_CAR_PROGRESS_POLICY.readLapFraction(0.5)).toBe(0.5);
+  });
+
+  it("corrects a disagreeing crossing after a run that began inside the band; under confirmRun 0 the crossing stays", () => {
+    const cross = (policy: CarProgressPolicy): number => {
+      let last: CarProgressMemory = NONE;
+
+      for (const dist of [0.9994, 0.9995, 0.9996, 0.9997]) {
+        last = readCarLineProgress(6, dist, last, IN_SPAN, policy)!;
+      }
+
+      // The counter steps a tick before the fraction wraps.
+      return readCarLineProgress(7, 0.9998, last, IN_SPAN, policy)!.progress;
+    };
+
+    expect(cross(LIVE_CAR_PROGRESS_POLICY)).toBeCloseTo(6.9998, 10);
+    expect(cross({ ...LIVE_CAR_PROGRESS_POLICY, confirmRun: 0 })).toBeCloseTo(7.9998, 10);
+  });
+});
+
+describe("readCarLineProgress — a car before its first crossing (#1742)", () => {
+  const ON_TRACK = TrkLoc.OnTrack;
+
+  it("reads a car in the world with its counter at -1 as memory only: -1 + fraction, flagged beforeFirstCrossing", () => {
+    const reading = readCarLineProgress(-1, 0.9998, NONE, IN_SPAN, LIVE_CAR_PROGRESS_POLICY, ON_TRACK)!;
+
+    expect(reading.progress).toBeCloseTo(-0.0002, 10);
+    expect(reading.beforeFirstCrossing).toBe(true);
+    expect(reading.confirmed).toBe(false);
+  });
+
+  it("confirms such a memory by the same rules: a run inside the band, or a reading clear of it", () => {
+    let last: CarProgressMemory = NONE;
+
+    for (const dist of [0.999, 0.9992, 0.9994, 0.9996]) {
+      last = readCarLineProgress(-1, dist, last, IN_SPAN, LIVE_CAR_PROGRESS_POLICY, ON_TRACK)!;
+    }
+
+    expect(last.confirmed).toBe(true);
+
+    const clear = readCarLineProgress(
+      -1,
+      0.5,
+      { progress: -0.501, confirmed: false, run: 0 },
+      IN_SPAN,
+      LIVE_CAR_PROGRESS_POLICY,
+      ON_TRACK,
+    )!;
+
+    expect(clear.confirmed).toBe(true);
+  });
+
+  it("corrects the first crossing against it, the counter leading or lagging", () => {
+    const confirmed: CarProgressMemory = { progress: -0.0002, confirmed: true, run: 3 };
+    const leading = readCarLineProgress(0, 0.9999, confirmed, IN_SPAN, LIVE_CAR_PROGRESS_POLICY, ON_TRACK)!;
+    const lagging = readCarLineProgress(-1, 0.0001, confirmed, IN_SPAN, LIVE_CAR_PROGRESS_POLICY, ON_TRACK)!;
+
+    expect(leading.progress).toBeCloseTo(-0.0001, 10);
+    expect(leading.beforeFirstCrossing).toBe(false);
+    // The counter still reads -1, so the corrected reading is memory only.
+    expect(lagging.progress).toBeCloseTo(0.0001, 10);
+    expect(lagging.beforeFirstCrossing).toBe(true);
+  });
+
+  it("reads iRacing's out-of-world sentinel as no reading: -1 with a fraction of -1, or with a NotInWorld surface", () => {
+    expect(readCarLineProgress(-1, -1, NONE, IN_SPAN, LIVE_CAR_PROGRESS_POLICY, ON_TRACK)).toBeNull();
+    expect(readCarLineProgress(-1, 0.5, NONE, IN_SPAN, LIVE_CAR_PROGRESS_POLICY, TrkLoc.NotInWorld)).toBeNull();
+  });
+
+  it("keeps no memory without a surface to show the car in the world: none given, or not a whole number", () => {
+    for (const surface of [undefined, null, Number.NaN, 1.5, "1"]) {
+      expect(readCarLineProgress(-1, 0.5, NONE, IN_SPAN, LIVE_CAR_PROGRESS_POLICY, surface)).toBeNull();
+    }
+  });
+
+  it("reads no other negative lap count, whatever the surface", () => {
+    expect(readCarLineProgress(-2, 0.5, NONE, IN_SPAN, LIVE_CAR_PROGRESS_POLICY, ON_TRACK)).toBeNull();
+    expect(readCarLineProgress(-0.5, 0.5, NONE, IN_SPAN, LIVE_CAR_PROGRESS_POLICY, ON_TRACK)).toBeNull();
+  });
+
+  it("reads a counter of 0 or more as it always has, the surface unread", () => {
+    const reading = readCarLineProgress(3, 0.5, NONE, IN_SPAN, LIVE_CAR_PROGRESS_POLICY, TrkLoc.NotInWorld)!;
+
+    expect(reading.progress).toBe(3.5);
+    expect(reading.beforeFirstCrossing).toBe(false);
+  });
+});
+
+describe("plainCarProgress — the fallback on a tick the live step threw on (#1742)", () => {
+  const telemetry = {
+    CarIdxLapCompleted: [6, 7, -1, -1, 4, Number.NaN],
+    CarIdxLapDistPct: [0.9999, -0.00004, 0.9998, -1, -1, 0.5],
+    CarIdxTrackSurface: [
+      TrkLoc.OnTrack,
+      TrkLoc.OnTrack,
+      TrkLoc.OnTrack,
+      TrkLoc.NotInWorld,
+      TrkLoc.OnTrack,
+      TrkLoc.OnTrack,
+    ],
+  } as unknown as TelemetryData;
+
+  it("is the plain sum, uncorrected, with a fraction a hair below zero as the line", () => {
+    expect(plainCarProgress(telemetry, 0)).toBeCloseTo(6.9999, 10);
+    expect(plainCarProgress(telemetry, 1)).toBeCloseTo(6.99996, 10);
+  });
+
+  it("is null for a car before its first crossing, a car out of the world, a fraction of -1 and a non-finite value", () => {
+    expect(plainCarProgress(telemetry, 2)).toBeNull();
+    expect(plainCarProgress(telemetry, 3)).toBeNull();
+    expect(plainCarProgress(telemetry, 4)).toBeNull();
+    expect(plainCarProgress(telemetry, 5)).toBeNull();
+  });
+
+  it("is null past the arrays, for a negative index and for missing arrays", () => {
+    expect(plainCarProgress(telemetry, 6)).toBeNull();
+    expect(plainCarProgress(telemetry, -1)).toBeNull();
+    expect(plainCarProgress({ CarIdxLapDistPct: [0.5] } as unknown as TelemetryData, 0)).toBeNull();
+    expect(plainCarProgress({ CarIdxLapCompleted: [3] } as unknown as TelemetryData, 0)).toBeNull();
+  });
+
+  it("does not correct a disagreeing crossing: the counter leading reads a lap ahead", () => {
+    const crossing = { CarIdxLapCompleted: [7], CarIdxLapDistPct: [0.9999] } as unknown as TelemetryData;
+
+    expect(plainCarProgress(crossing, 0)).toBeCloseTo(7.9999, 10);
   });
 });
