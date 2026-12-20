@@ -27,7 +27,10 @@
  *
  * **Reporting.** A session is reported when it lasted at least two minutes
  * and, if live (not a replay), the player's car was on track at some sample.
- * Driven under a minute is `none`; a replay's is always `none`. A report
+ * Driven time is reported in minutes rounded up to a multiple of five
+ * (`usage-report`'s `drivenMinutesOf`): `none` under a minute, and always
+ * `none` for a replay. Beside the scheduled minutes the report carries the
+ * session's lap limit (`scheduledLapsOf`), `null` when it has none. A report
  * whose week is outside the window the endpoint takes today
  * (`usage-report`'s `sessionWeekWindow`, the one the queue drops by) is
  * `out-of-window`: neither tallied nor handed on, so a report is tallied
@@ -38,13 +41,15 @@ import type { SessionDescriptor, SessionKind } from "@iracedeck/event-bus";
 import type { ILogger } from "@iracedeck/logger";
 import { silentLogger } from "@iracedeck/logger";
 import {
-  bucketSeconds,
   CONTROL_CHARACTER_PATTERN,
-  type DrivenLength,
+  DRIVEN_NONE,
+  type DrivenMinutes,
+  drivenMinutesOf,
   type EventType,
   isInDateWindow,
   NO_SESSION,
   OTHER,
+  scheduledLapsOf,
   scheduledLengthKey,
   scheduledMinutesOf,
   type SessionLengthKey,
@@ -68,9 +73,6 @@ export const MAX_SAMPLE_GAP_MS = 5_000;
 
 /** A session present for less than this is not reported. */
 export const MIN_PRESENCE_MS = 2 * 60 * 1000;
-
-/** A session driven for less than this reports driven `none`. */
-export const MIN_DRIVEN_MS = 60 * 1000;
 
 /**
  * The wire's session kind of each catalog kind. One-way and exhaustive: a kind
@@ -164,11 +166,11 @@ export function uncontrolledForWire(value: string): string {
   return truncateUncontrolled(value.replace(CONTROL_CHARACTERS, ""));
 }
 
-/** The driven length of a closed session. */
-function drivenLengthOf(session: OpenSession): DrivenLength {
-  if (session.descriptor.kind === "replay" || session.drivenMs < MIN_DRIVEN_MS) return "none";
+/** The driven minutes of a closed session: a replay's are `none` whatever its time on track. */
+function drivenOf(session: OpenSession): DrivenMinutes {
+  if (session.descriptor.kind === "replay") return DRIVEN_NONE;
 
-  return bucketSeconds(session.drivenMs / 1000);
+  return drivenMinutesOf(session.drivenMs / 1000);
 }
 
 /**
@@ -189,7 +191,8 @@ export function finishSession(session: OpenSession, endedAt: number): SessionOut
     kind: wireKindOf(descriptor.kind),
     team: descriptor.team,
     scheduled: scheduledMinutesOf(descriptor),
-    driven: drivenLengthOf(session),
+    scheduledLaps: scheduledLapsOf(descriptor),
+    driven: drivenOf(session),
     track: {
       id: String(descriptor.track.trackId),
       name: uncontrolledForWire(descriptor.trackDisplayName),

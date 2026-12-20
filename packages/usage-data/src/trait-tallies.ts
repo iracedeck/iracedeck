@@ -10,8 +10,9 @@
  * - **Replays are not tallied.** A trait says how the user races; watching a
  *   replay says nothing about it.
  * - **Race length** counts races only (spec §5.5), each by the bucket of
- *   its scheduled minutes (`scheduledLengthOf`), or, for a race with no time limit (`laps-only`, `unlimited`), by
- *   its driven bucket, since a lap race's driven time is its length; a race
+ *   its scheduled minutes (`scheduledLengthOf`), or, for a race with no time
+ *   limit (`laps-only`, `unlimited`), by the bucket of its driven minutes
+ *   (`drivenBucketOf`), since a lap race's driven time is its length; a race
  *   with neither is not in the population. `lt20m` and `20-45m` are `sprint`,
  *   `45-90m` and `90m-3h` are `mid`, `3-6h` and `gt6h` are `endurance`.
  * - **Event mix** counts sessions whose event type is one of the trait's four
@@ -28,6 +29,7 @@
  */
 import {
   DateSchema,
+  drivenBucketOf,
   LENGTH_BUCKETS,
   type LengthBucket,
   scheduledLengthOf,
@@ -133,9 +135,9 @@ function raceLengthOf(report: SessionReportV1): keyof TraitDay["raceLength"] | n
 
   if (isBucket(scheduled)) return RACE_LENGTH_OF_BUCKET[scheduled];
 
-  if (isBucket(report.driven)) return RACE_LENGTH_OF_BUCKET[report.driven];
+  const driven = drivenBucketOf(report.driven);
 
-  return null;
+  return driven === null ? null : RACE_LENGTH_OF_BUCKET[driven];
 }
 
 /**
