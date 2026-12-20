@@ -103,6 +103,8 @@ const mockSessionType = vi.fn(() => "Race");
 // top-level `beforeEach` (`vi.clearAllMocks()` clears calls, not implementations).
 // Both are handed to the registration as its sim reads (#1378).
 const mockLatestTelemetry = vi.fn((): unknown => null);
+// The translator's pit-stall answer (#1742), which the missing-limiter gate asks.
+const mockPlayerInPitStall = vi.fn((): boolean | null => null);
 // The translator's answer to "is the player in the pit lane" (#1926), which
 // the position lines' pit-road check reads; none unless a case sets one.
 const mockPlayerInPitLane = vi.fn((): boolean | null => null);
@@ -595,6 +597,7 @@ beforeEach(() => {
   voiceMasterEnabled = true;
   mockSessionType.mockReturnValue("Race");
   mockLatestTelemetry.mockReturnValue(null);
+  mockPlayerInPitStall.mockReturnValue(null);
   mockPlayerInPitLane.mockReturnValue(null);
   bus = createMockBus();
   audio = createFakeAudio();
@@ -637,6 +640,7 @@ beforeEach(() => {
     getStandingStart: () => false,
     getLatestTelemetry: () => mockLatestTelemetry() as TelemetryData | null,
     getPlayerInPitLane: () => mockPlayerInPitLane(),
+    getPlayerInPitStall: () => mockPlayerInPitStall(),
     getDamageRepairNeeded: () => null,
     getTrafficRejoinAvailable: () => trafficRejoinAvailable,
   });
@@ -2740,12 +2744,13 @@ describe("pit-limiter / no-limiter family registration (issue #1051)", () => {
     // still off: the translator says nothing in the stall, and neither does
     // the gate (issue #1548).
     it("limiter-missing's gate refuses at the drain once the car is in its pit stall (issue #1548)", () => {
-      queueThenDrain(
-        "limiter.missing",
-        STILL_MISSING_ON_PIT_ROAD,
-        { ...STILL_MISSING_ON_PIT_ROAD, PlayerCarInPitStall: true },
-        LIMITER_MISSING_DELAY_MS,
-      );
+      occupyVoiceBus();
+      mockLatestTelemetry.mockReturnValue(STILL_MISSING_ON_PIT_ROAD);
+      bus.publishEvent("limiter.missing", {} as never, STILL_MISSING_ON_PIT_ROAD);
+      vi.advanceTimersByTime(LIMITER_MISSING_DELAY_MS);
+      // The translator's answer, not a telemetry field (#1742).
+      mockPlayerInPitStall.mockReturnValue(true);
+      flush(audio);
 
       expectQueuedThenDrained("pit-crew.limiter-missing");
       expect(voiceClipsPlayed()).toContain(OCCUPIER_CLIP);
@@ -3173,6 +3178,7 @@ describe("resolvePitCrewDeps (issue #1378)", () => {
     expect(resolved.getDamageRepairNeeded()).toBeNull();
     expect(resolved.getPlayerFinalLapStarted()).toBeNull();
     expect(resolved.getPlayerInPitLane()).toBeNull();
+    expect(resolved.getPlayerInPitStall()).toBeNull();
     expect(resolved.getSpotterTrackDirection()).toBe("neutral");
     // The rejoin warnings are a development flag (#1113): off unless wired on.
     expect(resolved.getTrafficRejoinAvailable()).toBe(false);
