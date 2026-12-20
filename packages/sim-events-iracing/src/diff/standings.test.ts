@@ -2,9 +2,9 @@ import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import { describe, expect, it } from "vitest";
 
 import {
+  carProgressThisTick,
   classScreenMiss,
   isClassId,
-  lapProgress,
   playerClassPosition,
   playerLiveStanding,
   type PlayerStanding,
@@ -82,26 +82,51 @@ describe("standingPosition", () => {
   });
 });
 
-describe("lapProgress", () => {
-  it("is CarIdxLapCompleted + CarIdxLapDistPct", () => {
-    expect(lapProgress(tel(makeField()), 2)).toBeCloseTo(10.7);
+describe("carProgressThisTick", () => {
+  describe("without readings: the plain sum (the fallback)", () => {
+    it("is CarIdxLapCompleted + CarIdxLapDistPct", () => {
+      expect(carProgressThisTick(tel(makeField()), 2)).toBeCloseTo(10.7);
+      expect(carProgressThisTick(tel(makeField()), 2, null)).toBeCloseTo(10.7);
+    });
+
+    it("reads a car on its first lap at the line as 0, not as missing", () => {
+      expect(carProgressThisTick(tel({ CarIdxLapCompleted: [0], CarIdxLapDistPct: [0] }), 0)).toBe(0);
+    });
+
+    it("takes a fraction a hair below zero as the line (#1742, decision 6)", () => {
+      expect(carProgressThisTick(tel({ CarIdxLapCompleted: [7], CarIdxLapDistPct: [-0.00004] }), 0)).toBeCloseTo(
+        6.99996,
+      );
+    });
+
+    it.each([
+      { name: "no CarIdxLapCompleted array", field: { CarIdxLapDistPct: [0.5] } },
+      { name: "no CarIdxLapDistPct array", field: { CarIdxLapCompleted: [10] } },
+      { name: "a missing CarIdxLapCompleted entry", field: { CarIdxLapCompleted: [], CarIdxLapDistPct: [0.5] } },
+      { name: "a missing CarIdxLapDistPct entry", field: { CarIdxLapCompleted: [10], CarIdxLapDistPct: [] } },
+      { name: "a negative CarIdxLapCompleted", field: { CarIdxLapCompleted: [-1], CarIdxLapDistPct: [0.5] } },
+      { name: "the out-of-world -1 fraction", field: { CarIdxLapCompleted: [10], CarIdxLapDistPct: [-1] } },
+      { name: "a NaN CarIdxLapCompleted", field: { CarIdxLapCompleted: [NaN], CarIdxLapDistPct: [0.5] } },
+      { name: "a NaN CarIdxLapDistPct", field: { CarIdxLapCompleted: [10], CarIdxLapDistPct: [NaN] } },
+    ])("is null for $name", ({ field }) => {
+      expect(carProgressThisTick(tel(field), 0)).toBeNull();
+    });
   });
 
-  it("reads a car on its first lap at the line as 0, not as missing", () => {
-    expect(lapProgress(tel({ CarIdxLapCompleted: [0], CarIdxLapDistPct: [0] }), 0)).toBe(0);
-  });
+  describe("with readings: the car's reading, whatever the arrays say", () => {
+    it("is the reading, not the plain sum", () => {
+      // The plain sum reads 10.7; the line step read the car at 9.7.
+      expect(carProgressThisTick(tel(makeField()), 2, [10.5, 10.9, 9.7, 10.4, 10.2])).toBe(9.7);
+    });
 
-  it.each([
-    { name: "no CarIdxLapCompleted array", field: { CarIdxLapDistPct: [0.5] } },
-    { name: "no CarIdxLapDistPct array", field: { CarIdxLapCompleted: [10] } },
-    { name: "a missing CarIdxLapCompleted entry", field: { CarIdxLapCompleted: [], CarIdxLapDistPct: [0.5] } },
-    { name: "a missing CarIdxLapDistPct entry", field: { CarIdxLapCompleted: [10], CarIdxLapDistPct: [] } },
-    { name: "a negative CarIdxLapCompleted", field: { CarIdxLapCompleted: [-1], CarIdxLapDistPct: [0.5] } },
-    { name: "a negative CarIdxLapDistPct", field: { CarIdxLapCompleted: [10], CarIdxLapDistPct: [-1] } },
-    { name: "a NaN CarIdxLapCompleted", field: { CarIdxLapCompleted: [NaN], CarIdxLapDistPct: [0.5] } },
-    { name: "a NaN CarIdxLapDistPct", field: { CarIdxLapCompleted: [10], CarIdxLapDistPct: [NaN] } },
-  ])("is null for $name", ({ field }) => {
-    expect(lapProgress(tel(field), 0)).toBeNull();
+    it("is null for a car with no reading this tick, though its arrays look valid", () => {
+      expect(carProgressThisTick(tel(makeField()), 2, [10.5, 10.9, null, 10.4, 10.2])).toBeNull();
+    });
+
+    it("is null for an index past the readings and for a non-finite reading", () => {
+      expect(carProgressThisTick(tel(makeField()), 4, [10.5, 10.9])).toBeNull();
+      expect(carProgressThisTick(tel(makeField()), 0, [NaN])).toBeNull();
+    });
   });
 });
 
@@ -321,6 +346,48 @@ describe("resolveStanding", () => {
 
   it.each(cases)("$name", ({ field, carIdx, multi, positions, want }) => {
     expect(standing(field, carIdx, multi, positions)).toEqual(want);
+  });
+
+  describe("the tick's line readings (#1742, decisions 2 and 7)", () => {
+    // The player is just short of the line at 6.995. Car 3 is 0.0049 lap
+    // ahead of them at 6.9999, on a tick its counter steps before its
+    // fraction wraps: the arrays read lap 7 at 0.9999, a plain sum of 7.9999.
+    const atTheLine = (): Field => ({
+      CarIdxClass: ONE_CLASS.slice(),
+      CarIdxLapCompleted: [6, 10, 10, 7, 10],
+      CarIdxLapDistPct: [0.995, 0.9, 0.7, 0.9999, 0.2],
+    });
+    const readings = [6.995, 10.9, 10.7, 6.9999, 10.2];
+
+    it("places a car whose counter leads at the line on the player's lap", () => {
+      const player = resolvePlayerStanding(tel(atTheLine()), POSITIONS, PLAYER, false, readings);
+
+      expect(resolveStanding(tel(atTheLine()), POSITIONS, player, PLAYER, 3, false, readings)).toEqual({
+        reason: null,
+        carPos: 4,
+        playerPos: 3,
+        placesAhead: -1,
+      });
+    });
+
+    it("positive control: the plain sum reads the same car a lap apart", () => {
+      expect(standing(atTheLine(), 3, false)).toEqual({ reason: "different-lap", carPos: 4, playerPos: 3 });
+    });
+
+    it("the player's progress is their reading", () => {
+      expect(resolvePlayerStanding(tel(makeField()), POSITIONS, PLAYER, false, [9.25])).toEqual({
+        pos: 3,
+        progress: 9.25,
+      });
+    });
+
+    it("a car with no reading this tick is car-progress-unreadable, though its arrays look valid", () => {
+      const player = resolvePlayerStanding(tel(makeField()), POSITIONS, PLAYER, false, [10.5, 10.9, 10.7, null, 10.2]);
+
+      expect(
+        resolveStanding(tel(makeField()), POSITIONS, player, PLAYER, 3, false, [10.5, 10.9, 10.7, null, 10.2]),
+      ).toEqual({ reason: "car-progress-unreadable", carPos: 4, playerPos: 3 });
+    });
   });
 
   it("reads the player only through the standing it is handed", () => {

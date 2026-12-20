@@ -23,13 +23,15 @@
  */
 import { classPositionFromOrder, type TelemetryData } from "@iracedeck/iracing-sdk";
 
+import { plainCarProgress } from "./car-progress.js";
 import type { StartGridView } from "./start-grid.js";
 
 /**
  * Lap-progress scores at least this far apart are on different laps.
  *
  * The test is on the lap-progress score (`CarIdxLapCompleted +
- * CarIdxLapDistPct`), not on raw `CarIdxLap` equality: around the S/F line a
+ * CarIdxLapDistPct`, as the tick's line reading, {@link carProgressThisTick}),
+ * not on raw `CarIdxLap` equality: around the S/F line a
  * car just across it and one just short of it read different lap numbers
  * while being metres apart, and the score form is what the position machinery
  * ranks by. A pair straddling the line (`4 + 0.98` against `5 + 0.01`) is
@@ -56,22 +58,42 @@ export function standingPosition(
 }
 
 /**
- * A car's lap-progress score, `CarIdxLapCompleted + CarIdxLapDistPct`.
- *
- * @returns The score, or `null` when either reading is missing, negative or
- * not finite — never a `0` stand-in, which could misread a lapped car as on
- * the same lap, and never a `NaN`, against which every lap comparison is false
- * and a car would read as on the same lap
+ * The live line-progress step's per-car readings for one tick (#1742,
+ * decision 1): each car's race progress, `CarIdxLapCompleted +
+ * CarIdxLapDistPct` corrected at the start/finish line (`readCarProgress`),
+ * or `null` for a car with no reading. Indexed by carIdx; an index past the
+ * end reads no reading too.
  */
-export function lapProgress(telemetry: TelemetryData, carIdx: number): number | null {
-  const lc = telemetry.CarIdxLapCompleted?.[carIdx];
-  const dp = telemetry.CarIdxLapDistPct?.[carIdx];
+export type ProgressReadings = readonly (number | null)[];
 
-  if (typeof lc !== "number" || typeof dp !== "number" || !Number.isFinite(lc) || !Number.isFinite(dp)) return null;
+/**
+ * A car's race progress this tick: the ONE way every live reader of race
+ * progress takes it (#1742, decision 2) — the freeze and the ranking
+ * (`race-finish.ts`), the same-lap test here, and the in-world screens of
+ * opponent-pit and opponent-flags.
+ *
+ * With the tick's readings ({@link ProgressReadings}) it is the car's reading,
+ * so every reader shares the line scale. Without them (`null` or omitted: a
+ * tick the live step threw on, or a caller not yet handed them) it is the
+ * plain sum through the same core with no memory (`plainCarProgress`), the
+ * spec's fallback, which keeps today's scale.
+ *
+ * @returns The progress, or `null` when the car has no reading this tick — a
+ * car out of the world (iRacing's `-1`), one before its first crossing, a
+ * missing or non-finite entry — never a `0` stand-in, which could misread a
+ * lapped car as on the same lap, and never a `NaN`, against which every lap
+ * comparison is false
+ */
+export function carProgressThisTick(
+  telemetry: TelemetryData,
+  carIdx: number,
+  readings?: ProgressReadings | null,
+): number | null {
+  if (readings === null || readings === undefined) return plainCarProgress(telemetry, carIdx);
 
-  if (lc < 0 || dp < 0) return null;
+  const reading = readings[carIdx];
 
-  return lc + dp;
+  return typeof reading === "number" && Number.isFinite(reading) ? reading : null;
 }
 
 /**
@@ -81,23 +103,26 @@ export function lapProgress(telemetry: TelemetryData, carIdx: number): number | 
 export type PlayerStanding = {
   /** The player's position from {@link standingPosition}; `0` when unresolved. */
   pos: number;
-  /** The player's {@link lapProgress}; `null` when unreadable. */
+  /** The player's race progress ({@link carProgressThisTick}); `null` when unreadable. */
   progress: number | null;
 };
 
 /**
  * Resolve the player's {@link PlayerStanding} from this tick's telemetry and
  * canonical order.
+ *
+ * @param readings - The tick's line-progress readings ({@link ProgressReadings}); `null` or omitted = the plain sum ({@link carProgressThisTick})
  */
 export function resolvePlayerStanding(
   telemetry: TelemetryData,
   positions: readonly number[],
   playerCarIdx: number,
   isMultiClass: boolean,
+  readings?: ProgressReadings | null,
 ): PlayerStanding {
   return {
     pos: standingPosition(positions, telemetry.CarIdxClass, playerCarIdx, isMultiClass),
-    progress: lapProgress(telemetry, playerCarIdx),
+    progress: carProgressThisTick(telemetry, playerCarIdx, readings),
   };
 }
 
@@ -169,11 +194,19 @@ export type Standing =
  *    `player-progress-unreadable` — nothing is known about the lap then.
  * 4. **Car progress.** An unreadable car lap progress is
  *    `car-progress-unreadable`. Both callers screen the car's in-world state
- *    first, so they never reach it; a pure function does not assume that.
+ *    first (a reading this tick, the same {@link carProgressThisTick}), so
+ *    they never reach it; a pure function does not assume that.
  * 5. **Same lap.** Lap-progress scores {@link SAME_LAP_SPAN} or more apart
  *    are `different-lap`.
  *
+ * Both progresses are the tick's line readings when the caller hands them in
+ * (#1742, decisions 2 and 7), so a car whose counter and fraction disagree for
+ * a tick at the line is not `different-lap` for that tick, and the same-lap
+ * test reads the scale the race gap reads. The player's standing must come
+ * from the same readings ({@link resolvePlayerStanding}).
+ *
  * @param player - The player's standing this tick, from {@link resolvePlayerStanding}
+ * @param readings - The tick's line-progress readings ({@link ProgressReadings}); `null` or omitted = the plain sum ({@link carProgressThisTick})
  */
 export function resolveStanding(
   telemetry: TelemetryData,
@@ -182,6 +215,7 @@ export function resolveStanding(
   playerCarIdx: number,
   carIdx: number,
   isMultiClass: boolean,
+  readings?: ProgressReadings | null,
 ): Standing {
   const carClasses = telemetry.CarIdxClass;
   const classMiss = classScreenMiss(carClasses, playerCarIdx, carIdx, isMultiClass);
@@ -195,7 +229,7 @@ export function resolveStanding(
 
   if (player.progress === null) return { reason: "player-progress-unreadable", carPos, playerPos };
 
-  const carProgress = lapProgress(telemetry, carIdx);
+  const carProgress = carProgressThisTick(telemetry, carIdx, readings);
 
   if (carProgress === null) return { reason: "car-progress-unreadable", carPos, playerPos };
 
