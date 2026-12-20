@@ -1249,3 +1249,49 @@ describe("CodeRabbit CLI round 2", () => {
     expect(f.effects.slice(before).at(-1)).toEqual({ type: "reload" });
   });
 });
+
+describe("CodeRabbit CLI round 4", () => {
+  it("drops this page's unkept answer once another tab replaced it, even if storage is emptied again", () => {
+    const f = fixture({ failWrite: true });
+
+    f.controller.start();
+    f.controller.decline();
+    f.storage.set(CONSENT_STORAGE_KEY, stored("declined"));
+    f.controller.recheck();
+    f.storage.delete(CONSENT_STORAGE_KEY);
+
+    const before = f.effects.length;
+
+    f.controller.recheck();
+
+    expect(f.effects.slice(before)).toEqual([...cookieDeletions("iracedeck.com"), { type: "show", focus: false }]);
+  });
+
+  it("asks again, with GA still off, when a withdrawal storage could not keep loses its stored Accept", () => {
+    const f = fixture({ stored: stored("accepted"), failWrite: true, failRemove: true });
+
+    f.controller.start();
+    f.controller.decline();
+    f.storage.delete(CONSENT_STORAGE_KEY);
+
+    const before = f.effects.length;
+
+    f.controller.recheck();
+
+    expect(f.effects.slice(before)).toEqual([{ type: "show", focus: false }]);
+    expect(f.win[GA_DISABLE_FLAG]).toBe(true);
+  });
+
+  it("keeps a withdrawal storage could not keep quiet while storage still holds the Accept", () => {
+    const f = fixture({ stored: stored("accepted"), failWrite: true, failRemove: true });
+
+    f.controller.start();
+    f.controller.decline();
+
+    const before = f.effects.length;
+
+    f.controller.recheck();
+
+    expect(f.effects.slice(before)).toEqual([]);
+  });
+});

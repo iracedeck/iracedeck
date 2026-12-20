@@ -309,7 +309,12 @@ export function createAnalyticsConsent(env: ConsentEnvironment): AnalyticsConsen
   function heldPageAnswer(): ConsentChoice | null {
     if (pageAnswer === null) return null;
 
-    if (readRaw() !== pageAnswer.basis) return null;
+    if (readRaw() !== pageAnswer.basis) {
+      // A later answer replaced it for good, even if storage later returns to what it held.
+      pageAnswer = null;
+
+      return null;
+    }
 
     if (env.now().getTime() - pageAnswer.at >= CONSENT_LIFETIME_MS) return null;
 
@@ -455,7 +460,14 @@ export function createAnalyticsConsent(env: ConsentEnvironment): AnalyticsConsen
 
       if (enabled) {
         // Already off, or still allowed: an Accept stored, or one this page made that storage could not keep.
-        if (disabledInPlace || accepted) return;
+        if (disabledInPlace) {
+          // GA stays off; if the answer this page could not store is gone too, ask again.
+          if (held === null && state.kind !== "valid" && !bannerOpen) showBanner(false);
+
+          return;
+        }
+
+        if (accepted) return;
 
         // Decision 8's order, without storing: the answer is already the one in storage.
         win[GA_DISABLE_FLAG] = true;
