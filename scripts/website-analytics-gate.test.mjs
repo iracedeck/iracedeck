@@ -38,31 +38,60 @@ const isBinary = (buffer) => buffer.subarray(0, 8000).includes(0);
  * `node_modules`, `dist` and the generated artifacts out without a list here.
  */
 function gatedSources() {
-  return execFileSync(
-    "git",
-    [
-      "ls-files",
-      "--cached",
-      "--others",
-      "--exclude-standard",
-      "--",
-      ASTRO_CONFIG,
-      "packages/website/src",
-      "packages/website/public",
-    ],
-    { cwd: repoRoot, encoding: "utf8" },
-  )
-    .split("\n")
-    .filter((file) => file !== "" && existsSync(path.join(repoRoot, file)))
-    .map((file) => ({ file, buffer: readFileSync(path.join(repoRoot, file)) }))
-    .filter(({ buffer }) => !isBinary(buffer))
-    .map(({ file, buffer }) => ({ file, text: buffer.toString("utf8") }));
+  return (
+    execFileSync(
+      "git",
+      [
+        "ls-files",
+        "-z",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "--",
+        ASTRO_CONFIG,
+        "packages/website/src",
+        "packages/website/public",
+      ],
+      { cwd: repoRoot, encoding: "utf8" },
+    )
+      // NUL-separated (`-z`): git prints every path raw, never quoted, so a name with a non-ASCII byte is read too.
+      .split("\0")
+      .filter((file) => file !== "" && existsSync(path.join(repoRoot, file)))
+      .map((file) => ({ file, buffer: readFileSync(path.join(repoRoot, file)) }))
+      .filter(({ buffer }) => !isBinary(buffer))
+      .map(({ file, buffer }) => ({ file, text: buffer.toString("utf8") }))
+  );
 }
 
 /** Every Google Analytics mention in `sources`, by file, outside the consent module. */
 function offenders(sources) {
   return sources.flatMap(({ file, text }) =>
     file === CONSENT_MODULE ? [] : [...text.matchAll(GA_PATTERN)].map((match) => `${file}: ${match[0]}`),
+  );
+}
+
+const FRAGMENT_ID = ANALYTICS_CHOICE_HASH.slice(1);
+
+/** A heading's slug the way Starlight's slugger makes it: lower case, punctuation dropped, spaces to hyphens. */
+const headingSlug = (text) =>
+  text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s-]/gu, "")
+    .trim()
+    .replace(/\s+/g, "-");
+
+/** An `id` or `name` attribute set to the fragment, quoted, unquoted or as a JSX expression. */
+const FRAGMENT_ATTRIBUTE = new RegExp(`\\b(?:id|name)\\s*=\\s*\\{?\\s*["'\`]?${FRAGMENT_ID}(?![\\w-])`, "i");
+
+/** Every line in `sources` whose heading or element would take the Analytics choice fragment. */
+function fragmentTakers(sources) {
+  return sources.flatMap(({ file, text }) =>
+    text.split(/\r?\n/).flatMap((line, index) => {
+      const heading = /^#{1,6}\s+(.*)$/.exec(line);
+      const taken = (heading && headingSlug(heading[1]) === FRAGMENT_ID) || FRAGMENT_ATTRIBUTE.test(line);
+
+      return taken ? [`${file}:${index + 1}`] : [];
+    }),
   );
 }
 
@@ -134,17 +163,24 @@ describe("website analytics gate", () => {
   });
 
   it("has no heading or element that would take the Analytics choice fragment", () => {
-    const id = ANALYTICS_CHOICE_HASH.slice(1);
-    const taken = sources.flatMap(({ file, text }) =>
-      text
-        .split(/\r?\n/)
-        .flatMap((line, index) =>
-          /^#{1,6}\s+analytics[\s-]+choice\s*$/i.test(line) || new RegExp(`id=["']${id}["']`).test(line)
-            ? [`${file}:${index + 1}`]
-            : [],
-        ),
-    );
+    expect(fragmentTakers(sources)).toEqual([]);
+  });
 
-    expect(taken).toEqual([]);
+  it("catches a planted heading or anchor that would take the fragment, however it is written", () => {
+    const planted = [
+      "## Analytics choice",
+      "### Analytics choice?",
+      "## Analytics: choice",
+      '<h2 id="analytics-choice">',
+      "<a name='analytics-choice'>",
+      "<div id=analytics-choice>",
+      '<div id={"analytics-choice"}>',
+    ].map((text, index) => ({ file: `planted-${index}.md`, text }));
+    const unrelated = [
+      { file: "fine.md", text: '## Analytics choices\n[link](#analytics-choice)\nid="analytics-choice-x"' },
+    ];
+
+    expect(fragmentTakers(planted)).toEqual(planted.map(({ file }) => `${file}:1`));
+    expect(fragmentTakers(unrelated)).toEqual([]);
   });
 });
