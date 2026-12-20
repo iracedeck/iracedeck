@@ -62,6 +62,7 @@ import {
   statusBarSplit,
   type ToggleState,
 } from "../../icons/status-bar.js";
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 
 // Re-export the shared audio-volume / audio-toggles helpers that the Pit Crew
 // test suite imports from this module by path (back-compat after the #590 and
@@ -513,10 +514,14 @@ export class PitCrew extends SimIRacingAction<PitCrewSettings> {
     return false;
   }
 
+  private parseSettings(settings: unknown): PitCrewSettings {
+    return parseKeepingValidFields(Settings, settings, debugDroppedFields(this.logger));
+  }
+
   override async onWillAppear(ev: IDeckWillAppearEvent<PitCrewSettings>): Promise<void> {
     await super.onWillAppear(ev);
 
-    const settings = Settings.parse(ev.payload.settings);
+    const settings = this.parseSettings(ev.payload.settings);
     const contextId = ev.action.id;
 
     this.settingsCache.set(contextId, settings);
@@ -583,7 +588,7 @@ export class PitCrew extends SimIRacingAction<PitCrewSettings> {
   override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<PitCrewSettings>): Promise<void> {
     await super.onDidReceiveSettings(ev);
 
-    const settings = Settings.parse(ev.payload.settings);
+    const settings = this.parseSettings(ev.payload.settings);
     const contextId = ev.action.id;
 
     this.settingsCache.set(contextId, settings);
@@ -598,7 +603,7 @@ export class PitCrew extends SimIRacingAction<PitCrewSettings> {
    * every other press toggles once on key-down.
    */
   keyPressShape(ev: IDeckKeyDownEvent<PitCrewSettings>): PressShape {
-    const settings = Settings.parse(ev.payload.settings);
+    const settings = this.parseSettings(ev.payload.settings);
 
     if (settings.mode === "radar-volume") return { kind: "none" };
 
@@ -610,7 +615,7 @@ export class PitCrew extends SimIRacingAction<PitCrewSettings> {
   }
 
   override async onKeyDown(ev: IDeckKeyDownEvent<PitCrewSettings>): Promise<void> {
-    const settings = Settings.parse(ev.payload.settings);
+    const settings = this.parseSettings(ev.payload.settings);
 
     switch (settings.mode) {
       case "race-engineer":
@@ -654,7 +659,7 @@ export class PitCrew extends SimIRacingAction<PitCrewSettings> {
 
     if (press === undefined) return;
 
-    const settings = Settings.parse(ev.payload.settings);
+    const settings = this.parseSettings(ev.payload.settings);
 
     if (settings.mode !== "corner-names") return;
 
