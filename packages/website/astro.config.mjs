@@ -73,7 +73,9 @@ export default defineConfig({
         light: "./src/assets/logo-light.png",
         replacesTitle: true,
       },
-      customCss: ["./src/styles/custom.css"],
+      // Exo is served from the site's own build, never from Google's font hosts:
+      // nothing may reach a Google host before the visitor's Accept (#1884).
+      customCss: ["@fontsource-variable/exo", "./src/styles/custom.css"],
       // Starlight's footer plus a Privacy link on every page (#1814).
       components: {
         Footer: "./src/components/Footer.astro",

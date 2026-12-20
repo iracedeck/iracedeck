@@ -1687,6 +1687,9 @@ importers:
       '@astrojs/starlight':
         specifier: 0.43.2
         version: 0.43.2(astro@7.4.13(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@7.2.0)(typescript@6.0.3)
+      '@fontsource-variable/exo':
+        specifier: 5.3.1
+        version: 5.3.1
       astro:
         specifier: 7.4.13
         version: 7.4.13(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.0)(tsx@4.23.15)(yaml@2.9.1)
@@ -2544,6 +2547,9 @@ packages:
   '@firebase/util@1.15.3':
     resolution: {integrity: sha512-c/z/gaIlaaLZEuGbE6sLUuJ61tskg1JghvhcNQzW948ASBinbVBBRnZTC4b4yt4LaEtJQkYlyzqLHcutFwEIvA==}
     engines: {node: '>=20.0.0'}
+
+  '@fontsource-variable/exo@5.3.1':
+    resolution: {integrity: sha512-Hh+m779rvfmELwu3NHTgi3rC6L62VVt4f5Xjd8UtFF2ck95cowmHFrTqG+2a0/vbiGwS6vtJKwrHBuvfaHwBwg==}
 
   '@google-cloud/bigquery-storage-api@0.5.0':
     resolution: {integrity: sha512-fN5uZpF13J61ukset7xhaHUweADtqTir5vI9KBq0CnRqirkEnKIvZxn34hoeO2NeP+rk8Ro2SeMVySJ6i16LuA==}
@@ -9676,6 +9682,8 @@ snapshots:
   '@firebase/util@1.15.3':
     dependencies:
       tslib: 2.9.1
+
+  '@fontsource-variable/exo@5.3.1': {}
 
   '@google-cloud/bigquery-storage-api@0.5.0(supports-color@7.2.0)':
     dependencies:

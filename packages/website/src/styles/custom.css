@@ -1,7 +1,6 @@
-@import url("https://fonts.googleapis.com/css2?family=Exo:wght@400;500;600;700&display=swap");
-
 :root {
-  --sl-font: "Exo", system-ui, sans-serif;
+  /* Self-hosted through @fontsource-variable/exo in astro.config.mjs (#1884). */
+  --sl-font: "Exo Variable", system-ui, sans-serif;
   --sl-color-accent: #ce2128;
 }
 
