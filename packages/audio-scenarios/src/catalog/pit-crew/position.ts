@@ -625,8 +625,9 @@ export function buildPositionContract(
 //
 // The translator publishes `position.pitStopSettled` once per stop the car
 // drove into its stall, about ten seconds after the car rejoined the circuit
-// at the blend line, with the positions before the pit lane and now, for a
-// loss, a gain or no change alike (spec 2026-11-22, decision 7). This line
+// at the blend line, with the positions before the pit lane and now and the
+// places lost, counted car by car, for a loss, a gain or no change alike
+// (spec 2026-11-22, decisions 5a and 7). This line
 // speaks the loss only: "We lost positions during the pit. We're currently
 // P8." The translator holds the overtake diff for the whole stop window, so
 // no other line describes a place that changed hands in it (decision 6), and
@@ -636,21 +637,22 @@ export function buildPositionContract(
 type PitStopSettled = SimEventOf<"position.pitStopSettled">["data"];
 
 /**
- * The places the stop cost, in the payload's own projection: class positions
- * when `isMultiClass`, overall otherwise — the projection the readout's
- * number speaks in (`selectLivePosition`). Positive for a loss, zero for no
- * change, negative for a gain. `null` when either position in that projection
- * is missing or not a real position (a multi-class payload with no class
- * fields), so the line stays silent rather than guess.
+ * The places the stop cost: the payload's `placesLost`, the translator's
+ * car-by-car count (decision 5a), already in the player's class in a
+ * multi-class race. Never the difference of the two positions, which a car
+ * that joined, left or was left out moves without counting. Positive for a
+ * loss, zero for no change, negative for a gain. `null` when the count is not
+ * a whole number, or when the settled position in the projection the
+ * readout's number speaks in (`selectLivePosition`: class when
+ * `isMultiClass`, overall otherwise) is missing or not a real position, so
+ * the line stays silent rather than guess.
  */
 export function placesLostInPitStop(data: PitStopSettled): number | null {
-  const useClass = data.isMultiClass === true;
-  const before = useClass ? data.previousClassPosition : data.previousPosition;
-  const after = useClass ? data.classPosition : data.position;
+  const settled = data.isMultiClass === true ? data.classPosition : data.position;
 
-  if (typeof before !== "number" || typeof after !== "number" || before <= 0 || after <= 0) return null;
+  if (typeof settled !== "number" || settled <= 0) return null;
 
-  return after - before;
+  return typeof data.placesLost === "number" && Number.isInteger(data.placesLost) ? data.placesLost : null;
 }
 
 /** The keys of the `position.pitStopLoss` case. */
@@ -707,7 +709,7 @@ export const POSITION_PIT_STOP_LOST_ID = "pit-crew.position-pit-stop-lost";
  * Build the places-lost-in-a-pit-stop line (issue #1756, spec decision 8).
  *
  * **Trigger.** `position.pitStopSettled`, admitted when the stop lost at
- * least one place in the payload's own projection ({@link placesLostInPitStop}),
+ * least one place by the payload's car-by-car count ({@link placesLostInPitStop}),
  * the race is not finished for the player, the player is in the car and off
  * pit road (#1722), and no full-course caution is out. A gain or no change is
  * silent: the event carries facts, this line is the one policy on them.
@@ -748,7 +750,7 @@ export function buildPositionPitStopLostContract(deps: PositionPitStopLostDeps =
 
         const lost = placesLostInPitStop(ev.data as PitStopSettled);
 
-        // A loss, with both positions known in the payload's projection.
+        // A loss by the car-by-car count, with the settled position known.
         if (lost === null || lost < 1) return false;
 
         // No position line once the race is over for the player.

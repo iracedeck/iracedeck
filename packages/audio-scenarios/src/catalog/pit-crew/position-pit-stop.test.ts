@@ -13,9 +13,10 @@
  * contract register it alone (`setUp`).
  *
  * Coverage (the spec's "Unit, audio" list):
- *   - one place and three places lost, singular and plural, in the overall and
- *     the class projection
- *   - silent on no change, on a gain and on positions it cannot read
+ *   - one place and three places lost by the payload's car-by-car count
+ *     (`placesLost`, decision 5a), singular and plural, in the overall and
+ *     the class projection, whatever the two positions differ by
+ *   - silent on no change, on a gain and with no settled position to say
  *   - refused on pit road, out of the car, under a caution and after the
  *     race finished — at the event and, for a fire waiting in the queue, at
  *     speak time
@@ -283,30 +284,50 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("placesLostInPitStop — the payload's own projection", () => {
-  it("counts overall places in a single-class race", () => {
+describe("placesLostInPitStop — the payload's car-by-car count (decision 5a)", () => {
+  it("reads placesLost: a loss, no change and a gain", () => {
     expect(placesLostInPitStop({ placesLost: 3, previousPosition: 5, position: 8 })).toBe(3);
     expect(placesLostInPitStop({ placesLost: 0, previousPosition: 5, position: 5 })).toBe(0);
     expect(placesLostInPitStop({ placesLost: -1, previousPosition: 6, position: 5 })).toBe(-1);
   });
 
-  it("counts class places in a multi-class race, whatever the overall order did", () => {
+  it("never subtracts the positions: a car that joined, left or was left out moves them without counting", () => {
+    // Three places down by the positions, one car by car.
+    expect(placesLostInPitStop({ placesLost: 1, previousPosition: 5, position: 8 })).toBe(1);
+    // Two places down by the positions, none car by car.
+    expect(placesLostInPitStop({ placesLost: 0, previousPosition: 5, position: 7 })).toBe(0);
+    // Up a place by the positions, yet two cars passed.
+    expect(placesLostInPitStop({ placesLost: 2, previousPosition: 6, position: 5 })).toBe(2);
+  });
+
+  it("reads the count in a multi-class race as the translator gave it, whatever either order did", () => {
     expect(
       placesLostInPitStop({
         placesLost: 1,
         previousPosition: 10,
         position: 14,
         previousClassPosition: 3,
-        classPosition: 4,
+        classPosition: 6,
         isMultiClass: true,
       }),
     ).toBe(1);
   });
 
-  it("is null when a position in that projection is missing or not a real position", () => {
-    expect(placesLostInPitStop({ placesLost: 0, previousPosition: 5, position: 8, isMultiClass: true })).toBeNull();
-    expect(placesLostInPitStop({ placesLost: 8, previousPosition: 0, position: 8 })).toBeNull();
-    expect(placesLostInPitStop({ placesLost: -5, previousPosition: 5, position: 0 })).toBeNull();
+  it("is null when the settled position the readout speaks in is missing or not a real position", () => {
+    expect(placesLostInPitStop({ placesLost: 2, previousPosition: 5, position: 8, isMultiClass: true })).toBeNull();
+    expect(
+      placesLostInPitStop({ placesLost: 2, previousPosition: 5, position: 8, classPosition: 0, isMultiClass: true }),
+    ).toBeNull();
+    expect(placesLostInPitStop({ placesLost: 2, previousPosition: 5, position: 0 })).toBeNull();
+  });
+
+  it("is null when the count is not a whole number", () => {
+    for (const placesLost of [Number.NaN, 1.5, Number.POSITIVE_INFINITY, undefined, "2"]) {
+      expect(
+        placesLostInPitStop({ placesLost, previousPosition: 5, position: 8 } as unknown as Settled),
+        String(placesLost),
+      ).toBeNull();
+    }
   });
 });
 
@@ -318,43 +339,37 @@ describe("position.pitStopLoss — resolved from the fire's own payload", () => 
     };
   }
 
-  it("says one or several for a stop that lost places", () => {
-    expect(
-      resolvePitStopLoss(ctx("position.pitStopSettled", { placesLost: 1, previousPosition: 5, position: 6 })),
-    ).toBe("one");
-    expect(
-      resolvePitStopLoss(ctx("position.pitStopSettled", { placesLost: 3, previousPosition: 5, position: 8 })),
-    ).toBe("several");
-    expect(
-      resolvePitStopLoss(ctx("position.pitStopSettled", { placesLost: 2, previousPosition: 5, position: 7 })),
-    ).toBe("several");
+  function stop(placesLost: number, previousPosition = 5, position = 8): Pick<ScenarioContext, "event" | "data"> {
+    return ctx("position.pitStopSettled", { placesLost, previousPosition, position });
+  }
+
+  it("says one or several from the count, whatever the positions say", () => {
+    expect(resolvePitStopLoss(stop(1, 5, 6))).toBe("one");
+    expect(resolvePitStopLoss(stop(1, 5, 8))).toBe("one");
+    expect(resolvePitStopLoss(stop(3, 5, 8))).toBe("several");
+    expect(resolvePitStopLoss(stop(2, 5, 6))).toBe("several");
   });
 
-  it("is null for no change, a gain, unknown positions, another event and an imperative fire", () => {
-    expect(
-      resolvePitStopLoss(ctx("position.pitStopSettled", { placesLost: 0, previousPosition: 5, position: 5 })),
-    ).toBeNull();
-    expect(
-      resolvePitStopLoss(ctx("position.pitStopSettled", { placesLost: -1, previousPosition: 6, position: 5 })),
-    ).toBeNull();
+  it("is null for no change, a gain, an unknown settled position, another event and an imperative fire", () => {
+    expect(resolvePitStopLoss(stop(0))).toBeNull();
+    expect(resolvePitStopLoss(stop(-1, 6, 5))).toBeNull();
+    expect(resolvePitStopLoss(stop(2, 5, 0))).toBeNull();
     expect(
       resolvePitStopLoss(
-        ctx("position.pitStopSettled", { placesLost: 0, previousPosition: 5, position: 8, isMultiClass: true }),
+        ctx("position.pitStopSettled", { placesLost: 2, previousPosition: 5, position: 8, isMultiClass: true }),
       ),
     ).toBeNull();
-    expect(resolvePitStopLoss(ctx("lap.completed", { previousPosition: 5, position: 8 }))).toBeNull();
+    expect(resolvePitStopLoss(ctx("lap.completed", { placesLost: 2, previousPosition: 5, position: 8 }))).toBeNull();
     expect(resolvePitStopLoss(ctx(null, null))).toBeNull();
   });
 
   it("returns only declared keys, and publishes the case with a description for a pack author", () => {
     const reachable = new Set<string>();
 
-    for (let before = 1; before <= 6; before++) {
-      for (let after = 1; after <= 6; after++) {
-        const key = resolvePitStopLoss(ctx("position.pitStopSettled", { previousPosition: before, position: after }));
+    for (let placesLost = -3; placesLost <= 6; placesLost++) {
+      const key = resolvePitStopLoss(stop(placesLost));
 
-        if (key !== null) reachable.add(key);
-      }
+      if (key !== null) reachable.add(key);
     }
 
     expect([...reachable].sort()).toEqual(Object.keys(PIT_STOP_LOSS_KEYS).sort());
@@ -443,11 +458,14 @@ describe("what it says", () => {
     expect(voicePaths()).toEqual([LOST_MANY, CURRENTLY, number(6)]);
   });
 
-  it("is silent when the stop lost nothing, gained, or left no position to compare", () => {
+  it("is silent when the stop lost nothing, gained, or left no settled position to say", () => {
     settled({ placesLost: 0, previousPosition: 5, position: 5, isMultiClass: false });
     settled({ placesLost: -2, previousPosition: 6, position: 4, isMultiClass: false });
-    settled({ placesLost: 0, previousPosition: 11, position: 14, isMultiClass: true });
-    // Overall lost three, but the class — the projection a multi-class race speaks — gained one.
+    // A loss by the count, but a multi-class payload with no class position.
+    settled({ placesLost: 3, previousPosition: 11, position: 14, isMultiClass: true });
+    // Three down by the positions, none car by car (a car that left, or one a replay wipe left out).
+    settled({ placesLost: 0, previousPosition: 5, position: 8, isMultiClass: false });
+    // Overall down three, while the count in class is a gain.
     settled({
       placesLost: -1,
       previousPosition: 11,
@@ -459,6 +477,13 @@ describe("what it says", () => {
     flush(audio);
 
     expect(voicePaths()).toEqual([]);
+  });
+
+  it("says what the count says, not the positions: one car by car though three by the positions is the singular line", () => {
+    settled({ placesLost: 1, previousPosition: 5, position: 8, isMultiClass: false });
+    flush(audio);
+
+    expect(voicePaths()).toEqual([LOST_ONE, CURRENTLY, number(8)]);
   });
 
   it("is silent with no live position to say — the number is required", () => {
