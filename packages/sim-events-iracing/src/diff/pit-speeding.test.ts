@@ -22,7 +22,7 @@
  * 45.00 mph that Charlotte publishes, and is the exact case from the #1059
  * report. A tidy 80.00 would hide a rounding assumption near the comparison.
  */
-import type { TelemetryData } from "@iracedeck/iracing-sdk";
+import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { describe, expect, it } from "vitest";
 
 import { createInitialState } from "../state.js";
@@ -197,9 +197,13 @@ describe("diffPitSpeeding", () => {
   });
 
   describe("end edge — every other exit is immediate, with no hold", () => {
-    it.each([
+    it.each<[string, Partial<TelemetryData>]>([
       ["left pit road", { OnPitRoad: false }],
       ["entered the pit stall", { PlayerCarInPitStall: true }],
+      [
+        "entered the pit stall by its surface, on a tick without the stall flag (#1742)",
+        { PlayerCarInPitStall: undefined, PlayerTrackSurface: TrkLoc.InPitStall },
+      ],
       ["left the car", { IsOnTrack: false }],
     ])("ends the episode when the driver %s", (_label, exit) => {
       const state = createInitialState();

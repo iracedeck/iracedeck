@@ -13,7 +13,7 @@
  *   - no fire while parked in the stall (connect-in-stall / arrived)
  *   - leaving pit road resets the spoken set so a second stop counts down again
  */
-import type { TelemetryData } from "@iracedeck/iracing-sdk";
+import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { describe, expect, it } from "vitest";
 
 import { createInitialState } from "../state.js";
@@ -158,6 +158,24 @@ describe("diffPitBoxCountdown — gating", () => {
     // Connecting / sitting in the stall: remaining ~0 would otherwise be the
     // pit-now band, but an arrived car needs no count-in.
     diffPitBoxCountdown(state, tick(pctForRemaining(5), { inPitStall: true }), BOX_PCT, TRACK_LENGTH, emit);
+
+    expect(marks(events)).toEqual([]);
+  });
+
+  it("does not fire when the stall surface says parked on a tick without the stall flag (#1742)", () => {
+    const state = createInitialState();
+    const { events, emit } = collect();
+    // Neither tick sends the flag. The first seeds above the pit-now mark; the
+    // second crosses it, and only its stall surface keeps it silent.
+    const at = (meters: number, surface: TrkLoc): TelemetryData =>
+      ({
+        OnPitRoad: true,
+        PlayerTrackSurface: surface,
+        LapDistPct: pctForRemaining(meters),
+      }) as unknown as TelemetryData;
+
+    diffPitBoxCountdown(state, at(25, TrkLoc.AproachingPits), BOX_PCT, TRACK_LENGTH, emit);
+    diffPitBoxCountdown(state, at(15, TrkLoc.InPitStall), BOX_PCT, TRACK_LENGTH, emit);
 
     expect(marks(events)).toEqual([]);
   });

@@ -39,7 +39,7 @@
  * teardowns cover the exits that stop ticks reaching us at all.
  */
 import type { SimEventName } from "@iracedeck/event-bus";
-import { isPitLimiterEngaged, type TelemetryData } from "@iracedeck/iracing-sdk";
+import { isPitLimiterEngaged, isPlayerInPitStall, type TelemetryData } from "@iracedeck/iracing-sdk";
 
 import type { TranslatorState } from "../state.js";
 import type { EmitFn } from "./types.js";
@@ -148,7 +148,7 @@ export function diffPitSpeeding(
 ): void {
   const isOnTrack = telemetry.IsOnTrack ?? false;
   const onPitRoad = telemetry.OnPitRoad ?? false;
-  const inPitStall = telemetry.PlayerCarInPitStall ?? false;
+  const inPitStall = isPlayerInPitStall(telemetry);
 
   // A missing Speed read ends an episode rather than sustaining it, and does
   // so IMMEDIATELY: it is a term of `eligible` below rather than a 0 fed

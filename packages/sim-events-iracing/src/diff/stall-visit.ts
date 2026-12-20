@@ -42,7 +42,7 @@
  *      one, whatever the car does between its box and the lane. Off the car's
  *      own place, not the pit edges.
  */
-import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { isPlayerInPitStall, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 
 import type { StallArrival, StallVisitState } from "../state.js";
 import { isRacingSurface, playerInPitLane } from "./track-surface.js";
@@ -81,7 +81,7 @@ export function isDrivingOnCircuit(telemetry: TelemetryData): boolean {
     (telemetry.IsOnTrack ?? false) &&
     (telemetry.PlayerTrackSurface ?? TrkLoc.NotInWorld) !== TrkLoc.NotInWorld &&
     !(telemetry.OnPitRoad ?? false) &&
-    !(telemetry.PlayerCarInPitStall ?? false)
+    !isPlayerInPitStall(telemetry)
   );
 }
 
@@ -96,7 +96,7 @@ export function updateStallVisit(
   pending: ReadonlyArray<PendingEvent>,
 ): StallVisit {
   const isOnTrack = telemetry.IsOnTrack ?? false;
-  const inPitStall = telemetry.PlayerCarInPitStall ?? false;
+  const inPitStall = isPlayerInPitStall(telemetry);
   const surface = telemetry.PlayerTrackSurface ?? TrkLoc.NotInWorld;
 
   // 1. Where the car came from. Pit-road ticks match neither branch, so the

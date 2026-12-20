@@ -117,7 +117,7 @@
  * entirely (the last-lap scenario is race-only).
  */
 import type { FlagScope, SimEventName } from "@iracedeck/event-bus";
-import { Flags, hasFlag, isPenaltyFlagActive, type TelemetryData } from "@iracedeck/iracing-sdk";
+import { Flags, hasFlag, isPenaltyFlagActive, isPlayerInPitStall, type TelemetryData } from "@iracedeck/iracing-sdk";
 
 import type { TranslatorState } from "../state.js";
 import type { EmitFn } from "./types.js";
@@ -534,8 +534,7 @@ export function diffFlags(
           // too, since a mid-pack car crossing on the raise tick is scored
           // for one more lap). In a race, a car on pit road at the raise
           // still defers — it finishes by crossing the line.
-          const parkedInPits =
-            !isRaceSession && (telemetry.OnPitRoad === true || telemetry.PlayerCarInPitStall === true);
+          const parkedInPits = !isRaceSession && (telemetry.OnPitRoad === true || isPlayerInPitStall(telemetry));
 
           if (
             isPracticeSession ||
@@ -598,7 +597,7 @@ export function diffFlags(
   // so a crossing that landed on the raise tick itself — which predates the
   // flag — can't resolve the deferral it just armed.
   if (state.checkeredPendingCross && !checkeredPendingSetThisTick) {
-    const enteredPits = !isRaceSession && (telemetry.OnPitRoad === true || telemetry.PlayerCarInPitStall === true);
+    const enteredPits = !isRaceSession && (telemetry.OnPitRoad === true || isPlayerInPitStall(telemetry));
 
     if (!current.has("checkered")) {
       state.checkeredPendingCross = false;

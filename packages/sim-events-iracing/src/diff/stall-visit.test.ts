@@ -81,6 +81,12 @@ describe("isDrivingOnCircuit", () => {
     expect(isDrivingOnCircuit(onCircuit({ PlayerTrackSurface: TrkLoc.NotInWorld }))).toBe(false);
   });
 
+  it("is false in the box told by its surface, on a tick without the stall flag (#1742)", () => {
+    expect(
+      isDrivingOnCircuit(onCircuit({ PlayerCarInPitStall: undefined, PlayerTrackSurface: TrkLoc.InPitStall })),
+    ).toBe(false);
+  });
+
   it("is false when the fields are missing", () => {
     expect(isDrivingOnCircuit({} as TelemetryData)).toBe(false);
   });
@@ -99,6 +105,16 @@ describe("updateStallVisit — a visit the car drove into", () => {
     expect(step(state, leavingStall(), [STALL_DEPARTED])).toEqual(DRIVE_IN_DEPARTING);
     expect(step(state, onPitRoad())).toEqual(NOT_A_VISIT);
     expect(step(state, onCircuit(), [{ event: "pitLane.exited", data: {} }])).toEqual(NOT_A_VISIT);
+  });
+
+  it("keeps answering driveIn on a tick in the box without the stall flag, told by its surface (#1742)", () => {
+    const state = createStallVisitState();
+
+    step(state, onCircuit());
+    step(state, onPitRoad(), [PIT_ENTERED]);
+    expect(step(state, inStall(), [STALL_ENTERED])).toEqual(DRIVE_IN);
+
+    expect(step(state, inStall({ PlayerCarInPitStall: undefined }))).toEqual(DRIVE_IN);
   });
 
   it("carries the on-circuit flag down pit road untouched", () => {

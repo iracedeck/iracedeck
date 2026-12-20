@@ -9,7 +9,7 @@
  * on. The yellow-cleared hold window (issue #671) and the furled debounce +
  * paired cleared (issue #669) are covered in full here.
  */
-import { Flags, type TelemetryData } from "@iracedeck/iracing-sdk";
+import { Flags, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { describe, expect, it, vi } from "vitest";
 
 import { createInitialState } from "../state.js";
@@ -958,6 +958,37 @@ describe("diffFlags — checkered deferral (issue #771)", () => {
       T0 + 100,
       emit,
     );
+
+    expect(events.filter(checkered)).toHaveLength(1);
+    expect(state.checkeredPendingCross).toBe(false);
+  });
+
+  // The stall half of the pits test alone, on ticks without the stall flag
+  // whose surface says the box (#1742): `OnPitRoad` is left false so only the
+  // stall reader can answer.
+  const IN_BOX_WITHOUT_FLAG = { OnPitRoad: false, PlayerTrackSurface: TrkLoc.InPitStall };
+
+  it("parked in the stall told by its surface at a non-race raise emits immediately (#1742)", () => {
+    const state = createInitialState();
+    state.flagStateInitialized = true;
+    diffFlags(state, liveTick(0, { LapCompleted: 5, ...IN_BOX_WITHOUT_FLAG }), T0, () => {});
+
+    const { events, emit } = collect();
+    diffFlags(state, liveTick(Flags.Checkered, { LapCompleted: 5, ...IN_BOX_WITHOUT_FLAG }), T0 + 100, emit);
+
+    expect(events.filter(checkered)).toHaveLength(1);
+    expect(state.checkeredPendingCross).toBe(false);
+  });
+
+  it("a pending non-race checkered resolves in the stall told by its surface (#1742)", () => {
+    const state = createInitialState();
+    state.flagStateInitialized = true;
+    diffFlags(state, liveTick(0, { LapCompleted: 5 }), T0, () => {});
+    diffFlags(state, liveTick(Flags.Checkered, { LapCompleted: 5 }), T0 + 100, () => {}); // defer mid-lap
+    expect(state.checkeredPendingCross).toBe(true);
+
+    const { events, emit } = collect();
+    diffFlags(state, liveTick(Flags.Checkered, { LapCompleted: 5, ...IN_BOX_WITHOUT_FLAG }), T0 + 30_000, emit);
 
     expect(events.filter(checkered)).toHaveLength(1);
     expect(state.checkeredPendingCross).toBe(false);

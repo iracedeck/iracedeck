@@ -34,12 +34,12 @@
  * both cleared whenever the car is not on pit road, so a second stop counts down
  * again. There is no connect-time seeding concern — the diff fires purely on the
  * live distance, never on a connect-time transition. A car parked in its stall
- * (`PlayerCarInPitStall`) has arrived and needs no count-in, so it is gated out
+ * (`isPlayerInPitStall`, #1742) has arrived and needs no count-in, so it is gated out
  * (this also suppresses a spurious "pit now" when connecting while already in
  * the box).
  */
 import type { PitBoxMark, SimEventName } from "@iracedeck/event-bus";
-import type { TelemetryData } from "@iracedeck/iracing-sdk";
+import { isPlayerInPitStall, type TelemetryData } from "@iracedeck/iracing-sdk";
 
 import type { TranslatorState } from "../state.js";
 import type { EmitFn } from "./types.js";
@@ -117,7 +117,7 @@ export function diffPitBoxCountdown(
 
   // Parked in the stall — the car has arrived, no count-in. Also suppresses a
   // spurious "pit now" when connecting while already sitting in the box.
-  if (telemetry.PlayerCarInPitStall ?? false) return;
+  if (isPlayerInPitStall(telemetry)) return;
 
   // Can't locate the box or convert the gap to meters — stay silent rather than
   // guess. `boxTrkPct` is null when DriverPitTrkPct is missing/out of range;

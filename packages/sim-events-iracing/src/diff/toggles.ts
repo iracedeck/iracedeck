@@ -32,7 +32,7 @@
  * diff of its own, `limiter-toggle.ts` (issue #1272).
  */
 import type { PitServiceKind, SimEventName } from "@iracedeck/event-bus";
-import { PitSvFlags, type TelemetryData } from "@iracedeck/iracing-sdk";
+import { isPlayerInPitStall, PitSvFlags, type TelemetryData } from "@iracedeck/iracing-sdk";
 
 import type { ServiceDebounceState, TranslatorState } from "../state.js";
 import type { EmitFn, PendingEvent } from "./types.js";
@@ -242,7 +242,7 @@ export function diffToggles(
   const p2p = telemetry.P2P_Status === true;
   const drs = (telemetry.DRS_Status ?? 0) > 0;
   const isOnTrack = telemetry.IsOnTrack ?? false;
-  const inPitStall = telemetry.PlayerCarInPitStall ?? false;
+  const inPitStall = isPlayerInPitStall(telemetry);
   const onPitRoad = telemetry.OnPitRoad ?? false;
   const pitSvCompound = telemetry.PitSvTireCompound ?? 0;
   const currTireBits = pitSvFlags & TIRE_FLAGS_MASK;

@@ -63,7 +63,7 @@
  * clear it (`translator.ts`).
  */
 import type { TireCorner } from "@iracedeck/event-bus";
-import type { TelemetryData } from "@iracedeck/iracing-sdk";
+import { isPlayerInPitStall, type TelemetryData } from "@iracedeck/iracing-sdk";
 
 import type { LastStopTireTemps, TireCornerTemps, TranslatorState } from "../state.js";
 import { isDrivingOnCircuit } from "./stall-visit.js";
@@ -156,5 +156,5 @@ export function diffTireTemps(state: TranslatorState, telemetry: TelemetryData):
   // Standing in the box: a stop, a tow or a reset. Pit road and the
   // out-of-world ticks of a tow match no branch, so the values held on the
   // circuit ride through them untouched.
-  if (telemetry.PlayerCarInPitStall ?? false) takeRefreshedReading(state, telemetry);
+  if (isPlayerInPitStall(telemetry)) takeRefreshedReading(state, telemetry);
 }

@@ -25,7 +25,7 @@
  * toggle behaviour (tires, compound, car controls) is covered end-to-end in
  * `translator.test.ts`.
  */
-import { EngineWarnings, PitSvFlags, type TelemetryData } from "@iracedeck/iracing-sdk";
+import { EngineWarnings, PitSvFlags, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { describe, expect, it } from "vitest";
 
 import { createInitialState, type TranslatorState } from "../state.js";
@@ -503,6 +503,30 @@ describe("diffToggles — the stall seed (issue #1272)", () => {
 
   it("seeds DRS, P2P, the pit-service bits and the tires silently in the stall", () => {
     expect(flipAndSettle(createInitialState(), true)).toEqual([]);
+  });
+
+  it("seeds them silently in the stall told by its surface, on ticks without the stall flag (#1742)", () => {
+    const state = createInitialState();
+    const events: PendingEvent[] = [];
+    const parked = (bits: { drs: boolean; p2p: boolean; flags: number }): TelemetryData =>
+      ({
+        PitSvFlags: bits.flags,
+        IsOnTrack: true,
+        OnPitRoad: true,
+        PlayerTrackSurface: TrkLoc.InPitStall,
+        DRS_Status: bits.drs ? 2 : 0,
+        P2P_Status: bits.p2p,
+      }) as TelemetryData;
+
+    for (const [now, bits] of [
+      [0, OFF],
+      [T_EDGE, { ...OFF, ...FLIPPED }],
+      [T_EDGE + TIRE_DEBOUNCE_MS, { ...OFF, ...FLIPPED }],
+    ] as const) {
+      diffToggles(state, parked(bits), now, (e) => events.push(e));
+    }
+
+    expect(events).toEqual([]);
   });
 
   it("publishes the same flips off the stall, so the silence above is the seed's", () => {
