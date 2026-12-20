@@ -72,6 +72,7 @@ import {
   statusBarOn,
   type ToggleState,
 } from "../../icons/status-bar.js";
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { unavailableLook } from "../../shared/unavailable-look.js";
 import {
   resolveWipersAndVisorCar,
@@ -1238,9 +1239,7 @@ export class CarControl extends SimIRacingAction<CarControlSettings> {
   }
 
   private parseSettings(settings: unknown): CarControlSettings {
-    const parsed = CarControlSettings.safeParse(settings);
-
-    return parsed.success ? parsed.data : CarControlSettings.parse({});
+    return parseKeepingValidFields(CarControlSettings, settings, debugDroppedFields(this.logger));
   }
 
   private async executeControl(actionId: string, settings: CarControlSettings): Promise<void> {

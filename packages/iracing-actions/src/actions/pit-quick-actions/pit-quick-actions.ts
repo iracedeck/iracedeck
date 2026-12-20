@@ -29,6 +29,7 @@ import z from "zod";
 import fastRepairTemplate from "../../../icons/pit-quick-actions-fast-repair.svg";
 import windshieldTemplate from "../../../icons/pit-quick-actions-windshield.svg";
 import { borderColorForState, statusBarNA, statusBarOff, statusBarOn } from "../../icons/status-bar.js";
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 
 type PitQuickActionType = "clear-all-checkboxes" | "windshield-tearoff" | "request-fast-repair";
 
@@ -258,9 +259,8 @@ export class PitQuickActions extends SimIRacingAction<PitQuickActionsSettings> {
 
   private parseSettings(settings: unknown): PitQuickActionsSettings {
     const { migrated } = migrateLegacyActionToMode(settings);
-    const parsed = PitQuickActionsSettings.safeParse(migrated);
 
-    return parsed.success ? parsed.data : PitQuickActionsSettings.parse({});
+    return parseKeepingValidFields(PitQuickActionsSettings, migrated, debugDroppedFields(this.logger));
   }
 
   private executeAction(actionType: PitQuickActionType): void {

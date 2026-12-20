@@ -31,6 +31,7 @@ import previousIconSvg from "@iracedeck/icons/splits-delta-cycle/previous.svg";
 import { getGlobalColors, onGlobalSettingsChange } from "@iracedeck/settings";
 import z from "zod";
 
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { DialSettings, SplitsDeltaCycleDialSurface } from "./splits-delta-cycle-dial-surface.js";
 
 const DIRECTION_ICONS: Record<string, string> = {
@@ -344,9 +345,7 @@ export class SplitsDeltaCycle extends ConnectionStateAwareAction<SplitsDeltaCycl
   }
 
   private parseSettings(settings: unknown): SplitsDeltaCycleSettings {
-    const parsed = SplitsDeltaCycleSettings.safeParse(settings);
-
-    return parsed.success ? parsed.data : SplitsDeltaCycleSettings.parse({});
+    return parseKeepingValidFields(SplitsDeltaCycleSettings, settings, debugDroppedFields(this.logger));
   }
 
   private resolveSettingKey(settings: SplitsDeltaCycleSettings): string {

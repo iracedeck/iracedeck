@@ -119,6 +119,7 @@ import {
   sendSwitchByCarNumber,
   sendSwitchByPosition,
 } from "../../shared/car-picks.js";
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { selectorGridProfilesUpdate } from "../../shared/profile-entries.js";
 import { unavailableLook } from "../../shared/unavailable-look.js";
 import {
@@ -1546,8 +1547,7 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
    */
   private parseSettings(settings: unknown, dialContextId?: string): CameraControlsSettings {
     const { migrated } = migrateFocusOnExitingToMostExciting(settings);
-    const parsed = CameraControlsSettings.safeParse(migrated);
-    const data = parsed.success ? parsed.data : CameraControlsSettings.parse({});
+    const data = parseKeepingValidFields(CameraControlsSettings, migrated, debugDroppedFields(this.logger));
 
     if (dialContextId === undefined) return data;
 

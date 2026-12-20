@@ -10,6 +10,7 @@ import { CommonSettings } from "@iracedeck/deck-core";
 import z from "zod";
 
 import { adjustStyleSettingsFields } from "../../shared/adjust-style-settings.js";
+import { parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { SPOTTER_GLOBAL_KEYS } from "../../shared/spotter-bindings.js";
 
 /** Global-settings keys for the shared audio key bindings (both surfaces). */
@@ -204,11 +205,12 @@ export const AudioControlsSettings = CommonSettings.extend({
 
 export type AudioControlsSettings = z.infer<typeof AudioControlsSettings>;
 
-/** Parses raw settings, falling back to full defaults when the parse fails. */
-export function parseAudioControlsSettings(raw: unknown): AudioControlsSettings {
-  const parsed = AudioControlsSettings.safeParse(raw);
-
-  return parsed.success ? parsed.data : AudioControlsSettings.parse({});
+/** Parses raw settings, keeping every valid field when one is invalid (#1863). */
+export function parseAudioControlsSettings(
+  raw: unknown,
+  onDropped?: (paths: readonly string[]) => void,
+): AudioControlsSettings {
+  return parseKeepingValidFields(AudioControlsSettings, raw, onDropped);
 }
 
 /**

@@ -30,6 +30,7 @@ import wheelLfeIncreaseSvg from "@iracedeck/icons/force-feedback/wheel-lfe-incre
 import { getGlobalColors, onGlobalSettingsChange } from "@iracedeck/settings";
 import z from "zod";
 
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { legacyDialSettingSeed } from "../../shared/legacy-dial-seed.js";
 import { DialSettings, ForceFeedbackDialSurface, seedDialFromLegacySetting } from "./force-feedback-dial-surface.js";
 import { migrateLfeIntensityModes } from "./migrate-lfe-intensity.js";
@@ -256,9 +257,8 @@ export class ForceFeedback extends SimIRacingAction<ForceFeedbackSettings> {
 
   private parseSettings(settings: unknown): ForceFeedbackSettings {
     const { migrated } = migrateLfeIntensityModes(settings);
-    const parsed = ForceFeedbackSettings.safeParse(migrated);
 
-    return parsed.success ? parsed.data : ForceFeedbackSettings.parse({});
+    return parseKeepingValidFields(ForceFeedbackSettings, migrated, debugDroppedFields(this.logger));
   }
 
   /**

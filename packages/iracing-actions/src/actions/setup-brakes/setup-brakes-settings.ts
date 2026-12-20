@@ -13,6 +13,7 @@ import z from "zod";
 
 import { adjustStyleSettingsFields } from "../../shared/adjust-styles.js";
 import { dialAppearanceFields } from "../../shared/dial-box.js";
+import { parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 
 /**
  * @internal Exported for testing
@@ -163,9 +164,10 @@ export const SetupBrakesSettings = CommonSettings.extend({
 
 export type SetupBrakesSettings = z.infer<typeof SetupBrakesSettings>;
 
-/** Parses raw settings, falling back to full defaults when the whole parse fails. */
-export function parseSetupBrakesSettings(raw: unknown): SetupBrakesSettings {
-  const parsed = SetupBrakesSettings.safeParse(raw);
-
-  return parsed.success ? parsed.data : SetupBrakesSettings.parse({});
+/** Parses raw settings, keeping every valid field when one is invalid (#1863). */
+export function parseSetupBrakesSettings(
+  raw: unknown,
+  onDropped?: (paths: readonly string[]) => void,
+): SetupBrakesSettings {
+  return parseKeepingValidFields(SetupBrakesSettings, raw, onDropped);
 }

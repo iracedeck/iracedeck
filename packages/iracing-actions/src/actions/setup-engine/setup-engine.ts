@@ -47,6 +47,7 @@ import {
   renderPairedIconOrNull,
   telemetryMemoValue,
 } from "../../shared/adjust-styles.js";
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { legacyDialSettingSeed } from "../../shared/legacy-dial-seed.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
 import {
@@ -157,12 +158,13 @@ type SetupEngineSettings = z.infer<typeof SetupEngineSettings>;
 /**
  * @internal Exported for testing
  *
- * Parses raw settings, falling back to full defaults when the whole parse fails.
+ * Parses raw settings, keeping every valid field when one is invalid (#1863).
  */
-export function parseSetupEngineSettings(raw: unknown): SetupEngineSettings {
-  const parsed = SetupEngineSettings.safeParse(raw);
-
-  return parsed.success ? parsed.data : SetupEngineSettings.parse({});
+export function parseSetupEngineSettings(
+  raw: unknown,
+  onDropped?: (paths: readonly string[]) => void,
+): SetupEngineSettings {
+  return parseKeepingValidFields(SetupEngineSettings, raw, onDropped);
 }
 
 /**
@@ -445,7 +447,7 @@ export class SetupEngine extends SimIRacingAction<SetupEngineSettings> {
   }
 
   private parseSettings(settings: unknown): SetupEngineSettings {
-    return parseSetupEngineSettings(settings);
+    return parseSetupEngineSettings(settings, debugDroppedFields(this.logger));
   }
 
   private async executeSetting(setting: SetupEngineAdjustSetting, direction: DirectionType): Promise<void> {

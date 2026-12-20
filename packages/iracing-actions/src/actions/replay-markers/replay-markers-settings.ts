@@ -10,6 +10,7 @@ import { MARKER_DELETE_WINDOW_FRAMES } from "@iracedeck/replay-store";
 import z from "zod";
 
 import { dialAppearanceFields } from "../../shared/dial-box.js";
+import { parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 
 export const REPLAY_MARKERS_MODES = ["add", "delete", "add-delete", "next", "previous"] as const;
 
@@ -130,9 +131,10 @@ export const ReplayMarkersSettings = CommonSettings.extend({
 /** @internal Exported for testing */
 export type ReplayMarkersSettings = z.infer<typeof ReplayMarkersSettings>;
 
-/** Parses raw settings, falling back to full defaults when the whole parse fails. */
-export function parseReplayMarkersSettings(raw: unknown): ReplayMarkersSettings {
-  const parsed = ReplayMarkersSettings.safeParse(raw);
-
-  return parsed.success ? parsed.data : ReplayMarkersSettings.parse({});
+/** Parses raw settings, keeping every valid field when one is invalid (#1863). */
+export function parseReplayMarkersSettings(
+  raw: unknown,
+  onDropped?: (paths: readonly string[]) => void,
+): ReplayMarkersSettings {
+  return parseKeepingValidFields(ReplayMarkersSettings, raw, onDropped);
 }

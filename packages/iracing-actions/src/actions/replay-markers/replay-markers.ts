@@ -29,6 +29,7 @@ import previousIconSvg from "@iracedeck/icons/replay-markers/previous.svg";
 import { getReplaySessionStore, isReplaySessionStoreInitialized } from "@iracedeck/replay-store";
 import { getGlobalColors } from "@iracedeck/settings";
 
+import { debugDroppedFields } from "../../shared/keep-valid-settings.js";
 import { getReplayBusyLook, registerReplayBusySurface } from "../../shared/replay-busy-indicator.js";
 import { replayBusyKeyMark } from "../../shared/replay-busy-mark.js";
 import { unavailableLook } from "../../shared/unavailable-look.js";
@@ -390,7 +391,7 @@ export class ReplayMarkers extends SimIRacingAction<ReplayMarkersSettings> {
   }
 
   private parseSettings(settings: unknown): ReplayMarkersSettings {
-    return parseReplayMarkersSettings(settings);
+    return parseReplayMarkersSettings(settings, debugDroppedFields(this.logger));
   }
 
   private readReplayContext(): ReplayContextResult {

@@ -32,6 +32,7 @@ import uiSizeIncreaseIconSvg from "@iracedeck/icons/view-adjustment/ui-size-incr
 import { getGlobalColors, onGlobalSettingsChange } from "@iracedeck/settings";
 import z from "zod";
 
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { legacyDialSettingSeed } from "../../shared/legacy-dial-seed.js";
 import { bringPointerToSim } from "../../shared/mouse-to-sim.js";
 import { DialSettings, seedDialFromLegacySetting, ViewAdjustmentDialSurface } from "./view-adjustment-dial-surface.js";
@@ -281,9 +282,7 @@ export class ViewAdjustment extends SimIRacingAction<ViewAdjustmentSettings> {
   }
 
   private parseSettings(settings: unknown): ViewAdjustmentSettings {
-    const parsed = ViewAdjustmentSettings.safeParse(settings);
-
-    return parsed.success ? parsed.data : ViewAdjustmentSettings.parse({});
+    return parseKeepingValidFields(ViewAdjustmentSettings, settings, debugDroppedFields(this.logger));
   }
 
   private async executeAdjustment(adjustment: AdjustmentType, direction: DirectionType): Promise<void> {

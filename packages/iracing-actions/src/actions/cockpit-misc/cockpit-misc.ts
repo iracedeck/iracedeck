@@ -34,6 +34,7 @@ import ffbMaxForceIncreaseSvg from "@iracedeck/icons/force-feedback/ffb-force-in
 import { getGlobalColors, onGlobalSettingsChange } from "@iracedeck/settings";
 import z from "zod";
 
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { legacyDialSettingSeed } from "../../shared/legacy-dial-seed.js";
 import { CockpitMiscDialSurface, DialSettings, seedDialFromLegacySetting } from "./cockpit-misc-dial-surface.js";
 
@@ -283,9 +284,7 @@ export class CockpitMisc extends SimIRacingAction<CockpitMiscSettings> {
   }
 
   private parseSettings(settings: unknown): CockpitMiscSettings {
-    const parsed = CockpitMiscSettings.safeParse(settings);
-
-    return parsed.success ? parsed.data : CockpitMiscSettings.parse({});
+    return parseKeepingValidFields(CockpitMiscSettings, settings, debugDroppedFields(this.logger));
   }
 
   private async executeControl(control: CockpitMiscControl, direction: DirectionType): Promise<void> {

@@ -31,6 +31,7 @@ import { buildTemplateContext, resolveTemplate } from "@iracedeck/iracing-sdk";
 import { getGlobalColors, getGlobalSettings } from "@iracedeck/settings";
 import z from "zod";
 
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { migrateRespondPmToReply } from "./migrate-respond-pm.js";
 
 /**
@@ -349,9 +350,8 @@ export class Chat extends SimIRacingAction<ChatSettings> {
 
   private parseSettings(raw: unknown): ChatSettings {
     const { migrated } = migrateRespondPmToReply(raw);
-    const result = ChatSettings.safeParse(migrated);
 
-    return result.success ? result.data : ChatSettings.parse({});
+    return parseKeepingValidFields(ChatSettings, migrated, debugDroppedFields(this.logger));
   }
 
   /**

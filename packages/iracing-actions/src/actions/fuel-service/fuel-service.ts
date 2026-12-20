@@ -46,6 +46,7 @@ import { getGlobalColors, getGlobalSettings } from "@iracedeck/settings";
 import fuelServiceTemplate from "../../../icons/fuel-service.svg";
 import { borderColorForState, statusBarNA, statusBarOff, statusBarOn } from "../../icons/status-bar.js";
 import { showBlackBox } from "../../shared/black-box.js";
+import { debugDroppedFields } from "../../shared/keep-valid-settings.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
 import { FuelDialSurface } from "./fuel-dial-surface.js";
 import { FuelPipeline } from "./fuel-pipeline.js";
@@ -660,7 +661,7 @@ export class FuelService extends SimIRacingAction<FuelServiceSettings> {
   }
 
   private parseSettings(settings: unknown): FuelServiceSettings {
-    return parseFuelServiceSettings(settings);
+    return parseFuelServiceSettings(settings, debugDroppedFields(this.logger));
   }
 
   /**

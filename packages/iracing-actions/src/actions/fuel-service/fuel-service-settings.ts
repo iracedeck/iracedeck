@@ -11,6 +11,8 @@ import { CommonSettings } from "@iracedeck/deck-core";
 import { DisplayUnits } from "@iracedeck/iracing-sdk";
 import z from "zod";
 
+import { parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
+
 /** Global-settings keys for the shared fuel key bindings (both surfaces). */
 export const TOGGLE_AUTOFUEL_KEY = "fuelServiceToggleAutofuel";
 export const LAP_MARGIN_INCREASE_KEY = "fuelServiceLapMarginIncrease";
@@ -124,13 +126,14 @@ export const FuelServiceSettings = CommonSettings.extend({
 export type FuelServiceSettings = z.infer<typeof FuelServiceSettings>;
 
 /**
- * Parses raw settings with the legacy-unit migration applied, falling back to
- * full defaults when the whole parse fails.
+ * Parses raw settings with the legacy-unit migration applied, keeping every
+ * valid field when one is invalid (#1863).
  */
-export function parseFuelServiceSettings(raw: unknown): FuelServiceSettings {
-  const parsed = FuelServiceSettings.safeParse(migrateLegacyUnit(raw));
-
-  return parsed.success ? parsed.data : FuelServiceSettings.parse({});
+export function parseFuelServiceSettings(
+  raw: unknown,
+  onDropped?: (paths: readonly string[]) => void,
+): FuelServiceSettings {
+  return parseKeepingValidFields(FuelServiceSettings, migrateLegacyUnit(raw), onDropped);
 }
 
 /**

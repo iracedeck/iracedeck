@@ -43,6 +43,7 @@ import { lt } from "semver";
 import z from "zod";
 
 import tireServiceTemplate from "../../../icons/tire-service.svg";
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 
 const GRAY = "#888888";
 const WHITE = "#ffffff";
@@ -120,10 +121,9 @@ export function resolveToggleMode(settings: TireServiceSettings): "select" | "to
  * and renames the legacy `action` field to `mode`. Tires migration only runs
  * when the tires key is absent from the raw settings and legacy booleans are present.
  */
-export function migrateTireSettings(raw: unknown): TireServiceSettings {
+export function migrateTireSettings(raw: unknown, onDropped?: (paths: readonly string[]) => void): TireServiceSettings {
   const { migrated: rawWithMode } = migrateLegacyActionToMode(raw);
-  const parsed = TireServiceSettings.safeParse(rawWithMode);
-  const data = parsed.success ? parsed.data : TireServiceSettings.parse({});
+  const data = parseKeepingValidFields(TireServiceSettings, rawWithMode, onDropped);
 
   if (!raw || typeof raw !== "object") return data;
 
@@ -808,7 +808,7 @@ export class TireService extends SimIRacingAction<TireServiceSettings> {
   }
 
   private parseSettings(settings: unknown): TireServiceSettings {
-    return migrateTireSettings(settings);
+    return migrateTireSettings(settings, debugDroppedFields(this.logger));
   }
 
   /**

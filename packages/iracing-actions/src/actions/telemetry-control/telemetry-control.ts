@@ -45,6 +45,8 @@ import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import z from "zod";
 
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
+
 const ACTION_VALUES = [
   "toggle-logging",
   "mark-event",
@@ -341,9 +343,8 @@ export class TelemetryControl extends SimIRacingAction<TelemetryControlSettings>
 
   private parseSettings(settings: unknown): TelemetryControlSettings {
     const { migrated } = migrateLegacyActionToMode(settings);
-    const parsed = TelemetryControlSettings.safeParse(migrated);
 
-    return parsed.success ? parsed.data : TelemetryControlSettings.parse({});
+    return parseKeepingValidFields(TelemetryControlSettings, migrated, debugDroppedFields(this.logger));
   }
 
   private async executeAction(settings: TelemetryControlSettings): Promise<void> {

@@ -51,6 +51,7 @@ import {
   BLACK_BOX_SELECTED_CONTROLS,
   type BlackBoxSelectedControl,
 } from "../../shared/black-box.js";
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { RepeatController, type RepeatOptions } from "../../shared/repeat-controller.js";
 import { BlackBoxSelectorDialSurface, DialSettings } from "./black-box-selector-dial-surface.js";
 
@@ -347,9 +348,7 @@ export class BlackBoxSelector extends ConnectionStateAwareAction<BlackBoxSelecto
   }
 
   private parseSettings(settings: unknown): BlackBoxSelectorSettings {
-    const parsed = BlackBoxSelectorSettings.safeParse(settings);
-
-    return parsed.success ? parsed.data : BlackBoxSelectorSettings.parse({});
+    return parseKeepingValidFields(BlackBoxSelectorSettings, settings, debugDroppedFields(this.logger));
   }
 
   /**
