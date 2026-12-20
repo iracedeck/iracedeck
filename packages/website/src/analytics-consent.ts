@@ -255,7 +255,8 @@ export interface AnalyticsConsentController {
    * Reads the stored choice again after it may have changed behind this page:
    * another tab answered, or the page came back from the back/forward cache
    * after a Decline elsewhere. A page running GA without a valid Accept any
-   * more turns it off, deletes the cookies and reloads.
+   * more turns it off, deletes the cookies and reloads; a page not running it
+   * whose answer is gone or expired asks again.
    */
   recheck(): void;
 }
@@ -266,8 +267,54 @@ export function createAnalyticsConsent(env: ConsentEnvironment): AnalyticsConsen
   let enabled = false;
   /** A withdrawal could not be stored, so GA was switched off in place, with no reload. */
   let disabledInPlace = false;
-  /** The last Accept on this page could not be stored: it holds for this page only. */
-  let pageOnlyAccept = false;
+  /**
+   * The last answer given on this page, when storage could not keep it: it
+   * holds for this page alone, for the same lifetime as a stored one, and only
+   * while storage still holds what it held then (`basis`), so a later answer
+   * from another tab replaces it.
+   */
+  let pageAnswer: { choice: ConsentChoice; at: number; basis: string | null | undefined } | null = null;
+
+  /** Whether the banner is showing, so a recheck that finds no answer does not open it twice. */
+  let bannerOpen = false;
+
+  function showBanner(focus: boolean): void {
+    bannerOpen = true;
+    env.banner.show(focus);
+  }
+
+  function hideBanner(): void {
+    bannerOpen = false;
+    env.banner.hide();
+  }
+
+  /** The stored value as it is, or `undefined` when storage cannot be read. */
+  function readRaw(): string | null | undefined {
+    try {
+      return env.getStorage()?.getItem(CONSENT_STORAGE_KEY) ?? null;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Called after a write: keeps `choice` for this page when storage did not keep it. */
+  function rememberIfNotKept(choice: ConsentChoice): void {
+    const state = readConsent(env.getStorage, env.now());
+
+    pageAnswer =
+      state.kind === "valid" && state.choice === choice ? null : { choice, at: env.now().getTime(), basis: readRaw() };
+  }
+
+  /** This page's own answer, while it still holds. */
+  function heldPageAnswer(): ConsentChoice | null {
+    if (pageAnswer === null) return null;
+
+    if (readRaw() !== pageAnswer.basis) return null;
+
+    if (env.now().getTime() - pageAnswer.at >= CONSENT_LIFETIME_MS) return null;
+
+    return pageAnswer.choice;
+  }
 
   function deleteGaCookies(): void {
     const domain = cookieDomain(env.location.hostname);
@@ -336,15 +383,15 @@ export function createAnalyticsConsent(env: ConsentEnvironment): AnalyticsConsen
       env.reload();
     } else {
       disabledInPlace = true;
-      pageOnlyAccept = false;
-      env.banner.hide();
+      rememberIfNotKept("declined");
+      hideBanner();
     }
   }
 
   function openFromLink(): void {
     if (env.location.hash !== ANALYTICS_CHOICE_HASH) return;
 
-    env.banner.show(true);
+    showBanner(true);
     env.replaceUrl(env.location.pathname + env.location.search);
   }
 
@@ -361,15 +408,16 @@ export function createAnalyticsConsent(env: ConsentEnvironment): AnalyticsConsen
         // set them for two years without asking.
         deleteGaCookies();
 
-        if (state.kind !== "valid") env.banner.show(false);
+        if (state.kind !== "valid") showBanner(false);
       }
 
       openFromLink();
     },
 
     accept() {
-      pageOnlyAccept = !writeConsent(env.getStorage, "accepted", env.now());
-      env.banner.hide();
+      writeConsent(env.getStorage, "accepted", env.now());
+      rememberIfNotKept("accepted");
+      hideBanner();
 
       if (disabledInPlace) {
         // GA is loaded but was switched off in place: switch it back on rather than load it twice.
@@ -392,7 +440,8 @@ export function createAnalyticsConsent(env: ConsentEnvironment): AnalyticsConsen
 
       deleteGaCookies();
       writeDecline(env.getStorage, env.now());
-      env.banner.hide();
+      rememberIfNotKept("declined");
+      hideBanner();
     },
 
     onHashChange() {
@@ -401,11 +450,12 @@ export function createAnalyticsConsent(env: ConsentEnvironment): AnalyticsConsen
 
     recheck() {
       const state = readConsent(env.getStorage, env.now());
-      const accepted = state.kind === "valid" && state.choice === "accepted";
+      const held = heldPageAnswer();
+      const accepted = held !== null ? held === "accepted" : state.kind === "valid" && state.choice === "accepted";
 
       if (enabled) {
         // Already off, or still allowed: an Accept stored, or one this page made that storage could not keep.
-        if (disabledInPlace || accepted || (state.kind === "none" && pageOnlyAccept)) return;
+        if (disabledInPlace || accepted) return;
 
         // Decision 8's order, without storing: the answer is already the one in storage.
         win[GA_DISABLE_FLAG] = true;
@@ -416,9 +466,20 @@ export function createAnalyticsConsent(env: ConsentEnvironment): AnalyticsConsen
         return;
       }
 
-      if (state.kind !== "valid") return;
+      // This page's own Decline still holds.
+      if (held !== null) return;
 
-      env.banner.hide();
+      if (state.kind !== "valid") {
+        // No answer, or one that expired while the page was away: ask again, without moving focus.
+        if (!bannerOpen) {
+          deleteGaCookies();
+          showBanner(false);
+        }
+
+        return;
+      }
+
+      hideBanner();
 
       if (accepted) {
         enableAnalytics();

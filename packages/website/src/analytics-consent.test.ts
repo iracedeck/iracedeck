@@ -625,18 +625,23 @@ describe("withdrawing an Accept", () => {
 
     const layer = f.win.dataLayer ?? [];
     const push = layer.push.bind(layer);
+    const before = f.effects.length;
 
     layer.push = (...items: unknown[]) => {
-      order.push(`push:${f.win[GA_DISABLE_FLAG] === true ? "disabled" : "enabled"}`);
+      // Where the push falls among the effects: right after the flag, before any cookie.
+      order.push(
+        `push:${f.win[GA_DISABLE_FLAG] === true ? "disabled" : "enabled"}:${f.effects
+          .slice(before)
+          .map((effect) => effect.type)
+          .join(",")}`,
+      );
 
       return push(...items);
     };
 
-    const before = f.effects.length;
-
     f.controller.decline();
 
-    expect(order).toEqual(["push:disabled"]);
+    expect(order).toEqual(["push:disabled:disable"]);
     expect(f.effects.slice(before)[0]).toEqual({ type: "disable" });
     expect(f.effects.slice(before)[1]).toEqual(cookieDeletions("iracedeck.com")[0]);
   });
@@ -1130,5 +1135,117 @@ describe("CodeRabbit CLI round 1", () => {
     f.controller.start();
 
     expect(f.intervals).toEqual([]);
+  });
+});
+
+describe("CodeRabbit CLI round 2", () => {
+  it("asks again, without moving focus, when a page comes back after its stored Decline expired", () => {
+    const f = fixture({ stored: stored("declined") });
+
+    f.controller.start();
+    f.clock.now = new Date(NOW.getTime() + CONSENT_LIFETIME_MS);
+
+    const before = f.effects.length;
+
+    f.controller.recheck();
+
+    expect(f.effects.slice(before)).toEqual([...cookieDeletions("iracedeck.com"), { type: "show", focus: false }]);
+  });
+
+  it("keeps a valid stored Decline quiet on a recheck", () => {
+    const f = fixture({ stored: stored("declined") });
+
+    f.controller.start();
+
+    const before = f.effects.length;
+
+    f.controller.recheck();
+
+    expect(f.effects.slice(before)).toEqual([{ type: "hide" }, ...cookieDeletions("iracedeck.com")]);
+  });
+
+  it("keeps this page's own Decline, which storage could not keep, quiet on a recheck", () => {
+    const f = fixture({ getStorage: () => null });
+
+    f.controller.start();
+    f.controller.decline();
+
+    const before = f.effects.length;
+
+    f.controller.recheck();
+
+    expect(f.effects.slice(before)).toEqual([]);
+  });
+
+  it("stops a page-only Accept once it is as old as a stored choice may be", () => {
+    const f = fixture({ failWrite: true });
+
+    f.controller.start();
+    f.controller.accept();
+
+    f.clock.now = new Date(NOW.getTime() + CONSENT_LIFETIME_MS - 1);
+    f.intervals[0].fn();
+    expect(f.win[GA_DISABLE_FLAG]).toBeUndefined();
+
+    f.clock.now = new Date(NOW.getTime() + CONSENT_LIFETIME_MS);
+
+    const before = f.effects.length;
+
+    f.intervals[0].fn();
+
+    expect(f.effects.slice(before)).toEqual([
+      { type: "disable" },
+      ...cookieDeletions("iracedeck.com"),
+      { type: "reload" },
+    ]);
+  });
+
+  it("keeps a page-only Accept over the stored Decline storage would not replace", () => {
+    const f = fixture({ stored: stored("declined"), failWrite: true });
+
+    f.controller.start();
+    f.controller.accept();
+
+    const before = f.effects.length;
+
+    f.intervals[0].fn();
+
+    expect(f.effects.slice(before)).toEqual([]);
+    expect(f.win[GA_DISABLE_FLAG]).toBeUndefined();
+  });
+
+  it("keeps a page-only Accept over an expired stored Accept storage would not replace", () => {
+    const expired = JSON.stringify({
+      choice: "accepted",
+      at: new Date(NOW.getTime() - CONSENT_LIFETIME_MS).toISOString(),
+    });
+    const f = fixture({ stored: expired, failWrite: true });
+
+    f.controller.start();
+    f.controller.accept();
+
+    const before = f.effects.length;
+
+    f.intervals[0].fn();
+
+    expect(f.effects.slice(before)).toEqual([]);
+  });
+
+  it("still follows a later Decline from another tab over a page-only Accept", () => {
+    const f = fixture({ stored: stored("declined"), failWrite: true });
+
+    f.controller.start();
+    f.controller.accept();
+    f.storage.set(
+      CONSENT_STORAGE_KEY,
+      JSON.stringify({ choice: "declined", at: new Date(NOW.getTime() + 1000).toISOString() }),
+    );
+    f.clock.now = new Date(NOW.getTime() + 2000);
+
+    const before = f.effects.length;
+
+    f.controller.recheck();
+
+    expect(f.effects.slice(before).at(-1)).toEqual({ type: "reload" });
   });
 });
