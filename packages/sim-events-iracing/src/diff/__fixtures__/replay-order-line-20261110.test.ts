@@ -25,7 +25,7 @@ import {
   LIVE_CAR_PROGRESS_POLICY,
   plainCarProgress,
 } from "../car-progress.js";
-import { REPLAY_CAR_PROGRESS_POLICY, stepLiveProgress, stepReplayProgress } from "../replay-progress.js";
+import { REPLAY_CAR_PROGRESS_POLICY, stepLiveProgress, stepReplayProgress } from "../line-progress.js";
 
 type Tick = TelemetryData & {
   sessionTime: number;

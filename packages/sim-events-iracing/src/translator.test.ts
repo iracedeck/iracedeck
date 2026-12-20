@@ -46,7 +46,7 @@ import { YELLOW_CLEARED_HOLD_MS } from "./diff/flags.js";
 import { INCIDENT_BURST_QUIET_MS } from "./diff/incidents.js";
 import { OVERTAKE_HOLD_MS } from "./diff/overtakes.js";
 import { updatePositionTracking } from "./diff/race-finish.js";
-import { stepReplayProgress } from "./diff/replay-progress.js";
+import { stepReplayProgress } from "./diff/line-progress.js";
 import { calculateCanonicalRacePositions, type CanonicalRaceOrder } from "./race-order.js";
 import type { TranslatorState } from "./state.js";
 import {
@@ -99,8 +99,8 @@ vi.mock("./diff/race-finish.js", async (importOriginal) => {
 });
 // Pass-through spy for the replay order (#1682): one test makes the replay
 // step throw on one tick.
-vi.mock("./diff/replay-progress.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./diff/replay-progress.js")>();
+vi.mock("./diff/line-progress.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./diff/line-progress.js")>();
 
   return { ...actual, stepReplayProgress: vi.fn(actual.stepReplayProgress) };
 });

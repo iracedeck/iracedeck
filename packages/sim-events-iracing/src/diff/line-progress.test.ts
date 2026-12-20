@@ -1,5 +1,5 @@
 /**
- * Unit tests for the replay-progress step (issue #1682).
+ * Unit tests for the line-progress steps, replay (issue #1682) and live (#1742).
  *
  * Pins:
  *   - a crossing whose lap counter and lap fraction disagree for a tick reads
@@ -30,7 +30,7 @@ import { describe, expect, it } from "vitest";
 import { createReplayProgressState, type ReplayProgressState } from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
 import { CAR_PROGRESS_LINE_MAX_SPAN_S, type CarProgressPolicy, LIVE_CAR_PROGRESS_POLICY } from "./car-progress.js";
-import { REPLAY_CAR_PROGRESS_POLICY, stepLiveProgress, stepReplayProgress } from "./replay-progress.js";
+import { REPLAY_CAR_PROGRESS_POLICY, stepLiveProgress, stepReplayProgress } from "./line-progress.js";
 
 const TICK_S = 1 / 60;
 const REWIND_S = -0.2;

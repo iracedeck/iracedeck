@@ -1030,7 +1030,7 @@ export function createTrackLengthState(): TrackLengthState {
 
 /**
  * Every car's line-progress memory on replay frames (issue #1682,
- * `diff/replay-progress.ts`): what lets the canonical order rank a replay
+ * `diff/line-progress.ts`): what lets the canonical order rank a replay
  * frame by each car's progress read through `readCarProgress` instead of the
  * raw `CarIdxLapCompleted + CarIdxLapDistPct`. Written by `stepReplayProgress`
  * alone, once per tick the translator's replay guard swallows (an in-session

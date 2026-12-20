@@ -20,7 +20,7 @@
  * frame never reaches the live freeze, so ranked raw a car whose lap counter
  * and lap fraction disagree for a tick at the start/finish line ranks a lap
  * ahead or behind for that tick. The translator's replay step
- * (`diff/replay-progress.ts`) reads every car through the one line-progress
+ * (`diff/line-progress.ts`) reads every car through the one line-progress
  * reading instead, and the translator hands those readings in as a value for
  * the very telemetry they were taken from; this module only chooses them.
  *

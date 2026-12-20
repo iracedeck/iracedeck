@@ -1,11 +1,6 @@
 /**
  * The line-progress steps, live and replay (issues #1682, #1742).
  *
- * Transitional: the file keeps its old name, `replay-progress.ts`, and the live
- * step is not wired into the translator yet, until #1756's changes to the
- * translator and the state have merged. It is renamed `line-progress.ts` then,
- * and this header describes the module as it will be.
- *
  * At the start/finish line, `CarIdxLapCompleted` can step a tick before or
  * after `CarIdxLapDistPct` wraps (#1572). The plain sum is then a lap off for
  * that tick, and a ranking on it moves a car a lap ahead or behind and back:

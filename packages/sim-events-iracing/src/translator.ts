@@ -131,7 +131,7 @@ import { diffPitStopPosition, keepPitStopPositionAcrossReplay } from "./diff/pit
 import { diffPitsOpen } from "./diff/pits-open.js";
 import { heldBeforeLeavingWorld, updatePositionTracking } from "./diff/race-finish.js";
 import { diffRadar, resolveRadarState } from "./diff/radar.js";
-import { stepReplayProgress } from "./diff/replay-progress.js";
+import { stepReplayProgress } from "./diff/line-progress.js";
 import { diffRollingStart } from "./diff/rolling-start.js";
 import { diffSectorStart } from "./diff/sector-start.js";
 import { diffSectorTimes } from "./diff/sector-times.js";
@@ -294,7 +294,7 @@ type TranslatorInstance = {
   } | null;
   /**
    * The replay step's per-car progress (issue #1682,
-   * `diff/replay-progress.ts`) paired with the telemetry object it was read
+   * `diff/line-progress.ts`) paired with the telemetry object it was read
    * from: the canonical order's source on a replay frame. The order uses it
    * only for that very telemetry (`replayProgressFor`), so a live tick never
    * sees a replay reading. Kept here rather than in `TranslatorState` so no

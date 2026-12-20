@@ -13,8 +13,8 @@
  * where iRacing's two arrays can disagree for a tick ({@link readCarProgress}),
  * through the one per-car reading ({@link readCarLineProgress}) and its
  * policies. The per-tick loop over every car is `readLineProgress`
- * (`replay-progress.ts`, to be renamed `line-progress.ts`), which the live and
- * the replay line-progress steps share (issue #1742).
+ * (`line-progress.ts`), which the live and the replay line-progress steps
+ * share (issue #1742).
  *
  * It publishes nothing. All math on a trace lives in `@iracedeck/iracing-sdk`
  * `gap-utils.ts`; this module only sequences it against its slice.
@@ -207,7 +207,7 @@ export function confirmedLastProgress(slice: CarProgressState, carIdx: number): 
  * the span it corrects across, how long a run confirms, and which lap
  * fractions are readings at all. The rules are this module's; a policy only
  * picks between them. {@link LIVE_CAR_PROGRESS_POLICY} is the live step's;
- * the replay step's is `REPLAY_CAR_PROGRESS_POLICY` (`replay-progress.ts`).
+ * the replay step's is `REPLAY_CAR_PROGRESS_POLICY` (`line-progress.ts`).
  */
 export type CarProgressPolicy = {
   /** Which way a tick may lie from the last read ({@link CarProgressSpan}). */
