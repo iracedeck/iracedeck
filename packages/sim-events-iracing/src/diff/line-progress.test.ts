@@ -630,6 +630,41 @@ describe("stepLiveProgress — readings", () => {
   });
 });
 
+describe("stepLiveProgress — a tick with no finite SessionTime", () => {
+  it.each([
+    { label: "NaN", sessionTime: Number.NaN },
+    { label: "missing", sessionTime: undefined },
+  ])(
+    "reads every car uncorrected, the plain sum, and leaves no previous tick to correct the next against ($label)",
+    ({ sessionTime }) => {
+      const slice = createLineProgressState();
+
+      driveLive(slice, APPROACH);
+
+      // The counter stepping a tick early, on a tick with no usable time.
+      const telemetry = { ...liveTick(0, [[7, 0.99995]]), SessionTime: sessionTime } as TelemetryData;
+
+      expect(stepLiveProgress(slice, telemetry)![0]).toBeCloseTo(7.99995, 10);
+      expect(slice.lastReadSessionTime).toBeNull();
+
+      // The next tick, though one tick after the last timed one, has nothing in span.
+      const [next] = stepLiveProgress(slice, liveTick(100 + (APPROACH.length + 1) * TICK_S, [[7, 0.99998]]))!;
+
+      expect(next).toBeCloseTo(7.99998, 10);
+    },
+  );
+
+  it("positive control: the same crossing on a timed tick is corrected", () => {
+    const slice = createLineProgressState();
+
+    driveLive(slice, APPROACH);
+
+    const [crossing] = stepLiveProgress(slice, liveTick(100 + APPROACH.length * TICK_S, [[7, 0.99995]]))!;
+
+    expect(crossing).toBeCloseTo(6.99995, 10);
+  });
+});
+
 describe("stepLiveProgress — a car before its first crossing (#1742, decision 1)", () => {
   /**
    * In the world with its counter at -1, confirmed by a run inside the band,
