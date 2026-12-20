@@ -73,6 +73,18 @@ describe("carInWorld", () => {
     expect(carInWorld(telemetry([{ idx: 2, dist: -1 }]))(2)).toBe(false);
   });
 
+  it("counts a car a hair below zero as at the line, and one at -1 as nowhere (#1742)", () => {
+    // The near-zero fraction a car can read the tick after crossing the line is
+    // a reading (readLapFraction); the -1 sentinel is not.
+    const field = telemetry([
+      { idx: 2, dist: -0.00004 },
+      { idx: 3, dist: -1 },
+    ]);
+
+    expect(carInWorld(field)(2)).toBe(true);
+    expect(carInWorld(field)(3)).toBe(false);
+  });
+
   it("accepts every off-track-but-in-world surface (a car in the pits is still there)", () => {
     for (const surface of [TrkLoc.OffTrack, TrkLoc.InPitStall, TrkLoc.AproachingPits] as const) {
       expect(carInWorld(telemetry([{ idx: 2, dist: 0.4, surface }]))(2), `surface ${surface}`).toBe(true);
@@ -345,6 +357,69 @@ describe("findNearestCarOnTrack", () => {
     expect(findNearestCarOnTrack(telemetry, 10, "ahead")).toBe(3);
     expect(findNearestCarOnTrack(telemetry, 10, "behind")).toBe(3);
   });
+
+  describe("a reference car a hair below zero is at the line (#1742)", () => {
+    // Reference car 1 reads -0.00004, which sits at 0.99996 on the lap. Car 2
+    // is just ahead across the line, car 3 a little behind, car 4 near the
+    // start/finish line on the far side (the fallback would pick it).
+    const field = makeTelemetry(1, [
+      { idx: 1, laps: 5, dist: -0.00004 },
+      { idx: 2, laps: 5, dist: 0.01 },
+      { idx: 3, laps: 4, dist: 0.95 },
+      { idx: 4, laps: 4, dist: 0.999 },
+    ]);
+
+    it("measures round the lap from it rather than falling back", () => {
+      expect(findNearestCarOnTrack(field, 1, "ahead")).toBe(2);
+      // Behind, car 4 at 0.999 is 0.00096 back; without a reference position
+      // the fallback would pick it for both directions.
+      expect(findNearestCarOnTrack(field, 1, "behind")).toBe(4);
+    });
+
+    it("places a candidate a hair below zero just short of the line, from a reference past it", () => {
+      const short = makeTelemetry(1, [
+        { idx: 1, laps: 5, dist: 0.99999 },
+        { idx: 2, laps: 5, dist: 0.5 },
+        { idx: 3, laps: 6, dist: -0.00004 },
+      ]);
+
+      // Car 3 at -0.00004 sits at 0.99996, 0.00003 behind the reference.
+      expect(findNearestCarOnTrack(short, 1, "behind")).toBe(3);
+      expect(findNearestCarOnTrack(short, 1, "ahead")).toBe(2);
+    });
+
+    it("still finds that candidate ahead when it is the only one, round the lap", () => {
+      const alone = makeTelemetry(1, [
+        { idx: 1, laps: 5, dist: 0.99999 },
+        { idx: 3, laps: 6, dist: -0.00004 },
+      ]);
+
+      // Ahead it is 0.99997 round the lap. A raw (x - y + 1) % 1 reads
+      // -0.00003, which the dist > 0 test drops, leaving no car at all.
+      expect(findNearestCarOnTrack(alone, 1, "ahead")).toBe(3);
+    });
+
+    it("falls back when the reference reads -1", () => {
+      const gone = makeTelemetry(1, [
+        { idx: 1, laps: 5, dist: -1 },
+        { idx: 2, laps: 5, dist: 0.3 },
+        { idx: 3, laps: 4, dist: 0.99 },
+      ]);
+
+      expect(findNearestCarOnTrack(gone, 1, "ahead")).toBe(3);
+      expect(findNearestCarOnTrack(gone, 1, "behind")).toBe(3);
+    });
+
+    it("takes a candidate a hair below zero as nearest the line in the fallback", () => {
+      const fallback = makeTelemetry(1, [
+        { idx: 1, laps: 5, dist: -1 },
+        { idx: 2, laps: 5, dist: 0.002 },
+        { idx: 3, laps: 4, dist: -0.00004 },
+      ]);
+
+      expect(findNearestCarOnTrack(fallback, 1, "ahead")).toBe(3);
+    });
+  });
 });
 
 describe("nearestCarGapMeters", () => {
@@ -377,6 +452,34 @@ describe("nearestCarGapMeters", () => {
 
     // idx 1 (1 m away) is skipped, so the nearest is idx 2 at 0.2 → 200 m.
     expect(nearestCarGapMeters(telemetry, 0, 1000)).toBeCloseTo(200);
+  });
+
+  it("measures from a reference car a hair below zero, and not from one at -1 (#1742)", () => {
+    const atLine = makeTelemetry(0, [
+      { idx: 0, laps: 1, dist: -0.00004 },
+      { idx: 1, laps: 1, dist: 0.005 },
+    ]) as unknown as TelemetryData;
+
+    // -0.00004 sits at 0.99996: 0.00504 of a 1000 m lap to car 1.
+    expect(nearestCarGapMeters(atLine, 0, 1000)).toBeCloseTo(5.04, 6);
+
+    const gone = makeTelemetry(0, [
+      { idx: 0, laps: 1, dist: -1 },
+      { idx: 1, laps: 1, dist: 0.005 },
+    ]) as unknown as TelemetryData;
+
+    expect(nearestCarGapMeters(gone, 0, 1000)).toBeNull();
+  });
+
+  it("never reads a negative gap across the line from a reference just short of it (#1742)", () => {
+    const telemetry = makeTelemetry(0, [
+      { idx: 0, laps: 1, dist: 0.99999 },
+      { idx: 1, laps: 2, dist: -0.00004 },
+    ]) as unknown as TelemetryData;
+
+    // Car 1 sits at 0.99996: 0.00003 of the lap, 0.03 m. A raw |x - y| would
+    // read 1.00003, folded to -0.00003.
+    expect(nearestCarGapMeters(telemetry, 0, 1000)).toBeCloseTo(0.03, 6);
   });
 
   it("returns null when there are no other cars, no telemetry, or no track length", () => {
@@ -456,6 +559,20 @@ describe("forwardGapMeters", () => {
     expect(forwardGapMeters(partial, 0, 1, 1000)).toBeNull(); // slot 1 is empty: -1
     expect(forwardGapMeters(partial, 0, 9, 1000)).toBeNull(); // beyond the arrays
     expect(forwardGapMeters(partial, 0, 3, 1000)).toBeCloseTo(100);
+  });
+
+  it("measures a car a hair below zero as at the line, inside [0, trackLength) (#1742)", () => {
+    const line = makeTelemetry(0, [
+      { idx: 0, laps: 1, dist: -0.00004 },
+      { idx: 1, laps: 1, dist: 0.99999 },
+      { idx: 2, laps: 1, dist: 0.1 },
+    ]) as unknown as TelemetryData;
+
+    // 0.99996 → 0.99999 is 0.00003 forward; 0.99999 → 0.99996 the rest of the lap.
+    expect(forwardGapMeters(line, 0, 1, 1000)).toBeCloseTo(0.03, 6);
+    expect(forwardGapMeters(line, 1, 0, 1000)).toBeCloseTo(999.97, 6);
+    expect(forwardGapMeters(line, 0, 2, 1000)).toBeCloseTo(100.04, 6);
+    expect(forwardGapMeters(line, 1, 0, 1000)).toBeLessThan(1000);
   });
 
   it("takes the tick's in-world predicate from a caller that has already built it, and answers the same", () => {

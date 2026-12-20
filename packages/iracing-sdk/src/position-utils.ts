@@ -1,3 +1,4 @@
+import { readLapFraction } from "./track-utils.js";
 import type { TelemetryData } from "./types.js";
 
 /**
@@ -36,8 +37,12 @@ export function rankRaceScores(scores: readonly (number | null | undefined)[]): 
  * Calculates race positions from lap completion data.
  *
  * Scores each active car as `CarIdxLapCompleted + CarIdxLapDistPct` and ranks
- * the scores through {@link rankRaceScores}. A car is active when both
- * `lapCompleted >= 0` AND `lapDistPct >= 0`.
+ * the scores through {@link rankRaceScores}. A car is active when
+ * `lapCompleted >= 0` AND its lap fraction is a reading by
+ * `readLapFraction` (`track-utils.ts`, #1742): a fraction a hair below zero
+ * is a car at the line, kept as it stands so the score stays continuous
+ * (7 - 0.00004 = 6.99996), while iRacing's `-1` sentinel is no reading.
+ * The lap count keeps its own `>= 0` rule.
  *
  * @returns Array indexed by carIdx — value is 1-based position, 0 for inactive cars.
  */
@@ -50,7 +55,9 @@ export function calculateRacePositions(telemetry: TelemetryData | null): number[
   const scores = new Array<number | null>(length).fill(null);
 
   for (let i = 0; i < length; i++) {
-    if (lapCompleted[i] >= 0 && lapDistPct[i] >= 0) scores[i] = lapCompleted[i] + lapDistPct[i];
+    const fraction = readLapFraction(lapDistPct[i]);
+
+    if (lapCompleted[i] >= 0 && fraction !== null) scores[i] = lapCompleted[i] + fraction;
   }
 
   return rankRaceScores(scores);
