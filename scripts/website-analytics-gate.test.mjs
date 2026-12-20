@@ -1,0 +1,150 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import url from "node:url";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import {
+  ANALYTICS_CHOICE_HASH,
+  GTAG_QUEUE_NAME,
+  GTAG_SCRIPT_URL,
+  GTAG_STUB_SCRIPT,
+} from "../packages/website/src/analytics-consent.ts";
+
+/**
+ * The website's Google Analytics gate (#1884).
+ *
+ * iracedeck.com may load Google Analytics only after the visitor presses
+ * Accept, and only `src/analytics-consent.ts` decides that. A second loader
+ * anywhere in the site, a `<script src>` in `astro.config.mjs`'s head, a
+ * preconnect, a copy in `public/`, would defeat the gate with nothing red, so
+ * this reads the sources rather than a build: the website suite does not build,
+ * and a `dist/` on disk may be stale. A host a dependency injects is beyond it;
+ * the by-hand Network check covers that.
+ */
+const repoRoot = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), "..");
+const CONSENT_MODULE = "packages/website/src/analytics-consent.ts";
+const ASTRO_CONFIG = "packages/website/astro.config.mjs";
+
+/** A Google Analytics host or the library's path, however a copy might spell it. */
+const GA_PATTERN = /googletagmanager\.com|google-analytics\.com|gtag\/js/gi;
+
+/** Git's own rule for a binary file: a NUL byte in its first 8000 bytes. Images and fonts are skipped by it, not by a list. */
+const isBinary = (buffer) => buffer.subarray(0, 8000).includes(0);
+
+/**
+ * `astro.config.mjs` and every file under the website's `src/` and `public/`
+ * that git tracks or would add, with its text. Asking git keeps
+ * `node_modules`, `dist` and the generated artifacts out without a list here.
+ */
+function gatedSources() {
+  return execFileSync(
+    "git",
+    [
+      "ls-files",
+      "--cached",
+      "--others",
+      "--exclude-standard",
+      "--",
+      ASTRO_CONFIG,
+      "packages/website/src",
+      "packages/website/public",
+    ],
+    { cwd: repoRoot, encoding: "utf8" },
+  )
+    .split("\n")
+    .filter((file) => file !== "" && existsSync(path.join(repoRoot, file)))
+    .map((file) => ({ file, buffer: readFileSync(path.join(repoRoot, file)) }))
+    .filter(({ buffer }) => !isBinary(buffer))
+    .map(({ file, buffer }) => ({ file, text: buffer.toString("utf8") }));
+}
+
+/** Every Google Analytics mention in `sources`, by file, outside the consent module. */
+function offenders(sources) {
+  return sources.flatMap(({ file, text }) =>
+    file === CONSENT_MODULE ? [] : [...text.matchAll(GA_PATTERN)].map((match) => `${file}: ${match[0]}`),
+  );
+}
+
+// Whole-tree work, done once with its own timeout so it never runs inside a test under full-suite load (#1818).
+const WHOLE_TREE_SCAN_TIMEOUT_MS = 60_000;
+
+describe("website analytics gate", () => {
+  let sources = [];
+
+  beforeAll(() => {
+    sources = gatedSources();
+  }, WHOLE_TREE_SCAN_TIMEOUT_MS);
+
+  it("reads the config, src/ and public/, the consent module and public's scripts included", () => {
+    // The checks below pass on an empty list, so prove the list is the website's.
+    const files = sources.map(({ file }) => file);
+
+    expect(files.length).toBeGreaterThan(80);
+    expect(files).toContain(ASTRO_CONFIG);
+    expect(files).toContain(CONSENT_MODULE);
+    expect(files).toContain("packages/website/src/components/Footer.astro");
+    expect(files).toContain("packages/website/public/diagram-zoom.js");
+    expect(files).toContain("packages/website/public/docs/template-variables.html");
+  });
+
+  it("finds the gtag.js URL in the consent module, so its exemption is not vacuous", () => {
+    const module = sources.find(({ file }) => file === CONSENT_MODULE);
+
+    expect(GTAG_SCRIPT_URL).toMatch(GA_PATTERN);
+    expect(module?.text.match(GA_PATTERN)).toEqual(["googletagmanager.com", "gtag/js"]);
+  });
+
+  it("names a Google Analytics host nowhere but the consent module", () => {
+    expect(offenders(sources)).toEqual([]);
+  });
+
+  it("catches a planted mention in any file but the module, however it is spelled", () => {
+    const planted = [
+      {
+        file: "packages/website/src/components/Planted.astro",
+        text: '<script src="https://www.googletagmanager.com/gtag/js?id=G-X">',
+      },
+      { file: "packages/website/public/planted.js", text: "s.src='//WWW.GOOGLE-ANALYTICS.COM/analytics.js'" },
+      { file: ASTRO_CONFIG, text: 'attrs: { rel: "preconnect", href: "www.googletagmanager.com" }' },
+      { file: "packages/website/src/analytics-consent.test.ts", text: "load('/gtag/js?id=1')" },
+      { file: CONSENT_MODULE, text: GTAG_SCRIPT_URL },
+      { file: "packages/website/src/content/docs/privacy.md", text: "Google Analytics, run by Google" },
+    ];
+
+    expect(offenders(planted)).toEqual([
+      "packages/website/src/components/Planted.astro: googletagmanager.com",
+      "packages/website/src/components/Planted.astro: gtag/js",
+      "packages/website/public/planted.js: GOOGLE-ANALYTICS.COM",
+      `${ASTRO_CONFIG}: googletagmanager.com`,
+      "packages/website/src/analytics-consent.test.ts: gtag/js",
+    ]);
+  });
+
+  describe("the head stub", () => {
+    it("is the module's stub, which only queues and names neither dataLayer nor a Google host", () => {
+      const config = sources.find(({ file }) => file === ASTRO_CONFIG)?.text ?? "";
+
+      expect(config).toContain('import { GTAG_STUB_SCRIPT } from "./src/analytics-consent.ts";');
+      expect(config).toContain("content: GTAG_STUB_SCRIPT,");
+      expect(config).not.toMatch(/dataLayer|gtag\(\s*['"]config/);
+      expect(GTAG_STUB_SCRIPT).toContain(GTAG_QUEUE_NAME);
+      expect(GTAG_STUB_SCRIPT).not.toMatch(/dataLayer|gtag\(\s*['"]config|google/i);
+    });
+  });
+
+  it("has no heading or element that would take the Analytics choice fragment", () => {
+    const id = ANALYTICS_CHOICE_HASH.slice(1);
+    const taken = sources.flatMap(({ file, text }) =>
+      text
+        .split(/\r?\n/)
+        .flatMap((line, index) =>
+          /^#{1,6}\s+analytics[\s-]+choice\s*$/i.test(line) || new RegExp(`id=["']${id}["']`).test(line)
+            ? [`${file}:${index + 1}`]
+            : [],
+        ),
+    );
+
+    expect(taken).toEqual([]);
+  });
+});
