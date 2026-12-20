@@ -262,7 +262,10 @@ describe("diffOpponentPit", () => {
       return t;
     }
 
-    const AHEAD = { event: "opponentPit.entered", data: { relation: "ahead", carIdx: 3, position: 3, isMultiClass: false } };
+    const AHEAD = {
+      event: "opponentPit.entered",
+      data: { relation: "ahead", carIdx: 3, position: 3, isMultiClass: false },
+    };
 
     it("a car a hair below the line (-0.00004) has a reading and passes", () => {
       run(state, makeField(), 1000);
@@ -282,7 +285,13 @@ describe("diffOpponentPit", () => {
     it("a car at the out-of-world -1 is screened out", () => {
       run(state, makeField(), 1000);
 
-      expect(run(state, entering((t) => (t.CarIdxLapDistPct[3] = -1)), 2000)).toEqual([]);
+      expect(
+        run(
+          state,
+          entering((t) => (t.CarIdxLapDistPct[3] = -1)),
+          2000,
+        ),
+      ).toEqual([]);
     });
 
     it("with readings: a car with no reading this tick is skipped, though its arrays look valid", () => {

@@ -308,9 +308,10 @@ describe("calculateCanonicalRacePositions — the live step's progress (#1742)",
   const LIVE_READINGS = [6.9999, 7.5, 7.2];
 
   it("ranks by the live readings, as the live source, when it is handed them", () => {
-    expect(
-      calculateCanonicalRacePositions(createInitialState(), racing(), null, true, null, LIVE_READINGS),
-    ).toEqual({ positions: [3, 1, 2], source: "live" });
+    expect(calculateCanonicalRacePositions(createInitialState(), racing(), null, true, null, LIVE_READINGS)).toEqual({
+      positions: [3, 1, 2],
+      source: "live",
+    });
   });
 
   it("positive control: without them the live source ranks the plain sum", () => {

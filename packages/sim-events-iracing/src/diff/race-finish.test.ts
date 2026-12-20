@@ -455,7 +455,14 @@ describe("the line reading (#1742)", () => {
       lastRead = sessionTime;
 
       return lc.map((_, i) => {
-        const reading = readCarLineProgress(lc[i], dp[i], memory[i] ?? NO_MEMORY, tick, LIVE_CAR_PROGRESS_POLICY, ts[i]);
+        const reading = readCarLineProgress(
+          lc[i],
+          dp[i],
+          memory[i] ?? NO_MEMORY,
+          tick,
+          LIVE_CAR_PROGRESS_POLICY,
+          ts[i],
+        );
 
         memory[i] = reading === null ? NO_MEMORY : reading;
 
