@@ -2294,7 +2294,7 @@ describe("camera switches with no focused car in telemetry send nothing (#1771)"
     const action = await press(telemetry, CUSTOM_FILE_GROUPS, CHANGE_CAMERA);
 
     expect(mockCamera.switchNum).not.toHaveBeenCalled();
-    expect(action["logger"].debug).toHaveBeenCalledWith(expect.stringContaining("Camera change skipped"));
+    expect(action["logger"].info).toHaveBeenCalledWith("Camera change skipped: no car in focus");
   });
 
   it("Change Camera still switches when the camera is on car index 0", async () => {
@@ -2309,7 +2309,7 @@ describe("camera switches with no focused car in telemetry send nothing (#1771)"
 
     expect(mockCamera.switchNum).not.toHaveBeenCalled();
     expect(mockCamera.cycleCamera).not.toHaveBeenCalled();
-    expect(action["logger"].debug).toHaveBeenCalledWith(expect.stringContaining("Camera cycle skipped"));
+    expect(action["logger"].info).toHaveBeenCalledWith("Camera cycle skipped: no car in focus");
   });
 
   it.each(NO_FOCUSED_CAR)(
@@ -2333,6 +2333,84 @@ describe("camera switches with no focused car in telemetry send nothing (#1771)"
 
     expect(getCarNumberRawFromSessionInfo).toHaveBeenCalledWith({}, 0);
     expect(mockCamera.switchNum).toHaveBeenCalledWith(42, 2, 0);
+  });
+
+  describe("beside a switch waiting behind a replay jump", () => {
+    /** A stand-in switch waiting for a jump to land, as another key's press leaves one. */
+    function switchWaitingBehindAJump() {
+      let settle!: (outcome: ReplaySettledOutcome) => void;
+      const landed = new Promise<ReplaySettledOutcome>((resolve) => (settle = resolve));
+      const waitingSend = vi.fn();
+
+      _resetCameraSwitchWaiter();
+      const done = requestCameraSwitch(waitingSend, {
+        by: "stand-in",
+        label: "Stand-in",
+        name: "stand-in camera",
+        asked: "a stand-in press",
+        surface: "the stand-in",
+        stillValid: () => true,
+        jumps: { isUnderWay: () => true, waitToSettle: () => landed },
+        logger: silentLogger,
+      });
+
+      return { waitingSend, land: () => settle("settled"), done };
+    }
+
+    afterEach(() => {
+      _resetCameraSwitchWaiter();
+    });
+
+    it.each([
+      ["Change Camera", CHANGE_CAMERA],
+      ["Cycle Camera", CYCLE_CAMERA],
+      ["Cycle Driving Camera", CYCLE_DRIVING],
+    ])("a %s press with no car in focus never replaces it", async (_label, settings) => {
+      const waiting = switchWaitingBehindAJump();
+
+      await press({ CamGroupNumber: 5 }, CUSTOM_FILE_GROUPS, settings);
+      waiting.land();
+      await waiting.done;
+
+      expect(waiting.waitingSend).toHaveBeenCalledOnce();
+      expect(mockCamera.switchNum).not.toHaveBeenCalled();
+      expect(mockCamera.cycleDrivingCamera).not.toHaveBeenCalled();
+    });
+
+    it("a press made with a car in focus sends nothing if the camera has lost its car by the landing", async () => {
+      const action = track(new CameraControls());
+      vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue({ CamCarIdx: 4, CamGroupNumber: 5 });
+      vi.mocked(action["sdkController"].getSessionInfo).mockReturnValue({});
+      vi.mocked(getCameraGroupsFromSessionInfo).mockReturnValue(CUSTOM_FILE_GROUPS);
+      vi.mocked(getCarNumberRawFromSessionInfo).mockReturnValue(42);
+      // On screen, so the switch is still wanted when the jump lands.
+      const key = {
+        id: "k1771",
+        deviceId: "dev-1",
+        deviceType: 0,
+        isKey: () => true,
+        isDial: () => false,
+        setTitle: vi.fn(async () => {}),
+        setSettings: vi.fn(async () => {}),
+        setImage: vi.fn(async () => {}),
+      };
+      await action.onWillAppear({ action: key, payload: { settings: CHANGE_CAMERA } } as never);
+
+      const waiting = switchWaitingBehindAJump();
+      await action.onKeyDown({ action: key, payload: { settings: CHANGE_CAMERA } } as never);
+
+      vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue({ CamGroupNumber: 5 });
+      waiting.land();
+      await waiting.done;
+      await vi.waitFor(() =>
+        expect(action["logger"].debug).toHaveBeenCalledWith(
+          expect.stringContaining("Camera change skipped: telemetry names no focused car"),
+        ),
+      );
+
+      expect(waiting.waitingSend).not.toHaveBeenCalled();
+      expect(mockCamera.switchNum).not.toHaveBeenCalled();
+    });
   });
 });
 

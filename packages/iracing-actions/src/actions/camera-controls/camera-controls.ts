@@ -1813,6 +1813,12 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     // nothing to send, and never replaces a switch waiting behind a jump.
     if (target === "cycle-camera" && !this.cycleCameraHasTarget(cameraGroupSubset)) return;
 
+    // Nor does a Cycle Camera or Cycle Driving Cam press with no car in focus
+    // (#1771): the step keeps the camera on its car, and there is none.
+    if ((target === "cycle-camera" || target === "cycle-driving") && !this.pressHasFocusedCar("Camera cycle skipped")) {
+      return;
+    }
+
     // Nor does a Cycle by Car # press with no telemetry or no car to step to
     // (`canStepCarNumber`, which warns): the step itself is worked out again
     // when the switch goes out.
@@ -2211,6 +2217,24 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   }
 
   /**
+   * Whether a press that keeps the camera on its car has a car to keep it on
+   * (#1771). Checked at press time, so a press with none never replaces a
+   * switch waiting behind a replay jump; the send checks again, since the
+   * camera may lose its car while the switch waits. With no telemetry at all
+   * the press goes on, and the send says so, as before.
+   */
+  private pressHasFocusedCar(skipped: string): boolean {
+    const telemetry = this.sdkController.getCurrentTelemetry();
+
+    if (!telemetry || focusedCarIdx(telemetry) !== null) return true;
+
+    this.logger.info(`${skipped}: no car in focus`);
+    this.logger.debug(`CamCarIdx: ${telemetry.CamCarIdx}`);
+
+    return false;
+  }
+
+  /**
    * Change Camera, through {@link requestSwitch}: a switch of the angle only, so
    * it leaves a lap walk alone. A key whose group the session lacks has nothing
    * to send (#1653), and never replaces a switch waiting behind a jump; the
@@ -2221,6 +2245,8 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     const target = this.resolveChangeCameraTarget(settings);
 
     if (target === null) return;
+
+    if (!this.pressHasFocusedCar("Camera change skipped")) return;
 
     this.requestSwitch(ask, { by: "change-camera", name: `${target.displayName} camera`, changesCar: false }, () =>
       this.sendChangeCamera(settings),
