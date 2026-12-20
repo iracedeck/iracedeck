@@ -26,8 +26,7 @@ import { describe, expect, it } from "vitest";
  * frame drawn before the super call — through the surface field, a helper, a
  * direct `setDialImage` or an alias of `this` — would be decided against no
  * settings, or the previous ones. The one exception is `PRE_SUPER_WORK`, a
- * named allow-list (Audio Controls' migration and seed writes, Camera Controls'
- * delivered-Mode bookkeeping), whose
+ * named allow-list (Camera Controls' delivered-Mode bookkeeping), whose
  * pre-super statements are checked to reach no surface field and draw nothing.
  *
  * It reads source text. `scanSource` blanks comments, and the contents of
@@ -670,11 +669,6 @@ type OrderedLifecycleMember = (typeof ORDERED_LIFECYCLE)[number];
  * An entry whose member calls `super` first after all is stale and fails.
  */
 const PRE_SUPER_WORK: Readonly<Record<string, { members: readonly OrderedLifecycleMember[]; reason: string }>> = {
-  "audio-controls/audio-controls.ts": {
-    members: ["onWillAppear"],
-    reason:
-      "its legacy-settings migration and fresh-key seed are setSettings writes that draw nothing, made before super so the base's addedWithVersion stamp lands last and carries them (#1453, #1761); #1794 moves them onto updateSettings",
-  },
   "camera-controls/camera-controls.ts": {
     members: ["onWillAppear", "onDidReceiveSettings"],
     reason:
@@ -1521,7 +1515,7 @@ const RECEIVE_OK = `    await super.onDidReceiveSettings(ev);
       await this.dialSurface.didReceiveSettings(ev.action, this.parseSettings(ev.payload.settings));
     }`;
 
-/** Audio Controls' shape: migration and seed writes before super, none of them a surface use. */
+/** Audio Controls' shape before #1928: migration and seed writes before super, none of them a surface use. */
 const APPEAR_PRE_SUPER_WRITES = `    // BEFORE super: this.dialSurface is not touched here.
     await this.persistMigratedSettings(ev);
 

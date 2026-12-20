@@ -33,10 +33,13 @@ const RETIRED_BINDING_KEY_MAP: Record<string, string> = {
  * `dial.setting` (#802). Without this, an unknown enum value fails the settings
  * parse and the key silently falls back to all defaults (wrong icon + wrong
  * behavior; on a dial, `DialSettings.catch` would also discard the user's dial
- * appearance overrides). Returns `{ migrated, changed }` so callers can persist
- * via `ev.action.setSettings(migrated)` — mirrors
- * `migrateUseViewedCarToDriverTarget` (race-admin, #491). Safe on non-object
- * inputs.
+ * appearance overrides). Returns `{ migrated, changed }`, the shape deck-core's
+ * `migrationUpdate` takes (#1794): it gates the write on the delivered settings
+ * and applies it onto the newest record, so this stays pure. It never reads the
+ * `addedWithVersion` stamp and never rewrites a canonical `dial.setting`, so
+ * the plugin's own writes (the stamp, the #802 `dial.setting` seed) never
+ * change its answer. Mirrors `migrateUseViewedCarToDriverTarget` (race-admin,
+ * #491). Safe on non-object inputs.
  */
 export function migrateLfeIntensityModes(raw: unknown): {
   migrated: Record<string, unknown>;

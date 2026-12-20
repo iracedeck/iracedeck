@@ -5,8 +5,9 @@
  * from the iRacing SDK's `csFocusAtExiting` enum (the underlying behavior is
  * iRacing's "Most Exciting" director focus, not pit-lane related).
  *
- * Returns `{ migrated, changed }` so callers can decide whether to persist
- * via `ev.action.setSettings(migrated)`. Safe on non-object inputs.
+ * Returns `{ migrated, changed }`, the shape deck-core's `migrationUpdate`
+ * takes (#1794): it gates the write on the delivered settings and applies it
+ * onto the newest record, so this stays pure. Safe on non-object inputs.
  *
  * Mirrors the pattern of `migrateRespondPmToReply`.
  */

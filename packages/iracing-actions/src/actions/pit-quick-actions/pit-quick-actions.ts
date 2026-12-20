@@ -12,6 +12,7 @@ import {
   type IDeckWillAppearEvent,
   type IDeckWillDisappearEvent,
   migrateLegacyActionToMode,
+  migrationUpdate,
   renderIconTemplate,
   resolveBorderSettings,
   resolveGraphicSettings,
@@ -207,17 +208,15 @@ export class PitQuickActions extends SimIRacingAction<PitQuickActionsSettings> {
 
   override async onWillAppear(ev: IDeckWillAppearEvent<PitQuickActionsSettings>): Promise<void> {
     await super.onWillAppear(ev);
-    const { migrated, changed } = migrateLegacyActionToMode(ev.payload.settings);
+    // The legacy `action` key renamed to `mode` (#1794): decided on the
+    // delivered settings, written onto the context's newest record, so it
+    // keeps the stamp and any newer Property Inspector change. A failed write
+    // is warned there; `parseSettings` migrates every read anyway.
+    const update = migrationUpdate(ev.payload.settings, migrateLegacyActionToMode);
 
-    if (changed) {
-      try {
-        await ev.action.setSettings(migrated);
-      } catch (error) {
-        this.logger.warn(`Failed to persist migrated settings: ${error instanceof Error ? error.message : error}`);
-      }
-    }
+    if (update) await this.updateSettings(ev, update);
 
-    const settings = this.parseSettings(migrated);
+    const settings = this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
     this.activeContexts.set(ev.action.id, settings);
     await this.updateDisplay(ev, settings);
 
@@ -239,7 +238,7 @@ export class PitQuickActions extends SimIRacingAction<PitQuickActionsSettings> {
 
   override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<PitQuickActionsSettings>): Promise<void> {
     await super.onDidReceiveSettings(ev);
-    const settings = this.parseSettings(ev.payload.settings);
+    const settings = this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
     this.activeContexts.set(ev.action.id, settings);
     this.lastState.delete(ev.action.id);
     await this.updateDisplay(ev, settings);

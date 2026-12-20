@@ -1,9 +1,12 @@
 import { dataUriToSvg } from "@iracedeck/deck-core";
+import { ContextSettings } from "@iracedeck/deck-core/testing";
+import { silentLogger } from "@iracedeck/logger";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import {
   adjustStyleSettingsFields,
+  freshKeyStyleSeed,
   getViewIdForAdjustment,
   hasPairedValueSource,
   isPillMiddleStyle,
@@ -11,7 +14,6 @@ import {
   noValueFormOf,
   pairedKeyNeedsTelemetry,
   resolvePairPosition,
-  seedFreshKeyStyle,
   stripUnit,
   styleShowsValue,
   telemetryMemoValue,
@@ -48,20 +50,63 @@ describe("adjustStyleSettingsFields", () => {
   });
 });
 
-describe("seedFreshKeyStyle", () => {
-  it("stamps split on an empty settings object", () => {
-    expect(seedFreshKeyStyle({})).toEqual({ keyStyle: "split" });
-    expect(seedFreshKeyStyle(undefined)).toEqual({ keyStyle: "split" });
+describe("freshKeyStyleSeed (#1794)", () => {
+  it.each([
+    ["an empty object", {}],
+    ["undefined", undefined],
+    ["null", null],
+  ])("is a seed for a fresh placement delivered as %s", (_case, delivered) => {
+    expect(freshKeyStyleSeed(delivered)).toBeTypeOf("function");
   });
 
-  it("returns null for configured keys (any persisted field)", () => {
-    expect(seedFreshKeyStyle({ setting: "brake-bias" })).toBeNull();
-    expect(seedFreshKeyStyle({ keyStyle: "legacy" })).toBeNull();
+  it.each([
+    ["any persisted field", { setting: "brake-bias" }],
+    ["a stored keyStyle", { keyStyle: "legacy" }],
+    ["only a stamp", { addedWithVersion: "3.10.0" }],
+    ["a string", "nope"],
+    ["an array", [1]],
+    ["a number", 0],
+  ])("is null for a delivered payload with %s", (_case, delivered) => {
+    expect(freshKeyStyleSeed(delivered)).toBeNull();
   });
 
-  it("returns null for non-object garbage", () => {
-    expect(seedFreshKeyStyle("nope")).toBeNull();
-    expect(seedFreshKeyStyle([1])).toBeNull();
+  it("adds split onto the record it runs on, keeping every key there", () => {
+    const seed = freshKeyStyleSeed({})!;
+    const record = { addedWithVersion: "3.10.0", setting: "rear-wing", dial: { setting: "front-wing" } };
+
+    expect(seed(record)).toEqual({ ...record, keyStyle: "split" });
+    // A new object: the record itself is left as it was.
+    expect(record).toEqual({ addedWithVersion: "3.10.0", setting: "rear-wing", dial: { setting: "front-wing" } });
+  });
+
+  it.each(["legacy", "split", "edge-chevrons", null])("writes nothing once the record holds keyStyle %s", (style) => {
+    const seed = freshKeyStyleSeed(undefined)!;
+
+    expect(seed({ setting: "rear-wing", keyStyle: style })).toBeUndefined();
+  });
+
+  it("decides on the delivered payload, not on the record: a fresh key's record holding the stamp still gets it", () => {
+    // The record a parked or held seed re-runs on is never empty.
+    expect(freshKeyStyleSeed({})!({ addedWithVersion: "3.10.0" })).toEqual({
+      addedWithVersion: "3.10.0",
+      keyStyle: "split",
+    });
+  });
+
+  it("passes the record's add-only check, written once and then held without writing again", async () => {
+    const logger = { ...silentLogger, warn: vi.fn() };
+    const contextSettings = new ContextSettings(logger);
+    const setSettings = vi.fn(async (_settings: Record<string, unknown>) => {});
+    const action = { id: "ctx", setSettings };
+    const ev = (settings: Record<string, unknown>) => ({ action, payload: { settings } }) as never;
+
+    contextSettings.appear(ev({}));
+    await contextSettings.seed(ev({}), freshKeyStyleSeed({})!);
+    await contextSettings.receive(ev({ keyStyle: "split", setting: "rear-wing" }));
+
+    expect(setSettings.mock.calls).toEqual([[{ keyStyle: "split" }]]);
+    expect(contextSettings.heldCount("ctx")).toBe(1);
+    expect(logger.warn).not.toHaveBeenCalled();
   });
 });
 

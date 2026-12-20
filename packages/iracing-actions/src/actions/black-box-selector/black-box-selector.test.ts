@@ -2,6 +2,8 @@ import { assembleIcon } from "@iracedeck/deck-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BLACK_BOX_CONTROL_KEYS } from "../../shared/black-box.js";
+import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
+import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
 import {
   BLACK_BOX_GLOBAL_KEYS,
   blackBoxKeyRepeats,
@@ -89,7 +91,11 @@ vi.mock("@iracedeck/deck-core", async () => {
     CommonSettings: {
       extend: (shape: never) => z.looseObject(shape),
     },
-    ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+    // The settings half is the shared fake base, on the REAL ContextSettings
+    // (#1761, #1794): the action reads its context's settings from the record.
+    ConnectionStateAwareAction: class MockConnectionStateAwareAction
+      extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+    {
       logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
       sdkController = { subscribe: vi.fn(), unsubscribe: vi.fn(), getCurrentTelemetry: vi.fn() };
       setKeyImage = vi.fn();
@@ -98,9 +104,6 @@ vi.mock("@iracedeck/deck-core", async () => {
       holdBinding = vi.fn().mockResolvedValue(undefined);
       releaseBinding = vi.fn().mockResolvedValue(undefined);
       isBindingMissing = vi.fn(() => false);
-      async onWillAppear() {}
-      async onDidReceiveSettings() {}
-      async onWillDisappear() {}
     },
     formatKeyBinding: vi.fn((b: { key: string; modifiers: string[] }) => {
       if (b.modifiers?.length) {
@@ -712,6 +715,80 @@ describe("BlackBoxSelector", () => {
 
         expect(vi.mocked(assembleIcon)).toHaveBeenLastCalledWith(expect.objectContaining({ bindingMissing: false }));
       });
+    });
+  });
+});
+
+// #1794 WI 2: Black Box Selector writes nothing of its own on its lifecycle,
+// but it reads the record after `super`, so what it draws and hands its dial
+// surface carries the plugin's writes (the stamp, a parked write re-run onto
+// newer settings), never only the event's payload. Each case runs over a host
+// whose sends settle at once and one whose sends settle only when released.
+describe("lifecycle reads the newest record (#1928)", () => {
+  const STAMP = "3.10.0";
+
+  afterEach(() => {
+    ContextSettingsActionBase.stampVersion = undefined;
+  });
+
+  describe.each([
+    ["settle at once", false],
+    ["settle only when released", true],
+  ] as const)("over a host whose sends %s", (_case, holdSends) => {
+    it("hands the dial surface the record's dial after a settings event, not the event's payload", async () => {
+      ContextSettingsActionBase.stampVersion = STAMP;
+      const action = new BlackBoxSelector();
+      const surface = action["dialSurface"];
+      const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+      const didReceiveSettings = vi.spyOn(surface, "didReceiveSettings").mockResolvedValue(undefined);
+      let appearEvent: unknown;
+      const onWillAppear = action.onWillAppear.bind(action);
+
+      action.onWillAppear = async (ev) => {
+        appearEvent = ev;
+        await onWillAppear(ev);
+      };
+      // A plugin write made while the dial appears (as a gesture's would be):
+      // its event is superseded by the PI change, so it parks and re-runs onto
+      // the PI's settings, which the PI's payload does not carry.
+      vi.spyOn(surface, "willAppear").mockImplementation(async () => {
+        await action["updateSettings"](appearEvent as never, (current) => ({
+          ...current,
+          dial: { ...(current.dial as Record<string, unknown>), rotation: "adjust-control" },
+        }));
+      });
+
+      host.appear({ dial: { rotation: "select-control" } });
+      host.piWrite({ mode: "direct", dial: { rotation: "select-control" } });
+      await host.drain();
+
+      expect(host.stored).toEqual({
+        mode: "direct",
+        dial: { rotation: "adjust-control" },
+        addedWithVersion: STAMP,
+      });
+      expect(didReceiveSettings).toHaveBeenLastCalledWith(
+        host.context,
+        expect.objectContaining({ rotation: "adjust-control" }),
+      );
+      host.expectNoHandlerErrors();
+    });
+
+    it("hands the dial surface the record on its appearance", async () => {
+      ContextSettingsActionBase.stampVersion = STAMP;
+      const action = new BlackBoxSelector();
+      const willAppear = vi.spyOn(action["dialSurface"], "willAppear").mockResolvedValue(undefined);
+      const host = new OrderedActionHost(action, { surface: "dial", holdSends });
+
+      host.appear({ dial: { rotation: "adjust-control" } });
+      await host.drain();
+
+      expect(host.stored).toEqual({ dial: { rotation: "adjust-control" }, addedWithVersion: STAMP });
+      expect(willAppear).toHaveBeenCalledExactlyOnceWith(
+        host.context,
+        expect.objectContaining({ rotation: "adjust-control" }),
+      );
+      host.expectNoHandlerErrors();
     });
   });
 });

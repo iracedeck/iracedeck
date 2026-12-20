@@ -1,6 +1,7 @@
 import {
   assembleIcon,
   DualPressTracker,
+  type FirstAppearanceFields,
   getDualPressDirections,
   getDualPressThresholdMs,
   getGlobalBorderSettings,
@@ -49,12 +50,13 @@ import {
 import {
   ADJUST_REPEAT_INTERVAL_MS,
   ADJUST_REPEAT_SAFETY_MS,
+  freshKeyStyleFields,
   hasPairedValueSource,
   pairedKeyNeedsTelemetry,
   renderPairedIconOrNull,
-  seedFreshKeyStyle,
   telemetryMemoValue,
 } from "../../shared/adjust-styles.js";
+import { legacyDialSettingSeed } from "../../shared/legacy-dial-seed.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
 import {
   generateSetupViewSvg,
@@ -279,23 +281,31 @@ export class SetupBrakes extends SimIRacingAction<SetupBrakesSettings> {
    */
   private readonly unsubscribeGlobalSettings = onGlobalSettingsChange(() => this.dialSurface.refreshAll());
 
+  /**
+   * A fresh key's Split style, in the `addedWithVersion` stamp's own write
+   * (#1928): written apart, it is lost when the appearance ends while the
+   * stamp's send is awaited, and the key stays Legacy for good
+   * (see `freshKeyStyleSeed`). A dial gets none.
+   */
+  protected override firstAppearanceUpdate(
+    ev: IDeckWillAppearEvent<SetupBrakesSettings>,
+  ): FirstAppearanceFields | undefined {
+    return ev.action.isDial() ? undefined : freshKeyStyleFields(ev.payload.settings);
+  }
+
   override async onWillAppear(ev: IDeckWillAppearEvent<SetupBrakesSettings>): Promise<void> {
     await super.onWillAppear(ev);
-    let settings = this.parseSettings(ev.payload.settings);
 
     if (ev.action.isDial()) {
       // One-shot #775 migration: a pre-merge encoder placement (Ulanzi 2.0
       // alphas) drove the flat keypad `setting` — carry a valid rotation value
       // over to `dial.setting` so the knob keeps adjusting what the user
       // configured, and persist so the PI shows it.
-      const seeded = seedDialFromLegacySetting(ev.payload.settings);
+      const seed = legacyDialSettingSeed(seedDialFromLegacySetting(ev.payload.settings));
 
-      if (seeded) {
-        await ev.action.setSettings(seeded);
-        settings = this.parseSettings(seeded);
-      }
+      if (seed) await this.seedSettings(ev, seed);
 
-      await this.dialSurface.willAppear(ev.action, settings);
+      await this.dialSurface.willAppear(ev.action, this.recordSettings(ev));
       this.sdkController.subscribe(ev.action.id, (telemetry) => {
         this.dialSurface.onTelemetry(ev.action.id, telemetry);
       });
@@ -303,14 +313,9 @@ export class SetupBrakes extends SimIRacingAction<SetupBrakesSettings> {
       return;
     }
 
-    // One-shot default seeding (spec 2026-07-07): a never-configured key gets
-    // the modern `split` style; keys with any persisted settings stay legacy.
-    const seeded = seedFreshKeyStyle(ev.payload.settings);
+    // A fresh key's Split style went in the stamp's write (firstAppearanceUpdate).
 
-    if (seeded) {
-      await ev.action.setSettings(seeded);
-      settings = this.parseSettings(seeded);
-    }
+    const settings = this.recordSettings(ev);
 
     this.activeContexts.set(ev.action.id, settings);
     await this.updateDisplay(ev, settings);
@@ -342,7 +347,8 @@ export class SetupBrakes extends SimIRacingAction<SetupBrakesSettings> {
 
   override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<SetupBrakesSettings>): Promise<void> {
     await super.onDidReceiveSettings(ev);
-    const settings = this.parseSettings(ev.payload.settings);
+    // The record, after `super` re-ran any parked write and re-offered the held seeds (#1794).
+    const settings = this.recordSettings(ev);
 
     if (ev.action.isDial()) {
       await this.dialSurface.didReceiveSettings(ev.action, settings);
@@ -475,6 +481,18 @@ export class SetupBrakes extends SimIRacingAction<SetupBrakesSettings> {
   override async onTouchTap(ev: IDeckTouchTapEvent<SetupBrakesSettings>): Promise<void> {
     const settings = this.parseSettings(ev.payload.settings);
     await this.dialSurface.touchTap(ev.action, settings, ev.payload.hold === true);
+  }
+
+  /**
+   * The context's settings after the lifecycle writes (#1794): the newest
+   * settings the plugin holds, the delivered ones with the stamp and the seeds
+   * written onto them, never the event's own payload, which lacks those
+   * writes; the payload only for a context with no record.
+   */
+  private recordSettings(
+    ev: IDeckWillAppearEvent<SetupBrakesSettings> | IDeckDidReceiveSettingsEvent<SetupBrakesSettings>,
+  ): SetupBrakesSettings {
+    return this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
   }
 
   private parseSettings(settings: unknown): SetupBrakesSettings {

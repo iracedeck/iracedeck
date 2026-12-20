@@ -1,5 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
+import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
 import {
   generateViewAdjustmentSvg,
   VIEW_ADJUSTMENT_GLOBAL_KEYS,
@@ -47,7 +49,7 @@ vi.mock("@iracedeck/icons/view-adjustment/ui-size-increase.svg", () => ({
   default: '<svg xmlns="http://www.w3.org/2000/svg">ui-size-increase {{mainLabel}} {{subLabel}}</svg>',
 }));
 
-vi.mock("@iracedeck/deck-core", () => ({
+vi.mock("@iracedeck/deck-core", async () => ({
   CommonSettings: {
     extend: (_fields: unknown) => {
       // Return a mock Zod-like schema
@@ -61,7 +63,11 @@ vi.mock("@iracedeck/deck-core", () => ({
     parse: (data: Record<string, unknown>) => ({ ...data }),
     safeParse: (data: Record<string, unknown>) => ({ success: true, data: { ...data } }),
   },
-  ConnectionStateAwareAction: class MockConnectionStateAwareAction {
+  // The settings half is the shared fake base, on the REAL ContextSettings
+  // (#1761, #1794): the action reads its context's settings from the record.
+  ConnectionStateAwareAction: class MockConnectionStateAwareAction
+    extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
+  {
     logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     sdkController = { subscribe: vi.fn(), unsubscribe: vi.fn(), getCurrentTelemetry: vi.fn() };
     setKeyImage = vi.fn();
@@ -388,6 +394,39 @@ describe("ViewAdjustment", () => {
 
       expect(mockBringPointerToSim).toHaveBeenCalledTimes(1);
       expect(mockTapBinding).not.toHaveBeenCalled();
+    });
+  });
+});
+
+// #1794 WI 2: a keypad key writes nothing of its own; the action draws from the
+// record after the base's writes. Each case runs over a host whose sends settle
+// at once and one whose sends settle only when released.
+describe("settings writes onto the newest record (#1928)", () => {
+  const STAMP = "3.10.0";
+
+  afterEach(() => {
+    ContextSettingsActionBase.stampVersion = undefined;
+  });
+
+  describe.each([
+    ["settle at once", false],
+    ["settle only when released", true],
+  ] as const)("over a host whose sends %s", (_case, holdSends) => {
+    it("keeps the stamp and a PI change made during the appear, and draws the change", async () => {
+      ContextSettingsActionBase.stampVersion = STAMP;
+      const action = new ViewAdjustment();
+      const host = new OrderedActionHost(action, { holdSends });
+
+      host.appear({ adjustment: "fov", direction: "increase" });
+      host.piWrite({ adjustment: "horizon", direction: "increase" });
+      await host.drain();
+
+      expect(host.stored).toEqual({ adjustment: "horizon", direction: "increase", addedWithVersion: STAMP });
+      expect(host.sent.every((written) => written.addedWithVersion === STAMP)).toBe(true);
+      expect(decodeURIComponent(String(vi.mocked(action["setKeyImage"]).mock.lastCall?.[1]))).toContain(
+        "horizon-increase",
+      );
+      host.expectNoHandlerErrors();
     });
   });
 });

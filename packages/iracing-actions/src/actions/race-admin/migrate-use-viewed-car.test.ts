@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { isUnstampedLegacyKey, migrateUseViewedCarToDriverTarget } from "./migrate-use-viewed-car.js";
+import {
+  isUnstampedLegacyKey,
+  migrateUnstampedLegacyKey,
+  migrateUseViewedCarToDriverTarget,
+  unstampedLegacyDriverTargetFields,
+} from "./migrate-use-viewed-car.js";
 
 describe("migrateUseViewedCarToDriverTarget", () => {
   it("maps useViewedCar=true to driverTarget=viewed-car and drops the legacy key", () => {
@@ -226,5 +231,99 @@ describe("migrateUseViewedCarToDriverTarget", () => {
     expect(migrateUseViewedCarToDriverTarget("string").changed).toBe(false);
     expect(migrateUseViewedCarToDriverTarget(42).changed).toBe(false);
     expect(migrateUseViewedCarToDriverTarget(true).changed).toBe(false);
+  });
+});
+
+describe("migrateUnstampedLegacyKey (#1794)", () => {
+  it("backfills viewed-car while neither driverTarget nor useViewedCar is decided, whatever the stamp", () => {
+    // The record it runs on holds this appearance's current-version stamp.
+    for (const raw of [{ mode: "dq-driver" }, { mode: "dq-driver", addedWithVersion: "3.10.0" }]) {
+      expect(migrateUnstampedLegacyKey(raw)).toEqual({
+        migrated: { ...raw, driverTarget: "viewed-car" },
+        changed: true,
+      });
+    }
+  });
+
+  it("keeps a decided driverTarget", () => {
+    expect(migrateUnstampedLegacyKey({ mode: "dq-driver", driverTarget: "specific" })).toEqual({
+      migrated: { mode: "dq-driver", driverTarget: "specific" },
+      changed: false,
+    });
+  });
+
+  it("maps an explicit useViewedCar as the plain migration does", () => {
+    expect(migrateUnstampedLegacyKey({ mode: "dq-driver", useViewedCar: false })).toEqual({
+      migrated: { mode: "dq-driver", driverTarget: "specific" },
+      changed: true,
+    });
+  });
+
+  it("changes nothing on non-object settings", () => {
+    for (const raw of [null, undefined, "string", 42]) {
+      expect(migrateUnstampedLegacyKey(raw)).toEqual({ migrated: {}, changed: false });
+    }
+  });
+});
+
+describe("unstampedLegacyDriverTargetFields (#1928)", () => {
+  /** The updater the builder returns for `delivered`; fails the test when there is none. */
+  function updaterFor(delivered: unknown) {
+    const fields = unstampedLegacyDriverTargetFields(delivered);
+
+    expect(fields, JSON.stringify(delivered)).toBeDefined();
+
+    return fields!.update;
+  }
+
+  it("backfills viewed-car onto the stamped record of an unstamped legacy key, declaring no fills", () => {
+    const delivered = { mode: "dq-driver", penaltyValue: "30" };
+    const fields = unstampedLegacyDriverTargetFields(delivered);
+
+    expect(fields?.fills).toBeUndefined();
+    // The stamp's write runs it on the record the base has just stamped.
+    expect(fields?.update({ ...delivered, addedWithVersion: "3.10.0" })).toEqual({
+      ...delivered,
+      addedWithVersion: "3.10.0",
+      driverTarget: "viewed-car",
+    });
+  });
+
+  it("treats an empty stamp as no stamp, as the base does", () => {
+    expect(unstampedLegacyDriverTargetFields({ mode: "dq-driver", addedWithVersion: "" })).toBeDefined();
+  });
+
+  it.each([
+    ["a fresh key's empty payload", {}],
+    ["a fresh key in a Mode that targets no driver", { mode: "yellow" }],
+    ["a stamped key", { mode: "dq-driver", addedWithVersion: "1.14.0" }],
+    ["a key stamped at the current version", { mode: "dq-driver", addedWithVersion: "3.10.0" }],
+    ["an explicit useViewedCar", { mode: "dq-driver", useViewedCar: false }],
+    ["an explicit driverTarget", { mode: "dq-driver", driverTarget: "type-in-chat" }],
+    ["non-object settings", null],
+  ])("adds nothing for %s", (_case, delivered) => {
+    expect(unstampedLegacyDriverTargetFields(delivered)).toBeUndefined();
+  });
+
+  it.each([
+    ["a driverTarget", { mode: "dq-driver", driverTarget: "specific" }],
+    ["a type-in-chat driverTarget", { mode: "dq-driver", driverTarget: "type-in-chat" }],
+    ["a useViewedCar", { mode: "dq-driver", useViewedCar: false }],
+  ])("adds nothing once the record it runs on has gained %s", (_case, record) => {
+    const update = updaterFor({ mode: "dq-driver" });
+    const stamped = { ...record, addedWithVersion: "3.10.0" };
+
+    expect(update(stamped)).toBeUndefined();
+  });
+
+  it("only adds, never changing or dropping a stored value, and leaves its input alone", () => {
+    const update = updaterFor({ mode: "dq-driver" });
+    const record = Object.freeze({ mode: "black-flag", carNumber: "7", addedWithVersion: "3.10.0" });
+    const result = update(record);
+
+    expect(result).toEqual({ ...record, driverTarget: "viewed-car" });
+    expect(record).not.toHaveProperty("driverTarget");
+    // Once applied, re-running it adds nothing.
+    expect(update(result!)).toBeUndefined();
   });
 });

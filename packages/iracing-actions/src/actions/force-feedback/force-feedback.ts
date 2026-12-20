@@ -12,6 +12,7 @@ import {
   type IDeckTouchTapEvent,
   type IDeckWillAppearEvent,
   type IDeckWillDisappearEvent,
+  migrationUpdate,
   type PressShape,
   resolveBorderSettings,
   resolveGraphicSettings,
@@ -29,6 +30,7 @@ import wheelLfeIncreaseSvg from "@iracedeck/icons/force-feedback/wheel-lfe-incre
 import { getGlobalColors, onGlobalSettingsChange } from "@iracedeck/settings";
 import z from "zod";
 
+import { legacyDialSettingSeed } from "../../shared/legacy-dial-seed.js";
 import { DialSettings, ForceFeedbackDialSurface, seedDialFromLegacySetting } from "./force-feedback-dial-surface.js";
 import { migrateLfeIntensityModes } from "./migrate-lfe-intensity.js";
 
@@ -162,24 +164,22 @@ export class ForceFeedback extends SimIRacingAction<ForceFeedbackSettings> {
 
   override async onWillAppear(ev: IDeckWillAppearEvent<ForceFeedbackSettings>): Promise<void> {
     await super.onWillAppear(ev);
-    let settings = this.parseSettings(ev.payload.settings);
+    await this.migrateIntensityModes(ev);
 
     if (ev.action.isDial()) {
       // #802 dial migration on top of the #848 intensity-mode migration: a
       // pre-dial-surface encoder placement drove the flat keypad `mode` — carry
       // a valid rotation value over to `dial.setting`, mapping a retired
-      // intensity mode to its canonical LFE mode first so it still seeds.
-      const { migrated } = migrateLfeIntensityModes(ev.payload.settings);
-      const seededDial = seedDialFromLegacySetting(migrated);
+      // intensity mode to its canonical LFE mode first so it still seeds. A
+      // seed onto the newest settings, held for the appearance, whose
+      // eligibility is decided on the delivered payload (#1794).
+      const seed = legacyDialSettingSeed(
+        seedDialFromLegacySetting(migrateLfeIntensityModes(ev.payload.settings).migrated),
+      );
 
-      if (seededDial) {
-        await ev.action.setSettings(seededDial);
-        settings = this.parseSettings(seededDial);
-      } else {
-        await this.persistMigratedSettings(ev);
-      }
+      if (seed) await this.seedSettings(ev, seed);
 
-      await this.dialSurface.willAppear(ev.action, settings.dial);
+      await this.dialSurface.willAppear(ev.action, this.recordSettings(ev).dial);
       this.sdkController.subscribe(ev.action.id, (telemetry) => {
         this.dialSurface.onTelemetry(ev.action.id, telemetry);
       });
@@ -187,8 +187,7 @@ export class ForceFeedback extends SimIRacingAction<ForceFeedbackSettings> {
       return;
     }
 
-    await this.persistMigratedSettings(ev);
-    await this.updateDisplay(ev, settings);
+    await this.updateDisplay(ev, this.recordSettings(ev));
   }
 
   override async onWillDisappear(ev: IDeckWillDisappearEvent<ForceFeedbackSettings>): Promise<void> {
@@ -199,8 +198,10 @@ export class ForceFeedback extends SimIRacingAction<ForceFeedbackSettings> {
 
   override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<ForceFeedbackSettings>): Promise<void> {
     await super.onDidReceiveSettings(ev);
-    await this.persistMigratedSettings(ev);
-    const settings = this.parseSettings(ev.payload.settings);
+    await this.migrateIntensityModes(ev);
+    // The record, after `super` re-ran any parked write and re-offered the held
+    // seeds, and after the migration (#1794).
+    const settings = this.recordSettings(ev);
 
     if (ev.action.isDial()) {
       await this.dialSurface.didReceiveSettings(ev.action, settings.dial);
@@ -261,26 +262,31 @@ export class ForceFeedback extends SimIRacingAction<ForceFeedbackSettings> {
   }
 
   /**
-   * Detect a retired intensity mode in the persisted settings (keypad `mode` or
-   * dial `dial.setting`, #848) and write the migrated shape back to storage so
-   * the PI dropdowns show the canonical mode. Logs and swallows persist
-   * failures — the runtime always reads via `parseSettings`, so a failed
-   * persist doesn't block functionality.
+   * The context's settings after the lifecycle writes (#1794): the newest
+   * settings the plugin holds, the delivered ones with the stamp, the
+   * migration and the seed written onto them, never the event's own payload,
+   * which lacks those writes; the payload only for a context with no record.
    */
-  private async persistMigratedSettings(
+  private recordSettings(
+    ev: IDeckWillAppearEvent<ForceFeedbackSettings> | IDeckDidReceiveSettingsEvent<ForceFeedbackSettings>,
+  ): ForceFeedbackSettings {
+    return this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
+  }
+
+  /**
+   * Rewrite a retired intensity mode in the stored settings (keypad `mode` or
+   * dial `dial.setting`, #848) so the PI dropdowns show the canonical mode: a
+   * migration gated on the delivered settings and applied onto the newest
+   * record (#1794), so it never replaces the stamp, a seed or a PI change
+   * made meanwhile. A failed write is logged by the write itself; the runtime
+   * reads through `parseSettings`, which migrates too, so it blocks nothing.
+   */
+  private async migrateIntensityModes(
     ev: IDeckWillAppearEvent<ForceFeedbackSettings> | IDeckDidReceiveSettingsEvent<ForceFeedbackSettings>,
   ): Promise<void> {
-    const { migrated, changed } = migrateLfeIntensityModes(ev.payload.settings);
+    const update = migrationUpdate(ev.payload.settings, migrateLfeIntensityModes);
 
-    if (!changed) return;
-
-    try {
-      await ev.action.setSettings(migrated);
-    } catch (err) {
-      this.logger.warn(
-        `Failed to persist migrated force-feedback settings: ${err instanceof Error ? err.message : err}`,
-      );
-    }
+    if (update) await this.updateSettings(ev, update);
   }
 
   private async executeMode(mode: ForceFeedbackMode, direction: DirectionType): Promise<void> {

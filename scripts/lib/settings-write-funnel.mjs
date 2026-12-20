@@ -1,5 +1,5 @@
 /**
- * The names, allow-list and pending check behind
+ * The names, allow-list and bypass report behind
  * `scripts/settings-write-funnel.test.mjs` (#1794): every place a non-test
  * source under `packages/*\/src` reaches a deck context's `setSettings`, and
  * whether that place is one of the files allowed to.
@@ -21,9 +21,9 @@
  * are sources and which are tests (never scanned) are decided in
  * `scripts/lib/member-use-scan.mjs`, which the deck image funnel (#1670) shares.
  *
- * The guard lands before the writers move, so the test names every remaining
- * one on a pending list, `PENDING_1794` (repo-relative file → its number of
- * uses), which {@link pendingProblems} holds the tree to in both directions.
+ * The guard landed before the writers moved (#1927), with a pending list of
+ * the writers still outside the funnel; #1928 and #1929 moved them all and
+ * deleted it, so {@link bypassProblems} now fails any use.
  */
 import { findMemberUses, formatUse } from "./member-use-scan.mjs";
 
@@ -77,63 +77,22 @@ function describeLines(uses) {
 }
 
 /**
- * Holds the bypasses to the pending list, both ways. Pure, so the controls can
- * feed it a synthetic use list and a synthetic list.
- *
- * Fails, one line each, naming the file, its lines and what to do:
- *
- * - a bypass in a file the list does not name;
- * - a listed file with more uses than its entry;
- * - an entry whose count no longer matches because uses went (fewer, or none):
- *   a moved writer leaves the list in the same change;
- * - an entry that is not a positive whole number.
+ * One line per file with a use outside the allowed files, naming its lines and
+ * what to do instead. Pure, so the controls can feed it synthetic uses.
  *
  * @param {{ file: string, line: number, name: string, shape: string }[]} bypasses
- * @param {Readonly<Record<string, number>>} pending Repo-relative file → its number of uses.
- * @returns {string[]} Sorted by file; empty when the tree matches the list exactly.
+ * @returns {string[]} Sorted by file; empty when there is no bypass.
  */
-export function pendingProblems(bypasses, pending) {
+export function bypassProblems(bypasses) {
   const byFile = new Map();
   for (const use of bypasses) {
     if (!byFile.has(use.file)) byFile.set(use.file, []);
     byFile.get(use.file).push(use);
   }
-  const files = [...new Set([...byFile.keys(), ...Object.keys(pending)])].sort();
-  const shrinkRule = "WI 2 and WI 3 each remove their entries; whichever merges last deletes the list";
-  const problems = [];
 
-  for (const file of files) {
-    const uses = byFile.get(file) ?? [];
-    const listed = Object.hasOwn(pending, file);
-    const allowed = pending[file];
-
-    if (listed && !(Number.isInteger(allowed) && allowed > 0)) {
-      problems.push(
-        `${file}: PENDING_1794 lists ${JSON.stringify(allowed)}, which is not a positive whole number of setSettings ` +
-          `uses; the file has ${uses.length}${uses.length > 0 ? ` (${describeLines(uses)})` : ""}`,
-      );
-      continue;
-    }
-
-    if (!listed) {
-      problems.push(
-        `${file}: setSettings outside the funnel at ${describeLines(uses)}, and the file is not on PENDING_1794 — ` +
-          `${MOVE_IT} (${SPEC}). PENDING_1794 may only shrink: ${shrinkRule}`,
-      );
-    } else if (uses.length > allowed) {
-      problems.push(
-        `${file}: ${uses.length} setSettings uses outside the funnel (${describeLines(uses)}), but PENDING_1794 ` +
-          `allows ${allowed} — ${MOVE_IT} (${SPEC}). PENDING_1794 may only shrink: ${shrinkRule}`,
-      );
-    } else if (uses.length < allowed) {
-      const fix =
-        uses.length === 0 ? "delete the entry" : `shrink the entry to ${uses.length} (left at ${describeLines(uses)})`;
-      problems.push(
-        `${file}: PENDING_1794 lists ${allowed} setSettings uses, but the file has ${uses.length} — a writer moved ` +
-          `onto the funnel, so ${fix} in the same change. ${shrinkRule}`,
-      );
-    }
-  }
-
-  return problems;
+  return [...byFile.keys()]
+    .sort()
+    .map(
+      (file) => `${file}: setSettings outside the funnel at ${describeLines(byFile.get(file))} — ${MOVE_IT} (${SPEC})`,
+    );
 }

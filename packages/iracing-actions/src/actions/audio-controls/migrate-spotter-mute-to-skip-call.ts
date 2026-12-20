@@ -10,8 +10,9 @@
  * Mode cannot fire falls back to None" rule would overwrite the choice.
  *
  * Only that one pair is touched; every other key — including unknown ones —
- * is returned as it was. Returns `{ migrated, changed }` so callers can decide
- * whether to persist via `ev.action.setSettings(migrated)`. Safe on
+ * is returned as it was. Returns `{ migrated, changed }`, the shape deck-core's
+ * `migrationUpdate` takes (#1794): it gates the write on the delivered
+ * settings and applies it onto the newest record, so this stays pure. Safe on
  * non-object inputs.
  *
  * Mirrors `camera-controls/migrate-focus-on-exiting.ts`.
