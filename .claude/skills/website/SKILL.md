@@ -34,7 +34,7 @@ Astro + Starlight documentation site deployed via Firebase Hosting. Dark theme b
 |-------|-------|
 | Accent color | `#ce2128` |
 | Dark background | `#0a0a0c` |
-| Font | Exo (Google Fonts) |
+| Font | Exo, self-hosted from `@fontsource-variable/exo` (`customCss` in `astro.config.mjs`); never Google Fonts, which would reach Google before consent (#1884) |
 | Theme | Dark default, light toggle available |
 
 Colors are set as Starlight CSS custom properties in `src/styles/custom.css`.
