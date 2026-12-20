@@ -1645,8 +1645,9 @@ export type SimEventMap = {
    * to differ by exactly `placesLost`. Published for a loss, a gain or no
    * change alike: the event carries facts, and whether to speak is the
    * consumer's. Never for a drive-through, an aborted pit entry or a tow or
-   * reset to the pits, never when a full-course caution was out during the
-   * stop, never pre-green. Positions are the canonical live order; class
+   * reset to the pits, never when a full-course caution was out on a live
+   * tick of the stop (the ticks of a replay stretch are not read, so one that
+   * comes and goes inside it is not seen), never pre-green. Positions are the canonical live order; class
    * positions come from that same order.
    *
    * The settle time belongs to the emitting translator (iRacing's:
