@@ -67,12 +67,13 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `588-multi-class-overtake-detection.md` — **Multi-class overtakes** (#588): key change detection on the position actually spoken (class in multi-class); skip a neighbour gate that does not translate; extended by #936, corrected by #1758.
 - `597-overtake-round-trip-suppression.md` — **Overtake round-trip suppression** (#597): gate an emission on the last EMITTED value (not on what was spoken), not the per-tick baseline; seed the baseline from the starting grid slot; refined by #1758.
 - `599-class-focus-in-multi-class-starting.md` — **Class focus: grid + leader** (#599): one grid-slot resolver (class slot in multi-class) feeds the race-start brief and the overtake seed; the spoken leader is the class leader; refined by #1758.
-- `603-self-managed-running-order.md` — **Self-managed running order** (#603): own the order instead of re-deriving it — freeze blipped, towed or retired cars, quiet retirement gains, tune reactions by cause; refined by #697, #1758.
-- `697-release-a-frozen-car-on-resumed.md` — **Unfreeze on resumed motion** (#697): refines #603 — release a frozen car when it moves again, not near a stale anchor, fixing the stuck position after a tow.
+- `603-self-managed-running-order.md` — **Self-managed running order** (#603): own the order instead of re-deriving it — freeze blipped, towed or retired cars, quiet retirement gains, tune reactions by cause; refined by #697, #1758, #1742.
+- `697-release-a-frozen-car-on-resumed.md` — **Unfreeze on resumed motion** (#697): refines #603 — release a frozen car when it moves again, not near a stale anchor, fixing the stuck position after a tow; refined by #1742.
 - `647-pre-green-sessionstate-gate-on-the.md` — **Pre-green position gate** (#647): one pre-green `SessionState` predicate silences pre-green overtakes (no P0); its own grid read is superseded by the canonical order since #974 (`race-positions.md`); refined by #1758.
 - `1722-no-position-calls-on-pit-road.md` — **No position calls on pit road** (#1722): a family-wide speak-time silence on a live state (pit road, out of the car) through one shared predicate; refined by #1861, partly superseded by #1756.
 - `1756-places-gained-or-lost-in-the-pits.md` — **Places gained or lost in the pits** (#1756): one-shot news on a fact published for every outcome, stamping the window; a returned hold silences the overtake diff; supersedes part of #1722.
 - `1758-overtakes-detect-on-the-class-projection.md` — **Overtakes on the class projection** (#1758): corrects #588 — never detect on an official counter with its own refresh; one reader for the start grid; refines #574/#597/#599/#603/#647.
+- `1742-one-reading-per-fact.md` — **One reading per fact** (#1742): every progress reader takes one line reading (a line disagreement is no teleport; a lap count is not progress); one stall reader, via the sim seam; refines #603/#697/#1572/#1548.
 - `1861-the-position-window-records-the-number.md` — **Numbered position window** (#1861): the shared window records the number it covers; ordinary readouts claim it, one-shot news stamps it through the builder's `window` option; refines #1722.
 - `1925-start-review.md` — **Start review** (#1925): the translator publishes facts, the contract grades them and re-grades at speak time; a case resolver stashes the stamp's number.
 - `943-places-gained-on-pitted-cars.md` — **Pitted-car gains** (#943): withhold a crossing's event by its cause; extends #603, refines #597.
@@ -94,7 +95,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `888-corner-name-callouts.md` — **Corner names** (#888): an open-vocabulary clip set from a bundled dataset (its credit is a grant condition) and a speed-scaled lead-point trigger, once per marker per lap; extended by #1573.
 - `1573-sector-starts-in-practice-and-test.md` — **Sector starts in practice and test** (#1573): extends #888 — a second marker set on the corner names' sweep via one extracted module; amended by #1676; extended by #1572.
 - `1676-corner-and-sector-calls-that-come.md` — **Corner and sector calls due together** (#1676): amends #1573 — both heard, ordered by publication and the queue under one max wait, instead of a clearance.
-- `1572-sector-comparison-at-the-line.md` — **Sector comparison at the line** (#1572): one progress step feeds two diffs, facts in the translator and policy in the catalog, a follower speaking after the lap lines.
+- `1572-sector-comparison-at-the-line.md` — **Sector comparison at the line** (#1572): one progress step feeds two diffs, facts in the translator and policy in the catalog, a follower speaking after the lap lines; refined by #1742.
 
 ## Pit road, pit service and the pit limiter
 
@@ -109,7 +110,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `639-capability-gated-callout.md` — **Capability-gated limiter callouts** (#639): gate on a car capability read from the PRESENCE of a `dc*` field; the wording problem was later solved by #1051's second family.
 - `1051-pit-limiter-pit-speed-two-families.md` — **Pit limiter / pit speed families** (#1051): a gate on wording becomes a second family split by remedy; a negated fail-safe predicate fails loud; corrected by #1407, #1548.
 - `1407-limiter-dropped-ends-at-the-pit.md` — **Limiter dropped ends at pit exit** (#1407): corrects #1051 — `endsOn` ends a line only true while a state holds; a frame's `cut` tail abandons it audibly.
-- `1548-a-gate-reads-the-signal-its.md` — **Limiter gates read the engaged bit** (#1548): corrects #1051 — a gate reads the signal its trigger's emitter reads (`EngineWarnings.PitSpeedLimiter`).
+- `1548-a-gate-reads-the-signal-its.md` — **Limiter gates read the engaged bit** (#1548): corrects #1051 — a gate reads the signal its trigger's emitter reads (`EngineWarnings.PitSpeedLimiter`); extended by #1742.
 - `1108-tire-wear-report-after-a-pit.md` — **Tire wear after a stop** (#1108): read a box-only value at its settled tick, gate on how the car reached the stall, publish behind another event on the same tick; refined by #1185, extended by #1211.
 - `1180-empty-pit-stop-release.md` — **Empty pit stop release** (#1180): infer a state the sim never reports, bounded to the captured shape; hold a line on the consumer so a one-tick state goes unsaid.
 
