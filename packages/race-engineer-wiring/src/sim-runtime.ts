@@ -127,9 +127,10 @@ export interface SimRuntime {
 /**
  * The iRacing translator's getters, the one implementation of
  * {@link SimRuntime}. The translator itself is initialised by the caller
- * first. Two members' translator names differ: `isStandingStart`, over the
- * translator's `getStandingStart`, and `isPlayerInPitLane`, over its
- * `getPlayerInPitLane`.
+ * first. Three members' translator names differ: `isStandingStart`, over the
+ * translator's `getStandingStart`, `isPlayerInPitLane`, over its
+ * `getPlayerInPitLane`, and `isPlayerInPitStall`, over its
+ * `getPlayerInPitStall`.
  */
 export function createIracingSimRuntime(): SimRuntime {
   return {
