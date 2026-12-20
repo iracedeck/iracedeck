@@ -209,16 +209,24 @@ function writeConsent(getStorage: () => ConsentStorage | null, choice: ConsentCh
  * Stores a decline. When the write fails (a full `localStorage` refuses it
  * while still reading), an earlier Accept would otherwise stay stored and
  * reload Google Analytics on the next page, so the old answer is removed
- * instead: no choice asks again and loads nothing. False when neither worked.
+ * instead: no choice asks again and loads nothing. False only when storage is
+ * reachable and refuses both the write and the removal.
  */
 function writeDecline(getStorage: () => ConsentStorage | null, now: Date): boolean {
   if (writeConsent(getStorage, "declined", now)) return true;
 
+  let storage: ConsentStorage | null;
+
   try {
-    const storage = getStorage();
+    storage = getStorage();
+  } catch {
+    // Storage that cannot be reached cannot be read either, so nothing brings an Accept back.
+    return true;
+  }
 
-    if (!storage) return false;
+  if (!storage) return true;
 
+  try {
     storage.removeItem(CONSENT_STORAGE_KEY);
 
     return true;

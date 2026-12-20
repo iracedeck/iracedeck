@@ -704,7 +704,7 @@ describe("withdrawing an Accept", () => {
     expect(f.storage.get(CONSENT_STORAGE_KEY)).toBe(accept);
   });
 
-  it("with storage unreachable, withdraws an Accept made on the page in place, without a reload", () => {
+  it("with storage unreachable, withdraws an Accept made on the page and reloads, since nothing can read it back", () => {
     const f = fixture({
       getStorage: () => {
         throw new Error("SecurityError");
@@ -721,7 +721,7 @@ describe("withdrawing an Accept", () => {
     expect(f.effects.slice(before)).toEqual([
       { type: "disable" },
       ...cookieDeletions("iracedeck.com"),
-      { type: "hide" },
+      { type: "reload" },
     ]);
     expect(f.win[GA_DISABLE_FLAG]).toBe(true);
   });
