@@ -78,7 +78,13 @@ import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import type { OpponentPitState } from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
 import { type CarPitPlaceTick, enteredPitLane } from "./car-pit-place.js";
-import { type PlayerStanding, resolvePlayerStanding, resolveStanding } from "./standings.js";
+import {
+  carProgressThisTick,
+  type PlayerStanding,
+  type ProgressReadings,
+  resolvePlayerStanding,
+  resolveStanding,
+} from "./standings.js";
 import type { EmitFn } from "./types.js";
 
 /** Rolling window for counting near-simultaneous eligible pit entries. */
@@ -114,8 +120,9 @@ function classify(
   playerCarIdx: number,
   carIdx: number,
   isMultiClass: boolean,
+  readings: ProgressReadings | null,
 ): Classification | null {
-  const s = resolveStanding(telemetry, positions, player, playerCarIdx, carIdx, isMultiClass);
+  const s = resolveStanding(telemetry, positions, player, playerCarIdx, carIdx, isMultiClass, readings);
 
   if (s.carPos <= 0) return null;
 
@@ -158,6 +165,7 @@ function pendingEdgeBlinked(view: CarPitPlaceTick, carIdx: number): boolean {
  * @param slice - The diff's own slice, `TranslatorState.opponentPit`
  * @param view - The pit-place tracker's view of this tick (`stepCarPitPlaces`); `null` = no arrivals this tick
  * @param runUnit - Runs each car's detection and classification as a unit (#1559): the translator's step runner, so one car's throw costs that car only. Defaults to {@link runUnitsDirectly}, which catches nothing
+ * @param readings - The live line-progress step's readings for THIS telemetry (#1742): the in-world screen and the same-lap test read them. `null` or omitted = none, and both read the plain sum through the same core (`carProgressThisTick`)
  */
 export function diffOpponentPit(
   slice: OpponentPitState,
@@ -173,6 +181,7 @@ export function diffOpponentPit(
   now: number,
   emit: EmitFn<(typeof OPPONENT_PIT_EVENTS)[number]>,
   runUnit: UnitRunner = runUnitsDirectly,
+  readings: ProgressReadings | null = null,
 ): void {
   const gated = !isRaceSession || preGreen || postRace || playerCarIdx < 0;
   // The cars at an arrival edge this tick, to judge below: a fresh one off the
@@ -232,8 +241,6 @@ export function diffOpponentPit(
 
   if (edges === null) return;
 
-  const lc = telemetry.CarIdxLapCompleted;
-  const dp = telemetry.CarIdxLapDistPct;
   const qualifying: Array<{ carIdx: number; c: Classification }> = [];
   // The cars whose unit threw this tick: pending again on the next tick.
   // `null` (no allocation) on a tick nothing threw.
@@ -246,14 +253,15 @@ export function diffOpponentPit(
   // than one per car. The unit emits nothing; it qualifies the car or not.
   let i = 0;
   const detect = (): void => {
-    // In-world test (the race-finish.ts shape) — blipped/vanished cars skip.
-    if ((lc?.[i] ?? -1) < 0 || (dp?.[i] ?? -1) < 0) return;
+    // In-world test: a race-progress reading this tick (#1742, the reading
+    // every live reader of progress takes) — blipped/vanished cars skip.
+    if (carProgressThisTick(telemetry, i, readings) === null) return;
 
     if (now < (slice.carCooldownUntil[i] ?? 0)) return;
 
-    player ??= resolvePlayerStanding(telemetry, frozenPositions, playerCarIdx, isMultiClass);
+    player ??= resolvePlayerStanding(telemetry, frozenPositions, playerCarIdx, isMultiClass, readings);
 
-    const c = classify(telemetry, frozenPositions, player, playerCarIdx, i, isMultiClass);
+    const c = classify(telemetry, frozenPositions, player, playerCarIdx, i, isMultiClass, readings);
 
     if (c) qualifying.push({ carIdx: i, c });
   };
