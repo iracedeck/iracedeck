@@ -100,7 +100,7 @@ A stopped window reads the player's position `PIT_STOP_POSITION_SETTLE_MS` (10 0
 
 The window closes with no event in these cases:
 
-- **A full-course caution** (`Caution` or `CautionWaving`, the bits the overtake diff reads, without the local yellows) was out on any tick of the window. This is Niklas's ruling. Under a caution the pit cycle reorders the field behind the pace car, and the caution sequence's own last-lap position call states the race position (#1127).
+- **A full-course caution** (`Caution` or `CautionWaving`, the bits the overtake diff reads, without the local yellows) was out on any live tick of the window, including one while the driver is out of the car or the car is out of the world. A caution that starts and ends inside a replay stretch is not seen, since the replay guard swallows those ticks. This is Niklas's ruling. Under a caution the pit cycle reorders the field behind the pace car, and the caution sequence's own last-lap position call states the race position (#1127).
 - **The car leaves the world from the circuit**, which is a tow or reset. The window opens in the pit lane, so this can only happen in the rejoin tail. It counts when the diff sees it as live ticks out of the car or out of the world, and when a replay stretch that began there comes back with the car in its box or the pit lane (below).
 - **The session leaves race.**
 - **A session change or a disconnect.** Both recreate the state.
