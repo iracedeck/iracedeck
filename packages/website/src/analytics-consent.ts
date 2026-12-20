@@ -1,0 +1,416 @@
+/**
+ * The website's Google Analytics consent gate (#1884).
+ *
+ * iracedeck.com loads Google Analytics only after the visitor presses Accept on
+ * the banner `Footer.astro` renders. This module is the one place that reads or
+ * writes the stored choice, shows the banner, loads gtag.js or withdraws, and
+ * the only file in the site that names a Google Analytics host
+ * (`scripts/website-analytics-gate.test.mjs` holds that). Design record:
+ * `docs/superpowers/specs/2026-11-30-issue-1884-website-analytics-consent.md`.
+ *
+ * Until a choice, the head carries only `GTAG_STUB_SCRIPT` (installed from
+ * `astro.config.mjs`): a `window.gtag` that keeps each call's `arguments`
+ * object in a private queue in page memory. Events a page fires before the
+ * choice (`changelog_view`, `file_download`) wait there, and leave the browser
+ * only if the visitor accepts on that page.
+ *
+ * The decisions are pure functions over an injected `ConsentEnvironment`, so
+ * the unit tests drive them with fakes; `mountAnalyticsConsent` at the bottom
+ * is the thin wiring to the real page that `Footer.astro`'s script calls.
+ */
+
+/** The site's GA4 property. */
+export const GA_MEASUREMENT_ID = "G-HKB3F7KB00";
+
+/** The GA library. The only spelling of a Google Analytics host in the site. */
+export const GTAG_SCRIPT_URL = `https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`;
+
+/** The cookies GA4 sets for this property, deleted on withdrawal and when a choice expires. */
+export const GA_COOKIE_NAMES: readonly string[] = ["_ga", `_ga_${GA_MEASUREMENT_ID.slice(2)}`];
+
+/** The window flag gtag.js reads to stop sending anything for the property, set first on withdrawal. */
+export const GA_DISABLE_FLAG = `ga-disable-${GA_MEASUREMENT_ID}`;
+
+/** Where the visitor's own answer is kept, in `localStorage`. */
+export const CONSENT_STORAGE_KEY = "iracedeck.analyticsConsent";
+
+/**
+ * How long a choice, and the `_ga` cookies it allows, last: 13 months, Niklas's
+ * call (the spec, decision 6). 393 days is the shortest span 13 calendar months
+ * can cover (365 days plus a 28-day February), so the whole-day value never
+ * runs past 13 months from any start date. One constant feeds both the stored
+ * choice's expiry and gtag's `cookie_expires`, so the two cannot drift apart.
+ */
+export const CONSENT_LIFETIME_DAYS = 393;
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/** `CONSENT_LIFETIME_DAYS` in milliseconds, the stored choice's maximum age. */
+export const CONSENT_LIFETIME_MS = CONSENT_LIFETIME_DAYS * MS_PER_DAY;
+
+/** `CONSENT_LIFETIME_DAYS` in seconds, the unit gtag's `cookie_expires` takes. */
+export const COOKIE_EXPIRES_SECONDS = CONSENT_LIFETIME_DAYS * 24 * 60 * 60;
+
+/** The fragment the Analytics choice links point at; it opens the banner. It matches no heading slug. */
+export const ANALYTICS_CHOICE_HASH = "#analytics-choice";
+
+/**
+ * The window property the head stub queues `gtag` calls into. Deliberately not
+ * `dataLayer`: gtag.js drains `dataLayer` the moment it loads, and the consent
+ * defaults must be in it before anything a page queued.
+ */
+export const GTAG_QUEUE_NAME = "__iracedeckGtagQueue";
+
+/**
+ * The inline head script `astro.config.mjs` installs on every page. It only
+ * defines `window.gtag`; it reads no storage, loads nothing and names no Google
+ * host. It must stay a plain string: a head entry cannot import from `src/`.
+ */
+export const GTAG_STUB_SCRIPT = `window.gtag=function(){(window.${GTAG_QUEUE_NAME}=window.${GTAG_QUEUE_NAME}||[]).push(arguments)};`;
+
+export type ConsentChoice = "accepted" | "declined";
+
+/** What the module keeps under `CONSENT_STORAGE_KEY`. */
+export interface StoredConsent {
+  choice: ConsentChoice;
+  /** When the visitor answered, as an ISO date. */
+  at: string;
+}
+
+/** The stored choice as the module reads it. */
+export type ConsentState =
+  { kind: "none" } | { kind: "expired"; choice: ConsentChoice } | { kind: "valid"; choice: ConsentChoice };
+
+type GtagFunction = (...args: unknown[]) => void;
+
+/** The parts of `window` the gate reads and writes. */
+export interface AnalyticsWindow {
+  gtag?: GtagFunction;
+  dataLayer?: unknown[];
+  [GTAG_QUEUE_NAME]?: IArguments[];
+  [key: string]: unknown;
+}
+
+/** The two `localStorage` calls the module makes. */
+export interface ConsentStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+/** The banner as the decisions see it. */
+export interface BannerView {
+  /** Reveals the banner; `focus` moves keyboard focus into it, which only an explicit request to change the choice does. */
+  show(focus: boolean): void;
+  hide(): void;
+}
+
+export interface ConsentEnvironment {
+  win: AnalyticsWindow;
+  /** Returns `localStorage`. May throw (blocked storage), which counts as no choice. */
+  getStorage(): ConsentStorage | null;
+  /** Writes one `document.cookie` string. */
+  setCookie(cookie: string): void;
+  now(): Date;
+  location: { hostname: string; pathname: string; search: string; hash: string };
+  /** `history.replaceState(null, "", url)`. */
+  replaceUrl(url: string): void;
+  /** Appends an async script element with this `src`. */
+  loadScript(src: string): void;
+  reload(): void;
+  banner: BannerView;
+}
+
+/**
+ * The `cookie_domain` for `hostname`: `iracedeck.com` on the site and its
+ * subdomains, `"none"` (a host-only cookie) anywhere else, so a local preview
+ * still sets cookies. Setting and deleting both use this, so the domain
+ * attribute always matches.
+ */
+export function cookieDomain(hostname: string): string {
+  const host = hostname.toLowerCase().replace(/\.$/, "");
+
+  return host === "iracedeck.com" || host.endsWith(".iracedeck.com") ? "iracedeck.com" : "none";
+}
+
+/** The `document.cookie` string that deletes `name`, with the same domain attribute GA set it with. */
+export function expiredCookie(name: string, domain: string): string {
+  const domainPart = domain === "none" ? "" : `; domain=${domain}`;
+
+  return `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; path=/${domainPart}`;
+}
+
+function isStoredConsent(value: unknown): value is StoredConsent {
+  if (typeof value !== "object" || value === null) return false;
+
+  const { choice, at } = value as Record<string, unknown>;
+
+  return (choice === "accepted" || choice === "declined") && typeof at === "string";
+}
+
+/**
+ * Reads the stored choice. Missing, unreadable, unparsable, wrong-shaped,
+ * undated or future-dated values, and storage that throws, are all no choice;
+ * a choice older than `CONSENT_LIFETIME_MS` is expired.
+ */
+export function readConsent(getStorage: () => ConsentStorage | null, now: Date): ConsentState {
+  let raw: string | null;
+
+  try {
+    raw = getStorage()?.getItem(CONSENT_STORAGE_KEY) ?? null;
+  } catch {
+    return { kind: "none" };
+  }
+
+  if (raw === null) return { kind: "none" };
+
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { kind: "none" };
+  }
+
+  if (!isStoredConsent(parsed)) return { kind: "none" };
+
+  const at = Date.parse(parsed.at);
+
+  if (Number.isNaN(at)) return { kind: "none" };
+
+  const age = now.getTime() - at;
+
+  if (age < 0) return { kind: "none" };
+
+  return age >= CONSENT_LIFETIME_MS
+    ? { kind: "expired", choice: parsed.choice }
+    : { kind: "valid", choice: parsed.choice };
+}
+
+function writeConsent(getStorage: () => ConsentStorage | null, choice: ConsentChoice, now: Date): void {
+  const value: StoredConsent = { choice, at: now.toISOString() };
+
+  try {
+    getStorage()?.setItem(CONSENT_STORAGE_KEY, JSON.stringify(value));
+  } catch {
+    // Blocked storage: the choice holds for this page only, and the banner asks again next time.
+  }
+}
+
+export interface AnalyticsConsentController {
+  /** Applies the stored choice on page load, and opens the banner when the page loaded with `ANALYTICS_CHOICE_HASH`. */
+  start(): void;
+  accept(): void;
+  decline(): void;
+  /** Opens the banner when the hash changed to `ANALYTICS_CHOICE_HASH`. */
+  onHashChange(): void;
+}
+
+export function createAnalyticsConsent(env: ConsentEnvironment): AnalyticsConsentController {
+  const { win } = env;
+  let enabled = false;
+
+  function deleteGaCookies(): void {
+    const domain = cookieDomain(env.location.hostname);
+
+    for (const name of GA_COOKIE_NAMES) env.setCookie(expiredCookie(name, domain));
+  }
+
+  /**
+   * The spec's decision 3, in order: the real `gtag`, the consent defaults,
+   * `js`, `config`, the page's queued calls, then the library, once a page.
+   * Every entry goes in as an `arguments` object, the only `dataLayer` command
+   * shape gtag.js reads.
+   */
+  function enableAnalytics(): void {
+    if (enabled) return;
+
+    enabled = true;
+
+    const dataLayer = (win.dataLayer = win.dataLayer ?? []);
+
+    // A plain function, never an arrow or a rest parameter: gtag.js reads a
+    // dataLayer command only as an `arguments` object.
+    function gtag(): void {
+      dataLayer.push(arguments);
+    }
+
+    const send = gtag as GtagFunction;
+
+    win.gtag = send;
+    send("consent", "default", {
+      ad_storage: "denied",
+      ad_user_data: "denied",
+      ad_personalization: "denied",
+      analytics_storage: "granted",
+    });
+    send("js", env.now());
+    send("config", GA_MEASUREMENT_ID, {
+      cookie_expires: COOKIE_EXPIRES_SECONDS,
+      cookie_domain: cookieDomain(env.location.hostname),
+    });
+
+    const queue = win[GTAG_QUEUE_NAME];
+
+    if (queue) {
+      for (const args of queue) dataLayer.push(args);
+
+      queue.length = 0;
+    }
+
+    env.loadScript(GTAG_SCRIPT_URL);
+  }
+
+  /** The spec's decision 8, in order; the reload means gtag.js never loads again. */
+  function withdraw(): void {
+    win[GA_DISABLE_FLAG] = true;
+    win.gtag?.("consent", "update", { analytics_storage: "denied" });
+    deleteGaCookies();
+    writeConsent(env.getStorage, "declined", env.now());
+    env.reload();
+  }
+
+  function openFromLink(): void {
+    if (env.location.hash !== ANALYTICS_CHOICE_HASH) return;
+
+    env.banner.show(true);
+    env.replaceUrl(env.location.pathname + env.location.search);
+  }
+
+  return {
+    start() {
+      const state = readConsent(env.getStorage, env.now());
+
+      if (state.kind === "valid") {
+        if (state.choice === "accepted") enableAnalytics();
+      } else {
+        // GA renews its cookies on every hit, so they can outlive the choice that allowed them.
+        if (state.kind === "expired") deleteGaCookies();
+
+        env.banner.show(false);
+      }
+
+      openFromLink();
+    },
+
+    accept() {
+      writeConsent(env.getStorage, "accepted", env.now());
+      env.banner.hide();
+      enableAnalytics();
+    },
+
+    decline() {
+      if (enabled) {
+        withdraw();
+
+        return;
+      }
+
+      writeConsent(env.getStorage, "declined", env.now());
+      env.banner.hide();
+    },
+
+    onHashChange() {
+      openFromLink();
+    },
+  };
+}
+
+/** The banner's elements and the page hooks the view needs, injectable for tests. */
+export interface BannerElements {
+  banner: { hidden: boolean; readonly offsetHeight: number };
+  firstButton: { focus(): void };
+  /** Where the reserved height is published, as `--analytics-banner-height`. */
+  root: { style: { setProperty(name: string, value: string): void; removeProperty(name: string): void } };
+  /** Calls `onResize` whenever the banner's size changes; returns the disconnect. */
+  observeSize(onResize: () => void): () => void;
+}
+
+/** The CSS custom property `custom.css` reserves at the bottom of the page while the banner shows. */
+export const BANNER_HEIGHT_PROPERTY = "--analytics-banner-height";
+
+/**
+ * The banner view over real or fake elements. While shown, the banner's height
+ * is kept in `BANNER_HEIGHT_PROPERTY` so the page reserves room for it and the
+ * fixed banner never covers the end of the content.
+ */
+export function createBannerView(elements: BannerElements): BannerView {
+  let disconnect: (() => void) | null = null;
+
+  const publishHeight = () => {
+    elements.root.style.setProperty(BANNER_HEIGHT_PROPERTY, `${elements.banner.offsetHeight}px`);
+  };
+
+  return {
+    show(focus) {
+      elements.banner.hidden = false;
+      publishHeight();
+      disconnect ??= elements.observeSize(publishHeight);
+
+      if (focus) elements.firstButton.focus();
+    },
+
+    hide() {
+      elements.banner.hidden = true;
+      disconnect?.();
+      disconnect = null;
+      elements.root.style.removeProperty(BANNER_HEIGHT_PROPERTY);
+    },
+  };
+}
+
+/**
+ * Wires the gate to the real page: the banner `Footer.astro` renders, the
+ * browser's storage, cookies, history and location. Does nothing on a page
+ * without the banner.
+ */
+export function mountAnalyticsConsent(doc: Document, win: Window): void {
+  const banner = doc.querySelector<HTMLElement>("[data-analytics-banner]");
+  const acceptButton = banner?.querySelector<HTMLButtonElement>("[data-analytics-accept]");
+  const declineButton = banner?.querySelector<HTMLButtonElement>("[data-analytics-decline]");
+
+  if (!banner || !acceptButton || !declineButton) return;
+
+  const view = createBannerView({
+    banner,
+    firstButton: acceptButton,
+    root: doc.documentElement,
+    observeSize(onResize) {
+      if (typeof ResizeObserver === "undefined") return () => {};
+
+      const observer = new ResizeObserver(onResize);
+
+      observer.observe(banner);
+
+      return () => observer.disconnect();
+    },
+  });
+
+  const controller = createAnalyticsConsent({
+    win: win as unknown as AnalyticsWindow,
+    getStorage: () => win.localStorage,
+    setCookie(cookie) {
+      doc.cookie = cookie;
+    },
+    now: () => new Date(),
+    location: win.location,
+    replaceUrl(url) {
+      win.history.replaceState(null, "", url);
+    },
+    loadScript(src) {
+      const element = doc.createElement("script");
+
+      element.async = true;
+      element.src = src;
+      doc.head.appendChild(element);
+    },
+    reload() {
+      win.location.reload();
+    },
+    banner: view,
+  });
+
+  acceptButton.addEventListener("click", () => controller.accept());
+  declineButton.addEventListener("click", () => controller.decline());
+  win.addEventListener("hashchange", () => controller.onHashChange());
+  controller.start();
+}
