@@ -242,6 +242,13 @@ export interface AnalyticsConsentController {
   decline(): void;
   /** Opens the banner when the hash changed to `ANALYTICS_CHOICE_HASH`. */
   onHashChange(): void;
+  /**
+   * Reads the stored choice again after it may have changed behind this page:
+   * another tab answered, or the page came back from the back/forward cache
+   * after a Decline elsewhere. A page running GA without a valid Accept any
+   * more turns it off, deletes the cookies and reloads.
+   */
+  recheck(): void;
 }
 
 export function createAnalyticsConsent(env: ConsentEnvironment): AnalyticsConsentController {
@@ -364,6 +371,33 @@ export function createAnalyticsConsent(env: ConsentEnvironment): AnalyticsConsen
     onHashChange() {
       openFromLink();
     },
+
+    recheck() {
+      const state = readConsent(env.getStorage, env.now());
+      const accepted = state.kind === "valid" && state.choice === "accepted";
+
+      if (enabled) {
+        if (accepted) return;
+
+        // Decision 8's order, without storing: the answer is already the one in storage.
+        win[GA_DISABLE_FLAG] = true;
+        win.gtag?.("consent", "update", { analytics_storage: "denied" });
+        deleteGaCookies();
+        env.reload();
+
+        return;
+      }
+
+      if (state.kind !== "valid") return;
+
+      env.banner.hide();
+
+      if (accepted) {
+        enableAnalytics();
+      } else {
+        deleteGaCookies();
+      }
+    },
   };
 }
 
@@ -483,5 +517,13 @@ export function mountAnalyticsConsent(doc: Document, win: Window): void {
   acceptButton.addEventListener("click", () => controller.accept());
   declineButton.addEventListener("click", () => controller.decline());
   win.addEventListener("hashchange", () => controller.onHashChange());
+  // Another tab changed the answer (`key` is null when storage was cleared).
+  win.addEventListener("storage", (event) => {
+    if (event.key === CONSENT_STORAGE_KEY || event.key === null) controller.recheck();
+  });
+  // A page restored from the back/forward cache never runs `start()` again.
+  win.addEventListener("pageshow", (event) => {
+    if (event.persisted) controller.recheck();
+  });
   controller.start();
 }

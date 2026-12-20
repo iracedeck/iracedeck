@@ -949,3 +949,97 @@ describe("the banner view", () => {
     expect(v.announcer.textContent).toBe("");
   });
 });
+
+describe("a choice changed behind the page (another tab, or a back/forward cache restore)", () => {
+  it("turns GA off on a page running it once the stored Accept is gone, in decision 8's order, without storing", () => {
+    const f = fixture({ stored: stored("accepted") });
+
+    f.controller.start();
+
+    const before = f.effects.length;
+    const layerBefore = f.win.dataLayer?.length ?? 0;
+
+    f.storage.set(CONSENT_STORAGE_KEY, stored("declined"));
+    f.controller.recheck();
+
+    expect(f.effects.slice(before)).toEqual([
+      { type: "disable" },
+      ...cookieDeletions("iracedeck.com"),
+      { type: "reload" },
+    ]);
+    expect(dataLayerCommands(f.win).slice(layerBefore)).toEqual([
+      ["consent", "update", { analytics_storage: "denied" }],
+    ]);
+    expect(storedChoice(f)).toEqual({ choice: "declined", at: NOW.toISOString() });
+  });
+
+  it("also turns GA off when the stored answer was removed", () => {
+    const f = fixture({ stored: stored("accepted") });
+
+    f.controller.start();
+    f.storage.delete(CONSENT_STORAGE_KEY);
+
+    const before = f.effects.length;
+
+    f.controller.recheck();
+
+    expect(f.effects.slice(before).at(-1)).toEqual({ type: "reload" });
+    expect(f.win[GA_DISABLE_FLAG]).toBe(true);
+  });
+
+  it("leaves a page running GA alone while the Accept still stands", () => {
+    const f = fixture({ stored: stored("accepted") });
+
+    f.controller.start();
+
+    const before = f.effects.length;
+
+    f.controller.recheck();
+
+    expect(f.effects.slice(before)).toEqual([]);
+    expect(f.win[GA_DISABLE_FLAG]).toBeUndefined();
+  });
+
+  it("hides the banner and starts GA, once, when another tab accepted", () => {
+    const f = fixture();
+
+    f.controller.start();
+    f.storage.set(CONSENT_STORAGE_KEY, stored("accepted"));
+
+    const before = f.effects.length;
+
+    f.controller.recheck();
+    f.controller.recheck();
+
+    expect(f.effects.slice(before)).toEqual([
+      { type: "hide" },
+      { type: "load", src: GTAG_SCRIPT_URL },
+    ]);
+  });
+
+  it("hides the banner and clears the cookies when another tab declined", () => {
+    const f = fixture();
+
+    f.controller.start();
+    f.storage.set(CONSENT_STORAGE_KEY, stored("declined"));
+
+    const before = f.effects.length;
+
+    f.controller.recheck();
+
+    expect(f.effects.slice(before)).toEqual([{ type: "hide" }, ...cookieDeletions("iracedeck.com")]);
+    expect(loads(f)).toEqual([]);
+  });
+
+  it("does nothing on a page without GA while there is still no answer", () => {
+    const f = fixture();
+
+    f.controller.start();
+
+    const before = f.effects.length;
+
+    f.controller.recheck();
+
+    expect(f.effects.slice(before)).toEqual([]);
+  });
+});
