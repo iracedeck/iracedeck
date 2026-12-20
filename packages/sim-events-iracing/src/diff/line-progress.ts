@@ -39,6 +39,7 @@ import {
   type CarProgressPolicy,
   type CarProgressTickContext,
   LIVE_CAR_PROGRESS_POLICY,
+  plainCarProgress,
   type ProgressReadings,
   readCarLineProgress,
   withinCorrectionSpan,
@@ -86,6 +87,20 @@ export const REPLAY_CAR_PROGRESS_POLICY: CarProgressPolicy = {
   readLapFraction,
 };
 
+/**
+ * What a car reads on a tick its unit threw on (#1742), each step's choice:
+ *
+ * - **`"plain"`, the live step.** The plain sum through the same core
+ *   (`plainCarProgress`), as on a tick the whole step threw on. Live, a car
+ *   with no reading is a car out of the world to every reader: the freeze
+ *   would hold it at its anchor and release it on the next tick into
+ *   `positionJustReleased`, which the overtake diff's retirement latch reads
+ *   as a retirement, so a pass on that car would lose its "Nice pass".
+ * - **`"absent"`, the replay step.** No reading (`null`): on a replay frame
+ *   that only leaves the car out of that frame's ranking.
+ */
+export type LineProgressUnitFallback = "plain" | "absent";
+
 /** The unit runner's emit: the steps publish nothing. */
 const noEmit = (): void => {};
 
@@ -125,15 +140,16 @@ const noEmit = (): void => {};
  *
  * Each car runs as a unit (`runUnit`, #1559; the package's per-car rule): its
  * memory is dropped before the unit and written last inside it, so a car whose
- * unit throws has no reading this tick (`null`, ranked as absent) and starts
- * again as a first reading on the next, while every other car keeps its
- * reading.
+ * unit throws starts again as a first reading on the next tick, while every
+ * other car keeps its reading. What the car reads this tick is `onUnitThrow`'s
+ * choice ({@link LineProgressUnitFallback}).
  */
 export function readLineProgress(
   slice: LineProgressState,
   telemetry: TelemetryData,
   policy: CarProgressPolicy,
   runUnit: UnitRunner,
+  onUnitThrow: LineProgressUnitFallback,
 ): (number | null)[] | null {
   const previousSessionTime = slice.lastReadSessionTime;
 
@@ -175,7 +191,7 @@ export function readLineProgress(
     slice.lastProgressConfirmed[i] = false;
     slice.continuingRun[i] = 0;
 
-    runUnit<never>(noEmit, () => {
+    const read = runUnit<never>(noEmit, () => {
       const reading = readCarLineProgress(lc[i], pct[i], last, tick, policy, surface?.[i]);
 
       if (reading === null) return;
@@ -187,6 +203,14 @@ export function readLineProgress(
       slice.lastProgressConfirmed[i] = reading.confirmed;
       slice.continuingRun[i] = reading.run;
     });
+
+    // The car's own fallback, a unit of its own: one that throws too leaves
+    // the car with no reading, and every other car keeps its own.
+    if (!read && onUnitThrow === "plain") {
+      runUnit<never>(noEmit, () => {
+        progress[i] = plainCarProgress(telemetry, i);
+      });
+    }
   }
 
   // A car the arrays no longer reach has no reading either.
@@ -217,7 +241,7 @@ export function stepReplayProgress(
    */
   policy: CarProgressPolicy = REPLAY_CAR_PROGRESS_POLICY,
 ): (number | null)[] | null {
-  return readLineProgress(slice, telemetry, policy, runUnit);
+  return readLineProgress(slice, telemetry, policy, runUnit, "absent");
 }
 
 /**
@@ -239,5 +263,5 @@ export function stepLiveProgress(
    */
   policy: CarProgressPolicy = LIVE_CAR_PROGRESS_POLICY,
 ): (number | null)[] | null {
-  return readLineProgress(slice, telemetry, policy, runUnit);
+  return readLineProgress(slice, telemetry, policy, runUnit, "plain");
 }

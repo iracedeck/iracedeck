@@ -20,6 +20,8 @@
  *     `confirmRun` and corrects a crossing after it; `confirmRun: 0` does not
  *   - forward span only: a tick dated before the last read breaks the chain
  *   - a fraction a hair below zero is the line; `-1` is no reading
+ *   - a car whose unit throws reads the plain sum (the replay step: no
+ *     reading); one whose fallback throws too has no reading
  *   - a car in the world before its first crossing keeps a memory but no
  *     reading, so its first crossing is corrected; the out-of-world sentinel,
  *     a `NotInWorld` surface and a missing surface keep no memory
@@ -757,5 +759,98 @@ describe("stepLiveProgress — a car before its first crossing (#1742, decision 
 
     expect(readings.slice(0, FIRST + 1)).toEqual([null, null, null, null]);
     expect(readings[FIRST + 1]).toBeCloseTo(-0.0001, 10);
+  });
+});
+
+describe("stepLiveProgress — a car whose unit throws (#1742)", () => {
+  /** A runner like the translator's `steps.runUnit`: it catches a unit's throw and reports it failed. */
+  const catching: UnitRunner = (emit, unit) => {
+    try {
+      unit(emit);
+
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  /** The live policy, except that reading car 1's fraction of 0.51 throws: a unit throw the plain sum does not share. */
+  const throwingOn051: CarProgressPolicy = {
+    ...LIVE_CAR_PROGRESS_POLICY,
+    readLapFraction: (value) => {
+      if (value === 0.51) throw new Error("odd reading");
+
+      return LIVE_CAR_PROGRESS_POLICY.readLapFraction(value);
+    },
+  };
+  const cars = (k: number): [number, number][] => [
+    [6, 0.9995 + k * 0.0001],
+    [5, 0.5 + k * 0.001],
+  ];
+
+  /** Runs the approach under `policy`, then the tick on which car 0 disagrees and car 1's unit throws. */
+  function brokenTick(
+    step: typeof stepLiveProgress,
+    policy: CarProgressPolicy,
+  ): { slice: LineProgressState; readings: (number | null)[]; t: number } {
+    const slice = createLineProgressState();
+
+    APPROACH.forEach((_, k) => step(slice, tick(100 + k * TICK_S, cars(k)), catching, policy));
+
+    const t = 100 + APPROACH.length * TICK_S;
+    const readings = step(
+      slice,
+      tick(t, [
+        [7, 0.9999],
+        [5, 0.51],
+      ]),
+      catching,
+      policy,
+    )!;
+
+    return { slice, readings, t };
+  }
+
+  it("reads that car as the plain sum, as on a tick the whole step threw on, and drops its memory", () => {
+    const { slice, readings, t } = brokenTick(stepLiveProgress, throwingOn051);
+
+    // Car 0 is still corrected; car 1 is the plain sum, not absent.
+    expect(readings[0]).toBeCloseTo(6.9999, 10);
+    expect(readings[1]).toBeCloseTo(5.51, 10);
+    // The memory is still dropped: the car's next reading is a first one.
+    expect(slice.lastProgress[1]).toBeUndefined();
+    expect(slice.lastProgressConfirmed[1]).toBe(false);
+    expect(slice.continuingRun[1]).toBe(0);
+    expect(slice.lastReadSessionTime).toBe(t);
+  });
+
+  it("positive control: the replay step reads the same throw as no reading", () => {
+    const { readings } = brokenTick(stepReplayProgress, { ...throwingOn051, span: "both" });
+
+    expect(readings[0]).toBeCloseTo(6.9999, 10);
+    expect(readings[1]).toBeNull();
+  });
+
+  it("leaves the car with no reading when its fallback throws too, and every other car keeps its own", () => {
+    const slice = createLineProgressState();
+
+    APPROACH.forEach((_, k) => stepLiveProgress(slice, tick(100 + k * TICK_S, cars(k)), catching));
+
+    const t = 100 + APPROACH.length * TICK_S;
+    const broken = tick(t, [
+      [7, 0.9999],
+      [5, 0.51],
+    ]);
+
+    Object.defineProperty(broken.CarIdxLapDistPct as number[], 1, {
+      get() {
+        throw new Error("odd telemetry");
+      },
+    });
+
+    const readings = stepLiveProgress(slice, broken, catching)!;
+
+    expect(readings[0]).toBeCloseTo(6.9999, 10);
+    expect(readings[1]).toBeNull();
+    expect(slice.lastReadSessionTime).toBe(t);
   });
 });
