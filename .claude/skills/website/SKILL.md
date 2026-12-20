@@ -13,7 +13,7 @@ Astro + Starlight documentation site deployed via Firebase Hosting. Dark theme b
 
 | File | Purpose |
 |------|---------|
-| `packages/website/astro.config.mjs` | Starlight config: sidebar, logo, social links, GA |
+| `packages/website/astro.config.mjs` | Starlight config: sidebar, logo, social links, and the head stub of the Google Analytics consent gate (`src/analytics-consent.ts` is the only loader, #1884; see `packages/website/CLAUDE.md`) |
 | `packages/website/src/styles/custom.css` | Brand overrides (accent color, font, dark bg) |
 | `packages/website/src/content.config.ts` | Content collections: `docs` (Starlight loader) and `i18n`, whose single entry `src/content/i18n/en.json` is `{}` on purpose — Starlight 0.42 reads the collection unconditionally and the build warns when it is undefined or holds no entry, so that keyless entry keeps it populated while preserving Starlight's default UI strings; do not remove it (#1152) |
 | `packages/website/src/content/docs/index.mdx` | Landing page (splash template) |

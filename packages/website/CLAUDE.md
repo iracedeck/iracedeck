@@ -14,4 +14,8 @@ The Astro + Starlight site at iracedeck.com. Its conventions, page layout and de
 
 ## Footer
 
-`src/components/Footer.astro` overrides Starlight's `Footer` (`astro.config.mjs` `components`): the default footer, then a Privacy link on every page but the landing page, whose own `landing-footer` in `index.mdx` carries the link. Its styling (`.site-footer-links`) is in `src/styles/custom.css`.
+`src/components/Footer.astro` overrides Starlight's `Footer` (`astro.config.mjs` `components`): the default footer, then the Privacy and **Analytics choice** links on every page but the landing page, whose own `landing-footer` in `index.mdx` carries both, and the analytics consent banner on every page, the landing page and the 404 page included. Its styling (`.site-footer-links`, `.analytics-banner`) is in `src/styles/custom.css`.
+
+## Google Analytics waits for consent (#1884)
+
+Nothing may load from a Google Analytics host before the visitor presses Accept. `src/analytics-consent.ts` is the one module that reads or writes the stored choice, shows the banner, loads `gtag.js` or withdraws, and the only file that names a Google Analytics host; `astro.config.mjs`'s head carries only its `GTAG_STUB_SCRIPT`, which queues `gtag` calls in page memory. Every analytics event goes through `window.gtag` behind a `typeof` guard (`DownloadLink.astro`, `ChangelogLeadIn.astro`) and never loads GA itself, so an event fired before the choice is sent only if the visitor accepts on that page. `scripts/website-analytics-gate.test.mjs` fails on a Google Analytics host anywhere else in `astro.config.mjs`, `src/` or `public/`. The `#analytics-choice` fragment reopens the banner from any page, which is how `privacy.md`'s link works from the Settings window too, so no heading may slug to it. Design record: `docs/superpowers/specs/2026-11-30-issue-1884-website-analytics-consent.md`.
