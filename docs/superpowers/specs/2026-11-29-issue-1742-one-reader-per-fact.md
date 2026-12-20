@@ -105,7 +105,7 @@ A `CarIdxLapDistPct` a hair below zero (above `-LAP_FRACTION_LINE_TOLERANCE`) is
 - `carInWorld`;
 - the two reference-car checks beside `carInWorld` in `track-utils.ts`: `findNearestCarOnTrack`'s `hasValidPosition` and `nearestCarGapMeters`' `me < 0`.
 
-The circular distance arithmetic there already handles a fraction of −0.00004 (`(x − y + 1) % 1` stays in [0, 1)).
+The circular distance arithmetic there maps a near-zero reading onto the lap first (`lapPosition`, `f < 0 ? f + 1 : f`), since `(x − y + 1) % 1` keeps a negative sign in JS and would fold a −0.00004 reading to a negative gap; `forwardGapMeters` takes the same mapping. A non-finite fraction, which iRacing never sends, is rejected by `carInWorld` and `calculateRacePositions`.
 
 Why: under `>= 0`, a car reading −0.00004 is out of the world for one tick. For the freeze, that tick is a blink followed by a release into `positionJustReleased`: the same lost "Nice pass" as above. For `carInWorld`, it is a one-tick hole among the track-order neighbours. It is also a car missing from #1758's starter set if it falls on the last grid tick, where a rolling start's leaders are at the line. That would bring a phantom "we lost a position" off the start. The value is unmeasured live (*Sim facts*). Taking it as the line costs nothing where it never occurs, since iRacing's sentinel is −1.
 
