@@ -6,7 +6,7 @@
  * car has the feature. These pure helpers wrap that field-presence check so consumers
  * (actions, audio-scenarios, tests) can ask "does this car have X?" consistently.
  */
-import { EngineWarnings, Flags, SessionState, type TelemetryData } from "@iracedeck/iracing-native";
+import { EngineWarnings, Flags, SessionState, type TelemetryData, TrkLoc } from "@iracedeck/iracing-native";
 
 import { isReplayOnlySession } from "./session-utils.js";
 import { hasAnyFlag } from "./utils.js";
@@ -175,6 +175,37 @@ export function isPreGreen(t: TelemetryData | null | undefined): boolean {
  */
 export function isLiveOnTrack(t: TelemetryData | null | undefined): boolean {
   return t?.IsOnTrack === true && t?.IsReplayPlaying !== true;
+}
+
+/**
+ * Whether the player's car is in its pit stall — the one reading of that fact
+ * every consumer shares (issue #1742), so no two of them can disagree on a tick.
+ *
+ * `PlayerCarInPitStall` decides whenever the tick sends it as a boolean. Only a
+ * tick without it falls back to `PlayerTrackSurface === TrkLoc.InPitStall`.
+ * With the flag sent `false` the surface is deliberately not read: it can still
+ * say `InPitStall` for up to 0.7 s after the car has driven out of its box
+ * (and rises 0.9–1.5 s before the flag on the way in), measured over the
+ * 2026-10-03 captures, all on pit road below 5 m/s.
+ *
+ * **The fallback is unconfirmed.** No real tick has exercised it: the flag was
+ * present on all of the ~410,000 frames measured (six captures, 2026-09-19 to
+ * 2026-10-11). Synthetic ticks cover it. The capture that would confirm it is
+ * `pnpm telemetry-watch --mode=all --vars=PlayerCarInPitStall,PlayerTrackSurface,OnPitRoad,IsOnTrack,IsReplayPlaying`,
+ * recorded through joining a session in the stall, a tow and a reset to the
+ * stall, driving out and back in, and a switch from the replay view to live.
+ *
+ * Missing telemetry reads `false`, as does a tick with neither field. Which
+ * surface counts as the stall for an overshooting car is a different question
+ * (`sim-events-iracing`'s `pit-status.ts` reads the surface on purpose).
+ *
+ * @param t - The latest telemetry snapshot, or null when unavailable
+ * @returns the flag when sent as a boolean, else whether the surface reads `InPitStall`
+ */
+export function isPlayerInPitStall(t: TelemetryData | null | undefined): boolean {
+  const flag = t?.PlayerCarInPitStall;
+
+  return typeof flag === "boolean" ? flag : t?.PlayerTrackSurface === TrkLoc.InPitStall;
 }
 
 /**

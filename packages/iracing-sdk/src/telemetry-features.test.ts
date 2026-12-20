@@ -1,4 +1,4 @@
-import { EngineWarnings, Flags, SessionState, type TelemetryData } from "@iracedeck/iracing-native";
+import { EngineWarnings, Flags, SessionState, type TelemetryData, TrkLoc } from "@iracedeck/iracing-native";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -10,6 +10,7 @@ import {
   initialReplayState,
   isPenaltyFlagActive,
   isPitLimiterEngaged,
+  isPlayerInPitStall,
   isPostRace,
   isPreGreen,
   isReplayExitUnsettled,
@@ -262,6 +263,48 @@ describe("telemetry-features", () => {
     it("returns false for null/undefined telemetry", () => {
       expect(isPostRace(null)).toBe(false);
       expect(isPostRace(undefined)).toBe(false);
+    });
+  });
+
+  describe("isPlayerInPitStall (#1742)", () => {
+    // flag × surface: the flag decides whenever it is sent as a boolean; only a
+    // tick without it falls back to the surface reading InPitStall.
+    const table: [flag: boolean | undefined, surface: TrkLoc | undefined, expected: boolean][] = [
+      [true, TrkLoc.InPitStall, true],
+      [true, TrkLoc.AproachingPits, true],
+      [true, TrkLoc.NotInWorld, true],
+      [true, undefined, true],
+      // The flag sent false wins over a surface still reading InPitStall: the
+      // surface lags the flag by up to 0.7 s on the way out (2026-10-03).
+      [false, TrkLoc.InPitStall, false],
+      [false, TrkLoc.AproachingPits, false],
+      [false, TrkLoc.NotInWorld, false],
+      [false, undefined, false],
+      [undefined, TrkLoc.InPitStall, true],
+      [undefined, TrkLoc.AproachingPits, false],
+      [undefined, TrkLoc.NotInWorld, false],
+      [undefined, undefined, false],
+    ];
+
+    it.each(table)("flag %s, surface %s reads %s", (flag, surface, expected) => {
+      const fields: Partial<TelemetryData> = {};
+
+      if (flag !== undefined) fields.PlayerCarInPitStall = flag;
+
+      if (surface !== undefined) fields.PlayerTrackSurface = surface;
+
+      expect(isPlayerInPitStall(telemetry(fields))).toBe(expected);
+    });
+
+    it("falls back to the surface when the flag is not a boolean", () => {
+      const raw = { PlayerCarInPitStall: 1, PlayerTrackSurface: TrkLoc.AproachingPits } as unknown as TelemetryData;
+
+      expect(isPlayerInPitStall(raw)).toBe(false);
+    });
+
+    it("returns false for null/undefined telemetry", () => {
+      expect(isPlayerInPitStall(null)).toBe(false);
+      expect(isPlayerInPitStall(undefined)).toBe(false);
     });
   });
 
