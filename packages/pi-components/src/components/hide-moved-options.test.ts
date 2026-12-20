@@ -366,6 +366,63 @@ describe("hideMovedOptions against the vendored sdpi-select (#1806)", () => {
       expect(offered(el)).toEqual(["camera", "car-number"]);
       expect(saves()).toHaveLength(0);
     });
+
+    // A Mode saved by a newer build matches no option, so the component draws
+    // the default, which the Camera Controls PI sets to the Mode the plugin
+    // reports (#1864, decision 7).
+    it("reads a stored Mode with no option as the default, keeping the moved option the default names", async () => {
+      const el = await mount(makeSelect("dial.mode", "car-number", DIAL_OPTIONS));
+
+      hideMovedOptions(el);
+      await pushSettings({ dial: { mode: "future-mode" } });
+
+      expect(offered(el)).toEqual(["camera", "car-number"]);
+      expect(inner(el).value).toBe("car-number");
+      expect(saves()).toHaveLength(0);
+    });
+
+    it("hides every moved option for a stored Mode with no option while the default is not moved", async () => {
+      const el = await mount(makeSelect("dial.mode", "camera", DIAL_OPTIONS));
+
+      hideMovedOptions(el);
+      await pushSettings({ dial: { mode: "future-mode" } });
+
+      expect(offered(el)).toEqual(["camera"]);
+      expect(inner(el).value).toBe("camera");
+
+      // The plugin's report arrives and the PI script sets the default to it.
+      el.setAttribute("default", "race-position");
+      await settle();
+
+      expect(offered(el)).toEqual(["camera", "race-position"]);
+      expect(inner(el).value).toBe("race-position");
+      expect(saves()).toHaveLength(0);
+    });
+
+    it("still maps an alias to its moved option rather than to the default", async () => {
+      const el = await mount(makeSelect("dial.mode", "camera", DIAL_OPTIONS));
+
+      hideMovedOptions(el, { aliases: { car: "car-number" } });
+      await pushSettings({ dial: { mode: "car" } });
+
+      expect(offered(el)).toEqual(["camera", "car-number"]);
+      expect(saves()).toHaveLength(0);
+    });
+
+    it("counts a moved option that is out of the DOM as an option of the select", async () => {
+      const el = await mount(makeSelect("dial.mode", "camera", DIAL_OPTIONS));
+
+      hideMovedOptions(el);
+      await pushSettings({ dial: { mode: "camera" } });
+
+      expect(offered(el)).toEqual(["camera"]);
+
+      // Both moved options are out; the stored one is still an option, not read as the default.
+      await pushSettings({ dial: { mode: "race-position" } });
+
+      expect(offered(el)).toEqual(["camera", "race-position"]);
+      expect(saves()).toHaveLength(0);
+    });
   });
 
   it("removes and restores an option inside an optgroup, which the component's observer does not see", async () => {
@@ -529,6 +586,18 @@ describe("effectiveValue", () => {
     expect(effectiveValue("old", "x", { old: "new" })).toBe("new");
     // Own keys only: a value named like an Object method is no alias.
     expect(effectiveValue("constructor", "x", {})).toBe("constructor");
+  });
+
+  it("reads a value with no option as the default, after aliases, when the options are given", () => {
+    const options = new Set(["camera", "car-number"]);
+
+    expect(effectiveValue("camera", "car-number", {}, options)).toBe("camera");
+    expect(effectiveValue("future-mode", "car-number", {}, options)).toBe("car-number");
+    expect(effectiveValue("future-mode", null, {}, options)).toBeNull();
+    expect(effectiveValue("car", "camera", { car: "car-number" }, options)).toBe("car-number");
+    // An alias whose target has no option reads as the default too.
+    expect(effectiveValue("old", "camera", { old: "gone" }, options)).toBe("camera");
+    expect(effectiveValue(undefined, "camera", {}, options)).toBe("camera");
   });
 });
 

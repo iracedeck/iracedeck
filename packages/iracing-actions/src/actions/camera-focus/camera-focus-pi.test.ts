@@ -1391,13 +1391,28 @@ describe("camera-focus PI dial Mode default (#1806)", () => {
   /** The PI's copy of the action's judgement, read out of the template and run. */
   const block = script.match(/\/\/ --- the dial default: [\s\S]*?\/\/ --- end of the dial default ---/)?.[0] ?? "";
   const piCopy = new Function(
-    `${block}\nreturn { CAMERA_DIAL_DEFAULT_SINCE, DIAL_MODES, defaultDialMode, storedDialMode };`,
+    `${block}\nreturn { CAMERA_DIAL_DEFAULT_SINCE, DIAL_MODES, defaultDialMode, storedDialMode, reportedDialMode, drawnDialDefault, drawnDialMode };`,
   )() as {
     CAMERA_DIAL_DEFAULT_SINCE: string;
     DIAL_MODES: string[];
     defaultDialMode(settings: unknown): string;
     storedDialMode(settings: unknown): string | undefined;
+    reportedDialMode(values: unknown): string | undefined;
+    drawnDialDefault(settings: unknown, remembered?: string, reported?: unknown): string;
+    drawnDialMode(value: unknown, defaultValue: string): string;
   };
+
+  describe("the Mode the select draws for its value (#1864)", () => {
+    it.each([
+      ["a Mode it has an option for", "driving", "driving"],
+      ["nothing", "", "camera"],
+      ["the legacy car", "car", "camera"],
+      ["a Mode from a newer build", "future-mode", "camera"],
+      ["no value at all", undefined, "camera"],
+    ])("draws %s (%s) as %s", (_name, value, expected) => {
+      expect(piCopy.drawnDialMode(value, "camera")).toBe(expected);
+    });
+  });
 
   it("keeps the action's threshold", () => {
     expect(piCopy.CAMERA_DIAL_DEFAULT_SINCE).toBe(CAMERA_DIAL_DEFAULT_SINCE);
@@ -1454,6 +1469,62 @@ describe("camera-focus PI dial Mode default (#1806)", () => {
     expect(piCopy.defaultDialMode(settings)).toBe(defaultDialMode(settings));
   });
 
+  // The Mode the plugin reports through irdEffectiveSettings (#1864, decision 7).
+  describe("the reported Mode", () => {
+    it.each([
+      ["a known Mode", { "dial.mode": "track-order" }, "track-order"],
+      ["another known Mode", { "dial.mode": "sub-camera" }, "sub-camera"],
+      ["a key's empty report", {}, undefined],
+      ["a Mode this build does not know", { "dial.mode": "future-mode" }, undefined],
+      ["the legacy car", { "dial.mode": "car" }, undefined],
+      ["a Mode that is not a string", { "dial.mode": 3 }, undefined],
+      ["no values", null, undefined],
+      ["values that are a list", ["camera"], undefined],
+    ])("reads %s", (_case, values, expected) => {
+      expect(piCopy.reportedDialMode(values)).toBe(expected);
+    });
+  });
+
+  describe("drawnDialDefault's precedence (#1864, decision 7)", () => {
+    const STAMPED = { addedWithVersion: "3.10.0" };
+
+    it("draws the reported Mode over the version stamp's default", () => {
+      expect(piCopy.drawnDialDefault(STAMPED, undefined, "car-number")).toBe("car-number");
+      expect(piCopy.drawnDialDefault({ addedWithVersion: "3.9.0" }, undefined, "camera")).toBe("camera");
+    });
+
+    it("draws the reported Mode over the legacy car", () => {
+      expect(piCopy.drawnDialDefault({ ...STAMPED, dial: { mode: "car" } }, undefined, "track-order")).toBe(
+        "track-order",
+      );
+    });
+
+    it("draws the reported Mode over the PI's remembered Mode", () => {
+      expect(piCopy.drawnDialDefault(STAMPED, "driving", "race-position")).toBe("race-position");
+    });
+
+    it("draws the reported Mode for a Mode from a newer build", () => {
+      expect(piCopy.drawnDialDefault({ ...STAMPED, dial: { mode: "future-mode" } }, undefined, "car-number")).toBe(
+        "car-number",
+      );
+    });
+
+    it("draws the reported Mode before any settings are known", () => {
+      expect(piCopy.drawnDialDefault(undefined, undefined, "driving")).toBe("driving");
+    });
+
+    it.each([
+      ["a Mode it does not know", "future-mode"],
+      ["the legacy car", "car"],
+      ["no Mode", undefined],
+      ["a number", 3],
+    ])("ignores a report of %s, keeping the PI's own reading", (_case, reported) => {
+      expect(piCopy.drawnDialDefault({ ...STAMPED, dial: { mode: "car" } }, undefined, reported)).toBe("car-number");
+      expect(piCopy.drawnDialDefault(STAMPED, "driving", reported)).toBe("driving");
+      expect(piCopy.drawnDialDefault(STAMPED, undefined, reported)).toBe("camera");
+    });
+  });
+
   describe("on the page", () => {
     /** The page the script runs over: the shared skeleton, both Mode selects with their template defaults. */
     const PAGE = SKELETON.replace(
@@ -1477,12 +1548,37 @@ describe("camera-focus PI dial Mode default (#1806)", () => {
     /** Every way the page could write settings: the hooks' setters and the client's own. */
     let writes: ReturnType<typeof vi.fn>[];
 
-    /** Runs the script with the settings the PI connected with, and a client that pushes later ones. */
-    async function open(connected: unknown, withClient = true): Promise<void> {
+    /** The callbacks the script handed `irdEffectiveSettings` (#1864). */
+    let listeners: ((values: unknown) => void)[];
+
+    /** The plugin's answer or a later push, as `irdEffectiveSettings` delivers it. */
+    const report = (values: unknown) => {
+      for (const listener of listeners) listener(values);
+    };
+
+    /**
+     * Runs the script with the settings the PI connected with, and a client that
+     * pushes later ones. `withEffectiveSettings: false` leaves out the
+     * `irdEffectiveSettings` helper, as a pi-components bundle from before #1864
+     * would.
+     */
+    async function open(connected: unknown, withClient = true, withEffectiveSettings = true): Promise<void> {
       // A promise stands for settings the connection hands over only once it resolves.
       pushSettings = [];
       polls = [];
       writes = [];
+      listeners = [];
+
+      if (withEffectiveSettings) {
+        dom.window.irdEffectiveSettings = (onValues: (values: unknown) => void) => {
+          listeners.push(onValues);
+
+          return () => {};
+        };
+      } else {
+        delete dom.window.irdEffectiveSettings;
+      }
+
       const writer = () => {
         const write = vi.fn();
 
@@ -1709,6 +1805,169 @@ describe("camera-focus PI dial Mode default (#1806)", () => {
         for (const push of pushSettings) push({ payload: { settings: { addedWithVersion: "3.10.0" } } });
 
         expect(modeSelect().getAttribute("default")).toBe("track-order");
+      });
+    });
+
+    describe("the Mode the plugin reports (#1864, decision 7)", () => {
+      it("listens once, and draws the reported Mode over the version stamp's default", async () => {
+        await open({ addedWithVersion: "3.10.0" });
+
+        expect(listeners).toHaveLength(1);
+        expect(modeSelect().getAttribute("default")).toBe("camera");
+
+        report({ "dial.mode": "car-number" });
+
+        expect(modeSelect().getAttribute("default")).toBe("car-number");
+        expect(groupsShown()).toBe(false);
+        // Only the default is drawn: the select's value and the settings stay as they are.
+        expect(modeSelect().value).toBeUndefined();
+
+        for (const write of writes) expect(write).not.toHaveBeenCalled();
+      });
+
+      it("draws the reported Mode over the legacy car", async () => {
+        await open({ addedWithVersion: "3.10.0", dial: { mode: "car" } });
+
+        expect(modeSelect().getAttribute("default")).toBe("car-number");
+
+        report({ "dial.mode": "track-order" });
+
+        expect(modeSelect().getAttribute("default")).toBe("track-order");
+      });
+
+      it("draws the reported Mode over the Mode the PI remembers, and keeps it across later settings", async () => {
+        await open({ addedWithVersion: "3.10.0", dial: { mode: "camera" } });
+
+        for (const push of pushSettings) push({ payload: { settings: { addedWithVersion: "3.10.0" } } });
+
+        expect(modeSelect().getAttribute("default")).toBe("camera");
+
+        report({ "dial.mode": "driving" });
+
+        expect(modeSelect().getAttribute("default")).toBe("driving");
+
+        // A settings event that again drops the Mode keeps the latest report.
+        for (const push of pushSettings) push({ payload: { settings: { addedWithVersion: "3.9.0" } } });
+
+        expect(modeSelect().getAttribute("default")).toBe("driving");
+
+        for (const write of writes) expect(write).not.toHaveBeenCalled();
+      });
+
+      it("draws the reported Mode for a dial storing a Mode from a newer build", async () => {
+        await open({ addedWithVersion: "3.10.0", dial: { mode: "future-mode" } });
+
+        expect(modeSelect().getAttribute("default")).toBe("camera");
+
+        report({ "dial.mode": "car-number" });
+
+        expect(modeSelect().getAttribute("default")).toBe("car-number");
+        expect(groupsShown()).toBe(false);
+      });
+
+      it("shows the camera groups when a dial storing a newer build's Mode reports Cycle Camera", async () => {
+        await open({ addedWithVersion: "3.9.0", dial: { mode: "future-mode" } });
+
+        // sdpi keeps the stored value it has no option for as the select's value.
+        modeSelect().value = "future-mode";
+        poll();
+
+        expect(modeSelect().getAttribute("default")).toBe("car-number");
+        expect(groupsShown()).toBe(false);
+
+        report({ "dial.mode": "camera" });
+
+        expect(modeSelect().getAttribute("default")).toBe("camera");
+        expect(groupsShown()).toBe(true);
+
+        // The poll reads the drawn Mode too, so it does not hide them again.
+        poll();
+
+        expect(groupsShown()).toBe(true);
+      });
+
+      it("leaves a stored Mode the select has an option for to its value", async () => {
+        await open({ addedWithVersion: "3.10.0", dial: { mode: "track-order" } });
+
+        // As sdpi holds the stored value once loaded.
+        modeSelect().value = "track-order";
+        poll();
+
+        report({ "dial.mode": "camera" });
+        poll();
+
+        expect(modeSelect().value).toBe("track-order");
+        // What shows is the value, so Cycle Camera's groups stay hidden.
+        expect(groupsShown()).toBe(false);
+
+        for (const write of writes) expect(write).not.toHaveBeenCalled();
+      });
+
+      it("draws a report that arrives before the settings, and keeps it once they do", async () => {
+        let resolveConnected: (settings: unknown) => void = () => {};
+        const connected = new Promise((resolve) => {
+          resolveConnected = resolve;
+        });
+
+        await open(connected);
+
+        report({ "dial.mode": "race-position" });
+
+        expect(modeSelect().getAttribute("default")).toBe("race-position");
+        // The key's default is left to the settings, which have not arrived.
+        expect(targetSelect().getAttribute("default")).toBe("change-camera");
+
+        resolveConnected({ addedWithVersion: "3.10.0" });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(modeSelect().getAttribute("default")).toBe("race-position");
+
+        for (const push of pushSettings) push({ payload: { settings: { addedWithVersion: "3.10.0" } } });
+
+        expect(modeSelect().getAttribute("default")).toBe("race-position");
+      });
+
+      it("follows each later push of the reported Mode", async () => {
+        await open({ addedWithVersion: "3.10.0" });
+
+        report({ "dial.mode": "track-order" });
+        report({ "dial.mode": "camera" });
+
+        expect(modeSelect().getAttribute("default")).toBe("camera");
+        expect(groupsShown()).toBe(true);
+      });
+
+      it("ignores a report that names no Mode this build knows", async () => {
+        await open({ addedWithVersion: "3.10.0", dial: { mode: "car" } });
+
+        report({});
+        report({ "dial.mode": "future-mode" });
+        report({ "dial.mode": 3 });
+
+        expect(modeSelect().getAttribute("default")).toBe("car-number");
+
+        // After a valid report, an invalid one leaves it standing.
+        report({ "dial.mode": "driving" });
+        report({ "dial.mode": "future-mode" });
+
+        expect(modeSelect().getAttribute("default")).toBe("driving");
+      });
+
+      it("draws as before where the page has no irdEffectiveSettings", async () => {
+        await open({ addedWithVersion: "3.10.0" }, true, false);
+
+        expect(listeners).toHaveLength(0);
+        expect(modeSelect().getAttribute("default")).toBe("camera");
+
+        for (const push of pushSettings)
+          push({ payload: { settings: { addedWithVersion: "3.10.0", dial: { mode: "car" } } } });
+
+        expect(modeSelect().getAttribute("default")).toBe("car-number");
+
+        // Settings that drop the Mode draw the one the PI remembers, from the legacy car.
+        for (const push of pushSettings) push({ payload: { settings: { addedWithVersion: "3.10.0" } } });
+
+        expect(modeSelect().getAttribute("default")).toBe("car-number");
       });
     });
 
