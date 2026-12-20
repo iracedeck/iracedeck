@@ -29,6 +29,14 @@ const ASTRO_CONFIG = "packages/website/astro.config.mjs";
 /** A Google Analytics host or the library's path, however a copy might spell it. */
 const GA_PATTERN = /googletagmanager\.com|google-analytics\.com|gtag\/js/gi;
 
+/**
+ * Google's font hosts. A web font from there sends the visitor's IP to Google
+ * on every page as surely as the library would, so it is refused everywhere,
+ * the consent module included: the site serves Exo itself
+ * (`@fontsource-variable/exo`, in `astro.config.mjs`'s `customCss`).
+ */
+const GOOGLE_FONT_PATTERN = /fonts\.googleapis\.com|fonts\.gstatic\.com/gi;
+
 /** Git's own rule for a binary file: a NUL byte in its first 8000 bytes. Images and fonts are skipped by it, not by a list. */
 const isBinary = (buffer) => buffer.subarray(0, 8000).includes(0);
 
@@ -63,11 +71,12 @@ function gatedSources() {
   );
 }
 
-/** Every Google Analytics mention in `sources`, by file, outside the consent module. */
+/** Every Google Analytics mention in `sources`, by file, outside the consent module, and every Google font host anywhere. */
 function offenders(sources) {
-  return sources.flatMap(({ file, text }) =>
-    file === CONSENT_MODULE ? [] : [...text.matchAll(GA_PATTERN)].map((match) => `${file}: ${match[0]}`),
-  );
+  return sources.flatMap(({ file, text }) => [
+    ...(file === CONSENT_MODULE ? [] : [...text.matchAll(GA_PATTERN)].map((match) => `${file}: ${match[0]}`)),
+    ...[...text.matchAll(GOOGLE_FONT_PATTERN)].map((match) => `${file}: ${match[0]}`),
+  ]);
 }
 
 const FRAGMENT_ID = ANALYTICS_CHOICE_HASH.slice(1);
@@ -139,6 +148,11 @@ describe("website analytics gate", () => {
       { file: "packages/website/src/analytics-consent.test.ts", text: "load('/gtag/js?id=1')" },
       { file: CONSENT_MODULE, text: GTAG_SCRIPT_URL },
       { file: "packages/website/src/content/docs/privacy.md", text: "Google Analytics, run by Google" },
+      {
+        file: "packages/website/src/styles/custom.css",
+        text: '@import url("https://fonts.googleapis.com/css2?family=Exo");',
+      },
+      { file: CONSENT_MODULE, text: "src: url(//FONTS.GSTATIC.COM/s/exo/v1/x.woff2)" },
     ];
 
     expect(offenders(planted)).toEqual([
@@ -147,7 +161,15 @@ describe("website analytics gate", () => {
       "packages/website/public/planted.js: GOOGLE-ANALYTICS.COM",
       `${ASTRO_CONFIG}: googletagmanager.com`,
       "packages/website/src/analytics-consent.test.ts: gtag/js",
+      "packages/website/src/styles/custom.css: fonts.googleapis.com",
+      `${CONSENT_MODULE}: FONTS.GSTATIC.COM`,
     ]);
+  });
+
+  it("serves Exo from the site's own build", () => {
+    const config = sources.find(({ file }) => file === ASTRO_CONFIG)?.text ?? "";
+
+    expect(config).toMatch(/customCss:\s*\[\s*"@fontsource-variable\/exo"/);
   });
 
   describe("the head stub", () => {
