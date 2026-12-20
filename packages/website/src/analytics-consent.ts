@@ -91,10 +91,11 @@ export interface AnalyticsWindow {
   [key: string]: unknown;
 }
 
-/** The two `localStorage` calls the module makes. */
+/** The three `localStorage` calls the module makes. */
 export interface ConsentStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem(key: string): void;
 }
 
 /** The banner as the decisions see it. */
@@ -186,13 +187,43 @@ export function readConsent(getStorage: () => ConsentStorage | null, now: Date):
     : { kind: "valid", choice: parsed.choice };
 }
 
-function writeConsent(getStorage: () => ConsentStorage | null, choice: ConsentChoice, now: Date): void {
+/** Stores `choice`; false when storage is missing or refuses the write. */
+function writeConsent(getStorage: () => ConsentStorage | null, choice: ConsentChoice, now: Date): boolean {
   const value: StoredConsent = { choice, at: now.toISOString() };
 
   try {
-    getStorage()?.setItem(CONSENT_STORAGE_KEY, JSON.stringify(value));
+    const storage = getStorage();
+
+    if (!storage) return false;
+
+    storage.setItem(CONSENT_STORAGE_KEY, JSON.stringify(value));
+
+    return true;
   } catch {
-    // Blocked storage: the choice holds for this page only, and the banner asks again next time.
+    // Blocked or full storage: the choice holds for this page only, and the banner asks again next time.
+    return false;
+  }
+}
+
+/**
+ * Stores a decline. When the write fails (a full `localStorage` refuses it
+ * while still reading), an earlier Accept would otherwise stay stored and
+ * reload Google Analytics on the next page, so the old answer is removed
+ * instead: no choice asks again and loads nothing. False when neither worked.
+ */
+function writeDecline(getStorage: () => ConsentStorage | null, now: Date): boolean {
+  if (writeConsent(getStorage, "declined", now)) return true;
+
+  try {
+    const storage = getStorage();
+
+    if (!storage) return false;
+
+    storage.removeItem(CONSENT_STORAGE_KEY);
+
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -260,13 +291,22 @@ export function createAnalyticsConsent(env: ConsentEnvironment): AnalyticsConsen
     env.loadScript(GTAG_SCRIPT_URL);
   }
 
-  /** The spec's decision 8, in order; the reload means gtag.js never loads again. */
+  /**
+   * The spec's decision 8, in order; the reload means gtag.js never loads
+   * again. When storage could neither keep the decline nor forget the Accept,
+   * a reload would read the Accept and load GA again, so the page stays as it
+   * is, with GA disabled for it.
+   */
   function withdraw(): void {
     win[GA_DISABLE_FLAG] = true;
     win.gtag?.("consent", "update", { analytics_storage: "denied" });
     deleteGaCookies();
-    writeConsent(env.getStorage, "declined", env.now());
-    env.reload();
+
+    if (writeDecline(env.getStorage, env.now())) {
+      env.reload();
+    } else {
+      env.banner.hide();
+    }
   }
 
   function openFromLink(): void {
@@ -280,13 +320,16 @@ export function createAnalyticsConsent(env: ConsentEnvironment): AnalyticsConsen
     start() {
       const state = readConsent(env.getStorage, env.now());
 
-      if (state.kind === "valid") {
-        if (state.choice === "accepted") enableAnalytics();
+      if (state.kind === "valid" && state.choice === "accepted") {
+        enableAnalytics();
       } else {
-        // GA renews its cookies on every hit, so they can outlive the choice that allowed them.
-        if (state.kind === "expired") deleteGaCookies();
+        // No valid Accept, so no `_ga` cookie may stay: GA renews its cookies on
+        // every hit, so they can outlive an expired choice; an Accept in another
+        // tab can leave them behind a Decline made here; and visits before #1884
+        // set them for two years without asking.
+        deleteGaCookies();
 
-        env.banner.show(false);
+        if (state.kind !== "valid") env.banner.show(false);
       }
 
       openFromLink();
@@ -305,7 +348,8 @@ export function createAnalyticsConsent(env: ConsentEnvironment): AnalyticsConsen
         return;
       }
 
-      writeConsent(env.getStorage, "declined", env.now());
+      deleteGaCookies();
+      writeDecline(env.getStorage, env.now());
       env.banner.hide();
     },
 
@@ -320,6 +364,15 @@ export interface BannerElements {
   /** `hidden` is typed as the DOM types it (`boolean | "until-found"`); the view only ever writes a boolean. */
   banner: { hidden: boolean | string; readonly offsetHeight: number };
   firstButton: { focus(): void };
+  /**
+   * A polite live region outside the banner. Revealing the banner announces
+   * nothing by itself, so on first load its sentence is written here for a
+   * screen reader to read out; opened from the link, focus moving into the
+   * banner announces it instead.
+   */
+  announcer: { textContent: string | null };
+  /** The banner's sentence, as the announcer reads it. */
+  message: string;
   /** Where the reserved height is published, as `--analytics-banner-height`. */
   root: { style: { setProperty(name: string, value: string): void; removeProperty(name: string): void } };
   /** Calls `onResize` whenever the banner's size changes; returns the disconnect. */
@@ -347,11 +400,16 @@ export function createBannerView(elements: BannerElements): BannerView {
       publishHeight();
       disconnect ??= elements.observeSize(publishHeight);
 
-      if (focus) elements.firstButton.focus();
+      if (focus) {
+        elements.firstButton.focus();
+      } else {
+        elements.announcer.textContent = elements.message;
+      }
     },
 
     hide() {
       elements.banner.hidden = true;
+      elements.announcer.textContent = "";
       disconnect?.();
       disconnect = null;
       elements.root.style.removeProperty(BANNER_HEIGHT_PROPERTY);
@@ -368,12 +426,16 @@ export function mountAnalyticsConsent(doc: Document, win: Window): void {
   const banner = doc.querySelector<HTMLElement>("[data-analytics-banner]");
   const acceptButton = banner?.querySelector<HTMLButtonElement>("[data-analytics-accept]");
   const declineButton = banner?.querySelector<HTMLButtonElement>("[data-analytics-decline]");
+  const message = banner?.querySelector<HTMLElement>("[data-analytics-message]");
+  const announcer = doc.querySelector<HTMLElement>("[data-analytics-announcer]");
 
-  if (!banner || !acceptButton || !declineButton) return;
+  if (!banner || !acceptButton || !declineButton || !message || !announcer) return;
 
   const view = createBannerView({
     banner,
     firstButton: acceptButton,
+    announcer,
+    message: (message.textContent ?? "").replace(/\s+/g, " ").trim(),
     root: doc.documentElement,
     observeSize(onResize) {
       if (typeof ResizeObserver === "undefined") return () => {};

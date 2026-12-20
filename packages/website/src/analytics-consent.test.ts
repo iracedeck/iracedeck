@@ -29,6 +29,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 type Effect =
   | { type: "cookie"; value: string }
   | { type: "store"; key: string; value: string }
+  | { type: "remove"; key: string }
+  /** A `setItem` the fake storage refused (`failWrite`); the stored value is left as it was. */
+  | { type: "storeRefused"; key: string }
+  /** A `removeItem` the fake storage refused (`failRemove`); the stored value is left as it was. */
+  | { type: "removeRefused"; key: string }
   | { type: "replaceUrl"; url: string }
   | { type: "load"; src: string }
   | { type: "reload" }
@@ -51,6 +56,10 @@ interface FixtureOptions {
   getStorage?: () => ConsentStorage | null;
   /** Calls the page made through the head stub before the module ran. */
   queued?: unknown[][];
+  /** `setItem` throws, as a full `localStorage` does, while `getItem` still reads the old value. */
+  failWrite?: boolean;
+  /** `removeItem` throws too. */
+  failRemove?: boolean;
 }
 
 /** Runs the real head stub against a fake window, so the queue holds what a page would put there. */
@@ -91,8 +100,24 @@ function fixture(options: FixtureOptions = {}): Fixture {
   const realStorage: ConsentStorage = {
     getItem: (key) => storage.get(key) ?? null,
     setItem(key, value) {
+      if (options.failWrite) {
+        effects.push({ type: "storeRefused", key });
+
+        throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+      }
+
       storage.set(key, value);
       effects.push({ type: "store", key, value });
+    },
+    removeItem(key) {
+      if (options.failRemove) {
+        effects.push({ type: "removeRefused", key });
+
+        throw new Error("blocked");
+      }
+
+      storage.delete(key);
+      effects.push({ type: "remove", key });
     },
   };
 
@@ -154,6 +179,9 @@ const loads = (f: Fixture) => f.effects.filter((effect) => effect.type === "load
 
 const cookieDeletions = (domain: string) =>
   GA_COOKIE_NAMES.map((name) => ({ type: "cookie", value: expiredCookie(name, domain) }));
+
+/** A load with no valid choice: both `_ga` cookies deleted first, then the banner, without focus. */
+const askingLoad = (domain = "iracedeck.com") => [...cookieDeletions(domain), { type: "show", focus: false }];
 
 /** Asserts decision 3's order on a fixture whose queue held `queued` (the very objects, in order). */
 function expectAcceptOrder(f: Fixture, queued: unknown[]): void {
@@ -220,12 +248,12 @@ describe("the head stub", () => {
 });
 
 describe("with no stored choice", () => {
-  it("shows the banner without taking focus, and loads nothing", () => {
+  it("deletes both _ga cookies, then shows the banner without taking focus, and loads nothing", () => {
     const f = fixture({ queued: [["event", "changelog_view"]] });
 
     f.controller.start();
 
-    expect(f.effects).toEqual([{ type: "show", focus: false }]);
+    expect(f.effects).toEqual(askingLoad());
     expect(f.win.dataLayer).toBeUndefined();
     expect(f.win[GTAG_QUEUE_NAME]).toHaveLength(1);
   });
@@ -244,7 +272,7 @@ describe("with no stored choice", () => {
 
     f.controller.start();
 
-    expect(f.effects).toEqual([{ type: "show", focus: false }]);
+    expect(f.effects).toEqual(askingLoad());
     expect(f.win.dataLayer).toBeUndefined();
   });
 
@@ -255,6 +283,7 @@ describe("with no stored choice", () => {
           throw new Error("blocked");
         },
         setItem: () => {},
+        removeItem: () => {},
       }),
     });
     const unreachable = fixture({
@@ -267,7 +296,7 @@ describe("with no stored choice", () => {
     for (const f of [throwingRead, unreachable, absent]) {
       f.controller.start();
 
-      expect(f.effects).toEqual([{ type: "show", focus: false }]);
+      expect(f.effects).toEqual(askingLoad());
       expect(f.win.dataLayer).toBeUndefined();
     }
   });
@@ -279,6 +308,7 @@ describe("with no stored choice", () => {
         setItem: () => {
           throw new Error("quota");
         },
+        removeItem: () => {},
       }),
     });
 
@@ -286,6 +316,47 @@ describe("with no stored choice", () => {
     f.controller.accept();
 
     expect(loads(f)).toHaveLength(1);
+  });
+});
+
+describe("the _ga cookies on load", () => {
+  const SITE_COOKIE = "; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; path=/; domain=iracedeck.com";
+  const HOST_COOKIE = "; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; path=/";
+
+  it.each([
+    ["iracedeck.com", SITE_COOKIE],
+    ["www.iracedeck.com", SITE_COOKIE],
+    ["localhost", HOST_COOKIE],
+  ])("are both deleted on a first visit to %s, with the domain cookieDomain gives", (hostname, attributes) => {
+    const f = fixture({ hostname });
+
+    f.controller.start();
+
+    expect(f.effects).toEqual(askingLoad(cookieDomain(hostname)));
+    expect(f.effects.slice(0, 2)).toEqual([
+      { type: "cookie", value: `_ga=${attributes}` },
+      { type: "cookie", value: `_ga_HKB3F7KB00=${attributes}` },
+    ]);
+  });
+
+  it.each([
+    ["iracedeck.com", "iracedeck.com"],
+    ["localhost", "none"],
+  ])("are both deleted under a valid stored decline on %s, with no banner", (hostname, domain) => {
+    const f = fixture({ hostname, stored: stored("declined", new Date(NOW.getTime() - 30 * DAY_MS)) });
+
+    f.controller.start();
+
+    expect(f.effects).toEqual(cookieDeletions(domain));
+    expect(f.win.dataLayer).toBeUndefined();
+  });
+
+  it("are left alone under a valid stored Accept", () => {
+    const f = fixture({ stored: stored("accepted", new Date(NOW.getTime() - 30 * DAY_MS)) });
+
+    f.controller.start();
+
+    expect(f.effects.filter((effect) => effect.type === "cookie")).toEqual([]);
   });
 });
 
@@ -304,7 +375,7 @@ describe("Accept", () => {
     f.controller.accept();
 
     expect(storedChoice(f)).toEqual({ choice: "accepted", at: NOW.toISOString() });
-    expect(f.effects.map((effect) => effect.type)).toEqual(["show", "store", "hide", "load"]);
+    expect(f.effects.map((effect) => effect.type)).toEqual(["cookie", "cookie", "show", "store", "hide", "load"]);
     expect(f.win.gtag).not.toBe(stub);
     expectAcceptOrder(f, queued);
   });
@@ -389,9 +460,101 @@ describe("Decline", () => {
     f.controller.decline();
 
     expect(storedChoice(f)).toEqual({ choice: "declined", at: NOW.toISOString() });
-    expect(f.effects.map((effect) => effect.type)).toEqual(["show", "store", "hide"]);
+    expect(f.effects.map((effect) => effect.type)).toEqual([
+      "cookie",
+      "cookie",
+      "show",
+      "cookie",
+      "cookie",
+      "store",
+      "hide",
+    ]);
     expect(f.win.dataLayer).toBeUndefined();
     expect(f.win[GTAG_QUEUE_NAME]).toHaveLength(1);
+  });
+
+  it("with no Accept on the page deletes both _ga cookies, then stores the decline, then hides the banner", () => {
+    const f = fixture();
+
+    f.controller.start();
+
+    const before = f.effects.length;
+
+    f.controller.decline();
+
+    expect(f.effects.slice(before)).toEqual([
+      ...cookieDeletions("iracedeck.com"),
+      { type: "store", key: CONSENT_STORAGE_KEY, value: stored("declined") },
+      { type: "hide" },
+    ]);
+    expect(loads(f)).toEqual([]);
+  });
+
+  it("overrides an Accept another tab stored after this page loaded, and clears the cookies that tab set", () => {
+    const f = fixture();
+
+    f.controller.start();
+    // Another tab accepts while this page still shows the banner: its gtag.js set the cookies, and its answer is stored.
+    f.storage.set(CONSENT_STORAGE_KEY, stored("accepted"));
+
+    const before = f.effects.length;
+
+    f.controller.decline();
+
+    expect(f.effects.slice(before)).toEqual([
+      ...cookieDeletions("iracedeck.com"),
+      { type: "store", key: CONSENT_STORAGE_KEY, value: stored("declined") },
+      { type: "hide" },
+    ]);
+    expect(storedChoice(f)).toEqual({ choice: "declined", at: NOW.toISOString() });
+    expect(f.effects.some((effect) => effect.type === "reload")).toBe(false);
+  });
+
+  it("when storage refuses the write, removes the stored answer instead, so the next page asks again and loads nothing", () => {
+    // An Accept from 14 months ago: the banner asks again, and a full storage cannot take the new answer.
+    const f = fixture({
+      stored: stored("accepted", new Date(NOW.getTime() - CONSENT_LIFETIME_MS - DAY_MS)),
+      failWrite: true,
+    });
+
+    f.controller.start();
+
+    const before = f.effects.length;
+
+    f.controller.decline();
+
+    expect(f.effects.slice(before)).toEqual([
+      ...cookieDeletions("iracedeck.com"),
+      { type: "storeRefused", key: CONSENT_STORAGE_KEY },
+      { type: "remove", key: CONSENT_STORAGE_KEY },
+      { type: "hide" },
+    ]);
+    expect(f.storage.has(CONSENT_STORAGE_KEY)).toBe(false);
+
+    const next = fixture({ stored: f.storage.get(CONSENT_STORAGE_KEY) ?? null, failWrite: true });
+
+    next.controller.start();
+
+    expect(next.effects).toEqual(askingLoad());
+    expect(next.win.dataLayer).toBeUndefined();
+  });
+
+  it("when storage refuses both the write and the removal, still deletes the cookies and hides the banner", () => {
+    const f = fixture({ failWrite: true, failRemove: true });
+
+    f.controller.start();
+
+    const before = f.effects.length;
+
+    f.controller.decline();
+
+    expect(f.effects.slice(before)).toEqual([
+      ...cookieDeletions("iracedeck.com"),
+      { type: "storeRefused", key: CONSENT_STORAGE_KEY },
+      { type: "removeRefused", key: CONSENT_STORAGE_KEY },
+      { type: "hide" },
+    ]);
+    expect(f.win.dataLayer).toBeUndefined();
   });
 
   it("is not asked again on the next page", () => {
@@ -399,17 +562,24 @@ describe("Decline", () => {
 
     f.controller.start();
 
-    expect(f.effects).toEqual([]);
+    expect(f.effects).toEqual(cookieDeletions("iracedeck.com"));
     expect(f.win.dataLayer).toBeUndefined();
   });
 
-  it("re-chosen after a stored decline only hides the banner and refreshes the date", () => {
+  it("re-chosen after a stored decline clears the cookies again, refreshes the date and hides the banner", () => {
     const f = fixture({ stored: stored("declined", new Date(NOW.getTime() - DAY_MS)), hash: ANALYTICS_CHOICE_HASH });
 
     f.controller.start();
     f.controller.decline();
 
-    expect(f.effects.map((effect) => effect.type)).toEqual(["show", "replaceUrl", "store", "hide"]);
+    expect(f.effects).toEqual([
+      ...cookieDeletions("iracedeck.com"),
+      { type: "show", focus: true },
+      { type: "replaceUrl", url: "/docs/actions/?a=1" },
+      ...cookieDeletions("iracedeck.com"),
+      { type: "store", key: CONSENT_STORAGE_KEY, value: stored("declined") },
+      { type: "hide" },
+    ]);
     expect(storedChoice(f)).toEqual({ choice: "declined", at: NOW.toISOString() });
   });
 });
@@ -477,6 +647,84 @@ describe("withdrawing an Accept", () => {
       "reload",
     ]);
   });
+
+  it("when storage refuses the decline but still reads the Accept, removes the Accept, then reloads to a page that loads nothing", () => {
+    const f = fixture({ stored: stored("accepted", new Date(NOW.getTime() - DAY_MS)), failWrite: true });
+
+    f.controller.start();
+
+    expect(loads(f)).toHaveLength(1);
+
+    const before = f.effects.length;
+
+    f.controller.decline();
+
+    expect(f.effects.slice(before)).toEqual([
+      { type: "disable" },
+      ...cookieDeletions("iracedeck.com"),
+      { type: "storeRefused", key: CONSENT_STORAGE_KEY },
+      { type: "remove", key: CONSENT_STORAGE_KEY },
+      { type: "reload" },
+    ]);
+    expect(f.storage.has(CONSENT_STORAGE_KEY)).toBe(false);
+
+    // The reloaded page, over the same full storage.
+    const reloaded = fixture({ stored: f.storage.get(CONSENT_STORAGE_KEY) ?? null, failWrite: true });
+
+    reloaded.controller.start();
+
+    expect(reloaded.effects).toEqual(askingLoad());
+    expect(loads(reloaded)).toEqual([]);
+    expect(reloaded.win.dataLayer).toBeUndefined();
+  });
+
+  it("when storage can neither keep the decline nor forget the Accept, stays on the page with GA disabled and hides the banner", () => {
+    const accept = stored("accepted", new Date(NOW.getTime() - DAY_MS));
+    const f = fixture({ stored: accept, hash: ANALYTICS_CHOICE_HASH, failWrite: true, failRemove: true });
+
+    f.controller.start();
+
+    const before = f.effects.length;
+    const layerBefore = f.win.dataLayer?.length ?? 0;
+
+    f.controller.decline();
+
+    expect(f.effects.slice(before)).toEqual([
+      { type: "disable" },
+      ...cookieDeletions("iracedeck.com"),
+      { type: "storeRefused", key: CONSENT_STORAGE_KEY },
+      { type: "removeRefused", key: CONSENT_STORAGE_KEY },
+      { type: "hide" },
+    ]);
+    expect(f.win[GA_DISABLE_FLAG]).toBe(true);
+    expect(dataLayerCommands(f.win).slice(layerBefore)).toEqual([
+      ["consent", "update", { analytics_storage: "denied" }],
+    ]);
+    // Why there is no reload: the Accept is still stored, and a reloaded page would load GA again.
+    expect(f.storage.get(CONSENT_STORAGE_KEY)).toBe(accept);
+  });
+
+  it("with storage unreachable, withdraws an Accept made on the page in place, without a reload", () => {
+    const f = fixture({
+      getStorage: () => {
+        throw new Error("SecurityError");
+      },
+    });
+
+    f.controller.start();
+    f.controller.accept();
+
+    const before = f.effects.length;
+
+    f.controller.decline();
+
+    expect(f.effects.slice(before)).toEqual([
+      { type: "disable" },
+      ...cookieDeletions("iracedeck.com"),
+      { type: "hide" },
+    ]);
+    expect(f.win[GA_DISABLE_FLAG]).toBe(true);
+  });
 });
 
 describe("an expired choice", () => {
@@ -496,6 +744,7 @@ describe("an expired choice", () => {
         () => ({
           getItem: () => stored("accepted", new Date(NOW.getTime() - CONSENT_LIFETIME_MS + 1)),
           setItem: () => {},
+          removeItem: () => {},
         }),
         NOW,
       ),
@@ -559,6 +808,7 @@ describe("the Analytics choice fragment", () => {
     f.controller.start();
 
     expect(f.effects).toEqual([
+      ...cookieDeletions("iracedeck.com"),
       { type: "show", focus: true },
       { type: "replaceUrl", url: "/docs/actions/?a=1" },
     ]);
@@ -592,19 +842,25 @@ describe("the Analytics choice fragment", () => {
     f.location.hash = "#the-websites-google-analytics";
     f.controller.onHashChange();
 
-    expect(f.effects).toEqual([]);
+    // Only the stored decline's cookie deletions: no banner and no URL change.
+    expect(f.effects).toEqual(cookieDeletions("iracedeck.com"));
   });
 });
 
 describe("the banner view", () => {
+  const MESSAGE = "iracedeck.com would like to count visits with Google Analytics.";
+
   function view() {
     const calls: string[] = [];
     const properties = new Map<string, string>();
     let onResize: (() => void) | null = null;
     const banner = { hidden: true, offsetHeight: 72 };
+    const announcer: { textContent: string | null } = { textContent: null };
     const bannerView = createBannerView({
       banner,
       firstButton: { focus: () => calls.push("focus") },
+      announcer,
+      message: MESSAGE,
       root: {
         style: {
           setProperty: (name, value) => properties.set(name, value),
@@ -619,7 +875,7 @@ describe("the banner view", () => {
       },
     });
 
-    return { bannerView, banner, calls, properties, resize: () => onResize?.() };
+    return { bannerView, banner, announcer, calls, properties, resize: () => onResize?.() };
   }
 
   it("reveals the banner and reserves its height without taking focus on first load", () => {
@@ -661,5 +917,35 @@ describe("the banner view", () => {
     expect(v.banner.hidden).toBe(true);
     expect(v.properties.has(BANNER_HEIGHT_PROPERTY)).toBe(false);
     expect(v.calls).toEqual(["observe", "disconnect"]);
+  });
+
+  it("writes the banner's sentence into the live region when it appears on first load", () => {
+    const v = view();
+
+    v.bannerView.show(false);
+
+    expect(v.announcer.textContent).toBe(MESSAGE);
+  });
+
+  it("leaves the live region alone when opened from the link, where focus moving in announces it", () => {
+    const v = view();
+
+    v.bannerView.show(true);
+
+    expect(v.announcer.textContent).toBeNull();
+
+    v.announcer.textContent = "untouched";
+    v.bannerView.show(true);
+
+    expect(v.announcer.textContent).toBe("untouched");
+  });
+
+  it("clears the live region when hidden", () => {
+    const v = view();
+
+    v.bannerView.show(false);
+    v.bannerView.hide();
+
+    expect(v.announcer.textContent).toBe("");
   });
 });

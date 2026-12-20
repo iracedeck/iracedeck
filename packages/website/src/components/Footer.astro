@@ -33,8 +33,11 @@ const onLanding = Astro.url.pathname === "/";
 )}
 <section class="analytics-banner" aria-label="Analytics choice" data-analytics-banner hidden>
   <p class="analytics-banner-text">
-    iracedeck.com would like to count visits with Google Analytics, which sets cookies. Nothing is loaded from Google
-    unless you accept. <a href="/privacy/#the-websites-google-analytics">Privacy</a>
+    <span data-analytics-message>
+      iracedeck.com would like to count visits with Google Analytics, which sets cookies. Nothing is loaded from Google
+      unless you accept.
+    </span>
+    <a href="/privacy/#the-websites-google-analytics">Privacy</a>
   </p>
   <div class="analytics-banner-actions">
     <button type="button" class="analytics-banner-button" data-analytics-accept>
@@ -45,6 +48,7 @@ const onLanding = Astro.url.pathname === "/";
     </button>
   </div>
 </section>
+<p class="sr-only" aria-live="polite" data-analytics-announcer></p>
 
 <script>
   import { mountAnalyticsConsent } from "../analytics-consent";
