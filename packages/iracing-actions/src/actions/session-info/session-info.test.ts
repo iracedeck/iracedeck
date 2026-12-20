@@ -170,7 +170,8 @@ vi.mock("@iracedeck/deck-core", async () => ({
         parse: (data: Record<string, unknown>) => merge(data),
         safeParse: (data: Record<string, unknown>) => {
           if (data?.mode && !validModes.includes(data.mode as string)) {
-            return { success: false, error: new Error("Invalid mode") };
+            // zod's failure shape: the issue names the field, so only it falls back (#1863).
+            return { success: false, error: { issues: [{ path: ["mode"], message: "Invalid mode" }] } };
           }
 
           return { success: true, data: merge(data) };

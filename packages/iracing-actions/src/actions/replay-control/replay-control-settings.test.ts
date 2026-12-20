@@ -150,11 +150,11 @@ describe("ReplayControl settings (#1316)", () => {
       expect(parse(action, stored)).toMatchObject(stored);
     });
 
-    it("still falls back to the full defaults when a keypad field is invalid", () => {
+    it("drops only an invalid keypad field, keeping the valid ones (#1863)", () => {
       const parsed = parse(action, { mode: "not-a-mode", speed: "8" });
 
       expect(parsed.mode).toBe("play-pause");
-      expect(parsed.speed).toBe("1");
+      expect(parsed.speed).toBe("8");
     });
   });
 
