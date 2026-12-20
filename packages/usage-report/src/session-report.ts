@@ -10,13 +10,15 @@
 import { z } from "zod";
 
 import {
+  DrivenMinutesSchema,
+  ScheduledLapsSchema,
   ScheduledMinutesSchema,
   SimIdSchema,
   SimObjectIdSchema,
   UncontrolledStringSchema,
   WeekSchema,
 } from "./fields.js";
-import { DRIVEN_LENGTHS, EVENT_TYPES, SESSION_KINDS } from "./vocabulary.js";
+import { EVENT_TYPES, SESSION_KINDS } from "./vocabulary.js";
 
 /** The track by the sim's own id (a string in the id grammar), its name and its configuration. */
 export const SessionTrackSchema = z
@@ -45,13 +47,36 @@ export const SessionReportV1Schema = z
      * report's buckets, which are derived from it (`scheduledLengthOf`).
      */
     scheduled: ScheduledMinutesSchema,
-    driven: z.enum(DRIVEN_LENGTHS),
+    /**
+     * The session's lap limit in whole laps, or `null` when it has none
+     * (#1933). Beside `scheduled`, not instead of it: a 2-lap qualifying
+     * with a 10-minute limit is `scheduled: 10, scheduledLaps: 2`.
+     */
+    scheduledLaps: ScheduledLapsSchema,
+    /**
+     * The time the player's car was on track, in minutes rounded up to a
+     * multiple of 5, or `none` under a minute and for a replay (#1933,
+     * `drivenMinutesOf`).
+     */
+    driven: DrivenMinutesSchema,
     track: SessionTrackSchema,
     /** `null` when the sim did not say which car the player drove. */
     car: SessionCarSchema.nullable(),
     /** The player's car class short name; `""` when the sim names none. */
     carClass: UncontrolledStringSchema,
   })
-  .strict();
+  .strict()
+  .superRefine((report, ctx) => {
+    // `scheduled` and `scheduledLaps` come from one pair of limits
+    // (`scheduledMinutesOf`, `scheduledLapsOf`), so they never contradict
+    // each other in a report the client built.
+    if (report.scheduled === "laps-only" && report.scheduledLaps === null) {
+      ctx.addIssue({ code: "custom", path: ["scheduledLaps"], message: "laps-only needs a lap limit" });
+    }
+
+    if (report.scheduled === "unlimited" && report.scheduledLaps !== null) {
+      ctx.addIssue({ code: "custom", path: ["scheduledLaps"], message: "unlimited has no lap limit" });
+    }
+  });
 
 export type SessionReportV1 = z.output<typeof SessionReportV1Schema>;

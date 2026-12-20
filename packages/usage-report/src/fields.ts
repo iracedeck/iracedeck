@@ -8,11 +8,16 @@ import {
   BINDING_KEY_PATTERN,
   CONTROL_CHARACTER_PATTERN,
   DEVICE_MODEL_PATTERN,
+  DRIVEN_MINUTES_STEP,
+  DRIVEN_NONE,
   ERROR_KIND_PATTERN,
   INSTALL_ID_PATTERN,
+  MAX_DRIVEN_MINUTES,
+  MAX_SCHEDULED_LAPS,
   MAX_SCHEDULED_MINUTES,
   MAX_SETTING_PATH_LENGTH,
   MAX_UNCONTROLLED_STRING_LENGTH,
+  MIN_DRIVEN_MINUTES,
   MIN_SCHEDULED_MINUTES,
   NO_MODE,
   SCHEDULED_MINUTES_STEP,
@@ -67,6 +72,19 @@ export const ScheduledMinutesSchema = z.union([
   z.int().min(MIN_SCHEDULED_MINUTES).max(MAX_SCHEDULED_MINUTES).multipleOf(SCHEDULED_MINUTES_STEP),
   z.enum(UNTIMED_LENGTHS),
 ]);
+
+/**
+ * The session report's driven time (`DrivenMinutes`, #1933): whole minutes,
+ * a multiple of {@link DRIVEN_MINUTES_STEP} from {@link MIN_DRIVEN_MINUTES} to
+ * {@link MAX_DRIVEN_MINUTES}, or `none`.
+ */
+export const DrivenMinutesSchema = z.union([
+  z.int().min(MIN_DRIVEN_MINUTES).max(MAX_DRIVEN_MINUTES).multipleOf(DRIVEN_MINUTES_STEP),
+  z.literal(DRIVEN_NONE),
+]);
+
+/** The session report's lap limit (#1933): whole laps from 1 to {@link MAX_SCHEDULED_LAPS}, or `null` for none. */
+export const ScheduledLapsSchema = z.int().min(1).max(MAX_SCHEDULED_LAPS).nullable();
 
 /**
  * A string the client cannot control the content of (a track's name, a car

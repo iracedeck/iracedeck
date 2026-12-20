@@ -17,7 +17,19 @@ describe("SessionReportV1Schema", () => {
 
   it("holds exactly the raced fields", () => {
     expect(Object.keys(SessionReportV1Schema.shape).sort()).toEqual(
-      ["week", "sim", "eventType", "kind", "team", "scheduled", "driven", "track", "car", "carClass"].sort(),
+      [
+        "week",
+        "sim",
+        "eventType",
+        "kind",
+        "team",
+        "scheduled",
+        "scheduledLaps",
+        "driven",
+        "track",
+        "car",
+        "carClass",
+      ].sort(),
     );
   });
 
@@ -33,6 +45,7 @@ describe("SessionReportV1Schema", () => {
       "kind",
       "team",
       "scheduled",
+      "scheduledLaps",
       "driven",
       "track",
       "track.id",
@@ -43,12 +56,12 @@ describe("SessionReportV1Schema", () => {
       "carClass",
     ].sort();
 
-    it("holds exactly the 14 raced paths", () => {
+    it("holds exactly the 15 raced paths", () => {
       expect(schemaKeyPaths(SessionReportV1Schema).sort()).toEqual(EXPECTED_PATHS);
     });
 
     it("fails the same comparison for a schema with a planted nested field (control)", () => {
-      const planted = SessionReportV1Schema.extend({
+      const planted = SessionReportV1Schema.safeExtend({
         track: SessionTrackSchema.extend({ requestId: z.string() }),
       });
 
@@ -160,10 +173,7 @@ describe("SessionReportV1Schema", () => {
       ["eventType", "other"],
       ["kind", "replay"],
       ["kind", "other"],
-      ["scheduled", "laps-only"],
-      ["scheduled", "unlimited"],
       ["driven", "none"],
-      ["driven", "gt6h"],
     ])("accepts %s %s", (field, value) => {
       expect(parses(withField(field, value))).toBe(true);
     });
@@ -178,6 +188,8 @@ describe("SessionReportV1Schema", () => {
       ["scheduled", "20-45m"],
       ["driven", "laps-only"],
       ["driven", "lt10m"],
+      ["driven", "gt6h"],
+      ["driven", "20-45m"],
       ["team", "true"],
     ])("refuses %s %j", (field, value) => {
       expect(parses(withField(field, value))).toBe(false);
@@ -195,6 +207,51 @@ describe("SessionReportV1Schema", () => {
         expect(parses(withField("scheduled", minutes))).toBe(false);
       },
     );
+  });
+
+  describe("the driven minutes (#1933)", () => {
+    it.each([5, 10, 25, 60, 1440, 10_075, 10_080])("accepts %d", (minutes) => {
+      expect(parses(withField("driven", minutes))).toBe(true);
+    });
+
+    it.each([0, -5, 1, 7, 12, 22.5, 10_085, 1e9, Number.NaN, Number.POSITIVE_INFINITY, "25", null])(
+      "refuses %j",
+      (minutes) => {
+        expect(parses(withField("driven", minutes))).toBe(false);
+      },
+    );
+  });
+
+  describe("the lap limit (#1933)", () => {
+    it.each([null, 1, 2, 30, 10_000])("accepts %j beside a time limit", (laps) => {
+      expect(parses(withField("scheduledLaps", laps))).toBe(true);
+    });
+
+    it.each([0, -1, 2.5, 10_001, Number.NaN, Number.POSITIVE_INFINITY, "2"])("refuses %j", (laps) => {
+      expect(parses(withField("scheduledLaps", laps))).toBe(false);
+    });
+
+    it("refuses a report without the field: none is written as null", () => {
+      const { scheduledLaps: _dropped, ...withoutLaps } = validSessionReport();
+
+      expect(parses(withoutLaps)).toBe(false);
+    });
+
+    it.each([
+      ["laps-only", 30],
+      ["unlimited", null],
+      [10, 2],
+      [10, null],
+    ])("accepts scheduled %j with scheduledLaps %j", (scheduled, laps) => {
+      expect(parses({ ...validSessionReport(), scheduled, scheduledLaps: laps })).toBe(true);
+    });
+
+    it.each([
+      ["laps-only", null],
+      ["unlimited", 30],
+    ])("refuses scheduled %j with scheduledLaps %j, which contradict each other", (scheduled, laps) => {
+      expect(parses({ ...validSessionReport(), scheduled, scheduledLaps: laps })).toBe(false);
+    });
   });
 
   describe("the sim", () => {

@@ -1,10 +1,16 @@
 /**
- * Length buckets and the scheduled minutes (spec §3): the one place a duration
- * becomes a wire value, so the client's scheduled, driven and session-length
- * values cannot disagree about an edge.
+ * Length buckets, the scheduled minutes, the driven minutes and the lap limit
+ * (spec §3): the one place a duration or a limit becomes a wire value, so the
+ * client's scheduled, driven and session-length values cannot disagree about
+ * an edge.
  */
 import {
+  DRIVEN_MINUTES_STEP,
+  DRIVEN_NONE,
+  type DrivenMinutes,
   type LengthBucket,
+  MAX_DRIVEN_MINUTES,
+  MAX_SCHEDULED_LAPS,
   MAX_SCHEDULED_MINUTES,
   MIN_SCHEDULED_MINUTES,
   SCHEDULED_MINUTES_STEP,
@@ -116,4 +122,54 @@ export function scheduledLengthOf(scheduled: ScheduledMinutes): ScheduledLength 
  */
 export function scheduledLengthKey(limits: ScheduledLimits): ScheduledLength {
   return scheduledLengthOf(scheduledMinutesOf(limits));
+}
+
+/** The least on-track time, in seconds, that is reported as driven minutes rather than `none`. */
+export const MIN_DRIVEN_SECONDS = 60;
+
+/**
+ * A session's driven time as the session report carries it (#1933): `none`
+ * under {@link MIN_DRIVEN_SECONDS} on track, otherwise the minutes rounded UP
+ * to a multiple of {@link DRIVEN_MINUTES_STEP} (1:00 to 5:00 is 5, 5:00.001 is
+ * 10), held to {@link MAX_DRIVEN_MINUTES}. Rounding up, so a minute on track
+ * always counts: a short run never reads as less than it was. In seconds, so a
+ * whole step is exact: 300 / 300 is 1.
+ *
+ * Whether the session is a replay (always `none`) is the caller's to decide.
+ *
+ * @throws RangeError when `seconds` is negative, NaN or infinite.
+ */
+export function drivenMinutesOf(seconds: number): DrivenMinutes {
+  if (!Number.isFinite(seconds) || seconds < 0) {
+    throw new RangeError(`Not a driven time in seconds: ${seconds}`);
+  }
+
+  if (seconds < MIN_DRIVEN_SECONDS) return DRIVEN_NONE;
+
+  const stepSeconds = DRIVEN_MINUTES_STEP * 60;
+  const rounded = Math.ceil(seconds / stepSeconds) * DRIVEN_MINUTES_STEP;
+
+  return Math.min(MAX_DRIVEN_MINUTES, rounded);
+}
+
+/**
+ * The length bucket of a session report's driven time, or `null` for `none`:
+ * the bucket of its reported minutes, so a value read back from a row buckets
+ * the same as it did when the client built it.
+ */
+export function drivenBucketOf(driven: DrivenMinutes): LengthBucket | null {
+  return typeof driven === "number" ? bucketSeconds(driven * 60) : null;
+}
+
+/**
+ * A session's lap limit as the session report carries it (#1933): a
+ * positive, finite `scheduledLaps` rounded to a whole lap and held to
+ * [1, {@link MAX_SCHEDULED_LAPS}]; otherwise `null`. It answers non-null for
+ * exactly the limits {@link scheduledMinutesOf} counts as a lap limit, so a
+ * report is `laps-only` only with a lap count and `unlimited` only without.
+ */
+export function scheduledLapsOf(limits: ScheduledLimits): number | null {
+  if (!isPositiveFinite(limits.scheduledLaps)) return null;
+
+  return Math.min(MAX_SCHEDULED_LAPS, Math.max(1, Math.round(limits.scheduledLaps)));
 }
