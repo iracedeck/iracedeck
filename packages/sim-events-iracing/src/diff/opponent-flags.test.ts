@@ -677,6 +677,10 @@ describe("diffOpponentFlags", () => {
       { name: "on pit road", pit: { OnPitRoad: true } },
       { name: "in the pit stall", pit: { PlayerCarInPitStall: true } },
       { name: "in the stall by track surface", pit: { PlayerTrackSurface: TrkLoc.InPitStall } },
+      {
+        name: "in the stall by track surface on a tick without the stall flag (#1742)",
+        pit: { PlayerCarInPitStall: undefined, PlayerTrackSurface: TrkLoc.InPitStall },
+      },
       { name: "approaching pit entry", pit: { PlayerTrackSurface: TrkLoc.AproachingPits } },
     ])(
       "holds every call while the player is $name; on rejoin a still-flagged car announces as entered-range",

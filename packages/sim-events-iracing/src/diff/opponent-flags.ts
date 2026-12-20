@@ -210,6 +210,7 @@ import {
   decodePenaltyFlags,
   Flags,
   getCarNumberFromSessionInfo,
+  isPlayerInPitStall,
   PENALTY_FLAG_MASK,
   type TelemetryData,
 } from "@iracedeck/iracing-sdk";
@@ -400,12 +401,15 @@ function isCarInPits(telemetry: TelemetryData, carIdx: number): boolean {
 }
 
 /**
- * Whether the player is in the pits: on pit road, in the stall, or on a pit
- * surface — the player's own scalars (the ones `pit-lane.ts` trusts), with the
- * player's `CarIdxTrackSurface` standing in for a missing `PlayerTrackSurface`.
+ * Whether the player is in the pits: on pit road, in the stall
+ * (`isPlayerInPitStall`, the one stall reader, #1742), or on a pit surface —
+ * the player's own scalars (the ones `pit-lane.ts` trusts), with the player's
+ * `CarIdxTrackSurface` standing in for a missing `PlayerTrackSurface`. The
+ * surface term already covers the stall reader's own fallback, so the answer
+ * is the same on every tick as the raw `=== true` read it replaced.
  */
 function isPlayerInPits(telemetry: TelemetryData, playerCarIdx: number): boolean {
-  if (telemetry.OnPitRoad === true || telemetry.PlayerCarInPitStall === true) return true;
+  if (telemetry.OnPitRoad === true || isPlayerInPitStall(telemetry)) return true;
 
   const surface =
     telemetry.PlayerTrackSurface ??
