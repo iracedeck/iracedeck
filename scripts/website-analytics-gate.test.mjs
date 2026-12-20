@@ -89,8 +89,14 @@ const headingSlug = (text) =>
     .trim()
     .replace(/\s+/g, "-");
 
-/** An `id` or `name` attribute set to the fragment, quoted, unquoted or as a JSX expression. */
-const FRAGMENT_ATTRIBUTE = new RegExp(`\\b(?:id|name)\\s*=\\s*\\{?\\s*["'\`]?${FRAGMENT_ID}(?![\\w-])`, "i");
+/**
+ * An `id` or `name` attribute (the whole attribute name, not `data-id`) whose
+ * whole value is the fragment: quoted, unquoted or as a JSX expression.
+ */
+const FRAGMENT_ATTRIBUTE = new RegExp(
+  `(?<![\\w:-])(?:id|name)\\s*=\\s*\\{?\\s*(?:(["'\`])${FRAGMENT_ID}\\1|${FRAGMENT_ID}(?=[\\s>/}]|$))`,
+  "i",
+);
 
 /** Every line in `sources` whose heading or element would take the Analytics choice fragment. */
 function fragmentTakers(sources) {
@@ -200,6 +206,8 @@ describe("website analytics gate", () => {
     ].map((text, index) => ({ file: `planted-${index}.md`, text }));
     const unrelated = [
       { file: "fine.md", text: '## Analytics choices\n[link](#analytics-choice)\nid="analytics-choice-x"' },
+      { file: "data.astro", text: '<div data-id="analytics-choice">\n<div id="analytics-choice.extra">' },
+      { file: "unquoted.astro", text: "<div id=analytics-choice.extra>" },
     ];
 
     expect(fragmentTakers(planted)).toEqual(planted.map(({ file }) => `${file}:1`));
