@@ -285,14 +285,15 @@ afterEach(() => {
 
 describe("placesLostInPitStop — the payload's own projection", () => {
   it("counts overall places in a single-class race", () => {
-    expect(placesLostInPitStop({ previousPosition: 5, position: 8 })).toBe(3);
-    expect(placesLostInPitStop({ previousPosition: 5, position: 5 })).toBe(0);
-    expect(placesLostInPitStop({ previousPosition: 6, position: 5 })).toBe(-1);
+    expect(placesLostInPitStop({ placesLost: 3, previousPosition: 5, position: 8 })).toBe(3);
+    expect(placesLostInPitStop({ placesLost: 0, previousPosition: 5, position: 5 })).toBe(0);
+    expect(placesLostInPitStop({ placesLost: -1, previousPosition: 6, position: 5 })).toBe(-1);
   });
 
   it("counts class places in a multi-class race, whatever the overall order did", () => {
     expect(
       placesLostInPitStop({
+        placesLost: 1,
         previousPosition: 10,
         position: 14,
         previousClassPosition: 3,
@@ -303,9 +304,9 @@ describe("placesLostInPitStop — the payload's own projection", () => {
   });
 
   it("is null when a position in that projection is missing or not a real position", () => {
-    expect(placesLostInPitStop({ previousPosition: 5, position: 8, isMultiClass: true })).toBeNull();
-    expect(placesLostInPitStop({ previousPosition: 0, position: 8 })).toBeNull();
-    expect(placesLostInPitStop({ previousPosition: 5, position: 0 })).toBeNull();
+    expect(placesLostInPitStop({ placesLost: 0, previousPosition: 5, position: 8, isMultiClass: true })).toBeNull();
+    expect(placesLostInPitStop({ placesLost: 8, previousPosition: 0, position: 8 })).toBeNull();
+    expect(placesLostInPitStop({ placesLost: -5, previousPosition: 5, position: 0 })).toBeNull();
   });
 });
 
@@ -318,16 +319,28 @@ describe("position.pitStopLoss — resolved from the fire's own payload", () => 
   }
 
   it("says one or several for a stop that lost places", () => {
-    expect(resolvePitStopLoss(ctx("position.pitStopSettled", { previousPosition: 5, position: 6 }))).toBe("one");
-    expect(resolvePitStopLoss(ctx("position.pitStopSettled", { previousPosition: 5, position: 8 }))).toBe("several");
-    expect(resolvePitStopLoss(ctx("position.pitStopSettled", { previousPosition: 5, position: 7 }))).toBe("several");
+    expect(
+      resolvePitStopLoss(ctx("position.pitStopSettled", { placesLost: 1, previousPosition: 5, position: 6 })),
+    ).toBe("one");
+    expect(
+      resolvePitStopLoss(ctx("position.pitStopSettled", { placesLost: 3, previousPosition: 5, position: 8 })),
+    ).toBe("several");
+    expect(
+      resolvePitStopLoss(ctx("position.pitStopSettled", { placesLost: 2, previousPosition: 5, position: 7 })),
+    ).toBe("several");
   });
 
   it("is null for no change, a gain, unknown positions, another event and an imperative fire", () => {
-    expect(resolvePitStopLoss(ctx("position.pitStopSettled", { previousPosition: 5, position: 5 }))).toBeNull();
-    expect(resolvePitStopLoss(ctx("position.pitStopSettled", { previousPosition: 6, position: 5 }))).toBeNull();
     expect(
-      resolvePitStopLoss(ctx("position.pitStopSettled", { previousPosition: 5, position: 8, isMultiClass: true })),
+      resolvePitStopLoss(ctx("position.pitStopSettled", { placesLost: 0, previousPosition: 5, position: 5 })),
+    ).toBeNull();
+    expect(
+      resolvePitStopLoss(ctx("position.pitStopSettled", { placesLost: -1, previousPosition: 6, position: 5 })),
+    ).toBeNull();
+    expect(
+      resolvePitStopLoss(
+        ctx("position.pitStopSettled", { placesLost: 0, previousPosition: 5, position: 8, isMultiClass: true }),
+      ),
     ).toBeNull();
     expect(resolvePitStopLoss(ctx("lap.completed", { previousPosition: 5, position: 8 }))).toBeNull();
     expect(resolvePitStopLoss(ctx(null, null))).toBeNull();
@@ -387,14 +400,14 @@ describe("what it says", () => {
   beforeEach(() => setUpRegistered());
 
   it("one place lost: the singular line, then We're currently and the live position", () => {
-    settled({ previousPosition: 7, position: 8, isMultiClass: false });
+    settled({ placesLost: 1, previousPosition: 7, position: 8, isMultiClass: false });
     flush(audio);
 
     expect(voicePaths()).toEqual([LOST_ONE, CURRENTLY, number(8)]);
   });
 
   it("three places lost: the plural line", () => {
-    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    settled({ placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false });
     flush(audio);
 
     expect(voicePaths()).toEqual([LOST_MANY, CURRENTLY, number(8)]);
@@ -402,7 +415,14 @@ describe("what it says", () => {
 
   it("in a multi-class race counts class places — one in class though three overall is the singular line", () => {
     live = { position: 14, classPosition: 4, isMultiClass: true };
-    settled({ previousPosition: 11, position: 14, previousClassPosition: 3, classPosition: 4, isMultiClass: true });
+    settled({
+      placesLost: 1,
+      previousPosition: 11,
+      position: 14,
+      previousClassPosition: 3,
+      classPosition: 4,
+      isMultiClass: true,
+    });
     flush(audio);
 
     expect(voicePaths()).toEqual([LOST_ONE, CURRENTLY, number(4)]);
@@ -410,18 +430,32 @@ describe("what it says", () => {
 
   it("in a multi-class race counts class places — three in class though one overall is the plural line", () => {
     live = { position: 12, classPosition: 6, isMultiClass: true };
-    settled({ previousPosition: 11, position: 12, previousClassPosition: 3, classPosition: 6, isMultiClass: true });
+    settled({
+      placesLost: 3,
+      previousPosition: 11,
+      position: 12,
+      previousClassPosition: 3,
+      classPosition: 6,
+      isMultiClass: true,
+    });
     flush(audio);
 
     expect(voicePaths()).toEqual([LOST_MANY, CURRENTLY, number(6)]);
   });
 
   it("is silent when the stop lost nothing, gained, or left no position to compare", () => {
-    settled({ previousPosition: 5, position: 5, isMultiClass: false });
-    settled({ previousPosition: 6, position: 4, isMultiClass: false });
-    settled({ previousPosition: 11, position: 14, isMultiClass: true });
+    settled({ placesLost: 0, previousPosition: 5, position: 5, isMultiClass: false });
+    settled({ placesLost: -2, previousPosition: 6, position: 4, isMultiClass: false });
+    settled({ placesLost: 0, previousPosition: 11, position: 14, isMultiClass: true });
     // Overall lost three, but the class — the projection a multi-class race speaks — gained one.
-    settled({ previousPosition: 11, position: 14, previousClassPosition: 4, classPosition: 3, isMultiClass: true });
+    settled({
+      placesLost: -1,
+      previousPosition: 11,
+      position: 14,
+      previousClassPosition: 4,
+      classPosition: 3,
+      isMultiClass: true,
+    });
     flush(audio);
 
     expect(voicePaths()).toEqual([]);
@@ -429,7 +463,7 @@ describe("what it says", () => {
 
   it("is silent with no live position to say — the number is required", () => {
     live = null;
-    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    settled({ placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false });
     flush(audio);
 
     expect(voicePaths()).toEqual([]);
@@ -439,7 +473,7 @@ describe("what it says", () => {
 describe("when it refuses", () => {
   beforeEach(() => setUpRegistered());
 
-  const LOSS: Settled = { previousPosition: 5, position: 8, isMultiClass: false };
+  const LOSS: Settled = { placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false };
 
   it.each([
     ["on pit road", () => void (inPitLane = true)],
@@ -516,7 +550,7 @@ describe("waits behind the stop's own lines (queueBehind)", () => {
     holdTheBus();
     engine.fire("pit-crew.pit-readback-exit");
     engine.fire("pit-crew.tire-wear-report");
-    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    settled({ placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false });
     flush(audio);
 
     return voicePaths();
@@ -538,7 +572,7 @@ describe("waits behind the stop's own lines (queueBehind)", () => {
     setUp(buildPositionPitStopLostContract(deps), standIns);
     holdTheBus();
     engine.fire("pit-crew.pit-readback-exit");
-    settled({ previousPosition: 5, position: 6, isMultiClass: false });
+    settled({ placesLost: 1, previousPosition: 5, position: 6, isMultiClass: false });
     flush(audio);
 
     expect(voicePaths()).toEqual([BLOCKER, READBACK, LOST_ONE, CURRENTLY, number(8)]);
@@ -556,7 +590,7 @@ describe("the twenty-second wait (maxQueueWaitMs)", () => {
 
   it("still speaks after fifteen seconds in the queue, past the engine's default", () => {
     holdTheBus();
-    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    settled({ placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false });
     vi.setSystemTime(NOW + 15_000);
     flush(audio);
 
@@ -565,7 +599,7 @@ describe("the twenty-second wait (maxQueueWaitMs)", () => {
 
   it("is dropped once it has waited more than twenty seconds", () => {
     holdTheBus();
-    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    settled({ placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false });
     vi.setSystemTime(NOW + 20_001);
     flush(audio);
 
@@ -609,7 +643,7 @@ describe("stamps the shared position window with the number it says (#1861)", ()
   });
 
   it("records the time and the number it said", () => {
-    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    settled({ placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false });
     flush(audio);
 
     expect(voicePaths()).toEqual([LOST_MANY, CURRENTLY, number(8)]);
@@ -620,7 +654,7 @@ describe("stamps the shared position window with the number it says (#1861)", ()
   it("speaks while another line holds the window, and restarts it with its own number", () => {
     expect(tryClaimPositionAnnouncement(NOW - 5000, 7)).toBe(true);
 
-    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    settled({ placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false });
     flush(audio);
 
     expect(voicePaths()).toEqual([LOST_MANY, CURRENTLY, number(8)]);
@@ -628,7 +662,7 @@ describe("stamps the shared position window with the number it says (#1861)", ()
   });
 
   it("refuses an overtake readout five seconds later", () => {
-    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    settled({ placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false });
     flush(audio);
     audio._played.length = 0;
 
@@ -650,7 +684,7 @@ describe("stamps the shared position window with the number it says (#1861)", ()
 
   it("a refused line stamps nothing", () => {
     underCaution = true;
-    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    settled({ placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false });
     flush(audio);
 
     expect(windowState()).toEqual({ at: 0, position: null });
@@ -662,7 +696,7 @@ describe("ended at pit entry (POSITION_READOUT_ENDS_ON)", () => {
 
   it("a fire waiting for the bus is dropped by pitLane.entered", () => {
     holdTheBus();
-    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    settled({ placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false });
     bus.publishEvent("pitLane.entered", {});
     flush(audio);
 
@@ -671,7 +705,7 @@ describe("ended at pit entry (POSITION_READOUT_ENDS_ON)", () => {
 
   it("the same wait with no pit entry speaks — the positive control", () => {
     holdTheBus();
-    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    settled({ placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false });
     flush(audio);
 
     expect(voicePaths()).toEqual([BLOCKER, LOST_MANY, CURRENTLY, number(8)]);
@@ -687,7 +721,7 @@ describe("the opt-in (spec decision 9)", () => {
   });
 
   it("speaks through the real registration with the opt-in on", () => {
-    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    settled({ placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false });
     flush(audio);
 
     expect(voicePaths()).toEqual([LOST_MANY, CURRENTLY, number(8)]);
@@ -695,7 +729,7 @@ describe("the opt-in (spec decision 9)", () => {
 
   it("is silent with the opt-in off, and stamps nothing", () => {
     pitStopLostEnabled = false;
-    settled({ previousPosition: 5, position: 8, isMultiClass: false });
+    settled({ placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false });
     flush(audio);
 
     expect(voicePaths()).toEqual([]);

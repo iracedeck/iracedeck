@@ -436,18 +436,44 @@ export function createStartSettledState(): StartSettledState {
 }
 
 /**
+ * Where the player's car was on a live tick of an open pit-stop window
+ * (issue #1756, decision 4): on the circuit, in the pit lane or in its stall.
+ */
+export type PitStopPlace = "circuit" | "pitLane" | "stall";
+
+/**
+ * A car of the field as a pit-stop window saw it at its entry (issue #1756,
+ * decision 5a): which side of the player the canonical order ranked it on, and
+ * the session-info identity in its slot. Two readings name the same car only
+ * when the carIdx and all three identity fields match.
+ */
+export type PitStopEntryCar = {
+  carIdx: number;
+  /** Whether the canonical order ranked it ahead of the player on the entry tick. */
+  ahead: boolean;
+  /** `DriverInfo.Drivers[].TeamID` when non-zero, else `0`: a team car keeps its identity across a driver swap. */
+  teamId: number;
+  /** `UserID` when the slot has no team, else `null`: the team stands for the car then. */
+  userId: number | null;
+  /** `CarNumberRaw`. */
+  carNumberRaw: number;
+};
+
+/**
  * The pit-stop position diff's memory (issue #1756, `diff/pit-stop-position.ts`):
  * the player's position on the last tick on the circuit, and the stop window
  * that is open from the pit-lane entry until the reading ten seconds after
- * the rejoin. Written by `diffPitStopPosition` alone. Positions are the
+ * the rejoin. Written by `diffPitStopPosition` alone, apart from the replay
+ * wipe's marks (`keepPitStopPositionAcrossReplay`). Positions are the
  * canonical order's (`race-positions.md`), `0` when it did not rank the
  * player.
  *
  * Recreated with the state at a session change and a disconnect. Kept across
- * the replay wipe by {@link resetPitStopPositionForReplay}: a glance at the
- * replay mid-stop must neither lose the entry position and the `stopped`
- * latch nor re-open a window, and only the first live tick back can tell a
- * glance from leaving the car (#1756 decisions 4 and 5).
+ * the replay wipe by {@link resetPitStopPositionForReplay}: a stop keeps its
+ * window while the driver is away from the car, in the garage or watching a
+ * replay, however long the stop takes (decision 4), and its places are
+ * counted car by car, so a wipe that recreates the canonical order's memory
+ * of its frozen cars leaves out only those cars (decision 5a).
  */
 export type PitStopPositionState = {
   /** Whether a stop window is open: from the opening tick to the closing tick, both included, the diff holds the overtake diff. */
@@ -463,30 +489,64 @@ export type PitStopPositionState = {
   lastRacingPosition: number;
   /** Class position (`playerClassPosition`) on the last racing-surface tick; `0` when unplaced or none seen. */
   lastRacingClassPosition: number;
+  /**
+   * The canonical order on the last racing-surface tick, the frozen array the
+   * translator handed in (it builds a new one every tick and never writes
+   * one), so keeping it costs a reference, not a copy. The window resolves
+   * its entry cars from it when it opens; `null` when none was seen and after
+   * a replay stretch.
+   */
+  lastRacingOrder: readonly number[] | null;
   /** The open window's entry position, overall: {@link lastRacingPosition} copied when it opened; `0` while closed. */
   entryPosition: number;
   /** The open window's entry class position; `0` while closed or unplaced. */
   entryClassPosition: number;
+  /**
+   * The open window's entry cars (decision 5a): every car the canonical order
+   * ranked on the entry tick but the player's, that the roster could name,
+   * with the side of the player it was on. Empty while closed.
+   */
+  entryCars: readonly PitStopEntryCar[];
+  /**
+   * Cars the open window leaves out of its count (decision 5a), by carIdx: a
+   * car the order held at its last known score (`positionFrozen`) at a replay
+   * wipe in the window, and a car that was not seen on the circuit on the
+   * first live tick after such a wipe. Empty while closed.
+   */
+  excludedCars: readonly number[];
   /** Whether the open window saw a stall visit the car drove into (`StallVisit.driveIn`); `false` while closed. */
   stopped: boolean;
   /** Tick clock (`now`, ms) of the open window's rejoin edge, the blend line; `null` before it and after a second pit entry. */
   rejoinedAt: number | null;
   /**
+   * Where the car was on the open window's last live tick with the player in
+   * the car and the car in the world; `"circuit"` when it opens, since the
+   * tick before was on the racing surface. A stretch away from the car is
+   * judged by it (decision 4). Meaningless while closed.
+   */
+  lastPlace: PitStopPlace;
+  /**
+   * The open window is in a stretch away from the car: live ticks out of the
+   * car or out of the world, or a replay stretch (set by the wipe). Cleared
+   * on the first live tick back in the car and in the world. `false` while
+   * closed.
+   */
+  away: boolean;
+  /**
    * Set by the replay wipe ({@link resetPitStopPositionForReplay}) and cleared
-   * by the next tick the diff runs on: that tick is the first live one after a
-   * replay stretch, on which an open window is abandoned when the car was
-   * placed: in its box without having driven there, or standing still in the
-   * pit lane (the garage exit, decision 4; `diff/pit-stop-position.ts`).
+   * by the next tick the diff runs on: on that tick, the first live one after
+   * a replay stretch, an open window leaves out the cars it can no longer
+   * place (decision 5a).
    */
   firstTickAfterReplay: boolean;
   /**
-   * The open window came back from a replay stretch with the car still moving
-   * in the pit lane before it had stopped. The replay wipe recreates the
-   * stall-visit latch, so the stall the car then drives into reads as no
-   * drive-in; this window latches `stopped` on `PlayerCarInPitStall` instead.
-   * `false` while closed.
+   * The open window came back from a stretch away from the car, begun in the
+   * pit lane, before it had stopped. The stall visit cannot read the stop
+   * that follows as a drive-in (a replay wipe recreates its latch, and a car
+   * placed in its box is no drive-in), so this window latches `stopped` on
+   * `PlayerCarInPitStall` instead. `false` while closed.
    */
-  stallAfterReplay: boolean;
+  stallAfterAway: boolean;
 };
 
 /** No window open and no position recorded (issue #1756): the initial state. */
@@ -496,30 +556,47 @@ export function createPitStopPositionState(): PitStopPositionState {
     lastTickRacing: false,
     lastRacingPosition: 0,
     lastRacingClassPosition: 0,
+    lastRacingOrder: null,
     entryPosition: 0,
     entryClassPosition: 0,
+    entryCars: [],
+    excludedCars: [],
     stopped: false,
     rejoinedAt: null,
+    lastPlace: "circuit",
+    away: false,
     firstTickAfterReplay: false,
-    stallAfterReplay: false,
+    stallAfterAway: false,
   };
 }
 
 /**
  * What the pit-stop position slice keeps across the replay wipe (issue
- * #1756): every field, the open window with its entry position, `stopped`
- * latch and rejoin edge included (decision 5, the #771 precedent for a
- * pending one-shot), with two changes. {@link PitStopPositionState.firstTickAfterReplay}
- * is set, so the first live tick back decides between a glance and the
- * garage; and {@link PitStopPositionState.lastTickRacing} is cleared, since
- * the live tick before the replay is not the tick before the next live one:
- * a car placed in its box by the garage's "Drive" must never read as one that
- * drove into the pit lane from the circuit. The translator calls it through
- * `keepPitStopPositionAcrossReplay` (`diff/pit-stop-position.ts`), which
- * closes the window instead when the canonical order holds a car.
+ * #1756): every field, the open window with its entry cars, `stopped` latch,
+ * rejoin edge and last place included (decision 5, the #771 precedent for a
+ * pending one-shot), with these changes:
+ *
+ * - {@link PitStopPositionState.firstTickAfterReplay} is set, so the first
+ *   live tick back leaves out the cars the window can no longer place;
+ * - an open window is marked {@link PitStopPositionState.away}, so that tick
+ *   judges the stretch by the window's last place (decision 4);
+ * - {@link PitStopPositionState.lastTickRacing} and
+ *   {@link PitStopPositionState.lastRacingOrder} are cleared, since the live
+ *   tick before the replay is not the tick before the next live one: a car
+ *   placed in its box by the garage's "Drive" must never read as one that
+ *   drove into the pit lane from the circuit.
+ *
+ * The translator calls it through `keepPitStopPositionAcrossReplay`
+ * (`diff/pit-stop-position.ts`), which first marks the cars the order holds.
  */
 export function resetPitStopPositionForReplay(slice: PitStopPositionState): PitStopPositionState {
-  return { ...slice, lastTickRacing: false, firstTickAfterReplay: true };
+  return {
+    ...slice,
+    lastTickRacing: false,
+    lastRacingOrder: null,
+    away: slice.open,
+    firstTickAfterReplay: true,
+  };
 }
 
 /**
@@ -2560,7 +2637,7 @@ export type TranslatorState = {
   startSettled: StartSettledState;
 
   // ── Pit-stop position (issue #1756) ─────────────────────────────────────
-  /** See {@link PitStopPositionState}. Kept across a replay glance by `resetPitStopPositionForReplay`. */
+  /** See {@link PitStopPositionState}. Kept across a replay stretch by `resetPitStopPositionForReplay`. */
   pitStopPosition: PitStopPositionState;
   // ── Car pit places (issue #1926) ────────────────────────────────────────
   /** See {@link CarPitPlaceState}. Wiped with the rest of the state on a replay glance, so it re-seeds. */

@@ -1,10 +1,13 @@
 /**
  * The player's pit stop through the real tick (issue #1756): the canonical
- * order, the stall visit and the replay wipe as `handleTick` wires them. An
- * ordinary stop P5 → P8 publishes `position.pitStopSettled` once, ten seconds
- * after the blend-line tick, with no overtake line for the cars that passed in
- * the stop, the merge included; and the garage-exit pair of the spec's Testing
- * section. The rules themselves are pinned in `diff/pit-stop-position.test.ts`.
+ * order, the stall visit, the roster and the replay wipe as `handleTick` wires
+ * them. An ordinary stop P5 → P8 publishes `position.pitStopSettled` once, ten
+ * seconds after the blend-line tick, with no overtake line for the cars that
+ * passed in the stop, the merge included. A stop keeps its window while the
+ * driver is away from the car, through the garage, a replay and "Drive"
+ * (Niklas's ruling of 2026-12-20), and counts its places car by car, leaving
+ * out the cars a replay wipe makes it unable to place. The rules themselves
+ * are pinned in `diff/pit-stop-position.test.ts`.
  */
 import { _resetEventBus, getEventBus, initializeEventBus, type SimEventOf } from "@iracedeck/event-bus";
 import {
@@ -21,7 +24,7 @@ import { silentLogger } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PIT_STOP_POSITION_SETTLE_MS } from "./diff/pit-stop-position.js";
-import type { PitStopPositionState } from "./state.js";
+import type { PitStopPositionState, TranslatorState } from "./state.js";
 import { _resetSimEventsIracing, initializeSimEventsIracing, readSimState } from "./translator.js";
 
 const TICK_MS = 500;
@@ -30,9 +33,34 @@ const CARS = 8;
 /** Every car's progress per tick at racing speed, in laps. */
 const RACING_STEP = 0.004;
 
-type MockController = SDKController & { __tick: (telemetry: TelemetryData) => void };
+type MockController = SDKController & {
+  __tick: (telemetry: TelemetryData) => void;
+  __disconnect: () => void;
+};
 
-function createMockController(sessionInfo: Record<string, unknown>): MockController {
+/** The roster row of car `carIdx`: a solo driver, `UserID` 100 + carIdx, car number carIdx. */
+function driverRow(carIdx: number, overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return { CarIdx: carIdx, CarClassID: 1, UserID: 100 + carIdx, TeamID: 0, CarNumberRaw: carIdx, ...overrides };
+}
+
+/** A single-class race of eight cars; the player is car 0. Session 1 is a race too, for the session change. */
+function sessionInfoWith(rows: Record<number, Record<string, unknown>> = {}): Record<string, unknown> {
+  return {
+    WeekendInfo: { SimMode: "full", TrackID: 1, TrackName: "testtrack" },
+    SessionInfo: {
+      Sessions: [
+        { SessionNum: 0, SessionType: "Race" },
+        { SessionNum: 1, SessionType: "Race" },
+      ],
+    },
+    DriverInfo: {
+      DriverCarIdx: 0,
+      Drivers: Array.from({ length: CARS }, (_, CarIdx) => rows[CarIdx] ?? driverRow(CarIdx)),
+    },
+  };
+}
+
+function createMockController(getSessionInfo: () => Record<string, unknown>): MockController {
   // The translator, then the replay recorder it starts (#1468), notified in
   // subscription order; the debounced replay state (#1324) stepped before each
   // tick, as `SDKController` does.
@@ -46,7 +74,7 @@ function createMockController(sessionInfo: Record<string, unknown>): MockControl
     unsubscribe: (id: string) => {
       subscribers.delete(id);
     },
-    getSessionInfo: () => sessionInfo,
+    getSessionInfo,
     getReplayState: (nowMs: number = Date.now()) => replayState.read(nowMs),
     onPauseChange: () => () => undefined,
     getPauseState: () => ({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null }),
@@ -54,23 +82,16 @@ function createMockController(sessionInfo: Record<string, unknown>): MockControl
   } as unknown as MockController;
 
   controller.__tick = (telemetry) => {
-    replayState.step(telemetry, sessionInfo, Date.now());
+    replayState.step(telemetry, getSessionInfo(), Date.now());
 
     for (const cb of [...subscribers.values()]) cb(telemetry, true);
+  };
+  controller.__disconnect = () => {
+    for (const cb of [...subscribers.values()]) cb(null, false);
   };
 
   return controller;
 }
-
-/** A single-class race of eight cars; the player is car 0. */
-const SESSION_INFO: Record<string, unknown> = {
-  WeekendInfo: { SimMode: "full", TrackID: 1, TrackName: "testtrack" },
-  SessionInfo: { Sessions: [{ SessionNum: 0, SessionType: "Race" }] },
-  DriverInfo: {
-    DriverCarIdx: 0,
-    Drivers: Array.from({ length: CARS }, (_, CarIdx) => ({ CarIdx, CarClassID: 1, UserID: 100 + CarIdx })),
-  },
-};
 
 /** Where the player's car is on a tick. */
 type Place = "circuit" | "approach" | "pitRoad" | "stall" | "exit";
@@ -84,13 +105,26 @@ const PLAYER_STEP: Record<Place, number> = {
   exit: 0.002,
 };
 
+const PLAYER_SURFACE: Record<Place, TrkLoc> = {
+  circuit: TrkLoc.OnTrack,
+  approach: TrkLoc.AproachingPits,
+  pitRoad: TrkLoc.AproachingPits,
+  stall: TrkLoc.InPitStall,
+  exit: TrkLoc.AproachingPits,
+};
+
 /**
  * The field: the player P5 at 5.50 laps, four cars ahead, three behind. Car 5
  * and car 6 are close enough to pass while the player is in the stall; car 7,
- * 0.105 lap back, passes in the exit lane, off pit road.
+ * 0.105 lap back, passes in the exit lane, off pit road. A car can be taken
+ * out of the world ({@link vanish}) or put back somewhere else
+ * ({@link place}).
  */
 class Field {
   readonly progress = [5.5, 5.6, 5.58, 5.56, 5.54, 5.47, 5.44, 5.395];
+  readonly step: number[] = Array<number>(CARS).fill(RACING_STEP);
+  readonly surface: TrkLoc[] = Array<TrkLoc>(CARS).fill(TrkLoc.OnTrack);
+  sessionNum = 0;
   tickIndex = 0;
 
   constructor(readonly controller: MockController) {}
@@ -98,22 +132,16 @@ class Field {
   /** One tick with the player at `place`; then every car moves on and the clock advances. */
   tick(place: Place, overrides: Partial<TelemetryData> = {}): number {
     const index = this.tickIndex++;
-    const surface: Record<Place, TrkLoc> = {
-      circuit: TrkLoc.OnTrack,
-      approach: TrkLoc.AproachingPits,
-      pitRoad: TrkLoc.AproachingPits,
-      stall: TrkLoc.InPitStall,
-      exit: TrkLoc.AproachingPits,
-    };
     const player = this.progress[0]!;
+    const inWorld = (i: number): boolean => i === 0 || this.surface[i] !== TrkLoc.NotInWorld;
 
     this.controller.__tick({
       SessionState: SessionState.Racing,
       SessionFlags: 0,
-      SessionNum: 0,
+      SessionNum: this.sessionNum,
       IsOnTrack: true,
       IsReplayPlaying: false,
-      PlayerTrackSurface: surface[place],
+      PlayerTrackSurface: PLAYER_SURFACE[place],
       PlayerTrackSurfaceMaterial: 0,
       OnPitRoad: place === "pitRoad" || place === "stall",
       PlayerCarInPitStall: place === "stall",
@@ -132,14 +160,14 @@ class Field {
       Lap: Math.floor(player) + 1,
       LapCompleted: Math.floor(player),
       LapDistPct: player - Math.floor(player),
-      CarIdxLapCompleted: this.progress.map((p) => Math.floor(p)),
-      CarIdxLapDistPct: this.progress.map((p) => p - Math.floor(p)),
-      CarIdxTrackSurface: this.progress.map((_, i) => (i === 0 ? surface[place] : TrkLoc.OnTrack)),
+      CarIdxLapCompleted: this.progress.map((p, i) => (inWorld(i) ? Math.floor(p) : -1)),
+      CarIdxLapDistPct: this.progress.map((p, i) => (inWorld(i) ? p - Math.floor(p) : -1)),
+      CarIdxTrackSurface: this.surface.map((s, i) => (i === 0 ? PLAYER_SURFACE[place] : s)),
       CarIdxClass: this.progress.map(() => 1),
       ...overrides,
     } as TelemetryData);
 
-    this.progress.forEach((p, i) => (this.progress[i] = p + (i === 0 ? PLAYER_STEP[place] : RACING_STEP)));
+    this.progress.forEach((p, i) => (this.progress[i] = p + (i === 0 ? PLAYER_STEP[place] : this.step[i]!)));
     vi.advanceTimersByTime(TICK_MS);
 
     return index;
@@ -149,34 +177,77 @@ class Field {
     for (let k = 0; k < n; k++) this.tick(place, overrides);
   }
 
-  /** Replay-mode ticks: the garage or a replay on screen, the car out of the driver's hands. */
-  replayStretch(n: number, place: Place): void {
-    this.run(n, place, { IsReplayPlaying: true, IsOnTrack: false });
+  /** Live ticks with the player out of the car: the garage, Escape held in the box. */
+  outOfCar(n: number, place: Place): void {
+    this.run(n, place, { IsOnTrack: false });
+  }
+
+  /** Live ticks with the player's car out of the world. */
+  outOfWorld(n: number): void {
+    this.run(n, "stall", { IsOnTrack: false, PlayerTrackSurface: TrkLoc.NotInWorld, PlayerCarInPitStall: false });
+  }
+
+  /** Replay-mode ticks: the garage or a replay on screen, the car out of the driver's hands; `during` runs halfway. */
+  replayStretch(n: number, place: Place, during: () => void = () => undefined): void {
+    this.run(Math.ceil(n / 2), place, { IsReplayPlaying: true, IsOnTrack: false });
+    during();
+    this.run(Math.floor(n / 2), place, { IsReplayPlaying: true, IsOnTrack: false });
     // The tick that leaves the replay is still inside its exit grace (#1324).
     this.tick(place, { IsReplayPlaying: false });
     vi.advanceTimersByTime(REPLAY_EXIT_GRACE_MS);
   }
+
+  /** Car `carIdx` leaves the world: a disconnect, or the first half of a tow. */
+  vanish(carIdx: number): void {
+    this.surface[carIdx] = TrkLoc.NotInWorld;
+  }
+
+  /** Car `carIdx` back in the world `lapsBehindPlayer` behind the player, on `surface`, moving at `step`. */
+  place(carIdx: number, lapsBehindPlayer: number, surface: TrkLoc, step: number): void {
+    this.progress[carIdx] = this.progress[0]! - lapsBehindPlayer;
+    this.surface[carIdx] = surface;
+    this.step[carIdx] = step;
+  }
 }
 
-function slice(): PitStopPositionState {
+/** The single-class payload of a stop from P5 to `position` that lost `placesLost`, class positions included. */
+function settledData(placesLost: number, position: number): SimEventOf<"position.pitStopSettled">["data"] {
+  return {
+    placesLost,
+    previousPosition: 5,
+    position,
+    previousClassPosition: 5,
+    classPosition: position,
+    isMultiClass: false,
+  };
+}
+
+function translatorState(): TranslatorState {
   const snapshot = readSimState();
 
   if (!snapshot.initialized) throw new Error("translator not initialized");
 
-  return snapshot.raw.state.pitStopPosition;
+  return snapshot.raw.state;
+}
+
+function slice(): PitStopPositionState {
+  return translatorState().pitStopPosition;
 }
 
 describe("position.pitStopSettled through handleTick (issue #1756)", () => {
   let settled: Array<{ tick: number; data: SimEventOf<"position.pitStopSettled">["data"] }>;
   let overtakes: string[];
   let field: Field;
+  let sessionInfo: Record<string, unknown>;
 
   beforeEach(() => {
     initializeEventBus(silentLogger);
     vi.useFakeTimers();
     vi.setSystemTime(Date.UTC(2026, 11, 7, 12));
 
-    const controller = createMockController(SESSION_INFO);
+    sessionInfo = sessionInfoWith();
+
+    const controller = createMockController(() => sessionInfo);
     const bus = getEventBus();
 
     initializeSimEventsIracing(bus, controller, silentLogger, { onStepError: "rethrow" });
@@ -195,11 +266,11 @@ describe("position.pitStopSettled through handleTick (issue #1756)", () => {
   });
 
   /** Racing at P5, then the approach, pit road and the stall. */
-  function driveIntoStall(): void {
+  function driveIntoStall(stallTicks = 20): void {
     field.run(4, "circuit");
     field.run(2, "approach");
     field.run(4, "pitRoad");
-    field.run(20, "stall");
+    field.run(stallTicks, "stall");
   }
 
   /** Out of the stall, down pit road and the exit lane; returns the blend-line tick. */
@@ -220,74 +291,141 @@ describe("position.pitStopSettled through handleTick (issue #1756)", () => {
     field.run(SETTLE_TICKS + 10, "circuit");
 
     expect(settled).toEqual([
-      { tick: blend + SETTLE_TICKS, data: expect.objectContaining({ previousPosition: 5, position: 8 }) },
+      { tick: blend + SETTLE_TICKS, data: settledData(3, 8) },
     ]);
-    expect(settled[0]!.data.isMultiClass).toBe(false);
     // Three cars passed, the last in the exit lane off pit road: none is an overtake.
     expect(overtakes).toEqual([]);
     expect(slice().open).toBe(false);
   });
 
-  it("abandons the window when the first live tick after a replay stretch finds the car placed in its box", () => {
-    driveIntoStall();
+  it("Niklas's stop: out of the car in the box, a long replay through the repair with a held car in the order, Drive, rejoin — publishes, counting car by car", () => {
+    // Was "abandons the window when the first live tick after a replay stretch
+    // finds the car placed in its box" and "closes the window with no event
+    // when a replay stretch comes while the order holds a disconnected car".
+    driveIntoStall(10);
+    expect(slice().stopped).toBe(true);
+
+    // Escape held in the box: live ticks out of the car, then out of the world.
+    field.outOfCar(6, "stall");
+    field.outOfWorld(4);
+    // Car 3, ahead at entry, disconnects: the order holds it at its last known
+    // score, a memory the replay wipe recreates.
+    field.vanish(3);
+    field.outOfCar(2, "stall");
+    expect(translatorState().positionFrozen.has(3)).toBe(true);
+
+    // Three minutes of replay through the repair. Car 3 comes back during it,
+    // well behind the player, where the order after the wipe ranks it afresh.
+    field.replayStretch(360, "stall", () => field.place(3, 1.5, TrkLoc.OnTrack, RACING_STEP));
+    expect(slice().open).toBe(true);
+    expect(slice().excludedCars).toEqual([3]);
+
+    // "Drive": back in the box, the repairs finish, and out.
+    field.run(10, "stall");
     expect(slice().open).toBe(true);
 
-    // The garage: replay-mode ticks, out of the car.
-    field.replayStretch(6, "stall");
-    // "Drive": the first live tick, the car placed in its box.
-    field.tick("stall");
+    const blend = driveOutToBlendLine();
 
+    field.run(SETTLE_TICKS + 5, "circuit");
+
+    // Cars 5, 6 and 7 passed; car 3 is left out though the order now ranks it
+    // behind the player, so the positions differ by two.
+    expect(settled).toEqual([
+      { tick: blend + SETTLE_TICKS, data: settledData(3, 7) },
+    ]);
+    expect(overtakes).toEqual([]);
+  });
+
+  it("leaves out a car disconnected and a car towed while the replay was on screen, so neither adds a place", () => {
+    driveIntoStall(10);
+
+    // During the replay car 4 (ahead) disconnects and car 2 (ahead) is towed
+    // to its box, which the order after the wipe ranks behind the player.
+    field.replayStretch(40, "stall", () => {
+      field.vanish(4);
+      field.place(2, 0.1, TrkLoc.InPitStall, 0);
+    });
+    field.run(1, "stall");
+    expect(slice().open).toBe(true);
+    expect(slice().excludedCars).toEqual([2, 4]);
+
+    field.run(5, "stall");
+    driveOutToBlendLine();
+    field.run(SETTLE_TICKS + 5, "circuit");
+
+    // Car 4 is unranked, car 2 ranked behind: P6, yet no gain is counted.
+    expect(settled.map((s) => s.data)).toEqual([
+      settledData(3, 6),
+    ]);
+  });
+
+  it("leaves out a slot a joiner takes over during the stop", () => {
+    driveIntoStall(10);
+    // Car 6 (behind at entry) is a new driver in the same slot by the reading.
+    sessionInfo = sessionInfoWith({ 6: driverRow(6, { UserID: 9006 }) });
+    field.run(10, "stall");
+    driveOutToBlendLine();
+    field.run(SETTLE_TICKS + 5, "circuit");
+
+    expect(settled.map((s) => s.data)).toEqual([
+      settledData(2, 8),
+    ]);
+  });
+
+  it("closes the window with no event on a replay stretch begun in the rejoin tail: a tow or reset", () => {
+    // Was "continues the window when the first live tick after a replay
+    // stretch finds the car moving on the circuit, and publishes on time".
+    driveIntoStall();
+    driveOutToBlendLine();
+    field.run(2, "circuit");
+    expect(slice().open).toBe(true);
+
+    field.replayStretch(4, "circuit");
+    field.tick("circuit");
+    expect(slice().open).toBe(false);
+
+    field.run(SETTLE_TICKS + 10, "circuit");
+
+    expect(settled).toEqual([]);
+  });
+
+  it("closes the window with no event when the car leaves the world from the rejoin tail", () => {
+    driveIntoStall();
+    driveOutToBlendLine();
+    field.run(2, "circuit");
+    field.outOfWorld(3);
+    expect(slice().open).toBe(false);
+
+    field.run(6, "stall");
+    driveOutToBlendLine();
+    field.run(SETTLE_TICKS + 10, "circuit");
+
+    expect(settled).toEqual([]);
+  });
+
+  it("closes the window with no event at a session change", () => {
+    driveIntoStall();
+    expect(slice().open).toBe(true);
+    field.sessionNum = 1;
+    field.tick("stall");
     expect(slice().open).toBe(false);
 
     driveOutToBlendLine();
     field.run(SETTLE_TICKS + 10, "circuit");
 
     expect(settled).toEqual([]);
-    expect(slice().open).toBe(false);
   });
 
-  it("closes the window with no event when a replay stretch comes while the order holds a disconnected car", () => {
-    // Car 1, ahead of the player, leaves the world after the stop: the order
-    // holds it at its last known score, a memory the replay wipe recreates.
-    const carOneGone = {
-      CarIdxTrackSurface: Array.from({ length: CARS }, (_, i) => (i === 1 ? TrkLoc.NotInWorld : TrkLoc.OnTrack)),
-    };
-
+  it("closes the window with no event at a disconnect", () => {
     driveIntoStall();
-    driveOutToBlendLine();
-    field.run(2, "circuit", carOneGone);
     expect(slice().open).toBe(true);
-
-    field.replayStretch(4, "circuit");
+    field.controller.__disconnect();
+    field.tick("stall");
     expect(slice().open).toBe(false);
 
-    field.run(SETTLE_TICKS + 10, "circuit", carOneGone);
+    driveOutToBlendLine();
+    field.run(SETTLE_TICKS + 10, "circuit");
 
     expect(settled).toEqual([]);
-  });
-
-  it("continues the window when the first live tick after a replay stretch finds the car moving on the circuit, and publishes on time", () => {
-    driveIntoStall();
-    const blend = driveOutToBlendLine();
-    const blendAt = Date.now() - TICK_MS;
-
-    field.run(2, "circuit");
-    // A glance at the replay, then straight back.
-    field.replayStretch(4, "circuit");
-    field.tick("circuit");
-    expect(slice().open).toBe(true);
-
-    while (Date.now() < blendAt + PIT_STOP_POSITION_SETTLE_MS) {
-      field.tick("circuit");
-      expect(settled).toEqual([]);
-    }
-
-    const reading = field.tick("circuit");
-
-    field.run(5, "circuit");
-
-    expect(settled).toEqual([{ tick: reading, data: expect.objectContaining({ previousPosition: 5, position: 8 }) }]);
-    expect(reading).toBeGreaterThan(blend);
-    expect(overtakes).toEqual([]);
   });
 });

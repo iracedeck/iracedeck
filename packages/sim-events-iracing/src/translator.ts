@@ -3332,17 +3332,17 @@ function wipeStateForReplay(self: TranslatorInstance): void {
     // already run, so they survive the glance; the laps in progress, the
     // previous readings and the targets do not (`resetSectorTimesForReplay`).
     sectorTimes: resetSectorTimesForReplay(self.state.sectorTimes),
-    // The player's pit-stop window (issue #1756): its entry position, its
-    // `stopped` latch and its rejoin edge survive the glance, the #771
-    // precedent for a pending one-shot, and the slice is marked so the first
-    // live tick back tells a glance (the car still moving) from leaving the car
-    // (placed back in its box by the garage's "Drive"), which abandons it;
-    // which part, and why, is `resetPitStopPositionForReplay`'s. A window open
-    // while the order holds a car at its last known score closes instead: the
-    // wipe below recreates that memory (`keepPitStopPositionAcrossReplay`).
+    // The player's pit-stop window (issue #1756): a stop keeps its window
+    // while the driver is away from the car, in the garage or watching a
+    // replay through a long repair, so its entry, its `stopped` latch and its
+    // rejoin edge survive the stretch, the #771 precedent for a pending
+    // one-shot; which part, and why, is `resetPitStopPositionForReplay`'s. The
+    // wipe below recreates the order's memory of the cars it holds at their
+    // last known score, so an open window first leaves those cars out of its
+    // car-by-car count (`keepPitStopPositionAcrossReplay`).
     pitStopPosition: keepPitStopPositionAcrossReplay(
       self.state.pitStopPosition,
-      self.state.positionFrozen.size > 0,
+      self.state.positionFrozen,
       self.pitStopPositionLogger,
     ),
     // The gap diff's restart mark (issue #1171) is the one piece of gap state
@@ -4639,7 +4639,9 @@ function handleOrderSteps(
 
   // The player's pit stop (issue #1756): the stop window opens on the
   // pit-lane entry, latches a stall visit the car drove into, and reads the
-  // canonical order ten seconds after the rejoin for `position.pitStopSettled`.
+  // canonical order ten seconds after the rejoin for `position.pitStopSettled`,
+  // counting the places car by car: session info names each car, and the
+  // order's frozen set marks the cars a replay wipe leaves it unable to place.
   // Its return is the hold `diffOvertakes` takes below, a same-tick flag one
   // step hands another (#1559): while the window is open every place that
   // changes hands is the stop's, never an overtake. A throw leaves it `false`,
@@ -4657,6 +4659,8 @@ function handleOrderSteps(
       telemetry,
       stallVisit,
       canonicalPositions,
+      self.state.positionFrozen,
+      sessionInfo,
       isRaceSession,
       isMultiClass,
       playerCarIdx,

@@ -1636,12 +1636,18 @@ export type SimEventMap = {
    * the car rejoined the circuit at the end of the pit exit lane.
    * `previousPosition` is the position on the last tick on the circuit before
    * the pit lane, `position` the position now; the class fields carry class
-   * position in a multi-class race. Published for a loss, a gain or no change
-   * alike: the event carries facts, and whether to speak is the consumer's.
-   * Never for a drive-through, an aborted pit entry or a tow or reset to the
-   * pits, never when a full-course caution was out during the stop, never
-   * pre-green. Positions are the canonical live order; class positions come
-   * from that same order.
+   * position in a multi-class race. `placesLost` is the net count of cars
+   * that passed the player during the stop, car by car (cars that went from
+   * behind to ahead, minus cars that went from ahead to behind), in the
+   * player's class in a multi-class race. It leaves out a car whose slot
+   * changed hands, one ranked on only one of the two ticks, and one whose
+   * place a replay wipe made unknowable, so the positions are not guaranteed
+   * to differ by exactly `placesLost`. Published for a loss, a gain or no
+   * change alike: the event carries facts, and whether to speak is the
+   * consumer's. Never for a drive-through, an aborted pit entry or a tow or
+   * reset to the pits, never when a full-course caution was out during the
+   * stop, never pre-green. Positions are the canonical live order; class
+   * positions come from that same order.
    *
    * The settle time belongs to the emitting translator (iRacing's:
    * `PIT_STOP_POSITION_SETTLE_MS` in
@@ -1650,6 +1656,8 @@ export type SimEventMap = {
   "position.pitStopSettled": SimEvent<
     "position.pitStopSettled",
     {
+      /** Net places lost in the stop, counted car by car: negative for a net gain, 0 for none. */
+      placesLost: number;
       /** Overall race position on the last tick on the circuit before the pit lane (1-based). */
       previousPosition: number;
       /** Overall race position once the order has settled after rejoining (1-based). */

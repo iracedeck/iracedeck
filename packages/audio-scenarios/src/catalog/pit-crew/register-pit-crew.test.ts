@@ -3066,7 +3066,7 @@ describe("the position readouts read the registration's live telemetry (issue #1
 
     /** A pit-stop fire whose expansion stashed the number it says, as `positionReadout.number` does. */
     function stashedFire(): ScenarioContext {
-      const data = { previousPosition: 5, position: 8, isMultiClass: false };
+      const data = { placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false };
       const event = {
         event: "position.pitStopSettled",
         timestamp: 0,

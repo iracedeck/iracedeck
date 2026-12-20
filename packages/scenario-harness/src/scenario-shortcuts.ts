@@ -4926,7 +4926,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     description:
       'The race order settled after a pit stop that cost one place, P5 → P6 — engineer says "We lost a position during the pit. We\'re currently pee six." with the live position, which the button seeds as P6. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
     event: "position.pitStopSettled",
-    data: { previousPosition: 5, position: 6, isMultiClass: false },
+    data: { placesLost: 1, previousPosition: 5, position: 6, isMultiClass: false },
     telemetrySequence: [pitStopRaceOrderStep(6)],
     teardownSequence: PIT_STOP_TEARDOWN,
   }),
@@ -4937,7 +4937,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     description:
       'The race order settled after a pit stop that cost three places, P5 → P8 — engineer says "We lost positions during the pit. We\'re currently pee eight." with the live position, which the button seeds as P8. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
     event: "position.pitStopSettled",
-    data: { previousPosition: 5, position: 8, isMultiClass: false },
+    data: { placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false },
     telemetrySequence: [pitStopRaceOrderStep(8)],
     teardownSequence: PIT_STOP_TEARDOWN,
   }),
@@ -4948,7 +4948,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     description:
       'The race order settled after a pit stop that gained a place, P6 → P5 — the pit-stop line speaks only a loss, so nothing is said, though the button seeds the live position as P5 so the line would have a number. Apply the "race" or "race-oval" session preset first.',
     event: "position.pitStopSettled",
-    data: { previousPosition: 6, position: 5, isMultiClass: false },
+    data: { placesLost: -1, previousPosition: 6, position: 5, isMultiClass: false },
     telemetrySequence: [pitStopRaceOrderStep(5)],
     teardownSequence: PIT_STOP_TEARDOWN,
   }),
