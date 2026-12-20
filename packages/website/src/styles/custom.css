@@ -141,6 +141,12 @@ starlight-theme-select label select {
 }
 
 @media (max-width: 520px) {
+  /* Five stats do not fit a phone's width on one line, and a row wider than
+     the viewport widened the whole page, pushing fixed elements such as the
+     analytics banner partly off screen (#1884). */
+  .stats-row {
+    flex-wrap: wrap;
+  }
   .stat-divider {
     display: none;
   }
