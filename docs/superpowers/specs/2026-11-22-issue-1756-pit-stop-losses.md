@@ -101,7 +101,7 @@ A stopped window reads the player's position `PIT_STOP_POSITION_SETTLE_MS` (10 0
 The window closes with no event in these cases:
 
 - **A full-course caution** (`Caution` or `CautionWaving`, the bits the overtake diff reads, without the local yellows) was out on any tick of the window. This is Niklas's ruling. Under a caution the pit cycle reorders the field behind the pace car, and the caution sequence's own last-lap position call states the race position (#1127).
-- **The car leaves the world from the circuit**, which is a tow or reset. The window opens in the pit lane, so this can only happen in the rejoin tail. It counts whether the diff sees it as live ticks out of the car or out of the world, or as a replay stretch that began there (below).
+- **The car leaves the world from the circuit**, which is a tow or reset. The window opens in the pit lane, so this can only happen in the rejoin tail. It counts when the diff sees it as live ticks out of the car or out of the world, and when a replay stretch that began there comes back with the car in its box or the pit lane (below).
 - **The session leaves race.**
 - **A session change or a disconnect.** Both recreate the state.
 
@@ -118,7 +118,7 @@ Any mix of these is judged by the place the window recorded last before it began
 - **The pit lane or the stall: the window is kept.** Nothing the stretch shows closes it, latches anything or clears anything, and the hold stays on throughout. Garage, replay and Drive are covered, in whatever order the sim shows them. On the first live tick back in the car and in the world, the window goes on from where the car is then:
   - In the stall or the pit lane, it waits for the rejoin as before.
   - On the circuit, that tick is the rejoin edge. This happens after a glance taken while driving down the exit lane.
-- **The circuit: a tow or reset**, and the window closes with no event, as listed above.
+- **The circuit: a tow or reset,** and the window closes with no event, as listed above. A replay stretch begun there is judged on the first live tick back (amended 2026-12-20). Still on the circuit in the car means it was a glance, and the window goes on; back in the box or the pit lane means it was a tow.
 
 The `stopped` latch survives the stretch. A stretch that begins in the pit lane before the stop and ends with the car in its stall also latches the stop. The wipe recreates the stall visit's drive-in latch, so a box reached that way reads as no drive-in, but the car is served from its box all the same. The stall visit's placement signature no longer decides anything here.
 
@@ -155,7 +155,7 @@ The count no longer subtracts the entry position from the settled one. A replay 
   A car counts only if it has the same identity on both ticks, is ranked on both, and, in a multi-class race, is in the player's class.
 - **Across a replay wipe in the window**, two kinds of car are left out:
   - A car frozen at the wipe. Its order memory was recreated, so its rank after the wipe comes from a fresh anchor.
-  - A car whose freeze state changed across the wipe: live before it and frozen on the first live tick after. It froze where the order did not see it.
+  - A car that may have been towed while the order did not see it, judged on the first live tick after the wipe: one out of the world, one frozen, and one in its stall that was on the circuit when the replay began. A tow lands a car in its stall without driving the pit lane, so a car in the pit lane, or in its stall having already been in the pit lane or its stall before the replay, drove there and is kept. A car that both entered the pits and reached its stall during the replay reads like a tow and is left out, so a place can be missed but never invented. The wipe recreates the order's frozen-car memory, so no car reads as frozen on that tick by a freeze the order saw; the place before the replay is the pit-place tracker's, recorded at the wipe (amended 2026-12-20).
 
   Every other car is ranked by its live lap progress on both ticks, so it compares soundly whatever happened in between.
 
@@ -396,6 +396,10 @@ The capture that confirms the rest is a `pnpm telemetry-watch` recording of an A
 
 - **Niklas's sequence**, through the translator: entry, the stall, live ticks out of the world or out of the car, a replay stretch and its wipe, back in the stall, the repairs, the rejoin. The line's event is published, with `placesLost` from the car-by-car count.
 - **Frozen cars across the wipe:** a car disconnected and a car towed during that stretch are left out of the count, so neither adds a place.
+- **Towed or pitted across the wipe:**
+  - a car on the circuit before the replay and in its stall after it is left out;
+  - a car in the pit lane before the replay and in its stall after it is kept;
+  - a car in the pit lane on the first live tick after the replay is kept.
 - **A reused slot:** a slot a joiner takes over during the stop is left out.
 - **What still closes the window:**
   - a tow from the rejoin tail;
@@ -403,6 +407,7 @@ The capture that confirms the rest is a `pnpm telemetry-watch` recording of an A
   - a disconnect.
 - **A long stop:** one of more than five minutes still publishes.
 - **A pit-lane glance:** a replay glance while driving down the pit lane still continues the window.
+- **A glance in the rejoin tail:** one that comes back with the car on the circuit publishes on time; one that comes back in the box or the pit lane closes.
 - **The count itself:**
   - A car that leaves or joins mid-stop moves the positions without counting.
   - A driver swap in a team car keeps the car in the count.
