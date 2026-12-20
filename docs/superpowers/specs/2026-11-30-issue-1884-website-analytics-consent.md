@@ -80,7 +80,7 @@ A website-only marker (an `<!-- ird:web … -->` block the pane skips and a webs
 
 ## Load-bearing constraints
 
-- **No Google request before Accept.** That rules out the library, a ping and a preconnect. Every other rule here serves this one.
+- **No Google request before Accept.** That rules out the library, a ping, a preconnect and a web font from fonts.googleapis.com: the site serves its Exo font itself (`@fontsource-variable/exo`, OFL), and the source check refuses the Google font hosts too. Every other rule here serves this one.
 - **Equal choices.** Decline is as easy and as visible as Accept, and withdrawing is as easy as accepting (GDPR Art. 7(3)). Traficom refuses pre-ticked boxes, consent inferred from continued use, and consent from browser settings.
 - **Static hosting.** Everything runs in the visitor's browser. No server decides anything, and no geolocation is available.
 - **One gate.** Only the consent module names a Google Analytics host or loads `gtag.js`. Every analytics event, now and in #691, goes through `window.gtag`. A second loader anywhere in the site would defeat the gate silently.
