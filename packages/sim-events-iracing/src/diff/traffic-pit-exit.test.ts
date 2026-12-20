@@ -1,16 +1,19 @@
 import type { SimEventMap } from "@iracedeck/event-bus";
-import { TrkLoc } from "@iracedeck/iracing-sdk";
+import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
 import type { PitLaneResolvedLandmark } from "@iracedeck/track-data";
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  createInitialState,
   createTrafficArrivalState,
   createTrafficPitExitState,
   type TrafficArrivalState,
   type TrafficCurveBin,
 } from "../state.js";
 import type { UnitRunner } from "../tick-steps.js";
+import { TrackType } from "../track-type.js";
+import { diffPitLane } from "./pit-lane.js";
 import { TRAFFIC_CURVE_BINS, type TrafficClassInfo } from "./traffic-arrival.js";
 import {
   diffTrafficPitExit,
@@ -284,7 +287,7 @@ describe("diffTrafficPitExit", () => {
       expect(teleport.episode.active).toBe(false);
     });
 
-    it("never starts from an unread stall flag", () => {
+    it("never starts from a first tick without the stall flag off the stall surface: it seeds out of the stall", () => {
       const h = harness();
 
       h.tick(tel({ PlayerCarInPitStall: undefined }));
@@ -362,6 +365,21 @@ describe("diffTrafficPitExit", () => {
         h.after(100, tel({ cars: [arriving(5, 1)] }));
 
         expect(h.episode.active).toBe(true);
+        expect(h.settled).toEqual([{ verdict: "traffic", seconds: 1 }]);
+      });
+
+      it("with the stall flag unread off the stall surface, is the player out of it: the departure starts the episode (#1742)", () => {
+        const h = harness();
+
+        h.tick(IN_STALL);
+        // The flag not sent on the tick the car leaves its box onto the lane.
+        h.after(
+          100,
+          tel({ cars: [arriving(5, 1)], PlayerCarInPitStall: undefined, PlayerTrackSurface: TrkLoc.AproachingPits }),
+        );
+
+        expect(h.episode.active).toBe(true);
+        expect(h.episode.lastInPitStall).toBe(false);
         expect(h.settled).toEqual([{ verdict: "traffic", seconds: 1 }]);
       });
 
@@ -659,6 +677,102 @@ describe("diffTrafficPitExit", () => {
         h.after(100, tel({ cars: [arriving(5, 1)], pct: 0.13 }));
 
         expect(h.emitted).toEqual(["traffic.pitExit", "traffic.pitExitEnded", "traffic.pitExit"]);
+      });
+    });
+  });
+
+  /**
+   * The departure edge and `diffPitLane`'s `pitStall.departed` are two
+   * baselines over one reading, `isPlayerInPitStall` (#1742), so on every tick
+   * both run they are the same edge, the ticks that do not send the stall flag
+   * included.
+   */
+  describe("one stall reading with diffPitLane (#1742)", () => {
+    const STALL = tel({ PlayerCarInPitStall: true, PlayerTrackSurface: TrkLoc.InPitStall });
+    /** The flag not sent, the surface still in the box. */
+    const NO_FLAG_IN_BOX = tel({ PlayerCarInPitStall: undefined, PlayerTrackSurface: TrkLoc.InPitStall });
+    /** The flag not sent, the surface already on the lane. */
+    const NO_FLAG_ON_LANE = tel({ PlayerCarInPitStall: undefined, PlayerTrackSurface: TrkLoc.AproachingPits });
+    /** The flag sent false while the surface still reads the box: the measured lag on the way out. */
+    const FLAG_FALSE_SURFACE_LAGS = tel({ PlayerCarInPitStall: false, PlayerTrackSurface: TrkLoc.InPitStall });
+    const PIT_LANE = tel();
+
+    /** How `diffPitLane` saw a tick before #1742: `PlayerCarInPitStall ?? false`, the surface never read. */
+    const asTheOldPitLaneRead = (t: TrafficPitExitTelemetry): TrafficPitExitTelemetry => ({
+      ...t,
+      PlayerCarInPitStall: t.PlayerCarInPitStall ?? false,
+    });
+
+    /**
+     * Drives one tick sequence through both steps, the first tick seeding each,
+     * and answers per tick the `pitStall.*` events `diffPitLane` published and
+     * whether the pit-exit episode started on it.
+     */
+    function drive(
+      ticks: TrafficPitExitTelemetry[],
+      pitLaneView: (t: TrafficPitExitTelemetry) => TrafficPitExitTelemetry = (t) => t,
+    ): { stallEvents: string[][]; episodeStarted: boolean[] } {
+      const h = harness();
+      const state = createInitialState();
+      const stallEvents: string[][] = [];
+      const episodeStarted: boolean[] = [];
+
+      for (const t of ticks) {
+        const events: string[] = [];
+
+        diffPitLane(state, pitLaneView(t) as TelemetryData, TrackType.Unknown, 0, (e) => {
+          if (e.event.startsWith("pitStall.")) events.push(e.event);
+        });
+
+        const wasActive = h.episode.active;
+
+        h.after(100, t);
+        stallEvents.push(events);
+        episodeStarted.push(!wasActive && h.episode.active);
+      }
+
+      return { stallEvents, episodeStarted };
+    }
+
+    /** Only `pitStall.departed`, on `at`; no other stall event anywhere. */
+    const departedOn = (length: number, at: number): string[][] =>
+      Array.from({ length }, (_, i) => (i === at ? ["pitStall.departed"] : []));
+    const startedOn = (length: number, at: number): boolean[] => Array.from({ length }, (_, i) => i === at);
+
+    it.each<[string, TrafficPitExitTelemetry[], number]>([
+      [
+        "a tick without the flag in the box, then the flag false while the surface lags, then the lane",
+        [STALL, NO_FLAG_IN_BOX, FLAG_FALSE_SURFACE_LAGS, PIT_LANE],
+        2,
+      ],
+      [
+        "a tick without the flag mid-stop, then the flag back, then the drive-out",
+        [STALL, NO_FLAG_IN_BOX, STALL, FLAG_FALSE_SURFACE_LAGS, PIT_LANE],
+        3,
+      ],
+      ["a tick without the flag on the lane: the departure itself", [STALL, NO_FLAG_ON_LANE, PIT_LANE], 1],
+    ])("both see the departure on the same tick: %s", (_, ticks, departure) => {
+      const { stallEvents, episodeStarted } = drive(ticks);
+
+      expect(stallEvents).toEqual(departedOn(ticks.length, departure));
+      expect(episodeStarted).toEqual(startedOn(ticks.length, departure));
+    });
+
+    describe("positive control: diffPitLane on the old `?? false` read", () => {
+      it("publishes the departure a tick early, on the tick without the flag, while the episode waits in the stall", () => {
+        const ticks = [STALL, NO_FLAG_IN_BOX, FLAG_FALSE_SURFACE_LAGS, PIT_LANE];
+        const { stallEvents, episodeStarted } = drive(ticks, asTheOldPitLaneRead);
+
+        expect(stallEvents).toEqual(departedOn(ticks.length, 1));
+        expect(episodeStarted).toEqual(startedOn(ticks.length, 2));
+      });
+
+      it("publishes a departure and then an entry with the car standing still, while the episode stays in the stall", () => {
+        const ticks = [STALL, NO_FLAG_IN_BOX, STALL, FLAG_FALSE_SURFACE_LAGS, PIT_LANE];
+        const { stallEvents, episodeStarted } = drive(ticks, asTheOldPitLaneRead);
+
+        expect(stallEvents).toEqual([[], ["pitStall.departed"], ["pitStall.entered"], ["pitStall.departed"], []]);
+        expect(episodeStarted).toEqual(startedOn(ticks.length, 3));
       });
     });
   });

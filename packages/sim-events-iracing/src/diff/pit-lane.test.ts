@@ -197,3 +197,43 @@ describe("diffPitLane — approach cooldown (dirt oval)", () => {
     expect(state.pitApproachCooldownUntil).toBe(0);
   });
 });
+
+describe("diffPitLane — the stall edges (#1742)", () => {
+  const stall = tick({ OnPitRoad: true, PlayerCarInPitStall: true, PlayerTrackSurface: TrkLoc.InPitStall });
+  const stallEvents = (events: PendingEvent[]): string[] =>
+    events.filter((e) => e.event.startsWith("pitStall.")).map((e) => e.event);
+
+  it("reads a tick without the stall flag whose surface says the box as still in the stall", () => {
+    const state = createInitialState();
+    const { events, emit } = collect();
+
+    diffPitLane(state, stall, TrackType.Unknown, 1000, emit); // seed: in the stall
+    diffPitLane(
+      state,
+      tick({ OnPitRoad: true, PlayerCarInPitStall: undefined, PlayerTrackSurface: TrkLoc.InPitStall }),
+      TrackType.Unknown,
+      1100,
+      emit,
+    );
+    diffPitLane(state, stall, TrackType.Unknown, 1200, emit);
+
+    expect(stallEvents(events)).toEqual([]);
+    expect(state.lastInPitStall).toBe(true);
+  });
+
+  it("reads a tick without the stall flag off the stall surface as the departure", () => {
+    const state = createInitialState();
+    const { events, emit } = collect();
+
+    diffPitLane(state, stall, TrackType.Unknown, 1000, emit); // seed: in the stall
+    diffPitLane(
+      state,
+      tick({ OnPitRoad: true, PlayerCarInPitStall: undefined, PlayerTrackSurface: TrkLoc.AproachingPits }),
+      TrackType.Unknown,
+      1100,
+      emit,
+    );
+
+    expect(stallEvents(events)).toEqual(["pitStall.departed"]);
+  });
+});

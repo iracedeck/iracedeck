@@ -15,7 +15,7 @@
  *     Departed only fires while still on pit road (distinguishes from teleport out).
  */
 import type { SimEventName } from "@iracedeck/event-bus";
-import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { isPlayerInPitStall, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 
 import type { TranslatorState } from "../state.js";
 import { TrackType } from "../track-type.js";
@@ -47,7 +47,7 @@ export function diffPitLane(
   emit: EmitFn<(typeof PIT_LANE_EVENTS)[number]>,
 ): void {
   const onPitRoad = telemetry.OnPitRoad ?? false;
-  const inPitStall = telemetry.PlayerCarInPitStall ?? false;
+  const inPitStall = isPlayerInPitStall(telemetry);
   const trackSurface = telemetry.PlayerTrackSurface ?? TrkLoc.NotInWorld;
   const isApproaching = trackSurface === TrkLoc.AproachingPits && !onPitRoad;
 
