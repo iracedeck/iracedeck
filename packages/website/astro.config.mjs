@@ -4,6 +4,7 @@ import mermaid from "astro-mermaid";
 import { defineConfig } from "astro/config";
 import { readFileSync } from "fs";
 
+import { GTAG_STUB_SCRIPT } from "./src/analytics-consent.ts";
 import { changelogFragmentsPlugin } from "./src/changelog-fragments-plugin.mjs";
 
 // Fallback: read version from root package.json if env var not set
@@ -101,17 +102,16 @@ export default defineConfig({
       ],
       favicon: "/favicon.svg",
       head: [
+        // Google Analytics waits for the visitor's Accept (#1884). The head
+        // carries only GTAG_STUB_SCRIPT: a `window.gtag` that keeps each call
+        // in page memory, in the private queue named by GTAG_QUEUE_NAME. Both
+        // constants live in src/analytics-consent.ts, the consent module that
+        // Footer.astro bundles and the only code that loads gtag.js, after an
+        // Accept. Nothing in this head may load or name a Google host
+        // (scripts/website-analytics-gate.test.mjs).
         {
           tag: "script",
-          attrs: {
-            async: true,
-            src: "https://www.googletagmanager.com/gtag/js?id=G-HKB3F7KB00",
-          },
-        },
-        {
-          tag: "script",
-          content:
-            "window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-HKB3F7KB00');",
+          content: GTAG_STUB_SCRIPT,
         },
         {
           tag: "link",

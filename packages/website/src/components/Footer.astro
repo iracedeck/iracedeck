@@ -6,8 +6,16 @@
  * above the link.
  *
  * The landing page is the one exception: its own `landing-footer` in
- * `index.mdx` carries the Privacy link beside the disclaimers, so a second one
- * under it would only repeat it.
+ * `index.mdx` carries the Privacy and Analytics choice links beside the
+ * disclaimers, so a second copy under it would only repeat them.
+ *
+ * It also renders the Google Analytics consent banner (#1884) on every page,
+ * the landing page and the 404 page included. The banner ships `hidden`; only
+ * the consent module (`src/analytics-consent.ts`), bundled by the script at the
+ * end of this file, reveals it. So a returning visitor never sees it flash, and
+ * a visitor without JavaScript never sees a banner that could not work. The
+ * Analytics choice link points at the fragment the module watches, which
+ * reopens the banner.
  */
 import Default from "@astrojs/starlight/components/Footer.astro";
 
@@ -20,5 +28,26 @@ const onLanding = Astro.url.pathname === "/";
 {!onLanding && (
   <p class="site-footer-links">
     <a href="/privacy/">Privacy</a>
+    <a href="#analytics-choice">Analytics choice</a>
   </p>
 )}
+<section class="analytics-banner" aria-label="Analytics choice" data-analytics-banner hidden>
+  <p class="analytics-banner-text">
+    iracedeck.com would like to use Google Analytics to count visits. Nothing is loaded from Google unless you accept.{" "}
+    <a href="/privacy/#the-websites-google-analytics">Privacy</a>
+  </p>
+  <div class="analytics-banner-actions">
+    <button type="button" class="analytics-banner-button" data-analytics-accept>
+      Accept
+    </button>
+    <button type="button" class="analytics-banner-button" data-analytics-decline>
+      Decline
+    </button>
+  </div>
+</section>
+
+<script>
+  import { mountAnalyticsConsent } from "../analytics-consent";
+
+  mountAnalyticsConsent(document, window);
+</script>

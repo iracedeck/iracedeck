@@ -317,7 +317,8 @@ export function createAnalyticsConsent(env: ConsentEnvironment): AnalyticsConsen
 
 /** The banner's elements and the page hooks the view needs, injectable for tests. */
 export interface BannerElements {
-  banner: { hidden: boolean; readonly offsetHeight: number };
+  /** `hidden` is typed as the DOM types it (`boolean | "until-found"`); the view only ever writes a boolean. */
+  banner: { hidden: boolean | string; readonly offsetHeight: number };
   firstButton: { focus(): void };
   /** Where the reserved height is published, as `--analytics-banner-height`. */
   root: { style: { setProperty(name: string, value: string): void; removeProperty(name: string): void } };

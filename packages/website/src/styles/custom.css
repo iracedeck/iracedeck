@@ -463,6 +463,104 @@ starlight-theme-select label select {
   text-decoration: underline;
 }
 
+.site-footer-links a + a {
+  margin-inline-start: 1rem;
+}
+
+/* ── Analytics consent banner (src/components/Footer.astro, src/analytics-consent.ts, #1884) ──
+   Fixed at the foot of the viewport while it shows. The module publishes its
+   height as --analytics-banner-height, which the page reserves at its bottom,
+   so the banner never covers content: the body's end, and Starlight's fixed
+   left sidebar and right-hand table of contents. The property is unset while
+   the banner is hidden, so every reservation falls back to 0. */
+
+html {
+  scroll-padding-bottom: var(--analytics-banner-height, 0px);
+}
+
+body {
+  padding-bottom: var(--analytics-banner-height, 0px);
+}
+
+.sidebar-pane {
+  inset-block-end: var(--analytics-banner-height, 0px);
+}
+
+@media (min-width: 72rem) {
+  .right-sidebar {
+    height: calc(100vh - var(--analytics-banner-height, 0px));
+  }
+}
+
+.analytics-banner {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: var(--sl-z-index-navbar);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem 1.5rem;
+  padding: 0.875rem 1rem;
+  border-top: 1px solid var(--sl-color-gray-5);
+  background-color: var(--sl-color-bg-nav);
+  color: var(--sl-color-text);
+  font-size: var(--sl-text-sm);
+}
+
+/* `display: flex` above would otherwise override the hidden attribute's own display: none. */
+.analytics-banner[hidden] {
+  display: none;
+}
+
+.analytics-banner-text {
+  flex: 1 1 22rem;
+  max-width: 48rem;
+  margin: 0;
+}
+
+.analytics-banner-text a {
+  color: var(--sl-color-text-accent);
+}
+
+.analytics-banner-actions {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/* Accept and Decline look the same on purpose: neither answer is the default or the easier one. */
+.analytics-banner-button {
+  min-width: 7rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.25rem;
+  border: 1px solid var(--sl-color-gray-3);
+  border-radius: 0.5rem;
+  background-color: var(--sl-color-gray-6);
+  color: var(--sl-color-white);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.analytics-banner-button:hover {
+  border-color: var(--sl-color-white);
+}
+
+.analytics-banner-button:focus-visible {
+  outline: 2px solid var(--sl-color-text-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 30rem) {
+  .analytics-banner-actions,
+  .analytics-banner-button {
+    flex: 1 1 0;
+  }
+}
+
 /* ── Downloads page ── */
 
 .version-badge {
