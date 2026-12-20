@@ -27,6 +27,7 @@ import {
   sanitizeGapAlertThresholdSeconds,
   sanitizeGapMinChangeSeconds,
 } from "./gaps.js";
+import { stepLiveProgress } from "./line-progress.js";
 import type { PendingEvent } from "./types.js";
 
 const PLAYER = 0;
@@ -34,8 +35,9 @@ const AHEAD = 1;
 const BEHIND = 2;
 
 /**
- * One tick as `handleTick` runs it since issue #1572: the car-progress step
- * (the gate, the traces), then the gap diff on its result. It keeps the call
+ * One tick as `handleTick` runs it since issue #1572: the live line-progress
+ * step (the readings, issue #1742), the car-progress step (the gate, the
+ * traces), then the gap diff on its result. It keeps the call
  * shape these tests were written against, so they pin that moving the gate
  * and the traces out of `diffGaps` changed nothing it decides.
  */
@@ -53,7 +55,14 @@ function diffGaps(
   return diffGapsStep(
     state,
     telemetry,
-    stepCarProgress(state.carProgress, telemetry, isRaceSession, playerCarIdx, frozenPositions),
+    stepCarProgress(
+      state.carProgress,
+      telemetry,
+      isRaceSession,
+      playerCarIdx,
+      frozenPositions,
+      stepLiveProgress(state.liveProgress, telemetry),
+    ),
     playerCarIdx,
     paceCarIdx,
     frozenPositions,
@@ -2133,7 +2142,16 @@ describe("diffGaps — the class neighbours it returns (issue #1572)", () => {
     // `CarIdx` reading is: no progress for the player, so nothing is resolved.
     const telemetry = tick(180, [2, 2.02, 1.97], { CarIdxLapCompleted: [-1, 2, 1] });
 
-    expect(stepCarProgress(state.carProgress, telemetry, true, PLAYER, [2, 1, 3])).not.toBeNull();
+    expect(
+      stepCarProgress(
+        state.carProgress,
+        telemetry,
+        true,
+        PLAYER,
+        [2, 1, 3],
+        stepLiveProgress(state.liveProgress, telemetry),
+      ),
+    ).not.toBeNull();
     expect(diffGaps(state, telemetry, true, ...args, emit)).toBeNull();
     expect(state.gapLiveAhead).toBeNull();
     expect(state.gapLiveBehind).toBeNull();

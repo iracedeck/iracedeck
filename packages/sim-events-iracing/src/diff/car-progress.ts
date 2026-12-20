@@ -1,13 +1,15 @@
 /**
  * The per-tick car-progress step (issue #1572).
  *
- * Reads every car's race progress (`CarIdxLapCompleted + CarIdxLapDistPct`)
- * once per live tick, records it in the car's crossing-time trace (issue
- * #933) and hands the tick's readings on as a value. It is the one place that
- * states when race progress is read at all — in a race, past the green, while
- * the player is racing — so the gap diff (`diffGaps`) and the sector timer,
- * which both take its result, cannot disagree about it, and neither re-derives
- * the gate.
+ * Records every car's race progress (`CarIdxLapCompleted + CarIdxLapDistPct`,
+ * as the live line-progress step read it this tick, issue #1742) in the car's
+ * crossing-time trace (issue #933) and hands the tick's readings on as a
+ * value. It is the one place that states when race progress is traced — in a
+ * race, past the green, while the player is racing — so the gap diff
+ * (`diffGaps`) and the sector timer, which both take its result, cannot
+ * disagree about it, and neither re-derives the gate. It reads no progress
+ * itself: that is the live step's, which reads every car on every live tick
+ * whatever this gate says, so its memory never breaks on a refused tick.
  *
  * It also states once what a car's progress IS at the start/finish line,
  * where iRacing's two arrays can disagree for a tick ({@link readCarProgress}),
@@ -67,9 +69,9 @@ export type CarProgressSpan = "forward" | "both";
 
 /**
  * Whether a reading at `sessionTime` may be corrected against progress last
- * read at `lastReadSessionTime`: the one span rule every reader applies (the
- * live progress step and the translator's pair-gap reading forwards, the
- * replay step both ways; {@link CarProgressSpan}). `null` is no read.
+ * read at `lastReadSessionTime`: the one span rule both line-progress steps
+ * apply (the live step forwards, the replay step both ways;
+ * {@link CarProgressSpan}). `null` is no read.
  */
 export function withinCorrectionSpan(
   lastReadSessionTime: number | null,
@@ -116,8 +118,8 @@ const CAR_PROGRESS_CONTINUOUS_LAPS = 0.5;
  * `-LAP_FRACTION_LINE_TOLERANCE` through `readLapFraction`, live and replay
  * alike since #1742, so a hair below zero is the line and the sum stays
  * continuous across it) and the CONFIRMED progress last read for it
- * ({@link confirmedLastProgress}; `undefined` = none, and the reading is the
- * plain sum).
+ * (the line-progress memory's, {@link confirmsCarProgress}; `undefined` =
+ * none, and the reading is the plain sum).
  *
  * Normally the plain sum. At the start/finish line the two arrays do not
  * always move on the same tick (issue #1572; a replay capture of 2026-11-10
@@ -171,35 +173,6 @@ export function readCarProgress(previous: number | undefined, lapCompleted: numb
  */
 function isNearLine(lapDistPct: number): boolean {
   return lapDistPct <= CAR_PROGRESS_LINE_GUARD_PCT || lapDistPct >= 1 - CAR_PROGRESS_LINE_GUARD_PCT;
-}
-
-/**
- * The progress last read for a car, when a reading may be corrected against
- * it: only once it is confirmed. A reading is confirmed when it continued the
- * reading before it (within half a lap) AND either that one was confirmed
- * already or this one was read clear of the line guard band. Agreement alone
- * is not enough near the line: a disagreement that lasts two ticks gives two
- * wrong readings that agree with each other, so a car first read inside the
- * band stays unconfirmed until it is read outside it, where the two arrays
- * cannot disagree. The cost is accepted: a car first read (after a blink,
- * say) within the band and crossing on a disagreeing tick is not corrected
- * there, and loses that crossing to a trace reset — a missing lap for the
- * sector timer, never a wrong one.
- *
- * `undefined` for a car with no reading on the last tick, for a first reading
- * after none, for one that did not continue the last, and for a run of
- * readings that began inside the band and has not left it.
- *
- * It reads the trace step's own memory (`carProgress`), which keeps no run:
- * there only a confirmed predecessor or a reading clear of the band confirms,
- * whatever the live policy's `confirmRun` says ({@link stepCarProgress}). Its
- * readers are that step and the translator's pair reading
- * (`getLiveGapBetween`). Both move to the live line-progress step's readings
- * (`stepLiveProgress`, issue #1742), which keep the run, and this reader goes
- * with the `carProgress` fields it reads once they do.
- */
-export function confirmedLastProgress(slice: CarProgressState, carIdx: number): number | undefined {
-  return slice.lastProgressConfirmed[carIdx] === true ? slice.lastProgress[carIdx] : undefined;
 }
 
 /**
@@ -265,7 +238,7 @@ export const LIVE_CAR_PROGRESS_POLICY: CarProgressPolicy = {
 
 /**
  * Whether a reading confirms its car's progress, so the next reading may be
- * corrected against it ({@link confirmedLastProgress}): it continues the last
+ * corrected against it (`lastProgressConfirmed` in the line-progress memory): it continues the last
  * reading (`continues`: inside the span and within half a lap) AND the last
  * was confirmed, or it was read clear of the line guard band, or — only under
  * a policy whose `confirmRun` is above 0 — `run` (the consecutive continuing
@@ -295,7 +268,7 @@ export type CarProgressMemory = {
   /**
    * The continuing run it ended, signed by its direction: +n for n readings
    * that each moved forward, -n for n that each moved back; 0 for a reading
-   * that continued nothing, and for a reader that keeps no run.
+   * that continued nothing, and for a first reading (`plainCarProgress`).
    */
   readonly run: number;
 };
@@ -369,7 +342,7 @@ function isSurfaceInWorld(trackSurface: unknown): boolean {
  * overtake hold, is corrected like any other. A counter of −1 with a fraction
  * of −1, or with a `NotInWorld` surface, is iRacing's out-of-world sentinel
  * and is `null`, as is −1 with no `trackSurface` given: a caller that passes
- * none (the trace step, `plainCarProgress`) keeps today's rule.
+ * none (`plainCarProgress`) keeps the rule before #1742.
  */
 export function readCarLineProgress(
   lapCompleted: unknown,
@@ -489,15 +462,16 @@ export function carProgressThisTick(
 
 /**
  * One live tick's race progress for every car: what {@link stepCarProgress}
- * read and did.
+ * traced and did.
  *
  * **Continuity across ticks.** A consumer that keeps a car's reading from one
  * tick to measure against the next (the sector timer's crossing
  * interpolation) may bridge from the tick it last consumed only when this
  * tick's {@link CarProgressTick.previousSessionTime} equals that tick's
  * `sessionTime`. Otherwise a tick in between broke the chain — the gate
- * refused it, the step threw on it, or the consumer skipped a tick the step
- * read — and EVERY car's continuity is broken, whatever `traceReset` says: a
+ * refused it, it had no readings (the live line-progress step threw), the
+ * step threw on it, or the consumer skipped a tick the step traced — and
+ * EVERY car's continuity is broken, whatever `traceReset` says: a
  * reset proves a discontinuity, but no reset proves nothing about such a
  * tick.
  *
@@ -505,7 +479,7 @@ export function carProgressThisTick(
  * refused or threw on breaks the chain. A tick on which the step was not
  * called at all (the canonical order threw, so the translator skipped every
  * step that consumes it, this one and its consumers alike) leaves
- * `lastReadSessionTime` standing, so the next tick names the tick before the
+ * `lastTracedSessionTime` standing, so the next tick names the tick before the
  * gap as its previous one and is bridged across it. That is the same as a
  * telemetry tick that never arrived: a wider tick pair, which the consumer
  * bounds for itself (the sector timer measures no crossing across a pair
@@ -515,20 +489,20 @@ export type CarProgressTick = {
   /** The tick's `SessionTime`, finite. */
   sessionTime: number;
   /**
-   * The `sessionTime` of the tick the step read directly before this one, or
-   * null when it read none: the first tick, the tick after one the gate
-   * refused, and the tick after one the step threw on. A tick the step was
-   * not called on is not seen here, so the two may be further apart than one
-   * tick (see the type's note).
+   * The `sessionTime` of the tick the step traced directly before this one, or
+   * null when it traced none: the first tick, the tick after one the gate
+   * refused or that had no readings, and the tick after one the step threw on.
+   * A tick the step was not called on is not seen here, so the two may be
+   * further apart than one tick (see the type's note).
    */
   previousSessionTime: number | null;
   /**
-   * Per car: its progress ({@link readCarProgress}: `CarIdxLapCompleted +
-   * CarIdxLapDistPct`, corrected at the line) when the lap count is finite
-   * and non-negative and the live policy reads the lap fraction as one
-   * (`readLapFraction`: a hair below zero is the line), else null. Sized to the shorter of the two arrays
-   * (`min(CarIdxLapCompleted.length, CarIdxLapDistPct.length)`), so an index
-   * past it reads `undefined`: no reading either.
+   * Per car: its progress as the live line-progress step read it
+   * (`stepLiveProgress`: `CarIdxLapCompleted + CarIdxLapDistPct`, corrected at
+   * the line, {@link readCarProgress}), else null: no reading, or one that is
+   * not finite. Sized as the readings are (the step sizes them to the shorter
+   * of the two arrays), so an index past it reads `undefined`: no reading
+   * either.
    */
   progress: readonly (number | null)[];
   /** Per car: true when this tick's sample reset the car's trace. Sized as `progress` is. */
@@ -543,36 +517,26 @@ export type CarProgressTick = {
 };
 
 /**
- * Read this tick's race progress and append each valid reading to its car's
- * trace.
+ * Append this tick's line-progress readings to the cars' traces (#1742): the
+ * live step's readings, handed in as a value, never a reading of its own.
  *
- * Returns `null` — nothing read, nothing appended — unless all of these hold:
- * a race session, both `CarIdx` progress arrays present, a finite
- * `SessionTime`, a player car index, a canonical order (`frozenPositions`),
- * past the green, and the player racing (not `LapCompleted < 0`). The traces
- * are kept on such a tick: a brief gate flicker must not wipe a lap of
- * history, and a session change recreates the whole state anyway. Every
- * car's last progress is dropped, though: the line correction never reads
- * across a tick that was not read.
+ * Returns `null` — nothing appended — unless all of these hold: a race
+ * session, the tick's readings (`null` when the live line-progress step threw
+ * or found no progress arrays), a finite `SessionTime`, a player car index, a
+ * canonical order (`frozenPositions`), past the green, and the player racing
+ * (not `LapCompleted < 0`). The traces are kept on such a tick: a brief gate
+ * flicker must not wipe a lap of history, and a session change recreates the
+ * whole state anyway. The correction's memory is not this step's, so a refused
+ * tick costs it nothing: the live step read that tick too.
  *
- * Otherwise every car up to the shorter of the two arrays gets an entry: its
- * progress, or `null` for a reading that is not finite, a negative lap count
- * or a fraction the live policy rejects (a car out of the world reads `-1`;
- * a car before its first crossing reads a lap count of `-1` and is not read
- * here, since this step passes no track surface), which leaves its trace untouched and drops
- * its last progress. A reading is corrected at the line only against a last
- * progress that is confirmed ({@link confirmedLastProgress}); a first reading
- * after none is taken as it stands, and if it was a lap off (taken on a
- * disagreeing tick) the next true reading replaces it at the cost of one
- * trace reset, rather than inheriting its lap. A run of readings that began
- * near the line confirms only once the car is read clear of it: this step
- * keeps no run, so the live policy's `confirmRun` never applies here (the
- * live line-progress step, `stepLiveProgress`, keeps one). The tick also says
- * which tick was read directly before it (`previousSessionTime`), null unless that one
- * read every car. `traceReset` is true only where `appendProgressSample`
- * answered `"reset"`: the reading was a discontinuity (a backwards step, or a
- * forward one past `GAP_TRACE_MAX_STEP`), so the car's motion since its last
- * sample was not continuous.
+ * Otherwise every car the readings reach gets an entry: its reading, or `null`
+ * for no reading (a car out of the world, one before its first crossing) or a
+ * value that is not finite, which leaves its trace untouched. The tick also
+ * says which tick was traced directly before it (`previousSessionTime`), null
+ * unless that one traced every car. `traceReset` is true only where
+ * `appendProgressSample` answered `"reset"`: the reading was a discontinuity
+ * (a backwards step, or a forward one past `GAP_TRACE_MAX_STEP`), so the car's
+ * motion since its last sample was not continuous.
  */
 export function stepCarProgress(
   slice: CarProgressState,
@@ -581,16 +545,20 @@ export function stepCarProgress(
   playerCarIdx: number,
   /** The canonical live order this tick (`race-positions.md`); `null` = none, which fails the gate. */
   frozenPositions: readonly number[] | null,
+  /**
+   * The live line-progress step's readings for THIS telemetry
+   * (`stepLiveProgress`, issue #1742); `null` = none (it threw), which fails
+   * the gate.
+   */
+  readings: ProgressReadings | null,
 ): CarProgressTick | null {
   // Cleared before anything can fail and written last, so it is null on the
-  // next tick unless this one read every car: a refused gate and a throw in
+  // next tick unless this one traced every car: a refused gate and a throw in
   // the loop both read as "no previous tick".
-  const previousSessionTime = slice.lastReadSessionTime;
+  const previousSessionTime = slice.lastTracedSessionTime;
 
-  slice.lastReadSessionTime = null;
+  slice.lastTracedSessionTime = null;
 
-  const lc = telemetry.CarIdxLapCompleted as number[] | undefined;
-  const pct = telemetry.CarIdxLapDistPct as number[] | undefined;
   // Finite, not merely numeric: `typeof NaN === "number"`, and a NaN session
   // time would be stamped into every trace and surface as a NaN gap.
   const rawSessionTime = telemetry.SessionTime;
@@ -599,53 +567,27 @@ export function stepCarProgress(
 
   if (
     !isRaceSession ||
-    !Array.isArray(lc) ||
-    !Array.isArray(pct) ||
+    readings === null ||
     sessionTime === null ||
     playerCarIdx < 0 ||
     frozenPositions === null ||
     isPreGreen(telemetry) ||
     !playerRacing
   ) {
-    slice.lastProgress.length = 0;
-    slice.lastProgressConfirmed.length = 0;
-
     return null;
   }
 
-  const carCount = Math.min(lc.length, pct.length);
-  // The correction reads only across a short gap since the last read
-  // (CAR_PROGRESS_LINE_MAX_SPAN_S); otherwise every reading stands as it is.
-  const tick: CarProgressTickContext = {
-    inSpan: withinCorrectionSpan(previousSessionTime, sessionTime, LIVE_CAR_PROGRESS_POLICY.span),
-    distinctSessionTime: sessionTime !== previousSessionTime,
-  };
+  const carCount = readings.length;
   const progress = new Array<number | null>(carCount).fill(null);
   const traceReset = new Array<boolean>(carCount).fill(false);
 
   for (let i = 0; i < carCount; i++) {
+    const reading = readings[i];
+
     // An invalid reading never reaches a trace: a NaN there would be
     // permanent, the trace would grow unbounded and every crossing-time lookup
-    // on it would return garbage. This step keeps no run (its slice has no
-    // field for one, and it drops its memory on every tick its gate refuses),
-    // so the run never reaches the live policy's `confirmRun`: only a
-    // confirmed predecessor or a reading clear of the line confirms. The live
-    // line-progress step (`stepLiveProgress`) keeps the run; once the
-    // translator hands this step that step's readings (#1742) it reads
-    // nothing itself.
-    const reading = readCarLineProgress(
-      lc[i],
-      pct[i],
-      { progress: slice.lastProgress[i], confirmed: slice.lastProgressConfirmed[i] === true, run: 0 },
-      tick,
-      LIVE_CAR_PROGRESS_POLICY,
-    );
-
-    if (reading === null) {
-      slice.lastProgress[i] = undefined;
-      slice.lastProgressConfirmed[i] = false;
-      continue;
-    }
+    // on it would return garbage.
+    if (typeof reading !== "number" || !Number.isFinite(reading)) continue;
 
     let trace = slice.traces[i];
 
@@ -654,18 +596,11 @@ export function stepCarProgress(
       slice.traces[i] = trace;
     }
 
-    progress[i] = reading.progress;
-    traceReset[i] = appendProgressSample(trace, reading.progress, sessionTime) === "reset";
-    slice.lastProgressConfirmed[i] = reading.confirmed;
-    slice.lastProgress[i] = reading.progress;
+    progress[i] = reading;
+    traceReset[i] = appendProgressSample(trace, reading, sessionTime) === "reset";
   }
 
-  // A car the arrays no longer reach has no reading either.
-  if (slice.lastProgress.length > carCount) slice.lastProgress.length = carCount;
-
-  if (slice.lastProgressConfirmed.length > carCount) slice.lastProgressConfirmed.length = carCount;
-
-  slice.lastReadSessionTime = sessionTime;
+  slice.lastTracedSessionTime = sessionTime;
 
   return { sessionTime, previousSessionTime, progress, traceReset, traces: slice.traces };
 }

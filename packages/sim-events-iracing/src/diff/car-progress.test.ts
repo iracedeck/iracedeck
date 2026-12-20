@@ -1,11 +1,17 @@
 /**
- * Unit tests for the car-progress step (issue #1572).
+ * Unit tests for the car-progress step (issue #1572), which since #1742
+ * appends the live line-progress step's readings rather than reading itself.
+ * Every tick here runs the live step first and hands its readings to the trace
+ * step, as the translator does, so the correction and confirmation pins below
+ * are the live step's rules seen through the traces.
  *
  * Pins:
  *   - the gate: each of its conditions returns null and leaves the traces
- *     alone, and the same tick with that one condition met is read
- *   - a valid tick reports every car's progress, and null for a reading that
- *     is negative, not finite or missing, which leaves that car's trace alone
+ *     alone, and the same tick with that one condition met is read; a tick
+ *     with no readings (the live step threw) is refused too
+ *   - a valid tick appends the readings it is handed, not the arrays, and
+ *     null for no reading or a non-finite one, which leaves that car's trace
+ *     alone
  *   - `traceReset` is true exactly on a sample that reset the car's trace
  *   - the traces grow as `appendProgressSample` dictates, and the tick hands
  *     the slice's own array on
@@ -18,6 +24,8 @@
  *   - the correction reads only against a confirmed last progress, so a first
  *     reading taken on a disagreeing tick is replaced by the next true one and
  *     never carried on (the player's own first crossing at the race start)
+ *   - the live memory runs on through a tick the trace gate refused, so a
+ *     crossing on the next traced tick is corrected
  *   - the line-progress core (#1682, #1742): the span, the confirmation rule
  *     and its run length, the live policy, a car's memory before its first
  *     crossing, and the plain sum every reader falls back to
@@ -32,7 +40,13 @@ import {
 } from "@iracedeck/iracing-sdk";
 import { describe, expect, it } from "vitest";
 
-import { type CarProgressState, createCarProgressState } from "../state.js";
+import {
+  type CarProgressState,
+  createCarProgressState,
+  createLineProgressState,
+  type LineProgressState,
+} from "../state.js";
+import { runUnitsDirectly } from "../tick-steps.js";
 import {
   CAR_PROGRESS_LINE_GUARD_PCT,
   CAR_PROGRESS_LINE_MAX_SPAN_S,
@@ -40,7 +54,6 @@ import {
   type CarProgressMemory,
   type CarProgressPolicy,
   carProgressThisTick,
-  confirmedLastProgress,
   confirmsCarProgress,
   LIVE_CAR_PROGRESS_POLICY,
   plainCarProgress,
@@ -49,6 +62,7 @@ import {
   stepCarProgress,
   withinCorrectionSpan,
 } from "./car-progress.js";
+import { stepLiveProgress } from "./line-progress.js";
 
 const PLAYER = 0;
 const ORDER: readonly number[] = [1, 2, 3];
@@ -73,10 +87,46 @@ type GateArgs = { isRaceSession: boolean; playerCarIdx: number; frozenPositions:
 
 const OPEN: GateArgs = { isRaceSession: true, playerCarIdx: PLAYER, frozenPositions: ORDER };
 
-function step(slice: CarProgressState, telemetry: TelemetryData, args: Partial<GateArgs> = {}) {
-  const { isRaceSession, playerCarIdx, frozenPositions } = { ...OPEN, ...args };
+/**
+ * Each trace slice's live line-progress memory (the `liveProgress` slice),
+ * created on first use: the translator keeps the two slices side by side, and
+ * a test that holds the trace slice reads its live memory through it.
+ */
+const liveSlices = new WeakMap<CarProgressState, LineProgressState>();
 
-  return stepCarProgress(slice, telemetry, isRaceSession, playerCarIdx, frozenPositions);
+function liveOf(slice: CarProgressState): LineProgressState {
+  let live = liveSlices.get(slice);
+
+  if (live === undefined) {
+    live = createLineProgressState();
+    liveSlices.set(slice, live);
+  }
+
+  return live;
+}
+
+/**
+ * One live tick as the translator runs it (#1742): the live line-progress step
+ * reads every car against its memory, whatever the trace gate says, then the
+ * trace step appends its readings under the gate. `policy` is the live step's,
+ * for the tests that pin one of its choices.
+ */
+function step(
+  slice: CarProgressState,
+  telemetry: TelemetryData,
+  args: Partial<GateArgs> & { policy?: CarProgressPolicy } = {},
+) {
+  const { isRaceSession, playerCarIdx, frozenPositions, policy } = { ...OPEN, ...args };
+  const readings = stepLiveProgress(liveOf(slice), telemetry, runUnitsDirectly, policy ?? LIVE_CAR_PROGRESS_POLICY);
+
+  return stepCarProgress(slice, telemetry, isRaceSession, playerCarIdx, frozenPositions, readings);
+}
+
+/** The live memory's confirmed progress for a car, `undefined` = none: what its next reading is corrected against. */
+function confirmedProgress(slice: CarProgressState, carIdx: number): number | undefined {
+  const live = liveOf(slice);
+
+  return live.lastProgressConfirmed[carIdx] === true ? live.lastProgress[carIdx] : undefined;
 }
 
 describe("stepCarProgress — the gate", () => {
@@ -188,6 +238,34 @@ describe("stepCarProgress — a read tick", () => {
     expect(slice.traces[1]).toBeUndefined();
   });
 
+  it("appends the readings it is handed, not the arrays: the live step's reading is the one traced (#1742)", () => {
+    const slice = createCarProgressState();
+    // The arrays sum to 2.6 for car 1; the live step read it at 1.6, as on a
+    // tick its counter leads its fraction across the line.
+    const read = stepCarProgress(slice, tick(100, [2.5, 2.6, 2.4]), true, PLAYER, ORDER, [2.5, 1.6, 2.4]);
+
+    expect(read!.progress).toEqual([2.5, 1.6, 2.4]);
+    expect(slice.traces[1]).toEqual([{ progress: 1.6, time: 100 }]);
+  });
+
+  it("sizes the tick to the readings, and traces nothing for a null or non-finite one", () => {
+    const slice = createCarProgressState();
+    const read = stepCarProgress(slice, tick(100, [2.5, 2.6, 2.4]), true, PLAYER, ORDER, [2.5, null, Number.NaN, 2.7]);
+
+    expect(read!.progress).toEqual([2.5, null, null, 2.7]);
+    expect(read!.traceReset).toEqual([false, false, false, false]);
+    expect(slice.traces[1]).toBeUndefined();
+    expect(slice.traces[2]).toBeUndefined();
+    expect(slice.traces[3]).toEqual([{ progress: 2.7, time: 100 }]);
+  });
+
+  it("refuses a tick with no readings (the live step threw), and traces nothing", () => {
+    const slice = createCarProgressState();
+
+    expect(stepCarProgress(slice, tick(100, [2.5, 2.6, 2.4]), true, PLAYER, ORDER, null)).toBeNull();
+    expect(slice.traces).toEqual([]);
+  });
+
   it("reads as many cars as the shorter of the two arrays holds", () => {
     const slice = createCarProgressState();
     const read = step(slice, tick(100, [2.5, 2.6, 2.4], { CarIdxLapDistPct: [0.5, 0.6] }));
@@ -295,7 +373,7 @@ describe("stepCarProgress — previousSessionTime", () => {
 
     step(slice, tick(100, [2.5, 2.6, 2.4]));
     expect(step(slice, tick(101, [2.51, 2.61, 2.41]), { isRaceSession: false })).toBeNull();
-    expect(slice.lastReadSessionTime).toBeNull();
+    expect(slice.lastTracedSessionTime).toBeNull();
 
     const back = step(slice, tick(102, [2.52, 2.62, 2.42]));
 
@@ -308,23 +386,36 @@ describe("stepCarProgress — previousSessionTime", () => {
 
     step(slice, tick(100, [2.5, 2.6, 2.4]));
 
-    // A reading that throws for the second car: the first car is already read.
-    const broken = tick(101, [2.51, 2.61, 2.41]);
+    // Readings whose second entry throws when read: the first car is already appended.
+    const readings = [2.51, 2.61, 2.41];
 
-    Object.defineProperty(broken.CarIdxLapDistPct as number[], 1, {
+    Object.defineProperty(readings, 1, {
       get: () => {
         throw new Error("reading broke");
       },
     });
 
-    expect(() => step(slice, broken)).toThrow("reading broke");
+    expect(() => stepCarProgress(slice, tick(101, [2.51, 2.61, 2.41]), true, PLAYER, ORDER, readings)).toThrow(
+      "reading broke",
+    );
     expect(slice.traces[0]).toHaveLength(2);
-    expect(slice.lastReadSessionTime).toBeNull();
+    expect(slice.lastTracedSessionTime).toBeNull();
 
     const next = step(slice, tick(102, [2.52, 2.62, 2.42]));
 
     expect(next!.previousSessionTime).toBeNull();
     expect(next!.sessionTime).toBe(102);
+  });
+
+  it("is null on the tick after one with no readings (the live step threw), and links again from there", () => {
+    const slice = createCarProgressState();
+
+    step(slice, tick(100, [2.5, 2.6, 2.4]));
+    expect(stepCarProgress(slice, tick(100.25, [2.51, 2.61, 2.41]), true, PLAYER, ORDER, null)).toBeNull();
+    expect(slice.lastTracedSessionTime).toBeNull();
+
+    expect(step(slice, tick(100.5, [2.52, 2.62, 2.42]))!.previousSessionTime).toBeNull();
+    expect(step(slice, tick(100.75, [2.53, 2.63, 2.43]))!.previousSessionTime).toBe(100.5);
   });
 });
 
@@ -412,7 +503,7 @@ function raw(sessionTime: number, cars: [number, number][], overrides: Partial<T
   } as unknown as TelemetryData;
 }
 
-describe("stepCarProgress — a counter and a fraction that disagree at the line", () => {
+describe("the live step and the trace step — a counter and a fraction that disagree at the line", () => {
   /**
    * Clean ticks that leave car 1 at `6 + first` (t = 100) then `6 + second`
    * (t = 100.1), its last progress confirmed, so the next tick's reading is
@@ -438,7 +529,7 @@ describe("stepCarProgress — a counter and a fraction that disagree at the line
         [6, clear],
       ]),
     );
-    expect(confirmedLastProgress(slice, 1)).toBe(6 + clear);
+    expect(confirmedProgress(slice, 1)).toBe(6 + clear);
 
     step(
       slice,
@@ -455,7 +546,7 @@ describe("stepCarProgress — a counter and a fraction that disagree at the line
       ]),
     );
 
-    expect(confirmedLastProgress(slice, 1)).toBe(6 + second);
+    expect(confirmedProgress(slice, 1)).toBe(6 + second);
 
     return slice;
   }
@@ -494,7 +585,7 @@ describe("stepCarProgress — a counter and a fraction that disagree at the line
     );
 
     expect(lagging!.progress[1]).toBeCloseTo(7.001, 10);
-    expect(confirmedLastProgress(slice, 1)).toBeUndefined();
+    expect(confirmedProgress(slice, 1)).toBeUndefined();
 
     const synced = step(
       slice,
@@ -610,9 +701,9 @@ describe("stepCarProgress — a counter and a fraction that disagree at the line
         [-1, -1],
       ]),
     );
-    expect(slice.lastProgress[1]).toBeUndefined();
-    expect(slice.lastProgressConfirmed[1]).toBe(false);
-    expect(confirmedLastProgress(slice, 1)).toBeUndefined();
+    expect(liveOf(slice).lastProgress[1]).toBeUndefined();
+    expect(liveOf(slice).lastProgressConfirmed[1]).toBe(false);
+    expect(confirmedProgress(slice, 1)).toBeUndefined();
 
     // With the last progress gone, the reading the correction would have taken to 6.99995 is read as it stands.
     const read = step(
@@ -627,34 +718,61 @@ describe("stepCarProgress — a counter and a fraction that disagree at the line
     expect(read!.traceReset[1]).toBe(true);
   });
 
-  it("corrects nothing across a tick the gate refused, and drops every car's last progress there", () => {
+  it("corrects across a tick the gate refused: the live memory runs on through it (#1742)", () => {
     const slice = confirmed(0.9979, 0.9999);
 
-    expect(slice.lastProgress).toEqual([6.501, 6.9999]);
-    expect(slice.lastProgressConfirmed).toEqual([true, true]);
+    expect(liveOf(slice).lastProgress).toEqual([6.501, 6.9999]);
+    expect(liveOf(slice).lastProgressConfirmed).toEqual([true, true]);
 
     expect(
       step(
         slice,
         raw(100.2, [
           [6, 0.502],
-          [6, 0.99995],
+          [6, 0.99993],
         ]),
         { isRaceSession: false },
       ),
     ).toBeNull();
-    expect(slice.lastProgress).toEqual([]);
-    expect(slice.lastProgressConfirmed).toEqual([]);
+    // The live step read the refused tick: the memory went on, still confirmed.
+    expect(liveOf(slice).lastProgress).toEqual([6.502, 6.99993]);
+    expect(liveOf(slice).lastProgressConfirmed).toEqual([true, true]);
+
+    // The counter leads the fraction on the next traced tick: corrected.
+    const read = step(
+      slice,
+      raw(100.3, [
+        [6, 0.503],
+        [7, 0.99996],
+      ]),
+    );
+
+    expect(read!.progress[1]).toBeCloseTo(6.99996, 10);
+    expect(read!.traceReset[1]).toBe(false);
+  });
+
+  it("positive control: with the live memory dropped at the refused tick, as the trace step's own was before #1742, the crossing stays a lap off", () => {
+    const slice = confirmed(0.9979, 0.9999);
+
+    step(
+      slice,
+      raw(100.2, [
+        [6, 0.502],
+        [6, 0.99993],
+      ]),
+      { isRaceSession: false },
+    );
+    Object.assign(liveOf(slice), createLineProgressState());
 
     const read = step(
       slice,
       raw(100.3, [
         [6, 0.503],
-        [7, 0.99995],
+        [7, 0.99996],
       ]),
     );
 
-    expect(read!.progress[1]).toBe(7.99995);
+    expect(read!.progress[1]).toBe(7.99996);
     expect(read!.traceReset[1]).toBe(true);
   });
 
@@ -663,9 +781,9 @@ describe("stepCarProgress — a counter and a fraction that disagree at the line
 
     step(slice, raw(100.2, [[6, 0.502]]));
 
-    expect(slice.lastProgress).toEqual([6.502]);
-    expect(slice.lastProgressConfirmed).toEqual([true]);
-    expect(confirmedLastProgress(slice, 1)).toBeUndefined();
+    expect(liveOf(slice).lastProgress).toEqual([6.502]);
+    expect(liveOf(slice).lastProgressConfirmed).toEqual([true]);
+    expect(confirmedProgress(slice, 1)).toBeUndefined();
   });
 
   it("still resets the trace on a one-tick hop across the line with the counter unchanged", () => {
@@ -682,7 +800,7 @@ describe("stepCarProgress — a counter and a fraction that disagree at the line
     expect(hopped!.progress[1]).toBe(6.02);
     expect(hopped!.traceReset).toEqual([false, true]);
     expect(slice.traces[1]).toEqual([{ progress: 6.02, time: 100.2 }]);
-    expect(confirmedLastProgress(slice, 1)).toBeUndefined();
+    expect(confirmedProgress(slice, 1)).toBeUndefined();
   });
 
   it("keeps each car's last progress as the corrected reading, still confirmed", () => {
@@ -696,13 +814,13 @@ describe("stepCarProgress — a counter and a fraction that disagree at the line
       ]),
     );
 
-    expect(slice.lastProgress[0]).toBe(6.502);
-    expect(slice.lastProgress[1]).toBeCloseTo(6.99995, 10);
-    expect(confirmedLastProgress(slice, 1)).toBeCloseTo(6.99995, 10);
+    expect(liveOf(slice).lastProgress[0]).toBe(6.502);
+    expect(liveOf(slice).lastProgress[1]).toBeCloseTo(6.99995, 10);
+    expect(confirmedProgress(slice, 1)).toBeCloseTo(6.99995, 10);
   });
 });
 
-describe("stepCarProgress — a last progress is corrected against only once it is confirmed", () => {
+describe("the live step and the trace step — a last progress is corrected against only once it is confirmed", () => {
   it("confirms a reading when it continues the one before it, not on the first", () => {
     const slice = createCarProgressState();
 
@@ -713,9 +831,9 @@ describe("stepCarProgress — a last progress is corrected against only once it 
         [6, 0.4],
       ]),
     );
-    expect(slice.lastProgress).toEqual([6.5, 6.4]);
-    expect(slice.lastProgressConfirmed).toEqual([false, false]);
-    expect(confirmedLastProgress(slice, 0)).toBeUndefined();
+    expect(liveOf(slice).lastProgress).toEqual([6.5, 6.4]);
+    expect(liveOf(slice).lastProgressConfirmed).toEqual([false, false]);
+    expect(confirmedProgress(slice, 0)).toBeUndefined();
 
     step(
       slice,
@@ -724,12 +842,12 @@ describe("stepCarProgress — a last progress is corrected against only once it 
         [6, 0.401],
       ]),
     );
-    expect(slice.lastProgressConfirmed).toEqual([true, true]);
-    expect(confirmedLastProgress(slice, 0)).toBe(6.501);
-    expect(confirmedLastProgress(slice, 1)).toBe(6.401);
+    expect(liveOf(slice).lastProgressConfirmed).toEqual([true, true]);
+    expect(confirmedProgress(slice, 0)).toBe(6.501);
+    expect(confirmedProgress(slice, 1)).toBe(6.401);
   });
 
-  it("does not confirm a run of readings that began inside the line guard band until one is clear of it", () => {
+  it("confirms a run of readings that began inside the line guard band at its third continuing reading", () => {
     const slice = createCarProgressState();
 
     step(
@@ -747,26 +865,60 @@ describe("stepCarProgress — a last progress is corrected against only once it 
       ]),
     );
     // Two readings that agree, both inside the band: they could both be a lap off.
-    expect(slice.lastProgress[1]).toBe(6.03);
-    expect(confirmedLastProgress(slice, 1)).toBeUndefined();
+    expect(liveOf(slice).lastProgress[1]).toBe(6.03);
+    expect(confirmedProgress(slice, 1)).toBeUndefined();
 
     step(
       slice,
       raw(100.2, [
         [6, 0.502],
-        [6, 0.045],
+        [6, 0.035],
       ]),
     );
-    expect(confirmedLastProgress(slice, 1)).toBeUndefined();
+    expect(confirmedProgress(slice, 1)).toBeUndefined();
 
+    // The third continuing reading, still inside the band: a run of three cannot all be a lap off.
     step(
       slice,
       raw(100.3, [
         [6, 0.503],
-        [6, 0.06],
+        [6, 0.04],
       ]),
     );
-    expect(confirmedLastProgress(slice, 1)).toBe(6 + 0.06);
+    expect(confirmedProgress(slice, 1)).toBe(6 + 0.04);
+  });
+
+  it("under a policy with no run (confirmRun 0), does not confirm such a run until one is clear of the band", () => {
+    const slice = createCarProgressState();
+    const policy: CarProgressPolicy = { ...LIVE_CAR_PROGRESS_POLICY, confirmRun: 0 };
+
+    for (const [time, pct] of [
+      [100, 0.02],
+      [100.1, 0.03],
+      [100.2, 0.035],
+      [100.3, 0.04],
+      [100.4, 0.045],
+    ] as const) {
+      step(
+        slice,
+        raw(time, [
+          [6, 0.5],
+          [6, pct],
+        ]),
+        { policy },
+      );
+      expect(confirmedProgress(slice, 1)).toBeUndefined();
+    }
+
+    step(
+      slice,
+      raw(100.5, [
+        [6, 0.5],
+        [6, 0.06],
+      ]),
+      { policy },
+    );
+    expect(confirmedProgress(slice, 1)).toBe(6 + 0.06);
   });
 
   it("keeps a confirmed progress confirmed through the guard band", () => {
@@ -786,7 +938,7 @@ describe("stepCarProgress — a last progress is corrected against only once it 
         [6, 0.94],
       ]),
     );
-    expect(confirmedLastProgress(slice, 1)).toBe(6 + 0.94);
+    expect(confirmedProgress(slice, 1)).toBe(6 + 0.94);
 
     step(
       slice,
@@ -802,7 +954,7 @@ describe("stepCarProgress — a last progress is corrected against only once it 
         [6, 0.99],
       ]),
     );
-    expect(confirmedLastProgress(slice, 1)).toBe(6 + 0.99);
+    expect(confirmedProgress(slice, 1)).toBe(6 + 0.99);
   });
 
   it("does not carry on a first reading when the counter leads the fraction for two ticks", () => {
@@ -828,7 +980,7 @@ describe("stepCarProgress — a last progress is corrected against only once it 
     );
 
     expect(second!.progress[1]).toBe(7.9999);
-    expect(confirmedLastProgress(slice, 1)).toBeUndefined();
+    expect(confirmedProgress(slice, 1)).toBeUndefined();
 
     // The fraction wraps: the true reading, taken as it stands and not a lap high.
     const next = step(
@@ -861,14 +1013,14 @@ describe("stepCarProgress — a last progress is corrected against only once it 
     expect(readings).toEqual(Array.from({ length: 30 }, (_, i) => 7 + (0.0001 + (i + 1) * 0.004)));
     expect(resets).toEqual(new Array(30).fill(false));
     // Clear of the band by now, and confirmed at the true lap.
-    expect(confirmedLastProgress(slice, 1)).toBe(7 + (0.0001 + 30 * 0.004));
+    expect(confirmedProgress(slice, 1)).toBe(7 + (0.0001 + 30 * 0.004));
   });
 
   it("has no confirmed progress for a car it has never read", () => {
     const slice = createCarProgressState();
 
-    expect(confirmedLastProgress(slice, 3)).toBeUndefined();
-    expect(confirmedLastProgress(slice, -1)).toBeUndefined();
+    expect(confirmedProgress(slice, 3)).toBeUndefined();
+    expect(confirmedProgress(slice, -1)).toBeUndefined();
   });
 
   it("unconfirms a reading that did not continue the one before it, until the next one does", () => {
@@ -888,7 +1040,7 @@ describe("stepCarProgress — a last progress is corrected against only once it 
         [6, 0.9],
       ]),
     );
-    expect(confirmedLastProgress(slice, 1)).toBe(6.9);
+    expect(confirmedProgress(slice, 1)).toBe(6.9);
 
     // Towed back most of a lap: a new start, not a continuation.
     step(
@@ -898,8 +1050,8 @@ describe("stepCarProgress — a last progress is corrected against only once it 
         [6, 0.2],
       ]),
     );
-    expect(slice.lastProgress[1]).toBe(6.2);
-    expect(confirmedLastProgress(slice, 1)).toBeUndefined();
+    expect(liveOf(slice).lastProgress[1]).toBe(6.2);
+    expect(confirmedProgress(slice, 1)).toBeUndefined();
 
     step(
       slice,
@@ -908,7 +1060,7 @@ describe("stepCarProgress — a last progress is corrected against only once it 
         [6, 0.201],
       ]),
     );
-    expect(confirmedLastProgress(slice, 1)).toBe(6.201);
+    expect(confirmedProgress(slice, 1)).toBe(6.201);
   });
 
   it("does not carry on a first reading taken while the counter led the fraction", () => {
@@ -1022,7 +1174,7 @@ describe("stepCarProgress — a last progress is corrected against only once it 
         [7, 0.0001],
       ]),
     );
-    expect(confirmedLastProgress(slice, 1)).toBeUndefined();
+    expect(confirmedProgress(slice, 1)).toBeUndefined();
     step(
       slice,
       raw(100.2, [
@@ -1031,7 +1183,7 @@ describe("stepCarProgress — a last progress is corrected against only once it 
       ]),
     );
     // Continuing, but still inside the guard band, where agreement confirms nothing.
-    expect(confirmedLastProgress(slice, 1)).toBeUndefined();
+    expect(confirmedProgress(slice, 1)).toBeUndefined();
 
     // Round the lap to the line again, confirmed once clear of the band.
     let time = 100.2;
@@ -1094,7 +1246,7 @@ describe("stepCarProgress — a last progress is corrected against only once it 
     );
 
     expect(opened!.progress).toEqual([0.9999, null]);
-    expect(confirmedLastProgress(slice, PLAYER)).toBeUndefined();
+    expect(confirmedProgress(slice, PLAYER)).toBeUndefined();
 
     // The fraction wraps: the player is just past the line on lap one, not a lap further on.
     const wrapped = step(

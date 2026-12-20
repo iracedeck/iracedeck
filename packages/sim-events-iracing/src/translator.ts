@@ -4817,12 +4817,14 @@ function handleOrderSteps(
   // telemetry for this one diff, so it is part of its step (#1559).
   //
   // The car-progress step (issue #1572) runs first, once: it holds the gate
-  // on when race progress is read, appends each car's reading to its trace in
-  // the `carProgress` slice and hands the tick's readings on as a value. A
-  // throw reads as the failed gate (`null`), never as the last tick's
-  // readings, which would be stale progress stamped as this tick's.
+  // on when race progress is traced, appends each car's reading — the live
+  // line-progress step's, handed in (issue #1742) — to its trace in the
+  // `carProgress` slice and hands the tick's readings on as a value. No
+  // readings (the live step threw) fail its gate. A throw reads as the failed
+  // gate (`null`), never as the last tick's readings, which would be stale
+  // progress stamped as this tick's.
   const carProgressTick = steps.fallbackValue("stepCarProgress", null, () =>
-    stepCarProgress(self.state.carProgress, telemetry, isRaceSession, playerCarIdx, canonicalPositions),
+    stepCarProgress(self.state.carProgress, telemetry, isRaceSession, playerCarIdx, canonicalPositions, liveReadings),
   );
   // The class neighbours and class leader `diffGaps` resolved this tick, a
   // same-tick fact handed on as a returned value (#1559): `null` on a tick it

@@ -293,13 +293,15 @@ export function createTrackGapsState(): TrackGapsState {
 }
 
 /**
- * Every car's race progress (issue #1572, `diff/car-progress.ts`): the
- * crossing-time traces the gap model reads (issue #933), written by
- * `stepCarProgress` alone, once per live tick, in a race past the green while
- * the player is racing. `diffGaps` and the sector timer take that step's
- * returned tick; the translator's pair reading (`getLiveGapBetween`, the
- * opponent-flag range) reads the traces here. All math on a trace lives in
- * `@iracedeck/iracing-sdk` `gap-utils.ts`.
+ * Every car's crossing-time trace (issue #1572, `diff/car-progress.ts`): the
+ * traces the gap model reads (issue #933), written by `stepCarProgress` alone,
+ * once per live tick, in a race past the green while the player is racing.
+ * The step reads no progress itself: it appends the live line-progress step's
+ * readings (`stepLiveProgress`, issue #1742, whose memory is the
+ * {@link TranslatorState.liveProgress} slice). `diffGaps` and the sector timer
+ * take the step's returned tick; the translator's pair reading
+ * (`getLiveGapBetween`, the opponent-flag range) reads the traces here. All
+ * math on a trace lives in `@iracedeck/iracing-sdk` `gap-utils.ts`.
  *
  * Recreated with the state at a session change and a disconnect, and wiped
  * whole at the replay wipe: a replay-timeline reading must never sit in a
@@ -308,42 +310,18 @@ export function createTrackGapsState(): TrackGapsState {
  */
 export type CarProgressState = {
   /**
-   * Per car, by carIdx: the progress the step last read for it, after the
-   * start/finish correction (`readCarProgress`). `undefined` = no reading on
-   * the last tick: dropped on any tick the car has no valid reading, and for
-   * every car on a tick the step's gate refuses, so a correction never
-   * bridges a tick that was not read. The next tick's reading is corrected
-   * against it only once it is confirmed ({@link lastProgressConfirmed});
-   * read it through `confirmedLastProgress`, never directly, to correct a
-   * reading.
-   */
-  lastProgress: (number | undefined)[];
-  /**
-   * Per car, by carIdx: whether {@link lastProgress} may be corrected
-   * against. True once a reading continued the one before it (within half a
-   * lap) and either that one was confirmed or this one was read clear of the
-   * line guard band; it then holds while each reading continues the last.
-   * False (a hole reads as false) for a car's first reading after none, for a
-   * reading that did not continue the last, and for a run of readings that
-   * began inside the band and has not left it: such a reading may have been
-   * taken while the car's lap counter and lap fraction disagree at the line,
-   * a whole lap off (two of them agree with each other when the disagreement
-   * lasts two ticks), and correcting the next reading against it would carry
-   * that lap on. Cleared wherever the last progress is.
-   */
-  lastProgressConfirmed: boolean[];
-  /**
-   * `SessionTime` of the last tick the step read every car on, or null: the
-   * step clears it on entry and writes it only once its per-car loop has
-   * completed, so it is null after a tick the gate refused, after a tick the
-   * step threw on, and before the first. Handed on as the next tick's
+   * `SessionTime` of the last tick the step traced, or null: the step clears
+   * it on entry and writes it only once it has appended every car's reading,
+   * so it is null after a tick the gate refused, after a tick with no
+   * readings (the live line-progress step threw), after a tick the step threw
+   * on, and before the first. Handed on as the next tick's
    * `previousSessionTime`, which is how a consumer knows the tick it last
-   * took is the one the step read before this one. Nothing clears it on a
+   * took is the one the step traced before this one. Nothing clears it on a
    * tick the step is not called on at all (the canonical order threw): that
    * tick is bridged like a telemetry tick that never arrived, a wider tick
    * pair the consumer bounds for itself.
    */
-  lastReadSessionTime: number | null;
+  lastTracedSessionTime: number | null;
   /**
    * Per-car crossing-time traces: a rolling ~1.15-lap history of
    * progress (`CarIdxLapCompleted + CarIdxLapDistPct`, corrected at the
@@ -355,7 +333,7 @@ export type CarProgressState = {
 
 /** No car traced (issue #1572): the initial state. */
 export function createCarProgressState(): CarProgressState {
-  return { lastProgress: [], lastProgressConfirmed: [], lastReadSessionTime: null, traces: [] };
+  return { lastTracedSessionTime: null, traces: [] };
 }
 
 /**
