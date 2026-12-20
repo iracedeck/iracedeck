@@ -515,7 +515,7 @@ There is no call when:
 - **a full-course caution was out** at any point during the stop — the caution's own [position call](#full-course-caution) on the last lap gives you your race position instead;
 - **the race has ended** for you.
 
-If you turn into the pits again before the call — to serve a drive-through straight after your stop, say — the two count as one visit, and a single call comes once you finally rejoin. Toggle the call from **Race Engineer Callouts → Position → Places lost in a pit stop**; it is on by default.
+If you turn into the pits again before he reads the order — to serve a drive-through straight after your stop, say — the two count as one visit, and a single call comes once you finally rejoin. If you turn in after he has read it, a call still waiting to be said is dropped, and the new visit gets a call of its own. Toggle the call from **Race Engineer Callouts → Position → Places lost in a pit stop**; it is on by default.
 
 ## Opponent pit entries (races)
 
