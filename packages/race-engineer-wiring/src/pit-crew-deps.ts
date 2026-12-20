@@ -177,6 +177,9 @@ export function buildPitCrewDeps(
     // Whether the player is in the pit lane (#1926), the translator's one rule
     // for it, which every position line's pit-road check asks.
     getPlayerInPitLane: () => sim.isPlayerInPitLane(),
+    // Whether the player is in its pit stall (#1742), which the pit limiter's
+    // missing-limiter speak gate asks.
+    getPlayerInPitStall: () => sim.isPlayerInPitStall(),
     // The rejoin warnings' development flag (#1113), fixed for the run.
     getTrafficRejoinAvailable: () => trafficRejoin,
   };

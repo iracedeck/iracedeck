@@ -32,6 +32,7 @@ const IMPLEMENTED_BY: { readonly [K in keyof SimRuntime]: keyof typeof translato
   isPitActionsAllowed: "isPitActionsAllowed",
   isPlayerFinalLapStarted: "isPlayerFinalLapStarted",
   isPlayerInPitLane: "getPlayerInPitLane",
+  isPlayerInPitStall: "getPlayerInPitStall",
   isRaceFinished: "isRaceFinished",
   isStandingStart: "getStandingStart",
   isUnderFullCourseCaution: "isUnderFullCourseCaution",
@@ -47,7 +48,7 @@ describe("createIracingSimRuntime", () => {
       expect(sim[name as keyof SimRuntime], name).toBe(translator[implementedBy]);
     }
 
-    expect(Object.keys(sim)).toHaveLength(26);
+    expect(Object.keys(sim)).toHaveLength(27);
   });
 
   it("pins each iRacing getter to the declared signature of the member it implements (type test)", () => {
@@ -79,6 +80,7 @@ describe("createIracingSimRuntime", () => {
     expectTypeOf(translator.isPitActionsAllowed).toEqualTypeOf<SimRuntime["isPitActionsAllowed"]>();
     expectTypeOf(translator.isPlayerFinalLapStarted).toEqualTypeOf<SimRuntime["isPlayerFinalLapStarted"]>();
     expectTypeOf(translator.getPlayerInPitLane).toEqualTypeOf<SimRuntime["isPlayerInPitLane"]>();
+    expectTypeOf(translator.getPlayerInPitStall).toEqualTypeOf<SimRuntime["isPlayerInPitStall"]>();
     expectTypeOf(translator.isRaceFinished).toEqualTypeOf<SimRuntime["isRaceFinished"]>();
     expectTypeOf(translator.getStandingStart).toEqualTypeOf<SimRuntime["isStandingStart"]>();
     expectTypeOf(translator.isUnderFullCourseCaution).toEqualTypeOf<SimRuntime["isUnderFullCourseCaution"]>();
@@ -94,5 +96,6 @@ describe("createIracingSimRuntime", () => {
     expect(sim.isDamageRepairNeeded()).toBeNull();
     expect(sim.isPlayerFinalLapStarted()).toBeNull();
     expect(sim.isPlayerInPitLane()).toBeNull();
+    expect(sim.isPlayerInPitStall()).toBeNull();
   });
 });
