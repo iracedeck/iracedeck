@@ -66,12 +66,12 @@
  * memory, and the freeze holds it across the gap on its own
  * `positionPrevScore`, a different fact that stays the freeze's. Without
  * readings (a tick the live step threw on) both read the plain sum through
- * the same core (`carProgressThisTick` in `standings.ts`).
+ * the same core (`carProgressThisTick` in `car-progress.ts`).
  */
 import { calculateRacePositions, rankRaceScores, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 
 import type { TranslatorState } from "../state.js";
-import { carProgressThisTick, type ProgressReadings } from "./standings.js";
+import { carProgressThisTick, type ProgressReadings } from "./car-progress.js";
 import { isPitLaneSurface } from "./track-surface.js";
 
 /**

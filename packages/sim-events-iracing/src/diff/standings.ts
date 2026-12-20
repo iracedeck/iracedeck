@@ -23,7 +23,7 @@
  */
 import { classPositionFromOrder, type TelemetryData } from "@iracedeck/iracing-sdk";
 
-import { plainCarProgress } from "./car-progress.js";
+import { carProgressThisTick, type ProgressReadings } from "./car-progress.js";
 import type { StartGridView } from "./start-grid.js";
 
 /**
@@ -55,45 +55,6 @@ export function standingPosition(
   isMultiClass: boolean,
 ): number {
   return isMultiClass ? classPositionFromOrder(positions, carClasses, carIdx) : (positions[carIdx] ?? 0);
-}
-
-/**
- * The live line-progress step's per-car readings for one tick (#1742,
- * decision 1): each car's race progress, `CarIdxLapCompleted +
- * CarIdxLapDistPct` corrected at the start/finish line (`readCarProgress`),
- * or `null` for a car with no reading. Indexed by carIdx; an index past the
- * end reads no reading too.
- */
-export type ProgressReadings = readonly (number | null)[];
-
-/**
- * A car's race progress this tick: the ONE way every live reader of race
- * progress takes it (#1742, decision 2) — the freeze and the ranking
- * (`race-finish.ts`), the same-lap test here, and the in-world screens of
- * opponent-pit and opponent-flags.
- *
- * With the tick's readings ({@link ProgressReadings}) it is the car's reading,
- * so every reader shares the line scale. Without them (`null` or omitted: a
- * tick the live step threw on, or a caller not yet handed them) it is the
- * plain sum through the same core with no memory (`plainCarProgress`), the
- * spec's fallback, which keeps today's scale.
- *
- * @returns The progress, or `null` when the car has no reading this tick — a
- * car out of the world (iRacing's `-1`), one before its first crossing, a
- * missing or non-finite entry — never a `0` stand-in, which could misread a
- * lapped car as on the same lap, and never a `NaN`, against which every lap
- * comparison is false
- */
-export function carProgressThisTick(
-  telemetry: TelemetryData,
-  carIdx: number,
-  readings?: ProgressReadings | null,
-): number | null {
-  if (readings === null || readings === undefined) return plainCarProgress(telemetry, carIdx);
-
-  const reading = readings[carIdx];
-
-  return typeof reading === "number" && Number.isFinite(reading) ? reading : null;
 }
 
 /**

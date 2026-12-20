@@ -221,15 +221,9 @@ import { type ILogger, silentLogger } from "@iracedeck/logger";
 
 import type { TranslatorState } from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
+import { carProgressThisTick, type ProgressReadings } from "./car-progress.js";
 import { coerceSettingNumber } from "./setting-number.js";
-import {
-  carProgressThisTick,
-  type PlayerStanding,
-  type ProgressReadings,
-  resolvePlayerStanding,
-  resolveStanding,
-  type StandingMiss,
-} from "./standings.js";
+import { type PlayerStanding, resolvePlayerStanding, resolveStanding, type StandingMiss } from "./standings.js";
 import { isPitLaneSurface } from "./track-surface.js";
 import type { EmitFn } from "./types.js";
 

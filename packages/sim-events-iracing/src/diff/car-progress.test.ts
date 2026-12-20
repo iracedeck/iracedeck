@@ -39,6 +39,7 @@ import {
   CAR_PROGRESS_LINE_MAX_TICK_STEP,
   type CarProgressMemory,
   type CarProgressPolicy,
+  carProgressThisTick,
   confirmedLastProgress,
   confirmsCarProgress,
   LIVE_CAR_PROGRESS_POLICY,
@@ -1449,5 +1450,64 @@ describe("plainCarProgress — the fallback on a tick the live step threw on (#1
     const crossing = { CarIdxLapCompleted: [7], CarIdxLapDistPct: [0.9999] } as unknown as TelemetryData;
 
     expect(plainCarProgress(crossing, 0)).toBeCloseTo(7.9999, 10);
+  });
+});
+
+/** Five cars on lap 10 (the plain sums 10.5, 10.9, 10.7, 10.4, 10.2). */
+const FIVE_CARS = {
+  CarIdxLapCompleted: [10, 10, 10, 10, 10],
+  CarIdxLapDistPct: [0.5, 0.9, 0.7, 0.4, 0.2],
+} as unknown as TelemetryData;
+
+/** A tick of nothing but the given progress arrays. */
+function fieldTick(field: { CarIdxLapCompleted?: number[]; CarIdxLapDistPct?: number[] }): TelemetryData {
+  return field as unknown as TelemetryData;
+}
+
+describe("carProgressThisTick", () => {
+  describe("without readings: the plain sum (the fallback)", () => {
+    it("is CarIdxLapCompleted + CarIdxLapDistPct", () => {
+      expect(carProgressThisTick(FIVE_CARS, 2)).toBeCloseTo(10.7);
+      expect(carProgressThisTick(FIVE_CARS, 2, null)).toBeCloseTo(10.7);
+    });
+
+    it("reads a car on its first lap at the line as 0, not as missing", () => {
+      expect(carProgressThisTick(fieldTick({ CarIdxLapCompleted: [0], CarIdxLapDistPct: [0] }), 0)).toBe(0);
+    });
+
+    it("takes a fraction a hair below zero as the line (#1742, decision 6)", () => {
+      expect(carProgressThisTick(fieldTick({ CarIdxLapCompleted: [7], CarIdxLapDistPct: [-0.00004] }), 0)).toBeCloseTo(
+        6.99996,
+      );
+    });
+
+    it.each([
+      { name: "no CarIdxLapCompleted array", field: { CarIdxLapDistPct: [0.5] } },
+      { name: "no CarIdxLapDistPct array", field: { CarIdxLapCompleted: [10] } },
+      { name: "a missing CarIdxLapCompleted entry", field: { CarIdxLapCompleted: [], CarIdxLapDistPct: [0.5] } },
+      { name: "a missing CarIdxLapDistPct entry", field: { CarIdxLapCompleted: [10], CarIdxLapDistPct: [] } },
+      { name: "a negative CarIdxLapCompleted", field: { CarIdxLapCompleted: [-1], CarIdxLapDistPct: [0.5] } },
+      { name: "the out-of-world -1 fraction", field: { CarIdxLapCompleted: [10], CarIdxLapDistPct: [-1] } },
+      { name: "a NaN CarIdxLapCompleted", field: { CarIdxLapCompleted: [NaN], CarIdxLapDistPct: [0.5] } },
+      { name: "a NaN CarIdxLapDistPct", field: { CarIdxLapCompleted: [10], CarIdxLapDistPct: [NaN] } },
+    ])("is null for $name", ({ field }) => {
+      expect(carProgressThisTick(fieldTick(field), 0)).toBeNull();
+    });
+  });
+
+  describe("with readings: the car's reading, whatever the arrays say", () => {
+    it("is the reading, not the plain sum", () => {
+      // The plain sum reads 10.7; the line step read the car at 9.7.
+      expect(carProgressThisTick(FIVE_CARS, 2, [10.5, 10.9, 9.7, 10.4, 10.2])).toBe(9.7);
+    });
+
+    it("is null for a car with no reading this tick, though its arrays look valid", () => {
+      expect(carProgressThisTick(FIVE_CARS, 2, [10.5, 10.9, null, 10.4, 10.2])).toBeNull();
+    });
+
+    it("is null for an index past the readings and for a non-finite reading", () => {
+      expect(carProgressThisTick(FIVE_CARS, 4, [10.5, 10.9])).toBeNull();
+      expect(carProgressThisTick(FIVE_CARS, 0, [NaN])).toBeNull();
+    });
   });
 });

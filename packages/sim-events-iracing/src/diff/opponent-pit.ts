@@ -78,13 +78,8 @@ import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import type { OpponentPitState } from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
 import { type CarPitPlaceTick, enteredPitLane } from "./car-pit-place.js";
-import {
-  carProgressThisTick,
-  type PlayerStanding,
-  type ProgressReadings,
-  resolvePlayerStanding,
-  resolveStanding,
-} from "./standings.js";
+import { carProgressThisTick, type ProgressReadings } from "./car-progress.js";
+import { type PlayerStanding, resolvePlayerStanding, resolveStanding } from "./standings.js";
 import type { EmitFn } from "./types.js";
 
 /** Rolling window for counting near-simultaneous eligible pit entries. */
