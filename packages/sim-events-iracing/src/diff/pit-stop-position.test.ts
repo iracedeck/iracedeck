@@ -549,6 +549,39 @@ describe("diffPitStopPosition: multi-class", () => {
   });
 });
 
+describe("diffPitStopPosition: multi-class, classes unreadable at the reading", () => {
+  const CLASSES = [10, 10, 10, 10, 20, 20, 20, 20];
+
+  it("takes no reading while the classes cannot be read: it waits for a tick that can screen them", () => {
+    const race = new Race();
+    const before = [3, 2, 6, 7, 1, 4, 5, 8];
+    const after = [4, 2, 3, 7, 1, 5, 6, 8];
+    const overrides = { CarIdxClass: CLASSES };
+
+    race.run(3, "circuit", { positions: before, isMultiClass: true }, overrides);
+    race.run(2, "pitRoad", { positions: before, isMultiClass: true }, overrides);
+    race.run(4, "stall", { positions: after, isMultiClass: true }, overrides);
+    race.run(SETTLE_TICKS, "circuit", { positions: after, isMultiClass: true }, overrides);
+    expect(race.events).toEqual([]);
+    // Due now, but no class can be read: neither published nor closed.
+    expect(race.step("circuit", { positions: after, isMultiClass: true }, { CarIdxClass: undefined })).toBe(true);
+    expect(race.events).toEqual([]);
+    expect(race.slice.open).toBe(true);
+    race.step("circuit", { positions: after, isMultiClass: true }, overrides);
+
+    expect(race.published).toEqual([
+      {
+        placesLost: 1,
+        previousPosition: 3,
+        position: 4,
+        previousClassPosition: 2,
+        classPosition: 3,
+        isMultiClass: true,
+      },
+    ]);
+  });
+});
+
 describe("diffPitStopPosition: the stall visit", () => {
   it("latches nothing on a tick with no stall visit and still holds", () => {
     const race = new Race();

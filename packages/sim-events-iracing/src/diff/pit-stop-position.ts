@@ -556,9 +556,15 @@ export function diffPitStopPosition(
     logger.debug("rejoined the circuit after a stop");
   }
 
+  // In a multi-class race the count is screened by class: with the classes
+  // unreadable it would leave out every car and publish a zero, so a reading
+  // due then waits for a tick that can screen them, as for `isMultiClass`.
+  const classesUnreadable = isMultiClass === true && typeof telemetry.CarIdxClass?.[playerCarIdx] !== "number";
+
   if (
     !invalid &&
     isMultiClass !== null &&
+    !classesUnreadable &&
     next.rejoinedAt !== null &&
     now - next.rejoinedAt >= PIT_STOP_POSITION_SETTLE_MS
   ) {
