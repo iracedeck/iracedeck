@@ -20,6 +20,7 @@ import {
   GTAG_SCRIPT_URL,
   GTAG_STUB_SCRIPT,
   readConsent,
+  RECHECK_INTERVAL_MS,
 } from "./analytics-consent.js";
 
 const NOW = new Date("2026-12-20T12:00:00.000Z");
@@ -47,6 +48,10 @@ interface Fixture {
   storage: Map<string, string>;
   location: { hostname: string; pathname: string; search: string; hash: string };
   controller: ReturnType<typeof createAnalyticsConsent>;
+  /** The page's clock; tests move it forward. */
+  clock: { now: Date };
+  /** Every `every(ms, fn)` the gate asked for. */
+  intervals: { ms: number; fn: () => void }[];
 }
 
 interface FixtureOptions {
@@ -121,11 +126,14 @@ function fixture(options: FixtureOptions = {}): Fixture {
     },
   };
 
+  const clock = { now: NOW };
+  const intervals: { ms: number; fn: () => void }[] = [];
+
   const controller = createAnalyticsConsent({
     win,
     getStorage: options.getStorage ?? (() => realStorage),
     setCookie: (value) => effects.push({ type: "cookie", value }),
-    now: () => NOW,
+    now: () => clock.now,
     location,
     replaceUrl(url) {
       effects.push({ type: "replaceUrl", url });
@@ -133,13 +141,14 @@ function fixture(options: FixtureOptions = {}): Fixture {
     },
     loadScript: (src) => effects.push({ type: "load", src }),
     reload: () => effects.push({ type: "reload" }),
+    every: (ms, fn) => intervals.push({ ms, fn }),
     banner: {
       show: (focus) => effects.push({ type: "show", focus }),
       hide: () => effects.push({ type: "hide" }),
     },
   });
 
-  return { win, effects, storage, location, controller };
+  return { win, effects, storage, location, controller, clock, intervals };
 }
 
 function stored(choice: string, at: Date | string = NOW): string {
@@ -1041,5 +1050,85 @@ describe("a choice changed behind the page (another tab, or a back/forward cache
     f.controller.recheck();
 
     expect(f.effects.slice(before)).toEqual([]);
+  });
+});
+
+describe("CodeRabbit CLI round 1", () => {
+  it("keeps a page-only Accept through a back/forward cache restore while storage still cannot keep it", () => {
+    const f = fixture({ failWrite: true });
+
+    f.controller.start();
+    f.controller.accept();
+
+    const before = f.effects.length;
+
+    f.controller.recheck();
+
+    expect(f.effects.slice(before)).toEqual([]);
+    expect(f.win[GA_DISABLE_FLAG]).toBeUndefined();
+  });
+
+  it("still turns a page-only Accept off when another tab stored a decline", () => {
+    const f = fixture({ failWrite: true });
+
+    f.controller.start();
+    f.controller.accept();
+    f.storage.set(CONSENT_STORAGE_KEY, stored("declined"));
+
+    const before = f.effects.length;
+
+    f.controller.recheck();
+
+    expect(f.effects.slice(before).at(-1)).toEqual({ type: "reload" });
+    expect(f.win[GA_DISABLE_FLAG]).toBe(true);
+  });
+
+  it("switches GA back on, without loading it twice, when Accept follows a withdrawal storage could not keep", () => {
+    const f = fixture({ stored: stored("accepted"), failWrite: true, failRemove: true });
+
+    f.controller.start();
+    f.controller.decline();
+
+    expect(f.win[GA_DISABLE_FLAG]).toBe(true);
+
+    const layerBefore = f.win.dataLayer?.length ?? 0;
+
+    f.controller.accept();
+
+    expect(f.win[GA_DISABLE_FLAG]).toBe(false);
+    expect(dataLayerCommands(f.win).slice(layerBefore)).toEqual([
+      ["consent", "update", { analytics_storage: "granted" }],
+    ]);
+    expect(loads(f)).toEqual([{ type: "load", src: GTAG_SCRIPT_URL }]);
+  });
+
+  it("checks hourly while GA runs, and stops a page left open past the choice's lifetime", () => {
+    const f = fixture({ stored: stored("accepted") });
+
+    f.controller.start();
+
+    expect(f.intervals.map(({ ms }) => ms)).toEqual([RECHECK_INTERVAL_MS]);
+
+    const before = f.effects.length;
+
+    f.intervals[0].fn();
+    expect(f.effects.slice(before)).toEqual([]);
+
+    f.clock.now = new Date(NOW.getTime() + CONSENT_LIFETIME_MS);
+    f.intervals[0].fn();
+
+    expect(f.effects.slice(before)).toEqual([
+      { type: "disable" },
+      ...cookieDeletions("iracedeck.com"),
+      { type: "reload" },
+    ]);
+  });
+
+  it("asks for no hourly check on a page that does not run GA", () => {
+    const f = fixture({ stored: stored("declined") });
+
+    f.controller.start();
+
+    expect(f.intervals).toEqual([]);
   });
 });

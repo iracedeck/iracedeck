@@ -51,6 +51,13 @@ export const CONSENT_LIFETIME_MS = CONSENT_LIFETIME_DAYS * MS_PER_DAY;
 /** `CONSENT_LIFETIME_DAYS` in seconds, the unit gtag's `cookie_expires` takes. */
 export const COOKIE_EXPIRES_SECONDS = CONSENT_LIFETIME_DAYS * 24 * 60 * 60;
 
+/**
+ * How often a page running GA reads the stored choice again, so a page left
+ * open past the choice's lifetime stops within the hour instead of running
+ * until the next navigation.
+ */
+export const RECHECK_INTERVAL_MS = 60 * 60 * 1000;
+
 /** The fragment the Analytics choice links point at; it opens the banner. It matches no heading slug. */
 export const ANALYTICS_CHOICE_HASH = "#analytics-choice";
 
@@ -118,6 +125,8 @@ export interface ConsentEnvironment {
   /** Appends an async script element with this `src`. */
   loadScript(src: string): void;
   reload(): void;
+  /** `setInterval(fn, ms)`: how a page running GA keeps checking that its Accept still stands. */
+  every(ms: number, fn: () => void): void;
   banner: BannerView;
 }
 
@@ -253,7 +262,12 @@ export interface AnalyticsConsentController {
 
 export function createAnalyticsConsent(env: ConsentEnvironment): AnalyticsConsentController {
   const { win } = env;
+  /** gtag.js and its setup have run on this page (once at most). */
   let enabled = false;
+  /** A withdrawal could not be stored, so GA was switched off in place, with no reload. */
+  let disabledInPlace = false;
+  /** The last Accept on this page could not be stored: it holds for this page only. */
+  let pageOnlyAccept = false;
 
   function deleteGaCookies(): void {
     const domain = cookieDomain(env.location.hostname);
@@ -304,6 +318,7 @@ export function createAnalyticsConsent(env: ConsentEnvironment): AnalyticsConsen
     }
 
     env.loadScript(GTAG_SCRIPT_URL);
+    env.every(RECHECK_INTERVAL_MS, () => controller.recheck());
   }
 
   /**
@@ -320,6 +335,8 @@ export function createAnalyticsConsent(env: ConsentEnvironment): AnalyticsConsen
     if (writeDecline(env.getStorage, env.now())) {
       env.reload();
     } else {
+      disabledInPlace = true;
+      pageOnlyAccept = false;
       env.banner.hide();
     }
   }
@@ -331,7 +348,7 @@ export function createAnalyticsConsent(env: ConsentEnvironment): AnalyticsConsen
     env.replaceUrl(env.location.pathname + env.location.search);
   }
 
-  return {
+  const controller: AnalyticsConsentController = {
     start() {
       const state = readConsent(env.getStorage, env.now());
 
@@ -351,8 +368,18 @@ export function createAnalyticsConsent(env: ConsentEnvironment): AnalyticsConsen
     },
 
     accept() {
-      writeConsent(env.getStorage, "accepted", env.now());
+      pageOnlyAccept = !writeConsent(env.getStorage, "accepted", env.now());
       env.banner.hide();
+
+      if (disabledInPlace) {
+        // GA is loaded but was switched off in place: switch it back on rather than load it twice.
+        disabledInPlace = false;
+        win[GA_DISABLE_FLAG] = false;
+        win.gtag?.("consent", "update", { analytics_storage: "granted" });
+
+        return;
+      }
+
       enableAnalytics();
     },
 
@@ -377,7 +404,8 @@ export function createAnalyticsConsent(env: ConsentEnvironment): AnalyticsConsen
       const accepted = state.kind === "valid" && state.choice === "accepted";
 
       if (enabled) {
-        if (accepted) return;
+        // Already off, or still allowed: an Accept stored, or one this page made that storage could not keep.
+        if (disabledInPlace || accepted || (state.kind === "none" && pageOnlyAccept)) return;
 
         // Decision 8's order, without storing: the answer is already the one in storage.
         win[GA_DISABLE_FLAG] = true;
@@ -399,6 +427,8 @@ export function createAnalyticsConsent(env: ConsentEnvironment): AnalyticsConsen
       }
     },
   };
+
+  return controller;
 }
 
 /** The banner's elements and the page hooks the view needs, injectable for tests. */
@@ -510,6 +540,9 @@ export function mountAnalyticsConsent(doc: Document, win: Window): void {
     },
     reload() {
       win.location.reload();
+    },
+    every(ms, fn) {
+      win.setInterval(fn, ms);
     },
     banner: view,
   });
