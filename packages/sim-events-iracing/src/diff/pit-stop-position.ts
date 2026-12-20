@@ -375,7 +375,15 @@ function isInCarInWorld(telemetry: TelemetryData): boolean {
   return telemetry.IsOnTrack === true && telemetry.PlayerTrackSurface !== TrkLoc.NotInWorld;
 }
 
-/** Where the car is on a tick in the car and in the world: its box by the stall visit's signature, either read alone. */
+/**
+ * Where the car is on a tick in the car and in the world: its box by the stall
+ * visit's signature, either read alone. Deliberately not the one stall reader
+ * (`isPlayerInPitStall`, #1742), which lets the flag sent false overrule the
+ * surface: this asks where the car is, and the surface reads the box first on
+ * the way in (measured 0.9–1.5 s ahead of the flag), which is the first tick
+ * back from a tow the window has to read as the box, as `pit-status.ts` reads
+ * the surface for an overshooting car.
+ */
 function placeOf(telemetry: TelemetryData): PitStopPlace {
   if (telemetry.PlayerCarInPitStall === true || telemetry.PlayerTrackSurface === TrkLoc.InPitStall) return "stall";
 
