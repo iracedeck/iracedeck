@@ -45,6 +45,7 @@ import {
   extractSectorStarts,
   getCarNumberFromSessionInfo,
   IRSDK_UNLIMITED_LAPS,
+  isPlayerInPitStall,
   isPostRace,
   isPreGreen,
   isReplayOnlySession,
@@ -944,6 +945,26 @@ export function getPlayerInPitLane(): boolean | null {
   if (!telemetry) return null;
 
   return playerInPitLane(telemetry);
+}
+
+/**
+ * Whether the player's car is in its pit stall on the latest tick:
+ * `isPlayerInPitStall` (`@iracedeck/iracing-sdk`, issue #1742) over the
+ * telemetry the translator last processed, the same tick
+ * {@link getLatestTelemetry} returns. `null` with no translator, before its
+ * first tick, and after a disconnect.
+ *
+ * The one rule for the player's stall on both sides of the sim seam: what the
+ * Race Engineer catalog reads through `SimRuntime.isPlayerInPitStall` in place
+ * of its own raw `PlayerCarInPitStall` read, the route #1702 took for
+ * {@link isPlayerFinalLapStarted} and #1926 for {@link getPlayerInPitLane}.
+ */
+export function getPlayerInPitStall(): boolean | null {
+  const telemetry = instance?.latestTelemetry ?? null;
+
+  if (!telemetry) return null;
+
+  return isPlayerInPitStall(telemetry);
 }
 
 /**

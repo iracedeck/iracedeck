@@ -65,6 +65,7 @@ import {
   getLiveRacePositions,
   getPaceLineup,
   getPlayerInPitLane,
+  getPlayerInPitStall,
   getQualifyingInvalidationSnapshot,
   getRaceFinishResult,
   getRaceStartConditions,
@@ -1763,6 +1764,36 @@ describe("sim-events-iracing translator", () => {
 
       controller.__tick(telemetry({ PlayerTrackSurface: TrkLoc.NotInWorld }));
       expect(getPlayerInPitLane()).toBe(false);
+    });
+  });
+
+  describe("getPlayerInPitStall (issue #1742)", () => {
+    it("is null with no translator, before the first tick and after a disconnect", () => {
+      expect(getPlayerInPitStall()).toBeNull();
+
+      const controller = createMockController();
+      initializeSimEventsIracing(getEventBus(), controller, createMockLogger(), { onStepError: "rethrow" });
+      expect(getPlayerInPitStall()).toBeNull();
+
+      controller.__tick(telemetry({ PlayerCarInPitStall: true }));
+      expect(getPlayerInPitStall()).toBe(true);
+
+      controller.__tick(null, false);
+      expect(getPlayerInPitStall()).toBeNull();
+    });
+
+    it("answers isPlayerInPitStall over the latest tick: the flag when sent, else the surface", () => {
+      const controller = createMockController();
+      initializeSimEventsIracing(getEventBus(), controller, createMockLogger(), { onStepError: "rethrow" });
+
+      controller.__tick(telemetry({ PlayerCarInPitStall: false, PlayerTrackSurface: TrkLoc.InPitStall }));
+      expect(getPlayerInPitStall(), "the flag sent false wins over the lagging surface").toBe(false);
+
+      controller.__tick(telemetry({ PlayerCarInPitStall: undefined, PlayerTrackSurface: TrkLoc.InPitStall }));
+      expect(getPlayerInPitStall(), "no flag: the stall surface").toBe(true);
+
+      controller.__tick(telemetry({ PlayerCarInPitStall: undefined, PlayerTrackSurface: TrkLoc.AproachingPits }));
+      expect(getPlayerInPitStall(), "no flag, any other surface").toBe(false);
     });
   });
 
