@@ -17,7 +17,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { calculateCanonicalRacePositions } from "../../race-order.js";
-import { createInitialState, createReplayProgressState } from "../../state.js";
+import { createInitialState, createLineProgressState } from "../../state.js";
 import { runUnitsDirectly } from "../../tick-steps.js";
 import {
   CAR_PROGRESS_LINE_MAX_TICK_STEP,
@@ -234,7 +234,7 @@ const FORWARD_WINDOWS = fixture.windows.map((w, i) => [w, i] as const).filter(([
  * window's index in the fixture.
  */
 function liveReadings(policy: CarProgressPolicy = LIVE_CAR_PROGRESS_POLICY): Map<number, (number | null)[][]> {
-  const slice = createReplayProgressState();
+  const slice = createLineProgressState();
 
   return new Map(
     FORWARD_WINDOWS.map(([w, i]) => [

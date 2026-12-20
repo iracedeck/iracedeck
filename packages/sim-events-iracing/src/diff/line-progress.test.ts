@@ -27,7 +27,7 @@
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { describe, expect, it } from "vitest";
 
-import { createReplayProgressState, type ReplayProgressState } from "../state.js";
+import { createLineProgressState, type LineProgressState } from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
 import { CAR_PROGRESS_LINE_MAX_SPAN_S, type CarProgressPolicy, LIVE_CAR_PROGRESS_POLICY } from "./car-progress.js";
 import { REPLAY_CAR_PROGRESS_POLICY, stepLiveProgress, stepReplayProgress } from "./line-progress.js";
@@ -50,7 +50,7 @@ function tick(sessionTime: number, cars: readonly (readonly [number, number])[])
  * car's progress after each.
  */
 function drive(
-  slice: ReplayProgressState,
+  slice: LineProgressState,
   readings: readonly (readonly [number, number] | readonly [number, number, number])[],
   start = 100,
   dt = TICK_S,
@@ -84,7 +84,7 @@ describe("stepReplayProgress — the policy", () => {
 
 describe("stepReplayProgress — crossings forwards", () => {
   it("reads the counter stepping a tick before the fraction wraps as continuous", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
     const progress = drive(slice, [...APPROACH, [7, 1.0], [7, 0.0001]]);
 
     expect(progress.at(-2)).toBeCloseTo(7.0, 10);
@@ -92,7 +92,7 @@ describe("stepReplayProgress — crossings forwards", () => {
   });
 
   it("reads the counter stepping a tick after the fraction wraps as continuous", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
     const progress = drive(slice, [...APPROACH, [6, 0.0001], [7, 0.0002]]);
 
     expect(progress.at(-2)).toBeCloseTo(7.0001, 10);
@@ -110,7 +110,7 @@ describe("stepReplayProgress — crossings backwards (a rewind)", () => {
   ];
 
   it("corrects a counter that has not yet stepped back as the fraction wraps", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
     const progress = drive(slice, [...LEAVING, [7, 0.9999], [6, 0.9998]], 100, REWIND_S);
 
     expect(progress.at(-2)).toBeCloseTo(6.9999, 10);
@@ -118,7 +118,7 @@ describe("stepReplayProgress — crossings backwards (a rewind)", () => {
   });
 
   it("corrects a counter that steps back a tick before the fraction wraps", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
     const progress = drive(slice, [...LEAVING, [6, 0.0001], [6, 0.9999]], 100, REWIND_S);
 
     expect(progress.at(-2)).toBeCloseTo(7.0001, 10);
@@ -126,7 +126,7 @@ describe("stepReplayProgress — crossings backwards (a rewind)", () => {
   });
 
   it("corrects nothing under the live forward span, which a rewind tick lies outside", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
     const forwardOnly = { ...REPLAY_CAR_PROGRESS_POLICY, span: "forward" as const };
     let time = 100;
     let last: number | null = null;
@@ -142,7 +142,7 @@ describe("stepReplayProgress — crossings backwards (a rewind)", () => {
 
 describe("stepReplayProgress — confirmation", () => {
   it("confirms a first reading inside the band by the third continuing reading at a distinct SessionTime", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
 
     drive(slice, [
       [6, 0.996],
@@ -167,7 +167,7 @@ describe("stepReplayProgress — confirmation", () => {
   });
 
   it("does not confirm a disagreeing frame the replay pauses on: a repeated SessionTime adds nothing to the run", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
 
     // A first reading inside the band, then the counter steps early: unconfirmed, not corrected.
     drive(slice, [
@@ -199,7 +199,7 @@ describe("stepReplayProgress — confirmation", () => {
   });
 
   it("does not confirm a disagreeing frame whose arrays stand still while SessionTime runs on (an in-session replay paused at its live edge)", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
 
     drive(slice, [
       [6, 0.9997],
@@ -230,7 +230,7 @@ describe("stepReplayProgress — confirmation", () => {
   });
 
   it("does not confirm two disagreeing frames stepped back and forth: a reversal restarts the run", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
     // Two consecutive frames that both read a lap high, stepped A, B, A, B.
     const A: readonly [number, number, number] = [7, 0.9998, 100];
     const B: readonly [number, number, number] = [7, 0.9999, 100 + TICK_S];
@@ -247,7 +247,7 @@ describe("stepReplayProgress — confirmation", () => {
   });
 
   it("confirms a run that rewinds steadily, its run counted backwards", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
 
     drive(
       slice,
@@ -266,7 +266,7 @@ describe("stepReplayProgress — confirmation", () => {
   });
 
   it("keeps a confirmed car corrected while the replay pauses on its disagreeing frame", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
 
     drive(slice, APPROACH);
 
@@ -291,7 +291,7 @@ describe("stepReplayProgress — resets", () => {
     ["backwards", -(CAR_PROGRESS_LINE_MAX_SPAN_S + 0.01)],
   ] as const) {
     it(`a seek ${label} past the span corrects and confirms nothing`, () => {
-      const slice = createReplayProgressState();
+      const slice = createLineProgressState();
 
       drive(slice, APPROACH);
 
@@ -306,7 +306,7 @@ describe("stepReplayProgress — resets", () => {
 
   it("a seek of exactly the span still corrects, either way", () => {
     for (const jump of [CAR_PROGRESS_LINE_MAX_SPAN_S, -CAR_PROGRESS_LINE_MAX_SPAN_S]) {
-      const slice = createReplayProgressState();
+      const slice = createLineProgressState();
 
       drive(slice, APPROACH, 100);
 
@@ -318,7 +318,7 @@ describe("stepReplayProgress — resets", () => {
   });
 
   it("a non-finite SessionTime reads every car as it stands, and leaves no previous tick", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
 
     drive(slice, APPROACH);
 
@@ -334,7 +334,7 @@ describe("stepReplayProgress — resets", () => {
   });
 
   it("a step that throws mid-loop leaves no previous tick: the next one corrects nothing", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
 
     drive(slice, APPROACH);
     expect(slice.lastReadSessionTime).not.toBeNull();
@@ -368,7 +368,7 @@ describe("stepReplayProgress — resets", () => {
         return false;
       }
     };
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
     const cars = (k: number): [number, number][] => [
       [6, 0.9995 + k * 0.0001],
       [5, 0.5 + k * 0.001],
@@ -415,7 +415,7 @@ describe("stepReplayProgress — resets", () => {
   });
 
   it("missing arrays give no readings and drop every car's memory", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
 
     drive(slice, APPROACH);
 
@@ -429,7 +429,7 @@ describe("stepReplayProgress — resets", () => {
 
 describe("stepReplayProgress — readings", () => {
   it("reads a fraction a hair below zero as the line: the plain sum, continuing the car's run", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
     const progress = drive(slice, [...APPROACH, [7, 0.0], [7, -0.00004], [7, 0.0001]]);
 
     expect(progress.at(-2)).toBeCloseTo(6.99996, 10);
@@ -438,7 +438,7 @@ describe("stepReplayProgress — readings", () => {
   });
 
   it("reads -1 (not in the world) as no reading and drops the car's memory", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
 
     drive(slice, APPROACH);
 
@@ -451,7 +451,7 @@ describe("stepReplayProgress — readings", () => {
   });
 
   it("sizes the readings to the shorter array and forgets cars past it", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
 
     stepReplayProgress(
       slice,
@@ -475,7 +475,7 @@ describe("stepReplayProgress — readings", () => {
   });
 
   it("reads every car independently", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
 
     APPROACH.forEach(([lc, dp], k) => {
       stepReplayProgress(
@@ -516,7 +516,7 @@ function liveTick(
  * returns the car's reading after each.
  */
 function driveLive(
-  slice: ReplayProgressState,
+  slice: LineProgressState,
   readings: readonly (readonly [number, number])[],
   options: { start?: number; surface?: number; policy?: CarProgressPolicy } = {},
 ): (number | null)[] {
@@ -562,7 +562,7 @@ describe("stepLiveProgress — confirmation by a run", () => {
   ];
 
   it("confirms a first reading inside the band after confirmRun continuing readings and corrects the crossing after it", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
     const readings = driveLive(slice, BAND_RUN_THEN_CROSSING);
 
     expect(readings.at(-2)).toBeCloseTo(6.9998, 10);
@@ -571,7 +571,7 @@ describe("stepLiveProgress — confirmation by a run", () => {
   });
 
   it("leaves the crossing uncorrected under confirmRun 0 (the positive control)", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
     const readings = driveLive(slice, BAND_RUN_THEN_CROSSING, {
       policy: { ...LIVE_CAR_PROGRESS_POLICY, confirmRun: 0 },
     });
@@ -588,14 +588,14 @@ describe("stepLiveProgress — confirmation by a run", () => {
       [7, 0.9998],
     ];
     const under = (confirmRun: number): number | null =>
-      driveLive(createReplayProgressState(), shortRun, { policy: { ...LIVE_CAR_PROGRESS_POLICY, confirmRun } }).at(-1)!;
+      driveLive(createLineProgressState(), shortRun, { policy: { ...LIVE_CAR_PROGRESS_POLICY, confirmRun } }).at(-1)!;
 
     expect(under(2)).toBeCloseTo(6.9998, 10);
     expect(under(3)).toBeCloseTo(7.9998, 10);
   });
 
   it("does not correct across a tick dated before the last read: live telemetry never rewinds", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
 
     driveLive(slice, BAND_RUN_THEN_CROSSING.slice(0, 4));
 
@@ -609,7 +609,7 @@ describe("stepLiveProgress — confirmation by a run", () => {
 
 describe("stepLiveProgress — readings", () => {
   it("reads a fraction a hair below zero as the line, continuing the car's readings", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
     const readings = driveLive(slice, [...APPROACH, [7, 0.0], [7, -0.00004], [7, 0.0001]]);
 
     expect(readings.at(-2)).toBeCloseTo(6.99996, 10);
@@ -618,7 +618,7 @@ describe("stepLiveProgress — readings", () => {
   });
 
   it("reads -1 (not in the world) as no reading and drops the car's memory", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
 
     driveLive(slice, APPROACH, { surface: TrkLoc.OnTrack });
 
@@ -649,7 +649,7 @@ describe("stepLiveProgress — a car before its first crossing (#1742, decision 
   const FIRST = 3;
 
   it("gives no reading before the crossing and continuous readings after it", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
     const readings = driveLive(slice, FIRST_CROSSING, { surface: TrkLoc.OnTrack });
 
     expect(readings.slice(0, FIRST + 1)).toEqual([null, null, null, null]);
@@ -664,7 +664,7 @@ describe("stepLiveProgress — a car before its first crossing (#1742, decision 
   });
 
   it("keeps the memory, flagged, while the counter is -1", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
 
     driveLive(slice, FIRST_CROSSING.slice(0, FIRST + 1), { surface: TrkLoc.OnTrack });
 
@@ -674,7 +674,7 @@ describe("stepLiveProgress — a car before its first crossing (#1742, decision 
   });
 
   it("corrects a counter that lags the wrap: its reading stays null until the counter steps", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
     const readings = driveLive(slice, [...FIRST_CROSSING.slice(0, FIRST + 1), [-1, 0.0001], [0, 0.0003]], {
       surface: TrkLoc.OnTrack,
     });
@@ -696,7 +696,7 @@ describe("stepLiveProgress — a car before its first crossing (#1742, decision 
     ["no surface array", [[-1, 0.9997]], undefined],
   ] as const) {
     it(`keeps no memory for a counter of -1 with ${label}, so the crossing after it is not corrected`, () => {
-      const slice = createReplayProgressState();
+      const slice = createLineProgressState();
 
       // Confirmed in the world first, then the tick under test, then the counter leading at the line.
       driveLive(slice, FIRST_CROSSING.slice(0, FIRST + 1), { surface: TrkLoc.OnTrack });
@@ -715,7 +715,7 @@ describe("stepLiveProgress — a car before its first crossing (#1742, decision 
   }
 
   it("on a replay too: the replay step keeps the same memory through the shared loop", () => {
-    const slice = createReplayProgressState();
+    const slice = createLineProgressState();
     const readings = FIRST_CROSSING.map(
       ([lc, dp], k) => stepReplayProgress(slice, liveTick(100 + k * TICK_S, [[lc, dp]], [TrkLoc.OnTrack]))![0]!,
     );

@@ -33,7 +33,7 @@
  */
 import { readLapFraction, type TelemetryData } from "@iracedeck/iracing-sdk";
 
-import type { ReplayProgressState } from "../state.js";
+import type { LineProgressState } from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
 import {
   type CarProgressPolicy,
@@ -112,7 +112,7 @@ const noEmit = (): void => {};
  * reading.
  */
 export function readLineProgress(
-  slice: ReplayProgressState,
+  slice: LineProgressState,
   telemetry: TelemetryData,
   policy: CarProgressPolicy,
   runUnit: UnitRunner,
@@ -189,7 +189,7 @@ export function readLineProgress(
  * slice. The translator runs it on every tick its replay guard swallows.
  */
 export function stepReplayProgress(
-  slice: ReplayProgressState,
+  slice: LineProgressState,
   telemetry: TelemetryData,
   /** The translator hands `steps.runUnit`; the default catches nothing, so these tests stay loud. */
   runUnit: UnitRunner = runUnitsDirectly,
@@ -207,12 +207,11 @@ export function stepReplayProgress(
  * under `LIVE_CAR_PROGRESS_POLICY`), against the live slice (#1742,
  * decision 1). It has no gate but the data: it reads in every session and
  * phase, so its memory runs on through ticks the trace step's gate refuses.
- * The slice has the replay slice's shape (`ReplayProgressState`, to become the
- * shared line-progress memory type); the two are separate slices, each wiped
- * by its own owner.
+ * The slice has the replay slice's shape (`LineProgressState`); the two are
+ * separate slices, so neither step's memory ever reads the other's frames.
  */
 export function stepLiveProgress(
-  slice: ReplayProgressState,
+  slice: LineProgressState,
   telemetry: TelemetryData,
   /** The translator hands `steps.runUnit`; the default catches nothing, so these tests stay loud. */
   runUnit: UnitRunner = runUnitsDirectly,

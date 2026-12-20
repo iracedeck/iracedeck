@@ -50,6 +50,7 @@ import {
  * "Pit-cycle gains (issue #943)" (`pitCycle`),
  * "Track length (issue #574)" (`trackLength`),
  * "Replay progress (issue #1682)" (`replayProgress`),
+ * "Live progress (issue #1742)" (`liveProgress`),
  * "Sector times (issue #1572)" (`sectorTimes`),
  * "Approaching traffic (issue #1113)" (`trafficArrival`),
  * "Fastest lap of the race (issue #1571)" (`fastestLap`),
@@ -385,6 +386,7 @@ const SLICE_KEYS = [
   "pitCycle",
   "trackLength",
   "replayProgress",
+  "liveProgress",
   "sectorTimes",
 ];
 
