@@ -48,10 +48,30 @@
  * {@link TranslatorState.positionFrozen}, or was released from it this tick
  * (#697). The class screen and the crossing test on held cars are #1758's.
  * Celebrations are reserved for genuine on-track passes of active cars.
+ *
+ * **The score is the line reading (issue #1742, decision 4).** At the
+ * start/finish line `CarIdxLapCompleted` can step a tick before or after
+ * `CarIdxLapDistPct` wraps, so the plain `lc + dp` is a whole lap off for that
+ * tick (6.9999 → 7.9999 → 7.0001). Read raw, that one-tick disagreement is a
+ * jump past {@link TELEPORT_THRESHOLD}: the car froze for two ticks and was
+ * released into `positionJustReleased`, and the retirement latch then took a
+ * pass from the overtake diff. A disagreement at the line is none of the
+ * things the freeze exists to catch, so the freeze and the ranking read the
+ * tick's line readings (`readCarProgress`, handed in by the live
+ * line-progress step), where such a crossing is the continuous step it is. A
+ * tow, a reset to the pits and a hop across the line stay discontinuities:
+ * `readCarProgress` corrects only a one-lap disagreement within one tick's
+ * travel of the line and leaves everything else as the plain sum, so the
+ * freeze catches them as before. A car leaving the world loses its line
+ * memory, and the freeze holds it across the gap on its own
+ * `positionPrevScore`, a different fact that stays the freeze's. Without
+ * readings (a tick the live step threw on) both read the plain sum through
+ * the same core (`carProgressThisTick` in `standings.ts`).
  */
 import { calculateRacePositions, rankRaceScores, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 
 import type { TranslatorState } from "../state.js";
+import { carProgressThisTick, type ProgressReadings } from "./standings.js";
 import { isPitLaneSurface } from "./track-surface.js";
 
 /**
@@ -61,9 +81,34 @@ import { isPitLaneSurface } from "./track-surface.js";
  * 0.05 lap is ~150× max continuous motion — well below any plausible teleport
  * (a tow to the pit stall typically jumps the dp by several tenths). Also
  * comfortably above the score-jump on a natural S/F crossing (`(N+1) + 0.001`
- * vs `N + 0.999` → delta ≈ 0.002).
+ * vs `N + 0.999` → delta ≈ 0.002) — and the score is the line reading, so a
+ * crossing on which the two arrays disagree for a tick is that same small
+ * step, not a whole lap (see the module header).
  */
 export const TELEPORT_THRESHOLD = 0.05;
+
+/**
+ * Whether a car is in the world this tick, and its score when it is (issue
+ * #1742, decision 4): it has a race-progress reading this tick
+ * ({@link carProgressThisTick}) AND its `CarIdxTrackSurface` is not
+ * `NotInWorld`. The surface test stays beside the reading: a car whose
+ * surface reads `NotInWorld` while its arrays still hold valid-looking values
+ * is out of the world, held at its anchor rather than ranked on a stale
+ * reading. A missing surface array is no evidence either way and keeps the
+ * reading.
+ *
+ * @returns The score, or `null` when the car is not in the world
+ */
+function inWorldScore(
+  telemetry: TelemetryData,
+  trackSurface: readonly number[] | undefined,
+  carIdx: number,
+  readings: ProgressReadings | null | undefined,
+): number | null {
+  if (trackSurface?.[carIdx] === TrkLoc.NotInWorld) return null;
+
+  return carProgressThisTick(telemetry, carIdx, readings);
+}
 
 /**
  * Update the self-managed running order from this tick's telemetry. Call once
@@ -94,11 +139,21 @@ export const TELEPORT_THRESHOLD = 0.05;
  * Cars never seen in-world (no anchor) are seeded on their first in-world tick
  * and stay unfrozen from there.
  *
+ * A car's score is its line reading this tick ({@link inWorldScore}; the
+ * module header says why), so a crossing on which the two arrays disagree is
+ * neither frozen nor released.
+ *
  * The only in-place writer of `positionLastKnownScores` / `positionFrozen`:
  * any other must clear `canonicalOrderMemo` (its invariant, `translator.ts`,
  * #711).
+ *
+ * @param readings - The live line-progress step's readings for THIS telemetry (`null` or omitted = none: every car is read as the plain sum, `plainCarProgress`). The caller pairs them with their telemetry; this function trusts the pairing
  */
-export function updatePositionTracking(state: TranslatorState, telemetry: TelemetryData): void {
+export function updatePositionTracking(
+  state: TranslatorState,
+  telemetry: TelemetryData,
+  readings?: ProgressReadings | null,
+): void {
   const lc = telemetry.CarIdxLapCompleted;
   const dp = telemetry.CarIdxLapDistPct;
 
@@ -113,9 +168,9 @@ export function updatePositionTracking(state: TranslatorState, telemetry: Teleme
   state.positionJustReleased.clear();
 
   for (let i = 0; i < length; i++) {
-    const inWorld = lc[i] >= 0 && dp[i] >= 0 && ts?.[i] !== TrkLoc.NotInWorld;
+    const score = inWorldScore(telemetry, ts, i, readings);
 
-    if (!inWorld) {
+    if (score === null) {
       // Out of the world (mid-tow teleport / disconnect). Hold the car at its
       // last known racing position if we'd ever seen it. The previous-tick score
       // is deliberately left as-is, so the first in-world tick after the gap is
@@ -125,7 +180,6 @@ export function updatePositionTracking(state: TranslatorState, telemetry: Teleme
       continue;
     }
 
-    const score = lc[i] + dp[i];
     const prev = state.positionPrevScore[i];
 
     state.positionPrevScore[i] = score;
@@ -213,26 +267,35 @@ export function heldBeforeLeavingWorld(
  * Race positions with the self-managed corrections applied (issue #603). For
  * each car, rank by its effective score:
  *   - frozen → `positionLastKnownScores[i]` (last on-track point),
- *   - active → live `lc + dp`,
- *   - never seen (no anchor and currently `NotInWorld`) → omitted.
+ *   - active → its line reading this tick ({@link inWorldScore}: a reading
+ *     and a surface other than `NotInWorld`),
+ *   - never seen (no anchor and not in the world) → omitted.
  *
  * Returns the same shape as `calculateRacePositions` (1-based rank indexed by
  * carIdx; `0` for omitted cars), ranked by the same `rankRaceScores` so the
  * only difference is the per-car effective score.
+ *
+ * @param readings - The live line-progress step's readings for THIS telemetry (`null` or omitted = none, and the plain sum; see {@link updatePositionTracking})
  */
-export function calculateFrozenRacePositions(state: TranslatorState, telemetry: TelemetryData): number[] {
-  // Fast path: nothing frozen and no anchors out of sync — the raw and managed
-  // orders are identical. (Cheap check; the only way we'd be in sync is if
-  // every active car's score equals its anchor, which is true on every tick
-  // where no blip / teleport happened.)
-  if (state.positionFrozen.size === 0 && state.positionLastKnownScores.length === 0) {
-    return calculateRacePositions(telemetry);
-  }
+export function calculateFrozenRacePositions(
+  state: TranslatorState,
+  telemetry: TelemetryData,
+  readings?: ProgressReadings | null,
+): number[] {
+  // Fast path: no anchors at all (the tracking has not yet seen a car in the
+  // world), so nothing is frozen and the managed order is the raw one: the readings ranked as they
+  // stand, or, with none, `calculateRacePositions` — the plain sums, ranked by
+  // the same `rankRaceScores`. Neither applies the surface test, as the raw
+  // order never did.
+  const rawOrder = (): number[] =>
+    readings === null || readings === undefined ? calculateRacePositions(telemetry) : rankRaceScores(readings);
+
+  if (state.positionFrozen.size === 0 && state.positionLastKnownScores.length === 0) return rawOrder();
 
   const lc = telemetry.CarIdxLapCompleted;
   const dp = telemetry.CarIdxLapDistPct;
 
-  if (!Array.isArray(lc) || !Array.isArray(dp)) return calculateRacePositions(telemetry);
+  if (!Array.isArray(lc) || !Array.isArray(dp)) return rawOrder();
 
   const ts = telemetry.CarIdxTrackSurface as number[] | undefined;
   const length = Math.min(lc.length, dp.length);
@@ -252,9 +315,7 @@ export function calculateFrozenRacePositions(state: TranslatorState, telemetry: 
     // Not frozen — use live, but only if the car is actually in the world. A
     // car not in the world that's also not frozen (i.e. we've never seen it)
     // is omitted.
-    if (lc[i] >= 0 && dp[i] >= 0 && ts?.[i] !== TrkLoc.NotInWorld) {
-      scores[i] = lc[i] + dp[i];
-    }
+    scores[i] = inWorldScore(telemetry, ts, i, readings);
   }
 
   // The one sort every race order shares (issue #1682).
