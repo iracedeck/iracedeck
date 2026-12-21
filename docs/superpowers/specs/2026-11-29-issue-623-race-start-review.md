@@ -64,7 +64,7 @@ The edges the issue lists as skips fall out of that without a rule each:
 - **Joined late, or a plugin started after the green**: no grid tick was seen, so the view is `null` and the diff never arms.
 - **Pit-lane start**: the player sat in the pit lane on the last grid tick, so they are not a starter.
 - **In the garage at the green**: not in the world, so not a starter. **Spectating a teammate's stint**: not in the car on the green tick.
-- **No qualifying grid at all** (an AI race without one, a heat race, decision 9): the order source was never `"grid"`, so the view is `null`.
+- **No start grid at all** (session data without `QualifyResultsInfo`, or a heat race, decision 9): the order source was never `"grid"`, so the view is `null`. An offline race with no qualifying session is not such a case: iRacing still lists the whole field's grid in `QualifyResultsInfo`.
 
 ### 2. The trigger is distance driven since the green, not the lap counter
 
