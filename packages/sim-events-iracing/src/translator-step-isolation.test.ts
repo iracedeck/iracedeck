@@ -820,7 +820,7 @@ describe("decision 3: a value that throws takes its last value this session", ()
   it("hands diffPitStopPosition the tick's stall visit, and null when updateStallVisit threw (#1756)", () => {
     start();
     runTick();
-    expect(argsOf("diffPitStopPosition")?.[2]).toEqual({ driveIn: false, departed: false, placedFromCircuit: false });
+    expect(argsOf("diffPitStopPosition")?.[2]).toEqual({ driveIn: false, departed: false, arrival: null });
 
     harness.control.throwing.set("updateStallVisit", TRANSLATOR_ID);
     runTick();

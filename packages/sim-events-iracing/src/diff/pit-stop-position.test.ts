@@ -599,6 +599,43 @@ describe("diffPitStopPosition: a visit that never counts", () => {
     expect(race.events).toEqual([]);
   });
 
+  it("never opens on one circuit reading from inside the box, for a car that did not pit", () => {
+    const race = new Race();
+
+    // A pit-lane start: in the box, past the green, with no window.
+    race.run(3, "stall");
+    race.step("circuit");
+    race.run(3, "stall");
+    expect(race.slice.open).toBe(false);
+    driveOutAndSettle(race, 7);
+
+    expect(race.events).toEqual([]);
+  });
+
+  it("closes on a tow the diff missed even when the car then rolled into the lane and back", () => {
+    const race = new Race();
+
+    race.run(3, "circuit");
+    race.missed(2, "notInWorld");
+    race.missed(2, "stall");
+    race.missed(1, "pitRoad");
+    race.run(4, "stall");
+    driveOutAndSettle(race, 7);
+
+    expect(race.events).toEqual([]);
+  });
+
+  it("closes on a one-tick tow whose landing tick cannot read the surface", () => {
+    const race = new Race();
+
+    driveStopToBlendLine(race, 8);
+    race.step("stall", {}, { PlayerTrackSurface: undefined });
+    race.run(4, "stall");
+    driveOutAndSettle(race, 7);
+
+    expect(race.events).toEqual([]);
+  });
+
   it("closes on a tow whose ticks out of the world the diff missed", () => {
     const race = new Race();
 

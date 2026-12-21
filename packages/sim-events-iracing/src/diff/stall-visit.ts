@@ -16,12 +16,12 @@
  * reading for them — and share only this module's definition of driving on the
  * circuit, `isDrivingOnCircuit`.
  *
- * The pit-stop position diff (#1756) asks a second question: was the car put in
- * its box straight from the circuit, a tow or a reset, or did it come down the
- * pit lane? It cannot answer that itself, since it can miss the drive down the
- * lane (a run of `Invalid` session states, an order that threw), while this
- * step runs on every live tick: {@link StallVisit.placedFromCircuit}. It is
- * not `!driveIn`: that also reads false while the stall flag lags the box
+ * The pit-stop position diff (#1756) asks a second question: when the car was
+ * last on the circuit, did it come down the pit lane from there, or was it put
+ * in its box, a tow or a reset? It cannot answer that itself, since it can miss
+ * the drive down the lane (a run of `Invalid` session states, an order that
+ * threw), while this step runs on every live tick: {@link StallVisit.arrival}.
+ * It is not `driveIn`: that also reads false while the stall flag lags the box
  * surface, about half a second of every stop, and for a reset from the pit
  * lane, which is still that visit.
  *
@@ -36,14 +36,16 @@
  *   3. `pitStall.entered` — latches whether this stall visit is a drive-in.
  *   4. `pitStall.departed` — the visit's last tick; the latch is released
  *      behind the answer of that tick.
- *   5. `stallVisitPlace` and `stallVisitPlacedFromCircuit` — where the car was
- *      when last seen in the world, and whether that was the circuit when it
- *      turned up in its box. Off the car's own place, not the pit edges.
+ *   5. `stallVisitPlace` and `stallVisitArrival` — where the car was when last
+ *      seen in the world, and how it got from the circuit to the pits. Decided
+ *      on the first tick in the pits after the circuit and kept until the next
+ *      one, whatever the car does between its box and the lane. Off the car's
+ *      own place, not the pit edges.
  */
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 
-import type { TranslatorState } from "../state.js";
-import { playerInPitLane } from "./track-surface.js";
+import type { StallArrival, TranslatorState } from "../state.js";
+import { isRacingSurface, playerInPitLane } from "./track-surface.js";
 import type { PendingEvent } from "./types.js";
 
 /** What one tick's stall visit is — the answer `updateStallVisit` hands its consumers. */
@@ -57,13 +59,11 @@ export type StallVisit = {
   /** The car left its box on this tick (`pitStall.departed`) — the last tick of the visit. */
   departed: boolean;
   /**
-   * The car is in its box and was put there from the circuit: a tow or a
-   * reset, with or without ticks out of the world on the way. False for a car
-   * that came down the pit lane, for a reset from the pit lane or the box, and
-   * for one circuit reading in the middle of a visit, from which the car is
-   * back in its box on the next tick: it never left it.
+   * How the car in its box got from the circuit to the pits
+   * ({@link StallArrival}); `null` out of the box, and when it was not seen on
+   * the circuit since the session, a connection or a replay stretch began.
    */
-  placedFromCircuit: boolean;
+  arrival: StallArrival | null;
 };
 
 function has(pending: ReadonlyArray<PendingEvent>, event: PendingEvent["event"]): boolean {
@@ -134,22 +134,25 @@ export function updateStallVisit(
   // 5. Out of the car or out of the world claims nothing: the car is judged by
   //    where it was before. A circuit reading straight out of the box is only
   //    excused on the very next tick, so ticks away after it make it the circuit.
-  if (isOnTrack && surface !== TrkLoc.NotInWorld) {
-    if (inPitStall || surface === TrkLoc.InPitStall) {
-      if (state.stallVisitPlace === "circuit") state.stallVisitPlacedFromCircuit = true;
-      else if (state.stallVisitPlace === "pitLane") state.stallVisitPlacedFromCircuit = false;
+  //    A tick whose surface could not be read claims the circuit no more than it
+  //    claims a place out of the world, but either pit read still counts.
+  const place = state.stallVisitPlace;
 
-      state.stallVisitPlace = "stall";
-    } else if (playerInPitLane(telemetry)) {
-      state.stallVisitPlace = "pitLane";
-    } else {
-      state.stallVisitPlace = state.stallVisitPlace === "stall" ? "circuitFromStall" : "circuit";
-    }
-  } else if (state.stallVisitPlace === "circuitFromStall") {
-    state.stallVisitPlace = "circuit";
+  if (!isOnTrack || telemetry.PlayerTrackSurface === TrkLoc.NotInWorld) {
+    if (place === "circuit" || place === "circuitFromStall") state.stallVisitPlace = "awayFromCircuit";
+  } else if (inPitStall || surface === TrkLoc.InPitStall) {
+    if (place === "circuit" || place === "awayFromCircuit") state.stallVisitArrival = "placed";
+    else if (place === "circuitFromStall") state.stallVisitArrival = "neverLeft";
+
+    state.stallVisitPlace = "stall";
+  } else if (playerInPitLane(telemetry)) {
+    if (place === "circuit" || place === "circuitFromStall") state.stallVisitArrival = "driven";
+    else if (place === "awayFromCircuit") state.stallVisitArrival = "placed";
+
+    state.stallVisitPlace = "pitLane";
+  } else if (isRacingSurface(telemetry.PlayerTrackSurface)) {
+    state.stallVisitPlace = place === "stall" ? "circuitFromStall" : "circuit";
   }
 
-  const placedFromCircuit = state.stallVisitPlacedFromCircuit && state.stallVisitPlace === "stall";
-
-  return { driveIn, departed, placedFromCircuit };
+  return { driveIn, departed, arrival: state.stallVisitPlace === "stall" ? state.stallVisitArrival : null };
 }

@@ -8,8 +8,8 @@
  *   - a visit that ends with no departure edge stops answering `driveIn`
  *   - the departure tick releases the latch (why the rule runs once per tick)
  *   - the same answers through the real `diffPitLane` edges
- *   - `placedFromCircuit`: a box reached from the circuit and not down the
- *     pit lane, off the car's place alone (#1756)
+ *   - `arrival`: how the car got from the circuit to the pits, off the car's
+ *     place alone (#1756)
  *
  *   - what counts as driving on the circuit (`isDrivingOnCircuit`)
  *
@@ -49,13 +49,13 @@ const PIT_ENTERED: PendingEvent = { event: "pitLane.entered", data: {} };
 const STALL_ENTERED: PendingEvent = { event: "pitStall.entered", data: {} };
 const STALL_DEPARTED: PendingEvent = { event: "pitStall.departed", data: {} };
 
-const NOT_A_VISIT: StallVisit = { driveIn: false, departed: false, placedFromCircuit: false };
-const DRIVE_IN: StallVisit = { driveIn: true, departed: false, placedFromCircuit: false };
-const DRIVE_IN_DEPARTING: StallVisit = { driveIn: true, departed: true, placedFromCircuit: false };
-const PLACED_DEPARTING: StallVisit = { driveIn: false, departed: true, placedFromCircuit: false };
+const NOT_A_VISIT: StallVisit = { driveIn: false, departed: false, arrival: null };
+const DRIVE_IN: StallVisit = { driveIn: true, departed: false, arrival: "driven" };
+const DRIVE_IN_DEPARTING: StallVisit = { driveIn: true, departed: true, arrival: "driven" };
+const PLACED_DEPARTING: StallVisit = { driveIn: false, departed: true, arrival: null };
 /** Both answers for a car a tow or a reset put in its box from the circuit (#1756). */
-const TOWED: StallVisit = { driveIn: false, departed: false, placedFromCircuit: true };
-const TOWED_DEPARTING: StallVisit = { driveIn: false, departed: true, placedFromCircuit: true };
+const TOWED: StallVisit = { driveIn: false, departed: false, arrival: "placed" };
+const TOWED_DEPARTING: StallVisit = { driveIn: false, departed: true, arrival: "placed" };
 
 const step = (state: TranslatorState, t: TelemetryData, pending: PendingEvent[] = []): StallVisit =>
   updateStallVisit(state, t, pending);
@@ -131,7 +131,7 @@ describe("updateStallVisit — a visit the car drove into", () => {
 
     expect(step(state, leavingStall(), [STALL_DEPARTED])).toEqual(DRIVE_IN_DEPARTING);
     expect(state.stallVisitDriveIn).toBe(false);
-    expect(step(state, leavingStall(), [STALL_DEPARTED])).toEqual(PLACED_DEPARTING);
+    expect(step(state, leavingStall(), [STALL_DEPARTED])).toEqual({ ...DRIVE_IN_DEPARTING, driveIn: false });
   });
 
   it("is a drive-in again when the stall flag flickers off and on mid-visit", () => {
@@ -250,25 +250,25 @@ describe("updateStallVisit — a visit that ends with no departure edge", () => 
   });
 });
 
-describe("updateStallVisit — placedFromCircuit (issue #1756)", () => {
+describe("updateStallVisit — arrival (issue #1756)", () => {
   const approach = (): TelemetryData => onCircuit({ PlayerTrackSurface: TrkLoc.AproachingPits });
   const outOfWorld = (): TelemetryData => telemetry({ PlayerTrackSurface: TrkLoc.NotInWorld });
 
-  /** The answer of each tick, with no pit edges: the question is read off the car's place alone. */
-  const placed = (ticks: ReadonlyArray<TelemetryData>): boolean[] => {
+  /** The arrival of each tick, with no pit edges: it is read off the car's place alone. */
+  const arrivals = (ticks: ReadonlyArray<TelemetryData>): Array<StallVisit["arrival"]> => {
     const state = createInitialState();
 
-    return ticks.map((t) => step(state, t).placedFromCircuit);
+    return ticks.map((t) => step(state, t).arrival);
   };
 
-  it("is true through a visit that began on the tick after the circuit, and false once the car leaves", () => {
-    expect(placed([onCircuit(), inStall(), inStall(), leavingStall(), onPitRoad(), onCircuit()])).toEqual([
-      false,
-      true,
-      true,
-      true,
-      false,
-      false,
+  it("is placed through a visit that began on the tick after the circuit, and null once the car leaves its box", () => {
+    expect(arrivals([onCircuit(), inStall(), inStall(), leavingStall(), onPitRoad(), onCircuit()])).toEqual([
+      null,
+      "placed",
+      "placed",
+      "placed",
+      null,
+      null,
     ]);
   });
 
@@ -276,46 +276,59 @@ describe("updateStallVisit — placedFromCircuit (issue #1756)", () => {
     { label: "the surface first", first: { PlayerCarInPitStall: false } },
     { label: "the stall flag before pit road", first: { OnPitRoad: false } },
     { label: "the stall flag alone", first: { OnPitRoad: false, PlayerTrackSurface: TrkLoc.OnTrack } },
-  ])("is true whichever read of the box comes first ($label)", ({ first }) => {
-    expect(placed([onCircuit(), inStall(first), inStall()])).toEqual([false, true, true]);
+    { label: "the surface missing", first: { PlayerTrackSurface: undefined } },
+  ])("is placed whichever read of the box comes first ($label)", ({ first }) => {
+    expect(arrivals([onCircuit(), inStall(first), inStall()])).toEqual([null, "placed", "placed"]);
   });
 
   it.each([
     { label: "out of the world", away: outOfWorld },
     { label: "out of the car", away: inGarage },
-  ])("is true after ticks $label from the circuit", ({ away }) => {
-    expect(placed([onCircuit(), away(), away(), inStall()])).toEqual([false, false, false, true]);
+  ])("is placed after ticks $label from the circuit", ({ away }) => {
+    expect(arrivals([onCircuit(), away(), away(), inStall()]).at(-1)).toBe("placed");
+    // Landing with the pit road read a tick before the box.
+    expect(arrivals([onCircuit(), away(), onPitRoad(), inStall()]).at(-1)).toBe("placed");
+  });
+
+  it("stays placed when the car then rolls into the lane and back", () => {
+    expect(arrivals([onCircuit(), inStall(), onPitRoad(), inStall()]).at(-1)).toBe("placed");
   });
 
   it.each([
     { label: "one tick in the approach lane", lane: approach },
     { label: "one tick on pit road", lane: onPitRoad },
-  ])("is false after $label, from the box surface on, before the stall flag is up", ({ lane }) => {
-    expect(placed([onCircuit(), lane(), inStall({ PlayerCarInPitStall: false }), inStall()])).toEqual([
-      false,
-      false,
-      false,
-      false,
+  ])("is driven after $label, from the box surface on, before the stall flag is up", ({ lane }) => {
+    expect(arrivals([onCircuit(), lane(), inStall({ PlayerCarInPitStall: false }), inStall()])).toEqual([
+      null,
+      null,
+      "driven",
+      "driven",
     ]);
   });
 
-  it("is false for a reset from the pit lane or the box, which puts the car back in its box", () => {
-    expect(placed([onCircuit(), onPitRoad(), outOfWorld(), inStall()])).toEqual([false, false, false, false]);
-    expect(placed([onCircuit(), onPitRoad(), inStall(), inGarage(), inStall()]).at(-1)).toBe(false);
+  it("stays driven through a reset from the pit lane or the box, which puts the car back in its box", () => {
+    expect(arrivals([onCircuit(), onPitRoad(), outOfWorld(), inStall()]).at(-1)).toBe("driven");
+    expect(arrivals([onCircuit(), onPitRoad(), inStall(), inGarage(), inStall()]).at(-1)).toBe("driven");
   });
 
-  it("is false for one circuit reading straight out of the box and back, and true after two", () => {
+  it("is neverLeft after one circuit reading straight out of the box and back, and placed after two", () => {
     const visit = [onCircuit(), onPitRoad(), inStall()];
 
-    expect(placed([...visit, onCircuit(), inStall()]).at(-1)).toBe(false);
-    expect(placed([...visit, inGarage(), onCircuit(), inStall()]).at(-1)).toBe(false);
-    expect(placed([...visit, onCircuit(), onCircuit(), inStall()]).at(-1)).toBe(true);
-    expect(placed([...visit, onCircuit(), outOfWorld(), inStall()]).at(-1)).toBe(true);
+    expect(arrivals([...visit, onCircuit(), inStall()]).at(-1)).toBe("neverLeft");
+    expect(arrivals([...visit, inGarage(), onCircuit(), inStall()]).at(-1)).toBe("neverLeft");
+    expect(arrivals([...visit, onCircuit(), onCircuit(), inStall()]).at(-1)).toBe("placed");
+    expect(arrivals([...visit, onCircuit(), outOfWorld(), inStall()]).at(-1)).toBe("placed");
   });
 
-  it("is false when the car is first seen in its box, and on a tick with the fields missing", () => {
-    expect(placed([inStall(), inStall()])).toEqual([false, false]);
-    expect(placed([onCircuit(), {} as TelemetryData])).toEqual([false, false]);
+  it("reads no circuit into a tick whose surface is missing: the car is still in its box", () => {
+    const unread = (): TelemetryData => onCircuit({ PlayerTrackSurface: undefined });
+
+    expect(arrivals([onCircuit(), onPitRoad(), inStall(), unread(), unread(), inStall()]).at(-1)).toBe("driven");
+  });
+
+  it("is null when the car was never seen on the circuit", () => {
+    expect(arrivals([inStall(), inStall()])).toEqual([null, null]);
+    expect(arrivals([inGarage(), inStall(), onPitRoad(), inStall()]).at(-1)).toBeNull();
   });
 });
 

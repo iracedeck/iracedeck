@@ -183,7 +183,7 @@ const LEGACY_FLAT_MEMBERS: FlatMemberPin = {
     "stallVisitDroveOnCircuit",
     "stallVisitDriveIn",
     "stallVisitPlace",
-    "stallVisitPlacedFromCircuit",
+    "stallVisitArrival",
   ],
   "Tire wear of a stop (issue #1108)": ["tireWearReport"],
   // `lastStopTireTemps` survives a session change (`resetPerSessionState`'s

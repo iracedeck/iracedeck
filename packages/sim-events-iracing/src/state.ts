@@ -442,6 +442,18 @@ export function createStartSettledState(): StartSettledState {
 export type PitStopPlace = "circuit" | "pitLane" | "stall";
 
 /**
+ * How the car got from the circuit to the pits (`updateStallVisit`,
+ * `diff/stall-visit.ts`):
+ *
+ * - `"driven"`: down the pit lane.
+ * - `"placed"`: a tow or a reset, in its box on the next tick, or anywhere in
+ *   the pits after ticks out of the car or out of the world.
+ * - `"neverLeft"`: one circuit reading straight out of the box, and the box
+ *   again on the next tick. It is the visit from before that reading.
+ */
+export type StallArrival = "driven" | "placed" | "neverLeft";
+
+/**
  * A car of the field as a pit-stop window saw it at its entry (issue #1756,
  * decision 5a): which side of the player the canonical order ranked it on, and
  * the session-info identity in its slot. Two readings name the same car only
@@ -2466,11 +2478,12 @@ export type TranslatorState = {
   /**
    * Where the car was on its last live tick with the player in it and the car
    * in the world, `null` before the first. `"circuitFromStall"` is the first
-   * circuit reading straight after the box.
+   * circuit reading straight after the box; `"awayFromCircuit"` is the circuit
+   * with live ticks out of the car or out of the world since.
    */
-  stallVisitPlace: PitStopPlace | "circuitFromStall" | null;
-  /** Whether the car's last arrival in its box was straight from the circuit (`StallVisit.placedFromCircuit`). */
-  stallVisitPlacedFromCircuit: boolean;
+  stallVisitPlace: PitStopPlace | "circuitFromStall" | "awayFromCircuit" | null;
+  /** How the car last got from the circuit to the pits; `null` before the first time (`StallVisit.arrival`). */
+  stallVisitArrival: StallArrival | null;
 
   // ── Tire wear of a stop (issue #1108) ──────────────────────────────────
   /**
@@ -3345,7 +3358,7 @@ export function createInitialState(): TranslatorState {
     stallVisitDroveOnCircuit: false,
     stallVisitDriveIn: false,
     stallVisitPlace: null,
-    stallVisitPlacedFromCircuit: false,
+    stallVisitArrival: null,
 
     tireWearReport: null,
 
