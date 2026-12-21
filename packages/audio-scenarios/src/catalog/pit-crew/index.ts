@@ -2108,10 +2108,11 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
     ),
   );
 
-  // Places lost in the player's own pit stop (issue #1756): spoken on the
-  // translator's `position.pitVisitSettled`, about ten seconds after the car
-  // rejoined the track, when a stop or a drive-through cost places. The same race-finished,
-  // caution and pit-road reads as the position call; the number is
+  // Places gained or lost in the player's own pit visit (issue #1756): spoken
+  // on the translator's `position.pitVisitSettled`, about ten seconds after the
+  // car rejoined the track, when a stop or a drive-through changed the player's
+  // place. The same race-finished, caution and pit-road reads as the position
+  // call; the number is
   // `positionReadout.number`, read live, and the gate STAMPS the shared window
   // with it (#1861), so the readouts in the twenty seconds after it defer.
   engine.defineContract(

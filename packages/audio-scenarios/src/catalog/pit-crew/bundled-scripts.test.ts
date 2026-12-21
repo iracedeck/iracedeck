@@ -128,7 +128,7 @@ function skippedIds(script: CalloutScript): string[] {
  * callouts migrated in #1065, the nine caution contracts of #1127 and the
  * tire-wear report of #1108 made 159, and the callouts added since brought it
  * to 168 (measured by #1376), the every-lap call (#1163) and the fastest lap
- * of the race (#1571) to 170, the sector-start call (#1573) to 171, and the three sector-comparison calls (#1572) to 174, and the seven approaching-traffic lines (#1113) to 181, and the pack line (#1113, amended 2026-11-18) to 182, and the merge warning (#1113, amended 2026-11-20) to 183; the two reassuring rejoin lines, "more than ten" and "Clear to rejoin.", were removed (#1113, amended 2026-11-20), so 181, and the places lost in a pit stop (#1756) to 182. Raise the literal to the new count in the same
+ * of the race (#1571) to 170, the sector-start call (#1573) to 171, and the three sector-comparison calls (#1572) to 174, and the seven approaching-traffic lines (#1113) to 181, and the pack line (#1113, amended 2026-11-18) to 182, and the merge warning (#1113, amended 2026-11-20) to 183; the two reassuring rejoin lines, "more than ten" and "Clear to rejoin.", were removed (#1113, amended 2026-11-20), so 181, and the places gained or lost in the pits (#1756) to 182. Raise the literal to the new count in the same
  * change that adds a contract — it is only the vacuity floor for the
  * enumeration, so one left behind lets that many contracts drop out unseen;
  * the completeness checks below are what actually guard the catalog.

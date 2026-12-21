@@ -1,5 +1,5 @@
 /**
- * Places lost in the player's own pit stop (issue #1756, spec 2026-11-22
+ * Places gained or lost in the player's own pit visit (issue #1756, spec 2026-11-22
  * decisions 8 and 9): `pit-crew.position-pit-visit`.
  *
  * Drives the contract through the real scenario engine with the bundled
@@ -13,10 +13,10 @@
  * contract register it alone (`setUp`).
  *
  * Coverage (the spec's "Unit, audio" list):
- *   - one place and three places lost by the payload's car-by-car count
+ *   - one place and more, lost and gained, by the payload's car-by-car count
  *     (`placesLost`, decision 5a), singular and plural, in the overall and
  *     the class projection, whatever the two positions differ by
- *   - silent on no change, on a gain and with no settled position to say
+ *   - silent on no change and with no settled position to say
  *   - refused on pit road, out of the car, under a caution and after the
  *     race finished — at the event and, for a fire waiting in the queue, at
  *     speak time
@@ -130,6 +130,8 @@ const VOICE = "default";
 
 const LOST_ONE = `voice/${VOICE}/position-pit-visit/lost-a-position-01.mp3`;
 const LOST_MANY = `voice/${VOICE}/position-pit-visit/lost-positions-01.mp3`;
+const GAINED_ONE = `voice/${VOICE}/position-pit-visit/gained-a-position-01.mp3`;
+const GAINED_MANY = `voice/${VOICE}/position-pit-visit/gained-positions-01.mp3`;
 const CURRENTLY = `voice/${VOICE}/position-intro-worse/currently-01.mp3`;
 const BLOCKER = "test/blocker.mp3";
 const READBACK = "test/readback-exit.mp3";
@@ -146,6 +148,8 @@ const manifest: AudioAssetsManifest = {
     "sfx/IRD-ambient-pit.mp3",
     LOST_ONE,
     LOST_MANY,
+    GAINED_ONE,
+    GAINED_MANY,
     CURRENTLY,
     ...Array.from({ length: 64 }, (_, i) => number(i + 1)),
     BLOCKER,
@@ -343,16 +347,21 @@ describe("position.pitVisitChange — resolved from the fire's own payload", () 
     return ctx("position.pitVisitSettled", { placesLost, previousPosition, position });
   }
 
-  it("says one or several from the count, whatever the positions say", () => {
-    expect(resolvePitVisitChange(stop(1, 5, 6))).toBe("one");
-    expect(resolvePitVisitChange(stop(1, 5, 8))).toBe("one");
-    expect(resolvePitVisitChange(stop(3, 5, 8))).toBe("several");
-    expect(resolvePitVisitChange(stop(2, 5, 6))).toBe("several");
+  it("says which way, and one or several, from the count, whatever the positions say", () => {
+    expect(resolvePitVisitChange(stop(1, 5, 6))).toBe("lost-one");
+    expect(resolvePitVisitChange(stop(1, 5, 8))).toBe("lost-one");
+    expect(resolvePitVisitChange(stop(3, 5, 8))).toBe("lost-several");
+    expect(resolvePitVisitChange(stop(2, 5, 6))).toBe("lost-several");
+    expect(resolvePitVisitChange(stop(-1, 6, 5))).toBe("gained-one");
+    // Down by the positions, one gained car by car.
+    expect(resolvePitVisitChange(stop(-1, 5, 6))).toBe("gained-one");
+    expect(resolvePitVisitChange(stop(-2, 7, 5))).toBe("gained-several");
+    expect(resolvePitVisitChange(stop(-4, 9, 8))).toBe("gained-several");
   });
 
-  it("is null for no change, a gain, an unknown settled position, another event and an imperative fire", () => {
+  it("is null for no change, an unknown settled position, another event and an imperative fire", () => {
     expect(resolvePitVisitChange(stop(0))).toBeNull();
-    expect(resolvePitVisitChange(stop(-1, 6, 5))).toBeNull();
+    expect(resolvePitVisitChange(stop(-2, 5, 0))).toBeNull();
     expect(resolvePitVisitChange(stop(2, 5, 0))).toBeNull();
     expect(
       resolvePitVisitChange(
@@ -377,7 +386,7 @@ describe("position.pitVisitChange — resolved from the fire's own payload", () 
     const declared = engine.vocabulary().cases.find((c) => c.name === "position.pitVisitChange");
 
     expect(declared?.keys).toEqual(PIT_VISIT_CHANGE_KEYS);
-    expect(declared?.description).toMatch(/pit stop/);
+    expect(declared?.description).toMatch(/pit stop or a drive-through/);
   });
 });
 
@@ -458,14 +467,24 @@ describe("what it says", () => {
     expect(voicePaths()).toEqual([LOST_MANY, CURRENTLY, number(6)]);
   });
 
-  it("is silent when the stop lost nothing, gained, or left no settled position to say", () => {
-    settled({ placesLost: 0, previousPosition: 5, position: 5, isMultiClass: false });
-    settled({ placesLost: -2, previousPosition: 6, position: 4, isMultiClass: false });
-    // A loss by the count, but a multi-class payload with no class position.
-    settled({ placesLost: 3, previousPosition: 11, position: 14, isMultiClass: true });
-    // Three down by the positions, none car by car (a car that left, or one a replay wipe left out).
-    settled({ placesLost: 0, previousPosition: 5, position: 8, isMultiClass: false });
-    // Overall down three, while the count in class is a gain.
+  it("one place gained: the singular gain line, then We're currently and the live position", () => {
+    live = { position: 5, classPosition: 5, isMultiClass: false };
+    settled({ placesLost: -1, previousPosition: 6, position: 5, isMultiClass: false });
+    flush(audio);
+
+    expect(voicePaths()).toEqual([GAINED_ONE, CURRENTLY, number(5)]);
+  });
+
+  it("two places gained: the plural gain line", () => {
+    live = { position: 5, classPosition: 5, isMultiClass: false };
+    settled({ placesLost: -2, previousPosition: 7, position: 5, isMultiClass: false });
+    flush(audio);
+
+    expect(voicePaths()).toEqual([GAINED_MANY, CURRENTLY, number(5)]);
+  });
+
+  it("in a multi-class race speaks a gain in class though three places down overall", () => {
+    live = { position: 14, classPosition: 3, isMultiClass: true };
     settled({
       placesLost: -1,
       previousPosition: 11,
@@ -474,6 +493,19 @@ describe("what it says", () => {
       classPosition: 3,
       isMultiClass: true,
     });
+    flush(audio);
+
+    expect(voicePaths()).toEqual([GAINED_ONE, CURRENTLY, number(3)]);
+  });
+
+  it("is silent when the visit changed nothing, or left no settled position to say", () => {
+    settled({ placesLost: 0, previousPosition: 5, position: 5, isMultiClass: false });
+    // A gain by the count, but a multi-class payload with no class position.
+    settled({ placesLost: -2, previousPosition: 14, position: 11, isMultiClass: true });
+    // A loss by the count, but a multi-class payload with no class position.
+    settled({ placesLost: 3, previousPosition: 11, position: 14, isMultiClass: true });
+    // Three down by the positions, none car by car (a car that left, or one a replay wipe left out).
+    settled({ placesLost: 0, previousPosition: 5, position: 8, isMultiClass: false });
     flush(audio);
 
     expect(voicePaths()).toEqual([]);
@@ -506,9 +538,10 @@ describe("when it refuses", () => {
     ["with the car out of the world", () => void (telemetry = { ...ON_TRACK, PlayerTrackSurface: TrkLoc.NotInWorld })],
     ["under a full-course caution", () => void (underCaution = true)],
     ["after the race finished for the player", () => void (raceFinished = true)],
-  ])("refuses the event %s", (_, arrange) => {
+  ])("refuses the event %s, a loss or a gain", (_, arrange) => {
     arrange();
     settled(LOSS);
+    settled({ placesLost: -2, previousPosition: 7, position: 5, isMultiClass: false });
     flush(audio);
 
     expect(voicePaths()).toEqual([]);
@@ -767,8 +800,10 @@ describe("the bundled scripts' entry (spec decision 8)", () => {
     {
       case: "position.pitVisitChange",
       of: {
-        one: ["pool:position-pit-visit/lost-a-position"],
-        several: ["pool:position-pit-visit/lost-positions"],
+        "lost-one": ["pool:position-pit-visit/lost-a-position"],
+        "lost-several": ["pool:position-pit-visit/lost-positions"],
+        "gained-one": ["pool:position-pit-visit/gained-a-position"],
+        "gained-several": ["pool:position-pit-visit/gained-positions"],
       },
     },
     "pool:position-intro-worse/currently",
@@ -778,7 +813,7 @@ describe("the bundled scripts' entry (spec decision 8)", () => {
   it.each([
     ["default", defaultScript as CalloutScript],
     ["shawn", shawnScript as CalloutScript],
-  ])("voice %s: the case over the two openers, then the We're currently clip and the live number", (_, script) => {
+  ])("voice %s: the case over the four openers, then the We're currently clip and the live number", (_, script) => {
     const entry = script.scenarios[POSITION_PIT_VISIT_ID];
 
     expect(entry, "no script entry").toBeDefined();
@@ -792,7 +827,9 @@ describe("the bundled scripts' entry (spec decision 8)", () => {
   it("references the declared case keys and the readout's number, and compiles with nothing skipped", () => {
     const refs = familyReferences(narrowed([POSITION_PIT_VISIT_ID]));
 
-    expect(refs.cases).toEqual([{ name: "position.pitVisitChange", keys: ["one", "several"] }]);
+    expect(refs.cases.map(({ name, keys }) => ({ name, keys: [...keys].sort() }))).toEqual([
+      { name: "position.pitVisitChange", keys: ["gained-one", "gained-several", "lost-one", "lost-several"] },
+    ]);
     expect(refs.vars).toEqual(["positionReadout.number"]);
     expect(refs.conds).toEqual([]);
     expect(mockLogger.warn).not.toHaveBeenCalled();

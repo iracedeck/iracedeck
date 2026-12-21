@@ -1,8 +1,8 @@
 /**
- * The three pit-stop position buttons (issue #1756), HEARD.
+ * The five pit-stop position buttons (issue #1756), HEARD.
  *
- * The pit-stop line says "We lost a position during the pit." or "We lost
- * positions during the pit." and then "We're currently" and the LIVE position,
+ * The pit-stop line says what the visit cost or gained, "We lost positions
+ * during the pit." or "We gained a position during the pit.", and then "We're currently" and the LIVE position,
  * read through the translator's canonical race order when the line is
  * expanded. The harness's telemetry ranks nobody, so each button seeds a race
  * order with the player at the payload's position and deletes it again in its
@@ -53,12 +53,16 @@ const BEST_LAP_HEARD = ["lap-time-intro/best-lap-yet", "lap-time-clock/1m23", "l
 
 const LOST_ONE = ["position-pit-visit/lost-a-position", "position-intro-worse/currently", "position-number/6"];
 const LOST_THREE = ["position-pit-visit/lost-positions", "position-intro-worse/currently", "position-number/8"];
+const GAINED_ONE = ["position-pit-visit/gained-a-position", "position-intro-worse/currently", "position-number/5"];
+const GAINED_TWO = ["position-pit-visit/gained-positions", "position-intro-worse/currently", "position-number/5"];
 
 /** The pit-stop buttons, with the position each seeds. */
 const BUTTONS = [
   ["position-pit-visit-lost-one", 6],
   ["position-pit-visit-lost-three", 8],
-  ["position-pit-visit-gained-silent", 5],
+  ["position-pit-visit-gained-one", 5],
+  ["position-pit-visit-gained-two", 5],
+  ["position-pit-visit-level-silent", 5],
 ] as const;
 
 describe("pitStopRaceOrder", () => {
@@ -121,6 +125,16 @@ describe("what the pit-stop buttons are heard to do (issue #1756)", () => {
     expect(heard()).toEqual(LOST_THREE);
   });
 
+  it.each([
+    ["position-pit-visit-gained-one", GAINED_ONE],
+    ["position-pit-visit-gained-two", GAINED_TWO],
+  ])("%s is heard at its live position, P5", (id, line) => {
+    boot("race", { ticking: false });
+    press(id);
+
+    expect(heard()).toEqual(line);
+  });
+
   it("lost three is heard with the tick loop running too", () => {
     boot("race");
     press("position-pit-visit-lost-three");
@@ -138,17 +152,17 @@ describe("what the pit-stop buttons are heard to do (issue #1756)", () => {
     expect(heard()).toEqual([...BEST_LAP_HEARD, ...LOST_THREE]);
   });
 
-  it("gained one stays silent with the order seeded — the live position the line would say is readable", () => {
+  it("changed nothing stays silent with the order seeded — the live position the line would say is readable", () => {
     boot("race", { ticking: false });
 
-    const shortcut = shortcutOf("position-pit-visit-gained-silent");
+    const shortcut = shortcutOf("position-pit-visit-level-silent");
 
     apply(shortcut.telemetrySequence);
 
-    // The setup the loss buttons are heard on: what is left is the loss-only rule.
+    // The setup the other buttons are heard on: what is left is the no-change rule.
     expect(getLivePosition()?.position).toBe(5);
 
-    press("position-pit-visit-gained-silent");
+    press("position-pit-visit-level-silent");
 
     expect(heard()).toEqual([]);
   });
@@ -185,23 +199,27 @@ describe("what the pit-stop buttons are heard to do (issue #1756)", () => {
     expect(getLivePosition()).toBeNull();
   });
 
-  it("seeding and deleting the order publishes nothing but the first-on-track event no callout consumes", () => {
-    boot("race", { ticking: false });
+  // Each on its own: pressed one after another, two buttons that seed different
+  // positions are a place change to the overtake diff, which keeps its baseline
+  // through the unranked ticks between them (a harness gap, #1952).
+  it.each(BUTTONS)(
+    "%s seeds and deletes its order with no event but the first-on-track one no callout consumes",
+    (id) => {
+      boot("race", { ticking: false });
 
-    const events: string[] = [];
-    const unsubscribes = ALL_EVENT_NAMES.map((name) => getEventBus().subscribe(name, (ev) => events.push(ev.event)));
+      const events: string[] = [];
+      const unsubscribes = ALL_EVENT_NAMES.map((name) => getEventBus().subscribe(name, (ev) => events.push(ev.event)));
 
-    try {
-      for (const [id] of BUTTONS) {
+      try {
         const shortcut = shortcutOf(id);
 
         apply(shortcut.telemetrySequence);
         apply(shortcut.teardownSequence);
+      } finally {
+        for (const unsubscribe of unsubscribes) unsubscribe();
       }
-    } finally {
-      for (const unsubscribe of unsubscribes) unsubscribe();
-    }
 
-    expect(events.filter((name) => name !== "driver.firstOnTrack")).toEqual([]);
-  });
+      expect(events.filter((name) => name !== "driver.firstOnTrack")).toEqual([]);
+    },
+  );
 });

@@ -104,8 +104,8 @@
  * line, so the first sentence plays alone.
  *
  * The family's second contract, `pit-crew.position-pit-visit` (issue
- * #1756), says what the player's own pit stop cost once the order has settled
- * after it: see {@link buildPositionPitVisitContract}.
+ * #1756), says what the player's own visit to pit road cost or gained once the
+ * order has settled after it: see {@link buildPositionPitVisitContract}.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { type CalloutIdOf, POSITION_CALLOUTS } from "@iracedeck/callout-settings";
@@ -421,13 +421,14 @@ export function registerPositionVocabulary(
     'The self-contained pole line, position-intro-pole/that-puts-us-on-pole ("That puts us on pole.") — a complete sentence that replaces the intro and the number when the lap put the driver on pole in qualifying.',
   );
 
-  // How many places the player's own pit stop cost (issue #1756), from the
-  // fire's own `position.pitVisitSettled` payload; `null` for any other fire.
+  // How many places the player's own pit visit cost or gained (issue #1756),
+  // from the fire's own `position.pitVisitSettled` payload; `null` for any
+  // other fire.
   engine.defineCase(
     "position.pitVisitChange",
     resolvePitVisitChange,
     PIT_VISIT_CHANGE_KEYS,
-    "How many places the driver's own pit stop cost, from the position just before the pit lane to the position once the order settled after the car is back on the track, in class positions in a multi-class race. Resolves only for the pit-stop callout; the case says nothing for a stop that lost no places.",
+    "How many places the driver's own visit to pit road cost or gained, a pit stop or a drive-through, counted car by car from just before the pit lane to when the order settled after the car is back on the track, in class in a multi-class race. Resolves only for this callout; the case says nothing for a visit that changed no places.",
   );
 }
 
@@ -621,17 +622,18 @@ export function buildPositionContract(
   };
 }
 
-// ─── Places lost in the player's own pit stop (issue #1756) ───────────────
+// ─── Places gained or lost in the player's own pit visit (issue #1756) ────
 //
 // The translator publishes `position.pitVisitSettled` once per visit to pit
 // road, a stop or a drive-through, about ten seconds after the car rejoined the
-// circuit at the blend line, with the positions before the pit lane and now and the
-// places lost, counted car by car, for a loss, a gain or no change alike
-// (spec 2026-11-22, decisions 5a and 7). This line
-// speaks the loss only: "We lost positions during the pit. We're currently
-// P8." The translator holds the overtake diff for the whole stop window, so
-// no other line describes a place that changed hands in it (decision 6), and
-// that hold is the translator's — switching this line off leaves it in force.
+// circuit at the blend line, with the positions before the pit lane and now and
+// the places lost, counted car by car and negative for a gain, for every
+// outcome alike (spec 2026-11-22, decisions 5a and 7). This line speaks a loss
+// and a gain and leaves no change silent: "We lost positions during the pit.
+// We're currently P8." The translator holds the overtake diff for the whole
+// window, so no other line describes a place that changed hands in it
+// (decision 6), and that hold is the translator's — switching this line off
+// leaves it in force.
 
 /** A `position.pitVisitSettled` payload. */
 type PitVisitSettled = SimEventOf<"position.pitVisitSettled">["data"];
@@ -657,7 +659,7 @@ export function placesLostInPitVisit(data: PitVisitSettled): number | null {
 }
 
 /** The keys of the `position.pitVisitChange` case. */
-export type PitVisitChangeKey = "one" | "several";
+export type PitVisitChangeKey = "lost-one" | "lost-several" | "gained-one" | "gained-several";
 
 /**
  * The declared key set of `position.pitVisitChange`, each with the description
@@ -667,17 +669,20 @@ export type PitVisitChangeKey = "one" | "several";
  * nothing outside this set.
  */
 export const PIT_VISIT_CHANGE_KEYS: Readonly<Record<PitVisitChangeKey, string>> = {
-  one: "The visit cost one place.",
-  several: "The visit cost two or more places.",
+  "lost-one": "The visit cost one place.",
+  "lost-several": "The visit cost two or more places.",
+  "gained-one": "The visit gained one place.",
+  "gained-several": "The visit gained two or more places.",
 };
 
 /**
- * How many places the fire's own visit cost, as a `position.pitVisitChange` key:
- * `"one"` or `"several"` for a `position.pitVisitSettled` fire that lost
- * places, `null` for every other fire — another event, an imperative
- * `fire(id)`, a visit that lost nothing or gained, or one whose positions are
- * unknown. Read from the fire's own payload, the one the `where:` decided on,
- * so a fire that waited in the queue says what its visit cost.
+ * What the fire's own visit did to the player's place, as a
+ * `position.pitVisitChange` key: which way, and one place or more, for a
+ * `position.pitVisitSettled` fire that lost or gained places; `null` for every
+ * other fire — another event, an imperative `fire(id)`, a visit that changed
+ * nothing, or one whose settled position is unknown. Read from the fire's own
+ * payload, the one the `where:` decided on, so a fire that waited in the queue
+ * says what its visit did.
  *
  * @internal Exported for testing.
  */
@@ -686,9 +691,11 @@ export function resolvePitVisitChange(ctx: Pick<ScenarioContext, "event" | "data
 
   const lost = placesLostInPitVisit(ctx.data as PitVisitSettled);
 
-  if (lost === null || lost < 1) return null;
+  if (lost === null || lost === 0) return null;
 
-  return lost === 1 ? "one" : "several";
+  if (lost > 0) return lost === 1 ? "lost-one" : "lost-several";
+
+  return lost === -1 ? "gained-one" : "gained-several";
 }
 
 /** The live reads the pit-stop line asks; each defaults to the never-refusing answer. */
@@ -707,13 +714,14 @@ export type PositionPitVisitDeps = {
 export const POSITION_PIT_VISIT_ID = "pit-crew.position-pit-visit";
 
 /**
- * Build the places-lost-in-a-pit-stop line (issue #1756, spec decision 8).
+ * Build the places-gained-or-lost-in-the-pits line (issue #1756, spec
+ * decision 8).
  *
  * **Trigger.** `position.pitVisitSettled`, a stop or a drive-through alike
- * (Niklas, 2026-12-21), admitted when it lost at least one place by the
- * payload's car-by-car count ({@link placesLostInPitVisit}),
- * the race is not finished for the player, the player is in the car and off
- * pit road (#1722), and no full-course caution is out. A gain or no change is
+ * (Niklas, 2026-12-21), admitted when it lost or gained at least one place by
+ * the payload's car-by-car count ({@link placesLostInPitVisit}), the race is
+ * not finished for the player, the player is in the car and off pit road
+ * (#1722), and no full-course caution is out. A visit that changed nothing is
  * silent: the event carries facts, this line is the one policy on them.
  *
  * **Speak-time gate.** The shared position gate: pit road and the car first,
@@ -749,7 +757,7 @@ export function buildPositionPitVisitContract(deps: PositionPitVisitDeps = {}): 
   return {
     id: POSITION_PIT_VISIT_ID,
     description:
-      "About ten seconds after you are back on the track from pit road in a race, stop or drive-through, when the visit cost you places; never after a tow or a full-course caution.",
+      "About ten seconds after you are back on the track from pit road in a race, stop or drive-through, when the visit gained or cost you places; never after a tow or a full-course caution.",
     when: {
       event: "position.pitVisitSettled",
       where: (ev) => {
@@ -757,8 +765,8 @@ export function buildPositionPitVisitContract(deps: PositionPitVisitDeps = {}): 
 
         const lost = placesLostInPitVisit(ev.data as PitVisitSettled);
 
-        // A loss by the car-by-car count, with the settled position known.
-        if (lost === null || lost < 1) return false;
+        // A change by the car-by-car count, with the settled position known.
+        if (lost === null || lost === 0) return false;
 
         // No position line once the race is over for the player.
         if (getRaceFinishedFired()) return false;
@@ -791,7 +799,8 @@ export function buildPositionPitVisitContract(deps: PositionPitVisitDeps = {}): 
 /**
  * Stable identifier for a position callout: `change` (issue #566) covers
  * improvement, worsening, and first-fix (intro selection happens inside the
- * script's case); `pit-visit` (issue #1756) the places lost in a stop.
+ * script's case); `pit-visit` (issue #1756) the places gained or lost in the
+ * pits.
  */
 export type PositionCalloutId = CalloutIdOf<typeof POSITION_CALLOUTS>;
 
@@ -809,7 +818,7 @@ export const SCENARIO_ID_TO_POSITION_ID: Record<(typeof POSITION_SCENARIO_IDS)[n
  * The clip sources the bundled position scripts address DIRECTLY — the two
  * fixed lines of the invalid-lap shape, which never vary with the lap
  * (issue #572), the "We're currently" lead-in the pit-stop line also says
- * directly, and the pit-stop line's two openers (issue #1756). Everything else
+ * directly, and the pit-stop line's four openers (issue #1756). Everything else
  * the readouts say reaches the script through the `position.*` and
  * `positionReadout.*` vars, which draw from `position-intro-better`,
  * `position-intro-worse`, `position-intro-pole` and `position-number` at
@@ -824,4 +833,6 @@ export const POSITION_CLIP_SOURCES: readonly {
   { group: "position-intro-worse", base: "currently" },
   { group: "position-pit-visit", base: "lost-a-position" },
   { group: "position-pit-visit", base: "lost-positions" },
+  { group: "position-pit-visit", base: "gained-a-position" },
+  { group: "position-pit-visit", base: "gained-positions" },
 ];

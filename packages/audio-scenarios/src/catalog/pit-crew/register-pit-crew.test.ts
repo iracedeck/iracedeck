@@ -3058,7 +3058,7 @@ describe("the position readouts read the registration's live telemetry (issue #1
     },
   );
 
-  // The places-lost-in-a-pit-stop line (issue #1756) STAMPS the window with
+  // The places-gained-or-lost-in-the-pits line (issue #1756) STAMPS the window with
   // the number its expansion stashed rather than claiming it, so it is asked
   // with a fire whose stash holds one.
   it("pit-crew.position-pit-visit is refused at speak time while the live tick reads pit road, and stamps on track", () => {

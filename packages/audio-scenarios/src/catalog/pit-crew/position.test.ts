@@ -1327,7 +1327,7 @@ describe("position-change contract — invalid lap (issue #572)", () => {
 });
 
 describe("registerPositionVocabulary (issue #1065)", () => {
-  it("publishes the readout-shape and pit-stop-loss cases and the three vars, each with a description for a pack author", () => {
+  it("publishes the readout-shape and pit-visit cases and the three vars, each with a description for a pack author", () => {
     const { vars, conds, cases } = engine.vocabulary();
     const positionVars = vars.filter((v) => v.name.startsWith("position."));
 
@@ -1434,7 +1434,7 @@ describe("the bundled script's position entry (issue #1065)", () => {
     expect(refs.includes).toEqual([]);
     expect(refs.frames).toEqual([]);
     expect([...refs.cases].sort((a, b) => a.name.localeCompare(b.name))).toEqual([
-      { name: "position.pitVisitChange", keys: ["one", "several"] },
+      { name: "position.pitVisitChange", keys: ["gained-one", "gained-several", "lost-one", "lost-several"] },
       { name: "position.readoutShape", keys: ["invalid-lap", "pole", "standard"] },
     ]);
 
@@ -1450,6 +1450,8 @@ describe("the bundled script's position entry (issue #1065)", () => {
     const sources = [
       "position-intro-worse/currently",
       "position-invalid-lap/that-lap-didnt-count",
+      "position-pit-visit/gained-a-position",
+      "position-pit-visit/gained-positions",
       "position-pit-visit/lost-a-position",
       "position-pit-visit/lost-positions",
     ];

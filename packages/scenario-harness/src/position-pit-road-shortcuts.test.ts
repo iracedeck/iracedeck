@@ -58,7 +58,7 @@ const PACKAGE_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /**
  * The contracts that say the player's position on an event a shortcut can
- * publish (#1722 decision 1), and the places lost in a pit stop (#1756),
+ * publish (#1722 decision 1), and the places gained or lost in the pits (#1756),
  * which asks the same check.
  */
 const POSITION_READOUT_IDS = [
@@ -74,12 +74,12 @@ const IN_CAR_WRAPPED = SCENARIO_SHORTCUTS.filter((s) => s.telemetrySequence?.[0]
 
 /**
  * Wrapped shortcuts that reach no readout by design: a silent control given a
- * loss button's whole setup, so its silence is the readout's own rule and not
- * missing data — the pit-stop gain (#1756), which the loss-only `where:`
+ * speaking button's whole setup, so its silence is the readout's own rule and not
+ * missing data — the pit stop that changed nothing (#1756), which the line's `where:`
  * refuses. Each is checked below to reach no readout, so a control cannot
  * hide a button that needs the wrap.
  */
-const SILENT_CONTROLS = ["position-pit-visit-gained-silent"];
+const SILENT_CONTROLS = ["position-pit-visit-level-silent"];
 
 /** The shortcuts `atRacingSpeed` wrapped, which put the car on track too. */
 const AT_SPEED_WRAPPED = new Set(

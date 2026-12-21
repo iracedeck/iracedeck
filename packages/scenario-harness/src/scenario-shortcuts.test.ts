@@ -1726,7 +1726,9 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
   const replayBrackets = withTeardown.filter((s) => (s.teardownSequence ?? []).some(leavesReplay));
   /** The pit-stop buttons' teardowns (#1756): a listen, then the seeded race order deleted — no bracket. */
   const RACE_ORDER_CLEARS = [
-    "position-pit-visit-gained-silent",
+    "position-pit-visit-gained-one",
+    "position-pit-visit-gained-two",
+    "position-pit-visit-level-silent",
     "position-pit-visit-lost-one",
     "position-pit-visit-lost-three",
   ];
@@ -1770,7 +1772,9 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
       "live-view-exit-drops-queued",
       "live-view-exit-keeps-race-result",
       "pit-status-empty-stop",
-      "position-pit-visit-gained-silent",
+      "position-pit-visit-gained-one",
+      "position-pit-visit-gained-two",
+      "position-pit-visit-level-silent",
       "position-pit-visit-lost-one",
       "position-pit-visit-lost-three",
       "rolling-start-formation",

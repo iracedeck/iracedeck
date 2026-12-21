@@ -4910,17 +4910,18 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       lapIsValid: false,
     },
   }),
-  // Places lost in the player's own pit stop (issue #1756). The event is the
-  // translator's reading once the order has settled after the rejoin,
+  // Places gained or lost in the player's own pit visit (issue #1756). The event
+  // is the translator's reading once the order has settled after the rejoin,
   // published here past the translator. Each button puts the car on track
   // first, since the line is silent on pit road and out of the car (#1722),
   // then seeds a race order with the player at the payload's `position`
   // (`pitStopRaceOrder`): the line says the LIVE position, and the harness's
   // own telemetry ranks nobody. The teardown keeps that order through the
-  // line's queue wait and then deletes it. The gain button carries the same
-  // setup, so its silence is the loss-only rule's and not missing data. All
-  // three refuse to start while the mock SDK is disconnected: a disconnected
-  // translator takes no tick, so the seeded order would never reach the line.
+  // line's queue wait and then deletes it. The changed-nothing button carries
+  // the same setup, so its silence is the no-change rule's and not missing
+  // data. All five refuse to start while the mock SDK is disconnected: a
+  // disconnected translator takes no tick, so the seeded order would never
+  // reach the line.
   inCarOnTrack({
     id: "position-pit-visit-lost-one",
     category: "Position",
@@ -4946,13 +4947,37 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     teardownSequence: PIT_STOP_TEARDOWN,
   }),
   inCarOnTrack({
-    id: "position-pit-visit-gained-silent",
+    id: "position-pit-visit-gained-one",
     category: "Position",
-    label: "Pit stop gained one (silent)",
+    label: "Pit stop gained one (6 → 5)",
     description:
-      'The race order settled after a pit stop that gained a place, P6 → P5 — the pit-stop line speaks only a loss, so nothing is said, though the button seeds the live position as P5 so the line would have a number. Apply the "race" or "race-oval" session preset first.',
+      'The race order settled after a pit stop that gained one place, P6 → P5 — engineer says "We gained a position during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
     event: "position.pitVisitSettled",
     data: { placesLost: -1, previousPosition: 6, position: 5, isMultiClass: false },
+    requires: ["sdk-connected"],
+    telemetrySequence: [pitStopRaceOrderStep(5)],
+    teardownSequence: PIT_STOP_TEARDOWN,
+  }),
+  inCarOnTrack({
+    id: "position-pit-visit-gained-two",
+    category: "Position",
+    label: "Pit stop gained two (7 → 5)",
+    description:
+      'The race order settled after a pit stop that gained two places, P7 → P5 — engineer says "We gained positions during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
+    event: "position.pitVisitSettled",
+    data: { placesLost: -2, previousPosition: 7, position: 5, isMultiClass: false },
+    requires: ["sdk-connected"],
+    telemetrySequence: [pitStopRaceOrderStep(5)],
+    teardownSequence: PIT_STOP_TEARDOWN,
+  }),
+  inCarOnTrack({
+    id: "position-pit-visit-level-silent",
+    category: "Position",
+    label: "Pit stop changed nothing (silent)",
+    description:
+      'The race order settled after a pit stop that changed no places, P5 → P5 — the pit-stop line speaks only a change, so nothing is said, though the button seeds the live position as P5 so the line would have a number. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
+    event: "position.pitVisitSettled",
+    data: { placesLost: 0, previousPosition: 5, position: 5, isMultiClass: false },
     requires: ["sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(5)],
     teardownSequence: PIT_STOP_TEARDOWN,
