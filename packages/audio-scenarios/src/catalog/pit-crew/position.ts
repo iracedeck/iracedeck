@@ -730,6 +730,11 @@ export const POSITION_PIT_STOP_LOST_ID = "pit-crew.position-pit-stop-lost";
  * while this one plays waits rather than replacing it, and a newer ordinary
  * readout can never replace it while it waits. Ended at pit entry like every
  * position line (`POSITION_READOUT_ENDS_ON`).
+ *
+ * **Accepted residual.** A line cut while playing replays without asking the gate
+ * again, so it can land under a caution that came out after the cut, inside the
+ * same 20 s. No `dropWhenCut`, as on its siblings: it would lose this one-shot
+ * news to every spotter or traffic call that cuts it.
  */
 export function buildPositionPitStopLostContract(deps: PositionPitStopLostDeps = {}): ScenarioContract {
   const {
