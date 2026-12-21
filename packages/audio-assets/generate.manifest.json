@@ -77968,6 +77968,1286 @@
           "KcDi2pSlMjJVvu2bmWHC"
         ]
       }
+    },
+    "voice/default/names/carlos.mp3": {
+      "hash": "6acc5d4b439dd98f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Carlos",
+      "generatedAt": "2026-12-20T19:15:25.326Z",
+      "requestId": "urryK3X0lL6QkmsQEQ5z"
+    },
+    "voice/default/names/christian.mp3": {
+      "hash": "f5c900011fbb799b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Christian",
+      "generatedAt": "2026-12-20T19:15:25.849Z",
+      "requestId": "druci6ztqScuu089WDGV"
+    },
+    "voice/default/names/derek.mp3": {
+      "hash": "7f15b4d40112db21",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Derek",
+      "generatedAt": "2026-12-20T19:15:26.423Z",
+      "requestId": "L1xinU283JZKBQVX4zNg"
+    },
+    "voice/default/names/flat.mp3": {
+      "hash": "24618d355d700ba6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Flat",
+      "generatedAt": "2026-12-20T19:15:27.023Z",
+      "requestId": "LpUXaMAkgib2TlwhOjm1"
+    },
+    "voice/default/names/frano.mp3": {
+      "hash": "1fcdfd1ba16e529c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Frano",
+      "generatedAt": "2026-12-20T19:15:27.588Z",
+      "requestId": "fdxMXkwxaUqVx3JQWh5d"
+    },
+    "voice/default/names/gary.mp3": {
+      "hash": "5c0e011ae77c2d6f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Gary",
+      "generatedAt": "2026-12-20T19:15:28.334Z",
+      "requestId": "2jK1Xb3TtgHWjCVFaZjo"
+    },
+    "voice/default/names/jacob.mp3": {
+      "hash": "988007e38e9ec7ae",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Jacob",
+      "generatedAt": "2026-12-20T19:15:28.891Z",
+      "requestId": "LmI1lfRx6dAgczVK2Uv5"
+    },
+    "voice/default/names/jamison.mp3": {
+      "hash": "b7592a42525caeec",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Jamison",
+      "generatedAt": "2026-12-20T19:15:29.391Z",
+      "requestId": "3Kzp3BjMjF67LQccpJW4"
+    },
+    "voice/default/names/keith.mp3": {
+      "hash": "ca5b7694463760e1",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Keith",
+      "generatedAt": "2026-12-20T19:15:29.871Z",
+      "requestId": "iZxUSrwVgd49QMsgI6cE"
+    },
+    "voice/default/names/lance.mp3": {
+      "hash": "c4fff35ba7c4e608",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Lance",
+      "generatedAt": "2026-12-20T19:15:30.419Z",
+      "requestId": "GXETmg1DMYlV6zfHqOYv"
+    },
+    "voice/default/names/michael.mp3": {
+      "hash": "057fb2a098c74ecc",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Michael",
+      "generatedAt": "2026-12-20T19:15:30.978Z",
+      "requestId": "iIAk2NhuQhmF2cF0e0Mw"
+    },
+    "voice/default/names/paulo.mp3": {
+      "hash": "e7a218f5ed30c1ff",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Paulo",
+      "generatedAt": "2026-12-20T19:15:31.522Z",
+      "requestId": "sqCxbqFlQ01SwieF07JM"
+    },
+    "voice/default/names/roy.mp3": {
+      "hash": "22c8fd6e75e5367b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Roy",
+      "generatedAt": "2026-12-20T19:15:32.123Z",
+      "requestId": "GA59EWVcXTPebTytNbMM"
+    },
+    "voice/default/names/sander.mp3": {
+      "hash": "c138fc95c2bdde3e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Sander",
+      "generatedAt": "2026-12-20T19:15:32.653Z",
+      "requestId": "KtiJJNJbKfQcdpoZjoC8"
+    },
+    "voice/default/names/slay.mp3": {
+      "hash": "4b0caceb5c64c809",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Slay",
+      "generatedAt": "2026-12-20T19:15:33.210Z",
+      "requestId": "AmWOc41o3V7dT8DWK4wK"
+    },
+    "voice/default/names/wesley.mp3": {
+      "hash": "2ed9cd1f5f933f32",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Wesley",
+      "generatedAt": "2026-12-20T19:15:33.781Z",
+      "requestId": "f4Lwf5vynPoZVZHFJvtY"
+    },
+    "voice/default/session-start-greeting/carlos.mp3": {
+      "hash": "98601cf42e34e206",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Carlos,",
+      "generatedAt": "2026-12-20T19:15:34.487Z",
+      "requestId": "ZfMmk3D5h8uQyNo5LLI7"
+    },
+    "voice/default/session-start-greeting/christian.mp3": {
+      "hash": "9ed8064f9f632f8d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Christian,",
+      "generatedAt": "2026-12-20T19:15:35.173Z",
+      "requestId": "4NeiW0QTrZpmFe47U50C"
+    },
+    "voice/default/session-start-greeting/derek.mp3": {
+      "hash": "d79d0472b050f0dc",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Derek,",
+      "generatedAt": "2026-12-20T19:15:35.879Z",
+      "requestId": "q9G0oIaLCTsBZbowM6qA"
+    },
+    "voice/default/session-start-greeting/flat.mp3": {
+      "hash": "1c38df4a81a8a974",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Flat,",
+      "generatedAt": "2026-12-20T19:15:36.503Z",
+      "requestId": "ehleRaPJ47sYVWmiuT2Z"
+    },
+    "voice/default/session-start-greeting/frano.mp3": {
+      "hash": "af97b18e0e4399da",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Frano,",
+      "generatedAt": "2026-12-20T19:15:37.224Z",
+      "requestId": "cah27ImVEkekwq5IORt5"
+    },
+    "voice/default/session-start-greeting/gary.mp3": {
+      "hash": "7b26acdd05e9cbce",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Gary,",
+      "generatedAt": "2026-12-20T19:15:37.891Z",
+      "requestId": "gTTTfe5XzxbiNHb1Aggn"
+    },
+    "voice/default/session-start-greeting/jacob.mp3": {
+      "hash": "bc2725e6bc5cc62f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Jacob,",
+      "generatedAt": "2026-12-20T19:15:38.601Z",
+      "requestId": "y5neT4ev8FSFVQB029bU"
+    },
+    "voice/default/session-start-greeting/jamison.mp3": {
+      "hash": "7f6cbdf46c659ee7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Jamison,",
+      "generatedAt": "2026-12-20T19:15:39.256Z",
+      "requestId": "Vs06KMgsTeIFcwe8Iy1U"
+    },
+    "voice/default/session-start-greeting/keith.mp3": {
+      "hash": "e1e254c120b37bc5",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Keith,",
+      "generatedAt": "2026-12-20T19:15:40.250Z",
+      "requestId": "ezEjqUM8FMRKFxzWhlTw"
+    },
+    "voice/default/session-start-greeting/lance.mp3": {
+      "hash": "93d3693a035d47af",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Lance,",
+      "generatedAt": "2026-12-20T19:15:41.294Z",
+      "requestId": "5JsElEyp71cDYgX2v7Ou"
+    },
+    "voice/default/session-start-greeting/michael.mp3": {
+      "hash": "890e1c3c51bd7e95",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Michael,",
+      "generatedAt": "2026-12-20T19:15:41.944Z",
+      "requestId": "aMuM3oME3Q2BWGyhJnPH"
+    },
+    "voice/default/session-start-greeting/paulo.mp3": {
+      "hash": "93f3ea5b0368d5cd",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Paulo,",
+      "generatedAt": "2026-12-20T19:15:42.709Z",
+      "requestId": "UUZ9sNQFvCRnVENjNoFU"
+    },
+    "voice/default/session-start-greeting/roy.mp3": {
+      "hash": "3b891bec47d0615d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Roy,",
+      "generatedAt": "2026-12-20T19:15:43.367Z",
+      "requestId": "drt8TMBUpYFnVNZm5RIk"
+    },
+    "voice/default/session-start-greeting/sander.mp3": {
+      "hash": "96ff675da1051fad",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Sander,",
+      "generatedAt": "2026-12-20T19:15:44.154Z",
+      "requestId": "WEkEHFlgxBCqVCWGQM3K"
+    },
+    "voice/default/session-start-greeting/slay.mp3": {
+      "hash": "a2156c0cb1a5fad1",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Slay,",
+      "generatedAt": "2026-12-20T19:15:44.835Z",
+      "requestId": "gwHnaWhmtVUzRJeB0NFC"
+    },
+    "voice/default/session-start-greeting/wesley.mp3": {
+      "hash": "1c0d964d2b0e5167",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Wesley,",
+      "generatedAt": "2026-12-20T19:15:45.825Z",
+      "requestId": "HrA9diDajX6z9HWxLBJt"
+    },
+    "voice/default/race-end-greeting/carlos.mp3": {
+      "hash": "c53c669d2f29dc56",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Carlos,",
+      "generatedAt": "2026-12-20T19:15:46.599Z",
+      "requestId": "88KZwVVYQnvK9M8To9e0"
+    },
+    "voice/default/race-end-greeting/christian.mp3": {
+      "hash": "fd473f07177e7ec8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Christian,",
+      "generatedAt": "2026-12-20T19:15:47.176Z",
+      "requestId": "dOZRY7Wtun5LbvPbgCKh"
+    },
+    "voice/default/race-end-greeting/derek.mp3": {
+      "hash": "f8c3c1c10ee833bf",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Derek,",
+      "generatedAt": "2026-12-20T19:15:47.754Z",
+      "requestId": "EQz6WWfzZVwzdm80CNNc"
+    },
+    "voice/default/race-end-greeting/flat.mp3": {
+      "hash": "e4b1953a00e3e5db",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Flat,",
+      "generatedAt": "2026-12-20T19:15:48.331Z",
+      "requestId": "UqQBV5iZcnPEFG2SeiU4"
+    },
+    "voice/default/race-end-greeting/frano.mp3": {
+      "hash": "9358705d3ea0d94f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Frano,",
+      "generatedAt": "2026-12-20T19:15:48.909Z",
+      "requestId": "00REh8AeEbOWRQYCg57W"
+    },
+    "voice/default/race-end-greeting/gary.mp3": {
+      "hash": "5bce2bbc1f2eb017",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Gary,",
+      "generatedAt": "2026-12-20T19:15:49.855Z",
+      "requestId": "6w5Bt5aGyqMKQZ1SQBI4"
+    },
+    "voice/default/race-end-greeting/jacob.mp3": {
+      "hash": "93bab03111e258c6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Jacob,",
+      "generatedAt": "2026-12-20T19:15:50.389Z",
+      "requestId": "VsathHVDk0XaxGB4Rv6i"
+    },
+    "voice/default/race-end-greeting/jamison.mp3": {
+      "hash": "bf89f9db56bc4c08",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Jamison,",
+      "generatedAt": "2026-12-20T19:15:51.028Z",
+      "requestId": "tPkP0sn0ofGbRz0Xnaxb"
+    },
+    "voice/default/race-end-greeting/keith.mp3": {
+      "hash": "e4958d0c30609b9e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Keith,",
+      "generatedAt": "2026-12-20T19:15:51.507Z",
+      "requestId": "afXwm8g4h1gpl13BNjat"
+    },
+    "voice/default/race-end-greeting/lance.mp3": {
+      "hash": "8eeb8aad2c56ed24",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Lance,",
+      "generatedAt": "2026-12-20T19:15:52.115Z",
+      "requestId": "9O05qxvU1NJv3hdB4G8a"
+    },
+    "voice/default/race-end-greeting/michael.mp3": {
+      "hash": "9689f8d60022f11b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Michael,",
+      "generatedAt": "2026-12-20T19:15:52.620Z",
+      "requestId": "HjfeA39VhSkFNBRIi90u"
+    },
+    "voice/default/race-end-greeting/paulo.mp3": {
+      "hash": "c6022d27fc8684dd",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Paulo,",
+      "generatedAt": "2026-12-20T19:15:53.194Z",
+      "requestId": "rmV19Jng2sX79RReR8Ay"
+    },
+    "voice/default/race-end-greeting/roy.mp3": {
+      "hash": "42fb84c84f5ac8dc",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Roy,",
+      "generatedAt": "2026-12-20T19:15:53.728Z",
+      "requestId": "3rY7h2Hps4zoRvRXAJnB"
+    },
+    "voice/default/race-end-greeting/sander.mp3": {
+      "hash": "fce312ff0c4d30f4",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Sander,",
+      "generatedAt": "2026-12-20T19:15:54.285Z",
+      "requestId": "svyDJUqWcn1KNs1aU9XP"
+    },
+    "voice/default/race-end-greeting/slay.mp3": {
+      "hash": "9c9695b8344a84d5",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Slay,",
+      "generatedAt": "2026-12-20T19:15:55.141Z",
+      "requestId": "IPnmzkyKWUozRUqySe4c"
+    },
+    "voice/default/race-end-greeting/wesley.mp3": {
+      "hash": "a4dd4717df43900d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Wesley,",
+      "generatedAt": "2026-12-20T19:15:56.161Z",
+      "requestId": "23sVTPwn4xnU1cfq1dpY"
+    },
+    "voice/default/race-start-greeting/carlos.mp3": {
+      "hash": "d6d7906e4996237b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Carlos.",
+      "generatedAt": "2026-12-20T19:15:57.263Z",
+      "requestId": "CfiKt5KJE9pSAx55beDc"
+    },
+    "voice/default/race-start-greeting/christian.mp3": {
+      "hash": "fdd58d316dca53b0",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Christian.",
+      "generatedAt": "2026-12-20T19:15:57.966Z",
+      "requestId": "0gMYd1flNHiIpha6HEAL"
+    },
+    "voice/default/race-start-greeting/derek.mp3": {
+      "hash": "6ed9f4a9ff7b18fc",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Derek.",
+      "generatedAt": "2026-12-20T19:15:58.700Z",
+      "requestId": "jgmfzN9uNA8ccZ0ERyaB"
+    },
+    "voice/default/race-start-greeting/flat.mp3": {
+      "hash": "03831f60fe537613",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Flat.",
+      "generatedAt": "2026-12-20T19:15:59.478Z",
+      "requestId": "gzpFyLjFlmwS5jUgFWnE"
+    },
+    "voice/default/race-start-greeting/frano.mp3": {
+      "hash": "1147df8c364de843",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Frano.",
+      "generatedAt": "2026-12-20T19:16:00.434Z",
+      "requestId": "ToWswJOwFLFyRtbbQf2y"
+    },
+    "voice/default/race-start-greeting/gary.mp3": {
+      "hash": "7a615e3e475e4384",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Gary.",
+      "generatedAt": "2026-12-20T19:16:01.146Z",
+      "requestId": "XncMx6mnnCddz7enSaBH"
+    },
+    "voice/default/race-start-greeting/jacob.mp3": {
+      "hash": "a73e14c532f87b1f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Jacob.",
+      "generatedAt": "2026-12-20T19:16:01.829Z",
+      "requestId": "aFQKPGqMvmDe8mHSw7rL"
+    },
+    "voice/default/race-start-greeting/jamison.mp3": {
+      "hash": "a237bee36042ba56",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Jamison.",
+      "generatedAt": "2026-12-20T19:16:02.500Z",
+      "requestId": "rII3CPOyZnuAFYEa0QOU"
+    },
+    "voice/default/race-start-greeting/keith.mp3": {
+      "hash": "ebc12d6f039026a2",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Keith.",
+      "generatedAt": "2026-12-20T19:16:03.163Z",
+      "requestId": "byg29ycDLerrhotEx5g3"
+    },
+    "voice/default/race-start-greeting/lance.mp3": {
+      "hash": "7d622900c0d8214d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Lance.",
+      "generatedAt": "2026-12-20T19:16:03.860Z",
+      "requestId": "LUrbqen5arxPVKPDo1S4"
+    },
+    "voice/default/race-start-greeting/michael.mp3": {
+      "hash": "147e689960e9df57",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Michael.",
+      "generatedAt": "2026-12-20T19:16:05.002Z",
+      "requestId": "jUfXJyUnad1srIwKx1Xp"
+    },
+    "voice/default/race-start-greeting/paulo.mp3": {
+      "hash": "a39611e6b8c16c95",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Paulo.",
+      "generatedAt": "2026-12-20T19:16:05.704Z",
+      "requestId": "jsNnaHbCjfZHTVZ5Gp6r"
+    },
+    "voice/default/race-start-greeting/roy.mp3": {
+      "hash": "8757c2b2cff4bff3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Roy.",
+      "generatedAt": "2026-12-20T19:16:06.540Z",
+      "requestId": "gfnIkUVPnCvCEB8FR26Q"
+    },
+    "voice/default/race-start-greeting/sander.mp3": {
+      "hash": "7dfa073382be33aa",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Sander.",
+      "generatedAt": "2026-12-20T19:16:07.238Z",
+      "requestId": "X5btbZUFq4Lceb9qdayY"
+    },
+    "voice/default/race-start-greeting/slay.mp3": {
+      "hash": "3e4c6b1c74ae4741",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Slay.",
+      "generatedAt": "2026-12-20T19:16:08.058Z",
+      "requestId": "QM7m14869lI5dVWd0KO1"
+    },
+    "voice/default/race-start-greeting/wesley.mp3": {
+      "hash": "ebd9bc7951f93b94",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Wesley.",
+      "generatedAt": "2026-12-20T19:16:09.260Z",
+      "requestId": "ZqdbRjspBk5rajeghN04"
+    },
+    "voice/default/position-overtake-come-on/carlos.mp3": {
+      "hash": "9c9555d7b554657a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Carlos.",
+      "generatedAt": "2026-12-20T19:16:09.904Z",
+      "requestId": "OIZSZYNWvRuSBk7d0U8R"
+    },
+    "voice/default/position-overtake-come-on/christian.mp3": {
+      "hash": "3bfb2a6917ca5bad",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Christian.",
+      "generatedAt": "2026-12-20T19:16:10.597Z",
+      "requestId": "OvdDB0W6Bmth0gr6NhNw"
+    },
+    "voice/default/position-overtake-come-on/derek.mp3": {
+      "hash": "c7d933c930319729",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Derek.",
+      "generatedAt": "2026-12-20T19:16:11.253Z",
+      "requestId": "dNTksuNyIdbyAWKU75oB"
+    },
+    "voice/default/position-overtake-come-on/flat.mp3": {
+      "hash": "11cafa9eae689ba3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Flat.",
+      "generatedAt": "2026-12-20T19:16:11.852Z",
+      "requestId": "Lj0rivVmEHV4hS1IjOu1"
+    },
+    "voice/default/position-overtake-come-on/frano.mp3": {
+      "hash": "45d66e2900b6e323",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Frano.",
+      "generatedAt": "2026-12-20T19:16:12.461Z",
+      "requestId": "aQFFurQSDEeu6A7jDP9Z"
+    },
+    "voice/default/position-overtake-come-on/gary.mp3": {
+      "hash": "9287357b3aab1b8e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Gary.",
+      "generatedAt": "2026-12-20T19:16:13.204Z",
+      "requestId": "1kwRx3aiXaeW7LBuZAP9"
+    },
+    "voice/default/position-overtake-come-on/jacob.mp3": {
+      "hash": "8e7089906c46a089",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Jacob.",
+      "generatedAt": "2026-12-20T19:16:13.945Z",
+      "requestId": "87DyxXUOyPMsANnKPkNT"
+    },
+    "voice/default/position-overtake-come-on/jamison.mp3": {
+      "hash": "97910dafd64bd0f8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Jamison.",
+      "generatedAt": "2026-12-20T19:16:14.586Z",
+      "requestId": "69hbq7gfbdlxp0Hv6jAO"
+    },
+    "voice/default/position-overtake-come-on/keith.mp3": {
+      "hash": "1f526d0d19300af6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Keith.",
+      "generatedAt": "2026-12-20T19:16:15.456Z",
+      "requestId": "i2rLs35ZCGxDmmf8LANu"
+    },
+    "voice/default/position-overtake-come-on/lance.mp3": {
+      "hash": "45fa675f2db387fa",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Lance.",
+      "generatedAt": "2026-12-20T19:16:16.201Z",
+      "requestId": "0mTcEmDSUq14l6hJNaoi"
+    },
+    "voice/default/position-overtake-come-on/michael.mp3": {
+      "hash": "53c378209f48bef2",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Michael.",
+      "generatedAt": "2026-12-20T19:16:16.861Z",
+      "requestId": "XkaD6WlWBOHQJg2bMgZA"
+    },
+    "voice/default/position-overtake-come-on/paulo.mp3": {
+      "hash": "02c55ef9077a3752",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Paulo.",
+      "generatedAt": "2026-12-20T19:16:17.657Z",
+      "requestId": "UUxNjBJIvgFwqJfFocUm"
+    },
+    "voice/default/position-overtake-come-on/roy.mp3": {
+      "hash": "9a8b647c9d10b625",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Roy.",
+      "generatedAt": "2026-12-20T19:16:18.730Z",
+      "requestId": "LEgPeC1jzheOoHsJDn1B"
+    },
+    "voice/default/position-overtake-come-on/sander.mp3": {
+      "hash": "e33091e29204aa3a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Sander.",
+      "generatedAt": "2026-12-20T19:16:19.845Z",
+      "requestId": "5Wyv5qavVOI1CelWViNx"
+    },
+    "voice/default/position-overtake-come-on/slay.mp3": {
+      "hash": "3954ba32f341740d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Slay.",
+      "generatedAt": "2026-12-20T19:16:21.062Z",
+      "requestId": "w47pwkJV55GQHQK3bZrS"
+    },
+    "voice/default/position-overtake-come-on/wesley.mp3": {
+      "hash": "eeb9b91a58396b1c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Wesley.",
+      "generatedAt": "2026-12-20T19:16:21.754Z",
+      "requestId": "6srdxaz9ZL1RkPQn3I1e"
+    },
+    "voice/shawn/names/carlos.mp3": {
+      "hash": "6acc5d4b439dd98f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Carlos",
+      "generatedAt": "2026-12-20T19:15:25.326Z",
+      "requestId": "urryK3X0lL6QkmsQEQ5z"
+    },
+    "voice/shawn/names/michael.mp3": {
+      "hash": "057fb2a098c74ecc",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Michael",
+      "generatedAt": "2026-12-20T19:15:30.978Z",
+      "requestId": "iIAk2NhuQhmF2cF0e0Mw"
+    },
+    "voice/shawn/names/keith.mp3": {
+      "hash": "ca5b7694463760e1",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Keith",
+      "generatedAt": "2026-12-20T19:15:29.871Z",
+      "requestId": "iZxUSrwVgd49QMsgI6cE"
+    },
+    "voice/shawn/names/wesley.mp3": {
+      "hash": "2ed9cd1f5f933f32",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Wesley",
+      "generatedAt": "2026-12-20T19:15:33.781Z",
+      "requestId": "f4Lwf5vynPoZVZHFJvtY"
+    },
+    "voice/shawn/names/jamison.mp3": {
+      "hash": "b7592a42525caeec",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Jamison",
+      "generatedAt": "2026-12-20T19:15:29.391Z",
+      "requestId": "3Kzp3BjMjF67LQccpJW4"
+    },
+    "voice/shawn/names/frano.mp3": {
+      "hash": "1fcdfd1ba16e529c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Frano",
+      "generatedAt": "2026-12-20T19:15:27.588Z",
+      "requestId": "fdxMXkwxaUqVx3JQWh5d"
+    },
+    "voice/shawn/names/christian.mp3": {
+      "hash": "f5c900011fbb799b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Christian",
+      "generatedAt": "2026-12-20T19:15:25.849Z",
+      "requestId": "druci6ztqScuu089WDGV"
+    },
+    "voice/shawn/names/gary.mp3": {
+      "hash": "5c0e011ae77c2d6f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Gary",
+      "generatedAt": "2026-12-20T19:15:28.334Z",
+      "requestId": "2jK1Xb3TtgHWjCVFaZjo"
+    },
+    "voice/shawn/names/roy.mp3": {
+      "hash": "22c8fd6e75e5367b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Roy",
+      "generatedAt": "2026-12-20T19:15:32.123Z",
+      "requestId": "GA59EWVcXTPebTytNbMM"
+    },
+    "voice/shawn/names/derek.mp3": {
+      "hash": "7f15b4d40112db21",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Derek",
+      "generatedAt": "2026-12-20T19:15:26.423Z",
+      "requestId": "L1xinU283JZKBQVX4zNg"
+    },
+    "voice/shawn/names/paulo.mp3": {
+      "hash": "e7a218f5ed30c1ff",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Paulo",
+      "generatedAt": "2026-12-20T19:15:31.522Z",
+      "requestId": "sqCxbqFlQ01SwieF07JM"
+    },
+    "voice/shawn/names/flat.mp3": {
+      "hash": "24618d355d700ba6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Flat",
+      "generatedAt": "2026-12-20T19:15:27.023Z",
+      "requestId": "LpUXaMAkgib2TlwhOjm1"
+    },
+    "voice/shawn/names/slay.mp3": {
+      "hash": "4b0caceb5c64c809",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Slay",
+      "generatedAt": "2026-12-20T19:15:33.210Z",
+      "requestId": "AmWOc41o3V7dT8DWK4wK"
+    },
+    "voice/shawn/names/lance.mp3": {
+      "hash": "c4fff35ba7c4e608",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Lance",
+      "generatedAt": "2026-12-20T19:15:30.419Z",
+      "requestId": "GXETmg1DMYlV6zfHqOYv"
+    },
+    "voice/shawn/names/jacob.mp3": {
+      "hash": "988007e38e9ec7ae",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Jacob",
+      "generatedAt": "2026-12-20T19:15:28.891Z",
+      "requestId": "LmI1lfRx6dAgczVK2Uv5"
+    },
+    "voice/shawn/names/sander.mp3": {
+      "hash": "c138fc95c2bdde3e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Sander",
+      "generatedAt": "2026-12-20T19:15:32.653Z",
+      "requestId": "KtiJJNJbKfQcdpoZjoC8"
+    },
+    "voice/shawn/session-start-greeting/carlos.mp3": {
+      "hash": "98601cf42e34e206",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Carlos,",
+      "generatedAt": "2026-12-20T19:15:34.487Z",
+      "requestId": "ZfMmk3D5h8uQyNo5LLI7"
+    },
+    "voice/shawn/session-start-greeting/michael.mp3": {
+      "hash": "890e1c3c51bd7e95",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Michael,",
+      "generatedAt": "2026-12-20T19:15:41.944Z",
+      "requestId": "aMuM3oME3Q2BWGyhJnPH"
+    },
+    "voice/shawn/session-start-greeting/keith.mp3": {
+      "hash": "e1e254c120b37bc5",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Keith,",
+      "generatedAt": "2026-12-20T19:15:40.250Z",
+      "requestId": "ezEjqUM8FMRKFxzWhlTw"
+    },
+    "voice/shawn/session-start-greeting/wesley.mp3": {
+      "hash": "1c0d964d2b0e5167",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Wesley,",
+      "generatedAt": "2026-12-20T19:15:45.825Z",
+      "requestId": "HrA9diDajX6z9HWxLBJt"
+    },
+    "voice/shawn/session-start-greeting/jamison.mp3": {
+      "hash": "7f6cbdf46c659ee7",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Jamison,",
+      "generatedAt": "2026-12-20T19:15:39.256Z",
+      "requestId": "Vs06KMgsTeIFcwe8Iy1U"
+    },
+    "voice/shawn/session-start-greeting/frano.mp3": {
+      "hash": "af97b18e0e4399da",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Frano,",
+      "generatedAt": "2026-12-20T19:15:37.224Z",
+      "requestId": "cah27ImVEkekwq5IORt5"
+    },
+    "voice/shawn/session-start-greeting/christian.mp3": {
+      "hash": "9ed8064f9f632f8d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Christian,",
+      "generatedAt": "2026-12-20T19:15:35.173Z",
+      "requestId": "4NeiW0QTrZpmFe47U50C"
+    },
+    "voice/shawn/session-start-greeting/gary.mp3": {
+      "hash": "7b26acdd05e9cbce",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Gary,",
+      "generatedAt": "2026-12-20T19:15:37.891Z",
+      "requestId": "gTTTfe5XzxbiNHb1Aggn"
+    },
+    "voice/shawn/session-start-greeting/roy.mp3": {
+      "hash": "3b891bec47d0615d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Roy,",
+      "generatedAt": "2026-12-20T19:15:43.367Z",
+      "requestId": "drt8TMBUpYFnVNZm5RIk"
+    },
+    "voice/shawn/session-start-greeting/derek.mp3": {
+      "hash": "d79d0472b050f0dc",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Derek,",
+      "generatedAt": "2026-12-20T19:15:35.879Z",
+      "requestId": "q9G0oIaLCTsBZbowM6qA"
+    },
+    "voice/shawn/session-start-greeting/paulo.mp3": {
+      "hash": "93f3ea5b0368d5cd",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Paulo,",
+      "generatedAt": "2026-12-20T19:15:42.709Z",
+      "requestId": "UUZ9sNQFvCRnVENjNoFU"
+    },
+    "voice/shawn/session-start-greeting/flat.mp3": {
+      "hash": "1c38df4a81a8a974",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Flat,",
+      "generatedAt": "2026-12-20T19:15:36.503Z",
+      "requestId": "ehleRaPJ47sYVWmiuT2Z"
+    },
+    "voice/shawn/session-start-greeting/slay.mp3": {
+      "hash": "a2156c0cb1a5fad1",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Slay,",
+      "generatedAt": "2026-12-20T19:15:44.835Z",
+      "requestId": "gwHnaWhmtVUzRJeB0NFC"
+    },
+    "voice/shawn/session-start-greeting/lance.mp3": {
+      "hash": "93d3693a035d47af",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Lance,",
+      "generatedAt": "2026-12-20T19:15:41.294Z",
+      "requestId": "5JsElEyp71cDYgX2v7Ou"
+    },
+    "voice/shawn/session-start-greeting/jacob.mp3": {
+      "hash": "bc2725e6bc5cc62f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Jacob,",
+      "generatedAt": "2026-12-20T19:15:38.601Z",
+      "requestId": "y5neT4ev8FSFVQB029bU"
+    },
+    "voice/shawn/session-start-greeting/sander.mp3": {
+      "hash": "96ff675da1051fad",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ok, Sander,",
+      "generatedAt": "2026-12-20T19:15:44.154Z",
+      "requestId": "WEkEHFlgxBCqVCWGQM3K"
+    },
+    "voice/shawn/race-start-greeting/carlos.mp3": {
+      "hash": "d6d7906e4996237b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Carlos.",
+      "generatedAt": "2026-12-20T19:15:57.263Z",
+      "requestId": "CfiKt5KJE9pSAx55beDc"
+    },
+    "voice/shawn/race-start-greeting/michael.mp3": {
+      "hash": "147e689960e9df57",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Michael.",
+      "generatedAt": "2026-12-20T19:16:05.002Z",
+      "requestId": "jUfXJyUnad1srIwKx1Xp"
+    },
+    "voice/shawn/race-start-greeting/keith.mp3": {
+      "hash": "ebc12d6f039026a2",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Keith.",
+      "generatedAt": "2026-12-20T19:16:03.163Z",
+      "requestId": "byg29ycDLerrhotEx5g3"
+    },
+    "voice/shawn/race-start-greeting/wesley.mp3": {
+      "hash": "ebd9bc7951f93b94",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Wesley.",
+      "generatedAt": "2026-12-20T19:16:09.260Z",
+      "requestId": "ZqdbRjspBk5rajeghN04"
+    },
+    "voice/shawn/race-start-greeting/jamison.mp3": {
+      "hash": "a237bee36042ba56",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Jamison.",
+      "generatedAt": "2026-12-20T19:16:02.500Z",
+      "requestId": "rII3CPOyZnuAFYEa0QOU"
+    },
+    "voice/shawn/race-start-greeting/frano.mp3": {
+      "hash": "1147df8c364de843",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Frano.",
+      "generatedAt": "2026-12-20T19:16:00.434Z",
+      "requestId": "ToWswJOwFLFyRtbbQf2y"
+    },
+    "voice/shawn/race-start-greeting/christian.mp3": {
+      "hash": "fdd58d316dca53b0",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Christian.",
+      "generatedAt": "2026-12-20T19:15:57.966Z",
+      "requestId": "0gMYd1flNHiIpha6HEAL"
+    },
+    "voice/shawn/race-start-greeting/gary.mp3": {
+      "hash": "7a615e3e475e4384",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Gary.",
+      "generatedAt": "2026-12-20T19:16:01.146Z",
+      "requestId": "XncMx6mnnCddz7enSaBH"
+    },
+    "voice/shawn/race-start-greeting/roy.mp3": {
+      "hash": "8757c2b2cff4bff3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Roy.",
+      "generatedAt": "2026-12-20T19:16:06.540Z",
+      "requestId": "gfnIkUVPnCvCEB8FR26Q"
+    },
+    "voice/shawn/race-start-greeting/derek.mp3": {
+      "hash": "6ed9f4a9ff7b18fc",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Derek.",
+      "generatedAt": "2026-12-20T19:15:58.700Z",
+      "requestId": "jgmfzN9uNA8ccZ0ERyaB"
+    },
+    "voice/shawn/race-start-greeting/paulo.mp3": {
+      "hash": "a39611e6b8c16c95",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Paulo.",
+      "generatedAt": "2026-12-20T19:16:05.704Z",
+      "requestId": "jsNnaHbCjfZHTVZ5Gp6r"
+    },
+    "voice/shawn/race-start-greeting/flat.mp3": {
+      "hash": "03831f60fe537613",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Flat.",
+      "generatedAt": "2026-12-20T19:15:59.478Z",
+      "requestId": "gzpFyLjFlmwS5jUgFWnE"
+    },
+    "voice/shawn/race-start-greeting/slay.mp3": {
+      "hash": "3e4c6b1c74ae4741",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Slay.",
+      "generatedAt": "2026-12-20T19:16:08.058Z",
+      "requestId": "QM7m14869lI5dVWd0KO1"
+    },
+    "voice/shawn/race-start-greeting/lance.mp3": {
+      "hash": "7d622900c0d8214d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Lance.",
+      "generatedAt": "2026-12-20T19:16:03.860Z",
+      "requestId": "LUrbqen5arxPVKPDo1S4"
+    },
+    "voice/shawn/race-start-greeting/jacob.mp3": {
+      "hash": "a73e14c532f87b1f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Jacob.",
+      "generatedAt": "2026-12-20T19:16:01.829Z",
+      "requestId": "aFQKPGqMvmDe8mHSw7rL"
+    },
+    "voice/shawn/race-start-greeting/sander.mp3": {
+      "hash": "7dfa073382be33aa",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Time to race, Sander.",
+      "generatedAt": "2026-12-20T19:16:07.238Z",
+      "requestId": "X5btbZUFq4Lceb9qdayY"
+    },
+    "voice/shawn/race-end-greeting/carlos.mp3": {
+      "hash": "c53c669d2f29dc56",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Carlos,",
+      "generatedAt": "2026-12-20T19:15:46.599Z",
+      "requestId": "88KZwVVYQnvK9M8To9e0"
+    },
+    "voice/shawn/race-end-greeting/michael.mp3": {
+      "hash": "9689f8d60022f11b",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Michael,",
+      "generatedAt": "2026-12-20T19:15:52.620Z",
+      "requestId": "HjfeA39VhSkFNBRIi90u"
+    },
+    "voice/shawn/race-end-greeting/keith.mp3": {
+      "hash": "e4958d0c30609b9e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Keith,",
+      "generatedAt": "2026-12-20T19:15:51.507Z",
+      "requestId": "afXwm8g4h1gpl13BNjat"
+    },
+    "voice/shawn/race-end-greeting/wesley.mp3": {
+      "hash": "a4dd4717df43900d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Wesley,",
+      "generatedAt": "2026-12-20T19:15:56.161Z",
+      "requestId": "23sVTPwn4xnU1cfq1dpY"
+    },
+    "voice/shawn/race-end-greeting/jamison.mp3": {
+      "hash": "bf89f9db56bc4c08",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Jamison,",
+      "generatedAt": "2026-12-20T19:15:51.028Z",
+      "requestId": "tPkP0sn0ofGbRz0Xnaxb"
+    },
+    "voice/shawn/race-end-greeting/frano.mp3": {
+      "hash": "9358705d3ea0d94f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Frano,",
+      "generatedAt": "2026-12-20T19:15:48.909Z",
+      "requestId": "00REh8AeEbOWRQYCg57W"
+    },
+    "voice/shawn/race-end-greeting/christian.mp3": {
+      "hash": "fd473f07177e7ec8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Christian,",
+      "generatedAt": "2026-12-20T19:15:47.176Z",
+      "requestId": "dOZRY7Wtun5LbvPbgCKh"
+    },
+    "voice/shawn/race-end-greeting/gary.mp3": {
+      "hash": "5bce2bbc1f2eb017",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Gary,",
+      "generatedAt": "2026-12-20T19:15:49.855Z",
+      "requestId": "6w5Bt5aGyqMKQZ1SQBI4"
+    },
+    "voice/shawn/race-end-greeting/roy.mp3": {
+      "hash": "42fb84c84f5ac8dc",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Roy,",
+      "generatedAt": "2026-12-20T19:15:53.728Z",
+      "requestId": "3rY7h2Hps4zoRvRXAJnB"
+    },
+    "voice/shawn/race-end-greeting/derek.mp3": {
+      "hash": "f8c3c1c10ee833bf",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Derek,",
+      "generatedAt": "2026-12-20T19:15:47.754Z",
+      "requestId": "EQz6WWfzZVwzdm80CNNc"
+    },
+    "voice/shawn/race-end-greeting/paulo.mp3": {
+      "hash": "c6022d27fc8684dd",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Paulo,",
+      "generatedAt": "2026-12-20T19:15:53.194Z",
+      "requestId": "rmV19Jng2sX79RReR8Ay"
+    },
+    "voice/shawn/race-end-greeting/flat.mp3": {
+      "hash": "e4b1953a00e3e5db",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Flat,",
+      "generatedAt": "2026-12-20T19:15:48.331Z",
+      "requestId": "UqQBV5iZcnPEFG2SeiU4"
+    },
+    "voice/shawn/race-end-greeting/slay.mp3": {
+      "hash": "9c9695b8344a84d5",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Slay,",
+      "generatedAt": "2026-12-20T19:15:55.141Z",
+      "requestId": "IPnmzkyKWUozRUqySe4c"
+    },
+    "voice/shawn/race-end-greeting/lance.mp3": {
+      "hash": "8eeb8aad2c56ed24",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Lance,",
+      "generatedAt": "2026-12-20T19:15:52.115Z",
+      "requestId": "9O05qxvU1NJv3hdB4G8a"
+    },
+    "voice/shawn/race-end-greeting/jacob.mp3": {
+      "hash": "93bab03111e258c6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Jacob,",
+      "generatedAt": "2026-12-20T19:15:50.389Z",
+      "requestId": "VsathHVDk0XaxGB4Rv6i"
+    },
+    "voice/shawn/race-end-greeting/sander.mp3": {
+      "hash": "fce312ff0c4d30f4",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Sander,",
+      "generatedAt": "2026-12-20T19:15:54.285Z",
+      "requestId": "svyDJUqWcn1KNs1aU9XP"
+    },
+    "voice/shawn/position-overtake-come-on/carlos.mp3": {
+      "hash": "9c9555d7b554657a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Carlos.",
+      "generatedAt": "2026-12-20T19:16:09.904Z",
+      "requestId": "OIZSZYNWvRuSBk7d0U8R"
+    },
+    "voice/shawn/position-overtake-come-on/michael.mp3": {
+      "hash": "53c378209f48bef2",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Michael.",
+      "generatedAt": "2026-12-20T19:16:16.861Z",
+      "requestId": "XkaD6WlWBOHQJg2bMgZA"
+    },
+    "voice/shawn/position-overtake-come-on/keith.mp3": {
+      "hash": "1f526d0d19300af6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Keith.",
+      "generatedAt": "2026-12-20T19:16:15.456Z",
+      "requestId": "i2rLs35ZCGxDmmf8LANu"
+    },
+    "voice/shawn/position-overtake-come-on/wesley.mp3": {
+      "hash": "eeb9b91a58396b1c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Wesley.",
+      "generatedAt": "2026-12-20T19:16:21.754Z",
+      "requestId": "6srdxaz9ZL1RkPQn3I1e"
+    },
+    "voice/shawn/position-overtake-come-on/jamison.mp3": {
+      "hash": "97910dafd64bd0f8",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Jamison.",
+      "generatedAt": "2026-12-20T19:16:14.586Z",
+      "requestId": "69hbq7gfbdlxp0Hv6jAO"
+    },
+    "voice/shawn/position-overtake-come-on/frano.mp3": {
+      "hash": "45d66e2900b6e323",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Frano.",
+      "generatedAt": "2026-12-20T19:16:12.461Z",
+      "requestId": "aQFFurQSDEeu6A7jDP9Z"
+    },
+    "voice/shawn/position-overtake-come-on/christian.mp3": {
+      "hash": "3bfb2a6917ca5bad",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Christian.",
+      "generatedAt": "2026-12-20T19:16:10.597Z",
+      "requestId": "OvdDB0W6Bmth0gr6NhNw"
+    },
+    "voice/shawn/position-overtake-come-on/gary.mp3": {
+      "hash": "9287357b3aab1b8e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Gary.",
+      "generatedAt": "2026-12-20T19:16:13.204Z",
+      "requestId": "1kwRx3aiXaeW7LBuZAP9"
+    },
+    "voice/shawn/position-overtake-come-on/roy.mp3": {
+      "hash": "9a8b647c9d10b625",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Roy.",
+      "generatedAt": "2026-12-20T19:16:18.730Z",
+      "requestId": "LEgPeC1jzheOoHsJDn1B"
+    },
+    "voice/shawn/position-overtake-come-on/derek.mp3": {
+      "hash": "c7d933c930319729",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Derek.",
+      "generatedAt": "2026-12-20T19:16:11.253Z",
+      "requestId": "dNTksuNyIdbyAWKU75oB"
+    },
+    "voice/shawn/position-overtake-come-on/paulo.mp3": {
+      "hash": "02c55ef9077a3752",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Paulo.",
+      "generatedAt": "2026-12-20T19:16:17.657Z",
+      "requestId": "UUxNjBJIvgFwqJfFocUm"
+    },
+    "voice/shawn/position-overtake-come-on/flat.mp3": {
+      "hash": "11cafa9eae689ba3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Flat.",
+      "generatedAt": "2026-12-20T19:16:11.852Z",
+      "requestId": "Lj0rivVmEHV4hS1IjOu1"
+    },
+    "voice/shawn/position-overtake-come-on/slay.mp3": {
+      "hash": "3954ba32f341740d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Slay.",
+      "generatedAt": "2026-12-20T19:16:21.062Z",
+      "requestId": "w47pwkJV55GQHQK3bZrS"
+    },
+    "voice/shawn/position-overtake-come-on/lance.mp3": {
+      "hash": "45fa675f2db387fa",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Lance.",
+      "generatedAt": "2026-12-20T19:16:16.201Z",
+      "requestId": "0mTcEmDSUq14l6hJNaoi"
+    },
+    "voice/shawn/position-overtake-come-on/jacob.mp3": {
+      "hash": "8e7089906c46a089",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Jacob.",
+      "generatedAt": "2026-12-20T19:16:13.945Z",
+      "requestId": "87DyxXUOyPMsANnKPkNT"
+    },
+    "voice/shawn/position-overtake-come-on/sander.mp3": {
+      "hash": "e33091e29204aa3a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Come on, Sander.",
+      "generatedAt": "2026-12-20T19:16:19.845Z",
+      "requestId": "5Wyv5qavVOI1CelWViNx"
     }
   }
 }
