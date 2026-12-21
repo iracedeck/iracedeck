@@ -512,7 +512,7 @@ There is no call when:
 - **the stop cost you nothing** — you rejoined where you were, or ahead;
 - **you drove through** without stopping in your box, such as a drive-through penalty, or turned into the pit lane and back out onto the track;
 - **you were towed or reset to the pits**, since those places were lost to the incident, not the stop;
-- **a full-course caution was out** at any point during the stop — the caution's own [position call](#full-course-caution) on the last lap gives you your race position instead;
+- **a full-course caution was out** at any point during the stop — the caution's own [position call](#full-course-caution) on the last lap gives you your race position instead. iRaceDeck can't see a caution that starts and ends while you watch a replay, so after one of those the call still comes;
 - **the race has ended** for you.
 
 If you turn into the pits again before he reads the order — to serve a drive-through straight after your stop, say — the two count as one visit, and a single call comes once you finally rejoin. If you turn in after he has read it, a call still waiting to be said is dropped, and the new visit gets a call of its own. Toggle the call from **Race Engineer Callouts → Position → Places lost in a pit stop**; it is on by default.
