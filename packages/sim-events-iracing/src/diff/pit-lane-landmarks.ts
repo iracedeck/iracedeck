@@ -28,34 +28,19 @@
  *
  * **The pit-road flag.** The player's car reads the player's own
  * `OnPitRoad`; every other car reads `CarIdxOnPitRoad` (and so does the
- * player when `PlayerCarIdx` or `OnPitRoad` is missing). The edges must hold
- * whether the per-car flag is right or wrong, because it has disagreed with
- * the car's surface in the maintainer's local captures (not committed):
+ * player when `PlayerCarIdx` or `OnPitRoad` is missing). The edges hold
+ * whether the per-car flag is right or wrong, which they had to until #1930:
+ * our SDK reader handed each car another car's flag (car `i` below 18 that of
+ * car `4i`, any other car whether car `i - 18` had a race position), so every
+ * capture from before it (the Spa fixture included) shows remote cars flagged
+ * while racing, and cars leaving their stall unflagged. The reader is right
+ * now, and a remote car teaches all four landmarks.
  *
- * - It reads `true` for cars on the racing surface (`OnTrack`). In
- *   `telemetry-watch-20261104-204104-531.jsonl` twelve cars (18–29) flip to
- *   it at once around the line at 217.85 s, and car 16 about nine seconds
- *   earlier. In `…20260917-191825-092.jsonl` one car's flag tracks the pace
- *   car's pit-lane visit, from just after the pace car turns into the
- *   approach until shortly before it reads `OnTrack` again. The flag also
- *   reads `true` for cars out of the world.
- * - In one online practice session (`…20261109-211106-870.jsonl`, subsession
- *   89998671, Spa 2024 Grand Prix) the player's `CarIdxOnPitRoad` read `true`
- *   throughout, on the track too, so it never flipped; the player's
- *   `OnPitRoad` read `true` in the pit lane (a snapshot at 1342.8 s) and
- *   `false` on the track (the approach callout, which needs it `false`, fired
- *   at both entries). Remote cars' flag disagreed with their surface: some
- *   read `true` while racing and flipped on the track, and car 37 read
- *   `false` through two drive-outs of its stall. Whether qualifying or a race
- *   reads the same is not captured yet.
- *
- * So the player's pit road comes from `OnPitRoad`; any car's pit-road edge
- * needs `AproachingPits` on its pit side (a car driving the pit lane reads it
- * there, as every pit visit in the captures above does), so a flip on the
- * racing surface teaches nothing; and the blend line is learned from a stall
- * exit as well as from pit road ending. A remote car whose `CarIdxOnPitRoad`
- * is sound teaches all four landmarks; one whose flag is not teaches
- * `approachStart`, and `blendEnd` from its stall exits. The Spa session also
+ * What the edges then required still stands: any car's pit-road edge needs
+ * `AproachingPits` on its pit side (a car driving the pit lane reads it
+ * there), so a flip on the racing surface teaches nothing; and the blend line
+ * is learned from a stall exit as well as from pit road ending. The Spa
+ * session (`telemetry-watch-20261109-211106-870.jsonl`, an online practice)
  * shows how tightly the surface boundaries repeat: the approach start within
  * 0.2 m on the player's entry there and two earlier ones, and the blend line
  * within 1.6 m across the player's and car 37's drive-outs. Its pit exit lane

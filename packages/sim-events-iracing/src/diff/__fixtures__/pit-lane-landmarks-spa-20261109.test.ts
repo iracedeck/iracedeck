@@ -107,7 +107,9 @@ describe("pit-lane landmarks from the Spa online practice capture (2026-11-09)",
     });
     expect(fixture.PlayerCarIdx).toBe(PLAYER);
     expect(fixture.cars).toEqual([24, 37, 14, 6]);
-    // The player's per-car flag reads true on every kept tick, the track included.
+    // The capture's `CarIdxOnPitRoad` is from before #1930, each car's flag
+    // another car's (fixture README). The player's reads true on every kept
+    // tick, the track included.
     expect(fixture.ticks.every((t) => t.CarIdxOnPitRoad[0] === true)).toBe(true);
     // Car 37's reads false on every kept tick, its two drive-outs included.
     expect(fixture.ticks.every((t) => t.CarIdxOnPitRoad[1] === false)).toBe(true);
@@ -127,7 +129,7 @@ describe("pit-lane landmarks from the Spa online practice capture (2026-11-09)",
       ["pitRoadStart", PLAYER, "2", expect.closeTo(0.98652, 4)],
       // Car 14's on-track excursion into the approach zone: an approach start, nothing else.
       ["approachStart", 14, "5", expect.closeTo(0.07607, 5)],
-      // Car 37 drives out of its stall with CarIdxOnPitRoad false throughout.
+      // Car 37 drives out of its stall with the recorded CarIdxOnPitRoad false throughout.
       ["blendEnd", 37, "1", expect.closeTo(0.0626, 4)],
     ]);
   });

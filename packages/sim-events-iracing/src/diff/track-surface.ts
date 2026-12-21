@@ -18,9 +18,13 @@
  * `pace-laps.ts`, the leader's in `leader-finish.ts` and the pit-place
  * tracker (#1926); each of the first five used to carry a private copy.
  *
- * Per-car pit state comes from here and never from `CarIdxOnPitRoad`, which
- * real telemetry shows reading true for cars on the racing surface and for
- * empty slots alike (`diff/race-finish.ts`, `diff/opponent-pit.ts`).
+ * `CarIdxOnPitRoad` answers a narrower question: whether the car is between
+ * the pit cones, its stall included. A reader that means the whole pit lane,
+ * the approach and the way out with it, asks the surface here; the gap calls
+ * (`diff/gaps.ts`) and the landmark learner (`diff/pit-lane-landmarks.ts`)
+ * mean pit road itself and read the flag. Until #1930 this package held the
+ * flag to be wrong, true for cars racing and for empty slots: that was our own
+ * SDK reader, which handed each car another car's flag.
  */
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 

@@ -250,9 +250,9 @@ export function fuelFinishToleranceLaps(timeRemainS: number, lapTimeS: number): 
  * - **`null`** when the clock is unknown or unlimited, the leader is
  *   unresolved, has no lap time, has no usable lap fraction (missing, `-1`
  *   off-world, or not below 1 — never taken as `0`), or is in the pits by
- *   `CarIdxTrackSurface` (`InPitStall` or `AproachingPits`; never
- *   `CarIdxOnPitRoad`, which `race-finish.ts` documents as unreliable). A
- *   leader in the pits is about to lose time the lap time does not know of.
+ *   `CarIdxTrackSurface` (`InPitStall` or `AproachingPits`; not
+ *   `CarIdxOnPitRoad`, which turns true only at the pit cones). A leader in
+ *   the pits is about to lose time the lap time does not know of.
  *
  * **The `-1` clock before the start.** Real captures read
  * `SessionTimeRemain = -1` before the race clock starts — through

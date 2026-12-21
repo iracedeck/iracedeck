@@ -228,8 +228,8 @@ export const PIT_LANE_MIN_AGREEING_SAMPLES = 2;
  * session leaves). 5 m keeps all of that with room to spare while two
  * landmarks a car-length apart stay apart. Not yet seen in a capture, so not
  * tuned: the pit-road speed lines (that capture recorded no `OnPitRoad`, and
- * no remote car's `CarIdxOnPitRoad` made a pit-road edge there; see
- * `sim-events-iracing`'s `diff/pit-lane-landmarks.ts`), other tracks, and the
+ * its `CarIdxOnPitRoad` is from before #1930, each car's flag another car's;
+ * see `sim-events-iracing`'s `diff/pit-lane-landmarks.ts`), other tracks, and the
  * scatter across sim builds.
  */
 export const PIT_LANE_TOLERANCE_M = 5;

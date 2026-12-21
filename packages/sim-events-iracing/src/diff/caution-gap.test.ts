@@ -244,7 +244,7 @@ describe("measureCautionGap — the pack spacing", () => {
     expect(CATCH_UP_MIN_SPACING_SAMPLES).toBe(4);
   });
 
-  it("leaves out a pair with either car off the track surface — by CarIdxTrackSurface, never CarIdxOnPitRoad", () => {
+  it("leaves out a pair with either car off the track surface — by CarIdxTrackSurface, not CarIdxOnPitRoad", () => {
     const base = singleFile(10);
     const all = measure(field(base), 10);
 
@@ -257,8 +257,7 @@ describe("measureCautionGap — the pack spacing", () => {
       expect(measure(field(cars), 10).spacingSamples, TrkLoc[surface]).toBe(6);
     }
 
-    // `CarIdxOnPitRoad` reads true for racing cars on track and for empty
-    // slots alike (spec finding 6): it changes nothing.
+    // `CarIdxOnPitRoad` is not read, whatever it says: it changes nothing.
     const lying = field(base, { CarIdxOnPitRoad: new Array(72).fill(true) });
 
     expect(measure(lying, 10).spacingSamples).toBe(8);
