@@ -160,6 +160,130 @@ describe("IRacingSDK", () => {
       expect(telemetry).not.toBe(null);
       expect(telemetry?.Speed).toBeCloseTo(50.5, 1);
     });
+
+    // The layout iRacing publishes: every variable packed at its own element
+    // size, the per-car bool array 72 bytes long with an int array right
+    // behind it. Read at any other stride, element i of the bool array is
+    // another car's flag, and the last ones are the next variable's bytes.
+    describe("arrays, at each type's own element size (issue #1930)", () => {
+      const CARS = 72;
+
+      type ArrayVar = {
+        name: string;
+        type: VarType;
+        /** The bytes one element takes, as `irsdk_defines.h` gives it: written out, so the test does not lean on `VarTypeBytes`. */
+        bytes: number;
+        values: readonly (number | boolean)[];
+        write: (buffer: Buffer, offset: number, value: number) => void;
+      };
+
+      /** Lay the arrays out back to back in a real buffer and read them through the SDK. */
+      function read(vars: readonly ArrayVar[]): Record<string, unknown> {
+        const offsets: number[] = [];
+        let size = 0;
+
+        for (const { bytes, values } of vars) {
+          offsets.push(size);
+          size += bytes * values.length;
+        }
+
+        const buffer = Buffer.alloc(size);
+
+        vars.forEach(({ bytes, values, write }, v) => {
+          values.forEach((value, i) => write(buffer, offsets[v]! + i * bytes, Number(value)));
+        });
+
+        vi.mocked(mockNative.getHeader).mockReturnValue({
+          ver: 1,
+          status: 1,
+          tickRate: 60,
+          sessionInfoUpdate: 0,
+          sessionInfoLen: 100,
+          sessionInfoOffset: 144,
+          numVars: vars.length,
+          varHeaderOffset: 244,
+          numBuf: 4,
+          bufLen: size,
+        });
+        vi.mocked(mockNative.getVarHeaderEntry).mockImplementation((index) => ({
+          type: vars[index]!.type,
+          offset: offsets[index]!,
+          count: vars[index]!.values.length,
+          countAsTime: false,
+          name: vars[index]!.name,
+          desc: "",
+          unit: "",
+        }));
+        vi.mocked(mockNative.waitForData).mockReturnValue(buffer);
+        sdk.connect();
+
+        return sdk.getTelemetry() as Record<string, unknown>;
+      }
+
+      const ints = (name: string, values: readonly number[], type: VarType = VarType.Int): ArrayVar => ({
+        name,
+        type,
+        bytes: 4,
+        values,
+        write: (buffer, offset, value) => buffer.writeInt32LE(value, offset),
+      });
+
+      it("reads each car's own flag, and none of the int array behind it", () => {
+        const onPitRoad = [2, 12, 40, 71];
+        const positions = Array.from({ length: CARS }, (_, i) => i + 1);
+        const telemetry = read([
+          {
+            name: "CarIdxOnPitRoad",
+            type: VarType.Bool,
+            bytes: 1,
+            values: Array.from({ length: CARS }, (_, i) => onPitRoad.includes(i)),
+            write: (buffer, offset, value) => buffer.writeInt8(value, offset),
+          },
+          ints("CarIdxPosition", positions),
+        ]);
+        const flags = telemetry.CarIdxOnPitRoad as boolean[];
+
+        expect(flags).toHaveLength(CARS);
+        expect(flags.flatMap((on, i) => (on === false ? [] : [[i, on]]))).toEqual(onPitRoad.map((i) => [i, true]));
+        expect(telemetry.CarIdxPosition).toEqual(positions);
+      });
+
+      it("reads an array of every other type back as it was written", () => {
+        const telemetry = read([
+          {
+            name: "Doubles",
+            type: VarType.Double,
+            bytes: 8,
+            values: [1.5, -2.25, 1e12],
+            write: (buffer, offset, value) => buffer.writeDoubleLE(value, offset),
+          },
+          {
+            name: "Floats",
+            type: VarType.Float,
+            bytes: 4,
+            values: [0.5, -0.25, 1024],
+            write: (buffer, offset, value) => buffer.writeFloatLE(value, offset),
+          },
+          ints("Ints", [7, -8, 2_000_000_000]),
+          ints("BitFields", [0x0001_0000, 0x0000_8000, 3], VarType.BitField),
+          {
+            name: "Chars",
+            type: VarType.Char,
+            bytes: 1,
+            values: [65, 66, 67, 68, 69],
+            write: (buffer, offset, value) => buffer.writeInt8(value, offset),
+          },
+        ]);
+
+        expect(telemetry).toEqual({
+          Doubles: [1.5, -2.25, 1e12],
+          Floats: [0.5, -0.25, 1024],
+          Ints: [7, -8, 2_000_000_000],
+          BitFields: [0x0001_0000, 0x0000_8000, 3],
+          Chars: [65, 66, 67, 68, 69],
+        });
+      });
+    });
   });
 
   describe("getSessionInfo", () => {
