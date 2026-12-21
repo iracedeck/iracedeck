@@ -17,11 +17,11 @@
     "deploy": "pnpm build && firebase deploy --only hosting"
   },
   "dependencies": {
-    "@astrojs/markdown-satteri": "0.4.10",
-    "@astrojs/starlight": "0.43.2",
+    "@astrojs/markdown-satteri": "0.5.0",
+    "@astrojs/starlight": "0.43.3",
     "@fontsource-variable/exo": "5.3.1",
-    "astro": "7.4.13",
-    "astro-mermaid": "2.2.1",
+    "astro": "7.5.2",
+    "astro-mermaid": "2.2.2",
     "mermaid": "12.4.0",
     "sharp": "0.35.6"
   },
@@ -32,6 +32,6 @@
     "@iracedeck/voice-packs": "workspace:*",
     "firebase-tools": "15.37.0",
     "satteri": "0.11.7",
-    "tsx": "4.23.15"
+    "tsx": "4.23.16"
   }
 }
