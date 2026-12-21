@@ -1722,16 +1722,6 @@ describe('the "Crash into a full-course caution" shortcut (issue #1185)', () => 
 describe("the teardown after a failed run (issues #1167, #1113)", () => {
   const withTeardown = SCENARIO_SHORTCUTS.filter((s) => s.teardownSequence !== undefined);
   const leavesReplay = (step: TelemetryStep): boolean => step.patch.IsReplayPlaying === false;
-  /** The teardowns that close a replay-mode bracket: every one but the race-order clears. */
-  const replayBrackets = withTeardown.filter((s) => (s.teardownSequence ?? []).some(leavesReplay));
-  /** The pit-stop buttons' teardowns (#1756): a listen, then the seeded race order deleted — no bracket. */
-  const RACE_ORDER_CLEARS = [
-    "position-pit-visit-gained-one",
-    "position-pit-visit-gained-two",
-    "position-pit-visit-level-silent",
-    "position-pit-visit-lost-one",
-    "position-pit-visit-lost-three",
-  ];
 
   it("drops the listening holds and keeps the hold of a step that turns IsReplayPlaying off", () => {
     expect(
@@ -1750,13 +1740,11 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
   });
 
   it("covers the buttons that carry a teardown", () => {
-    // Two kinds, and no other. The replay brackets: every shortcut whose setup
-    // opens a replay-mode bracket (#1768; the guard is in
-    // `replay-teardown.test.ts`), and the two Live View buttons, whose
+    // Every shortcut whose setup opens a replay-mode bracket (#1768; the guard
+    // is in `replay-teardown.test.ts`), the two Live View buttons, whose
     // teardown is the live-view exit under audition and closes it again
-    // (#1759). The race-order clears: the three pit-stop buttons, which seed a
-    // race order before the publish and delete it after the line's queue
-    // wait (#1756), opening no bracket.
+    // (#1759), the five pit-visit buttons, whose teardown drops the race order
+    // they seeded inside a bracket (#1756), and no other.
     expect(withTeardown.map((s) => s.id).sort()).toEqual([
       "auto-fuel-takeover",
       "damage-repair-needed",
@@ -1801,19 +1789,7 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
     },
   );
 
-  it("closes a replay bracket in every teardown but the race-order clears", () => {
-    // The guard on the narrowing below: it can neither come up empty nor drop
-    // a bracket a teardown stopped closing.
-    expect(replayBrackets.length).toBeGreaterThan(0);
-    expect(replayBrackets.map((s) => s.id).sort()).toEqual(
-      withTeardown
-        .map((s) => s.id)
-        .filter((id) => !RACE_ORDER_CLEARS.includes(id))
-        .sort(),
-    );
-  });
-
-  it.each(replayBrackets.map((s) => [s.id, s.teardownSequence ?? []] as const))(
+  it.each(withTeardown.map((s) => [s.id, s.teardownSequence ?? []] as const))(
     "%s holds past the replay exit grace on every step that leaves replay mode, a failed run included",
     (_, teardown) => {
       const exits = failedRunTeardown(teardown).filter(leavesReplay);

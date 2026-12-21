@@ -90,21 +90,23 @@ describe("the pit-stop buttons' setup", () => {
     expect(shortcut.telemetrySequence).toEqual([IN_CAR_ON_TRACK, { patch: pitStopRaceOrder(position), tick: true }]);
   });
 
-  it.each(BUTTONS)("%s listens through the line's queue wait, then deletes the order, ticked", (id) => {
+  it.each(BUTTONS)("%s listens through the line's queue wait, then deletes the order inside a replay bracket", (id) => {
     const teardown = shortcutOf(id).teardownSequence ?? [];
 
     expect(teardown).toEqual([
       { patch: {}, holdMs: pitStopListenMs() },
-      { patch: { CarIdxLapCompleted: null, CarIdxLapDistPct: null }, tick: true },
+      { patch: { IsReplayPlaying: true, CarIdxLapCompleted: null, CarIdxLapDistPct: null }, tick: true },
+      { patch: { IsReplayPlaying: false }, holdMs: expect.any(Number), tick: true },
+      { patch: {}, tick: true },
     ]);
     expect(pitStopListenMs()).toBeGreaterThan(20_000);
-    // After a failed run only the delete matters: the listening hold goes.
-    expect(failedRunTeardown(teardown).every((step) => step.holdMs === undefined)).toBe(true);
+    // After a failed run the listening hold goes; the bracket and its settle stay.
+    expect(failedRunTeardown(teardown)).toEqual([{ patch: {} }, ...teardown.slice(1)]);
   });
 });
 
 describe("what the pit-stop buttons are heard to do (issue #1756)", () => {
-  const { boot, apply, publish, press, heard } = useHeardRig(CLIP_MS);
+  const { boot, apply, publish, press, heard, heardAndCleared } = useHeardRig(CLIP_MS);
 
   it.each(BUTTONS)("%s refuses to start while the mock SDK is disconnected", (id) => {
     // A disconnected translator takes no tick, so the seeded order would never be read.
@@ -199,11 +201,41 @@ describe("what the pit-stop buttons are heard to do (issue #1756)", () => {
     expect(getLivePosition()).toBeNull();
   });
 
-  // Each on its own: pressed one after another, two buttons that seed different
-  // positions are a place change to the overtake diff, which keeps its baseline
-  // through the unranked ticks between them (a harness gap, #1952).
+  // At speed, where the overtake reactions are allowed, and in the order the
+  // page lists them, then round again: nothing one button seeded may reach the
+  // next one's line, or publish a pass nobody made.
+  it.each([
+    ["running", true],
+    ["paused", false],
+  ])("the buttons pressed one after another each say their own position, with the tick loop %s", (_loop, ticking) => {
+    boot("race", { ticking });
+    apply([{ patch: { Speed: 65 }, tick: true }]);
+
+    const events: string[] = [];
+    const unsubscribes = ALL_EVENT_NAMES.map((name) => getEventBus().subscribe(name, (ev) => events.push(ev.event)));
+
+    try {
+      for (const [id, line] of [
+        ["position-pit-visit-lost-one", LOST_ONE],
+        ["position-pit-visit-lost-three", LOST_THREE],
+        ["position-pit-visit-gained-one", GAINED_ONE],
+        ["position-pit-visit-gained-two", GAINED_TWO],
+        ["position-pit-visit-level-silent", []],
+        ["position-pit-visit-lost-one", LOST_ONE],
+      ] as const) {
+        press(id);
+
+        expect(heardAndCleared(), id).toEqual(line);
+      }
+    } finally {
+      for (const unsubscribe of unsubscribes) unsubscribe();
+    }
+
+    expect(events.filter((name) => name.startsWith("overtake."))).toEqual([]);
+  });
+
   it.each(BUTTONS)(
-    "%s seeds and deletes its order with no event but the first-on-track one no callout consumes",
+    "%s seeds and deletes its order with no event but the replay bracket's own and the first-on-track one",
     (id) => {
       boot("race", { ticking: false });
 
@@ -219,7 +251,7 @@ describe("what the pit-stop buttons are heard to do (issue #1756)", () => {
         for (const unsubscribe of unsubscribes) unsubscribe();
       }
 
-      expect(events.filter((name) => name !== "driver.firstOnTrack")).toEqual([]);
+      expect(events.filter((name) => name !== "driver.firstOnTrack" && name !== "sim.liveViewChanged")).toEqual([]);
     },
   );
 });

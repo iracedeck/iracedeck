@@ -568,22 +568,6 @@ export function pitStopListenMs(): number {
   return (contract.maxQueueWaitMs ?? DEFAULT_MAX_QUEUE_WAIT_MS) + PIT_STOP_LISTEN_MARGIN_MS;
 }
 
-/**
- * The pit-stop buttons' teardown (issue #1756): listen for
- * {@link pitStopListenMs}, then delete the race order again, ticked, so the
- * next button starts from the presets' premise — no per-car lap progress,
- * which the caution buttons count on — and the translator's latest tick
- * agrees with the mock. After a failed run the listening hold is dropped
- * ({@link failedRunTeardown}) and only the delete is applied.
- */
-const PIT_STOP_TEARDOWN: readonly TelemetryStep[] = [
-  // The order must outlive a wait in the queue: a line that waited behind
-  // another reads its number only as it leaves the queue, and with the order
-  // already gone it resolves no number and drops whole.
-  { patch: {}, holdMs: pitStopListenMs() },
-  { patch: PIT_STOP_RACE_ORDER_CLEAR, tick: true },
-];
-
 function pitStatus(
   id: string,
   label: string,
@@ -1252,6 +1236,32 @@ const SEEDED_TICK: TelemetryStep = { patch: {}, tick: true };
 const CLOSE_REPLAY_TEARDOWN: readonly TelemetryStep[] = [
   { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
   SEEDED_TICK,
+];
+
+/**
+ * The pit-stop buttons' teardown (issue #1756): listen for
+ * {@link pitStopListenMs}, then delete the race order inside a replay-mode
+ * bracket, so the next button starts from the presets' premise: no per-car lap
+ * progress, which the caution buttons count on, and none remembered.
+ *
+ * Deleting the order alone is not enough. The translator keeps its last order
+ * through ticks that rank nobody, so the next button's order would be read as
+ * a move from this one's: past the teleport threshold the player's place
+ * freezes, and "gained one" after "lost three" says P7 for P5; under it the
+ * overtake diff can publish a pass nobody made. The replay wipe drops both.
+ *
+ * The bracket is here and not in the setup because entering a replay cuts the
+ * line on the air, and a tester may press one of these behind another line to
+ * hear it queue. After a failed run the listening hold is dropped
+ * ({@link failedRunTeardown}); the bracket and its settle stay.
+ */
+const PIT_STOP_TEARDOWN: readonly TelemetryStep[] = [
+  // The order must outlive a wait in the queue: a line that waited behind
+  // another reads its number only as it leaves the queue, and with the order
+  // already gone it resolves no number and drops whole.
+  { patch: {}, holdMs: pitStopListenMs() },
+  { patch: { IsReplayPlaying: true, ...PIT_STOP_RACE_ORDER_CLEAR }, tick: true },
+  ...CLOSE_REPLAY_TEARDOWN,
 ];
 
 /**
