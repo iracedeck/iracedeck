@@ -66,7 +66,7 @@ const POSITION_READOUT_IDS = [
   "pit-crew.race-status",
   "pit-crew.overtake-gained-position",
   "pit-crew.overtake-lost-position",
-  "pit-crew.position-pit-stop-lost",
+  "pit-crew.position-pit-visit",
 ];
 
 /** The shortcuts `inCarOnTrack` wrapped: their first step is the shared in-car step. */
@@ -79,7 +79,7 @@ const IN_CAR_WRAPPED = SCENARIO_SHORTCUTS.filter((s) => s.telemetrySequence?.[0]
  * refuses. Each is checked below to reach no readout, so a control cannot
  * hide a button that needs the wrap.
  */
-const SILENT_CONTROLS = ["position-pit-stop-gained-silent"];
+const SILENT_CONTROLS = ["position-pit-visit-gained-silent"];
 
 /** The shortcuts `atRacingSpeed` wrapped, which put the car on track too. */
 const AT_SPEED_WRAPPED = new Set(

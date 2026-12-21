@@ -51,14 +51,14 @@ const BEST_LAP = {
 };
 const BEST_LAP_HEARD = ["lap-time-intro/best-lap-yet", "lap-time-clock/1m23", "lap-time-thousandths/456"];
 
-const LOST_ONE = ["position-pit-stop/lost-a-position", "position-intro-worse/currently", "position-number/6"];
-const LOST_THREE = ["position-pit-stop/lost-positions", "position-intro-worse/currently", "position-number/8"];
+const LOST_ONE = ["position-pit-visit/lost-a-position", "position-intro-worse/currently", "position-number/6"];
+const LOST_THREE = ["position-pit-visit/lost-positions", "position-intro-worse/currently", "position-number/8"];
 
 /** The pit-stop buttons, with the position each seeds. */
 const BUTTONS = [
-  ["position-pit-stop-lost-one", 6],
-  ["position-pit-stop-lost-three", 8],
-  ["position-pit-stop-gained-silent", 5],
+  ["position-pit-visit-lost-one", 6],
+  ["position-pit-visit-lost-three", 8],
+  ["position-pit-visit-gained-silent", 5],
 ] as const;
 
 describe("pitStopRaceOrder", () => {
@@ -109,21 +109,21 @@ describe("what the pit-stop buttons are heard to do (issue #1756)", () => {
 
   it.each(["race", "race-oval"])("lost one is heard at its live position, P6, on the %s preset", (preset) => {
     boot(preset, { ticking: false });
-    press("position-pit-stop-lost-one");
+    press("position-pit-visit-lost-one");
 
     expect(heard()).toEqual(LOST_ONE);
   });
 
   it.each(["race", "race-oval"])("lost three is heard at its live position, P8, on the %s preset", (preset) => {
     boot(preset, { ticking: false });
-    press("position-pit-stop-lost-three");
+    press("position-pit-visit-lost-three");
 
     expect(heard()).toEqual(LOST_THREE);
   });
 
   it("lost three is heard with the tick loop running too", () => {
     boot("race");
-    press("position-pit-stop-lost-three");
+    press("position-pit-visit-lost-three");
 
     expect(heard()).toEqual(LOST_THREE);
   });
@@ -133,7 +133,7 @@ describe("what the pit-stop buttons are heard to do (issue #1756)", () => {
     // publish here, so the teardown's listening hold is what keeps it.
     boot("race", { ticking: false });
     publish("lap.completed", BEST_LAP);
-    press("position-pit-stop-lost-three");
+    press("position-pit-visit-lost-three");
 
     expect(heard()).toEqual([...BEST_LAP_HEARD, ...LOST_THREE]);
   });
@@ -141,14 +141,14 @@ describe("what the pit-stop buttons are heard to do (issue #1756)", () => {
   it("gained one stays silent with the order seeded — the live position the line would say is readable", () => {
     boot("race", { ticking: false });
 
-    const shortcut = shortcutOf("position-pit-stop-gained-silent");
+    const shortcut = shortcutOf("position-pit-visit-gained-silent");
 
     apply(shortcut.telemetrySequence);
 
     // The setup the loss buttons are heard on: what is left is the loss-only rule.
     expect(getLivePosition()?.position).toBe(5);
 
-    press("position-pit-stop-gained-silent");
+    press("position-pit-visit-gained-silent");
 
     expect(heard()).toEqual([]);
   });
@@ -156,7 +156,7 @@ describe("what the pit-stop buttons are heard to do (issue #1756)", () => {
   it("control: without the seeded order a loss button says nothing — the number is the line's", () => {
     boot("race", { ticking: false });
 
-    const shortcut = shortcutOf("position-pit-stop-lost-one");
+    const shortcut = shortcutOf("position-pit-visit-lost-one");
 
     apply(shortcut.telemetrySequence?.filter((step) => step === IN_CAR_ON_TRACK));
     expect(getLivePosition()).toBeNull();

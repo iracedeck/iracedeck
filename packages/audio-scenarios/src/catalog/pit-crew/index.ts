@@ -208,7 +208,7 @@ import {
 } from "./position-readout.js";
 import {
   buildPositionContract,
-  buildPositionPitStopLostContract,
+  buildPositionPitVisitContract,
   registerPositionVocabulary,
   SCENARIO_ID_TO_POSITION_ID,
 } from "./position.js";
@@ -484,7 +484,7 @@ export {
 export { splitLapTime } from "./lap-time-readout.js";
 export {
   buildPositionContract,
-  buildPositionPitStopLostContract,
+  buildPositionPitVisitContract,
   POSITION_CLIP_SOURCES,
   type PositionCalloutId,
   positionChangeIsAnnounceable,
@@ -2117,7 +2117,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   engine.defineContract(
     wrapWithMaster(
       wrapCalloutScenario(
-        buildPositionPitStopLostContract({
+        buildPositionPitVisitContract({
           getRaceFinishedFired: d.getRaceFinishedFired,
           getUnderFullCourseCaution: d.getUnderFullCourseCaution,
           getLatestTelemetry: d.getLatestTelemetry,

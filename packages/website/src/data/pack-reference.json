@@ -3402,10 +3402,10 @@
       }
     },
     {
-      "id": "pit-crew.position-pit-stop-lost",
+      "id": "pit-crew.position-pit-visit",
       "family": null,
       "event": "position.pitVisitSettled",
-      "description": "About ten seconds after you are back on the track from pit road in a race, when the visit cost you places, whether you stopped in your box or drove through; never for a tow to the pits or a visit under a full-course caution.",
+      "description": "About ten seconds after you are back on the track from pit road in a race, stop or drive-through, when the visit cost you places; never after a tow or a full-course caution.",
       "frame": "radio",
       "weight": 10,
       "weightBand": "CHATTER",
@@ -3420,8 +3420,8 @@
       "references": {
         "pools": [
           "position-intro-worse/currently",
-          "position-pit-stop/lost-a-position",
-          "position-pit-stop/lost-positions"
+          "position-pit-visit/lost-a-position",
+          "position-pit-visit/lost-positions"
         ],
         "vars": [
           "positionReadout.number"
@@ -3429,7 +3429,7 @@
         "conds": [],
         "cases": [
           {
-            "name": "position.pitVisitLoss",
+            "name": "position.pitVisitChange",
             "keys": [
               "one",
               "several"
@@ -5667,7 +5667,7 @@
         "usedBy": [
           "pit-crew.overtake-gained-position",
           "pit-crew.overtake-lost-position",
-          "pit-crew.position-pit-stop-lost"
+          "pit-crew.position-pit-visit"
         ]
       },
       {
@@ -6260,14 +6260,14 @@
         ]
       },
       {
-        "name": "position.pitVisitLoss",
+        "name": "position.pitVisitChange",
         "description": "How many places the driver's own pit stop cost, from the position just before the pit lane to the position once the order settled after the car is back on the track, in class positions in a multi-class race. Resolves only for the pit-stop callout; the case says nothing for a stop that lost no places.",
         "keys": {
           "one": "The visit cost one place.",
           "several": "The visit cost two or more places."
         },
         "usedBy": [
-          "pit-crew.position-pit-stop-lost"
+          "pit-crew.position-pit-visit"
         ]
       },
       {
@@ -63927,7 +63927,7 @@
           "usedBy": [
             "pit-crew.caution-position",
             "pit-crew.position-change",
-            "pit-crew.position-pit-stop-lost"
+            "pit-crew.position-pit-visit"
           ],
           "viaVar": [
             "position.intro",
@@ -66959,7 +66959,7 @@
       ]
     },
     {
-      "group": "position-pit-stop",
+      "group": "position-pit-visit",
       "lines": [
         {
           "base": "lost-a-position",
@@ -66968,7 +66968,7 @@
           ],
           "takes": 1,
           "usedBy": [
-            "pit-crew.position-pit-stop-lost"
+            "pit-crew.position-pit-visit"
           ],
           "viaVar": [],
           "playedBy": null
@@ -66980,7 +66980,7 @@
           ],
           "takes": 1,
           "usedBy": [
-            "pit-crew.position-pit-stop-lost"
+            "pit-crew.position-pit-visit"
           ],
           "viaVar": [],
           "playedBy": null

@@ -1,10 +1,10 @@
 /**
  * Places lost in the player's own pit stop (issue #1756, spec 2026-11-22
- * decisions 8 and 9): `pit-crew.position-pit-stop-lost`.
+ * decisions 8 and 9): `pit-crew.position-pit-visit`.
  *
  * Drives the contract through the real scenario engine with the bundled
  * voice's real `callouts.json` narrowed to the entries a case needs, so the
- * `position.pitVisitLoss` case, the live `positionReadout.number`, the
+ * `position.pitVisitChange` case, the live `positionReadout.number`, the
  * `where:`, the speak-time gate, the queue and the end all run the production
  * path. The cases that check what the line says, when it refuses, its wait,
  * its end and its opt-in register the whole catalog through `registerPitCrew`
@@ -60,13 +60,13 @@ import {
   tryClaimPositionAnnouncement,
 } from "./position-readout.js";
 import {
-  buildPositionPitStopLostContract,
-  PIT_STOP_LOSS_KEYS,
-  placesLostInPitStop,
-  POSITION_PIT_STOP_LOST_ID,
-  type PositionPitStopLostDeps,
+  buildPositionPitVisitContract,
+  PIT_VISIT_CHANGE_KEYS,
+  placesLostInPitVisit,
+  POSITION_PIT_VISIT_ID,
+  type PositionPitVisitDeps,
   registerPositionVocabulary,
-  resolvePitStopLoss,
+  resolvePitVisitChange,
   SCENARIO_ID_TO_POSITION_ID,
 } from "./position.js";
 import { _resetRadarEngine } from "./radar-engine.js";
@@ -128,8 +128,8 @@ function flush(audio: FakeAudio, iterations = 20): void {
 
 const VOICE = "default";
 
-const LOST_ONE = `voice/${VOICE}/position-pit-stop/lost-a-position-01.mp3`;
-const LOST_MANY = `voice/${VOICE}/position-pit-stop/lost-positions-01.mp3`;
+const LOST_ONE = `voice/${VOICE}/position-pit-visit/lost-a-position-01.mp3`;
+const LOST_MANY = `voice/${VOICE}/position-pit-visit/lost-positions-01.mp3`;
 const CURRENTLY = `voice/${VOICE}/position-intro-worse/currently-01.mp3`;
 const BLOCKER = "test/blocker.mp3";
 const READBACK = "test/readback-exit.mp3";
@@ -178,7 +178,7 @@ let inPitLane: boolean | null;
 /** The live position `positionReadout.number` speaks — the canonical order's, at speak time. */
 let live: LivePosition | null;
 
-const deps: Required<PositionPitStopLostDeps> = {
+const deps: Required<PositionPitVisitDeps> = {
   getRaceFinishedFired: () => raceFinished,
   getUnderFullCourseCaution: () => underCaution,
   getLatestTelemetry: () => telemetry,
@@ -191,7 +191,7 @@ const deps: Required<PositionPitStopLostDeps> = {
  * production order: vocabulary, contracts, the script.
  */
 function setUp(
-  contract: ScenarioContract = buildPositionPitStopLostContract(deps),
+  contract: ScenarioContract = buildPositionPitVisitContract(deps),
   extra: (e: IScenarioEngine) => readonly string[] = () => [],
 ): void {
   _resetAudioScenarios();
@@ -208,16 +208,16 @@ function setUp(
 
   const extraIds = extra(engine);
 
-  engine.setScripts(new Map([[VOICE, narrowed([POSITION_PIT_STOP_LOST_ID, ...extraIds])]]));
+  engine.setScripts(new Map([[VOICE, narrowed([POSITION_PIT_VISIT_ID, ...extraIds])]]));
 }
 
 /** Whether the pit-stop line's opt-in is on for {@link setUpRegistered}'s engine. */
-let pitStopLostEnabled = true;
+let pitVisitEnabled = true;
 
 /**
  * A fresh engine with the whole catalog registered through `registerPitCrew`
  * and the bundled script set after it, as the plugins do, the opt-in read
- * from {@link pitStopLostEnabled}.
+ * from {@link pitVisitEnabled}.
  */
 function setUpRegistered(): void {
   _resetAudioScenarios();
@@ -230,7 +230,7 @@ function setUpRegistered(): void {
     getStandingStart: () => false,
     isCalloutEnabled: (key) =>
       familyGate(LAP_TIME_CALLOUTS, () => false)(key) &&
-      familyGate(POSITION_CALLOUTS, (id) => id !== "pit-stop-lost" || pitStopLostEnabled)(key),
+      familyGate(POSITION_CALLOUTS, (id) => id !== "pit-visit" || pitVisitEnabled)(key),
     getRaceFinishedFired: () => raceFinished,
     getLivePosition: () => live,
     getUnderFullCourseCaution: () => underCaution,
@@ -262,7 +262,7 @@ function holdTheBus(): void {
 }
 
 beforeEach(() => {
-  pitStopLostEnabled = true;
+  pitVisitEnabled = true;
   raceFinished = false;
   underCaution = false;
   telemetry = ON_TRACK;
@@ -284,25 +284,25 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("placesLostInPitStop — the payload's car-by-car count (decision 5a)", () => {
+describe("placesLostInPitVisit — the payload's car-by-car count (decision 5a)", () => {
   it("reads placesLost: a loss, no change and a gain", () => {
-    expect(placesLostInPitStop({ placesLost: 3, previousPosition: 5, position: 8 })).toBe(3);
-    expect(placesLostInPitStop({ placesLost: 0, previousPosition: 5, position: 5 })).toBe(0);
-    expect(placesLostInPitStop({ placesLost: -1, previousPosition: 6, position: 5 })).toBe(-1);
+    expect(placesLostInPitVisit({ placesLost: 3, previousPosition: 5, position: 8 })).toBe(3);
+    expect(placesLostInPitVisit({ placesLost: 0, previousPosition: 5, position: 5 })).toBe(0);
+    expect(placesLostInPitVisit({ placesLost: -1, previousPosition: 6, position: 5 })).toBe(-1);
   });
 
   it("never subtracts the positions: a car that joined, left or was left out moves them without counting", () => {
     // Three places down by the positions, one car by car.
-    expect(placesLostInPitStop({ placesLost: 1, previousPosition: 5, position: 8 })).toBe(1);
+    expect(placesLostInPitVisit({ placesLost: 1, previousPosition: 5, position: 8 })).toBe(1);
     // Two places down by the positions, none car by car.
-    expect(placesLostInPitStop({ placesLost: 0, previousPosition: 5, position: 7 })).toBe(0);
+    expect(placesLostInPitVisit({ placesLost: 0, previousPosition: 5, position: 7 })).toBe(0);
     // Up a place by the positions, yet two cars passed.
-    expect(placesLostInPitStop({ placesLost: 2, previousPosition: 6, position: 5 })).toBe(2);
+    expect(placesLostInPitVisit({ placesLost: 2, previousPosition: 6, position: 5 })).toBe(2);
   });
 
   it("reads the count in a multi-class race as the translator gave it, whatever either order did", () => {
     expect(
-      placesLostInPitStop({
+      placesLostInPitVisit({
         placesLost: 1,
         previousPosition: 10,
         position: 14,
@@ -314,24 +314,24 @@ describe("placesLostInPitStop — the payload's car-by-car count (decision 5a)",
   });
 
   it("is null when the settled position the readout speaks in is missing or not a real position", () => {
-    expect(placesLostInPitStop({ placesLost: 2, previousPosition: 5, position: 8, isMultiClass: true })).toBeNull();
+    expect(placesLostInPitVisit({ placesLost: 2, previousPosition: 5, position: 8, isMultiClass: true })).toBeNull();
     expect(
-      placesLostInPitStop({ placesLost: 2, previousPosition: 5, position: 8, classPosition: 0, isMultiClass: true }),
+      placesLostInPitVisit({ placesLost: 2, previousPosition: 5, position: 8, classPosition: 0, isMultiClass: true }),
     ).toBeNull();
-    expect(placesLostInPitStop({ placesLost: 2, previousPosition: 5, position: 0 })).toBeNull();
+    expect(placesLostInPitVisit({ placesLost: 2, previousPosition: 5, position: 0 })).toBeNull();
   });
 
   it("is null when the count is not a whole number", () => {
     for (const placesLost of [Number.NaN, 1.5, Number.POSITIVE_INFINITY, undefined, "2"]) {
       expect(
-        placesLostInPitStop({ placesLost, previousPosition: 5, position: 8 } as unknown as Settled),
+        placesLostInPitVisit({ placesLost, previousPosition: 5, position: 8 } as unknown as Settled),
         String(placesLost),
       ).toBeNull();
     }
   });
 });
 
-describe("position.pitVisitLoss — resolved from the fire's own payload", () => {
+describe("position.pitVisitChange — resolved from the fire's own payload", () => {
   function ctx(event: string | null, data: unknown): Pick<ScenarioContext, "event" | "data"> {
     return {
       event: event === null ? null : ({ event, timestamp: 0, telemetry: null, data } as never),
@@ -344,48 +344,48 @@ describe("position.pitVisitLoss — resolved from the fire's own payload", () =>
   }
 
   it("says one or several from the count, whatever the positions say", () => {
-    expect(resolvePitStopLoss(stop(1, 5, 6))).toBe("one");
-    expect(resolvePitStopLoss(stop(1, 5, 8))).toBe("one");
-    expect(resolvePitStopLoss(stop(3, 5, 8))).toBe("several");
-    expect(resolvePitStopLoss(stop(2, 5, 6))).toBe("several");
+    expect(resolvePitVisitChange(stop(1, 5, 6))).toBe("one");
+    expect(resolvePitVisitChange(stop(1, 5, 8))).toBe("one");
+    expect(resolvePitVisitChange(stop(3, 5, 8))).toBe("several");
+    expect(resolvePitVisitChange(stop(2, 5, 6))).toBe("several");
   });
 
   it("is null for no change, a gain, an unknown settled position, another event and an imperative fire", () => {
-    expect(resolvePitStopLoss(stop(0))).toBeNull();
-    expect(resolvePitStopLoss(stop(-1, 6, 5))).toBeNull();
-    expect(resolvePitStopLoss(stop(2, 5, 0))).toBeNull();
+    expect(resolvePitVisitChange(stop(0))).toBeNull();
+    expect(resolvePitVisitChange(stop(-1, 6, 5))).toBeNull();
+    expect(resolvePitVisitChange(stop(2, 5, 0))).toBeNull();
     expect(
-      resolvePitStopLoss(
+      resolvePitVisitChange(
         ctx("position.pitVisitSettled", { placesLost: 2, previousPosition: 5, position: 8, isMultiClass: true }),
       ),
     ).toBeNull();
-    expect(resolvePitStopLoss(ctx("lap.completed", { placesLost: 2, previousPosition: 5, position: 8 }))).toBeNull();
-    expect(resolvePitStopLoss(ctx(null, null))).toBeNull();
+    expect(resolvePitVisitChange(ctx("lap.completed", { placesLost: 2, previousPosition: 5, position: 8 }))).toBeNull();
+    expect(resolvePitVisitChange(ctx(null, null))).toBeNull();
   });
 
   it("returns only declared keys, and publishes the case with a description for a pack author", () => {
     const reachable = new Set<string>();
 
     for (let placesLost = -3; placesLost <= 6; placesLost++) {
-      const key = resolvePitStopLoss(stop(placesLost));
+      const key = resolvePitVisitChange(stop(placesLost));
 
       if (key !== null) reachable.add(key);
     }
 
-    expect([...reachable].sort()).toEqual(Object.keys(PIT_STOP_LOSS_KEYS).sort());
+    expect([...reachable].sort()).toEqual(Object.keys(PIT_VISIT_CHANGE_KEYS).sort());
 
-    const declared = engine.vocabulary().cases.find((c) => c.name === "position.pitVisitLoss");
+    const declared = engine.vocabulary().cases.find((c) => c.name === "position.pitVisitChange");
 
-    expect(declared?.keys).toEqual(PIT_STOP_LOSS_KEYS);
+    expect(declared?.keys).toEqual(PIT_VISIT_CHANGE_KEYS);
     expect(declared?.description).toMatch(/pit stop/);
   });
 });
 
 describe("the contract's scheduling (spec decision 8)", () => {
-  const c = buildPositionPitStopLostContract(deps);
+  const c = buildPositionPitVisitContract(deps);
 
   it("fires on position.pitVisitSettled at chatter weight, queueable for up to twenty seconds", () => {
-    expect(c.id).toBe("pit-crew.position-pit-stop-lost");
+    expect(c.id).toBe("pit-crew.position-pit-visit");
     expect(c.when?.event).toBe("position.pitVisitSettled");
     expect(c.weight).toBe(WEIGHT.CHATTER);
     expect(c.queueable).toBe(true);
@@ -405,9 +405,9 @@ describe("the contract's scheduling (spec decision 8)", () => {
     expect(c.speakGate?.description).toContain("race has not finished");
   });
 
-  it("maps to the position family's pit-stop-lost opt-in", () => {
-    expect(SCENARIO_ID_TO_POSITION_ID[POSITION_PIT_STOP_LOST_ID]).toBe("pit-stop-lost");
-    expect(POSITION_CALLOUTS.callouts["pit-stop-lost"].key).toBe("calloutEnabledPositionPitStopLost");
+  it("maps to the position family's pit-visit opt-in", () => {
+    expect(SCENARIO_ID_TO_POSITION_ID[POSITION_PIT_VISIT_ID]).toBe("pit-visit");
+    expect(POSITION_CALLOUTS.callouts["pit-visit"].key).toBe("calloutEnabledPositionPitVisit");
   });
 });
 
@@ -582,19 +582,19 @@ describe("waits behind the stop's own lines (queueBehind)", () => {
   }
 
   it("plays after a waiting exit readback and tire-wear report", () => {
-    setUp(buildPositionPitStopLostContract(deps), standIns);
+    setUp(buildPositionPitVisitContract(deps), standIns);
 
     expect(run()).toEqual([BLOCKER, READBACK, TIRE_WEAR, LOST_MANY, CURRENTLY, number(8)]);
   });
 
   it("would play ahead of them with no queueBehind — the positive control", () => {
-    setUp({ ...buildPositionPitStopLostContract(deps), queueBehind: undefined }, standIns);
+    setUp({ ...buildPositionPitVisitContract(deps), queueBehind: undefined }, standIns);
 
     expect(run()).toEqual([BLOCKER, LOST_MANY, CURRENTLY, number(8), READBACK, TIRE_WEAR]);
   });
 
   it("a waiting exit readback alone still goes first", () => {
-    setUp(buildPositionPitStopLostContract(deps), standIns);
+    setUp(buildPositionPitVisitContract(deps), standIns);
     holdTheBus();
     engine.fire("pit-crew.pit-readback-exit");
     settled({ placesLost: 1, previousPosition: 5, position: 6, isMultiClass: false });
@@ -664,7 +664,7 @@ describe("stamps the shared position window with the number it says (#1861)", ()
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
-    setUp(buildPositionPitStopLostContract(deps), withOvertakeReadout);
+    setUp(buildPositionPitVisitContract(deps), withOvertakeReadout);
   });
 
   it("records the time and the number it said", () => {
@@ -741,7 +741,7 @@ describe("ended at pit entry (POSITION_READOUT_ENDS_ON)", () => {
 // case registers the whole catalog, as the plugins do.
 describe("the opt-in (spec decision 9)", () => {
   beforeEach(() => {
-    pitStopLostEnabled = true;
+    pitVisitEnabled = true;
     setUpRegistered();
   });
 
@@ -753,7 +753,7 @@ describe("the opt-in (spec decision 9)", () => {
   });
 
   it("is silent with the opt-in off, and stamps nothing", () => {
-    pitStopLostEnabled = false;
+    pitVisitEnabled = false;
     settled({ placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false });
     flush(audio);
 
@@ -765,10 +765,10 @@ describe("the opt-in (spec decision 9)", () => {
 describe("the bundled scripts' entry (spec decision 8)", () => {
   const SEQUENCE = [
     {
-      case: "position.pitVisitLoss",
+      case: "position.pitVisitChange",
       of: {
-        one: ["pool:position-pit-stop/lost-a-position"],
-        several: ["pool:position-pit-stop/lost-positions"],
+        one: ["pool:position-pit-visit/lost-a-position"],
+        several: ["pool:position-pit-visit/lost-positions"],
       },
     },
     "pool:position-intro-worse/currently",
@@ -779,7 +779,7 @@ describe("the bundled scripts' entry (spec decision 8)", () => {
     ["default", defaultScript as CalloutScript],
     ["shawn", shawnScript as CalloutScript],
   ])("voice %s: the case over the two openers, then the We're currently clip and the live number", (_, script) => {
-    const entry = script.scenarios[POSITION_PIT_STOP_LOST_ID];
+    const entry = script.scenarios[POSITION_PIT_VISIT_ID];
 
     expect(entry, "no script entry").toBeDefined();
     expect(entry.comment?.length ?? 0).toBeGreaterThan(0);
@@ -790,9 +790,9 @@ describe("the bundled scripts' entry (spec decision 8)", () => {
   });
 
   it("references the declared case keys and the readout's number, and compiles with nothing skipped", () => {
-    const refs = familyReferences(narrowed([POSITION_PIT_STOP_LOST_ID]));
+    const refs = familyReferences(narrowed([POSITION_PIT_VISIT_ID]));
 
-    expect(refs.cases).toEqual([{ name: "position.pitVisitLoss", keys: ["one", "several"] }]);
+    expect(refs.cases).toEqual([{ name: "position.pitVisitChange", keys: ["one", "several"] }]);
     expect(refs.vars).toEqual(["positionReadout.number"]);
     expect(refs.conds).toEqual([]);
     expect(mockLogger.warn).not.toHaveBeenCalled();

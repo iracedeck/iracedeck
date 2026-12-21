@@ -13,7 +13,7 @@
  */
 import { DEFAULT_MAX_QUEUE_WAIT_MS } from "@iracedeck/audio-scenarios";
 import {
-  buildPositionPitStopLostContract,
+  buildPositionPitVisitContract,
   CAUTION_LINEUP_CHANGE_DELAY_MS,
   type QualifyingInvalidationSnapshot,
   ROLLING_START_LINEUP_CHANGE_DELAY_MS,
@@ -563,7 +563,7 @@ const PIT_STOP_LISTEN_MARGIN_MS = 1000;
  * @internal Exported for testing
  */
 export function pitStopListenMs(): number {
-  const contract = buildPositionPitStopLostContract();
+  const contract = buildPositionPitVisitContract();
 
   return (contract.maxQueueWaitMs ?? DEFAULT_MAX_QUEUE_WAIT_MS) + PIT_STOP_LISTEN_MARGIN_MS;
 }
@@ -4922,7 +4922,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // three refuse to start while the mock SDK is disconnected: a disconnected
   // translator takes no tick, so the seeded order would never reach the line.
   inCarOnTrack({
-    id: "position-pit-stop-lost-one",
+    id: "position-pit-visit-lost-one",
     category: "Position",
     label: "Pit stop lost one (5 → 6)",
     description:
@@ -4934,7 +4934,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     teardownSequence: PIT_STOP_TEARDOWN,
   }),
   inCarOnTrack({
-    id: "position-pit-stop-lost-three",
+    id: "position-pit-visit-lost-three",
     category: "Position",
     label: "Pit stop lost three (5 → 8)",
     description:
@@ -4946,7 +4946,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     teardownSequence: PIT_STOP_TEARDOWN,
   }),
   inCarOnTrack({
-    id: "position-pit-stop-gained-silent",
+    id: "position-pit-visit-gained-silent",
     category: "Position",
     label: "Pit stop gained one (silent)",
     description:

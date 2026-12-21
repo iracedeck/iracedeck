@@ -54,8 +54,8 @@ import {
 } from "./position-readout.js";
 import {
   buildPositionContract,
-  buildPositionPitStopLostContract,
-  PIT_STOP_LOSS_KEYS,
+  buildPositionPitVisitContract,
+  PIT_VISIT_CHANGE_KEYS,
   POSITION_CLIP_SOURCES,
   POSITION_READOUT_SHAPE_KEYS,
   POSITION_SCENARIO_IDS,
@@ -247,7 +247,7 @@ beforeEach(() => {
   registerPositionVocabulary(engine, () => lastSnapshot, liveFromSnapshot);
   registerPositionReadoutVocabulary(engine, liveFromSnapshot);
   engine.defineContract(
-    buildPositionPitStopLostContract({
+    buildPositionPitVisitContract({
       getRaceFinishedFired: () => raceFinished,
       getUnderFullCourseCaution: () => underCaution,
       getLatestTelemetry: () => telemetry,
@@ -1338,9 +1338,9 @@ describe("registerPositionVocabulary (issue #1065)", () => {
     expect(positionVars.find((v) => v.name === "position.number")?.description).toContain("position-number");
     expect(cases.filter((c) => c.name.startsWith("position."))).toEqual([
       {
-        name: "position.pitVisitLoss",
+        name: "position.pitVisitChange",
         description: expect.stringContaining("pit stop"),
-        keys: PIT_STOP_LOSS_KEYS,
+        keys: PIT_VISIT_CHANGE_KEYS,
       },
       {
         name: "position.readoutShape",
@@ -1434,11 +1434,11 @@ describe("the bundled script's position entry (issue #1065)", () => {
     expect(refs.includes).toEqual([]);
     expect(refs.frames).toEqual([]);
     expect([...refs.cases].sort((a, b) => a.name.localeCompare(b.name))).toEqual([
-      { name: "position.pitVisitLoss", keys: ["one", "several"] },
+      { name: "position.pitVisitChange", keys: ["one", "several"] },
       { name: "position.readoutShape", keys: ["invalid-lap", "pole", "standard"] },
     ]);
 
-    for (const name of ["position.readoutShape", "position.pitVisitLoss"]) {
+    for (const name of ["position.readoutShape", "position.pitVisitChange"]) {
       const declared = vocabulary.cases.find((v) => v.name === name);
       const used = refs.cases.find((c) => c.name === name);
 
@@ -1450,8 +1450,8 @@ describe("the bundled script's position entry (issue #1065)", () => {
     const sources = [
       "position-intro-worse/currently",
       "position-invalid-lap/that-lap-didnt-count",
-      "position-pit-stop/lost-a-position",
-      "position-pit-stop/lost-positions",
+      "position-pit-visit/lost-a-position",
+      "position-pit-visit/lost-positions",
     ];
 
     expect([...familyReferences(POSITION_SCRIPT).pools].sort()).toEqual(sources);

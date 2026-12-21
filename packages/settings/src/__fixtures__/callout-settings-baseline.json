@@ -1169,8 +1169,8 @@
     "\"x\"": false,
     "numberRejected": true
   },
-  "calloutEnabledPositionPitStopLost": {
-    "owner": "position/pit-stop-lost",
+  "calloutEnabledPositionPitVisit": {
+    "owner": "position/pit-visit",
     "default": true,
     "true": true,
     "\"true\"": true,

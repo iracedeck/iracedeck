@@ -103,9 +103,9 @@
  * `position.number` resolving to `null` drops the group rather than the
  * line, so the first sentence plays alone.
  *
- * The family's second contract, `pit-crew.position-pit-stop-lost` (issue
+ * The family's second contract, `pit-crew.position-pit-visit` (issue
  * #1756), says what the player's own pit stop cost once the order has settled
- * after it: see {@link buildPositionPitStopLostContract}.
+ * after it: see {@link buildPositionPitVisitContract}.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { type CalloutIdOf, POSITION_CALLOUTS } from "@iracedeck/callout-settings";
@@ -328,11 +328,11 @@ function snapshotOf(ctx: ScenarioContext, getSnapshot: LapCompletedSnapshotResol
 /**
  * Register the vocabulary the position scripts reference (issue #1065): the
  * readout-shape case and the three vars of the position change, and the
- * `position.pitVisitLoss` case of the pit-stop line (issue #1756). Must run
+ * `position.pitVisitChange` case of the pit-stop line (issue #1756). Must run
  * before {@link buildPositionContract} and
- * {@link buildPositionPitStopLostContract} are registered so the first
+ * {@link buildPositionPitVisitContract} are registered so the first
  * `setScripts` compile sees them. Every resolver reads the fire's own payload
- * at expansion time (`snapshotOf`, {@link resolvePitStopLoss}); the race
+ * at expansion time (`snapshotOf`, {@link resolvePitVisitChange}); the race
  * number reads the live position (issue #574). The pit-stop line's number is
  * `positionReadout.number` (`registerPositionReadoutVocabulary`).
  */
@@ -424,9 +424,9 @@ export function registerPositionVocabulary(
   // How many places the player's own pit stop cost (issue #1756), from the
   // fire's own `position.pitVisitSettled` payload; `null` for any other fire.
   engine.defineCase(
-    "position.pitVisitLoss",
-    resolvePitStopLoss,
-    PIT_STOP_LOSS_KEYS,
+    "position.pitVisitChange",
+    resolvePitVisitChange,
+    PIT_VISIT_CHANGE_KEYS,
     "How many places the driver's own pit stop cost, from the position just before the pit lane to the position once the order settled after the car is back on the track, in class positions in a multi-class race. Resolves only for the pit-stop callout; the case says nothing for a stop that lost no places.",
   );
 }
@@ -634,7 +634,7 @@ export function buildPositionContract(
 // that hold is the translator's — switching this line off leaves it in force.
 
 /** A `position.pitVisitSettled` payload. */
-type PitStopSettled = SimEventOf<"position.pitVisitSettled">["data"];
+type PitVisitSettled = SimEventOf<"position.pitVisitSettled">["data"];
 
 /**
  * The places the visit cost, a stop or a drive-through: the payload's
@@ -648,7 +648,7 @@ type PitStopSettled = SimEventOf<"position.pitVisitSettled">["data"];
  * `isMultiClass`, overall otherwise) is missing or not a real position, so
  * the line stays silent rather than guess.
  */
-export function placesLostInPitStop(data: PitStopSettled): number | null {
+export function placesLostInPitVisit(data: PitVisitSettled): number | null {
   const settled = data.isMultiClass === true ? data.classPosition : data.position;
 
   if (typeof settled !== "number" || settled <= 0) return null;
@@ -656,23 +656,23 @@ export function placesLostInPitStop(data: PitStopSettled): number | null {
   return typeof data.placesLost === "number" && Number.isInteger(data.placesLost) ? data.placesLost : null;
 }
 
-/** The keys of the `position.pitVisitLoss` case. */
-export type PitStopLossKey = "one" | "several";
+/** The keys of the `position.pitVisitChange` case. */
+export type PitVisitChangeKey = "one" | "several";
 
 /**
- * The declared key set of `position.pitVisitLoss`, each with the description
+ * The declared key set of `position.pitVisitChange`, each with the description
  * the generated reference (#1066) shows a pack author.
  *
  * @internal Exported for testing — the test checks the resolver returns
  * nothing outside this set.
  */
-export const PIT_STOP_LOSS_KEYS: Readonly<Record<PitStopLossKey, string>> = {
+export const PIT_VISIT_CHANGE_KEYS: Readonly<Record<PitVisitChangeKey, string>> = {
   one: "The visit cost one place.",
   several: "The visit cost two or more places.",
 };
 
 /**
- * How many places the fire's own visit cost, as a `position.pitVisitLoss` key:
+ * How many places the fire's own visit cost, as a `position.pitVisitChange` key:
  * `"one"` or `"several"` for a `position.pitVisitSettled` fire that lost
  * places, `null` for every other fire — another event, an imperative
  * `fire(id)`, a visit that lost nothing or gained, or one whose positions are
@@ -681,10 +681,10 @@ export const PIT_STOP_LOSS_KEYS: Readonly<Record<PitStopLossKey, string>> = {
  *
  * @internal Exported for testing.
  */
-export function resolvePitStopLoss(ctx: Pick<ScenarioContext, "event" | "data">): PitStopLossKey | null {
+export function resolvePitVisitChange(ctx: Pick<ScenarioContext, "event" | "data">): PitVisitChangeKey | null {
   if (ctx.event?.event !== "position.pitVisitSettled") return null;
 
-  const lost = placesLostInPitStop(ctx.data as PitStopSettled);
+  const lost = placesLostInPitVisit(ctx.data as PitVisitSettled);
 
   if (lost === null || lost < 1) return null;
 
@@ -692,7 +692,7 @@ export function resolvePitStopLoss(ctx: Pick<ScenarioContext, "event" | "data">)
 }
 
 /** The live reads the pit-stop line asks; each defaults to the never-refusing answer. */
-export type PositionPitStopLostDeps = {
+export type PositionPitVisitDeps = {
   /** The player's race is over (`race.finished` latched) — no position line after it. */
   getRaceFinishedFired?: () => boolean;
   /** A full-course caution is out (`PitCrewDeps.getUnderFullCourseCaution`). */
@@ -704,14 +704,14 @@ export type PositionPitStopLostDeps = {
 };
 
 /** The pit-stop line's id. */
-export const POSITION_PIT_STOP_LOST_ID = "pit-crew.position-pit-stop-lost";
+export const POSITION_PIT_VISIT_ID = "pit-crew.position-pit-visit";
 
 /**
  * Build the places-lost-in-a-pit-stop line (issue #1756, spec decision 8).
  *
  * **Trigger.** `position.pitVisitSettled`, a stop or a drive-through alike
  * (Niklas, 2026-12-21), admitted when it lost at least one place by the
- * payload's car-by-car count ({@link placesLostInPitStop}),
+ * payload's car-by-car count ({@link placesLostInPitVisit}),
  * the race is not finished for the player, the player is in the car and off
  * pit road (#1722), and no full-course caution is out. A gain or no change is
  * silent: the event carries facts, this line is the one policy on them.
@@ -738,7 +738,7 @@ export const POSITION_PIT_STOP_LOST_ID = "pit-crew.position-pit-stop-lost";
  * same 20 s. No `dropWhenCut`, as on its siblings: it would lose this one-shot
  * news to every spotter or traffic call that cuts it.
  */
-export function buildPositionPitStopLostContract(deps: PositionPitStopLostDeps = {}): ScenarioContract {
+export function buildPositionPitVisitContract(deps: PositionPitVisitDeps = {}): ScenarioContract {
   const {
     getRaceFinishedFired = () => false,
     getUnderFullCourseCaution = () => false,
@@ -747,15 +747,15 @@ export function buildPositionPitStopLostContract(deps: PositionPitStopLostDeps =
   } = deps;
 
   return {
-    id: POSITION_PIT_STOP_LOST_ID,
+    id: POSITION_PIT_VISIT_ID,
     description:
-      "About ten seconds after you are back on the track from pit road in a race, when the visit cost you places, whether you stopped in your box or drove through; never for a tow to the pits or a visit under a full-course caution.",
+      "About ten seconds after you are back on the track from pit road in a race, stop or drive-through, when the visit cost you places; never after a tow or a full-course caution.",
     when: {
       event: "position.pitVisitSettled",
       where: (ev) => {
         if (ev.event !== "position.pitVisitSettled") return false;
 
-        const lost = placesLostInPitStop(ev.data as PitStopSettled);
+        const lost = placesLostInPitVisit(ev.data as PitVisitSettled);
 
         // A loss by the car-by-car count, with the settled position known.
         if (lost === null || lost < 1) return false;
@@ -791,18 +791,18 @@ export function buildPositionPitStopLostContract(deps: PositionPitStopLostDeps =
 /**
  * Stable identifier for a position callout: `change` (issue #566) covers
  * improvement, worsening, and first-fix (intro selection happens inside the
- * script's case); `pit-stop-lost` (issue #1756) the places lost in a stop.
+ * script's case); `pit-visit` (issue #1756) the places lost in a stop.
  */
 export type PositionCalloutId = CalloutIdOf<typeof POSITION_CALLOUTS>;
 
 // `as const` so the element type is a literal union the `SCENARIO_ID_TO_POSITION_ID`
 // map below can be typed against — TS errors out at build time if a contract id
 // is renamed, missing, or extra. Cheaper than a runtime completeness assertion.
-export const POSITION_SCENARIO_IDS = ["pit-crew.position-change", POSITION_PIT_STOP_LOST_ID] as const;
+export const POSITION_SCENARIO_IDS = ["pit-crew.position-change", POSITION_PIT_VISIT_ID] as const;
 
 export const SCENARIO_ID_TO_POSITION_ID: Record<(typeof POSITION_SCENARIO_IDS)[number], PositionCalloutId> = {
   "pit-crew.position-change": "change",
-  [POSITION_PIT_STOP_LOST_ID]: "pit-stop-lost",
+  [POSITION_PIT_VISIT_ID]: "pit-visit",
 };
 
 /**
@@ -817,11 +817,11 @@ export const SCENARIO_ID_TO_POSITION_ID: Record<(typeof POSITION_SCENARIO_IDS)[n
  * exactly this list and each entry to a clip in the bundled voice.
  */
 export const POSITION_CLIP_SOURCES: readonly {
-  group: "position-invalid-lap" | "position-intro-worse" | "position-pit-stop";
+  group: "position-invalid-lap" | "position-intro-worse" | "position-pit-visit";
   base: string;
 }[] = [
   { group: "position-invalid-lap", base: "that-lap-didnt-count" },
   { group: "position-intro-worse", base: "currently" },
-  { group: "position-pit-stop", base: "lost-a-position" },
-  { group: "position-pit-stop", base: "lost-positions" },
+  { group: "position-pit-visit", base: "lost-a-position" },
+  { group: "position-pit-visit", base: "lost-positions" },
 ];

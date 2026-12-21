@@ -25,6 +25,6 @@ export const POSITION_CALLOUTS = defineCalloutFamily({
      * holds the overtake calls through the visit, so its places are never
      * announced as overtakes.
      */
-    "pit-stop-lost": { key: "calloutEnabledPositionPitStopLost", label: "Places lost in a pit stop" },
+    "pit-visit": { key: "calloutEnabledPositionPitVisit", label: "Places lost in a pit stop" },
   },
 });

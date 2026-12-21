@@ -79249,7 +79249,7 @@
       "generatedAt": "2026-12-20T19:16:19.845Z",
       "requestId": "5Wyv5qavVOI1CelWViNx"
     },
-    "voice/default/position-pit-stop/lost-a-position-01.mp3": {
+    "voice/default/position-pit-visit/lost-a-position-01.mp3": {
       "hash": "e6dcae9ef197b803",
       "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
       "model": "eleven_v4",
@@ -79262,7 +79262,7 @@
         ]
       }
     },
-    "voice/default/position-pit-stop/lost-positions-01.mp3": {
+    "voice/default/position-pit-visit/lost-positions-01.mp3": {
       "hash": "275eaee553d9dd95",
       "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
       "model": "eleven_v4",
@@ -79275,7 +79275,7 @@
         ]
       }
     },
-    "voice/shawn/position-pit-stop/lost-a-position-01.mp3": {
+    "voice/shawn/position-pit-visit/lost-a-position-01.mp3": {
       "hash": "3cbbb843d7563846",
       "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
       "model": "eleven_v4",
@@ -79288,7 +79288,7 @@
         ]
       }
     },
-    "voice/shawn/position-pit-stop/lost-positions-01.mp3": {
+    "voice/shawn/position-pit-visit/lost-positions-01.mp3": {
       "hash": "222e3322ef28098a",
       "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
       "model": "eleven_v4",

@@ -3032,7 +3032,7 @@ describe("the position readouts read the registration's live telemetry (issue #1
 
   afterEach(() => _resetPositionReadoutCooldown());
 
-  it.each([...POSITION_READOUT_IDS, "pit-crew.caution-position", "pit-crew.position-pit-stop-lost"])(
+  it.each([...POSITION_READOUT_IDS, "pit-crew.caution-position", "pit-crew.position-pit-visit"])(
     "%s is ended at pit entry as registered, with the one shared end (issue #1722)",
     (id) => {
       expect(registered(id).endsOn).toBe(POSITION_READOUT_ENDS_ON);
@@ -3061,8 +3061,8 @@ describe("the position readouts read the registration's live telemetry (issue #1
   // The places-lost-in-a-pit-stop line (issue #1756) STAMPS the window with
   // the number its expansion stashed rather than claiming it, so it is asked
   // with a fire whose stash holds one.
-  it("pit-crew.position-pit-stop-lost is refused at speak time while the live tick reads pit road, and stamps on track", () => {
-    const gate = registered("pit-crew.position-pit-stop-lost").speakGate;
+  it("pit-crew.position-pit-visit is refused at speak time while the live tick reads pit road, and stamps on track", () => {
+    const gate = registered("pit-crew.position-pit-visit").speakGate;
 
     /** A pit-stop fire whose expansion stashed the number it says, as `positionReadout.number` does. */
     function stashedFire(): ScenarioContext {

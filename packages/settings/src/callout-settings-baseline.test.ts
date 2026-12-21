@@ -89,7 +89,7 @@ const COLUMNS: readonly string[] = ["owner", "default", "true", '"true"', "false
  * nothing else ever moves it.
  */
 const RECORD_ROWS = 118;
-const RECORD_SHA256 = "1ae5165fab34ca1388d55a229595b904e759c56ffad5fa7092fc0ef58867370e";
+const RECORD_SHA256 = "0762cd51fed054f9c3d31c328f571ed99975aba8e2802bcf146b43c97d5f23f3";
 
 /**
  * The columns a written row never changes, so the pin covers them: the default

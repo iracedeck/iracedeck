@@ -850,7 +850,7 @@ Under **Lap Time**, three callouts are toggleable, all enabled by default (see [
 Under **Position**, two callouts are toggleable, both enabled by default:
 
 - **Position changed** — the qualifying / race per-lap callout that fires when your effective position changes (improvement, worsening, or first-fix), plus the qualifying-only pole call, hold-position status and *"That lap didn't count."* line. Disabling this silences only the per-change announcement; the every-3-laps race-status callout below stays independent.
-- **Places lost in a pit stop** (`calloutEnabledPositionPitStopLost`) — races only: the *"We lost positions during the pit. We're currently pee eight."* call shortly after you rejoin from a stop or a drive-through that cost you places (see [Places lost in a pit stop](#places-lost-in-a-pit-stop-races)). Disabling it silences only this call; the overtake callouts stay quiet through the visit either way.
+- **Places lost in a pit stop** (`calloutEnabledPositionPitVisit`) — races only: the *"We lost positions during the pit. We're currently pee eight."* call shortly after you rejoin from a stop or a drive-through that cost you places (see [Places lost in a pit stop](#places-lost-in-a-pit-stop-races)). Disabling it silences only this call; the overtake callouts stay quiet through the visit either way.
 
 Under **Qualifying**, one callout is toggleable, enabled by default (see [Qualifying Lap Invalidation](#qualifying-lap-invalidation) above for the full behavior):
 
