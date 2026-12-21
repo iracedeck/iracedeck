@@ -54910,6 +54910,16 @@
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
+          "base": "carlos",
+          "texts": [
+            "Carlos"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [],
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+        },
+        {
           "base": "carter",
           "texts": [
             "Carter"
@@ -54953,6 +54963,16 @@
           "base": "chris",
           "texts": [
             "Chris"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [],
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+        },
+        {
+          "base": "christian",
+          "texts": [
+            "Christian"
           ],
           "takes": 1,
           "usedBy": [],
@@ -55013,6 +55033,16 @@
           "base": "dean",
           "texts": [
             "Dean"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [],
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+        },
+        {
+          "base": "derek",
+          "texts": [
+            "Derek"
           ],
           "takes": 1,
           "usedBy": [],
@@ -55100,6 +55130,16 @@
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
+          "base": "flat",
+          "texts": [
+            "Flat"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [],
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+        },
+        {
           "base": "fox",
           "texts": [
             "Fox"
@@ -55110,9 +55150,29 @@
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
+          "base": "frano",
+          "texts": [
+            "Frano"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [],
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+        },
+        {
           "base": "fredrich",
           "texts": [
             "Fredrich"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [],
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+        },
+        {
+          "base": "gary",
+          "texts": [
+            "Gary"
           ],
           "takes": 1,
           "usedBy": [],
@@ -55220,6 +55280,16 @@
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
+          "base": "jacob",
+          "texts": [
+            "Jacob"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [],
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+        },
+        {
           "base": "jakub",
           "texts": [
             "Jakub"
@@ -55233,6 +55303,16 @@
           "base": "james",
           "texts": [
             "James"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [],
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+        },
+        {
+          "base": "jamison",
+          "texts": [
+            "Jamison"
           ],
           "takes": 1,
           "usedBy": [],
@@ -55370,6 +55450,16 @@
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
+          "base": "keith",
+          "texts": [
+            "Keith"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [],
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+        },
+        {
           "base": "kev",
           "texts": [
             "Kev"
@@ -55383,6 +55473,16 @@
           "base": "kevin",
           "texts": [
             "Kevin"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [],
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+        },
+        {
+          "base": "lance",
+          "texts": [
+            "Lance"
           ],
           "takes": 1,
           "usedBy": [],
@@ -55530,6 +55630,16 @@
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
+          "base": "michael",
+          "texts": [
+            "Michael"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [],
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+        },
+        {
           "base": "miguel",
           "texts": [
             "Miguel"
@@ -55630,6 +55740,16 @@
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
+          "base": "paulo",
+          "texts": [
+            "Paulo"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [],
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+        },
+        {
           "base": "peter",
           "texts": [
             "Peter"
@@ -55710,6 +55830,26 @@
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
+          "base": "roy",
+          "texts": [
+            "Roy"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [],
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+        },
+        {
+          "base": "sander",
+          "texts": [
+            "Sander"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [],
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+        },
+        {
           "base": "schumi",
           "texts": [
             "Schumi"
@@ -55760,6 +55900,16 @@
           "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
         },
         {
+          "base": "slay",
+          "texts": [
+            "Slay"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [],
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+        },
+        {
           "base": "tim",
           "texts": [
             "Tim"
@@ -55803,6 +55953,16 @@
           "base": "viperbiker",
           "texts": [
             "Viperbiker"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [],
+          "playedBy": "Played by the plugin itself, outside the script: the driver's name, one clip per name, spoken before the radio check and before the Test button's greeting. The names a pack ships, plus every alias whose canonical it ships, are the names its users can be called by: dominik is spoken with dominic's clips, geoff is spoken with jeff's clips and kris is spoken with chris's clips. A voice that records an alias spelling itself plays its own clips for it. The group is optional."
+        },
+        {
+          "base": "wesley",
+          "texts": [
+            "Wesley"
           ],
           "takes": 1,
           "usedBy": [],
@@ -65437,6 +65597,18 @@
           "playedBy": null
         },
         {
+          "base": "carlos",
+          "texts": [
+            "Come on, Carlos."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "overtake.lost.comeOn"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "carter",
           "texts": [
             "Come on, Carter."
@@ -65488,6 +65660,18 @@
           "base": "chris",
           "texts": [
             "Come on, Chris."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "overtake.lost.comeOn"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "christian",
+          "texts": [
+            "Come on, Christian."
           ],
           "takes": 1,
           "usedBy": [],
@@ -65560,6 +65744,18 @@
           "base": "dean",
           "texts": [
             "Come on, Dean."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "overtake.lost.comeOn"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "derek",
+          "texts": [
+            "Come on, Derek."
           ],
           "takes": 1,
           "usedBy": [],
@@ -65665,6 +65861,18 @@
           "playedBy": null
         },
         {
+          "base": "flat",
+          "texts": [
+            "Come on, Flat."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "overtake.lost.comeOn"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "fox",
           "texts": [
             "Come on, Fox."
@@ -65677,9 +65885,33 @@
           "playedBy": null
         },
         {
+          "base": "frano",
+          "texts": [
+            "Come on, Frano."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "overtake.lost.comeOn"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "fredrich",
           "texts": [
             "Come on, Fredrich."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "overtake.lost.comeOn"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "gary",
+          "texts": [
+            "Come on, Gary."
           ],
           "takes": 1,
           "usedBy": [],
@@ -65809,6 +66041,18 @@
           "playedBy": null
         },
         {
+          "base": "jacob",
+          "texts": [
+            "Come on, Jacob."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "overtake.lost.comeOn"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "jakub",
           "texts": [
             "Come on, Jakub."
@@ -65824,6 +66068,18 @@
           "base": "james",
           "texts": [
             "Come on, James."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "overtake.lost.comeOn"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "jamison",
+          "texts": [
+            "Come on, Jamison."
           ],
           "takes": 1,
           "usedBy": [],
@@ -65989,6 +66245,18 @@
           "playedBy": null
         },
         {
+          "base": "keith",
+          "texts": [
+            "Come on, Keith."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "overtake.lost.comeOn"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "kev",
           "texts": [
             "Come on, Kev."
@@ -66004,6 +66272,18 @@
           "base": "kevin",
           "texts": [
             "Come on, Kevin."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "overtake.lost.comeOn"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "lance",
+          "texts": [
+            "Come on, Lance."
           ],
           "takes": 1,
           "usedBy": [],
@@ -66181,6 +66461,18 @@
           "playedBy": null
         },
         {
+          "base": "michael",
+          "texts": [
+            "Come on, Michael."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "overtake.lost.comeOn"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "miguel",
           "texts": [
             "Come on, Miguel."
@@ -66301,6 +66593,18 @@
           "playedBy": null
         },
         {
+          "base": "paulo",
+          "texts": [
+            "Come on, Paulo."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "overtake.lost.comeOn"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "peter",
           "texts": [
             "Come on, Peter."
@@ -66397,6 +66701,30 @@
           "playedBy": null
         },
         {
+          "base": "roy",
+          "texts": [
+            "Come on, Roy."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "overtake.lost.comeOn"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "sander",
+          "texts": [
+            "Come on, Sander."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "overtake.lost.comeOn"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "schumi",
           "texts": [
             "Come on, Schumi."
@@ -66457,6 +66785,18 @@
           "playedBy": null
         },
         {
+          "base": "slay",
+          "texts": [
+            "Come on, Slay."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "overtake.lost.comeOn"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "tim",
           "texts": [
             "Come on, Tim."
@@ -66508,6 +66848,18 @@
           "base": "viperbiker",
           "texts": [
             "Come on, Viperbiker."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "overtake.lost.comeOn"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "wesley",
+          "texts": [
+            "Come on, Wesley."
           ],
           "takes": 1,
           "usedBy": [],
@@ -66964,6 +67316,18 @@
           "playedBy": null
         },
         {
+          "base": "carlos",
+          "texts": [
+            "Carlos,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceEnd.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "carter",
           "texts": [
             "Carter,"
@@ -67015,6 +67379,18 @@
           "base": "chris",
           "texts": [
             "Chris,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceEnd.greeting"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "christian",
+          "texts": [
+            "Christian,"
           ],
           "takes": 1,
           "usedBy": [],
@@ -67087,6 +67463,18 @@
           "base": "dean",
           "texts": [
             "Dean,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceEnd.greeting"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "derek",
+          "texts": [
+            "Derek,"
           ],
           "takes": 1,
           "usedBy": [],
@@ -67192,6 +67580,18 @@
           "playedBy": null
         },
         {
+          "base": "flat",
+          "texts": [
+            "Flat,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceEnd.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "fox",
           "texts": [
             "Fox,"
@@ -67204,9 +67604,33 @@
           "playedBy": null
         },
         {
+          "base": "frano",
+          "texts": [
+            "Frano,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceEnd.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "fredrich",
           "texts": [
             "Fredrich,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceEnd.greeting"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "gary",
+          "texts": [
+            "Gary,"
           ],
           "takes": 1,
           "usedBy": [],
@@ -67336,6 +67760,18 @@
           "playedBy": null
         },
         {
+          "base": "jacob",
+          "texts": [
+            "Jacob,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceEnd.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "jakub",
           "texts": [
             "Jakub,"
@@ -67351,6 +67787,18 @@
           "base": "james",
           "texts": [
             "James,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceEnd.greeting"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "jamison",
+          "texts": [
+            "Jamison,"
           ],
           "takes": 1,
           "usedBy": [],
@@ -67516,6 +67964,18 @@
           "playedBy": null
         },
         {
+          "base": "keith",
+          "texts": [
+            "Keith,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceEnd.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "kev",
           "texts": [
             "Kev,"
@@ -67531,6 +67991,18 @@
           "base": "kevin",
           "texts": [
             "Kevin,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceEnd.greeting"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "lance",
+          "texts": [
+            "Lance,"
           ],
           "takes": 1,
           "usedBy": [],
@@ -67708,6 +68180,18 @@
           "playedBy": null
         },
         {
+          "base": "michael",
+          "texts": [
+            "Michael,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceEnd.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "miguel",
           "texts": [
             "Miguel,"
@@ -67828,6 +68312,18 @@
           "playedBy": null
         },
         {
+          "base": "paulo",
+          "texts": [
+            "Paulo,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceEnd.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "peter",
           "texts": [
             "Peter,"
@@ -67924,6 +68420,30 @@
           "playedBy": null
         },
         {
+          "base": "roy",
+          "texts": [
+            "Roy,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceEnd.greeting"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "sander",
+          "texts": [
+            "Sander,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceEnd.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "schumi",
           "texts": [
             "Schumi,"
@@ -67984,6 +68504,18 @@
           "playedBy": null
         },
         {
+          "base": "slay",
+          "texts": [
+            "Slay,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceEnd.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "tim",
           "texts": [
             "Tim,"
@@ -68035,6 +68567,18 @@
           "base": "viperbiker",
           "texts": [
             "Viperbiker,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceEnd.greeting"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "wesley",
+          "texts": [
+            "Wesley,"
           ],
           "takes": 1,
           "usedBy": [],
@@ -68354,6 +68898,18 @@
           "playedBy": null
         },
         {
+          "base": "carlos",
+          "texts": [
+            "Time to race, Carlos."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "carter",
           "texts": [
             "Time to race, Carter."
@@ -68405,6 +68961,18 @@
           "base": "chris",
           "texts": [
             "Time to race, Chris."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "christian",
+          "texts": [
+            "Time to race, Christian."
           ],
           "takes": 1,
           "usedBy": [],
@@ -68477,6 +69045,18 @@
           "base": "dean",
           "texts": [
             "Time to race, Dean."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "derek",
+          "texts": [
+            "Time to race, Derek."
           ],
           "takes": 1,
           "usedBy": [],
@@ -68582,6 +69162,18 @@
           "playedBy": null
         },
         {
+          "base": "flat",
+          "texts": [
+            "Time to race, Flat."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "fox",
           "texts": [
             "Time to race, Fox."
@@ -68594,9 +69186,33 @@
           "playedBy": null
         },
         {
+          "base": "frano",
+          "texts": [
+            "Time to race, Frano."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "fredrich",
           "texts": [
             "Time to race, Fredrich."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "gary",
+          "texts": [
+            "Time to race, Gary."
           ],
           "takes": 1,
           "usedBy": [],
@@ -68726,6 +69342,18 @@
           "playedBy": null
         },
         {
+          "base": "jacob",
+          "texts": [
+            "Time to race, Jacob."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "jakub",
           "texts": [
             "Time to race, Jakub."
@@ -68741,6 +69369,18 @@
           "base": "james",
           "texts": [
             "Time to race, James."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "jamison",
+          "texts": [
+            "Time to race, Jamison."
           ],
           "takes": 1,
           "usedBy": [],
@@ -68906,6 +69546,18 @@
           "playedBy": null
         },
         {
+          "base": "keith",
+          "texts": [
+            "Time to race, Keith."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "kev",
           "texts": [
             "Time to race, Kev."
@@ -68921,6 +69573,18 @@
           "base": "kevin",
           "texts": [
             "Time to race, Kevin."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "lance",
+          "texts": [
+            "Time to race, Lance."
           ],
           "takes": 1,
           "usedBy": [],
@@ -69098,6 +69762,18 @@
           "playedBy": null
         },
         {
+          "base": "michael",
+          "texts": [
+            "Time to race, Michael."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "miguel",
           "texts": [
             "Time to race, Miguel."
@@ -69218,6 +69894,18 @@
           "playedBy": null
         },
         {
+          "base": "paulo",
+          "texts": [
+            "Time to race, Paulo."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "peter",
           "texts": [
             "Time to race, Peter."
@@ -69314,6 +70002,30 @@
           "playedBy": null
         },
         {
+          "base": "roy",
+          "texts": [
+            "Time to race, Roy."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "sander",
+          "texts": [
+            "Time to race, Sander."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "schumi",
           "texts": [
             "Time to race, Schumi."
@@ -69374,6 +70086,18 @@
           "playedBy": null
         },
         {
+          "base": "slay",
+          "texts": [
+            "Time to race, Slay."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "tim",
           "texts": [
             "Time to race, Tim."
@@ -69425,6 +70149,18 @@
           "base": "viperbiker",
           "texts": [
             "Time to race, Viperbiker."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "raceStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "wesley",
+          "texts": [
+            "Time to race, Wesley."
           ],
           "takes": 1,
           "usedBy": [],
@@ -70802,6 +71538,18 @@
           "playedBy": null
         },
         {
+          "base": "carlos",
+          "texts": [
+            "Ok, Carlos,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "sessionStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "carter",
           "texts": [
             "Ok, Carter,"
@@ -70853,6 +71601,18 @@
           "base": "chris",
           "texts": [
             "Ok, Chris,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "sessionStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "christian",
+          "texts": [
+            "Ok, Christian,"
           ],
           "takes": 1,
           "usedBy": [],
@@ -70925,6 +71685,18 @@
           "base": "dean",
           "texts": [
             "Ok, Dean,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "sessionStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "derek",
+          "texts": [
+            "Ok, Derek,"
           ],
           "takes": 1,
           "usedBy": [],
@@ -71030,6 +71802,18 @@
           "playedBy": null
         },
         {
+          "base": "flat",
+          "texts": [
+            "Ok, Flat,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "sessionStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "fox",
           "texts": [
             "Ok, Fox,"
@@ -71042,9 +71826,33 @@
           "playedBy": null
         },
         {
+          "base": "frano",
+          "texts": [
+            "Ok, Frano,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "sessionStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "fredrich",
           "texts": [
             "Ok, Fredrich,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "sessionStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "gary",
+          "texts": [
+            "Ok, Gary,"
           ],
           "takes": 1,
           "usedBy": [],
@@ -71174,6 +71982,18 @@
           "playedBy": null
         },
         {
+          "base": "jacob",
+          "texts": [
+            "Ok, Jacob,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "sessionStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "jakub",
           "texts": [
             "Ok, Jakub,"
@@ -71189,6 +72009,18 @@
           "base": "james",
           "texts": [
             "Ok, James,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "sessionStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "jamison",
+          "texts": [
+            "Ok, Jamison,"
           ],
           "takes": 1,
           "usedBy": [],
@@ -71354,6 +72186,18 @@
           "playedBy": null
         },
         {
+          "base": "keith",
+          "texts": [
+            "Ok, Keith,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "sessionStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "kev",
           "texts": [
             "Ok, Kev,"
@@ -71369,6 +72213,18 @@
           "base": "kevin",
           "texts": [
             "Ok, Kevin,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "sessionStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "lance",
+          "texts": [
+            "Ok, Lance,"
           ],
           "takes": 1,
           "usedBy": [],
@@ -71546,6 +72402,18 @@
           "playedBy": null
         },
         {
+          "base": "michael",
+          "texts": [
+            "Ok, Michael,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "sessionStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "miguel",
           "texts": [
             "Ok, Miguel,"
@@ -71666,6 +72534,18 @@
           "playedBy": null
         },
         {
+          "base": "paulo",
+          "texts": [
+            "Ok, Paulo,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "sessionStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "peter",
           "texts": [
             "Ok, Peter,"
@@ -71762,6 +72642,30 @@
           "playedBy": null
         },
         {
+          "base": "roy",
+          "texts": [
+            "Ok, Roy,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "sessionStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "sander",
+          "texts": [
+            "Ok, Sander,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "sessionStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "schumi",
           "texts": [
             "Ok, Schumi,"
@@ -71822,6 +72726,18 @@
           "playedBy": null
         },
         {
+          "base": "slay",
+          "texts": [
+            "Ok, Slay,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "sessionStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
           "base": "tim",
           "texts": [
             "Ok, Tim,"
@@ -71873,6 +72789,18 @@
           "base": "viperbiker",
           "texts": [
             "Ok, Viperbiker,"
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "sessionStart.greeting"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "wesley",
+          "texts": [
+            "Ok, Wesley,"
           ],
           "takes": 1,
           "usedBy": [],
