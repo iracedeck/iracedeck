@@ -2,7 +2,7 @@
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 
-# Places lost in the player's pit stop
+# Places gained or lost in the player's pit visit
 
 ## Context
 
@@ -13,7 +13,7 @@ When the player stops, cars that stay out drive past, and today nothing says wha
 Niklas decided on 2026-11-22 (issue body):
 
 - once back on the road, about ten seconds after rejoining, say "We lost a position during the pit." or "We lost positions during the pit.", followed by the existing "We're currently P6." readout;
-- nothing when the stop lost no places;
+- nothing when the visit changed nothing. His first wording was "when the stop lost no places"; on 2026-12-21 he ruled that places gained are announced too, in the same change;
 - races only;
 - a tow or reset to the pits is out, with the exact edges left to this spec. So was a drive-through, until he reversed that on 2026-12-21 (decision 2).
 
@@ -27,7 +27,7 @@ He has also ruled that a stop made while a full-course caution is out gets no li
 
 ### What this changes in the #1722 spec
 
-This spec supersedes two parts of the #1722 spec, for places lost in the player's own stop:
+This spec supersedes two parts of the #1722 spec, for places gained or lost in the player's own visit:
 
 - its decision 3 ("No catch-up line after the stop");
 - the second entry of its Rejected section ("A dedicated 'after your stop you're P8' line … #943 owns pit-stop position news").
@@ -195,7 +195,7 @@ The diff runs in `handleOrderSteps` because it reads the canonical order. So it 
 
 ### 7. The bus event: `position.pitVisitSettled`
 
-The event was named `position.pitStopSettled` and the vocabulary case (decision 8) `position.pitStopLoss` until 2026-12-21. Both were renamed before anything shipped, because pack authors read them and neither is only about a stop any more. Internal names (the diff file, its slice, `heldForPitStop`, `PIT_STOP_POSITION_SETTLE_MS`), the contract id and the settings key keep "pit stop".
+The event was named `position.pitStopSettled` and the vocabulary case (decision 8) `position.pitStopLoss` until 2026-12-21. Both were renamed before anything shipped, because pack authors read them and neither is only about a stop any more. When gains joined the line the same day, the vocabulary case became `position.pitVisitChange`, and the other names a pack or a stored setting carries followed: the contract id (`pit-crew.position-pit-visit`, was `pit-crew.position-pit-stop-lost`), the settings key (`calloutEnabledPositionPitVisit`, was `calloutEnabledPositionPitStopLost`) and the clip group (`position-pit-visit`, was `position-pit-stop`). A stored key cannot be renamed for free once it has shipped, so this was the time. Internal names (the diff file, its slice, `heldForPitStop`, `PIT_STOP_POSITION_SETTLE_MS`) keep "pit stop".
 
 The event is a new catalog entry in `@iracedeck/event-bus`. It is a published contract, reviewed at `xhigh`. It uses the same before/after field names as #943's `position.pittedCarsPassed`: the catalog's existing `previousPosition` / `previousClassPosition`, as `position.changed` and `overtake.*` do (epic #1923, `2026-12-06-issue-1923-pit-cycle-position-changes.md`).
 
@@ -238,7 +238,7 @@ The event is a new catalog entry in `@iracedeck/event-bus`. It is a published co
 >;
 ```
 
-The event carries facts, not a verdict, so a later "we gained places in the stop" line or a deck display needs no new event. The rest of the wiring:
+The event carries facts, not a verdict. That is why announcing gains (decision 8) left it unchanged, and why a deck display would need no new event either. The rest of the wiring:
 
 - `diff/pit-stop-position.ts` declares `PIT_STOP_POSITION_EVENTS`.
 - It gets a `TICK_ORDER` row ahead of `diffOvertakes`, with `via: "pending"`, plus its spy line in `tick-order.test.ts`.
@@ -246,11 +246,11 @@ The event carries facts, not a verdict, so a later "we gained places in the stop
 
 ### 8. The audio contract
 
-One contract, `pit-crew.position-pit-stop-lost`, in `position.ts`.
+One contract, `pit-crew.position-pit-visit`, in `position.ts`. It says places lost and places gained (amended 2026-12-21): the two are one piece of news, what the visit did to the player's place, at the same moment, with the same silences and behind the same switch.
 
-**Trigger.** `when: { event: "position.pitVisitSettled", where }`. The `where:` reads the places lost from the payload's `placesLost` (decision 5a), which is already in the class space a multi-class race needs. It admits the event only when all of these hold:
+**Trigger.** `when: { event: "position.pitVisitSettled", where }`. The `where:` reads the signed net change from the payload's `placesLost` (decision 5a), negative for a gain, which is already in the class space a multi-class race needs. It admits the event only when all of these hold:
 
-- at least one place was lost (`placesLost >= 1`), and the settled position is known;
+- the visit changed something (`placesLost` is not 0), and the settled position is known;
 - the race is not finished for the player (`getRaceFinishedFired`);
 - the player is in the car and off pit road (`playerOnPitRoadOrOutOfCar`, #1722);
 - no full-course caution is out (`getUnderFullCourseCaution`).
@@ -276,20 +276,22 @@ One contract, `pit-crew.position-pit-stop-lost`, in `position.ts`.
 - trigger stage `diffPitStopPosition`, end stage `diffPitLane`;
 - the proof it cites is `pit-stop-position.test.ts`'s "publishes nothing on a tick the player is in the pit lane". A re-entry continues the window (decision 4), so the reading is never taken on such a tick.
 
-**Vocabulary,** registered in `registerPositionVocabulary`: a case `position.pitVisitLoss`, keys `one` ("The visit cost one place.") and `several` ("The visit cost two or more places."). It is resolved from the fire's own `position.pitVisitSettled` payload, and is `null` for any other fire. The readout reuses:
+**Vocabulary,** registered in `registerPositionVocabulary`: a case `position.pitVisitChange`, keys `lost-one` ("The visit cost one place."), `lost-several` ("The visit cost two or more places."), `gained-one` ("The visit gained one place.") and `gained-several` ("The visit gained two or more places."). It is resolved from the fire's own `position.pitVisitSettled` payload, and is `null` for any other fire. The readout reuses:
 
 - `positionReadout.number`: the live position at speak time, class in a multi-class race. It also writes the number into the fire's stash.
-- the `position-intro-worse/currently` clip directly, because Niklas's wording always says "We're currently".
+- the `position-intro-worse/currently` clip directly, after a gain as after a loss, because Niklas's wording always says "We're currently".
 
 The bundled script for both first-party voices:
 
 ```json
 [
   {
-    "case": "position.pitVisitLoss",
+    "case": "position.pitVisitChange",
     "of": {
-      "one": ["pool:position-pit-stop/lost-a-position"],
-      "several": ["pool:position-pit-stop/lost-positions"]
+      "lost-one": ["pool:position-pit-visit/lost-a-position"],
+      "lost-several": ["pool:position-pit-visit/lost-positions"],
+      "gained-one": ["pool:position-pit-visit/gained-a-position"],
+      "gained-several": ["pool:position-pit-visit/gained-positions"]
     }
   },
   "pool:position-intro-worse/currently",
@@ -297,28 +299,32 @@ The bundled script for both first-party voices:
 ]
 ```
 
-The readout is required, as in #943's line. `POSITION_CLIP_SOURCES` gains the two new bases.
+The readout is required, as in #943's line. `POSITION_CLIP_SOURCES` gains the four new bases.
 
 ### 9. Opt-in
 
-`POSITION_CALLOUTS` in `@iracedeck/callout-settings` gains `"pit-stop-lost": { key: "calloutEnabledPositionPitStopLost", label: "Places lost in a pit stop" }`, with no `default`, since new Race Engineer functionality ships on. `SCENARIO_ID_TO_POSITION_ID` maps the contract to it.
+`POSITION_CALLOUTS` in `@iracedeck/callout-settings` gains `"pit-visit": { key: "calloutEnabledPositionPitVisit", label: "Places gained or lost in the pits" }`, with no `default`, since new Race Engineer functionality ships on. One switch covers gains and losses (amended 2026-12-21). Niklas approved the label that day. `SCENARIO_ID_TO_POSITION_ID` maps the contract to it.
 
 With the opt-in off, the window still holds the overtake diff (decision 6), so a stop's places are never announced as overtakes. The hold is a translator rule, not an audio one.
 
 ### 10. Clips
 
-Two new lines go in a new group, `position-pit-stop`, in every first-party voice:
+Four new lines go in a new group, `position-pit-visit`, in every first-party voice. Niklas approved the gain texts, and `shawn`'s loss texts in this form, on 2026-12-21:
 
-- `lost-a-position-01`: "We lost a position during the pit."
-- `lost-positions-01`: "We lost positions during the pit."
+| Entry | `default` | `shawn` (Terse) |
+| --- | --- | --- |
+| `lost-a-position-01` | "We lost a position during the pit." | "Lost a place in the pits." |
+| `lost-positions-01` | "We lost positions during the pit." | "Lost places in the pits." |
+| `gained-a-position-01` | "We gained a position during the pit." | "Gained a place in the pits." |
+| `gained-positions-01` | "We gained positions during the pit." | "Gained places in the pits." |
 
-These are the `default.voice.json` texts; `shawn.voice.json` gets a Terse wording, drafted for Niklas. Each joins the "We're currently" clip that follows. So both are authored by the "Clips that join other clips" rule in `packages/audio-assets/CLAUDE.md`, as the existing readout lead-ins are.
+`shawn` first said "in the stop", which is wrong after a drive-through. Each line joins the "We're currently" clip that follows. So both are authored by the "Clips that join other clips" rule in `packages/audio-assets/CLAUDE.md`, as the existing readout lead-ins are.
 
 No clip is generated before Niklas approves the text, and none is committed before he hears it on a review page. The readout itself reuses `position-intro-worse/currently` and `position-number/*`.
 
 ## How #1756 and #943 never announce the same stop twice
 
-- **One owner per window.** From the player's pit entry until ten seconds after rejoining, the overtake diff is held (decision 6). So #943 can neither open a burst nor collect a crossing, and every place that changes hands in that time is in this event's net. After the window, #943 can only describe other cars' stops.
+- **One owner per window.** From the player's pit entry until ten seconds after rejoining, the overtake diff is held (decision 6). So #943 can neither open a burst nor collect a crossing, and every place that changes hands in that time is in this event's net. A place gained on a car that pitted too, inside the player's own window, is therefore this line's gain and never #943's news. After the window, #943 can only describe other cars' stops.
 - **Both lines end at pit entry,** through the shared `POSITION_READOUT_ENDS_ON`.
 - **The window behind each line.** Both lines stamp the shared window with the number they say, so no ordinary readout repeats the position in the 20 s after either.
 
@@ -329,7 +335,8 @@ No clip is generated before Niklas approves the text, and none is committed befo
 - **Taking the entry position from the overtake baseline.** That baseline is reset on pit road, and it is not the canonical order this rule requires.
 - **Announcing each place lost during the stop as it happens.** #1722's pit-road silence stands, and the order inside the stop is in flux.
 - **Letting the overtake diff resume at pit exit and subtracting what it announces.** That gives two lines about one merge, and a "Come on, don't give up positions like that." for a car the player could not hold off from the exit lane.
-- **Emitting only on a loss.** The event would then carry the audio layer's policy. Facts let a gain line or a display follow without a new contract.
+- **Emitting only on a loss.** The event would then carry the audio layer's policy. Facts let the gain line follow (amended 2026-12-21), and would let a display, with no change to the event.
+- **A second contract, setting or intro for gains** (amended 2026-12-21). It would copy the trigger, the silences, the scheduling and the window stamp, and give the driver two switches for one piece of news. A happier lead-in than "We're currently" was not asked for.
 - **Taking the shared window as a precondition.** The line is one-shot, so a refusal would lose the stop's news for good.
 - **A family shared with the overtake reactions, or the readouts' `position` supersede group.** A reaction would replace the line in flight, or a newer readout would replace it while it waits.
 - **Counting a tow.** Niklas's ruling. A tow's places are lost to the incident, not the pits.
@@ -366,9 +373,9 @@ The capture that confirms the rest is a `pnpm telemetry-watch` recording of an A
   - `position.ts`;
   - `CATALOG_FLOOR`, `register-pit-crew.test.ts`, `callout-settings-coverage.test.ts`.
 - `@iracedeck/callout-settings`: `families/position.ts`.
-- `@iracedeck/audio-assets`: the `position-pit-stop` group in both voice configs, the script entries, the regenerated `callouts.json`, clips after approval, and pack records.
+- `@iracedeck/audio-assets`: the `position-pit-visit` group in both voice configs, the script entries, the regenerated `callouts.json`, clips after approval, and pack records.
 - `@iracedeck/race-engineer-wiring`: the `ends-on-order.test.ts` exemption.
-- `@iracedeck/scenario-harness`: the `src/event-names.ts` template, and shortcuts for one place lost, several places lost, and a gain (silent).
+- `@iracedeck/scenario-harness`: the `src/event-names.ts` template, and shortcuts for one and several places lost, one and several gained, and no change (silent).
 - Website: the position section of the Race Engineer callouts page, the regenerated pack reference, and a `Features` changelog fragment.
 - Rules: a `race-engineer-callout-examples.md` entry. `race-positions.md` "Current consumers" gains the stop reading.
 - Issue #1742: a note on the approach-lane difference between `playerInPitLane` and `isDrivingOnCircuit`.
@@ -376,7 +383,7 @@ The capture that confirms the rest is a `pnpm telemetry-watch` recording of an A
 ## Out of scope
 
 - Places gained on other cars that pitted (#943).
-- A line for places gained, or held, in the stop.
+- A line for a visit that changed nothing.
 - A line for a penalty itself, or for a tow.
 - Wording that tells a drive-through from a stop.
 - Any position line on pit road (#1722 stands).
@@ -425,14 +432,15 @@ The capture that confirms the rest is a `pnpm telemetry-watch` recording of an A
   - A driver swap in a team car keeps the car in the count.
   - In a multi-class race only the player's class counts.
 
-**Unit, overtakes:** with `heldForPitStop` true the diff publishes nothing and seeds on the tick the hold turns false. A car passing in the merge produces no `overtake.lost`. Over a drive-through, run through the translator, no `overtake.lost` or `overtake.completed` is published for a place in its count (amended 2026-12-21).
+**Unit, overtakes:** with `heldForPitStop` true the diff publishes nothing and seeds on the tick the hold turns false. A car passing in the merge produces no `overtake.lost`. Over a drive-through, run through the translator, no `overtake.lost` or `overtake.completed` is published for a place in its count. The same holds for a place gained on a car that also pitted, on a stop and on a drive-through: no `overtake.completed`, and the gain is in `placesLost` (amended 2026-12-21).
 
 **Unit, order:** `tick-order.test.ts` sees the new row ahead of `diffOvertakes`. `ends-on-order.test.ts` passes with the contract registered and the exemption entry in place.
 
 **Unit, audio:**
 
 - The contract fires on a `placesLost` of one and of three with the singular and plural line, in overall and in class projection.
-- It is silent on no change and on a gain.
+- It fires on a `placesLost` of -1 and of -2 with the singular and plural gain line, and on a gain in class through an overall loss (amended 2026-12-21).
+- It is silent on no change.
 - It refuses on pit road, out of the car, under a caution, and after the race is finished.
 - It waits behind a waiting exit readback and tire-wear report.
 - It stamps the window with the number it says, so an overtake readout 5 s later is refused and the window's record holds that number.
@@ -448,5 +456,6 @@ The capture that confirms the rest is a `pnpm telemetry-watch` recording of an A
 - Hear nothing on pit road or in the merge.
 - About ten seconds after joining the track, hear "We lost positions during the pit. We're currently P…" once, with no overtake line in between.
 - Pit on a lap where nobody passes, and hear nothing.
+- Pit when cars ahead pit too, and come out ahead of more than you lost. Hear "We gained a position during the pit." or the plural, then the position (amended 2026-12-21).
 - Drive through pit road without stopping and lose places. About ten seconds after joining the track, hear the line (amended 2026-12-21).
 - Pit, hold Escape in the box, watch a replay through the service, get back in with Drive, and rejoin. About ten seconds later, hear the line (amended 2026-12-20).
