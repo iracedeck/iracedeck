@@ -35,6 +35,7 @@ import {
   adjustStyleSettingsFields,
   freshKeyStyleFields,
 } from "../../shared/adjust-styles.js";
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
 import { SPOTTER_CONTROLS, SPOTTER_GLOBAL_KEYS, type SpotterControl } from "../../shared/spotter-bindings.js";
 import {
@@ -278,9 +279,7 @@ export class AiSpotterControls extends ConnectionStateAwareAction<AiSpotterContr
   }
 
   private parseSettings(settings: unknown): AiSpotterControlsSettings {
-    const parsed = AiSpotterControlsSettings.safeParse(settings);
-
-    return parsed.success ? parsed.data : AiSpotterControlsSettings.parse({});
+    return parseKeepingValidFields(AiSpotterControlsSettings, settings, debugDroppedFields(this.logger));
   }
 
   /**

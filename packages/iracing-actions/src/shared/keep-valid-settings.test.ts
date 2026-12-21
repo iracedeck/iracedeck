@@ -2,7 +2,7 @@ import { CommonSettings } from "@iracedeck/deck-core/testing";
 import { describe, expect, it, vi } from "vitest";
 import z from "zod";
 
-import { parseKeepingValidFields } from "./keep-valid-settings.js";
+import { debugDroppedFields, parseKeepingValidFields } from "./keep-valid-settings.js";
 
 // The shape of a legacy replay action's schema: an enum Mode, number fields
 // with a floor, and the CommonSettings base every action extends.
@@ -133,5 +133,24 @@ describe("parseKeepingValidFields", () => {
     const Required = z.object({ mode: z.enum(["a", "b"]).default("a"), must: z.string() });
 
     expect(() => parseKeepingValidFields(Required, { mode: "b" })).toThrow();
+  });
+});
+
+describe("debugDroppedFields", () => {
+  it("logs one debug line naming every dropped path", () => {
+    const logger = { debug: vi.fn() };
+
+    parseKeepingValidFields(Settings, { mode: "second", frame: -1, count: -2 }, debugDroppedFields(logger));
+
+    expect(logger.debug).toHaveBeenCalledOnce();
+    expect(logger.debug).toHaveBeenCalledWith("Invalid settings fell back to their defaults: frame, count");
+  });
+
+  it("logs nothing when the settings parse as they are", () => {
+    const logger = { debug: vi.fn() };
+
+    parseKeepingValidFields(Settings, { mode: "second", frame: 1 }, debugDroppedFields(logger));
+
+    expect(logger.debug).not.toHaveBeenCalled();
   });
 });

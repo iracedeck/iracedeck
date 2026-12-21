@@ -52,6 +52,7 @@ import yawIncreaseIconSvg from "@iracedeck/icons/camera-editor-adjustments/yaw-i
 import { getGlobalColors, onGlobalSettingsChange } from "@iracedeck/settings";
 import z from "zod";
 
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { legacyDialSettingSeed } from "../../shared/legacy-dial-seed.js";
 import {
   CameraEditorDialSurface,
@@ -338,9 +339,7 @@ export class CameraEditorAdjustments extends SimIRacingAction<CameraEditorAdjust
   }
 
   private parseSettings(settings: unknown): CameraEditorAdjustmentsSettings {
-    const parsed = CameraEditorAdjustmentsSettings.safeParse(settings);
-
-    return parsed.success ? parsed.data : CameraEditorAdjustmentsSettings.parse({});
+    return parseKeepingValidFields(CameraEditorAdjustmentsSettings, settings, debugDroppedFields(this.logger));
   }
 
   private async executeAdjustment(adjustment: AdjustmentType, direction: DirectionType): Promise<void> {

@@ -70,6 +70,7 @@ import { getGlobalColors, getGlobalSettings, updateGlobalSettings } from "@irace
 import z from "zod";
 
 import { confirmSelectIntent, getSelectIntent } from "../../shared/car-select-intent.js";
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { availableProfilesForDevice, deviceProfilesUpdate } from "../../shared/profile-entries.js";
 import {
   isUnstampedLegacyKey,
@@ -287,9 +288,8 @@ export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
 
   private parseSettings(raw: unknown): RaceAdminSettings {
     const { migrated } = migrateUseViewedCarToDriverTarget(raw);
-    const result = RaceAdminSettings.safeParse(migrated);
 
-    return result.success ? result.data : RaceAdminSettings.parse({});
+    return parseKeepingValidFields(RaceAdminSettings, migrated, debugDroppedFields(this.logger));
   }
 
   /**

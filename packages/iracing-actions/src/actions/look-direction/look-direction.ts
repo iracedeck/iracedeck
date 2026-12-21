@@ -24,6 +24,8 @@ import lookUpIconSvg from "@iracedeck/icons/look-direction/look-up.svg";
 import { getGlobalColors } from "@iracedeck/settings";
 import z from "zod";
 
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
+
 type LookDirectionType = "look-left" | "look-right" | "look-up" | "look-down";
 
 const DIRECTION_ICONS: Record<LookDirectionType, string> = {
@@ -149,9 +151,7 @@ export class LookDirection extends ConnectionStateAwareAction<LookDirectionSetti
   }
 
   private parseSettings(settings: unknown): LookDirectionSettings {
-    const parsed = LookDirectionSettings.safeParse(settings);
-
-    return parsed.success ? parsed.data : LookDirectionSettings.parse({});
+    return parseKeepingValidFields(LookDirectionSettings, settings, debugDroppedFields(this.logger));
   }
 
   private async updateDisplay(

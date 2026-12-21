@@ -124,6 +124,7 @@ import {
   sendSwitchByCarNumber,
   sendSwitchByPosition,
 } from "../../shared/car-picks.js";
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { selectorGridProfilesUpdate } from "../../shared/profile-entries.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
 import {
@@ -938,9 +939,7 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
   }
 
   private parseSettings(settings: unknown): ReplayControlSettings {
-    const parsed = ReplayControlSettings.safeParse(settings);
-
-    return parsed.success ? parsed.data : ReplayControlSettings.parse({});
+    return parseKeepingValidFields(ReplayControlSettings, settings, debugDroppedFields(this.logger));
   }
 
   /**

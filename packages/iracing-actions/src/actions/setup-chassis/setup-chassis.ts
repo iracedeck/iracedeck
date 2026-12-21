@@ -69,6 +69,7 @@ import {
   telemetryMemoValue,
 } from "../../shared/adjust-styles.js";
 import { type BlackBoxId, showBlackBox } from "../../shared/black-box.js";
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { legacyDialSettingSeed } from "../../shared/legacy-dial-seed.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
 import {
@@ -367,14 +368,16 @@ export function blackBoxForSetting(setting: string): BlackBoxId {
 /**
  * @internal Exported for testing
  *
- * Parses raw settings, falling back to full defaults when the whole parse fails.
+ * Parses raw settings, keeping every valid field when one is invalid (#1863).
  * Legacy spring ids are mapped first so pre-#953 settings keep their sub-mode.
  */
-export function parseSetupChassisSettings(raw: unknown): SetupChassisSettings {
+export function parseSetupChassisSettings(
+  raw: unknown,
+  onDropped?: (paths: readonly string[]) => void,
+): SetupChassisSettings {
   const effective = migrateLegacySpringIds(raw) ?? raw;
-  const parsed = SetupChassisSettings.safeParse(effective);
 
-  return parsed.success ? parsed.data : SetupChassisSettings.parse({});
+  return parseKeepingValidFields(SetupChassisSettings, effective, onDropped);
 }
 
 /**
@@ -688,7 +691,7 @@ export class SetupChassis extends SimIRacingAction<SetupChassisSettings> {
   }
 
   private parseSettings(settings: unknown): SetupChassisSettings {
-    return parseSetupChassisSettings(settings);
+    return parseSetupChassisSettings(settings, debugDroppedFields(this.logger));
   }
 
   /**

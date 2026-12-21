@@ -37,6 +37,7 @@ import { getGlobalColors } from "@iracedeck/settings";
 
 import { tickIRacingVolumeStep } from "../../audio/volume-tick.js";
 import { ADJUST_REPEAT_INTERVAL_MS, ADJUST_REPEAT_SAFETY_MS, freshKeyStyleFields } from "../../shared/adjust-styles.js";
+import { debugDroppedFields } from "../../shared/keep-valid-settings.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
 import {
   renderVolumeKeyIconOrNull,
@@ -445,7 +446,7 @@ export class AudioControls extends ConnectionStateAwareAction<AudioControlsSetti
    * without) the persisted rewrite landing.
    */
   private parseSettings(settings: unknown): AudioControlsSettings {
-    return parseAudioControlsSettings(migrateSpotterMuteToSkipCall(settings).migrated);
+    return parseAudioControlsSettings(migrateSpotterMuteToSkipCall(settings).migrated, debugDroppedFields(this.logger));
   }
 
   /**

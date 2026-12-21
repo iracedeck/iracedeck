@@ -34,6 +34,7 @@ import { getGlobalColors } from "@iracedeck/settings";
 import z from "zod";
 
 import { clearSelectIntent } from "../../shared/car-select-intent.js";
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { availableProfilesForDevice, deviceProfilesUpdate } from "../../shared/profile-entries.js";
 
 /**
@@ -297,9 +298,7 @@ export class SwitchProfile extends ConnectionStateAwareAction<SwitchProfileSetti
   }
 
   private parseSettings(settings: unknown): SwitchProfileSettings {
-    const parsed = SwitchProfileSettings.safeParse(settings);
-
-    return parsed.success ? parsed.data : SwitchProfileSettings.parse({});
+    return parseKeepingValidFields(SwitchProfileSettings, settings, debugDroppedFields(this.logger));
   }
 
   private async updateDisplay(

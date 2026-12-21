@@ -48,6 +48,7 @@ import {
   renderPairedIconOrNull,
   telemetryMemoValue,
 } from "../../shared/adjust-styles.js";
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { legacyDialSettingSeed } from "../../shared/legacy-dial-seed.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
 import {
@@ -174,12 +175,13 @@ type SetupHybridSettings = z.infer<typeof SetupHybridSettings>;
 /**
  * @internal Exported for testing
  *
- * Parses raw settings, falling back to full defaults when the whole parse fails.
+ * Parses raw settings, keeping every valid field when one is invalid (#1863).
  */
-export function parseSetupHybridSettings(raw: unknown): SetupHybridSettings {
-  const parsed = SetupHybridSettings.safeParse(raw);
-
-  return parsed.success ? parsed.data : SetupHybridSettings.parse({});
+export function parseSetupHybridSettings(
+  raw: unknown,
+  onDropped?: (paths: readonly string[]) => void,
+): SetupHybridSettings {
+  return parseKeepingValidFields(SetupHybridSettings, raw, onDropped);
 }
 
 /**
@@ -506,7 +508,7 @@ export class SetupHybrid extends SimIRacingAction<SetupHybridSettings> {
   }
 
   private parseSettings(settings: unknown): SetupHybridSettings {
-    return parseSetupHybridSettings(settings);
+    return parseSetupHybridSettings(settings, debugDroppedFields(this.logger));
   }
 
   private resolveGlobalKey(setting: SetupHybridAdjustSetting, direction: DirectionType): string | null {

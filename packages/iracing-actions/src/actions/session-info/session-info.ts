@@ -64,6 +64,7 @@ import {
 } from "@iracedeck/sim-events-iracing";
 
 import sessionInfoTemplate from "../../../icons/session-info.svg";
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { readoutKindFor, resolveReadoutFigure } from "./readout-request.js";
 import { SessionInfoSettings } from "./session-info-settings.js";
 import {
@@ -984,9 +985,7 @@ export class SessionInfo extends SimIRacingAction<SessionInfoSettings> {
   }
 
   private parseSettings(settings: unknown): SessionInfoSettings {
-    const parsed = SessionInfoSettings.safeParse(settings);
-
-    return parsed.success ? parsed.data : SessionInfoSettings.parse({});
+    return parseKeepingValidFields(SessionInfoSettings, settings, debugDroppedFields(this.logger));
   }
 
   private async updateDisplay(

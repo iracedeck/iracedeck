@@ -47,6 +47,8 @@ import zoomToggleIconSvg from "@iracedeck/icons/camera-editor-controls/zoom-togg
 import { getGlobalColors } from "@iracedeck/settings";
 import z from "zod";
 
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
+
 const CONTROL_VALUES = [
   "open-camera-tool",
   "key-acceleration-toggle",
@@ -254,9 +256,7 @@ export class CameraEditorControls extends ConnectionStateAwareAction<CameraEdito
   }
 
   private parseSettings(settings: unknown): CameraEditorControlsSettings {
-    const parsed = CameraEditorControlsSettings.safeParse(settings);
-
-    return parsed.success ? parsed.data : CameraEditorControlsSettings.parse({});
+    return parseKeepingValidFields(CameraEditorControlsSettings, settings, debugDroppedFields(this.logger));
   }
 
   private async executeControl(control: ControlType): Promise<void> {

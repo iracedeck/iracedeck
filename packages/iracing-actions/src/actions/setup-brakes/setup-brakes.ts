@@ -56,6 +56,7 @@ import {
   renderPairedIconOrNull,
   telemetryMemoValue,
 } from "../../shared/adjust-styles.js";
+import { debugDroppedFields } from "../../shared/keep-valid-settings.js";
 import { legacyDialSettingSeed } from "../../shared/legacy-dial-seed.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
 import {
@@ -496,7 +497,7 @@ export class SetupBrakes extends SimIRacingAction<SetupBrakesSettings> {
   }
 
   private parseSettings(settings: unknown): SetupBrakesSettings {
-    return parseSetupBrakesSettings(settings);
+    return parseSetupBrakesSettings(settings, debugDroppedFields(this.logger));
   }
 
   private async executeSetting(setting: SetupBrakesAdjustSetting, direction: SetupBrakesDirection): Promise<void> {

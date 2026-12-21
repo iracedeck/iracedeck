@@ -22,6 +22,7 @@ import { getGlobalColors } from "@iracedeck/settings";
 import z from "zod";
 
 import telemetryDisplayTemplate from "../../../icons/telemetry-display.svg";
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 
 /**
  * @internal Exported for testing
@@ -165,9 +166,7 @@ export class TelemetryDisplay extends SimIRacingAction<TelemetryDisplaySettings>
   }
 
   private parseSettings(settings: unknown): TelemetryDisplaySettings {
-    const parsed = TelemetryDisplaySettings.safeParse(settings);
-
-    return parsed.success ? parsed.data : TelemetryDisplaySettings.parse({});
+    return parseKeepingValidFields(TelemetryDisplaySettings, settings, debugDroppedFields(this.logger));
   }
 
   private async updateDisplay(

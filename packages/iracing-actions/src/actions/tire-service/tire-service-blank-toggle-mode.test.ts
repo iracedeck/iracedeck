@@ -1,7 +1,8 @@
 /**
  * A Toggle Tires key stored with a blank `toggleMode` (#1928): `""` or `null`
- * fails the schema's enum, so `migrateTireSettings` falls back to empty
- * settings and a press sends the change-all macro. `master`'s appear handler
+ * fails the schema's enum. Until #1863 `migrateTireSettings` then fell back to
+ * empty settings and a press sent the change-all macro; now only the blank
+ * `toggleMode` is dropped, and the key stays Toggle Tires. `master`'s appear handler
  * filled such a value, and the appearance's writes fill it again: the stamp's
  * own write for an unstamped key (`tireToggleModeFields`), the plain seed for a
  * stamped one (`tireDefaultsSeed`). Runs the REAL `CommonSettings`, so the
@@ -83,11 +84,11 @@ describe.each([
   ['""', ""],
   ["null", null],
 ] as const)("a Toggle Tires key stored with toggleMode %s (#1928)", (_case, blank) => {
-  it("parses to Change All Tires while the blank value is stored: the regression the fill repairs", () => {
-    expect(migrateTireSettings({ mode: "toggle-tires", tires: ["lf"], toggleMode: blank })).toMatchObject({
-      mode: "change-all-tires",
-      tires: ["lf", "rf", "lr", "rr"],
-    });
+  it("parses as Toggle Tires on its own tire while the blank value is stored, the blank alone dropped (#1863)", () => {
+    const parsed = migrateTireSettings({ mode: "toggle-tires", tires: ["lf"], toggleMode: blank });
+
+    expect(parsed).toMatchObject({ mode: "toggle-tires", tires: ["lf"] });
+    expect(parsed.toggleMode).toBeUndefined();
   });
 
   describe.each([

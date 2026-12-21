@@ -100,11 +100,11 @@ describe("fuel-service settings", () => {
       expect(parseFuelServiceSettings({ mode: "add-fuel", amount: "2,5" }).amount).toBe(2.5);
     });
 
-    it("falls back to full defaults when the parse fails outright", () => {
+    it("drops only an unknown Mode, keeping the legacy unit migration's liters (#1863)", () => {
       const parsed = parseFuelServiceSettings({ mode: "not-a-mode" });
 
       expect(parsed.mode).toBe("toggle-fuel-fill");
-      expect(parsed.unit).toBe("auto");
+      expect(parsed.unit).toBe("l");
       expect(parsed.dial.mode).toBe("add-amount");
     });
   });

@@ -455,16 +455,16 @@ There is nothing to declare first: `setActiveBinding` and the readiness it fed w
 
 With `showDisconnectedState` on, every key is drawn with the disconnected look (a dim layer and a badge) once the sim has been absent for the sim's delay (iRacing: 5 s), unless its action says the key's current mode works without the sim. `BaseAction` sends every key image through one funnel, so an action draws nothing for this and calls nothing; the look follows the sim's presence and clears on the first connected tick. Presses still go through. Dials and the touch strip are not decorated.
 
-An action whose mode changes only plugin state — a plugin setting, a deck profile, the plugin's own audio buses or CPU profile — overrides `needsSim`, which is handed the raw settings of the key being drawn (possibly `undefined` before it appears) and parses them with the action's own schema:
+An action whose mode changes only plugin state — a plugin setting, a deck profile, the plugin's own audio buses or CPU profile — overrides `needsSim`, which is handed the raw settings of the key being drawn (possibly `undefined` before it appears) and parses them through the action's own `parseSettings`, so a key with one invalid setting is judged by the Mode it actually runs:
 
 ```typescript
 protected override needsSim(settings: unknown): boolean {
-  const parsed = AudioControlsSettings.safeParse(settings ?? {});
-
   // The Race Engineer and Radar buses are the plugin's own; the rest talk to iRacing
-  return !(parsed.success && (parsed.data.category === "race-engineer" || parsed.data.category === "radar"));
+  return !isInternalAudioCategory(this.parseSettings(settings).category);
 }
 ```
+
+**Every settings read goes through `parseKeepingValidFields`** (`shared/keep-valid-settings.ts`, #1850, #1863): one invalid stored field falls back to its own default, and the Mode and every other field stay as stored. Never `safeParse` with a `parse({})` fallback (it resets the whole key) or a bare `Schema.parse(raw)` (it throws); `actions/settings-parse-guard.test.ts` refuses both. The schemas stay strict: the fallback lives in the helper, so the deprecation registry (#1813) can still ask a schema whether it accepts a value.
 
 - **The binding type never changes the answer.** A mode bound to a SimHub role needs the sim as much as one bound to a key: SimHub's Control Mapper turns the role into an input for the sim.
 - **Decide per key, from the settings passed in** — never from a field on the action, which one instance shares across every key it is placed on.

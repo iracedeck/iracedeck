@@ -27,6 +27,8 @@ import videoTimerIconSvg from "@iracedeck/icons/media-capture/video-timer.svg";
 import { getGlobalColors } from "@iracedeck/settings";
 import z from "zod";
 
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
+
 const ACTION_VALUES = [
   "start-stop-video",
   "video-timer",
@@ -144,9 +146,8 @@ export class MediaCapture extends ConnectionStateAwareAction<MediaCaptureSetting
 
   private parseSettings(settings: unknown): MediaCaptureSettings {
     const { migrated } = migrateLegacyActionToMode(settings);
-    const parsed = MediaCaptureSettings.safeParse(migrated);
 
-    return parsed.success ? parsed.data : MediaCaptureSettings.parse({});
+    return parseKeepingValidFields(MediaCaptureSettings, migrated, debugDroppedFields(this.logger));
   }
 
   private async executeAction(actionType: MediaCaptureAction): Promise<void> {

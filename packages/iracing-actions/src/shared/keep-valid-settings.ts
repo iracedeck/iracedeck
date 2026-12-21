@@ -1,3 +1,4 @@
+import type { ILogger } from "@iracedeck/logger";
 import type { z } from "zod";
 
 /**
@@ -90,6 +91,15 @@ export function parseKeepingValidFields<Schema extends z.ZodType>(
 }
 
 const MAX_PASSES = 16;
+
+/**
+ * The `onDropped` every action passes (#1863): one debug line naming the
+ * stored fields that fell back to their defaults, so a key that looks reset
+ * can be explained from the user's log.
+ */
+export function debugDroppedFields(logger: Pick<ILogger, "debug">): (paths: readonly string[]) => void {
+  return (paths) => logger.debug(`Invalid settings fell back to their defaults: ${paths.join(", ")}`);
+}
 
 /**
  * Removes the value at `path` from the deepest plain object on it, recording

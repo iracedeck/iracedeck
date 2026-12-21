@@ -29,6 +29,8 @@ import { CameraState, hasFlag } from "@iracedeck/iracing-sdk";
 import { getGlobalColors } from "@iracedeck/settings";
 import z from "zod";
 
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
+
 /** Every `element` value, in one place: the settings enum and the per-element maps below derive from it. */
 const UI_ELEMENTS = [
   "dash-box",
@@ -167,9 +169,7 @@ export class ToggleUiElements extends SimIRacingAction<ToggleUiElementsSettings>
   }
 
   private parseSettings(settings: unknown): ToggleUiElementsSettings {
-    const parsed = ToggleUiElementsSettings.safeParse(settings);
-
-    return parsed.success ? parsed.data : ToggleUiElementsSettings.parse({});
+    return parseKeepingValidFields(ToggleUiElementsSettings, settings, debugDroppedFields(this.logger));
   }
 
   private async executeToggle(element: UiElement): Promise<void> {
