@@ -1327,6 +1327,41 @@ describe("diffGaps — threshold events", () => {
   });
 });
 
+describe("diffGaps — a neighbour's own pit-road flag (issue #1930)", () => {
+  // `CarIdxOnPitRoad` is the neighbour's own flag, true between the pit
+  // cones, the stall included. Surfaces: 3 is `OnTrack`, 1 is `InPitStall`.
+  const closeUp = (carAhead: { surface: number; onPitRoad: boolean }) => {
+    const state = createInitialState();
+    const { events, emit } = collect();
+    const overrides = {
+      CarIdxTrackSurface: [3, carAhead.surface, 3],
+      CarIdxOnPitRoad: [false, carAhead.onPitRoad, false],
+    } as Partial<TelemetryData>;
+
+    run(state, emit, { fromLap: 1, toLap: 3, aheadGapS: 2.0, behindGapS: 5 });
+    run(state, emit, { fromLap: 3, toLap: 4, aheadGapS: [2.0, 0.6], behindGapS: 5, overrides });
+
+    return { state, events: thresholdEvents(events) };
+  };
+
+  it("calls the gap to a neighbour on the circuit whose flag reads false", () => {
+    const { state, events } = closeUp({ surface: 3, onPitRoad: false });
+
+    expect(events).toHaveLength(1);
+    expect(events[0]!.data).toMatchObject({ side: "ahead", carIdx: AHEAD });
+    expect(state.gapLiveAhead?.trend).toBe("closing");
+  });
+
+  it("stands down for a neighbour in its stall, whose flag reads true", () => {
+    const { state, events } = closeUp({ surface: 1, onPitRoad: true });
+
+    expect(events).toHaveLength(0);
+    expect(state.gapThresholdArmedAhead).toBe(false);
+    expect(state.gapLapHistoryAhead).toHaveLength(0);
+    expect(state.gapLiveAhead?.trend).toBeNull();
+  });
+});
+
 // ── Full-course caution (issue #1171) ─────────────────────────────────────
 //
 // Behind the pace car the gap model is not racing: the traces, the live gaps
