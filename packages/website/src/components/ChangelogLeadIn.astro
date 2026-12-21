@@ -22,10 +22,12 @@
 
     // Report the open to GA4 for any ecosystem the plugin sends, independent of
     // whether we have a friendly label below. gtag() is defined synchronously
-    // in the document head (it queues into dataLayer until GA finishes loading),
-    // so the event is captured; this no-ops when GA is unavailable and never
-    // blocks rendering. `type` is omitted from the event when absent rather than
-    // reported as a blank value (matching DownloadLink's app_version).
+    // in the document head, and this only ever calls it: the head's stub keeps
+    // the call in page memory, and the consent module (src/analytics-consent.ts,
+    // #1884) sends it only if the visitor has accepted, or accepts on this page.
+    // This no-ops when gtag is unavailable and never blocks rendering. `type` is
+    // omitted from the event when absent rather than reported as a blank value
+    // (matching DownloadLink's app_version).
     if (ecosystem && typeof window.gtag === "function") {
       window.gtag("event", "changelog_view", {
         ecosystem: ecosystem,

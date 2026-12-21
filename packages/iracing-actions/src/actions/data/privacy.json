@@ -26,7 +26,7 @@
           "items": [
             "<strong>Update check.</strong> When you open the Settings window, iRaceDeck fetches the published release notes from iracedeck.com, at most once an hour, to tell you whether a newer version exists. You can turn this off with <strong>Tell me when a newer version is available</strong> on the Settings window's <strong>What's New</strong> tab, under Updates.",
             "<strong>Voice packs.</strong> When the plugin starts, and from time to time while it runs, iRaceDeck fetches the list of official voice packs from iracedeck.com, so it can install the Race Engineer's voice and keep it up to date. The voice packs themselves are downloaded from iRaceDeck's releases on GitHub: the default voice, and updates to packs you have installed, automatically; any other pack when you press Install.",
-            "<strong>The What's New page after an update.</strong> If you have asked for it on the <strong>What's New</strong> tab (it is off by default), your browser opens iracedeck.com's changelog page after iRaceDeck updates. The address it opens names your deck software and, on Stream Deck, the model of deck, so the page can greet you, and the website's Google Analytics counts that visit (see the last section)."
+            "<strong>The What's New page after an update.</strong> If you have asked for it on the <strong>What's New</strong> tab (it is off by default), your browser opens iracedeck.com's changelog page after iRaceDeck updates. The address it opens names your deck software and, on Stream Deck, the model of deck, so the page can greet you, and, if you have accepted the website's analytics, Google Analytics counts that visit (see the last section)."
           ]
         },
         {
@@ -222,11 +222,22 @@
       "blocks": [
         {
           "type": "paragraph",
-          "html": "The website iracedeck.com uses Google Analytics to count visits. It is the website's, not the plugin's: iRaceDeck itself never loads it and never reports to it, and it only runs in your browser while you are on iracedeck.com, including the changelog page if you have asked iRaceDeck to open it after updates."
+          "html": "The website iracedeck.com can use Google Analytics to count visits, but only if you allow it. It is the website's, not the plugin's: iRaceDeck itself never loads it and never reports to it, and it only runs in your browser while you are on iracedeck.com."
+        },
+        {
+          "type": "list",
+          "items": [
+            "<strong>Nothing until you accept.</strong> The first time you visit iracedeck.com, a bar at the bottom of the page asks whether the site may use Google Analytics, with <strong>Accept</strong> and <strong>Decline</strong>. Until you press Accept, and never after you press Decline, nothing is loaded from Google and no analytics cookie is set.",
+            "<strong>What is recorded if you accept.</strong> The pages you view, with the usual details any website analytics sees, such as your browser, device type and rough location. On top of that the site records two things: when you click a download link, which platform, how you install and the version that was current; and when iRaceDeck opens the changelog page after an update, which deck software and deck model it named. That changelog visit is counted only if you accept on that page or had accepted before.",
+            "<strong>Cookies.</strong> Google Analytics sets two cookies to tell visits apart, <code>_ga</code> and <code>_ga_HKB3F7KB00</code>, each lasting up to 13 months.",
+            "<strong>How your choice is kept.</strong> Your browser's local storage keeps your answer and the date you gave it, and nothing else. After 13 months the site deletes the analytics cookies and asks you again.",
+            "<strong>Changing your mind.</strong> You can change your choice at any time with the <strong>Analytics choice</strong> link at the foot of every page on iracedeck.com, or here: <a href=\"https://iracedeck.com/privacy/#analytics-choice\" target=\"_blank\" rel=\"noopener noreferrer\">change your analytics choice</a>. In the Settings window, that link opens this page in your browser. If you had accepted, choosing Decline stops Google Analytics on the page at once, deletes its cookies and reloads the page.",
+            "<strong>Who runs it.</strong> Google, under <a href=\"https://policies.google.com/privacy\" target=\"_blank\" rel=\"noopener noreferrer\">Google's privacy policy</a>. Google may process the data in the United States, under the EU-US Data Privacy Framework."
+          ]
         },
         {
           "type": "paragraph",
-          "html": "Google Analytics records the pages you view, with the usual details any website analytics sees, such as your browser, device type and rough location, and uses cookies to tell visits apart. On top of that the site records two things: when you click a download link, which platform, how you install and the version that was current; and when the changelog page is opened by iRaceDeck after an update, which deck software and deck model it named. Google Analytics is run by Google under <a href=\"https://policies.google.com/privacy\" target=\"_blank\" rel=\"noopener noreferrer\">Google's privacy policy</a>, and you can block it with a content blocker or <a href=\"https://tools.google.com/dlpage/gaoptout\" target=\"_blank\" rel=\"noopener noreferrer\">Google's opt-out add-on</a>."
+          "html": "Google Analytics is used only with your consent, which is its legal basis, and you can withdraw it at any time as above."
         }
       ]
     }
