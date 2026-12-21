@@ -576,6 +576,12 @@ export function mountAnalyticsConsent(doc: Document, win: Window): void {
 
   if (!banner || !acceptButton || !declineButton || !message || !announcer) return;
 
+  // The footer renders the banner inside Starlight's `.main-pane`, which is
+  // `isolation: isolate`: there its z-index counts only within that pane, and
+  // the right-hand table of contents' container paints over its buttons. As a
+  // child of `<body>` it stacks above every pane at every width (#1884).
+  if (banner.parentElement !== doc.body) doc.body.append(banner);
+
   const view = createBannerView({
     banner,
     firstButton: acceptButton,

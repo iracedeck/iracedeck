@@ -14,7 +14,7 @@ The Astro + Starlight site at iracedeck.com. Its conventions, page layout and de
 
 ## Footer
 
-`src/components/Footer.astro` overrides Starlight's `Footer` (`astro.config.mjs` `components`): the default footer, then the Privacy and **Analytics choice** links on every page but the landing page, whose own `landing-footer` in `index.mdx` carries both, and the analytics consent banner on every page, the landing page and the 404 page included. Its styling (`.site-footer-links`, `.analytics-banner`) is in `src/styles/custom.css`.
+`src/components/Footer.astro` overrides Starlight's `Footer` (`astro.config.mjs` `components`): the default footer, then the Privacy and **Analytics choice** links on every page but the landing page, whose own `landing-footer` in `index.mdx` carries both, and the analytics consent banner on every page, the landing page and the 404 page included. The footer renders inside Starlight's `.main-pane`, which is `isolation: isolate`, so `mountAnalyticsConsent` moves the banner to `<body>` before it can show: left inside, the right-hand table of contents' container covers its buttons from 72rem up (`analytics-consent.mount.test.ts`). Its styling (`.site-footer-links`, `.analytics-banner`) is in `src/styles/custom.css`.
 
 ## Google Analytics waits for consent (#1884)
 
