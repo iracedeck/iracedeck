@@ -15,7 +15,7 @@ Niklas decided on 2026-11-22 (issue body):
 - once back on the road, about ten seconds after rejoining, say "We lost a position during the pit." or "We lost positions during the pit.", followed by the existing "We're currently P6." readout;
 - nothing when the stop lost no places;
 - races only;
-- a drive-through and a tow or reset to the pits are out, with the exact edges left to this spec.
+- a tow or reset to the pits is out, with the exact edges left to this spec. So was a drive-through, until he reversed that on 2026-12-21 (decision 2).
 
 He has also ruled that a stop made while a full-course caution is out gets no line. The ten seconds are his decision; the edge they are measured from is decided here. #943 is the mirror (places gained on other cars that pitted), and the two must never announce the same stop twice.
 
@@ -67,26 +67,30 @@ The diff records the pair on every racing-surface tick and copies it when the wi
 
 Two cases never open the window:
 
-- **A tow or reset.** Its path is `OnTrack → NotInWorld → InPitStall` (the `tire-temps-tow-20261011` capture). The tick before the pit surface is out of the world, not on the racing surface.
+- **A tow or reset.** Its path is `OnTrack → NotInWorld → InPitStall` (the `tire-temps-tow-20261011` capture). The tick before the pit surface is out of the world, not on the racing surface. A car that goes from the racing surface to its box in one tick, with no tick out of the world between, was placed there too, the reading the stall visit already makes (amended 2026-12-21): the window that tick would open closes on it as a tow. No car drives that in one tick.
 - **A pit-lane start.** The car was never on the racing surface first.
 
-### 2. Only a stop the car drove into counts
+### 2. A visit counts once the car has been on pit road (amended 2026-12-21)
 
-While the window is open, it latches `stopped` on any tick whose `StallVisit` (`diff/stall-visit.ts`) reads `driveIn: true`. That is the one existing rule for a pit stop as opposed to a placement: a stall visit the car reached from the circuit down pit road.
+Niklas's ruling, after he drove through the pits in a race, went from P4 to P9 and heard nothing. Asked whether that should stay silent or be announced: *"Announce it too"*. It replaces this decision's first form, under which only a stop the car drove into its stall for counted.
 
-- **A drive-through** never enters the stall and never latches. The window closes at the rejoin edge with no event.
-- **An aborted entry** (into the approach lane and back onto the circuit, as car 14 does in the Spa capture) never latches either.
-- **A stop-and-go penalty** is served in the stall, so it latches and counts: the places it cost are real.
-- **A tow or reset during the stop** abandons the window: no event, and decision 6's hold ends. On a live tick this shows as the car out of the world.
+While the window is open, it latches `reachedPitRoad` on any tick, with the player in the car and the car in the world, where `OnPitRoad` is true or the car is in its stall. Whether the car stopped decides nothing. The box is asked for as well as `OnPitRoad` because a window can come back from a stretch away from the car with the car already in it (decision 4).
+
+- **A stop, a stop-and-go penalty and a drive-through,** a served drive-through penalty included, all count: the places they cost are real.
+- **An aborted entry** (into the approach lane and back onto the circuit without reaching pit road, as car 14 does in the Spa capture) never latches. The window closes at the rejoin edge with no event.
+- **A tow from the circuit and a start from the pits** never open a window (decision 1).
+- **A reset while the car is in the pit lane or its box** keeps the window (decision 4).
+
+Every tick that latched the old rule latches this one, since a stall visit the car drove into puts it in its box. So an ordinary stop reads exactly as it did.
 
 ### 3. The rejoin edge is the blend line, read from the player's own surface
 
-The window's **rejoin edge** is the first tick after the stall departure on which the player is back on the racing surface: `PlayerTrackSurface` passes `isRacingSurface` and `OnPitRoad` is false. That is the blend line, where the exit lane meets the circuit.
+The window's **rejoin edge** is the first tick of the window on which the player is back on the racing surface: `PlayerTrackSurface` passes `isRacingSurface` and `OnPitRoad` is false. That is the blend line, where the exit lane meets the circuit.
 
 The other candidate edges were rejected:
 
 - **The `OnPitRoad` falling edge (`pitLane.exited`).** That is the pit-road speed line, not the track. The car is still in the exit lane accelerating from the limiter, and cars on the circuit keep passing it until it merges. Those places are the stop's cost. Measuring from there would also start the ten seconds while the merge is still happening.
-- **The stall departure (`pitStall.departed`).** It leaves the whole pit lane still ahead.
+- **The stall departure (`pitStall.departed`).** It leaves the whole pit lane still ahead, and a drive-through has none.
 - **#1112's learned `blendEnd` landmark.** It marks the same point, but it must have been learned for this track (`null` until it is, `source: "previous"` after a rebuild). `traffic.pitExitEnded` depends on that landmark too. The player's own surface needs nothing learned.
 
 Ten seconds from the blend line puts the reading past these lines:
@@ -96,12 +100,13 @@ Ten seconds from the blend line puts the reading past these lines:
 
 ### 4. Ten seconds after rejoining, one reading
 
-A stopped window reads the player's position `PIT_STOP_POSITION_SETTLE_MS` (10 000 ms) after the rejoin edge, on the translator's tick clock (`now`, like the overtake hold). It publishes `position.pitStopSettled` with the positions before and after (decision 7). The event is published for every stopped window, whether it lost places, gained them or neither; whether to speak is the audio layer's decision. Then the window closes, and decision 6's hold lifts on that tick.
+A window that reached pit road (decision 2) reads the player's position `PIT_STOP_POSITION_SETTLE_MS` (10 000 ms) after the rejoin edge, on the translator's tick clock (`now`, like the overtake hold). It publishes `position.pitVisitSettled` with the positions before and after (decision 7). The event is published for every such window, whether it lost places, gained them or neither; whether to speak is the audio layer's decision. Then the window closes, and decision 6's hold lifts on that tick.
 
 The window closes with no event in these cases:
 
 - **A full-course caution** (`Caution` or `CautionWaving`, the bits the overtake diff reads, without the local yellows) was out on any live tick of the window, including one while the driver is out of the car or the car is out of the world. A caution that starts and ends inside a replay stretch is not seen, since the replay guard swallows those ticks. This is Niklas's ruling. Under a caution the pit cycle reorders the field behind the pace car, and the caution sequence's own last-lap position call states the race position (#1127).
-- **The car leaves the world from the circuit**, which is a tow or reset. The window opens in the pit lane, so this can only happen in the rejoin tail. It counts when the diff sees it as live ticks out of the car or out of the world, and when a replay stretch that began there comes back with the car in its box or the pit lane (below).
+- **The car leaves the world from the circuit, or goes from the circuit to its box in one tick** (amended 2026-12-21), which is a tow or reset. The window opens in the pit lane, so this can only happen on the opening tick or in the rejoin tail. It counts when the diff sees it as live ticks out of the car or out of the world, and when a replay stretch that began there comes back with the car in its box or the pit lane (below).
+- **The car never reached pit road** (decision 2). The window closes at its rejoin edge.
 - **The session leaves race.**
 - **A session change or a disconnect.** Both recreate the state.
 
@@ -117,16 +122,16 @@ Any mix of these is judged by the place the window recorded last before it began
 
 - **The pit lane or the stall: the window is kept.** Nothing the stretch shows closes it, latches anything or clears anything, and the hold stays on throughout. Garage, replay and Drive are covered, in whatever order the sim shows them. On the first live tick back in the car and in the world, the window goes on from where the car is then:
   - In the stall or the pit lane, it waits for the rejoin as before.
-  - On the circuit, that tick is the rejoin edge. This happens after a glance taken while driving down the exit lane.
+  - On the circuit, that tick is the rejoin edge. This happens after a glance taken while driving down the exit lane. A window that had not reached pit road before the stretch closes there with no event (amended 2026-12-21): a replay that hides all of pit road reads like an aborted entry, and a place can be missed but never invented.
 - **The circuit: a tow or reset,** and the window closes with no event, as listed above. A replay stretch begun there is judged on the first live tick back (amended 2026-12-20). Still on the circuit in the car means it was a glance, and the window goes on; back in the box or the pit lane means it was a tow.
 
-The `stopped` latch survives the stretch. A stretch that begins in the pit lane before the stop and ends with the car in its stall also latches the stop. The wipe recreates the stall visit's drive-in latch, so a box reached that way reads as no drive-in, but the car is served from its box all the same. The stall visit's placement signature no longer decides anything here.
+The `reachedPitRoad` latch survives the stretch. A stretch that begins in the approach lane and ends with the car on pit road or in its stall latches it on the first tick back. The stall visit decides nothing here (amended 2026-12-21).
 
 **No time limit.** No cap or timeout closes the window, however long the stop takes. Only the rejoin tail is timed, by its ten seconds. Niklas's stop ran more than five minutes from pit entry to rejoin.
 
-A **second pit entry** before the reading does not open a new window. This covers a stop followed straight away by a drive-through penalty, or a missed box and a second lap of the pit lane.
+A **second pit entry** before the reading does not open a new window. This covers a stop and a drive-through in either order, two drive-throughs, or a missed box and a second lap of the pit lane.
 
-- The open window continues, keeping its entry position and its `stopped` latch.
+- The open window continues, keeping its entry position and its `reachedPitRoad` latch.
 - Its rejoin edge is cleared.
 - One announcement then covers the whole visit, measured from where the first entry began, ten seconds after the final rejoin.
 
@@ -135,8 +140,8 @@ A **second pit entry** before the reading does not open a new window. This cover
 - **Multi-class:** entry and settled positions are in class space through the shared projection, and the count (decision 5a) counts only the player's class. A car of another class passing during the stop changes nothing.
 - **Frozen and retired cars:** the canonical order keeps a towed, disconnected or finished car at its anchor (#603, #697). Without a replay wipe in the window, a car that retires during the stop counts where it froze, the same way at entry and at the reading. Decision 5a covers the wipe.
 - **The player's own finish:** a race that ends for the player inside the window is refused in the audio layer (`getRaceFinishedFired`), like every position line.
-- **Replay stretch:** the slice is kept across the replay wipe (`preservedAcrossReplay`). The entry snapshot and the `stopped` latch stay true across it, following the #771 precedent for a pending one-shot. Decision 4 settles what the stretch means.
-- **Pre-green:** the window cannot open, so a pit-lane start or a grid shuffle never reads as a stop.
+- **Replay stretch:** the slice is kept across the replay wipe (`preservedAcrossReplay`). The entry snapshot and the `reachedPitRoad` latch stay true across it, following the #771 precedent for a pending one-shot. Decision 4 settles what the stretch means.
+- **Pre-green:** the window cannot open, so a pit-lane start or a grid shuffle never reads as a visit.
 
 ### 5a. Places are counted car by car (amended 2026-12-20)
 
@@ -169,20 +174,17 @@ The event keeps `previousPosition`, the recorded entry position, and the live `p
 let heldForPitStop = false;
 
 steps.live("diffPitStopPosition", pending, () => {
-  heldForPitStop = diffPitStopPosition(self.state.pitStopPosition, telemetry, values.stallVisit /* , … */, now, emit);
+  heldForPitStop = diffPitStopPosition(self.state.pitStopPosition, telemetry /* , … */, now, emit);
 });
 ```
 
 A throw leaves `false`, which is today's behaviour: the overtake diff seeds at the `OnPitRoad` falling edge.
 
-The step's inputs:
-
-- `OrderStepValues` gains `stallVisit: StallVisit | null`, handed in as `stallVisit.ok ? stallVisit.value : null` from the `updateStallVisit` value `handleLiveSteps` resolves.
-- On `null`, the diff latches nothing that tick but still computes the hold.
+The step reads the player's own `OnPitRoad`, `PlayerTrackSurface` and `PlayerCarInPitStall`, not the stall visit (amended 2026-12-21): the latch no longer asks how the car reached its box, so `OrderStepValues` carries no `stallVisit`.
 
 The hold:
 
-- It is true from the window's opening tick until its closing tick, the pit lane and the ten seconds after rejoining included, for every window whether or not it stopped.
+- It is true from the window's opening tick until its closing tick, the pit lane and the ten seconds after rejoining included, for every window whether or not it reached pit road. A drive-through's hold therefore lasts until its reading (amended 2026-12-21), so its places are said once, by this event's line.
 - While it is true, the overtake diff behaves exactly as on pit road today. It resets and returns, so it seeds silently on the tick the hold lifts once #1758 lands, because the grid seed then applies at the race start alone. On the code before #1758 that is false: the diff re-seeds to the grid slot and can announce a change 3 s after the hold lifts.
 
 No line can describe a place that changed hands in the window: no `overtake.completed`, no `overtake.lost`, no overtake readout and no #943 pitted-cars burst. Nothing is counted twice. A car that passes the player in the merge, and a car the player passes while driving down the pit lane past other boxes, are both in the net this event carries.
@@ -191,32 +193,36 @@ The lap readouts cannot speak in the window either. The lap that holds the pit e
 
 The diff runs in `handleOrderSteps` because it reads the canonical order. So it joins the canonical order's consumers listed in `sim-events-iracing/CLAUDE.md` (the step boundary's `steps.requiredValue` list). It owns its slice and writes its baseline last.
 
-### 7. The bus event: `position.pitStopSettled`
+### 7. The bus event: `position.pitVisitSettled`
+
+The event was named `position.pitStopSettled` and the vocabulary case (decision 8) `position.pitStopLoss` until 2026-12-21. Both were renamed before anything shipped, because pack authors read them and neither is only about a stop any more. Internal names (the diff file, its slice, `heldForPitStop`, `PIT_STOP_POSITION_SETTLE_MS`), the contract id and the settings key keep "pit stop".
 
 The event is a new catalog entry in `@iracedeck/event-bus`. It is a published contract, reviewed at `xhigh`. It uses the same before/after field names as #943's `position.pittedCarsPassed`: the catalog's existing `previousPosition` / `previousClassPosition`, as `position.changed` and `overtake.*` do (epic #1923, `2026-12-06-issue-1923-pit-cycle-position-changes.md`).
 
 ```typescript
 /**
- * The player's position has settled after a pit stop in a race (issue #1756).
- * Published once per stop the car drove into its stall, ten seconds after the
- * car rejoined the circuit at the end of the pit exit lane. `previousPosition` is
+ * The player's position has settled after a visit to pit road in a race (issue
+ * #1756): a stop, or a drive-through with no stop. Published once per visit,
+ * ten seconds after the car rejoined the circuit at the end of the pit exit
+ * lane; a second entry before that continues the visit. `previousPosition` is
  * the position on the last tick on the circuit before the pit lane, `position`
  * the position now; the class fields carry class position in a multi-class
  * race. `placesLost` is the net count of cars that passed the player during
- * the stop, car by car (cars that went from behind to ahead, minus cars that
+ * the visit, car by car (cars that went from behind to ahead, minus cars that
  * went from ahead to behind), in the player's class in a multi-class race. It
  * leaves out a car whose slot changed hands, one ranked on only one of the two
  * ticks, and one whose place a replay wipe made unknowable. The positions are
  * therefore not guaranteed to differ by exactly `placesLost`. Published for a
- * loss, a gain or no change alike. Never for a drive-through, an aborted pit
- * entry or a tow or reset to the pits, never when a full-course caution was out
- * during the stop, never pre-green. Positions are the canonical live order;
- * class positions come from that same order.
+ * loss, a gain or no change alike. Never for an entry aborted before pit road
+ * or a tow to the pits from the circuit, never when a full-course caution was
+ * out on a live tick of the visit (the ticks of a replay stretch are not
+ * read), never pre-green. Positions are the canonical live order; class
+ * positions come from that same order.
  */
-"position.pitStopSettled": SimEvent<
-  "position.pitStopSettled",
+"position.pitVisitSettled": SimEvent<
+  "position.pitVisitSettled",
   {
-    /** Net places lost in the stop, counted car by car: negative for a net gain, 0 for none. */
+    /** Net places lost in the visit, counted car by car: negative for a net gain, 0 for none. */
     placesLost: number;
     /** Overall race position on the last tick on the circuit before the pit lane (1-based). */
     previousPosition: number;
@@ -242,7 +248,7 @@ The event carries facts, not a verdict, so a later "we gained places in the stop
 
 One contract, `pit-crew.position-pit-stop-lost`, in `position.ts`.
 
-**Trigger.** `when: { event: "position.pitStopSettled", where }`. The `where:` reads the places lost from the payload's `placesLost` (decision 5a), which is already in the class space a multi-class race needs. It admits the event only when all of these hold:
+**Trigger.** `when: { event: "position.pitVisitSettled", where }`. The `where:` reads the places lost from the payload's `placesLost` (decision 5a), which is already in the class space a multi-class race needs. It admits the event only when all of these hold:
 
 - at least one place was lost (`placesLost >= 1`), and the settled position is known;
 - the race is not finished for the player (`getRaceFinishedFired`);
@@ -266,11 +272,11 @@ One contract, `pit-crew.position-pit-stop-lost`, in `position.ts`.
 
 `diffPitStopPosition` runs after `diffPitLane`, so the pair needs an entry in `ends-on-order.test.ts`'s `TRIGGER_AFTER_END_EXEMPTIONS`:
 
-- trigger `position.pitStopSettled`, end `pitLane.entered`;
+- trigger `position.pitVisitSettled`, end `pitLane.entered`;
 - trigger stage `diffPitStopPosition`, end stage `diffPitLane`;
 - the proof it cites is `pit-stop-position.test.ts`'s "publishes nothing on a tick the player is in the pit lane". A re-entry continues the window (decision 4), so the reading is never taken on such a tick.
 
-**Vocabulary,** registered in `registerPositionVocabulary`: a case `position.pitStopLoss`, keys `one` ("The stop cost one place.") and `several` ("The stop cost two or more places."). It is resolved from the fire's own `position.pitStopSettled` payload, and is `null` for any other fire. The readout reuses:
+**Vocabulary,** registered in `registerPositionVocabulary`: a case `position.pitVisitLoss`, keys `one` ("The visit cost one place.") and `several` ("The visit cost two or more places."). It is resolved from the fire's own `position.pitVisitSettled` payload, and is `null` for any other fire. The readout reuses:
 
 - `positionReadout.number`: the live position at speak time, class in a multi-class race. It also writes the number into the fire's stash.
 - the `position-intro-worse/currently` clip directly, because Niklas's wording always says "We're currently".
@@ -280,7 +286,7 @@ The bundled script for both first-party voices:
 ```json
 [
   {
-    "case": "position.pitStopLoss",
+    "case": "position.pitVisitLoss",
     "of": {
       "one": ["pool:position-pit-stop/lost-a-position"],
       "several": ["pool:position-pit-stop/lost-positions"]
@@ -326,7 +332,9 @@ No clip is generated before Niklas approves the text, and none is committed befo
 - **Emitting only on a loss.** The event would then carry the audio layer's policy. Facts let a gain line or a display follow without a new contract.
 - **Taking the shared window as a precondition.** The line is one-shot, so a refusal would lose the stop's news for good.
 - **A family shared with the overtake reactions, or the readouts' `position` supersede group.** A reaction would replace the line in flight, or a newer readout would replace it while it waits.
-- **Counting a drive-through or a tow.** Niklas's ruling. A drive-through is a penalty whose cost the driver knows, and a tow's places are lost to the incident, not the stop.
+- **Counting a tow.** Niklas's ruling. A tow's places are lost to the incident, not the pits.
+- **Keeping a drive-through silent** (amended 2026-12-21), on the ground that it is a penalty whose cost the driver knows. This was the rule until Niklas's ruling in decision 2.
+- **Counting a window that a replay carried from the approach lane to the circuit** (amended 2026-12-21). It reads like an aborted entry (decision 4).
 - **Abandoning the window when the driver leaves the car or opens a replay in the box or the pit lane** (amended 2026-12-20). Niklas's ruling (decision 4): during a long repair that is common, and the stop's places are still the stop's.
 - **Telling a replay glance from a garage exit by the stall visit's placement signature on the first live tick back.** The car's last place before the stretch decides instead (decision 4), so the signature no longer has to separate cases that read alike.
 - **Closing a window open at a replay wipe while the order holds a frozen car (`order-rebased`), or subtracting the entry position from the settled one across such a wipe.** The car-by-car count (decision 5a) leaves out exactly the cars the wipe made unknowable.
@@ -335,7 +343,7 @@ No clip is generated before Niklas approves the text, and none is committed befo
 ## Sim facts this rests on that no capture confirms
 
 - **In a race, the player's `PlayerTrackSurface` reads `AproachingPits` through the exit lane and turns `OnTrack` at the blend line.** The Spa capture (`pit-lane-landmarks-spa-20261109.json`) shows the player's surface slot doing this in one online practice session, with `OnPitRoad` synthesised. No race is captured.
-- **A drive-through penalty never sets `PlayerCarInPitStall`, and a stop-and-go does.** Not captured.
+- **The player's own `OnPitRoad` turns true on every pass down pit road, stop or no stop.** The scalar read correctly in one online practice session (Spa, 2026-11-09, #1112). No drive-through in a race is captured.
 - **The places lost in the merge are lost within ten seconds of the blend line.** The ten seconds are Niklas's. Whether they cover a slow merge on a long exit lane is not measured.
 - **Leaving the car mid-stop reads as a replay stretch, as live ticks out of the car or out of the world, or as a mix of these.** The tire-temps capture shows the garage exit as `IsReplayPlaying` true (668.83 s). Niklas's race log of 2026-12-20 shows `replay-entered` five seconds after Escape in his box, and `replay-left` at Drive about seventy seconds later. It does not show the surface on the ticks between. The window is kept through any mix of these stretches (decision 4), so which one the sim shows does not change the outcome.
 
@@ -351,7 +359,7 @@ The capture that confirms the rest is a `pnpm telemetry-watch` recording of an A
   - `diff/track-surface.ts` (`playerInPitLane`; `isPitLaneSurface` unless #943 added it);
   - `state.ts` (the `pitStopPosition` slice, kept across the replay wipe);
   - `diff/overtakes.ts` (the `heldForPitStop` parameter);
-  - `translator.ts` (`handleOrderSteps`, and `OrderStepValues.stallVisit`);
+  - `translator.ts` (`handleOrderSteps`);
   - `TRANSLATOR_REPORTER_MAX_KEYS` for the new step id;
   - its `CLAUDE.md` (the canonical order's consumer list, and the hold).
 - `@iracedeck/audio-scenarios`:
@@ -369,7 +377,8 @@ The capture that confirms the rest is a `pnpm telemetry-watch` recording of an A
 
 - Places gained on other cars that pitted (#943).
 - A line for places gained, or held, in the stop.
-- A line for a drive-through, a stop-and-go's penalty itself, or a tow.
+- A line for a penalty itself, or for a tow.
+- Wording that tells a drive-through from a stop.
 - Any position line on pit road (#1722 stands).
 - Changing when the exit readback, the tire-wear report or the pit-exit traffic calls are published.
 - Moving the other pit-lane and circuit surface rules onto the shared helpers (#1742).
@@ -378,17 +387,20 @@ The capture that confirms the rest is a `pnpm telemetry-watch` recording of an A
 
 **Unit, diff:**
 
-- An ordinary stop from P5, rejoined at P8, publishes `position.pitStopSettled` (5 → 8, `placesLost` 3) on the first tick 10 s after the blend-line tick, and not before.
+- An ordinary stop from P5, rejoined at P8, publishes `position.pitVisitSettled` (5 → 8, `placesLost` 3) on the first tick 10 s after the blend-line tick, and not before.
 - The entry position is the last racing-surface tick's, so a place lost in the approach lane counts.
-- A drive-through and an aborted entry publish nothing and lift the hold at the blend line.
+- A drive-through that loses places publishes like a stop, ten seconds after the blend line, and holds until then (amended 2026-12-21).
+- An aborted entry, the approach lane and back onto the circuit, publishes nothing and lifts the hold at the blend line.
+- A drive-through then a stop, and a stop then a drive-through, before the reading: one event, measured from the first entry (amended 2026-12-21).
+- A replay glance during a drive-through keeps the window. One that hides all of pit road closes it with no event (amended 2026-12-21).
 - A tow from the circuit never opens a window, and a tow or reset from the rejoin tail abandons it; a reset from the pit lane or the stall, which puts the car back in its box, keeps it.
-- A caution on any tick of the window suppresses the event.
+- A car that goes from the circuit to its box in one tick publishes nothing, at the entry and in the rejoin tail (amended 2026-12-21).
+- A caution on any live tick of the window suppresses the event, a drive-through's included.
 - A second entry during the ten seconds continues the window and publishes once, measured from the first entry.
 - A multi-class stop reads class positions from the canonical order, and an other-class car passing changes nothing.
 - The hold:
   - it is true from the opening tick to the closing tick;
-  - a throw leaves it `false`;
-  - with `stallVisit` `null` the diff latches nothing that tick and still holds.
+  - a throw leaves it `false`.
 - Nothing is published on a tick the player is in the pit lane (the exemption's proof).
 - `playerInPitLane` is true on `OnPitRoad`, `AproachingPits` and `InPitStall` alone, and false on the circuit.
 
@@ -413,7 +425,7 @@ The capture that confirms the rest is a `pnpm telemetry-watch` recording of an A
   - A driver swap in a team car keeps the car in the count.
   - In a multi-class race only the player's class counts.
 
-**Unit, overtakes:** with `heldForPitStop` true the diff publishes nothing and seeds on the tick the hold turns false. A car passing in the merge produces no `overtake.lost`.
+**Unit, overtakes:** with `heldForPitStop` true the diff publishes nothing and seeds on the tick the hold turns false. A car passing in the merge produces no `overtake.lost`. Over a drive-through, run through the translator, no `overtake.lost` or `overtake.completed` is published for a place in its count (amended 2026-12-21).
 
 **Unit, order:** `tick-order.test.ts` sees the new row ahead of `diffOvertakes`. `ends-on-order.test.ts` passes with the contract registered and the exemption entry in place.
 
@@ -428,7 +440,7 @@ The capture that confirms the rest is a `pnpm telemetry-watch` recording of an A
 - The opt-in silences it while the translator's hold stays.
 - `bundled-scripts.test.ts` passes with the raised `CATALOG_FLOOR`.
 
-**Replay fixture:** once the capture above exists, a fixture test replays it through the translator: one event for the ordinary stop, none for the drive-through, and the stop-and-go counted.
+**Replay fixture:** once the capture above exists, a fixture test replays it through the translator: one event each for the ordinary stop, the drive-through and the stop-and-go.
 
 **Manual (Stream Deck, AI race), Niklas:**
 
@@ -436,4 +448,5 @@ The capture that confirms the rest is a `pnpm telemetry-watch` recording of an A
 - Hear nothing on pit road or in the merge.
 - About ten seconds after joining the track, hear "We lost positions during the pit. We're currently P…" once, with no overtake line in between.
 - Pit on a lap where nobody passes, and hear nothing.
+- Drive through pit road without stopping and lose places. About ten seconds after joining the track, hear the line (amended 2026-12-21).
 - Pit, hold Escape in the box, watch a replay through the service, get back in with Drive, and rejoin. About ten seconds later, hear the line (amended 2026-12-20).
