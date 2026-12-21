@@ -67,7 +67,7 @@ The diff records the pair on every racing-surface tick and copies it when the wi
 
 Two cases never open the window:
 
-- **A tow or reset.** Its path is `OnTrack → NotInWorld → InPitStall` (the `tire-temps-tow-20261011` capture). The tick before the pit surface is out of the world, not on the racing surface. A car that goes from the racing surface to its box in one tick, with no tick out of the world between, was placed there too, the reading the stall visit already makes (amended 2026-12-21): the window that tick would open closes on it as a tow. No car drives that in one tick.
+- **A tow or reset.** Its path is `OnTrack → NotInWorld → InPitStall` (the `tire-temps-tow-20261011` capture). The tick before the pit surface is out of the world, not on the racing surface. A car that goes from the racing surface to its box in one tick, with no tick out of the world between, was placed there too, the reading the stall visit already makes (amended 2026-12-21): the window that tick would open closes on it as a tow. No car drives that in one tick. The stall visit has the last word on whether it was one tick: this diff can miss the drive down the pit lane (a run of `Invalid` ticks, or a tick on which the order step threw), and a box the stall visit reads as driven into is a stop.
 - **A pit-lane start.** The car was never on the racing surface first.
 
 ### 2. A visit counts once the car has been on pit road (amended 2026-12-21)
@@ -105,7 +105,7 @@ A window that reached pit road (decision 2) reads the player's position `PIT_STO
 The window closes with no event in these cases:
 
 - **A full-course caution** (`Caution` or `CautionWaving`, the bits the overtake diff reads, without the local yellows) was out on any live tick of the window, including one while the driver is out of the car or the car is out of the world. A caution that starts and ends inside a replay stretch is not seen, since the replay guard swallows those ticks. This is Niklas's ruling. Under a caution the pit cycle reorders the field behind the pace car, and the caution sequence's own last-lap position call states the race position (#1127).
-- **The car leaves the world from the circuit, or goes from the circuit to its box in one tick** (amended 2026-12-21), which is a tow or reset. The window opens in the pit lane, so this can only happen on the opening tick or in the rejoin tail. It counts when the diff sees it as live ticks out of the car or out of the world, and when a replay stretch that began there comes back with the car in its box or the pit lane (below).
+- **The car leaves the world from the circuit, or goes from the circuit to its box in one tick** (amended 2026-12-21), which is a tow or reset. The window opens in the pit lane, so this can only happen on the opening tick or in the rejoin tail. A circuit reading straight out of the box, with the car back in its box on the next tick, is a car that never left it, and the window goes on. A tow counts when the diff sees it as live ticks out of the car or out of the world, and when a replay stretch that began there comes back with the car in its box or the pit lane (below).
 - **The car never reached pit road** (decision 2). The window closes at its rejoin edge.
 - **The session leaves race.**
 - **A session change or a disconnect.** Both recreate the state.
@@ -125,7 +125,7 @@ Any mix of these is judged by the place the window recorded last before it began
   - On the circuit, that tick is the rejoin edge. This happens after a glance taken while driving down the exit lane. A window that had not reached pit road before the stretch closes there with no event (amended 2026-12-21): a replay that hides all of pit road reads like an aborted entry, and a place can be missed but never invented.
 - **The circuit: a tow or reset,** and the window closes with no event, as listed above. A replay stretch begun there is judged on the first live tick back (amended 2026-12-20). Still on the circuit in the car means it was a glance, and the window goes on; back in the box or the pit lane means it was a tow.
 
-The `reachedPitRoad` latch survives the stretch. A stretch that begins in the approach lane and ends with the car on pit road or in its stall latches it on the first tick back. The stall visit decides nothing here (amended 2026-12-21).
+The `reachedPitRoad` latch survives the stretch. A stretch that begins in the approach lane and ends with the car on pit road or in its stall latches it on the first tick back. The stall visit has no part in the latch (amended 2026-12-21).
 
 **No time limit.** No cap or timeout closes the window, however long the stop takes. Only the rejoin tail is timed, by its ten seconds. Niklas's stop ran more than five minutes from pit entry to rejoin.
 
@@ -180,7 +180,7 @@ steps.live("diffPitStopPosition", pending, () => {
 
 A throw leaves `false`, which is today's behaviour: the overtake diff seeds at the `OnPitRoad` falling edge.
 
-The step reads the player's own `OnPitRoad`, `PlayerTrackSurface` and `PlayerCarInPitStall`, not the stall visit (amended 2026-12-21): the latch no longer asks how the car reached its box, so `OrderStepValues` carries no `stallVisit`.
+The step's latch reads the player's own `OnPitRoad`, `PlayerTrackSurface` and `PlayerCarInPitStall`; it no longer asks how the car reached its box (amended 2026-12-21). `OrderStepValues` carries `stallVisit: StallVisit | null`, handed in as `stallVisit.ok ? stallVisit.value : null`, for one question only: whether a car that reads circuit and then box drove there or was towed (decision 1). On `null` it reads as a tow.
 
 The hold:
 
@@ -402,6 +402,7 @@ The capture that confirms the rest is a `pnpm telemetry-watch` recording of an A
 - A replay glance during a drive-through keeps the window. One that hides all of pit road closes it with no event (amended 2026-12-21).
 - A tow from the circuit never opens a window, and a tow or reset from the rejoin tail abandons it; a reset from the pit lane or the stall, which puts the car back in its box, keeps it.
 - A car that goes from the circuit to its box in one tick publishes nothing, at the entry and in the rejoin tail (amended 2026-12-21).
+- A stop whose drive down the pit lane the diff missed, on `Invalid` ticks or through a throw in the order step, still publishes, and so does one with a single stray circuit reading in the box (amended 2026-12-21).
 - A caution on any live tick of the window suppresses the event, a drive-through's included.
 - A second entry during the ten seconds continues the window and publishes once, measured from the first entry.
 - A multi-class stop reads class positions from the canonical order, and an other-class car passing changes nothing.
