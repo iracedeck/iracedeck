@@ -13,8 +13,8 @@ The issue holds the what and why. This spec decides the confirm rule for both, a
 ## What the sim gives us, and what is measured
 
 - **The zone edge is the same edge for a pitting car and a clipping car.** Both read `OnTrack → AproachingPits`. What separates them comes later: a pitting car goes on to pit road (and usually its stall); a clipping car goes back to `OnTrack` (or `OffTrack`) without either.
-- **The player's `OnPitRoad` is trusted.** It flips at the pit-road line and reads `false` on the racing surface in the one session that tested it (the 2026-11-09 Spa online practice, `pit-lane-landmarks.ts` header). That is also the session where the player's own `CarIdxOnPitRoad` read `true` throughout, so the player never reads the per-car array.
-- **`CarIdxOnPitRoad` is not trusted as a level.** It reads `true` for cars on the racing surface in several captures (`race-finish.ts`, `pit-lane-landmarks.ts`), which is why `opponent-pit.ts` never keys on it. Its false → true flip on a tick the car reads `AproachingPits` is what #1112 accepts as the `pitRoadStart` edge, and that combination has not been seen on the racing surface. No race session has been captured for either flag.
+- **The player's `OnPitRoad` is trusted.** It flips at the pit-road line and reads `false` on the racing surface in the one session that tested it (the 2026-11-09 Spa online practice, `pit-lane-landmarks.ts` header). The player reads the scalar and never needs the per-car array.
+- **`CarIdxOnPitRoad` is each car's own `OnPitRoad`** (amended 2026-12-21, #1930). This spec first held it to be wrong for cars on the racing surface. That was our SDK reader, which handed each car another car's flag; the captures behind the claim were all taken through it. Read correctly, the snapshots of races and practices on the maintainer's machine show it true for every car in its stall (32 of 32) and false for every car on the circuit (378 of 378) that they let us read. No capture taken after the fix exists yet.
 - **How long an approach is.** The learned track files on the maintainer's machine (`%LOCALAPPDATA%\iRaceDeck\Track Data\iracing\`, not committed; `pitRoadStart` from one to six samples each, so not all published) give the distance from `approachStart` to `pitRoadStart`: Ledenon 39 m, Tsukuba 44 m, Zolder 45 m, Winton 52 m, Spa 89 m, Silverstone 177 m, Bathurst 443 m, Misano 502 m. Most approaches are short; a few are long. There is no Oran Park file.
 - **How long a clip is: not measured.** No capture of Oran Park exists. The decision below is made without it, and the capture that settles its one constant is named in *The capture that confirms it*.
 
@@ -46,10 +46,11 @@ A stall arrival needs no clause: `OnPitRoad` flips first. The `pitLane.approachi
 
 The first of:
 
-1. **The learned pit-road line, when there is one** — the car's `CarIdxLapDistPct` crosses the published `pitRoadStart` (#1112's consumer view, handed to the diff as a value read from `getPitLaneLandmarks()`) while the episode is open. When a `pitRoadStart` is published, clause 2 is not read: the landmark is the same line without the flag.
-2. **The accepted pit-road edge, when there is no landmark** — `CarIdxOnPitRoad` false → true on a tick the car reads `AproachingPits`, from `OnTrack` or `AproachingPits`: exactly the edge #1112 accepts as `pitRoadStart`. The predicate is one pure helper both diffs call, never restated. Never the flag's level.
-3. **The confirm distance** — as for the player, from the car's own `CarIdxLapDistPct`.
-4. **The stall** — the car reads `InPitStall` with the episode open. The backstop for a car whose flag never flips on a track with no landmark yet, at the cost of a late call.
+1. **The pit-road line** — the car's `CarIdxOnPitRoad` reads true while the episode is open, as `OnPitRoad` does for the player.
+2. **The confirm distance** — as for the player, from the car's own `CarIdxLapDistPct`.
+3. **The stall** — the car reads `InPitStall` with the episode open. The backstop for a remote car that blinked out of the world across the pit-road line.
+
+The learned `pitRoadStart` (#1112) is not read (amended 2026-12-21, #1930): it stood in for a flag we believed wrong.
 
 A `NotInWorld` tick does not close an opponent's episode, for the reason #1212 gives for the surface baseline: a remote car blinks out on pit road. The plausibility check on the tick it returns catches one that came back somewhere else.
 
@@ -76,13 +77,13 @@ The pit-road part of the run to the box is untouched, and that is where the read
 
 The no-limiter reminder, whose point is to land before the speed line, arrives at the line on the short-approach tracks. That is the real cost of this decision, accepted because the alternative is a false "Pit entry. Mind the limit." every lap at a clipped track; the session brief still carries the limit, and the no-limiter speeding line still guards the lane.
 
-Opponent calls arrive at the pit-road line on most tracks — a second or three after today — which costs nothing a driver acts on. The stall backstop can be ten seconds or more late, and only for a car with a flag that never flips on a track whose pit road nobody has taught yet.
+Opponent calls arrive at the pit-road line on most tracks — a second or three after today — which costs nothing a driver acts on. The stall backstop can be ten seconds or more late, and only for a car that was out of the world from before the pit-road line until its stall.
 
 The side effects of a false `pitLane.approaching` go with it: a clip no longer cancels a pending exit readback or drops a waiting tire-wear report.
 
 ### 6. Where the code goes
 
-- **One shared episode module**, `sim-events-iracing/src/diff/pit-approach-episode.ts`: the per-car episode state type and a pure step function that takes one car's tick (surface, previous surface, lap fraction, `SessionTime`, the pit-road edge, the landmark, the track length) and answers `open`, `confirmed` or `closed`, plus `PIT_APPROACH_CONFIRM_M` and the pit-road edge predicate decision 3 shares with `pit-lane-landmarks.ts`. The `pit-lap.ts` precedent: one rule, its readers each keeping their own state.
+- **One shared episode module**, `sim-events-iracing/src/diff/pit-approach-episode.ts`: the per-car episode state type and a pure step function that takes one car's tick (surface, previous surface, lap fraction, `SessionTime`, the pit-road flag, the track length) and answers `open`, `confirmed` or `closed`, plus `PIT_APPROACH_CONFIRM_M`. The `pit-lap.ts` precedent: one rule, its readers each keeping their own state.
 - **The player's signal moves out of `diffPitLane`** into a new `diff/pit-approach.ts` that emits `pitLane.approaching` and owns a new slice, `pitApproach`, taking the three approach fields from the flat pit-lane cluster (`approachExitingSuppressed`, `approachAlertFired`, `pitApproachCooldownUntil`) plus the episode. The slice rules forbid a module that imports `TranslatorState` from naming a slice type, so the slice and the flat cluster cannot share `diffPitLane`; the pit-lane facts it needs (`OnPitRoad`, the stall, the last surface, the track type) arrive as values. `PIT_LANE_EVENTS` loses `pitLane.approaching`, `PIT_APPROACH_EVENTS` gains it, and its `TICK_ORDER` row stays ahead of `diffPitReadback` and `diffTireWear`, which read it from `pending`. The pin in `state-slices.test.ts` shrinks by the three fields. The dirt-oval branch moves with it unchanged.
 - **The opponent cluster is already a slice.** Epic #1923's groundwork Work Item makes `opponentPit` a slice and moves the per-car surface baseline into a shared pit-place tracker (`2026-12-06-issue-1923-pit-cycle-position-changes.md`). The per-car episodes join one of the two, decided when this issue is picked up; the tracker is the better home, since every reader of a car's pit-lane place would then see a confirmed entry. The replay wipe keeps what `resetOpponentPitForReplay` keeps (window, aggregate flag, cooldowns) and drops the episodes.
 - **The player-side readers of `playerInPitLane` (`track-surface.ts`) take the same confirm.** It counts the approach zone as the pit lane, so a racing-line clip of the zone reads as a pit entry there too: #1756's overtake hold (`diffPitStopPosition`) opens a stop window on it, and the pit-lane half of `playerOnPitRoadOrOutOfCar` holds the lines it gates. Both readers move to the confirmed episode, or to a predicate built on it, in the same change.
@@ -91,11 +92,10 @@ The side effects of a false `pitLane.approaching` go with it: a clip no longer c
 
 ## The capture that confirms it
 
-One session at Oran Park recorded with `pnpm telemetry-watch` (lands in `local/`), a race or an online practice with other cars on track, in which the player drives several laps on the racing line through the last corner and then makes one real pit entry, ideally while other cars pit too. It answers three questions, each with a consequence already decided:
+One session at Oran Park recorded with `pnpm telemetry-watch` (lands in `local/`), a race or an online practice with other cars on track, in which the player drives several laps on the racing line through the last corner and then makes one real pit entry, ideally while other cars pit too. It answers two questions, each with a consequence already decided:
 
 1. **The longest clip, in metres inside `AproachingPits`, for the player and for remote cars.** At most 50 m: D stands. Longer: D becomes twice it.
-2. **Does any clipping car's `CarIdxLapDistPct` reach the learned `pitRoadStart` while it reads `AproachingPits`?** No: clause 3.1 stands. Yes: the landmark clause goes and opponents confirm on the accepted edge, the distance and the stall.
-3. **Does any clipping car show a `CarIdxOnPitRoad` false → true on an `AproachingPits` tick?** No: clause 3.2 stands. Yes: that clause goes too.
+2. **Does any clipping car read `CarIdxOnPitRoad` true?** No: clause 3.1 stands. Yes: the racing line reaches the pit-road line there, and opponents confirm on the distance and the stall. The capture must be taken with the #1930 fix in the build.
 
 The same session gives the real Oran Park approach length, and so the readback's cost there. Cut it into a fixture under `src/diff/__fixtures__/` (the tire-wear precedent) so the tests replay it.
 
@@ -106,7 +106,7 @@ The same session gives the real Oran Park approach length, and so the readback's
 - **Switch the rule on only at tracks where the zone overlaps the racing line**, from a hand-kept list. No source for the list, hundreds of configurations, stale on every track update — #1112 rejected hard-coded pit geometry for the same reasons.
 - **Learn the overlap: record each clip's span, in the session or in the track store, and keep today's immediate call where none has been seen.** It can only learn from a clip, so the first car on the racing line at a clipped track is announced falsely before anything is known, which the issue's expected behaviour rules out. Learning from other cars' clips means a second writer into the player's state, and persisting it means a new record in a frozen format with a section version bump. It stays the route if the capture shows clips that reach the pit-road line, which D cannot handle.
 - **Tell the entry apart by the learned `approachStart`.** A clip and a real entry cross the same boundary, and the clips teach `approachStart` themselves (see *Out of scope*).
-- **Confirm opponents on `CarIdxOnPitRoad` being true.** It reads true on the racing surface.
+- **Confirm opponents on the learned `pitRoadStart` instead of the flag** (this spec's first choice, dropped 2026-12-21, #1930). It is the same line, known only once a track has been taught, and it is learned from the flag.
 - **Confirm opponents only at the stall.** Always true, but the call would come once the car has stopped; it is kept as the last resort only.
 - **Speed or braking as the tell.** A car slowing for the pit lane and a car lifting through traffic look alike, and nothing measures the difference yet.
 
@@ -125,7 +125,7 @@ Unit, in `sim-events-iracing`:
 
 - **The episode module**: opens only on the existing open conditions; confirms on each clause; closes on `OnTrack`, on `OffTrack` and on an implausible jump; the distance is wrap-aware across start/finish; no track length turns the distance off; a `NotInWorld` tick holds an opponent episode and the plausibility check on its return.
 - **`diffPitApproach` (player)**: a clip (`OnTrack → AproachingPits` for less than D → `OnTrack`) emits nothing and leaves the cooldown untouched, lap after lap; a short real entry emits on the `OnPitRoad` tick; a long one emits at D before the line; the first-tick seed in the zone, the garage start (#1201), the exit through the zone and the #650 cooldown behave as today; the dirt-oval branch is byte-for-byte today's tests.
-- **`diffOpponentPit`**: a clip is silent; a real entry announces on the landmark when one is published and ignores a flag flip then; with no landmark it announces on the accepted edge and not on a flag that reads true throughout; a stuck flag with no landmark announces at the stall; a stall exit stays silent (#1212); the cooldown and the aggregation window start at the confirm tick; classification reads the order on the confirm tick.
+- **`diffOpponentPit`**: a clip is silent; a real entry announces on the tick `CarIdxOnPitRoad` turns true; a car first seen again in its stall announces there; a stall exit stays silent (#1212); the cooldown and the aggregation window start at the confirm tick; classification reads the order on the confirm tick.
 - **Downstream**: a clip no longer cancels a pending exit readback or drops a waiting tire-wear report (`pit-readback`, `tire-wear` tests through `pending`); `tick-order.test.ts` with the moved row; `state-slices.test.ts` with the pit-lane pin shrunk.
 - **The Oran Park fixture**, once captured: replayed through both diffs, silent on every clip and announcing the real entries.
 
@@ -139,6 +139,6 @@ Taken from the issue, old comments or uncommitted local files rather than from c
 
 - That Oran Park's racing line puts cars in `AproachingPits` and returns them to `OnTrack` (or `OffTrack`) without `OnPitRoad` — the Discord report describes the calls heard, not the telemetry — and that remote cars' `CarIdxTrackSurface` shows the same clip as the player's `PlayerTrackSurface`.
 - That the player's `OnPitRoad` is false on the racing surface in a race; measured only in one online practice at Spa.
-- That `CarIdxOnPitRoad`'s false → true on an `AproachingPits` tick marks the pit-road line for remote cars in a race; the captures that show the flag misbehaving are practice and one caution, and none is a race.
-- The approach lengths in decision 5, read from the learned track files on his machine, several from a single unpublished `pitRoadStart` sample; and the one-to-three-second figure, which is an estimate of approach speeds.
+- That a remote car's `CarIdxOnPitRoad` turns true at the pit-road line in a race, seen tick by tick with the #1930 fix; the snapshots it rests on are single moments.
+- The approach lengths in decision 5, read from the learned track files on his machine, several from a single unpublished `pitRoadStart` sample, and some samples from a remote car whose flag our reader got wrong before #1930; and the one-to-three-second figure, which is an estimate of approach speeds.
 - That a car on a racing line cannot plausibly stay 100 m inside a pit-entry zone at any track he knows of; Oran Park is the only report.
