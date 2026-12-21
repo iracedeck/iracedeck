@@ -511,7 +511,7 @@ There is no call when:
 
 - **the visit changed nothing** — you gained as many places as you lost, or none either way;
 - **you never reached pit road** — you turned towards the pits and went back out onto the track before getting there. A replay that hides all of your time on pit road looks the same to iRaceDeck, so there is no call after one of those either;
-- **you were towed or reset to the pits**, since what changed there came from the incident, not the pits;
+- **you were towed or reset to the pits from the track**, since what changed there came from the incident, not the pits;
 - **a full-course caution was out** at any point during the visit — the caution's own [position call](#full-course-caution) on the last lap gives you your race position instead. iRaceDeck can't see a caution that starts and ends while you watch a replay, so after one of those the call still comes;
 - **the race has ended** for you.
 
