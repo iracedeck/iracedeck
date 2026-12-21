@@ -521,10 +521,10 @@ export function diffPitStopPosition(
   // and a tow can show no tick out of the world. The stall visit says how it
   // got there, since the car may have driven down the lane on ticks this diff
   // missed; with none to ask, it is read as a tow. A car that never left its box
-  // is the visit the open window has already, and no reason to open one. Across a replay stretch
-  // begun in the rejoin tail (live ticks away from the car there have closed the
-  // window already) it is the box or the pit lane; back on the circuit it was a
-  // glance and the window goes on, rejoin edge and all.
+  // is the visit the open window has already, and no reason to open one. Across
+  // a replay stretch begun in the rejoin tail (live ticks away from the car
+  // there have closed the window already) it is the box or the pit lane; back on
+  // the circuit it was a glance and the window goes on, rejoin edge and all.
   const drivenOrSameVisit =
     stallVisit?.arrival === "driven" || (slice.open && stallVisit !== null && stallVisit.arrival !== "placed");
   const placedFromCircuit = backFromAway ? place !== "circuit" : place === "stall" && !drivenOrSameVisit;
