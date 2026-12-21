@@ -95,19 +95,24 @@ const headingSlug = (text) =>
  */
 const FRAGMENT_ATTRIBUTE = new RegExp(
   `(?<![\\w:-])(?:id|name)\\s*=\\s*\\{?\\s*(?:(["'\`])${FRAGMENT_ID}\\1|${FRAGMENT_ID}(?=[\\s>/}]|$))`,
-  "i",
+  "gi",
 );
 
 /** Every line in `sources` whose heading or element would take the Analytics choice fragment. */
 function fragmentTakers(sources) {
-  return sources.flatMap(({ file, text }) =>
-    text.split(/\r?\n/).flatMap((line, index) => {
+  return sources.flatMap(({ file, text }) => {
+    const headings = text.split(/\r?\n/).flatMap((line, index) => {
       const heading = /^#{1,6}\s+(.*)$/.exec(line);
-      const taken = (heading && headingSlug(heading[1]) === FRAGMENT_ID) || FRAGMENT_ATTRIBUTE.test(line);
 
-      return taken ? [`${file}:${index + 1}`] : [];
-    }),
-  );
+      return heading && headingSlug(heading[1]) === FRAGMENT_ID ? [index + 1] : [];
+    });
+    // Over the whole text, since an attribute and its value may sit on different lines.
+    const attributes = [...text.matchAll(FRAGMENT_ATTRIBUTE)].map(
+      ({ index }) => text.slice(0, index).split("\n").length,
+    );
+
+    return [...new Set([...headings, ...attributes])].sort((a, b) => a - b).map((line) => `${file}:${line}`);
+  });
 }
 
 // Whole-tree work, done once with its own timeout so it never runs inside a test under full-suite load (#1818).
@@ -203,6 +208,7 @@ describe("website analytics gate", () => {
       "<a name='analytics-choice'>",
       "<div id=analytics-choice>",
       '<div id={"analytics-choice"}>',
+      '<div id=\n  "analytics-choice">',
     ].map((text, index) => ({ file: `planted-${index}.md`, text }));
     const unrelated = [
       { file: "fine.md", text: '## Analytics choices\n[link](#analytics-choice)\nid="analytics-choice-x"' },
@@ -211,6 +217,9 @@ describe("website analytics gate", () => {
     ];
 
     expect(fragmentTakers(planted)).toEqual(planted.map(({ file }) => `${file}:1`));
+    expect(fragmentTakers([{ file: "later.astro", text: '<p>\r\n</p>\r\n<div id=\r\n"analytics-choice">' }])).toEqual([
+      "later.astro:3",
+    ]);
     expect(fragmentTakers(unrelated)).toEqual([]);
   });
 });
