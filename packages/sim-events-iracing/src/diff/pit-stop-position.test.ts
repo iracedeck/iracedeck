@@ -493,6 +493,27 @@ describe("diffPitStopPosition: a visit that never counts", () => {
     },
   );
 
+  it.each([
+    { label: "one tick on pit road", places: ["pitRoad"] as const },
+    { label: "one tick in the approach lane", places: ["approach"] as const },
+    { label: "the approach lane, then pit road", places: ["approach", "pitRoad"] as const },
+  ])("control: a car that drove to its box through $label is no tow, and counts", ({ places }) => {
+    const race = new Race();
+
+    race.run(3, "circuit");
+
+    for (const place of places) race.step(place);
+
+    race.step("stall");
+    expect(race.slice.open).toBe(true);
+    race.run(4, "stall");
+    race.run(2, "exit");
+    race.position = 8;
+    race.run(SETTLE_TICKS + 1, "circuit");
+
+    expect(race.published).toEqual([payload(8, 3)]);
+  });
+
   it("never opens for a tow from the circuit: the tick before the pit lane is out of the world", () => {
     const race = new Race();
 
@@ -1226,6 +1247,22 @@ describe("diffPitStopPosition: away from the car, begun on the circuit (the rejo
     expect(race.events).toEqual([]);
   });
 
+  it("control: driving back to the box from the rejoin tail, through pit road, is no tow: one visit, one event", () => {
+    const race = new Race();
+
+    driveStopToBlendLine(race, 7);
+    race.run(2, "circuit");
+    race.step("pitRoad");
+    race.step("stall");
+    expect(race.slice.open).toBe(true);
+    race.run(3, "stall");
+    race.run(2, "exit");
+    race.position = 8;
+    race.run(SETTLE_TICKS + 2, "circuit");
+
+    expect(race.published).toEqual([payload(8, 3)]);
+  });
+
   it("closes on the opening tick itself when the car is out of the world there", () => {
     const race = new Race();
 
@@ -1252,6 +1289,55 @@ describe("diffPitStopPosition: the car-by-car count (decision 5a)", () => {
     race.run(SETTLE_TICKS + 2, "circuit", { positions: [5, 1, 6, 3, 4, 7, 2, 8] });
 
     expect(race.published).toEqual([payload(5, 0)]);
+  });
+
+  describe.each([
+    { visit: "a stop", stallTicks: 3 },
+    { visit: "a drive-through", stallTicks: 0 },
+  ])("a mix of lost and gained cars, on $visit", ({ stallTicks }) => {
+    it.each([
+      // Cars 5, 6 and 7 pass; car 4 falls behind.
+      { label: "nets a loss", after: [7, 1, 2, 3, 8, 4, 5, 6], placesLost: 2 },
+      // Car 5 passes; cars 2, 3 and 4 fall behind.
+      { label: "nets a gain", after: [3, 1, 4, 5, 6, 2, 7, 8], placesLost: -2 },
+      // Car 5 passes; car 4 falls behind.
+      { label: "nets nothing", after: [5, 1, 2, 3, 6, 4, 7, 8], placesLost: 0 },
+    ])("$label", ({ after, placesLost }) => {
+      const race = new Race();
+
+      race.run(3, "circuit");
+      race.run(2, "approach");
+      race.run(3, "pitRoad");
+      race.run(stallTicks, "stall");
+      race.run(2, "pitRoad");
+      race.run(2, "exit");
+      race.run(SETTLE_TICKS + 2, "circuit", { positions: after });
+
+      expect(race.published).toEqual([payload(after[PLAYER]!, placesLost)]);
+    });
+  });
+
+  it("counts a gain in class through an overall loss, on a drive-through", () => {
+    const race = new Race();
+    // Before: car 4 P1, car 1 P2, player P3, car 5 P4, car 6 P5. After: cars 5
+    // and 6 (another class) have passed, and car 1 (the player's) fell behind.
+    const multi = { isMultiClass: true };
+    const overrides = { CarIdxClass: [10, 10, 10, 10, 20, 20, 20, 20] };
+
+    race.run(3, "circuit", { ...multi, positions: [3, 2, 6, 7, 1, 4, 5, 8] }, overrides);
+    race.run(6, "pitRoad", { ...multi, positions: [3, 2, 6, 7, 1, 4, 5, 8] }, overrides);
+    race.run(SETTLE_TICKS + 2, "circuit", { ...multi, positions: [4, 5, 6, 7, 1, 2, 3, 8] }, overrides);
+
+    expect(race.published).toEqual([
+      {
+        placesLost: -1,
+        previousPosition: 3,
+        position: 4,
+        previousClassPosition: 2,
+        classPosition: 1,
+        isMultiClass: true,
+      },
+    ]);
   });
 
   it("leaves out a car that leaves mid-stop: the positions move without a count", () => {

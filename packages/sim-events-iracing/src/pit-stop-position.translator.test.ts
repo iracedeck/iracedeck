@@ -4,7 +4,8 @@
  * them. An ordinary stop P5 → P8 publishes `position.pitVisitSettled` once, ten
  * seconds after the blend-line tick, with no overtake line for the cars that
  * passed in the stop, the merge included, and a drive-through does the same. A
- * stop keeps its window while the
+ * place gained in the visit on a car that pitted too is in the count, and gets
+ * no overtake line either. A stop keeps its window while the
  * driver is away from the car, through the garage, a replay and "Drive"
  * (Niklas's ruling of 2026-12-20), and through a glance from the rejoin tail,
  * and counts its places car by car, leaving out the cars a replay wipe makes
@@ -331,6 +332,45 @@ describe("position.pitVisitSettled through handleTick (issue #1756)", () => {
     expect(settled.map((s) => s.data)).toEqual([settledData(3, 8)]);
     expect(overtakes).toEqual([]);
   });
+
+  it.each([
+    { visit: "a stop", stallTicks: 10 },
+    { visit: "a drive-through", stallTicks: 0 },
+  ])(
+    "counts a place gained on a car that pitted too, on $visit, with no overtake line for it (#943)",
+    ({ stallTicks }) => {
+      // Nobody close enough behind to pass: what is left is car 4, ahead.
+      for (const carIdx of [5, 6, 7]) field.progress[carIdx] = 4.5;
+
+      field.progress[4] = 5.59;
+
+      field.run(4, "circuit");
+      // Car 4 turns in with the player and stays longer in its box, far enough
+      // down the lane that the player only passes it once back on the circuit:
+      // off pit road, where nothing but the hold keeps the overtake diff out.
+      field.surface[4] = TrkLoc.AproachingPits;
+      field.step[4] = PLAYER_STEP.approach;
+      field.run(2, "approach");
+      field.surface[4] = TrkLoc.InPitStall;
+      field.step[4] = 0;
+      field.run(10, "pitRoad");
+      field.run(stallTicks, "stall");
+      field.run(20, "pitRoad");
+      field.run(6, "exit");
+      const blend = field.tick("circuit");
+
+      expect(field.progress[0]).toBeLessThan(field.progress[4]!);
+      field.run(12, "circuit");
+      expect(field.progress[0]).toBeGreaterThan(field.progress[4]!);
+      // Car 4 leaves its box behind the player, inside the settle time.
+      field.surface[4] = TrkLoc.OnTrack;
+      field.step[4] = RACING_STEP;
+      field.run(SETTLE_TICKS + 30, "circuit");
+
+      expect(settled).toEqual([{ tick: blend + SETTLE_TICKS, data: settledData(-1, 4) }]);
+      expect(overtakes).toEqual([]);
+    },
+  );
 
   it("Niklas's stop: out of the car in the box, a long replay through the repair with a held car in the order, Drive, rejoin — publishes, counting car by car", () => {
     // Was "abandons the window when the first live tick after a replay stretch
