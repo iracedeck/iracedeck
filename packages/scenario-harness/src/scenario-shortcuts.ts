@@ -4918,7 +4918,9 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // (`pitStopRaceOrder`): the line says the LIVE position, and the harness's
   // own telemetry ranks nobody. The teardown keeps that order through the
   // line's queue wait and then deletes it. The gain button carries the same
-  // setup, so its silence is the loss-only rule's and not missing data.
+  // setup, so its silence is the loss-only rule's and not missing data. All
+  // three refuse to start while the mock SDK is disconnected: a disconnected
+  // translator takes no tick, so the seeded order would never reach the line.
   inCarOnTrack({
     id: "position-pit-stop-lost-one",
     category: "Position",
@@ -4927,6 +4929,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       'The race order settled after a pit stop that cost one place, P5 → P6 — engineer says "We lost a position during the pit. We\'re currently pee six." with the live position, which the button seeds as P6. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
     event: "position.pitStopSettled",
     data: { placesLost: 1, previousPosition: 5, position: 6, isMultiClass: false },
+    requires: ["sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(6)],
     teardownSequence: PIT_STOP_TEARDOWN,
   }),
@@ -4938,6 +4941,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       'The race order settled after a pit stop that cost three places, P5 → P8 — engineer says "We lost positions during the pit. We\'re currently pee eight." with the live position, which the button seeds as P8. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
     event: "position.pitStopSettled",
     data: { placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false },
+    requires: ["sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(8)],
     teardownSequence: PIT_STOP_TEARDOWN,
   }),
@@ -4949,6 +4953,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       'The race order settled after a pit stop that gained a place, P6 → P5 — the pit-stop line speaks only a loss, so nothing is said, though the button seeds the live position as P5 so the line would have a number. Apply the "race" or "race-oval" session preset first.',
     event: "position.pitStopSettled",
     data: { placesLost: -1, previousPosition: 6, position: 5, isMultiClass: false },
+    requires: ["sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(5)],
     teardownSequence: PIT_STOP_TEARDOWN,
   }),

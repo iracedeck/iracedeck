@@ -102,6 +102,11 @@ describe("the pit-stop buttons' setup", () => {
 describe("what the pit-stop buttons are heard to do (issue #1756)", () => {
   const { boot, apply, publish, press, heard } = useHeardRig(CLIP_MS);
 
+  it.each(BUTTONS)("%s refuses to start while the mock SDK is disconnected", (id) => {
+    // A disconnected translator takes no tick, so the seeded order would never be read.
+    expect(shortcutOf(id).requires).toEqual(["sdk-connected"]);
+  });
+
   it.each(["race", "race-oval"])("lost one is heard at its live position, P6, on the %s preset", (preset) => {
     boot(preset, { ticking: false });
     press("position-pit-stop-lost-one");
