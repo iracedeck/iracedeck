@@ -60,8 +60,9 @@
  * sim's −1, or clearly past 1) stays a candidate, untimed as `noPosition`, so
  * an unreadable position never makes a car vanish from the picture and a call
  * read clear. `CarIdxOnPitRoad` is not read: it covers only the road between
- * the pit cones, so a car in the approach or on the way out would stay a
- * candidate. The pace car is a candidate: it does arrive.
+ * the pit cones, and deciding by it would let in a car in the approach or on
+ * the way out, which the surface leaves out. The pace car is a candidate: it
+ * does arrive.
  *
  * **A car standing still is not a candidate.** The model times every car at
  * its class's reference pace, so a car stopped or crawling just behind P —
