@@ -179,7 +179,12 @@ const LEGACY_FLAT_MEMBERS: FlatMemberPin = {
     "pitReadbackPreStartFireAt",
     "lastTickInPreStart",
   ],
-  "How the car reached its stall (issues #1108, #254)": ["stallVisitDroveOnCircuit", "stallVisitDriveIn"],
+  "How the car reached its stall (issues #1108, #254)": [
+    "stallVisitDroveOnCircuit",
+    "stallVisitDriveIn",
+    "stallVisitPlace",
+    "stallVisitPlacedFromCircuit",
+  ],
   "Tire wear of a stop (issue #1108)": ["tireWearReport"],
   // `lastStopTireTemps` survives a session change (`resetPerSessionState`'s
   // `preservedAcrossSessions`), so the slice must be listed there too.

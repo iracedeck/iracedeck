@@ -216,6 +216,8 @@ export const FROZEN_FLAT_MEMBERS: readonly string[] = [
   "speedingWarnedAt",
   "stallVisitDriveIn",
   "stallVisitDroveOnCircuit",
+  "stallVisitPlace",
+  "stallVisitPlacedFromCircuit",
   "startCountdownCeiling",
   "startCountdownFired",
   "startCountdownObserved",

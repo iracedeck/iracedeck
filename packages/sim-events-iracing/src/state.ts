@@ -545,12 +545,6 @@ export type PitStopPositionState = {
    */
   lastPlace: PitStopPlace;
   /**
-   * The open window's last live tick read the circuit straight after the box,
-   * with no tick in the pit lane between. A car back in its box on the next
-   * tick never left it, so that is not read as a tow. `false` while closed.
-   */
-  leftBoxToCircuit: boolean;
-  /**
    * The open window is in a stretch away from the car: live ticks out of the
    * car or out of the world, or a replay stretch (set by the wipe). Cleared
    * on the first live tick back in the car and in the world. `false` while
@@ -583,7 +577,6 @@ export function createPitStopPositionState(): PitStopPositionState {
     reachedPitRoad: false,
     rejoinedAt: null,
     lastPlace: "circuit",
-    leftBoxToCircuit: false,
     away: false,
     firstTickAfterReplay: false,
   };
@@ -2457,7 +2450,8 @@ export type TranslatorState = {
 
   // ── How the car reached its stall (issues #1108, #254) ─────────────────
   // Written by `updateStallVisit` only (`diff/stall-visit.ts`), which hands
-  // the tire wear report the tick's answer; no other diff reads these two.
+  // the tire wear report and the pit-stop position diff the tick's answer; no
+  // other diff reads these.
   /**
    * The car was last seen driving on the circuit: set on a tick with
    * `IsOnTrack`, off pit road, out of the stall and in the world; cleared when
@@ -2469,6 +2463,14 @@ export type TranslatorState = {
   stallVisitDroveOnCircuit: boolean;
   /** Whether the current stall visit is a drive-in — latched at `pitStall.entered`. */
   stallVisitDriveIn: boolean;
+  /**
+   * Where the car was on its last live tick with the player in it and the car
+   * in the world, `null` before the first. `"circuitFromStall"` is the first
+   * circuit reading straight after the box.
+   */
+  stallVisitPlace: PitStopPlace | "circuitFromStall" | null;
+  /** Whether the car's last arrival in its box was straight from the circuit (`StallVisit.placedFromCircuit`). */
+  stallVisitPlacedFromCircuit: boolean;
 
   // ── Tire wear of a stop (issue #1108) ──────────────────────────────────
   /**
@@ -3342,6 +3344,8 @@ export function createInitialState(): TranslatorState {
 
     stallVisitDroveOnCircuit: false,
     stallVisitDriveIn: false,
+    stallVisitPlace: null,
+    stallVisitPlacedFromCircuit: false,
 
     tireWearReport: null,
 

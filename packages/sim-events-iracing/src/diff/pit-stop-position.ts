@@ -30,9 +30,9 @@
  *   A car that goes from the racing surface to its box in one tick was placed
  *   there too: the window closes on that same tick (`towed`). The stall visit
  *   (`updateStallVisit`, `diff/stall-visit.ts`), which sees every live tick,
- *   says whether it was one tick: this diff can miss the drive down the lane (a
- *   run of `Invalid` ticks, an order that threw), and a stop the car drove
- *   into is never a tow.
+ *   says whether it was one tick (`StallVisit.placedFromCircuit`): this diff
+ *   can miss the drive down the lane (a run of `Invalid` ticks, an order that
+ *   threw), and a stop the car drove into is never a tow.
  * - **The entry cars** (decision 5a) are resolved when it opens, from the last
  *   racing tick's order: every car it ranked but the player's, with the side
  *   of the player it was on and its session-info identity (`DriverInfo
@@ -385,7 +385,7 @@ function placeOf(telemetry: TelemetryData): PitStopPlace {
  * overtake diff this tick (see the module header).
  *
  * @param slice - The `pitStopPosition` slice, this diff's own
- * @param stallVisit - This tick's stall visit (`updateStallVisit`, `diff/stall-visit.ts`), `null` when that step threw; read only to tell a drive into the box from a tow
+ * @param stallVisit - This tick's stall visit (`updateStallVisit`, `diff/stall-visit.ts`), `null` when that step threw; read only for `placedFromCircuit`, to tell a drive into the box from a tow
  * @param canonicalPositions - This tick's canonical order (`race-positions.md`), 1-based ranks by carIdx; kept by reference on a racing tick, never written
  * @param positionFrozen - The cars the canonical order holds at their last known score this tick (`updatePositionTracking`), read on the first live tick after a replay stretch
  * @param sessionInfo - The session info, whose `DriverInfo.Drivers[]` names each car (decision 5a); read when a window opens and at the reading
@@ -459,7 +459,6 @@ export function diffPitStopPosition(
     next.reachedPitRoad = false;
     next.rejoinedAt = null;
     next.lastPlace = "circuit";
-    next.leftBoxToCircuit = false;
     next.away = false;
     logger.debug(
       `window opened: entry P${next.entryPosition}, class P${next.entryClassPosition || "-"}, ${next.entryCars.length} cars`,
@@ -518,16 +517,15 @@ export function diffPitStopPosition(
 
   // Placed, not driven, from the circuit. Between two live ticks that is the
   // car in its box: no car drives from the circuit into its box in one tick,
-  // and a tow can show no tick out of the world. Two readings say it was not a
-  // tow. The stall visit is a drive-in: the car drove down the lane on ticks
-  // this diff missed. Or the circuit tick came straight out of the box: a car
-  // that never left it. Across a replay stretch begun in the rejoin tail (live
-  // ticks away from the car there have closed the window already) it is the
-  // box or the pit lane; back on the circuit it was a glance and the window
-  // goes on, rejoin edge and all.
+  // and a tow can show no tick out of the world. The stall visit says whether
+  // it was one tick, since the car may have driven down the lane on ticks this
+  // diff missed; with none to ask, it is read as a tow. Across a replay stretch
+  // begun in the rejoin tail (live ticks away from the car there have closed the
+  // window already) it is the box or the pit lane; back on the circuit it was a
+  // glance and the window goes on, rejoin edge and all.
   const placedFromCircuit = backFromAway
     ? place !== "circuit"
-    : place === "stall" && stallVisit?.driveIn !== true && !next.leftBoxToCircuit;
+    : place === "stall" && (stallVisit?.placedFromCircuit ?? true);
 
   if (next.lastPlace === "circuit" && placedFromCircuit) {
     closeWindow(slice, next, "towed", logger);
@@ -541,7 +539,6 @@ export function diffPitStopPosition(
 
   if (backFromAway) logger.debug(`back in the car (place: ${place}, reachedPitRoad=${next.reachedPitRoad})`);
 
-  next.leftBoxToCircuit = !backFromAway && next.lastPlace === "stall" && place === "circuit";
   next.lastPlace = place;
 
   // A tick in the pit lane is never read on: a second entry before the reading
