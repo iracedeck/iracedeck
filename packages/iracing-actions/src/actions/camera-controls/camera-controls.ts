@@ -1088,6 +1088,12 @@ interface KeyLook {
   kind: "rest" | "group";
   /** Drawn unavailable, greyed (#1653). */
   unavailable: boolean;
+  /**
+   * For a Current camera group icon, the `CamGroupNumber` it was drawn for
+   * (#1771): while the group list is unreadable the icon is kept only while
+   * the camera is still on that group.
+   */
+  camGroup?: number;
   render: () => string;
 }
 
@@ -1140,6 +1146,17 @@ interface KeyRender {
   requested: boolean;
   /** Waiters of a settings write that went out, released once the pass that follows it is under way. */
   settled: SettingsWaiter[];
+}
+
+/**
+ * The car the camera is on, or null when the sample names none: `CamCarIdx`
+ * missing, or a negative sentinel (#1771). The same test the dial's car badge
+ * makes (`focusedCarNumber` in the dial surface).
+ */
+function focusedCarIdx(telemetry: { CamCarIdx?: number }): number | null {
+  const carIdx = telemetry.CamCarIdx;
+
+  return typeof carIdx === "number" && carIdx >= 0 ? carIdx : null;
 }
 
 function newKeyRender(): KeyRender {
@@ -1796,6 +1813,12 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     // nothing to send, and never replaces a switch waiting behind a jump.
     if (target === "cycle-camera" && !this.cycleCameraHasTarget(cameraGroupSubset)) return;
 
+    // Nor does a Cycle Camera or Cycle Driving Cam press with no car in focus
+    // (#1771): the step keeps the camera on its car, and there is none.
+    if ((target === "cycle-camera" || target === "cycle-driving") && !this.pressHasFocusedCar("Camera cycle skipped")) {
+      return;
+    }
+
     // Nor does a Cycle by Car # press with no telemetry or no car to step to
     // (`canStepCarNumber`, which warns): the step itself is worked out again
     // when the switch goes out.
@@ -1829,8 +1852,17 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
       return;
     }
 
+    // No focused car in this sample: nothing to keep the camera on, and the
+    // car at roster index 0 is not the car on screen (#1771).
+    const carIdx = focusedCarIdx(telemetry);
+
+    if (carIdx === null) {
+      this.logger.debug(`Camera cycle skipped: telemetry names no focused car (CamCarIdx: ${telemetry.CamCarIdx})`);
+
+      return;
+    }
+
     const camera = getCommands().camera;
-    const carIdx = telemetry.CamCarIdx ?? 0;
     const groupNum = telemetry.CamGroupNumber ?? 1;
     const dir = direction === "next" ? 1 : -1;
 
@@ -2185,6 +2217,24 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   }
 
   /**
+   * Whether a press that keeps the camera on its car has a car to keep it on
+   * (#1771). Checked at press time, so a press with none never replaces a
+   * switch waiting behind a replay jump; the send checks again, since the
+   * camera may lose its car while the switch waits. With no telemetry at all
+   * the press goes on, and the send says so, as before.
+   */
+  private pressHasFocusedCar(skipped: string): boolean {
+    const telemetry = this.sdkController.getCurrentTelemetry();
+
+    if (!telemetry || focusedCarIdx(telemetry) !== null) return true;
+
+    this.logger.info(`${skipped}: no car in focus`);
+    this.logger.debug(`CamCarIdx: ${telemetry.CamCarIdx}`);
+
+    return false;
+  }
+
+  /**
    * Change Camera, through {@link requestSwitch}: a switch of the angle only, so
    * it leaves a lap walk alone. A key whose group the session lacks has nothing
    * to send (#1653), and never replaces a switch waiting behind a jump; the
@@ -2195,6 +2245,8 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     const target = this.resolveChangeCameraTarget(settings);
 
     if (target === null) return;
+
+    if (!this.pressHasFocusedCar("Camera change skipped")) return;
 
     this.requestSwitch(ask, { by: "change-camera", name: `${target.displayName} camera`, changesCar: false }, () =>
       this.sendChangeCamera(settings),
@@ -2272,8 +2324,17 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
 
     if (target === null) return;
 
+    // No focused car in this sample: switching would land on the car at
+    // roster index 0 rather than the car on screen, so nothing is sent (#1771).
+    const carIdx = focusedCarIdx(telemetry);
+
+    if (carIdx === null) {
+      this.logger.debug(`Camera change skipped: telemetry names no focused car (CamCarIdx: ${telemetry.CamCarIdx})`);
+
+      return;
+    }
+
     const camera = getCommands().camera;
-    const carIdx = telemetry.CamCarIdx ?? 0;
     const sessionInfo = this.sdkController.getSessionInfo();
     const carNumberRaw = sessionInfo ? getCarNumberRawFromSessionInfo(sessionInfo, carIdx) : null;
 
@@ -2597,18 +2658,21 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
     if (sessionGroups.length === 0) {
       // No readable group list, so nothing to judge availability by (#1653
       // review). In Current camera mode, a group icon drawn available stays
-      // until there is a list to judge it by: it still says what is on screen.
-      // A next-group preview does not — the next press takes the sim's own
-      // cycle, not the previewed group — and anything else, a greyed icon or
-      // a look the key may not show after a refused write, goes back to the
-      // configured grid.
+      // until there is a list to judge it by, but only while the camera is
+      // still on the group it was drawn for (#1771): then it still says what
+      // is on screen. Once the camera moves there is no list to name the new
+      // group by, so the key shows its configured grid. A next-group preview
+      // never stays — the next press takes the sim's own cycle, not the
+      // previewed group — and anything else, a greyed icon or a look the key
+      // may not show after a refused write, goes back to the grid too.
       const shown = render.written;
 
       if (
         settings.cycleIconMode === "current" &&
         shown?.kind === "group" &&
         !shown.unavailable &&
-        shown.version === version
+        shown.version === version &&
+        shown.camGroup === telemetry.CamGroupNumber
       ) {
         return null;
       }
@@ -2625,7 +2689,7 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
       const name = camGroup === undefined ? "" : (findSessionGroupByNum(sessionGroups, camGroup)?.groupName ?? "");
       const unavailable = isCycleCameraUnavailable(getEnabledGroupNames(settings.cameraGroupSubset), sessionGroups);
 
-      return this.groupLook(settings, version, name, unavailable);
+      return this.groupLook(settings, version, name, unavailable, camGroup);
     }
 
     const groupNum = telemetry.CamGroupNumber ?? 1;
@@ -2698,12 +2762,21 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
   }
 
   /** A Cycle Camera key's group icon. */
-  private groupLook(settings: CameraControlsSettings, version: number, name: string, unavailable: boolean): KeyLook {
+  private groupLook(
+    settings: CameraControlsSettings,
+    version: number,
+    name: string,
+    unavailable: boolean,
+    camGroup?: number,
+  ): KeyLook {
     return {
-      id: `group:${version}:${unavailable ? 1 : 0}:${name}`,
+      // The group number is in the id so that a move between two groups that
+      // draw the same icon still records which group the key is showing.
+      id: `group:${version}:${unavailable ? 1 : 0}:${camGroup ?? ""}:${name}`,
       version,
       kind: "group",
       unavailable,
+      camGroup,
       render: () => generateCameraSelectSvg(name, settings, unavailable),
     };
   }

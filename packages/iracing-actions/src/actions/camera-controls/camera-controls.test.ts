@@ -2245,6 +2245,175 @@ describe("Cycle Car and the dial's car-number mode agree on a missing CamCarIdx 
   });
 });
 
+// A telemetry sample with no focused car (`CamCarIdx` missing, or a negative
+// sentinel) once read as car index 0, so Change Camera and the group cycles
+// switched the camera onto the car at roster index 0 rather than the car on
+// screen (#1771). With no focused car nothing is sent.
+describe("camera switches with no focused car in telemetry send nothing (#1771)", () => {
+  const NO_FOCUSED_CAR: [string, TelemetryData][] = [
+    ["CamCarIdx missing", { CamGroupNumber: 5 }],
+    ["CamCarIdx negative", { CamCarIdx: -1, CamGroupNumber: 5 }],
+  ];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.mocked(getCameraGroupsFromSessionInfo).mockReturnValue([]);
+    vi.mocked(getCarNumberRawFromSessionInfo).mockReturnValue(null);
+  });
+
+  async function press(
+    telemetry: TelemetryData,
+    groups: { groupNum: number; groupName: string }[],
+    settings: Record<string, unknown>,
+  ): Promise<CameraControls> {
+    const action = track(new CameraControls());
+    vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue(telemetry);
+    vi.mocked(action["sdkController"].getSessionInfo).mockReturnValue({});
+    vi.mocked(getCameraGroupsFromSessionInfo).mockReturnValue(groups);
+    // A number for every car index, so a send could only be stopped by the guard.
+    vi.mocked(getCarNumberRawFromSessionInfo).mockReturnValue(42);
+
+    await action.onKeyDown({ action: { id: "k1771" }, payload: { settings } } as never);
+
+    return action;
+  }
+
+  const CHANGE_CAMERA = { target: "change-camera", cameraGroup: 5, cameraGroupName: "TV1" };
+  // Cockpit (2) is the one enabled group, so from TV1 (5) the next press targets it.
+  const CYCLE_CAMERA = {
+    target: "cycle-camera",
+    direction: "next",
+    cameraGroupSubset: JSON.stringify({ groups: { Cockpit: true } }),
+  };
+  const CYCLE_DRIVING = { target: "cycle-driving", direction: "next" };
+
+  it.each(NO_FOCUSED_CAR)("Change Camera sends no switch with %s", async (_label, telemetry) => {
+    const action = await press(telemetry, CUSTOM_FILE_GROUPS, CHANGE_CAMERA);
+
+    expect(mockCamera.switchNum).not.toHaveBeenCalled();
+    expect(action["logger"].info).toHaveBeenCalledWith("Camera change skipped: no car in focus");
+  });
+
+  it("Change Camera still switches when the camera is on car index 0", async () => {
+    await press({ CamCarIdx: 0, CamGroupNumber: 5 }, CUSTOM_FILE_GROUPS, CHANGE_CAMERA);
+
+    expect(getCarNumberRawFromSessionInfo).toHaveBeenCalledWith({}, 0);
+    expect(mockCamera.switchNum).toHaveBeenCalledWith(42, 5, 0);
+  });
+
+  it.each(NO_FOCUSED_CAR)("Cycle Camera sends no switch with %s", async (_label, telemetry) => {
+    const action = await press(telemetry, CUSTOM_FILE_GROUPS, CYCLE_CAMERA);
+
+    expect(mockCamera.switchNum).not.toHaveBeenCalled();
+    expect(mockCamera.cycleCamera).not.toHaveBeenCalled();
+    expect(action["logger"].info).toHaveBeenCalledWith("Camera cycle skipped: no car in focus");
+  });
+
+  it.each(NO_FOCUSED_CAR)(
+    "Cycle Camera sends no sim cycle with %s while the group list is unreadable",
+    async (_label, telemetry) => {
+      await press(telemetry, [], CYCLE_CAMERA);
+
+      expect(mockCamera.cycleCamera).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(NO_FOCUSED_CAR)("Cycle Driving Camera sends nothing with %s", async (_label, telemetry) => {
+    await press(telemetry, CUSTOM_FILE_GROUPS, CYCLE_DRIVING);
+
+    expect(mockCamera.switchNum).not.toHaveBeenCalled();
+    expect(mockCamera.cycleDrivingCamera).not.toHaveBeenCalled();
+  });
+
+  it("Cycle Camera still switches when the camera is on car index 0", async () => {
+    await press({ CamCarIdx: 0, CamGroupNumber: 5 }, CUSTOM_FILE_GROUPS, CYCLE_CAMERA);
+
+    expect(getCarNumberRawFromSessionInfo).toHaveBeenCalledWith({}, 0);
+    expect(mockCamera.switchNum).toHaveBeenCalledWith(42, 2, 0);
+  });
+
+  describe("beside a switch waiting behind a replay jump", () => {
+    /** A stand-in switch waiting for a jump to land, as another key's press leaves one. */
+    function switchWaitingBehindAJump() {
+      let settle!: (outcome: ReplaySettledOutcome) => void;
+      const landed = new Promise<ReplaySettledOutcome>((resolve) => (settle = resolve));
+      const waitingSend = vi.fn();
+
+      _resetCameraSwitchWaiter();
+      const done = requestCameraSwitch(waitingSend, {
+        by: "stand-in",
+        label: "Stand-in",
+        name: "stand-in camera",
+        asked: "a stand-in press",
+        surface: "the stand-in",
+        stillValid: () => true,
+        jumps: { isUnderWay: () => true, waitToSettle: () => landed },
+        logger: silentLogger,
+      });
+
+      return { waitingSend, land: () => settle("settled"), done };
+    }
+
+    afterEach(() => {
+      _resetCameraSwitchWaiter();
+    });
+
+    it.each([
+      ["Change Camera", CHANGE_CAMERA],
+      ["Cycle Camera", CYCLE_CAMERA],
+      ["Cycle Driving Camera", CYCLE_DRIVING],
+    ])("a %s press with no car in focus never replaces it", async (_label, settings) => {
+      const waiting = switchWaitingBehindAJump();
+
+      await press({ CamGroupNumber: 5 }, CUSTOM_FILE_GROUPS, settings);
+      waiting.land();
+      await waiting.done;
+
+      expect(waiting.waitingSend).toHaveBeenCalledOnce();
+      expect(mockCamera.switchNum).not.toHaveBeenCalled();
+      expect(mockCamera.cycleDrivingCamera).not.toHaveBeenCalled();
+    });
+
+    it("a press made with a car in focus sends nothing if the camera has lost its car by the landing", async () => {
+      const action = track(new CameraControls());
+      vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue({ CamCarIdx: 4, CamGroupNumber: 5 });
+      vi.mocked(action["sdkController"].getSessionInfo).mockReturnValue({});
+      vi.mocked(getCameraGroupsFromSessionInfo).mockReturnValue(CUSTOM_FILE_GROUPS);
+      vi.mocked(getCarNumberRawFromSessionInfo).mockReturnValue(42);
+      // On screen, so the switch is still wanted when the jump lands.
+      const key = {
+        id: "k1771",
+        deviceId: "dev-1",
+        deviceType: 0,
+        isKey: () => true,
+        isDial: () => false,
+        setTitle: vi.fn(async () => {}),
+        setSettings: vi.fn(async () => {}),
+        setImage: vi.fn(async () => {}),
+      };
+      await action.onWillAppear({ action: key, payload: { settings: CHANGE_CAMERA } } as never);
+
+      const waiting = switchWaitingBehindAJump();
+      await action.onKeyDown({ action: key, payload: { settings: CHANGE_CAMERA } } as never);
+
+      vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue({ CamGroupNumber: 5 });
+      waiting.land();
+      await waiting.done;
+      await vi.waitFor(() =>
+        expect(action["logger"].debug).toHaveBeenCalledWith(
+          expect.stringContaining("Camera change skipped: telemetry names no focused car"),
+        ),
+      );
+
+      expect(waiting.waitingSend).not.toHaveBeenCalled();
+      expect(mockCamera.switchNum).not.toHaveBeenCalled();
+    });
+  });
+});
+
 // Cycle by Track Order taps iRacing's own Next Car / Previous Car bindings
 // (issue #1277) on both surfaces — the keypad's CAR AHEAD / CAR BEHIND and the
 // dial's Track Order mode — instead of computing the neighbour from the live
@@ -4842,6 +5011,95 @@ describe("Camera Controls keys on a group the session lacks (#1653)", () => {
       expect(pushedImages(action)).toBe(1);
     });
 
+    describe("the camera moving while the group list is unreadable (#1771)", () => {
+      const flush = (): Promise<unknown> => new Promise((resolve) => setTimeout(resolve, 0));
+
+      /** Moves the mocked camera to another group, keeping the car, then ticks. */
+      function moveCamera(action: CameraControls, camGroup: number | undefined): void {
+        vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue({
+          CamCarIdx: 4,
+          CamGroupNumber: camGroup,
+        });
+        subscriber?.();
+      }
+
+      function lastPushed(action: CameraControls): string {
+        return decodeURIComponent(String(vi.mocked(action["updateKeyImage"]).mock.calls.at(-1)?.[1]));
+      }
+
+      it("keeps the drawn icon across ticks while the camera stays on its group", async () => {
+        const action = await appear(current({ dynamictv: true }), CUSTOM_FILE_GROUPS); // on TV1 (5)
+        expect(lastPushed(action)).toContain("tv1-artwork");
+
+        sessionUpdate(action, []);
+        await flush();
+        moveCamera(action, 5);
+        await flush();
+
+        expect(pushedImages(action)).toBe(1);
+      });
+
+      it("shows its grid once the camera moves to another group, and keeps it while the list stays unreadable", async () => {
+        const action = await appear(current({ dynamictv: true }), CUSTOM_FILE_GROUPS);
+
+        sessionUpdate(action, []);
+        await flush();
+        moveCamera(action, 2); // Cockpit, which the unreadable list cannot name
+        await flush();
+
+        expect(pushedImages(action)).toBe(2);
+        expect(lastPushed(action)).toContain("CYCLE CAM");
+        expect(lastPushed(action)).not.toContain("tv1-artwork");
+
+        // Back on the group the icon was first drawn for: the grid stays, since
+        // the key no longer shows that icon.
+        moveCamera(action, 5);
+        await flush();
+
+        expect(pushedImages(action)).toBe(2);
+      });
+
+      it("shows its grid when telemetry stops reporting a group number", async () => {
+        const action = await appear(current({ dynamictv: true }), CUSTOM_FILE_GROUPS);
+
+        sessionUpdate(action, []);
+        await flush();
+        moveCamera(action, undefined);
+        await flush();
+
+        expect(pushedImages(action)).toBe(2);
+        expect(lastPushed(action)).toContain("CYCLE CAM");
+      });
+
+      it("draws the current group again once the list is readable", async () => {
+        const action = await appear(current({ dynamictv: true }), CUSTOM_FILE_GROUPS);
+
+        sessionUpdate(action, []);
+        await flush();
+        moveCamera(action, 2);
+        await flush();
+        expect(lastPushed(action)).toContain("CYCLE CAM");
+
+        sessionUpdate(action, CUSTOM_FILE_GROUPS);
+        await flush();
+
+        expect(pushedImages(action)).toBe(3);
+        expect(lastPushed(action)).not.toContain("CYCLE CAM");
+        expect(lastIconOptions().dimmed).toBeUndefined();
+      });
+
+      it("follows the camera to another group while the list is readable, as before", async () => {
+        const action = await appear(current({ dynamictv: true }), CUSTOM_FILE_GROUPS);
+
+        moveCamera(action, 2);
+        await flush();
+
+        expect(pushedImages(action)).toBe(2);
+        expect(lastPushed(action)).not.toContain("CYCLE CAM");
+        expect(lastPushed(action)).not.toContain("tv1-artwork");
+      });
+    });
+
     describe("losing telemetry (#1653 review)", () => {
       const flush = (): Promise<unknown> => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -4994,7 +5252,8 @@ describe("Camera Controls keys on a group the session lacks (#1653)", () => {
 
     it("logs an enabled name that matches several groups only in case, and cycles the rest", async () => {
       const subset = { static: true, Chase: true };
-      const action = await appear(current(subset), CASE_TWIN_GROUPS, {}, { CamGroupNumber: 1 });
+      // A focused car: with none the press sends nothing (#1771).
+      const action = await appear(current(subset), CASE_TWIN_GROUPS, {}, { CamCarIdx: 4, CamGroupNumber: 1 });
       vi.mocked(getCarNumberRawFromSessionInfo).mockReturnValue(42);
 
       await action.onKeyDown({ action: { id: "key-1" }, payload: { settings: current(subset) } } as never);
