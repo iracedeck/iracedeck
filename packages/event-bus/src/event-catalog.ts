@@ -1631,33 +1631,34 @@ export type SimEventMap = {
     }
   >;
   /**
-   * The player's position has settled after a pit stop in a race (issue #1756).
-   * Published once per stop the car drove into its stall, a settle time after
-   * the car rejoined the circuit at the end of the pit exit lane.
+   * The player's position has settled after a visit to pit road in a race
+   * (issue #1756): a stop, or a drive-through with no stop. Published once per
+   * visit, a settle time after the car rejoined the circuit at the end of the
+   * pit exit lane; a second entry before that continues the visit.
    * `previousPosition` is the position on the last tick on the circuit before
    * the pit lane, `position` the position now; the class fields carry class
    * position in a multi-class race. `placesLost` is the net count of cars
-   * that passed the player during the stop, car by car (cars that went from
+   * that passed the player during the visit, car by car (cars that went from
    * behind to ahead, minus cars that went from ahead to behind), in the
    * player's class in a multi-class race. It leaves out a car whose slot
    * changed hands, one ranked on only one of the two ticks, and one whose
    * place a replay wipe made unknowable, so the positions are not guaranteed
    * to differ by exactly `placesLost`. Published for a loss, a gain or no
    * change alike: the event carries facts, and whether to speak is the
-   * consumer's. Never for a drive-through, an aborted pit entry or a tow or
-   * reset to the pits, never when a full-course caution was out on a live
-   * tick of the stop (the ticks of a replay stretch are not read, so one that
-   * comes and goes inside it is not seen), never pre-green. Positions are the canonical live order; class
-   * positions come from that same order.
+   * consumer's. Never for an entry aborted before pit road or a tow to the
+   * pits from the circuit, never when a full-course caution was out on a live
+   * tick of the visit (the ticks of a replay stretch are not read, so one that
+   * comes and goes inside it is not seen), never pre-green. Positions are the
+   * canonical live order; class positions come from that same order.
    *
    * The settle time belongs to the emitting translator (iRacing's:
    * `PIT_STOP_POSITION_SETTLE_MS` in
    * `sim-events-iracing/src/diff/pit-stop-position.ts`).
    */
-  "position.pitStopSettled": SimEvent<
-    "position.pitStopSettled",
+  "position.pitVisitSettled": SimEvent<
+    "position.pitVisitSettled",
     {
-      /** Net places lost in the stop, counted car by car: negative for a net gain, 0 for none. */
+      /** Net places lost in the visit, counted car by car: negative for a net gain, 0 for none. */
       placesLost: number;
       /** Overall race position on the last tick on the circuit before the pit lane (1-based). */
       previousPosition: number;

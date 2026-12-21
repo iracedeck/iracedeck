@@ -3,7 +3,7 @@
  * seconds after the rejoin, the car-by-car count it carries, the cases that
  * close the window with no event, the stretches away from the car that keep
  * it, and the hold it hands the overtake diff. The diff is called directly,
- * with a hand-built canonical order, roster and stall visit per tick;
+ * with a hand-built canonical order and roster per tick;
  * `playerInPitLane` itself is pinned in `track-surface.test.ts` (#1926). The
  * translator-level tests are in `pit-stop-position.translator.test.ts`.
  */
@@ -24,7 +24,6 @@ import {
   PIT_STOP_POSITION_EVENTS,
   PIT_STOP_POSITION_SETTLE_MS,
 } from "./pit-stop-position.js";
-import type { StallVisit } from "./stall-visit.js";
 import { playerInPitLane } from "./track-surface.js";
 import type { PendingEvent } from "./types.js";
 
@@ -112,17 +111,8 @@ function roster(rows: Record<number, DriverRow | null> = {}): Record<string, unk
 
 const ROSTER = roster();
 
-/** The stall visit a tick at `place` reads by default: a drive-in while in the stall. */
-function visitAt(place: Place): StallVisit {
-  return { driveIn: place === "stall", departed: false };
-}
-
-const NO_DRIVE_IN: StallVisit = { driveIn: false, departed: false };
-
 type StepOptions = {
   positions?: readonly number[];
-  /** This tick's stall visit; defaults to {@link visitAt}. `null` = its step threw. */
-  visit?: StallVisit | null;
   isRaceSession?: boolean;
   /** `null` = session info could not say; defaults to `false`. */
   isMultiClass?: boolean | null;
@@ -148,7 +138,6 @@ class Race {
     const held = diffPitStopPosition(
       this.slice,
       t,
-      options.visit === undefined ? visitAt(place) : options.visit,
       options.positions ?? order(this.position),
       options.frozen ?? new Set(),
       options.sessionInfo === undefined ? this.sessionInfo : options.sessionInfo,
@@ -211,7 +200,7 @@ function driveStopToBlendLine(race: Race, rejoinAt: number): number {
   return race.holds.length - 1;
 }
 
-/** Racing at P5, then the approach lane, pit road and `stallTicks` ticks in the stall: the window open and stopped. */
+/** Racing at P5, then the approach lane, pit road and `stallTicks` ticks in the stall: the window open and on pit road. */
 function driveIntoStall(race: Race, stallTicks = 3): void {
   race.run(3, "circuit");
   race.run(2, "approach");
@@ -244,7 +233,7 @@ describe("diffPitStopPosition: an ordinary stop", () => {
     expect(race.events).toHaveLength(1);
     expect(race.events[0]!.tick).toBe(blend + SETTLE_TICKS);
     expect(race.events[0]!.event).toEqual({
-      event: "position.pitStopSettled",
+      event: "position.pitVisitSettled",
       data: { placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false },
     });
 
@@ -293,7 +282,7 @@ describe("diffPitStopPosition: an ordinary stop", () => {
     expect(race.published).toEqual([payload(9, 3)]);
   });
 
-  it("counts a stop-and-go: a stall visit it drove into", () => {
+  it("counts a stop-and-go", () => {
     const race = new Race();
 
     race.run(3, "circuit");
@@ -324,27 +313,152 @@ describe("diffPitStopPosition: an ordinary stop", () => {
   });
 });
 
-describe("diffPitStopPosition: a stop the car did not drive into", () => {
-  it.each([
-    {
-      label: "a drive-through",
-      drive: (race: Race): void => {
-        race.run(2, "approach");
-        race.run(10, "pitRoad");
-        race.run(2, "exit");
-      },
-    },
-    {
-      label: "an aborted entry",
-      drive: (race: Race): void => {
-        race.run(3, "approach");
-      },
-    },
-  ])("$label publishes nothing and lifts the hold at the blend line", ({ drive }) => {
+/** Racing at P5, then the approach lane, pit road without a stop, the exit lane and the blend line at `rejoinAt`, whose index it returns. */
+function driveThrough(race: Race, rejoinAt: number): number {
+  race.run(3, "circuit");
+  race.run(2, "approach");
+  race.run(10, "pitRoad");
+  race.run(2, "exit");
+  race.position = rejoinAt;
+  race.step("circuit");
+
+  return race.holds.length - 1;
+}
+
+describe("diffPitStopPosition: a drive-through (decision 2, 2026-12-21)", () => {
+  it("publishes P4 → P9's kind of loss like a stop, ten seconds after the blend line, and holds until then", () => {
+    // Was "a drive-through publishes nothing and lifts the hold at the blend line".
+    const race = new Race();
+    const blend = driveThrough(race, 8);
+
+    race.run(SETTLE_TICKS - 1, "circuit");
+    expect(race.events).toEqual([]);
+    race.run(5, "circuit");
+
+    expect(race.events.map((e) => e.tick)).toEqual([blend + SETTLE_TICKS]);
+    expect(race.published).toEqual([payload(8, 3)]);
+    expect(race.holds.slice(0, 3).some(Boolean)).toBe(false);
+    expect(race.holds.slice(3, blend + SETTLE_TICKS + 1).every(Boolean)).toBe(true);
+    expect(race.holds.slice(blend + SETTLE_TICKS + 1).some(Boolean)).toBe(false);
+  });
+
+  it("counts a single tick on pit road", () => {
     const race = new Race();
 
     race.run(3, "circuit");
-    drive(race);
+    race.run(2, "approach");
+    race.step("pitRoad");
+    race.run(2, "exit");
+    race.position = 6;
+    race.run(SETTLE_TICKS + 1, "circuit");
+
+    expect(race.published).toEqual([payload(6, 1)]);
+  });
+
+  it("counts one whose window opens on pit road itself, with no approach lane seen", () => {
+    const race = new Race();
+
+    race.run(3, "circuit");
+    race.step("pitRoad");
+    race.position = 6;
+    race.run(SETTLE_TICKS + 1, "circuit");
+
+    expect(race.published).toEqual([payload(6, 1)]);
+  });
+
+  it("then a stop before the reading: one event, from the first entry, ten seconds after the final rejoin", () => {
+    const race = new Race();
+
+    driveThrough(race, 7);
+    race.run(SETTLE_TICKS / 2, "circuit");
+    race.run(2, "approach");
+    race.run(2, "pitRoad");
+    race.run(6, "stall");
+    race.run(2, "pitRoad");
+    race.run(2, "exit");
+    race.position = 8;
+    race.step("circuit");
+    const finalBlend = race.holds.length - 1;
+
+    race.run(SETTLE_TICKS + 2, "circuit");
+
+    expect(race.events.map((e) => e.tick)).toEqual([finalBlend + SETTLE_TICKS]);
+    expect(race.published).toEqual([payload(8, 3)]);
+    expect(race.holds.slice(3, finalBlend + SETTLE_TICKS + 1).every(Boolean)).toBe(true);
+  });
+
+  it("then a second drive-through before the reading: one event", () => {
+    const race = new Race();
+
+    driveThrough(race, 6);
+    race.run(2, "circuit");
+    race.run(2, "approach");
+    race.run(8, "pitRoad");
+    race.run(2, "exit");
+    race.position = 8;
+    race.run(SETTLE_TICKS + 2, "circuit");
+
+    expect(race.published).toEqual([payload(8, 3)]);
+  });
+
+  it.each([
+    { label: "on pit road", before: ["pitRoad"], after: ["pitRoad", "exit"] },
+    { label: "from the approach lane to pit road", before: [], after: ["pitRoad", "exit"] },
+    { label: "from pit road to the exit lane", before: ["pitRoad"], after: ["exit"] },
+    { label: "from pit road to the circuit", before: ["pitRoad"], after: [] },
+  ] satisfies Array<{ label: string; before: Place[]; after: Place[] }>)(
+    "keeps the window through a replay glance $label, and publishes",
+    ({ before, after }) => {
+      // Was "still never counts a drive-through back from a glance on pit
+      // road: it never reaches the box".
+      const race = new Race();
+
+      race.run(3, "circuit");
+      race.run(2, "approach");
+
+      for (const place of before) race.run(2, place);
+
+      race.replayStretch();
+
+      for (const place of after) race.run(2, place);
+
+      race.position = 8;
+      race.run(SETTLE_TICKS + 1, "circuit");
+
+      expect(race.published).toEqual([payload(8, 3)]);
+    },
+  );
+
+  it("closes on a full-course caution out on any one tick of it", () => {
+    for (const at of [3, 8, 20]) {
+      const race = new Race();
+      const places: Place[] = [
+        ...Array<Place>(3).fill("circuit"),
+        ...Array<Place>(2).fill("approach"),
+        ...Array<Place>(8).fill("pitRoad"),
+        ...Array<Place>(2).fill("exit"),
+        ...Array<Place>(SETTLE_TICKS + 4).fill("circuit"),
+      ];
+
+      places.forEach((place, k) => {
+        if (k === 15) race.position = 8;
+
+        race.step(place, {}, k === at ? { SessionFlags: Flags.Caution } : {});
+      });
+
+      expect(race.events, `caution at tick ${at}`).toEqual([]);
+      expect(race.holds[at]).toBe(true);
+      expect(race.holds.slice(at + 1).some(Boolean)).toBe(false);
+    }
+  });
+});
+
+describe("diffPitStopPosition: a visit that never counts", () => {
+  it("an aborted entry, the approach lane and back, publishes nothing and lifts the hold at the blend line", () => {
+    const race = new Race();
+
+    race.run(3, "circuit");
+    race.run(3, "approach");
     race.position = 7;
     race.step("circuit");
     const blend = race.holds.length - 1;
@@ -356,13 +470,35 @@ describe("diffPitStopPosition: a stop the car did not drive into", () => {
     expect(race.holds.slice(blend + 1).some(Boolean)).toBe(false);
   });
 
+  it.each([
+    { label: "PlayerCarInPitStall and the surface", overrides: {} },
+    { label: "the surface alone", overrides: { PlayerCarInPitStall: false } },
+    { label: "the surface before OnPitRoad", overrides: { PlayerCarInPitStall: false, OnPitRoad: false } },
+  ])(
+    "closes on a car in its box straight from the circuit, a tow with no tick out of the world ($label)",
+    ({ overrides }) => {
+      const race = new Race();
+
+      race.run(3, "circuit");
+      expect(race.step("stall", {}, overrides)).toBe(true);
+      expect(race.slice.open).toBe(false);
+      race.run(5, "stall");
+      race.run(2, "pitRoad");
+      race.run(2, "exit");
+      race.position = 8;
+      race.run(SETTLE_TICKS + 1, "circuit");
+
+      expect(race.events).toEqual([]);
+      expect(race.holds.slice(4).some(Boolean)).toBe(false);
+    },
+  );
+
   it("never opens for a tow from the circuit: the tick before the pit lane is out of the world", () => {
     const race = new Race();
 
     race.run(3, "circuit");
     race.run(2, "notInWorld");
-    // Placed in the box: not a drive-in.
-    race.run(6, "stall", { visit: { driveIn: false, departed: false } });
+    race.run(6, "stall");
     race.run(2, "pitRoad");
     race.run(2, "exit");
     race.run(SETTLE_TICKS + 1, "circuit");
@@ -374,7 +510,7 @@ describe("diffPitStopPosition: a stop the car did not drive into", () => {
   it("never opens for a pit-lane start: the car was never on the racing surface", () => {
     const race = new Race();
 
-    race.run(4, "stall", { visit: { driveIn: false, departed: false } });
+    race.run(4, "stall");
     race.run(3, "pitRoad");
     race.run(2, "exit");
     race.run(SETTLE_TICKS + 1, "circuit");
@@ -445,7 +581,7 @@ describe("diffPitStopPosition: a second pit entry before the reading", () => {
     expect(race.holds.slice(3, finalBlend + SETTLE_TICKS + 1).every(Boolean)).toBe(true);
   });
 
-  it("keeps the stopped latch across a second entry that is a drive-through", () => {
+  it("keeps the window counting across a second entry that turns back in the approach lane", () => {
     const race = new Race();
 
     driveStopToBlendLine(race, 6);
@@ -466,7 +602,8 @@ describe("diffPitStopPosition: nothing on a pit-lane tick", () => {
       const race = new Race();
 
       driveStopToBlendLine(race, 7);
-      race.run(SETTLE_TICKS - 1, "circuit");
+      race.run(SETTLE_TICKS - 2, "circuit");
+      race.step(place === "stall" ? "approach" : "circuit");
       race.run(4, place);
       expect(race.events, `while in the pit lane (${place})`).toEqual([]);
 
@@ -579,40 +716,6 @@ describe("diffPitStopPosition: multi-class, classes unreadable at the reading", 
         isMultiClass: true,
       },
     ]);
-  });
-});
-
-describe("diffPitStopPosition: the stall visit", () => {
-  it("latches nothing on a tick with no stall visit and still holds", () => {
-    const race = new Race();
-
-    race.run(3, "circuit");
-    race.run(2, "pitRoad", { visit: null });
-    race.run(6, "stall", { visit: null });
-    race.run(2, "exit", { visit: null });
-    race.step("circuit");
-    const blend = race.holds.length - 1;
-
-    race.run(SETTLE_TICKS + 1, "circuit");
-
-    // Never latched, so it closes at the blend line as a drive-through does.
-    expect(race.holds.slice(3, blend + 1).every(Boolean)).toBe(true);
-    expect(race.holds.slice(blend + 1).some(Boolean)).toBe(false);
-    expect(race.events).toEqual([]);
-  });
-
-  it("latches on any one drive-in tick of the window, whatever the other ticks read", () => {
-    const race = new Race();
-
-    race.run(3, "circuit");
-    race.run(2, "pitRoad", { visit: null });
-    race.step("stall", { visit: null });
-    race.step("stall");
-    race.run(4, "stall", { visit: null });
-    race.run(2, "exit", { visit: null });
-    race.run(SETTLE_TICKS + 1, "circuit");
-
-    expect(race.published).toHaveLength(1);
   });
 });
 
@@ -752,10 +855,10 @@ describe("diffPitStopPosition: away from the car, begun in the pit lane or the s
     driveIntoStall(race);
     race.replayStretch();
 
-    // "Drive": placed in the box; the wiped stall visit reads it as no drive-in.
-    expect(race.step("stall", { visit: NO_DRIVE_IN })).toBe(true);
+    // "Drive": placed in the box.
+    expect(race.step("stall")).toBe(true);
     expect(race.slice.open).toBe(true);
-    race.run(6, "stall", { visit: NO_DRIVE_IN });
+    race.run(6, "stall");
     driveOutAndSettle(race, 8);
 
     expect(race.published).toEqual([payload(8, 3)]);
@@ -772,8 +875,8 @@ describe("diffPitStopPosition: away from the car, begun in the pit lane or the s
 
     driveIntoStall(race);
     race.replayStretch();
-    expect(race.step("stall", { visit: NO_DRIVE_IN }, overrides)).toBe(true);
-    race.run(3, "stall", { visit: NO_DRIVE_IN });
+    expect(race.step("stall", {}, overrides)).toBe(true);
+    race.run(3, "stall");
     driveOutAndSettle(race, 7);
 
     expect(race.published).toEqual([payload(7, 2)]);
@@ -785,9 +888,9 @@ describe("diffPitStopPosition: away from the car, begun in the pit lane or the s
 
     driveIntoStall(race);
     race.replayStretch();
-    expect(race.step("pitRoad", { visit: NO_DRIVE_IN }, { Speed: 0 })).toBe(true);
+    expect(race.step("pitRoad", {}, { Speed: 0 })).toBe(true);
     expect(race.slice.open).toBe(true);
-    race.run(3, "stall", { visit: NO_DRIVE_IN }, { Speed: 0 });
+    race.run(3, "stall", {}, { Speed: 0 });
     driveOutAndSettle(race, 8);
 
     expect(race.published).toEqual([payload(8, 3)]);
@@ -812,10 +915,10 @@ describe("diffPitStopPosition: away from the car, begun in the pit lane or the s
       race.run(2, "approach");
       race.replayStretch();
 
-      race.step("stall", { visit: NO_DRIVE_IN }, { Speed: speed });
+      race.step("stall", {}, { Speed: speed });
       expect(race.slice.open).toBe(true);
-      expect(race.slice.stopped).toBe(true);
-      race.run(3, "stall", { visit: NO_DRIVE_IN }, { Speed: 0 });
+      expect(race.slice.reachedPitRoad).toBe(true);
+      race.run(3, "stall", {}, { Speed: 0 });
       driveOutAndSettle(race, 8);
 
       expect(race.published).toEqual([payload(8, 3)]);
@@ -825,42 +928,23 @@ describe("diffPitStopPosition: away from the car, begun in the pit lane or the s
   it.each([
     { label: "with Speed", overrides: { Speed: 14 } },
     { label: "without Speed", overrides: {} },
-  ])(
-    "latches the stop a window back from a glance still in the pit lane drives into, though the wiped stall visit reads no drive-in ($label)",
-    ({ overrides }) => {
-      // Was "latches the stop of a window back from a glance while moving down
-      // pit road" and "continues a window whose car rolls down pit road at pit
-      // speed": the latch no longer asks for Speed.
-      const race = new Race();
-
-      race.run(3, "circuit");
-      race.run(2, "approach");
-      race.step("pitRoad");
-      race.replayStretch();
-
-      race.run(2, "pitRoad", { visit: NO_DRIVE_IN }, overrides);
-      expect(race.slice.stallAfterAway).toBe(true);
-      expect(race.slice.stopped).toBe(false);
-      race.run(4, "stall", { visit: NO_DRIVE_IN });
-      driveOutAndSettle(race, 8);
-
-      expect(race.published).toEqual([payload(8, 3)]);
-    },
-  );
-
-  it("still never counts a drive-through back from a glance on pit road: it never reaches the box", () => {
+  ])("counts a stop driven into after a glance on pit road ($label)", ({ overrides }) => {
+    // Was "latches the stop of a window back from a glance while moving down
+    // pit road" and "continues a window whose car rolls down pit road at pit
+    // speed": the latch no longer asks for Speed.
     const race = new Race();
 
     race.run(3, "circuit");
     race.run(2, "approach");
     race.step("pitRoad");
     race.replayStretch();
-    race.run(6, "pitRoad", { visit: NO_DRIVE_IN });
-    race.run(2, "exit");
-    race.position = 8;
-    race.run(SETTLE_TICKS + 1, "circuit");
 
-    expect(race.events).toEqual([]);
+    race.run(2, "pitRoad", {}, overrides);
+    expect(race.slice.reachedPitRoad).toBe(true);
+    race.run(4, "stall");
+    driveOutAndSettle(race, 8);
+
+    expect(race.published).toEqual([payload(8, 3)]);
   });
 
   it("takes the first tick back on the circuit as the rejoin edge: a glance while driving down the exit lane", () => {
@@ -882,7 +966,7 @@ describe("diffPitStopPosition: away from the car, begun in the pit lane or the s
     expect(race.published).toEqual([payload(8, 3)]);
   });
 
-  it("closes a window back on the circuit from a glance taken before the stop: no stop, no event", () => {
+  it("closes a window whose glance hid all of pit road, from the approach lane to the circuit: it reads like an aborted entry", () => {
     const race = new Race();
 
     race.run(3, "circuit");
@@ -899,18 +983,6 @@ describe("diffPitStopPosition: away from the car, begun in the pit lane or the s
     expect(race.holds.slice(blend + 1).some(Boolean)).toBe(false);
   });
 
-  it("keeps the window when the stall visit cannot be read on the first tick back either", () => {
-    // Was "abandons it when the stall visit cannot be read on that tick either".
-    const race = new Race();
-
-    driveIntoStall(race);
-    race.replayStretch();
-    race.step("stall", { visit: null });
-    driveOutAndSettle(race, 6);
-
-    expect(race.published).toEqual([payload(6, 1)]);
-  });
-
   it("continues a window whose car is moving in the pit lane", () => {
     const race = new Race();
 
@@ -925,14 +997,14 @@ describe("diffPitStopPosition: away from the car, begun in the pit lane or the s
     expect(race.published).toEqual([payload(7, 2)]);
   });
 
-  it("keeps the window through a later stall visit the drive-in latch has not caught up with", () => {
+  it("keeps the window through a later stall visit", () => {
     const race = new Race();
 
     driveIntoStall(race);
     race.step("pitRoad");
     race.replayStretch();
     race.step("pitRoad");
-    race.step("stall", { visit: NO_DRIVE_IN });
+    race.step("stall");
     race.run(2, "exit");
     race.run(SETTLE_TICKS + 1, "circuit");
 
@@ -944,7 +1016,7 @@ describe("diffPitStopPosition: away from the car, begun in the pit lane or the s
 
     race.run(3, "circuit");
     race.replayStretch();
-    race.run(3, "stall", { visit: NO_DRIVE_IN });
+    race.run(3, "stall");
     race.run(2, "pitRoad");
     race.run(2, "exit");
     race.run(SETTLE_TICKS + 1, "circuit");
@@ -962,12 +1034,12 @@ describe("diffPitStopPosition: away from the car, begun in the pit lane or the s
     const race = new Race();
 
     driveIntoStall(race);
-    race.run(10, place, { visit: NO_DRIVE_IN }, overrides);
+    race.run(10, place, {}, overrides);
     expect(race.holds.slice(-10).every(Boolean)).toBe(true);
     expect(race.slice.open).toBe(true);
     expect(race.slice.away).toBe(true);
 
-    race.run(3, "stall", { visit: NO_DRIVE_IN });
+    race.run(3, "stall");
     driveOutAndSettle(race, 8);
 
     expect(race.published).toEqual([payload(8, 3)]);
@@ -978,9 +1050,9 @@ describe("diffPitStopPosition: away from the car, begun in the pit lane or the s
 
     race.run(3, "circuit");
     race.run(2, "approach");
-    race.run(4, "notInWorld", { visit: NO_DRIVE_IN });
-    race.run(3, "stall", { visit: NO_DRIVE_IN });
-    expect(race.slice.stopped).toBe(true);
+    race.run(4, "notInWorld");
+    race.run(3, "stall");
+    expect(race.slice.reachedPitRoad).toBe(true);
     driveOutAndSettle(race, 7);
 
     expect(race.published).toEqual([payload(7, 2)]);
@@ -990,11 +1062,11 @@ describe("diffPitStopPosition: away from the car, begun in the pit lane or the s
     const race = new Race();
 
     driveIntoStall(race);
-    race.run(4, "stall", { visit: NO_DRIVE_IN }, { IsOnTrack: false });
-    race.run(2, "notInWorld", { visit: NO_DRIVE_IN }, { IsOnTrack: false });
+    race.run(4, "stall", {}, { IsOnTrack: false });
+    race.run(2, "notInWorld", {}, { IsOnTrack: false });
     race.replayStretch();
-    race.run(3, "notInWorld", { visit: NO_DRIVE_IN });
-    race.run(5, "stall", { visit: NO_DRIVE_IN });
+    race.run(3, "notInWorld");
+    race.run(5, "stall");
     driveOutAndSettle(race, 8);
 
     expect(race.published).toEqual([payload(8, 3)]);
@@ -1004,9 +1076,9 @@ describe("diffPitStopPosition: away from the car, begun in the pit lane or the s
     const race = new Race();
 
     driveIntoStall(race);
-    race.step("stall", { visit: NO_DRIVE_IN }, { IsOnTrack: false, SessionState: SessionState.GetInCar });
+    race.step("stall", {}, { IsOnTrack: false, SessionState: SessionState.GetInCar });
     expect(race.slice.open).toBe(true);
-    race.run(3, "stall", { visit: NO_DRIVE_IN });
+    race.run(3, "stall");
     driveOutAndSettle(race, 8);
 
     expect(race.published).toEqual([payload(8, 3)]);
@@ -1022,11 +1094,11 @@ describe("diffPitStopPosition: away from the car, begun in the pit lane or the s
       const place = "IsOnTrack" in away ? "stall" : "notInWorld";
 
       driveIntoStall(race);
-      race.run(2, place, { visit: NO_DRIVE_IN }, away);
-      expect(race.step(place, { visit: NO_DRIVE_IN }, { ...away, SessionFlags: Flags.CautionWaving })).toBe(true);
+      race.run(2, place, {}, away);
+      expect(race.step(place, {}, { ...away, SessionFlags: Flags.CautionWaving })).toBe(true);
       expect(race.slice.open).toBe(false);
-      race.run(3, place, { visit: NO_DRIVE_IN }, away);
-      race.run(3, "stall", { visit: NO_DRIVE_IN });
+      race.run(3, place, {}, away);
+      race.run(3, "stall");
       driveOutAndSettle(race, 8);
 
       expect(race.events).toEqual([]);
@@ -1037,8 +1109,8 @@ describe("diffPitStopPosition: away from the car, begun in the pit lane or the s
     const race = new Race();
 
     driveIntoStall(race);
-    race.run(3, "stall", { visit: NO_DRIVE_IN }, { IsOnTrack: false });
-    expect(race.step("stall", { visit: NO_DRIVE_IN }, { SessionFlags: Flags.Caution })).toBe(true);
+    race.run(3, "stall", {}, { IsOnTrack: false });
+    expect(race.step("stall", {}, { SessionFlags: Flags.Caution })).toBe(true);
     expect(race.slice.open).toBe(false);
     driveOutAndSettle(race, 8);
 
@@ -1050,9 +1122,9 @@ describe("diffPitStopPosition: away from the car, begun in the pit lane or the s
     const fiveMinutesOfTicks = (5 * 60_000) / TICK_MS;
 
     driveIntoStall(race);
-    race.run(fiveMinutesOfTicks / 2, "stall", { visit: NO_DRIVE_IN }, { IsOnTrack: false });
+    race.run(fiveMinutesOfTicks / 2, "stall", {}, { IsOnTrack: false });
     race.replayStretch(fiveMinutesOfTicks / 2);
-    race.run(20, "stall", { visit: NO_DRIVE_IN });
+    race.run(20, "stall");
     driveOutAndSettle(race, 8);
 
     expect(race.published).toEqual([payload(8, 3)]);
@@ -1068,11 +1140,11 @@ describe("diffPitStopPosition: away from the car, begun on the circuit (the rejo
 
     driveStopToBlendLine(race, 8);
     race.run(2, "circuit");
-    expect(race.step(place, { visit: NO_DRIVE_IN }, overrides)).toBe(true);
+    expect(race.step(place, {}, overrides)).toBe(true);
     const closing = race.holds.length - 1;
 
     // Towed to the box, then out again: nothing reopens or publishes.
-    race.run(3, "stall", { visit: NO_DRIVE_IN });
+    race.run(3, "stall");
     race.run(2, "exit");
     race.run(SETTLE_TICKS + 2, "circuit");
 
@@ -1094,7 +1166,6 @@ describe("diffPitStopPosition: away from the car, begun on the circuit (the rejo
     expect(race.step("circuit")).toBe(true);
     expect(race.slice.open).toBe(true);
     expect(race.slice.rejoinedAt).toBe(rejoinedAt);
-    expect(race.slice.stallAfterAway).toBe(false);
     race.run(SETTLE_TICKS, "circuit");
 
     expect(race.events.map((e) => e.tick)).toEqual([blend + SETTLE_TICKS - 4]);
@@ -1131,9 +1202,9 @@ describe("diffPitStopPosition: away from the car, begun on the circuit (the rejo
       driveStopToBlendLine(race, 8);
       race.run(2, "circuit");
       race.replayStretch(4);
-      expect(race.step(place, { visit: NO_DRIVE_IN }, overrides)).toBe(true);
+      expect(race.step(place, {}, overrides)).toBe(true);
       expect(race.slice.open).toBe(false);
-      race.run(3, "stall", { visit: NO_DRIVE_IN });
+      race.run(3, "stall");
       race.run(2, "exit");
       race.run(SETTLE_TICKS + 2, "circuit");
 
@@ -1141,13 +1212,27 @@ describe("diffPitStopPosition: away from the car, begun on the circuit (the rejo
     },
   );
 
+  it("closes when the car is in its box straight from the circuit, a tow with no tick out of the world", () => {
+    const race = new Race();
+
+    driveStopToBlendLine(race, 8);
+    race.run(2, "circuit");
+    expect(race.step("stall")).toBe(true);
+    expect(race.slice.open).toBe(false);
+    race.run(3, "stall");
+    race.run(2, "exit");
+    race.run(SETTLE_TICKS + 2, "circuit");
+
+    expect(race.events).toEqual([]);
+  });
+
   it("closes on the opening tick itself when the car is out of the world there", () => {
     const race = new Race();
 
     race.run(3, "circuit");
     expect(race.step("notInWorld", {}, { OnPitRoad: true })).toBe(true);
     expect(race.slice.open).toBe(false);
-    race.run(3, "stall", { visit: NO_DRIVE_IN });
+    race.run(3, "stall");
     race.run(2, "exit");
     race.run(SETTLE_TICKS + 2, "circuit");
 
@@ -1316,7 +1401,7 @@ describe("diffPitStopPosition: the count across a replay wipe (decision 5a)", ()
     // Car 6 (behind at entry) is held at its last known score at the wipe;
     // after it the order ranks it afresh, ahead of the player.
     race.replayStretch(20, new Set([6]));
-    race.run(3, "stall", { visit: NO_DRIVE_IN });
+    race.run(3, "stall");
     driveOutAndSettle(race, 8);
 
     expect(race.slice.open).toBe(false);
@@ -1347,9 +1432,9 @@ describe("diffPitStopPosition: the count across a replay wipe (decision 5a)", ()
 
     driveIntoStall(race);
     race.replayStretch(20, new Set(), places);
-    race.step("stall", { visit: NO_DRIVE_IN }, { CarIdxTrackSurface: surfaces });
+    race.step("stall", {}, { CarIdxTrackSurface: surfaces });
     expect(race.slice.excludedCars).toEqual([6]);
-    race.run(3, "stall", { visit: NO_DRIVE_IN });
+    race.run(3, "stall");
     driveOutAndSettle(race, 8);
 
     expect(race.published).toEqual([payload(8, 2)]);
@@ -1375,9 +1460,9 @@ describe("diffPitStopPosition: the count across a replay wipe (decision 5a)", ()
 
     driveIntoStall(race);
     race.replayStretch(20, new Set(), places);
-    race.step("stall", { visit: NO_DRIVE_IN }, { CarIdxTrackSurface: surfaces });
+    race.step("stall", {}, { CarIdxTrackSurface: surfaces });
     expect(race.slice.excludedCars).toEqual([]);
-    race.run(3, "stall", { visit: NO_DRIVE_IN });
+    race.run(3, "stall");
     driveOutAndSettle(race, 8);
 
     expect(race.published).toEqual([payload(8, 3)]);
@@ -1396,7 +1481,7 @@ describe("diffPitStopPosition: the count across a replay wipe (decision 5a)", ()
     race.now += 20 * TICK_MS;
     // A far-edge tracker that claims car 6 was on the circuit: never read.
     race.slice = keepPitStopPositionAcrossReplay(race.slice, new Set(), tracker(ALL_ON_CIRCUIT));
-    race.step("stall", { visit: NO_DRIVE_IN }, { CarIdxTrackSurface: surfaces });
+    race.step("stall", {}, { CarIdxTrackSurface: surfaces });
 
     expect(race.slice.excludedCars).toEqual([]);
   });
@@ -1407,7 +1492,7 @@ describe("diffPitStopPosition: the count across a replay wipe (decision 5a)", ()
     driveIntoStall(race);
     race.replayStretch();
     expect(race.slice.entryPlacesBeforeReplay).not.toBeNull();
-    race.step("stall", { visit: NO_DRIVE_IN });
+    race.step("stall");
 
     expect(race.slice.entryPlacesBeforeReplay).toBeNull();
     expect(race.slice.open).toBe(true);
@@ -1423,10 +1508,10 @@ describe("diffPitStopPosition: the count across a replay wipe (decision 5a)", ()
 
     driveIntoStall(race);
     race.replayStretch(20, new Set(), inPitLane);
-    race.run(3, "stall", { visit: NO_DRIVE_IN });
+    race.run(3, "stall");
     expect(race.slice.excludedCars).toEqual([]);
     race.replayStretch(20, new Set(), ALL_ON_CIRCUIT);
-    race.step("stall", { visit: NO_DRIVE_IN }, { CarIdxTrackSurface: stall });
+    race.step("stall", {}, { CarIdxTrackSurface: stall });
 
     expect(race.slice.excludedCars).toEqual([6]);
   });
@@ -1436,9 +1521,9 @@ describe("diffPitStopPosition: the count across a replay wipe (decision 5a)", ()
 
     driveIntoStall(race);
     race.replayStretch();
-    race.step("stall", { visit: NO_DRIVE_IN, frozen: new Set([7]) });
+    race.step("stall", { frozen: new Set([7]) });
     expect(race.slice.excludedCars).toEqual([7]);
-    race.run(3, "stall", { visit: NO_DRIVE_IN });
+    race.run(3, "stall");
     driveOutAndSettle(race, 8);
 
     expect(race.published).toEqual([payload(8, 2)]);
@@ -1452,8 +1537,8 @@ describe("diffPitStopPosition: the count across a replay wipe (decision 5a)", ()
 
     driveIntoStall(race);
     race.replayStretch();
-    race.step("stall", { visit: NO_DRIVE_IN });
-    race.step("stall", { visit: NO_DRIVE_IN }, { CarIdxTrackSurface: surfaces });
+    race.step("stall");
+    race.step("stall", {}, { CarIdxTrackSurface: surfaces });
     driveOutAndSettle(race, 8);
 
     expect(race.slice.excludedCars).toEqual([]);
@@ -1480,7 +1565,7 @@ describe("keepPitStopPositionAcrossReplay", () => {
     lastRacingOrder: order(8),
     entryPosition: 5,
     entryCars: [{ carIdx: 6, ahead: false, teamId: 0, userId: 106, carNumberRaw: 6 }],
-    stopped: true,
+    reachedPitRoad: true,
     rejoinedAt: 123,
     lastPlace: "stall",
   };
@@ -1579,12 +1664,11 @@ describe("resetPitStopPositionForReplay", () => {
       entryCars: [{ carIdx: 3, ahead: true, teamId: 7, userId: null, carNumberRaw: 33 }],
       excludedCars: [1],
       entryPlacesBeforeReplay: ["pitLane"],
-      stopped: true,
+      reachedPitRoad: true,
       rejoinedAt: 123,
       lastPlace: "pitLane",
       away: false,
       firstTickAfterReplay: false,
-      stallAfterAway: true,
     };
 
     expect(resetPitStopPositionForReplay(slice)).toEqual({
@@ -1603,6 +1687,6 @@ describe("resetPitStopPositionForReplay", () => {
 
 describe("PIT_STOP_POSITION_EVENTS", () => {
   it("declares the one event the diff emits", () => {
-    expect(PIT_STOP_POSITION_EVENTS).toEqual(["position.pitStopSettled"]);
+    expect(PIT_STOP_POSITION_EVENTS).toEqual(["position.pitVisitSettled"]);
   });
 });

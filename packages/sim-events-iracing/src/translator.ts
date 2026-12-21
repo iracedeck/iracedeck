@@ -134,7 +134,7 @@ import { stepReplayProgress } from "./diff/replay-progress.js";
 import { diffRollingStart } from "./diff/rolling-start.js";
 import { diffSectorStart } from "./diff/sector-start.js";
 import { diffSectorTimes } from "./diff/sector-times.js";
-import { type StallVisit, updateStallVisit } from "./diff/stall-visit.js";
+import { updateStallVisit } from "./diff/stall-visit.js";
 import { stepStartGrid } from "./diff/start-grid.js";
 import { diffStartCountdown, diffStartLights } from "./diff/start-lights.js";
 import { diffStartSettled } from "./diff/start-settled.js";
@@ -3334,8 +3334,8 @@ function wipeStateForReplay(self: TranslatorInstance): void {
     sectorTimes: resetSectorTimesForReplay(self.state.sectorTimes),
     // The player's pit-stop window (issue #1756): a stop keeps its window
     // while the driver is away from the car, in the garage or watching a
-    // replay through a long repair, so its entry, its `stopped` latch and its
-    // rejoin edge survive the stretch, the #771 precedent for a pending
+    // replay through a long repair, so its entry, its `reachedPitRoad` latch
+    // and its rejoin edge survive the stretch, the #771 precedent for a pending
     // one-shot; which part, and why, is `resetPitStopPositionForReplay`'s. The
     // wipe below recreates the order's memory of the cars it holds at their
     // last known score, so an open window first leaves those cars out of its
@@ -4177,7 +4177,6 @@ function handleLiveSteps(
       isMultiClass,
       trackLengthMeters,
       trackSectors,
-      stallVisit: stallVisit.ok ? stallVisit.value : null,
     });
   }
 
@@ -4432,8 +4431,6 @@ type OrderStepValues = {
   trackLengthMeters: number | null;
   /** The track's sector starts this tick (`resolveTrackSectorsCached`); `null` = none. */
   trackSectors: readonly number[] | null;
-  /** This tick's stall visit (`updateStallVisit`), read by the pit-stop position diff; `null` when that value threw. */
-  stallVisit: StallVisit | null;
 };
 
 /**
@@ -4460,7 +4457,6 @@ function handleOrderSteps(
     isMultiClass,
     trackLengthMeters,
     trackSectors,
-    stallVisit,
   } = values;
 
   // The full-course caution sequence (issue #1127). MUST run AFTER
@@ -4641,14 +4637,14 @@ function handleOrderSteps(
     stepStartGrid(self.state.startGrid, telemetry, canonicalPositions, orderSource, paceCarIdx),
   );
 
-  // The player's pit stop (issue #1756): the stop window opens on the
-  // pit-lane entry, latches a stall visit the car drove into, and reads the
-  // canonical order ten seconds after the rejoin for `position.pitStopSettled`,
+  // The player's pit visit (issue #1756): the stop window opens on the
+  // pit-lane entry, counts once the car reaches pit road, and reads the
+  // canonical order ten seconds after the rejoin for `position.pitVisitSettled`,
   // counting the places car by car: session info names each car, and the
   // order's frozen set marks the cars a replay wipe leaves it unable to place.
   // Its return is the hold `diffOvertakes` takes below, a same-tick flag one
   // step hands another (#1559): while the window is open every place that
-  // changes hands is the stop's, never an overtake. A throw leaves it `false`,
+  // changes hands is the visit's, never an overtake. A throw leaves it `false`,
   // the behaviour before #1756 (the overtake diff seeds at the `OnPitRoad`
   // falling edge). It runs after `diffPitLane`, whose `pitLane.entered` ends
   // the stop's line (`endsOn`); that order is safe only because the diff never
@@ -4661,7 +4657,6 @@ function handleOrderSteps(
     heldForPitStop = diffPitStopPosition(
       self.state.pitStopPosition,
       telemetry,
-      stallVisit,
       canonicalPositions,
       self.state.positionFrozen,
       sessionInfo,

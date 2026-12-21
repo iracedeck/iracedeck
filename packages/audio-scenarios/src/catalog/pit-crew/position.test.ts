@@ -1338,7 +1338,7 @@ describe("registerPositionVocabulary (issue #1065)", () => {
     expect(positionVars.find((v) => v.name === "position.number")?.description).toContain("position-number");
     expect(cases.filter((c) => c.name.startsWith("position."))).toEqual([
       {
-        name: "position.pitStopLoss",
+        name: "position.pitVisitLoss",
         description: expect.stringContaining("pit stop"),
         keys: PIT_STOP_LOSS_KEYS,
       },
@@ -1434,11 +1434,11 @@ describe("the bundled script's position entry (issue #1065)", () => {
     expect(refs.includes).toEqual([]);
     expect(refs.frames).toEqual([]);
     expect([...refs.cases].sort((a, b) => a.name.localeCompare(b.name))).toEqual([
-      { name: "position.pitStopLoss", keys: ["one", "several"] },
+      { name: "position.pitVisitLoss", keys: ["one", "several"] },
       { name: "position.readoutShape", keys: ["invalid-lap", "pole", "standard"] },
     ]);
 
-    for (const name of ["position.readoutShape", "position.pitStopLoss"]) {
+    for (const name of ["position.readoutShape", "position.pitVisitLoss"]) {
       const declared = vocabulary.cases.find((v) => v.name === name);
       const used = refs.cases.find((c) => c.name === name);
 

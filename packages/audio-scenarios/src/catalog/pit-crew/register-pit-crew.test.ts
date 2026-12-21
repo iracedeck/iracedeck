@@ -3068,11 +3068,11 @@ describe("the position readouts read the registration's live telemetry (issue #1
     function stashedFire(): ScenarioContext {
       const data = { placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false };
       const event = {
-        event: "position.pitStopSettled",
+        event: "position.pitVisitSettled",
         timestamp: 0,
         telemetry: {},
         data,
-      } as SimEventOf<"position.pitStopSettled">;
+      } as SimEventOf<"position.pitVisitSettled">;
       const ctx: ScenarioContext = { event, telemetry: event.telemetry, data: event.data, now: Date.now(), vars: {} };
 
       stashSpokenPosition(ctx, 8);

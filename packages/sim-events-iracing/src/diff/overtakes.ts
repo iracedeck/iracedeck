@@ -17,7 +17,7 @@
  *      against cars completing laps at racing speed — gate everything. The
  *      player's own pit stop extends this (issue #1756): while
  *      `heldForPitStop` is true, from the pit-lane entry to ten seconds after
- *      the rejoin, the same path runs, since `position.pitStopSettled` carries
+ *      the rejoin, the same path runs, since `position.pitVisitSettled` carries
  *      every place that changed hands in the stop.
  *   2b. **Not pre-green (issue #647).** Grid / warmup / parade-lap shuffling
  *      isn't a caution, so it leaked phantom "Nice pass" / "we lost a

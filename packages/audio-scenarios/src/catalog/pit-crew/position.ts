@@ -328,7 +328,7 @@ function snapshotOf(ctx: ScenarioContext, getSnapshot: LapCompletedSnapshotResol
 /**
  * Register the vocabulary the position scripts reference (issue #1065): the
  * readout-shape case and the three vars of the position change, and the
- * `position.pitStopLoss` case of the pit-stop line (issue #1756). Must run
+ * `position.pitVisitLoss` case of the pit-stop line (issue #1756). Must run
  * before {@link buildPositionContract} and
  * {@link buildPositionPitStopLostContract} are registered so the first
  * `setScripts` compile sees them. Every resolver reads the fire's own payload
@@ -422,9 +422,9 @@ export function registerPositionVocabulary(
   );
 
   // How many places the player's own pit stop cost (issue #1756), from the
-  // fire's own `position.pitStopSettled` payload; `null` for any other fire.
+  // fire's own `position.pitVisitSettled` payload; `null` for any other fire.
   engine.defineCase(
-    "position.pitStopLoss",
+    "position.pitVisitLoss",
     resolvePitStopLoss,
     PIT_STOP_LOSS_KEYS,
     "How many places the driver's own pit stop cost, from the position just before the pit lane to the position once the order settled after the car is back on the track, in class positions in a multi-class race. Resolves only for the pit-stop callout; the case says nothing for a stop that lost no places.",
@@ -623,9 +623,9 @@ export function buildPositionContract(
 
 // ─── Places lost in the player's own pit stop (issue #1756) ───────────────
 //
-// The translator publishes `position.pitStopSettled` once per stop the car
-// drove into its stall, about ten seconds after the car rejoined the circuit
-// at the blend line, with the positions before the pit lane and now and the
+// The translator publishes `position.pitVisitSettled` once per visit to pit
+// road, a stop or a drive-through, about ten seconds after the car rejoined the
+// circuit at the blend line, with the positions before the pit lane and now and the
 // places lost, counted car by car, for a loss, a gain or no change alike
 // (spec 2026-11-22, decisions 5a and 7). This line
 // speaks the loss only: "We lost positions during the pit. We're currently
@@ -633,11 +633,12 @@ export function buildPositionContract(
 // no other line describes a place that changed hands in it (decision 6), and
 // that hold is the translator's — switching this line off leaves it in force.
 
-/** A `position.pitStopSettled` payload. */
-type PitStopSettled = SimEventOf<"position.pitStopSettled">["data"];
+/** A `position.pitVisitSettled` payload. */
+type PitStopSettled = SimEventOf<"position.pitVisitSettled">["data"];
 
 /**
- * The places the stop cost: the payload's `placesLost`, the translator's
+ * The places the visit cost, a stop or a drive-through: the payload's
+ * `placesLost`, the translator's
  * car-by-car count (decision 5a), already in the player's class in a
  * multi-class race. Never the difference of the two positions, which a car
  * that joined, left or was left out moves without counting. Positive for a
@@ -655,33 +656,33 @@ export function placesLostInPitStop(data: PitStopSettled): number | null {
   return typeof data.placesLost === "number" && Number.isInteger(data.placesLost) ? data.placesLost : null;
 }
 
-/** The keys of the `position.pitStopLoss` case. */
+/** The keys of the `position.pitVisitLoss` case. */
 export type PitStopLossKey = "one" | "several";
 
 /**
- * The declared key set of `position.pitStopLoss`, each with the description
+ * The declared key set of `position.pitVisitLoss`, each with the description
  * the generated reference (#1066) shows a pack author.
  *
  * @internal Exported for testing — the test checks the resolver returns
  * nothing outside this set.
  */
 export const PIT_STOP_LOSS_KEYS: Readonly<Record<PitStopLossKey, string>> = {
-  one: "The stop cost one place.",
-  several: "The stop cost two or more places.",
+  one: "The visit cost one place.",
+  several: "The visit cost two or more places.",
 };
 
 /**
- * How many places the fire's own stop cost, as a `position.pitStopLoss` key:
- * `"one"` or `"several"` for a `position.pitStopSettled` fire that lost
+ * How many places the fire's own visit cost, as a `position.pitVisitLoss` key:
+ * `"one"` or `"several"` for a `position.pitVisitSettled` fire that lost
  * places, `null` for every other fire — another event, an imperative
- * `fire(id)`, a stop that lost nothing or gained, or one whose positions are
+ * `fire(id)`, a visit that lost nothing or gained, or one whose positions are
  * unknown. Read from the fire's own payload, the one the `where:` decided on,
- * so a fire that waited in the queue says what its stop cost.
+ * so a fire that waited in the queue says what its visit cost.
  *
  * @internal Exported for testing.
  */
 export function resolvePitStopLoss(ctx: Pick<ScenarioContext, "event" | "data">): PitStopLossKey | null {
-  if (ctx.event?.event !== "position.pitStopSettled") return null;
+  if (ctx.event?.event !== "position.pitVisitSettled") return null;
 
   const lost = placesLostInPitStop(ctx.data as PitStopSettled);
 
@@ -708,8 +709,9 @@ export const POSITION_PIT_STOP_LOST_ID = "pit-crew.position-pit-stop-lost";
 /**
  * Build the places-lost-in-a-pit-stop line (issue #1756, spec decision 8).
  *
- * **Trigger.** `position.pitStopSettled`, admitted when the stop lost at
- * least one place by the payload's car-by-car count ({@link placesLostInPitStop}),
+ * **Trigger.** `position.pitVisitSettled`, a stop or a drive-through alike
+ * (Niklas, 2026-12-21), admitted when it lost at least one place by the
+ * payload's car-by-car count ({@link placesLostInPitStop}),
  * the race is not finished for the player, the player is in the car and off
  * pit road (#1722), and no full-course caution is out. A gain or no change is
  * silent: the event carries facts, this line is the one policy on them.
@@ -747,11 +749,11 @@ export function buildPositionPitStopLostContract(deps: PositionPitStopLostDeps =
   return {
     id: POSITION_PIT_STOP_LOST_ID,
     description:
-      "About ten seconds after you are back on the track from a race pit stop you drove into, when the stop cost you places; never for a drive-through, a tow or a stop under a full-course caution.",
+      "About ten seconds after you are back on the track from pit road in a race, when the visit cost you places, whether you stopped in your box or drove through; never for a tow to the pits or a visit under a full-course caution.",
     when: {
-      event: "position.pitStopSettled",
+      event: "position.pitVisitSettled",
       where: (ev) => {
-        if (ev.event !== "position.pitStopSettled") return false;
+        if (ev.event !== "position.pitVisitSettled") return false;
 
         const lost = placesLostInPitStop(ev.data as PitStopSettled);
 
@@ -764,7 +766,7 @@ export function buildPositionPitStopLostContract(deps: PositionPitStopLostDeps =
         // On pit road or out of the car (issue #1722): the gate asks again.
         if (playerOnPitRoadOrOutOfCar(getLatestTelemetry(), getPlayerInPitLane())) return false;
 
-        // The translator suppresses a stop under caution; this is the live
+        // The translator suppresses a visit under caution; this is the live
         // check for a caution thrown after the reading.
         return !getUnderFullCourseCaution();
       },

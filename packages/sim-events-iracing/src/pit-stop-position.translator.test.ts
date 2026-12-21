@@ -1,9 +1,10 @@
 /**
  * The player's pit stop through the real tick (issue #1756): the canonical
- * order, the stall visit, the roster and the replay wipe as `handleTick` wires
- * them. An ordinary stop P5 → P8 publishes `position.pitStopSettled` once, ten
+ * order, the roster and the replay wipe as `handleTick` wires
+ * them. An ordinary stop P5 → P8 publishes `position.pitVisitSettled` once, ten
  * seconds after the blend-line tick, with no overtake line for the cars that
- * passed in the stop, the merge included. A stop keeps its window while the
+ * passed in the stop, the merge included, and a drive-through does the same. A
+ * stop keeps its window while the
  * driver is away from the car, through the garage, a replay and "Drive"
  * (Niklas's ruling of 2026-12-20), and through a glance from the rejoin tail,
  * and counts its places car by car, leaving out the cars a replay wipe makes
@@ -213,7 +214,7 @@ class Field {
 }
 
 /** The single-class payload of a stop from P5 to `position` that lost `placesLost`, class positions included. */
-function settledData(placesLost: number, position: number): SimEventOf<"position.pitStopSettled">["data"] {
+function settledData(placesLost: number, position: number): SimEventOf<"position.pitVisitSettled">["data"] {
   return {
     placesLost,
     previousPosition: 5,
@@ -236,8 +237,8 @@ function slice(): PitStopPositionState {
   return translatorState().pitStopPosition;
 }
 
-describe("position.pitStopSettled through handleTick (issue #1756)", () => {
-  let settled: Array<{ tick: number; data: SimEventOf<"position.pitStopSettled">["data"] }>;
+describe("position.pitVisitSettled through handleTick (issue #1756)", () => {
+  let settled: Array<{ tick: number; data: SimEventOf<"position.pitVisitSettled">["data"] }>;
   let overtakes: string[];
   let field: Field;
   let sessionInfo: Record<string, unknown>;
@@ -256,7 +257,7 @@ describe("position.pitStopSettled through handleTick (issue #1756)", () => {
     field = new Field(controller);
     settled = [];
     overtakes = [];
-    bus.subscribe("position.pitStopSettled", (ev) => settled.push({ tick: field.tickIndex - 1, data: ev.data }));
+    bus.subscribe("position.pitVisitSettled", (ev) => settled.push({ tick: field.tickIndex - 1, data: ev.data }));
     bus.subscribe("overtake.completed", (ev) => overtakes.push(ev.event));
     bus.subscribe("overtake.lost", (ev) => overtakes.push(ev.event));
   });
@@ -286,7 +287,7 @@ describe("position.pitStopSettled through handleTick (issue #1756)", () => {
   it("publishes P5 → P8 once, ten seconds after the blend-line tick, with no overtake line for the stop", () => {
     driveIntoStall();
     expect(slice().open).toBe(true);
-    expect(slice().stopped).toBe(true);
+    expect(slice().reachedPitRoad).toBe(true);
 
     const blend = driveOutToBlendLine();
 
@@ -300,12 +301,43 @@ describe("position.pitStopSettled through handleTick (issue #1756)", () => {
     expect(slice().open).toBe(false);
   });
 
+  /** Racing at P5, then down pit road without stopping; returns the blend-line tick. Cars 5 and 6 pass on pit road, car 7 in the exit lane. */
+  function driveThroughToBlendLine(duringPitRoad: () => void = () => undefined): number {
+    field.run(4, "circuit");
+    field.run(2, "approach");
+    field.run(20, "pitRoad");
+    duringPitRoad();
+    field.run(20, "pitRoad");
+    field.run(15, "exit");
+
+    return field.tick("circuit");
+  }
+
+  it("publishes a drive-through P5 → P8 once, ten seconds after the blend-line tick, with no overtake line for its places", () => {
+    const blend = driveThroughToBlendLine();
+
+    expect(slice().open).toBe(true);
+    field.run(SETTLE_TICKS + 30, "circuit");
+
+    expect(settled).toEqual([{ tick: blend + SETTLE_TICKS, data: settledData(3, 8) }]);
+    expect(overtakes).toEqual([]);
+    expect(slice().open).toBe(false);
+  });
+
+  it("publishes a drive-through watched through a replay glance on pit road, with no overtake line for its places", () => {
+    driveThroughToBlendLine(() => field.replayStretch(4, "pitRoad"));
+    field.run(SETTLE_TICKS + 30, "circuit");
+
+    expect(settled.map((s) => s.data)).toEqual([settledData(3, 8)]);
+    expect(overtakes).toEqual([]);
+  });
+
   it("Niklas's stop: out of the car in the box, a long replay through the repair with a held car in the order, Drive, rejoin — publishes, counting car by car", () => {
     // Was "abandons the window when the first live tick after a replay stretch
     // finds the car placed in its box" and "closes the window with no event
     // when a replay stretch comes while the order holds a disconnected car".
     driveIntoStall(10);
-    expect(slice().stopped).toBe(true);
+    expect(slice().reachedPitRoad).toBe(true);
 
     // Escape held in the box: live ticks out of the car, then out of the world.
     field.outOfCar(6, "stall");

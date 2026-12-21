@@ -529,8 +529,12 @@ export type PitStopPositionState = {
    * tick the diff runs on; `null` while none is pending and while closed.
    */
   entryPlacesBeforeReplay: readonly (CarPitPlace | null)[] | null;
-  /** Whether the open window saw a stall visit the car drove into (`StallVisit.driveIn`); `false` while closed. */
-  stopped: boolean;
+  /**
+   * Whether the open window saw the car on pit road (`OnPitRoad`) or in its
+   * stall, in the car and in the world: a stop or a drive-through, which count
+   * alike (decision 2). `false` while closed.
+   */
+  reachedPitRoad: boolean;
   /** Tick clock (`now`, ms) of the open window's rejoin edge, the blend line; `null` before it and after a second pit entry. */
   rejoinedAt: number | null;
   /**
@@ -555,14 +559,6 @@ export type PitStopPositionState = {
    * the car is then (decision 4).
    */
   firstTickAfterReplay: boolean;
-  /**
-   * The open window came back from a stretch away from the car, begun in the
-   * pit lane, before it had stopped. The stall visit cannot read the stop
-   * that follows as a drive-in (a replay wipe recreates its latch, and a car
-   * placed in its box is no drive-in), so this window latches `stopped` on
-   * `PlayerCarInPitStall` instead. `false` while closed.
-   */
-  stallAfterAway: boolean;
 };
 
 /** No window open and no position recorded (issue #1756): the initial state. */
@@ -578,20 +574,19 @@ export function createPitStopPositionState(): PitStopPositionState {
     entryCars: [],
     excludedCars: [],
     entryPlacesBeforeReplay: null,
-    stopped: false,
+    reachedPitRoad: false,
     rejoinedAt: null,
     lastPlace: "circuit",
     away: false,
     firstTickAfterReplay: false,
-    stallAfterAway: false,
   };
 }
 
 /**
  * What the pit-stop position slice keeps across the replay wipe (issue
- * #1756): every field, the open window with its entry cars, `stopped` latch,
- * rejoin edge and last place included (decision 5, the #771 precedent for a
- * pending one-shot), with these changes:
+ * #1756): every field, the open window with its entry cars, `reachedPitRoad`
+ * latch, rejoin edge and last place included (decision 5, the #771 precedent
+ * for a pending one-shot), with these changes:
  *
  * - {@link PitStopPositionState.firstTickAfterReplay} is set, so the first
  *   live tick back leaves out the cars the window can no longer place;

@@ -1,11 +1,12 @@
 /**
- * The player's position once it has settled after a pit stop in a race
- * (issue #1756): `position.pitStopSettled`, published once per stop the car
- * drove into its stall, {@link PIT_STOP_POSITION_SETTLE_MS} after it rejoined
- * the circuit, with the positions before the pit lane and now and the places
- * lost, counted car by car. And the hold: from the pit-lane entry to that
- * reading, the stop owns every position change, so the overtake diff is held
- * (decision 6). The decision record is
+ * The player's position once it has settled after a visit to pit road in a
+ * race (issue #1756): `position.pitVisitSettled`, published once per visit, a
+ * stop or a drive-through, {@link PIT_STOP_POSITION_SETTLE_MS} after the car
+ * rejoined the circuit, with the positions before the pit lane and now and the
+ * places lost, counted car by car. And the hold: from the pit-lane entry to
+ * that reading, the visit owns every position change, so the overtake diff is
+ * held (decision 6). The names here say "stop" for either kind of visit. The
+ * decision record is
  * `docs/superpowers/specs/2026-11-22-issue-1756-pit-stop-losses.md`.
  *
  * **The stop window.** One window at a time, in the `pitStopPosition` slice
@@ -26,6 +27,9 @@
  *   copied then, so a place lost braking down the approach lane counts as the
  *   stop's. A tow (`OnTrack → NotInWorld → InPitStall`) and a pit-lane start
  *   never open one: the tick before the pit lane is not on the racing surface.
+ *   A car that goes from the racing surface to its box in one tick was placed
+ *   there too, as `updateStallVisit` reads it: the window closes on that same
+ *   tick (`towed`).
  * - **The entry cars** (decision 5a) are resolved when it opens, from the last
  *   racing tick's order: every car it ranked but the player's, with the side
  *   of the player it was on and its session-info identity (`DriverInfo
@@ -33,18 +37,17 @@
  *   The pace car, spectators and a slot the roster cannot name are left out.
  *   This is the one walk of the field per window on the way in; the racing
  *   ticks before it only keep a reference.
- * - **`stopped`** latches on any tick of the window whose stall visit is a
- *   drive-in (`StallVisit.driveIn`, `diff/stall-visit.ts`, decision 2). With no
- *   stall visit that tick (`null`: its step threw) nothing is latched, and the
- *   window still holds.
+ * - **`reachedPitRoad`** latches on any tick of the window, in the car and in
+ *   the world, with `OnPitRoad` true or the car in its stall (decision 2). A
+ *   stop and a drive-through both latch it, and whether the car stopped decides
+ *   nothing.
  * - **The rejoin edge** is the first tick of the window back on the racing
  *   surface (decision 3): the blend line, where the exit lane meets the
  *   circuit, read from the player's own surface, which reads `AproachingPits`
- *   through the exit lane. A car on the racing surface is out of its stall, so
- *   the edge is always after the stall departure, and it needs no departure
- *   edge (`diffPitLane` publishes none when the car leaves its box and pit road
- *   on one tick). A window that has not stopped (a drive-through, an aborted
- *   entry) closes there with no event.
+ *   through the exit lane. It needs no stall departure: a drive-through has
+ *   none, and `diffPitLane` publishes none when the car leaves its box and pit
+ *   road on one tick. A window that never reached pit road (an entry aborted
+ *   in the approach lane) closes there with no event (`not-on-pit-road`).
  * - **The reading** is taken on the first tick at least
  *   {@link PIT_STOP_POSITION_SETTLE_MS} after the rejoin edge, on the tick
  *   clock `now` (decision 4), and publishes for a loss, a gain and no change
@@ -59,8 +62,8 @@
  *   (below). So the two positions need not differ by exactly `placesLost`: a
  *   car that joins, leaves or is left out moves them without counting.
  * - **A second pit entry** before the reading continues the window: it keeps
- *   the entry position, the entry cars and `stopped`, and its rejoin edge is
- *   cleared, so one reading covers the whole visit, ten seconds after the
+ *   the entry position, the entry cars and `reachedPitRoad`, and its rejoin
+ *   edge is cleared, so one reading covers the whole visit, ten seconds after the
  *   final rejoin.
  *
  * **Away from the car** (decision 4). On every live tick with the player in
@@ -77,15 +80,14 @@
  *   and "Drive" all keep it. On the first live tick back in the car and in the
  *   world it goes on from where the car is then: in the stall or the pit lane
  *   it waits for the rejoin, on the circuit that tick is the rejoin edge (a
- *   glance while driving down the exit lane). A stretch begun before the stop
- *   marks the window (`stallAfterAway`), which then latches `stopped` on
- *   `PlayerCarInPitStall`: the stall visit cannot read that stop as a
- *   drive-in, since a replay wipe recreates its latch and a car placed in its
- *   box is no drive-in, but the car is served from its box all the same.
+ *   glance while driving down the exit lane). A stretch that hides all of pit
+ *   road, from the approach lane to the circuit, reads like an aborted entry
+ *   and closes the window there: a place can be missed, never invented.
  * - **The circuit: the rejoin tail.** The window opens in the pit lane, so
  *   only the rejoin tail leaves from the circuit. Live ticks away from the car
  *   there are a tow or a reset: the first of them closes the window with no
- *   event (`towed`). A replay stretch is judged on the first live tick after
+ *   event (`towed`), as does a tick in the box straight from the circuit. A
+ *   replay stretch is judged on the first live tick after
  *   it, by where the car is then. Back in the car on the circuit, it was a
  *   glance: the window goes on with its rejoin edge, so the reading is taken
  *   on time, on that very tick when it fell due during the stretch. In the box
@@ -136,7 +138,8 @@
  * multi-class race.
  *
  * **The hold** is the return value: true from the opening tick to the closing
- * tick, both included, for every window, stopped or not. While it is true the
+ * tick, both included, for every window, whether or not it reached pit road.
+ * While it is true the
  * overtake diff resets and returns as it does on pit road, so it seeds again,
  * silently, on the first tick after the window closes.
  *
@@ -166,7 +169,6 @@ import {
   resetPitStopPositionForReplay,
 } from "../state.js";
 import type { CarPitPlace } from "./car-pit-place.js";
-import type { StallVisit } from "./stall-visit.js";
 import { classScreenMiss, playerLiveStanding } from "./standings.js";
 import { isRacingSurface, playerInPitLane } from "./track-surface.js";
 import type { EmitFn } from "./types.js";
@@ -179,10 +181,10 @@ import type { EmitFn } from "./types.js";
 export const PIT_STOP_POSITION_SETTLE_MS = 10_000;
 
 /** The events {@link diffPitStopPosition} emits (issue #1499): its emitter's type, and its row in `TICK_ORDER`. */
-export const PIT_STOP_POSITION_EVENTS = ["position.pitStopSettled"] as const satisfies readonly SimEventName[];
+export const PIT_STOP_POSITION_EVENTS = ["position.pitVisitSettled"] as const satisfies readonly SimEventName[];
 
 /** Why a window closed without publishing; logged at debug. */
-type CloseReason = "not-race" | "pre-green" | "towed" | "caution" | "not-stopped" | "unranked";
+type CloseReason = "not-race" | "pre-green" | "towed" | "caution" | "not-on-pit-road" | "unranked";
 
 /** A car's identity in its slot (decision 5a), as {@link PitStopEntryCar} carries it. */
 type CarIdentity = Pick<PitStopEntryCar, "teamId" | "userId" | "carNumberRaw">;
@@ -374,12 +376,11 @@ function placeOf(telemetry: TelemetryData): PitStopPlace {
 }
 
 /**
- * Advance the stop window one tick, publish `position.pitStopSettled` when a
- * stop's position has settled, and answer whether the window holds the
+ * Advance the stop window one tick, publish `position.pitVisitSettled` when a
+ * visit's position has settled, and answer whether the window holds the
  * overtake diff this tick (see the module header).
  *
  * @param slice - The `pitStopPosition` slice, this diff's own
- * @param stallVisit - This tick's stall visit (`updateStallVisit`, `diff/stall-visit.ts`), `null` when that step threw: nothing is latched then
  * @param canonicalPositions - This tick's canonical order (`race-positions.md`), 1-based ranks by carIdx; kept by reference on a racing tick, never written
  * @param positionFrozen - The cars the canonical order holds at their last known score this tick (`updatePositionTracking`), read on the first live tick after a replay stretch
  * @param sessionInfo - The session info, whose `DriverInfo.Drivers[]` names each car (decision 5a); read when a window opens and at the reading
@@ -393,7 +394,6 @@ function placeOf(telemetry: TelemetryData): PitStopPlace {
 export function diffPitStopPosition(
   slice: PitStopPositionState,
   telemetry: TelemetryData,
-  stallVisit: StallVisit | null,
   canonicalPositions: readonly number[],
   positionFrozen: ReadonlySet<number>,
   sessionInfo: Record<string, unknown> | null,
@@ -450,11 +450,10 @@ export function diffPitStopPosition(
     next.entryClassPosition = slice.lastRacingClassPosition;
     next.entryCars = resolveEntryCars(slice.lastRacingOrder, playerCarIdx, sessionInfo);
     next.excludedCars = [];
-    next.stopped = false;
+    next.reachedPitRoad = false;
     next.rejoinedAt = null;
     next.lastPlace = "circuit";
     next.away = false;
-    next.stallAfterAway = false;
     logger.debug(
       `window opened: entry P${next.entryPosition}, class P${next.entryClassPosition || "-"}, ${next.entryCars.length} cars`,
     );
@@ -510,31 +509,26 @@ export function diffPitStopPosition(
 
   const place = placeOf(telemetry);
 
-  if (backFromAway) {
-    if (next.lastPlace === "circuit") {
-      // A replay stretch begun in the rejoin tail (live ticks away from the
-      // car there have closed the window already): back on the circuit it was
-      // a glance and the window goes on, rejoin edge and all; back in the box
-      // or the pit lane it was a tow or a reset.
-      if (place !== "circuit") {
-        closeWindow(slice, next, "towed", logger);
+  // Placed, not driven, from the circuit. Between two live ticks that is the
+  // car in its box: no car drives from the circuit into its box in one tick,
+  // and a tow can show no tick out of the world (`updateStallVisit` reads it
+  // the same way). Across a replay stretch begun in the rejoin tail (live ticks
+  // away from the car there have closed the window already) it is the box or
+  // the pit lane; back on the circuit it was a glance and the window goes on,
+  // rejoin edge and all.
+  if (next.lastPlace === "circuit" && (place === "stall" || (backFromAway && place === "pitLane"))) {
+    closeWindow(slice, next, "towed", logger);
 
-        return true;
-      }
-    } else if (!next.stopped) {
-      // Begun before the stop: the stop that follows is no drive-in to the
-      // stall visit, but this window saw the car come down the pit lane.
-      next.stallAfterAway = true;
-    }
-
-    logger.debug(`back in the car (place: ${place}, stopped=${next.stopped})`);
+    return true;
   }
+
+  // Pit road, stop or no stop (decision 2). The box counts by itself: a window
+  // back from a stretch away from the car can find the car already in it.
+  if (telemetry.OnPitRoad === true || place === "stall") next.reachedPitRoad = true;
+
+  if (backFromAway) logger.debug(`back in the car (place: ${place}, reachedPitRoad=${next.reachedPitRoad})`);
 
   next.lastPlace = place;
-
-  if (stallVisit?.driveIn === true || (next.stallAfterAway && telemetry.PlayerCarInPitStall === true)) {
-    next.stopped = true;
-  }
 
   // A tick in the pit lane is never read on: a second entry before the reading
   // continues the window and clears its rejoin edge.
@@ -546,14 +540,14 @@ export function diffPitStopPosition(
   }
 
   if (next.rejoinedAt === null && isOnRacingSurface(telemetry)) {
-    if (!next.stopped) {
-      closeWindow(slice, next, "not-stopped", logger);
+    if (!next.reachedPitRoad) {
+      closeWindow(slice, next, "not-on-pit-road", logger);
 
       return true;
     }
 
     next.rejoinedAt = now;
-    logger.debug("rejoined the circuit after a stop");
+    logger.debug("rejoined the circuit after pit road");
   }
 
   // In a multi-class race the count is screened by class: with the classes
@@ -584,7 +578,7 @@ export function diffPitStopPosition(
       playerCarIdx,
       isMultiClass,
     );
-    const data: SimEventMap["position.pitStopSettled"]["data"] = {
+    const data: SimEventMap["position.pitVisitSettled"]["data"] = {
       placesLost: count.placesLost,
       previousPosition: entry.overall,
       position: standing.overall,
@@ -595,7 +589,7 @@ export function diffPitStopPosition(
 
     if (standing.class > 0) data.classPosition = standing.class;
 
-    emit({ event: "position.pitStopSettled", data });
+    emit({ event: "position.pitVisitSettled", data });
     logger.info("Pit stop position settled");
     logger.debug(
       `settled: P${data.previousPosition}→P${data.position}, class P${data.previousClassPosition ?? "-"}→P${data.classPosition ?? "-"}, placesLost=${count.placesLost} (lost ${count.lost}, gained ${count.gained}, ${next.excludedCars.length} left out), multiClass=${isMultiClass}`,
@@ -684,6 +678,6 @@ function closeWindow(
 function logClose(window: PitStopPositionState, reason: CloseReason, logger: ILogger): void {
   logger.info("Pit stop window closed");
   logger.debug(
-    `closed: ${reason} (entry P${window.entryPosition}, stopped=${window.stopped}, rejoinedAt=${window.rejoinedAt ?? "-"}, last place: ${window.lastPlace})`,
+    `closed: ${reason} (entry P${window.entryPosition}, reachedPitRoad=${window.reachedPitRoad}, rejoinedAt=${window.rejoinedAt ?? "-"}, last place: ${window.lastPlace})`,
   );
 }

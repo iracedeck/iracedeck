@@ -163,7 +163,7 @@ describe("what the pit-stop buttons are heard to do (issue #1756)", () => {
 
     // The publish as the press makes it, with the order never seeded.
     getEventBus().publish({
-      event: "position.pitStopSettled",
+      event: "position.pitVisitSettled",
       timestamp: Date.now(),
       telemetry: null,
       data: shortcut.data,

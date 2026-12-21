@@ -719,7 +719,7 @@ describe("diffOvertakes — held for the player's pit stop (#1756)", () => {
   // `diffPitStopPosition` returns `heldForPitStop` from the pit-lane entry to
   // the reading ten seconds after the rejoin; the overtake diff then takes the
   // pit-road path, off pit road too (the approach lane, the exit lane and the
-  // merge), so the stop's places are `position.pitStopSettled`'s alone.
+  // merge), so the stop's places are `position.pitVisitSettled`'s alone.
 
   it("publishes nothing while held, even for a hold that completes, and seeds silently on the tick the hold turns false", () => {
     const { state } = seedAt(5);

@@ -137,7 +137,7 @@ const TRIGGER_AFTER_END_EXEMPTIONS: readonly TriggerAfterEndExemption[] = [
     // the player is in the pit lane — a second entry continues the open
     // window and clears its rejoin edge — and `pitLane.entered` fires only on
     // such a tick, so no reading follows the end on one tick.
-    trigger: "position.pitStopSettled",
+    trigger: "position.pitVisitSettled",
     end: "pitLane.entered",
     triggerStage: "diffPitStopPosition",
     endStage: "diffPitLane",

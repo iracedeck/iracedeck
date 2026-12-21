@@ -4,7 +4,7 @@
  *
  * Drives the contract through the real scenario engine with the bundled
  * voice's real `callouts.json` narrowed to the entries a case needs, so the
- * `position.pitStopLoss` case, the live `positionReadout.number`, the
+ * `position.pitVisitLoss` case, the live `positionReadout.number`, the
  * `where:`, the speak-time gate, the queue and the end all run the production
  * path. The cases that check what the line says, when it refuses, its wait,
  * its end and its opt-in register the whole catalog through `registerPitCrew`
@@ -166,7 +166,7 @@ function narrowed(ids: readonly string[]): CalloutScript {
 /** The player's car out on track and driving. */
 const ON_TRACK = { IsOnTrack: true, OnPitRoad: false, PlayerTrackSurface: TrkLoc.OnTrack } as TelemetryData;
 
-type Settled = SimEventOf<"position.pitStopSettled">["data"];
+type Settled = SimEventOf<"position.pitVisitSettled">["data"];
 
 let bus: ReturnType<typeof createMockBus>;
 let audio: FakeAudio;
@@ -241,7 +241,7 @@ function setUpRegistered(): void {
 }
 
 function settled(data: Settled): void {
-  bus.publishEvent("position.pitStopSettled", data as unknown as Record<string, unknown>);
+  bus.publishEvent("position.pitVisitSettled", data as unknown as Record<string, unknown>);
 }
 
 function voicePaths(): string[] {
@@ -331,7 +331,7 @@ describe("placesLostInPitStop — the payload's car-by-car count (decision 5a)",
   });
 });
 
-describe("position.pitStopLoss — resolved from the fire's own payload", () => {
+describe("position.pitVisitLoss — resolved from the fire's own payload", () => {
   function ctx(event: string | null, data: unknown): Pick<ScenarioContext, "event" | "data"> {
     return {
       event: event === null ? null : ({ event, timestamp: 0, telemetry: null, data } as never),
@@ -340,7 +340,7 @@ describe("position.pitStopLoss — resolved from the fire's own payload", () => 
   }
 
   function stop(placesLost: number, previousPosition = 5, position = 8): Pick<ScenarioContext, "event" | "data"> {
-    return ctx("position.pitStopSettled", { placesLost, previousPosition, position });
+    return ctx("position.pitVisitSettled", { placesLost, previousPosition, position });
   }
 
   it("says one or several from the count, whatever the positions say", () => {
@@ -356,7 +356,7 @@ describe("position.pitStopLoss — resolved from the fire's own payload", () => 
     expect(resolvePitStopLoss(stop(2, 5, 0))).toBeNull();
     expect(
       resolvePitStopLoss(
-        ctx("position.pitStopSettled", { placesLost: 2, previousPosition: 5, position: 8, isMultiClass: true }),
+        ctx("position.pitVisitSettled", { placesLost: 2, previousPosition: 5, position: 8, isMultiClass: true }),
       ),
     ).toBeNull();
     expect(resolvePitStopLoss(ctx("lap.completed", { placesLost: 2, previousPosition: 5, position: 8 }))).toBeNull();
@@ -374,7 +374,7 @@ describe("position.pitStopLoss — resolved from the fire's own payload", () => 
 
     expect([...reachable].sort()).toEqual(Object.keys(PIT_STOP_LOSS_KEYS).sort());
 
-    const declared = engine.vocabulary().cases.find((c) => c.name === "position.pitStopLoss");
+    const declared = engine.vocabulary().cases.find((c) => c.name === "position.pitVisitLoss");
 
     expect(declared?.keys).toEqual(PIT_STOP_LOSS_KEYS);
     expect(declared?.description).toMatch(/pit stop/);
@@ -384,9 +384,9 @@ describe("position.pitStopLoss — resolved from the fire's own payload", () => 
 describe("the contract's scheduling (spec decision 8)", () => {
   const c = buildPositionPitStopLostContract(deps);
 
-  it("fires on position.pitStopSettled at chatter weight, queueable for up to twenty seconds", () => {
+  it("fires on position.pitVisitSettled at chatter weight, queueable for up to twenty seconds", () => {
     expect(c.id).toBe("pit-crew.position-pit-stop-lost");
-    expect(c.when?.event).toBe("position.pitStopSettled");
+    expect(c.when?.event).toBe("position.pitVisitSettled");
     expect(c.weight).toBe(WEIGHT.CHATTER);
     expect(c.queueable).toBe(true);
     expect(c.maxQueueWaitMs).toBe(20_000);
@@ -765,7 +765,7 @@ describe("the opt-in (spec decision 9)", () => {
 describe("the bundled scripts' entry (spec decision 8)", () => {
   const SEQUENCE = [
     {
-      case: "position.pitStopLoss",
+      case: "position.pitVisitLoss",
       of: {
         one: ["pool:position-pit-stop/lost-a-position"],
         several: ["pool:position-pit-stop/lost-positions"],
@@ -792,7 +792,7 @@ describe("the bundled scripts' entry (spec decision 8)", () => {
   it("references the declared case keys and the readout's number, and compiles with nothing skipped", () => {
     const refs = familyReferences(narrowed([POSITION_PIT_STOP_LOST_ID]));
 
-    expect(refs.cases).toEqual([{ name: "position.pitStopLoss", keys: ["one", "several"] }]);
+    expect(refs.cases).toEqual([{ name: "position.pitVisitLoss", keys: ["one", "several"] }]);
     expect(refs.vars).toEqual(["positionReadout.number"]);
     expect(refs.conds).toEqual([]);
     expect(mockLogger.warn).not.toHaveBeenCalled();
