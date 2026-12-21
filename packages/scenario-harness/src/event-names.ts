@@ -446,7 +446,9 @@ export const EVENT_TEMPLATES = [
     description:
       "The player's position has settled after a pit stop or a drive-through (issue #1756): the position on the " +
       "last circuit tick before the pit lane, the position a settle time after rejoining, and the net places lost " +
-      "counted car by car",
+      "counted car by car. The line reads the live position from the translator, not from this payload, so it is " +
+      "silent without a ranked order and on pit road: connect the mock SDK, apply the race preset, and use the " +
+      "position-pit-visit shortcuts, which seed the order",
     data: { placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false },
   },
   {
