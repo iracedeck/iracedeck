@@ -4081,7 +4081,9 @@ function handleLiveSteps(
   // placement. Resolved ONCE per tick, from `diffPitLane`'s edges in `pending`,
   // and handed to the diff that asks whether a stall visit is a pit stop. It has
   // no fallback (#1559): when it throws, `diffTireWear` is skipped for the tick.
-  const stallVisit = steps.requiredValue("updateStallVisit", () => updateStallVisit(self.state, telemetry, pending));
+  const stallVisit = steps.requiredValue("updateStallVisit", () =>
+    updateStallVisit(self.state.stallVisit, telemetry, pending),
+  );
 
   // The tire wear of a stop (issue #1108) rides the exit readback: it reads the
   // stall visit above and the exit `pitService.readbackRequested` out of

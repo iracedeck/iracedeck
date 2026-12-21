@@ -572,7 +572,7 @@ function runChain(ticks: ReadonlyArray<TelemetryData>): {
 
     diffPitLane(state, tick, TrackType.RoadCourse, now, emit);
     diffPitReadback(state, tick, now, emit, pending, false);
-    diffTireWear(state, tick, emit, pending, updateStallVisit(state, tick, pending));
+    diffTireWear(state, tick, emit, pending, updateStallVisit(state.stallVisit, tick, pending));
     diffTireTemps(state, tick);
 
     readings.push(state.lastStopTireTemps);

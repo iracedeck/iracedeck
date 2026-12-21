@@ -28,7 +28,7 @@
  * One step per tick, keyed off the per-tick `pending` queue (so it runs after
  * `diffPitLane`, whose edges it reads):
  *
- *   1. `stallVisitDroveOnCircuit` — set on a tick the car is driving on the
+ *   1. `droveOnCircuit` — set on a tick the car is driving on the
  *      circuit, cleared when the driver is out of the car or the car is out of
  *      the world, untouched on pit road so it survives the drive down the lane.
  *   2. `pitLane.entered` — clears the flag when the car arrived on pit road
@@ -36,7 +36,7 @@
  *   3. `pitStall.entered` — latches whether this stall visit is a drive-in.
  *   4. `pitStall.departed` — the visit's last tick; the latch is released
  *      behind the answer of that tick.
- *   5. `stallVisitPlace` and `stallVisitArrival` — where the car was when last
+ *   5. `place` and `arrival` — where the car was when last
  *      seen in the world, and how it got from the circuit to the pits. Decided
  *      on the first tick in the pits after the circuit and kept until the next
  *      one, whatever the car does between its box and the lane. Off the car's
@@ -44,7 +44,7 @@
  */
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 
-import type { StallArrival, TranslatorState } from "../state.js";
+import type { StallArrival, StallVisitState } from "../state.js";
 import { isRacingSurface, playerInPitLane } from "./track-surface.js";
 import type { PendingEvent } from "./types.js";
 
@@ -91,7 +91,7 @@ export function isDrivingOnCircuit(telemetry: TelemetryData): boolean {
  * call on that tick would answer "not a drive-in".
  */
 export function updateStallVisit(
-  state: TranslatorState,
+  slice: StallVisitState,
   telemetry: TelemetryData,
   pending: ReadonlyArray<PendingEvent>,
 ): StallVisit {
@@ -102,9 +102,9 @@ export function updateStallVisit(
   // 1. Where the car came from. Pit-road ticks match neither branch, so the
   //    flag rides unchanged from the circuit to the box.
   if (!isOnTrack || surface === TrkLoc.NotInWorld) {
-    state.stallVisitDroveOnCircuit = false;
+    slice.droveOnCircuit = false;
   } else if (isDrivingOnCircuit(telemetry)) {
-    state.stallVisitDroveOnCircuit = true;
+    slice.droveOnCircuit = true;
   }
 
   // 2. How the car arrived on pit road. One that arrives already in its box was
@@ -112,14 +112,14 @@ export function updateStallVisit(
   //    dirt-oval guard uses — so it did not drive in, even if the tick before it
   //    read "on the circuit".
   if (has(pending, "pitLane.entered")) {
-    state.stallVisitDriveIn = false;
+    slice.driveIn = false;
 
-    if (inPitStall || surface === TrkLoc.InPitStall) state.stallVisitDroveOnCircuit = false;
+    if (inPitStall || surface === TrkLoc.InPitStall) slice.droveOnCircuit = false;
   }
 
   // 3. This stall visit is a stop only if the car drove into it.
   if (has(pending, "pitStall.entered")) {
-    state.stallVisitDriveIn = state.stallVisitDroveOnCircuit;
+    slice.driveIn = slice.droveOnCircuit;
   }
 
   // 4. Leaving the box ends the visit. The latch alone would outlive a visit
@@ -127,32 +127,32 @@ export function updateStallVisit(
   //    leaves its box and pit road on one tick), so the answer also asks that
   //    the car is in the box now, or leaving it on this tick.
   const departed = has(pending, "pitStall.departed");
-  const driveIn = state.stallVisitDriveIn && (inPitStall || departed);
+  const driveIn = slice.driveIn && (inPitStall || departed);
 
-  if (departed) state.stallVisitDriveIn = false;
+  if (departed) slice.driveIn = false;
 
   // 5. Out of the car or out of the world claims nothing: the car is judged by
   //    where it was before. A circuit reading straight out of the box is only
   //    excused on the very next tick, so ticks away after it make it the circuit.
   //    A tick whose surface could not be read claims the circuit no more than it
   //    claims a place out of the world, but either pit read still counts.
-  const place = state.stallVisitPlace;
+  const place = slice.place;
 
   if (!isOnTrack || telemetry.PlayerTrackSurface === TrkLoc.NotInWorld) {
-    if (place === "circuit" || place === "circuitFromStall") state.stallVisitPlace = "awayFromCircuit";
+    if (place === "circuit" || place === "circuitFromStall") slice.place = "awayFromCircuit";
   } else if (inPitStall || surface === TrkLoc.InPitStall) {
-    if (place === "circuit" || place === "awayFromCircuit") state.stallVisitArrival = "placed";
-    else if (place === "circuitFromStall") state.stallVisitArrival = "neverLeft";
+    if (place === "circuit" || place === "awayFromCircuit") slice.arrival = "placed";
+    else if (place === "circuitFromStall") slice.arrival = "neverLeft";
 
-    state.stallVisitPlace = "stall";
+    slice.place = "stall";
   } else if (playerInPitLane(telemetry)) {
-    if (place === "circuit" || place === "circuitFromStall") state.stallVisitArrival = "driven";
-    else if (place === "awayFromCircuit") state.stallVisitArrival = "placed";
+    if (place === "circuit" || place === "circuitFromStall") slice.arrival = "driven";
+    else if (place === "awayFromCircuit") slice.arrival = "placed";
 
-    state.stallVisitPlace = "pitLane";
+    slice.place = "pitLane";
   } else if (isRacingSurface(telemetry.PlayerTrackSurface)) {
-    state.stallVisitPlace = place === "stall" ? "circuitFromStall" : "circuit";
+    slice.place = place === "stall" ? "circuitFromStall" : "circuit";
   }
 
-  return { driveIn, departed, arrival: state.stallVisitPlace === "stall" ? state.stallVisitArrival : null };
+  return { driveIn, departed, arrival: slice.place === "stall" ? slice.arrival : null };
 }

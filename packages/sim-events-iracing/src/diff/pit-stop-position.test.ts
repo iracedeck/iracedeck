@@ -13,8 +13,8 @@ import { describe, expect, it } from "vitest";
 import {
   type CarPitPlaceState,
   createCarPitPlaceState,
-  createInitialState,
   createPitStopPositionState,
+  createStallVisitState,
   type PitStopPositionState,
   resetPitStopPositionForReplay,
 } from "../state.js";
@@ -136,7 +136,7 @@ class Race {
   sessionInfo: Record<string, unknown> | null = ROSTER;
 
   /** The state `updateStallVisit` keeps, stepped on every tick, as the translator does. */
-  readonly stallState = createInitialState();
+  readonly stallState = createStallVisitState();
 
   /** Run one tick at `place`, then advance the clock by {@link TICK_MS}; returns the hold. */
   step(place: Place, options: StepOptions = {}, overrides: Partial<TelemetryData> = {}): boolean {

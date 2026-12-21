@@ -454,6 +454,41 @@ export type PitStopPlace = "circuit" | "pitLane" | "stall";
 export type StallArrival = "driven" | "placed" | "neverLeft";
 
 /**
+ * How the car reached its stall (issues #1108, #254, #1756). Written by
+ * `updateStallVisit` only (`diff/stall-visit.ts`), which hands the tire wear
+ * report and the pit-stop position diff the tick's answer; no other diff reads
+ * it. The replay wipe recreates it whole: what happened while the driver
+ * watched a replay was not seen.
+ */
+export type StallVisitState = {
+  /**
+   * The car was last seen driving on the circuit: set on a tick with
+   * `IsOnTrack`, off pit road, out of the stall and in the world; cleared when
+   * `IsOnTrack` is false or the car is `NotInWorld`, and when the car arrives
+   * on pit road already in its box. Pit-road ticks leave it alone, so it
+   * survives the drive down the lane, which is what tells a stop the driver
+   * drove into from a garage start or a tow.
+   */
+  droveOnCircuit: boolean;
+  /** Whether the current stall visit is a drive-in, latched at `pitStall.entered`. */
+  driveIn: boolean;
+  /**
+   * Where the car was on its last live tick with the player in it and the car
+   * in the world, `null` before the first. `"circuitFromStall"` is the first
+   * circuit reading straight after the box; `"awayFromCircuit"` is the circuit
+   * with live ticks out of the car or out of the world since.
+   */
+  place: PitStopPlace | "circuitFromStall" | "awayFromCircuit" | null;
+  /** How the car last got from the circuit to the pits; `null` before the first time (`StallVisit.arrival`). */
+  arrival: StallArrival | null;
+};
+
+/** No visit and no place seen: the initial state. */
+export function createStallVisitState(): StallVisitState {
+  return { droveOnCircuit: false, driveIn: false, place: null, arrival: null };
+}
+
+/**
  * A car of the field as a pit-stop window saw it at its entry (issue #1756,
  * decision 5a): which side of the player the canonical order ranked it on, and
  * the session-info identity in its slot. Two readings name the same car only
@@ -2461,29 +2496,8 @@ export type TranslatorState = {
   lastTickInPreStart: boolean;
 
   // ── How the car reached its stall (issues #1108, #254) ─────────────────
-  // Written by `updateStallVisit` only (`diff/stall-visit.ts`), which hands
-  // the tire wear report and the pit-stop position diff the tick's answer; no
-  // other diff reads these.
-  /**
-   * The car was last seen driving on the circuit: set on a tick with
-   * `IsOnTrack`, off pit road, out of the stall and in the world; cleared when
-   * `IsOnTrack` is false or the car is `NotInWorld`, and when the car arrives
-   * on pit road already in its box. Pit-road ticks leave it alone, so it
-   * survives the drive down the lane — which is what tells a stop the driver
-   * drove into from a garage start or a tow.
-   */
-  stallVisitDroveOnCircuit: boolean;
-  /** Whether the current stall visit is a drive-in — latched at `pitStall.entered`. */
-  stallVisitDriveIn: boolean;
-  /**
-   * Where the car was on its last live tick with the player in it and the car
-   * in the world, `null` before the first. `"circuitFromStall"` is the first
-   * circuit reading straight after the box; `"awayFromCircuit"` is the circuit
-   * with live ticks out of the car or out of the world since.
-   */
-  stallVisitPlace: PitStopPlace | "circuitFromStall" | "awayFromCircuit" | null;
-  /** How the car last got from the circuit to the pits; `null` before the first time (`StallVisit.arrival`). */
-  stallVisitArrival: StallArrival | null;
+  /** How the car reached its stall ({@link StallVisitState}): `updateStallVisit`'s own, `diff/stall-visit.ts`. */
+  stallVisit: StallVisitState;
 
   // ── Tire wear of a stop (issue #1108) ──────────────────────────────────
   /**
@@ -3355,10 +3369,7 @@ export function createInitialState(): TranslatorState {
     pitReadbackPreStartFireAt: 0,
     lastTickInPreStart: false,
 
-    stallVisitDroveOnCircuit: false,
-    stallVisitDriveIn: false,
-    stallVisitPlace: null,
-    stallVisitArrival: null,
+    stallVisit: createStallVisitState(),
 
     tireWearReport: null,
 
