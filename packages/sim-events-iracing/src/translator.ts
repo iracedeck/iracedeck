@@ -134,7 +134,7 @@ import { stepReplayProgress } from "./diff/replay-progress.js";
 import { diffRollingStart } from "./diff/rolling-start.js";
 import { diffSectorStart } from "./diff/sector-start.js";
 import { diffSectorTimes } from "./diff/sector-times.js";
-import { updateStallVisit } from "./diff/stall-visit.js";
+import { type StallVisit, updateStallVisit } from "./diff/stall-visit.js";
 import { stepStartGrid } from "./diff/start-grid.js";
 import { diffStartCountdown, diffStartLights } from "./diff/start-lights.js";
 import { diffStartSettled } from "./diff/start-settled.js";
@@ -4177,6 +4177,7 @@ function handleLiveSteps(
       isMultiClass,
       trackLengthMeters,
       trackSectors,
+      stallVisit: stallVisit.ok ? stallVisit.value : null,
     });
   }
 
@@ -4431,6 +4432,8 @@ type OrderStepValues = {
   trackLengthMeters: number | null;
   /** The track's sector starts this tick (`resolveTrackSectorsCached`); `null` = none. */
   trackSectors: readonly number[] | null;
+  /** This tick's stall visit (`updateStallVisit`), read by the pit-stop position diff; `null` when that step threw. */
+  stallVisit: StallVisit | null;
 };
 
 /**
@@ -4457,6 +4460,7 @@ function handleOrderSteps(
     isMultiClass,
     trackLengthMeters,
     trackSectors,
+    stallVisit,
   } = values;
 
   // The full-course caution sequence (issue #1127). MUST run AFTER
@@ -4657,6 +4661,7 @@ function handleOrderSteps(
     heldForPitStop = diffPitStopPosition(
       self.state.pitStopPosition,
       telemetry,
+      stallVisit,
       canonicalPositions,
       self.state.positionFrozen,
       sessionInfo,

@@ -24,6 +24,7 @@ import {
   PIT_STOP_POSITION_EVENTS,
   PIT_STOP_POSITION_SETTLE_MS,
 } from "./pit-stop-position.js";
+import type { StallVisit } from "./stall-visit.js";
 import { playerInPitLane } from "./track-surface.js";
 import type { PendingEvent } from "./types.js";
 
@@ -118,6 +119,8 @@ type StepOptions = {
   isMultiClass?: boolean | null;
   /** The cars the order holds at their last known score this tick; defaults to none. */
   frozen?: ReadonlySet<number>;
+  /** This tick's stall visit; defaults to the one `updateStallVisit` reads ({@link Race.visitAt}). */
+  visit?: StallVisit | null;
   /** This tick's session info; defaults to the race's {@link Race.sessionInfo}. */
   sessionInfo?: Record<string, unknown> | null;
 };
@@ -131,13 +134,29 @@ class Race {
   position = 5;
   sessionInfo: Record<string, unknown> | null = ROSTER;
 
+  private previousPlace: Place = "notInWorld";
+  private driveIn = false;
+
+  /** A visit to the box is a drive-in when the tick before it was in the pit lane, as `updateStallVisit` reads it. */
+  private visitAt(place: Place): StallVisit {
+    if (place === "stall" && this.previousPlace !== "stall") {
+      this.driveIn = this.previousPlace === "approach" || this.previousPlace === "pitRoad";
+    }
+
+    this.previousPlace = place;
+
+    return { driveIn: place === "stall" && this.driveIn, departed: false };
+  }
+
   /** Run one tick at `place`, then advance the clock by {@link TICK_MS}; returns the hold. */
   step(place: Place, options: StepOptions = {}, overrides: Partial<TelemetryData> = {}): boolean {
     const t = tick(place, overrides);
     const tickIndex = this.holds.length;
+    const visit = this.visitAt(place);
     const held = diffPitStopPosition(
       this.slice,
       t,
+      options.visit === undefined ? visit : options.visit,
       options.positions ?? order(this.position),
       options.frozen ?? new Set(),
       options.sessionInfo === undefined ? this.sessionInfo : options.sessionInfo,
@@ -512,6 +531,55 @@ describe("diffPitStopPosition: a visit that never counts", () => {
     race.run(SETTLE_TICKS + 1, "circuit");
 
     expect(race.published).toEqual([payload(8, 3)]);
+  });
+
+  it("keeps a stop whose drive down the lane read an Invalid session state: the stall visit saw the drive-in", () => {
+    const race = new Race();
+    const invalid = { SessionState: SessionState.Invalid };
+
+    race.run(3, "circuit");
+    race.run(2, "approach", {}, invalid);
+    race.run(2, "pitRoad", {}, invalid);
+    race.run(2, "stall", {}, invalid);
+    expect(race.slice.open).toBe(false);
+    race.step("stall");
+    expect(race.slice.open).toBe(true);
+    driveOutAndSettle(race, 8);
+
+    expect(race.published).toEqual([payload(8, 3)]);
+  });
+
+  it("keeps a stop whose drive down the lane the diff missed: the stall visit saw the drive-in", () => {
+    const race = new Race();
+
+    race.run(3, "circuit");
+    race.step("stall", { visit: { driveIn: true, departed: false } });
+    race.run(3, "stall");
+    driveOutAndSettle(race, 8);
+
+    expect(race.published).toEqual([payload(8, 3)]);
+  });
+
+  it("keeps a stop through one tick on the circuit straight out of the box and back: the car never left it", () => {
+    const race = new Race();
+
+    driveIntoStall(race);
+    race.step("circuit");
+    race.run(4, "stall");
+    driveOutAndSettle(race, 8);
+
+    expect(race.published).toEqual([payload(8, 3)]);
+  });
+
+  it("closes on a car in its box when the stall visit threw: one tick from the circuit is a tow", () => {
+    const race = new Race();
+
+    race.run(3, "circuit");
+    race.step("stall", { visit: null });
+
+    expect(race.slice.open).toBe(false);
+    driveOutAndSettle(race, 8);
+    expect(race.events).toEqual([]);
   });
 
   it("never opens for a tow from the circuit: the tick before the pit lane is out of the world", () => {
@@ -1753,6 +1821,7 @@ describe("resetPitStopPositionForReplay", () => {
       reachedPitRoad: true,
       rejoinedAt: 123,
       lastPlace: "pitLane",
+      leftBoxToCircuit: false,
       away: false,
       firstTickAfterReplay: false,
     };

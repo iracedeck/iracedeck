@@ -545,6 +545,12 @@ export type PitStopPositionState = {
    */
   lastPlace: PitStopPlace;
   /**
+   * The open window's last live tick read the circuit straight after the box,
+   * with no tick in the pit lane between. A car back in its box on the next
+   * tick never left it, so that is not read as a tow. `false` while closed.
+   */
+  leftBoxToCircuit: boolean;
+  /**
    * The open window is in a stretch away from the car: live ticks out of the
    * car or out of the world, or a replay stretch (set by the wipe). Cleared
    * on the first live tick back in the car and in the world. `false` while
@@ -577,6 +583,7 @@ export function createPitStopPositionState(): PitStopPositionState {
     reachedPitRoad: false,
     rejoinedAt: null,
     lastPlace: "circuit",
+    leftBoxToCircuit: false,
     away: false,
     firstTickAfterReplay: false,
   };

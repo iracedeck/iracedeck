@@ -126,7 +126,7 @@ vi.mock("./diff/fastest-lap.js", async (io) => harness.spy(await io(), { diffFas
 vi.mock("./diff/opponent-flags.js", async (io) => harness.spy(await io(), { diffOpponentFlags: 12 }));
 vi.mock("./diff/leader-white.js", async (io) => harness.spy(await io(), { diffLeaderWhite: 7 }));
 vi.mock("./diff/start-grid.js", async (io) => harness.spy(await io(), { stepStartGrid: null }));
-vi.mock("./diff/pit-stop-position.js", async (io) => harness.spy(await io(), { diffPitStopPosition: 9 }));
+vi.mock("./diff/pit-stop-position.js", async (io) => harness.spy(await io(), { diffPitStopPosition: 10 }));
 vi.mock("./diff/overtakes.js", async (io) => harness.spy(await io(), { diffOvertakes: 7 }));
 vi.mock("./diff/start-settled.js", async (io) => harness.spy(await io(), { diffStartSettled: 7 }));
 vi.mock("./diff/car-progress.js", async (io) => harness.spy(await io(), { stepCarProgress: null }));
@@ -817,6 +817,18 @@ describe("decision 3: a value that throws takes its last value this session", ()
     expect(heldOf()).toBe(false);
   });
 
+  it("hands diffPitStopPosition the tick's stall visit, and null when updateStallVisit threw (#1756)", () => {
+    start();
+    runTick();
+    expect(argsOf("diffPitStopPosition")?.[2]).toEqual({ driveIn: false, departed: false });
+
+    harness.control.throwing.set("updateStallVisit", TRANSLATOR_ID);
+    runTick();
+
+    expect(reported()).toEqual(["translator:updateStallVisit"]);
+    expect(argsOf("diffPitStopPosition")?.[2]).toBeNull();
+  });
+
   it("hands diffPitStopPosition the order's frozen set and the session info its count reads (#1756, decision 5a)", () => {
     const info = raceSessionInfo();
 
@@ -828,8 +840,8 @@ describe("decision 3: a value that throws takes its last value this session", ()
 
     if (!snapshot.initialized) throw new Error("translator not initialized");
 
-    expect(args?.[3]).toBe(snapshot.raw.state.positionFrozen);
-    expect(args?.[4]).toBe(info);
+    expect(args?.[4]).toBe(snapshot.raw.state.positionFrozen);
+    expect(args?.[5]).toBe(info);
   });
 
   it("hands diffSectorTimes what the two steps before it returned, and nothing of a step that threw (#1572)", () => {

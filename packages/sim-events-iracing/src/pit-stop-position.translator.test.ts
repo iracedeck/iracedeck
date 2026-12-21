@@ -372,6 +372,33 @@ describe("position.pitVisitSettled through handleTick (issue #1756)", () => {
     },
   );
 
+  it("publishes a stop whose session state reads Invalid from the approach lane into the box", () => {
+    const invalid = { SessionState: SessionState.Invalid };
+
+    field.run(4, "circuit");
+    field.run(2, "approach", invalid);
+    field.run(4, "pitRoad", invalid);
+    field.run(3, "stall", invalid);
+    expect(slice().open).toBe(false);
+    field.run(17, "stall");
+    expect(slice().open).toBe(true);
+    const blend = driveOutToBlendLine();
+
+    field.run(SETTLE_TICKS + 4, "circuit");
+
+    expect(settled).toEqual([{ tick: blend + SETTLE_TICKS, data: settledData(3, 8) }]);
+  });
+
+  it("closes on a car in its box one tick after the circuit: a tow, which the stall visit does not read as a drive-in", () => {
+    field.run(4, "circuit");
+    field.run(20, "stall");
+    expect(slice().open).toBe(false);
+    driveOutToBlendLine();
+    field.run(SETTLE_TICKS + 4, "circuit");
+
+    expect(settled).toEqual([]);
+  });
+
   it("Niklas's stop: out of the car in the box, a long replay through the repair with a held car in the order, Drive, rejoin — publishes, counting car by car", () => {
     // Was "abandons the window when the first live tick after a replay stretch
     // finds the car placed in its box" and "closes the window with no event
