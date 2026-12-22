@@ -42,6 +42,8 @@ import {
  * "Car progress (issue #1572)" (`carProgress`),
  * "Start grid (issue #1758)" (`startGrid`),
  * "Start settled (issue #1924)" (`startSettled`),
+ * "How the car reached its stall (issues #1108, #254)" (`stallVisit`),
+ * "Pit-stop position (issue #1756)" (`pitStopPosition`),
  * "Car pit places (issue #1926)" (`carPitPlace`),
  * "Opponent pit entries (issue #622)" (`opponentPit`),
  * "Overtakes (issue #574)" (`overtakes`),
@@ -178,7 +180,6 @@ const LEGACY_FLAT_MEMBERS: FlatMemberPin = {
     "pitReadbackPreStartFireAt",
     "lastTickInPreStart",
   ],
-  "How the car reached its stall (issues #1108, #254)": ["stallVisitDroveOnCircuit", "stallVisitDriveIn"],
   "Tire wear of a stop (issue #1108)": ["tireWearReport"],
   // `lastStopTireTemps` survives a session change (`resetPerSessionState`'s
   // `preservedAcrossSessions`), so the slice must be listed there too.
@@ -345,7 +346,6 @@ const WHOLE_STATE_DIFF_MODULES: readonly string[] = [
   "race-finish.ts",
   "radar.ts",
   "rolling-start.ts",
-  "stall-visit.ts",
   "start-lights.ts",
   "tire-temps.ts",
   "tire-wear.ts",
@@ -376,6 +376,8 @@ const SLICE_KEYS = [
   "carProgress",
   "startGrid",
   "startSettled",
+  "stallVisit",
+  "pitStopPosition",
   "carPitPlace",
   "opponentPit",
   "overtakes",

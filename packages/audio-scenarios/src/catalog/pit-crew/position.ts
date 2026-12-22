@@ -102,6 +102,10 @@
  * that shape's intro and number in an `optional` group, and
  * `position.number` resolving to `null` drops the group rather than the
  * line, so the first sentence plays alone.
+ *
+ * The family's second contract, `pit-crew.position-pit-visit` (issue
+ * #1756), says what the player's own visit to pit road cost or gained once the
+ * order has settled after it: see {@link buildPositionPitVisitContract}.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { type CalloutIdOf, POSITION_CALLOUTS } from "@iracedeck/callout-settings";
@@ -322,12 +326,15 @@ function snapshotOf(ctx: ScenarioContext, getSnapshot: LapCompletedSnapshotResol
 }
 
 /**
- * Register the vocabulary the position-change script references (issue
- * #1065): the readout-shape case and the three vars. Must run before
- * {@link buildPositionContract} is registered so the first `setScripts`
- * compile sees them. Every resolver reads the fire's own lap payload at
- * expansion time (`snapshotOf`); the race number reads the live position
- * (issue #574).
+ * Register the vocabulary the position scripts reference (issue #1065): the
+ * readout-shape case and the three vars of the position change, and the
+ * `position.pitVisitChange` case of the pit-stop line (issue #1756). Must run
+ * before {@link buildPositionContract} and
+ * {@link buildPositionPitVisitContract} are registered so the first
+ * `setScripts` compile sees them. Every resolver reads the fire's own payload
+ * at expansion time (`snapshotOf`, {@link resolvePitVisitChange}); the race
+ * number reads the live position (issue #574). The pit-stop line's number is
+ * `positionReadout.number` (`registerPositionReadoutVocabulary`).
  */
 export function registerPositionVocabulary(
   engine: Pick<IScenarioEngine, "defineVar" | "defineCase">,
@@ -412,6 +419,16 @@ export function registerPositionVocabulary(
       return poolRef(POSITION_GROUP_INTRO_POLE, "that-puts-us-on-pole");
     },
     'The self-contained pole line, position-intro-pole/that-puts-us-on-pole ("That puts us on pole.") — a complete sentence that replaces the intro and the number when the lap put the driver on pole in qualifying.',
+  );
+
+  // How many places the player's own pit visit cost or gained (issue #1756),
+  // from the fire's own `position.pitVisitSettled` payload; `null` for any
+  // other fire.
+  engine.defineCase(
+    "position.pitVisitChange",
+    resolvePitVisitChange,
+    PIT_VISIT_CHANGE_KEYS,
+    "How many places the driver's own visit to pit road cost or gained, a pit stop or a drive-through, counted car by car from just before the pit lane to when the order settled after the car is back on the track, in class in a multi-class race. Resolves only for this callout; the case says nothing for a visit that changed no places.",
   );
 }
 
@@ -605,35 +622,212 @@ export function buildPositionContract(
   };
 }
 
+// ─── Places gained or lost in the player's own pit visit (issue #1756) ────
+//
+// The translator publishes `position.pitVisitSettled` once per visit to pit
+// road, a stop or a drive-through, about ten seconds after the car rejoined the
+// circuit at the blend line, with the positions before the pit lane and now and
+// the places lost, counted car by car and negative for a gain, for every
+// outcome alike (spec 2026-11-22, decisions 5a and 7). This line speaks a loss
+// and a gain and leaves no change silent: "We lost positions during the pit.
+// We're currently P8." The translator holds the overtake diff for the whole
+// window, so no other line describes a place that changed hands in it
+// (decision 6), and that hold is the translator's — switching this line off
+// leaves it in force.
+
+/** A `position.pitVisitSettled` payload. */
+type PitVisitSettled = SimEventOf<"position.pitVisitSettled">["data"];
+
 /**
- * Stable identifier for the position-change callout (issue #566). Single
- * subject — `change` covers improvement, worsening, and first-fix
- * (intro selection happens inside the script's case).
+ * The places the visit cost, a stop or a drive-through: the payload's
+ * `placesLost`, the translator's
+ * car-by-car count (decision 5a), already in the player's class in a
+ * multi-class race. Never the difference of the two positions, which a car
+ * that joined, left or was left out moves without counting. Positive for a
+ * loss, zero for no change, negative for a gain. `null` when the count is not
+ * a whole number, or when the settled position in the projection the
+ * readout's number speaks in (`selectLivePosition`: class when
+ * `isMultiClass`, overall otherwise) is missing or not a real position, so
+ * the line stays silent rather than guess.
+ */
+export function placesLostInPitVisit(data: PitVisitSettled): number | null {
+  const settled = data.isMultiClass === true ? data.classPosition : data.position;
+
+  if (typeof settled !== "number" || settled <= 0) return null;
+
+  return typeof data.placesLost === "number" && Number.isInteger(data.placesLost) ? data.placesLost : null;
+}
+
+/** The keys of the `position.pitVisitChange` case. */
+export type PitVisitChangeKey = "lost-one" | "lost-several" | "gained-one" | "gained-several";
+
+/**
+ * The declared key set of `position.pitVisitChange`, each with the description
+ * the generated reference (#1066) shows a pack author.
+ *
+ * @internal Exported for testing — the test checks the resolver returns
+ * nothing outside this set.
+ */
+export const PIT_VISIT_CHANGE_KEYS: Readonly<Record<PitVisitChangeKey, string>> = {
+  "lost-one": "The visit cost one place.",
+  "lost-several": "The visit cost two or more places.",
+  "gained-one": "The visit gained one place.",
+  "gained-several": "The visit gained two or more places.",
+};
+
+/**
+ * What the fire's own visit did to the player's place, as a
+ * `position.pitVisitChange` key: which way, and one place or more, for a
+ * `position.pitVisitSettled` fire that lost or gained places; `null` for every
+ * other fire — another event, an imperative `fire(id)`, a visit that changed
+ * nothing, or one whose settled position is unknown. Read from the fire's own
+ * payload, the one the `where:` decided on, so a fire that waited in the queue
+ * says what its visit did.
+ *
+ * @internal Exported for testing.
+ */
+export function resolvePitVisitChange(ctx: Pick<ScenarioContext, "event" | "data">): PitVisitChangeKey | null {
+  if (ctx.event?.event !== "position.pitVisitSettled") return null;
+
+  const lost = placesLostInPitVisit(ctx.data as PitVisitSettled);
+
+  if (lost === null || lost === 0) return null;
+
+  if (lost > 0) return lost === 1 ? "lost-one" : "lost-several";
+
+  return lost === -1 ? "gained-one" : "gained-several";
+}
+
+/** The live reads the pit-stop line asks, every one required: a caller that leaves one out would lose a refusal. */
+export type PositionPitVisitDeps = {
+  /** The player's race is over (`race.finished` latched) — no position line starts after it, a cut line's replay aside. */
+  getRaceFinishedFired: () => boolean;
+  /** A full-course caution is out (`PitCrewDeps.getUnderFullCourseCaution`). */
+  getUnderFullCourseCaution: UnderCautionResolver;
+  /** The latest tick, for the out-of-car half of the pit-road check (issue #1722). */
+  getLatestTelemetry: LatestTelemetryResolver;
+  /** The translator's pit-lane answer (issue #1926). */
+  getPlayerInPitLane: PlayerInPitLaneResolver;
+};
+
+/** The pit-stop line's id. */
+export const POSITION_PIT_VISIT_ID = "pit-crew.position-pit-visit";
+
+/**
+ * Build the places-gained-or-lost-in-the-pits line (issue #1756, spec
+ * decision 8).
+ *
+ * **Trigger.** `position.pitVisitSettled`, a stop or a drive-through alike
+ * (Niklas, 2026-12-21), admitted when it lost or gained at least one place by
+ * the payload's car-by-car count ({@link placesLostInPitVisit}), the race is
+ * not finished for the player, the player is in the car and off pit road
+ * (#1722), and no full-course caution is out. A visit that changed nothing is
+ * silent: the event carries facts, this line is the one policy on them.
+ *
+ * **Speak-time gate.** The shared position gate: pit road and the car first,
+ * then the caution, then a STAMP of the shared window with the number
+ * `positionReadout.number` stashed (#1861) — never refused on the window,
+ * since this is one-shot news a refusal would lose for good, yet the
+ * readouts in the twenty seconds after it defer to it. The script says the
+ * "We're currently" clip directly, so no intro decision is stashed or
+ * committed.
+ *
+ * **Scheduling.** `WEIGHT.CHATTER`, queueable because the event is a one-shot
+ * edge (#923), waiting up to 20 s because the news stays true while it waits
+ * (the number is read live and the gate re-checks pit road and the caution),
+ * and behind a still-waiting exit readback or tire-wear report, the stop's own
+ * lines. No family and the default supersede group: a heavier line arriving
+ * while this one plays waits rather than replacing it, and a newer ordinary
+ * readout can never replace it while it waits. Ended at pit entry like every
+ * position line (`POSITION_READOUT_ENDS_ON`).
+ *
+ * **Accepted residual.** A line cut while playing replays without asking the gate
+ * again, so it can land under a caution that came out after the cut, or after
+ * the player's chequered flag, ahead of the race result, inside the same 20 s. No `dropWhenCut`, as on its siblings: it would lose this one-shot
+ * news to every spotter or traffic call that cuts it.
+ */
+export function buildPositionPitVisitContract(deps: PositionPitVisitDeps): ScenarioContract {
+  const { getRaceFinishedFired, getUnderFullCourseCaution, getLatestTelemetry, getPlayerInPitLane } = deps;
+
+  return {
+    id: POSITION_PIT_VISIT_ID,
+    description:
+      "About ten seconds after you are back on the track from pit road in a race, stop or drive-through, when the visit gained or cost you places; never after a tow or a full-course caution.",
+    when: {
+      event: "position.pitVisitSettled",
+      where: (ev) => {
+        if (ev.event !== "position.pitVisitSettled") return false;
+
+        const lost = placesLostInPitVisit(ev.data as PitVisitSettled);
+
+        // A change by the car-by-car count, with the settled position known.
+        if (lost === null || lost === 0) return false;
+
+        // No position line once the race is over for the player.
+        if (getRaceFinishedFired()) return false;
+
+        // On pit road or out of the car (issue #1722): the gate asks again.
+        if (playerOnPitRoadOrOutOfCar(getLatestTelemetry(), getPlayerInPitLane())) return false;
+
+        // The translator suppresses a visit under caution; this is the live
+        // check for a caution thrown after the reading.
+        return !getUnderFullCourseCaution();
+      },
+    },
+    speakGate: buildPositionReadoutSpeakGate(getLatestTelemetry, getPlayerInPitLane, {
+      description: `${POSITION_READOUT_PIT_ROAD_CLAUSE}, no full-course caution is out and the race has not finished for the driver; speaking it starts the twenty seconds in which no other position readout speaks.`,
+      // A line that waited behind the stop's own lines can outlast the race.
+      refuses: () => getUnderFullCourseCaution() || getRaceFinishedFired(),
+      window: () => "stamp",
+    }),
+    endsOn: POSITION_READOUT_ENDS_ON,
+    channel: AudioChannel.Voice,
+    bus: AudioBus.Voice,
+    base: "voice/{voice}",
+    weight: WEIGHT.CHATTER,
+    queueable: true,
+    maxQueueWaitMs: 20_000,
+    queueBehind: ["pit-crew.pit-readback-exit", "pit-crew.tire-wear-report"],
+  };
+}
+
+/**
+ * Stable identifier for a position callout: `change` (issue #566) covers
+ * improvement, worsening, and first-fix (intro selection happens inside the
+ * script's case); `pit-visit` (issue #1756) the places gained or lost in the
+ * pits.
  */
 export type PositionCalloutId = CalloutIdOf<typeof POSITION_CALLOUTS>;
 
 // `as const` so the element type is a literal union the `SCENARIO_ID_TO_POSITION_ID`
 // map below can be typed against — TS errors out at build time if a contract id
 // is renamed, missing, or extra. Cheaper than a runtime completeness assertion.
-export const POSITION_SCENARIO_IDS = ["pit-crew.position-change"] as const;
+export const POSITION_SCENARIO_IDS = ["pit-crew.position-change", POSITION_PIT_VISIT_ID] as const;
 
 export const SCENARIO_ID_TO_POSITION_ID: Record<(typeof POSITION_SCENARIO_IDS)[number], PositionCalloutId> = {
   "pit-crew.position-change": "change",
+  [POSITION_PIT_VISIT_ID]: "pit-visit",
 };
 
 /**
- * The clip sources the bundled position script addresses DIRECTLY — the two
+ * The clip sources the bundled position scripts address DIRECTLY — the two
  * fixed lines of the invalid-lap shape, which never vary with the lap
- * (issue #572). Everything else the readout says reaches the script through
- * the `position.*` vars, which draw from `position-intro-better`,
+ * (issue #572), the "We're currently" lead-in the pit-stop line also says
+ * directly, and the pit-stop line's four openers (issue #1756). Everything else
+ * the readouts say reaches the script through the `position.*` and
+ * `positionReadout.*` vars, which draw from `position-intro-better`,
  * `position-intro-worse`, `position-intro-pole` and `position-number` at
- * speak time. The completeness tests pin the script's pool references to
+ * speak time. The completeness tests pin the scripts' pool references to
  * exactly this list and each entry to a clip in the bundled voice.
  */
 export const POSITION_CLIP_SOURCES: readonly {
-  group: "position-invalid-lap" | "position-intro-worse";
+  group: "position-invalid-lap" | "position-intro-worse" | "position-pit-visit";
   base: string;
 }[] = [
   { group: "position-invalid-lap", base: "that-lap-didnt-count" },
   { group: "position-intro-worse", base: "currently" },
+  { group: "position-pit-visit", base: "lost-a-position" },
+  { group: "position-pit-visit", base: "lost-positions" },
+  { group: "position-pit-visit", base: "gained-a-position" },
+  { group: "position-pit-visit", base: "gained-positions" },
 ];

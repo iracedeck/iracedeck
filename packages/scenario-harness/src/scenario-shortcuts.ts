@@ -13,6 +13,7 @@
  */
 import { DEFAULT_MAX_QUEUE_WAIT_MS } from "@iracedeck/audio-scenarios";
 import {
+  buildPositionPitVisitContract,
   CAUTION_LINEUP_CHANGE_DELAY_MS,
   type QualifyingInvalidationSnapshot,
   ROLLING_START_LINEUP_CHANGE_DELAY_MS,
@@ -483,6 +484,94 @@ export function inCarOnTrack(shortcut: BusEventShortcut): BusEventShortcut {
     description: shortcut.description === undefined ? note : `${shortcut.description} ${note}`,
     telemetrySequence: [IN_CAR_ON_TRACK, ...(shortcut.telemetrySequence ?? [])],
   };
+}
+
+/**
+ * The roster of the "race" and "race-oval" session presets, which the pit-stop
+ * buttons rank (issue #1756): 18 cars, the pace car at index 0 and the player
+ * at index 7 — the indexing {@link CAUTION_RACE_LAP_COMPLETED} shares.
+ *
+ * @internal Exported for testing
+ */
+export const RACE_PRESET_FIELD_SIZE = 18;
+/** @internal Exported for testing — see {@link RACE_PRESET_FIELD_SIZE}. */
+export const RACE_PRESET_PLAYER_CAR_IDX = 7;
+const RACE_PRESET_PACE_CAR_IDX = 0;
+
+/**
+ * Per-car lap progress that puts the player of the race presets' roster at
+ * `playerPosition` in the canonical race order (issue #1756), the patch a
+ * pit-stop button seeds before it publishes. The pit-stop line says the LIVE
+ * position (`positionReadout.number`, read through `getLivePosition()`), and
+ * the canonical order ranks nobody without `CarIdxLapCompleted` +
+ * `CarIdxLapDistPct`, which no preset carries — so without this the line
+ * resolves no number and is never heard.
+ *
+ * Every car is on the same lap and ranked by its lap distance: the rest of the
+ * field in index order, with the player slotted in at `playerPosition`.
+ * Nobody is lapped, and the pace car has no completed lap, which is how the
+ * calculator leaves it out — the shape {@link CAUTION_RACE_ORDER_PATCH} uses.
+ *
+ * @internal Exported for testing
+ */
+export function pitStopRaceOrder(playerPosition: number): Record<string, number[]> {
+  const field = Array.from({ length: RACE_PRESET_FIELD_SIZE }, (_, idx) => idx).filter(
+    (idx) => idx !== RACE_PRESET_PACE_CAR_IDX && idx !== RACE_PRESET_PLAYER_CAR_IDX,
+  );
+
+  if (!Number.isInteger(playerPosition) || playerPosition < 1 || playerPosition > field.length + 1) {
+    throw new Error(`No position ${playerPosition} in a field of ${field.length + 1}`);
+  }
+
+  const order = [...field.slice(0, playerPosition - 1), RACE_PRESET_PLAYER_CAR_IDX, ...field.slice(playerPosition - 1)];
+  const lapCompleted = new Array<number>(RACE_PRESET_FIELD_SIZE).fill(4);
+  const lapDistPct = new Array<number>(RACE_PRESET_FIELD_SIZE).fill(0.95);
+
+  lapCompleted[RACE_PRESET_PACE_CAR_IDX] = -1;
+  order.forEach((idx, rank) => {
+    lapDistPct[idx] = Math.round((0.9 - rank * 0.02) * 100) / 100;
+  });
+
+  return { CarIdxLapCompleted: lapCompleted, CarIdxLapDistPct: lapDistPct };
+}
+
+/** Undoes {@link pitStopRaceOrder} — `null` deletes a key from the mock's telemetry. */
+const PIT_STOP_RACE_ORDER_CLEAR = { CarIdxLapCompleted: null, CarIdxLapDistPct: null };
+
+/**
+ * A pit-stop button's setup step after the in-car one (issue #1756): the race
+ * order seeded with the player at `playerPosition`, ticked so the translator's
+ * latest tick — what `getLivePosition()` reads — holds it before the publish,
+ * whatever the tick rate or pause state.
+ */
+function pitStopRaceOrderStep(playerPosition: number): TelemetryStep {
+  return { patch: pitStopRaceOrder(playerPosition), tick: true };
+}
+
+/** How far past the pit-stop line's queue wait its buttons listen: a few of the speak gate's checks. */
+const PIT_STOP_LISTEN_MARGIN_MS = 1000;
+
+/**
+ * How long a pit-stop button keeps its race order after the publish (issue
+ * #1756): past the pit-stop line's own queue wait, read from its contract
+ * (`maxQueueWaitMs`, 20 s), plus a margin. The line reads the number when it
+ * is EXPANDED — at the publish on an idle Voice bus, but only once it leaves
+ * the queue when a tester presses while another line plays — so the order has
+ * to stand until the line has played, been dropped or expired, or the button
+ * that exists to be heard speaks without its number.
+ *
+ * @internal Exported for testing
+ */
+export function pitStopListenMs(): number {
+  // Only the scheduling is read here, so the live reads are stand-ins.
+  const contract = buildPositionPitVisitContract({
+    getRaceFinishedFired: () => false,
+    getUnderFullCourseCaution: () => false,
+    getLatestTelemetry: () => null,
+    getPlayerInPitLane: () => null,
+  });
+
+  return (contract.maxQueueWaitMs ?? DEFAULT_MAX_QUEUE_WAIT_MS) + PIT_STOP_LISTEN_MARGIN_MS;
 }
 
 function pitStatus(
@@ -1153,6 +1242,32 @@ const SEEDED_TICK: TelemetryStep = { patch: {}, tick: true };
 const CLOSE_REPLAY_TEARDOWN: readonly TelemetryStep[] = [
   { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
   SEEDED_TICK,
+];
+
+/**
+ * The pit-stop buttons' teardown (issue #1756): listen for
+ * {@link pitStopListenMs}, then delete the race order inside a replay-mode
+ * bracket, so the next button starts from the presets' premise: no per-car lap
+ * progress, which the caution buttons count on, and none remembered.
+ *
+ * Deleting the order alone is not enough. The translator keeps its last order
+ * through ticks that rank nobody, so the next button's order would be read as
+ * a move from this one's: past the teleport threshold the player's place
+ * freezes, and "gained one" after "lost three" says P7 for P5; under it the
+ * overtake diff can publish a pass nobody made. The replay wipe drops both.
+ *
+ * The bracket is here and not in the setup because entering a replay cuts the
+ * line on the air, and a tester may press one of these behind another line to
+ * hear it queue. After a failed run the listening hold is dropped
+ * ({@link failedRunTeardown}); the bracket and its settle stay.
+ */
+const PIT_STOP_TEARDOWN: readonly TelemetryStep[] = [
+  // The order must outlive a wait in the queue: a line that waited behind
+  // another reads its number only as it leaves the queue, and with the order
+  // already gone it resolves no number and drops whole.
+  { patch: {}, holdMs: pitStopListenMs() },
+  { patch: { IsReplayPlaying: true, ...PIT_STOP_RACE_ORDER_CLEAR }, tick: true },
+  ...CLOSE_REPLAY_TEARDOWN,
 ];
 
 /**
@@ -4810,6 +4925,78 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       isMultiClass: false,
       lapIsValid: false,
     },
+  }),
+  // Places gained or lost in the player's own pit visit (issue #1756). The event
+  // is the translator's reading once the order has settled after the rejoin,
+  // published here past the translator. Each button puts the car on track
+  // first, since the line is silent on pit road and out of the car (#1722),
+  // then seeds a race order with the player at the payload's `position`
+  // (`pitStopRaceOrder`): the line says the LIVE position, and the harness's
+  // own telemetry ranks nobody. The teardown keeps that order through the
+  // line's queue wait and then deletes it. The changed-nothing button carries
+  // the same setup, so its silence is the no-change rule's and not missing
+  // data. All five refuse to start while the mock SDK is disconnected: a
+  // disconnected translator takes no tick, so the seeded order would never
+  // reach the line.
+  inCarOnTrack({
+    id: "position-pit-visit-lost-one",
+    category: "Position",
+    label: "Pit stop lost one (5 → 6)",
+    description:
+      'The race order settled after a pit stop that cost one place, P5 → P6 — engineer says "We lost a position during the pit. We\'re currently pee six." with the live position, which the button seeds as P6. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
+    event: "position.pitVisitSettled",
+    data: { placesLost: 1, previousPosition: 5, position: 6, isMultiClass: false },
+    requires: ["sdk-connected"],
+    telemetrySequence: [pitStopRaceOrderStep(6)],
+    teardownSequence: PIT_STOP_TEARDOWN,
+  }),
+  inCarOnTrack({
+    id: "position-pit-visit-lost-three",
+    category: "Position",
+    label: "Pit stop lost three (5 → 8)",
+    description:
+      'The race order settled after a pit stop that cost three places, P5 → P8 — engineer says "We lost positions during the pit. We\'re currently pee eight." with the live position, which the button seeds as P8. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
+    event: "position.pitVisitSettled",
+    data: { placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false },
+    requires: ["sdk-connected"],
+    telemetrySequence: [pitStopRaceOrderStep(8)],
+    teardownSequence: PIT_STOP_TEARDOWN,
+  }),
+  inCarOnTrack({
+    id: "position-pit-visit-gained-one",
+    category: "Position",
+    label: "Pit stop gained one (6 → 5)",
+    description:
+      'The race order settled after a pit stop that gained one place, P6 → P5 — engineer says "We gained a position during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
+    event: "position.pitVisitSettled",
+    data: { placesLost: -1, previousPosition: 6, position: 5, isMultiClass: false },
+    requires: ["sdk-connected"],
+    telemetrySequence: [pitStopRaceOrderStep(5)],
+    teardownSequence: PIT_STOP_TEARDOWN,
+  }),
+  inCarOnTrack({
+    id: "position-pit-visit-gained-two",
+    category: "Position",
+    label: "Pit stop gained two (7 → 5)",
+    description:
+      'The race order settled after a pit stop that gained two places, P7 → P5 — engineer says "We gained positions during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
+    event: "position.pitVisitSettled",
+    data: { placesLost: -2, previousPosition: 7, position: 5, isMultiClass: false },
+    requires: ["sdk-connected"],
+    telemetrySequence: [pitStopRaceOrderStep(5)],
+    teardownSequence: PIT_STOP_TEARDOWN,
+  }),
+  inCarOnTrack({
+    id: "position-pit-visit-level-silent",
+    category: "Position",
+    label: "Pit stop changed nothing (silent)",
+    description:
+      'The race order settled after a pit stop that changed no places, P5 → P5 — the pit-stop line speaks only a change, so nothing is said, though the button seeds the live position as P5 so the line would have a number. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
+    event: "position.pitVisitSettled",
+    data: { placesLost: 0, previousPosition: 5, position: 5, isMultiClass: false },
+    requires: ["sdk-connected"],
+    telemetrySequence: [pitStopRaceOrderStep(5)],
+    teardownSequence: PIT_STOP_TEARDOWN,
   }),
   // Race-status (issue #569). Fires when lapsSincePositionChange > 0 && % 3 === 0
   // in a race session. Each shortcut sets the cadence-hit value directly so the

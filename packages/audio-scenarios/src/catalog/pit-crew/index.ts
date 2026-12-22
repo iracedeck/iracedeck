@@ -206,7 +206,12 @@ import {
   type LivePositionResolver,
   registerPositionReadoutVocabulary,
 } from "./position-readout.js";
-import { buildPositionContract, registerPositionVocabulary, SCENARIO_ID_TO_POSITION_ID } from "./position.js";
+import {
+  buildPositionContract,
+  buildPositionPitVisitContract,
+  registerPositionVocabulary,
+  SCENARIO_ID_TO_POSITION_ID,
+} from "./position.js";
 import {
   buildQualifyingInvalidationContract,
   type QualifyingInvalidationSnapshotResolver,
@@ -479,6 +484,7 @@ export {
 export { splitLapTime } from "./lap-time-readout.js";
 export {
   buildPositionContract,
+  buildPositionPitVisitContract,
   POSITION_CLIP_SOURCES,
   type PositionCalloutId,
   positionChangeIsAnnounceable,
@@ -2097,6 +2103,30 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
         SCENARIO_ID_TO_POSITION_ID,
         getPositionCalloutEnabled,
         "position callout",
+        logger,
+      ),
+    ),
+  );
+
+  // Places gained or lost in the player's own pit visit (issue #1756): spoken
+  // on the translator's `position.pitVisitSettled`, about ten seconds after the
+  // car rejoined the track, when a stop or a drive-through changed the player's
+  // place. The same race-finished, caution and pit-road reads as the position
+  // call; the number is
+  // `positionReadout.number`, read live, and the gate STAMPS the shared window
+  // with it (#1861), so the readouts in the twenty seconds after it defer.
+  engine.defineContract(
+    wrapWithMaster(
+      wrapCalloutScenario(
+        buildPositionPitVisitContract({
+          getRaceFinishedFired: d.getRaceFinishedFired,
+          getUnderFullCourseCaution: d.getUnderFullCourseCaution,
+          getLatestTelemetry: d.getLatestTelemetry,
+          getPlayerInPitLane: d.getPlayerInPitLane,
+        }),
+        SCENARIO_ID_TO_POSITION_ID,
+        getPositionCalloutEnabled,
+        "position pit-stop callout",
         logger,
       ),
     ),

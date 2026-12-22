@@ -4801,6 +4801,36 @@
         "text": "That lap didn't count."
       }
     ],
+    "position-pit-visit": [
+      {
+        "name": "lost-a-position-01",
+        "text": "Lost a place in the pits.",
+        "next_request_ids": [
+          "position-intro-worse/currently-01"
+        ]
+      },
+      {
+        "name": "lost-positions-01",
+        "text": "Lost places in the pits.",
+        "next_request_ids": [
+          "position-intro-worse/currently-01"
+        ]
+      },
+      {
+        "name": "gained-a-position-01",
+        "text": "Gained a place in the pits.",
+        "next_request_ids": [
+          "position-intro-worse/currently-01"
+        ]
+      },
+      {
+        "name": "gained-positions-01",
+        "text": "Gained places in the pits.",
+        "next_request_ids": [
+          "position-intro-worse/currently-01"
+        ]
+      }
+    ],
     "position-intro-better": [
       {
         "name": "that-puts-us-to-01",
@@ -31907,6 +31937,31 @@
             "standard": ["{{position.intro}}", "{{position.number}}"]
           }
         }
+      ]
+    },
+    "pit-crew.position-pit-visit": {
+      "comment": "What a visit to pit road in a race, a stop or a drive-through, did to your place, once the order has settled about ten seconds after you are back on the track: \"Lost a place in the pits.\" or \"Gained a place in the pits.\" for one place, \"Lost places in the pits.\" or \"Gained places in the pits.\" for more, then \"We're currently\" and the position, read live. Silent when the visit changed no places.",
+      "test": "Harness → Position → Pit stop lost one (5 → 6), Pit stop lost three (5 → 8), Pit stop gained one (6 → 5) or Pit stop gained two (7 → 5); Pit stop changed nothing (silent) says nothing. With the race or race-oval preset applied, each is heard at its live position. In-sim: in a race, stop in your pit box or drive through and let cars pass, or come out ahead of cars that stopped too; about ten seconds after you are back on the track the line plays.",
+      "sequence": [
+        {
+          "case": "position.pitVisitChange",
+          "of": {
+            "lost-one": [
+              "pool:position-pit-visit/lost-a-position"
+            ],
+            "lost-several": [
+              "pool:position-pit-visit/lost-positions"
+            ],
+            "gained-one": [
+              "pool:position-pit-visit/gained-a-position"
+            ],
+            "gained-several": [
+              "pool:position-pit-visit/gained-positions"
+            ]
+          }
+        },
+        "pool:position-intro-worse/currently",
+        "{{positionReadout.number}}"
       ]
     },
     "pit-crew.overtake-gained": {

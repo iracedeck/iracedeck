@@ -12,7 +12,7 @@
  * `atRacingSpeed` already does. This file pins:
  *
  * - WHICH shortcuts need it, derived rather than listed: the catalog is
- *   registered for real and the four position readouts' own `where:` is asked
+ *   registered for real and the position readouts' own `where:` is asked
  *   about every shortcut's publish, on track and out of the car.
  * - That the setup step works the way the UI runs it — posted to
  *   `/api/telemetry` with the mock's tick loop paused.
@@ -56,16 +56,30 @@ import { createServer } from "./server.js";
 
 const PACKAGE_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-/** The four contracts that say the player's position (#1722 decision 1). */
+/**
+ * The contracts that say the player's position on an event a shortcut can
+ * publish (#1722 decision 1), and the places gained or lost in the pits (#1756),
+ * which asks the same check.
+ */
 const POSITION_READOUT_IDS = [
   "pit-crew.position-change",
   "pit-crew.race-status",
   "pit-crew.overtake-gained-position",
   "pit-crew.overtake-lost-position",
+  "pit-crew.position-pit-visit",
 ];
 
 /** The shortcuts `inCarOnTrack` wrapped: their first step is the shared in-car step. */
 const IN_CAR_WRAPPED = SCENARIO_SHORTCUTS.filter((s) => s.telemetrySequence?.[0] === IN_CAR_ON_TRACK);
+
+/**
+ * Wrapped shortcuts that reach no readout by design: a silent control given a
+ * speaking button's whole setup, so its silence is the readout's own rule and not
+ * missing data — the pit stop that changed nothing (#1756), which the line's `where:`
+ * refuses. Each is checked below to reach no readout, so a control cannot
+ * hide a button that needs the wrap.
+ */
+const SILENT_CONTROLS = ["position-pit-visit-level-silent"];
 
 /** The shortcuts `atRacingSpeed` wrapped, which put the car on track too. */
 const AT_SPEED_WRAPPED = new Set(
@@ -94,7 +108,7 @@ describe("which shortcuts reach a position readout", () => {
     );
     const defineContract = vi.spyOn(engine, "defineContract");
 
-    // Every other read the four `where:`s make is opened, so the pit-road
+    // Every other read the readouts' `where:`s make is opened, so the pit-road
     // check is the one that decides: a readable live position, the overtake
     // gate clear, and the race neither finished nor under a caution (the
     // defaults).
@@ -108,7 +122,7 @@ describe("which shortcuts reach a position readout", () => {
       .map(([contract]) => contract)
       .filter((contract) => POSITION_READOUT_IDS.includes(contract.id));
 
-    // All four, or the derivation below reads a narrower catalog than ships.
+    // Every one, or the derivation below reads a narrower catalog than ships.
     expect(readouts.map((c) => c.id).sort()).toEqual([...POSITION_READOUT_IDS].sort());
 
     /** Which readouts take one of these events, with the car in `state`. */
@@ -148,7 +162,7 @@ describe("which shortcuts reach a position readout", () => {
     _resetEventBus();
   });
 
-  it("finds shortcuts reaching every one of the four readouts — the derivation is not vacuous", () => {
+  it("finds shortcuts reaching every one of the readouts — the derivation is not vacuous", () => {
     const readouts = new Set([...reached.values()].flat());
 
     expect([...readouts].sort()).toEqual([...POSITION_READOUT_IDS].sort());
@@ -161,7 +175,18 @@ describe("which shortcuts reach a position readout", () => {
   it("puts the car on track first for exactly the shortcuts reaching a readout the overtake setup does not cover", () => {
     const needsIt = [...reached.keys()].filter((id) => !AT_SPEED_WRAPPED.has(id)).sort();
 
-    expect(IN_CAR_WRAPPED.map((s) => s.id).sort()).toEqual(needsIt);
+    expect(
+      IN_CAR_WRAPPED.map((s) => s.id)
+        .filter((id) => !SILENT_CONTROLS.includes(id))
+        .sort(),
+    ).toEqual(needsIt);
+  });
+
+  it("wraps each silent control, which reaches no position readout", () => {
+    for (const id of SILENT_CONTROLS) {
+      expect(IN_CAR_WRAPPED.map((s) => s.id)).toContain(id);
+      expect(reached.has(id)).toBe(false);
+    }
   });
 
   it("leaves no shortcut that reaches a position readout without a step putting the car on track", () => {

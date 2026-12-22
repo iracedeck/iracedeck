@@ -54,6 +54,8 @@ import {
 } from "./position-readout.js";
 import {
   buildPositionContract,
+  buildPositionPitVisitContract,
+  PIT_VISIT_CHANGE_KEYS,
   POSITION_CLIP_SOURCES,
   POSITION_READOUT_SHAPE_KEYS,
   POSITION_SCENARIO_IDS,
@@ -238,10 +240,20 @@ beforeEach(() => {
   bus = createMockBus();
   audio = createFakeAudio();
   engine = initializeAudioScenarios(bus, audio, manifest, mockLogger as never, () => VOICE);
-  // The production order (`registerPitCrew`): vocabulary, the contract, the
+  // The production order (`registerPitCrew`): vocabulary, the contracts, the
   // script. The family is registered ALONE, so only its own compile
-  // diagnostics can appear.
+  // diagnostics can appear — with the readout vocabulary beside it, whose
+  // `positionReadout.number` the pit-stop line (issue #1756) speaks.
   registerPositionVocabulary(engine, () => lastSnapshot, liveFromSnapshot);
+  registerPositionReadoutVocabulary(engine, liveFromSnapshot);
+  engine.defineContract(
+    buildPositionPitVisitContract({
+      getRaceFinishedFired: () => raceFinished,
+      getUnderFullCourseCaution: () => underCaution,
+      getLatestTelemetry: () => telemetry,
+      getPlayerInPitLane: () => inPitLane,
+    }),
+  );
   engine.defineContract(
     buildPositionContract(
       () => raceFinished,
@@ -1315,7 +1327,7 @@ describe("position-change contract — invalid lap (issue #572)", () => {
 });
 
 describe("registerPositionVocabulary (issue #1065)", () => {
-  it("publishes the readout-shape case and the three vars, each with a description for a pack author", () => {
+  it("publishes the readout-shape and pit-visit cases and the three vars, each with a description for a pack author", () => {
     const { vars, conds, cases } = engine.vocabulary();
     const positionVars = vars.filter((v) => v.name.startsWith("position."));
 
@@ -1325,6 +1337,11 @@ describe("registerPositionVocabulary (issue #1065)", () => {
 
     expect(positionVars.find((v) => v.name === "position.number")?.description).toContain("position-number");
     expect(cases.filter((c) => c.name.startsWith("position."))).toEqual([
+      {
+        name: "position.pitVisitChange",
+        description: expect.stringContaining("pit stop"),
+        keys: PIT_VISIT_CHANGE_KEYS,
+      },
       {
         name: "position.readoutShape",
         description: expect.stringContaining("shape"),
@@ -1405,19 +1422,39 @@ describe("the bundled script's position entry (issue #1065)", () => {
     const refs = familyReferences(POSITION_SCRIPT);
     const vocabulary = engine.vocabulary();
 
-    expect(refs.vars).toEqual(["position.intro", "position.number", "position.pole"]);
+    // `positionReadout.number` is the readout family's, which the pit-stop
+    // line (issue #1756) speaks: the live number every news line stamps.
+    expect([...refs.vars].sort()).toEqual([
+      "position.intro",
+      "position.number",
+      "position.pole",
+      "positionReadout.number",
+    ]);
     expect(refs.conds).toEqual([]);
     expect(refs.includes).toEqual([]);
     expect(refs.frames).toEqual([]);
-    expect(refs.cases).toEqual([{ name: "position.readoutShape", keys: ["invalid-lap", "pole", "standard"] }]);
+    expect([...refs.cases].sort((a, b) => a.name.localeCompare(b.name))).toEqual([
+      { name: "position.pitVisitChange", keys: ["gained-one", "gained-several", "lost-one", "lost-several"] },
+      { name: "position.readoutShape", keys: ["invalid-lap", "pole", "standard"] },
+    ]);
 
-    const declared = vocabulary.cases.find((v) => v.name === "position.readoutShape");
+    for (const name of ["position.readoutShape", "position.pitVisitChange"]) {
+      const declared = vocabulary.cases.find((v) => v.name === name);
+      const used = refs.cases.find((c) => c.name === name);
 
-    expect(Object.keys(declared?.keys ?? {}).sort()).toEqual(["invalid-lap", "pole", "standard"]);
+      expect(Object.keys(declared?.keys ?? {}).sort(), name).toEqual([...(used?.keys ?? [])].sort());
+    }
   });
 
-  it("addresses exactly the two fixed lines as pools — the slashed form — and every one has a clip in the bundled voice", () => {
-    const sources = ["position-intro-worse/currently", "position-invalid-lap/that-lap-didnt-count"];
+  it("addresses exactly the fixed lines as pools — the slashed form — and every one has a clip in the bundled voice", () => {
+    const sources = [
+      "position-intro-worse/currently",
+      "position-invalid-lap/that-lap-didnt-count",
+      "position-pit-visit/gained-a-position",
+      "position-pit-visit/gained-positions",
+      "position-pit-visit/lost-a-position",
+      "position-pit-visit/lost-positions",
+    ];
 
     expect([...familyReferences(POSITION_SCRIPT).pools].sort()).toEqual(sources);
     expect(POSITION_CLIP_SOURCES.map(({ group, base }) => `${group}/${base}`).sort()).toEqual(sources);

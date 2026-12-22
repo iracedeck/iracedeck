@@ -16,5 +16,15 @@ export const POSITION_CALLOUTS = defineCalloutFamily({
      * without cutting an in-flight clip. Canonical id↔key mapping in this family.
      */
     change: { key: "calloutEnabledPositionChange", label: "Position changed" },
+    /**
+     * Opt-in for the places-gained-or-lost-in-the-pits line (issue #1756): about
+     * ten seconds after the player rejoins the circuit from a stop or a
+     * drive-through, the engineer says it cost or gained places, then the
+     * current position. Races only; silent when the visit changed nothing.
+     * Ships on (no `default`). Switching it off silences the line only: the
+     * translator still holds the overtake calls through the visit, so its places
+     * are never announced as overtakes.
+     */
+    "pit-visit": { key: "calloutEnabledPositionPitVisit", label: "Places gained or lost in the pits" },
   },
 });

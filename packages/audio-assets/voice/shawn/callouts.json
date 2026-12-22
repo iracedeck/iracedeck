@@ -1726,6 +1726,31 @@
         }
       ]
     },
+    "pit-crew.position-pit-visit": {
+      "comment": "What a visit to pit road in a race, a stop or a drive-through, did to your place, once the order has settled about ten seconds after you are back on the track: \"Lost a place in the pits.\" or \"Gained a place in the pits.\" for one place, \"Lost places in the pits.\" or \"Gained places in the pits.\" for more, then \"We're currently\" and the position, read live. Silent when the visit changed no places.",
+      "test": "Harness → Position → Pit stop lost one (5 → 6), Pit stop lost three (5 → 8), Pit stop gained one (6 → 5) or Pit stop gained two (7 → 5); Pit stop changed nothing (silent) says nothing. With the race or race-oval preset applied, each is heard at its live position. In-sim: in a race, stop in your pit box or drive through and let cars pass, or come out ahead of cars that stopped too; about ten seconds after you are back on the track the line plays.",
+      "sequence": [
+        {
+          "case": "position.pitVisitChange",
+          "of": {
+            "lost-one": [
+              "pool:position-pit-visit/lost-a-position"
+            ],
+            "lost-several": [
+              "pool:position-pit-visit/lost-positions"
+            ],
+            "gained-one": [
+              "pool:position-pit-visit/gained-a-position"
+            ],
+            "gained-several": [
+              "pool:position-pit-visit/gained-positions"
+            ]
+          }
+        },
+        "pool:position-intro-worse/currently",
+        "{{positionReadout.number}}"
+      ]
+    },
     "pit-crew.overtake-gained": {
       "comment": "The reaction to a gained overtake, one line chosen by what the pass earned: the lead (overall, or in class in a multi-class race), second or third place — each of those states the position itself, so no readout follows — or the plain \"Nice pass\" for anything else, which the separate position readout then completes. A podium pass always reacts; any other pass reacts about one time in three, and a place gained because a car ahead retired never does.",
       "test": "Harness → Overtakes → Gained — now P5 (nice pass), Gained the lead (P2 → P1), Gained — multi-class (class P3 → P2), Gained — P3 → P2 (podium line), Gained — P4 → P3 (podium line); Gained — retirement (readout only) stays silent here. In-sim: pass a car cleanly in a race.",

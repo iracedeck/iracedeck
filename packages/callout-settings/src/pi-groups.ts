@@ -167,7 +167,7 @@ export const CALLOUT_PI_SECTIONS = [
         id: "position",
         title: "Position",
         description:
-          "After a race lap that changes your position, and after each timed lap in qualifying, the engineer tells you where you stand.",
+          "After a race lap that changes your position, a pit stop that costs you places, or a timed lap in qualifying, the engineer tells you where you stand.",
         families: [POSITION_CALLOUTS],
       },
       {
