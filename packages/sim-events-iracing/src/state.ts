@@ -954,6 +954,23 @@ export type PitCycleState = {
    */
   pendingLossReturnedCars: number[];
   /**
+   * The mirror of {@link pendingLossFloor} on the gain side: the positions a
+   * pending loss given back on the tick the open gain opened was measured
+   * from. A pit-cycle gain counts its places from no further back than here,
+   * so the given-back places, which nothing counted, are not added to the
+   * burst, and a burst it opens announces the move from here. `null` when the
+   * gain opened otherwise or none is open.
+   */
+  pendingGainCeiling: { previousPosition: number; previousClassPosition: number } | null;
+  /**
+   * The mirror of {@link pendingLossReturnedCars}: the cars of a pending loss
+   * given back on the tick the open gain opened. Passing one of them back
+   * returns a place nothing counted, so its crossing is no part of the gain
+   * and cannot make a pit-cycle gain an `overtake.completed`. Empty when the
+   * gain opened otherwise or none is open.
+   */
+  pendingGainReturnedCars: number[];
+  /**
    * The cars counted into the open burst less than `PIT_CYCLE_RECROSS_MS`
    * ago, with the time the gain confirmed, for the re-cross rule; older
    * entries are pruned on every tick the diff runs past its gates, and all of
@@ -971,6 +988,8 @@ export function createPitCycleState(): PitCycleState {
     pendingLossCrossings: [],
     pendingLossFloor: 0,
     pendingLossReturnedCars: [],
+    pendingGainCeiling: null,
+    pendingGainReturnedCars: [],
     recentMembers: [],
     burst: null,
   };

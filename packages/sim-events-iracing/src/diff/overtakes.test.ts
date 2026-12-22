@@ -3614,6 +3614,54 @@ describe("diffOvertakes — ordinary changes while a burst is open (#943, #597)"
   });
 });
 
+describe("diffOvertakes — a gain after a loss given back counts only what nothing counted (#943)", () => {
+  // P4 said. Car 4 comes past from the pit lane (P5, pending), and inside that
+  // loss's hold the player passes it back and car 3 in its stall: P3.
+  const P5_CAR4_BY = [1, 2, 3, 4, PLAYER_IDX, 5];
+
+  it("adds the one place made from P4 to the burst, not two from P5, and announces P4 to P3", () => {
+    const race = pitCycleRace(P4);
+
+    race.at(P5_CAR4_BY, 1000, { lane: [4] });
+    race.at(P3, 2000, { lane: [4], stall: [3] });
+    race.at(P3, 2000 + OVERTAKE_HOLD_MS, { lane: [4], stall: [3] });
+
+    expect(race.state.pitCycle.burst).toMatchObject({ places: 1, withheld: 1, previousPosition: 4 });
+
+    race.at(P3, 2000 + OVERTAKE_HOLD_MS + PIT_CYCLE_QUIET_MS, { stall: [3] });
+
+    expect(race.events.map((e) => e.event)).toEqual(["position.pittedCarsPassed"]);
+    expect(race.events[0]?.data).toMatchObject({ places: 1, previousPosition: 4, position: 3 });
+  });
+
+  it("counts a car that took a racing place and was passed back as no part of the gain: a pit-cycle gain, not a pass", () => {
+    const race = pitCycleRace(P4);
+
+    // Car 4 gets by on the circuit this time.
+    race.at(P5_CAR4_BY, 1000);
+    race.at(P3, 2000, { stall: [3] });
+    race.at(P3, 2000 + OVERTAKE_HOLD_MS, { stall: [3] });
+
+    expect(overtakeEvents(race.events)).toEqual([]);
+    expect(race.state.pitCycle.burst).toMatchObject({ places: 1, previousPosition: 4 });
+  });
+
+  it("forgets the ceiling and the returned cars when the gain closes", () => {
+    const race = pitCycleRace(P4);
+
+    race.at(P5_CAR4_BY, 1000, { lane: [4] });
+    race.at(P3, 2000, { lane: [4], stall: [3] });
+
+    expect(race.state.pitCycle.pendingGainCeiling).toEqual({ previousPosition: 4, previousClassPosition: 4 });
+    expect(race.state.pitCycle.pendingGainReturnedCars).toEqual([4]);
+
+    race.at(P3, 2000 + OVERTAKE_HOLD_MS, { lane: [4], stall: [3] });
+
+    expect(race.state.pitCycle.pendingGainCeiling).toBeNull();
+    expect(race.state.pitCycle.pendingGainReturnedCars).toEqual([]);
+  });
+});
+
 describe("the pitCycle slice (#943)", () => {
   it("starts empty, as the replay wipe's fresh state does", () => {
     expect(createInitialState().pitCycle).toEqual({
@@ -3621,6 +3669,8 @@ describe("the pitCycle slice (#943)", () => {
       pendingLossCrossings: [],
       pendingLossFloor: 0,
       pendingLossReturnedCars: [],
+      pendingGainCeiling: null,
+      pendingGainReturnedCars: [],
       recentMembers: [],
       burst: null,
     });
