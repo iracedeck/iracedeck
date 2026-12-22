@@ -456,7 +456,10 @@ export const EVENT_TEMPLATES = [
     description:
       "The player gained places on cars in their pit box or the pit lane and is now past the pit lane (issue #943): " +
       "one event per pass of the pits, never for a gain that also passed a car racing on track. `places` is the net " +
-      "gain, in class in a multi-class race; the positions are before the first of these gains and now",
+      "gain, in class in a multi-class race; the positions are before the first of these gains and now. The line " +
+      "reads the live position from the translator, not from this payload, so it is silent without a ranked order " +
+      "and on pit road: connect the mock SDK, apply the race preset, and use the pitted-cars shortcuts, which seed " +
+      "the order",
     data: { places: 2, previousPosition: 7, position: 5, isMultiClass: false },
   },
   {
