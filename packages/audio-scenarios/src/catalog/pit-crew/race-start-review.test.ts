@@ -89,11 +89,11 @@ const manifest: AudioAssetsManifest = {
 /** The JSON import types `schema` as `number`, hence the cast. */
 const SCRIPT = defaultScript as CalloutScript;
 
-/** The bundled script narrowed to the start review's entry and the one fragment it includes. */
+/** The bundled script narrowed to the start review's entry; the review includes no fragment. */
 const REVIEW_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: { [RACE_START_REVIEW_SCENARIO_ID]: SCRIPT.scenarios[RACE_START_REVIEW_SCENARIO_ID] },
-  fragments: { "start-review-tail": SCRIPT.fragments!["start-review-tail"] },
+  fragments: {},
 };
 
 const ON_TRACK = { IsOnTrack: true, OnPitRoad: false, PlayerTrackSurface: TrkLoc.OnTrack };
@@ -911,31 +911,41 @@ describe("the bundled scripts' start-review entry", () => {
             "pool:start-review/lost-some",
             "pool:position-intro-worse/currently",
             "{{positionReadout.number}}",
-            "@start-review-tail",
+            {
+              optional: [
+                {
+                  case: "startReview.raceLeft",
+                  of: {
+                    counted: ["{{startReview.lapsToFix}}"],
+                    long: ["pool:start-review/plenty-left"],
+                    open: ["pool:start-review/plenty-left"],
+                  },
+                },
+              ],
+            },
           ],
           lostMany: [
             "pool:start-review/lost-many",
             "pool:position-intro-worse/currently",
             "{{positionReadout.number}}",
-            "@start-review-tail",
+            {
+              optional: [
+                {
+                  case: "startReview.raceLeft",
+                  of: {
+                    counted: ["{{startReview.lapsToFix}}"],
+                    long: ["pool:start-review/plenty-left"],
+                    open: ["pool:start-review/plenty-left"],
+                  },
+                },
+              ],
+            },
           ],
         },
       },
     ]);
-    expect(script.fragments?.["start-review-tail"]?.sequence).toEqual([
-      {
-        optional: [
-          {
-            case: "startReview.raceLeft",
-            of: {
-              counted: ["{{startReview.lapsToFix}}"],
-              long: ["pool:start-review/plenty-left"],
-              open: ["pool:start-review/plenty-left"],
-            },
-          },
-        ],
-      },
-    ]);
+    // One scenario, so the shared tail is written in both branches, never a fragment (a fragment is shared between scenarios).
+    expect(script.fragments?.["start-review-tail"]).toBeUndefined();
   });
 
   it("names only vocabulary the registration defines, with the declared case keys", () => {
@@ -943,7 +953,7 @@ describe("the bundled scripts' start-review entry", () => {
     const vocabulary = engine.vocabulary();
 
     expect(refs.vars).toEqual(["positionReadout.number", "startReview.lapsToFix"]);
-    expect(refs.includes).toEqual(["start-review-tail"]);
+    expect(refs.includes).toEqual([]);
 
     for (const v of refs.vars) expect(vocabulary.vars.map((x) => x.name)).toContain(v);
 

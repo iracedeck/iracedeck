@@ -232,13 +232,13 @@ const RACE_START_SCRIPT: CalloutScript = {
 
 /**
  * The bundled script narrowed to the whole family — the brief and the start
- * review (issue #1925) — with the one fragment the review includes, so the
- * clip-source check below reads every pool the family addresses.
+ * review (issue #1925) — so the clip-source check below reads every pool the
+ * family addresses.
  */
 const RACE_START_FAMILY_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(RACE_START_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: { "start-review-tail": SCRIPT.fragments!["start-review-tail"] },
+  fragments: {},
 };
 
 /**

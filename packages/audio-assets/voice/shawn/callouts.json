@@ -1936,13 +1936,47 @@
               "pool:start-review/lost-some",
               "pool:position-intro-worse/currently",
               "{{positionReadout.number}}",
-              "@start-review-tail"
+              {
+                "optional": [
+                  {
+                    "case": "startReview.raceLeft",
+                    "of": {
+                      "counted": [
+                        "{{startReview.lapsToFix}}"
+                      ],
+                      "long": [
+                        "pool:start-review/plenty-left"
+                      ],
+                      "open": [
+                        "pool:start-review/plenty-left"
+                      ]
+                    }
+                  }
+                ]
+              }
             ],
             "lostMany": [
               "pool:start-review/lost-many",
               "pool:position-intro-worse/currently",
               "{{positionReadout.number}}",
-              "@start-review-tail"
+              {
+                "optional": [
+                  {
+                    "case": "startReview.raceLeft",
+                    "of": {
+                      "counted": [
+                        "{{startReview.lapsToFix}}"
+                      ],
+                      "long": [
+                        "pool:start-review/plenty-left"
+                      ],
+                      "open": [
+                        "pool:start-review/plenty-left"
+                      ]
+                    }
+                  }
+                ]
+              }
             ]
           }
         }
@@ -2328,29 +2362,6 @@
             "{{gap.readoutIntro}}",
             "{{gap.second}}",
             "{{gap.decimal}}"
-          ]
-        }
-      ]
-    },
-    "start-review-tail": {
-      "comment": "The forward-looking tail both poor-start grades of the start review share: the laps left to fix it as one sentence in a race of twenty laps or fewer after this one, plenty of racing left in a longer or timed race, and nothing in a one-lap race. One optional whole clause, so a voice missing one count's line loses only the tail and the rest of the review still plays.",
-      "sequence": [
-        {
-          "optional": [
-            {
-              "case": "startReview.raceLeft",
-              "of": {
-                "counted": [
-                  "{{startReview.lapsToFix}}"
-                ],
-                "long": [
-                  "pool:start-review/plenty-left"
-                ],
-                "open": [
-                  "pool:start-review/plenty-left"
-                ]
-              }
-            }
           ]
         }
       ]
