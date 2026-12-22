@@ -160,7 +160,7 @@ export const CALLOUT_PI_SECTIONS = [
         id: "race",
         title: "Race",
         description:
-          "In a race, the engineer gives you your grid position and the conditions at the start, your position every three laps, and your final result.",
+          "In a race, the engineer gives you your grid position and the conditions at the start, how the start went, your position every three laps, and your final result.",
         families: [RACE_START_CALLOUTS, RACE_STATUS_CALLOUTS, RACE_END_CALLOUTS],
       },
       {
