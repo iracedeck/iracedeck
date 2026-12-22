@@ -371,6 +371,34 @@ Because the callout fires off the session-change event, it arrives in time to be
 
 If an urgent call, such as the start lights or the spotter calling a car alongside, cuts the brief short, the brief is not repeated, so a busy start never plays it over and over.
 
+## Start Review
+
+About two thirds of the way round the first lap of a race, once the opening shuffle has settled, the Race Engineer tells you how the start went and where you are now. The verdict comes from the places you gained or lost since the grid, and the position follows it:
+
+- **Five or more places gained** — *"What a start! We've made up a lot of places. We're currently pee four."*
+- **Three or four gained** — *"Really good start. We've picked up a few places. We're currently pee six."*
+- **One or two gained** — *"Good start. We've made a bit of ground. We're currently pee seven."*
+- **No change** — *"Clean start. We've held our position. We're currently pee eight."*
+- **Still leading from pole** — *"Clean getaway from pole. We're still out front, keep it tidy."*
+- **One or two lost** — *"Not the best start. We've slipped back a little. We're currently pee nine."*
+- **Three or more lost** — *"Rough start. We've lost some ground there. We're currently pee twelve."*
+
+After a poor start the engineer adds how much race is left to put it right. When 20 laps or fewer follow the first one, he counts them — *"Rough start. We've lost some ground there. We're currently pee twelve. We've still got nineteen laps to fix it."* — and in a longer race, or a timed one, he says *"There's still plenty of racing left. Stay patient and it will come."* instead. A good start gets no such line, and nor does a one-lap race, which has nothing left to fix it in.
+
+Only the cars that took the start count. An empty grid slot, or a car that starts from the pit lane, never turns into a place you gained, so if two such cars were ahead of you on the grid and you passed nobody, you hear that you held your position. In a multi-class race everything is about your class: only cars of your class count, the position is your class position, and leading your class from class pole plays the clean-getaway line.
+
+The verdict and the position are both read at the moment the line is spoken, so if the radio was busy and you lost another place in the meantime, the two still agree. Overtake calls keep running through the first lap as usual, but for a short while after the review they don't repeat the position it just gave you. The position update at the end of the lap still comes, unless you cross the line right after the review.
+
+The review stays silent:
+
+- in practice, qualifying and warmups, and in heat and consolation races;
+- when you start from the pit lane, or join the race after the start;
+- when you reach the pit lane, get towed or reset before the review is due on the first lap;
+- when a full-course caution is out as the review comes due, or comes out before it is spoken — a caution that has already ended by then doesn't silence it;
+- on pit road or out of the car. If you turn into the pit lane while it waits for the radio, it's dropped.
+
+If an urgent call, such as the spotter calling a car alongside, cuts the review short, it is not repeated. Toggle it from **Race Engineer Callouts → Race → Start review**, enabled by default.
+
 ## Setup Warning
 
 Right after the qualifying or race intro, the Race Engineer adds a quick "double-check your setup" nudge when the loaded setup's **name** looks wrong for the session — *"Our setup name suggests that we're on a race setup. Please double-check."* in qualifying, or *"Our setup name suggests that we're on a qualifying setup. Please double-check."* in a race. It's an easy, costly mistake to line up for the race still trimmed out on the qualifying setup (or qualify on a heavy race setup), and a name-based heads-up catches it before it matters.
@@ -480,7 +508,7 @@ In multi-class series the engineer reads your class position, not the overall �
 
 Mid-race position swaps fire as they happen, in **two parts**: a reaction, then the current position. When you pass someone and hold the new spot for about three seconds, the engineer reacts — *"Nice pass."* — and then, a beat later, reads your position — *"We're currently pee five."* Taking the lead gets a single dedicated line instead — *"Nice pass! We're now leading race. Let's keep it that way!"* — with no position follow-up (it already says you're leading). When someone passes you and the new (worse) spot sticks for the same window, the engineer says *"Come on, Niklas. Don't give up positions like that."* and then *"We're currently pee five."*
 
-The position in that second part is read from **live telemetry at the moment it's spoken**, so it's accurate even if you've gained or lost another spot in the second or two since the pass settled. Every "We're currently P[n]" line works this way — the mid-race overtake readout, the per-lap position update, and the every-3-laps status all read your live position when they speak. **The position is announced on every overtake** — in a sustained battle you'll keep hearing where you are, even when the reaction catchphrase is throttled.
+The position in that second part is read from **live telemetry at the moment it's spoken**, so it's accurate even if you've gained or lost another spot in the second or two since the pass settled. Every "We're currently P[n]" line works this way — the mid-race overtake readout, the per-lap position update, and the every-3-laps status all read your live position when they speak. **The position is announced on every overtake**, except for a short while after the [start review](#start-review) — in a sustained battle you'll keep hearing where you are, even when the reaction catchphrase is throttled.
 
 None of these position lines play while you're on pit road — in the pit lane or in your pit stall — or out of the car, and the lap that takes you into the pits is never announced, even when its call would come after you have rejoined. A line already being said as you turn into the pit lane is cut short. The order is in flux during a stop, so a line still waiting to be said when you reach pit road is dropped rather than saved for later. A stop or a drive-through that gained or cost you places gets its own call once you're back on track — see [Places gained or lost in the pits](#places-gained-or-lost-in-the-pits-races); otherwise the next ordinary call — the position update after your next lap, or the next every-3-laps status — tells you where you are then.
 
@@ -856,9 +884,10 @@ Under **Qualifying**, one callout is toggleable, enabled by default (see [Qualif
 
 - **Lap invalidated** — the *"This lap will be invalidated."* announcement (plus the laps-remaining tail) the engineer plays when you pick up an incident on a counted qualifying lap. Disabling this doesn't change how iRacing scores the lap — it only silences the announcement.
 
-Under **Race**, three callouts are toggleable, all enabled by default:
+Under **Race**, four callouts are toggleable, all enabled by default:
 
 - **Race start** — the greeting + grid-position + conditions brief the engineer reads a few seconds after the session changes to a race ("Time to race, Niklas. Qualifying put us to P seven. …"). Replaces the session-start callout in race sessions, so there's no double-greeting.
+- **Start review** (`calloutEnabledRaceStartReview`) — the verdict on your start and your position, about two thirds of the way round the first lap (*"Good start. We've made a bit of ground. We're currently pee seven."*) and, after a poor start, how much race is left to fix it (see [Start Review](#start-review) above). Race sessions only.
 - **Position status (every 3 laps)** — the periodic *"We're currently pee five."* status (or *"We're still leading the race. Keep it up."* when you're P1) the engineer reads every 3 laps while your effective position holds. Race sessions only.
 - **Final result** — the *"Niklas, we won!"* / *"second place"* / *"podium"* / *"the race is over. The final result for us is pee seven."* line that fires once when you cross the line under the checkered. Race sessions only.
 

@@ -3587,6 +3587,67 @@
       }
     },
     {
+      "id": "pit-crew.race-start-review",
+      "family": "race-start",
+      "event": "position.startSettled",
+      "description": "Part way round the first lap of a race, once the start has settled, with you in the car, off pit road and no full-course caution out; never after a lap-one stop or a pit-lane start.",
+      "frame": "radio",
+      "weight": 50,
+      "weightBand": "NORMAL",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "Re-checked at speak time: the driver is in the car and off pit road, the race is not over or restarted and no full-course caution is out; speaking it holds position readouts off for twenty seconds.",
+      "endsOn": "You enter pit road while the position call is waiting or still being spoken.",
+      "base": "voice/{voice}",
+      "comment": "Part way round the first lap, once the start has settled: how the start went and where we are now. A graded opener, from a big gain through a clean start to a rough one, then \"We're currently P N\"; a clean getaway from pole says we are still out front instead of a number. A poor start adds a tail that looks forward: the laps left to fix it in a race of twenty laps or fewer after this one, or plenty of racing left in a longer or timed one. The grade is read when the line is spoken, so it agrees with the number, and the tail is an optional whole clause the line reads true without.",
+      "test": "Harness → Scenario Shortcuts → Race → Start review: gained many (+6, P12 → P6), and the other Start review buttons for each grade (gained several, gained some, held, held from pole, lost some) and the tails (lost, 19 laps left for the count; lost, timed race and lost many for plenty of racing left). In-sim: start an AI race from the grid, standing or rolling, and gain or lose places on the opening lap; the line comes about two thirds of the way round it, and not after a lap-one pit stop, a start from the pit lane or under a full-course caution.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "position-intro-worse/currently",
+          "start-review/gained-many",
+          "start-review/gained-several",
+          "start-review/gained-some",
+          "start-review/held",
+          "start-review/held-lead",
+          "start-review/lost-many",
+          "start-review/lost-some",
+          "start-review/plenty-left"
+        ],
+        "vars": [
+          "positionReadout.number",
+          "startReview.lapsToFix"
+        ],
+        "conds": [],
+        "cases": [
+          {
+            "name": "startReview.grade",
+            "keys": [
+              "gainedMany",
+              "gainedSeveral",
+              "gainedSome",
+              "held",
+              "heldLead",
+              "lostMany",
+              "lostSome"
+            ]
+          },
+          {
+            "name": "startReview.raceLeft",
+            "keys": [
+              "counted",
+              "long",
+              "open"
+            ]
+          }
+        ],
+        "includes": [
+          "start-review-tail"
+        ],
+        "frames": []
+      }
+    },
+    {
       "id": "pit-crew.race-status",
       "family": "race-status",
       "event": "lap.completed",
@@ -5671,7 +5732,8 @@
         "usedBy": [
           "pit-crew.overtake-gained-position",
           "pit-crew.overtake-lost-position",
-          "pit-crew.position-pit-visit"
+          "pit-crew.position-pit-visit",
+          "pit-crew.race-start-review"
         ]
       },
       {
@@ -5927,6 +5989,13 @@
         "usedBy": [
           "pit-crew.spotter-call",
           "pit-crew.spotter-info"
+        ]
+      },
+      {
+        "name": "startReview.lapsToFix",
+        "description": "The full laps left after the first one as a whole sentence, \"We've still got nineteen laps to fix it\", from the laps-to-fix-<n> lines of the start-review clip group; resolves only when startReview.raceLeft is counted, so keep it inside that branch.",
+        "usedBy": [
+          "pit-crew.race-start-review"
         ]
       },
       {
@@ -6212,6 +6281,21 @@
         ]
       },
       {
+        "name": "startReview.fromPole",
+        "description": "The driver started from pole: first on the grid among the cars that took the start, or first in class in a multi-class race.",
+        "usedBy": []
+      },
+      {
+        "name": "startReview.gained",
+        "description": "The start won places: more gained than lost since the grid, read again at the moment it is spoken.",
+        "usedBy": []
+      },
+      {
+        "name": "startReview.lost",
+        "description": "The start lost places: more lost than gained since the grid, read again at the moment it is spoken.",
+        "usedBy": []
+      },
+      {
         "name": "tireWear.hasWear",
         "description": "At least one tire in the tire-wear report reads below one hundred percent as a whole number, so a heaviest-wear sentence names real wear rather than a tie-break between untouched tires.",
         "usedBy": [
@@ -6405,6 +6489,34 @@
           "pit-crew.flag-checkered",
           "pit-crew.flag-green",
           "pit-crew.flag-white"
+        ]
+      },
+      {
+        "name": "startReview.grade",
+        "description": "How the race start went, from the places gained or lost since the grid against the cars of your class that took the start, read again at the moment it is spoken. Exactly one key applies per start review.",
+        "keys": {
+          "gainedMany": "Five or more places gained since the grid.",
+          "gainedSeveral": "Three or four places gained since the grid.",
+          "gainedSome": "One or two places gained since the grid.",
+          "held": "No net change since the grid, and not leading.",
+          "heldLead": "No net change since the grid while leading the race, or the class in a multi-class race — a clean getaway from pole.",
+          "lostSome": "One or two places lost since the grid.",
+          "lostMany": "Three or more places lost since the grid."
+        },
+        "usedBy": [
+          "pit-crew.race-start-review"
+        ]
+      },
+      {
+        "name": "startReview.raceLeft",
+        "description": "How much race is left after the first lap to make up a poor start in: a count of laps, a long race, or a timed one. No key applies in a one-lap race, so a case with no default says nothing there.",
+        "keys": {
+          "counted": "A lap race with at most 20 full laps after this one, to count out with startReview.lapsToFix.",
+          "long": "A lap race with more than 20 full laps after this one.",
+          "open": "A timed race, or one whose clock will end it before its lap count does — the laps left are not known."
+        },
+        "usedBy": [
+          "pit-crew.race-start-review"
         ]
       },
       {
@@ -63933,7 +64045,8 @@
           "usedBy": [
             "pit-crew.caution-position",
             "pit-crew.position-change",
-            "pit-crew.position-pit-visit"
+            "pit-crew.position-pit-visit",
+            "pit-crew.race-start-review"
           ],
           "viaVar": [
             "position.intro",
@@ -73850,6 +73963,347 @@
           "takes": 1,
           "usedBy": [
             "pit-crew.start-light-ready"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        }
+      ]
+    },
+    {
+      "group": "start-review",
+      "lines": [
+        {
+          "base": "gained-many",
+          "texts": [
+            "What a start! We've made up a lot of places."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-start-review"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "gained-several",
+          "texts": [
+            "Really good start. We've picked up a few places."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-start-review"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "gained-some",
+          "texts": [
+            "Good start. We've made a bit of ground."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-start-review"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "held",
+          "texts": [
+            "Clean start. We've held our position."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-start-review"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "held-lead",
+          "texts": [
+            "Clean getaway from pole. We're still out front, keep it tidy."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-start-review"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "laps-to-fix-1",
+          "texts": [
+            "We've still got one lap to fix it."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "startReview.lapsToFix"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-to-fix-10",
+          "texts": [
+            "We've still got ten laps to fix it."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "startReview.lapsToFix"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-to-fix-11",
+          "texts": [
+            "We've still got eleven laps to fix it."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "startReview.lapsToFix"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-to-fix-12",
+          "texts": [
+            "We've still got twelve laps to fix it."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "startReview.lapsToFix"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-to-fix-13",
+          "texts": [
+            "We've still got thirteen laps to fix it."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "startReview.lapsToFix"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-to-fix-14",
+          "texts": [
+            "We've still got fourteen laps to fix it."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "startReview.lapsToFix"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-to-fix-15",
+          "texts": [
+            "We've still got fifteen laps to fix it."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "startReview.lapsToFix"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-to-fix-16",
+          "texts": [
+            "We've still got sixteen laps to fix it."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "startReview.lapsToFix"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-to-fix-17",
+          "texts": [
+            "We've still got seventeen laps to fix it."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "startReview.lapsToFix"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-to-fix-18",
+          "texts": [
+            "We've still got eighteen laps to fix it."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "startReview.lapsToFix"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-to-fix-19",
+          "texts": [
+            "We've still got nineteen laps to fix it."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "startReview.lapsToFix"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-to-fix-2",
+          "texts": [
+            "We've still got two laps to fix it."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "startReview.lapsToFix"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-to-fix-20",
+          "texts": [
+            "We've still got twenty laps to fix it."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "startReview.lapsToFix"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-to-fix-3",
+          "texts": [
+            "We've still got three laps to fix it."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "startReview.lapsToFix"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-to-fix-4",
+          "texts": [
+            "We've still got four laps to fix it."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "startReview.lapsToFix"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-to-fix-5",
+          "texts": [
+            "We've still got five laps to fix it."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "startReview.lapsToFix"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-to-fix-6",
+          "texts": [
+            "We've still got six laps to fix it."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "startReview.lapsToFix"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-to-fix-7",
+          "texts": [
+            "We've still got seven laps to fix it."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "startReview.lapsToFix"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-to-fix-8",
+          "texts": [
+            "We've still got eight laps to fix it."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "startReview.lapsToFix"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "laps-to-fix-9",
+          "texts": [
+            "We've still got nine laps to fix it."
+          ],
+          "takes": 1,
+          "usedBy": [],
+          "viaVar": [
+            "startReview.lapsToFix"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "lost-many",
+          "texts": [
+            "Rough start. We've lost some ground there."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-start-review"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "lost-some",
+          "texts": [
+            "Not the best start. We've slipped back a little."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-start-review"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "plenty-left",
+          "texts": [
+            "There's still plenty of racing left. Stay patient and it will come."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.race-start-review"
           ],
           "viaVar": [],
           "playedBy": null
