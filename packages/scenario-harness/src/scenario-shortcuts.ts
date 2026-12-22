@@ -5566,16 +5566,19 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // nobody. The teardown keeps that order through the pitted-cars line's own
   // queue wait (`pittedCarsListenMs`) and then deletes it. Both refuse to
   // start while the mock SDK is disconnected: a disconnected translator takes
-  // no tick, so the seeded order would never reach the line.
+  // no tick, so the seeded order would never reach the line; and without the
+  // race presets' roster (`race-preset-roster`), which the order is indexed
+  // for, as the start-review buttons do. How a button leaves a pit road an
+  // earlier one left set is #1952's, for every button `inCarOnTrack` wraps.
   inCarOnTrack({
     id: "overtake-pitted-car",
     category: "Overtakes",
     label: "Gained on a pitted car (P6 → P5)",
     description:
-      'One place gained on a car in its pit box, P6 → P5, announced once past the pit lane — engineer says "We gained a position by passing a pitted car. We\'re currently pee five." with the live position, which the button seeds as P5. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
+      'One place gained on a car in its pit box, P6 → P5, announced once past the pit lane — engineer says "We gained a position by passing a pitted car. We\'re currently pee five." with the live position, which the button seeds as P5. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
     event: "position.pittedCarsPassed",
     data: { places: 1, previousPosition: 6, position: 5, isMultiClass: false },
-    requires: ["sdk-connected"],
+    requires: ["race-preset-roster", "sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(5)],
     teardownSequence: PITTED_CARS_TEARDOWN,
   }),
@@ -5584,10 +5587,10 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Overtakes",
     label: "Gained on pitted cars (P8 → P5)",
     description:
-      'Three places gained on cars in their pit boxes or the pit lane on one pass of the pits, P8 → P5 — engineer says "We gained positions by passing pitted cars. We\'re currently pee five." with the live position, which the button seeds as P5. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
+      'Three places gained on cars in their pit boxes or the pit lane on one pass of the pits, P8 → P5 — engineer says "We gained positions by passing pitted cars. We\'re currently pee five." with the live position, which the button seeds as P5. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
     event: "position.pittedCarsPassed",
     data: { places: 3, previousPosition: 8, position: 5, isMultiClass: false },
-    requires: ["sdk-connected"],
+    requires: ["race-preset-roster", "sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(5)],
     teardownSequence: PITTED_CARS_TEARDOWN,
   }),

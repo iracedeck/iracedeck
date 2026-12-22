@@ -99,10 +99,14 @@ describe("the pitted-cars buttons' setup", () => {
 describe("what the pitted-cars buttons are heard to do (issue #943)", () => {
   const { boot, apply, publish, press, heard, heardAndCleared } = useHeardRig(CLIP_MS);
 
-  it.each(BUTTONS)("%s refuses to start while the mock SDK is disconnected", (id) => {
-    // A disconnected translator takes no tick, so the seeded order would never be read.
-    expect(shortcutOf(id).requires).toEqual(["sdk-connected"]);
-  });
+  it.each(BUTTONS)(
+    "%s refuses to start while the mock SDK is disconnected or without the race presets' roster",
+    (id) => {
+      // A disconnected translator takes no tick, so the seeded order would never
+      // be read; and the order is indexed for the race presets' roster.
+      expect(shortcutOf(id).requires).toEqual(["race-preset-roster", "sdk-connected"]);
+    },
+  );
 
   it.each(["race", "race-oval"])("one pitted car is heard at its live position, P5, on the %s preset", (preset) => {
     boot(preset, { ticking: false });
