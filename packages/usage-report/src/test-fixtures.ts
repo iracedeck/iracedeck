@@ -115,6 +115,8 @@ type Def = {
   type: string;
   shape?: Record<string, z.core.$ZodType>;
   element?: z.core.$ZodType;
+  catchall?: z.core.$ZodType;
+  keyType?: z.core.$ZodType;
   valueType?: z.core.$ZodType;
   options?: readonly z.core.$ZodType[];
   innerType?: z.core.$ZodType;
@@ -127,7 +129,8 @@ const LEAF_TYPES = new Set(["string", "number", "int", "boolean", "enum", "liter
 
 /**
  * Every key of every object schema reachable from `schema`, as dotted paths.
- * Throws at a kind of schema it cannot walk, so a key inside one is never
+ * A record with a closed key set counts as an object with those keys. Throws
+ * at a kind of schema it cannot walk, an object that admits other keys included, so a key inside one is never
  * silently left out of what the tests compare.
  */
 export function schemaKeyPaths(schema: z.core.$ZodType, prefix = ""): string[] {
@@ -136,6 +139,10 @@ export function schemaKeyPaths(schema: z.core.$ZodType, prefix = ""): string[] {
 
   switch (def.type) {
     case "object":
+      if (def.catchall && def.catchall._zod.def.type !== "never") {
+        throw new Error("schemaKeyPaths cannot walk an object that admits keys it does not name");
+      }
+
       return Object.entries(def.shape ?? {}).flatMap(([key, child]) => {
         const path = prefix === "" ? key : `${prefix}.${key}`;
 
@@ -145,10 +152,22 @@ export function schemaKeyPaths(schema: z.core.$ZodType, prefix = ""): string[] {
       if (def.element) children.push(def.element);
 
       break;
-    case "record":
+    case "record": {
+      // Empty for a grammar-shaped key, the values for an enum or a literal.
+      const keys = [...(def.keyType?._zod.values ?? [])].map(String);
+
+      if (keys.length > 0) {
+        return keys.flatMap((key) => {
+          const path = prefix === "" ? key : `${prefix}.${key}`;
+
+          return [path, ...(def.valueType ? schemaKeyPaths(def.valueType, path) : [])];
+        });
+      }
+
       if (def.valueType) children.push(def.valueType);
 
       break;
+    }
     case "union":
       children.push(...(def.options ?? []));
       break;

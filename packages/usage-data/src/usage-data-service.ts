@@ -332,6 +332,8 @@ class Service implements UsageDataService {
   private store: SettingsStore | null = null;
   private state: UsageState = createUsageState();
   /** The toggle as last seen; the listener acts on a change of it. */
+  /** The ask was shown before the settings were ready; {@link run} stamps it once they are. */
+  private askedBeforeReady = false;
   private enabledSetting = false;
   /** `stop()` was called: no timer, request or subscription is started after it. */
   private stopped = false;
@@ -462,6 +464,8 @@ class Service implements UsageDataService {
     // which the toggle's value after the load would hide (`reconcileConsent`).
     this.enabledSetting = this.settings.read()[USAGE_DATA_ENABLED_KEY] === true;
     this.unsubscribes.push(this.settings.onChange((settings) => this.settingsChanged(settings)));
+
+    if (this.askedBeforeReady) this.askShown();
 
     const raw = await reading;
 
@@ -608,8 +612,9 @@ class Service implements UsageDataService {
   /**
    * The consent scope check, then the toggle read against the state (§6.1, §5.7).
    *
-   * On with no scope stored at all is a yes given now: the scope (and the
-   * asked marker, when there is none) is stamped. Scope 1 is the first scope,
+   * On with no scope stored at all is a yes given now: the scope and the
+   * asked marker are stamped, over an older marker too, since what was added
+   * before this yes is covered by it (#1980). Scope 1 is the first scope,
    * so no build ever recorded a yes without one on purpose; the only way to
    * that state is a toggle change the listener did not see (made while the
    * start was still loading, before it subscribed), and then the user has
@@ -637,8 +642,7 @@ class Service implements UsageDataService {
       if (scope === undefined) {
         this.logger.debug(`Usage data: on with no consent scope stored; recorded as given under ${USAGE_DATA_SCOPE}`);
         this.stampConsentScope();
-
-        if (!isVersionMarker(settings[USAGE_DATA_ASKED_VERSION_KEY])) this.stampAsked();
+        this.stampAsked();
       } else if (typeof scope !== "number" || !Number.isFinite(scope) || scope < USAGE_DATA_SCOPE) {
         this.logger.debug(
           `Usage data: consent was given under scope ${typeof scope === "number" ? scope : "unreadable"}, this build's is ${USAGE_DATA_SCOPE}; asking again`,
@@ -832,9 +836,21 @@ class Service implements UsageDataService {
     }
   }
 
+  /**
+   * An ask alone never moves a marker that is there: it may hold the version
+   * of a yes, which additions are compared with (#1980). Before the settings
+   * are loaded a stored marker cannot be seen, and a stamp would be laid over
+   * it, so the ask is remembered and applied by {@link run}.
+   */
   askShown(): void {
     try {
-      this.stampAsked();
+      if (!this.settings.isReady()) {
+        this.askedBeforeReady = true;
+
+        return;
+      }
+
+      if (!isVersionMarker(this.settings.read()[USAGE_DATA_ASKED_VERSION_KEY])) this.stampAsked();
     } catch (error: unknown) {
       this.logger.debug(`Usage data: stamping the asked marker failed: ${describeError(error)}`);
     }

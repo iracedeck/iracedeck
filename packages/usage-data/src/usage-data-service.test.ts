@@ -411,13 +411,13 @@ describe("consent and the install id (§5.1, §6.1)", () => {
     expect(h.usage.recorder.enabled).toBe(true);
   });
 
-  it("an asked marker already there is kept when a missing scope is stamped", async () => {
+  it("an older asked marker is moved to this version when a missing scope is stamped: the yes is given now", async () => {
     const h = harness({ settings: { [USAGE_DATA_ENABLED_KEY]: true, [USAGE_DATA_ASKED_VERSION_KEY]: "3.10.0" } });
 
     await h.start();
 
     expect(h.settings.values[USAGE_DATA_CONSENT_SCOPE_KEY]).toBe(USAGE_DATA_SCOPE);
-    expect(h.settings.values[USAGE_DATA_ASKED_VERSION_KEY]).toBe("3.10.0");
+    expect(h.settings.values[USAGE_DATA_ASKED_VERSION_KEY]).toBe(VERSION);
   });
 
   it("a yes given while the start is still loading is kept, never read as consent under an older scope", async () => {
@@ -690,6 +690,34 @@ describe("consent and the install id (§5.1, §6.1)", () => {
 
       h.usage.service.askShown();
       expect(h.settings.writes.length).toBe(writes);
+    });
+
+    it("keeps the version of a yes when an ask is shown in a later version", () => {
+      const h = harness({ settings: { ...ON, [USAGE_DATA_ASKED_VERSION_KEY]: "3.10.0" } });
+
+      h.usage.service.askShown();
+      h.usage.service.markAskedAfterFirstRun();
+
+      expect(h.settings.values[USAGE_DATA_ASKED_VERSION_KEY]).toBe("3.10.0");
+    });
+
+    it.each([
+      [
+        "keeps a marker that loads after the ask was shown",
+        { ...ON, [USAGE_DATA_ASKED_VERSION_KEY]: "3.10.0" },
+        "3.10.0",
+      ],
+      ["stamps an ask shown before the settings loaded, once they have", OFF, VERSION],
+    ])("%s", async (_name, stored, expected) => {
+      const h = harness({ settings: stored, settingsReady: false });
+
+      h.usage.service.askShown();
+      expect(h.settings.writes).toEqual([]);
+
+      h.settings.ready = true;
+      await h.start();
+
+      expect(h.settings.values[USAGE_DATA_ASKED_VERSION_KEY]).toBe(expected);
     });
 
     it("is stamped on a toggle change even when the usage file is unreadable", async () => {

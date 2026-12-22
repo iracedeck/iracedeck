@@ -61,6 +61,10 @@ describe("a planted addition", () => {
     expect(pageWith([entry])).toContain("- **3.12.0:** The session note says how many times you refuelled.\n");
   });
 
+  it("passes for the next release while the repository still names the last stable one", () => {
+    expect(check({ additions: [{ ...entry, version: "3.13.0" }], version: "3.12.0" })).toEqual([]);
+  });
+
   it("fails unlisted, naming the field", () => {
     expect(check({ additions: [] })).toEqual([
       "sessionReports.refuelStops is collected, but no entry of USAGE_DATA_ADDITIONS names it",

@@ -164,7 +164,9 @@ export function additionProblems({ fields, additions, privacyPage, version }) {
       problems.push(`${name}: the version is a release, X.Y.Z`);
     } else if (compareReleases(addition.version, FIRST_RELEASE) <= 0) {
       problems.push(`${name}: an addition is newer than ${FIRST_RELEASE}`);
-    } else if (compareReleases(addition.version, version) > 0) {
+    } else if (version.includes("-") && compareReleases(addition.version, version) > 0) {
+      // Between a stable release and the next bump the repository still names
+      // the released version, so what comes next cannot be bounded by it.
       problems.push(`${name}: the version is newer than this build's, ${version}`);
     }
 
