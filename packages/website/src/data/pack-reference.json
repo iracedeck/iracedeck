@@ -2598,6 +2598,45 @@
       }
     },
     {
+      "id": "pit-crew.overtake-pitted-cars",
+      "family": null,
+      "event": "position.pittedCarsPassed",
+      "description": "In a race under green, you gain places on cars stopped in their pit box or driving the pit lane; said once you are past the pit lane, never for a pass of a car racing on track.",
+      "frame": "radio",
+      "weight": 10,
+      "weightBand": "CHATTER",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "The driver is in the car and off pit road, the race is not over and no full-course caution is out; it never waits on another position readout, and readouts in the next twenty seconds defer to it.",
+      "endsOn": "You enter pit road while the position call is waiting or still being spoken.",
+      "base": "voice/{voice}",
+      "comment": "Places gained on cars in their pit box or the pit lane, said once per pass of the pits after you are past the pit lane: \"We gained a position by passing a pitted car.\" for one place or \"We gained positions by passing pitted cars.\" for more, then \"We're currently\" and the live position, always said, even just after a lap call gave the same number. Never for a gain that also passed a car racing on track, which stays an overtake.",
+      "test": "Harness: mute — Overtakes → Gained on a pitted car (P6 → P5) and Gained on pitted cars (P8 → P5) fire it, but the harness has no live position for its readout, so only the fire attempt shows in the log. In-sim: stay out in a race while other cars make their stops, pass them in their boxes or in the pit lane, and listen once you are past the pit exit.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "position-intro-worse/currently",
+          "position-overtake/passed-pitted-car",
+          "position-overtake/passed-pitted-cars"
+        ],
+        "vars": [
+          "positionReadout.number"
+        ],
+        "conds": [],
+        "cases": [
+          {
+            "name": "overtake.pittedCarsCount",
+            "keys": [
+              "one",
+              "several"
+            ]
+          }
+        ],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
       "id": "pit-crew.pit-box-five",
       "family": "pit-box",
       "event": "pitBox.countdown",
@@ -5730,6 +5769,7 @@
         "usedBy": [
           "pit-crew.overtake-gained-position",
           "pit-crew.overtake-lost-position",
+          "pit-crew.overtake-pitted-cars",
           "pit-crew.position-pit-visit",
           "pit-crew.race-start-review"
         ]
@@ -6343,6 +6383,17 @@
         },
         "usedBy": [
           "pit-crew.overtake-gained"
+        ]
+      },
+      {
+        "name": "overtake.pittedCarsCount",
+        "description": "How many net places the driver gained on cars in their pit box or the pit lane during one pass of the pits, for choosing a singular or plural line. Answers only for the pitted-cars callout.",
+        "keys": {
+          "one": "One net place was gained on cars in the pits.",
+          "several": "Two or more net places were gained on cars in the pits."
+        },
+        "usedBy": [
+          "pit-crew.overtake-pitted-cars"
         ]
       },
       {
@@ -64042,6 +64093,7 @@
           "takes": 1,
           "usedBy": [
             "pit-crew.caution-position",
+            "pit-crew.overtake-pitted-cars",
             "pit-crew.position-change",
             "pit-crew.position-pit-visit",
             "pit-crew.race-start-review"
@@ -65516,6 +65568,30 @@
           "takes": 1,
           "usedBy": [
             "pit-crew.overtake-gained"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "passed-pitted-car",
+          "texts": [
+            "We gained a position by passing a pitted car."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.overtake-pitted-cars"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "passed-pitted-cars",
+          "texts": [
+            "We gained positions by passing pitted cars."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.overtake-pitted-cars"
           ],
           "viaVar": [],
           "playedBy": null
