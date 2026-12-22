@@ -446,19 +446,23 @@ function knownPosition(n: number | undefined): number | null {
  * 7): the payload's net, less however many places the driver has moved since
  * the event, `places − (now − emitted)`. "Now" is `selectLivePosition(live)`,
  * the very number `positionReadout.number` speaks right after the grade, and
- * "emitted" is the position at the event in the SAME projection as that live
- * read (class when the live read is multi-class, overall otherwise), so a
- * review that waited while the driver lost two more places is graded on the
- * position the readout then says, and the two never contradict each other.
- * The payload's own net when the live read, or the emitted position in its
- * projection, is unknown.
+ * "emitted" is the position at the event in the same projection (class in a
+ * multi-class race, overall otherwise), so a review that waited while the
+ * driver lost two more places is graded on the position the readout then
+ * says, and the two never contradict each other. The payload's own net when
+ * the live read, or the emitted position, is unknown, and when the live read
+ * is in the other projection from the payload's (the multi-class reading
+ * flipped while the review waited): the net was counted in the payload's
+ * projection, and a movement measured in the other one would not subtract
+ * from it, so the readout still says the live number but the grade is the
+ * start as counted.
  *
  * @internal Exported for testing.
  */
 export function startReviewNet(data: StartSettledData, live: LivePosition | null): number {
   const now = selectLivePosition(live);
 
-  if (live === null || now === null) return data.places;
+  if (live === null || now === null || live.isMultiClass !== (data.isMultiClass === true)) return data.places;
 
   const emitted = knownPosition(live.isMultiClass ? data.classPosition : data.position);
 

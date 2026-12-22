@@ -363,13 +363,26 @@ describe("the speak-time net (spec decision 7)", () => {
     expect(startReviewNet(data, { position: 20, classPosition: 8, isMultiClass: true })).toBe(-2);
   });
 
-  it("moves the net by the places the live read's own projection moved, whatever projection the payload carries", () => {
-    // Class P3 at the event, class P5 now: two places lost in class, though
-    // the overall slot (9) did not move.
+  it("grades on the payload's net when the multi-class reading flipped between the event and the speak", () => {
+    // Counted overall at the event (two gained, overall P9); the live read is
+    // now multi-class, class P5. A movement in class does not subtract from a
+    // net counted overall, so the start is graded as counted.
+    const overall = settled({ places: 2, position: 9, classPosition: 3 });
+
+    expect(startReviewNet(overall, { position: 9, classPosition: 5, isMultiClass: true })).toBe(2);
+    expect(startReviewNet(overall, { position: 12, classPosition: 7, isMultiClass: true })).toBe(2);
+
+    // And the other way: counted in class at the event, read overall now.
+    const inClass = settled({ places: 0, isMultiClass: true, position: 20, classPosition: 6 });
+
+    expect(startReviewNet(inClass, { position: 24, classPosition: 6, isMultiClass: false })).toBe(0);
+  });
+
+  it("still moves the net when both readings are in the same projection", () => {
+    // Positive control for the flip above: same payload, live read overall.
     const data = settled({ places: 2, position: 9, classPosition: 3 });
 
-    expect(startReviewNet(data, { position: 9, classPosition: 5, isMultiClass: true })).toBe(0);
-    expect(startReviewNet(data, { position: 9, classPosition: 5, isMultiClass: false })).toBe(2);
+    expect(startReviewNet(data, { position: 11, classPosition: 5, isMultiClass: false })).toBe(0);
   });
 
   it("falls back on the payload's net when the live read, or the emitted position, is unknown", () => {
