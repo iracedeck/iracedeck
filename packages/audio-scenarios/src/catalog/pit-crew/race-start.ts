@@ -446,23 +446,19 @@ function knownPosition(n: number | undefined): number | null {
  * 7): the payload's net, less however many places the driver has moved since
  * the event, `places − (now − emitted)`. "Now" is `selectLivePosition(live)`,
  * the very number `positionReadout.number` speaks right after the grade, and
- * "emitted" is the position at the event in the same projection (class in a
- * multi-class race, overall otherwise), so a review that waited while the
- * driver lost two more places is graded on the position the readout then
- * says, and the two never contradict each other. The payload's own net when
- * the live read, or the emitted position, is unknown, and when the live read
- * is in the other projection from the payload's (the multi-class reading
- * flipped while the review waited): the net was counted in the payload's
- * projection, and a movement measured in the other one would not subtract
- * from it, so the readout still says the live number but the grade is the
- * start as counted.
+ * "emitted" is the position at the event in the SAME projection as that live
+ * read (class when the live read is multi-class, overall otherwise), so a
+ * review that waited while the driver lost two more places is graded on the
+ * position the readout then says, and the two never contradict each other.
+ * The payload's own net when the live read, or the emitted position in its
+ * projection, is unknown.
  *
  * @internal Exported for testing.
  */
 export function startReviewNet(data: StartSettledData, live: LivePosition | null): number {
   const now = selectLivePosition(live);
 
-  if (live === null || now === null || live.isMultiClass !== (data.isMultiClass === true)) return data.places;
+  if (live === null || now === null) return data.places;
 
   const emitted = knownPosition(live.isMultiClass ? data.classPosition : data.position);
 
@@ -497,20 +493,12 @@ export function gradeStartReview(net: number, leading: boolean): StartReviewGrad
  * told they are P1. The lead is read from the live position ONLY: when it is
  * unknown the grade is never `heldLead`, so the line aborts like every other
  * grade (its required `positionReadout.number` resolves to nothing) rather than
- * speaking "still out front" on emit-time data. When the multi-class reading
- * flipped while the review waited, the net is the payload's own (see
- * {@link startReviewNet}), and a held net beside a lead now is no evidence of
- * a pole start: then the lead also needs the start from pole in the live
- * read's projection, or a held start that is first in class now, from second
- * in class, would be told it got away cleanly from pole.
+ * speaking "still out front" on emit-time data.
  *
  * @internal Exported for testing.
  */
 export function resolveStartReviewGrade(data: StartSettledData, live: LivePosition | null): StartReviewGrade {
-  const flipped = live !== null && live.isMultiClass !== (data.isMultiClass === true);
-  const fromPole = (live?.isMultiClass === true ? data.previousClassPosition : data.previousPosition) === 1;
-
-  return gradeStartReview(startReviewNet(data, live), selectLivePosition(live) === 1 && (!flipped || fromPole));
+  return gradeStartReview(startReviewNet(data, live), selectLivePosition(live) === 1);
 }
 
 /**
@@ -849,7 +837,7 @@ export function buildRaceStartContract(
 }
 
 /**
- * What {@link buildRaceStartReviewContract} is built against: the four
+ * What {@link buildRaceStartReviewContract} is built against: the five
  * sim-side reads its fire and speak-time checks ask. Injected rather than
  * imported from the translator (#1378); `registerPitCrew` hands it its
  * resolved deps.
@@ -859,6 +847,8 @@ export type RaceStartReviewContractDeps = {
   getPlayerInPitLane: PlayerInPitLaneResolver;
   getRaceFinishedFired: () => boolean;
   getUnderFullCourseCaution: UnderCautionResolver;
+  /** The live position, read when the line is due, for the projection check. */
+  getLivePosition: LivePositionResolver;
 };
 
 /**
@@ -885,6 +875,31 @@ function startReviewRefusal({
 }
 
 /**
+ * Why a review that is due to speak is refused, beyond the pit road the
+ * shared gate asks first, or `null` when it may speak. Pure.
+ *
+ * The last check refuses a review whose live read is in the other projection
+ * from the payload's: the multi-class reading changed while it waited. The
+ * places were counted in the payload's projection and the number spoken would
+ * be in the other, so no grade fits both, and the review says nothing.
+ */
+function startReviewSpeakRefusal(deps: RaceStartReviewContractDeps, data: StartSettledData | null): string | null {
+  if (deps.getUnderFullCourseCaution()) return "a full-course caution is out";
+
+  if (deps.getRaceFinishedFired()) return "the race is over";
+
+  if (isPreGreen(deps.getLatestTelemetry())) return "the session is back on the grid";
+
+  const live = deps.getLivePosition();
+
+  if (data !== null && live !== null && live.isMultiClass !== (data.isMultiClass === true)) {
+    return "the multi-class reading changed while it waited";
+  }
+
+  return null;
+}
+
+/**
  * Build the start review (spec decision 7, issue #1925): one graded line on
  * how the start went and the position now, part way round the first lap.
  *
@@ -896,8 +911,10 @@ function startReviewRefusal({
  *   caution policy lives. A refused fire is dropped, never queued — a verdict
  *   on the start is the wrong line over a crash.
  * - **Speak-time gate**: the shared position gate, asking pit road again and
- *   then the caution, the race end and a session back before the green (an
- *   admin restart while it waited), and STAMPING the shared position
+ *   then the caution, the race end, a session back before the green (an
+ *   admin restart while it waited) and a multi-class reading that changed
+ *   while it waited ({@link startReviewSpeakRefusal}), each refusal logged
+ *   like the `where:`'s and recording nothing, and STAMPING the shared position
  *   window (`window: "stamp"`, #1861) with the number the fire stashed —
  *   `positionReadout.number`'s, or 1 from the grade case on `heldLead` — so
  *   it is never refused on the window, and the overtake and lap readouts in
@@ -914,7 +931,7 @@ function startReviewRefusal({
  *   translator's latch makes it once per start.
  */
 export function buildRaceStartReviewContract(deps: RaceStartReviewContractDeps, logger?: ILogger): ScenarioContract {
-  const { getLatestTelemetry, getPlayerInPitLane, getRaceFinishedFired, getUnderFullCourseCaution } = deps;
+  const { getLatestTelemetry, getPlayerInPitLane } = deps;
 
   return {
     id: RACE_START_REVIEW_SCENARIO_ID,
@@ -947,7 +964,16 @@ export function buildRaceStartReviewContract(deps: RaceStartReviewContractDeps, 
     },
     speakGate: buildPositionReadoutSpeakGate(getLatestTelemetry, getPlayerInPitLane, {
       description: `${POSITION_READOUT_PIT_ROAD_CLAUSE}, the race is not over or restarted and no full-course caution is out; speaking it holds position readouts off for twenty seconds.`,
-      refuses: () => getUnderFullCourseCaution() || getRaceFinishedFired() || isPreGreen(getLatestTelemetry()),
+      refuses: (ctx) => {
+        const refusal = startReviewSpeakRefusal(deps, startSettledData(ctx));
+
+        if (refusal === null) return false;
+
+        logger?.info("Start review refused when due");
+        logger?.debug(`Refused because ${refusal}`);
+
+        return true;
+      },
       window: () => "stamp",
     }),
     endsOn: POSITION_READOUT_ENDS_ON,

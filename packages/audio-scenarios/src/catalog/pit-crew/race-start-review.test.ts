@@ -363,51 +363,13 @@ describe("the speak-time net (spec decision 7)", () => {
     expect(startReviewNet(data, { position: 20, classPosition: 8, isMultiClass: true })).toBe(-2);
   });
 
-  it("grades on the payload's net when the multi-class reading flipped between the event and the speak", () => {
-    // Counted overall at the event (two gained, overall P9); the live read is
-    // now multi-class, class P5. A movement in class does not subtract from a
-    // net counted overall, so the start is graded as counted.
-    const overall = settled({ places: 2, position: 9, classPosition: 3 });
-
-    expect(startReviewNet(overall, { position: 9, classPosition: 5, isMultiClass: true })).toBe(2);
-    expect(startReviewNet(overall, { position: 12, classPosition: 7, isMultiClass: true })).toBe(2);
-
-    // And the other way: counted in class at the event, read overall now.
-    const inClass = settled({ places: 0, isMultiClass: true, position: 20, classPosition: 6 });
-
-    expect(startReviewNet(inClass, { position: 24, classPosition: 6, isMultiClass: false })).toBe(0);
-  });
-
-  it("keeps the pole line for a pole start only, when the multi-class reading flipped", () => {
-    // Held overall from P9 (second in class); first in class by the time it is
-    // spoken. The net is the payload's 0, but that is no getaway from pole.
-    const fromSecond = settled({
-      places: 0,
-      previousPosition: 9,
-      position: 9,
-      previousClassPosition: 2,
-      classPosition: 2,
-    });
-
-    expect(resolveStartReviewGrade(fromSecond, { position: 9, classPosition: 1, isMultiClass: true })).toBe("held");
-
-    // Fifth overall but from class pole, class P1 now: still the pole line.
-    const fromPole = settled({
-      places: 0,
-      previousPosition: 5,
-      position: 5,
-      previousClassPosition: 1,
-      classPosition: 1,
-    });
-
-    expect(resolveStartReviewGrade(fromPole, { position: 5, classPosition: 1, isMultiClass: true })).toBe("heldLead");
-  });
-
-  it("still moves the net when both readings are in the same projection", () => {
-    // Positive control for the flip above: same payload, live read overall.
+  it("moves the net by the places the live read's own projection moved, whatever projection the payload carries", () => {
+    // Class P3 at the event, class P5 now: two places lost in class, though
+    // the overall slot (9) did not move.
     const data = settled({ places: 2, position: 9, classPosition: 3 });
 
-    expect(startReviewNet(data, { position: 11, classPosition: 5, isMultiClass: false })).toBe(0);
+    expect(startReviewNet(data, { position: 9, classPosition: 5, isMultiClass: true })).toBe(0);
+    expect(startReviewNet(data, { position: 9, classPosition: 5, isMultiClass: false })).toBe(2);
   });
 
   it("falls back on the payload's net when the live read, or the emitted position, is unknown", () => {
@@ -539,6 +501,7 @@ describe("the contract (spec decision 7)", () => {
       getPlayerInPitLane: () => null,
       getRaceFinishedFired: () => false,
       getUnderFullCourseCaution: () => false,
+      getLivePosition: () => null,
     });
 
     expect(c.id).toBe("pit-crew.race-start-review");
@@ -620,14 +583,47 @@ describe("what the driver hears (spec decision 7, the bundled script)", () => {
     ]);
   });
 
-  it("grades on the projection of the number it speaks, so a class lead reads as the lead and says no number", () => {
-    // The payload was emitted single-class, the live read is multi-class and
-    // the driver leads the class: the readout would say "P1", so the review
-    // says "still out front" rather than a held grade followed by a P1.
-    live = { position: 5, classPosition: 1, isMultiClass: true };
-    review(settled({ places: 0, previousPosition: 5, position: 5, classPosition: 1, previousClassPosition: 1 }));
+  // The places were counted in the payload's projection; the number would be
+  // spoken in the live read's. When the two differ, no grade fits both.
+  it.each([
+    [
+      "a single-class payload, a multi-class live read",
+      settled({ places: 0, previousPosition: 5, position: 5, classPosition: 2, previousClassPosition: 2 }),
+      { position: 5, classPosition: 1, isMultiClass: true },
+    ],
+    [
+      "a multi-class payload, a single-class live read",
+      settled({
+        isMultiClass: true,
+        places: 0,
+        previousPosition: 3,
+        position: 3,
+        previousClassPosition: 2,
+        classPosition: 2,
+      }),
+      { position: 1, classPosition: 2, isMultiClass: false },
+    ],
+  ])(
+    "says nothing and stamps nothing when the multi-class reading changed while it waited: %s",
+    (_label, data, liveRead) => {
+      mockLogger.info.mockClear();
+      mockLogger.debug.mockClear();
+      live = liveRead;
+      review(data);
 
-    expect(spoken()).toEqual(["start-review/held-lead-01"]);
+      expect(spoken()).toEqual([]);
+      expect(canAnnouncePosition()).toBe(true);
+      expect(mockLogger.info).toHaveBeenCalledWith("Start review refused when due");
+      expect(mockLogger.debug).toHaveBeenCalledWith("Refused because the multi-class reading changed while it waited");
+    },
+  );
+
+  it("speaks and stamps when the live read is in the payload's projection (the control for the refusal above)", () => {
+    live = { position: 5, classPosition: 2, isMultiClass: false };
+    review(settled({ places: 0, previousPosition: 5, position: 5, classPosition: 2, previousClassPosition: 2 }));
+
+    expect(spoken()).toEqual(["start-review/held-01", "position-intro-worse/currently-01", "position-number/5"]);
+    expect(canAnnouncePosition()).toBe(false);
   });
 
   it("never grades the lead on emit-time data: pole held at the event with no live read says nothing and stamps nothing", () => {
