@@ -700,7 +700,7 @@ export function resolvePitVisitChange(ctx: Pick<ScenarioContext, "event" | "data
 
 /** The live reads the pit-stop line asks, every one required: a caller that leaves one out would lose a refusal. */
 export type PositionPitVisitDeps = {
-  /** The player's race is over (`race.finished` latched) — no position line after it. */
+  /** The player's race is over (`race.finished` latched) — no position line starts after it, a cut line's replay aside. */
   getRaceFinishedFired: () => boolean;
   /** A full-course caution is out (`PitCrewDeps.getUnderFullCourseCaution`). */
   getUnderFullCourseCaution: UnderCautionResolver;
@@ -742,8 +742,8 @@ export const POSITION_PIT_VISIT_ID = "pit-crew.position-pit-visit";
  * position line (`POSITION_READOUT_ENDS_ON`).
  *
  * **Accepted residual.** A line cut while playing replays without asking the gate
- * again, so it can land under a caution that came out after the cut, inside the
- * same 20 s. No `dropWhenCut`, as on its siblings: it would lose this one-shot
+ * again, so it can land under a caution that came out after the cut, or after
+ * the player's chequered flag, ahead of the race result, inside the same 20 s. No `dropWhenCut`, as on its siblings: it would lose this one-shot
  * news to every spotter or traffic call that cuts it.
  */
 export function buildPositionPitVisitContract(deps: PositionPitVisitDeps): ScenarioContract {
