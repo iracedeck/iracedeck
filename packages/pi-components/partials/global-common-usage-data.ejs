@@ -9,7 +9,8 @@
   truthy-attribute trap). The page never writes the asked marker or the consent
   scope; the plugin stamps both when it sees the toggle change.
 
-  `ird-usage-data` shows the status, the "See exactly what's sent" viewer and
+  `ird-usage-data` shows the status, what was added to the collected data since
+  the yes (#1980), the "See exactly what's sent" viewer and
   the Reset / Delete actions, all asked of the plugin. The wrapper's id is the
   target of the Privacy pane's "Open the Usage data settings" jump.
 %>
@@ -18,9 +19,10 @@
     <sdpi-checkbox setting="usageDataEnabled" label="Share usage data" global></sdpi-checkbox>
   </sdpi-item>
   <div class="ird-supporting-text">
-    Help shape iRaceDeck: a small daily summary of which actions, modes and features you use,
-    and a short anonymous note about each session, sent with the daily summary. No names, no
-    iRacing account or session IDs, nothing you typed.
+    Help shape iRaceDeck: a small daily summary of how you use it, and a short anonymous note
+    about each session, sent with the daily summary. New versions may add to what's shared,
+    within the limits on the Privacy page. No names, no iRacing account or session IDs, nothing
+    you typed.
   </div>
   <ird-usage-data></ird-usage-data>
   <p class="ird-usage-privacy">

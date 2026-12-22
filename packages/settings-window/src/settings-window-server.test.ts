@@ -729,7 +729,7 @@ describe("settings-window sendToPlugin + plugin-bound proxies", () => {
 
 describe("GET /usage/preview (#1814)", () => {
   const preview: UsageDataPreview = {
-    status: { state: "collecting", lastSentDate: "2026-11-27", erasePending: false, hasId: true },
+    status: { state: "collecting", lastSentDate: "2026-11-27", erasePending: false, hasId: true, additions: [] },
     nextSend: { schema: 1, install: [{ day: "2026-11-28" }], sessions: [] },
     today: { day: "2026-11-29", presses: { "black-box": { "lap-timing": 3 } } },
     lastSent: { date: "2026-11-27", envelope: { schema: 1, install: [], sessions: [{ track: "1" }] } },
@@ -849,7 +849,7 @@ describe("GET /usage/preview (#1814)", () => {
 
   it("falls back to a preview that claims nothing: off, no ID, nothing pending, nothing sent", () => {
     expect(USAGE_PREVIEW_FALLBACK).toEqual({
-      status: { state: "off", lastSentDate: null, erasePending: false, hasId: false },
+      status: { state: "off", lastSentDate: null, erasePending: false, hasId: false, additions: [] },
       nextSend: null,
       today: null,
       lastSent: null,

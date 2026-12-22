@@ -20,6 +20,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
+import type { UsageDataAddition } from "./additions.js";
 import { createDayAggregate } from "./day-aggregate.js";
 import { USAGE_DEV_SEND_NOW_ENV } from "./dev-send-now.js";
 import { packEnvelope } from "./queue.js";
@@ -123,6 +124,7 @@ interface HarnessOptions {
   readonly store?: SettingsStore & { readonly saved: Array<Record<string, unknown>> };
   readonly start?: number;
   readonly loadAttempts?: number;
+  readonly additions?: readonly UsageDataAddition[];
   /** The settings store's readiness once settled; false is its unreadable-file give-up. */
   readonly settingsReady?: boolean;
 }
@@ -169,6 +171,7 @@ function harness(options: HarnessOptions = {}): Harness {
     random: () => options.random ?? 0,
     settings,
     store,
+    ...(options.additions === undefined ? {} : { additions: options.additions }),
     ...(options.loadAttempts === undefined ? {} : { loadAttempts: options.loadAttempts }),
   });
   const h: Harness = {
@@ -2503,6 +2506,52 @@ describe("the usage file (§5.2)", () => {
   });
 });
 
+describe("what was added since the yes (#1980)", () => {
+  const additions: readonly UsageDataAddition[] = [
+    { version: "3.13.0", text: "Newer.", fields: ["b"] },
+    { version: "3.12.0", text: "Older.", fields: ["a"] },
+  ];
+  const added = async (h: Harness) => (await h.usage.service.preview()).status.additions;
+  const saidYesIn = (version: string) => ({ ...ON, [USAGE_DATA_ASKED_VERSION_KEY]: version });
+
+  it("names only the additions newer than the stored version, without their fields", async () => {
+    const h = harness({ version: "3.13.0", settings: saidYesIn("3.12.0"), file: { installId: ID_A }, additions });
+
+    await h.start();
+
+    expect(await added(h)).toEqual([{ version: "3.13.0", text: "Newer." }]);
+    // Told, not asked: the yes stands, and so does the version it was given in.
+    expect(h.settings.values[USAGE_DATA_ENABLED_KEY]).toBe(true);
+    expect(h.settings.values[USAGE_DATA_ASKED_VERSION_KEY]).toBe("3.12.0");
+    expect(h.usage.recorder.enabled).toBe(true);
+  });
+
+  it("names nothing while sharing is off, and nothing once a new yes covers it", async () => {
+    const h = harness({
+      version: "3.13.0",
+      settings: { ...OFF, [USAGE_DATA_ASKED_VERSION_KEY]: "3.11.0" },
+      additions,
+    });
+
+    await h.start();
+    expect(await added(h)).toEqual([]);
+
+    h.settings.userWrites({ [USAGE_DATA_ENABLED_KEY]: true });
+    expect(await added(h)).toEqual([]);
+  });
+
+  it("still names them in a run the usage file leaves inactive", async () => {
+    const h = harness({ version: "3.13.0", settings: saidYesIn("3.11.0"), rawFile: { version: 99 }, additions });
+
+    await h.start();
+
+    const { status } = await h.usage.service.preview();
+
+    expect(status.state).toBe("off");
+    expect(status.additions.map((entry) => entry.version)).toEqual(["3.13.0", "3.12.0"]);
+  });
+});
+
 describe("preview (§6.2)", () => {
   it("while off: off, nothing next, nothing today", async () => {
     const h = harness({ settings: OFF });
@@ -2510,7 +2559,7 @@ describe("preview (§6.2)", () => {
     await h.start();
 
     expect(await h.usage.service.preview()).toEqual({
-      status: { state: "off", lastSentDate: null, erasePending: false, hasId: false },
+      status: { state: "off", lastSentDate: null, erasePending: false, hasId: false, additions: [] },
       nextSend: null,
       today: null,
       lastSent: null,
@@ -2536,7 +2585,13 @@ describe("preview (§6.2)", () => {
 
     const preview = await h.usage.service.preview();
 
-    expect(preview.status).toEqual({ state: "collecting", lastSentDate: TODAY, erasePending: false, hasId: true });
+    expect(preview.status).toEqual({
+      state: "collecting",
+      lastSentDate: TODAY,
+      erasePending: false,
+      hasId: true,
+      additions: [],
+    });
     expect(preview.lastSent?.date).toBe(TODAY);
     expect((preview.lastSent?.envelope as { installReports: Array<{ date: string }> }).installReports[0].date).toBe(
       "2026-11-28",

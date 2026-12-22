@@ -9,6 +9,8 @@
  *
  *  - a status line: "Last sent: <date>", "Nothing sent yet", the paused note,
  *    and the pending-deletion note;
+ *  - what was added to the collected data since the user said yes (#1980), one
+ *    line per addition with its version, and nothing when nothing was;
  *  - "See exactly what's sent", a read-only viewer with *Next send* and *Last
  *    sent* tabs pretty-printing the JSON of `GET /usage/preview`; while
  *    sharing is off, the off note and, when something was sent, the last
@@ -44,7 +46,12 @@
  * <ird-usage-data></ird-usage-data>
  * ```
  */
-import { USAGE_DATA_COMMANDS, USAGE_PREVIEW_PATH, type UsageDataPreview } from "@iracedeck/app-constants";
+import {
+  USAGE_DATA_COMMANDS,
+  USAGE_PREVIEW_PATH,
+  type UsageDataAdditionNotice,
+  type UsageDataPreview,
+} from "@iracedeck/app-constants";
 import { abortAfter } from "@iracedeck/fetch-utils";
 
 import { sendToPlugin } from "./sdpi-client.js";
@@ -61,6 +68,8 @@ export const USAGE_DATA_COPY = Object.freeze({
   lastSent: (date: string) => `Last sent: ${date}`,
   nothingSent: "Nothing sent yet",
   paused: "Paused by iracedeck.com until the next update",
+  added: "Added to what's shared since you said yes:",
+  addition: (version: string, text: string) => `${version}: ${text}`,
   erasePending: "Deletion requested: it will be sent when iracedeck.com can be reached.",
   see: "See exactly what's sent",
   reset: "Reset my ID",
@@ -117,6 +126,8 @@ export function asUsagePreview(body: unknown): UsageDataPreview | undefined {
 
   if (typeof status.erasePending !== "boolean" || typeof status.hasId !== "boolean") return undefined;
 
+  if (!Array.isArray(status.additions) || !status.additions.every(isAdditionNotice)) return undefined;
+
   const lastSent = preview.lastSent as Partial<NonNullable<UsageDataPreview["lastSent"]>> | null | undefined;
 
   if (lastSent !== null && (typeof lastSent !== "object" || typeof lastSent?.date !== "string")) return undefined;
@@ -127,11 +138,18 @@ export function asUsagePreview(body: unknown): UsageDataPreview | undefined {
       lastSentDate: status.lastSentDate,
       erasePending: status.erasePending,
       hasId: status.hasId,
+      additions: status.additions.map(({ version, text }) => ({ version, text })),
     },
     nextSend: preview.nextSend ?? null,
     today: preview.today ?? null,
     lastSent: lastSent ? { date: lastSent.date as string, envelope: lastSent.envelope ?? null } : null,
   };
+}
+
+function isAdditionNotice(value: unknown): value is UsageDataAdditionNotice {
+  const notice = value as Partial<UsageDataAdditionNotice> | null;
+
+  return typeof notice?.version === "string" && typeof notice.text === "string";
 }
 
 type ViewerTab = "next" | "last";
@@ -347,6 +365,8 @@ export class UsageData extends HTMLElement {
       this.container.appendChild(p);
     }
 
+    if (preview && preview.status.additions.length > 0) this.container.appendChild(additions(preview.status.additions));
+
     const buttons = document.createElement("div");
     buttons.className = "ird-usage-buttons";
 
@@ -514,6 +534,27 @@ export function statusLines(preview: UsageDataPreview): string[] {
   }
 
   return lines;
+}
+
+/** What was added since the user said yes: a lead line, then one item per addition. */
+function additions(notices: readonly UsageDataAdditionNotice[]): HTMLDivElement {
+  const box = document.createElement("div");
+  box.className = "ird-usage-added";
+
+  const lead = document.createElement("p");
+  lead.textContent = USAGE_DATA_COPY.added;
+
+  const list = document.createElement("ul");
+
+  for (const { version, text } of notices) {
+    const item = document.createElement("li");
+    item.textContent = USAGE_DATA_COPY.addition(version, text);
+    list.appendChild(item);
+  }
+
+  box.append(lead, list);
+
+  return box;
 }
 
 function note(text: string): HTMLParagraphElement {

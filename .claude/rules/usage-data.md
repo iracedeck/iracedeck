@@ -11,6 +11,8 @@ paths:
   - "packages/plugin-runtime/src/actions.ts"
   - "packages/plugin-runtime/src/phases/usage-data.ts"
   - "packages/sim-events-iracing/src/session-descriptor*"
+  - "packages/website/src/content/docs/privacy.md"
+  - "scripts/lib/usage-data-additions.mjs"
 ---
 
 # Usage data (#1814)
@@ -41,7 +43,13 @@ A field whose values come from something open-ended (action key, mode, device mo
 
 A number that reaches a report is coarsened where it could narrow a row: the session note's `scheduled` is the scheduled length in minutes rounded to the nearest 5 (or `laps-only` / `unlimited`), its `driven` the minutes on track rounded up to a multiple of 5 (or `none` under a minute), its `scheduledLaps` the session's lap limit in whole laps (or `null`), and the daily `minutes` round to the nearest 5. A step or range is part of the schema: changing one changes what is sent, so it is a new schema version and a spec and Privacy page decision, never a constant to tune. (#1933 changed `driven` and added `scheduledLaps` inside schema 1 only because no release had sent it yet.)
 
-A new **category** of data (a new report kind, a new kind of fact about the machine or the user) also raises `USAGE_DATA_SCOPE` in `usage-data`, which turns stored consent off and asks again; a new value in an existing field does not.
+## One yes covers additions (#1980)
+
+The user says yes to one purpose, deciding what to build and fix, and to four kinds of data: how iRaceDeck is used, what it runs on, what is driven and in general terms what happens in a session, and how well iRaceDeck works. The Privacy page's "What your yes covers" says so; decided in `docs/superpowers/specs/2026-12-22-issue-1980-usage-data-one-opt-in.md`.
+
+- **A new field within the four kinds is told, never asked.** It gets an entry in `USAGE_DATA_ADDITIONS` (`usage-data`'s `additions.ts`: release, one plain sentence, the fields it names) and the same line in the Privacy page's "What has been added", in the same PR. The Usage data card then shows it to everyone whose yes is older (`_usageDataAskedVersion`). No banner, no pop-up. `scripts/usage-data-additions.test.mjs` fails on a field with no entry and on a page that differs from the list; `BASELINE_FIELDS` is 3.11.0's and never grows after it ships.
+- **An existing field that says more than before** (a finer step, a new member of a closed enum) is an addition too, and gets an entry naming that field. No test can see this one. A new slug in an open field (a new action, mode or setting) is not.
+- **`USAGE_DATA_SCOPE` goes up, which turns sharing off and asks again, for exactly four things:** anything on the page's "What is never sent" list, a new purpose, a kind of data outside the four, or an ID on session notes. Never raise it for a field within the four kinds, and never collect one of those four without raising it.
 
 ## When you add something
 

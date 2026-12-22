@@ -6,14 +6,14 @@ import { SETTINGS_WINDOW_FLAG } from "./settings-window-context.js";
 import { asUsagePreview, formatUsageDate, PREVIEW_POLL_MS, statusLines, USAGE_DATA_COPY } from "./usage-data.js";
 
 const COLLECTING: UsageDataPreview = {
-  status: { state: "collecting", lastSentDate: "2026-11-27", erasePending: false, hasId: true },
+  status: { state: "collecting", lastSentDate: "2026-11-27", erasePending: false, hasId: true, additions: [] },
   nextSend: { schema: 1, install: [{ day: "2026-11-28" }], sessions: [] },
   today: { day: "2026-11-29", presses: { "black-box": { "lap-timing": 3 } } },
   lastSent: { date: "2026-11-27", envelope: { schema: 1, sessions: [{ track: "1" }] } },
 };
 
 const OFF: UsageDataPreview = {
-  status: { state: "off", lastSentDate: null, erasePending: false, hasId: false },
+  status: { state: "off", lastSentDate: null, erasePending: false, hasId: false, additions: [] },
   nextSend: null,
   today: null,
   lastSent: null,
@@ -122,6 +122,35 @@ describe("ird-usage-data", () => {
       respondWith(OFF);
 
       expect(statusTexts(await mount())).toEqual([]);
+    });
+
+    it("shows nothing about additions when there are none", async () => {
+      expect((await mount()).querySelector(".ird-usage-added")).toBeNull();
+    });
+
+    it.each(["collecting", "paused", "off"] as const)(
+      "names what was added since the yes, one line per addition, while the client says %s",
+      async (state) => {
+        const additions = [
+          { version: "3.13.0", text: "The session note says <b>how many</b> incidents you had." },
+          { version: "3.12.0", text: "The session note says how many times you refuelled." },
+        ];
+
+        respondWith(withStatus({ state, additions }));
+
+        const added = (await mount()).querySelector(".ird-usage-added");
+
+        expect(added?.querySelector("p")?.textContent).toBe("Added to what's shared since you said yes:");
+        // Text, never markup.
+        expect([...(added?.querySelectorAll("li") ?? [])].map(text)).toEqual([
+          "3.13.0: The session note says <b>how many</b> incidents you had.",
+          "3.12.0: The session note says how many times you refuelled.",
+        ]);
+      },
+    );
+
+    it.each([undefined, "none", [{ version: "3.12.0" }], [null]])("refuses a preview whose additions are %j", (bad) => {
+      expect(asUsagePreview({ ...COLLECTING, status: { ...COLLECTING.status, additions: bad } })).toBeUndefined();
     });
 
     it("shows no status and no ID actions when the preview cannot be had", async () => {

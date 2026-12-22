@@ -28,7 +28,24 @@ When it is on, iRaceDeck sends two kinds of report, kept apart on purpose:
 
 Which keys you press, which dials you turn and which callouts you hear are counted **only in the daily summary**, split by how long the sessions they happened in were, and **never in a session note**. The daily summary never names a track or a car, and never the kind of event of any one session; it holds only the usual kind of event over the last 28 days (see Habits below). Session notes carry no ID and no usage counts. On a day with only one session, a summary and a note can still share the kind of session, the range of its scheduled length and about how long you drove, in the same week. A note matched that way adds that session's track and car to the summary. The note itself holds no key, dial or callout counts, but the summary does, so those counts could then be linked to that track and car.
 
-Reports are collected on your computer and sent once a day, in the background, never while you are in a session. If iracedeck.com cannot be reached, iRaceDeck quietly tries again the next day; anything older than a week is thrown away unsent. If iRaceDeck ever needs to stop collecting, iracedeck.com can pause it until your next update, and the setting then says so. If a later version wants to collect a new kind of data, sharing turns itself off and iRaceDeck asks you again.
+Reports are collected on your computer and sent once a day, in the background, never while you are in a session. If iracedeck.com cannot be reached, iRaceDeck quietly tries again the next day; anything older than a week is thrown away unsent. If iRaceDeck ever needs to stop collecting, iracedeck.com can pause it until your next update, and the setting then says so.
+
+### What your yes covers
+
+You say yes to sharing data for one purpose: deciding what to build and fix in iRaceDeck. It covers four kinds of data:
+
+- **How you use iRaceDeck:** its actions, features and settings.
+- **What you run it on:** versions, decks and Windows.
+- **What you drive, and in general terms what happens in a session:** for example the track, the car, or how many times you refuelled.
+- **How well iRaceDeck works:** for example errors and speed.
+
+New versions may add to these without asking again. Every addition is listed below with its version, and shown in the Usage data settings.
+
+**We will always ask again** before collecting anything listed under "What is never sent", using the data for another purpose, or putting an ID on session notes. Sharing then turns off until you say yes.
+
+### What has been added
+
+Nothing yet. Usage data first came with iRaceDeck 3.11.0.
 
 ## The daily summary
 
@@ -65,7 +82,7 @@ One per sim session you were in for at least two minutes. A live session in whic
 - **The track** (`track`): the sim's own ID for the track, its name and its configuration.
 - **The car** (`car`, `carClass`): the sim's own ID for your car and its class.
 
-The track and car IDs identify a track layout and a car model, never a driver, and they appear only on the session note, which has no ID. A note holds nothing about how you did: no result, position, number of laps driven, lap time or incident.
+The track and car IDs identify a track layout and a car model, never a driver, and they appear only on the session note, which has no ID. A note holds nothing about your results: no finishing result, position, number of laps driven or lap time.
 
 ## What is never sent
 

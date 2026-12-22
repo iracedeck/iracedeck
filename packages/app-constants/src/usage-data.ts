@@ -23,7 +23,8 @@ export const USAGE_DATA_ASKED_VERSION_KEY = "_usageDataAskedVersion";
 /**
  * Durable passthrough key: the consent scope (`USAGE_DATA_SCOPE`) the user
  * said yes under. A build whose scope is higher treats the stored consent as
- * not given. Never run-scoped, never kept by the diagnostics snapshot.
+ * not given; a new field within the kinds of data the yes covers raises
+ * nothing (#1980). Never run-scoped, never kept by the diagnostics snapshot.
  */
 export const USAGE_DATA_CONSENT_SCOPE_KEY = "_usageDataConsentScope";
 
@@ -76,6 +77,16 @@ export const USAGE_PREVIEW_PATH = "/usage/preview";
  */
 export type UsageDataState = "off" | "collecting" | "paused";
 
+/**
+ * Something added to the collected data after usage data shipped, as the
+ * Usage data card tells it (#1980): the release that added it and one plain
+ * sentence. Told, never asked: it is within what the user said yes to.
+ */
+export interface UsageDataAdditionNotice {
+  readonly version: string;
+  readonly text: string;
+}
+
 /** The status line of the Usage data card (§6.2). */
 export interface UsageDataStatus {
   readonly state: UsageDataState;
@@ -94,6 +105,11 @@ export interface UsageDataStatus {
    * Delete my data only then (§6.2).
    */
   readonly hasId: boolean;
+  /**
+   * What was added since the user last said yes (#1980), newest first; empty
+   * when nothing was, and while the toggle is off.
+   */
+  readonly additions: readonly UsageDataAdditionNotice[];
 }
 
 /**
