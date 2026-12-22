@@ -58,6 +58,12 @@ describe("settings-window-privacy.ejs", () => {
     expect(html).toContain("<li><strong>Opt out</strong> any time.</li>");
   });
 
+  it("renders a subheading inside its section, escaped", () => {
+    const html = render({ sections: [{ title: "S", blocks: [{ type: "subheading", text: "This & that" }] }] });
+
+    expect(html).toContain('<h4 class="sw-gs-subtitle">This &amp; that</h4>');
+  });
+
   it("jumps to the General tab's Usage data card rather than binding the toggle a second time", () => {
     const html = render();
 

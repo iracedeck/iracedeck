@@ -72,9 +72,10 @@ export function panePage(id) {
 
 /**
  * @typedef {{ type: "paragraph", html: string }} RenderedParagraph
+ * @typedef {{ type: "subheading", text: string }} RenderedSubheading
  * @typedef {{ type: "list", items: string[] }} RenderedList
  * @typedef {{ type: "action", id: string }} RenderedAction
- * @typedef {RenderedParagraph | RenderedList | RenderedAction} RenderedBlock
+ * @typedef {RenderedSubheading | RenderedParagraph | RenderedList | RenderedAction} RenderedBlock
  * @typedef {{ title: string, blocks: RenderedBlock[] }} RenderedSection
  * @typedef {{ _meta: Record<string, string>, sections: RenderedSection[] }} PanePageData
  */
@@ -135,6 +136,9 @@ export function buildPanePageData(page, markdownSource) {
         if (block.type === "list") {
           return { type: "list", items: block.items.map((item) => render(item, page, section.title)) };
         }
+
+        // Plain text, as a section's title is: the partial escapes both.
+        if (block.type === "subheading") return { type: "subheading", text: block.text };
 
         return { type: "action", id: block.id };
       }),
