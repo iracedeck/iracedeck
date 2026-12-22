@@ -144,6 +144,18 @@ const TRIGGER_AFTER_END_EXEMPTIONS: readonly TriggerAfterEndExemption[] = [
     proof:
       '@iracedeck/sim-events-iracing diff/pit-stop-position.test.ts: "publishes nothing on a tick the player is in the pit lane"',
   },
+  {
+    // #1925: the start review ends at pit entry like every position line,
+    // and its trigger's stage runs in the order steps, after `diffPitLane`.
+    // The start-settled diff abandons the settle on any tick `OnPitRoad`
+    // reads true, so it publishes nothing on the tick the end fires on.
+    trigger: "position.startSettled",
+    end: "pitLane.entered",
+    triggerStage: "diffStartSettled",
+    endStage: "diffPitLane",
+    proof:
+      '@iracedeck/sim-events-iracing diff/start-settled.test.ts: "publishes nothing on a tick OnPitRoad turns true, the one that reaches the settle point included"; translator.test.ts: "emits pitLane.entered on off→on transition"',
+  },
 ];
 
 /** The exemptions a check applies, one list per kind of violation they may excuse. */

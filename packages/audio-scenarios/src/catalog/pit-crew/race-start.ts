@@ -74,19 +74,53 @@
  * {@link START_BRIEF_SETTLE_MAX_MS} after the event — and if it is still
  * unknown then, its own clause drops (an unknown wetness says so) and the rest
  * of the brief plays (issue #1284).
+ *
+ * **The start review** (epic #623, issue #1925) is the family's second
+ * callout: part way round the first lap, once the translator says the start
+ * has settled (`position.startSettled`), one graded line on how the start
+ * went and where the driver is now ({@link buildRaceStartReviewContract}).
+ * The translator publishes facts only — the net places among the starters,
+ * the starting and current slots, the laps after this one — and the verdict
+ * is this file's: the grade bands ({@link START_REVIEW_BANDS}), the longest
+ * race the laps tail counts ({@link START_REVIEW_COUNTED_LAPS_MAX}), the
+ * caution policy and the position-window stamp. The grade is read when the
+ * line is spoken, re-graded against the live position, so a review that
+ * waited for the bus agrees with the number it says. Design record:
+ * `docs/superpowers/specs/2026-11-29-issue-623-race-start-review.md`,
+ * decisions 7, 8 and 10.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import type { DriverNameGroup } from "@iracedeck/callout-script";
 import { type CalloutIdOf, RACE_START_CALLOUTS } from "@iracedeck/callout-settings";
-import { type RaceStartSnapshot, type SessionCategory, type SessionClass, TrackWetness } from "@iracedeck/event-bus";
-import { isPostRace, SessionState } from "@iracedeck/iracing-sdk";
+import {
+  type RaceStartSnapshot,
+  type SessionCategory,
+  type SessionClass,
+  type SimEventOf,
+  TrackWetness,
+} from "@iracedeck/event-bus";
+import { isPostRace, isPreGreen, SessionState } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
 import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 
 import type { ScenarioContext, ScenarioContract, SpeakGate } from "../../dsl.js";
-import { poolRef } from "../../dsl.js";
-import type { IScenarioEngine } from "../../interpreter.js";
+import { poolRef, WEIGHT } from "../../dsl.js";
+import type { IScenarioEngine, VarDraw } from "../../interpreter.js";
+import type { UnderCautionResolver } from "./caution.js";
 import { driverNameRef } from "./driver-name-ref.js";
+import {
+  buildPositionReadoutSpeakGate,
+  type LatestTelemetryResolver,
+  type LivePosition,
+  type LivePositionResolver,
+  lowerFirst,
+  type PlayerInPitLaneResolver,
+  playerOnPitRoadOrOutOfCar,
+  POSITION_READOUT_ENDS_ON,
+  POSITION_READOUT_PIT_ROAD_CLAUSE,
+  selectLivePosition,
+  stashSpokenPosition,
+} from "./position-readout.js";
 import {
   TEMPERATURE_UNIT_DESCRIPTION,
   temperatureNumberDescription,
@@ -300,6 +334,282 @@ export function resolveRaceStartGridPosition(snapshot: RaceStartSnapshot | null)
   return "none";
 }
 
+// ─── The start review (epic #623, issue #1925) ──────────────────────────────
+
+/** The scenario id of the start review. */
+export const RACE_START_REVIEW_SCENARIO_ID = "pit-crew.race-start-review";
+
+/** The clip group every start-review line is recorded in. */
+const START_REVIEW_GROUP = "start-review";
+
+/** The payload of the event the start review fires on. */
+export type StartSettledData = SimEventOf<"position.startSettled">["data"];
+
+/** The grades of `startReview.grade` — the closed set the opening line is a lookup over. */
+export type StartReviewGrade =
+  "gainedMany" | "gainedSeveral" | "gainedSome" | "held" | "heldLead" | "lostSome" | "lostMany";
+
+/**
+ * Where the grade bands start (spec decision 7, the issue's table), in net
+ * places gained since the grid — negative for places lost. A gain grade
+ * applies from its number up to the next one (`gainedMany` from five,
+ * `gainedSeveral` three and four, `gainedSome` one and two), a loss grade
+ * from its number down (`lostSome` one and two lost, `lostMany` three or
+ * more); no net change is `held`, or `heldLead` when the driver leads. Policy,
+ * not a translator fact: a later tuning changes this and nothing else.
+ */
+export const START_REVIEW_BANDS = {
+  gainedMany: 5,
+  gainedSeveral: 3,
+  gainedSome: 1,
+  lostSome: -1,
+  lostMany: -3,
+} as const;
+
+/**
+ * The longest race, in full laps after the one being driven, whose laps the
+ * poor-start tail counts out ("We've still got nineteen laps to fix it");
+ * longer or timed races hear the generic tail (spec decision 7, Niklas's
+ * answer to open question 5). A product decision rather than a clip range:
+ * a count encourages in a sprint and is noise in a long race. The first-party
+ * voices record a clip for every count up to it, and `startReview.lapsToFix`
+ * declares exactly those clips as its `draws`.
+ */
+export const START_REVIEW_COUNTED_LAPS_MAX = 20;
+
+/**
+ * How long a start review may wait for the bus (spec decision 7): the
+ * verdict stays true while it waits, because the grade is re-read against
+ * the live position at speak time and the gate re-asks pit road, the
+ * caution and the race end — the #1171 caution-call precedent.
+ */
+export const START_REVIEW_MAX_QUEUE_WAIT_MS = 20_000;
+
+/**
+ * The declared key set of `startReview.grade`, each with the description the
+ * generated reference (#1066) shows a pack author.
+ *
+ * @internal Exported for testing.
+ */
+export const START_REVIEW_GRADE_KEYS: Readonly<Record<StartReviewGrade, string>> = {
+  gainedMany: "Five or more places gained since the grid.",
+  gainedSeveral: "Three or four places gained since the grid.",
+  gainedSome: "One or two places gained since the grid.",
+  held: "No net change since the grid, and not leading.",
+  heldLead:
+    "No net change since the grid while leading the race, or the class in a multi-class race — a clean getaway from pole.",
+  lostSome: "One or two places lost since the grid.",
+  lostMany: "Three or more places lost since the grid.",
+};
+
+/** The keys of `startReview.raceLeft`: how much race is left to make up a poor start in. */
+export type StartReviewRaceLeftKey = "counted" | "long" | "open";
+
+/**
+ * The declared key set of `startReview.raceLeft`, each with the description
+ * the generated reference (#1066) shows a pack author.
+ *
+ * @internal Exported for testing.
+ */
+export const START_REVIEW_RACE_LEFT_KEYS: Readonly<Record<StartReviewRaceLeftKey, string>> = {
+  counted: `A lap race with at most ${START_REVIEW_COUNTED_LAPS_MAX} full laps after this one, to count out with startReview.lapsToFix.`,
+  long: `A lap race with more than ${START_REVIEW_COUNTED_LAPS_MAX} full laps after this one.`,
+  open: "A timed race, or one whose clock will end it before its lap count does — the laps left are not known.",
+};
+
+/** The base of the whole-sentence laps tail for `n` full laps after this one ("We've still got n laps to fix it."). */
+export function startReviewLapsToFixBase(n: number): string {
+  return `laps-to-fix-${n}`;
+}
+
+/**
+ * The `draws` `startReview.lapsToFix` declares (#1718): one whole-sentence
+ * clip per count from one to {@link START_REVIEW_COUNTED_LAPS_MAX}, derived
+ * from the constant so the two cannot drift.
+ */
+export const START_REVIEW_LAPS_TO_FIX_DRAWS: readonly VarDraw[] = Array.from(
+  { length: START_REVIEW_COUNTED_LAPS_MAX },
+  (_, i) => ({ group: START_REVIEW_GROUP, base: startReviewLapsToFixBase(i + 1) }),
+);
+
+/** The start-settled payload of the fire, or `null` for an imperative fire or any other event. */
+function startSettledData(ctx: ScenarioContext): StartSettledData | null {
+  return ctx.event?.event === "position.startSettled" ? (ctx.data as StartSettledData) : null;
+}
+
+/** A position that counts: a whole number from 1 up, else `null`. */
+function knownPosition(n: number | undefined): number | null {
+  return typeof n === "number" && Number.isInteger(n) && n >= 1 ? n : null;
+}
+
+/**
+ * The net places gained since the grid, re-read at speak time (spec decision
+ * 7): the payload's net, less however many places the driver has moved since
+ * the event, `places − (now − emitted)`. "Now" is `selectLivePosition(live)`,
+ * the very number `positionReadout.number` speaks right after the grade, and
+ * "emitted" is the position at the event in the SAME projection as that live
+ * read (class when the live read is multi-class, overall otherwise), so a
+ * review that waited while the driver lost two more places is graded on the
+ * position the readout then says, and the two never contradict each other.
+ * The payload's own net when the live read, or the emitted position in its
+ * projection, is unknown.
+ *
+ * @internal Exported for testing.
+ */
+export function startReviewNet(data: StartSettledData, live: LivePosition | null): number {
+  const now = selectLivePosition(live);
+
+  if (live === null || now === null) return data.places;
+
+  const emitted = knownPosition(live.isMultiClass ? data.classPosition : data.position);
+
+  return emitted === null ? data.places : data.places - (now - emitted);
+}
+
+/**
+ * The grade for a net and whether the driver leads, by
+ * {@link START_REVIEW_BANDS}.
+ *
+ * @internal Exported for testing.
+ */
+export function gradeStartReview(net: number, leading: boolean): StartReviewGrade {
+  if (net >= START_REVIEW_BANDS.gainedMany) return "gainedMany";
+
+  if (net >= START_REVIEW_BANDS.gainedSeveral) return "gainedSeveral";
+
+  if (net >= START_REVIEW_BANDS.gainedSome) return "gainedSome";
+
+  if (net <= START_REVIEW_BANDS.lostMany) return "lostMany";
+
+  if (net <= START_REVIEW_BANDS.lostSome) return "lostSome";
+
+  return leading ? "heldLead" : "held";
+}
+
+/**
+ * The grade of a settled start at speak time: the re-read net
+ * ({@link startReviewNet}), and the lead read from the same number the
+ * readout speaks, `selectLivePosition(live)` (class in a multi-class race,
+ * overall otherwise), so a class leader is never graded as "held" and then
+ * told they are P1. The lead is read from the live position ONLY: when it is
+ * unknown the grade is never `heldLead`, so the line aborts like every other
+ * grade (its required `positionReadout.number` resolves to nothing) rather than
+ * speaking "still out front" on emit-time data.
+ *
+ * @internal Exported for testing.
+ */
+export function resolveStartReviewGrade(data: StartSettledData, live: LivePosition | null): StartReviewGrade {
+  return gradeStartReview(startReviewNet(data, live), selectLivePosition(live) === 1);
+}
+
+/**
+ * How much race is left to make up a poor start in, from the payload's
+ * `lapsAfterThis`: `open` when it is `null` (no lap cap, or the clock ends
+ * the race first), `counted` up to {@link START_REVIEW_COUNTED_LAPS_MAX},
+ * `long` above it. `null` — nothing to say — when no full lap follows this
+ * one (a one-lap race), since neither a count nor "plenty left" is true then.
+ *
+ * @internal Exported for testing.
+ */
+export function resolveStartReviewRaceLeft(lapsAfterThis: number | null): StartReviewRaceLeftKey | null {
+  if (lapsAfterThis === null) return "open";
+
+  if (!Number.isInteger(lapsAfterThis) || lapsAfterThis < 1) return null;
+
+  return lapsAfterThis <= START_REVIEW_COUNTED_LAPS_MAX ? "counted" : "long";
+}
+
+/**
+ * Register the start review's vocabulary (spec decision 7): the grade case,
+ * the race-left case, the laps-to-fix var and the three direction
+ * conditions. Every name reads the fire's own payload, so each resolves to
+ * nothing (or false) for an imperative fire; the grade and the two
+ * directions also read the live position, so a review that waited is graded
+ * on the position the readout then says.
+ */
+function registerStartReviewVocabulary(
+  engine: Pick<IScenarioEngine, "defineVar" | "defineCond" | "defineCase">,
+  getLivePosition: LivePositionResolver,
+): void {
+  engine.defineCase(
+    "startReview.grade",
+    (ctx) => {
+      const data = startSettledData(ctx);
+
+      if (data === null) return null;
+
+      const grade = resolveStartReviewGrade(data, getLivePosition());
+
+      // `heldLead` states the position in words ("still out front") and
+      // speaks no number, so it is this fire's stash writer: the gate stamps
+      // the shared window with P1, and no readout repeats the lead in the
+      // twenty seconds after it (issue #1861). The other grades are followed
+      // by `positionReadout.number`, which stashes the number it speaks.
+      if (grade === "heldLead") stashSpokenPosition(ctx, 1);
+
+      return grade;
+    },
+    START_REVIEW_GRADE_KEYS,
+    "How the race start went, from the places gained or lost since the grid against the cars of your class that took the start, read again at the moment it is spoken. Exactly one key applies per start review.",
+  );
+
+  engine.defineCase(
+    "startReview.raceLeft",
+    (ctx) => {
+      const data = startSettledData(ctx);
+
+      return data === null ? null : resolveStartReviewRaceLeft(data.lapsAfterThis);
+    },
+    START_REVIEW_RACE_LEFT_KEYS,
+    "How much race is left after the first lap to make up a poor start in: a count of laps, a long race, or a timed one. No key applies in a one-lap race, so a case with no default says nothing there.",
+  );
+
+  engine.defineVar(
+    "startReview.lapsToFix",
+    (ctx) => {
+      const data = startSettledData(ctx);
+
+      if (data === null || resolveStartReviewRaceLeft(data.lapsAfterThis) !== "counted") return null;
+
+      return poolRef(START_REVIEW_GROUP, startReviewLapsToFixBase(data.lapsAfterThis as number));
+    },
+    'The full laps left after the first one as a whole sentence, "We\'ve still got nineteen laps to fix it", from the laps-to-fix-<n> lines of the start-review clip group; resolves only when startReview.raceLeft is counted, so keep it inside that branch.',
+    { draws: START_REVIEW_LAPS_TO_FIX_DRAWS },
+  );
+
+  engine.defineCond(
+    "startReview.gained",
+    (ctx) => {
+      const data = startSettledData(ctx);
+
+      return data !== null && startReviewNet(data, getLivePosition()) > 0;
+    },
+    "The start won places: more gained than lost since the grid, read again at the moment it is spoken.",
+  );
+
+  engine.defineCond(
+    "startReview.lost",
+    (ctx) => {
+      const data = startSettledData(ctx);
+
+      return data !== null && startReviewNet(data, getLivePosition()) < 0;
+    },
+    "The start lost places: more lost than gained since the grid, read again at the moment it is spoken.",
+  );
+
+  engine.defineCond(
+    "startReview.fromPole",
+    (ctx) => {
+      const data = startSettledData(ctx);
+
+      if (data === null) return false;
+
+      return (data.isMultiClass === true ? data.previousClassPosition : data.previousPosition) === 1;
+    },
+    "The driver started from pole: first on the grid among the cars that took the start, or first in class in a multi-class race.",
+  );
+}
+
 /**
  * Register the vocabulary the race-start script references (issue #1065):
  * the six vars the brief is built from, the grid-position case and the
@@ -310,11 +620,18 @@ export function resolveRaceStartGridPosition(snapshot: RaceStartSnapshot | null)
  * race-start only ever fires in a race session, so no session-type re-check
  * is needed. Names and descriptions are the public API of the format; the
  * descriptions feed the generated reference (#1066).
+ *
+ * It also registers the start review's names (`startReview.*`, issue #1925),
+ * which read the fire's own `position.startSettled` payload and the live
+ * position through `getLivePosition` (the plugin's `getLivePosition`, the
+ * same read `positionReadout.number` speaks), so the grade agrees with the
+ * number said after it.
  */
 export function registerRaceStartVocabulary(
   engine: Pick<IScenarioEngine, "defineVar" | "defineCond" | "defineCase" | "recordedBases">,
   getSnapshot: RaceStartSnapshotResolver,
   getSetupWarningMismatch: SetupWarningResolver = () => false,
+  getLivePosition: LivePositionResolver = () => null,
 ): void {
   // Single per-name greeting clip — "Time to race, <Name>." recorded as one
   // sentence rather than composed from a "Time to race," prefix + a bare name
@@ -417,6 +734,8 @@ export function registerRaceStartVocabulary(
     () => getSetupWarningMismatch("race"),
     "The loaded setup's name looks like a qualifying setup at the start of a race, per the driver's setup-name patterns — worth a double-check-your-setup nudge. False when the warning is switched off or no pattern matches.",
   );
+
+  registerStartReviewVocabulary(engine, getLivePosition);
 }
 
 /**
@@ -519,19 +838,131 @@ export function buildRaceStartContract(
 }
 
 /**
- * Stable identifier for the race-start callout (issue #568). Single subject —
- * the whole readout (greeting + position + conditions) is one user-toggleable
- * callout. Kept as a union for symmetry with the other per-callout families
- * so a future second subject (wet-race opener, etc.) can be added by widening
- * the union without restructuring the wiring.
+ * What {@link buildRaceStartReviewContract} is built against: the four
+ * sim-side reads its fire and speak-time checks ask. Injected rather than
+ * imported from the translator (#1378); `registerPitCrew` hands it its
+ * resolved deps.
+ */
+export type RaceStartReviewContractDeps = {
+  getLatestTelemetry: LatestTelemetryResolver;
+  getPlayerInPitLane: PlayerInPitLaneResolver;
+  getRaceFinishedFired: () => boolean;
+  getUnderFullCourseCaution: UnderCautionResolver;
+};
+
+/**
+ * Why a start-settled event is refused, or `null` when the review may fire —
+ * the one list the `where:` asks and logs (spec decision 7). Pure.
+ */
+function startReviewRefusal({
+  getLatestTelemetry,
+  getPlayerInPitLane,
+  getRaceFinishedFired,
+  getUnderFullCourseCaution,
+}: RaceStartReviewContractDeps): string | null {
+  if (getRaceFinishedFired()) return "the race is over";
+
+  if (playerOnPitRoadOrOutOfCar(getLatestTelemetry(), getPlayerInPitLane())) return "on pit road or out of the car";
+
+  // The translator never publishes this pre-green; the check keeps the
+  // fire-time list the same as the speak-time one.
+  if (isPreGreen(getLatestTelemetry())) return "the session is back on the grid";
+
+  if (getUnderFullCourseCaution()) return "a full-course caution is out";
+
+  return null;
+}
+
+/**
+ * Build the start review (spec decision 7, issue #1925): one graded line on
+ * how the start went and the position now, part way round the first lap.
+ *
+ * - **Fires** on `position.startSettled`, which the translator publishes at
+ *   most once per start, whatever flag is out. The `where:` refuses it once
+ *   the race is over for the player, on pit road or out of the car (the
+ *   latest tick, #1722, and the translator's pit-lane answer, #1926), back
+ *   before the green, and under a full-course caution: the one place the
+ *   caution policy lives. A refused fire is dropped, never queued — a verdict
+ *   on the start is the wrong line over a crash.
+ * - **Speak-time gate**: the shared position gate, asking pit road again and
+ *   then the caution, the race end and a session back before the green (an
+ *   admin restart while it waited), and STAMPING the shared position
+ *   window (`window: "stamp"`, #1861) with the number the fire stashed —
+ *   `positionReadout.number`'s, or 1 from the grade case on `heldLead` — so
+ *   it is never refused on the window, and the overtake and lap readouts in
+ *   the next twenty seconds defer to it.
+ * - **Scheduling**: `WEIGHT.NORMAL`, above the CHATTER readouts, so a review
+ *   waiting beside a lap-one overtake readout plays first and its stamp then
+ *   refuses the readout; `queueable`, because the event is a one-shot edge
+ *   (#923) and lap one is when the spotter's floor is most likely held; a
+ *   twenty-second wait ({@link START_REVIEW_MAX_QUEUE_WAIT_MS}), true for as
+ *   long as it waits since the grade is re-read when spoken; `dropWhenCut`,
+ *   the briefs' rule (#1681) for a one-off summary; the `race-start` family
+ *   #568 reserved for race-only openers; and ended at pit entry like every
+ *   position line ({@link POSITION_READOUT_ENDS_ON}). No cooldown: the
+ *   translator's latch makes it once per start.
+ */
+export function buildRaceStartReviewContract(deps: RaceStartReviewContractDeps, logger?: ILogger): ScenarioContract {
+  const { getLatestTelemetry, getPlayerInPitLane, getRaceFinishedFired, getUnderFullCourseCaution } = deps;
+
+  return {
+    id: RACE_START_REVIEW_SCENARIO_ID,
+    description:
+      "Part way round the first lap of a race, once the start has settled, with you in the car, off pit road and no full-course caution out; never after a lap-one stop or a pit-lane start.",
+    when: {
+      event: "position.startSettled",
+      where: (e) => {
+        const refusal = startReviewRefusal(deps);
+
+        if (refusal !== null) {
+          // Once per start, and only the production log can explain a
+          // review that was never heard (the #1284 lesson): info, with the
+          // reason at debug.
+          logger?.info("Start review refused");
+          logger?.debug(`Refused because ${refusal}`);
+
+          return false;
+        }
+
+        const data = e.data as StartSettledData;
+
+        logger?.info("Start review due");
+        logger?.debug(
+          `places=${data.places}, from P${data.previousPosition} to P${data.position}, lapsAfterThis=${data.lapsAfterThis ?? "unknown"}`,
+        );
+
+        return true;
+      },
+    },
+    speakGate: buildPositionReadoutSpeakGate(getLatestTelemetry, getPlayerInPitLane, {
+      description: `Re-checked at speak time: ${lowerFirst(POSITION_READOUT_PIT_ROAD_CLAUSE)}, the race is not over or restarted and no full-course caution is out; speaking it holds position readouts off for twenty seconds.`,
+      refuses: () => getUnderFullCourseCaution() || getRaceFinishedFired() || isPreGreen(getLatestTelemetry()),
+      window: () => "stamp",
+    }),
+    endsOn: POSITION_READOUT_ENDS_ON,
+    channel: AudioChannel.Voice,
+    bus: AudioBus.Voice,
+    base: "voice/{voice}",
+    family: "race-start",
+    weight: WEIGHT.NORMAL,
+    queueable: true,
+    maxQueueWaitMs: START_REVIEW_MAX_QUEUE_WAIT_MS,
+    dropWhenCut: true,
+  };
+}
+
+/**
+ * Stable identifier for a race-start callout: the grid brief (issue #568) and
+ * the start review (issue #1925), each its own opt-in.
  */
 export type RaceStartCalloutId = CalloutIdOf<typeof RACE_START_CALLOUTS>;
 
 // `as const` for the compile-time completeness check on `SCENARIO_ID_TO_RACE_START_ID`.
-export const RACE_START_SCENARIO_IDS = ["pit-crew.race-start"] as const;
+export const RACE_START_SCENARIO_IDS = ["pit-crew.race-start", RACE_START_REVIEW_SCENARIO_ID] as const;
 
 export const SCENARIO_ID_TO_RACE_START_ID: Record<(typeof RACE_START_SCENARIO_IDS)[number], RaceStartCalloutId> = {
   "pit-crew.race-start": "race-start",
+  [RACE_START_REVIEW_SCENARIO_ID]: "start-review",
 };
 
 /**
@@ -547,6 +978,12 @@ export const SCENARIO_ID_TO_RACE_START_ID: Record<(typeof RACE_START_SCENARIO_ID
  * script must reference exactly this set. A `(group, base)` a script
  * addresses is published — renaming a base is a rename in every pack's
  * script and every pack's clip folder.
+ *
+ * The start review (issue #1925) adds its seven grade lines and the generic
+ * poor-start tail under `start-review`, and the "We're currently" lead-in it
+ * borrows from `position-intro-worse`; its laps-to-fix lines are
+ * `startReview.lapsToFix`'s declared `draws`, and the number is
+ * `positionReadout.number`'s.
  */
 export const RACE_START_CLIP_SOURCES: readonly { group: string; base: string }[] = [
   { group: "race-start", base: "starting-from-pole" },
@@ -556,4 +993,13 @@ export const RACE_START_CLIP_SOURCES: readonly { group: string; base: string }[]
   { group: "session-start", base: "wetness-intro" },
   { group: "session-start", base: "wetness-unknown" },
   { group: "setup-warning", base: "race" },
+  { group: START_REVIEW_GROUP, base: "gained-many" },
+  { group: START_REVIEW_GROUP, base: "gained-several" },
+  { group: START_REVIEW_GROUP, base: "gained-some" },
+  { group: START_REVIEW_GROUP, base: "held" },
+  { group: START_REVIEW_GROUP, base: "held-lead" },
+  { group: START_REVIEW_GROUP, base: "lost-some" },
+  { group: START_REVIEW_GROUP, base: "lost-many" },
+  { group: START_REVIEW_GROUP, base: "plenty-left" },
+  { group: "position-intro-worse", base: "currently" },
 ];
