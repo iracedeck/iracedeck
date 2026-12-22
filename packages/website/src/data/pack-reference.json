@@ -3596,7 +3596,7 @@
       "weightBand": "NORMAL",
       "queueable": true,
       "interrupt": false,
-      "speakGate": "Re-checked at speak time: the driver is in the car and off pit road, the race is not over or restarted and no full-course caution is out; speaking it holds position readouts off for twenty seconds.",
+      "speakGate": "The driver is in the car and off pit road, the race is not over or restarted and no full-course caution is out; speaking it holds position readouts off for twenty seconds.",
       "endsOn": "You enter pit road while the position call is waiting or still being spoken.",
       "base": "voice/{voice}",
       "comment": "Part way round the first lap, once the start has settled: how the start went and where we are now. A graded opener, from a big gain through a clean start to a rough one, then \"We're currently P N\"; a clean getaway from pole says we are still out front instead of a number. A poor start adds a tail that looks forward: the laps left to fix it in a race of twenty laps or fewer after this one, or plenty of racing left in a longer or timed one. The grade is read when the line is spoken, so it agrees with the number, and the tail is an optional whole clause the line reads true without.",
@@ -3641,9 +3641,7 @@
             ]
           }
         ],
-        "includes": [
-          "start-review-tail"
-        ],
+        "includes": [],
         "frames": []
       }
     },
