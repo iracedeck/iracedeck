@@ -563,7 +563,13 @@ const PIT_STOP_LISTEN_MARGIN_MS = 1000;
  * @internal Exported for testing
  */
 export function pitStopListenMs(): number {
-  const contract = buildPositionPitVisitContract();
+  // Only the scheduling is read here, so the live reads are stand-ins.
+  const contract = buildPositionPitVisitContract({
+    getRaceFinishedFired: () => false,
+    getUnderFullCourseCaution: () => false,
+    getLatestTelemetry: () => null,
+    getPlayerInPitLane: () => null,
+  });
 
   return (contract.maxQueueWaitMs ?? DEFAULT_MAX_QUEUE_WAIT_MS) + PIT_STOP_LISTEN_MARGIN_MS;
 }

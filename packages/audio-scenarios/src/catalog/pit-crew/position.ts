@@ -698,16 +698,16 @@ export function resolvePitVisitChange(ctx: Pick<ScenarioContext, "event" | "data
   return lost === -1 ? "gained-one" : "gained-several";
 }
 
-/** The live reads the pit-stop line asks; each defaults to the never-refusing answer. */
+/** The live reads the pit-stop line asks, every one required: a caller that leaves one out would lose a refusal. */
 export type PositionPitVisitDeps = {
   /** The player's race is over (`race.finished` latched) — no position line after it. */
-  getRaceFinishedFired?: () => boolean;
+  getRaceFinishedFired: () => boolean;
   /** A full-course caution is out (`PitCrewDeps.getUnderFullCourseCaution`). */
-  getUnderFullCourseCaution?: UnderCautionResolver;
+  getUnderFullCourseCaution: UnderCautionResolver;
   /** The latest tick, for the out-of-car half of the pit-road check (issue #1722). */
-  getLatestTelemetry?: LatestTelemetryResolver;
+  getLatestTelemetry: LatestTelemetryResolver;
   /** The translator's pit-lane answer (issue #1926). */
-  getPlayerInPitLane?: PlayerInPitLaneResolver;
+  getPlayerInPitLane: PlayerInPitLaneResolver;
 };
 
 /** The pit-stop line's id. */
@@ -746,13 +746,8 @@ export const POSITION_PIT_VISIT_ID = "pit-crew.position-pit-visit";
  * same 20 s. No `dropWhenCut`, as on its siblings: it would lose this one-shot
  * news to every spotter or traffic call that cuts it.
  */
-export function buildPositionPitVisitContract(deps: PositionPitVisitDeps = {}): ScenarioContract {
-  const {
-    getRaceFinishedFired = () => false,
-    getUnderFullCourseCaution = () => false,
-    getLatestTelemetry = () => null,
-    getPlayerInPitLane = () => null,
-  } = deps;
+export function buildPositionPitVisitContract(deps: PositionPitVisitDeps): ScenarioContract {
+  const { getRaceFinishedFired, getUnderFullCourseCaution, getLatestTelemetry, getPlayerInPitLane } = deps;
 
   return {
     id: POSITION_PIT_VISIT_ID,

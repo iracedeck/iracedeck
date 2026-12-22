@@ -182,7 +182,7 @@ let inPitLane: boolean | null;
 /** The live position `positionReadout.number` speaks — the canonical order's, at speak time. */
 let live: LivePosition | null;
 
-const deps: Required<PositionPitVisitDeps> = {
+const deps: PositionPitVisitDeps = {
   getRaceFinishedFired: () => raceFinished,
   getUnderFullCourseCaution: () => underCaution,
   getLatestTelemetry: () => telemetry,
