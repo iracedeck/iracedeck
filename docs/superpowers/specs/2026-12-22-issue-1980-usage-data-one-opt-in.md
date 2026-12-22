@@ -42,7 +42,7 @@
 > - **What you drive, and in general terms what happens in a session:** for example the track, the car, or how many times you refuelled.
 > - **How well iRaceDeck works:** for example errors and speed.
 >
-> New versions may add to these without asking again. Every addition is listed below with its version, and shown in the Usage data settings.
+> New versions may add to these without asking again. Every addition is listed below with its version, and the Usage data settings show the ones added since you said yes.
 >
 > **We will always ask again** before collecting anything listed under "What is never sent", using the data for another purpose, or putting an ID on session notes. Sharing then turns off until you say yes.
 >
