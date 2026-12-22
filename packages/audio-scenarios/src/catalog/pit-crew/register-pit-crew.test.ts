@@ -3032,12 +3032,17 @@ describe("the position readouts read the registration's live telemetry (issue #1
 
   afterEach(() => _resetPositionReadoutCooldown());
 
-  it.each([...POSITION_READOUT_IDS, "pit-crew.caution-position", "pit-crew.position-pit-visit"])(
-    "%s is ended at pit entry as registered, with the one shared end (issue #1722)",
-    (id) => {
-      expect(registered(id).endsOn).toBe(POSITION_READOUT_ENDS_ON);
-    },
-  );
+  // The caution position call and the start review (#1925) say the position
+  // too and stamp the window rather than claim it, so only their end is
+  // checked here; their gates are their families' tests.
+  it.each([
+    ...POSITION_READOUT_IDS,
+    "pit-crew.caution-position",
+    "pit-crew.position-pit-visit",
+    "pit-crew.race-start-review",
+  ])("%s is ended at pit entry as registered, with the one shared end (issue #1722)", (id) => {
+    expect(registered(id).endsOn).toBe(POSITION_READOUT_ENDS_ON);
+  });
 
   it.each(POSITION_READOUT_IDS)(
     "%s is refused at speak time while the live tick reads pit road, and admitted on track",

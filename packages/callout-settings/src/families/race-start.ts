@@ -16,5 +16,19 @@ export const RACE_START_CALLOUTS = defineCalloutFamily({
      * mapping in this family.
      */
     "race-start": { key: "calloutEnabledRaceStart", label: "Race start" },
+    /**
+     * Opt-in for the start review (epic #623, issue #1925): part way round the
+     * first lap, once the start has settled, one graded line on how many
+     * places the start won or lost and the position now. Ships on, like every
+     * new Race Engineer call. Switched off, the translator still publishes
+     * `position.startSettled`; only the line is silent, so a toggle mid-race
+     * takes effect at the next start.
+     */
+    "start-review": {
+      key: "calloutEnabledRaceStartReview",
+      label: "Start review",
+      description:
+        "Part way round the first lap, the engineer tells you how many places the start won or lost and where you are now.",
+    },
   },
 });

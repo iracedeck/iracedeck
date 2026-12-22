@@ -178,6 +178,20 @@ const manifest: AudioAssetsManifest = {
     `voice/${VOICE}/position-number/70.mp3`,
     `voice/${VOICE}/setup-warning/qualifying-01.mp3`,
     `voice/${VOICE}/setup-warning/race-01.mp3`,
+    // The start review's directly addressed lines (issue #1925), for the
+    // fixture half of the clip-source check; the review is heard in
+    // `race-start-review.test.ts`.
+    `voice/${VOICE}/position-intro-worse/currently-01.mp3`,
+    ...[
+      "gained-many",
+      "gained-several",
+      "gained-some",
+      "held",
+      "held-lead",
+      "lost-some",
+      "lost-many",
+      "plenty-left",
+    ].map((base) => `voice/${VOICE}/start-review/${base}-01.mp3`),
     // The two lines that cut a brief at a start (issue #1681): the go and the spotter's "Car left".
     `voice/${VOICE}/start-lights/start-go-01.mp3`,
     `voice/${VOICE}/spotter/car-left.mp3`,
@@ -198,15 +212,30 @@ const BUNDLED_VOICE = "default";
 /** The JSON import types `schema` as `number`, hence the cast. */
 const SCRIPT = defaultScript as CalloutScript;
 
+/** The grid brief's scenario id — the family's first callout; the start review has its own test file. */
+const BRIEF_ID = "pit-crew.race-start";
+
 /**
- * The bundled script narrowed to this family's own entry — handed to both
+ * The bundled script narrowed to the grid brief's entry — handed to both
  * test voices, so the per-voice clip availability tests below read the same
  * body against two clip sets. `fragments` is narrowed too (to none): the
  * entry includes none, and `collectScriptReferences` walks every fragment it
  * is given, so another family's fragment would otherwise widen the
- * reference set under the assertions below.
+ * reference set under the assertions below. The start review, the family's
+ * second entry, is `race-start-review.test.ts`'s.
  */
 const RACE_START_SCRIPT: CalloutScript = {
+  ...SCRIPT,
+  scenarios: { [BRIEF_ID]: SCRIPT.scenarios[BRIEF_ID] },
+  fragments: {},
+};
+
+/**
+ * The bundled script narrowed to the whole family — the brief and the start
+ * review (issue #1925) — so the clip-source check below reads every pool the
+ * family addresses.
+ */
+const RACE_START_FAMILY_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(RACE_START_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
   fragments: {},
@@ -1085,7 +1114,7 @@ describe("buildRaceStartContract (issue #1065)", () => {
 
     expect("sequence" in c).toBe(false);
     expect(c.id).toBe("pit-crew.race-start");
-    expect([...RACE_START_SCENARIO_IDS]).toEqual([c.id]);
+    expect([...RACE_START_SCENARIO_IDS]).toEqual([c.id, "pit-crew.race-start-review"]);
     expect(c.when?.event).toBe("session.changed");
     expect(c.channel).toBe(AudioChannel.Voice);
     expect(c.bus).toBe(AudioBus.Voice);
@@ -1205,15 +1234,13 @@ describe("registerRaceStartVocabulary (issue #1065)", () => {
 
 describe("the bundled script's race-start entry (issue #1065)", () => {
   it("scripts the contract with a comment, a Race Start harness route and a sequence", () => {
-    for (const id of RACE_START_SCENARIO_IDS) {
-      const entry = SCRIPT.scenarios[id];
+    const entry = SCRIPT.scenarios[BRIEF_ID];
 
-      expect(entry, `no script entry for ${id}`).toBeDefined();
-      expect(entry.comment?.length ?? 0, `${id}: comment`).toBeGreaterThan(0);
-      expect(entry.test, `${id}: test`).toMatch(/^Harness → Scenario Shortcuts → Race Start → Race start — P5/);
-      expect(entry.skip).toBeUndefined();
-      expect(entry.sequence?.length ?? 0, `${id}: sequence`).toBeGreaterThan(0);
-    }
+    expect(entry, `no script entry for ${BRIEF_ID}`).toBeDefined();
+    expect(entry.comment?.length ?? 0, `${BRIEF_ID}: comment`).toBeGreaterThan(0);
+    expect(entry.test, `${BRIEF_ID}: test`).toMatch(/^Harness → Scenario Shortcuts → Race Start → Race start — P5/);
+    expect(entry.skip).toBeUndefined();
+    expect(entry.sequence?.length ?? 0, `${BRIEF_ID}: sequence`).toBeGreaterThan(0);
   });
 
   it("keeps every clause optional, the grid position a case inside its clause, and the wetness a branch on whether it is known (issue #1284)", () => {
@@ -1274,7 +1301,10 @@ describe("the bundled script's race-start entry (issue #1065)", () => {
   });
 
   it("addresses exactly the published clip sources — the slashed form throughout — and every one has a clip in the bundled voice", () => {
+    // The brief's seven, then the start review's (issue #1925): its grade
+    // lines and generic tail, and the "We're currently" lead-in it borrows.
     const sources = [
+      "position-intro-worse/currently",
       "race-start/qualifying-put-us-to",
       "race-start/starting-from-pole",
       "session-start/air-temp-intro",
@@ -1282,9 +1312,17 @@ describe("the bundled script's race-start entry (issue #1065)", () => {
       "session-start/wetness-intro",
       "session-start/wetness-unknown",
       "setup-warning/race",
+      "start-review/gained-many",
+      "start-review/gained-several",
+      "start-review/gained-some",
+      "start-review/held",
+      "start-review/held-lead",
+      "start-review/lost-many",
+      "start-review/lost-some",
+      "start-review/plenty-left",
     ];
 
-    expect([...familyReferences(RACE_START_SCRIPT).pools].sort()).toEqual(sources);
+    expect([...familyReferences(RACE_START_FAMILY_SCRIPT).pools].sort()).toEqual(sources);
     expect(RACE_START_CLIP_SOURCES.map(({ group, base }) => `${group}/${base}`).sort()).toEqual(sources);
 
     for (const { group, base } of RACE_START_CLIP_SOURCES) {

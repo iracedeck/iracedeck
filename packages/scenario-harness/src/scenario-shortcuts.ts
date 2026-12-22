@@ -18,6 +18,7 @@ import {
   type QualifyingInvalidationSnapshot,
   ROLLING_START_LINEUP_CHANGE_DELAY_MS,
   type SectorComparisonInput,
+  START_REVIEW_MAX_QUEUE_WAIT_MS,
   TRAFFIC_CONTRACTS,
 } from "@iracedeck/audio-scenarios/pit-crew";
 import {
@@ -572,6 +573,79 @@ export function pitStopListenMs(): number {
   });
 
   return (contract.maxQueueWaitMs ?? DEFAULT_MAX_QUEUE_WAIT_MS) + PIT_STOP_LISTEN_MARGIN_MS;
+}
+
+/**
+ * How long a start-review button listens before the race order is taken away
+ * and replay mode opened (issues #1925, #1759): past the review's own queue
+ * wait ({@link START_REVIEW_MAX_QUEUE_WAIT_MS}, 20 s), the same shape as
+ * {@link LIVE_VIEW_LISTEN_MS}'s margin over the engine's wait. The review can
+ * queue behind the spotter or another line for that long, and the replay that
+ * follows empties the Voice queue and the cleared order would leave it
+ * nothing to read, so a review still waiting then would be dropped unheard.
+ * Past the wait the speak gate has admitted or dropped it; a line it admitted
+ * plays on to its end whatever the surface does after (a replay opening
+ * leaves the playing line to finish). The margin covers the gate's checks and
+ * the frame's open tick before the first word.
+ *
+ * @internal Exported for testing
+ */
+export const START_REVIEW_LISTEN_MS = START_REVIEW_MAX_QUEUE_WAIT_MS + 2000;
+
+/**
+ * Start-review buttons (issue #1925): the race order for the payload's
+ * position ({@link pitStopRaceOrder}), ticked in, and taken out after the
+ * publish. The review speaks the player's LIVE position and re-grades the
+ * start against it, so a button publishing the event alone would play silence.
+ * Refused while the mock SDK is disconnected (`sdk-connected`): a disconnected
+ * translator takes no tick, so the seeded order would never reach the line;
+ * and without the race presets' roster (`race-preset-roster`), which the
+ * order is indexed for.
+ *
+ * The setup also puts the car back into a green race inside a replay-mode
+ * bracket, the {@link backFromThePits} pattern: off pit road, racing, no
+ * caution flag. Each is a refusal of the review's gate that a button can leave
+ * behind ("Limiter off on pit road" leaves `OnPitRoad` set; a caution or
+ * formation run that fails part-way leaves its flags or session state), and
+ * clearing it live would publish `pitLane.exited` and play the pit-exit
+ * readback over the review, or announce a green. The race order is seeded in
+ * the same bracket: set live over an order an earlier run left behind, the
+ * translator would read it as a move from that one, past its teleport
+ * threshold, and keep the old place, so the review would say the wrong number. The bracket
+ * opens a replay, so a line already playing when the button is pressed is cut.
+ * The shared {@link IN_CAR_ON_TRACK} step and the other buttons it wraps are
+ * #1952's.
+ */
+function startReview(shortcut: BusEventShortcut): BusEventShortcut {
+  const position = (shortcut.data as { position: number }).position;
+
+  return inCarOnTrack({
+    ...shortcut,
+    description: `${shortcut.description ?? ""} Needs the "race" or "race-oval" session preset.`.trim(),
+    requires: ["race-preset-roster", "sdk-connected"],
+    telemetrySequence: [
+      {
+        patch: {
+          IsReplayPlaying: true,
+          OnPitRoad: false,
+          PlayerTrackSurface: TrkLoc.OnTrack,
+          SessionState: SessionState.Racing,
+          SessionFlags: RACING_NO_FLAG,
+          ...pitStopRaceOrder(position),
+        },
+        holdMs: AUTO_FUEL_SEED_MS,
+        tick: true,
+      },
+      { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
+      SEEDED_TICK,
+    ],
+    teardownSequence: [
+      { patch: {}, holdMs: START_REVIEW_LISTEN_MS },
+      // Inside a replay bracket, so the translator re-seeds from the cleared order rather than announcing it.
+      { patch: { IsReplayPlaying: true, ...CAUTION_RACE_ORDER_CLEAR }, tick: true },
+      ...CLOSE_REPLAY_TEARDOWN,
+    ],
+  });
 }
 
 function pitStatus(
@@ -5131,6 +5205,79 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     event: "race.finished",
     data: { position: 15, classPosition: 1, isMultiClass: true },
   },
+  // Start review (issue #1925): the settled-start grade bands, one button each.
+  startReview({
+    id: "start-review-gained-many",
+    category: "Race",
+    label: "Start review: gained many (+6, P12 → P6)",
+    description: "The start settled six places up, P12 to P6. Engineer reviews the start in the top grade.",
+    event: "position.startSettled",
+    data: { places: 6, previousPosition: 12, position: 6, isMultiClass: false, lapsAfterThis: 14 },
+  }),
+  startReview({
+    id: "start-review-gained-several",
+    category: "Race",
+    label: "Start review: gained several (+3, P10 → P7)",
+    description: "The start settled three places up, P10 to P7.",
+    event: "position.startSettled",
+    data: { places: 3, previousPosition: 10, position: 7, isMultiClass: false, lapsAfterThis: 14 },
+  }),
+  startReview({
+    id: "start-review-gained-some",
+    category: "Race",
+    label: "Start review: gained some (+1, P9 → P8)",
+    description: "The start settled one place up, P9 to P8.",
+    event: "position.startSettled",
+    data: { places: 1, previousPosition: 9, position: 8, isMultiClass: false, lapsAfterThis: 14 },
+  }),
+  startReview({
+    id: "start-review-held",
+    category: "Race",
+    label: "Start review: held (0, P8 → P8)",
+    description: "The start settled where the car began, P8.",
+    event: "position.startSettled",
+    data: { places: 0, previousPosition: 8, position: 8, isMultiClass: false, lapsAfterThis: 14 },
+  }),
+  startReview({
+    id: "start-review-held-pole",
+    category: "Race",
+    label: "Start review: held from pole (0, P1 → P1)",
+    description: "The start settled with the car still on pole, P1.",
+    event: "position.startSettled",
+    data: { places: 0, previousPosition: 1, position: 1, isMultiClass: false, lapsAfterThis: 14 },
+  }),
+  startReview({
+    id: "start-review-lost-some",
+    category: "Race",
+    label: "Start review: lost some (−1, P7 → P8)",
+    description: "The start settled one place down, P7 to P8.",
+    event: "position.startSettled",
+    data: { places: -1, previousPosition: 7, position: 8, isMultiClass: false, lapsAfterThis: 14 },
+  }),
+  startReview({
+    id: "start-review-lost-many",
+    category: "Race",
+    label: "Start review: lost many (−4, P6 → P10, 40 laps left)",
+    description: "The start settled four places down, P6 to P10, with 40 laps after this one: the plenty-of-race tail.",
+    event: "position.startSettled",
+    data: { places: -4, previousPosition: 6, position: 10, isMultiClass: false, lapsAfterThis: 40 },
+  }),
+  startReview({
+    id: "start-review-lost-counted",
+    category: "Race",
+    label: "Start review: lost, 19 laps left (−2, P5 → P7)",
+    description: "The start settled two places down, P5 to P7, with 19 laps after this one: the counted tail.",
+    event: "position.startSettled",
+    data: { places: -2, previousPosition: 5, position: 7, isMultiClass: false, lapsAfterThis: 19 },
+  }),
+  startReview({
+    id: "start-review-lost-timed",
+    category: "Race",
+    label: "Start review: lost, timed race (−3, P4 → P7)",
+    description: "The start settled three places down, P4 to P7, in a timed race: no laps-after count.",
+    event: "position.startSettled",
+    data: { places: -3, previousPosition: 4, position: 7, isMultiClass: false, lapsAfterThis: null },
+  }),
 
   // Leaving the live view (issue #1759): a replay opened or the driver out of
   // the car empties the Voice bus of what was waiting, except a finished

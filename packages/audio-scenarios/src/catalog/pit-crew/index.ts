@@ -226,6 +226,7 @@ import {
 } from "./race-end.js";
 import {
   buildRaceStartContract,
+  buildRaceStartReviewContract,
   type RaceStartSnapshotResolver,
   registerRaceStartVocabulary,
   SCENARIO_ID_TO_RACE_START_ID,
@@ -510,12 +511,19 @@ export {
 } from "./race-end.js";
 export {
   buildRaceStartContract,
+  buildRaceStartReviewContract,
   isRaceSession,
   RACE_START_DELAY_MS,
+  RACE_START_REVIEW_SCENARIO_ID,
   RACE_START_SCENARIO_IDS,
   type RaceStartCalloutId,
+  type RaceStartReviewContractDeps,
   type RaceStartSnapshotResolver,
   registerRaceStartVocabulary,
+  START_REVIEW_BANDS,
+  START_REVIEW_COUNTED_LAPS_MAX,
+  START_REVIEW_MAX_QUEUE_WAIT_MS,
+  type StartReviewGrade,
 } from "./race-start.js";
 export {
   buildRaceStatusContract,
@@ -2213,18 +2221,21 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // their resolvers at expansion time, the contract's `where:` reads the
   // snapshot to refuse a fire with no telemetry at all; `settle` waits for
   // the conditions themselves (#1284).
-  registerRaceStartVocabulary(engine, d.getRaceStartSnapshot, d.getSetupWarningMismatch);
-  engine.defineContract(
-    wrapWithMaster(
-      wrapCalloutScenario(
-        buildRaceStartContract(d, logger),
-        SCENARIO_ID_TO_RACE_START_ID,
-        getRaceStartCalloutEnabled,
-        "race-start callout",
-        logger,
-      ),
-    ),
-  );
+  //
+  // The start review (epic #623, issue #1925) shares the family: one graded
+  // line on how the start went once `position.startSettled` says it has
+  // settled, re-graded at speak time against the same `getLivePosition` the
+  // number after it is read from, so the two never disagree.
+  registerRaceStartVocabulary(engine, d.getRaceStartSnapshot, d.getSetupWarningMismatch, d.getLivePosition);
+
+  for (const [c, label] of [
+    [buildRaceStartContract(d, logger), "race-start callout"],
+    [buildRaceStartReviewContract(d, logger), "start review callout"],
+  ] as const) {
+    engine.defineContract(
+      wrapWithMaster(wrapCalloutScenario(c, SCENARIO_ID_TO_RACE_START_ID, getRaceStartCalloutEnabled, label, logger)),
+    );
+  }
 
   // Overtake callouts (issue #574; scripted since #1065). Each direction is
   // TWO contracts: a reaction (immediate, `family: "overtake"`) and a position

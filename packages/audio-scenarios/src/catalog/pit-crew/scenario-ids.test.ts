@@ -135,6 +135,7 @@ describe("scenario ids are unchanged by the injected sim reads (issue #1378)", (
   it("RACE_START_SCENARIO_IDS", () => {
     expect(RACE_START_SCENARIO_IDS).toEqual([
       "pit-crew.race-start",
+      "pit-crew.race-start-review",
     ]);
   });
 

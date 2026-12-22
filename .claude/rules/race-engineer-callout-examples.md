@@ -74,6 +74,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `1756-places-gained-or-lost-in-the-pits.md` — **Places gained or lost in the pits** (#1756): one-shot news on a fact published for every outcome, stamping the window; a returned hold silences the overtake diff; supersedes part of #1722.
 - `1758-overtakes-detect-on-the-class-projection.md` — **Overtakes on the class projection** (#1758): corrects #588 — never detect on an official counter with its own refresh; one reader for the start grid; refines #574/#597/#599/#603/#647.
 - `1861-the-position-window-records-the-number.md` — **Numbered position window** (#1861): the shared window records the number it covers; ordinary readouts claim it, one-shot news stamps it through the builder's `window` option; refines #1722.
+- `1925-start-review.md` — **Start review** (#1925): the translator publishes facts, the contract grades them and re-grades at speak time; a case resolver stashes the stamp's number.
 
 ## Opponents, gaps and traffic
 

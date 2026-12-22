@@ -78,6 +78,7 @@ import { registerPitCrew } from "./index.js";
 import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
 import { _resetPitExitCueEngine } from "./pit-exit-cue-engine.js";
 import { _resetPitSpeedingEngine } from "./pit-speeding-engine.js";
+import { RACE_START_REVIEW_SCENARIO_ID } from "./race-start.js";
 import { _resetRadarEngine } from "./radar-engine.js";
 import {
   _resetSpotterEngine,
@@ -128,7 +129,7 @@ function skippedIds(script: CalloutScript): string[] {
  * callouts migrated in #1065, the nine caution contracts of #1127 and the
  * tire-wear report of #1108 made 159, and the callouts added since brought it
  * to 168 (measured by #1376), the every-lap call (#1163) and the fastest lap
- * of the race (#1571) to 170, the sector-start call (#1573) to 171, and the three sector-comparison calls (#1572) to 174, and the seven approaching-traffic lines (#1113) to 181, and the pack line (#1113, amended 2026-11-18) to 182, and the merge warning (#1113, amended 2026-11-20) to 183; the two reassuring rejoin lines, "more than ten" and "Clear to rejoin.", were removed (#1113, amended 2026-11-20), so 181, and the places gained or lost in the pits (#1756) to 182. Raise the literal to the new count in the same
+ * of the race (#1571) to 170, the sector-start call (#1573) to 171, and the three sector-comparison calls (#1572) to 174, and the seven approaching-traffic lines (#1113) to 181, and the pack line (#1113, amended 2026-11-18) to 182, and the merge warning (#1113, amended 2026-11-20) to 183; the two reassuring rejoin lines, "more than ten" and "Clear to rejoin.", were removed (#1113, amended 2026-11-20), so 181, and the places gained or lost in the pits (#1756) to 182, and the start review (#1925) to 183. Raise the literal to the new count in the same
  * change that adds a contract — it is only the vacuity floor for the
  * enumeration, so one left behind lets that many contracts drop out unseen;
  * the completeness checks below are what actually guard the catalog.
@@ -139,7 +140,7 @@ function skippedIds(script: CalloutScript): string[] {
  * dropped from the registration and from every script together — which an
  * up-to-date floor catches as well.
  */
-const CATALOG_FLOOR = 182;
+const CATALOG_FLOOR = 183;
 
 /**
  * How many distinct clip sources each voice's script addresses — `pool:<group>/<base>`
@@ -474,14 +475,31 @@ describe("declared var draws are held against a voice's clips (issue #1718)", ()
 
   it("ignores a var the script does not name — its pools are nothing the voice plays", () => {
     const script = FIRST_PARTY_SCRIPTS.find((entry) => entry.voice === REFERENCE_VOICE)?.script as CalloutScript;
-    const withoutSpotter: CalloutScript = {
+
+    // The two vars that declare draws, and the callouts that name them: the
+    // spotter's two (`spotterClip`) and the start review, whose poor-start
+    // tail fragment names `startReview.lapsToFix` (#1925). A third declaring
+    // var fails here until its callouts are left out below too.
+    expect(
+      engine
+        .vocabulary()
+        .vars.filter((v) => (v.draws?.length ?? 0) > 0)
+        .map((v) => v.name)
+        .sort(),
+    ).toEqual(["spotterClip", "startReview.lapsToFix"]);
+
+    const withoutDeclaring: CalloutScript = {
       ...script,
       scenarios: Object.fromEntries(
-        Object.entries(script.scenarios).filter(([, entry]) => !(entry.sequence ?? []).includes("{{spotterClip}}")),
+        Object.entries(script.scenarios).filter(
+          ([id, entry]) => !(entry.sequence ?? []).includes("{{spotterClip}}") && id !== RACE_START_REVIEW_SCENARIO_ID,
+        ),
       ),
     };
 
-    expect(missingDeclaredDraws(withoutSpotter, engine.vocabulary(), engine.contracts(), [], REFERENCE_VOICE)).toEqual({
+    expect(
+      missingDeclaredDraws(withoutDeclaring, engine.vocabulary(), engine.contracts(), [], REFERENCE_VOICE),
+    ).toEqual({
       missing: [],
       checked: 0,
     });
@@ -489,9 +507,15 @@ describe("declared var draws are held against a voice's clips (issue #1718)", ()
 
   it("asks a voice only for the lines of the spotter callouts it scripts — each draw is scoped to the contract that fires it", () => {
     const script = FIRST_PARTY_SCRIPTS.find((entry) => entry.voice === REFERENCE_VOICE)?.script as CalloutScript;
+    // The start review's laps tail declares draws of its own (#1925); it is
+    // skipped throughout, so only the spotter's lines are asked for.
     const skipping = (id: string): CalloutScript => ({
       ...script,
-      scenarios: { ...script.scenarios, [id]: { skip: true, comment: "Not in this voice." } },
+      scenarios: {
+        ...script.scenarios,
+        [id]: { skip: true, comment: "Not in this voice." },
+        [RACE_START_REVIEW_SCENARIO_ID]: { skip: true, comment: "Not in this voice." },
+      },
     });
     const missingOf = (only: CalloutScript) =>
       missingDeclaredDraws(only, engine.vocabulary(), engine.contracts(), [], REFERENCE_VOICE);

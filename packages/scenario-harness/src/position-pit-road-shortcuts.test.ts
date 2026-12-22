@@ -176,7 +176,8 @@ describe("which shortcuts reach a position readout", () => {
     const needsIt = [...reached.keys()].filter((id) => !AT_SPEED_WRAPPED.has(id)).sort();
 
     expect(
-      IN_CAR_WRAPPED.map((s) => s.id)
+      IN_CAR_WRAPPED.filter((s) => s.event !== "position.startSettled")
+        .map((s) => s.id)
         .filter((id) => !SILENT_CONTROLS.includes(id))
         .sort(),
     ).toEqual(needsIt);
@@ -186,6 +187,23 @@ describe("which shortcuts reach a position readout", () => {
     for (const id of SILENT_CONTROLS) {
       expect(IN_CAR_WRAPPED.map((s) => s.id)).toContain(id);
       expect(reached.has(id)).toBe(false);
+    }
+  });
+
+  it("wraps every start-review shortcut in inCarOnTrack, with places consistent with the positions, and needs the SDK connected", () => {
+    const startReview = SCENARIO_SHORTCUTS.filter((s) => s.event === "position.startSettled");
+
+    expect(startReview.length).toBe(9);
+
+    for (const s of startReview) {
+      const d = s.data as { places: number; previousPosition: number; position: number };
+
+      expect(s.telemetrySequence?.[0], s.id).toBe(IN_CAR_ON_TRACK);
+      expect(d.previousPosition - d.position, s.id).toBe(d.places);
+      // The seeded race order reaches the line through a tick, which a disconnected translator never takes,
+      // and is indexed for the race presets' roster.
+      expect(s.requires, s.id).toEqual(["race-preset-roster", "sdk-connected"]);
+      expect(s.description, s.id).toContain('Needs the "race" or "race-oval" session preset.');
     }
   });
 
@@ -297,15 +315,23 @@ describe("the in-car step, run the way the UI runs it", () => {
 
   it("gets there publishing nothing but the first-on-track event no callout consumes", async () => {
     const events: string[] = [];
+    let pressing = "";
 
     for (const name of ALL_EVENT_NAMES) {
-      getEventBus().subscribe(name, (ev) => events.push(ev.event));
+      getEventBus().subscribe(name, (ev) => events.push(`${pressing}: ${ev.event}`));
     }
 
     for (const shortcut of IN_CAR_WRAPPED) {
+      pressing = shortcut.id;
       await postSteps(shortcut.telemetrySequence ?? []);
     }
 
-    expect(events.filter((name) => name !== "driver.firstOnTrack")).toEqual([]);
+    // The start review buttons leave pit road inside a replay bracket (#1925),
+    // whose live-view change is the bracket's own: allowed there, and only there.
+    const bracketed = new Set(
+      IN_CAR_WRAPPED.filter((s) => s.event === "position.startSettled").map((s) => `${s.id}: sim.liveViewChanged`),
+    );
+
+    expect(events.filter((e) => !e.endsWith(": driver.firstOnTrack") && !bracketed.has(e))).toEqual([]);
   });
 });
