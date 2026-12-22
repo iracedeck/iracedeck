@@ -1744,8 +1744,9 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
     // is in `replay-teardown.test.ts`), the two Live View buttons, whose
     // teardown is the live-view exit under audition and closes it again
     // (#1759), the five pit-visit buttons, whose teardown drops the race order
-    // they seeded inside a bracket (#1756), and the start-review buttons, whose
-    // race order is taken out inside one too (#1925), and no other.
+    // they seeded inside a bracket (#1756), the two pitted-cars buttons, whose
+    // teardown is the same (#943), and the start-review buttons, whose race
+    // order is taken out inside one too (#1925), and no other.
     expect(withTeardown.map((s) => s.id).sort()).toEqual([
       "auto-fuel-takeover",
       "damage-repair-needed",
@@ -1760,6 +1761,8 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
       "limiter-dropped-exit-early",
       "live-view-exit-drops-queued",
       "live-view-exit-keeps-race-result",
+      "overtake-pitted-car",
+      "overtake-pitted-cars",
       "pit-status-empty-stop",
       "position-pit-visit-gained-one",
       "position-pit-visit-gained-two",

@@ -13,6 +13,7 @@
  */
 import { DEFAULT_MAX_QUEUE_WAIT_MS } from "@iracedeck/audio-scenarios";
 import {
+  buildOvertakePittedCarsContract,
   buildPositionPitVisitContract,
   CAUTION_LINEUP_CHANGE_DELAY_MS,
   type QualifyingInvalidationSnapshot,
@@ -540,39 +541,64 @@ export function pitStopRaceOrder(playerPosition: number): Record<string, number[
 const PIT_STOP_RACE_ORDER_CLEAR = { CarIdxLapCompleted: null, CarIdxLapDistPct: null };
 
 /**
- * A pit-stop button's setup step after the in-car one (issue #1756): the race
- * order seeded with the player at `playerPosition`, ticked so the translator's
+ * A seeded-order button's setup step after the in-car one: the race order
+ * seeded with the player at `playerPosition`, ticked so the translator's
  * latest tick — what `getLivePosition()` reads — holds it before the publish,
- * whatever the tick rate or pause state.
+ * whatever the tick rate or pause state. The pit-stop buttons (issue #1756)
+ * and the pitted-cars buttons (issue #943) carry it.
  */
 function pitStopRaceOrderStep(playerPosition: number): TelemetryStep {
   return { patch: pitStopRaceOrder(playerPosition), tick: true };
 }
 
-/** How far past the pit-stop line's queue wait its buttons listen: a few of the speak gate's checks. */
-const PIT_STOP_LISTEN_MARGIN_MS = 1000;
+/** How far past a seeded-order line's queue wait its buttons listen: a few of the speak gate's checks. */
+const RACE_ORDER_LISTEN_MARGIN_MS = 1000;
+
+/**
+ * How long a button keeps its seeded race order after the publish: past the
+ * queue wait of the line it auditions, read from that line's contract
+ * (`maxQueueWaitMs`, the engine's default when it sets none), plus
+ * {@link RACE_ORDER_LISTEN_MARGIN_MS}. The line reads the number when it is
+ * EXPANDED — at the publish on an idle Voice bus, but only once it leaves the
+ * queue when a tester presses while another line plays — so the order has to
+ * stand until the line has played, been dropped or expired, or the button
+ * that exists to be heard speaks without its number.
+ */
+function listenPastQueueWait(contract: { readonly maxQueueWaitMs?: number }): number {
+  return (contract.maxQueueWaitMs ?? DEFAULT_MAX_QUEUE_WAIT_MS) + RACE_ORDER_LISTEN_MARGIN_MS;
+}
 
 /**
  * How long a pit-stop button keeps its race order after the publish (issue
- * #1756): past the pit-stop line's own queue wait, read from its contract
- * (`maxQueueWaitMs`, 20 s), plus a margin. The line reads the number when it
- * is EXPANDED — at the publish on an idle Voice bus, but only once it leaves
- * the queue when a tester presses while another line plays — so the order has
- * to stand until the line has played, been dropped or expired, or the button
- * that exists to be heard speaks without its number.
+ * #1756): {@link listenPastQueueWait} for the pit-stop line, whose contract
+ * waits 20 s.
  *
  * @internal Exported for testing
  */
 export function pitStopListenMs(): number {
   // Only the scheduling is read here, so the live reads are stand-ins.
-  const contract = buildPositionPitVisitContract({
-    getRaceFinishedFired: () => false,
-    getUnderFullCourseCaution: () => false,
-    getLatestTelemetry: () => null,
-    getPlayerInPitLane: () => null,
-  });
+  return listenPastQueueWait(
+    buildPositionPitVisitContract({
+      getRaceFinishedFired: () => false,
+      getUnderFullCourseCaution: () => false,
+      getLatestTelemetry: () => null,
+      getPlayerInPitLane: () => null,
+    }),
+  );
+}
 
-  return (contract.maxQueueWaitMs ?? DEFAULT_MAX_QUEUE_WAIT_MS) + PIT_STOP_LISTEN_MARGIN_MS;
+/**
+ * How long a pitted-cars button keeps its race order after the publish (issue
+ * #943): {@link listenPastQueueWait} for the pitted-cars line, whose contract
+ * waits `OVERTAKE_PITTED_CARS_MAX_QUEUE_WAIT_MS`. Read from that contract and
+ * not borrowed from {@link pitStopListenMs}, so a change to either line's wait
+ * moves its own buttons' hold.
+ *
+ * @internal Exported for testing
+ */
+export function pittedCarsListenMs(): number {
+  // Only the scheduling is read here; the builder's resolvers default to stand-ins that never refuse.
+  return listenPastQueueWait(buildOvertakePittedCarsContract());
 }
 
 /**
@@ -1319,10 +1345,11 @@ const CLOSE_REPLAY_TEARDOWN: readonly TelemetryStep[] = [
 ];
 
 /**
- * The pit-stop buttons' teardown (issue #1756): listen for
- * {@link pitStopListenMs}, then delete the race order inside a replay-mode
- * bracket, so the next button starts from the presets' premise: no per-car lap
- * progress, which the caution buttons count on, and none remembered.
+ * A seeded-order button's teardown (issue #1756): listen for `listenMs`, the
+ * hold its line's queue wait asks for ({@link listenPastQueueWait}), then
+ * delete the race order inside a replay-mode bracket, so the next button
+ * starts from the presets' premise: no per-car lap progress, which the caution
+ * buttons count on, and none remembered.
  *
  * Deleting the order alone is not enough. The translator keeps its last order
  * through ticks that rank nobody, so the next button's order would be read as
@@ -1335,14 +1362,22 @@ const CLOSE_REPLAY_TEARDOWN: readonly TelemetryStep[] = [
  * hear it queue. After a failed run the listening hold is dropped
  * ({@link failedRunTeardown}); the bracket and its settle stay.
  */
-const PIT_STOP_TEARDOWN: readonly TelemetryStep[] = [
-  // The order must outlive a wait in the queue: a line that waited behind
-  // another reads its number only as it leaves the queue, and with the order
-  // already gone it resolves no number and drops whole.
-  { patch: {}, holdMs: pitStopListenMs() },
-  { patch: { IsReplayPlaying: true, ...PIT_STOP_RACE_ORDER_CLEAR }, tick: true },
-  ...CLOSE_REPLAY_TEARDOWN,
-];
+function raceOrderTeardown(listenMs: number): readonly TelemetryStep[] {
+  return [
+    // The order must outlive a wait in the queue: a line that waited behind
+    // another reads its number only as it leaves the queue, and with the order
+    // already gone it resolves no number and drops whole.
+    { patch: {}, holdMs: listenMs },
+    { patch: { IsReplayPlaying: true, ...PIT_STOP_RACE_ORDER_CLEAR }, tick: true },
+    ...CLOSE_REPLAY_TEARDOWN,
+  ];
+}
+
+/** The pit-stop buttons' teardown (issue #1756): {@link raceOrderTeardown} past the pit-stop line's wait. */
+const PIT_STOP_TEARDOWN = raceOrderTeardown(pitStopListenMs());
+
+/** The pitted-cars buttons' teardown (issue #943): {@link raceOrderTeardown} past the pitted-cars line's wait. */
+const PITTED_CARS_TEARDOWN = raceOrderTeardown(pittedCarsListenMs());
 
 /**
  * How long the two "Live View" buttons (issue #1759) listen after leaving the
@@ -5523,27 +5558,38 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   }),
   // Places gained on pitted cars (issue #943): the translator publishes one
   // `position.pittedCarsPassed` per pass of the pits once the player is past
-  // the pit lane. The line ends on the live position, which the harness has
-  // none of, so the whole line aborts here: the log shows the fire attempt and
-  // which branch of `overtake.pittedCarsCount` it took. It reads no overtake
-  // gate, only pit road and the car, hence `inCarOnTrack`.
+  // the pit lane, published here past the translator. The line reads no
+  // overtake gate, only pit road and the car, so each button puts the car on
+  // track first (`inCarOnTrack`), then seeds a race order with the player at
+  // the payload's `position` (`pitStopRaceOrder`), as the pit-stop buttons do:
+  // the line ends on the LIVE position, and the harness's own telemetry ranks
+  // nobody. The teardown keeps that order through the pitted-cars line's own
+  // queue wait (`pittedCarsListenMs`) and then deletes it. Both refuse to
+  // start while the mock SDK is disconnected: a disconnected translator takes
+  // no tick, so the seeded order would never reach the line.
   inCarOnTrack({
     id: "overtake-pitted-car",
     category: "Overtakes",
     label: "Gained on a pitted car (P6 → P5)",
     description:
-      'One place gained on a car in its pit box, announced once past the pit lane: "We gained a position by passing a pitted car. We\'re currently pee five." Silent here, since the harness has no live position for the readout half; check the event log.',
+      'One place gained on a car in its pit box, P6 → P5, announced once past the pit lane — engineer says "We gained a position by passing a pitted car. We\'re currently pee five." with the live position, which the button seeds as P5. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
     event: "position.pittedCarsPassed",
     data: { places: 1, previousPosition: 6, position: 5, isMultiClass: false },
+    requires: ["sdk-connected"],
+    telemetrySequence: [pitStopRaceOrderStep(5)],
+    teardownSequence: PITTED_CARS_TEARDOWN,
   }),
   inCarOnTrack({
     id: "overtake-pitted-cars",
     category: "Overtakes",
     label: "Gained on pitted cars (P8 → P5)",
     description:
-      'Three places gained on cars in their pit boxes or the pit lane on one pass of the pits: "We gained positions by passing pitted cars. We\'re currently pee five." Silent here, since the harness has no live position for the readout half; check the event log.',
+      'Three places gained on cars in their pit boxes or the pit lane on one pass of the pits, P8 → P5 — engineer says "We gained positions by passing pitted cars. We\'re currently pee five." with the live position, which the button seeds as P5. Apply the "race" or "race-oval" session preset first: the order is indexed for their roster.',
     event: "position.pittedCarsPassed",
     data: { places: 3, previousPosition: 8, position: 5, isMultiClass: false },
+    requires: ["sdk-connected"],
+    telemetrySequence: [pitStopRaceOrderStep(5)],
+    teardownSequence: PITTED_CARS_TEARDOWN,
   }),
 
   // ── Pit Box (issue #600) ──
