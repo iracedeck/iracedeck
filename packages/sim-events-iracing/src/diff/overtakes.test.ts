@@ -40,6 +40,7 @@ import {
   type StartGridState,
   type TranslatorState,
 } from "../state.js";
+import type { UnitRunner } from "../tick-steps.js";
 import type { CarPitPlace, CarPitPlaceTick } from "./car-pit-place.js";
 import type { ConsumedCrossing } from "./crossing-cause.js";
 import {
@@ -77,6 +78,7 @@ function diffOvertakes(
   emit: (event: PendingEvent) => void,
   frozenPositions: readonly number[] | null = null,
   values: Partial<OvertakeTickValues> = {},
+  runUnit?: UnitRunner,
 ): readonly ConsumedCrossing[] {
   return diffOvertakesOnSlice(
     state.overtakes,
@@ -101,6 +103,7 @@ function diffOvertakes(
       readPitLaneLandmarks: () => null,
       ...values,
     },
+    runUnit,
   );
 }
 
@@ -2316,6 +2319,10 @@ type PitCycleTick = {
   view?: null;
   /** The learned landmarks; default none. */
   landmarks?: PitCycleLandmarks | null;
+  /** Reads the landmarks in place of {@link landmarks}: a reader that throws. */
+  readLandmarks?: () => PitCycleLandmarks | null;
+  /** The unit runner the translator hands; default the pass-through one. */
+  runUnit?: UnitRunner;
   /** Added to every car's lap fraction, so the order holds while the field moves. */
   shift?: number;
   onPitRoad?: boolean;
@@ -2376,8 +2383,9 @@ function pitCycleRace(
       null,
       {
         carPitPlaces: o.view === null ? null : pitView(classes.length, o.stall ?? [], o.lane ?? []),
-        readPitLaneLandmarks: () => o.landmarks ?? null,
+        readPitLaneLandmarks: o.readLandmarks ?? (() => o.landmarks ?? null),
       },
+      o.runUnit,
     );
   };
 
@@ -2583,6 +2591,48 @@ describe("diffOvertakes — the pitted-cars burst (#943)", () => {
     race.at(P2, 120_000, { stall: [3, 2], ...lane, shift: PAST_THE_PITS });
 
     expect(race.events).toHaveLength(1);
+  });
+
+  it("counts a gain once when the landmark read throws on its confirmation tick, and closes on the quiet rule (#1559)", () => {
+    // The translator's runner: a unit that throws is reported and the step goes on.
+    const thrown: unknown[] = [];
+    const catching: UnitRunner = (emit, unit) => {
+      try {
+        unit(emit);
+
+        return true;
+      } catch (error) {
+        thrown.push(error);
+
+        return false;
+      }
+    };
+    const broken = {
+      stall: [3],
+      runUnit: catching,
+      readLandmarks: (): PitCycleLandmarks | null => {
+        throw new Error("the learner threw");
+      },
+    };
+    const race = pitCycleRace(P4);
+
+    race.at(P3, PASS_AT, broken);
+    race.at(P3, CONFIRM_AT, broken);
+
+    expect(thrown).toHaveLength(1);
+    expect(race.state.pitCycle.burst?.places).toBe(1);
+    // The tick wrote its baselines: the next ones open no second gain for P3.
+    expect(race.state.overtakes.lastPosition).toBe(3);
+
+    race.at(P3, CONFIRM_AT + 1000, broken);
+    race.at(P3, CONFIRM_AT + 1000 + OVERTAKE_HOLD_MS, broken);
+    expect(race.state.pitCycle.burst?.places).toBe(1);
+
+    race.at(P3, CONFIRM_AT + PIT_CYCLE_QUIET_MS, broken);
+
+    expect(pittedEvents(race.events).map((e) => e.data)).toMatchObject([
+      { places: 1, previousPosition: 4, position: 3 },
+    ]);
   });
 
   it("closes on the confirmation tick when the player is already past the pit lane", () => {

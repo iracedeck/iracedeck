@@ -240,6 +240,8 @@ export type PitCycleLandmarks = {
 /** No crossing consumed: what {@link diffOvertakes} returns on a tick without a confirmation. Shared and frozen. */
 const NO_CROSSINGS: readonly ConsumedCrossing[] = Object.freeze([]);
 const NO_CARS: readonly number[] = Object.freeze([]);
+/** The emit of a unit that publishes nothing. */
+const noEmit = (): void => {};
 
 /** What {@link diffOvertakes} reads besides its slice and the tick: other families' facts, as values (issue #1758). */
 export type OvertakeTickValues = {
@@ -300,7 +302,7 @@ export type OvertakeTickValues = {
  * @param isMultiClass - Whether the race has more than one class: `true` detects in class space, `false` or `null` overall
  * @param trackLengthMeters - The track length (the `trackLength` slice's), `null` when unknown: the gap gate then lets the emission through
  * @param positions - The tick's canonical order (`race-positions.md`), frozen and shared: never written, kept as `previousOrder`
- * @param runUnit - Runs each car's crossing check as a unit (#1559): the translator hands `steps.runUnit`, so one car's throw costs that car's crossing only. Defaults to {@link runUnitsDirectly}, which catches nothing
+ * @param runUnit - Runs each car's crossing check, and a burst's landmark read, as a unit (#1559): the translator hands `steps.runUnit`, so one car's throw costs that car's crossing only, and a landmark read's throw is the quiet rule for that tick. Defaults to {@link runUnitsDirectly}, which catches nothing
  * @returns The crossings a confirmation on this tick was decided from, with direction and cause; empty on a tick with no confirmation. Valid for this tick only
  */
 export function diffOvertakes(
@@ -782,6 +784,7 @@ export function diffOvertakes(
       playerCarIdx,
       now,
       values.readPitLaneLandmarks,
+      runUnit,
       emit,
       {
         overallPos,
@@ -1019,7 +1022,8 @@ function dropPitCycle(pitCycle: PitCycleState): void {
  * `position.pittedCarsPassed` is the burst's one publish, and moves
  * `lastCalledPosition` to the position it closes at (#597). A burst that
  * netted nothing closes silently and moves nothing. Either way the re-cross
- * window ends with it ({@link endRecrossWindow}).
+ * window ends with it ({@link endRecrossWindow}). The landmark read runs as a
+ * unit (`runUnit`): one that throws is the quiet rule for that tick.
  */
 function closeBurstWhenDue(
   slice: OvertakesState,
@@ -1029,13 +1033,23 @@ function closeBurstWhenDue(
   playerCarIdx: number,
   now: number,
   readPitLaneLandmarks: () => PitCycleLandmarks | null,
+  runUnit: UnitRunner,
   emit: EmitFn<(typeof OVERTAKES_EVENTS)[number]>,
   live: { overallPos: number; classPos: number; currentPos: number; isMultiClass: boolean | null; classSpace: boolean },
 ): void {
   if (now - burst.openedAt < PIT_CYCLE_MAX_OPEN_MS) {
     if (slice.pendingGainPos > 0 || slice.pendingLossPos > 0) return;
 
-    const span = usablePitLaneSpan(readPitLaneLandmarks());
+    // Read as a unit (#1559): a throw is reported and reads as no landmarks,
+    // so this tick still writes its baselines and a gain it confirmed into
+    // the burst is never counted again on the next.
+    const read: { landmarks: PitCycleLandmarks | null } = { landmarks: null };
+
+    runUnit<never>(noEmit, () => {
+      read.landmarks = readPitLaneLandmarks();
+    });
+
+    const span = usablePitLaneSpan(read.landmarks);
 
     if (span === null) {
       if (now - burst.lastGainAt < PIT_CYCLE_QUIET_MS) return;
