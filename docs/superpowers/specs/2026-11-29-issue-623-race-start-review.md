@@ -185,7 +185,7 @@ One contract, `pit-crew.race-start-review`, in `race-start.ts` beside the brief:
   - `endsOn: POSITION_READOUT_ENDS_ON`. The trigger's stage (`diffStartSettled`, in the order steps) runs after `diffPitLane`, so the pair takes an entry in `ends-on-order.test.ts`'s `TRIGGER_AFTER_END_EXEMPTIONS` (trigger stage `diffStartSettled`, end stage `diffPitLane`), proved by a `start-settled.test.ts` case: the diff publishes nothing on a tick `OnPitRoad` reads true, because it abandons on that tick.
   - No `cooldown` and no `supersedeGroup` beyond the default: the translator's latch is what makes it once per start.
 
-**Re-graded at speak time.** The fire carries the emit-time net and position; the grade is read when the line is spoken, as `places − (liveEffective − emitEffective)`, with both positions taken in the projection the readout speaks (`selectLivePosition`: class when the live read is multi-class, overall otherwise), the emitted one read from the payload in that same projection, and the payload's own net when either is unknown. So a review that waited while the driver lost two more places is graded on what the driver now hears in the readout, and the two can never contradict each other. That is the house rule that the freshness of the words comes from resolvers reading live state.
+**Re-graded at speak time.** The fire carries the emit-time net and position; the grade is read when the line is spoken, as `places − (liveEffective − emitEffective)`, with both positions taken in the projection the readout speaks (`selectLivePosition`: class when the live read is multi-class, overall otherwise), the emitted one read from the payload in that same projection, and the payload's own net when either is unknown. When the live read's projection differs from the payload's, because the multi-class flag changed between the fire and the speak, grade and readout cannot agree, so the speak-time gate refuses the review and it stays silent, without stamping the window. So a review that waited while the driver lost two more places is graded on what the driver now hears in the readout, and the two can never contradict each other. That is the house rule that the freshness of the words comes from resolvers reading live state.
 
 **Vocabulary**, registered in `registerRaceStartVocabulary` (published generously, per the checklist):
 
@@ -385,7 +385,7 @@ WI 1 is verified by agents, with no hand test: the diff, state and order units b
   - each band's line for nets +6, +3, +1, 0, −1 and −4, and `heldLead` for a held pole;
   - a waiting fire re-graded at speak time after the live position moved, and the payload's net when the live read is unknown;
   - the tail: a count at 19 laps, "plenty" at 40 laps and with `lapsAfterThis: null`, and no tail on a good start;
-  - refused on pit road, out of the car, under a full-course caution and after the race finished, at fire and at speak time; a fire under a caution is refused, not queued;
+  - refused on pit road, out of the car, under a full-course caution and after the race finished, at fire and at speak time, and at speak time when the live projection differs from the payload's; a fire under a caution is refused, not queued;
   - it stamps the window, so a lap readout 5 s later is refused, and a readout spoken 5 s before does not refuse it;
   - a held pole stamps 1, so a lap readout 5 s later is refused;
   - dropped by `pitLane.entered` while waiting, dropped when cut;
