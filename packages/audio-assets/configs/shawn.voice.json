@@ -5977,6 +5977,183 @@
         ]
       }
     ],
+    "start-review": [
+      {
+        "name": "gained-many-01",
+        "text": "Great start. Big gain."
+      },
+      {
+        "name": "gained-several-01",
+        "text": "Strong start."
+      },
+      {
+        "name": "gained-some-01",
+        "text": "Good start."
+      },
+      {
+        "name": "held-01",
+        "text": "Position held."
+      },
+      {
+        "name": "held-lead-01",
+        "text": "Clean getaway. Still leading."
+      },
+      {
+        "name": "lost-some-01",
+        "text": "Lost a little at the start."
+      },
+      {
+        "name": "lost-many-01",
+        "text": "Rough start."
+      },
+      {
+        "name": "laps-to-fix-1-01",
+        "text": "One lap to fix it.",
+        "previous_request_ids": [
+          "position-number/5"
+        ]
+      },
+      {
+        "name": "laps-to-fix-2-01",
+        "text": "Two laps to fix it.",
+        "previous_request_ids": [
+          "position-number/5"
+        ]
+      },
+      {
+        "name": "laps-to-fix-3-01",
+        "text": "Three laps to fix it.",
+        "previous_request_ids": [
+          "position-number/5"
+        ]
+      },
+      {
+        "name": "laps-to-fix-4-01",
+        "text": "Four laps to fix it.",
+        "previous_request_ids": [
+          "position-number/5"
+        ]
+      },
+      {
+        "name": "laps-to-fix-5-01",
+        "text": "Five laps to fix it.",
+        "previous_request_ids": [
+          "position-number/5"
+        ]
+      },
+      {
+        "name": "laps-to-fix-6-01",
+        "text": "Six laps to fix it.",
+        "previous_request_ids": [
+          "position-number/5"
+        ]
+      },
+      {
+        "name": "laps-to-fix-7-01",
+        "text": "Seven laps to fix it.",
+        "previous_request_ids": [
+          "position-number/5"
+        ]
+      },
+      {
+        "name": "laps-to-fix-8-01",
+        "text": "Eight laps to fix it.",
+        "previous_request_ids": [
+          "position-number/5"
+        ]
+      },
+      {
+        "name": "laps-to-fix-9-01",
+        "text": "Nine laps to fix it.",
+        "previous_request_ids": [
+          "position-number/5"
+        ]
+      },
+      {
+        "name": "laps-to-fix-10-01",
+        "text": "Ten laps to fix it.",
+        "previous_request_ids": [
+          "position-number/5"
+        ]
+      },
+      {
+        "name": "laps-to-fix-11-01",
+        "text": "Eleven laps to fix it.",
+        "previous_request_ids": [
+          "position-number/5"
+        ]
+      },
+      {
+        "name": "laps-to-fix-12-01",
+        "text": "Twelve laps to fix it.",
+        "previous_request_ids": [
+          "position-number/5"
+        ]
+      },
+      {
+        "name": "laps-to-fix-13-01",
+        "text": "Thirteen laps to fix it.",
+        "previous_request_ids": [
+          "position-number/5"
+        ]
+      },
+      {
+        "name": "laps-to-fix-14-01",
+        "text": "Fourteen laps to fix it.",
+        "previous_request_ids": [
+          "position-number/5"
+        ]
+      },
+      {
+        "name": "laps-to-fix-15-01",
+        "text": "Fifteen laps to fix it.",
+        "previous_request_ids": [
+          "position-number/5"
+        ]
+      },
+      {
+        "name": "laps-to-fix-16-01",
+        "text": "Sixteen laps to fix it.",
+        "previous_request_ids": [
+          "position-number/5"
+        ]
+      },
+      {
+        "name": "laps-to-fix-17-01",
+        "text": "Seventeen laps to fix it.",
+        "previous_request_ids": [
+          "position-number/5"
+        ]
+      },
+      {
+        "name": "laps-to-fix-18-01",
+        "text": "Eighteen laps to fix it.",
+        "previous_request_ids": [
+          "position-number/5"
+        ]
+      },
+      {
+        "name": "laps-to-fix-19-01",
+        "text": "Nineteen laps to fix it.",
+        "previous_request_ids": [
+          "position-number/5"
+        ]
+      },
+      {
+        "name": "laps-to-fix-20-01",
+        "text": "Twenty laps to fix it.",
+        "previous_request_ids": [
+          "position-number/5"
+        ]
+      },
+      {
+        "name": "plenty-left-01",
+        "text": "Plenty of time to fix it.",
+        "previous_request_ids": [
+          "position-number/5"
+        ]
+      }
+    ],
     "setup-warning": [
       {
         "name": "qualifying-01",
@@ -32068,6 +32245,52 @@
         }
       ]
     },
+    "pit-crew.race-start-review": {
+      "comment": "Part way round the first lap, once the start has settled: how the start went and where we are now. A graded opener, from a big gain through a clean start to a rough one, then \"We're currently P N\"; a clean getaway from pole says we are still out front instead of a number. A poor start adds a tail that looks forward: the laps left to fix it in a race of twenty laps or fewer after this one, or plenty of racing left in a longer or timed one. The grade is read when the line is spoken, so it agrees with the number, and the tail is an optional whole clause the line reads true without.",
+      "test": "Harness → Scenario Shortcuts → Race → Start review: gained many (+6, P12 → P6), and the other Start review buttons for each grade (gained several, gained some, held, held from pole, lost some) and the tails (lost, 19 laps left for the count; lost, timed race and lost many for plenty of racing left). In-sim: start an AI race from the grid, standing or rolling, and gain or lose places on the opening lap; the line comes about two thirds of the way round it, and not after a lap-one pit stop, a start from the pit lane or under a full-course caution.",
+      "sequence": [
+        {
+          "case": "startReview.grade",
+          "of": {
+            "gainedMany": [
+              "pool:start-review/gained-many",
+              "pool:position-intro-worse/currently",
+              "{{positionReadout.number}}"
+            ],
+            "gainedSeveral": [
+              "pool:start-review/gained-several",
+              "pool:position-intro-worse/currently",
+              "{{positionReadout.number}}"
+            ],
+            "gainedSome": [
+              "pool:start-review/gained-some",
+              "pool:position-intro-worse/currently",
+              "{{positionReadout.number}}"
+            ],
+            "held": [
+              "pool:start-review/held",
+              "pool:position-intro-worse/currently",
+              "{{positionReadout.number}}"
+            ],
+            "heldLead": [
+              "pool:start-review/held-lead"
+            ],
+            "lostSome": [
+              "pool:start-review/lost-some",
+              "pool:position-intro-worse/currently",
+              "{{positionReadout.number}}",
+              "@start-review-tail"
+            ],
+            "lostMany": [
+              "pool:start-review/lost-many",
+              "pool:position-intro-worse/currently",
+              "{{positionReadout.number}}",
+              "@start-review-tail"
+            ]
+          }
+        }
+      ]
+    },
     "pit-crew.session-start": {
       "comment": "The brief a few seconds into a practice or qualifying session (a race takes the race-start brief instead): the driver's name, which session it is, the pit speed limit with its unit, the track and air temperatures, the track wetness, and — in qualifying only — a setup nudge when the loaded setup looks like a race one. The greeting, the pit-speed limit, both temperatures and the nudge are optional because each is a whole clause the brief reads true without: a name, a limit or a temperature the voice cannot say, or iRacing has not reported yet, drops its own clause and nothing else. The wetness branches on whether iRacing has reported it: known, it is read out; still unknown when the brief speaks, the engineer says so rather than leaving the track unmentioned. The session line is required — a brief that names no session is not a brief.",
       "test": "Harness → Session Start → Fire Session Start, with Session type set to practice or qualifying (race is silent here — it is the race-start callout's); Fire as Fresh Connect covers the mid-session connect; set Track wetness to Unknown (or empty a temperature) to hear the brief go ahead without it after its ten-second wait. The setup nudge has no harness route — In-sim: in qualifying, load a setup whose name matches the race pattern under Setup Warning Patterns. In-sim: join a practice or qualifying session; the brief comes a few seconds after the session begins, once iRacing reports the track conditions and at most ten seconds in, in the garage or on track.",
@@ -32341,6 +32564,29 @@
       "sequence": [
         {
           "optional": ["{{gap.readoutIntro}}", "{{gap.second}}", "{{gap.decimal}}"]
+        }
+      ]
+    },
+    "start-review-tail": {
+      "comment": "The forward-looking tail both poor-start grades of the start review share: the laps left to fix it as one sentence in a race of twenty laps or fewer after this one, plenty of racing left in a longer or timed race, and nothing in a one-lap race. One optional whole clause, so a voice missing one count's line loses only the tail and the rest of the review still plays.",
+      "sequence": [
+        {
+          "optional": [
+            {
+              "case": "startReview.raceLeft",
+              "of": {
+                "counted": [
+                  "{{startReview.lapsToFix}}"
+                ],
+                "long": [
+                  "pool:start-review/plenty-left"
+                ],
+                "open": [
+                  "pool:start-review/plenty-left"
+                ]
+              }
+            }
+          ]
         }
       ]
     }
