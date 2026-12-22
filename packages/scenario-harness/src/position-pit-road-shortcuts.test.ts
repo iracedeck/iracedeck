@@ -176,7 +176,8 @@ describe("which shortcuts reach a position readout", () => {
     const needsIt = [...reached.keys()].filter((id) => !AT_SPEED_WRAPPED.has(id)).sort();
 
     expect(
-      IN_CAR_WRAPPED.map((s) => s.id)
+      IN_CAR_WRAPPED.filter((s) => s.event !== "position.startSettled")
+        .map((s) => s.id)
         .filter((id) => !SILENT_CONTROLS.includes(id))
         .sort(),
     ).toEqual(needsIt);
@@ -186,6 +187,21 @@ describe("which shortcuts reach a position readout", () => {
     for (const id of SILENT_CONTROLS) {
       expect(IN_CAR_WRAPPED.map((s) => s.id)).toContain(id);
       expect(reached.has(id)).toBe(false);
+    }
+  });
+
+  it("wraps every start-review shortcut in inCarOnTrack, with places consistent with the positions, and needs the SDK connected", () => {
+    const startReview = SCENARIO_SHORTCUTS.filter((s) => s.event === "position.startSettled");
+
+    expect(startReview.length).toBe(9);
+
+    for (const s of startReview) {
+      const d = s.data as { places: number; previousPosition: number; position: number };
+
+      expect(s.telemetrySequence?.[0], s.id).toBe(IN_CAR_ON_TRACK);
+      expect(d.previousPosition - d.position, s.id).toBe(d.places);
+      // The seeded race order reaches the line through a tick, which a disconnected translator never takes.
+      expect(s.requires, s.id).toEqual(["sdk-connected"]);
     }
   });
 
