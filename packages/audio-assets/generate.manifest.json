@@ -79275,13 +79275,39 @@
         ]
       }
     },
-    "voice/shawn/position-pit-visit/lost-a-position-01.mp3": {
-      "hash": "3cbbb843d7563846",
+    "voice/default/position-pit-visit/gained-a-position-01.mp3": {
+      "hash": "b3bdbf5486e3f6ee",
       "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
       "model": "eleven_v4",
-      "textPreview": "Lost a place in the stop.",
-      "generatedAt": "2026-12-07T18:40:45.004Z",
-      "requestId": "xQBdemMOEeE3tZUzpPdJ",
+      "textPreview": "We gained a position during the pit.",
+      "generatedAt": "2026-12-21T19:33:49.818Z",
+      "requestId": "oMaAB5hKXVbMBFUJLXjh",
+      "conditionedOn": {
+        "next": [
+          "YWX4O6bo2LMJpBnSGl7S"
+        ]
+      }
+    },
+    "voice/default/position-pit-visit/gained-positions-01.mp3": {
+      "hash": "ca5164a6c9f33101",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We gained positions during the pit.",
+      "generatedAt": "2026-12-21T19:33:50.653Z",
+      "requestId": "x7lP5gGI3fAaOOABqY9Y",
+      "conditionedOn": {
+        "next": [
+          "YWX4O6bo2LMJpBnSGl7S"
+        ]
+      }
+    },
+    "voice/shawn/position-pit-visit/lost-a-position-01.mp3": {
+      "hash": "9a3a835891d62326",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Lost a place in the pits.",
+      "generatedAt": "2026-12-21T19:33:51.480Z",
+      "requestId": "nLuRUvfkP2zB9ZEa3wvp",
       "conditionedOn": {
         "next": [
           "YWX4O6bo2LMJpBnSGl7S"
@@ -79289,12 +79315,38 @@
       }
     },
     "voice/shawn/position-pit-visit/lost-positions-01.mp3": {
-      "hash": "222e3322ef28098a",
+      "hash": "e8f1231025893d89",
       "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
       "model": "eleven_v4",
-      "textPreview": "Lost places in the stop.",
-      "generatedAt": "2026-12-07T18:40:45.964Z",
-      "requestId": "3gOSVJUqK31yadup7iVW",
+      "textPreview": "Lost places in the pits.",
+      "generatedAt": "2026-12-21T19:33:52.228Z",
+      "requestId": "CNO2SPUxyA4dRGwL5Q58",
+      "conditionedOn": {
+        "next": [
+          "YWX4O6bo2LMJpBnSGl7S"
+        ]
+      }
+    },
+    "voice/shawn/position-pit-visit/gained-a-position-01.mp3": {
+      "hash": "e172619a4aa3d2a2",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Gained a place in the pits.",
+      "generatedAt": "2026-12-21T19:33:52.989Z",
+      "requestId": "Zm9cL5ZINVwY6A8gOEFg",
+      "conditionedOn": {
+        "next": [
+          "YWX4O6bo2LMJpBnSGl7S"
+        ]
+      }
+    },
+    "voice/shawn/position-pit-visit/gained-positions-01.mp3": {
+      "hash": "98a338932b37ea4d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Gained places in the pits.",
+      "generatedAt": "2026-12-21T19:33:53.871Z",
+      "requestId": "P2Fe2cLE5X6yyfQCvye2",
       "conditionedOn": {
         "next": [
           "YWX4O6bo2LMJpBnSGl7S"
