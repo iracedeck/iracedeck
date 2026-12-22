@@ -1,4 +1,4 @@
-> **Issue:** [#1119](https://github.com/niklam/iracedeck/issues/1119) · **Supersedes:** _none_ · **Superseded by:** _none_
+> **Issue:** [#1119](https://github.com/niklam/iracedeck/issues/1119) · **Supersedes:** _none_ · **Superseded by:** in part by `2026-12-22-issue-1973-cars-closing-on-you.md`
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 

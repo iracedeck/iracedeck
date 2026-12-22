@@ -1,6 +1,6 @@
 # Opt-in usage data: a daily install report and anonymous session reports
 
-> **Issue:** [#1814](https://github.com/iracedeck/iracedeck/issues/1814), amended for [#1933](https://github.com/iracedeck/iracedeck/issues/1933) · **Supersedes:** _none_ · **Superseded by:** _none_
+> **Issue:** [#1814](https://github.com/iracedeck/iracedeck/issues/1814), amended for [#1933](https://github.com/iracedeck/iracedeck/issues/1933) · **Supersedes:** _none_ · **Superseded by:** in part (the consent scope) by `2026-12-22-issue-1980-usage-data-one-opt-in.md`
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 
