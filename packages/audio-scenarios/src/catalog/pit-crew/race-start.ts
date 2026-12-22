@@ -497,12 +497,20 @@ export function gradeStartReview(net: number, leading: boolean): StartReviewGrad
  * told they are P1. The lead is read from the live position ONLY: when it is
  * unknown the grade is never `heldLead`, so the line aborts like every other
  * grade (its required `positionReadout.number` resolves to nothing) rather than
- * speaking "still out front" on emit-time data.
+ * speaking "still out front" on emit-time data. When the multi-class reading
+ * flipped while the review waited, the net is the payload's own (see
+ * {@link startReviewNet}), and a held net beside a lead now is no evidence of
+ * a pole start: then the lead also needs the start from pole in the live
+ * read's projection, or a held start that is first in class now, from second
+ * in class, would be told it got away cleanly from pole.
  *
  * @internal Exported for testing.
  */
 export function resolveStartReviewGrade(data: StartSettledData, live: LivePosition | null): StartReviewGrade {
-  return gradeStartReview(startReviewNet(data, live), selectLivePosition(live) === 1);
+  const flipped = live !== null && live.isMultiClass !== (data.isMultiClass === true);
+  const fromPole = (live?.isMultiClass === true ? data.previousClassPosition : data.previousPosition) === 1;
+
+  return gradeStartReview(startReviewNet(data, live), selectLivePosition(live) === 1 && (!flipped || fromPole));
 }
 
 /**

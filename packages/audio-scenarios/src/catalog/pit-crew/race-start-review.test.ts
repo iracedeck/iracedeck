@@ -378,6 +378,31 @@ describe("the speak-time net (spec decision 7)", () => {
     expect(startReviewNet(inClass, { position: 24, classPosition: 6, isMultiClass: false })).toBe(0);
   });
 
+  it("keeps the pole line for a pole start only, when the multi-class reading flipped", () => {
+    // Held overall from P9 (second in class); first in class by the time it is
+    // spoken. The net is the payload's 0, but that is no getaway from pole.
+    const fromSecond = settled({
+      places: 0,
+      previousPosition: 9,
+      position: 9,
+      previousClassPosition: 2,
+      classPosition: 2,
+    });
+
+    expect(resolveStartReviewGrade(fromSecond, { position: 9, classPosition: 1, isMultiClass: true })).toBe("held");
+
+    // Fifth overall but from class pole, class P1 now: still the pole line.
+    const fromPole = settled({
+      places: 0,
+      previousPosition: 5,
+      position: 5,
+      previousClassPosition: 1,
+      classPosition: 1,
+    });
+
+    expect(resolveStartReviewGrade(fromPole, { position: 5, classPosition: 1, isMultiClass: true })).toBe("heldLead");
+  });
+
   it("still moves the net when both readings are in the same projection", () => {
     // Positive control for the flip above: same payload, live read overall.
     const data = settled({ places: 2, position: 9, classPosition: 3 });
