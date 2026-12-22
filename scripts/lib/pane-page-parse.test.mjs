@@ -130,8 +130,17 @@ More prose.
   it.each([
     ["raw HTML", "### <b>Consent</b>", /raw HTML/],
     ["an action marker", "### Consent <!-- ird:action go -->", /not alone on its line/],
+    ["nothing but closing hashes", "### ###", /closing hashes/],
+    ["closing hashes", "### Consent ###", /closing hashes/],
   ])("rejects %s in a subheading", (_what, line, message) => {
     expect(() => parsePanePage(`## S\n\n${line}\n\nText.\n`)).toThrow(message);
+  });
+
+  it("keeps a hash that belongs to a subheading's text", () => {
+    expect(parsePanePage("## S\n\n### Plugins in C#\n\nText.\n").sections[0].blocks[0]).toEqual({
+      type: "subheading",
+      text: "Plugins in C#",
+    });
   });
 
   it("rejects a subheading before the first section", () => {

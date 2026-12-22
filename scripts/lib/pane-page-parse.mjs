@@ -44,6 +44,8 @@ export class PanePageParseError extends Error {
 const FRONTMATTER_FENCE = /^---[ \t]*$/;
 const SECTION_HEADING = /^##[ \t]+(.*\S)[ \t]*$/;
 const SUBHEADING = /^###[ \t]+(.*\S)[ \t]*$/;
+/** Markdown's closing hashes: the website drops them, leaving `### ###` empty; the pane would show them. */
+const CLOSING_HASHES = /(?:^|[ \t])#+$/;
 const BULLET_LINE = /^-[ \t]+(.*\S)[ \t]*$/;
 const ACTION_MARKER = /^<!--[ \t]*ird:action[ \t]+([a-z][a-z0-9-]*)[ \t]*-->[ \t]*$/;
 /** A marker ANYWHERE in a line, so one that is not alone on its line is caught rather than escaped into view. */
@@ -219,6 +221,10 @@ export function parsePanePage(source, fileName = DEFAULT_FILE_NAME) {
     const subheading = SUBHEADING.exec(text);
 
     if (subheading) {
+      if (CLOSING_HASHES.test(subheading[1])) {
+        throw fail("a subheading with closing hashes — the website drops them and the pane would show them", lineNo);
+      }
+
       flush();
 
       const last = current().blocks.at(-1);
