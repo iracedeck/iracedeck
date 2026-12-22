@@ -14,9 +14,9 @@ import { getLivePosition } from "@iracedeck/sim-events-iracing";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { type ClipDurations, useHeardRig } from "./heard-rig.test-util.js";
+import { type ClipDurations, shortcutOf, useHeardRig } from "./heard-rig.test-util.js";
 import { SCENARIO_SHORTCUTS, START_REVIEW_LISTEN_MS } from "./scenario-shortcuts.js";
 
 const TELEMETRY_PRESETS = join(dirname(fileURLToPath(import.meta.url)), "..", "presets", "telemetry");
@@ -70,7 +70,7 @@ const LINES: Readonly<Record<string, readonly string[]>> = {
 };
 
 describe("the start review shortcuts and the live race order", () => {
-  const { boot, apply, press, heardAndCleared } = useHeardRig(CLIP_MS);
+  const { boot, apply, publish, press, heardAndCleared } = useHeardRig(CLIP_MS);
 
   it("finds the nine buttons", () => {
     expect(START_REVIEW.length).toBe(9);
@@ -108,6 +108,21 @@ describe("the start review shortcuts and the live race order", () => {
       expect(listen).toMatchObject({ patch: {}, holdMs: START_REVIEW_LISTEN_MS });
       expect(START_REVIEW_LISTEN_MS).toBeGreaterThan(START_REVIEW_MAX_QUEUE_WAIT_MS);
       expect(exit.patch).toMatchObject({ IsReplayPlaying: true });
+    });
+
+    it(`${shortcut.id}: is heard alone after "Limiter off on pit road" left the car on pit road`, () => {
+      boot("race");
+      apply([{ patch: preset("hot-lap"), tick: true }]);
+      // The UI posts a bus-event shortcut's `telemetryPatch` before the publish.
+      apply([{ patch: shortcutOf("limiter-missing").telemetryPatch ?? {}, tick: true }]);
+      publish("limiter.missing");
+      vi.advanceTimersByTime(10_000);
+      heardAndCleared();
+
+      press(shortcut.id);
+
+      // The review, whole, and no pit-exit readback or other line beside it.
+      expect(heardAndCleared()).toEqual(LINES[shortcut.id]);
     });
 
     it(`${shortcut.id}: is heard whole, on a second press too`, () => {

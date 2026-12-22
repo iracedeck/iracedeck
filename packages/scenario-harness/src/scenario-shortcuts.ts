@@ -599,6 +599,15 @@ export const START_REVIEW_LISTEN_MS = START_REVIEW_MAX_QUEUE_WAIT_MS + 2000;
  * start against it, so a button publishing the event alone would play silence.
  * Refused while the mock SDK is disconnected (`sdk-connected`): a disconnected
  * translator takes no tick, so the seeded order would never reach the line.
+ *
+ * The setup also takes the car off pit road inside a replay-mode bracket, the
+ * {@link backFromThePits} pattern: a button pressed after one that left
+ * `OnPitRoad` set ("Limiter off on pit road") would otherwise be refused by the
+ * review's pit-road check, and leaving pit road live would publish
+ * `pitLane.exited` and play the pit-exit readback over the review. The bracket
+ * opens a replay, so a line already playing when the button is pressed is cut.
+ * The shared {@link IN_CAR_ON_TRACK} step and the other buttons it wraps are
+ * #1952's.
  */
 function startReview(shortcut: BusEventShortcut): BusEventShortcut {
   const position = (shortcut.data as { position: number }).position;
@@ -606,7 +615,16 @@ function startReview(shortcut: BusEventShortcut): BusEventShortcut {
   return inCarOnTrack({
     ...shortcut,
     requires: ["sdk-connected"],
-    telemetrySequence: [{ patch: pitStopRaceOrder(position), tick: true }],
+    telemetrySequence: [
+      {
+        patch: { IsReplayPlaying: true, OnPitRoad: false, PlayerTrackSurface: TrkLoc.OnTrack },
+        holdMs: AUTO_FUEL_SEED_MS,
+        tick: true,
+      },
+      { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
+      SEEDED_TICK,
+      { patch: pitStopRaceOrder(position), tick: true },
+    ],
     teardownSequence: [
       { patch: {}, holdMs: START_REVIEW_LISTEN_MS },
       // Inside a replay bracket, so the translator re-seeds from the cleared order rather than announcing it.
