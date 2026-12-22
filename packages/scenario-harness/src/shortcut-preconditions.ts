@@ -40,6 +40,7 @@ import {
   FORMATION_SESSION_STATE,
   FORMATION_TRACK_SURFACE,
 } from "./rolling-start-grid.js";
+import { RACE_PRESET_PLAYER_CAR_IDX } from "./scenario-shortcuts.js";
 import { TRAFFIC_PLAYER_CAR_IDX } from "./traffic-telemetry.js";
 
 /**
@@ -82,6 +83,12 @@ import { TRAFFIC_PLAYER_CAR_IDX } from "./traffic-telemetry.js";
  * reads that car's slot, which the train leaves out of the world, so the
  * detector never sees the player stop and the whole run is silent.
  *
+ * `race-preset-roster` — session info names car {@link RACE_PRESET_PLAYER_CAR_IDX}
+ * as the player's, as the "race" and "race-oval" presets do (#1925). The start
+ * review buttons seed a race order indexed for that roster, and the review
+ * speaks the player's live position from it: on a session naming another car,
+ * or none, the live position is unknown and the review is silent.
+ *
  * `session-classified` — the Race Engineer can tell what kind of session the
  * mock is in (#1702): practice, test, qualifying or race, as
  * `classifySession` names it. The fuel countdown is heard per session kind,
@@ -120,6 +127,7 @@ export type ShortcutPrecondition =
   | "rolling-start-oval-grid"
   | "track-length"
   | "traffic-player-car"
+  | "race-preset-roster"
   | "session-classified"
   | "race-session"
   | "translator-session-current"
@@ -305,6 +313,14 @@ const PRECONDITION_RULES: Record<ShortcutPrecondition, PreconditionRule> = {
       `roster, your car at index ${TRAFFIC_PLAYER_CAR_IDX}, and the translator reads which car is yours from the driver ` +
       "list (DriverInfo.DriverCarIdx). On a session naming another car, or none, the detector would read an empty " +
       "slot as yours and the whole run would be silent.",
+  },
+  "race-preset-roster": {
+    // The translator's own resolver, as for `traffic-player-car`.
+    satisfied: (state) => resolvePlayerCarIdx(state.sessionInfo) === RACE_PRESET_PLAYER_CAR_IDX,
+    reason:
+      'Apply the "race" or "race-oval" session preset first. This button ranks a field of cars indexed for that ' +
+      `roster, your car at index ${RACE_PRESET_PLAYER_CAR_IDX}, and the start review speaks your live position from ` +
+      "it. On a session naming another car as yours, or none, your position is unknown and the review is silent.",
   },
   "session-classified": {
     satisfied: (state) => classifyMockSession(state) !== null,

@@ -200,8 +200,10 @@ describe("which shortcuts reach a position readout", () => {
 
       expect(s.telemetrySequence?.[0], s.id).toBe(IN_CAR_ON_TRACK);
       expect(d.previousPosition - d.position, s.id).toBe(d.places);
-      // The seeded race order reaches the line through a tick, which a disconnected translator never takes.
-      expect(s.requires, s.id).toEqual(["sdk-connected"]);
+      // The seeded race order reaches the line through a tick, which a disconnected translator never takes,
+      // and is indexed for the race presets' roster.
+      expect(s.requires, s.id).toEqual(["race-preset-roster", "sdk-connected"]);
+      expect(s.description, s.id).toContain('Needs the "race" or "race-oval" session preset.');
     }
   });
 

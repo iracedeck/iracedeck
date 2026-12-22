@@ -10,6 +10,7 @@
  * the line each press is heard to say from the reference voice's own clips.
  */
 import { START_REVIEW_MAX_QUEUE_WAIT_MS } from "@iracedeck/audio-scenarios/pit-crew";
+import { Flags, SessionState } from "@iracedeck/iracing-sdk";
 import { getLivePosition } from "@iracedeck/sim-events-iracing";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -122,6 +123,21 @@ describe("the start review shortcuts and the live race order", () => {
       press(shortcut.id);
 
       // The review, whole, and no pit-exit readback or other line beside it.
+      expect(heardAndCleared()).toEqual(LINES[shortcut.id]);
+    });
+
+    it.each([
+      ["a caution flag", { SessionFlags: Flags.Caution }],
+      ["a session back before the green", { SessionState: SessionState.GetInCar }],
+    ])(`${shortcut.id}: is heard alone when a run that failed part-way left %s`, (_label, left) => {
+      boot("race");
+      apply([{ patch: preset("hot-lap"), tick: true }]);
+      apply([{ patch: left, tick: true }]);
+      vi.advanceTimersByTime(10_000);
+      heardAndCleared();
+
+      press(shortcut.id);
+
       expect(heardAndCleared()).toEqual(LINES[shortcut.id]);
     });
 

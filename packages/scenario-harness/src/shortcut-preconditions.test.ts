@@ -366,6 +366,39 @@ describe("the traffic-player-car precondition (issue #1113)", () => {
   });
 });
 
+describe("the race-preset-roster precondition (issue #1925)", () => {
+  const playerCarOf = (preset: string): unknown =>
+    (readSessionPreset(preset).DriverInfo as Record<string, unknown> | undefined)?.DriverCarIdx;
+  const startReviewIds = SCENARIO_SHORTCUTS.filter((s) => s.event === "position.startSettled").map((s) => s.id);
+
+  it("is declared by the nine start review buttons", () => {
+    expect(startReviewIds.length).toBe(9);
+
+    for (const id of startReviewIds) expect(requiresOf(id), id).toContain("race-preset-roster");
+  });
+
+  it.each(SESSION_PRESETS)(
+    "lets a start review button run exactly when the session names car 7 as yours (%s)",
+    (preset) => {
+      const refusal = checkShortcutPreconditions(
+        requiresOf(startReviewIds[0]),
+        connectedWith(readSessionPreset(preset)),
+      );
+
+      expect(refusal === null, `on ${preset}: ${refusal}`).toBe(playerCarOf(preset) === 7);
+    },
+  );
+
+  it("refuses a session naming another car, and one naming none, naming the presets", () => {
+    for (const sessionInfo of [{ DriverInfo: { DriverCarIdx: 0 } }, null]) {
+      const refusal = checkShortcutPreconditions(["race-preset-roster"], connectedWith(sessionInfo));
+
+      expect(refusal).toEqual(expect.stringContaining('"race" or "race-oval"'));
+      expect(refusal).toEqual(expect.stringContaining("index 7"));
+    }
+  });
+});
+
 describe("the rolling-start preconditions (issue #1167)", () => {
   it("refuses every rolling-start shortcut with no session preset, naming the two that work", () => {
     // The formation calls are race-only, and read the driver list for the car

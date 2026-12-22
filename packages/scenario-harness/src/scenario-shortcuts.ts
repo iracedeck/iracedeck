@@ -598,13 +598,17 @@ export const START_REVIEW_LISTEN_MS = START_REVIEW_MAX_QUEUE_WAIT_MS + 2000;
  * publish. The review speaks the player's LIVE position and re-grades the
  * start against it, so a button publishing the event alone would play silence.
  * Refused while the mock SDK is disconnected (`sdk-connected`): a disconnected
- * translator takes no tick, so the seeded order would never reach the line.
+ * translator takes no tick, so the seeded order would never reach the line;
+ * and without the race presets' roster (`race-preset-roster`), which the
+ * order is indexed for.
  *
- * The setup also takes the car off pit road inside a replay-mode bracket, the
- * {@link backFromThePits} pattern: a button pressed after one that left
- * `OnPitRoad` set ("Limiter off on pit road") would otherwise be refused by the
- * review's pit-road check, and leaving pit road live would publish
- * `pitLane.exited` and play the pit-exit readback over the review. The bracket
+ * The setup also puts the car back into a green race inside a replay-mode
+ * bracket, the {@link backFromThePits} pattern: off pit road, racing, no
+ * caution flag. Each is a refusal of the review's gate that a button can leave
+ * behind ("Limiter off on pit road" leaves `OnPitRoad` set; a caution or
+ * formation run that fails part-way leaves its flags or session state), and
+ * clearing it live would publish `pitLane.exited` and play the pit-exit
+ * readback over the review, or announce a green. The bracket
  * opens a replay, so a line already playing when the button is pressed is cut.
  * The shared {@link IN_CAR_ON_TRACK} step and the other buttons it wraps are
  * #1952's.
@@ -614,10 +618,17 @@ function startReview(shortcut: BusEventShortcut): BusEventShortcut {
 
   return inCarOnTrack({
     ...shortcut,
-    requires: ["sdk-connected"],
+    description: `${shortcut.description ?? ""} Needs the "race" or "race-oval" session preset.`.trim(),
+    requires: ["race-preset-roster", "sdk-connected"],
     telemetrySequence: [
       {
-        patch: { IsReplayPlaying: true, OnPitRoad: false, PlayerTrackSurface: TrkLoc.OnTrack },
+        patch: {
+          IsReplayPlaying: true,
+          OnPitRoad: false,
+          PlayerTrackSurface: TrkLoc.OnTrack,
+          SessionState: SessionState.Racing,
+          SessionFlags: RACING_NO_FLAG,
+        },
         holdMs: AUTO_FUEL_SEED_MS,
         tick: true,
       },
