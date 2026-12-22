@@ -313,15 +313,23 @@ describe("the in-car step, run the way the UI runs it", () => {
 
   it("gets there publishing nothing but the first-on-track event no callout consumes", async () => {
     const events: string[] = [];
+    let pressing = "";
 
     for (const name of ALL_EVENT_NAMES) {
-      getEventBus().subscribe(name, (ev) => events.push(ev.event));
+      getEventBus().subscribe(name, (ev) => events.push(`${pressing}: ${ev.event}`));
     }
 
     for (const shortcut of IN_CAR_WRAPPED) {
+      pressing = shortcut.id;
       await postSteps(shortcut.telemetrySequence ?? []);
     }
 
-    expect(events.filter((name) => name !== "driver.firstOnTrack")).toEqual([]);
+    // The start review buttons leave pit road inside a replay bracket (#1925),
+    // whose live-view change is the bracket's own: allowed there, and only there.
+    const bracketed = new Set(
+      IN_CAR_WRAPPED.filter((s) => s.event === "position.startSettled").map((s) => `${s.id}: sim.liveViewChanged`),
+    );
+
+    expect(events.filter((e) => !e.endsWith(": driver.firstOnTrack") && !bracketed.has(e))).toEqual([]);
   });
 });
