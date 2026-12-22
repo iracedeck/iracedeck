@@ -599,7 +599,7 @@ describe("diffPitStopPosition: a visit that never counts", () => {
     expect(race.events).toEqual([]);
   });
 
-  it("never opens on one circuit reading from inside the box, for a car that did not pit", () => {
+  it("never opens on one circuit reading from inside the box, with the car back in its box on the next tick", () => {
     const race = new Race();
 
     // A pit-lane start: in the box, past the green, with no window.

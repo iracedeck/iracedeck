@@ -33,7 +33,9 @@
  *   says how it got there (`StallVisit.arrival`): this diff can miss the drive
  *   down the lane (a run of `Invalid` ticks, an order that threw), and a stop
  *   the car drove into is never a tow. One circuit reading from inside the box
- *   continues an open window and never opens one.
+ *   continues an open window, and opens none when the car reads in its box
+ *   again on the next tick. Followed by the pit lane it reads as an entry,
+ *   which no capture shows from a box.
  * - **The entry cars** (decision 5a) are resolved when it opens, from the last
  *   racing tick's order: every car it ranked but the player's, with the side
  *   of the player it was on and its session-info identity (`DriverInfo
