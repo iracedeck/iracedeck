@@ -608,7 +608,10 @@ export const START_REVIEW_LISTEN_MS = START_REVIEW_MAX_QUEUE_WAIT_MS + 2000;
  * behind ("Limiter off on pit road" leaves `OnPitRoad` set; a caution or
  * formation run that fails part-way leaves its flags or session state), and
  * clearing it live would publish `pitLane.exited` and play the pit-exit
- * readback over the review, or announce a green. The bracket
+ * readback over the review, or announce a green. The race order is seeded in
+ * the same bracket: set live over an order an earlier run left behind, the
+ * translator would read it as a move from that one, past its teleport
+ * threshold, and keep the old place, so the review would say the wrong number. The bracket
  * opens a replay, so a line already playing when the button is pressed is cut.
  * The shared {@link IN_CAR_ON_TRACK} step and the other buttons it wraps are
  * #1952's.
@@ -628,13 +631,13 @@ function startReview(shortcut: BusEventShortcut): BusEventShortcut {
           PlayerTrackSurface: TrkLoc.OnTrack,
           SessionState: SessionState.Racing,
           SessionFlags: RACING_NO_FLAG,
+          ...pitStopRaceOrder(position),
         },
         holdMs: AUTO_FUEL_SEED_MS,
         tick: true,
       },
       { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
       SEEDED_TICK,
-      { patch: pitStopRaceOrder(position), tick: true },
     ],
     teardownSequence: [
       { patch: {}, holdMs: START_REVIEW_LISTEN_MS },

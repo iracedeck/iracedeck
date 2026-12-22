@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 
 import { type ClipDurations, shortcutOf, useHeardRig } from "./heard-rig.test-util.js";
-import { SCENARIO_SHORTCUTS, START_REVIEW_LISTEN_MS } from "./scenario-shortcuts.js";
+import { pitStopRaceOrder, SCENARIO_SHORTCUTS, START_REVIEW_LISTEN_MS } from "./scenario-shortcuts.js";
 
 const TELEMETRY_PRESETS = join(dirname(fileURLToPath(import.meta.url)), "..", "presets", "telemetry");
 
@@ -133,6 +133,19 @@ describe("the start review shortcuts and the live race order", () => {
       boot("race");
       apply([{ patch: preset("hot-lap"), tick: true }]);
       apply([{ patch: left, tick: true }]);
+      vi.advanceTimersByTime(10_000);
+      heardAndCleared();
+
+      press(shortcut.id);
+
+      expect(heardAndCleared()).toEqual(LINES[shortcut.id]);
+    });
+
+    it(`${shortcut.id}: is heard alone over a race order an earlier run left behind`, () => {
+      boot("race");
+      apply([{ patch: preset("hot-lap"), tick: true }]);
+      // A run that failed before its teardown leaves its order in the telemetry, the player elsewhere in it.
+      apply([{ patch: pitStopRaceOrder(data.position === 1 ? 12 : 1), tick: true }]);
       vi.advanceTimersByTime(10_000);
       heardAndCleared();
 
