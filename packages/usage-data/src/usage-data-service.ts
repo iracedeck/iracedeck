@@ -331,9 +331,9 @@ class Service implements UsageDataService {
   private starting: Promise<void> | null = null;
   private store: SettingsStore | null = null;
   private state: UsageState = createUsageState();
-  /** The toggle as last seen; the listener acts on a change of it. */
   /** The ask was shown before the settings were ready; {@link run} stamps it once they are. */
   private askedBeforeReady = false;
+  /** The toggle as last seen; the listener acts on a change of it. */
   private enabledSetting = false;
   /** `stop()` was called: no timer, request or subscription is started after it. */
   private stopped = false;
