@@ -194,19 +194,6 @@ export function parsePanePage(source, fileName = DEFAULT_FILE_NAME) {
       throw fail("content before the first `## ` heading would not appear in the pane", lineNo);
     }
 
-    const subheading = SUBHEADING.exec(text);
-
-    if (subheading) {
-      flush();
-
-      const last = current().blocks.at(-1);
-
-      if (last?.type === "subheading") throw fail(`subheading "${last.text}" has no content`, lineNo);
-
-      current().blocks.push({ type: "subheading", text: subheading[1] });
-      continue;
-    }
-
     const action = ACTION_MARKER.exec(text);
 
     if (action) {
@@ -227,6 +214,19 @@ export function parsePanePage(source, fileName = DEFAULT_FILE_NAME) {
       // escapes it, so one source would read as markup on one surface and as
       // literal angle brackets on the other.
       throw fail("raw HTML — the pane escapes it into visible text; wrap a literal in backticks", lineNo);
+    }
+
+    const subheading = SUBHEADING.exec(text);
+
+    if (subheading) {
+      flush();
+
+      const last = current().blocks.at(-1);
+
+      if (last?.type === "subheading") throw fail(`subheading "${last.text}" has no content`, lineNo);
+
+      current().blocks.push({ type: "subheading", text: subheading[1] });
+      continue;
     }
 
     const bullet = BULLET_LINE.exec(text);

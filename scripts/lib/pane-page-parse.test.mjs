@@ -127,6 +127,13 @@ More prose.
     expect(() => parsePanePage(source)).toThrow(/subheading "Empty" has no content/);
   });
 
+  it.each([
+    ["raw HTML", "### <b>Consent</b>", /raw HTML/],
+    ["an action marker", "### Consent <!-- ird:action go -->", /not alone on its line/],
+  ])("rejects %s in a subheading", (_what, line, message) => {
+    expect(() => parsePanePage(`## S\n\n${line}\n\nText.\n`)).toThrow(message);
+  });
+
   it("rejects a subheading before the first section", () => {
     expect(() => parsePanePage("### Sub\n\nText.\n")).toThrow(/content before the first/);
   });
