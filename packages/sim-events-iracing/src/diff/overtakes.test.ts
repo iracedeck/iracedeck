@@ -3646,6 +3646,43 @@ describe("diffOvertakes — a gain after a loss given back counts only what noth
     expect(race.state.pitCycle.burst).toMatchObject({ places: 1, previousPosition: 4 });
   });
 
+  it("carries the settled position through a gain given back in turn: the loss after it takes its place off the burst", () => {
+    // P4 said, P3 in the burst (car 3 in its stall).
+    const race = raceWithOpenBurst();
+    const pits = { lane: [4], stall: [3, 2] };
+
+    // Car 4 by from the pit lane: P4, pending loss from P3.
+    race.at([1, 2, 4, PLAYER_IDX, 3, 5], 5000, pits);
+    // Car 4 passed back, and car 2 in its stall: P2, the loss given back, a gain pending from P3.
+    race.at([1, PLAYER_IDX, 2, 4, 3, 5], 6000, pits);
+    // Car 2 back past: P3, that gain given back, a loss pending from the settled P3.
+    race.at([1, 2, PLAYER_IDX, 4, 3, 5], 7000, pits);
+    // Car 4 by again: P4, a place lost from the settled P3.
+    race.at([1, 2, 4, PLAYER_IDX, 3, 5], 8000, pits);
+    race.at([1, 2, 4, PLAYER_IDX, 3, 5], 7000 + OVERTAKE_HOLD_MS, pits);
+
+    expect(race.state.pitCycle.burst?.places).toBe(0);
+
+    race.at([1, 2, 4, PLAYER_IDX, 3, 5], CONFIRM_AT + PIT_CYCLE_QUIET_MS + 10_000, pits);
+
+    expect(pittedEvents(race.events)).toEqual([]);
+  });
+
+  it("carries the settled position through a loss given back in turn: the gain after it counts from it", () => {
+    // P4 said. Past car 3 in its stall: P3, pending from P4.
+    const race = pitCycleRace(P4);
+    const pits = { lane: [4], stall: [3, 2] };
+
+    race.at(P3, 1000, pits);
+    // Car 4 by from the pit lane: P4, that gain given back, a loss pending from the settled P4.
+    race.at([1, 2, 4, PLAYER_IDX, 3, 5], 2000, pits);
+    // Car 4 passed back, and car 2 in its stall: P2, the loss given back, a gain pending from P4.
+    race.at([1, PLAYER_IDX, 2, 4, 3, 5], 3000, pits);
+    race.at([1, PLAYER_IDX, 2, 4, 3, 5], 3000 + OVERTAKE_HOLD_MS, pits);
+
+    expect(race.state.pitCycle.burst).toMatchObject({ places: 2, previousPosition: 4 });
+  });
+
   it("forgets the ceiling and the returned cars when the gain closes", () => {
     const race = pitCycleRace(P4);
 
@@ -3667,7 +3704,7 @@ describe("the pitCycle slice (#943)", () => {
     expect(createInitialState().pitCycle).toEqual({
       pendingGainCrossings: [],
       pendingLossCrossings: [],
-      pendingLossFloor: 0,
+      pendingLossFloor: null,
       pendingLossReturnedCars: [],
       pendingGainCeiling: null,
       pendingGainReturnedCars: [],

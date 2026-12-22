@@ -919,6 +919,12 @@ export type PitCycleBurst = {
 };
 
 /**
+ * The overall and in-class positions a pending change given back was measured
+ * from (issue #943): where the next change opening on that tick counts from.
+ */
+export type SettledPositions = { previousPosition: number; previousClassPosition: number };
+
+/**
  * Places gained by passing pitted cars (issue #943, `diff/overtakes.ts`):
  * what the overtake diff keeps beside its `overtakes` slice to tell a pit
  * cycle from a pass. Written by `diffOvertakes` alone.
@@ -940,12 +946,15 @@ export type PitCycleState = {
   /** The lost crossings of the open pending loss, the mirror of {@link pendingGainCrossings}. */
   pendingLossCrossings: PendingLostCrossing[];
   /**
-   * The effective position a pit-cycle loss takes its places from at least:
-   * the position a pending gain given back on the tick the loss opened was
-   * measured from, so the given-back places, which nothing counted, are not
-   * taken off the burst. `0` when the loss opened otherwise or none is open.
+   * The positions a pit-cycle loss takes its places from at least: the
+   * settled positions a pending gain given back on the tick the loss opened
+   * was measured from, so the given-back places, which nothing counted, are
+   * not taken off the burst. Settled means the boundary carries through
+   * reversals: a gain that itself opened on a loss given back was measured
+   * from its {@link pendingGainCeiling}, and hands that on. `null` when the
+   * loss opened otherwise or none is open.
    */
-  pendingLossFloor: number;
+  pendingLossFloor: SettledPositions | null;
   /**
    * The cars of a pending gain given back on the tick the open loss opened:
    * one of them coming back past the player returns a place nothing counted,
@@ -956,12 +965,13 @@ export type PitCycleState = {
   /**
    * The mirror of {@link pendingLossFloor} on the gain side: the positions a
    * pending loss given back on the tick the open gain opened was measured
-   * from. A pit-cycle gain counts its places from no further back than here,
-   * so the given-back places, which nothing counted, are not added to the
-   * burst, and a burst it opens announces the move from here. `null` when the
-   * gain opened otherwise or none is open.
+   * from, its own floor carried on the same way. A pit-cycle gain counts its
+   * places from no further back than here, so the given-back places, which
+   * nothing counted, are not added to the burst, and a burst it opens
+   * announces the move from here. `null` when the gain opened otherwise or
+   * none is open.
    */
-  pendingGainCeiling: { previousPosition: number; previousClassPosition: number } | null;
+  pendingGainCeiling: SettledPositions | null;
   /**
    * The mirror of {@link pendingLossReturnedCars}: the cars of a pending loss
    * given back on the tick the open gain opened. Passing one of them back
@@ -986,7 +996,7 @@ export function createPitCycleState(): PitCycleState {
   return {
     pendingGainCrossings: [],
     pendingLossCrossings: [],
-    pendingLossFloor: 0,
+    pendingLossFloor: null,
     pendingLossReturnedCars: [],
     pendingGainCeiling: null,
     pendingGainReturnedCars: [],

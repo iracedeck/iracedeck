@@ -170,7 +170,7 @@ import { Flags, hasFlag, isPreGreen, resolveClassNeighbors, type TelemetryData }
 import { normalizePitLanePct, type PitLaneResolvedLandmark } from "@iracedeck/track-data";
 
 import type { CanonicalOrderSource } from "../race-order.js";
-import { createOvertakesState, type OvertakesState, type PitCycleState } from "../state.js";
+import { createOvertakesState, type OvertakesState, type PitCycleState, type SettledPositions } from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
 import type { CarPitPlaceTick } from "./car-pit-place.js";
 import { type ConsumedCrossing, type Crossing, detectCrossings } from "./crossing-cause.js";
@@ -517,11 +517,11 @@ export function diffOvertakes(
   // The position a pending gain given back on this tick was measured from:
   // a loss opening on the same tick starts at the given-back position, which
   // nothing counted, and a pit-cycle loss takes its places only from here.
-  let givenBackFrom = 0;
+  let givenBackFrom: SettledPositions | null = null;
   let givenBackCars: readonly number[] = NO_CARS;
   // The mirror on the gain side: the positions a pending loss given back on
   // this tick was measured from, and its cars.
-  let lossGivenBackFrom: PitCycleState["pendingGainCeiling"] = null;
+  let lossGivenBackFrom: SettledPositions | null = null;
   let lossGivenBackCars: readonly number[] = NO_CARS;
 
   // ── Confirm pending GAIN ──────────────────────────────────────────────
@@ -645,7 +645,11 @@ export function diffOvertakes(
       }
     } else {
       // Player gave the spot back — drop the pending gain, its crossings with it.
-      givenBackFrom = classSpace ? slice.pendingGainPrevClassPos : slice.pendingGainPrevPos;
+      // From its settled boundary: its own ceiling, if it opened on a loss given back.
+      givenBackFrom = pitCycle.pendingGainCeiling ?? {
+        previousPosition: slice.pendingGainPrevPos,
+        previousClassPosition: slice.pendingGainPrevClassPos,
+      };
       givenBackCars = openGainCars;
       clearPendingGain(slice, pitCycle);
     }
@@ -677,7 +681,9 @@ export function diffOvertakes(
           // the places nothing counted (`pendingLossFloor`). A mixed loss is an
           // ordinary one, but its places lost to cars in the pit lane, or to a
           // member coming back past, still come off the burst's count.
-          const settledPlaces = Math.max(0, currentPos - Math.max(previousEffective, pitCycle.pendingLossFloor));
+          const floor = pitCycle.pendingLossFloor;
+          const floorEffective = floor === null ? 0 : classSpace ? floor.previousClassPosition : floor.previousPosition;
+          const settledPlaces = Math.max(0, currentPos - Math.max(previousEffective, floorEffective));
           const pitPart = Math.min(pitCycleCrossingCount(lost), settledPlaces);
 
           if (isPitCycleLoss(lost)) {
@@ -746,7 +752,8 @@ export function diffOvertakes(
       }
     } else {
       // Player won the spot back — drop the pending loss, its crossings with it.
-      lossGivenBackFrom = {
+      // From its settled boundary: its own floor, if it opened on a gain given back.
+      lossGivenBackFrom = pitCycle.pendingLossFloor ?? {
         previousPosition: slice.pendingLossPrevPos,
         previousClassPosition: slice.pendingLossPrevClassPos,
       };
@@ -1014,7 +1021,7 @@ function clearPendingLoss(slice: OvertakesState, pitCycle: PitCycleState): void 
   slice.pendingLossPrevPos = 0;
   slice.pendingLossPrevClassPos = 0;
   pitCycle.pendingLossCrossings.length = 0;
-  pitCycle.pendingLossFloor = 0;
+  pitCycle.pendingLossFloor = null;
   pitCycle.pendingLossReturnedCars = [];
 }
 
@@ -1026,7 +1033,7 @@ function clearPendingLoss(slice: OvertakesState, pitCycle: PitCycleState): void 
 function dropPitCycle(pitCycle: PitCycleState): void {
   pitCycle.pendingGainCrossings.length = 0;
   pitCycle.pendingLossCrossings.length = 0;
-  pitCycle.pendingLossFloor = 0;
+  pitCycle.pendingLossFloor = null;
   pitCycle.pendingLossReturnedCars = [];
   pitCycle.pendingGainCeiling = null;
   pitCycle.pendingGainReturnedCars = [];
