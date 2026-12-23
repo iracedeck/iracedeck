@@ -71,7 +71,9 @@ describe("toSessionRow", () => {
       team: false,
       scheduled: "minutes",
       scheduled_minutes: 30,
-      driven: "20-45m",
+      scheduled_laps: null,
+      driven: "minutes",
+      driven_minutes: 25,
       track_id: "341",
       track_name: "Adelaide Street Circuit",
       track_config: "",
@@ -80,14 +82,38 @@ describe("toSessionRow", () => {
     });
   });
 
-  it.each(["laps-only", "unlimited"] as const)(
-    "writes a session without a time limit as scheduled %s with null minutes",
-    (scheduled) => {
-      const row = toSessionRow(1, SessionReportV1Schema.parse(sessionReport({ scheduled })));
+  it.each([
+    ["laps-only", 30],
+    ["unlimited", null],
+  ] as const)("writes a session without a time limit as scheduled %s with null minutes", (scheduled, scheduledLaps) => {
+    const row = toSessionRow(1, SessionReportV1Schema.parse(sessionReport({ scheduled, scheduledLaps })));
 
-      expect(row).toMatchObject({ scheduled, scheduled_minutes: null });
-    },
-  );
+    expect(row).toMatchObject({ scheduled, scheduled_minutes: null });
+  });
+
+  it("writes driven minutes as driven minutes with their number", () => {
+    const row = toSessionRow(1, SessionReportV1Schema.parse(sessionReport({ driven: 25 })));
+
+    expect(row).toMatchObject({ driven: "minutes", driven_minutes: 25 });
+  });
+
+  it("writes a session driven under a minute as driven none with null minutes", () => {
+    const row = toSessionRow(1, SessionReportV1Schema.parse(sessionReport({ driven: "none" })));
+
+    expect(row).toMatchObject({ driven: "none", driven_minutes: null });
+  });
+
+  it("writes the lap limit as scheduled_laps, beside a time limit", () => {
+    const row = toSessionRow(1, SessionReportV1Schema.parse(sessionReport({ scheduled: 10, scheduledLaps: 2 })));
+
+    expect(row).toMatchObject({ scheduled: "minutes", scheduled_minutes: 10, scheduled_laps: 2 });
+  });
+
+  it("writes a session without a lap limit as a null scheduled_laps", () => {
+    const row = toSessionRow(1, SessionReportV1Schema.parse(sessionReport({ scheduledLaps: null })));
+
+    expect(row.scheduled_laps).toBeNull();
+  });
 
   it("writes a car the sim did not name as a null car_id", () => {
     expect(toSessionRow(1, SessionReportV1Schema.parse(sessionReport({ car: null }))).car_id).toBeNull();

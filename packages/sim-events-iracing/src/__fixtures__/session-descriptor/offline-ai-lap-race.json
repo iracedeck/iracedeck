@@ -1,0 +1,68 @@
+{
+  "sessionNum": 0,
+  "sessionInfo": {
+    "WeekendInfo": {
+      "TrackID": 403,
+      "TrackName": "spielberg gp",
+      "TrackDisplayName": "Red Bull Ring",
+      "TrackConfigName": "Grand Prix",
+      "EventType": "Race",
+      "SimMode": "full",
+      "Official": 0,
+      "LeagueID": 0,
+      "SubSessionID": 0,
+      "TeamRacing": 0
+    },
+    "SessionInfo": {
+      "Sessions": [
+        {
+          "SessionNum": 0,
+          "SessionType": "Race",
+          "SessionTime": "86400.0000 sec",
+          "SessionLaps": 3
+        }
+      ]
+    },
+    "DriverInfo": {
+      "DriverCarIdx": 0,
+      "Drivers": [
+        {
+          "CarIdx": 0,
+          "CarID": 178,
+          "CarScreenName": "Super Formula Lights 324",
+          "CarClassShortName": "",
+          "CarIsAI": 0,
+          "CarIsPaceCar": 0,
+          "IsSpectator": 0
+        },
+        {
+          "CarIdx": 1,
+          "CarID": 178,
+          "CarScreenName": "Super Formula Lights 324",
+          "CarClassShortName": "",
+          "CarIsAI": 1,
+          "CarIsPaceCar": 0,
+          "IsSpectator": 0
+        },
+        {
+          "CarIdx": 2,
+          "CarID": 178,
+          "CarScreenName": "Super Formula Lights 324",
+          "CarClassShortName": "",
+          "CarIsAI": 1,
+          "CarIsPaceCar": 0,
+          "IsSpectator": 0
+        },
+        {
+          "CarIdx": 64,
+          "CarID": 136,
+          "CarScreenName": "safety pcsedan",
+          "CarClassShortName": "",
+          "CarIsAI": 0,
+          "CarIsPaceCar": 1,
+          "IsSpectator": 0
+        }
+      ]
+    }
+  }
+}

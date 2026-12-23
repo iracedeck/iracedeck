@@ -19,7 +19,8 @@ const session = (overrides: Partial<SessionReportV1> = {}): SessionReportV1 => (
   kind: "race",
   team: false,
   scheduled: 30,
-  driven: "20-45m",
+  scheduledLaps: null,
+  driven: 25,
   track: { id: "341", name: "Adelaide", config: "" },
   car: { id: "67" },
   carClass: "GT3",
@@ -85,15 +86,31 @@ describe("deriveTraits", () => {
     expect(deriveTraits(tallies, DAY)).toEqual({ raceLength: "none", eventMix: "official", team: "solo" });
   });
 
-  it("classes a race by the bucket of its scheduled minutes, or by its driven bucket when it has no time limit", () => {
+  it("classes a race by the bucket of its scheduled minutes, or by the bucket of its driven minutes when it has no time limit", () => {
     const tallies = tallyAll([
       ...times(3, { scheduled: 240 }),
-      ...times(2, { scheduled: "laps-only", driven: "gt6h" }),
+      ...times(2, { scheduled: "laps-only", scheduledLaps: 200, driven: 400 }),
       session({ scheduled: "unlimited", driven: "none" }),
     ]);
 
     expect(tallies.days[0].raceLength).toEqual({ sprint: 0, mid: 0, endurance: 5 });
     expect(deriveTraits(tallies, DAY).raceLength).toBe("endurance");
+  });
+
+  it("classes a laps-only race by the bucket of its driven minutes, split at 45 minutes and three hours", () => {
+    const lapsOnly = (driven: SessionReportV1["driven"]): SessionReportV1 =>
+      session({ scheduled: "laps-only", scheduledLaps: 20, driven });
+    const tallies = tallyAll([
+      lapsOnly(15),
+      lapsOnly(40),
+      lapsOnly(45),
+      lapsOnly(175),
+      lapsOnly(180),
+      lapsOnly(400),
+      lapsOnly("none"),
+    ]);
+
+    expect(tallies.days[0]).toMatchObject({ sessions: 7, raceLength: { sprint: 2, mid: 2, endurance: 2 } });
   });
 
   it("splits sprint, mid and endurance at 45 minutes and three hours of scheduled minutes", () => {

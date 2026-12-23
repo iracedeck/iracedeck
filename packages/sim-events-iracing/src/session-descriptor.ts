@@ -161,6 +161,34 @@ export function parseScheduledLaps(raw: unknown): number | null {
 }
 
 /**
+ * The `SessionTime` iRacing gives a session set in laps alone: a race against
+ * the AI set to 3, 4, 10, 15 or 20 laps reads `"86400.0000 sec"` beside its
+ * lap count in every capture, where an official lap race reads `"unlimited"`
+ * (#1933). It is a filler, not a time limit, so {@link resolveScheduledLimits}
+ * reads it as none when a lap limit stands beside it.
+ */
+const LAP_SESSION_FILLER_SECONDS = 86_400;
+
+/**
+ * A session's scheduled limits, from its `SessionTime` and `SessionLaps`
+ * ({@link parseScheduledSeconds}, {@link parseScheduledLaps}), each `null`
+ * when it has none. A session with a lap limit whose time is exactly
+ * {@link LAP_SESSION_FILLER_SECONDS} has no time limit: that is iRacing's
+ * filler beside a lap count. A 24-hour session without a lap limit keeps its
+ * time, and so does a lap session with any other time limit.
+ */
+export function resolveScheduledLimits(session: Record<string, unknown> | null | undefined): {
+  scheduledSeconds: number | null;
+  scheduledLaps: number | null;
+} {
+  const scheduledSeconds = parseScheduledSeconds(session?.SessionTime);
+  const scheduledLaps = parseScheduledLaps(session?.SessionLaps);
+  const filler = scheduledLaps !== null && scheduledSeconds === LAP_SESSION_FILLER_SECONDS;
+
+  return { scheduledSeconds: filler ? null : scheduledSeconds, scheduledLaps };
+}
+
+/**
  * The player's car and its class: the `DriverInfo.Drivers` entry whose
  * `CarIdx` is `DriverCarIdx` (`resolvePlayerCarIdx`), its `CarID` and
  * `CarScreenName` under {@link IRACING_SIM_ID}, and its `CarClassShortName`.
@@ -217,14 +245,15 @@ export function resolveSessionDescriptor(
   const weekend = readSection(sessionInfo, "WeekendInfo");
   const current = resolveCurrentSession(sessionInfo, telemetry);
   const { car, carClass } = resolvePlayerCar(sessionInfo);
+  const { scheduledSeconds, scheduledLaps } = resolveScheduledLimits(current);
 
   return Object.freeze({
     sim: IRACING_SIM_ID,
     kind: resolveSessionKind(sessionInfo, telemetry),
     eventType: resolveSessionEventType(sessionInfo, resolveSessionType(sessionInfo, telemetry)),
     team: readWholeNumber(weekend?.TeamRacing) === 1,
-    scheduledSeconds: parseScheduledSeconds(current?.SessionTime),
-    scheduledLaps: parseScheduledLaps(current?.SessionLaps),
+    scheduledSeconds,
+    scheduledLaps,
     track: Object.freeze({
       sim: IRACING_SIM_ID,
       trackId,

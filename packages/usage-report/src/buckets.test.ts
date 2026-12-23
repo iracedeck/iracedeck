@@ -2,15 +2,19 @@ import { describe, expect, it } from "vitest";
 
 import {
   bucketSeconds,
+  drivenBucketOf,
+  drivenMinutesOf,
   roundScheduledMinutes,
+  scheduledLapsOf,
   scheduledLengthKey,
   scheduledLengthOf,
   scheduledMinutesOf,
 } from "./buckets.js";
-import { ScheduledMinutesSchema } from "./fields.js";
+import { DrivenMinutesSchema, ScheduledLapsSchema, ScheduledMinutesSchema } from "./fields.js";
 import {
-  DRIVEN_LENGTHS,
   LENGTH_BUCKETS,
+  MAX_DRIVEN_MINUTES,
+  MAX_SCHEDULED_LAPS,
   MAX_SCHEDULED_MINUTES,
   SCHEDULED_LENGTHS,
   SESSION_LENGTH_KEYS,
@@ -182,9 +186,81 @@ describe("scheduledLengthKey", () => {
 });
 
 describe("the length vocabularies", () => {
-  it("builds scheduled, driven and session-length values on the same buckets", () => {
+  it("builds scheduled and session-length values on the same buckets", () => {
     expect(SCHEDULED_LENGTHS).toEqual([...LENGTH_BUCKETS, "laps-only", "unlimited"]);
-    expect(DRIVEN_LENGTHS).toEqual([...LENGTH_BUCKETS, "none"]);
     expect(SESSION_LENGTH_KEYS).toEqual([...SCHEDULED_LENGTHS, "no-session"]);
+  });
+});
+
+describe("drivenMinutesOf (#1933)", () => {
+  it.each([
+    [0, "none"],
+    [59.999, "none"],
+    [60, 5],
+    [minutes(3), 5],
+    [minutes(5), 5],
+    [minutes(5) + 0.001, 10],
+    [minutes(10), 10],
+    [minutes(10) + 1, 15],
+    [minutes(43), 45],
+    [minutes(60), 60],
+  ])("reports %d s on track as %j, rounding up to a 5-minute step", (seconds, expected) => {
+    expect(drivenMinutesOf(seconds)).toBe(expected);
+  });
+
+  it("holds a time of a week or more to a week", () => {
+    expect(drivenMinutesOf(minutes(MAX_DRIVEN_MINUTES))).toBe(MAX_DRIVEN_MINUTES);
+    expect(drivenMinutesOf(minutes(MAX_DRIVEN_MINUTES) + 1)).toBe(MAX_DRIVEN_MINUTES);
+    expect(drivenMinutesOf(1e12)).toBe(MAX_DRIVEN_MINUTES);
+  });
+
+  it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])("throws on %d, which is no driven time", (seconds) => {
+    expect(() => drivenMinutesOf(seconds)).toThrow(RangeError);
+  });
+
+  it("gives only values the schema accepts", () => {
+    for (let seconds = 0; seconds <= minutes(400); seconds += 7.5) {
+      expect(DrivenMinutesSchema.safeParse(drivenMinutesOf(seconds)).success, `${seconds} s`).toBe(true);
+    }
+  });
+});
+
+describe("drivenBucketOf (#1933)", () => {
+  it.each([
+    ["none", null],
+    [5, "lt20m"],
+    [15, "lt20m"],
+    [20, "20-45m"],
+    [45, "45-90m"],
+    [360, "gt6h"],
+  ])("buckets driven %j as %j", (driven, expected) => {
+    expect(drivenBucketOf(driven as number | "none")).toBe(expected);
+  });
+});
+
+describe("scheduledLapsOf (#1933)", () => {
+  it.each([
+    [{ scheduledSeconds: null, scheduledLaps: 30 }, 30],
+    [{ scheduledSeconds: 600, scheduledLaps: 2 }, 2],
+    [{ scheduledSeconds: 600, scheduledLaps: null }, null],
+    [{ scheduledSeconds: null, scheduledLaps: null }, null],
+    [{ scheduledSeconds: null, scheduledLaps: 0 }, null],
+    [{ scheduledSeconds: null, scheduledLaps: -3 }, null],
+    [{ scheduledSeconds: null, scheduledLaps: Number.NaN }, null],
+    [{ scheduledSeconds: null, scheduledLaps: Number.POSITIVE_INFINITY }, null],
+    [{ scheduledSeconds: null, scheduledLaps: 0.2 }, 1],
+    [{ scheduledSeconds: null, scheduledLaps: 2.5 }, 3],
+    [{ scheduledSeconds: null, scheduledLaps: 20_000 }, MAX_SCHEDULED_LAPS],
+  ])("reports %j as %j", (limits, expected) => {
+    expect(scheduledLapsOf(limits)).toBe(expected);
+  });
+
+  it("is a lap count exactly when the scheduled minutes would say laps-only without a time limit", () => {
+    for (const scheduledLaps of [null, 0, -1, 0.2, 1, 30, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const limits = { scheduledSeconds: null, scheduledLaps };
+
+      expect(scheduledLapsOf(limits) !== null, String(scheduledLaps)).toBe(scheduledMinutesOf(limits) === "laps-only");
+      expect(ScheduledLapsSchema.safeParse(scheduledLapsOf(limits)).success).toBe(true);
+    }
   });
 });

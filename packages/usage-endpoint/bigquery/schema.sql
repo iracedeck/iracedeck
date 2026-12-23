@@ -65,6 +65,14 @@ OPTIONS (
 );
 
 -- One row per reported sim session: anonymous. Only what was raced, by ISO week.
+-- A session_reports created before #1933 (string driven, no driven_minutes or
+-- scheduled_laps) held only test rows and is dropped, then created again by
+-- re-applying this file: IF NOT EXISTS keeps an old table as it is. Do it with
+-- intake stopped across the deploy (usage-endpoint CLAUDE.md, checklist step
+-- 3): an endpoint writing to a table of the other shape stores its rows
+-- without an error.
+--
+--   DROP TABLE usage.session_reports
 CREATE TABLE IF NOT EXISTS `usage.session_reports` (
   schema INT64 NOT NULL,
   week DATE NOT NULL,
@@ -78,7 +86,14 @@ CREATE TABLE IF NOT EXISTS `usage.session_reports` (
   -- it, not a count.
   scheduled STRING NOT NULL,
   scheduled_minutes INT64,
+  -- The session's lap limit in whole laps (1 to 10000), null when it has none.
+  -- The session's own, shared by everyone in it, not a count of laps driven.
+  scheduled_laps INT64,
+  -- 'minutes' when the player's car was on track for a minute or more, then in
+  -- driven_minutes (rounded up to a multiple of 5, from 5 to 10080); else
+  -- 'none', with driven_minutes null. This session's own fact, not a count.
   driven STRING NOT NULL,
+  driven_minutes INT64,
   track_id STRING NOT NULL,
   track_name STRING NOT NULL,
   track_config STRING NOT NULL,

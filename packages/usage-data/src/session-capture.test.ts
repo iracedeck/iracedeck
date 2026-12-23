@@ -356,22 +356,53 @@ describe("SessionCapture — what is reported", () => {
     expect(drove.reports[0].driven).toBe("none");
   });
 
-  it("reports driven `none` under a minute, and a bucket from a minute", () => {
-    const brief = setup();
+  it("reports driven `none` under a minute, 5 from a minute, and 10 just past five minutes", () => {
+    const drivenAfter = (ms: number): SessionReportV1["driven"] => {
+      const run = setup();
 
-    brief.open();
-    brief.drive(59_000, true);
-    brief.drive(3 * MINUTE, false);
-    brief.sim.changeSession();
-    expect(brief.reports[0].driven).toBe("none");
+      run.open();
+      run.drive(ms, true);
+      run.drive(3 * MINUTE, false);
+      run.sim.changeSession();
 
-    const minute = setup();
+      return run.reports[0].driven;
+    };
 
-    minute.open();
-    minute.drive(60_000, true);
-    minute.drive(3 * MINUTE, false);
-    minute.sim.changeSession();
-    expect(minute.reports[0].driven).toBe("lt20m");
+    expect(drivenAfter(59_000)).toBe("none");
+    expect(drivenAfter(60_000)).toBe(5);
+    expect(drivenAfter(5 * MINUTE)).toBe(5);
+    expect(drivenAfter(5 * MINUTE + 1_000)).toBe(10);
+    expect(drivenAfter(25 * MINUTE)).toBe(25);
+  });
+
+  it.each([
+    [59_999, "none"],
+    [MINUTE, 5],
+    [5 * MINUTE, 5],
+    [5 * MINUTE + 1, 10],
+    [43 * MINUTE, 45],
+  ])("reports %d ms on track as driven %j, rounded up to a 5-minute step", (drivenMs, expected) => {
+    const outcome = finishSession(
+      { descriptor: aDescriptor(), openedAt: 0, lastSampleAt: 60 * MINUTE, drivenMs, everOnTrack: true },
+      60 * MINUTE,
+    );
+
+    expect(outcome).toMatchObject({ kind: "reported", report: { driven: expected } });
+  });
+
+  it("reports a replay's driven time as `none` whatever its time on track", () => {
+    const outcome = finishSession(
+      {
+        descriptor: aDescriptor({ kind: "replay", eventType: null }),
+        openedAt: 0,
+        lastSampleAt: 60 * MINUTE,
+        drivenMs: 40 * MINUTE,
+        everOnTrack: true,
+      },
+      60 * MINUTE,
+    );
+
+    expect(outcome).toMatchObject({ kind: "reported", report: { kind: "replay", driven: "none" } });
   });
 
   it("reports a replay, never on track, with driven `none`, even when the sim says on track", () => {
@@ -416,7 +447,8 @@ describe("SessionCapture — what is reported", () => {
       kind: "race",
       team: true,
       scheduled: "laps-only",
-      driven: "20-45m",
+      scheduledLaps: 12,
+      driven: 25,
       track: { id: "341", name: "Adelaide Street Circuit", config: "Grand Prix" },
       car: { id: "67" },
       carClass: "GT3",
@@ -516,6 +548,36 @@ describe("SessionCapture — the scheduled minutes", () => {
     );
 
     expect(outcome).toMatchObject({ kind: "reported", report: { scheduled: expected } });
+  });
+});
+
+describe("SessionCapture — the lap limit (#1933)", () => {
+  it.each([
+    ["a time limit only", 30, null, { scheduledSeconds: 30 * 60, scheduledLaps: null }],
+    ["a time and a lap limit", 10, 2, { scheduledSeconds: 600, scheduledLaps: 2 }],
+    ["a lap limit only", "laps-only", 12, { scheduledSeconds: null, scheduledLaps: 12 }],
+    ["no limit", "unlimited", null, { scheduledSeconds: null, scheduledLaps: null }],
+  ])("reports a session with %s as scheduled %j, scheduledLaps %j", (_name, scheduled, scheduledLaps, limits) => {
+    const { reports, open, drive, sim } = setup();
+
+    open(aDescriptor(limits));
+    drive(3 * MINUTE);
+    sim.changeSession();
+
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toMatchObject({ scheduled, scheduledLaps });
+    expect(SessionReportV1Schema.safeParse(reports[0]).success).toBe(true);
+  });
+
+  it("persists the lap limit with the open session, so a restored session reports it", () => {
+    const { capture, open } = setup();
+
+    open(aDescriptor({ scheduledSeconds: null, scheduledLaps: 30 }));
+
+    const restored = OpenSessionSchema.parse(JSON.parse(JSON.stringify(capture.openSession)));
+    const outcome = finishSession({ ...restored, everOnTrack: true }, restored.openedAt + 3 * MINUTE);
+
+    expect(outcome).toMatchObject({ kind: "reported", report: { scheduled: "laps-only", scheduledLaps: 30 } });
   });
 });
 

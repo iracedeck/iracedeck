@@ -798,7 +798,7 @@ describe("the day (§5.5)", () => {
     await h.start();
 
     expect(h.file().openSession).toBeNull();
-    expect(h.file().queue.sessionReports.map((s) => s.report.driven)).toEqual(["20-45m"]);
+    expect(h.file().queue.sessionReports.map((s) => s.report.driven)).toEqual([25]);
   });
 
   it("a session a crash left open is reported when the restored day is an older one, sealed at start", async () => {
@@ -824,7 +824,7 @@ describe("the day (§5.5)", () => {
 
     expect(h.file().queue.installReports.map((r) => r.date)).toEqual(["2026-11-27"]);
     expect(h.file().openSession).toBeNull();
-    expect(h.file().queue.sessionReports.map((s) => s.report.driven)).toEqual(["20-45m"]);
+    expect(h.file().queue.sessionReports.map((s) => s.report.driven)).toEqual([25]);
   });
 
   it("a session a crash left open weeks ago is not queued: the endpoint would refuse its week", async () => {

@@ -9,6 +9,7 @@ import {
   parseScheduledLaps,
   parseScheduledSeconds,
   resolvePlayerCar,
+  resolveScheduledLimits,
   resolveSessionDescriptor,
   resolveSessionEventType,
   resolveSessionKind,
@@ -70,6 +71,15 @@ describe("resolveSessionDescriptor (#1814)", () => {
 
     expect(blank?.track.trackName).toBe("adelaide");
     expect(blank?.trackDisplayName).toBe("adelaide");
+  });
+
+  it("reads iRacing's 24-hour filler beside a lap count as no time limit (#1933)", () => {
+    const lapRace = aiRace();
+    const sessions = (lapRace.SessionInfo as { Sessions: Array<Record<string, unknown>> }).Sessions;
+
+    sessions[1] = { ...sessions[1], SessionTime: "86400.0000 sec", SessionLaps: 3 };
+
+    expect(resolveSessionDescriptor(lapRace, inSession(1))).toMatchObject({ scheduledSeconds: null, scheduledLaps: 3 });
   });
 
   it("reads TeamRacing", () => {
@@ -198,6 +208,26 @@ describe("parseScheduledSeconds (#1814)", () => {
     [undefined, null],
   ])("reads %j as %j", (raw, expected) => {
     expect(parseScheduledSeconds(raw)).toBe(expected);
+  });
+});
+
+describe("resolveScheduledLimits (#1933)", () => {
+  it.each<[Record<string, unknown> | null | undefined, number | null, number | null]>([
+    [{ SessionTime: "86400.0000 sec", SessionLaps: 3 }, null, 3],
+    [{ SessionTime: "86400.0000 sec", SessionLaps: "20" }, null, 20],
+    [{ SessionTime: 86400, SessionLaps: 10 }, null, 10],
+    [{ SessionTime: "86400.0000 sec", SessionLaps: "unlimited" }, 86400, null],
+    [{ SessionTime: "86400.0000 sec", SessionLaps: 32767 }, 86400, null],
+    [{ SessionTime: "86400.0000 sec" }, 86400, null],
+    [{ SessionTime: "86399.0000 sec", SessionLaps: 3 }, 86399, 3],
+    [{ SessionTime: "86401.0000 sec", SessionLaps: 3 }, 86401, 3],
+    [{ SessionTime: "300.0000 sec", SessionLaps: 2 }, 300, 2],
+    [{ SessionTime: "unlimited", SessionLaps: 25 }, null, 25],
+    [{ SessionTime: "1800.0000 sec", SessionLaps: "unlimited" }, 1800, null],
+    [null, null, null],
+    [undefined, null, null],
+  ])("reads %j as %j seconds and %j laps", (session, scheduledSeconds, scheduledLaps) => {
+    expect(resolveScheduledLimits(session)).toEqual({ scheduledSeconds, scheduledLaps });
   });
 });
 

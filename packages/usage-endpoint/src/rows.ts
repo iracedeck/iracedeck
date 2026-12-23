@@ -14,7 +14,7 @@
  * this module can add one, because a session row is built from the session
  * report alone, never from the request or the install reports beside it.
  */
-import type { InstallReportV1, SessionReportV1, UntimedLength } from "@iracedeck/usage-report";
+import type { DRIVEN_NONE, InstallReportV1, SessionReportV1, UntimedLength } from "@iracedeck/usage-report";
 
 /** The tables the endpoint writes, in dataset `usage`. */
 export const USAGE_TABLES = Object.freeze({
@@ -33,11 +33,13 @@ export const DATE_COLUMNS: Readonly<Record<UsageTable, readonly string[]>> = Obj
 });
 
 /**
- * A session row's `scheduled` when the session had a time limit: its minutes
- * are then in `scheduled_minutes`. Otherwise `scheduled` is the report's own
- * `laps-only` or `unlimited` and `scheduled_minutes` is null.
+ * The word a session row's length column carries when its number is in the
+ * matching `*_minutes` column: `scheduled` when the session had a time limit
+ * (then in `scheduled_minutes`), `driven` when the player's car was on track
+ * for a minute or more (then in `driven_minutes`, #1933). Otherwise the word
+ * is the report's own (`laps-only`, `unlimited`, `none`) and the number null.
  */
-export const SCHEDULED_TIMED = "minutes";
+export const LENGTH_IN_MINUTES = "minutes";
 
 export type InstallRow = {
   schema: number;
@@ -82,10 +84,22 @@ export type SessionRow = {
   event_type: string;
   kind: string;
   team: boolean;
-  scheduled: typeof SCHEDULED_TIMED | UntimedLength;
+  scheduled: typeof LENGTH_IN_MINUTES | UntimedLength;
   /** The scheduled length in minutes (a multiple of 5): the session's own, shared by everyone in it, never a count. */
   scheduled_minutes: number | null;
-  driven: string;
+  /**
+   * The session's lap limit in whole laps (1 to 10 000), null when it has none
+   * (#1933): the session's own, shared by everyone in it, never a count of the
+   * player's laps.
+   */
+  scheduled_laps: number | null;
+  driven: typeof LENGTH_IN_MINUTES | typeof DRIVEN_NONE;
+  /**
+   * The time the player's car was on track in minutes, rounded up to a
+   * multiple of 5 (#1933); null when `driven` is `none`. This session's own
+   * fact, as the report carries it, not a usage count.
+   */
+  driven_minutes: number | null;
   track_id: string;
   track_name: string;
   track_config: string;
@@ -170,9 +184,11 @@ export function toSessionRow(schema: number, report: SessionReportV1): SessionRo
     event_type: report.eventType,
     kind: report.kind,
     team: report.team,
-    scheduled: typeof report.scheduled === "number" ? SCHEDULED_TIMED : report.scheduled,
+    scheduled: typeof report.scheduled === "number" ? LENGTH_IN_MINUTES : report.scheduled,
     scheduled_minutes: typeof report.scheduled === "number" ? report.scheduled : null,
-    driven: report.driven,
+    scheduled_laps: report.scheduledLaps,
+    driven: typeof report.driven === "number" ? LENGTH_IN_MINUTES : report.driven,
+    driven_minutes: typeof report.driven === "number" ? report.driven : null,
     track_id: report.track.id,
     track_name: report.track.name,
     track_config: report.track.config,

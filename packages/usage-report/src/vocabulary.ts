@@ -155,9 +155,30 @@ export const MAX_SCHEDULED_MINUTES = 7 * 24 * 60;
  */
 export type ScheduledMinutes = number | UntimedLength;
 
-/** A session's driven length: a bucket, or `none` when the player's car was on track for under a minute. */
-export const DRIVEN_LENGTHS = [...LENGTH_BUCKETS, "none"] as const;
-export type DrivenLength = (typeof DRIVEN_LENGTHS)[number];
+/** The session report's `driven` when the player's car was on track for under a minute, and always for a replay. */
+export const DRIVEN_NONE = "none";
+
+/**
+ * The step the session report's driven minutes are rounded UP to (Niklas,
+ * 2026-12-06, #1933): one to five minutes on track is 5.
+ */
+export const DRIVEN_MINUTES_STEP = 5;
+
+/** The smallest driven minutes a report carries: a minute on track or more is never 0. */
+export const MIN_DRIVEN_MINUTES = DRIVEN_MINUTES_STEP;
+
+/** The largest driven minutes a report carries: a week, as for the scheduled minutes; a longer time is held to it. */
+export const MAX_DRIVEN_MINUTES = MAX_SCHEDULED_MINUTES;
+
+/**
+ * The session report's driven time (#1933): whole minutes on track, a
+ * multiple of {@link DRIVEN_MINUTES_STEP} from {@link MIN_DRIVEN_MINUTES} to
+ * {@link MAX_DRIVEN_MINUTES}, or {@link DRIVEN_NONE}.
+ */
+export type DrivenMinutes = number | typeof DRIVEN_NONE;
+
+/** The largest lap limit the session report carries (#1933); a longer limit is held to it. */
+export const MAX_SCHEDULED_LAPS = 10_000;
 
 /** What splits the install report's counts: the open session's scheduled length, or `no-session`. */
 export const SESSION_LENGTH_KEYS = [...SCHEDULED_LENGTHS, NO_SESSION] as const;

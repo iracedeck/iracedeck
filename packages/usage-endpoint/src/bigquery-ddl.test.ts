@@ -189,11 +189,14 @@ function columnMisfits(columns: readonly Column[], row: Record<string, unknown>,
 const SIM_OBJECT_ID_COLUMNS = ["track_id", "car_id"];
 
 /**
- * The session's scheduled length in minutes: the only minutes column a session
- * row may have. It is the session's own length, shared by everyone in it, not
- * a count of the player's time.
+ * The count-shaped columns a session row may have, each a fact of the session
+ * itself rather than a usage count: its scheduled length in minutes and its
+ * lap limit (shared by everyone in it), and the minutes the player's car was
+ * on track in it (#1933), as the session report carries them. Every other
+ * count-shaped column is refused, laps driven among them, which is
+ * deliberately not collected.
  */
-const SCHEDULED_LENGTH_COLUMNS = ["scheduled_minutes"];
+const SESSION_FACT_COLUMNS = ["scheduled_minutes", "scheduled_laps", "driven_minutes"];
 
 /** Every column of a session table that could link a row to an install, a request or a time, or count anything. */
 function sessionLinkageColumns(columns: readonly Column[]): string[] {
@@ -210,7 +213,7 @@ function sessionLinkageColumns(columns: readonly Column[]): string[] {
 
     if (/time|_at$|created|inserted|written|received/i.test(column.name)) found.push(`${name}: a time`);
 
-    if (/count|ticks|presses|callouts|minutes|errors/i.test(column.name) && !SCHEDULED_LENGTH_COLUMNS.includes(name)) {
+    if (/count|ticks|presses|callouts|minutes|laps|errors/i.test(column.name) && !SESSION_FACT_COLUMNS.includes(name)) {
       found.push(`${name}: a count`);
     }
 
@@ -234,10 +237,14 @@ type ZodDef = {
 };
 
 /**
- * A report field stored as more than one column: the scheduled length, as its
- * kind (`minutes`, `laps-only`, `unlimited`) and its minutes (`rows.ts`).
+ * A report field stored as more than one column, as a word and its minutes
+ * (`rows.ts`): the scheduled length (`minutes`, `laps-only`, `unlimited`) and
+ * the driven time (`minutes`, `none`, #1933).
  */
-const SPLIT_FIELDS: Readonly<Record<string, readonly string[]>> = { scheduled: ["scheduled", "scheduled_minutes"] };
+const SPLIT_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  scheduled: ["scheduled", "scheduled_minutes"],
+  driven: ["driven", "driven_minutes"],
+};
 
 /**
  * The session report's fields as the table's columns: nested objects flattened
@@ -355,12 +362,19 @@ describe("bigquery/schema.sql", () => {
   it("session_reports has a column, of the right type, for every field of the session row and no other", () => {
     const row = toSessionRow(1, SessionReportV1Schema.parse(sessionReport()));
     const nullCar = toSessionRow(1, SessionReportV1Schema.parse(sessionReport({ car: null })));
-    const lapsOnly = toSessionRow(1, SessionReportV1Schema.parse(sessionReport({ scheduled: "laps-only" })));
+    const lapsOnly = toSessionRow(
+      1,
+      SessionReportV1Schema.parse(sessionReport({ scheduled: "laps-only", scheduledLaps: 30 })),
+    );
+    const notDriven = toSessionRow(1, SessionReportV1Schema.parse(sessionReport({ driven: "none" })));
 
-    expect(row.scheduled_minutes).toBe(30);
+    expect(row).toMatchObject({ scheduled_minutes: 30, scheduled_laps: null, driven_minutes: 25 });
+    expect(lapsOnly).toMatchObject({ scheduled_minutes: null, scheduled_laps: 30 });
+    expect(notDriven).toMatchObject({ driven: "none", driven_minutes: null });
     expect(columnMisfits(table("session_reports").columns, row)).toEqual([]);
     expect(columnMisfits(table("session_reports").columns, nullCar)).toEqual([]);
     expect(columnMisfits(table("session_reports").columns, lapsOnly)).toEqual([]);
+    expect(columnMisfits(table("session_reports").columns, notDriven)).toEqual([]);
   });
 
   it("session_reports' columns are the session report's fields, flattened, and its schema version", () => {
@@ -371,9 +385,9 @@ describe("bigquery/schema.sql", () => {
     ).toEqual(["schema", ...sessionReportColumns()].sort());
   });
 
-  it("positive control: the linkage detector finds an id, a timestamp and a count planted in a session table", () => {
+  it("positive control: the linkage detector finds an id, a timestamp and a count planted in a session table, and admits only the session's own facts", () => {
     const planted = parseColumns(
-      "install_id STRING, request_id STRING, written_at TIMESTAMP, ingested DATETIME, presses ARRAY<STRUCT<action STRING, count INT64>>, driven_minutes INT64, track_id STRING, car_id STRING, scheduled_minutes INT64",
+      "install_id STRING, request_id STRING, written_at TIMESTAMP, ingested DATETIME, presses ARRAY<STRUCT<action STRING, count INT64>>, laps_driven INT64, press_minutes INT64, track_id STRING, car_id STRING, scheduled_minutes INT64, scheduled_laps INT64, driven_minutes INT64",
     );
 
     expect(sessionLinkageColumns(planted)).toEqual(
@@ -384,11 +398,17 @@ describe("bigquery/schema.sql", () => {
         "ingested: a timestamp",
         "presses: a count",
         "presses: a repeated field",
-        "driven_minutes: a count",
+        "laps_driven: a count",
+        "press_minutes: a count",
       ]),
     );
-    expect(sessionLinkageColumns(planted).some((problem) => problem.startsWith("track_id"))).toBe(false);
-    expect(sessionLinkageColumns(planted).some((problem) => problem.startsWith("scheduled_minutes"))).toBe(false);
+
+    for (const admitted of ["track_id", "car_id", "scheduled_minutes", "scheduled_laps", "driven_minutes"]) {
+      expect(
+        sessionLinkageColumns(planted).some((problem) => problem.startsWith(`${admitted}:`)),
+        admitted,
+      ).toBe(false);
+    }
   });
 
   it("session_reports has no id, request id, timestamp or count column", () => {
