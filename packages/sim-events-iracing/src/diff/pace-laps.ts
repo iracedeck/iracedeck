@@ -147,9 +147,9 @@ export function diffPaceLaps(
 
   // The pace car is a usable crossing source this tick when it reports a
   // valid distance AND is on the racing surface. The pit gate reads
-  // `CarIdxTrackSurface` (the reliable per-car pit signal — NOT
-  // `CarIdxOnPitRoad`, which real telemetry shows reading true for on-track
-  // cars; see `diff/race-finish.ts`): the pace car peels into pit lane at
+  // `CarIdxTrackSurface` (NOT `CarIdxOnPitRoad`, which covers only the road
+  // between the cones and so turns true after the pace car has left the
+  // track; see `diff/track-surface.ts`): the pace car peels into pit lane at
   // the end of the FINAL pace lap, and pit lane passes the timing line at
   // most tracks — tracking it there would wrap S/F with a full lap accrued
   // and false-fire "one pace lap to go" on a 1-lap formation moments before

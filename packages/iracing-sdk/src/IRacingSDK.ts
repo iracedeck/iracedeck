@@ -6,7 +6,7 @@ import { ILogger, silentLogger } from "@iracedeck/logger";
 
 import type { INativeSDK } from "./interfaces.js";
 import { parseSessionInfoYaml } from "./session-yaml.js";
-import { SessionInfo, TelemetryData, VarHeader, VarType } from "./types.js";
+import { SessionInfo, TelemetryData, VarHeader, VarType, VarTypeBytes } from "./types.js";
 
 /**
  * iRacing SDK Client
@@ -143,10 +143,10 @@ export class IRacingSDK {
     // Handle arrays
     if (count > 1) {
       const values: unknown[] = [];
-      let elementSize = 4; // Default to 4 bytes
-
-      if (type === VarType.Char) elementSize = 1;
-      else if (type === VarType.Double) elementSize = 8;
+      // The SDK's own size for every type, never a default: a bool array read
+      // at 4 bytes an element gave each car another car's flag, and the last
+      // ones the next variable's bytes (#1930).
+      const elementSize = VarTypeBytes[type];
 
       for (let i = 0; i < count; i++) {
         const elemOffset = offset + i * elementSize;

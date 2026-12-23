@@ -145,7 +145,7 @@ describe("findNearestDriverOnTrack", () => {
       CarIdxOnPitRoad: [false, true, false],
     });
 
-    // CarIdxOnPitRoad is unreliable; Ahead Car at 0.7 is still closest ahead
+    // CarIdxOnPitRoad is not read; Ahead Car at 0.7 is still closest ahead
     const result = findNearestDriverOnTrack(0, drivers, telemetry, "ahead");
 
     expect(result?.UserName).toBe("Ahead Car");

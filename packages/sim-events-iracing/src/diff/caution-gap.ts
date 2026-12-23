@@ -47,9 +47,9 @@
  * judged. The pair of the car BEHIND the player and the player stays in. The
  * median of an even count is the mean of the middle two. A pair counts only
  * when both cars are on a track surface — `CarIdxTrackSurface` reading
- * `OnTrack` or `OffTrack`, never `CarIdxOnPitRoad`, which reads true for
- * slots 18–37 in every snapshot, two racing cars and eighteen empty slots
- * among them — and both are in the world.
+ * `OnTrack` or `OffTrack`, not `CarIdxOnPitRoad`, which covers only the road
+ * between the pit cones and so misses a car in the approach or on the way out
+ * — and both are in the world.
  *
  * **Fewer than {@link CATCH_UP_MIN_SPACING_SAMPLES} pairs is no reading**:
  * silence, not a guess. Each line loses its pair with the pace car and the
@@ -172,7 +172,7 @@ export function measureCautionGap(
   const playerCarIdx = resolvePlayerCarIdx(sessionInfo);
   const paceCarIdx = resolvePaceCarIdx(sessionInfo);
 
-  // Per-car pit state from the track surface, never `CarIdxOnPitRoad` (module
+  // Per-car pit state from the track surface, not `CarIdxOnPitRoad` (module
   // comment). A surface that cannot be read is not a track surface.
   const onTrackSurface = (carIdx: number): boolean =>
     isRacingSurface(Array.isArray(surfaces) ? (surfaces[carIdx] as unknown) : undefined);
