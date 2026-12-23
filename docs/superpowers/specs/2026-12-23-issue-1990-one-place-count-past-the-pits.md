@@ -46,15 +46,15 @@ The line is still said promptly and corrected afterwards if need be (Niklas, 202
 
 The settled position at the open is compared with the settled position at the close, in the detection space (class in a multi-class race).
 
-| Net change | Who changed sides | What is published |
+| Net change | Cars that changed to the net side | What is published |
 | --- | --- | --- |
 | None | any | nothing |
-| Gain | no car that raced past or was raced past | `position.pittedCarsPassed`, with `places` equal to the net gain |
+| Gain | no racing car | `position.pittedCarsPassed`, with `places` equal to the net gain |
 | Gain | at least one racing car | one `overtake.completed` ("Nice pass" and the live position), as #943 does for a mixed gain |
 | Loss | only cars with a `pit` crossing | nothing, as #943 decided for a car leaving the pits ahead of the player |
 | Loss | at least one racing car | one `overtake.lost` |
 
-"Who changed sides" is read by comparing the two orders, only for cars on the side of the net change: a car ahead at the open and behind at the close for a gain, and the reverse for a loss. A car is a pitted one when it is in the recorded set. A car that swapped several times and ended where it began is on neither list. A retired or frozen car rides along with a pitted gain, as today. The class screen, the pace car and unranked cars are left out as `detectCrossings` leaves them out.
+The cars are read by comparing the two orders, only on the side of the net change: a car ahead at the open and behind at the close for a gain, and the reverse for a loss. A car is a pitted one when it is in the recorded set. A car that swapped several times and ended where it began is on neither list. A retired or frozen car rides along with a pitted gain, as today. The class screen, the pace car and unranked cars are left out as `detectCrossings` leaves them out.
 
 `places` is derived from the two positions, so the count and the spoken position can never disagree.
 
