@@ -55,7 +55,7 @@
         },
         {
           "type": "paragraph",
-          "html": "Which keys you press, which dials you turn and which callouts you hear are counted <strong>only in the daily summary</strong>, split by how long the sessions they happened in were, and <strong>never in a session note</strong>. The daily summary never names a track or a car, and never the kind of event of any one session; it holds only the usual kind of event over the last 28 days (see Habits below). Session notes carry no ID and no usage counts. On a day with only one session, a summary and a note can still share the kind of session, the range of its scheduled length and about how long you drove, in the same week; a note matched that way adds a track and a car to that summary, and never anything about which keys, dials or callouts you used."
+          "html": "Which keys you press, which dials you turn and which callouts you hear are counted <strong>only in the daily summary</strong>, split by how long the sessions they happened in were, and <strong>never in a session note</strong>. The daily summary never names a track or a car, and never the kind of event of any one session; it holds only the usual kind of event over the last 28 days (see Habits below). Session notes carry no ID and no usage counts. On a day with only one session, a summary and a note can still share the kind of session, the range of its scheduled length and about how long you drove, in the same week. A note matched that way adds that session's track and car to the summary. The note itself holds no key, dial or callout counts, but the summary does, so those counts could then be linked to that track and car."
         },
         {
           "type": "paragraph",
