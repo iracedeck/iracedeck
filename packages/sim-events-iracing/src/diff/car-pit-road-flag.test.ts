@@ -16,6 +16,7 @@ import { describe, expect, it } from "vitest";
 import { createInitialState, createPitLaneLandmarksState } from "../state.js";
 import { stepCarProgress } from "./car-progress.js";
 import { diffGaps, GAP_DEFAULT_ALERT_THRESHOLD_S } from "./gaps.js";
+import { stepLiveProgress } from "./line-progress.js";
 import { diffPitLaneLandmarks } from "./pit-lane-landmarks.js";
 import type { PendingEvent } from "./types.js";
 
@@ -155,7 +156,14 @@ describe("the gap calls, from raw telemetry", () => {
       diffGaps(
         state,
         telemetry,
-        stepCarProgress(state.carProgress, telemetry, true, PLAYER, order),
+        stepCarProgress(
+          state.carProgress,
+          telemetry,
+          true,
+          PLAYER,
+          order,
+          stepLiveProgress(state.liveProgress, telemetry),
+        ),
         PLAYER,
         null,
         order,

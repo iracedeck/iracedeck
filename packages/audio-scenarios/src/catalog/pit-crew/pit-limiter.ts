@@ -63,6 +63,8 @@ export const LIMITER_MISSING_DELAY_MS = 2500;
  */
 export type PitLimiterDeps = {
   getLatestTelemetry: () => TelemetryData | null;
+  /** Whether the player's car is in its pit stall (#1742), the translator's reading; `null` when unknown, which is not in the stall. */
+  getPlayerInPitStall: () => boolean | null;
 };
 
 /**
@@ -115,7 +117,7 @@ function limiterStillMissingOnPitRoad(deps: PitLimiterDeps): boolean {
   // engage the limiter. The translator emits `limiter.missing` again on the
   // tick the car leaves the stall, but only when that tick is above its 5 m/s
   // crawl threshold; a refused fire is not re-raised otherwise.
-  return !isPitLimiterEngaged(telemetry) && telemetry?.OnPitRoad === true && telemetry?.PlayerCarInPitStall !== true;
+  return !isPitLimiterEngaged(telemetry) && telemetry?.OnPitRoad === true && deps.getPlayerInPitStall() !== true;
 }
 
 /**
@@ -274,6 +276,7 @@ export function buildPitLimiter(deps: PitLimiterDeps): PitLimiterFamily {
 /** The family's scenario ids, derived from a build with no sim wired — a read cannot change an id. */
 export const PIT_LIMITER_SCENARIO_IDS: readonly string[] = buildPitLimiter({
   getLatestTelemetry: () => null,
+  getPlayerInPitStall: () => null,
 }).contracts.map((c) => c.id);
 
 /** Stable identifier for each user-toggleable pit-limiter callout (issue #1051). */

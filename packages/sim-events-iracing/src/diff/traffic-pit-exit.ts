@@ -5,8 +5,8 @@
  * `traffic.pitExitEnded` when an exit's episode ends.
  *
  * **The episode.** From the player driving out of the stall — the edge
- * `diffPitLane`'s `pitStall.departed` is read from, `PlayerCarInPitStall` true
- * then false with `OnPitRoad` true, read here from the telemetry against a
+ * `diffPitLane`'s `pitStall.departed` is read from, the player in the stall
+ * then out of it with `OnPitRoad` true, read here from the telemetry against a
  * baseline of this module's own, never off the bus — until the player is past
  * the learned `blendEnd`, or back on the racing surface. Leaving the car
  * (`IsOnTrack` not true), a tow or a reset (`NotInWorld`, or back in the
@@ -19,14 +19,16 @@
  * `@iracedeck/audio-scenarios`). It is published before anything about the
  * next exit, and never after a line about the exit it ends on the same tick.
  * The translator's teardown publishes it too for an episode a wipe ends (a
- * replay view, a session change, a disconnect). Back in the stall is
- * `PlayerCarInPitStall` true, or, on a tick that does not send the flag,
- * `PlayerTrackSurface` `InPitStall`; with the flag sent false the surface is
- * not read, since it can still say `InPitStall` for a tick after the car
- * has driven out. The stall baseline is read the same way, so a tick that
- * drops the flag while the surface still reads the stall keeps the player in
- * it and the departure after it still starts the episode; any other surface
- * with the flag unsent is no reading, and starts nothing.
+ * replay view, a session change, a disconnect). Whether the player is in the
+ * stall — back in it for the end, and the baseline the departure is read
+ * against — is `isPlayerInPitStall` (`@iracedeck/iracing-sdk`), the one stall
+ * reader `diffPitLane` asks too (#1742): `PlayerCarInPitStall` when the sim
+ * sends it, else `PlayerTrackSurface` `InPitStall`. With the flag sent false
+ * the surface is not read, since it can still say `InPitStall` for a moment
+ * after the car has driven out. So a tick that drops the flag while the
+ * surface still reads the stall keeps the player in it, and one that drops it
+ * on any other surface is the player out of it: with `OnPitRoad` true that is
+ * the departure, on the same tick `diffPitLane` publishes `pitStall.departed`.
  *
  * **A position the sim did not send is not the player leaving.** The player's
  * lap position is unavailable on a tick whose `CarIdxLapDistPct` is missing or
@@ -75,8 +77,9 @@
  *   `CarIdxEstTime` — the same quantity measured directly.
  * A span that crosses the start/finish line adds the class's reference lap.
  * Which phase applies is read from `OnPitRoad` AND the position against
- * `pitRoadEnd`, so the player-level `OnPitRoad` (which reads correctly; the
- * per-car `CarIdxOnPitRoad` is the one #1112 measured stuck true) and a
+ * `pitRoadEnd`, so the player-level `OnPitRoad` (the per-car
+ * `CarIdxOnPitRoad` that #1112 measured stuck true was our own SDK reader
+ * giving each car another car's flag, fixed in #1930) and a
  * landmark learned a little late cannot keep the pit-road formula running
  * past the end of pit road between them. A tick that does not send
  * `OnPitRoad` keeps the episode's last reading of it (`true` from the
@@ -270,7 +273,7 @@
  * the `calloutEnabledTrafficPitExit` opt-in on the audio side.
  */
 import type { SimEventName } from "@iracedeck/event-bus";
-import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { isPlayerInPitStall, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
 import {
   normalizePitLanePct,
@@ -442,34 +445,14 @@ function readPlayerPosition(telemetry: TrafficPitExitTelemetry, raw: unknown): P
 }
 
 /**
- * Whether the player is in the stall this tick (module header), read the same
- * way for the episode's end and for the stall baseline the departure edge is
- * read against. The stall flag decides when the sim sent it: `false` with the
- * surface still `InPitStall` is a departure whose surface lags a tick. Unsent,
- * the surface `InPitStall` is the player in the stall; any other surface is
- * no reading (`null`), since the flag is what the departure is read from.
- */
-function readInStall(telemetry: TrafficPitExitTelemetry): boolean | null {
-  const flag = telemetry.PlayerCarInPitStall;
-
-  if (typeof flag === "boolean") return flag;
-
-  return telemetry.PlayerTrackSurface === TrkLoc.InPitStall ? true : null;
-}
-
-/**
  * Why a running episode ends at once on this tick, read before the
  * landmarks; `null` while it runs on, or is held for a position the sim did
  * not send (module header).
  */
-function endReason(
-  telemetry: TrafficPitExitTelemetry,
-  inStall: boolean | null,
-  position: PlayerPosition,
-): string | null {
+function endReason(telemetry: TrafficPitExitTelemetry, inStall: boolean, position: PlayerPosition): string | null {
   if (telemetry.IsOnTrack !== true) return "left the car";
 
-  if (inStall === true) return "back in the stall";
+  if (inStall) return "back in the stall";
 
   if (isRacingSurface(telemetry.PlayerTrackSurface)) return "on the racing surface";
 
@@ -499,7 +482,9 @@ export function diffTrafficPitExit(
   logger: ILogger,
   runUnit: UnitRunner = runUnitsDirectly,
 ): void {
-  const inStall = readInStall(telemetry);
+  // The one stall reader (module header), read the same way for the
+  // episode's end and for the baseline the departure edge is read against.
+  const inStall = isPlayerInPitStall(telemetry);
   // A container that is not an array is no position at all, as the arrival
   // model reads it (`computeTrafficArrivals`): indexing an array-like object
   // would evaluate on a tick whose per-car read then fails, resetting a held
@@ -508,7 +493,7 @@ export function diffTrafficPitExit(
   const rawPlayerPct: unknown =
     facts.playerCarIdx >= 0 && Array.isArray(lapDistPcts) ? lapDistPcts[facts.playerCarIdx] : undefined;
   const position = readPlayerPosition(telemetry, rawPlayerPct);
-  const departed = episode.lastInPitStall === true && inStall === false && telemetry.OnPitRoad === true;
+  const departed = episode.lastInPitStall === true && !inStall && telemetry.OnPitRoad === true;
 
   if (departed) {
     // An episode still running here missed its end in the stall (a tick
@@ -614,7 +599,7 @@ export function diffTrafficPitExit(
   // package's step rule): a step that threw re-reads the edge on the next tick.
   // With it the stall's position, kept through a tick in the stall that sent
   // none, and forgotten out of it.
-  episode.lastStallPct = inStall !== true ? null : position.kind === "onLap" ? position.pct : episode.lastStallPct;
+  episode.lastStallPct = !inStall ? null : position.kind === "onLap" ? position.pct : episode.lastStallPct;
   episode.lastInPitStall = inStall;
 }
 

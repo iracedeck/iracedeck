@@ -15,7 +15,7 @@
  * during service) and while the car is creeping (<5 m/s, into/out of box).
  */
 import type { SimEventName } from "@iracedeck/event-bus";
-import { isPitLimiterEngaged, type TelemetryData } from "@iracedeck/iracing-sdk";
+import { isPitLimiterEngaged, isPlayerInPitStall, type TelemetryData } from "@iracedeck/iracing-sdk";
 
 import type { TranslatorState } from "../state.js";
 import type { EmitFn } from "./types.js";
@@ -39,7 +39,7 @@ export function diffLimiter(
   emit: EmitFn<(typeof LIMITER_EVENTS)[number]>,
 ): void {
   const onPitRoad = telemetry.OnPitRoad ?? false;
-  const inPitStall = telemetry.PlayerCarInPitStall ?? false;
+  const inPitStall = isPlayerInPitStall(telemetry);
   const isOnTrack = telemetry.IsOnTrack ?? false;
   const limiter = isPitLimiterEngaged(telemetry);
   const speed = telemetry.Speed ?? 0;

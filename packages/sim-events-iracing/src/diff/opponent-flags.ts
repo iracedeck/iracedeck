@@ -62,7 +62,10 @@
  * missing — and in multi-class an unreadable class does not qualify), same
  * lap (lap-progress scores within one lap; an unreadable player progress is
  * its own reason) — the shared standings check (`resolveStanding` in
- * `standings.ts`, #950), which opponent-pit reads too — then
+ * `standings.ts`, #950), which opponent-pit reads too, on the tick's line
+ * readings, the scale the race gap reads too (#1742, decision 7), so a car
+ * whose counter and fraction disagree for a tick at the line is not a lap
+ * away for that tick — then
  * - `"ahead"`: one to {@link OPPONENT_FLAG_AHEAD_WINDOW} class positions
  *   ahead, and
  * - `"behind"`: exactly one class position behind,
@@ -85,10 +88,10 @@
  * or on the pit lane (`CarIdxTrackSurface` `InPitStall` / `AproachingPits` —
  * iRacing reports the whole lane, in and out, as the latter) is held back
  * before qualification: it is serving the penalty or out of the race, not
- * racing the driver. `CarIdxOnPitRoad` is deliberately not read for this —
- * real telemetry shows it true for cars on track and false for cars in their
- * box (see the header of `race-finish.ts`) — and a missing surface keeps the
- * car eligible. Nothing at all is announced while the PLAYER is in the pits
+ * racing the driver. `CarIdxOnPitRoad` is deliberately not read for this: it
+ * covers only the road between the pit cones, not the whole lane the surface
+ * reads. (Its old readings of cars on track as on pit road were our own SDK
+ * reader's, fixed in #1930.) A missing surface keeps the car eligible. Nothing at all is announced while the PLAYER is in the pits
  * (`OnPitRoad`, `PlayerCarInPitStall`, or a pit `PlayerTrackSurface`, the
  * player's `CarIdxTrackSurface` standing in for a missing one): the driver is
  * not racing anyone then. Both are policy holds, not gates — the store keeps
@@ -210,6 +213,7 @@ import {
   decodePenaltyFlags,
   Flags,
   getCarNumberFromSessionInfo,
+  isPlayerInPitStall,
   PENALTY_FLAG_MASK,
   type TelemetryData,
 } from "@iracedeck/iracing-sdk";
@@ -217,6 +221,7 @@ import { type ILogger, silentLogger } from "@iracedeck/logger";
 
 import type { TranslatorState } from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
+import { carProgressThisTick, type ProgressReadings } from "./car-progress.js";
 import { coerceSettingNumber } from "./setting-number.js";
 import { type PlayerStanding, resolvePlayerStanding, resolveStanding, type StandingMiss } from "./standings.js";
 import { isPitLaneSurface } from "./track-surface.js";
@@ -391,8 +396,8 @@ function unqualified(reason: HeldBackReason): NotQualified {
 
 /**
  * Whether a car is in the pits, judged from `CarIdxTrackSurface` alone —
- * never `CarIdxOnPitRoad`, which real telemetry shows reading true for cars on
- * track and false for cars in their box (see the header of `race-finish.ts`).
+ * never `CarIdxOnPitRoad`, which covers only the road between the pit cones,
+ * not the whole lane (module header).
  * Missing data keeps the car eligible.
  */
 function isCarInPits(telemetry: TelemetryData, carIdx: number): boolean {
@@ -400,12 +405,15 @@ function isCarInPits(telemetry: TelemetryData, carIdx: number): boolean {
 }
 
 /**
- * Whether the player is in the pits: on pit road, in the stall, or on a pit
- * surface — the player's own scalars (the ones `pit-lane.ts` trusts), with the
- * player's `CarIdxTrackSurface` standing in for a missing `PlayerTrackSurface`.
+ * Whether the player is in the pits: on pit road, in the stall
+ * (`isPlayerInPitStall`, the one stall reader, #1742), or on a pit surface —
+ * the player's own scalars (the ones `pit-lane.ts` trusts), with the player's
+ * `CarIdxTrackSurface` standing in for a missing `PlayerTrackSurface`. The
+ * surface term already covers the stall reader's own fallback, so the answer
+ * is the same on every tick as the raw `=== true` read it replaced.
  */
 function isPlayerInPits(telemetry: TelemetryData, playerCarIdx: number): boolean {
-  if (telemetry.OnPitRoad === true || telemetry.PlayerCarInPitStall === true) return true;
+  if (telemetry.OnPitRoad === true || isPlayerInPitStall(telemetry)) return true;
 
   const surface =
     telemetry.PlayerTrackSurface ??
@@ -426,6 +434,10 @@ function isPlayerInPits(telemetry: TelemetryData, playerCarIdx: number): boolean
  * (`resolveStanding`, #950): a miss there is held back with its own reason
  * and both positions it resolved. The windows, the gap and the range are this
  * policy's own.
+ *
+ * The same-lap test reads the tick's line readings (`readings`, the player's
+ * standing resolved from the same ones), the scale the race gap reads (#1742,
+ * decision 7): the two checks decide on one scale.
  */
 function assess(
   telemetry: TelemetryData,
@@ -437,8 +449,9 @@ function assess(
   getRaceGap: OpponentFlagResolvers["getRaceGap"],
   rangeSeconds: number,
   needGap: boolean,
+  readings: ProgressReadings | null,
 ): Assessment {
-  const standing = resolveStanding(telemetry, positions, player, playerCarIdx, carIdx, isMultiClass);
+  const standing = resolveStanding(telemetry, positions, player, playerCarIdx, carIdx, isMultiClass, readings);
   const { carPos, playerPos } = standing;
 
   if (standing.reason !== null) return { reason: standing.reason, carPos, playerPos, gapSeconds: null };
@@ -509,6 +522,7 @@ export const OPPONENT_FLAGS_EVENTS = ["opponentFlag.flagged"] as const satisfies
  * trigger the dropped announce had.
  *
  * @param runUnit - The translator's step runner, so one car's throw costs that car only. Defaults to {@link runUnitsDirectly}, which catches nothing
+ * @param readings - The live line-progress step's readings for THIS telemetry (#1742): the in-world screen and the same-lap test read them. `null` or omitted = none, and both read the plain sum through the same core (`carProgressThisTick`)
  */
 export function diffOpponentFlags(
   state: TranslatorState,
@@ -526,6 +540,7 @@ export function diffOpponentFlags(
   emit: EmitFn<(typeof OPPONENT_FLAGS_EVENTS)[number]>,
   logger: ILogger = silentLogger,
   runUnit: UnitRunner = runUnitsDirectly,
+  readings: ProgressReadings | null = null,
 ): void {
   // Prune the aggregation window every tick; a quiet window ends the episode.
   if (state.opponentFlagRecentEntries.length > 0) {
@@ -618,8 +633,6 @@ export function diffOpponentFlags(
 
   if (isFirstTick || gated) return;
 
-  const lc = telemetry.CarIdxLapCompleted;
-  const dp = telemetry.CarIdxLapDistPct;
   // Read once per announce pass, and only when some car has something
   // pending — a range change applies from the next pass, never retroactively.
   // The player's standing is the same for every car in the pass, so it is
@@ -650,7 +663,13 @@ export function diffOpponentFlags(
     if (pending === 0) return;
 
     const range = (rangeSeconds ??= sanitizeOpponentFlagRangeSeconds(resolvers.getRangeSeconds()));
-    const standing = (player ??= resolvePlayerStanding(telemetry, frozenPositions, playerCarIdx, isMultiClass));
+    const standing = (player ??= resolvePlayerStanding(
+      telemetry,
+      frozenPositions,
+      playerCarIdx,
+      isMultiClass,
+      readings,
+    ));
 
     // Opt-outs are enforced HERE, not only at the audio layer: a disabled
     // subject must never stamp state, consume the aggregation budget, or
@@ -669,10 +688,11 @@ export function diffOpponentFlags(
 
     const enabledPending = pending & enabled;
 
-    // In-world test (the race-finish.ts shape) — blipped/vanished/towed cars
+    // In-world test: a race-progress reading this tick (#1742, the reading
+    // every live reader of progress takes) — blipped/vanished/towed cars
     // never qualify, and neither does a car in the pits. All three are decided
     // before `assess`, so none of them costs a gap lookup.
-    const inWorld = (lc?.[i] ?? -1) >= 0 && (dp?.[i] ?? -1) >= 0;
+    const inWorld = carProgressThisTick(telemetry, i, readings) !== null;
     const assessment: Assessment = playerInPits
       ? unqualified("player-in-pits")
       : !inWorld
@@ -689,6 +709,7 @@ export function diffOpponentFlags(
               resolvers.getRaceGap,
               range,
               enabledPending !== 0,
+              readings,
             );
     // Resolved lazily: only an announce or a first held-back line needs it.
     let carNumber: string | null | undefined;

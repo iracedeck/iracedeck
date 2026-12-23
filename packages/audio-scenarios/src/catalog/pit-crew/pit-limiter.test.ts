@@ -61,7 +61,13 @@ const mockLatestTelemetry = vi.fn((): unknown => null);
 
 // The family's one sim read (#1378), handed to the one build every test below
 // inspects and registers — the stub above, switched per case.
-const PIT_LIMITER = buildPitLimiter({ getLatestTelemetry: () => mockLatestTelemetry() as TelemetryData | null });
+// The translator's pit-stall answer (#1742): `null` (the default) is unknown.
+const mockPlayerInPitStall = vi.fn((): boolean | null => null);
+
+const PIT_LIMITER = buildPitLimiter({
+  getLatestTelemetry: () => mockLatestTelemetry() as TelemetryData | null,
+  getPlayerInPitStall: () => mockPlayerInPitStall(),
+});
 const PIT_LIMITER_CONTRACTS = PIT_LIMITER.contracts;
 
 function limiterContract(id: string): ScenarioContract {
@@ -223,6 +229,7 @@ const BUNDLED_VOICE = "default";
 
 beforeEach(() => {
   mockLatestTelemetry.mockReturnValue(null);
+  mockPlayerInPitStall.mockReturnValue(null);
 });
 
 describe("pit-limiter where: predicates — no-limiter suppression (issue #639)", () => {
@@ -345,18 +352,25 @@ describe("pit-limiter delayed re-checks read the engaged bit, not the toggle val
   // does not either, so a missing warning queued before the car stopped
   // cannot drain at a car sitting in its box.
   it("limiter-missing: bit clear in the pit stall — does NOT fire and its gate refuses", () => {
-    const inStall = { ...DISENGAGED_ON_PIT_ROAD, PlayerCarInPitStall: true };
+    // The fixture carries no `PlayerCarInPitStall`: the stall is the
+    // translator's answer (#1742), so a gate reading the raw field instead
+    // would admit here.
+    expect(DISENGAGED_ON_PIT_ROAD).not.toHaveProperty("PlayerCarInPitStall");
+    mockPlayerInPitStall.mockReturnValue(true);
 
-    expect(firesLive(LIMITER_MISSING, "limiter.missing", inStall)).toBe(false);
-    expect(admits(LIMITER_MISSING, inStall)).toBe(false);
+    expect(firesLive(LIMITER_MISSING, "limiter.missing", DISENGAGED_ON_PIT_ROAD)).toBe(false);
+    expect(admits(LIMITER_MISSING, DISENGAGED_ON_PIT_ROAD)).toBe(false);
   });
 
-  it("limiter-missing: bit clear on pit road outside the pit stall — fires and its gate admits", () => {
-    const outsideStall = { ...DISENGAGED_ON_PIT_ROAD, PlayerCarInPitStall: false };
+  it.each([false, null])(
+    "limiter-missing: bit clear on pit road with the stall answer %s — fires and its gate admits",
+    (answer) => {
+      mockPlayerInPitStall.mockReturnValue(answer);
 
-    expect(firesLive(LIMITER_MISSING, "limiter.missing", outsideStall)).toBe(true);
-    expect(admits(LIMITER_MISSING, outsideStall)).toBe(true);
-  });
+      expect(firesLive(LIMITER_MISSING, "limiter.missing", DISENGAGED_ON_PIT_ROAD)).toBe(true);
+      expect(admits(LIMITER_MISSING, DISENGAGED_ON_PIT_ROAD)).toBe(true);
+    },
+  );
 
   it("the published conditions read the bit too", () => {
     const conds = new Map<string, () => boolean>();

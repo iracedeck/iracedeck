@@ -49,6 +49,7 @@ function run(
     multi: boolean;
     pace: number | null;
     positions: number[];
+    readings: (number | null)[] | null;
   }> = {},
 ): PendingEvent[] {
   const out: PendingEvent[] = [];
@@ -67,6 +68,8 @@ function run(
     opts.positions ?? POSITIONS,
     now,
     (ev) => out.push(ev),
+    undefined,
+    opts.readings ?? null,
   );
 
   return out;
@@ -244,6 +247,99 @@ describe("diffOpponentPit", () => {
     t.CarIdxLapCompleted[3] = -1;
 
     expect(run(state, t, 2000)).toEqual([]);
+  });
+
+  describe("the in-world screen is a race-progress reading this tick (#1742)", () => {
+    /** The 8-car field's plain sums, as the live line-progress step would read them. */
+    const plainReadings = (): (number | null)[] => makeField().CarIdxLapDistPct.map((dp) => 10 + dp);
+
+    function entering(change: (t: MutableField) => void = () => {}): MutableField {
+      const t = makeField();
+
+      t.CarIdxTrackSurface[3] = TrkLoc.AproachingPits; // P3 → "ahead"
+      change(t);
+
+      return t;
+    }
+
+    const AHEAD = {
+      event: "opponentPit.entered",
+      data: { relation: "ahead", carIdx: 3, position: 3, isMultiClass: false },
+    };
+
+    it("a car a hair below the line (-0.00004) has a reading and passes", () => {
+      run(state, makeField(), 1000);
+
+      expect(
+        run(
+          state,
+          entering((t) => {
+            t.CarIdxLapCompleted[3] = 11;
+            t.CarIdxLapDistPct[3] = -0.00004; // 10.99996, 0.6 lap ahead of the player's 10.4
+          }),
+          2000,
+        ),
+      ).toEqual([AHEAD]);
+    });
+
+    it("a car at the out-of-world -1 is screened out", () => {
+      run(state, makeField(), 1000);
+
+      expect(
+        run(
+          state,
+          entering((t) => (t.CarIdxLapDistPct[3] = -1)),
+          2000,
+        ),
+      ).toEqual([]);
+    });
+
+    it("with readings: a car with no reading this tick is skipped, though its arrays look valid", () => {
+      run(state, makeField(), 1000);
+
+      const readings = plainReadings();
+
+      readings[3] = null;
+
+      expect(run(state, entering(), 2000, { readings })).toEqual([]);
+    });
+
+    it("positive control: the same car with its reading announces", () => {
+      run(state, makeField(), 1000);
+
+      expect(run(state, entering(), 2000, { readings: plainReadings() })).toEqual([AHEAD]);
+    });
+
+    it("with readings: the same-lap test reads them, so a car whose counter leads at the line is on the player's lap", () => {
+      // The player at 10.4. Car 3 is at 10.9999 by its line reading, on the
+      // tick its counter stepped to 11 before its fraction wrapped, so its
+      // arrays sum to 11.9999, more than a lap from the player.
+      const atTheLine = (t: MutableField): void => {
+        t.CarIdxLapCompleted[3] = 11;
+        t.CarIdxLapDistPct[3] = 0.9999; // plain 11.9999, 1.6 laps from the player
+      };
+      const readings = plainReadings();
+
+      readings[3] = 10.9999;
+
+      run(state, makeField(), 1000);
+      expect(run(state, entering(atTheLine), 2000, { readings })).toEqual([AHEAD]);
+    });
+
+    it("positive control: on the plain sum the same car is a lap away and stays silent", () => {
+      run(state, makeField(), 1000);
+
+      expect(
+        run(
+          state,
+          entering((t) => {
+            t.CarIdxLapCompleted[3] = 11;
+            t.CarIdxLapDistPct[3] = 0.9999;
+          }),
+          2000,
+        ),
+      ).toEqual([]);
+    });
   });
 
   it("suppresses non-leader classification when the player's lap progress is missing", () => {

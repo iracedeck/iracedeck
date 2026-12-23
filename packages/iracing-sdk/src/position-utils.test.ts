@@ -108,6 +108,18 @@ describe("calculateRacePositions", () => {
     expect(result[2]).toBe(2);
   });
 
+  it("counts a car a hair below zero as at the line, and one at -1 as nowhere (#1742)", () => {
+    // Car 1 reads -0.00004 the tick after crossing into lap 7: its score is
+    // 6.99996, just short of car 0 at 7.00001 and ahead of car 2 at 6.9.
+    // Car 3 at the -1 sentinel is out of the order.
+    const telemetry = makeTelemetry({
+      CarIdxLapCompleted: [7, 7, 6, 7],
+      CarIdxLapDistPct: [0.00001, -0.00004, 0.9, -1],
+    });
+
+    expect(calculateRacePositions(telemetry)).toEqual([1, 2, 3, 0]);
+  });
+
   it("should handle grid scenario (all lap 0)", () => {
     const telemetry = makeTelemetry({
       CarIdxLapCompleted: [0, 0, 0],

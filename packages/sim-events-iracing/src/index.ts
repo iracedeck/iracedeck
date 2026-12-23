@@ -50,6 +50,7 @@ export {
   initializeSimEventsIracing,
   isDamageRepairNeeded,
   getPlayerInPitLane,
+  getPlayerInPitStall,
   isPlayerFinalLapStarted,
   isPitActionsAllowed,
   isPlayerOnTrack,

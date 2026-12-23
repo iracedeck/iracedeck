@@ -34,6 +34,7 @@ import type { ILogger } from "@iracedeck/logger";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { plainCarProgress } from "./diff/car-progress.js";
 import {
   CATCH_UP_DWELL_MS,
   CATCH_UP_PIT_EXIT_GRACE_MS,
@@ -44,9 +45,9 @@ import {
 import { DAMAGE_DEBOUNCE_MS } from "./diff/damage.js";
 import { YELLOW_CLEARED_HOLD_MS } from "./diff/flags.js";
 import { INCIDENT_BURST_QUIET_MS } from "./diff/incidents.js";
+import { stepLiveProgress, stepReplayProgress } from "./diff/line-progress.js";
 import { OVERTAKE_HOLD_MS } from "./diff/overtakes.js";
 import { updatePositionTracking } from "./diff/race-finish.js";
-import { stepReplayProgress } from "./diff/replay-progress.js";
 import { calculateCanonicalRacePositions, type CanonicalRaceOrder } from "./race-order.js";
 import type { TranslatorState } from "./state.js";
 import {
@@ -65,6 +66,7 @@ import {
   getLiveRacePositions,
   getPaceLineup,
   getPlayerInPitLane,
+  getPlayerInPitStall,
   getQualifyingInvalidationSnapshot,
   getRaceFinishResult,
   getRaceStartConditions,
@@ -96,13 +98,19 @@ vi.mock("./diff/race-finish.js", async (importOriginal) => {
 
   return { ...actual, updatePositionTracking: vi.fn(actual.updatePositionTracking) };
 });
-// Pass-through spy for the replay order (#1682): one test makes the replay
-// step throw on one tick.
-vi.mock("./diff/replay-progress.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./diff/replay-progress.js")>();
+// Pass-through spies for the line-progress steps: one test makes the replay
+// step throw on one tick (#1682); the live step's tests (#1742) make it throw,
+// or hand out the plain sums, which is what the readers read before #1742.
+vi.mock("./diff/line-progress.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./diff/line-progress.js")>();
 
-  return { ...actual, stepReplayProgress: vi.fn(actual.stepReplayProgress) };
+  return {
+    ...actual,
+    stepReplayProgress: vi.fn(actual.stepReplayProgress),
+    stepLiveProgress: vi.fn(actual.stepLiveProgress),
+  };
 });
+const actualLineProgress = await vi.importActual<typeof import("./diff/line-progress.js")>("./diff/line-progress.js");
 
 /** A logger whose scopes are itself, so a step writing through a scope (the traffic detectors') has one to write to. */
 function createMockLogger(): ILogger {
@@ -1014,6 +1022,126 @@ describe("sim-events-iracing translator", () => {
     });
   });
 
+  describe("the live line-progress step (issue #1742)", () => {
+    const RACE: Record<string, unknown> = {
+      WeekendInfo: { TrackID: 42, SimMode: "full" },
+      SessionInfo: { Sessions: [{ SessionNum: 0, SessionType: "Race" }] },
+      DriverInfo: { DriverCarIdx: 1, Drivers: [{ CarIdx: 0 }, { CarIdx: 1 }, { CarIdx: 2 }] },
+    };
+
+    /**
+     * A live racing tick: car 0 at `[lapCompleted, lapDistPct]`, car 1 (the
+     * player) ahead of it at 7.3 laps, car 2 behind at 6.5 — so car 0 is P2
+     * unless its sum reads a lap ahead.
+     */
+    function liveTick(
+      sessionTime: number,
+      car0: readonly [number, number],
+      overrides: Partial<TelemetryData> = {},
+    ): TelemetryData {
+      return telemetry({
+        SessionTime: sessionTime,
+        SessionState: SessionState.Racing,
+        SessionFlags: Flags.Green,
+        CarIdxLapCompleted: [car0[0], 7, 6],
+        CarIdxLapDistPct: [car0[1], 0.3, 0.5],
+        CarIdxTrackSurface: [TrkLoc.OnTrack, TrkLoc.OnTrack, TrkLoc.OnTrack],
+        ...overrides,
+      });
+    }
+
+    /**
+     * Car 0 running up to the line, 0.1 s a tick: enough continuing readings
+     * to confirm its memory, each a step the traces keep (`GAP_TRACE_MIN_STEP`).
+     */
+    const APPROACH: readonly (readonly [number, number])[] = [
+      [6, 0.985],
+      [6, 0.988],
+      [6, 0.991],
+      [6, 0.994],
+    ];
+
+    function start(onStepError: "rethrow" | "report") {
+      vi.useFakeTimers();
+      const controller = createMockController();
+      controller.__setSessionInfo(RACE);
+      initializeSimEventsIracing(getEventBus(), controller, createMockLogger(), { onStepError });
+
+      let time = 1000;
+      const tick = (car0: readonly [number, number], overrides: Partial<TelemetryData> = {}): number => {
+        time += 0.1;
+        vi.advanceTimersByTime(100);
+        controller.__tick(liveTick(time, car0, overrides));
+
+        return time;
+      };
+
+      return { tick };
+    }
+
+    function translatorState(): TranslatorState {
+      const snapshot = readSimState();
+
+      if (!snapshot.initialized) throw new Error("translator not initialized");
+
+      return snapshot.raw.state;
+    }
+
+    it("corrects a crossing on the first traced tick after one the trace gate refused: its memory ran through that tick", () => {
+      const { tick } = start("rethrow");
+
+      for (const car0 of APPROACH) tick(car0);
+
+      // The player not racing (`LapCompleted < 0`) refuses the trace step; the
+      // live step reads the tick all the same.
+      tick([6, 0.997], { LapCompleted: -1 });
+      expect(translatorState().carProgress.lastTracedSessionTime).toBeNull();
+      expect(translatorState().carProgress.traces[0]).toHaveLength(APPROACH.length);
+
+      // Car 0's counter steps a tick before its fraction wraps: 7.9995 summed,
+      // which would reset its trace and freeze it.
+      const time = tick([7, 0.9995]);
+      const trace = translatorState().carProgress.traces[0]!;
+
+      expect(trace).toHaveLength(APPROACH.length + 1);
+      expect(trace.at(-1)!.progress).toBeCloseTo(6.9995, 10);
+      expect(trace.at(-1)!.time).toBe(time);
+      expect(translatorState().positionFrozen.has(0)).toBe(false);
+      expect(getLiveRacePositions()).toEqual([2, 1, 3]);
+    });
+
+    it("hands out no readings on a tick it threw on: the order and the readers read the plain sum, the trace step appends nothing", () => {
+      const { tick } = start("report");
+
+      for (const car0 of APPROACH) tick(car0);
+
+      expect(getLiveRacePositions()).toEqual([2, 1, 3]);
+
+      vi.mocked(stepLiveProgress).mockImplementationOnce(() => {
+        throw new Error("live step failed");
+      });
+      vi.mocked(calculateCanonicalRacePositions).mockClear();
+      // The counter leading the fraction, with no reading to correct it.
+      tick([7, 0.997]);
+
+      // No pairing: the order was handed no readings. The freeze read the
+      // plain 7.997, a jump of a lap, and holds car 0 at its last score; the
+      // trace step appended nothing.
+      expect(vi.mocked(calculateCanonicalRacePositions).mock.calls[0]![4]).toBeNull();
+      expect(translatorState().positionFrozen.has(0)).toBe(true);
+      expect(translatorState().carProgress.lastTracedSessionTime).toBeNull();
+      expect(translatorState().carProgress.traces[0]).toHaveLength(APPROACH.length);
+
+      // The memory the throw left alone reads the next tick, and the trace
+      // step appends it with no previous tick to bridge from.
+      const time = tick([7, 0.0001]);
+
+      expect(translatorState().carProgress.lastTracedSessionTime).toBe(time);
+      expect(translatorState().carProgress.traces[0]).toHaveLength(APPROACH.length + 1);
+      expect(translatorState().carProgress.traces[0]!.at(-1)!.progress).toBeCloseTo(7.0001, 10);
+    });
+  });
+
   describe("pre-green grid order (issue #974)", () => {
     /** A race session whose grid puts car2 on pole, then car1, then the player (car0). */
     function raceSessionWithGrid(): Record<string, unknown> {
@@ -1763,6 +1891,36 @@ describe("sim-events-iracing translator", () => {
 
       controller.__tick(telemetry({ PlayerTrackSurface: TrkLoc.NotInWorld }));
       expect(getPlayerInPitLane()).toBe(false);
+    });
+  });
+
+  describe("getPlayerInPitStall (issue #1742)", () => {
+    it("is null with no translator, before the first tick and after a disconnect", () => {
+      expect(getPlayerInPitStall()).toBeNull();
+
+      const controller = createMockController();
+      initializeSimEventsIracing(getEventBus(), controller, createMockLogger(), { onStepError: "rethrow" });
+      expect(getPlayerInPitStall()).toBeNull();
+
+      controller.__tick(telemetry({ PlayerCarInPitStall: true }));
+      expect(getPlayerInPitStall()).toBe(true);
+
+      controller.__tick(null, false);
+      expect(getPlayerInPitStall()).toBeNull();
+    });
+
+    it("answers isPlayerInPitStall over the latest tick: the flag when sent, else the surface", () => {
+      const controller = createMockController();
+      initializeSimEventsIracing(getEventBus(), controller, createMockLogger(), { onStepError: "rethrow" });
+
+      controller.__tick(telemetry({ PlayerCarInPitStall: false, PlayerTrackSurface: TrkLoc.InPitStall }));
+      expect(getPlayerInPitStall(), "the flag sent false wins over the lagging surface").toBe(false);
+
+      controller.__tick(telemetry({ PlayerCarInPitStall: undefined, PlayerTrackSurface: TrkLoc.InPitStall }));
+      expect(getPlayerInPitStall(), "no flag: the stall surface").toBe(true);
+
+      controller.__tick(telemetry({ PlayerCarInPitStall: undefined, PlayerTrackSurface: TrkLoc.AproachingPits }));
+      expect(getPlayerInPitStall(), "no flag, any other surface").toBe(false);
     });
   });
 
@@ -3679,6 +3837,83 @@ describe("sim-events-iracing translator", () => {
         // started: no place was gained.
         expect(getLivePosition()).toMatchObject({ position: 1, classPosition: 1 });
         expect(completed).toEqual([]);
+      });
+    });
+
+    describe("a pass at the line (issue #1742)", () => {
+      const TICK_MS = 250;
+
+      /** A single-class race of three cars; the player is car 0. */
+      const SINGLE_CLASS: Record<string, unknown> = {
+        SessionInfo: { Sessions: [{ SessionNum: 0, SessionType: "Race" }] },
+        DriverInfo: { DriverCarIdx: 0, Drivers: [0, 1, 2].map((CarIdx) => ({ CarIdx, CarClassID: 10 })) },
+      };
+
+      /**
+       * The ticks of a pass at the line, `n` from -6: the player (car 0) gains
+       * 0.003 lap a tick on car 1, 0.002, and passes it on tick 5, as car 1
+       * crosses the line; car 2 leads. On tick 4 car 1's counter steps before
+       * its fraction wraps: 7.9985 summed.
+       */
+      function passTick(n: number): TelemetryData {
+        const progress = [6.986 + 0.003 * n, 6.9905 + 0.002 * n, 7.5 + 0.003 * n];
+        const lapCompleted = progress.map((p) => Math.floor(p));
+
+        if (n === 4) lapCompleted[1] = 7;
+
+        return telemetry({
+          SessionTime: 1000 + n * (TICK_MS / 1000),
+          SessionState: SessionState.Racing,
+          SessionFlags: Flags.Green,
+          CarIdxLapCompleted: lapCompleted,
+          CarIdxLapDistPct: progress.map((p) => p - Math.floor(p)),
+          CarIdxTrackSurface: [TrkLoc.OnTrack, TrkLoc.OnTrack, TrkLoc.OnTrack],
+          CarIdxClass: [10, 10, 10],
+        });
+      }
+
+      /** Run the pass and the hold after it; every `overtake.completed` payload, in order. */
+      function runPass(): unknown[] {
+        vi.useFakeTimers();
+        vi.setSystemTime(1_000_000);
+
+        const controller = createMockController();
+        const bus = getEventBus();
+        const completed: unknown[] = [];
+
+        controller.__setSessionInfo(SINGLE_CLASS);
+        initializeSimEventsIracing(bus, controller, createMockLogger(), { onStepError: "rethrow" });
+        bus.subscribe("overtake.completed", (ev) => completed.push(ev.data));
+
+        for (let n = -6; n <= 5 + OVERTAKE_HOLD_MS / TICK_MS + 2; n++) {
+          controller.__tick(passTick(n));
+          vi.advanceTimersByTime(TICK_MS);
+        }
+
+        return completed;
+      }
+
+      it("publishes the pass as a pass, not fromRetirement, when the passed car's counter leads its fraction at the line", () => {
+        const completed = runPass();
+
+        expect(completed).toHaveLength(1);
+        expect(completed[0]).toMatchObject({ position: 2, previousPosition: 3 });
+        expect(completed[0]).not.toHaveProperty("fromRetirement");
+      });
+
+      it("positive control: on the plain sums, as the readers read before #1742, the disagreement freezes car 1 and the pass is fromRetirement", () => {
+        vi.mocked(stepLiveProgress).mockImplementation((_slice, telemetry) =>
+          (telemetry.CarIdxLapCompleted ?? []).map((_, carIdx) => plainCarProgress(telemetry, carIdx)),
+        );
+
+        try {
+          const completed = runPass();
+
+          expect(completed).toHaveLength(1);
+          expect(completed[0]).toMatchObject({ position: 2, previousPosition: 3, fromRetirement: true });
+        } finally {
+          vi.mocked(stepLiveProgress).mockImplementation(actualLineProgress.stepLiveProgress);
+        }
       });
     });
   });

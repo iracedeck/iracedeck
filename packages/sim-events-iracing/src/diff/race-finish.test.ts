@@ -10,10 +10,16 @@
  * A permanently departed car (disconnect / finish into the garage / retire in
  * the box) stays frozen and is passed naturally.
  */
-import { calculateRacePositions, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { calculateRacePositions, rankRaceScores, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { describe, expect, it } from "vitest";
 
-import { createInitialState } from "../state.js";
+import { createInitialState, type TranslatorState } from "../state.js";
+import {
+  type CarProgressMemory,
+  LIVE_CAR_PROGRESS_POLICY,
+  readCarLineProgress,
+  withinCorrectionSpan,
+} from "./car-progress.js";
 import {
   calculateFrozenRacePositions,
   heldBeforeLeavingWorld,
@@ -417,5 +423,320 @@ describe("heldBeforeLeavingWorld (issue #943)", () => {
 
     expect(heldBeforeLeavingWorld(state, 1)).toBe(false);
     expect(heldBeforeLeavingWorld(state, 7)).toBe(false);
+  });
+});
+
+/**
+ * The freeze and the ranking on the line reading (issue #1742, decision 4).
+ *
+ * The readings come from the one per-car core (`readCarLineProgress`) under
+ * the live policy, with a memory per car and a 60 Hz `SessionTime`, as the
+ * live line-progress step reads them; a car with no reading drops its memory.
+ */
+describe("the line reading (#1742)", () => {
+  type Tick = { lapCompleted: number[]; lapDistPct: number[]; trackSurface?: number[] };
+
+  const NO_MEMORY: CarProgressMemory = { progress: undefined, confirmed: false, run: 0 };
+
+  /** A live line-progress reader: hand it each tick's telemetry in order, it returns that tick's readings. */
+  function lineReader(): (telemetry: TelemetryData) => (number | null)[] {
+    const memory: CarProgressMemory[] = [];
+    let sessionTime = 100;
+    let lastRead: number | null = null;
+
+    return (telemetry) => {
+      sessionTime += 1 / 60;
+
+      const tick = { inSpan: withinCorrectionSpan(lastRead, sessionTime, "forward"), distinctSessionTime: true };
+      const lc = telemetry.CarIdxLapCompleted as number[];
+      const dp = telemetry.CarIdxLapDistPct as number[];
+      const ts = telemetry.CarIdxTrackSurface as number[];
+
+      lastRead = sessionTime;
+
+      return lc.map((_, i) => {
+        const reading = readCarLineProgress(
+          lc[i],
+          dp[i],
+          memory[i] ?? NO_MEMORY,
+          tick,
+          LIVE_CAR_PROGRESS_POLICY,
+          ts[i],
+        );
+
+        memory[i] = reading === null ? NO_MEMORY : reading;
+
+        return reading === null || reading.beforeFirstCrossing ? null : reading.progress;
+      });
+    };
+  }
+
+  function toTel(tick: Tick): TelemetryData {
+    return mkTel(tick.lapDistPct, { lapCompleted: tick.lapCompleted, trackSurface: tick.trackSurface });
+  }
+
+  type Step = { readings: (number | null)[] | null; frozen: number[]; released: number[]; order: number[] };
+
+  /** Drive ticks through the freeze and the ranking, with the line readings or (`withReadings: false`) without. */
+  function drive(ticks: Tick[], withReadings: boolean, state: TranslatorState = createInitialState()): Step[] {
+    const read = lineReader();
+
+    return ticks.map((tick) => {
+      const tel = toTel(tick);
+      // Read on every tick either way, so the memory is the same in both runs.
+      const lineReadings = read(tel);
+      const readings = withReadings ? lineReadings : null;
+
+      updatePositionTracking(state, tel, readings);
+
+      return {
+        readings: lineReadings,
+        frozen: [...state.positionFrozen].sort(),
+        released: [...state.positionJustReleased].sort(),
+        order: calculateFrozenRacePositions(state, tel, readings),
+      };
+    });
+  }
+
+  /**
+   * Car 0 drives up to the line clear of the guard band (so its line memory
+   * is confirmed), then crosses on the four ticks given. Car 1 runs behind it
+   * at lap 6 + 0.90, car 2 ahead at lap 7 + 0.30, both creeping on.
+   */
+  function crossing(car0: Array<[number, number]>): Tick[] {
+    const leadIn: Array<[number, number]> = [
+      [6, 0.94],
+      [6, 0.949],
+      [6, 0.96],
+      [6, 0.99],
+    ];
+
+    return [...leadIn, ...car0].map(([lc, dp], t) => ({
+      lapCompleted: [lc, 6, 7],
+      lapDistPct: [dp, 0.9 + t * 0.0002, 0.3 + t * 0.0002],
+    }));
+  }
+
+  const LEAD_IN = 4;
+
+  describe.each([
+    {
+      name: "the counter leads: 6.9999 -> 7.9999 -> 7.0001 -> 7.0003",
+      car0: [
+        [6, 0.9999],
+        [7, 0.9999],
+        [7, 0.0001],
+        [7, 0.0003],
+      ] as Array<[number, number]>,
+      corrected: [6.9999, 6.9999, 7.0001, 7.0003],
+    },
+    {
+      name: "the counter lags: 6.9999 -> 6.0001 -> 7.0002 -> 7.0004",
+      car0: [
+        [6, 0.9999],
+        [6, 0.0001],
+        [7, 0.0002],
+        [7, 0.0004],
+      ] as Array<[number, number]>,
+      corrected: [6.9999, 7.0001, 7.0002, 7.0004],
+    },
+  ])("a crossing on which the arrays disagree for a tick — $name", ({ car0, corrected }) => {
+    it("is read by the line core as a continuous step", () => {
+      const readings = drive(crossing(car0), true)
+        .slice(LEAD_IN)
+        .map((step) => step.readings?.[0]);
+
+      readings.forEach((reading, t) => expect(reading).toBeCloseTo(corrected[t], 6));
+    });
+
+    it("through the readings: no freeze, nothing released, the ranking unchanged on every tick", () => {
+      for (const step of drive(crossing(car0), true)) {
+        expect(step.frozen).toEqual([]);
+        expect(step.released).toEqual([]);
+        // Car 2 leads, car 0 second, car 1 third.
+        expect(step.order).toEqual([2, 3, 1]);
+      }
+    });
+
+    it("positive control: on plain sums the car freezes for two ticks and is released into positionJustReleased", () => {
+      const steps = drive(crossing(car0), false).slice(LEAD_IN);
+
+      expect(steps.map((step) => step.frozen)).toEqual([[], [0], [0], []]);
+      expect(steps.map((step) => step.released)).toEqual([[], [], [], [0]]);
+    });
+  });
+
+  /** Car 0 alone, read clear of the line first so its memory is confirmed. */
+  function alone(car0: Array<[number, number, number?]>): Tick[] {
+    return car0.map(([lc, dp, ts]) => ({
+      lapCompleted: [lc],
+      lapDistPct: [dp],
+      trackSurface: [ts ?? TrkLoc.OnTrack],
+    }));
+  }
+
+  describe("what the freeze still catches through the readings", () => {
+    it("a tow through NotInWorld", () => {
+      const steps = drive(
+        alone([
+          [5, 0.49],
+          [5, 0.5],
+          [-1, -1, TrkLoc.NotInWorld],
+          [5, 0.05, TrkLoc.InPitStall],
+          [5, 0.06, TrkLoc.InPitStall],
+        ]),
+        true,
+      );
+
+      expect(steps[2].readings).toEqual([null]);
+      expect(steps[3].readings?.[0]).toBeCloseTo(5.05, 6);
+      expect(steps.slice(2).map((step) => step.frozen)).toEqual([[0], [0], [0]]);
+      expect(steps.flatMap((step) => step.released)).toEqual([]);
+    });
+
+    it("a reset to the stall, without leaving the world", () => {
+      const state = createInitialState();
+      const steps = drive(
+        alone([
+          [5, 0.49],
+          [5, 0.5],
+          [5, 0.05, TrkLoc.InPitStall],
+        ]),
+        true,
+        state,
+      );
+
+      expect(steps[2].readings?.[0]).toBeCloseTo(5.05, 6);
+      expect(steps[2].frozen).toEqual([0]);
+      expect(state.positionLastKnownScores[0]).toBeCloseTo(5.5, 6);
+    });
+
+    it("a hop across the line with the counter unchanged (5.98 -> 5.02)", () => {
+      const state = createInitialState();
+      const steps = drive(
+        alone([
+          [5, 0.94],
+          [5, 0.949],
+          [5, 0.97],
+          [5, 0.98],
+          [5, 0.02],
+        ]),
+        true,
+        state,
+      );
+
+      // Not one tick's travel from 5.98, so the core leaves the plain sum.
+      expect(steps[4].readings?.[0]).toBeCloseTo(5.02, 6);
+      expect(steps[4].frozen).toEqual([0]);
+      expect(state.positionLastKnownScores[0]).toBeCloseTo(5.98, 6);
+    });
+
+    it("accepted edge (decision 4): a tow from within 0.01 lap before the line to a box within 0.01 lap after it, never leaving the world, reads as a crossing", () => {
+      const state = createInitialState();
+      const steps = drive(
+        alone([
+          [5, 0.94],
+          [5, 0.949],
+          [5, 0.96],
+          [5, 0.98],
+          [5, 0.995],
+          [5, 0.004, TrkLoc.InPitStall],
+        ]),
+        true,
+        state,
+      );
+
+      // The counter did not step, but the core reads the pair as a crossing a lap on.
+      expect(steps[5].readings?.[0]).toBeCloseTo(6.004, 6);
+      expect(steps[5].frozen).toEqual([]);
+      expect(state.positionLastKnownScores[0]).toBeCloseTo(6.004, 6);
+    });
+  });
+
+  describe("a surface reading NotInWorld while the arrays look valid", () => {
+    // Car 0 is seen at 5.5, car 1 at 5.7. Then car 0's surface reads
+    // NotInWorld while its arrays, and so its reading, say 5.9.
+    const seen = mkTel([0.5, 0.7]);
+    const stale = mkTel([0.9, 0.71], { trackSurface: [TrkLoc.NotInWorld, TrkLoc.OnTrack] });
+    const staleReadings = [5.9, 5.71];
+
+    it("is held at its anchor by updatePositionTracking", () => {
+      const state = createInitialState();
+
+      updatePositionTracking(state, seen, [5.5, 5.7]);
+      updatePositionTracking(state, stale, staleReadings);
+
+      expect(state.positionFrozen.has(0)).toBe(true);
+      expect(state.positionLastKnownScores[0]).toBeCloseTo(5.5, 6);
+      // The gap is measured from where the car vanished, not from the stale reading.
+      expect(state.positionPrevScore[0]).toBeCloseTo(5.5, 6);
+    });
+
+    it("is ranked at its anchor by calculateFrozenRacePositions, not at its stale reading", () => {
+      const state = createInitialState();
+
+      updatePositionTracking(state, seen, [5.5, 5.7]);
+      updatePositionTracking(state, stale, staleReadings);
+
+      // At its stale 5.9 it would lead; at its anchor 5.5 it is behind car 1.
+      expect(calculateFrozenRacePositions(state, stale, staleReadings)).toEqual([2, 1]);
+    });
+
+    it("a never-seen car is omitted from the ranking, not ranked on its reading", () => {
+      const state = createInitialState();
+
+      updatePositionTracking(state, mkTel([0.7, 0.71]), [null, 5.71]);
+      updatePositionTracking(state, stale, staleReadings);
+
+      expect(state.positionLastKnownScores[0]).toBeUndefined();
+      expect(calculateFrozenRacePositions(state, stale, staleReadings)).toEqual([0, 1]);
+    });
+  });
+
+  describe("the fast path (no anchors yet)", () => {
+    // The plain sums put car 0 ahead (7.9999 against 7.5); its reading puts it behind.
+    const tel = mkTel([0.9999, 0.5], { lapCompleted: [7, 7] });
+
+    it("ranks the readings", () => {
+      const readings = [6.9999, 7.5];
+
+      expect(calculateFrozenRacePositions(createInitialState(), tel, readings)).toEqual(rankRaceScores(readings));
+      expect(calculateFrozenRacePositions(createInitialState(), tel, readings)).toEqual([2, 1]);
+    });
+
+    it("with no readings ranks calculateRacePositions", () => {
+      expect(calculateFrozenRacePositions(createInitialState(), tel)).toEqual(calculateRacePositions(tel));
+      expect(calculateFrozenRacePositions(createInitialState(), tel, null)).toEqual([1, 2]);
+    });
+  });
+
+  describe("without readings: the plain sum through the one core", () => {
+    it("takes a fraction a hair below zero as the line, so the car is neither frozen nor released", () => {
+      const state = createInitialState();
+      const ticks: TelemetryData[] = [
+        mkTel([0.9998], { lapCompleted: [6] }),
+        mkTel([-0.00004], { lapCompleted: [7] }),
+        mkTel([0.0002], { lapCompleted: [7] }),
+      ];
+
+      for (const tel of ticks) {
+        updatePositionTracking(state, tel);
+
+        expect(state.positionFrozen.size).toBe(0);
+        expect(state.positionJustReleased.size).toBe(0);
+        expect(calculateFrozenRacePositions(state, tel)).toEqual([1]);
+      }
+
+      expect(state.positionLastKnownScores[0]).toBeCloseTo(7.0002, 6);
+    });
+
+    it("a fraction of -1 is no reading: the car is held at its anchor", () => {
+      const state = createInitialState();
+
+      updatePositionTracking(state, mkTel([0.5], { lapCompleted: [6] }));
+      updatePositionTracking(state, mkTel([-1], { lapCompleted: [6] }));
+
+      expect(state.positionFrozen.has(0)).toBe(true);
+    });
   });
 });

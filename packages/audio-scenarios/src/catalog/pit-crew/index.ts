@@ -1156,6 +1156,12 @@ export type PitCrewDeps = {
   // answer before its first tick or with no translator, which the check
   // reads as not in the pit lane, as it read missing telemetry before.
   getPlayerInPitLane?: () => boolean | null;
+  // Whether the player's car is in its pit stall on the latest tick (#1742):
+  // the translator's one reading of `PlayerCarInPitStall`, which the pit
+  // limiter's missing-limiter speak gate asks in place of the raw telemetry
+  // field. Default `() => null`, the translator's own answer before its first
+  // tick or with no translator, which the gate reads as not in the stall.
+  getPlayerInPitStall?: () => boolean | null;
   // The sector comparison (#1572): the track's sector count and, for the
   // player and the class leader, the car ahead and the car behind, each car's
   // recorded laps with their sector times, its number and its live gap.
@@ -1224,6 +1230,7 @@ const DEFAULT_DEPS: Readonly<ResolvedPitCrewDeps> = {
   getDamageRepairNeeded: () => null,
   getPlayerFinalLapStarted: () => null,
   getPlayerInPitLane: () => null,
+  getPlayerInPitStall: () => null,
   getSectorComparison: () => null,
   getTrafficRejoinAvailable: () => false,
 };

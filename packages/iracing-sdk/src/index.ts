@@ -219,6 +219,7 @@ export {
   isLiveOnTrack,
   isPenaltyFlagActive,
   isPitLimiterEngaged,
+  isPlayerInPitStall,
   isPostRace,
   isPreGreen,
   isReplayExitUnsettled,

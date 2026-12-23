@@ -50,10 +50,10 @@ describe("buildPitCrewDeps", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("builds all 37 dependencies, so none falls back to DEFAULT_DEPS", () => {
+  it("builds all 38 dependencies, so none falls back to DEFAULT_DEPS", () => {
     const built = buildPitCrewDeps(fakeDeps(), noCaches);
 
-    expect(Object.keys(built)).toHaveLength(37);
+    expect(Object.keys(built)).toHaveLength(38);
 
     for (const [key, value] of Object.entries(built)) expect(value, key).toBeDefined();
   });
@@ -206,6 +206,19 @@ describe("buildPitCrewDeps", () => {
 
     vi.mocked(sim.isPlayerInPitLane).mockReturnValue(null);
     expect(built.getPlayerInPitLane()).toBeNull();
+  });
+
+  it("routes the player's pit-stall read to its SimRuntime member, read live (#1742)", () => {
+    const sim = fakeSim({ isPlayerInPitStall: vi.fn((): boolean | null => false) });
+    const built = buildPitCrewDeps(fakeDeps({ sim }), noCaches);
+
+    expect(built.getPlayerInPitStall()).toBe(false);
+
+    vi.mocked(sim.isPlayerInPitStall).mockReturnValue(true);
+    expect(built.getPlayerInPitStall(), "read on every call, not captured").toBe(true);
+
+    vi.mocked(sim.isPlayerInPitStall).mockReturnValue(null);
+    expect(built.getPlayerInPitStall()).toBeNull();
   });
 
   it("hands the catalog the no-translator values for the four reads when the sim answers them", () => {

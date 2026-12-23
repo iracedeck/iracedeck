@@ -45,6 +45,7 @@ import {
   extractSectorStarts,
   getCarNumberFromSessionInfo,
   IRSDK_UNLIMITED_LAPS,
+  isPlayerInPitStall,
   isPostRace,
   isPreGreen,
   isReplayOnlySession,
@@ -75,7 +76,7 @@ import {
 } from "@iracedeck/track-data";
 
 import { stepCarPitPlaces } from "./diff/car-pit-place.js";
-import { confirmedLastProgress, readCarProgress, stepCarProgress, withinCorrectionSpan } from "./diff/car-progress.js";
+import { carProgressThisTick, type ProgressReadings, stepCarProgress } from "./diff/car-progress.js";
 import { type CautionGapMeasurement, measureCautionGap } from "./diff/caution-gap.js";
 import { CATCH_UP_CLEAR_MULTIPLE, type CatchUpBlock, diffCaution, resolveCatchUpBlocks } from "./diff/caution.js";
 import { CORNER_CALLOUT_DEFAULT_LEAD_SECONDS, diffCornerName } from "./diff/corner-name.js";
@@ -105,6 +106,12 @@ import { diffLeaderWhite } from "./diff/leader-white.js";
 import { diffLifecycle } from "./diff/lifecycle.js";
 import { diffLimiterToggle } from "./diff/limiter-toggle.js";
 import { diffLimiter } from "./diff/limiter.js";
+import {
+  type LineProgressReadings,
+  type LineProgressSource,
+  stepLiveProgress,
+  stepReplayProgress,
+} from "./diff/line-progress.js";
 import { orderMarkerCalls } from "./diff/marker-call-order.js";
 import {
   diffOpponentFlags,
@@ -130,7 +137,6 @@ import { diffPitStopPosition, keepPitStopPositionAcrossReplay } from "./diff/pit
 import { diffPitsOpen } from "./diff/pits-open.js";
 import { heldBeforeLeavingWorld, updatePositionTracking } from "./diff/race-finish.js";
 import { diffRadar, resolveRadarState } from "./diff/radar.js";
-import { stepReplayProgress } from "./diff/replay-progress.js";
 import { diffRollingStart } from "./diff/rolling-start.js";
 import { diffSectorStart } from "./diff/sector-start.js";
 import { diffSectorTimes } from "./diff/sector-times.js";
@@ -226,7 +232,7 @@ const SUBSCRIPTION_ID = "__sim-events-iracing__";
  * one step's first error. `tick-steps.source.test.ts` counts the ids in both
  * `handleTick`s and fails until this number matches; a new step changes it.
  */
-export const TRANSLATOR_REPORTER_MAX_KEYS = 72 * TICK_STEP_KEYS_PER_ID;
+export const TRANSLATOR_REPORTER_MAX_KEYS = 73 * TICK_STEP_KEYS_PER_ID;
 
 /** The step name every {@link onTranslatorTick} listener is called under: one id, `translator:onTranslatorTick`. */
 const TICK_LISTENER_STEP = "onTranslatorTick";
@@ -275,8 +281,9 @@ type TranslatorInstance = {
    * write. The order's in-place inputs have two writers, and each leaves the
    * memo right: `positionLastKnownScores` and `positionFrozen` are written
    * only by `updatePositionTracking`, before the order step writes this memo;
-   * {@link replayReadings} is written only by the replay guard's
-   * `stepReplayProgress` step (issue #1682), which sets the memo to `null`
+   * {@link progressReadings} is written only by the two line-progress steps,
+   * the replay guard's `stepReplayProgress` (issue #1682) and the live batch's
+   * `stepLiveProgress` (issue #1742), each of which sets the memo to `null`
    * right after it. Any other writer of the order's inputs must set the memo
    * to `null` too.
    *
@@ -292,18 +299,22 @@ type TranslatorInstance = {
     source: CanonicalOrderSource;
   } | null;
   /**
-   * The replay step's per-car progress (issue #1682,
-   * `diff/replay-progress.ts`) paired with the telemetry object it was read
-   * from: the canonical order's source on a replay frame. The order uses it
-   * only for that very telemetry (`replayProgressFor`), so a live tick never
-   * sees a replay reading. Kept here rather than in `TranslatorState` so no
-   * telemetry object lands in the state a Telemetry Snapshot dumps. Cleared
-   * before the step runs and written only once it has returned, so a tick it
-   * threw on has none; also cleared on the replay exit and a disconnect.
+   * The last line-progress step's per-car readings (issues #1682, #1742,
+   * `diff/line-progress.ts`), paired with the telemetry object they were read
+   * from and the step that read them: the live step's on a live tick, the
+   * replay step's on a tick the replay guard swallowed. Every reader takes
+   * them only for that very telemetry (`progressReadingsFor`,
+   * `liveProgressFor`), so a reader between ticks never applies one tick's
+   * readings to another's telemetry, nor a replay reading to a live tick. Kept
+   * here rather than in `TranslatorState` so no telemetry object lands in the
+   * state a Telemetry Snapshot dumps. Cleared before either step runs and
+   * written only once it has returned, so a tick it threw on has none; also
+   * cleared on the replay exit and a disconnect.
    */
-  replayReadings: {
+  progressReadings: {
     telemetry: TelemetryData;
-    progress: readonly (number | null)[];
+    source: LineProgressSource;
+    progress: ProgressReadings;
   } | null;
   /** Cached pit speed limit (m/s) parsed from session YAML. 0 = not parsed. */
   pitSpeedLimitMps: number;
@@ -757,7 +768,7 @@ export function initializeSimEventsIracing(
     paceLineupMemo: null,
     cautionGapMemo: null,
     canonicalOrderMemo: null,
-    replayReadings: null,
+    progressReadings: null,
     pitSpeedLimitMps: 0,
     pitSpeedLimitKey: "",
     lastTickInReplay: false,
@@ -944,6 +955,26 @@ export function getPlayerInPitLane(): boolean | null {
   if (!telemetry) return null;
 
   return playerInPitLane(telemetry);
+}
+
+/**
+ * Whether the player's car is in its pit stall on the latest tick:
+ * `isPlayerInPitStall` (`@iracedeck/iracing-sdk`, issue #1742) over the
+ * telemetry the translator last processed, the same tick
+ * {@link getLatestTelemetry} returns. `null` with no translator, before its
+ * first tick, and after a disconnect.
+ *
+ * The one rule for the player's stall on both sides of the sim seam: what the
+ * Race Engineer catalog reads through `SimRuntime.isPlayerInPitStall` in place
+ * of its own raw `PlayerCarInPitStall` read, the route #1702 took for
+ * {@link isPlayerFinalLapStarted} and #1926 for {@link getPlayerInPitLane}.
+ */
+export function getPlayerInPitStall(): boolean | null {
+  const telemetry = instance?.latestTelemetry ?? null;
+
+  if (!telemetry) return null;
+
+  return isPlayerInPitStall(telemetry);
 }
 
 /**
@@ -1750,7 +1781,9 @@ function carPositionInOrder(
  * for a tick at the start/finish line does not blink a lap ahead or behind. On a
  * pre-green frame of a race it is the qualifying grid, which needs no state at
  * all; on a replay frame the step did not complete, the plain lap-progress
- * order.
+ * order. A live tick's order is ranked on the live line-progress step's
+ * readings (issue #1742) when they were read from this telemetry, and on the
+ * plain sum when the step threw.
  */
 export function getLiveRacePositions(): readonly number[] | null {
   if (!instance || !instance.latestTelemetry) return null;
@@ -1822,22 +1855,36 @@ function resolveCanonicalOrder(
     telemetry,
     sessionInfo,
     isRaceSession ?? resolveSessionType(sessionInfo, telemetry) === "Race",
-    replayProgressFor(self, telemetry),
+    progressReadingsFor(self, telemetry),
   );
 
   return { positions: Object.freeze(positions), source };
 }
 
 /**
- * The replay step's readings when they were read from this very telemetry
- * object (issue #1682), else `null`: the pairing that keeps a replay reading
- * off every other tick — a live one, and a replay tick the step did not
- * complete.
+ * The line-progress readings, and the step that read them, when they were
+ * read from this very telemetry object (issues #1682, #1742), else `null`:
+ * the pairing that keeps one tick's readings off every other tick, and a
+ * replay reading off a live one. The canonical order's input, which chooses
+ * its source by theirs.
  */
-function replayProgressFor(self: TranslatorInstance, telemetry: TelemetryData): readonly (number | null)[] | null {
-  const readings = self.replayReadings;
+function progressReadingsFor(self: TranslatorInstance, telemetry: TelemetryData): LineProgressReadings | null {
+  const readings = self.progressReadings;
 
-  return readings !== null && readings.telemetry === telemetry ? readings.progress : null;
+  return readings !== null && readings.telemetry === telemetry ? readings : null;
+}
+
+/**
+ * The live line-progress step's readings when they were read from this very
+ * telemetry object (issue #1742), else `null`: what a reader of live race
+ * progress between ticks takes (the pair gap). `null` on a replay frame, and
+ * on a live tick the step threw on, where the reader reads the plain sum
+ * (`carProgressThisTick`).
+ */
+function liveProgressFor(self: TranslatorInstance, telemetry: TelemetryData): ProgressReadings | null {
+  const readings = progressReadingsFor(self, telemetry);
+
+  return readings !== null && readings.source === "live" ? readings.progress : null;
 }
 
 /**
@@ -2212,49 +2259,37 @@ function liveGapBetween(self: TranslatorInstance, aheadCarIdx: number, behindCar
   if (!self.latestTelemetry) return null;
 
   const telemetry = self.latestTelemetry;
-  const lapCompleted = telemetry.CarIdxLapCompleted as number[] | undefined;
-  const lapDistPct = telemetry.CarIdxLapDistPct as number[] | undefined;
   const sessionTime =
     typeof telemetry.SessionTime === "number" && Number.isFinite(telemetry.SessionTime) ? telemetry.SessionTime : null;
 
-  if (!Array.isArray(lapCompleted) || !Array.isArray(lapDistPct) || sessionTime === null) return null;
+  if (sessionTime === null) return null;
 
-  const behindLc = lapCompleted[behindCarIdx];
-  const behindPct = lapDistPct[behindCarIdx];
-  const aheadLc = lapCompleted[aheadCarIdx];
-  const aheadPct = lapDistPct[aheadCarIdx];
+  // Each car on the scale of the traces (issues #1572, #1742): the live
+  // line-progress step's reading of it for this very telemetry, the reading
+  // the trace step appended, or the plain sum when the step threw (or the
+  // telemetry is a replay frame). A car with no reading has no live progress.
+  const readings = liveProgressFor(self, telemetry);
+  const behindProgress = carProgressThisTick(telemetry, behindCarIdx, readings);
 
-  if (!hasLiveProgress(behindLc, behindPct)) return null;
+  if (behindProgress === null) return null;
 
   // The ahead car must be live too. Its trace stops growing when it tows or
   // exits (no backwards jump ever resets it), yet still covers the behind
   // car's position for up to a lap — so without this check the lookup keeps
   // returning a plausible gap that grows one second per second to a car that
   // is no longer on track.
-  if (!hasLiveProgress(aheadLc, aheadPct)) return null;
+  const aheadProgress = carProgressThisTick(telemetry, aheadCarIdx, readings);
+
+  if (aheadProgress === null) return null;
 
   const sessionInfo = self.controller.getSessionInfo() as Record<string, unknown> | null;
-  // Each car on the scale of the traces (issue #1572): the progress step
-  // corrects a reading whose lap counter and lap fraction disagree for a tick
-  // at the line, so the same correction is applied here, by the same rule:
-  // against the progress the step last read for the car (this tick or the one
-  // before, whichever side of the step the caller runs on) and only once that
-  // progress is confirmed, so a first reading taken on a disagreeing tick is
-  // never carried on. With none (outside the step's gate too) the reading is
-  // the plain sum.
-  // The step's span rule applies too (withinCorrectionSpan): progress last
-  // read longer ago than CAR_PROGRESS_LINE_MAX_SPAN_S is not corrected against.
-  const carProgress = self.state.carProgress;
-  const inSpan = withinCorrectionSpan(carProgress.lastReadSessionTime, sessionTime);
-  const baseline = (carIdx: number): number | undefined =>
-    inSpan ? confirmedLastProgress(carProgress, carIdx) : undefined;
 
   return readPairGap(
-    carProgress.traces,
+    self.state.carProgress.traces,
     aheadCarIdx,
-    readCarProgress(baseline(aheadCarIdx), aheadLc!, aheadPct!),
+    aheadProgress,
     behindCarIdx,
-    readCarProgress(baseline(behindCarIdx), behindLc!, behindPct!),
+    behindProgress,
     sessionTime,
     resolveTrackLengthMeters(self.state.trackLength, sessionInfo, telemetry),
   ).gapSeconds;
@@ -2400,18 +2435,6 @@ function readLapsCompleted(lapCompleted: readonly number[] | undefined, carIdx: 
   const laps = lapCompleted?.[carIdx];
 
   return typeof laps === "number" && Number.isFinite(laps) && laps >= 0 ? laps : null;
-}
-
-/** Whether a car's raw lap/percent pair reports live on-track progress. */
-function hasLiveProgress(lapCompleted: number | undefined, lapDistPct: number | undefined): boolean {
-  return (
-    typeof lapCompleted === "number" &&
-    typeof lapDistPct === "number" &&
-    Number.isFinite(lapCompleted) &&
-    Number.isFinite(lapDistPct) &&
-    lapCompleted >= 0 &&
-    lapDistPct >= 0
-  );
 }
 
 /**
@@ -3123,9 +3146,9 @@ function handleDisconnect(self: TranslatorInstance): void {
   self.state = createInitialState();
   self.latestTelemetry = null;
   // The order belongs to the telemetry just dropped (#711), and so do the
-  // replay step's readings (issue #1682).
+  // line-progress steps' readings (issues #1682, #1742).
   self.canonicalOrderMemo = null;
-  self.replayReadings = null;
+  self.progressReadings = null;
   self.pitSpeedLimitMps = 0;
   self.pitSpeedLimitKey = "";
   self.sessionIdentity = createSessionIdentityBaseline();
@@ -3822,11 +3845,11 @@ function handleTick(self: TranslatorInstance, telemetry: TelemetryData): void {
     // not the replay recorder's (#1468): it feeds the canonical order, which
     // the translator owns. The readings are cleared first and paired with
     // this telemetry only once the step returns, so a throw leaves none.
-    self.replayReadings = null;
+    self.progressReadings = null;
     steps.run("stepReplayProgress", () => {
       const progress = stepReplayProgress(self.state.replayProgress, telemetry, steps.runUnit);
 
-      if (progress !== null) self.replayReadings = { telemetry, progress };
+      if (progress !== null) self.progressReadings = { telemetry, source: "replay", progress };
     });
     // The step wrote the order's inputs: an order a pre-guard reader memoised
     // from this telemetry is stale (the memo's invariant, #711).
@@ -3852,7 +3875,7 @@ function handleTick(self: TranslatorInstance, telemetry: TelemetryData): void {
     self.lastTickInReplay = false;
     // The replay's readings end with it (issue #1682); the pairing already
     // keeps them off this tick, and this keeps them from being held.
-    self.replayReadings = null;
+    self.progressReadings = null;
   }
 
   const now = Date.now();
@@ -3895,6 +3918,27 @@ function handleLiveSteps(
 ): void {
   const steps = self.steps;
   const values = self.lastValues;
+  // The live line progress (issue #1742, decision 1): every car's race
+  // progress, read once through the one line-progress reading against its
+  // live memory, before anything reads progress — the order's first live
+  // reader (`resolvePlayerIsLeader`), the freeze, the standings and opponent
+  // readers, the pair gap and the traces all read these readings. It has no
+  // gate but the data (both per-car arrays; a non-finite `SessionTime` reads
+  // every car uncorrected, which is the plain sum, and leaves no previous
+  // tick), so its memory runs on through the ticks the trace step's gate
+  // refuses. On a throw there are no readings, and every reader reads the
+  // plain sum (`plainCarProgress`) through the same core. The pairing is
+  // cleared first and written once the step returns, so a throw leaves none;
+  // the step wrote the order's inputs, so an order a pre-guard reader
+  // memoised from this telemetry is stale (the memo's invariant, #711).
+  self.progressReadings = null;
+  const liveReadings = steps.fallbackValue<ProgressReadings | null>("stepLiveProgress", null, () =>
+    stepLiveProgress(self.state.liveProgress, telemetry, steps.runUnit),
+  );
+
+  if (liveReadings !== null) self.progressReadings = { telemetry, source: "live", progress: liveReadings };
+
+  self.canonicalOrderMemo = null;
   const sessionType = steps.value("resolveSessionType", values, "", () => resolveSessionType(sessionInfo, telemetry));
   const isRaceSession = sessionType === "Race";
   const playerCarIdx = steps.value("resolvePlayerCarIdx", values, -1, () => resolvePlayerCarIdx(sessionInfo));
@@ -4126,7 +4170,12 @@ function handleLiveSteps(
   // Subsumes the earlier per-symptom patches (checkered finished-freeze,
   // tow `-isTowed`, NotInWorld-blink churn). Runs every tick before the frozen
   // positions are read.
-  const tracked = steps.run("updatePositionTracking", () => updatePositionTracking(self.state, telemetry));
+  // It reads the live line-progress readings (issue #1742, decision 4): a
+  // one-tick disagreement at the line is the continuous step it is, not a
+  // teleport, and with none (the live step threw) the plain sum.
+  const tracked = steps.run("updatePositionTracking", () =>
+    updatePositionTracking(self.state, telemetry, liveReadings),
+  );
   // Before the green flag of a race the lap-progress order ranks nobody (every
   // `CarIdxLapCompleted` is -1 until the car crosses S/F), so the canonical
   // order falls back to the qualifying grid there — issue #974, see
@@ -4179,6 +4228,7 @@ function handleLiveSteps(
       isMultiClass,
       trackLengthMeters,
       trackSectors,
+      liveReadings,
       stallVisit: stallVisit.ok ? stallVisit.value : null,
     });
   }
@@ -4436,6 +4486,13 @@ type OrderStepValues = {
   trackSectors: readonly number[] | null;
   /** This tick's stall visit (`updateStallVisit`), read by the pit-stop position diff; `null` when that step threw. */
   stallVisit: StallVisit | null;
+  /**
+   * The live line-progress step's readings for this telemetry
+   * (`stepLiveProgress`, issue #1742), which every reader of race progress in
+   * these steps takes; `null` when that step threw, and each reader then reads
+   * the plain sum.
+   */
+  liveReadings: ProgressReadings | null;
 };
 
 /**
@@ -4463,6 +4520,7 @@ function handleOrderSteps(
     trackLengthMeters,
     trackSectors,
     stallVisit,
+    liveReadings,
   } = values;
 
   // The full-course caution sequence (issue #1127). MUST run AFTER
@@ -4552,6 +4610,7 @@ function handleOrderSteps(
       now,
       emit,
       steps.runUnit,
+      liveReadings,
     ),
   );
 
@@ -4612,6 +4671,7 @@ function handleOrderSteps(
       emit,
       self.opponentFlagLogger,
       steps.runUnit,
+      liveReadings,
     ),
   );
 
@@ -4757,12 +4817,14 @@ function handleOrderSteps(
   // telemetry for this one diff, so it is part of its step (#1559).
   //
   // The car-progress step (issue #1572) runs first, once: it holds the gate
-  // on when race progress is read, appends each car's reading to its trace in
-  // the `carProgress` slice and hands the tick's readings on as a value. A
-  // throw reads as the failed gate (`null`), never as the last tick's
-  // readings, which would be stale progress stamped as this tick's.
+  // on when race progress is traced, appends each car's reading — the live
+  // line-progress step's, handed in (issue #1742) — to its trace in the
+  // `carProgress` slice and hands the tick's readings on as a value. No
+  // readings (the live step threw) fail its gate. A throw reads as the failed
+  // gate (`null`), never as the last tick's readings, which would be stale
+  // progress stamped as this tick's.
   const carProgressTick = steps.fallbackValue("stepCarProgress", null, () =>
-    stepCarProgress(self.state.carProgress, telemetry, isRaceSession, playerCarIdx, canonicalPositions),
+    stepCarProgress(self.state.carProgress, telemetry, isRaceSession, playerCarIdx, canonicalPositions, liveReadings),
   );
   // The class neighbours and class leader `diffGaps` resolved this tick, a
   // same-tick fact handed on as a returned value (#1559): `null` on a tick it

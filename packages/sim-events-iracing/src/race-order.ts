@@ -20,9 +20,16 @@
  * frame never reaches the live freeze, so ranked raw a car whose lap counter
  * and lap fraction disagree for a tick at the start/finish line ranks a lap
  * ahead or behind for that tick. The translator's replay step
- * (`diff/replay-progress.ts`) reads every car through the one line-progress
+ * (`diff/line-progress.ts`) reads every car through the one line-progress
  * reading instead, and the translator hands those readings in as a value for
  * the very telemetry they were taken from; this module only chooses them.
+ *
+ * **The live source reads the live step's readings (issue #1742).** The
+ * live order is the same line scale: the translator's live line-progress
+ * step reads every car through the same core, and its readings, paired with
+ * their telemetry the same way, are handed through to the freeze's ranking
+ * (`calculateFrozenRacePositions`). Without them that ranking reads the plain
+ * sum through the same core.
  *
  * **Why not rank by lap distance pre-green.** A parade lap is double-file, so
  * within every row the outside car sits marginally further round the lap.
@@ -45,6 +52,7 @@ import {
   type TelemetryData,
 } from "@iracedeck/iracing-sdk";
 
+import type { LineProgressReadings } from "./diff/line-progress.js";
 import { calculateFrozenRacePositions } from "./diff/race-finish.js";
 import type { TranslatorState } from "./state.js";
 
@@ -104,14 +112,15 @@ export type CanonicalRaceOrder = {
  *   on transient session-boundary ticks — where `QualifyResultsInfo` holds the
  *   PREVIOUS session's grid, or a qualifying order that is still being set.
  *
- * Past the grid, a replay frame the translator's replay step read
- * (`replayProgress`, its readings for exactly this telemetry, issue #1682) is
- * ranked by those readings through `rankRaceScores`: each car's lap progress,
- * corrected for the one tick its counter and fraction disagree at the line.
- * Any other tick — every live tick, and a replay tick the step did not
- * complete — gets `null` and the lap-progress order with its tow/finish
- * freeze (`calculateFrozenRacePositions`), which on a replay frame has no
- * anchors and ranks raw.
+ * Past the grid, the source is the readings' (`readings`, a line-progress
+ * step's readings for exactly this telemetry). The replay step's (issue
+ * #1682) rank a replay frame through `rankRaceScores`: each car's lap
+ * progress, corrected for the one tick its counter and fraction disagree at
+ * the line. Every other tick gets the lap-progress order with its tow/finish
+ * freeze (`calculateFrozenRacePositions`), which reads the live step's
+ * readings when they are handed (issue #1742) and the plain sum through the
+ * same core when none are (a live tick the live step threw on, a replay tick
+ * the replay step did not complete, where it has no anchors and ranks raw).
  *
  * At the green the order rolls to live lap progress. Every car listed on the
  * grid keeps its slot even when it is not in the world yet (a driver still in
@@ -128,11 +137,12 @@ export function calculateCanonicalRacePositions(
   sessionInfo: Record<string, unknown> | null,
   isRaceSession: boolean,
   /**
-   * The replay step's per-car progress for THIS telemetry (`null` = none: a
-   * live tick, or a replay tick the step did not complete). The caller pairs
-   * it with its telemetry; this function trusts the pairing.
+   * The line-progress readings for THIS telemetry and the step that read them
+   * (`null` = none: a tick the step threw on or did not complete). The caller
+   * pairs them with their telemetry; this function trusts the pairing, and
+   * only chooses by their source. The grid never reads them.
    */
-  replayProgress: readonly (number | null)[] | null = null,
+  readings: LineProgressReadings | null = null,
 ): CanonicalRaceOrder {
   if (isQualifyingGridPhase(telemetry, isRaceSession)) {
     const results = extractQualifyResults(sessionInfo);
@@ -141,7 +151,7 @@ export function calculateCanonicalRacePositions(
     if (gridOrder) return { positions: gridOrder, source: "grid" };
   }
 
-  if (replayProgress !== null) return { positions: rankRaceScores(replayProgress), source: "replay" };
+  if (readings?.source === "replay") return { positions: rankRaceScores(readings.progress), source: "replay" };
 
-  return { positions: calculateFrozenRacePositions(state, telemetry), source: "live" };
+  return { positions: calculateFrozenRacePositions(state, telemetry, readings?.progress ?? null), source: "live" };
 }

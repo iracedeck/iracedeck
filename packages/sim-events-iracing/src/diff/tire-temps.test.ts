@@ -185,6 +185,22 @@ describe("diffTireTemps — a stop the driver drove into", () => {
     expect(step(state, inStall(STINT))).toEqual(reading(STINT));
   });
 
+  it("takes the reading on a tick without the stall flag whose surface says the box (#1742)", () => {
+    const state = createInitialState();
+
+    step(state, onCircuit(PLACED));
+    step(state, onPitRoad(PLACED));
+    step(state, onPitRoad(STINT));
+    const inBoxWithoutFlag = telemetry({
+      OnPitRoad: true,
+      PlayerCarInPitStall: undefined,
+      PlayerTrackSurface: TrkLoc.InPitStall,
+      ...temps(STINT),
+    });
+
+    expect(step(state, inBoxWithoutFlag)).toEqual(reading(STINT));
+  });
+
   it("takes a refresh that lands after the car is already in its box, on the tick it lands", () => {
     const state = createInitialState();
 

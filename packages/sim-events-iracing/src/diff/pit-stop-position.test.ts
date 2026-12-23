@@ -1043,6 +1043,7 @@ describe("diffPitStopPosition: away from the car, begun in the pit lane or the s
   it.each([
     { label: "PlayerCarInPitStall and the surface", overrides: {} },
     { label: "the surface alone", overrides: { PlayerCarInPitStall: false } },
+    { label: "the surface, the flag unsent", overrides: { PlayerCarInPitStall: undefined } },
     { label: "PlayerCarInPitStall alone", overrides: { PlayerTrackSurface: TrkLoc.AproachingPits } },
   ])("keeps it whichever box signal the first tick back reads ($label)", ({ overrides }) => {
     // Was "abandons it when only the surface puts the car in its box" and the

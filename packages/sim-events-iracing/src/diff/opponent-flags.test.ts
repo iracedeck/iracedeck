@@ -79,6 +79,7 @@ type RunOptions = Partial<{
   sessionInfo: Record<string, unknown> | null;
   logger: ILogger;
   runUnit: UnitRunner;
+  readings: (number | null)[] | null;
 }>;
 
 function run(state: TranslatorState, telemetry: MutableField, now: number, opts: RunOptions = {}): PendingEvent[] {
@@ -105,6 +106,7 @@ function run(state: TranslatorState, telemetry: MutableField, now: number, opts:
     (ev) => out.push(ev),
     opts.logger,
     opts.runUnit,
+    opts.readings ?? null,
   );
 
   return out;
@@ -321,6 +323,92 @@ describe("diffOpponentFlags", () => {
       t.CarIdxLapCompleted[4] = 11;
 
       expect(run(state, t, 2000, { gap: () => 0.5 })).toEqual([]);
+    });
+
+    describe("the tick's line readings (#1742)", () => {
+      /** The 8-car field's plain sums (every car at lap 10 + 0.5), as the live line-progress step would read them. */
+      const plainReadings = (): (number | null)[] => Array<number>(8).fill(10.5);
+
+      /** Car 3 (P3, directly ahead) at lap 11 + 0.9999 by its arrays: its counter stepped before its fraction wrapped. */
+      function counterLeads(t: MutableField): void {
+        t.CarIdxLapCompleted[3] = 11;
+        t.CarIdxLapDistPct[3] = 0.9999;
+      }
+
+      it("assess decides on one scale: the same-lap test passes the car the race gap reads 1 s ahead", () => {
+        // Its line reading is 10.9999, half a lap ahead of the player's 10.5;
+        // the plain sum, 11.9999, is a lap and a half.
+        const readings = plainReadings();
+        const t = makeField();
+
+        readings[3] = 10.9999;
+        counterLeads(t);
+        run(state, t, 1000, { readings });
+        t.CarIdxSessionFlags[3] = Flags.Repair;
+
+        expect(run(state, t, 2000, { readings, gap: () => 1 })).toEqual([
+          flagged(3, OpponentPenaltyFlag.Repair, "ahead", 3, { gapSeconds: 1 }),
+        ]);
+      });
+
+      it("positive control: on the plain sum the same car is held back as different-lap, whatever the gap", () => {
+        const logger = createMockLogger();
+        const t = makeField();
+
+        counterLeads(t);
+        run(state, t, 1000, { logger });
+        t.CarIdxSessionFlags[3] = Flags.Repair;
+
+        expect(run(state, t, 2000, { logger, gap: () => 1 })).toEqual([]);
+        expect(logger.debug.mock.calls[0]![0]).toContain("reason=different-lap");
+      });
+
+      it("a car a hair below the line (-0.00004) has a reading and qualifies", () => {
+        const t = makeField();
+
+        run(state, t, 1000);
+        t.CarIdxLapCompleted[3] = 11;
+        t.CarIdxLapDistPct[3] = -0.00004; // 10.99996, half a lap ahead
+        t.CarIdxSessionFlags[3] = Flags.Repair;
+
+        expect(run(state, t, 2000)).toEqual([flagged(3, OpponentPenaltyFlag.Repair, "ahead", 3)]);
+      });
+
+      it("a car at the out-of-world -1 is held back as not-in-world", () => {
+        const logger = createMockLogger();
+        const t = makeField();
+
+        run(state, t, 1000, { logger });
+        t.CarIdxLapDistPct[3] = -1;
+        t.CarIdxSessionFlags[3] = Flags.Repair;
+
+        expect(run(state, t, 2000, { logger })).toEqual([]);
+        expect(logger.debug.mock.calls[0]![0]).toContain("reason=not-in-world");
+      });
+
+      it("with readings: a car with no reading this tick is held back as not-in-world, though its arrays look valid", () => {
+        const logger = createMockLogger();
+        const readings = plainReadings();
+        const t = makeField();
+
+        readings[3] = null;
+        run(state, t, 1000, { logger, readings });
+        t.CarIdxSessionFlags[3] = Flags.Repair;
+
+        expect(run(state, t, 2000, { logger, readings })).toEqual([]);
+        expect(logger.debug.mock.calls[0]![0]).toContain("reason=not-in-world");
+      });
+
+      it("positive control: the same car with its reading qualifies", () => {
+        const t = makeField();
+
+        run(state, t, 1000, { readings: plainReadings() });
+        t.CarIdxSessionFlags[3] = Flags.Repair;
+
+        expect(run(state, t, 2000, { readings: plainReadings() })).toEqual([
+          flagged(3, OpponentPenaltyFlag.Repair, "ahead", 3),
+        ]);
+      });
     });
 
     describe("the race-gap range", () => {
@@ -659,7 +747,7 @@ describe("diffOpponentFlags", () => {
       expect(run(state, t, 3000)).toEqual([flagged(4, OpponentPenaltyFlag.Repair, "behind", 5)]);
     });
 
-    it("does not key on CarIdxOnPitRoad, which real telemetry shows true for cars on track", () => {
+    it("decides on the track surface, never CarIdxOnPitRoad, which covers only the road between the pit cones", () => {
       const t = makeField();
       t.CarIdxTrackSurface = Array<number>(8).fill(TrkLoc.OnTrack);
       t.CarIdxOnPitRoad = Array<boolean>(8).fill(false);
@@ -677,6 +765,10 @@ describe("diffOpponentFlags", () => {
       { name: "on pit road", pit: { OnPitRoad: true } },
       { name: "in the pit stall", pit: { PlayerCarInPitStall: true } },
       { name: "in the stall by track surface", pit: { PlayerTrackSurface: TrkLoc.InPitStall } },
+      {
+        name: "in the stall by track surface on a tick without the stall flag (#1742)",
+        pit: { PlayerCarInPitStall: undefined, PlayerTrackSurface: TrkLoc.InPitStall },
+      },
       { name: "approaching pit entry", pit: { PlayerTrackSurface: TrkLoc.AproachingPits } },
     ])(
       "holds every call while the player is $name; on rejoin a still-flagged car announces as entered-range",

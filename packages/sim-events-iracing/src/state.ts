@@ -293,13 +293,15 @@ export function createTrackGapsState(): TrackGapsState {
 }
 
 /**
- * Every car's race progress (issue #1572, `diff/car-progress.ts`): the
- * crossing-time traces the gap model reads (issue #933), written by
- * `stepCarProgress` alone, once per live tick, in a race past the green while
- * the player is racing. `diffGaps` and the sector timer take that step's
- * returned tick; the translator's pair reading (`getLiveGapBetween`, the
- * opponent-flag range) reads the traces here. All math on a trace lives in
- * `@iracedeck/iracing-sdk` `gap-utils.ts`.
+ * Every car's crossing-time trace (issue #1572, `diff/car-progress.ts`): the
+ * traces the gap model reads (issue #933), written by `stepCarProgress` alone,
+ * once per live tick, in a race past the green while the player is racing.
+ * The step reads no progress itself: it appends the live line-progress step's
+ * readings (`stepLiveProgress`, issue #1742, whose memory is the
+ * {@link TranslatorState.liveProgress} slice). `diffGaps` and the sector timer
+ * take the step's returned tick; the translator's pair reading
+ * (`getLiveGapBetween`, the opponent-flag range) reads the traces here. All
+ * math on a trace lives in `@iracedeck/iracing-sdk` `gap-utils.ts`.
  *
  * Recreated with the state at a session change and a disconnect, and wiped
  * whole at the replay wipe: a replay-timeline reading must never sit in a
@@ -308,42 +310,18 @@ export function createTrackGapsState(): TrackGapsState {
  */
 export type CarProgressState = {
   /**
-   * Per car, by carIdx: the progress the step last read for it, after the
-   * start/finish correction (`readCarProgress`). `undefined` = no reading on
-   * the last tick: dropped on any tick the car has no valid reading, and for
-   * every car on a tick the step's gate refuses, so a correction never
-   * bridges a tick that was not read. The next tick's reading is corrected
-   * against it only once it is confirmed ({@link lastProgressConfirmed});
-   * read it through `confirmedLastProgress`, never directly, to correct a
-   * reading.
-   */
-  lastProgress: (number | undefined)[];
-  /**
-   * Per car, by carIdx: whether {@link lastProgress} may be corrected
-   * against. True once a reading continued the one before it (within half a
-   * lap) and either that one was confirmed or this one was read clear of the
-   * line guard band; it then holds while each reading continues the last.
-   * False (a hole reads as false) for a car's first reading after none, for a
-   * reading that did not continue the last, and for a run of readings that
-   * began inside the band and has not left it: such a reading may have been
-   * taken while the car's lap counter and lap fraction disagree at the line,
-   * a whole lap off (two of them agree with each other when the disagreement
-   * lasts two ticks), and correcting the next reading against it would carry
-   * that lap on. Cleared wherever the last progress is.
-   */
-  lastProgressConfirmed: boolean[];
-  /**
-   * `SessionTime` of the last tick the step read every car on, or null: the
-   * step clears it on entry and writes it only once its per-car loop has
-   * completed, so it is null after a tick the gate refused, after a tick the
-   * step threw on, and before the first. Handed on as the next tick's
+   * `SessionTime` of the last tick the step traced, or null: the step clears
+   * it on entry and writes it only once it has appended every car's reading,
+   * so it is null after a tick the gate refused, after a tick with no
+   * readings (the live line-progress step threw), after a tick the step threw
+   * on, and before the first. Handed on as the next tick's
    * `previousSessionTime`, which is how a consumer knows the tick it last
-   * took is the one the step read before this one. Nothing clears it on a
+   * took is the one the step traced before this one. Nothing clears it on a
    * tick the step is not called on at all (the canonical order threw): that
    * tick is bridged like a telemetry tick that never arrived, a wider tick
    * pair the consumer bounds for itself.
    */
-  lastReadSessionTime: number | null;
+  lastTracedSessionTime: number | null;
   /**
    * Per-car crossing-time traces: a rolling ~1.15-lap history of
    * progress (`CarIdxLapCompleted + CarIdxLapDistPct`, corrected at the
@@ -355,7 +333,7 @@ export type CarProgressState = {
 
 /** No car traced (issue #1572): the initial state. */
 export function createCarProgressState(): CarProgressState {
-  return { lastProgress: [], lastProgressConfirmed: [], lastReadSessionTime: null, traces: [] };
+  return { lastTracedSessionTime: null, traces: [] };
 }
 
 /**
@@ -1029,43 +1007,49 @@ export function createTrackLengthState(): TrackLengthState {
 }
 
 /**
- * Every car's line-progress memory on replay frames (issue #1682,
- * `diff/replay-progress.ts`): what lets the canonical order rank a replay
- * frame by each car's progress read through `readCarProgress` instead of the
- * raw `CarIdxLapCompleted + CarIdxLapDistPct`. Written by `stepReplayProgress`
- * alone, once per tick the translator's replay guard swallows (an in-session
- * replay, the seek grace, a saved replay).
+ * Every car's line-progress memory (issues #1682, #1742,
+ * `diff/line-progress.ts`): what lets each reader of race progress read a car
+ * through `readCarProgress` instead of the raw `CarIdxLapCompleted +
+ * CarIdxLapDistPct`, which is a lap off for the tick the two arrays disagree
+ * at the start/finish line. The memory corrects that one-tick disagreement and
+ * holds nothing else.
  *
- * It exists because a replay frame never reaches the live order's freeze
- * (`updatePositionTracking`): ranked raw, a car whose two arrays disagree for
- * a tick at the start/finish line ranks a lap ahead or behind for that tick.
- * The memory corrects that one-tick disagreement and holds nothing else; a
- * rewinding timeline is read in both directions.
+ * Two slices share this shape, each with its own writer and policy:
+ *
+ * - {@link TranslatorState.liveProgress}, written by `stepLiveProgress` on
+ *   every live tick, in every session and phase, forward span only;
+ * - {@link TranslatorState.replayProgress}, written by `stepReplayProgress`
+ *   on every tick the translator's replay guard swallows (an in-session
+ *   replay, the seek grace, a saved replay), read in both directions, since a
+ *   replay frame never reaches the live order's freeze (`updatePositionTracking`)
+ *   and its timeline rewinds.
  *
  * It holds only per-car memory and the last `SessionTime`: the tick's readings
  * themselves, paired with the telemetry object they were taken from, live on
- * the translator instance (`replayReadings`), so no telemetry object lands in
- * the state a Telemetry Snapshot dumps. Wiped whole at both replay edges (the
- * replay wipe recreates the state and does not preserve it), and recreated at
- * a session change and a disconnect, so a run of replay readings never
- * carries into a live tick and the live car-progress step
- * (`CarProgressState`) never sees one.
+ * the translator instance (`progressReadings`), so no telemetry object lands
+ * in the state a Telemetry Snapshot dumps. Both slices are wiped whole at both
+ * replay edges (the replay wipe recreates the state and preserves neither),
+ * and recreated at a session change and a disconnect, so a run of replay
+ * readings never carries into a live tick, nor a live run into a replay.
  */
-export type ReplayProgressState = {
+export type LineProgressState = {
   /**
    * Per car, by carIdx: the progress the step last read for it (after the
-   * line correction). `undefined` = no valid reading on the last tick the
-   * step read. Corrected against only while {@link lastProgressConfirmed}.
+   * line correction), a car in the world before its first crossing included
+   * (memory only, never handed out). `undefined` = no valid reading on the
+   * last tick the step read. Corrected against only while
+   * {@link lastProgressConfirmed}.
    */
   lastProgress: (number | undefined)[];
   /**
    * Per car, by carIdx: whether {@link lastProgress} may be corrected against
-   * (`confirmsCarProgress` in `diff/car-progress.ts`, under the replay
+   * (`confirmsCarProgress` in `diff/car-progress.ts`, under the slice's
    * policy). True once a reading continued the one before it (within half a
-   * lap, read within `CAR_PROGRESS_LINE_MAX_SPAN_S` of it either way) AND
-   * that one was confirmed, or this one was read clear of the line guard
-   * band, or it is the third consecutive continuing reading at a distinct
-   * `SessionTime` ({@link continuingRun}). A hole reads as false.
+   * lap, read within `CAR_PROGRESS_LINE_MAX_SPAN_S` of it in the policy's
+   * direction) AND that one was confirmed, or this one was read clear of the
+   * line guard band, or it is the policy's `confirmRun`th consecutive
+   * continuing reading at a distinct `SessionTime` ({@link continuingRun}). A
+   * hole reads as false.
    */
   lastProgressConfirmed: boolean[];
   /**
@@ -1074,10 +1058,10 @@ export type ReplayProgressState = {
    * direction, have continued the car's chain, signed by that direction (+n
    * forwards, -n rewinding; 0 for a reading that continued nothing; a reversal
    * starts it again at ±1, so two frames stepped back and forth never build
-   * it). A
-   * repeated reading does not lengthen it, whether the clock repeats too (a
-   * paused saved replay) or runs on (an in-session replay paused at its live
-   * edge), so a pause on a disagreeing frame cannot confirm that frame.
+   * it). A repeated reading does not lengthen it, whether the clock repeats
+   * too (a paused saved replay) or runs on (an in-session replay paused at its
+   * live edge, a grid car standing still), so a pause on a disagreeing frame
+   * cannot confirm that frame.
    */
   continuingRun: number[];
   /**
@@ -1090,8 +1074,8 @@ export type ReplayProgressState = {
   lastReadSessionTime: number | null;
 };
 
-/** Nothing read on a replay frame yet (issue #1682): the initial state. */
-export function createReplayProgressState(): ReplayProgressState {
+/** Nothing read yet (issues #1682, #1742): the initial state of either line-progress slice. */
+export function createLineProgressState(): LineProgressState {
   return { lastProgress: [], lastProgressConfirmed: [], continuingRun: [], lastReadSessionTime: null };
 }
 
@@ -1512,10 +1496,10 @@ export function createTrafficRejoinState(): TrafficRejoinState {
  */
 export type TrafficPitExitState = {
   /**
-   * Whether the player was in the stall on the previous tick:
-   * `PlayerCarInPitStall`, or with the flag unsent, `true` for a
-   * `PlayerTrackSurface` of `InPitStall`; `null` until a tick has seeded it,
-   * and after a tick with neither reading.
+   * Whether the player was in the stall on the previous tick, as
+   * `isPlayerInPitStall` (`@iracedeck/iracing-sdk`, issue #1742) read it:
+   * `PlayerCarInPitStall` when the tick sends it, else the stall surface.
+   * `null` only until a tick has seeded it.
    */
   lastInPitStall: boolean | null;
   /**
@@ -2819,10 +2803,18 @@ export type TranslatorState = {
 
   // ── Replay progress (issue #1682) ───────────────────────────────────────
   /**
-   * See {@link ReplayProgressState}. Written on replay frames only, and wiped
+   * See {@link LineProgressState}. Written on replay frames only, and wiped
    * with the rest of the state at both replay edges.
    */
-  replayProgress: ReplayProgressState;
+  replayProgress: LineProgressState;
+
+  // ── Live progress (issue #1742) ─────────────────────────────────────────
+  /**
+   * See {@link LineProgressState}. Written on every live tick, by the first
+   * step of the live batch, and wiped with the rest of the state at both
+   * replay edges, so a live run never bridges a replay stretch.
+   */
+  liveProgress: LineProgressState;
 
   // ── Sector times (issue #1572) ──────────────────────────────────────────
   /**
@@ -3552,7 +3544,9 @@ export function createInitialState(): TranslatorState {
 
     pitStopPosition: createPitStopPositionState(),
 
-    replayProgress: createReplayProgressState(),
+    replayProgress: createLineProgressState(),
+
+    liveProgress: createLineProgressState(),
 
     sectorTimes: createSectorTimesState(),
 
