@@ -77,8 +77,9 @@
  *   `CarIdxEstTime` — the same quantity measured directly.
  * A span that crosses the start/finish line adds the class's reference lap.
  * Which phase applies is read from `OnPitRoad` AND the position against
- * `pitRoadEnd`, so the player-level `OnPitRoad` (which reads correctly; the
- * per-car `CarIdxOnPitRoad` is the one #1112 measured stuck true) and a
+ * `pitRoadEnd`, so the player-level `OnPitRoad` (the per-car
+ * `CarIdxOnPitRoad` that #1112 measured stuck true was our own SDK reader
+ * giving each car another car's flag, fixed in #1930) and a
  * landmark learned a little late cannot keep the pit-road formula running
  * past the end of pit road between them. A tick that does not send
  * `OnPitRoad` keeps the episode's last reading of it (`true` from the

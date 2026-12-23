@@ -124,9 +124,9 @@ function inWorldScore(
  *   - **Release when it's moving again AND back on the racing surface.** A frozen
  *     car is released once it resumes continuous forward motion (a small positive
  *     per-tick advance) *and* is off pit road — judged from `CarIdxTrackSurface`
- *     (no longer `InPitStall` / `AproachingPits`), the reliable pit signal, NOT
- *     `CarIdxOnPitRoad`, which real telemetry shows reading `true` for on-track
- *     cars and `false` for cars in their box. At that point its position rolls to
+ *     (no longer `InPitStall` / `AproachingPits`), which covers the whole pit
+ *     lane, NOT `CarIdxOnPitRoad`, which covers only the road between the pit
+ *     cones. At that point its position rolls to
  *     live. The check is tick-to-tick, NOT distance from the (now stale) anchor —
  *     the old anchor-proximity test never re-opened once a towed car returned far
  *     from where it vanished, so it pinned the car (and the player, after their
@@ -210,9 +210,9 @@ export function updatePositionTracking(
       // anchor while it is on pit road — its box (`InPitStall`) or the pit lane
       // (`AproachingPits`) — and roll to live only once it has rejoined the
       // track. We gate on `CarIdxTrackSurface`, NOT `CarIdxOnPitRoad`: the latter
-      // is unreliable (real telemetry shows it `true` for cars on track and
-      // `false` for cars sitting in their box — see template-context.test.ts), so
-      // it would both miss towed cars and re-pin rejoined ones. A car that
+      // covers only the road between the pit cones, so it would release a car
+      // past the cones on the way out, before it rejoins. (Its old readings of
+      // cars on track as on pit road were our own SDK reader's, #1930.) A car that
       // retires in its box never rejoins, so it stays held at its pre-tow anchor
       // — the intended #603 retirement behavior (the player passes it by lapping
       // past its anchor). Flag the release for this tick so the overtake

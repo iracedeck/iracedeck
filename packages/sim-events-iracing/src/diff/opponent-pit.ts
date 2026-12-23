@@ -5,8 +5,8 @@
  * from the racing surface (`OnTrack` / `OffTrack`) and emits
  * `opponentPit.entered` for the cars that matter: the (class) leader, and
  * same-lap cars within ±2 effective positions of the player. Never keys on
- * `CarIdxOnPitRoad` — real telemetry shows it reading true for on-track cars
- * (see the header of `race-finish.ts`).
+ * `CarIdxOnPitRoad`, which covers only the road between the pit cones: the
+ * surface marks the car reaching the pit lane, before the cones.
  *
  * **Arrivals only (#1212).** iRacing reports the pit lane as `AproachingPits`
  * on the way OUT as well as in, so a car leaving its stall makes an

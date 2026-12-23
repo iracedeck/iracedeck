@@ -747,7 +747,7 @@ describe("diffOpponentFlags", () => {
       expect(run(state, t, 3000)).toEqual([flagged(4, OpponentPenaltyFlag.Repair, "behind", 5)]);
     });
 
-    it("does not key on CarIdxOnPitRoad, which real telemetry shows true for cars on track", () => {
+    it("decides on the track surface, never CarIdxOnPitRoad, which covers only the road between the pit cones", () => {
       const t = makeField();
       t.CarIdxTrackSurface = Array<number>(8).fill(TrkLoc.OnTrack);
       t.CarIdxOnPitRoad = Array<boolean>(8).fill(false);

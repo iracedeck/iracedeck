@@ -88,10 +88,10 @@
  * or on the pit lane (`CarIdxTrackSurface` `InPitStall` / `AproachingPits` —
  * iRacing reports the whole lane, in and out, as the latter) is held back
  * before qualification: it is serving the penalty or out of the race, not
- * racing the driver. `CarIdxOnPitRoad` is deliberately not read for this —
- * real telemetry shows it true for cars on track and false for cars in their
- * box (see the header of `race-finish.ts`) — and a missing surface keeps the
- * car eligible. Nothing at all is announced while the PLAYER is in the pits
+ * racing the driver. `CarIdxOnPitRoad` is deliberately not read for this: it
+ * covers only the road between the pit cones, not the whole lane the surface
+ * reads. (Its old readings of cars on track as on pit road were our own SDK
+ * reader's, fixed in #1930.) A missing surface keeps the car eligible. Nothing at all is announced while the PLAYER is in the pits
  * (`OnPitRoad`, `PlayerCarInPitStall`, or a pit `PlayerTrackSurface`, the
  * player's `CarIdxTrackSurface` standing in for a missing one): the driver is
  * not racing anyone then. Both are policy holds, not gates — the store keeps
@@ -396,8 +396,8 @@ function unqualified(reason: HeldBackReason): NotQualified {
 
 /**
  * Whether a car is in the pits, judged from `CarIdxTrackSurface` alone —
- * never `CarIdxOnPitRoad`, which real telemetry shows reading true for cars on
- * track and false for cars in their box (see the header of `race-finish.ts`).
+ * never `CarIdxOnPitRoad`, which covers only the road between the pit cones,
+ * not the whole lane (module header).
  * Missing data keeps the car eligible.
  */
 function isCarInPits(telemetry: TelemetryData, carIdx: number): boolean {
