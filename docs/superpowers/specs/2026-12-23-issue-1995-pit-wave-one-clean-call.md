@@ -40,7 +40,8 @@ The leader and nearby opt-ins are handed to the diff, as the opponent-flag opt-i
 A new contract field, `cutReplay: { quietMs: number }`, for a queueable line. When an interrupt cuts it, it is stashed as today, but:
 
 - it is not taken from the queue until the bus has been idle for `quietMs`, and a line that takes the bus meanwhile starts that wait again; other waiting lines are not held up by it;
-- it comes back once. A second cut drops it, logged as `cut twice`.
+- it comes back once. A second cut drops it, logged as `cut twice`;
+- it does not come back at all when the driver has heard most of it (approved by Niklas on 2026-12-23): more than half of the line's own clips by time, the radio frame not counted, and every number in it at least started. Logged as `mostly heard`. The number is the news in these lines, and in a position call it comes last, so half the time alone would drop it unheard. The lengths come from the audio layer (#1998). When one cannot be read, the line comes back.
 
 The five opponent-pit contracts set 2000 ms, and so do the gap and position calls, which restart the same way (widened by Niklas on 2026-12-23): `gap-trend`, `gap-threshold`, `position-change`, `overtake-gained-position`, `overtake-lost-position` and `position-pit-visit`. Of the 19 cut lines in the maintainer's logs, 4 were pit lines and 9 were gap or position calls. `overtake-pitted-cars` keeps its `dropWhenCut`. Each line's own max wait (8 s from the first offer by default, 20 s for `position-pit-visit`) still applies, so a line that cannot find a quiet moment in that time is dropped as too old. `cutReplay` excludes `resumable` and `dropWhenCut`, checked at load time.
 
@@ -61,7 +62,7 @@ The event and its payload, the five contracts and their weight, the clips, and t
 
 ## Order of work
 
-After #1728 (3.12.0), which owns the confirm. #1994 changes the same diff; either can go first, and a car it leaves out never enters the wave.
+After #1728 (3.12.0), which owns the confirm, and after #1998, which adds the clip lengths. #1994 changes the same diff; either can go first, and a car it leaves out never enters the wave.
 
 ## Out of scope
 
@@ -73,7 +74,7 @@ After #1728 (3.12.0), which owns the confirm. #1994 changes the same diff; eithe
 ## Testing
 
 - Unit, `diffOpponentPit`: waves of one, two, three and five cars; the window extended by an open approach and stopped at 4 s; an approach that is not confirmed; a second window in the same episode; the leader arriving after two lines; each opt-in off; a session change or replay with a window open announces nothing.
-- Unit, scheduler: a cut `cutReplay` line waits out the quiet time, the wait starts again when another line plays, other lines pass it, a second cut drops it, the max wait holds, and the two excluded combinations are refused.
+- Unit, scheduler: a cut `cutReplay` line waits out the quiet time, the wait starts again when another line plays, other lines pass it, a second cut drops it, a line more than half said is dropped and one whose number is still to come is not, an unreadable length brings it back, the max wait holds, and the two excluded combinations are refused.
 - Both logged sequences (12:22:27 and 17:33:41) as tests, asserting which lines start and how often.
 - Scenario harness: a two-car wave, a four-car wave, and a pit line cut by "Car left".
 - By hand (Niklas): a race with a pit window, listening for at most two lines per wave and no line started three times.
