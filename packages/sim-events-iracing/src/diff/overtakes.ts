@@ -645,6 +645,17 @@ export function diffOvertakes(
       }
     } else {
       // Player gave the spot back — drop the pending gain, its crossings with it.
+      //
+      // A known limit (issue #943): only the settled boundary is handed on,
+      // not the crossings still net. So after two reversals inside the hold, a
+      // racing pass made before the first one is lost: past racing car 3, car
+      // 4 by from the pit lane, then car 4 and pitted car 2 passed reads as two
+      // pitted-car places, not as a pass. The position said stays right; only
+      // the kind of line is wrong. The loss side below has the mirror. A ledger
+      // carried through reversals (f92e241d5) fixed it, but was reverted: it
+      // changed callouts with one reversal or none, and its cancel was not
+      // idempotent when a throw re-runs this step against one baseline
+      // (#1559), which the returned-cars skip is.
       // From its settled boundary: its own ceiling, if it opened on a loss given back.
       givenBackFrom = pitCycle.pendingGainCeiling ?? {
         previousPosition: slice.pendingGainPrevPos,
@@ -752,6 +763,7 @@ export function diffOvertakes(
       }
     } else {
       // Player won the spot back — drop the pending loss, its crossings with it.
+      // The mirror of the known limit at the gain side's give-back above.
       // From its settled boundary: its own floor, if it opened on a gain given back.
       lossGivenBackFrom = pitCycle.pendingLossFloor ?? {
         previousPosition: slice.pendingLossPrevPos,
