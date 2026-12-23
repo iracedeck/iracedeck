@@ -302,7 +302,7 @@ It is a catalog change, reviewed at `xhigh`. **The pin is one-way and exhaustive
 | `eventType` | `official` when `WeekendInfo.Official` is 1; `league` when `LeagueID` is above 0; `test` for `Offline Testing` / `EventType: Test`; `ai` for an offline session with AI opponents (`CarIsAI` in `DriverInfo.Drivers`); `hosted` for any other online session, AI cars included; `null` for anything else |
 | `kind` | `classifySessionKind` (#1111) |
 | `team` | `WeekendInfo.TeamRacing` |
-| `scheduledSeconds` / `scheduledLaps` | the current `SessionInfo.Sessions[]` entry's `SessionTime` and `SessionLaps`, `null` for `unlimited` |
+| `scheduledSeconds` / `scheduledLaps` | the current `SessionInfo.Sessions[]` entry's `SessionTime` and `SessionLaps`, `null` for `unlimited`. A `SessionTime` of exactly 86400 s beside a lap limit is `null` too: iRacing writes that filler for an AI race set in laps (every such capture, 3 to 20 laps, #1933), and reading it as a limit would report a 3-lap race as a 24-hour one. Without a lap limit it stays 24 hours |
 | `track` | `TrackID`, `readTrackDisplayName`, `readTrackConfigName`, under `IRACING_SIM_ID` |
 | `car` | the player's entry in `DriverInfo.Drivers` (at `DriverCarIdx`): `CarID` and `CarScreenName`, under `IRACING_SIM_ID`; `null` when there is no player car |
 | `carClass` | the player's `CarClassShortName` |
