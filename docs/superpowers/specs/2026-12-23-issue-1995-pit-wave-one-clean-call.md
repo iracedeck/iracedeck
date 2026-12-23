@@ -1,6 +1,6 @@
 # A pit wave in one clean call
 
-> **Issue:** [#1995](https://github.com/iracedeck/iracedeck/issues/1995) · **Related:** #464, #622, #758, #1185, #1681, #1728, #1994 · **Supersedes:** _none_ · **Superseded by:** _none_
+> **Issue:** [#1995](https://github.com/iracedeck/iracedeck/issues/1995) · **Related:** #464, #622, #758, #1185, #1681, #1728, #1994, #1998 · **Supersedes:** _none_ · **Superseded by:** _none_
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 
@@ -42,7 +42,7 @@ A new contract field, `cutReplay: { quietMs: number }`, for a queueable line. Wh
 - it is not taken from the queue until the bus has been idle for `quietMs`, and a line that takes the bus meanwhile starts that wait again; other waiting lines are not held up by it;
 - it comes back once. A second cut drops it, logged as `cut twice`.
 
-The five opponent-pit contracts set 2000 ms. Their max wait (8 s from the first offer) still applies, so a line that cannot find a quiet moment in that time is dropped as too old. `cutReplay` excludes `resumable` and `dropWhenCut`, checked at load time.
+The five opponent-pit contracts set 2000 ms, and so do the gap and position calls, which restart the same way (widened by Niklas on 2026-12-23): `gap-trend`, `gap-threshold`, `position-change`, `overtake-gained-position`, `overtake-lost-position` and `position-pit-visit`. Of the 19 cut lines in the maintainer's logs, 4 were pit lines and 9 were gap or position calls. `overtake-pitted-cars` keeps its `dropWhenCut`. Each line's own max wait (8 s from the first offer by default, 20 s for `position-pit-visit`) still applies, so a line that cannot find a quiet moment in that time is dropped as too old. `cutReplay` excludes `resumable` and `dropWhenCut`, checked at load time.
 
 Replayed against the log, the P17 line starts at 17:33:41, is cut, waits through the merge call, and is said once more, whole, or dropped if its 8 s are up.
 
@@ -57,7 +57,7 @@ The event and its payload, the five contracts and their weight, the clips, and t
 - **`dropWhenCut`.** A line cut after 0.3 s has told the driver nothing, and a stop by the car ahead changes his race.
 - **`resumable`.** It continues from the cut clip only when the expansion is unchanged, and the number is read live. The driver would also hear "is pitting" with no subject after a spotter call.
 - **Giving the five contracts one family.** They would cut each other, which #622 avoided on purpose.
-- **Changing the replay for every line.** Other lines have their own answers (`resumable`, `dropWhenCut`). Any of them can take the new field later.
+- **Changing the replay for every line.** The remaining lines have their own answers (`resumable`, `dropWhenCut`). Any of them can take the new field later.
 
 ## Order of work
 
@@ -66,6 +66,7 @@ After #1728 (3.12.0), which owns the confirm. #1994 changes the same diff; eithe
 ## Out of scope
 
 - Joining any two callouts into one radio message (#464).
+- Letting a line that is almost done finish instead of cutting it (#1998).
 - The calls that often follow a wave: places gained on pitted cars (#943, #1990) and gaps.
 - Keeping the number a cut line first said. It stays a live read, as #622 decided.
 
