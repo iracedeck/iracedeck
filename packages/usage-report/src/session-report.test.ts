@@ -70,6 +70,14 @@ describe("SessionReportV1Schema", () => {
     });
   });
 
+  it("the key walk names a closed record's keys and refuses an object that admits unnamed ones", () => {
+    const events = z.object({ events: z.record(z.enum(["refuels", "stops"]), z.number()) });
+
+    expect(schemaKeyPaths(events)).toEqual(["events", "events.refuels", "events.stops"]);
+    expect(schemaKeyPaths(z.record(z.string(), z.number()))).toEqual([]);
+    expect(() => schemaKeyPaths(z.object({}).catchall(z.number()))).toThrow(/admits keys/);
+  });
+
   it("holds no count, id or version field at any depth", () => {
     const keys = leafKeys(schemaKeyPaths(SessionReportV1Schema));
 

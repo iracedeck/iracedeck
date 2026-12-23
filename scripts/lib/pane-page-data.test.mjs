@@ -34,6 +34,12 @@ describe("buildPanePageData", () => {
     expect(data.sections[0].blocks[0].html).toContain('href="https://iracedeck.com/docs/"');
   });
 
+  it("passes a subheading through as plain text, which the partial escapes", () => {
+    const data = buildPanePageData(PRIVACY_PAGE, "## S\n\n### This & that\n\nText.\n");
+
+    expect(data.sections[0].blocks[0]).toEqual({ type: "subheading", text: "This & that" });
+  });
+
   it("passes an action block through as its id alone", () => {
     const data = buildPanePageData(
       GETTING_STARTED_PAGE,

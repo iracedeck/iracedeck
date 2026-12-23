@@ -18,6 +18,7 @@
 // The grammar, in full:
 //
 //   ## Heading            starts a section
+//   ### Heading           a subheading inside a section (#1980)
 //   any other text        a paragraph (consecutive lines fold into one)
 //   - item                a list item (consecutive lines form one list)
 //   <!-- ird:action id -->  an interactive control, rendered by the pane only
@@ -42,6 +43,9 @@ export class PanePageParseError extends Error {
 
 const FRONTMATTER_FENCE = /^---[ \t]*$/;
 const SECTION_HEADING = /^##[ \t]+(.*\S)[ \t]*$/;
+const SUBHEADING = /^###[ \t]+(.*\S)[ \t]*$/;
+/** Markdown's closing hashes: the website drops them, leaving `### ###` empty; the pane would show them. */
+const CLOSING_HASHES = /(?:^|[ \t])#+$/;
 const BULLET_LINE = /^-[ \t]+(.*\S)[ \t]*$/;
 const ACTION_MARKER = /^<!--[ \t]*ird:action[ \t]+([a-z][a-z0-9-]*)[ \t]*-->[ \t]*$/;
 /** A marker ANYWHERE in a line, so one that is not alone on its line is caught rather than escaped into view. */
@@ -58,7 +62,7 @@ const LOOKS_LIKE_HTML = /<[!/a-zA-Z]/;
  * @type {ReadonlyArray<{ pattern: RegExp, what: string }>}
  */
 const UNSUPPORTED = Object.freeze([
-  { pattern: /^#(?!#[ \t])#*[ \t]/, what: "a heading of another level — the page has one level, `##`" },
+  { pattern: /^#(?!##?[ \t])#*[ \t]/, what: "a heading of another level — the page has `##` and `###`" },
   { pattern: /^>[ \t]?/, what: "a blockquote" },
   { pattern: /^\|/, what: "a table" },
   { pattern: /^(?:```|~~~)/, what: "a code fence" },
@@ -93,9 +97,10 @@ function skipFrontmatter(lines, fileName) {
 
 /**
  * @typedef {{ type: "paragraph", text: string }} ParagraphBlock
+ * @typedef {{ type: "subheading", text: string }} SubheadingBlock
  * @typedef {{ type: "list", items: string[] }} ListBlock
  * @typedef {{ type: "action", id: string }} ActionBlock
- * @typedef {ParagraphBlock | ListBlock | ActionBlock} PanePageBlock
+ * @typedef {SubheadingBlock | ParagraphBlock | ListBlock | ActionBlock} PanePageBlock
  * @typedef {{ title: string, blocks: PanePageBlock[] }} PanePageSection
  */
 
@@ -133,6 +138,23 @@ export function parsePanePage(source, fileName = DEFAULT_FILE_NAME) {
     }
   };
 
+  /**
+   * What a heading closes must hold something: a section, or the subheading
+   * it ends with. An empty one reads as a hole on both surfaces.
+   *
+   * @param {number} line
+   */
+  const closeHeading = (line) => {
+    flush();
+
+    const { title, blocks } = current();
+    const last = blocks[blocks.length - 1];
+
+    if (!last) throw fail(`section "${title}" has no content`, line);
+
+    if (last.type === "subheading") throw fail(`subheading "${last.text}" has no content`, line);
+  };
+
   for (let i = start; i < lines.length; i++) {
     const raw = lines[i];
     const lineNo = i + 1;
@@ -158,13 +180,7 @@ export function parsePanePage(source, fileName = DEFAULT_FILE_NAME) {
     const heading = SECTION_HEADING.exec(text);
 
     if (heading) {
-      if (sections.length > 0) {
-        flush();
-
-        if (current().blocks.length === 0) {
-          throw fail(`section "${current().title}" has no content`, lineNo);
-        }
-      }
+      if (sections.length > 0) closeHeading(lineNo);
 
       sections.push({ title: heading[1], blocks: [] });
       continue;
@@ -202,6 +218,23 @@ export function parsePanePage(source, fileName = DEFAULT_FILE_NAME) {
       throw fail("raw HTML — the pane escapes it into visible text; wrap a literal in backticks", lineNo);
     }
 
+    const subheading = SUBHEADING.exec(text);
+
+    if (subheading) {
+      if (CLOSING_HASHES.test(subheading[1])) {
+        throw fail("a subheading with closing hashes — the website drops them and the pane would show them", lineNo);
+      }
+
+      flush();
+
+      const last = current().blocks.at(-1);
+
+      if (last?.type === "subheading") throw fail(`subheading "${last.text}" has no content`, lineNo);
+
+      current().blocks.push({ type: "subheading", text: subheading[1] });
+      continue;
+    }
+
     const bullet = BULLET_LINE.exec(text);
 
     if (bullet) {
@@ -220,11 +253,7 @@ export function parsePanePage(source, fileName = DEFAULT_FILE_NAME) {
 
   if (sections.length === 0) throw fail("the page has no `## ` sections", lines.length);
 
-  flush();
-
-  if (current().blocks.length === 0) {
-    throw fail(`section "${current().title}" has no content`, lines.length);
-  }
+  closeHeading(lines.length);
 
   return { sections };
 }

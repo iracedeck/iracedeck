@@ -104,9 +104,52 @@ More prose.
     ]);
   });
 
+  it("reads a ### heading as a subheading inside its section", () => {
+    const { sections } = parsePanePage("## S\n\nIntro.\n### Sub\nText.\n");
+
+    expect(sections).toEqual([
+      {
+        title: "S",
+        blocks: [
+          { type: "paragraph", text: "Intro." },
+          { type: "subheading", text: "Sub" },
+          { type: "paragraph", text: "Text." },
+        ],
+      },
+    ]);
+  });
+
+  it.each([
+    ["before another subheading", "## S\n\n### Empty\n\n### Next\n\nText.\n"],
+    ["before the next section", "## S\n\n### Empty\n\n## Next\n\nText.\n"],
+    ["at the end of the page", "## S\n\n### Empty\n"],
+  ])("rejects an empty subheading %s", (_where, source) => {
+    expect(() => parsePanePage(source)).toThrow(/subheading "Empty" has no content/);
+  });
+
+  it.each([
+    ["raw HTML", "### <b>Consent</b>", /raw HTML/],
+    ["an action marker", "### Consent <!-- ird:action go -->", /not alone on its line/],
+    ["nothing but closing hashes", "### ###", /closing hashes/],
+    ["closing hashes", "### Consent ###", /closing hashes/],
+  ])("rejects %s in a subheading", (_what, line, message) => {
+    expect(() => parsePanePage(`## S\n\n${line}\n\nText.\n`)).toThrow(message);
+  });
+
+  it("keeps a hash that belongs to a subheading's text", () => {
+    expect(parsePanePage("## S\n\n### Plugins in C#\n\nText.\n").sections[0].blocks[0]).toEqual({
+      type: "subheading",
+      text: "Plugins in C#",
+    });
+  });
+
+  it("rejects a subheading before the first section", () => {
+    expect(() => parsePanePage("### Sub\n\nText.\n")).toThrow(/content before the first/);
+  });
+
   describe("rejects what the pane cannot render", () => {
     const cases = [
-      ["a heading of another level", "### Too deep"],
+      ["a heading of another level", "#### Too deep"],
       ["a heading of another level", "# Too shallow"],
       ["a blockquote", "> quoted"],
       ["a table", "| a | b |"],

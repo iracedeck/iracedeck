@@ -55,7 +55,7 @@ describe("ird-usage-ask", () => {
 
       expect(card(el)?.textContent).toBe("Help make iRaceDeck better?");
       expect(el.querySelector(".ird-usage-ask-text")?.textContent).toBe(
-        "iRaceDeck can send a small daily summary of which actions and features you use, under a random ID made on this computer, and a short anonymous note about each session, sent with the daily summary: the track, the car and roughly how long. No names, no iRacing account or session IDs, nothing you typed. You can see exactly what's sent and turn it off any time.",
+        "iRaceDeck can send a small daily summary of how you use it, under a random ID made on this computer, and a short anonymous note about each session, such as the track, the car and roughly how long. It helps decide what to build and fix. New versions may add to what's shared, and every addition is listed on the Privacy page. Never your name, your iRacing account or session IDs, or anything you typed. You can see exactly what's sent and turn it off any time.",
       );
       expect(byClass(el, "ird-usage-ask-yes")?.textContent).toBe("Yes, share usage data");
       expect(byClass(el, "ird-usage-ask-no")?.textContent).toBe("No thanks");

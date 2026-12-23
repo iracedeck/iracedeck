@@ -73,6 +73,7 @@ import {
   USAGE_DATA_CONSENT_SCOPE_KEY,
   USAGE_DATA_ENABLED_KEY,
   USAGE_DATA_OPT_OUT_PENDING_KEY,
+  type UsageDataAdditionNotice,
   type UsageDataPreview,
   type UsageDataState,
   type UsageDataStatus,
@@ -90,6 +91,7 @@ import {
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 
+import { additionsSince, USAGE_DATA_ADDITIONS, type UsageDataAddition } from "./additions.js";
 import type { DayAggregate } from "./day-aggregate.js";
 import { type DevSendNow, resolveDevSendNow, USAGE_DEV_SEND_NOW_ENV } from "./dev-send-now.js";
 import {
@@ -131,9 +133,13 @@ import {
 import { isNewerVersion } from "./version.js";
 
 /**
- * The consent scope of this build (spec §6.1). Adding a value to an existing
- * field is within the scope; a new category of data raises it, and a stored
- * consent under a lower scope is then treated as not given.
+ * The consent scope of this build (spec §6.1). A stored consent under a lower
+ * scope is treated as not given: sharing turns off and the user is asked
+ * again. The yes is to one purpose and four kinds of data (#1980), so a new
+ * field within them does not raise it and is told instead
+ * ({@link USAGE_DATA_ADDITIONS}). It goes up for anything on the Privacy
+ * page's "What is never sent" list, a new purpose, a kind of data outside the
+ * four, or an ID on session notes.
  */
 export const USAGE_DATA_SCOPE = 1;
 
@@ -183,6 +189,8 @@ export interface CreateUsageDataOptions {
   readonly randomUUID?: () => string;
   /** The global settings; {@link globalSettingsPort} by default. */
   readonly settings?: UsageSettingsPort;
+  /** Test hook: what was added to the collected data; {@link USAGE_DATA_ADDITIONS} by default. */
+  readonly additions?: readonly UsageDataAddition[];
   /** Test hook: the store to use instead of a file store at `path`. */
   readonly store?: SettingsStore;
   /** Test hook: the request deadline signal (`abortAfter` by default). */
@@ -323,6 +331,8 @@ class Service implements UsageDataService {
   private starting: Promise<void> | null = null;
   private store: SettingsStore | null = null;
   private state: UsageState = createUsageState();
+  /** The ask was shown before the settings were ready; {@link run} stamps it once they are. */
+  private askedBeforeReady = false;
   /** The toggle as last seen; the listener acts on a change of it. */
   private enabledSetting = false;
   /** `stop()` was called: no timer, request or subscription is started after it. */
@@ -454,6 +464,8 @@ class Service implements UsageDataService {
     // which the toggle's value after the load would hide (`reconcileConsent`).
     this.enabledSetting = this.settings.read()[USAGE_DATA_ENABLED_KEY] === true;
     this.unsubscribes.push(this.settings.onChange((settings) => this.settingsChanged(settings)));
+
+    if (this.askedBeforeReady) this.askShown();
 
     const raw = await reading;
 
@@ -600,8 +612,9 @@ class Service implements UsageDataService {
   /**
    * The consent scope check, then the toggle read against the state (§6.1, §5.7).
    *
-   * On with no scope stored at all is a yes given now: the scope (and the
-   * asked marker, when there is none) is stamped. Scope 1 is the first scope,
+   * On with no scope stored at all is a yes given now: the scope and the
+   * asked marker are stamped, over an older marker too, since what was added
+   * before this yes is covered by it (#1980). Scope 1 is the first scope,
    * so no build ever recorded a yes without one on purpose; the only way to
    * that state is a toggle change the listener did not see (made while the
    * start was still loading, before it subscribed), and then the user has
@@ -629,8 +642,7 @@ class Service implements UsageDataService {
       if (scope === undefined) {
         this.logger.debug(`Usage data: on with no consent scope stored; recorded as given under ${USAGE_DATA_SCOPE}`);
         this.stampConsentScope();
-
-        if (!isVersionMarker(settings[USAGE_DATA_ASKED_VERSION_KEY])) this.stampAsked();
+        this.stampAsked();
       } else if (typeof scope !== "number" || !Number.isFinite(scope) || scope < USAGE_DATA_SCOPE) {
         this.logger.debug(
           `Usage data: consent was given under scope ${typeof scope === "number" ? scope : "unreadable"}, this build's is ${USAGE_DATA_SCOPE}; asking again`,
@@ -824,9 +836,21 @@ class Service implements UsageDataService {
     }
   }
 
+  /**
+   * An ask alone never moves a marker that is there: it may hold the version
+   * of a yes, which additions are compared with (#1980). Before the settings
+   * are loaded a stored marker cannot be seen, and a stamp would be laid over
+   * it, so the ask is remembered and applied by {@link run}.
+   */
   askShown(): void {
     try {
-      this.stampAsked();
+      if (!this.settings.isReady()) {
+        this.askedBeforeReady = true;
+
+        return;
+      }
+
+      if (!isVersionMarker(this.settings.read()[USAGE_DATA_ASKED_VERSION_KEY])) this.stampAsked();
     } catch (error: unknown) {
       this.logger.debug(`Usage data: stamping the asked marker failed: ${describeError(error)}`);
     }
@@ -1295,6 +1319,21 @@ class Service implements UsageDataService {
     return this.state.stoppedForVersion === null ? "collecting" : "paused";
   }
 
+  /**
+   * What was added since the user said yes (#1980): the additions newer than
+   * the asked marker, which holds the version the toggle last changed in. By
+   * the toggle rather than the state, so a run the usage file left inactive
+   * still tells them.
+   */
+  private additionsSinceYes(): readonly UsageDataAdditionNotice[] {
+    if (!this.enabledSetting) return [];
+
+    return additionsSince(
+      this.options.additions ?? USAGE_DATA_ADDITIONS,
+      this.settings.read()[USAGE_DATA_ASKED_VERSION_KEY],
+    );
+  }
+
   async preview(): Promise<UsageDataPreview> {
     try {
       if (this.starting !== null) await this.starting;
@@ -1308,6 +1347,7 @@ class Service implements UsageDataService {
       lastSentDate: this.state.lastSent?.date ?? null,
       erasePending: this.state.pendingErase.length > 0,
       hasId: this.state.installId !== null || this.state.retiredIds.length > 0,
+      additions: this.additionsSinceYes(),
     };
     const lastSent = this.state.lastSent === null ? null : { ...this.state.lastSent };
 

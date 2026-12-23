@@ -59,7 +59,40 @@
         },
         {
           "type": "paragraph",
-          "html": "Reports are collected on your computer and sent once a day, in the background, never while you are in a session. If iracedeck.com cannot be reached, iRaceDeck quietly tries again the next day; anything older than a week is thrown away unsent. If iRaceDeck ever needs to stop collecting, iracedeck.com can pause it until your next update, and the setting then says so. If a later version wants to collect a new kind of data, sharing turns itself off and iRaceDeck asks you again."
+          "html": "Reports are collected on your computer and sent once a day, in the background, never while you are in a session. If iracedeck.com cannot be reached, iRaceDeck quietly tries again the next day; anything older than a week is thrown away unsent. If iRaceDeck ever needs to stop collecting, iracedeck.com can pause it until your next update, and the setting then says so."
+        },
+        {
+          "type": "subheading",
+          "text": "What your yes covers"
+        },
+        {
+          "type": "paragraph",
+          "html": "You say yes to sharing data for one purpose: deciding what to build and fix in iRaceDeck. It covers four kinds of data:"
+        },
+        {
+          "type": "list",
+          "items": [
+            "<strong>How you use iRaceDeck:</strong> its actions, features and settings.",
+            "<strong>What you run it on:</strong> versions, decks and Windows.",
+            "<strong>What you drive, and in general terms what happens in a session:</strong> for example the track, the car, or how many times you refuelled.",
+            "<strong>How well iRaceDeck works:</strong> for example errors and speed."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "New versions may add to these without asking again. Every addition is listed below with its version, and the Usage data settings show the ones added since you said yes."
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>We will always ask again</strong> before collecting anything listed under &quot;What is never sent&quot;, using the data for another purpose, or putting an ID on session notes. Sharing then turns off until you say yes."
+        },
+        {
+          "type": "subheading",
+          "text": "What has been added"
+        },
+        {
+          "type": "paragraph",
+          "html": "Nothing yet. Usage data first came with iRaceDeck 3.11.0."
         }
       ]
     },
@@ -116,7 +149,7 @@
         },
         {
           "type": "paragraph",
-          "html": "The track and car IDs identify a track layout and a car model, never a driver, and they appear only on the session note, which has no ID. A note holds nothing about how you did: no result, position, number of laps driven, lap time or incident."
+          "html": "The track and car IDs identify a track layout and a car model, never a driver, and they appear only on the session note, which has no ID. A note holds nothing about your results: no finishing result, position, number of laps driven or lap time."
         }
       ]
     },

@@ -141,6 +141,7 @@ export {
   USAGE_DATA_ENABLED_KEY,
   type UsageDataPreview,
   type UsageDataState,
+  type UsageDataAdditionNotice,
   type UsageDataStatus,
   USAGE_PREVIEW_PATH,
 } from "./usage-data.js";
