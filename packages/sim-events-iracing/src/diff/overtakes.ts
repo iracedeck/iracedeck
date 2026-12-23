@@ -526,6 +526,21 @@ export function diffOvertakes(
 
   // ── Confirm pending GAIN ──────────────────────────────────────────────
   if (slice.pendingGainPos > 0) {
+    // A pit-cycle gain given back only in part (issue #943): past two cars in
+    // their boxes, one of them back past inside the hold. What survives is
+    // still a gain from where it opened, so it holds at the live position,
+    // with the cars that came back already out of its list
+    // ({@link collectGained}), rather than being dropped whole and its
+    // remainder heard as a place lost. A pass with a racing crossing in it
+    // keeps the rule every pass has, given back on any place lost.
+    if (
+      currentPos > slice.pendingGainPos &&
+      currentPos < (classSpace ? slice.pendingGainPrevClassPos : slice.pendingGainPrevPos) &&
+      isPitCycleGain(pitCycle.pendingGainCrossings)
+    ) {
+      slice.pendingGainPos = currentPos;
+    }
+
     if (currentPos <= slice.pendingGainPos) {
       if (now - slice.pendingGainTime >= OVERTAKE_HOLD_MS) {
         const carBehindIdx = classSpace
@@ -668,6 +683,16 @@ export function diffOvertakes(
 
   // ── Confirm pending LOSS ──────────────────────────────────────────────
   if (slice.pendingLossPos > 0) {
+    // The mirror: a pit-cycle loss won back only in part holds at the live
+    // position, its cars passed back already out of its list.
+    if (
+      currentPos < slice.pendingLossPos &&
+      currentPos > (classSpace ? slice.pendingLossPrevClassPos : slice.pendingLossPrevPos) &&
+      isPitCycleLoss(pitCycle.pendingLossCrossings)
+    ) {
+      slice.pendingLossPos = currentPos;
+    }
+
     if (currentPos >= slice.pendingLossPos) {
       if (now - slice.pendingLossTime >= OVERTAKE_HOLD_MS) {
         const carAheadIdx = classSpace
@@ -783,7 +808,14 @@ export function diffOvertakes(
   // Not on a tick a gain confirmed (issue #943): the confirmation carried
   // this tick's places and consumed its crossings, and a second pending for
   // the same places would count them again. The loss side mirrors it.
-  if (lastEffective > 0 && currentPos < lastEffective && slice.pendingGainPos < 0 && !gainConfirmed) {
+  // Nor while a loss is still pending: one won back in part holds open (above).
+  if (
+    lastEffective > 0 &&
+    currentPos < lastEffective &&
+    slice.pendingGainPos < 0 &&
+    slice.pendingLossPos < 0 &&
+    !gainConfirmed
+  ) {
     const jump = lastEffective - currentPos;
 
     if (jump <= OVERTAKE_MAX_JUMP) {
@@ -803,7 +835,13 @@ export function diffOvertakes(
   }
 
   // ── Detect NEW loss ───────────────────────────────────────────────────
-  if (lastEffective > 0 && currentPos > lastEffective && slice.pendingLossPos < 0 && !lossConfirmed) {
+  if (
+    lastEffective > 0 &&
+    currentPos > lastEffective &&
+    slice.pendingLossPos < 0 &&
+    slice.pendingGainPos < 0 &&
+    !lossConfirmed
+  ) {
     const jump = currentPos - lastEffective;
 
     if (jump <= OVERTAKE_MAX_JUMP) {

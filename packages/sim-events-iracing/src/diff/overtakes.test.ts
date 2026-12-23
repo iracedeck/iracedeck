@@ -3731,6 +3731,92 @@ describe("diffOvertakes — a gain after a loss given back counts only what noth
   });
 });
 
+describe("diffOvertakes — a pit-cycle change given back only in part (#943)", () => {
+  // P4 said, P3 in the burst (car 3 in its stall).
+  const pits = { stall: [3, 2, 1], lane: [4, 5] };
+  const PAST_TWO_BOXES = [PLAYER_IDX, 1, 2, 3, 4, 5];
+  const ONE_BACK_PAST = [1, PLAYER_IDX, 2, 3, 4, 5];
+  const TWO_BY_FROM_LANE = [1, 2, 4, 5, PLAYER_IDX, 3];
+  const ONE_PASSED_BACK = [1, 2, 4, PLAYER_IDX, 5, 3];
+
+  /**
+   * Tick `order` at `now`, or, with `twice`, as a tick whose step threw after
+   * the diff and ran again against the same baselines (#1559): the first
+   * run's events are dropped and its baselines put back, its other writes kept.
+   */
+  function tick(race: ReturnType<typeof pitCycleRace>, order: readonly number[], now: number, twice: boolean): void {
+    if (twice) {
+      const slice = race.state.overtakes;
+      const baselines = {
+        lastPosition: slice.lastPosition,
+        lastClassPosition: slice.lastClassPosition,
+        previousOrder: slice.previousOrder,
+      };
+      const published = race.events.length;
+
+      race.at(order, now, pits);
+      race.events.length = published;
+      Object.assign(slice, baselines);
+    }
+
+    race.at(order, now, pits);
+  }
+
+  function pastTwoBoxesOneBack(twice: boolean): PendingEvent[] {
+    const race = raceWithOpenBurst();
+
+    race.at(PAST_TWO_BOXES, 5000, pits);
+    tick(race, ONE_BACK_PAST, 6000, twice);
+    race.at(ONE_BACK_PAST, 6000 + OVERTAKE_HOLD_MS, pits);
+    race.at(ONE_BACK_PAST, 6000 + OVERTAKE_HOLD_MS + PIT_CYCLE_QUIET_MS + 1000, pits);
+
+    return race.events;
+  }
+
+  function twoByFromLaneOneBack(twice: boolean): PendingEvent[] {
+    const race = raceWithOpenBurst();
+
+    race.at(TWO_BY_FROM_LANE, 5000, pits);
+    tick(race, ONE_PASSED_BACK, 6000, twice);
+    race.at(ONE_PASSED_BACK, 6000 + OVERTAKE_HOLD_MS, pits);
+    race.at(ONE_PASSED_BACK, 6000 + OVERTAKE_HOLD_MS + PIT_CYCLE_QUIET_MS + 1000, pits);
+
+    return race.events;
+  }
+
+  it("keeps the place that survives: past two cars in their boxes, one back past, is two places from P4 to P2 and no place lost", () => {
+    const events = pastTwoBoxesOneBack(false);
+
+    expect(events.map((e) => e.event)).toEqual(["position.pittedCarsPassed"]);
+    expect(events[0]?.data).toMatchObject({ places: 2, previousPosition: 4, position: 2 });
+  });
+
+  it("keeps the loss that survives: two by from the pit lane, one passed back, takes the burst's place and says nothing", () => {
+    const events = twoByFromLaneOneBack(false);
+
+    expect(events).toEqual([]);
+  });
+
+  it.each([
+    { name: "the gain", run: pastTwoBoxesOneBack },
+    { name: "the loss", run: twoByFromLaneOneBack },
+  ])("gives the same result for $name when the tick given back in part runs twice after a throw (#1559)", ({ run }) => {
+    expect(run(true)).toEqual(run(false));
+  });
+
+  it("leaves a pass given back in part as before: a racing gain is still given back on any place lost", () => {
+    const race = pitCycleRace(P5);
+
+    // Past cars 4 and 3 on the circuit: P3, pending from P5.
+    race.at([1, 2, PLAYER_IDX, 3, 4, 5], 1000);
+    // Car 3 back past: P4.
+    race.at([1, 2, 3, PLAYER_IDX, 4, 5], 2000);
+
+    expect(race.state.overtakes.pendingGainPos).toBe(-1);
+    expect(race.state.overtakes.pendingLossPos).toBe(4);
+  });
+});
+
 describe("the pitCycle slice (#943)", () => {
   it("starts empty, as the replay wipe's fresh state does", () => {
     expect(createInitialState().pitCycle).toEqual({
