@@ -35,12 +35,14 @@ const CHARLOTTE = { sim: "iracing", trackId: 556, trackName: "charlotte 2025 ova
 const SPA = { sim: "iracing", trackId: 523, trackName: "spa 2024 up", trackConfigName: "Grand Prix" };
 const ZOLDER = { sim: "iracing", trackId: 199, trackName: "zolder gp", trackConfigName: "Grand Prix" };
 const TSUKUBA = { sim: "iracing", trackId: 324, trackName: "tsukuba 2kfull", trackConfigName: "" };
+const RED_BULL_RING = { sim: "iracing", trackId: 403, trackName: "spielberg gp", trackConfigName: "Grand Prix" };
 
 const V8GP = { sim: "iracing", carId: 213, carName: "EURO NASCAR V8GP" };
 const CAMARO = { sim: "iracing", carId: 139, carName: "NASCAR Chevrolet Camaro ZL1" };
 const PORSCHE = { sim: "iracing", carId: 169, carName: "Porsche 911 GT3 R (992)" };
 const MUSTANG = { sim: "iracing", carId: 185, carName: "Ford Mustang GT3" };
 const SF23 = { sim: "iracing", carId: 171, carName: "Super Formula SF23 - Toyota" };
+const SFL324 = { sim: "iracing", carId: 178, carName: "Super Formula Lights 324" };
 
 /** The hosted Zolder race every derived online fixture starts from. */
 const HOSTED: SessionDescriptor = {
@@ -82,6 +84,19 @@ const EXPECTED: Record<string, SessionDescriptor> = {
     track: ADELAIDE,
     trackDisplayName: "Adelaide Street Circuit",
     car: V8GP,
+    carClass: "",
+  },
+  // A race against the AI set to 3 laps: iRacing's "86400.0000 sec" beside the lap count is no time limit (#1933).
+  "offline-ai-lap-race": {
+    sim: "iracing",
+    kind: "race",
+    eventType: "ai",
+    team: false,
+    scheduledSeconds: null,
+    scheduledLaps: 3,
+    track: RED_BULL_RING,
+    trackDisplayName: "Red Bull Ring",
+    car: SFL324,
     carClass: "",
   },
   "official-race": OFFICIAL_RACE,

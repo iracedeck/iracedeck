@@ -14,11 +14,12 @@ No name, user, team or customer id, club, iRating, licence, car number, abbrevia
 
 ## Where each comes from
 
-Seven are real captures, the `sessionInfo` of a `local/telemetry-snapshot-*.json` (or, for the AI race, the raw session YAML of #1461), cut as above:
+Eight are real captures, the `sessionInfo` of a `local/telemetry-snapshot-*.json` (or, for the AI race, the raw session YAML of #1461), cut as above:
 
 | File | Capture | Session | What it pins |
 | --- | --- | --- | --- |
 | `offline-ai-race.json` | `local/1461-session-yaml/session-info-2026-10-19T15-37-05-873Z.txt` | 2, Race | `ai`; 900 s, no lap limit; a blank class |
+| `offline-ai-lap-race.json` | `telemetry-snapshot-20260929-182921-601.json`, Red Bull Ring | 0, Race | `ai` race set to 3 laps; iRacing's `"86400.0000 sec"` beside them read as no time limit (#1933) |
 | `official-race.json` | `telemetry-snapshot-20260624-214043-904.json`, Talladega | 2, Race | `official`; 16 laps, no time limit; a track with no config name |
 | `official-pre-race-practice.json` | `telemetry-snapshot-20260923-204645-762.json`, Charlotte | 0, Practice | `official` practice before an official race (`Official` 1); its qualifying (300 s, 2 laps) and race (25 laps) |
 | `official-practice.json` | `telemetry-snapshot-20260713-171511-677.json`, Spa | 0, Practice | a standalone official practice (`EventType: Practice`, `Official` 1); 7200 s |
