@@ -938,15 +938,12 @@ export type SettledPositions = { previousPosition: number; previousClassPosition
  */
 export type PitCycleState = {
   /**
-   * The ledger of the open pending change (`OvertakesState.pendingGainPos` or
-   * `pendingLossPos`), this half its gained crossings: the cars the player
-   * passed since the settled boundary, net of any that came back past. It is
-   * carried through a reversal, so a change that opens on one given back goes
-   * on from it; empty when no pending change is open. Consumed when a gain
-   * confirms; a confirmation either way empties both halves.
+   * The gained crossings of the open pending gain (`OvertakesState.pendingGainPos`),
+   * from the tick it opened; empty when none is open. Consumed when the gain
+   * confirms, discarded when the place is given back.
    */
   pendingGainCrossings: Crossing[];
-  /** The ledger's lost crossings, the mirror of {@link pendingGainCrossings}: the cars that got by, net. */
+  /** The lost crossings of the open pending loss, the mirror of {@link pendingGainCrossings}. */
   pendingLossCrossings: PendingLostCrossing[];
   /**
    * The positions a pit-cycle loss takes its places from at least: the
@@ -959,6 +956,13 @@ export type PitCycleState = {
    */
   pendingLossFloor: SettledPositions | null;
   /**
+   * The cars of a pending gain given back on the tick the open loss opened:
+   * one of them coming back past the player returns a place nothing counted,
+   * so its crossing is no part of the loss and cannot make a pit-lane loss an
+   * `overtake.lost`. Empty when the loss opened otherwise or none is open.
+   */
+  pendingLossReturnedCars: number[];
+  /**
    * The mirror of {@link pendingLossFloor} on the gain side: the positions a
    * pending loss given back on the tick the open gain opened was measured
    * from, its own floor carried on the same way. A pit-cycle gain counts its
@@ -968,6 +972,14 @@ export type PitCycleState = {
    * none is open.
    */
   pendingGainCeiling: SettledPositions | null;
+  /**
+   * The mirror of {@link pendingLossReturnedCars}: the cars of a pending loss
+   * given back on the tick the open gain opened. Passing one of them back
+   * returns a place nothing counted, so its crossing is no part of the gain
+   * and cannot make a pit-cycle gain an `overtake.completed`. Empty when the
+   * gain opened otherwise or none is open.
+   */
+  pendingGainReturnedCars: number[];
   /**
    * The cars counted into the open burst less than `PIT_CYCLE_RECROSS_MS`
    * ago, with the time the gain confirmed, for the re-cross rule; older
@@ -985,7 +997,9 @@ export function createPitCycleState(): PitCycleState {
     pendingGainCrossings: [],
     pendingLossCrossings: [],
     pendingLossFloor: null,
+    pendingLossReturnedCars: [],
     pendingGainCeiling: null,
+    pendingGainReturnedCars: [],
     recentMembers: [],
     burst: null,
   };

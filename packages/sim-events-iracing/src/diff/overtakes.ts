@@ -239,6 +239,7 @@ export type PitCycleLandmarks = {
 
 /** No crossing consumed: what {@link diffOvertakes} returns on a tick without a confirmation. Shared and frozen. */
 const NO_CROSSINGS: readonly ConsumedCrossing[] = Object.freeze([]);
+const NO_CARS: readonly number[] = Object.freeze([]);
 /** The emit of a unit that publishes nothing. */
 const noEmit = (): void => {};
 
@@ -500,12 +501,15 @@ export function diffOvertakes(
     runUnit,
   );
 
-  // The crossings since the settled boundary are one ledger while a pending
-  // change is open, carried through its reversals ({@link collectCrossings}),
-  // and collected once a tick.
-  const collected = slice.pendingGainPos > 0 || slice.pendingLossPos > 0;
+  // The cars of the open pending gain before this tick's crossings net it:
+  // if the gain is given back on this tick, they are the cars that returned it.
+  const openGainCars = slice.pendingGainPos > 0 ? pitCycle.pendingGainCrossings.map((c) => c.carIdx) : NO_CARS;
+  // The mirror: if the pending loss is given back on this tick, its cars.
+  const openLossCars = slice.pendingLossPos > 0 ? pitCycle.pendingLossCrossings.map((c) => c.carIdx) : NO_CARS;
 
-  if (collected) collectCrossings(pitCycle, crossings);
+  if (slice.pendingGainPos > 0) collectGained(pitCycle, crossings);
+
+  if (slice.pendingLossPos > 0) collectLost(pitCycle, crossings);
 
   let consumed: readonly ConsumedCrossing[] = NO_CROSSINGS;
   let gainConfirmed = false;
@@ -514,9 +518,11 @@ export function diffOvertakes(
   // a loss opening on the same tick starts at the given-back position, which
   // nothing counted, and a pit-cycle loss takes its places only from here.
   let givenBackFrom: SettledPositions | null = null;
+  let givenBackCars: readonly number[] = NO_CARS;
   // The mirror on the gain side: the positions a pending loss given back on
   // this tick was measured from, and its cars.
   let lossGivenBackFrom: SettledPositions | null = null;
+  let lossGivenBackCars: readonly number[] = NO_CARS;
 
   // ── Confirm pending GAIN ──────────────────────────────────────────────
   if (slice.pendingGainPos > 0) {
@@ -638,15 +644,14 @@ export function diffOvertakes(
         slice.pendingGainPos = currentPos;
       }
     } else {
-      // Player gave the spot back — close the pending gain. Its settled
-      // boundary is handed on (its own ceiling, if it opened on a loss given
-      // back), and so is the ledger: a loss that opens on this tick goes on
-      // from both.
+      // Player gave the spot back — drop the pending gain, its crossings with it.
+      // From its settled boundary: its own ceiling, if it opened on a loss given back.
       givenBackFrom = pitCycle.pendingGainCeiling ?? {
         previousPosition: slice.pendingGainPrevPos,
         previousClassPosition: slice.pendingGainPrevClassPos,
       };
-      closePendingGain(slice, pitCycle);
+      givenBackCars = openGainCars;
+      clearPendingGain(slice, pitCycle);
     }
   }
 
@@ -746,14 +751,14 @@ export function diffOvertakes(
         slice.pendingLossPos = currentPos;
       }
     } else {
-      // Player won the spot back — close the pending loss, handing on its
-      // settled boundary (its own floor, if it opened on a gain given back)
-      // and the ledger, the mirror of the gain side.
+      // Player won the spot back — drop the pending loss, its crossings with it.
+      // From its settled boundary: its own floor, if it opened on a gain given back.
       lossGivenBackFrom = pitCycle.pendingLossFloor ?? {
         previousPosition: slice.pendingLossPrevPos,
         previousClassPosition: slice.pendingLossPrevClassPos,
       };
-      closePendingLoss(slice, pitCycle);
+      lossGivenBackCars = openLossCars;
+      clearPendingLoss(slice, pitCycle);
     }
   }
 
@@ -778,11 +783,10 @@ export function diffOvertakes(
       // their class held at its anchor, or one released from a tow this tick
       // (#697)? Latched true on later held ticks too.
       slice.pendingGainFromRetirement = fromRetirement();
+      pitCycle.pendingGainCrossings.length = 0;
       pitCycle.pendingGainCeiling = lossGivenBackFrom;
-
-      // A gain that opens on a loss given back goes on with the ledger this
-      // tick already collected into; any other starts one from this tick.
-      if (!collected) collectCrossings(pitCycle, crossings);
+      pitCycle.pendingGainReturnedCars = [...lossGivenBackCars];
+      collectGained(pitCycle, crossings);
     }
   }
 
@@ -795,14 +799,12 @@ export function diffOvertakes(
       slice.pendingLossTime = now;
       slice.pendingLossPrevPos = slice.lastPosition;
       slice.pendingLossPrevClassPos = slice.lastClassPosition;
+      pitCycle.pendingLossCrossings.length = 0;
       pitCycle.pendingLossFloor = givenBackFrom;
-
-      if (!collected) collectCrossings(pitCycle, crossings);
+      pitCycle.pendingLossReturnedCars = [...givenBackCars];
+      collectLost(pitCycle, crossings);
     }
   }
-
-  // With no pending change open, the ledger ends: the next one starts its own.
-  if (slice.pendingGainPos <= 0 && slice.pendingLossPos <= 0) clearLedger(pitCycle);
 
   // ── Close the burst ───────────────────────────────────────────────────
   if (pitCycle.burst !== null) {
@@ -887,57 +889,67 @@ function pitCycleCrossingCount(lost: PitCycleState["pendingLossCrossings"]): num
 }
 
 /**
- * Add this tick's crossings to the ledger of the open pending change (issue
- * #943): `pendingGainCrossings` and `pendingLossCrossings` hold the cars
- * passed and the cars that got by since the settled boundary, net. A car that
- * crosses back cancels its entry, and neither list keeps it: the place it
- * gave or took was returned. The ledger is carried through a reversal, so a
- * gain confirmed after a loss given back still holds a racing pass made
- * before it, and a car passed back is no part of it. A car already in a list
- * is not added again, so a tick the diff runs twice against one baseline (a
- * throw before the baselines were written, #1559) collects each crossing
- * once; a later racing crossing of the same car replaces a milder cause,
- * since one racing crossing makes the change a pass. Whether a lost crossing
- * is a re-cross is decided here, on the tick of the crossing: the car was
- * counted into a pit-cycle gain less than {@link PIT_CYCLE_RECROSS_MS} ago
- * ({@link pruneRecentMembers} has already dropped the older ones on this
- * tick).
+ * Add this tick's gained crossings to the pending gain's list. A car already
+ * in it is not added again, so a tick the diff runs twice against one
+ * baseline (a throw before the baselines were written, #1559) collects each
+ * crossing once; a later racing crossing of the same car replaces a milder
+ * cause, since one racing crossing makes the gain a pass. A car in the list
+ * that crosses back ahead of the player is taken out of it: the gain no
+ * longer includes it, so it cannot make the gain a pass or a pit-cycle one.
+ * A car that took a loss given back on the tick the gain opened
+ * (`pendingGainReturnedCars`) is skipped: the place it gave back was never
+ * counted. (A pending gain and a pending loss are never open together: a loss opens
+ * only above the last position, which is at or above the pending gain's,
+ * and a position above the pending gain gives the gain back.)
  */
-function collectCrossings(pitCycle: PitCycleState, crossings: readonly Crossing[]): void {
-  const gained = pitCycle.pendingGainCrossings;
-  const lost = pitCycle.pendingLossCrossings;
-
+function collectGained(pitCycle: PitCycleState, crossings: readonly Crossing[]): void {
   for (const crossing of crossings) {
-    if (crossing.direction === "gained") {
-      if (dropCrossing(lost, crossing.carIdx)) continue;
-
-      const at = gained.findIndex((held) => held.carIdx === crossing.carIdx);
-
-      if (at < 0) gained.push(crossing);
-      else if (crossing.cause === "racing") gained[at] = crossing;
-
+    if (crossing.direction !== "gained") {
+      dropCrossing(pitCycle.pendingGainCrossings, crossing.carIdx);
       continue;
     }
 
-    if (dropCrossing(gained, crossing.carIdx)) continue;
+    if (pitCycle.pendingGainReturnedCars.includes(crossing.carIdx)) continue;
 
-    const recross = pitCycle.recentMembers.some((member) => member.carIdx === crossing.carIdx);
-    const at = lost.findIndex((held) => held.carIdx === crossing.carIdx);
+    const at = pitCycle.pendingGainCrossings.findIndex((held) => held.carIdx === crossing.carIdx);
 
-    if (at < 0) lost.push({ ...crossing, recross });
-    else if (crossing.cause === "racing" && !recross) lost[at] = { ...crossing, recross };
+    if (at < 0) pitCycle.pendingGainCrossings.push(crossing);
+    else if (crossing.cause === "racing") pitCycle.pendingGainCrossings[at] = crossing;
   }
 }
 
-/** Take a car out of a pending crossing list, in place; whether it was in it. */
-function dropCrossing(list: Array<{ readonly carIdx: number }>, carIdx: number): boolean {
+/**
+ * Add this tick's lost crossings to the pending loss's list, the mirror of
+ * {@link collectGained}, a car that crosses back behind the player taken out
+ * of it the same way. A car that returned a gain given back on the tick the
+ * loss opened (`pendingLossReturnedCars`) is skipped: the place it took back
+ * was never counted. Whether a crossing is a re-cross is decided here, on
+ * the tick of the crossing: the car was counted into a pit-cycle gain less
+ * than {@link PIT_CYCLE_RECROSS_MS} ago ({@link pruneRecentMembers} has
+ * already dropped the older ones on this tick).
+ */
+function collectLost(pitCycle: PitCycleState, crossings: readonly Crossing[]): void {
+  for (const crossing of crossings) {
+    if (crossing.direction !== "lost") {
+      dropCrossing(pitCycle.pendingLossCrossings, crossing.carIdx);
+      continue;
+    }
+
+    if (pitCycle.pendingLossReturnedCars.includes(crossing.carIdx)) continue;
+
+    const recross = pitCycle.recentMembers.some((member) => member.carIdx === crossing.carIdx);
+    const at = pitCycle.pendingLossCrossings.findIndex((held) => held.carIdx === crossing.carIdx);
+
+    if (at < 0) pitCycle.pendingLossCrossings.push({ ...crossing, recross });
+    else if (crossing.cause === "racing" && !recross) pitCycle.pendingLossCrossings[at] = { ...crossing, recross };
+  }
+}
+
+/** Take a car out of a pending crossing list, in place. */
+function dropCrossing(list: Array<{ readonly carIdx: number }>, carIdx: number): void {
   const at = list.findIndex((held) => held.carIdx === carIdx);
 
-  if (at < 0) return false;
-
-  list.splice(at, 1);
-
-  return true;
+  if (at >= 0) list.splice(at, 1);
 }
 
 /**
@@ -992,39 +1004,25 @@ function pruneRecentMembers(pitCycle: PitCycleState, now: number): void {
   members.length = kept;
 }
 
-/** Close the pending gain, keeping the ledger for a loss that opens on the reversal. */
-function closePendingGain(slice: OvertakesState, pitCycle: PitCycleState): void {
+/** Close the pending gain, with its crossing list. */
+function clearPendingGain(slice: OvertakesState, pitCycle: PitCycleState): void {
   slice.pendingGainPos = -1;
   slice.pendingGainPrevPos = 0;
   slice.pendingGainPrevClassPos = 0;
   slice.pendingGainFromRetirement = false;
+  pitCycle.pendingGainCrossings.length = 0;
   pitCycle.pendingGainCeiling = null;
+  pitCycle.pendingGainReturnedCars = [];
 }
 
-/** Close the pending gain once it confirms: the settled boundary moves, so the ledger ends. */
-function clearPendingGain(slice: OvertakesState, pitCycle: PitCycleState): void {
-  closePendingGain(slice, pitCycle);
-  clearLedger(pitCycle);
-}
-
-/** Close the pending loss, keeping the ledger, the mirror of {@link closePendingGain}. */
-function closePendingLoss(slice: OvertakesState, pitCycle: PitCycleState): void {
+/** Close the pending loss, with its crossing list. */
+function clearPendingLoss(slice: OvertakesState, pitCycle: PitCycleState): void {
   slice.pendingLossPos = -1;
   slice.pendingLossPrevPos = 0;
   slice.pendingLossPrevClassPos = 0;
-  pitCycle.pendingLossFloor = null;
-}
-
-/** Close the pending loss once it confirms, the ledger with it. */
-function clearPendingLoss(slice: OvertakesState, pitCycle: PitCycleState): void {
-  closePendingLoss(slice, pitCycle);
-  clearLedger(pitCycle);
-}
-
-/** Empty the ledger of crossings since the settled boundary, in place. */
-function clearLedger(pitCycle: PitCycleState): void {
-  pitCycle.pendingGainCrossings.length = 0;
   pitCycle.pendingLossCrossings.length = 0;
+  pitCycle.pendingLossFloor = null;
+  pitCycle.pendingLossReturnedCars = [];
 }
 
 /**
@@ -1036,7 +1034,9 @@ function dropPitCycle(pitCycle: PitCycleState): void {
   pitCycle.pendingGainCrossings.length = 0;
   pitCycle.pendingLossCrossings.length = 0;
   pitCycle.pendingLossFloor = null;
+  pitCycle.pendingLossReturnedCars = [];
   pitCycle.pendingGainCeiling = null;
+  pitCycle.pendingGainReturnedCars = [];
   pitCycle.recentMembers.length = 0;
   pitCycle.burst = null;
 }

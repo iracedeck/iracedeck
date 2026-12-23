@@ -3715,55 +3715,19 @@ describe("diffOvertakes — a gain after a loss given back counts only what noth
     ]);
   });
 
-  it("keeps a racing pass made before a gain was given back: the gain after the loss given back is a pass, not two pitted cars", () => {
-    const race = pitCycleRace(P4);
-    const pits = { lane: [4], stall: [2] };
-
-    // Past car 3 on the circuit: P3, pending from P4.
-    race.at(P3, 1000, pits);
-    // Car 4 by from the pit lane: P4, that gain given back, car 3 still behind.
-    race.at([1, 2, 4, PLAYER_IDX, 3, 5], 2000, pits);
-    // Car 4 passed back, and car 2 in its stall: P2, the loss given back.
-    race.at([1, PLAYER_IDX, 2, 4, 3, 5], 3000, pits);
-    race.at([1, PLAYER_IDX, 2, 4, 3, 5], 3000 + OVERTAKE_HOLD_MS, pits);
-
-    expect(overtakeEvents(race.events).map((e) => e.data)).toMatchObject([{ previousPosition: 4, position: 2 }]);
-    expect(race.state.pitCycle.burst).toBeNull();
-  });
-
-  it("keeps a racing loss taken before a loss was won back: the loss after the gain given back is published", () => {
-    // P4 said, P3 in the burst (car 3 in its stall).
-    const race = raceWithOpenBurst();
-    const pits = { lane: [5], stall: [3, 2] };
-
-    // Car 4 by on the circuit: P4, pending loss from P3.
-    race.at([1, 2, 4, PLAYER_IDX, 3, 5], 5000, pits);
-    // Past car 2 in its stall: P3, the loss won back, car 4 still ahead.
-    race.at([1, 4, PLAYER_IDX, 2, 3, 5], 6000, pits);
-    // Car 2 back past, and car 5 by from the pit lane: P5, that gain given back.
-    // Measured from the burst's P3, as an ordinary loss is.
-    race.at([1, 4, 2, 5, PLAYER_IDX, 3], 7000, pits);
-    race.at([1, 4, 2, 5, PLAYER_IDX, 3], 7000 + OVERTAKE_HOLD_MS, pits);
-
-    expect(race.events.filter((e) => e.event === "overtake.lost").map((e) => e.data)).toMatchObject([
-      { previousPosition: 3, position: 5 },
-    ]);
-  });
-
-  it("forgets the ceiling and the ledger when the gain closes", () => {
+  it("forgets the ceiling and the returned cars when the gain closes", () => {
     const race = pitCycleRace(P4);
 
     race.at(P5_CAR4_BY, 1000, { lane: [4] });
     race.at(P3, 2000, { lane: [4], stall: [3] });
 
     expect(race.state.pitCycle.pendingGainCeiling).toEqual({ previousPosition: 4, previousClassPosition: 4 });
-    expect(race.state.pitCycle.pendingGainCrossings.map((c) => c.carIdx)).toEqual([3]);
-    expect(race.state.pitCycle.pendingLossCrossings).toEqual([]);
+    expect(race.state.pitCycle.pendingGainReturnedCars).toEqual([4]);
 
     race.at(P3, 2000 + OVERTAKE_HOLD_MS, { lane: [4], stall: [3] });
 
     expect(race.state.pitCycle.pendingGainCeiling).toBeNull();
-    expect(race.state.pitCycle.pendingGainCrossings).toEqual([]);
+    expect(race.state.pitCycle.pendingGainReturnedCars).toEqual([]);
   });
 });
 
@@ -3773,7 +3737,9 @@ describe("the pitCycle slice (#943)", () => {
       pendingGainCrossings: [],
       pendingLossCrossings: [],
       pendingLossFloor: null,
+      pendingLossReturnedCars: [],
       pendingGainCeiling: null,
+      pendingGainReturnedCars: [],
       recentMembers: [],
       burst: null,
     });
