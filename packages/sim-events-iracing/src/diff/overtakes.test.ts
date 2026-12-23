@@ -2665,6 +2665,52 @@ describe("diffOvertakes — the pitted-cars burst (#943)", () => {
     expect(pittedEvents(race.events)).toHaveLength(1);
   });
 
+  describe("the player's lap fraction a hair below zero, at the line (#1742: readLapFraction)", () => {
+    /**
+     * Moves the field so the player (P3, at 0.85) reads lap 6 with a fraction
+     * of -0.00004, the line, and every other car keeps its place in the order:
+     * the cars ahead cross onto lap 6, the cars behind stay on lap 5.
+     */
+    function atTheLine(t: TelemetryData): void {
+      const lapCompleted = t.CarIdxLapCompleted as number[];
+      const lapDistPct = t.CarIdxLapDistPct as number[];
+      const shift = -0.85004;
+
+      lapDistPct.forEach((fraction, carIdx) => {
+        if (fraction < 0) return;
+
+        const progress = lapCompleted[carIdx] + fraction + shift + 1;
+
+        lapCompleted[carIdx] = Math.floor(progress);
+        lapDistPct[carIdx] = progress - Math.floor(progress);
+      });
+
+      lapCompleted[PLAYER_IDX] = 6;
+      lapDistPct[PLAYER_IDX] = -0.00004;
+    }
+
+    it("is a reading at the line: past a pit lane that ends before it, the burst closes", () => {
+      const race = raceWithOpenBurst(PIT_LANE);
+
+      race.at(P3, 5000, { stall: [3], landmarks: PIT_LANE, mutate: atTheLine });
+
+      expect(pittedEvents(race.events).map((e) => e.data)).toMatchObject([{ places: 1, position: 3 }]);
+    });
+
+    it("is a reading at the line: inside a pit lane that spans it, the burst stays open", () => {
+      const acrossTheLine: PitCycleLandmarks = {
+        approachStart: { pct: 0.84, source: "current" },
+        blendEnd: { pct: 0.1, source: "current" },
+      };
+      const race = raceWithOpenBurst(acrossTheLine);
+
+      race.at(P3, 5000, { stall: [3], landmarks: acrossTheLine, mutate: atTheLine });
+
+      expect(race.events).toEqual([]);
+      expect(race.state.pitCycle.burst?.places).toBe(1);
+    });
+  });
+
   it("stays open outside the pit lane while a pending gain is open, and takes that gain in", () => {
     const race = pitCycleRace(P4);
     const lane = { landmarks: PIT_LANE };

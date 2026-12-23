@@ -166,7 +166,14 @@
  * `docs/superpowers/specs/2026-11-22-issue-943-pitted-car-gains.md`.
  */
 import type { SimEventName } from "@iracedeck/event-bus";
-import { Flags, hasFlag, isPreGreen, resolveClassNeighbors, type TelemetryData } from "@iracedeck/iracing-sdk";
+import {
+  Flags,
+  hasFlag,
+  isPreGreen,
+  readLapFraction,
+  resolveClassNeighbors,
+  type TelemetryData,
+} from "@iracedeck/iracing-sdk";
 import { normalizePitLanePct, type PitLaneResolvedLandmark } from "@iracedeck/track-data";
 
 import type { CanonicalOrderSource } from "../race-order.js";
@@ -1064,9 +1071,10 @@ function dropPitCycle(pitCycle: PitCycleState): void {
  * announces is a settled one), and then closes on the first tick that:
  *
  * - with both landmarks learned under the track's current geometry, the
- *   player's `CarIdxLapDistPct` lies outside the forward span from
- *   `approachStart` to `blendEnd`: every pitted car the player can pass sits
- *   inside it. A landmark kept from before a track rebuild (`source:
+ *   player's `CarIdxLapDistPct`, read through `readLapFraction` (#1742: a
+ *   fraction a hair below zero is the line, -1 is no reading), lies outside
+ *   the forward span from `approachStart` to `blendEnd`: every pitted car the
+ *   player can pass sits inside it. A landmark kept from before a track rebuild (`source:
  *   "previous"`) does not count;
  * - without that pair, {@link PIT_CYCLE_QUIET_MS} have passed since the
  *   burst's last pit-cycle gain.
@@ -1106,9 +1114,9 @@ function closeBurstWhenDue(
     if (span === null) {
       if (now - burst.lastGainAt < PIT_CYCLE_QUIET_MS) return;
     } else {
-      const playerPct = (telemetry.CarIdxLapDistPct as readonly unknown[] | undefined)?.[playerCarIdx];
+      const playerPct = readLapFraction((telemetry.CarIdxLapDistPct as readonly unknown[] | undefined)?.[playerCarIdx]);
 
-      if (typeof playerPct !== "number" || !(playerPct >= 0) || inForwardSpan(playerPct, span)) return;
+      if (playerPct === null || inForwardSpan(playerPct, span)) return;
     }
   }
 
