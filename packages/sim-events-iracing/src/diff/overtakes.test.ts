@@ -3683,6 +3683,38 @@ describe("diffOvertakes — a gain after a loss given back counts only what noth
     expect(race.state.pitCycle.burst).toMatchObject({ places: 2, previousPosition: 4 });
   });
 
+  it.each([
+    {
+      reversal: "a loss reversed into a pending gain (the gain's ceiling)",
+      // Car 4 by from the pit lane (P4), then passed back with car 2 in its stall (P2): a gain pending from the settled P3.
+      orders: [
+        [1, 2, 4, PLAYER_IDX, 3, 5],
+        [1, PLAYER_IDX, 2, 4, 3, 5],
+      ],
+    },
+    {
+      reversal: "a gain reversed into a pending loss (the loss's floor)",
+      // Past car 2 in its stall (P2), then car 2 back and car 4 by from the pit lane (P4): a loss pending from the settled P3.
+      orders: [
+        [1, PLAYER_IDX, 2, 3, 4, 5],
+        [1, 2, 4, PLAYER_IDX, 3, 5],
+      ],
+    },
+  ])("announces the settled position when the cap closes the burst on $reversal", ({ orders }) => {
+    // P4 said, P3 in the burst; the player stays inside the learned pit lane, so only the cap closes it.
+    const race = raceWithOpenBurst(PIT_LANE);
+    const pits = { lane: [4], stall: [3, 2], landmarks: PIT_LANE };
+    const capAt = CONFIRM_AT + PIT_CYCLE_MAX_OPEN_MS;
+
+    race.at(orders[0] ?? [], capAt - 2000, pits);
+    race.at(orders[1] ?? [], capAt - 1000, pits);
+    race.at(orders[1] ?? [], capAt, pits);
+
+    expect(pittedEvents(race.events).map((e) => e.data)).toMatchObject([
+      { places: 1, previousPosition: 4, position: 3 },
+    ]);
+  });
+
   it("forgets the ceiling and the returned cars when the gain closes", () => {
     const race = pitCycleRace(P4);
 

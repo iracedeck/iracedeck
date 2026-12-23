@@ -1105,7 +1105,7 @@ function closeBurstWhenDue(
 
   if (burst.places < 1) return;
 
-  const settled = settledPosition(slice, live);
+  const settled = settledPosition(slice, pitCycle, live);
   const data: {
     places: number;
     previousPosition: number;
@@ -1131,20 +1131,38 @@ type BurstPosition = { overallPos: number; classPos: number; currentPos: number 
 
 /**
  * The position a closing burst announces (issue #943): the live one, or, with
- * a gain or loss still pending (only at the cap), the position before it, so
- * that change is judged against what was said once it confirms rather than
- * folded into the line unconfirmed.
+ * a gain or loss still pending (only at the cap), the settled position before
+ * it, so that change is judged against what was said once it confirms rather
+ * than folded into the line unconfirmed. A pending change that opened on one
+ * given back counts from the boundary it carries (`pendingGainCeiling`,
+ * `pendingLossFloor`), not from the transient position it opened at.
  */
-function settledPosition(slice: OvertakesState, live: BurstPosition & { classSpace: boolean }): BurstPosition {
+function settledPosition(
+  slice: OvertakesState,
+  pitCycle: PitCycleState,
+  live: BurstPosition & { classSpace: boolean },
+): BurstPosition {
   const before = (overallPos: number, classPos: number): BurstPosition => ({
     overallPos,
     classPos,
     currentPos: live.classSpace ? classPos : overallPos,
   });
 
-  if (slice.pendingGainPos > 0) return before(slice.pendingGainPrevPos, slice.pendingGainPrevClassPos);
+  if (slice.pendingGainPos > 0) {
+    const ceiling = pitCycle.pendingGainCeiling;
 
-  if (slice.pendingLossPos > 0) return before(slice.pendingLossPrevPos, slice.pendingLossPrevClassPos);
+    return ceiling === null
+      ? before(slice.pendingGainPrevPos, slice.pendingGainPrevClassPos)
+      : before(ceiling.previousPosition, ceiling.previousClassPosition);
+  }
+
+  if (slice.pendingLossPos > 0) {
+    const floor = pitCycle.pendingLossFloor;
+
+    return floor === null
+      ? before(slice.pendingLossPrevPos, slice.pendingLossPrevClassPos)
+      : before(floor.previousPosition, floor.previousClassPosition);
+  }
 
   return live;
 }
