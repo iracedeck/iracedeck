@@ -7232,6 +7232,14 @@
       {
         "name": "dont-give-up-positions-01",
         "text": ". Try to defend more."
+      },
+      {
+        "name": "passed-pitted-car-01",
+        "text": "Gained a place on a pitted car."
+      },
+      {
+        "name": "passed-pitted-cars-01",
+        "text": "Gained places on pitted cars."
       }
     ],
     "spotter": [
@@ -32079,6 +32087,21 @@
         {
           "optional": ["{{positionReadout.intro}}"]
         },
+        "{{positionReadout.number}}"
+      ]
+    },
+    "pit-crew.overtake-pitted-cars": {
+      "comment": "Places gained on cars in their pit box or the pit lane, said once per pass of the pits after you are past the pit lane: \"Gained a place on a pitted car.\" for one place or \"Gained places on pitted cars.\" for more, then \"We're currently\" and the live position, always said.",
+      "test": "Harness → Overtakes → Gained on a pitted car (P6 → P5) or Gained on pitted cars (P8 → P5). With the race or race-oval preset applied, each is heard at its live position, P5. In-sim: stay out in a race while other cars make their stops, pass them in their boxes or in the pit lane, and listen once you are past the pit exit.",
+      "sequence": [
+        {
+          "case": "overtake.pittedCarsCount",
+          "of": {
+            "one": ["pool:position-overtake/passed-pitted-car"],
+            "several": ["pool:position-overtake/passed-pitted-cars"]
+          }
+        },
+        "pool:position-intro-worse/currently",
         "{{positionReadout.number}}"
       ]
     },

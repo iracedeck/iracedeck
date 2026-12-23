@@ -12,7 +12,7 @@
  * `atRacingSpeed` already does. This file pins:
  *
  * - WHICH shortcuts need it, derived rather than listed: the catalog is
- *   registered for real and the position readouts' own `where:` is asked
+ *   registered for real and the position lines' own `where:` is asked
  *   about every shortcut's publish, on track and out of the car.
  * - That the setup step works the way the UI runs it — posted to
  *   `/api/telemetry` with the mock's tick loop paused.
@@ -58,8 +58,8 @@ const PACKAGE_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /**
  * The contracts that say the player's position on an event a shortcut can
- * publish (#1722 decision 1), and the places gained or lost in the pits (#1756),
- * which asks the same check.
+ * publish (#1722 decision 1), the places gained or lost in the pits (#1756)
+ * and the pitted-cars line (#943), which ask the same check.
  */
 const POSITION_READOUT_IDS = [
   "pit-crew.position-change",
@@ -67,6 +67,7 @@ const POSITION_READOUT_IDS = [
   "pit-crew.overtake-gained-position",
   "pit-crew.overtake-lost-position",
   "pit-crew.position-pit-visit",
+  "pit-crew.overtake-pitted-cars",
 ];
 
 /** The shortcuts `inCarOnTrack` wrapped: their first step is the shared in-car step. */
@@ -108,7 +109,7 @@ describe("which shortcuts reach a position readout", () => {
     );
     const defineContract = vi.spyOn(engine, "defineContract");
 
-    // Every other read the readouts' `where:`s make is opened, so the pit-road
+    // Every other read these `where:`s make is opened, so the pit-road
     // check is the one that decides: a readable live position, the overtake
     // gate clear, and the race neither finished nor under a caution (the
     // defaults).
@@ -122,7 +123,7 @@ describe("which shortcuts reach a position readout", () => {
       .map(([contract]) => contract)
       .filter((contract) => POSITION_READOUT_IDS.includes(contract.id));
 
-    // Every one, or the derivation below reads a narrower catalog than ships.
+    // All of them, or the derivation below reads a narrower catalog than ships.
     expect(readouts.map((c) => c.id).sort()).toEqual([...POSITION_READOUT_IDS].sort());
 
     /** Which readouts take one of these events, with the car in `state`. */
@@ -162,7 +163,7 @@ describe("which shortcuts reach a position readout", () => {
     _resetEventBus();
   });
 
-  it("finds shortcuts reaching every one of the readouts — the derivation is not vacuous", () => {
+  it("finds shortcuts reaching every one of the position lines — the derivation is not vacuous", () => {
     const readouts = new Set([...reached.values()].flat());
 
     expect([...readouts].sort()).toEqual([...POSITION_READOUT_IDS].sort());

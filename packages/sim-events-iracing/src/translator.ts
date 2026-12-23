@@ -128,7 +128,7 @@ import { diffPitSpeeding } from "./diff/pit-speeding.js";
 import { diffPitStatus } from "./diff/pit-status.js";
 import { diffPitStopPosition, keepPitStopPositionAcrossReplay } from "./diff/pit-stop-position.js";
 import { diffPitsOpen } from "./diff/pits-open.js";
-import { updatePositionTracking } from "./diff/race-finish.js";
+import { heldBeforeLeavingWorld, updatePositionTracking } from "./diff/race-finish.js";
 import { diffRadar, resolveRadarState } from "./diff/radar.js";
 import { stepReplayProgress } from "./diff/replay-progress.js";
 import { diffRollingStart } from "./diff/rolling-start.js";
@@ -4684,9 +4684,16 @@ function handleOrderSteps(
   // classifier), the order's source (a grid tick arms the race-start seed)
   // and the start-grid view (the slot that seed reads). The pit-stop hold
   // above (issue #1756) puts it on its pit-road path for the whole window.
-  steps.live("diffOvertakes", pending, () =>
+  //
+  // Pit cycles (issue #943): the pit-place tracker's view above gives each
+  // crossing of the player its cause, and the learned pit-lane landmarks say
+  // when the player is past the pits, read only while a burst is open. The
+  // diff returns the crossings a confirmation consumed, valid for this tick;
+  // nothing reads them until #942's diff takes them from here.
+  steps.live("diffOvertakes", pending, () => {
     diffOvertakes(
       self.state.overtakes,
+      self.state.pitCycle,
       telemetry,
       playerCarIdx,
       isRaceSession,
@@ -4702,9 +4709,13 @@ function handleOrderSteps(
         orderSource,
         startGrid,
         heldForPitStop,
+        carPitPlaces,
+        heldBeforeLeavingWorld: (carIdx) => heldBeforeLeavingWorld(self.state, carIdx),
+        readPitLaneLandmarks: () => resolvePitLaneLandmarks(self.pitLaneLearner),
       },
-    ),
-  );
+      steps.runUnit,
+    );
+  });
   // The race start settled (issue #1924, epic #623): once the player has
   // driven `START_SETTLED_LAP_FRACTION` of a lap since the green, in the car
   // and off pit road, `position.startSettled` counts the places made against

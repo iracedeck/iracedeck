@@ -523,6 +523,14 @@ The engineer stays quiet about a swap that wasn't a clean racing move. The whole
 
 A 10 m physical-gap check on top of the three-second sustainment also filters the "clean but still side-by-side" case where the swap could easily reverse, and sim-glitch position jumps (more than three places in a single tick — a tow or teleport) are ignored.
 
+**Places gained on cars in the pits.** A car stopped in its pit box or driving down the pit lane still holds its place in the running order, so driving past it while you stay out gains you that place. That isn't a pass, and the engineer doesn't treat it as one: there is no *"Nice pass."* and no position readout as you go by. Once you are past the pit lane he sums it up in one line — *"We gained a position by passing a pitted car."*, or *"We gained positions by passing pitted cars."* when it was more than one — followed by *"We're currently pee six."* Every place you gain on cars in the pits on one trip past the pit lane goes into that one line, and the position at the end is always said, even when a lap call gave you the same number a moment earlier. In **Shawn (Short callouts)** the line is *"Gained a place on a pitted car."* or *"Gained places on pitted cars."* On a track where the engineer hasn't learned the pit lane yet, the line comes once the gains have stopped for a moment instead, and it never waits indefinitely while you stay alongside the pit lane.
+
+A gain that also took a place from a car racing on track is an ordinary pass, with the usual reaction and readout. The other way round, a car coming out of the pits that gets past you while you are still passing the pits — a car still in the pit lane, or one you had just passed in the pit exit lane coming straight back by on fresh tires — is not met with *"Don't give up positions like that."*: that place comes off the ones the summary line counts, and when nothing is left gained, nothing is said. The line is never held back to wait for that: once you are past the pit lane the count is settled, and a car that gets back past you after that is an ordinary lost place, called like any other. A lapped car sitting in its box never counts, since passing it doesn't change your position, and in a multi-class race only cars of your class count and the position given is your class position.
+
+The line is never said under a full-course caution, before the green, or while you're on pit road yourself — the places you make on your own stop or drive-through, cars in their boxes included, are told by the [places gained or lost in the pits](#places-gained-or-lost-in-the-pits-races) call instead. If you turn into the pits before it has been said, it is dropped. Like an overtake, it holds back the per-lap and every-3-laps position updates for a short while after it, so you don't hear the same position twice.
+
+Toggle it from **Race Engineer Callouts → Overtakes → Gained on cars in the pits**, enabled by default. With it off, those places are silent — they are still never announced as a pass.
+
 In multi-class series the engineer reads your class position, not the overall — including the leader line: taking your **class** lead plays *"Nice pass! We're now leading our class. Let's keep it that way!"* (the overall-leader wording is reserved for single-class races). The gain and loss callouts have independent opt-outs in the Settings window — disable one without affecting the other.
 
 ## Places gained or lost in the pits (races)
@@ -891,10 +899,11 @@ Under **Race**, four callouts are toggleable, all enabled by default:
 - **Position status (every 3 laps)** — the periodic *"We're currently pee five."* status (or *"We're still leading the race. Keep it up."* when you're P1) the engineer reads every 3 laps while your effective position holds. Race sessions only.
 - **Final result** — the *"Niklas, we won!"* / *"second place"* / *"podium"* / *"the race is over. The final result for us is pee seven."* line that fires once when you cross the line under the checkered. Race sessions only.
 
-Under **Overtakes**, two callouts are toggleable, both enabled by default:
+Under **Overtakes**, three callouts are toggleable, all enabled by default:
 
 - **Gained position** — the *"Nice pass. That puts us to pee five."* line on a sustained mid-race gain, including the dedicated *"Nice pass! We're now leading race."* variant when the pass takes you to P1.
 - **Lost position** — the *"Come on, &lt;name&gt;. Don't give up positions like that. We're now in pee five."* line on a sustained mid-race loss.
+- **Gained on cars in the pits** (`calloutEnabledOvertakePittedCars`) — the *"We gained positions by passing pitted cars. We're currently pee six."* line after a trip past the pits (see [Overtakes](#overtakes-gained--lost-during-a-race) above). With it off, those places are silent; they are never announced as a pass.
 
 Each direction is independent — drivers who want the congratulations but not the chastisement (or vice versa) get per-direction control.
 

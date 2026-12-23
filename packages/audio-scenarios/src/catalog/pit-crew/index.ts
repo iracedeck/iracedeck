@@ -189,6 +189,7 @@ import { type OvertakeGateResolver, PERMISSIVE_OVERTAKE_GATE } from "./overtake-
 import {
   buildOvertakeGainedContract,
   buildOvertakeLostContract,
+  buildOvertakePittedCarsContract,
   type OvertakeDriverNameResolver,
   registerOvertakeVocabulary,
   SCENARIO_ID_TO_OVERTAKE_ID,
@@ -554,6 +555,7 @@ export {
 export {
   buildOvertakeGainedContract,
   buildOvertakeLostContract,
+  buildOvertakePittedCarsContract,
   OVERTAKE_CLIP_SOURCES,
   type OvertakeCalloutId,
   type OvertakeDriverNameResolver,
@@ -2255,6 +2257,16 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   for (const c of [
     buildOvertakeGainedContract(d.getRaceFinishedFired, d.getOvertakeGate),
     buildOvertakeLostContract(d.getRaceFinishedFired, d.getOvertakeGate),
+    // Places gained on pitted cars (issue #943): never an overtake.completed,
+    // one line per pass of the pits, under its own opt-in. It says the
+    // position, so it reads the live tick, the pit-lane answer (#1722, #1926)
+    // and the caution like the position readouts, and stamps their window.
+    buildOvertakePittedCarsContract(
+      d.getRaceFinishedFired,
+      d.getUnderFullCourseCaution,
+      d.getLatestTelemetry,
+      d.getPlayerInPitLane,
+    ),
   ]) {
     engine.defineContract(
       wrapWithMaster(

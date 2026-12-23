@@ -5,7 +5,8 @@
  * seconds after the blend-line tick, with no overtake line for the cars that
  * passed in the stop, the merge included, and a drive-through does the same. A
  * place gained in the visit on a car that pitted too is in the count, and gets
- * no overtake line either. A stop keeps its window while the
+ * no overtake line either, nor the pitted-cars line (#943), whose open burst
+ * the hold drops silently. A stop keeps its window while the
  * driver is away from the car, through the garage, a replay and "Drive"
  * (Niklas's ruling of 2026-12-20), and through a glance from the rejoin tail,
  * and counts its places car by car, leaving out the cars a replay wipe makes
@@ -261,6 +262,8 @@ describe("position.pitVisitSettled through handleTick (issue #1756)", () => {
     bus.subscribe("position.pitVisitSettled", (ev) => settled.push({ tick: field.tickIndex - 1, data: ev.data }));
     bus.subscribe("overtake.completed", (ev) => overtakes.push(ev.event));
     bus.subscribe("overtake.lost", (ev) => overtakes.push(ev.event));
+    // The pitted-cars line (#943) is an overtake line too: none in a visit.
+    bus.subscribe("position.pittedCarsPassed", (ev) => overtakes.push(ev.event));
   });
 
   afterEach(() => {
@@ -371,6 +374,39 @@ describe("position.pitVisitSettled through handleTick (issue #1756)", () => {
       expect(overtakes).toEqual([]);
     },
   );
+
+  it.each([
+    { visit: "a stop", stallTicks: 10 },
+    { visit: "a drive-through", stallTicks: 0 },
+  ])("drops an open pitted-cars burst silently on the tick the hold starts, on $visit (#943)", ({ stallTicks }) => {
+    // Car 4, just ahead, sits in its box: the player passes it on the
+    // circuit, a gain on a pitted car, and the burst opens once it confirms.
+    field.surface[4] = TrkLoc.InPitStall;
+    field.step[4] = 0;
+    field.run(18, "circuit");
+    expect(field.progress[0]).toBeGreaterThan(field.progress[4]!);
+    expect(translatorState().pitCycle.burst?.places).toBe(1);
+
+    // The player turns in before the burst is past the pits or quiet: the
+    // approach lane is off pit road, so only the hold puts the diff on its
+    // reset path, and the burst goes on that tick.
+    field.tick("approach");
+    expect(slice().open).toBe(true);
+    expect(translatorState().pitCycle.burst).toBeNull();
+    expect(translatorState().pitCycle.pendingGainCrossings).toEqual([]);
+
+    field.run(1, "approach");
+    field.run(stallTicks > 0 ? 4 : 20, "pitRoad");
+    field.run(stallTicks, "stall");
+    field.run(stallTicks > 0 ? 4 : 20, "pitRoad");
+    field.run(stallTicks > 0 ? 6 : 15, "exit");
+    field.tick("circuit");
+    field.run(SETTLE_TICKS + 30, "circuit");
+
+    // The visit's line is the one heard; the dropped burst never speaks.
+    expect(settled.map((s) => s.data.previousPosition)).toEqual([4]);
+    expect(overtakes).toEqual([]);
+  });
 
   it("publishes a stop whose session state reads Invalid from the approach lane into the box", () => {
     const invalid = { SessionState: SessionState.Invalid };

@@ -139,7 +139,7 @@ vi.mock("./diff/fastest-lap.js", async (io) => harness.spy(await io(), { diffFas
 vi.mock("./diff/opponent-flags.js", async (io) => harness.spy(await io(), { diffOpponentFlags: 12 }));
 vi.mock("./diff/leader-white.js", async (io) => harness.spy(await io(), { diffLeaderWhite: 7 }));
 vi.mock("./diff/pit-stop-position.js", async (io) => harness.spy(await io(), { diffPitStopPosition: 10 }));
-vi.mock("./diff/overtakes.js", async (io) => harness.spy(await io(), { diffOvertakes: 7 }));
+vi.mock("./diff/overtakes.js", async (io) => harness.spy(await io(), { diffOvertakes: 8 }));
 vi.mock("./diff/start-settled.js", async (io) => harness.spy(await io(), { diffStartSettled: 7 }));
 vi.mock("./diff/gaps.js", async (io) => harness.spy(await io(), { diffGaps: 7 }));
 vi.mock("./diff/pit-box-countdown.js", async (io) => harness.spy(await io(), { diffPitBoxCountdown: 4 }));
@@ -794,6 +794,19 @@ describe("TICK_ORDER", () => {
 
       expect(sector).toBeGreaterThanOrEqual(0);
       expect(corner).toBe(sector + 1);
+    });
+
+    // `position.pittedCarsPassed` is ended by `pitLane.entered` (its contract's
+    // `endsOn`), which `diffPitLane` publishes earlier on a tick. The pair is
+    // an `ends-on-order.test.ts` exemption that names these two stages, so
+    // the event must stay on the overtake row, after the pit-lane one (#943).
+    it("publishes position.pittedCarsPassed from the diffOvertakes row, after diffPitLane (#943)", () => {
+      const rows = TICK_ORDER.filter((s) => (s.events as readonly string[]).includes("position.pittedCarsPassed"));
+      const pitLane = TICK_ORDER.findIndex((s) => s.stage === "diffPitLane");
+
+      expect(rows.map((s) => s.stage)).toEqual(["diffOvertakes"]);
+      expect(pitLane).toBeGreaterThanOrEqual(0);
+      expect(TICK_ORDER.findIndex((s) => s.stage === "diffOvertakes")).toBeGreaterThan(pitLane);
     });
   });
 

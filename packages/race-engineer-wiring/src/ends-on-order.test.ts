@@ -119,6 +119,18 @@ const TRIGGER_AFTER_END_EXEMPTIONS: readonly TriggerAfterEndExemption[] = [
       '@iracedeck/sim-events-iracing diff/overtakes.test.ts: "publishes no overtake on the tick OnPitRoad turns true, even for $direction whose hold completes there"; translator.test.ts: "emits pitLane.entered on off→on transition"',
   })),
   {
+    // #943: the pitted-cars line ends at pit entry like the readouts, and its
+    // trigger comes from the same `diffOvertakes`, which resets on the tick
+    // `OnPitRoad` turns true, dropping an open burst, so it publishes no
+    // `position.pittedCarsPassed` after the end on that tick.
+    trigger: "position.pittedCarsPassed",
+    end: "pitLane.entered",
+    triggerStage: "diffOvertakes",
+    endStage: "diffPitLane",
+    proof:
+      '@iracedeck/sim-events-iracing diff/overtakes.test.ts: "publishes no position.pittedCarsPassed on the tick OnPitRoad turns true (#943)"',
+  },
+  {
     // #1722: the caution sequence's position call ends at pit entry, and the
     // checkpoint diff reads no pit road, so it can publish after the end on
     // one tick. The call's `where:` refuses on pit road, reading the latest

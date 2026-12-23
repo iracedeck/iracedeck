@@ -16,10 +16,11 @@ import { createFakeAudio, type FakeAudio } from "@iracedeck/audio-service/testin
 import { type CalloutScript } from "@iracedeck/callout-script";
 import { OVERTAKE_CALLOUTS } from "@iracedeck/callout-settings";
 import type { IEventBus, SimEventMap, SimEventName, SimEventOf } from "@iracedeck/event-bus";
+import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { classifySession } from "@iracedeck/sim-events-iracing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ScenarioContext } from "../../dsl.js";
+import { type ScenarioContext, WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
 import { familyGate } from "./callout-gate.test-util.js";
@@ -29,12 +30,16 @@ import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
 import {
   buildOvertakeGainedContract,
   buildOvertakeLostContract,
+  buildOvertakePittedCarsContract,
   OVERTAKE_CLIP_SOURCES,
   OVERTAKE_GAINED_REACTION_KEYS,
+  OVERTAKE_PITTED_CARS_COUNT_KEYS,
   OVERTAKE_SCENARIO_IDS,
   overtakeGainIsAnnounceable,
   overtakeLossIsAnnounceable,
   resolveOvertakeGainedReaction,
+  resolveOvertakePittedCarsCount,
+  SCENARIO_ID_TO_OVERTAKE_ID,
 } from "./overtake.js";
 import { _resetPitExitCueEngine } from "./pit-exit-cue-engine.js";
 import { _resetPitSpeedingEngine } from "./pit-speeding-engine.js";
@@ -42,6 +47,8 @@ import {
   _setReactionRandom,
   canAnnouncePosition,
   POSITION_READOUT_COOLDOWN_MS,
+  POSITION_READOUT_ENDS_ON,
+  readPositionReadoutDebugState,
   tryClaimPositionAnnouncement,
 } from "./position-readout.js";
 import { _resetRadarEngine } from "./radar-engine.js";
@@ -119,6 +126,8 @@ const OVERTAKE_CLIPS = [
   `voice/${VOICE}/position-overtake/nice-pass-p3-01.mp3`,
   `voice/${VOICE}/position-overtake/nice-pass-p3-class-01.mp3`,
   `voice/${VOICE}/position-overtake/dont-give-up-positions-01.mp3`,
+  `voice/${VOICE}/position-overtake/passed-pitted-car-01.mp3`,
+  `voice/${VOICE}/position-overtake/passed-pitted-cars-01.mp3`,
   `voice/${VOICE}/position-intro-worse/currently-01.mp3`,
   `voice/${VOICE}/position-overtake-come-on/niklas.mp3`,
   `voice/${VOICE}/position-overtake-come-on/driver.mp3`,
@@ -145,6 +154,19 @@ const REACTION_IDS = ["pit-crew.overtake-gained", "pit-crew.overtake-lost"] as c
 const REACTION_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(REACTION_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
+  fragments: {},
+};
+
+/**
+ * The bundled script narrowed to every entry whose clips this family's
+ * `OVERTAKE_CLIP_SOURCES` publishes: the two reactions and the pitted-cars
+ * line (#943), which addresses the readouts' "currently" lead-in directly.
+ */
+const CLIP_SOURCE_SCRIPT: CalloutScript = {
+  ...SCRIPT,
+  scenarios: Object.fromEntries(
+    [...REACTION_IDS, "pit-crew.overtake-pitted-cars"].map((id) => [id, SCRIPT.scenarios[id]]),
+  ),
   fragments: {},
 };
 
@@ -178,7 +200,12 @@ let currentDriverName: string | null;
 let currentLive: Live | null;
 let currentGate: Gate | null;
 let raceFinished: boolean;
-let overtakeEnabled: Record<"gained" | "lost", boolean>;
+let overtakeEnabled: Record<"gained" | "lost" | "pitted-cars", boolean>;
+/** The latest tick the registration reads (#1722); `null` = none, which never refuses. */
+let currentTelemetry: Partial<TelemetryData> | null;
+/** The translator's pit-lane answer (#1926); `null` = unknown, which never refuses. */
+let currentInPitLane: boolean | null;
+let underCaution: boolean;
 
 function voicePaths(): string[] {
   return audio._played.filter((p) => p.channel === AudioChannel.Voice).map((p) => p.path);
@@ -212,7 +239,10 @@ beforeEach(() => {
   currentLive = { position: 5, classPosition: 5, isMultiClass: false };
   currentGate = { ...CLEAR_GATE };
   raceFinished = false;
-  overtakeEnabled = { gained: true, lost: true };
+  overtakeEnabled = { gained: true, lost: true, "pitted-cars": true };
+  currentTelemetry = null;
+  currentInPitLane = null;
+  underCaution = false;
   _resetPositionReadoutCooldown();
   // Make the ~1/3 reaction gate (#603) deterministic: roll 0 → always react, so
   // every non-podium reaction fires unless a test overrides it. Podium positions
@@ -229,6 +259,9 @@ beforeEach(() => {
     getOvertakeDriverName: () => currentDriverName,
     getLivePosition: () => currentLive,
     getOvertakeGate: () => currentGate,
+    getLatestTelemetry: () => currentTelemetry as TelemetryData | null,
+    getPlayerInPitLane: () => currentInPitLane,
+    getUnderFullCourseCaution: () => underCaution,
   });
   // After the registration, as the plugins do: every line below is looked up
   // in the active voice's compiled script at fire time (issue #1064/#1065).
@@ -804,6 +837,7 @@ describe("the bundled script's overtake reaction entries (issue #1065)", () => {
 
   it("addresses exactly the published clip sources — the slashed form throughout — and every one has a clip in the bundled voice", () => {
     const sources = [
+      "position-intro-worse/currently",
       "position-overtake/dont-give-up-positions",
       "position-overtake/nice-pass",
       "position-overtake/nice-pass-leader",
@@ -812,9 +846,11 @@ describe("the bundled script's overtake reaction entries (issue #1065)", () => {
       "position-overtake/nice-pass-p2-class",
       "position-overtake/nice-pass-p3",
       "position-overtake/nice-pass-p3-class",
+      "position-overtake/passed-pitted-car",
+      "position-overtake/passed-pitted-cars",
     ];
 
-    expect([...familyReferences(REACTION_SCRIPT).pools].sort()).toEqual(sources);
+    expect([...familyReferences(CLIP_SOURCE_SCRIPT).pools].sort()).toEqual(sources);
     expect(OVERTAKE_CLIP_SOURCES.map(({ group, base }) => `${group}/${base}`).sort()).toEqual(sources);
 
     for (const { group, base } of OVERTAKE_CLIP_SOURCES) {
@@ -836,5 +872,311 @@ describe("the bundled script's overtake reaction entries (issue #1065)", () => {
 
     expect(overtakeWarnings).toEqual([]);
     expect(mockLogger.error).not.toHaveBeenCalled();
+  });
+});
+
+// Issue #943: places gained on cars in their box or the pit lane are never an
+// `overtake.completed`; the translator folds one pass of the pits into one
+// `position.pittedCarsPassed`, and this one contract says it, then the live
+// position. Run through the real registration and the bundled script, so the
+// gate, the window and the end are the production path.
+describe("places gained on pitted cars (issue #943)", () => {
+  type PittedSnap = SimEventOf<"position.pittedCarsPassed">["data"];
+
+  const PITTED_ONE = `voice/${VOICE}/position-overtake/passed-pitted-car-01.mp3`;
+  const PITTED_SEVERAL = `voice/${VOICE}/position-overtake/passed-pitted-cars-01.mp3`;
+  const CURRENTLY = `voice/${VOICE}/position-intro-worse/currently-01.mp3`;
+  const LEADER = `voice/${VOICE}/position-overtake/nice-pass-leader-01.mp3`;
+
+  function number(n: number): string {
+    return `voice/${VOICE}/position-number/${n}.mp3`;
+  }
+
+  function publishPitted(snapshot: Partial<PittedSnap> = {}): void {
+    bus.publishEvent("position.pittedCarsPassed", {
+      places: 1,
+      previousPosition: 6,
+      position: 5,
+      ...snapshot,
+    } as PittedSnap);
+  }
+
+  function firePitted(snapshot: Partial<PittedSnap> = {}): void {
+    publishPitted(snapshot);
+    flush(audio);
+  }
+
+  /**
+   * Puts the self-contained leader reaction (default weight, no readout) on
+   * the voice bus and leaves it playing, so a CHATTER line published next
+   * has to wait in the queue.
+   */
+  function holdTheBusWithTheLeaderLine(): void {
+    currentLive = { position: 1, classPosition: 1, isMultiClass: false };
+    bus.publishEvent("overtake.completed", {
+      carIdx: 0,
+      sustained: 3000,
+      position: 1,
+      previousPosition: 2,
+      isLeader: true,
+    } as GainedSnap);
+  }
+
+  it("says the one-place line, then the live position, for places 1", () => {
+    firePitted({ places: 1 });
+
+    expect(voicePaths()).toEqual([PITTED_ONE, CURRENTLY, number(5)]);
+  });
+
+  it.each([2, 3])("says the several-places line, then the live position, for places %i", (places) => {
+    firePitted({ places, previousPosition: 5 + places });
+
+    expect(voicePaths()).toEqual([PITTED_SEVERAL, CURRENTLY, number(5)]);
+  });
+
+  it("states the position read live at speak time — the class position in a multi-class race", () => {
+    currentLive = { position: 14, classPosition: 3, isMultiClass: true };
+    firePitted({
+      places: 2,
+      position: 14,
+      previousPosition: 16,
+      classPosition: 3,
+      previousClassPosition: 5,
+      isMultiClass: true,
+    });
+
+    expect(voicePaths()).toEqual([PITTED_SEVERAL, CURRENTLY, number(3)]);
+  });
+
+  it("is refused on pit road — the translator's pit-lane answer", () => {
+    currentInPitLane = true;
+    firePitted();
+
+    expect(voicePaths()).toEqual([]);
+  });
+
+  it("is refused out of the car", () => {
+    currentTelemetry = { IsOnTrack: false, PlayerTrackSurface: TrkLoc.NotInWorld };
+    firePitted();
+
+    expect(voicePaths()).toEqual([]);
+  });
+
+  it("is refused while the car is out of the world (a tow or reset)", () => {
+    currentTelemetry = { IsOnTrack: true, PlayerTrackSurface: TrkLoc.NotInWorld };
+    firePitted();
+
+    expect(voicePaths()).toEqual([]);
+  });
+
+  it("is refused under a full-course caution", () => {
+    underCaution = true;
+    firePitted();
+
+    expect(voicePaths()).toEqual([]);
+  });
+
+  it("is refused after the race has finished for the player", () => {
+    raceFinished = true;
+    firePitted();
+
+    expect(voicePaths()).toEqual([]);
+  });
+
+  it("is refused for a payload with no place gained, or with no effective position", () => {
+    firePitted({ places: 0 });
+    firePitted({ position: 0 });
+    firePitted({ isMultiClass: true, position: 9, classPosition: undefined });
+
+    expect(voicePaths()).toEqual([]);
+  });
+
+  it("asks pit road again at speak time: a line waiting when the car turns into the pit lane is dropped", () => {
+    holdTheBusWithTheLeaderLine();
+    currentLive = { position: 4, classPosition: 4, isMultiClass: false };
+    publishPitted({ position: 4 });
+    currentInPitLane = true;
+    flush(audio);
+
+    expect(voicePaths()).toEqual([LEADER]);
+  });
+
+  it("asks the caution again at speak time: a line waiting when the caution comes out is dropped", () => {
+    holdTheBusWithTheLeaderLine();
+    currentLive = { position: 4, classPosition: 4, isMultiClass: false };
+    publishPitted({ position: 4 });
+    underCaution = true;
+    flush(audio);
+
+    expect(voicePaths()).toEqual([LEADER]);
+  });
+
+  it("asks the race finish again at speak time: a line waiting when the checkered falls is dropped", () => {
+    holdTheBusWithTheLeaderLine();
+    currentLive = { position: 4, classPosition: 4, isMultiClass: false };
+    publishPitted({ position: 4 });
+    raceFinished = true;
+    flush(audio);
+
+    expect(voicePaths()).toEqual([LEADER]);
+  });
+
+  it("waits behind a heavier line and then plays whole — the control for the three refusals above and the end below", () => {
+    holdTheBusWithTheLeaderLine();
+    currentLive = { position: 4, classPosition: 4, isMultiClass: false };
+    publishPitted({ position: 4 });
+    flush(audio);
+
+    expect(voicePaths()).toEqual([LEADER, PITTED_ONE, CURRENTLY, number(4)]);
+  });
+
+  it("is dropped by pitLane.entered while it waits (POSITION_READOUT_ENDS_ON)", () => {
+    holdTheBusWithTheLeaderLine();
+    currentLive = { position: 4, classPosition: 4, isMultiClass: false };
+    publishPitted({ position: 4 });
+    bus.publishEvent("pitLane.entered", {});
+    flush(audio);
+
+    expect(voicePaths()).toEqual([LEADER]);
+  });
+
+  it("says the position even when a lap call spoke the same number five seconds earlier — it never asks the window", () => {
+    expect(tryClaimPositionAnnouncement(Date.now() - 5_000, 5)).toBe(true);
+    expect(canAnnouncePosition()).toBe(false);
+
+    firePitted();
+
+    expect(voicePaths()).toEqual([PITTED_ONE, CURRENTLY, number(5)]);
+  });
+
+  it("stamps the shared window with the number it says, so an ordinary readout seconds later is refused", () => {
+    // The payload says P7; the live order, which the line speaks, says P5.
+    firePitted({ position: 7, previousPosition: 8 });
+
+    expect(voicePaths()).toEqual([PITTED_ONE, CURRENTLY, number(5)]);
+    expect(readPositionReadoutDebugState().lastPositionAnnouncedPosition).toBe(5);
+    expect(canAnnouncePosition(Date.now() + 5_000)).toBe(false);
+    expect(canAnnouncePosition(Date.now() + POSITION_READOUT_COOLDOWN_MS + 1)).toBe(true);
+
+    // A gained overtake now: its reaction still plays, its readout defers.
+    audio._played.length = 0;
+    fireGained({ position: 4, previousPosition: 5 });
+
+    expect(voicePaths()).toEqual([`voice/${VOICE}/position-overtake/nice-pass-01.mp3`]);
+  });
+
+  it("is not replaced by a newer ordinary readout while it waits — it plays, and the readout behind it is refused on the window it stamped", () => {
+    holdTheBusWithTheLeaderLine();
+    currentLive = { position: 4, classPosition: 4, isMultiClass: false };
+    publishPitted({ position: 4 });
+    // No reaction for the loss below the podium; its readout queues in the
+    // readouts' `position` supersede group, after this line.
+    _setReactionRandom(() => 1);
+    bus.publishEvent("overtake.lost", { carIdx: 0, sustained: 3000, position: 4, previousPosition: 3 } as LostSnap);
+    flush(audio);
+
+    expect(voicePaths()).toEqual([LEADER, PITTED_ONE, CURRENTLY, number(4)]);
+  });
+
+  it("is silenced by its own opt-in, and only by it", () => {
+    overtakeEnabled["pitted-cars"] = false;
+    firePitted();
+    expect(voicePaths()).toEqual([]);
+
+    overtakeEnabled = { gained: false, lost: false, "pitted-cars": true };
+    firePitted();
+    expect(voicePaths()).toEqual([PITTED_ONE, CURRENTLY, number(5)]);
+  });
+
+  it("maps the contract to the pitted-cars opt-in", () => {
+    expect(OVERTAKE_SCENARIO_IDS).toContain("pit-crew.overtake-pitted-cars");
+    expect(SCENARIO_ID_TO_OVERTAKE_ID["pit-crew.overtake-pitted-cars"]).toBe("pitted-cars");
+  });
+
+  it("is scheduled as one-shot news: CHATTER, queueable for 20 s, no family, its own supersede group, ended at pit entry", () => {
+    const c = buildOvertakePittedCarsContract();
+
+    expect(c.id).toBe("pit-crew.overtake-pitted-cars");
+    expect(c.when?.event).toBe("position.pittedCarsPassed");
+    expect("sequence" in c).toBe(false);
+    expect(c.channel).toBe(AudioChannel.Voice);
+    expect(c.bus).toBe(AudioBus.Voice);
+    expect(c.base).toBe("voice/{voice}");
+    expect(c.weight).toBe(WEIGHT.CHATTER);
+    expect(c.queueable).toBe(true);
+    expect(c.maxQueueWaitMs).toBe(20_000);
+    expect(c.family).toBeUndefined();
+    expect(c.supersedeGroup).toBeUndefined();
+    expect(c.interrupt).toBeUndefined();
+    expect(c.frame).toBeUndefined();
+    expect(c.endsOn).toBe(POSITION_READOUT_ENDS_ON);
+    expect(c.speakGate?.description.length ?? 0).toBeGreaterThan(0);
+  });
+
+  it("is dropped, never replayed, once cut: dropWhenCut (#1681)", () => {
+    expect(buildOvertakePittedCarsContract().dropWhenCut).toBe(true);
+  });
+
+  it("its gate never refuses on the window, and stamps only a number its fire stashed", () => {
+    const gate = buildOvertakePittedCarsContract().speakGate!;
+    const ctx: ScenarioContext = { event: null, telemetry: null, data: null, now: Date.now(), vars: {} };
+
+    expect(tryClaimPositionAnnouncement(Date.now(), 6)).toBe(true);
+    expect(gate.admit(ctx)).toBe(true);
+    // Nothing was stashed by this bare context, so the window keeps P6.
+    expect(readPositionReadoutDebugState().lastPositionAnnouncedPosition).toBe(6);
+  });
+
+  describe("the overtake.pittedCarsCount case", () => {
+    function ctxWith(
+      data: Partial<PittedSnap> | null,
+      event: SimEventName = "position.pittedCarsPassed",
+    ): ScenarioContext {
+      if (data === null) return { event: null, telemetry: null, data: null, now: 0, vars: {} };
+
+      const envelope = { event, timestamp: 0, telemetry: {}, data } as unknown as SimEventOf<SimEventName>;
+
+      return { event: envelope, telemetry: envelope.telemetry, data, now: 0, vars: {} };
+    }
+
+    it("is registered with its two declared keys and a description", () => {
+      const declared = engine.vocabulary().cases.find((c) => c.name === "overtake.pittedCarsCount");
+
+      expect(declared?.keys).toEqual(OVERTAKE_PITTED_CARS_COUNT_KEYS);
+      expect(Object.keys(OVERTAKE_PITTED_CARS_COUNT_KEYS).sort()).toEqual(["one", "several"]);
+      expect(declared?.description.length ?? 0).toBeGreaterThan(0);
+    });
+
+    it("resolves one for a single place and several for two or more", () => {
+      expect(resolveOvertakePittedCarsCount(ctxWith({ places: 1 }))).toBe("one");
+      expect(resolveOvertakePittedCarsCount(ctxWith({ places: 2 }))).toBe("several");
+      expect(resolveOvertakePittedCarsCount(ctxWith({ places: 5 }))).toBe("several");
+    });
+
+    it("resolves nothing for any other fire, an imperative one, or a payload with no place", () => {
+      expect(resolveOvertakePittedCarsCount(ctxWith({ places: 2 }, "overtake.completed"))).toBeNull();
+      expect(resolveOvertakePittedCarsCount(ctxWith(null))).toBeNull();
+      expect(resolveOvertakePittedCarsCount(ctxWith({ places: 0 }))).toBeNull();
+    });
+  });
+
+  it("is scripted in the bundled voice as the case, the 'currently' lead-in and the live number", () => {
+    const entry = SCRIPT.scenarios["pit-crew.overtake-pitted-cars"];
+
+    expect(entry, "no script entry").toBeDefined();
+    expect(entry.comment?.length ?? 0).toBeGreaterThan(0);
+    // Heard in the harness: its two buttons seed the live position the line ends on.
+    expect(entry.test).toMatch(/^Harness → Overtakes → Gained on a pitted car \(P6 → P5\) or Gained on pitted cars /);
+    expect(entry.sequence).toEqual([
+      {
+        case: "overtake.pittedCarsCount",
+        of: {
+          one: ["pool:position-overtake/passed-pitted-car"],
+          several: ["pool:position-overtake/passed-pitted-cars"],
+        },
+      },
+      "pool:position-intro-worse/currently",
+      "{{positionReadout.number}}",
+    ]);
   });
 });

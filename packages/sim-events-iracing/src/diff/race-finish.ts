@@ -186,6 +186,30 @@ export function updatePositionTracking(state: TranslatorState, telemetry: Teleme
 }
 
 /**
+ * Whether a held car was already held on its last tick in the world (issue
+ * #943): a car towed to its box and then taken out of the world, held at the
+ * place it was towed from rather than where it was last seen.
+ *
+ * Read from what {@link updatePositionTracking} leaves behind, which a tick
+ * out of the world never touches. On every in-world tick of a car that is not
+ * held, the anchor rolls to the live score, the same value as its previous
+ * score; a car held in the world (a tow) keeps its pre-tow anchor while its
+ * previous score follows it into its box. So the two differ exactly when the
+ * car was held on its last in-world tick.
+ */
+export function heldBeforeLeavingWorld(
+  state: Pick<TranslatorState, "positionFrozen" | "positionLastKnownScores" | "positionPrevScore">,
+  carIdx: number,
+): boolean {
+  if (!state.positionFrozen.has(carIdx)) return false;
+
+  const anchor = state.positionLastKnownScores[carIdx];
+  const previous = state.positionPrevScore[carIdx];
+
+  return anchor !== undefined && previous !== undefined && anchor !== previous;
+}
+
+/**
  * Race positions with the self-managed corrections applied (issue #603). For
  * each car, rank by its effective score:
  *   - frozen → `positionLastKnownScores[i]` (last on-track point),

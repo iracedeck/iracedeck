@@ -1670,6 +1670,25 @@
         "{{positionReadout.number}}"
       ]
     },
+    "pit-crew.overtake-pitted-cars": {
+      "comment": "Places gained on cars in their pit box or the pit lane, said once per pass of the pits after you are past the pit lane: \"We gained a position by passing a pitted car.\" for one place or \"We gained positions by passing pitted cars.\" for more, then \"We're currently\" and the live position, always said, even just after a lap call gave the same number. Never for a gain that also passed a car racing on track, which stays an overtake.",
+      "test": "Harness → Overtakes → Gained on a pitted car (P6 → P5) or Gained on pitted cars (P8 → P5). With the race or race-oval preset applied, each is heard at its live position, P5. In-sim: stay out in a race while other cars make their stops, pass them in their boxes or in the pit lane, and listen once you are past the pit exit.",
+      "sequence": [
+        {
+          "case": "overtake.pittedCarsCount",
+          "of": {
+            "one": [
+              "pool:position-overtake/passed-pitted-car"
+            ],
+            "several": [
+              "pool:position-overtake/passed-pitted-cars"
+            ]
+          }
+        },
+        "pool:position-intro-worse/currently",
+        "{{positionReadout.number}}"
+      ]
+    },
     "pit-crew.race-end": {
       "comment": "The final result as the driver crosses the line after the checkered: the driver's name, then one line per result — we won, second place, the podium in third, or the race-is-over line with the position number for fourth or worse. The greeting is optional because names are a union across voices and the result reads whole without it; the position number is part of the last line and stays required. Deferred behind a same-lap best-lap readout rather than cutting it — the race is over either way.",
       "test": "Harness → Scenario Shortcuts → Race → Race over — P1 (we won!), or Race over — P2 (second place), Race over — P3 (podium) and Race over — P9 (mid-pack) for the other branches, Race over — multi-class P15 / class P1 for a class win. In-sim: take the checkered flag in a race and cross the line.",

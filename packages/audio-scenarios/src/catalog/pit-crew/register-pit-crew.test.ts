@@ -84,7 +84,12 @@ import { NO_LIMITER_CLIP_SOURCES } from "./no-limiter.js";
 import { _resetPitExitCueEngine } from "./pit-exit-cue-engine.js";
 import { LIMITER_MISSING_DELAY_MS, LIMITER_ON_TRACK_DELAY_MS, PIT_LIMITER_CLIP_SOURCES } from "./pit-limiter.js";
 import { _resetPitSpeedingEngine } from "./pit-speeding-engine.js";
-import { POSITION_READOUT_ENDS_ON, readPositionReadoutDebugState, stashSpokenPosition } from "./position-readout.js";
+import {
+  POSITION_READOUT_ENDS_ON,
+  readPositionReadoutDebugState,
+  stashSpokenPosition,
+  tryClaimPositionAnnouncement,
+} from "./position-readout.js";
 import { _resetRadarEngine } from "./radar-engine.js";
 import { _resetSpotterEngine } from "./spotter-engine.js";
 import { TELEMETRY_READOUT_CLIP_SOURCES } from "./telemetry-readout.js";
@@ -3032,14 +3037,16 @@ describe("the position readouts read the registration's live telemetry (issue #1
 
   afterEach(() => _resetPositionReadoutCooldown());
 
-  // The caution position call and the start review (#1925) say the position
-  // too and stamp the window rather than claim it, so only their end is
-  // checked here; their gates are their families' tests.
+  // The caution position call, the start review (#1925) and the pitted-cars
+  // line (#943) say the position too and stamp the window rather than claim
+  // it, so only their end is checked here; their gates are their families'
+  // tests.
   it.each([
     ...POSITION_READOUT_IDS,
     "pit-crew.caution-position",
     "pit-crew.position-pit-visit",
     "pit-crew.race-start-review",
+    "pit-crew.overtake-pitted-cars",
   ])("%s is ended at pit entry as registered, with the one shared end (issue #1722)", (id) => {
     expect(registered(id).endsOn).toBe(POSITION_READOUT_ENDS_ON);
   });
@@ -3097,6 +3104,27 @@ describe("the position readouts read the registration's live telemetry (issue #1
     expect(gate!.admit(stashedFire())).toBe(true);
     expect(canAnnouncePosition()).toBe(false);
     expect(readPositionReadoutDebugState().lastPositionAnnouncedPosition).toBe(8);
+  });
+
+  // Issue #943: the pitted-cars line says the position too, so its gate reads
+  // the same two registration readers — but it stamps the window rather than
+  // claiming it, so a held window never refuses it.
+  it("pit-crew.overtake-pitted-cars is refused at speak time while the live tick reads pit road, and admitted on track whatever the window", () => {
+    const gate = registered("pit-crew.overtake-pitted-cars").speakGate;
+
+    expect(gate, "no speak-time gate").toBeDefined();
+
+    mockLatestTelemetry.mockReturnValue(IN_PIT_LANE);
+    mockPlayerInPitLane.mockReturnValue(true);
+    expect(gate!.admit(raceLapCtx())).toBe(false);
+
+    mockLatestTelemetry.mockReturnValue({ IsOnTrack: false, OnPitRoad: false, PlayerTrackSurface: TrkLoc.NotInWorld });
+    mockPlayerInPitLane.mockReturnValue(false);
+    expect(gate!.admit(raceLapCtx())).toBe(false);
+
+    mockLatestTelemetry.mockReturnValue(ON_TRACK);
+    expect(tryClaimPositionAnnouncement(Date.now(), 5)).toBe(true);
+    expect(gate!.admit(raceLapCtx())).toBe(true);
   });
 });
 

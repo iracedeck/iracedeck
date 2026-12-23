@@ -1418,7 +1418,10 @@ export type SimEventMap = {
    * behind in that position, whatever lap each is on, at the emission tick;
    * omitted when the track length or either car's lap position is unknown, or
    * no car holds that place. `isLeader` is `position === 1`: the overall lead,
-   * in a multi-class race too.
+   * in a multi-class race too. A gain made only on cars that were in the pit
+   * lane or their pit stall when the player went past (no car racing on the
+   * circuit among those passed) is not published: it is counted into
+   * `position.pittedCarsPassed` instead (issue #943).
    */
   "overtake.completed": SimEvent<
     "overtake.completed",
@@ -1467,7 +1470,15 @@ export type SimEventMap = {
    * round the lap between the player and the car now one place ahead in that
    * position, whatever lap each is on, at the emission tick; omitted when the
    * track length or either car's lap position is unknown, or no car holds that
-   * place.
+   * place. Nor is a loss published when every car that got past the player was
+   * in the pit lane or its pit stall, or was a car already counted into a
+   * `position.pittedCarsPassed` still unpublished, coming back past shortly
+   * after (issue #943): its places come off that burst instead. A place gained
+   * in the pits that is given back before the gain has held for the
+   * sustainment window was never counted, so neither exemption covers it.
+   * Given back in full, to the last position published, it says nothing
+   * (#597). Given back only in part, this event is published from the deepest
+   * position the gain reached, whichever cars crossed (a known limit).
    */
   "overtake.lost": SimEvent<
     "overtake.lost",
@@ -1667,6 +1678,38 @@ export type SimEventMap = {
       /** Class position before the pit lane, when class info is available. */
       previousClassPosition?: number;
       /** Class position once the order has settled after rejoining, when class info is available. */
+      classPosition?: number;
+      /** True iff the current session has more than one car class on track. */
+      isMultiClass?: boolean;
+    }
+  >;
+  /**
+   * The player gained places on cars that were in the pits, and is now past the
+   * pit lane (issue #943). One event per pass of the pits: every place gained on
+   * a car in its box or the pit lane since the first one is folded in, and the
+   * event is published once the player is past the pit lane (or the gains have
+   * been quiet). `places` is the net number of places gained on such cars, at
+   * least 1, counted in class position in a multi-class race and in overall
+   * position otherwise: places lost meanwhile to cars in the pit lane, or to a
+   * car just passed there coming back past before it is published, are taken
+   * off it, and those losses publish no `overtake.lost`; it never waits for one. Never published for a gain that also passed a car racing
+   * on the circuit, which stays an `overtake.completed`; a gain folded in here
+   * publishes no `overtake.completed`. Race sessions only, never pre-green, never
+   * under a caution, never while the player is on pit road or in their own pit
+   * stop.
+   */
+  "position.pittedCarsPassed": SimEvent<
+    "position.pittedCarsPassed",
+    {
+      /** Net places gained on pitted cars, in class in a multi-class race; at least 1. */
+      places: number;
+      /** Overall race position before the first of these gains (1-based). */
+      previousPosition: number;
+      /** Overall race position when published, a change still in its hold left out (1-based). */
+      position: number;
+      /** Class position before the first of these gains, when class info is available. */
+      previousClassPosition?: number;
+      /** Class position when published, as `position`, when class info is available. */
       classPosition?: number;
       /** True iff the current session has more than one car class on track. */
       isMultiClass?: boolean;

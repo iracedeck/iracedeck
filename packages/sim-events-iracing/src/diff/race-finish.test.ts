@@ -14,7 +14,12 @@ import { calculateRacePositions, type TelemetryData, TrkLoc } from "@iracedeck/i
 import { describe, expect, it } from "vitest";
 
 import { createInitialState } from "../state.js";
-import { calculateFrozenRacePositions, TELEPORT_THRESHOLD, updatePositionTracking } from "./race-finish.js";
+import {
+  calculateFrozenRacePositions,
+  heldBeforeLeavingWorld,
+  TELEPORT_THRESHOLD,
+  updatePositionTracking,
+} from "./race-finish.js";
 
 /** Build a telemetry tick from raw per-car arrays. */
 function mkTel(lapDistPct: number[], opts: { lapCompleted?: number[]; trackSurface?: number[] } = {}): TelemetryData {
@@ -373,5 +378,44 @@ describe("a towed car stays frozen while it is on pit road (pit-box jump-ahead f
     updatePositionTracking(state, mkTel([0.53, 0.34], { trackSurface: [TrkLoc.OnTrack, TrkLoc.OnTrack] }));
     expect(state.positionFrozen.has(1)).toBe(false);
     expect(state.positionLastKnownScores[1]).toBeCloseTo(5.34, 5);
+  });
+});
+
+describe("heldBeforeLeavingWorld (issue #943)", () => {
+  const OUT = mkTel([0.53, -1], { lapCompleted: [5, -1], trackSurface: [TrkLoc.OnTrack, TrkLoc.NotInWorld] });
+
+  it("is true for a car towed to its box that then leaves the world: held at its pre-tow anchor", () => {
+    const state = createInitialState();
+    updatePositionTracking(state, mkTel([0.5, 0.2]));
+    // Tows to its box (dp 0.30) and sits there, held at 5.20.
+    updatePositionTracking(state, mkTel([0.51, 0.3], { trackSurface: [TrkLoc.OnTrack, TrkLoc.InPitStall] }));
+    updatePositionTracking(state, mkTel([0.52, 0.3], { trackSurface: [TrkLoc.OnTrack, TrkLoc.InPitStall] }));
+    expect(heldBeforeLeavingWorld(state, 1)).toBe(true);
+
+    // Its driver quits from the box.
+    updatePositionTracking(state, OUT);
+    expect(state.positionFrozen.has(1)).toBe(true);
+    expect(heldBeforeLeavingWorld(state, 1)).toBe(true);
+  });
+
+  it("is false for a car that drove into its box and then left the world: held where it was last seen", () => {
+    const state = createInitialState();
+    updatePositionTracking(state, mkTel([0.5, 0.2]));
+    updatePositionTracking(state, mkTel([0.51, 0.21], { trackSurface: [TrkLoc.OnTrack, TrkLoc.AproachingPits] }));
+    updatePositionTracking(state, mkTel([0.52, 0.22], { trackSurface: [TrkLoc.OnTrack, TrkLoc.InPitStall] }));
+    updatePositionTracking(state, mkTel([0.52, 0.22], { trackSurface: [TrkLoc.OnTrack, TrkLoc.InPitStall] }));
+    expect(heldBeforeLeavingWorld(state, 1)).toBe(false);
+
+    updatePositionTracking(state, OUT);
+    expect(state.positionFrozen.has(1)).toBe(true);
+    expect(heldBeforeLeavingWorld(state, 1)).toBe(false);
+  });
+
+  it("is false for a car that is not held, and for one never seen", () => {
+    const state = createInitialState();
+    updatePositionTracking(state, mkTel([0.5, 0.2]));
+
+    expect(heldBeforeLeavingWorld(state, 1)).toBe(false);
+    expect(heldBeforeLeavingWorld(state, 7)).toBe(false);
   });
 });

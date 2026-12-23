@@ -67,9 +67,11 @@ const PANEL_AUDITIONS: Readonly<Record<string, { panel: string; button: string }
 
 /**
  * Contracts that are mute in the harness by design: the position readout that
- * follows an overtake reaction speaks the live race position, which the
- * harness does not have, so no button can make it speak. Their test lines say
- * so with the `Harness: mute` prefix, which is checked.
+ * follows an overtake reaction speaks the live race position, which its
+ * buttons do not seed, so no button can make it speak. Their test lines say so
+ * with the `Harness: mute` prefix, which is checked. The pitted-cars line
+ * (#943), which ends on the same number, left the list when its buttons began
+ * seeding a race order, as the pit-stop buttons do (#1756).
  */
 const MUTE_IN_HARNESS: readonly string[] = ["pit-crew.overtake-gained-position", "pit-crew.overtake-lost-position"];
 

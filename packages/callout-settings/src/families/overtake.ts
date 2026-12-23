@@ -15,5 +15,13 @@ export const OVERTAKE_CALLOUTS = defineCalloutFamily({
      */
     gained: { key: "calloutEnabledOvertakeGained", label: "Gained position" },
     lost: { key: "calloutEnabledOvertakeLost", label: "Lost position" },
+    /**
+     * Places gained on cars in their box or the pit lane (issue #943): one
+     * line per pass of the pits, once the player is past the pit lane,
+     * followed by the live position. Such a gain is never an
+     * `overtake.completed`, so with this off it is silent, never a "Nice
+     * pass.". Ships on, like all new Race Engineer functionality.
+     */
+    "pitted-cars": { key: "calloutEnabledOvertakePittedCars", label: "Gained on cars in the pits" },
   },
 });

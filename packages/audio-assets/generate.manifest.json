@@ -80010,6 +80010,38 @@
           "AW5buR6Wy5F5IUcwGsnU"
         ]
       }
+    },
+    "voice/default/position-overtake/passed-pitted-car-01.mp3": {
+      "hash": "1a60c66b23c9e90a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We gained a position by passing a pitted car.",
+      "generatedAt": "2026-12-07T18:35:14.010Z",
+      "requestId": "vFZ6PNOHblCKxIMs56bC"
+    },
+    "voice/default/position-overtake/passed-pitted-cars-01.mp3": {
+      "hash": "6189467411ced2dc",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We gained positions by passing pitted cars.",
+      "generatedAt": "2026-12-07T18:35:15.058Z",
+      "requestId": "PuGHQ5LAMyFJrxpiYVJR"
+    },
+    "voice/shawn/position-overtake/passed-pitted-car-01.mp3": {
+      "hash": "c80934ee30bbd9b6",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Gained a place on a pitted car.",
+      "generatedAt": "2026-12-07T18:35:15.985Z",
+      "requestId": "0DHogEo5PYYgYBtyIUFi"
+    },
+    "voice/shawn/position-overtake/passed-pitted-cars-01.mp3": {
+      "hash": "727043a420999597",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Gained places on pitted cars.",
+      "generatedAt": "2026-12-07T18:35:16.931Z",
+      "requestId": "VXFtARQQO4SF6oKN0Mw3"
     }
   }
 }
