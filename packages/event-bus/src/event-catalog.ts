@@ -1471,10 +1471,14 @@ export type SimEventMap = {
    * position, whatever lap each is on, at the emission tick; omitted when the
    * track length or either car's lap position is unknown, or no car holds that
    * place. Nor is a loss published when every car that got past the player was
-   * in the pit lane or its pit stall, or was a car the player had just gained a
-   * place on in the pits coming back past shortly after, while that
-   * `position.pittedCarsPassed` is still unpublished (issue #943): its places
-   * come off it instead.
+   * in the pit lane or its pit stall, or was a car already counted into a
+   * `position.pittedCarsPassed` still unpublished, coming back past shortly
+   * after (issue #943): its places come off that burst instead. A place gained
+   * in the pits that is given back before the gain has held for the
+   * sustainment window was never counted, so neither exemption covers it.
+   * Given back in full, to the last position published, it says nothing
+   * (#597). Given back only in part, this event is published from the deepest
+   * position the gain reached, whichever cars crossed (a known limit).
    */
   "overtake.lost": SimEvent<
     "overtake.lost",
