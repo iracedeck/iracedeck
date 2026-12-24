@@ -1,6 +1,6 @@
 {
   "name": "@iracedeck/persisted-file",
-  "version": "3.11.0",
+  "version": "3.12.0-dev.0",
   "description": "Where iRaceDeck's own files live and how they are written: the atomic replace, preserving a file aside before it is written over, the stale-temp sweep, the write-retry schedule and the %LOCALAPPDATA% path helpers every store shares. Node-only, zero dependencies.",
   "type": "module",
   "main": "dist/index.js",

@@ -1,6 +1,6 @@
 {
   "name": "@iracedeck/usage-report",
-  "version": "3.11.0",
+  "version": "3.12.0-dev.0",
   "description": "The wire contract of opt-in usage data: the envelope, install and session report schemas, the erase request and response, the closed vocabularies and length buckets, and the type rule that decides which settings may be reported.",
   "type": "module",
   "main": "dist/index.js",
