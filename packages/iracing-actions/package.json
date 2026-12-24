@@ -44,8 +44,8 @@
     "@iracedeck/audio-assets": "workspace:*",
     "@iracedeck/pi-components": "workspace:*",
     "@iracedeck/usage-report": "workspace:*",
-    "@tsconfig/node22": "22.0.7",
-    "@types/node": "26.6.11",
+    "@tsconfig/node22": "22.0.8",
+    "@types/node": "26.6.12",
     "@types/semver": "7.8.0",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
