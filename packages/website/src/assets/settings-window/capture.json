@@ -1,16 +1,18 @@
 {
-  "version": "3.10.0",
+  "version": "3.11.0",
   "files": {
-    "appearance.png": "ed86e66e2d5028148cabc139a51baf24a801e8c59ff2cf7cc8bb2b8fc99e6017",
-    "delays.png": "00604c91deeaba32aef2332c9e9c841d5e5826d6e3f17c7cae2f332fb1d5bf75",
-    "diagnostics.png": "832a6264cd86e21e33a660e8181c7492fb175b7039f5db20107f756be0082d4b",
-    "general.png": "430196afa341f5634adf9944aa5fa0290c2698f3e5b10cfb9af3d6002299cfc5",
-    "getting-started.png": "7388ed0e83c387d49218f9fd2ef5dbc36879db0d240deabd79647eb2553cf78f",
-    "key-bindings.png": "d6fa9137ebe8517431f1dad4bc511dada202959164f80d795536057201aa9362",
-    "profiles.png": "d0a08ca5eaeb5384d995681aae93dd02e359ad94b8d0a5e6886d8c881e393962",
-    "race-engineer.png": "f32aa44ad52a0fabb68736a511bd9cdfb4b8f520931f6f001015b1e502a67f3f",
-    "simhub.png": "128b168df39828ec04cb297b833c9833ddee43305538c4e0a71f91cd1e5bb21c",
-    "support.png": "1a3715661214db25f29bcaab0754a0d2266bd42d32f4e512bfbc1cdcd40fd5df",
-    "whats-new.png": "2dfeb1650d119be0db2e7ed014f7d18eaecb54fe1ffbc8a2635afb562486191d"
+    "appearance.png": "9787744b8aa068e68844e95aeb6eb4842a61d84075042adf3d4894458d9fc547",
+    "delays.png": "9c1a2a6da7c845876cacb13a9bc139b3ebd3bc2caa50389f57be482ca627efc6",
+    "diagnostics.png": "1d3925145f03da68aa8efba12abdc818b17935bdfc56a008ba61258e1e5bc993",
+    "general.png": "3f9ea056159c2372a95f7d696f6351d045708d69fc10839914198d069f149953",
+    "getting-started.png": "ae331c4285266183af37607ab8a4f389628e25e8343caf3ba1c5470167449779",
+    "key-bindings.png": "199ccb62f8433a705fdfeb934334afba927a4aaecc599cd25fcd37a6b9b2a4f8",
+    "license.png": "90e84b1572beb45917651e8418beecc63cf2c9e0c2190e94f0c0df4feb59a645",
+    "privacy.png": "4f6bc28b07c99fd19edc8c720e20b7c88ea695010076af6d3e0bc34b99a9f728",
+    "profiles.png": "9db4bad815de66312ef9c37f077b0aa95e5847ee0883097880aa5966a13fc169",
+    "race-engineer.png": "90442abb53a949f8fcf0f4165a1783bf616e4eab60df7facefb55a070cb8ad75",
+    "simhub.png": "10cfcdf03e1f7cd52f1ca494fee611dc6daf4d82dd171df1e52b9017ba88c5f6",
+    "support.png": "d5be5af24ffff306af428c633229626ce8cbdabd88881c717c26fa9b6acfd3ad",
+    "whats-new.png": "d914eac4059b65892c15816c3f7a382503bcfb6b5587c3d7ca0d98c595ee5719"
   }
 }

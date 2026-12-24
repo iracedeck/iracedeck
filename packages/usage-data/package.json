@@ -1,6 +1,6 @@
 {
   "name": "@iracedeck/usage-data",
-  "version": "3.11.0-dev.0",
+  "version": "3.11.0",
   "description": "Opt-in usage data client: counting presses, dial turns and callouts, the anonymous session capture, the daily install report, the local queue and the once-a-day sender, and the consent, reset and erase state.",
   "type": "module",
   "main": "dist/index.js",
