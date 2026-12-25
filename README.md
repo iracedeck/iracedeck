@@ -26,7 +26,7 @@
 
 ## Features
 
-**33 actions** with **285 modes** across 10 categories:
+**33 actions** with **286 modes** across 10 categories:
 
 | Category                | Actions | Modes | Examples                                                              |
 | ----------------------- | ------- | ----- | --------------------------------------------------------------------- |
@@ -36,7 +36,7 @@
 | **Cockpit & Interface** | 5       | 33    | Wipers, FFB, splits & reference, telemetry, UI toggles                |
 | **View & Camera**       | 6       | 96    | FOV, replay, replay markers, camera controls, broadcast tools         |
 | **Media**               | 1       | 7     | Video recording, screenshots                                          |
-| **Pit Service**         | 3       | 15    | Fuel (button and dial), tires, compounds, tearoff, fast repair        |
+| **Pit Service**         | 3       | 16    | Fuel (button and dial), tires, compounds, tearoff, fast repair, pit summary |
 | **Car Setup**           | 7       | 44    | Brakes (button and dial), chassis, aero, engine, fuel mix, hybrid/ERS, traction control |
 | **Communication**       | 2       | 35    | Chat, macros, whisper, reply, race admin commands                     |
 | **Stream Deck**         | 1       | 1     | Switch to bundled iRaceDeck profiles (Elgato only)                    |

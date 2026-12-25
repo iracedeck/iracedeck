@@ -378,6 +378,7 @@
 
 | Action | Shortcut(s) | Available via SDK | iRacing Setting |
 |--------|-------------|-------------------|-----------------|
+| Pit Summary | - | No | Pit Summary |
 | Clear All Pit Checkboxes | - | Yes | - |
 | Request Windshield Tearoff | - | Yes | - |
 | Clear Windshield Checkbox | - | Yes | - |

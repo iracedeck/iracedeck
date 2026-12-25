@@ -752,7 +752,8 @@
           "modes": [
             { "value": "clear-all-checkboxes", "label": "Clear All Checkboxes" },
             { "value": "windshield-tearoff", "label": "Windshield Tearoff" },
-            { "value": "request-fast-repair", "label": "Request Fast Repair" }
+            { "value": "request-fast-repair", "label": "Request Fast Repair" },
+            { "value": "pit-summary", "label": "Pit Summary" }
           ]
         },
         {
