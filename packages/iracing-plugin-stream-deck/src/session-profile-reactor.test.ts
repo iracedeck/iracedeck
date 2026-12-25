@@ -482,7 +482,23 @@ describe("createSessionProfileReactor", () => {
       expect(h.switchProfile.mock.calls).toEqual([["xl-1", "iRaceDeck Default XL"]]);
     });
 
-    it("forgets a deck turned off while the session has no kind", async () => {
+    it("returns a deck turned off and on again to its profile from before the first switch", async () => {
+      const h = harness({ kind: "race" });
+
+      h.state.current.set("sd-1", "iRaceDeck Car Selector SD");
+      await h.tick();
+      h.state.current.set("sd-1", "iRaceDeck Race SD");
+      h.state.settings = leaveOut(SD);
+      await h.tick();
+      h.state.settings = settingsWith();
+      await h.tick();
+      h.switchProfile.mockClear();
+      await h.exit();
+
+      expect(h.switchProfile.mock.calls).toEqual([["sd-1", "iRaceDeck Car Selector SD"]]);
+    });
+
+    it("switches a deck turned off and on again while the session had no kind", async () => {
       const h = harness({ kind: "race" });
 
       await h.tick();
@@ -490,10 +506,11 @@ describe("createSessionProfileReactor", () => {
       h.state.kind = null;
       h.state.settings = leaveOut(SD);
       await h.tick();
+      h.state.kind = "race";
       h.state.settings = settingsWith();
-      await h.exit();
+      await h.tick();
 
-      expect(h.switchProfile).not.toHaveBeenCalled();
+      expect(h.switchProfile.mock.calls).toEqual([["sd-1", "iRaceDeck Race SD", 0]]);
     });
 
     it("switches a deck turned back on mid-session at once, and only that deck", async () => {

@@ -117,13 +117,11 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
   const isLeftOut = (deckId: string): boolean =>
     deps.getSettings().profileAutoSwitchExcludedDecks.some((deck) => deck.id === deckId);
 
-  // Forgetting a left-out deck keeps the exit from returning it, and lets
-  // turning it back on switch it at once.
-  const forgetLeftOutDecks = (settings: ProfileAutoSwitchSettings): void => {
-    for (const { id } of settings.profileAutoSwitchExcludedDecks) {
-      appliedPair.delete(id);
-      switched.delete(id);
-    }
+  // Turning a left-out deck back on switches it at once. What it was on before
+  // its first switch stays in `switched`: by then the plugin knows it to be on
+  // the session's profile, so a fresh record would return it to that one.
+  const reopenLeftOutDecks = (settings: ProfileAutoSwitchSettings): void => {
+    for (const { id } of settings.profileAutoSwitchExcludedDecks) appliedPair.delete(id);
   };
 
   const noteUnclassified = (): void => {
@@ -193,7 +191,7 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
         return;
       }
 
-      forgetLeftOutDecks(settings);
+      reopenLeftOutDecks(settings);
 
       const kind = deps.getSessionKind();
 
@@ -236,7 +234,7 @@ export function createSessionProfileReactor(deps: SessionProfileReactorDeps): Se
     const connected = new Set(deps.listDecks().map((deck) => deck.id));
 
     for (const [deckId, { type, previous }] of decks) {
-      // Left out after the last tick, or while another deck was returning.
+      // A left-out deck stays where it is, also one the reactor switched before.
       if (isLeftOut(deckId)) continue;
 
       if (!connected.has(deckId)) {
