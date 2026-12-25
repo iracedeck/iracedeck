@@ -181,7 +181,7 @@ import {
   SCENARIO_ID_TO_OPPONENT_FLAG_ID,
 } from "./opponent-flags.js";
 import {
-  OPPONENT_PIT_CONTRACTS,
+  createOpponentPitContracts,
   registerOpponentPitVocabulary,
   SCENARIO_ID_TO_OPPONENT_PIT_ID,
 } from "./opponent-pit.js";
@@ -1655,7 +1655,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // lines about different cars (see the module header).
   registerOpponentPitVocabulary(engine, d.getLiveCarPosition);
 
-  for (const c of OPPONENT_PIT_CONTRACTS) {
+  for (const c of createOpponentPitContracts(d.getLiveCarPosition, d.getLivePosition)) {
     engine.defineContract(
       wrapWithMaster(
         wrapCalloutScenario(

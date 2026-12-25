@@ -691,6 +691,10 @@ export type PitApproachState = {
   cooldownUntil: number;
   /** The open approach episode; `null` when none is. */
   episode: PitApproachEpisode | null;
+  /** The entry was already called at the zone's edge, and the car has not been back on track since. */
+  calledAtZone: boolean;
+  /** When the car last came off pit road (epoch ms); `null` when not seen to. */
+  leftPitRoadAt: number | null;
 };
 
 /** Nothing seen (issue #1728): the initial state, and the replay wipe's. */
@@ -703,6 +707,8 @@ export function createPitApproachState(): PitApproachState {
     alertFired: false,
     cooldownUntil: 0,
     episode: null,
+    calledAtZone: false,
+    leftPitRoadAt: null,
   };
 }
 
@@ -733,13 +739,20 @@ export type CarPitPlaceState = {
    * in {@link places} stays "circuit".
    */
   episodes: (PitApproachEpisode | null)[];
+  /**
+   * Per car, by carIdx: whether its approach ended off the track (issue #1728).
+   * Back on it next, it clipped the zone; back in the zone, it was on its way in.
+   */
+  strayed: boolean[];
+  /** Per car, by carIdx: the clocks of the tick it came back onto the circuit from the pits; `null` when not seen to. */
+  rejoined: ({ readonly sessionTime: number; readonly sessionTick: number } | null)[];
   /** Whether the step has seeded {@link places}; its first tick seeds and reads no edge. */
   seeded: boolean;
 };
 
 /** Nothing seen (issue #1926): the initial state, and the replay wipe's. */
 export function createCarPitPlaceState(): CarPitPlaceState {
-  return { places: [], episodes: [], seeded: false };
+  return { places: [], episodes: [], strayed: [], rejoined: [], seeded: false };
 }
 
 /**
@@ -753,6 +766,12 @@ export function createCarPitPlaceState(): CarPitPlaceState {
  * glance keeps the episode ({@link resetOpponentPitForReplay}).
  */
 export type OpponentPitState = {
+  /**
+   * Per car, by carIdx: when it was last ahead of the player (epoch ms, #1728).
+   * A car the player passed as it slowed for the pits is not called: the driver
+   * saw it.
+   */
+  lastAheadAt: number[];
   /**
    * Per-car re-announce cooldown deadlines (epoch ms), indexed by carIdx — a
    * car crawling back and forth across the pit-entry boundary can't
@@ -782,7 +801,13 @@ export type OpponentPitState = {
 
 /** No entry seen and nothing pending (issue #622): the initial state. */
 export function createOpponentPitState(): OpponentPitState {
-  return { carCooldownUntil: [], recentEntries: [], aggregateAnnounced: false, pendingEdges: [] };
+  return {
+    lastAheadAt: [],
+    carCooldownUntil: [],
+    recentEntries: [],
+    aggregateAnnounced: false,
+    pendingEdges: [],
+  };
 }
 
 /**
@@ -791,7 +816,8 @@ export function createOpponentPitState(): OpponentPitState {
  * the episode's aggregate flag and the per-car cooldowns survive, so glancing
  * at the incident replay mid-pit-train never makes a car the aggregate
  * already covered re-announce individually. The pending-edge list goes: the
- * tracker it pairs with re-seeds, so the edges it names are gone too.
+ * tracker it pairs with re-seeds, so the edges it names are gone too. So does
+ * who was last ahead, read again on the first tick back.
  */
 export function resetOpponentPitForReplay(slice: OpponentPitState): OpponentPitState {
   return {

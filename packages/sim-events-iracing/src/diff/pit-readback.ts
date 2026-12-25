@@ -4,11 +4,10 @@
  * Emits `pitService.readbackRequested` at three moments during a pit stop:
  *
  *   - "entry"        — `pitLane.approaching` event from `diffPitApproach`.
- *                      The engineer starts the readback once the pit entry is
- *                      confirmed (#1728): as the car crosses onto pit road, or
- *                      100 m into the approach zone where the approach is
- *                      longer than that. A racing line that only clips the
- *                      zone never starts one. It is the canonical
+ *                      The engineer starts the readback as the car reaches
+ *                      the approach zone, or, where cars were seen clipping
+ *                      that zone on the racing line, once the pit entry is
+ *                      confirmed (#1728). It is the canonical
  *                      natural-entry signal: a reset/teleport-to-pits is never
  *                      published as one, so the readback stays silent.
  *   - "entry-refire" — any user-intent pit-service toggle while still on

@@ -41,6 +41,7 @@ import {
   readPitApproachPct,
   stepPitApproachEpisode,
 } from "./pit-approach-episode.js";
+import { elapsedSeconds } from "./pit-lane-landmarks.js";
 import { isPitLaneSurface, isRacingSurface } from "./track-surface.js";
 
 /** Where a car is relative to the pit lane, read from `CarIdxTrackSurface`, an entry once it is confirmed (#1728). */
@@ -75,7 +76,17 @@ export type CarPitPlaceTick = {
   readonly approaching: readonly number[];
   /** The cars (carIdx) whose pit entry was confirmed on this tick (#1728). */
   readonly confirmed: readonly number[];
+  /**
+   * The cars (carIdx) back on the track on this tick from an approach never
+   * confirmed, over the grass or the kerb included: the racing line clips the
+   * zone (#1728). Not one just out of the pits, since iRacing paints the zone
+   * past some pit exits too, nor one moved there rather than driven.
+   */
+  readonly clipped: readonly number[];
 };
+
+/** How long after a car rejoins from the pits its crossing of the zone is no clip, in seconds (#1728). */
+export const PIT_ZONE_CLIP_REJOIN_S = 20;
 
 /** No car: shared, so the usual tick allocates neither list. */
 const NO_CARS: readonly number[] = Object.freeze([]);
@@ -87,6 +98,11 @@ function placeOf(surface: unknown): CarPitPlace | null {
   if (isPitLaneSurface(surface)) return surface === TrkLoc.InPitStall ? "stall" : "pitLane";
 
   return null;
+}
+
+/** Whether the car came out of the pits less than {@link PIT_ZONE_CLIP_REJOIN_S} ago; an unreadable time is not. */
+function justRejoined(at: CarPitPlaceState["rejoined"][number], clock: { sessionTime: number; sessionTick: number }) {
+  return at !== null && elapsedSeconds(at, clock.sessionTime, clock.sessionTick) < PIT_ZONE_CLIP_REJOIN_S;
 }
 
 /** A unit's emit: the tracker publishes nothing. */
@@ -149,8 +165,11 @@ export function stepCarPitPlaces(
   const pcts = telemetry.CarIdxLapDistPct as readonly unknown[] | undefined;
   const clock = readPitApproachClock(telemetry);
   const episodes = new Array<PitApproachEpisode | null>(count);
+  const strayed = new Array<boolean>(count);
+  const rejoined = new Array<CarPitPlaceState["rejoined"][number]>(count);
   let approaching: number[] | null = null;
   let confirmed: number[] | null = null;
+  let clipped: number[] | null = null;
 
   for (let carIdx = 0; carIdx < count; carIdx++) {
     // Until the unit completes the car has no place this tick and keeps its
@@ -158,12 +177,16 @@ export function stepCarPitPlaces(
     current[carIdx] = null;
     next[carIdx] = before[carIdx] ?? null;
     episodes[carIdx] = slice.episodes[carIdx] ?? null;
+    strayed[carIdx] = slice.strayed[carIdx] ?? false;
+    rejoined[carIdx] = slice.rejoined[carIdx] ?? null;
 
     runUnit<never>(noEmit, () => {
       const surface: unknown = surfaces[carIdx];
       let place = placeOf(surface);
       let episode = episodes[carIdx];
       let entryConfirmed = false;
+      // Off the approach without a pit entry, and not yet back on the track.
+      let offApproach = strayed[carIdx] && place === "circuit";
 
       // An arrival in the approach zone from the circuit, or one still open.
       // The arrival tick is stepped too: a car whose pit-road flag is already
@@ -180,6 +203,7 @@ export function stepCarPitPlaces(
 
         episode = step.outcome === "open" ? step.episode : null;
         entryConfirmed = step.outcome === "confirmed";
+        offApproach = step.outcome === "closed" && step.placed !== true && place === "circuit";
 
         // On the circuit until confirmed; in the pits from then on, whatever
         // the surface reads at the line. Closed, it is where its surface says.
@@ -193,12 +217,25 @@ export function stepCarPitPlaces(
       next[carIdx] = surface === TrkLoc.NotInWorld ? (before[carIdx] ?? null) : place;
       episodes[carIdx] = episode;
 
+      const wasIn = before[carIdx];
+
+      if (place === "circuit" && (wasIn === "pitLane" || wasIn === "stall")) rejoined[carIdx] = clock;
+
+      const clippedZone = offApproach && surface === TrkLoc.OnTrack;
+
+      strayed[carIdx] = offApproach && !clippedZone;
+
       if (entryConfirmed) (confirmed ??= []).push(carIdx);
+
+      if (clippedZone && !justRejoined(rejoined[carIdx], clock)) (clipped ??= []).push(carIdx);
     });
 
     // Outside the unit: a car whose read threw is still on its approach.
     if (episodes[carIdx] !== null) (approaching ??= []).push(carIdx);
   }
+
+  slice.strayed = strayed;
+  slice.rejoined = rejoined;
 
   if (!slice.seeded) {
     slice.places = next;
@@ -217,5 +254,11 @@ export function stepCarPitPlaces(
   slice.places = next;
   slice.episodes = episodes;
 
-  return { current, previous, approaching: approaching ?? NO_CARS, confirmed: confirmed ?? NO_CARS };
+  return {
+    current,
+    previous,
+    approaching: approaching ?? NO_CARS,
+    confirmed: confirmed ?? NO_CARS,
+    clipped: clipped ?? NO_CARS,
+  };
 }

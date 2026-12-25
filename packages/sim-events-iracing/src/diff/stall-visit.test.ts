@@ -374,8 +374,14 @@ function runChain(ticks: ReadonlyArray<TelemetryData>): StallVisit[] {
 
     diffPitLane(state, tick, (e) => pending.push(e));
 
-    const approachUnconfirmed = diffPitApproach(state.pitApproach, tick, TrackType.RoadCourse, null, i * 1000, (e) =>
-      pending.push(e),
+    const approachUnconfirmed = diffPitApproach(
+      state.pitApproach,
+      tick,
+      TrackType.RoadCourse,
+      null,
+      true,
+      i * 1000,
+      (e) => pending.push(e),
     );
 
     return updateStallVisit(state.stallVisit, tick, pending, approachUnconfirmed);

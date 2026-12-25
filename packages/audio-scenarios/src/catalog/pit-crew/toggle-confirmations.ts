@@ -154,9 +154,9 @@ function planStillStands(deps: AutoFuelContractDeps, on: boolean, refuel: boolea
  * burst replaces its in-flight family-mate instead of stacking, and a press
  * right after a switch replaces the autofuel line.
  *
- * On the pit approach the sim makes the switch by itself, and on a short one
- * the entry readback is already on the air when it settles; the line then says
- * what changed in the plan being read (issue #1869).
+ * On the pit approach the sim makes the switch by itself, usually with the
+ * entry readback already on the air; the line then says what changed in the
+ * plan being read (issue #1869).
  * Being heavier than the readback it waits for it although it is not
  * queueable, and it may wait exactly as long as the readback itself
  * ({@link READBACK_MAX_QUEUE_WAIT_MS}): the longest recap runs past the 8 s

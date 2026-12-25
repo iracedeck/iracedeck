@@ -588,7 +588,7 @@ function runChain(ticks: ReadonlyArray<TelemetryData>): {
     };
 
     diffPitLane(state, tick, emit);
-    const approachUnconfirmed = diffPitApproach(state.pitApproach, tick, TrackType.RoadCourse, null, now, emit);
+    const approachUnconfirmed = diffPitApproach(state.pitApproach, tick, TrackType.RoadCourse, null, true, now, emit);
     diffPitReadback(state, tick, now, emit, pending, false);
     diffTireWear(state, tick, emit, pending, updateStallVisit(state.stallVisit, tick, pending, approachUnconfirmed));
     diffTireTemps(state, tick);

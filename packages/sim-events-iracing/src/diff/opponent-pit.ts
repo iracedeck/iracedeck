@@ -10,8 +10,14 @@
  * a pit entry by itself: at some tracks the racing line clips that zone (Oran
  * Park). The tracker opens an approach episode there and confirms it at the
  * pit-road line, after 100 m in the zone, or at the stall, and everything
- * here (the gates, the classification, the cooldown and the aggregation
- * window) runs on the confirming tick. A clip is never seen here.
+ * published (the gates, the cooldown and the aggregation window) runs on the
+ * confirming tick, so a clip is never announced.
+ *
+ * **Not a car the player just passed (#1728).** A pitting car slows, so a
+ * rival right behind it passes it before the line, and would be told that the
+ * car behind is pitting. The driver saw it, and the gain has its own call
+ * (`overtake.completed` with `pittedCarsPassed`), so a car now behind that was
+ * ahead less than `OPPONENT_PIT_JUST_PASSED_MS` ago is left out.
  *
  * **Arrivals only (#1212).** iRacing reports the pit lane as `AproachingPits`
  * on the way OUT as well as in, so a car leaving its stall makes an
@@ -98,6 +104,9 @@ export const OPPONENT_PIT_AGGREGATE_THRESHOLD = 3;
  * start from the racing surface, however long the stop.
  */
 export const OPPONENT_PIT_CAR_COOLDOWN_MS = 30_000;
+
+/** How long after the player passes a car its pit entry is not called: the driver saw it slow (#1728). */
+export const OPPONENT_PIT_JUST_PASSED_MS = 10_000;
 
 type Classification = {
   relation: "leader" | "ahead" | "behind" | "nearby";
@@ -242,6 +251,22 @@ export function diffOpponentPit(
     }
   }
 
+  const playerPos = gated ? 0 : (frozenPositions[playerCarIdx] ?? 0);
+
+  // Who is ahead, kept with its time. The overall ranks answer it for a class
+  // rival too: the class order is the same order without the others. Each car is
+  // a unit, so an odd rank costs that car only.
+  if (playerPos > 0) {
+    let ahead = 0;
+    const note = (): void => {
+      const pos = frozenPositions[ahead] ?? 0;
+
+      if (pos > 0 && pos < playerPos) slice.lastAheadAt[ahead] = now;
+    };
+
+    for (; ahead < frozenPositions.length; ahead++) runUnit(emit, note);
+  }
+
   if (edges === null) return;
 
   const qualifying: Array<{ carIdx: number; c: Classification }> = [];
@@ -261,6 +286,13 @@ export function diffOpponentPit(
     if (carProgressThisTick(telemetry, i, readings) === null) return;
 
     if (now < (slice.carCooldownUntil[i] ?? 0)) return;
+
+    // Just passed: behind now, ahead a moment ago.
+    if (
+      (frozenPositions[i] ?? 0) > playerPos &&
+      now - (slice.lastAheadAt[i] ?? -Infinity) < OPPONENT_PIT_JUST_PASSED_MS
+    )
+      return;
 
     player ??= resolvePlayerStanding(telemetry, frozenPositions, playerCarIdx, isMultiClass, readings);
 

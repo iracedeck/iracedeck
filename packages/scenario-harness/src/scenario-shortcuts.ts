@@ -1563,26 +1563,28 @@ const AUTO_FUEL_TAKEOVER_MS = 1000;
 
 /**
  * How long the car is held on pit road before the teardown restores it:
- * listening time for the entry readback, which is asked for at the pit-road
- * line (#1728) and waits behind the autofuel line. Both must be heard whole before the
- * teardown's replay cuts them: about 10 s in the `default` voice, the slower
- * one (clips measured on 2026-12-25).
+ * listening time for the entry readback and the autofuel line, whichever comes
+ * first. Both must be heard whole before the teardown's replay cuts them: about
+ * 10 s in the `default` voice, the slower one (clips measured on 2026-12-25).
  */
 const AUTO_FUEL_PIT_ROAD_LISTEN_MS = 11_000;
 
 /**
  * "Autofuel takeover, short approach" (issue #1869): the takeover is held for
  * less than the fuel debounce, so the car is on pit road when the switch
- * settles, and the readback is already playing. Then the listening time: the
- * readback starts over with every service, about 10 s, and the autofuel line
- * follows it.
+ * settles, and the readback starts over.
  */
 const AUTO_FUEL_SHORT_APPROACH_MS = 100;
-const AUTO_FUEL_SHORT_APPROACH_LISTEN_MS = 18_000;
 
 /**
- * What "Autofuel takeover, short approach" (issue #1869) queues beside the
- * fuel, for the longest readback: three tires (the longest tire lines keep one
+ * The listening time of the two every-service takeovers (issue #1869): up to
+ * about 12 s of readback in the `default` voice, then the autofuel line.
+ */
+const AUTO_FUEL_EVERY_SERVICE_LISTEN_MS = 18_000;
+
+/**
+ * What the two every-service takeovers (issue #1869) queue beside the fuel,
+ * for the longest readback: three tires (the longest tire lines keep one
  * corner), fast repair and the windshield. The takeover clears the fuel alone.
  */
 const AUTO_FUEL_OTHER_SERVICES =
@@ -1646,8 +1648,8 @@ const AUTO_FUEL_TAKEOVER_TEARDOWN: readonly TelemetryStep[] = [
  * and nothing changes it. The values are the captured ones; the hold before
  * the approach is compressed, and the run then goes on over the pit-road line
  * with the limiter on, which is what confirms the approach as a pit entry
- * (#1728): the entry readback is asked for there, after the takeover, so it
- * reads the pit service the sim left.
+ * (#1728). The entry readback is asked for on the approach step, before the
+ * takeover, unless the zone was seen clipped since the connect.
  *
  * That last tick is ONE `pitService.autoFuelSwitched { on: true, refuel: false }`
  * — autofuel switched on, the fuel request left clear — with the fuel flip in
@@ -1669,7 +1671,7 @@ const AUTO_FUEL_TAKEOVER_SHORTCUT = {
   category: "Pit Service",
   label: "Autofuel takeover (replay)",
   description:
-    'Drives the TRANSLATOR through the autofuel takeover captured on 2026-09-19, about 18 s end to end: you queue fuel by hand on track, then on the pit approach the sim arms autofuel and wipes your request in the same tick, as it did in the capture (a car with autofuel, armed once earlier in the session). Expect your press confirmed ("Got it." / "Roger that." / "Copy that." then "We\'re refueling at the next pit stop."), then on the approach "Auto fuel is on. We\'re not refueling at the next pit stop." with no acknowledgment, then the entry readback, asked for at the pit-road line and without the fuel the sim has just wiped. Hearing "We\'re skipping fuel" there instead means the translator took the arming for a press of yours. No telemetry preset needed: the run opens and closes inside a replay-mode bracket, which the translator suppresses events through and re-seeds every diff from, so it sets up the car it needs from any preset — in the garage, on pit road, in the stall — and hands back a car on track with nothing queued. Any session preset works. Needs the mock SDK CONNECTED; with it disconnected the translator sees no ticks and the button is silent for the wrong reason.',
+    'Drives the TRANSLATOR through the autofuel takeover captured on 2026-09-19, about 18 s end to end: you queue fuel by hand on track, then on the pit approach the sim arms autofuel and wipes your request in the same tick, as it did in the capture (a car with autofuel, armed once earlier in the session). Expect your press confirmed ("Got it." / "Roger that." / "Copy that." then "We\'re refueling at the next pit stop."), then on the approach the entry readback, still naming the fuel because it is asked for one step before the takeover, and behind it "Auto fuel is on. We\'re not refueling at the next pit stop." with no acknowledgment. Once "Racing line clips the pit entry (silent)" has been played since the mock connected, the readback is asked for at the pit-road line instead: it then follows the autofuel line, without the fuel. Hearing "We\'re skipping fuel" there instead means the translator took the arming for a press of yours. No telemetry preset needed: the run opens and closes inside a replay-mode bracket, which the translator suppresses events through and re-seeds every diff from, so it sets up the car it needs from any preset — in the garage, on pit road, in the stall — and hands back a car on track with nothing queued. Any session preset works. Needs the mock SDK CONNECTED; with it disconnected the translator sees no ticks and the button is silent for the wrong reason.',
   telemetrySequence: [
     // The button's own bookkeeping, done inside a REPLAY-MODE bracket. Every
     // run has to put the car on track off pit road with autofuel off and
@@ -1720,43 +1722,64 @@ const AUTO_FUEL_TAKEOVER_SHORTCUT = {
 } satisfies TelemetrySequenceShortcut;
 
 /**
- * The takeover on a short approach with every other service queued (issue
- * #1869): the pit-road line comes before the switch settles, so the readback is
- * playing when the autofuel line arrives, and starts over because the plan
- * changed on pit road. The line then waits behind about 10 s of readback in the
- * `default` voice, past the engine's 8 s default wait, where it used to be
- * dropped. The other services, and the damage that makes the readback mention a
- * fast repair, are seeded in the opening bracket and cleared by the
- * teardown's, so neither is announced.
+ * The takeover with every other service queued (issue #1869), so the entry
+ * readback outlasts the engine's 8 s default wait in the `default` voice and
+ * the autofuel line behind it used to be dropped. `takeoverMs` is how long the
+ * car is still on the approach after the takeover: past the fuel debounce the
+ * switch settles there and the readback plays on, naming the old fuel; short of
+ * it the switch settles on pit road and the readback starts over. The other
+ * services, and the damage that makes the readback mention a fast repair, are
+ * seeded in the opening bracket and cleared by the teardown's, so neither is
+ * announced.
  */
-const AUTO_FUEL_SHORT_APPROACH_SHORTCUT: TelemetrySequenceShortcut = {
-  ...AUTO_FUEL_TAKEOVER_SHORTCUT,
-  id: "auto-fuel-takeover-short-approach",
-  label: "Autofuel takeover, short approach (replay)",
-  description:
-    'The autofuel takeover on a pit road that starts right after the approach, with three tires, a fast repair on a damaged car and the windshield queued too, about 25 s end to end. Expect your fuel press confirmed, then the readback, which starts over almost at once, without its opening words, and names every service but the fuel (about 10 s in the default voice), then "Auto fuel is on. We\'re not refueling at the next pit stop." Silence after the readback means the line was dropped while it waited. No preset needed; needs the mock SDK CONNECTED.',
-  requires: ["sdk-connected"],
-  telemetrySequence: AUTO_FUEL_TAKEOVER_SHORTCUT.telemetrySequence.map((step: TelemetryStep, i, steps) => {
-    const patch = { ...step.patch };
+function everyServiceTakeover(
+  id: string,
+  label: string,
+  description: string,
+  takeoverMs: number,
+): TelemetrySequenceShortcut {
+  return {
+    ...AUTO_FUEL_TAKEOVER_SHORTCUT,
+    id,
+    label,
+    description,
+    requires: ["sdk-connected"],
+    telemetrySequence: AUTO_FUEL_TAKEOVER_SHORTCUT.telemetrySequence.map((step: TelemetryStep, i, steps) => {
+      const patch = { ...step.patch };
 
-    if (typeof patch.PitSvFlags === "number") patch.PitSvFlags |= AUTO_FUEL_OTHER_SERVICES;
+      if (typeof patch.PitSvFlags === "number") patch.PitSvFlags |= AUTO_FUEL_OTHER_SERVICES;
 
-    if (i === 0) {
-      patch.EngineWarnings = { setBits: DAMAGE_REPAIR_MASK } satisfies BitsPatch;
-      patch.FastRepairAvailable = 1;
-    }
+      if (i === 0) {
+        patch.EngineWarnings = { setBits: DAMAGE_REPAIR_MASK } satisfies BitsPatch;
+        patch.FastRepairAvailable = 1;
+      }
 
-    if (patch.dpFuelAutoFillActive === 1) return { ...step, patch, holdMs: AUTO_FUEL_SHORT_APPROACH_MS };
+      if (patch.dpFuelAutoFillActive === 1) return { ...step, patch, holdMs: takeoverMs };
 
-    if (i === steps.length - 1) {
-      patch.EngineWarnings = EngineWarnings.PitSpeedLimiter | DAMAGE_REPAIR_MASK;
+      if (i === steps.length - 1) {
+        patch.EngineWarnings = EngineWarnings.PitSpeedLimiter | DAMAGE_REPAIR_MASK;
 
-      return { ...step, patch, holdMs: AUTO_FUEL_SHORT_APPROACH_LISTEN_MS };
-    }
+        return { ...step, patch, holdMs: AUTO_FUEL_EVERY_SERVICE_LISTEN_MS };
+      }
 
-    return { ...step, patch };
-  }),
-};
+      return { ...step, patch };
+    }),
+  };
+}
+
+const AUTO_FUEL_EVERY_SERVICE_SHORTCUT = everyServiceTakeover(
+  "auto-fuel-takeover-every-service",
+  "Autofuel takeover, every service (replay)",
+  'The autofuel takeover with three tires, a fast repair on a damaged car and the windshield queued too, about 25 s end to end. Expect your fuel press confirmed, then the whole readback, which still names the fuel (about 12 s in the default voice), then "Auto fuel is on. We\'re not refueling at the next pit stop." Silence after the readback means the line was dropped while it waited. After "Racing line clips the pit entry (silent)" the autofuel line comes first, then the readback without the fuel; reconnect the mock SDK to undo that. No preset needed; needs the mock SDK CONNECTED.',
+  AUTO_FUEL_TAKEOVER_MS,
+);
+
+const AUTO_FUEL_SHORT_APPROACH_SHORTCUT = everyServiceTakeover(
+  "auto-fuel-takeover-short-approach",
+  "Autofuel takeover, short approach (replay)",
+  'The every-service autofuel takeover on a pit road that starts right after the approach, about 25 s end to end. Expect your fuel press confirmed, then the limiter reminder cut short as the readback starts over, without its opening words, and names every service but the fuel (about 10 s in the default voice), then "Auto fuel is on. We\'re not refueling at the next pit stop." Silence after the readback means the line was dropped while it waited. No preset needed; needs the mock SDK CONNECTED.',
+  AUTO_FUEL_SHORT_APPROACH_MS,
+);
 
 /**
  * One of the four autofuel event buttons (issues #474, #1869). The line checks
@@ -2184,18 +2207,22 @@ const APPROACH_LISTEN_MS = 8000;
 /**
  * The approach zone, driven through the TRANSLATOR (issue #1728). At some
  * tracks (Oran Park) the racing line clips the zone iRacing marks as the
- * approach to the pits, so the translator calls a pit entry only once it is
- * confirmed. The two buttons share every step up to the end of the zone and
- * part there: back onto the track, silent, or over the pit-road line, where
- * the readback is asked for. The world is set up and handed back inside
- * replay-mode brackets (the {@link PIT_STATUS_EMPTY_STOP_SHORTCUT} idiom), so
- * a press plays the same from any preset and leaves no exit readback behind.
+ * approach to the pits, and once cars were seen doing that the translator
+ * calls the player's entry only when it is confirmed. The clip button lets two
+ * rivals through first to teach it that, then sends the player through and
+ * back onto the track, silent. The entry button goes on over the pit-road
+ * line; its readback comes at the zone's edge, or at the line once the clip
+ * button has taught the clip: that memory lasts until the mock disconnects.
+ * The world is set up and handed back inside replay-mode brackets (the
+ * {@link PIT_STATUS_EMPTY_STOP_SHORTCUT} idiom), so a press plays the same from
+ * any preset and leaves no exit readback behind.
  */
 function playerApproachShortcut(
   id: string,
   label: string,
   description: string,
   afterTheZone: TelemetryStep["patch"],
+  rivalsFirst: readonly TelemetryStep[] = [],
 ): TelemetrySequenceShortcut {
   return {
     id,
@@ -2221,24 +2248,54 @@ function playerApproachShortcut(
       },
       { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
       SEEDED_TICK,
+      ...rivalsFirst,
       { patch: { PlayerTrackSurface: TrkLoc.AproachingPits }, holdMs: APPROACH_ZONE_MS, tick: true },
       { patch: afterTheZone, holdMs: APPROACH_LISTEN_MS, tick: true },
     ],
-    teardownSequence: LIMITER_CUT_TEARDOWN,
+    // The rivals' surfaces are taken out here too, for a run that failed among their steps (#1768).
+    teardownSequence:
+      rivalsFirst.length === 0
+        ? LIMITER_CUT_TEARDOWN
+        : [
+            { ...LIMITER_CUT_TEARDOWN[0], patch: { ...LIMITER_CUT_TEARDOWN[0].patch, ...RIVALS_TAKEN_OUT } },
+            ...LIMITER_CUT_TEARDOWN.slice(1),
+          ],
   };
 }
+
+/** Two rivals on `surface`, every other car on the track. */
+function rivalsOn(surface: TrkLoc): TelemetryStep["patch"] {
+  const surfaces = new Array<TrkLoc>(RACE_PRESET_FIELD_SIZE).fill(TrkLoc.OnTrack);
+
+  surfaces[1] = surface;
+  surfaces[2] = surface;
+
+  return { CarIdxTrackSurface: surfaces, CarIdxOnPitRoad: surfaces.map(() => false) };
+}
+
+/** The two rivals' arrays, as the presets leave them. */
+const RIVALS_TAKEN_OUT: TelemetryStep["patch"] = { CarIdxTrackSurface: null, CarIdxOnPitRoad: null };
+
+/** Two rivals through the approach zone and back onto the track, which teaches the translator that the racing line clips it. */
+const RIVALS_CLIP_THE_ZONE: readonly TelemetryStep[] = [
+  { patch: rivalsOn(TrkLoc.OnTrack), holdMs: AUTO_FUEL_SEED_MS, tick: true },
+  { patch: rivalsOn(TrkLoc.AproachingPits), holdMs: AUTO_FUEL_SEED_MS, tick: true },
+  { patch: rivalsOn(TrkLoc.OnTrack), holdMs: AUTO_FUEL_SEED_MS, tick: true },
+  { patch: RIVALS_TAKEN_OUT, holdMs: AUTO_FUEL_SEED_MS, tick: true },
+];
 
 const APPROACH_CLIP_SHORTCUT = playerApproachShortcut(
   "pit-approach-clip",
   "Racing line clips the pit entry (silent)",
-  "Drives the TRANSLATOR: the car runs through the approach zone at racing speed and back onto the track, as the racing line does at Oran Park. Expect NOTHING, no pit readback and no limit reminder: hearing either means a clip is taken for a pit entry.",
+  "Drives the TRANSLATOR: two rivals clip the approach zone, then your car runs through it at racing speed and back onto the track, as the racing line does at Oran Park. Expect NOTHING, no pit readback and no limit reminder: hearing either means a clip is taken for a pit entry although others had shown the racing line runs there.",
   { PlayerTrackSurface: TrkLoc.OnTrack },
+  RIVALS_CLIP_THE_ZONE,
 );
 
 const APPROACH_ENTRY_SHORTCUT = playerApproachShortcut(
   "pit-approach-entry",
   "Drive into the pits",
-  "Drives the TRANSLATOR: the same run through the approach zone, then over the pit-road line with the limiter on. Expect silence in the zone for a second, then the pit readback as the car crosses the line (and the limiter-on beep, with that switched on).",
+  "Drives the TRANSLATOR: the same run through the approach zone, then over the pit-road line with the limiter on. Expect the pit readback at once, the limiter reminder first, as the limiter is still off (and a second later the limiter-on beep, with that switched on). After 'Racing line clips the pit entry (silent)' the readback comes a second later, as the car crosses the line and without the reminder, until the mock SDK is disconnected.",
   OVER_THE_PIT_ROAD_LINE,
 );
 
@@ -3656,6 +3713,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     { on: false, refuel: false },
   ),
   AUTO_FUEL_TAKEOVER_SHORTCUT,
+  AUTO_FUEL_EVERY_SERVICE_SHORTCUT,
   AUTO_FUEL_SHORT_APPROACH_SHORTCUT,
   {
     id: "windshield-on",
