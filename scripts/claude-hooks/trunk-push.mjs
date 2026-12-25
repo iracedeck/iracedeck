@@ -119,7 +119,7 @@ export function trunkPushReason(words, ctx, more = false) {
   if (!usesKey(to.name, to.urls)) return null;
   if (more) return "the hook cannot see all it pushes";
   const has = (re) => options.some((o) => re.test(o.word));
-  if (has(/^(?:--dry-run|-n)$/) && !has(/^--no-/)) return null;
+  if (has(/^(?:--dry-run|-n)$/) && !has(/^--no-d/)) return null;
 
   const odd = options.find((o) => !o.known || !PLAIN.has(o.word));
   if (odd) return `it carries \`${odd.word}\``;

@@ -366,6 +366,7 @@ describe("git push over the deploy key (#2011)", () => {
       passes(c, pc());
     passes("git push trunk master", pc({ masterNews: () => [] }));
     passes("git push --dry-run trunk v9.9.9", pc());
+    passes("git push trunk master --dry-run --no-verify", pc());
   });
 
   it("asks for anything else", () => {
