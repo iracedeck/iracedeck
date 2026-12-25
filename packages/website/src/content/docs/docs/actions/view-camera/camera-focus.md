@@ -184,7 +184,14 @@ Let the cameras run by themselves. A press turns the automation on or off. While
 
 With a Focus on Leader, Focus on Incident or Focus on Most Exciting key or dial gesture in charge, on [Replay Control](/docs/actions/view-camera/replay-control/#focus-on-leader) or on a Camera Controls key or dial still set to one, the switch changes only the camera group and iRacing keeps choosing the car, until you pick a car with a key or dial. The plugin does not see choices made on iRacing's own camera screen: a director mode turned on there ends at the first group switch, which keeps the car on screen, and a car picked there after one of these keys goes back to the director at the next switch. The plugin also lets go of the director when iRacing is closed, when the session changes, when you enter or leave a replay, and when you make a long jump with iRacing's own replay controls; after that, the next group switch keeps the car on screen until you press one of these keys again.
 
-The switch goes out once the camera has stayed on the new car for a quarter of a second, so a dial spun through the field, or a key held to repeat, ends in one group change on the car it lands on rather than one per car on the way. Turning the automation on never switches the camera by itself: it waits for the next car change.
+The automation adds no wait of its own:
+
+- **When you pick a car with a key or dial that sends iRacing the car itself,** the car and the group change together, in a single cut. That covers the car number, position and My Car modes and the Car Selector. The exception is a pick by position while you watch a replay during a live session: away from the live edge, the group follows once iRacing shows the car, as below.
+- **After any other car change,** the group follows as soon as iRacing shows the new car: Next Car, Previous Car and the Track Order dial, which press iRacing's own keys, the Focus on Leader, Incident and Most Exciting modes, and changes made in iRacing itself. In a paused replay that can take up to a fifth of a second.
+
+A dial spun through the field, or a key held to repeat, changes the group as the cars go by, though a car on the way can be passed over: when it comes up while an earlier pick or group switch is still on its way to iRacing, or, in a paused replay, when it is shown for less than a fifth of a second.
+
+Turning the automation on never switches the camera by itself: it waits for the next car change.
 
 One automation runs at a time, for the whole deck. Pressing another Auto Group button, or a dial's [Auto Group on/off](#on-a-dial) gesture, takes it over with that button's or dial's own list, and only the one running it shows as on; pressing the one that runs it turns it off. Each button keeps its own list, so two buttons can hold two styles, such as a TV set and an onboard set, and a press chooses between them. Changing the list or **Pick** on the button that runs it applies at once; changing them on any other button takes effect when you press that one. It stops if you change the running button's Mode to something else.
 

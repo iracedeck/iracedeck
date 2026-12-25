@@ -3,7 +3,7 @@
  * `docs/superpowers/specs/2026-11-08-issue-1656-auto-camera-group-on-car-change.md`):
  * the two settings fields a key and a dial store, the list they resolve to,
  * the candidates that list leaves in the current session, and the pick of the
- * next group. The run itself (ticks, the settle timer, the send) is in
+ * next group. The run itself (ticks, the send) is in
  * `auto-group.ts`; this leaf reads no telemetry, settings or SDK, so the key,
  * the dial and the run share one answer.
  */
