@@ -522,7 +522,7 @@ export function diffOvertakes(
   const crossings = detectCrossings(slice.previousOrder, positions, playerCarIdx, screen, facts, runUnit);
   // A car crossed on its way into the pits whose entry is confirmed only now
   // (#1728). Read before the writes below, so a throw leaves it to be read again.
-  const settledEntries = settleAwaitedPitEntries(pitCycle.awaiting, facts);
+  const settledEntries = settleAwaitedPitEntries(pitCycle.awaiting, facts, runUnit);
   let pitCrossing = crossings.some((crossing) => crossing.cause === "pit");
 
   for (const { carIdx, entered } of settledEntries) {
@@ -848,6 +848,7 @@ function openWindow(now: number, held: PlaceReference): PitQuietWindow {
     changedAt: now,
     held,
     heldCauses: new Map(),
+    heldAwaiting: new Set(),
     heldSince: now,
     heldUntil: null,
   };
@@ -889,10 +890,11 @@ function recordPitEntry(pitCycle: PitCycleState, carIdx: number): boolean {
 
   if (pending?.causes.has(carIdx)) pending.causes.set(carIdx, "pit");
 
-  // Inside the window the crossing belongs to the change after the held
-  // standing when it was made since, and to that standing otherwise.
+  // Inside the window: the change after the held standing, that standing
+  // itself, or both, when the car crossed on either side of it.
   if (window?.held.causes.has(carIdx)) window.held.causes.set(carIdx, "pit");
-  else if (window?.heldCauses.has(carIdx)) window.heldCauses.set(carIdx, "pit");
+
+  if (window?.heldAwaiting.has(carIdx)) window.heldCauses.set(carIdx, "pit");
 
   return true;
 }
@@ -998,6 +1000,7 @@ function stepQuietWindow(
       order: positions,
     };
     window.heldCauses = new Map(pitCycle.settled.causes);
+    window.heldAwaiting = new Set(pitCycle.awaiting.keys());
     window.heldSince = window.changedAt;
     window.heldUntil = null;
   } else {

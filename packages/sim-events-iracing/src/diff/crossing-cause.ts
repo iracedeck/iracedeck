@@ -212,21 +212,33 @@ export function carsThatChangedSides(
  * car {@link classifyCrossing} finds in the pits, on the tick its entry was
  * confirmed or a later one; not for any other, one held after a tow included,
  * whose crossing keeps the cause it had. A car still on its approach is not in
- * the answer, and with no view no car is. Writes nothing.
+ * the answer, and with no view no car is. Each car is read as a unit: one
+ * whose read throws is not in the answer either, so it is still awaited, and
+ * the others are. Writes nothing.
  *
  * @param awaiting - The cars whose crossing awaits a pit entry (`pitCycle.awaiting`)
+ * @param runUnit - The translator hands `steps.runUnit`; the default catches nothing, so these tests stay loud
  */
 export function settleAwaitedPitEntries(
   awaiting: ReadonlyMap<number, number>,
   facts: CrossingFacts,
+  runUnit: UnitRunner = runUnitsDirectly,
 ): { readonly carIdx: number; readonly entered: boolean }[] {
   const view = facts.carPitPlaces;
 
   if (view === null) return [];
 
-  return [...awaiting.keys()]
-    .filter((carIdx) => !view.approaching.includes(carIdx))
-    .map((carIdx) => ({ carIdx, entered: classifyCrossing(carIdx, facts) === "pit" }));
+  const settled: { carIdx: number; entered: boolean }[] = [];
+
+  for (const carIdx of awaiting.keys()) {
+    if (view.approaching.includes(carIdx)) continue;
+
+    runUnit<never>(noEmit, () => {
+      settled.push({ carIdx, entered: classifyCrossing(carIdx, facts) === "pit" });
+    });
+  }
+
+  return settled;
 }
 
 /** The units here publish nothing. */

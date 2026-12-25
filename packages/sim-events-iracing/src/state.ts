@@ -984,6 +984,12 @@ export type PitQuietWindow = {
    * not decide what is said of this one.
    */
   heldCauses: Map<number, CrossingCause>;
+  /**
+   * The cars whose crossing in {@link heldCauses} still awaited its pit entry
+   * then (#1728): one confirmed later makes that crossing a pit one, though
+   * the car may have crossed again since.
+   */
+  heldAwaiting: ReadonlySet<number>;
   /** When {@link held}'s position was taken up; read only once a standing has held. */
   heldSince: number;
   /** When the player first left {@link held}'s position; `null` while it is the live one. */

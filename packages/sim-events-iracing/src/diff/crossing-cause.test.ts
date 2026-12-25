@@ -179,6 +179,39 @@ describe("a car crossed on its way into the pits (#1728)", () => {
       expect(settle({ carPitPlaces: null })).toEqual([]);
     });
 
+    it("reads each car as a unit: one whose read throws is still awaited, and the others settle", () => {
+      const catching: UnitRunner = (emit, unit) => {
+        try {
+          unit(emit);
+
+          return true;
+        } catch {
+          return false;
+        }
+      };
+      const breaksOnCar1 = facts({
+        carPitPlaces: { ...viewOf("pitLane"), current: new Array<CarPitPlace | null>(8).fill(null) },
+        positionFrozen: new Set([1]),
+        heldBeforeLeavingWorld: (carIdx) => {
+          if (carIdx === 1) throw new Error("car 1 broke");
+
+          return false;
+        },
+      });
+      const inPits = { ...breaksOnCar1.carPitPlaces!, previous: new Array<CarPitPlace | null>(8).fill("pitLane") };
+
+      expect(
+        settleAwaitedPitEntries(
+          new Map([
+            [1, NOW],
+            [CAR, NOW],
+          ]),
+          { ...breaksOnCar1, carPitPlaces: inPits },
+          catching,
+        ),
+      ).toEqual([{ carIdx: CAR, entered: true }]);
+    });
+
     it("says nothing of a car that is not awaited, though its entry is confirmed", () => {
       const entered = facts({ carPitPlaces: { ...viewOf("pitLane", "circuit"), confirmed: [CAR] } });
 

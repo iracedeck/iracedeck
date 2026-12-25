@@ -3504,6 +3504,32 @@ describe("diffOvertakes — an awaited pit entry and the quiet window (#1728, #1
     expect(names(race.events)).toEqual(["position.pittedCarsPassed", "overtake.completed"]);
   });
 
+  it.each([
+    {
+      name: "crossed on its approach on either side of it",
+      approachingAt: CAP_AT - 9000,
+      expected: "position.pittedCarsPassed",
+    },
+    { name: "passed on the circuit before it", approachingAt: CAP_AT - 2000, expected: "overtake.completed" },
+  ])("judges the standing that held by the crossing made in it, for a car $name", ({ approachingAt, expected }) => {
+    const race = raceBesideThePits(PIT_LANE);
+    const tick = (now: number): PitCycleTick => ({
+      stall: [3],
+      approaching: now >= approachingAt ? [2] : [],
+      ...lane,
+    });
+
+    // Past car 2, which gets back past and only then has its entry confirmed.
+    race.at(P3, CAP_AT - 9500, tick(CAP_AT - 9500));
+    race.at(P2, CAP_AT - 9000, tick(CAP_AT - 9000));
+    race.at(P2, CAP_AT - 5000, tick(CAP_AT - 5000));
+    race.at(P3, CAP_AT - 2000, tick(CAP_AT - 2000));
+    race.at(P3, CAP_AT - 1000, { stall: [3], lane: [2], confirmed: [2], ...lane });
+    race.at(P3, CAP_AT, { stall: [3], lane: [2], ...lane });
+
+    expect(race.events).toMatchObject([{ event: expected, data: { position: 2, previousPosition: 4 } }]);
+  });
+
   it("goes on waiting past the cap for a car passed since the standing that held", () => {
     const race = raceBesideThePits(PIT_LANE);
 
