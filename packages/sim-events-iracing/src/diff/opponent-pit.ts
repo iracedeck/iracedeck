@@ -16,7 +16,7 @@
  * **Not a car the player just passed (#1728).** A pitting car slows, so a
  * rival right behind it passes it before the line, and would be told that the
  * car behind is pitting. The driver saw it, and the gain has its own call
- * (`overtake.completed` with `pittedCarsPassed`), so a car now behind that was
+ * (`position.pittedCarsPassed`), so a car now behind that was
  * ahead less than `OPPONENT_PIT_JUST_PASSED_MS` ago is left out.
  *
  * **Arrivals only (#1212).** iRacing reports the pit lane as `AproachingPits`
