@@ -2043,8 +2043,8 @@ export type SimEventMap = {
   "fuel.lapsLeft.raceCovered": SimEvent<"fuel.lapsLeft.raceCovered", EmptySimEventPayload>;
   /**
    * The player completed a lap whose fuel use counts (issue #1081): a full
-   * lap at racing pace, so no out-lap, in-lap, tow, full-course caution or
-   * parade lap, and never one in qualifying. From live, in-car telemetry
+   * lap at racing pace, so no out-lap, in-lap, tow, full-course caution,
+   * parade or cool-down lap, and never one in qualifying. From live, in-car telemetry
    * only. The track store keeps it for the next session in this car at this
    * track. Nothing speaks on this event.
    */

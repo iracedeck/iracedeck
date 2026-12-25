@@ -27,7 +27,7 @@
  *     increases so `fuelUsed = lapStartFuel + accumulatedRefuel − fuelLevel`
  *     stays correct (and non-negative) across a pit stop.
  *   - **Validity** — `fuelUsed > 0 && lapTime ≥ floor && !outLap && !inLap
- *     && !towed && !caution && !preGreen && !qualifying`. Invalid laps stay in
+ *     && !towed && !caution && !preGreen && !postRace && !qualifying`. Invalid laps stay in
  *     the history (they carry the lap number sequence) but never contribute to
  *     stats, and are never published.
  *   - **Reset fencing** — a session restart (the `Lap` counter AND the
@@ -53,7 +53,7 @@
  * IQR is out of scope here (issue #465).
  */
 import type { SimEventName } from "@iracedeck/event-bus";
-import { Flags, hasAnyFlag, isLiveOnTrack, isPreGreen, type TelemetryData } from "@iracedeck/iracing-sdk";
+import { Flags, hasAnyFlag, isLiveOnTrack, isPostRace, isPreGreen, type TelemetryData } from "@iracedeck/iracing-sdk";
 import { createFuelHistorySeed, FUEL_HISTORY_CAP, type FuelHistorySeed } from "@iracedeck/track-data";
 
 import { classifySessionKind } from "../session-kind.js";
@@ -150,6 +150,13 @@ export type FuelLap = {
    * #1081).
    */
   wasPreGreen: boolean;
+  /**
+   * The lap began after the chequered flag (`isPostRace`): a cool-down lap,
+   * which would otherwise be the newest one the next session's average starts
+   * from (issue #1081). Judged where it began, so the player's own last lap,
+   * which ends under the flag, still counts.
+   */
+  isPostRaceLap: boolean;
   /** The lap was driven in qualifying, where the car runs light (issue #1081). */
   isQualifyingLap: boolean;
 };
@@ -190,6 +197,8 @@ export type FuelLapTracker = PitLapLatch & {
   wasCaution: boolean;
   /** The session was before its green flag at some point during the current segment. */
   wasPreGreen: boolean;
+  /** The current segment began after the chequered flag. */
+  beganPostRace: boolean;
   /**
    * `SessionTime` of an observed `LapDistPct` wrap awaiting its `Lap` counter
    * increment; expires after `FUEL_LAP_CROSSING_WINDOW_S`. `null` = none pending.
@@ -244,6 +253,20 @@ export function clearFuelHistory(t: FuelLapTracker): void {
   t.seed = createFuelHistorySeed();
 }
 
+/**
+ * Bring the history down to its cap: the oldest invalid lap goes first and a
+ * valid one only when every lap left is valid. Otherwise a qualifying session,
+ * whose laps are all invalid, would push out the stored laps one by one until
+ * no figure was left.
+ */
+export function trimFuelHistory(history: FuelLap[]): void {
+  while (history.length > FUEL_LAP_HISTORY_CAP) {
+    const invalid = history.findIndex((lap) => !lap.isValidForCalc);
+
+    history.splice(Math.max(invalid, 0), 1);
+  }
+}
+
 /** Fresh tracker with sentinel baselines — seeds silently on the first valid tick. */
 export function createFuelLapTracker(): FuelLapTracker {
   return {
@@ -259,6 +282,7 @@ export function createFuelLapTracker(): FuelLapTracker {
     wasTowed: false,
     wasCaution: false,
     wasPreGreen: false,
+    beganPostRace: false,
     pendingWrapAt: null,
     pendingCounterAt: null,
     partial: true,
@@ -284,6 +308,7 @@ type SegmentAnchor = {
   towed: boolean;
   caution: boolean;
   preGreen: boolean;
+  postRace: boolean;
   partial: boolean;
 };
 
@@ -296,6 +321,7 @@ function resetSegment(t: FuelLapTracker, anchor: SegmentAnchor): void {
   t.wasTowed = anchor.towed;
   t.wasCaution = anchor.caution;
   t.wasPreGreen = anchor.preGreen;
+  t.beganPostRace = anchor.postRace;
   t.pendingWrapAt = null;
   t.pendingCounterAt = null;
   t.partial = anchor.partial;
@@ -333,17 +359,19 @@ function finalizeCrossing(
         !t.wasTowed &&
         !t.wasCaution &&
         !t.wasPreGreen &&
+        !t.beganPostRace &&
         !isQualifyingLap,
       ...pit,
       wasTowed: t.wasTowed,
       wasCaution: t.wasCaution,
       wasPreGreen: t.wasPreGreen,
+      isPostRaceLap: t.beganPostRace,
       isQualifyingLap,
     };
 
     t.history.push(record);
 
-    if (t.history.length > FUEL_LAP_HISTORY_CAP) t.history.shift();
+    trimFuelHistory(t.history);
 
     if (record.isValidForCalc) recorded = record;
   }
@@ -446,7 +474,7 @@ export function diffFuelLaps(
   // Missing SessionFlags must not count as caution — don't punish missing data.
   const caution = hasAnyFlag(telemetry.SessionFlags, CAUTION_FLAGS);
   const preGreen = isPreGreen(telemetry);
-  const anchor = { lap, sessionTime, fuelLevel, onPitRoad, towed, caution, preGreen };
+  const anchor = { lap, sessionTime, fuelLevel, onPitRoad, towed, caution, preGreen, postRace: isPostRace(telemetry) };
 
   if (!t.initialized) {
     t.initialized = true;

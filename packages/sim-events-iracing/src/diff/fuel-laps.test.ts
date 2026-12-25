@@ -42,6 +42,7 @@ import {
   type FuelLap,
   type FuelLapSession,
   type FuelLapTracker,
+  trimFuelHistory,
 } from "./fuel-laps.js";
 import type { PendingEvent } from "./types.js";
 
@@ -439,6 +440,23 @@ describe("diffFuelLaps — parade and qualifying laps (issue #1081)", () => {
     expect(t.history[1]).toMatchObject({ wasPreGreen: false, isValidForCalc: true });
   });
 
+  it("counts the player's last lap, which ends under the chequered flag, and not the cool-down lap after it", () => {
+    const t = seededTracker();
+    prime(t, { lap: 1, time: 100, fuel: 50 });
+    const lap = (n: number, at: number, fuel: number, state: SessionState): PendingEvent[] => [
+      ...diffFuelLaps(t, tick({ Lap: n, LapDistPct: 0.9, SessionTime: at - 1, FuelLevel: fuel, SessionState: state })),
+      ...diffFuelLaps(
+        t,
+        tick({ Lap: n + 1, LapDistPct: 0.05, SessionTime: at, FuelLevel: fuel, SessionState: state, SessionNum: 2 }),
+      ),
+    ];
+
+    expect(lap(1, 190, 47, SessionState.Checkered)).toHaveLength(1);
+    expect(lap(2, 310, 45.5, SessionState.CoolDown)).toEqual([]);
+    expect(t.history.map((l) => l.isValidForCalc)).toEqual([true, false]);
+    expect(t.history[1]!.isPostRaceLap).toBe(true);
+  });
+
   it.each(["Lone Qualify", "Open Qualify"])("neither counts nor publishes a lap in %s", (sessionType) => {
     const t = seededTracker();
     const qualifying = { ...PRACTICE, sessionType };
@@ -719,6 +737,21 @@ describe("diffFuelLaps — history cap", () => {
   });
 });
 
+describe("trimFuelHistory", () => {
+  it("drops the oldest invalid laps before any valid one", () => {
+    const lap = (lapNumber: number, isValidForCalc: boolean) => ({ lapNumber, isValidForCalc }) as FuelLap;
+    const valid = Array.from({ length: FUEL_LAP_HISTORY_CAP - 1 }, (_, i) => lap(i + 1, true));
+    const history = [...valid, lap(20, false), lap(21, false), lap(22, true)];
+
+    trimFuelHistory(history);
+    expect(history).toEqual([...valid, lap(22, true)]);
+
+    history.push(lap(23, true));
+    trimFuelHistory(history);
+    expect(history).toEqual([...valid.slice(1), lap(22, true), lap(23, true)]);
+  });
+});
+
 describe("computeFuelStats", () => {
   function lap(fuelUsed: number, isValidForCalc = true, extra: Partial<FuelLap> = {}): FuelLap {
     return {
@@ -731,6 +764,7 @@ describe("computeFuelStats", () => {
       wasTowed: false,
       wasCaution: false,
       wasPreGreen: false,
+      isPostRaceLap: false,
       isQualifyingLap: false,
       ...extra,
     };

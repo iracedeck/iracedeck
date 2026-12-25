@@ -1126,7 +1126,7 @@ export function getTrackDirection(): TrackDirection {
  * liters — callers handle `DisplayUnits` formatting. Returns empty stats
  * (`samples: 0`) when the translator isn't initialized or no valid laps have
  * been recorded yet. Backed by `diffFuelLaps`, which gates out refuel /
- * out-lap / in-lap / towed / caution / parade / qualifying laps so the average
+ * out-lap / in-lap / towed / caution / parade / cool-down / qualifying laps so the average
  * never ingests garbage.
  *
  * The history survives replay/garage visits and stays readable after a

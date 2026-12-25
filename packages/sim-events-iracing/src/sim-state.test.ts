@@ -270,6 +270,7 @@ function validLap(lapNumber: number, fuelUsed: number, lapTime: number): FuelLap
     wasTowed: false,
     wasCaution: false,
     wasPreGreen: false,
+    isPostRaceLap: false,
     isQualifyingLap: false,
   };
 }

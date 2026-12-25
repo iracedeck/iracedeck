@@ -337,6 +337,21 @@ describe("the two sections of one file", () => {
     expect(storedLaps()).toEqual([1]);
   });
 
+  it("an edge under a newer pit-lane section does not cost the laps their settle check", () => {
+    const pitLane = { version: PIT_LANE_SECTION_VERSION + 1, shape: "new" };
+    writeFile({ pitLane });
+    const store = makeStore();
+
+    recordLap(store, 1);
+    vi.advanceTimersByTime(TRACK_STORE_WRITE_DEBOUNCE_MS);
+    writeFile({ pitLane }); // another process's write dropped the lap
+    recordEdge(store, "a");
+    vi.advanceTimersByTime(TRACK_STORE_WRITE_DEBOUNCE_MS);
+
+    expect(storedLaps()).toEqual([1]);
+    expect(readFile().pitLane).toEqual(pitLane);
+  });
+
   it("a malformed fuel section sets the file aside whole", () => {
     writeFile({ fuel: { version: 1, cars: "none" } });
     const store = makeStore();

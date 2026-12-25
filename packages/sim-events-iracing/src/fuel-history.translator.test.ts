@@ -291,6 +291,14 @@ describe("stored fuel laps through handleTick (issue #1081)", () => {
     expect(getFuelStats(5)).toMatchObject({ lastLap: 2, samples: 1 });
   });
 
+  it("a long qualifying session does not push the stored laps out", () => {
+    init(() => Array.from({ length: FUEL_HISTORY_CAP }, (_, i) => storedLap(i + 1, 2)));
+
+    for (let n = 1; n <= 3; n++) driveLap(n * 2, n * 1000, 4, { SessionNum: 1 });
+
+    expect(getFuelStats(99)).toMatchObject({ avg: 2, samples: FUEL_HISTORY_CAP });
+  });
+
   it("wipes the old session's laps before it puts the stored ones back", () => {
     const load = vi.fn<FuelLapsLoader>(() => null);
     init(load);

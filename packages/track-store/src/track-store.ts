@@ -616,8 +616,10 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
 
     const slots = slotsOf(entry).filter((slot) => entry.newer[slot.name] === undefined);
 
-    // Everything unsaved belongs to a section a newer build wrote.
-    if (mode === "save" && !slots.some((slot) => slot.dirty)) return "refused";
+    // Everything unsaved belongs to a section a newer build wrote: nothing to
+    // save. This save replaced any settle check that was due, so it does that
+    // check's work for the section this build can write.
+    if (mode === "save" && !slots.some((slot) => slot.dirty)) mode = "verify";
 
     const existed = entry.base !== undefined;
     const sections: TrackFileSections = {};
@@ -719,6 +721,8 @@ export function createTrackStore(opts: TrackStoreOptions): TrackStore {
         arm(entry, debounceMs);
         break;
       case "unchanged":
+        // Unsaved here only when it belongs to a newer build's section, kept in memory for load().
+        clearDirty(entry);
         break;
       case "refused":
         // Kept in memory for load(); a newer or foreign file is never written.

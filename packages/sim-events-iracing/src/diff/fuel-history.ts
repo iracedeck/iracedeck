@@ -18,7 +18,7 @@ import {
 } from "@iracedeck/track-data";
 
 import { findPlayerDriver } from "../session-descriptor.js";
-import { clearFuelHistory, FUEL_LAP_HISTORY_CAP, type FuelLap, type FuelLapTracker } from "./fuel-laps.js";
+import { clearFuelHistory, type FuelLap, type FuelLapTracker, trimFuelHistory } from "./fuel-laps.js";
 
 /**
  * The car and track the player's fuel laps belong to: `track` with the `CarID`
@@ -49,6 +49,7 @@ function toFuelLap(stored: FuelHistoryLap): FuelLap {
     wasTowed: false,
     wasCaution: false,
     wasPreGreen: false,
+    isPostRaceLap: false,
     isQualifyingLap: false,
   };
 }
@@ -101,7 +102,8 @@ export function seedFuelLaps(
 
       return;
     case "loaded":
-      t.history = [...outcome.laps.map(toFuelLap), ...t.history].slice(-FUEL_LAP_HISTORY_CAP);
+      t.history = [...outcome.laps.map(toFuelLap), ...t.history];
+      trimFuelHistory(t.history);
       logger.debug(`Fuel history: ${outcome.laps.length} stored laps for ${what}`);
   }
 }
