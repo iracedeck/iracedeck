@@ -1,0 +1,587 @@
+/**
+ * Unit tests for the cars around the player on the road (issue #1981), on cars
+ * at scripted speeds over real traces, so every crossing time is exact, and on
+ * the recorded two-class Monza race.
+ */
+import { appendProgressSample, type ProgressTrace, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+import { createRoadCarsState, resetRoadCarsForReplay, type RoadCar, type RoadCars } from "../state.js";
+import { resolvePaceCarIdx } from "./pace-laps.js";
+import { ROAD_APPROACH_RELEASE_S, ROAD_FASTER_WINDOW_S, stepRoadCars } from "./road-cars.js";
+import { resolveRoadRoster } from "./road-roster.js";
+import { isPitLaneSurface } from "./track-surface.js";
+import { resolveTrafficClassInfo } from "./traffic-arrival.js";
+
+/** A 100 s lap, 40 m/s on a 4 km track: a gap of 0.01 lap is one second. */
+const V = 1 / 100;
+const TRACK_M = 4000;
+const DT = 0.1;
+const SLOW = 1;
+const FAST = 2;
+
+/** Where a car is at `t`: laps driven, and its surface; null while it is not in the world. */
+type CarAt = { pos: number; surface?: number; pitRoad?: boolean } | null;
+type CarFn = (t: number) => CarAt;
+
+const steady =
+  (pos0: number, rate = V): CarFn =>
+  (t) => ({ pos: pos0 + rate * t });
+
+type Field = { cars: CarFn[]; classes?: number[]; users?: (t: number) => number[]; drivers?: object[] };
+
+/** The step on a field of scripted cars; car 0 is the player. */
+class Road {
+  slice = createRoadCarsState();
+  traces: (ProgressTrace | undefined)[] = [];
+  ids = 0;
+  t = 0;
+  private infos = new Map<string, Record<string, unknown>>();
+
+  constructor(private readonly field: Field) {}
+
+  /** Runs to session time `until`, handing each tick's answer to `each`. */
+  to(until: number, each?: (live: RoadCars | null, t: number) => void, extra: Partial<TelemetryData> = {}): this {
+    for (; this.t <= until + 1e-9; this.t = Math.round((this.t + DT) * 10) / 10) {
+      this.tick(extra);
+      each?.(this.slice.live, this.t);
+    }
+
+    return this;
+  }
+
+  tick(extra: Partial<TelemetryData> = {}): void {
+    const { cars, classes = cars.map(() => SLOW) } = this.field;
+    const at = cars.map((car) => car(this.t));
+    const progress = at.map((a) => (a === null ? null : a.pos));
+
+    at.forEach((a, i) => {
+      if (a !== null) appendProgressSample((this.traces[i] ??= []), a.pos, this.t);
+    });
+
+    const surface = at.map((a) => (a === null ? TrkLoc.NotInWorld : (a.surface ?? TrkLoc.OnTrack)));
+    const sessionInfo = this.info();
+    const telemetry = {
+      SessionTime: this.t,
+      IsOnTrack: true,
+      CarIdxLapDistPct: at.map((a) => (a === null ? -1 : ((a.pos % 1) + 1) % 1)),
+      CarIdxTrackSurface: surface,
+      CarIdxOnPitRoad: at.map((a) => a?.pitRoad ?? false),
+      CarIdxClass: classes,
+      ...extra,
+    } as TelemetryData;
+
+    stepRoadCars(this.slice, { sessionTime: this.t, progress, traces: this.traces }, telemetry, {
+      playerCarIdx: 0,
+      playerInPitLane: isPitLaneSurface(surface[0]) || at[0]?.pitRoad === true,
+      paceCarIdx: resolvePaceCarIdx(sessionInfo),
+      roster: resolveRoadRoster(sessionInfo),
+      classes: resolveTrafficClassInfo(sessionInfo),
+      trackLengthMeters: TRACK_M,
+      nextApproachId: () => ++this.ids,
+    });
+  }
+
+  private info(): Record<string, unknown> {
+    const { cars, classes = cars.map(() => SLOW), users, drivers = [] } = this.field;
+    const ids = users?.(this.t) ?? cars.map((_, i) => 100 + i);
+    const key = ids.join();
+    const known = this.infos.get(key);
+
+    if (known) return known;
+
+    const Drivers = cars.map((_, CarIdx) => ({
+      CarIdx,
+      UserID: ids[CarIdx],
+      CarClassID: classes[CarIdx],
+      CarClassEstLapTime: classes[CarIdx] === FAST ? 88 : 100,
+      ...drivers[CarIdx],
+    }));
+    const info = { DriverInfo: { Drivers } };
+
+    this.infos.set(key, info);
+
+    return info;
+  }
+
+  get live(): RoadCars | null {
+    return this.slice.live;
+  }
+
+  approach(idx: number): number {
+    return this.slice.cars[idx]!.approachId;
+  }
+}
+
+describe("stepRoadCars: the gap", () => {
+  it("is the crossing time to the nearest car on each side", () => {
+    const { live } = new Road({ cars: [steady(0.5), steady(0.53), steady(0.55), steady(0.46), steady(0.4)] }).to(20);
+
+    expect(live?.ahead).toMatchObject({ carIdx: 1, side: "ahead", gapSeconds: expect.closeTo(3, 3) });
+    expect(live?.behind).toMatchObject({ carIdx: 3, side: "behind", gapSeconds: expect.closeTo(4, 3) });
+    expect(live?.fasterBehind).toEqual([]);
+  });
+
+  it("holds across the start/finish line and for cars laps up and down", () => {
+    const { live } = new Road({ cars: [steady(4.9), steady(2.95), steady(7.86)] }).to(12);
+
+    // The player is past the line by now, the car behind is not.
+    expect(live?.ahead).toMatchObject({ carIdx: 1, gapSeconds: expect.closeTo(5, 3) });
+    expect(live?.behind).toMatchObject({ carIdx: 2, gapSeconds: expect.closeTo(4, 3) });
+
+    const crossing = new Road({ cars: [steady(4.9), steady(2.95), steady(7.86)] });
+
+    crossing.to(20, (now, t) => {
+      if (t < 5) return;
+
+      expect(now?.ahead?.gapSeconds).toBeCloseTo(5, 3);
+      expect(now?.behind?.gapSeconds).toBeCloseTo(4, 3);
+    });
+  });
+
+  it("measures a faster class by when it gets there, not by its own reference lap", () => {
+    // 0.08 lap behind: the player passed there 8 s ago, though the fast car needs 7.
+    const { live } = new Road({
+      cars: [steady(0.5 - V * 20), steady(0.42 - (V / 0.88) * 20, V / 0.88)],
+      classes: [SLOW, FAST],
+    }).to(20);
+
+    expect(live?.fasterBehind).toEqual([live?.behind]);
+    expect(live?.behind?.gapSeconds).toBeCloseTo(8, 2);
+  });
+
+  it("is unknown until the front car's trace reaches back to the car behind", () => {
+    const road = new Road({ cars: [steady(0.5), steady(0.45)] }).to(4);
+
+    expect(road.live?.behind).toMatchObject({ carIdx: 1, gapSeconds: null, trend: null });
+    expect(road.to(6).live?.behind?.gapSeconds).toBeCloseTo(5, 3);
+  });
+
+  it("is the time to reach a crawling car, which the car behind is closing on", () => {
+    const crash = 20;
+    const { live } = new Road({
+      cars: [steady(0.4), (t) => ({ pos: t < crash ? 0.5 + V * t : 0.7 })],
+    }).to(crash + 5);
+
+    // 0.05 lap apart now, at 0.01 lap a second.
+    expect(live?.ahead).toMatchObject({ carIdx: 1, leaderCrawling: true, trend: "closing" });
+    expect(live?.ahead?.gapSeconds).toBeCloseTo(5, 1);
+  });
+});
+
+describe("stepRoadCars: who counts", () => {
+  const field = [steady(0.5), steady(0.51), steady(0.55), steady(0.49), steady(0.45)];
+  const at = (idx: number, change: object): CarFn[] =>
+    field.map((car, i) => (i === idx ? (t) => ({ ...car(t)!, ...change }) : car));
+
+  it.each([
+    ["the pit approach", { surface: TrkLoc.AproachingPits }],
+    ["its stall", { surface: TrkLoc.InPitStall }],
+    ["the grass", { surface: TrkLoc.OffTrack }],
+  ])("passes over a car in %s for the nearest", (_, change) => {
+    expect(new Road({ cars: at(1, change) }).to(20).live?.ahead?.carIdx).toBe(2);
+    expect(new Road({ cars: at(3, change) }).to(20).live?.behind?.carIdx).toBe(4);
+  });
+
+  it.each([
+    ["the pace car", { CarIsPaceCar: 1 }],
+    ["a spectator", { IsSpectator: 1 }],
+  ])("passes over %s, as nearest and as a faster class", (_, driver) => {
+    const drivers = [{}, {}, {}, driver];
+    const { live } = new Road({ cars: field, drivers, classes: [SLOW, SLOW, SLOW, FAST, FAST] }).to(20);
+
+    expect(live?.behind?.carIdx).toBe(4);
+    expect(live?.fasterBehind.map((car) => car.carIdx)).toEqual([4]);
+  });
+
+  it("passes over a pace car the roster flags at another index than PaceCarIdx", () => {
+    const road = new Road({ cars: field, drivers: [{}, { CarIsPaceCar: 1 }] }).to(20);
+
+    expect(road.live?.ahead?.carIdx).toBe(2);
+  });
+
+  it("counts every car when the sim gives no surfaces", () => {
+    const road = new Road({ cars: field });
+
+    road.to(20, undefined, { CarIdxTrackSurface: undefined });
+    expect(road.live?.ahead?.carIdx).toBe(1);
+  });
+
+  it("has one car on one side only", () => {
+    const { live } = new Road({ cars: [steady(0.5), steady(0.45)] }).to(20);
+
+    expect(live?.behind?.carIdx).toBe(1);
+    expect(live?.ahead).toBeNull();
+  });
+
+  it("answers nothing while the player is off the road, and never a stranger at the line", () => {
+    const pit: CarFn = (t) => ({ pos: 0.5 + V * t, surface: TrkLoc.AproachingPits });
+
+    expect(new Road({ cars: [pit, ...field.slice(1)] }).to(20).live).toBeNull();
+    expect(new Road({ cars: [() => null, ...field.slice(1)] }).to(20).live).toBeNull();
+    expect(new Road({ cars: field }).to(20, undefined, { IsOnTrack: false }).live).toBeNull();
+  });
+
+  it("answers nothing without traces, and keeps what it remembers", () => {
+    const road = new Road({ cars: field }).to(20);
+    const before = road.approach(1);
+
+    stepRoadCars(road.slice, null, { CarIdxLapDistPct: [0.1] } as unknown as TelemetryData, {} as never);
+    expect(road.live).toBeNull();
+    expect(road.approach(1)).toBe(before);
+  });
+});
+
+describe("stepRoadCars: faster classes behind", () => {
+  it("lists every one in the window, nearest first, and none of the player's class or slower", () => {
+    const cars = [0.8, 0.7, 0.75, 0.77, 0.45, 0.85].map((pos) => steady(pos));
+    const road = new Road({ cars, classes: [SLOW, FAST, FAST, SLOW, FAST, FAST] }).to(40);
+
+    // Car 4 is 35 s back, car 5 ahead.
+    expect(road.live?.fasterBehind.map((car) => car.carIdx)).toEqual([2, 1]);
+    expect(ROAD_FASTER_WINDOW_S).toBe(30);
+  });
+
+  it("keeps a faster car with two wheels in the grass and drops one in the pit lane", () => {
+    const on =
+      (surface: number): CarFn =>
+      (t) => ({ pos: 0.45 + V * t, surface });
+    const faster = (surface: number) =>
+      new Road({ cars: [steady(0.5), on(surface)], classes: [SLOW, FAST] }).to(20).live?.fasterBehind.length;
+
+    expect(faster(TrkLoc.OffTrack)).toBe(1);
+    expect(faster(TrkLoc.AproachingPits)).toBe(0);
+  });
+
+  it("has none when the player drives the fastest class", () => {
+    const road = new Road({ cars: [steady(0.5), steady(0.45)], classes: [FAST, SLOW] }).to(20);
+
+    expect(road.live?.fasterBehind).toEqual([]);
+  });
+});
+
+describe("stepRoadCars: the trend", () => {
+  const trendOf = (rate: number): RoadCar["trend"] | undefined =>
+    new Road({ cars: [steady(0.5), steady(0.35, rate)] }).to(40).live?.behind?.trend;
+
+  it("tells closing, opening and holding apart", () => {
+    expect(trendOf(V * 1.05)).toBe("closing");
+    expect(trendOf(V * 0.95)).toBe("opening");
+    expect(trendOf(V)).toBe("steady");
+  });
+
+  it("is unknown at first", () => {
+    expect(new Road({ cars: [steady(0.5), steady(0.48, V * 1.05)] }).to(5).live?.behind?.trend).toBeNull();
+  });
+
+  it("sees a class that gains more than twenty seconds a lap", () => {
+    // 1.4 times the speed on a 100 s lap: 40 s a lap, past the same-class glitch bound.
+    const road = new Road({ cars: [steady(0.8), steady(0.55, V * 1.4)], classes: [SLOW, FAST] }).to(35);
+
+    expect(road.live?.fasterBehind[0]).toMatchObject({ carIdx: 1, trend: "closing" });
+  });
+
+  it("starts again when the car has gone by", () => {
+    const road = new Road({ cars: [steady(0.5), steady(0.47, V * 1.1)] });
+    let first: RoadCar | undefined;
+
+    road.to(60, (live) => (first ??= live?.ahead ?? undefined));
+    expect(first?.trend).toBeNull();
+    expect(road.live?.ahead?.trend).toBe("opening");
+  });
+});
+
+describe("stepRoadCars: approaches", () => {
+  /** A car whose gap behind the player follows `gap(t)` seconds. */
+  const behindBy =
+    (gap: (t: number) => number): CarFn =>
+    (t) => ({ pos: 0.5 + V * (t - gap(t)) });
+  /** From `a` to `b` between `from` and `to`. */
+  const ramp = (t: number, from: number, to: number, a: number, b: number): number =>
+    a + (b - a) * Math.min(1, Math.max(0, (t - from) / (to - from)));
+
+  it("is one approach while the car stays within ten seconds, however long", () => {
+    const road = new Road({ cars: [steady(0.5), behindBy((t) => 5 + 4 * Math.sin(t / 30))] }).to(20);
+    const id = road.approach(1);
+
+    road.to(400, () => expect(road.approach(1)).toBe(id));
+  });
+
+  it("is a new one after the car has dropped back past ten seconds, once", () => {
+    const road = new Road({ cars: [steady(0.5), behindBy((t) => (t < 60 ? 5 : ramp(t, 60, 100, 5, 15)))] }).to(60);
+    const id = road.approach(1);
+
+    expect(road.to(79).approach(1)).toBe(id);
+
+    const next = road.to(85).approach(1);
+
+    expect(next).not.toBe(id);
+    expect(road.to(200).approach(1)).toBe(next);
+  });
+
+  it("keeps the approach from outside the ten seconds to inside them", () => {
+    const road = new Road({ cars: [steady(0.8), steady(0.55, V * 1.1)] }).to(40);
+    const id = road.approach(1);
+
+    expect(road.live?.behind?.gapSeconds).toBeGreaterThan(ROAD_APPROACH_RELEASE_S);
+    road.to(230, () => expect(road.approach(1)).toBe(id));
+    expect(road.live?.behind?.gapSeconds).toBeLessThan(ROAD_APPROACH_RELEASE_S);
+  });
+
+  it("is a new one after the car has pulled away ahead", () => {
+    const road = new Road({ cars: [steady(0.5), steady(0.45, V * 1.1)] }).to(60);
+    const id = road.approach(1);
+
+    expect(road.to(200).approach(1)).not.toBe(id);
+  });
+
+  it("does not end on a bad reading or two", () => {
+    const road = new Road({ cars: [steady(0.5), behindBy((t) => (t > 50 && t < 50.4 ? 12 : 5))] }).to(50);
+    const id = road.approach(1);
+
+    expect(road.to(100).approach(1)).toBe(id);
+  });
+
+  it("does not end between two cars standing still behind each other", () => {
+    const stop =
+      (pos0: number): CarFn =>
+      (t) => ({ pos: pos0 + V * (t < 30 ? t : t < 90 ? 30 : t - 60) });
+    const road = new Road({ cars: [steady(0), steady(0)].map((_, i) => stop(0.5 - i * 0.005)) }).to(20);
+    const id = road.approach(1);
+
+    expect(road.to(120).approach(1)).toBe(id);
+  });
+
+  it("is a new one when someone else drives the car", () => {
+    const road = new Road({ cars: [steady(0.5), steady(0.45)], users: (t) => [1, t < 30 ? 2 : 3] }).to(29);
+    const id = road.approach(1);
+
+    expect(road.to(31).approach(1)).not.toBe(id);
+  });
+
+  it("is a new one after a tow or a disconnect, and not after a blink", () => {
+    const gone =
+      (from: number, to: number): CarFn =>
+      (t) =>
+        t > from && t < to ? null : { pos: 0.45 + V * t };
+    const after = (car: CarFn): boolean => {
+      const road = new Road({ cars: [steady(0.5), car] }).to(30);
+      const id = road.approach(1);
+
+      return road.to(60).approach(1) !== id;
+    };
+
+    expect(after(gone(30, 30.4))).toBe(false);
+    expect(after(gone(30, 45))).toBe(true);
+  });
+
+  /** A stop on pit road: in the lane from 30 s to 60 s at the clock, standing for all but ten of them. */
+  const stopping =
+    (pos0: number): CarFn =>
+    (t) => {
+      const driven = t < 35 ? t : t < 55 ? 35 : t - 20;
+      const pitting = t >= 30 && t < 60;
+
+      return {
+        pos: pos0 + V * driven,
+        pitRoad: pitting,
+        surface: !pitting ? TrkLoc.OnTrack : t >= 35 && t < 55 ? TrkLoc.InPitStall : TrkLoc.AproachingPits,
+      };
+    };
+
+  it("is a new one after the car's pit stop, and after the player's", () => {
+    for (const cars of [
+      [steady(0.5), stopping(0.55)],
+      [stopping(0.5), steady(0.45)],
+    ]) {
+      const road = new Road({ cars }).to(25);
+      const id = road.approach(1);
+
+      expect(road.to(80).approach(1)).not.toBe(id);
+    }
+  });
+
+  it("never reads a gap over the front car's time on pit road", () => {
+    // The car behind is five seconds back as the player leaves pit road, where they stood for twenty.
+    const road = new Road({ cars: [stopping(0.5), steady(0.25)], classes: [SLOW, FAST] });
+    const gaps: (number | null)[] = [];
+
+    road.to(90, (live, t) => {
+      if (t > 60 && live) gaps.push(live.behind?.gapSeconds ?? null);
+    });
+
+    expect(gaps[0]).toBeNull();
+    expect(gaps.at(-1)).toBeCloseTo(5, 2);
+    expect(Math.max(...gaps.map((gap) => gap ?? 0))).toBeLessThan(5.2);
+  });
+
+  it("does not take a racing line over the pit approach for a pit stop", () => {
+    const clip: CarFn = (t) => ({
+      pos: 0.45 + V * t,
+      surface: t > 30 && t < 32 ? TrkLoc.AproachingPits : TrkLoc.OnTrack,
+    });
+    const road = new Road({ cars: [steady(0.5), clip] }).to(29);
+    const id = road.approach(1);
+
+    expect(road.to(33).approach(1)).toBe(id);
+    expect(road.live?.behind?.gapSeconds).toBeCloseTo(5, 3);
+  });
+
+  it("survives a look at the replay, the measurements do not", () => {
+    const road = new Road({ cars: [steady(0.5), steady(0.45)] }).to(40);
+    const id = road.approach(1);
+
+    road.slice = resetRoadCarsForReplay(road.slice);
+    road.traces = [];
+    road.t = 70;
+    expect(road.slice.live).toBeNull();
+    road.to(90);
+    expect(road.approach(1)).toBe(id);
+    expect(road.live?.behind?.gapSeconds).toBeCloseTo(5, 3);
+  });
+
+  it("never ends on a lap too short to be ten seconds away", () => {
+    const road = new Road({ cars: [steady(0, 1 / 15), steady(0.5, 1 / 14)] }).to(30);
+    const id = road.approach(1);
+
+    expect(road.to(400).approach(1)).toBe(id);
+  });
+
+  it("isolates one car's fault", () => {
+    const road = new Road({ cars: [steady(0.5), steady(0.45), steady(0.42)] }).to(20);
+    const telemetry = { SessionTime: 20.1, IsOnTrack: true, CarIdxLapDistPct: [0.701, 0.651, 0.621] };
+    const failing = new Proxy([] as number[], {
+      get: (target, key) => {
+        if (key === "1") throw new Error("broken car");
+
+        return Reflect.get(target, key) as unknown;
+      },
+    });
+    const caught: unknown[] = [];
+
+    stepRoadCars(
+      road.slice,
+      {
+        sessionTime: 20.1,
+        progress: new Proxy([0.701, 0.651, 0.621], {
+          get: (target, key) => (key === "1" ? failing[1] : (Reflect.get(target, key) as unknown)),
+        }),
+        traces: road.traces,
+      },
+      telemetry as unknown as TelemetryData,
+      {
+        playerCarIdx: 0,
+        playerInPitLane: false,
+        paceCarIdx: null,
+        roster: resolveRoadRoster(null),
+        classes: null,
+        trackLengthMeters: TRACK_M,
+        nextApproachId: () => 99,
+      },
+      (emit, unit) => {
+        try {
+          unit(emit);
+
+          return true;
+        } catch (error) {
+          caught.push(error);
+
+          return false;
+        }
+      },
+    );
+
+    expect(caught).toHaveLength(1);
+    expect(road.slice.cars[2]?.absentSince).toBeNull();
+    expect(road.live).not.toBeNull();
+  });
+});
+
+describe("stepRoadCars: the recorded Monza race, two classes (2026-07-28)", () => {
+  type Capture = {
+    telemetry: TelemetryData & { PlayerCarIdx: number; CarIdxLapCompleted: number[]; CarIdxLapDistPct: number[] };
+    sessionInfo: Record<string, unknown> & {
+      DriverInfo: { Drivers: { CarIdx: number; CarClassID: number; CarClassEstLapTime: number }[] };
+    };
+  };
+  const { telemetry, sessionInfo } = JSON.parse(
+    readFileSync(new URL("./__fixtures__/road-cars-monza-20260728.json", import.meta.url), "utf8"),
+  ) as Capture;
+  const player = telemetry.PlayerCarIdx;
+  const drivers = new Map(sessionInfo.DriverInfo.Drivers.map((driver) => [driver.CarIdx, driver]));
+  const GTP = 4029;
+
+  /**
+   * The capture is one instant, so the minute before it is driven here: each
+   * car at its class's pace up to its recorded place, the cars in the pit
+   * lane and out of the world as recorded.
+   */
+  const run = (seconds: number): RoadCars | null => {
+    const slice = createRoadCarsState();
+    const traces: ProgressTrace[] = telemetry.CarIdxLapDistPct.map(() => []);
+    let ids = 0;
+
+    for (let k = Math.round(seconds / DT); k >= 0; k--) {
+      const sessionTime = telemetry.SessionTime! - k * DT;
+      const pos = telemetry.CarIdxLapDistPct.map((dist, idx) => {
+        const lap = drivers.get(idx)?.CarClassEstLapTime;
+
+        if (dist < 0) return null;
+
+        return telemetry.CarIdxLapCompleted[idx]! + dist - (lap ? (k * DT) / lap : 0);
+      });
+
+      pos.forEach((p, idx) => p !== null && appendProgressSample(traces[idx]!, p, sessionTime));
+      stepRoadCars(
+        slice,
+        { sessionTime, progress: pos, traces },
+        {
+          ...telemetry,
+          SessionTime: sessionTime,
+          IsOnTrack: true,
+          CarIdxLapDistPct: pos.map((p) => (p === null ? -1 : ((p % 1) + 1) % 1)),
+        } as TelemetryData,
+        {
+          playerCarIdx: player,
+          playerInPitLane: false,
+          paceCarIdx: resolvePaceCarIdx(sessionInfo),
+          roster: resolveRoadRoster(sessionInfo),
+          classes: resolveTrafficClassInfo(sessionInfo),
+          trackLengthMeters: 5750.8,
+          nextApproachId: () => ++ids,
+        },
+      );
+    }
+
+    return slice.live;
+  };
+
+  /** How far behind the player a car is, in laps. */
+  const back = (idx: number): number =>
+    (telemetry.CarIdxLapDistPct[player]! - telemetry.CarIdxLapDistPct[idx]! + 1) % 1;
+
+  it("finds the player's neighbours and every GTP car coming, closing", () => {
+    const live = run(60);
+    const lap = drivers.get(player)!.CarClassEstLapTime;
+    const racing = [...drivers.keys()].filter(
+      (idx) => idx !== player && idx !== 64 && telemetry.CarIdxTrackSurface![idx] === TrkLoc.OnTrack,
+    );
+    const nearestBehind = racing.reduce((a, b) => (back(a) < back(b) ? a : b));
+    const nearestAhead = racing.reduce((a, b) => (back(a) > back(b) ? a : b));
+    const gtps = racing
+      .filter((idx) => drivers.get(idx)!.CarClassID === GTP && back(idx) * lap <= ROAD_FASTER_WINDOW_S)
+      .sort((a, b) => back(a) - back(b));
+
+    expect(live?.behind?.carIdx).toBe(nearestBehind);
+    expect(live?.ahead?.carIdx).toBe(nearestAhead);
+    expect(gtps.length).toBeGreaterThan(0);
+    expect(live?.fasterBehind.map((car) => car.carIdx)).toEqual(gtps);
+
+    for (const car of live!.fasterBehind) {
+      // The player passed where the car is now at the player's own pace.
+      expect(car.gapSeconds).toBeCloseTo(back(car.carIdx) * lap, 1);
+      expect(car.trend).toBe("closing");
+    }
+  });
+});
