@@ -34,6 +34,7 @@ import {
   DEFAULT_POINTER_OFFSET_X,
   DEFAULT_POINTER_OFFSET_Y,
   DEFAULT_PRESS_SOUND_MODE,
+  DEFAULT_REPLAY_INCIDENT_MARKER_LEVEL,
   DEFAULT_REPLAY_JUMP_PLAYBACK,
   ENSURED_VOICE_PACK_ID,
   FOCUS_IRACING_MODES,
@@ -42,6 +43,7 @@ import {
   POINTER_ANCHORS_Y,
   POINTER_OFFSET_LIMIT,
   PRESS_SOUND_MODES,
+  REPLAY_INCIDENT_MARKER_LEVELS,
   REPLAY_JUMP_PLAYBACK_MODES,
 } from "@iracedeck/app-constants";
 import { qualifiedVoiceId, qualifyVoiceId, stripTakeSuffix } from "@iracedeck/callout-script";
@@ -639,6 +641,18 @@ export const GlobalSettingsSchema = z
       .enum(REPLAY_JUMP_PLAYBACK_MODES)
       .default(DEFAULT_REPLAY_JUMP_PLAYBACK)
       .catch(DEFAULT_REPLAY_JUMP_PLAYBACK),
+    /**
+     * Incident markers (issue #1854): which of the driver's own incidents get
+     * a replay marker automatically — none, or every one of that many points
+     * or more. Read when an incident is recorded (`plugin-runtime`'s
+     * `initReplay`), so a change applies to the next incident. Off by default,
+     * so a marker list kept by hand stays that way until the user asks. The
+     * `.catch` reads a level a later version adds as off (#896).
+     */
+    replayIncidentMarkers: z
+      .enum(REPLAY_INCIDENT_MARKER_LEVELS)
+      .default(DEFAULT_REPLAY_INCIDENT_MARKER_LEVEL)
+      .catch(DEFAULT_REPLAY_INCIDENT_MARKER_LEVEL),
     /**
      * Delay in milliseconds the Chat > Send Message pipeline waits after
      * opening the chat window (BeginChat) before pasting the message
