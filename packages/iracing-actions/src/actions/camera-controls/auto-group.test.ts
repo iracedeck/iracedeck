@@ -2000,4 +2000,90 @@ describe("the run's own switch landing late (#1989)", () => {
 
     expect(switchNum).toHaveBeenLastCalledWith(104, G.TV3, 0);
   });
+
+  it("is done with once it is seen to land: stepping away and straight back is answered", () => {
+    start("key-a", TVS, "in-order");
+    fake.controller.camera(4, G.Nose);
+    fake.controller.camera(4, G.TV1);
+    fake.controller.camera(5, G.TV1);
+    fake.controller.camera(5, G.TV2);
+    fake.controller.camera(4, G.TV2);
+
+    expect(switchNum.mock.calls).toEqual([
+      [104, G.TV1, 0],
+      [105, G.TV2, 0],
+      [104, G.TV3, 0],
+    ]);
+  });
+});
+
+describe("picks quicker than telemetry (#1989, second read)", () => {
+  const reads: CarPickReads = {
+    get logger() {
+      return logger;
+    },
+    telemetry: () => fake.controller.telemetry,
+    sessionInfo: () => fake.controller.sessionInfo,
+  };
+
+  it("answers the next change after a pick there and back that no reading saw leave", () => {
+    start("key-a", TVS, "in-order");
+    sendCarNumber(104);
+    sendCarNumber(101);
+    fake.controller.camera(1, G.TV2);
+    fake.controller.camera(5, G.TV2);
+
+    expect(switchNum).toHaveBeenLastCalledWith(105, G.TV3, 0);
+    expect(switchNum).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not take the camera a pick went out from for that pick landing", () => {
+    fake.controller.setCamera(1, G.TV1);
+    start("key-a", ["TV1", "TV2"], "in-order");
+    sendCarNumber(104);
+    sendCarNumber(101);
+    // Nothing has landed yet: this reading is the camera of before.
+    fake.controller.tick();
+    fake.controller.camera(4, G.TV2);
+    fake.controller.camera(1, G.TV1);
+
+    expect(switchNum.mock.calls).toEqual([
+      [104, G.TV2, 0],
+      [101, G.TV1, 0],
+    ]);
+  });
+
+  it("keeps the one group on its way for a second pick, not the angle still on screen", () => {
+    start("key-a", ["TV1"], "in-order");
+    sendSwitchByCarNumber(104, "104", reads);
+    sendSwitchByCarNumber(105, "105", reads);
+
+    expect(switchNum.mock.calls).toEqual([
+      [104, G.TV1, 0],
+      [105, G.TV1, 0],
+    ]);
+  });
+
+  it("counts a repeated pick from its last press", () => {
+    start("key-a", TVS, "in-order");
+    sendCarNumber(104);
+    vi.advanceTimersByTime(AUTO_GROUP_PICK_ECHO_MS - 50);
+    sendCarNumber(104);
+    vi.advanceTimersByTime(100);
+    fake.controller.camera(4, G.TV1);
+
+    expect(switchNum).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not take the group of before for the sent one landing", () => {
+    fake.controller.setCamera(1, G.TV1);
+    start("key-a", ["TV1", "TV2"], "in-order");
+    sendCarNumber(104);
+    sendCarNumber(105);
+    fake.controller.tick();
+    fake.controller.camera(4, G.TV2);
+    sendCarNumber(103);
+
+    expect(switchNum).toHaveBeenLastCalledWith(103, G.TV2, 0);
+  });
 });
