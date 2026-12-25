@@ -536,9 +536,11 @@ function retireLanded(run: Run, telemetry: TelemetryData, car: number): boolean 
 
   if (group === null) return false;
 
-  if (run.sentGroup?.groupNum === group && run.sentGroup.from !== group) run.sentGroup = null;
+  if (run.carried.length === 0 && run.named.length === 0) {
+    retireSentGroup(run, group);
 
-  if (run.carried.length === 0 && run.named.length === 0) return false;
+    return false;
+  }
 
   const raw = carNumberRawOf(car);
   const landed = (sent: NamedCar): boolean =>
@@ -547,10 +549,24 @@ function retireLanded(run: Run, telemetry: TelemetryData, car: number): boolean 
 
   run.carried.splice(0, pick + 1);
 
+  retireSentGroup(run, group);
+
   // A change to the car of the run's own switch is `takeNamed`'s to judge.
   if (car === run.lastCar) run.named.splice(0, run.named.findLastIndex(landed) + 1);
 
   return pick !== -1;
+}
+
+/**
+ * Drops the sent group once telemetry shows it, unless a pick still on its way
+ * carries that same group: an earlier pick's landing is then what shows it.
+ */
+function retireSentGroup(run: Run, group: number): void {
+  if (run.sentGroup?.groupNum !== group || run.sentGroup.from === group) return;
+
+  if (run.carried.some((pick) => pick.groupNum === group)) return;
+
+  run.sentGroup = null;
 }
 
 /**

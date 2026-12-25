@@ -2100,6 +2100,24 @@ describe("picks quicker than telemetry (#1989, second read)", () => {
     expect(switchNum).toHaveBeenLastCalledWith(105, G.TV2, 0);
   });
 
+  it("does not take an earlier pick's landing for the later pick that carries the same group", () => {
+    start("key-a", ["TV1", "TV2"], "in-order");
+    sendCarNumber(102);
+    sendCarNumber(103);
+    sendCarNumber(104);
+    fake.controller.camera(2, G.TV1);
+    fake.controller.camera(3, G.TV2);
+    // Car 104 is still on its way, in TV1.
+    sendCarNumber(105);
+
+    expect(switchNum.mock.calls).toEqual([
+      [102, G.TV1, 0],
+      [103, G.TV2, 0],
+      [104, G.TV1, 0],
+      [105, G.TV2, 0],
+    ]);
+  });
+
   it("answers a change that matches a pick too old to count", () => {
     start("key-a", TVS, "in-order");
     sendCarNumber(104);

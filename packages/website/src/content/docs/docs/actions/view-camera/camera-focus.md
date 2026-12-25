@@ -184,7 +184,7 @@ Let the cameras run by themselves. A press turns the automation on or off. While
 
 With a Focus on Leader, Focus on Incident or Focus on Most Exciting key or dial gesture in charge, on [Replay Control](/docs/actions/view-camera/replay-control/#focus-on-leader) or on a Camera Controls key or dial still set to one, the switch changes only the camera group and iRacing keeps choosing the car, until you pick a car with a key or dial. The plugin does not see choices made on iRacing's own camera screen: a director mode turned on there ends at the first group switch, which keeps the car on screen, and a car picked there after one of these keys goes back to the director at the next switch. The plugin also lets go of the director when iRacing is closed, when the session changes, when you enter or leave a replay, and when you make a long jump with iRacing's own replay controls; after that, the next group switch keeps the car on screen until you press one of these keys again.
 
-The camera group changes without a wait:
+The automation adds no wait of its own:
 
 - **When you pick a car with a key or dial that sends iRacing the car itself,** the car and the group change together, in a single cut. That covers the car number, position and My Car modes and the Car Selector.
 - **After any other car change,** the group follows as soon as iRacing shows the new car: Next Car, Previous Car and the Track Order dial, which press iRacing's own keys, the Focus on Leader, Incident and Most Exciting modes, and changes made in iRacing itself. In a paused replay that can take up to a fifth of a second.
