@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isExempt, prFiles, prProblems } from "./pr-rules.mjs";
+import { isExempt, prFiles, prMessages, prProblems } from "./pr-rules.mjs";
 
 const HOME = { full_name: "iracedeck/iracedeck" };
 const pr = (over = {}) => ({
@@ -106,6 +106,18 @@ describe("isExempt", () => {
     expect(isExempt(pr(toRelease))).toBe(false);
     expect(isExempt(pr({ head: { ref: "release/3.12", repo: { full_name: "fork/iracedeck" } } }))).toBe(false);
     expect(isExempt(pr({ head: { ref: "release/3.12", repo: null } }))).toBe(false);
+  });
+});
+
+describe("prMessages", () => {
+  const page = (n, message) => Array.from({ length: n }, () => ({ commit: { message } }));
+
+  it("reads every page, and throws on one it cannot read", () => {
+    const pages = [page(100, "a"), page(1, "Fixes #1")];
+    const read = (at) => pages[Number(/&page=(\d+)$/.exec(at)[1]) - 1];
+    expect(prMessages(read, "o/r", 7).at(-1)).toBe("Fixes #1");
+    pages.pop();
+    expect(() => prMessages(read, "o/r", 7)).toThrow(/could not read page 2 of the commits/);
   });
 });
 

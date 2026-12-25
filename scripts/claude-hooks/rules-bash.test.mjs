@@ -353,6 +353,10 @@ describe("git commit", () => {
     expect(deny("git commit -m x", on("docs/12-spec", [A], { committedText: () => "# T" }))).toMatch(/is missing/);
     expect(deny("git commit -m x", on("docs/12-spec", [A, "a.ts"]))).toMatch(/holds specs alone, not a\.ts/);
     expect(deny("git commit -m x", on("docs/12-spec", ["a.ts"]))).toMatch(/holds specs alone/);
+    // Cut from a feature branch, so it already carries code.
+    expect(deny("git commit -m x", on("docs/12-spec", [A], { branchFiles: () => [A, "b.ts"] }))).toMatch(
+      /holds specs alone, not b\.ts/,
+    );
     for (const branch of ["docs/12-specials", "docs/12-thing", "feature/12-spec", "release/3.12", "HEAD"])
       expect(deny("git commit -m x", on(branch, [A])), branch).toMatch(/never on a feature branch/);
   });

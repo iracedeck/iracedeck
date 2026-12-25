@@ -4,6 +4,10 @@ on:
   pull_request:
     types: [opened, edited]
 
+# In order, so an older title's run never takes off a label a newer one put on.
+concurrency:
+  group: pr-labeler-${{ github.event.pull_request.number }}
+
 permissions:
   pull-requests: write
 

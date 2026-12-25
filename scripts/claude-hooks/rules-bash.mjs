@@ -702,8 +702,12 @@ export const rules = [
         const alone = SPEC_BRANCH.test(branch ?? "");
         if (branch && branch !== MAIN_BRANCH && specs.length && !alone)
           return `A spec goes to ${MAIN_BRANCH} on its own, as a docs(specs) commit or a spec pull request from a \`docs/<issue>-spec\` branch, never on a feature branch (${specs.join(", ")} on ${branch}). See .claude/rules/specs-and-plans.md.`;
-        if (alone && specs.length < committed.length)
-          return `${branch} is a spec pull request's branch and holds specs alone, not ${committed.filter((f) => !specs.includes(f)).join(", ")}. See .claude/rules/specs-and-plans.md.`;
+        // What it already holds counts too: it may have been cut from a feature branch.
+        const others = alone
+          ? [...committed, ...(ctx.branchFiles?.(dir) ?? [])].filter((f) => !f.startsWith(SPEC_DIR))
+          : [];
+        if (others.length)
+          return `${branch} is a spec pull request's branch and holds specs alone, not ${others.join(", ")}. See .claude/rules/specs-and-plans.md.`;
         // The commit is where a spec's bytes are knowable and its author is still
         // holding it. Two things pass on purpose (#1193): a spec ALREADY in HEAD,
         // because the requirement is forward-only like #621's naming convention

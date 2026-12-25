@@ -101,6 +101,17 @@ export function prFiles(read, repo, number, count) {
   return { files, added };
 }
 
+/** The messages of a PR's commits; GitHub lists at most 250 of them. A page that cannot be read throws. */
+export function prMessages(read, repo, number) {
+  const messages = [];
+  for (let page = 1; ; page++) {
+    const got = read(`repos/${repo}/pulls/${number}/commits?per_page=${PER_PAGE}&page=${page}`);
+    if (!Array.isArray(got)) throw new Error(`could not read page ${page} of the commits of PR #${number}`);
+    messages.push(...got.map((c) => c.commit.message));
+    if (got.length < PER_PAGE) return messages;
+  }
+}
+
 function main() {
   const { number, repository } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
   const read = (at) => ghJson(["api", at], process.cwd(), { maxBuffer: 64 * 1024 * 1024 });
@@ -113,12 +124,7 @@ function main() {
   const { files, added } = prFiles(read, repository.full_name, number, pr.changed_files);
   // The workflow has the PR's merge result checked out, so a new spec's text is on disk.
   const textOf = (file) => readFileSync(path.join(import.meta.dirname, "..", file), "utf8");
-  // At most 250, GitHub's own limit; a spec pull request has a handful.
-  const commits = [1, 2, 3].flatMap(
-    (page) => read(`repos/${repository.full_name}/pulls/${number}/commits?per_page=${PER_PAGE}&page=${page}`) ?? [],
-  );
-  if (!commits.length) throw new Error(`could not read the commits of PR #${number}`);
-  const messages = commits.map((c) => c.commit.message);
+  const messages = prMessages(read, repository.full_name, number);
   const problems = prProblems({ title: pr.title, body: pr.body, messages, files, base: pr.base.ref, added, textOf });
   for (const p of problems) console.log(`::error::${p.replaceAll("%", "%25").replaceAll("\n", "%0A")}`);
   if (problems.length)
