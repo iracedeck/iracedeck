@@ -186,7 +186,7 @@ export const EVENT_TEMPLATES = [
     description: "Engineer pit-service readback (entry / refire / exit)",
     data: {
       reason: "entry",
-      fuel: { queued: true },
+      fuel: { queued: true, auto: false },
       tires: { lf: true, rf: true, lr: true, rr: true },
       compoundChange: null,
       fastRepair: { queued: false, available: true },
@@ -297,7 +297,7 @@ export const EVENT_TEMPLATES = [
   {
     name: "pitService.autoFuelSwitched",
     description:
-      "The sim's autofuel was switched on or off for the next stop; `refuel` is what the fuel request is LEFT at once the change settles",
+      "The sim's autofuel was switched on or off for the next stop; `refuel` is what the fuel request is LEFT at once the change settles. Its line checks the telemetry just before it speaks (issue #1869): both must still match the plan there, and the car must not be in its pit stall, so on the mock's boot telemetry this template stays silent. The matching Autofuel ON / OFF shortcut sets that plan first.",
     data: { on: true, refuel: false },
   },
   {

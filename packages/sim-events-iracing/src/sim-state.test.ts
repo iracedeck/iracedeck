@@ -1407,7 +1407,7 @@ describe("buildSimState", () => {
       const translatorState = createInitialState();
       const getLeaderFinish = vi.fn((): LeaderFinish => ({ ...UNKNOWN_LEADER_FINISH, lapTimeS: 60 }));
 
-      translatorState.playerFinalLapStarted = true;
+      translatorState.flags.playerFinalLapStarted = true;
 
       const state = build({
         telemetry: finalLap,
@@ -1477,7 +1477,7 @@ describe("buildSimState", () => {
       function buildOutside(over: Partial<TelemetryData>, getLeaderFinish = vi.fn(() => UNKNOWN_LEADER_FINISH)) {
         const translatorState = createInitialState();
 
-        translatorState.playerFinalLapStarted = true;
+        translatorState.flags.playerFinalLapStarted = true;
 
         const state = build({
           telemetry: telemetry({ FuelLevel: 10, LapDistPct: 0.5, ...over }),

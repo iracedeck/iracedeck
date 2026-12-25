@@ -156,6 +156,8 @@ const OTHER_CLIP_NAMES = [
   "voice/luca/pit-actions/acknowledgment-03.mp3",
   "voice/luca/pit-actions/fuel-on-01.mp3",
   "voice/luca/pit-actions/fuel-off-01.mp3",
+  "voice/luca/pit-actions/auto-fuel-on-no-refuel-01.mp3",
+  "voice/luca/pit-actions/auto-fuel-off-no-refuel-01.mp3",
   "voice/luca/pit-actions/tires-off-01.mp3",
   ...[
     "all",
@@ -267,11 +269,13 @@ let readbackEnabled: Map<PitReadbackCalloutId, boolean>;
 /** The spotter's "Cars" opt-in; "Still there" stays on (issue #1681's floor-held cut). */
 let spotterCarsEnabled: boolean;
 let currentSnapshot: PitReadbackSnapshot | null;
+/** Whether the car is in its stall, which the autofuel lines check before they play (issue #1869). */
+let inPitStall: boolean | null;
 
 type Reason = SimEventMap["pitService.readbackRequested"]["data"]["reason"];
 
 const EMPTY_SNAPSHOT: PitReadbackSnapshot = {
-  fuel: { queued: false },
+  fuel: { queued: false, auto: false },
   tires: { lf: false, rf: false, lr: false, rr: false },
   compoundChange: null,
   fastRepair: { queued: false, available: true },
@@ -310,6 +314,7 @@ beforeEach(() => {
   readbackEnabled = new Map();
   spotterCarsEnabled = true;
   currentSnapshot = null;
+  inPitStall = false;
   mockSessionType.mockReturnValue("Race");
   bus = createMockBus();
   audio = createFakeAudio();
@@ -326,6 +331,7 @@ beforeEach(() => {
       familyGate(PIT_READBACK_CALLOUTS, (id) => readbackEnabled.get(id) ?? true)(key) &&
       familyGate(SPOTTER_CALLOUTS, (id) => id !== "cars" || spotterCarsEnabled)(key),
     getReadbackSnapshot: () => currentSnapshot,
+    getPlayerInPitStall: () => inPitStall,
   });
   // After the registration, as the plugins do: the readback's body and its
   // frame are both looked up in the active voice's compiled script at fire
@@ -351,7 +357,7 @@ describe("pit readback scenarios", () => {
       fireReadback(
         "entry",
         snap({
-          fuel: { queued: true },
+          fuel: { queued: true, auto: false },
           tires: { lf: true, rf: true, lr: true, rr: true },
           limiterEngaged: true,
         }),
@@ -364,7 +370,7 @@ describe("pit readback scenarios", () => {
     });
 
     it("prepends the limiter pre-opener when limiter is not engaged, then plays opener-entry", () => {
-      fireReadback("entry", snap({ fuel: { queued: true }, limiterEngaged: false }));
+      fireReadback("entry", snap({ fuel: { queued: true, auto: false }, limiterEngaged: false }));
 
       const paths = voicePaths();
       const limiterIdx = paths.findIndex((p) => p.endsWith("/pit-readback/opener-entry-limiter.mp3"));
@@ -376,14 +382,14 @@ describe("pit readback scenarios", () => {
     });
 
     it("plays only opener-entry (no limiter pre-opener) when limiter is already engaged", () => {
-      fireReadback("entry", snap({ fuel: { queued: true }, limiterEngaged: true }));
+      fireReadback("entry", snap({ fuel: { queued: true, auto: false }, limiterEngaged: true }));
 
       expect(voicePaths().some((p) => p.endsWith("/pit-readback/opener-entry.mp3"))).toBe(true);
       expect(voicePaths().some((p) => p.endsWith("/pit-readback/opener-entry-limiter.mp3"))).toBe(false);
     });
 
     it("omits the limiter pre-opener on a car with no pit limiter, even when not engaged (issue #639)", () => {
-      fireReadback("entry", snap({ fuel: { queued: true }, hasPitLimiter: false, limiterEngaged: false }));
+      fireReadback("entry", snap({ fuel: { queued: true, auto: false }, hasPitLimiter: false, limiterEngaged: false }));
 
       const paths = voicePaths();
       // The regular opener still plays — only the limiter pre-opener is suppressed.
@@ -392,13 +398,13 @@ describe("pit readback scenarios", () => {
     });
 
     it("keeps the limiter pre-opener on a limiter-equipped car when not engaged (issue #639 regression guard)", () => {
-      fireReadback("entry", snap({ fuel: { queued: true }, hasPitLimiter: true, limiterEngaged: false }));
+      fireReadback("entry", snap({ fuel: { queued: true, auto: false }, hasPitLimiter: true, limiterEngaged: false }));
 
       expect(voicePaths().some((p) => p.endsWith("/pit-readback/opener-entry-limiter.mp3"))).toBe(true);
     });
 
     it("entry-refire reason fires the entry scenario but skips the opener", () => {
-      fireReadback("entry-refire", snap({ fuel: { queued: true } }));
+      fireReadback("entry-refire", snap({ fuel: { queued: true, auto: false } }));
 
       const paths = voicePaths();
       // Slot content still plays on a refire so the recap reflects the
@@ -410,13 +416,13 @@ describe("pit readback scenarios", () => {
     });
 
     it("entry-refire skips the limiter pre-opener even when limiter is not engaged", () => {
-      fireReadback("entry-refire", snap({ fuel: { queued: true }, limiterEngaged: false }));
+      fireReadback("entry-refire", snap({ fuel: { queued: true, auto: false }, limiterEngaged: false }));
 
       expect(voicePaths().some((p) => p.endsWith("/pit-readback/opener-entry-limiter.mp3"))).toBe(false);
     });
 
     it("does not fire the exit scenario", () => {
-      fireReadback("entry", snap({ fuel: { queued: true } }));
+      fireReadback("entry", snap({ fuel: { queued: true, auto: false } }));
 
       expect(voicePaths().some((p) => p.endsWith("/pit-readback/opener-exit.mp3"))).toBe(false);
     });
@@ -424,7 +430,7 @@ describe("pit readback scenarios", () => {
 
   describe("exit readback", () => {
     it("fires on exit reason with the exit opener", () => {
-      fireReadback("exit", snap({ fuel: { queued: true } }));
+      fireReadback("exit", snap({ fuel: { queued: true, auto: false } }));
 
       const paths = voicePaths();
       expect(paths.some((p) => p.endsWith("/pit-readback/opener-exit.mp3"))).toBe(true);
@@ -432,7 +438,7 @@ describe("pit readback scenarios", () => {
     });
 
     it("does not fire on entry / entry-refire reasons", () => {
-      fireReadback("entry", snap({ fuel: { queued: true } }));
+      fireReadback("entry", snap({ fuel: { queued: true, auto: false } }));
       const entryPaths = voicePaths().slice();
       expect(entryPaths.some((p) => p.endsWith("/pit-readback/opener-exit.mp3"))).toBe(false);
     });
@@ -524,7 +530,7 @@ describe("pit readback scenarios", () => {
     });
 
     it("falls back to tires-off when no bits are set and no compound change", () => {
-      fireReadback("entry", snap({ fuel: { queued: true } }));
+      fireReadback("entry", snap({ fuel: { queued: true, auto: false } }));
 
       expect(voicePaths().some((p) => p.endsWith("/pit-readback/tires-off.mp3"))).toBe(true);
     });
@@ -565,7 +571,7 @@ describe("pit readback scenarios", () => {
       fireReadback(
         "entry",
         snap({
-          fuel: { queued: true },
+          fuel: { queued: true, auto: false },
           fastRepair: { queued: false, available: true },
           windshield: { queued: false, available: true },
         }),
@@ -582,7 +588,7 @@ describe("pit readback scenarios", () => {
       fireReadback(
         "entry",
         snap({
-          fuel: { queued: true },
+          fuel: { queued: true, auto: false },
           windshield: { queued: false, available: true },
         }),
       );
@@ -600,7 +606,7 @@ describe("pit readback scenarios", () => {
       fireReadback(
         "entry",
         snap({
-          fuel: { queued: true },
+          fuel: { queued: true, auto: false },
           hasDamage: true,
           fastRepair: { queued: true, available: true },
         }),
@@ -615,7 +621,7 @@ describe("pit readback scenarios", () => {
       fireReadback(
         "entry",
         snap({
-          fuel: { queued: true },
+          fuel: { queued: true, auto: false },
           hasDamage: true,
           fastRepair: { queued: false, available: true },
         }),
@@ -630,7 +636,7 @@ describe("pit readback scenarios", () => {
       fireReadback(
         "entry",
         snap({
-          fuel: { queued: true },
+          fuel: { queued: true, auto: false },
           hasDamage: false,
           fastRepair: { queued: true, available: true },
         }),
@@ -645,7 +651,7 @@ describe("pit readback scenarios", () => {
       fireReadback(
         "entry",
         snap({
-          fuel: { queued: true },
+          fuel: { queued: true, auto: false },
           hasDamage: true,
           fastRepair: { queued: false, available: false },
         }),
@@ -694,21 +700,21 @@ describe("pit readback scenarios", () => {
   describe("opt-out gating", () => {
     it("entry callout suppressed when opt-out is off", () => {
       readbackEnabled.set("pit-readback-entry", false);
-      fireReadback("entry", snap({ fuel: { queued: true } }));
+      fireReadback("entry", snap({ fuel: { queued: true, auto: false } }));
 
       expect(voicePaths().some((p) => p.includes("/pit-readback/"))).toBe(false);
     });
 
     it("exit callout suppressed when opt-out is off", () => {
       readbackEnabled.set("pit-readback-exit", false);
-      fireReadback("exit", snap({ fuel: { queued: true } }));
+      fireReadback("exit", snap({ fuel: { queued: true, auto: false } }));
 
       expect(voicePaths().some((p) => p.includes("/pit-readback/"))).toBe(false);
     });
 
     it("entry off does not affect exit", () => {
       readbackEnabled.set("pit-readback-entry", false);
-      fireReadback("exit", snap({ fuel: { queued: true } }));
+      fireReadback("exit", snap({ fuel: { queued: true, auto: false } }));
 
       expect(voicePaths().some((p) => p.endsWith("/pit-readback/opener-exit.mp3"))).toBe(true);
     });
@@ -719,7 +725,7 @@ describe("pit readback scenarios", () => {
       fireReadback(
         "entry",
         snap({
-          fuel: { queued: true },
+          fuel: { queued: true, auto: false },
           tires: { lf: true, rf: true, lr: true, rr: true },
           hasDamage: true,
           fastRepair: { queued: true, available: true },
@@ -755,7 +761,10 @@ describe("pit readback scenarios", () => {
   describe("deferred-replay snapshot freshness (issue #481)", () => {
     it("uses the latest snapshot when a busy-bus deferred low fire replays", () => {
       // 1. Stash an "all four tires" snapshot the first event would see.
-      currentSnapshot = snap({ fuel: { queued: true }, tires: { lf: true, rf: true, lr: true, rr: true } });
+      currentSnapshot = snap({
+        fuel: { queued: true, auto: false },
+        tires: { lf: true, rf: true, lr: true, rr: true },
+      });
 
       // 2. Pre-occupy the bus with a normal-priority fuel-toggle confirmation
       //    so the readback can't fire immediately and gets deferred.
@@ -770,7 +779,7 @@ describe("pit readback scenarios", () => {
       // 4. Sim state changes between event emit and deferred replay: the
       //    user toggles tires down to FRONTS only.
       currentSnapshot = snap({
-        fuel: { queued: true },
+        fuel: { queued: true, auto: false },
         tires: { lf: true, rf: true, lr: false, rr: false },
       });
 
@@ -791,7 +800,10 @@ describe("pit readback scenarios", () => {
 
     it("uses the latest snapshot when an interrupt preempt stashes the readback", () => {
       // 1. Set the snapshot the original event would have captured.
-      currentSnapshot = snap({ fuel: { queued: true }, tires: { lf: true, rf: true, lr: true, rr: true } });
+      currentSnapshot = snap({
+        fuel: { queued: true, auto: false },
+        tires: { lf: true, rf: true, lr: true, rr: true },
+      });
 
       // 2. Fire the readback. It starts playing immediately
       //    (the engine's radio-frame open tick → opener → …).
@@ -806,7 +818,7 @@ describe("pit readback scenarios", () => {
       // 4. While the meatball plays, the user changes the queue (e.g.
       //    cancels two tires). The replay must reflect this.
       currentSnapshot = snap({
-        fuel: { queued: true },
+        fuel: { queued: true, auto: false },
         tires: { lf: true, rf: true, lr: false, rr: false },
       });
 
@@ -842,7 +854,7 @@ describe("count-in priority over the readback (issue #758)", () => {
 
   it("a count-in mark cuts the playing readback, which resumes at the interrupted clip", () => {
     currentSnapshot = snap({
-      fuel: { queued: true },
+      fuel: { queued: true, auto: false },
       tires: { lf: true, rf: true, lr: true, rr: true },
       limiterEngaged: true,
     });
@@ -877,7 +889,7 @@ describe("count-in priority over the readback (issue #758)", () => {
 
   it("a readback fired during a count-in defers (never cuts) and replays in full after the hold", () => {
     currentSnapshot = snap({
-      fuel: { queued: true },
+      fuel: { queued: true, auto: false },
       tires: { lf: true, rf: true, lr: true, rr: true },
       limiterEngaged: true,
     });
@@ -932,7 +944,7 @@ describe("the readback's wait covers the count-in train (issue #1681)", () => {
 
   /** Everything the entry readback can say: fuel, four tires, fast repair on a damaged car, windshield. */
   const FULL_SERVICE = snap({
-    fuel: { queued: true },
+    fuel: { queued: true, auto: false },
     tires: { lf: true, rf: true, lr: true, rr: true },
     fastRepair: { queued: true, available: true },
     windshield: { queued: true, available: true },
@@ -1179,6 +1191,134 @@ describe("the readback's wait covers the count-in train (issue #1681)", () => {
       expect(c.maxQueueWaitMs, c.id).toBe(READBACK_MAX_QUEUE_WAIT_MS);
       expect(c.supersedeGroup, c.id).toBe("pit-readback");
     }
+  });
+});
+
+// Issue #1869: on the pit approach the sim can arm autofuel and wipe the fuel
+// request while the readback is on the air, so the autofuel line is the
+// correction to it. It waits behind the readback as the heavier line, for as
+// long as the readback itself may wait, and is dropped when it comes to play
+// if the plan or the car has moved on.
+describe("the autofuel line behind the entry readback (issue #1869)", () => {
+  const AUTO_FUEL_ID = "pit-crew.auto-fuel-on-no-refuel";
+  const AUTO_FUEL_LINE = "pit-actions/auto-fuel-on-no-refuel-01.mp3";
+  /** The switch settles 300 ms after the takeover. */
+  const SWITCH_AT_MS = 300;
+  /** Limiter reminder, opener, fuel, tires, fast repair, windshield: everything the readback can say. */
+  const READBACK_CLIPS = 6;
+
+  const PLANNED = snap({
+    fuel: { queued: true, auto: false },
+    tires: { lf: true, rf: true, lr: true, rr: true },
+    fastRepair: { queued: true, available: true },
+    windshield: { queued: true, available: true },
+    hasDamage: true,
+    limiterEngaged: false,
+  });
+  const TAKEN_OVER: PitReadbackSnapshot = { ...PLANNED, fuel: { queued: false, auto: true } };
+
+  /** The readback starts at 0 s naming the fuel; the takeover's switch lands behind it. */
+  function takeoverBehindTheReadback(): void {
+    currentSnapshot = PLANNED;
+    bus.publishEvent("pitService.readbackRequested", { reason: "entry" });
+    audio._triggerChannelEnd(AudioChannel.SFX); // the frame's open tick
+    currentSnapshot = TAKEN_OVER;
+    vi.advanceTimersByTime(SWITCH_AT_MS);
+    bus.publishEvent("pitService.autoFuelSwitched", { on: true, refuel: false });
+  }
+
+  /** The readback plays out, its last clip ending `totalMs` after its first began; then whatever waited plays. */
+  function playOutReadback(totalMs: number): void {
+    vi.advanceTimersByTime(totalMs - SWITCH_AT_MS);
+
+    for (let i = 0; i < READBACK_CLIPS; i++) audio._triggerChannelEnd(AudioChannel.Voice);
+
+    flush(audio);
+  }
+
+  function heard(): string[] {
+    return voicePaths().map((p) => p.split(`voice/${VOICE}/`)[1]);
+  }
+
+  const PLANNED_READBACK = [
+    "pit-readback/opener-entry-limiter.mp3",
+    "pit-readback/opener-entry.mp3",
+    "pit-readback/fuel-on.mp3",
+    "pit-readback/tires-all.mp3",
+    "pit-readback/fast-repair-on.mp3",
+    "pit-readback/windshield-on.mp3",
+  ];
+
+  it.each([5_000, 12_000])("plays right after a %i ms readback", (totalMs) => {
+    takeoverBehindTheReadback();
+    expect(heard(), "it does not cut the readback").toEqual(PLANNED_READBACK.slice(0, 1));
+
+    playOutReadback(totalMs);
+
+    expect(heard()).toEqual([...PLANNED_READBACK, AUTO_FUEL_LINE]);
+  });
+
+  it("is dropped past the readback's own 30 s wait", () => {
+    takeoverBehindTheReadback();
+    playOutReadback(READBACK_MAX_QUEUE_WAIT_MS + SWITCH_AT_MS + 1000);
+
+    expect(heard()).toEqual(PLANNED_READBACK);
+  });
+
+  it.each<{ name: string; moveOn: () => void }>([
+    {
+      name: "the fuel request is set again",
+      moveOn: () => (currentSnapshot = { ...TAKEN_OVER, fuel: { queued: true, auto: true } }),
+    },
+    {
+      name: "the stop is over, which used autofuel up",
+      moveOn: () => (currentSnapshot = { ...TAKEN_OVER, fuel: { queued: false, auto: false } }),
+    },
+    { name: "the car is in its stall", moveOn: () => (inPitStall = true) },
+    { name: "the translator has no snapshot", moveOn: () => (currentSnapshot = null) },
+  ])("is dropped when, by its turn, $name", ({ moveOn }) => {
+    takeoverBehindTheReadback();
+    moveOn();
+    playOutReadback(12_000);
+
+    expect(heard()).toEqual(PLANNED_READBACK);
+    expect(mockLogger.debug).toHaveBeenCalledWith(
+      expect.stringContaining(`Scenario "${AUTO_FUEL_ID}" skipped — speak-time gate:`),
+    );
+  });
+
+  it("the count-in first, the car stopped: the line is refused and the readback starts over with the new fuel", () => {
+    takeoverBehindTheReadback();
+    vi.advanceTimersByTime(2000);
+    bus.publishEvent("pitBox.countdown", { mark: "pit-now" });
+    inPitStall = true;
+    flush(audio);
+
+    expect(heard()).toEqual([
+      "pit-readback/opener-entry-limiter.mp3",
+      "pit-box/pit-now-01.mp3",
+      "pit-readback/opener-entry-limiter.mp3",
+      "pit-readback/opener-entry.mp3",
+      "pit-readback/fuel-off.mp3",
+      ...PLANNED_READBACK.slice(3),
+    ]);
+  });
+
+  it("the count-in first, the car still rolling: the line plays, then the readback with the new fuel", () => {
+    takeoverBehindTheReadback();
+    vi.advanceTimersByTime(2000);
+    bus.publishEvent("pitBox.countdown", { mark: "pit-now" });
+    flush(audio);
+
+    expect(heard()).toEqual([
+      "pit-readback/opener-entry-limiter.mp3",
+      "pit-box/pit-now-01.mp3",
+      AUTO_FUEL_LINE,
+      "pit-readback/opener-entry-limiter.mp3",
+      "pit-readback/opener-entry.mp3",
+      "pit-readback/fuel-off.mp3",
+      ...PLANNED_READBACK.slice(3),
+    ]);
   });
 });
 
@@ -1429,7 +1569,7 @@ describe("the bundled script's readback entries (issue #1065)", () => {
 
   it("the fragment is inlined: entry and exit read the same body for the same snapshot, after their own openers", () => {
     const snapshot = snap({
-      fuel: { queued: true },
+      fuel: { queued: true, auto: false },
       tires: { lf: true, rf: false, lr: true, rr: true },
       hasDamage: true,
       fastRepair: { queued: false, available: true },

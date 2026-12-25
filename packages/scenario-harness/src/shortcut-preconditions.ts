@@ -167,7 +167,7 @@ export type HarnessPreconditionState = {
   /**
    * The translator's `isPlayerFinalLapStarted()`: true from the player's own
    * last lap or with the chequered flag out, `null` when it cannot tell (no
-   * tick, a session it cannot read). Not derivable from the telemetry alone:
+   * tick, a session type never read). Not derivable from the telemetry alone:
    * in a race it is a marker the translator keeps until a green flag says the
    * race went on.
    */

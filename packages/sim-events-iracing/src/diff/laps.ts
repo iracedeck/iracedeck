@@ -177,7 +177,7 @@ const REFUSED_LAP_TIME = -1;
  * Whether the player took the chequered flag at the crossing that completed
  * lap `lapCompleted` (issues #569, #1278): the crossing record shows the flag
  * already flying when they crossed (`state.lapCrossing`, the #771 rule), or
- * the flag diff resolved it for that lap (`state.flagCheckeredTakenLap`, the
+ * the flag diff resolved it for that lap (`checkeredTakenLap`, the
  * deferred resolution and the winner grace). The one test of a finish, read
  * by {@link diffLaps}, which records the finish in `state.raceFinish` only
  * when it emits the lap — after the lap-time and standings waits, up to
@@ -190,11 +190,17 @@ const REFUSED_LAP_TIME = -1;
  *
  * @param state - the translator state, after this tick's `diffFlags` and `diffLaps`
  * @param lapCompleted - the player's `LapCompleted`, `-1` when unknown
+ * @param checkeredTakenLap - the lap `diffFlags` resolved the race checkered
+ *   for at a crossing (`FlagsState.checkeredTakenLap`), `null` until it has
  */
-export function tookChequeredAt(state: TranslatorState, lapCompleted: number): boolean {
+export function tookChequeredAt(
+  state: TranslatorState,
+  lapCompleted: number,
+  checkeredTakenLap: number | null,
+): boolean {
   const crossing = state.lapCrossing;
 
-  return (crossing.lap === lapCompleted && crossing.underCheckered) || state.flagCheckeredTakenLap === lapCompleted;
+  return (crossing.lap === lapCompleted && crossing.underCheckered) || checkeredTakenLap === lapCompleted;
 }
 
 /** The events {@link diffLaps} emits (issue #1499): its emitter's type, and its row in `TICK_ORDER`. */
@@ -213,6 +219,7 @@ export function diffLaps(
   now: number,
   emit: EmitFn<(typeof LAPS_EVENTS)[number]>,
   judgeFastestLap: FastestLapJudge,
+  checkeredTakenLap: number | null,
   logger: ILogger = silentLogger,
 ): void {
   const lapCompleted = typeof telemetry.LapCompleted === "number" ? telemetry.LapCompleted : -1;
@@ -296,7 +303,7 @@ export function diffLaps(
   //     player. "Already flying" means on the previous tick too: a flag that
   //     rises on the crossing tick itself predates nothing the player did
   //     (the #771 rule; the leader's own case comes from the flag diff's
-  //     winner grace, `flagCheckeredTakenLap`).
+  //     winner grace, `checkeredTakenLap`).
   //   - When it happened (`now`), which bounds the wait for a time after a
   //     refused lap (`LAP_TIME_REFRESH_ALLOWANCE_MS`).
   //   - What `LapLastLapTime` read on that tick, against which a `-1` is told
@@ -616,7 +623,7 @@ export function diffLaps(
   // satisfies. The finish itself is recorded whether or not a position was
   // read (issue #1278), because a cool-down lap usually ends in the pits and
   // never brings that retry.
-  const tookCheckered = sessionType === "race" && tookChequeredAt(state, lapCompleted);
+  const tookCheckered = sessionType === "race" && tookChequeredAt(state, lapCompleted, checkeredTakenLap);
 
   if (tookCheckered && state.raceFinish === null) {
     state.raceFinish = { sessionNum, lap: lapCompleted };

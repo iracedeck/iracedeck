@@ -382,7 +382,7 @@ describe("pit-readback path-graph invariant", () => {
                     for (const limiter of BOOLS) {
                       for (const damage of BOOLS) {
                         const seq = recordSequence(reason, {
-                          fuel: { queued: fuelQ },
+                          fuel: { queued: fuelQ, auto: false },
                           tires,
                           compoundChange,
                           fastRepair: { queued: frQ, available: frAvail },
