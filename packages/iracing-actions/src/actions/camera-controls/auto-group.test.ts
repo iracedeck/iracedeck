@@ -2200,6 +2200,30 @@ describe("picks quicker than telemetry (#1989, second read)", () => {
     expect(switchNum).toHaveBeenCalledTimes(4);
   });
 
+  it("goes by the camera's group once a pick has landed, whatever angle it was given since", () => {
+    start("key-a", TVS, "in-order");
+    sendCarNumber(104);
+    // The pick landed in TV1 and the user went to TV2 before any reading.
+    fake.controller.camera(4, G.TV2);
+    sendCarNumber(105);
+
+    expect(switchNum).toHaveBeenLastCalledWith(105, G.TV3, 0);
+  });
+
+  it("goes by the camera's group once a pick back to the group it went out from has landed", () => {
+    fake.controller.setCamera(1, G.TV1);
+    start("key-a", ["TV1", "TV2"], "in-order");
+    sendCarNumber(104);
+    sendCarNumber(105);
+    fake.controller.camera(4, G.TV2);
+    fake.controller.camera(5, G.TV1);
+    // The user's own angle.
+    fake.controller.camera(5, G.TV2);
+    sendCarNumber(103);
+
+    expect(switchNum).toHaveBeenLastCalledWith(103, G.TV1, 0);
+  });
+
   it("answers a change that matches a pick too old to count", () => {
     start("key-a", TVS, "in-order");
     sendCarNumber(104);

@@ -248,7 +248,13 @@ interface Run {
    * or {@link AUTO_GROUP_PICK_ECHO_MS} passes: the camera's group to pick away
    * from, since telemetry still reads the one before ({@link currentGroup}).
    */
-  sentGroup: { readonly groupNum: number; readonly from: number | null; readonly at: number } | null;
+  sentGroup: {
+    readonly groupNum: number;
+    readonly from: number | null;
+    readonly at: number;
+    /** The switch that took it along; null for one that named no car. */
+    readonly by: NamedCar | null;
+  } | null;
   /**
    * Counts the car changes seen: a switch asked for at one count is the
    * answer to that change only, and is dropped once a later one arrives.
@@ -506,13 +512,13 @@ function observe(telemetry: TelemetryData | null): void {
     return;
   }
 
-  if (pickLanded || takeCarried(run, car, at)) {
+  if (pickLanded || takeCarried(run, car, groupOf(telemetry), at)) {
     run.logger.debug(`Auto group: car ${previousCar} -> ${car} was picked together with its group, nothing sent`);
 
     return;
   }
 
-  if (takeNamed(run, car, at)) {
+  if (takeNamed(run, car, groupOf(telemetry), at)) {
     run.logger.debug(`Auto group: car ${previousCar} -> ${car} is its own switch landing late, nothing sent`);
 
     return;
@@ -562,10 +568,10 @@ function retireLanded(run: Run, telemetry: TelemetryData, car: number): boolean 
     !(sent.from.car === car && sent.from.group === group);
   const pick = run.carried.findIndex(landed);
 
-  settlePicks(run, pick);
+  settlePicks(run, pick, group);
 
   // A change to the car of the run's own switch is `takeNamed`'s to judge.
-  if (pick === -1 && car === run.lastCar) settleNamed(run, run.named.findIndex(landed));
+  if (pick === -1 && car === run.lastCar) settleNamed(run, run.named.findIndex(landed), group);
 
   retireSentGroup(run, group);
 
@@ -590,7 +596,7 @@ function retireSentGroup(run: Run, group: number): void {
  * group within {@link AUTO_GROUP_PICK_ECHO_MS}. That pick and the ones before
  * it are then done with, so a later change to the same car is a trigger again.
  */
-function takeCarried(run: Run, car: number, at: number): boolean {
+function takeCarried(run: Run, car: number, group: number | null, at: number): boolean {
   dropOldCarried(run, at);
 
   if (run.carried.length === 0) return false;
@@ -600,7 +606,7 @@ function takeCarried(run: Run, car: number, at: number): boolean {
 
   if (index === -1) return false;
 
-  settlePicks(run, index);
+  settlePicks(run, index, group);
 
   return true;
 }
@@ -610,7 +616,7 @@ function takeCarried(run: Run, car: number, at: number): boolean {
  * landing after the camera had moved on, within {@link AUTO_GROUP_OWN_ECHO_MS}.
  * Each of the run's switches lands once, so it is then done with.
  */
-function takeNamed(run: Run, car: number, at: number): boolean {
+function takeNamed(run: Run, car: number, group: number | null, at: number): boolean {
   dropOldNamed(run, at);
 
   if (run.named.length === 0) return false;
@@ -620,7 +626,7 @@ function takeNamed(run: Run, car: number, at: number): boolean {
 
   if (index === -1) return false;
 
-  settleNamed(run, index);
+  settleNamed(run, index, group);
 
   return true;
 }
@@ -652,22 +658,38 @@ function dropOldNamed(run: Run, at: number): void {
 }
 
 /**
- * Drops the picks up to `index`, whose landing was seen, and the run's own
- * switches sent before that pick: iRacing takes them in the order they went
- * out, so those have landed too. Does nothing for an index of -1.
+ * Drops the picks up to `index`, whose landing was seen in `group`, and the
+ * run's own switches sent before that pick: iRacing takes them in the order
+ * they went out, so those have landed too. Does nothing for an index of -1.
  */
-function settlePicks(run: Run, index: number): void {
+function settlePicks(run: Run, index: number, group: number | null): void {
   const landed = run.carried.splice(0, index + 1).at(-1);
 
   if (landed === undefined) return;
 
-  run.settled = landed;
   run.named = run.named.filter((sent) => sent.at > landed.at);
+  settle(run, landed, group);
 }
 
-/** Drops the run's own switches up to `index`, whose landing was seen. Does nothing for an index of -1. */
-function settleNamed(run: Run, index: number): void {
-  run.settled = run.named.splice(0, index + 1).at(-1) ?? run.settled;
+/** Drops the run's own switches up to `index`, whose landing was seen in `group`. Does nothing for an index of -1. */
+function settleNamed(run: Run, index: number, group: number | null): void {
+  const landed = run.named.splice(0, index + 1).at(-1);
+
+  if (landed !== undefined) settle(run, landed, group);
+}
+
+/**
+ * Notes `landed` as the switch last seen to land. The sent group goes with it
+ * when it was that switch's, whatever angle the camera has been given since;
+ * not while the camera still shows the group of before, as it may on the car
+ * a switch named before the switch itself lands.
+ */
+function settle(run: Run, landed: NamedCar, group: number | null): void {
+  run.settled = landed;
+
+  if (run.sentGroup?.by !== landed) return;
+
+  if (group === landed.groupNum || group !== landed.from.group) run.sentGroup = null;
 }
 
 /** The `CarNumberRaw` the session gives a car index, or null. */
@@ -735,9 +757,11 @@ function carriedGroup(carNumberRaw: number): CarPickGroup | null {
         // The same pick, sent now: its window, and its group's, start over.
         const at = now();
 
-        run.carried.splice(-1, 1, { ...pending, at });
+        const again = { ...pending, at };
 
-        if (run.sentGroup?.groupNum === pending.groupNum) run.sentGroup = { ...run.sentGroup, at };
+        run.carried.splice(-1, 1, again);
+
+        if (run.sentGroup?.groupNum === pending.groupNum) run.sentGroup = { ...run.sentGroup, at, by: again };
       },
     };
   }
@@ -760,11 +784,21 @@ function carriedGroup(carNumberRaw: number): CarPickGroup | null {
       // earlier car change would name that car.
       clearTimer(run);
       run.trigger++;
-      run.carried.push({ carNumberRaw, groupNum, from, at: now() });
 
-      if (target === null) return;
+      const pick: NamedCar = { carNumberRaw, groupNum, from, at: now() };
 
-      run.sentGroup = { groupNum: target.groupNum, from: from.group, at: now() };
+      run.carried.push(pick);
+
+      if (target === null) {
+        // It took along the group of the one before it, which is now this pick's.
+        if (run.sentGroup !== null && run.sentGroup.groupNum === groupNum) {
+          run.sentGroup = { ...run.sentGroup, at: pick.at, by: pick };
+        }
+
+        return;
+      }
+
+      run.sentGroup = { groupNum: target.groupNum, from: from.group, at: pick.at, by: pick };
       run.lastPicked = target.groupName;
       run.logger.info("Camera group switched automatically");
       run.logger.debug(
@@ -947,17 +981,15 @@ function sendAuto(run: Run, trigger: number, car: number): void {
     const at = now();
 
     run.lastPicked = target.groupName;
-    run.sentGroup = { groupNum: target.groupNum, from: groupOf(telemetry), at };
 
-    if ("focus" in keep) run.focusSentAt = at;
-    else {
-      run.named.push({
-        carNumberRaw: keep.carNumberRaw,
-        groupNum: target.groupNum,
-        from: { car: carIdx, group: groupOf(telemetry) },
-        at,
-      });
-    }
+    const from = { car: carIdx, group: groupOf(telemetry) };
+    const by: NamedCar | null =
+      "focus" in keep ? null : { carNumberRaw: keep.carNumberRaw, groupNum: target.groupNum, from, at };
+
+    run.sentGroup = { groupNum: target.groupNum, from: from.group, at, by };
+
+    if (by === null) run.focusSentAt = at;
+    else run.named.push(by);
   }
 
   run.logger.info(success ? "Camera group switched automatically" : "Automatic camera group switch failed");
