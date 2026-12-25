@@ -67,6 +67,8 @@ A spec goes to `master` as its own `docs(specs): … (#N)` commit — both when 
 
 Three reasons: a spec on a `release/*` branch reaches `master` weeks late via back-merge; a spec on an abandoned branch is lost with it; and a file that only ever changes on one branch can never conflict. `b4945e2a` (the #1035 spec) is the pattern.
 
+**A spec pull request (#2011)** is the same thing from where `master` cannot be pushed to, a claude.ai project thread above all: a branch from `origin/master` that changes specs and nothing else, titled `docs(specs): <summary> (#N)`, targeting `master`, opened with the `no-coderabbit` label and merged once its checks are green. It never carries other files, so the three reasons still hold. CI's *PR title and specs* check refuses a mixed one, and asks a new spec for its sections.
+
 ## Editing a spec: free before it ships, frozen after
 
 - **Before the work ships** — edit freely. It is a working document and git history holds the diffs. This is the common case where implementation proves the design wrong: amend the spec on `master` and note it in the PR (`719fed15` did exactly this for #612).

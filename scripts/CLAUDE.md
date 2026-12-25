@@ -37,7 +37,7 @@ Both read the catalog through `lib/catalog-engine.mjs`: `registerCatalogEngine()
 
 - `cloud-setup.mjs` — `node scripts/cloud-setup.mjs --cloud`, run by the cloud environment's setup script: writes the guards as user hooks (which a project thread does not call either, seen 2026-12-25), the pinned Node and pnpm, a git whose `merge-tree` obeys `-X no-renames`, the dependencies and the CodeRabbit CLI. Always exits 0, since a failing setup script stops the session starting; without `--cloud` it changes nothing. Steps in `lib/cloud-setup.mjs`, runner injected.
 - `merge-pr.mjs` — `node scripts/merge-pr.mjs <pr> [--admin] [--check]`: the merge gate and the merge over REST, for where `gh pr merge` cannot run (`hook-merge-gate.md`). **Without `--check` it really merges**; never try it out on an open PR.
-- `pr-rules.mjs` — the *PR title and specs* check (`.github/workflows/pr-rules.yml`): the title's form (`lib/pr-title.mjs`, shared with the guards) and no spec on a feature branch. It runs without an install, so it imports nothing from `node_modules`.
+- `pr-rules.mjs` — the *PR title and specs* check (`.github/workflows/pr-rules.yml`): the title's form (`lib/pr-title.mjs`, shared with the guards) and no spec beside other changes; a spec pull request, specs alone, passes when each new spec has its sections (#2011). It runs without an install, so it imports nothing from `node_modules`.
 
 ## Claude Code hooks (`claude-hooks/`)
 

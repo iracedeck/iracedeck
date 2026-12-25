@@ -52,7 +52,7 @@ One issue per thread and branch. Merge `origin/master` in or rebase onto it firs
 
 The container is thrown away after a while. Push at every stop, not only at the end.
 
-**A spec** still goes to `master` alone, never on the branch: `git switch master` in the main checkout, commit it, push it, detach again. A thread told to push only its own branch asks Niklas first.
+**A spec** goes to `master` alone, through a spec pull request (`specs-and-plans.md`), never by a push to `master` and never beside code. It comes before the work, so use the thread's branch for it, merge it with `node scripts/merge-pr.mjs <pr> --admin`, then restart the branch from `origin/master`.
 
 ## 4. The pull request
 
