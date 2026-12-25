@@ -13,6 +13,7 @@ import { initializeReplaySessionStore, resolveReplayStoreDirectory } from "@irac
 import { getGlobalSettings } from "@iracedeck/settings";
 
 import type { Core, Replay } from "../types.js";
+import { incidentMarkerFor } from "./incident-marker.js";
 
 export function initReplay(core: Core): Replay {
   configureReplayEngine({
@@ -61,8 +62,17 @@ export function initReplay(core: Core): Replay {
   core.bus.subscribe("replay.sessionStarted", (ev) => {
     replaySessionStore.sessions.record(ev.data);
   });
+  // An own incident that reaches the Incident markers level gets a replay marker
+  // too (#1854), under the same session scope; the level is read here, so a
+  // change applies to the next incident.
   core.bus.subscribe("replay.incident", (ev) => {
-    replaySessionStore.incidents.record(ev.data);
+    const rise = replaySessionStore.incidents.record(ev.data);
+
+    if (rise === null) return;
+
+    const marker = incidentMarkerFor(rise, getGlobalSettings().replayIncidentMarkers);
+
+    if (marker !== null) replaySessionStore.markers.add(marker, { subSessionId: ev.data.subSessionId });
   });
 
   return { replayStore: replaySessionStore };
