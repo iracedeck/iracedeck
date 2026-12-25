@@ -95,7 +95,7 @@ A checkbox grid in the Property Inspector lets you pick exactly which groups sho
 
 After the four standard sections, a **Remembered groups** section lists every custom camera group iRaceDeck remembers (see [Custom camera files](#custom-camera-files)). The custom groups of the track you are in come first, in iRacing's order; the rest follow alphabetically and dimmed, and hovering one shows the tracks it was seen on. A custom group always starts unchecked. **Select All** checks the standard groups and this track's custom groups and leaves the other remembered groups as they are; **Clear Selection** unchecks every group. A custom group you have checked stays in the list even after you remove it from the remembered groups, so you can still uncheck it.
 
-Not every track has every group — TV4, Spotter and Spectator in particular are only on some content, such as oval and dirt tracks, and a custom group exists only where a camera file defines it. The cycle simply skips any enabled group the session you are in doesn't have, so enabling one costs nothing on a track without it. If none of the enabled groups is in the session, pressing the button does nothing (the plugin log notes it).
+Not every track has every group — TV4, Spotter and Spectator in particular are only on some content, such as oval and dirt tracks, and a custom group exists only where a camera file defines it. The cycle simply skips any enabled group the session you are in doesn't have, so enabling one costs nothing on a track without it. While a session is loaded, the grid dims every group its camera file doesn't have, standard and custom alike, and hovering one says it is not on this track. You can still check a dimmed group, for the tracks that have it. If none of the enabled groups is in the session, pressing the button does nothing (the plugin log notes it).
 
 Each button stores its own subset, so different buttons can cycle different sets. A button that has never saved a selection follows the plugin-global camera set — the one the dial's Cycle Camera mode uses — until you change its grid, which then takes precedence for that button.
 
@@ -214,7 +214,7 @@ With only one group available, the automation switches to it when the camera is 
 
 A checkbox grid of the groups the automation picks from, the same grid as [Cycle Camera](#cycle-camera)'s, with its **Remembered groups** section of custom camera groups (see [Custom camera files](#custom-camera-files)). TV1, TV2 and TV3 are ticked by default, the three groups every track has, so a new button works straight away; every other group starts unticked. Use **Select All** / **Clear Selection** to manage the list quickly.
 
-Groups the session you are in does not have are skipped. If none of the ticked groups is in the session, or none is ticked, nothing is switched and the button shows **N/A** until a session that has one of them is loaded.
+Groups the session you are in does not have are skipped, and the grid dims them while that session is loaded; you can still tick them. If none of the ticked groups is in the session, or none is ticked, nothing is switched and the button shows **N/A** until a session that has one of them is loaded.
 
 ## On a dial
 
@@ -256,7 +256,7 @@ Flips the turn direction of the selected mode. Off by default, which gives the s
 
 #### Setting: Camera Groups (Cycle Camera)
 
-When the dial mode is **Cycle Camera**, a checkbox grid lets you pick which camera groups the dial cycles through and previews on the carousel. This is the **plugin-global camera set** — every dial shares it, and keypad Cycle Camera buttons follow it too until a button saves its own per-button selection. Use **Select All** / **Clear Selection** to manage it quickly. It lists the same groups as the keypad grid, its **Remembered groups** section of custom camera groups included (see [Custom camera files](#custom-camera-files)): TV Static, TV Mixed, TV4, Spotter, Spectator and every custom group start unchecked, and an enabled group the session doesn't have is skipped, both when turning and in the carousel. A custom group shows on the carousel with the shared camera-group icon and its name.
+When the dial mode is **Cycle Camera**, a checkbox grid lets you pick which camera groups the dial cycles through and previews on the carousel. This is the **plugin-global camera set** — every dial shares it, and keypad Cycle Camera buttons follow it too until a button saves its own per-button selection. Use **Select All** / **Clear Selection** to manage it quickly. It lists the same groups as the keypad grid, its **Remembered groups** section of custom camera groups included (see [Custom camera files](#custom-camera-files)): TV Static, TV Mixed, TV4, Spotter, Spectator and every custom group start unchecked, and an enabled group the session doesn't have is dimmed in the grid and skipped, both when turning and in the carousel. A custom group shows on the carousel with the shared camera-group icon and its name.
 
 #### Setting: Press Action / Long Press
 
