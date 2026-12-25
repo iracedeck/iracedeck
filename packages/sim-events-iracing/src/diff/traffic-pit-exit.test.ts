@@ -12,7 +12,6 @@ import {
   type TrafficCurveBin,
 } from "../state.js";
 import type { UnitRunner } from "../tick-steps.js";
-import { TrackType } from "../track-type.js";
 import { diffPitLane } from "./pit-lane.js";
 import { TRAFFIC_CURVE_BINS, type TrafficClassInfo } from "./traffic-arrival.js";
 import {
@@ -720,7 +719,7 @@ describe("diffTrafficPitExit", () => {
       for (const t of ticks) {
         const events: string[] = [];
 
-        diffPitLane(state, pitLaneView(t) as TelemetryData, TrackType.Unknown, 0, (e) => {
+        diffPitLane(state, pitLaneView(t) as TelemetryData, (e) => {
           if (e.event.startsWith("pitStall.")) events.push(e.event);
         });
 

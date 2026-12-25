@@ -25,6 +25,7 @@ import { describe, expect, it } from "vitest";
 
 import { createInitialState, type LastStopTireTemps, type TranslatorState } from "../state.js";
 import { TrackType } from "../track-type.js";
+import { diffPitApproach } from "./pit-approach.js";
 import { diffPitLane } from "./pit-lane.js";
 import { diffPitReadback } from "./pit-readback.js";
 import { updateStallVisit } from "./stall-visit.js";
@@ -586,9 +587,10 @@ function runChain(ticks: ReadonlyArray<TelemetryData>): {
       pending.push(e);
     };
 
-    diffPitLane(state, tick, TrackType.RoadCourse, now, emit);
+    diffPitLane(state, tick, emit);
+    const approachUnconfirmed = diffPitApproach(state.pitApproach, tick, TrackType.RoadCourse, null, true, now, emit);
     diffPitReadback(state, tick, now, emit, pending, false);
-    diffTireWear(state, tick, emit, pending, updateStallVisit(state.stallVisit, tick, pending));
+    diffTireWear(state, tick, emit, pending, updateStallVisit(state.stallVisit, tick, pending, approachUnconfirmed));
     diffTireTemps(state, tick);
 
     readings.push(state.lastStopTireTemps);

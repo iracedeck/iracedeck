@@ -23,8 +23,6 @@
 /** Every `TranslatorState` member pinned flat in `LEGACY_FLAT_MEMBERS`, sorted. Lines are only deleted. */
 export const FROZEN_FLAT_MEMBERS: readonly string[] = [
   "activeFlags",
-  "approachAlertFired",
-  "approachExitingSuppressed",
   "autoFuelBaseline",
   "autoFuelDebounce",
   "autoFuelSwitchHeld",
@@ -153,7 +151,6 @@ export const FROZEN_FLAT_MEMBERS: readonly string[] = [
   "lastTickInParadeLaps",
   "lastTickInPreStart",
   "lastTireChangeAt",
-  "lastTrackSurface",
   "lastTrackWetness",
   "lastYellowScope",
   "leaderWhiteFired",
@@ -186,7 +183,6 @@ export const FROZEN_FLAT_MEMBERS: readonly string[] = [
   "paceLapPaceCarIdx",
   "paceLapSourceCarIdx",
   "pitActionCooldownUntil",
-  "pitApproachCooldownUntil",
   "pitBoxEntrySeeded",
   "pitBoxMarksSpoken",
   "pitLaneInitialized",

@@ -89,11 +89,14 @@ export function isDrivingOnCircuit(telemetry: TelemetryData): boolean {
  * Advance the stall-visit latch by one tick and answer what this tick's visit
  * is. Call it ONCE per tick: the departure tick releases the latch, so a second
  * call on that tick would answer "not a drive-in".
+ *
+ * @param approachUnconfirmed - Whether the player is in the approach zone with no pit entry confirmed (`diffPitApproach`'s return, #1728): such a tick claims no place, so a clipped zone is no arrival
  */
 export function updateStallVisit(
   slice: StallVisitState,
   telemetry: TelemetryData,
   pending: ReadonlyArray<PendingEvent>,
+  approachUnconfirmed: boolean,
 ): StallVisit {
   const isOnTrack = telemetry.IsOnTrack ?? false;
   const inPitStall = isPlayerInPitStall(telemetry);
@@ -145,7 +148,7 @@ export function updateStallVisit(
     else if (place === "circuitFromStall") slice.arrival = "neverLeft";
 
     slice.place = "stall";
-  } else if (playerInPitLane(telemetry)) {
+  } else if (playerInPitLane(telemetry, approachUnconfirmed)) {
     if (place === "circuit" || place === "circuitFromStall") slice.arrival = "driven";
     else if (place === "awayFromCircuit") slice.arrival = "placed";
 
