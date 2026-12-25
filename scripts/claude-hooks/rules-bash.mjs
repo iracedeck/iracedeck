@@ -128,7 +128,7 @@ const GIT_PICKS_REMOTE = gitVerb(
 const GIT_SETS_REMOTE = gitVerb(
   String.raw`(?:remote\s+(?:-v\s+|--verbose\s+)?(?:add|set-url|rename)\b|config\b(?!\s+(?:--get|--list|-l\b|get\b|list\b|(?:--\w+\s+)*[\w.-]+\s*(?:$|[;&|\n)]))))`,
 );
-/** Configuration set for one git command that may move its push, or add to it. */
+/** Configuration set for one git command that may move its push, or add to it, or whose key expands. */
 const MOVES_PUSH = /^(?:remote|url|push|branch|include|includeif)\.|[$\x60]/;
 /** The branch of a spec pull request (`specs-and-plans.md`, #2011): `docs/<issue>-spec`, a topic after it allowed. */
 const SPEC_BRANCH = /^docs\/\d+-spec(?:-|$)/;
@@ -671,11 +671,12 @@ export const rules = [
           news: () => (unknown || !ONLY_LOOKS_AHEAD.test(ahead) ? undefined : ctx.masterNews(dir)),
         };
         const why = trunkPushReason(ownWords(read), push, more);
+        // Judged as its shell reads it, so an ask stands instead of the decoded hit's refusal.
+        if (decoded !== undefined) excuseDecodedHit(c, GIT_PUSH, occurrence);
         if (why)
           return {
             ask: `${mayUseKey(why) ? `This push may go over the deploy key: ${why}. GitHub lets that key` : `This push goes over the deploy key, and ${why}. GitHub lets that key`} past the rules on ${MAIN_BRANCH} and the release tags. The maintainer confirms. Unasked it takes \`git push ${TRUNK} ${MAIN_BRANCH}\` with specs and nothing else new, in a command of its own (#2011).`,
           };
-        if (decoded !== undefined) excuseDecodedHit(c, GIT_PUSH, occurrence);
       }
       return null;
     },

@@ -232,6 +232,10 @@ describe("pre-bash.mjs reads where a push goes and what is new on master", SPAWN
     expect(asked?.permissionDecision).toBe("ask");
     expect(asked?.permissionDecisionReason).toContain("scripts/x.mjs");
 
+    // From a subdirectory too, where `diff.relative` would leave the file out.
+    fx.git(repo, "config", "diff.relative", "true");
+    expect(fire("git -C docs push trunk master", { cwd: repo, env: fx.env })?.permissionDecision).toBe("ask");
+
     // GitHub has it once trunk/master does, whether or not origin/master was fetched since.
     fx.git(repo, "update-ref", "refs/remotes/trunk/master", "HEAD");
     expect(fire("git push trunk master", { cwd: repo, env: fx.env })).toBeNull();

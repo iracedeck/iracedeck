@@ -50,7 +50,7 @@ const memo = (fn) => {
 setHookDeadline(Date.now() + 50_000);
 const input = await readInput();
 const command = input.tool_input?.command;
-const MASTER_NEWS = ["log", "-m", "--format=", "--name-only", "--no-renames", "master"];
+const MASTER_NEWS = ["log", "-m", "--format=", "--name-only", "--no-renames", "--no-relative", "master"];
 
 if (typeof command === "string" && command.trim()) {
   const cwd = input.cwd ?? process.cwd();

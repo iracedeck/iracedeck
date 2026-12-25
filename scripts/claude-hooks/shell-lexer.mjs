@@ -7110,8 +7110,12 @@ export function gitGlobals(command, from) {
     } else if (name === "--git-dir") out.gitDir = value;
     else if (name === "--work-tree") out.workTree = value;
     // A key that expands may be core.worktree: on doubt it moves (CodeRabbit on PR #1628).
-    else if (name === "-c" || name === "--config-env")
-      out.config.push(mayNameWorktree(raw, true) ? "core.worktree" : value.split("=")[0].toLowerCase());
+    else if (name === "-c" || name === "--config-env") {
+      const key = value.split("=")[0].toLowerCase();
+      if (mayNameWorktree(raw, true)) out.config.push("core.worktree");
+      // The key as written too: one that expands may be any other as well (#2011).
+      if (key !== "core.worktree") out.config.push(key);
+    }
   }
   return out;
 }
