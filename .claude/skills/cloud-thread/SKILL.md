@@ -52,7 +52,7 @@ One issue per thread and branch. Merge `origin/master` in or rebase onto it firs
 
 The container is thrown away after a while. Push at every stop, not only at the end.
 
-**A spec** goes to `master` alone, through a spec pull request (`specs-and-plans.md`), never by a push to `master` and never beside code. Before the work starts, use the thread's own branch for it, merge it with `node scripts/merge-pr.mjs <pr> --admin`, then restart the branch from `origin/master`. Once the branch holds code, an amendment or another issue's spec needs a second branch from `origin/master`; a thread told to push only its own branch asks Niklas first.
+**A spec** goes to `master` alone, through a spec pull request (`specs-and-plans.md`), never by a push to `master` and never beside code. Before the work starts, use the thread's own branch for it, merge it with `node scripts/merge-pr.mjs <pr> --admin`, then `git fetch origin master` and restart the branch from `origin/master`. Once the branch holds code, an amendment or another issue's spec needs a second branch from a freshly fetched `origin/master`; a thread told to push only its own branch asks Niklas first.
 
 ## 4. The pull request
 

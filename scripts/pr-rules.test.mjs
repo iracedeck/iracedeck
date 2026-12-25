@@ -65,8 +65,12 @@ describe("prProblems", () => {
       expect(judge("docs(specs): how we fix #1 (#1)", [SPEC])).toEqual(problem);
     });
 
-    it("refuses the docs(specs) title on a PR without a spec", () =>
-      expect(judge(TITLE, [".claude/rules/specs-and-plans.md"])).toEqual([expect.stringMatching(/changes no spec/)]));
+    it("refuses the docs(specs) text in the title of a PR without a spec, which CodeRabbit would skip", () => {
+      for (const title of [TITLE, "fix(hooks): handle docs(specs): titles (#1)"])
+        expect(judge(title, [".claude/rules/specs-and-plans.md"]), title).toEqual([
+          expect.stringMatching(/changes no spec/),
+        ]);
+    });
 
     it("leaves a mention, and any other PR's keyword, alone", () => {
       expect(judge(TITLE, [SPEC], { body: "Related to #1. This fixes nothing yet." })).toEqual([]);
