@@ -330,7 +330,7 @@ function resolveCoverage(
 
   const isRaceSession = fuel.session === "race";
 
-  if (resolveFuelFinalLapStarted(isRaceSession, state.playerFinalLapStarted, telemetry)) return "final-lap";
+  if (resolveFuelFinalLapStarted(isRaceSession, state.flags.playerFinalLapStarted, telemetry)) return "final-lap";
 
   if (isRaceSession) {
     return resolveFuelRaceCoverage(telemetry, fuel.stats, estimate.lapFractionRemaining, fuel.getLeaderFinish);

@@ -12,7 +12,7 @@
 import { Flags, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { describe, expect, it, vi } from "vitest";
 
-import { createInitialState } from "../state.js";
+import { createFlagsState, createInitialState, type FlagsState, resetFlagsForReplay } from "../state.js";
 import {
   diffFlags,
   FLAG_CROSS_GRACE_MS,
@@ -20,6 +20,7 @@ import {
   WHITE_LAST_LAP_MIN_GAP_MS,
   YELLOW_CLEARED_HOLD_MS,
 } from "./flags.js";
+import { createLeaderWhiteRearm } from "./leader-white.js";
 import type { PendingEvent } from "./types.js";
 
 const T0 = 1_000_000;
@@ -40,8 +41,8 @@ function collect(): { events: PendingEvent[]; emit: (e: PendingEvent) => void } 
 
 describe("diffFlags — debris", () => {
   it("emits flag.debris.raised on the off→on transition", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true; // skip seed gate
+    const state = createFlagsState();
+    state.initialized = true; // skip seed gate
 
     const { events, emit } = collect();
     diffFlags(state, tick(Flags.Debris), T0, emit);
@@ -50,8 +51,8 @@ describe("diffFlags — debris", () => {
   });
 
   it("does not re-emit while the bit stays on", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.Debris), T0, () => {});
 
     const { events, emit } = collect();
@@ -63,8 +64,8 @@ describe("diffFlags — debris", () => {
 
 describe("diffFlags — meatball (Flags.Repair)", () => {
   it("emits flag.meatball.raised on the off→on transition", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
 
     const { events, emit } = collect();
     diffFlags(state, tick(Flags.Repair), T0, emit);
@@ -73,8 +74,8 @@ describe("diffFlags — meatball (Flags.Repair)", () => {
   });
 
   it("does not fire when only unrelated bits change", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
 
     const { events, emit } = collect();
     diffFlags(state, tick(Flags.Green), T0, emit);
@@ -85,18 +86,18 @@ describe("diffFlags — meatball (Flags.Repair)", () => {
 
 describe("diffFlags — first-tick seeding", () => {
   it("does not fire any event on the first tick, even when bits are set", () => {
-    const state = createInitialState();
-    expect(state.flagStateInitialized).toBe(false);
+    const state = createFlagsState();
+    expect(state.initialized).toBe(false);
 
     const { events, emit } = collect();
     diffFlags(state, tick(Flags.Debris | Flags.Repair | Flags.Green), T0, emit);
 
     expect(events).toEqual([]);
-    expect(state.flagStateInitialized).toBe(true);
+    expect(state.initialized).toBe(true);
   });
 
   it("seeds with the bits already on, then a follow-up off→on is suppressed (still on)", () => {
-    const state = createInitialState();
+    const state = createFlagsState();
     diffFlags(state, tick(Flags.Debris), T0, () => {}); // seed
 
     const { events, emit } = collect();
@@ -119,8 +120,8 @@ describe("diffFlags — new rising-edge bits (issue #480)", () => {
 
   for (const [, bit, event] of cases) {
     it(`emits ${event} on the off→on transition`, () => {
-      const state = createInitialState();
-      state.flagStateInitialized = true;
+      const state = createFlagsState();
+      state.initialized = true;
 
       const { events, emit } = collect();
       diffFlags(state, tick(bit), T0, emit);
@@ -129,8 +130,8 @@ describe("diffFlags — new rising-edge bits (issue #480)", () => {
     });
 
     it(`does not re-emit ${event} while the bit stays on`, () => {
-      const state = createInitialState();
-      state.flagStateInitialized = true;
+      const state = createFlagsState();
+      state.initialized = true;
       diffFlags(state, tick(bit), T0, () => {}); // seed-on
 
       const { events, emit } = collect();
@@ -140,21 +141,21 @@ describe("diffFlags — new rising-edge bits (issue #480)", () => {
     });
 
     it(`does not fire ${event} on the first tick even when the bit is set`, () => {
-      const state = createInitialState();
+      const state = createFlagsState();
 
       const { events, emit } = collect();
       diffFlags(state, tick(bit), T0, emit);
 
       expect(events).toEqual([]);
-      expect(state.flagStateInitialized).toBe(true);
+      expect(state.initialized).toBe(true);
     });
   }
 });
 
 describe("diffFlags — disqualify split (issue #480)", () => {
   it("emits flag.disqualify.raised and NOT flag.black.raised when only Disqualify is set", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
 
     const { events, emit } = collect();
     diffFlags(state, tick(Flags.Disqualify), T0, emit);
@@ -164,8 +165,8 @@ describe("diffFlags — disqualify split (issue #480)", () => {
   });
 
   it("still emits flag.black.raised when the Black bit is set", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
 
     const { events, emit } = collect();
     diffFlags(state, tick(Flags.Black), T0, emit);
@@ -174,8 +175,8 @@ describe("diffFlags — disqualify split (issue #480)", () => {
   });
 
   it("emits only flag.disqualify.raised (not black) when Black AND Disqualify are both set", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
 
     const { events, emit } = collect();
     diffFlags(state, tick(Flags.Black | Flags.Disqualify), T0, emit);
@@ -186,8 +187,8 @@ describe("diffFlags — disqualify split (issue #480)", () => {
 
 describe("diffFlags — green suppression at race start (issue #480)", () => {
   it("suppresses flag.green.raised when StartGo is set", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
 
     const { events, emit } = collect();
     diffFlags(state, tick(Flags.Green | Flags.StartGo), T0, emit);
@@ -196,8 +197,8 @@ describe("diffFlags — green suppression at race start (issue #480)", () => {
   });
 
   it("suppresses flag.green.raised when StartSet is set (green leading StartGo by a tick)", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
 
     const { events, emit } = collect();
     diffFlags(state, tick(Flags.Green | Flags.StartSet), T0, emit);
@@ -206,8 +207,8 @@ describe("diffFlags — green suppression at race start (issue #480)", () => {
   });
 
   it("fires flag.green.raised when Green rises with neither StartGo nor StartSet set", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
 
     const { events, emit } = collect();
     diffFlags(state, tick(Flags.Green), T0, emit);
@@ -218,8 +219,8 @@ describe("diffFlags — green suppression at race start (issue #480)", () => {
 
 describe("diffFlags — yellow rework (issue #480)", () => {
   it("static local yellow emits flag.yellow.raised {local}", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
 
     const { events, emit } = collect();
     diffFlags(state, tick(Flags.Yellow), T0, emit);
@@ -228,8 +229,8 @@ describe("diffFlags — yellow rework (issue #480)", () => {
   });
 
   it("static full caution emits flag.yellow.raised {full}", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
 
     const { events, emit } = collect();
     diffFlags(state, tick(Flags.Caution), T0, emit);
@@ -238,8 +239,8 @@ describe("diffFlags — yellow rework (issue #480)", () => {
   });
 
   it("YellowWaving emits flag.yellow-waving.raised and NOT a static yellow{local}", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
 
     const { events, emit } = collect();
     diffFlags(state, tick(Flags.YellowWaving), T0, emit);
@@ -249,8 +250,8 @@ describe("diffFlags — yellow rework (issue #480)", () => {
   });
 
   it("CautionWaving emits flag.caution-waving.raised and NOT a static yellow{full}", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
 
     const { events, emit } = collect();
     diffFlags(state, tick(Flags.CautionWaving), T0, emit);
@@ -260,8 +261,8 @@ describe("diffFlags — yellow rework (issue #480)", () => {
   });
 
   it("static→waving escalation fires the waving line and does NOT fire yellow.cleared", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.Yellow), T0, () => {}); // static local established
 
     const { events, emit } = collect();
@@ -279,8 +280,8 @@ describe("diffFlags — yellow rework (issue #480)", () => {
 
 describe("diffFlags — yellow.cleared hold window (issue #671)", () => {
   it("does NOT emit cleared on the drop tick itself", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.YellowWaving), T0, () => {}); // caution up
 
     const { events, emit } = collect();
@@ -290,8 +291,8 @@ describe("diffFlags — yellow.cleared hold window (issue #671)", () => {
   });
 
   it("emits cleared exactly once when the all-clear has held for YELLOW_CLEARED_HOLD_MS (boundary, >=)", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.YellowWaving), T0, () => {}); // caution up
     diffFlags(state, tick(0), T0 + 100, () => {}); // drop edge — hold starts
 
@@ -312,8 +313,8 @@ describe("diffFlags — yellow.cleared hold window (issue #671)", () => {
   });
 
   it("a yellow-ish re-raise within the hold cancels the pending clear (and still fires raised)", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.YellowWaving), T0, () => {}); // caution up
     diffFlags(state, tick(0), T0 + 100, () => {}); // drop edge — hold starts
 
@@ -337,8 +338,8 @@ describe("diffFlags — yellow.cleared hold window (issue #671)", () => {
   });
 
   it("waving-only sequence: YellowWaving → 0 → hold elapses → cleared (issue #671 regression)", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.YellowWaving), T0, () => {}); // waving up, no static bit
     diffFlags(state, tick(0), T0 + 100, () => {}); // zone passed — bit drops
 
@@ -349,8 +350,8 @@ describe("diffFlags — yellow.cleared hold window (issue #671)", () => {
   });
 
   it("first-tick seeding with yellow bits set does not schedule a phantom clear", () => {
-    const state = createInitialState();
-    expect(state.flagStateInitialized).toBe(false);
+    const state = createFlagsState();
+    expect(state.initialized).toBe(false);
 
     diffFlags(state, tick(Flags.YellowWaving), T0, () => {}); // seed
     expect(state.yellowClearPendingSince).toBeNull();
@@ -359,7 +360,7 @@ describe("diffFlags — yellow.cleared hold window (issue #671)", () => {
     diffFlags(state, tick(0), T0 + 100, () => {});
 
     // First-tick seeding WITHOUT yellow bits never pends either.
-    const fresh = createInitialState();
+    const fresh = createFlagsState();
     diffFlags(fresh, tick(0), T0, () => {}); // seed all-clear
     expect(fresh.yellowClearPendingSince).toBeNull();
 
@@ -406,7 +407,7 @@ describe("diffFlags — a full-course episode ends with no cleared line (issue #
 
     for (let t = ms(CAPTURE[0][0]); t <= ms(END_S); t += 100) tickTimes.add(t);
 
-    const state = createInitialState(); // NOT pre-seeded: the first capture row seeds it, as a real connect does
+    const state = createFlagsState(); // NOT pre-seeded: the first capture row seeds it, as a real connect does
     const fired: Array<{ at: number; event: string; data: unknown }> = [];
 
     for (const t of [...tickTimes].sort((a, b) => a - b)) {
@@ -430,8 +431,8 @@ describe("diffFlags — a full-course episode ends with no cleared line (issue #
   });
 
   it("a static full-course caution never announces cleared, even well past the hold window", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.Caution), T0, () => {}); // full-course caution out
     diffFlags(state, tick(0), T0 + 100, () => {}); // bits drop — hold starts
 
@@ -446,8 +447,8 @@ describe("diffFlags — a full-course episode ends with no cleared line (issue #
   });
 
   it("a waving full-course caution never announces cleared either", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.CautionWaving), T0, () => {});
     diffFlags(state, tick(0), T0 + 100, () => {});
 
@@ -461,8 +462,8 @@ describe("diffFlags — a full-course episode ends with no cleared line (issue #
   });
 
   it("an episode that starts local and is JOINED by a caution bit is full-course from then on", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.Yellow), T0, () => {}); // local yellow first…
     diffFlags(state, tick(Flags.Yellow | Flags.Caution), T0 + 1000, () => {}); // …the incident goes full-course
     diffFlags(state, tick(0), T0 + 2000, () => {}); // bits drop — hold starts
@@ -473,8 +474,8 @@ describe("diffFlags — a full-course episode ends with no cleared line (issue #
   });
 
   it("a LOCAL-only static yellow still announces cleared at the hold boundary (issue #671 guard)", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.Yellow), T0, () => {});
     diffFlags(state, tick(0), T0 + 100, () => {});
 
@@ -484,8 +485,8 @@ describe("diffFlags — a full-course episode ends with no cleared line (issue #
   });
 
   it("a LOCAL-only WAVING yellow still announces cleared at the hold boundary (issue #671 guard)", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.YellowWaving), T0, () => {});
     diffFlags(state, tick(0), T0 + 100, () => {});
 
@@ -499,8 +500,8 @@ describe("diffFlags — a full-course episode ends with no cleared line (issue #
     // yellow block, so a cancel written straight into the state from the
     // switch is undone by the block's own `lastAnyYellow` re-arm. This is
     // the case that proves the cancel survives that ordering.
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.Yellow), T0, () => {}); // LOCAL-only episode
 
     const edge = collect();
@@ -516,8 +517,8 @@ describe("diffFlags — a full-course episode ends with no cleared line (issue #
   });
 
   it("a green a second after the drop, inside the hold window, cancels the pending clear", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.Yellow), T0, () => {}); // LOCAL-only episode
     diffFlags(state, tick(0), T0 + 100, () => {}); // drop edge — hold armed
 
@@ -532,8 +533,8 @@ describe("diffFlags — a full-course episode ends with no cleared line (issue #
   });
 
   it("a green arriving with the start bits set cancels the pending clear too — the field is green either way", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.Yellow), T0, () => {}); // local yellow during the formation
 
     const go = collect();
@@ -547,8 +548,8 @@ describe("diffFlags — a full-course episode ends with no cleared line (issue #
   });
 
   it("the marker is scoped to its own episode — a NEW local yellow after the caution's green still clears", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.Caution), T0, () => {}); // full-course caution
     diffFlags(state, tick(0), T0 + 30_000, () => {}); // bits drop
 
@@ -572,8 +573,8 @@ describe("diffFlags — a full-course episode ends with no cleared line (issue #
     // without one (the session ends, a red flag intervenes). The marker has
     // to end with the pending clear it just suppressed, or the next local
     // yellow inherits it and goes silent too.
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.Caution), T0, () => {});
     diffFlags(state, tick(0), T0 + 100, () => {}); // bits drop — hold starts
 
@@ -592,8 +593,8 @@ describe("diffFlags — a full-course episode ends with no cleared line (issue #
   });
 
   it("first-tick seeding mid-caution knows the episode is full-course — no phantom cleared when it ends", () => {
-    const state = createInitialState();
-    expect(state.flagStateInitialized).toBe(false);
+    const state = createFlagsState();
+    expect(state.initialized).toBe(false);
 
     const seed = collect();
     diffFlags(state, tick(Flags.CautionWaving), T0, seed.emit); // connect mid-caution
@@ -607,27 +608,35 @@ describe("diffFlags — a full-course episode ends with no cleared line (issue #
     expect(events.filter(cleared)).toHaveLength(0);
   });
 
+  /** The green tick, told whether `diffCaution`'s phase was live on the tick before it. */
+  function greenAfterCaution(
+    state: FlagsState,
+    bits: number,
+    emit: (event: PendingEvent) => void,
+    cautionOut: boolean,
+  ): void {
+    diffFlags(state, tick(bits), T0 + 30_000, emit, false, false, false, undefined, undefined, cautionOut);
+  }
+
   it("stands down for the restart — a green that ends a caution EPISODE raises no green line, start bit or not", () => {
     // `diffCaution` runs after this diff and emits `caution.restarted` on this
     // same rising edge whenever the phase it finds is live, so the phase read
     // here is that decision read a moment early. A green line here too would
     // be the double-talk: the CRITICAL restart line cutting it mid-word.
-    const noStartBit = createInitialState();
-    noStartBit.flagStateInitialized = true;
+    const noStartBit = createFlagsState();
+    noStartBit.initialized = true;
     diffFlags(noStartBit, tick(Flags.Caution), T0, () => {});
-    noStartBit.cautionPhase = "caught"; // what `diffCaution` holds on the tick before the green
 
     const restart = collect();
-    diffFlags(noStartBit, tick(Flags.Green), T0 + 30_000, restart.emit);
+    greenAfterCaution(noStartBit, Flags.Green, restart.emit, true);
     expect(restart.events.filter(green)).toHaveLength(0);
 
-    const withStartBit = createInitialState();
-    withStartBit.flagStateInitialized = true;
+    const withStartBit = createFlagsState();
+    withStartBit.initialized = true;
     diffFlags(withStartBit, tick(Flags.Caution), T0, () => {});
-    withStartBit.cautionPhase = "one-to-go";
 
     const start = collect();
-    diffFlags(withStartBit, tick(Flags.Green | Flags.StartSet), T0 + 30_000, start.emit);
+    greenAfterCaution(withStartBit, Flags.Green | Flags.StartSet, start.emit, true);
     expect(start.events.filter(green)).toHaveLength(0);
   });
 
@@ -635,13 +644,12 @@ describe("diffFlags — a full-course episode ends with no cleared line (issue #
     // The positive control: the same bits, the caution already expired from
     // the phase machine (it ends the episode the moment neither caution bit
     // is set), and the green is the green line's to announce.
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.Caution), T0, () => {});
-    expect(state.cautionPhase).toBe("none");
 
     const { events, emit } = collect();
-    diffFlags(state, tick(Flags.Green), T0 + 30_000, emit);
+    greenAfterCaution(state, Flags.Green, emit, false);
     expect(events.filter(green)).toHaveLength(1);
   });
 
@@ -652,8 +660,8 @@ describe("diffFlags — a full-course episode ends with no cleared line (issue #
     // yellow raised inside the hold window after that drop is a NEW episode,
     // and its all-clear is the only word the driver gets that the sector is
     // clear — a marker carried over from the caution silenced it.
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.Caution), T0, () => {}); // full-course caution
     diffFlags(state, tick(Flags.Caution | Flags.Green), T0 + 30_000, () => {}); // green rises UNDER the caution
 
@@ -674,8 +682,8 @@ describe("diffFlags — a full-course episode ends with no cleared line (issue #
     // The companion guard: ending the episode at the drop must CANCEL the
     // all-clear, not merely lift the suppression — a cleared line after a
     // caution that ended under green is the very thing #1127 removed.
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.Caution), T0, () => {});
     diffFlags(state, tick(Flags.Caution | Flags.Green), T0 + 30_000, () => {});
     diffFlags(state, tick(Flags.Green), T0 + 31_000, () => {}); // the drop
@@ -696,8 +704,8 @@ describe("diffFlags — the pickup is not a fresh full-course yellow (issue #112
     // as a raise put "Full course yellow, pace car will be deployed" on the
     // radio a minute and a half late, with the pace car already leading the
     // field. `caution.fieldCaught` owns the moment now.
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.CautionWaving), T0, () => {}); // thrown, waving
 
     const { events, emit } = collect();
@@ -712,8 +720,8 @@ describe("diffFlags — the pickup is not a fresh full-course yellow (issue #112
     // `activeFlags` leaves no rising edge for the later ticks to re-raise. It
     // is here to catch a future change that re-adds one (a scope flip, a set
     // that is rebuilt rather than carried), which would stutter the line.
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.CautionWaving), T0, () => {});
     diffFlags(state, tick(Flags.Caution), T0 + 90_000, () => {}); // the pickup
 
@@ -729,8 +737,8 @@ describe("diffFlags — the pickup is not a fresh full-course yellow (issue #112
     // Not every discipline waves first, and iRacing can throw the static bit
     // on its own. The driver has had no word of that caution at all, so the
     // line the pickup no longer speaks is exactly the line this case needs.
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
 
     const { events, emit } = collect();
     diffFlags(state, tick(Flags.Caution), T0, emit);
@@ -739,8 +747,8 @@ describe("diffFlags — the pickup is not a fresh full-course yellow (issue #112
   });
 
   it("the suppression is scoped to its own episode — a later caution thrown static raises again", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.CautionWaving), T0, () => {});
     diffFlags(state, tick(Flags.Caution), T0 + 90_000, () => {}); // suppressed pickup
     diffFlags(state, tick(Flags.Green), T0 + 250_000, () => {}); // the restart ends the episode
@@ -754,8 +762,8 @@ describe("diffFlags — the pickup is not a fresh full-course yellow (issue #112
   it("leaves the LOCAL path alone — a waving local yellow settling to static still raises {local}", () => {
     // The gate is on the full-course path only. A local yellow has no pace car
     // and no pickup: its static bit is the flag the driver is being shown.
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.YellowWaving), T0, () => {});
 
     const { events, emit } = collect();
@@ -770,7 +778,7 @@ describe("diffFlags — the pickup is not a fresh full-course yellow (issue #112
     // into `activeFlags` either way and there is no rising edge left to
     // suppress. What it defends is the seed's own shape — that `diffFlags` is
     // silent on its first tick and leaves no pending raise behind it.
-    const state = createInitialState(); // NOT pre-seeded: the first tick seeds, as a real connect does
+    const state = createFlagsState(); // NOT pre-seeded: the first tick seeds, as a real connect does
 
     const seed = collect();
     diffFlags(state, tick(Flags.Caution), T0, seed.emit);
@@ -787,8 +795,8 @@ describe("diffFlags — checkered deferral (issue #771)", () => {
   const checkered = (e: PendingEvent) => e.event === "flag.checkered.raised";
 
   it("emits immediately when the player is not in the car", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
 
     const { events, emit } = collect();
     diffFlags(state, tick(Flags.Checkered), T0, emit); // no IsOnTrack in the fixture
@@ -798,8 +806,8 @@ describe("diffFlags — checkered deferral (issue #771)", () => {
   });
 
   it("emits immediately when crossings can't be tracked (no LapCompleted)", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
 
     const { events, emit } = collect();
     diffFlags(state, liveTick(Flags.Checkered), T0, emit);
@@ -809,8 +817,8 @@ describe("diffFlags — checkered deferral (issue #771)", () => {
   });
 
   it("defers while on track mid-lap, then emits exactly once at the next S/F crossing", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 5 }), T0, () => {}); // baseline
 
     const raise = collect();
@@ -829,7 +837,7 @@ describe("diffFlags — checkered deferral (issue #771)", () => {
     expect(cross.events.filter(checkered)).toHaveLength(1);
     expect(state.checkeredPendingCross).toBe(false);
     // Not a race: no race finish is recorded (issue #1278).
-    expect(state.flagCheckeredTakenLap).toBeNull();
+    expect(state.checkeredTakenLap).toBeNull();
 
     // No re-fire afterwards.
     const after = collect();
@@ -838,8 +846,8 @@ describe("diffFlags — checkered deferral (issue #771)", () => {
   });
 
   it("practice: emits immediately at the raise even while on track mid-lap", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 5 }), T0, () => {}, false, false, true);
 
     const { events, emit } = collect();
@@ -850,8 +858,8 @@ describe("diffFlags — checkered deferral (issue #771)", () => {
   });
 
   it("winner: a crossing on the raise tick while leading a race emits immediately", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 5 }), T0, () => {}, true, true); // baseline
 
     const { events, emit } = collect();
@@ -860,12 +868,12 @@ describe("diffFlags — checkered deferral (issue #771)", () => {
     expect(events.filter(checkered)).toHaveLength(1);
     expect(state.checkeredPendingCross).toBe(false);
     // The finish is recorded for the lap diff (issue #1278).
-    expect(state.flagCheckeredTakenLap).toBe(6);
+    expect(state.checkeredTakenLap).toBe(6);
   });
 
   it("mid-pack: a crossing on the raise tick without the lead defers — that car is scored for one more lap", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 5 }), T0, () => {}, true, false);
 
     const { events, emit } = collect();
@@ -873,16 +881,16 @@ describe("diffFlags — checkered deferral (issue #771)", () => {
 
     expect(events.filter(checkered)).toHaveLength(0);
     expect(state.checkeredPendingCross).toBe(true);
-    expect(state.flagCheckeredTakenLap).toBeNull();
+    expect(state.checkeredTakenLap).toBeNull();
 
     // Their finish is the next crossing, recorded for the lap diff (issue #1278).
     diffFlags(state, liveTick(Flags.Checkered, { LapCompleted: 7 }), T0 + 60_000, () => {}, true, false);
-    expect(state.flagCheckeredTakenLap).toBe(7);
+    expect(state.checkeredTakenLap).toBe(7);
   });
 
   it("winner grace: crossing just before the raise while leading a race emits immediately", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 5 }), T0, () => {}, true, true);
     diffFlags(state, liveTick(0, { LapCompleted: 6 }), T0 + 100, () => {}, true, true); // finish crossing
 
@@ -892,12 +900,12 @@ describe("diffFlags — checkered deferral (issue #771)", () => {
     expect(events.filter(checkered)).toHaveLength(1);
     expect(state.checkeredPendingCross).toBe(false);
     // The bit landed after the crossing, so the lap diff reads the finish from here (issue #1278).
-    expect(state.flagCheckeredTakenLap).toBe(6);
+    expect(state.checkeredTakenLap).toBe(6);
   });
 
   it("no winner grace when the player is not leading — defers to the next crossing", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 5 }), T0, () => {}, true, false);
     diffFlags(state, liveTick(0, { LapCompleted: 6 }), T0 + 100, () => {}, true, false); // crossed just before the leader finished
 
@@ -909,8 +917,8 @@ describe("diffFlags — checkered deferral (issue #771)", () => {
   });
 
   it("no winner grace outside a race — a provisional-pole crossing just before quali expiry defers", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 5 }), T0, () => {}, false, true);
     diffFlags(state, liveTick(0, { LapCompleted: 6 }), T0 + 100, () => {}, false, true); // crossing that starts a final earned lap
 
@@ -927,8 +935,8 @@ describe("diffFlags — checkered deferral (issue #771)", () => {
   });
 
   it("no winner grace once the window has expired, even for the race leader", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 5 }), T0, () => {}, true, true);
     diffFlags(state, liveTick(0, { LapCompleted: 6 }), T0 + 100, () => {}, true, true);
 
@@ -947,8 +955,8 @@ describe("diffFlags — checkered deferral (issue #771)", () => {
   });
 
   it("parked in the pits at a non-race raise emits immediately (no crossing is coming)", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 5, OnPitRoad: true, PlayerCarInPitStall: true }), T0, () => {});
 
     const { events, emit } = collect();
@@ -969,8 +977,8 @@ describe("diffFlags — checkered deferral (issue #771)", () => {
   const IN_BOX_WITHOUT_FLAG = { OnPitRoad: false, PlayerTrackSurface: TrkLoc.InPitStall };
 
   it("parked in the stall told by its surface at a non-race raise emits immediately (#1742)", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 5, ...IN_BOX_WITHOUT_FLAG }), T0, () => {});
 
     const { events, emit } = collect();
@@ -981,8 +989,8 @@ describe("diffFlags — checkered deferral (issue #771)", () => {
   });
 
   it("a pending non-race checkered resolves in the stall told by its surface (#1742)", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 5 }), T0, () => {});
     diffFlags(state, liveTick(Flags.Checkered, { LapCompleted: 5 }), T0 + 100, () => {}); // defer mid-lap
     expect(state.checkeredPendingCross).toBe(true);
@@ -995,8 +1003,8 @@ describe("diffFlags — checkered deferral (issue #771)", () => {
   });
 
   it("a pending non-race checkered resolves when the player drives into the pits", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 5 }), T0, () => {});
     diffFlags(state, liveTick(Flags.Checkered, { LapCompleted: 5 }), T0 + 100, () => {}); // defer mid-lap
     expect(state.checkeredPendingCross).toBe(true);
@@ -1009,8 +1017,8 @@ describe("diffFlags — checkered deferral (issue #771)", () => {
   });
 
   it("a race car on pit road at the raise still defers and resolves at its crossing", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 5, OnPitRoad: true }), T0, () => {}, true, false);
 
     const raise = collect();
@@ -1031,8 +1039,8 @@ describe("diffFlags — checkered deferral (issue #771)", () => {
   });
 
   it("emits when the player leaves the car while the crossing is still pending", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 5 }), T0, () => {});
     diffFlags(state, liveTick(Flags.Checkered, { LapCompleted: 5 }), T0 + 100, () => {}); // defer
     expect(state.checkeredPendingCross).toBe(true);
@@ -1056,8 +1064,8 @@ describe("diffFlags — checkered deferral (issue #771)", () => {
   });
 
   it("dies silently when the checkered bit drops while still pending", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 5 }), T0, () => {});
     diffFlags(state, liveTick(Flags.Checkered, { LapCompleted: 5 }), T0 + 100, () => {}); // defer
 
@@ -1073,7 +1081,7 @@ describe("diffFlags — checkered deferral (issue #771)", () => {
   });
 
   it("first-tick seeding with the checkered set neither fires nor pends", () => {
-    const state = createInitialState();
+    const state = createFlagsState();
 
     const { events, emit } = collect();
     diffFlags(state, liveTick(Flags.Checkered, { LapCompleted: 5 }), T0, emit);
@@ -1090,8 +1098,8 @@ describe("diffFlags — white two-stage (issue #772)", () => {
   const LEADER = true;
 
   it("the raise without a crossing emits only the heads-up", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 10 }), T0, () => {}, RACE, !LEADER);
 
     const { events, emit } = collect();
@@ -1102,8 +1110,8 @@ describe("diffFlags — white two-stage (issue #772)", () => {
   });
 
   it("the player's S/F crossing under the white emits the last-lap event exactly once", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 10 }), T0, () => {}, RACE, !LEADER);
     diffFlags(state, liveTick(Flags.White, { LapCompleted: 10 }), T0 + 100, () => {}, RACE, !LEADER); // heads-up
 
@@ -1119,8 +1127,8 @@ describe("diffFlags — white two-stage (issue #772)", () => {
   });
 
   it("quali/practice keep the single raise-time callout — no split, even on a same-tick crossing", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 10 }), T0, () => {}, false, LEADER);
 
     // In quali the white is shown exactly when the player starts their own
@@ -1137,8 +1145,8 @@ describe("diffFlags — white two-stage (issue #772)", () => {
   });
 
   it("leader case: a crossing on the raise tick emits ONLY the last-lap event", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 10 }), T0, () => {}, RACE, LEADER);
 
     const { events, emit } = collect();
@@ -1149,8 +1157,8 @@ describe("diffFlags — white two-stage (issue #772)", () => {
   });
 
   it("leader grace: crossed just before the raise while leading emits only the last-lap event", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 10 }), T0, () => {}, RACE, LEADER);
     diffFlags(state, liveTick(0, { LapCompleted: 11 }), T0 + 100, () => {}, RACE, LEADER); // the crossing that raises the flag
 
@@ -1162,8 +1170,8 @@ describe("diffFlags — white two-stage (issue #772)", () => {
   });
 
   it("close follower: a crossing inside WHITE_LAST_LAP_MIN_GAP_MS of the heads-up is skipped, not delayed", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 10 }), T0, () => {}, RACE, !LEADER);
     diffFlags(state, liveTick(Flags.White, { LapCompleted: 10 }), T0 + 100, () => {}, RACE, !LEADER); // heads-up
 
@@ -1187,8 +1195,8 @@ describe("diffFlags — white two-stage (issue #772)", () => {
   });
 
   it("mid-pack: crossed just before the raise while NOT leading gets the heads-up, then the last-lap at the next crossing", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 10 }), T0, () => {}, RACE, !LEADER);
     diffFlags(state, liveTick(0, { LapCompleted: 11 }), T0 + 100, () => {}, RACE, !LEADER);
 
@@ -1203,8 +1211,8 @@ describe("diffFlags — white two-stage (issue #772)", () => {
   });
 
   it("a crossing while the checkered is also up speaks the checkered, never the last lap", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 10 }), T0, () => {}, RACE, !LEADER);
     diffFlags(state, liveTick(Flags.White, { LapCompleted: 10 }), T0 + 100, () => {}, RACE, !LEADER); // heads-up
     // Leader finishes — checkered joins the still-set white for a tick.
@@ -1232,8 +1240,8 @@ describe("diffFlags — white two-stage (issue #772)", () => {
   });
 
   it("latches the sticky final-lap marker at the crossing and keeps it when the white drops (issue #880)", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 10 }), T0, () => {}, RACE, !LEADER);
     diffFlags(state, liveTick(Flags.White, { LapCompleted: 10 }), T0 + 100, () => {}, RACE, !LEADER); // heads-up
     diffFlags(state, liveTick(Flags.White, { LapCompleted: 11 }), T0 + 30_000, () => {}, RACE, !LEADER); // last-lap
@@ -1248,9 +1256,160 @@ describe("diffFlags — white two-stage (issue #772)", () => {
     expect(state.playerFinalLapStarted).toBe(true);
   });
 
+  // Car 0 leads at the white with 11 laps done; the player is car 1. Each case
+  // crosses inside the gap, so the last-lap line is always skipped.
+  it.each([
+    { who: "the leader", before: [10, 11], after: [10, 12], marked: true },
+    { who: "a close follower behind the leader", before: [11, 11], after: [12, 12], marked: true, leaderFirst: true },
+    { who: "a follower scored on the leader's own tick", before: [11, 11], after: [12, 12], marked: true },
+    { who: "a lapped car behind the leader", before: [11, 10], after: [12, 11], marked: true, leaderFirst: true },
+    { who: "a lapped car just ahead of the leader", before: [11, 10], after: [11, 11], marked: false },
+  ])(
+    "$who crossing inside the gap speaks nothing; final-lap marker: $marked (issue #1773)",
+    ({ before, after, marked, leaderFirst }) => {
+      const state = createFlagsState();
+      state.initialized = true;
+      const cross = collect();
+      // `playerIsLeader` stays false, as it reads on a failed session-info read.
+      const step = (at: number, flags: number, laps: readonly number[], emit: (e: PendingEvent) => void = () => {}) =>
+        diffFlags(state, liveTick(flags, { LapCompleted: laps[1], CarIdxLapCompleted: laps }), at, emit, RACE, !LEADER);
+
+      step(T0, 0, before);
+      step(T0 + 100, Flags.White, before); // heads-up
+
+      if (leaderFirst) step(T0 + 4000, Flags.White, [after[0]!, before[1]!], cross.emit);
+
+      expect(state.playerFinalLapStarted).toBe(false);
+
+      step(T0 + 100 + WHITE_LAST_LAP_MIN_GAP_MS - 1, Flags.White, after, cross.emit);
+
+      expect(cross.events).toEqual([]);
+      expect(state.playerFinalLapStarted).toBe(marked);
+
+      // The lapped car's own final lap starts at its next crossing.
+      step(T0 + 95_000, Flags.White, [12, after[1]! + 1]);
+      expect(state.playerFinalLapStarted).toBe(true);
+    },
+  );
+
+  // Car 0 leads, the player is car 1; a car out of the world reads -1.
+  it.each([
+    {
+      who: "a leader missing as the white rises has not started the final lap by coming back",
+      ticks: [
+        [0, [20, 18]],
+        [Flags.White, [-1, 18]],
+        [Flags.White, [20, 18]],
+        [Flags.White, [20, 19]],
+      ],
+      marked: false,
+    },
+    {
+      who: "a leader missing at the player's crossing still counts as on the final lap",
+      ticks: [
+        [0, [20, 18]],
+        [Flags.White, [20, 18]],
+        [Flags.White, [21, 18]],
+        [Flags.White, [-1, 19]],
+      ],
+      marked: true,
+    },
+    {
+      who: "a restart in the same session counts its laps afresh",
+      ticks: [
+        [0, [20, 20]],
+        [Flags.Green, [0, 0]],
+        [0, [5, 5]],
+        [Flags.White, [5, 5]],
+        [Flags.White, [6, 6]],
+      ],
+      marked: true,
+    },
+  ] as Array<{ who: string; ticks: Array<[number, number[]]>; marked: boolean }>)(
+    "$who (issue #1773)",
+    ({ ticks, marked }) => {
+      const state = createFlagsState();
+
+      ticks.forEach(([flags, laps], i) =>
+        diffFlags(
+          state,
+          liveTick(flags, { LapCompleted: laps[1], CarIdxLapCompleted: laps }),
+          T0 + i * 1000,
+          () => {},
+          RACE,
+          !LEADER,
+        ),
+      );
+
+      expect(state.playerFinalLapStarted).toBe(marked);
+    },
+  );
+
+  it("a replay glance keeps the leader's lap count, so their return after it is no final lap (issue #1773)", () => {
+    const step = (state: FlagsState, at: number, flags: number, laps: number[]): void =>
+      diffFlags(state, liveTick(flags, { LapCompleted: laps[1], CarIdxLapCompleted: laps }), at, () => {}, RACE);
+
+    const before = createFlagsState();
+    step(before, T0, 0, [20, 18]);
+
+    const after = resetFlagsForReplay(before);
+    step(after, T0 + 5000, 0, [-1, 18]);
+    step(after, T0 + 6000, Flags.White, [-1, 18]);
+    step(after, T0 + 8000, Flags.White, [20, 19]);
+
+    expect(after.playerFinalLapStarted).toBe(false);
+  });
+
+  it("a crossing at the gap boundary sets the marker and speaks the last-lap line (issue #1773)", () => {
+    const state = createFlagsState();
+    state.initialized = true;
+    diffFlags(state, liveTick(0, { LapCompleted: 10 }), T0, () => {}, RACE, !LEADER);
+    diffFlags(state, liveTick(Flags.White, { LapCompleted: 10 }), T0 + 100, () => {}, RACE, !LEADER);
+
+    const cross = collect();
+    diffFlags(
+      state,
+      liveTick(Flags.White, { LapCompleted: 11 }),
+      T0 + 100 + WHITE_LAST_LAP_MIN_GAP_MS,
+      cross.emit,
+      RACE,
+      !LEADER,
+    );
+
+    expect(cross.events.filter(lastLap)).toHaveLength(1);
+    expect(state.playerFinalLapStarted).toBe(true);
+  });
+
+  it("does not set the marker on a non-leader's crossing that lands on the raise tick, which predates the flag (issue #1773)", () => {
+    const state = createFlagsState();
+    state.initialized = true;
+    diffFlags(state, liveTick(0, { LapCompleted: 10 }), T0, () => {}, RACE, !LEADER);
+
+    const raise = collect();
+    diffFlags(state, liveTick(Flags.White, { LapCompleted: 11 }), T0 + 100, raise.emit, RACE, !LEADER);
+
+    expect(raise.events.filter(whiteRaised)).toHaveLength(1);
+    expect(state.playerFinalLapStarted).toBe(false);
+  });
+
+  it("sets no marker inside the gap when the chequered flag is also up, or outside a race (issue #1773)", () => {
+    for (const { flags, race } of [
+      { flags: Flags.White | Flags.Checkered, race: RACE },
+      { flags: Flags.White, race: !RACE },
+    ]) {
+      const state = createFlagsState();
+      state.initialized = true;
+      diffFlags(state, liveTick(0, { LapCompleted: 10 }), T0, () => {}, race, !LEADER);
+      diffFlags(state, liveTick(Flags.White, { LapCompleted: 10 }), T0 + 100, () => {}, race, !LEADER);
+      diffFlags(state, liveTick(flags, { LapCompleted: 11 }), T0 + 2100, () => {}, race, !LEADER);
+
+      expect(state.playerFinalLapStarted).toBe(false);
+    }
+  });
+
   it("latches the sticky final-lap marker on the leader-skip raise path too (issue #880)", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 10 }), T0, () => {}, RACE, LEADER);
     diffFlags(state, liveTick(Flags.White, { LapCompleted: 11 }), T0 + 100, () => {}, RACE, LEADER);
 
@@ -1258,8 +1417,8 @@ describe("diffFlags — white two-stage (issue #772)", () => {
   });
 
   it("a green flag re-arms the sticky final-lap marker — the race was extended or restarted (issue #880 review)", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 10 }), T0, () => {}, RACE, !LEADER);
     diffFlags(state, liveTick(Flags.White, { LapCompleted: 10 }), T0 + 100, () => {}, RACE, !LEADER);
     diffFlags(state, liveTick(Flags.White, { LapCompleted: 11 }), T0 + 30_000, () => {}, RACE, !LEADER);
@@ -1271,10 +1430,11 @@ describe("diffFlags — white two-stage (issue #772)", () => {
     // `fuelCallout` slice (issue #1405); here only whether it is called.
     const rearmFuelReassurance = vi.fn();
     // The leader's white-flag once-per-race latch + post-expiry-crossing
-    // observation (issue #936) are the same kind of sticky marker —
-    // simulate them having already latched this race.
-    state.leaderWhiteFired = true;
-    state.leaderWhitePostExpiryCrossed = true;
+    // observation (issue #936) are the same kind of sticky marker, re-armed
+    // through the closure `handleTick` builds over their own fields.
+    const translator = createInitialState();
+    translator.leaderWhiteFired = true;
+    translator.leaderWhitePostExpiryCrossed = true;
 
     // …but a NEW green means more racing is coming (overtime, restart) —
     // the fuel family must re-open, and the pre-extension "enough fuel"
@@ -1291,21 +1451,23 @@ describe("diffFlags — white two-stage (issue #772)", () => {
       !LEADER,
       false,
       rearmFuelReassurance,
+      createLeaderWhiteRearm(translator),
     );
     expect(state.playerFinalLapStarted).toBe(false);
     expect(rearmFuelReassurance).toHaveBeenCalledTimes(1);
-    expect(state.leaderWhiteFired).toBe(false);
-    expect(state.leaderWhitePostExpiryCrossed).toBe(false);
+    expect(translator.leaderWhiteFired).toBe(false);
+    expect(translator.leaderWhitePostExpiryCrossed).toBe(false);
   });
 
   it("a green flag re-arms the leader's white-flag latch even when the player never started their own final lap (issue #936 review, finding 2) — the reset lives OUTSIDE the playerFinalLapStarted guard", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     // Leader != player: playerFinalLapStarted was never set (the player's
     // own two-stage white never fired), but the leader's white-flag latch
     // fired independently via diffLeaderWhite.
-    state.leaderWhiteFired = true;
-    state.leaderWhitePostExpiryCrossed = true;
+    const translator = createInitialState();
+    translator.leaderWhiteFired = true;
+    translator.leaderWhitePostExpiryCrossed = true;
     expect(state.playerFinalLapStarted).toBe(false);
     const rearmFuelReassurance = vi.fn();
 
@@ -1318,18 +1480,19 @@ describe("diffFlags — white two-stage (issue #772)", () => {
       !LEADER,
       false,
       rearmFuelReassurance,
+      createLeaderWhiteRearm(translator),
     );
 
     expect(state.playerFinalLapStarted).toBe(false);
     // The fuel reassurance re-opens with the player's final lap only.
     expect(rearmFuelReassurance).not.toHaveBeenCalled();
-    expect(state.leaderWhiteFired).toBe(false);
-    expect(state.leaderWhitePostExpiryCrossed).toBe(false);
+    expect(translator.leaderWhiteFired).toBe(false);
+    expect(translator.leaderWhitePostExpiryCrossed).toBe(false);
   });
 
   it("the latch re-arms when the white drops — a fresh episode fires both stages again", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 10 }), T0, () => {}, RACE, !LEADER);
     diffFlags(state, liveTick(Flags.White, { LapCompleted: 10 }), T0 + 100, () => {}, RACE, !LEADER); // heads-up
     diffFlags(state, liveTick(Flags.White, { LapCompleted: 11 }), T0 + 30_000, () => {}, RACE, !LEADER); // last-lap
@@ -1345,8 +1508,8 @@ describe("diffFlags — white two-stage (issue #772)", () => {
   });
 
   it("a crossing without the white flag flying emits nothing", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, liveTick(0, { LapCompleted: 10 }), T0, () => {}, RACE, !LEADER);
 
     const { events, emit } = collect();
@@ -1356,7 +1519,7 @@ describe("diffFlags — white two-stage (issue #772)", () => {
   });
 
   it("connecting mid-white seeds silently, then the first crossing still speaks the last lap", () => {
-    const state = createInitialState();
+    const state = createFlagsState();
 
     const seed = collect();
     diffFlags(state, liveTick(Flags.White, { LapCompleted: 10 }), T0, seed.emit, RACE, !LEADER); // first tick — seed
@@ -1373,8 +1536,8 @@ describe("diffFlags — white two-stage (issue #772)", () => {
 
 describe("diffFlags — furled debounce + paired cleared (issue #669)", () => {
   it("a flicker shorter than the debounce fires neither raised nor cleared", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
 
     const { events, emit } = collect();
     diffFlags(state, tick(Flags.Furled), T0, emit); // rising edge — arms only
@@ -1385,8 +1548,8 @@ describe("diffFlags — furled debounce + paired cleared (issue #669)", () => {
   });
 
   it("emits flag.furled.raised exactly once when the bit has stayed set for FURLED_DEBOUNCE_MS (boundary, >=)", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.Furled), T0, () => {}); // rising edge — arms
 
     // Mid-window tick stays silent.
@@ -1406,8 +1569,8 @@ describe("diffFlags — furled debounce + paired cleared (issue #669)", () => {
   });
 
   it("emits flag.furled.cleared exactly once when an announced furled is withdrawn", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.Furled), T0, () => {}); // arm
     diffFlags(state, tick(Flags.Furled), T0 + FURLED_DEBOUNCE_MS, () => {}); // announce
 
@@ -1422,8 +1585,8 @@ describe("diffFlags — furled debounce + paired cleared (issue #669)", () => {
   });
 
   it("a clear during the debounce window drops the pending announce — the falling edge emits no cleared", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.Furled), T0, () => {}); // arm
 
     const { events, emit } = collect();
@@ -1439,8 +1602,8 @@ describe("diffFlags — furled debounce + paired cleared (issue #669)", () => {
   });
 
   it("announces again after cleared → re-raise with a fresh debounce window (fresh episode)", () => {
-    const state = createInitialState();
-    state.flagStateInitialized = true;
+    const state = createFlagsState();
+    state.initialized = true;
     diffFlags(state, tick(Flags.Furled), T0, () => {}); // arm
     diffFlags(state, tick(Flags.Furled), T0 + FURLED_DEBOUNCE_MS, () => {}); // announce
     diffFlags(state, tick(0), T0 + 5000, () => {}); // falling edge — cleared fires
@@ -1462,8 +1625,8 @@ describe("diffFlags — furled debounce + paired cleared (issue #669)", () => {
   });
 
   it("connecting mid-furled seeds silently — no raised after the debounce, no cleared on the later drop", () => {
-    const state = createInitialState();
-    expect(state.flagStateInitialized).toBe(false);
+    const state = createFlagsState();
+    expect(state.initialized).toBe(false);
 
     const { events, emit } = collect();
     diffFlags(state, tick(Flags.Furled), T0, emit); // first tick — seed without firing
@@ -1477,14 +1640,14 @@ describe("diffFlags — furled debounce + paired cleared (issue #669)", () => {
 
 describe("diffFlags — furled → black/DQ escalation suppresses the cleared (issue #846)", () => {
   /** Announce a furled warning so the escalation tick has something to pair against. */
-  function announceFurled(state: ReturnType<typeof createInitialState>): void {
-    state.flagStateInitialized = true;
+  function announceFurled(state: FlagsState): void {
+    state.initialized = true;
     diffFlags(state, tick(Flags.Furled), T0, () => {}); // arm
     diffFlags(state, tick(Flags.Furled), T0 + FURLED_DEBOUNCE_MS, () => {}); // announce
   }
 
   it("a same-tick Furled→Black swap emits flag.black.raised and NO flag.furled.cleared", () => {
-    const state = createInitialState();
+    const state = createFlagsState();
     announceFurled(state);
 
     // The captured escalation (issue #846): SessionFlags 0x100C0000 → 0x10050000 —
@@ -1505,7 +1668,7 @@ describe("diffFlags — furled → black/DQ escalation suppresses the cleared (i
   });
 
   it("a same-tick Furled→Disqualify swap emits flag.disqualify.raised and NO flag.furled.cleared", () => {
-    const state = createInitialState();
+    const state = createFlagsState();
     announceFurled(state);
 
     const { events, emit } = collect();
@@ -1516,7 +1679,7 @@ describe("diffFlags — furled → black/DQ escalation suppresses the cleared (i
   });
 
   it("furled dropping while a black flag is ALREADY up is also suppressed (penalty in force)", () => {
-    const state = createInitialState();
+    const state = createFlagsState();
     announceFurled(state);
     diffFlags(state, tick(Flags.Furled | Flags.Black), T0 + 5000, () => {}); // black raised, furled still up
 
@@ -1528,7 +1691,7 @@ describe("diffFlags — furled → black/DQ escalation suppresses the cleared (i
   });
 
   it("the black flag later clearing emits no stale furled-cleared", () => {
-    const state = createInitialState();
+    const state = createFlagsState();
     announceFurled(state);
     diffFlags(state, tick(Flags.Black), T0 + 5000, () => {}); // escalation — cleared suppressed
 
@@ -1539,7 +1702,7 @@ describe("diffFlags — furled → black/DQ escalation suppresses the cleared (i
   });
 
   it("a fresh furled episode after the escalation resolves still announces raised and cleared", () => {
-    const state = createInitialState();
+    const state = createFlagsState();
     announceFurled(state);
     diffFlags(state, tick(Flags.Black), T0 + 5000, () => {}); // escalation
     diffFlags(state, tick(0), T0 + 60_000, () => {}); // penalty served

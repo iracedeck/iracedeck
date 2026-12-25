@@ -1958,24 +1958,65 @@ describe("sim-events-iracing translator", () => {
       expect(isPlayerFinalLapStarted()).toBeNull();
     });
 
-    it("is null while the session cannot be read, and again after a disconnect", () => {
+    it("is null while no session type was ever read, and again after a disconnect", () => {
       const controller = start("Practice");
-      controller.__tick(telemetry({ SessionFlags: Flags.White }));
-      expect(isPlayerFinalLapStarted()).toBe(true);
-
       controller.__setSessionInfo(null);
+      controller.__tick(telemetry({ SessionFlags: Flags.White }));
       expect(isPlayerFinalLapStarted()).toBeNull();
 
       controller.__setSessionInfo({ SessionInfo: { Sessions: [{ SessionNum: 0, SessionType: "Practice" }] } });
+      controller.__tick(telemetry({ SessionFlags: Flags.White }));
+      expect(isPlayerFinalLapStarted()).toBe(true);
+
       controller.__tick(null, false);
+      expect(isPlayerFinalLapStarted()).toBeNull();
+
+      // The type read before the disconnect is not kept for the next connection.
+      controller.__setSessionInfo(null);
+      controller.__tick(telemetry({ SessionFlags: Flags.White }));
+      expect(isPlayerFinalLapStarted()).toBeNull();
+    });
+
+    it("keeps the session's last good type through a failed session-info read (issue #1773)", () => {
+      const controller = start("Practice");
+      controller.__tick(telemetry({ SessionState: SessionState.Racing }));
+
+      controller.__setSessionInfo(null);
+      expect(isPlayerFinalLapStarted()).toBe(false);
+
+      controller.__tick(telemetry({ SessionState: SessionState.Racing }));
+      controller.__tick(telemetry({ SessionState: SessionState.Racing, SessionFlags: Flags.White }));
+      expect(isPlayerFinalLapStarted()).toBe(true);
+    });
+
+    it("sets the race marker at a crossing during a failed session-info read, and answers true there (issue #1773)", () => {
+      const controller = start("Race");
+      const racing = { SessionState: SessionState.Racing, LapCompleted: 10 };
+      controller.__tick(telemetry(racing));
+
+      controller.__setSessionInfo(null);
+      controller.__tick(telemetry({ ...racing, SessionFlags: Flags.White }));
+      expect(isPlayerFinalLapStarted()).toBe(false);
+
+      controller.__tick(telemetry({ ...racing, SessionFlags: Flags.White, LapCompleted: 11 }));
+      expect(liveState().flags.playerFinalLapStarted).toBe(true);
+      expect(isPlayerFinalLapStarted()).toBe(true);
+    });
+
+    it("forgets the kept type on a session change (issue #1773)", () => {
+      const controller = start("Practice");
+      controller.__tick(telemetry({ SessionNum: 0, SessionFlags: Flags.White }));
+      expect(isPlayerFinalLapStarted()).toBe(true);
+
+      controller.__setSessionInfo(null);
+      controller.__tick(telemetry({ SessionNum: 1, SessionFlags: Flags.White }));
       expect(isPlayerFinalLapStarted()).toBeNull();
     });
 
     it.each([SessionState.Checkered, SessionState.CoolDown])(
-      "is true while the session cannot be read once its chequered flag is out (state %s)",
+      "is true with no session type ever read once the chequered flag is out (state %s)",
       (sessionState) => {
         const controller = start("Race");
-        controller.__tick(telemetry({ SessionState: SessionState.Racing }));
         controller.__setSessionInfo(null);
         controller.__tick(telemetry({ SessionState: SessionState.Racing }));
         expect(isPlayerFinalLapStarted()).toBeNull();
@@ -2002,7 +2043,7 @@ describe("sim-events-iracing translator", () => {
       expect(isPlayerFinalLapStarted()).toBe(false);
 
       // The marker `diffFlags` latches at the player's crossing under the white.
-      liveState().playerFinalLapStarted = true;
+      liveState().flags.playerFinalLapStarted = true;
       expect(isPlayerFinalLapStarted()).toBe(true);
     });
 
@@ -2012,7 +2053,7 @@ describe("sim-events-iracing translator", () => {
         const controller = start(sessionType);
 
         controller.__tick(telemetry({ SessionState: SessionState.Racing }));
-        liveState().playerFinalLapStarted = true;
+        liveState().flags.playerFinalLapStarted = true;
         expect(isPlayerFinalLapStarted()).toBe(false);
 
         controller.__tick(telemetry({ SessionFlags: Flags.White, SessionState: SessionState.Racing }));
@@ -4235,8 +4276,8 @@ describe("sim-events-iracing translator", () => {
       // A caution replacing the white mid-final-lap re-arms the two-stage
       // latch but keeps the sticky marker (issue #880 limitation 3): silent.
       const handler = sampleLowFuel((state) => {
-        state.playerFinalLapStarted = true;
-        state.whiteLastLapFired = false;
+        state.flags.playerFinalLapStarted = true;
+        state.flags.whiteLastLapFired = false;
       });
 
       expect(handler).not.toHaveBeenCalled();
@@ -4299,7 +4340,7 @@ describe("sim-events-iracing translator", () => {
       it("does not read the sticky race marker outside a race", () => {
         const handler = sampleLowFuel(
           (state) => {
-            state.playerFinalLapStarted = true;
+            state.flags.playerFinalLapStarted = true;
           },
           { sessionType: "Practice" },
         );
@@ -4324,7 +4365,7 @@ describe("sim-events-iracing translator", () => {
       // spoken reassurance as the race would have.
       controller.__tick(telemetry({ Lap: 4, LapDistPct: 0.1, SessionTime: 100 }));
       const state = liveState();
-      state.playerFinalLapStarted = true;
+      state.flags.playerFinalLapStarted = true;
       state.fuelCallout.raceCoveredAnnounced = true;
 
       // A tick with no flag change leaves both alone…
@@ -4333,7 +4374,7 @@ describe("sim-events-iracing translator", () => {
 
       // …and a green rising edge, off the mid-lap sample, re-opens both.
       controller.__tick(telemetry({ Lap: 4, LapDistPct: 0.12, SessionTime: 102, SessionFlags: Flags.Green }));
-      expect(liveState().playerFinalLapStarted).toBe(false);
+      expect(liveState().flags.playerFinalLapStarted).toBe(false);
       expect(liveState().fuelCallout.raceCoveredAnnounced).toBe(false);
     });
 
