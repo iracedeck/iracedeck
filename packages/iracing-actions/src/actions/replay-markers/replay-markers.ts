@@ -23,8 +23,14 @@ import { SimIRacingAction } from "@iracedeck/deck-iracing";
 import addIconSvg from "@iracedeck/icons/replay-markers/add.svg";
 import confirmAddedIconSvg from "@iracedeck/icons/replay-markers/confirm-added.svg";
 import confirmDeletedIconSvg from "@iracedeck/icons/replay-markers/confirm-deleted.svg";
+import deleteIncidentIconSvg from "@iracedeck/icons/replay-markers/delete-incident.svg";
+import deleteManualIconSvg from "@iracedeck/icons/replay-markers/delete-manual.svg";
 import deleteIconSvg from "@iracedeck/icons/replay-markers/delete.svg";
+import nextIncidentIconSvg from "@iracedeck/icons/replay-markers/next-incident.svg";
+import nextManualIconSvg from "@iracedeck/icons/replay-markers/next-manual.svg";
 import nextIconSvg from "@iracedeck/icons/replay-markers/next.svg";
+import previousIncidentIconSvg from "@iracedeck/icons/replay-markers/previous-incident.svg";
+import previousManualIconSvg from "@iracedeck/icons/replay-markers/previous-manual.svg";
 import previousIconSvg from "@iracedeck/icons/replay-markers/previous.svg";
 import { getReplaySessionStore, isReplaySessionStoreInitialized } from "@iracedeck/replay-store";
 import { getGlobalColors } from "@iracedeck/settings";
@@ -33,6 +39,7 @@ import { debugDroppedFields } from "../../shared/keep-valid-settings.js";
 import { getReplayBusyLook, registerReplayBusySurface } from "../../shared/replay-busy-indicator.js";
 import { replayBusyKeyMark } from "../../shared/replay-busy-mark.js";
 import { unavailableLook } from "../../shared/unavailable-look.js";
+import { type MarkerOrigin, originBadgeTemplateValues } from "./marker-origin.js";
 import { ReplayMarkersDialSurface } from "./replay-markers-dial-surface.js";
 import {
   addMarkerAt,
@@ -48,6 +55,7 @@ import {
   type ReplayContextResult,
   type ReplayContextSource,
   resolveJumpTarget,
+  reviewedMarkerOrigin,
 } from "./replay-markers-ops.js";
 import {
   parseReplayMarkersSettings,
@@ -77,6 +85,8 @@ export {
  * within its Delete Window, and Add / Delete shows and runs whichever of the
  * two a press would do
  * (`docs/superpowers/specs/2026-10-18-issue-1454-replay-marker-delete-window.md`).
+ * Since #1854 a key acting on a marker shows a badge saying whether the one
+ * being reviewed was placed by hand or added at an incident.
  */
 
 /** The modes that jump, and so grey out when there is nowhere to jump to. */
@@ -99,6 +109,29 @@ type ReplayMarkersLook = Exclude<ReplayMarkersMode, "add-delete">;
  */
 type RestingLook = "available" | "unavailable" | MarkerOperation;
 
+/**
+ * What a key whose look follows the replay shows at rest: the look, and the
+ * origin of the marker being reviewed, drawn as a badge (#1854; null for none,
+ * and always null while the key shows Add).
+ */
+interface RestingState {
+  look: RestingLook;
+  origin: MarkerOrigin | null;
+}
+
+/** Whether two resting states draw the same key. */
+function sameRestingState(a: RestingState | null, b: RestingState | null): boolean {
+  if (a === null || b === null) return a === b;
+
+  return a.look === b.look && sameOrigin(a.origin, b.origin);
+}
+
+function sameOrigin(a: MarkerOrigin | null, b: MarkerOrigin | null): boolean {
+  if (a === null || b === null) return a === b;
+
+  return a.kind === "incident" && b.kind === "incident" ? a.count === b.count : a.kind === b.kind;
+}
+
 /** Title text for each look (format: "subLabel\nmainLabel"). */
 const REPLAY_MARKERS_TITLES: Record<ReplayMarkersLook, string> = {
   add: "MARKER\nADD",
@@ -112,6 +145,19 @@ const REPLAY_MARKERS_ICONS: Record<ReplayMarkersLook, string> = {
   delete: deleteIconSvg,
   next: nextIconSvg,
   previous: previousIconSvg,
+};
+
+/**
+ * The icons that carry the origin badge (#1854): the look's own artwork with
+ * a band across the marker, in the Graphic 2 colour, holding the incident's
+ * count or a pressing hand. Each kind has its own default colour (red and
+ * blue); a Graphic 2 colour the user sets applies to both. Add has none: it
+ * makes a new marker rather than acting on the reviewed one.
+ */
+const ORIGIN_ICONS: Record<Exclude<ReplayMarkersLook, "add">, Record<MarkerOrigin["kind"], string>> = {
+  delete: { incident: deleteIncidentIconSvg, manual: deleteManualIconSvg },
+  next: { incident: nextIncidentIconSvg, manual: nextManualIconSvg },
+  previous: { incident: previousIncidentIconSvg, manual: previousManualIconSvg },
 };
 
 /** The confirmation a successful Add or Delete flashes on the key. */
@@ -152,12 +198,18 @@ export type ReplayMarkersKeyState = ReplayMarkerConfirmation | "unavailable";
  *
  * An Add / Delete key (#1454) draws the Add or the Delete key's look, as
  * `operation` says (Add when it is omitted), with its own overrides on both.
+ *
+ * With `origin` (#1854), a Next, Previous or Delete look carries the badge
+ * saying where the marker being reviewed came from. The badge is part of the
+ * artwork, so it greys with it, gives way to the busy mark with it, and stays
+ * under a title text override.
  */
 export function generateReplayMarkersSvg(
   settings: ReplayMarkersSettings,
   state?: ReplayMarkersKeyState,
   busy?: BusyMark,
   operation?: MarkerOperation,
+  origin: MarkerOrigin | null = null,
 ): string {
   if (busy) state = undefined;
 
@@ -180,7 +232,11 @@ export function generateReplayMarkersSvg(
 
   const unavailable = state === "unavailable";
   const look: ReplayMarkersLook = settings.mode === "add-delete" ? (operation ?? "add") : settings.mode;
-  const iconSvg = REPLAY_MARKERS_ICONS[look] ?? REPLAY_MARKERS_ICONS.add;
+  const shownOrigin = look === "add" ? null : origin;
+  const iconSvg =
+    look !== "add" && shownOrigin
+      ? ORIGIN_ICONS[look][shownOrigin.kind]
+      : (REPLAY_MARKERS_ICONS[look] ?? REPLAY_MARKERS_ICONS.add);
   const colors = resolveIconColors(iconSvg, getGlobalColors(), settings.colorOverrides);
   const title = resolveTitleSettings(
     iconSvg,
@@ -196,6 +252,7 @@ export function generateReplayMarkersSvg(
     title,
     graphic,
     busy,
+    ...(shownOrigin ? { templateValues: originBadgeTemplateValues(shownOrigin, colors.graphic2Color) } : {}),
     ...(unavailable ? unavailableLook(colors, border) : { colors, border }),
   });
 }
@@ -208,10 +265,10 @@ export class ReplayMarkers extends SimIRacingAction<ReplayMarkersSettings> {
   private readonly imageThrottle = new IconUpdateThrottle();
   /**
    * Per key whose look follows the replay (every mode but Add): the resting
-   * look on the key. A tick redraws only when a fresh read differs from it,
+   * state on the key. A tick redraws only when a fresh read differs from it,
    * and an Add / Delete press runs the operation recorded here (#1454).
    */
-  private readonly shownLook = new Map<string, RestingLook>();
+  private readonly shownState = new Map<string, RestingState>();
   /**
    * Per Next / Previous key: the unregister of its registration with the
    * replay busy indicator (#1437). Add and Delete send no replay command and
@@ -269,7 +326,7 @@ export class ReplayMarkers extends SimIRacingAction<ReplayMarkersSettings> {
     this.dialSurface.willDisappear(contextId);
     this.cancelFlash(contextId);
     this.activeContexts.delete(contextId);
-    this.shownLook.delete(contextId);
+    this.shownState.delete(contextId);
     this.busyRegistrations.get(contextId)?.();
     this.busyRegistrations.delete(contextId);
     await super.onWillDisappear(ev);
@@ -534,36 +591,9 @@ export class ReplayMarkers extends SimIRacingAction<ReplayMarkersSettings> {
    * because the press beat the settings change that made it Add / Delete.
    */
   private shownOperation(contextId: string): MarkerOperation | null {
-    const look = this.shownLook.get(contextId);
+    const look = this.shownState.get(contextId)?.look;
 
     return look === "add" || look === "delete" ? look : null;
-  }
-
-  /**
-   * Whether a Delete press would remove a marker now — the press's own pick
-   * ({@link previewDeleteMarker}), read fresh: connected, a store and a frame,
-   * and a marker within `windowSeconds`. From the car as well as in a replay,
-   * since Delete sends no replay command (#1454).
-   */
-  private isDeleteAvailable(windowSeconds: number): boolean {
-    const context = this.readReplayContext();
-
-    return context.ok && previewDeleteMarker(context, windowSeconds) !== null;
-  }
-
-  /**
-   * Whether a Next / Previous press would jump now — the one predicate the
-   * press and the dial's turn and side marks apply ({@link resolveJumpTarget}),
-   * read fresh: connected, a store and a frame, a replay on screen, and a
-   * marker outside the mode's window in that direction, measured from where a
-   * view measures (the shared pending landing, #1230, else the cursor, which
-   * it reads while a search is on its way too: the key does not wait, and
-   * redraws on the landing, #1660). With no cursor the key greys.
-   */
-  private isJumpAvailable(mode: ReplayMarkersJumpMode): boolean {
-    const context = this.readReplayContext();
-
-    return context.ok && resolveJumpTarget(mode, context) !== null;
   }
 
   /**
@@ -581,47 +611,70 @@ export class ReplayMarkers extends SimIRacingAction<ReplayMarkersSettings> {
   }
 
   /**
-   * The resting look a key would show now, read fresh, or null for Add
+   * The resting state a key would show now, read fresh, or null for Add
    * Marker, whose look never changes. Next / Previous grey when a press would
-   * send nothing, Delete when it would remove nothing, and Add / Delete shows
-   * Delete while a marker is within its window and Add otherwise (#1454).
+   * send nothing — the one predicate the press and the dial's turn and side
+   * marks apply ({@link resolveJumpTarget}), measured from where a view
+   * measures (the shared pending landing, #1230, else the cursor, which it
+   * reads while a search is on its way too: the key does not wait, and redraws
+   * on the landing, #1660). Delete greys when a press would remove nothing
+   * ({@link previewDeleteMarker}, the press's own pick), from the car as well
+   * as in a replay, since it sends no replay command; and Add / Delete shows
+   * Delete while a marker is within its window and Add otherwise (#1454). Each
+   * but a shown Add carries the origin of the marker being reviewed (#1854).
    */
-  private restingLook(settings: ReplayMarkersSettings): RestingLook | null {
-    switch (settings.mode) {
-      case "add":
-        return null;
-      case "delete":
-        return this.isDeleteAvailable(settings.deleteWindow) ? "available" : "unavailable";
-      case "add-delete":
-        return this.isDeleteAvailable(settings.deleteWindow) ? "delete" : "add";
-      case "next":
-      case "previous":
-        return this.isJumpAvailable(settings.mode) ? "available" : "unavailable";
-    }
+  private restingState(settings: ReplayMarkersSettings): RestingState | null {
+    const { mode } = settings;
+
+    if (mode === "add") return null;
+
+    const context = this.readReplayContext();
+
+    if (!context.ok) return { look: mode === "add-delete" ? "add" : "unavailable", origin: null };
+
+    const works = isJumpMode(mode)
+      ? resolveJumpTarget(mode, context) !== null
+      : previewDeleteMarker(context, settings.deleteWindow) !== null;
+
+    if (mode === "add-delete" && !works) return { look: "add", origin: null };
+
+    const look = mode === "add-delete" ? "delete" : works ? "available" : "unavailable";
+
+    return { look, origin: reviewedMarkerOrigin(context) };
   }
 
   /**
    * The icon a context shows at rest, computed fresh. For every mode but Add
-   * it also records which look went out, so a tick renders only on a flip.
+   * it also records which state went out, so a tick renders only on a change.
    */
   private restingSvg(contextId: string, settings: ReplayMarkersSettings): string {
-    const look = this.restingLook(settings);
+    const state = this.restingState(settings);
 
-    if (look === null) {
-      this.shownLook.delete(contextId);
+    if (state === null) {
+      this.shownState.delete(contextId);
 
       return generateReplayMarkersSvg(settings);
     }
 
-    this.shownLook.set(contextId, look);
+    this.shownState.set(contextId, state);
 
-    if (look === "add" || look === "delete") return generateReplayMarkersSvg(settings, undefined, undefined, look);
+    const { look, origin } = state;
 
-    return generateReplayMarkersSvg(settings, look === "unavailable" ? "unavailable" : undefined);
+    if (look === "add" || look === "delete") {
+      return generateReplayMarkersSvg(settings, undefined, undefined, look, origin);
+    }
+
+    return generateReplayMarkersSvg(
+      settings,
+      look === "unavailable" ? "unavailable" : undefined,
+      undefined,
+      undefined,
+      origin,
+    );
   }
 
   /**
-   * Per tick: re-read a key's resting look and redraw it, at most 10 Hz, only
+   * Per tick: re-read a key's resting state and redraw it, at most 10 Hz, only
    * when it differs from what the key shows. A key in its confirmation flash
    * is left alone; the flash's own end redraws it.
    */
@@ -652,7 +705,7 @@ export class ReplayMarkers extends SimIRacingAction<ReplayMarkersSettings> {
 
     if (getReplayBusyLook(contextId).kind !== "rest") return false;
 
-    return this.shownLook.get(contextId) !== this.restingLook(settings);
+    return !sameRestingState(this.shownState.get(contextId) ?? null, this.restingState(settings));
   }
 
   private flash(contextId: string, settings: ReplayMarkersSettings, confirmation: ReplayMarkerConfirmation): void {

@@ -33,10 +33,14 @@ import {
 } from "@iracedeck/replay-engine";
 import {
   MARKER_DEDUPE_FRAMES,
+  MARKER_DELETE_WINDOW_FRAMES,
+  MARKER_ORIGIN_INCIDENT,
   type ReplayMarker,
   type ReplaySessionStore,
   type SubSessionScoped,
 } from "@iracedeck/replay-store";
+
+import type { MarkerOrigin } from "./marker-origin.js";
 
 /** Replay frames per second — the recording's fixed rate. */
 const FRAMES_PER_SECOND = 60;
@@ -298,6 +302,44 @@ export function resolveMarkerViewStart(context: ReplayContext): number | null {
   if (start.frame !== null) return start.frame;
 
   return start.reason === "search on its way" && context.inReplay ? context.cursorFrame : null;
+}
+
+/** Where one marker came from, or null for an origin only a newer build knows. */
+function markerOriginOf(marker: ReplayMarker): MarkerOrigin | null {
+  if (marker.origin === undefined) return { kind: "manual" };
+
+  if (marker.origin !== MARKER_ORIGIN_INCIDENT) return null;
+
+  const { incidentCount } = marker;
+
+  return {
+    kind: "incident",
+    count: typeof incidentCount === "number" && Number.isFinite(incidentCount) ? incidentCount : null,
+  };
+}
+
+/**
+ * Where the marker being reviewed came from (#1854), or null with none: the
+ * last marker at or before the frame a view measures from
+ * ({@link resolveMarkerViewStart}), while that frame is no more than
+ * {@link MARKER_DELETE_WINDOW_FRAMES} (ten seconds) past it. That covers an
+ * automatic marker's five-second lead-in and the incident after it, where
+ * {@link markerIndexAt}'s two seconds would end before the incident is on
+ * screen. Always null from the car. The dial's caption and the keys' origin
+ * badge both read this.
+ */
+export function reviewedMarkerOrigin(context: ReplayContext): MarkerOrigin | null {
+  if (!context.inReplay) return null;
+
+  const frame = resolveMarkerViewStart(context);
+
+  if (frame === null) return null;
+
+  const reviewed = context.store.markers.list(context.scope).findLast((m) => m.frame <= frame);
+
+  if (reviewed === undefined || frame - reviewed.frame > MARKER_DELETE_WINDOW_FRAMES) return null;
+
+  return markerOriginOf(reviewed);
 }
 
 /**

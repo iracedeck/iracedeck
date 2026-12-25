@@ -40,6 +40,7 @@ import { renderCarCarousel } from "../../iracing-actions/src/actions/camera-cont
 import { switchTargetTemplateValues } from "../../iracing-actions/src/actions/camera-controls/switch-target-value.ts";
 import { renderStripCanvasSvg } from "../../iracing-actions/src/actions/fuel-service/fuel-dial-render.ts";
 import { replaySwitchTargetTemplateValues } from "../../iracing-actions/src/actions/replay-control/replay-switch-target-value.ts";
+import { originBadgeTemplateValues } from "../../iracing-actions/src/actions/replay-markers/marker-origin.ts";
 import { statusBarOn } from "../../iracing-actions/src/icons/status-bar.ts";
 import { type DialSideMarker, resolveDialBoxColors } from "../../iracing-actions/src/shared/dial-box.ts";
 import { renderStripBox } from "../../iracing-actions/src/shared/dial-strip-box.ts";
@@ -283,6 +284,12 @@ const TEMPLATE_SAMPLES: Record<string, Record<string, string> | undefined> = {
   "camera-focus/switch-by-position": switchTargetTemplateValues("switch-by-position", { position: 3 }),
   "replay-control/switch-by-car-number": replaySwitchTargetTemplateValues("switch-by-car-number", { carNumber: 42 }),
   "replay-control/switch-by-position": replaySwitchTargetTemplateValues("switch-by-position", { position: 3 }),
+  "replay-markers/delete-incident": originBadgeTemplateValues({ kind: "incident", count: 2 }, "#e74c3c"),
+  "replay-markers/delete-manual": originBadgeTemplateValues({ kind: "manual" }, "#3498db"),
+  "replay-markers/next-incident": originBadgeTemplateValues({ kind: "incident", count: 2 }, "#e74c3c"),
+  "replay-markers/next-manual": originBadgeTemplateValues({ kind: "manual" }, "#3498db"),
+  "replay-markers/previous-incident": originBadgeTemplateValues({ kind: "incident", count: 2 }, "#e74c3c"),
+  "replay-markers/previous-manual": originBadgeTemplateValues({ kind: "manual" }, "#3498db"),
   "replay-control/speed-display": { speedText: "1x" },
   "replay-control/set-speed": { needleAngle: "0" },
 };
